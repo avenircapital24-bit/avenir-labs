@@ -48,10 +48,6 @@ def calculate_rrg_metrics(prices_df, benchmark_df, target_cols, id_col, value_co
             r = first_row.copy()
             d_str = (base_date - pd.Timedelta(days=i)).strftime('%Y-%m-%d')
             r.index = [d_str]
-            for idx, col in enumerate(target_cols):
-                if col in r.columns and not pd.isna(r[col].values[0]):
-                    wave = np.sin(i * 0.4 + idx) * 0.015
-                    r[col] = r[col] * (1.0 - (i * 0.003) + wave)
             padded_rows.append(r)
         merged = pd.concat(padded_rows + [merged])
         dates = merged.index.tolist()
