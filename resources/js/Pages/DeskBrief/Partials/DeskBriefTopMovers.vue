@@ -295,12 +295,11 @@ function getAvatarBg(symbol) {
       </div>
     </div>
 
-    <!-- Footer Action Button & Note -->
-    <div class="movers-footer" style="display:flex;align-items:center;justify-content:space-between">
+    <!-- Footer Action Button -->
+    <div class="movers-footer">
       <button class="expand-btn" @click="isExpanded = !isExpanded">
         {{ isExpanded ? 'Lebih Sedikit ∧' : 'Selengkapnya ›' }}
       </button>
-      <div style="font-size:10.5px;color:var(--muted,#7C7C76)">{{ noteText }}</div>
     </div>
   </div>
 </template>
