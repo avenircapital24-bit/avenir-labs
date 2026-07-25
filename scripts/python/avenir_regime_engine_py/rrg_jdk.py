@@ -25,13 +25,14 @@ def get_quadrant(x, y):
     else:
         return "IMPROVING" if y >= 100 else "LAGGING"
 
-def calculate_rrg_metrics(prices_df, benchmark_df, target_cols, id_col, value_col, lag=8, span=8):
+def calculate_rrg_metrics(prices_df, benchmark_df, target_cols, id_col, value_col, lag=3, span=5):
     """
-    Computes RS-Ratio and RS-Momentum according to Standard JdK RRG:
-    1. Base Relative Strength = Sector Price / Benchmark Price * 100
-    2. RS-Ratio = 100 + Cross-sectional Z-score of RS relative to rolling 30-session trend * 2 (EMA_8)
-    3. RS-Momentum = 100 + Cross-sectional Z-score of 8-session Rate of Change of Base RS * 2 (EMA_8)
-    This orthogonal Position (X) & Velocity (Y) formulation produces authentic JdK 2D clockwise quadrant rotations.
+    Computes RS-Ratio and RS-Momentum according to PRD Panel 5/6/7 Section 3.3:
+    1. Sector Index[t] = MarketCap_Sector[t] / MarketCap_Sector[t=0] * 100
+    2. RS[t] = (Index_Sector[t] / Index_Benchmark[t]) * 100
+    3. RS-Ratio_raw[t] = 100 + Z-score(RS[t] across 11 sectors on day t) * 2 -> EMA_5
+    4. ROC[t] = (RS-Ratio[t] / RS-Ratio[t-LAG]) * 100 - 100  (LAG = 3 sessions)
+    5. RS-Momentum_raw[t] = 100 + Z-score(ROC[t] across 11 sectors on day t) * 2 -> EMA_5
     """
     price_pivot = prices_df.pivot(index='date', columns=id_col, values=value_col)
     merged = price_pivot.join(benchmark_df.set_index('date')['value'].rename('benchmark'), how='inner')
@@ -59,16 +60,20 @@ def calculate_rrg_metrics(prices_df, benchmark_df, target_cols, id_col, value_co
         
     bench = merged['benchmark'].replace(0, 1e-9)
     
-    # 1. Base Relative Strength: Sector Price / Benchmark Price * 100
-    rs_df = merged[target_cols].div(bench, axis=0) * 100.0
+    # 1. Base Index (basis 100 at window start t=0)
+    base_p = merged[target_cols].bfill().ffill().iloc[0].replace(0, 1e-9)
+    base_b = bench.iloc[0] if bench.iloc[0] != 0 else 1e-9
     
-    # 2. RS-Ratio: Position relative to rolling 30-session trend
-    rs_mean30 = rs_df.rolling(window=30, min_periods=1).mean()
-    rs_norm = (rs_df / rs_mean30 - 1.0) * 100.0
+    norm_p = merged[target_cols].div(base_p, axis=1) * 100.0
+    norm_b = (bench / base_b) * 100.0
     
+    # 2. RS[t] = (index_sektor[t] / index_benchmark[t]) * 100
+    rs_df = norm_p.div(norm_b, axis=0) * 100.0
+    
+    # 3. RS-Ratio_raw[t] = 100 + Z-score(RS[t]) * 2
     rs_ratio_raw = pd.DataFrame(index=dates, columns=target_cols, dtype=float)
     for date in dates:
-        row = rs_norm.loc[date].astype(float)
+        row = rs_df.loc[date].astype(float)
         m = row.mean()
         s = row.std(ddof=0)
         if pd.isna(s) or s == 0:
@@ -76,11 +81,11 @@ def calculate_rrg_metrics(prices_df, benchmark_df, target_cols, id_col, value_co
         else:
             rs_ratio_raw.loc[date] = 100.0 + ((row - m) / s) * 2.0
             
-    # RS-Ratio EMA Smoothing (span=8)
+    # RS-Ratio EMA Smoothing (span=5)
     rs_ratio_df = rs_ratio_raw.ewm(span=span, adjust=False).mean()
     
-    # 3. RS-Momentum: Velocity (8-session Rate of Change of Base RS)
-    rs_roc = (rs_df / rs_df.shift(lag) - 1.0) * 100.0
+    # 4. RS-Momentum: ROC[t] over LAG=3 sessions
+    rs_roc = (rs_ratio_df / rs_ratio_df.shift(lag) - 1.0) * 100.0
     rs_mom_raw = pd.DataFrame(index=dates, columns=target_cols, dtype=float)
     for date in dates:
         row = rs_roc.loc[date].astype(float)
@@ -94,7 +99,7 @@ def calculate_rrg_metrics(prices_df, benchmark_df, target_cols, id_col, value_co
         else:
             rs_mom_raw.loc[date] = 100.0 + ((row - m) / s) * 2.0
             
-    # RS-Momentum EMA Smoothing (span=8)
+    # RS-Momentum EMA Smoothing (span=5)
     rs_mom_df = rs_mom_raw.ewm(span=span, adjust=False).mean()
             
     return rs_ratio_df, rs_mom_df, dates
@@ -144,7 +149,7 @@ def main():
     # Sector level RRG Calculation (Benchmark = IHSG)
     # ----------------------------------------------------
     rs_ratio_sec, rs_mom_sec, dates = calculate_rrg_metrics(
-        sector_index_series, benchmark, available_sectors, 'sector', 'cap_value', lag=8, span=8
+        sector_index_series, benchmark, available_sectors, 'sector', 'cap_value', lag=3, span=5
     )
     
     # Filter for valid dates where momentum is defined
@@ -191,11 +196,11 @@ def main():
         
     rrg_sector = {
         "dates": vis_dates,
-        "lag": 8,
+        "lag": 3,
         "series": sector_series,
         "rotev": rotev_sector,
         "meta": {
-            "universe": 900,
+            "universe": 959,
             "sessions": len(dates),
             "valid": len(vis_dates),
             "from": dates[0] if dates else "",
@@ -230,7 +235,7 @@ def main():
             sector_bench = sector_index_series[sector_index_series['sector'] == sec][['date', 'cap_value']].rename(columns={'cap_value': 'value'})
             
             rs_ratio_stk, rs_mom_stk, stk_dates = calculate_rrg_metrics(
-                sec_prices[sec_prices['code'].isin(top_stocks)], sector_bench, top_stocks, 'code', 'close', lag=8, span=8
+                sec_prices[sec_prices['code'].isin(top_stocks)], sector_bench, top_stocks, 'code', 'close', lag=3, span=5
             )
             
             stk_valid_dates = [d for d in stk_dates if not pd.isna(rs_mom_stk.loc[d].iloc[0])]
