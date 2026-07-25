@@ -124,7 +124,9 @@ class DeskBriefController extends Controller
                         'CTRA' => 200, 'PWON' => 160, 'SMRA' => 140, 'MIKA' => 180, 'HEAL' => 150,
                     ];
                     $mcap = $topBigCaps[$s->code] ?? max(10, 100 - $idx * 3);
-                    if ($sp && $sp->open > 0) {
+                    if ($sp && $sp->last_price > 0 && $sp->close > 0) {
+                        $change = round((($sp->close - $sp->last_price) / $sp->last_price) * 100, 2);
+                    } elseif ($sp && $sp->open > 0) {
                         $change = round((($sp->close - $sp->open) / $sp->open) * 100, 2);
                     } elseif ($sp && isset($sp->change_pct)) {
                         $change = round((float)$sp->change_pct, 2);

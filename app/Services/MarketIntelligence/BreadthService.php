@@ -90,6 +90,7 @@ class BreadthService
                                 'kode' => $data['symbol'],
                                 'date' => $date,
                                 'close' => (float)($data['close'] ?? 0),
+                                'last_price' => (float)($data['previous'] ?? 0),
                                 'volume' => (int)($data['volume'] ?? 0),
                                 'value' => (float)($data['trading_value'] ?? 0),
                                 'frequency' => (int)($data['frequency'] ?? 0),
