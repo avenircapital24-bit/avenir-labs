@@ -241,13 +241,12 @@ class DeskBriefController extends Controller
             }
 
             foreach ($metrics as $metric => $data) {
-                if ($metric === 'BREADTH_SCORE') {
-                    $existing = \App\Models\MarketSnapshot::where('date', $date)
-                                ->where('symbol_or_metric', 'BREADTH_SCORE')
-                                ->first();
-                    if ($existing && $existing->source === 'ringkasan_saham') {
-                        continue; // Skip overwriting higher quality stock-level score
-                    }
+                $existing = \App\Models\MarketSnapshot::where('date', $date)
+                            ->where('symbol_or_metric', $metric)
+                            ->first();
+                // Skip overwriting if score was already populated by Excel or Live API engines
+                if ($existing && in_array($existing->source, ['ringkasan_saham', 'foreign_flow', 'manual_excel', 'api_live'])) {
+                    continue;
                 }
 
                 \App\Models\MarketSnapshot::updateOrCreate(
