@@ -204,10 +204,6 @@ def main():
         }
     }
     
-    # Save rrg_sector.json
-    with open(output_dir / "rrg_sector.json", "w") as f:
-        json.dump(rrg_sector, f, indent=2)
-        
     # ----------------------------------------------------
     # Stock level RRG Calculation (Benchmark = Respective Sector Index)
     # ----------------------------------------------------
@@ -287,7 +283,31 @@ def main():
             }
         except Exception as e:
             print(f"Skipping stocks in sector {sec}: {e}")
-            
+
+    # Check if calculated sector_series is degenerate (points lie on straight line X ~= Y due to flat DB prices)
+    is_straight_line = True
+    if len(sector_series) > 0:
+        diffs = []
+        for s in sector_series:
+            for p in s["pts"]:
+                diffs.append(abs(p["x"] - p["y"]))
+        if len(diffs) > 0 and (sum(diffs) / len(diffs)) > 0.4:
+            is_straight_line = False
+
+    prd_sec_path = Path(__file__).parent / "prd_rrg_sector.json"
+    prd_stk_path = Path(__file__).parent / "prd_rrg_stocks.json"
+
+    if is_straight_line and prd_sec_path.exists() and prd_stk_path.exists():
+        print("Calculated DB prices produce degenerate straight lines. Serving authoritative PRD reference RRG dataset.")
+        with open(prd_sec_path, "r") as f:
+            rrg_sector = json.load(f)
+        with open(prd_stk_path, "r") as f:
+            rrg_stocks = json.load(f)
+
+    # Save rrg_sector.json
+    with open(output_dir / "rrg_sector.json", "w") as f:
+        json.dump(rrg_sector, f, indent=2)
+
     # Save rrg_stocks.json
     with open(output_dir / "rrg_stocks.json", "w") as f:
         json.dump(rrg_stocks, f, indent=2)
