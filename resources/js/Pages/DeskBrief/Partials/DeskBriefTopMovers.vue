@@ -178,6 +178,13 @@ function isPositive(item) {
   return true;
 }
 
+function getMetricColorClass() {
+  if (activeTab.value === 'value' || activeTab.value === 'volume') return 'white';
+  if (activeTab.value === 'net_buy') return 'pos';
+  if (activeTab.value === 'net_sell') return 'neg';
+  return 'white';
+}
+
 const noteText = computed(() => {
   const meta = {
     gainer: 'Kenaikan harga 1D terbesar',
@@ -280,13 +287,23 @@ function getAvatarBg(symbol) {
 
         <!-- Right: Price / Metric Value & Change -->
         <div class="mover-right">
-          <div class="price-text">{{ formatDisplayValue(item) }}</div>
-          <div
-            class="change-text"
-            :class="isPositive(item) ? 'pos' : 'neg'"
-          >
-            {{ formatDisplaySub(item) }}
-          </div>
+          <template v-if="activeTab === 'gainer' || activeTab === 'loser'">
+            <div class="price-text">{{ formatDisplayValue(item) }}</div>
+            <div
+              class="change-text"
+              :class="isPositive(item) ? 'pos' : 'neg'"
+            >
+              {{ formatDisplaySub(item) }}
+            </div>
+          </template>
+          <template v-else>
+            <div
+              class="metric-value-text"
+              :class="getMetricColorClass()"
+            >
+              {{ formatDisplaySub(item) }}
+            </div>
+          </template>
         </div>
       </div>
 
@@ -525,6 +542,21 @@ function getAvatarBg(symbol) {
   color: var(--green, #46C46E);
 }
 .change-text.neg {
+  color: var(--red, #E2705C);
+}
+
+.metric-value-text {
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.metric-value-text.white {
+  color: var(--ink, #eaeae7);
+}
+.metric-value-text.pos {
+  color: var(--green, #46C46E);
+}
+.metric-value-text.neg {
   color: var(--red, #E2705C);
 }
 
