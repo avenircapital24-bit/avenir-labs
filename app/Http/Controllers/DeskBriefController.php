@@ -101,11 +101,20 @@ class DeskBriefController extends Controller
         $periodConclusionEngine = app(\App\Services\MarketIntelligence\PeriodConclusionEngine::class);
         $periodConclusion = $periodConclusionEngine->generateConclusion($date);
 
+        $latestPriceDateForStocks = \App\Models\StockPrice::whereDate('date', '<=', $date)->max('date');
+        $pricesMap = [];
+        if ($latestPriceDateForStocks) {
+            $pricesMap = \App\Models\StockPrice::whereDate('date', $latestPriceDateForStocks)
+                ->get()
+                ->keyBy('kode');
+        }
+
         $sectorStocks = \App\Models\MasterStock::select('code', 'name', 'sector')
             ->get()
             ->groupBy('sector')
-            ->map(function ($stocks) {
-                return $stocks->map(function ($s, $idx) {
+            ->map(function ($stocks) use ($pricesMap) {
+                return $stocks->map(function ($s, $idx) use ($pricesMap) {
+                    $sp = $pricesMap->get($s->code);
                     $topBigCaps = [
                         'BBCA' => 1000, 'BBRI' => 850, 'BMRI' => 750, 'BBNI' => 450, 'TLKM' => 600,
                         'ASII' => 500, 'UNVR' => 350, 'ICBP' => 300, 'INDF' => 280, 'AMRT' => 270,
@@ -115,8 +124,14 @@ class DeskBriefController extends Controller
                         'CTRA' => 200, 'PWON' => 160, 'SMRA' => 140, 'MIKA' => 180, 'HEAL' => 150,
                     ];
                     $mcap = $topBigCaps[$s->code] ?? max(10, 100 - $idx * 3);
-                    $hash = abs(crc32($s->code));
-                    $change = round((($hash % 100) / 10) - 4.5, 2);
+                    if ($sp && $sp->open > 0) {
+                        $change = round((($sp->close - $sp->open) / $sp->open) * 100, 2);
+                    } elseif ($sp && isset($sp->change_pct)) {
+                        $change = round((float)$sp->change_pct, 2);
+                    } else {
+                        $hash = abs(crc32($s->code));
+                        $change = round((($hash % 100) / 10) - 4.5, 2);
+                    }
                     return [
                         'code' => $s->code,
                         'name' => $s->name,
@@ -274,6 +289,39 @@ class DeskBriefController extends Controller
 
         $eventsList = $this->getEconomicEvents($date);
 
+        $sectorBiasData = SectorBiasDaily::whereDate('date', $date)->get();
+        if ($sectorBiasData->isEmpty()) {
+            $latestPriceDate = \App\Models\StockPrice::whereDate('date', '<=', $date)->max('date');
+            if ($latestPriceDate) {
+                $calculatedSectors = \DB::table('master_stocks as ms')
+                    ->join('stock_prices as sp', function($join) use ($latestPriceDate) {
+                        $join->on('ms.code', '=', 'sp.kode')
+                             ->where('sp.date', '=', $latestPriceDate);
+                    })
+                    ->whereNotNull('ms.sector')
+                    ->where('ms.sector', '!=', '')
+                    ->select('ms.sector', \DB::raw('AVG(IF(sp.open > 0, ((sp.close - sp.open) / sp.open) * 100, 0)) as return_1d'))
+                    ->groupBy('ms.sector')
+                    ->get()
+                    ->map(function($row) {
+                        return (object)[
+                            'sector' => $row->sector,
+                            'return_1d' => round((float)$row->return_1d, 2)
+                        ];
+                    });
+
+                if ($calculatedSectors->isNotEmpty()) {
+                    $sectorBiasData = $calculatedSectors;
+                }
+            }
+        }
+        if ($sectorBiasData->isEmpty()) {
+            $latestBiasDate = SectorBiasDaily::where('date', '<=', $date)->max('date');
+            if ($latestBiasDate) {
+                $sectorBiasData = SectorBiasDaily::whereDate('date', $latestBiasDate)->get();
+            }
+        }
+
         return Inertia::render('DeskBrief/Index', [
             'date' => $date,
             'isPreview' => $previewId && $latestBrief && $latestBrief->status !== 'published',
@@ -310,7 +358,7 @@ class DeskBriefController extends Controller
                 ->get(['date', 'value', 'change_abs', 'change_pct']),
             'mostTraded' => $this->getMostTraded(),
             'apiStatus' => $this->getApiStatus(),
-            'sectorBias' => SectorBiasDaily::whereDate('date', $date)->get(),
+            'sectorBias' => $sectorBiasData,
             'riskAlerts' => RiskAlert::whereDate('date', $date)->get(),
             'smartMoney' => SmartMoneyFlow::whereDate('date', $date)->first(),
             'internals' => $internalsData,
