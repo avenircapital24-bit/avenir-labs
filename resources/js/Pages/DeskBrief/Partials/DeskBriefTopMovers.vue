@@ -110,51 +110,36 @@ function formatDisplayValue(item) {
   if (item.price !== undefined && item.price !== null) {
     return Number(item.price).toLocaleString('id-ID');
   }
-
-  if (activeTab.value === 'gainer' || activeTab.value === 'loser') {
-    return formatPrice(item.last_close);
+  if (item.last_close !== undefined && item.last_close !== null) {
+    return Number(item.last_close).toLocaleString('id-ID');
   }
-
-  if (activeTab.value === 'value') {
-    if (item.value_str) return item.value_str;
-    if (item.value !== undefined && item.value !== null) return formatMoneyValue(item.value);
-    if (item.trading_value !== undefined && item.trading_value !== null) return formatMoneyValue(item.trading_value);
-    if (item.val !== undefined && item.val !== null) return formatMoneyValue(item.val);
-    return formatPrice(item.last_close);
-  }
-
-  if (activeTab.value === 'volume') {
-    if (item.volume_str) return item.volume_str;
-    if (item.volume !== undefined && item.volume !== null) return formatVolumeValue(item.volume);
-    if (item.vol !== undefined && item.vol !== null) return formatVolumeValue(item.vol);
-    return formatPrice(item.last_close);
-  }
-
-  if (activeTab.value === 'net_buy') {
-    if (item.net_flow) return item.net_flow;
-    if (item.net_buy !== undefined && item.net_buy !== null) return formatMoneyValue(item.net_buy);
-    if (item.net_buy_val !== undefined && item.net_buy_val !== null) return formatMoneyValue(item.net_buy_val);
-    if (item.net !== undefined && item.net !== null) return formatMoneyValue(item.net);
-    if (item.foreign_net !== undefined && item.foreign_net !== null) return formatMoneyValue(item.foreign_net);
-    return formatPrice(item.last_close);
-  }
-
-  if (activeTab.value === 'net_sell') {
-    if (item.net_flow) return item.net_flow;
-    if (item.net_sell !== undefined && item.net_sell !== null) return formatMoneyValue(item.net_sell);
-    if (item.net_sell_val !== undefined && item.net_sell_val !== null) return formatMoneyValue(item.net_sell_val);
-    if (item.net !== undefined && item.net !== null) return formatMoneyValue(item.net);
-    if (item.foreign_net !== undefined && item.foreign_net !== null) return formatMoneyValue(item.foreign_net);
-    return formatPrice(item.last_close);
-  }
-
-  return formatPrice(item.last_close);
+  return '-';
 }
 
 function formatDisplaySub(item) {
   if (!item) return '-';
 
   if (item.sub) return item.sub;
+
+  if (activeTab.value === 'net_buy' || activeTab.value === 'net_sell') {
+    if (item.net_flow) return item.net_flow;
+    const netVal = item.foreign_net ?? item.net_buy ?? item.net_sell ?? item.net_buy_val ?? item.net_sell_val ?? item.net;
+    if (netVal !== undefined && netVal !== null) {
+      return formatMoneyValue(netVal);
+    }
+  }
+
+  if (activeTab.value === 'value') {
+    if (item.value_str) return item.value_str;
+    const tv = item.trading_value ?? item.value ?? item.val ?? item.value_traded;
+    if (tv !== undefined && tv !== null) return formatMoneyValue(tv);
+  }
+
+  if (activeTab.value === 'volume') {
+    if (item.volume_str) return item.volume_str;
+    const vol = item.volume ?? item.vol;
+    if (vol !== undefined && vol !== null) return formatVolumeValue(vol);
+  }
 
   const pctVal = item.price_pct !== undefined ? Number(item.price_pct) : (item.chg !== undefined ? Number(item.chg) : 0);
   const pctStr = (item.price_pct !== undefined || item.chg !== undefined)
