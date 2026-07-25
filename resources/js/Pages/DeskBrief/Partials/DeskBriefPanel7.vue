@@ -126,7 +126,33 @@ const sx = v => PAD.l + (v - B.x0) / (B.x1 - B.x0) * PW;
 const sy = v => PAD.t + (1 - (v - B.y0) / (B.y1 - B.y0)) * PH;
 const quad = (x, y) => x >= 100 ? (y >= 100 ? 'LEADING' : 'WEAKENING') : (y >= 100 ? 'IMPROVING' : 'LAGGING');
 
-const evFor = (key) => mode.value === 'stock' ? (activeRotev.value.stock[cur.value] || {})[key] : activeRotev.value.sector[key];
+const evFor = (key) => {
+  const s = S.find(x => x.key === key || x.lbl === key);
+  if (!s || !s.pts || s.pts.length < 2) {
+    return mode.value === 'stock' ? (activeRotev.value.stock[cur.value] || {})[key] : activeRotev.value.sector[key];
+  }
+  const current_q = quad(s.pts[s.pts.length - 1].x, s.pts[s.pts.length - 1].y);
+  let dwell = 1;
+  let frm = null;
+  for (let i = s.pts.length - 2; i >= 0; i--) {
+    const q = quad(s.pts[i].x, s.pts[i].y);
+    if (q === current_q) {
+      dwell++;
+    } else {
+      frm = q;
+      break;
+    }
+  }
+  if (frm && frm !== current_q) {
+    return {
+      frm,
+      to: current_q,
+      dwell,
+      status: dwell === 1 ? 'fresh' : 'confirmed'
+    };
+  }
+  return null;
+};
 
 const fmt = d => {
   if (!d) return '—';
