@@ -298,68 +298,60 @@ class ScoringEngine
             }
 
             // ---- Foreign Flow ----------------------------------------
+            $flowCsv   = $bridge->exportFlowCsv($date, 60);
+            $cleanup[] = $flowCsv;
+
+            $flOutDir = $tempDir . "/fl_{$date}";
+            if (!is_dir($flOutDir)) {
+                mkdir($flOutDir, 0755, true);
+            }
+            $flJson = $flOutDir . '/latest_flow_score.json';
+
+            $flPayload = $bridge->run('flow.py', [
+                '--input'      => $flowCsv,
+                '--output-dir' => $flOutDir,
+            ], $flJson);
+
             $flowPdfSnap = \App\Models\MarketSnapshot::where('symbol_or_metric', 'FLOW_SCORE')
                 ->where('date', $date)
                 ->where('source', 'pdf_upload')
                 ->first();
 
-            if ($flowPdfSnap) {
-                $scores['flow'] = (int) $flowPdfSnap->value;
-            } else {
-                $flowCsv   = $bridge->exportFlowCsv($date, 60);
-                $cleanup[] = $flowCsv;
+            $scores['flow'] = $flPayload ? (int) ($flPayload['flow_score'] ?? 50) : ($flowPdfSnap ? (int)$flowPdfSnap->value : $this->getFallbackScore($date, 'FLOW_SCORE', 50));
+            $payloads['flow'] = $flPayload;
 
-                $flOutDir = $tempDir . "/fl_{$date}";
-                if (!is_dir($flOutDir)) {
-                    mkdir($flOutDir, 0755, true);
-                }
-                $flJson = $flOutDir . '/latest_flow_score.json';
-
-                $flPayload = $bridge->run('flow.py', [
-                    '--input'      => $flowCsv,
-                    '--output-dir' => $flOutDir,
-                ], $flJson);
-
-                $scores['flow'] = $flPayload ? (int) ($flPayload['flow_score'] ?? 50) : $this->getFallbackScore($date, 'FLOW_SCORE', 50);
-                $payloads['flow'] = $flPayload;
-
-                if ($flPayload) {
-                    \App\Models\MarketSnapshot::updateOrCreate(
-                        ['date' => $date, 'symbol_or_metric' => 'FLOW_SCORE'],
-                        ['value' => $scores['flow'], 'source' => 'python_engine']
-                    );
-                }
+            if ($flPayload) {
+                \App\Models\MarketSnapshot::updateOrCreate(
+                    ['date' => $date, 'symbol_or_metric' => 'FLOW_SCORE'],
+                    ['value' => $scores['flow'], 'source' => 'python_engine']
+                );
             }
 
             // ---- Volatility / Stability ----------------------------------------
+            $vsOutDir = $tempDir . "/vs_{$date}";
+            if (!is_dir($vsOutDir)) {
+                mkdir($vsOutDir, 0755, true);
+            }
+            $vsJson = $vsOutDir . '/latest_volatility_stability_score.json';
+
+            $vsPayload = $bridge->run('volatility.py', [
+                '--input'      => $ohlcCsv,
+                '--output-dir' => $vsOutDir,
+            ], $vsJson);
+
             $vsPdfSnap = \App\Models\MarketSnapshot::where('symbol_or_metric', 'VS_SCORE')
                 ->where('date', $date)
                 ->where('source', 'pdf_upload')
                 ->first();
 
-            if ($vsPdfSnap) {
-                $scores['volatility_stability'] = (int) $vsPdfSnap->value;
-            } else {
-                $vsOutDir = $tempDir . "/vs_{$date}";
-                if (!is_dir($vsOutDir)) {
-                    mkdir($vsOutDir, 0755, true);
-                }
-                $vsJson = $vsOutDir . '/latest_volatility_stability_score.json';
+            $scores['volatility_stability'] = $vsPayload ? (int) ($vsPayload['volatility_stability_score'] ?? 50) : ($vsPdfSnap ? (int)$vsPdfSnap->value : $this->getFallbackScore($date, 'VS_SCORE', 50));
+            $payloads['volatility_stability'] = $vsPayload;
 
-                $vsPayload = $bridge->run('volatility.py', [
-                    '--input'      => $ohlcCsv,
-                    '--output-dir' => $vsOutDir,
-                ], $vsJson);
-
-                $scores['volatility_stability'] = $vsPayload ? (int) ($vsPayload['volatility_stability_score'] ?? 50) : $this->getFallbackScore($date, 'VS_SCORE', 50);
-                $payloads['volatility_stability'] = $vsPayload;
-
-                if ($vsPayload) {
-                    \App\Models\MarketSnapshot::updateOrCreate(
-                        ['date' => $date, 'symbol_or_metric' => 'VS_SCORE'],
-                        ['value' => $scores['volatility_stability'], 'source' => 'python_engine']
-                    );
-                }
+            if ($vsPayload) {
+                \App\Models\MarketSnapshot::updateOrCreate(
+                    ['date' => $date, 'symbol_or_metric' => 'VS_SCORE'],
+                    ['value' => $scores['volatility_stability'], 'source' => 'python_engine']
+                );
             }
 
             // ---- Market Breadth (from DB-stored Python output) ----------------------------------------
