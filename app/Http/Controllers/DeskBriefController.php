@@ -441,8 +441,9 @@ class DeskBriefController extends Controller
      */
     private function getTopMovers(string $date): array
     {
-        $snap = MarketSnapshot::whereDate('date', $date)
-            ->where('symbol_or_metric', 'TOP_MOVERS')
+        $snap = MarketSnapshot::where('symbol_or_metric', 'TOP_MOVERS')
+            ->whereDate('date', '<=', $date)
+            ->orderBy('date', 'desc')
             ->first();
             
         $movers = [
@@ -457,17 +458,48 @@ class DeskBriefController extends Controller
         
         if ($snap && is_array($snap->sparkline_json)) {
             $movers = array_merge($movers, $snap->sparkline_json);
-            $cached = Cache::get('sectors_top_movers', []);
-            if (empty($movers['net_buy']) && !empty($cached['net_buy'])) {
-                $movers['net_buy'] = $cached['net_buy'];
+        }
+
+        $cached = Cache::get('sectors_top_movers', []);
+        if (is_array($cached)) {
+            foreach (['gainers', 'losers', 'volumes', 'values', 'frequencies', 'net_buy', 'net_sell'] as $k) {
+                if (empty($movers[$k]) && !empty($cached[$k])) {
+                    $movers[$k] = $cached[$k];
+                }
             }
-            if (empty($movers['net_sell']) && !empty($cached['net_sell'])) {
-                $movers['net_sell'] = $cached['net_sell'];
+        }
+
+        // Fallback directly to DB stock_prices if values or volumes are empty
+        $latestPriceDate = \App\Models\StockPrice::whereDate('date', '<=', $date)->max('date');
+        if ($latestPriceDate) {
+            if (empty($movers['values'])) {
+                $movers['values'] = \App\Models\StockPrice::whereDate('date', $latestPriceDate)
+                    ->where('value', '>', 0)
+                    ->orderBy('value', 'desc')
+                    ->limit(10)
+                    ->get()
+                    ->map(fn($sp) => [
+                        'symbol' => $sp->kode,
+                        'last_close' => (float)$sp->close,
+                        'value' => (float)$sp->value,
+                        'change_abs' => $sp->open ? (float)($sp->close - $sp->open) : 0,
+                        'price_pct' => ($sp->open && $sp->open > 0) ? round((($sp->close - $sp->open) / $sp->open) * 100, 2) : 0,
+                    ])->toArray();
             }
-        } else {
-            $cached = Cache::get('sectors_top_movers', []);
-            if (is_array($cached)) {
-                $movers = array_merge($movers, $cached);
+
+            if (empty($movers['volumes'])) {
+                $movers['volumes'] = \App\Models\StockPrice::whereDate('date', $latestPriceDate)
+                    ->where('volume', '>', 0)
+                    ->orderBy('volume', 'desc')
+                    ->limit(10)
+                    ->get()
+                    ->map(fn($sp) => [
+                        'symbol' => $sp->kode,
+                        'last_close' => (float)$sp->close,
+                        'volume' => (float)$sp->volume,
+                        'change_abs' => $sp->open ? (float)($sp->close - $sp->open) : 0,
+                        'price_pct' => ($sp->open && $sp->open > 0) ? round((($sp->close - $sp->open) / $sp->open) * 100, 2) : 0,
+                    ])->toArray();
             }
         }
         

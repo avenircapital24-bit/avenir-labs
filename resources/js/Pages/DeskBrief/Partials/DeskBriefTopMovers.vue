@@ -74,18 +74,18 @@ const fallbackData = {
     { symbol: 'PSAB', name: 'J Resources Asia Pasifik Tbk.', last_close: 298, volume_str: '2,1M lot', volume: 2100000, change_abs: 16, price_pct: 5.67, badge: '!', badge_type: 'warn', logo_url: getStockLogo('PSAB') },
   ],
   net_buy: [
-    { symbol: 'BBCA', name: 'Bank Central Asia Tbk.', last_close: 9850, net_flow: '+450,2 M', value: 450200000000, change_abs: 125, price_pct: 1.29, badge: '⚑', badge_type: 'ok', logo_url: getStockLogo('BBCA') },
-    { symbol: 'BMRI', name: 'Bank Mandiri Tbk.', last_close: 6400, net_flow: '+310,8 M', value: 310800000000, change_abs: 100, price_pct: 1.59, badge: '⚑', badge_type: 'ok', logo_url: getStockLogo('BMRI') },
-    { symbol: 'TLKM', name: 'Telkom Indonesia Tbk.', last_close: 2850, net_flow: '+185,5 M', value: 185500000000, change_abs: 50, price_pct: 1.79, badge: '⚑', badge_type: 'ok', logo_url: getStockLogo('TLKM') },
-    { symbol: 'AMMN', name: 'Amman Mineral Internasional Tbk.', last_close: 8900, net_flow: '+142,1 M', value: 142100000000, change_abs: 250, price_pct: 2.89, badge: '⚑', badge_type: 'ok', logo_url: getStockLogo('AMMN') },
-    { symbol: 'BBNI', name: 'Bank Negara Indonesia Tbk.', last_close: 4950, net_flow: '+98,4 M', value: 98400000000, change_abs: 60, price_pct: 1.23, badge: '⚑', badge_type: 'ok', logo_url: getStockLogo('BBNI') },
+    { symbol: 'BBCA', name: 'Bank Central Asia Tbk.', last_close: 9850, net_flow: '+450,2 M', net_buy_val: 450200000000, change_abs: 125, price_pct: 1.29, badge: '⚑', badge_type: 'ok', logo_url: getStockLogo('BBCA') },
+    { symbol: 'BMRI', name: 'Bank Mandiri Tbk.', last_close: 6400, net_flow: '+310,8 M', net_buy_val: 310800000000, change_abs: 100, price_pct: 1.59, badge: '⚑', badge_type: 'ok', logo_url: getStockLogo('BMRI') },
+    { symbol: 'TLKM', name: 'Telkom Indonesia Tbk.', last_close: 2850, net_flow: '+185,5 M', net_buy_val: 185500000000, change_abs: 50, price_pct: 1.79, badge: '⚑', badge_type: 'ok', logo_url: getStockLogo('TLKM') },
+    { symbol: 'AMMN', name: 'Amman Mineral Internasional Tbk.', last_close: 8900, net_flow: '+142,1 M', net_buy_val: 142100000000, change_abs: 250, price_pct: 2.89, badge: '⚑', badge_type: 'ok', logo_url: getStockLogo('AMMN') },
+    { symbol: 'BBNI', name: 'Bank Negara Indonesia Tbk.', last_close: 4950, net_flow: '+98,4 M', net_buy_val: 98400000000, change_abs: 60, price_pct: 1.23, badge: '⚑', badge_type: 'ok', logo_url: getStockLogo('BBNI') },
   ],
   net_sell: [
-    { symbol: 'ADRO', name: 'Adaro Energy Indonesia Tbk.', last_close: 2380, net_flow: '-185,4 M', value: -185400000000, change_abs: -170, price_pct: -6.67, badge: '⚠', badge_type: 'danger', logo_url: getStockLogo('ADRO') },
-    { symbol: 'BUKA', name: 'PT Bukalapak.com Tbk.', last_close: 120, net_flow: '-92,1 M', value: -92100000000, change_abs: -12, price_pct: -9.09, badge: '⚠', badge_type: 'danger', logo_url: getStockLogo('BUKA') },
-    { symbol: 'GOTO', name: 'GoTo Gojek Tokopedia Tbk.', last_close: 52, net_flow: '-78,6 M', value: -78600000000, change_abs: -6, price_pct: -10.34, badge: '⚠', badge_type: 'danger', logo_url: getStockLogo('GOTO') },
-    { symbol: 'ASII', name: 'Astra International Tbk.', last_close: 4750, net_flow: '-64,2 M', value: -64200000000, change_abs: -25, price_pct: -0.52, badge: '⚠', badge_type: 'danger', logo_url: getStockLogo('ASII') },
-    { symbol: 'UNVR', name: 'Unilever Indonesia Tbk.', last_close: 2210, net_flow: '-45,8 M', value: -45800000000, change_abs: -30, price_pct: -1.34, badge: '⚠', badge_type: 'danger', logo_url: getStockLogo('UNVR') },
+    { symbol: 'ADRO', name: 'Adaro Energy Indonesia Tbk.', last_close: 2380, net_flow: '-185,4 M', net_sell_val: -185400000000, change_abs: -170, price_pct: -6.67, badge: '⚠', badge_type: 'danger', logo_url: getStockLogo('ADRO') },
+    { symbol: 'BUKA', name: 'PT Bukalapak.com Tbk.', last_close: 120, net_flow: '-92,1 M', net_sell_val: -92100000000, change_abs: -12, price_pct: -9.09, badge: '⚠', badge_type: 'danger', logo_url: getStockLogo('BUKA') },
+    { symbol: 'GOTO', name: 'GoTo Gojek Tokopedia Tbk.', last_close: 52, net_flow: '-78,6 M', net_sell_val: -78600000000, change_abs: -6, price_pct: -10.34, badge: '⚠', badge_type: 'danger', logo_url: getStockLogo('GOTO') },
+    { symbol: 'ASII', name: 'Astra International Tbk.', last_close: 4750, net_flow: '-64,2 M', net_sell_val: -64200000000, change_abs: -25, price_pct: -0.52, badge: '⚠', badge_type: 'danger', logo_url: getStockLogo('ASII') },
+    { symbol: 'UNVR', name: 'Unilever Indonesia Tbk.', last_close: 2210, net_flow: '-45,8 M', net_sell_val: -45800000000, change_abs: -30, price_pct: -1.34, badge: '⚠', badge_type: 'danger', logo_url: getStockLogo('UNVR') },
   ]
 };
 
@@ -123,9 +123,16 @@ function formatPrice(val) {
 
 function formatMoneyValue(val) {
   if (val === null || val === undefined || isNaN(val)) return null;
-  const num = Number(val);
-  const abs = Math.abs(num);
+  let num = Number(val);
   const prefix = num < 0 ? '-' : (num > 0 ? '+' : '');
+  let abs = Math.abs(num);
+
+  if (abs > 0 && abs < 100_000) {
+    if (abs >= 1000) {
+      return prefix + (abs / 1000).toFixed(2).replace('.', ',') + ' T';
+    }
+    return prefix + abs.toFixed(1).replace('.', ',') + ' M';
+  }
 
   if (abs >= 1_000_000_000_000) {
     return prefix + (abs / 1_000_000_000_000).toFixed(2).replace('.', ',') + ' T';
@@ -157,39 +164,41 @@ function formatDisplayValue(item) {
     return formatPrice(item.last_close);
   }
 
-  // For Top Value
+  // For Top Value: Display Transaction Value in IDR
   if (activeTab.value === 'value') {
     if (item.value_str) return item.value_str;
-    if (item.value !== undefined) return formatMoneyValue(item.value);
-    if (item.val !== undefined) return formatMoneyValue(item.val);
-    if (item.value_traded !== undefined) return formatMoneyValue(item.value_traded);
-    if (item.trading_value !== undefined) return formatMoneyValue(item.trading_value);
+    if (item.value !== undefined && item.value !== null) return formatMoneyValue(item.value);
+    if (item.trading_value !== undefined && item.trading_value !== null) return formatMoneyValue(item.trading_value);
+    if (item.value_traded !== undefined && item.value_traded !== null) return formatMoneyValue(item.value_traded);
+    if (item.val !== undefined && item.val !== null) return formatMoneyValue(item.val);
     return formatPrice(item.last_close);
   }
 
-  // For Top Volume
+  // For Top Volume: Display Volume in Shares / Lots
   if (activeTab.value === 'volume') {
     if (item.volume_str) return item.volume_str;
-    if (item.volume !== undefined) return formatVolumeValue(item.volume);
-    if (item.vol !== undefined) return formatVolumeValue(item.vol);
+    if (item.volume !== undefined && item.volume !== null) return formatVolumeValue(item.volume);
+    if (item.vol !== undefined && item.vol !== null) return formatVolumeValue(item.vol);
     return formatPrice(item.last_close);
   }
 
-  // For Top Net Buy Foreign
+  // For Top Net Buy Foreign: Display Foreign Net Buy Amount
   if (activeTab.value === 'net_buy') {
     if (item.net_flow) return item.net_flow;
-    if (item.net_buy !== undefined) return formatMoneyValue(item.net_buy);
-    if (item.value !== undefined) return formatMoneyValue(item.value);
-    if (item.trading_value !== undefined) return formatMoneyValue(item.trading_value);
+    if (item.net_buy !== undefined && item.net_buy !== null) return formatMoneyValue(item.net_buy);
+    if (item.net_buy_val !== undefined && item.net_buy_val !== null) return formatMoneyValue(item.net_buy_val);
+    if (item.net !== undefined && item.net !== null) return formatMoneyValue(item.net);
+    if (item.foreign_net !== undefined && item.foreign_net !== null) return formatMoneyValue(item.foreign_net);
     return formatPrice(item.last_close);
   }
 
-  // For Top Net Sell Foreign
+  // For Top Net Sell Foreign: Display Foreign Net Sell Amount
   if (activeTab.value === 'net_sell') {
     if (item.net_flow) return item.net_flow;
-    if (item.net_sell !== undefined) return formatMoneyValue(item.net_sell);
-    if (item.value !== undefined) return formatMoneyValue(item.value);
-    if (item.trading_value !== undefined) return formatMoneyValue(item.trading_value);
+    if (item.net_sell !== undefined && item.net_sell !== null) return formatMoneyValue(item.net_sell);
+    if (item.net_sell_val !== undefined && item.net_sell_val !== null) return formatMoneyValue(item.net_sell_val);
+    if (item.net !== undefined && item.net !== null) return formatMoneyValue(item.net);
+    if (item.foreign_net !== undefined && item.foreign_net !== null) return formatMoneyValue(item.foreign_net);
     return formatPrice(item.last_close);
   }
 
