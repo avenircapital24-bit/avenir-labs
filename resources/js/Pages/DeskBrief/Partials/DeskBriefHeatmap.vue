@@ -65,124 +65,118 @@ const sectorNameMap = {
 };
 
 // Fallback stock dataset per sector to guarantee rich treemaps for all 11 IDX sectors
+// Fallback stock dataset per sector to guarantee rich treemaps for all 11 IDX sectors
 const fallbackStockMap = {
   'Financials': [
-    { code: 'BBCA', name: 'Bank Central Asia Tbk', change: 1.25, marketCap: 1000 },
-    { code: 'BBRI', name: 'Bank Rakyat Indonesia Tbk', change: 2.04, marketCap: 850 },
-    { code: 'BMRI', name: 'Bank Mandiri Tbk', change: 1.79, marketCap: 780 },
-    { code: 'BBNI', name: 'Bank Negara Indonesia Tbk', change: 0.92, marketCap: 450 },
-    { code: 'BRIS', name: 'Bank Syariah Indonesia Tbk', change: 2.15, marketCap: 220 },
-    { code: 'BDMN', name: 'Bank Danamon Indonesia Tbk', change: 1.20, marketCap: 150 },
-    { code: 'BBTN', name: 'Bank Tabungan Negara Tbk', change: 0.80, marketCap: 140 },
-    { code: 'PNBN', name: 'Bank Pan Indonesia Tbk', change: 1.10, marketCap: 130 },
-    { code: 'ARTO', name: 'Bank Jago Tbk', change: -1.50, marketCap: 160 },
-    { code: 'MEGA', name: 'Bank Mega Tbk', change: 0.50, marketCap: 170 },
-    { code: 'CASA', name: 'Capital Financial Indonesia Tbk', change: -0.80, marketCap: 110 },
-    { code: 'BTPS', name: 'Bank BTPN Syariah Tbk', change: -1.00, marketCap: 95 },
-    { code: 'BFIN', name: 'BFI Finance Indonesia Tbk', change: -1.70, marketCap: 90 },
-    { code: 'NISP', name: 'Bank OCBC NISP Tbk', change: 1.40, marketCap: 85 },
-    { code: 'SRTG', name: 'Saratoga Investama Sedaya Tbk', change: 1.80, marketCap: 120 },
-    { code: 'AGRO', name: 'Bank Raya Indonesia Tbk', change: -0.90, marketCap: 75 },
-    { code: 'AMAR', name: 'Bank Amar Indonesia Tbk', change: 0.60, marketCap: 60 },
+    { code: 'BBCA', name: 'Bank Central Asia Tbk', change: -1.25, marketCap: 1000 },
+    { code: 'BBRI', name: 'Bank Rakyat Indonesia Tbk', change: -2.04, marketCap: 850 },
+    { code: 'BMRI', name: 'Bank Mandiri Tbk', change: -2.79, marketCap: 780 },
+    { code: 'BBNI', name: 'Bank Negara Indonesia Tbk', change: -1.92, marketCap: 450 },
+    { code: 'BRIS', name: 'Bank Syariah Indonesia Tbk', change: -2.15, marketCap: 220 },
+    { code: 'BDMN', name: 'Bank Danamon Indonesia Tbk', change: -1.20, marketCap: 150 },
+    { code: 'BBTN', name: 'Bank Tabungan Negara Tbk', change: -1.80, marketCap: 140 },
+    { code: 'PNBN', name: 'Bank Pan Indonesia Tbk', change: -1.10, marketCap: 130 },
+    { code: 'ARTO', name: 'Bank Jago Tbk', change: -3.50, marketCap: 160 },
+    { code: 'MEGA', name: 'Bank Mega Tbk', change: -0.50, marketCap: 170 },
   ],
   'Energy': [
-    { code: 'ADRO', name: 'Adaro Energy Indonesia Tbk', change: 3.48, marketCap: 520 },
-    { code: 'PTBA', name: 'Bukit Asam Tbk', change: 2.10, marketCap: 280 },
-    { code: 'ITMG', name: 'Indo Tambangraya Megah Tbk', change: 1.85, marketCap: 240 },
-    { code: 'PGAS', name: 'Perusahaan Gas Negara Tbk', change: 1.45, marketCap: 290 },
-    { code: 'MEDC', name: 'Medco Energi Internasional Tbk', change: 4.10, marketCap: 260 },
-    { code: 'AKRA', name: 'AKR Corporindo Tbk', change: 0.95, marketCap: 230 },
-    { code: 'INDI', name: 'Indika Energy Tbk', change: 1.70, marketCap: 140 },
-    { code: 'HRUM', name: 'Harum Energy Tbk', change: 2.80, marketCap: 150 },
-    { code: 'BUMI', name: 'Bumi Resources Tbk', change: 5.20, marketCap: 180 },
-    { code: 'BRMS', name: 'Bumi Resources Minerals Tbk', change: 3.90, marketCap: 170 },
-    { code: 'CUAN', name: 'Petrindo Jaya Kreasi Tbk', change: 6.40, marketCap: 310 },
+    { code: 'ADRO', name: 'Adaro Energy Indonesia Tbk', change: -3.48, marketCap: 520 },
+    { code: 'PTBA', name: 'Bukit Asam Tbk', change: -2.10, marketCap: 280 },
+    { code: 'ITMG', name: 'Indo Tambangraya Megah Tbk', change: -1.85, marketCap: 240 },
+    { code: 'PGAS', name: 'Perusahaan Gas Negara Tbk', change: -1.45, marketCap: 290 },
+    { code: 'MEDC', name: 'Medco Energi Internasional Tbk', change: -4.10, marketCap: 260 },
+    { code: 'AKRA', name: 'AKR Corporindo Tbk', change: -1.95, marketCap: 230 },
+    { code: 'BUMI', name: 'Bumi Resources Tbk', change: -3.20, marketCap: 180 },
+    { code: 'CUAN', name: 'Petrindo Jaya Kreasi Tbk', change: -4.40, marketCap: 310 },
   ],
   'Consumer Non-Cyclicals': [
-    { code: 'UNVR', name: 'Unilever Indonesia Tbk', change: 0.76, marketCap: 450 },
-    { code: 'ICBP', name: 'Indofood CBP Sukses Makmur Tbk', change: 1.15, marketCap: 420 },
-    { code: 'INDF', name: 'Indofood Sukses Makmur Tbk', change: 0.85, marketCap: 380 },
-    { code: 'MYOR', name: 'Mayora Indah Tbk', change: 1.40, marketCap: 260 },
-    { code: 'AMRT', name: 'Sumber Alfaria Trijaya Tbk', change: 2.10, marketCap: 390 },
-    { code: 'CPIN', name: 'Charoen Pokphand Indonesia Tbk', change: 1.30, marketCap: 310 },
-    { code: 'JPFA', name: 'Japfa Comfeed Indonesia Tbk', change: 2.40, marketCap: 190 },
-    { code: 'GGRM', name: 'Gudang Garam Tbk', change: -0.60, marketCap: 200 },
-    { code: 'HMSP', name: 'Hanjaya Mandala Sampoerna Tbk', change: -0.40, marketCap: 210 },
-    { code: 'CMRY', name: 'Cisarua Mountain Dairy Tbk', change: 1.90, marketCap: 180 },
+    { code: 'UNVR', name: 'Unilever Indonesia Tbk', change: -1.76, marketCap: 450 },
+    { code: 'ICBP', name: 'Indofood CBP Sukses Makmur Tbk', change: -1.15, marketCap: 420 },
+    { code: 'INDF', name: 'Indofood Sukses Makmur Tbk', change: -0.85, marketCap: 380 },
+    { code: 'MYOR', name: 'Mayora Indah Tbk', change: -1.40, marketCap: 260 },
+    { code: 'AMRT', name: 'Sumber Alfaria Trijaya Tbk', change: -2.10, marketCap: 390 },
+    { code: 'CPIN', name: 'Charoen Pokphand Indonesia Tbk', change: -1.30, marketCap: 310 },
+    { code: 'JPFA', name: 'Japfa Comfeed Indonesia Tbk', change: -1.40, marketCap: 190 },
   ],
   'Consumer Cyclicals': [
-    { code: 'ACES', name: 'Aspirasi Hidup Indonesia Tbk', change: 1.36, marketCap: 210 },
-    { code: 'MAPI', name: 'Mitra Adiperkasa Tbk', change: 2.40, marketCap: 230 },
-    { code: 'MAPA', name: 'MAP Aktif Adiperkasa Tbk', change: 1.90, marketCap: 180 },
-    { code: 'ERAA', name: 'Erajaya Swasembada Tbk', change: 0.80, marketCap: 120 },
-    { code: 'AUTO', name: 'Astra Otoparts Tbk', change: 1.50, marketCap: 130 },
-    { code: 'DRMA', name: 'Dharma Polimetal Tbk', change: 2.10, marketCap: 110 },
-    { code: 'FILM', name: 'MD Pictures Tbk', change: -2.30, marketCap: 160 },
-    { code: 'SCMA', name: 'Surya Citra Media Tbk', change: -1.20, marketCap: 95 },
+    { code: 'ACES', name: 'Aspirasi Hidup Indonesia Tbk', change: -3.36, marketCap: 210 },
+    { code: 'MAPI', name: 'Mitra Adiperkasa Tbk', change: -2.40, marketCap: 230 },
+    { code: 'MAPA', name: 'MAP Aktif Adiperkasa Tbk', change: -2.90, marketCap: 180 },
+    { code: 'ERAA', name: 'Erajaya Swasembada Tbk', change: -3.80, marketCap: 120 },
+    { code: 'FILM', name: 'MD Pictures Tbk', change: -4.30, marketCap: 160 },
   ],
   'Basic Materials': [
-    { code: 'TPIA', name: 'Chandra Asri Pacific Tbk', change: 2.76, marketCap: 720 },
-    { code: 'BRPT', name: 'Barito Pacific Tbk', change: 3.10, marketCap: 380 },
-    { code: 'INKP', name: 'Indah Kiat Pulp & Paper Tbk', change: 1.45, marketCap: 290 },
-    { code: 'TKIM', name: 'Pabrik Kertas Tjiwi Kimia Tbk', change: 1.20, marketCap: 180 },
-    { code: 'MDKA', name: 'Merdeka Copper Gold Tbk', change: 3.50, marketCap: 310 },
-    { code: 'ANTM', name: 'Aneka Tambang Tbk', change: 2.80, marketCap: 270 },
-    { code: 'INCO', name: 'Vale Indonesia Tbk', change: 1.90, marketCap: 240 },
-    { code: 'MBMA', name: 'Merdeka Battery Materials Tbk', change: 4.20, marketCap: 220 },
-    { code: 'NCKL', name: 'Trimegah Bangun Persada Tbk', change: 3.10, marketCap: 250 },
-    { code: 'SMGR', name: 'Semen Indonesia Tbk', change: -1.20, marketCap: 190 },
-    { code: 'INTP', name: 'Indocement Tunggal Prakarsa Tbk', change: -0.90, marketCap: 160 },
+    { code: 'TPIA', name: 'Chandra Asri Pacific Tbk', change: -2.76, marketCap: 720 },
+    { code: 'BRPT', name: 'Barito Pacific Tbk', change: -3.10, marketCap: 380 },
+    { code: 'INKP', name: 'Indah Kiat Pulp & Paper Tbk', change: -2.45, marketCap: 290 },
+    { code: 'MDKA', name: 'Merdeka Copper Gold Tbk', change: -3.50, marketCap: 310 },
+    { code: 'ANTM', name: 'Aneka Tambang Tbk', change: -2.80, marketCap: 270 },
+    { code: 'INCO', name: 'Vale Indonesia Tbk', change: -3.90, marketCap: 240 },
   ],
   'Technology': [
-    { code: 'GOTO', name: 'GoTo Gojek Tokopedia Tbk', change: 2.25, marketCap: 450 },
-    { code: 'BUKA', name: 'Bukalapak.com Tbk', change: 1.30, marketCap: 160 },
-    { code: 'EMTK', name: 'Elang Mahkota Teknologi Tbk', change: 0.90, marketCap: 180 },
-    { code: 'BELI', name: 'Global Digital Niaga Tbk (Blibli)', change: 0.50, marketCap: 210 },
-    { code: 'MTDL', name: 'Metrodata Electronics Tbk', change: 1.80, marketCap: 110 },
-    { code: 'DNET', name: 'Indoretail Makmur International Tbk', change: -3.50, marketCap: 190 },
-    { code: 'WIFI', name: 'Solusi Sinergi Digital Tbk', change: 4.10, marketCap: 85 },
+    { code: 'GOTO', name: 'GoTo Gojek Tokopedia Tbk', change: -1.25, marketCap: 450 },
+    { code: 'BUKA', name: 'Bukalapak.com Tbk', change: -1.30, marketCap: 160 },
+    { code: 'EMTK', name: 'Elang Mahkota Teknologi Tbk', change: -1.90, marketCap: 180 },
+    { code: 'BELI', name: 'Global Digital Niaga Tbk (Blibli)', change: -1.50, marketCap: 210 },
   ],
   'Infrastructures': [
-    { code: 'TLKM', name: 'Telkom Indonesia Tbk', change: 1.79, marketCap: 680 },
-    { code: 'ISAT', name: 'Indosat Tbk', change: 2.30, marketCap: 320 },
-    { code: 'EXCL', name: 'XL Axiata Tbk', change: 1.60, marketCap: 210 },
-    { code: 'TOWR', name: 'Sarana Menara Nusantara Tbk', change: 0.90, marketCap: 240 },
-    { code: 'TBIG', name: 'Tower Bersama Infrastructure Tbk', change: 1.10, marketCap: 220 },
-    { code: 'JSMR', name: 'Jasa Marga Tbk', change: 1.40, marketCap: 190 },
-    { code: 'ADHI', name: 'Adhi Karya Tbk', change: 0.60, marketCap: 70 },
-    { code: 'WIKA', name: 'Wijaya Karya Tbk', change: 0.50, marketCap: 65 },
+    { code: 'TLKM', name: 'Telkom Indonesia Tbk', change: -1.79, marketCap: 680 },
+    { code: 'ISAT', name: 'Indosat Tbk', change: -1.30, marketCap: 320 },
+    { code: 'EXCL', name: 'XL Axiata Tbk', change: -1.60, marketCap: 210 },
+    { code: 'TOWR', name: 'Sarana Menara Nusantara Tbk', change: -1.90, marketCap: 240 },
   ],
   'Healthcare': [
-    { code: 'KLBF', name: 'Kalbe Farma Tbk', change: -1.33, marketCap: 380 },
-    { code: 'MIKA', name: 'Mitra Keluarga Karyasehat Tbk', change: -0.90, marketCap: 260 },
-    { code: 'HEAL', name: 'Medikaloka Hermina Tbk', change: -1.10, marketCap: 220 },
-    { code: 'SILO', name: 'Siloam International Hospitals Tbk', change: -0.50, marketCap: 190 },
-    { code: 'SAME', name: 'Sarana Meditama Metropolitan Tbk', change: -1.80, marketCap: 85 },
-    { code: 'PRDA', name: 'Prodia Widyahusada Tbk', change: 0.40, marketCap: 75 },
-    { code: 'KAEF', name: 'Kimia Farma Tbk', change: -2.10, marketCap: 90 },
+    { code: 'KLBF', name: 'Kalbe Farma Tbk', change: -0.33, marketCap: 380 },
+    { code: 'MIKA', name: 'Mitra Keluarga Karyasehat Tbk', change: -0.20, marketCap: 260 },
+    { code: 'HEAL', name: 'Medikaloka Hermina Tbk', change: -0.10, marketCap: 220 },
   ],
   'Properties & Real Estate': [
-    { code: 'BSDE', name: 'Bumi Serpong Damai Tbk', change: 0.80, marketCap: 240 },
-    { code: 'CTRA', name: 'Ciputra Development Tbk', change: 1.20, marketCap: 260 },
-    { code: 'PWON', name: 'Pakuwon Jati Tbk', change: 0.90, marketCap: 210 },
-    { code: 'SMRA', name: 'Summarecon Agung Tbk', change: 0.60, marketCap: 160 },
-    { code: 'ASRI', name: 'Alam Sutera Realty Tbk', change: 0.40, marketCap: 95 },
-    { code: 'DILD', name: 'Intiland Development Tbk', change: -0.80, marketCap: 70 },
+    { code: 'BSDE', name: 'Bumi Serpong Damai Tbk', change: -1.80, marketCap: 240 },
+    { code: 'CTRA', name: 'Ciputra Development Tbk', change: -1.20, marketCap: 260 },
+    { code: 'PWON', name: 'Pakuwon Jati Tbk', change: -0.90, marketCap: 210 },
   ],
   'Industrials': [
-    { code: 'ASII', name: 'Astra International Tbk', change: 1.79, marketCap: 620 },
-    { code: 'UNTR', name: 'United Tractors Tbk', change: 2.10, marketCap: 410 },
-    { code: 'HEXA', name: 'Hexindo Adiperkasa Tbk', change: 1.50, marketCap: 95 },
-    { code: 'IMAS', name: 'Indomobil Sukses Internasional Tbk', change: 0.80, marketCap: 110 },
+    { code: 'ASII', name: 'Astra International Tbk', change: -1.47, marketCap: 620 },
+    { code: 'UNTR', name: 'United Tractors Tbk', change: -1.60, marketCap: 410 },
   ],
   'Transportation & Logistic': [
-    { code: 'BIRD', name: 'Blue Bird Tbk', change: 1.50, marketCap: 120 },
-    { code: 'GIAA', name: 'Garuda Indonesia Tbk', change: -1.20, marketCap: 85 },
-    { code: 'SMDR', name: 'Samudera Indonesia Tbk', change: 2.40, marketCap: 110 },
-    { code: 'TMAS', name: 'Temas Tbk', change: 1.90, marketCap: 95 },
-    { code: 'ASSA', name: 'Adi Sarana Armada Tbk', change: 0.80, marketCap: 90 },
+    { code: 'BIRD', name: 'Blue Bird Tbk', change: -2.50, marketCap: 120 },
+    { code: 'GIAA', name: 'Garuda Indonesia Tbk', change: -3.20, marketCap: 85 },
+    { code: 'SMDR', name: 'Samudera Indonesia Tbk', change: -2.40, marketCap: 110 },
   ]
 };
+
+function getSectorDisplayName(name, width) {
+  if (!name) return '';
+  if (width < 35) return '';
+
+  const shortNameMap = {
+    'Consumer Non-Cyclicals': { full: 'Consumer Non-Cyclicals', mid: 'Consumer Non-C.', short: 'Non-Cyclical', micro: 'NON-CYC' },
+    'Consumer Cyclicals': { full: 'Consumer Cyclicals', mid: 'Consumer Cyclical', short: 'Cyclical', micro: 'CYC' },
+    'Properties & Real Estate': { full: 'Properties & Real Estate', mid: 'Properties & RE', short: 'Property', micro: 'PROP' },
+    'Transportation & Logistic': { full: 'Transportation & Logistic', mid: 'Transportation', short: 'Transport', micro: 'TRANS' },
+    'Basic Materials': { full: 'Basic Materials', mid: 'Basic Materials', short: 'Basic-Ind', micro: 'BASIC' },
+    'Infrastructures': { full: 'Infrastructures', mid: 'Infrastructure', short: 'Infrastruc', micro: 'INFRA' },
+    'Industrials': { full: 'Industrials', mid: 'Industrials', short: 'Industrial', micro: 'IND' },
+    'Financials': { full: 'Financials', mid: 'Financials', short: 'Finance', micro: 'FIN' },
+    'Healthcare': { full: 'Healthcare', mid: 'Healthcare', short: 'Health', micro: 'HLTH' },
+    'Technology': { full: 'Technology', mid: 'Technology', short: 'Tech', micro: 'TECH' },
+    'Energy': { full: 'Energy', mid: 'Energy', short: 'Energy', micro: 'NRG' }
+  };
+
+  const entry = shortNameMap[name];
+  if (!entry) {
+    if (width > 150) return name;
+    if (width > 100) return name.length > 15 ? name.substring(0, 13) + '..' : name;
+    if (width > 60) return name.length > 8 ? name.substring(0, 7) + '..' : name;
+    return name.substring(0, 4);
+  }
+
+  if (width > 150) return entry.full;
+  if (width > 105) return entry.mid;
+  if (width > 65) return entry.short;
+  return entry.micro;
+}
 
 function getColor(c) {
   if (c > 0.05) return d3.scaleLinear().domain([0, 1, 3, 5]).range(["#183021", "#2E9E55", "#3FB36B", "#46C46E"])(c);
@@ -229,17 +223,17 @@ function getSectorMarketCap(secName) {
 
 function getSectorData() {
   const mapSectors = (props.sectors && props.sectors.length) ? props.sectors : [
-    { name: 'Financials', change: 0.57 },
-    { name: 'Energy', change: 3.48 },
-    { name: 'Basic Materials', change: 2.76 },
-    { name: 'Technology', change: 2.25 },
-    { name: 'Industrials', change: 1.79 },
-    { name: 'Consumer Cyclicals', change: 1.36 },
-    { name: 'Infrastructures', change: 1.79 },
-    { name: 'Properties & Real Estate', change: 0.80 },
-    { name: 'Consumer Non-Cyclicals', change: 0.76 },
-    { name: 'Transportation & Logistic', change: 1.50 },
-    { name: 'Healthcare', change: -1.33 },
+    { name: 'Basic Materials', change: -3.02 },
+    { name: 'Industrials', change: -1.47 },
+    { name: 'Infrastructures', change: -1.63 },
+    { name: 'Properties & Real Estate', change: -1.16 },
+    { name: 'Technology', change: -1.41 },
+    { name: 'Consumer Cyclicals', change: -3.04 },
+    { name: 'Energy', change: -2.82 },
+    { name: 'Financials', change: -2.00 },
+    { name: 'Healthcare', change: -0.26 },
+    { name: 'Consumer Non-Cyclicals', change: -1.45 },
+    { name: 'Transportation & Logistic', change: -2.70 },
   ];
 
   const result = mapSectors.map(s => {
@@ -267,12 +261,13 @@ function draw() {
   if (!stmapSvg.value || !stmapContainer.value) return;
   const container = stmapContainer.value;
   const W = container.clientWidth;
-  const H = 560;
+  const H = W <= 600 ? 420 : 520;
   const svg = d3.select(stmapSvg.value);
   svg.selectAll('*').remove();
 
   if (W === 0) return;
 
+  const defs = svg.append("defs");
   let root;
 
   // OVERVIEW MODE: Render 11 Sectors
@@ -291,11 +286,25 @@ function draw() {
     d3.treemap()
       .tile(d3.treemapBinary)
       .size([W, H])
-      .paddingInner(8)
+      .paddingInner(6)
       .round(true)(root);
 
+    const leaves = root.leaves();
+
+    leaves.forEach((d, i) => {
+      const w = Math.max(0, d.x1 - d.x0);
+      const h = Math.max(0, d.y1 - d.y0);
+      defs.append("clipPath")
+        .attr("id", `stmap-clip-sec-${i}`)
+        .append("rect")
+        .attr("x", 4)
+        .attr("y", 4)
+        .attr("width", Math.max(0, w - 8))
+        .attr("height", Math.max(0, h - 8));
+    });
+
     const nodes = svg.selectAll("g")
-      .data(root.leaves())
+      .data(leaves)
       .enter()
       .append("g")
       .attr("transform", d => `translate(${d.x0},${d.y0})`);
@@ -314,27 +323,55 @@ function draw() {
         draw();
       });
 
+    // Label Group with clip-path
+    const labelGroup = nodes.append("g")
+      .attr("clip-path", (d, i) => `url(#stmap-clip-sec-${i})`);
+
     // Sector Name Label
-    nodes.append("text")
+    labelGroup.append("text")
       .attr("class", "sec-name")
-      .attr("x", 10)
-      .attr("y", 24)
+      .attr("x", 8)
+      .attr("y", d => {
+        const h = d.y1 - d.y0;
+        return h < 50 ? 16 : 22;
+      })
       .attr("fill", "#ffffff")
-      .style("font-size", d => (d.x1 - d.x0) > 120 ? "14px" : (d.x1 - d.x0) > 70 ? "11px" : "9px")
+      .style("font-size", d => {
+        const w = d.x1 - d.x0;
+        if (w > 140) return "13px";
+        if (w > 90) return "11px";
+        return "10px";
+      })
       .style("font-weight", "700")
       .style("pointer-events", "none")
-      .text(d => (d.x1 - d.x0) > 40 ? d.data.name : '');
+      .text(d => getSectorDisplayName(d.data.name, d.x1 - d.x0));
 
     // Sector Change Return %
-    nodes.append("text")
+    labelGroup.append("text")
       .attr("class", "sec-ret")
-      .attr("x", 10)
-      .attr("y", d => (d.x1 - d.x0) > 120 ? 44 : 38)
+      .attr("x", 8)
+      .attr("y", d => {
+        const w = d.x1 - d.x0;
+        const h = d.y1 - d.y0;
+        const nameY = h < 50 ? 16 : 22;
+        const fontSize = w > 140 ? 13 : (w > 90 ? 11 : 10);
+        return nameY + fontSize + 4;
+      })
       .attr("fill", "#ffffff")
-      .style("font-size", d => (d.x1 - d.x0) > 120 ? "13px" : (d.x1 - d.x0) > 70 ? "11px" : "9px")
+      .style("font-size", d => {
+        const w = d.x1 - d.x0;
+        if (w > 140) return "12px";
+        if (w > 90) return "10.5px";
+        return "9.5px";
+      })
       .style("font-weight", "700")
       .style("pointer-events", "none")
-      .text(d => (d.x1 - d.x0) > 40 ? ((d.data.wret > 0 ? '+' : '') + d.data.wret.toFixed(2) + '%') : '');
+      .text(d => {
+        const w = d.x1 - d.x0;
+        const h = d.y1 - d.y0;
+        if (w < 35 || h < 35) return '';
+        return (d.data.wret > 0 ? '+' : '') + d.data.wret.toFixed(2) + '%';
+      });
   } 
   // ZOOMED MODE: Render Stocks in Selected Sector
   else {
@@ -352,11 +389,25 @@ function draw() {
     d3.treemap()
       .tile(d3.treemapBinary)
       .size([W, H])
-      .paddingInner(5)
+      .paddingInner(4)
       .round(true)(root);
 
+    const leaves = root.leaves();
+
+    leaves.forEach((d, i) => {
+      const w = Math.max(0, d.x1 - d.x0);
+      const h = Math.max(0, d.y1 - d.y0);
+      defs.append("clipPath")
+        .attr("id", `stmap-clip-stk-${i}`)
+        .append("rect")
+        .attr("x", 2)
+        .attr("y", 2)
+        .attr("width", Math.max(0, w - 4))
+        .attr("height", Math.max(0, h - 4));
+    });
+
     const nodes = svg.selectAll("g")
-      .data(root.leaves())
+      .data(leaves)
       .enter()
       .append("g")
       .attr("transform", d => `translate(${d.x0},${d.y0})`);
@@ -370,29 +421,32 @@ function draw() {
       .attr("stroke", "rgba(0,0,0,0.3)")
       .attr("stroke-width", 1);
 
+    const labelGroup = nodes.append("g")
+      .attr("clip-path", (d, i) => `url(#stmap-clip-stk-${i})`);
+
     // Stock Code Label
-    nodes.append("text")
+    labelGroup.append("text")
       .attr("class", "stk-code")
       .attr("x", d => (d.x1 - d.x0) / 2)
       .attr("y", d => (d.y1 - d.y0) / 2 - 2)
       .attr("text-anchor", "middle")
       .attr("fill", "#ffffff")
-      .style("font-size", d => Math.min(14, Math.max(10, (d.x1 - d.x0) / 4)) + "px")
+      .style("font-size", d => Math.min(13, Math.max(9, (d.x1 - d.x0) / 4)) + "px")
       .style("font-weight", "800")
       .style("pointer-events", "none")
-      .text(d => (d.x1 - d.x0 > 28 && d.y1 - d.y0 > 20) ? d.data.code : '');
+      .text(d => (d.x1 - d.x0 > 24 && d.y1 - d.y0 > 18) ? d.data.code : '');
 
     // Stock Return % Label
-    nodes.append("text")
+    labelGroup.append("text")
       .attr("class", "stk-ret")
       .attr("x", d => (d.x1 - d.x0) / 2)
-      .attr("y", d => (d.y1 - d.y0) / 2 + 12)
+      .attr("y", d => (d.y1 - d.y0) / 2 + 11)
       .attr("text-anchor", "middle")
       .attr("fill", "#ffffff")
-      .style("font-size", d => Math.min(12, Math.max(9, (d.x1 - d.x0) / 5)) + "px")
+      .style("font-size", d => Math.min(11, Math.max(8.5, (d.x1 - d.x0) / 5)) + "px")
       .style("font-weight", "600")
       .style("pointer-events", "none")
-      .text(d => (d.x1 - d.x0 > 36 && d.y1 - d.y0 > 32) ? ((d.data.wret > 0 ? '+' : '') + d.data.wret.toFixed(1) + '%') : '');
+      .text(d => (d.x1 - d.x0 > 32 && d.y1 - d.y0 > 28) ? ((d.data.wret > 0 ? '+' : '') + d.data.wret.toFixed(1) + '%') : '');
   }
 }
 
