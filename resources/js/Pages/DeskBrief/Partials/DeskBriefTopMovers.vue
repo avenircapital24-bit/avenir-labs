@@ -80,19 +80,12 @@ function formatMoneyValue(val) {
   const prefix = num < 0 ? '-' : (num > 0 ? '+' : '');
   let abs = Math.abs(num);
 
-  if (abs > 0 && abs < 100_000) {
-    if (abs >= 1000) {
-      return prefix + (abs / 1000).toFixed(2).replace('.', ',') + ' T';
-    }
-    return prefix + abs.toFixed(1).replace('.', ',') + ' M';
-  }
-
-  if (abs >= 1_000_000_000_000) {
-    return prefix + (abs / 1_000_000_000_000).toFixed(2).replace('.', ',') + ' T';
-  } else if (abs >= 1_000_000_000) {
-    return prefix + (abs / 1_000_000_000).toFixed(1).replace('.', ',') + ' M';
+  if (abs >= 1_000_000_000) {
+    return prefix + (abs / 1_000_000_000).toFixed(2).replace('.', ',') + ' B';
   } else if (abs >= 1_000_000) {
-    return prefix + (abs / 1_000_000).toFixed(1).replace('.', ',') + ' Jt';
+    return prefix + (abs / 1_000_000).toFixed(2).replace('.', ',') + ' M';
+  } else if (abs > 0 && abs < 100_000) {
+    return prefix + abs.toFixed(2).replace('.', ',') + ' B';
   }
   return prefix + abs.toLocaleString('id-ID');
 }
@@ -119,15 +112,27 @@ function formatDisplayValue(item) {
 function formatDisplaySub(item) {
   if (!item) return '-';
 
-  if (item.sub) return item.sub;
-
   if (activeTab.value === 'net_buy' || activeTab.value === 'net_sell') {
+    if (item.sub) {
+      let s = item.sub;
+      let isNeg = s.includes('-') || s.includes('−');
+      let numStr = s.replace(/[^0-9.]/g, '');
+      let num = parseFloat(numStr);
+      if (!isNaN(num)) {
+        let val = isNeg ? -num : num;
+        let prefix = val < 0 ? '-' : '+';
+        return prefix + Math.abs(val).toFixed(2).replace('.', ',') + ' B';
+      }
+      return s;
+    }
     if (item.net_flow) return item.net_flow;
     const netVal = item.foreign_net ?? item.net_buy ?? item.net_sell ?? item.net_buy_val ?? item.net_sell_val ?? item.net;
     if (netVal !== undefined && netVal !== null) {
       return formatMoneyValue(netVal);
     }
   }
+
+  if (item.sub) return item.sub;
 
   if (activeTab.value === 'value') {
     if (item.value_str) return item.value_str;
