@@ -38,9 +38,11 @@ def run(input_path, output_path):
         
         # Only include rows that have a valid price
         if p > 0:
+            fnet_bn = (fnet / 1e9) if abs(fnet) > 1e6 else fnet
+            val_bn  = (val / 1e9) if abs(val) > 1e6 else val
             results[d] = {
-                "FOREIGN_NET_TODAY": fnet / 1e9 if fnet != 0 else 0,
-                "VALUE_TRADED_BN_IDR": val / 1e9,
+                "FOREIGN_NET_TODAY": fnet_bn,
+                "VALUE_TRADED_BN_IDR": val_bn,
                 "OPEN": o,
                 "HIGH": h,
                 "LOW": l,
