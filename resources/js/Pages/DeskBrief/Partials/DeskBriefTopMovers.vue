@@ -64,15 +64,16 @@ const fallbackData = {
     { symbol: 'BRPT', name: 'Barito Pacific Tbk.', last_close: 1830, value_str: '980,4 M', value: 980400000000, change_abs: -29, price_pct: -1.61, badge: 'C', badge_type: 'purp', logo_url: getStockLogo('BRPT') },
     { symbol: 'BBRI', name: 'Bank Rakyat Indonesia Tbk.', last_close: 3020, value_str: '850,2 M', value: 850200000000, change_abs: -49, price_pct: -1.63, badge: 'C', badge_type: 'purp', logo_url: getStockLogo('BBRI') },
     { symbol: 'BMRI', name: 'Bank Mandiri Tbk.', last_close: 6400, value_str: '842,1 M', value: 842100000000, change_abs: 100, price_pct: 1.59, badge: 'C', badge_type: 'purp', logo_url: getStockLogo('BMRI') },
-    { symbol: 'TLKM', name: 'Telkom Indonesia Tbk.', last_close: 2850, value_str: '625,8 M', value: 625800000000, change_abs: 50, price_pct: 1.79, badge: 'C', badge_type: 'purp', logo_url: getStockLogo('TLKM') },
+    { symbol: 'TLKM', name: 'Telkom Indonesia Tbk.', last_close: 2850, value_str: '625,8 M', value: 625800000000, change_abs: 50, price_pct: 1.79, badge: 'C', badge_type: 'purp', logo_url: getStockLogo('TLKM') }
   ],
   volume: [
-    { symbol: 'BRMS', name: 'Bumi Resources Minerals Tbk.', last_close: 340, volume_str: '4,8M lot', volume: 4800000, change_abs: 18, price_pct: 5.59, badge: 'C', badge_type: 'purp', logo_url: getStockLogo('BRMS') },
-    { symbol: 'DEWA', name: 'Dewa Mining Tbk.', last_close: 185, volume_str: '3,9M lot', volume: 3900000, change_abs: 12, price_pct: 6.94, badge: '!', badge_type: 'warn', logo_url: getStockLogo('DEWA') },
-    { symbol: 'BUMI', name: 'Bumi Resources Tbk.', last_close: 142, volume_str: '3,2M lot', volume: 3200000, change_abs: 4, price_pct: 2.90, badge: 'C', badge_type: 'purp', logo_url: getStockLogo('BUMI') },
-    { symbol: 'ENRG', name: 'Energi Mega Persada Tbk.', last_close: 260, volume_str: '2,5M lot', volume: 2500000, change_abs: 14, price_pct: 5.69, badge: 'C', badge_type: 'purp', logo_url: getStockLogo('ENRG') },
-    { symbol: 'PSAB', name: 'J Resources Asia Pasifik Tbk.', last_close: 298, volume_str: '2,1M lot', volume: 2100000, change_abs: 16, price_pct: 5.67, badge: '!', badge_type: 'warn', logo_url: getStockLogo('PSAB') },
+    { symbol: 'BRMS', name: 'Bumi Resources Minerals Tbk.', last_close: 340, volume_str: '4.800.000 lot', volume: 4800000, change_abs: 18, price_pct: 5.59, badge: 'C', badge_type: 'purp', logo_url: getStockLogo('BRMS') },
+    { symbol: 'DEWA', name: 'Dewa Mining Tbk.', last_close: 185, volume_str: '3.900.000 lot', volume: 3900000, change_abs: 12, price_pct: 6.94, badge: '!', badge_type: 'warn', logo_url: getStockLogo('DEWA') },
+    { symbol: 'BUMI', name: 'Bumi Resources Tbk.', last_close: 142, volume_str: '3.200.000 lot', volume: 3200000, change_abs: 4, price_pct: 2.90, badge: 'C', badge_type: 'purp', logo_url: getStockLogo('BUMI') },
+    { symbol: 'ENRG', name: 'Energi Mega Persada Tbk.', last_close: 260, volume_str: '2.500.000 lot', volume: 2500000, change_abs: 14, price_pct: 5.69, badge: 'C', badge_type: 'purp', logo_url: getStockLogo('ENRG') },
+    { symbol: 'PSAB', name: 'J Resources Asia Pasifik Tbk.', last_close: 298, volume_str: '2.100.000 lot', volume: 2100000, change_abs: 16, price_pct: 5.67, badge: '!', badge_type: 'warn', logo_url: getStockLogo('PSAB') },
   ],
+
   net_buy: [
     { symbol: 'BBCA', name: 'Bank Central Asia Tbk.', last_close: 9850, net_flow: '+450,2 M', net_buy_val: 450200000000, change_abs: 125, price_pct: 1.29, badge: '⚑', badge_type: 'ok', logo_url: getStockLogo('BBCA') },
     { symbol: 'BMRI', name: 'Bank Mandiri Tbk.', last_close: 6400, net_flow: '+310,8 M', net_buy_val: 310800000000, change_abs: 100, price_pct: 1.59, badge: '⚑', badge_type: 'ok', logo_url: getStockLogo('BMRI') },
@@ -148,11 +149,6 @@ function formatVolumeValue(val) {
   if (val === null || val === undefined || isNaN(val)) return null;
   const num = Number(val);
   const abs = Math.abs(num);
-  if (abs >= 1_000_000) {
-    return (abs / 1_000_000).toFixed(1).replace('.', ',') + 'M lot';
-  } else if (abs >= 1_000) {
-    return (abs / 1_000).toFixed(1).replace('.', ',') + 'rb lot';
-  }
   return abs.toLocaleString('id-ID') + ' lot';
 }
 
