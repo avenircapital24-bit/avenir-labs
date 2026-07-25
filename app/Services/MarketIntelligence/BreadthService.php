@@ -99,14 +99,16 @@ class BreadthService
                             ];
                             // Ensure realistic constraints for valid movers
                             if ($pct > -100 && $pct < 500) {
+                                $fNet = (float)($data['foreign_net'] ?? ((float)($data['foreign_buy'] ?? 0) - (float)($data['foreign_sell'] ?? 0)));
                                 $stocks[] = [
                                     'symbol' => $data['symbol'],
                                     'price_pct' => round($pct, 2),
                                     'last_close' => $data['close'],
-                                    'flow_confirmed' => true, // Default true, can be enhanced with Foreign Flow later
+                                    'flow_confirmed' => true,
                                     'trading_value' => (float)($data['trading_value'] ?? 0),
                                     'volume' => (float)($data['volume'] ?? 0),
-                                    'frequency' => (float)($data['frequency'] ?? 0)
+                                    'frequency' => (float)($data['frequency'] ?? 0),
+                                    'foreign_net' => $fNet
                                 ];
                             }
                         }
@@ -138,13 +140,23 @@ class BreadthService
 
                 usort($stocks, fn($a, $b) => $b['frequency'] <=> $a['frequency']);
                 $frequencies = array_slice($stocks, 0, 20);
+
+                usort($stocks, fn($a, $b) => $b['foreign_net'] <=> $a['foreign_net']);
+                $netBuy = array_filter($stocks, fn($s) => ($s['foreign_net'] ?? 0) > 0);
+                $netBuy = array_slice($netBuy, 0, 20);
+
+                usort($stocks, fn($a, $b) => $a['foreign_net'] <=> $b['foreign_net']);
+                $netSell = array_filter($stocks, fn($s) => ($s['foreign_net'] ?? 0) < 0);
+                $netSell = array_slice($netSell, 0, 20);
                 
                 $topMoversPayload = [
                     'gainers' => array_values($gainers),
                     'losers' => array_values($losers),
                     'volumes' => array_values($volumes),
                     'values' => array_values($values),
-                    'frequencies' => array_values($frequencies)
+                    'frequencies' => array_values($frequencies),
+                    'net_buy' => array_values($netBuy),
+                    'net_sell' => array_values($netSell)
                 ];
                 
                 MarketSnapshot::updateOrCreate(
