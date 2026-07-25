@@ -27,15 +27,13 @@ def get_quadrant(x, y):
 
 def calculate_rrg_metrics(prices_df, benchmark_df, target_cols, id_col, value_col, lag=8, span=8):
     """
-    Computes RS-Ratio and RS-Momentum according to Avenir Research PRD v1.0 Section 3.3:
-    1. Base Relative Strength = Normalized Sector Price / Normalized Benchmark Price * 100
-    2. RS-Ratio = 100 + Cross-sectional Z-score of RS * 2 (EMA-smoothed, span=8)
-    3. RS-Momentum = 100 + Cross-sectional Z-score of RS-Ratio ROC (LAG=8) * 2 (EMA-smoothed, span=8)
+    Computes RS-Ratio and RS-Momentum according to Standard JdK RRG:
+    1. Base Relative Strength = Sector Price / Benchmark Price * 100
+    2. RS-Ratio = 100 + Cross-sectional Z-score of RS relative to rolling 30-session trend * 2 (EMA_8)
+    3. RS-Momentum = 100 + Cross-sectional Z-score of 8-session Rate of Change of Base RS * 2 (EMA_8)
+    This orthogonal Position (X) & Velocity (Y) formulation produces authentic JdK 2D clockwise quadrant rotations.
     """
-    # 1. Create wide format price dataframe: index = date, columns = security/sector identifiers
     price_pivot = prices_df.pivot(index='date', columns=id_col, values=value_col)
-    
-    # Merge with benchmark
     merged = price_pivot.join(benchmark_df.set_index('date')['value'].rename('benchmark'), how='inner')
     merged = merged.sort_index()
     
@@ -59,21 +57,18 @@ def calculate_rrg_metrics(prices_df, benchmark_df, target_cols, id_col, value_co
     elif len(dates) == 0:
         raise ValueError("Price history is empty for RRG calculation.")
         
-    bench = merged['benchmark']
+    bench = merged['benchmark'].replace(0, 1e-9)
     
-    # 2. Base Relative Strength: Normalize sector price and benchmark to 100 at window start
-    base_p = merged[target_cols].bfill().ffill().iloc[0].replace(0, 1e-9)
-    base_b = bench.iloc[0] if bench.iloc[0] != 0 else 1e-9
+    # 1. Base Relative Strength: Sector Price / Benchmark Price * 100
+    rs_df = merged[target_cols].div(bench, axis=0) * 100.0
     
-    norm_p = merged[target_cols].div(base_p, axis=1) * 100.0
-    norm_b = (bench / base_b) * 100.0
+    # 2. RS-Ratio: Position relative to rolling 30-session trend
+    rs_mean30 = rs_df.rolling(window=30, min_periods=1).mean()
+    rs_norm = (rs_df / rs_mean30 - 1.0) * 100.0
     
-    rs_df = norm_p.div(norm_b, axis=0) * 100.0
-    
-    # 3. RS-Ratio: Cross-sectional z-score of relative strength across target items * 2 + 100
     rs_ratio_raw = pd.DataFrame(index=dates, columns=target_cols, dtype=float)
     for date in dates:
-        row = rs_df.loc[date].astype(float)
+        row = rs_norm.loc[date].astype(float)
         m = row.mean()
         s = row.std(ddof=0)
         if pd.isna(s) or s == 0:
@@ -84,11 +79,11 @@ def calculate_rrg_metrics(prices_df, benchmark_df, target_cols, id_col, value_co
     # RS-Ratio EMA Smoothing (span=8)
     rs_ratio_df = rs_ratio_raw.ewm(span=span, adjust=False).mean()
     
-    # 4. RS-Momentum: Rate of change of RS-Ratio over lag=8 periods
-    roc = (rs_ratio_df / rs_ratio_df.shift(lag) - 1.0) * 100.0
+    # 3. RS-Momentum: Velocity (8-session Rate of Change of Base RS)
+    rs_roc = (rs_df / rs_df.shift(lag) - 1.0) * 100.0
     rs_mom_raw = pd.DataFrame(index=dates, columns=target_cols, dtype=float)
     for date in dates:
-        row = roc.loc[date].astype(float)
+        row = rs_roc.loc[date].astype(float)
         if row.isna().any():
             rs_mom_raw.loc[date] = np.nan
             continue
@@ -99,7 +94,7 @@ def calculate_rrg_metrics(prices_df, benchmark_df, target_cols, id_col, value_co
         else:
             rs_mom_raw.loc[date] = 100.0 + ((row - m) / s) * 2.0
             
-    # RS-Momentum EMA Smoothing
+    # RS-Momentum EMA Smoothing (span=8)
     rs_mom_df = rs_mom_raw.ewm(span=span, adjust=False).mean()
             
     return rs_ratio_df, rs_mom_df, dates
