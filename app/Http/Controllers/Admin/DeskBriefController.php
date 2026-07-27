@@ -704,6 +704,11 @@ PYTHON;
             ksort($rawRows);
             ksort($m2Amounts);
 
+            // Clean up previous macro upload records to purge old corrupt dates
+            \App\Models\MarketSnapshot::whereIn('symbol_or_metric', [
+                'GROWTH_INDONESIA', 'INFLATION_INDONESIA', 'LIQUIDITY_M2', 'FX_FLOW'
+            ])->where('source', 'excel_macro_upload')->delete();
+
             $prevInf = null;
 
             foreach ($rawRows as $parsedDate => $d) {
