@@ -38,6 +38,7 @@ const props = defineProps({
   rrgSector:   { type: Object, default: null },
   rrgStocks:   { type: Object, default: null },
   sectorStocks: { type: Object, default: () => ({}) },
+  macroHistory: { type: Object, default: () => ({}) },
 });
 
 // ──────────────────────────────────────────────
@@ -139,8 +140,13 @@ const brief = computed(() => {
     subHeadline: data.so_what || props.periodConclusion || data.market_read || mockData.subHeadline,
     regimeText: data.so_what || mockData.regimeText,
     macroCards: props.macroCards?.length ? props.macroCards.map(mc => {
-      const titleLower = (mc.title || mc.symbol_or_metric || '').toLowerCase();
-      const key = mc.key || (titleLower.includes('growth') ? 'growth' : (titleLower.includes('inflation') ? 'inflation' : (titleLower.includes('m2') || titleLower.includes('liquidity') ? 'm2' : 'fxflow')));
+      const rawKey = String(mc.key || mc.title || '').toLowerCase();
+      let key = 'growth';
+      if (rawKey.includes('growth')) key = 'growth';
+      else if (rawKey.includes('inf')) key = 'inflation';
+      else if (rawKey.includes('m2') || rawKey.includes('liq')) key = 'm2';
+      else if (rawKey.includes('fx') || rawKey.includes('flow')) key = 'fxflow';
+
       return {
         key: key,
         title: mc.title || 'MACRO',
@@ -250,8 +256,8 @@ const MACRO_META = {
     source: 'Bank Indonesia / BPS, rilis bulanan ~tgl 1-7 bulan berikutnya.',
   },
   m2: {
-    title: 'Liquidity (M2) — Money Supply Growth YoY',
-    unit: '%', sign: '+',
+    title: 'Liquidity (M2) — Money Supply (T)',
+    unit: ' T', sign: '',
     source: 'Bank Indonesia, rilis bulanan ~tgl 20-23 bulan berikutnya.',
   },
   fxflow: {
@@ -263,8 +269,23 @@ const MACRO_META = {
 
 const currentMacroMeta = computed(() => MACRO_META[activeMetric.value] || MACRO_META.growth);
 
+const hasRealMacroHistory = computed(() => {
+  return props.macroHistory && props.macroHistory[activeMetric.value] && props.macroHistory[activeMetric.value].length > 0;
+});
+
 const macroPoints = computed(() => {
-  return (MACRO_DUMMY[activeMetric.value] && MACRO_DUMMY[activeMetric.value][activeRange.value]) || [];
+  const metricData = (props.macroHistory && props.macroHistory[activeMetric.value] && props.macroHistory[activeMetric.value].length > 0)
+    ? props.macroHistory[activeMetric.value]
+    : ((MACRO_DUMMY[activeMetric.value] && MACRO_DUMMY[activeMetric.value]['10y']) || []);
+
+  if (!metricData.length) return [];
+
+  if (activeRange.value === '5y') {
+    const limit = activeMetric.value === 'growth' ? 20 : 60;
+    return metricData.slice(-limit);
+  }
+
+  return metricData;
 });
 
 const macroCoords = computed(() => {
@@ -310,7 +331,12 @@ const macroAxisLabels = computed(() => {
 
 function openMacroModal(metricKey) {
   if (metricKey) {
-    activeMetric.value = metricKey;
+    const k = String(metricKey).toLowerCase();
+    if (k.includes('growth')) activeMetric.value = 'growth';
+    else if (k.includes('inf')) activeMetric.value = 'inflation';
+    else if (k.includes('m2') || k.includes('liq')) activeMetric.value = 'm2';
+    else if (k.includes('fx') || k.includes('flow')) activeMetric.value = 'fxflow';
+    else activeMetric.value = k;
   }
   isMacroModalOpen.value = true;
 }
@@ -766,7 +792,9 @@ function getConfClass(label) {
   <div class="macro-modal-bg" :class="{ open: isMacroModalOpen }" @click="closeMacroModal">
     <div class="macro-modal" @click.stop>
       <span class="macro-modal-close" @click="closeMacroModal">✕</span>
-      <h3>{{ currentMacroMeta.title }}</h3><span class="macro-dummy-tag">DATA DUMMY</span>
+      <h3>{{ currentMacroMeta.title }}</h3>
+      <span v-if="hasRealMacroHistory" class="macro-dummy-tag" style="background:rgba(70,196,110,0.15);color:#46C46E;border-color:rgba(70,196,110,0.3);">DATA RESMI</span>
+      <span v-else class="macro-dummy-tag">DATA DUMMY</span>
       <div class="sub">{{ currentMacroMeta.source }}</div>
       <div class="macro-range-toggle">
         <button :class="{ on: activeRange === '5y' }" @click="activeRange = '5y'">5 Tahun</button>
@@ -803,7 +831,12 @@ function getConfClass(label) {
         <span v-for="(lbl, idx) in macroAxisLabels" :key="idx">{{ lbl }}</span>
       </div>
       <div class="macro-modal-note">
-        <b>⚠️ Data dummy</b> — histori 5/10 tahun di atas adalah data placeholder untuk demonstrasi tampilan, BUKAN angka resmi BPS/BI. Nilai periode terakhir (titik paling kanan) dikunci ke angka riil yang sudah diverifikasi; titik-titik sebelumnya acak. Ganti dengan data resmi sebelum dipakai untuk analisis nyata. Sumber (utk data riil nanti): {{ currentMacroMeta.source }}
+        <template v-if="hasRealMacroHistory">
+          <b>✅ Data Resmi</b> — histori {{ activeRange === '5y' ? '5 Tahun' : '10 Tahun' }} di atas di-import langsung dari Excel Data Makro (BPS/BI). Sumber: {{ currentMacroMeta.source }}
+        </template>
+        <template v-else>
+          <b>⚠️ Data dummy</b> — histori 5/10 tahun di atas adalah data placeholder untuk demonstrasi tampilan, BUKAN angka resmi BPS/BI. Nilai periode terakhir (titik paling kanan) dikunci ke angka riil yang sudah diverifikasi; titik-titik sebelumnya acak. Ganti dengan data resmi sebelum dipakai untuk analisis nyata. Sumber (utk data riil nanti): {{ currentMacroMeta.source }}
+        </template>
       </div>
     </div>
   </div>

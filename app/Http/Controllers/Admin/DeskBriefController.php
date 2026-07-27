@@ -748,29 +748,15 @@ PYTHON;
                     }
                 }
 
-                // Col D: M2 Liquidity
-                if ($d['m2'] !== null) {
-                    $valM2 = $d['m2'];
-                    $m2Growth = null;
-                    if ($valM2 < 100) {
-                        $m2Growth = $valM2;
-                    } else {
-                        $parts = explode('-', $parsedDate);
-                        $prevYearDate = sprintf('%04d-%02d-01', (int)$parts[0] - 1, (int)$parts[1]);
-                        if (isset($m2Amounts[$prevYearDate]) && $m2Amounts[$prevYearDate] > 0) {
-                            $m2Growth = (($valM2 - $m2Amounts[$prevYearDate]) / $m2Amounts[$prevYearDate]) * 100;
-                        }
-                    }
-
-                    if ($m2Growth !== null) {
-                        $m2Growth = round($m2Growth, 1);
-                        $status = $m2Growth >= 8.0 ? 'EKSPANSIF' : 'STABIL';
-                        \App\Models\MarketSnapshot::updateOrCreate(
-                            ['date' => $parsedDate, 'symbol_or_metric' => 'LIQUIDITY_M2'],
-                            ['value' => $m2Growth, 'status' => $status, 'source' => 'excel_macro_upload']
-                        );
-                        $count++;
-                    }
+                // Col D: M2 Liquidity (Amount in Trillion IDR)
+                if ($d['m2'] !== null && $d['m2'] !== '') {
+                    $valM2 = (float)$d['m2'];
+                    $status = 'EKSPANSIF';
+                    \App\Models\MarketSnapshot::updateOrCreate(
+                        ['date' => $parsedDate, 'symbol_or_metric' => 'LIQUIDITY_M2'],
+                        ['value' => round($valM2, 1), 'status' => $status, 'source' => 'excel_macro_upload']
+                    );
+                    $count++;
                 }
 
                 // Col E: FX & Flow

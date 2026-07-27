@@ -241,12 +241,12 @@ class DeskBriefController extends Controller
         }
 
         // Dynamic M2
-        $m2Val    = $m2Snap?->value ? ('+' . number_format($m2Snap->value, 1) . '%') : '+10.8%';
+        $m2Val    = $m2Snap?->value ? (number_format($m2Snap->value, 1, '.', ',') . ' T') : '10,432.8 T';
         $m2Status = $m2Snap?->status ?: 'EKSPANSIF';
-        $m2Desc   = 'M2 growth May 2026 YoY (BI)';
+        $m2Desc   = 'M2 Jun 2026 (BI)';
         if ($m2Snap?->date) {
             $md = \Carbon\Carbon::parse($m2Snap->date);
-            $m2Desc = "M2 growth " . $md->format('M Y') . " YoY (BI)";
+            $m2Desc = "M2 " . $md->format('M Y') . " (BI)";
         }
 
         // Dynamic FX
@@ -334,6 +334,51 @@ class DeskBriefController extends Controller
             $confData = $confluenceService->calculateAndStore($date, $rrgSector);
         }
 
+        $macroHistoryRecords = MarketSnapshot::whereIn('symbol_or_metric', [
+            'GROWTH_INDONESIA', 'INFLATION_INDONESIA', 'LIQUIDITY_M2', 'FX_FLOW'
+        ])
+        ->where('date', '<=', $date)
+        ->orderBy('date', 'asc')
+        ->get(['date', 'symbol_or_metric', 'value'])
+        ->groupBy('symbol_or_metric');
+
+        $macroHistory = [
+            'growth' => ($macroHistoryRecords->get('GROWTH_INDONESIA') ?? collect())->map(function ($item) {
+                $d = \Carbon\Carbon::parse($item->date);
+                $q = ceil($d->month / 3);
+                $yr = $d->format('y');
+                return [
+                    'l' => "Q{$q}'{$yr}",
+                    'v' => round((float)$item->value, 2),
+                    'date' => $d->toDateString(),
+                ];
+            })->values(),
+            'inflation' => ($macroHistoryRecords->get('INFLATION_INDONESIA') ?? collect())->map(function ($item) {
+                $d = \Carbon\Carbon::parse($item->date);
+                return [
+                    'l' => $d->format('m/y'),
+                    'v' => round((float)$item->value, 2),
+                    'date' => $d->toDateString(),
+                ];
+            })->values(),
+            'm2' => ($macroHistoryRecords->get('LIQUIDITY_M2') ?? collect())->map(function ($item) {
+                $d = \Carbon\Carbon::parse($item->date);
+                return [
+                    'l' => $d->format('m/y'),
+                    'v' => round((float)$item->value, 1),
+                    'date' => $d->toDateString(),
+                ];
+            })->values(),
+            'fxflow' => ($macroHistoryRecords->get('FX_FLOW') ?? collect())->map(function ($item) {
+                $d = \Carbon\Carbon::parse($item->date);
+                return [
+                    'l' => $d->format('m/y'),
+                    'v' => round((float)$item->value, 1),
+                    'date' => $d->toDateString(),
+                ];
+            })->values(),
+        ];
+
         return Inertia::render('DeskBrief/Index', [
             'date' => $date,
             'isPreview' => $previewId && $latestBrief && $latestBrief->status !== 'published',
@@ -375,6 +420,7 @@ class DeskBriefController extends Controller
             'events' => $eventsList,
             'economicEvents' => $eventsList,
             'macroCards' => $macroCards,
+            'macroHistory' => $macroHistory,
             'delta' => $delta,
             'todayStance' => $todayStance,
             'yesterdayStance' => $yesterdayStance,
