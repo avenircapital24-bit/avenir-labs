@@ -24,6 +24,9 @@ jobs:
             # 1. Pindah ke direktori web untuk branch live
             cd /home/avenir/live_html
 
+            # Pastikan remote origin menggunakan SSH agar tidak minta username/password HTTPS
+            git remote set-url origin git@github.com:hasanarofid/avenir-new.git || true
+
             # 2. Tarik kode terbaru dari branch live
             git fetch --all
             git reset --hard origin/live
