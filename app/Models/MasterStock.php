@@ -23,6 +23,9 @@ class MasterStock extends Model
         'logo_url',
         'fiscal_year_end',
         'fs_date',
+        'eps',
+        'book_value',
+        'roe',
     ];
 
     protected $casts = [

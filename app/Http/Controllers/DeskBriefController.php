@@ -327,12 +327,19 @@ class DeskBriefController extends Controller
             ]);
         }
 
+        $confluenceService = app(\App\Services\MarketIntelligence\ConfluenceService::class);
+        $confData = $confluenceService->getConfluence($date);
+        if (empty($confData) || empty($confData['rows'])) {
+            $confData = $confluenceService->calculateAndStore($date, $rrgSector);
+        }
+
         return Inertia::render('DeskBrief/Index', [
             'date' => $date,
             'isPreview' => $previewId && $latestBrief && $latestBrief->status !== 'published',
             'deskBrief' => $latestBrief,
             'snapshots' => $this->getSnapshots(),
             'topMovers' => $this->getTopMovers($date),
+            'conf' => $confData,
             'ffd' => $ffd,
             'rrgSector' => $rrgSector,
             'rrgStocks' => $rrgStocks,

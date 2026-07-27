@@ -379,8 +379,13 @@ class DeskBriefController extends Controller
     public function uploadMasterlist(Request $request)
     {
         $request->validate([
-            'excel_file' => 'required|file|mimes:xlsx,xls,csv|max:10240'
+            'excel_file' => 'required|file|max:51200'
         ]);
+
+        $extension = strtolower($request->file('excel_file')->getClientOriginalExtension());
+        if (!in_array($extension, ['xlsx', 'xls', 'csv'])) {
+            return back()->withErrors(['excel_file' => 'File harus berupa Excel (.xlsx atau .xls) atau CSV']);
+        }
 
         try {
             $path     = $request->file('excel_file')->store('masterlist', 'local');
@@ -391,7 +396,14 @@ class DeskBriefController extends Controller
             // Regenerate sector_master.csv for Python sector_rotation.py
             $this->rebuildSectorMasterCsv($fullPath);
 
-            return back()->with('success', 'Masterlist Saham berhasil diupdate!');
+            // Clear snapshot cache & recalculate Signal Confluence for Panel 5
+            \App\Models\MarketSnapshot::where('symbol_or_metric', 'SIGNAL_CONFLUENCE')->delete();
+            $latestDate = \App\Models\StockPrice::max('date') ?? today()->toDateString();
+            $rrgSector = \App\Models\MarketSnapshot::where('symbol_or_metric', 'RRG_SECTOR')->whereDate('date', '<=', $latestDate)->orderBy('date', 'desc')->value('sparkline_json');
+            
+            app(\App\Services\MarketIntelligence\ConfluenceService::class)->calculateAndStore($latestDate, is_array($rrgSector) ? $rrgSector : null);
+
+            return back()->with('success', 'Masterlist Saham & Data Keuangan (Financial Data and Ratio) berhasil diupdate!');
         } catch (\Exception $e) {
             return back()->withErrors(['excel_file' => 'Gagal mengupload Masterlist: ' . $e->getMessage()]);
         }

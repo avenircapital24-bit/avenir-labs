@@ -452,14 +452,14 @@ const showBreakdown = (stance) => {
         </summary>
         
         <div class="p-6 grid grid-cols-1 md:grid-cols-4 gap-4 cursor-default">
-          <!-- Masterlist -->
+          <!-- Masterlist & Financial Data -->
           <div class="bg-[#2a2a2a] p-4 rounded-lg border border-indigo-500/20 flex flex-col justify-between">
             <div>
-              <div class="text-indigo-400 font-bold mb-1">Masterlist Saham</div>
-              <p class="text-xs text-gray-400 mb-4 leading-relaxed">Update daftar Indeks & Sektor Saham (Jarang dilakukan).</p>
+              <div class="text-indigo-400 font-bold mb-1">Financial Data & Ratio (Bulanan)</div>
+              <p class="text-xs text-gray-400 mb-4 leading-relaxed">Upload file <span class="text-gray-300 font-medium">Financial Data and Ratio - [Month] [Year].xlsx</span> (Untuk menghitung Signal Confluence Panel 5).</p>
             </div>
             <button @click.stop="showMasterlistModal = true" class="w-full py-2 bg-indigo-600/10 hover:bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 rounded-lg text-sm font-medium transition-colors flex justify-center items-center gap-2">
-              <Upload class="w-4 h-4" /> Upload Masterlist
+              <Upload class="w-4 h-4" /> Upload Financial Data & Masterlist
             </button>
           </div>
 

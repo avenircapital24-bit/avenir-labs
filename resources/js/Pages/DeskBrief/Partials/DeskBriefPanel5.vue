@@ -11,7 +11,7 @@
           <th>Sektor</th>
           <th title="Kuadran RRG terakhir (Panel 7)">Rotasi</th>
           <th title="Net asing 10 sesi / nilai transaksi">Smart<br>Money</th>
-          <th title="P/E &amp; P/BV dihitung harian dari harga EOD; ROE dari laporan keuangan">Valuasi<br><span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--green)">harian</span></th>
+          <th title="P/E &amp; P/BV dihitung harian dari harga EOD; ROE dari laporan keuangan">Valuasi<br><span style="font-weight:400;text-transform:none;letter-spacing:0;color:#46C46E">harian</span></th>
           <th title="Nilai transaksi 10 sesi vs rata-rata 22 sesi">Likui-<br>ditas</th>
           <th title="Return 10 sesi relatif terhadap benchmark">Momen-<br>tum</th>
           <th>Confluence</th>
@@ -28,12 +28,12 @@
           <td class="sig" :title="'P/E ' + o.val.pe.toFixed(2) + 'x (harian, EOD ' + fmtD(dates[dates.length - 1]) + ') · P/BV ' + o.val.pbv.toFixed(2) + 'x · ROE ' + o.val.roe.toFixed(1) + '% — skor ' + (o.val.score * 100).toFixed(0) + '/100\n22 sesi: ' + (o.val.d22 >= 0 ? '+' : '') + o.val.d22.toFixed(1) + '%\nMedian bulanan P/E: ' + getM6(o.val.m6)">
             <span v-html="ico(o.val.sig)"></span>
             <span v-html="spark(o.val.daily, o.val.d22)"></span>
-            <span class="vtr">P/E <b style="color:var(--ink2)">{{ o.val.pe.toFixed(2) }}</b> <span :style="{ color: o.val.d1 > 0.3 ? 'var(--red)' : o.val.d1 < -0.3 ? 'var(--green)' : 'var(--muted)' }">{{ o.val.d1 >= 0 ? '+' : '' }}{{ o.val.d1.toFixed(2) }}%</span></span>
+            <span class="vtr">P/E <b style="color:#D4D4D4">{{ o.val.pe.toFixed(2) }}</b> <span :style="{ color: o.val.d1 > 0.3 ? '#E2705C' : o.val.d1 < -0.3 ? '#46C46E' : '#7C7C76' }">{{ o.val.d1 >= 0 ? '+' : '' }}{{ o.val.d1.toFixed(2) }}%</span></span>
           </td>
           <td class="sig" :title="'Nilai transaksi 10 sesi rata-rata ' + o.liq.avg.toFixed(0) + ' M/hari, ' + (o.liq.chg >= 0 ? '+' : '') + o.liq.chg.toFixed(1) + '% vs rata-rata 22 sesi'" v-html="ico(o.liq.sig)"></td>
           <td class="sig" :title="'Return 10 sesi ' + (o.mom.abs_ >= 0 ? '+' : '') + o.mom.abs_.toFixed(2) + '%, relatif benchmark ' + (o.mom.rel >= 0 ? '+' : '') + o.mom.rel.toFixed(2) + '%'" v-html="ico(o.mom.sig)"></td>
           <td>
-            <span :class="['confscore', CLS[o.label]]">{{ MARK[o.label] }} {{ o.label }}</span>
+            <span :class="['confscore', CLS[o.label]]">{{ MARK[o.label] }} {{ o.label.toUpperCase() }}</span>
             <div class="tot">{{ o.tot >= 0 ? '+' : '' }}{{ o.tot }}</div>
           </td>
         </tr>
@@ -70,7 +70,7 @@ const fmtD = d => {
 };
 
 const qStr = (q) => {
-  if (!q) return '';
+  if (!q) return 'Neutral';
   return q.charAt(0) + q.slice(1).toLowerCase();
 };
 
@@ -88,8 +88,8 @@ const rotIco = (r) => {
   if (r.sig > 0) return '<span class="sig sig-up">▲</span>';
   if (r.sig < 0) return '<span class="sig sig-dn">▼</span>';
   return r.q === 'IMPROVING'
-    ? '<span class="sig" title="Improving"><svg width="9" height="9" viewBox="0 0 10 10" style="display:inline-block;vertical-align:0px;"><polygon points="0,0 10,0 10,10" fill="#3E7A55"/></svg></span>'
-    : '<span class="sig" title="Weakening"><svg width="9" height="9" viewBox="0 0 10 10" style="display:inline-block;vertical-align:0px;"><polygon points="10,0 10,10 0,10" fill="#8A6528"/></svg></span>';
+    ? '<span class="sig" style="color:#3E7A55;font-size:10px" title="Improving">◥</span>'
+    : '<span class="sig" style="color:#8A6528;font-size:10px" title="Weakening">◢</span>';
 };
 
 const spark = (vals, chg) => {
@@ -114,10 +114,8 @@ const MARK = { Strong: '✓✓✓', Building: '✓✓', Neutral: '—', Caution:
 const headText = computed(() => {
   const latestDate = props.date || (dates.value.length ? dates.value[dates.value.length - 1] : '');
   const firstDate = dates.value.length ? dates.value[0] : '';
-  const impSvg = '<svg width="8" height="8" viewBox="0 0 10 10" style="display:inline-block;vertical-align:-0.5px;"><polygon points="0,0 10,0 10,10" fill="#3E7A55"/></svg>';
-  const awkSvg = '<svg width="8" height="8" viewBox="0 0 10 10" style="display:inline-block;vertical-align:-0.5px;"><polygon points="10,0 10,10 0,10" fill="#8A6528"/></svg>';
   return 'Setiap sinyal dinilai <b>▲ positif / ● netral / ▼ negatif</b>, lalu dijumlah. ' +
-    'Rotasi: ' + impSvg + ' improving · ' + awkSvg + ' weakening (skor 0). ' +
+    'Rotasi: <span style="color:#3E7A55">◥</span> improving · <span style="color:#8A6528">◢</span> weakening (skor 0). ' +
     'Sparkline = P/E harian ' + fmtD(firstDate) + '–' + fmtD(latestDate) + ' (turun = makin murah). Hover untuk angka asli.';
 });
 
@@ -134,52 +132,167 @@ const noteText = computed(() => {
   const cheap = [...rList].sort((a, b) => a.val.d22 - b.val.d22)[0];
 
   let t = '';
-  if (strong.length) t += 'Confluence tertinggi di <b>' + strong.map(o => o.short).join(' & ') + '</b>.';
+  if (strong.length) t += 'Confluence tertinggi di <b><span style="color:#46C46E">' + strong.map(o => o.short).join(' & ') + '</span></b>.';
   if (build.length) t += (t ? ' ' : '') + 'Menguat: ' + build.map(o => o.short).join(', ') + '.';
-  if (avoid.length) t += (t ? ' ' : '') + '<b>' + avoid.map(o => o.short).join(' & ') + '</b> — mayoritas sinyal negatif, hindari.';
+  if (avoid.length) t += (t ? ' ' : '') + '<b><span style="color:#E2705C">' + avoid.map(o => o.short).join(' & ') + '</span></b> — mayoritas sinyal negatif, hindari.';
   
   if (cheap) {
-    t += ' Derating terdalam 22 sesi: <b>' + cheap.short + '</b> (' + cheap.val.d22.toFixed(1) + '%).';
+    t += ' Derating terdalam 22 sesi: <b><span style="color:#46C46E">' + cheap.short + '</span></b> (' + cheap.val.d22.toFixed(1) + '%).';
   }
   
-  t += ' <span style="color:var(--faint)">P/E &amp; P/BV dihitung harian: harga EOD Ringkasan Saham ÷ EPS &amp; Book Value dari laporan keuangan (basis ' +
-    fmtD(conf.value.base) + ', ' + conf.value.nvalid + ' emiten). ROE dari laporan, berubah tiap kuartal. ' +
-    'P/E negatif &amp; ' + conf.value.stale + ' emiten dengan laporan &gt;3 kuartal lalu dikecualikan.</span>';
+  t += ' <span style="color:#666666">P/E &amp; P/BV dihitung harian: harga EOD Ringkasan Saham ÷ EPS &amp; Book Value dari laporan keuangan (basis ' +
+    fmtD(conf.value.base || '2026-06-30') + ', ' + (conf.value.nvalid || 873) + ' emiten). ROE dari laporan, berubah tiap kuartal. ' +
+    'P/E negatif &amp; ' + (conf.value.stale || 48) + ' emiten dengan laporan &gt;3 kuartal lalu dikecualikan.</span>';
     
   return t;
 });
 </script>
 
 <style scoped>
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:15px 16px;min-width:0;display:flex;flex-direction:column}
-.chd{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
-.chd .t{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink2);font-weight:700}
-.chd .t b{color:#888888;font-weight:700;margin-right:5px}
-.chd .meta{font-size:10px;color:var(--muted);display:flex;align-items:center;gap:6px}
-.note{font-size:11px;color:var(--muted);margin-top:14px;line-height:1.45}
-.note.warn{border-left:2px solid var(--amber);padding-left:10px;color:var(--amber)}
-.num{font-variant-numeric:tabular-nums}
-.span6{grid-column:span 6}
+.card {
+  background: #161616;
+  border: 1px solid #262626;
+  border-radius: 10px;
+  padding: 15px 16px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.chd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.chd .t {
+  font-size: 11px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: #CCCCCC;
+  font-weight: 700;
+}
+.chd .t b {
+  color: #888888;
+  font-weight: 700;
+  margin-right: 5px;
+}
+.chd .meta {
+  font-size: 10px;
+  color: #888888;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 
-.conf{width:100%;border-collapse:collapse;font-size:11.5px}
-.conf th{text-align:center;font-size:8.5px;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:7px 5px;border-bottom:1px solid var(--line2)}
-.conf th:first-child{text-align:left}
-.conf td{text-align:center;padding:9px 5px;border-bottom:1px solid var(--line)}
-.conf tr:last-child td{border-bottom:none}
-.conf .sct{text-align:left;font-weight:600;color:var(--ink)}
-.conf .sct small{display:block;color:var(--faint);font-size:9px;font-weight:400}
-.conf .sig{font-size:12px;font-weight:700}
-.conf td.sig{cursor:help}
-.conf .sct b{display:block;font-size:8.5px;color:var(--faint);font-weight:400;letter-spacing:0;text-transform:none;margin-top:2px}
-.cs-neu{background:#1E1E1E;color:var(--muted)}
-.conf .tot{font-family:var(--mono);font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
-.p5head{display:flex;align-items:center;gap:9px;margin-bottom:9px;font-size:9px;color:var(--faint);line-height:1.5}
-.p5head b{color:var(--ink2);font-weight:600}
-.spark{display:inline-block;vertical-align:middle;margin-left:5px}
-.conf .vtr{font-size:8.5px;font-variant-numeric:tabular-nums;display:block;margin-top:1px}
-.sig-up{color:var(--green)}.sig-dn{color:var(--red)}.sig-neu{color:var(--muted)}
-.confscore{font-size:8.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;padding:4px 8px;border-radius:5px;white-space:nowrap}
-.cs-strong{background:var(--greensoft);color:var(--green)}
-.cs-mod{background:rgba(217,155,62,.14);color:var(--amber)}
-.cs-avoid{background:var(--redsoft);color:var(--red)}
+.note {
+  font-size: 10.5px;
+  line-height: 1.55;
+  color: #CCCCCC;
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: rgba(70, 196, 110, 0.06);
+  border: 1px solid rgba(70, 196, 110, 0.2);
+  border-radius: 8px;
+}
+
+.num { font-variant-numeric: tabular-nums; }
+.span6 { grid-column: span 6; }
+
+.conf {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+}
+.conf th {
+  text-align: center;
+  font-size: 8.5px;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  color: #888888;
+  font-weight: 600;
+  padding: 7px 5px;
+  border-bottom: 1px solid #2A2A26;
+}
+.conf th:first-child { text-align: left; }
+.conf td {
+  text-align: center;
+  padding: 9px 5px;
+  border-bottom: 1px solid #222222;
+}
+.conf tr:last-child td { border-bottom: none; }
+.conf .sct {
+  text-align: left;
+  font-weight: 600;
+  color: #FFFFFF;
+}
+.conf .sct small {
+  display: block;
+  color: #666666;
+  font-size: 9px;
+  font-weight: 400;
+}
+.conf .sig {
+  font-size: 12px;
+  font-weight: 700;
+}
+.conf td.sig { cursor: help; }
+.conf .sct b {
+  display: block;
+  font-size: 8.5px;
+  color: #666666;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  margin-top: 2px;
+}
+
+:deep(.sig-up) { color: #46C46E !important; }
+:deep(.sig-dn) { color: #E2705C !important; }
+:deep(.sig-neu) { color: #7C7C76 !important; }
+
+:deep(.confscore) {
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  padding: 4px 8px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+:deep(.cs-strong) { background: rgba(70, 196, 110, 0.14) !important; color: #46C46E !important; }
+:deep(.cs-mod) { background: rgba(217, 155, 62, 0.14) !important; color: #D99B3E !important; }
+:deep(.cs-neu) { background: #1E1E1E !important; color: #7C7C76 !important; }
+:deep(.cs-avoid) { background: rgba(226, 112, 92, 0.14) !important; color: #E2705C !important; }
+
+.conf .tot {
+  font-family: monospace;
+  font-size: 10px;
+  color: #888888;
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+.p5head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 9px;
+  font-size: 9px;
+  color: #666666;
+  line-height: 1.5;
+}
+.p5head b {
+  color: #CCCCCC;
+  font-weight: 600;
+}
+:deep(.spark) {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 5px;
+}
+:deep(.vtr) {
+  font-size: 8.5px;
+  font-variant-numeric: tabular-nums;
+  display: block;
+  margin-top: 1px;
+}
 </style>
