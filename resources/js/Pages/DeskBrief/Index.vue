@@ -56,10 +56,10 @@ const mockData = {
   headline: 'Pasar konstruktif di tengah perbaikan global; Indonesia masih menarik bagi asing',
   subHeadline: 'Perbaikan sentimen global dan tekanan inflasi yang melandai mendukung risk appetite. IHSG berpotensi menguat selektif, didorong sektor Banking, Telco, dan Consumer Staples dengan fundamental solid.',
   macroCards: [
-    { title: 'GROWTH (INDONESIA)', status: 'SOLID', value: '+5.61%', desc: 'GDP Q1 2026 YoY (BPS)', icon: '📈' },
-    { title: 'INFLATION (INDONESIA)', status: 'NAIK', value: '3.34%', desc: 'IHK Jun 2026 YoY (BI)', icon: '📊' },
-    { title: 'LIQUIDITY (M2)', status: 'EKSPANSIF', value: '+10.8%', desc: 'M2 growth May 2026 YoY (BI)', icon: '💧' },
-    { title: 'FX & FLOW', status: 'TERJAGA', value: '$145.6B', desc: 'Cadangan Devisa Jun 2026 · Portfolio inflow +$0.70M (30d)', icon: '💵' },
+    { key: 'growth', title: 'Growth (Indonesia)', status: 'Solid', value: '+5.61%', desc: 'GDP Q1 2026 YoY (BPS)', icon: '📈', warn: false },
+    { key: 'inflation', title: 'Inflation (Indonesia)', status: 'Naik', value: '3.34%', desc: 'IHK Jun 2026 YoY (BI)', icon: '📊', warn: false },
+    { key: 'm2', title: 'Liquidity (M2)', status: 'Ekspansif', value: '+10.8%', desc: 'M2 growth May 2026 YoY (BI)', icon: '💧', warn: true, warnTitle: 'Ada gap data di histori' },
+    { key: 'fxflow', title: 'FX & Flow', status: 'Terjaga', value: '$145.6B', desc: 'Cadangan Devisa Jun 2026 · Portfolio inflow +$0.70M (30d)', icon: '💵', warn: true, warnTitle: 'Ada gap data di histori' },
   ],
   regimeText: 'Selective risk-on: pasar konstruktif namun hanya untuk sektor dan saham terpilih. Likuiditas asing masih oke, yield manageable. Fokus pada quality earnings dengan domestic demand exposure.',
   drivers: [
@@ -147,13 +147,20 @@ const brief = computed(() => {
     headline: data.title || mockData.headline,
     subHeadline: data.so_what || props.periodConclusion || data.market_read || mockData.subHeadline,
     regimeText: data.so_what || mockData.regimeText,
-    macroCards: props.macroCards?.length ? props.macroCards.map(mc => ({
-      title: mc.title || mc.symbol_or_metric?.replace('_', ' ') || 'MACRO',
-      status: mc.status || (mc.change_abs > 0 ? 'Rising' : (mc.change_abs < 0 ? 'Cooling' : 'Stable')),
-      value: mc.value || '—',
-      desc: mc.desc || mc.source || '',
-      icon: mc.icon || (mc.symbol_or_metric === 'GLOBAL_GROWTH' ? '🌐' : (mc.symbol_or_metric === 'US_INFLATION' ? '📊' : '💧'))
-    })) : mockData.macroCards,
+    macroCards: props.macroCards?.length ? props.macroCards.map(mc => {
+      const titleLower = (mc.title || mc.symbol_or_metric || '').toLowerCase();
+      const key = mc.key || (titleLower.includes('growth') ? 'growth' : (titleLower.includes('inflation') ? 'inflation' : (titleLower.includes('m2') || titleLower.includes('liquidity') ? 'm2' : 'fxflow')));
+      return {
+        key: key,
+        title: mc.title || 'MACRO',
+        status: mc.status || (mc.change_abs > 0 ? 'Rising' : (mc.change_abs < 0 ? 'Cooling' : 'Stable')),
+        value: mc.value || '—',
+        desc: mc.desc || mc.source || '',
+        icon: mc.icon || '📊',
+        warn: mc.warn !== undefined ? mc.warn : (key === 'm2' || key === 'fxflow'),
+        warnTitle: mc.warnTitle || 'Ada gap data di histori'
+      };
+    }) : mockData.macroCards,
     sectors: props.sectorBias?.length ? props.sectorBias.map(sb => ({
       name: sb.sector,
       change: Number(sb.return_1d),
@@ -210,6 +217,132 @@ const positiveComponentsCount = computed(() => {
 
 const showCalendarModal = ref(false);
 const showRegimeModal = ref(false);
+
+// ──────────────────────────────────────────────
+// Macro Modal State & Dataset
+// ──────────────────────────────────────────────
+const isMacroModalOpen = ref(false);
+const activeMetric = ref('growth');
+const activeRange = ref('5y');
+const tipVisible = ref(false);
+const tipContent = ref('');
+const tipStyle = ref({ display: 'none', left: '0%', top: '0%' });
+
+const MACRO_DUMMY = {
+  growth: {
+    '10y': [{"l":"Q2'16","v":6.4},{"l":"Q3'16","v":6.13},{"l":"Q4'16","v":6.15},{"l":"Q1'17","v":5.09},{"l":"Q2'17","v":5.02},{"l":"Q3'17","v":5.27},{"l":"Q4'17","v":5.27},{"l":"Q1'18","v":5.74},{"l":"Q2'18","v":5.8},{"l":"Q3'18","v":6.25},{"l":"Q4'18","v":6.03},{"l":"Q1'19","v":6.6},{"l":"Q2'19","v":6.53},{"l":"Q3'19","v":6.18},{"l":"Q4'19","v":5.96},{"l":"Q1'20","v":5.87},{"l":"Q2'20","v":5.89},{"l":"Q3'20","v":6.0},{"l":"Q4'20","v":5.96},{"l":"Q1'21","v":5.93},{"l":"Q2'21","v":6.29},{"l":"Q3'21","v":6.54},{"l":"Q4'21","v":6.63},{"l":"Q1'22","v":5.81},{"l":"Q2'22","v":5.9},{"l":"Q3'22","v":5.93},{"l":"Q4'22","v":5.62},{"l":"Q1'23","v":5.13},{"l":"Q2'23","v":4.97},{"l":"Q3'23","v":4.75},{"l":"Q4'23","v":5.16},{"l":"Q1'24","v":5.55},{"l":"Q2'24","v":5.2},{"l":"Q3'24","v":5.05},{"l":"Q4'24","v":5.07},{"l":"Q1'25","v":5.49},{"l":"Q2'25","v":5.66},{"l":"Q3'25","v":5.34},{"l":"Q4'25","v":5.22},{"l":"Q1'26","v":5.61}],
+    '5y': [{"l":"Q2'21","v":6.29},{"l":"Q3'21","v":6.54},{"l":"Q4'21","v":6.63},{"l":"Q1'22","v":5.81},{"l":"Q2'22","v":5.9},{"l":"Q3'22","v":5.93},{"l":"Q4'22","v":5.62},{"l":"Q1'23","v":5.13},{"l":"Q2'23","v":4.97},{"l":"Q3'23","v":4.75},{"l":"Q4'23","v":5.16},{"l":"Q1'24","v":5.55},{"l":"Q2'24","v":5.2},{"l":"Q3'24","v":5.05},{"l":"Q4'24","v":5.07},{"l":"Q1'25","v":5.49},{"l":"Q2'25","v":5.66},{"l":"Q3'25","v":5.34},{"l":"Q4'25","v":5.22},{"l":"Q1'26","v":5.61}]
+  },
+  inflation: {
+    '10y': [{"l":"07/16","v":5.15},{"l":"08/16","v":5.45},{"l":"09/16","v":5.25},{"l":"10/16","v":5.28},{"l":"11/16","v":5.49},{"l":"12/16","v":5.31},{"l":"01/17","v":4.97},{"l":"02/17","v":4.9},{"l":"03/17","v":4.71},{"l":"04/17","v":4.85},{"l":"05/17","v":4.54},{"l":"06/17","v":3.41},{"l":"07/17","v":3.27},{"l":"08/17","v":3.59},{"l":"09/17","v":2.98},{"l":"10/17","v":2.66},{"l":"11/17","v":2.96},{"l":"12/17","v":3.24},{"l":"01/18","v":3.18},{"l":"02/18","v":2.65},{"l":"03/18","v":3.33},{"l":"04/18","v":4.16},{"l":"05/18","v":4.98},{"l":"06/18","v":4.8},{"l":"07/18","v":5.13},{"l":"08/18","v":5.39},{"l":"09/18","v":5.27},{"l":"10/18","v":5.98},{"l":"11/18","v":6.02},{"l":"12/18","v":5.28},{"l":"01/19","v":5.37},{"l":"02/19","v":5.96},{"l":"03/19","v":6.4},{"l":"04/19","v":6.09},{"l":"05/19","v":6.33},{"l":"06/19","v":5.89},{"l":"07/19","v":5.44},{"l":"08/19","v":6.16},{"l":"09/19","v":6.3},{"l":"10/19","v":6.35},{"l":"11/19","v":6.59},{"l":"12/19","v":6.77},{"l":"01/20","v":6.95},{"l":"02/20","v":7.73},{"l":"03/20","v":7.62},{"l":"04/20","v":7.57},{"l":"05/20","v":7.2},{"l":"06/20","v":7.4},{"l":"07/20","v":7.52},{"l":"08/20","v":7.92},{"l":"09/20","v":8.09},{"l":"10/20","v":7.87},{"l":"11/20","v":7.75},{"l":"12/20","v":7.91},{"l":"01/21","v":8.07},{"l":"02/21","v":7.56},{"l":"03/21","v":6.96},{"l":"04/21","v":7.81},{"l":"05/21","v":7.44},{"l":"06/21","v":7.73},{"l":"07/21","v":6.94},{"l":"08/21","v":5.65},{"l":"09/21","v":6.14},{"l":"10/21","v":6.39},{"l":"11/21","v":6.52},{"l":"12/21","v":6.98},{"l":"01/22","v":6.4},{"l":"02/22","v":6.58},{"l":"03/22","v":6.16},{"l":"04/22","v":6.58},{"l":"05/22","v":6.77},{"l":"06/22","v":6.44},{"l":"07/22","v":6.08},{"l":"08/22","v":6.64},{"l":"09/22","v":6.66},{"l":"10/22","v":7.2},{"l":"11/22","v":6.99},{"l":"12/22","v":5.99},{"l":"01/23","v":5.82},{"l":"02/23","v":5.29},{"l":"03/23","v":5.54},{"l":"04/23","v":5.69},{"l":"05/23","v":5.03},{"l":"06/23","v":4.51},{"l":"07/23","v":4.69},{"l":"08/23","v":4.06},{"l":"09/23","v":3.34},{"l":"10/23","v":3.64},{"l":"11/23","v":2.51},{"l":"12/23","v":2.57},{"l":"01/24","v":3.16},{"l":"02/24","v":3.36},{"l":"03/24","v":3.5},{"l":"04/24","v":2.93},{"l":"05/24","v":3.23},{"l":"06/24","v":2.51},{"l":"07/24","v":2.99},{"l":"08/24","v":2.64},{"l":"09/24","v":2.37},{"l":"10/24","v":2.48},{"l":"11/24","v":2.89},{"l":"12/24","v":2.44},{"l":"01/25","v":2.58},{"l":"02/25","v":2.62},{"l":"03/25","v":3.56},{"l":"04/25","v":3.96},{"l":"05/25","v":4.58},{"l":"06/25","v":5.42},{"l":"07/25","v":5.52},{"l":"08/25","v":5.14},{"l":"09/25","v":5.35},{"l":"10/25","v":5.09},{"l":"11/25","v":5.43},{"l":"12/25","v":5.67},{"l":"01/26","v":5.46},{"l":"02/26","v":5.37},{"l":"03/26","v":5.13},{"l":"04/26","v":3.51},{"l":"05/26","v":3.58},{"l":"06/26","v":3.34}],
+    '5y': [{"l":"07/21","v":6.94},{"l":"08/21","v":5.65},{"l":"09/21","v":6.14},{"l":"10/21","v":6.39},{"l":"11/21","v":6.52},{"l":"12/21","v":6.98},{"l":"01/22","v":6.4},{"l":"02/22","v":6.58},{"l":"03/22","v":6.16},{"l":"04/22","v":6.58},{"l":"05/22","v":6.77},{"l":"06/22","v":6.44},{"l":"07/22","v":6.08},{"l":"08/22","v":6.64},{"l":"09/22","v":6.66},{"l":"10/22","v":7.2},{"l":"11/22","v":6.99},{"l":"12/22","v":5.99},{"l":"01/23","v":5.82},{"l":"02/23","v":5.29},{"l":"03/23","v":5.54},{"l":"04/23","v":5.69},{"l":"05/23","v":5.03},{"l":"06/23","v":4.51},{"l":"07/23","v":4.69},{"l":"08/23","v":4.06},{"l":"09/23","v":3.34},{"l":"10/23","v":3.64},{"l":"11/23","v":2.51},{"l":"12/23","v":2.57},{"l":"01/24","v":3.16},{"l":"02/24","v":3.36},{"l":"03/24","v":3.5},{"l":"04/24","v":2.93},{"l":"05/24","v":3.23},{"l":"06/24","v":2.51},{"l":"07/24","v":2.99},{"l":"08/24","v":2.64},{"l":"09/24","v":2.37},{"l":"10/24","v":2.48},{"l":"11/24","v":2.89},{"l":"12/24","v":2.44},{"l":"01/25","v":2.58},{"l":"02/25","v":2.62},{"l":"03/25","v":3.56},{"l":"04/25","v":3.96},{"l":"05/25","v":4.58},{"l":"06/25","v":5.42},{"l":"07/25","v":5.52},{"l":"08/25","v":5.14},{"l":"09/25","v":5.35},{"l":"10/25","v":5.09},{"l":"11/25","v":5.43},{"l":"12/25","v":5.67},{"l":"01/26","v":5.46},{"l":"02/26","v":5.37},{"l":"03/26","v":5.13},{"l":"04/26","v":3.51},{"l":"05/26","v":3.58},{"l":"06/26","v":3.34}]
+  },
+  m2: {
+    '10y': [{"l":"06/16","v":2.92},{"l":"07/16","v":2.41},{"l":"08/16","v":2.57},{"l":"09/16","v":2.9},{"l":"10/16","v":2.18},{"l":"11/16","v":2.27},{"l":"12/16","v":2.03},{"l":"01/17","v":2},{"l":"02/17","v":2.51},{"l":"03/17","v":3.13},{"l":"04/17","v":3.21},{"l":"05/17","v":4.28},{"l":"06/17","v":5.01},{"l":"07/17","v":5.01},{"l":"08/17","v":5.51},{"l":"09/17","v":4.52},{"l":"10/17","v":4.12},{"l":"11/17","v":5.03},{"l":"12/17","v":5.25},{"l":"01/18","v":4.24},{"l":"02/18","v":4.89},{"l":"03/18","v":5.55},{"l":"04/18","v":5.87},{"l":"05/18","v":6.19},{"l":"06/18","v":5.4},{"l":"07/18","v":5.05},{"l":"08/18","v":4.82},{"l":"09/18","v":4.94},{"l":"10/18","v":4.34},{"l":"11/18","v":5.13},{"l":"12/18","v":5.12},{"l":"01/19","v":5.23},{"l":"02/19","v":6.22},{"l":"03/19","v":5.21},{"l":"04/19","v":5.23},{"l":"05/19","v":5.66},{"l":"06/19","v":5.53},{"l":"07/19","v":6.09},{"l":"08/19","v":6.62},{"l":"09/19","v":7.33},{"l":"10/19","v":7.28},{"l":"11/19","v":7.05},{"l":"12/19","v":7.03},{"l":"01/20","v":7.78},{"l":"02/20","v":8.1},{"l":"03/20","v":8.19},{"l":"04/20","v":7.14},{"l":"05/20","v":7.6},{"l":"06/20","v":7.75},{"l":"07/20","v":8.33},{"l":"08/20","v":8.4},{"l":"09/20","v":8.33},{"l":"10/20","v":8.59},{"l":"11/20","v":8.54},{"l":"12/20","v":8.48},{"l":"01/21","v":9.01},{"l":"02/21","v":8.82},{"l":"03/21","v":8.89},{"l":"04/21","v":9.12},{"l":"05/21","v":10.06},{"l":"06/21","v":9.97},{"l":"07/21","v":10.48},{"l":"08/21","v":10.99},{"l":"09/21","v":11.33},{"l":"10/21","v":10.99},{"l":"11/21","v":10.88},{"l":"12/21","v":10.73},{"l":"01/22","v":10.31},{"l":"02/22","v":9.98},{"l":"03/22","v":9.63},{"l":"04/22","v":9.42},{"l":"05/22","v":9.19},{"l":"06/22","v":9.9},{"l":"07/22","v":9.91},{"l":"08/22","v":9.68},{"l":"09/22","v":8.59},{"l":"10/22","v":8.34},{"l":"11/22","v":8.24},{"l":"12/22","v":7.72},{"l":"01/23","v":7.9},{"l":"02/23","v":7.88},{"l":"03/23","v":7.21},{"l":"04/23","v":6.77},{"l":"05/23","v":6.75},{"l":"06/23","v":6.41},{"l":"07/23","v":6.06},{"l":"08/23","v":6.62},{"l":"09/23","v":5.89},{"l":"10/23","v":5.51},{"l":"11/23","v":5.6},{"l":"12/23","v":5.07},{"l":"01/24","v":3.62},{"l":"02/24","v":3.87},{"l":"03/24","v":3.99},{"l":"04/24","v":4.29},{"l":"05/24","v":3.66},{"l":"06/24","v":3.19},{"l":"07/24","v":4.14},{"l":"08/24","v":4.7},{"l":"09/24","v":5.4},{"l":"10/24","v":5.39},{"l":"11/24","v":5.58},{"l":"12/24","v":5.13},{"l":"01/25","v":5.28},{"l":"02/25","v":5.55},{"l":"03/25","v":4.81},{"l":"04/25","v":4.92},{"l":"05/25","v":5.51},{"l":"06/25","v":5.54},{"l":"07/25","v":6.97},{"l":"08/25","v":7.59},{"l":"09/25","v":8.03},{"l":"10/25","v":8.22},{"l":"11/25","v":7.93},{"l":"12/25","v":8.87},{"l":"01/26","v":9.54},{"l":"02/26","v":9.95},{"l":"03/26","v":9.76},{"l":"04/26","v":10.1},{"l":"05/26","v":10.8}],
+    '5y': [{"l":"06/21","v":9.97},{"l":"07/21","v":10.48},{"l":"08/21","v":10.99},{"l":"09/21","v":11.33},{"l":"10/21","v":10.99},{"l":"11/21","v":10.88},{"l":"12/21","v":10.73},{"l":"01/22","v":10.31},{"l":"02/22","v":9.98},{"l":"03/22","v":9.63},{"l":"04/22","v":9.42},{"l":"05/22","v":9.19},{"l":"06/22","v":9.9},{"l":"07/22","v":9.91},{"l":"08/22","v":9.68},{"l":"09/22","v":8.59},{"l":"10/22","v":8.34},{"l":"11/22","v":8.24},{"l":"12/22","v":7.72},{"l":"01/23","v":7.9},{"l":"02/23","v":7.88},{"l":"03/23","v":7.21},{"l":"04/23","v":6.77},{"l":"05/23","v":6.75},{"l":"06/23","v":6.41},{"l":"07/23","v":6.06},{"l":"08/23","v":6.62},{"l":"09/23","v":5.89},{"l":"10/23","v":5.51},{"l":"11/23","v":5.6},{"l":"12/23","v":5.07},{"l":"01/24","v":3.62},{"l":"02/24","v":3.87},{"l":"03/24","v":3.99},{"l":"04/24","v":4.29},{"l":"05/24","v":3.66},{"l":"06/24","v":3.19},{"l":"07/24","v":4.14},{"l":"08/24","v":4.7},{"l":"09/24","v":5.4},{"l":"10/24","v":5.39},{"l":"11/24","v":5.58},{"l":"12/24","v":5.13},{"l":"01/25","v":5.28},{"l":"02/25","v":5.55},{"l":"03/25","v":4.81},{"l":"04/25","v":4.92},{"l":"05/25","v":5.51},{"l":"06/25","v":5.54},{"l":"07/25","v":6.97},{"l":"08/25","v":7.59},{"l":"09/25","v":8.03},{"l":"10/25","v":8.22},{"l":"11/25","v":7.93},{"l":"12/25","v":8.87},{"l":"01/26","v":9.54},{"l":"02/26","v":9.95},{"l":"03/26","v":9.76},{"l":"04/26","v":10.1},{"l":"05/26","v":10.8}]
+  },
+  fxflow: {
+    '10y': [{"l":"07/16","v":119.81},{"l":"08/16","v":120.3},{"l":"09/16","v":120.8},{"l":"10/16","v":122.07},{"l":"11/16","v":116.63},{"l":"12/16","v":116.4},{"l":"01/17","v":117.76},{"l":"02/17","v":124.16},{"l":"03/17","v":126.96},{"l":"04/17","v":126.59},{"l":"05/17","v":122.78},{"l":"06/17","v":116.27},{"l":"07/17","v":122.54},{"l":"08/17","v":127.03},{"l":"09/17","v":125.33},{"l":"10/17","v":121.96},{"l":"11/17","v":123.74},{"l":"12/17","v":118.94},{"l":"01/18","v":117.76},{"l":"02/18","v":115.36},{"l":"03/18","v":117.81},{"l":"04/18","v":125.82},{"l":"05/18","v":122.43},{"l":"06/18","v":123.53},{"l":"07/18","v":123.31},{"l":"08/18","v":126.16},{"l":"09/18","v":128.74},{"l":"10/18","v":132.31},{"l":"11/18","v":132.84},{"l":"12/18","v":139.83},{"l":"01/19","v":138.55},{"l":"02/19","v":138.65},{"l":"03/19","v":129.89},{"l":"04/19","v":131.52},{"l":"05/19","v":137.08},{"l":"06/19","v":133.52},{"l":"07/19","v":135.16},{"l":"08/19","v":136.76},{"l":"09/19","v":131.48},{"l":"10/19","v":132.28},{"l":"11/19","v":131.87},{"l":"12/19","v":131.93},{"l":"01/20","v":127.08},{"l":"02/20","v":128.45},{"l":"03/20","v":132.63},{"l":"04/20","v":130.13},{"l":"05/20","v":125.6},{"l":"06/20","v":123.45},{"l":"07/20","v":124.7},{"l":"08/20","v":125.98},{"l":"09/20","v":125.53},{"l":"10/20","v":126.53},{"l":"11/20","v":127.29},{"l":"12/20","v":128.25},{"l":"01/21","v":122.62},{"l":"02/21","v":126.2},{"l":"03/21","v":124.58},{"l":"04/21","v":124.05},{"l":"05/21","v":124.16},{"l":"06/21","v":120.87},{"l":"07/21","v":124.36},{"l":"08/21","v":127.01},{"l":"09/21","v":126.47},{"l":"10/21","v":120.64},{"l":"11/21","v":118.56},{"l":"12/21","v":117.2},{"l":"01/22","v":118.08},{"l":"02/22","v":117.52},{"l":"03/22","v":112.19},{"l":"04/22","v":115.86},{"l":"05/22","v":120.97},{"l":"06/22","v":119.52},{"l":"07/22","v":115.68},{"l":"08/22","v":115.27},{"l":"09/22","v":117.61},{"l":"10/22","v":121.3},{"l":"11/22","v":125.62},{"l":"12/22","v":123.23},{"l":"01/23","v":125.79},{"l":"02/23","v":127.57},{"l":"03/23","v":133.15},{"l":"04/23","v":134.44},{"l":"05/23","v":134.06},{"l":"06/23","v":134.96},{"l":"07/23","v":140.68},{"l":"08/23","v":143.65},{"l":"09/23","v":142.54},{"l":"10/23","v":142.53},{"l":"11/23","v":140.02},{"l":"12/23","v":139.0},{"l":"01/24","v":137.89},{"l":"02/24","v":145.62},{"l":"03/24","v":144.87},{"l":"04/24","v":141.49},{"l":"05/24","v":148.05},{"l":"06/24","v":154.57},{"l":"07/24","v":155},{"l":"08/24","v":154.67},{"l":"09/24","v":154.0},{"l":"10/24","v":152.59},{"l":"11/24","v":153.74},{"l":"12/24","v":155},{"l":"01/25","v":155},{"l":"02/25","v":150.51},{"l":"03/25","v":153.42},{"l":"04/25","v":154.54},{"l":"05/25","v":152.07},{"l":"06/25","v":154.64},{"l":"07/25","v":155},{"l":"08/25","v":151.51},{"l":"09/25","v":148.01},{"l":"10/25","v":145.69},{"l":"11/25","v":145.37},{"l":"12/25","v":145.03},{"l":"01/26","v":144.19},{"l":"02/26","v":144.06},{"l":"03/26","v":145.72},{"l":"04/26","v":144.31},{"l":"05/26","v":141.93},{"l":"06/26","v":145.6}],
+    '5y': [{"l":"07/21","v":124.36},{"l":"08/21","v":127.01},{"l":"09/21","v":126.47},{"l":"10/21","v":120.64},{"l":"11/21","v":118.56},{"l":"12/21","v":117.2},{"l":"01/22","v":118.08},{"l":"02/22","v":117.52},{"l":"03/22","v":112.19},{"l":"04/22","v":115.86},{"l":"05/22","v":120.97},{"l":"06/22","v":119.52},{"l":"07/22","v":115.68},{"l":"08/22","v":115.27},{"l":"09/22","v":117.61},{"l":"10/22","v":121.3},{"l":"11/22","v":125.62},{"l":"12/22","v":123.23},{"l":"01/23","v":125.79},{"l":"02/23","v":127.57},{"l":"03/23","v":133.15},{"l":"04/23","v":134.44},{"l":"05/23","v":134.06},{"l":"06/23","v":134.96},{"l":"07/23","v":140.68},{"l":"08/23","v":143.65},{"l":"09/23","v":142.54},{"l":"10/23","v":142.53},{"l":"11/23","v":140.02},{"l":"12/23","v":139.0},{"l":"01/24","v":137.89},{"l":"02/24","v":145.62},{"l":"03/24","v":144.87},{"l":"04/24","v":141.49},{"l":"05/24","v":148.05},{"l":"06/24","v":154.57},{"l":"07/24","v":155},{"l":"08/24","v":154.67},{"l":"09/24","v":154.0},{"l":"10/24","v":152.59},{"l":"11/24","v":153.74},{"l":"12/24","v":155},{"l":"01/25","v":155},{"l":"02/25","v":150.51},{"l":"03/25","v":153.42},{"l":"04/25","v":154.54},{"l":"05/25","v":152.07},{"l":"06/25","v":154.64},{"l":"07/25","v":155},{"l":"08/25","v":151.51},{"l":"09/25","v":148.01},{"l":"10/25","v":145.69},{"l":"11/25","v":145.37},{"l":"12/25","v":145.03},{"l":"01/26","v":144.19},{"l":"02/26","v":144.06},{"l":"03/26","v":145.72},{"l":"04/26","v":144.31},{"l":"05/26","v":141.93},{"l":"06/26","v":145.6}]
+  }
+};
+
+const MACRO_META = {
+  growth: {
+    title: 'Growth (Indonesia) — GDP YoY',
+    unit: '%', sign: '+',
+    source: 'BPS-Statistics Indonesia, rilis kuartalan ~tgl 5 bulan setelah kuartal berakhir. Q2 2026 rilis 5 Agu 2026.',
+  },
+  inflation: {
+    title: 'Inflation (Indonesia) — IHK YoY',
+    unit: '%', sign: '',
+    source: 'Bank Indonesia / BPS, rilis bulanan ~tgl 1-7 bulan berikutnya.',
+  },
+  m2: {
+    title: 'Liquidity (M2) — Money Supply Growth YoY',
+    unit: '%', sign: '+',
+    source: 'Bank Indonesia, rilis bulanan ~tgl 20-23 bulan berikutnya.',
+  },
+  fxflow: {
+    title: 'FX & Flow — Cadangan Devisa',
+    unit: 'B', sign: '$',
+    source: 'Bank Indonesia, rilis bulanan ~tgl 7 bulan berikutnya. Portfolio inflow: LPEM FEB UI (rolling 30 hari).',
+  },
+};
+
+const currentMacroMeta = computed(() => MACRO_META[activeMetric.value] || MACRO_META.growth);
+
+const macroPoints = computed(() => {
+  return (MACRO_DUMMY[activeMetric.value] && MACRO_DUMMY[activeMetric.value][activeRange.value]) || [];
+});
+
+const macroCoords = computed(() => {
+  const pts = macroPoints.value;
+  if (!pts.length) return [];
+  const vals = pts.map(p => p.v);
+  const mn = Math.min(...vals), mx = Math.max(...vals);
+  const rng = (mx - mn) || 1;
+  const W = 656, H = 220, PAD = 8;
+  return pts.map((p, i) => {
+    const x = (i / (pts.length - 1)) * (W - PAD * 2) + PAD;
+    const y = H - PAD - ((p.v - mn) / rng) * (H - PAD * 2);
+    return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), v: p.v, l: p.l };
+  });
+});
+
+const macroLinePath = computed(() => {
+  const coords = macroCoords.value;
+  if (!coords.length) return '';
+  return coords.map((c, i) => (i === 0 ? 'M' : 'L') + c.x + ',' + c.y).join(' ');
+});
+
+const macroAreaPath = computed(() => {
+  const coords = macroCoords.value;
+  if (!coords.length) return '';
+  const line = macroLinePath.value;
+  const H = 220, PAD = 8;
+  return `${line} L${coords[coords.length - 1].x},${H - PAD} L${coords[0].x},${H - PAD} Z`;
+});
+
+const macroAxisLabels = computed(() => {
+  const pts = macroPoints.value;
+  if (!pts.length) return [];
+  const nShow = Math.min(6, pts.length);
+  const step = Math.max(1, Math.floor((pts.length - 1) / (nShow - 1)));
+  const labels = [];
+  for (let i = 0; i < pts.length; i += step) labels.push(pts[i].l);
+  if (labels[labels.length - 1] !== pts[pts.length - 1].l) {
+    labels.push(pts[pts.length - 1].l);
+  }
+  return labels;
+});
+
+function openMacroModal(metricKey) {
+  if (metricKey) {
+    activeMetric.value = metricKey;
+  }
+  isMacroModalOpen.value = true;
+}
+
+function closeMacroModal() {
+  isMacroModalOpen.value = false;
+  tipVisible.value = false;
+}
+
+function showTip(event, coord) {
+  const meta = currentMacroMeta.value;
+  tipVisible.value = true;
+  tipStyle.value = {
+    display: 'block',
+    left: (coord.x / 656 * 100) + '%',
+    top: (coord.y / 220 * 100) + '%'
+  };
+  tipContent.value = `<b>${meta.sign}${coord.v}${meta.unit}</b> &middot; ${coord.l}`;
+}
+
+function hideTip() {
+  tipVisible.value = false;
+}
 
 // Animated score on mount
 onMounted(() => {
@@ -618,12 +751,68 @@ function getConfClass(label) {
       </div>
     </div>
     <div class="macros">
-      <div class="macro" v-for="m in brief.macroCards" :key="m.title">
+      <div 
+        class="macro" 
+        v-for="m in brief.macroCards" 
+        :key="m.title"
+        :data-metric="m.key"
+        @click="openMacroModal(m.key)"
+      >
         <div class="l">
           <div class="k"><span class="ic"></span>{{ m.title }} &middot; {{ m.status }}</div>
           <div class="s">{{ m.desc }}</div>
         </div>
-        <div class="v">{{ m.value }}</div>
+        <div class="r">
+          <span class="macro-warn" v-if="m.warn" :title="m.warnTitle || 'Ada gap data di histori'">!</span>
+          <div class="v">{{ m.value }}</div>
+          <span class="macro-chev">›</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal histori lengkap Key Drivers -->
+  <div class="macro-modal-bg" :class="{ open: isMacroModalOpen }" @click="closeMacroModal">
+    <div class="macro-modal" @click.stop>
+      <span class="macro-modal-close" @click="closeMacroModal">✕</span>
+      <h3>{{ currentMacroMeta.title }}</h3><span class="macro-dummy-tag">DATA DUMMY</span>
+      <div class="sub">{{ currentMacroMeta.source }}</div>
+      <div class="macro-range-toggle">
+        <button :class="{ on: activeRange === '5y' }" @click="activeRange = '5y'">5 Tahun</button>
+        <button :class="{ on: activeRange === '10y' }" @click="activeRange = '10y'">10 Tahun</button>
+      </div>
+      <div class="macro-linechart">
+        <svg viewBox="0 0 656 220" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="macroGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#46C46E" stop-opacity="0.25"/>
+              <stop offset="100%" stop-color="#46C46E" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <path :d="macroAreaPath" fill="url(#macroGrad)" stroke="none"/>
+          <path :d="macroLinePath" fill="none" stroke="#46C46E" stroke-width="1.8"/>
+          <circle 
+            v-for="(c, i) in macroCoords" 
+            :key="i"
+            :cx="c.x" 
+            :cy="c.y"
+            :r="i === macroCoords.length - 1 ? 4 : 2.5"
+            :fill="i === macroCoords.length - 1 ? '#46C46E' : '#2A2A26'"
+            stroke="#46C46E" 
+            stroke-width="1"
+            class="macro-pt" 
+            style="cursor:pointer"
+            @mousemove="showTip($event, c)"
+            @mouseleave="hideTip"
+          />
+        </svg>
+        <div class="macro-lc-tip" :style="tipStyle" v-show="tipVisible" v-html="tipContent"></div>
+      </div>
+      <div class="macro-lc-axis">
+        <span v-for="(lbl, idx) in macroAxisLabels" :key="idx">{{ lbl }}</span>
+      </div>
+      <div class="macro-modal-note">
+        <b>⚠️ Data dummy</b> — histori 5/10 tahun di atas adalah data placeholder untuk demonstrasi tampilan, BUKAN angka resmi BPS/BI. Nilai periode terakhir (titik paling kanan) dikunci ke angka riil yang sudah diverifikasi; titik-titik sebelumnya acak. Ganti dengan data resmi sebelum dipakai untuk analisis nyata. Sumber (utk data riil nanti): {{ currentMacroMeta.source }}
       </div>
     </div>
   </div>
@@ -1105,8 +1294,38 @@ function getConfClass(label) {
 .mstance .m{display:flex;justify-content:space-between;font-size:11.5px;border-bottom:1px solid var(--line);padding-bottom:8px}
 .mstance .m:last-child{border-bottom:none}.mstance .k{color:var(--muted)}.mstance .v{color:var(--ink);font-weight:600}
 .macros{display:flex;flex-direction:column;border-left:1px solid var(--line);padding-left:22px;justify-content:center}
-.macro{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
+.macro{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);gap:14px;cursor:pointer;transition:background .12s}
+.macro:hover{background:rgba(255,255,255,.02)}
 .macro:last-child{border-bottom:none}
+.macro .l{flex:1;min-width:0}
+.macro .r{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.macro-warn{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;
+  background:rgba(217,155,62,.16);color:var(--amber);font-size:10px;font-weight:700;border:1px solid rgba(217,155,62,.4)}
+.macro-chev{color:var(--faint);font-size:11px}
+
+/* Modal histori macro */
+.macro-modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:200;align-items:center;justify-content:center}
+.macro-modal-bg.open{display:flex}
+.macro-modal{background:#151515;border:1px solid var(--line2);border-radius:12px;padding:22px;width:700px;max-width:94vw;max-height:85vh;overflow-y:auto}
+.macro-modal h3{font-size:14px;font-weight:700;color:var(--ink);margin:0 0 4px;display:inline-block}
+.macro-modal .sub{font-size:11px;color:var(--faint);margin-bottom:14px}
+.macro-modal-close{float:right;cursor:pointer;color:var(--faint);font-size:18px;line-height:1}
+.macro-modal-close:hover{color:var(--ink)}
+.macro-dummy-tag{display:inline-block;font-size:9px;font-weight:700;letter-spacing:.06em;color:#0A0A0A;
+  background:var(--amber);padding:2px 7px;border-radius:4px;margin-left:8px;vertical-align:middle}
+.macro-range-toggle{display:flex;gap:6px;margin-bottom:14px}
+.macro-range-toggle button{background:#1E1E1E;border:1px solid var(--line3);color:var(--ink2);
+  padding:5px 13px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;font-family:var(--sans)}
+.macro-range-toggle button.on{background:#1a2620;color:var(--green);border-color:var(--green2)}
+.macro-linechart{position:relative;height:220px;margin:6px 0 4px}
+.macro-linechart svg{width:100%;height:100%;overflow:visible}
+.macro-lc-tip{position:absolute;background:#0A0A0A;border:1px solid var(--line2);border-radius:6px;
+  padding:6px 9px;font-size:10.5px;color:var(--ink2);pointer-events:none;white-space:nowrap;
+  transform:translate(-50%,-115%);display:none;z-index:10}
+.macro-lc-tip b{color:var(--ink)}
+.macro-lc-axis{display:flex;justify-content:space-between;font-size:9px;color:var(--faint);margin-top:6px}
+.macro-modal-note{font-size:10px;color:var(--faint);line-height:1.5;border-top:1px solid var(--line);padding-top:12px;margin-top:14px}
+.macro-modal-note b{color:var(--amber)}
 .macro .l .k{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;display:flex;align-items:center;gap:7px}
 .macro .l .k .ic{width:13px;height:13px;border:1.4px solid var(--muted);border-radius:3px}
 .macro .l .s{font-size:10px;color:var(--faint);margin-top:3px}

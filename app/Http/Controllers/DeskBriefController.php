@@ -260,32 +260,42 @@ class DeskBriefController extends Controller
 
         $macroCards = [
             [
-                'title'  => 'GROWTH (INDONESIA)',
+                'key'    => 'growth',
+                'title'  => 'Growth (Indonesia)',
                 'status' => $growthStatus,
                 'value'  => $growthVal,
                 'desc'   => $growthDesc,
                 'icon'   => '📈',
+                'warn'   => false,
             ],
             [
-                'title'  => 'INFLATION (INDONESIA)',
+                'key'    => 'inflation',
+                'title'  => 'Inflation (Indonesia)',
                 'status' => $infStatus,
                 'value'  => $infVal,
                 'desc'   => $infDesc,
                 'icon'   => '📊',
+                'warn'   => false,
             ],
             [
-                'title'  => 'LIQUIDITY (M2)',
+                'key'    => 'm2',
+                'title'  => 'Liquidity (M2)',
                 'status' => $m2Status,
                 'value'  => $m2Val,
                 'desc'   => $m2Desc,
                 'icon'   => '💧',
+                'warn'   => true,
+                'warnTitle' => 'Ada gap data di histori',
             ],
             [
-                'title'  => 'FX & FLOW',
+                'key'    => 'fxflow',
+                'title'  => 'FX & Flow',
                 'status' => $fxStatus,
                 'value'  => $fxVal,
                 'desc'   => $fxDesc,
                 'icon'   => '💵',
+                'warn'   => true,
+                'warnTitle' => 'Ada gap data di histori',
             ],
         ];
 
