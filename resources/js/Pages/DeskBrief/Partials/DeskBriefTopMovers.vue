@@ -109,27 +109,60 @@ function formatDisplayValue(item) {
   return '-';
 }
 
+function formatNetFlowValue(val) {
+  if (val === null || val === undefined || isNaN(val)) return '-';
+  let num = Number(val);
+  let abs = Math.abs(num);
+
+  if (abs >= 1_000_000_000) {
+    return (abs / 1_000_000_000).toFixed(2) + ' B';
+  } else if (abs >= 1_000_000) {
+    return (abs / 1_000_000).toFixed(2) + ' M';
+  } else if (abs > 0 && abs < 100_000) {
+    return abs.toFixed(2) + ' B';
+  } else if (abs >= 100_000 && abs < 1_000_000) {
+    return (abs / 1000).toFixed(2) + ' B';
+  }
+  return abs.toFixed(2) + ' B';
+}
+
 function formatDisplaySub(item) {
   if (!item) return '-';
 
   if (activeTab.value === 'net_buy' || activeTab.value === 'net_sell') {
+    const netVal = item.foreign_net ?? item.net_buy ?? item.net_sell ?? item.net_buy_val ?? item.net_sell_val ?? item.net;
+    if (netVal !== undefined && netVal !== null && netVal !== '' && !isNaN(netVal)) {
+      return formatNetFlowValue(netVal);
+    }
+
+    if (item.net_flow !== undefined && item.net_flow !== null) {
+      if (!isNaN(item.net_flow)) return formatNetFlowValue(item.net_flow);
+      return item.net_flow;
+    }
+
     if (item.sub) {
-      let s = item.sub;
-      let isNeg = s.includes('-') || s.includes('−');
-      let numStr = s.replace(/[^0-9.]/g, '');
-      let num = parseFloat(numStr);
-      if (!isNaN(num)) {
-        let val = isNeg ? -num : num;
-        let prefix = val < 0 ? '-' : '+';
-        return prefix + Math.abs(val).toFixed(2).replace('.', ',') + ' B';
+      let s = String(item.sub);
+      let clean = s.replace(',', '.');
+      let match = clean.match(/([0-9]+(?:\.[0-9]+)?)/);
+      if (match) {
+        let num = parseFloat(match[1]);
+        if (!isNaN(num)) {
+          if (s.includes('B') || s.includes('Miliar')) {
+            return num.toFixed(2) + ' B';
+          }
+          if (s.includes('M') || s.includes('Jt')) {
+            if (num < 1000) {
+              return num.toFixed(2) + ' B';
+            } else {
+              return (num / 1000).toFixed(2) + ' B';
+            }
+          }
+          return num.toFixed(2) + ' B';
+        }
       }
       return s;
     }
-    if (item.net_flow) return item.net_flow;
-    const netVal = item.foreign_net ?? item.net_buy ?? item.net_sell ?? item.net_buy_val ?? item.net_sell_val ?? item.net;
-    if (netVal !== undefined && netVal !== null) {
-      return formatMoneyValue(netVal);
-    }
+    return '-';
   }
 
   if (item.sub) return item.sub;
