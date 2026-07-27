@@ -141,7 +141,7 @@ const brief = computed(() => {
           view: 'Constructive',
           horizon: '1-4 weeks',
         } : mockData.marketStance),
-    drivers: data.drivers || mockData.drivers,
+    drivers: (data && data.drivers && data.drivers.length) ? data.drivers : mockData.drivers,
     lastUpdate: data.updated_at 
         ? new Date(data.updated_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace('.', ':') + ' WIB' 
         : (props.date ? new Date(props.date).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) + ' 17:00 WIB' : mockData.lastUpdate),
@@ -903,7 +903,7 @@ function getConfClass(label) {
     <div class="card span4">
       <div class="chd"><div class="t"><b>2.</b>KEY DRIVERS</div><div class="meta">Ranked by impact</div></div>
       <div class="kd">
-        <div class="kdr" v-for="driver in deskBrief.drivers" :key="driver.id">
+        <div class="kdr" v-for="driver in brief.drivers" :key="driver.id || driver.rank || driver.title">
           <span class="rk">{{ driver.rank }}</span>
           <div class="bd">
             <div class="t">
@@ -916,10 +916,10 @@ function getConfClass(label) {
           </div>
           <div class="imp">
             <span class="idots3">
-              <i v-for="n in 3" :key="n" :style="{ background: n <= (driver.impact_level === 'HIGH' ? 3 : (driver.impact_level === 'MEDIUM' ? 2 : 1)) ? (driver.impact_level === 'HIGH' ? '#E2705C' : (driver.impact_level === 'MEDIUM' ? '#D99B3E' : '#46C46E')) : '#333' }"></i>
+              <i v-for="n in 3" :key="n" :style="{ background: n <= (driver.impact_level === 'HIGH' || driver.impact === 'High' ? 3 : ((driver.impact_level === 'MEDIUM' || driver.impact === 'Medium') ? 2 : 1)) ? ((driver.impact_level === 'HIGH' || driver.impact === 'High') ? '#E2705C' : ((driver.impact_level === 'MEDIUM' || driver.impact === 'Medium') ? '#D99B3E' : '#46C46E')) : '#333' }"></i>
             </span>
-            <span :class="['lvl', driver.impact_level === 'HIGH' ? 'lvl-high' : (driver.impact_level === 'MEDIUM' ? 'lvl-med' : 'lvl-low')]">
-              {{ driver.impact_level === 'HIGH' ? 'High' : (driver.impact_level === 'MEDIUM' ? 'Medium' : 'Low') }}
+            <span :class="['lvl', (driver.impact_level === 'HIGH' || driver.impact === 'High') ? 'lvl-high' : ((driver.impact_level === 'MEDIUM' || driver.impact === 'Medium') ? 'lvl-med' : 'lvl-low')]">
+              {{ (driver.impact_level === 'HIGH' || driver.impact === 'High') ? 'High' : ((driver.impact_level === 'MEDIUM' || driver.impact === 'Medium') ? 'Medium' : 'Low') }}
             </span>
           </div>
         </div>
