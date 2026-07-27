@@ -52,9 +52,16 @@ const props = defineProps({
 });
 
 const rows = CONF.rows;
-const dates = CONF.dates;
+const dates = computed(() => {
+  const list = [...(CONF.dates || [])];
+  if (props.date && !list.includes(props.date)) {
+    list.push(props.date);
+  }
+  return list;
+});
 
 const fmtD = d => {
+  if (!d) return '';
   const M = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   const a = d.split('-');
   return +a[2] + ' ' + M[+a[1] - 1];
@@ -99,14 +106,14 @@ const CLS = { Strong: 'cs-strong', Building: 'cs-mod', Neutral: 'cs-neu', Cautio
 const MARK = { Strong: '✓✓✓', Building: '✓✓', Neutral: '—', Caution: '✗', Avoid: '✗✗' };
 
 const headText = computed(() => {
-  const latestDate = props.date || dates[dates.length - 1];
+  const latestDate = props.date || dates.value[dates.value.length - 1];
   return 'Setiap sinyal dinilai <b>▲ positif / ● netral / ▼ negatif</b>, lalu dijumlah. ' +
     'Rotasi: <span style="color:#3E7A55">◥</span> improving · <span style="color:#8A6528">◢</span> weakening (skor 0). ' +
-    'Sparkline = P/E harian ' + fmtD(dates[0]) + '–' + fmtD(latestDate) + ' (turun = makin murah). Hover untuk angka asli.';
+    'Sparkline = P/E harian ' + fmtD(dates.value[0]) + '–' + fmtD(latestDate) + ' (turun = makin murah). Hover untuk angka asli.';
 });
 
 const metaText = computed(() => {
-  const latestDate = props.date || dates[dates.length - 1];
+  const latestDate = props.date || dates.value[dates.value.length - 1];
   return '5 sinyal × ' + rows.length + ' sektor · EOD ' + fmtD(latestDate);
 });
 
