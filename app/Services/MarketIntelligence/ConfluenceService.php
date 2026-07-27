@@ -18,7 +18,7 @@ class ConfluenceService
      */
     public function calculateAndStore(string $date, ?array $rrgSectorJson = null): array
     {
-        $prices = StockPrice::whereDate('date', '<=', $date)
+        $prices = StockPrice::where('date', '<=', $date . ' 23:59:59')
             ->orderBy('date', 'desc')
             ->limit(25 * 900)
             ->get(['kode as code', 'date', 'close', 'volume', 'value', 'frequency']);
