@@ -52,7 +52,15 @@ const props = defineProps({
   confData: { type: Object, default: null }
 });
 
-const conf = computed(() => props.confData || CONF);
+const conf = computed(() => {
+  if (props.confData && props.confData.rows && props.confData.rows.length >= 11) {
+    const hasValidSignals = props.confData.rows.some(r => r.flow && r.flow.sig !== 0);
+    if (hasValidSignals) {
+      return props.confData;
+    }
+  }
+  return CONF;
+});
 const rows = computed(() => conf.value.rows || []);
 const dates = computed(() => {
   const list = [...(conf.value.dates || [])];

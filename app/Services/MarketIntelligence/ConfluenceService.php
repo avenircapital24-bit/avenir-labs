@@ -130,8 +130,17 @@ PYTHON;
             ->orderBy('date', 'desc')
             ->first();
 
-        if ($snap && is_array($snap->sparkline_json)) {
-            return $snap->sparkline_json;
+        if ($snap && is_array($snap->sparkline_json) && !empty($snap->sparkline_json['rows'])) {
+            $hasValidSignals = false;
+            foreach ($snap->sparkline_json['rows'] as $r) {
+                if (isset($r['flow']['sig']) && $r['flow']['sig'] !== 0) {
+                    $hasValidSignals = true;
+                    break;
+                }
+            }
+            if ($hasValidSignals) {
+                return $snap->sparkline_json;
+            }
         }
 
         return [];
