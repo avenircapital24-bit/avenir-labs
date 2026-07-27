@@ -276,7 +276,7 @@ const subTitleText = computed(() => {
     if (rev >= 65 && mom >= 55) signal = 'BUY / ACCUMULATION';
     else if (rev <= 35 && mom <= 40) signal = 'SELL / DISTRIBUTION';
 
-    return `Latest phase: ${phase} | Signal: ${signal} | ▲ Momentum (p85>59) · return IHSG 15 hari bursa`;
+    return `Latest phase: ${phase} | Signal: ${signal} | ▼ Momentum lemah (p15<41) ▲ Momentum kuat (p85>59) · return IHSG 15 hari bursa`;
   }
 
   if (selectedChart.value === 'stress') {

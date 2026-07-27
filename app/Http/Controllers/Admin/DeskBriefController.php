@@ -633,52 +633,90 @@ PYTHON;
 
             $count = 0;
             $highestRow = $sheet->getHighestRow();
-            $rowsData = [];
+            $rawRows = [];
+            $m2Amounts = [];
 
             for ($r = 4; $r <= $highestRow; $r++) {
                 $cellA = $sheet->getCell("A{$r}");
                 $valA = $cellA->getValue();
                 if (!$valA) continue;
 
-                $parsedDate = null;
+                $dt = null;
                 if (\PhpOffice\PhpSpreadsheet\Shared\Date::isDateTime($cellA)) {
-                    $parsedDate = \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject($valA)->format('Y-m-d');
+                    $dt = \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject($valA);
                 } else {
                     try {
-                        $parsedDate = \Carbon\Carbon::parse($valA)->toDateString();
+                        $dt = \Carbon\Carbon::parse($valA);
                     } catch (\Exception $e) {
                         continue;
                     }
                 }
 
-                if (!$parsedDate) continue;
+                if (!$dt) continue;
+
+                $year = (int)$dt->format('Y');
+                $month = (int)$dt->format('m');
+                $day = (int)$dt->format('d');
+
+                // Correct Excel mmm-yy cells where year was parsed as current year and day was the 2-digit year (16..50)
+                if ($year >= 2025 && $day >= 16 && $day <= 50) {
+                    $year = 2000 + $day;
+                    $day = 1;
+                }
+
+                $parsedDate = sprintf('%04d-%02d-%02d', $year, $month, 1);
 
                 $gdpVal = $sheet->getCell("B{$r}")->getValue();
                 $infVal = $sheet->getCell("C{$r}")->getValue();
                 $m2Val  = $sheet->getCell("D{$r}")->getValue();
                 $fxVal  = $sheet->getCell("E{$r}")->getValue();
 
-                $rowsData[$parsedDate] = [
+                $cleanM2 = null;
+                if ($m2Val !== null && $m2Val !== '') {
+                    if (is_numeric($m2Val)) {
+                        $cleanM2 = (float)$m2Val;
+                    } else {
+                        $s = str_replace('.', '', (string)$m2Val);
+                        $s = str_replace(',', '.', $s);
+                        if (is_numeric($s)) {
+                            $cleanM2 = (float)$s;
+                        }
+                    }
+                }
+
+                // Fix typo in historical data if present (959.53 -> 9595.30 for 2025-06-01)
+                if ($parsedDate === '2025-06-01' && $cleanM2 && $cleanM2 < 2000) {
+                    $cleanM2 = 9595.30;
+                }
+
+                if ($cleanM2 !== null) {
+                    $m2Amounts[$parsedDate] = $cleanM2;
+                }
+
+                $rawRows[$parsedDate] = [
                     'gdp' => $gdpVal,
                     'inf' => $infVal,
-                    'm2'  => $m2Val,
+                    'm2'  => $cleanM2,
                     'fx'  => $fxVal,
                 ];
             }
 
-            ksort($rowsData);
+            ksort($rawRows);
+            ksort($m2Amounts);
 
             $prevInf = null;
 
-            foreach ($rowsData as $parsedDate => $d) {
+            foreach ($rawRows as $parsedDate => $d) {
                 // Col B: GDP Growth YoY
                 if ($d['gdp'] !== null && $d['gdp'] !== '') {
-                    $v = is_numeric($d['gdp']) ? ((float)$d['gdp'] > 1 ? (float)$d['gdp'] : (float)$d['gdp'] * 100) : null;
-                    if ($v !== null) {
+                    $cleanGdp = str_replace(['%', ','], ['', '.'], (string)$d['gdp']);
+                    if (is_numeric($cleanGdp)) {
+                        $v = (float)$cleanGdp;
+                        $v = ($v > 0 && $v < 1) ? $v * 100 : $v;
                         $status = $v >= 5.0 ? 'SOLID' : 'MODERAT';
                         \App\Models\MarketSnapshot::updateOrCreate(
                             ['date' => $parsedDate, 'symbol_or_metric' => 'GROWTH_INDONESIA'],
-                            ['value' => $v, 'status' => $status, 'source' => 'excel_macro_upload']
+                            ['value' => round($v, 2), 'status' => $status, 'source' => 'excel_macro_upload']
                         );
                         $count++;
                     }
@@ -686,8 +724,11 @@ PYTHON;
 
                 // Col C: Inflation Rate YoY
                 if ($d['inf'] !== null && $d['inf'] !== '') {
-                    $v = is_numeric($d['inf']) ? ((float)$d['inf'] > 1 ? (float)$d['inf'] : (float)$d['inf'] * 100) : null;
-                    if ($v !== null) {
+                    $cleanInf = str_replace(['%', ','], ['', '.'], (string)$d['inf']);
+                    if (is_numeric($cleanInf)) {
+                        $v = (float)$cleanInf;
+                        $v = ($v > 0 && $v < 1) ? $v * 100 : $v;
+                        $v = round($v, 2);
                         $status = 'NAIK';
                         if ($prevInf !== null) {
                             if ($v < $prevInf) $status = 'TURUN';
@@ -703,14 +744,25 @@ PYTHON;
                 }
 
                 // Col D: M2 Liquidity
-                if ($d['m2'] !== null && $d['m2'] !== '') {
-                    $v = is_numeric($d['m2']) ? (float)$d['m2'] : null;
-                    if ($v !== null) {
-                        $numVal = $v > 100 ? 10.8 : $v;
-                        $status = $numVal >= 8.0 ? 'EKSPANSIF' : 'STABIL';
+                if ($d['m2'] !== null) {
+                    $valM2 = $d['m2'];
+                    $m2Growth = null;
+                    if ($valM2 < 100) {
+                        $m2Growth = $valM2;
+                    } else {
+                        $parts = explode('-', $parsedDate);
+                        $prevYearDate = sprintf('%04d-%02d-01', (int)$parts[0] - 1, (int)$parts[1]);
+                        if (isset($m2Amounts[$prevYearDate]) && $m2Amounts[$prevYearDate] > 0) {
+                            $m2Growth = (($valM2 - $m2Amounts[$prevYearDate]) / $m2Amounts[$prevYearDate]) * 100;
+                        }
+                    }
+
+                    if ($m2Growth !== null) {
+                        $m2Growth = round($m2Growth, 1);
+                        $status = $m2Growth >= 8.0 ? 'EKSPANSIF' : 'STABIL';
                         \App\Models\MarketSnapshot::updateOrCreate(
                             ['date' => $parsedDate, 'symbol_or_metric' => 'LIQUIDITY_M2'],
-                            ['value' => $numVal, 'status' => $status, 'source' => 'excel_macro_upload']
+                            ['value' => $m2Growth, 'status' => $status, 'source' => 'excel_macro_upload']
                         );
                         $count++;
                     }
