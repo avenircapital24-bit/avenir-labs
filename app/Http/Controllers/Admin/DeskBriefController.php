@@ -721,6 +721,9 @@ PYTHON;
                     $cleanFx = preg_replace('/[^0-9.]/', '', (string)$d['fx']);
                     if (is_numeric($cleanFx) && (float)$cleanFx > 0) {
                         $v = (float)$cleanFx;
+                        if ($v >= 1000) {
+                            $v = round($v / 1000, 1);
+                        }
                         $status = $v >= 140 ? 'TERJAGA' : 'WASPADA';
                         \App\Models\MarketSnapshot::updateOrCreate(
                             ['date' => $parsedDate, 'symbol_or_metric' => 'FX_FLOW'],

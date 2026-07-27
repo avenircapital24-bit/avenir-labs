@@ -250,7 +250,8 @@ class DeskBriefController extends Controller
         }
 
         // Dynamic FX
-        $fxVal    = $fxSnap?->value ? ('$' . number_format($fxSnap->value, 1) . 'B') : '$145.6B';
+        $fxRaw    = $fxSnap?->value ? ($fxSnap->value >= 1000 ? $fxSnap->value / 1000 : $fxSnap->value) : 145.6;
+        $fxVal    = '$' . number_format($fxRaw, 1) . 'B';
         $fxStatus = $fxSnap?->status ?: 'TERJAGA';
         $fxDesc   = 'Cadangan Devisa Jun 2026 · Portfolio inflow +$0.70M (30d)';
         if ($fxSnap?->date) {
