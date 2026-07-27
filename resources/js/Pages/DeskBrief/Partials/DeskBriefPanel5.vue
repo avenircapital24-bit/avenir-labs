@@ -88,8 +88,8 @@ const rotIco = (r) => {
   if (r.sig > 0) return '<span class="sig sig-up">▲</span>';
   if (r.sig < 0) return '<span class="sig sig-dn">▼</span>';
   return r.q === 'IMPROVING'
-    ? '<span class="sig" style="color:#3E7A55;font-size:10px" title="Improving">◥</span>'
-    : '<span class="sig" style="color:#8A6528;font-size:10px" title="Weakening">◢</span>';
+    ? '<span class="sig" title="Improving"><svg width="9" height="9" viewBox="0 0 10 10" style="display:inline-block;vertical-align:0px;"><polygon points="0,0 10,0 10,10" fill="#3E7A55"/></svg></span>'
+    : '<span class="sig" title="Weakening"><svg width="9" height="9" viewBox="0 0 10 10" style="display:inline-block;vertical-align:0px;"><polygon points="10,0 10,10 0,10" fill="#8A6528"/></svg></span>';
 };
 
 const spark = (vals, chg) => {
@@ -114,8 +114,10 @@ const MARK = { Strong: '✓✓✓', Building: '✓✓', Neutral: '—', Caution:
 const headText = computed(() => {
   const latestDate = props.date || (dates.value.length ? dates.value[dates.value.length - 1] : '');
   const firstDate = dates.value.length ? dates.value[0] : '';
+  const impSvg = '<svg width="8" height="8" viewBox="0 0 10 10" style="display:inline-block;vertical-align:-0.5px;"><polygon points="0,0 10,0 10,10" fill="#3E7A55"/></svg>';
+  const awkSvg = '<svg width="8" height="8" viewBox="0 0 10 10" style="display:inline-block;vertical-align:-0.5px;"><polygon points="10,0 10,10 0,10" fill="#8A6528"/></svg>';
   return 'Setiap sinyal dinilai <b>▲ positif / ● netral / ▼ negatif</b>, lalu dijumlah. ' +
-    'Rotasi: <span style="color:#3E7A55">◥</span> improving · <span style="color:#8A6528">◢</span> weakening (skor 0). ' +
+    'Rotasi: ' + impSvg + ' improving · ' + awkSvg + ' weakening (skor 0). ' +
     'Sparkline = P/E harian ' + fmtD(firstDate) + '–' + fmtD(latestDate) + ' (turun = makin murah). Hover untuk angka asli.';
 });
 
