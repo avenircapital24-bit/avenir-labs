@@ -48,12 +48,14 @@ import { computed } from 'vue';
 import { CONF } from './MockDataPanel567.js';
 
 const props = defineProps({
-  date: { type: String, default: null }
+  date: { type: String, default: null },
+  confData: { type: Object, default: null }
 });
 
-const rows = CONF.rows;
+const conf = computed(() => props.confData || CONF);
+const rows = computed(() => conf.value.rows || []);
 const dates = computed(() => {
-  const list = [...(CONF.dates || [])];
+  const list = [...(conf.value.dates || [])];
   if (props.date && !list.includes(props.date)) {
     list.push(props.date);
   }
@@ -68,10 +70,12 @@ const fmtD = d => {
 };
 
 const qStr = (q) => {
+  if (!q) return '';
   return q.charAt(0) + q.slice(1).toLowerCase();
 };
 
 const getM6 = (m6) => {
+  if (!m6) return '';
   return m6.map((x, i) => ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun'][i] + ' ' + (x != null ? x.toFixed(1) : '—')).join(' · ');
 };
 
@@ -80,6 +84,7 @@ const ico = v => v > 0 ? '<span class="sig sig-up">▲</span>'
     : '<span class="sig sig-neu">●</span>';
 
 const rotIco = (r) => {
+  if (!r) return '<span class="sig sig-neu">●</span>';
   if (r.sig > 0) return '<span class="sig sig-up">▲</span>';
   if (r.sig < 0) return '<span class="sig sig-dn">▼</span>';
   return r.q === 'IMPROVING'
@@ -88,6 +93,7 @@ const rotIco = (r) => {
 };
 
 const spark = (vals, chg) => {
+  if (!vals || !vals.length) return '';
   const v = vals.filter(x => x != null);
   if (v.length < 2) return '';
   const mn = Math.min(...v), mx = Math.max(...v), rng = (mx - mn) || 1;
@@ -106,22 +112,24 @@ const CLS = { Strong: 'cs-strong', Building: 'cs-mod', Neutral: 'cs-neu', Cautio
 const MARK = { Strong: '✓✓✓', Building: '✓✓', Neutral: '—', Caution: '✗', Avoid: '✗✗' };
 
 const headText = computed(() => {
-  const latestDate = props.date || dates.value[dates.value.length - 1];
+  const latestDate = props.date || (dates.value.length ? dates.value[dates.value.length - 1] : '');
+  const firstDate = dates.value.length ? dates.value[0] : '';
   return 'Setiap sinyal dinilai <b>▲ positif / ● netral / ▼ negatif</b>, lalu dijumlah. ' +
     'Rotasi: <span style="color:#3E7A55">◥</span> improving · <span style="color:#8A6528">◢</span> weakening (skor 0). ' +
-    'Sparkline = P/E harian ' + fmtD(dates.value[0]) + '–' + fmtD(latestDate) + ' (turun = makin murah). Hover untuk angka asli.';
+    'Sparkline = P/E harian ' + fmtD(firstDate) + '–' + fmtD(latestDate) + ' (turun = makin murah). Hover untuk angka asli.';
 });
 
 const metaText = computed(() => {
-  const latestDate = props.date || dates.value[dates.value.length - 1];
-  return '5 sinyal × ' + rows.length + ' sektor · EOD ' + fmtD(latestDate);
+  const latestDate = props.date || (dates.value.length ? dates.value[dates.value.length - 1] : '');
+  return '5 sinyal × ' + rows.value.length + ' sektor · EOD ' + fmtD(latestDate);
 });
 
 const noteText = computed(() => {
-  const strong = rows.filter(o => o.tot >= 3);
-  const avoid = rows.filter(o => o.tot <= -3);
-  const build = rows.filter(o => o.tot >= 1 && o.tot < 3);
-  const cheap = [...rows].sort((a, b) => a.val.d22 - b.val.d22)[0];
+  const rList = rows.value;
+  const strong = rList.filter(o => o.tot >= 3);
+  const avoid = rList.filter(o => o.tot <= -3);
+  const build = rList.filter(o => o.tot >= 1 && o.tot < 3);
+  const cheap = [...rList].sort((a, b) => a.val.d22 - b.val.d22)[0];
 
   let t = '';
   if (strong.length) t += 'Confluence tertinggi di <b>' + strong.map(o => o.short).join(' & ') + '</b>.';
@@ -133,8 +141,8 @@ const noteText = computed(() => {
   }
   
   t += ' <span style="color:var(--faint)">P/E &amp; P/BV dihitung harian: harga EOD Ringkasan Saham ÷ EPS &amp; Book Value dari laporan keuangan (basis ' +
-    fmtD(CONF.base) + ', ' + CONF.nvalid + ' emiten). ROE dari laporan, berubah tiap kuartal. ' +
-    'P/E negatif &amp; ' + CONF.stale + ' emiten dengan laporan &gt;3 kuartal lalu dikecualikan.</span>';
+    fmtD(conf.value.base) + ', ' + conf.value.nvalid + ' emiten). ROE dari laporan, berubah tiap kuartal. ' +
+    'P/E negatif &amp; ' + conf.value.stale + ' emiten dengan laporan &gt;3 kuartal lalu dikecualikan.</span>';
     
   return t;
 });

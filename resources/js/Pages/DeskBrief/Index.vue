@@ -34,6 +34,7 @@ const props = defineProps({
   historicalScores: { type: Array, default: () => [] },
   ihsgHistory: { type: Array, default: () => [] },
   ffd:         { type: Object, default: null },
+  conf:        { type: Object, default: null },
   rrgSector:   { type: Object, default: null },
   rrgStocks:   { type: Object, default: null },
   sectorStocks: { type: Object, default: () => ({}) },
@@ -956,7 +957,7 @@ function getConfClass(label) {
     <DeskBriefPanel4 :historical-scores="historicalScores" />
 
     <!-- 5. SIGNAL CONFLUENCE -->
-    <DeskBriefPanel5 :date="props.date" />
+    <DeskBriefPanel5 :date="props.date" :conf-data="props.conf" />
 
     <!-- 6. SMART MONEY LENS -->
     <DeskBriefPanel6 :ffd="props.ffd" />
