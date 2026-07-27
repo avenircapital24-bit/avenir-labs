@@ -298,51 +298,7 @@ const chartSeries = computed(() => {
 });
 
 const highLowAnnotations = computed(() => {
-  const data = filteredHistoricalScores.value;
-  if (!data || data.length < 5) return [];
-
-  const key = selectedChart.value === 'momentum' 
-    ? 'flow_momentum_v2_score' 
-    : (selectedChart.value === 'stress' ? 'market_stress_composite' : 'score');
-
-  const points = [];
-  const len = data.length;
-
-  for (let i = 2; i < len - 2; i++) {
-    const val = parseFloat(data[i][key] ?? data[i].score ?? 50);
-    const prev1 = parseFloat(data[i-1][key] ?? data[i-1].score ?? 50);
-    const prev2 = parseFloat(data[i-2][key] ?? data[i-2].score ?? 50);
-    const next1 = parseFloat(data[i+1][key] ?? data[i+1].score ?? 50);
-    const next2 = parseFloat(data[i+2][key] ?? data[i+2].score ?? 50);
-
-    // Peak High
-    if (val > prev1 && val > prev2 && val > next1 && val > next2 && val > 55) {
-      points.push({
-        x: new Date(data[i].date).getTime(),
-        y: val,
-        marker: { size: 4, fillColor: '#46C46E', strokeColor: '#FFFFFF', strokeWidth: 1.5 },
-        label: {
-          text: `High ${Math.round(val)}`,
-          borderColor: 'transparent',
-          style: { color: '#46C46E', background: '#161616', fontSize: '9px', fontWeight: 'bold' }
-        }
-      });
-    }
-    // Trough Low
-    else if (val < prev1 && val < prev2 && val < next1 && val < next2 && val < 45) {
-      points.push({
-        x: new Date(data[i].date).getTime(),
-        y: val,
-        marker: { size: 4, fillColor: '#E2705C', strokeColor: '#FFFFFF', strokeWidth: 1.5 },
-        label: {
-          text: `Low ${Math.round(val)}`,
-          borderColor: 'transparent',
-          style: { color: '#E2705C', background: '#161616', fontSize: '9px', fontWeight: 'bold' }
-        }
-      });
-    }
-  }
-  return points;
+  return [];
 });
 
 const chartOptions = computed(() => ({
@@ -404,7 +360,7 @@ const chartOptions = computed(() => ({
     padding: { top: 10, right: 10, bottom: 0, left: 10 }
   },
   legend: {
-    show: selectedChart.value !== 'regime',
+    show: false,
     position: 'top',
     horizontalAlign: 'right',
     labels: { colors: '#d1d5db' }
