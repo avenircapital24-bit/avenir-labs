@@ -43,7 +43,14 @@ class ResearchController extends Controller
      */
     public function create()
     {
-        return Inertia::render('Mitra/Researches/CreateEdit');
+        $authorPosition = DB::table('user_profiles')->where('user_id', auth()->id())->value('position');
+        if (!$authorPosition) {
+            $authorPosition = 'Contributor Research';
+        }
+
+        return Inertia::render('Mitra/Researches/CreateEdit', [
+            'authorPosition' => $authorPosition
+        ]);
     }
 
     /**
@@ -71,7 +78,8 @@ class ResearchController extends Controller
         $validated['slug'] = $this->generateUniqueSlug($validated['title'], $request->input('slug'));
         $validated['author_id'] = auth()->id();
         if (empty($validated['author_role'])) {
-            $validated['author_role'] = 'Contributor Research';
+            $profilePos = DB::table('user_profiles')->where('user_id', auth()->id())->value('position');
+            $validated['author_role'] = $profilePos ?: 'Contributor Research';
         }
 
         if ($request->hasFile('pdf_path')) {
@@ -96,8 +104,17 @@ class ResearchController extends Controller
             abort(403);
         }
 
+        $authorPosition = $research->author_role;
+        if (!$authorPosition && $research->author_id) {
+            $authorPosition = DB::table('user_profiles')->where('user_id', $research->author_id)->value('position');
+        }
+        if (!$authorPosition) {
+            $authorPosition = 'Contributor Research';
+        }
+
         return Inertia::render('Mitra/Researches/CreateEdit', [
-            'research' => $research
+            'research' => $research,
+            'authorPosition' => $authorPosition,
         ]);
     }
 

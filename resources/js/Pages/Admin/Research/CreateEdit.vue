@@ -14,6 +14,10 @@ const props = defineProps({
   canUseHtmlFormat: {
     type: Boolean,
     default: false
+  },
+  authorPosition: {
+    type: String,
+    default: ''
   }
 });
 
@@ -23,7 +27,7 @@ const form = useForm({
   _method: isEdit ? 'PUT' : 'POST',
   title: props.research?.title || '',
   slug: props.research?.slug || '',
-  author_role: props.research?.author_role || '',
+  author_role: props.research?.author_role || props.authorPosition || '',
   ticker: props.research?.ticker || '',
   sector: props.research?.sector || '',
   recommendation: props.research?.recommendation || 'NO RECOMMENDATIONS',

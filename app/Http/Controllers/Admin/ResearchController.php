@@ -45,9 +45,14 @@ class ResearchController extends Controller
     public function create()
     {
         $canUseHtmlFormat = auth()->user()->hasAnyRole(['admin', 'tim_internal']);
+        $authorPosition = \Illuminate\Support\Facades\DB::table('user_profiles')->where('user_id', auth()->id())->value('position');
+        if (!$authorPosition) {
+            $authorPosition = auth()->user()->hasRole('mitra') ? 'Contributor Research' : 'Senior Equity Analyst';
+        }
 
         return Inertia::render('Admin/Research/CreateEdit', [
-            'canUseHtmlFormat' => $canUseHtmlFormat
+            'canUseHtmlFormat' => $canUseHtmlFormat,
+            'authorPosition' => $authorPosition,
         ]);
     }
 
@@ -86,7 +91,8 @@ class ResearchController extends Controller
         $validated['author_id'] = auth()->id();
 
         if (empty($validated['author_role'])) {
-            $validated['author_role'] = auth()->user()->hasRole('mitra') ? 'Contributor Research' : 'Senior Equity Analyst';
+            $profilePos = \Illuminate\Support\Facades\DB::table('user_profiles')->where('user_id', auth()->id())->value('position');
+            $validated['author_role'] = $profilePos ?: (auth()->user()->hasRole('mitra') ? 'Contributor Research' : 'Senior Equity Analyst');
         }
 
         if ($request->hasFile('pdf_path')) {
@@ -108,10 +114,18 @@ class ResearchController extends Controller
     public function edit(Research $katalog_riset)
     {
         $canUseHtmlFormat = auth()->user()->hasAnyRole(['admin', 'tim_internal']);
+        $authorPosition = $katalog_riset->author_role;
+        if (!$authorPosition && $katalog_riset->author_id) {
+            $authorPosition = \Illuminate\Support\Facades\DB::table('user_profiles')->where('user_id', $katalog_riset->author_id)->value('position');
+        }
+        if (!$authorPosition) {
+            $authorPosition = ($katalog_riset->author && $katalog_riset->author->hasRole('mitra')) ? 'Contributor Research' : 'Senior Equity Analyst';
+        }
 
         return Inertia::render('Admin/Research/CreateEdit', [
             'research' => $katalog_riset,
-            'canUseHtmlFormat' => $canUseHtmlFormat
+            'canUseHtmlFormat' => $canUseHtmlFormat,
+            'authorPosition' => $authorPosition,
         ]);
     }
 
