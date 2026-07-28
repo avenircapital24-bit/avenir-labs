@@ -19,33 +19,46 @@ const executeEmbeddedScripts = async () => {
     const container = articleRef.value || document.querySelector('.guest-lock-content');
     if (!container) return;
 
+    // Reset fallback classes if present
+    container.querySelectorAll('.inst-chart').forEach(el => el.classList.remove('cjs-off'));
+
     const scripts = Array.from(container.querySelectorAll('script'));
     if (scripts.length === 0) return;
 
     for (const oldScript of scripts) {
-        const newScript = document.createElement('script');
+        const srcAttr = oldScript.getAttribute('src');
 
-        Array.from(oldScript.attributes).forEach(attr => {
-            newScript.setAttribute(attr.name, attr.value);
-        });
+        if (srcAttr) {
+            if ((srcAttr.includes('chart') || srcAttr.includes('Chart')) && typeof window.Chart !== 'undefined') {
+                oldScript.remove();
+                continue;
+            }
 
-        if (oldScript.src) {
-            const existing = document.querySelector(`script[src="${oldScript.src}"]`);
-            if (existing) {
+            const existing = document.querySelector(`script[src="${srcAttr}"]`);
+            if (existing && (typeof window.Chart !== 'undefined' || !srcAttr.includes('chart'))) {
                 oldScript.remove();
                 continue;
             }
 
             await new Promise((resolve) => {
+                const newScript = document.createElement('script');
+                Array.from(oldScript.attributes).forEach(attr => {
+                    newScript.setAttribute(attr.name, attr.value);
+                });
                 newScript.onload = resolve;
                 newScript.onerror = resolve;
                 document.head.appendChild(newScript);
             });
+            oldScript.remove();
         } else {
-            newScript.textContent = oldScript.textContent;
-            document.body.appendChild(newScript);
+            const inlineScript = document.createElement('script');
+            Array.from(oldScript.attributes).forEach(attr => {
+                inlineScript.setAttribute(attr.name, attr.value);
+            });
+            inlineScript.textContent = oldScript.textContent;
+            oldScript.remove();
+            document.body.appendChild(inlineScript);
         }
-        oldScript.remove();
     }
 };
 
