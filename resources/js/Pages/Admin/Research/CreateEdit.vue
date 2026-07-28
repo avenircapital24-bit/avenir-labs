@@ -54,6 +54,31 @@ const hasRawHtmlTags = (str) => {
 
 const isRawHtmlMode = ref(hasRawHtmlTags(props.research?.content || form.content));
 
+const isSlugTouched = ref(false);
+
+const slugify = (text) => {
+  if (!text) return '';
+  return text
+    .toString()
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, '-')
+    .replace(/[^\w\-]+/g, '')
+    .replace(/\-\-+/g, '-')
+    .replace(/^-+/, '')
+    .replace(/-+$/, '');
+};
+
+const onTitleInput = () => {
+  if (!isSlugTouched.value) {
+    form.slug = slugify(form.title);
+  }
+};
+
+const onSlugInput = () => {
+  isSlugTouched.value = true;
+};
+
 watch(localContent, (newVal) => {
   form.content = newVal;
 });
@@ -193,6 +218,7 @@ const submit = () => {
               <input 
                 id="title"
                 v-model="form.title"
+                @input="onTitleInput"
                 type="text" 
                 required
                 class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-650 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
@@ -206,6 +232,7 @@ const submit = () => {
               <input 
                 id="slug"
                 v-model="form.slug"
+                @input="onSlugInput"
                 type="text" 
                 class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-650 focus:outline-none focus:border-emerald-500 transition-all"
                 placeholder="Otomatis dari judul jika dikosongkan"
