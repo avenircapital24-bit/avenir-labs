@@ -15,37 +15,48 @@ const researchRef = ref(null);
 
 const executeEmbeddedScripts = async () => {
     await nextTick();
-    const containers = document.querySelectorAll('.guest-lock-content');
-    if (!containers || containers.length === 0) return;
+    const container = researchRef.value || document.querySelector('.guest-lock-content');
+    if (!container) return;
 
-    for (const container of containers) {
-        const scripts = Array.from(container.querySelectorAll('script'));
-        if (scripts.length === 0) continue;
+    // Reset fallback classes if present
+    container.querySelectorAll('.inst-chart').forEach(el => el.classList.remove('cjs-off'));
 
-        for (const oldScript of scripts) {
-            const newScript = document.createElement('script');
+    const scripts = Array.from(container.querySelectorAll('script'));
+    if (scripts.length === 0) return;
 
-            Array.from(oldScript.attributes).forEach(attr => {
-                newScript.setAttribute(attr.name, attr.value);
-            });
+    for (const oldScript of scripts) {
+        const srcAttr = oldScript.getAttribute('src');
 
-            if (oldScript.src) {
-                const existing = document.querySelector(`script[src="${oldScript.src}"]`);
-                if (existing) {
-                    oldScript.remove();
-                    continue;
-                }
-
-                await new Promise((resolve) => {
-                    newScript.onload = resolve;
-                    newScript.onerror = resolve;
-                    document.head.appendChild(newScript);
-                });
-            } else {
-                newScript.textContent = oldScript.textContent;
-                document.body.appendChild(newScript);
+        if (srcAttr) {
+            if ((srcAttr.includes('chart') || srcAttr.includes('Chart')) && typeof window.Chart !== 'undefined') {
+                oldScript.remove();
+                continue;
             }
+
+            const existing = document.querySelector(`script[src="${srcAttr}"]`);
+            if (existing && (typeof window.Chart !== 'undefined' || !srcAttr.includes('chart'))) {
+                oldScript.remove();
+                continue;
+            }
+
+            await new Promise((resolve) => {
+                const newScript = document.createElement('script');
+                Array.from(oldScript.attributes).forEach(attr => {
+                    newScript.setAttribute(attr.name, attr.value);
+                });
+                newScript.onload = resolve;
+                newScript.onerror = resolve;
+                document.head.appendChild(newScript);
+            });
             oldScript.remove();
+        } else {
+            const inlineScript = document.createElement('script');
+            Array.from(oldScript.attributes).forEach(attr => {
+                inlineScript.setAttribute(attr.name, attr.value);
+            });
+            inlineScript.textContent = oldScript.textContent;
+            oldScript.remove();
+            document.body.appendChild(inlineScript);
         }
     }
 };
@@ -435,7 +446,7 @@ const handleShare = async () => {
               </a>
             </div>
 
-            <div class="guest-lock-content db-content" v-html="research.content" />
+            <div ref="researchRef" class="guest-lock-content db-content" v-html="research.content" />
             <Paywall v-if="isLocked" />
           </div>
 
