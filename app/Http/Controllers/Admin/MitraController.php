@@ -20,6 +20,7 @@ class MitraController extends Controller
                 'users.name',
                 'users.email',
                 'user_profiles.phone_number',
+                'user_profiles.position',
                 'user_profiles.avatar_url'
             )
             ->orderBy('partners.created_at', 'desc');
@@ -46,8 +47,16 @@ class MitraController extends Controller
         $partner = Partner::findOrFail($id);
         $partner->update(['is_verified' => true]);
         
-        // Assign role 'mitra' ke user
+        // Assign role 'mitra' ke user & set default position jika belum ada
         $partner->user->assignRole('mitra');
+        
+        $profile = DB::table('user_profiles')->where('user_id', $partner->user_id)->first();
+        if (!$profile || empty($profile->position)) {
+            DB::table('user_profiles')->updateOrInsert(
+                ['user_id' => $partner->user_id],
+                ['position' => 'Contributor Research', 'updated_at' => now()]
+            );
+        }
 
         return redirect()->back()->with('success', 'Mitra berhasil diverifikasi!');
     }
@@ -64,6 +73,7 @@ class MitraController extends Controller
             'bank_account_number' => 'required|string|max:255',
             'bank_account_name' => 'required|string|max:255',
             'phone_number' => 'nullable|string|max:20',
+            'position' => 'nullable|string|max:255',
         ]);
 
         $partner->update([
@@ -75,12 +85,18 @@ class MitraController extends Controller
             'bank_account_name' => $validated['bank_account_name'],
         ]);
 
+        $profileData = ['updated_at' => now()];
         if (array_key_exists('phone_number', $validated)) {
-            DB::table('user_profiles')->updateOrInsert(
-                ['user_id' => $partner->user_id],
-                ['phone_number' => $validated['phone_number'], 'updated_at' => now()]
-            );
+            $profileData['phone_number'] = $validated['phone_number'];
         }
+        if (array_key_exists('position', $validated)) {
+            $profileData['position'] = $validated['position'];
+        }
+
+        DB::table('user_profiles')->updateOrInsert(
+            ['user_id' => $partner->user_id],
+            $profileData
+        );
 
         return redirect()->back()->with('success', 'Data mitra berhasil diperbarui!');
     }

@@ -284,6 +284,17 @@ class HomeController extends Controller
             ];
         });
 
+        $authorRole = $research->author_role;
+        if (!$authorRole && $research->author_id) {
+            $authorProfile = \Illuminate\Support\Facades\DB::table('user_profiles')->where('user_id', $research->author_id)->first();
+            if ($authorProfile && !empty($authorProfile->position)) {
+                $authorRole = $authorProfile->position;
+            }
+        }
+        if (!$authorRole) {
+            $authorRole = ($research->author && $research->author->hasRole('mitra')) ? 'Contributor Research' : 'Senior Equity Analyst';
+        }
+
         return Inertia::render('KatalogDetail', [
             'research' => [
                 'id' => $research->id,
@@ -307,7 +318,7 @@ class HomeController extends Controller
                 'pdf_path' => $isUnlocked ? $research->pdf_path : null,
                 'content' => $research->content,
                 'author' => $research->author,
-                'author_role' => $research->author_role,
+                'author_role' => $authorRole,
                 'created_at' => $research->created_at,
                 'is_paid' => $research->is_premium,
                 'is_unlocked' => $isUnlocked,

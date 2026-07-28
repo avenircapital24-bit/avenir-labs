@@ -17,6 +17,7 @@ const props = defineProps({
 const headers = [
   { text: 'Nama', value: 'name' },
   { text: 'Email', value: 'email' },
+  { text: 'Jabatan / Posisi', value: 'position' },
   { text: 'Status', value: 'is_subscriber' },
   { text: 'Masa Aktif', value: 'subscription_ends_at', type: 'date' },
   { text: 'No HP', value: 'phone_number' },
@@ -52,6 +53,12 @@ const updateRole = (userId, role) => {
       preserveScroll: true
     });
   }
+};
+
+const updatePosition = (userId, position) => {
+  router.put(route('admin.users.update-position', userId), { position: position }, {
+    preserveScroll: true
+  });
 };
 
 const handleDelete = async (item) => {
@@ -131,6 +138,17 @@ const handleBulkDelete = async () => {
         @search="handleSearch"
         @delete="handleDelete"
       >
+        <template #cell(position)="{ item }">
+          <input 
+            type="text"
+            :value="item.position || ''"
+            @blur="updatePosition(item.id, $event.target.value)"
+            @keyup.enter="$event.target.blur()"
+            placeholder="Set Jabatan..."
+            class="bg-[#090b0a] border border-emerald-950/50 text-slate-200 text-xs rounded-lg px-2 py-1 w-[140px] focus:outline-none focus:border-emerald-500"
+          />
+        </template>
+        
         <template #cell(roles)="{ item }">
           <select 
             class="bg-[#090b0a] border border-emerald-950/50 text-slate-300 text-xs rounded-lg focus:ring-emerald-500 focus:border-emerald-500 block w-[120px] p-1.5"

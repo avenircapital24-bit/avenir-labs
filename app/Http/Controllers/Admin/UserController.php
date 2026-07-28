@@ -21,6 +21,7 @@ class UserController extends Controller
                 'users.created_at',
                 'user_profiles.is_subscriber',
                 'user_profiles.phone_number',
+                'user_profiles.position',
                 'user_profiles.subscription_ends_at',
                 'trial_email_history.created_at as trial_started_at'
             )
@@ -74,6 +75,20 @@ class UserController extends Controller
         $user->syncRoles([$request->role]);
 
         return redirect()->back()->with('success', 'User role updated successfully.');
+    }
+
+    public function updatePosition(Request $request, $id)
+    {
+        $request->validate([
+            'position' => 'nullable|string|max:255',
+        ]);
+
+        DB::table('user_profiles')->updateOrInsert(
+            ['user_id' => $id],
+            ['position' => $request->position, 'updated_at' => now()]
+        );
+
+        return redirect()->back()->with('success', 'Jabatan / Posisi user berhasil diperbarui.');
     }
 
     public function destroy(\App\Models\User $user)

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules;
 
@@ -14,13 +15,15 @@ class TimInternalController extends Controller
     public function index(Request $request)
     {
         $query = User::role('tim_internal')
-            ->orderBy('created_at', 'desc');
+            ->leftJoin('user_profiles', 'users.id', '=', 'user_profiles.user_id')
+            ->select('users.*', 'user_profiles.position')
+            ->orderBy('users.created_at', 'desc');
 
         if ($request->has('search') && $request->search != '') {
             $search = $request->search;
             $query->where(function($q) use ($search) {
-                $q->where('name', 'like', '%' . $search . '%')
-                  ->orWhere('email', 'like', '%' . $search . '%');
+                $q->where('users.name', 'like', '%' . $search . '%')
+                  ->orWhere('users.email', 'like', '%' . $search . '%');
             });
         }
 
@@ -37,6 +40,7 @@ class TimInternalController extends Controller
         $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|string|lowercase|email|max:255|unique:'.User::class,
+            'position' => 'nullable|string|max:255',
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
 
@@ -48,6 +52,11 @@ class TimInternalController extends Controller
 
         $user->assignRole('tim_internal');
 
+        DB::table('user_profiles')->updateOrInsert(
+            ['user_id' => $user->id],
+            ['position' => $request->position ?: 'Senior Equity Analyst', 'updated_at' => now()]
+        );
+
         return redirect()->back()->with('success', 'Akun Tim Internal berhasil ditambahkan!');
     }
 
@@ -58,6 +67,7 @@ class TimInternalController extends Controller
         $rules = [
             'name' => 'required|string|max:255',
             'email' => 'required|string|lowercase|email|max:255|unique:'.User::class.',email,'.$user->id,
+            'position' => 'nullable|string|max:255',
         ];
 
         if ($request->filled('password')) {
@@ -72,6 +82,11 @@ class TimInternalController extends Controller
             $user->password = Hash::make($request->password);
         }
         $user->save();
+
+        DB::table('user_profiles')->updateOrInsert(
+            ['user_id' => $user->id],
+            ['position' => $request->position, 'updated_at' => now()]
+        );
 
         return redirect()->back()->with('success', 'Akun Tim Internal berhasil diperbarui!');
     }

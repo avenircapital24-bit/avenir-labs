@@ -13,6 +13,7 @@ const props = defineProps({
 const headers = [
   { text: 'Nama', value: 'name' },
   { text: 'Email', value: 'email' },
+  { text: 'Jabatan / Posisi', value: 'position' },
   { text: 'Terdaftar Sejak', value: 'created_at', type: 'date' }
 ];
 
@@ -33,6 +34,7 @@ const selectedUser = ref(null);
 const addForm = useForm({
   name: '',
   email: '',
+  position: 'Senior Equity Analyst',
   password: '',
   password_confirmation: ''
 });
@@ -40,6 +42,7 @@ const addForm = useForm({
 const editForm = useForm({
   name: '',
   email: '',
+  position: '',
   password: '',
   password_confirmation: ''
 });
@@ -65,6 +68,7 @@ const openEditModal = (user) => {
   selectedUser.value = user;
   editForm.name = user.name;
   editForm.email = user.email;
+  editForm.position = user.position || '';
   editForm.password = '';
   editForm.password_confirmation = '';
   editForm.clearErrors();
@@ -195,6 +199,16 @@ function formatDate(dateString) {
             <div v-if="addForm.errors.email" class="mt-1 text-xs text-rose-400">{{ addForm.errors.email }}</div>
           </div>
           <div>
+            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Jabatan / Posisi</label>
+            <input 
+              type="text" 
+              v-model="addForm.position" 
+              placeholder="Contoh: Senior Equity Analyst"
+              class="w-full bg-[#090b0a] border border-emerald-950/50 rounded-xl px-4 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+            />
+            <div v-if="addForm.errors.position" class="mt-1 text-xs text-rose-400">{{ addForm.errors.position }}</div>
+          </div>
+          <div>
             <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Password</label>
             <div class="relative">
               <input 
@@ -283,6 +297,16 @@ function formatDate(dateString) {
               class="w-full bg-[#090b0a] border border-emerald-950/50 rounded-xl px-4 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
             />
             <div v-if="editForm.errors.email" class="mt-1 text-xs text-rose-400">{{ editForm.errors.email }}</div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Jabatan / Posisi</label>
+            <input 
+              type="text" 
+              v-model="editForm.position" 
+              placeholder="Contoh: Senior Equity Analyst"
+              class="w-full bg-[#090b0a] border border-emerald-950/50 rounded-xl px-4 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+            />
+            <div v-if="editForm.errors.position" class="mt-1 text-xs text-rose-400">{{ editForm.errors.position }}</div>
           </div>
           <div class="p-3 bg-blue-900/10 border border-blue-900/30 rounded-xl">
             <p class="text-xs text-blue-400 mb-3">Kosongkan kolom password di bawah ini jika tidak ingin mengubah password.</p>
