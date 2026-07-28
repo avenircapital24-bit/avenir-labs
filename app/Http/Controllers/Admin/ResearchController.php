@@ -30,7 +30,7 @@ class ResearchController extends Controller
             'id', 'title', 'ticker', 'sector', 'slug', 'subtitle', 'revenue', 
             'patmi', 'sales', 'tags', 'date', 'price', 'recommendation', 
             'target_price', 'upside', 'report_type', 'is_premium', 'pdf_path', 
-            'image', 'author_id', 'created_at', 'updated_at'
+            'image', 'author_id', 'format_type', 'created_at', 'updated_at'
         ])->latest()->paginate(10)->withQueryString();
 
         return Inertia::render('Admin/Research/Index', [
@@ -44,7 +44,11 @@ class ResearchController extends Controller
      */
     public function create()
     {
-        return Inertia::render('Admin/Research/CreateEdit');
+        $canUseHtmlFormat = auth()->user()->hasAnyRole(['admin', 'tim_internal']);
+
+        return Inertia::render('Admin/Research/CreateEdit', [
+            'canUseHtmlFormat' => $canUseHtmlFormat
+        ]);
     }
 
     /**
@@ -52,6 +56,8 @@ class ResearchController extends Controller
      */
     public function store(Request $request)
     {
+        $canUseHtmlFormat = auth()->user()->hasAnyRole(['admin', 'tim_internal']);
+
         $validated = $request->validate([
             'title' => 'required|string|max:255',
             'ticker' => 'nullable|string|max:50',
@@ -60,12 +66,19 @@ class ResearchController extends Controller
             'target_price' => 'nullable|string|max:255',
             'upside' => 'nullable|string|max:50',
             'report_type' => 'nullable|string|max:255',
+            'format_type' => 'nullable|string|in:pdf,html',
             'is_premium' => 'boolean',
             'pdf_path' => 'nullable',
             'image' => 'nullable',
             'content' => 'nullable|string',
             'subtitle' => 'nullable|string',
         ]);
+
+        if (!$canUseHtmlFormat) {
+            $validated['format_type'] = 'pdf';
+        } else {
+            $validated['format_type'] = $validated['format_type'] ?? 'pdf';
+        }
 
         $validated['slug'] = Str::slug($validated['title']) . '-' . uniqid();
         $validated['author_id'] = auth()->id();
@@ -88,8 +101,11 @@ class ResearchController extends Controller
      */
     public function edit(Research $katalog_riset)
     {
+        $canUseHtmlFormat = auth()->user()->hasAnyRole(['admin', 'tim_internal']);
+
         return Inertia::render('Admin/Research/CreateEdit', [
-            'research' => $katalog_riset
+            'research' => $katalog_riset,
+            'canUseHtmlFormat' => $canUseHtmlFormat
         ]);
     }
 
@@ -98,6 +114,8 @@ class ResearchController extends Controller
      */
     public function update(Request $request, Research $katalog_riset)
     {
+        $canUseHtmlFormat = auth()->user()->hasAnyRole(['admin', 'tim_internal']);
+
         $validated = $request->validate([
             'title' => 'required|string|max:255',
             'ticker' => 'nullable|string|max:50',
@@ -106,12 +124,19 @@ class ResearchController extends Controller
             'target_price' => 'nullable|string|max:255',
             'upside' => 'nullable|string|max:50',
             'report_type' => 'nullable|string|max:255',
+            'format_type' => 'nullable|string|in:pdf,html',
             'is_premium' => 'boolean',
             'pdf_path' => 'nullable',
             'image' => 'nullable',
             'content' => 'nullable|string',
             'subtitle' => 'nullable|string',
         ]);
+
+        if (!$canUseHtmlFormat) {
+            $validated['format_type'] = 'pdf';
+        } else {
+            $validated['format_type'] = $validated['format_type'] ?? ($katalog_riset->format_type ?? 'pdf');
+        }
 
         if ($request->hasFile('pdf_path')) {
             $validated['pdf_path'] = '/storage/' . $request->file('pdf_path')->store('reports', 'public');

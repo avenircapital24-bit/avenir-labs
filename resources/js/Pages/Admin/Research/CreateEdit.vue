@@ -10,6 +10,10 @@ const props = defineProps({
   research: {
     type: Object,
     default: null
+  },
+  canUseHtmlFormat: {
+    type: Boolean,
+    default: false
   }
 });
 
@@ -24,6 +28,7 @@ const form = useForm({
   target_price: props.research?.target_price || '',
   upside: props.research?.upside || '',
   report_type: props.research?.report_type || 'Equity Research',
+  format_type: props.research?.format_type || 'pdf',
   is_premium: props.research?.is_premium ? true : false,
   pdf_path: props.research?.pdf_path || '',
   image: props.research?.image || '',
@@ -150,6 +155,35 @@ const submit = () => {
 
       <form @submit.prevent="submit" class="bg-[#121614] border border-emerald-950/30 rounded-2xl overflow-hidden shadow-xl shadow-slate-950/20">
         <div class="p-6 md:p-8 space-y-6">
+
+          <!-- Opsi Format Riset (Admin & Tim Internal Only) -->
+          <div v-if="canUseHtmlFormat" class="space-y-2 md:col-span-2 bg-[#090b0a] border border-emerald-950/40 p-4 rounded-xl">
+            <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Opsi Format Katalog Riset</label>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-2">
+              <label 
+                class="flex items-start gap-3 p-3 rounded-lg border transition-all cursor-pointer"
+                :class="form.format_type === 'pdf' ? 'bg-emerald-950/30 border-emerald-500/50 text-white' : 'bg-[#121614] border-emerald-950/30 text-slate-400 hover:border-slate-700'"
+              >
+                <input type="radio" v-model="form.format_type" value="pdf" class="mt-1 text-emerald-600 focus:ring-emerald-500 bg-slate-900 border-slate-700" />
+                <div>
+                  <span class="text-sm font-bold block text-slate-100">PDF Report (Standar)</span>
+                  <span class="text-xs text-slate-400 block mt-0.5">Laporan berbasis PDF dengan Ringkasan Tesis & Box Download PDF.</span>
+                </div>
+              </label>
+
+              <label 
+                class="flex items-start gap-3 p-3 rounded-lg border transition-all cursor-pointer"
+                :class="form.format_type === 'html' ? 'bg-emerald-950/30 border-emerald-500/50 text-white' : 'bg-[#121614] border-emerald-950/30 text-slate-400 hover:border-slate-700'"
+              >
+                <input type="radio" v-model="form.format_type" value="html" class="mt-1 text-emerald-600 focus:ring-emerald-500 bg-slate-900 border-slate-700" />
+                <div>
+                  <span class="text-sm font-bold block text-slate-100">Full HTML Interaktif (Sekelas Artikel)</span>
+                  <span class="text-xs text-slate-400 block mt-0.5">Laporan riset full HTML dengan grafik interaktif & tabel terstruktur.</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <!-- Title -->
             <div class="space-y-1 md:col-span-2">

@@ -69,6 +69,11 @@ const hasCustomHtml = computed(() => {
     return props.research.content && props.research.content.includes('art-page');
 });
 
+// Format HTML Interaktif (pilihan admin/tim_internal atau legacy html)
+const isHtmlFormat = computed(() => {
+    return props.research.format_type === 'html' || hasCustomHtml.value;
+});
+
 // Deteksi apakah konten bawaan (migrasi) memiliki .hero sendiri
 const hasCustomHero = computed(() => {
     if (!props.research.content) return false;
@@ -415,26 +420,26 @@ const handleShare = async () => {
       </Transition>
 
 
-      <!-- ─── MAIN CONTENT AREA (2 COLUMNS) ──────────────────────────────── -->
-      <div class="kdp-content-area" :class="{ 'is-custom': hasCustomHtml || hasCustomHero }">
-        <div :class="{ 'kdp-container': !hasCustomHtml && !hasCustomHero }">
+      <!-- ─── MAIN CONTENT AREA ──────────────────────────────── -->
+      <div class="kdp-content-area" :class="{ 'is-custom': isHtmlFormat || hasCustomHero }">
+        <div :class="{ 'kdp-container': !hasCustomHero }">
           
-          <!-- Legacy Custom HTML Content -->
-          <div v-if="hasCustomHtml || hasCustomHero" class="guest-lock-wrap" :class="{ 'is-guest': isLocked }">
+          <!-- Full HTML Content (Format HTML Interaktif / Legacy Custom HTML) -->
+          <div v-if="isHtmlFormat || hasCustomHero" class="guest-lock-wrap my-6" :class="{ 'is-guest': isLocked }">
             
-            <!-- Custom Breadcrumb for Legacy Pages -->
-            <div class="kdp-custom-breadcrumb">
+            <!-- Custom Breadcrumb for Legacy Custom Hero Pages -->
+            <div v-if="hasCustomHero" class="kdp-custom-breadcrumb">
               <a href="/katalog" class="kdp-bc-link-custom">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
                 Katalog Riset
               </a>
             </div>
 
-            <div class="guest-lock-content" v-html="research.content" />
+            <div class="guest-lock-content db-content" v-html="research.content" />
             <Paywall v-if="isLocked" />
           </div>
 
-          <!-- New PDF-Centric Layout -->
+          <!-- Standard PDF-Centric Layout -->
           <div v-else class="kdp-split-layout">
             
             <!-- Left Column: Summary -->
