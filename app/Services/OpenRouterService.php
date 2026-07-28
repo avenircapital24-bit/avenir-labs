@@ -15,7 +15,7 @@ class OpenRouterService
     public function __construct()
     {
         $this->apiKey = Setting::getValue('openrouter_api_key') ?: config('services.openrouter.api_key', '');
-        $this->defaultModel = Setting::getValue('openrouter_default_model') ?: config('services.openrouter.default_model', 'anthropic/claude-3.5-sonnet');
+        $this->defaultModel = Setting::getValue('openrouter_default_model') ?: config('services.openrouter.default_model', 'anthropic/claude-3.5-sonnet-20241022');
         $this->fallbackModel = Setting::getValue('openrouter_fallback_model') ?: config('services.openrouter.fallback_model', 'openai/gpt-4o');
     }
 

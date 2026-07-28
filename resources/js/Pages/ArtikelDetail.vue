@@ -3,13 +3,58 @@ import { Head, usePage, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Paywall from '@/Components/Paywall.vue';
 import { authStore } from '@/Stores/authStore';
-import { computed, ref } from 'vue';
+import { computed, ref, onMounted, watch, nextTick } from 'vue';
 
 const props = defineProps({
     article: {
         type: Object,
         required: true,
     }
+});
+
+const articleRef = ref(null);
+
+const executeEmbeddedScripts = async () => {
+    await nextTick();
+    const container = articleRef.value || document.querySelector('.guest-lock-content');
+    if (!container) return;
+
+    const scripts = Array.from(container.querySelectorAll('script'));
+    if (scripts.length === 0) return;
+
+    for (const oldScript of scripts) {
+        const newScript = document.createElement('script');
+
+        Array.from(oldScript.attributes).forEach(attr => {
+            newScript.setAttribute(attr.name, attr.value);
+        });
+
+        if (oldScript.src) {
+            const existing = document.querySelector(`script[src="${oldScript.src}"]`);
+            if (existing) {
+                oldScript.remove();
+                continue;
+            }
+
+            await new Promise((resolve) => {
+                newScript.onload = resolve;
+                newScript.onerror = resolve;
+                document.head.appendChild(newScript);
+            });
+        } else {
+            newScript.textContent = oldScript.textContent;
+            document.body.appendChild(newScript);
+        }
+        oldScript.remove();
+    }
+};
+
+onMounted(() => {
+    executeEmbeddedScripts();
+});
+
+watch(() => props.article?.content, () => {
+    executeEmbeddedScripts();
 });
 
 const page = usePage();
@@ -297,6 +342,7 @@ const submitComment = () => {
 
         <!-- Article HTML Content -->
         <div 
+          ref="articleRef"
           class="guest-lock-content" 
           :class="{ 'db-content': !hasCustomHtml }"
           v-html="article.content"

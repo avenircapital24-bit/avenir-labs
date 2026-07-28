@@ -94,7 +94,7 @@ class SettingController extends Controller
 
         // AI Configuration
         Setting::setValue('openrouter_api_key', $validatedData['openrouter_api_key'] ?? '', 'text');
-        Setting::setValue('openrouter_default_model', $validatedData['openrouter_default_model'] ?? 'anthropic/claude-3.5-sonnet', 'text');
+        Setting::setValue('openrouter_default_model', $validatedData['openrouter_default_model'] ?? 'anthropic/claude-3.5-sonnet-20241022', 'text');
         Setting::setValue('openrouter_fallback_model', $validatedData['openrouter_fallback_model'] ?? 'openai/gpt-4o', 'text');
 
         // Market Config

@@ -2,13 +2,60 @@
 import { Head, usePage, Link, useForm, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Paywall from '@/Components/Paywall.vue';
-import { computed, ref } from 'vue';
+import { computed, ref, onMounted, watch, nextTick } from 'vue';
 
 const props = defineProps({
     research: {
         type: Object,
         required: true,
     }
+});
+
+const researchRef = ref(null);
+
+const executeEmbeddedScripts = async () => {
+    await nextTick();
+    const containers = document.querySelectorAll('.guest-lock-content');
+    if (!containers || containers.length === 0) return;
+
+    for (const container of containers) {
+        const scripts = Array.from(container.querySelectorAll('script'));
+        if (scripts.length === 0) continue;
+
+        for (const oldScript of scripts) {
+            const newScript = document.createElement('script');
+
+            Array.from(oldScript.attributes).forEach(attr => {
+                newScript.setAttribute(attr.name, attr.value);
+            });
+
+            if (oldScript.src) {
+                const existing = document.querySelector(`script[src="${oldScript.src}"]`);
+                if (existing) {
+                    oldScript.remove();
+                    continue;
+                }
+
+                await new Promise((resolve) => {
+                    newScript.onload = resolve;
+                    newScript.onerror = resolve;
+                    document.head.appendChild(newScript);
+                });
+            } else {
+                newScript.textContent = oldScript.textContent;
+                document.body.appendChild(newScript);
+            }
+            oldScript.remove();
+        }
+    }
+};
+
+onMounted(() => {
+    executeEmbeddedScripts();
+});
+
+watch(() => props.research?.content, () => {
+    executeEmbeddedScripts();
 });
 
 const page = usePage();

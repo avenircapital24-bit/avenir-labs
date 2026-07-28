@@ -22,7 +22,7 @@ const form = useForm({
   trial_artikel_limit: parseInt(props.settings.trial_artikel_limit ?? 3),
   trial_riset_limit:   parseInt(props.settings.trial_riset_limit   ?? 3),
   openrouter_api_key: props.settings.openrouter_api_key || '',
-  openrouter_default_model: props.settings.openrouter_default_model || 'anthropic/claude-3.5-sonnet',
+  openrouter_default_model: props.settings.openrouter_default_model || 'anthropic/claude-3.5-sonnet-20241022',
   openrouter_fallback_model: props.settings.openrouter_fallback_model || 'openai/gpt-4o',
   maint_home: props.settings.maint_home === '1' || props.settings.maint_home === true,
   maint_katalog: props.settings.maint_katalog === '1' || props.settings.maint_katalog === true,
