@@ -24,7 +24,7 @@ const form = useForm({
   title: props.research?.title || '',
   ticker: props.research?.ticker || '',
   sector: props.research?.sector || '',
-  recommendation: props.research?.recommendation || 'BUY',
+  recommendation: props.research?.recommendation || 'NO RECOMMENDATIONS',
   target_price: props.research?.target_price || '',
   upside: props.research?.upside || '',
   report_type: props.research?.report_type || 'Equity Research',
@@ -228,6 +228,7 @@ const submit = () => {
                 v-model="form.recommendation"
                 class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500 transition-all"
               >
+                <option value="NO RECOMMENDATIONS">NO RECOMMENDATIONS</option>
                 <option value="BUY">BUY</option>
                 <option value="HOLD">HOLD</option>
                 <option value="SELL">SELL</option>
