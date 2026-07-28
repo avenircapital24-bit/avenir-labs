@@ -495,9 +495,65 @@ const jsonLdSchema = computed(() => {
       </Transition>
 
 
+      <!-- Action Card Widget (Gambar 2) - HANYA TAMPIL jika Format = PDF, diletakkan di bawah Stats Bar & Komentar -->
+      <div v-if="!isHtmlFormat" class="kdp-container my-6">
+        <div class="action-card max-w-3xl mx-auto">
+          <!-- Metrics Grid -->
+          <div class="ac-metrics-grid mb-5">
+            <div class="ac-metric-box">
+              <div class="ac-metric-lbl">Target Price</div>
+              <div class="ac-metric-val">Rp {{ formattedPrice || '-' }}</div>
+            </div>
+            <div class="ac-metric-box text-center">
+              <div class="ac-metric-lbl">Upside</div>
+              <div class="ac-metric-val" :class="research.upside && research.upside.includes('-') ? 'text-red-400' : 'text-emerald-400'">{{ research.upside || '-' }}</div>
+            </div>
+            <div class="ac-metric-box items-end">
+              <div class="ac-metric-lbl">Rekomendasi</div>
+              <div class="ac-metric-badge" :class="research.recommendation === 'BUY' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : (research.recommendation === 'SELL' ? 'bg-red-500/10 text-red-400 border-red-500/20' : 'bg-amber-500/10 text-amber-400 border-amber-500/20')">{{ research.recommendation || 'BUY' }}</div>
+            </div>
+          </div>
+
+          <div class="ac-info-grid mb-6">
+            <div class="ac-info-item">
+              <div class="ac-info-lbl">Sektor</div>
+              <div class="ac-info-val text-white">{{ research.sector || 'Perbankan' }}</div>
+            </div>
+            <div class="ac-info-item">
+              <div class="ac-info-lbl">Tipe Laporan</div>
+              <div class="ac-info-val text-white">{{ research.report_type || 'Equity Research' }}</div>
+            </div>
+            <div class="ac-info-item">
+              <div class="ac-info-lbl">Frekuensi Update</div>
+              <div class="ac-info-val text-white">Premium Report</div>
+            </div>
+          </div>
+
+          <!-- Actions -->
+          <div class="ac-actions">
+            <template v-if="isLocked">
+              <Link :href="route('login')" class="ac-btn-download">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                  Login untuk Mengunduh PDF
+              </Link>
+              <p class="text-[10px] text-center text-slate-500 mt-3 px-2">Anda memerlukan akses Premium untuk mengunduh laporan ini.</p>
+            </template>
+            <template v-else>
+              <a v-if="research.pdf_path" :href="`/katalog/${research.id}/download`" target="_blank" download class="ac-btn-download shadow-lg shadow-emerald-500/20">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                Unduh PDF Lengkap
+              </a>
+              <button v-else disabled class="ac-btn-disabled">
+                PDF Belum Tersedia
+              </button>
+            </template>
+          </div>
+        </div>
+      </div>
+
       <!-- ─── MAIN CONTENT AREA ──────────────────────────────── -->
       <div class="kdp-content-area" :class="{ 'is-custom': isHtmlFormat || hasCustomHero }">
-        <div :class="{ 'kdp-container': !hasCustomHero }">
+        <div class="max-w-4xl mx-auto px-4 md:px-6">
           
           <!-- Full HTML Content (Format HTML Interaktif / Legacy Custom HTML) -->
           <div v-if="isHtmlFormat || hasCustomHero" class="guest-lock-wrap my-6" :class="{ 'is-guest': isLocked }">
@@ -515,129 +571,24 @@ const jsonLdSchema = computed(() => {
           </div>
 
           <!-- Standard PDF-Centric Layout -->
-          <div v-else class="kdp-split-layout">
-            
-            <!-- Left Column: Summary -->
-            <div class="kdp-summary-col">
-              <div class="summary-card">
-                <!-- <h2 class="summary-title">Ringkasan Tesis</h2> -->
-                
-                <div class="guest-lock-wrap" :class="{ 'is-guest': isLocked }">
-                  <div class="guest-lock-content db-content">
-                    <div v-if="research.content" v-html="research.content"></div>
-                    <div v-else-if="research.subtitle" v-html="research.subtitle"></div>
-                    <div v-else class="empty-summary text-slate-400">
-                      Ringkasan detail belum tersedia untuk laporan ini. Silakan unduh dokumen PDF untuk membaca analisis selengkapnya.
-                    </div>
-                  </div>
-                  <!-- Paywall blocks the summary if locked -->
-                  <Paywall v-if="isLocked" />
+          <div v-else class="summary-card w-full">
+            <div class="guest-lock-wrap" :class="{ 'is-guest': isLocked }">
+              <div class="guest-lock-content db-content">
+                <div v-if="research.content" v-html="research.content"></div>
+                <div v-else-if="research.subtitle" v-html="research.subtitle"></div>
+                <div v-else class="empty-summary text-slate-400">
+                  Ringkasan detail belum tersedia untuk laporan ini. Silakan unduh dokumen PDF untuk membaca analisis selengkapnya.
                 </div>
               </div>
-
-              <!-- Action Card (Mobile Inline) -->
-              <div class="action-card-mobile block md:hidden mt-6 mb-8">
-                <!-- Metrics Grid -->
-                <div class="ac-metrics-grid">
-                  <div class="ac-metric-box">
-                    <div class="ac-metric-lbl">Target Price</div>
-                    <div class="ac-metric-val">Rp {{ formattedPrice || '-' }}</div>
-                  </div>
-                  <div class="ac-metric-box text-center">
-                    <div class="ac-metric-lbl">Upside</div>
-                    <div class="ac-metric-val" :class="research.upside && research.upside.includes('-') ? 'text-red-400' : 'text-emerald-400'">{{ research.upside || '-' }}</div>
-                  </div>
-                  <div class="ac-metric-box items-end">
-                    <div class="ac-metric-lbl">Rekomendasi</div>
-                    <div class="ac-metric-badge" :class="research.recommendation === 'BUY' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : (research.recommendation === 'SELL' ? 'bg-red-500/10 text-red-400 border-red-500/20' : 'bg-amber-500/10 text-amber-400 border-amber-500/20')">{{ research.recommendation || 'BUY' }}</div>
-                  </div>
-                </div>
-
-                <div class="ac-info-grid mt-4">
-                  <div class="ac-info-item">
-                    <div class="ac-info-lbl">Sektor</div>
-                    <div class="ac-info-val text-white">{{ research.sector || 'Perbankan' }}</div>
-                  </div>
-                  <div class="ac-info-item">
-                    <div class="ac-info-lbl">Tipe Laporan</div>
-                    <div class="ac-info-val text-white">Equity Research</div>
-                  </div>
-                  <div class="ac-info-item">
-                    <div class="ac-info-lbl">Frekuensi Update</div>
-                    <div class="ac-info-val text-white">Premium Report</div>
-                  </div>
-                </div>
-              </div>
-
-
-
+              <Paywall v-if="isLocked" />
             </div>
-
-            <!-- Right Column: Action Card (Desktop Sidebar) -->
-            <div class="kdp-action-col hidden md:block">
-              <div class="action-card sticky top-24">
-                
-                <!-- Metrics Grid -->
-                <div class="ac-metrics-grid mb-5">
-                  <div class="ac-metric-box">
-                    <div class="ac-metric-lbl">Target Price</div>
-                    <div class="ac-metric-val">Rp {{ formattedPrice || '-' }}</div>
-                  </div>
-                  <div class="ac-metric-box text-center">
-                    <div class="ac-metric-lbl">Upside</div>
-                    <div class="ac-metric-val" :class="research.upside && research.upside.includes('-') ? 'text-red-400' : 'text-emerald-400'">{{ research.upside || '-' }}</div>
-                  </div>
-                  <div class="ac-metric-box items-end">
-                    <div class="ac-metric-lbl">Rekomendasi</div>
-                    <div class="ac-metric-badge" :class="research.recommendation === 'BUY' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : (research.recommendation === 'SELL' ? 'bg-red-500/10 text-red-400 border-red-500/20' : 'bg-amber-500/10 text-amber-400 border-amber-500/20')">{{ research.recommendation || 'BUY' }}</div>
-                  </div>
-                </div>
-
-                <div class="ac-info-grid mb-6">
-                  <div class="ac-info-item">
-                    <div class="ac-info-lbl">Sektor</div>
-                    <div class="ac-info-val text-white">{{ research.sector || 'Perbankan' }}</div>
-                  </div>
-                  <div class="ac-info-item">
-                    <div class="ac-info-lbl">Tipe Laporan</div>
-                    <div class="ac-info-val text-white">Equity Research</div>
-                  </div>
-                  <div class="ac-info-item">
-                    <div class="ac-info-lbl">Frekuensi Update</div>
-                    <div class="ac-info-val text-white">Premium Report</div>
-                  </div>
-                </div>
-
-                <!-- Actions -->
-                <div class="ac-actions">
-                  <template v-if="isLocked">
-                    <Link :href="route('login')" class="ac-btn-download">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                        Login untuk Mengunduh
-                    </Link>
-                    <p class="text-[10px] text-center text-slate-500 mt-3 px-2">Anda memerlukan akses Premium untuk mengunduh laporan ini.</p>
-                  </template>
-                  <template v-else>
-                    <a v-if="research.pdf_path" :href="`/katalog/${research.id}/download`" target="_blank" download class="ac-btn-download shadow-lg shadow-emerald-500/20">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                      Unduh PDF Lengkap
-                    </a>
-                    <button v-else disabled class="ac-btn-disabled">
-                      PDF Belum Tersedia
-                    </button>
-                  </template>
-                </div>
-
-              </div>
-            </div>
-
           </div>
 
         </div>
       </div>
 
-      <!-- Sticky Bottom Action Bar (Mobile Only) -->
-      <div v-if="!hasCustomHtml && !hasCustomHero" class="kdp-sticky-bottom block md:hidden">
+      <!-- Sticky Bottom Action Bar (Mobile Only - Hanya untuk Format PDF) -->
+      <div v-if="!isHtmlFormat && !hasCustomHero" class="kdp-sticky-bottom block md:hidden">
          <template v-if="isLocked">
             <Link :href="route('login')" class="ac-btn-download w-full">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>

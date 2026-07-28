@@ -325,7 +325,7 @@ const submit = () => {
             </div>
             
             <!-- File paths -->
-            <div class="space-y-1">
+            <div v-if="form.format_type === 'pdf'" class="space-y-1">
               <label for="pdf_path" class="text-xs font-bold text-slate-400 uppercase tracking-wider">File PDF Laporan</label>
               <div class="flex items-center gap-3">
                 <input 
