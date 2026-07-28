@@ -23,7 +23,7 @@ const form = useForm({
   _method: isEdit ? 'PUT' : 'POST',
   title: props.research?.title || '',
   slug: props.research?.slug || '',
-  author_role: props.research?.author_role || props.authorPosition || '',
+  author_role: props.authorPosition || props.research?.author_role || '',
   ticker: props.research?.ticker || '',
   sector: props.research?.sector || '',
   recommendation: props.research?.recommendation || 'NO RECOMMENDATIONS',

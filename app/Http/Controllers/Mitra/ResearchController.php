@@ -104,9 +104,12 @@ class ResearchController extends Controller
             abort(403);
         }
 
-        $authorPosition = $research->author_role;
-        if (!$authorPosition && $research->author_id) {
+        $authorPosition = null;
+        if ($research->author_id) {
             $authorPosition = DB::table('user_profiles')->where('user_id', $research->author_id)->value('position');
+        }
+        if (!$authorPosition) {
+            $authorPosition = $research->author_role;
         }
         if (!$authorPosition) {
             $authorPosition = 'Contributor Research';

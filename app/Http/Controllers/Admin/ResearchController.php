@@ -114,9 +114,12 @@ class ResearchController extends Controller
     public function edit(Research $katalog_riset)
     {
         $canUseHtmlFormat = auth()->user()->hasAnyRole(['admin', 'tim_internal']);
-        $authorPosition = $katalog_riset->author_role;
-        if (!$authorPosition && $katalog_riset->author_id) {
+        $authorPosition = null;
+        if ($katalog_riset->author_id) {
             $authorPosition = \Illuminate\Support\Facades\DB::table('user_profiles')->where('user_id', $katalog_riset->author_id)->value('position');
+        }
+        if (!$authorPosition) {
+            $authorPosition = $katalog_riset->author_role;
         }
         if (!$authorPosition) {
             $authorPosition = ($katalog_riset->author && $katalog_riset->author->hasRole('mitra')) ? 'Contributor Research' : 'Senior Equity Analyst';

@@ -152,6 +152,13 @@ class HomeController extends Controller
         ->orderBy('updated_at', 'desc')->orderBy('created_at', 'desc')->get()->map(function ($r) {
             $r->company_name = $r->emiten ? $r->emiten->company_name : null;
             $r->comments_count = $r->poly_comments_count + $r->comments_count;
+            
+            $authorProfilePos = null;
+            if ($r->author_id) {
+                $authorProfilePos = \Illuminate\Support\Facades\DB::table('user_profiles')->where('user_id', $r->author_id)->value('position');
+            }
+            $r->author_role = $authorProfilePos ?: ($r->author_role ?: ($r->author && $r->author->hasRole('mitra') ? 'Contributor Research' : 'Senior Equity Analyst'));
+
             return $r;
         });
         $unlockedTickers = auth()->check()
@@ -178,18 +185,14 @@ class HomeController extends Controller
     public function katalogDetail($slug)
     {
         // Redirect legacy slugs to modern normalized slugs for consistency and SEO
-        $slugMap = [
-            'salesforce-inc' => 'crm',
-            'avia-avian' => 'avia',
-            'petrosea' => 'ptro',
-            'cisarua-mountain-dairy' => 'cmry',
-            'crbs' => 'cbrs',
-        ];
-        if (isset($slugMap[$slug])) {
-            return redirect()->route('katalog.detail', ['slug' => $slugMap[$slug]], 301);
+        if (preg_match('/-[a-f0-9]{13}$/', $slug)) {
+            $cleanSlug = preg_replace('/-[a-f0-9]{13}$/', '', $slug);
+            $target = Research::where('slug', $cleanSlug)->first();
+            if ($target) {
+                return redirect()->route('katalog.detail', $target->slug, 301);
+            }
         }
 
-        // Cari research berdasarkan slug
         $research = Research::with(['author', 'emiten'])->where('slug', $slug)->first();
 
         // Fallback: jika slug tidak ketemu, coba cari by ID (untuk URL lama)
@@ -204,6 +207,9 @@ class HomeController extends Controller
         if (!$research) {
             abort(404);
         }
+
+        // Increment total views count
+        $research->increment('views_count');
 
         // Cek apakah user punya akses
         $isSubscriber = false;
