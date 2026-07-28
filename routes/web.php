@@ -21,6 +21,7 @@ Route::get('/syarat-penggunaan', [HomeController::class, 'syaratPenggunaan'])->n
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/katalog', [HomeController::class, 'katalog'])->name('katalog');
+Route::get('/katalog/{slug}', [HomeController::class, 'katalogDetail'])->name('katalog.detail');
 Route::get('/artikel', [HomeController::class, 'artikel'])->name('artikel');
 Route::get('/artikel/{slug}', [HomeController::class, 'artikelDetail'])->name('artikel.detail');
 Route::get('/news', [HomeController::class, 'news'])->name('news');
@@ -30,7 +31,6 @@ Route::get('/api/market-chart/{symbol}', [HomeController::class, 'marketChartApi
 // Protected Routes (Memerlukan Login & Aktivasi Email)
 Route::middleware(['auth', 'verified'])->group(function () {
     // Katalog Riset Detail & Download
-    Route::get('/katalog/{slug}', [HomeController::class, 'katalogDetail'])->name('katalog.detail');
     Route::get('/katalog/{id}/download', [HomeController::class, 'downloadKatalogPdf'])->name('katalog.download');
     Route::post('/katalog/{id}/comments', [\App\Http\Controllers\CommentController::class, 'store'])->name('comments.store');
     Route::post('/katalog/{id}/bookmark', [\App\Http\Controllers\BookmarkController::class, 'toggle'])->name('katalog.bookmark');
