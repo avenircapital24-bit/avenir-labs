@@ -75,9 +75,13 @@ const isLoggedIn = computed(() => !!page.props.auth?.user);
 // Terkunci jika is_paid dan tidak unlocked
 const isLocked = computed(() => props.research.is_paid && !props.research.is_unlocked);
 
-// Konten mengandung HTML kustom dari file website jika ada class art-page
+// Konten mengandung HTML kustom dari file website jika ada class art-page, av-ai-institutional, atau style tag
 const hasCustomHtml = computed(() => {
-    return props.research.content && props.research.content.includes('art-page');
+    return props.research.content && (
+        props.research.content.includes('art-page') || 
+        props.research.content.includes('av-ai-institutional') ||
+        props.research.content.includes('<style')
+    );
 });
 
 // Format HTML Interaktif (pilihan admin/tim_internal atau legacy html)
@@ -320,7 +324,7 @@ const jsonLdSchema = computed(() => {
     </Head>
 
   <AppLayout>
-    <div :id="'page-' + research.slug" class="kdp-page" :class="{ 'has-custom-content': hasCustomHtml || hasCustomHero }">
+    <div :id="'page-' + research.slug" class="kdp-page" :class="{ 'has-custom-content': isHtmlFormat || hasCustomHtml || hasCustomHero }">
       <!-- Background glows -->
       <div class="kdp-glow kdp-glow-tr hidden md:block"></div>
       <div class="kdp-glow kdp-glow-bl hidden md:block"></div>
