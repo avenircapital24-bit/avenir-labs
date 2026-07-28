@@ -16,7 +16,12 @@
             
             $seoTitle = (!empty($meta['title']) && $meta['title'] !== 'My Premium CMS') ? $meta['title'] : $defaultSiteName;
             $seoDesc = $meta['description'] ?? $defaultDescription;
-            $seoImage = !empty($meta['image']) ? $meta['image'] : asset('favicon.png');
+            $rawImage = !empty($meta['image']) ? $meta['image'] : 'favicon.png';
+            if (str_starts_with($rawImage, 'http://') || str_starts_with($rawImage, 'https://')) {
+                $seoImage = $rawImage;
+            } else {
+                $seoImage = 'https://researchavenir.com/' . ltrim($rawImage, '/');
+            }
             $seoType = $meta['type'] ?? 'website';
             $seoTwitter = $meta['twitter_card'] ?? 'summary_large_image';
         @endphp
