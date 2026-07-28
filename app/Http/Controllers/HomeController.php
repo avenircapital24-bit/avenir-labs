@@ -145,6 +145,7 @@ class HomeController extends Controller
             'pdf_path',
             'image',
             'author_id',
+            'author_role',
             'created_at',
             'updated_at'
         ])->withCount(['likes', 'polyComments', 'comments', 'shares'])
@@ -306,6 +307,7 @@ class HomeController extends Controller
                 'pdf_path' => $isUnlocked ? $research->pdf_path : null,
                 'content' => $research->content,
                 'author' => $research->author,
+                'author_role' => $research->author_role,
                 'created_at' => $research->created_at,
                 'is_paid' => $research->is_premium,
                 'is_unlocked' => $isUnlocked,

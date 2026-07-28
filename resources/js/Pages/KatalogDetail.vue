@@ -336,7 +336,7 @@ const handleShare = async () => {
                     Avenir Research
                   </span>
                 </div>
-                <div class="kdp-author-role">Senior Equity Analyst</div>
+                <div class="kdp-author-role">{{ research.author_role || research.author?.position || 'Senior Equity Analyst' }}</div>
               </div>
             </div>
           </div>

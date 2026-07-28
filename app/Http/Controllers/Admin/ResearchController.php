@@ -30,7 +30,7 @@ class ResearchController extends Controller
             'id', 'title', 'ticker', 'sector', 'slug', 'subtitle', 'revenue', 
             'patmi', 'sales', 'tags', 'date', 'price', 'recommendation', 
             'target_price', 'upside', 'report_type', 'is_premium', 'pdf_path', 
-            'image', 'author_id', 'format_type', 'created_at', 'updated_at'
+            'image', 'author_id', 'author_role', 'format_type', 'created_at', 'updated_at'
         ])->latest()->paginate(10)->withQueryString();
 
         return Inertia::render('Admin/Research/Index', [
@@ -60,12 +60,14 @@ class ResearchController extends Controller
 
         $validated = $request->validate([
             'title' => 'required|string|max:255',
+            'slug' => 'nullable|string|max:255',
             'ticker' => 'nullable|string|max:50',
             'sector' => 'nullable|string|max:255',
             'recommendation' => 'nullable|string|max:50',
             'target_price' => 'nullable|string|max:255',
             'upside' => 'nullable|string|max:50',
             'report_type' => 'nullable|string|max:255',
+            'author_role' => 'nullable|string|max:255',
             'format_type' => 'nullable|string|in:pdf,html',
             'is_premium' => 'boolean',
             'pdf_path' => 'nullable',
@@ -80,8 +82,12 @@ class ResearchController extends Controller
             $validated['format_type'] = $validated['format_type'] ?? 'pdf';
         }
 
-        $validated['slug'] = Str::slug($validated['title']) . '-' . uniqid();
+        $validated['slug'] = $this->generateUniqueSlug($validated['title'], $request->input('slug'));
         $validated['author_id'] = auth()->id();
+
+        if (empty($validated['author_role'])) {
+            $validated['author_role'] = auth()->user()->hasRole('mitra') ? 'Contributor Research' : 'Senior Equity Analyst';
+        }
 
         if ($request->hasFile('pdf_path')) {
             $validated['pdf_path'] = '/storage/' . $request->file('pdf_path')->store('reports', 'public');
@@ -118,12 +124,14 @@ class ResearchController extends Controller
 
         $validated = $request->validate([
             'title' => 'required|string|max:255',
+            'slug' => 'nullable|string|max:255',
             'ticker' => 'nullable|string|max:50',
             'sector' => 'nullable|string|max:255',
             'recommendation' => 'nullable|string|max:50',
             'target_price' => 'nullable|string|max:255',
             'upside' => 'nullable|string|max:50',
             'report_type' => 'nullable|string|max:255',
+            'author_role' => 'nullable|string|max:255',
             'format_type' => 'nullable|string|in:pdf,html',
             'is_premium' => 'boolean',
             'pdf_path' => 'nullable',
@@ -136,6 +144,12 @@ class ResearchController extends Controller
             $validated['format_type'] = 'pdf';
         } else {
             $validated['format_type'] = $validated['format_type'] ?? ($katalog_riset->format_type ?? 'pdf');
+        }
+
+        if ($request->filled('slug')) {
+            $validated['slug'] = $this->generateUniqueSlug($validated['title'], $request->input('slug'), $katalog_riset->id);
+        } elseif ($katalog_riset->title !== $validated['title'] || !$katalog_riset->slug) {
+            $validated['slug'] = $this->generateUniqueSlug($validated['title'], null, $katalog_riset->id);
         }
 
         if ($request->hasFile('pdf_path')) {
@@ -154,11 +168,30 @@ class ResearchController extends Controller
             unset($validated['image']); // Keep existing if string
         }
 
-        $validated['author_id'] = auth()->id();
-
         $katalog_riset->update($validated);
 
         return redirect()->route('admin.katalog-riset.index')->with('success', 'Katalog Riset berhasil diperbarui.');
+    }
+
+    /**
+     * Generate standard unique slug like articles.
+     */
+    protected function generateUniqueSlug(string $title, ?string $slugInput = null, ?int $ignoreId = null): string
+    {
+        $baseSlug = Str::slug($slugInput ?: $title);
+        if (empty($baseSlug)) {
+            $baseSlug = 'katalog-riset';
+        }
+
+        $slug = $baseSlug;
+        $count = 1;
+
+        while (Research::where('slug', $slug)->when($ignoreId, fn($q) => $q->where('id', '!=', $ignoreId))->exists()) {
+            $slug = $baseSlug . '-' . $count;
+            $count++;
+        }
+
+        return $slug;
     }
 
     /**

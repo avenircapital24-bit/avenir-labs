@@ -18,9 +18,11 @@ const isEdit = !!props.research;
 const form = useForm({
   _method: isEdit ? 'PUT' : 'POST',
   title: props.research?.title || '',
+  slug: props.research?.slug || '',
+  author_role: props.research?.author_role || 'Contributor Research',
   ticker: props.research?.ticker || '',
   sector: props.research?.sector || '',
-  recommendation: props.research?.recommendation || 'BUY',
+  recommendation: props.research?.recommendation || 'NO RECOMMENDATIONS',
   target_price: props.research?.target_price || '',
   upside: props.research?.upside || '',
   report_type: props.research?.report_type || 'Equity Research',
@@ -136,6 +138,29 @@ const submit = () => {
               <div v-if="form.errors.title" class="text-xs text-rose-500 font-semibold">{{ form.errors.title }}</div>
             </div>
 
+            <!-- Slug & Posisi Penulis -->
+            <div class="space-y-1">
+              <label for="slug" class="text-xs font-bold text-slate-400 uppercase tracking-wider">URL Slug (Standar Artikel)</label>
+              <input 
+                id="slug"
+                v-model="form.slug"
+                type="text" 
+                class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-650 focus:outline-none focus:border-emerald-500 transition-all"
+                placeholder="Otomatis dari judul jika dikosongkan"
+              />
+            </div>
+            
+            <div class="space-y-1">
+              <label for="author_role" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Posisi / Jabatan Penulis</label>
+              <input 
+                id="author_role"
+                v-model="form.author_role"
+                type="text" 
+                class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-650 focus:outline-none focus:border-emerald-500 transition-all"
+                placeholder="Contoh: Contributor / Research Analyst"
+              />
+            </div>
+
             <!-- Ticker & Sector -->
             <div class="space-y-1">
               <label for="ticker" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Ticker</label>
@@ -166,6 +191,7 @@ const submit = () => {
                 v-model="form.recommendation"
                 class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500 transition-all"
               >
+                <option value="NO RECOMMENDATIONS">NO RECOMMENDATIONS</option>
                 <option value="BUY">BUY</option>
                 <option value="HOLD">HOLD</option>
                 <option value="SELL">SELL</option>

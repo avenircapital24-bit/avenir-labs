@@ -22,6 +22,8 @@ const isEdit = !!props.research;
 const form = useForm({
   _method: isEdit ? 'PUT' : 'POST',
   title: props.research?.title || '',
+  slug: props.research?.slug || '',
+  author_role: props.research?.author_role || 'Senior Equity Analyst',
   ticker: props.research?.ticker || '',
   sector: props.research?.sector || '',
   recommendation: props.research?.recommendation || 'NO RECOMMENDATIONS',
@@ -196,6 +198,29 @@ const submit = () => {
                 class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-650 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
               />
               <div v-if="form.errors.title" class="text-xs text-rose-500 font-semibold">{{ form.errors.title }}</div>
+            </div>
+
+            <!-- Slug & Posisi Penulis -->
+            <div class="space-y-1">
+              <label for="slug" class="text-xs font-bold text-slate-400 uppercase tracking-wider">URL Slug (Standar Artikel)</label>
+              <input 
+                id="slug"
+                v-model="form.slug"
+                type="text" 
+                class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-650 focus:outline-none focus:border-emerald-500 transition-all"
+                placeholder="Otomatis dari judul jika dikosongkan"
+              />
+            </div>
+            
+            <div class="space-y-1">
+              <label for="author_role" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Posisi / Jabatan Penulis</label>
+              <input 
+                id="author_role"
+                v-model="form.author_role"
+                type="text" 
+                class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-650 focus:outline-none focus:border-emerald-500 transition-all"
+                placeholder="Contoh: Senior Equity Analyst / Contributor"
+              />
             </div>
 
             <!-- Ticker & Sector -->
