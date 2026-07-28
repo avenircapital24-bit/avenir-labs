@@ -453,7 +453,7 @@ const jsonLdSchema = computed(() => {
 
       <!-- Comments Section (Toggled) -->
       <div v-show="showComments" class="kdp-container mt-4 mb-8">
-        <div class="comments-card max-w-3xl mx-auto">
+        <div class="comments-card w-full">
           <h3 class="comments-title">Komentar</h3>
           
           <form @submit.prevent="submitComment" class="comment-form mb-8">
@@ -497,7 +497,7 @@ const jsonLdSchema = computed(() => {
 
       <!-- Action Card Widget (Gambar 2) - HANYA TAMPIL jika Format = PDF, diletakkan di bawah Stats Bar & Komentar -->
       <div v-if="!isHtmlFormat" class="kdp-container my-6">
-        <div class="action-card max-w-3xl mx-auto">
+        <div class="action-card w-full">
           <!-- Metrics Grid -->
           <div class="ac-metrics-grid mb-5">
             <div class="ac-metric-box">
@@ -553,7 +553,7 @@ const jsonLdSchema = computed(() => {
 
       <!-- ─── MAIN CONTENT AREA ──────────────────────────────── -->
       <div class="kdp-content-area" :class="{ 'is-custom': isHtmlFormat || hasCustomHero }">
-        <div class="max-w-4xl mx-auto px-4 md:px-6">
+        <div class="kdp-container">
           
           <!-- Full HTML Content (Format HTML Interaktif / Legacy Custom HTML) -->
           <div v-if="isHtmlFormat || hasCustomHero" class="guest-lock-wrap my-6" :class="{ 'is-guest': isLocked }">
