@@ -208,9 +208,6 @@ class HomeController extends Controller
             abort(404);
         }
 
-        // Increment total views count
-        $research->increment('views_count');
-
         // Cek apakah user punya akses
         $isSubscriber = false;
         $isUnlocked = false;
@@ -290,16 +287,11 @@ class HomeController extends Controller
             ];
         });
 
-        $authorRole = $research->author_role;
-        if (!$authorRole && $research->author_id) {
-            $authorProfile = \Illuminate\Support\Facades\DB::table('user_profiles')->where('user_id', $research->author_id)->first();
-            if ($authorProfile && !empty($authorProfile->position)) {
-                $authorRole = $authorProfile->position;
-            }
+        $authorProfilePos = null;
+        if ($research->author_id) {
+            $authorProfilePos = \Illuminate\Support\Facades\DB::table('user_profiles')->where('user_id', $research->author_id)->value('position');
         }
-        if (!$authorRole) {
-            $authorRole = ($research->author && $research->author->hasRole('mitra')) ? 'Contributor Research' : 'Senior Equity Analyst';
-        }
+        $authorRole = $authorProfilePos ?: ($research->author_role ?: ($research->author && $research->author->hasRole('mitra') ? 'Contributor Research' : 'Senior Equity Analyst'));
 
         return Inertia::render('KatalogDetail', [
             'research' => [
