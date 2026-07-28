@@ -17,16 +17,76 @@ const isLoggedIn = computed(() => !!page.props.auth?.user);
 const isLocked = computed(() => {
     return props.news.is_paid && !props.news.is_unlocked;
 });
+
+const seoDescription = computed(() => {
+  if (props.news?.excerpt) {
+    return props.news.excerpt.replace(/<[^>]*>/g, '').trim().slice(0, 160);
+  }
+  if (props.news?.content) {
+    return props.news.content.replace(/<[^>]*>/g, '').trim().slice(0, 160);
+  }
+  return 'Berita pasar modal dan insight pasar saham terbaru dari Avenir Research.';
+});
+
+const seoImage = computed(() => {
+  if (props.news?.cover_image) {
+    if (props.news.cover_image.startsWith('http')) {
+      return props.news.cover_image;
+    }
+    return `https://researchavenir.com/${props.news.cover_image.replace(/^\//, '')}`;
+  }
+  return 'https://researchavenir.com/favicon.png';
+});
+
+const pageUrl = computed(() => {
+  return `https://researchavenir.com/news/${props.news?.slug || ''}`;
+});
+
+const jsonLdSchema = computed(() => {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'NewsArticle',
+    'headline': props.news?.title || '',
+    'description': seoDescription.value,
+    'image': [seoImage.value],
+    'datePublished': props.news?.published_at || props.news?.created_at || '',
+    'author': {
+      '@type': 'Organization',
+      'name': 'Avenir News Team'
+    },
+    'publisher': {
+      '@type': 'Organization',
+      'name': 'Avenir Research',
+      'logo': {
+        '@type': 'ImageObject',
+        'url': 'https://researchavenir.com/favicon.png'
+      }
+    },
+    'mainEntityOfPage': {
+      '@type': 'WebPage',
+      '@id': pageUrl.value
+    }
+  };
+});
 </script>
 
 <template>
     <Head>
-        <title>NewsDetail | Avenir</title>
-        <meta name="description" content="Avenir - Platform riset dan direktori pasar modal Indonesia yang komprehensif." />
-        <meta property="og:title" content="NewsDetail | Avenir" />
-        <meta property="og:description" content="Avenir - Platform riset dan direktori pasar modal Indonesia yang komprehensif." />
-        <meta property="og:type" content="website" />
+        <title>{{ news.title }} | Avenir Research</title>
+        <meta name="description" :content="seoDescription" />
+        <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
+        <link rel="canonical" :href="pageUrl" />
+        
+        <meta property="og:title" :content="`${news.title} | Avenir Research`" />
+        <meta property="og:description" :content="seoDescription" />
+        <meta property="og:type" content="article" />
+        <meta property="og:url" :content="pageUrl" />
+        <meta property="og:image" :content="seoImage" />
+        
         <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" :content="`${news.title} | Avenir Research`" />
+        <meta name="twitter:description" :content="seoDescription" />
+        <meta name="twitter:image" :content="seoImage" />
         
         <!-- GEO Tags -->
         <meta name="geo.region" content="ID" />
@@ -35,9 +95,12 @@ const isLocked = computed(() => {
         <meta name="ICBM" content="-0.789275, 113.921327" />
         <meta name="language" content="id-ID" />
         <meta name="view-transition" content="same-origin" />
+        
+        <!-- JSON-LD NewsArticle Schema -->
+        <component :is="'script'" type="application/ld+json">
+            {{ JSON.stringify(jsonLdSchema) }}
+        </component>
     </Head>
-
-  <Head :title="news.title" />
 
   <AppLayout>
     <div class="news-detail-page">

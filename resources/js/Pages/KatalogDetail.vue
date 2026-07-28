@@ -232,17 +232,78 @@ const handleShare = async () => {
         } catch (e) {}
     }
 };
-</script>
 
+const seoDescription = computed(() => {
+  if (props.research?.subtitle) {
+    return props.research.subtitle.replace(/<[^>]*>/g, '').trim().slice(0, 160);
+  }
+  if (props.research?.content) {
+    return props.research.content.replace(/<[^>]*>/g, '').trim().slice(0, 160);
+  }
+  return 'Laporan riset saham komprehensif dan analisis dari Avenir Research.';
+});
+
+const seoImage = computed(() => {
+  if (props.research?.image) {
+    if (props.research.image.startsWith('http')) {
+      return props.research.image;
+    }
+    return `https://researchavenir.com/${props.research.image.replace(/^\//, '')}`;
+  }
+  return 'https://researchavenir.com/favicon.png';
+});
+
+const pageUrl = computed(() => {
+  return `https://researchavenir.com/katalog/${props.research?.slug || ''}`;
+});
+
+const jsonLdSchema = computed(() => {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    'headline': props.research?.title || '',
+    'description': seoDescription.value,
+    'image': [seoImage.value],
+    'datePublished': props.research?.created_at || '',
+    'dateModified': props.research?.updated_at || props.research?.created_at || '',
+    'author': {
+      '@type': 'Person',
+      'name': props.research?.author?.name || 'Avenir Research Team',
+      'jobTitle': props.research?.author_role || 'Senior Equity Analyst'
+    },
+    'publisher': {
+      '@type': 'Organization',
+      'name': 'Avenir Research',
+      'logo': {
+        '@type': 'ImageObject',
+        'url': 'https://researchavenir.com/favicon.png'
+      }
+    },
+    'mainEntityOfPage': {
+      '@type': 'WebPage',
+      '@id': pageUrl.value
+    }
+  };
+});
+</script>
 
 <template>
     <Head>
-        <title>KatalogDetail | Avenir</title>
-        <meta name="description" content="Avenir - Platform riset dan direktori pasar modal Indonesia yang komprehensif." />
-        <meta property="og:title" content="KatalogDetail | Avenir" />
-        <meta property="og:description" content="Avenir - Platform riset dan direktori pasar modal Indonesia yang komprehensif." />
-        <meta property="og:type" content="website" />
+        <title>{{ (research.ticker ? research.ticker + ' — ' : '') + research.title }} | Avenir Research</title>
+        <meta name="description" :content="seoDescription" />
+        <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
+        <link rel="canonical" :href="pageUrl" />
+        
+        <meta property="og:title" :content="`${research.ticker ? research.ticker + ' — ' : ''}${research.title} | Avenir Research`" />
+        <meta property="og:description" :content="seoDescription" />
+        <meta property="og:type" content="article" />
+        <meta property="og:url" :content="pageUrl" />
+        <meta property="og:image" :content="seoImage" />
+        
         <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" :content="`${research.ticker ? research.ticker + ' — ' : ''}${research.title} | Avenir Research`" />
+        <meta name="twitter:description" :content="seoDescription" />
+        <meta name="twitter:image" :content="seoImage" />
         
         <!-- GEO Tags -->
         <meta name="geo.region" content="ID" />
@@ -251,9 +312,12 @@ const handleShare = async () => {
         <meta name="ICBM" content="-0.789275, 113.921327" />
         <meta name="language" content="id-ID" />
         <meta name="view-transition" content="same-origin" />
+        
+        <!-- JSON-LD Article Schema -->
+        <component :is="'script'" type="application/ld+json">
+            {{ JSON.stringify(jsonLdSchema) }}
+        </component>
     </Head>
-
-  <Head :title="`${research.ticker ? research.ticker + ' — ' : ''}${research.title} | Avenir Research`" />
 
   <AppLayout>
     <div :id="'page-' + research.slug" class="kdp-page" :class="{ 'has-custom-content': hasCustomHtml || hasCustomHero }">

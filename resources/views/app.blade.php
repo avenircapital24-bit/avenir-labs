@@ -8,12 +8,15 @@
         <meta name="google-adsense-account" content="ca-pub-7190047001129861">
 
         @php
-            $defaultSiteName = \App\Models\Setting::getValue('site_name', config('app.name', 'Avenir Research'));
-            $defaultDescription = \App\Models\Setting::getValue('site_description', 'Avenir - Platform riset dan direktori pasar modal Indonesia yang komprehensif.');
+            $siteNameSetting = \App\Models\Setting::getValue('site_name', 'Avenir Research');
+            $defaultSiteName = ($siteNameSetting && $siteNameSetting !== 'My Premium CMS') ? $siteNameSetting : 'Avenir Research';
             
-            $seoTitle = $meta['title'] ?? $defaultSiteName;
+            $siteDescSetting = \App\Models\Setting::getValue('site_description');
+            $defaultDescription = ($siteDescSetting && !str_contains($siteDescSetting, 'CMS serbaguna')) ? $siteDescSetting : 'Avenir - Platform riset dan direktori pasar modal Indonesia yang komprehensif.';
+            
+            $seoTitle = (!empty($meta['title']) && $meta['title'] !== 'My Premium CMS') ? $meta['title'] : $defaultSiteName;
             $seoDesc = $meta['description'] ?? $defaultDescription;
-            $seoImage = $meta['image'] ?? asset('favicon.png');
+            $seoImage = !empty($meta['image']) ? $meta['image'] : asset('favicon.png');
             $seoType = $meta['type'] ?? 'website';
             $seoTwitter = $meta['twitter_card'] ?? 'summary_large_image';
         @endphp
