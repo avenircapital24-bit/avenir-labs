@@ -456,7 +456,7 @@ const handleShare = async () => {
             <!-- Left Column: Summary -->
             <div class="kdp-summary-col">
               <div class="summary-card">
-                <h2 class="summary-title">Ringkasan Tesis</h2>
+                <!-- <h2 class="summary-title">Ringkasan Tesis</h2> -->
                 
                 <div class="guest-lock-wrap" :class="{ 'is-guest': isLocked }">
                   <div class="guest-lock-content db-content">
