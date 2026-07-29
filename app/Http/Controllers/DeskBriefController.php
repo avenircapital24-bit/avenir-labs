@@ -182,10 +182,19 @@ class DeskBriefController extends Controller
         $secJson = $outDir . "/rrg_sector.json";
         $stkJson = $outDir . "/rrg_stocks.json";
 
+        $latestPriceUpdate = \App\Models\StockPrice::max('updated_at');
+        $cacheIsStale = false;
+        if (file_exists($secJson) && $latestPriceUpdate) {
+            $jsonTime = filemtime($secJson);
+            if (strtotime($latestPriceUpdate) > $jsonTime) {
+                $cacheIsStale = true;
+            }
+        }
+
         $rrgSector = null;
         $rrgStocks = null;
 
-        if (file_exists($secJson) && file_exists($stkJson)) {
+        if (!$cacheIsStale && file_exists($secJson) && file_exists($stkJson)) {
             $rrgSector = json_decode(file_get_contents($secJson), true);
             $rrgStocks = json_decode(file_get_contents($stkJson), true);
         } else {

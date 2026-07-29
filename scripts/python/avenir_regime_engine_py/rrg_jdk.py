@@ -75,7 +75,10 @@ def calculate_rrg_metrics(prices_df, benchmark_df, target_cols, id_col, value_co
         if pd.isna(s) or s == 0:
             rs_ratio_raw.loc[date] = 100.0
         else:
-            rs_ratio_raw.loc[date] = 100.0 + ((row - m) / s) * 2.0
+            z = (row - m) / s
+            # Clamp Z-score to [-3.0, 3.0] so extreme penny stock spikes don't distort visual scale
+            z = np.clip(z, -3.0, 3.0)
+            rs_ratio_raw.loc[date] = 100.0 + z * 2.0
             
     # RS-Ratio EMA Smoothing (span=5)
     rs_ratio_df = rs_ratio_raw.ewm(span=span, adjust=False).mean()
@@ -93,7 +96,9 @@ def calculate_rrg_metrics(prices_df, benchmark_df, target_cols, id_col, value_co
         if pd.isna(s) or s == 0:
             rs_mom_raw.loc[date] = 100.0
         else:
-            rs_mom_raw.loc[date] = 100.0 + ((row - m) / s) * 2.0
+            z = (row - m) / s
+            z = np.clip(z, -3.0, 3.0)
+            rs_mom_raw.loc[date] = 100.0 + z * 2.0
             
     # RS-Momentum EMA Smoothing (span=5)
     rs_mom_df = rs_mom_raw.ewm(span=span, adjust=False).mean()
