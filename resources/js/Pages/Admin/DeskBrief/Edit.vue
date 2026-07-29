@@ -22,6 +22,10 @@ const form = useForm({
   foreign_score: props.deskBrief.market_stance?.foreign_score || 0,
   sector_score: props.deskBrief.market_stance?.sector_score || 0,
   rupiah_score: props.deskBrief.market_stance?.rupiah_score || 0,
+  flow_momentum_v2_score: props.deskBrief.market_stance?.flow_momentum_v2_score ?? '',
+  flow_exhaustion_score: props.deskBrief.market_stance?.flow_exhaustion_score ?? '',
+  reversal_probability: props.deskBrief.market_stance?.reversal_probability ?? '',
+  market_stress_composite: props.deskBrief.market_stance?.market_stress_composite ?? '',
 });
 
 const submit = () => {
@@ -162,6 +166,31 @@ const submit = () => {
         <div>
           <label class="block text-xs font-medium text-gray-300 mb-1">Volatility (10%)</label>
           <input type="number" min="0" max="100" v-model="form.rupiah_score" class="w-full bg-[#0F0F0F] border border-gray-800 rounded-lg px-3 py-2 text-white placeholder-gray-500 focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-colors" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Manual Overrides for Panel 4 (Client Custom Logic) -->
+    <div v-if="deskBrief.market_stance" class="bg-[#1A1A1A] rounded-xl border border-gray-800 p-6 space-y-6 mt-6">
+      <h3 class="text-lg font-bold text-white mb-4">Manual Override: Panel 4 (Flow & Stress)</h3>
+      <p class="text-sm text-gray-400 mb-6">Kosongkan jika ingin menggunakan nilai standar sistem. Nilai ini dihitung secara offline oleh analis menggunakan Avenir Research Flow Momentum v2.</p>
+      
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div>
+          <label class="block text-xs font-medium text-gray-300 mb-1">Flow Momentum V2 (0-100)</label>
+          <input type="number" min="0" max="100" step="0.1" v-model="form.flow_momentum_v2_score" class="w-full bg-[#0F0F0F] border border-gray-800 rounded-lg px-3 py-2 text-white placeholder-gray-500 focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-colors" placeholder="Auto" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-300 mb-1">Flow Exhaustion (0-100)</label>
+          <input type="number" min="0" max="100" step="0.1" v-model="form.flow_exhaustion_score" class="w-full bg-[#0F0F0F] border border-gray-800 rounded-lg px-3 py-2 text-white placeholder-gray-500 focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-colors" placeholder="Auto" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-300 mb-1">Reversal Probability (0-100)</label>
+          <input type="number" min="0" max="100" step="0.1" v-model="form.reversal_probability" class="w-full bg-[#0F0F0F] border border-gray-800 rounded-lg px-3 py-2 text-white placeholder-gray-500 focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-colors" placeholder="Auto" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-300 mb-1">Market Stress Composite (0-100)</label>
+          <input type="number" min="0" max="100" step="0.1" v-model="form.market_stress_composite" class="w-full bg-[#0F0F0F] border border-gray-800 rounded-lg px-3 py-2 text-white placeholder-gray-500 focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-colors" placeholder="Auto" />
         </div>
       </div>
     </div>

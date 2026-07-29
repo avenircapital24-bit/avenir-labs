@@ -49,9 +49,17 @@ jobs:
             php artisan market:fetch || true
             php artisan sectors:sync || true
 
-            # 6. Pastikan symlink storage terbuat
+            # 6. Rebuild foreign flow dari CSV yang sudah ada di python_bridge
+            # (Mengisi TOP_MOVERS net_buy/net_sell, stock_prices.foreign_net, foreign_flow_daily)
+            php artisan deskbrief:rebuild-foreign-flow || true
+
+            # 7. Bersihkan cache python_bridge agar perbaikan script python klien langsung aktif
+            php artisan python:clear-cache || true
+
+            # 8. Pastikan symlink storage terbuat
             php artisan storage:link || true
 
-            # 7. Rapikan kembali hak akses
+            # 9. Rapikan kembali hak akses
             chown -R avenir:avenir /home/avenir/live_html || true
             chmod -R 775 /home/avenir/live_html/storage /home/avenir/live_html/bootstrap/cache || true
+

@@ -1,0 +1,213 @@
+<?php
+
+namespace App\Console\Commands;
+
+use Illuminate\Console\Command;
+use App\Models\MarketSnapshot;
+use App\Models\ForeignFlowDaily;
+use App\Models\StockPrice;
+
+/**
+ * Re-populate TOP_MOVERS, stock_prices.foreign_net, dan foreign_flow_daily
+ * dari market_breadth_stock_detail.csv yang sudah ada di storage/app/python_bridge/mb_*
+ *
+ * Gunakan command ini untuk backfill data tanpa perlu upload ulang.
+ */
+class RebuildForeignFlowCommand extends Command
+{
+    protected $signature   = 'deskbrief:rebuild-foreign-flow
+                                {--date= : Tanggal spesifik (Y-m-d). Jika kosong, proses semua yang ada.}
+                                {--dry-run : Hanya tampilkan apa yang akan diproses tanpa menyimpan.}';
+    protected $description = 'Rebuild foreign flow data (TOP_MOVERS, stock_prices, foreign_flow_daily) dari CSV yang ada di python_bridge';
+
+    public function handle(): int
+    {
+        $bridgeDir  = storage_path('app/python_bridge');
+        $targetDate = $this->option('date');
+        $dryRun     = $this->option('dry-run');
+
+        // Scan semua direktori mb_*
+        $dirs = glob($bridgeDir . '/mb_*', GLOB_ONLYDIR);
+
+        if (empty($dirs)) {
+            $this->error("Tidak ada direktori mb_* di {$bridgeDir}");
+            return self::FAILURE;
+        }
+
+        sort($dirs);
+
+        $processed = 0;
+        $skipped   = 0;
+
+        foreach ($dirs as $dir) {
+            $basename = basename($dir);
+            $date     = str_replace('mb_', '', $basename);
+
+            if ($targetDate && $date !== $targetDate) {
+                continue;
+            }
+
+            $csvPath = $dir . '/market_breadth_stock_detail.csv';
+            if (!file_exists($csvPath)) {
+                $this->warn("  [SKIP] {$date}: CSV tidak ditemukan di {$dir}");
+                $skipped++;
+                continue;
+            }
+
+            $this->info("Processing {$date}...");
+            $result = $this->processCsv($date, $csvPath, $dryRun);
+            $this->line("  ✓ net_buy={$result['net_buy']}, net_sell={$result['net_sell']}, flow_emiten={$result['flow_upserts']}");
+            $processed++;
+        }
+
+        $this->newLine();
+        $this->info("Selesai. Diproses: {$processed} tanggal, Dilewati: {$skipped}");
+
+        if ($dryRun) {
+            $this->warn('[DRY RUN] Tidak ada data yang disimpan.');
+        }
+
+        return self::SUCCESS;
+    }
+
+    private function processCsv(string $date, string $csvPath, bool $dryRun): array
+    {
+        $stocks       = [];
+        $priceUpserts = [];
+        $flowUpserts  = [];
+
+        if (($handle = fopen($csvPath, 'r')) === false) {
+            $this->error("  Tidak bisa membuka file: {$csvPath}");
+            return ['net_buy' => 0, 'net_sell' => 0, 'flow_upserts' => 0];
+        }
+
+        $header = fgetcsv($handle);
+
+        while (($row = fgetcsv($handle)) !== false) {
+            if (count($row) !== count($header)) continue;
+            $data = array_combine($header, $row);
+
+            if (empty($data['symbol']) || !isset($data['return_pct'])) continue;
+
+            $pct   = (float)$data['return_pct'] * 100;
+            $fBuy  = (float)($data['foreign_buy']  ?? 0);
+            $fSell = (float)($data['foreign_sell'] ?? 0);
+            $fNet  = isset($data['foreign_net']) && $data['foreign_net'] !== ''
+                     ? (float)$data['foreign_net']
+                     : ($fBuy - $fSell);
+
+            $priceUpserts[] = [
+                'kode'          => $data['symbol'],
+                'date'          => $date,
+                'close'         => (float)($data['close']    ?? 0),
+                'last_price'    => (float)($data['previous'] ?? 0),
+                'volume'        => (int)($data['volume']     ?? 0),
+                'value'         => (float)($data['trading_value'] ?? 0),
+                'frequency'     => (int)($data['frequency']  ?? 0),
+                'listed_shares' => isset($data['listed_shares']) && $data['listed_shares'] !== '' ? (int)$data['listed_shares'] : null,
+                'foreign_buy'   => $fBuy  > 0 ? (int)$fBuy  : null,
+                'foreign_sell'  => $fSell > 0 ? (int)$fSell : null,
+                'foreign_net'   => ($fBuy > 0 || $fSell > 0) ? (int)$fNet : null,
+                'source'        => 'ringkasan_saham',
+                'price_type'    => 'close',
+            ];
+
+            if ($fBuy > 0 || $fSell > 0) {
+                $flowUpserts[] = [
+                    'date'         => $date,
+                    'kode'         => $data['symbol'],
+                    'foreign_buy'  => $fBuy,
+                    'foreign_sell' => $fSell,
+                    'source'       => 'ringkasan_saham',
+                ];
+            }
+
+            if ($pct > -100 && $pct < 500) {
+                $stocks[] = [
+                    'symbol'        => $data['symbol'],
+                    'price_pct'     => round($pct, 2),
+                    'last_close'    => (float)($data['close'] ?? 0),
+                    'change_abs'    => (float)($data['close'] ?? 0) - (float)($data['previous'] ?? 0),
+                    'flow_confirmed'=> true,
+                    'trading_value' => (float)($data['trading_value'] ?? 0),
+                    'volume'        => (float)($data['volume']        ?? 0),
+                    'frequency'     => (float)($data['frequency']     ?? 0),
+                    'foreign_net'   => $fNet,
+                    'foreign_buy'   => $fBuy,
+                    'foreign_sell'  => $fSell,
+                ];
+            }
+        }
+        fclose($handle);
+
+        if (!$dryRun) {
+            // Upsert stock_prices dengan foreign columns
+            if (!empty($priceUpserts)) {
+                foreach (array_chunk($priceUpserts, 500) as $chunk) {
+                    StockPrice::upsert(
+                        $chunk,
+                        ['kode', 'date'],
+                        ['close', 'last_price', 'volume', 'value', 'frequency', 'listed_shares',
+                         'foreign_buy', 'foreign_sell', 'foreign_net', 'source', 'price_type']
+                    );
+                }
+            }
+
+            // Upsert foreign_flow_daily
+            if (!empty($flowUpserts)) {
+                foreach (array_chunk($flowUpserts, 500) as $chunk) {
+                    ForeignFlowDaily::upsert(
+                        $chunk,
+                        ['date', 'kode'],
+                        ['foreign_buy', 'foreign_sell', 'source']
+                    );
+                }
+            }
+        }
+
+        // Build TOP_MOVERS payload
+        usort($stocks, fn($a, $b) => $b['price_pct'] <=> $a['price_pct']);
+        $gainers = array_values(array_slice(array_filter($stocks, fn($s) => $s['price_pct'] > 0), 0, 20));
+
+        usort($stocks, fn($a, $b) => $a['price_pct'] <=> $b['price_pct']);
+        $losers = array_values(array_slice(array_filter($stocks, fn($s) => $s['price_pct'] < 0), 0, 20));
+
+        usort($stocks, fn($a, $b) => $b['volume'] <=> $a['volume']);
+        $volumes = array_values(array_slice($stocks, 0, 20));
+
+        usort($stocks, fn($a, $b) => $b['trading_value'] <=> $a['trading_value']);
+        $values = array_values(array_slice($stocks, 0, 20));
+
+        usort($stocks, fn($a, $b) => $b['frequency'] <=> $a['frequency']);
+        $frequencies = array_values(array_slice($stocks, 0, 20));
+
+        usort($stocks, fn($a, $b) => $b['foreign_net'] <=> $a['foreign_net']);
+        $netBuy = array_values(array_slice(array_filter($stocks, fn($s) => ($s['foreign_net'] ?? 0) > 0), 0, 20));
+
+        usort($stocks, fn($a, $b) => $a['foreign_net'] <=> $b['foreign_net']);
+        $netSell = array_values(array_slice(array_filter($stocks, fn($s) => ($s['foreign_net'] ?? 0) < 0), 0, 20));
+
+        if (!$dryRun) {
+            MarketSnapshot::updateOrCreate(
+                ['date' => $date, 'symbol_or_metric' => 'TOP_MOVERS'],
+                ['value' => 0, 'sparkline_json' => [
+                    'gainers'     => $gainers,
+                    'losers'      => $losers,
+                    'volumes'     => $volumes,
+                    'values'      => $values,
+                    'frequencies' => $frequencies,
+                    'net_buy'     => $netBuy,
+                    'net_sell'    => $netSell,
+                    'date'        => $date,
+                    'universe'    => count($stocks),
+                ], 'source' => 'ringkasan_saham']
+            );
+        }
+
+        return [
+            'net_buy'      => count($netBuy),
+            'net_sell'     => count($netSell),
+            'flow_upserts' => count($flowUpserts),
+        ];
+    }
+}

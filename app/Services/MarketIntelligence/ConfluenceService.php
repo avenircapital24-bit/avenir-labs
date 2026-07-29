@@ -29,15 +29,42 @@ class ConfluenceService
 
         $master = MasterStock::all(['code', 'name', 'sector', 'eps', 'book_value', 'roe', 'fs_date']);
 
-        $stockPricesArray = $prices->map(function ($p) {
+        $latestPriceDateForFlow = \App\Models\StockPrice::whereNotNull('foreign_net')
+            ->where('foreign_net', '!=', 0)
+            ->whereDate('date', '<=', $date)
+            ->max('date');
+
+        // Fallback: ambil dari foreign_flow_daily jika stock_prices belum punya data foreign
+        $flowSource = 'stock_prices';
+        $foreignNets = collect();
+
+        if ($latestPriceDateForFlow) {
+            $foreignNets = \App\Models\StockPrice::whereDate('date', $latestPriceDateForFlow)
+                ->whereNotNull('foreign_net')
+                ->get(['kode as code', 'foreign_net'])
+                ->keyBy('code');
+        }
+
+        if ($foreignNets->isEmpty()) {
+            $latestFlowDate = \App\Models\ForeignFlowDaily::whereDate('date', '<=', $date)->max('date');
+            if ($latestFlowDate) {
+                $foreignNets = \App\Models\ForeignFlowDaily::whereDate('date', $latestFlowDate)
+                    ->get(['kode as code', DB::raw('(foreign_buy - foreign_sell) as foreign_net')])
+                    ->keyBy('code');
+                $flowSource = 'foreign_flow_daily';
+            }
+        }
+
+        $stockPricesArray = $prices->map(function ($p) use ($foreignNets) {
+            $fnet = $foreignNets->get($p->code);
             return [
-                'code' => $p->code,
-                'date' => substr((string)$p->date, 0, 10),
-                'close' => (float)$p->close,
-                'volume' => (int)$p->volume,
-                'value' => (float)$p->value,
-                'frequency' => (int)$p->frequency,
-                'foreign_net' => 0,
+                'code'        => $p->code,
+                'date'        => substr((string)$p->date, 0, 10),
+                'close'       => (float)$p->close,
+                'volume'      => (int)$p->volume,
+                'value'       => (float)$p->value,
+                'frequency'   => (int)$p->frequency,
+                'foreign_net' => $fnet ? (float)$fnet->foreign_net : 0,
             ];
         })->toArray();
 

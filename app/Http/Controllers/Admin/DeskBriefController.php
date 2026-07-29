@@ -41,6 +41,10 @@ class DeskBriefController extends Controller
             'foreign_score' => 'nullable|numeric|min:0|max:100',
             'sector_score' => 'nullable|numeric|min:0|max:100',
             'rupiah_score' => 'nullable|numeric|min:0|max:100',
+            'flow_momentum_v2_score' => 'nullable|numeric|min:0|max:100',
+            'flow_exhaustion_score' => 'nullable|numeric|min:0|max:100',
+            'reversal_probability' => 'nullable|numeric|min:0|max:100',
+            'market_stress_composite' => 'nullable|numeric|min:0|max:100',
         ]);
 
         $deskBrief = DeskBrief::findOrFail($id);
@@ -54,6 +58,11 @@ class DeskBriefController extends Controller
                 $stance->foreign_score = $request->foreign_score;
                 $stance->sector_score = $request->sector_score;
                 $stance->rupiah_score = $request->rupiah_score;
+
+                if ($request->has('flow_momentum_v2_score')) $stance->flow_momentum_v2_score = $request->flow_momentum_v2_score;
+                if ($request->has('flow_exhaustion_score')) $stance->flow_exhaustion_score = $request->flow_exhaustion_score;
+                if ($request->has('reversal_probability')) $stance->reversal_probability = $request->reversal_probability;
+                if ($request->has('market_stress_composite')) $stance->market_stress_composite = $request->market_stress_composite;
                 
                 // Recalculate Total Score
                 $totalScore = ($request->momentum_score * 0.3) +

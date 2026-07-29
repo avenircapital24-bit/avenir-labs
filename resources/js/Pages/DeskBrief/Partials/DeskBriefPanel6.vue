@@ -77,15 +77,24 @@ const money = v => {
 
 const currentData = computed(() => {
   const mock = FFD[win.value];
-  if (props.ffd && props.ffd[win.value]) {
-    return {
-      ...mock,
-      from: props.ffd[win.value].from,
-      to: props.ffd[win.value].to,
-      tot: props.ffd[win.value].tot,
-    };
-  }
-  return mock;
+  const srv  = props.ffd && props.ffd[win.value] ? props.ffd[win.value] : null;
+
+  if (!srv) return mock;
+
+  // Jika server sudah punya data acc/dis real, gunakan sepenuhnya
+  const hasRealAcc = Array.isArray(srv.acc) && srv.acc.length > 0;
+  const hasRealDis = Array.isArray(srv.dis) && srv.dis.length > 0;
+
+  return {
+    from:  srv.from  ?? mock.from,
+    to:    srv.to    ?? mock.to,
+    tot:   srv.tot   ?? mock.tot,
+    n:     srv.n     ?? mock.n,
+    npos:  srv.npos  ?? mock.npos,
+    nneg:  srv.nneg  ?? mock.nneg,
+    acc:   hasRealAcc ? srv.acc : mock.acc,
+    dis:   hasRealDis ? srv.dis : mock.dis,
+  };
 });
 
 const metaText = computed(() => `Net asing · ${win.value} sesi`);

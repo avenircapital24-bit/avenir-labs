@@ -77,39 +77,64 @@ class BreadthService
             // Extract Top Movers from market_breadth_stock_detail.csv
             $mbCsvPath = $mbOutDir . '/market_breadth_stock_detail.csv';
             if (file_exists($mbCsvPath)) {
-                $stocks = [];
-                $upserts = [];
+                $stocks         = [];
+                $priceUpserts   = [];
+                $flowUpserts    = [];
+
                 if (($handle = fopen($mbCsvPath, 'r')) !== false) {
                     $header = fgetcsv($handle);
                     while (($row = fgetcsv($handle)) !== false) {
                         $data = array_combine($header, $row);
                         if (isset($data['symbol']) && isset($data['return_pct'])) {
-                            $pct = (float)$data['return_pct'] * 100;
-                            // Add to bulk upserts for stock_prices
-                            $upserts[] = [
-                                'kode' => $data['symbol'],
-                                'date' => $date,
-                                'close' => (float)($data['close'] ?? 0),
-                                'last_price' => (float)($data['previous'] ?? 0),
-                                'volume' => (int)($data['volume'] ?? 0),
-                                'value' => (float)($data['trading_value'] ?? 0),
-                                'frequency' => (int)($data['frequency'] ?? 0),
-                                'listed_shares' => isset($data['listed_shares']) ? (int)$data['listed_shares'] : null,
-                                'source' => 'ringkasan_saham',
-                                'price_type' => 'close'
+                            $pct      = (float)$data['return_pct'] * 100;
+                            $fBuy     = (float)($data['foreign_buy']  ?? 0);
+                            $fSell    = (float)($data['foreign_sell'] ?? 0);
+                            $fNet     = isset($data['foreign_net']) && $data['foreign_net'] !== ''
+                                        ? (float)$data['foreign_net']
+                                        : ($fBuy - $fSell);
+
+                            // Add to bulk upserts for stock_prices (now including foreign columns)
+                            $priceUpserts[] = [
+                                'kode'         => $data['symbol'],
+                                'date'         => $date,
+                                'close'        => (float)($data['close']    ?? 0),
+                                'last_price'   => (float)($data['previous'] ?? 0),
+                                'volume'       => (int)($data['volume']     ?? 0),
+                                'value'        => (float)($data['trading_value'] ?? 0),
+                                'frequency'    => (int)($data['frequency']  ?? 0),
+                                'listed_shares'=> isset($data['listed_shares']) ? (int)$data['listed_shares'] : null,
+                                'foreign_buy'  => $fBuy  > 0 ? (int)$fBuy  : null,
+                                'foreign_sell' => $fSell > 0 ? (int)$fSell : null,
+                                'foreign_net'  => ($fBuy > 0 || $fSell > 0) ? (int)$fNet : null,
+                                'source'       => 'ringkasan_saham',
+                                'price_type'   => 'close',
                             ];
+
+                            // Add to foreign_flow_daily if we have real flow data
+                            if ($fBuy > 0 || $fSell > 0) {
+                                $flowUpserts[] = [
+                                    'date'         => $date,
+                                    'kode'         => $data['symbol'],
+                                    'foreign_buy'  => $fBuy,
+                                    'foreign_sell' => $fSell,
+                                    'source'       => 'ringkasan_saham',
+                                ];
+                            }
+
                             // Ensure realistic constraints for valid movers
                             if ($pct > -100 && $pct < 500) {
-                                $fNet = (float)($data['foreign_net'] ?? ((float)($data['foreign_buy'] ?? 0) - (float)($data['foreign_sell'] ?? 0)));
                                 $stocks[] = [
-                                    'symbol' => $data['symbol'],
-                                    'price_pct' => round($pct, 2),
-                                    'last_close' => $data['close'],
-                                    'flow_confirmed' => true,
+                                    'symbol'        => $data['symbol'],
+                                    'price_pct'     => round($pct, 2),
+                                    'last_close'    => (float)($data['close'] ?? 0),
+                                    'change_abs'    => (float)($data['close'] ?? 0) - (float)($data['previous'] ?? 0),
+                                    'flow_confirmed'=> true,
                                     'trading_value' => (float)($data['trading_value'] ?? 0),
-                                    'volume' => (float)($data['volume'] ?? 0),
-                                    'frequency' => (float)($data['frequency'] ?? 0),
-                                    'foreign_net' => $fNet
+                                    'volume'        => (float)($data['volume']        ?? 0),
+                                    'frequency'     => (float)($data['frequency']     ?? 0),
+                                    'foreign_net'   => $fNet,
+                                    'foreign_buy'   => $fBuy,
+                                    'foreign_sell'  => $fSell,
                                 ];
                             }
                         }
@@ -117,11 +142,22 @@ class BreadthService
                     fclose($handle);
                 }
 
-                if (!empty($upserts)) {
+                // Bulk upsert to stock_prices
+                if (!empty($priceUpserts)) {
                     \App\Models\StockPrice::upsert(
-                        $upserts,
+                        $priceUpserts,
                         ['kode', 'date'],
-                        ['close', 'volume', 'value', 'frequency', 'listed_shares', 'source', 'price_type']
+                        ['close', 'last_price', 'volume', 'value', 'frequency', 'listed_shares',
+                         'foreign_buy', 'foreign_sell', 'foreign_net', 'source', 'price_type']
+                    );
+                }
+
+                // Bulk upsert to foreign_flow_daily
+                if (!empty($flowUpserts)) {
+                    \App\Models\ForeignFlowDaily::upsert(
+                        $flowUpserts,
+                        ['date', 'kode'],
+                        ['foreign_buy', 'foreign_sell', 'source']
                     );
                 }
                 
@@ -151,19 +187,25 @@ class BreadthService
                 $netSell = array_slice($netSell, 0, 20);
                 
                 $topMoversPayload = [
-                    'gainers' => array_values($gainers),
-                    'losers' => array_values($losers),
-                    'volumes' => array_values($volumes),
-                    'values' => array_values($values),
+                    'gainers'     => array_values($gainers),
+                    'losers'      => array_values($losers),
+                    'volumes'     => array_values($volumes),
+                    'values'      => array_values($values),
                     'frequencies' => array_values($frequencies),
-                    'net_buy' => array_values($netBuy),
-                    'net_sell' => array_values($netSell)
+                    'net_buy'     => array_values($netBuy),
+                    'net_sell'    => array_values($netSell),
+                    'date'        => $date,
+                    'universe'    => count($stocks),
                 ];
                 
                 MarketSnapshot::updateOrCreate(
                     ['date' => $date, 'symbol_or_metric' => 'TOP_MOVERS'],
                     ['value' => 0, 'sparkline_json' => $topMoversPayload, 'source' => 'ringkasan_saham']
                 );
+
+                \Illuminate\Support\Facades\Log::info("[BreadthService] TOP_MOVERS saved for {$date}: "
+                    . count($netBuy) . " net_buy, " . count($netSell) . " net_sell, "
+                    . count($gainers) . " gainers, " . count($losers) . " losers");
             }
 
             $results['market_breadth'] = $mbPayload;

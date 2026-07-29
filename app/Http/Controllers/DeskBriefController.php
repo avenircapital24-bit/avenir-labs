@@ -152,25 +152,7 @@ class DeskBriefController extends Controller
             ->map(fn($d) => $d->toDateString())
             ->toArray();
 
-        $ffd = [];
-        foreach ([5, 10, 22] as $w) {
-            $wDates = array_slice($dates22, 0, $w);
-            if (empty($wDates)) {
-                $ffd[$w] = null;
-                continue;
-            }
-            $from = end($wDates);
-            $to = reset($wDates);
-            $sum = MarketSnapshot::whereIn('date', $wDates)
-                ->where('symbol_or_metric', 'FOREIGN_NET_TODAY')
-                ->sum('value');
-            
-            $ffd[$w] = [
-                'from' => $from,
-                'to' => $to,
-                'tot' => (float)$sum,
-            ];
-        }
+        $ffd = $this->buildForeignFlowDivergence($date, $dates22);
 
         $bridge = new \App\Services\MarketIntelligence\PythonBridge();
         $pricesCsv = $bridge->exportPricesCsv($date, 90);
@@ -586,8 +568,8 @@ class DeskBriefController extends Controller
                         'symbol' => $sp->kode,
                         'last_close' => (float)$sp->close,
                         'value' => (float)$sp->value,
-                        'change_abs' => $sp->open ? (float)($sp->close - $sp->open) : 0,
-                        'price_pct' => ($sp->open && $sp->open > 0) ? round((($sp->close - $sp->open) / $sp->open) * 100, 2) : 0,
+                        'change_abs' => $sp->last_price ? (float)($sp->close - $sp->last_price) : 0,
+                        'price_pct' => ($sp->last_price && $sp->last_price > 0) ? round((($sp->close - $sp->last_price) / $sp->last_price) * 100, 2) : 0,
                     ])->toArray();
             }
 
@@ -601,9 +583,47 @@ class DeskBriefController extends Controller
                         'symbol' => $sp->kode,
                         'last_close' => (float)$sp->close,
                         'volume' => (float)$sp->volume,
-                        'change_abs' => $sp->open ? (float)($sp->close - $sp->open) : 0,
-                        'price_pct' => ($sp->open && $sp->open > 0) ? round((($sp->close - $sp->open) / $sp->open) * 100, 2) : 0,
+                        'change_abs' => $sp->last_price ? (float)($sp->close - $sp->last_price) : 0,
+                        'price_pct' => ($sp->last_price && $sp->last_price > 0) ? round((($sp->close - $sp->last_price) / $sp->last_price) * 100, 2) : 0,
                     ])->toArray();
+            }
+
+            // Fallback Net Buy / Net Sell dari stock_prices jika TOP_MOVERS tidak ada data
+            if (empty($movers['net_buy']) || empty($movers['net_sell'])) {
+                $netBuyData = \App\Models\StockPrice::whereDate('date', $latestPriceDate)
+                    ->whereNotNull('foreign_net')
+                    ->where('foreign_net', '>', 0)
+                    ->orderBy('foreign_net', 'desc')
+                    ->limit(20)
+                    ->get()
+                    ->map(fn($sp) => [
+                        'symbol'      => $sp->kode,
+                        'last_close'  => (float)$sp->close,
+                        'foreign_net' => (float)$sp->foreign_net,
+                        'foreign_buy' => (float)($sp->foreign_buy ?? 0),
+                        'foreign_sell'=> (float)($sp->foreign_sell ?? 0),
+                        'price_pct'   => ($sp->last_price && $sp->last_price > 0) ? round((($sp->close - $sp->last_price) / $sp->last_price) * 100, 2) : 0,
+                        'change_abs'  => $sp->last_price ? (float)($sp->close - $sp->last_price) : 0,
+                    ])->toArray();
+
+                $netSellData = \App\Models\StockPrice::whereDate('date', $latestPriceDate)
+                    ->whereNotNull('foreign_net')
+                    ->where('foreign_net', '<', 0)
+                    ->orderBy('foreign_net', 'asc')
+                    ->limit(20)
+                    ->get()
+                    ->map(fn($sp) => [
+                        'symbol'      => $sp->kode,
+                        'last_close'  => (float)$sp->close,
+                        'foreign_net' => (float)$sp->foreign_net,
+                        'foreign_buy' => (float)($sp->foreign_buy ?? 0),
+                        'foreign_sell'=> (float)($sp->foreign_sell ?? 0),
+                        'price_pct'   => ($sp->last_price && $sp->last_price > 0) ? round((($sp->close - $sp->last_price) / $sp->last_price) * 100, 2) : 0,
+                        'change_abs'  => $sp->last_price ? (float)($sp->close - $sp->last_price) : 0,
+                    ])->toArray();
+
+                if (!empty($netBuyData) && empty($movers['net_buy'])) $movers['net_buy'] = $netBuyData;
+                if (!empty($netSellData) && empty($movers['net_sell'])) $movers['net_sell'] = $netSellData;
             }
         }
         
@@ -644,6 +664,111 @@ class DeskBriefController extends Controller
     private function getMostTraded(): array
     {
         return Cache::get('sectors_most_traded', []);
+    }
+
+    /**
+     * Build Foreign Flow Divergence data for Panel 6.
+     * Menghitung akumulasi senyap (harga flat, asing beli) dan
+     * distribusi saat menguat (harga naik >3%, asing jual) per window (5/10/22 sesi).
+     */
+    private function buildForeignFlowDivergence(string $date, array $dates22): array
+    {
+        $ffd = [];
+
+        foreach ([5, 10, 22] as $w) {
+            $wDates = array_slice($dates22, 0, $w);
+            if (empty($wDates)) {
+                $ffd[$w] = null;
+                continue;
+            }
+            $from = end($wDates);
+            $to   = reset($wDates);
+
+            // Aggregate market net foreign for window (from market_snapshots)
+            $aggTot = MarketSnapshot::whereIn('date', $wDates)
+                ->where('symbol_or_metric', 'FOREIGN_NET_TODAY')
+                ->sum('value');
+
+            // Per-emiten: ambil dari foreign_flow_daily dan join dengan stock_prices untuk return
+            // Gunakan data dari foreign_flow_daily jika ada, fallback ke stock_prices
+            $hasFfd = \App\Models\ForeignFlowDaily::whereIn('date', $wDates)->exists();
+
+            if ($hasFfd) {
+                // Aggregate per emiten selama window ini
+                $stockFlows = \DB::table('foreign_flow_daily as ffd')
+                    ->selectRaw('ffd.kode,
+                        SUM(ffd.foreign_buy - ffd.foreign_sell) as net,
+                        SUM(ffd.foreign_buy) as total_buy,
+                        SUM(ffd.foreign_sell) as total_sell,
+                        ms.name, ms.sector')
+                    ->leftJoin('master_stocks as ms', 'ms.code', '=', 'ffd.kode')
+                    ->whereIn('ffd.date', $wDates)
+                    ->groupBy('ffd.kode', 'ms.name', 'ms.sector')
+                    ->having(\DB::raw('ABS(SUM(ffd.foreign_buy - ffd.foreign_sell))'), '>', 0)
+                    ->get()
+                    ->keyBy('kode');
+
+                // Ambil return harga terbaru vs awal window
+                $latestPrices = \App\Models\StockPrice::whereDate('date', $to)
+                    ->whereIn('kode', $stockFlows->keys()->toArray())
+                    ->get(['kode', 'close', 'last_price'])
+                    ->keyBy('kode');
+
+                $acc = []; // Akumulasi Senyap: harga ≤ +1%, asing net beli
+                $dis = []; // Distribusi saat Menguat: harga ≥ +3%, asing net jual
+
+                foreach ($stockFlows as $kode => $flow) {
+                    $sp  = $latestPrices->get($kode);
+                    if (!$sp || !$sp->last_price) continue;
+
+                    $chg = (($sp->close - $sp->last_price) / $sp->last_price) * 100;
+                    $net = (float)$flow->net;
+                    // Intensitas = net / total value transaksi (simplified: net / total buy+sell)
+                    $tot = max(1, abs((float)$flow->total_buy) + abs((float)$flow->total_sell));
+                    $int_ = ($net / $tot) * 100;
+
+                    $row = [
+                        'c'    => $kode,
+                        'n'    => $flow->name ?? $kode,
+                        's'    => $flow->sector ?? '',
+                        'chg'  => round($chg, 1),
+                        'net'  => $net,
+                        'int_' => round($int_, 1),
+                    ];
+
+                    if ($net > 0 && $chg <= 1.0) {
+                        $acc[] = $row;
+                    } elseif ($net < 0 && $chg >= 3.0) {
+                        $dis[] = $row;
+                    }
+                }
+
+                // Sort by magnitude
+                usort($acc, fn($a, $b) => $b['net'] <=> $a['net']);
+                usort($dis, fn($a, $b) => $a['net'] <=> $b['net']);
+
+                $npos = $stockFlows->filter(fn($f) => $f->net > 0)->count();
+                $nneg = $stockFlows->filter(fn($f) => $f->net < 0)->count();
+            } else {
+                $acc  = [];
+                $dis  = [];
+                $npos = 0;
+                $nneg = 0;
+            }
+
+            $ffd[$w] = [
+                'from' => $from,
+                'to'   => $to,
+                'tot'  => (float)$aggTot,
+                'n'    => isset($stockFlows) ? $stockFlows->count() : 0,
+                'npos' => $npos,
+                'nneg' => $nneg,
+                'acc'  => array_slice($acc, 0, 10),
+                'dis'  => array_slice($dis, 0, 10),
+            ];
+        }
+
+        return $ffd;
     }
 
     /**
