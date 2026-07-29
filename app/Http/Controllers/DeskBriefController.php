@@ -713,10 +713,15 @@ class DeskBriefController extends Controller
                     ->get()
                     ->keyBy('kode');
 
-                // Ambil return harga terbaru vs awal window
+                // Ambil return harga terbaru ($to) dan harga awal window ($from)
                 $latestPrices = \App\Models\StockPrice::whereDate('date', $to)
                     ->whereIn('kode', $stockFlows->keys()->toArray())
                     ->get(['kode', 'close', 'last_price'])
+                    ->keyBy('kode');
+
+                $startPrices = \App\Models\StockPrice::whereDate('date', $from)
+                    ->whereIn('kode', $stockFlows->keys()->toArray())
+                    ->get(['kode', 'close'])
                     ->keyBy('kode');
 
                 $acc = []; // Akumulasi Senyap: harga ≤ +1%, asing net beli
@@ -726,7 +731,14 @@ class DeskBriefController extends Controller
                     $sp  = $latestPrices->get($kode);
                     if (!$sp || !$sp->last_price) continue;
 
-                    $chg = (($sp->close - $sp->last_price) / $sp->last_price) * 100;
+                    $startSp = $startPrices->get($kode);
+                    if ($startSp && $startSp->close > 0) {
+                        $chg = (($sp->close - $startSp->close) / $startSp->close) * 100;
+                    } else {
+                        // Fallback jika tidak ada data harga awal
+                        $chg = (($sp->close - $sp->last_price) / $sp->last_price) * 100;
+                    }
+                    
                     $netVolume = (float)$flow->net;
                     $netValue = (float)($flow->net_value ?? ($netVolume * $sp->close));
                     
