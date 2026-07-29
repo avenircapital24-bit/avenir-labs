@@ -208,8 +208,6 @@ class DeskBriefController extends Controller
             $bridge->cleanup([$pricesCsv, $benchCsv, $secCsv]);
         }
 
-        $bridge->cleanup([$pricesCsv, $benchCsv, $secCsv]);
-
         $macroSnapshots = MarketSnapshot::whereIn('symbol_or_metric', [
             'GROWTH_INDONESIA', 'INFLATION_INDONESIA', 'LIQUIDITY_M2', 'FX_FLOW'
         ])
