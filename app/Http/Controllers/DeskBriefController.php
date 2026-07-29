@@ -154,12 +154,15 @@ class DeskBriefController extends Controller
 
         $ffd = $this->buildForeignFlowDivergence($date, $dates22);
 
-        $bridge = new \App\Services\MarketIntelligence\PythonBridge();
-        $pricesCsv = $bridge->exportPricesCsv($date, 90);
-        $benchCsv = $bridge->exportBenchmarkCsv($date, 90);
-        $secCsv = $bridge->exportSectorMasterCsv($date);
+        $latestMarketDate = \App\Models\StockPrice::max('date');
+        $rrgDate = $latestMarketDate ? substr((string)$latestMarketDate, 0, 10) : $date;
 
-        $outDir = $bridge->getTempDir() . "/rrg_{$date}";
+        $bridge = new \App\Services\MarketIntelligence\PythonBridge();
+        $pricesCsv = $bridge->exportPricesCsv($rrgDate, 90);
+        $benchCsv = $bridge->exportBenchmarkCsv($rrgDate, 90);
+        $secCsv = $bridge->exportSectorMasterCsv($rrgDate);
+
+        $outDir = $bridge->getTempDir() . "/rrg_{$rrgDate}";
         @mkdir($outDir, 0755, true);
 
         $secJson = $outDir . "/rrg_sector.json";
