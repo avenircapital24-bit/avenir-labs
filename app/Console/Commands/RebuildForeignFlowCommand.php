@@ -30,8 +30,8 @@ class RebuildForeignFlowCommand extends Command
         $dirs = glob($bridgeDir . '/mb_*', GLOB_ONLYDIR);
 
         if (empty($dirs)) {
-            $this->error("Tidak ada direktori mb_* di {$bridgeDir}");
-            return self::FAILURE;
+            $this->warn("Tidak ada direktori mb_* di {$bridgeDir}. Mencoba rebuild TOP_MOVERS langsung dari tabel stock_prices DB...");
+            return $this->rebuildFromDatabase($targetDate, $dryRun);
         }
 
         sort($dirs);
@@ -217,5 +217,107 @@ class RebuildForeignFlowCommand extends Command
             'net_sell'     => count($netSell),
             'flow_upserts' => count($flowUpserts),
         ];
+    }
+
+    private function rebuildFromDatabase(?string $targetDate, bool $dryRun): int
+    {
+        $query = StockPrice::query();
+        if ($targetDate) {
+            $query->whereDate('date', $targetDate);
+        }
+        $dates = $query->distinct()->orderBy('date')->pluck('date')->map(fn($d) => substr((string)$d, 0, 10))->unique();
+
+        if ($dates->isEmpty()) {
+            $this->error("Tidak ada data di tabel stock_prices.");
+            return self::FAILURE;
+        }
+
+        $this->info("Rebuilding TOP_MOVERS dari tabel stock_prices DB (" . count($dates) . " tanggal)...");
+
+        $processed = 0;
+        foreach ($dates as $date) {
+            $prices = StockPrice::whereDate('date', $date)->get();
+            if ($prices->isEmpty()) continue;
+
+            $stocks = $prices->map(function($sp) {
+                $pct = ($sp->last_price && $sp->last_price > 0) ? round((($sp->close - $sp->last_price) / $sp->last_price) * 100, 2) : 0;
+                $fBuy = (float)($sp->foreign_buy ?? 0);
+                $fSell = (float)($sp->foreign_sell ?? 0);
+                $fNet = $sp->foreign_net !== null ? (float)$sp->foreign_net : ($fBuy - $fSell);
+
+                return [
+                    'symbol'         => $sp->kode,
+                    'price_pct'      => $pct,
+                    'last_close'     => (float)$sp->close,
+                    'change_abs'     => $sp->last_price ? (float)($sp->close - $sp->last_price) : 0,
+                    'trading_value'  => (float)($sp->value ?? 0),
+                    'volume'         => (float)($sp->volume ?? 0),
+                    'frequency'      => (float)($sp->frequency ?? 0),
+                    'foreign_net'    => $fNet,
+                    'foreign_buy'    => $fBuy,
+                    'foreign_sell'   => $fSell,
+                ];
+            })->toArray();
+
+            $gainers = $stocks;
+            usort($gainers, fn($a, $b) => $b['price_pct'] <=> $a['price_pct']);
+            $gainers = array_values(array_slice(array_filter($gainers, fn($s) => $s['price_pct'] > 0), 0, 20));
+
+            $losers = $stocks;
+            usort($losers, fn($a, $b) => $a['price_pct'] <=> $b['price_pct']);
+            $losers = array_values(array_slice(array_filter($losers, fn($s) => $s['price_pct'] < 0), 0, 20));
+
+            $volumes = $stocks;
+            usort($volumes, fn($a, $b) => $b['volume'] <=> $a['volume']);
+            $volumes = array_values(array_slice($volumes, 0, 20));
+
+            $values = $stocks;
+            usort($values, fn($a, $b) => $b['trading_value'] <=> $a['trading_value']);
+            $values = array_values(array_slice($values, 0, 20));
+
+            $frequencies = $stocks;
+            usort($frequencies, fn($a, $b) => $b['frequency'] <=> $a['frequency']);
+            $frequencies = array_values(array_slice($frequencies, 0, 20));
+
+            $netBuy = $stocks;
+            usort($netBuy, fn($a, $b) => (($b['foreign_net'] ?? 0) * ($b['last_close'] ?? 0)) <=> (($a['foreign_net'] ?? 0) * ($a['last_close'] ?? 0)));
+            $netBuy = array_values(array_slice(array_filter($netBuy, fn($s) => ($s['foreign_net'] ?? 0) > 0), 0, 20));
+            $netBuy = array_map(function($s) {
+                $s['foreign_net'] = ($s['foreign_net'] ?? 0) * ($s['last_close'] ?? 0);
+                return $s;
+            }, $netBuy);
+
+            $netSell = $stocks;
+            usort($netSell, fn($a, $b) => (($a['foreign_net'] ?? 0) * ($a['last_close'] ?? 0)) <=> (($b['foreign_net'] ?? 0) * ($b['last_close'] ?? 0)));
+            $netSell = array_values(array_slice(array_filter($netSell, fn($s) => ($s['foreign_net'] ?? 0) < 0), 0, 20));
+            $netSell = array_map(function($s) {
+                $s['foreign_net'] = ($s['foreign_net'] ?? 0) * ($s['last_close'] ?? 0);
+                return $s;
+            }, $netSell);
+
+            if (!$dryRun) {
+                MarketSnapshot::updateOrCreate(
+                    ['date' => $date, 'symbol_or_metric' => 'TOP_MOVERS'],
+                    ['value' => 0, 'sparkline_json' => [
+                        'gainers'     => $gainers,
+                        'losers'      => $losers,
+                        'volumes'     => $volumes,
+                        'values'      => $values,
+                        'frequencies' => $frequencies,
+                        'net_buy'     => $netBuy,
+                        'net_sell'    => $netSell,
+                        'date'        => $date,
+                        'universe'    => count($stocks),
+                    ], 'source' => 'ringkasan_saham']
+                );
+            }
+
+            $this->line("  ✓ {$date}: net_buy=" . count($netBuy) . ", net_sell=" . count($netSell));
+            $processed++;
+        }
+
+        $this->newLine();
+        $this->info("Selesai (DB Fallback). Diproses: {$processed} tanggal.");
+        return self::SUCCESS;
     }
 }
