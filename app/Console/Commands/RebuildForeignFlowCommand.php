@@ -43,6 +43,10 @@ class RebuildForeignFlowCommand extends Command
             $basename = basename($dir);
             $date     = str_replace('mb_', '', $basename);
 
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+                continue;
+            }
+
             if ($targetDate && $date !== $targetDate) {
                 continue;
             }
@@ -87,7 +91,8 @@ class RebuildForeignFlowCommand extends Command
             if (count($row) !== count($header)) continue;
             $data = array_combine($header, $row);
 
-            if (empty($data['symbol']) || !isset($data['return_pct'])) continue;
+            $symbol = trim($data['symbol']);
+            if (empty($symbol) || !isset($data['return_pct'])) continue;
 
             $pct   = (float)$data['return_pct'] * 100;
             $fBuy  = (float)($data['foreign_buy']  ?? 0);
@@ -96,28 +101,28 @@ class RebuildForeignFlowCommand extends Command
                      ? (float)$data['foreign_net']
                      : ($fBuy - $fSell);
 
-            $priceUpserts[] = [
-                'kode'          => $data['symbol'],
+            $priceUpserts[$symbol] = [
+                'kode'          => $symbol,
                 'date'          => $date,
                 'close'         => (float)($data['close']    ?? 0),
                 'last_price'    => (float)($data['previous'] ?? 0),
                 'volume'        => (int)($data['volume']     ?? 0),
                 'value'         => (float)($data['trading_value'] ?? 0),
                 'frequency'     => (int)($data['frequency']  ?? 0),
-                'listed_shares' => isset($data['listed_shares']) && $data['listed_shares'] !== '' ? (int)$data['listed_shares'] : null,
-                'foreign_buy'   => $fBuy  > 0 ? (int)$fBuy  : null,
-                'foreign_sell'  => $fSell > 0 ? (int)$fSell : null,
-                'foreign_net'   => ($fBuy > 0 || $fSell > 0) ? (int)$fNet : null,
+                'listed_shares' => (isset($data['listed_shares']) && $data['listed_shares'] !== '') ? (int)$data['listed_shares'] : 0,
+                'foreign_buy'   => (int)$fBuy,
+                'foreign_sell'  => (int)$fSell,
+                'foreign_net'   => (int)$fNet,
                 'source'        => 'ringkasan_saham',
                 'price_type'    => 'close',
             ];
 
             if ($fBuy > 0 || $fSell > 0) {
-                $flowUpserts[] = [
+                $flowUpserts[$symbol] = [
                     'date'         => $date,
-                    'kode'         => $data['symbol'],
-                    'foreign_buy'  => $fBuy,
-                    'foreign_sell' => $fSell,
+                    'kode'         => $symbol,
+                    'foreign_buy'  => (int)$fBuy,
+                    'foreign_sell' => (int)$fSell,
                     'source'       => 'ringkasan_saham',
                 ];
             }
@@ -141,25 +146,22 @@ class RebuildForeignFlowCommand extends Command
         fclose($handle);
 
         if (!$dryRun) {
-            // Upsert stock_prices dengan foreign columns
+            // Update or insert stock_prices dengan foreign columns
             if (!empty($priceUpserts)) {
-                foreach (array_chunk($priceUpserts, 500) as $chunk) {
-                    StockPrice::upsert(
-                        $chunk,
-                        ['kode', 'date'],
-                        ['close', 'last_price', 'volume', 'value', 'frequency', 'listed_shares',
-                         'foreign_buy', 'foreign_sell', 'foreign_net', 'source', 'price_type']
+                foreach ($priceUpserts as $row) {
+                    \DB::table('stock_prices')->updateOrInsert(
+                        ['kode' => $row['kode'], 'date' => $row['date']],
+                        $row
                     );
                 }
             }
 
-            // Upsert foreign_flow_daily
+            // Update or insert foreign_flow_daily
             if (!empty($flowUpserts)) {
-                foreach (array_chunk($flowUpserts, 500) as $chunk) {
-                    ForeignFlowDaily::upsert(
-                        $chunk,
-                        ['date', 'kode'],
-                        ['foreign_buy', 'foreign_sell', 'source']
+                foreach ($flowUpserts as $row) {
+                    \DB::table('foreign_flow_daily')->updateOrInsert(
+                        ['date' => $row['date'], 'kode' => $row['kode']],
+                        $row
                     );
                 }
             }
