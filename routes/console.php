@@ -25,7 +25,9 @@ Schedule::command('sectors:fetch-ihsg')
     ->between('17:00', '19:00')
     ->timezone('Asia/Jakarta');
 
-// Schedule::command('deskbrief:draft')
-//     ->everyFifteenMinutes()
-//     ->between('17:00', '19:00')
-//     ->timezone('Asia/Jakarta');
+// Rebuild Foreign Flow & Top Movers 1x sehari (Senin-Jumat jam 17:30 WIB)
+Schedule::command('deskbrief:rebuild-foreign-flow')
+    ->weekdays()
+    ->at('17:30')
+    ->timezone('Asia/Jakarta');
+
