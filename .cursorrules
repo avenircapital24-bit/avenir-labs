@@ -20,5 +20,23 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
 - **`docs/16-Ownership-Intelligence-Specification.md`**: Baca ini WAJIB jika Anda mengerjakan fitur **Ownership Intelligence** (upload data KSEI, pipeline Python, halaman `/desk-brief/ownership-intelligence`, atau panel admin `/admin/desk-brief/ownership`). Dokumen ini berisi arsitektur data, referensi file backend/frontend/route, dan aturan pengembangan khusus fitur ini.
 - **`docs/17-Database-and-Storage-Migration-Guide.md`**: Baca ini WAJIB jika Anda melakukan migrasi atau sinkronisasi data **Database** maupun **Storage (Cloudflare R2)** antara environment Demo (`https://demo.researchavenir.com/`) dan Live (`https://researchavenir.com/`).
 - **`docs/18-Katalog-Riset-Dual-Format-Specification.md`**: Baca ini WAJIB jika Anda mengerjakan atau mengubah fitur **Katalog Riset** (Admin & Frontend). Dokumen ini berisi aturan *Dual-Format* (`pdf` vs `html` interaktif), batasan role (`admin` & `tim_internal` vs `contributor`), spesifikasi skema database `research`, serta jaminan *zero breaking changes* pada proses CRUD katalog existing.
+- **`docs/PRD/rules-panel-5-6-7-sync.md`**: Baca ini WAJIB jika mengerjakan atau merubah fitur **Desk Brief Intelligence (Panel 5, 6 & 7 RRG)**. Berisi standarisasi parameter RRG, optimasi Fast-Path JSON, aturan import data EOD, dan sinkronisasi tanggal.
+
+---
+
+### 📌 Ringkasan Aturan Khusus Desk Brief & RRG (Panel 5, 6 & 7):
+
+1. **Parameter Standar RRG (Panel 7 - Sector Rotation)**:
+   - **Parameter Matematis**: `RS-Ratio EMA-8`, `Momentum Lag 8 Sesi` (`span=8, lag=8`), dan `Window 25 Sesi Perdagangan Harian` (`days=25`). DILARANG KERAS mengubah `span/lag` ke nilai acak (seperti 3 atau 5) atau merusak rentang 25 sesi.
+   - **Winsorization Z-Score**: Z-score RRG WAJIB di-clip pada `[-3.0, +3.0]` di `rrg_jdk.py` untuk mencegah saham receh/gorengan merusak skala visual chart.
+   - **Fast-Path Performance (< 50ms)**: Di `DeskBriefController.php`, selalu baca cache JSON RRG (`rrg_sector.json` & `rrg_stocks.json`) langsung jika file ada. DILARANG mengekspor 150.000 baris CSV di setiap HTTP request saat cache JSON sudah tersedia.
+   - **Pembersihan Cache**: Jalankan `php artisan python:clear-cache` setiap kali mengunggah atau meng-import data EOD baru.
+
+2. **Otomasi Import Data EOD (Stock Summary)**:
+   - Gunakan `php artisan eod:import-stored-files` untuk memindai dan meng-import semua file Excel fisik di `storage/app/private/` ke tabel `stock_prices` dan `foreign_flow_daily`.
+   - Jalankan `php artisan queue:work` agar pemrosesan file Excel EOD tidak mengendap di tabel `jobs`.
+
+3. **Deploy CI/CD via GitHub Actions (`deploy-live.yml`)**:
+   - Guna mencegah error `git ref lock` di VPS saat push cepat beruntun, gunakan perintah `git fetch origin live --prune || (git remote prune origin && git fetch origin live)` diikuti `git reset --hard origin/live`.
 
 **PENTING**: Jika instruksi dari pengguna kurang jelas atau Anda ragu mengenai struktur data, selesaikan dengan bertanya terlebih dahulu. Selalu berikan jawaban yang singkat, padat, dan langsung ke inti (kode).
