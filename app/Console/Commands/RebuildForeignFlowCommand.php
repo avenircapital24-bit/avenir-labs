@@ -181,11 +181,19 @@ class RebuildForeignFlowCommand extends Command
         usort($stocks, fn($a, $b) => $b['frequency'] <=> $a['frequency']);
         $frequencies = array_values(array_slice($stocks, 0, 20));
 
-        usort($stocks, fn($a, $b) => $b['foreign_net'] <=> $a['foreign_net']);
+        usort($stocks, fn($a, $b) => (($b['foreign_net'] ?? 0) * ($b['last_close'] ?? 0)) <=> (($a['foreign_net'] ?? 0) * ($a['last_close'] ?? 0)));
         $netBuy = array_values(array_slice(array_filter($stocks, fn($s) => ($s['foreign_net'] ?? 0) > 0), 0, 20));
+        $netBuy = array_map(function($s) {
+            $s['foreign_net'] = ($s['foreign_net'] ?? 0) * ($s['last_close'] ?? 0);
+            return $s;
+        }, $netBuy);
 
-        usort($stocks, fn($a, $b) => $a['foreign_net'] <=> $b['foreign_net']);
+        usort($stocks, fn($a, $b) => (($a['foreign_net'] ?? 0) * ($a['last_close'] ?? 0)) <=> (($b['foreign_net'] ?? 0) * ($b['last_close'] ?? 0)));
         $netSell = array_values(array_slice(array_filter($stocks, fn($s) => ($s['foreign_net'] ?? 0) < 0), 0, 20));
+        $netSell = array_map(function($s) {
+            $s['foreign_net'] = ($s['foreign_net'] ?? 0) * ($s['last_close'] ?? 0);
+            return $s;
+        }, $netSell);
 
         if (!$dryRun) {
             MarketSnapshot::updateOrCreate(
