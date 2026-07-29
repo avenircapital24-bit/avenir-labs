@@ -722,23 +722,28 @@ class DeskBriefController extends Controller
                     if (!$sp || !$sp->last_price) continue;
 
                     $chg = (($sp->close - $sp->last_price) / $sp->last_price) * 100;
-                    $net = (float)$flow->net;
+                    $netVolume = (float)$flow->net;
+                    
+                    // Convert Volume (Shares) to Value (Miliar Rupiah)
+                    // Asumsi: netVolume adalah lembar saham. Value = Shares * Price
+                    $netMiliar = ($netVolume * $sp->close) / 1000000000;
+                    
                     // Intensitas = net / total value transaksi (simplified: net / total buy+sell)
                     $tot = max(1, abs((float)$flow->total_buy) + abs((float)$flow->total_sell));
-                    $int_ = ($net / $tot) * 100;
+                    $int_ = ($netVolume / $tot) * 100;
 
                     $row = [
                         'c'    => $kode,
                         'n'    => $flow->name ?? $kode,
                         's'    => $flow->sector ?? '',
                         'chg'  => round($chg, 1),
-                        'net'  => $net,
+                        'net'  => round($netMiliar, 2),
                         'int_' => round($int_, 1),
                     ];
 
-                    if ($net > 0 && $chg <= 1.0) {
+                    if ($netMiliar > 0 && $chg <= 1.0) {
                         $acc[] = $row;
-                    } elseif ($net < 0 && $chg >= 3.0) {
+                    } elseif ($netMiliar < 0 && $chg >= 3.0) {
                         $dis[] = $row;
                     }
                 }
