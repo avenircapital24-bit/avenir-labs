@@ -172,32 +172,25 @@ class DeskBriefController extends Controller
         $rrgDate = $latestMarketDate ? substr((string)$latestMarketDate, 0, 10) : $date;
 
         $bridge = new \App\Services\MarketIntelligence\PythonBridge();
-        $pricesCsv = $bridge->exportPricesCsv($rrgDate, 90);
-        $benchCsv = $bridge->exportBenchmarkCsv($rrgDate, 90);
-        $secCsv = $bridge->exportSectorMasterCsv($rrgDate);
-
         $outDir = $bridge->getTempDir() . "/rrg_{$rrgDate}";
         @mkdir($outDir, 0755, true);
 
         $secJson = $outDir . "/rrg_sector.json";
         $stkJson = $outDir . "/rrg_stocks.json";
 
-        $latestPriceUpdate = \App\Models\StockPrice::max('updated_at');
-        $cacheIsStale = false;
-        if (file_exists($secJson) && $latestPriceUpdate) {
-            $jsonTime = filemtime($secJson);
-            if (strtotime($latestPriceUpdate) > $jsonTime) {
-                $cacheIsStale = true;
-            }
-        }
-
         $rrgSector = null;
         $rrgStocks = null;
 
-        if (!$cacheIsStale && file_exists($secJson) && file_exists($stkJson)) {
+        if (file_exists($secJson) && file_exists($stkJson)) {
+            // Fast-path: read directly from cached JSON (Instant < 50ms)
             $rrgSector = json_decode(file_get_contents($secJson), true);
             $rrgStocks = json_decode(file_get_contents($stkJson), true);
         } else {
+            // Slow-path: Export CSV & run Python script ONCE
+            $pricesCsv = $bridge->exportPricesCsv($rrgDate, 90);
+            $benchCsv = $bridge->exportBenchmarkCsv($rrgDate, 90);
+            $secCsv = $bridge->exportSectorMasterCsv($rrgDate);
+
             $payload = $bridge->run('rrg_jdk.py', [
                 '--prices' => $pricesCsv,
                 '--benchmark' => $benchCsv,
@@ -211,6 +204,8 @@ class DeskBriefController extends Controller
                     $rrgStocks = json_decode(file_get_contents($stkJson), true);
                 }
             }
+
+            $bridge->cleanup([$pricesCsv, $benchCsv, $secCsv]);
         }
 
         $bridge->cleanup([$pricesCsv, $benchCsv, $secCsv]);
