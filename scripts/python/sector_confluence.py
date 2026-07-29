@@ -140,8 +140,13 @@ def calculate_confluence(stock_prices_df, master_stocks_df, rrg_sector_json, ihs
         rot = rrg_map.get(sec, {'q': 'NEUTRAL', 'x': 100.0, 'y': 100.0, 'sig': 0})
         
         # 2. Smart Money (10 sessions)
-        df_10 = sec_df[sec_df['date'].isin(dates_10)]
-        f_net_10 = df_10['foreign_net'].sum() if 'foreign_net' in df_10.columns else 0.0
+        df_10 = sec_df[sec_df['date'].isin(dates_10)].copy()
+        if 'foreign_net' in df_10.columns and 'close' in df_10.columns:
+            df_10['foreign_net_val'] = df_10['foreign_net'] * df_10['close']
+            f_net_10 = df_10['foreign_net_val'].sum()
+        else:
+            f_net_10 = 0.0
+            
         val_10 = df_10['value'].sum() if 'value' in df_10.columns else 1.0
         if val_10 <= 0:
             val_10 = 1.0

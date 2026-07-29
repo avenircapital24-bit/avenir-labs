@@ -593,13 +593,13 @@ class DeskBriefController extends Controller
                 $netBuyData = \App\Models\StockPrice::whereDate('date', $latestPriceDate)
                     ->whereNotNull('foreign_net')
                     ->where('foreign_net', '>', 0)
-                    ->orderBy('foreign_net', 'desc')
+                    ->orderByRaw('(foreign_net * close) DESC')
                     ->limit(20)
                     ->get()
                     ->map(fn($sp) => [
                         'symbol'      => $sp->kode,
                         'last_close'  => (float)$sp->close,
-                        'foreign_net' => (float)$sp->foreign_net,
+                        'foreign_net' => (float)($sp->foreign_net * $sp->close), // Konversi ke Rupiah Value
                         'foreign_buy' => (float)($sp->foreign_buy ?? 0),
                         'foreign_sell'=> (float)($sp->foreign_sell ?? 0),
                         'price_pct'   => ($sp->last_price && $sp->last_price > 0) ? round((($sp->close - $sp->last_price) / $sp->last_price) * 100, 2) : 0,
@@ -609,13 +609,13 @@ class DeskBriefController extends Controller
                 $netSellData = \App\Models\StockPrice::whereDate('date', $latestPriceDate)
                     ->whereNotNull('foreign_net')
                     ->where('foreign_net', '<', 0)
-                    ->orderBy('foreign_net', 'asc')
+                    ->orderByRaw('(foreign_net * close) ASC')
                     ->limit(20)
                     ->get()
                     ->map(fn($sp) => [
                         'symbol'      => $sp->kode,
                         'last_close'  => (float)$sp->close,
-                        'foreign_net' => (float)$sp->foreign_net,
+                        'foreign_net' => (float)($sp->foreign_net * $sp->close), // Konversi ke Rupiah Value
                         'foreign_buy' => (float)($sp->foreign_buy ?? 0),
                         'foreign_sell'=> (float)($sp->foreign_sell ?? 0),
                         'price_pct'   => ($sp->last_price && $sp->last_price > 0) ? round((($sp->close - $sp->last_price) / $sp->last_price) * 100, 2) : 0,
@@ -698,10 +698,15 @@ class DeskBriefController extends Controller
                 $stockFlows = \DB::table('foreign_flow_daily as ffd')
                     ->selectRaw('ffd.kode,
                         SUM(ffd.foreign_buy - ffd.foreign_sell) as net,
+                        SUM((ffd.foreign_buy - ffd.foreign_sell) * sp.close) as net_value,
                         SUM(ffd.foreign_buy) as total_buy,
                         SUM(ffd.foreign_sell) as total_sell,
                         ms.name, ms.sector')
                     ->leftJoin('master_stocks as ms', 'ms.code', '=', 'ffd.kode')
+                    ->leftJoin('stock_prices as sp', function($join) {
+                        $join->on('sp.kode', '=', 'ffd.kode')
+                             ->on('sp.date', '=', 'ffd.date');
+                    })
                     ->whereIn('ffd.date', $wDates)
                     ->groupBy('ffd.kode', 'ms.name', 'ms.sector')
                     ->having(\DB::raw('ABS(SUM(ffd.foreign_buy - ffd.foreign_sell))'), '>', 0)
@@ -723,10 +728,10 @@ class DeskBriefController extends Controller
 
                     $chg = (($sp->close - $sp->last_price) / $sp->last_price) * 100;
                     $netVolume = (float)$flow->net;
+                    $netValue = (float)($flow->net_value ?? ($netVolume * $sp->close));
                     
-                    // Convert Volume (Shares) to Value (Miliar Rupiah)
-                    // Asumsi: netVolume adalah lembar saham. Value = Shares * Price
-                    $netMiliar = ($netVolume * $sp->close) / 1000000000;
+                    // Convert Value (Rupiah) to Miliar Rupiah
+                    $netMiliar = $netValue / 1000000000;
                     
                     // Intensitas = net / total value transaksi (simplified: net / total buy+sell)
                     $tot = max(1, abs((float)$flow->total_buy) + abs((float)$flow->total_sell));
