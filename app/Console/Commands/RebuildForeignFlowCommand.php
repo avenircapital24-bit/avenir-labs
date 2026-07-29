@@ -221,6 +221,10 @@ class RebuildForeignFlowCommand extends Command
 
     private function rebuildFromDatabase(?string $targetDate, bool $dryRun): int
     {
+        if (!$dryRun) {
+            \Illuminate\Support\Facades\Artisan::call('python:clear-cache');
+        }
+
         $query = StockPrice::query();
         if ($targetDate) {
             $query->whereDate('date', $targetDate);

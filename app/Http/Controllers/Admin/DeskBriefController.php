@@ -579,6 +579,9 @@ PYTHON;
             // Find the latest uploaded masterlist (Financial Data) for sector mapping
             $masterPath = $this->findLatestMasterlist();
 
+            // Clear Python bridge cache (so Panel 7 RRG and Python scripts recalculate fresh)
+            \Illuminate\Support\Facades\Artisan::call('python:clear-cache');
+
             // Run Python market_breadth.py + sector_rotation.py via BreadthService
             $breadthService = new \App\Services\MarketIntelligence\BreadthService(
                 new \App\Services\MarketIntelligence\PythonBridge()
@@ -587,6 +590,13 @@ PYTHON;
 
             if (empty($results)) {
                 return back()->withErrors(['ringkasan_saham' => 'Gagal memproses Ringkasan Saham: Data tidak valid atau Python script gagal.']);
+            }
+
+            // Recalculate Signal Confluence for Panel 5
+            try {
+                app(\App\Services\MarketIntelligence\ConfluenceService::class)->calculateAndStore($date);
+            } catch (\Exception $e) {
+                \Illuminate\Support\Facades\Log::warning("Signal Confluence recalculation warning: " . $e->getMessage());
             }
 
             $mbPayload = $results['market_breadth'] ?? [];
