@@ -187,8 +187,8 @@ class DeskBriefController extends Controller
             $rrgStocks = json_decode(file_get_contents($stkJson), true);
         } else {
             // Slow-path: Export CSV & run Python script ONCE
-            $pricesCsv = $bridge->exportPricesCsv($rrgDate, 22);
-            $benchCsv = $bridge->exportBenchmarkCsv($rrgDate, 22);
+            $pricesCsv = $bridge->exportPricesCsv($rrgDate, 25);
+            $benchCsv = $bridge->exportBenchmarkCsv($rrgDate, 25);
             $secCsv = $bridge->exportSectorMasterCsv($rrgDate);
 
             $payload = $bridge->run('rrg_jdk.py', [

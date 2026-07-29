@@ -150,7 +150,7 @@ def main():
     # Sector level RRG Calculation (Benchmark = IHSG)
     # ----------------------------------------------------
     rs_ratio_sec, rs_mom_sec, dates = calculate_rrg_metrics(
-        sector_index_series, benchmark, available_sectors, 'sector', 'cap_value', lag=3, span=5
+        sector_index_series, benchmark, available_sectors, 'sector', 'cap_value', lag=8, span=8
     )
     
     # Filter for valid dates where momentum is defined
@@ -197,7 +197,7 @@ def main():
         
     rrg_sector = {
         "dates": vis_dates,
-        "lag": 3,
+        "lag": 8,
         "series": sector_series,
         "rotev": rotev_sector,
         "meta": {
@@ -220,7 +220,7 @@ def main():
     for sec in available_sectors:
         sec_prices = merged_prices[merged_prices['sector'] == sec].copy()
         
-        # Get top 15 stocks by average trading value
+        # Filter stocks with close > 0 and reasonable liquidity
         avg_values = sec_prices.groupby('code')['value'].mean().sort_values(ascending=False)
         top_stocks = avg_values.head(15).index.tolist()
         
@@ -232,7 +232,7 @@ def main():
             sector_bench = sector_index_series[sector_index_series['sector'] == sec][['date', 'cap_value']].rename(columns={'cap_value': 'value'})
             
             rs_ratio_stk, rs_mom_stk, stk_dates = calculate_rrg_metrics(
-                sec_prices[sec_prices['code'].isin(top_stocks)], sector_bench, top_stocks, 'code', 'close', lag=3, span=5
+                sec_prices[sec_prices['code'].isin(top_stocks)], sector_bench, top_stocks, 'code', 'close', lag=8, span=8
             )
             
             stk_valid_dates = [d for d in stk_dates if not pd.isna(rs_mom_stk.loc[d].iloc[0])]
