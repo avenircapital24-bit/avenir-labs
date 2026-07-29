@@ -117,12 +117,19 @@ class PythonBridge
     /**
      * Export historical stock prices for standard JdK calculation.
      */
-    public function exportPricesCsv(string $date, int $days = 90): string
+    public function exportPricesCsv(string $date, int $days = 22): string
     {
+        $dates = \DB::table('stock_prices')
+            ->whereDate('date', '<=', $date)
+            ->distinct()
+            ->orderBy('date', 'desc')
+            ->limit($days)
+            ->pluck('date');
+
         $rows = \DB::table('stock_prices')
             ->join('master_stocks', 'stock_prices.kode', '=', 'master_stocks.code')
-            ->whereDate('stock_prices.date', '<=', $date)
-            ->orderBy('stock_prices.date', 'desc')
+            ->whereIn('stock_prices.date', $dates)
+            ->orderBy('stock_prices.date', 'asc')
             ->get([
                 'stock_prices.date',
                 'stock_prices.kode as code',
@@ -158,13 +165,14 @@ class PythonBridge
     /**
      * Export benchmark (IHSG) history for standard JdK calculation.
      */
-    public function exportBenchmarkCsv(string $date, int $days = 90): string
+    public function exportBenchmarkCsv(string $date, int $days = 22): string
     {
         $rows = MarketSnapshot::where('symbol_or_metric', 'IHSG')
             ->whereDate('date', '<=', $date)
             ->orderBy('date', 'desc')
             ->limit($days)
-            ->get(['date', 'value']);
+            ->get(['date', 'value'])
+            ->sortBy('date');
             
         $csv = "date,value\n";
         foreach ($rows as $r) {
