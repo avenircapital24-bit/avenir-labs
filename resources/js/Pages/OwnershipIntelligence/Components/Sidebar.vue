@@ -20,7 +20,7 @@ function vSwitchMode(mode) {
     <nav class="nav">
       <!-- Detail mode items — vanilla switchMode controls display via data-mode -->
       <a data-nav="networkPane" data-mode="detail" href="#" @click.prevent="vSwitchTab('networkPane')">
-        <span class="ic">◎</span> Jaringan Emiten
+        <span class="ic">◎</span> Jaringan Kepemilikan
       </a>
       <a data-nav="auditPane" data-mode="detail" href="#" @click.prevent="vSwitchTab('auditPane')">
         <span class="ic">◌</span> Audit &amp; Detail

@@ -22,6 +22,8 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
 - **`docs/18-Katalog-Riset-Dual-Format-Specification.md`**: Baca ini WAJIB jika Anda mengerjakan atau mengubah fitur **Katalog Riset** (Admin & Frontend). Dokumen ini berisi aturan *Dual-Format* (`pdf` vs `html` interaktif), batasan role (`admin` & `tim_internal` vs `contributor`), spesifikasi skema database `research`, serta jaminan *zero breaking changes* pada proses CRUD katalog existing.
 - **`docs/19-Panel-5-Signal-Confluence-Specification.md`**: Baca ini WAJIB jika Anda mengerjakan atau mengubah fitur **Desk Brief Intelligence — Panel 5 (Signal Confluence)**. Berisi arsitektur data, formula matematis, filter outlier PRD 5.4, baseline rasio industri, serta instruksi pipeline backend & frontend.
 - **`docs/PRD/rules-panel-5-6-7-sync.md`**: Baca ini WAJIB jika mengerjakan atau merubah fitur **Desk Brief Intelligence (Panel 5, 6 & 7 RRG)**. Berisi standarisasi parameter RRG, optimasi Fast-Path JSON, aturan import data EOD, dan sinkronisasi tanggal.
+- **`docs/PRD/ownership/rules-ownership-intelligence.md`**: Baca ini WAJIB jika mengerjakan atau merubah fitur **Ownership Intelligence & Jaringan Kepemilikan (`NetworkPane.vue`)**. Berisi spesifikasi UI/UX acuan `Avenir-OwnershipIntelligence-35-deskbrief-ui.html`, data mapping `Ownership_Mapping-3.xlsx`, integrasi icon master sektor `/admin/master-stock`, serta baseline database `db_avenir_live_backup_2026-07-30.sql`.
+
 
 ---
 

@@ -137,6 +137,24 @@ export async function loadOwnershipData(url = '/desk-brief/ownership-intelligenc
     try {
         const res = await fetch(url);
         const DATA = await res.json();
+
+        // Also fetch master stocks for sector icons & logos
+        try {
+            const masterRes = await fetch('/api/master-stocks');
+            if (masterRes.ok) {
+                const masterData = await masterRes.json();
+                window.MASTER_STOCKS = masterData || {};
+                window.LOGOS = window.LOGOS || {};
+                for (const code in masterData) {
+                    if (masterData[code].logo_url) {
+                        window.LOGOS[code] = masterData[code].logo_url;
+                    }
+                }
+            }
+        } catch (mErr) {
+            console.warn('Failed to load master stock logos:', mErr);
+        }
+
         setOwnershipData(DATA);
     } catch (err) {
         console.error("Failed to load ownership data:", err);

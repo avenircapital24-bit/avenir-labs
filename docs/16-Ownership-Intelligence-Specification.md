@@ -8,13 +8,15 @@ Dokumen ini menjelaskan arsitektur, alur data, referensi file, dan aturan pengem
 
 | Dokumen | Lokasi |
 |---|---|
-| PRD (versi final) | `prd-testing/ownership/new/PRD-Avenir-Ownership-Intelligence-2.pdf` |
-| Mockup HTML | `prd-testing/ownership/new/Avenir-OwnershipIntelligence-6-31.html` |
-| File Mapping Excel (contoh) | `prd-testing/ownership/new/Ownership_Mapping-3.xlsx` |
-| Contoh File KSEI Bulanan | `prd-testing/ownership/new/peng-06-00015-*.xlsx` |
+| Rules & Spesifikasi Jaringan | `docs/PRD/ownership/rules-ownership-intelligence.md` |
+| PRD (versi final) | `docs/PRD/ownership/Avenir-OwnershipIntelligence-PRD.pdf` |
+| Mockup HTML UI/UX Utama | `docs/PRD/ownership/Avenir-OwnershipIntelligence-35-deskbrief-ui.html` |
+| File Mapping Excel | `docs/PRD/ownership/Ownership_Mapping-3.xlsx` |
+| Database Backup Baseline | `database_backup/db_avenir_live_backup_2026-07-30.sql` |
 
 > [!NOTE]
-> Selalu baca PRD terbaru (`-2.pdf`) jika ada konflik interpretasi dengan versi sebelumnya.
+> Selalu baca `docs/PRD/ownership/rules-ownership-intelligence.md` sebagai acuan aturan wajib pengembangan Jaringan Kepemilikan (`NetworkPane.vue`), Admin Panel `/admin/desk-brief/ownership`, dan integrasi Master Sector `/admin/master-stock`.
+
 
 ---
 

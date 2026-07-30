@@ -432,27 +432,56 @@ function startSim(reheat){
 function drawNet(svg){
   const {nodes,links,center}=NET;
   const defs=`<defs>
-    <marker id="arrowOwn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5a6b64"/></marker>
-    <marker id="arrowHot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#46e07a"/></marker>
+    <marker id="arrowOwn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8fa39b"/></marker>
+    <marker id="arrowHot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#46e07a"/></marker>
+    <marker id="arrowProxy" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f0d060"/></marker>
+    <marker id="arrowAnalisa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#38bdf8"/></marker>
+    <marker id="arrowShadow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b57bff"/></marker>
+    <marker id="arrowNew" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2dd4bf"/></marker>
+    <marker id="arrowExit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f59e0b"/></marker>
   </defs>`;
   const linkStr=links.map((l,i)=>{
     let cls='netlink';
-    if(l.dir==='NEW')cls+=' lnew'; else if(l.dir==='EXIT')cls+=' lexit';
-    else if(l.dir==='BUY')cls+=' lbuy'; else if(l.dir==='SELL')cls+=' lsell';
-    // from = owner, to = owned. Arrow points owner -> owned.
-    return `<path class="${cls}" data-a="${l.from}" data-b="${l.to}" data-pct="${l.pct||''}" marker-end="url(#arrowOwn)"/>`;
+    const _se=l.proxyEdge===true;
+    const _sh=false;
+    if(_se)cls+=' lproxy';
+    if(l.analisa===true)cls+=' lanalisa';
+    if(_sh)cls+=' lshadow';
+    if(!_se && !_sh){
+      if(l.dir==='NEW')cls+=' lnew'; else if(l.dir==='EXIT')cls+=' lexit';
+      else if(l.dir==='BUY')cls+=' lbuy'; else if(l.dir==='SELL')cls+=' lsell';
+    }
+    let mk='arrowOwn';
+    if(l.analisa) mk='arrowAnalisa';
+    else if(_se) mk='arrowProxy';
+    else if(_sh) mk='arrowShadow';
+    else if(l.dir==='NEW'||l.dir==='BUY') mk='arrowNew';
+    else if(l.dir==='EXIT'||l.dir==='SELL') mk='arrowExit';
+    return `<path class="${cls}" data-a="${l.from}" data-b="${l.to}" data-pct="${l.pct||''}" marker-end="url(#${mk})"/>`;
   }).join('');
   const elabelStr=links.map((l,i)=>`<text class="elabel" data-i="${i}" data-a="${l.from}" data-b="${l.to}">${l.pct?fmtPct(l.pct):''}</text>`).join('');
+  const LOGOS_MAP=window.LOGOS||{};
+  const MASTER_MAP=window.MASTER_STOCKS||{};
+  const clipDefs=[];
   const nodeStr=nodes.map(n=>{
     const r=nodeRadius(n.key,center); const cls=nodeClass(n.key,center);
-    const e=ent(n.key); const ini=(e.ticker||(e.label||'?')).slice(0,2).toUpperCase();
+    const e=ent(n.key); const ticker=e.ticker || (n.key.startsWith('E:') ? n.key.slice(2) : null);
+    const ini=(ticker||(e.label||'?')).slice(0,2).toUpperCase();
+    const logo=(ticker && LOGOS_MAP[ticker]) ? LOGOS_MAP[ticker] : (ticker && MASTER_MAP[ticker] ? MASTER_MAP[ticker].logo_url : null);
+    if(logo){
+      const cid='lc_'+n.key.replace(/[^A-Za-z0-9]/g,'_');
+      clipDefs.push(`<clipPath id="${cid}"><circle r="${r-1.5}"/></clipPath>`);
+      const href = logo.startsWith('data:') || logo.startsWith('http') || logo.startsWith('/') ? logo : `data:image/png;base64,${logo}`;
+      return `<g class="netnode haslogo" data-key="${n.key}"><circle r="${r}" class="${cls}" stroke-width="2"/><image href="${href}" x="${-(r-1.5)}" y="${-(r-1.5)}" width="${(r-1.5)*2}" height="${(r-1.5)*2}" clip-path="url(#${cid})" preserveAspectRatio="xMidYMid slice"/></g>`;
+    }
     return `<g class="netnode" data-key="${n.key}"><circle r="${r}" class="${cls}" stroke-width="2"/><text class="ini">${ini}</text></g>`;
   }).join('');
   const labelStr=nodes.map(n=>{
     const e=ent(n.key); const isC=n.key===center; const lbl=e.ticker||shortLabel(e.label,14);
     return `<g class="nlabel ${isC?'center':''}" data-key="${n.key}"><text class="ttl">${lbl}</text></g>`;
   }).join('');
-  svg.innerHTML=`${defs}<g id="netZoomG" transform="translate(${NET.tx},${NET.ty}) scale(${NET.k})"><g class="netlinks">${linkStr}</g><g class="netelabels">${elabelStr}</g><g class="netnodes">${nodeStr}</g><g class="netlabels">${labelStr}</g></g>`;
+  const defsAll=defs.replace('</defs>', clipDefs.join('')+'</defs>');
+  svg.innerHTML=`${defsAll}<g id="netZoomG" transform="translate(${NET.tx},${NET.ty}) scale(${NET.k})"><g class="netlinks">${linkStr}</g><g class="netelabels">${elabelStr}</g><g class="netnodes">${nodeStr}</g><g class="netlabels">${labelStr}</g></g>`;
   NET.els={
     links:[...svg.querySelectorAll('.netlink')],
     elabels:[...svg.querySelectorAll('.elabel')],
@@ -580,30 +609,183 @@ function wireNet(svg){
 }
 function applyZoom(){ const gz=document.getElementById('netZoomG'); if(gz)gz.setAttribute('transform',`translate(${NET.tx},${NET.ty}) scale(${NET.k})`); }
 
+function effectiveController(key, audit){
+  const o = overrides[key];
+  if(o && o.ubo){
+    return { manual:true, name:o.ubo, pct:o.uboPct!=null?o.uboPct:(audit?.controller?.pct ?? null),
+      type:'manual', strength:o.uboStrength||'Manual — diverifikasi', detail:o.note||'',
+      source:o.uboSource||'', group:o.group||audit?.group||null, holderKey:null };
+  }
+  if (audit) computeDynamicAudit(key, audit);
+  return audit?.controller || null;
+}
+function effectiveGroup(key, audit){
+  const o = overrides[key];
+  if(o && o.group) return o.group;
+  if (audit) computeDynamicAudit(key, audit);
+  return audit?.group || entityGroup[key] || null;
+}
+
+function normName(s){
+  if(!s) return '';
+  let str = String(s).toUpperCase();
+  str = str.replace(/\b(PT|TBK|LTD|PTE|INC|CORP|HOLDINGS|HOLDING)\b/g, '');
+  return str.replace(/[^A-Z0-9]/g, '');
+}
+
+function computeDynamicAudit(key, audit){
+  if(!audit) return audit;
+  const currentKey = key || window._vanillaSelectedKey;
+  if(!currentKey) return audit;
+
+  if(!window._normToEntMap){
+    window._normToEntMap = {};
+    if(typeof entities !== 'undefined'){
+      for(const ek in entities){
+        const entObj = entities[ek];
+        if(entObj && entObj.kind === 'issuer'){
+          const nm = normName(entObj.label);
+          if(nm) window._normToEntMap[nm] = ek;
+          if(entObj.ticker) window._normToEntMap[entObj.ticker.toUpperCase()] = ek;
+        }
+      }
+    }
+  }
+
+  // 1. Trace UBO chain dynamically if missing
+  if(!audit.uboChain || audit.uboChain.length === 0){
+    const chain = [];
+    let curr = currentKey;
+    const visited = new Set([curr]);
+    let eff = 1.0;
+    let hasHoldco = false;
+
+    for(let hop = 0; hop < 4; hop++){
+      const owners = (typeof inEdges !== 'undefined' && inEdges[curr]) ? inEdges[curr] : [];
+      if(!owners.length) break;
+      const top = owners[0];
+      const pct = top.pct || 0;
+      const investorName = top.investor || '';
+      const investorKey = top.from;
+      const nm = normName(investorName);
+      let mappedIssuer = window._normToEntMap ? window._normToEntMap[nm] : null;
+      if(mappedIssuer === curr) mappedIssuer = null;
+
+      eff *= (pct / 100.0);
+      if(mappedIssuer) hasHoldco = true;
+
+      const stype = mappedIssuer ? 'issuer' : (hop === 0 && !hasHoldco ? 'direct' : 'ubo');
+      const stypeLabel = mappedIssuer ? 'EMITEN' : (stype === 'ubo' ? 'UBO' : '');
+
+      chain.push({
+        key: mappedIssuer || investorKey,
+        name: investorName,
+        pct: pct,
+        stype: stype,
+        stypeLabel: stypeLabel
+      });
+
+      if(mappedIssuer && !visited.has(mappedIssuer)){
+        visited.add(mappedIssuer);
+        curr = mappedIssuer;
+      } else {
+        break;
+      }
+    }
+
+    if(chain.length > 0){
+      audit.uboChain = chain;
+      if(chain.length > 1 || hasHoldco){
+        audit.uboEffective = +(eff * 100).toFixed(2);
+      }
+    }
+  }
+
+  // 2. Controller & Group determination
+  const topOwner = (typeof inEdges !== 'undefined' && inEdges[currentKey]) ? inEdges[currentKey][0] : null;
+  if(topOwner){
+    const c = audit.controller || {};
+    c.holderKey = c.holderKey || topOwner.from;
+    c.label = c.label || c.name || topOwner.investor;
+    c.name = c.label;
+    c.pct = c.pct != null ? c.pct : topOwner.pct;
+    
+    const isViaHolding = audit.uboChain && audit.uboChain.some(s => s.stype === 'issuer' || s.stype === 'holdco');
+    c.type = isViaHolding ? 'via_holding' : (topOwner.classification === 'Individual' ? 'direct' : 'direct_corp');
+    c.strength = c.strength || (c.pct >= 50 ? 'Mayoritas absolut' : c.pct >= 25 ? 'Pengendali efektif' : 'Pemegang Utama');
+
+    if(!c.group && !audit.group){
+      const lastChain = audit.uboChain && audit.uboChain[audit.uboChain.length - 1];
+      const uboName = lastChain ? lastChain.name : topOwner.investor;
+      const cleanUbo = uboName.replace(/PT /gi, '').replace(/ TBK/gi, '').trim();
+      
+      const knownGroups = {
+        'PRAJOGO PANGESTU': 'Barito Pacific (Prajogo Pangestu)',
+        'GARIBALDI THOHIR': 'Adaro / Boy Thohir Group',
+        'SALIM': 'Salim Group',
+        'AGUAN': 'Agung Sedayu (Aguan)',
+        'EKA TJIPTA WIDJAJA': 'Sinarmas Group',
+        'ANTHONY SALIM': 'Salim Group',
+        'CHAIRUL TANJUNG': 'CT Corp',
+        'DJOKO SUSANTO': 'Alfamart Group'
+      };
+
+      const normUbo = cleanUbo.toUpperCase();
+      let matchedGroup = null;
+      for(const k in knownGroups){
+        if(normUbo.includes(k)){
+          matchedGroup = knownGroups[k];
+          break;
+        }
+      }
+
+      if(!matchedGroup){
+        matchedGroup = `${cleanUbo} Group`;
+      }
+
+      c.group = matchedGroup;
+      audit.group = matchedGroup;
+    }
+
+    audit.controller = c;
+  }
+
+  return audit;
+}
+
 /* ============ INSIGHT CARDS (controller intelligence) ============ */
-const CTRL_TYPE_LABEL={via_holding:'Kendali via holding',direct:'Pengendali langsung (individu)',
-  direct_corp:'Pengendali langsung (korporasi)',family:'Kendali keluarga',government:'Kendali pemerintah'};
+const CTRL_TYPE_LABEL={
+  via_holding:'Kendali via holding',
+  direct:'Pengendali langsung (individu)',
+  direct_corp:'Pengendali langsung (korporasi)',
+  family:'Kendali keluarga',
+  government:'Kendali pemerintah',
+  Direct:'Pengendali langsung'
+};
 function controllerCard(audit){
+  audit = computeDynamicAudit(window._vanillaSelectedKey, audit);
   const c=effectiveController(window._vanillaSelectedKey, audit); if(!c) return '';
-  const tcls='ct-'+c.type;
-  const tlabel=c.manual?'Pengendali (input manual)':(CTRL_TYPE_LABEL[c.type]||'Pengendali');
-  let nameHtml = (!c.manual && c.holderKey&&entities[c.holderKey])
-    ? `<span class="linkish" onclick="setSelected('${c.holderKey}')">${c.name}</span>`
-    : c.name;
+  const typeKey = (c.type || 'direct').toLowerCase();
+  const tcls='ct-'+typeKey;
+  const tlabel=c.manual?'Pengendali (input manual)':(CTRL_TYPE_LABEL[typeKey] || CTRL_TYPE_LABEL[c.type] || c.type || 'Pengendali');
+  const nameStr = c.name || c.label || (c.holderKey ? (ent(c.holderKey).label || c.holderKey) : 'Pengendali');
+  let nameHtml = (!c.manual && c.holderKey && entities[c.holderKey])
+    ? `<span class="linkish" onclick="setSelected('${c.holderKey}')">${nameStr}</span>`
+    : nameStr;
   let explain='';
   if(c.manual) explain=`${c.detail||'Diverifikasi manual oleh peneliti.'}${c.source?` <i>Sumber: ${c.source}</i>`:''}`;
-  else if(c.type==='via_holding') explain=`Dikendalikan lewat perusahaan induk yang tercatat. Untuk pemilik akhir (UBO), telusuri rantai di bawah.`;
-  else if(c.type==='family') explain=`Blok keluarga dengan marga sama menguasai gabungan ${fmtPct(c.pct)}. ${c.detail?('Anggota: '+c.detail):''}`;
-  else if(c.type==='direct') explain=`Individu memegang saham secara langsung sebagai pemegang saham pengendali.`;
-  else if(c.type==='direct_corp') explain=`Korporasi/lembaga memegang langsung sebagai pemegang saham terbesar.`;
-  else if(c.type==='government') explain=`Negara/BUMN merupakan pemegang saham dominan.`;
+  else if(typeKey==='via_holding') explain=`Dikendalikan lewat perusahaan induk yang tercatat. Untuk pemilik akhir (UBO), telusuri rantai di bawah.`;
+  else if(typeKey==='family') explain=`Blok keluarga dengan marga sama menguasai gabungan ${fmtPct(c.pct)}. ${c.detail?('Anggota: '+c.detail):''}`;
+  else if(typeKey==='direct'||typeKey==='direct_corp') explain=`Korporasi/individu memegang langsung sebagai pemegang saham terbesar.`;
+  else if(typeKey==='government') explain=`Negara/BUMN merupakan pemegang saham dominan.`;
+  const strengthStr = c.strength || (c.pct >= 50 ? 'Mayoritas absolut' : c.pct >= 25 ? 'Pengendali efektif' : 'Pemegang Utama');
   const grp=c.group?`<span class="strengthPill" style="border-color:rgba(53,208,111,.4);color:#6dff9d;cursor:pointer" onclick="focusGroup('${c.group.replace(/'/g,"\\'")}')">◈ ${c.group}</span>`:'';
   const badge=c.manual?`<span class="manualBadge">✎ Manual</span>`:'';
   const ov=overrides[window._vanillaSelectedKey];
   const chartImg=(c.manual && ov && ov.chartImage) ? `<img class="chartThumb" src="${ov.chartImage}" onclick="openLightbox('${ov.chartImage}')" title="Klik untuk perbesar — ${ov.pdfFile?'pratinjau halaman 1 PDF sumber':'bagan sumber'}"/>` : '';
   const pdfBtn=(c.manual && ov && ov.pdfFile) ? `<div style="margin-top:8px"><span class="miniBtn" onclick="downloadAttachedPdf('${window._vanillaSelectedKey}')">⬇ Unduh PDF sumber${ov.pdfName?(' — '+shortLabel(ov.pdfName,22)):''}</span></div>` : '';
   return `<div class="ctrlCard">
-    <div class="ctrlHead"><span class="ctrlType ${tcls}">${tlabel}</span><span class="strengthPill">${c.strength}</span>${grp}${badge}</div>
+    <div class="ctrlHead"><span class="ctrlType ${tcls}">${tlabel}</span><span class="strengthPill">${strengthStr}</span>${grp}${badge}</div>
     <div class="ctrlName">${nameHtml}</div>
     <div class="ctrlHead" style="margin-top:6px"><span class="ctrlPct">${c.pct!=null?fmtPct(c.pct):'—'}</span><span class="ctrlMeta">stake pengendali</span></div>
     <div class="ctrlMeta" style="margin-top:8px">${explain}</div>
@@ -620,8 +802,11 @@ function uboChainHtml(audit){
     const isLast=i===ch.length-1;
     let cls='uboBox';
     if(isLast) cls+= (s.stype==='offshore'||s.stype==='holdco'||s.stype==='nominee')?' shadow':' ubo';
-    const tag=s.stype&&STYPE_LABEL[s.stype]?`<div class="uboTag">${STYPE_LABEL[s.stype]}${s.domicile&&s.stype==='offshore'?' · '+s.domicile:''}</div>`:'';
-    const box=`<div class="${cls}" onclick="setSelected('${s.key}')"><div class="un">${shortLabel(s.name,20)}</div><div class="up">${fmtPct(s.pct)}${isLast&&!audit.uboOpaque?' · UBO':''}</div>${tag}</div>`;
+    else if(s.stype==='ubo') cls+=' ubo';
+    const tagLabel = s.stypeLabel || (s.stype&&STYPE_LABEL[s.stype] ? STYPE_LABEL[s.stype] : (s.stype==='issuer'?'EMITEN':''));
+    const tag=tagLabel?`<div class="uboTag">${tagLabel}${s.domicile&&s.stype==='offshore'?' · '+s.domicile:''}</div>`:'';
+    const isUboStep=(s.stype==='ubo')||(isLast&&!audit.uboOpaque);
+    const box=`<div class="${cls}" onclick="setSelected('${s.key}')"><div class="un">${shortLabel(s.name,20)}</div><div class="up">${fmtPct(s.pct)}${isUboStep?' · UBO':''}</div>${tag}</div>`;
     return `<span class="uboArrow">◄</span>`+box;
   }).join('');
   const finalName=ch[ch.length-1]?ch[ch.length-1].name:'';
@@ -629,9 +814,12 @@ function uboChainHtml(audit){
   if(audit.uboOpaque){
     eff=`<div class="uboWarn">⚠ Pemilik akhir <b>tidak transparan</b> — rantai berhenti di ${STYPE_LABEL[ch[ch.length-1].stype]||'entitas privat'} <b>${shortLabel(finalName,26)}</b>${ch[ch.length-1].domicile?(' ('+ch[ch.length-1].domicile+')'):''}. Kepemilikan sebenarnya kemungkinan lewat struktur bayangan; cek afiliasi di bawah untuk keterkaitan grup.</div>`;
   } else if(audit.uboEffective!=null){
-    eff=`<div class="uboFinal">Perkiraan kendali efektif <b>${finalName}</b> ≈ <b>${fmtPct(audit.uboEffective)}</b> (perkalian rantai)</div>`;
+    const src = audit.uboEffectiveSource==='excel'
+      ? `<div class="uboFinalNote">Dasar perhitungan: ${audit.effectiveNote?audit.effectiveNote:'agregasi kepemilikan pengendali + afiliasi (analisis KSEI/LBRE)'}</div>`
+      : `<div class="uboFinalNote">Perkiraan dari perkalian rantai kepemilikan.</div>`;
+    eff=`<div class="uboFinal">Perkiraan kendali efektif <b>${finalName}</b> ≈ <b>${fmtPct(audit.uboEffective)}</b></div>${src}`;
   }
-  return `<div class="gsub">Rantai kendali → pemilik akhir</div><div class="uboChain"><div class="uboStep">${iss}${steps}</div></div>${eff}`;
+  return `<div class="gsub" style="margin-top:14px;letter-spacing:0.05em">RANTAI KENDALI → PEMILIK AKHIR</div><div class="uboChain"><div class="uboStep">${iss}${steps}</div></div>${eff}`;
 }
 function affiliationCard(audit){
   const aff=audit.topAffiliations||[]; if(!aff.length) return '';
@@ -1106,13 +1294,23 @@ function renderTables(){
   const holdings=filteredEdges(outEdges[window._vanillaSelectedKey]);
   document.getElementById('ownersMeta').textContent=`${owners.length} owners`;
   document.getElementById('holdingsMeta').textContent=`${holdings.length} holdings`;
+
+  const getMoveTag = (e) => {
+    const dir = e.direction || e.dir || 'UNCHANGED';
+    return (dir && dir !== 'UNCHANGED' && dir !== '—' && dir !== 'undefined') ? dirTag(dir) : '<span class="muted">—</span>';
+  };
+  const getLfTag = (e) => {
+    const lf = e.local_foreign || e.localForeign || e.domicile || '';
+    return lfTag(lf);
+  };
+
   document.getElementById('ownersTable').innerHTML=tableHtml(
     ['Investor','Stake','Shares','Type','Origin','Move'],
-    owners.length?owners.map(e=>`<tr><td><span class="linkish" onclick="setSelected('${e.from}')">${shortLabel(e.investor,30)}</span></td><td><b>${fmtPct(e.pct)}</b></td><td>${fmtShares(e.shares)}</td><td>${e.classification||'—'}</td><td>${lfTag(e.local_foreign)}${e.is_government?' <span class="tag gov">Gov</span>':''}</td><td>${e.direction!=='UNCHANGED'?dirTag(e.direction):'<span class="muted">—</span>'}</td></tr>`):['<tr><td colspan="6" class="muted">No owners disclosed under current filter.</td></tr>']
+    owners.length?owners.map(e=>`<tr><td><span class="linkish" onclick="setSelected('${e.from}')">${shortLabel(e.investor,30)}</span></td><td><b>${fmtPct(e.pct)}</b></td><td>${fmtShares(e.shares)}</td><td>${e.classification||'—'}</td><td>${getLfTag(e)}${e.is_government||e.isGovernment?' <span class="tag gov">Gov</span>':''}</td><td>${getMoveTag(e)}</td></tr>`):['<tr><td colspan="6" class="muted">No owners disclosed under current filter.</td></tr>']
   );
   document.getElementById('holdingsTable').innerHTML=tableHtml(
     ['Issuer','Stake','Shares','Origin','Move'],
-    holdings.length?holdings.map(e=>`<tr><td><span class="linkish" onclick="setSelected('${e.to}')">${e.ticker||shortLabel(e.issuer,22)}</span></td><td><b>${fmtPct(e.pct)}</b></td><td>${fmtShares(e.shares)}</td><td>${lfTag(e.local_foreign)}</td><td>${e.direction!=='UNCHANGED'?dirTag(e.direction):'<span class="muted">—</span>'}</td></tr>`):['<tr><td colspan="5" class="muted">This entity is not recorded holding other issuers.</td></tr>']
+    holdings.length?holdings.map(e=>`<tr><td><span class="linkish" onclick="setSelected('${e.to}')">${e.ticker||shortLabel(e.issuer,22)}</span></td><td><b>${fmtPct(e.pct)}</b></td><td>${fmtShares(e.shares)}</td><td>${getLfTag(e)}</td><td>${getMoveTag(e)}</td></tr>`):['<tr><td colspan="5" class="muted">This entity is not recorded holding other issuers.</td></tr>']
   );
 }
 

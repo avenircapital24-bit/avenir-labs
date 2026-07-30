@@ -76,7 +76,7 @@ onUnmounted(() => {
 
         <!-- Mode Toggle — data-mode used by vanilla switchMode -->
         <section class="modeToggle">
-          <button class="modeBtn on" data-mode="detail" @click="vSwitchMode('detail')">🔍 Detail Emiten</button>
+          <button class="modeBtn on" data-mode="detail" @click="vSwitchMode('detail')">🔍 Jaringan Kepemilikan</button>
           <button class="modeBtn" data-mode="global" @click="vSwitchMode('global')">🌐 Analisis Global</button>
         </section>
 
@@ -88,7 +88,7 @@ onUnmounted(() => {
           <!-- Tabbar — all tabs always in DOM, data-tab/data-mode used by vanilla -->
           <div class="tabbar">
             <!-- Detail mode tabs -->
-            <button class="on" data-tab="networkPane" data-mode="detail" @click="vSwitchTab('networkPane')">Jaringan Emiten</button>
+            <button class="on" data-tab="networkPane" data-mode="detail" @click="vSwitchTab('networkPane')">Jaringan Kepemilikan</button>
             <button data-tab="auditPane" data-mode="detail" @click="vSwitchTab('auditPane')">Audit &amp; Detail</button>
             <!-- Global mode tabs — hidden by vanilla switchMode initially -->
             <button data-tab="changesPane" data-mode="global" @click="vSwitchTab('changesPane')">Change Monitor</button>

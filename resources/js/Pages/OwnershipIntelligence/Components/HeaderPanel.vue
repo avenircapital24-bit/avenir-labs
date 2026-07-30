@@ -4,7 +4,6 @@ import { exportChanges, setSelected } from '../../../Composables/useOwnershipLog
 
 <template>
   <div class="topbar">
-    <div class="tabs"><span>Beranda</span><span class="on">Research</span><span>Market</span><span>Langganan</span></div>
     <div class="search">
       <input id="globalSearch" list="entityList" placeholder="Cari emiten, investor, atau grup..."/>
       <datalist id="entityList"></datalist>
