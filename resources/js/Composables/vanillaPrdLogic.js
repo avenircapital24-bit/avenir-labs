@@ -141,7 +141,7 @@ function komposisiDiff(targetDate){
   const prevSnap=arr[nowIdx-1], nowSnap=arr[nowIdx];
   const key=`${prevSnap.date}|${nowSnap.date}`;
   if(_komDiffCache && _komDiffCache.key===key) return _komDiffCache.val;
-  const idx=(snap)=>{ const m={}; Object.entries(snap.issuers).forEach(([t,rows])=>{ const im={}; rows.forEach(r=>{ im[normInvestor(r.investor)]={shares:r.shares||0,pct:r.pct||0,name:r.investor,cls:r.cls,lf:r.lf}; }); m[t]=im; }); return m; };
+  const idx=(snap)=>{ const m={}; if(!snap || !snap.issuers) return m; Object.entries(snap.issuers).forEach(([t,rows])=>{ const im={}; (rows||[]).forEach(r=>{ im[normInvestor(r.investor)]={shares:r.shares||0,pct:r.pct||0,name:r.investor,cls:r.cls,lf:r.lf}; }); m[t]=im; }); return m; };
   const now=idx(nowSnap), prev=idx(prevSnap);
   const byIssuer={}, flat=[];
   const tickers=new Set([...Object.keys(now),...Object.keys(prev)]);
@@ -934,7 +934,7 @@ function komposisiCardIssuer(ticker){
 }
 // Per-issuer holder-type classification card
 function klasCardIssuer(ticker){
-  const snap=monthlySnapshot('klas', detKlasDate==='latest'?null:detKlasDate); if(!snap) return '';
+  const snap=monthlySnapshot('klas', detKlasDate==='latest'?null:detKlasDate); if(!snap || !snap.issuers) return '';
   const d=snap.issuers[ticker]; if(!d||!d.comp) return '';
   const dsel=monthDropdown2('detKlas', monthlyDates('klas'), detKlasDate, snap.date);
   const total=d.total||Object.values(d.comp).reduce((a,v)=>a+v,0)||1;
@@ -948,7 +948,7 @@ function klasCardIssuer(ticker){
 }
 // Per-issuer domestic/foreign card
 function tipeCardIssuer(ticker){
-  const snap=monthlySnapshot('tipe', detTipeDate==='latest'?null:detTipeDate); if(!snap) return '';
+  const snap=monthlySnapshot('tipe', detTipeDate==='latest'?null:detTipeDate); if(!snap || !snap.issuers) return '';
   const d=snap.issuers[ticker]; if(!d) return '';
   const dsel=monthDropdown2('detTipe', monthlyDates('tipe'), detTipeDate, snap.date);
   const tot=d.total||(d.domestic+d.foreign)||1;
@@ -1179,7 +1179,7 @@ let klasSearch='';
 function renderKlasifikasi(){
   const host=document.getElementById('klasifikasiBody'); if(!host) return;
   const snap=monthlySnapshot('klas', klasDate==='latest'?null:klasDate);
-  if(!snap){ host.innerHTML=emptyMonthly('Klasifikasi Pemegang Saham','file "klasifikasi" (breakdown per jenis pemegang)'); return; }
+  if(!snap || !snap.issuers){ host.innerHTML=emptyMonthly('Klasifikasi Pemegang Saham','file "klasifikasi" (breakdown per jenis pemegang)'); return; }
   const badge = monthlyIsSeed ? seedBadge() : '';
   const kdates=monthlyDates('klas');
   const q=klasSearch.trim().toUpperCase();
@@ -1216,7 +1216,7 @@ let tipeSearch='';
 function renderTipe(){
   const host=document.getElementById('tipeBody'); if(!host) return;
   const snap=monthlySnapshot('tipe', tipeDate==='latest'?null:tipeDate);
-  if(!snap){ host.innerHTML=emptyMonthly('Kepemilikan Domestik vs Asing','file "tipe" (breakdown domestik/asing)'); return; }
+  if(!snap || !snap.issuers){ host.innerHTML=emptyMonthly('Kepemilikan Domestik vs Asing','file "tipe" (breakdown domestik/asing)'); return; }
   const badge = monthlyIsSeed ? seedBadge() : '';
   const tdates=monthlyDates('tipe');
   const tq=tipeSearch.trim().toUpperCase();
@@ -2081,9 +2081,9 @@ function renderAdmin(){
   const monthlyStatus=(()=>{
     const s=monthlyLatest('satu'), k=monthlyLatest('klas'), t=monthlyLatest('tipe');
     return [
-      `Komposisi 1%: ${s?('✓ '+s.date+' ('+Object.keys(s.issuers).length+' emiten)'):'—'}`,
-      `Klasifikasi: ${k?('✓ '+k.date+' ('+Object.keys(k.issuers).length+' emiten)'):'—'}`,
-      `Domestik/Asing: ${t?('✓ '+t.date+' ('+Object.keys(t.issuers).length+' emiten)'):'—'}`,
+      `Komposisi 1%: ${s&&s.issuers?('✓ '+s.date+' ('+Object.keys(s.issuers).length+' emiten)'):'—'}`,
+      `Klasifikasi: ${k&&k.issuers?('✓ '+k.date+' ('+Object.keys(k.issuers).length+' emiten)'):'—'}`,
+      `Domestik/Asing: ${t&&t.issuers?('✓ '+t.date+' ('+Object.keys(t.issuers).length+' emiten)'):'—'}`,
     ];
   })();
   const monthlyCard=`<div class="adminForm" style="margin-bottom:16px">
