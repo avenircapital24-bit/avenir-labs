@@ -117,18 +117,23 @@ def calculate_confluence(stock_prices_df, master_stocks_df, rrg_sector_json, ihs
         sec_df = df[df['sector'] == sec].copy()
         emiten_count = len(sec_df['code'].unique())
         
-        # Calculate daily sector return relative to 30 June 2026 base
-        base_sec = sec_df[sec_df['date'] == base_date]
-        latest_sec = sec_df[sec_df['date'] == latest_date]
+        # Calculate daily Cap-Weighted Sectoral Price Return (PRD & IDX Statistic Standard)
+        base_sec = sec_df[sec_df['date'] == base_date].copy()
+        latest_sec = sec_df[sec_df['date'] == latest_date].copy()
         
         ret = 1.0
         if not base_sec.empty and not latest_sec.empty:
-            merged_sec = pd.merge(latest_sec[['code', 'close']], base_sec[['code', 'close']], on='code', suffixes=('_latest', '_base'))
-            merged_sec['close_base'] = pd.to_numeric(merged_sec['close_base'], errors='coerce').replace(0, np.nan)
-            merged_sec['close_latest'] = pd.to_numeric(merged_sec['close_latest'], errors='coerce')
-            valid_m = merged_sec.dropna(subset=['close_latest', 'close_base'])
-            if not valid_m.empty:
-                ret = float((valid_m['close_latest'] / valid_m['close_base']).mean())
+            base_sec['shares'] = pd.to_numeric(base_sec['listed_shares'], errors='coerce').fillna(1e6) if 'listed_shares' in base_sec.columns else 1e6
+            latest_sec['shares'] = pd.to_numeric(latest_sec['listed_shares'], errors='coerce').fillna(1e6) if 'listed_shares' in latest_sec.columns else 1e6
+            
+            base_sec['mcap'] = pd.to_numeric(base_sec['close'], errors='coerce') * base_sec['shares']
+            latest_sec['mcap'] = pd.to_numeric(latest_sec['close'], errors='coerce') * latest_sec['shares']
+            
+            total_mcap_base = base_sec['mcap'].sum()
+            total_mcap_latest = latest_sec['mcap'].sum()
+            
+            if total_mcap_base > 0 and total_mcap_latest > 0:
+                ret = float(total_mcap_latest / total_mcap_base)
                 
         base_info = OFFICIAL_INDUSTRY_RATIOS.get(sec, {"pe_base": 12.0, "pbv_base": 1.1})
         calc_pe = round(base_info["pe_base"] * ret, 2)
