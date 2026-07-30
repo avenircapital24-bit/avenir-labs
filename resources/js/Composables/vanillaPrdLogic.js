@@ -3,15 +3,17 @@
 import { activeMode, activeTab } from './useOwnershipLogic';
 
 export function initVanillaLogic(DATA, KSEI_SEED) {
-    const entities = DATA.entities, edges = DATA.edges, changes = DATA.changes, audits = DATA.audits,
-      investorSummaries = DATA.investorSummaries, stats = DATA.stats,
+    const entities = DATA.entities || {}, edges = Array.isArray(DATA.edges) ? DATA.edges : [],
+      changes = Array.isArray(DATA.changes) ? DATA.changes : [],
+      audits = DATA.audits || {},
+      investorSummaries = DATA.investorSummaries || {}, stats = DATA.stats || {},
       govHoldings = DATA.govHoldings || [], govByIssuer = DATA.govByIssuer || {},
       groups = DATA.groups || {}, entityGroup = DATA.entityGroup || {},
       institutions = DATA.institutions || {top:[],flow:{buy:[],sell:[]},classes:[]},
       shadow = DATA.shadow || {sharedHolders:[],connectorCount:0},
       affiliations = DATA.affiliations || {};
 const entityArr = Object.values(entities);
-window._vanillaSelectedKey = (entities['E:BREN'] ? 'E:BREN' : (stats.defaultKey || Object.keys(entities)[0]));
+window._vanillaSelectedKey = (entities['E:BREN'] ? 'E:BREN' : ((stats && stats.defaultKey) || Object.keys(entities)[0] || ''));
 
 // Override with real data if provided
 // (moved to after the declarations)

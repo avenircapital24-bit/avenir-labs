@@ -64,17 +64,17 @@ export const relatedChanges = computed(() => {
 });
 
 export function setOwnershipData(DATA) {
-    entities.value = DATA.entities;
-    edges.value = DATA.edges;
-    changes.value = DATA.changes;
-    audits.value = DATA.audits;
-    investorSummaries.value = DATA.investorSummaries;
-    stats.value = DATA.stats;
+    entities.value = DATA.entities || {};
+    edges.value = Array.isArray(DATA.edges) ? DATA.edges : [];
+    changes.value = Array.isArray(DATA.changes) ? DATA.changes : [];
+    audits.value = DATA.audits || {};
+    investorSummaries.value = DATA.investorSummaries || {};
+    stats.value = DATA.stats || {};
 
     entityArr.value = Object.values(entities.value);
     
     if (entities.value['E:BRPT']) selectedKey.value = 'E:BRPT';
-    else selectedKey.value = stats.value.defaultKey || Object.keys(entities.value)[0];
+    else selectedKey.value = (stats.value && stats.value.defaultKey) || Object.keys(entities.value)[0] || '';
 
     const oEdges = {};
     const iEdges = {};
