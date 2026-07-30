@@ -167,18 +167,36 @@ class PythonBridge
      */
     public function exportBenchmarkCsv(string $date, int $days = 25): string
     {
-        $rows = MarketSnapshot::where('symbol_or_metric', 'IHSG')
+        $dates = \DB::table('stock_prices')
             ->whereDate('date', '<=', $date)
+            ->distinct()
             ->orderBy('date', 'desc')
             ->limit($days)
+            ->pluck('date');
+
+        $snapshots = MarketSnapshot::where('symbol_or_metric', 'IHSG')
+            ->whereIn('date', $dates)
             ->get(['date', 'value'])
-            ->sortBy('date');
-            
+            ->keyBy(fn($item) => substr((string)$item->date, 0, 10));
+
         $csv = "date,value\n";
-        foreach ($rows as $r) {
-            $csv .= substr((string)$r->date, 0, 10) . "," . ($r->value ?? 0) . "\n";
-        }
+        $sortedDates = $dates->sort()->values();
         
+        foreach ($sortedDates as $d) {
+            $dateStr = substr((string)$d, 0, 10);
+            $val = isset($snapshots[$dateStr]) ? (float)$snapshots[$dateStr]->value : 0;
+            
+            if ($val <= 0) {
+                // Fallback: sum of cap_value from stock_prices for this date
+                $capSum = \DB::table('stock_prices')
+                    ->whereDate('date', $d)
+                    ->sum(\DB::raw('close * listed_shares'));
+                $val = $capSum > 0 ? ($capSum / 1e8) : 6000.0;
+            }
+            
+            $csv .= "{$dateStr}," . round($val, 4) . "\n";
+        }
+
         $path = $this->tempDir . "/benchmark_{$date}.csv";
         file_put_contents($path, $csv);
         return $path;

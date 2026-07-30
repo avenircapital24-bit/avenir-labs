@@ -35,7 +35,8 @@ def calculate_rrg_metrics(prices_df, benchmark_df, target_cols, id_col, value_co
     5. RS-Momentum_raw[t] = 100 + Z-score(ROC[t] across 11 sectors on day t) * 2 -> EMA_5
     """
     price_pivot = prices_df.pivot(index='date', columns=id_col, values=value_col)
-    merged = price_pivot.join(benchmark_df.set_index('date')['value'].rename('benchmark'), how='inner')
+    merged = price_pivot.join(benchmark_df.set_index('date')['value'].rename('benchmark'), how='left')
+    merged['benchmark'] = merged['benchmark'].ffill().bfill().fillna(6000.0)
     merged = merged.sort_index()
     
     dates = merged.index.tolist()
