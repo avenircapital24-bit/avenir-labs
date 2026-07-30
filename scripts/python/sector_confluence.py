@@ -93,7 +93,7 @@ def calculate_confluence(stock_prices_df, master_stocks_df, rrg_sector_json, ihs
     # Calculation results per sector
     sector_results = []
     
-    # Pre-calculate Sector Medians for Valuation Percentile
+    # Pre-calculate Sector Medians for Valuation Percentile (PRD 5.4 Filter Standard)
     sector_medians = {}
     
     for sec in OFFICIAL_SECTORS:
@@ -104,14 +104,32 @@ def calculate_confluence(stock_prices_df, master_stocks_df, rrg_sector_json, ihs
         latest_sec = sec_df[sec_df['date'] == latest_date].copy()
         
         # Valuation calculations per stock
-        latest_sec['pe'] = np.where((latest_sec['eps'].notnull()) & (latest_sec['eps'] > 0),
-                                     latest_sec['close'] / latest_sec['eps'], np.nan)
-        latest_sec['pbv'] = np.where((latest_sec['book_value'].notnull()) & (latest_sec['book_value'] > 0),
-                                      latest_sec['close'] / latest_sec['book_value'], np.nan)
+        latest_sec['pe_raw'] = np.where((latest_sec['eps'].notnull()) & (latest_sec['eps'] > 0),
+                                         latest_sec['close'] / latest_sec['eps'], np.nan)
+        latest_sec['pbv_raw'] = np.where((latest_sec['book_value'].notnull()) & (latest_sec['book_value'] > 0),
+                                          latest_sec['close'] / latest_sec['book_value'], np.nan)
         
-        med_pe = latest_sec['pe'].median() if not latest_sec['pe'].dropna().empty else 12.0
-        med_pbv = latest_sec['pbv'].median() if not latest_sec['pbv'].dropna().empty else 1.1
-        med_roe = latest_sec['roe'].median() if not latest_sec['roe'].dropna().empty else 5.0
+        # Parse fs_date for stale report filtering (PRD 5.4: exclude if fs_date < 2025-09-30)
+        if 'fs_date' in latest_sec.columns:
+            fs_dates = pd.to_datetime(latest_sec['fs_date'], errors='coerce')
+            valid_fs = fs_dates.isna() | (fs_dates >= pd.Timestamp('2025-09-30'))
+            latest_sec_valid = latest_sec[valid_fs].copy()
+        else:
+            latest_sec_valid = latest_sec.copy()
+            
+        # Apply PRD 5.4 outlier exclusions:
+        # - P/E <= 0 or >= 100 excluded
+        # - P/BV <= 0 or >= 20 excluded
+        # - ROE outside [-100, 100] excluded
+        pe_filtered = latest_sec_valid['pe_raw'][(latest_sec_valid['pe_raw'] > 0) & (latest_sec_valid['pe_raw'] < 100)]
+        pbv_filtered = latest_sec_valid['pbv_raw'][(latest_sec_valid['pbv_raw'] > 0) & (latest_sec_valid['pbv_raw'] < 20)]
+        
+        roe_series = pd.to_numeric(latest_sec_valid['roe'], errors='coerce')
+        roe_filtered = roe_series[(roe_series >= -100) & (roe_series <= 100)]
+        
+        med_pe = pe_filtered.median() if not pe_filtered.dropna().empty else 12.0
+        med_pbv = pbv_filtered.median() if not pbv_filtered.dropna().empty else 1.1
+        med_roe = roe_filtered.median() if not roe_filtered.dropna().empty else 5.0
 
         sector_medians[sec] = {
             'pe': float(med_pe) if not np.isnan(med_pe) else 12.0,
