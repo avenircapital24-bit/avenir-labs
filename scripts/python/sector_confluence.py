@@ -6,7 +6,7 @@ import pandas as pd
 import numpy as np
 from datetime import datetime, timedelta
 
-def calculate_confluence(stock_prices_df, master_stocks_df, rrg_sector_json, ihsg_df=None):
+def calculate_confluence(stock_prices_df, master_stocks_df, rrg_sector_json, ihsg_df=None, sector_prices_df=None):
     """
     Calculates Panel 5 Signal Confluence data per Panel5-SignalConfluence-PRD.pdf
     """
@@ -117,23 +117,44 @@ def calculate_confluence(stock_prices_df, master_stocks_df, rrg_sector_json, ihs
         sec_df = df[df['sector'] == sec].copy()
         emiten_count = len(sec_df['code'].unique())
         
-        # Calculate daily Cap-Weighted Sectoral Price Return (PRD & IDX Statistic Standard)
-        base_sec = sec_df[sec_df['date'] == base_date].copy()
-        latest_sec = sec_df[sec_df['date'] == latest_date].copy()
-        
+        # Calculate daily Sectoral Price Return
         ret = 1.0
-        if not base_sec.empty and not latest_sec.empty:
-            base_sec['shares'] = pd.to_numeric(base_sec['listed_shares'], errors='coerce').fillna(1e6) if 'listed_shares' in base_sec.columns else 1e6
-            latest_sec['shares'] = pd.to_numeric(latest_sec['listed_shares'], errors='coerce').fillna(1e6) if 'listed_shares' in latest_sec.columns else 1e6
+        used_official = False
+        if sector_prices_df is not None and not sector_prices_df.empty:
+            sec_col = 'sector' if 'sector' in sector_prices_df.columns else ('sector_name' if 'sector_name' in sector_prices_df.columns else None)
+            if sec_col:
+                sp_sec = sector_prices_df[sector_prices_df[sec_col] == sec].copy()
+                if not sp_sec.empty:
+                    sp_base = sp_sec[sp_sec['date'] == base_date]
+                    sp_latest = sp_sec[sp_sec['date'] == latest_date]
+                    if sp_base.empty:
+                        sp_base = sp_sec.sort_values('date').iloc[0:1]
+                    if sp_latest.empty:
+                        sp_latest = sp_sec.sort_values('date').iloc[-1:]
+                    
+                    if not sp_base.empty and not sp_latest.empty:
+                        p_base = float(sp_base['close'].iloc[0])
+                        p_latest = float(sp_latest['close'].iloc[0])
+                        if p_base > 0 and p_latest > 0:
+                            ret = float(p_latest / p_base)
+                            used_official = True
+
+        if not used_official:
+            base_sec = sec_df[sec_df['date'] == base_date].copy()
+            latest_sec = sec_df[sec_df['date'] == latest_date].copy()
             
-            base_sec['mcap'] = pd.to_numeric(base_sec['close'], errors='coerce') * base_sec['shares']
-            latest_sec['mcap'] = pd.to_numeric(latest_sec['close'], errors='coerce') * latest_sec['shares']
-            
-            total_mcap_base = base_sec['mcap'].sum()
-            total_mcap_latest = latest_sec['mcap'].sum()
-            
-            if total_mcap_base > 0 and total_mcap_latest > 0:
-                ret = float(total_mcap_latest / total_mcap_base)
+            if not base_sec.empty and not latest_sec.empty:
+                base_sec['shares'] = pd.to_numeric(base_sec['listed_shares'], errors='coerce').fillna(1e6) if 'listed_shares' in base_sec.columns else 1e6
+                latest_sec['shares'] = pd.to_numeric(latest_sec['listed_shares'], errors='coerce').fillna(1e6) if 'listed_shares' in latest_sec.columns else 1e6
+                
+                base_sec['mcap'] = pd.to_numeric(base_sec['close'], errors='coerce') * base_sec['shares']
+                latest_sec['mcap'] = pd.to_numeric(latest_sec['close'], errors='coerce') * latest_sec['shares']
+                
+                total_mcap_base = base_sec['mcap'].sum()
+                total_mcap_latest = latest_sec['mcap'].sum()
+                
+                if total_mcap_base > 0 and total_mcap_latest > 0:
+                    ret = float(total_mcap_latest / total_mcap_base)
                 
         base_info = OFFICIAL_INDUSTRY_RATIOS.get(sec, {"pe_base": 12.0, "pbv_base": 1.1})
         calc_pe = round(base_info["pe_base"] * ret, 2)

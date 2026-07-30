@@ -88,6 +88,19 @@ class ConfluenceService
             ->map(fn($r) => ['date' => substr((string)$r->date, 0, 10), 'close' => (float)$r->value])
             ->toArray();
 
+        $sectorPrices = DB::table('sector_prices')
+            ->whereDate('date', '<=', $date)
+            ->orderBy('date', 'desc')
+            ->limit(25 * 11)
+            ->get(['date', 'sector_code', 'sector_name', 'close', 'change_pct'])
+            ->map(fn($r) => [
+                'date' => substr((string)$r->date, 0, 10),
+                'sector' => $r->sector_name,
+                'code' => $r->sector_code,
+                'close' => (float)$r->close,
+                'change_pct' => (float)$r->change_pct,
+            ])->toArray();
+
         $tempDir = $this->bridge->getTempDir();
         $inputFile = $tempDir . "/confluence_in_{$date}.json";
         $outputFile = $tempDir . "/confluence_out_{$date}.json";
@@ -96,7 +109,8 @@ class ConfluenceService
             'stock_prices' => $stockPricesArray,
             'master_stocks' => $masterStocksArray,
             'rrg_sector' => $rrgSectorJson ?? [],
-            'ihsg' => $ihsgSnapshots
+            'ihsg' => $ihsgSnapshots,
+            'sector_prices' => $sectorPrices,
         ]));
 
         $pyScript = <<<PYTHON
@@ -111,8 +125,9 @@ sp_df = pd.DataFrame(data.get('stock_prices', []))
 ms_df = pd.DataFrame(data.get('master_stocks', []))
 rrg = data.get('rrg_sector', {})
 ihsg_df = pd.DataFrame(data.get('ihsg', [])) if data.get('ihsg') else None
+sec_p_df = pd.DataFrame(data.get('sector_prices', [])) if data.get('sector_prices') else None
 
-res = calculate_confluence(sp_df, ms_df, rrg, ihsg_df)
+res = calculate_confluence(sp_df, ms_df, rrg, ihsg_df, sec_p_df)
 with open(sys.argv[2], 'w') as f:
     json.dump(res, f, indent=2)
 PYTHON;

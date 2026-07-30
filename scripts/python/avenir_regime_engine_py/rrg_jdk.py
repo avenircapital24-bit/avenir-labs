@@ -111,6 +111,7 @@ def main():
     parser.add_argument('--prices', required=True, help='Path to stock price history CSV')
     parser.add_argument('--benchmark', required=True, help='Path to benchmark index history CSV')
     parser.add_argument('--sector-master', required=True, help='Path to sector master mapping CSV')
+    parser.add_argument('--sector-prices', required=False, help='Path to official sector price history CSV')
     parser.add_argument('--output-dir', required=True, help='Output directory')
     args = parser.parse_args()
     
@@ -138,12 +139,39 @@ def main():
     merged_prices = prices.merge(sectors, on='code', how='inner')
     merged_prices = merged_prices.dropna(subset=['sector', 'close'])
     
-    # Calculate Cap-Weighted Sector Index Prices
-    # Sector_Index = Sum(close * listed_shares)
+    # Calculate Cap-Weighted Sector Index Prices (Fallback)
     merged_prices['listed_shares'] = pd.to_numeric(merged_prices['listed_shares'], errors='coerce').fillna(1e6)
     merged_prices['cap_value'] = merged_prices['close'] * merged_prices['listed_shares']
     
-    sector_index_series = merged_prices.groupby(['date', 'sector'])['cap_value'].sum().reset_index()
+    fallback_sector_index_series = merged_prices.groupby(['date', 'sector'])['cap_value'].sum().reset_index()
+
+    # Use official sector prices if available
+    use_official_sector_prices = False
+    if args.sector_prices and Path(args.sector_prices).exists():
+        try:
+            sec_p_df = pd.read_csv(args.sector_prices)
+            if not sec_p_df.empty and 'date' in sec_p_df.columns and 'close' in sec_p_df.columns:
+                sec_p_df['date'] = pd.to_datetime(sec_p_df['date']).dt.strftime('%Y-%m-%d')
+                sec_col = 'sector_name' if 'sector_name' in sec_p_df.columns else ('sector' if 'sector' in sec_p_df.columns else None)
+                if sec_col:
+                    sec_p_df = sec_p_df.rename(columns={sec_col: 'sector', 'close': 'cap_value'})
+                    sec_p_df['cap_value'] = pd.to_numeric(sec_p_df['cap_value'], errors='coerce')
+                    sec_p_df = sec_p_df.dropna(subset=['date', 'sector', 'cap_value'])
+                    
+                    # Supplement missing sectors (e.g. Properties & Real Estate) from fallback
+                    missing_sectors = [s for s in SECTOR_CONFIG.keys() if s not in sec_p_df['sector'].unique()]
+                    if missing_sectors:
+                        fallback_missing = fallback_sector_index_series[fallback_sector_index_series['sector'].isin(missing_sectors)]
+                        sector_index_series = pd.concat([sec_p_df[['date', 'sector', 'cap_value']], fallback_missing[['date', 'sector', 'cap_value']]], ignore_index=True)
+                    else:
+                        sector_index_series = sec_p_df[['date', 'sector', 'cap_value']]
+                    
+                    use_official_sector_prices = True
+        except Exception as e:
+            pass
+
+    if not use_official_sector_prices:
+        sector_index_series = fallback_sector_index_series
     
     available_sectors = [s for s in SECTOR_CONFIG.keys() if s in sector_index_series['sector'].unique()]
     

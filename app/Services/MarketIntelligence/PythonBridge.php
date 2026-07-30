@@ -242,6 +242,29 @@ class PythonBridge
     }
 
     /**
+     * Export official sectoral historical prices for RRG and Confluence calculations.
+     */
+    public function exportSectorPricesCsv(string $date, int $days = 60): string
+    {
+        $rows = \DB::table('sector_prices')
+            ->whereDate('date', '<=', $date)
+            ->orderBy('date', 'desc')
+            ->limit($days * 11)
+            ->get(['date', 'sector_code', 'sector_name', 'close', 'change_pct']);
+
+        $csv = "date,sector_code,sector_name,close,change_pct\n";
+        foreach ($rows as $r) {
+            $dateStr = substr((string)$r->date, 0, 10);
+            $csv .= "{$dateStr},{$r->sector_code},\"" . str_replace('"', '""', $r->sector_name) . "\",{$r->close},{$r->change_pct}\n";
+        }
+
+        $path = $this->tempDir . "/sector_prices_{$date}.csv";
+        file_put_contents($path, $csv);
+        return $path;
+    }
+
+
+    /**
      * Run a Python script and return the decoded JSON payload.
      * @param string $script   Relative filename inside $scriptsDir (e.g. 'flow.py')
      * @param array  $args     Associative CLI args: ['--input' => '/path', '--output-dir' => '/path']

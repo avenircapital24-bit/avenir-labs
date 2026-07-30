@@ -190,11 +190,13 @@ class DeskBriefController extends Controller
             $pricesCsv = $bridge->exportPricesCsv($rrgDate, 25);
             $benchCsv = $bridge->exportBenchmarkCsv($rrgDate, 25);
             $secCsv = $bridge->exportSectorMasterCsv($rrgDate);
+            $secPricesCsv = $bridge->exportSectorPricesCsv($rrgDate, 25);
 
             $payload = $bridge->run('rrg_jdk.py', [
                 '--prices' => $pricesCsv,
                 '--benchmark' => $benchCsv,
                 '--sector-master' => $secCsv,
+                '--sector-prices' => $secPricesCsv,
                 '--output-dir' => $outDir,
             ], $secJson);
 
@@ -205,7 +207,7 @@ class DeskBriefController extends Controller
                 }
             }
 
-            $bridge->cleanup([$pricesCsv, $benchCsv, $secCsv]);
+            $bridge->cleanup([$pricesCsv, $benchCsv, $secCsv, $secPricesCsv]);
         }
 
         $macroSnapshots = MarketSnapshot::whereIn('symbol_or_metric', [
