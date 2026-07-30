@@ -112,15 +112,16 @@ onUnmounted(() => {
         </div>
         <div class="right">
           <div class="lastupd">Latest source: <b id="sideDate">-</b></div>
-          <div class="pbtns">
-            <button class="btn" id="exportCsv">Export Changes</button>
-            <button class="btn green" id="resetBtn">Reset View</button>
+          <div class="searchBox">
+            <input type="text" id="globalSearch" placeholder="Cari emiten, investor, atau grup..." list="entityList" autocomplete="off" />
+            <button id="goSearch" type="button">Cari</button>
+            <datalist id="entityList"></datalist>
           </div>
         </div>
       </div>
 
       <!-- SUB NAV: 13 menu Ownership Intelligence -->
-      <nav class="subnav nav-oi">
+      <!-- <nav class="subnav nav-oi">
         <span class="grp gDetail" v-show="currentMode === 'detail'">Detail</span>
         <a :class="{ active: currentTab === 'networkPane' }" data-nav="networkPane" data-mode="detail" v-show="currentMode === 'detail'" @click="vSwitchTab('networkPane')"><span class="ic">◎</span> Jaringan Kepemilikan</a>
         <a :class="{ active: currentTab === 'auditPane' }" data-nav="auditPane" data-mode="detail" v-show="currentMode === 'detail'" @click="vSwitchTab('auditPane')"><span class="ic">◌</span> Profil Emiten</a>
@@ -137,16 +138,9 @@ onUnmounted(() => {
         <a :class="{ active: currentTab === 'tipePane' }" data-nav="tipePane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('tipePane')"><span class="ic">◐</span> Domestik vs Asing</a>
         <a :class="{ active: currentTab === 'proxyPane' }" data-nav="proxyPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('proxyPane')"><span class="ic">⛓</span> Penelusuran Proxy</a>
         <a :class="{ active: currentTab === 'methodPane' }" data-nav="methodPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('methodPane')"><span class="ic">ⓘ</span> Metodologi</a>
-      </nav>
+      </nav> -->
 
       <main class="main">
-        <!-- meta ringkas (pengganti dataCard sidebar) -->
-        <div class="metaRow">
-          <div class="metaCard"><div class="k">Coverage</div><div class="v"><span id="sideIssuers">0</span> issuers</div></div>
-          <div class="metaCard"><div class="k">Government-held</div><div class="v"><span id="sideGov">0</span> issuers</div></div>
-          <div class="metaCard info"><div class="k">Proxy note</div><p>Residual dan float metrics adalah proxy dari holder terdisclose, bukan free-float resmi. Scrip dan akun tak terklasifikasi menurunkan confidence.</p></div>
-        </div>
-
         <section class="modeToggle">
           <button class="modeBtn" :class="{ on: currentMode === 'detail' }" data-mode="detail" @click="vSwitchMode('detail')">🔍 Detail Emiten</button>
           <button class="modeBtn" :class="{ on: currentMode === 'global' }" data-mode="global" @click="vSwitchMode('global')">🌐 Analisis Global</button>

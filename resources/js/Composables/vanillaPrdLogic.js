@@ -225,14 +225,28 @@ function filteredEdges(arr){ return (arr||[]).filter(e=>e.pct>=minPct); }
 
 function initSearch(){
   const dl=document.getElementById('entityList');
-  dl.innerHTML = entityArr.slice(0,4000).map(e=>`<option value="${(e.ticker?e.ticker+' - ':'')+(e.label||'').replace(/"/g,'&quot;')}"></option>`).join('');
-  document.getElementById('goSearch').onclick=()=>{
-    const q=document.getElementById('globalSearch').value.trim().toUpperCase();
-    if(!q) return;
-    const hit = entityArr.find(e=>e.ticker===q) || entityArr.find(e=>(e.label||'').toUpperCase().includes(q)) || entityArr.find(e=>(e.norm||'').includes(q.replace(/[^A-Z0-9]+/g,' ')));
+  if(dl){
+    dl.innerHTML = entityArr.slice(0,4000).map(e=>`<option value="${(e.ticker?e.ticker+' - ':'')+(e.label||'').replace(/"/g,'&quot;')}"></option>`).join('');
+  }
+  const goBtn = document.getElementById('goSearch');
+  const gsInput = document.getElementById('globalSearch');
+  const doSearch = () => {
+    if(!gsInput) return;
+    let raw = gsInput.value.trim();
+    if(!raw) return;
+    let parts = raw.split(' - ');
+    let q = (parts[0] || raw).trim().toUpperCase();
+    let hit = entityArr.find(e=>e.ticker===q) 
+           || entityArr.find(e=>(e.label||'').toUpperCase()===q)
+           || entityArr.find(e=>(e.label||'').toUpperCase().includes(q)) 
+           || entityArr.find(e=>(e.norm||'').includes(q.replace(/[^A-Z0-9]+/g,' ')));
     if(hit) setSelected(hit.key);
   };
-  document.getElementById('globalSearch').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('goSearch').click()});
+  if(goBtn) goBtn.onclick = doSearch;
+  if(gsInput) {
+    gsInput.onkeydown = e => { if(e.key === 'Enter') doSearch(); };
+    gsInput.onchange = doSearch;
+  }
 }
 const TAB_MODE={networkPane:'detail',auditPane:'detail',changesPane:'global',groupPane:'global',govPane:'global',instPane:'global',shadowPane:'global',insiderPane:'global',komposisiPane:'global',klasifikasiPane:'global',tipePane:'global',proxyPane:'global',methodPane:'global',adminPane:'global'};
 let currentMode='detail';
@@ -2270,12 +2284,13 @@ window.setSelected=setSelected; window.switchTab=switchTab; window.switchMode=sw
     window.renderGroups = typeof renderGroups !== "undefined" ? renderGroups : () => {};
     window.renderInstitutions = typeof renderInstitutions !== "undefined" ? renderInstitutions : () => {};
     window.renderAll = renderAll;
-    window.initSearch = () => {};
+    window.initSearch = initSearch;
     window.initControls = initControls;
     window.closeLightbox = closeLightbox;
     
     // Call init
     renderAll();
     initControls();
+    initSearch();
 }
 

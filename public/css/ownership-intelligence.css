@@ -531,8 +531,51 @@ body{margin:0;
 .phead .ptitle{font-size:26px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
 .phead .psub{font-size:12.5px;color:var(--muted);margin-top:6px;max-width:760px}
 .phead .right{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:11px}
-.lastupd{font-size:11.5px;color:var(--muted)}.lastupd b{color:var(--text)}
 .pbtns{display:flex;gap:9px;flex-wrap:wrap}
+
+/* Search Box Widget (Gambar 3) */
+.searchBox {
+  display: flex;
+  align-items: center;
+  background: #09120e;
+  border: 1px solid #1c2e27;
+  border-radius: 12px;
+  padding: 3px 4px 3px 14px;
+  gap: 8px;
+  width: 320px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.searchBox:focus-within {
+  border-color: #1ea95b;
+  box-shadow: 0 0 0 1px #1ea95b;
+}
+.searchBox input {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #e7efe9;
+  font-size: 13px;
+  width: 100%;
+}
+.searchBox input::placeholder {
+  color: #5c7068;
+}
+.searchBox button {
+  background: #142a20;
+  border: 1px solid #1e4232;
+  color: #35d06f;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 18px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s;
+}
+.searchBox button:hover {
+  background: #1e4232;
+  color: #52e08c;
+}
 
 .subnav{border-bottom:1px solid var(--line);background:var(--bg2);padding:0 26px;display:flex;align-items:center;gap:4px;overflow-x:auto;white-space:nowrap;position:sticky;top:0;z-index:40}
 .subnav::-webkit-scrollbar{height:6px}
