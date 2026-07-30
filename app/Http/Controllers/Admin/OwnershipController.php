@@ -8,18 +8,24 @@ use Inertia\Inertia;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
-use App\Jobs\ExtractKseiOwnershipJob;
+use App\Models\MasterStock;
+use App\Models\OwnershipManualInput;
 use App\Jobs\ProcessOwnershipCsvJob;
 
 class OwnershipController extends Controller
 {
     public function index()
     {
+        $issuers = MasterStock::select('code', 'name')->orderBy('code')->get();
+        $manualInputs = OwnershipManualInput::orderBy('updated_at', 'desc')->get();
+
         return Inertia::render('Admin/Ownership/Index', [
             'recentSnapshots' => DB::table('ownership_snapshots')
                                     ->orderBy('period_date', 'desc')
-                                    ->take(5)
-                                    ->get()
+                                    ->take(10)
+                                    ->get(),
+            'issuers' => $issuers,
+            'manualInputs' => $manualInputs,
         ]);
     }
 
@@ -55,7 +61,7 @@ class OwnershipController extends Controller
             
         } catch (\Exception $e) {
             Log::error("Error uploading ownership files: " . $e->getMessage());
-            return back()->withErrors(['message' => 'Terjadi kesalahan saat mengunggah file.']);
+            return back()->withErrors(['message' => 'Terjadi kesalahan saat mengunggah file: ' . $e->getMessage()]);
         }
     }
 
@@ -89,6 +95,108 @@ class OwnershipController extends Controller
         }
     }
 
+    public function storeManualInput(Request $request)
+    {
+        $request->validate([
+            'ticker' => 'required|string|max:20',
+            'ubo' => 'nullable|string|max:255',
+            'ubo_pct' => 'nullable|numeric|min:0|max:100',
+            'group_override' => 'nullable|string|max:255',
+            'ubo_source' => 'nullable|string',
+            'note' => 'nullable|string',
+            'ubo_image' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:10240',
+            'pdf_file' => 'nullable|file|mimes:pdf|max:20480',
+        ]);
+
+        $ticker = strtoupper(trim($request->ticker));
+        $input = OwnershipManualInput::firstOrNew(['ticker' => $ticker]);
+
+        $input->ubo = $request->ubo;
+        $input->ubo_pct = $request->ubo_pct;
+        $input->group_override = $request->group_override;
+        $input->ubo_source = $request->ubo_source;
+        $input->note = $request->note;
+
+        if ($request->hasFile('ubo_image')) {
+            if ($input->ubo_image_path) {
+                Storage::disk('public')->delete($input->ubo_image_path);
+            }
+            $input->ubo_image_path = $request->file('ubo_image')->store('ownership_manual_inputs', 'public');
+        }
+
+        if ($request->hasFile('pdf_file')) {
+            if ($input->pdf_path) {
+                Storage::disk('public')->delete($input->pdf_path);
+            }
+            $input->pdf_path = $request->file('pdf_file')->store('ownership_manual_inputs/pdf', 'public');
+            $input->pdf_name = $request->file('pdf_file')->getClientOriginalName();
+        }
+
+        $input->save();
+
+        return back()->with('success', "Manual input override untuk {$ticker} berhasil disimpan.");
+    }
+
+    public function deleteManualInput($id)
+    {
+        $input = OwnershipManualInput::find($id);
+        if (!$input) {
+            return back()->withErrors(['message' => 'Data manual input tidak ditemukan.']);
+        }
+
+        if ($input->ubo_image_path) {
+            Storage::disk('public')->delete($input->ubo_image_path);
+        }
+        if ($input->shareholder_image_path) {
+            Storage::disk('public')->delete($input->shareholder_image_path);
+        }
+        if ($input->pdf_path) {
+            Storage::disk('public')->delete($input->pdf_path);
+        }
+
+        $input->delete();
+
+        return back()->with('success', 'Data manual override berhasil dihapus.');
+    }
+
+    public function importManualInputs(Request $request)
+    {
+        $request->validate([
+            'json_file' => 'required|file|mimes:json,txt|max:5120',
+        ]);
+
+        try {
+            $content = file_get_contents($request->file('json_file')->getRealPath());
+            $data = json_decode($content, true);
+
+            if (!is_array($data)) {
+                return back()->withErrors(['message' => 'Format file JSON tidak valid.']);
+            }
+
+            $count = 0;
+            foreach ($data as $key => $item) {
+                $ticker = is_string($key) && str_starts_with($key, 'E:') ? substr($key, 2) : ($item['ticker'] ?? $key);
+                if (!$ticker) continue;
+
+                $ticker = strtoupper(trim($ticker));
+                $input = OwnershipManualInput::firstOrNew(['ticker' => $ticker]);
+
+                $input->ubo = $item['ubo'] ?? $input->ubo;
+                $input->ubo_pct = isset($item['uboPct']) ? $item['uboPct'] : (isset($item['ubo_pct']) ? $item['ubo_pct'] : $input->ubo_pct);
+                $input->group_override = $item['group'] ?? ($item['group_override'] ?? $input->group_override);
+                $input->ubo_source = $item['uboSource'] ?? ($item['ubo_source'] ?? $input->ubo_source);
+                $input->note = $item['note'] ?? $input->note;
+                $input->save();
+
+                $count++;
+            }
+
+            return back()->with('success', "Berhasil mengimpor {$count} data override manual.");
+        } catch (\Exception $e) {
+            return back()->withErrors(['message' => 'Gagal mengimpor file JSON: ' . $e->getMessage()]);
+        }
+    }
+
     public function getOwnershipData()
     {
         // Find latest valid snapshot
@@ -97,17 +205,6 @@ class OwnershipController extends Controller
                             ->orderBy('period_date', 'desc')
                             ->orderBy('id', 'desc')
                             ->first();
-
-        // Find previous valid snapshot
-        $prevSnapshot = null;
-        if ($latestSnapshot) {
-            $prevSnapshot = DB::table('ownership_snapshots')
-                                ->whereNotNull('file_path')
-                                ->where('id', '!=', $latestSnapshot->id)
-                                ->orderBy('period_date', 'desc')
-                                ->orderBy('id', 'desc')
-                                ->first();
-        }
 
         if (!$latestSnapshot || !Storage::disk('public')->exists($latestSnapshot->file_path)) {
             return response()->json([
@@ -121,10 +218,34 @@ class OwnershipController extends Controller
                 'institutions' => new \stdClass(),
                 'govHoldings' => [],
                 'investorSummaries' => new \stdClass(),
+                'dbOverrides' => [],
             ]);
         }
 
         $jsonContent = Storage::disk('public')->get($latestSnapshot->file_path);
-        return response($jsonContent, 200, ['Content-Type' => 'application/json']);
+        $data = json_decode($jsonContent, true);
+
+        // Fetch DB Manual Inputs and map to dbOverrides for frontend sync
+        $manualInputs = OwnershipManualInput::all();
+        $dbOverrides = [];
+        foreach ($manualInputs as $mi) {
+            $key = 'E:' . $mi->ticker;
+            $dbOverrides[$key] = [
+                'ticker' => $mi->ticker,
+                'ubo' => $mi->ubo,
+                'uboPct' => $mi->ubo_pct ? floatval($mi->ubo_pct) : null,
+                'group' => $mi->group_override,
+                'uboSource' => $mi->ubo_source,
+                'note' => $mi->note,
+                'chartImage' => $mi->ubo_image_path ? Storage::url($mi->ubo_image_path) : null,
+                'pdfFile' => $mi->pdf_path ? Storage::url($mi->pdf_path) : null,
+                'pdfName' => $mi->pdf_name,
+                'updatedAt' => $mi->updated_at ? $mi->updated_at->toISOString() : null,
+            ];
+        }
+
+        $data['dbOverrides'] = $dbOverrides;
+
+        return response()->json($data, 200, ['Content-Type' => 'application/json']);
     }
 }

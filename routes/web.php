@@ -186,6 +186,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/desk-brief/ownership/data', [\App\Http\Controllers\Admin\OwnershipController::class, 'getOwnershipData'])->name('desk-brief.ownership.data');
         Route::post('/desk-brief/ownership/upload', [\App\Http\Controllers\Admin\OwnershipController::class, 'upload'])->name('desk-brief.ownership.upload');
         Route::delete('/desk-brief/ownership/{id}', [\App\Http\Controllers\Admin\OwnershipController::class, 'destroy'])->name('desk-brief.ownership.destroy');
+        Route::post('/desk-brief/ownership/manual', [\App\Http\Controllers\Admin\OwnershipController::class, 'storeManualInput'])->name('desk-brief.ownership.manual.store');
+        Route::delete('/desk-brief/ownership/manual/{id}', [\App\Http\Controllers\Admin\OwnershipController::class, 'deleteManualInput'])->name('desk-brief.ownership.manual.destroy');
+        Route::post('/desk-brief/ownership/manual/import', [\App\Http\Controllers\Admin\OwnershipController::class, 'importManualInputs'])->name('desk-brief.ownership.manual.import');
 
         // Master Stock (Emiten)
         Route::get('/master-stock', [\App\Http\Controllers\Admin\MasterStockController::class, 'index'])->name('master-stock.index');

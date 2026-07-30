@@ -3,6 +3,43 @@ import json
 import sys
 import math
 import re
+import os
+
+def parse_ownership_mapping_excel(file_path):
+    import openpyxl
+    if not file_path or not os.path.exists(file_path):
+        return {}
+    try:
+        wb = openpyxl.load_workbook(file_path, read_only=True, data_only=True)
+        sheet = wb['Financial Data and Ratio'] if 'Financial Data and Ratio' in wb.sheetnames else wb.active
+        mapping = {}
+        for row in sheet.iter_rows(values_only=True):
+            if not row or len(row) < 7:
+                continue
+            code = str(row[5]).strip().upper() if row[5] else ""
+            if not code or code == 'CODE' or len(code) > 6:
+                continue
+            ubo = str(row[8]).strip() if len(row) > 8 and row[8] else ""
+            pdf_link = str(row[9]).strip() if len(row) > 9 and row[9] else ""
+            pengendali = str(row[10]).strip() if len(row) > 10 and row[10] else ""
+            alamat = str(row[11]).strip() if len(row) > 11 and row[11] else ""
+            indikasi_proxy = str(row[12]).strip() if len(row) > 12 and row[12] else ""
+            status = str(row[13]).strip() if len(row) > 13 and row[13] else ""
+            
+            mapping[code] = {
+                "ubo": ubo,
+                "pdf_link": pdf_link,
+                "pengendali": pengendali,
+                "alamat": alamat,
+                "indikasi_proxy": indikasi_proxy,
+                "status": status
+            }
+        wb.close()
+        return mapping
+    except Exception as e:
+        sys.stderr.write(f"Warning: Failed to parse mapping excel: {e}\n")
+        return {}
+
 
 def title_case(s):
     if not isinstance(s, str) or pd.isna(s): return ""
@@ -324,6 +361,9 @@ def main():
     brokers_path = sys.argv[5]
     master_stocks_path = sys.argv[6]
 
+    mapping_path = sys.argv[7] if len(sys.argv) > 7 else "docs/PRD/ownership/Ownership_Mapping-3.xlsx"
+    mapping_data = parse_ownership_mapping_excel(mapping_path)
+
     try:
         daily_res = parse_ksei_workbook(daily_path)
         type_res = parse_monthly_workbook(type_path)
@@ -340,6 +380,7 @@ def main():
     except Exception as e:
         print(json.dumps({"status": "error", "message": f"Failed to parse files: {str(e)}"}))
         sys.exit(1)
+
 
     # Convert to the DATA format required by Avenir Ownership Graph
     # -----------------------------------------------------------
@@ -445,6 +486,8 @@ def main():
             control_label = 'Terkonsentrasi sedang'
         else:
             control_label = 'Tersebar'
+        ticker = ek.replace('E:', '')
+        m_info = mapping_data.get(ticker, {})
         audits[ek] = {
             'hhi': hhi,
             'residual': round(residual, 2),
@@ -452,8 +495,20 @@ def main():
             'totalMapped': round(total_pct, 2),
             'nOwners': n_owners,
             'hasGov': has_gov,
-            'controlLabel': control_label
+            'controlLabel': control_label,
+            'ubo': m_info.get('ubo', ''),
+            'controller': {
+                'name': m_info.get('ubo') or m_info.get('pengendali') or (elist[0]['investor'] if elist else '-'),
+                'pct': elist[0]['pct'] if elist else 0,
+                'type': 'UBO Mapping' if m_info.get('ubo') else ('Pemerintah' if has_gov else 'Holding/Investor')
+            } if (m_info.get('ubo') or m_info.get('pengendali') or elist) else None,
+            'pdfLink': m_info.get('pdf_link', ''),
+            'pengendaliLangsung': m_info.get('pengendali', ''),
+            'alamatPengendali': m_info.get('alamat', ''),
+            'indikasiProxy': m_info.get('indikasi_proxy', ''),
+            'statusEkstraksi': m_info.get('status', '')
         }
+
 
     # -----------------------------------------------------------
     # Build govHoldings (list of edges oleh entitas pemerintah)

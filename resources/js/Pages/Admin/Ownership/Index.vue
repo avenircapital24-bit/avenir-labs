@@ -1,17 +1,38 @@
 <script setup>
+import { ref, computed } from 'vue';
 import { Head, useForm, router } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import InputError from '@/Components/InputError.vue';
-import { Upload, Trash2 } from '@lucide/vue';
+import { 
+    Upload, 
+    Trash2, 
+    Edit, 
+    FileText, 
+    Image as ImageIcon, 
+    Download, 
+    Plus, 
+    RefreshCw, 
+    Database, 
+    Layers, 
+    ShieldAlert, 
+    CheckCircle2, 
+    X 
+} from '@lucide/vue';
 import Swal from 'sweetalert2';
-import { ref } from 'vue';
 
 const props = defineProps({
-    recentSnapshots: Array,
+    recentSnapshots: { type: Array, default: () => [] },
+    issuers: { type: Array, default: () => [] },
+    manualInputs: { type: Array, default: () => [] },
 });
 
-const form = useForm({
-    date_current: new Date().toISOString().substr(0, 10),
+const activeTab = ref('excel'); // 'excel' | 'manual' | 'backup'
+const searchIssuer = ref('');
+const filterGroup = ref('');
+
+// Excel Upload Form
+const formExcel = useForm({
+    date_current: new Date().toISOString().substring(0, 10),
     file_daily_5pct: null,
     file_monthly_type: null,
     file_monthly_classification: null,
@@ -30,29 +51,29 @@ const handleDrop = (e, field) => {
     isDragging1Pct.value = false;
     
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-        form[field] = e.dataTransfer.files[0];
+        formExcel[field] = e.dataTransfer.files[0];
     }
 };
 
 const handleFileSelect = (e, field) => {
     if (e.target.files && e.target.files[0]) {
-        form[field] = e.target.files[0];
+        formExcel[field] = e.target.files[0];
     }
 };
 
-const submit = () => {
-    if (!form.file_daily_5pct && !form.file_monthly_1pct && !form.file_monthly_classification && !form.file_monthly_type) {
+const submitExcel = () => {
+    if (!formExcel.file_daily_5pct && !formExcel.file_monthly_1pct && !formExcel.file_monthly_classification && !formExcel.file_monthly_type) {
         Swal.fire({
             icon: 'error',
             title: 'File Kosong',
             text: 'Silakan unggah minimal satu file Excel.',
-            background: '#0b1210',
+            background: '#121614',
             color: '#fff',
             confirmButtonColor: '#dc2626'
         });
         return;
     }
-    form.post(route('admin.desk-brief.ownership.upload'), {
+    formExcel.post(route('admin.desk-brief.ownership.upload'), {
         preserveScroll: true,
         onSuccess: (page) => {
             if (page.props.flash && page.props.flash.success) {
@@ -60,19 +81,19 @@ const submit = () => {
                     icon: 'success',
                     title: 'Berhasil!',
                     text: page.props.flash.success,
-                    background: '#0b1210',
+                    background: '#121614',
                     color: '#fff',
-                    confirmButtonColor: '#1ea95b'
+                    confirmButtonColor: '#10b981'
                 });
             }
-            form.reset('file_daily_5pct', 'file_monthly_type', 'file_monthly_classification', 'file_monthly_1pct');
+            formExcel.reset('file_daily_5pct', 'file_monthly_type', 'file_monthly_classification', 'file_monthly_1pct');
         },
         onError: (errors) => {
             Swal.fire({
                 icon: 'error',
                 title: 'Upload Gagal!',
                 text: errors.message || 'Pastikan semua kolom terisi dengan benar.',
-                background: '#0b1210',
+                background: '#121614',
                 color: '#fff',
                 confirmButtonColor: '#dc2626'
             });
@@ -90,7 +111,7 @@ const deleteSnapshot = (id) => {
         cancelButtonColor: '#2c3c34',
         confirmButtonText: 'Ya, Hapus!',
         cancelButtonText: 'Batal',
-        background: '#0b1210',
+        background: '#121614',
         color: '#fff',
     }).then((result) => {
         if (result.isConfirmed) {
@@ -100,6 +121,184 @@ const deleteSnapshot = (id) => {
         }
     });
 };
+
+// Manual Input Override Form
+const editingId = ref(null);
+const formManual = useForm({
+    ticker: '',
+    ubo: '',
+    ubo_pct: '',
+    group_override: '',
+    ubo_source: '',
+    note: '',
+    ubo_image: null,
+    pdf_file: null,
+});
+
+const presetGroups = [
+    'Bakrie Group',
+    'Salim Group',
+    'Djarum Group',
+    'Barito Pacific / Prajogo Pangestu',
+    'Sinar Mas',
+    'Astra International / Jardine',
+    'Adaro Group / Boy Thohir',
+    'Medea / Garibaldi Thohir',
+    'MIND ID / BUMN',
+    'Saratoga / Sandiaga-Seryatmadja',
+    'Lippo Group',
+    'CT Corp',
+    'Panin Group',
+    'Emtek Group',
+    'MNC Group',
+    'TOWR / Protelindo / Iforte',
+];
+
+const filteredIssuers = computed(() => {
+    if (!searchIssuer.value) return props.issuers.slice(0, 50);
+    const q = searchIssuer.value.toUpperCase();
+    return props.issuers.filter(i => i.code.includes(q) || (i.name && i.name.toUpperCase().includes(q))).slice(0, 50);
+});
+
+const editManual = (item) => {
+    editingId.value = item.id;
+    formManual.ticker = item.ticker;
+    formManual.ubo = item.ubo || '';
+    formManual.ubo_pct = item.ubo_pct != null ? item.ubo_pct : '';
+    formManual.group_override = item.group_override || '';
+    formManual.ubo_source = item.ubo_source || '';
+    formManual.note = item.note || '';
+    formManual.ubo_image = null;
+    formManual.pdf_file = null;
+    activeTab.value = 'manual';
+    window.scrollTo({ top: 300, behavior: 'smooth' });
+};
+
+const resetManualForm = () => {
+    editingId.value = null;
+    formManual.reset();
+};
+
+const submitManual = () => {
+    if (!formManual.ticker) {
+        Swal.fire({
+            icon: 'error',
+            title: 'Ticker Wajib Isi',
+            text: 'Silakan pilih atau masukkan ticker emiten.',
+            background: '#121614', color: '#fff', confirmButtonColor: '#dc2626'
+        });
+        return;
+    }
+    formManual.post(route('admin.desk-brief.ownership.manual.store'), {
+        preserveScroll: true,
+        onSuccess: () => {
+            Swal.fire({
+                icon: 'success',
+                title: 'Tersimpan!',
+                text: `Data manual override untuk ${formManual.ticker} berhasil disimpan.`,
+                background: '#121614', color: '#fff', confirmButtonColor: '#10b981'
+            });
+            resetManualForm();
+        },
+        onError: (errors) => {
+            Swal.fire({
+                icon: 'error',
+                title: 'Gagal Menyimpan',
+                text: errors.message || 'Terjadi kesalahan saat menyimpan data.',
+                background: '#121614', color: '#fff', confirmButtonColor: '#dc2626'
+            });
+        }
+    });
+};
+
+const deleteManual = (id, ticker) => {
+    Swal.fire({
+        title: `Hapus Override ${ticker}?`,
+        text: 'Data manual override ini akan dihapus dari sistem.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#dc2626',
+        cancelButtonColor: '#374151',
+        confirmButtonText: 'Ya, Hapus',
+        cancelButtonText: 'Batal',
+        background: '#121614',
+        color: '#fff',
+    }).then((result) => {
+        if (result.isConfirmed) {
+            router.delete(route('admin.desk-brief.ownership.manual.destroy', id), {
+                preserveScroll: true,
+                onSuccess: () => {
+                    if (editingId.value === id) resetManualForm();
+                }
+            });
+        }
+    });
+};
+
+// JSON Import / Export
+const formJsonImport = useForm({
+    json_file: null,
+});
+
+const handleJsonImport = (e) => {
+    if (e.target.files && e.target.files[0]) {
+        formJsonImport.json_file = e.target.files[0];
+        formJsonImport.post(route('admin.desk-brief.ownership.manual.import'), {
+            preserveScroll: true,
+            onSuccess: () => {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Import Berhasil!',
+                    text: 'Data manual override berhasil diimpor.',
+                    background: '#121614', color: '#fff', confirmButtonColor: '#10b981'
+                });
+                formJsonImport.reset();
+            },
+            onError: (err) => {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Import Gagal',
+                    text: err.message || 'File JSON tidak valid.',
+                    background: '#121614', color: '#fff', confirmButtonColor: '#dc2626'
+                });
+            }
+        });
+    }
+};
+
+const exportJsonManual = () => {
+    const exportData = {};
+    props.manualInputs.forEach(item => {
+        const key = 'E:' + item.ticker;
+        exportData[key] = {
+            ticker: item.ticker,
+            ubo: item.ubo,
+            uboPct: item.ubo_pct ? parseFloat(item.ubo_pct) : null,
+            group: item.group_override,
+            uboSource: item.ubo_source,
+            note: item.note,
+            chartImage: item.ubo_image_path ? '/storage/' + item.ubo_image_path : null,
+            pdfFile: item.pdf_path ? '/storage/' + item.pdf_path : null,
+            pdfName: item.pdf_name,
+            updatedAt: item.updated_at
+        };
+    });
+
+    const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `avenir_manual_overrides_${new Date().toISOString().substring(0, 10)}.json`;
+    a.click();
+};
+
+const loadBumiExample = () => {
+    formManual.ticker = 'BUMI';
+    formManual.ubo = 'Nirwan D. Bakrie dan Anthony Salim (pemilik manfaat akhir resmi)';
+    formManual.ubo_pct = '45.78';
+    formManual.group_override = 'Bakrie Group';
+    formManual.ubo_source = 'Laporan Tahunan Bumi Resources 2025 — Informasi Pemilik Manfaat Akhir';
+    formManual.note = 'Struktur resmi dari bagan laporan tahunan: AS (Anthony Salim) → Mach Energy (Singapore) Pte Ltd → Mach Energy (HK) Ltd. NDB (Nirwan D. Bakrie) → PT Bakrie Capital Indonesia → Mach Energy (HK) Ltd.';
+};
 </script>
 
 <template>
@@ -108,230 +307,372 @@ const deleteSnapshot = (id) => {
     <AdminLayout>
         <template #header>
             <div class="flex justify-between items-center">
-                <h2 class="font-semibold text-xl text-white leading-tight" style="color: #6dff9d">
-                    Ownership Intelligence (Admin)
-                </h2>
+                <div>
+                    <h2 class="font-semibold text-xl text-white leading-tight flex items-center gap-2">
+                        <Layers class="w-6 h-6 text-emerald-400" />
+                        Ownership Intelligence Admin
+                    </h2>
+                    <p class="text-xs text-gray-400 mt-1">Kelola data kepemilikan KSEI, snapshot harian/bulanan, dan override UBO/grup manual</p>
+                </div>
             </div>
         </template>
 
-        <div class="admin-theme max-w-5xl mx-auto py-6">
+        <div class="max-w-7xl mx-auto py-6 space-y-6">
             
-            <div class="readCard intel">
-                <h4>Kenapa perlu input manual?</h4>
-                <p>Data KSEI hanya mencatat pemegang saham langsung emiten tercatat. Rantai kepemilikan di balik entitas <b>offshore atau holdco privat yang tidak listed</b> (mis. Mach Energy pemegang BUMI) tidak tersedia di CSV — informasi itu ada di prospektus, laporan tahunan, RUPS, atau investigasi pihak ketiga.</p>
-                <p style="margin-top:8px"><b>Dua jenis input:</b> (1) <b>Data harian KSEI ≥5%</b> — unggah file Excel tiap hari untuk memantau pergerakan pemegang saham per emiten; (2) <b>Override UBO/grup manual</b> — untuk melengkapi pengendali akhir yang tak terbaca dari Excel.</p>
-                <div class="flex gap-2 mt-4">
-                    <a href="#" class="btn">Lihat/Edit Manual UBO</a>
+            <!-- Banner Penjelasan -->
+            <div class="bg-[#18201c] border border-emerald-800/40 rounded-xl p-5 shadow-lg relative overflow-hidden">
+                <div class="absolute top-0 right-0 p-8 opacity-10 pointer-events-none">
+                    <Database class="w-32 h-32 text-emerald-400" />
+                </div>
+                <h4 class="text-base font-bold text-white mb-2 flex items-center gap-2">
+                    <ShieldAlert class="w-5 h-5 text-emerald-400" />
+                    Kenapa perlu input manual?
+                </h4>
+                <p class="text-xs text-gray-300 leading-relaxed max-w-4xl">
+                    Data KSEI hanya mencatat pemegang saham langsung emiten tercatat. Rantai kepemilikan di balik entitas <b>offshore atau holdco privat yang tidak listed</b> (mis. Mach Energy pemegang BUMI) tidak tersedia di CSV — informasi itu ada di prospektus, laporan tahunan, RUPS, atau investigasi pihak ketiga.
+                </p>
+                <div class="mt-3 text-xs text-gray-400 flex flex-wrap gap-4">
+                    <span><b>(1) Data Harian & Bulanan KSEI:</b> Mengunggah file Excel KSEI untuk memantau pergerakan saham & komposisi.</span>
+                    <span><b>(2) Override UBO & Grup:</b> Melengkapi pengendali akhir & struktur grup yang tidak terbaca dari Excel.</span>
                 </div>
             </div>
-            
-            <form @submit.prevent="submit">
-                <div class="adminForm">
-                    <div class="flex justify-between items-start">
-                        <div>
-                            <h3>Data Pergerakan Harian (KSEI ≥5%)</h3>
-                            <p class="adminHint">Unggah file Excel "Kepemilikan Efek ≥5%" (Balance_SID) dari KSEI setiap hari. Sistem membaca perbandingan dua tanggal & kolom perubahan.</p>
+
+            <!-- Tab Switcher Panel -->
+            <div class="flex border-b border-gray-800 space-x-4">
+                <button @click="activeTab = 'excel'" 
+                        :class="[activeTab === 'excel' ? 'border-emerald-500 text-emerald-400 font-bold' : 'border-transparent text-gray-400 hover:text-gray-200']"
+                        class="py-3 px-4 text-sm border-b-2 transition-colors flex items-center gap-2">
+                    <Upload class="w-4 h-4" />
+                    Unggah Data Excel KSEI
+                </button>
+
+                <button @click="activeTab = 'manual'" 
+                        :class="[activeTab === 'manual' ? 'border-emerald-500 text-emerald-400 font-bold' : 'border-transparent text-gray-400 hover:text-gray-200']"
+                        class="py-3 px-4 text-sm border-b-2 transition-colors flex items-center gap-2">
+                    <Edit class="w-4 h-4" />
+                    Input Data Manual UBO & Grup ({{ props.manualInputs.length }})
+                </button>
+
+                <button @click="activeTab = 'backup'" 
+                        :class="[activeTab === 'backup' ? 'border-emerald-500 text-emerald-400 font-bold' : 'border-transparent text-gray-400 hover:text-gray-200']"
+                        class="py-3 px-4 text-sm border-b-2 transition-colors flex items-center gap-2">
+                    <Download class="w-4 h-4" />
+                    Backup & Migration JSON
+                </button>
+            </div>
+
+            <!-- TAB 1: EXCEL KSEI UPLOAD -->
+            <div v-show="activeTab === 'excel'" class="space-y-6">
+                <form @submit.prevent="submitExcel">
+                    <!-- Daily 5% Card -->
+                    <div class="bg-[#1A1A1A] rounded-xl border border-gray-800 p-6 shadow-md mb-6">
+                        <div class="flex justify-between items-start mb-4">
+                            <div>
+                                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                                    <FileText class="w-5 h-5 text-emerald-400" />
+                                    Data Pergerakan Harian (KSEI ≥5%)
+                                </h3>
+                                <p class="text-xs text-gray-400 mt-1">Unggah file Excel "Kepemilikan Efek ≥5%" (Balance_SID) dari KSEI setiap hari. Sistem membaca perbandingan dua tanggal & kolom perubahan.</p>
+                            </div>
+                            <div>
+                                <label class="text-xs text-gray-400 block mb-1">Tanggal Snapshot</label>
+                                <input type="date" v-model="formExcel.date_current" class="bg-[#111] border border-gray-700 rounded-lg text-white px-3 py-1.5 text-xs focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
+                            </div>
                         </div>
-                        <div>
-                            <input type="date" v-model="form.date_current" class="bg-[#0a100f] border border-[#26352f] rounded-lg text-white px-3 py-1.5 text-sm focus:border-[#42e579] focus:ring-1 focus:ring-[#42e579]" title="Tanggal Snapshot">
+
+                        <label for="dailyFile" 
+                               class="border-2 border-dashed border-gray-700 rounded-xl p-6 text-center block cursor-pointer transition-colors bg-[#141414] hover:bg-[#1f2923] hover:border-emerald-500"
+                               :class="{ 'border-emerald-500 bg-emerald-950/20': isDraggingDaily }"
+                               @dragover.prevent="isDraggingDaily = true"
+                               @dragleave.prevent="isDraggingDaily = false"
+                               @drop.prevent="handleDrop($event, 'file_daily_5pct')">
+                            <div class="text-3xl text-gray-500 mb-2">▤</div>
+                            <div class="text-xs text-gray-300">
+                                <span v-if="formExcel.file_daily_5pct" class="text-emerald-400 font-bold text-sm block">{{ formExcel.file_daily_5pct.name }}</span>
+                                <span v-else><b>Klik untuk upload</b> atau tarik file Excel KSEI Harian ke sini (.xlsx)</span>
+                            </div>
+                            <input type="file" id="dailyFile" @change="handleFileSelect($event, 'file_daily_5pct')" accept=".xlsx,.xls" class="hidden" />
+                        </label>
+                    </div>
+
+                    <!-- Monthly Files Card -->
+                    <div class="bg-[#1A1A1A] rounded-xl border border-gray-800 p-6 shadow-md mb-6">
+                        <h3 class="text-base font-bold text-white mb-1 flex items-center gap-2">
+                            <Database class="w-5 h-5 text-emerald-400" />
+                            Data Bulanan KSEI
+                        </h3>
+                        <p class="text-xs text-gray-400 mb-4">Unggah 3 jenis file Excel bulanan dari KSEI (Komposisi 1%, Klasifikasi, Tipe Domestik/Asing) untuk melengkapi visualisasi analisis global.</p>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <label for="monthly1Pct" 
+                                   class="border border-gray-700 border-dashed rounded-lg p-4 text-center block cursor-pointer bg-[#141414] hover:border-emerald-500 hover:bg-[#1f2923] transition-colors"
+                                   :class="{ 'border-emerald-500 bg-emerald-950/20': isDragging1Pct }"
+                                   @dragover.prevent="isDragging1Pct = true"
+                                   @dragleave.prevent="isDragging1Pct = false"
+                                   @drop.prevent="handleDrop($event, 'file_monthly_1pct')">
+                                <div class="text-xl text-gray-400 mb-1">▦</div>
+                                <div class="text-xs text-gray-300">
+                                    <span v-if="formExcel.file_monthly_1pct" class="text-emerald-400 font-bold truncate block" :title="formExcel.file_monthly_1pct.name">{{ formExcel.file_monthly_1pct.name }}</span>
+                                    <span v-else><b>Satu Persen</b> (.xlsx)</span>
+                                </div>
+                                <input type="file" id="monthly1Pct" @change="handleFileSelect($event, 'file_monthly_1pct')" accept=".xlsx,.xls" class="hidden" />
+                            </label>
+
+                            <label for="monthlyClass" 
+                                   class="border border-gray-700 border-dashed rounded-lg p-4 text-center block cursor-pointer bg-[#141414] hover:border-emerald-500 hover:bg-[#1f2923] transition-colors"
+                                   :class="{ 'border-emerald-500 bg-emerald-950/20': isDraggingClass }"
+                                   @dragover.prevent="isDraggingClass = true"
+                                   @dragleave.prevent="isDraggingClass = false"
+                                   @drop.prevent="handleDrop($event, 'file_monthly_classification')">
+                                <div class="text-xl text-gray-400 mb-1">▦</div>
+                                <div class="text-xs text-gray-300">
+                                    <span v-if="formExcel.file_monthly_classification" class="text-emerald-400 font-bold truncate block" :title="formExcel.file_monthly_classification.name">{{ formExcel.file_monthly_classification.name }}</span>
+                                    <span v-else><b>Klasifikasi Investor</b> (.xlsx)</span>
+                                </div>
+                                <input type="file" id="monthlyClass" @change="handleFileSelect($event, 'file_monthly_classification')" accept=".xlsx,.xls" class="hidden" />
+                            </label>
+
+                            <label for="monthlyType" 
+                                   class="border border-gray-700 border-dashed rounded-lg p-4 text-center block cursor-pointer bg-[#141414] hover:border-emerald-500 hover:bg-[#1f2923] transition-colors"
+                                   :class="{ 'border-emerald-500 bg-emerald-950/20': isDraggingType }"
+                                   @dragover.prevent="isDraggingType = true"
+                                   @dragleave.prevent="isDraggingType = false"
+                                   @drop.prevent="handleDrop($event, 'file_monthly_type')">
+                                <div class="text-xl text-gray-400 mb-1">▦</div>
+                                <div class="text-xs text-gray-300">
+                                    <span v-if="formExcel.file_monthly_type" class="text-emerald-400 font-bold truncate block" :title="formExcel.file_monthly_type.name">{{ formExcel.file_monthly_type.name }}</span>
+                                    <span v-else><b>Tipe Domestik vs Asing</b> (.xlsx)</span>
+                                </div>
+                                <input type="file" id="monthlyType" @change="handleFileSelect($event, 'file_monthly_type')" accept=".xlsx,.xls" class="hidden" />
+                            </label>
+                        </div>
+
+                        <div class="flex justify-end mt-6 pt-4 border-t border-gray-800">
+                            <button type="submit" :disabled="formExcel.processing" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-2.5 px-6 rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50">
+                                <Upload v-if="!formExcel.processing" class="w-4 h-4" />
+                                <span v-else class="w-4 h-4 rounded-full border-2 border-white/20 border-t-white animate-spin"></span>
+                                {{ formExcel.processing ? 'Memproses di Background...' : 'Proses Semua File Excel' }}
+                            </button>
                         </div>
                     </div>
-                    
-                    <label for="dailyFile" 
-                           class="admUpload block" 
-                           :class="{ drag: isDraggingDaily }"
-                           @dragover.prevent="isDraggingDaily = true"
-                           @dragleave.prevent="isDraggingDaily = false"
-                           @drop.prevent="handleDrop($event, 'file_daily_5pct')">
-                        <div class="ic">▤</div>
-                        <div class="tx">
-                            <span v-if="form.file_daily_5pct" class="text-[#6dff9d] font-bold">{{ form.file_daily_5pct.name }}</span>
-                            <span v-else><b>Klik untuk upload</b> atau tarik file Excel KSEI Harian ke sini — .xlsx</span>
-                        </div>
-                        <input type="file" id="dailyFile" @change="handleFileSelect($event, 'file_daily_5pct')" accept=".xlsx,.xls" class="hidden" />
-                    </label>
+                </form>
 
-                    <!-- Snapshot List -->
-                    <div class="mt-8 pt-4 border-t border-[#26352f]">
-                        <div class="text-xs font-bold text-[#6b7d74] mb-2 uppercase tracking-wider">Snapshot Tersimpan ({{ recentSnapshots.length }})</div>
-                        <div class="snapRow" v-for="snap in recentSnapshots" :key="snap.id">
+                <!-- Snapshot History Table -->
+                <div class="bg-[#1A1A1A] rounded-xl border border-gray-800 overflow-hidden shadow-md">
+                    <div class="p-4 bg-[#222] border-b border-gray-800 flex justify-between items-center">
+                        <h4 class="text-sm font-bold text-white uppercase tracking-wider">Snapshot Tersimpan ({{ props.recentSnapshots.length }})</h4>
+                    </div>
+                    <div class="divide-y divide-gray-800">
+                        <div v-for="snap in props.recentSnapshots" :key="snap.id" class="p-4 flex items-center justify-between hover:bg-white/5 transition-colors">
                             <div>
-                                <div class="snapTitle">{{ snap.period_date }} <span class="badge">KSEI ≥5%</span></div>
-                                <div class="snapSub">Diunggah: {{ new Date(snap.created_at).toLocaleString('id-ID') }}</div>
+                                <div class="text-sm font-bold text-white flex items-center gap-2">
+                                    {{ snap.period_date }}
+                                    <span class="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded font-mono">KSEI ≥5%</span>
+                                </div>
+                                <div class="text-xs text-gray-500 mt-0.5">Diunggah: {{ new Date(snap.created_at).toLocaleString('id-ID') }}</div>
                             </div>
-                            <div>
-                                <button type="button" @click="deleteSnapshot(snap.id)" class="miniBtn">Hapus</button>
-                            </div>
+                            <button @click="deleteSnapshot(snap.id)" class="text-xs text-gray-400 hover:text-red-400 border border-gray-700 hover:border-red-500 px-3 py-1.5 rounded-md transition-colors flex items-center gap-1">
+                                <Trash2 class="w-3.5 h-3.5" />
+                                Hapus
+                            </button>
                         </div>
-                        <div v-if="!recentSnapshots.length" class="text-sm text-[#6b7d74] py-4 italic">
+                        <div v-if="!props.recentSnapshots.length" class="p-8 text-center text-xs text-gray-500 italic">
                             Belum ada snapshot tersimpan.
                         </div>
                     </div>
                 </div>
+            </div>
 
-                <div class="adminForm">
-                    <h3>Data Bulanan KSEI</h3>
-                    <p class="adminHint">Unggah 3 jenis file Excel bulanan dari KSEI (Komposisi 1%, Klasifikasi, Tipe Domestik/Asing) secara bersamaan untuk melengkapi data bulanan.</p>
-                    
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
-                        <label for="monthly1Pct" 
-                               class="admUpload block !p-4" 
-                               :class="{ drag: isDragging1Pct }"
-                               @dragover.prevent="isDragging1Pct = true"
-                               @dragleave.prevent="isDragging1Pct = false"
-                               @drop.prevent="handleDrop($event, 'file_monthly_1pct')">
-                            <div class="ic text-xl mb-1">▦</div>
-                            <div class="tx text-[11px]">
-                                <span v-if="form.file_monthly_1pct" class="text-[#6dff9d] font-bold block truncate" :title="form.file_monthly_1pct.name">{{ form.file_monthly_1pct.name }}</span>
-                                <span v-else><b>Satu Persen</b> (.xlsx)</span>
-                            </div>
-                            <input type="file" id="monthly1Pct" @change="handleFileSelect($event, 'file_monthly_1pct')" accept=".xlsx,.xls" class="hidden" />
-                        </label>
-                        
-                        <label for="monthlyClass" 
-                               class="admUpload block !p-4" 
-                               :class="{ drag: isDraggingClass }"
-                               @dragover.prevent="isDraggingClass = true"
-                               @dragleave.prevent="isDraggingClass = false"
-                               @drop.prevent="handleDrop($event, 'file_monthly_classification')">
-                            <div class="ic text-xl mb-1">▦</div>
-                            <div class="tx text-[11px]">
-                                <span v-if="form.file_monthly_classification" class="text-[#6dff9d] font-bold block truncate" :title="form.file_monthly_classification.name">{{ form.file_monthly_classification.name }}</span>
-                                <span v-else><b>Klasifikasi</b> (.xlsx)</span>
-                            </div>
-                            <input type="file" id="monthlyClass" @change="handleFileSelect($event, 'file_monthly_classification')" accept=".xlsx,.xls" class="hidden" />
-                        </label>
-                        
-                        <label for="monthlyType" 
-                               class="admUpload block !p-4" 
-                               :class="{ drag: isDraggingType }"
-                               @dragover.prevent="isDraggingType = true"
-                               @dragleave.prevent="isDraggingType = false"
-                               @drop.prevent="handleDrop($event, 'file_monthly_type')">
-                            <div class="ic text-xl mb-1">▦</div>
-                            <div class="tx text-[11px]">
-                                <span v-if="form.file_monthly_type" class="text-[#6dff9d] font-bold block truncate" :title="form.file_monthly_type.name">{{ form.file_monthly_type.name }}</span>
-                                <span v-else><b>Tipe Domestik</b> (.xlsx)</span>
-                            </div>
-                            <input type="file" id="monthlyType" @change="handleFileSelect($event, 'file_monthly_type')" accept=".xlsx,.xls" class="hidden" />
-                        </label>
+            <!-- TAB 2: MANUAL INPUT OVERRIDE -->
+            <div v-show="activeTab === 'manual'" class="space-y-6">
+                <!-- Form Input / Edit Override -->
+                <div class="bg-[#1A1A1A] rounded-xl border border-gray-800 p-6 shadow-md">
+                    <div class="flex justify-between items-center mb-4 pb-3 border-b border-gray-800">
+                        <div>
+                            <h3 class="text-base font-bold text-white flex items-center gap-2">
+                                <Edit class="w-5 h-5 text-emerald-400" />
+                                {{ editingId ? 'Edit Manual Override' : 'Form Input Manual Override UBO & Grup' }}
+                            </h3>
+                            <p class="text-xs text-gray-400 mt-1">Lengkapi informasi pengendali akhir (UBO), persentase stake, grup konglomerat, dan bagan/PDF prospektus per emiten.</p>
+                        </div>
+                        <div class="flex gap-2">
+                            <button type="button" @click="loadBumiExample" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-3 py-1.5 rounded-lg border border-gray-700 transition-colors">
+                                Lihat Contoh (BUMI)
+                            </button>
+                            <button v-if="editingId" type="button" @click="resetManualForm" class="text-xs bg-gray-800 hover:bg-gray-700 text-red-400 px-3 py-1.5 rounded-lg border border-gray-700 transition-colors flex items-center gap-1">
+                                <X class="w-3.5 h-3.5" />
+                                Batal Edit
+                            </button>
+                        </div>
                     </div>
-                    
-                    <div class="flex justify-end mt-6 pt-6 border-t border-[#26352f]">
-                        <button type="submit" :disabled="form.processing" class="btn primary flex items-center gap-2">
-                            <Upload v-if="!form.processing" class="w-4 h-4" />
-                            <span v-else class="w-4 h-4 rounded-full border-2 border-white/20 border-t-[#001b0a] animate-spin"></span>
-                            {{ form.processing ? 'Memproses di Background...' : 'Proses Semua File' }}
-                        </button>
+
+                    <form @submit.prevent="submitManual" class="space-y-4">
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <!-- Ticker Selector -->
+                            <div>
+                                <label class="block text-xs font-medium text-gray-300 mb-1">Ticker Emiten <span class="text-red-400">*</span></label>
+                                <div class="relative">
+                                    <input type="text" v-model="formManual.ticker" placeholder="mis. BUMI" class="w-full bg-[#111] border border-gray-700 rounded-lg text-white text-xs px-3 py-2 uppercase focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
+                                </div>
+                                <InputError :message="formManual.errors.ticker" class="mt-1" />
+                            </div>
+
+                            <!-- UBO Name -->
+                            <div>
+                                <label class="block text-xs font-medium text-gray-300 mb-1">Pengendali Akhir / UBO (Nama Entitas)</label>
+                                <input type="text" v-model="formManual.ubo" placeholder="mis. Anthony Salim & Nirwan Bakrie" class="w-full bg-[#111] border border-gray-700 rounded-lg text-white text-xs px-3 py-2 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
+                            </div>
+
+                            <!-- UBO Stake % -->
+                            <div>
+                                <label class="block text-xs font-medium text-gray-300 mb-1">Perkiraan Stake UBO (%)</label>
+                                <input type="number" step="0.01" min="0" max="100" v-model="formManual.ubo_pct" placeholder="mis. 45.78" class="w-full bg-[#111] border border-gray-700 rounded-lg text-white text-xs px-3 py-2 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <!-- Group Override -->
+                            <div>
+                                <label class="block text-xs font-medium text-gray-300 mb-1">Grup Konglomerat (Override)</label>
+                                <select v-model="formManual.group_override" class="w-full bg-[#111] border border-gray-700 rounded-lg text-white text-xs px-3 py-2 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
+                                    <option value="">-- Tidak Diubah / Tidak Bergrup --</option>
+                                    <option v-for="g in presetGroups" :key="g" :value="g">{{ g }}</option>
+                                </select>
+                            </div>
+
+                            <!-- UBO Source -->
+                            <div>
+                                <label class="block text-xs font-medium text-gray-300 mb-1">Sumber Data / Referensi</label>
+                                <input type="text" v-model="formManual.ubo_source" placeholder="mis. Laporan Tahunan 2025, Prospektus RUPS, Keterbukaan Informasi" class="w-full bg-[#111] border border-gray-700 rounded-lg text-white text-xs px-3 py-2 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
+                            </div>
+                        </div>
+
+                        <!-- Notes / Explanation -->
+                        <div>
+                            <label class="block text-xs font-medium text-gray-300 mb-1">Catatan / Penjelasan Rantai Kepemilikan</label>
+                            <textarea v-model="formManual.note" rows="2" placeholder="Jelaskan alur entitas holding offshore atau informasi pendukung lainnya..." class="w-full bg-[#111] border border-gray-700 rounded-lg text-white text-xs px-3 py-2 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"></textarea>
+                        </div>
+
+                        <!-- Upload Image & PDF -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+                            <div>
+                                <label class="block text-xs font-medium text-gray-300 mb-1">Upload Gambar Bagan Struktur (.png, .jpg)</label>
+                                <input type="file" @change="e => formManual.ubo_image = e.target.files[0]" accept="image/*" class="block w-full text-xs text-gray-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-600/20 file:text-emerald-400 hover:file:bg-emerald-600/30">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-medium text-gray-300 mb-1">Upload Lampiran Dokumen PDF Prospektus (.pdf)</label>
+                                <input type="file" @change="e => formManual.pdf_file = e.target.files[0]" accept=".pdf" class="block w-full text-xs text-gray-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-600/20 file:text-emerald-400 hover:file:bg-emerald-600/30">
+                            </div>
+                        </div>
+
+                        <div class="flex justify-end gap-3 pt-4 border-t border-gray-800">
+                            <button type="button" @click="resetManualForm" class="px-4 py-2 text-xs bg-gray-800 text-gray-300 rounded-lg hover:bg-gray-700 transition-colors">
+                                Reset
+                            </button>
+                            <button type="submit" :disabled="formManual.processing" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-2 px-6 rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50">
+                                <Plus class="w-4 h-4" />
+                                {{ editingId ? 'Simpan Perubahan' : 'Simpan Override' }}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Table of Manual Override Entries -->
+                <div class="bg-[#1A1A1A] rounded-xl border border-gray-800 overflow-hidden shadow-md">
+                    <div class="p-4 bg-[#222] border-b border-gray-800 flex justify-between items-center">
+                        <h4 class="text-sm font-bold text-white uppercase tracking-wider">Daftar Manual Override Tersimpan ({{ props.manualInputs.length }})</h4>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs text-left text-gray-300">
+                            <thead class="bg-[#161616] text-gray-400 uppercase font-mono border-b border-gray-800">
+                                <tr>
+                                    <th class="px-4 py-3">Ticker</th>
+                                    <th class="px-4 py-3">Pengendali Akhir / UBO</th>
+                                    <th class="px-4 py-3">Stake (%)</th>
+                                    <th class="px-4 py-3">Grup Konglomerat</th>
+                                    <th class="px-4 py-3">Sumber Data</th>
+                                    <th class="px-4 py-3">Lampiran</th>
+                                    <th class="px-4 py-3 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-800">
+                                <tr v-for="item in props.manualInputs" :key="item.id" class="hover:bg-white/5 transition-colors">
+                                    <td class="px-4 py-3 font-bold text-emerald-400">{{ item.ticker }}</td>
+                                    <td class="px-4 py-3">{{ item.ubo || '—' }}</td>
+                                    <td class="px-4 py-3 font-mono">{{ item.ubo_pct ? item.ubo_pct + '%' : '—' }}</td>
+                                    <td class="px-4 py-3">
+                                        <span v-if="item.group_override" class="bg-gray-800 text-gray-200 px-2 py-0.5 rounded text-[10px]">{{ item.group_override }}</span>
+                                        <span v-else class="text-gray-600">—</span>
+                                    </td>
+                                    <td class="px-4 py-3 text-gray-400 max-w-xs truncate" :title="item.ubo_source">{{ item.ubo_source || '—' }}</td>
+                                    <td class="px-4 py-3">
+                                        <div class="flex items-center gap-2">
+                                            <a v-if="item.ubo_image_path" :href="'/storage/' + item.ubo_image_path" target="_blank" class="text-emerald-400 hover:underline flex items-center gap-1">
+                                                <ImageIcon class="w-3.5 h-3.5" /> Gambar
+                                            </a>
+                                            <a v-if="item.pdf_path" :href="'/storage/' + item.pdf_path" target="_blank" class="text-blue-400 hover:underline flex items-center gap-1">
+                                                <FileText class="w-3.5 h-3.5" /> PDF
+                                            </a>
+                                            <span v-if="!item.ubo_image_path && !item.pdf_path" class="text-gray-600">—</span>
+                                        </div>
+                                    </td>
+                                    <td class="px-4 py-3 text-right">
+                                        <div class="flex justify-end gap-2">
+                                            <button @click="editManual(item)" class="text-gray-400 hover:text-emerald-400 p-1 transition-colors" title="Edit">
+                                                <Edit class="w-4 h-4" />
+                                            </button>
+                                            <button @click="deleteManual(item.id, item.ticker)" class="text-gray-400 hover:text-red-400 p-1 transition-colors" title="Hapus">
+                                                <Trash2 class="w-4 h-4" />
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr v-if="!props.manualInputs.length">
+                                    <td colspan="7" class="px-4 py-8 text-center text-gray-500 italic">
+                                        Belum ada data override manual yang tersimpan.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
-            </form>
-            
+            </div>
+
+            <!-- TAB 3: BACKUP & MIGRATION JSON -->
+            <div v-show="activeTab === 'backup'" class="space-y-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Export Box -->
+                    <div class="bg-[#1A1A1A] rounded-xl border border-gray-800 p-6 shadow-md">
+                        <h3 class="text-base font-bold text-white mb-2 flex items-center gap-2">
+                            <Download class="w-5 h-5 text-emerald-400" />
+                            Export Data JSON Manual Override
+                        </h3>
+                        <p class="text-xs text-gray-400 mb-4">Unduh seluruh entri override UBO & grup dalam format file `.json` untuk cadangan (backup) atau migrasi antar lingkungan.</p>
+                        <button @click="exportJsonManual" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-2.5 px-5 rounded-lg transition-colors flex items-center gap-2">
+                            <Download class="w-4 h-4" />
+                            Export {{ props.manualInputs.length }} Override ke JSON
+                        </button>
+                    </div>
+
+                    <!-- Import Box -->
+                    <div class="bg-[#1A1A1A] rounded-xl border border-gray-800 p-6 shadow-md">
+                        <h3 class="text-base font-bold text-white mb-2 flex items-center gap-2">
+                            <Upload class="w-5 h-5 text-emerald-400" />
+                            Import Data JSON Manual Override
+                        </h3>
+                        <p class="text-xs text-gray-400 mb-4">Unggah file `avenir_manual_overrides.json` untuk memasukkan banyak data override manual secara kolektif sekaligus.</p>
+                        
+                        <label for="importJsonFile" class="bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs font-bold py-2.5 px-5 rounded-lg cursor-pointer inline-flex items-center gap-2 border border-gray-700 transition-colors">
+                            <Upload class="w-4 h-4 text-emerald-400" />
+                            Pilih File JSON untuk Import
+                            <input type="file" id="importJsonFile" @change="handleJsonImport" accept=".json" class="hidden">
+                        </label>
+                    </div>
+                </div>
+            </div>
+
         </div>
     </AdminLayout>
 </template>
-
-<style scoped>
-.admin-theme {
-    --bg: #1A1A1A;
-    --surface: #222222;
-    --line: #374151; /* gray-700 */
-    --text: #ffffff;
-    --text2: #9ca3af; /* gray-400 */
-    --green: #10b981; /* emerald-500 */
-    --green2: #34d399; /* emerald-400 */
-    --greenSoft: rgba(16, 185, 129, 0.1);
-    --muted: #6b7280; /* gray-500 */
-    color: var(--text);
-}
-.btn {
-    background: #111111;
-    border: 1px solid var(--line);
-    color: var(--text2);
-    padding: 8px 14px;
-    border-radius: 8px;
-    font-size: 13px;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-.btn:hover { background: #1f2937; border-color: var(--green2); color: #fff; }
-.btn.primary {
-    background: var(--green);
-    color: #fff;
-    border: 0;
-    font-weight: bold;
-}
-.btn.primary:hover { filter: brightness(1.1); }
-.btn:disabled { opacity: 0.5; cursor: not-allowed; }
-
-.readCard {
-    border: 1px solid var(--line);
-    background: var(--surface);
-    border-radius: 12px;
-    padding: 16px 20px;
-    margin-bottom: 24px;
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-}
-.readCard h4 { margin: 0 0 8px; font-size: 15px; font-weight: 700; color: #fff; }
-.readCard p { margin: 0; color: var(--text2); font-size: 13px; line-height: 1.6; }
-.readCard.intel { border-left: 4px solid var(--green); }
-
-.adminForm {
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 24px;
-    background: var(--surface);
-    margin-bottom: 24px;
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-}
-.adminForm h3 { margin: 0 0 6px; font-size: 16px; font-weight: 700; color: #fff; }
-.adminHint { font-size: 13px; color: var(--muted); margin: 0 0 16px; line-height: 1.5; }
-
-.admUpload {
-    border: 1.5px dashed var(--line);
-    border-radius: 12px;
-    padding: 24px;
-    text-align: center;
-    cursor: pointer;
-    transition: all 0.2s;
-    position: relative;
-    background: rgba(17, 24, 39, 0.5); /* dark grayish */
-}
-.admUpload:hover { border-color: var(--green2); background: rgba(17, 24, 39, 0.8); }
-.admUpload.drag { border-color: var(--green); background: var(--greenSoft); }
-.admUpload .ic { font-size: 28px; color: var(--muted); margin-bottom: 8px; }
-.admUpload .tx { font-size: 13px; color: var(--text2); }
-.admUpload .tx b { color: var(--green2); }
-
-.snapRow {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 14px 0;
-    border-bottom: 1px solid var(--line);
-}
-.snapRow:last-child { border-bottom: none; }
-.snapTitle { font-size: 14px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px; }
-.badge {
-    background: var(--greenSoft);
-    color: var(--green2);
-    border: 1px solid rgba(16, 185, 129, 0.2);
-    padding: 2px 6px;
-    border-radius: 4px;
-    font-size: 10px;
-    font-weight: 800;
-}
-.snapSub { font-size: 12px; color: var(--muted); margin-top: 4px; }
-
-.miniBtn {
-    background: transparent;
-    border: 1px solid var(--line);
-    color: var(--text2);
-    padding: 6px 12px;
-    border-radius: 6px;
-    font-size: 12px;
-    cursor: pointer;
-    transition: 0.2s;
-}
-.miniBtn:hover { border-color: #ef4444; color: #ef4444; background: rgba(239, 68, 68, 0.1); }
-</style>

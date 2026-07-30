@@ -26,7 +26,7 @@ function saveOverrides(){
   try{ localStorage.setItem(OVERRIDE_STORE_KEY, JSON.stringify(overrides)); return true; }
   catch(e){ return false; }
 }
-let overrides = loadOverrides();  // { 'E:TICKER': {ubo, uboSource, group, note, updatedAt} }
+let overrides = Object.assign({}, loadOverrides(), DATA.dbOverrides || {});
 
 /* ============ DAILY KSEI ≥5% INSIDER SNAPSHOTS ============ */
 const INSIDER_STORE_KEY = 'avenir_insider_snapshots_v1';
@@ -241,8 +241,9 @@ function switchMode(mode, keepTab){
   document.querySelectorAll('.modeBtn').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));
   // show/hide tab buttons & nav links per mode
   document.querySelectorAll('.tabbar button').forEach(b=>{ b.style.display = (b.dataset.mode===mode)?'':'none'; });
-  document.querySelectorAll('.nav a[data-nav]').forEach(a=>{ a.style.display = (a.dataset.mode===mode)?'':'none'; });
-  document.querySelectorAll('.navSep').forEach(s=>{ s.style.display = (mode==='global')?'':'none'; });
+  document.querySelectorAll('.subnav a[data-nav], .nav a[data-nav]').forEach(a=>{ a.style.display = (a.dataset.mode===mode)?'':'none'; });
+  document.querySelectorAll('.subnav .grp.gGlobal, .subnav .sep, .navSep').forEach(s=>{ s.style.display = (mode==='global')?'':'none'; });
+  document.querySelectorAll('.subnav .grp.gDetail').forEach(s=>{ s.style.display = (mode==='detail')?'':'none'; });
   // per-issuer selector panel & KPI grid only in detail mode
   const selP=document.getElementById('selectorPanel'), kpiG=document.getElementById('kpiGrid');
   if(selP) selP.style.display = (mode==='detail')?'':'none';
@@ -252,7 +253,7 @@ function switchMode(mode, keepTab){
   // pick a tab in this mode
   let target=keepTab;
   if(!target || TAB_MODE[target]!==mode){
-    target = mode==='detail' ? 'networkPane' : 'changesPane';
+    target = mode==='detail' ? 'networkPane' : 'groupPane';
   }
   switchTab(target);
 }
@@ -262,27 +263,42 @@ function switchTab(tab){
   if(m!==currentMode){ switchMode(m, tab); return; }
   document.querySelectorAll('.tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
   document.querySelectorAll('.tabpane').forEach(p=>p.classList.toggle('on',p.id===tab));
-  document.querySelectorAll('.nav a').forEach(a=>a.classList.toggle('active',a.dataset.nav===tab));
+  document.querySelectorAll('.subnav a').forEach(a=>a.classList.toggle('active',a.dataset.nav===tab));
   if(tab==='networkPane') renderNetwork(true);
+  else if(tab==='auditPane') renderAudit();
+  else if(tab==='groupPane') renderGroups();
+  else if(tab==='govPane') renderGov();
+  else if(tab==='instPane') renderInstitutions();
+  else if(tab==='shadowPane') renderShadow();
+  else if(tab==='insiderPane') renderInsider();
+  else if(tab==='komposisiPane') renderKomposisi();
+  else if(tab==='klasifikasiPane') renderKlasifikasi();
+  else if(tab==='tipePane') renderTipe();
+  else if(tab==='proxyPane') renderPaths();
+  else if(tab==='adminPane') renderAdmin();
 }
 function initControls(){
-  document.getElementById('sideDate').textContent=stats.latestDate;
-  document.getElementById('sideIssuers').textContent=stats.issuersLatest;
-  document.getElementById('sideGov').textContent=stats.govIssuers||0;
-  document.getElementById('depthSel').onchange=e=>{depth=+e.target.value;renderAll()};
-  document.getElementById('minPctSel').onchange=e=>{minPct=+e.target.value;renderAll()};
-  document.getElementById('dirSel').onchange=e=>{directionMode=e.target.value;renderAll()};
-  document.getElementById('resetBtn').onclick=()=>setSelected(stats.defaultKey);
-  document.getElementById('fitBtn').onclick=()=>renderNetwork(true);
-  document.getElementById('exportCsv').onclick=exportChanges;
+  const sDate = document.getElementById('sideDate'); if(sDate) sDate.textContent=stats.latestDate;
+  const sIss = document.getElementById('sideIssuers'); if(sIss) sIss.textContent=stats.issuersLatest;
+  const sGov = document.getElementById('sideGov'); if(sGov) sGov.textContent=stats.govIssuers||0;
+  const dSel = document.getElementById('depthSel'); if(dSel) dSel.onchange=e=>{depth=+e.target.value;renderAll()};
+  const mSel = document.getElementById('minPctSel'); if(mSel) mSel.onchange=e=>{minPct=+e.target.value;renderAll()};
+  const dirSel = document.getElementById('dirSel'); if(dirSel) dirSel.onchange=e=>{directionMode=e.target.value;renderAll()};
+  const rBtn = document.getElementById('resetBtn'); if(rBtn) rBtn.onclick=()=>setSelected(stats.defaultKey);
+  const fBtn = document.getElementById('fitBtn'); if(fBtn) fBtn.onclick=()=>renderNetwork(true);
+  const eCsv = document.getElementById('exportCsv'); if(eCsv) eCsv.onclick=exportChanges;
   document.querySelectorAll('.tabbar button').forEach(btn=>btn.onclick=()=>switchTab(btn.dataset.tab));
-  document.querySelectorAll('.nav a[data-nav]').forEach(a=>a.onclick=()=>switchTab(a.dataset.nav));
+  document.querySelectorAll('.subnav a[data-nav], .nav a[data-nav]').forEach(a=>a.onclick=()=>switchTab(a.dataset.nav));
   document.querySelectorAll('.modeBtn').forEach(b=>b.onclick=()=>switchMode(b.dataset.mode));
   switchMode('detail');
   const chips=['E:BREN','E:BRPT','E:BBCA','E:TPIA','E:ADRO','E:BBRI','E:TLKM','E:ASII'];
-  document.getElementById('quickChips').innerHTML=chips.filter(k=>entities[k]).map(k=>`<span class="chip" data-key="${k}">${entities[k].ticker||shortLabel(entities[k].label,18)}</span>`).join('');
-  document.querySelectorAll('.chip[data-key]').forEach(c=>c.onclick=()=>setSelected(c.dataset.key));
+  const qChips = document.getElementById('quickChips');
+  if(qChips) {
+    qChips.innerHTML=chips.filter(k=>entities[k]).map(k=>`<span class="chip" data-key="${k}">${entities[k].ticker||shortLabel(entities[k].label,18)}</span>`).join('');
+    document.querySelectorAll('.chip[data-key]').forEach(c=>c.onclick=()=>setSelected(c.dataset.key));
+  }
 }
+
 
 function renderKpis(){
   const e=ent(window._vanillaSelectedKey);
@@ -324,7 +340,8 @@ function renderKpis(){
     kpis.push(['Decreases', sell, 'Moves down / exit','red']);
     kpis.push(['Profile', inv&&inv.foreign?'Foreign':'Local', (inv&&inv.classifications&&inv.classifications[0])||'—', inv&&inv.foreign?'blue':'green']);
   }
-  document.getElementById('kpiGrid').innerHTML=kpis.map(k=>`<div class="kpi"><div class="label">${k[0]}</div><div class="num ${k[3]||''}">${k[1]}</div><div class="note">${k[2]||''}</div></div>`).join('');
+  const kg = document.getElementById('kpiGrid');
+  if(kg) kg.innerHTML=kpis.map(k=>`<div class="kpi"><div class="label">${k[0]}</div><div class="num ${k[3]||''}">${k[1]}</div><div class="note">${k[2]||''}</div></div>`).join('');
 }
 
 /* ============ NETWORK (force-directed, draggable nodes) ============ */
@@ -1234,6 +1251,7 @@ function familyCard(audit){
 function renderInsightCards(){
   const host=document.getElementById('insightCards');
   const host2=document.getElementById('insightCards2');
+  if(!host || !host2) return;
   const e=ent(window._vanillaSelectedKey); const audit=audits[window._vanillaSelectedKey];
   let html='', html2='';
   if(e.kind==='issuer' && audit){
@@ -1290,10 +1308,17 @@ function cssId(s){ return s.replace(/[^a-zA-Z0-9]/g,'-'); }
 
 /* ============ TABLES ============ */
 function renderTables(){
+  const om = document.getElementById('ownersMeta');
+  const hm = document.getElementById('holdingsMeta');
+  const ot = document.getElementById('ownersTable');
+  const ht = document.getElementById('holdingsTable');
+  if(!om || !hm || !ot || !ht) return;
+
   const owners=filteredEdges(inEdges[window._vanillaSelectedKey]);
   const holdings=filteredEdges(outEdges[window._vanillaSelectedKey]);
-  document.getElementById('ownersMeta').textContent=`${owners.length} owners`;
-  document.getElementById('holdingsMeta').textContent=`${holdings.length} holdings`;
+
+  om.textContent=`${owners.length} owners`;
+  hm.textContent=`${holdings.length} holdings`;
 
   const getMoveTag = (e) => {
     const dir = e.direction || e.dir || 'UNCHANGED';
@@ -1304,11 +1329,11 @@ function renderTables(){
     return lfTag(lf);
   };
 
-  document.getElementById('ownersTable').innerHTML=tableHtml(
+  ot.innerHTML=tableHtml(
     ['Investor','Stake','Shares','Type','Origin','Move'],
     owners.length?owners.map(e=>`<tr><td><span class="linkish" onclick="setSelected('${e.from}')">${shortLabel(e.investor,30)}</span></td><td><b>${fmtPct(e.pct)}</b></td><td>${fmtShares(e.shares)}</td><td>${e.classification||'—'}</td><td>${getLfTag(e)}${e.is_government||e.isGovernment?' <span class="tag gov">Gov</span>':''}</td><td>${getMoveTag(e)}</td></tr>`):['<tr><td colspan="6" class="muted">No owners disclosed under current filter.</td></tr>']
   );
-  document.getElementById('holdingsTable').innerHTML=tableHtml(
+  ht.innerHTML=tableHtml(
     ['Issuer','Stake','Shares','Origin','Move'],
     holdings.length?holdings.map(e=>`<tr><td><span class="linkish" onclick="setSelected('${e.to}')">${e.ticker||shortLabel(e.issuer,22)}</span></td><td><b>${fmtPct(e.pct)}</b></td><td>${fmtShares(e.shares)}</td><td>${getLfTag(e)}</td><td>${getMoveTag(e)}</td></tr>`):['<tr><td colspan="5" class="muted">This entity is not recorded holding other issuers.</td></tr>']
   );
@@ -1320,6 +1345,7 @@ let chgFilter={dir:'all', q:''};
 function chgDirGroup(d){ return (d==='BUY'||d==='NEW')?'up':'down'; }
 function renderChanges(){
   const host=document.getElementById('changesBody');
+  if(!host) return;
   const s=stats;
   const hero=`<div class="chgHero">
     <div class="chgStat up"><div class="cl">Penambahan (increase)</div><div class="cv">${s.moveIncrease}</div><div class="cn">investor menambah posisi</div></div>
@@ -1385,6 +1411,7 @@ function renderChanges(){
 let instFilter='all';
 function renderInstitutions(){
   const host=document.getElementById('instBody');
+  if(!host) return;
   const top=institutions.top||[];
   const flow=institutions.flow||{buy:[],sell:[]};
   // class distribution
@@ -1430,6 +1457,7 @@ function renderInstitutions(){
 let shadowFilter='';
 function renderShadow(){
   const host=document.getElementById('shadowBody');
+  if(!host) return;
   const sh=shadow.sharedHolders||[];
   const intro=`<div class="readCard affil" style="margin-bottom:14px"><h4>Jaringan Kepemilikan Bayangan</h4>
     <p>${shadow.connectorCount} pemegang saham muncul di lebih dari satu emiten — "jaringan penghubung" yang mengungkap afiliasi tersembunyi antar emiten, meski tak ada rantai kepemilikan langsung. Ini cara melacak grup yang kepemilikannya terpecah/bayangan: bila beberapa emiten berbagi pemegang saham yang sama, kemungkinan ada keterkaitan pengendali.</p></div>`;
@@ -1454,6 +1482,7 @@ function renderShadow(){
 /* ============ CONGLOMERATE GROUPS ============ */
 function renderGroups(){
   const host=document.getElementById('groupBody');
+  if(!host) return;
   // build a shallow-cloned view of computed groups, then merge in manual overrides
   const merged={};
   Object.entries(groups).forEach(([lbl,g])=>{ merged[lbl]={...g, issuers:[...g.issuers], suspected:[...(g.suspected||[])], manualIssuers:[]}; });
@@ -1496,6 +1525,7 @@ function renderGroups(){
 /* ============ GOVERNMENT / STATE OWNERSHIP ANALYSIS ============ */
 function renderGov(){
   const host=document.getElementById('govBody');
+  if(!host) return;
   // aggregate by issuer: total state stake, and classify control depth
   const byIssuer={};
   govHoldings.forEach(g=>{
@@ -1574,6 +1604,7 @@ function donutSvg(segs,total){
 function renderAudit(){
   const audit=audits[window._vanillaSelectedKey];
   const host=document.getElementById('auditBody');
+  if(!host) return;
   if(!audit){ host.innerHTML='<div class="readCard"><p class="muted">Issuer audit is only available for listed issuers. Select an issuer (ticker) to view its concentration and quality metrics.</p></div>'; return; }
   const rows=[
     ['Disclosed holders', audit.holders, 'Rows in latest file'],
@@ -1590,10 +1621,12 @@ function renderAudit(){
   const palette={Foreign:'#3aa0ff',Local:'#35d06f',Unknown:'#8fa09a'};
   const tot=Math.max(1,audit.foreignPct+audit.localPct+audit.unknownPct);
   const bar=`<span style="width:${audit.localPct/tot*100}%;background:${palette.Local}"></span><span style="width:${audit.foreignPct/tot*100}%;background:${palette.Foreign}"></span><span style="width:${audit.unknownPct/tot*100}%;background:${palette.Unknown}"></span>`;
-  const ctrlBlock=audit.controller?`<div style="margin-bottom:16px">${controllerCard(audit)}</div>`:'';
-  const famBlock=(audit.families&&audit.families.length)?`<div style="margin-bottom:16px">${familyCard(audit)}</div>`:'';
-  const affBlock=(audit.topAffiliations&&audit.topAffiliations.length)?`<div style="margin-bottom:16px">${affiliationCard(audit)}</div>`:'';
+  const cCardHtml = controllerCard(audit);
+  const ctrlBlock = cCardHtml ? `<div style="margin-bottom:16px">${cCardHtml}</div>` : '';
+  const famBlock = (audit.families&&audit.families.length)?`<div style="margin-bottom:16px">${familyCard(audit)}</div>`:'';
+  const affBlock = (audit.topAffiliations&&audit.topAffiliations.length)?`<div style="margin-bottom:16px">${affiliationCard(audit)}</div>`:'';
   host.innerHTML=ctrlBlock+famBlock+affBlock+`<div class="twoCols"><div class="readCard intel"><h4>${audit.ticker} · ${shortLabel(audit.issuer,30)}</h4><p>Control: <b>${audit.controlLabel}</b>. Network risk <b class="${audit.riskLabel==='High'?'red':audit.riskLabel==='Medium'?'amber':'green'}">${audit.riskLabel}</b> (${audit.riskScore}/100). Confidence ${audit.confidence}/100.</p><div class="mbar" style="margin-top:10px">${bar}</div><div class="blegend"><span class="li"><span class="sw" style="background:${palette.Local}"></span>Local ${fmtPct(audit.localPct)}</span><span class="li"><span class="sw" style="background:${palette.Foreign}"></span>Foreign ${fmtPct(audit.foreignPct)}</span><span class="li"><span class="sw" style="background:${palette.Unknown}"></span>Unknown ${fmtPct(audit.unknownPct)}</span></div></div><div class="readCard"><h4>Proxy interpretation</h4><p>Residual proxy is not official free float. High residual means many holders sit outside the disclosed table. A high scrip ratio lowers classification completeness because scrip data comes from eBAE.</p></div></div><div class="tableWrap" style="margin-top:16px"><table class="tbl">${tableHtml(['Metric','Value','Meaning'], rows.map(r=>`<tr><td>${r[0]}</td><td><b>${r[1]}</b></td><td class="muted">${r[2]}</td></tr>`))}</table></div>`;
+
 }
 
 /* ============ PROXY PATHS ============ */
@@ -1620,10 +1653,13 @@ function dfsDown(key,maxDepth=4){
   walk(key,[],1,0); return paths.sort((a,b)=>b.eff-a.eff).slice(0,25);
 }
 function renderPaths(){
+  const uHost=document.getElementById('upstreamPaths');
+  const dHost=document.getElementById('downstreamPaths');
+  if(!uHost || !dHost) return;
   const up=dfsUp(window._vanillaSelectedKey, depth), down=dfsDown(window._vanillaSelectedKey, depth);
   const label=ent(window._vanillaSelectedKey).ticker||shortLabel(ent(window._vanillaSelectedKey).label,16);
-  document.getElementById('upstreamPaths').innerHTML=up.length?up.map(p=>`<div class="pathItem"><div><div class="path">${p.path.map(x=>`<span class="linkish" onclick="setSelected('${x.key}')">${x.label}</span> <span class="muted">(${fmtPct(x.pct)})</span>`).join(' → ')} → <b>${label}</b></div><div class="muted small">Effective path stake</div></div><div class="eff">${fmtPct(p.eff*100)}</div></div>`).join(''):'<p class="muted">No upstream path under current depth/filter.</p>';
-  document.getElementById('downstreamPaths').innerHTML=down.length?down.map(p=>`<div class="pathItem"><div><div class="path"><b>${label}</b> → ${p.path.map(x=>`<span class="linkish" onclick="setSelected('${x.key}')">${x.label}</span> <span class="muted">(${fmtPct(x.pct)})</span>`).join(' → ')}</div><div class="muted small">Effective path stake</div></div><div class="eff">${fmtPct(p.eff*100)}</div></div>`).join(''):'<p class="muted">No downstream path under current depth/filter.</p>';
+  uHost.innerHTML=up.length?up.map(p=>`<div class="pathItem"><div><div class="path">${p.path.map(x=>`<span class="linkish" onclick="setSelected('${x.key}')">${x.label}</span> <span class="muted">(${fmtPct(x.pct)})</span>`).join(' → ')} → <b>${label}</b></div><div class="muted small">Effective path stake</div></div><div class="eff">${fmtPct(p.eff*100)}</div></div>`).join(''):'<p class="muted">No upstream path under current depth/filter.</p>';
+  dHost.innerHTML=down.length?down.map(p=>`<div class="pathItem"><div><div class="path"><b>${label}</b> → ${p.path.map(x=>`<span class="linkish" onclick="setSelected('${x.key}')">${x.label}</span> <span class="muted">(${fmtPct(x.pct)})</span>`).join(' → ')}</div><div class="muted small">Effective path stake</div></div><div class="eff">${fmtPct(p.eff*100)}</div></div>`).join(''):'<p class="muted">No downstream path under current depth/filter.</p>';
 }
 function exportChanges(){
   const rel=relatedChanges();
@@ -1940,6 +1976,7 @@ function issuerOptions(){
 }
 function renderAdmin(){
   const host=document.getElementById('adminBody');
+  if(!host) return;
   const groupNames=Object.keys(groups).sort();
   const overrideKeys=Object.keys(overrides);
   const opts=issuerOptions().map(e=>`<option value="${e.key}" ${admSelected===e.key?'selected':''}>${e.ticker} — ${shortLabel(e.label,40)}</option>`).join('');
@@ -2234,11 +2271,11 @@ window.setSelected=setSelected; window.switchTab=switchTab; window.switchMode=sw
     window.renderInstitutions = typeof renderInstitutions !== "undefined" ? renderInstitutions : () => {};
     window.renderAll = renderAll;
     window.initSearch = () => {};
-    window.initControls = () => {};
+    window.initControls = initControls;
     window.closeLightbox = closeLightbox;
     
     // Call init
-    
-    
     renderAll();
+    initControls();
 }
+
