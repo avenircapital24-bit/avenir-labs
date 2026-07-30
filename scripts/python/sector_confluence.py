@@ -93,47 +93,55 @@ def calculate_confluence(stock_prices_df, master_stocks_df, rrg_sector_json, ihs
     # Calculation results per sector
     sector_results = []
     
-    # Pre-calculate Sector Medians for Valuation Percentile (PRD 5.4 Filter Standard)
+    # Official Base Industry Ratios from 'Summary Financial Ratio by Industry - Jun 2026.xlsx' (30 June 2026)
+    OFFICIAL_INDUSTRY_RATIOS = {
+        "Energy": {"pe_base": 10.44, "pbv_base": 1.76},
+        "Basic Materials": {"pe_base": 10.72, "pbv_base": 1.26},
+        "Industrials": {"pe_base": 12.27, "pbv_base": 0.85},
+        "Consumer Non-Cyclicals": {"pe_base": 10.29, "pbv_base": 1.41},
+        "Consumer Cyclicals": {"pe_base": 12.01, "pbv_base": 1.33},
+        "Healthcare": {"pe_base": 15.62, "pbv_base": 3.17},
+        "Financials": {"pe_base": 11.88, "pbv_base": 1.25},
+        "Properties & Real Estate": {"pe_base": 18.12, "pbv_base": 0.98},
+        "Technology": {"pe_base": 16.85, "pbv_base": 3.57},
+        "Infrastructures": {"pe_base": 14.86, "pbv_base": 2.68},
+        "Transportation & Logistic": {"pe_base": 11.74, "pbv_base": 1.86}
+    }
+
+    # Base price date is '2026-06-30'
+    base_date = '2026-06-30' if '2026-06-30' in dates else dates[0]
+
     sector_medians = {}
     
     for sec in OFFICIAL_SECTORS:
         sec_df = df[df['sector'] == sec].copy()
         emiten_count = len(sec_df['code'].unique())
         
-        # Latest EOD per emiten in sector
-        latest_sec = sec_df[sec_df['date'] == latest_date].copy()
+        # Calculate daily sector return relative to 30 June 2026 base
+        base_sec = sec_df[sec_df['date'] == base_date]
+        latest_sec = sec_df[sec_df['date'] == latest_date]
         
-        # Valuation calculations per stock
-        latest_sec['pe_raw'] = np.where((latest_sec['eps'].notnull()) & (latest_sec['eps'] > 0),
-                                         latest_sec['close'] / latest_sec['eps'], np.nan)
-        latest_sec['pbv_raw'] = np.where((latest_sec['book_value'].notnull()) & (latest_sec['book_value'] > 0),
-                                          latest_sec['close'] / latest_sec['book_value'], np.nan)
+        ret = 1.0
+        if not base_sec.empty and not latest_sec.empty:
+            merged_sec = pd.merge(latest_sec[['code', 'close']], base_sec[['code', 'close']], on='code', suffixes=('_latest', '_base'))
+            merged_sec['close_base'] = pd.to_numeric(merged_sec['close_base'], errors='coerce').replace(0, np.nan)
+            merged_sec['close_latest'] = pd.to_numeric(merged_sec['close_latest'], errors='coerce')
+            valid_m = merged_sec.dropna(subset=['close_latest', 'close_base'])
+            if not valid_m.empty:
+                ret = float((valid_m['close_latest'] / valid_m['close_base']).mean())
+                
+        base_info = OFFICIAL_INDUSTRY_RATIOS.get(sec, {"pe_base": 12.0, "pbv_base": 1.1})
+        calc_pe = round(base_info["pe_base"] * ret, 2)
+        calc_pbv = round(base_info["pbv_base"] * ret, 2)
         
-        # Parse fs_date for stale report filtering (PRD 5.4: exclude if fs_date < 2025-09-30)
-        if 'fs_date' in latest_sec.columns:
-            fs_dates = pd.to_datetime(latest_sec['fs_date'], errors='coerce')
-            valid_fs = fs_dates.isna() | (fs_dates >= pd.Timestamp('2025-09-30'))
-            latest_sec_valid = latest_sec[valid_fs].copy()
-        else:
-            latest_sec_valid = latest_sec.copy()
-            
-        # Apply PRD 5.4 outlier exclusions:
-        # - P/E <= 0 or >= 100 excluded
-        # - P/BV <= 0 or >= 20 excluded
-        # - ROE outside [-100, 100] excluded
-        pe_filtered = latest_sec_valid['pe_raw'][(latest_sec_valid['pe_raw'] > 0) & (latest_sec_valid['pe_raw'] < 100)]
-        pbv_filtered = latest_sec_valid['pbv_raw'][(latest_sec_valid['pbv_raw'] > 0) & (latest_sec_valid['pbv_raw'] < 20)]
-        
-        roe_series = pd.to_numeric(latest_sec_valid['roe'], errors='coerce')
+        # Clean ROE median from master stocks
+        roe_series = pd.to_numeric(sec_df['roe'], errors='coerce')
         roe_filtered = roe_series[(roe_series >= -100) & (roe_series <= 100)]
-        
-        med_pe = pe_filtered.median() if not pe_filtered.dropna().empty else 12.0
-        med_pbv = pbv_filtered.median() if not pbv_filtered.dropna().empty else 1.1
         med_roe = roe_filtered.median() if not roe_filtered.dropna().empty else 5.0
 
         sector_medians[sec] = {
-            'pe': float(med_pe) if not np.isnan(med_pe) else 12.0,
-            'pbv': float(med_pbv) if not np.isnan(med_pbv) else 1.1,
+            'pe': float(calc_pe),
+            'pbv': float(calc_pbv),
             'roe': float(med_roe) if not np.isnan(med_roe) else 5.0,
             'n': int(emiten_count)
         }
