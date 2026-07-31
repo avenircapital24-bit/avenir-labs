@@ -266,8 +266,11 @@ body{margin:0;
 .ct-government{background:rgba(246,194,71,.16);color:#f6c247;border:1px solid rgba(246,194,71,.5)}
 .ct-manual{background:rgba(58,160,255,.14);color:#6bb6ff;border:1px solid rgba(58,160,255,.45)}
 .ctrlName{font-size:17px;font-weight:800;line-height:1.2}
-.ctrlName .linkish{font-size:17px}
-.ctrlMeta{color:var(--muted);font-size:12.5px;margin-top:3px}
+.ctrlMeta{color:var(--muted);font-size:12.5px;margin-top:3px;line-height:1.5}
+.ctrlMeta p{margin-bottom:6px;line-height:1.5}
+.ctrlMeta p:last-child{margin-bottom:0}
+.ctrlMeta ul,.ctrlMeta ol{margin-left:18px;margin-bottom:6px}
+.ctrlMeta strong,.ctrlMeta b{color:var(--text);font-weight:700}
 .ctrlPct{font-size:26px;font-weight:850;color:var(--green);letter-spacing:-.02em}
 .strengthPill{font-size:11px;font-weight:700;color:var(--text2);background:#16201c;
   border:1px solid #28332c;border-radius:999px;padding:3px 10px}

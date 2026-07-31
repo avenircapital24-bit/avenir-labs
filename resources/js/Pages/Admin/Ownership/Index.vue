@@ -19,6 +19,8 @@ import {
     X 
 } from '@lucide/vue';
 import Swal from 'sweetalert2';
+import { QuillEditor } from '@vueup/vue-quill';
+import '@vueup/vue-quill/dist/vue-quill.snow.css';
 
 const props = defineProps({
     recentSnapshots: { type: Array, default: () => [] },
@@ -550,7 +552,15 @@ const loadBumiExample = () => {
                         <!-- Notes / Explanation -->
                         <div>
                             <label class="block text-xs font-medium text-gray-300 mb-1">Catatan / Penjelasan Rantai Kepemilikan</label>
-                            <textarea v-model="formManual.note" rows="2" placeholder="Jelaskan alur entitas holding offshore atau informasi pendukung lainnya..." class="w-full bg-[#111] border border-gray-700 rounded-lg text-white text-xs px-3 py-2 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"></textarea>
+                            <div class="bg-[#111] border border-gray-700 rounded-lg overflow-hidden quill-wrapper">
+                                <QuillEditor 
+                                    theme="snow" 
+                                    v-model:content="formManual.note" 
+                                    contentType="html"
+                                    style="min-height: 150px; color: white;" 
+                                    placeholder="Jelaskan alur entitas holding offshore atau informasi pendukung lainnya..."
+                                />
+                            </div>
                         </div>
 
                         <!-- Upload Image & PDF -->
@@ -676,3 +686,30 @@ const loadBumiExample = () => {
         </div>
     </AdminLayout>
 </template>
+
+<style>
+/* Adjusting quill editor dark theme */
+.quill-wrapper .ql-toolbar {
+  background: #111111 !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+.quill-wrapper .ql-container {
+  border: none !important;
+  font-family: inherit !important;
+  font-size: 13px !important;
+}
+.quill-wrapper .ql-editor {
+  min-height: 150px;
+  color: #fff !important;
+}
+.quill-wrapper .ql-stroke {
+  stroke: #94a3b8 !important;
+}
+.quill-wrapper .ql-fill {
+  fill: #94a3b8 !important;
+}
+.quill-wrapper .ql-picker-label {
+  color: #94a3b8 !important;
+}
+</style>
