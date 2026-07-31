@@ -32,6 +32,30 @@ class ProcessOwnershipCsvJob implements ShouldQueue
         $this->monthly1pctPath = $monthly1pctPath;
     }
 
+    private function resolveFilePath(?string $path, array $patterns): string
+    {
+        if ($path && file_exists(storage_path('app/private/' . $path))) {
+            return storage_path('app/private/' . $path);
+        }
+
+        $allFiles = [];
+        foreach ($patterns as $pattern) {
+            $files = glob(storage_path('app/private/ownership_excel/' . $pattern));
+            if ($files) {
+                $allFiles = array_merge($allFiles, $files);
+            }
+        }
+
+        if (count($allFiles) > 0) {
+            usort($allFiles, function ($a, $b) {
+                return filemtime($b) - filemtime($a);
+            });
+            return $allFiles[0];
+        }
+
+        return 'none';
+    }
+
     public function handle(): void
     {
         Log::info("ProcessOwnershipCsvJob started for snapshot {$this->snapshotId}");
@@ -42,10 +66,10 @@ class ProcessOwnershipCsvJob implements ShouldQueue
             return;
         }
 
-        $daily5pctFile = storage_path('app/private/' . $this->daily5pctPath);
-        $monthlyTypeFile = storage_path('app/private/' . $this->monthlyTypePath);
-        $monthlyClassificationFile = storage_path('app/private/' . $this->monthlyClassificationPath);
-        $monthly1pctFile = storage_path('app/private/' . $this->monthly1pctPath);
+        $daily5pctFile = $this->resolveFilePath($this->daily5pctPath, ['*daily_5pct*', '*lima-persen*']);
+        $monthlyTypeFile = $this->resolveFilePath($this->monthlyTypePath, ['*monthly_type*', '*tipe*']);
+        $monthlyClassificationFile = $this->resolveFilePath($this->monthlyClassificationPath, ['*monthly_class*', '*klasifikasi*']);
+        $monthly1pctFile = $this->resolveFilePath($this->monthly1pctPath, ['*monthly_1pct*', '*satu-persen*']);
         
         $brokers = \App\Models\Broker::pluck('name', 'code')->toArray();
         $brokersFile = storage_path('app/private/temp_brokers_' . uniqid() . '.json');

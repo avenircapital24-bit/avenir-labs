@@ -32,28 +32,42 @@ class OwnershipController extends Controller
     public function upload(Request $request)
     {
         $request->validate([
-            'date_current' => 'required|date',
-            'file_daily_5pct' => 'required|file|mimes:xlsx,xls|max:50240', // Max 50MB
-            'file_monthly_type' => 'required|file|mimes:xlsx,xls|max:50240',
-            'file_monthly_classification' => 'required|file|mimes:xlsx,xls|max:50240',
-            'file_monthly_1pct' => 'required|file|mimes:xlsx,xls|max:50240',
+            'date_current' => 'nullable|date',
+            'file_daily_5pct' => 'nullable|file|mimes:xlsx,xls|max:50240', // Max 50MB
+            'file_monthly_type' => 'nullable|file|mimes:xlsx,xls|max:50240',
+            'file_monthly_classification' => 'nullable|file|mimes:xlsx,xls|max:50240',
+            'file_monthly_1pct' => 'nullable|file|mimes:xlsx,xls|max:50240',
         ]);
 
+        if (!$request->hasFile('file_daily_5pct') && !$request->hasFile('file_monthly_type') && !$request->hasFile('file_monthly_classification') && !$request->hasFile('file_monthly_1pct')) {
+            return back()->withErrors(['message' => 'Silakan unggah minimal satu file Excel.']);
+        }
+
         try {
-            $daily5pctPath = $request->file('file_daily_5pct')->store('ownership_excel', 'local');
-            $monthlyTypePath = $request->file('file_monthly_type')->store('ownership_excel', 'local');
-            $monthlyClassificationPath = $request->file('file_monthly_classification')->store('ownership_excel', 'local');
-            $monthly1pctPath = $request->file('file_monthly_1pct')->store('ownership_excel', 'local');
+            $daily5pctPath = $request->hasFile('file_daily_5pct')
+                ? $request->file('file_daily_5pct')->storeAs('ownership_excel', 'daily_5pct_' . time() . '_' . $request->file('file_daily_5pct')->getClientOriginalName(), 'local')
+                : null;
+            $monthlyTypePath = $request->hasFile('file_monthly_type')
+                ? $request->file('file_monthly_type')->storeAs('ownership_excel', 'monthly_type_' . time() . '_' . $request->file('file_monthly_type')->getClientOriginalName(), 'local')
+                : null;
+            $monthlyClassificationPath = $request->hasFile('file_monthly_classification')
+                ? $request->file('file_monthly_classification')->storeAs('ownership_excel', 'monthly_class_' . time() . '_' . $request->file('file_monthly_classification')->getClientOriginalName(), 'local')
+                : null;
+            $monthly1pctPath = $request->hasFile('file_monthly_1pct')
+                ? $request->file('file_monthly_1pct')->storeAs('ownership_excel', 'monthly_1pct_' . time() . '_' . $request->file('file_monthly_1pct')->getClientOriginalName(), 'local')
+                : null;
             
+            $periodDate = $request->date_current ?: date('Y-m-d');
+
             // Store snapshot
             $snapshotId = DB::table('ownership_snapshots')->insertGetId([
-                'period_date' => $request->date_current,
+                'period_date' => $periodDate,
                 'file_path' => null, // Will be updated by the Job to point to JSON
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
 
-            // Dispatch job to process the 4 Excel files
+            // Dispatch job to process the Excel files
             ProcessOwnershipCsvJob::dispatch($snapshotId, $daily5pctPath, $monthlyTypePath, $monthlyClassificationPath, $monthly1pctPath);
             Log::info("ProcessOwnershipCsvJob Dispatched. Snapshot ID: $snapshotId");
 

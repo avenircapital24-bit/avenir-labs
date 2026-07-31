@@ -32,10 +32,15 @@ const activeTab = ref('excel'); // 'excel' | 'manual' | 'backup'
 const searchIssuer = ref('');
 const filterGroup = ref('');
 
-// Excel Upload Form
-const formExcel = useForm({
+// Daily Excel Upload Form
+const formDaily = useForm({
     date_current: new Date().toISOString().substring(0, 10),
     file_daily_5pct: null,
+});
+
+// Monthly Excel Upload Form
+const formMonthly = useForm({
+    date_current: new Date().toISOString().substring(0, 10),
     file_monthly_type: null,
     file_monthly_classification: null,
     file_monthly_1pct: null,
@@ -46,36 +51,44 @@ const isDraggingType = ref(false);
 const isDraggingClass = ref(false);
 const isDragging1Pct = ref(false);
 
-const handleDrop = (e, field) => {
+const handleDrop = (e, field, target = 'daily') => {
     isDraggingDaily.value = false;
     isDraggingType.value = false;
     isDraggingClass.value = false;
     isDragging1Pct.value = false;
     
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-        formExcel[field] = e.dataTransfer.files[0];
+        if (target === 'daily') {
+            formDaily[field] = e.dataTransfer.files[0];
+        } else {
+            formMonthly[field] = e.dataTransfer.files[0];
+        }
     }
 };
 
-const handleFileSelect = (e, field) => {
+const handleFileSelect = (e, field, target = 'daily') => {
     if (e.target.files && e.target.files[0]) {
-        formExcel[field] = e.target.files[0];
+        if (target === 'daily') {
+            formDaily[field] = e.target.files[0];
+        } else {
+            formMonthly[field] = e.target.files[0];
+        }
     }
 };
 
-const submitExcel = () => {
-    if (!formExcel.file_daily_5pct && !formExcel.file_monthly_1pct && !formExcel.file_monthly_classification && !formExcel.file_monthly_type) {
+const submitDaily = () => {
+    if (!formDaily.file_daily_5pct) {
         Swal.fire({
             icon: 'error',
             title: 'File Kosong',
-            text: 'Silakan unggah minimal satu file Excel.',
+            text: 'Silakan pilih file Excel KSEI Harian (≥5%).',
             background: '#121614',
             color: '#fff',
             confirmButtonColor: '#dc2626'
         });
         return;
     }
-    formExcel.post(route('admin.desk-brief.ownership.upload'), {
+    formDaily.post(route('admin.desk-brief.ownership.upload'), {
         preserveScroll: true,
         onSuccess: (page) => {
             if (page.props.flash && page.props.flash.success) {
@@ -88,13 +101,53 @@ const submitExcel = () => {
                     confirmButtonColor: '#10b981'
                 });
             }
-            formExcel.reset('file_daily_5pct', 'file_monthly_type', 'file_monthly_classification', 'file_monthly_1pct');
+            formDaily.reset('file_daily_5pct');
         },
         onError: (errors) => {
             Swal.fire({
                 icon: 'error',
                 title: 'Upload Gagal!',
-                text: errors.message || 'Pastikan semua kolom terisi dengan benar.',
+                text: errors.message || 'Gagal mengunggah file Harian KSEI.',
+                background: '#121614',
+                color: '#fff',
+                confirmButtonColor: '#dc2626'
+            });
+        }
+    });
+};
+
+const submitMonthly = () => {
+    if (!formMonthly.file_monthly_1pct && !formMonthly.file_monthly_classification && !formMonthly.file_monthly_type) {
+        Swal.fire({
+            icon: 'error',
+            title: 'File Kosong',
+            text: 'Silakan pilih minimal satu file Excel Bulanan KSEI.',
+            background: '#121614',
+            color: '#fff',
+            confirmButtonColor: '#dc2626'
+        });
+        return;
+    }
+    formMonthly.post(route('admin.desk-brief.ownership.upload'), {
+        preserveScroll: true,
+        onSuccess: (page) => {
+            if (page.props.flash && page.props.flash.success) {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Berhasil!',
+                    text: page.props.flash.success,
+                    background: '#121614',
+                    color: '#fff',
+                    confirmButtonColor: '#10b981'
+                });
+            }
+            formMonthly.reset('file_monthly_type', 'file_monthly_classification', 'file_monthly_1pct');
+        },
+        onError: (errors) => {
+            Swal.fire({
+                icon: 'error',
+                title: 'Upload Gagal!',
+                text: errors.message || 'Gagal mengunggah file Bulanan KSEI.',
                 background: '#121614',
                 color: '#fff',
                 confirmButtonColor: '#dc2626'
@@ -365,8 +418,8 @@ const loadBumiExample = () => {
 
             <!-- TAB 1: EXCEL KSEI UPLOAD -->
             <div v-show="activeTab === 'excel'" class="space-y-6">
-                <form @submit.prevent="submitExcel">
-                    <!-- Daily 5% Card -->
+                <!-- Daily 5% Card Form -->
+                <form @submit.prevent="submitDaily">
                     <div class="bg-[#1A1A1A] rounded-xl border border-gray-800 p-6 shadow-md mb-6">
                         <div class="flex justify-between items-start mb-4">
                             <div>
@@ -378,7 +431,7 @@ const loadBumiExample = () => {
                             </div>
                             <div>
                                 <label class="text-xs text-gray-400 block mb-1">Tanggal Snapshot</label>
-                                <input type="date" v-model="formExcel.date_current" class="bg-[#111] border border-gray-700 rounded-lg text-white px-3 py-1.5 text-xs focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
+                                <input type="date" v-model="formDaily.date_current" class="bg-[#111] border border-gray-700 rounded-lg text-white px-3 py-1.5 text-xs focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
                             </div>
                         </div>
 
@@ -387,23 +440,33 @@ const loadBumiExample = () => {
                                :class="{ 'border-emerald-500 bg-emerald-950/20': isDraggingDaily }"
                                @dragover.prevent="isDraggingDaily = true"
                                @dragleave.prevent="isDraggingDaily = false"
-                               @drop.prevent="handleDrop($event, 'file_daily_5pct')">
+                               @drop.prevent="handleDrop($event, 'file_daily_5pct', 'daily')">
                             <div class="text-3xl text-gray-500 mb-2">▤</div>
                             <div class="text-xs text-gray-300">
-                                <span v-if="formExcel.file_daily_5pct" class="text-emerald-400 font-bold text-sm block">{{ formExcel.file_daily_5pct.name }}</span>
+                                <span v-if="formDaily.file_daily_5pct" class="text-emerald-400 font-bold text-sm block">{{ formDaily.file_daily_5pct.name }}</span>
                                 <span v-else><b>Klik untuk upload</b> atau tarik file Excel KSEI Harian ke sini (.xlsx)</span>
                             </div>
-                            <input type="file" id="dailyFile" @change="handleFileSelect($event, 'file_daily_5pct')" accept=".xlsx,.xls" class="hidden" />
+                            <input type="file" id="dailyFile" @change="handleFileSelect($event, 'file_daily_5pct', 'daily')" accept=".xlsx,.xls" class="hidden" />
                         </label>
-                    </div>
 
-                    <!-- Monthly Files Card -->
+                        <div class="flex justify-end mt-4 pt-4 border-t border-gray-800">
+                            <button type="submit" :disabled="formDaily.processing" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-2.5 px-6 rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50">
+                                <Upload v-if="!formDaily.processing" class="w-4 h-4" />
+                                <span v-else class="w-4 h-4 rounded-full border-2 border-white/20 border-t-white animate-spin"></span>
+                                {{ formDaily.processing ? 'Memproses Data Harian...' : 'Upload & Proses Data Harian (≥5%)' }}
+                            </button>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- Monthly Files Card Form -->
+                <form @submit.prevent="submitMonthly">
                     <div class="bg-[#1A1A1A] rounded-xl border border-gray-800 p-6 shadow-md mb-6">
                         <h3 class="text-base font-bold text-white mb-1 flex items-center gap-2">
                             <Database class="w-5 h-5 text-emerald-400" />
                             Data Bulanan KSEI
                         </h3>
-                        <p class="text-xs text-gray-400 mb-4">Unggah 3 jenis file Excel bulanan dari KSEI (Komposisi 1%, Klasifikasi, Tipe Domestik/Asing) untuk melengkapi visualisasi analisis global.</p>
+                        <p class="text-xs text-gray-400 mb-4">Unggah file Excel bulanan dari KSEI (Komposisi 1%, Klasifikasi, Tipe Domestik/Asing) untuk melengkapi visualisasi analisis global.</p>
 
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <label for="monthly1Pct" 
@@ -411,13 +474,13 @@ const loadBumiExample = () => {
                                    :class="{ 'border-emerald-500 bg-emerald-950/20': isDragging1Pct }"
                                    @dragover.prevent="isDragging1Pct = true"
                                    @dragleave.prevent="isDragging1Pct = false"
-                                   @drop.prevent="handleDrop($event, 'file_monthly_1pct')">
+                                   @drop.prevent="handleDrop($event, 'file_monthly_1pct', 'monthly')">
                                 <div class="text-xl text-gray-400 mb-1">▦</div>
                                 <div class="text-xs text-gray-300">
-                                    <span v-if="formExcel.file_monthly_1pct" class="text-emerald-400 font-bold truncate block" :title="formExcel.file_monthly_1pct.name">{{ formExcel.file_monthly_1pct.name }}</span>
+                                    <span v-if="formMonthly.file_monthly_1pct" class="text-emerald-400 font-bold truncate block" :title="formMonthly.file_monthly_1pct.name">{{ formMonthly.file_monthly_1pct.name }}</span>
                                     <span v-else><b>Satu Persen</b> (.xlsx)</span>
                                 </div>
-                                <input type="file" id="monthly1Pct" @change="handleFileSelect($event, 'file_monthly_1pct')" accept=".xlsx,.xls" class="hidden" />
+                                <input type="file" id="monthly1Pct" @change="handleFileSelect($event, 'file_monthly_1pct', 'monthly')" accept=".xlsx,.xls" class="hidden" />
                             </label>
 
                             <label for="monthlyClass" 
@@ -425,13 +488,13 @@ const loadBumiExample = () => {
                                    :class="{ 'border-emerald-500 bg-emerald-950/20': isDraggingClass }"
                                    @dragover.prevent="isDraggingClass = true"
                                    @dragleave.prevent="isDraggingClass = false"
-                                   @drop.prevent="handleDrop($event, 'file_monthly_classification')">
+                                   @drop.prevent="handleDrop($event, 'file_monthly_classification', 'monthly')">
                                 <div class="text-xl text-gray-400 mb-1">▦</div>
                                 <div class="text-xs text-gray-300">
-                                    <span v-if="formExcel.file_monthly_classification" class="text-emerald-400 font-bold truncate block" :title="formExcel.file_monthly_classification.name">{{ formExcel.file_monthly_classification.name }}</span>
+                                    <span v-if="formMonthly.file_monthly_classification" class="text-emerald-400 font-bold truncate block" :title="formMonthly.file_monthly_classification.name">{{ formMonthly.file_monthly_classification.name }}</span>
                                     <span v-else><b>Klasifikasi Investor</b> (.xlsx)</span>
                                 </div>
-                                <input type="file" id="monthlyClass" @change="handleFileSelect($event, 'file_monthly_classification')" accept=".xlsx,.xls" class="hidden" />
+                                <input type="file" id="monthlyClass" @change="handleFileSelect($event, 'file_monthly_classification', 'monthly')" accept=".xlsx,.xls" class="hidden" />
                             </label>
 
                             <label for="monthlyType" 
@@ -439,21 +502,21 @@ const loadBumiExample = () => {
                                    :class="{ 'border-emerald-500 bg-emerald-950/20': isDraggingType }"
                                    @dragover.prevent="isDraggingType = true"
                                    @dragleave.prevent="isDraggingType = false"
-                                   @drop.prevent="handleDrop($event, 'file_monthly_type')">
+                                   @drop.prevent="handleDrop($event, 'file_monthly_type', 'monthly')">
                                 <div class="text-xl text-gray-400 mb-1">▦</div>
                                 <div class="text-xs text-gray-300">
-                                    <span v-if="formExcel.file_monthly_type" class="text-emerald-400 font-bold truncate block" :title="formExcel.file_monthly_type.name">{{ formExcel.file_monthly_type.name }}</span>
+                                    <span v-if="formMonthly.file_monthly_type" class="text-emerald-400 font-bold truncate block" :title="formMonthly.file_monthly_type.name">{{ formMonthly.file_monthly_type.name }}</span>
                                     <span v-else><b>Tipe Domestik vs Asing</b> (.xlsx)</span>
                                 </div>
-                                <input type="file" id="monthlyType" @change="handleFileSelect($event, 'file_monthly_type')" accept=".xlsx,.xls" class="hidden" />
+                                <input type="file" id="monthlyType" @change="handleFileSelect($event, 'file_monthly_type', 'monthly')" accept=".xlsx,.xls" class="hidden" />
                             </label>
                         </div>
 
                         <div class="flex justify-end mt-6 pt-4 border-t border-gray-800">
-                            <button type="submit" :disabled="formExcel.processing" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-2.5 px-6 rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50">
-                                <Upload v-if="!formExcel.processing" class="w-4 h-4" />
+                            <button type="submit" :disabled="formMonthly.processing" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-2.5 px-6 rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50">
+                                <Upload v-if="!formMonthly.processing" class="w-4 h-4" />
                                 <span v-else class="w-4 h-4 rounded-full border-2 border-white/20 border-t-white animate-spin"></span>
-                                {{ formExcel.processing ? 'Memproses di Background...' : 'Proses Semua File Excel' }}
+                                {{ formMonthly.processing ? 'Memproses Data Bulanan...' : 'Upload & Proses Data Bulanan KSEI' }}
                             </button>
                         </div>
                     </div>

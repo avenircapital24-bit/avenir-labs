@@ -61,6 +61,8 @@ def num(v):
         return None
 
 def parse_ksei_workbook(file_path):
+    if not file_path or file_path == 'none' or not os.path.exists(file_path):
+        return {'dateNow': '', 'datePrev': '', 'issuers': {}}
     import openpyxl
     wb = openpyxl.load_workbook(file_path, read_only=True, data_only=True)
     ws = wb.active
@@ -200,6 +202,8 @@ def date_from_rows(rows, startIdx, col):
     return None
 
 def parse_monthly_workbook(file_path):
+    if not file_path or file_path == 'none' or not os.path.exists(file_path):
+        return {'kind': 'unknown', 'date': '', 'issuers': {}}
     import openpyxl
     wb = openpyxl.load_workbook(file_path, read_only=True, data_only=True)
     ws = wb.active
