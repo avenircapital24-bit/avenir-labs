@@ -371,7 +371,10 @@ def main():
     brokers_path = sys.argv[5]
     master_stocks_path = sys.argv[6]
 
-    mapping_path = sys.argv[7] if len(sys.argv) > 7 else "docs/PRD/ownership/Ownership_Mapping-3.xlsx"
+    default_mapping = "docs/PRD/ownership/Ownership_Mapping-4.xlsx"
+    if not os.path.exists(default_mapping):
+        default_mapping = "docs/PRD/ownership/Ownership_Mapping-3.xlsx"
+    mapping_path = sys.argv[7] if len(sys.argv) > 7 else default_mapping
     mapping_data = parse_ownership_mapping_excel(mapping_path)
 
     try:

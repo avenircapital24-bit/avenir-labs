@@ -141,7 +141,22 @@ function komposisiDiff(targetDate){
   const prevSnap=arr[nowIdx-1], nowSnap=arr[nowIdx];
   const key=`${prevSnap.date}|${nowSnap.date}`;
   if(_komDiffCache && _komDiffCache.key===key) return _komDiffCache.val;
-  const idx=(snap)=>{ const m={}; if(!snap || !snap.issuers) return m; Object.entries(snap.issuers).forEach(([t,rows])=>{ const im={}; (rows||[]).forEach(r=>{ im[normInvestor(r.investor)]={shares:r.shares||0,pct:r.pct||0,name:r.investor,cls:r.cls,lf:r.lf}; }); m[t]=im; }); return m; };
+  const idx=(snap)=>{
+    const m={};
+    if(!snap || !snap.issuers || typeof snap.issuers !== 'object') return m;
+    Object.entries(snap.issuers).forEach(([t,rows])=>{
+      const im={};
+      if (Array.isArray(rows)) {
+        rows.forEach(r=>{
+          if (r && r.investor) {
+            im[normInvestor(r.investor)]={shares:r.shares||0,pct:r.pct||0,name:r.investor,cls:r.cls||'',lf:r.lf||''};
+          }
+        });
+      }
+      m[t]=im;
+    });
+    return m;
+  };
   const now=idx(nowSnap), prev=idx(prevSnap);
   const byIssuer={}, flat=[];
   const tickers=new Set([...Object.keys(now),...Object.keys(prev)]);

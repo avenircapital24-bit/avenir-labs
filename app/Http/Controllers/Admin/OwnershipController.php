@@ -213,14 +213,22 @@ class OwnershipController extends Controller
 
     public function getOwnershipData()
     {
-        // Find latest valid snapshot
-        $latestSnapshot = DB::table('ownership_snapshots')
-                            ->whereNotNull('file_path')
-                            ->orderBy('period_date', 'desc')
-                            ->orderBy('id', 'desc')
-                            ->first();
+        // Find latest valid snapshot whose file actually exists on disk
+        $snapshots = DB::table('ownership_snapshots')
+                        ->whereNotNull('file_path')
+                        ->orderBy('period_date', 'desc')
+                        ->orderBy('id', 'desc')
+                        ->get();
 
-        if (!$latestSnapshot || !Storage::disk('public')->exists($latestSnapshot->file_path)) {
+        $latestSnapshot = null;
+        foreach ($snapshots as $snap) {
+            if ($snap->file_path && Storage::disk('public')->exists($snap->file_path)) {
+                $latestSnapshot = $snap;
+                break;
+            }
+        }
+
+        if (!$latestSnapshot) {
             return response()->json([
                 'stats' => [],
                 'entities' => new \stdClass(),
@@ -232,6 +240,8 @@ class OwnershipController extends Controller
                 'institutions' => new \stdClass(),
                 'govHoldings' => [],
                 'investorSummaries' => new \stdClass(),
+                'insiderData' => ['snapshots' => []],
+                'monthlyData' => ['satu' => [], 'klas' => [], 'tipe' => []],
                 'dbOverrides' => [],
             ]);
         }
