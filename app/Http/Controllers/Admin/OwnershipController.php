@@ -44,24 +44,44 @@ class OwnershipController extends Controller
         }
 
         try {
-            $daily5pctPath = $request->hasFile('file_daily_5pct')
+            $hasDaily = $request->hasFile('file_daily_5pct');
+            $hasMonthlyType = $request->hasFile('file_monthly_type');
+            $hasMonthlyClass = $request->hasFile('file_monthly_classification');
+            $hasMonthly1pct = $request->hasFile('file_monthly_1pct');
+
+            $uploadedFileNames = [];
+
+            $daily5pctPath = $hasDaily
                 ? $request->file('file_daily_5pct')->storeAs('ownership_excel', 'daily_5pct_' . time() . '_' . $request->file('file_daily_5pct')->getClientOriginalName(), 'local')
                 : null;
-            $monthlyTypePath = $request->hasFile('file_monthly_type')
+            if ($hasDaily) $uploadedFileNames[] = 'Harian 5%: ' . $request->file('file_daily_5pct')->getClientOriginalName();
+
+            $monthlyTypePath = $hasMonthlyType
                 ? $request->file('file_monthly_type')->storeAs('ownership_excel', 'monthly_type_' . time() . '_' . $request->file('file_monthly_type')->getClientOriginalName(), 'local')
                 : null;
-            $monthlyClassificationPath = $request->hasFile('file_monthly_classification')
+            if ($hasMonthlyType) $uploadedFileNames[] = 'Tipe: ' . $request->file('file_monthly_type')->getClientOriginalName();
+
+            $monthlyClassificationPath = $hasMonthlyClass
                 ? $request->file('file_monthly_classification')->storeAs('ownership_excel', 'monthly_class_' . time() . '_' . $request->file('file_monthly_classification')->getClientOriginalName(), 'local')
                 : null;
-            $monthly1pctPath = $request->hasFile('file_monthly_1pct')
+            if ($hasMonthlyClass) $uploadedFileNames[] = 'Klasifikasi: ' . $request->file('file_monthly_classification')->getClientOriginalName();
+
+            $monthly1pctPath = $hasMonthly1pct
                 ? $request->file('file_monthly_1pct')->storeAs('ownership_excel', 'monthly_1pct_' . time() . '_' . $request->file('file_monthly_1pct')->getClientOriginalName(), 'local')
                 : null;
-            
+            if ($hasMonthly1pct) $uploadedFileNames[] = '1%: ' . $request->file('file_monthly_1pct')->getClientOriginalName();
+
+            $hasMonthly = $hasMonthlyType || $hasMonthlyClass || $hasMonthly1pct;
+            $snapshotType = ($hasDaily && $hasMonthly) ? 'Kombinasi' : ($hasMonthly ? 'Bulanan' : 'Harian (≥5%)');
+            $filesSummary = implode(', ', $uploadedFileNames);
+
             $periodDate = $request->date_current ?: date('Y-m-d');
 
             // Store snapshot
             $snapshotId = DB::table('ownership_snapshots')->insertGetId([
                 'period_date' => $periodDate,
+                'snapshot_type' => $snapshotType,
+                'files_summary' => $filesSummary,
                 'file_path' => null, // Will be updated by the Job to point to JSON
                 'created_at' => now(),
                 'updated_at' => now(),

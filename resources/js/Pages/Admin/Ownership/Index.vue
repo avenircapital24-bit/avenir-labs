@@ -532,8 +532,11 @@ const loadBumiExample = () => {
                             <div>
                                 <div class="text-sm font-bold text-white flex items-center gap-2">
                                     {{ snap.period_date }}
-                                    <span class="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded font-mono">KSEI ≥5%</span>
+                                    <span v-if="snap.snapshot_type === 'Bulanan'" class="text-[10px] bg-blue-500/10 text-blue-400 border border-blue-500/20 px-2 py-0.5 rounded font-mono">Bulanan</span>
+                                    <span v-else-if="snap.snapshot_type === 'Kombinasi'" class="text-[10px] bg-purple-500/10 text-purple-400 border border-purple-500/20 px-2 py-0.5 rounded font-mono">Kombinasi (Harian &amp; Bulanan)</span>
+                                    <span v-else class="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded font-mono">{{ snap.snapshot_type || 'Harian (≥5%)' }}</span>
                                 </div>
+                                <div v-if="snap.files_summary" class="text-xs text-gray-300 mt-1 font-mono break-all">{{ snap.files_summary }}</div>
                                 <div class="text-xs text-gray-500 mt-0.5">Diunggah: {{ new Date(snap.created_at).toLocaleString('id-ID') }}</div>
                             </div>
                             <button @click="deleteSnapshot(snap.id)" class="text-xs text-gray-400 hover:text-red-400 border border-gray-700 hover:border-red-500 px-3 py-1.5 rounded-md transition-colors flex items-center gap-1">
