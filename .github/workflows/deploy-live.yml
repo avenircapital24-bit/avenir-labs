@@ -28,7 +28,8 @@ jobs:
             git remote set-url origin git@github.com:hasanarofid/avenir-new.git || true
 
             # 2. Tarik kode terbaru dari branch live
-            git fetch origin live --prune || (git remote prune origin && git fetch origin live)
+            git fetch --all
+            git checkout -f live || true
             git reset --hard origin/live
 
 
