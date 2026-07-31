@@ -812,13 +812,12 @@ function controllerCard(audit){
   else if(typeKey==='direct'||typeKey==='direct_corp') explain=`Korporasi/individu memegang langsung sebagai pemegang saham terbesar.`;
   else if(typeKey==='government') explain=`Negara/BUMN merupakan pemegang saham dominan.`;
   const strengthStr = c.strength || (c.pct >= 50 ? 'Mayoritas absolut' : c.pct >= 25 ? 'Pengendali efektif' : 'Pemegang Utama');
-  const grp=c.group?`<span class="strengthPill" style="border-color:rgba(53,208,111,.4);color:#6dff9d;cursor:pointer" onclick="focusGroup('${c.group.replace(/'/g,"\\'")}')">◈ ${c.group}</span>`:'';
-  const badge=c.manual?`<span class="manualBadge">✎ Manual</span>`:'';
+  const grp=c.group?`<span class="strengthPill" style="border-color:rgba(53,208,111,.4);color:#6dff9d;cursor:pointer" onclick="focusGroup('${c.group.replace(/'/g,"\\'")}')">❖ ${c.group}</span>`:'';
   const ov=overrides[window._vanillaSelectedKey];
   const chartImg=(c.manual && ov && ov.chartImage) ? `<img class="chartThumb" src="${ov.chartImage}" onclick="openLightbox('${ov.chartImage}')" title="Klik untuk perbesar — ${ov.pdfFile?'pratinjau halaman 1 PDF sumber':'bagan sumber'}"/>` : '';
   const pdfBtn=(c.manual && ov && ov.pdfFile) ? `<div style="margin-top:8px"><span class="miniBtn" onclick="downloadAttachedPdf('${window._vanillaSelectedKey}')">⬇ Unduh PDF sumber${ov.pdfName?(' — '+shortLabel(ov.pdfName,22)):''}</span></div>` : '';
   return `<div class="ctrlCard">
-    <div class="ctrlHead"><span class="ctrlType ${tcls}">${tlabel}</span><span class="strengthPill">${strengthStr}</span>${grp}${badge}</div>
+    ${grp ? `<div class="ctrlHead">${grp}</div>` : ''}
     <div class="ctrlName">${nameHtml}</div>
     <div class="ctrlHead" style="margin-top:6px"><span class="ctrlPct">${c.pct!=null?fmtPct(c.pct):'—'}</span><span class="ctrlMeta">stake pengendali</span></div>
     <div class="ctrlMeta" style="margin-top:8px">${explain}</div>
