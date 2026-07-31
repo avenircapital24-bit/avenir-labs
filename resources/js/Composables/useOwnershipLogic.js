@@ -3,6 +3,8 @@ import { initVanillaLogic } from './vanillaPrdLogic';
 
 // Global state so it's shared across components if imported multiple times
 const dataLoaded = ref(false);
+const loadError = ref(null);   // string | null
+const dataEmpty = ref(false);  // true jika JSON sukses dimuat tapi entities kosong (job belum selesai)
 const entities = shallowRef({});
 const edges = shallowRef([]);
 const changes = shallowRef([]);
@@ -72,6 +74,14 @@ export function setOwnershipData(DATA) {
     stats.value = DATA.stats || {};
 
     entityArr.value = Object.values(entities.value);
+
+    // Guard: jika entities kosong, pipeline Python belum selesai diproses
+    if (Object.keys(entities.value).length === 0) {
+        dataEmpty.value = true;
+        dataLoaded.value = true; // tetap set true agar loading spinner berhenti
+        return;
+    }
+    dataEmpty.value = false;
     
     if (entities.value['E:BRPT']) selectedKey.value = 'E:BRPT';
     else selectedKey.value = (stats.value && stats.value.defaultKey) || Object.keys(entities.value)[0] || '';
@@ -132,10 +142,16 @@ export function setOwnershipData(DATA) {
 // Async Load Data
 export async function loadOwnershipData(url = '/desk-brief/ownership-intelligence/data', force = false) {
     if (dataLoaded.value && !force) return;
+    loadError.value = null;
     // Reset if force-loading (e.g. mockup vs production)
     if (force) dataLoaded.value = false;
     try {
         const res = await fetch(url);
+        if (!res.ok) {
+            loadError.value = `Server error: ${res.status} ${res.statusText}`;
+            dataLoaded.value = true;
+            return;
+        }
         const DATA = await res.json();
 
         // Also fetch master stocks for sector icons & logos
@@ -157,7 +173,9 @@ export async function loadOwnershipData(url = '/desk-brief/ownership-intelligenc
 
         setOwnershipData(DATA);
     } catch (err) {
-        console.error("Failed to load ownership data:", err);
+        console.error('Failed to load ownership data:', err);
+        loadError.value = err.message || 'Gagal memuat data.';
+        dataLoaded.value = true;
     }
 }
 
@@ -412,4 +430,4 @@ export function affiliationAudit(issuerKey) {
     return { bloc, largest, hidden };
 }
 
-export { dataLoaded, entities, edges, changes, audits, investorSummaries, stats, entityArr, outEdges, inEdges, changeByFrom, changeByTo };
+export { dataLoaded, loadError, dataEmpty, entities, edges, changes, audits, investorSummaries, stats, entityArr, outEdges, inEdges, changeByFrom, changeByTo };

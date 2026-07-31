@@ -64,7 +64,6 @@ class ProcessOwnershipCsvJob implements ShouldQueue
         if (!$output) {
             Log::error("Python script returned no output.");
             @unlink($brokersFile);
-        @unlink($masterStocksFile);
             @unlink($masterStocksFile);
             return;
         }
@@ -73,7 +72,7 @@ class ProcessOwnershipCsvJob implements ShouldQueue
         if (!$result || !isset($result['status']) || $result['status'] !== 'success') {
             Log::error("Python script failed. Output: " . substr($output, 0, 500));
             @unlink($brokersFile);
-        @unlink($masterStocksFile);
+            @unlink($masterStocksFile);
             return;
         }
 

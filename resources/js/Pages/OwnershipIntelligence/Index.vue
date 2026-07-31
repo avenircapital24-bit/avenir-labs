@@ -3,7 +3,7 @@ import { ref, onMounted, onUnmounted, nextTick } from 'vue';
 import { Head } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 
-import { loadOwnershipData, dataLoaded, activeTab, activeMode } from '../../Composables/useOwnershipLogic';
+import { loadOwnershipData, dataLoaded, loadError, dataEmpty, activeTab, activeMode } from '../../Composables/useOwnershipLogic';
 
 import SelectorPanel from './Components/SelectorPanel.vue';
 import KpiGrid from './Components/KpiGrid.vue';
@@ -100,6 +100,18 @@ onUnmounted(() => {
   <AppLayout>
     <div v-if="!dataLoaded" style="display:flex; justify-content:center; align-items:center; min-height:80vh;">
       <h3 style="color:var(--text); font-weight:600;">Memuat data Ownership Intelligence...</h3>
+    </div>
+
+    <div v-else-if="loadError" style="display:flex; flex-direction:column; justify-content:center; align-items:center; min-height:80vh; gap:12px;">
+      <h3 style="color:#ff5c67; font-weight:600;">⚠ Gagal memuat data</h3>
+      <p style="color:var(--text-muted); font-size:0.9rem;">{{ loadError }}</p>
+      <p style="color:var(--text-muted); font-size:0.85rem;">Silakan coba refresh halaman atau hubungi administrator.</p>
+    </div>
+
+    <div v-else-if="dataEmpty" style="display:flex; flex-direction:column; justify-content:center; align-items:center; min-height:80vh; gap:12px;">
+      <h3 style="color:#f6c247; font-weight:600;">⏳ Data sedang diproses</h3>
+      <p style="color:var(--text-muted); font-size:0.9rem;">Sistem sedang membangun jaringan kepemilikan dari file Excel yang baru diunggah.</p>
+      <p style="color:var(--text-muted); font-size:0.85rem;">Silakan refresh halaman dalam beberapa menit. Pastikan <code>php artisan queue:work</code> berjalan di server.</p>
     </div>
 
     <div v-else>
