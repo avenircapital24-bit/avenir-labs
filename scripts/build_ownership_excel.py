@@ -133,7 +133,13 @@ def parse_ksei_workbook(file_path):
             'sharesPrev': sharesPrev,
             'type': cur['type'],
             'domicile': cur['domicile'],
-            'brokerCount': len(cur['rows'])
+            'brokerCount': len(cur['rows']),
+            # Alias for FE compatibility (vanillaPrdLogic.js expects r.pct, r.shares, r.lf, r.cls)
+            'pct': cur['pctNow'],
+            'shares': cur['sharesNow'],
+            'prev': cur['pctPrev'],
+            'lf': 'L' if 'LOCAL' in str(cur['domicile']).upper() else ('F' if cur['domicile'] else ''),
+            'cls': cur['type'],
         })
 
     try:
