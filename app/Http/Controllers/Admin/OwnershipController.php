@@ -249,6 +249,15 @@ class OwnershipController extends Controller
         $jsonContent = Storage::disk('public')->get($latestSnapshot->file_path);
         $data = json_decode($jsonContent, true);
 
+        if ($data && is_array($data)) {
+            if (!isset($data['insiderData'])) {
+                $data['insiderData'] = ['snapshots' => []];
+            }
+            if (!isset($data['monthlyData'])) {
+                $data['monthlyData'] = ['satu' => [], 'klas' => [], 'tipe' => []];
+            }
+        }
+
         // Fetch DB Manual Inputs and map to dbOverrides for frontend sync
         $manualInputs = OwnershipManualInput::all();
         $dbOverrides = [];

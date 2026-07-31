@@ -33,7 +33,13 @@ let overrides = Object.assign({}, loadOverrides(), DATA.dbOverrides || {});
 /* ============ DAILY KSEI ≥5% INSIDER SNAPSHOTS ============ */
 const INSIDER_STORE_KEY = 'avenir_insider_snapshots_v1';
 function loadInsider(){
-  try{ const raw=localStorage.getItem(INSIDER_STORE_KEY); return raw?JSON.parse(raw):{snapshots:[]}; }
+  try{
+    const raw=localStorage.getItem(INSIDER_STORE_KEY);
+    if(!raw) return {snapshots:[]};
+    const parsed = JSON.parse(raw);
+    const snaps = Array.isArray(parsed.snapshots) ? parsed.snapshots.filter(s => s && s.issuers && typeof s.issuers === 'object') : [];
+    return { snapshots: snaps };
+  }
   catch(e){ return {snapshots:[]}; }
 }
 function saveInsider(){
@@ -54,7 +60,16 @@ if((!insiderData.snapshots || !insiderData.snapshots.length) && KSEI_SEED && KSE
 /* ============ MONTHLY KSEI DATA (1% composition, classification, type) ============ */
 const MONTHLY_STORE_KEY = 'avenir_monthly_data_v1';
 function loadMonthly(){
-  try{ const raw=localStorage.getItem(MONTHLY_STORE_KEY); return raw?JSON.parse(raw):{satu:[],klas:[],tipe:[]}; }
+  try{
+    const raw=localStorage.getItem(MONTHLY_STORE_KEY);
+    if(!raw) return {satu:[],klas:[],tipe:[]};
+    const parsed = JSON.parse(raw);
+    return {
+      satu: Array.isArray(parsed.satu) ? parsed.satu.filter(s => s && s.issuers && typeof s.issuers === 'object') : [],
+      klas: Array.isArray(parsed.klas) ? parsed.klas.filter(s => s && s.issuers && typeof s.issuers === 'object') : [],
+      tipe: Array.isArray(parsed.tipe) ? parsed.tipe.filter(s => s && s.issuers && typeof s.issuers === 'object') : []
+    };
+  }
   catch(e){ return {satu:[],klas:[],tipe:[]}; }
 }
 function saveMonthly(){
