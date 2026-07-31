@@ -586,17 +586,38 @@ def main():
                          for k, v in inv_map.items()}
 
     # -----------------------------------------------------------
-    # Build groups (investor yang memegang >= 2 emiten dengan >= 5%)
+    # Build groups (investor yang memegang >= 2 emiten)
     # -----------------------------------------------------------
     for ik, summary in investorSummaries.items():
-        big_holds = [i for i in summary['issuers'] if i['pct'] >= 5]
-        if len(big_holds) >= 2:
-            groups[ik] = {
-                'label': summary['label'],
-                'members': [i['ticker'] for i in big_holds],
-                'totalPct': summary['totalPct'],
-                'nIssuers': len(big_holds)
-            }
+        if summary['nIssuers'] >= 2:
+            ctrl_issuers = []
+            minor_holdings = []
+            for i in summary['issuers']:
+                ek = f"E:{i['ticker']}"
+                if i['pct'] >= 20:
+                    ctrl_issuers.append({
+                        'key': ek,
+                        'ticker': i['ticker'],
+                        'controllerPct': round(i['pct'], 2)
+                    })
+                elif i['pct'] >= 1:
+                    minor_holdings.append({
+                        'key': ek,
+                        'ticker': i['ticker'],
+                        'pct': round(i['pct'], 2),
+                        'holder': summary['label'],
+                        'controlling': False
+                    })
+            if ctrl_issuers or minor_holdings:
+                groups[ik] = {
+                    'label': summary['label'],
+                    'issuerCount': len(ctrl_issuers),
+                    'issuers': ctrl_issuers,
+                    'holdings': minor_holdings,
+                    'suspected': [],
+                    'anchors': [{'key': ik, 'label': summary['label'], 'kind': 'investor'}],
+                    'totalPct': summary['totalPct']
+                }
 
     # -----------------------------------------------------------
     # Prepare the Insider & Monthly Data for Vue Client rendering
