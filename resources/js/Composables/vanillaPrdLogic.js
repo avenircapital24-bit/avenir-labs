@@ -1530,13 +1530,18 @@ function renderGroups(){
   if(!host) return;
   // build a shallow-cloned view of computed groups, then merge in manual overrides
   const merged={};
-  Object.entries(groups).forEach(([lbl,g])=>{ merged[lbl]={...g, issuers:[...g.issuers], suspected:[...(g.suspected||[])], manualIssuers:[]}; });
-  Object.entries(overrides).forEach(([key,o])=>{
-    if(!o.group) return;
+  Object.entries(groups || {}).forEach(([lbl,g])=>{
+    if(!g) return;
+    const gIssuers = Array.isArray(g.issuers) ? g.issuers : [];
+    const gSuspected = Array.isArray(g.suspected) ? g.suspected : [];
+    merged[lbl]={...g, issuers:[...gIssuers], suspected:[...gSuspected], manualIssuers:[]};
+  });
+  Object.entries(overrides || {}).forEach(([key,o])=>{
+    if(!o || !o.group) return;
     if(!merged[o.group]) merged[o.group]={label:o.group, issuerCount:0, issuers:[], suspected:[], holdings:[], anchors:[], manualIssuers:[]};
     const e=ent(key);
     // avoid duplicate if already present from automatic detection
-    const already = merged[o.group].issuers.some(i=>i.key===key) || (merged[o.group].suspected||[]).some(i=>i.key===key);
+    const already = (merged[o.group].issuers || []).some(i=>i.key===key) || ((merged[o.group].suspected||[])).some(i=>i.key===key);
     if(!already){
       merged[o.group].manualIssuers.push({key, ticker:e.ticker||key, issuer:e.label||key, pct:o.uboPct, ubo:o.ubo});
     }
@@ -1545,7 +1550,7 @@ function renderGroups(){
   if(!arr.length){ host.innerHTML='<div class="readCard"><p class="muted">Tidak ada grup konglomerat terdeteksi.</p></div>'; return; }
   const intro=`<div class="readCard intel" style="margin-bottom:14px"><h4>Peta Grup Konglomerat</h4><p>${arr.length} grup dibangun dari <b>kepemilikan saham aktual</b> oleh entitas pengendali spesifik, digabung dengan data manual dari Admin. Emiten <b>terkendali</b> = anchor memegang ≥20%; <b>diduga terafiliasi</b> = pengendali resmi opaque tapi anchor grup ikut memegang saham; <b>minor</b> = 1–20%; <b>✎ manual</b> = ditambahkan lewat Admin. Kepemilikan lewat <b>bank/sekuritas dikecualikan</b> dari deteksi otomatis.</p></div>`;
   const cards=arr.map(g=>{
-    const ctrl=g.issuers.slice(0,16).map(i=>`<span class="gpill" onclick="setSelected('${i.key}')">${i.ticker}<span class="pp">${fmtPct(i.controllerPct)}</span></span>`).join('');
+    const ctrl=(g.issuers||[]).slice(0,16).map(i=>`<span class="gpill" onclick="setSelected('${i.key}')">${i.ticker}<span class="pp">${fmtPct(i.controllerPct)}</span></span>`).join('');
     const suspList=(g.suspected||[]);
     const susp=suspList.slice(0,12).map(h=>`<span class="gpill suspect" onclick="setSelected('${h.key}')" title="Pengendali resmi opaque; ${h.holder} ikut memegang ${fmtPct(h.pct)}">${h.ticker}<span class="pp" style="color:#ffb060">${fmtPct(h.pct)}</span></span>`).join('');
     const minorList=(g.holdings||[]).filter(h=>!h.controlling && !h.suspected);
