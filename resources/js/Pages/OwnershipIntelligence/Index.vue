@@ -120,26 +120,6 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <!-- SUB NAV: 13 menu Ownership Intelligence -->
-      <!-- <nav class="subnav nav-oi">
-        <span class="grp gDetail" v-show="currentMode === 'detail'">Detail</span>
-        <a :class="{ active: currentTab === 'networkPane' }" data-nav="networkPane" data-mode="detail" v-show="currentMode === 'detail'" @click="vSwitchTab('networkPane')"><span class="ic">◎</span> Jaringan Kepemilikan</a>
-        <a :class="{ active: currentTab === 'auditPane' }" data-nav="auditPane" data-mode="detail" v-show="currentMode === 'detail'" @click="vSwitchTab('auditPane')"><span class="ic">◌</span> Profil Emiten</a>
-        
-        <span class="sep" v-show="currentMode === 'global'"></span>
-        <span class="grp gGlobal" v-show="currentMode === 'global'">Analisis Global</span>
-        <a :class="{ active: currentTab === 'groupPane' }" data-nav="groupPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('groupPane')"><span class="ic">◈</span> Grup Konglomerat</a>
-        <a :class="{ active: currentTab === 'govPane' }" data-nav="govPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('govPane')"><span class="ic">🏛</span> Kepemilikan Negara</a>
-        <a :class="{ active: currentTab === 'instPane' }" data-nav="instPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('instPane')"><span class="ic">▤</span> Investor Institusi</a>
-        <a :class="{ active: currentTab === 'shadowPane' }" data-nav="shadowPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('shadowPane')"><span class="ic">◇</span> Jaringan Tersembunyi</a>
-        <a :class="{ active: currentTab === 'insiderPane' }" data-nav="insiderPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('insiderPane')"><span class="ic">⇅</span> Pergerakan ≥5%</a>
-        <a :class="{ active: currentTab === 'komposisiPane' }" data-nav="komposisiPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('komposisiPane')"><span class="ic">◧</span> Komposisi Pemegang</a>
-        <a :class="{ active: currentTab === 'klasifikasiPane' }" data-nav="klasifikasiPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('klasifikasiPane')"><span class="ic">▦</span> Klasifikasi</a>
-        <a :class="{ active: currentTab === 'tipePane' }" data-nav="tipePane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('tipePane')"><span class="ic">◐</span> Domestik vs Asing</a>
-        <a :class="{ active: currentTab === 'proxyPane' }" data-nav="proxyPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('proxyPane')"><span class="ic">⛓</span> Penelusuran Proxy</a>
-        <a :class="{ active: currentTab === 'methodPane' }" data-nav="methodPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('methodPane')"><span class="ic">ⓘ</span> Metodologi</a>
-      </nav> -->
-
       <main class="main">
         <section class="modeToggle">
           <button class="modeBtn" :class="{ on: currentMode === 'detail' }" data-mode="detail" @click="vSwitchMode('detail')">🔍 Detail Emiten</button>
