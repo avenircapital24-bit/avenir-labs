@@ -417,8 +417,14 @@ def main():
     institutions = {"top": [], "flow": {"buy": [], "sell": []}}
     govHoldings = []
     
-    # Generate entities & edges from daily 5% (to emulate the graph logic)
-    for ticker, holds in daily_res['issuers'].items():
+    # Prefer 1% monthly composition (satu_res) for primary graph topology if available, else daily 5%
+    graph_source = (satu_res and satu_res.get('issuers')) and satu_res['issuers'] or daily_res['issuers']
+    if satu_res and satu_res.get('date'):
+        stats['latestDate'] = satu_res['date']
+    elif daily_res and daily_res.get('dateNow'):
+        stats['latestDate'] = daily_res['dateNow']
+
+    for ticker, holds in graph_source.items():
         ek = get_entity_key('issuer', ticker)
         if ek not in entities:
             ms = master_stocks.get(ticker, {})
@@ -432,31 +438,43 @@ def main():
             }
         
         for h in holds:
-            ik = get_entity_key('investor', h['investor'])
+            inv_name = h.get('investor')
+            if not inv_name: continue
+            ik = get_entity_key('investor', inv_name)
             if ik not in entities:
                 entities[ik] = {
-                    "key": ik, "label": h['investor'], "kind": "investor", "norm": h['investor'], "listed": False
+                    "key": ik, "label": inv_name, "kind": "investor", "norm": inv_name, "listed": False
                 }
             
+            pct_val = h.get('pctNow') if 'pctNow' in h else h.get('pct')
+            shares_val = h.get('sharesNow') if 'sharesNow' in h else h.get('shares')
+            lf_val = h.get('lf') if 'lf' in h else ("L" if "LOCAL" in str(h.get('domicile','')).upper() else "F")
+            cls_val = h.get('cls') or h.get('type') or ''
+
             # Map Edge
-            if h['pctNow']:
+            if pct_val:
                 edges.append({
-                    "from": ik, "to": ek, "pct": h['pctNow'], "shares": h['sharesNow'],
-                    "investor": h['investor'], "issuer": ticker, "ticker": ticker,
-                    "classification": h['type'], "local_foreign": "L" if "LOCAL" in str(h['domicile']).upper() else "F",
-                    "is_government": "PEMERINTAH" in h['investor'].upper()
+                    "from": ik, "to": ek, "pct": pct_val, "shares": shares_val,
+                    "investor": inv_name, "issuer": ticker, "ticker": ticker,
+                    "classification": cls_val, "local_foreign": lf_val,
+                    "is_government": "PEMERINTAH" in inv_name.upper()
                 })
-                
-            # Map Change
-            if h['change']:
+
+    # Always generate changes from daily 5% movements
+    for ticker, holds in daily_res['issuers'].items():
+        for h in holds:
+            if h.get('change'):
+                inv_name = h['investor']
+                ik = get_entity_key('investor', inv_name)
+                ek = get_entity_key('issuer', ticker)
                 changes.append({
-                    "from": ik, "to": ek, "investor": h['investor'], "ticker": ticker, "issuer": ticker,
+                    "from": ik, "to": ek, "investor": inv_name, "ticker": ticker, "issuer": ticker,
                     "direction": "BUY" if h['change'] > 0 else "SELL",
-                    "latestPct": h['pctNow'] or 0, "deltaShares": h['change'],
+                    "latestPct": h.get('pctNow') or 0, "deltaShares": h['change'],
                     "magnitude": abs(h['change']),
-                    "localForeign": "L" if "LOCAL" in str(h['domicile']).upper() else "F",
-                    "classification": h['type'],
-                    "isGovernment": "PEMERINTAH" in h['investor'].upper()
+                    "localForeign": "L" if "LOCAL" in str(h.get('domicile','')).upper() else "F",
+                    "classification": h.get('type',''),
+                    "isGovernment": "PEMERINTAH" in inv_name.upper()
                 })
                 
     stats['entities'] = len(entities)
