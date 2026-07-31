@@ -488,6 +488,31 @@ def main():
             control_label = 'Tersebar'
         ticker = ek.replace('E:', '')
         m_info = mapping_data.get(ticker, {})
+
+        # Confidence score: proxy kualitas data (0–100)
+        conf = 50
+        if total_pct >= 75: conf += 20
+        elif total_pct >= 50: conf += 10
+        if m_info.get('ubo'): conf += 15
+        if n_owners >= 3: conf += 5
+        if residual > 60: conf -= 20
+        elif residual > 40: conf -= 10
+        confidence = max(0, min(100, conf))
+
+        # Risk score berdasarkan HHI & residual
+        risk_score = min(100, int(hhi / 100) + int(residual / 2))
+        if risk_score >= 70: risk_label = 'High'
+        elif risk_score >= 40: risk_label = 'Medium'
+        else: risk_label = 'Low'
+
+        # Local/Foreign/Unknown breakdown
+        local_pct = sum(e['pct'] for e in elist if e.get('local_foreign') == 'L')
+        foreign_pct = sum(e['pct'] for e in elist if e.get('local_foreign') == 'F')
+        unknown_pct = max(0.0, total_pct - local_pct - foreign_pct)
+
+        # Issuer name from entities
+        issuer_name = entities.get(ek, {}).get('label', ticker)
+
         audits[ek] = {
             'hhi': hhi,
             'residual': round(residual, 2),
@@ -496,6 +521,14 @@ def main():
             'nOwners': n_owners,
             'hasGov': has_gov,
             'controlLabel': control_label,
+            'confidence': confidence,
+            'riskScore': risk_score,
+            'riskLabel': risk_label,
+            'ticker': ticker,
+            'issuer': issuer_name,
+            'localPct': round(local_pct, 2),
+            'foreignPct': round(foreign_pct, 2),
+            'unknownPct': round(unknown_pct, 2),
             'ubo': m_info.get('ubo', ''),
             'controller': {
                 'name': m_info.get('ubo') or m_info.get('pengendali') or (elist[0]['investor'] if elist else '-'),
