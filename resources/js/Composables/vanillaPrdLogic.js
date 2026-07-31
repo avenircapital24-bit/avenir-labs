@@ -372,9 +372,9 @@ function renderKpis(){
   const sell=rel.filter(c=>c.direction==='SELL'||c.direction==='EXIT').length;
   const kpis=[];
   if(e.kind==='issuer'){
-    kpis.push(['Audit confidence', audit?audit.confidence+' / 100':'-', audit?'Issuer-level data quality':'No audit']);
-    kpis.push(['Control concentration', audit?fmtPct(audit.top1):'-', audit?audit.controlLabel:'']);
-    kpis.push(['Government stake', audit?fmtPct(audit.govPct):'-', 'Disclosed SOE / gov holders','amber']);
+    kpis.push(['Audit confidence', audit&&audit.confidence!=null?audit.confidence+' / 100':'-', audit?'Issuer-level data quality':'No audit']);
+    kpis.push(['Control concentration', (audit&&audit.top1!=null)?fmtPct(audit.top1):'-', audit?audit.controlLabel:'']);
+    kpis.push(['Government stake', (audit&&audit.govPct!=null)?fmtPct(audit.govPct):'-', 'Disclosed SOE / gov holders','amber']);
     kpis.push(['Residual proxy', audit?fmtPct(audit.residual):'-', '100% − disclosed coverage']);
     kpis.push(['Foreign holders', audit?fmtPct(audit.foreignPct):'-', 'Disclosed foreign stake','blue']);
     kpis.push(['Upstream owners', ownerCount, 'Direct disclosed owners']);

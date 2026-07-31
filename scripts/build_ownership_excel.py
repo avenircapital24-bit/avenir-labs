@@ -526,7 +526,12 @@ def main():
         # Issuer name from entities
         issuer_name = entities.get(ek, {}).get('label', ticker)
 
+        top1 = max((e['pct'] for e in elist), default=0.0)
+        gov_pct = sum(e['pct'] for e in elist if e.get('is_government'))
+
         audits[ek] = {
+            'top1': round(top1, 2),
+            'govPct': round(gov_pct, 2),
             'hhi': hhi,
             'residual': round(residual, 2),
             'floatProxy': round(float_proxy, 2),
