@@ -586,12 +586,32 @@ function drawNet(svg){
   const elabelStr=links.map((l,i)=>`<text class="elabel" data-i="${i}" data-a="${l.from}" data-b="${l.to}">${l.pct?fmtPct(l.pct):''}</text>`).join('');
   const LOGOS_MAP=window.LOGOS||{};
   const MASTER_MAP=window.MASTER_STOCKS||{};
+  const NAME_TO_STOCK_MAP={};
+  Object.values(MASTER_MAP).forEach(st => {
+    if(st && st.code && st.name) {
+      const cleanName = st.name.replace(/,?\s*TBK\.?/gi, '').replace(/^PT\.?\s*/gi, '').replace(/\./g, '').trim().toUpperCase();
+      NAME_TO_STOCK_MAP[cleanName] = st;
+      NAME_TO_STOCK_MAP[st.name.toUpperCase()] = st;
+      NAME_TO_STOCK_MAP[st.code.toUpperCase()] = st;
+    }
+  });
+
   const clipDefs=[];
   const nodeStr=nodes.map(n=>{
     const r=nodeRadius(n.key,center); const cls=nodeClass(n.key,center);
-    const e=ent(n.key); const ticker=e.ticker || (n.key.startsWith('E:') ? n.key.slice(2) : null);
+    const e=ent(n.key);
+    let ticker=e.ticker || (n.key.startsWith('E:') ? n.key.slice(2) : null);
+    let stockObj = ticker ? MASTER_MAP[ticker] : null;
+    
+    if(!stockObj) {
+      const cleanLbl = (e.label || n.key.replace(/^[EI]:/, '')).replace(/,?\s*TBK\.?/gi, '').replace(/^PT\.?\s*/gi, '').replace(/\./g, '').trim().toUpperCase();
+      stockObj = NAME_TO_STOCK_MAP[cleanLbl] || NAME_TO_STOCK_MAP[e.label ? e.label.toUpperCase() : ''];
+      if(stockObj) ticker = stockObj.code;
+    }
+
     const ini=(ticker||(e.label||'?')).slice(0,2).toUpperCase();
-    const logo=(ticker && LOGOS_MAP[ticker]) ? LOGOS_MAP[ticker] : (ticker && MASTER_MAP[ticker] ? MASTER_MAP[ticker].logo_url : null);
+    const logo=(ticker && LOGOS_MAP[ticker]) ? LOGOS_MAP[ticker] : (stockObj && stockObj.logo_url ? stockObj.logo_url : (e.logo_url || null));
+
     if(logo){
       const cid='lc_'+n.key.replace(/[^A-Za-z0-9]/g,'_');
       clipDefs.push(`<clipPath id="${cid}"><circle r="${r-1.5}"/></clipPath>`);

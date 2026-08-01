@@ -45,11 +45,28 @@ def title_case(s):
     if not isinstance(s, str) or pd.isna(s): return ""
     return str(s).title()
 
-def get_entity_key(kind, ticker_or_name):
+def get_entity_key(kind, ticker_or_name, master_stocks=None):
     if kind == 'issuer':
         return f"E:{ticker_or_name}"
-    else:
-        return f"I:{str(ticker_or_name).strip().upper()}"
+    raw = str(ticker_or_name).strip().upper()
+    if raw.startswith('UBO:'):
+        return raw
+
+    import re
+    clean = re.sub(r',?\s*TBK\.?', '', raw, flags=re.IGNORECASE)
+    clean = re.sub(r'^PT\.?\s*', '', clean, flags=re.IGNORECASE)
+    clean = re.sub(r'\.', '', clean).strip()
+
+    if master_stocks:
+        for code, ms in master_stocks.items():
+            ms_name = str(ms.get('name', '')).upper()
+            ms_clean = re.sub(r',?\s*TBK\.?', '', ms_name, flags=re.IGNORECASE)
+            ms_clean = re.sub(r'^PT\.?\s*', '', ms_clean, flags=re.IGNORECASE)
+            ms_clean = re.sub(r'\.', '', ms_clean).strip()
+            if (clean and clean == ms_clean) or raw == ms_name or code == clean:
+                return f"E:{code}"
+
+    return f"I:{clean if clean else raw}"
 
 def num(v):
     if v == '' or v is None: return None
@@ -509,11 +526,23 @@ def main():
         for h in holds:
             inv_name = h.get('investor')
             if not inv_name: continue
-            ik = get_entity_key('investor', inv_name)
+            ik = get_entity_key('investor', inv_name, master_stocks)
             if ik not in entities:
-                entities[ik] = {
-                    "key": ik, "label": inv_name, "kind": "investor", "norm": inv_name, "listed": False
-                }
+                if ik.startswith('E:'):
+                    matched_ticker = ik[2:]
+                    ms = master_stocks.get(matched_ticker, {})
+                    entities[ik] = {
+                        "key": ik, "label": inv_name, "ticker": matched_ticker,
+                        "kind": "issuer", "norm": matched_ticker, "listed": True,
+                        "logo_url": ms.get("logo_url", ""),
+                        "sector": ms.get("sector", ""),
+                        "sub_industry": ms.get("sub_industry", ""),
+                        "is_sharia": ms.get("is_sharia", False)
+                    }
+                else:
+                    entities[ik] = {
+                        "key": ik, "label": inv_name, "kind": "investor", "norm": inv_name, "listed": False
+                    }
             
             pct_val = h.get('pctNow') if 'pctNow' in h else h.get('pct')
             shares_val = h.get('sharesNow') if 'sharesNow' in h else h.get('shares')
