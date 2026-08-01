@@ -242,6 +242,59 @@ Object.defineProperty(window, '_depth', { set: (v) => { depth = v; } });
 Object.defineProperty(window, '_directionMode', { set: (v) => { directionMode = v; } });
 const outEdges = {}, inEdges = {};
 for (const e of edges){ (outEdges[e.from] ||= []).push(e); (inEdges[e.to] ||= []).push(e); }
+
+function syncUboNodesAndEdges() {
+  const allKeys = new Set([...Object.keys(overrides), ...Object.keys(audits || {})]);
+  allKeys.forEach(k => {
+    const key = k.startsWith('E:') ? k : `E:${k}`;
+    const audit = audits[k] || audits[key];
+    const ctrl = effectiveController(key, audit);
+    
+    if (ctrl && ctrl.name) {
+      // Split names if combined (e.g. "Nirwan D. Bakrie dan Anthony Salim" -> ["Nirwan D. Bakrie", "Anthony Salim"])
+      const rawNames = ctrl.name.split(/\s+dan\s+|\s+&\s+|\s*,\s*/i);
+      rawNames.forEach(rawName => {
+        const uboName = rawName.replace(/\(.*?\)/g, '').trim();
+        if (!uboName || uboName.length < 3) return;
+        const uboKey = `UBO:${uboName.toUpperCase()}`;
+        
+        if (!entities[uboKey]) {
+          entities[uboKey] = {
+            key: uboKey,
+            label: uboName,
+            kind: 'ubo',
+            is_ubo: true,
+            norm: uboName.toUpperCase()
+          };
+        }
+        
+        const incomingHolders = inEdges[key] || [];
+        const targets = incomingHolders.filter(e => e.pct >= 20 || e.is_controller || e.controller);
+        const targetList = targets.length > 0 ? targets.map(e => e.from) : [key];
+        
+        targetList.forEach(targetKey => {
+          const edgeExists = (outEdges[uboKey] || []).some(e => e.to === targetKey);
+          if (!edgeExists) {
+            const newEdge = {
+              from: uboKey,
+              to: targetKey,
+              pct: ctrl.pct || 100,
+              is_ubo: true,
+              controller: true,
+              direction: 'DOWN',
+              label: 'UBO / Pengendali Akhir'
+            };
+            edges.push(newEdge);
+            (outEdges[uboKey] ||= []).push(newEdge);
+            (inEdges[targetKey] ||= []).push(newEdge);
+          }
+        });
+      });
+    }
+  });
+}
+syncUboNodesAndEdges();
+
 for (const k in outEdges) outEdges[k].sort((a,b)=>b.pct-a.pct);
 for (const k in inEdges) inEdges[k].sort((a,b)=>b.pct-a.pct);
 
@@ -428,7 +481,7 @@ function nodeClass(k,center){
   const frn=(outEdges[k]||[]).some(x=>x.local_foreign==='F');
   return frn?'nodeForeign':'nodeLocal';
 }
-function nodeRadius(k,center){ return k===center?22:(ent(k).kind==='issuer'?15:12); }
+function nodeRadius(k,center){ return k===center?22:(ent(k).kind==='issuer'?15:(ent(k).kind==='ubo'||ent(k).is_ubo?16:12)); }
 
 function renderNetwork(relayout){
   const svg=document.getElementById('networkSvg'); if(!svg) return;
