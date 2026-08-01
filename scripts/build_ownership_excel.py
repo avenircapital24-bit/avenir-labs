@@ -707,6 +707,40 @@ def main():
                 }
 
     # -----------------------------------------------------------
+    # Build shadow network (sharedHolders across issuers >= 2)
+    # -----------------------------------------------------------
+    shadow_list = []
+    for ik, summary in investorSummaries.items():
+        if summary['nIssuers'] >= 2:
+            inv_name = summary['label']
+            issuers_list = []
+            for i in summary['issuers']:
+                ek = f"E:{i['ticker']}"
+                issuers_list.append({
+                    'key': ek,
+                    'ticker': i['ticker'],
+                    'pct': round(i['pct'], 2)
+                })
+            
+            first_edge = next((e for e in edges if e['from'] == ik), None)
+            cls_name = first_edge.get('classification', 'Investor') if first_edge else 'Investor'
+            is_gov = any(e.get('is_government') for e in edges if e['from'] == ik)
+
+            shadow_list.append({
+                'holder': inv_name,
+                'count': len(issuers_list),
+                'cls': cls_name,
+                'isGov': is_gov,
+                'issuers': issuers_list
+            })
+
+    shadow_list.sort(key=lambda x: x['count'], reverse=True)
+    shadow = {
+        "connectorCount": len(shadow_list),
+        "sharedHolders": shadow_list
+    }
+
+    # -----------------------------------------------------------
     # Prepare the Insider & Monthly Data for Vue Client rendering
     # -----------------------------------------------------------
     
