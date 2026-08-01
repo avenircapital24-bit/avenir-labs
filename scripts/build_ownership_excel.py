@@ -357,6 +357,39 @@ def parse_monthly_workbook(file_path):
         return {'kind': 'tipe', 'date': date, 'issuers': issuers}
         
     wb.close()
+def collect_all_daily(primary_path):
+    results = {}
+    if primary_path and os.path.exists(primary_path) and primary_path != 'none':
+        try:
+            res = parse_ksei_workbook(primary_path)
+            if res and res.get('dateNow') and len(res.get('issuers', {})) > 0:
+                results[res['dateNow']] = res
+        except Exception:
+            pass
+
+    search_dirs = [
+        "storage/app/private/ownership_excel",
+        "storage/app/ownership_excel"
+    ]
+    candidate_files = []
+    for d in search_dirs:
+        if os.path.exists(d):
+            for fname in os.listdir(d):
+                if fname.endswith('.xlsx'):
+                    candidate_files.append(os.path.join(d, fname))
+
+    for filepath in candidate_files:
+        try:
+            res = parse_ksei_workbook(filepath)
+            if res and res.get('dateNow') and len(res.get('issuers', {})) > 0:
+                if res['dateNow'] not in results:
+                    results[res['dateNow']] = res
+        except Exception:
+            continue
+
+    sorted_dates = sorted(results.keys())
+    return [results[d] for d in sorted_dates]
+
 def collect_all_monthly(primary_path, target_kind):
     results = {}
     if primary_path and os.path.exists(primary_path) and primary_path != 'none':
@@ -409,11 +442,12 @@ def main():
     mapping_data = parse_ownership_mapping_excel(mapping_path)
 
     try:
-        daily_res = parse_ksei_workbook(daily_path)
+        daily_snapshots = collect_all_daily(daily_path)
         satu_snapshots = collect_all_monthly(satu_path, 'satu')
         klas_snapshots = collect_all_monthly(klas_path, 'klas')
         tipe_snapshots = collect_all_monthly(type_path, 'tipe')
 
+        daily_res = daily_snapshots[-1] if daily_snapshots else parse_ksei_workbook(daily_path)
         satu_res = satu_snapshots[-1] if satu_snapshots else parse_monthly_workbook(satu_path)
         type_res = tipe_snapshots[-1] if tipe_snapshots else parse_monthly_workbook(type_path)
         klas_res = klas_snapshots[-1] if klas_snapshots else parse_monthly_workbook(klas_path)
@@ -690,7 +724,7 @@ def main():
         "investorSummaries": {},
         # Provide raw outputs for Vue client
         "insiderData": {
-            "snapshots": [daily_res]
+            "snapshots": daily_snapshots if daily_snapshots else [daily_res]
         },
         "monthlyData": {
             "satu": satu_snapshots if satu_snapshots else [satu_res],
