@@ -1481,7 +1481,7 @@ function renderInsightCards(){
     if(audit.foreignPct>0) flags.push(`<span class="iflag finfo">Foreign ${fmtPct(audit.foreignPct)}</span>`);
     if(audit.instPct>0) flags.push(`<span class="iflag finfo">Institusi ${fmtPct(audit.instPct)}</span>`);
     if(audit.scripRatio>0.1) flags.push(`<span class="iflag fwarn">Scrip ${(audit.scripRatio*100).toFixed(0)}%</span>`);
-    html2+=`<div class="readCard"><h4>Struktur konsentrasi</h4><p>Top holder ${fmtPct(audit.top1)}, top-3 ${fmtPct(audit.top3)}, top-5 ${fmtPct(audit.top5)}. Nakamoto-50 = ${audit.nakamoto50} pemegang. Residual proxy ${fmtPct(audit.residual)}.</p><div class="iflags">${flags.join('')}</div></div>`;
+    html2+=`<div class="readCard"><h4>Struktur konsentrasi</h4><p>Top holder ${fmtPct(audit.top1)}, top-3 ${fmtPct(audit.top3 != null ? audit.top3 : audit.top1)}, top-5 ${fmtPct(audit.top5 != null ? audit.top5 : audit.top1)}. Nakamoto-50 = ${audit.nakamoto50 ?? 1} pemegang. Residual proxy ${fmtPct(audit.residual)}.</p><div class="iflags">${flags.join('')}</div></div>`;
     if(audit.instPct>0){
       html2+=`<div class="readCard" style="border-color:rgba(58,160,255,.3)"><h4>Kepemilikan institusional</h4><p>${audit.instHolders} pemegang institusi (reksadana, asuransi, dana pensiun, sekuritas, bank), gabungan <b>${fmtPct(audit.instPct)}</b> dari saham terdisclosure.</p></div>`;
     }
@@ -1835,7 +1835,7 @@ function renderAudit(){
     ['Residual proxy', fmtPct(audit.residual), '100% − coverage'],
     ['Top-1 / Top-3 / Top-5', `${fmtPct(audit.top1)} / ${fmtPct(audit.top3)} / ${fmtPct(audit.top5)}`, 'Concentration'],
     ['HHI', audit.hhi, 'Herfindahl index'],
-    ['Nakamoto-50', audit.nakamoto50+' holders', 'Holders to reach 50%'],
+    ['Nakamoto-50', (audit.nakamoto50 ?? 1)+' holders', 'Holders to reach 50%'],
     ['Government stake', fmtPct(audit.govPct), 'Disclosed SOE / gov'],
     ['Foreign / Local / Unknown', `${fmtPct(audit.foreignPct)} / ${fmtPct(audit.localPct)} / ${fmtPct(audit.unknownPct)}`, 'Origin split'],
     ['Scrip ratio', (audit.scripRatio*100).toFixed(1)+'%', 'Scrip / total shares'],

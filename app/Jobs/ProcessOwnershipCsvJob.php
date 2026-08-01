@@ -66,8 +66,23 @@ class ProcessOwnershipCsvJob implements ShouldQueue
             return;
         }
 
-        $firstDaily = $this->daily5pctPath ? explode('|', $this->daily5pctPath)[0] : null;
-        $daily5pctFile = $this->resolveFilePath($firstDaily, ['*daily_5pct*', '*lima-persen*']);
+        $daily5pctFile = 'none';
+        if ($this->daily5pctPath) {
+            $paths = explode('|', $this->daily5pctPath);
+            $resolvedPaths = [];
+            foreach ($paths as $p) {
+                $res = $this->resolveFilePath($p, ['*daily_5pct*', '*lima-persen*']);
+                if ($res !== 'none') {
+                    $resolvedPaths[] = $res;
+                }
+            }
+            if (count($resolvedPaths) > 0) {
+                $daily5pctFile = implode('|', $resolvedPaths);
+            }
+        }
+        if ($daily5pctFile === 'none') {
+            $daily5pctFile = $this->resolveFilePath(null, ['*daily_5pct*', '*lima-persen*']);
+        }
         $monthlyTypeFile = $this->resolveFilePath($this->monthlyTypePath, ['*monthly_type*', '*tipe*']);
         $monthlyClassificationFile = $this->resolveFilePath($this->monthlyClassificationPath, ['*monthly_class*', '*klasifikasi*']);
         $monthly1pctFile = $this->resolveFilePath($this->monthly1pctPath, ['*monthly_1pct*', '*satu-persen*']);

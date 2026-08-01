@@ -642,11 +642,27 @@ def main():
         # Issuer name from entities
         issuer_name = entities.get(ek, {}).get('label', ticker)
 
-        top1 = max((e['pct'] for e in elist), default=0.0)
+        sorted_pcts = sorted([e['pct'] for e in elist], reverse=True)
+        top1 = sorted_pcts[0] if sorted_pcts else 0.0
+        top3 = sum(sorted_pcts[:3])
+        top5 = sum(sorted_pcts[:5])
+        cum_p = 0.0
+        nakamoto50 = 0
+        for p in sorted_pcts:
+            cum_p += p
+            nakamoto50 += 1
+            if cum_p >= 50.0:
+                break
+        if cum_p < 50.0 and residual > 0:
+            nakamoto50 += 1
+
         gov_pct = sum(e['pct'] for e in elist if e.get('is_government'))
 
         audits[ek] = {
             'top1': round(top1, 2),
+            'top3': round(top3, 2),
+            'top5': round(top5, 2),
+            'nakamoto50': nakamoto50,
             'govPct': round(gov_pct, 2),
             'hhi': hhi,
             'residual': round(residual, 2),
