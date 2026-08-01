@@ -3,9 +3,70 @@
 import { activeMode, activeTab } from './useOwnershipLogic';
 
 export function initVanillaLogic(DATA, KSEI_SEED) {
-    const entities = DATA.entities || {}, edges = Array.isArray(DATA.edges) ? DATA.edges : [],
-      changes = Array.isArray(DATA.changes) ? DATA.changes : [],
-      audits = DATA.audits || {},
+    const MASTER_MAP = window.MASTER_STOCKS || {};
+    const CANONICAL_KEY_MAP = {};
+    function getCanonicalKey(key) {
+      if (!key) return key;
+      if (CANONICAL_KEY_MAP[key]) return CANONICAL_KEY_MAP[key];
+      if (key.startsWith('E:') || key.startsWith('UBO:')) {
+        CANONICAL_KEY_MAP[key] = key;
+        return key;
+      }
+      
+      const rawName = key.replace(/^[EI]:/, '').trim();
+      const cleanName = rawName.replace(/,?\s*TBK\.?/gi, '').replace(/^PT\.?\s*/gi, '').replace(/\./g, '').trim().toUpperCase();
+      
+      let matchedStock = null;
+      for (const st of Object.values(MASTER_MAP)) {
+        if (!st || !st.code) continue;
+        const msName = (st.name || '').replace(/,?\s*TBK\.?/gi, '').replace(/^PT\.?\s*/gi, '').replace(/\./g, '').trim().toUpperCase();
+        if ((cleanName && cleanName === msName) || rawName.toUpperCase() === (st.name||'').toUpperCase() || cleanName === st.code) {
+          matchedStock = st;
+          break;
+        }
+      }
+      
+      const canonKey = matchedStock ? `E:${matchedStock.code}` : `I:${cleanName||rawName.toUpperCase()}`;
+      CANONICAL_KEY_MAP[key] = canonKey;
+      return canonKey;
+    }
+
+    const entities = {};
+    const rawEntities = DATA.entities || {};
+    Object.keys(rawEntities).forEach(k => {
+      const ck = getCanonicalKey(k);
+      if (!entities[ck]) {
+        entities[ck] = { ...rawEntities[k], key: ck };
+        if (ck.startsWith('E:')) {
+          const ticker = ck.slice(2);
+          const ms = MASTER_MAP[ticker];
+          entities[ck].kind = 'issuer';
+          entities[ck].ticker = ticker;
+          if (ms) entities[ck].logo_url = ms.logo_url;
+        }
+      }
+    });
+
+    const edgeSeen = new Set();
+    const edges = [];
+    (Array.isArray(DATA.edges) ? DATA.edges : []).forEach(e => {
+      const fromCk = getCanonicalKey(e.from);
+      const toCk = getCanonicalKey(e.to);
+      if (fromCk === toCk) return;
+      const edgeId = `${fromCk}->${toCk}`;
+      if (!edgeSeen.has(edgeId)) {
+        edgeSeen.add(edgeId);
+        edges.push({ ...e, from: fromCk, to: toCk });
+      }
+    });
+
+    const changes = (Array.isArray(DATA.changes) ? DATA.changes : []).map(c => ({
+      ...c,
+      from: getCanonicalKey(c.from),
+      to: getCanonicalKey(c.to)
+    }));
+
+    const audits = DATA.audits || {},
       investorSummaries = DATA.investorSummaries || {}, stats = DATA.stats || {},
       govHoldings = DATA.govHoldings || [], govByIssuer = DATA.govByIssuer || {},
       groups = DATA.groups || {}, entityGroup = DATA.entityGroup || {},
