@@ -35,7 +35,7 @@ const filterGroup = ref('');
 // Daily Excel Upload Form
 const formDaily = useForm({
     date_current: new Date().toISOString().substring(0, 10),
-    file_daily_5pct: null,
+    files_daily_5pct: [],
 });
 
 // Monthly Excel Upload Form
@@ -57,9 +57,21 @@ const handleDrop = (e, field, target = 'daily') => {
     isDraggingClass.value = false;
     isDragging1Pct.value = false;
     
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+    if (e.dataTransfer.files && e.dataTransfer.files.length) {
         if (target === 'daily') {
-            formDaily[field] = e.dataTransfer.files[0];
+            const added = Array.from(e.dataTransfer.files);
+            const combined = [...formDaily.files_daily_5pct, ...added];
+            if (combined.length > 10) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Maksimal 10 File',
+                    text: 'Anda memilih ' + combined.length + ' file. Maksimal 10 file yang diizinkan sekaligus.',
+                    background: '#121614', color: '#fff', confirmButtonColor: '#eab308'
+                });
+                formDaily.files_daily_5pct = combined.slice(0, 10);
+            } else {
+                formDaily.files_daily_5pct = combined;
+            }
         } else {
             formMonthly[field] = e.dataTransfer.files[0];
         }
@@ -67,21 +79,37 @@ const handleDrop = (e, field, target = 'daily') => {
 };
 
 const handleFileSelect = (e, field, target = 'daily') => {
-    if (e.target.files && e.target.files[0]) {
+    if (e.target.files && e.target.files.length) {
         if (target === 'daily') {
-            formDaily[field] = e.target.files[0];
+            const added = Array.from(e.target.files);
+            const combined = [...formDaily.files_daily_5pct, ...added];
+            if (combined.length > 10) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Maksimal 10 File',
+                    text: 'Anda memilih ' + combined.length + ' file. Maksimal 10 file yang diizinkan sekaligus.',
+                    background: '#121614', color: '#fff', confirmButtonColor: '#eab308'
+                });
+                formDaily.files_daily_5pct = combined.slice(0, 10);
+            } else {
+                formDaily.files_daily_5pct = combined;
+            }
         } else {
             formMonthly[field] = e.target.files[0];
         }
     }
 };
 
+const removeDailyFile = (index) => {
+    formDaily.files_daily_5pct.splice(index, 1);
+};
+
 const submitDaily = () => {
-    if (!formDaily.file_daily_5pct) {
+    if (!formDaily.files_daily_5pct || formDaily.files_daily_5pct.length === 0) {
         Swal.fire({
             icon: 'error',
             title: 'File Kosong',
-            text: 'Silakan pilih file Excel KSEI Harian (≥5%).',
+            text: 'Silakan pilih minimal 1 file Excel KSEI Harian (≥5%).',
             background: '#121614',
             color: '#fff',
             confirmButtonColor: '#dc2626'
@@ -101,7 +129,7 @@ const submitDaily = () => {
                     confirmButtonColor: '#10b981'
                 });
             }
-            formDaily.reset('file_daily_5pct');
+            formDaily.reset('files_daily_5pct');
         },
         onError: (errors) => {
             Swal.fire({
@@ -440,14 +468,30 @@ const loadBumiExample = () => {
                                :class="{ 'border-emerald-500 bg-emerald-950/20': isDraggingDaily }"
                                @dragover.prevent="isDraggingDaily = true"
                                @dragleave.prevent="isDraggingDaily = false"
-                               @drop.prevent="handleDrop($event, 'file_daily_5pct', 'daily')">
+                               @drop.prevent="handleDrop($event, 'files_daily_5pct', 'daily')">
                             <div class="text-3xl text-gray-500 mb-2">▤</div>
                             <div class="text-xs text-gray-300">
-                                <span v-if="formDaily.file_daily_5pct" class="text-emerald-400 font-bold text-sm block">{{ formDaily.file_daily_5pct.name }}</span>
-                                <span v-else><b>Klik untuk upload</b> atau tarik file Excel KSEI Harian ke sini (.xlsx)</span>
+                                <span v-if="formDaily.files_daily_5pct.length" class="text-emerald-400 font-bold text-sm block mb-1">
+                                    {{ formDaily.files_daily_5pct.length }} File Dipilih (Maksimal 10)
+                                </span>
+                                <span v-else><b>Klik untuk upload (bisa pilih sekaligus 1 - 10 file)</b> atau tarik file Excel KSEI Harian ke sini (.xlsx)</span>
                             </div>
-                            <input type="file" id="dailyFile" @change="handleFileSelect($event, 'file_daily_5pct', 'daily')" accept=".xlsx,.xls" class="hidden" />
+                            <input type="file" id="dailyFile" @change="handleFileSelect($event, 'files_daily_5pct', 'daily')" accept=".xlsx,.xls" multiple class="hidden" />
                         </label>
+
+                        <div v-if="formDaily.files_daily_5pct.length > 0" class="mt-3 space-y-1.5">
+                            <div v-for="(file, idx) in formDaily.files_daily_5pct" :key="idx" 
+                                 class="flex items-center justify-between bg-[#111] border border-gray-800 rounded-lg px-3 py-1.5 text-xs">
+                                <div class="flex items-center gap-2 truncate">
+                                    <span class="text-emerald-400 font-bold">#{{ idx + 1 }}</span>
+                                    <span class="text-gray-200 truncate">{{ file.name }}</span>
+                                    <span class="text-gray-500 text-[10px]">({{ (file.size / 1024 / 1024).toFixed(2) }} MB)</span>
+                                </div>
+                                <button type="button" @click="removeDailyFile(idx)" class="text-gray-400 hover:text-red-400 p-1">
+                                    <X class="w-3.5 h-3.5" />
+                                </button>
+                            </div>
+                        </div>
 
                         <div class="flex justify-end mt-4 pt-4 border-t border-gray-800">
                             <button type="submit" :disabled="formDaily.processing" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-2.5 px-6 rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50">

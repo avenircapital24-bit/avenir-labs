@@ -33,28 +33,46 @@ class OwnershipController extends Controller
     {
         $request->validate([
             'date_current' => 'nullable|date',
-            'file_daily_5pct' => 'nullable|file|mimes:xlsx,xls|max:50240', // Max 50MB
+            'file_daily_5pct' => 'nullable',
+            'files_daily_5pct' => 'nullable|array|max:10',
+            'files_daily_5pct.*' => 'file|mimes:xlsx,xls|max:50240',
             'file_monthly_type' => 'nullable|file|mimes:xlsx,xls|max:50240',
             'file_monthly_classification' => 'nullable|file|mimes:xlsx,xls|max:50240',
             'file_monthly_1pct' => 'nullable|file|mimes:xlsx,xls|max:50240',
         ]);
 
-        if (!$request->hasFile('file_daily_5pct') && !$request->hasFile('file_monthly_type') && !$request->hasFile('file_monthly_classification') && !$request->hasFile('file_monthly_1pct')) {
+        $dailyFiles = [];
+        if ($request->hasFile('files_daily_5pct')) {
+            $dailyFiles = $request->file('files_daily_5pct');
+        } elseif ($request->hasFile('file_daily_5pct')) {
+            $dailyFiles = is_array($request->file('file_daily_5pct')) ? $request->file('file_daily_5pct') : [$request->file('file_daily_5pct')];
+        }
+
+        if (count($dailyFiles) > 10) {
+            return back()->withErrors(['message' => 'Maksimal 10 file Harian (≥5%) yang dapat diunggah sekaligus.']);
+        }
+
+        $hasDaily = count($dailyFiles) > 0;
+        $hasMonthlyType = $request->hasFile('file_monthly_type');
+        $hasMonthlyClass = $request->hasFile('file_monthly_classification');
+        $hasMonthly1pct = $request->hasFile('file_monthly_1pct');
+
+        if (!$hasDaily && !$hasMonthlyType && !$hasMonthlyClass && !$hasMonthly1pct) {
             return back()->withErrors(['message' => 'Silakan unggah minimal satu file Excel.']);
         }
 
         try {
-            $hasDaily = $request->hasFile('file_daily_5pct');
-            $hasMonthlyType = $request->hasFile('file_monthly_type');
-            $hasMonthlyClass = $request->hasFile('file_monthly_classification');
-            $hasMonthly1pct = $request->hasFile('file_monthly_1pct');
-
             $uploadedFileNames = [];
+            $daily5pctPaths = [];
 
-            $daily5pctPath = $hasDaily
-                ? $request->file('file_daily_5pct')->storeAs('ownership_excel', 'daily_5pct_' . time() . '_' . $request->file('file_daily_5pct')->getClientOriginalName(), 'local')
-                : null;
-            if ($hasDaily) $uploadedFileNames[] = 'Harian 5%: ' . $request->file('file_daily_5pct')->getClientOriginalName();
+            if ($hasDaily) {
+                foreach ($dailyFiles as $idx => $file) {
+                    $timePrefix = time() . '_' . $idx;
+                    $path = $file->storeAs('ownership_excel', 'daily_5pct_' . $timePrefix . '_' . $file->getClientOriginalName(), 'local');
+                    $daily5pctPaths[] = $path;
+                    $uploadedFileNames[] = 'Harian 5%: ' . $file->getClientOriginalName();
+                }
+            }
 
             $monthlyTypePath = $hasMonthlyType
                 ? $request->file('file_monthly_type')->storeAs('ownership_excel', 'monthly_type_' . time() . '_' . $request->file('file_monthly_type')->getClientOriginalName(), 'local')
@@ -88,10 +106,11 @@ class OwnershipController extends Controller
             ]);
 
             // Dispatch job to process the Excel files
-            ProcessOwnershipCsvJob::dispatch($snapshotId, $daily5pctPath, $monthlyTypePath, $monthlyClassificationPath, $monthly1pctPath);
-            Log::info("ProcessOwnershipCsvJob Dispatched. Snapshot ID: $snapshotId");
+            $primaryDailyPath = count($daily5pctPaths) > 0 ? implode('|', $daily5pctPaths) : null;
+            ProcessOwnershipCsvJob::dispatch($snapshotId, $primaryDailyPath, $monthlyTypePath, $monthlyClassificationPath, $monthly1pctPath);
+            Log::info("ProcessOwnershipCsvJob Dispatched. Snapshot ID: $snapshotId, Daily files count: " . count($daily5pctPaths));
 
-            return back()->with('success', 'File Excel KSEI berhasil diunggah. Sistem sedang memproses data di latar belakang. Silakan refresh halaman dalam 1 menit.');
+            return back()->with('success', ($hasDaily ? count($daily5pctPaths) . ' ' : '') . 'File Excel KSEI berhasil diunggah. Sistem sedang memproses data di latar belakang. Silakan refresh halaman dalam 1 menit.');
             
         } catch (\Exception $e) {
             Log::error("Error uploading ownership files: " . $e->getMessage());
