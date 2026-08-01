@@ -20,11 +20,6 @@
             <span class="lg"><span class="dot" style="background:#f6c247"></span>Government</span>
             <span class="lg"><span class="dot" style="background:#e8b923;box-shadow:0 0 0 2px #7a5c12"></span>UBO</span>
             <span class="lg"><span class="dot" style="background:#8a6d1f;border:1.5px solid #e8b923"></span>Pengendali</span>
-            <span class="lg" style="border-left:1px solid var(--line);padding-left:10px"><span class="dot" style="background:#8fa39b;border-radius:0;width:14px;height:0;border-top:2.5px solid #8fa39b"></span>kepemilikan (KSEI)</span>
-            <span class="lg"><span class="dot" style="background:#e8b923;border-radius:0;width:14px;height:0;border-top:2px dashed #e8b923"></span>rantai proxy</span>
-            <span class="lg"><span class="dot" style="background:#38bdf8;border-radius:0;width:14px;height:0;border-top:2px dotted #38bdf8"></span>analisa (non-KSEI)</span>
-            <span class="lg"><span class="dot" style="background:#2dd4bf;border-radius:0;width:14px;height:0;border-top:2px solid #2dd4bf"></span>masuk/beli</span>
-            <span class="lg"><span class="dot" style="background:#f59e0b;border-radius:0;width:14px;height:0;border-top:2px solid #f59e0b"></span>keluar/jual</span>
           </div>
           <svg class="svgnet" id="networkSvg"></svg>
           <div id="netTip"></div>
