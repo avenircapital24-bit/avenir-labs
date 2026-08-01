@@ -416,10 +416,11 @@ function nodeClass(k,center){
   const e=ent(k);
   if(e.kind==='issuer') return 'nodeIssuer';
 
-  // Check UBO / Pengendali status from CMS overrides or entity traits
+  // Check UBO / Pengendali status from CMS overrides, entity traits, or controlling stake (>= 20%)
   const centerOverride = overrides[center] || {};
   const isCenterUbo = centerOverride.ubo && (e.label && e.label.toLowerCase().includes(centerOverride.ubo.toLowerCase()));
-  const isUbo = isCenterUbo || e.kind === 'ubo' || e.kind === 'pengendali' || e.is_ubo || (outEdges[k]||[]).some(x => x.is_ubo || x.is_pengendali) || (inEdges[k]||[]).some(x => x.is_ubo || x.is_pengendali);
+  const isController = (outEdges[k]||[]).some(x => (x.to === center || x.from === center) && (x.pct >= 20 || x.controller)) || (inEdges[k]||[]).some(x => (x.to === center || x.from === center) && (x.pct >= 20 || x.controller));
+  const isUbo = isCenterUbo || isController || e.kind === 'ubo' || e.kind === 'pengendali' || e.is_ubo || (outEdges[k]||[]).some(x => x.is_ubo || x.is_pengendali) || (inEdges[k]||[]).some(x => x.is_ubo || x.is_pengendali);
   if(isUbo) return 'nodeUBO';
 
   const gov=(outEdges[k]||[]).some(x=>x.is_government)||(inEdges[k]||[]).some(x=>x.is_government && x.from===k);
