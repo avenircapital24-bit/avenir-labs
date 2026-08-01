@@ -357,7 +357,38 @@ def parse_monthly_workbook(file_path):
         return {'kind': 'tipe', 'date': date, 'issuers': issuers}
         
     wb.close()
-    raise ValueError('Jenis file bulanan tidak dikenali (bukan satu-persen/klasifikasi/tipe).')
+def collect_all_monthly(primary_path, target_kind):
+    results = {}
+    if primary_path and os.path.exists(primary_path) and primary_path != 'none':
+        try:
+            res = parse_monthly_workbook(primary_path)
+            if res and res.get('kind') == target_kind and res.get('date'):
+                results[res['date']] = res
+        except Exception:
+            pass
+
+    search_dirs = [
+        "storage/app/private/ownership_excel",
+        "storage/app/ownership_excel"
+    ]
+    candidate_files = []
+    for d in search_dirs:
+        if os.path.exists(d):
+            for fname in os.listdir(d):
+                if fname.endswith('.xlsx'):
+                    candidate_files.append(os.path.join(d, fname))
+
+    for filepath in candidate_files:
+        try:
+            res = parse_monthly_workbook(filepath)
+            if res and res.get('kind') == target_kind and res.get('date'):
+                if res['date'] not in results:
+                    results[res['date']] = res
+        except Exception:
+            continue
+
+    sorted_dates = sorted(results.keys())
+    return [results[d] for d in sorted_dates]
 
 def main():
     if len(sys.argv) < 7:
@@ -379,9 +410,13 @@ def main():
 
     try:
         daily_res = parse_ksei_workbook(daily_path)
-        type_res = parse_monthly_workbook(type_path)
-        klas_res = parse_monthly_workbook(klas_path)
-        satu_res = parse_monthly_workbook(satu_path)
+        satu_snapshots = collect_all_monthly(satu_path, 'satu')
+        klas_snapshots = collect_all_monthly(klas_path, 'klas')
+        tipe_snapshots = collect_all_monthly(type_path, 'tipe')
+
+        satu_res = satu_snapshots[-1] if satu_snapshots else parse_monthly_workbook(satu_path)
+        type_res = tipe_snapshots[-1] if tipe_snapshots else parse_monthly_workbook(type_path)
+        klas_res = klas_snapshots[-1] if klas_snapshots else parse_monthly_workbook(klas_path)
         
         with open(brokers_path, 'r') as f:
             brokers = json.load(f)
@@ -658,9 +693,9 @@ def main():
             "snapshots": [daily_res]
         },
         "monthlyData": {
-            "satu": [satu_res],
-            "klas": [klas_res],
-            "tipe": [type_res]
+            "satu": satu_snapshots if satu_snapshots else [satu_res],
+            "klas": klas_snapshots if klas_snapshots else [klas_res],
+            "tipe": tipe_snapshots if tipe_snapshots else [type_res]
         },
         "brokerDict": brokers
     }

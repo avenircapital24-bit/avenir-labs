@@ -1136,9 +1136,40 @@ function renderKomposisi(){
   const badge = monthlyIsSeed ? seedBadge() : '';
   const diff=komposisiDiff(komDate==='latest'?null:komDate);
   if(!diff.datePrev){
-    host.innerHTML=`<div class="readCard intel"><h4>Perubahan Kepemilikan ≥1% (KSEI)${badge}</h4>
-      <p>Baru ada <b>1 snapshot bulanan</b> (${diff.dateNow||'—'}). Perubahan kepemilikan dihitung dengan membandingkan <b>dua bulan</b>. Unggah data bulan berikutnya di <b>Admin → Data Bulanan KSEI</b> untuk melihat pergerakan naik/turun/masuk/keluar.</p>
-      <div class="adminActions" style="margin-top:10px"><span class="miniBtn" onclick="switchTab('adminPane')">Ke Admin →</span></div></div>`;
+    const q=komSearch.trim().toUpperCase();
+    const snap = arr[0] || {};
+    let singleList = [];
+    if(snap.issuers){
+      Object.entries(snap.issuers).forEach(([t, holders]) => {
+        (holders||[]).forEach(h => {
+          if(!q || t.includes(q) || (h.investor||'').toUpperCase().includes(q)){
+            singleList.push({...h, ticker: t});
+          }
+        });
+      });
+    }
+    singleList.sort((a,b)=>(b.pct||0)-(a.pct||0));
+    const rows = singleList.slice(0, 50).map(m => `<tr>
+      <td><span class="linkish" onclick="setSelected('E:${m.ticker}')">${m.ticker}</span></td>
+      <td>${shortLabel(m.investor,30)}${m.lf==='F'?' <span class="insTag" style="color:#ff8087">Asing</span>':''}</td>
+      <td><span class="tag" style="background:rgba(58,160,255,.14);color:#6bb6ff;border-color:rgba(58,160,255,.4)">Holder ≥1%</span></td>
+      <td>${fmtShares(m.shares)}</td>
+      <td><b>${fmtPct(m.pct)}</b></td>
+    </tr>`).join('');
+
+    const bar = `<div class="filterBar">
+      <input id="komSearch" placeholder="Cari emiten atau nama pemegang saham..." value="${komSearch.replace(/"/g,'&quot;')}"/>
+    </div>`;
+
+    const table = `<div class="panel" style="box-shadow:none;margin-top:14px"><div class="panelHead"><h3>Komposisi Pemegang Saham ≥1% · ${snap.date||'—'}</h3><span class="muted small">Menampilkan ${Math.min(50,singleList.length)} dari ${singleList.length} holder</span></div>
+      <div class="tableWrap"><table class="tbl">${tableHtml(['Emiten','Pemegang Saham','Status','Total Saham','% Kepemilikan'],
+        rows?[rows]:['<tr><td colspan="5" class="muted">Tidak ada data cocok filter.</td></tr>'])}</table></div></div>`;
+
+    host.innerHTML=`<div class="readCard intel" style="margin-bottom:14px"><h4>Komposisi Pemegang Saham ≥1% (KSEI)${badge}</h4>
+      <p>Snapshot per <b>${diff.dateNow||'—'}</b> (${singleList.length} posisi pemegang saham ≥1%). Untuk melihat perbandingan pergerakan (lot dibeli/dijual), unggah data bulan kedua di <b>Admin → Data Bulanan KSEI</b>.</p></div>` + bar + table;
+
+    const si=document.getElementById('komSearch');
+    if(si) si.oninput=e=>{ komSearch=e.target.value; const p=e.target.selectionStart; renderKomposisi(); const n=document.getElementById('komSearch'); if(n){n.focus();n.setSelectionRange(p,p);} };
     return;
   }
   const totalUp=diff.flat.filter(m=>m.dshares>0).length, totalDown=diff.flat.filter(m=>m.dshares<0).length;
