@@ -145,6 +145,7 @@ body{margin:0;
 .nodeForeign{fill:#5a1620;stroke:#ff5c67}
 .nodeIssuer{fill:#392261;stroke:#9b6cff}
 .nodeGov{fill:#5a4410;stroke:#f6c247}
+.nodeUBO{fill:#5a4410;stroke:#f6c247;stroke-width:2.5px}
 .nodeSelected{fill:#113f25;stroke:#77ff9d}
 .netlabels{pointer-events:none}
 .nlabel .ttl{font-size:11.5px;font-weight:700;fill:#eaf4ee;text-anchor:middle;

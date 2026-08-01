@@ -415,6 +415,13 @@ function nodeClass(k,center){
   if(k===center) return 'nodeSelected';
   const e=ent(k);
   if(e.kind==='issuer') return 'nodeIssuer';
+
+  // Check UBO / Pengendali status from CMS overrides or entity traits
+  const centerOverride = overrides[center] || {};
+  const isCenterUbo = centerOverride.ubo && (e.label && e.label.toLowerCase().includes(centerOverride.ubo.toLowerCase()));
+  const isUbo = isCenterUbo || e.kind === 'ubo' || e.kind === 'pengendali' || e.is_ubo || (outEdges[k]||[]).some(x => x.is_ubo || x.is_pengendali) || (inEdges[k]||[]).some(x => x.is_ubo || x.is_pengendali);
+  if(isUbo) return 'nodeUBO';
+
   const gov=(outEdges[k]||[]).some(x=>x.is_government)||(inEdges[k]||[]).some(x=>x.is_government && x.from===k);
   if(gov) return 'nodeGov';
   const frn=(outEdges[k]||[]).some(x=>x.local_foreign==='F');
