@@ -681,10 +681,10 @@ def main():
             'unknownPct': round(unknown_pct, 2),
             'ubo': m_info.get('ubo', ''),
             'controller': {
-                'name': m_info.get('ubo') or m_info.get('pengendali') or (elist[0]['investor'] if elist else '-'),
+                'name': (elist[0]['investor'] if elist else (m_info.get('pengendali') or m_info.get('ubo') or '-')),
                 'pct': elist[0]['pct'] if elist else 0,
-                'type': 'UBO Mapping' if m_info.get('ubo') else ('Pemerintah' if has_gov else 'Holding/Investor')
-            } if (m_info.get('ubo') or m_info.get('pengendali') or elist) else None,
+                'type': 'Pemerintah' if has_gov else 'Holding/Investor'
+            } if (elist or m_info.get('ubo') or m_info.get('pengendali')) else None,
             'pdfLink': m_info.get('pdf_link', ''),
             'pengendaliLangsung': m_info.get('pengendali', ''),
             'alamatPengendali': m_info.get('alamat', ''),

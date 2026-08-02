@@ -939,18 +939,18 @@ function computeDynamicAudit(key, audit){
     }
   }
 
-  // 2. Controller & Group determination
+  // 2. Controller & Group determination (Stake pengendali berdasarkan pemegang saham terbesar)
   const topOwner = (typeof inEdges !== 'undefined' && inEdges[currentKey]) ? inEdges[currentKey][0] : null;
   if(topOwner){
-    const c = audit.controller || {};
-    c.holderKey = c.holderKey || topOwner.from;
-    c.label = c.label || c.name || topOwner.investor;
-    c.name = c.label;
-    c.pct = c.pct != null ? c.pct : topOwner.pct;
+    const c = {};
+    c.holderKey = topOwner.from;
+    c.label = topOwner.investor;
+    c.name = topOwner.investor;
+    c.pct = topOwner.pct;
     
     const isViaHolding = audit.uboChain && audit.uboChain.some(s => s.stype === 'issuer' || s.stype === 'holdco');
     c.type = isViaHolding ? 'via_holding' : (topOwner.classification === 'Individual' ? 'direct' : 'direct_corp');
-    c.strength = c.strength || (c.pct >= 50 ? 'Mayoritas absolut' : c.pct >= 25 ? 'Pengendali efektif' : 'Pemegang Utama');
+    c.strength = c.pct >= 50 ? 'Mayoritas absolut' : c.pct >= 25 ? 'Pengendali efektif' : 'Pemegang Utama';
 
     if(!c.group && !audit.group){
       const lastChain = audit.uboChain && audit.uboChain[audit.uboChain.length - 1];
