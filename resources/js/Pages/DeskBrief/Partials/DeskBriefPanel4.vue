@@ -274,7 +274,7 @@ const subTitleText = computed(() => {
     else if (comp >= 45) regime = 'Elevated';
     else regime = 'Low Stress / Normal';
 
-    return `Latest regime: ${regime} | Composite stress: ${comp.toFixed(1)} | ▼ Low (p15<38) ▲ High (p85>75) · return IHSG 15 hari bursa`;
+    return `Latest regime: ${regime} | Composite stress: ${comp.toFixed(1)}`;
   }
 
   return `Latest stance: ${(row.label || 'Neutral').toUpperCase()} | Score: ${Math.round(row.score || 50)} / 100 · 5-komponen Avenir`;
