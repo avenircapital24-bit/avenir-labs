@@ -28,6 +28,7 @@ class CheckMaintenanceMode
             'tentang' => 'maint_tentang',
             'mitra*' => 'maint_mitra',
             'langganan*' => 'maint_langganan',
+            'desk-brief/ownership-intelligence*' => 'maint_ownership_intel',
             'desk-brief*' => 'maint_desk_brief',
             'smart-money-flow*' => 'maint_smart_money',
             'event-to-impact-radar*' => 'maint_event_radar',
