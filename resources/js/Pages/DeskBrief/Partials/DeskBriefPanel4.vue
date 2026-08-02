@@ -127,7 +127,7 @@ const props = defineProps({
 });
 
 const ddOpen = ref(false);
-const selectedChart = ref('stress'); // Default to 'stress'
+const selectedChart = ref('regime'); // Default to 'regime'
 const timeframes = ['1M', '3M', '6M', 'YTD', '1Y', 'All'];
 const activeTimeframe = ref('All');
 
