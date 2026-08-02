@@ -56,12 +56,11 @@ class ImportDeskBriefScores extends Command
             $this->warn("Momentum file not found: {$momentumFile}. Skipping momentum import.");
         }
 
-        // 2. Process Stress CSV
-        if (file_exists($stressFile)) {
-            $this->info("Reading stress file: {$stressFile}");
-            $this->importStressData($stressFile);
-        } else {
-            $this->warn("Stress file not found: {$stressFile}. Skipping stress import.");
+        // 3. Process Excel Stress File if available
+        $excelStressFile = base_path('docs/PRD/desk-breif/Avenir_Market_Stress.xlsx');
+        if (file_exists($excelStressFile)) {
+            $this->info("Reading stress Excel file: {$excelStressFile}");
+            $this->importExcelStressData($excelStressFile);
         }
 
         $this->info("Import process completed!");
@@ -181,5 +180,67 @@ class ImportDeskBriefScores extends Command
         }
 
         fclose($file);
+    }
+
+    private function importExcelStressData(string $filePath)
+    {
+        try {
+            $spreadsheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($filePath);
+            $sheet = $spreadsheet->getActiveSheet();
+            $rows = $sheet->toArray();
+            $headers = array_shift($rows);
+
+            $dateIdx = array_search('date', $headers);
+            $ihsgIdx = array_search('ihsg', $headers);
+            $compIdx = array_search('market_stress_composite', $headers);
+            $macroIdx = array_search('macro_stress', $headers);
+            $flowIntIdx = array_search('flow_internal_stress', $headers);
+
+            if ($dateIdx === false || $compIdx === false) {
+                $this->error("Required columns missing in stress Excel.");
+                return;
+            }
+
+            $count = 0;
+            DB::beginTransaction();
+            foreach ($rows as $row) {
+                if (empty($row[$dateIdx])) continue;
+                $dateStr = date('Y-m-d', strtotime($row[$dateIdx]));
+                $comp = is_numeric($row[$compIdx]) ? (float)$row[$compIdx] : null;
+                $macro = ($macroIdx !== false && is_numeric($row[$macroIdx])) ? (float)$row[$macroIdx] : null;
+                $flowInt = ($flowIntIdx !== false && is_numeric($row[$flowIntIdx])) ? (float)$row[$flowIntIdx] : null;
+                $ihsgVal = ($ihsgIdx !== false && is_numeric($row[$ihsgIdx])) ? (float)$row[$ihsgIdx] : null;
+
+                DB::table('market_stance_daily')->updateOrInsert(
+                    ['date' => $dateStr],
+                    [
+                        'score' => DB::raw('COALESCE(score, 50)'),
+                        'label' => DB::raw("COALESCE(label, 'Neutral')"),
+                        'market_stress_composite' => $comp,
+                        'macro_stress' => $macro,
+                        'flow_internal_stress' => $flowInt,
+                        'updated_at' => now(),
+                    ]
+                );
+
+                if ($ihsgVal !== null) {
+                    DB::table('market_snapshots')->updateOrInsert(
+                        ['date' => $dateStr, 'symbol_or_metric' => 'IHSG'],
+                        [
+                            'value' => $ihsgVal,
+                            'source' => 'excel_import',
+                            'updated_at' => now(),
+                        ]
+                    );
+                }
+                $count++;
+            }
+            DB::commit();
+            $this->info("Successfully processed {$count} rows from stress Excel file.");
+        } catch (\Exception $e) {
+            DB::rollBack();
+            $this->error("Error processing stress Excel: " . $e->getMessage());
+            Log::error("ImportDeskBriefScores Excel error: " . $e->getMessage());
+        }
     }
 }

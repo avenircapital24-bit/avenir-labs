@@ -977,7 +977,7 @@ function getConfClass(label) {
     </div>
 
     <!-- 4. REGIME TREND CHART -->
-    <DeskBriefPanel4 :historical-scores="historicalScores" />
+    <DeskBriefPanel4 :historical-scores="props.historicalScores" :ihsg-history="props.ihsgHistory" />
 
     <!-- 5. SIGNAL CONFLUENCE -->
     <DeskBriefPanel5 :date="props.date" :conf-data="props.conf" />
