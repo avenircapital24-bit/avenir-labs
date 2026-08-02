@@ -370,16 +370,13 @@ function syncUboNodesAndEdges() {
               direction: 'DOWN',
               label: 'UBO / Pengendali Akhir'
             };
-            edges.push(newEdge);
-            (outEdges[uboKey] ||= []).push(newEdge);
-            (inEdges[targetKey] ||= []).push(newEdge);
           }
         });
       });
     }
   });
 }
-syncUboNodesAndEdges();
+// syncUboNodesAndEdges(); // Disabled: Keep graph network strictly on standard KSEI 1% & 5% data
 
 for (const k in outEdges) outEdges[k].sort((a,b)=>b.pct-a.pct);
 for (const k in inEdges) inEdges[k].sort((a,b)=>b.pct-a.pct);
