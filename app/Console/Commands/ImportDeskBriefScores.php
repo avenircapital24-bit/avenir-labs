@@ -211,27 +211,45 @@ class ImportDeskBriefScores extends Command
                 $flowInt = ($flowIntIdx !== false && is_numeric($row[$flowIntIdx])) ? (float)$row[$flowIntIdx] : null;
                 $ihsgVal = ($ihsgIdx !== false && is_numeric($row[$ihsgIdx])) ? (float)$row[$ihsgIdx] : null;
 
-                DB::table('market_stance_daily')->updateOrInsert(
-                    ['date' => $dateStr],
-                    [
-                        'score' => DB::raw('COALESCE(score, 50)'),
-                        'label' => DB::raw("COALESCE(label, 'Neutral')"),
+                $existing = DB::table('market_stance_daily')->whereDate('date', $dateStr)->first();
+                if ($existing) {
+                    DB::table('market_stance_daily')->where('id', $existing->id)->update([
                         'market_stress_composite' => $comp,
                         'macro_stress' => $macro,
                         'flow_internal_stress' => $flowInt,
                         'updated_at' => now(),
-                    ]
-                );
+                    ]);
+                } else {
+                    DB::table('market_stance_daily')->insert([
+                        'date' => $dateStr,
+                        'score' => 50,
+                        'label' => 'Neutral',
+                        'market_stress_composite' => $comp,
+                        'macro_stress' => $macro,
+                        'flow_internal_stress' => $flowInt,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
 
                 if ($ihsgVal !== null) {
-                    DB::table('market_snapshots')->updateOrInsert(
-                        ['date' => $dateStr, 'symbol_or_metric' => 'IHSG'],
-                        [
+                    $snapExisting = DB::table('market_snapshots')->whereDate('date', $dateStr)->where('symbol_or_metric', 'IHSG')->first();
+                    if ($snapExisting) {
+                        DB::table('market_snapshots')->where('id', $snapExisting->id)->update([
                             'value' => $ihsgVal,
                             'source' => 'excel_import',
                             'updated_at' => now(),
-                        ]
-                    );
+                        ]);
+                    } else {
+                        DB::table('market_snapshots')->insert([
+                            'date' => $dateStr,
+                            'symbol_or_metric' => 'IHSG',
+                            'value' => $ihsgVal,
+                            'source' => 'excel_import',
+                            'created_at' => now(),
+                            'updated_at' => now(),
+                        ]);
+                    }
                 }
                 $count++;
             }
