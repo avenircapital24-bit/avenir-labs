@@ -31,18 +31,43 @@ export function initVanillaLogic(DATA, KSEI_SEED) {
       return canonKey;
     }
 
+    const NAME_TO_STOCK_MAP = {};
+    Object.values(MASTER_MAP).forEach(st => {
+      if (st && st.code) {
+        NAME_TO_STOCK_MAP[st.code.toUpperCase()] = st;
+        if (st.name) {
+          const cleanName = st.name.replace(/,?\s*TBK\.?/gi, '').replace(/^PT\.?\s*/gi, '').replace(/\./g, '').trim().toUpperCase();
+          NAME_TO_STOCK_MAP[cleanName] = st;
+          NAME_TO_STOCK_MAP[st.name.toUpperCase()] = st;
+        }
+      }
+    });
+
     const entities = {};
     const rawEntities = DATA.entities || {};
     Object.keys(rawEntities).forEach(k => {
       const ck = getCanonicalKey(k);
       if (!entities[ck]) {
         entities[ck] = { ...rawEntities[k], key: ck };
+        let ticker = ck.startsWith('E:') ? ck.slice(2) : (entities[ck].ticker || null);
+        let ms = ticker ? MASTER_MAP[ticker] : null;
+
+        if (!ms) {
+          const rawLbl = entities[ck].label || ck.replace(/^[EIUBO]+:/, '');
+          const cleanLbl = rawLbl.replace(/,?\s*TBK\.?/gi, '').replace(/^PT\.?\s*/gi, '').replace(/\./g, '').trim().toUpperCase();
+          ms = NAME_TO_STOCK_MAP[cleanLbl] || NAME_TO_STOCK_MAP[rawLbl.toUpperCase()];
+          if (ms) {
+            ticker = ms.code;
+            entities[ck].ticker = ticker;
+          }
+        }
+
+        if (ms && ms.logo_url) {
+          entities[ck].logo_url = ms.logo_url;
+        }
         if (ck.startsWith('E:')) {
-          const ticker = ck.slice(2);
-          const ms = MASTER_MAP[ticker];
           entities[ck].kind = 'issuer';
-          entities[ck].ticker = ticker;
-          if (ms) entities[ck].logo_url = ms.logo_url;
+          if (ticker) entities[ck].ticker = ticker;
         }
       }
     });
@@ -671,12 +696,23 @@ function drawNet(svg){
     }
 
     const ini=(ticker||(e.label||'?')).slice(0,2).toUpperCase();
-    const logo=(ticker && LOGOS_MAP[ticker]) ? LOGOS_MAP[ticker] : (stockObj && stockObj.logo_url ? stockObj.logo_url : (e.logo_url || null));
+    const rawLogo=(ticker && LOGOS_MAP[ticker]) ? LOGOS_MAP[ticker] : (stockObj && stockObj.logo_url ? stockObj.logo_url : (e.logo_url || null));
+    
+    let href = null;
+    if(rawLogo && typeof rawLogo === 'string') {
+      const trimmed = rawLogo.trim();
+      if(trimmed.startsWith('data:') || trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('/')) {
+        href = trimmed;
+      } else if(trimmed.includes('/') || trimmed.includes('.')) {
+        href = '/' + trimmed;
+      } else {
+        href = `data:image/png;base64,${trimmed}`;
+      }
+    }
 
-    if(logo){
+    if(href){
       const cid='lc_'+n.key.replace(/[^A-Za-z0-9]/g,'_');
       clipDefs.push(`<clipPath id="${cid}"><circle r="${r-1.5}"/></clipPath>`);
-      const href = logo.startsWith('data:') || logo.startsWith('http') || logo.startsWith('/') ? logo : `data:image/png;base64,${logo}`;
       return `<g class="netnode haslogo" data-key="${n.key}"><circle r="${r}" class="${cls}" stroke-width="2"/><image href="${href}" x="${-(r-1.5)}" y="${-(r-1.5)}" width="${(r-1.5)*2}" height="${(r-1.5)*2}" clip-path="url(#${cid})" preserveAspectRatio="xMidYMid slice"/></g>`;
     }
     return `<g class="netnode" data-key="${n.key}"><circle r="${r}" class="${cls}" stroke-width="2"/><text class="ini">${ini}</text></g>`;
