@@ -488,7 +488,12 @@ function switchTab(tab){
   document.querySelectorAll('.tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
   document.querySelectorAll('.tabpane').forEach(p=>p.classList.toggle('on',p.id===tab));
   document.querySelectorAll('.subnav a').forEach(a=>a.classList.toggle('active',a.dataset.nav===tab));
-  if(tab==='networkPane') renderNetwork(true);
+  if(tab==='networkPane') {
+    renderKpis();
+    renderNetwork(true);
+    renderInsightCards();
+    renderTables();
+  }
   else if(tab==='auditPane') renderAudit();
   else if(tab==='groupPane') renderGroups();
   else if(tab==='govPane') renderGov();
