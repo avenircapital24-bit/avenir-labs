@@ -1804,25 +1804,25 @@ function renderInstitutions(){
   if(!top || top.length === 0){
     const invMap = {};
     (edges || []).forEach(e => {
-      if(!e) return;
-      const targetEnt = entities[e.target];
-      if(targetEnt && targetEnt.kind === 'issuer' && e.source){
-        const invEnt = entities[e.source];
-        const invKey = e.source;
-        if(!invMap[invKey]){
-          invMap[invKey] = {
-            key: invKey,
-            label: invEnt ? invEnt.label : invKey,
-            cls: invEnt ? (invEnt.classification || 'Institusi') : 'Institusi',
-            foreign: invEnt ? !!invEnt.foreign : false,
-            pts: 0,
-            holdingCount: 0,
-            topIssuers: []
-          };
-        }
-        invMap[invKey].pts += (e.pct || 0);
-        invMap[invKey].holdingCount += 1;
-        invMap[invKey].topIssuers.push({ key: e.target, ticker: targetEnt.ticker || e.target, pct: e.pct || 0 });
+      const ik = e.from;
+      if (!ik || ik.startsWith('UBO:')) return;
+      const nm = e.investor || (entities[ik] ? entities[ik].label : ik);
+      if(!invMap[ik]){
+        invMap[ik] = {
+          key: ik,
+          label: nm,
+          holdingCount: 0,
+          pts: 0,
+          foreign: e.local_foreign === 'F' || (entities[ik] && entities[ik].local_foreign === 'F'),
+          cls: e.classification || (entities[ik] && entities[ik].classification) || 'Institusi',
+          topIssuers: []
+        };
+      }
+      invMap[ik].holdingCount++;
+      invMap[ik].pts += (e.pct || 0);
+      const tickerName = e.ticker || (e.to ? e.to.replace(/^E:/, '') : '');
+      if (tickerName) {
+        invMap[ik].topIssuers.push({ key: e.to, ticker: tickerName, pct: e.pct || 0 });
       }
     });
     top = Object.values(invMap)
