@@ -42,4 +42,17 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
 3. **Deploy CI/CD via GitHub Actions (`deploy-live.yml`)**:
    - Guna mencegah error `git ref lock` di VPS saat push cepat beruntun, gunakan perintah `git fetch origin live --prune || (git remote prune origin && git fetch origin live)` diikuti `git reset --hard origin/live`.
 
+4. **Manajemen VPS & Penanganan Error Webuzo 50X (File Upload & Timeout)**:
+   - **Koneksi SSH Server**: Akses root VPS menggunakan port `50008` (`ssh root@101.50.1.12 -p 50008`).
+   - **Lokasi Konfigurasi PHP Webuzo**: PHP versi 8.2 yang digunakan oleh web live berada di `/usr/local/apps/php82/etc/php.d/custom.ini`.
+   - **Batas Minimum File Upload Excel KSEI (Agar tidak Error 50X)**:
+     - `upload_max_filesize = 100M`
+     - `post_max_size = 100M`
+     - `max_execution_time = 300`
+     - `max_input_time = 300`
+     - `memory_limit = 1024M`
+   - **Penanganan Jika PHP-FPM / Server Stale**:
+     - Restart daemon PHP 8.2: `/etc/init.d/php-fpm82 start` atau `systemctl restart php-fpm82.service`.
+     - Jika servis gagal restart karena port/socket sibuk (*unit process remains running*): jalankan `pkill -9 -f php-fpm`, lalu jalankan `/etc/init.d/php-fpm82 start`.
+
 **PENTING**: Jika instruksi dari pengguna kurang jelas atau Anda ragu mengenai struktur data, selesaikan dengan bertanya terlebih dahulu. Selalu berikan jawaban yang singkat, padat, dan langsung ke inti (kode).
