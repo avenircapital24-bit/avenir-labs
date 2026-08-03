@@ -5,6 +5,49 @@ import { activeMode, activeTab } from './useOwnershipLogic';
 export function initVanillaLogic(DATA, KSEI_SEED) {
     const MASTER_MAP = window.MASTER_STOCKS || {};
     const CANONICAL_KEY_MAP = {};
+
+    function cleanCorpName(s) {
+      if (!s) return '';
+      let str = String(s).toUpperCase();
+      str = str.replace(/\((PERSERO|PERSEROAN TERBATAS|PERSEROAN)\)/gi, ' ');
+      str = str.replace(/,?\s*\b(PT|TBK|PERSERO|LTD|PTE|INC|CORP|HOLDINGS|HOLDING)\b\.?/gi, ' ');
+      str = str.replace(/[^A-Z0-9\s]/g, ' ');
+      return str.replace(/\s+/g, ' ').trim();
+    }
+
+    const KNOWN_STOCK_ALIASES = {
+      'BANK CENTRAL ASIA': 'BBCA',
+      'BCA': 'BBCA',
+      'BANK RAKYAT INDONESIA': 'BBRI',
+      'BRI': 'BBRI',
+      'BANK MANDIRI': 'BMRI',
+      'MANDIRI': 'BMRI',
+      'BANK NEGARA INDONESIA': 'BBNI',
+      'BNI': 'BBNI',
+      'BANK BTPN': 'BTPN',
+      'BANK TABUNGAN PENSIUNAN NASIONAL': 'BTPN',
+      'BANK BTPN SYARIAH': 'BTPS',
+      'BTPN SYARIAH': 'BTPS',
+      'BANK CIMB NIAGA': 'BNGA',
+      'CIMB NIAGA': 'BNGA',
+      'BANK PERMATA': 'BNLI',
+      'BANK DANAMON': 'BDMN',
+      'TELKOM INDONESIA': 'TLKM',
+      'TELEKOMUNIKASI INDONESIA': 'TLKM',
+      'ASTRA INTERNATIONAL': 'ASII',
+      'INDOFOOD SUKSES MAKMUR': 'INDF',
+      'INDOFOOD CBP': 'ICBP',
+      'UNILEVER INDONESIA': 'UNVR',
+      'BARITO PACIFIC': 'BRPT',
+      'BARITO RENEWABLES': 'BREN',
+      'CHANDRA ASRI': 'TPIA',
+      'CHANDRA ASRI PACIFIC': 'TPIA',
+      'ADARO ENERGY': 'ADRO',
+      'ADARO ENERGY INDONESIA': 'ADRO',
+      'SEMEN INDONESIA': 'SMGR',
+      'JASA MARGA': 'JSMR'
+    };
+
     function getCanonicalKey(key) {
       if (!key) return key;
       if (CANONICAL_KEY_MAP[key]) return CANONICAL_KEY_MAP[key];
@@ -14,15 +57,23 @@ export function initVanillaLogic(DATA, KSEI_SEED) {
       }
       
       const rawName = key.replace(/^[EI]:/, '').trim();
-      const cleanName = rawName.replace(/,?\s*TBK\.?/gi, '').replace(/^PT\.?\s*/gi, '').replace(/\./g, '').trim().toUpperCase();
+      const cleanName = cleanCorpName(rawName);
       
       let matchedStock = null;
-      for (const st of Object.values(MASTER_MAP)) {
-        if (!st || !st.code) continue;
-        const msName = (st.name || '').replace(/,?\s*TBK\.?/gi, '').replace(/^PT\.?\s*/gi, '').replace(/\./g, '').trim().toUpperCase();
-        if ((cleanName && cleanName === msName) || rawName.toUpperCase() === (st.name||'').toUpperCase() || cleanName === st.code) {
-          matchedStock = st;
-          break;
+      if (cleanName) {
+        if (KNOWN_STOCK_ALIASES[cleanName] && MASTER_MAP[KNOWN_STOCK_ALIASES[cleanName]]) {
+          matchedStock = MASTER_MAP[KNOWN_STOCK_ALIASES[cleanName]];
+        } else if (MASTER_MAP[cleanName]) {
+          matchedStock = MASTER_MAP[cleanName];
+        } else {
+          for (const st of Object.values(MASTER_MAP)) {
+            if (!st || !st.code) continue;
+            const msClean = cleanCorpName(st.name);
+            if ((cleanName && cleanName === msClean) || rawName.toUpperCase() === (st.name||'').toUpperCase() || cleanName === st.code.toUpperCase()) {
+              matchedStock = st;
+              break;
+            }
+          }
         }
       }
       
@@ -36,7 +87,7 @@ export function initVanillaLogic(DATA, KSEI_SEED) {
       if (st && st.code) {
         NAME_TO_STOCK_MAP[st.code.toUpperCase()] = st;
         if (st.name) {
-          const cleanName = st.name.replace(/,?\s*TBK\.?/gi, '').replace(/^PT\.?\s*/gi, '').replace(/\./g, '').trim().toUpperCase();
+          const cleanName = cleanCorpName(st.name);
           NAME_TO_STOCK_MAP[cleanName] = st;
           NAME_TO_STOCK_MAP[st.name.toUpperCase()] = st;
         }
@@ -54,8 +105,8 @@ export function initVanillaLogic(DATA, KSEI_SEED) {
 
         if (!ms) {
           const rawLbl = entities[ck].label || ck.replace(/^[EIUBO]+:/, '');
-          const cleanLbl = rawLbl.replace(/,?\s*TBK\.?/gi, '').replace(/^PT\.?\s*/gi, '').replace(/\./g, '').trim().toUpperCase();
-          ms = NAME_TO_STOCK_MAP[cleanLbl] || NAME_TO_STOCK_MAP[rawLbl.toUpperCase()];
+          const cleanLbl = cleanCorpName(rawLbl);
+          ms = NAME_TO_STOCK_MAP[cleanLbl] || NAME_TO_STOCK_MAP[rawLbl.toUpperCase()] || (KNOWN_STOCK_ALIASES[cleanLbl] ? MASTER_MAP[KNOWN_STOCK_ALIASES[cleanLbl]] : null);
           if (ms) {
             ticker = ms.code;
             entities[ck].ticker = ticker;

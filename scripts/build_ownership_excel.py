@@ -45,6 +45,48 @@ def title_case(s):
     if not isinstance(s, str) or pd.isna(s): return ""
     return str(s).title()
 
+def clean_corp_name(s):
+    if not s or pd.isna(s): return ""
+    import re
+    s = str(s).upper()
+    s = re.sub(r'\((PERSERO|PERSEROAN TERBATAS|PERSEROAN)\)', ' ', s, flags=re.IGNORECASE)
+    s = re.sub(r',?\s*\b(PT|TBK|PERSERO|LTD|PTE|INC|CORP|HOLDINGS|HOLDING)\b\.?', ' ', s, flags=re.IGNORECASE)
+    s = re.sub(r'[^A-Z0-9\s]', ' ', s)
+    return re.sub(r'\s+', ' ', s).strip()
+
+KNOWN_STOCK_ALIASES = {
+    'BANK CENTRAL ASIA': 'BBCA',
+    'BCA': 'BBCA',
+    'BANK RAKYAT INDONESIA': 'BBRI',
+    'BRI': 'BBRI',
+    'BANK MANDIRI': 'BMRI',
+    'MANDIRI': 'BMRI',
+    'BANK NEGARA INDONESIA': 'BBNI',
+    'BNI': 'BBNI',
+    'BANK BTPN': 'BTPN',
+    'BANK TABUNGAN PENSIUNAN NASIONAL': 'BTPN',
+    'BANK BTPN SYARIAH': 'BTPS',
+    'BTPN SYARIAH': 'BTPS',
+    'BANK CIMB NIAGA': 'BNGA',
+    'CIMB NIAGA': 'BNGA',
+    'BANK PERMATA': 'BNLI',
+    'BANK DANAMON': 'BDMN',
+    'TELKOM INDONESIA': 'TLKM',
+    'TELEKOMUNIKASI INDONESIA': 'TLKM',
+    'ASTRA INTERNATIONAL': 'ASII',
+    'INDOFOOD SUKSES MAKMUR': 'INDF',
+    'INDOFOOD CBP': 'ICBP',
+    'UNILEVER INDONESIA': 'UNVR',
+    'BARITO PACIFIC': 'BRPT',
+    'BARITO RENEWABLES': 'BREN',
+    'CHANDRA ASRI': 'TPIA',
+    'CHANDRA ASRI PACIFIC': 'TPIA',
+    'ADARO ENERGY': 'ADRO',
+    'ADARO ENERGY INDONESIA': 'ADRO',
+    'SEMEN INDONESIA': 'SMGR',
+    'JASA MARGA': 'JSMR'
+}
+
 def get_entity_key(kind, ticker_or_name, master_stocks=None):
     if kind == 'issuer':
         return f"E:{ticker_or_name}"
@@ -52,18 +94,18 @@ def get_entity_key(kind, ticker_or_name, master_stocks=None):
     if raw.startswith('UBO:'):
         return raw
 
-    import re
-    clean = re.sub(r',?\s*TBK\.?', '', raw, flags=re.IGNORECASE)
-    clean = re.sub(r'^PT\.?\s*', '', clean, flags=re.IGNORECASE)
-    clean = re.sub(r'\.', '', clean).strip()
+    clean = clean_corp_name(raw)
 
     if master_stocks:
+        if clean in KNOWN_STOCK_ALIASES and KNOWN_STOCK_ALIASES[clean] in master_stocks:
+            return f"E:{KNOWN_STOCK_ALIASES[clean]}"
+        if clean in master_stocks:
+            return f"E:{clean}"
+
         for code, ms in master_stocks.items():
-            ms_name = str(ms.get('name', '')).upper()
-            ms_clean = re.sub(r',?\s*TBK\.?', '', ms_name, flags=re.IGNORECASE)
-            ms_clean = re.sub(r'^PT\.?\s*', '', ms_clean, flags=re.IGNORECASE)
-            ms_clean = re.sub(r'\.', '', ms_clean).strip()
-            if (clean and clean == ms_clean) or raw == ms_name or code == clean:
+            ms_name = str(ms.get('name', ''))
+            ms_clean = clean_corp_name(ms_name)
+            if (clean and clean == ms_clean) or raw == ms_name.upper() or code == clean:
                 return f"E:{code}"
 
     return f"I:{clean if clean else raw}"
