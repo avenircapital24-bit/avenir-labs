@@ -826,26 +826,51 @@ def main():
     # -----------------------------------------------------------
     # Build govHoldings (list of edges oleh entitas pemerintah)
     # -----------------------------------------------------------
+    GOV_KEYWORDS = ['PEMERINTAH', 'REPUBLIK INDONESIA', 'NEGARA', 'BUMN', 'DANAREKSA', 'PERUSAHAAN PENGELOLA ASET', 'TASPEN', 'ASABRI', 'BPJS', 'KEMENTERIAN', 'SOVEREIGN', 'GOVERNMENT OF', 'SINGAPORE GVT', 'TEMASEK']
     govHoldings = [
         {'investor': e['investor'], 'ticker': e['ticker'], 'issuer': e['issuer'],
-         'pct': e['pct'], 'shares': e.get('shares', 0)}
-        for e in edges if e.get('is_government')
+         'pct': e['pct'], 'shares': e.get('shares', 0), 'classification': e.get('classification', 'BUMN / Pemerintah')}
+        for e in edges if e.get('is_government') or any(k in str(e.get('investor', '')).upper() for k in GOV_KEYWORDS)
     ]
     govHoldings.sort(key=lambda x: x['pct'], reverse=True)
 
     # -----------------------------------------------------------
-    # Build investorSummaries (per investor: total issuers, total pct)
+    # Build investorSummaries & institutions
     # -----------------------------------------------------------
-    inv_map = defaultdict(lambda: {'issuers': [], 'totalPct': 0.0, 'label': ''})
+    inv_map = defaultdict(lambda: {'issuers': [], 'totalPct': 0.0, 'label': '', 'classification': 'Institusi', 'local_foreign': 'L'})
     for e in edges:
         ik = e['from']
         inv_map[ik]['label'] = e['investor']
-        inv_map[ik]['issuers'].append({'ticker': e['ticker'], 'pct': e['pct']})
+        inv_map[ik]['classification'] = e.get('classification', 'Institusi')
+        inv_map[ik]['local_foreign'] = e.get('local_foreign', 'L')
+        inv_map[ik]['issuers'].append({'key': e['to'], 'ticker': e['ticker'], 'pct': e['pct']})
         inv_map[ik]['totalPct'] += e['pct']
+
     investorSummaries = {k: {'label': v['label'], 'nIssuers': len(v['issuers']),
                               'totalPct': round(v['totalPct'], 2),
                               'issuers': sorted(v['issuers'], key=lambda x: x['pct'], reverse=True)[:10]}
                          for k, v in inv_map.items()}
+
+    top_inst = []
+    for ik, v in inv_map.items():
+        if ik.startswith('UBO:'): continue
+        sorted_iss = sorted(v['issuers'], key=lambda x: x['pct'], reverse=True)
+        top_inst.append({
+            'key': ik,
+            'label': v['label'],
+            'holdingCount': len(v['issuers']),
+            'pts': round(v['totalPct'], 2),
+            'foreign': v['local_foreign'] == 'F',
+            'cls': v['classification'],
+            'largestTicker': sorted_iss[0]['ticker'] if sorted_iss else '—',
+            'topIssuers': sorted_iss[:10]
+        })
+    top_inst.sort(key=lambda x: (x['holdingCount'], x['pts']), reverse=True)
+
+    institutions = {
+        "top": top_inst[:100],
+        "flow": {"buy": [], "sell": []}
+    }
 
     # -----------------------------------------------------------
     # Build groups (investor yang memegang >= 2 emiten)

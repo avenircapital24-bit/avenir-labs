@@ -1404,7 +1404,43 @@ let komSearch='';
 let komFilter='all';  // all | up | down
 function renderKomposisi(){
   const host=document.getElementById('komposisiBody'); if(!host) return;
-  const arr=(monthlyData.satu||[]);
+  let arr=(monthlyData.satu||[]);
+
+  if(!arr.length && typeof edges !== 'undefined' && edges.length){
+    const q=komSearch.trim().toUpperCase();
+    let edgeList = edges.map(e => ({
+      ticker: e.ticker || (e.to ? e.to.replace(/^E:/, '') : ''),
+      investor: e.investor || (entities[e.from] ? entities[e.from].label : e.from),
+      shares: e.shares || 0,
+      pct: e.pct || 0,
+      lf: e.local_foreign || 'L'
+    })).filter(m => !q || m.ticker.includes(q) || (m.investor||'').toUpperCase().includes(q));
+    edgeList.sort((a,b)=>(b.pct||0)-(a.pct||0));
+
+    const rows = edgeList.slice(0, 50).map(m => `<tr>
+      <td><span class="linkish" onclick="setSelected('E:${m.ticker}')">${m.ticker}</span></td>
+      <td>${shortLabel(m.investor,32)}${m.lf==='F'?' <span class="insTag" style="color:#ff8087">Asing</span>':''}</td>
+      <td><span class="tag" style="background:rgba(58,160,255,.14);color:#6bb6ff;border-color:rgba(58,160,255,.4)">Holder ≥1%</span></td>
+      <td>${fmtShares(m.shares)}</td>
+      <td><b>${fmtPct(m.pct)}</b></td>
+    </tr>`).join('');
+
+    const bar = `<div class="filterBar">
+      <input id="komSearch" placeholder="Cari emiten atau nama pemegang saham..." value="${komSearch.replace(/"/g,'&quot;')}"/>
+    </div>`;
+
+    const table = `<div class="panel" style="box-shadow:none;margin-top:14px"><div class="panelHead"><h3>Komposisi Pemegang Saham ≥1% (KSEI Data)</h3><span class="muted small">Menampilkan ${Math.min(50,edgeList.length)} dari ${edgeList.length} holder</span></div>
+      <div class="tableWrap"><table class="tbl">${tableHtml(['Emiten','Pemegang Saham','Status','Total Saham','% Kepemilikan'],
+        rows?[rows]:['<tr><td colspan="5" class="muted">Tidak ada data cocok filter.</td></tr>'])}</table></div></div>`;
+
+    host.innerHTML=`<div class="readCard intel" style="margin-bottom:14px"><h4>Komposisi Pemegang Saham ≥1% (KSEI)</h4>
+      <p>Snapshot pemegang saham ≥1% (${edgeList.length} posisi). Data diambil dari keterbukaan KSEI.</p></div>` + bar + table;
+
+    const si=document.getElementById('komSearch');
+    if(si) si.oninput=e=>{ komSearch=e.target.value; const p=e.target.selectionStart; renderKomposisi(); const n=document.getElementById('komSearch'); if(n){n.focus();n.setSelectionRange(p,p);} };
+    return;
+  }
+
   if(!arr.length){ host.innerHTML=emptyMonthly('Perubahan Kepemilikan ≥1%','file "satu-persen" (komposisi investor ≥1%)'); return; }
   const badge = monthlyIsSeed ? seedBadge() : '';
   const diff=komposisiDiff(komDate==='latest'?null:komDate);
@@ -1761,8 +1797,45 @@ let instFilter='all';
 function renderInstitutions(){
   const host=document.getElementById('instBody');
   if(!host) return;
-  const top=institutions.top||[];
-  const flow=institutions.flow||{buy:[],sell:[]};
+  let top=institutions.top||[];
+  let flow=institutions.flow||{buy:[],sell:[]};
+
+  if(!top || top.length === 0){
+    const invMap = {};
+    (edges || []).forEach(e => {
+      const ik = e.from;
+      if (!ik || ik.startsWith('UBO:')) return;
+      const nm = e.investor || (entities[ik] ? entities[ik].label : ik);
+      if(!invMap[ik]){
+        invMap[ik] = {
+          key: ik,
+          label: nm,
+          holdingCount: 0,
+          pts: 0,
+          foreign: e.local_foreign === 'F' || (entities[ik] && entities[ik].local_foreign === 'F'),
+          cls: e.classification || 'Institusi',
+          topIssuers: []
+        };
+      }
+      invMap[ik].holdingCount++;
+      invMap[ik].pts += (e.pct || 0);
+      const tickerName = e.ticker || (e.to ? e.to.replace(/^E:/, '') : '');
+      if (tickerName) {
+        invMap[ik].topIssuers.push({ key: e.to, ticker: tickerName, pct: e.pct || 0 });
+      }
+    });
+
+    top = Object.values(invMap)
+      .map(inv => {
+        inv.topIssuers.sort((a,b) => b.pct - a.pct);
+        inv.largestTicker = inv.topIssuers[0] ? inv.topIssuers[0].ticker : '—';
+        inv.pts = +inv.pts.toFixed(2);
+        return inv;
+      })
+      .filter(inv => inv.holdingCount >= 1)
+      .sort((a,b) => b.holdingCount - a.holdingCount || b.pts - a.pts);
+  }
+
   // class distribution
   const byCls={};
   top.forEach(t=>byCls[t.cls||'Lainnya']=(byCls[t.cls||'Lainnya']||0)+1);
