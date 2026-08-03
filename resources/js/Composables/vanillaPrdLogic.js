@@ -1794,6 +1794,7 @@ function renderChanges(){
 
 /* ============ INSTITUTIONAL LAYER ============ */
 let instFilter='all';
+let instSearchQuery='';
 function renderInstitutions(){
   const host=document.getElementById('instBody');
   if(!host) return;
@@ -1803,28 +1804,27 @@ function renderInstitutions(){
   if(!top || top.length === 0){
     const invMap = {};
     (edges || []).forEach(e => {
-      const ik = e.from;
-      if (!ik || ik.startsWith('UBO:')) return;
-      const nm = e.investor || (entities[ik] ? entities[ik].label : ik);
-      if(!invMap[ik]){
-        invMap[ik] = {
-          key: ik,
-          label: nm,
-          holdingCount: 0,
-          pts: 0,
-          foreign: e.local_foreign === 'F' || (entities[ik] && entities[ik].local_foreign === 'F'),
-          cls: e.classification || 'Institusi',
-          topIssuers: []
-        };
-      }
-      invMap[ik].holdingCount++;
-      invMap[ik].pts += (e.pct || 0);
-      const tickerName = e.ticker || (e.to ? e.to.replace(/^E:/, '') : '');
-      if (tickerName) {
-        invMap[ik].topIssuers.push({ key: e.to, ticker: tickerName, pct: e.pct || 0 });
+      if(!e) return;
+      const targetEnt = entities[e.target];
+      if(targetEnt && targetEnt.kind === 'issuer' && e.source){
+        const invEnt = entities[e.source];
+        const invKey = e.source;
+        if(!invMap[invKey]){
+          invMap[invKey] = {
+            key: invKey,
+            label: invEnt ? invEnt.label : invKey,
+            cls: invEnt ? (invEnt.classification || 'Institusi') : 'Institusi',
+            foreign: invEnt ? !!invEnt.foreign : false,
+            pts: 0,
+            holdingCount: 0,
+            topIssuers: []
+          };
+        }
+        invMap[invKey].pts += (e.pct || 0);
+        invMap[invKey].holdingCount += 1;
+        invMap[invKey].topIssuers.push({ key: e.target, ticker: targetEnt.ticker || e.target, pct: e.pct || 0 });
       }
     });
-
     top = Object.values(invMap)
       .map(inv => {
         inv.topIssuers.sort((a,b) => b.pct - a.pct);
@@ -1840,6 +1840,7 @@ function renderInstitutions(){
   const byCls={};
   top.forEach(t=>byCls[t.cls||'Lainnya']=(byCls[t.cls||'Lainnya']||0)+1);
   const foreignCount=top.filter(t=>t.foreign).length;
+  const localCount=top.length - foreignCount;
   const totalIssuersHeld=new Set();
   top.forEach(t=>(t.topIssuers||[]).forEach(i=>totalIssuersHeld.add(i.ticker)));
   const hero=`<div class="instHero">
@@ -1848,11 +1849,38 @@ function renderInstitutions(){
     <div class="govStat" style="border-color:rgba(255,92,103,.3);background:linear-gradient(180deg,rgba(255,92,103,.08),transparent)"><div class="gl" style="color:#ff8087">Jual/kurang institusi</div><div class="gv">${flow.sell.length}</div><div class="gn">aksi distribusi institusional</div></div>
     <div class="govStat" style="border-color:rgba(155,108,255,.3);background:linear-gradient(180deg,rgba(155,108,255,.08),transparent)"><div class="gl" style="color:#b699ff">Institusi asing</div><div class="gv">${foreignCount}</div><div class="gn">dari ${top.length} institusi teratas</div></div>
   </div>`;
-  // filter chips by class
+  
+  // Filter Dropdown & Search Input Bar
   const classes=Object.keys(byCls).sort((a,b)=>byCls[b]-byCls[a]);
-  const chips=`<div class="filterBar"><span class="fchip ${instFilter==='all'?'on':''}" data-cls="all">Semua (${top.length})</span>`+
-    classes.map(c=>`<span class="fchip ${instFilter===c?'on':''}" data-cls="${c}">${c} (${byCls[c]})</span>`).join('')+`</div>`;
-  const flist=instFilter==='all'?top:top.filter(t=>t.cls===instFilter);
+  const filterControls=`<div class="filterBar" style="display:flex;gap:12px;align-items:center;margin:14px 0;flex-wrap:wrap">
+    <div style="flex:1;min-width:240px">
+      <input type="text" id="instSearchInput" style="width:100%;padding:9px 14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.15);border-radius:8px;color:#fff;font-size:13px;outline:none" placeholder="🔍 Cari nama institusi / ticker emiten..." value="${(instSearchQuery||'').replace(/"/g,'&quot;')}">
+    </div>
+    <div style="min-width:240px">
+      <select id="instClsSelect" style="width:100%;padding:9px 14px;background:#131a24;border:1px solid rgba(255,255,255,.15);border-radius:8px;color:#fff;font-size:13px;cursor:pointer;outline:none">
+        <option value="all" ${instFilter==='all'?'selected':''}>Semua Klasifikasi (${top.length})</option>
+        <option value="_foreign" ${instFilter==='_foreign'?'selected':''}>🌐 Hanya Institusi Asing (${foreignCount})</option>
+        <option value="_local" ${instFilter==='_local'?'selected':''}>🇮🇩 Hanya Institusi Lokal (${localCount})</option>
+        ${classes.map(c=>`<option value="${c}" ${instFilter===c?'selected':''}>${c} (${byCls[c]})</option>`).join('')}
+      </select>
+    </div>
+  </div>`;
+
+  let flist=top;
+  if(instFilter==='_foreign') flist=flist.filter(t=>t.foreign);
+  else if(instFilter==='_local') flist=flist.filter(t=>!t.foreign);
+  else if(instFilter!=='all') flist=flist.filter(t=>t.cls===instFilter);
+
+  if(instSearchQuery && instSearchQuery.trim()){
+    const q=instSearchQuery.toLowerCase().trim();
+    flist=flist.filter(t=>
+      (t.label && t.label.toLowerCase().includes(q)) ||
+      (t.cls && t.cls.toLowerCase().includes(q)) ||
+      (t.largestTicker && t.largestTicker.toLowerCase().includes(q)) ||
+      (t.topIssuers || []).some(i=>i.ticker.toLowerCase().includes(q))
+    );
+  }
+
   const cards=flist.slice(0,48).map(t=>{
     const ini=(t.label||'?').replace(/[^A-Za-z ]/g,'').split(' ').filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'IN';
     const pills=(t.topIssuers||[]).slice(0,5).map(i=>`<span class="ip" onclick="setSelected('${i.key}')">${i.ticker} ${fmtPct(i.pct)}</span>`).join('');
@@ -1862,10 +1890,24 @@ function renderInstitutions(){
       <div class="instFig"><span class="f"><b>${t.holdingCount}</b> emiten</span><span class="f"><b>${fmtPct(t.pts)}</b> total pts</span><span class="f">terbesar <b>${t.largestTicker}</b></span></div>
       <div class="instPills">${pills}</div></div>`;
   }).join('');
+
   const grid=`<div class="panel" style="box-shadow:none"><div class="panelHead"><h3>Pemegang institusional teratas</h3><span class="muted small">${flist.length} institusi · urut per jumlah emiten</span></div>
-    <div class="panelBody"><div class="instGrid">${cards}</div></div></div>`;
-  host.innerHTML=hero+chips+grid;
-  host.querySelectorAll('.fchip[data-cls]').forEach(ch=>ch.onclick=()=>{instFilter=ch.dataset.cls; renderInstitutions();});
+    <div class="panelBody">${cards?`<div class="instGrid">${cards}</div>`:'<p class="muted small" style="padding:20px 0;text-align:center">Tidak ada institusi yang cocok dengan pencarian / filter ini.</p>'}</div></div>`;
+
+  const activeEl=document.activeElement;
+  const isFocused=activeEl && activeEl.id==='instSearchInput';
+  const pos=isFocused?activeEl.selectionStart:null;
+
+  host.innerHTML=hero+filterControls+grid;
+
+  const sel=host.querySelector('#instClsSelect');
+  if(sel) sel.onchange=e=>{ instFilter=e.target.value; renderInstitutions(); };
+
+  const inp=host.querySelector('#instSearchInput');
+  if(inp){
+    inp.oninput=e=>{ instSearchQuery=e.target.value; renderInstitutions(); };
+    if(isFocused){ inp.focus(); if(pos!=null) inp.setSelectionRange(pos,pos); }
+  }
 }
 
 /* ============ SHADOW NETWORK (shared holders across issuers) ============ */
@@ -1929,15 +1971,18 @@ function renderGroups(){
 
     const e=ent(key);
     const tickerName = e.ticker || key.replace(/^E:/, '');
-    const already = (merged[targetGroup].issuers || []).some(i=>i.key===key || i.ticker===tickerName) || ((merged[targetGroup].suspected||[])).some(i=>i.key===key || i.ticker===tickerName);
+    const inCtrl = (merged[targetGroup].issuers || []).some(i=>i.key===key || i.ticker===tickerName);
+    const inSusp = (merged[targetGroup].suspected || []).some(i=>i.key===key || i.ticker===tickerName);
+    const inMinor = (merged[targetGroup].holdings || []).some(i=>i.key===key || i.ticker===tickerName);
     
-    if(!already){
+    if(!inCtrl && !inSusp && !inMinor){
       const isControlled = o.uboPct != null && o.uboPct >= 20;
       if (isControlled) {
         merged[targetGroup].issuers.push({ key, ticker: tickerName, issuer: e.label || tickerName, controllerPct: o.uboPct });
         merged[targetGroup].issuerCount = (merged[targetGroup].issuerCount || 0) + 1;
+      } else {
+        merged[targetGroup].manualIssuers.push({key, ticker: tickerName, issuer: e.label||tickerName, pct: o.uboPct, ubo: o.ubo});
       }
-      merged[targetGroup].manualIssuers.push({key, ticker: tickerName, issuer: e.label||tickerName, pct: o.uboPct, ubo: o.ubo});
     }
   });
 
@@ -1950,7 +1995,12 @@ function renderGroups(){
     const susp=suspList.slice(0,12).map(h=>`<span class="gpill suspect" onclick="setSelected('${h.key}')" title="Pengendali resmi opaque; ${h.holder} ikut memegang ${fmtPct(h.pct)}">${h.ticker}<span class="pp" style="color:#ffb060">${fmtPct(h.pct)}</span></span>`).join('');
     const minorList=(g.holdings||[]).filter(h=>!h.controlling && !h.suspected);
     const minor=minorList.slice(0,20).map(h=>`<span class="gpill" style="border-style:dotted" onclick="setSelected('${h.key}')" title="via ${h.holder}">${h.ticker}<span class="pp" style="color:#8fb8ff">${fmtPct(h.pct)}</span></span>`).join('');
-    const manualList=(g.manualIssuers||[]);
+    const manualList=(g.manualIssuers||[]).filter(h => {
+      const t = h.ticker || h.key;
+      return !(g.issuers||[]).some(i=>i.ticker===t||i.key===t) &&
+             !(g.suspected||[]).some(i=>i.ticker===t||i.key===t) &&
+             !(g.holdings||[]).some(i=>i.ticker===t||i.key===t);
+    });
     const manual=manualList.map(h=>`<span class="gpill" style="border-color:rgba(58,160,255,.55);background:rgba(58,160,255,.08)" onclick="setSelected('${h.key}')" title="Input manual: ${h.ubo||''}">${h.ticker}${h.pct!=null?`<span class="pp" style="color:#6bb6ff">${fmtPct(h.pct)}</span>`:''}</span>`).join('');
     const anchors=(g.anchors||[]).filter(a=>a.kind==='investor').slice(0,6).map(a=>`<span class="gpill anchor" onclick="setSelected('${a.key}')">${shortLabel(a.label,20)}</span>`).join('');
     return `<div class="groupCard" id="grp-${cssId(g.label)}">
