@@ -1862,6 +1862,8 @@ function renderInstitutions(){
       <div class="instFig"><span class="f"><b>${t.holdingCount}</b> emiten</span><span class="f"><b>${fmtPct(t.pts)}</b> total pts</span><span class="f">terbesar <b>${t.largestTicker}</b></span></div>
       <div class="instPills">${pills}</div></div>`;
   }).join('');
+  const grid=`<div class="panel" style="box-shadow:none"><div class="panelHead"><h3>Pemegang institusional teratas</h3><span class="muted small">${flist.length} institusi · urut per jumlah emiten</span></div>
+    <div class="panelBody"><div class="instGrid">${cards}</div></div></div>`;
   host.innerHTML=hero+chips+grid;
   host.querySelectorAll('.fchip[data-cls]').forEach(ch=>ch.onclick=()=>{instFilter=ch.dataset.cls; renderInstitutions();});
 }
