@@ -31,6 +31,9 @@ class OwnershipController extends Controller
 
     public function upload(Request $request)
     {
+        @set_time_limit(600);
+        @ini_set('memory_limit', '1024M');
+
         $request->validate([
             'date_current' => 'nullable|date',
             'file_daily_5pct' => 'nullable',
