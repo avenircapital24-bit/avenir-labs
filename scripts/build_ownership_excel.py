@@ -619,13 +619,40 @@ def main():
                     "is_government": "PEMERINTAH" in inv_name.upper()
                 })
 
-    # Always generate changes from daily 5% movements
+    # Always generate changes from daily 5% movements and register entities
     for ticker, holds in daily_res['issuers'].items():
+        ek = get_entity_key('issuer', ticker)
+        if ek not in entities:
+            ms = master_stocks.get(ticker, {})
+            entities[ek] = {
+                "key": ek, "label": ticker, "ticker": ticker,
+                "kind": "issuer", "norm": ticker, "listed": True,
+                "logo_url": ms.get("logo_url", ""),
+                "sector": ms.get("sector", ""),
+                "sub_industry": ms.get("sub_industry", ""),
+                "is_sharia": ms.get("is_sharia", False)
+            }
         for h in holds:
+            inv_name = h.get('investor')
+            if not inv_name: continue
+            ik = get_entity_key('investor', inv_name, master_stocks)
+            if ik not in entities:
+                if ik.startswith('E:'):
+                    matched_ticker = ik[2:]
+                    ms = master_stocks.get(matched_ticker, {})
+                    entities[ik] = {
+                        "key": ik, "label": inv_name, "ticker": matched_ticker,
+                        "kind": "issuer", "norm": matched_ticker, "listed": True,
+                        "logo_url": ms.get("logo_url", ""),
+                        "sector": ms.get("sector", ""),
+                        "sub_industry": ms.get("sub_industry", ""),
+                        "is_sharia": ms.get("is_sharia", False)
+                    }
+                else:
+                    entities[ik] = {
+                        "key": ik, "label": inv_name, "kind": "investor", "norm": inv_name, "listed": False
+                    }
             if h.get('change'):
-                inv_name = h['investor']
-                ik = get_entity_key('investor', inv_name)
-                ek = get_entity_key('issuer', ticker)
                 changes.append({
                     "from": ik, "to": ek, "investor": inv_name, "ticker": ticker, "issuer": ticker,
                     "direction": "BUY" if h['change'] > 0 else "SELL",

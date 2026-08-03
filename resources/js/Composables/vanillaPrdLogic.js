@@ -387,7 +387,47 @@ function ent(k){return entities[k] || {key:k,label:k,kind:'unknown'}}
 function shortLabel(s,n=24){ s=s||''; return s.length>n?s.slice(0,n-1)+'…':s }
 function dirTag(d){const cls=d==='BUY'?'buy':d==='SELL'?'sell':d==='NEW'?'new':d==='EXIT'?'exit':''; return `<span class="tag ${cls}">${d}</span>`}
 function lfTag(lf){ if(lf==='F')return '<span class="tag frn">Foreign</span>'; if(lf==='L')return '<span class="tag loc">Local</span>'; return '<span class="tag">—</span>'; }
-function setSelected(k){ if(!entities[k]) return; window._vanillaSelectedKey=k; renderAll(); if(entities[k].kind==='issuer' && currentMode!=='detail'){ switchMode('detail','networkPane'); } }
+function setSelected(k){
+  if (!k) return;
+  if (!entities[k]) {
+    if (k.startsWith('E:')) {
+      const ticker = k.slice(2);
+      const ms = (window.MASTER_STOCKS && window.MASTER_STOCKS[ticker]) || {};
+      entities[k] = {
+        key: k,
+        label: ms.name || ticker,
+        ticker: ticker,
+        kind: 'issuer',
+        norm: ticker,
+        listed: true,
+        logo_url: ms.logo_url || '',
+        sector: ms.sector || '',
+        sub_industry: ms.sub_industry || '',
+        is_sharia: ms.is_sharia || false
+      };
+    } else {
+      entities[k] = {
+        key: k,
+        label: k.replace(/^[EIUBO]+:/, ''),
+        kind: 'investor',
+        norm: k,
+        listed: false
+      };
+    }
+  }
+
+  window._vanillaSelectedKey = k;
+  if (window.onVanillaSelectedKey) {
+    window.onVanillaSelectedKey(k);
+  }
+
+  const isIssuer = (entities[k] && entities[k].kind === 'issuer') || k.startsWith('E:');
+  if (isIssuer && currentMode !== 'detail') {
+    switchMode('detail', 'networkPane');
+  } else {
+    renderAll();
+  }
+}
 function tableHtml(cols,rowsArr){ return `<thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${rowsArr.join('')}</tbody>`; }
 function filteredEdges(arr){ return (arr||[]).filter(e=>e.pct>=minPct); }
 
@@ -420,6 +460,7 @@ const TAB_MODE={networkPane:'detail',auditPane:'detail',changesPane:'global',gro
 let currentMode='detail';
 function switchMode(mode, keepTab){
   currentMode=mode;
+  if (window.onVanillaSwitchMode) window.onVanillaSwitchMode(mode);
   document.querySelectorAll('.modeBtn').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));
   // show/hide tab buttons & nav links per mode
   document.querySelectorAll('.tabbar button').forEach(b=>{ b.style.display = (b.dataset.mode===mode)?'':'none'; });
@@ -443,6 +484,7 @@ function switchTab(tab){
   // ensure the correct mode is active for this tab
   const m=TAB_MODE[tab]||'global';
   if(m!==currentMode){ switchMode(m, tab); return; }
+  if (window.onVanillaSwitchTab) window.onVanillaSwitchTab(tab);
   document.querySelectorAll('.tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
   document.querySelectorAll('.tabpane').forEach(p=>p.classList.toggle('on',p.id===tab));
   document.querySelectorAll('.subnav a').forEach(a=>a.classList.toggle('active',a.dataset.nav===tab));

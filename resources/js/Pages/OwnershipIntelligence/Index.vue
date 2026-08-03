@@ -71,6 +71,17 @@ function vSwitchMode(mode) {
     });
 }
 
+watch(activeMode, (newMode) => {
+    if (currentMode.value !== newMode) {
+        currentMode.value = newMode;
+    }
+});
+watch(activeTab, (newTab) => {
+    if (currentTab.value !== newTab) {
+        currentTab.value = newTab;
+    }
+});
+
 onMounted(() => {
     const link = document.createElement('link');
     link.rel = 'stylesheet';

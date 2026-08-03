@@ -116,6 +116,12 @@ export function setOwnershipData(DATA) {
         window.onVanillaSelectedKey = (key) => {
             selectedKey.value = key;
         };
+        window.onVanillaSwitchMode = (mode) => {
+            activeMode.value = mode;
+        };
+        window.onVanillaSwitchTab = (tab) => {
+            activeTab.value = tab;
+        };
     });
 
     // Sync Vue state changes back to vanilla
