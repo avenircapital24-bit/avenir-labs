@@ -374,28 +374,67 @@ def parse_monthly_workbook(file_path):
         return {'kind': 'tipe', 'date': date, 'issuers': issuers}
         
     wb.close()
+def parse_date_sort_key(d_str):
+    if not d_str:
+        return 0
+    d_str = str(d_str).strip()
+    m_iso = re.match(r'^(\d{4})-(\d{2})-(\d{2})$', d_str)
+    if m_iso:
+        yr, mon, day = int(m_iso.group(1)), int(m_iso.group(2)), int(m_iso.group(3))
+        return yr * 10000 + mon * 100 + day
+    
+    m_ksei = re.search(r'(\d{1,2})[-\s]?([A-Z]{3})[A-Z]*[-\s]?(\d{4})', d_str.upper())
+    if m_ksei:
+        months = {'JAN':1, 'FEB':2, 'MAR':3, 'APR':4, 'MAY':5, 'MEI':5, 'JUN':6, 'JUL':7, 'AUG':8, 'AGU':8, 'SEP':9, 'OCT':10, 'OKT':10, 'NOV':11, 'DEC':12, 'DES':12}
+        day = int(m_ksei.group(1))
+        mon = months.get(m_ksei.group(2), 1)
+        yr = int(m_ksei.group(3))
+        return yr * 10000 + mon * 100 + day
+    
+    try:
+        dt = pd.to_datetime(d_str)
+        return dt.year * 10000 + dt.month * 100 + dt.day
+    except Exception:
+        return 0
+
 def collect_all_daily(primary_path):
     results = {}
-    if primary_path and os.path.exists(primary_path) and primary_path != 'none':
-        try:
-            res = parse_ksei_workbook(primary_path)
-            if res and res.get('dateNow') and len(res.get('issuers', {})) > 0:
-                results[res['dateNow']] = res
-        except Exception:
-            pass
+    base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+    
+    if primary_path and primary_path != 'none':
+        paths = primary_path.split('|')
+        for p in paths:
+            p = p.strip()
+            if os.path.exists(p):
+                try:
+                    res = parse_ksei_workbook(p)
+                    if res and res.get('dateNow') and len(res.get('issuers', {})) > 0:
+                        results[res['dateNow']] = res
+                except Exception as e:
+                    sys.stderr.write(f"Warning: Failed to parse primary daily file {p}: {e}\n")
 
     search_dirs = [
+        os.path.join(base_dir, "storage/app/private/ownership_excel"),
+        os.path.join(base_dir, "storage/app/ownership_excel"),
         "storage/app/private/ownership_excel",
         "storage/app/ownership_excel"
     ]
+    seen_dirs = set()
     candidate_files = []
     for d in search_dirs:
-        if os.path.exists(d):
-            for fname in os.listdir(d):
+        abs_d = os.path.abspath(d)
+        if abs_d not in seen_dirs and os.path.exists(abs_d):
+            seen_dirs.add(abs_d)
+            for fname in os.listdir(abs_d):
                 if fname.endswith('.xlsx'):
-                    candidate_files.append(os.path.join(d, fname))
+                    candidate_files.append(os.path.join(abs_d, fname))
+
+    candidate_files.sort(key=lambda f: os.path.getmtime(f), reverse=True)
 
     for filepath in candidate_files:
+        fn_lower = os.path.basename(filepath).lower()
+        if any(x in fn_lower for x in ['monthly_type', 'monthly_class', 'monthly_1pct', 'tipe', 'klasifikasi', 'satu-persen']):
+            continue
         try:
             res = parse_ksei_workbook(filepath)
             if res and res.get('dateNow') and len(res.get('issuers', {})) > 0:
@@ -404,31 +443,53 @@ def collect_all_daily(primary_path):
         except Exception:
             continue
 
-    sorted_dates = sorted(results.keys())
+    sorted_dates = sorted(results.keys(), key=parse_date_sort_key)
     return [results[d] for d in sorted_dates]
 
 def collect_all_monthly(primary_path, target_kind):
     results = {}
-    if primary_path and os.path.exists(primary_path) and primary_path != 'none':
-        try:
-            res = parse_monthly_workbook(primary_path)
-            if res and res.get('kind') == target_kind and res.get('date'):
-                results[res['date']] = res
-        except Exception:
-            pass
+    base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+    
+    if primary_path and primary_path != 'none':
+        paths = primary_path.split('|')
+        for p in paths:
+            p = p.strip()
+            if os.path.exists(p):
+                try:
+                    res = parse_monthly_workbook(p)
+                    if res and res.get('kind') == target_kind and res.get('date'):
+                        results[res['date']] = res
+                except Exception as e:
+                    sys.stderr.write(f"Warning: Failed to parse primary monthly file {p}: {e}\n")
 
     search_dirs = [
+        os.path.join(base_dir, "storage/app/private/ownership_excel"),
+        os.path.join(base_dir, "storage/app/ownership_excel"),
         "storage/app/private/ownership_excel",
         "storage/app/ownership_excel"
     ]
+    seen_dirs = set()
     candidate_files = []
     for d in search_dirs:
-        if os.path.exists(d):
-            for fname in os.listdir(d):
+        abs_d = os.path.abspath(d)
+        if abs_d not in seen_dirs and os.path.exists(abs_d):
+            seen_dirs.add(abs_d)
+            for fname in os.listdir(abs_d):
                 if fname.endswith('.xlsx'):
-                    candidate_files.append(os.path.join(d, fname))
+                    candidate_files.append(os.path.join(abs_d, fname))
+
+    candidate_files.sort(key=lambda f: os.path.getmtime(f), reverse=True)
 
     for filepath in candidate_files:
+        fn_lower = os.path.basename(filepath).lower()
+        if 'daily_5pct' in fn_lower or 'lima-persen' in fn_lower:
+            continue
+        if target_kind == 'satu' and any(x in fn_lower for x in ['monthly_type', 'monthly_class', 'tipe', 'klasifikasi']):
+            continue
+        if target_kind == 'klas' and any(x in fn_lower for x in ['monthly_type', 'monthly_1pct', 'tipe', 'satu-persen']):
+            continue
+        if target_kind == 'tipe' and any(x in fn_lower for x in ['monthly_class', 'monthly_1pct', 'klasifikasi', 'satu-persen']):
+            continue
         try:
             res = parse_monthly_workbook(filepath)
             if res and res.get('kind') == target_kind and res.get('date'):
@@ -437,7 +498,7 @@ def collect_all_monthly(primary_path, target_kind):
         except Exception:
             continue
 
-    sorted_dates = sorted(results.keys())
+    sorted_dates = sorted(results.keys(), key=parse_date_sort_key)
     return [results[d] for d in sorted_dates]
 
 def main():
@@ -484,14 +545,14 @@ def main():
     # Convert to the DATA format required by Avenir Ownership Graph
     # -----------------------------------------------------------
     stats = {
-        "latestDate": daily_res['dateNow'],
-        "prevDate": daily_res['datePrev'],
-        "dates": [daily_res['dateNow'], daily_res['datePrev']],
-        "issuersLatest": len(daily_res['issuers']),
+        "latestDate": daily_res['dateNow'] if daily_res and daily_res.get('dateNow') else (satu_res['date'] if satu_res and satu_res.get('date') else ''),
+        "prevDate": daily_res['datePrev'] if daily_res else '',
+        "dates": [daily_res['dateNow'], daily_res['datePrev']] if daily_res and daily_res.get('dateNow') else [],
+        "issuersLatest": len(daily_res['issuers']) if daily_res and daily_res.get('issuers') else 0,
         "entities": 0,
         "edges": 0,
         "changes": 0,
-        "defaultKey": f"E:{list(daily_res['issuers'].keys())[0]}" if daily_res['issuers'] else ""
+        "defaultKey": f"E:{list(daily_res['issuers'].keys())[0]}" if daily_res and daily_res.get('issuers') else ""
     }
 
     entities = {}
@@ -504,11 +565,11 @@ def main():
     govHoldings = []
     
     # Prefer 1% monthly composition (satu_res) for primary graph topology if available, else daily 5%
-    graph_source = (satu_res and satu_res.get('issuers')) and satu_res['issuers'] or daily_res['issuers']
-    if satu_res and satu_res.get('date'):
-        stats['latestDate'] = satu_res['date']
-    elif daily_res and daily_res.get('dateNow'):
+    graph_source = (satu_res and satu_res.get('issuers')) and satu_res['issuers'] or (daily_res and daily_res.get('issuers') or {})
+    if daily_res and daily_res.get('dateNow'):
         stats['latestDate'] = daily_res['dateNow']
+    elif satu_res and satu_res.get('date'):
+        stats['latestDate'] = satu_res['date']
 
     for ticker, holds in graph_source.items():
         ek = get_entity_key('issuer', ticker)

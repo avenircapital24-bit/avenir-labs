@@ -81,8 +81,10 @@ class ProcessOwnershipCsvJob implements ShouldQueue
             }
         }
         if ($daily5pctFile === 'none') {
-            $allDaily = glob(storage_path('app/private/ownership_excel/*daily_5pct*'));
-            if ($allDaily && count($allDaily) > 0) {
+            $allDaily1 = glob(storage_path('app/private/ownership_excel/*daily_5pct*')) ?: [];
+            $allDaily2 = glob(storage_path('app/private/ownership_excel/*lima-persen*')) ?: [];
+            $allDaily = array_values(array_unique(array_merge($allDaily1, $allDaily2)));
+            if (count($allDaily) > 0) {
                 $daily5pctFile = implode('|', $allDaily);
             } else {
                 $daily5pctFile = $this->resolveFilePath(null, ['*daily_5pct*', '*lima-persen*']);
