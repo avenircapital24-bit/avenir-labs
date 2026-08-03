@@ -1864,15 +1864,8 @@ function renderInstitutions(){
   }).join('');
   const grid=`<div class="panel" style="box-shadow:none"><div class="panelHead"><h3>Pemegang institusional teratas</h3><span class="muted small">${flist.length} institusi · urut per jumlah emiten</span></div>
     <div class="panelBody"><div class="instGrid">${cards}</div></div></div>`;
-  // flow tables
-  const buyRows=flow.buy.slice(0,20).map(c=>`<tr><td>${shortLabel(c.investor,26)}</td><td><span class="linkish" onclick="setSelected('E:${c.ticker}')">${c.ticker}</span></td><td>${dirTag(c.direction)}</td><td><b>${fmtPct(c.magnitude)}</b></td><td>${c.cls}</td></tr>`).join('');
-  const sellRows=flow.sell.slice(0,20).map(c=>`<tr><td>${shortLabel(c.investor,26)}</td><td><span class="linkish" onclick="setSelected('E:${c.ticker}')">${c.ticker}</span></td><td>${dirTag(c.direction)}</td><td><b>${fmtPct(c.magnitude)}</b></td><td>${c.cls}</td></tr>`).join('');
-  const flowTables=`<div class="twoCols" style="margin-top:16px">
-    <div class="panel" style="box-shadow:none"><div class="panelHead"><h3>Akumulasi institusi</h3><span class="muted small">Top beli/tambah</span></div><div class="tableWrap"><table class="tbl">${tableHtml(['Institusi','Emiten','Arah','Mag','Kelas'], buyRows?[buyRows]:['<tr><td colspan=5 class=muted>—</td></tr>'])}</table></div></div>
-    <div class="panel" style="box-shadow:none"><div class="panelHead"><h3>Distribusi institusi</h3><span class="muted small">Top jual/kurang</span></div><div class="tableWrap"><table class="tbl">${tableHtml(['Institusi','Emiten','Arah','Mag','Kelas'], sellRows?[sellRows]:['<tr><td colspan=5 class=muted>—</td></tr>'])}</table></div></div>
-  </div>`;
-  host.innerHTML=hero+chips+grid+flowTables;
-  host.querySelectorAll('.fchip[data-cls]').forEach(ch=>ch.onclick=()=>{instFilter=ch.dataset.cls; renderInstitutions();});
+  if(si) si.oninput=e=>{ chgFilter.q=e.target.value; const pos=e.target.selectionStart; renderChanges(); const ns=document.getElementById('chgSearch'); if(ns){ns.focus(); ns.setSelectionRange(pos,pos);} };
+  host.querySelectorAll('.fchip[data-cd]').forEach(ch=>ch.onclick=()=>{ chgFilter.dir=ch.dataset.cd; renderChanges(); });
 }
 
 /* ============ SHADOW NETWORK (shared holders across issuers) ============ */
@@ -1905,7 +1898,7 @@ function renderShadow(){
 function renderGroups(){
   const host=document.getElementById('groupBody');
   if(!host) return;
-  // build a shallow-cloned view of computed groups, then merge in manual overrides
+
   const merged={};
   Object.entries(groups || {}).forEach(([lbl,g])=>{
     if(!g) return;
@@ -1913,21 +1906,46 @@ function renderGroups(){
     const gSuspected = Array.isArray(g.suspected) ? g.suspected : [];
     merged[lbl]={...g, issuers:[...gIssuers], suspected:[...gSuspected], manualIssuers:[]};
   });
+
+  const findGroupKey = (groupName) => {
+    if (!groupName) return null;
+    const cleanG = cleanCorpName(groupName).replace(/ GROUP$/i, '').trim();
+    if (merged[groupName]) return groupName;
+    for (const key in merged) {
+      const cleanK = cleanCorpName(key).replace(/ GROUP$/i, '').trim();
+      if (cleanK === cleanG || cleanK.includes(cleanG) || cleanG.includes(cleanK)) {
+        return key;
+      }
+    }
+    return null;
+  };
+
   Object.entries(overrides || {}).forEach(([key,o])=>{
     if(!o || !o.group) return;
-    if(!merged[o.group]) merged[o.group]={label:o.group, issuerCount:0, issuers:[], suspected:[], holdings:[], anchors:[], manualIssuers:[]};
+    const targetGroup = findGroupKey(o.group) || o.group;
+    if(!merged[targetGroup]) {
+      merged[targetGroup]={label:targetGroup, issuerCount:0, issuers:[], suspected:[], holdings:[], anchors:[], manualIssuers:[]};
+    }
+
     const e=ent(key);
-    // avoid duplicate if already present from automatic detection
-    const already = (merged[o.group].issuers || []).some(i=>i.key===key) || ((merged[o.group].suspected||[])).some(i=>i.key===key);
+    const tickerName = e.ticker || key.replace(/^E:/, '');
+    const already = (merged[targetGroup].issuers || []).some(i=>i.key===key || i.ticker===tickerName) || ((merged[targetGroup].suspected||[])).some(i=>i.key===key || i.ticker===tickerName);
+    
     if(!already){
-      merged[o.group].manualIssuers.push({key, ticker:e.ticker||key, issuer:e.label||key, pct:o.uboPct, ubo:o.ubo});
+      const isControlled = o.uboPct != null && o.uboPct >= 20;
+      if (isControlled) {
+        merged[targetGroup].issuers.push({ key, ticker: tickerName, issuer: e.label || tickerName, controllerPct: o.uboPct });
+        merged[targetGroup].issuerCount = (merged[targetGroup].issuerCount || 0) + 1;
+      }
+      merged[targetGroup].manualIssuers.push({key, ticker: tickerName, issuer: e.label||tickerName, pct: o.uboPct, ubo: o.ubo});
     }
   });
+
   const arr=Object.values(merged).sort((a,b)=>((b.reachIssuers||b.issuerCount)+(b.manualIssuers||[]).length)-((a.reachIssuers||a.issuerCount)+(a.manualIssuers||[]).length));
   if(!arr.length){ host.innerHTML='<div class="readCard"><p class="muted">Tidak ada grup konglomerat terdeteksi.</p></div>'; return; }
   const intro=`<div class="readCard intel" style="margin-bottom:14px"><h4>Peta Grup Konglomerat</h4><p>${arr.length} grup dibangun dari <b>kepemilikan saham aktual</b> oleh entitas pengendali spesifik, digabung dengan data manual dari Admin. Emiten <b>terkendali</b> = anchor memegang ≥20%; <b>diduga terafiliasi</b> = pengendali resmi opaque tapi anchor grup ikut memegang saham; <b>minor</b> = 1–20%; <b>✎ manual</b> = ditambahkan lewat Admin. Kepemilikan lewat <b>bank/sekuritas dikecualikan</b> dari deteksi otomatis.</p></div>`;
   const cards=arr.map(g=>{
-    const ctrl=(g.issuers||[]).slice(0,16).map(i=>`<span class="gpill" onclick="setSelected('${i.key}')">${i.ticker}<span class="pp">${fmtPct(i.controllerPct)}</span></span>`).join('');
+    const ctrl=(g.issuers||[]).slice(0,24).map(i=>`<span class="gpill" onclick="setSelected('${i.key}')">${i.ticker}<span class="pp">${fmtPct(i.controllerPct)}</span></span>`).join('');
     const suspList=(g.suspected||[]);
     const susp=suspList.slice(0,12).map(h=>`<span class="gpill suspect" onclick="setSelected('${h.key}')" title="Pengendali resmi opaque; ${h.holder} ikut memegang ${fmtPct(h.pct)}">${h.ticker}<span class="pp" style="color:#ffb060">${fmtPct(h.pct)}</span></span>`).join('');
     const minorList=(g.holdings||[]).filter(h=>!h.controlling && !h.suspected);
@@ -1936,7 +1954,7 @@ function renderGroups(){
     const manual=manualList.map(h=>`<span class="gpill" style="border-color:rgba(58,160,255,.55);background:rgba(58,160,255,.08)" onclick="setSelected('${h.key}')" title="Input manual: ${h.ubo||''}">${h.ticker}${h.pct!=null?`<span class="pp" style="color:#6bb6ff">${fmtPct(h.pct)}</span>`:''}</span>`).join('');
     const anchors=(g.anchors||[]).filter(a=>a.kind==='investor').slice(0,6).map(a=>`<span class="gpill anchor" onclick="setSelected('${a.key}')">${shortLabel(a.label,20)}</span>`).join('');
     return `<div class="groupCard" id="grp-${cssId(g.label)}">
-      <div class="groupCardHead"><h3>${g.label}</h3><div class="gc">${g.issuerCount||0} terkendali (≥20%)${suspList.length?` · ${suspList.length} diduga terafiliasi`:''} · ${minorList.length} minor${manualList.length?` · ${manualList.length} manual`:''}</div></div>
+      <div class="groupCardHead"><h3>${g.label}</h3><div class="gc">${g.issuerCount||(g.issuers||[]).length} terkendali (≥20%)${suspList.length?` · ${suspList.length} diduga terafiliasi`:''} · ${minorList.length} minor${manualList.length?` · ${manualList.length} manual`:''}</div></div>
       <div class="groupCardBody">
         ${ctrl?`<div class="gsub">Emiten terkendali (≥20%)</div><div class="gpills">${ctrl}</div>`:''}
         ${susp?`<div class="gsub" style="color:#e0973e">⚠ Diduga terafiliasi (pengendali resmi opaque)</div><div class="gpills">${susp}</div>`:''}

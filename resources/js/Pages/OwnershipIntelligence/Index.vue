@@ -161,7 +161,7 @@ onUnmounted(() => {
             <button :class="{ on: currentTab === 'auditPane' }" data-tab="auditPane" data-mode="detail" v-show="currentMode === 'detail'" @click="vSwitchTab('auditPane')">Profil Emiten</button>
             
             <button :class="{ on: currentTab === 'groupPane' }" data-tab="groupPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('groupPane')">Grup Konglomerat</button>
-            <button :class="{ on: currentTab === 'govPane' }" data-tab="govPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('govPane')">Kepemilikan Negara</button>
+            <!-- <button :class="{ on: currentTab === 'govPane' }" data-tab="govPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('govPane')">Kepemilikan Negara</button> -->
             <button :class="{ on: currentTab === 'instPane' }" data-tab="instPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('instPane')">Investor Institusi</button>
             <button :class="{ on: currentTab === 'shadowPane' }" data-tab="shadowPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('shadowPane')">Jaringan Tersembunyi</button>
             <button :class="{ on: currentTab === 'insiderPane' }" data-tab="insiderPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('insiderPane')">Pergerakan ≥5%</button>
