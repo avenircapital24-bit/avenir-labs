@@ -1512,48 +1512,81 @@ function klasCardIssuer(ticker){
 // Per-issuer domestic/foreign card (Line Chart / Tren Historis)
 function tipeCardIssuer(ticker){
   const dates = monthlyDates('tipe');
-  if(!dates || !dates.length) return '';
-
-  const sortedDates = dates.slice().sort();
+  const sortedDates = (dates && dates.length) ? dates.slice().sort() : [];
   const pointsDom = [];
   const pointsFor = [];
   const validDates = [];
   let latestDate = '';
 
-  sortedDates.forEach(d => {
-    const snap = monthlySnapshot('tipe', d);
-    if(snap && snap.issuers){
-      const info = snap.issuers[ticker] || snap.issuers[ticker.toUpperCase()] || snap.issuers[ticker.trim()];
-      if(info){
-        const dom = info.domestic != null && !isNaN(info.domestic) ? Number(info.domestic) : (info.dom != null && !isNaN(info.dom) ? Number(info.dom) : (info.local != null && !isNaN(info.local) ? Number(info.local) : 0));
-        const foreign = info.foreign != null && !isNaN(info.foreign) ? Number(info.foreign) : (info.for != null && !isNaN(info.for) ? Number(info.for) : 0);
-        
-        if (dom > 0 || foreign > 0) {
-          const sumDF = dom + foreign;
-          const tot = (info.total != null && !isNaN(info.total) && Number(info.total) >= sumDF) ? Number(info.total) : sumDF;
+  if (sortedDates.length > 0) {
+    sortedDates.forEach(d => {
+      const snap = monthlySnapshot('tipe', d);
+      if(snap && snap.issuers){
+        const info = snap.issuers[ticker] || snap.issuers[ticker.toUpperCase()] || snap.issuers[ticker.trim()];
+        if(info){
+          const dom = info.domestic != null && !isNaN(info.domestic) ? Number(info.domestic) : (info.dom != null && !isNaN(info.dom) ? Number(info.dom) : (info.local != null && !isNaN(info.local) ? Number(info.local) : 0));
+          const foreign = info.foreign != null && !isNaN(info.foreign) ? Number(info.foreign) : (info.for != null && !isNaN(info.for) ? Number(info.for) : 0);
           
-          let domPct = (dom / tot) * 100;
-          let forPct = (foreign / tot) * 100;
+          if (dom > 0 || foreign > 0) {
+            const sumDF = dom + foreign;
+            const tot = (info.total != null && !isNaN(info.total) && Number(info.total) >= sumDF) ? Number(info.total) : sumDF;
+            
+            let domPct = (dom / tot) * 100;
+            let forPct = (foreign / tot) * 100;
 
-          if (isNaN(domPct)) domPct = 0;
-          if (isNaN(forPct)) forPct = 0;
+            if (isNaN(domPct)) domPct = 0;
+            if (isNaN(forPct)) forPct = 0;
 
-          const sumPct = domPct + forPct;
-          if (sumPct > 0) {
-            domPct = (domPct / sumPct) * 100;
-            forPct = (forPct / sumPct) * 100;
+            const sumPct = domPct + forPct;
+            if (sumPct > 0) {
+              domPct = (domPct / sumPct) * 100;
+              forPct = (forPct / sumPct) * 100;
+            }
+
+            pointsDom.push(domPct);
+            pointsFor.push(forPct);
+            validDates.push(d);
+            latestDate = snap.date || d;
           }
-
-          pointsDom.push(domPct);
-          pointsFor.push(forPct);
-          validDates.push(d);
-          latestDate = snap.date || d;
         }
       }
-    }
-  });
+    });
+  }
 
-  if(!validDates.length) return '';
+  // FALLBACK LOGIC: If no tipe snapshots exist or validDates is empty for ticker, calculate from 'satu' (KSEI >=1%)
+  if (!validDates.length) {
+    const satuSnaps = monthlyData.satu || [];
+    satuSnaps.slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || ''))).forEach(snap => {
+      const list = snap.issuers ? (snap.issuers[ticker] || snap.issuers[ticker.toUpperCase()]) : null;
+      if (list && list.length) {
+        let domSum = 0, forSum = 0;
+        list.forEach(h => {
+          if (h.lf === 'F') forSum += (h.pct || 0);
+          else domSum += (h.pct || 0);
+        });
+        if (domSum > 0 || forSum > 0) {
+          const totSum = domSum + forSum;
+          pointsDom.push((domSum / totSum) * 100);
+          pointsFor.push((forSum / totSum) * 100);
+          validDates.push(snap.date);
+          latestDate = snap.date;
+        }
+      }
+    });
+  }
+
+  // Still empty? Use audit summary for single point
+  if (!validDates.length && audits && audits[`E:${ticker}`]) {
+    const audit = audits[`E:${ticker}`];
+    const forPct = audit.foreignPct || 0;
+    const domPct = Math.max(0, 100 - forPct);
+    pointsDom.push(domPct);
+    pointsFor.push(forPct);
+    validDates.push('2026-06-30');
+    latestDate = 'Latest';
+  }
+
+  if (!validDates.length) return '';
 
   const xLabels = validDates.map(d => shortMonthLabel(d));
   const latestDom = pointsDom[pointsDom.length - 1] || 0;
@@ -3131,9 +3164,14 @@ async function handleMonthlyFile(file){
     const parsed=parseMonthlyWorkbook(buf);
     const kindLabel={satu:'Komposisi 1%',klas:'Klasifikasi',tipe:'Domestik/Asing'}[parsed.kind];
     const issuerCount=Object.keys(parsed.issuers).length;
-    if(!issuerCount) throw new Error('Tidak ada baris emiten terbaca.');
-    // if seed still active, start fresh real store
-    if(monthlyIsSeed){ monthlyData={satu:[],klas:[],tipe:[]}; }
+    // if seed still active, preserve existing datasets instead of clearing them
+    if(monthlyIsSeed){
+      monthlyData = {
+        satu: (monthlyData.satu || []).slice(),
+        klas: (monthlyData.klas || []).slice(),
+        tipe: (monthlyData.tipe || []).slice()
+      };
+    }
     monthlyData[parsed.kind]=(monthlyData[parsed.kind]||[]).filter(s=>s.date!==parsed.date);
     monthlyData[parsed.kind].push({date:parsed.date, issuers:parsed.issuers, uploadedAt:new Date().toISOString()});
     const ok=saveMonthly();
@@ -3353,7 +3391,13 @@ function renderAdmin(){
     const reader=new FileReader();
     reader.onload=()=>{ try{
       const inc=JSON.parse(reader.result);
-      if(monthlyIsSeed){ monthlyData={satu:[],klas:[],tipe:[]}; }
+      if(monthlyIsSeed){
+        monthlyData = {
+          satu: (monthlyData.satu || []).slice(),
+          klas: (monthlyData.klas || []).slice(),
+          tipe: (monthlyData.tipe || []).slice()
+        };
+      }
       ['satu','klas','tipe'].forEach(k=>{ if(inc[k]) monthlyData[k]=(monthlyData[k]||[]).concat(inc[k]); });
       saveMonthly(); renderAdmin(); renderAll(); alert('Import data bulanan berhasil.');
     }catch(err){ alert('File JSON tidak valid.'); } };
