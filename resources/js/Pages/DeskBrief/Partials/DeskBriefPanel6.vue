@@ -15,7 +15,7 @@
     <div class="p6agg" id="p6Agg" v-html="aggText"></div>
     <div class="smlens" id="p6Lens">
       <div class="smlblock">
-        <div class="h pos">▲ Akumulasi Senyap <span style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0">· harga ≤ +1%, asing net beli</span></div>
+        <div class="h pos">▲ Akumulasi Senyap <span style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0">· harga ≤ +2%, asing net beli</span></div>
         <template v-if="currentData.acc.length">
           <div v-for="r in currentData.acc" :key="r.c" class="smlrow" :title="r.n">
             <span class="tk">{{ r.c }}</span>

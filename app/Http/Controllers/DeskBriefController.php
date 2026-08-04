@@ -763,7 +763,7 @@ class DeskBriefController extends Controller
                     ->get(['kode', 'close'])
                     ->keyBy('kode');
 
-                $acc = []; // Akumulasi Senyap: harga ≤ +1%, asing net beli
+                $acc = []; // Akumulasi Senyap: harga ≤ +2%, asing net beli
                 $dis = []; // Distribusi saat Menguat: harga ≥ +3%, asing net jual
 
                 foreach ($stockFlows as $kode => $flow) {
@@ -797,7 +797,7 @@ class DeskBriefController extends Controller
                         'int_' => round($int_, 1),
                     ];
 
-                    if ($netMiliar > 0 && $chg <= 1.0) {
+                    if ($netMiliar > 0 && $chg <= 2.0) {
                         $acc[] = $row;
                     } elseif ($netMiliar < 0 && $chg >= 3.0) {
                         $dis[] = $row;
