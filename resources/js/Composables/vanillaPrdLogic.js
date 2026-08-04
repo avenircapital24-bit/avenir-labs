@@ -35,13 +35,31 @@ export function initVanillaLogic(DATA, KSEI_SEED) {
       'TELKOM INDONESIA': 'TLKM',
       'TELEKOMUNIKASI INDONESIA': 'TLKM',
       'ASTRA INTERNATIONAL': 'ASII',
+      'PT ASTRA INTERNATIONAL': 'ASII',
+      'BARITO PACIFIC': 'BRPT',
+      'PT BARITO PACIFIC': 'BRPT',
+      'BARITO PACIFIC TBK': 'BRPT',
+      'PT BARITO PACIFIC TBK': 'BRPT',
+      'BARITO RENEWABLES': 'BREN',
+      'BARITO RENEWABLES ENERGY': 'BREN',
+      'PT BARITO RENEWABLES ENERGY TBK': 'BREN',
+      'CHANDRA ASRI': 'TPIA',
+      'CHANDRA ASRI PACIFIC': 'TPIA',
+      'PT CHANDRA ASRI PACIFIC TBK': 'TPIA',
+      'PETRINDO JAYA KREASI': 'CUAN',
+      'PT PETRINDO JAYA KREASI TBK': 'CUAN',
+      'PETROSEA': 'PTRO',
+      'PT PETROSEA TBK': 'PTRO',
+      'SARATOGA INVESTAMA SEDAYA': 'SRTG',
+      'PT SARATOGA INVESTAMA SEDAYA': 'SRTG',
+      'SARATOGA INVESTAMA': 'SRTG',
+      'MEDCO ENERGI INTERNASIONAL': 'MEDC',
+      'PT MEDCO ENERGI INTERNASIONAL TBK': 'MEDC',
+      'AMMAN MINERAL INTERNASIONAL': 'AMMN',
+      'PT AMMAN MINERAL INTERNASIONAL TBK': 'AMMN',
       'INDOFOOD SUKSES MAKMUR': 'INDF',
       'INDOFOOD CBP': 'ICBP',
       'UNILEVER INDONESIA': 'UNVR',
-      'BARITO PACIFIC': 'BRPT',
-      'BARITO RENEWABLES': 'BREN',
-      'CHANDRA ASRI': 'TPIA',
-      'CHANDRA ASRI PACIFIC': 'TPIA',
       'ADARO ENERGY': 'ADRO',
       'ADARO ENERGY INDONESIA': 'ADRO',
       'SEMEN INDONESIA': 'SMGR',
@@ -51,12 +69,17 @@ export function initVanillaLogic(DATA, KSEI_SEED) {
     function getCanonicalKey(key) {
       if (!key) return key;
       if (CANONICAL_KEY_MAP[key]) return CANONICAL_KEY_MAP[key];
-      if (key.startsWith('E:') || key.startsWith('UBO:')) {
-        CANONICAL_KEY_MAP[key] = key;
-        return key;
+      
+      // If already a valid E:CODE where CODE is in MASTER_MAP
+      if (key.startsWith('E:')) {
+        const code = key.slice(2).trim().toUpperCase();
+        if (MASTER_MAP[code]) {
+          CANONICAL_KEY_MAP[key] = `E:${code}`;
+          return `E:${code}`;
+        }
       }
       
-      const rawName = key.replace(/^[EI]:/, '').trim();
+      const rawName = key.replace(/^(E|I|UBO):/, '').trim();
       const cleanName = cleanCorpName(rawName);
       
       let matchedStock = null;
@@ -65,6 +88,8 @@ export function initVanillaLogic(DATA, KSEI_SEED) {
           matchedStock = MASTER_MAP[KNOWN_STOCK_ALIASES[cleanName]];
         } else if (MASTER_MAP[cleanName]) {
           matchedStock = MASTER_MAP[cleanName];
+        } else if (MASTER_MAP[rawName.toUpperCase()]) {
+          matchedStock = MASTER_MAP[rawName.toUpperCase()];
         } else {
           for (const st of Object.values(MASTER_MAP)) {
             if (!st || !st.code) continue;
@@ -77,7 +102,7 @@ export function initVanillaLogic(DATA, KSEI_SEED) {
         }
       }
       
-      const canonKey = matchedStock ? `E:${matchedStock.code}` : `I:${cleanName||rawName.toUpperCase()}`;
+      const canonKey = matchedStock ? `E:${matchedStock.code}` : (key.startsWith('UBO:') ? `UBO:${cleanName||rawName.toUpperCase()}` : `I:${cleanName||rawName.toUpperCase()}`);
       CANONICAL_KEY_MAP[key] = canonKey;
       return canonKey;
     }
@@ -400,29 +425,36 @@ function syncUboNodesAndEdges() {
         const cleanName = cleanCorpName(uboName) || uboName.toUpperCase();
         
         let uboKey = `UBO:${cleanName}`;
-        const existingInvKey = Object.keys(entities).find(k => {
-          if (k.startsWith('E:')) return false;
-          const e = entities[k];
-          if (!e) return false;
-          const eNorm = e.norm || cleanCorpName(e.label || '');
-          return eNorm === cleanName || (e.label && cleanCorpName(e.label) === cleanName);
-        });
-
-        if (existingInvKey) {
-          uboKey = existingInvKey;
+        const canonicalUboKey = getCanonicalKey(uboName);
+        if (canonicalUboKey && canonicalUboKey.startsWith('E:') && entities[canonicalUboKey]) {
+          uboKey = canonicalUboKey;
           entities[uboKey].is_ubo = true;
-          entities[uboKey].kind = 'ubo';
-        } else if (!entities[uboKey]) {
-          entities[uboKey] = {
-            key: uboKey,
-            label: uboName,
-            kind: 'ubo',
-            is_ubo: true,
-            norm: cleanName,
-            listed: false
-          };
-          if (!entityArr.some(e => e.key === uboKey)) {
-            entityArr.push(entities[uboKey]);
+        } else {
+          const existingInvKey = Object.keys(entities).find(k => {
+            const e = entities[k];
+            if (!e) return false;
+            const eNorm = e.norm || cleanCorpName(e.label || '');
+            return k === canonicalUboKey || eNorm === cleanName || (e.label && cleanCorpName(e.label) === cleanName);
+          });
+
+          if (existingInvKey) {
+            uboKey = existingInvKey;
+            entities[uboKey].is_ubo = true;
+            if (!entities[uboKey].kind || entities[uboKey].kind !== 'issuer') {
+              entities[uboKey].kind = 'ubo';
+            }
+          } else if (!entities[uboKey]) {
+            entities[uboKey] = {
+              key: uboKey,
+              label: uboName,
+              kind: 'ubo',
+              is_ubo: true,
+              norm: cleanName,
+              listed: false
+            };
+            if (!entityArr.some(e => e.key === uboKey)) {
+              entityArr.push(entities[uboKey]);
+            }
           }
         }
         
@@ -1463,32 +1495,84 @@ function klasCardIssuer(ticker){
 
 // Per-issuer domestic/foreign card (Line Chart)
 function tipeCardIssuer(ticker){
-  const dates = monthlyDates('tipe');
+  const dates = [...new Set([...monthlyDates('tipe'), ...monthlyDates('klas'), ...monthlyDates('satu')])].sort();
   if(!dates || !dates.length) return '';
 
-  const sortedDates = dates.slice().sort();
   const pointsDom = [];
   const pointsFor = [];
   const xLabels = [];
   let latestDate = '';
 
-  sortedDates.forEach(d => {
-    const snap = monthlySnapshot('tipe', d);
-    if(snap && snap.issuers && snap.issuers[ticker]){
-      const info = snap.issuers[ticker];
-      const dom = info.domestic != null && !isNaN(info.domestic) ? Number(info.domestic) : (info.dom != null && !isNaN(info.dom) ? Number(info.dom) : (info.local != null && !isNaN(info.local) ? Number(info.local) : 0));
-      const foreign = info.foreign != null && !isNaN(info.foreign) ? Number(info.foreign) : (info.for != null && !isNaN(info.for) ? Number(info.for) : 0);
-      const tot = (info.total != null && !isNaN(info.total) && Number(info.total) > 0) ? Number(info.total) : ((dom + foreign) || 1);
-      const domPct = tot > 0 ? (dom / tot) * 100 : 0;
-      const forPct = tot > 0 ? (foreign / tot) * 100 : 0;
+  dates.forEach(d => {
+    let dom = null, foreign = null, tot = null;
 
-      const safeDom = isNaN(domPct) ? 0 : domPct;
-      const safeFor = isNaN(forPct) ? 0 : forPct;
+    // 1. Try 'tipe' snapshot
+    const snapTipe = monthlySnapshot('tipe', d);
+    if (snapTipe && snapTipe.issuers) {
+      const info = snapTipe.issuers[ticker] || snapTipe.issuers[ticker.toUpperCase()] || snapTipe.issuers[ticker.trim()];
+      if (info) {
+        dom = info.domestic != null && !isNaN(info.domestic) ? Number(info.domestic) : (info.dom != null && !isNaN(info.dom) ? Number(info.dom) : (info.local != null && !isNaN(info.local) ? Number(info.local) : 0));
+        foreign = info.foreign != null && !isNaN(info.foreign) ? Number(info.foreign) : (info.for != null && !isNaN(info.for) ? Number(info.for) : 0);
+        tot = (info.total != null && !isNaN(info.total) && Number(info.total) > 0) ? Number(info.total) : ((dom + foreign) || 0);
+      }
+    }
 
-      pointsDom.push(safeDom);
-      pointsFor.push(safeFor);
+    // 2. Fallback to 'klas' snapshot if tipe is missing or 0
+    if (dom == null || (dom === 0 && foreign === 0)) {
+      const snapKlas = monthlySnapshot('klas', d);
+      if (snapKlas && snapKlas.issuers) {
+        const infoKlas = snapKlas.issuers[ticker] || snapKlas.issuers[ticker.toUpperCase()] || snapKlas.issuers[ticker.trim()];
+        if (infoKlas && infoKlas.comp) {
+          let dSum = 0, fSum = 0;
+          Object.entries(infoKlas.comp).forEach(([cat, val]) => {
+            const num = Number(val) || 0;
+            const catUpper = cat.toUpperCase();
+            if (catUpper.includes('FOREIGN') || catUpper.includes('ASING') || catUpper.startsWith('F ')) {
+              fSum += num;
+            } else if (catUpper.includes('LOCAL') || catUpper.includes('DOMESTIC') || catUpper.startsWith('L ')) {
+              dSum += num;
+            }
+          });
+          if (dSum > 0 || fSum > 0) {
+            dom = dSum;
+            foreign = fSum;
+            tot = Number(infoKlas.total) || (dSum + fSum);
+          }
+        }
+      }
+    }
+
+    // 3. Fallback to 'satu' (1% holders) if still 0
+    if (dom == null || (dom === 0 && foreign === 0)) {
+      const snapSatu = monthlySnapshot('satu', d);
+      if (snapSatu && snapSatu.issuers) {
+        const holders = snapSatu.issuers[ticker] || snapSatu.issuers[ticker.toUpperCase()] || snapSatu.issuers[ticker.trim()];
+        if (Array.isArray(holders) && holders.length) {
+          let dSum = 0, fSum = 0;
+          holders.forEach(h => {
+            const pct = Number(h.pct) || 0;
+            const isFor = (h.lf && h.lf.toUpperCase() === 'F') || (h.domicile && h.domicile.toUpperCase() !== 'INDONESIA' && h.domicile.toUpperCase() !== 'ID');
+            if (isFor) fSum += pct;
+            else dSum += pct;
+          });
+          if (dSum > 0 || fSum > 0) {
+            dom = dSum;
+            foreign = fSum;
+            tot = 100;
+          }
+        }
+      }
+    }
+
+    if (dom != null && foreign != null && (dom > 0 || foreign > 0)) {
+      const totalVal = (tot && tot > 0) ? tot : (dom + foreign);
+      const domPct = totalVal > 0 ? (dom / totalVal) * 100 : 0;
+      const forPct = totalVal > 0 ? (foreign / totalVal) * 100 : 0;
+
+      pointsDom.push(isNaN(domPct) ? 0 : domPct);
+      pointsFor.push(isNaN(forPct) ? 0 : forPct);
       xLabels.push(shortMonthLabel(d));
-      latestDate = snap.date || d;
+      latestDate = d;
     }
   });
 
