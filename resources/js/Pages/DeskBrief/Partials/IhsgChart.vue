@@ -240,6 +240,7 @@ const chartOptions = computed(() => ({
     <div class="h-72 w-full">
       <VueApexCharts
         v-if="chartData.length"
+        :key="activeTimeframe"
         type="area"
         height="100%"
         :options="chartOptions"
