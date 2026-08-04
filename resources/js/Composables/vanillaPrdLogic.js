@@ -398,9 +398,21 @@ function syncUboNodesAndEdges() {
         const uboName = rawName.trim();
         if (!uboName || uboName.length < 3) return;
         const cleanName = cleanCorpName(uboName) || uboName.toUpperCase();
-        const uboKey = `UBO:${cleanName}`;
         
-        if (!entities[uboKey]) {
+        let uboKey = `UBO:${cleanName}`;
+        const existingInvKey = Object.keys(entities).find(k => {
+          if (k.startsWith('E:')) return false;
+          const e = entities[k];
+          if (!e) return false;
+          const eNorm = e.norm || cleanCorpName(e.label || '');
+          return eNorm === cleanName || (e.label && cleanCorpName(e.label) === cleanName);
+        });
+
+        if (existingInvKey) {
+          uboKey = existingInvKey;
+          entities[uboKey].is_ubo = true;
+          entities[uboKey].kind = 'ubo';
+        } else if (!entities[uboKey]) {
           entities[uboKey] = {
             key: uboKey,
             label: uboName,
@@ -692,7 +704,7 @@ function buildGraph(){
   }
   const arr=[...nodes.values()]; const cap=90;
   let keep=new Set(arr.slice(0,cap).map(n=>n.key)); keep.add(center);
-  const L=links.filter(e=>keep.has(e.from)&&keep.has(e.to));
+  const L=links.filter(e=>keep.has(e.from)&&keep.has(e.to)&&e.from!==e.to);
   const nn=[...keep].map(k=>({key:k,depth:nodes.get(k)?nodes.get(k).depth:1}));
   return {nodes:nn,links:L,center};
 }
@@ -2782,7 +2794,8 @@ function parseMonthlyWorkbook(arrayBuffer){
   // KLASIFIKASI: header has BANK + GOVERNMENT + TOTAL SCRIPLESS
   if(flat.includes('TOTAL SCRIPLESS') && flat.includes('GOVERNMENT') && flat.includes('INDIVIDUAL')){
     const hi=findHeaderRow(rows,'SHARE CODE'); const hr=rows[hi]||[];
-    const cats=[]; for(let c=3;c<hr.length;c++){ const nm=String(hr[c]||'').trim(); if(nm && nm!=='TOTAL SCRIPLESS') cats.push([c,nm]); }
+    const EXCLUDE=['TOTAL SCRIPLESS', 'TOTAL', 'LOCAL', 'FOREIGN', 'TOTAL LOCAL', 'TOTAL FOREIGN'];
+    const cats=[]; for(let c=3;c<hr.length;c++){ const nm=String(hr[c]||'').trim(); if(nm && !EXCLUDE.includes(nm.toUpperCase())) cats.push([c,nm]); }
     const totalCol=hr.findIndex(c=>String(c||'').trim()==='TOTAL SCRIPLESS');
     const date=dateFromRows(rows,hi+1,0);
     const issuers={};

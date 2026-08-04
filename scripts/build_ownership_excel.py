@@ -386,7 +386,7 @@ def parse_monthly_workbook(file_path):
 
         for c in range(3, len(hr)):
             cell_str = str(hr[c]).strip() if hr[c] else ''
-            if 'TOTAL' in cell_str.upper():
+            if 'TOTAL' in cell_str.upper() and ('SCRIPLESS' in cell_str.upper() or cell_str.upper() == 'TOTAL'):
                 if cur_cat and start_c >= 0:
                     cats.append((start_c, c - 1, cur_cat))
                     cur_cat = None
@@ -397,6 +397,8 @@ def parse_monthly_workbook(file_path):
                     cats.append((start_c, c - 1, cur_cat))
                 cur_cat = cell_str
                 start_c = c
+        if cur_cat and start_c >= 0 and (totalCol < 0 or start_c < totalCol):
+            cats.append((start_c, (totalCol - 1) if totalCol > 0 else len(hr) - 1, cur_cat))
 
         while len(buffer) < hi + 3 + 6:
             try:
@@ -409,45 +411,84 @@ def parse_monthly_workbook(file_path):
         if not date:
             date = get_date_from_buffer(hi + 1, 0)
 
+        is_tipe_file = any(c[2].upper() in ['LOCAL', 'FOREIGN', 'DOMESTIC', 'L', 'F'] for c in cats)
         issuers = {}
 
-        def process_new_klas_row(r):
-            if len(r) < 2 or not r[1] or str(r[1]).strip() == '' or str(r[1]).strip() == 'STOCK_CODE':
-                return
-            t = str(r[1]).strip()
-            nonlocal date
-            if not date and r[0]:
-                try:
-                    d = pd.to_datetime(r[0])
-                    date = d.strftime('%Y-%m-%d')
-                except Exception:
-                    pass
+        if is_tipe_file:
+            def process_tipe_row(r):
+                if len(r) < 2 or not r[1] or str(r[1]).strip() in ['', 'STOCK_CODE', 'SHARE_CODE', 'SHARE CODE']:
+                    return
+                t = str(r[1]).strip()
+                nonlocal date
+                if not date and r[0]:
+                    try:
+                        d = pd.to_datetime(r[0])
+                        date = d.strftime('%Y-%m-%d')
+                    except Exception: pass
 
-            tot = num(r[totalCol]) if totalCol >= 0 and totalCol < len(r) else 0
-            comp = {}
-            for sc, ec, cname in cats:
-                cat_sum = 0
-                for col_i in range(sc, min(ec + 1, len(r))):
-                    v = num(r[col_i])
-                    if v: cat_sum += v
-                if cat_sum > 0:
+                tot = num(r[totalCol]) if totalCol >= 0 and totalCol < len(r) else 0
+                dom = 0
+                foreign = 0
+                for sc, ec, cname in cats:
+                    cn_up = cname.upper()
+                    for col_i in range(sc, min(ec + 1, len(r))):
+                        v = num(r[col_i])
+                        if v:
+                            if 'LOCAL' in cn_up or 'DOMESTIC' in cn_up or cn_up == 'L':
+                                dom += v
+                            elif 'FOREIGN' in cn_up or cn_up == 'F':
+                                foreign += v
+
+                if tot == 0: tot = dom + foreign
+                issuers[t] = {'domestic': dom, 'foreign': foreign, 'total': tot}
+
+            for i in range(hi + 2, len(buffer)):
+                process_tipe_row(buffer[i])
+            for r_raw in row_iter:
+                r = ["" if x is None else x for x in r_raw]
+                process_tipe_row(r)
+
+            wb.close()
+            return {'kind': 'tipe', 'date': date or '', 'issuers': issuers}
+        else:
+            EXCLUDE_CATS = {'LOCAL', 'FOREIGN', 'TOTAL LOCAL', 'TOTAL FOREIGN', 'TOTAL SCRIPLESS', 'TOTAL'}
+            def process_new_klas_row(r):
+                if len(r) < 2 or not r[1] or str(r[1]).strip() in ['', 'STOCK_CODE', 'SHARE_CODE', 'SHARE CODE']:
+                    return
+                t = str(r[1]).strip()
+                nonlocal date
+                if not date and r[0]:
+                    try:
+                        d = pd.to_datetime(r[0])
+                        date = d.strftime('%Y-%m-%d')
+                    except Exception: pass
+
+                tot = num(r[totalCol]) if totalCol >= 0 and totalCol < len(r) else 0
+                comp = {}
+                for sc, ec, cname in cats:
                     clean_cname = cname.split(':')[1].strip() if ':' in cname else cname
-                    comp[clean_cname] = cat_sum
+                    if clean_cname.upper() in EXCLUDE_CATS:
+                        continue
+                    cat_sum = 0
+                    for col_i in range(sc, min(ec + 1, len(r))):
+                        v = num(r[col_i])
+                        if v: cat_sum += v
+                    if cat_sum > 0:
+                        comp[clean_cname] = cat_sum
 
-            issuers[t] = {
-                'total': tot if tot > 0 else sum(comp.values()),
-                'comp': comp
-            }
+                issuers[t] = {
+                    'total': tot if tot > 0 else sum(comp.values()),
+                    'comp': comp
+                }
 
-        for i in range(hi + 2, len(buffer)):
-            process_new_klas_row(buffer[i])
+            for i in range(hi + 2, len(buffer)):
+                process_new_klas_row(buffer[i])
+            for r_raw in row_iter:
+                r = ["" if x is None else x for x in r_raw]
+                process_new_klas_row(r)
 
-        for r_raw in row_iter:
-            r = ["" if x is None else x for x in r_raw]
-            process_new_klas_row(r)
-
-        wb.close()
-        return {'kind': 'klas', 'date': date or '', 'issuers': issuers}
+            wb.close()
+            return {'kind': 'klas', 'date': date or '', 'issuers': issuers}
 
     wb.close()
     return {'kind': 'unknown', 'date': '', 'issuers': {}}
