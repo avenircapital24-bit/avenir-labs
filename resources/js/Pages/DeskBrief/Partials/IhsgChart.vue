@@ -165,10 +165,11 @@ const chartOptions = computed(() => ({
     }
   ],
   yaxis: {
+    decimalsInFloat: 0,
     labels: {
       align: 'left',
       offsetX: -15,
-      formatter: (value) => value !== null && value !== undefined ? Math.round(value).toLocaleString('en-US') : '',
+      formatter: (value) => value !== null && value !== undefined ? Math.round(value).toFixed(0) : '',
       style: { colors: '#9ca3af' },
     }
   },
