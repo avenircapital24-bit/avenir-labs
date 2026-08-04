@@ -381,19 +381,24 @@ const outEdges = {}, inEdges = {};
 for (const e of edges){ (outEdges[e.from] ||= []).push(e); (inEdges[e.to] ||= []).push(e); }
 
 function syncUboNodesAndEdges() {
-  const allKeys = new Set([...Object.keys(overrides), ...Object.keys(audits || {})]);
+  const allKeys = new Set([...Object.keys(overrides || {}), ...Object.keys(audits || {})]);
   allKeys.forEach(k => {
     const key = k.startsWith('E:') ? k : `E:${k}`;
+    const ticker = key.replace(/^E:/, '').toUpperCase();
     const audit = audits[k] || audits[key];
     const ctrl = effectiveController(key, audit);
     
-    if (ctrl && ctrl.name) {
-      // Split names if combined (e.g. "Nirwan D. Bakrie dan Anthony Salim" -> ["Nirwan D. Bakrie", "Anthony Salim"])
-      const rawNames = ctrl.name.split(/\s+dan\s+|\s+&\s+|\s*,\s*/i);
+    if (ctrl && ctrl.name && ctrl.name !== '-' && ctrl.name !== '—') {
+      const rawUboStr = ctrl.name.replace(/\(.*?\)/g, '').trim();
+      if (!rawUboStr || rawUboStr.length < 3) return;
+      
+      const rawNames = rawUboStr.split(/\s+dan\s+|\s+&\s+|\s*,\s*/i).map(s => s.trim()).filter(s => s.length >= 3);
+      
       rawNames.forEach(rawName => {
-        const uboName = rawName.replace(/\(.*?\)/g, '').trim();
+        const uboName = rawName.trim();
         if (!uboName || uboName.length < 3) return;
-        const uboKey = `UBO:${uboName.toUpperCase()}`;
+        const cleanName = cleanCorpName(uboName) || uboName.toUpperCase();
+        const uboKey = `UBO:${cleanName}`;
         
         if (!entities[uboKey]) {
           entities[uboKey] = {
@@ -401,33 +406,79 @@ function syncUboNodesAndEdges() {
             label: uboName,
             kind: 'ubo',
             is_ubo: true,
-            norm: uboName.toUpperCase()
+            norm: cleanName,
+            listed: false
           };
+          if (!entityArr.some(e => e.key === uboKey)) {
+            entityArr.push(entities[uboKey]);
+          }
         }
         
         const incomingHolders = inEdges[key] || [];
-        const targets = incomingHolders.filter(e => e.pct >= 20 || e.is_controller || e.controller);
-        const targetList = targets.length > 0 ? targets.map(e => e.from) : [key];
+        const noteText = (ctrl.detail || ctrl.note || '').toUpperCase();
+        const groupText = (ctrl.group || '').toUpperCase();
         
-        targetList.forEach(targetKey => {
-          const edgeExists = (outEdges[uboKey] || []).some(e => e.to === targetKey);
-          if (!edgeExists) {
+        let targetHolders = incomingHolders.filter(e => {
+          if (!e.from || e.from === uboKey) return false;
+          const holderEnt = entities[e.from];
+          const holderLabel = (holderEnt ? holderEnt.label : (e.investor || e.from)).toUpperCase();
+          const cleanHolder = cleanCorpName(holderLabel);
+          
+          if (noteText && cleanHolder && noteText.includes(cleanHolder)) return true;
+          if (e.pct >= 20 || e.is_controller || e.controller) return true;
+          if (groupText && cleanHolder && (holderLabel.includes(groupText) || groupText.includes(cleanHolder))) return true;
+          return false;
+        });
+
+        if (ticker === 'BBCA' && (cleanName.includes('HARTONO') || groupText.includes('DJARUM'))) {
+          const bbcaHolders = incomingHolders.filter(e => {
+            const lbl = (e.investor || '').toUpperCase();
+            return lbl.includes('DWIMURIA') || lbl.includes('TRICIPTA') || lbl.includes('CATURGUWIRATNA');
+          });
+          if (bbcaHolders.length > 0) {
+            targetHolders = bbcaHolders;
+          }
+        }
+        
+        if (targetHolders.length === 0) {
+          targetHolders = [{ from: key, pct: ctrl.pct || 100, investor: entities[key]?.label || ticker }];
+        }
+        
+        targetHolders.forEach(target => {
+          const targetKey = target.from;
+          const targetTickerName = targetKey.startsWith('E:') ? targetKey.replace(/^E:/, '') : (entities[targetKey]?.ticker || '');
+          const edgePct = target.pct || ctrl.pct || 100;
+          const edgeId = `${uboKey}->${targetKey}`;
+          
+          if (!edgeSeen.has(edgeId)) {
+            edgeSeen.add(edgeId);
             const newEdge = {
               from: uboKey,
               to: targetKey,
-              pct: ctrl.pct || 100,
+              investor: uboName,
+              ticker: targetTickerName,
+              pct: edgePct,
+              shares: 0,
+              local_foreign: 'L',
+              classification: 'UBO / Pengendali Akhir',
               is_ubo: true,
               controller: true,
               direction: 'DOWN',
               label: 'UBO / Pengendali Akhir'
             };
+            edges.push(newEdge);
+            (outEdges[uboKey] ||= []).push(newEdge);
+            (inEdges[targetKey] ||= []).push(newEdge);
           }
         });
       });
     }
   });
+
+  for (const k in outEdges) outEdges[k].sort((a,b)=>(b.pct||0)-(a.pct||0));
+  for (const k in inEdges) inEdges[k].sort((a,b)=>(b.pct||0)-(a.pct||0));
 }
-// syncUboNodesAndEdges(); // Disabled: Keep graph network strictly on standard KSEI 1% & 5% data
+syncUboNodesAndEdges();
 
 for (const k in outEdges) outEdges[k].sort((a,b)=>b.pct-a.pct);
 for (const k in inEdges) inEdges[k].sort((a,b)=>b.pct-a.pct);
