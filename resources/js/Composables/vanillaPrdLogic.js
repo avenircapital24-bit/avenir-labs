@@ -1427,205 +1427,86 @@ function renderLineChartSVG(series, xLabels, options = {}) {
   </svg>`;
 }
 
-// Per-issuer holder-type classification card (Line Chart)
+// Per-issuer holder-type classification card (Single Month Stacked Bar)
 function klasCardIssuer(ticker){
   const dates = monthlyDates('klas');
   if(!dates || !dates.length) return '';
 
-  const sortedDates = dates.slice().sort();
-  const xLabels = [];
-  const dateCompMap = [];
-  const allLabels = new Set();
-  let latestDate = '';
+  const curDate = (detKlasDate === 'latest' || !dates.includes(detKlasDate)) ? (dates[dates.length - 1] || null) : detKlasDate;
+  const snap = monthlySnapshot('klas', curDate);
+  if(!snap || !snap.issuers) return '';
 
-  sortedDates.forEach(d => {
-    const snap = monthlySnapshot('klas', d);
-    if(snap && snap.issuers){
-      const info = snap.issuers[ticker] || snap.issuers[ticker.toUpperCase()] || snap.issuers[ticker.trim()];
-      if(info && info.comp){
-        const labelTotals = {};
-        Object.entries(info.comp).forEach(([k, v]) => {
-          const lbl = clsLabel(k);
-          const valNum = v != null && !isNaN(v) ? Number(v) : 0;
-          if (valNum > 0) {
-            labelTotals[lbl] = (labelTotals[lbl] || 0) + valNum;
-          }
-        });
+  const info = snap.issuers[ticker] || snap.issuers[ticker.toUpperCase()] || snap.issuers[ticker.trim()];
+  if(!info || !info.comp) return '';
 
-        const sumVals = Object.values(labelTotals).reduce((a, b) => a + b, 0);
-        const tot = (info.total != null && !isNaN(info.total) && Number(info.total) >= sumVals)
-          ? Number(info.total)
-          : (sumVals || 1);
-
-        const labelPcts = {};
-        let runningPct = 0;
-        Object.entries(labelTotals).forEach(([lbl, valNum]) => {
-          let pct = tot > 0 ? (valNum / tot) * 100 : 0;
-          if (isNaN(pct)) pct = 0;
-          pct = Math.min(100 - runningPct, Math.max(0, pct));
-          labelPcts[lbl] = pct;
-          runningPct += pct;
-          allLabels.add(lbl);
-        });
-
-        xLabels.push(shortMonthLabel(d));
-        latestDate = snap.date || d;
-        dateCompMap.push(labelPcts);
-      }
+  const labelTotals = {};
+  Object.entries(info.comp).forEach(([k, v]) => {
+    const lbl = clsLabel(k);
+    const valNum = v != null && !isNaN(v) ? Number(v) : 0;
+    if (valNum > 0) {
+      labelTotals[lbl] = (labelTotals[lbl] || 0) + valNum;
     }
   });
 
-  if(!xLabels.length || !dateCompMap.length) return '';
+  const sumVals = Object.values(labelTotals).reduce((a, b) => a + b, 0);
+  const total = (info.total != null && !isNaN(info.total) && Number(info.total) >= sumVals) ? Number(info.total) : (sumVals || 1);
 
-  const latestComp = dateCompMap[dateCompMap.length - 1] || {};
+  const items = Object.entries(labelTotals)
+    .map(([lbl, v]) => ({ k: lbl, v, pct: (v / total) * 100 }))
+    .sort((a, b) => b.v - a.v);
 
-  const topCats = [...allLabels]
-    .sort((a, b) => (latestComp[b] || 0) - (latestComp[a] || 0))
-    .slice(0, 5);
+  if(!items.length) return '';
 
-  if(!topCats.length) return '';
+  const dsel = monthDropdown2('detKlas', dates, detKlasDate, snap.date || curDate);
 
-  const series = topCats.map((cat, idx) => ({
-    name: cat,
-    data: dateCompMap.map(comp => comp[cat] || 0),
-    color: CLS_COLORS[idx % CLS_COLORS.length]
-  }));
-
-  // Percentage line charts are strictly scaled from 0% to 100%
-  const svgChart = renderLineChartSVG(series, xLabels, { minY: 0, maxY: 100 });
-
-  const legend = topCats.map((cat, idx) => {
-    const pct = latestComp[cat] || 0;
-    return `<span class="li"><span class="sw" style="background:${CLS_COLORS[idx % CLS_COLORS.length]}"></span>${cat} <b>${pct.toFixed(1)}%</b></span>`;
-  }).join('');
+  const bar = items.map((it, i) => `<span style="width:${it.pct.toFixed(2)}%;background:${CLS_COLORS[i % CLS_COLORS.length]}" title="${it.k}: ${it.pct.toFixed(2)}%"></span>`).join('');
+  const leg = items.slice(0, 6).map((it, i) => `<span class="li"><span class="sw" style="background:${CLS_COLORS[i % CLS_COLORS.length]}"></span>${it.k} <b>${it.pct.toFixed(1)}%</b></span>`).join('');
 
   return `<div class="readCard" style="border-color:rgba(58,160,255,.28)">
     <div class="cardHeadRow">
-      <h4>Klasifikasi pemegang saham</h4>
-      <span class="muted small">Snapshot ${latestDate || '—'}</span>
+      <h4>Klasifikasi pemegang saham (bulanan)</h4>
+      ${dsel || `<span class="muted small">Snapshot ${snap.date || curDate || '—'}</span>`}
     </div>
-    <div class="segLabel">Tren historis per jenis pemegang scripless ${ticker}</div>
-    <div style="margin-top:10px;margin-bottom:8px">${svgChart}</div>
-    <div class="blegend" style="margin-top:6px;display:flex;gap:12px;flex-wrap:wrap">${legend}</div>
+    <div class="segLabel">Snapshot per ${snap.date || curDate || '—'} · komposisi per jenis pemegang</div>
+    <div class="mbar" style="height:14px;margin-top:10px">${bar}</div>
+    <div class="blegend" style="margin-top:10px;display:flex;gap:12px;flex-wrap:wrap">${leg}</div>
   </div>`;
 }
 
-// Per-issuer domestic/foreign card (Line Chart)
+// Per-issuer domestic/foreign card (Single Month Stacked Bar)
 function tipeCardIssuer(ticker){
-  const dates = [...new Set([...monthlyDates('tipe'), ...monthlyDates('klas'), ...monthlyDates('satu')])].sort();
+  const dates = monthlyDates('tipe');
   if(!dates || !dates.length) return '';
 
-  const pointsDom = [];
-  const pointsFor = [];
-  const xLabels = [];
-  let latestDate = '';
+  const curDate = (detTipeDate === 'latest' || !dates.includes(detTipeDate)) ? (dates[dates.length - 1] || null) : detTipeDate;
+  const snap = monthlySnapshot('tipe', curDate);
+  if(!snap || !snap.issuers) return '';
 
-  dates.forEach(d => {
-    let dom = null, foreign = null, tot = null;
+  const info = snap.issuers[ticker] || snap.issuers[ticker.toUpperCase()] || snap.issuers[ticker.trim()];
+  if(!info) return '';
 
-    // 1. Try 'tipe' snapshot
-    const snapTipe = monthlySnapshot('tipe', d);
-    if (snapTipe && snapTipe.issuers) {
-      const info = snapTipe.issuers[ticker] || snapTipe.issuers[ticker.toUpperCase()] || snapTipe.issuers[ticker.trim()];
-      if (info) {
-        dom = info.domestic != null && !isNaN(info.domestic) ? Number(info.domestic) : (info.dom != null && !isNaN(info.dom) ? Number(info.dom) : (info.local != null && !isNaN(info.local) ? Number(info.local) : 0));
-        foreign = info.foreign != null && !isNaN(info.foreign) ? Number(info.foreign) : (info.for != null && !isNaN(info.for) ? Number(info.for) : 0);
-        tot = (info.total != null && !isNaN(info.total) && Number(info.total) > 0) ? Number(info.total) : ((dom + foreign) || 0);
-      }
-    }
+  const dom = info.domestic != null && !isNaN(info.domestic) ? Number(info.domestic) : (info.dom != null && !isNaN(info.dom) ? Number(info.dom) : 0);
+  const foreign = info.foreign != null && !isNaN(info.foreign) ? Number(info.foreign) : (info.for != null && !isNaN(info.for) ? Number(info.for) : 0);
+  const total = (info.total != null && !isNaN(info.total) && Number(info.total) >= (dom + foreign)) ? Number(info.total) : ((dom + foreign) || 1);
 
-    // 2. Fallback to 'klas' snapshot if tipe is missing or 0
-    if (dom == null || (dom === 0 && foreign === 0)) {
-      const snapKlas = monthlySnapshot('klas', d);
-      if (snapKlas && snapKlas.issuers) {
-        const infoKlas = snapKlas.issuers[ticker] || snapKlas.issuers[ticker.toUpperCase()] || snapKlas.issuers[ticker.trim()];
-        if (infoKlas && infoKlas.comp) {
-          let dSum = 0, fSum = 0;
-          Object.entries(infoKlas.comp).forEach(([cat, val]) => {
-            const num = Number(val) || 0;
-            const catUpper = cat.toUpperCase();
-            if (catUpper.includes('FOREIGN') || catUpper.includes('ASING') || catUpper.startsWith('F ')) {
-              fSum += num;
-            } else if (catUpper.includes('LOCAL') || catUpper.includes('DOMESTIC') || catUpper.startsWith('L ')) {
-              dSum += num;
-            }
-          });
-          if (dSum > 0 || fSum > 0) {
-            dom = dSum;
-            foreign = fSum;
-            tot = Number(infoKlas.total) || (dSum + fSum);
-          }
-        }
-      }
-    }
+  const domPct = (dom / total) * 100;
+  const forPct = (foreign / total) * 100;
 
-    // 3. Fallback to 'satu' (1% holders) if still 0
-    if (dom == null || (dom === 0 && foreign === 0)) {
-      const snapSatu = monthlySnapshot('satu', d);
-      if (snapSatu && snapSatu.issuers) {
-        const holders = snapSatu.issuers[ticker] || snapSatu.issuers[ticker.toUpperCase()] || snapSatu.issuers[ticker.trim()];
-        if (Array.isArray(holders) && holders.length) {
-          let dSum = 0, fSum = 0;
-          holders.forEach(h => {
-            const pct = Number(h.pct) || 0;
-            const isFor = (h.lf && h.lf.toUpperCase() === 'F') || (h.domicile && h.domicile.toUpperCase() !== 'INDONESIA' && h.domicile.toUpperCase() !== 'ID');
-            if (isFor) fSum += pct;
-            else dSum += pct;
-          });
-          if (dSum > 0 || fSum > 0) {
-            dom = dSum;
-            foreign = fSum;
-            tot = 100;
-          }
-        }
-      }
-    }
-
-    if (dom != null && foreign != null && (dom > 0 || foreign > 0)) {
-      const sumDF = dom + foreign;
-      const totalVal = (tot && tot >= sumDF) ? tot : sumDF;
-      let domPct = totalVal > 0 ? (dom / totalVal) * 100 : 0;
-      let forPct = totalVal > 0 ? (foreign / totalVal) * 100 : 0;
-
-      if (isNaN(domPct)) domPct = 0;
-      if (isNaN(forPct)) forPct = 0;
-
-      domPct = Math.min(100, Math.max(0, domPct));
-      forPct = Math.min(100 - domPct, Math.max(0, forPct));
-
-      pointsDom.push(domPct);
-      pointsFor.push(forPct);
-      xLabels.push(shortMonthLabel(d));
-      latestDate = d;
-    }
-  });
-
-  if(!pointsDom.length) return '';
-
-  const latestDom = pointsDom[pointsDom.length - 1] || 0;
-  const latestFor = pointsFor[pointsFor.length - 1] || 0;
-  const prevDom = pointsDom.length > 1 ? pointsDom[pointsDom.length - 2] : null;
-  const domDiff = prevDom != null ? (latestDom - prevDom) : 0;
-
-  const svgChart = renderLineChartSVG([
-    { name: 'Domestik', data: pointsDom, color: 'var(--green)' },
-    { name: 'Asing', data: pointsFor, color: '#ff5c67' }
-  ], xLabels, { minY: 0, maxY: 100 });
-
-  const diffTag = prevDom != null 
-    ? `<span style="font-size:11px;color:${domDiff >= 0 ? 'var(--green)' : '#ff5c67'};margin-left:6px">${domDiff >= 0 ? '▲ +' : '▼ '}${domDiff.toFixed(2)} ppt MoM</span>` 
-    : '';
+  const dsel = monthDropdown2('detTipe', dates, detTipeDate, snap.date || curDate);
 
   return `<div class="readCard" style="border-color:rgba(53,208,111,.28)">
     <div class="cardHeadRow">
-      <h4>Domestik vs Asing</h4>
-      <span class="muted small">Snapshot ${latestDate || '—'}</span>
+      <h4>Domestik vs Asing (bulanan)</h4>
+      ${dsel || `<span class="muted small">Snapshot ${snap.date || curDate || '—'}</span>`}
     </div>
-    <div class="segLabel">Tren historis kepemilikan scripless ${ticker}${diffTag}</div>
-    <div style="margin-top:10px;margin-bottom:8px">${svgChart}</div>
-    <div class="blegend" style="margin-top:6px;display:flex;gap:14px;flex-wrap:wrap">
-      <span class="li"><span class="sw" style="background:var(--green)"></span>Domestik <b>${latestDom.toFixed(2)}%</b></span>
-      <span class="li"><span class="sw" style="background:#ff5c67"></span>Asing <b>${latestFor.toFixed(2)}%</b></span>
+    <div class="segLabel">Snapshot per ${snap.date || curDate || '—'}</div>
+    <div class="mbar" style="height:14px;margin-top:10px">
+      <span style="width:${domPct.toFixed(2)}%;background:var(--green)" title="Domestik: ${domPct.toFixed(2)}%"></span>
+      <span style="width:${forPct.toFixed(2)}%;background:#ff5c67" title="Asing: ${forPct.toFixed(2)}%"></span>
+    </div>
+    <div class="blegend" style="margin-top:10px;display:flex;gap:16px">
+      <span class="li"><span class="sw" style="background:var(--green)"></span>Domestik <b>${domPct.toFixed(2)}%</b></span>
+      <span class="li"><span class="sw" style="background:#ff5c67"></span>Asing <b>${forPct.toFixed(2)}%</b></span>
     </div>
   </div>`;
 }
