@@ -28,7 +28,7 @@ jobs:
             git remote set-url origin git@github.com:hasanarofid/avenir-new.git || true
 
             # 2. Tarik kode terbaru dari branch live
-            git fetch --all
+            git fetch origin live --prune || (git remote prune origin && git fetch origin live)
             git checkout -f live || true
             git reset --hard origin/live
 
@@ -37,8 +37,7 @@ jobs:
             composer install --no-interaction --prefer-dist --optimize-autoloader
 
             # 4. Compile frontend Vue
-            rm -rf node_modules
-            npm install
+            npm install --no-audit
             npm run build
 
             # 5. Jalankan migrasi database & command terkait

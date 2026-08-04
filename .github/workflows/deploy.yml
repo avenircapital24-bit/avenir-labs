@@ -26,15 +26,15 @@ jobs:
             git remote set-url origin git@github.com:hasanarofid/avenir-new.git || true
 
             # 2. Tarik kode terbaru dari branch master
-            git fetch --all
+            git fetch origin master --prune || (git remote prune origin && git fetch origin master)
+            git checkout -f master || true
             git reset --hard origin/master
 
             # 3. Update library PHP (Kembalikan normal, hapus ignore-platform)
             composer install --no-interaction --prefer-dist --optimize-autoloader
 
             # 4. Compile frontend Vue
-            rm -rf node_modules
-            npm install
+            npm install --no-audit
             npm run build
 
             # 5. Jalankan migrasi database & command terkait
