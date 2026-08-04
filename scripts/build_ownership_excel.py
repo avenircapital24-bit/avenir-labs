@@ -372,50 +372,85 @@ def parse_monthly_workbook(file_path):
         wb.close()
         return {'kind': 'klas', 'date': date, 'issuers': issuers}
         
-    if 'DOMESTIC' in flat and 'FOREIGN' in flat:
+    if 'STOCK_CODE' in flat or 'JUMLAH_SAHAM_BEREDAR' in flat or 'TOTAL_SAHAM_SCRIPLESS' in flat:
         hi = find_header_in_buffer('STOCK_CODE')
+        if hi < 0: hi = find_header_in_buffer('SHARE_CODE')
+        if hi < 0: hi = find_header_in_buffer('SHARE CODE')
         if hi < 0: hi = 1
+
         hr = buffer[hi] if hi >= 0 else []
-        totalCol = next((i for i, c in enumerate(hr) if str(c).strip().upper() == 'TOTAL SCRIPLESS'), -1)
-        foreignStart = next((i for i, c in enumerate(hr) if str(c).strip().upper() == 'FOREIGN'), -1)
-        
+        cats = []
+        cur_cat = None
+        start_c = -1
+        totalCol = -1
+
+        for c in range(3, len(hr)):
+            cell_str = str(hr[c]).strip() if hr[c] else ''
+            if 'TOTAL' in cell_str.upper():
+                if cur_cat and start_c >= 0:
+                    cats.append((start_c, c - 1, cur_cat))
+                    cur_cat = None
+                totalCol = c
+                break
+            elif cell_str:
+                if cur_cat and start_c >= 0:
+                    cats.append((start_c, c - 1, cur_cat))
+                cur_cat = cell_str
+                start_c = c
+
         while len(buffer) < hi + 3 + 6:
             try:
                 r = next(row_iter)
                 buffer.append(["" if x is None else x for x in r])
             except StopIteration:
                 break
-                
-        date = get_date_from_buffer(hi+3, 0)
+
+        date = get_date_from_buffer(hi + 2, 0)
+        if not date:
+            date = get_date_from_buffer(hi + 1, 0)
+
         issuers = {}
-        
-        def process_tipe_row(r):
-            if len(r) < 2 or r[1] == '': return
-            dom = 0
-            foreign = 0
-            tot = num(r[totalCol]) if totalCol >= 0 and totalCol < len(r) else 0
-            end_col = totalCol if totalCol > 0 else len(r)
-            for c in range(3, end_col):
-                v = num(r[c]) if c < len(r) else 0
-                if not v: v = 0
-                if foreignStart > 0 and c >= foreignStart:
-                    foreign += v
-                else:
-                    dom += v
+
+        def process_new_klas_row(r):
+            if len(r) < 2 or not r[1] or str(r[1]).strip() == '' or str(r[1]).strip() == 'STOCK_CODE':
+                return
             t = str(r[1]).strip()
-            issuers[t] = {'domestic': dom, 'foreign': foreign, 'total': tot}
-            
-        for i in range(hi+3, len(buffer)):
-            process_tipe_row(buffer[i])
-            
+            nonlocal date
+            if not date and r[0]:
+                try:
+                    d = pd.to_datetime(r[0])
+                    date = d.strftime('%Y-%m-%d')
+                except Exception:
+                    pass
+
+            tot = num(r[totalCol]) if totalCol >= 0 and totalCol < len(r) else 0
+            comp = {}
+            for sc, ec, cname in cats:
+                cat_sum = 0
+                for col_i in range(sc, min(ec + 1, len(r))):
+                    v = num(r[col_i])
+                    if v: cat_sum += v
+                if cat_sum > 0:
+                    clean_cname = cname.split(':')[1].strip() if ':' in cname else cname
+                    comp[clean_cname] = cat_sum
+
+            issuers[t] = {
+                'total': tot if tot > 0 else sum(comp.values()),
+                'comp': comp
+            }
+
+        for i in range(hi + 2, len(buffer)):
+            process_new_klas_row(buffer[i])
+
         for r_raw in row_iter:
             r = ["" if x is None else x for x in r_raw]
-            process_tipe_row(r)
-            
+            process_new_klas_row(r)
+
         wb.close()
-        return {'kind': 'tipe', 'date': date, 'issuers': issuers}
-        
+        return {'kind': 'klas', 'date': date or '', 'issuers': issuers}
+
     wb.close()
+    return {'kind': 'unknown', 'date': '', 'issuers': {}}
 def parse_date_sort_key(d_str):
     if not d_str:
         return 0
