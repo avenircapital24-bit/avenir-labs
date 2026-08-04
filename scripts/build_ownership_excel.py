@@ -809,6 +809,7 @@ def main():
         issuer_edges[e['to']].append(e)
 
     for ek, elist in issuer_edges.items():
+        elist.sort(key=lambda x: x['pct'], reverse=True)
         total_pct = sum(e['pct'] for e in elist)
         hhi = int(sum((e['pct'] ** 2) for e in elist))
         residual = max(0.0, 100.0 - total_pct)
