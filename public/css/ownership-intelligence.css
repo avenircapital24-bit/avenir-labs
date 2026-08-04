@@ -478,6 +478,213 @@ body{margin:0;
 .fchip.up.on{border-color:rgba(53,208,111,.6);background:var(--greenSoft);color:#6dff9d}
 .fchip.down.on{border-color:rgba(255,92,103,.6);background:var(--redSoft);color:#ff8087}
 .fchip.new.on{border-color:rgba(33,212,196,.6);background:var(--tealSoft);color:#4fe0d2}
+
+/* Custom Date Trigger Button */
+.customDateBtn {
+  background: #0d1312;
+  border: 1px solid rgba(53,208,111,0.3);
+  border-radius: 9px;
+  color: var(--text, #e2e8f0);
+  padding: 7px 13px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.15s ease;
+  font-family: inherit;
+}
+.customDateBtn:hover {
+  border-color: var(--green, #35d06f);
+  background: rgba(53,208,111,0.08);
+}
+
+/* Custom Date Picker Modal Popup */
+.dpOverlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  z-index: 999999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  animation: dpFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes dpFadeIn {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.dpModal {
+  background: #1c1f24;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 20px;
+  width: 100%;
+  max-width: 360px;
+  padding: 20px;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.85);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: #ffffff;
+  box-sizing: border-box;
+}
+
+.dpHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.dpBackBtn {
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 22px;
+  cursor: pointer;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  border-radius: 50%;
+  transition: color 0.15s;
+}
+.dpBackBtn:hover { color: #fff; }
+.dpTitle {
+  font-size: 16px;
+  font-weight: 700;
+  color: #ffffff;
+  text-align: center;
+}
+
+.dpInputBar {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.dpInput {
+  width: 100%;
+  background: #272a30;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  padding: 11px 40px 11px 16px;
+  color: #ffffff;
+  font-size: 14px;
+  text-align: center;
+  outline: none;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+.dpInput:focus {
+  border-color: #00c076;
+}
+.dpCalIcon {
+  position: absolute;
+  right: 14px;
+  font-size: 16px;
+  pointer-events: none;
+  opacity: 0.8;
+}
+
+.dpPickerWrap {
+  position: relative;
+  height: 180px;
+  display: flex;
+  overflow: hidden;
+  margin: 4px 0;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.2);
+}
+.dpWheelCol {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  z-index: 2;
+  overflow-y: auto;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  padding: 70px 0;
+}
+.dpWheelCol::-webkit-scrollbar { display: none; }
+.dpWheelItem {
+  height: 38px;
+  min-height: 38px;
+  line-height: 38px;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  width: 100%;
+  text-align: center;
+  user-select: none;
+  white-space: nowrap;
+}
+.dpWheelItem.active {
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 16px;
+}
+.dpHighlightBar {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  right: 10px;
+  height: 40px;
+  transform: translateY(-50%);
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.dpSnapList {
+  max-height: 120px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 8px;
+  scrollbar-width: thin;
+}
+.dpSnapItem {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.8);
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  transition: all 0.12s ease;
+}
+.dpSnapItem:hover, .dpSnapItem.active {
+  background: rgba(0, 192, 118, 0.18);
+  color: #00c076;
+  font-weight: 600;
+}
+
+.dpSubmitBtn {
+  background: #00c076;
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  height: 48px;
+  width: 100%;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.1s ease;
+  box-shadow: 0 4px 14px rgba(0, 192, 118, 0.35);
+  margin-top: 4px;
+  font-family: inherit;
+}
+.dpSubmitBtn:hover { background: #00a867; }
+.dpSubmitBtn:active { transform: scale(0.98); }
 .fchip.exit.on{border-color:rgba(246,194,71,.6);background:var(--amberSoft);color:#e6b24e}
 .miniShares{color:var(--muted2);font-size:11px}
 .dirCell{display:inline-flex;align-items:center;gap:5px}

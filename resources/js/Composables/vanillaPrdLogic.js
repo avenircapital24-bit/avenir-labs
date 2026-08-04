@@ -1514,6 +1514,175 @@ function onCardPeriod(tag, val){
 }
 window.onCardPeriod=onCardPeriod;
 
+/* ================= CUSTOM DATE PICKER MODAL (Wheel & Search Pop-up) ================= */
+let _dpConfig = null;
+let _dpSelected = '';
+
+const DP_MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+function openDatePickerModal(config) {
+  _dpConfig = config; // { title: 'Pilih Tanggal', options: [{val, label}], selected: '...', onSelect: function(val) }
+  _dpSelected = config.selected || (config.options && config.options[0] ? config.options[0].val : '');
+
+  let overlay = document.getElementById('dpOverlay');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'dpOverlay';
+    overlay.className = 'dpOverlay';
+    document.body.appendChild(overlay);
+  }
+
+  overlay.onclick = (e) => { if (e.target === overlay) closeDatePickerModal(); };
+  renderDpModalContent();
+}
+
+function closeDatePickerModal() {
+  const overlay = document.getElementById('dpOverlay');
+  if (overlay) overlay.remove();
+}
+
+function renderDpModalContent(filterText = '') {
+  const overlay = document.getElementById('dpOverlay');
+  if (!overlay || !_dpConfig) return;
+
+  const options = _dpConfig.options || [];
+  const q = filterText.trim().toLowerCase();
+
+  const filtered = options.filter(opt => {
+    if (!q) return true;
+    return String(opt.label).toLowerCase().includes(q) || String(opt.val).toLowerCase().includes(q);
+  });
+
+  const daysSet = new Set(), monsSet = new Set(), yrsSet = new Set();
+  options.forEach(opt => {
+    const val = opt.val;
+    if (!val || val === 'all' || val === 'latest') return;
+    const mIso = String(val).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (mIso) {
+      yrsSet.add(parseInt(mIso[1], 10));
+      monsSet.add(parseInt(mIso[2], 10));
+      daysSet.add(parseInt(mIso[3], 10));
+    } else {
+      const mKsei = String(val).match(/^(\d{1,2})[-\s]?([A-Z]{3})[A-Z]*[-\s]?(\d{4})$/i);
+      if (mKsei) {
+        daysSet.add(parseInt(mKsei[1], 10));
+        const mons = {'JAN':1,'FEB':2,'MAR':3,'APR':4,'MAY':5,'MEI':5,'JUN':6,'JUL':7,'AUG':8,'AGU':8,'SEP':9,'OCT':10,'OKT':10,'NOV':11,'DEC':12,'DES':12};
+        monsSet.add(mons[mKsei[2].toUpperCase()] || 1);
+        yrsSet.add(parseInt(mKsei[3], 10));
+      }
+    }
+  });
+
+  const daysArr = Array.from(daysSet).sort((a,b)=>a-b);
+  const monsArr = Array.from(monsSet).sort((a,b)=>a-b);
+  const yrsArr = Array.from(yrsSet).sort((a,b)=>b-a);
+
+  const daysList = daysArr.length ? daysArr : Array.from({length: 31}, (_, i) => i + 1);
+  const monsList = monsArr.length ? monsArr : Array.from({length: 12}, (_, i) => i + 1);
+  const yrsList = yrsArr.length ? yrsArr : [2026, 2025, 2024];
+
+  let activeDay = 1, activeMon = 8, activeYr = 2026;
+  const mSelIso = String(_dpSelected).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (mSelIso) {
+    activeYr = parseInt(mSelIso[1], 10);
+    activeMon = parseInt(mSelIso[2], 10);
+    activeDay = parseInt(mSelIso[3], 10);
+  }
+
+  const dayItems = daysList.map(d => 
+    `<div class="dpWheelItem ${d === activeDay ? 'active' : ''}" onclick="selectDpPart('day', ${d})">${d}</div>`
+  ).join('');
+
+  const monItems = monsList.map(m => 
+    `<div class="dpWheelItem ${m === activeMon ? 'active' : ''}" onclick="selectDpPart('mon', ${m})">${DP_MONTHS[m - 1] || m}</div>`
+  ).join('');
+
+  const yrItems = yrsList.map(y => 
+    `<div class="dpWheelItem ${y === activeYr ? 'active' : ''}" onclick="selectDpPart('yr', ${y})">${y}</div>`
+  ).join('');
+
+  const snapItems = filtered.map(opt => {
+    const isSel = opt.val === _dpSelected;
+    const safeVal = String(opt.val).replace(/'/g, "\\'");
+    return `<div class="dpSnapItem ${isSel ? 'active' : ''}" onclick="selectDpValue('${safeVal}')">
+      <span>${opt.label}</span>
+      ${isSel ? '<span style="color:#00c076;font-weight:bold">✓</span>' : ''}
+    </div>`;
+  }).join('') || '<div class="muted small" style="padding:10px;text-align:center">Tidak ada tanggal cocok</div>';
+
+  overlay.innerHTML = `
+    <div class="dpModal">
+      <div class="dpHeader">
+        <button class="dpBackBtn" onclick="closeDatePickerModal()">‹</button>
+        <div class="dpTitle">${_dpConfig.title || 'Start Date'}</div>
+        <div style="width:24px"></div>
+      </div>
+
+      <div class="dpInputBar">
+        <input type="text" id="dpSearchInput" class="dpInput" placeholder="Input Date 📅" value="${filterText}" oninput="renderDpModalContent(this.value)">
+      </div>
+
+      <div class="dpPickerWrap">
+        <div class="dpWheelCol">${dayItems}</div>
+        <div class="dpWheelCol">${monItems}</div>
+        <div class="dpWheelCol">${yrItems}</div>
+        <div class="dpHighlightBar"></div>
+      </div>
+
+      <div class="dpSnapList">
+        ${snapItems}
+      </div>
+
+      <button class="dpSubmitBtn" onclick="confirmDatePickerModal()">Selesai</button>
+    </div>
+  `;
+
+  const inputEl = document.getElementById('dpSearchInput');
+  if (inputEl && filterText) {
+    inputEl.focus();
+    inputEl.setSelectionRange(filterText.length, filterText.length);
+  }
+}
+
+function selectDpValue(val) {
+  _dpSelected = val;
+  const inputEl = document.getElementById('dpSearchInput');
+  renderDpModalContent(inputEl ? inputEl.value : '');
+}
+
+function selectDpPart(part, val) {
+  if (!_dpConfig || !_dpConfig.options) return;
+  const match = _dpConfig.options.find(opt => {
+    const s = String(opt.val);
+    if (part === 'yr') return s.includes(String(val));
+    if (part === 'mon') {
+      const mons = ['JAN','FEB','MAR','APR','MAY','MEI','JUN','JUL','AUG','AGU','SEP','OCT','OKT','NOV','DEC','DES'];
+      return s.includes(`-${String(val).padStart(2,'0')}-`) || s.toUpperCase().includes(mons[val-1]);
+    }
+    if (part === 'day') return s.endsWith(`-${String(val).padStart(2,'0')}`) || s.startsWith(String(val));
+    return false;
+  });
+  if (match) {
+    _dpSelected = match.val;
+  }
+  const inputEl = document.getElementById('dpSearchInput');
+  renderDpModalContent(inputEl ? inputEl.value : '');
+}
+
+function confirmDatePickerModal() {
+  if (_dpConfig && typeof _dpConfig.onSelect === 'function') {
+    _dpConfig.onSelect(_dpSelected);
+  }
+  closeDatePickerModal();
+}
+
+window.openDatePickerModal = openDatePickerModal;
+window.closeDatePickerModal = closeDatePickerModal;
+window.confirmDatePickerModal = confirmDatePickerModal;
+window.selectDpValue = selectDpValue;
+window.selectDpPart = selectDpPart;
+window.renderDpModalContent = renderDpModalContent;
+
 /* ============ GLOBAL ≥5% MOVEMENT PANEL ============ */
 let insiderFilter='all';   // all | buy | sell
 let insiderSort='date';    // date | magnitude
@@ -1596,10 +1765,9 @@ function renderInsider(){
     <div class="govStat"><div class="gl">Snapshot harian</div><div class="gv">${snapCount}</div><div class="gn">file KSEI diunggah</div></div>
   </div>`;
 
-  const dateOpts = `<option value="all" ${activeDate==='all'?'selected':''}>Semua tanggal (${availDates.length})</option>`
-    + availDates.map(d=>`<option value="${d}" ${activeDate===d?'selected':''}>${d}</option>`).join('');
+  const dateOptsBtn = `<button type="button" class="customDateBtn" onclick="triggerInsiderDatePicker()">📅 ${activeDate==='all'?`Semua tanggal (${availDates.length})`:activeDate} ▼</button>`;
   const bar=`<div class="filterBar">
-    <select id="insDateSel" class="insDateSel">${dateOpts}</select>
+    ${dateOptsBtn}
     <input id="insSearch" placeholder="Cari emiten atau nama pemegang saham..." value="${insiderSearch.replace(/"/g,'&quot;')}"/>
     <span class="fchip ${insiderFilter==='all'?'on':''}" data-f="all">Semua</span>
     <span class="fchip ${insiderFilter==='buy'?'on':''}" data-f="buy">▲ Akumulasi</span>
@@ -1634,9 +1802,23 @@ function renderInsider(){
   if(si) si.oninput=e=>{ insiderSearch=e.target.value; const p=e.target.selectionStart; renderInsider(); const n=document.getElementById('insSearch'); if(n){n.focus();n.setSelectionRange(p,p);} };
   host.querySelectorAll('.fchip[data-f]').forEach(ch=>ch.onclick=()=>{ insiderFilter=ch.dataset.f; renderInsider(); });
   host.querySelectorAll('.fchip[data-s]').forEach(ch=>ch.onclick=()=>{ insiderSort=ch.dataset.s; renderInsider(); });
-  const dsel=document.getElementById('insDateSel');
-  if(dsel) dsel.onchange=e=>{ insiderDate=e.target.value; renderInsider(); };
 }
+
+window.triggerInsiderDatePicker = function() {
+  const movs=(insiderData.changes||insiderData.movements||[]);
+  const availDates=[...new Set(movs.map(m=>m.dateNow).filter(Boolean))].sort().reverse();
+  const options = [{ val: 'all', label: `Semua tanggal (${availDates.length})` }]
+    .concat(availDates.map(d => ({ val: d, label: d })));
+  openDatePickerModal({
+    title: 'Pilih Tanggal Snapshot',
+    options: options,
+    selected: insiderDate || 'all',
+    onSelect: (val) => {
+      insiderDate = val;
+      renderInsider();
+    }
+  });
+};
 
 /* ============ KOMPOSISI 1% (monthly investor composition) ============ */
 let komSearch='';
@@ -1738,16 +1920,11 @@ function renderKomposisi(){
     <div class="govStat"><div class="gl">Emiten terdampak</div><div class="gv">${Object.keys(diff.byIssuer).length}</div><div class="gn">emiten ada perubahan</div></div>
   </div>`;
   const allDates=monthlyDates('satu'); // newest first
-  // only dates that have a predecessor can be a comparison target
   const sortedAsc=allDates.slice().sort();
   const comparable=allDates.filter(d=>sortedAsc.indexOf(d)>0);
-  const komOpts=comparable.map(d=>{
-    const i=sortedAsc.indexOf(d); const prev=sortedAsc[i-1];
-    const sel=(komDate==='latest'&&d===diff.dateNow)||komDate===d;
-    return `<option value="${d}" ${sel?'selected':''}>${monthLabel(prev)} → ${monthLabel(d)}</option>`;
-  }).join('');
+  const komDateLabel = (komDate==='latest'||!komDate) ? `${diff.datePrev} → ${diff.dateNow}` : komDate;
   const bar=`<div class="filterBar">
-    ${comparable.length>=1?`<select id="komDateSel" class="insDateSel">${komOpts}</select>`:''}
+    ${comparable.length>=1?`<button type="button" class="customDateBtn" onclick="triggerKomDatePicker()">📅 ${komDateLabel} ▼</button>`:''}
     <input id="komSearch" placeholder="Cari emiten atau nama pemegang saham..." value="${komSearch.replace(/"/g,'&quot;')}"/>
     <span class="fchip ${komFilter==='all'?'on':''}" data-kf="all">Semua</span>
     <span class="fchip ${komFilter==='up'?'on':''}" data-kf="up">▲ Akumulasi</span>
@@ -1777,9 +1954,27 @@ function renderKomposisi(){
   const si=document.getElementById('komSearch');
   if(si) si.oninput=e=>{ komSearch=e.target.value; const p=e.target.selectionStart; renderKomposisi(); const n=document.getElementById('komSearch'); if(n){n.focus();n.setSelectionRange(p,p);} };
   host.querySelectorAll('.fchip[data-kf]').forEach(ch=>ch.onclick=()=>{ komFilter=ch.dataset.kf; renderKomposisi(); });
-  const kds=document.getElementById('komDateSel');
-  if(kds) kds.onchange=e=>{ komDate=e.target.value; _komDiffCache=null; renderKomposisi(); };
 }
+
+window.triggerKomDatePicker = function() {
+  const allDates=monthlyDates('satu');
+  const sortedAsc=allDates.slice().sort();
+  const comparable=allDates.filter(d=>sortedAsc.indexOf(d)>0);
+  const options = comparable.map(d => {
+    const i = sortedAsc.indexOf(d); const prev = sortedAsc[i-1];
+    return { val: d, label: `${monthLabel(prev)} → ${monthLabel(d)}` };
+  });
+  openDatePickerModal({
+    title: 'Pilih Periode Komposisi',
+    options: options,
+    selected: komDate === 'latest' ? (options[options.length-1]?options[options.length-1].val:'') : komDate,
+    onSelect: (val) => {
+      komDate = val;
+      _komDiffCache = null;
+      renderKomposisi();
+    }
+  });
+};
 
 /* ============ KLASIFIKASI (holder-type breakdown) ============ */
 const CLS_COLORS=['#35d06f','#3aa0ff','#f6c247','#9b6cff','#21d4c4','#ff5c67','#e8894a','#c77dff','#5ad1c4','#8fa09a','#d98cff','#7fb0ff'];
@@ -1797,8 +1992,8 @@ function renderKlasifikasi(){
   const shown=entries.slice(0,20);
   const hero=`<div class="readCard intel" style="margin-bottom:14px"><h4>Klasifikasi Pemegang Saham (KSEI)${badge}</h4>
     <p>Snapshot bulanan komposisi saham scripless per <b>jenis pemegang</b> (bank, sekuritas, dana pensiun, asuransi, korporasi, individu, dll) untuk ${Object.keys(snap.issuers).length} emiten per <b>${snap.date||'—'}</b>. Menunjukkan struktur kepemilikan institusional vs ritel tiap emiten.</p></div>`;
-  const dsel = kdates.length>1 ? `<select id="klasDateSel" class="insDateSel">${kdates.map(d=>`<option value="${d}" ${(klasDate==='latest'&&d===snap.date)||klasDate===d?'selected':''}>${monthLabel(d)}</option>`).join('')}</select>` : '';
-  const bar=`<div class="filterBar">${dsel}<input id="klasSearch" placeholder="Cari emiten..." value="${klasSearch.replace(/"/g,'&quot;')}"/><span class="muted small" style="align-self:center">Menampilkan ${Math.min(20,entries.length)} dari ${entries.length} emiten${entries.length>20?' — ketik untuk cari lainnya':''} · per ${snap.date||''}</span></div>`;
+  const dselBtn = kdates.length>1 ? `<button type="button" class="customDateBtn" onclick="triggerKlasDatePicker()">📅 ${monthLabel(snap.date||klasDate)} ▼</button>` : '';
+  const bar=`<div class="filterBar">${dselBtn}<input id="klasSearch" placeholder="Cari emiten..." value="${klasSearch.replace(/"/g,'&quot;')}"/><span class="muted small" style="align-self:center">Menampilkan ${Math.min(20,entries.length)} dari ${entries.length} emiten${entries.length>20?' — ketik untuk cari lainnya':''} · per ${snap.date||''}</span></div>`;
   const cards=shown.map(([t,d])=>{
     const total=d.total||Object.values(d.comp).reduce((a,v)=>a+v,0)||1;
     const items=Object.entries(d.comp).map(([k,v])=>({k,v,pct:v/total*100})).sort((a,b)=>b.v-a.v);
@@ -1810,9 +2005,22 @@ function renderKlasifikasi(){
   host.innerHTML=hero+bar+`<div class="groupGrid">${cards||'<p class="muted">Tidak ada emiten cocok.</p>'}</div>`;
   const si=document.getElementById('klasSearch');
   if(si) si.oninput=e=>{ klasSearch=e.target.value; const p=e.target.selectionStart; renderKlasifikasi(); const n=document.getElementById('klasSearch'); if(n){n.focus();n.setSelectionRange(p,p);} };
-  const kds=document.getElementById('klasDateSel');
-  if(kds) kds.onchange=e=>{ klasDate=e.target.value; renderKlasifikasi(); };
 }
+
+window.triggerKlasDatePicker = function() {
+  const kdates=monthlyDates('klas');
+  const options = kdates.map(d => ({ val: d, label: monthLabel(d) }));
+  openDatePickerModal({
+    title: 'Pilih Periode Klasifikasi',
+    options: options,
+    selected: klasDate === 'latest' ? (options[0]?options[0].val:'') : klasDate,
+    onSelect: (val) => {
+      klasDate = val;
+      renderKlasifikasi();
+    }
+  });
+};
+
 function clsLabel(k){
   const map={'SECURITIES COMPANY (SC)':'Sekuritas','PENSION FUNDS (PF)':'Dana Pensiun','FINANCIAL INSTITUTIONAL (IB)':'Lembaga Keuangan','INSURANCE (IS)':'Asuransi','FOUNDATION (FD)':'Yayasan','INDIVIDUAL (ID)':'Individu','MUTUAL FUNDS (MF)':'Reksadana','PRIVATE EQUITY':'Private Equity','TRUSTEE BANK':'Trustee','STATE OWNED ENTERPRISES':'BUMN','STATE OWNED COMPANY':'BUMN','SOVEREIGN WEALTH FUND':'SWF','INVESTMENT MANAGER':'Manajer Investasi'};
   return map[k]||k.replace(/\s*\([^)]*\)/,'').split(' ').slice(0,2).map(w=>w[0]+w.slice(1).toLowerCase()).join(' ');
@@ -1839,8 +2047,8 @@ function renderTipe(){
   const shown=arr.slice(0,20);
   const hero=`<div class="readCard intel" style="margin-bottom:14px"><h4>Kepemilikan Domestik vs Asing (KSEI)${badge}</h4>
     <p>Snapshot bulanan komposisi domestik vs asing untuk ${Object.keys(snap.issuers).length} emiten per <b>${snap.date||'—'}</b>. Secara agregat pasar: <b style="color:var(--green)">${(mktDom/mktTot*100).toFixed(1)}% domestik</b> · <b style="color:#ff8087">${(mktFor/mktTot*100).toFixed(1)}% asing</b>.</p></div>`;
-  const dsel = tdates.length>1 ? `<select id="tipeDateSel" class="insDateSel">${tdates.map(d=>`<option value="${d}" ${(tipeDate==='latest'&&d===snap.date)||tipeDate===d?'selected':''}>${monthLabel(d)}</option>`).join('')}</select>` : '';
-  const bar=`<div class="filterBar">${dsel}<input id="tipeSearch" placeholder="Cari emiten..." value="${tipeSearch.replace(/"/g,'&quot;')}"/><span class="muted small" style="align-self:center">Urutkan:</span>
+  const dselBtn = tdates.length>1 ? `<button type="button" class="customDateBtn" onclick="triggerTipeDatePicker()">📅 ${monthLabel(snap.date||tipeDate)} ▼</button>` : '';
+  const bar=`<div class="filterBar">${dselBtn}<input id="tipeSearch" placeholder="Cari emiten..." value="${tipeSearch.replace(/"/g,'&quot;')}"/><span class="muted small" style="align-self:center">Urutkan:</span>
     <span class="fchip ${tipeSort==='foreign'?'on':''}" data-ts="foreign">Asing tertinggi</span>
     <span class="fchip ${tipeSort==='dom'?'on':''}" data-ts="dom">Domestik tertinggi</span></div>`;
   const rows=shown.map(x=>`<tr>
@@ -1855,9 +2063,21 @@ function renderTipe(){
   const tsi=document.getElementById('tipeSearch');
   if(tsi) tsi.oninput=e=>{ tipeSearch=e.target.value; const p=e.target.selectionStart; renderTipe(); const n=document.getElementById('tipeSearch'); if(n){n.focus();n.setSelectionRange(p,p);} };
   host.querySelectorAll('.fchip[data-ts]').forEach(ch=>ch.onclick=()=>{ tipeSort=ch.dataset.ts; renderTipe(); });
-  const tds=document.getElementById('tipeDateSel');
-  if(tds) tds.onchange=e=>{ tipeDate=e.target.value; renderTipe(); };
 }
+
+window.triggerTipeDatePicker = function() {
+  const tdates=monthlyDates('tipe');
+  const options = tdates.map(d => ({ val: d, label: monthLabel(d) }));
+  openDatePickerModal({
+    title: 'Pilih Periode Domestik vs Asing',
+    options: options,
+    selected: tipeDate === 'latest' ? (options[0]?options[0].val:'') : tipeDate,
+    onSelect: (val) => {
+      tipeDate = val;
+      renderTipe();
+    }
+  });
+};
 
 function emptyMonthly(title, fileDesc){
   return `<div class="readCard intel"><h4>${title}</h4>
