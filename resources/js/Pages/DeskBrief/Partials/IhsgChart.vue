@@ -168,7 +168,7 @@ const chartOptions = computed(() => ({
     labels: {
       align: 'left',
       offsetX: -15,
-      formatter: (value) => value !== null && value !== undefined ? Math.round(value).toLocaleString('id-ID') : '',
+      formatter: (value) => value !== null && value !== undefined ? Math.round(value).toLocaleString('en-US') : '',
       style: { colors: '#9ca3af' },
     }
   },
