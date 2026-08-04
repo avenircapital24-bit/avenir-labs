@@ -281,10 +281,10 @@ function monthlyLatest(kind){
   const arr=monthlyData[kind]||[];
   return arr.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))[0]||null;
 }
-// get a specific snapshot by date (falls back to latest if not found)
+// get a specific snapshot by date (returns null if explicit date is not found)
 function monthlySnapshot(kind, date){
   const arr=monthlyData[kind]||[];
-  if(date){ const f=arr.find(s=>s.date===date); if(f) return f; }
+  if(date && date !== 'latest'){ return arr.find(s=>s.date===date) || null; }
   return monthlyLatest(kind);
 }
 function monthlyDates(kind){
@@ -1458,9 +1458,13 @@ function klasCardIssuer(ticker){
           : (sumVals || 1);
 
         const labelPcts = {};
+        let runningPct = 0;
         Object.entries(labelTotals).forEach(([lbl, valNum]) => {
-          const pct = tot > 0 ? (valNum / tot) * 100 : 0;
-          labelPcts[lbl] = isNaN(pct) ? 0 : pct;
+          let pct = tot > 0 ? (valNum / tot) * 100 : 0;
+          if (isNaN(pct)) pct = 0;
+          pct = Math.min(100 - runningPct, Math.max(0, pct));
+          labelPcts[lbl] = pct;
+          runningPct += pct;
           allLabels.add(lbl);
         });
 
@@ -1578,12 +1582,19 @@ function tipeCardIssuer(ticker){
     }
 
     if (dom != null && foreign != null && (dom > 0 || foreign > 0)) {
-      const totalVal = (tot && tot > 0) ? tot : (dom + foreign);
-      const domPct = totalVal > 0 ? (dom / totalVal) * 100 : 0;
-      const forPct = totalVal > 0 ? (foreign / totalVal) * 100 : 0;
+      const sumDF = dom + foreign;
+      const totalVal = (tot && tot >= sumDF) ? tot : sumDF;
+      let domPct = totalVal > 0 ? (dom / totalVal) * 100 : 0;
+      let forPct = totalVal > 0 ? (foreign / totalVal) * 100 : 0;
 
-      pointsDom.push(isNaN(domPct) ? 0 : domPct);
-      pointsFor.push(isNaN(forPct) ? 0 : forPct);
+      if (isNaN(domPct)) domPct = 0;
+      if (isNaN(forPct)) forPct = 0;
+
+      domPct = Math.min(100, Math.max(0, domPct));
+      forPct = Math.min(100 - domPct, Math.max(0, forPct));
+
+      pointsDom.push(domPct);
+      pointsFor.push(forPct);
       xLabels.push(shortMonthLabel(d));
       latestDate = d;
     }
@@ -2900,53 +2911,134 @@ function parseMonthlyWorkbook(arrayBuffer){
   }
   // KLASIFIKASI: header has BANK + GOVERNMENT + TOTAL SCRIPLESS
   if(flat.includes('TOTAL SCRIPLESS') && flat.includes('GOVERNMENT') && flat.includes('INDIVIDUAL')){
-    const hi=findHeaderRow(rows,'SHARE CODE'); const hr=rows[hi]||[];
-    const EXCLUDE=['TOTAL SCRIPLESS', 'TOTAL', 'LOCAL', 'FOREIGN', 'TOTAL LOCAL', 'TOTAL FOREIGN'];
-    const cats=[]; for(let c=3;c<hr.length;c++){ const nm=String(hr[c]||'').trim(); if(nm && !EXCLUDE.includes(nm.toUpperCase())) cats.push([c,nm]); }
-    const totalCol=hr.findIndex(c=>String(c||'').trim()==='TOTAL SCRIPLESS');
+    const hi=findHeaderRow(rows,'SHARE CODE')>=0 ? findHeaderRow(rows,'SHARE CODE') : findHeaderRow(rows,'SHARE_CODE');
+    const hr=rows[hi]||[];
+    const cats=[];
+    let totalCol = -1;
+
+    for(let c=3; c<hr.length; c++){
+      const nm=String(hr[c]||'').trim();
+      const nmUpper = nm.toUpperCase();
+      if(!nm) continue;
+      if(nmUpper.includes('TOTAL') || nmUpper.includes('SUBTOTAL') || nmUpper === 'LOCAL' || nmUpper === 'FOREIGN'){
+        if(nmUpper === 'TOTAL SCRIPLESS' || nmUpper === 'TOTAL') totalCol = c;
+        continue; // Skip total/summary columns from comp categories
+      }
+      cats.push([c, nm]);
+    }
+    if (totalCol < 0) totalCol = hr.findIndex(c=>String(c||'').trim().toUpperCase().includes('TOTAL SCRIPLESS'));
+
     const date=dateFromRows(rows,hi+1,0);
     const issuers={};
-    for(let i=hi+1;i<rows.length;i++){ const r=rows[i]||[]; if(r[1]==null)continue;
-      const comp={}; cats.forEach(([c,nm])=>{ const v=numX(r[c]); if(v&&v>0) comp[nm]=v; });
-      issuers[String(r[1]).trim()]={total:numX(r[totalCol]),comp};
+    const startDataRow = hi + 1;
+
+    for(let i=startDataRow; i<rows.length; i++){
+      const r=rows[i]||[];
+      if(r[1]==null) continue;
+      const ticker = String(r[1]).trim();
+      if (!ticker) continue;
+
+      const comp={};
+      cats.forEach(([c,nm])=>{
+        const v=numX(r[c]);
+        if(v && v > 0) comp[nm]=v;
+      });
+
+      const catSum = Object.values(comp).reduce((a,b)=>a+b, 0);
+      const rowTotal = totalCol >= 0 ? numX(r[totalCol]) : 0;
+      const tot = (rowTotal && rowTotal >= catSum) ? rowTotal : (catSum || 1);
+
+      issuers[ticker]={total: tot, comp};
     }
     return {kind:'klas', date, issuers};
   }
   // TIPE: has DOMESTIC + FOREIGN spanning header
   if(flat.includes('DOMESTIC') && flat.includes('FOREIGN')){
-    let hi=-1; for(let i=0;i<8;i++){ if((rows[i]||[]).some(c=>String(c||'').trim().toUpperCase()==='STOCK_CODE' || String(c||'').trim().toUpperCase()==='KODE EFEK')){hi=i;break;} }
+    let hi=-1;
+    for(let i=0; i<8; i++){
+      if((rows[i]||[]).some(c => {
+        const txt = String(c||'').trim().toUpperCase();
+        return txt === 'STOCK_CODE' || txt === 'KODE EFEK' || txt === 'SHARE CODE' || txt === 'SHARE_CODE';
+      })){ hi=i; break; }
+    }
     if(hi<0) hi=1;
-    const totalCol=(rows[hi]||[]).findIndex(c=>String(c||'').trim().toUpperCase().includes('TOTAL'));
-    
+
     let foreignStart = -1;
     for (let rIdx = 0; rIdx <= hi; rIdx++) {
       const r = rows[rIdx] || [];
-      const idx = r.findIndex(c => {
+      r.forEach((c, cIdx) => {
         const txt = String(c||'').trim().toUpperCase();
-        return txt === 'FOREIGN' || txt.includes('FOREIGN') || txt.includes('ASING');
+        if (txt.includes('FOREIGN') || txt.includes('ASING')) {
+          if (foreignStart < 0 || cIdx < foreignStart) foreignStart = cIdx;
+        }
       });
-      if (idx >= 0) { foreignStart = idx; break; }
     }
-    if (foreignStart < 0) {
-      foreignStart = totalCol > 3 ? Math.floor((3 + totalCol) / 2) : 12;
+
+    const hr = rows[hi] || [];
+    const colMeta = [];
+    let totalScriplessCol = -1;
+    let totalLocalCol = -1;
+    let totalForeignCol = -1;
+
+    for (let c = 0; c < hr.length; c++) {
+      let name = String(hr[c] || '').trim().toUpperCase();
+      let parentName = '';
+      for (let rIdx = 0; rIdx < hi; rIdx++) {
+        const pVal = String((rows[rIdx] || [])[c] || '').trim().toUpperCase();
+        if (pVal) parentName += ' ' + pVal;
+      }
+      const fullText = (name + ' ' + parentName).trim();
+
+      const isTotal = fullText.includes('TOTAL') || fullText.includes('SUBTOTAL') || fullText.includes('GRAND');
+      const isForeign = fullText.includes('FOREIGN') || fullText.includes('ASING') || (foreignStart > 0 && c >= foreignStart);
+
+      if (isTotal) {
+        if (fullText.includes('LOCAL') || fullText.includes('DOMESTIC') || fullText.includes('LOKAL')) totalLocalCol = c;
+        else if (fullText.includes('FOREIGN') || fullText.includes('ASING')) totalForeignCol = c;
+        else totalScriplessCol = c;
+      }
+
+      colMeta.push({ index: c, name, isTotal, isForeign });
     }
 
     const date = dateFromRows(rows, 0, 0) || dateFromRows(rows, hi + 1, 0) || dateFromRows(rows, hi + 3, 0);
     const issuers = {};
     const startDataRow = (hi + 1 < rows.length && rows[hi+1] && rows[hi+1][1]) ? hi + 1 : hi + 2;
+
     for (let i = startDataRow; i < rows.length; i++) {
       const r = rows[i] || [];
       if (r[1] == null) continue;
+      const ticker = String(r[1]).trim();
+      if (!ticker) continue;
+
       let dom = 0, foreign = 0;
-      const tot = numX(r[totalCol]) || 0;
-      const endCol = totalCol > 0 ? totalCol : r.length;
-      for (let c = 3; c < endCol; c++) {
-        const v = numX(r[c]) || 0;
-        if (c < foreignStart) dom += v;
-        else foreign += v;
+      colMeta.forEach(cm => {
+        if (cm.index < 3 || cm.isTotal) return;
+        const v = numX(r[cm.index]) || 0;
+        if (v > 0) {
+          if (cm.isForeign) foreign += v;
+          else dom += v;
+        }
+      });
+
+      let tot = 0;
+      if (totalScriplessCol >= 3 && numX(r[totalScriplessCol]) > 0) {
+        tot = numX(r[totalScriplessCol]);
+      } else if (totalLocalCol >= 3 || totalForeignCol >= 3) {
+        const domT = totalLocalCol >= 3 ? (numX(r[totalLocalCol]) || dom) : dom;
+        const forT = totalForeignCol >= 3 ? (numX(r[totalForeignCol]) || foreign) : foreign;
+        tot = domT + forT;
+        if (domT > 0) dom = domT;
+        if (forT > 0) foreign = forT;
+      } else {
+        tot = dom + foreign;
       }
-      const finalTot = tot > 0 ? tot : (dom + foreign);
-      issuers[String(r[1]).trim()] = { domestic: dom, foreign: foreign, total: finalTot };
+
+      if (tot > 0 && (dom + foreign > tot)) {
+        tot = dom + foreign;
+      }
+
+      issuers[ticker] = { domestic: dom, foreign: foreign, total: tot };
     }
     return { kind: 'tipe', date, issuers };
   }
