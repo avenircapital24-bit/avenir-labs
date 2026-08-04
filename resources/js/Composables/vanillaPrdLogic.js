@@ -1370,10 +1370,10 @@ function renderLineChartSVG(series, xLabels, options = {}) {
 
     const color = s.color || CLS_COLORS[sIdx % CLS_COLORS.length];
     const dots = points.map(p => 
-      `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.5" fill="${color}" stroke="#121614" stroke-width="1.5"><title>${s.name || ''} (${p.lbl}): ${p.val.toFixed(2)}%</title></circle>`
+      `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.5" fill="${color}" stroke="#121614" stroke-width="1"><title>${s.name || ''} (${p.lbl}): ${p.val.toFixed(2)}%</title></circle>`
     ).join('');
 
-    return `<path d="${pathD}" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>${dots}`;
+    return `<path d="${pathD}" fill="none" stroke="${color}" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>${dots}`;
   });
 
   return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;overflow:visible">
@@ -1436,10 +1436,10 @@ function klasCardIssuer(ticker){
 
   return `<div class="readCard" style="border-color:rgba(58,160,255,.28)">
     <div class="cardHeadRow">
-      <h4>Klasifikasi pemegang saham (grafik line)</h4>
+      <h4>Klasifikasi pemegang saham</h4>
       <span class="muted small">Snapshot ${latestDate || '—'}</span>
     </div>
-    <div class="segLabel">Tren historis per jenis pemegang scripless ${ticker} (${xLabels.length} bulan)</div>
+    <div class="segLabel">Tren historis per jenis pemegang scripless ${ticker}</div>
     <div style="margin-top:10px;margin-bottom:8px">${svgChart}</div>
     <div class="blegend" style="margin-top:6px;display:flex;gap:12px;flex-wrap:wrap">${legend}</div>
   </div>`;
@@ -1488,10 +1488,10 @@ function tipeCardIssuer(ticker){
 
   return `<div class="readCard" style="border-color:rgba(53,208,111,.28)">
     <div class="cardHeadRow">
-      <h4>Domestik vs Asing (grafik line)</h4>
+      <h4>Domestik vs Asing</h4>
       <span class="muted small">Snapshot ${latestDate || '—'}</span>
     </div>
-    <div class="segLabel">Tren historis kepemilikan scripless ${ticker} (${xLabels.length} bulan)${diffTag}</div>
+    <div class="segLabel">Tren historis kepemilikan scripless ${ticker}${diffTag}</div>
     <div style="margin-top:10px;margin-bottom:8px">${svgChart}</div>
     <div class="blegend" style="margin-top:6px;display:flex;gap:14px;flex-wrap:wrap">
       <span class="li"><span class="sw" style="background:var(--green)"></span>Domestik <b>${latestDom.toFixed(2)}%</b></span>
