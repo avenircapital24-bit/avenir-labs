@@ -45,6 +45,8 @@ class DeskBriefController extends Controller
             'flow_exhaustion_score' => 'nullable|numeric|min:0|max:100',
             'reversal_probability' => 'nullable|numeric|min:0|max:100',
             'market_stress_composite' => 'nullable|numeric|min:0|max:100',
+            'macro_stress' => 'nullable|numeric|min:0|max:100',
+            'flow_internal_stress' => 'nullable|numeric|min:0|max:100',
         ]);
 
         $deskBrief = DeskBrief::findOrFail($id);
@@ -63,6 +65,8 @@ class DeskBriefController extends Controller
                 if ($request->has('flow_exhaustion_score')) $stance->flow_exhaustion_score = $request->flow_exhaustion_score;
                 if ($request->has('reversal_probability')) $stance->reversal_probability = $request->reversal_probability;
                 if ($request->has('market_stress_composite')) $stance->market_stress_composite = $request->market_stress_composite;
+                if ($request->has('macro_stress')) $stance->macro_stress = $request->macro_stress;
+                if ($request->has('flow_internal_stress')) $stance->flow_internal_stress = $request->flow_internal_stress;
                 
                 // Recalculate Total Score
                 $totalScore = ($request->momentum_score * 0.3) +

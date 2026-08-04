@@ -26,6 +26,8 @@ const form = useForm({
   flow_exhaustion_score: props.deskBrief.market_stance?.flow_exhaustion_score ?? '',
   reversal_probability: props.deskBrief.market_stance?.reversal_probability ?? '',
   market_stress_composite: props.deskBrief.market_stance?.market_stress_composite ?? '',
+  macro_stress: props.deskBrief.market_stance?.macro_stress ?? '',
+  flow_internal_stress: props.deskBrief.market_stance?.flow_internal_stress ?? '',
 });
 
 const submit = () => {
@@ -191,6 +193,14 @@ const submit = () => {
         <div>
           <label class="block text-xs font-medium text-gray-300 mb-1">Market Stress Composite (0-100)</label>
           <input type="number" min="0" max="100" step="0.1" v-model="form.market_stress_composite" class="w-full bg-[#0F0F0F] border border-gray-800 rounded-lg px-3 py-2 text-white placeholder-gray-500 focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-colors" placeholder="Auto" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-300 mb-1">Macro Stress (0-100)</label>
+          <input type="number" min="0" max="100" step="0.1" v-model="form.macro_stress" class="w-full bg-[#0F0F0F] border border-gray-800 rounded-lg px-3 py-2 text-white placeholder-gray-500 focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-colors" placeholder="Auto" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-300 mb-1">Flow &amp; Internal Stress (0-100)</label>
+          <input type="number" min="0" max="100" step="0.1" v-model="form.flow_internal_stress" class="w-full bg-[#0F0F0F] border border-gray-800 rounded-lg px-3 py-2 text-white placeholder-gray-500 focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-colors" placeholder="Auto" />
         </div>
       </div>
     </div>
