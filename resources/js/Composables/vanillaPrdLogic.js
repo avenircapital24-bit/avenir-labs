@@ -1442,7 +1442,7 @@ function klasCardIssuer(ticker){
     const snap = monthlySnapshot('klas', d);
     if(snap && snap.issuers){
       const info = snap.issuers[ticker] || snap.issuers[ticker.toUpperCase()] || snap.issuers[ticker.trim()];
-      if(info && info.comp){
+      if(info && info.comp && Object.keys(info.comp).length > 0){
         const labelTotals = {};
         Object.entries(info.comp).forEach(([k, v]) => {
           const lbl = clsLabel(k);
@@ -1453,21 +1453,23 @@ function klasCardIssuer(ticker){
         });
 
         const sumVals = Object.values(labelTotals).reduce((a, b) => a + b, 0);
-        const tot = (info.total != null && !isNaN(info.total) && Number(info.total) >= sumVals)
-          ? Number(info.total)
-          : (sumVals || 1);
+        if (sumVals > 0) {
+          const tot = (info.total != null && !isNaN(info.total) && Number(info.total) >= sumVals)
+            ? Number(info.total)
+            : sumVals;
 
-        const labelPcts = {};
-        Object.entries(labelTotals).forEach(([lbl, valNum]) => {
-          let pct = tot > 0 ? (valNum / tot) * 100 : 0;
-          if (isNaN(pct)) pct = 0;
-          labelPcts[lbl] = pct;
-          allLabels.add(lbl);
-        });
+          const labelPcts = {};
+          Object.entries(labelTotals).forEach(([lbl, valNum]) => {
+            let pct = tot > 0 ? (valNum / tot) * 100 : 0;
+            if (isNaN(pct)) pct = 0;
+            labelPcts[lbl] = pct;
+            allLabels.add(lbl);
+          });
 
-        validDates.push(d);
-        dateCompMap[d] = labelPcts;
-        latestDate = snap.date || d;
+          validDates.push(d);
+          dateCompMap[d] = labelPcts;
+          latestDate = snap.date || d;
+        }
       }
     }
   });
@@ -1509,79 +1511,49 @@ function klasCardIssuer(ticker){
 
 // Per-issuer domestic/foreign card (Line Chart / Tren Historis)
 function tipeCardIssuer(ticker){
-  const tipeDates = monthlyDates('tipe');
-  const klasDates = monthlyDates('klas');
-  const allDates = [...new Set([...tipeDates, ...klasDates])].sort();
+  const dates = monthlyDates('tipe');
+  if(!dates || !dates.length) return '';
 
-  if(!allDates || !allDates.length) return '';
-
+  const sortedDates = dates.slice().sort();
   const pointsDom = [];
   const pointsFor = [];
   const validDates = [];
   let latestDate = '';
 
-  allDates.forEach(d => {
-    let dom = null, foreign = null, tot = null;
+  sortedDates.forEach(d => {
+    const snap = monthlySnapshot('tipe', d);
+    if(snap && snap.issuers){
+      const info = snap.issuers[ticker] || snap.issuers[ticker.toUpperCase()] || snap.issuers[ticker.trim()];
+      if(info){
+        const dom = info.domestic != null && !isNaN(info.domestic) ? Number(info.domestic) : (info.dom != null && !isNaN(info.dom) ? Number(info.dom) : (info.local != null && !isNaN(info.local) ? Number(info.local) : 0));
+        const foreign = info.foreign != null && !isNaN(info.foreign) ? Number(info.foreign) : (info.for != null && !isNaN(info.for) ? Number(info.for) : 0);
+        
+        if (dom > 0 || foreign > 0) {
+          const sumDF = dom + foreign;
+          const tot = (info.total != null && !isNaN(info.total) && Number(info.total) >= sumDF) ? Number(info.total) : sumDF;
+          
+          let domPct = (dom / tot) * 100;
+          let forPct = (foreign / tot) * 100;
 
-    // 1. Try 'tipe' snapshot first
-    const snapTipe = monthlySnapshot('tipe', d);
-    if (snapTipe && snapTipe.issuers) {
-      const info = snapTipe.issuers[ticker] || snapTipe.issuers[ticker.toUpperCase()] || snapTipe.issuers[ticker.trim()];
-      if (info) {
-        dom = info.domestic != null && !isNaN(info.domestic) ? Number(info.domestic) : (info.dom != null && !isNaN(info.dom) ? Number(info.dom) : (info.local != null && !isNaN(info.local) ? Number(info.local) : 0));
-        foreign = info.foreign != null && !isNaN(info.foreign) ? Number(info.foreign) : (info.for != null && !isNaN(info.for) ? Number(info.for) : 0);
-        tot = (info.total != null && !isNaN(info.total) && Number(info.total) > 0) ? Number(info.total) : ((dom + foreign) || 0);
-      }
-    }
+          if (isNaN(domPct)) domPct = 0;
+          if (isNaN(forPct)) forPct = 0;
 
-    // 2. Fallback to 'klas' snapshot if tipe is missing or 0
-    if (dom == null || (dom === 0 && foreign === 0)) {
-      const snapKlas = monthlySnapshot('klas', d);
-      if (snapKlas && snapKlas.issuers) {
-        const infoKlas = snapKlas.issuers[ticker] || snapKlas.issuers[ticker.toUpperCase()] || snapKlas.issuers[ticker.trim()];
-        if (infoKlas && infoKlas.comp) {
-          let dSum = 0, fSum = 0;
-          Object.entries(infoKlas.comp).forEach(([cat, val]) => {
-            const num = Number(val) || 0;
-            const catUpper = cat.toUpperCase();
-            if (catUpper.includes('FOREIGN') || catUpper.includes('ASING') || catUpper.startsWith('F ')) {
-              fSum += num;
-            } else {
-              dSum += num;
-            }
-          });
-          if (dSum > 0 || fSum > 0) {
-            dom = dSum;
-            foreign = fSum;
-            tot = Number(infoKlas.total) || (dSum + fSum);
+          const sumPct = domPct + forPct;
+          if (sumPct > 0) {
+            domPct = (domPct / sumPct) * 100;
+            forPct = (forPct / sumPct) * 100;
           }
+
+          pointsDom.push(domPct);
+          pointsFor.push(forPct);
+          validDates.push(d);
+          latestDate = snap.date || d;
         }
       }
     }
-
-    if (dom != null && foreign != null && (dom > 0 || foreign > 0)) {
-      const sumDF = dom + foreign;
-      const totalVal = (tot && tot >= sumDF) ? tot : sumDF;
-      let domPct = totalVal > 0 ? (dom / totalVal) * 100 : 0;
-      let forPct = totalVal > 0 ? (foreign / totalVal) * 100 : 0;
-
-      if (isNaN(domPct)) domPct = 0;
-      if (isNaN(forPct)) forPct = 0;
-
-      const sumPct = domPct + forPct;
-      if (sumPct > 0) {
-        domPct = (domPct / sumPct) * 100;
-        forPct = (forPct / sumPct) * 100;
-      }
-
-      pointsDom.push(domPct);
-      pointsFor.push(forPct);
-      validDates.push(d);
-      latestDate = d;
-    }
   });
 
-  if(!pointsDom.length) return '';
+  if(!validDates.length) return '';
 
   const xLabels = validDates.map(d => shortMonthLabel(d));
   const latestDom = pointsDom[pointsDom.length - 1] || 0;
