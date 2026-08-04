@@ -1010,7 +1010,7 @@ function getConfClass(label) {
     <!-- 10. ANALYST TAKEAWAY -->
     <div class="card span4">
       <div class="chd"><div class="t"><b>10.</b>ANALYST TAKEAWAY</div></div>
-      <div style="font-size:12px;line-height:1.6;color:var(--ink2);font-style:italic">
+      <div style="font-size:12px;line-height:1.6;color:var(--ink2);font-style:italic;text-align:justify;text-justify:inter-word;">
         {{ brief.analyst.quote }}
       </div>
       <div class="byline" style="margin-top:13px">
@@ -1152,7 +1152,7 @@ function getConfClass(label) {
 .vlab-verdict .meta .k{color:var(--muted)}.vlab-verdict .meta .v{color:var(--ink);font-weight:600}
 .hero-head .eye{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:600}
 .hero-head h2{font-size:22px;font-weight:700;color:var(--ink);margin-top:9px;line-height:1.28;letter-spacing:-.01em;max-width:560px}
-.hero-head p{font-size:13px;color:var(--ink2);line-height:1.6;margin-top:12px;max-width:580px}
+.hero-head p{font-size:13px;color:var(--ink2);line-height:1.6;margin-top:12px;max-width:580px;text-align:justify;text-justify:inter-word;}
 .hero-head .chips{display:flex;gap:7px;margin-top:14px;flex-wrap:wrap}
 .kchip{font-size:10.5px;font-weight:600;color:var(--ink2);background:#1B1B1B;border:1px solid var(--line2);padding:5px 10px;border-radius:5px}
 .hero-stats{display:flex;flex-direction:column;gap:11px;border-left:1px solid var(--line);padding-left:24px}

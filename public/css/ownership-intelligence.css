@@ -175,7 +175,7 @@ body{margin:0;
 .cards{display:grid;gap:11px}
 .readCard{border:1px solid var(--line);background:#0b1210;border-radius:13px;padding:14px}
 .readCard h4{margin:0 0 6px;font-size:14px;font-weight:700}
-.readCard p{margin:0;color:var(--text2);font-size:13px;line-height:1.5}
+.readCard p{margin:0;color:var(--text2);font-size:13px;line-height:1.5;text-align:justify;text-justify:inter-word;}
 .readCard.intel{border-color:rgba(123,92,255,.35);
   background:linear-gradient(180deg,rgba(123,92,255,.07),transparent)}
 .readCard.affil,.readCard.gov{border-color:rgba(246,194,71,.4);
@@ -267,8 +267,8 @@ body{margin:0;
 .ct-government{background:rgba(246,194,71,.16);color:#f6c247;border:1px solid rgba(246,194,71,.5)}
 .ct-manual{background:rgba(58,160,255,.14);color:#6bb6ff;border:1px solid rgba(58,160,255,.45)}
 .ctrlName{font-size:17px;font-weight:800;line-height:1.2}
-.ctrlMeta{color:var(--muted);font-size:12.5px;margin-top:3px;line-height:1.5}
-.ctrlMeta p{margin-bottom:6px;line-height:1.5}
+.ctrlMeta{color:var(--muted);font-size:12.5px;margin-top:3px;line-height:1.5;text-align:justify;text-justify:inter-word;}
+.ctrlMeta p{margin-bottom:6px;line-height:1.5;text-align:justify;text-justify:inter-word;}
 .ctrlMeta p:last-child{margin-bottom:0}
 .ctrlMeta ul,.ctrlMeta ol{margin-left:18px;margin-bottom:6px}
 .ctrlMeta strong,.ctrlMeta b{color:var(--text);font-weight:700}
