@@ -68,22 +68,6 @@ const isUp = computed(() => {
   return periodChangeAbs.value >= 0;
 });
 
-const yMinMax = computed(() => {
-  if (!chartDataRaw.value || chartDataRaw.value.length === 0) return { min: undefined, max: undefined };
-  const values = chartDataRaw.value.map(item => parseFloat(item.value)).filter(v => !isNaN(v));
-  if (values.length === 0) return { min: undefined, max: undefined };
-  
-  const minVal = Math.min(...values);
-  const maxVal = Math.max(...values);
-  const diff = maxVal - minVal;
-  const padding = diff > 0 ? diff * 0.05 : 10;
-  
-  return {
-    min: Math.floor(minVal - padding),
-    max: Math.ceil(maxVal + padding)
-  };
-});
-
 const hoveredData = ref(null);
 
 const displayData = computed(() => hoveredData.value || latestData.value);
@@ -181,13 +165,12 @@ const chartOptions = computed(() => ({
     }
   ],
   yaxis: {
-    min: yMinMax.value.min,
-    max: yMinMax.value.max,
+    decimalsInFloat: 0,
     forceNiceScale: true,
     labels: {
       align: 'left',
       offsetX: -15,
-      formatter: (value) => value !== null && value !== undefined ? Math.round(value).toLocaleString('id-ID') : '',
+      formatter: (value) => value !== null && value !== undefined ? Math.round(value).toLocaleString('en-US') : '',
       style: { colors: '#9ca3af' },
     }
   },
