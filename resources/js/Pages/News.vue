@@ -259,7 +259,7 @@ const trendingTickers = computed(() => {
                 </div>
                 <div class="flex items-center gap-4 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
                     <div class="flex items-center gap-1.5">
-                        Data Powered By <span class="text-white text-sm font-serif italic normal-case font-medium">Sectors.app</span>
+                        Data Powered By <span class="text-white text-sm font-serif italic normal-case font-medium">Avenir EOD Database</span>
                     </div>
                 </div>
             </div>

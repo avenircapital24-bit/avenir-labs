@@ -63,6 +63,10 @@ Route::get('/desk-brief/ownership-intelligence/data', [\App\Http\Controllers\Adm
 // Market Tickers API for News Marquee
 Route::get('/api/market-tickers', [\App\Http\Controllers\EmitenHubController::class, 'tickers'])->name('emiten.tickers');
 
+// Public Ringkasan Saham & RRG 130-Day API
+Route::get('/api/ringkasan-saham', [\App\Http\Controllers\Api\StockHistoricalController::class, 'index'])->name('api.ringkasan-saham.index');
+Route::get('/api/ringkasan-saham/rrg', [\App\Http\Controllers\Api\StockHistoricalController::class, 'rrg'])->name('api.ringkasan-saham.rrg');
+
 // Master Stock API — emiten list dengan sektor, sub-industry, logo (publik, no auth)
 Route::get('/api/master-stocks', [\App\Http\Controllers\Admin\MasterStockController::class, 'apiList'])->name('master-stock.api-list');
 

@@ -72,51 +72,45 @@ class EmitenHubController extends Controller
     
     public function tickers()
     {
-        $tickers = \Illuminate\Support\Facades\Cache::remember('market_tickers', 300, function () {
-            // Include top 10 tickers
-            $symbols = ['BBCA.JK', 'BBRI.JK', 'BMRI.JK', 'AMMN.JK', 'BREN.JK', 'TLKM.JK', 'ASII.JK', 'UNTR.JK', 'TPIA.JK', 'INDF.JK'];
+        $tickers = \Illuminate\Support\Facades\Cache::remember('market_tickers_db', 300, function () {
+            $symbols = ['BBCA', 'BBRI', 'BMRI', 'AMMN', 'BREN', 'TLKM', 'ASII', 'UNTR', 'TPIA', 'INDF'];
             $results = [];
-            $apiKey = config('services.sectors.key');
-            
-            // Get data from 7 days ago to ensure we have at least 2 trading days
-            $start = now()->subDays(7)->format('Y-m-d');
-            
-            foreach ($symbols as $symbol) {
-                try {
-                    $response = \Illuminate\Support\Facades\Http::withHeaders(['Authorization' => $apiKey])
-                        ->withoutVerifying() // Prevent SSL certificate issues on some live servers
-                        ->timeout(5)
-                        ->get("https://api.sectors.app/v2/daily/{$symbol}/?start={$start}");
 
-                    if ($response->successful()) {
-                        $data = $response->json();
-                        if (is_array($data) && count($data) >= 2) {
-                            $latest = $data[count($data) - 1];
-                            $previous = $data[count($data) - 2];
-                            
-                            $price = $latest['close'];
-                            $prevPrice = $previous['close'];
-                            
-                            $changePercent = 0;
-                            if ($prevPrice > 0) {
-                                $changePercent = (($price - $prevPrice) / $prevPrice) * 100;
-                            }
-                            
-                            $results[] = [
-                                'symbol' => str_replace('.JK', '', $symbol),
-                                'price' => number_format($price, 0, ',', '.'),
-                                'change' => ($changePercent > 0 ? '+' : '') . number_format($changePercent, 2) . '%',
-                                'isUp' => $changePercent >= 0,
-                                'category' => 'stock'
-                            ];
-                        }
+            foreach ($symbols as $symbol) {
+                $rows = \Illuminate\Support\Facades\DB::table('stock_prices')
+                    ->where('kode', $symbol)
+                    ->orderBy('date', 'desc')
+                    ->take(2)
+                    ->get();
+
+                if ($rows->count() >= 2) {
+                    $price = (float) $rows[0]->close;
+                    $prevPrice = (float) $rows[1]->close;
+
+                    $changePercent = 0;
+                    if ($prevPrice > 0) {
+                        $changePercent = (($price - $prevPrice) / $prevPrice) * 100;
                     }
-                } catch (\Exception $e) {
-                    \Illuminate\Support\Facades\Log::error("Failed to fetch ticker {$symbol}: " . $e->getMessage());
-                    // Lanjut ke symbol berikutnya tanpa crash
+
+                    $results[] = [
+                        'symbol' => $symbol,
+                        'price' => number_format($price, 0, ',', '.'),
+                        'change' => ($changePercent > 0 ? '+' : '') . number_format($changePercent, 2) . '%',
+                        'isUp' => $changePercent >= 0,
+                        'category' => 'stock'
+                    ];
+                } elseif ($rows->count() === 1) {
+                    $price = (float) $rows[0]->close;
+                    $results[] = [
+                        'symbol' => $symbol,
+                        'price' => number_format($price, 0, ',', '.'),
+                        'change' => '0.00%',
+                        'isUp' => true,
+                        'category' => 'stock'
+                    ];
                 }
             }
-            
+
             return $results;
         });
 
