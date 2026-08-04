@@ -6,7 +6,7 @@ const props = defineProps({
   history: { type: Array, required: true },
 });
 
-const timeframes = ['1M', '3M', '6M', 'YTD', '1Y', 'All'];
+const timeframes = ['1M', '3M', '6M', 'YTD', '1Y', '3Y', '5Y', 'All'];
 const activeTimeframe = ref('1Y');
 
 // Helper to get cutoff date based on timeframe
@@ -22,6 +22,8 @@ const getCutoffDate = (tf) => {
   else if (tf === '6M') cutoff.setDate(cutoff.getDate() - 180);
   else if (tf === 'YTD') { cutoff.setFullYear(lastDate.getFullYear(), 0, 1); cutoff.setHours(0, 0, 0, 0); }
   else if (tf === '1Y') cutoff.setDate(cutoff.getDate() - 365);
+  else if (tf === '3Y') cutoff.setDate(cutoff.getDate() - (365 * 3));
+  else if (tf === '5Y') cutoff.setDate(cutoff.getDate() - (365 * 5));
   return cutoff;
 };
 
@@ -97,6 +99,8 @@ const periodLabel = computed(() => {
     '6M': '6 Bulan Terakhir',
     'YTD': 'Tahun Ini (YTD)',
     '1Y': '1 Tahun Terakhir',
+    '3Y': '3 Tahun Terakhir',
+    '5Y': '5 Tahun Terakhir',
     'All': 'Keseluruhan',
   };
   return map[activeTimeframe.value] || activeTimeframe.value;
@@ -164,7 +168,7 @@ const chartOptions = computed(() => ({
     labels: {
       align: 'left',
       offsetX: -15,
-      formatter: (value) => value.toLocaleString('id-ID', { maximumFractionDigits: 0 }),
+      formatter: (value) => value !== null && value !== undefined ? Math.round(value).toLocaleString('id-ID') : '',
       style: { colors: '#9ca3af' },
     }
   },
@@ -178,7 +182,7 @@ const chartOptions = computed(() => ({
   tooltip: {
     theme: 'dark',
     x: { format: 'dd MMM yyyy' },
-    y: { formatter: (val) => val.toFixed(2) }
+    y: { formatter: (val) => val !== null && val !== undefined ? parseFloat(val).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '' }
   }
 }));
 </script>
