@@ -1285,31 +1285,219 @@ function komposisiCardIssuer(ticker){
     <div class="segLabel">${diff.datePrev} → ${diff.dateNow} · ${rows.length} posisi berubah${sorted.length>5?' · scroll untuk lihat semua':''}</div>
     <div class="${scrollCls.trim()}">${list}</div></div>`;
 }
-// Per-issuer holder-type classification card
-function klasCardIssuer(ticker){
-  const snap=monthlySnapshot('klas', detKlasDate==='latest'?null:detKlasDate); if(!snap || !snap.issuers) return '';
-  const d=snap.issuers[ticker]; if(!d||!d.comp) return '';
-  const dsel=monthDropdown2('detKlas', monthlyDates('klas'), detKlasDate, snap.date);
-  const total=d.total||Object.values(d.comp).reduce((a,v)=>a+v,0)||1;
-  const items=Object.entries(d.comp).map(([k,v])=>({k,v,pct:v/total*100})).sort((a,b)=>b.v-a.v);
-  if(!items.length) return '';
-  const bar=items.slice(0,10).map((it,i)=>`<span style="width:${it.pct.toFixed(2)}%;background:${CLS_COLORS[i%CLS_COLORS.length]}" title="${clsLabel(it.k)}: ${it.pct.toFixed(2)}%"></span>`).join('');
-  const leg=items.slice(0,6).map((it,i)=>`<span class="li"><span class="sw" style="background:${CLS_COLORS[i%CLS_COLORS.length]}"></span>${clsLabel(it.k)} ${it.pct.toFixed(1)}%</span>`).join('');
-  return `<div class="readCard"><div class="cardHeadRow"><h4>Klasifikasi pemegang saham (bulanan)</h4>${dsel}</div>
-    <div class="segLabel">Snapshot per ${snap.date||'—'} · komposisi per jenis pemegang</div>
-    <div class="mbar" style="height:12px;margin-top:4px">${bar}</div><div class="blegend" style="margin-top:8px">${leg}</div></div>`;
+function shortMonthLabel(s) {
+  if (!s) return '—';
+  const m = String(s).match(/^(\d{4})-(\d{2})/);
+  if (!m) return s;
+  const yr = m[1].slice(2);
+  const monIdx = parseInt(m[2], 10) - 1;
+  const mons = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  return `${mons[monIdx] || m[2]} '${yr}`;
 }
-// Per-issuer domestic/foreign card
+
+function renderLineChartSVG(series, xLabels, options = {}) {
+  const W = options.width || 360;
+  const H = options.height || 135;
+  const padL = options.padL || 36;
+  const padR = options.padR || 16;
+  const padT = options.padT || 16;
+  const padB = options.padB || 26;
+  const innerW = W - padL - padR;
+  const innerH = H - padT - padB;
+
+  let allVals = [];
+  series.forEach(s => s.data.forEach(v => { if (v != null && !isNaN(v)) allVals.push(v); }));
+  if (!allVals.length) return '';
+
+  let minY = options.minY != null ? options.minY : Math.max(0, Math.floor(Math.min(...allVals) - 5));
+  let maxY = options.maxY != null ? options.maxY : Math.min(100, Math.ceil(Math.max(...allVals) + 5));
+  if (minY >= maxY) { minY = 0; maxY = 100; }
+  const yRange = (maxY - minY) || 1;
+
+  const nPoints = xLabels.length;
+  const getX = (idx) => {
+    if (nPoints <= 1) return padL + innerW / 2;
+    return padL + (idx / (nPoints - 1)) * innerW;
+  };
+  const getY = (val) => {
+    return padT + innerH - ((val - minY) / yRange) * innerH;
+  };
+
+  // Y-axis Grid Lines (3 Ticks)
+  const gridLines = [];
+  const ticks = [minY, (minY + maxY) / 2, maxY];
+  ticks.forEach(val => {
+    const yPos = getY(val);
+    gridLines.push(`<line x1="${padL}" y1="${yPos.toFixed(1)}" x2="${W - padR}" y2="${yPos.toFixed(1)}" stroke="rgba(255,255,255,0.06)" stroke-dasharray="3,3"/>`);
+    gridLines.push(`<text x="${padL - 6}" y="${(yPos + 3.5).toFixed(1)}" text-anchor="end" fill="rgba(255,255,255,0.4)" font-size="9">${val.toFixed(0)}%</text>`);
+  });
+
+  // X-axis Labels
+  const xLabelElements = xLabels.map((lbl, idx) => {
+    const xPos = getX(idx);
+    return `<text x="${xPos.toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="rgba(255,255,255,0.5)" font-size="9.5">${lbl}</text>`;
+  });
+
+  // Series Lines & Dots
+  const seriesElements = series.map((s, sIdx) => {
+    if (!s.data || !s.data.length) return '';
+    
+    const points = [];
+    s.data.forEach((v, i) => {
+      if (v != null && !isNaN(v)) {
+        points.push({ x: getX(i), y: getY(v), val: v, lbl: xLabels[i] || '' });
+      }
+    });
+
+    if (!points.length) return '';
+
+    let pathD = '';
+    if (points.length === 1) {
+      const y = points[0].y;
+      pathD = `M ${padL},${y.toFixed(1)} L ${W - padR},${y.toFixed(1)}`;
+    } else {
+      pathD = `M ${points[0].x.toFixed(1)},${points[0].y.toFixed(1)}`;
+      for (let i = 1; i < points.length; i++) {
+        const prev = points[i - 1];
+        const curr = points[i];
+        const cx1 = prev.x + (curr.x - prev.x) / 2;
+        const cy1 = prev.y;
+        const cx2 = prev.x + (curr.x - prev.x) / 2;
+        const cy2 = curr.y;
+        pathD += ` C ${cx1.toFixed(1)},${cy1.toFixed(1)} ${cx2.toFixed(1)},${cy2.toFixed(1)} ${curr.x.toFixed(1)},${curr.y.toFixed(1)}`;
+      }
+    }
+
+    const color = s.color || CLS_COLORS[sIdx % CLS_COLORS.length];
+    const dots = points.map(p => 
+      `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.5" fill="${color}" stroke="#121614" stroke-width="1.5"><title>${s.name || ''} (${p.lbl}): ${p.val.toFixed(2)}%</title></circle>`
+    ).join('');
+
+    return `<path d="${pathD}" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>${dots}`;
+  });
+
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;overflow:visible">
+    ${gridLines.join('')}
+    ${xLabelElements.join('')}
+    ${seriesElements.join('')}
+  </svg>`;
+}
+
+// Per-issuer holder-type classification card (Line Chart)
+function klasCardIssuer(ticker){
+  const dates = monthlyDates('klas');
+  if(!dates || !dates.length) return '';
+
+  const sortedDates = dates.slice().sort();
+  const xLabels = [];
+  const catDataMap = {};
+  const latestComp = {};
+  let latestDate = '';
+
+  sortedDates.forEach(d => {
+    const snap = monthlySnapshot('klas', d);
+    if(snap && snap.issuers && snap.issuers[ticker] && snap.issuers[ticker].comp){
+      const info = snap.issuers[ticker];
+      const tot = info.total || Object.values(info.comp).reduce((a,v)=>a+v,0) || 1;
+      xLabels.push(shortMonthLabel(d));
+      latestDate = snap.date || d;
+
+      Object.entries(info.comp).forEach(([k, v]) => {
+        const lbl = clsLabel(k);
+        const pct = (v / tot) * 100;
+        if(!catDataMap[lbl]) catDataMap[lbl] = [];
+        catDataMap[lbl].push(pct);
+        latestComp[lbl] = pct;
+      });
+    }
+  });
+
+  if(!xLabels.length) return '';
+
+  const topCats = Object.keys(catDataMap)
+    .sort((a, b) => (latestComp[b] || 0) - (latestComp[a] || 0))
+    .slice(0, 5);
+
+  if(!topCats.length) return '';
+
+  const series = topCats.map((cat, idx) => ({
+    name: cat,
+    data: catDataMap[cat],
+    color: CLS_COLORS[idx % CLS_COLORS.length]
+  }));
+
+  const maxVal = Math.max(...topCats.map(c => latestComp[c] || 0));
+  const svgChart = renderLineChartSVG(series, xLabels, { minY: 0, maxY: Math.min(100, Math.ceil(maxVal + 10)) });
+
+  const legend = topCats.map((cat, idx) => {
+    const pct = latestComp[cat] || 0;
+    return `<span class="li"><span class="sw" style="background:${CLS_COLORS[idx % CLS_COLORS.length]}"></span>${cat} <b>${pct.toFixed(1)}%</b></span>`;
+  }).join('');
+
+  return `<div class="readCard" style="border-color:rgba(58,160,255,.28)">
+    <div class="cardHeadRow">
+      <h4>Klasifikasi pemegang saham (grafik line)</h4>
+      <span class="muted small">Snapshot ${latestDate || '—'}</span>
+    </div>
+    <div class="segLabel">Tren historis per jenis pemegang scripless ${ticker} (${xLabels.length} bulan)</div>
+    <div style="margin-top:10px;margin-bottom:8px">${svgChart}</div>
+    <div class="blegend" style="margin-top:6px;display:flex;gap:12px;flex-wrap:wrap">${legend}</div>
+  </div>`;
+}
+
+// Per-issuer domestic/foreign card (Line Chart)
 function tipeCardIssuer(ticker){
-  const snap=monthlySnapshot('tipe', detTipeDate==='latest'?null:detTipeDate); if(!snap || !snap.issuers) return '';
-  const d=snap.issuers[ticker]; if(!d) return '';
-  const dsel=monthDropdown2('detTipe', monthlyDates('tipe'), detTipeDate, snap.date);
-  const tot=d.total||(d.domestic+d.foreign)||1;
-  const domPct=d.domestic/tot*100, forPct=d.foreign/tot*100;
-  return `<div class="readCard"><div class="cardHeadRow"><h4>Domestik vs Asing (bulanan)</h4>${dsel}</div>
-    <div class="segLabel">Snapshot per ${snap.date||'—'}</div>
-    <div class="mbar" style="height:12px;margin-top:4px"><span style="width:${domPct.toFixed(2)}%;background:var(--green)"></span><span style="width:${forPct.toFixed(2)}%;background:#ff5c67"></span></div>
-    <div class="blegend" style="margin-top:8px"><span class="li"><span class="sw" style="background:var(--green)"></span>Domestik ${domPct.toFixed(2)}%</span><span class="li"><span class="sw" style="background:#ff5c67"></span>Asing ${forPct.toFixed(2)}%</span></div></div>`;
+  const dates = monthlyDates('tipe');
+  if(!dates || !dates.length) return '';
+
+  const sortedDates = dates.slice().sort();
+  const pointsDom = [];
+  const pointsFor = [];
+  const xLabels = [];
+  let latestDate = '';
+
+  sortedDates.forEach(d => {
+    const snap = monthlySnapshot('tipe', d);
+    if(snap && snap.issuers && snap.issuers[ticker]){
+      const info = snap.issuers[ticker];
+      const tot = info.total || (info.domestic + info.foreign) || 1;
+      const domPct = (info.domestic / tot) * 100;
+      const forPct = (info.foreign / tot) * 100;
+      pointsDom.push(domPct);
+      pointsFor.push(forPct);
+      xLabels.push(shortMonthLabel(d));
+      latestDate = snap.date || d;
+    }
+  });
+
+  if(!pointsDom.length) return '';
+
+  const latestDom = pointsDom[pointsDom.length - 1];
+  const latestFor = pointsFor[pointsFor.length - 1];
+  const prevDom = pointsDom.length > 1 ? pointsDom[pointsDom.length - 2] : null;
+  const domDiff = prevDom != null ? (latestDom - prevDom) : 0;
+
+  const svgChart = renderLineChartSVG([
+    { name: 'Domestik', data: pointsDom, color: 'var(--green)' },
+    { name: 'Asing', data: pointsFor, color: '#ff5c67' }
+  ], xLabels, { minY: 0, maxY: 100 });
+
+  const diffTag = prevDom != null 
+    ? `<span style="font-size:11px;color:${domDiff >= 0 ? 'var(--green)' : '#ff5c67'};margin-left:6px">${domDiff >= 0 ? '▲ +' : '▼ '}${domDiff.toFixed(2)} ppt MoM</span>` 
+    : '';
+
+  return `<div class="readCard" style="border-color:rgba(53,208,111,.28)">
+    <div class="cardHeadRow">
+      <h4>Domestik vs Asing (grafik line)</h4>
+      <span class="muted small">Snapshot ${latestDate || '—'}</span>
+    </div>
+    <div class="segLabel">Tren historis kepemilikan scripless ${ticker} (${xLabels.length} bulan)${diffTag}</div>
+    <div style="margin-top:10px;margin-bottom:8px">${svgChart}</div>
+    <div class="blegend" style="margin-top:6px;display:flex;gap:14px;flex-wrap:wrap">
+      <span class="li"><span class="sw" style="background:var(--green)"></span>Domestik <b>${latestDom.toFixed(2)}%</b></span>
+      <span class="li"><span class="sw" style="background:#ff5c67"></span>Asing <b>${latestFor.toFixed(2)}%</b></span>
+    </div>
+  </div>`;
 }
 // dropdown for single-month cards (klas/tipe)
 function monthDropdown2(tag, dates, selected, curDate){
