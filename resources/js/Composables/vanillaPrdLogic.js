@@ -1551,6 +1551,21 @@ function closeDatePickerModal() {
   if (overlay) overlay.remove();
 }
 
+function parseDpDate(val) {
+  if (!val || val === 'all' || val === 'latest') return null;
+  const s = String(val).trim();
+  const mIso = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (mIso) return { yr: parseInt(mIso[1], 10), mon: parseInt(mIso[2], 10), day: parseInt(mIso[3], 10) };
+
+  const mKsei = s.match(/^(\d{1,2})[-\s]?([A-Za-z]{3})[A-Za-z]*[-\s]?(\d{4})$/);
+  if (mKsei) {
+    const mons = {'JAN':1,'FEB':2,'MAR':3,'APR':4,'MAY':5,'MEI':5,'JUN':6,'JUL':7,'AUG':8,'AGU':8,'SEP':9,'OCT':10,'OKT':10,'NOV':11,'DEC':12,'DES':12};
+    const mon = mons[mKsei[2].toUpperCase()] || 1;
+    return { yr: parseInt(mKsei[3], 10), mon: mon, day: parseInt(mKsei[1], 10) };
+  }
+  return null;
+}
+
 function renderDpModalContent(filterText = '') {
   const overlay = document.getElementById('dpOverlay');
   if (!overlay || !_dpConfig) return;
@@ -1565,21 +1580,11 @@ function renderDpModalContent(filterText = '') {
 
   const daysSet = new Set(), monsSet = new Set(), yrsSet = new Set();
   options.forEach(opt => {
-    const val = opt.val;
-    if (!val || val === 'all' || val === 'latest') return;
-    const mIso = String(val).match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    if (mIso) {
-      yrsSet.add(parseInt(mIso[1], 10));
-      monsSet.add(parseInt(mIso[2], 10));
-      daysSet.add(parseInt(mIso[3], 10));
-    } else {
-      const mKsei = String(val).match(/^(\d{1,2})[-\s]?([A-Z]{3})[A-Z]*[-\s]?(\d{4})$/i);
-      if (mKsei) {
-        daysSet.add(parseInt(mKsei[1], 10));
-        const mons = {'JAN':1,'FEB':2,'MAR':3,'APR':4,'MAY':5,'MEI':5,'JUN':6,'JUL':7,'AUG':8,'AGU':8,'SEP':9,'OCT':10,'OKT':10,'NOV':11,'DEC':12,'DES':12};
-        monsSet.add(mons[mKsei[2].toUpperCase()] || 1);
-        yrsSet.add(parseInt(mKsei[3], 10));
-      }
+    const parsed = parseDpDate(opt.val);
+    if (parsed) {
+      daysSet.add(parsed.day);
+      monsSet.add(parsed.mon);
+      yrsSet.add(parsed.yr);
     }
   });
 
@@ -1587,16 +1592,26 @@ function renderDpModalContent(filterText = '') {
   const monsArr = Array.from(monsSet).sort((a,b)=>a-b);
   const yrsArr = Array.from(yrsSet).sort((a,b)=>b-a);
 
-  const daysList = daysArr.length ? daysArr : Array.from({length: 31}, (_, i) => i + 1);
-  const monsList = monsArr.length ? monsArr : Array.from({length: 12}, (_, i) => i + 1);
+  const daysList = daysArr.length ? daysArr : [1, 2, 3];
+  const monsList = monsArr.length ? monsArr : [1, 2, 3];
   const yrsList = yrsArr.length ? yrsArr : [2026, 2025, 2024];
 
-  let activeDay = 1, activeMon = 8, activeYr = 2026;
-  const mSelIso = String(_dpSelected).match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (mSelIso) {
-    activeYr = parseInt(mSelIso[1], 10);
-    activeMon = parseInt(mSelIso[2], 10);
-    activeDay = parseInt(mSelIso[3], 10);
+  let activeDay = 1, activeMon = 1, activeYr = 2026;
+  const parsedSel = parseDpDate(_dpSelected);
+  if (parsedSel) {
+    activeDay = parsedSel.day;
+    activeMon = parsedSel.mon;
+    activeYr = parsedSel.yr;
+  } else if (options.length > 0) {
+    for (let opt of options) {
+      const p = parseDpDate(opt.val);
+      if (p) {
+        activeDay = p.day;
+        activeMon = p.mon;
+        activeYr = p.yr;
+        break;
+      }
+    }
   }
 
   const dayItems = daysList.map(d => 
@@ -1616,15 +1631,15 @@ function renderDpModalContent(filterText = '') {
     const safeVal = String(opt.val).replace(/'/g, "\\'");
     return `<div class="dpSnapItem ${isSel ? 'active' : ''}" onclick="selectDpValue('${safeVal}')">
       <span>${opt.label}</span>
-      ${isSel ? '<span style="color:#00c076;font-weight:bold">✓</span>' : ''}
+      ${isSel ? '<span style="color:#00c076;font-weight:bold;margin-left:8px">✓</span>' : ''}
     </div>`;
-  }).join('') || '<div class="muted small" style="padding:10px;text-align:center">Tidak ada tanggal cocok</div>';
+  }).join('') || '<div class="muted small" style="padding:12px;text-align:center">Tidak ada tanggal cocok</div>';
 
   overlay.innerHTML = `
     <div class="dpModal">
       <div class="dpHeader">
         <button class="dpBackBtn" onclick="closeDatePickerModal()">‹</button>
-        <div class="dpTitle">${_dpConfig.title || 'Start Date'}</div>
+        <div class="dpTitle">${_dpConfig.title || 'Pilih Tanggal Snapshot'}</div>
         <div style="width:24px"></div>
       </div>
 
@@ -1662,18 +1677,29 @@ function selectDpValue(val) {
 
 function selectDpPart(part, val) {
   if (!_dpConfig || !_dpConfig.options) return;
-  const match = _dpConfig.options.find(opt => {
-    const s = String(opt.val);
-    if (part === 'yr') return s.includes(String(val));
-    if (part === 'mon') {
-      const mons = ['JAN','FEB','MAR','APR','MAY','MEI','JUN','JUL','AUG','AGU','SEP','OCT','OKT','NOV','DEC','DES'];
-      return s.includes(`-${String(val).padStart(2,'0')}-`) || s.toUpperCase().includes(mons[val-1]);
+  const curParsed = parseDpDate(_dpSelected) || { yr: 2026, mon: 1, day: 1 };
+  let targetYr = part === 'yr' ? val : curParsed.yr;
+  let targetMon = part === 'mon' ? val : curParsed.mon;
+  let targetDay = part === 'day' ? val : curParsed.day;
+
+  let bestMatch = null;
+  let minDiff = Infinity;
+
+  _dpConfig.options.forEach(opt => {
+    const p = parseDpDate(opt.val);
+    if (!p) return;
+    let diff = 0;
+    diff += Math.abs(p.yr - targetYr) * 365;
+    diff += Math.abs(p.mon - targetMon) * 30;
+    diff += Math.abs(p.day - targetDay);
+    if (diff < minDiff) {
+      minDiff = diff;
+      bestMatch = opt.val;
     }
-    if (part === 'day') return s.endsWith(`-${String(val).padStart(2,'0')}`) || s.startsWith(String(val));
-    return false;
   });
-  if (match) {
-    _dpSelected = match.val;
+
+  if (bestMatch) {
+    _dpSelected = bestMatch;
   }
   const inputEl = document.getElementById('dpSearchInput');
   renderDpModalContent(inputEl ? inputEl.value : '');
