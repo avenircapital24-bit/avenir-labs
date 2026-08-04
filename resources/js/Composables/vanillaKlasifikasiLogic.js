@@ -137,11 +137,12 @@ export function createKlasifikasiModule(ctx) {
       color: CLS_COLORS[idx % CLS_COLORS.length]
     }));
 
-    const svgChart = ctx.renderLineChartSVG(series, xLabels, { minY: 0, maxY: 100 });
+    const chartId = 'klas_chart_' + Math.random().toString(36).substr(2, 9);
+    const svgChart = ctx.renderLineChartSVG(series, xLabels, { minY: 0, maxY: 100, chartId });
 
     const legend = topCats.map((cat, idx) => {
       const pct = latestComp[cat] || 0;
-      return `<span class="li"><span class="sw" style="background:${CLS_COLORS[idx % CLS_COLORS.length]}"></span>${cat} <b>${pct.toFixed(1)}%</b></span>`;
+      return `<span class="li" style="cursor:pointer;user-select:none;transition:all 0.2s ease" data-chart-legend="${chartId}" data-series-idx="${idx}" onclick="toggleChartSeries('${chartId}', ${idx})" onmouseenter="highlightChartSeries('${chartId}', ${idx}, true)" onmouseleave="highlightChartSeries('${chartId}', ${idx}, false)"><span class="sw" style="background:${CLS_COLORS[idx % CLS_COLORS.length]}"></span>${cat} <b>${pct.toFixed(1)}%</b></span>`;
     }).join('');
 
     return `<div class="readCard" style="border-color:rgba(58,160,255,.28)">

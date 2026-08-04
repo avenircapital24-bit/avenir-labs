@@ -1339,7 +1339,186 @@ function shortMonthLabel(s) {
   return `${mons[monIdx] || m[2]} '${yr}`;
 }
 
+if (typeof window !== 'undefined') {
+  window._chartDataStore = window._chartDataStore || {};
+
+  window.handleChartHover = function(e, chartId) {
+    const store = window._chartDataStore[chartId];
+    if (!store) return;
+    const container = document.getElementById(chartId);
+    if (!container) return;
+    const svg = container.querySelector('svg');
+    const tooltip = container.querySelector('.chart-tooltip');
+    const crosshair = container.querySelector('.chart-crosshair');
+    if (!svg || !tooltip) return;
+
+    const rect = svg.getBoundingClientRect();
+    const mouseX = e.clientX - rect.left;
+    const svgW = store.W;
+    const viewBoxX = (mouseX / rect.width) * svgW;
+
+    const { getX, xLabels, series, activeSeries, nPoints } = store;
+    let closestIdx = 0;
+    let minDist = Infinity;
+    for (let i = 0; i < nPoints; i++) {
+      const px = getX(i);
+      const dist = Math.abs(px - viewBoxX);
+      if (dist < minDist) {
+        minDist = dist;
+        closestIdx = i;
+      }
+    }
+
+    if (crosshair) {
+      const cx = getX(closestIdx);
+      crosshair.setAttribute('x1', cx.toFixed(1));
+      crosshair.setAttribute('x2', cx.toFixed(1));
+      crosshair.style.display = 'block';
+    }
+
+    const dots = container.querySelectorAll('.chart-dot');
+    dots.forEach(dot => {
+      const sIdx = parseInt(dot.getAttribute('data-sidx'), 10);
+      const pIdx = parseInt(dot.getAttribute('data-pidx'), 10);
+      if (pIdx === closestIdx && activeSeries[sIdx] !== false) {
+        dot.setAttribute('r', '5');
+        dot.setAttribute('stroke-width', '2');
+        dot.setAttribute('stroke', '#ffffff');
+        dot.style.filter = 'drop-shadow(0 0 6px ' + (dot.getAttribute('fill') || '#fff') + ')';
+        dot.style.opacity = '1';
+      } else {
+        dot.setAttribute('r', '2.5');
+        dot.setAttribute('stroke-width', '1');
+        dot.setAttribute('stroke', '#121614');
+        dot.style.filter = 'none';
+        dot.style.opacity = activeSeries[sIdx] !== false ? '1' : '0';
+      }
+    });
+
+    const dateLbl = xLabels[closestIdx] || '';
+    let html = `<div style="font-weight:700;margin-bottom:6px;border-bottom:1px solid rgba(255,255,255,0.12);padding-bottom:4px;color:#fff">${dateLbl}</div>`;
+    
+    series.forEach((s, sIdx) => {
+      if (activeSeries[sIdx] === false) return;
+      const val = s.data[closestIdx];
+      if (val == null || isNaN(val)) return;
+      
+      let diffStr = '';
+      if (closestIdx > 0 && s.data[closestIdx - 1] != null && !isNaN(s.data[closestIdx - 1])) {
+        const prevVal = s.data[closestIdx - 1];
+        const diff = val - prevVal;
+        const color = diff >= 0 ? 'var(--green, #35d06f)' : '#ff5c67';
+        diffStr = `<span style="font-size:10px;color:${color};margin-left:6px">${diff >= 0 ? '▲ +' : '▼ '}${diff.toFixed(2)} ppt</span>`;
+      }
+
+      html += `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:3px;font-size:11px">
+        <span style="display:flex;align-items:center;gap:6px">
+          <span style="width:8px;height:8px;border-radius:50%;background:${s.color};display:inline-block"></span>
+          <span style="color:rgba(255,255,255,0.9)">${s.name}</span>
+        </span>
+        <span style="color:#fff"><b>${val.toFixed(2)}%</b>${diffStr}</span>
+      </div>`;
+    });
+
+    tooltip.innerHTML = html;
+    tooltip.style.display = 'block';
+
+    const hoverX = (getX(closestIdx) / svgW) * rect.width;
+    const tooltipW = tooltip.offsetWidth || 150;
+    let leftPos = hoverX;
+    if (leftPos - tooltipW / 2 < 10) leftPos = tooltipW / 2 + 10;
+    if (leftPos + tooltipW / 2 > rect.width - 10) leftPos = rect.width - tooltipW / 2 - 10;
+    
+    tooltip.style.left = leftPos + 'px';
+    tooltip.style.top = '-10px';
+  };
+
+  window.handleChartLeave = function(chartId) {
+    const container = document.getElementById(chartId);
+    if (!container) return;
+    const tooltip = container.querySelector('.chart-tooltip');
+    const crosshair = container.querySelector('.chart-crosshair');
+    if (tooltip) tooltip.style.display = 'none';
+    if (crosshair) crosshair.style.display = 'none';
+
+    const store = window._chartDataStore[chartId];
+    const dots = container.querySelectorAll('.chart-dot');
+    dots.forEach(dot => {
+      const sIdx = parseInt(dot.getAttribute('data-sidx'), 10);
+      dot.setAttribute('r', '2.5');
+      dot.setAttribute('stroke-width', '1');
+      dot.setAttribute('stroke', '#121614');
+      dot.style.filter = 'none';
+      if (store && store.activeSeries[sIdx] === false) {
+        dot.style.opacity = '0';
+      } else {
+        dot.style.opacity = '1';
+      }
+    });
+  };
+
+  window.toggleChartSeries = function(chartId, sIdx) {
+    const store = window._chartDataStore[chartId];
+    if (!store) return;
+    store.activeSeries[sIdx] = !store.activeSeries[sIdx];
+    const isVisible = store.activeSeries[sIdx];
+
+    const container = document.getElementById(chartId);
+    if (!container) return;
+
+    const path = container.querySelector(`.chart-path-${sIdx}`);
+    if (path) {
+      path.style.opacity = isVisible ? '1' : '0.05';
+    }
+    const dots = container.querySelectorAll(`.chart-dot-s${sIdx}`);
+    dots.forEach(d => {
+      d.style.opacity = isVisible ? '1' : '0';
+    });
+
+    const card = container.closest('.readCard') || container.parentElement;
+    if (card) {
+      const legItem = card.querySelector(`[data-chart-legend="${chartId}"][data-series-idx="${sIdx}"]`);
+      if (legItem) {
+        if (isVisible) {
+          legItem.style.opacity = '1';
+          legItem.style.textDecoration = 'none';
+          legItem.style.filter = 'none';
+        } else {
+          legItem.style.opacity = '0.35';
+          legItem.style.textDecoration = 'line-through';
+          legItem.style.filter = 'grayscale(1)';
+        }
+      }
+    }
+  };
+
+  window.highlightChartSeries = function(chartId, sIdx, hover) {
+    const store = window._chartDataStore[chartId];
+    if (!store) return;
+    const container = document.getElementById(chartId);
+    if (!container) return;
+
+    store.series.forEach((s, idx) => {
+      const path = container.querySelector(`.chart-path-${idx}`);
+      if (!path) return;
+      if (hover) {
+        if (idx === sIdx) {
+          path.style.strokeWidth = '2.5';
+          path.style.opacity = '1';
+        } else {
+          path.style.opacity = '0.15';
+        }
+      } else {
+        const isVisible = store.activeSeries[idx] !== false;
+        path.style.strokeWidth = '1';
+        path.style.opacity = isVisible ? '1' : '0.05';
+      }
+    });
+  };
+}
+
 function renderLineChartSVG(series, xLabels, options = {}) {
+  const chartId = options.chartId || ('chart_' + Math.random().toString(36).substr(2, 9));
   const W = options.width || 360;
   const H = options.height || 135;
   const padL = options.padL || 36;
@@ -1367,6 +1546,15 @@ function renderLineChartSVG(series, xLabels, options = {}) {
     return padT + innerH - ((val - minY) / yRange) * innerH;
   };
 
+  if (typeof window !== 'undefined') {
+    window._chartDataStore[chartId] = {
+      W, H, padL, padR, padT, padB, innerW, innerH,
+      minY, maxY, yRange, nPoints, getX, getY,
+      xLabels, series,
+      activeSeries: series.map(() => true)
+    };
+  }
+
   // Y-axis Grid Lines (3 Ticks)
   const gridLines = [];
   const ticks = [minY, (minY + maxY) / 2, maxY];
@@ -1376,11 +1564,14 @@ function renderLineChartSVG(series, xLabels, options = {}) {
     gridLines.push(`<text x="${padL - 6}" y="${(yPos + 3).toFixed(1)}" text-anchor="end" fill="rgba(255,255,255,0.4)" font-size="7.5">${val.toFixed(0)}%</text>`);
   });
 
-  // X-axis Labels (smaller 7.5px font size for clean aesthetic)
+  // X-axis Labels
   const xLabelElements = xLabels.map((lbl, idx) => {
     const xPos = getX(idx);
     return `<text x="${xPos.toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="rgba(255,255,255,0.45)" font-size="7.5" font-weight="500">${lbl}</text>`;
   });
+
+  // Crosshair vertical line
+  const crosshairLine = `<line class="chart-crosshair" x1="0" y1="${padT}" x2="0" y2="${H - padB}" stroke="rgba(255,255,255,0.35)" stroke-dasharray="2,2" style="display:none;pointer-events:none"/>`;
 
   // Series Lines & Dots
   const seriesElements = series.map((s, sIdx) => {
@@ -1389,7 +1580,7 @@ function renderLineChartSVG(series, xLabels, options = {}) {
     const points = [];
     s.data.forEach((v, i) => {
       if (v != null && !isNaN(v)) {
-        points.push({ x: getX(i), y: getY(v), val: v, lbl: xLabels[i] || '' });
+        points.push({ x: getX(i), y: getY(v), val: v, lbl: xLabels[i] || '', i });
       }
     });
 
@@ -1414,17 +1605,21 @@ function renderLineChartSVG(series, xLabels, options = {}) {
 
     const color = s.color || CLS_COLORS[sIdx % CLS_COLORS.length];
     const dots = points.map(p => 
-      `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.5" fill="${color}" stroke="#121614" stroke-width="1"><title>${s.name || ''} (${p.lbl}): ${p.val.toFixed(2)}%</title></circle>`
+      `<circle class="chart-dot chart-dot-s${sIdx}" data-sidx="${sIdx}" data-pidx="${p.i}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.5" fill="${color}" stroke="#121614" stroke-width="1" style="transition:all 0.15s ease"><title>${s.name || ''} (${p.lbl}): ${p.val.toFixed(2)}%</title></circle>`
     ).join('');
 
-    return `<path d="${pathD}" fill="none" stroke="${color}" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>${dots}`;
+    return `<path class="chart-path-${sIdx}" d="${pathD}" fill="none" stroke="${color}" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" style="transition:opacity 0.2s ease, stroke-width 0.2s ease"/>${dots}`;
   });
 
-  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;overflow:visible">
-    ${gridLines.join('')}
-    ${xLabelElements.join('')}
-    ${seriesElements.join('')}
-  </svg>`;
+  return `<div id="${chartId}" class="chart-container" style="position:relative;cursor:crosshair" onmousemove="handleChartHover(event, '${chartId}')" onmouseleave="handleChartLeave('${chartId}')" data-chart-id="${chartId}">
+    <div class="chart-tooltip" style="position:absolute;display:none;pointer-events:none;z-index:25;background:rgba(18,24,20,0.95);border:1px solid rgba(255,255,255,0.18);backdrop-filter:blur(10px);border-radius:8px;padding:8px 12px;box-shadow:0 8px 24px rgba(0,0,0,0.6);transform:translate(-50%, -100%);transition:left 0.05s ease-out"></div>
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;overflow:visible">
+      ${gridLines.join('')}
+      ${xLabelElements.join('')}
+      ${crosshairLine}
+      ${seriesElements.join('')}
+    </svg>
+  </div>`;
 }
 
 // Per-issuer holder-type classification card (Line Chart / Tren Historis)
@@ -1491,11 +1686,12 @@ function klasCardIssuer(ticker){
     color: CLS_COLORS[idx % CLS_COLORS.length]
   }));
 
-  const svgChart = renderLineChartSVG(series, xLabels, { minY: 0, maxY: 100 });
+  const chartId = 'klas_chart_' + Math.random().toString(36).substr(2, 9);
+  const svgChart = renderLineChartSVG(series, xLabels, { minY: 0, maxY: 100, chartId });
 
   const legend = topCats.map((cat, idx) => {
     const pct = latestComp[cat] || 0;
-    return `<span class="li"><span class="sw" style="background:${CLS_COLORS[idx % CLS_COLORS.length]}"></span>${cat} <b>${pct.toFixed(1)}%</b></span>`;
+    return `<span class="li" style="cursor:pointer;user-select:none;transition:all 0.2s ease" data-chart-legend="${chartId}" data-series-idx="${idx}" onclick="toggleChartSeries('${chartId}', ${idx})" onmouseenter="highlightChartSeries('${chartId}', ${idx}, true)" onmouseleave="highlightChartSeries('${chartId}', ${idx}, false)"><span class="sw" style="background:${CLS_COLORS[idx % CLS_COLORS.length]}"></span>${cat} <b>${pct.toFixed(1)}%</b></span>`;
   }).join('');
 
   return `<div class="readCard" style="border-color:rgba(58,160,255,.28)">
@@ -1594,10 +1790,11 @@ function tipeCardIssuer(ticker){
   const prevDom = pointsDom.length > 1 ? pointsDom[pointsDom.length - 2] : null;
   const domDiff = prevDom != null ? (latestDom - prevDom) : 0;
 
+  const chartId = 'tipe_chart_' + Math.random().toString(36).substr(2, 9);
   const svgChart = renderLineChartSVG([
     { name: 'Domestik', data: pointsDom, color: 'var(--green)' },
     { name: 'Asing', data: pointsFor, color: '#ff5c67' }
-  ], xLabels, { minY: 0, maxY: 100 });
+  ], xLabels, { minY: 0, maxY: 100, chartId });
 
   const diffTag = prevDom != null 
     ? `<span style="font-size:11px;color:${domDiff >= 0 ? 'var(--green)' : '#ff5c67'};margin-left:6px">${domDiff >= 0 ? '▲ +' : '▼ '}${domDiff.toFixed(2)} ppt MoM</span>` 
@@ -1611,8 +1808,8 @@ function tipeCardIssuer(ticker){
     <div class="segLabel">Tren historis kepemilikan scripless ${ticker}${diffTag}</div>
     <div style="margin-top:10px;margin-bottom:8px">${svgChart}</div>
     <div class="blegend" style="margin-top:6px;display:flex;gap:14px;flex-wrap:wrap">
-      <span class="li"><span class="sw" style="background:var(--green)"></span>Domestik <b>${latestDom.toFixed(2)}%</b></span>
-      <span class="li"><span class="sw" style="background:#ff5c67"></span>Asing <b>${latestFor.toFixed(2)}%</b></span>
+      <span class="li" style="cursor:pointer;user-select:none;transition:all 0.2s ease" data-chart-legend="${chartId}" data-series-idx="0" onclick="toggleChartSeries('${chartId}', 0)" onmouseenter="highlightChartSeries('${chartId}', 0, true)" onmouseleave="highlightChartSeries('${chartId}', 0, false)"><span class="sw" style="background:var(--green)"></span>Domestik <b>${latestDom.toFixed(2)}%</b></span>
+      <span class="li" style="cursor:pointer;user-select:none;transition:all 0.2s ease" data-chart-legend="${chartId}" data-series-idx="1" onclick="toggleChartSeries('${chartId}', 1)" onmouseenter="highlightChartSeries('${chartId}', 1, true)" onmouseleave="highlightChartSeries('${chartId}', 1, false)"><span class="sw" style="background:#ff5c67"></span>Asing <b>${latestFor.toFixed(2)}%</b></span>
     </div>
   </div>`;
 }

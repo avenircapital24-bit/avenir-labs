@@ -153,10 +153,11 @@ export function createTipeModule(ctx) {
     const prevDom = pointsDom.length > 1 ? pointsDom[pointsDom.length - 2] : null;
     const domDiff = prevDom != null ? (latestDom - prevDom) : 0;
 
+    const chartId = 'tipe_chart_' + Math.random().toString(36).substr(2, 9);
     const svgChart = ctx.renderLineChartSVG([
       { name: 'Domestik', data: pointsDom, color: 'var(--green)' },
       { name: 'Asing', data: pointsFor, color: '#ff5c67' }
-    ], xLabels, { minY: 0, maxY: 100 });
+    ], xLabels, { minY: 0, maxY: 100, chartId });
 
     const diffTag = prevDom != null 
       ? `<span style="font-size:11px;color:${domDiff >= 0 ? 'var(--green)' : '#ff5c67'};margin-left:6px">${domDiff >= 0 ? '▲ +' : '▼ '}${domDiff.toFixed(2)} ppt MoM</span>` 
@@ -170,8 +171,8 @@ export function createTipeModule(ctx) {
       <div class="segLabel">Tren historis kepemilikan scripless ${ticker}${diffTag}</div>
       <div style="margin-top:10px;margin-bottom:8px">${svgChart}</div>
       <div class="blegend" style="margin-top:6px;display:flex;gap:14px;flex-wrap:wrap">
-        <span class="li"><span class="sw" style="background:var(--green)"></span>Domestik <b>${latestDom.toFixed(2)}%</b></span>
-        <span class="li"><span class="sw" style="background:#ff5c67"></span>Asing <b>${latestFor.toFixed(2)}%</b></span>
+        <span class="li" style="cursor:pointer;user-select:none;transition:all 0.2s ease" data-chart-legend="${chartId}" data-series-idx="0" onclick="toggleChartSeries('${chartId}', 0)" onmouseenter="highlightChartSeries('${chartId}', 0, true)" onmouseleave="highlightChartSeries('${chartId}', 0, false)"><span class="sw" style="background:var(--green)"></span>Domestik <b>${latestDom.toFixed(2)}%</b></span>
+        <span class="li" style="cursor:pointer;user-select:none;transition:all 0.2s ease" data-chart-legend="${chartId}" data-series-idx="1" onclick="toggleChartSeries('${chartId}', 1)" onmouseenter="highlightChartSeries('${chartId}', 1, true)" onmouseleave="highlightChartSeries('${chartId}', 1, false)"><span class="sw" style="background:#ff5c67"></span>Asing <b>${latestFor.toFixed(2)}%</b></span>
       </div>
     </div>`;
   }
