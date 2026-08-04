@@ -1329,13 +1329,13 @@ function renderLineChartSVG(series, xLabels, options = {}) {
   ticks.forEach(val => {
     const yPos = getY(val);
     gridLines.push(`<line x1="${padL}" y1="${yPos.toFixed(1)}" x2="${W - padR}" y2="${yPos.toFixed(1)}" stroke="rgba(255,255,255,0.06)" stroke-dasharray="3,3"/>`);
-    gridLines.push(`<text x="${padL - 6}" y="${(yPos + 3.5).toFixed(1)}" text-anchor="end" fill="rgba(255,255,255,0.4)" font-size="9">${val.toFixed(0)}%</text>`);
+    gridLines.push(`<text x="${padL - 6}" y="${(yPos + 3).toFixed(1)}" text-anchor="end" fill="rgba(255,255,255,0.4)" font-size="7.5">${val.toFixed(0)}%</text>`);
   });
 
-  // X-axis Labels
+  // X-axis Labels (smaller 7.5px font size for clean aesthetic)
   const xLabelElements = xLabels.map((lbl, idx) => {
     const xPos = getX(idx);
-    return `<text x="${xPos.toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="rgba(255,255,255,0.5)" font-size="9.5">${lbl}</text>`;
+    return `<text x="${xPos.toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="rgba(255,255,255,0.45)" font-size="7.5" font-weight="500">${lbl}</text>`;
   });
 
   // Series Lines & Dots
@@ -1398,16 +1398,20 @@ function klasCardIssuer(ticker){
     const snap = monthlySnapshot('klas', d);
     if(snap && snap.issuers && snap.issuers[ticker] && snap.issuers[ticker].comp){
       const info = snap.issuers[ticker];
-      const tot = info.total || Object.values(info.comp).reduce((a,v)=>a+v,0) || 1;
+      const tot = (info.total != null && !isNaN(info.total) && Number(info.total) > 0) 
+        ? Number(info.total) 
+        : (Object.values(info.comp).reduce((a,v)=>a+(v&&!isNaN(v)?Number(v):0),0) || 1);
       xLabels.push(shortMonthLabel(d));
       latestDate = snap.date || d;
 
       Object.entries(info.comp).forEach(([k, v]) => {
         const lbl = clsLabel(k);
-        const pct = (v / tot) * 100;
+        const valNum = v != null && !isNaN(v) ? Number(v) : 0;
+        const pct = tot > 0 ? (valNum / tot) * 100 : 0;
+        const safePct = isNaN(pct) ? 0 : pct;
         if(!catDataMap[lbl]) catDataMap[lbl] = [];
-        catDataMap[lbl].push(pct);
-        latestComp[lbl] = pct;
+        catDataMap[lbl].push(safePct);
+        latestComp[lbl] = safePct;
       });
     }
   });
@@ -1460,11 +1464,17 @@ function tipeCardIssuer(ticker){
     const snap = monthlySnapshot('tipe', d);
     if(snap && snap.issuers && snap.issuers[ticker]){
       const info = snap.issuers[ticker];
-      const tot = info.total || (info.domestic + info.foreign) || 1;
-      const domPct = (info.domestic / tot) * 100;
-      const forPct = (info.foreign / tot) * 100;
-      pointsDom.push(domPct);
-      pointsFor.push(forPct);
+      const dom = info.domestic != null && !isNaN(info.domestic) ? Number(info.domestic) : (info.dom != null && !isNaN(info.dom) ? Number(info.dom) : (info.local != null && !isNaN(info.local) ? Number(info.local) : 0));
+      const foreign = info.foreign != null && !isNaN(info.foreign) ? Number(info.foreign) : (info.for != null && !isNaN(info.for) ? Number(info.for) : 0);
+      const tot = (info.total != null && !isNaN(info.total) && Number(info.total) > 0) ? Number(info.total) : ((dom + foreign) || 1);
+      const domPct = tot > 0 ? (dom / tot) * 100 : 0;
+      const forPct = tot > 0 ? (foreign / tot) * 100 : 0;
+
+      const safeDom = isNaN(domPct) ? 0 : domPct;
+      const safeFor = isNaN(forPct) ? 0 : forPct;
+
+      pointsDom.push(safeDom);
+      pointsFor.push(safeFor);
       xLabels.push(shortMonthLabel(d));
       latestDate = snap.date || d;
     }
@@ -1472,8 +1482,8 @@ function tipeCardIssuer(ticker){
 
   if(!pointsDom.length) return '';
 
-  const latestDom = pointsDom[pointsDom.length - 1];
-  const latestFor = pointsFor[pointsFor.length - 1];
+  const latestDom = pointsDom[pointsDom.length - 1] || 0;
+  const latestFor = pointsFor[pointsFor.length - 1] || 0;
   const prevDom = pointsDom.length > 1 ? pointsDom[pointsDom.length - 2] : null;
   const domDiff = prevDom != null ? (latestDom - prevDom) : 0;
 
