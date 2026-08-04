@@ -1434,35 +1434,48 @@ function klasCardIssuer(ticker){
 
   const sortedDates = dates.slice().sort();
   const xLabels = [];
-  const catDataMap = {};
-  const latestComp = {};
+  const dateCompMap = [];
+  const allLabels = new Set();
   let latestDate = '';
 
   sortedDates.forEach(d => {
     const snap = monthlySnapshot('klas', d);
-    if(snap && snap.issuers && snap.issuers[ticker] && snap.issuers[ticker].comp){
-      const info = snap.issuers[ticker];
-      const tot = (info.total != null && !isNaN(info.total) && Number(info.total) > 0) 
-        ? Number(info.total) 
-        : (Object.values(info.comp).reduce((a,v)=>a+(v&&!isNaN(v)?Number(v):0),0) || 1);
-      xLabels.push(shortMonthLabel(d));
-      latestDate = snap.date || d;
+    if(snap && snap.issuers){
+      const info = snap.issuers[ticker] || snap.issuers[ticker.toUpperCase()] || snap.issuers[ticker.trim()];
+      if(info && info.comp){
+        const labelTotals = {};
+        Object.entries(info.comp).forEach(([k, v]) => {
+          const lbl = clsLabel(k);
+          const valNum = v != null && !isNaN(v) ? Number(v) : 0;
+          if (valNum > 0) {
+            labelTotals[lbl] = (labelTotals[lbl] || 0) + valNum;
+          }
+        });
 
-      Object.entries(info.comp).forEach(([k, v]) => {
-        const lbl = clsLabel(k);
-        const valNum = v != null && !isNaN(v) ? Number(v) : 0;
-        const pct = tot > 0 ? (valNum / tot) * 100 : 0;
-        const safePct = isNaN(pct) ? 0 : pct;
-        if(!catDataMap[lbl]) catDataMap[lbl] = [];
-        catDataMap[lbl].push(safePct);
-        latestComp[lbl] = safePct;
-      });
+        const sumVals = Object.values(labelTotals).reduce((a, b) => a + b, 0);
+        const tot = (info.total != null && !isNaN(info.total) && Number(info.total) >= sumVals)
+          ? Number(info.total)
+          : (sumVals || 1);
+
+        const labelPcts = {};
+        Object.entries(labelTotals).forEach(([lbl, valNum]) => {
+          const pct = tot > 0 ? (valNum / tot) * 100 : 0;
+          labelPcts[lbl] = isNaN(pct) ? 0 : pct;
+          allLabels.add(lbl);
+        });
+
+        xLabels.push(shortMonthLabel(d));
+        latestDate = snap.date || d;
+        dateCompMap.push(labelPcts);
+      }
     }
   });
 
-  if(!xLabels.length) return '';
+  if(!xLabels.length || !dateCompMap.length) return '';
 
-  const topCats = Object.keys(catDataMap)
+  const latestComp = dateCompMap[dateCompMap.length - 1] || {};
+
+  const topCats = [...allLabels]
     .sort((a, b) => (latestComp[b] || 0) - (latestComp[a] || 0))
     .slice(0, 5);
 
@@ -1470,12 +1483,12 @@ function klasCardIssuer(ticker){
 
   const series = topCats.map((cat, idx) => ({
     name: cat,
-    data: catDataMap[cat],
+    data: dateCompMap.map(comp => comp[cat] || 0),
     color: CLS_COLORS[idx % CLS_COLORS.length]
   }));
 
-  const maxVal = Math.max(...topCats.map(c => latestComp[c] || 0));
-  const svgChart = renderLineChartSVG(series, xLabels, { minY: 0, maxY: Math.min(100, Math.ceil(maxVal + 10)) });
+  // Percentage line charts are strictly scaled from 0% to 100%
+  const svgChart = renderLineChartSVG(series, xLabels, { minY: 0, maxY: 100 });
 
   const legend = topCats.map((cat, idx) => {
     const pct = latestComp[cat] || 0;
@@ -2127,10 +2140,20 @@ function renderKlasifikasi(){
   const dselBtn = kdates.length>1 ? `<button type="button" class="customDateBtn" onclick="triggerKlasDatePicker()">📅 ${monthLabel(snap.date||klasDate)} ▼</button>` : '';
   const bar=`<div class="filterBar">${dselBtn}<input id="klasSearch" placeholder="Cari emiten..." value="${klasSearch.replace(/"/g,'&quot;')}"/><span class="muted small" style="align-self:center">Menampilkan ${Math.min(20,entries.length)} dari ${entries.length} emiten${entries.length>20?' — ketik untuk cari lainnya':''} · per ${snap.date||''}</span></div>`;
   const cards=shown.map(([t,d])=>{
-    const total=d.total||Object.values(d.comp).reduce((a,v)=>a+v,0)||1;
-    const items=Object.entries(d.comp).map(([k,v])=>({k,v,pct:v/total*100})).sort((a,b)=>b.v-a.v);
-    const bar=items.slice(0,10).map((it,i)=>`<span style="width:${it.pct.toFixed(2)}%;background:${CLS_COLORS[i%CLS_COLORS.length]}" title="${clsLabel(it.k)}: ${it.pct.toFixed(2)}%"></span>`).join('');
-    const leg=items.slice(0,6).map((it,i)=>`<span class="li"><span class="sw" style="background:${CLS_COLORS[i%CLS_COLORS.length]}"></span>${clsLabel(it.k)} ${it.pct.toFixed(1)}%</span>`).join('');
+    const labelTotals = {};
+    Object.entries(d.comp || {}).forEach(([k, v]) => {
+      const lbl = clsLabel(k);
+      const valNum = v != null && !isNaN(v) ? Number(v) : 0;
+      if (valNum > 0) labelTotals[lbl] = (labelTotals[lbl] || 0) + valNum;
+    });
+    const sumVals = Object.values(labelTotals).reduce((a, b) => a + b, 0);
+    const total = (d.total != null && !isNaN(d.total) && Number(d.total) >= sumVals) ? Number(d.total) : (sumVals || 1);
+    const items = Object.entries(labelTotals)
+      .map(([lbl, v]) => ({ k: lbl, v, pct: (v / total) * 100 }))
+      .sort((a, b) => b.v - a.v);
+
+    const bar=items.slice(0,10).map((it,i)=>`<span style="width:${it.pct.toFixed(2)}%;background:${CLS_COLORS[i%CLS_COLORS.length]}" title="${it.k}: ${it.pct.toFixed(2)}%"></span>`).join('');
+    const leg=items.slice(0,6).map((it,i)=>`<span class="li"><span class="sw" style="background:${CLS_COLORS[i%CLS_COLORS.length]}"></span>${it.k} ${it.pct.toFixed(1)}%</span>`).join('');
     return `<div class="groupCard"><div class="groupCardHead"><h3><span class="linkish" onclick="setSelected('E:${t}')">${t}</span></h3><div class="gc">${items.length} jenis pemegang</div></div>
       <div class="groupCardBody"><div class="mbar" style="height:12px">${bar}</div><div class="blegend" style="margin-top:8px">${leg}</div></div></div>`;
   }).join('');
@@ -2891,18 +2914,41 @@ function parseMonthlyWorkbook(arrayBuffer){
   }
   // TIPE: has DOMESTIC + FOREIGN spanning header
   if(flat.includes('DOMESTIC') && flat.includes('FOREIGN')){
-    let hi=-1; for(let i=0;i<8;i++){ if((rows[i]||[]).some(c=>String(c||'').trim().toUpperCase()==='STOCK_CODE')){hi=i;break;} }
+    let hi=-1; for(let i=0;i<8;i++){ if((rows[i]||[]).some(c=>String(c||'').trim().toUpperCase()==='STOCK_CODE' || String(c||'').trim().toUpperCase()==='KODE EFEK')){hi=i;break;} }
     if(hi<0) hi=1;
-    const totalCol=(rows[hi]||[]).findIndex(c=>String(c||'').trim().toUpperCase()==='TOTAL SCRIPLESS');
-    const foreignStart=(rows[hi]||[]).findIndex(c=>String(c||'').trim().toUpperCase()==='FOREIGN');
-    const date=dateFromRows(rows,hi+3,0);
-    const issuers={};
-    for(let i=hi+3;i<rows.length;i++){ const r=rows[i]||[]; if(r[1]==null)continue;
-      let dom=0,foreign=0; const tot=numX(r[totalCol])||0;
-      for(let c=3;c<(totalCol>0?totalCol:r.length);c++){ const v=numX(r[c])||0; if(c<foreignStart) dom+=v; else foreign+=v; }
-      issuers[String(r[1]).trim()]={domestic:dom,foreign:foreign,total:tot};
+    const totalCol=(rows[hi]||[]).findIndex(c=>String(c||'').trim().toUpperCase().includes('TOTAL'));
+    
+    let foreignStart = -1;
+    for (let rIdx = 0; rIdx <= hi; rIdx++) {
+      const r = rows[rIdx] || [];
+      const idx = r.findIndex(c => {
+        const txt = String(c||'').trim().toUpperCase();
+        return txt === 'FOREIGN' || txt.includes('FOREIGN') || txt.includes('ASING');
+      });
+      if (idx >= 0) { foreignStart = idx; break; }
     }
-    return {kind:'tipe', date, issuers};
+    if (foreignStart < 0) {
+      foreignStart = totalCol > 3 ? Math.floor((3 + totalCol) / 2) : 12;
+    }
+
+    const date = dateFromRows(rows, 0, 0) || dateFromRows(rows, hi + 1, 0) || dateFromRows(rows, hi + 3, 0);
+    const issuers = {};
+    const startDataRow = (hi + 1 < rows.length && rows[hi+1] && rows[hi+1][1]) ? hi + 1 : hi + 2;
+    for (let i = startDataRow; i < rows.length; i++) {
+      const r = rows[i] || [];
+      if (r[1] == null) continue;
+      let dom = 0, foreign = 0;
+      const tot = numX(r[totalCol]) || 0;
+      const endCol = totalCol > 0 ? totalCol : r.length;
+      for (let c = 3; c < endCol; c++) {
+        const v = numX(r[c]) || 0;
+        if (c < foreignStart) dom += v;
+        else foreign += v;
+      }
+      const finalTot = tot > 0 ? tot : (dom + foreign);
+      issuers[String(r[1]).trim()] = { domestic: dom, foreign: foreign, total: finalTot };
+    }
+    return { kind: 'tipe', date, issuers };
   }
   throw new Error('Jenis file bulanan tidak dikenali (bukan satu-persen/klasifikasi/tipe).');
 }
