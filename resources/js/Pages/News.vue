@@ -268,9 +268,21 @@ const trendingTickers = computed(() => {
                 <div class="marquee-content group hover:animation-paused">
                     <template v-for="loop in 2" :key="loop">
                         <div v-for="ticker in marketTickers" :key="ticker.symbol + loop" 
-                             :class="['shrink-0 rounded-lg p-3 min-w-[130px] flex flex-col transition-all border shadow-sm', 
-                                      ticker.category === 'crypto' ? 'bg-[#0f172a]/40 border-blue-500/20' : 'bg-[#121614] border-white/5']">
-                            <span class="text-slate-400 text-[11px] font-bold mb-1">{{ ticker.symbol }}</span>
+                             :class="['shrink-0 rounded-xl p-3 min-w-[145px] flex flex-col transition-all border shadow-sm', 
+                                      ticker.category === 'crypto' ? 'bg-[#0f172a]/40 border-blue-500/20' : 'bg-[#121614] border-white/5 hover:border-emerald-500/30']">
+                            <div class="flex items-center gap-2 mb-1.5">
+                                <img 
+                                    v-if="ticker.logo_url && !ticker.imgError" 
+                                    :src="ticker.logo_url" 
+                                    @error="ticker.imgError = true" 
+                                    class="w-6 h-6 rounded-full object-contain bg-white/10 p-0.5 border border-white/10 shrink-0" 
+                                    :alt="ticker.symbol" 
+                                />
+                                <div v-else class="w-6 h-6 rounded-full bg-emerald-950/60 border border-emerald-500/30 text-emerald-400 font-bold text-[10px] flex items-center justify-center shrink-0">
+                                    {{ ticker.symbol.slice(0, 2) }}
+                                </div>
+                                <span class="text-slate-200 text-[12px] font-bold tracking-tight">{{ ticker.symbol }}</span>
+                            </div>
                             <span class="text-white text-[15px] font-bold mb-1 tracking-tight">{{ ticker.price }}</span>
                             <div :class="[ticker.isUp ? 'text-emerald-500' : 'text-red-500', 'flex items-center gap-1 text-[11px] font-bold']">
                                 <svg v-if="ticker.isUp" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>

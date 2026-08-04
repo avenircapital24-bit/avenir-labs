@@ -72,8 +72,13 @@ class EmitenHubController extends Controller
     
     public function tickers()
     {
-        $tickers = \Illuminate\Support\Facades\Cache::remember('market_tickers_db', 300, function () {
+        $tickers = \Illuminate\Support\Facades\Cache::remember('market_tickers_db_v2', 300, function () {
             $symbols = ['BBCA', 'BBRI', 'BMRI', 'AMMN', 'BREN', 'TLKM', 'ASII', 'UNTR', 'TPIA', 'INDF'];
+
+            $masterLogos = \Illuminate\Support\Facades\DB::table('master_stocks')
+                ->whereIn('code', $symbols)
+                ->pluck('logo_url', 'code');
+
             $results = [];
 
             foreach ($symbols as $symbol) {
@@ -82,6 +87,8 @@ class EmitenHubController extends Controller
                     ->orderBy('date', 'desc')
                     ->take(2)
                     ->get();
+
+                $logoUrl = $masterLogos[$symbol] ?? ("https://assets.stockbit.com/logos/companies/" . $symbol . ".png");
 
                 if ($rows->count() >= 2) {
                     $price = (float) $rows[0]->close;
@@ -97,6 +104,7 @@ class EmitenHubController extends Controller
                         'price' => number_format($price, 0, ',', '.'),
                         'change' => ($changePercent > 0 ? '+' : '') . number_format($changePercent, 2) . '%',
                         'isUp' => $changePercent >= 0,
+                        'logo_url' => $logoUrl,
                         'category' => 'stock'
                     ];
                 } elseif ($rows->count() === 1) {
@@ -106,6 +114,7 @@ class EmitenHubController extends Controller
                         'price' => number_format($price, 0, ',', '.'),
                         'change' => '0.00%',
                         'isUp' => true,
+                        'logo_url' => $logoUrl,
                         'category' => 'stock'
                     ];
                 }
