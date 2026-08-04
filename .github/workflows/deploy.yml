@@ -25,7 +25,8 @@ jobs:
             # Pastikan remote origin menggunakan SSH agar tidak minta username/password HTTPS
             git remote set-url origin git@github.com:hasanarofid/avenir-new.git || true
 
-            # 2. Tarik kode terbaru dari branch master
+            # 2. Hapus index.lock jika ada & tarik kode terbaru dari branch master
+            rm -f .git/index.lock
             git fetch origin master --prune || (git remote prune origin && git fetch origin master)
             git checkout -f master || true
             git reset --hard origin/master
