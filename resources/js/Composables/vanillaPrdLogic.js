@@ -525,7 +525,7 @@ function syncUboNodesAndEdges() {
   for (const k in outEdges) outEdges[k].sort((a,b)=>(b.pct||0)-(a.pct||0));
   for (const k in inEdges) inEdges[k].sort((a,b)=>(b.pct||0)-(a.pct||0));
 }
-syncUboNodesAndEdges();
+// syncUboNodesAndEdges();
 
 for (const k in outEdges) outEdges[k].sort((a,b)=>b.pct-a.pct);
 for (const k in inEdges) inEdges[k].sort((a,b)=>b.pct-a.pct);
@@ -748,18 +748,8 @@ function nodeClass(k,center){
   const e=ent(k);
   if(e.kind==='issuer') return 'nodeIssuer';
 
-  // Check Pengendali status: ONLY the single largest direct shareholder of center OR explicit controller from override/audit
-  const centerIn = inEdges[center] || [];
-  const topOwnerKey = centerIn.length > 0 ? centerIn[0].from : null;
-  const isTopOwner = (k === topOwnerKey);
-
-  const centerOverride = overrides[center] || {};
-  const isCenterUbo = centerOverride.ubo && (e.label && e.label.toLowerCase().includes(centerOverride.ubo.toLowerCase()));
-  const audit = audits[center] || audits[window._vanillaSelectedKey];
-  const isControllerHolder = audit?.controller?.holderKey === k;
-  const isExplicitPengendali = isCenterUbo || isControllerHolder || e.kind === 'ubo' || e.kind === 'pengendali' || e.is_ubo;
-
-  if (isTopOwner || isExplicitPengendali) return 'nodeUBO';
+  // Only color node as Pengendali (Gold/Yellow) if explicitly marked as UBO/Pengendali entity
+  if(e.kind==='ubo' || e.kind==='pengendali' || e.is_ubo) return 'nodeUBO';
 
   const gov=(outEdges[k]||[]).some(x=>x.is_government)||(inEdges[k]||[]).some(x=>x.is_government && x.from===k);
   if(gov) return 'nodeGov';
