@@ -4,6 +4,8 @@ import { Head, Link, useForm } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { ArrowLeft, Save } from '@lucide/vue';
 import Swal from 'sweetalert2';
+import { QuillEditor } from '@vueup/vue-quill';
+import '@vueup/vue-quill/dist/vue-quill.snow.css';
 
 const props = defineProps({
   deskBrief: {
@@ -105,12 +107,14 @@ const submit = () => {
         <label class="block text-sm font-medium text-gray-300 mb-2">
           Sub-headline (Market Read)
         </label>
-        <textarea
-          v-model="form.market_read"
-          rows="3"
-          class="w-full bg-[#0F0F0F] border border-gray-800 rounded-lg px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-colors"
-          placeholder="Penjelasan ringkas market hari ini..."
-        ></textarea>
+        <div class="quill-dark-wrapper bg-[#0F0F0F] rounded-lg border border-gray-800">
+          <QuillEditor
+            v-model:content="form.market_read"
+            contentType="html"
+            theme="snow"
+            placeholder="Penjelasan ringkas market hari ini..."
+          />
+        </div>
         <div v-if="form.errors.market_read" class="text-red-500 text-sm mt-1">{{ form.errors.market_read }}</div>
       </div>
 
@@ -119,26 +123,30 @@ const submit = () => {
         <label class="block text-sm font-medium text-gray-300 mb-2">
           Regime Explanation (So What)
         </label>
-        <textarea
-          v-model="form.so_what"
-          rows="4"
-          class="w-full bg-[#0F0F0F] border border-gray-800 rounded-lg px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-colors"
-          placeholder="Penjelasan mengapa skor rejim ada di posisi saat ini..."
-        ></textarea>
+        <div class="quill-dark-wrapper bg-[#0F0F0F] rounded-lg border border-gray-800">
+          <QuillEditor
+            v-model:content="form.so_what"
+            contentType="html"
+            theme="snow"
+            placeholder="Penjelasan mengapa skor rejim ada di posisi saat ini..."
+          />
+        </div>
         <div v-if="form.errors.so_what" class="text-red-500 text-sm mt-1">{{ form.errors.so_what }}</div>
       </div>
 
       <!-- Analyst Takeaway (What to Do) -->
       <div>
         <label class="block text-sm font-medium text-gray-300 mb-2">
-          Analyst Takeaway (What to Do)
+          Analyst Takeaway (What to Do) — Rich Text Editor
         </label>
-        <textarea
-          v-model="form.what_to_do"
-          rows="5"
-          class="w-full bg-[#0F0F0F] border border-gray-800 rounded-lg px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-colors"
-          placeholder="Rekomendasi spesifik / Takeaway analis..."
-        ></textarea>
+        <div class="quill-dark-wrapper bg-[#0F0F0F] rounded-lg border border-gray-800">
+          <QuillEditor
+            v-model:content="form.what_to_do"
+            contentType="html"
+            theme="snow"
+            placeholder="Rekomendasi spesifik / Takeaway analis..."
+          />
+        </div>
         <div v-if="form.errors.what_to_do" class="text-red-500 text-sm mt-1">{{ form.errors.what_to_do }}</div>
       </div>
     </div>
@@ -206,3 +214,29 @@ const submit = () => {
     </div>
   </AdminLayout>
 </template>
+
+<style scoped>
+:deep(.quill-dark-wrapper .ql-toolbar) {
+  border-color: #1f2937;
+  background-color: #161616;
+  border-top-left-radius: 0.5rem;
+  border-top-right-radius: 0.5rem;
+}
+:deep(.quill-dark-wrapper .ql-container) {
+  border-color: #1f2937;
+  background-color: #0f0f0f;
+  color: #f3f4f6;
+  min-height: 140px;
+  border-bottom-left-radius: 0.5rem;
+  border-bottom-right-radius: 0.5rem;
+}
+:deep(.quill-dark-wrapper .ql-stroke) {
+  stroke: #9ca3af !important;
+}
+:deep(.quill-dark-wrapper .ql-fill) {
+  fill: #9ca3af !important;
+}
+:deep(.quill-dark-wrapper .ql-picker) {
+  color: #9ca3af !important;
+}
+</style>

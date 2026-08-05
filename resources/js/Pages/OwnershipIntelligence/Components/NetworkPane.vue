@@ -18,7 +18,6 @@
             <span class="lg"><span class="dot" style="background:#ff5c67"></span>Foreign</span>
             <span class="lg"><span class="dot" style="background:#9b6cff"></span>Emiten/holdco</span>
             <span class="lg"><span class="dot" style="background:#f6c247"></span>Government</span>
-            <span class="lg"><span class="dot" style="background:#e8b923;box-shadow:0 0 0 2px #7a5c12"></span>UBO</span>
             <span class="lg"><span class="dot" style="background:#8a6d1f;border:1.5px solid #e8b923"></span>Pengendali</span>
           </div>
           <svg class="svgnet" id="networkSvg"></svg>

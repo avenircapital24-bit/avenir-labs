@@ -1010,9 +1010,7 @@ function getConfClass(label) {
     <!-- 10. ANALYST TAKEAWAY -->
     <div class="card span4">
       <div class="chd"><div class="t"><b>10.</b>ANALYST TAKEAWAY</div></div>
-      <div style="font-size:12px;line-height:1.6;color:var(--ink2);font-style:italic;text-align:justify;text-justify:inter-word;">
-        {{ brief.analyst.quote }}
-      </div>
+      <div class="analyst-takeaway-content" style="font-size:12px;line-height:1.6;color:var(--ink2);text-align:justify;" v-html="brief.analyst.quote"></div>
       <div class="byline" style="margin-top:13px">
         <img src="/favicon.png" alt="Avenir" style="width:28px;height:28px;border-radius:50%;object-fit:contain;background:#fff;" />
         <div><div class="nm">{{ brief.analyst.author }}</div><div class="rl">{{ brief.analyst.role }} · reviewed</div></div>
@@ -1659,5 +1657,11 @@ function getConfClass(label) {
     break-inside: avoid !important; 
   }
 }
+
 b, strong { font-weight: 700 !important; }
+.analyst-takeaway-content p { margin-bottom: 0.5rem; }
+.analyst-takeaway-content p:last-child { margin-bottom: 0; }
+.analyst-takeaway-content ul { list-style-type: disc; margin-left: 1.25rem; margin-bottom: 0.5rem; }
+.analyst-takeaway-content ol { list-style-type: decimal; margin-left: 1.25rem; margin-bottom: 0.5rem; }
+.analyst-takeaway-content li { margin-bottom: 0.25rem; }
 </style>

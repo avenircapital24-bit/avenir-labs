@@ -485,11 +485,13 @@ function syncUboNodesAndEdges() {
         }
         
         if (targetHolders.length === 0) {
-          targetHolders = [{ from: key, pct: ctrl.pct || 100, investor: entities[key]?.label || ticker }];
+          // Only link if UBO is actually an investor or parent of a direct holder; do NOT create fake 0-share issuer edges
+          return;
         }
         
         targetHolders.forEach(target => {
           const targetKey = target.from;
+          if (!targetKey || targetKey === key) return; // Prevent self-referential or inverted issuer edges
           const targetTickerName = targetKey.startsWith('E:') ? targetKey.replace(/^E:/, '') : (entities[targetKey]?.ticker || '');
           const edgePct = target.pct || ctrl.pct || 100;
           const edgeId = `${uboKey}->${targetKey}`;
@@ -504,11 +506,11 @@ function syncUboNodesAndEdges() {
               pct: edgePct,
               shares: 0,
               local_foreign: 'L',
-              classification: 'UBO / Pengendali Akhir',
+              classification: 'Pengendali',
               is_ubo: true,
               controller: true,
               direction: 'DOWN',
-              label: 'UBO / Pengendali Akhir'
+              label: 'Pengendali'
             };
             edges.push(newEdge);
             (outEdges[uboKey] ||= []).push(newEdge);
@@ -745,12 +747,18 @@ function nodeClass(k,center){
   const e=ent(k);
   if(e.kind==='issuer') return 'nodeIssuer';
 
-  // Check UBO / Pengendali status from CMS overrides, entity traits, or controlling stake (>= 20%)
+  // Check Pengendali status: ONLY the single largest direct shareholder of center OR explicit controller from override/audit
+  const centerIn = inEdges[center] || [];
+  const topOwnerKey = centerIn.length > 0 ? centerIn[0].from : null;
+  const isTopOwner = (k === topOwnerKey);
+
   const centerOverride = overrides[center] || {};
   const isCenterUbo = centerOverride.ubo && (e.label && e.label.toLowerCase().includes(centerOverride.ubo.toLowerCase()));
-  const isController = (outEdges[k]||[]).some(x => (x.to === center || x.from === center) && (x.pct >= 20 || x.controller)) || (inEdges[k]||[]).some(x => (x.to === center || x.from === center) && (x.pct >= 20 || x.controller));
-  const isUbo = isCenterUbo || isController || e.kind === 'ubo' || e.kind === 'pengendali' || e.is_ubo || (outEdges[k]||[]).some(x => x.is_ubo || x.is_pengendali) || (inEdges[k]||[]).some(x => x.is_ubo || x.is_pengendali);
-  if(isUbo) return 'nodeUBO';
+  const audit = audits[center] || audits[window._vanillaSelectedKey];
+  const isControllerHolder = audit?.controller?.holderKey === k;
+  const isExplicitPengendali = isCenterUbo || isControllerHolder || e.kind === 'ubo' || e.kind === 'pengendali' || e.is_ubo;
+
+  if (isTopOwner || isExplicitPengendali) return 'nodeUBO';
 
   const gov=(outEdges[k]||[]).some(x=>x.is_government)||(inEdges[k]||[]).some(x=>x.is_government && x.from===k);
   if(gov) return 'nodeGov';
@@ -1083,8 +1091,12 @@ function computeDynamicAudit(key, audit){
     }
   }
 
-  // 1. Trace UBO chain dynamically if missing
-  if(!audit.uboChain || audit.uboChain.length === 0){
+  // 1. Trace UBO chain dynamically if missing or out-of-sync with top shareholder
+  const topOwner = (typeof inEdges !== 'undefined' && inEdges[currentKey]) ? inEdges[currentKey][0] : null;
+  const isChainOutdated = audit.uboChain && audit.uboChain.length > 0 && topOwner && 
+    (normName(audit.uboChain[0].name) !== normName(topOwner.investor) && topOwner.pct > (audit.uboChain[0].pct || 0));
+
+  if(!audit.uboChain || audit.uboChain.length === 0 || isChainOutdated){
     const chain = [];
     let curr = currentKey;
     const visited = new Set([curr]);
@@ -1106,7 +1118,7 @@ function computeDynamicAudit(key, audit){
       if(mappedIssuer) hasHoldco = true;
 
       const stype = mappedIssuer ? 'issuer' : (hop === 0 && !hasHoldco ? 'direct' : 'ubo');
-      const stypeLabel = mappedIssuer ? 'EMITEN' : (stype === 'ubo' ? 'UBO' : '');
+      const stypeLabel = mappedIssuer ? 'EMITEN' : (stype === 'ubo' ? 'Pengendali' : '');
 
       chain.push({
         key: mappedIssuer || investorKey,
@@ -1133,7 +1145,6 @@ function computeDynamicAudit(key, audit){
   }
 
   // 2. Controller & Group determination (Stake pengendali berdasarkan pemegang saham terbesar)
-  const topOwner = (typeof inEdges !== 'undefined' && inEdges[currentKey]) ? inEdges[currentKey][0] : null;
   if(topOwner){
     const c = {};
     c.holderKey = topOwner.from;
@@ -1205,7 +1216,7 @@ function controllerCard(audit){
     : nameStr;
   let explain='';
   if(c.manual) explain=`${c.detail||'Diverifikasi manual oleh peneliti.'}${c.source?` <i>Sumber: ${c.source}</i>`:''}`;
-  else if(typeKey==='via_holding') explain=`Dikendalikan lewat perusahaan induk yang tercatat. Untuk pemilik akhir (UBO), telusuri rantai di bawah.`;
+  else if(typeKey==='via_holding') explain=`Dikendalikan lewat perusahaan induk yang tercatat. Untuk pemilik akhir (Pengendali), telusuri rantai di bawah.`;
   else if(typeKey==='family') explain=`Blok keluarga dengan marga sama menguasai gabungan ${fmtPct(c.pct)}. ${c.detail?('Anggota: '+c.detail):''}`;
   else if(typeKey==='direct'||typeKey==='direct_corp') explain=`Korporasi/individu memegang langsung sebagai pemegang saham terbesar.`;
   else if(typeKey==='government') explain=`Negara/BUMN merupakan pemegang saham dominan.`;
@@ -1236,7 +1247,7 @@ function uboChainHtml(audit){
     const tagLabel = s.stypeLabel || (s.stype&&STYPE_LABEL[s.stype] ? STYPE_LABEL[s.stype] : (s.stype==='issuer'?'EMITEN':''));
     const tag=tagLabel?`<div class="uboTag">${tagLabel}${s.domicile&&s.stype==='offshore'?' · '+s.domicile:''}</div>`:'';
     const isUboStep=(s.stype==='ubo')||(isLast&&!audit.uboOpaque);
-    const box=`<div class="${cls}" onclick="setSelected('${s.key}')"><div class="un">${shortLabel(s.name,20)}</div><div class="up">${fmtPct(s.pct)}${isUboStep?' · UBO':''}</div>${tag}</div>`;
+    const box=`<div class="${cls}" onclick="setSelected('${s.key}')"><div class="un">${shortLabel(s.name,20)}</div><div class="up">${fmtPct(s.pct)}${isUboStep?' · Pengendali':''}</div>${tag}</div>`;
     return `<span class="uboArrow">◄</span>`+box;
   }).join('');
   const finalName=ch[ch.length-1]?ch[ch.length-1].name:'';
