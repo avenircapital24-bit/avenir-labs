@@ -137,7 +137,7 @@ const brief = computed(() => {
         ? new Date(data.updated_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace('.', ':') + ' WIB' 
         : (props.date ? new Date(props.date).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) + ' 17:00 WIB' : mockData.lastUpdate),
     headline: data.title || mockData.headline,
-    subHeadline: data.so_what || props.periodConclusion || data.market_read || mockData.subHeadline,
+    subHeadline: data.market_read || props.periodConclusion || data.so_what || mockData.subHeadline,
     regimeText: data.so_what || mockData.regimeText,
     macroCards: props.macroCards?.length ? props.macroCards.map(mc => {
       const rawKey = String(mc.key || mc.title || '').toLowerCase();
@@ -757,7 +757,7 @@ function getConfClass(label) {
     <div class="hero-head">
       <div class="eye">Desk Brief Headline</div>
       <h2>{{ brief.headline }}</h2>
-      <p>{{ brief.subHeadline }}</p>
+      <div class="rich-text-content hero-subheadline" style="font-size:14px;line-height:1.6;color:var(--ink2);margin-top:6px;" v-html="brief.subHeadline"></div>
       
 
       <div class="chips">
@@ -920,6 +920,7 @@ function getConfClass(label) {
         Trajectory: <span :class="delta && delta.regime > 0 ? 'pos' : (delta && delta.regime < 0 ? 'neg' : '')"><b>{{ delta && delta.regime_trend ? delta.regime_trend : 'neutral' }}</b></span> · {{ yesterdayStance ? yesterdayStance.score : '-' }} → {{ todayStance ? todayStance.score : '-' }} ({{ positiveComponentsCount }} dari 5 komponen positif)
       </div>
       <div class="csrc" v-if="yesterdayStance" style="font-size:10px;color:#666;margin-top:12px">Prev. Score: {{ yesterdayStance.score }} ({{ new Date(yesterdayStance.date).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) }})</div>
+      <div v-if="brief.regimeText" class="rich-text-content regime-explanation-content" style="font-size:11.5px;line-height:1.5;color:var(--ink2);margin-top:12px;padding-top:10px;border-top:1px solid var(--line)" v-html="brief.regimeText"></div>
     </div>
 
     <!-- 2. KEY DRIVERS -->
@@ -1010,7 +1011,7 @@ function getConfClass(label) {
     <!-- 10. ANALYST TAKEAWAY -->
     <div class="card span4">
       <div class="chd"><div class="t"><b>10.</b>ANALYST TAKEAWAY</div></div>
-      <div class="analyst-takeaway-content" style="font-size:12px;line-height:1.6;color:var(--ink2);text-align:justify;" v-html="brief.analyst.quote"></div>
+      <div class="analyst-takeaway-content rich-text-content" style="font-size:12px;line-height:1.6;color:var(--ink2);text-align:justify;" v-html="brief.analyst.quote"></div>
       <div class="byline" style="margin-top:13px">
         <img src="/favicon.png" alt="Avenir" style="width:28px;height:28px;border-radius:50%;object-fit:contain;background:#fff;" />
         <div><div class="nm">{{ brief.analyst.author }}</div><div class="rl">{{ brief.analyst.role }} · reviewed</div></div>
@@ -1659,9 +1660,20 @@ function getConfClass(label) {
 }
 
 b, strong { font-weight: 700 !important; }
-.analyst-takeaway-content p { margin-bottom: 0.5rem; }
-.analyst-takeaway-content p:last-child { margin-bottom: 0; }
-.analyst-takeaway-content ul { list-style-type: disc; margin-left: 1.25rem; margin-bottom: 0.5rem; }
-.analyst-takeaway-content ol { list-style-type: decimal; margin-left: 1.25rem; margin-bottom: 0.5rem; }
-.analyst-takeaway-content li { margin-bottom: 0.25rem; }
+.rich-text-content p,
+.analyst-takeaway-content p { margin-bottom: 0.75rem !important; line-height: 1.6 !important; }
+.rich-text-content p:last-child,
+.analyst-takeaway-content p:last-child { margin-bottom: 0 !important; }
+.rich-text-content ul,
+.analyst-takeaway-content ul { list-style-type: disc !important; margin-left: 1.25rem !important; margin-bottom: 0.75rem !important; }
+.rich-text-content ol,
+.analyst-takeaway-content ol { list-style-type: decimal !important; margin-left: 1.25rem !important; margin-bottom: 0.75rem !important; }
+.rich-text-content li,
+.analyst-takeaway-content li { margin-bottom: 0.25rem !important; }
+.rich-text-content b,
+.rich-text-content strong,
+.analyst-takeaway-content b,
+.analyst-takeaway-content strong { font-weight: 700 !important; color: #ffffff !important; }
+.rich-text-content a,
+.analyst-takeaway-content a { color: #46C46E !important; text-decoration: underline !important; }
 </style>
