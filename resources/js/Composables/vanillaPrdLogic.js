@@ -464,13 +464,14 @@ function syncUboNodesAndEdges() {
         
         let targetHolders = incomingHolders.filter(e => {
           if (!e.from || e.from === uboKey) return false;
+          if (uboKey.startsWith('E:')) return false; // Emiten nodes already have real edges; do not synthesize fake edges to co-investors
+
           const holderEnt = entities[e.from];
           const holderLabel = (holderEnt ? holderEnt.label : (e.investor || e.from)).toUpperCase();
           const cleanHolder = cleanCorpName(holderLabel);
           
-          if (noteText && cleanHolder && noteText.includes(cleanHolder)) return true;
-          if (e.pct >= 20 || e.is_controller || e.controller) return true;
-          if (groupText && cleanHolder && (holderLabel.includes(groupText) || groupText.includes(cleanHolder))) return true;
+          if (noteText && cleanHolder && cleanHolder.length >= 3 && noteText.includes(cleanHolder)) return true;
+          if (groupText && cleanHolder && cleanHolder.length >= 3 && (holderLabel.includes(groupText) || groupText.includes(cleanHolder))) return true;
           return false;
         });
 
