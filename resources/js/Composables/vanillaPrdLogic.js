@@ -2051,6 +2051,24 @@ function parseKseiDate(s){
   const day=+m[1], mon=KSEI_MONTHS[m[2]]!=null?KSEI_MONTHS[m[2]]:0, yr=+m[3];
   return new Date(yr,mon,day).getTime();
 }
+function formatInsiderDateLabel(d) {
+  if (!d || d === 'all') return 'Semua tanggal';
+  const mons = { 'JAN':'Jan', 'FEB':'Feb', 'MAR':'Mar', 'APR':'Apr', 'MAY':'Mei', 'MEI':'Mei', 'JUN':'Jun', 'JUL':'Jul', 'AUG':'Agu', 'AGU':'Agu', 'SEP':'Sep', 'OCT':'Okt', 'OKT':'Okt', 'NOV':'Nov', 'DEC':'Des', 'DES':'Des' };
+  const mKsei = String(d).toUpperCase().match(/^(\d{1,2})[-\s]?([A-Z]{3})[A-Z]*[-\s]?(\d{4})$/);
+  if (mKsei) {
+    const day = mKsei[1];
+    const mon = mons[mKsei[2]] || mKsei[2];
+    const yr = mKsei[3];
+    return `${day} ${mon} ${yr}`;
+  }
+  const mIso = String(d).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (mIso) {
+    const MN = {'01':'Jan','02':'Feb','03':'Mar','04':'Apr','05':'Mei','06':'Jun','07':'Jul','08':'Agu','09':'Sep','10':'Okt','11':'Nov','12':'Des'};
+    return `${parseInt(mIso[3],10)} ${MN[mIso[2]]||mIso[2]} ${mIso[1]}`;
+  }
+  return d;
+}
+
 let insiderSearch='';
 function allInsiderMovements(){
   const out=[];
@@ -2120,24 +2138,6 @@ function renderInsider(){
     <div class="govStat"><div class="gl">Distribusi (jual)</div><div class="gv" style="color:var(--red)">${sSell}</div><div class="gn">posisi berkurang</div></div>
     <div class="govStat"><div class="gl">Snapshot harian</div><div class="gv">${snapCount}</div><div class="gn">file KSEI diunggah</div></div>
   </div>`;
-
-function formatInsiderDateLabel(d) {
-  if (!d || d === 'all') return 'Semua tanggal';
-  const mons = { 'JAN':'Jan', 'FEB':'Feb', 'MAR':'Mar', 'APR':'Apr', 'MAY':'Mei', 'MEI':'Mei', 'JUN':'Jun', 'JUL':'Jul', 'AUG':'Agu', 'AGU':'Agu', 'SEP':'Sep', 'OCT':'Okt', 'OKT':'Okt', 'NOV':'Nov', 'DEC':'Des', 'DES':'Des' };
-  const mKsei = String(d).toUpperCase().match(/^(\d{1,2})[-\s]?([A-Z]{3})[A-Z]*[-\s]?(\d{4})$/);
-  if (mKsei) {
-    const day = mKsei[1];
-    const mon = mons[mKsei[2]] || mKsei[2];
-    const yr = mKsei[3];
-    return `${day} ${mon} ${yr}`;
-  }
-  const mIso = String(d).match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (mIso) {
-    const MN = {'01':'Jan','02':'Feb','03':'Mar','04':'Apr','05':'Mei','06':'Jun','07':'Jul','08':'Agu','09':'Sep','10':'Okt','11':'Nov','12':'Des'};
-    return `${parseInt(mIso[3],10)} ${MN[mIso[2]]||mIso[2]} ${mIso[1]}`;
-  }
-  return d;
-}
 
   const dateOptsBtn = `<button type="button" class="customDateBtn" onclick="triggerInsiderDatePicker()">📅 ${activeDate==='all'?`Semua tanggal (${availDates.length})`:formatInsiderDateLabel(activeDate)} ▼</button>`;
   const bar=`<div class="filterBar">
