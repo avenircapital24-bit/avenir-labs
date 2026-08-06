@@ -30,8 +30,10 @@ jobs:
             # 2. Hapus index.lock jika ada & tarik kode terbaru dari branch live
             rm -f .git/index.lock
             git fetch origin live --prune || (git remote prune origin && git fetch origin live)
+            git clean -fd || true
             git checkout -f live || true
             git reset --hard origin/live
+            git clean -fd || true
 
 
             # 3. Update library PHP
