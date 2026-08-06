@@ -198,6 +198,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/master-stock', [\App\Http\Controllers\Admin\MasterStockController::class, 'index'])->name('master-stock.index');
         Route::post('/master-stock/import', [\App\Http\Controllers\Admin\MasterStockController::class, 'import'])->name('master-stock.import');
         Route::post('/master-stock/sync-logos', [\App\Http\Controllers\Admin\MasterStockController::class, 'syncLogos'])->name('master-stock.sync-logos');
+        Route::post('/master-stock/sync-financials', [\App\Http\Controllers\Admin\MasterStockController::class, 'syncFinancials'])->name('master-stock.sync-financials');
         Route::put('/master-stock/{code}', [\App\Http\Controllers\Admin\MasterStockController::class, 'update'])->name('master-stock.update');
         Route::delete('/master-stock/{code}', [\App\Http\Controllers\Admin\MasterStockController::class, 'destroy'])->name('master-stock.destroy');
 

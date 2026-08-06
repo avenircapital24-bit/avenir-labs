@@ -419,6 +419,199 @@ class SectorsApiService
     }
 
     /**
+     * Fetch full company report (including financials, historical_financials, historical_financial_ratio) for a ticker symbol.
+     */
+    public function fetchCompanyReport(string $symbol): array
+    {
+        $startedAt = now();
+        $cleanSymbol = strtoupper(str_replace('.JK', '', trim($symbol)));
+
+        try {
+            $response = $this->executeWithRotation(function () use ($cleanSymbol) {
+                return Http::withHeaders($this->headers())
+                    ->timeout(15)
+                    ->get("{$this->baseUrl}/company/report/{$cleanSymbol}/");
+            });
+
+            if ($response->successful()) {
+                $this->logSync('company_report', 'success', 1, $startedAt);
+                return $response->json() ?? [];
+            }
+
+            $this->logSync('company_report', 'failed', 0, $startedAt, $response->body());
+        } catch (\Throwable $e) {
+            Log::error("SectorsApiService::fetchCompanyReport exception for {$cleanSymbol}: " . $e->getMessage());
+            $this->logSync('company_report', 'failed', 1, $startedAt, $e->getMessage());
+        }
+
+        return [];
+    }
+
+    /**
+     * Fetch quarterly financials for a ticker symbol.
+     */
+    public function fetchCompanyQuarterlyFinancials(string $symbol, int $nQuarters = 20): array
+    {
+        $startedAt = now();
+        $cleanSymbol = strtoupper(str_replace('.JK', '', trim($symbol)));
+
+        try {
+            $response = $this->executeWithRotation(function () use ($cleanSymbol, $nQuarters) {
+                return Http::withHeaders($this->headers())
+                    ->timeout(15)
+                    ->get("{$this->baseUrl}/financials/quarterly/{$cleanSymbol}/", [
+                        'n_quarters' => $nQuarters,
+                    ]);
+            });
+
+            if ($response->successful()) {
+                $this->logSync('company_quarterly_financials', 'success', 1, $startedAt);
+                return $response->json() ?? [];
+            }
+
+            $this->logSync('company_quarterly_financials', 'failed', 0, $startedAt, $response->body());
+        } catch (\Throwable $e) {
+            Log::error("SectorsApiService::fetchCompanyQuarterlyFinancials exception for {$cleanSymbol}: " . $e->getMessage());
+            $this->logSync('company_quarterly_financials', 'failed', 1, $startedAt, $e->getMessage());
+        }
+
+        return [];
+    }
+
+    /**
+     * Fetch 5-year financials (Annual & Quarterly) for a ticker symbol and persist to emiten_financials & master_stocks.
+     */
+    public function syncCompanyFinancials(string $symbol): int
+    {
+        $cleanSymbol = strtoupper(str_replace('.JK', '', trim($symbol)));
+        $savedCount = 0;
+
+        // 1. Annual Financials (via company report)
+        $report = $this->fetchCompanyReport($cleanSymbol);
+        if (!empty($report) && isset($report['financials'])) {
+            $finObj = $report['financials'];
+            $historicalFin = $finObj['historical_financials'] ?? [];
+            $historicalEps = collect($finObj['historical_eps'] ?? [])->keyBy('year');
+
+            foreach ($historicalFin as $row) {
+                $year = isset($row['year']) ? (int) $row['year'] : null;
+                if (!$year) continue;
+
+                $eps = $historicalEps->get((string)$year)['eps'] ?? null;
+                if ($eps === null && !empty($row['outstanding_shares']) && isset($row['earnings'])) {
+                    $eps = (float)$row['earnings'] / (float)$row['outstanding_shares'];
+                }
+
+                \Illuminate\Support\Facades\DB::table('emiten_financials')->updateOrInsert(
+                    [
+                        'kode'        => $cleanSymbol,
+                        'period_type' => 'Annual',
+                        'period'      => 'FY',
+                        'year'        => $year,
+                    ],
+                    [
+                        'quarter'              => null,
+                        'currency'             => 'IDR',
+                        'unit'                 => 'full',
+                        'revenue'              => $row['revenue'] ?? null,
+                        'gross_profit'         => $row['gross_profit'] ?? null,
+                        'operating_profit'     => $row['operating_pnl'] ?? $row['ebit'] ?? null,
+                        'ebitda'               => $row['ebitda'] ?? null,
+                        'profit_before_tax'    => $row['earnings_before_tax'] ?? null,
+                        'net_profit'           => $row['earnings'] ?? null,
+                        'eps'                  => $eps,
+                        'total_assets'         => $row['total_assets'] ?? null,
+                        'cash_and_equivalents' => $row['cash_and_equivalents'] ?? $row['cash_only'] ?? null,
+                        'total_liabilities'    => $row['total_liabilities'] ?? null,
+                        'total_equity'         => $row['total_equity'] ?? null,
+                        'operating_cash_flow'  => $row['operating_cash_flow'] ?? null,
+                        'investing_cash_flow'  => $row['investing_cash_flow'] ?? null,
+                        'financing_cash_flow'  => $row['financing_cash_flow'] ?? null,
+                        'free_cash_flow'       => $row['free_cash_flow'] ?? null,
+                        'shares_outstanding'   => $row['outstanding_shares'] ?? null,
+                        'validation_status'    => 'Validated',
+                        'updated_at'           => now(),
+                    ]
+                );
+                $savedCount++;
+            }
+
+            // Update master_stocks with latest available metrics if present
+            $latestFin = collect($historicalFin)->sortByDesc('year')->first();
+            $latestEps = $latestFin ? ($historicalEps->get((string)($latestFin['year'] ?? ''))['eps'] ?? null) : null;
+            $bvps = ($latestFin && !empty($latestFin['outstanding_shares']) && !empty($latestFin['total_equity']))
+                ? ((float)$latestFin['total_equity'] / (float)$latestFin['outstanding_shares'])
+                : null;
+
+            $updateData = ['updated_at' => now()];
+            if ($latestEps !== null) $updateData['eps'] = $latestEps;
+            if ($bvps !== null) $updateData['book_value'] = $bvps;
+            if (isset($report['overview']['sub_industry'])) $updateData['sub_industry'] = $report['overview']['sub_industry'];
+            if (isset($report['overview']['sector'])) $updateData['sector'] = $report['overview']['sector'];
+
+            \Illuminate\Support\Facades\DB::table('master_stocks')
+                ->where('code', $cleanSymbol)
+                ->update($updateData);
+        }
+
+        // 2. Quarterly Financials (last 20 quarters / 5 years)
+        $quarterlyData = $this->fetchCompanyQuarterlyFinancials($cleanSymbol, 20);
+        if (is_array($quarterlyData)) {
+            foreach ($quarterlyData as $qRow) {
+                if (empty($qRow['date'])) continue;
+
+                $dateObj = \Carbon\Carbon::parse($qRow['date']);
+                $year = $dateObj->year;
+                $month = $dateObj->month;
+
+                // Determine quarter code (Q1, Q2, Q3, Q4)
+                if ($month <= 3) {
+                    $qCode = 'Q1';
+                } elseif ($month <= 6) {
+                    $qCode = 'Q2';
+                } elseif ($month <= 9) {
+                    $qCode = 'Q3';
+                } else {
+                    $qCode = 'Q4';
+                }
+
+                \Illuminate\Support\Facades\DB::table('emiten_financials')->updateOrInsert(
+                    [
+                        'kode'        => $cleanSymbol,
+                        'period_type' => 'Quarterly',
+                        'period'      => $qCode,
+                        'year'        => $year,
+                    ],
+                    [
+                        'quarter'              => $qCode,
+                        'currency'             => 'IDR',
+                        'unit'                 => 'full',
+                        'revenue'              => $qRow['revenue'] ?? null,
+                        'gross_profit'         => $qRow['gross_profit'] ?? null,
+                        'operating_profit'     => $qRow['operating_pnl'] ?? $qRow['ebit'] ?? null,
+                        'ebitda'               => $qRow['ebitda'] ?? null,
+                        'profit_before_tax'    => $qRow['earnings_before_tax'] ?? null,
+                        'net_profit'           => $qRow['earnings'] ?? null,
+                        'total_assets'         => $qRow['total_assets'] ?? null,
+                        'cash_and_equivalents' => $qRow['cash_and_short_term_investments'] ?? $qRow['cash_only'] ?? null,
+                        'total_liabilities'    => $qRow['total_liabilities'] ?? null,
+                        'total_equity'         => $qRow['total_equity'] ?? null,
+                        'operating_cash_flow'  => $qRow['operating_cash_flow'] ?? null,
+                        'investing_cash_flow'  => $qRow['investing_cash_flow'] ?? null,
+                        'financing_cash_flow'  => $qRow['financing_cash_flow'] ?? null,
+                        'free_cash_flow'       => $qRow['free_cash_flow'] ?? null,
+                        'validation_status'    => 'Validated',
+                        'updated_at'           => now(),
+                    ]
+                );
+                $savedCount++;
+            }
+        }
+
+        return $savedCount;
+    }
+
+    /**
      * Persist index snapshots to market_snapshots table.
      */
     public function persistIndexSnapshots(array $snapshots): void

@@ -190,5 +190,36 @@ class MasterStockController extends Controller
 
         return back()->with('success', "Emiten {$code} berhasil dihapus.");
     }
+
+    /**
+     * Trigger sync data keuangan emiten (5 tahun) dari Sectors API.
+     */
+    public function syncFinancials(Request $request, \App\Services\SectorsApiService $sectorsService)
+    {
+        $code = strtoupper(trim($request->input('code', '')));
+        
+        if (!empty($code)) {
+            try {
+                $count = $sectorsService->syncCompanyFinancials($code);
+                if ($count > 0) {
+                    return back()->with('success', "Berhasil sync data keuangan 5 tahun untuk emiten {$code} ({$count} tahun laporan).");
+                }
+                return back()->withErrors(['message' => "Gagal menarik data keuangan untuk {$code} atau data tidak ditemukan."]);
+            } catch (\Exception $e) {
+                Log::error("syncFinancials error for {$code}: " . $e->getMessage());
+                return back()->withErrors(['message' => "Error sync {$code}: " . $e->getMessage()]);
+            }
+        }
+
+        // Mass sync in background / batch
+        try {
+            \Illuminate\Support\Facades\Artisan::call('sectors:sync-financials', ['--limit' => 50]);
+            $output = \Illuminate\Support\Facades\Artisan::output();
+            return back()->with('success', "Sync data keuangan batch (50 emiten) diproses: " . trim($output));
+        } catch (\Exception $e) {
+            Log::error("syncFinancials batch error: " . $e->getMessage());
+            return back()->withErrors(['message' => "Error sync batch: " . $e->getMessage()]);
+        }
+    }
 }
 

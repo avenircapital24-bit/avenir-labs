@@ -55,4 +55,11 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
      - Restart daemon PHP 8.2: `/etc/init.d/php-fpm82 start` atau `systemctl restart php-fpm82.service`.
      - Jika servis gagal restart karena port/socket sibuk (*unit process remains running*): jalankan `pkill -9 -f php-fpm`, lalu jalankan `/etc/init.d/php-fpm82 start`.
 
-**PENTING**: Jika instruksi dari pengguna kurang jelas atau Anda ragu mengenai struktur data, selesaikan dengan bertanya terlebih dahulu. Selalu berikan jawaban yang singkat, padat, dan langsung ke inti (kode).
+5. **Integrasi Sectors.app API (`https://api.sectors.app/v2`) & Pemisahan Menu Admin**:
+   - **Penggunaan `SectorsApiService`**: SEMUA panggilan ke `api.sectors.app` wajib menggunakan `App\Services\SectorsApiService` yang sudah dilengkapi rotasi otomatis 3 API key (`SECTOR_API_KEY`, `SECTOR_API_KEY_2`, `SECTOR_API_KEY_3`) saat kena rate limit (HTTP 429 / monthly limit exceeded).
+   - **Pemisahan Menu CMS Admin**:
+     - **`/admin/master-stock`** (`MasterStockController`): Tempat pengelolaan data master emiten (`master_stocks`), profil, sektor, rasio keuangan, serta penarikan/sinkronisasi laporan keuangan emiten 5 tahun ke tabel `emiten_financials`.
+     - **`/admin/eod-uploads`** (`EodUploadController`): Khusus mengunggah dan memproses file Excel harian *Stock Summary IDX* ke tabel `stock_prices` dan `foreign_flow_daily`. DILARANG mencampur logika sync API emiten ke menu ini.
+   - **Protokol Sync Data Keuangan 5 Tahun**: Penarikan data massal dilakukan secara asinkron (background queue / CLI command `php artisan sectors:sync-financials`) agar tidak mengalami timeout HTTP request.
+
+**PENTING**: Jika instruksi dari pengguna kurang jelas atau Anda ragu mengenai struktur data, selesaikan dengan bertanya terlebih dahulu. Selalu berikan jawaban megenai analisa yang singkat, padat, dan langsung ke inti.

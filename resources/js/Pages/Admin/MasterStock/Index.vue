@@ -68,6 +68,42 @@ const syncLogos = () => {
     });
 };
 
+/* ── Sync Financials (Sectors API) ── */
+const syncingFinancials = ref(false);
+const syncFinancials = (code = null) => {
+    const isSingle = !!code;
+    Swal.fire({
+        title: isSingle ? `Sync Data Keuangan ${code}?` : 'Sync Data Keuangan Emiten (5 Tahun)?',
+        text: isSingle 
+            ? `Panggil laporan keuangan 5 tahunan emiten ${code} dari Sectors API.`
+            : 'Menarik data laporan keuangan 5 tahun untuk batch emiten dari Sectors API.',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#1ea95b',
+        cancelButtonColor: '#374151',
+        confirmButtonText: 'Ya, Sync Sekarang!',
+        cancelButtonText: 'Batal',
+        background: '#0b1210',
+        color: '#fff',
+    }).then((result) => {
+        if (result.isConfirmed) {
+            syncingFinancials.value = true;
+            router.post(route('admin.master-stock.sync-financials'), { code }, {
+                preserveScroll: true,
+                onSuccess: (page) => {
+                    syncingFinancials.value = false;
+                    Swal.fire({ icon: 'success', title: 'Sync Berhasil!', text: page.props.flash?.success, background: '#0b1210', color: '#fff', confirmButtonColor: '#1ea95b' });
+                },
+                onError: (errors) => {
+                    syncingFinancials.value = false;
+                    Swal.fire({ icon: 'error', title: 'Sync Gagal', text: errors.message || 'Gagal menarik data dari Sectors API.', background: '#0b1210', color: '#fff', confirmButtonColor: '#dc2626' });
+                },
+                onFinish: () => { syncingFinancials.value = false; },
+            });
+        }
+    });
+};
+
 /* ── Edit Modal ── */
 const editModal = ref(false);
 const editForm = useForm({ code: '', name: '', sector: '', sub_industry_code: '', sub_industry: '', is_sharia: false, logo_url: '', fs_date: '', fiscal_year_end: '' });
@@ -163,11 +199,18 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
                 <h2 class="font-semibold text-xl leading-tight" style="color: #6dff9d">
                     Master Emiten
                 </h2>
-                <button @click="syncLogos" :disabled="syncingLogos"
-                    class="btn flex items-center gap-2 text-sm">
-                    <RefreshCw :class="['w-4 h-4', syncingLogos && 'animate-spin']" />
-                    Sync Logo IDX
-                </button>
+                <div class="flex items-center gap-2">
+                    <button @click="syncLogos" :disabled="syncingLogos"
+                        class="btn flex items-center gap-2 text-sm">
+                        <RefreshCw :class="['w-4 h-4', syncingLogos && 'animate-spin']" />
+                        Sync Logo IDX
+                    </button>
+                    <button @click="syncFinancials()" :disabled="syncingFinancials"
+                        class="btn flex items-center gap-2 text-sm bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-600/50">
+                        <RefreshCw :class="['w-4 h-4', syncingFinancials && 'animate-spin']" />
+                        Sync Keuangan (Sectors API)
+                    </button>
+                </div>
             </div>
 
             <!-- Stats -->
@@ -280,6 +323,9 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
                                 <td class="text-xs text-[var(--muted)]">{{ stock.fs_date }}</td>
                                 <td>
                                     <div class="flex justify-end gap-2">
+                                        <button @click="syncFinancials(stock.code)" class="miniBtn flex items-center gap-1 bg-emerald-950/40 text-emerald-300 border-emerald-800/50 hover:bg-emerald-900/60" title="Sync data keuangan 5 tahun dari Sectors API">
+                                            <RefreshCw class="w-3 h-3" /> Sync FS
+                                        </button>
                                         <button @click="openEdit(stock)" class="miniBtn flex items-center gap-1">
                                             <Pencil class="w-3 h-3" /> Edit
                                         </button>
