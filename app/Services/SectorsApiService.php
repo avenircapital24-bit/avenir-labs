@@ -44,12 +44,7 @@ class SectorsApiService
             Log::info("SectorsApiService: Rotating to API Key index {$this->currentKeyIndex}");
             return true;
         }
-        
-        // Loop back to key index 0 with 2s rate limit cooldown
-        $this->currentKeyIndex = 0;
-        Log::info("SectorsApiService: All API keys cycled, cooling down for 2 seconds to reset rate limit...");
-        sleep(2);
-        return true;
+        return false;
     }
 
     protected function isLimitExceeded(?\Illuminate\Http\Client\Response $response): bool
@@ -60,7 +55,11 @@ class SectorsApiService
 
     protected function executeWithRotation(\Closure $requestCallback)
     {
-        while (true) {
+        $attempts = 0;
+        $maxAttempts = max(1, count($this->apiKeys)) * 2;
+
+        while ($attempts < $maxAttempts) {
+            $attempts++;
             $response = $requestCallback();
             
             if (is_array($response)) {
@@ -75,7 +74,8 @@ class SectorsApiService
                     if ($this->rotateKey()) {
                         continue;
                     } else {
-                        throw new \Exception("Sectors API Limit Exceeded on all keys.");
+                        Log::warning("Sectors API Limit Exceeded on all keys.");
+                        return $response;
                     }
                 }
                 return $response;
@@ -85,12 +85,15 @@ class SectorsApiService
                 if ($this->rotateKey()) {
                     continue;
                 } else {
-                    throw new \Exception("Sectors API Limit Exceeded on all keys.");
+                    Log::warning("Sectors API Limit Exceeded on all keys.");
+                    return $response;
                 }
             }
             
             return $response;
         }
+
+        return null;
     }
 
     /**
