@@ -9,7 +9,7 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('market:fetch')->everyMinute();
-Schedule::command('news:fetch-rss')->hourly();
+Schedule::command('news:fetch-rss')->everyFifteenMinutes();
 
 // // Sync Sectors API data setiap hari jam 17:00 WIB (10:00 UTC) — setelah market close
 // // + jam 07:00 WIB (00:00 UTC) untuk pre-market brief

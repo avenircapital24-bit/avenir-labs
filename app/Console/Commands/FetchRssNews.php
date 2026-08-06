@@ -27,24 +27,32 @@ class FetchRssNews extends Command
             'url' => 'https://www.cnbcindonesia.com/market/rss'
         ],
         [
-            'source' => 'Kontan',
-            'url' => 'https://nasional.kontan.co.id/rss'
+            'source' => 'CNBC Indonesia',
+            'url' => 'https://www.cnbcindonesia.com/news/rss'
         ],
         [
-            'source' => 'Bisnis.com',
-            'url' => 'https://www.bisnis.com/rss'
-        ],
-        [
-            'source' => 'Investor.id',
-            'url' => 'https://investor.id/rss'
+            'source' => 'CNBC Indonesia',
+            'url' => 'https://www.cnbcindonesia.com/syariah/rss'
         ],
         [
             'source' => 'CNN Indonesia',
             'url' => 'https://www.cnnindonesia.com/ekonomi/rss'
         ],
         [
-            'source' => 'Okezone',
-            'url' => 'https://economy.okezone.com/rss'
+            'source' => 'Kontan',
+            'url' => 'https://keuangan.kontan.co.id/rss'
+        ],
+        [
+            'source' => 'Tempo',
+            'url' => 'https://rss.tempo.co/bisnis'
+        ],
+        [
+            'source' => 'Republika',
+            'url' => 'https://www.republika.co.id/rss/ekonomi'
+        ],
+        [
+            'source' => 'Sindonews',
+            'url' => 'https://ekbis.sindonews.com/rss'
         ]
     ];
 
@@ -99,12 +107,29 @@ class FetchRssNews extends Command
                             $publishedAt = Carbon::now();
                         }
 
-                        // Try to get image from enclosure or media:content if available
+                        // Try to get image from enclosure, media:content, or img tag
                         $coverImage = null;
                         if (isset($item->enclosure)) {
                             $attributes = $item->enclosure->attributes();
-                            if (isset($attributes['url']) && str_starts_with((string)$attributes['type'], 'image/')) {
+                            if (isset($attributes['url']) && (empty($attributes['type']) || str_starts_with((string)$attributes['type'], 'image/'))) {
                                 $coverImage = (string)$attributes['url'];
+                            }
+                        }
+
+                        if (!$coverImage) {
+                            $media = $item->children('media', true);
+                            if (isset($media->content)) {
+                                $attributes = $media->content->attributes();
+                                if (isset($attributes['url'])) {
+                                    $coverImage = (string)$attributes['url'];
+                                }
+                            }
+                        }
+
+                        if (!$coverImage) {
+                            $rawDesc = (string)$item->description;
+                            if (preg_match('/<img[^>]+src=["\']([^"\']+)["\']/i', $rawDesc, $matches)) {
+                                $coverImage = $matches[1];
                             }
                         }
 
