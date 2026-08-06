@@ -321,6 +321,22 @@ class OwnershipController extends Controller
 
         $data['dbOverrides'] = $dbOverrides;
 
-        return response()->json($data, 200, ['Content-Type' => 'application/json']);
+        $jsonString = json_encode($data);
+        $acceptEncoding = request()->header('Accept-Encoding', '');
+
+        if (str_contains($acceptEncoding, 'gzip') && function_exists('gzencode')) {
+            $compressed = gzencode($jsonString, 6);
+            return response($compressed, 200, [
+                'Content-Type' => 'application/json',
+                'Content-Encoding' => 'gzip',
+                'Content-Length' => strlen($compressed),
+                'Cache-Control' => 'public, max-age=120, stale-while-revalidate=600',
+            ]);
+        }
+
+        return response($jsonString, 200, [
+            'Content-Type' => 'application/json',
+            'Cache-Control' => 'public, max-age=120, stale-while-revalidate=600',
+        ]);
     }
 }
