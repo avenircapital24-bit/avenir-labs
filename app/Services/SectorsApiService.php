@@ -44,7 +44,12 @@ class SectorsApiService
             Log::info("SectorsApiService: Rotating to API Key index {$this->currentKeyIndex}");
             return true;
         }
-        return false;
+        
+        // Loop back to key index 0 with 2s rate limit cooldown
+        $this->currentKeyIndex = 0;
+        Log::info("SectorsApiService: All API keys cycled, cooling down for 2 seconds to reset rate limit...");
+        sleep(2);
+        return true;
     }
 
     protected function isLimitExceeded(?\Illuminate\Http\Client\Response $response): bool
