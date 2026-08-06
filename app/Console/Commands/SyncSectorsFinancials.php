@@ -58,7 +58,7 @@ class SyncSectorsFinancials extends Command
                 $this->error("\nError syncing {$code}: " . $e->getMessage());
             }
             $bar->advance();
-            usleep(100000); // 100ms pause
+            usleep(250000); // 250ms pause between tickers
         }
 
         $bar->finish();
