@@ -2121,7 +2121,25 @@ function renderInsider(){
     <div class="govStat"><div class="gl">Snapshot harian</div><div class="gv">${snapCount}</div><div class="gn">file KSEI diunggah</div></div>
   </div>`;
 
-  const dateOptsBtn = `<button type="button" class="customDateBtn" onclick="triggerInsiderDatePicker()">📅 ${activeDate==='all'?`Semua tanggal (${availDates.length})`:activeDate} ▼</button>`;
+function formatInsiderDateLabel(d) {
+  if (!d || d === 'all') return 'Semua tanggal';
+  const mons = { 'JAN':'Jan', 'FEB':'Feb', 'MAR':'Mar', 'APR':'Apr', 'MAY':'Mei', 'MEI':'Mei', 'JUN':'Jun', 'JUL':'Jul', 'AUG':'Agu', 'AGU':'Agu', 'SEP':'Sep', 'OCT':'Okt', 'OKT':'Okt', 'NOV':'Nov', 'DEC':'Des', 'DES':'Des' };
+  const mKsei = String(d).toUpperCase().match(/^(\d{1,2})[-\s]?([A-Z]{3})[A-Z]*[-\s]?(\d{4})$/);
+  if (mKsei) {
+    const day = mKsei[1];
+    const mon = mons[mKsei[2]] || mKsei[2];
+    const yr = mKsei[3];
+    return `${day} ${mon} ${yr}`;
+  }
+  const mIso = String(d).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (mIso) {
+    const MN = {'01':'Jan','02':'Feb','03':'Mar','04':'Apr','05':'Mei','06':'Jun','07':'Jul','08':'Agu','09':'Sep','10':'Okt','11':'Nov','12':'Des'};
+    return `${parseInt(mIso[3],10)} ${MN[mIso[2]]||mIso[2]} ${mIso[1]}`;
+  }
+  return d;
+}
+
+  const dateOptsBtn = `<button type="button" class="customDateBtn" onclick="triggerInsiderDatePicker()">📅 ${activeDate==='all'?`Semua tanggal (${availDates.length})`:formatInsiderDateLabel(activeDate)} ▼</button>`;
   const bar=`<div class="filterBar">
     ${dateOptsBtn}
     <input id="insSearch" placeholder="Cari emiten atau nama pemegang saham..." value="${insiderSearch.replace(/"/g,'&quot;')}"/>
@@ -2139,7 +2157,7 @@ function renderInsider(){
     const col=up?'var(--green)':'var(--red)';
     const dpct=(m.pctNow!=null&&m.pctPrev!=null)?(m.pctNow-m.pctPrev):null;
     return `<tr>
-      <td class="muted small">${m.dateNow||'—'}</td>
+      <td class="muted small">${formatInsiderDateLabel(m.dateNow)||'—'}</td>
       <td><span class="linkish" onclick="setSelected('E:${m.ticker}')">${m.ticker}</span></td>
       <td>${shortLabel(m.investor,32)}${m.type?` <span class="insTag">${m.type==='L'?'Dom':m.type==='F'?'Asing':m.type}</span>`:''}</td>
       <td>${up?'<span class="tag" style="background:rgba(53,208,111,.14);color:#6dff9d;border-color:rgba(53,208,111,.4)">Akumulasi</span>':'<span class="tag" style="background:rgba(255,92,103,.12);color:#ff8087;border-color:rgba(255,92,103,.35)">Distribusi</span>'}</td>
@@ -2149,7 +2167,7 @@ function renderInsider(){
     </tr>`;
   }).join('');
 
-  const table=`<div class="panel" style="box-shadow:none"><div class="panelHead"><h3>Perubahan kepemilikan ≥5%${activeDate!=='all'?` · ${activeDate}`:''}</h3><span class="muted small">${list.length} hasil${list.length>400?' · 400 teratas':''}</span></div>
+  const table=`<div class="panel" style="box-shadow:none"><div class="panelHead"><h3>Perubahan kepemilikan ≥5%${activeDate!=='all'?` · ${formatInsiderDateLabel(activeDate)}`:''}</h3><span class="muted small">${list.length} hasil${list.length>400?' · 400 teratas':''}</span></div>
     <div class="tableWrap"><table class="tbl">${tableHtml(['Tanggal','Emiten','Pemegang Saham','Aksi','Saham berubah','Δ%','% Sesudah'],
       rows?[rows]:['<tr><td colspan="7" class="muted">Tidak ada perubahan cocok filter.</td></tr>'])}</table></div></div>`;
 
@@ -2161,10 +2179,10 @@ function renderInsider(){
 }
 
 window.triggerInsiderDatePicker = function() {
-  const movs=(insiderData.changes||insiderData.movements||[]);
-  const availDates=[...new Set(movs.map(m=>m.dateNow).filter(Boolean))].sort().reverse();
+  const snaps = (insiderData.snapshots || []);
+  const availDates = [...new Set(snaps.map(s => s.dateNow).filter(Boolean))].sort((a,b)=>parseKseiDate(b)-parseKseiDate(a));
   const options = [{ val: 'all', label: `Semua tanggal (${availDates.length})` }]
-    .concat(availDates.map(d => ({ val: d, label: d })));
+    .concat(availDates.map(d => ({ val: d, label: formatInsiderDateLabel(d) })));
   openDatePickerModal({
     title: 'Pilih Tanggal Snapshot',
     options: options,
