@@ -440,12 +440,12 @@ class SectorsApiService
                     ->get("{$this->baseUrl}/company/report/{$cleanSymbol}/");
             });
 
-            if ($response->successful()) {
+            if ($response && $response->successful()) {
                 $this->logSync('company_report', 'success', 1, $startedAt);
                 return $response->json() ?? [];
             }
 
-            $this->logSync('company_report', 'failed', 0, $startedAt, $response->body());
+            $this->logSync('company_report', 'failed', 0, $startedAt, $response ? $response->body() : 'Null response / limit exceeded');
         } catch (\Throwable $e) {
             Log::error("SectorsApiService::fetchCompanyReport exception for {$cleanSymbol}: " . $e->getMessage());
             $this->logSync('company_report', 'failed', 1, $startedAt, $e->getMessage());
@@ -471,12 +471,12 @@ class SectorsApiService
                     ]);
             });
 
-            if ($response->successful()) {
+            if ($response && $response->successful()) {
                 $this->logSync('company_quarterly_financials', 'success', 1, $startedAt);
                 return $response->json() ?? [];
             }
 
-            $this->logSync('company_quarterly_financials', 'failed', 0, $startedAt, $response->body());
+            $this->logSync('company_quarterly_financials', 'failed', 0, $startedAt, $response ? $response->body() : 'Null response / limit exceeded');
         } catch (\Throwable $e) {
             Log::error("SectorsApiService::fetchCompanyQuarterlyFinancials exception for {$cleanSymbol}: " . $e->getMessage());
             $this->logSync('company_quarterly_financials', 'failed', 1, $startedAt, $e->getMessage());
