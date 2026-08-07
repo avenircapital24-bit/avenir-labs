@@ -336,9 +336,7 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', handleOutsideCli
             <span class="nav-mobile-group-label">Market Intelligence</span>
             <Link href="/desk-brief" class="nav-mobile-link" :class="{ active: $page.component === 'DeskBrief/Index' }" @click="mobileMenuOpen = false">Desk Brief</Link>
             <Link href="/desk-brief/ownership-intelligence" class="nav-mobile-link" :class="{ active: $page.component === 'OwnershipIntelligence/Index' }" @click="mobileMenuOpen = false">Ownership Intelligence</Link>
-            <span class="nav-mobile-link" style="opacity: 0.5;">Smart Money Flow (Soon)</span>
-            <span class="nav-mobile-link" style="opacity: 0.5;">Event Radar (Soon)</span>
-            <span class="nav-mobile-link" style="opacity: 0.5;">Sector Rotation (Soon)</span>
+            <Link href="/desk-brief/terminal" class="nav-mobile-link" :class="{ active: $page.component === 'AvenirTerminal/Index' }" @click="mobileMenuOpen = false">Avenir Terminal</Link>
           </div>
 
           <div class="nav-mobile-group">
