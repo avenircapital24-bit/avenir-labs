@@ -118,6 +118,7 @@ const navigationGroups = [
       { name: 'Emiten Hub', href: route('admin.emitens.index'), icon: TrendingUp, current: route().current('admin.emitens.*'), roles: ['admin'] },
       { name: 'Master Emiten', href: route('admin.master-stock.index'), icon: Building2, current: route().current('admin.master-stock.*'), roles: ['admin'] },
       { name: 'EOD Uploads', href: route('admin.eod-uploads.index'), icon: Upload, current: route().current('admin.eod-uploads.*'), roles: ['admin', 'tim_internal'] },
+      { name: 'Financial Ratios', href: route('admin.financial-ratios.index'), icon: Database, current: route().current('admin.financial-ratios.*'), roles: ['admin', 'tim_internal'] },
       { name: 'Web Settings', href: route('admin.settings.index'), icon: SettingsIcon, current: route().current('admin.settings.index'), roles: ['admin'] },
     ]
   }

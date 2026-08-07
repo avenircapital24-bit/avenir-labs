@@ -26,7 +26,7 @@ const isHomePage = computed(() => [
   'Home', 'Dashboard', 'User/Dashboard', 'Artikel', 'ArtikelDetail', 'News', 'NewsDetail', 
   'About', 'Partners', 'Subscription', 'KatalogDetail', 'EmitenHub/Index', 
   'EmitenHub/Show', 'Watchlist/Index', 'KIBrief/Index', 'Disclosure/Index',
-  'Mitra/Register', 'Profile', 'Profile/Edit', 'DeskBrief/Index', 'DeskBrief/WhatChanged', 'OwnershipIntelligence/Index'
+  'Mitra/Register', 'Profile', 'Profile/Edit', 'DeskBrief/Index', 'DeskBrief/WhatChanged', 'OwnershipIntelligence/Index', 'AvenirTerminal/Index'
 ].includes(page.component));
 
 const sendingVerification = ref(false);
@@ -133,7 +133,7 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', handleOutsideCli
           
           <!-- Market Intelligence Dropdown -->
           <div class="nav-dropdown-wrap" @mouseenter="marketDropdownOpen = true" @mouseleave="marketDropdownOpen = false">
-            <button class="nav-link dropdown-toggle" :class="{ active: ['DeskBrief/Index', 'OwnershipIntelligence/Index'].includes($page.component) }">
+            <button class="nav-link dropdown-toggle" :class="{ active: ['DeskBrief/Index', 'OwnershipIntelligence/Index', 'AvenirTerminal/Index'].includes($page.component) }">
               Market Intelligence
               <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="6 9 12 15 18 9"/></svg>
             </button>
@@ -147,18 +147,10 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', handleOutsideCli
                   <strong>Ownership Intelligence</strong>
                   <span class="nav-dd-desc">Linked Network & Changes</span>
                 </Link>
-                <div class="nav-dd-item" style="opacity: 0.5; cursor: default;">
-                  <strong>Smart Money Flow</strong>
-                  <span class="nav-dd-desc">Coming Soon</span>
-                </div>
-                <div class="nav-dd-item" style="opacity: 0.5; cursor: default;">
-                  <strong>Event-to-Impact Radar</strong>
-                  <span class="nav-dd-desc">Coming Soon</span>
-                </div>
-                <div class="nav-dd-item" style="opacity: 0.5; cursor: default;">
-                  <strong>Sector Rotation</strong>
-                  <span class="nav-dd-desc">Coming Soon</span>
-                </div>
+                <Link href="/desk-brief/terminal" class="nav-dd-item">
+                  <strong>Avenir Terminal</strong>
+                  <span class="nav-dd-desc">IDX Emiten Terminal & Analytics</span>
+                </Link>
               </div>
             </transition>
           </div>

@@ -46,6 +46,11 @@ class DeskBriefController extends Controller
         return Inertia::render('OwnershipIntelligence/IndexMockup');
     }
 
+    public function terminal()
+    {
+        return Inertia::render('AvenirTerminal/Index');
+    }
+
     public function index(Request $request, \App\Services\MarketIntelligence\DeltaEngine $deltaEngine)
     {
         $previewId = $request->query('preview_id');
