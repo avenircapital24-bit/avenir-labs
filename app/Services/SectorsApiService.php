@@ -290,7 +290,7 @@ class SectorsApiService
                     ]);
             });
 
-            if ($response->successful()) {
+            if ($response && $response->successful()) {
                 $this->logSync('top_changes', 'success', 1, $startedAt);
                 $data = $response->json();
 
@@ -316,7 +316,7 @@ class SectorsApiService
                 ];
             }
 
-            $this->logSync('top_changes', 'failed', 0, $startedAt, $response->body());
+            $this->logSync('top_changes', 'failed', 0, $startedAt, $response ? $response->body() : 'Null response');
         } catch (\Throwable $e) {
             Log::error('SectorsApiService::fetchTopMovers exception: ' . $e->getMessage());
             $this->logSync('top_changes', 'failed', 1, $startedAt, $e->getMessage());
@@ -344,7 +344,7 @@ class SectorsApiService
                     ]);
             });
 
-            if ($response->successful()) {
+            if ($response && $response->successful()) {
                 $this->logSync('most_traded', 'success', 1, $startedAt);
                 $data = $response->json();
 
@@ -353,7 +353,7 @@ class SectorsApiService
                 return array_slice($dayData, 0, 10);
             }
 
-            $this->logSync('most_traded', 'failed', 0, $startedAt, $response->body());
+            $this->logSync('most_traded', 'failed', 0, $startedAt, $response ? $response->body() : 'Null response');
         } catch (\Throwable $e) {
             Log::error('SectorsApiService::fetchMostTraded exception: ' . $e->getMessage());
             $this->logSync('most_traded', 'failed', 1, $startedAt, $e->getMessage());
@@ -384,7 +384,7 @@ class SectorsApiService
                     ->get("{$this->baseUrl}/brokers/top/", $params);
             });
             
-            if ($response->successful()) {
+            if ($response && $response->successful()) {
                 $data = $response->json();
                 if (isset($data['results']) && is_array($data['results'])) return $data['results'];
                 if (isset($data['data']) && is_array($data['data'])) return $data['data'];
@@ -413,7 +413,7 @@ class SectorsApiService
                     ->get("{$this->baseUrl}/companies/", $params);
             });
             
-            if ($response->successful()) {
+            if ($response && $response->successful()) {
                 $data = $response->json();
                 if (isset($data['results']) && is_array($data['results'])) return $data['results'];
                 if (isset($data['data']) && is_array($data['data'])) return $data['data'];
