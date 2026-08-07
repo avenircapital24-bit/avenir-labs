@@ -103,7 +103,7 @@ class ProcessOwnershipCsvJob implements ShouldQueue
         file_put_contents($masterStocksFile, json_encode(['byCode' => $masterStocks]));
 
         $scriptPath = base_path('scripts/build_ownership_excel.py');
-        $command = escapeshellcmd("python3 " . escapeshellarg($scriptPath) . " " . escapeshellarg($daily5pctFile) . " " . escapeshellarg($monthlyTypeFile) . " " . escapeshellarg($monthlyClassificationFile) . " " . escapeshellarg($monthly1pctFile) . " " . escapeshellarg($brokersFile) . " " . escapeshellarg($masterStocksFile));
+        $command = "python3 " . escapeshellarg($scriptPath) . " " . escapeshellarg($daily5pctFile) . " " . escapeshellarg($monthlyTypeFile) . " " . escapeshellarg($monthlyClassificationFile) . " " . escapeshellarg($monthly1pctFile) . " " . escapeshellarg($brokersFile) . " " . escapeshellarg($masterStocksFile);
         
         Log::info("Running command: $command");
         $output = shell_exec($command);

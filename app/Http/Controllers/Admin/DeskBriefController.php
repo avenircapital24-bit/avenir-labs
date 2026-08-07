@@ -406,6 +406,12 @@ class DeskBriefController extends Controller
 
             \Maatwebsite\Excel\Facades\Excel::import(new \App\Imports\MasterStockImport, $fullPath);
 
+            // Record MASTERLIST_PATH so findLatestMasterlist can find it
+            \App\Models\MarketSnapshot::updateOrCreate(
+                ['date' => today()->toDateString(), 'symbol_or_metric' => 'MASTERLIST_PATH'],
+                ['source' => $fullPath]
+            );
+
             // Regenerate sector_master.csv for Python sector_rotation.py
             $this->rebuildSectorMasterCsv($fullPath);
 
@@ -815,15 +821,30 @@ PYTHON;
             ->orderBy('date', 'desc')
             ->first();
 
-        if ($latest && file_exists($latest->source)) {
+        if ($latest && !empty($latest->source) && file_exists($latest->source)) {
             return $latest->source;
         }
 
-        // Fallback: scan the ready-upload folder
-        $readyUploadDir = '/home/hasanarofid/Documents/hasanarofid/avenir/ready-upload';
-        $files = glob($readyUploadDir . '/Financial Data*.xlsx');
+        // Search repository docs for default masterlist files
+        $candidates = [
+            base_path('docs/PRD/avenir-terminal/Financial Data and Ratio - May 2026.xlsx'),
+            base_path('docs/PRD/ownership/Ownership_Mapping-4.xlsx'),
+            base_path('docs/PRD/ownership/Ownership_Mapping-3.xlsx'),
+        ];
+        foreach ($candidates as $file) {
+            if (file_exists($file)) {
+                return $file;
+            }
+        }
+
+        // Fallback: scan storage masterlist uploads
+        $files = glob(storage_path('app/private/masterlist/*.xlsx')) 
+            ?: (glob(storage_path('app/masterlist/*.xlsx')) ?: []);
         if ($files) {
-            return end($files);
+            usort($files, function ($a, $b) {
+                return filemtime($b) - filemtime($a);
+            });
+            return $files[0];
         }
 
         return '';

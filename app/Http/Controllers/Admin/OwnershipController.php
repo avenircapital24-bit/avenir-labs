@@ -108,10 +108,10 @@ class OwnershipController extends Controller
                 'updated_at' => now(),
             ]);
 
-            // Dispatch job synchronously to process the Excel files immediately
+            // Dispatch job to process the Excel files in background
             $primaryDailyPath = count($daily5pctPaths) > 0 ? implode('|', $daily5pctPaths) : null;
-            ProcessOwnershipCsvJob::dispatchSync($snapshotId, $primaryDailyPath, $monthlyTypePath, $monthlyClassificationPath, $monthly1pctPath);
-            Log::info("ProcessOwnershipCsvJob Processed Synchronously. Snapshot ID: $snapshotId, Daily files count: " . count($daily5pctPaths));
+            ProcessOwnershipCsvJob::dispatch($snapshotId, $primaryDailyPath, $monthlyTypePath, $monthlyClassificationPath, $monthly1pctPath);
+            Log::info("ProcessOwnershipCsvJob Dispatched to Queue. Snapshot ID: $snapshotId, Daily files count: " . count($daily5pctPaths));
 
             return back()->with('success', ($hasDaily ? count($daily5pctPaths) . ' ' : '') . 'File Excel KSEI berhasil diunggah. Sistem sedang memproses data di latar belakang. Silakan refresh halaman dalam 1 menit.');
             
