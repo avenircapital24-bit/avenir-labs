@@ -663,19 +663,23 @@ const showBreakdown = (stance) => {
           </div>
           <div class="mb-6">
             <label class="block text-sm font-medium text-gray-300 mb-2">File Excel (Ringkasan Saham)</label>
-            <div class="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-700 border-dashed rounded-lg hover:border-purple-500 hover:bg-purple-500/5 transition-all">
+            <div class="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-dashed rounded-lg transition-all" :class="ringkasanSahamForm.ringkasan_saham ? 'border-emerald-500/50 bg-emerald-500/5' : 'border-gray-700 hover:border-purple-500 hover:bg-purple-500/5'">
               <div class="space-y-1 text-center">
-                <svg class="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true">
+                <CheckCircle v-if="ringkasanSahamForm.ringkasan_saham" class="mx-auto h-10 w-10 text-emerald-400 animate-bounce-short" />
+                <svg v-else class="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true">
                   <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
                 <div class="flex text-sm text-gray-400 justify-center">
                   <label for="ringkasan-upload" class="relative cursor-pointer bg-[#1A1A1A] rounded-md font-medium text-purple-400 hover:text-purple-300 focus-within:outline-none">
-                    <span>Upload a file</span>
+                    <span>{{ ringkasanSahamForm.ringkasan_saham ? 'Ganti File' : 'Upload a file' }}</span>
                     <input id="ringkasan-upload" name="ringkasan-upload" type="file" accept=".xlsx,.xls,.csv" class="sr-only" @change="handleRingkasanSahamChange" />
                   </label>
                 </div>
-                <p class="text-xs text-gray-500 mt-2">
-                  {{ ringkasanSahamForm.ringkasan_saham ? ringkasanSahamForm.ringkasan_saham.name : 'Excel up to 50MB' }}
+                <p v-if="ringkasanSahamForm.ringkasan_saham" class="text-xs text-emerald-400 font-medium mt-2 flex items-center justify-center gap-1">
+                  ✓ {{ ringkasanSahamForm.ringkasan_saham.name }} ({{ (ringkasanSahamForm.ringkasan_saham.size / 1024 / 1024).toFixed(2) }} MB)
+                </p>
+                <p v-else class="text-xs text-gray-500 mt-2">
+                  Excel up to 50MB
                 </p>
               </div>
             </div>
@@ -684,19 +688,23 @@ const showBreakdown = (stance) => {
 
           <div class="mb-6">
             <label class="block text-sm font-medium text-gray-300 mb-2">File Excel (Index Summary)</label>
-            <div class="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-700 border-dashed rounded-lg hover:border-purple-500 hover:bg-purple-500/5 transition-all">
+            <div class="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-dashed rounded-lg transition-all" :class="ringkasanSahamForm.index_summary ? 'border-emerald-500/50 bg-emerald-500/5' : 'border-gray-700 hover:border-purple-500 hover:bg-purple-500/5'">
               <div class="space-y-1 text-center">
-                <svg class="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true">
+                <CheckCircle v-if="ringkasanSahamForm.index_summary" class="mx-auto h-10 w-10 text-emerald-400" />
+                <svg v-else class="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true">
                   <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
                 <div class="flex text-sm text-gray-400 justify-center">
                   <label for="index-summary-upload" class="relative cursor-pointer bg-[#1A1A1A] rounded-md font-medium text-purple-400 hover:text-purple-300 focus-within:outline-none">
-                    <span>Upload a file</span>
+                    <span>{{ ringkasanSahamForm.index_summary ? 'Ganti File' : 'Upload a file' }}</span>
                     <input id="index-summary-upload" name="index-summary-upload" type="file" accept=".xlsx,.xls,.csv" class="sr-only" @change="handleIndexSummaryChange" />
                   </label>
                 </div>
-                <p class="text-xs text-gray-500 mt-2">
-                  {{ ringkasanSahamForm.index_summary ? ringkasanSahamForm.index_summary.name : 'Excel up to 50MB' }}
+                <p v-if="ringkasanSahamForm.index_summary" class="text-xs text-emerald-400 font-medium mt-2 flex items-center justify-center gap-1">
+                  ✓ {{ ringkasanSahamForm.index_summary.name }} ({{ (ringkasanSahamForm.index_summary.size / 1024 / 1024).toFixed(2) }} MB)
+                </p>
+                <p v-else class="text-xs text-gray-500 mt-2">
+                  Excel up to 50MB
                 </p>
               </div>
             </div>

@@ -56,7 +56,7 @@ class SectorsApiService
     protected function executeWithRotation(\Closure $requestCallback)
     {
         $attempts = 0;
-        $maxAttempts = max(1, count($this->apiKeys)) * 3;
+        $maxAttempts = max(1, count($this->apiKeys));
 
         while ($attempts < $maxAttempts) {
             $attempts++;
@@ -72,8 +72,8 @@ class SectorsApiService
                 }
                 if ($limitExceeded) {
                     if (!$this->rotateKey()) {
-                        $this->currentKeyIndex = 0;
-                        sleep(3);
+                        Log::warning("SectorsApiService: All API keys exhausted.");
+                        return null;
                     }
                     continue;
                 }
@@ -82,8 +82,8 @@ class SectorsApiService
             
             if ($this->isLimitExceeded($response)) {
                 if (!$this->rotateKey()) {
-                    $this->currentKeyIndex = 0;
-                    sleep(3);
+                    Log::warning("SectorsApiService: All API keys exhausted.");
+                    return null;
                 }
                 continue;
             }
