@@ -24,6 +24,29 @@ const props = defineProps({
             </div>
           </div>
           
+          <div v-if="user.is_subscriber" class="mt-6 p-6 rounded-xl bg-gradient-to-r from-[#5865F2]/20 to-[#4752C4]/10 border border-[#5865F2]/40 flex flex-col md:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-4">
+              <div class="w-12 h-12 rounded-xl bg-[#5865F2] text-white flex items-center justify-center text-2xl font-bold shadow-lg shadow-[#5865F2]/30">
+                💬
+              </div>
+              <div>
+                <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                  Komunitas VIP Member Discord
+                  <span class="px-2 py-0.5 text-[10px] uppercase font-extrabold bg-[#5865F2] text-white rounded-full">Khusus Subscriber</span>
+                </h3>
+                <p class="text-xs text-slate-300 mt-1">Gabung ke server Discord eksklusif Avenir untuk diskusi pasar modal, sinyal harian, &amp; tanya jawab langsung bersama Tim Analis.</p>
+              </div>
+            </div>
+            <a 
+              href="https://discord.gg/J2YHTNVm" 
+              target="_blank" 
+              rel="noopener noreferrer" 
+              class="px-5 py-2.5 bg-[#5865F2] hover:bg-[#4752C4] text-white font-bold text-sm rounded-lg shadow-md shadow-[#5865F2]/40 transition-all flex items-center gap-2 whitespace-nowrap"
+            >
+              Gabung Server Discord VIP →
+            </a>
+          </div>
+
           <div class="mt-8 border-t border-emerald-950/30 pt-8">
             <h3 class="text-lg font-bold text-white mb-4">Informasi Akun Anda</h3>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-2xl">

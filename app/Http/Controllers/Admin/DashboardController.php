@@ -29,8 +29,39 @@ class DashboardController extends Controller
                                  ->whereYear('created_at', now()->year)
                                  ->count();
 
-        $activeSubscribers = \Illuminate\Support\Facades\DB::table('user_profiles')->where('is_subscriber', true)->count();
-        $activeTrials = \Illuminate\Support\Facades\DB::table('trial_email_history')->where('first_trial_at', '>=', now()->subDays(7))->count();
+        $paidUserIds = \Illuminate\Support\Facades\DB::table('payment_submissions')
+            ->where('status', 'verified')
+            ->pluck('user_id')
+            ->unique();
+
+        $activeSubscribers = \Illuminate\Support\Facades\DB::table('user_profiles')
+            ->whereIn('user_id', $paidUserIds)
+            ->where('is_subscriber', true)
+            ->where(function($q) {
+                $q->whereNull('subscription_ends_at')
+                  ->orWhere('subscription_ends_at', '>=', now());
+            })
+            ->count();
+
+        if ($activeSubscribers === 0 && $paidUserIds->count() > 0) {
+            $activeSubscribers = \Illuminate\Support\Facades\DB::table('payment_submissions')
+                ->where('status', 'verified')
+                ->get()
+                ->filter(function($sub) {
+                    if (!$sub->verified_at || !$sub->durasi_hari) return true;
+                    return \Carbon\Carbon::parse($sub->verified_at)->addDays($sub->durasi_hari)->isFuture();
+                })
+                ->pluck('user_id')
+                ->unique()
+                ->count();
+        }
+
+        $activeTrials = \Illuminate\Support\Facades\DB::table('user_profiles')
+            ->whereNotIn('user_id', $paidUserIds)
+            ->where('is_subscriber', true)
+            ->where('subscription_ends_at', '>=', now())
+            ->count();
+
         $totalMitra = \Illuminate\Support\Facades\DB::table('partners')->where('is_verified', true)->count();
         
         // Exclude internal Tim Avenir if we had a specific logic, here just count all for now.

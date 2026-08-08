@@ -212,6 +212,19 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', handleOutsideCli
             </svg>
             Search
           </button>
+
+          <a 
+            v-if="user?.is_subscriber" 
+            href="https://discord.gg/J2YHTNVm" 
+            target="_blank" 
+            rel="noopener noreferrer"
+            class="hidden-mobile"
+            style="display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 12px; border-radius:9999px; background:linear-gradient(135deg, #5865F2, #4752C4); color:#fff; font-weight:700; font-size:11px; text-transform:uppercase; letter-spacing:0.5px; border:none; box-shadow:0 2px 10px rgba(88,101,242,0.4); text-decoration:none; margin-right:8px; transition:all 0.2s;"
+            title="Gabung Server Discord VIP Member Avenir"
+          >
+            💬 Discord VIP
+          </a>
+
           <div class="hidden-mobile" style="position: relative;">
             <button 
               class="nav-btn-user" 
@@ -227,6 +240,15 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', handleOutsideCli
               class="user-dropdown"
               @click="dropdownOpen = false"
             >
+              <!-- Discord VIP Member (only for active subscribers) -->
+              <a v-if="user?.is_subscriber" href="https://discord.gg/J2YHTNVm" target="_blank" rel="noopener noreferrer" class="user-dd-item" style="background:rgba(88,101,242,0.12); border-left:3px solid #5865F2;">
+                <span class="user-dd-icon">💬</span>
+                <span>
+                  <strong style="color:#818cf8;">Discord VIP Member</strong>
+                  <span class="user-dd-hint" style="color:#a5b4fc;">Gabung server komunitas</span>
+                </span>
+              </a>
+
               <!-- Dashboard Admin (only for admin) -->
               <Link v-if="isAdmin" href="/admin/dashboard" class="user-dd-item">
                 <span class="user-dd-icon">📊</span>
@@ -376,6 +398,15 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', handleOutsideCli
           </div>
           
           <div class="nav-mobile-user-links">
+            <!-- Discord VIP Member (only for active subscribers) -->
+            <a v-if="user?.is_subscriber" href="https://discord.gg/J2YHTNVm" target="_blank" rel="noopener noreferrer" class="user-dd-item-mobile" @click="mobileMenuOpen = false" style="background:rgba(88,101,242,0.15); border-left:3px solid #5865F2;">
+              <span class="user-dd-icon">💬</span>
+              <span>
+                <strong style="color:#818cf8;">Discord VIP Member</strong>
+                <span class="user-dd-hint" style="color:#a5b4fc;">Gabung server komunitas</span>
+              </span>
+            </a>
+
             <!-- Dashboard Admin (only for admin) -->
             <Link v-if="isAdmin" href="/admin/dashboard" class="user-dd-item-mobile" @click="mobileMenuOpen = false">
               <span class="user-dd-icon">📊</span>
