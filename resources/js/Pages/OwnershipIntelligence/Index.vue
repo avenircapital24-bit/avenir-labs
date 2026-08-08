@@ -131,7 +131,6 @@ onUnmounted(() => {
         <div>
           <div class="crumb">Desk Brief › <b>Ownership Intelligence</b></div>
           <div class="ptitle">Avenir Ownership Intelligence</div>
-          <div class="psub">Pemetaan kepemilikan lintas emiten: siapa memiliki siapa, perubahan saham, kepemilikan pemerintah, domisili &amp; klasifikasi investor, proxy UBO, dan audit konsentrasi per issuer.</div>
         </div>
         <div class="right">
           <div class="lastupd">Latest source: <b id="sideDate">-</b></div>

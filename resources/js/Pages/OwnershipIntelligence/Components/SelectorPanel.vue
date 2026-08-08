@@ -9,7 +9,7 @@
           <span id="selectedDisplay" style="color: #fff; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: none;" contenteditable="false">—</span>
         </div>
       </div>
-      <div class="field">
+      <div class="field" style="display: none;">
         <label>Network depth</label>
         <select id="depthSel">
           <option value="1">1-hop</option>
