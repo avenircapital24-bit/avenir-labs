@@ -66,5 +66,7 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
    - **Arsitektur API**: Domain `api.avenir.internal/v1` pada PRD client adalah placeholder konseptual. Aplikasi berbasis Monolitik Laravel 13 + Vue 3 (Inertia v2), sehingga seluruh endpoint dilayani via relative path Laravel internal (`/api/emiten/{symbol}/*` di `routes/web.php`).
    - **Ukuran Assets**: Footprint HTML/JS < 500 KB, data dilayani via internal API endpoints.
    - **Parser CSV**: Mendukung eksplisit format Indonesia (`DD/MM/YYYY`, desimal koma) dan Inggris (`MM/DD/YYYY`, desimal titik). DILARANG MENEBAK format agar harga dan tanggal tidak terdistorsi.
+7. **Penggunaan SweetAlert2 (`Swal.fire`) untuk Notifikasi & Dialog Konfirmasi**:
+   - Selalu gunakan SweetAlert2 (`Swal.fire`) untuk semua dialog konfirmasi (seperti konfirmasi hapus data) dan alert pesan sukses/error di seluruh komponen Admin Panel maupun Frontend. DILARANG MENGGUNAKAN `window.confirm()` atau `window.alert()` bawaan browser.
 
 **PENTING**: Jika instruksi dari pengguna kurang jelas atau Anda ragu mengenai struktur data, selesaikan dengan bertanya terlebih dahulu. Selalu berikan jawaban megenai analisa yang singkat, padat, dan langsung ke inti.

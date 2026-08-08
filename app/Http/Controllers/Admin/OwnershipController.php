@@ -34,14 +34,28 @@ class OwnershipController extends Controller
         @set_time_limit(600);
         @ini_set('memory_limit', '1024M');
 
+        $fileRule = [
+            'nullable',
+            'file',
+            'max:102400',
+            function ($attribute, $value, $fail) {
+                if ($value) {
+                    $ext = strtolower($value->getClientOriginalExtension());
+                    if (!in_array($ext, ['xlsx', 'xls', 'csv'])) {
+                        $fail("File '{$value->getClientOriginalName()}' harus berformat .xlsx, .xls, atau .csv.");
+                    }
+                }
+            }
+        ];
+
         $request->validate([
             'date_current' => 'nullable|date',
             'file_daily_5pct' => 'nullable',
             'files_daily_5pct' => 'nullable|array|max:10',
-            'files_daily_5pct.*' => 'file|mimes:xlsx,xls|max:50240',
-            'file_monthly_type' => 'nullable|file|mimes:xlsx,xls|max:50240',
-            'file_monthly_classification' => 'nullable|file|mimes:xlsx,xls|max:50240',
-            'file_monthly_1pct' => 'nullable|file|mimes:xlsx,xls|max:50240',
+            'files_daily_5pct.*' => $fileRule,
+            'file_monthly_type' => $fileRule,
+            'file_monthly_classification' => $fileRule,
+            'file_monthly_1pct' => $fileRule,
         ]);
 
         $dailyFiles = [];

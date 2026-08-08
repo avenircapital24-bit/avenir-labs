@@ -16,6 +16,7 @@ import {
     RefreshCw,
     X
 } from 'lucide-vue-next';
+import Swal from 'sweetalert2';
 
 const props = defineProps({
     uploads: Object,
@@ -93,14 +94,27 @@ const bulkDeleteForm = useForm({
 
 const executeBulkDelete = () => {
     if (selectedIds.value.length === 0) return;
-    if (!confirm(`Apakah Anda yakin ingin menghapus ${selectedIds.value.length} data riwayat upload terpilih?`)) return;
-
-    bulkDeleteForm.ids = selectedIds.value;
-    bulkDeleteForm.delete(route('admin.eod-uploads.bulk-destroy'), {
-        preserveScroll: true,
-        onSuccess: () => {
-            selectedIds.value = [];
-            selectAll.value = false;
+    Swal.fire({
+        title: 'Hapus Data Terpilih?',
+        text: `Apakah Anda yakin ingin menghapus ${selectedIds.value.length} data riwayat upload terpilih?`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#ef4444',
+        cancelButtonColor: '#374151',
+        confirmButtonText: 'Ya, Hapus!',
+        cancelButtonText: 'Batal',
+        background: '#121c19',
+        color: '#ffffff',
+    }).then((result) => {
+        if (result.isConfirmed) {
+            bulkDeleteForm.ids = selectedIds.value;
+            bulkDeleteForm.delete(route('admin.eod-uploads.bulk-destroy'), {
+                preserveScroll: true,
+                onSuccess: () => {
+                    selectedIds.value = [];
+                    selectAll.value = false;
+                }
+            });
         }
     });
 };
@@ -143,16 +157,44 @@ const submitEdit = () => {
 };
 
 const deleteItem = (item) => {
-    if (!confirm(`Hapus riwayat upload file "${item.filename}"?`)) return;
-    router.delete(route('admin.eod-uploads.destroy', item.id), {
-        preserveScroll: true,
+    Swal.fire({
+        title: 'Hapus Riwayat Upload?',
+        text: `Hapus riwayat upload file "${item.filename}"?`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#ef4444',
+        cancelButtonColor: '#374151',
+        confirmButtonText: 'Ya, Hapus!',
+        cancelButtonText: 'Batal',
+        background: '#121c19',
+        color: '#ffffff',
+    }).then((result) => {
+        if (result.isConfirmed) {
+            router.delete(route('admin.eod-uploads.destroy', item.id), {
+                preserveScroll: true,
+            });
+        }
     });
 };
 
 const reprocessItem = (item) => {
-    if (!confirm(`Proses ulang data dari file "${item.filename}"?`)) return;
-    router.post(route('admin.eod-uploads.reprocess', item.id), {}, {
-        preserveScroll: true,
+    Swal.fire({
+        title: 'Proses Ulang File?',
+        text: `Proses ulang data dari file "${item.filename}"?`,
+        icon: 'info',
+        showCancelButton: true,
+        confirmButtonColor: '#3b82f6',
+        cancelButtonColor: '#374151',
+        confirmButtonText: 'Ya, Proses Ulang!',
+        cancelButtonText: 'Batal',
+        background: '#121c19',
+        color: '#ffffff',
+    }).then((result) => {
+        if (result.isConfirmed) {
+            router.post(route('admin.eod-uploads.reprocess', item.id), {}, {
+                preserveScroll: true,
+            });
+        }
     });
 };
 

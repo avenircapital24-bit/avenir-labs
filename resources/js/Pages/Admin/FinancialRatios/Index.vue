@@ -15,6 +15,7 @@ import {
     Database,
     BarChart3
 } from 'lucide-vue-next';
+import Swal from 'sweetalert2';
 
 const props = defineProps({
     uploads: Object,
@@ -75,11 +76,35 @@ const resetFilter = () => {
 };
 
 const deleteUpload = (id) => {
-    if (confirm('Apakah Anda yakin ingin menghapus data riwayat upload ini?')) {
-        router.delete(route('admin.financial-ratios.destroy', id), {
-            preserveScroll: true,
-        });
-    }
+    Swal.fire({
+        title: 'Hapus Riwayat Upload?',
+        text: 'Apakah Anda yakin ingin menghapus data riwayat upload ini?',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#ef4444',
+        cancelButtonColor: '#374151',
+        confirmButtonText: 'Ya, Hapus!',
+        cancelButtonText: 'Batal',
+        background: '#121c19',
+        color: '#ffffff',
+    }).then((result) => {
+        if (result.isConfirmed) {
+            router.delete(route('admin.financial-ratios.destroy', id), {
+                preserveScroll: true,
+                onSuccess: () => {
+                    Swal.fire({
+                        title: 'Berhasil!',
+                        text: 'Riwayat upload berhasil dihapus.',
+                        icon: 'success',
+                        timer: 1500,
+                        showConfirmButton: false,
+                        background: '#121c19',
+                        color: '#ffffff',
+                    });
+                }
+            });
+        }
+    });
 };
 
 const getStatusBadgeClass = (status) => {
