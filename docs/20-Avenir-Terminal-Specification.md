@@ -92,17 +92,19 @@ Setiap implementasi backend dan frontend WAJIB mematuhi 7 prinsip utama:
 
 ---
 
-## 4. Spesifikasi Endpoint API Internal (`https://api.avenir.internal/v1`)
+## 4. Spesifikasi Endpoint API Internal & Catatan Arsitektur
 
-| Endpoint | Method | Fungsi & Modul |
-|---|---|---|
-| `/api/emiten/{symbol}/financials` | GET | Financial Statement 8 Kuartal (FA & PF) |
-| `/api/emiten/{symbol}/flow` | GET | Broker Summary & Foreign Flow (FL) |
-| `/api/emiten/{symbol}/risk` | GET | OHLCV, Risk & Performance Metrics (TA) |
-| `/api/emiten/{symbol}/transaction` | GET | Liquidity & Transaction Metrics (TX) |
-| `/api/emiten/{symbol}/ownership` | GET | Structure Kepemilikan & KSEI 1% / 5% (PF) |
-| `/api/universe` | GET | List emiten, sektor, sub-industri & ketersediaan data |
-| `/api/health` | GET | Status service, kuota Sectors terpakai & cache age |
+> **Catatan Infrastruktur Sistem**: Domain `https://api.avenir.internal/v1` pada dokumen PRD draf dari client adalah **placeholder konseptual**. Sistem Avenir dikembangkan dengan arsitektur **Monolitik Laravel 13 + Vue 3 (Inertia v2)**. Seluruh endpoint API dilayani secara internal oleh controller Laravel pada domain utama melalui relative path (`/api/...` di `routes/web.php`). Tidak ada microservice eksternal atau server API terpisah.
+
+| Endpoint | Method | Fungsi & Modul | Controller / Handler |
+|---|---|---|---|
+| `/api/emiten/{symbol}/financials` | GET | Financial Statement 8 Kuartal (FA & PF) | `MasterStockController` / `FinancialsController` |
+| `/api/emiten/{symbol}/flow` | GET | Broker Summary & Foreign Flow (FL) | `SmartMoneyController` |
+| `/api/emiten/{symbol}/risk` | GET | OHLCV, Risk & Performance Metrics (TA) | `StockHistoricalController` |
+| `/api/emiten/{symbol}/transaction` | GET | Liquidity & Transaction Metrics (TX) | `StockHistoricalController` |
+| `/api/emiten/{symbol}/ownership` | GET | Struktur Kepemilikan & KSEI 1% / 5% (PF) | `OwnershipController` |
+| `/api/universe` | GET | List emiten, sektor, sub-industri & ketersediaan data | `MasterStockController` |
+| `/api/health` | GET | Status service, kuota Sectors terpakai & cache age | `HealthController` |
 
 ### Aturan Parser CSV Harga Harian:
 - **Format Indonesia**: `Tanggal,Terakhir,...` (`DD/MM/YYYY`, titik = ribuan, koma = desimal).
