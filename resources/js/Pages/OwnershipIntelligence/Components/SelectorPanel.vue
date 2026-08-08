@@ -9,13 +9,12 @@
           <span id="selectedDisplay" style="color: #fff; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: none;" contenteditable="false">—</span>
         </div>
       </div>
-      <div class="field" style="display: none;">
+      <div class="field">
         <label>Network depth</label>
         <select id="depthSel">
           <option value="1">1-hop</option>
           <option value="2" selected>2-hop</option>
           <option value="3">3-hop</option>
-          <option value="4">4-hop</option>
         </select>
       </div>
       <div class="field">

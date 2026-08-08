@@ -81,7 +81,7 @@ body{margin:0;
 .selectorPanel{border:1px solid var(--line);
   background:linear-gradient(180deg,rgba(18,28,25,.86),rgba(8,13,12,.88));
   border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);margin-bottom:16px}
-.selectorGrid{display:grid;grid-template-columns:1fr 150px 180px;gap:12px;align-items:end}
+.selectorGrid{display:grid;grid-template-columns:1fr 130px 140px 175px;gap:12px;align-items:end}
 .field label{display:block;color:var(--muted);font-size:11.5px;margin-bottom:6px;font-weight:600}
 .field input,.field select{width:100%;background:#0a100f;border:1px solid #26352f;
   border-radius:10px;color:var(--text);padding:10px 12px;font-size:13.5px;font-family:inherit;
