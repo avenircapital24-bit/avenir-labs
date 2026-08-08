@@ -109,18 +109,31 @@ class FinancialRatioUploadController extends Controller
 
                 if ($actualType === 'industry_ratios') {
                     foreach ($records as $r) {
-                        DB::table('master_stocks')
-                            ->where('sector', $r['sector'])
-                            ->orWhere('sub_industry', $r['sector'])
-                            ->update([
-                                'avg_eps'    => $r['avg_eps'],
-                                'avg_bvps'   => $r['avg_bvps'],
-                                'avg_per'    => $r['avg_per'],
-                                'avg_pbv'    => $r['avg_pbv'],
-                                'avg_der'    => $r['avg_der'],
-                                'updated_at' => $now,
-                            ]);
-                        $upserted++;
+                        if (!empty($r['sector'])) {
+                            DB::table('industry_financial_ratios')->updateOrInsert(
+                                ['sector' => $r['sector']],
+                                [
+                                    'avg_eps'    => $r['avg_eps'],
+                                    'avg_bvps'   => $r['avg_bvps'],
+                                    'avg_per'    => $r['avg_per'],
+                                    'avg_pbv'    => $r['avg_pbv'],
+                                    'avg_der'    => $r['avg_der'],
+                                    'updated_at' => $now,
+                                ]
+                            );
+                            DB::table('master_stocks')
+                                ->where('sector', $r['sector'])
+                                ->orWhere('sub_industry', $r['sector'])
+                                ->update([
+                                    'avg_eps'    => $r['avg_eps'],
+                                    'avg_bvps'   => $r['avg_bvps'],
+                                    'avg_per'    => $r['avg_per'],
+                                    'avg_pbv'    => $r['avg_pbv'],
+                                    'avg_der'    => $r['avg_der'],
+                                    'updated_at' => $now,
+                                ]);
+                            $upserted++;
+                        }
                     }
                 } else {
                     $chunks = array_chunk($records, 150);
