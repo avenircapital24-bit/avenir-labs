@@ -9,6 +9,9 @@ Usage:
   python3 scripts/import_financial_ratios.py [file_path] [upload_type]
 """
 
+import warnings
+warnings.filterwarnings("ignore")
+
 import pandas as pd
 import json
 import sys

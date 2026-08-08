@@ -82,14 +82,22 @@ class FinancialRatioUploadController extends Controller
 
             try {
                 $scriptPath = base_path('scripts/import_financial_ratios.py');
-                $cmd = escapeshellcmd("python3 " . escapeshellarg($scriptPath) . " " . escapeshellarg($fullPath) . " " . escapeshellarg($uploadTypeInput));
+                $cmd = "python3 -W ignore " . escapeshellarg($scriptPath) . " " . escapeshellarg($fullPath) . " " . escapeshellarg($uploadTypeInput);
                 $output = shell_exec($cmd . ' 2>&1');
 
                 if (!$output) {
                     throw new \Exception('Python script returned empty output.');
                 }
 
-                $res = json_decode($output, true);
+                $jsonStart = strpos($output, '{');
+                $jsonEnd = strrpos($output, '}');
+                if ($jsonStart !== false && $jsonEnd !== false && $jsonEnd >= $jsonStart) {
+                    $cleanJson = substr($output, $jsonStart, $jsonEnd - $jsonStart + 1);
+                    $res = json_decode($cleanJson, true);
+                } else {
+                    $res = json_decode($output, true);
+                }
+
                 if (!$res || ($res['status'] ?? '') !== 'success') {
                     throw new \Exception('Parse error: ' . ($res['message'] ?? substr($output, 0, 300)));
                 }
