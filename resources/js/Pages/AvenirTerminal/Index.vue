@@ -32,29 +32,22 @@ onMounted(() => {
 onUnmounted(() => {
     const cssLink = document.getElementById('avenir-terminal-css');
     if (cssLink) cssLink.remove();
+    // Reset init flag so engine re-boots on next mount (SPA navigation)
+    window.__terminalInitialized = false;
+    const termScript = document.getElementById('avenir-terminal-engine-script');
+    if (termScript) termScript.remove();
 });
 
 function initTerminalApp() {
     if (document.getElementById('emSel') && !window.__terminalInitialized) {
         window.__terminalInitialized = true;
-        
-        // Execute tab switcher logic & initial bindings
-        const tabBtns = document.querySelectorAll('.tabnav .fk');
-        tabBtns.forEach(btn => {
-            btn.addEventListener('click', () => {
-                const targetView = btn.getAttribute('data-v');
-                tabBtns.forEach(b => b.classList.remove('on'));
-                btn.classList.add('on');
-                
-                document.querySelectorAll('.page .view').forEach(v => v.classList.remove('on'));
-                const activeView = document.getElementById('v-' + targetView);
-                if (activeView) activeView.classList.add('on');
-            });
-        });
 
-        // Load terminal logic script dynamically
+        // Load terminal engine — bootTerminal() runs automatically at end of script.
+        // Do NOT attach tab listeners here; the engine's go() handles all tab switching
+        // and render dispatch. Adding a duplicate listener here caused tabs to switch
+        // CSS class only (no render), leaving all cards blank.
         const termScript = document.createElement('script');
-        termScript.src = '/js/avenir-terminal-engine.js';
+        termScript.src = '/js/avenir-terminal-engine.js?v=' + Date.now();
         termScript.id = 'avenir-terminal-engine-script';
         document.body.appendChild(termScript);
     }
