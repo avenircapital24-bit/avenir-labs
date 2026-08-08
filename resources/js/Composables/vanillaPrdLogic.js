@@ -1898,80 +1898,47 @@ function renderDpModalContent(filterText = '') {
     return String(opt.label).toLowerCase().includes(q) || String(opt.val).toLowerCase().includes(q);
   });
 
-  const daysSet = new Set(), monsSet = new Set(), yrsSet = new Set();
-  options.forEach(opt => {
-    const parsed = parseDpDate(opt.val);
-    if (parsed) {
-      daysSet.add(parsed.day);
-      monsSet.add(parsed.mon);
-      yrsSet.add(parsed.yr);
-    }
-  });
-
-  const daysArr = Array.from(daysSet).sort((a,b)=>a-b);
-  const monsArr = Array.from(monsSet).sort((a,b)=>a-b);
-  const yrsArr = Array.from(yrsSet).sort((a,b)=>b-a);
-
-  const daysList = daysArr.length ? daysArr : [1, 2, 3];
-  const monsList = monsArr.length ? monsArr : [1, 2, 3];
-  const yrsList = yrsArr.length ? yrsArr : [2026, 2025, 2024];
-
-  let activeDay = 1, activeMon = 1, activeYr = 2026;
-  const parsedSel = parseDpDate(_dpSelected);
-  if (parsedSel) {
-    activeDay = parsedSel.day;
-    activeMon = parsedSel.mon;
-    activeYr = parsedSel.yr;
-  } else if (options.length > 0) {
-    for (let opt of options) {
-      const p = parseDpDate(opt.val);
-      if (p) {
-        activeDay = p.day;
-        activeMon = p.mon;
-        activeYr = p.yr;
-        break;
-      }
-    }
-  }
-
-  const dayItems = daysList.map(d => 
-    `<div class="dpWheelItem ${d === activeDay ? 'active' : ''}" onclick="selectDpPart('day', ${d})">${d}</div>`
-  ).join('');
-
-  const monItems = monsList.map(m => 
-    `<div class="dpWheelItem ${m === activeMon ? 'active' : ''}" onclick="selectDpPart('mon', ${m})">${DP_MONTHS[m - 1] || m}</div>`
-  ).join('');
-
-  const yrItems = yrsList.map(y => 
-    `<div class="dpWheelItem ${y === activeYr ? 'active' : ''}" onclick="selectDpPart('yr', ${y})">${y}</div>`
-  ).join('');
+  const selectOptions = options.map(opt => {
+    const isSel = opt.val === _dpSelected;
+    const safeVal = String(opt.val).replace(/"/g, '&quot;');
+    return `<option value="${safeVal}" ${isSel ? 'selected' : ''}>${opt.label}</option>`;
+  }).join('');
 
   const snapItems = filtered.map(opt => {
     const isSel = opt.val === _dpSelected;
     const safeVal = String(opt.val).replace(/'/g, "\\'");
-    return `<div class="dpSnapItem ${isSel ? 'active' : ''}" onclick="selectDpValue('${safeVal}')">
-      <span>${opt.label}</span>
-      ${isSel ? '<span style="color:#00c076;font-weight:bold;margin-left:8px">✓</span>' : ''}
+    return `<div class="dpSnapItem ${isSel ? 'active' : ''}" onclick="selectAndConfirmDpValue('${safeVal}')">
+      <div style="display:flex;align-items:center;gap:10px">
+        <span style="font-size:16px">${isSel ? '🟢' : '📅'}</span>
+        <span style="font-weight:${isSel ? '700' : '500'};color:${isSel ? '#10b981' : '#e2e8f0'}">${opt.label}</span>
+      </div>
+      ${isSel ? '<span style="color:#10b981;font-weight:bold;font-size:12px;padding:2px 8px;background:rgba(16,185,129,0.15);border-radius:6px">Dipilih ✓</span>' : '<span style="color:#64748b;font-size:12px">Pilih →</span>'}
     </div>`;
-  }).join('') || '<div class="muted small" style="padding:12px;text-align:center">Tidak ada tanggal cocok</div>';
+  }).join('') || '<div class="muted small" style="padding:16px;text-align:center;color:#94a3b8">Tidak ada tanggal yang cocok</div>';
 
   overlay.innerHTML = `
     <div class="dpModal">
       <div class="dpHeader">
-        <button class="dpBackBtn" onclick="closeDatePickerModal()">‹</button>
-        <div class="dpTitle">${_dpConfig.title || 'Pilih Tanggal Snapshot'}</div>
-        <div style="width:24px"></div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="font-size:18px">📅</span>
+          <div class="dpTitle">${_dpConfig.title || 'Pilih Tanggal Snapshot'}</div>
+        </div>
+        <button class="dpBackBtn" onclick="closeDatePickerModal()">✕</button>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:4px">
+        <label style="font-size:11px;font-weight:700;letter-spacing:0.5px;color:#94a3b8;text-transform:uppercase">Pilih Tanggal (Dropdown):</label>
+        <select class="dpSelectDropdown" onchange="selectAndConfirmDpValue(this.value)">
+          ${selectOptions}
+        </select>
       </div>
 
       <div class="dpInputBar">
-        <input type="text" id="dpSearchInput" class="dpInput" placeholder="Input Date 📅" value="${filterText}" oninput="renderDpModalContent(this.value)">
+        <input type="text" id="dpSearchInput" class="dpInput" placeholder="🔍 Cari tanggal (misal: Mei, 05 Agu)..." value="${filterText}" oninput="renderDpModalContent(this.value)">
       </div>
 
-      <div class="dpPickerWrap">
-        <div class="dpWheelCol">${dayItems}</div>
-        <div class="dpWheelCol">${monItems}</div>
-        <div class="dpWheelCol">${yrItems}</div>
-        <div class="dpHighlightBar"></div>
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.5px;color:#94a3b8;text-transform:uppercase;margin-top:4px">
+        Daftar Tanggal Tersedia (${filtered.length}):
       </div>
 
       <div class="dpSnapList">
@@ -1993,6 +1960,11 @@ function selectDpValue(val) {
   _dpSelected = val;
   const inputEl = document.getElementById('dpSearchInput');
   renderDpModalContent(inputEl ? inputEl.value : '');
+}
+
+function selectAndConfirmDpValue(val) {
+  _dpSelected = val;
+  confirmDatePickerModal();
 }
 
 function selectDpPart(part, val) {
@@ -2036,6 +2008,7 @@ window.openDatePickerModal = openDatePickerModal;
 window.closeDatePickerModal = closeDatePickerModal;
 window.confirmDatePickerModal = confirmDatePickerModal;
 window.selectDpValue = selectDpValue;
+window.selectAndConfirmDpValue = selectAndConfirmDpValue;
 window.selectDpPart = selectDpPart;
 window.renderDpModalContent = renderDpModalContent;
 
