@@ -7307,3 +7307,8 @@ function fundRatio(dates, kind) {          // pe / pb dari harga harian
   if(!active) setEmiten(EMLIST[0].c);        // jaring pengaman
   go(hasFund(active)?'financial':'risk');
 })();
+
+// Expose API ke window agar Vue SPA remount bisa re-init tanpa reload script
+// (script berisi const globals yang tidak boleh dideklarasikan ulang)
+window.__terminalAPI = { setEmiten, go, hasFund, getActive: () => active, EMLIST };
+

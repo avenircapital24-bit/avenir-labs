@@ -51,17 +51,19 @@ function initTerminalApp() {
         document.body.appendChild(termScript);
     } else {
         // SPA remount: engine script already in memory (cannot be reloaded).
-        // Just re-run the ticker selection + render for the current URL.
+        // Use window.__terminalAPI exposed at bottom of engine script.
         requestAnimationFrame(() => {
-            if (typeof window.setEmiten === 'function' && typeof window.go === 'function') {
+            const api = window.__terminalAPI;
+            if (api && typeof api.setEmiten === 'function') {
                 const par = new URLSearchParams(location.search).get('s');
                 const code = par ? par.toUpperCase() : null;
-                const validCode = (code && window.EMLIST && window.EMLIST.some(e => e.c === code))
+                const validCode = (code && api.EMLIST && api.EMLIST.some(e => e.c === code))
                     ? code
-                    : (window.EMLIST && window.EMLIST[0] ? window.EMLIST[0].c : null);
-                if (validCode) window.setEmiten(validCode);
-                window.go(
-                    (typeof window.hasFund === 'function' && window.hasFund(window.active))
+                    : (api.EMLIST && api.EMLIST[0] ? api.EMLIST[0].c : null);
+                if (validCode) api.setEmiten(validCode);
+                const cur = api.getActive ? api.getActive() : null;
+                api.go(
+                    (typeof api.hasFund === 'function' && api.hasFund(cur))
                         ? 'financial' : 'risk'
                 );
             }
