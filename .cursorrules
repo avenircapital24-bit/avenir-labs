@@ -61,6 +61,9 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
    - **Pemisahan Menu CMS Admin**:
      - **`/admin/master-stock`** (`MasterStockController`): Tempat pengelolaan data master emiten (`master_stocks`), profil, sektor, rasio keuangan, serta penarikan/sinkronisasi laporan keuangan emiten 5 tahun ke tabel `emiten_financials`.
      - **`/admin/eod-uploads`** (`EodUploadController`): Khusus mengunggah dan memproses file Excel harian *Stock Summary IDX* ke tabel `stock_prices` dan `foreign_flow_daily`. DILARANG mencampur logika sync API emiten ke menu ini.
-   - **Protokol Sync Data Keuangan 5 Tahun**: Penarikan data massal dilakukan secara asinkron (background queue / CLI command `php artisan sectors:sync-financials`) agar tidak mengalami timeout HTTP request.
+6. **Aturan Pengembangan Avenir Terminal (`/desk-brief/terminal` atau `/avenir-terminal`)**:
+   - **Prinsip P1–P7**: P1 No Data Fabrication (`null` jika tidak ada, bukan 0/forward-fill), P2 Mandatory Dummy Labeling (`is_dummy: true` & badge demo), P3 Python Single Source of Truth, P4 Anomali Ditandai (EPS negatif & P/E laba rugi `null`), P5 Random Benchmark Gate (sinyal live wajib lolos benchmark acak), P6 Regular Market Foreign Flow (pasar reguler saja, dilarang mencampur pasar negosiasi), P7 Ownership Labeling Boundaries (scripless KSEI ≥5% berstatus `partial: true` dilarang melabeli sisa persentase sebagai "masyarakat").
+   - **Ukuran Assets**: Footprint HTML/JS < 500 KB, data dilayani via endpoint API (`/api/emiten/{symbol}/*`).
+   - **Parser CSV**: Mendukung eksplisit format Indonesia (`DD/MM/YYYY`, desimal koma) dan Inggris (`MM/DD/YYYY`, desimal titik). DILARANG MENEBAK format agar harga dan tanggal tidak terdistorsi.
 
 **PENTING**: Jika instruksi dari pengguna kurang jelas atau Anda ragu mengenai struktur data, selesaikan dengan bertanya terlebih dahulu. Selalu berikan jawaban megenai analisa yang singkat, padat, dan langsung ke inti.

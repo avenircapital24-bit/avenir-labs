@@ -1,20 +1,27 @@
-# Avenir Terminal — Specification & Engineering Rules
+# Avenir Terminal — Specification & Engineering Rules (v1.0)
 
 > **Dokumen Terkait**: `docs/01-PRD.md`, `docs/02-Software-Architecture.md`, `docs/04-Database-Architecture.md`, `docs/11-Desk-Brief-Specification.md`, `docs/16-Ownership-Intelligence-Specification.md`.
+> **PRD Source**: `docs/PRD/avenir-terminal/new/PRD-Avenir-Terminal.md`.
 
 ---
 
 ## 1. Ringkasan & Ruang Lingkup
 
 **Avenir Terminal** adalah terminal analisis per-emiten untuk pasar saham Indonesia (IDX). Mengintegrasikan 8 modul analisis per emiten:
-1. **Fundamental Kuartalan (FA)**
-2. **Risiko Harga & Teknikal (TA)**
-3. **Mikrostruktur Transaksi (TX)**
-4. **Pola Chart & Konfirmasi (PT)**
-5. **Uji Strategi Algo & Out-of-Sample (AL)**
-6. **Model Stokastik & GARCH Quant (QT)**
-7. **Aliran Broker & Foreign Flow (FL)**
-8. **Profil Emiten & Struktur Kepemilikan (PF)**
+1. **Fundamental Kuartalan (FA / F1)**
+2. **Risiko Harga & Teknikal (TA / F2)**
+3. **Mikrostruktur Transaksi (TX / F3)**
+4. **Pola Chart & Konfirmasi (PT / F4)**
+5. **Uji Strategi Algo & Out-of-Sample (AL / F5)**
+6. **Model Stokastik & GARCH Quant (QT / F6)**
+7. **Aliran Broker & Foreign Flow (FL / F7)**
+8. **Profil Emiten & Struktur Kepemilikan (PF / F8)**
+
+### Tujuan Utama:
+- **G1**: Seluruh data dilayani API, bukan ditanam dalam payload (~350 KB HTML/JS footprint).
+- **G2**: Data fundamental & broker terperbarui otomatis via scheduler.
+- **G3**: Angka backend dan frontend identik (selisih ≤ 1 unit desimal terakhir).
+- **G4**: Waktu muat cepat di ponsel (First Contentful Paint < 2.5s pada 4G).
 
 ---
 
@@ -38,7 +45,7 @@ Setiap implementasi backend dan frontend WAJIB mematuhi 7 prinsip utama:
 - Candlestick canvas murni tanpa dependensi library pihak ketiga yang berat.
 - Interval: D (Harian), W (Mingguan), M (Bulanan).
 - Skala: Linear / Logaritmik, Seret & Zoom berpusat kursor.
-- Overlay: MA20, MA50, MA200, EMA, Bollinger Bands, VWAP, Donchian, Zigzag.
+- Overlay: MA20, MA50, MA200, EMA, Bollinger Bands, VWAP, Donchian, Zigzag, Pola Chart.
 - Panel Terpisah: Volume, RSI, MACD, ATR, Stochastic, OBV.
 
 ### 3.2 Fundamental (F1 / FA)
@@ -46,20 +53,23 @@ Setiap implementasi backend dan frontend WAJIB mematuhi 7 prinsip utama:
 - Neraca: Total Aset, Liabilitas, Ekuitas, Cash & Equivalents.
 - Arus Kas: Kas Operasi, Investasi, Pendanaan, Free Cash Flow.
 - Rasio: EPS, BVPS, ROE, ROA, NPM, P/E, P/BV, DER.
+- P/E dikirim `null` bila laba negatif.
 
 ### 3.3 Technical & Risk (F2 / TA)
-- Drawdown Underwater, Distribusi Return Harian, Rolling Volatility (20-day annualized), Rolling Sharpe (60-day).
+- Drawdown Underwater, Distribusi Return Harian, Rolling Volatility (20-day annualized), Rolling Sharpe (60-day, Rf 5.75%).
 - Uji Sinyal Teknikal (13 kondisi × 4 horizon dengan t-stat terkoreksi overlap).
 - Variance Ratio Multi-Horizon (Uji Lo–MacKinlay).
 - Parameter Heatmap MA Crossover (Sharpe Grid).
+- Support & Resistance (Swing pivot + Pivot klasik), Diagnostik Hurst/variance ratio.
 
 ### 3.4 Transaksi (F3 / TX)
 - Daily Turnover, Volume vs Rata-rata 20 Hari, OBV, A/D Line, Daily Range (High-Low), Gap Pembukaan.
-- Top 10 Sesi Volume Terbesar.
+- Top 10 Sesi Volume Terbesar & Statistik Likuiditas.
 
 ### 3.5 Pola Chart (F4 / PT)
 - Deteksi 8 Pola Chart berbasis Zigzag pivot: Double Bottom/Top, Head & Shoulders, Inverse H&S, Bullish/Bearish Flag, Ascending/Descending Triangle.
 - Ambang Ayunan: 3× deviasi harian (clamped 4%–18%), panjang kaki min 8 bar, window dedupe 12 bar.
+- Titik Konfirmasi: Bar saat harga menembus neckline/resistensi.
 
 ### 3.6 Algo Strategy (F5 / AL)
 - Backtest 7 keluarga strategi: 60% In-Sample (IS), 40% Out-of-Sample (OOS).
@@ -72,24 +82,32 @@ Setiap implementasi backend dan frontend WAJIB mematuhi 7 prinsip utama:
 - Uji Kupiec POF untuk VaR 95% & 99%.
 
 ### 3.8 Flow (F7 / FL)
-- Gauge Aksi Broker, Ringkasan Top Accumulator & Distributor.
+- Gauge Aksi Broker, Ringkasan Top Accumulator & Distributor (Maksimal 14 hari sesuai batasan Sectors API).
 - Daily & Cumulative Foreign Flow (Reguler Market).
-- Split Kohort Investor & Lead-Lag Correlation.
+- Split Kohort Investor (Retail, Mixed, Institutional, BUMN) & Lead-Lag Correlation.
 
 ### 3.9 Profile (F8 / PF)
 - Profil Perusahaan, Struktur Kepemilikan (KSEI > 1% & 100%).
-- Composite 7-Factor Radar Score (Value, Quality, Growth, Safety, Yield, Re-rating, Size).
+- Composite 7-Factor Radar Score (Value 24%, Quality 20%, Growth 14%, Safety 14%, Yield 12%, Re-rating 8%, Size 8%).
 
 ---
 
-## 4. Pemetaan Database & Data Flow
+## 4. Spesifikasi Endpoint API Internal (`https://api.avenir.internal/v1`)
 
-- `master_stocks`: Ticker universe, nama emiten, sektor, sub-industri, logo, rasio fundamental.
-- `stock_prices`: Historical OHLCV, volume, value, listed shares, foreign net.
-- `emiten_financials`: Quarterly financial statements (Income Statement, Balance Sheet, Cash Flow, Ratios).
-- `foreign_flow_daily`: Daily net foreign transactions.
-- `ownership_holders` & `ownership_snapshots`: KSEI ownership data.
-- `brokers`: Registry broker (kode, nama, tipe, kohort).
+| Endpoint | Method | Fungsi & Modul |
+|---|---|---|
+| `/api/emiten/{symbol}/financials` | GET | Financial Statement 8 Kuartal (FA & PF) |
+| `/api/emiten/{symbol}/flow` | GET | Broker Summary & Foreign Flow (FL) |
+| `/api/emiten/{symbol}/risk` | GET | OHLCV, Risk & Performance Metrics (TA) |
+| `/api/emiten/{symbol}/transaction` | GET | Liquidity & Transaction Metrics (TX) |
+| `/api/emiten/{symbol}/ownership` | GET | Structure Kepemilikan & KSEI 1% / 5% (PF) |
+| `/api/universe` | GET | List emiten, sektor, sub-industri & ketersediaan data |
+| `/api/health` | GET | Status service, kuota Sectors terpakai & cache age |
+
+### Aturan Parser CSV Harga Harian:
+- **Format Indonesia**: `Tanggal,Terakhir,...` (`DD/MM/YYYY`, titik = ribuan, koma = desimal).
+- **Format Inggris**: `Date,Price,...` (`MM/DD/YYYY`, koma = ribuan, titik = desimal).
+- Parser DILARANG MENEBAK; harus tervalidasi eksplisit agar tanggal dan harga tidak bergeser 100×.
 
 ---
 
@@ -98,4 +116,5 @@ Setiap implementasi backend dan frontend WAJIB mematuhi 7 prinsip utama:
 - Ukuran HTML / Footprint: < 500 KB.
 - API Response (Cache Hit): < 150 ms (p95).
 - API Response (Cache Miss): < 2.0 s (p95).
-- Auto-caching via Redis / JSON cache fast-path.
+- Render Tab Technical: < 800 ms.
+- Computation Tab Quant: < 2.0 s (di-cache per emiten).
