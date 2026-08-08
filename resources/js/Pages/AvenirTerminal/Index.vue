@@ -134,7 +134,7 @@ function initTerminalApp() {
   </div>
 
   <div class="page">
-<div class="view" id="v-financial"><div id="fbody"></div>
+<div class="view on" id="v-financial"><div id="fbody"></div>
 
 
   <div class="card">
