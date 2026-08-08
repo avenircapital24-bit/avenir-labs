@@ -4,22 +4,22 @@ import { Head } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 
 onMounted(() => {
-    // 1. Inject scoped Avenir Terminal stylesheet
-    const cssLink = document.createElement('link');
-    cssLink.rel = 'stylesheet';
-    cssLink.href = '/css/avenir-terminal.css';
-    cssLink.id = 'avenir-terminal-css';
-    document.head.appendChild(cssLink);
+    // 1. Inject scoped Avenir Terminal stylesheet (idempotent)
+    if (!document.getElementById('avenir-terminal-css')) {
+        const cssLink = document.createElement('link');
+        cssLink.rel = 'stylesheet';
+        cssLink.href = '/css/avenir-terminal.css';
+        cssLink.id = 'avenir-terminal-css';
+        document.head.appendChild(cssLink);
+    }
 
-    // 2. Ensure Chart.js is loaded then initialize terminal
+    // 2. Ensure Chart.js is loaded, then initialize terminal
     const loadChartJs = () => {
         if (!window.Chart) {
             const chartScript = document.createElement('script');
             chartScript.src = 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js';
             chartScript.id = 'chartjs-script';
-            chartScript.onload = () => {
-                initTerminalApp();
-            };
+            chartScript.onload = () => initTerminalApp();
             document.head.appendChild(chartScript);
         } else {
             initTerminalApp();
@@ -30,29 +30,46 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+    // Only remove CSS — NEVER remove the engine script or reset __terminalInitialized.
+    // The engine uses top-level `const FINDATA`, `const DB`, etc. which cannot be
+    // re-declared if the script is reloaded in the same JS runtime.
     const cssLink = document.getElementById('avenir-terminal-css');
     if (cssLink) cssLink.remove();
-    // Reset init flag so engine re-boots on next mount (SPA navigation)
-    window.__terminalInitialized = false;
-    const termScript = document.getElementById('avenir-terminal-engine-script');
-    if (termScript) termScript.remove();
 });
 
 function initTerminalApp() {
-    if (document.getElementById('emSel') && !window.__terminalInitialized) {
-        window.__terminalInitialized = true;
+    if (!document.getElementById('emSel')) return;
 
-        // Load terminal engine — bootTerminal() runs automatically at end of script.
-        // Do NOT attach tab listeners here; the engine's go() handles all tab switching
-        // and render dispatch. Adding a duplicate listener here caused tabs to switch
-        // CSS class only (no render), leaving all cards blank.
+    if (!window.__terminalInitialized) {
+        // First load: inject engine script once.
+        // bootTerminal() at end of engine handles all init (emiten select, go(), render).
+        // Do NOT attach tab listeners here — engine's go() already handles them at L982.
+        window.__terminalInitialized = true;
         const termScript = document.createElement('script');
-        termScript.src = '/js/avenir-terminal-engine.js?v=' + Date.now();
+        termScript.src = '/js/avenir-terminal-engine.js';
         termScript.id = 'avenir-terminal-engine-script';
         document.body.appendChild(termScript);
+    } else {
+        // SPA remount: engine script already in memory (cannot be reloaded).
+        // Just re-run the ticker selection + render for the current URL.
+        requestAnimationFrame(() => {
+            if (typeof window.setEmiten === 'function' && typeof window.go === 'function') {
+                const par = new URLSearchParams(location.search).get('s');
+                const code = par ? par.toUpperCase() : null;
+                const validCode = (code && window.EMLIST && window.EMLIST.some(e => e.c === code))
+                    ? code
+                    : (window.EMLIST && window.EMLIST[0] ? window.EMLIST[0].c : null);
+                if (validCode) window.setEmiten(validCode);
+                window.go(
+                    (typeof window.hasFund === 'function' && window.hasFund(window.active))
+                        ? 'financial' : 'risk'
+                );
+            }
+        });
     }
 }
 </script>
+
 
 <template>
   <Head>
