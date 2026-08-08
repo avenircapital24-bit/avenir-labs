@@ -1,6 +1,7 @@
 <script setup>
 import { Head, Link, useForm, usePage, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import { authStore } from '@/Stores/authStore';
 import { ref, computed } from 'vue';
 import Swal from 'sweetalert2';
 
@@ -30,6 +31,17 @@ const props = defineProps({
 const page = usePage();
 const isLoggedIn = computed(() => !!page.props.auth?.user);
 
+const billingCycle = ref('bulan'); // 'bulan' or 'tahun'
+
+const activePackages = computed(() => {
+  if (!props.packages || props.packages.length === 0) return [];
+  if (billingCycle.value === 'bulan') {
+    return props.packages.filter(p => p.id.endsWith('_bulan') || p.period?.includes('bulan'));
+  } else {
+    return props.packages.filter(p => p.id.endsWith('_tahun') || p.period?.includes('tahun'));
+  }
+});
+
 // Payment Modal State
 const isModalOpen = ref(false);
 const activeStep = ref(1); // 1: Bank Info, 2: Upload Proof, 3: Success
@@ -47,6 +59,12 @@ const form = useForm({
 
 const getPaketLabel = (key) => {
   const map = {
+    'pro_bulan': 'Avenir Pro (Bulanan)',
+    'pro_tahun': 'Avenir Pro (Tahunan)',
+    'plat_bulan': 'Avenir Platinum (Bulanan)',
+    'plat_tahun': 'Avenir Platinum (Tahunan)',
+    'bundle_bulan': 'Avenir Pro + Platinum (Bulanan)',
+    'bundle_tahun': 'Avenir Pro + Platinum (Tahunan)',
     '1bulan': 'Bulanan',
     '3bulan': '3 Bulan',
     '6bulan': '6 Bulan',
@@ -57,7 +75,7 @@ const getPaketLabel = (key) => {
 
 const handleSelectPackage = (pkg) => {
   if (!isLoggedIn.value) {
-    router.visit(route('login'));
+    authStore.open('login');
     return;
   }
 
@@ -241,16 +259,36 @@ const handleCloseModal = () => {
           </div>
         </div>
 
+        <!-- Billing Cycle Toggle -->
+        <div class="billing-cycle-toggle-container">
+          <div class="billing-toggle-pill">
+            <button 
+              @click="billingCycle = 'bulan'" 
+              class="toggle-btn"
+              :class="{ active: billingCycle === 'bulan' }"
+            >
+              Bulanan
+            </button>
+            <button 
+              @click="billingCycle = 'tahun'" 
+              class="toggle-btn"
+              :class="{ active: billingCycle === 'tahun' }"
+            >
+              Tahunan <span class="discount-pill">Hemat s/d 24%</span>
+            </button>
+          </div>
+        </div>
+
         <!-- Pricing Card Grid -->
         <div class="pricing-grid">
           <div 
-            v-for="pkg in packages" 
+            v-for="pkg in activePackages" 
             :key="pkg.id" 
             class="pricing-card"
             :class="{ 
-              'popular-tier': pkg.badge === 'Populer', 
-              'best-value-tier': pkg.badge === 'Nilai Terbaik',
-              'most-saving-tier': pkg.badge === 'Paling Hemat'
+              'popular-tier': pkg.badge?.includes('Populer') || pkg.badge?.includes('All-in-One'), 
+              'best-value-tier': pkg.badge?.includes('Best Value'),
+              'most-saving-tier': pkg.badge?.includes('Hemat')
             }"
           >
             <!-- Badge -->
@@ -289,9 +327,9 @@ const handleCloseModal = () => {
                 @click="handleSelectPackage(pkg)" 
                 class="plan-btn"
                 :class="{ 
-                  'btn-solid': pkg.badge === 'Populer',
-                  'btn-gold-solid': pkg.badge === 'Nilai Terbaik',
-                  'btn-outline': !pkg.badge || pkg.badge === 'Paling Hemat'
+                  'btn-solid': pkg.badge?.includes('Populer') || pkg.badge?.includes('All-in-One'),
+                  'btn-gold-solid': pkg.badge?.includes('Best Value'),
+                  'btn-outline': !pkg.badge || pkg.badge?.includes('Hemat') || pkg.badge === 'Pro' || pkg.badge === 'Platinum'
                 }"
               >
                 PILIH PAKET INI
@@ -301,6 +339,69 @@ const handleCloseModal = () => {
                 {{ pkg.saveText }}
               </div>
             </div>
+          </div>
+        </div>
+
+        <!-- Features Comparison Matrix Table (Matching Image 1) -->
+        <div class="features-matrix-section mt-12 mb-16">
+          <h2 class="matrix-title">Tabel Perbandingan Fitur</h2>
+          <p class="matrix-subtitle">Pilih paket yang paling sesuai dengan kebutuhan analisis &amp; riset investasi Anda.</p>
+
+          <div class="table-glass-container overflow-x-auto">
+            <table class="matrix-table w-full text-left border-collapse">
+              <thead>
+                <tr>
+                  <th class="p-4 bg-slate-900/60 text-slate-300 font-semibold border-b border-slate-800">Fitur</th>
+                  <th class="p-4 bg-slate-900/80 text-emerald-400 font-bold border-b border-slate-800 text-center">Avenir Pro</th>
+                  <th class="p-4 bg-slate-900/80 text-cyan-400 font-bold border-b border-slate-800 text-center">Avenir Platinum</th>
+                  <th class="p-4 bg-gradient-to-r from-emerald-950/80 to-teal-950/80 text-amber-300 font-bold border-b border-slate-800 text-center">Avenir Pro + Platinum</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/60">
+                <tr>
+                  <td class="p-4 text-slate-200 font-medium">Beranda</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                </tr>
+                <tr>
+                  <td class="p-4 text-slate-200 font-medium">Desk Brief</td>
+                  <td class="p-4 text-center text-slate-500 font-bold">—</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                </tr>
+                <tr>
+                  <td class="p-4 text-slate-200 font-medium">Ownership Intelligence</td>
+                  <td class="p-4 text-center text-slate-500 font-bold">—</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                </tr>
+                <tr>
+                  <td class="p-4 text-slate-200 font-medium">Avenir Terminal</td>
+                  <td class="p-4 text-center text-slate-500 font-bold">—</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                </tr>
+                <tr>
+                  <td class="p-4 text-slate-200 font-medium">Research Desk</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                  <td class="p-4 text-center text-slate-500 font-bold">—</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                </tr>
+                <tr>
+                  <td class="p-4 text-slate-200 font-medium">Artikel</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                  <td class="p-4 text-center text-slate-500 font-bold">—</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                </tr>
+                <tr>
+                  <td class="p-4 text-slate-200 font-medium">Market News</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                  <td class="p-4 text-center text-slate-500 font-bold">—</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
 
@@ -1247,5 +1348,77 @@ const handleCloseModal = () => {
 }
 .fade-enter-from, .fade-leave-to {
   opacity: 0;
+}
+
+/* BILLING CYCLE TOGGLE */
+.billing-cycle-toggle-container {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 32px;
+}
+.billing-toggle-pill {
+  display: inline-flex;
+  padding: 4px;
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 9999px;
+  backdrop-filter: blur(8px);
+}
+.toggle-btn {
+  padding: 8px 24px;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #94a3b8;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.toggle-btn.active {
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+}
+.discount-pill {
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: rgba(234, 179, 8, 0.2);
+  color: #facc15;
+  font-size: 10px;
+  font-weight: 800;
+  border: 1px solid rgba(234, 179, 8, 0.3);
+}
+
+/* MATRIX TABLE SECTION */
+.features-matrix-section {
+  text-align: center;
+}
+.matrix-title {
+  font-size: 24px;
+  font-weight: 800;
+  color: #ffffff;
+  margin-bottom: 6px;
+}
+.matrix-subtitle {
+  font-size: 13px;
+  color: #94a3b8;
+  margin-bottom: 24px;
+}
+.table-glass-container {
+  background: rgba(15, 23, 42, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  backdrop-filter: blur(12px);
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+.matrix-table th {
+  text-transform: uppercase;
+  font-size: 12px;
+  letter-spacing: 0.5px;
 }
 </style>

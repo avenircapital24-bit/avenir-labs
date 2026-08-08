@@ -196,8 +196,11 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', handleOutsideCli
             </svg>
             Search
           </button>
-          <Link href="/login" class="nav-btn-login hidden-mobile" style="text-decoration:none; display:inline-flex; align-items:center; height:32px;">Sign In</Link>
-          <Link href="/register" class="nav-btn-register hidden-mobile" style="text-decoration:none; display:inline-flex; align-items:center; height:32px;">Daftar</Link>
+          <button @click="authStore.open('login')" class="nav-btn-login hidden-mobile" style="cursor:pointer; display:inline-flex; align-items:center; height:32px;">Sign In</button>
+          <button @click="authStore.open('register')" class="nav-btn-register hidden-mobile" style="cursor:pointer; display:inline-flex; align-items:center; height:32px;">Daftar</button>
+          <button @click="authStore.open('register')" class="hidden-mobile" style="cursor:pointer; display:inline-flex; align-items:center; gap:4px; height:32px; padding:0 12px; border-radius:9999px; background:linear-gradient(135deg, #10b981, #059669); color:#fff; font-weight:700; font-size:11px; text-transform:uppercase; letter-spacing:0.5px; border:none; box-shadow:0 2px 10px rgba(16,185,129,0.3); transition:all 0.2s;">
+            🎁 Free Trial 7 Hari
+          </button>
         </div>
 
         <!-- User Menu dropdown -->
@@ -355,9 +358,14 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', handleOutsideCli
         <div class="nav-mobile-divider"></div>
 
         <!-- Guest Actions on Mobile -->
-        <div v-if="!user" class="nav-mobile-auth">
-          <Link href="/login" class="nav-mobile-btn-login" @click="mobileMenuOpen = false" style="text-decoration:none; display:inline-flex; align-items:center; justify-content:center; height:36px;">Sign In</Link>
-          <Link href="/register" class="nav-mobile-btn-register" @click="mobileMenuOpen = false" style="text-decoration:none; display:inline-flex; align-items:center; justify-content:center; height:36px;">Daftar</Link>
+        <div v-if="!user" class="nav-mobile-auth" style="display:flex; flex-direction:column; gap:8px;">
+          <button @click="authStore.open('register'); mobileMenuOpen = false" class="nav-mobile-btn-register" style="cursor:pointer; width:100%; display:inline-flex; align-items:center; justify-content:center; height:40px; background:linear-gradient(135deg, #10b981, #059669); color:#fff; font-weight:700; border:none; border-radius:8px;">
+            🎁 Mulai Free Trial 7 Hari (Daftar)
+          </button>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <button @click="authStore.open('login'); mobileMenuOpen = false" class="nav-mobile-btn-login" style="cursor:pointer; width:100%; display:inline-flex; align-items:center; justify-content:center; height:36px;">Sign In</button>
+            <button @click="authStore.open('register'); mobileMenuOpen = false" class="nav-mobile-btn-register" style="cursor:pointer; width:100%; display:inline-flex; align-items:center; justify-content:center; height:36px;">Daftar</button>
+          </div>
         </div>
 
         <!-- User Actions on Mobile -->

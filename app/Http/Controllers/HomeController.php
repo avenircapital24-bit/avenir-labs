@@ -107,10 +107,20 @@ class HomeController extends Controller
             ];
         }
 
+        $user = auth()->user();
+        $isEligibleForTrial = false;
+        if ($user) {
+            $profile = \Illuminate\Support\Facades\DB::table('user_profiles')->where('user_id', $user->id)->first();
+            if (!$profile || $profile->subscription_ends_at === null) {
+                $isEligibleForTrial = true;
+            }
+        }
+
         return Inertia::render('Home', [
             'risetUnggulan' => $risetUnggulan,
             'insightTerbaru' => $insightTerbaru,
-            'headlinesPasar' => $headlinesPasar
+            'headlinesPasar' => $headlinesPasar,
+            'isEligibleForTrial' => $isEligibleForTrial
         ])->withViewData([
                     'meta' => [
                         'title' => 'Avenir Research | Platform Riset Ekuitas Indonesia',

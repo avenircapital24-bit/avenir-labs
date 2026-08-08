@@ -1,7 +1,11 @@
 <script setup>
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import { authStore } from '@/Stores/authStore';
 import { ref, computed, onMounted, onUnmounted } from 'vue';
+
+const page = usePage();
+const activatingTrial = ref(false);
 
 const props = defineProps({
   risetUnggulan: {
@@ -15,8 +19,21 @@ const props = defineProps({
   headlinesPasar: {
     type: Array,
     default: () => []
+  },
+  isEligibleForTrial: {
+    type: Boolean,
+    default: false
   }
 });
+
+const handleActivateTrial = () => {
+  activatingTrial.value = true;
+  router.post('/langganan/trial', {}, {
+    onFinish: () => {
+      activatingTrial.value = false;
+    }
+  });
+};
 
 // Mock/Default fallback data for the 3 dashboard columns on the landing page
 const defaultRiset = [
@@ -220,20 +237,56 @@ const headlinesPasar = computed(() => {
             </p>
             
             <div class="hero-cta-group">
-              <Link :href="route('register')" class="btn-primary-green">
-                Buat Akun Gratis
+              <button v-if="!$page.props.auth?.user" @click="authStore.open('register')" class="btn-primary-green">
+                🎁 Mulai Free Trial 7 Hari
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="inline-block ml-1">
                   <polyline points="9 18 15 12 9 6"></polyline>
                 </svg>
-              </Link>
-              <button class="btn-secondary-outline" @click="router.visit('/katalog')">
+              </button>
+              <button v-if="!$page.props.auth?.user" class="btn-secondary-outline" @click="authStore.open('login')">
+                Sign In / Masuk
+              </button>
+              <button v-else class="btn-secondary-outline" @click="router.visit('/katalog')">
                 <span class="play-icon-circle">
                   <svg width="8" height="8" viewBox="0 0 24 24" fill="currentColor" class="play-icon-svg">
                     <polygon points="5 3 19 12 5 21 5 3"></polygon>
                   </svg>
                 </span>
-                Coba Demo Gratis
+                Jelajahi Katalog Riset
               </button>
+            </div>
+
+            <!-- PROMINENT FREE TRIAL 7 HARI HIGHLIGHT BANNER FOR GUESTS & ELIGIBLE USERS -->
+            <div v-if="!$page.props.auth?.user" class="hero-trial-banner shadow-2xl">
+              <div class="trial-badge">
+                <span class="badge-icon">🎁</span>
+                <span class="badge-text">PROMO AKSELRASI — FREE TRIAL 7 HARI</span>
+              </div>
+              <p class="trial-text">
+                Buka seluruh akses ke <strong>Avenir Desk Brief</strong>, <strong>Ownership Intelligence</strong>, <strong>Terminal</strong> &amp; <strong>Research Desk</strong> secara gratis tanpa syarat kartu kredit.
+              </p>
+              <div class="hero-trial-actions">
+                <button @click="authStore.open('register')" class="btn-trial-active">
+                  ⚡ Mulai Free Trial 7 Hari (Daftar) →
+                </button>
+                <button @click="authStore.open('login')" class="btn-trial-login">
+                  Sudah Memiliki Akun? Sign In
+                </button>
+              </div>
+            </div>
+            <div v-else-if="props.isEligibleForTrial" class="hero-trial-banner logged-in shadow-2xl">
+              <div class="trial-badge active-badge">
+                <span class="badge-icon">🎉</span>
+                <span class="badge-text">FREE TRIAL 7 HARI TERSEDIA</span>
+              </div>
+              <p class="trial-text">
+                Selamat! Akun Anda berhak mengaktifkan trial 7 hari gratis untuk membuka seluruh fitur riset &amp; inteligensi pasar Avenir.
+              </p>
+              <div class="hero-trial-actions">
+                <button @click="handleActivateTrial" :disabled="activatingTrial" class="btn-trial-active">
+                  {{ activatingTrial ? 'Mengaktifkan...' : '⚡ Aktifkan Free Trial 7 Hari Sekarang →' }}
+                </button>
+              </div>
             </div>
           </div>
 
@@ -907,5 +960,83 @@ h1, h2, h3, h4 {
 .upgrade-banner-card {
   background-color: rgba(17, 20, 19, 0.3);
   backdrop-filter: blur(8px);
+}
+
+/* HERO TRIAL BANNER HIGHLIGHT */
+.hero-trial-banner {
+  margin-top: 24px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(5, 150, 105, 0.05));
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  backdrop-filter: blur(12px);
+  max-width: 540px;
+}
+.hero-trial-banner.logged-in {
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.12), rgba(16, 185, 129, 0.1));
+  border-color: rgba(59, 130, 246, 0.35);
+}
+.trial-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  background: rgba(16, 185, 129, 0.2);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  font-size: 11px;
+  font-weight: 800;
+  color: #34d399;
+  letter-spacing: 0.5px;
+  margin-bottom: 8px;
+}
+.trial-badge.active-badge {
+  background: rgba(59, 130, 246, 0.2);
+  border-color: rgba(59, 130, 246, 0.4);
+  color: #60a5fa;
+}
+.trial-text {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #d1d5db;
+  margin-bottom: 14px;
+}
+.hero-trial-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.btn-trial-active {
+  padding: 10px 18px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 13px;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+  transition: all 0.2s ease;
+}
+.btn-trial-active:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.5);
+  background: linear-gradient(135deg, #34d399, #10b981);
+}
+.btn-trial-login {
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #9ca3af;
+  font-weight: 600;
+  font-size: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.btn-trial-login:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.25);
 }
 </style>
