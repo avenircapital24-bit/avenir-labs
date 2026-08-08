@@ -48,7 +48,9 @@ const submitUpload = () => {
         },
         onError: (errors) => {
             console.error(errors);
-            uploadError.value = errors.message || 'Gagal mengunggah file. Pastikan format file .xlsx/.xls valid.';
+            const firstErrKey = Object.keys(errors)[0];
+            const errText = firstErrKey ? errors[firstErrKey] : 'Gagal mengunggah file. Pastikan format file .xlsx/.xls valid.';
+            uploadError.value = Array.isArray(errText) ? errText.join(', ') : errText;
         }
     });
 };

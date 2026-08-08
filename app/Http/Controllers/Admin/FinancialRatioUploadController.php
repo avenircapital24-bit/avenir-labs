@@ -48,7 +48,17 @@ class FinancialRatioUploadController extends Controller
     {
         $request->validate([
             'files'       => 'required|array',
-            'files.*'     => 'required|file|mimes:xlsx,xls|max:20480',
+            'files.*'     => [
+                'required',
+                'file',
+                'max:51200',
+                function ($attribute, $value, $fail) {
+                    $ext = strtolower($value->getClientOriginalExtension());
+                    if (!in_array($ext, ['xlsx', 'xls', 'csv'])) {
+                        $fail("File '{$value->getClientOriginalName()}' harus berformat .xlsx, .xls, atau .csv.");
+                    }
+                }
+            ],
             'upload_type' => 'nullable|string|in:financial_ratios,industry_ratios',
         ]);
 
