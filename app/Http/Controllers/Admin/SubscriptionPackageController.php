@@ -51,14 +51,24 @@ class SubscriptionPackageController extends Controller
 
         $package = SubscriptionPackage::findOrFail($id);
 
-        $package->update([
-            'name' => $request->name,
-            'price' => $request->price,
-            'discount_percent' => $request->discount_percent,
-            'discount_end_at' => $request->discount_end_at,
-            'duration_days' => $request->duration_days,
-            'is_active' => $request->is_active,
-        ]);
+        $package->name = $request->name;
+        $package->price = $request->price;
+        $package->discount_percent = $request->discount_percent;
+        $package->discount_end_at = $request->discount_end_at;
+        $package->duration_days = $request->duration_days;
+        $package->is_active = $request->is_active;
+
+        // Auto update per_month_text
+        if ($package->duration_days > 31) {
+            $months = (int) round($package->duration_days / 30.4167);
+            if ($months <= 0) $months = 12;
+            $monthlyCost = (int) round($package->active_price / $months);
+            $package->per_month_text = '≈ Rp ' . number_format($monthlyCost, 0, ',', '.') . ' / bulan';
+        } else {
+            $package->per_month_text = null;
+        }
+
+        $package->save();
 
         return redirect()->route('admin.packages.index')->with('success', 'Paket langganan berhasil diperbarui.');
     }

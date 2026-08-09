@@ -333,7 +333,7 @@ const handleCloseModal = () => {
                 <span class="period">{{ pkg.period }}</span>
               </div>
               
-              <div v-if="pkg.perMonth" class="per-month-hint">
+              <div v-if="pkg.perMonth && pkg.durationDays > 31" class="per-month-hint">
                 {{ pkg.perMonth }}
               </div>
 
