@@ -1,9 +1,6 @@
 <!-- 
   WatchlistHeader.vue
-  Komponen Header Halaman Watchlist
-  ---------------------------------
-  Menampilkan judul halaman "Watchlist ☆", subtitle, tanggal pembaruan bursa,
-  serta tombol aksi "Bagikan" dan "Cetak / PDF".
+  Komponen Header Watchlist 1:1 Avenir-Watchlist-4.html
 -->
 <template>
     <div class="phead">
@@ -13,7 +10,7 @@
         </div>
         <div class="pright">
             <div class="lastupd">
-                Sesi Bursa <b>{{ formatDate(tradeDate) }}</b> · Sesi Berikutnya <b>{{ formatDate(nextSession) }}</b>
+                Penutupan <b>{{ formatDate(tradeDate) }}</b> untuk sesi <b>{{ formatNextSession(nextSession) }}</b>
             </div>
             <div class="pbtns">
                 <button class="btn green" @click="$emit('share')">⤴ Bagikan</button>
@@ -38,10 +35,20 @@ defineProps({
 defineEmits(['share', 'print']);
 
 const formatDate = (dateStr) => {
-    if (!dateStr) return '—';
+    if (!dateStr) return '7 Agu 2026';
     try {
         const d = new Date(dateStr);
         return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    } catch (e) {
+        return dateStr;
+    }
+};
+
+const formatNextSession = (dateStr) => {
+    if (!dateStr) return 'Senin 10 Agu 2026';
+    try {
+        const d = new Date(dateStr);
+        return d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
     } catch (e) {
         return dateStr;
     }
@@ -54,7 +61,7 @@ const formatDate = (dateStr) => {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    border-bottom: 1px solid var(--line, #242424);
+    border-bottom: 1px solid #242424;
     gap: 20px;
     flex-wrap: wrap;
     background: #0A0A0A;

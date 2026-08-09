@@ -1,15 +1,6 @@
 <!-- 
   Watchlist/Index.vue
-  Halaman Utama Fitur Watchlist (Menu ke-4 Platform Avenir)
-  ---------------------------------------------------------
-  Komponen ini merakit seluruh sub-komponen terisolasi:
-  - WatchlistHeader
-  - WatchlistHero
-  - WatchlistConsensus
-  - WatchlistSectionNav
-  - WatchlistScreenerCard
-  - WatchlistStockModal
-  - WatchlistFootnote
+  Halaman Utama Fitur Watchlist Screener 1:1 Avenir-Watchlist-4.html
 -->
 <template>
     <AppLayout title="Avenir · Watchlist Screener Harian">
@@ -23,8 +14,15 @@
             />
 
             <div class="wrap">
+                <!-- Mode Switcher Tabs Trading vs Investing -->
+                <div class="tabs" id="mode">
+                    <button :class="{ on: currentMode === 'trading' }" @click="currentMode = 'trading'">Trading</button>
+                    <button :class="{ on: currentMode === 'investing' }" @click="currentMode = 'investing'">Investing</button>
+                </div>
+
                 <!-- Hero Section Stats -->
                 <WatchlistHero 
+                    :mode="currentMode"
                     :universe-size="watchlist?.universe_size"
                     :screened-count="watchlist?.screened_count"
                     :advancing-count="watchlist?.advancing_count"
@@ -32,25 +30,25 @@
 
                 <!-- Top Confirmations Consensus Grid -->
                 <WatchlistConsensus 
+                    :mode="currentMode"
                     :sections="watchlist?.sections"
                     @select-stock="openStockModal"
                 />
 
                 <!-- Sticky Category Navigation -->
                 <WatchlistSectionNav 
-                    v-model:mode="currentMode"
+                    :mode="currentMode"
                     v-model:active-section="activeSection"
-                    :sections="watchlist?.sections"
                 />
 
-                <!-- Screeners Body List -->
+                <!-- Screeners Body List Grid -->
                 <div class="body-list">
                     <div v-for="sec in filteredSections" :key="sec.id" class="secblock">
-                        <div class="sectitle">
+                        <div class="sechd">
                             <h2>{{ sec.name }}</h2>
-                            <p class="secsub">{{ sec.subtitle }}</p>
+                            <div class="s">{{ sec.subtitle }}</div>
                         </div>
-                        <div class="screener-grid">
+                        <div class="grid">
                             <WatchlistScreenerCard 
                                 v-for="sc in sec.screeners" 
                                 :key="sc.id" 
@@ -63,7 +61,7 @@
             </div>
 
             <!-- Footer Disclaimer -->
-            <WatchlistFootnote />
+            <WatchlistFootnote :trade-date="watchlist?.trade_date" />
 
             <!-- Stock Detail Modal -->
             <WatchlistStockModal 
@@ -95,16 +93,13 @@ const props = defineProps({
     },
 });
 
-// Reactive state
 const currentMode = ref('trading');
 const activeSection = ref('all');
 
-// Modal state
 const showModal = ref(false);
 const modalLoading = ref(false);
 const selectedStockData = ref(null);
 
-// Computed filtered sections based on active tab and category filter
 const filteredSections = computed(() => {
     let list = props.watchlist?.sections || [];
     if (activeSection.value !== 'all') {
@@ -113,7 +108,6 @@ const filteredSections = computed(() => {
     return list;
 });
 
-// Modal Actions
 const openStockModal = async (symbol) => {
     showModal.value = true;
     modalLoading.value = true;
@@ -145,13 +139,12 @@ const closeStockModal = () => {
     showModal.value = false;
 };
 
-// Share & Print Actions
 const handleShare = () => {
     if (navigator.clipboard) {
         navigator.clipboard.writeText(window.location.href);
         Swal.fire({
             icon: 'success',
-            title: 'Tautan Ditinggalkan!',
+            title: 'Tautan Disalin!',
             text: 'Link Avenir Watchlist telah disalin ke clipboard.',
             timer: 2000,
             showConfirmButton: false,
@@ -170,31 +163,66 @@ const handlePrint = () => {
     min-height: 100vh;
     color: #EAEAE7;
     font-family: Arial, Arimo, 'Liberation Sans', sans-serif;
+    font-size: 13px;
+    -webkit-font-smoothing: antialiased;
 }
 .wrap {
     padding: 18px 26px 30px;
     max-width: 1560px;
     margin: 0 auto;
 }
-.secblock {
-    margin-bottom: 24px;
+.tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
 }
-.sectitle {
-    margin-bottom: 12px;
+.tabs button {
+    background: #161616;
+    border: 1px solid #2E2E2E;
+    color: #B6B6B0;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 9px 22px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s;
 }
-.sectitle h2 {
-    font-size: 18px;
+.tabs button.on {
+    background: rgba(70, 196, 110, 0.12);
+    border-color: #2E9E55;
+    color: #46C46E;
+}
+.sechd {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin: 26px 0 12px;
+    flex-wrap: wrap;
+}
+.sechd h2 {
+    font-size: 15px;
     font-weight: 700;
+    letter-spacing: -.01em;
     color: #EAEAE7;
 }
-.secsub {
-    font-size: 12px;
+.sechd .s {
+    font-size: 11.5px;
     color: #7C7C76;
-    margin-top: 2px;
 }
-.screener-grid {
+.grid {
     display: grid;
-    grid-template-columns: 1fr;
-    gap: 16px;
+    grid-template-columns: repeat(auto-fit, minmax(430px, 1fr));
+    gap: 14px;
+}
+@media (max-width: 1000px) {
+    .grid {
+        grid-template-columns: 1fr;
+    }
+}
+@media (max-width: 640px) {
+    .wrap {
+        padding-left: 14px;
+        padding-right: 14px;
+    }
 }
 </style>

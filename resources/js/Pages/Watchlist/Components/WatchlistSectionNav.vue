@@ -1,45 +1,37 @@
 <!-- 
   WatchlistSectionNav.vue
-  Komponen Navigasi Sticky Section & Mode Switcher
-  -----------------------------------------------
-  Menyediakan tab toggle "Trading" vs "Investing" serta tombol filter kategori
-  melekat (sticky) di bawah header.
+  Komponen Sticky Category Navigation 1:1 Avenir-Watchlist-4.html
 -->
 <template>
-    <div class="navcontainer">
-        <!-- Main Mode Tabs -->
-        <div class="modetabs">
+    <div class="secnav">
+        <button 
+            :class="{ on: activeSection === 'all' }" 
+            @click="$emit('update:activeSection', 'all')"
+        >
+            Semua Screener
+        </button>
+        
+        <template v-if="mode === 'trading'">
             <button 
-                :class="['mbtn', mode === 'trading' ? 'on' : '']" 
-                @click="$emit('update:mode', 'trading')"
+                v-for="cat in tradingCategories" 
+                :key="cat.id" 
+                :class="{ on: activeSection === cat.id }"
+                @click="$emit('update:activeSection', cat.id)"
             >
-                Trading (Sinyal Teknikal)
+                {{ cat.name }}
             </button>
-            <button 
-                :class="['mbtn', mode === 'investing' ? 'on' : '']" 
-                @click="$emit('update:mode', 'investing')"
-            >
-                Investing (Valuasi & Fundamental)
-            </button>
-        </div>
+        </template>
 
-        <!-- Section Category Buttons Bar -->
-        <div class="secnav">
+        <template v-else>
             <button 
-                :class="['sbtn', activeSection === 'all' ? 'on' : '']" 
-                @click="$emit('update:activeSection', 'all')"
+                v-for="cat in investingCategories" 
+                :key="cat.id" 
+                :class="{ on: activeSection === cat.id }"
+                @click="$emit('update:activeSection', cat.id)"
             >
-                Semua Kategori
+                {{ cat.name }}
             </button>
-            <button 
-                v-for="sec in sections" 
-                :key="sec.id" 
-                :class="['sbtn', activeSection === sec.id ? 'on' : '']"
-                @click="$emit('update:activeSection', sec.id)"
-            >
-                {{ sec.name }}
-            </button>
-        </div>
+        </template>
     </div>
 </template>
 
@@ -49,75 +41,62 @@ defineProps({
         type: String,
         default: 'trading',
     },
-    sections: {
-        type: Array,
-        default: () => [],
-    },
     activeSection: {
         type: String,
         default: 'all',
     },
 });
 
-defineEmits(['update:mode', 'update:activeSection']);
+defineEmits(['update:activeSection']);
+
+const tradingCategories = [
+    { id: 'flow', name: 'Peluang Kenaikan Tertinggi' },
+    { id: 'breakout', name: 'Layak Ditelusuri' },
+    { id: 'setup', name: 'Pantau Dulu' },
+    { id: 'caution', name: 'Sebaiknya Dihindari' },
+];
+
+const investingCategories = [
+    { id: 'growth', name: 'Pertumbuhan & Kualitas Laba' },
+    { id: 'valuation', name: 'Valuasi & Solvensi' },
+    { id: 'margin', name: 'Efisiensi & Marjin' },
+    { id: 'distress', name: 'Tekanan Keuangan' },
+];
 </script>
 
 <style scoped>
-.navcontainer {
+.secnav {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
     position: sticky;
     top: 58px;
     z-index: 40;
     background: #0A0A0A;
     padding: 10px 0;
-    margin-bottom: 16px;
-    border-bottom: 1px solid #242424;
+    margin-left: -4px;
+    padding-left: 4px;
 }
-.modetabs {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 10px;
-}
-.mbtn {
+.secnav button {
     background: #161616;
     border: 1px solid #2E2E2E;
-    color: #7C7C76;
-    font-size: 12.5px;
-    font-weight: 600;
-    padding: 8px 16px;
-    border-radius: 8px;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-.mbtn.on {
-    background: #1F1F1F;
-    border-color: #46C46E;
-    color: #EAEAE7;
-}
-.secnav {
-    display: flex;
-    gap: 8px;
-    overflow-x: auto;
-    padding-bottom: 4px;
-}
-.sbtn {
-    background: #121212;
-    border: 1px solid #242424;
     color: #B6B6B0;
-    font-size: 11.5px;
-    font-weight: 500;
-    padding: 6px 12px;
-    border-radius: 6px;
+    font-family: Arial, Arimo, sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: 7px;
     cursor: pointer;
-    white-space: nowrap;
     transition: all 0.15s;
 }
-.sbtn.on, .sbtn:hover {
+.secnav button:hover {
     border-color: #383838;
-    background: #181818;
     color: #EAEAE7;
 }
-.sbtn.on {
-    border-color: #46C46E;
+.secnav button.on {
+    background: rgba(70, 196, 110, 0.12);
+    border-color: #2E9E55;
     color: #46C46E;
 }
 </style>

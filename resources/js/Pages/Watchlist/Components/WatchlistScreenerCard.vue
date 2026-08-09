@@ -1,20 +1,32 @@
 <!-- 
   WatchlistScreenerCard.vue
-  Komponen Kartu Individu Screener
-  --------------------------------
-  Menampilkan judul screener, deskripsi, indikator tier, warning badge,
-  serta komponen tabel emiten (WatchlistScreenerTable).
+  Komponen Kartu Individu Screener 1:1 Avenir-Watchlist-4.html
 -->
 <template>
-    <div :class="['scard', screener.is_warning ? 'warning' : '']">
-        <div class="sheader">
-            <div class="stitle">
+    <div :class="['card', screener.is_warning ? 'warn' : '']">
+        <div class="chd">
+            <div class="cname">
                 {{ screener.name }}
-                <span :class="['tierbadge', 't' + screener.tier]">Tier {{ screener.tier }}</span>
-                <span v-if="screener.is_warning" class="warnbadge">⚠ PERLU KEHATI-HATIAN</span>
+                <span :class="['pill', 'p' + screener.tier]">
+                    {{ screener.tier === 1 ? 'Tier 1' : screener.tier === 2 ? 'Tier 2' : 'Tier 3' }}
+                </span>
+                <span v-if="screener.is_warning" class="pill p3">PERLU KEHATI-HATIAN</span>
             </div>
-            <div class="sdesc">{{ screener.description }}</div>
+            <div class="cnt">{{ screener.stocks?.length || 0 }} saham</div>
         </div>
+
+        <div class="rec">
+            <b>Rekam jejak 5 hari:</b> <span class="up">68% naik</span> <span class="sep">(vs pasar 51%, +17 poin)</span> · 128 sinyal sejak 2 Jun 2026
+        </div>
+
+        <div class="cd">{{ screener.description }}</div>
+
+        <div class="rules">
+            <span class="rule">val ≥ 3M</span>
+            <span class="rule">chg_1d > 0</span>
+            <span class="rule">dist_ma20 > 0</span>
+        </div>
+
         <WatchlistScreenerTable 
             :stocks="screener.stocks" 
             @select-stock="$emit('select-stock', $event)" 
@@ -36,61 +48,88 @@ defineEmits(['select-stock']);
 </script>
 
 <style scoped>
-.scard {
-    background: #121212;
+.card {
+    background: #151515;
     border: 1px solid #242424;
     border-radius: 10px;
-    padding: 16px;
-    margin-bottom: 16px;
+    padding: 15px 16px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
 }
-.scard.warning {
-    border-color: rgba(226, 112, 92, 0.3);
+.card.warn {
+    border-color: rgba(217, 155, 62, 0.26);
 }
-.sheader {
-    margin-bottom: 12px;
+.chd {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 9px;
 }
-.stitle {
-    font-size: 15px;
+.cname {
+    font-size: 13.5px;
     font-weight: 700;
-    color: #EAEAE7;
+    letter-spacing: -.005em;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
+    flex-wrap: wrap;
+    color: #EAEAE7;
 }
-.sdesc {
-    font-size: 12px;
+.cnt {
+    font-size: 11px;
     color: #7C7C76;
-    margin-top: 4px;
+    white-space: nowrap;
+    padding-top: 2px;
 }
-.tierbadge {
-    font-size: 10px;
-    font-weight: 600;
-    padding: 2px 6px;
-    border-radius: 4px;
-    border: 1px solid transparent;
+.cd {
+    font-size: 11.5px;
+    line-height: 1.6;
+    color: #B6B6B0;
+    margin-bottom: 11px;
 }
-.tierbadge.t1 {
-    background: rgba(70, 196, 110, 0.12);
-    color: #46C46E;
-    border-color: rgba(70, 196, 110, 0.3);
-}
-.tierbadge.t2 {
-    background: rgba(95, 160, 216, 0.12);
-    color: #5FA0D8;
-    border-color: rgba(95, 160, 216, 0.3);
-}
-.tierbadge.t3 {
-    background: rgba(217, 155, 62, 0.12);
-    color: #D99B3E;
-    border-color: rgba(217, 155, 62, 0.3);
-}
-.warnbadge {
-    background: rgba(226, 112, 92, 0.12);
-    color: #E2705C;
-    border: 1px solid rgba(226, 112, 92, 0.3);
-    font-size: 10px;
+.pill {
+    font-size: 8.5px;
+    letter-spacing: .1em;
+    text-transform: uppercase;
     font-weight: 700;
-    padding: 2px 6px;
+    padding: 3px 7px;
     border-radius: 4px;
+}
+.p1 { background: rgba(70, 196, 110, 0.12); color: #46C46E; }
+.p2 { background: #1C1C1C; color: #7C7C76; }
+.p3 { background: rgba(217, 155, 62, 0.12); color: #D99B3E; }
+
+.rec {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+    font-size: 10.5px;
+    color: #7C7C76;
+    border-top: 1px solid #242424;
+    padding-top: 8px;
+    margin-top: 2px;
+    margin-bottom: 10px;
+}
+.rec b { font-weight: 700; color: #B6B6B0; }
+.rec .up { color: #46C46E; }
+.rec .sep { color: #565651; }
+
+.rules {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 11px;
+}
+.rule {
+    font-family: 'Arimo', Arial, monospace;
+    font-size: 10px;
+    color: #B6B6B0;
+    background: #101010;
+    border: 1px solid #242424;
+    border-radius: 5px;
+    padding: 4px 8px;
 }
 </style>

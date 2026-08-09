@@ -1,53 +1,48 @@
 <!-- 
   WatchlistScreenerTable.vue
-  Komponen Tabel Emiten Saham
-  ---------------------------
-  Menampilkan tabel daftar emiten yang lolos pada sebuah screener
-  (Kode, Terakhir, Perubahan, MA5, MA20, Volume, Nilai, Resisten, Support, Konfirmasi).
+  Komponen Tabel Saham 1:1 Avenir-Watchlist-4.html
 -->
 <template>
-    <div class="twrap">
-        <table class="stable">
+    <div class="scroll">
+        <table class="tbl">
             <thead>
                 <tr>
-                    <th>Kode</th>
-                    <th class="num">Terakhir</th>
-                    <th class="num">Perubahan</th>
-                    <th class="num">MA5</th>
-                    <th class="num">MA20</th>
-                    <th class="num">Volume</th>
-                    <th class="num">Nilai</th>
-                    <th class="num">Resisten</th>
-                    <th class="num">Support</th>
-                    <th class="num">Konfirmasi</th>
+                    <th class="lt">Saham</th>
+                    <th>Harga</th>
+                    <th>Perubahan</th>
+                    <th>MA5</th>
+                    <th>MA20</th>
+                    <th>Volume</th>
+                    <th>Nilai</th>
+                    <th>Resisten</th>
+                    <th>Support</th>
+                    <th>Konfirmasi</th>
                 </tr>
             </thead>
             <tbody>
                 <tr v-for="st in stocks" :key="st.symbol">
-                    <td>
-                        <div class="symcell">
-                            <span class="sym">{{ st.symbol }}</span>
-                            <span class="name">{{ st.name }}</span>
-                        </div>
+                    <td class="lt">
+                        <span class="tkr">{{ st.symbol }}</span>
+                        <span class="tnm">{{ st.name }}</span>
                     </td>
-                    <td class="num font-bold">Rp {{ formatNum(st.close) }}</td>
-                    <td :class="['num', st.chg_1d >= 0 ? 'up' : 'dn']">
+                    <td class="v">{{ formatNum(st.close) }}</td>
+                    <td :class="['v', st.chg_1d >= 0 ? 'up' : 'dn']">
                         {{ st.chg_1d >= 0 ? '+' : '' }}{{ st.chg_1d }}%
                     </td>
-                    <td class="num">{{ formatPct(st.dist_ma5) }}</td>
-                    <td class="num">{{ formatPct(st.dist_ma20) }}</td>
-                    <td class="num">{{ st.vol_ratio_20 ? st.vol_ratio_20 + '×' : '—' }}</td>
-                    <td class="num">{{ formatValue(st.value) }}</td>
-                    <td class="num">{{ formatPct(st.dist_high_20d) }}</td>
-                    <td class="num">{{ formatPct(st.dist_low_20d) }}</td>
-                    <td class="num">
-                        <button class="confbtn" @click="$emit('select-stock', st.symbol)">
-                            {{ st.confirmations || 1 }}
+                    <td class="v">{{ formatPct(st.dist_ma5) }}</td>
+                    <td class="v">{{ formatPct(st.dist_ma20) }}</td>
+                    <td>{{ st.vol_ratio_20 ? st.vol_ratio_20 + '×' : '—' }}</td>
+                    <td>{{ formatValue(st.value) }}</td>
+                    <td>{{ formatPct(st.dist_high_20d) }}</td>
+                    <td>{{ formatPct(st.dist_low_20d) }}</td>
+                    <td>
+                        <button class="conf hi" @click="$emit('select-stock', st.symbol)">
+                            +{{ st.confirmations || 1 }}
                         </button>
                     </td>
                 </tr>
                 <tr v-if="!stocks || stocks.length === 0">
-                    <td colspan="10" class="empty">Tidak ada saham yang lolos pada sinyal ini</td>
+                    <td colspan="10" class="empty">Tidak ada saham yang memenuhi kriteria pada sesi ini.</td>
                 </tr>
             </tbody>
         </table>
@@ -65,7 +60,7 @@ defineProps({
 defineEmits(['select-stock']);
 
 const formatNum = (val) => {
-    if (val === null || val === undefined) return '0';
+    if (val === null || val === undefined) return '—';
     return Number(val).toLocaleString('id-ID');
 };
 
@@ -76,92 +71,96 @@ const formatPct = (val) => {
 
 const formatValue = (val) => {
     if (!val) return '—';
-    if (val >= 1_000_000_000_000) {
-        return (val / 1_000_000_000_000).toFixed(1) + ' T';
-    }
-    if (val >= 1_000_000_000) {
-        return (val / 1_000_000_000).toFixed(1) + ' M';
-    }
+    if (val >= 1_000_000_000_000) return (val / 1_000_000_000_000).toFixed(1) + ' T';
+    if (val >= 1_000_000_000) return (val / 1_000_000_000).toFixed(1) + ' M';
     return (val / 1_000_000).toFixed(0) + ' Jt';
 };
 </script>
 
 <style scoped>
-.twrap {
+.scroll {
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    margin: 0 -4px;
 }
-.stable {
+.tbl {
     width: 100%;
     border-collapse: collapse;
     font-size: 12px;
-    text-align: left;
 }
-.stable th {
-    background: #141414;
+.tbl th {
+    text-align: right;
+    font-size: 9px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
     color: #7C7C76;
     font-weight: 600;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-    padding: 8px 12px;
-    border-bottom: 1px solid #242424;
-}
-.stable td {
-    padding: 10px 12px;
-    border-bottom: 1px solid #1E1E1E;
-    color: #EAEAE7;
-}
-.stable tr:hover td {
-    background: #181818;
-}
-.num {
-    text-align: right;
-}
-.symcell {
-    display: flex;
-    flex-direction: column;
-}
-.sym {
-    font-weight: 700;
-    color: #46C46E;
-}
-.name {
-    font-size: 10.5px;
-    color: #7C7C76;
-    max-width: 180px;
+    padding: 7px 8px;
+    border-bottom: 1px solid #2E2E2E;
     white-space: nowrap;
+}
+.tbl td {
+    text-align: right;
+    padding: 8px 8px;
+    border-bottom: 1px solid #242424;
+    color: #B6B6B0;
+    white-space: nowrap;
+}
+.tbl tr:last-child td {
+    border-bottom: none;
+}
+.tbl th.lt, .tbl td.lt {
+    text-align: left;
+}
+.tbl td.v {
+    color: #EAEAE7;
+    font-weight: 600;
+}
+.tkr {
+    color: #EAEAE7;
+    font-weight: 700;
+    font-size: 12.5px;
+}
+.tnm {
+    display: block;
+    font-size: 10px;
+    color: #565651;
+    margin-top: 2px;
+    max-width: 190px;
     overflow: hidden;
     text-overflow: ellipsis;
 }
-.up {
-    color: #46C46E;
+.up { color: #46C46E; }
+.dn { color: #E2705C; }
+.empty {
+    padding: 16px 4px;
+    font-size: 11.5px;
+    color: #565651;
+    text-align: center;
 }
-.dn {
-    color: #E2705C;
-}
-.font-bold {
-    font-weight: 600;
-}
-.confbtn {
-    background: #242424;
-    color: #C9A227;
-    border: 1px solid #383838;
-    border-radius: 4px;
+.conf {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 5px;
+    background: #1C1C1C;
+    border: 1px solid #2E2E2E;
+    color: #7C7C76;
     font-size: 11px;
     font-weight: 700;
-    padding: 2px 8px;
     cursor: pointer;
-    transition: background 0.15s;
+    transition: border-color 0.12s, color 0.12s;
 }
-.confbtn:hover {
-    background: #2E9E55;
-    color: #FFF;
-    border-color: #46C46E;
+.conf.hi {
+    background: rgba(70, 196, 110, 0.12);
+    border-color: #2E9E55;
+    color: #46C46E;
 }
-.empty {
-    text-align: center;
-    color: #565651;
-    padding: 20px;
-    font-style: italic;
+.conf:hover {
+    border-color: #2E9E55;
+    color: #46C46E;
 }
 </style>

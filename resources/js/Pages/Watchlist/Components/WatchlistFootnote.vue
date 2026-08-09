@@ -1,53 +1,52 @@
 <!-- 
   WatchlistFootnote.vue
-  Komponen Disclaimer & Legal Footnote
-  -----------------------------------
-  Menampilkan catatan batasan penggunaan data dan pernyataan legal disclaimer
-  sesuai dengan PRD Avenir Watchlist Bagian 11.
+  Komponen Legal Disclaimer & Footnote 1:1 Avenir-Watchlist-4.html
 -->
 <template>
     <div class="foot">
         <div class="fr">
             <div class="fl">
-                <b>Pernyataan Batasan & Legal Disclaimer:</b> Daftar ini adalah alat penyaringan teknikal & fundamental otomatis (screener), bukan rekomendasi beli atau jual. Kinerja masa lalu tidak menjamin hasil di masa mendatang. Data dihitung berdasarkan harga penutupan harian (EOD) tanpa memperhitungkan biaya komisi transaksi & slippage.
+                <b>Sumber data.</b> Ringkasan Saham Bursa Efek Indonesia, penutupan {{ tradeDate || '7 Agu 2026' }}. Perhitungan memakai harga, volume, frekuensi, antrean bid dan offer, arus beli-jual investor asing, serta jumlah saham tercatat.<br>
+                <b>Catatan.</b> Watchlist ini menyaring saham berdasarkan kondisi teknikal pada penutupan terakhir dan disusun untuk mempersempit daftar pantauan, bukan sebagai rekomendasi beli atau jual. Kinerja masa lalu tidak menjamin hasil di masa mendatang. Keputusan investasi sepenuhnya berada pada masing-masing pemodal.
             </div>
-            <div class="copy">© {{ currentYear }} Avenir Research</div>
+            <div>© {{ currentYear }} Avenir Research</div>
         </div>
     </div>
 </template>
 
 <script setup>
+defineProps({
+    tradeDate: {
+        type: String,
+        default: '',
+    },
+});
+
 const currentYear = new Date().getFullYear();
 </script>
 
 <style scoped>
 .foot {
-    margin-top: 40px;
-    padding: 20px 26px;
+    padding: 20px 26px 34px;
     border-top: 1px solid #242424;
-    background: #0C0C0C;
+    margin-top: 26px;
+    color: #565651;
+    font-size: 11px;
+    line-height: 1.7;
+    background: #0A0A0A;
 }
-.fr {
+.foot b {
+    color: #7C7C76;
+}
+.foot .fr {
     display: flex;
     justify-content: space-between;
-    align-items: center;
-    gap: 20px;
+    gap: 24px;
     flex-wrap: wrap;
-    font-size: 11.5px;
-    color: #7C7C76;
     max-width: 1560px;
     margin: 0 auto;
 }
-.fl {
-    flex: 1;
-    min-width: 280px;
-    line-height: 1.5;
-}
-.fl b {
-    color: #B6B6B0;
-}
-.copy {
-    color: #565651;
-    white-space: nowrap;
+.foot .fl {
+    max-width: 820px;
 }
 </style>

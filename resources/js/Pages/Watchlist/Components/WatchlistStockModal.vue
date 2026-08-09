@@ -1,62 +1,75 @@
 <!-- 
   WatchlistStockModal.vue
-  Komponen Modal Detail Saham Watchlist
-  ------------------------------------
-  Muncul saat pengguna mengklik badge angka Konfirmasi.
-  Menampilkan metrik pasar emiten serta daftar seluruh screener yang cocok.
+  Komponen Modal Stock Detail 1:1 Avenir-Watchlist-4.html
 -->
 <template>
-    <div v-if="show" class="mbackdrop" @click.self="$emit('close')">
-        <div class="mcontent">
-            <div class="mheader">
+    <div v-if="show" class="modal open" @click.self="$emit('close')">
+        <div class="mbox">
+            <div class="mhd">
                 <div>
-                    <div class="msym">{{ stockData?.symbol }} <span class="mname">{{ stockData?.name }}</span></div>
-                    <div class="msub">Konfirmasi pada sesi {{ stockData?.trade_date }}</div>
+                    <div class="mtkr">{{ stockData?.symbol }}</div>
+                    <div class="mnm">{{ stockData?.name }}</div>
                 </div>
-                <button class="mclose" @click="$emit('close')">✕</button>
+                <button class="mx" @click="$emit('close')">×</button>
             </div>
 
-            <div v-if="loading" class="mloading">Memuat rincian sinyal saham...</div>
-            <div v-else-if="stockData" class="mbody">
-                <!-- Highlight metrics grid -->
-                <div class="mgrid">
-                    <div class="mbox">
-                        <div class="mlab">Harga Terakhir</div>
-                        <div class="mval">Rp {{ formatNum(stockData.close) }}</div>
-                        <div :class="['msubval', stockData.chg_1d >= 0 ? 'up' : 'dn']">
-                            {{ stockData.chg_1d >= 0 ? '+' : '' }}{{ stockData.chg_1d }}% (1D)
-                        </div>
+            <div v-if="loading" class="mstat" style="padding: 20px 0;">Memuat rincian sinyal saham...</div>
+            <div v-else-if="stockData">
+                <div class="mprice">
+                    <span class="p">Rp {{ formatNum(stockData.close) }}</span>
+                    <span :class="['c', stockData.chg_1d >= 0 ? 'up' : 'dn']">
+                        {{ stockData.chg_1d >= 0 ? '+' : '' }}{{ stockData.chg_1d }}%
+                    </span>
+                    <span class="mstat">Sesi {{ stockData.trade_date }}</span>
+                </div>
+
+                <div class="mmets">
+                    <div class="mmet">
+                        <span class="k">Jarak MA5</span>
+                        <span :class="['v', stockData.metrics?.dist_ma5 >= 0 ? 'up' : 'dn']">
+                            {{ formatPct(stockData.metrics?.dist_ma5) }}
+                        </span>
                     </div>
-                    <div class="mbox">
-                        <div class="mlab">Total Konfirmasi</div>
-                        <div class="mval gold">{{ stockData.confirmations }} Sinyal</div>
-                        <div class="msubval">lolos bersamaan</div>
+                    <div class="mmet">
+                        <span class="k">Jarak MA20</span>
+                        <span :class="['v', stockData.metrics?.dist_ma20 >= 0 ? 'up' : 'dn']">
+                            {{ formatPct(stockData.metrics?.dist_ma20) }}
+                        </span>
                     </div>
-                    <div class="mbox">
-                        <div class="mlab">Nilai Transaksi</div>
-                        <div class="mval">{{ formatVal(stockData.metrics?.value) }}</div>
-                        <div class="msubval">Vol 20D: {{ stockData.metrics?.vol_ratio_20 }}×</div>
+                    <div class="mmet">
+                        <span class="k">Nilai Transaksi</span>
+                        <span class="v">{{ formatVal(stockData.metrics?.value) }}</span>
                     </div>
-                    <div class="mbox">
-                        <div class="mlab">Kapitalisasi Pasar</div>
-                        <div class="mval">Rp {{ stockData.metrics?.market_cap_t }} T</div>
-                        <div class="msubval">Market Cap</div>
+                    <div class="mmet">
+                        <span class="k">Rasio Volume 20D</span>
+                        <span class="v">{{ stockData.metrics?.vol_ratio_20 }}×</span>
+                    </div>
+                    <div class="mmet">
+                        <span class="k">Resisten 20D</span>
+                        <span class="v">{{ formatNum(stockData.metrics?.high_20d) }} ({{ formatPct(stockData.metrics?.dist_high_20d) }})</span>
+                    </div>
+                    <div class="mmet">
+                        <span class="k">Support 20D</span>
+                        <span class="v">{{ formatNum(stockData.metrics?.low_20d) }} ({{ formatPct(stockData.metrics?.dist_low_20d) }})</span>
                     </div>
                 </div>
 
-                <!-- Matched screeners list -->
-                <div class="matchwrap">
-                    <div class="matchtitle">Daftar Screener yang Cocok (Matched)</div>
-                    <div class="matchlist">
-                        <div v-for="m in stockData.matched" :key="m.id" class="matchitem">
-                            <div class="mtop">
-                                <span class="mscname">{{ m.name }}</span>
-                                <span :class="['tierbadge', 't' + m.tier]">Tier {{ m.tier }}</span>
-                                <span v-if="m.is_warning" class="warnbadge">⚠ PERLU KEHATI-HATIAN</span>
-                            </div>
-                            <div class="msec">Kategori: {{ m.section }}</div>
+                <div class="mgrp">
+                    <div class="mglab">Screener yang Menandai (+{{ stockData.confirmations }})</div>
+                    <div class="mchips">
+                        <div 
+                            v-for="m in stockData.matched" 
+                            :key="m.id" 
+                            :class="['mchip', m.is_warning ? 'c3' : 'c1']"
+                        >
+                            <span>{{ m.name }}</span>
+                            <i>{{ m.section }} · Tier {{ m.tier }}</i>
                         </div>
                     </div>
+                </div>
+
+                <div class="mfoot">
+                    Disusun otomatis oleh Avenir Watchlist Engine berbasis data penutupan harian EOD Bursa Efek Indonesia.
                 </div>
             </div>
         </div>
@@ -86,6 +99,11 @@ const formatNum = (val) => {
     return Number(val).toLocaleString('id-ID');
 };
 
+const formatPct = (val) => {
+    if (val === null || val === undefined) return '—';
+    return (val >= 0 ? '+' : '') + val + '%';
+};
+
 const formatVal = (val) => {
     if (!val) return '—';
     if (val >= 1_000_000_000_000) return (val / 1_000_000_000_000).toFixed(2) + ' Triliun';
@@ -95,140 +113,162 @@ const formatVal = (val) => {
 </script>
 
 <style scoped>
-.mbackdrop {
+.modal {
+    display: none;
     position: fixed;
-    top: 0; left: 0; right: 0; bottom: 0;
-    background: rgba(0, 0, 0, 0.75);
-    backdrop-filter: blur(4px);
-    z-index: 100;
-    display: flex;
-    align-items: center;
+    inset: 0;
+    z-index: 200;
+    background: rgba(0, 0, 0, 0.72);
+    align-items: flex-start;
     justify-content: center;
-    padding: 20px;
+    padding: 40px 18px;
+    overflow-y: auto;
 }
-.mcontent {
-    background: #141414;
+.modal.open {
+    display: flex;
+}
+.mbox {
+    background: #151515;
     border: 1px solid #2E2E2E;
     border-radius: 12px;
     width: 100%;
-    max-width: 620px;
-    max-height: 85vh;
-    overflow-y: auto;
-    padding: 24px;
+    max-width: 560px;
+    padding: 20px 22px 18px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
 }
-.mheader {
+.mhd {
     display: flex;
-    justify-content: space-between;
     align-items: flex-start;
-    border-bottom: 1px solid #242424;
-    padding-bottom: 14px;
-    margin-bottom: 16px;
+    justify-content: space-between;
+    gap: 14px;
 }
-.msym {
+.mtkr {
     font-size: 22px;
-    font-weight: 800;
+    font-weight: 700;
+    letter-spacing: -.01em;
     color: #46C46E;
 }
-.mname {
-    font-size: 14px;
-    font-weight: 400;
-    color: #B6B6B0;
-    margin-left: 8px;
-}
-.msub {
+.mnm {
     font-size: 12px;
     color: #7C7C76;
-    margin-top: 4px;
+    margin-top: 3px;
 }
-.mclose {
+.mx {
     background: transparent;
     border: none;
     color: #7C7C76;
-    font-size: 18px;
+    font-size: 26px;
+    line-height: 1;
     cursor: pointer;
+    padding: 0 2px;
 }
-.mclose:hover {
+.mx:hover {
     color: #EAEAE7;
 }
-.mloading {
-    padding: 30px;
-    text-align: center;
-    color: #7C7C76;
-}
-.mgrid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
+.mprice {
+    display: flex;
+    align-items: baseline;
     gap: 12px;
-    margin-bottom: 20px;
+    margin-top: 14px;
+    flex-wrap: wrap;
 }
-.mbox {
-    background: #1A1A1A;
-    border: 1px solid #282828;
-    border-radius: 8px;
-    padding: 12px;
+.mprice .p {
+    font-size: 26px;
+    font-weight: 700;
+    color: #EAEAE7;
 }
-.mlab {
+.mprice .c {
+    font-size: 14px;
+    font-weight: 600;
+}
+.up { color: #46C46E; }
+.dn { color: #E2705C; }
+.mstat {
     font-size: 10.5px;
     color: #7C7C76;
-    text-transform: uppercase;
 }
-.mval {
-    font-size: 18px;
-    font-weight: 700;
-    color: #EAEAE7;
-    margin-top: 4px;
-}
-.mval.gold {
-    color: #C9A227;
-}
-.msubval {
-    font-size: 11px;
-    color: #7C7C76;
-    margin-top: 2px;
-}
-.msubval.up { color: #46C46E; }
-.msubval.dn { color: #E2705C; }
 
-.matchtitle {
-    font-size: 13px;
-    font-weight: 700;
-    color: #EAEAE7;
-    margin-bottom: 10px;
+.mmets {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: #242424;
+    border: 1px solid #242424;
+    border-radius: 9px;
+    overflow: hidden;
+    margin-top: 16px;
 }
-.matchlist {
+.mmet {
+    background: #101010;
+    padding: 10px 12px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 3px;
 }
-.matchitem {
-    background: #181818;
-    border: 1px solid #262626;
-    border-radius: 6px;
-    padding: 10px 12px;
+.mmet .k {
+    font-size: 9px;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: #7C7C76;
+    font-weight: 600;
 }
-.mtop {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-.mscname {
-    font-size: 12.5px;
+.mmet .v {
+    font-size: 13px;
     font-weight: 600;
     color: #EAEAE7;
 }
-.msec {
-    font-size: 11px;
-    color: #7C7C76;
-    margin-top: 4px;
+
+.mgrp {
+    margin-top: 16px;
 }
-.tierbadge {
+.mglab {
     font-size: 9.5px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: #7C7C76;
     font-weight: 600;
-    padding: 1px 5px;
-    border-radius: 3px;
+    margin-bottom: 8px;
 }
-.tierbadge.t1 { background: rgba(70,196,110,.12); color: #46C46E; }
-.tierbadge.t2 { background: rgba(95,160,216,.12); color: #5FA0D8; }
-.tierbadge.t3 { background: rgba(217,155,62,.12); color: #D99B3E; }
-.warnbadge { background: rgba(226,112,92,.12); color: #E2705C; font-size: 9.5px; padding: 1px 5px; border-radius: 3px; }
+.mchips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+.mchip {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 7px 11px;
+    border-radius: 7px;
+    font-size: 11.5px;
+    font-weight: 600;
+    border: 1px solid #2E2E2E;
+    background: #101010;
+    color: #B6B6B0;
+}
+.mchip i {
+    font-style: normal;
+    font-size: 9px;
+    color: #565651;
+    font-weight: 400;
+    letter-spacing: .04em;
+}
+.mchip.c1 {
+    border-color: #2E9E55;
+    background: rgba(70, 196, 110, 0.12);
+    color: #46C46E;
+}
+.mchip.c3 {
+    border-color: rgba(217, 155, 62, 0.32);
+    background: rgba(217, 155, 62, 0.12);
+    color: #D99B3E;
+}
+
+.mfoot {
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid #242424;
+    font-size: 10.5px;
+    color: #565651;
+}
 </style>

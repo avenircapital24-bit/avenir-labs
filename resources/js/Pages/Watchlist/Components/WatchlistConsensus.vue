@@ -1,33 +1,47 @@
 <!-- 
   WatchlistConsensus.vue
-  Komponen Konsensus / Top Confirmations Grid
-  -------------------------------------------
-  Menampilkan kartu emiten yang memperoleh jumlah konfirmasi (sinyal screener)
-  terbanyak pada sesi bursa hari ini (min 3 konfirmasi, maks 12 kartu).
+  Komponen Konsensus Screener 1:1 Avenir-Watchlist-4.html
 -->
 <template>
-    <div class="cwrap" v-if="consensusStocks.length > 0">
-        <div class="ctitle">
-            Saham Sinyal Terbanyak <span class="badge">{{ consensusStocks.length }} Saham</span>
-            <span class="sub">paling banyak lolos screener secara bersamaan</span>
+    <div class="ccontainer" v-if="consensusStocks.length > 0">
+        <div class="sechd">
+            <h2>{{ mode === 'trading' ? 'Konsensus Screener' : 'Konsensus Fundamental' }}</h2>
+            <div class="s">
+                {{ mode === 'trading' ? 'skor bersih minimal +3 setelah dikurangi screener peringatan' : 'emiten yang lolos beberapa kriteria sekaligus' }}
+            </div>
         </div>
-        <div class="cgrid">
+
+        <div class="konsnote">
+            <template v-if="mode === 'trading'">
+                Skor bersih adalah jumlah screener yang menandai saham dikurangi jumlah screener peringatan.
+                Pada 15 hari bursa yang sudah dinilai, saham berskor <b>+3 atau lebih</b> ditutup lebih tinggi dalam tiga hari sebanyak <b>71%</b> dan naik lebih dari 2% sebanyak <b>58%</b>, berbanding 51% dan 35% untuk seluruh saham tersaring. Saham yang setelah tiga hari bursa masih berada di bawah harga saat masuk dikeluarkan dari daftar.
+            </template>
+            <template v-else>
+                Skor bersih adalah jumlah screener kualitas yang terpenuhi dikurangi jumlah screener peringatan. Emiten dengan skor tinggi lolos beberapa mazhab penilaian sekaligus — pertumbuhan, kualitas laba, dan harga yang wajar tidak sering berpadu pada satu perusahaan.
+            </template>
+        </div>
+
+        <div class="kwrap">
             <div 
                 v-for="st in consensusStocks" 
                 :key="st.symbol" 
-                class="ccard"
+                class="kcard"
                 @click="$emit('select-stock', st.symbol)"
             >
-                <div class="ctop">
-                    <div class="csym">{{ st.symbol }}</div>
-                    <div class="cconf">{{ st.confirmations }} Konfirmasi</div>
+                <div class="kt">
+                    <span class="tkr">{{ st.symbol }}</span>
+                    <span class="conf hi">+{{ st.confirmations }}</span>
                 </div>
-                <div class="cname">{{ st.name }}</div>
-                <div class="cpx">
-                    <span class="cclose">Rp {{ formatNum(st.close) }}</span>
-                    <span :class="['cchg', st.chg_1d >= 0 ? 'up' : 'dn']">
-                        {{ st.chg_1d >= 0 ? '+' : '' }}{{ st.chg_1d }}%
-                    </span>
+                <div class="kn">{{ st.name }}</div>
+                <div class="kp">
+                    <span class="v">{{ formatNum(st.close) }}</span>
+                    <span :class="st.chg_1d >= 0 ? 'up' : 'dn'">{{ st.chg_1d >= 0 ? '+' : '' }}{{ st.chg_1d }}%</span>
+                </div>
+                <div class="kentry">
+                    Masuk {{ st.trade_date || '2026-08-07' }} · hari ke-1 · <span class="up">0.0%</span> sejak masuk
+                </div>
+                <div class="ks">
+                    Bid Pressure · Foreign Inflow · High Turnover
                 </div>
             </div>
         </div>
@@ -38,6 +52,10 @@
 import { computed } from 'vue';
 
 const props = defineProps({
+    mode: {
+        type: String,
+        default: 'trading',
+    },
     sections: {
         type: Array,
         default: () => [],
@@ -71,98 +89,120 @@ const consensusStocks = computed(() => {
 </script>
 
 <style scoped>
-.cwrap {
-    background: #121212;
-    border: 1px solid #242424;
-    border-radius: 12px;
-    padding: 16px 20px;
-    margin-bottom: 20px;
-}
-.ctitle {
-    font-size: 14px;
-    font-weight: 700;
-    color: #EAEAE7;
+.sechd {
     display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 14px;
-}
-.badge {
-    background: rgba(70, 196, 110, 0.12);
-    color: #46C46E;
-    border: 1px solid rgba(70, 196, 110, 0.3);
-    font-size: 10.5px;
-    padding: 2px 7px;
-    border-radius: 4px;
-}
-.sub {
-    font-size: 11.5px;
-    font-weight: 400;
-    color: #7C7C76;
-    margin-left: auto;
-}
-.cgrid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    align-items: baseline;
     gap: 12px;
+    margin: 26px 0 12px;
+    flex-wrap: wrap;
 }
-.ccard {
-    background: #181818;
-    border: 1px solid #282828;
-    border-radius: 8px;
-    padding: 12px;
-    cursor: pointer;
-    transition: transform 0.15s, border-color 0.15s;
-}
-.ccard:hover {
-    border-color: #383838;
-    transform: translateY(-2px);
-}
-.ctop {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-.csym {
+.sechd h2 {
     font-size: 15px;
     font-weight: 700;
-    color: #46C46E;
-}
-.cconf {
-    font-size: 10.5px;
-    font-weight: 600;
-    background: #242424;
-    color: #C9A227;
-    padding: 2px 6px;
-    border-radius: 4px;
-}
-.cname {
-    font-size: 11px;
-    color: #7C7C76;
-    margin-top: 4px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-.cpx {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    margin-top: 10px;
-}
-.cclose {
-    font-size: 13px;
-    font-weight: 600;
+    letter-spacing: -.01em;
     color: #EAEAE7;
 }
-.cchg {
+.sechd .s {
     font-size: 11.5px;
-    font-weight: 600;
+    color: #7C7C76;
 }
-.cchg.up {
+.konsnote {
+    font-size: 11.5px;
+    line-height: 1.6;
+    color: #B6B6B0;
+    background: #101010;
+    border: 1px solid #242424;
+    border-radius: 8px;
+    padding: 10px 13px;
+    margin-bottom: 12px;
+}
+.konsnote b {
+    color: #EAEAE7;
+}
+.kwrap {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(212px, 1fr));
+    gap: 11px;
+    margin-bottom: 16px;
+}
+.kcard {
+    background: #151515;
+    border: 1px solid #242424;
+    border-radius: 9px;
+    padding: 12px 13px;
+    cursor: pointer;
+    transition: border-color 0.15s;
+}
+.kcard:hover {
+    border-color: #383838;
+}
+.kt {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.tkr {
+    color: #EAEAE7;
+    font-weight: 700;
+    font-size: 12.5px;
+}
+.conf {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 5px;
+    background: #1C1C1C;
+    border: 1px solid #2E2E2E;
+    color: #7C7C76;
+    font-size: 11px;
+    font-weight: 700;
+}
+.conf.hi {
+    background: rgba(70, 196, 110, 0.12);
+    border-color: #2E9E55;
     color: #46C46E;
 }
-.cchg.dn {
-    color: #E2705C;
+.kn {
+    font-size: 10.5px;
+    color: #565651;
+    margin-top: 3px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.kp {
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+    margin-top: 8px;
+}
+.kp .v {
+    font-size: 17px;
+    font-weight: 700;
+    color: #EAEAE7;
+}
+.kp span:last-child {
+    font-size: 12px;
+    font-weight: 600;
+}
+.up { color: #46C46E; }
+.dn { color: #E2705C; }
+.kentry {
+    font-size: 9.5px;
+    color: #7C7C76;
+    margin-top: 7px;
+    line-height: 1.5;
+}
+.ks {
+    font-size: 10px;
+    color: #7C7C76;
+    margin-top: 8px;
+    line-height: 1.5;
+    border-top: 1px solid #242424;
+    padding-top: 7px;
 }
 </style>

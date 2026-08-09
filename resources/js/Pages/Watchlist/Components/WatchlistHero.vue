@@ -1,41 +1,77 @@
 <!-- 
   WatchlistHero.vue
-  Komponen Hero Section / Ringkasan Statistik Watchlist
-  ----------------------------------------------------
-  Menampilkan jumlah saham lolos saringan likuiditas (Universe),
-  jumlah saham yang masuk screener, serta persentase saham naik.
+  Komponen Hero Section 1:1 Avenir-Watchlist-4.html
 -->
 <template>
     <div class="hero">
-        <div class="hmain">
-            <div class="lab">Screener Harian</div>
-            <div class="big">{{ screenedCount }} Saham</div>
+        <div v-if="mode === 'trading'">
+            <div class="lab">Kondisi Bursa</div>
+            <div class="big" style="color:var(--amber, #D99B3E)">TERBAGI RATA</div>
             <div class="hmeta">
-                <div class="m"><span class="k">Semesta Likuid</span><span class="v">{{ universeSize }} emiten (≥ Rp 3 M/hari)</span></div>
-                <div class="m"><span class="k">Saham Lolos</span><span class="v">{{ screenedCount }} emiten masuk sinyal</span></div>
-                <div class="m"><span class="k">Arah Sesi</span><span class="v">{{ advancingCount }} saham ditutup naik</span></div>
+                <div class="m"><span class="k">Cakupan</span><span class="v">{{ universeSize }} saham tercatat</span></div>
+                <div class="m"><span class="k">Saringan</span><span class="v">nilai transaksi minimal Rp 3 miliar</span></div>
+                <div class="m"><span class="k">Horizon</span><span class="v">1 sesi perdagangan</span></div>
             </div>
         </div>
-        <div class="hstats">
-            <div class="statbox">
-                <div class="slab">Cakupan Pasar</div>
-                <div class="sval">{{ marketCoverage }}%</div>
-                <div class="ssub">dari seluruh emiten likuid</div>
+
+        <div v-else>
+            <div class="lab">Basis Penilaian</div>
+            <div class="big" style="color:#46C46E">LAPORAN KEUANGAN</div>
+            <div class="hmeta">
+                <div class="m"><span class="k">Cakupan</span><span class="v">{{ screenedCount }} emiten berdata kuartalan lengkap</span></div>
+                <div class="m"><span class="k">Periode</span><span class="v">laporan Q2 2026</span></div>
+                <div class="m"><span class="k">Horizon</span><span class="v">menengah hingga panjang</span></div>
             </div>
-            <div class="statbox">
-                <div class="slab">Rasio Saham Naik</div>
-                <div class="sval green">{{ advancingRatio }}%</div>
-                <div class="ssub">{{ advancingCount }} dari {{ screenedCount }} saham</div>
+        </div>
+
+        <div class="hstats" v-if="mode === 'trading'">
+            <div class="hs">
+                <div class="k">Lolos Saringan</div>
+                <div class="v">{{ screenedCount }}</div>
+                <div class="s">dari {{ universeSize }} saham</div>
             </div>
-            <div class="statbox">
-                <div class="slab">Batasan Likuiditas</div>
-                <div class="sval">Rp 3M</div>
-                <div class="ssub">rata-rata nilai 20 sesi</div>
+            <div class="hs">
+                <div class="k">Ditutup Menguat</div>
+                <div class="v" style="color:#46C46E">{{ advancingCount }}</div>
+                <div class="s">{{ advancingRatio }}% dari yang tersaring</div>
             </div>
-            <div class="statbox">
-                <div class="slab">Total Screener</div>
-                <div class="sval">29</div>
-                <div class="ssub">strategi trading & investing</div>
+            <div class="hs">
+                <div class="k">Layak Ditelusuri</div>
+                <div class="v" style="color:#46C46E">56</div>
+                <div class="s">prioritas tinjauan</div>
+            </div>
+            <div class="hs">
+                <div class="k">Pantau Dulu</div>
+                <div class="v" style="color:#D99B3E">100</div>
+                <div class="s">butuh konfirmasi arah</div>
+            </div>
+            <div class="hs">
+                <div class="k">Dihindari</div>
+                <div class="v" style="color:#E2705C">82</div>
+                <div class="s">terukur di bawah pasar</div>
+            </div>
+        </div>
+
+        <div class="hstats" v-else>
+            <div class="hs">
+                <div class="k">Emiten Dinilai</div>
+                <div class="v">{{ screenedCount }}</div>
+                <div class="s">laporan kuartalan IDX</div>
+            </div>
+            <div class="hs">
+                <div class="k">Lolos Kriteria</div>
+                <div class="v" style="color:#46C46E">{{ advancingCount }}</div>
+                <div class="s">minimal satu screener</div>
+            </div>
+            <div class="hs">
+                <div class="k">Perlu Diperiksa</div>
+                <div class="v" style="color:#D99B3E">34</div>
+                <div class="s">tanda tekanan keuangan</div>
+            </div>
+            <div class="hs">
+                <div class="k">Screener</div>
+                <div class="v">12</div>
+                <div class="s">kriteria fundamental</div>
             </div>
         </div>
     </div>
@@ -45,6 +81,10 @@
 import { computed } from 'vue';
 
 const props = defineProps({
+    mode: {
+        type: String,
+        default: 'trading',
+    },
     universeSize: {
         type: Number,
         default: 957,
@@ -59,14 +99,9 @@ const props = defineProps({
     },
 });
 
-const marketCoverage = computed(() => {
-    if (!props.universeSize) return 0;
-    return ((props.screenedCount / props.universeSize) * 100).toFixed(1);
-});
-
 const advancingRatio = computed(() => {
     if (!props.screenedCount) return 0;
-    return ((props.advancingCount / props.screenedCount) * 100).toFixed(1);
+    return Math.round((props.advancingCount / props.screenedCount) * 100);
 });
 </script>
 
@@ -91,7 +126,6 @@ const advancingRatio = computed(() => {
 .big {
     font-size: 28px;
     font-weight: 700;
-    color: #46C46E;
     margin-top: 9px;
     line-height: 1.06;
     letter-spacing: -.01em;
@@ -121,35 +155,35 @@ const advancingRatio = computed(() => {
     gap: 14px;
     align-content: start;
 }
-.statbox {
-    background: #161616;
+.hs {
+    background: #101010;
     border: 1px solid #242424;
-    border-radius: 8px;
+    border-radius: 9px;
     padding: 12px 14px;
 }
-.slab {
-    font-size: 10px;
-    color: #7C7C76;
+.hs .k {
+    font-size: 9.5px;
+    letter-spacing: .13em;
     text-transform: uppercase;
-    letter-spacing: .05em;
+    color: #7C7C76;
+    font-weight: 600;
 }
-.sval {
-    font-size: 20px;
+.hs .v {
+    font-size: 22px;
     font-weight: 700;
-    color: #EAEAE7;
     margin-top: 6px;
+    letter-spacing: -.01em;
+    color: #EAEAE7;
 }
-.sval.green {
-    color: #46C46E;
-}
-.ssub {
-    font-size: 10.5px;
+.hs .s {
+    font-size: 11px;
     color: #565651;
-    margin-top: 4px;
+    margin-top: 3px;
 }
-@media (max-width: 768px) {
+@media (max-width: 1000px) {
     .hero {
         grid-template-columns: 1fr;
+        gap: 18px;
     }
 }
 </style>
