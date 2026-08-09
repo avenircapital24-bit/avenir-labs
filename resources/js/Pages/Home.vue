@@ -237,16 +237,7 @@ const headlinesPasar = computed(() => {
             </p>
             
             <div class="hero-cta-group">
-              <button v-if="!$page.props.auth?.user" @click="authStore.open('register')" class="btn-primary-green">
-                🎁 Mulai Free Trial 7 Hari
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="inline-block ml-1">
-                  <polyline points="9 18 15 12 9 6"></polyline>
-                </svg>
-              </button>
-              <button v-if="!$page.props.auth?.user" class="btn-secondary-outline" @click="authStore.open('login')">
-                Sign In / Masuk
-              </button>
-              <button v-else class="btn-secondary-outline" @click="router.visit('/katalog')">
+              <button  class="btn-secondary-outline" @click="router.visit('/katalog')">
                 <span class="play-icon-circle">
                   <svg width="8" height="8" viewBox="0 0 24 24" fill="currentColor" class="play-icon-svg">
                     <polygon points="5 3 19 12 5 21 5 3"></polygon>
