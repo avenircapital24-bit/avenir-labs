@@ -861,7 +861,6 @@ function renderFinancial(){
       <div class="tags" style="margin-top:8px">
         <span class="tg" style="color:${scol(i.s)};border-color:${scol(i.s)}44">${i.s}</span>
         <span class="tg">${i.si}</span><span class="tg">FS ${i.fd||'-'}</span>
-        ${Q.real
       </div>
     </div>
     <div style="display:flex;gap:16px;flex-wrap:wrap">
@@ -872,7 +871,6 @@ function renderFinancial(){
     </div>
   </div>
 
-  ${Q.real
 
   </div>`;
 
