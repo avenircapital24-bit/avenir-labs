@@ -1,6 +1,6 @@
 <!-- 
   WatchlistSectionNav.vue
-  Komponen Sticky Category Navigation 1:1 Avenir-Watchlist-4.html
+  Komponen Category Navigation 1:1 Avenir-Watchlist-4.html
 -->
 <template>
     <div class="secnav">
@@ -49,18 +49,18 @@ defineProps({
 
 defineEmits(['update:activeSection']);
 
+// Category Navigation Items 1:1 dari HTML Avenir-Watchlist-4.html
 const tradingCategories = [
-    { id: 'flow', name: 'Peluang Kenaikan Tertinggi' },
-    { id: 'breakout', name: 'Layak Ditelusuri' },
-    { id: 'setup', name: 'Pantau Dulu' },
-    { id: 'caution', name: 'Sebaiknya Dihindari' },
+    { id: 'flow', name: 'Aliran Dana' },
+    { id: 'breakout', name: 'Penembusan Resisten & Momentum' },
+    { id: 'setup', name: 'Retracement & Konsolidasi' },
+    { id: 'caution', name: 'Perlu Kehati-hatian' },
 ];
 
 const investingCategories = [
-    { id: 'growth', name: 'Pertumbuhan & Kualitas Laba' },
-    { id: 'valuation', name: 'Valuasi & Solvensi' },
-    { id: 'margin', name: 'Efisiensi & Marjin' },
-    { id: 'distress', name: 'Tekanan Keuangan' },
+    { id: 'growth', name: 'Pertumbuhan' },
+    { id: 'value', name: 'Nilai & Kualitas' },
+    { id: 'fwarn', name: 'Perlu Kehati-hatian' },
 ];
 </script>
 

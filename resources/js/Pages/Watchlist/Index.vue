@@ -16,8 +16,8 @@
             <div class="wrap">
                 <!-- Mode Switcher Tabs Trading vs Investing -->
                 <div class="tabs" id="mode">
-                    <button :class="{ on: currentMode === 'trading' }" @click="currentMode = 'trading'">Trading</button>
-                    <button :class="{ on: currentMode === 'investing' }" @click="currentMode = 'investing'">Investing</button>
+                    <button :class="{ on: currentMode === 'trading' }" @click="switchMode('trading')">Trading</button>
+                    <button :class="{ on: currentMode === 'investing' }" @click="switchMode('investing')">Investing</button>
                 </div>
 
                 <!-- Hero Section Stats -->
@@ -31,7 +31,7 @@
                 <!-- Top Confirmations Consensus Grid -->
                 <WatchlistConsensus 
                     :mode="currentMode"
-                    :sections="watchlist?.sections"
+                    :sections="currentSectionsData"
                     @select-stock="openStockModal"
                 />
 
@@ -56,6 +56,10 @@
                                 @select-stock="openStockModal"
                             />
                         </div>
+                    </div>
+
+                    <div v-if="!filteredSections || filteredSections.length === 0" class="empty-list">
+                        Tidak ada screener yang memenuhi kriteria pada kategori ini.
                     </div>
                 </div>
             </div>
@@ -96,17 +100,29 @@ const props = defineProps({
 const currentMode = ref('trading');
 const activeSection = ref('all');
 
-const showModal = ref(false);
-const modalLoading = ref(false);
-const selectedStockData = ref(null);
+const switchMode = (mode) => {
+    currentMode.value = mode;
+    activeSection.value = 'all';
+};
+
+const currentSectionsData = computed(() => {
+    if (currentMode.value === 'investing') {
+        return props.watchlist?.fundamental_sections || props.watchlist?.sections || [];
+    }
+    return props.watchlist?.sections || [];
+});
 
 const filteredSections = computed(() => {
-    let list = props.watchlist?.sections || [];
+    let list = currentSectionsData.value;
     if (activeSection.value !== 'all') {
         list = list.filter(sec => sec.id === activeSection.value);
     }
     return list;
 });
+
+const showModal = ref(false);
+const modalLoading = ref(false);
+const selectedStockData = ref(null);
 
 const openStockModal = async (symbol) => {
     showModal.value = true;
@@ -213,6 +229,15 @@ const handlePrint = () => {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(430px, 1fr));
     gap: 14px;
+}
+.empty-list {
+    text-align: center;
+    padding: 40px 20px;
+    color: #565651;
+    font-size: 12.5px;
+    border: 1px dashed #242424;
+    border-radius: 8px;
+    margin-top: 20px;
 }
 @media (max-width: 1000px) {
     .grid {
