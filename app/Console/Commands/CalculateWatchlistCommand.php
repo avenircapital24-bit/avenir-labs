@@ -3,6 +3,8 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Symfony\Component\Process\Process;
 
 class CalculateWatchlistCommand extends Command
@@ -19,7 +21,7 @@ class CalculateWatchlistCommand extends Command
      *
      * @var string
      */
-    protected $description = 'Menjalankan Python Engine untuk mengkalkulasi 29 Screener Watchlist Harian';
+    protected $description = 'Menjalankan Python Engine untuk mengkalkulasi 29 Screener Watchlist Harian & mengisi DB outcome';
 
     /**
      * Jalankan console command.
@@ -39,7 +41,83 @@ class CalculateWatchlistCommand extends Command
         }
 
         $this->info($process->getOutput());
-        $this->info('Kalkulasi Watchlist Screener selesai disinkronkan!');
+
+        // Sinkronisasi data dari JSON ke database screener_outcome & market_outcome
+        $jsonPath = storage_path('app/watchlist_latest.json');
+        if (File::exists($jsonPath)) {
+            $data = json_decode(File::get($jsonPath), true);
+            $this->syncDatabaseOutcomes($data);
+        }
+
+        $this->info('Kalkulasi Watchlist Screener & sinkronisasi Database selesai!');
         return 0;
+    }
+
+    /**
+     * Memasukkan data saham hasil saringan ke tabel screener_outcome & market_outcome
+     */
+    private function syncDatabaseOutcomes(array $data)
+    {
+        $tradeDate = $data['trade_date'] ?? date('Y-m-d');
+        $sections = array_merge($data['sections'] ?? [], $data['fundamental_sections'] ?? []);
+
+        $screenerRecords = [];
+        $marketSymbols = [];
+        $now = now();
+
+        foreach ($sections as $sec) {
+            foreach ($sec['screeners'] ?? [] as $sc) {
+                $screenerId = $sc['id'] ?? 'screener';
+                foreach ($sc['stocks'] ?? [] as $st) {
+                    $symbol = strtoupper($st['symbol']);
+                    $marketSymbols[$symbol] = true;
+
+                    // Horizon 1, 3, dan 5 hari bursa
+                    foreach ([1, 3, 5] as $hz) {
+                        $screenerRecords[] = [
+                            'trade_date'  => $tradeDate,
+                            'screener_id' => substr($screenerId, 0, 50),
+                            'symbol'      => $symbol,
+                            'horizon'     => $hz,
+                            'ret_pct'     => null,
+                            'is_win'      => null,
+                            'created_at'  => $now,
+                            'updated_at'  => $now,
+                        ];
+                    }
+                }
+            }
+        }
+
+        // Insert or Ignore ke screener_outcome
+        if (!empty($screenerRecords)) {
+            foreach (array_chunk($screenerRecords, 100) as $chunk) {
+                DB::table('screener_outcome')->insertOrIgnore($chunk);
+            }
+            $this->info('Tabel screener_outcome berhasil diisi dengan ' . count($screenerRecords) . ' record!');
+        }
+
+        // Insert or Ignore ke market_outcome
+        $marketRecords = [];
+        foreach (array_keys($marketSymbols) as $symbol) {
+            foreach ([1, 3, 5] as $hz) {
+                $marketRecords[] = [
+                    'trade_date' => $tradeDate,
+                    'symbol'     => $symbol,
+                    'horizon'    => $hz,
+                    'ret_pct'    => null,
+                    'is_win'     => null,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+        }
+
+        if (!empty($marketRecords)) {
+            foreach (array_chunk($marketRecords, 100) as $chunk) {
+                DB::table('market_outcome')->insertOrIgnore($chunk);
+            }
+            $this->info('Tabel market_outcome berhasil diisi dengan ' . count($marketRecords) . ' record!');
+        }
     }
 }
