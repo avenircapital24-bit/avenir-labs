@@ -31,8 +31,8 @@ class OwnershipController extends Controller
 
     public function upload(Request $request)
     {
-        @set_time_limit(600);
-        @ini_set('memory_limit', '1024M');
+        set_time_limit(600);
+        ini_set('memory_limit', '1024M');
 
         $fileRule = [
             'nullable',
