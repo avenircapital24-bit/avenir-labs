@@ -42,8 +42,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/desk-brief/terminal', [\App\Http\Controllers\DeskBriefController::class, 'terminal'])->name('desk-brief.terminal');
     Route::get('/avenir-terminal', [\App\Http\Controllers\DeskBriefController::class, 'terminal'])->name('avenir-terminal');
 
-    // Watchlist
-    Route::get('/watchlist', [\App\Http\Controllers\WatchlistController::class, 'index'])->name('watchlist.index');
+    // Personal User Watchlist (Saham Favorit Pilihan User)
+    Route::get('/watchlist', [\App\Http\Controllers\WatchlistController::class, 'myWatchlist'])->name('watchlist.index');
     Route::post('/watchlist/toggle/{tickerId}', [\App\Http\Controllers\WatchlistController::class, 'toggle'])->name('watchlist.toggle');
 
     // Subscription Actions
@@ -59,8 +59,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 Route::get('/desk-brief-mockup', [\App\Http\Controllers\DeskBriefController::class, 'mockup'])->name('desk-brief.mockup');
 Route::get('/desk-brief/ownership-intelligence-mockup', [\App\Http\Controllers\DeskBriefController::class, 'ownershipMockup'])->name('desk-brief.ownership-mockup');
 
-// Menu ke-4 Platform: Watchlist & Internal Stock Detail API
-Route::get('/watchlist', [\App\Http\Controllers\WatchlistController::class, 'index'])->name('watchlist.index');
+// Menu ke-4 Market Intelligence: Watchlist Screener Harian BEI (29 Strategi)
+Route::get('/desk-brief/watchlist', [\App\Http\Controllers\WatchlistController::class, 'index'])->name('desk-brief.watchlist');
 Route::get('/api/watchlist/stock/{symbol}', [\App\Http\Controllers\WatchlistController::class, 'showStock'])->name('watchlist.api.stock');
 
 // Public API: Ownership Intelligence data (membaca JSON file langsung, tanpa auth admin)

@@ -133,7 +133,7 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', handleOutsideCli
           
           <!-- Market Intelligence Dropdown -->
           <div class="nav-dropdown-wrap" @mouseenter="marketDropdownOpen = true" @mouseleave="marketDropdownOpen = false">
-            <button class="nav-link dropdown-toggle" :class="{ active: ['DeskBrief/Index', 'OwnershipIntelligence/Index', 'AvenirTerminal/Index'].includes($page.component) }">
+            <button class="nav-link dropdown-toggle" :class="{ active: ['DeskBrief/Index', 'OwnershipIntelligence/Index', 'AvenirTerminal/Index', 'Watchlist/Index'].includes($page.component) }">
               Market Intelligence
               <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="6 9 12 15 18 9"/></svg>
             </button>
@@ -151,7 +151,7 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', handleOutsideCli
                   <strong>Avenir Terminal</strong>
                   <span class="nav-dd-desc">IDX Emiten Terminal & Analytics</span>
                 </Link>
-                <Link href="/watchlist" class="nav-dd-item">
+                <Link href="/desk-brief/watchlist" class="nav-dd-item">
                   <strong>Watchlist</strong>
                   <span class="nav-dd-desc">Screener Harian Bursa Efek Indonesia</span>
                 </Link>
@@ -186,7 +186,7 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', handleOutsideCli
           <Link href="/langganan" class="nav-link" :class="{ active: $page.component === 'Subscription' }">Langganan</Link>
           <Link href="/tentang" class="nav-link" :class="{ active: $page.component === 'About' }">Tentang</Link>
           <Link href="/mitra" class="nav-link" :class="{ active: $page.component === 'Partners' }">Contributor Research</Link>
-          <Link v-if="user" href="/watchlist" class="nav-link" :class="{ active: $page.component === 'Watchlist/Index' }">Watchlist</Link>
+          <Link v-if="user" href="/watchlist" class="nav-link" :class="{ active: $page.component === 'Watchlist/Personal' }">Watchlist Saya</Link>
         </div>
       </div>
 
@@ -366,7 +366,7 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', handleOutsideCli
             <Link href="/desk-brief" class="nav-mobile-link" :class="{ active: $page.component === 'DeskBrief/Index' }" @click="mobileMenuOpen = false">Desk Brief</Link>
             <Link href="/desk-brief/ownership-intelligence" class="nav-mobile-link" :class="{ active: $page.component === 'OwnershipIntelligence/Index' }" @click="mobileMenuOpen = false">Ownership Intelligence</Link>
             <Link href="/desk-brief/terminal" class="nav-mobile-link" :class="{ active: $page.component === 'AvenirTerminal/Index' }" @click="mobileMenuOpen = false">Avenir Terminal</Link>
-            <Link href="/watchlist" class="nav-mobile-link" :class="{ active: $page.component === 'Watchlist/Index' }" @click="mobileMenuOpen = false">Watchlist</Link>
+            <Link href="/desk-brief/watchlist" class="nav-mobile-link" :class="{ active: $page.component === 'Watchlist/Index' }" @click="mobileMenuOpen = false">Watchlist (Screener BEI)</Link>
           </div>
 
           <div class="nav-mobile-group">
@@ -379,7 +379,7 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', handleOutsideCli
           <Link href="/langganan" class="nav-mobile-link" :class="{ active: $page.component === 'Subscription' }" @click="mobileMenuOpen = false">Langganan</Link>
           <Link href="/tentang" class="nav-mobile-link" :class="{ active: $page.component === 'About' }" @click="mobileMenuOpen = false">Tentang</Link>
           <Link href="/mitra" class="nav-mobile-link" :class="{ active: $page.component === 'Partners' }" @click="mobileMenuOpen = false">Contributor Research</Link>
-          <Link v-if="user" href="/watchlist" class="nav-mobile-link" :class="{ active: $page.component === 'Watchlist/Index' }" @click="mobileMenuOpen = false">Watchlist</Link>
+          <Link v-if="user" href="/watchlist" class="nav-mobile-link" :class="{ active: $page.component === 'Watchlist/Personal' }" @click="mobileMenuOpen = false">Watchlist Saya</Link>
         </div>
 
         <div class="nav-mobile-divider"></div>

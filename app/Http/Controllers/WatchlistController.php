@@ -6,11 +6,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Inertia\Inertia;
 use Inertia\Response;
+use App\Models\Ticker;
+use App\Models\Watchlist as UserWatchlistModel;
 
 class WatchlistController extends Controller
 {
     /**
-     * Tampilkan halaman utama Watchlist
+     * Tampilkan Market Intelligence Watchlist Screener Harian (29 Strategi)
+     * URL: /desk-brief/watchlist
      */
     public function index(): Response
     {
@@ -21,7 +24,6 @@ class WatchlistController extends Controller
             $data = json_decode(File::get($jsonPath), true);
         }
 
-        // Jika cache belum tersedia, muat mock data bawaan dari PRD
         if (!$data) {
             $data = $this->getMockWatchlistData();
         }
@@ -29,6 +31,46 @@ class WatchlistController extends Controller
         return Inertia::render('Watchlist/Index', [
             'watchlist' => $data,
         ]);
+    }
+
+    /**
+     * Tampilkan Personal Watchlist pengguna terautentikasi (Saham Favorit)
+     * URL: /watchlist
+     */
+    public function myWatchlist(): Response
+    {
+        $user = auth()->user();
+        $watchlists = $user ? $user->watchlists()->with('ticker')->latest()->get() : [];
+
+        return Inertia::render('Watchlist/Personal', [
+            'watchlists' => $watchlists,
+        ]);
+    }
+
+    /**
+     * Toggle simpan/hapus saham dari Personal Watchlist user
+     */
+    public function toggle(Request $request, $tickerId)
+    {
+        $user = auth()->user();
+        if (!$user) {
+            return redirect()->route('login');
+        }
+
+        $ticker = Ticker::findOrFail($tickerId);
+
+        $exists = UserWatchlistModel::where('user_id', $user->id)->where('ticker_id', $ticker->id)->first();
+
+        if ($exists) {
+            $exists->delete();
+            return back()->with('success', $ticker->symbol . ' dihapus dari Watchlist pribadi.');
+        } else {
+            UserWatchlistModel::create([
+                'user_id' => $user->id,
+                'ticker_id' => $ticker->id,
+            ]);
+            return back()->with('success', $ticker->symbol . ' ditambahkan ke Watchlist pribadi.');
+        }
     }
 
     /**
@@ -47,7 +89,6 @@ class WatchlistController extends Controller
             $data = $this->getMockWatchlistData();
         }
 
-        // Cari saham di universe / sections
         $stockDetail = null;
         $matchedScreeners = [];
 
@@ -100,9 +141,6 @@ class WatchlistController extends Controller
         ]);
     }
 
-    /**
-     * Data mock bawaan dari PRD Avenir Watchlist
-     */
     private function getMockWatchlistData(): array
     {
         return [
@@ -168,107 +206,6 @@ class WatchlistController extends Controller
                                     'low_20d' => 1440,
                                     'dist_low_20d' => 12.5,
                                     'confirmations' => 5,
-                                ],
-                            ],
-                        ],
-                        [
-                            'id' => 'high_turnover_bid_pressure',
-                            'name' => 'High Turnover + Bid Pressure',
-                            'tier' => 1,
-                            'is_warning' => false,
-                            'description' => 'Nilai transaksi melampaui rata-rata 20 hari disertai akumulasi dominan antrean beli.',
-                            'stocks' => [
-                                [
-                                    'symbol' => 'BBCA',
-                                    'name' => 'Bank Central Asia Tbk.',
-                                    'close' => 10250,
-                                    'chg_1d' => 1.48,
-                                    'dist_ma5' => 1.2,
-                                    'dist_ma20' => 3.1,
-                                    'vol_ratio_20' => 1.8,
-                                    'value' => 850000000000,
-                                    'high_20d' => 10300,
-                                    'dist_high_20d' => -0.48,
-                                    'low_20d' => 9800,
-                                    'dist_low_20d' => 4.59,
-                                    'confirmations' => 4,
-                                ],
-                                [
-                                    'symbol' => 'DSSA',
-                                    'name' => 'Dian Swastatika Sentosa Tbk',
-                                    'close' => 975,
-                                    'chg_1d' => 0.52,
-                                    'dist_ma5' => 8.8,
-                                    'dist_ma20' => 13.9,
-                                    'vol_ratio_20' => 2.7,
-                                    'value' => 1299400000000,
-                                    'high_20d' => 975,
-                                    'dist_high_20d' => 0.0,
-                                    'low_20d' => 800,
-                                    'dist_low_20d' => 21.9,
-                                    'confirmations' => 11,
-                                ],
-                            ],
-                        ],
-                    ],
-                ],
-                [
-                    'id' => 'breakout',
-                    'name' => 'Breakout',
-                    'subtitle' => 'penembusan titik resisten dan lonjakan harga ber volume tinggi',
-                    'screeners' => [
-                        [
-                            'id' => 'volatile_resistance_breakout',
-                            'name' => 'Volatile Resistance Breakout',
-                            'tier' => 1,
-                            'is_warning' => false,
-                            'description' => 'Harga berhasil menembus tertinggi 20 hari diiringi lonjakan volume signifikan.',
-                            'stocks' => [
-                                [
-                                    'symbol' => 'DSSA',
-                                    'name' => 'Dian Swastatika Sentosa Tbk',
-                                    'close' => 975,
-                                    'chg_1d' => 0.52,
-                                    'dist_ma5' => 8.8,
-                                    'dist_ma20' => 13.9,
-                                    'vol_ratio_20' => 2.7,
-                                    'value' => 1299400000000,
-                                    'high_20d' => 975,
-                                    'dist_high_20d' => 0.0,
-                                    'low_20d' => 800,
-                                    'dist_low_20d' => 21.9,
-                                    'confirmations' => 11,
-                                ],
-                            ],
-                        ],
-                    ],
-                ],
-                [
-                    'id' => 'caution',
-                    'name' => 'Perlu Kehati-hatian',
-                    'subtitle' => 'sinyal kelelahan tren, overbought, dan kenaikan tanpa dukungan volume',
-                    'screeners' => [
-                        [
-                            'id' => 'crowded_advance',
-                            'name' => 'Crowded Advance',
-                            'tier' => 3,
-                            'is_warning' => true,
-                            'description' => 'Kenaikan beruntun tanpa koreksi sehat, indikasi risiko aksi profit taking.',
-                            'stocks' => [
-                                [
-                                    'symbol' => 'AGAR',
-                                    'name' => 'Asia Sejahtera Mina Tbk.',
-                                    'close' => 1000,
-                                    'chg_1d' => 9.89,
-                                    'dist_ma5' => 22.4,
-                                    'dist_ma20' => 85.2,
-                                    'vol_ratio_20' => 12.5,
-                                    'value' => 314000000,
-                                    'high_20d' => 1000,
-                                    'dist_high_20d' => 0.0,
-                                    'low_20d' => 208,
-                                    'dist_low_20d' => 380.7,
-                                    'confirmations' => 6,
                                 ],
                             ],
                         ],
