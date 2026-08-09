@@ -25,7 +25,7 @@ const companyDropdownOpen = ref(false);
 const isHomePage = computed(() => [
   'Home', 'Dashboard', 'User/Dashboard', 'Artikel', 'ArtikelDetail', 'News', 'NewsDetail', 
   'About', 'Partners', 'Subscription', 'KatalogDetail', 'EmitenHub/Index', 
-  'EmitenHub/Show', 'Watchlist/Index', 'KIBrief/Index', 'Disclosure/Index',
+  'EmitenHub/Show', 'Watchlist/Index', 'Watchlist/Personal', 'KIBrief/Index', 'Disclosure/Index',
   'Mitra/Register', 'Profile', 'Profile/Edit', 'DeskBrief/Index', 'DeskBrief/WhatChanged', 'OwnershipIntelligence/Index', 'AvenirTerminal/Index'
 ].includes(page.component));
 
