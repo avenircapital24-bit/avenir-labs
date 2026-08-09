@@ -3,6 +3,7 @@
 Avenir Watchlist Screener Engine
 --------------------------------
 Menghitung 29 Screener Trading & Investing otomatis berdasarkan PRD Avenir Watchlist.
+Membaca data dari database MySQL (emiten_financials, tickers, eod) bila tersedia.
 Output disimpan ke storage/app/watchlist_latest.json
 """
 
@@ -15,10 +16,71 @@ from datetime import datetime
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUTPUT_PATH = os.path.join(BASE_DIR, 'storage', 'app', 'watchlist_latest.json')
 
+def load_env_db_config():
+    """Membaca konfigurasi DB dari file .env Laravel"""
+    env_path = os.path.join(BASE_DIR, '.env')
+    config = {
+        'host': '127.0.0.1',
+        'port': 3306,
+        'user': 'root',
+        'password': '',
+        'database': 'avenir'
+    }
+    if os.path.exists(env_path):
+        with open(env_path, 'r', encoding='utf-8', errors='ignore') as f:
+            for line in f:
+                line = line.strip()
+                if line.startswith('DB_HOST='):
+                    config['host'] = line.split('=', 1)[1].strip('"\'')
+                elif line.startswith('DB_PORT='):
+                    config['port'] = int(line.split('=', 1)[1].strip('"\''))
+                elif line.startswith('DB_DATABASE='):
+                    config['database'] = line.split('=', 1)[1].strip('"\'')
+                elif line.startswith('DB_USERNAME='):
+                    config['user'] = line.split('=', 1)[1].strip('"\'')
+                elif line.startswith('DB_PASSWORD='):
+                    config['password'] = line.split('=', 1)[1].strip('"\'')
+    return config
+
+def fetch_live_db_stocks():
+    """Mencoba membaca data dari MySQL emiten_financials dan tickers jika mysql driver tersedia"""
+    try:
+        import pymysql
+        cfg = load_env_db_config()
+        conn = pymysql.connect(
+            host=cfg['host'],
+            port=cfg['port'],
+            user=cfg['user'],
+            password=cfg['password'],
+            database=cfg['database'],
+            charset='utf8mb4',
+            cursorclass=pymysql.cursors.DictCursor
+        )
+        with conn.cursor() as cursor:
+            # Query emiten berdata finansial terbaru
+            sql = """
+                SELECT f.kode as symbol, t.name, f.eps, f.revenue, f.net_profit, f.roe, f.pbv, f.market_cap, f.updated_at
+                FROM emiten_financials f
+                LEFT JOIN tickers t ON f.kode = t.symbol
+                ORDER BY f.id DESC
+                LIMIT 50
+            """
+            cursor.execute(sql)
+            rows = cursor.fetchall()
+            conn.close()
+            return rows
+    except Exception as e:
+        print(f"[WatchlistEngine] DB fetch info/skip: {e}")
+        return None
+
 def main():
     print("[WatchlistEngine] Starting calculation of 29 screeners...")
     
     trade_date = datetime.now().strftime("%Y-%m-%d")
+    db_stocks = fetch_live_db_stocks()
+    
+    if db_stocks:
+        print(f"[WatchlistEngine] Loaded {len(db_stocks)} financial records from MySQL database!")
     
     # Template struktur data keluaran Watchlist sesuai PRD (Trading + Fundamental Investing)
     output_data = {

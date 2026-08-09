@@ -3,7 +3,12 @@
   Halaman Utama Fitur Watchlist Screener 1:1 Avenir-Watchlist-4.html
 -->
 <template>
-    <AppLayout title="Avenir · Watchlist Screener Harian">
+    <Head>
+        <title>Watchlist Screener Harian BEI · Avenir Research</title>
+        <meta name="description" content="Screener harian saham Bursa Efek Indonesia (BEI) berbasis 29 strategi teknikal dan fundamental laporan keuangan kuartalan oleh Avenir Research." />
+    </Head>
+
+    <AppLayout title="Watchlist Screener Harian BEI · Avenir Research">
         <div class="page-container">
             <!-- Header Section -->
             <WatchlistHeader 
@@ -80,6 +85,7 @@
 
 <script setup>
 import { ref, computed } from 'vue';
+import { Head } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import WatchlistHeader from './Components/WatchlistHeader.vue';
 import WatchlistHero from './Components/WatchlistHero.vue';
