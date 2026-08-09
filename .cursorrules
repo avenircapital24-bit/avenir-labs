@@ -38,10 +38,14 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
      3. **Avenir Terminal** (`/desk-brief/terminal`)
      4. **Watchlist** (`/watchlist`)
 
-2. **Aturan Pengembangan Fitur Watchlist (`/watchlist`)**:
-   - **Arsitektur Komponen Vue 3 Modular**: Seluruh UI Watchlist wajib dipecah ke dalam komponen-komponen terisolasi di `resources/js/Pages/Watchlist/Components/` (`WatchlistHeader`, `WatchlistHero`, `WatchlistConsensus`, `WatchlistSectionNav`, `WatchlistScreenerCard`, `WatchlistScreenerTable`, `WatchlistStockModal`, `WatchlistFootnote`). Setia komponen wajib diberi komentar dokumentasi yang jelas.
+2. **Aturan Pengembangan Fitur Watchlist (`/desk-brief/watchlist` & `/watchlist`)**:
+   - **Pemisahan 2 Route Utama**: 
+     - `/desk-brief/watchlist` ➔ `WatchlistController@index` (Market Intelligence Screener - 29 Strategi Trading & Investing dengan Fast-Path JSON `storage/app/watchlist_latest.json`).
+     - `/watchlist` ➔ `WatchlistController@myWatchlist` (Personal User Watchlist / Saham Favorit Pilihan Pengguna dengan Dark Navbar).
+   - **Arsitektur Komponen Vue 3 Modular**: Seluruh UI Watchlist wajib dipecah ke dalam komponen-komponen terisolasi di `resources/js/Pages/Watchlist/Components/` (`WatchlistHeader`, `WatchlistHero`, `WatchlistConsensus`, `WatchlistSectionNav`, `WatchlistScreenerCard`, `WatchlistScreenerTable`, `WatchlistStockModal`, `WatchlistFootnote`). Setiap komponen wajib diberi komentar dokumentasi yang jelas.
+   - **Multi-Card 3-Column Grid Layout**: Kartu-kartu screener disajikan dalam grid 3 kolom per baris (`grid-template-columns: repeat(auto-fit, minmax(430px, 1fr))`) presisi 1:1 sesuai desain `Avenir-Watchlist-5.html`.
    - **Fast-Path Caching (< 50ms)**: Data screener harian disimpan di `storage/app/watchlist_latest.json` untuk pembacaan langsung tanpa overhead database query.
-   - **Otomasi Backend Screener Engine**: Kalkulasi 29 screener dilakukan oleh Artisan Command `php artisan watchlist:calculate` (Python Engine) secara otomatis setelah data EOD di-import. DILARANG membuat CMS CRUD manual per-screener di admin panel.
+   - **Otomasi Backend Screener Engine & DB Sync**: Perintah `php artisan watchlist:calculate` (Python Engine) selain memperbarui `watchlist_latest.json`, WAJIB secara otomatis meng-insert/upsert data evaluasi rekam jejak sinyal ke dalam tabel database MySQL `screener_outcome` dan `market_outcome` (horizon 1, 3, 5 hari bursa). DILARANG membuat CMS CRUD manual per-screener di admin panel.
 
 ### 📌 Ringkasan Aturan Khusus Desk Brief & RRG (Panel 5, 6 & 7):
 
