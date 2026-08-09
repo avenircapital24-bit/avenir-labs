@@ -1,75 +1,200 @@
-<script setup>
-import { Head, Link } from '@inertiajs/vue3';
-import AppLayout from '@/Layouts/AppLayout.vue';
-import { Bookmark, TrendingUp } from 'lucide-vue-next';
-
-defineProps({
-    watchlists: Array
-});
-</script>
-
+<!-- 
+  Watchlist/Index.vue
+  Halaman Utama Fitur Watchlist (Menu ke-4 Platform Avenir)
+  ---------------------------------------------------------
+  Komponen ini merakit seluruh sub-komponen terisolasi:
+  - WatchlistHeader
+  - WatchlistHero
+  - WatchlistConsensus
+  - WatchlistSectionNav
+  - WatchlistScreenerCard
+  - WatchlistStockModal
+  - WatchlistFootnote
+-->
 <template>
-    <Head title="Watchlist Anda" />
-    <AppLayout>
-        <div class="min-h-screen bg-[#090b0a] pt-24 pb-12">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                
-                <div class="flex items-center gap-4 mb-8 border-b border-emerald-950/30 pb-6">
-                    <div class="w-12 h-12 rounded-xl bg-emerald-900/30 flex items-center justify-center">
-                        <Bookmark class="w-6 h-6 text-emerald-500" />
-                    </div>
-                    <div>
-                        <h1 class="text-3xl font-bold text-white tracking-tight">Watchlist Anda</h1>
-                        <p class="text-slate-400 mt-1">Pantau emiten favorit Anda dalam satu tempat.</p>
-                    </div>
-                </div>
+    <AppLayout title="Avenir · Watchlist Screener Harian">
+        <div class="page-container">
+            <!-- Header Section -->
+            <WatchlistHeader 
+                :trade-date="watchlist?.trade_date" 
+                :next-session="watchlist?.next_session"
+                @share="handleShare"
+                @print="handlePrint"
+            />
 
-                <div v-if="watchlists.length > 0" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                    <Link 
-                        v-for="item in watchlists" 
-                        :key="item.id" 
-                        :href="route('emiten.show', item.ticker.symbol)"
-                        class="bg-[#121614] border border-emerald-950/20 hover:border-emerald-500/50 rounded-2xl p-6 transition-all group relative overflow-hidden"
-                    >
-                        <div class="absolute top-0 right-0 w-32 h-32 bg-emerald-500/5 rounded-full blur-3xl -mr-10 -mt-10 group-hover:bg-emerald-500/10 transition-colors"></div>
-                        
-                        <div class="relative">
-                            <div class="flex justify-between items-start mb-4">
-                                <div>
-                                    <h2 class="text-2xl font-black text-white group-hover:text-emerald-400 transition-colors">{{ item.ticker.symbol }}</h2>
-                                    <p class="text-sm text-slate-400 truncate w-32">{{ item.ticker.company_name }}</p>
-                                </div>
-                                <div class="bg-slate-800/50 px-2 py-1 rounded-md text-xs font-medium text-slate-300">
-                                    {{ item.ticker.sector || 'Umum' }}
-                                </div>
-                            </div>
+            <div class="wrap">
+                <!-- Hero Section Stats -->
+                <WatchlistHero 
+                    :universe-size="watchlist?.universe_size"
+                    :screened-count="watchlist?.screened_count"
+                    :advancing-count="watchlist?.advancing_count"
+                />
 
-                            <div class="flex items-end justify-between mt-6">
-                                <div>
-                                    <p class="text-xs text-slate-500 mb-1">Harga Terakhir</p>
-                                    <p class="text-lg font-bold text-emerald-400">Rp {{ Number(item.ticker.current_price || 0).toLocaleString('id-ID') }}</p>
-                                </div>
-                                <div class="flex items-center text-emerald-500 bg-emerald-500/10 px-2 py-1 rounded">
-                                    <TrendingUp class="w-4 h-4 mr-1" />
-                                    <span class="text-xs font-bold">+0.0%</span>
-                                </div>
-                            </div>
+                <!-- Top Confirmations Consensus Grid -->
+                <WatchlistConsensus 
+                    :sections="watchlist?.sections"
+                    @select-stock="openStockModal"
+                />
+
+                <!-- Sticky Category Navigation -->
+                <WatchlistSectionNav 
+                    v-model:mode="currentMode"
+                    v-model:active-section="activeSection"
+                    :sections="watchlist?.sections"
+                />
+
+                <!-- Screeners Body List -->
+                <div class="body-list">
+                    <div v-for="sec in filteredSections" :key="sec.id" class="secblock">
+                        <div class="sectitle">
+                            <h2>{{ sec.name }}</h2>
+                            <p class="secsub">{{ sec.subtitle }}</p>
                         </div>
-                    </Link>
-                </div>
-
-                <div v-else class="text-center py-20 bg-[#121614] border border-emerald-950/20 rounded-3xl">
-                    <div class="w-20 h-20 bg-emerald-900/20 rounded-full flex items-center justify-center mx-auto mb-6">
-                        <Bookmark class="w-10 h-10 text-emerald-500/50" />
+                        <div class="screener-grid">
+                            <WatchlistScreenerCard 
+                                v-for="sc in sec.screeners" 
+                                :key="sc.id" 
+                                :screener="sc"
+                                @select-stock="openStockModal"
+                            />
+                        </div>
                     </div>
-                    <h2 class="text-2xl font-bold text-white mb-2">Watchlist Kosong</h2>
-                    <p class="text-slate-400 max-w-md mx-auto mb-8">Anda belum menambahkan emiten ke dalam Watchlist. Cari emiten potensial di Emiten Hub dan tambahkan sekarang.</p>
-                    <Link :href="route('emiten.index')" class="inline-flex items-center gap-2 px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-xl transition-colors">
-                        Eksplorasi Emiten
-                    </Link>
                 </div>
-
             </div>
+
+            <!-- Footer Disclaimer -->
+            <WatchlistFootnote />
+
+            <!-- Stock Detail Modal -->
+            <WatchlistStockModal 
+                :show="showModal"
+                :loading="modalLoading"
+                :stock-data="selectedStockData"
+                @close="closeStockModal"
+            />
         </div>
     </AppLayout>
 </template>
+
+<script setup>
+import { ref, computed } from 'vue';
+import AppLayout from '@/Layouts/AppLayout.vue';
+import WatchlistHeader from './Components/WatchlistHeader.vue';
+import WatchlistHero from './Components/WatchlistHero.vue';
+import WatchlistConsensus from './Components/WatchlistConsensus.vue';
+import WatchlistSectionNav from './Components/WatchlistSectionNav.vue';
+import WatchlistScreenerCard from './Components/WatchlistScreenerCard.vue';
+import WatchlistStockModal from './Components/WatchlistStockModal.vue';
+import WatchlistFootnote from './Components/WatchlistFootnote.vue';
+import Swal from 'sweetalert2';
+
+const props = defineProps({
+    watchlist: {
+        type: Object,
+        default: () => ({}),
+    },
+});
+
+// Reactive state
+const currentMode = ref('trading');
+const activeSection = ref('all');
+
+// Modal state
+const showModal = ref(false);
+const modalLoading = ref(false);
+const selectedStockData = ref(null);
+
+// Computed filtered sections based on active tab and category filter
+const filteredSections = computed(() => {
+    let list = props.watchlist?.sections || [];
+    if (activeSection.value !== 'all') {
+        list = list.filter(sec => sec.id === activeSection.value);
+    }
+    return list;
+});
+
+// Modal Actions
+const openStockModal = async (symbol) => {
+    showModal.value = true;
+    modalLoading.value = true;
+    selectedStockData.value = null;
+
+    try {
+        const response = await fetch(`/api/watchlist/stock/${symbol}`);
+        if (response.ok) {
+            const data = await response.json();
+            selectedStockData.value = data;
+        } else {
+            Swal.fire({
+                icon: 'error',
+                title: 'Data Tidak Ditemukan',
+                text: `Rincian saham ${symbol} tidak tersedia.`,
+                confirmColor: '#2E9E55',
+            });
+            showModal.value = false;
+        }
+    } catch (err) {
+        console.error('Failed to fetch stock detail:', err);
+        showModal.value = false;
+    } finally {
+        modalLoading.value = false;
+    }
+};
+
+const closeStockModal = () => {
+    showModal.value = false;
+};
+
+// Share & Print Actions
+const handleShare = () => {
+    if (navigator.clipboard) {
+        navigator.clipboard.writeText(window.location.href);
+        Swal.fire({
+            icon: 'success',
+            title: 'Tautan Ditinggalkan!',
+            text: 'Link Avenir Watchlist telah disalin ke clipboard.',
+            timer: 2000,
+            showConfirmButton: false,
+        });
+    }
+};
+
+const handlePrint = () => {
+    window.print();
+};
+</script>
+
+<style scoped>
+.page-container {
+    background: #0A0A0A;
+    min-height: 100vh;
+    color: #EAEAE7;
+    font-family: Arial, Arimo, 'Liberation Sans', sans-serif;
+}
+.wrap {
+    padding: 18px 26px 30px;
+    max-width: 1560px;
+    margin: 0 auto;
+}
+.secblock {
+    margin-bottom: 24px;
+}
+.sectitle {
+    margin-bottom: 12px;
+}
+.sectitle h2 {
+    font-size: 18px;
+    font-weight: 700;
+    color: #EAEAE7;
+}
+.secsub {
+    font-size: 12px;
+    color: #7C7C76;
+    margin-top: 2px;
+}
+.screener-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+}
+</style>

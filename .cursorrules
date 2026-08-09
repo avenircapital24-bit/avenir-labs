@@ -24,9 +24,24 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
 - **`docs/PRD/rules-panel-5-6-7-sync.md`**: Baca ini WAJIB jika mengerjakan atau merubah fitur **Desk Brief Intelligence (Panel 5, 6 & 7 RRG)**. Berisi standarisasi parameter RRG, optimasi Fast-Path JSON, aturan import data EOD, dan sinkronisasi tanggal.
 - **`docs/PRD/ownership/rules-ownership-intelligence.md`**: Baca ini WAJIB jika mengerjakan atau merubah fitur **Ownership Intelligence & Jaringan Kepemilikan (`NetworkPane.vue`)**. Berisi spesifikasi UI/UX acuan `Avenir-OwnershipIntelligence-35-deskbrief-ui.html`, data mapping `Ownership_Mapping-3.xlsx`, integrasi icon master sektor `/admin/master-stock`, serta baseline database `db_avenir_live_backup_2026-07-30.sql`.
 - **`docs/20-Avenir-Terminal-Specification.md`**: Baca ini WAJIB jika Anda mengerjakan atau mengubah fitur **Avenir Terminal** (`/desk-brief/terminal` atau `/avenir-terminal`). Dokumen ini berisi arsitektur 8 modul per-emiten, prinsip P1–P7, pemetaan skema database, serta aturan integrasi API dan frontend.
+- **`docs/PRD/watchlist/PRD-Avenir-Watchlist.pdf` & `docs/PRD/watchlist/Avenir-Watchlist-4.html`**: Baca ini WAJIB jika Anda mengerjakan atau mengubah fitur **Watchlist** (`/watchlist`). Dokumen ini berisi arsitektur 29 screener otomatis, struktur data 4 menu platform, spesifikasi UI/UX, dan evaluasi rekam jejak.
 
 
 ---
+
+### 📌 Ringkasan Aturan Khusus 4 Menu Utama Platform (Desk Brief, Ownership, Terminal, Watchlist):
+
+1. **4 Menu Utama Platform Navigasi Header**:
+   - Menu navigasi utama platform Avenir secara konsisten terdiri dari 4 fitur:
+     1. **Desk Brief** (`/desk-brief`)
+     2. **Ownership Intelligence** (`/desk-brief/ownership-intelligence`)
+     3. **Avenir Terminal** (`/desk-brief/terminal`)
+     4. **Watchlist** (`/watchlist`)
+
+2. **Aturan Pengembangan Fitur Watchlist (`/watchlist`)**:
+   - **Arsitektur Komponen Vue 3 Modular**: Seluruh UI Watchlist wajib dipecah ke dalam komponen-komponen terisolasi di `resources/js/Pages/Watchlist/Components/` (`WatchlistHeader`, `WatchlistHero`, `WatchlistConsensus`, `WatchlistSectionNav`, `WatchlistScreenerCard`, `WatchlistScreenerTable`, `WatchlistStockModal`, `WatchlistFootnote`). Setia komponen wajib diberi komentar dokumentasi yang jelas.
+   - **Fast-Path Caching (< 50ms)**: Data screener harian disimpan di `storage/app/watchlist_latest.json` untuk pembacaan langsung tanpa overhead database query.
+   - **Otomasi Backend Screener Engine**: Kalkulasi 29 screener dilakukan oleh Artisan Command `php artisan watchlist:calculate` (Python Engine) secara otomatis setelah data EOD di-import. DILARANG membuat CMS CRUD manual per-screener di admin panel.
 
 ### 📌 Ringkasan Aturan Khusus Desk Brief & RRG (Panel 5, 6 & 7):
 

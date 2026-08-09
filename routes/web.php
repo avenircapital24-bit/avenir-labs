@@ -59,6 +59,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
 Route::get('/desk-brief-mockup', [\App\Http\Controllers\DeskBriefController::class, 'mockup'])->name('desk-brief.mockup');
 Route::get('/desk-brief/ownership-intelligence-mockup', [\App\Http\Controllers\DeskBriefController::class, 'ownershipMockup'])->name('desk-brief.ownership-mockup');
 
+// Menu ke-4 Platform: Watchlist & Internal Stock Detail API
+Route::get('/watchlist', [\App\Http\Controllers\WatchlistController::class, 'index'])->name('watchlist.index');
+Route::get('/api/watchlist/stock/{symbol}', [\App\Http\Controllers\WatchlistController::class, 'showStock'])->name('watchlist.api.stock');
+
 // Public API: Ownership Intelligence data (membaca JSON file langsung, tanpa auth admin)
 Route::get('/desk-brief/ownership-intelligence/data', [\App\Http\Controllers\Admin\OwnershipController::class, 'getOwnershipData'])->name('desk-brief.ownership.public-data');
 
@@ -211,6 +215,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::put('/eod-uploads/{id}', [\App\Http\Controllers\Admin\EodUploadController::class, 'update'])->name('eod-uploads.update');
         Route::delete('/eod-uploads/{id}', [\App\Http\Controllers\Admin\EodUploadController::class, 'destroy'])->name('eod-uploads.destroy');
         Route::post('/eod-uploads/{id}/reprocess', [\App\Http\Controllers\Admin\EodUploadController::class, 'reprocess'])->name('eod-uploads.reprocess');
+        Route::post('/eod-uploads/recalculate-watchlist', [\App\Http\Controllers\Admin\EodUploadController::class, 'recalculateWatchlist'])->name('eod-uploads.recalculate-watchlist');
 
         // Financial Ratios Uploads
         Route::get('/financial-ratios', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'index'])->name('financial-ratios.index');

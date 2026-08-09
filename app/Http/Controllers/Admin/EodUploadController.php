@@ -170,4 +170,17 @@ class EodUploadController extends Controller
 
         return back()->with('success', 'Proses ulang file EOD berhasil dijalankan.');
     }
+
+    /**
+     * Trigger manual kalkulasi 29 Screener Watchlist dari Admin Panel
+     */
+    public function recalculateWatchlist()
+    {
+        try {
+            \Illuminate\Support\Facades\Artisan::call('watchlist:calculate');
+            return back()->with('success', 'Kalkulasi 29 Screener Watchlist berhasil diperbarui!');
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Gagal memproses Watchlist: ' . $e->getMessage());
+        }
+    }
 }

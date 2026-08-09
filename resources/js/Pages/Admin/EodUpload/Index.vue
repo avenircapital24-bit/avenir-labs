@@ -231,6 +231,17 @@ const getStatusIcon = (status) => {
                     </h1>
                     <p class="text-slate-400 text-sm mt-1">Upload dan kelola riwayat pemrosesan data EOD Stock Summary saham daily.</p>
                 </div>
+                <div>
+                    <Link
+                        :href="route('admin.eod-uploads.recalculate-watchlist')"
+                        method="post"
+                        as="button"
+                        class="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-sm rounded-lg transition-colors shadow-sm"
+                    >
+                        <RefreshCw class="w-4 h-4" />
+                        Jalankan Watchlist Screener
+                    </Link>
+                </div>
             </div>
 
             <!-- Upload Form -->

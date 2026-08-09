@@ -151,6 +151,10 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', handleOutsideCli
                   <strong>Avenir Terminal</strong>
                   <span class="nav-dd-desc">IDX Emiten Terminal & Analytics</span>
                 </Link>
+                <Link href="/watchlist" class="nav-dd-item">
+                  <strong>Watchlist</strong>
+                  <span class="nav-dd-desc">Screener Harian Bursa Efek Indonesia</span>
+                </Link>
               </div>
             </transition>
           </div>
@@ -362,6 +366,7 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', handleOutsideCli
             <Link href="/desk-brief" class="nav-mobile-link" :class="{ active: $page.component === 'DeskBrief/Index' }" @click="mobileMenuOpen = false">Desk Brief</Link>
             <Link href="/desk-brief/ownership-intelligence" class="nav-mobile-link" :class="{ active: $page.component === 'OwnershipIntelligence/Index' }" @click="mobileMenuOpen = false">Ownership Intelligence</Link>
             <Link href="/desk-brief/terminal" class="nav-mobile-link" :class="{ active: $page.component === 'AvenirTerminal/Index' }" @click="mobileMenuOpen = false">Avenir Terminal</Link>
+            <Link href="/watchlist" class="nav-mobile-link" :class="{ active: $page.component === 'Watchlist/Index' }" @click="mobileMenuOpen = false">Watchlist</Link>
           </div>
 
           <div class="nav-mobile-group">
