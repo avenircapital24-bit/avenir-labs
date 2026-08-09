@@ -8,7 +8,7 @@ onMounted(() => {
     if (!document.getElementById('avenir-terminal-css')) {
         const cssLink = document.createElement('link');
         cssLink.rel = 'stylesheet';
-        cssLink.href = '/css/avenir-terminal.css?v=20260809_2';
+        cssLink.href = '/css/avenir-terminal.css?v=20260809_3';
         cssLink.id = 'avenir-terminal-css';
         document.head.appendChild(cssLink);
     }
@@ -44,7 +44,7 @@ function initTerminalApp() {
         // Do NOT attach tab listeners here — engine's go() already handles them at L982.
         window.__terminalInitialized = true;
         const termScript = document.createElement('script');
-        termScript.src = '/js/avenir-terminal-engine.js?v=20260809_2';
+        termScript.src = '/js/avenir-terminal-engine.js?v=20260809_3';
         termScript.id = 'avenir-terminal-engine-script';
         document.body.appendChild(termScript);
     } else {

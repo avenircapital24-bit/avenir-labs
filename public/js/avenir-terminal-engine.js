@@ -862,8 +862,6 @@ function renderFinancial(){
         <span class="tg" style="color:${scol(i.s)};border-color:${scol(i.s)}44">${i.s}</span>
         <span class="tg">${i.si}</span><span class="tg">FS ${i.fd||'-'}</span>
         ${Q.real
-          ? `<span class="tg" style="color:var(--grn);border-color:rgba(0,200,120,.4)">✓ DATA ASLI · Sectors</span>`
-          : `<span class="tg" style="color:var(--amb);border-color:rgba(240,169,75,.35)">⚑ DATA CONTOH</span>`}
       </div>
     </div>
     <div style="display:flex;gap:16px;flex-wrap:wrap">
@@ -875,8 +873,6 @@ function renderFinancial(){
   </div>
 
   ${Q.real
-    ? `<div class="note" style="margin:0 0 14px;border-color:rgba(0,200,120,.3)"><b>Data asli — Sectors API.</b> 8 kuartal terakhir (Jun 2024 – Mar 2026), 1 titik per kuartal. Revenue, laba, neraca, dan arus kas dari laporan keuangan kuartalan.${Q.priceHistFull?' Rasio P/E (TTM) & P/BV memakai <b>closing price hari perdagangan terakhir tiap kuartal</b>.':' <b>P/E &amp; P/BV historis belum tersedia</b> (baru kuartal terakhir yang pakai harga asli) — histori 7 kuartal sebelumnya untuk 2 rasio ini masih kosong, bukan di-nol-kan.'}${Q.note?` <span style="color:var(--amb)">⚠ ${Q.note}</span>`:''}</div>`
-    : `<div class="note w" style="margin:0 0 14px"><b>Data contoh (dummy).</b> Deret di bawah adalah <b>8 kuartal</b> simulasi yang di-seed dari fundamental terakhir emiten — untuk finalisasi UI/UX. Titik = <b>1 per kuartal</b> (Q1–Q4). Rasio P/E &amp; P/BV memakai <b>closing price hari terakhir tiap kuartal</b>. Emiten ini belum ditarik kuartalannya; aktifkan lewat QREAL.</div>`}
 
   </div>`;
 
@@ -7287,7 +7283,7 @@ function fundRatio(dates, kind) {          // pe / pb dari harga harian
   if(sel){
     sel.innerHTML=EMLIST.map(e=>{
       const tagd=[e.fund?'FA':null, e.px?'TA':null].filter(Boolean).join('+');
-      return `<option value="${e.c}">${e.c} · ${e.n} [${tagd}]</option>`;
+      return `<option value="${e.c}">${e.c} · ${e.n}</option>`;
     }).join('');
     sel.addEventListener('change',ev=>setEmiten(ev.target.value));
   }
