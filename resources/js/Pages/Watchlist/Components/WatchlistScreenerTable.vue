@@ -1,63 +1,179 @@
 <!-- 
   WatchlistScreenerTable.vue
-  Komponen Tabel Saham 1:1 Avenir-Watchlist-4.html
+  Komponen Tabel Saham 1:1 Avenir-Watchlist-5.html (Mendukung Trading & Fundamental Investing)
 -->
 <template>
     <div class="scroll">
         <table class="tbl">
-            <thead>
-                <tr>
-                    <th class="lt">Saham</th>
-                    <th>Harga</th>
-                    <th>Perubahan</th>
-                    <th>MA5</th>
-                    <th>MA20</th>
-                    <th>Volume</th>
-                    <th>Nilai</th>
-                    <th>Resisten</th>
-                    <th>Support</th>
-                    <th>Konfirmasi</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr v-for="st in stocks" :key="st.symbol">
-                    <td class="lt">
-                        <span class="tkr">{{ st.symbol }}</span>
-                        <span class="tnm">{{ st.name }}</span>
-                    </td>
-                    <td class="v">{{ formatNum(st.close) }}</td>
-                    <td :class="['v', st.chg_1d >= 0 ? 'up' : 'dn']">
-                        {{ st.chg_1d >= 0 ? '+' : '' }}{{ st.chg_1d }}%
-                    </td>
-                    <td class="v">{{ formatPct(st.dist_ma5) }}</td>
-                    <td class="v">{{ formatPct(st.dist_ma20) }}</td>
-                    <td>{{ st.vol_ratio_20 ? st.vol_ratio_20 + '×' : '—' }}</td>
-                    <td>{{ formatValue(st.value) }}</td>
-                    <td>{{ formatPct(st.dist_high_20d) }}</td>
-                    <td>{{ formatPct(st.dist_low_20d) }}</td>
-                    <td>
-                        <button class="conf hi" @click="$emit('select-stock', st.symbol)">
-                            +{{ st.confirmations || 1 }}
-                        </button>
-                    </td>
-                </tr>
-                <tr v-if="!stocks || stocks.length === 0">
-                    <td colspan="10" class="empty">Tidak ada saham yang memenuhi kriteria pada sesi ini.</td>
-                </tr>
-            </tbody>
+            <!-- Fundamental Investing Table Header & Body -->
+            <template v-if="isInvesting">
+                <thead>
+                    <tr>
+                        <th class="lt">Saham</th>
+                        <th>Harga</th>
+                        <th v-for="col in activeCols" :key="col">
+                            {{ getMetricLabel(col) }}
+                        </th>
+                        <th>Periode</th>
+                        <th>Skor</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="st in stocks" :key="st.symbol">
+                        <td class="lt">
+                            <span class="tkr">{{ st.symbol }}</span>
+                            <span class="tnm">{{ st.name }}</span>
+                        </td>
+                        <td class="v">{{ formatNum(st.close || st.price) }}</td>
+                        <td 
+                            v-for="col in activeCols" 
+                            :key="col" 
+                            :class="['v', getMetricClass(col, st)]"
+                        >
+                            {{ formatMetric(col, st) }}
+                        </td>
+                        <td>{{ formatPeriod(st.period) }}</td>
+                        <td>
+                            <button 
+                                :class="['conf', (st.confirmations || 3) >= 3 ? 'hi' : '']" 
+                                @click="$emit('select-stock', st.symbol)"
+                            >
+                                +{{ st.confirmations || 3 }}
+                            </button>
+                        </td>
+                    </tr>
+                    <tr v-if="!stocks || stocks.length === 0">
+                        <td :colspan="4 + activeCols.length" class="empty">
+                            Tidak ada saham yang memenuhi seluruh kriteria pada laporan terakhir.
+                        </td>
+                    </tr>
+                </tbody>
+            </template>
+
+            <!-- Trading Screener Table Header & Body -->
+            <template v-else>
+                <thead>
+                    <tr>
+                        <th class="lt">Saham</th>
+                        <th>Harga</th>
+                        <th>Perubahan</th>
+                        <th>MA5</th>
+                        <th>MA20</th>
+                        <th>Volume</th>
+                        <th>Nilai</th>
+                        <th>Resisten</th>
+                        <th>Support</th>
+                        <th>Konfirmasi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="st in stocks" :key="st.symbol">
+                        <td class="lt">
+                            <span class="tkr">{{ st.symbol }}</span>
+                            <span class="tnm">{{ st.name }}</span>
+                        </td>
+                        <td class="v">{{ formatNum(st.close) }}</td>
+                        <td :class="['v', st.chg_1d >= 0 ? 'up' : 'dn']">
+                            {{ st.chg_1d >= 0 ? '+' : '' }}{{ st.chg_1d }}%
+                        </td>
+                        <td class="v">{{ formatPct(st.dist_ma5) }}</td>
+                        <td class="v">{{ formatPct(st.dist_ma20) }}</td>
+                        <td>{{ st.vol_ratio_20 ? st.vol_ratio_20 + '×' : '—' }}</td>
+                        <td>{{ formatValue(st.value) }}</td>
+                        <td>{{ formatPct(st.dist_high_20d) }}</td>
+                        <td>{{ formatPct(st.dist_low_20d) }}</td>
+                        <td>
+                            <button class="conf hi" @click="$emit('select-stock', st.symbol)">
+                                +{{ st.confirmations || 1 }}
+                            </button>
+                        </td>
+                    </tr>
+                    <tr v-if="!stocks || stocks.length === 0">
+                        <td colspan="10" class="empty">Tidak ada saham yang memenuhi kriteria pada sesi ini.</td>
+                    </tr>
+                </tbody>
+            </template>
         </table>
     </div>
 </template>
 
 <script setup>
-defineProps({
+import { computed } from 'vue';
+
+const props = defineProps({
     stocks: {
         type: Array,
         default: () => [],
     },
+    screener: {
+        type: Object,
+        default: () => ({}),
+    },
+    mode: {
+        type: String,
+        default: 'trading',
+    },
 });
 
 defineEmits(['select-stock']);
+
+const isInvesting = computed(() => {
+    return props.mode === 'investing' || props.screener?.is_investing || (props.screener?.cols && props.screener.cols.length > 0);
+});
+
+const activeCols = computed(() => {
+    return props.screener?.cols || ['eps_yoy', 'roe', 'npm'];
+});
+
+const metricMap = {
+    eps_yoy: { label: 'EPS YoY', fmt: v => pc(v), cf: v => (v || 0) >= 0 ? 'up' : 'dn' },
+    eps_cagr3: { label: 'EPS 3 tahun', fmt: v => pc(v), cf: v => (v || 0) >= 0 ? 'up' : 'dn' },
+    rev_yoy: { label: 'Pendapatan YoY', fmt: v => pc(v), cf: v => (v || 0) >= 0 ? 'up' : 'dn' },
+    roe: { label: 'ROE', fmt: v => v == null ? '—' : nf(v, 1) + '%', cf: v => (v || 0) >= 15 ? 'up' : '' },
+    roic: { label: 'ROIC', fmt: v => v == null ? '—' : nf(v, 1) + '%', cf: v => (v || 0) >= 12 ? 'up' : '' },
+    npm: { label: 'Marjin bersih', fmt: v => v == null ? '—' : nf(v, 1) + '%', cf: v => (v || 0) >= 10 ? 'up' : '' },
+    der: { label: 'D/E', fmt: v => v == null ? '—' : nf(v, 2) + '×', cf: v => (v || 0) <= 1 ? 'up' : 'dn' },
+    per: { label: 'P/E', fmt: v => v == null ? '—' : nf(v, 1) + '×', cf: () => '' },
+    pbv: { label: 'P/BV', fmt: v => v == null ? '—' : nf(v, 2) + '×', cf: () => '' },
+    ev_ebit: { label: 'EV/EBIT', fmt: v => v == null ? '—' : nf(v, 1) + '×', cf: () => '' },
+    cash_conv: { label: 'Kas / laba', fmt: v => v == null ? '—' : nf(v, 2) + '×', cf: v => (v || 0) >= 1 ? 'up' : 'dn' },
+    mcap: { label: 'Kapitalisasi', fmt: v => v == null ? '—' : 'Rp ' + nf(v / 1e12, 2) + ' T', cf: () => '' },
+};
+
+const getMetricLabel = (col) => {
+    return metricMap[col]?.label || col;
+};
+
+const formatMetric = (col, st) => {
+    const val = st[col];
+    if (metricMap[col]) {
+        return metricMap[col].fmt(val);
+    }
+    return val ?? '—';
+};
+
+const getMetricClass = (col, st) => {
+    const val = st[col];
+    if (metricMap[col]) {
+        return metricMap[col].cf(val);
+    }
+    return '';
+};
+
+const formatPeriod = (p) => {
+    if (!p) return '—';
+    return String(p).slice(0, 7);
+};
+
+const nf = (val, dec = 1) => {
+    if (val === null || val === undefined || isNaN(val)) return '—';
+    return Number(val).toLocaleString('id-ID', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+};
+
+const pc = (val) => {
+    if (val === null || val === undefined || isNaN(val)) return '—';
+    return (val > 0 ? '+' : '') + Number(val).toFixed(1) + '%';
+};
 
 const formatNum = (val) => {
     if (val === null || val === undefined) return '—';

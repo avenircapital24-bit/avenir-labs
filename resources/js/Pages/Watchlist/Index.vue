@@ -59,6 +59,7 @@
                                 v-for="sc in sec.screeners" 
                                 :key="sc.id" 
                                 :screener="sc"
+                                :mode="currentMode"
                                 @select-stock="openStockModal"
                             />
                         </div>

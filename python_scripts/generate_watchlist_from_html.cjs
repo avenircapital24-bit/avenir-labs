@@ -81,7 +81,7 @@ try {
     const tradeDate = _UNI && _UNI.days ? _UNI.days[_UNI.days.length - 1] : '2026-08-07';
     const nextSession = '2026-08-10';
 
-    const formatSections = (secList, hitsMap, confMap) => {
+    const formatSections = (secList, hitsMap, confMap, isFund = false) => {
         return secList.map(S => {
             return {
                 id: S.id,
@@ -97,12 +97,16 @@ try {
                         is_warning: S.badge === 'hindari',
                         description: F.d ? F.d.replace(/<[^>]*>/g, '') : '',
                         rules: F.rules || [],
+                        cols: F.cols || [],
+                        mech: F.mech || '',
+                        is_investing: isFund,
                         stocks: list.map(st => {
                             const symbol = st.symbol || st.t;
                             return {
                                 symbol: symbol,
                                 name: st.n || st.name || symbol,
                                 close: st.c || st.price || 0,
+                                price: st.price || st.c || 0,
                                 chg_1d: st.chg != null ? parseFloat(st.chg.toFixed(2)) : 0,
                                 dist_ma5: st.ma5p != null ? parseFloat(st.ma5p.toFixed(2)) : 0,
                                 dist_ma20: st.ma20p != null ? parseFloat(st.ma20p.toFixed(2)) : 0,
@@ -114,6 +118,20 @@ try {
                                 dist_low_20d: st.dLo != null ? parseFloat(st.dLo.toFixed(2)) : 0,
                                 confirmations: confMap[symbol] || 3,
                                 trade_date: ENTRY[symbol] ? ENTRY[symbol].date : tradeDate,
+                                // Fundamental metrics
+                                eps_yoy: st.eps_yoy != null ? parseFloat(st.eps_yoy.toFixed(1)) : null,
+                                eps_cagr3: st.eps_cagr3 != null ? parseFloat(st.eps_cagr3.toFixed(1)) : null,
+                                rev_yoy: st.rev_yoy != null ? parseFloat(st.rev_yoy.toFixed(1)) : null,
+                                roe: st.roe != null ? parseFloat(st.roe.toFixed(1)) : null,
+                                roic: st.roic != null ? parseFloat(st.roic.toFixed(1)) : null,
+                                npm: st.npm != null ? parseFloat(st.npm.toFixed(1)) : null,
+                                der: st.der != null ? parseFloat(st.der.toFixed(2)) : null,
+                                per: st.per != null ? parseFloat(st.per.toFixed(1)) : null,
+                                pbv: st.pbv != null ? parseFloat(st.pbv.toFixed(2)) : null,
+                                ev_ebit: st.ev_ebit != null ? parseFloat(st.ev_ebit.toFixed(1)) : null,
+                                cash_conv: st.cash_conv != null ? parseFloat(st.cash_conv.toFixed(2)) : null,
+                                mcap: st.mcap || null,
+                                period: st.period || '2025-12',
                             };
                         })
                     };
@@ -128,8 +146,8 @@ try {
         universe_size: _UNI && _UNI.e ? Object.keys(_UNI.e).length : 957,
         screened_count: context.ROWS ? context.ROWS.length : 215,
         advancing_count: context.ROWS ? context.ROWS.filter(r => r.chg > 0).length : 125,
-        sections: formatSections(SECTIONS, HITS, CONF),
-        fundamental_sections: formatSections(FUND_SECTIONS, FHITS, FNET),
+        sections: formatSections(SECTIONS, HITS, CONF, false),
+        fundamental_sections: formatSections(FUND_SECTIONS, FHITS, FNET, true),
     };
 
     fs.mkdirSync(path.dirname(outputPath), { recursive: true });
@@ -137,8 +155,8 @@ try {
     console.log('[WatchlistGenerator] Successfully generated watchlist_latest.json from Avenir-Watchlist-5.html!');
     console.log('[WatchlistGenerator] Total Trading Sections:', resultData.sections.length);
     console.log('[WatchlistGenerator] Total Fundamental Sections:', resultData.fundamental_sections.length);
-    console.log('[WatchlistGenerator] Sample Trading Screener Stocks:', resultData.sections[0]?.screeners[0]?.stocks?.map(s => s.symbol));
-    console.log('[WatchlistGenerator] Sample Fundamental Screener Stocks:', resultData.fundamental_sections[0]?.screeners[0]?.stocks?.map(s => s.symbol));
+    console.log('[WatchlistGenerator] Sample Fundamental Screener Stock cols:', resultData.fundamental_sections[0]?.screeners[0]?.cols);
+    console.log('[WatchlistGenerator] Sample Fundamental Screener Stock 1:', resultData.fundamental_sections[0]?.screeners[0]?.stocks[0]);
     process.exit(0);
 } catch (err) {
     console.error('[WatchlistGenerator] Error generating JSON:', err);

@@ -21,14 +21,19 @@
 
         <div class="cd">{{ screener.description }}</div>
 
-        <div class="rules">
+        <div v-if="screener.rules && screener.rules.length" class="rules">
+            <span v-for="(rule, idx) in screener.rules" :key="idx" class="rule">{{ rule }}</span>
+        </div>
+        <div v-else class="rules">
             <span class="rule">val ≥ 3M</span>
             <span class="rule">chg_1d > 0</span>
             <span class="rule">dist_ma20 > 0</span>
         </div>
 
         <WatchlistScreenerTable 
+            :screener="screener"
             :stocks="screener.stocks" 
+            :mode="mode"
             @select-stock="$emit('select-stock', $event)" 
         />
     </div>
@@ -41,6 +46,10 @@ defineProps({
     screener: {
         type: Object,
         required: true,
+    },
+    mode: {
+        type: String,
+        default: 'trading',
     },
 });
 
