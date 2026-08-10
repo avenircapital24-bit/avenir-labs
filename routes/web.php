@@ -216,6 +216,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::delete('/eod-uploads/{id}', [\App\Http\Controllers\Admin\EodUploadController::class, 'destroy'])->name('eod-uploads.destroy');
         Route::post('/eod-uploads/{id}/reprocess', [\App\Http\Controllers\Admin\EodUploadController::class, 'reprocess'])->name('eod-uploads.reprocess');
         Route::post('/eod-uploads/recalculate-watchlist', [\App\Http\Controllers\Admin\EodUploadController::class, 'recalculateWatchlist'])->name('eod-uploads.recalculate-watchlist');
+        Route::post('/eod-uploads/sectors-sync', [\App\Http\Controllers\Admin\EodUploadController::class, 'syncSectorsEmiten'])->name('eod-uploads.sectors-sync');
+        Route::get('/eod-uploads/sectors/{code}/detail', [\App\Http\Controllers\Admin\EodUploadController::class, 'sectorsEmitenDetail'])->name('eod-uploads.sectors-detail');
 
         // Financial Ratios Uploads
         Route::get('/financial-ratios', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'index'])->name('financial-ratios.index');

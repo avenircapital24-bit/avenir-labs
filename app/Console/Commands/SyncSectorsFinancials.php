@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 
 class SyncSectorsFinancials extends Command
 {
-    protected $signature = 'sectors:sync-financials {--ticker= : Specific ticker symbol to sync (e.g. BBCA)} {--limit= : Limit number of tickers to sync}';
+    protected $signature = 'sectors:sync-financials {--ticker= : Specific ticker symbol to sync (e.g. BBCA)} {--limit= : Limit number of tickers to sync} {--only-missing : Only sync tickers that have no existing data in emiten_financials}';
 
     protected $description = 'Sync 5-year financial data from Sectors API to emiten_financials table';
 
@@ -16,6 +16,7 @@ class SyncSectorsFinancials extends Command
     {
         $tickerParam = strtoupper(trim($this->option('ticker') ?? ''));
         $limit = $this->option('limit') ? (int) $this->option('limit') : null;
+        $onlyMissing = (bool) $this->option('only-missing');
 
         if (!empty($tickerParam)) {
             $this->info("Starting financial sync for single ticker: {$tickerParam}...");
@@ -25,6 +26,15 @@ class SyncSectorsFinancials extends Command
         }
 
         $query = DB::table('master_stocks')->select('code')->orderBy('code');
+        
+        if ($onlyMissing) {
+            $query->whereNotExists(function ($sub) {
+                $sub->select(DB::raw(1))
+                    ->from('emiten_financials')
+                    ->whereColumn('emiten_financials.kode', 'master_stocks.code');
+            });
+        }
+
         if ($limit) {
             $query->limit($limit);
         }
