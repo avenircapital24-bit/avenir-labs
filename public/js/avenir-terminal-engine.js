@@ -1042,6 +1042,13 @@ const RISKDATA = (function(){
       v.enc=0;
     }
   });
+  if(typeof window!=='undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.RISKDATA){
+    Object.keys(window.__TERMINAL_DB.RISKDATA).forEach(k => {
+      if(!D[k]){
+        D[k] = window.__TERMINAL_DB.RISKDATA[k];
+      }
+    });
+  }
   return D;
 })();
 

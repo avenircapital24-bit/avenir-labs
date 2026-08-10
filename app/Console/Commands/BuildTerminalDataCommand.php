@@ -198,32 +198,77 @@ class BuildTerminalDataCommand extends Command
             ];
         }
 
-        // 3. Query tanggal EOD terbaru dari stock_prices
-        $dates = StockPrice::select('date')
-            ->groupBy('date')
+        // 3. Query tanggal EOD & deret harga harian dari stock_prices untuk RISKDATA
+        $this->info('Mengambil data harga harian dari stock_prices...');
+        $allStockPrices = StockPrice::select('kode', 'date', 'close', 'open', 'high', 'low', 'volume')
+            ->whereNotNull('close')
             ->orderBy('date', 'asc')
-            ->pluck('date')
-            ->map(function ($d) {
-                return substr((string)$d, 0, 10);
-            })
-            ->toArray();
+            ->get()
+            ->groupBy('kode');
 
+        $riskDataMap = [];
+        $latestPriceMap = [];
+        $allDates = [];
+
+        foreach ($allStockPrices as $code => $prices) {
+            $dates = [];
+            $close = [];
+            $open = [];
+            $high = [];
+            $low = [];
+            $vol = [];
+
+            foreach ($prices as $p) {
+                $dStr = substr((string)$p->date, 0, 10);
+                $cVal = (float)$p->close;
+                if ($cVal <= 0) continue;
+
+                $dates[] = $dStr;
+                $allDates[$dStr] = true;
+                $close[] = $cVal;
+                $open[] = $p->open ? (float)$p->open : $cVal;
+                $high[] = $p->high ? (float)$p->high : $cVal;
+                $low[] = $p->low ? (float)$p->low : $cVal;
+                $vol[] = $p->volume ? (float)$p->volume : 0;
+            }
+
+            if (count($close) > 0) {
+                $latestPriceMap[$code] = end($close);
+                $riskDataMap[$code] = [
+                    'ticker' => $code,
+                    'dates' => $dates,
+                    'close' => $close,
+                    'open' => $open,
+                    'high' => $high,
+                    'low' => $low,
+                    'vol' => $vol,
+                    'is_dummy' => false,
+                ];
+            }
+        }
+
+        $dates = array_keys($allDates);
+        sort($dates);
         $maxDate = end($dates) ?: '2026-08-10';
-        $this->info("Tanggal EOD terbaru di stock_prices: {$maxDate} (Total tanggal: " . count($dates) . ")");
+        $this->info("Tanggal EOD terbaru di stock_prices: {$maxDate} (Total emiten ber-harga: " . count($riskDataMap) . ")");
 
         // 4. Ekspor seluruh 959 master emiten ke iss
-        $issList = $masterStocks->map(function ($s) {
+        $issList = $masterStocks->map(function ($s) use ($latestPriceMap) {
+            $code = $s->code;
             return [
-                'c' => $s->code,
-                'n' => $s->name ?: $s->code,
+                'c' => $code,
+                'n' => $s->name ?: $code,
                 's' => $s->sector ?: 'General',
                 'si' => $s->sub_sector ?: ($s->sector ?: 'General'),
+                'px' => $latestPriceMap[$code] ?? null,
+                'fd' => '03/31/2026',
             ];
         })->values()->toArray();
 
         $payload = [
             'iss' => $issList,
             'QREAL' => $qrealData,
+            'RISKDATA' => $riskDataMap,
             'DATES' => $dates,
             'updated_at' => date('Y-m-d H:i:s'),
         ];
