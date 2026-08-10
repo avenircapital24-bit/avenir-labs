@@ -75,6 +75,13 @@ class BuildTerminalDataCommand extends Command
             $cff = [];
             $epsArr = [];
             $bvpsArr = [];
+            $npmArr = [];
+            $roeArr = [];
+            $roaArr = [];
+            $derArr = [];
+            $perArr = [];
+            $pbvArr = [];
+            $pxArr = [];
 
             foreach ($recent as $f) {
                 $yShort = substr((string)$f->year, -2);
@@ -88,15 +95,24 @@ class BuildTerminalDataCommand extends Command
                 $lastDay = ($m === '03' || $m === '12') ? '31' : '30';
                 $periods[] = "{$f->year}-{$m}-{$lastDay}";
 
-                // Konversi angka IDR Full ke Miliar IDR
-                $rev[] = $f->revenue ? round((float)$f->revenue / 1e9, 2) : 0;
-                $op[] = $f->operating_profit ? round((float)$f->operating_profit / 1e9, 2) : 0;
-                $ni[] = $f->net_profit ? round((float)$f->net_profit / 1e9, 2) : 0;
-                $po[] = $f->net_profit_parent ? round((float)$f->net_profit_parent / 1e9, 2) : round((float)$f->net_profit / 1e9, 2);
+                $revVal = $f->revenue ? (float)$f->revenue : 0;
+                $opVal = $f->operating_profit ? (float)$f->operating_profit : 0;
+                $niVal = $f->net_profit ? (float)$f->net_profit : 0;
+                $poVal = $f->net_profit_parent ? (float)$f->net_profit_parent : $niVal;
 
-                $as[] = $f->total_assets ? round((float)$f->total_assets / 1e9, 2) : 0;
-                $lb[] = $f->total_liabilities ? round((float)$f->total_liabilities / 1e9, 2) : 0;
-                $eq[] = $f->total_equity ? round((float)$f->total_equity / 1e9, 2) : 0;
+                $asVal = $f->total_assets ? (float)$f->total_assets : 0;
+                $lbVal = $f->total_liabilities ? (float)$f->total_liabilities : 0;
+                $eqVal = $f->total_equity ? (float)$f->total_equity : 0;
+
+                // Konversi angka IDR Full ke Miliar IDR
+                $rev[] = round($revVal / 1e9, 2);
+                $op[] = round($opVal / 1e9, 2);
+                $ni[] = round($niVal / 1e9, 2);
+                $po[] = round($poVal / 1e9, 2);
+
+                $as[] = round($asVal / 1e9, 2);
+                $lb[] = round($lbVal / 1e9, 2);
+                $eq[] = round($eqVal / 1e9, 2);
 
                 $cfo[] = $f->operating_cash_flow ? round((float)$f->operating_cash_flow / 1e9, 2) : 0;
                 $cfi[] = $f->investing_cash_flow ? round((float)$f->investing_cash_flow / 1e9, 2) : 0;
@@ -104,6 +120,15 @@ class BuildTerminalDataCommand extends Command
 
                 $epsArr[] = $f->eps ? (float)$f->eps : 0;
                 $bvpsArr[] = $f->bvps ? (float)$f->bvps : 0;
+
+                // Hitung Rasio Finansial Kuartalan
+                $npmArr[] = $revVal > 0 ? round(($niVal / $revVal) * 100, 2) : 0;
+                $roeArr[] = $eqVal > 0 ? round(($niVal / $eqVal) * 100, 2) : 0;
+                $roaArr[] = $asVal > 0 ? round(($niVal / $asVal) * 100, 2) : 0;
+                $derArr[] = $eqVal > 0 ? round($lbVal / $eqVal, 3) : 0;
+                $perArr[] = $f->per ? round((float)$f->per, 2) : null;
+                $pbvArr[] = $f->pbv ? round((float)$f->pbv, 2) : null;
+                $pxArr[] = $f->price ? (float)$f->price : 0;
             }
 
             // Hitung Akumulasi TTM (4 Kuartal Terakhir) sesuai spesifikasi Client
@@ -113,23 +138,30 @@ class BuildTerminalDataCommand extends Command
             $cfoTtm = [];
             $cfiTtm = [];
             $cffTtm = [];
+            $npmTtm = [];
 
             $nRev = count($rev);
             for ($i = 0; $i < $nRev; $i++) {
                 if ($i < 3) {
-                    $revTtm[] = round(array_sum(array_slice($rev, 0, $i + 1)), 2);
+                    $rSum = array_sum(array_slice($rev, 0, $i + 1));
+                    $niSum = array_sum(array_slice($ni, 0, $i + 1));
+                    $revTtm[] = round($rSum, 2);
                     $opTtm[] = round(array_sum(array_slice($op, 0, $i + 1)), 2);
-                    $niTtm[] = round(array_sum(array_slice($ni, 0, $i + 1)), 2);
+                    $niTtm[] = round($niSum, 2);
                     $cfoTtm[] = round(array_sum(array_slice($cfo, 0, $i + 1)), 2);
                     $cfiTtm[] = round(array_sum(array_slice($cfi, 0, $i + 1)), 2);
                     $cffTtm[] = round(array_sum(array_slice($cff, 0, $i + 1)), 2);
+                    $npmTtm[] = $rSum > 0 ? round(($niSum / $rSum) * 100, 2) : 0;
                 } else {
-                    $revTtm[] = round(array_sum(array_slice($rev, $i - 3, 4)), 2);
+                    $rSum = array_sum(array_slice($rev, $i - 3, 4));
+                    $niSum = array_sum(array_slice($ni, $i - 3, 4));
+                    $revTtm[] = round($rSum, 2);
                     $opTtm[] = round(array_sum(array_slice($op, $i - 3, 4)), 2);
-                    $niTtm[] = round(array_sum(array_slice($ni, $i - 3, 4)), 2);
+                    $niTtm[] = round($niSum, 2);
                     $cfoTtm[] = round(array_sum(array_slice($cfo, $i - 3, 4)), 2);
                     $cfiTtm[] = round(array_sum(array_slice($cfi, $i - 3, 4)), 2);
                     $cffTtm[] = round(array_sum(array_slice($cff, $i - 3, 4)), 2);
+                    $npmTtm[] = $rSum > 0 ? round(($niSum / $rSum) * 100, 2) : 0;
                 }
             }
 
@@ -154,6 +186,14 @@ class BuildTerminalDataCommand extends Command
                 'cff_ttm' => $cffTtm,
                 'eps' => $epsArr,
                 'bvps' => $bvpsArr,
+                'npm' => $npmArr,
+                'roe' => $roeArr,
+                'roa' => $roaArr,
+                'der' => $derArr,
+                'per' => $perArr,
+                'pbv' => $pbvArr,
+                'px' => $pxArr,
+                'npm_ttm' => $npmTtm,
                 'priceHistFull' => true,
             ];
         }

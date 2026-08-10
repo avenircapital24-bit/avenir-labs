@@ -686,13 +686,13 @@ function buildQuarters(i,N){
   if(typeof QREAL!=='undefined' && QREAL[i.c]){
     const q=QREAL[i.c];
     return {
-      real:true, note:q.note||null, priceHistFull:q.priceHistFull!==false, labels:q.labels.slice(),
-      rev:q.rev.slice(), op:q.op.slice(), ni:q.ni.slice(), eps:q.eps.slice(),
-      npm:q.npm.slice(), roe:q.roe.slice(), roa:q.roa.slice(),
-      as:q.as.slice(), lb:q.lb.slice(), eq:q.eq.slice(),
-      px:q.px.slice(), per:q.per.slice(), pbv:q.pbv.slice(), der:q.der.slice(),
-      cfo:q.cfo.slice(), cfi:q.cfi.slice(), cff:q.cff.slice(),
-      releaseDate:q.labels.slice()
+      real:true, note:q.note||null, priceHistFull:q.priceHistFull!==false, labels:(q.labels||[]).slice(),
+      rev:(q.rev||[]).slice(), op:(q.op||[]).slice(), ni:(q.ni||[]).slice(), eps:(q.eps||[]).slice(),
+      npm:(q.npm||[]).slice(), roe:(q.roe||[]).slice(), roa:(q.roa||[]).slice(),
+      as:(q.as||[]).slice(), lb:(q.lb||[]).slice(), eq:(q.eq||[]).slice(),
+      px:(q.px||[]).slice(), per:(q.per||[]).slice(), pbv:(q.pbv||[]).slice(), der:(q.der||[]).slice(),
+      cfo:(q.cfo||[]).slice(), cfi:(q.cfi||[]).slice(), cff:(q.cff||[]).slice(),
+      releaseDate:(q.labels||[]).slice()
     };
   }
   // ---- fallback: DATA CONTOH (dummy) ----
