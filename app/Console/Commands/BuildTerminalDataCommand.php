@@ -211,7 +211,18 @@ class BuildTerminalDataCommand extends Command
         $maxDate = end($dates) ?: '2026-08-10';
         $this->info("Tanggal EOD terbaru di stock_prices: {$maxDate} (Total tanggal: " . count($dates) . ")");
 
+        // 4. Ekspor seluruh 959 master emiten ke iss
+        $issList = $masterStocks->map(function ($s) {
+            return [
+                'c' => $s->code,
+                'n' => $s->name ?: $s->code,
+                's' => $s->sector ?: 'General',
+                'si' => $s->sub_sector ?: ($s->sector ?: 'General'),
+            ];
+        })->values()->toArray();
+
         $payload = [
+            'iss' => $issList,
             'QREAL' => $qrealData,
             'DATES' => $dates,
             'updated_at' => date('Y-m-d H:i:s'),
