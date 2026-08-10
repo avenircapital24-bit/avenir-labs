@@ -1,1 +1,0 @@
-import{I as e,N as t,V as n,x as r}from"./app-jJVgGZFc.js";import{n as i}from"./useOwnershipLogic-DLE3zEPz.js";var a={class:`panelBody`,id:`instBody`},o={__name:`InstitutionalPane`,setup(o){return t(()=>{window.renderInst&&window.renderInst()}),n(i,e=>{e===`instPane`&&window.renderInst&&setTimeout(()=>window.renderInst(),50)}),(t,n)=>(e(),r(`div`,a))}};export{o as default};

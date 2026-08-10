@@ -73,7 +73,7 @@ function initTerminalApp() {
         window.__terminalInitialized = true;
         const loadEngineScript = () => {
             const termScript = document.createElement('script');
-            termScript.src = '/js/avenir-terminal-engine.js?v=20260810_3';
+            termScript.src = '/js/avenir-terminal-engine.js?v=20260810_4';
             termScript.id = 'avenir-terminal-engine-script';
             document.body.appendChild(termScript);
         };

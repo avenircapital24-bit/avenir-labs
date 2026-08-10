@@ -1109,6 +1109,33 @@ function rdDeriv(D){
       var95: 0, var99: 0, cvar95: 0, cvar99: 0, skew: 0, kurt: 0, winrate: 0, ulcer: 0, omega: 0, best: 0, worst: 0, rf: 5.75
     };
   }
+  if(!D.hist_edges || !D.hist_counts){
+    const validRet = (D.ret || []).filter(x => x != null);
+    if(validRet.length > 0){
+      const minR = Math.floor(Math.min(...validRet));
+      const maxR = Math.ceil(Math.max(...validRet));
+      const step = Math.max(1, (maxR - minR) / 10);
+      const edges = [];
+      for(let e = minR; e <= maxR + step; e += step){
+        edges.push(rHalfEven(e, 1));
+      }
+      if(edges.length < 2) edges.push(edges[0] + 1);
+      const counts = new Array(edges.length - 1).fill(0);
+      validRet.forEach(r => {
+        for(let i = 0; i < edges.length - 1; i++){
+          if(r >= edges[i] && r < edges[i+1]){
+            counts[i]++;
+            break;
+          }
+        }
+      });
+      D.hist_edges = edges;
+      D.hist_counts = counts;
+    } else {
+      D.hist_edges = [-5, 0, 5];
+      D.hist_counts = [0, 0];
+    }
+  }
   return D;
 }
 
@@ -1116,7 +1143,7 @@ function rdTrx(D){
   if(!D) return {};
   if(!D.trx) D.trx = {};
   const t=D.trx;
-  if(t.turnover && t.stat) return t;
+  if(t.turnover && t.stat && t.topvol) return t;
   const c=D.close||[],o=D.open||[],h=D.high||[],l=D.low||[],v=D.vol||[],n=c.length;
   const r2=x=>rHalfEven(x,2);
   const volma=[]; let s=0;
@@ -1149,6 +1176,23 @@ function rdTrx(D){
       max_gap_up: 0, max_gap_dn: 0,
       obv_end: t.obv[t.obv.length-1]||0, adl_end: t.adl[t.adl.length-1]||0, days: n
     };
+  }
+  if(!t.topvol){
+    const items = [];
+    for(let i=0; i<n; i++){
+      if(v[i] != null && c[i] != null){
+        items.push({
+          date: D.dates && D.dates[i] ? D.dates[i] : '',
+          vol: v[i] || 0,
+          close: c[i],
+          ret: D.ret && D.ret[i] != null ? D.ret[i] : 0,
+          turnover: (c[i] * (v[i] || 0)),
+          rng: t.rng && t.rng[i] != null ? t.rng[i] : 0
+        });
+      }
+    }
+    items.sort((a,b) => b.vol - a.vol);
+    t.topvol = items.slice(0, 10);
   }
   return t;
 }
