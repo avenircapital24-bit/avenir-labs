@@ -43,6 +43,7 @@
                 <!-- Sticky Category Navigation -->
                 <WatchlistSectionNav 
                     :mode="currentMode"
+                    :sections="currentSectionsData"
                     v-model:active-section="activeSection"
                 />
 

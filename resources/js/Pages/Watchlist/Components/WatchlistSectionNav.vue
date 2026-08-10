@@ -11,35 +11,28 @@
             Semua Screener
         </button>
         
-        <template v-if="mode === 'trading'">
-            <button 
-                v-for="cat in tradingCategories" 
-                :key="cat.id" 
-                :class="{ on: activeSection === cat.id }"
-                @click="$emit('update:activeSection', cat.id)"
-            >
-                {{ cat.name }}
-            </button>
-        </template>
-
-        <template v-else>
-            <button 
-                v-for="cat in investingCategories" 
-                :key="cat.id" 
-                :class="{ on: activeSection === cat.id }"
-                @click="$emit('update:activeSection', cat.id)"
-            >
-                {{ cat.name }}
-            </button>
-        </template>
+        <button 
+            v-for="cat in currentCategories" 
+            :key="cat.id" 
+            :class="{ on: activeSection === cat.id }"
+            @click="$emit('update:activeSection', cat.id)"
+        >
+            {{ cat.name }}
+        </button>
     </div>
 </template>
 
 <script setup>
-defineProps({
+import { computed } from 'vue';
+
+const props = defineProps({
     mode: {
         type: String,
         default: 'trading',
+    },
+    sections: {
+        type: Array,
+        default: () => [],
     },
     activeSection: {
         type: String,
@@ -49,12 +42,11 @@ defineProps({
 
 defineEmits(['update:activeSection']);
 
-// Category Navigation Items 1:1 dari HTML Avenir-Watchlist-4.html
 const tradingCategories = [
-    { id: 'flow', name: 'Aliran Dana' },
-    { id: 'breakout', name: 'Penembusan Resisten & Momentum' },
-    { id: 'setup', name: 'Retracement & Konsolidasi' },
-    { id: 'caution', name: 'Perlu Kehati-hatian' },
+    { id: 'hit', name: 'Peluang Kenaikan Tertinggi' },
+    { id: 'buy', name: 'Layak Ditelusuri' },
+    { id: 'wait', name: 'Pantau Dulu' },
+    { id: 'avoid', name: 'Sebaiknya Dihindari' },
 ];
 
 const investingCategories = [
@@ -62,6 +54,16 @@ const investingCategories = [
     { id: 'value', name: 'Nilai & Kualitas' },
     { id: 'fwarn', name: 'Perlu Kehati-hatian' },
 ];
+
+const currentCategories = computed(() => {
+    if (props.sections && props.sections.length > 0) {
+        return props.sections.map(s => ({
+            id: s.id,
+            name: s.name,
+        }));
+    }
+    return props.mode === 'investing' ? investingCategories : tradingCategories;
+});
 </script>
 
 <style scoped>
