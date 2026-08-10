@@ -1,0 +1,1 @@
+import{I as e,N as t,V as n,x as r}from"./app-BtrOiWXY.js";import{n as i}from"./useOwnershipLogic-CUFD8299.js";var a={class:`panelBody`,id:`shadowBody`},o={__name:`ShadowPane`,setup(o){return t(()=>{window.renderShadow&&window.renderShadow()}),n(i,e=>{e===`shadowPane`&&window.renderShadow&&setTimeout(()=>window.renderShadow(),50)}),(t,n)=>(e(),r(`div`,a))}};export{o as default};

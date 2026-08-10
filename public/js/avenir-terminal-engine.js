@@ -1136,6 +1136,30 @@ function rdDeriv(D){
       D.hist_counts = [0, 0];
     }
   }
+  if(!D.monthly){
+    const mo = {};
+    if (D.dates && D.close && D.dates.length > 0) {
+      const monthFirst = {};
+      const monthLast = {};
+      for (let i = 0; i < D.dates.length; i++) {
+        if (D.close[i] == null) continue;
+        const ym = D.dates[i].slice(0, 7);
+        if (monthFirst[ym] === undefined) monthFirst[ym] = D.close[i];
+        monthLast[ym] = D.close[i];
+      }
+      Object.keys(monthFirst).forEach(ym => {
+        const firstP = monthFirst[ym];
+        const lastP = monthLast[ym];
+        if (firstP && lastP) {
+          mo[ym] = rHalfEven(((lastP / firstP) - 1) * 100, 2);
+        }
+      });
+    }
+    D.monthly = mo;
+  }
+  if(!D.episodes){
+    D.episodes = [];
+  }
   return D;
 }
 

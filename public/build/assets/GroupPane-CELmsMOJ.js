@@ -1,0 +1,1 @@
+import{I as e,N as t,V as n,x as r}from"./app-BtrOiWXY.js";import{n as i}from"./useOwnershipLogic-CUFD8299.js";var a={class:`panelBody`,id:`groupBody`},o={__name:`GroupPane`,setup(o){return t(()=>{window.renderGroup&&window.renderGroup()}),n(i,e=>{e===`groupPane`&&window.renderGroup&&setTimeout(()=>window.renderGroup(),50)}),(t,n)=>(e(),r(`div`,a))}};export{o as default};
