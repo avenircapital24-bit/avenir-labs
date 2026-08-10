@@ -223,12 +223,20 @@ class BuildTerminalDataCommand extends Command
                 $cVal = (float)$p->close;
                 if ($cVal <= 0) continue;
 
+                $oVal = (float)$p->open;
+                $hVal = (float)$p->high;
+                $lVal = (float)$p->low;
+
+                $finalOpen = $oVal > 0 ? $oVal : $cVal;
+                $finalHigh = $hVal > 0 ? max($hVal, $cVal, $finalOpen) : max($cVal, $finalOpen);
+                $finalLow = $lVal > 0 ? min($lVal, $cVal, $finalOpen) : min($cVal, $finalOpen);
+
                 $dates[] = $dStr;
                 $allDates[$dStr] = true;
                 $close[] = $cVal;
-                $open[] = $p->open ? (float)$p->open : $cVal;
-                $high[] = $p->high ? (float)$p->high : $cVal;
-                $low[] = $p->low ? (float)$p->low : $cVal;
+                $open[] = $finalOpen;
+                $high[] = $finalHigh;
+                $low[] = $finalLow;
                 $vol[] = $p->volume ? (float)$p->volume : 0;
             }
 
