@@ -39,14 +39,20 @@ function initTerminalApp() {
     if (!document.getElementById('emSel')) return;
 
     if (!window.__terminalInitialized) {
-        // First load: inject engine script once.
-        // bootTerminal() at end of engine handles all init (emiten select, go(), render).
-        // Do NOT attach tab listeners here — engine's go() already handles them at L982.
         window.__terminalInitialized = true;
-        const termScript = document.createElement('script');
-        termScript.src = '/js/avenir-terminal-engine.js?v=20260809_4';
-        termScript.id = 'avenir-terminal-engine-script';
-        document.body.appendChild(termScript);
+        const loadEngineScript = () => {
+            const termScript = document.createElement('script');
+            termScript.src = '/js/avenir-terminal-engine.js?v=20260809_5';
+            termScript.id = 'avenir-terminal-engine-script';
+            document.body.appendChild(termScript);
+        };
+
+        const dataScript = document.createElement('script');
+        dataScript.src = '/js/avenir-terminal-data.js?v=' + Date.now();
+        dataScript.id = 'avenir-terminal-data-script';
+        dataScript.onload = loadEngineScript;
+        dataScript.onerror = loadEngineScript;
+        document.body.appendChild(dataScript);
     } else {
         // SPA remount: engine script already in memory (cannot be reloaded).
         // Use window.__terminalAPI exposed at bottom of engine script.

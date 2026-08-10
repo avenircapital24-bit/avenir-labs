@@ -31,13 +31,7 @@ class BuildTerminalDataCommand extends Command
     {
         $this->info('Memulai generasi dataset Avenir Terminal dari Database...');
 
-        $enginePath = public_path('js/avenir-terminal-engine.js');
-        if (!file_exists($enginePath)) {
-            $this->error('File avenir-terminal-engine.js tidak ditemukan di public/js/');
-            return 1;
-        }
-
-        $engineContent = file_get_contents($enginePath);
+        $dataPath = public_path('js/avenir-terminal-data.js');
 
         // 1. Ambil data master saham (universe)
         $masterStocks = MasterStock::whereNotNull('code')
@@ -164,51 +158,29 @@ class BuildTerminalDataCommand extends Command
             ];
         }
 
-        // 3. Update dataset QREAL di avenir-terminal-engine.js
-        $qrealJson = json_encode($qrealData, JSON_UNESCAPED_SLASHES);
-        
-        // Match start of QREAL
-        $startPos = strpos($engineContent, 'const QREAL=');
-        if ($startPos === false) {
-            $startPos = strpos($engineContent, 'const QREAL =');
-        }
-
-        if ($startPos !== false) {
-            $endPos = strpos($engineContent, ';', $startPos);
-            if ($endPos !== false) {
-                $oldQreal = substr($engineContent, $startPos, $endPos - $startPos + 1);
-                $newQreal = "const QREAL={$qrealJson};";
-                $engineContent = str_replace($oldQreal, $newQreal, $engineContent);
-            }
-        }
-
-        // 4. Update data harga harian (_dates) dari stock_prices
+        // 3. Query tanggal EOD terbaru dari stock_prices
         $dates = StockPrice::select('date')
             ->groupBy('date')
             ->orderBy('date', 'asc')
             ->pluck('date')
+            ->map(function ($d) {
+                return substr((string)$d, 0, 10);
+            })
             ->toArray();
 
-        if (count($dates) > 0) {
-            $maxDate = end($dates);
-            $this->info("Tanggal EOD terbaru di stock_prices: {$maxDate} (Total tanggal: " . count($dates) . ")");
+        $maxDate = end($dates) ?: '2026-08-10';
+        $this->info("Tanggal EOD terbaru di stock_prices: {$maxDate} (Total tanggal: " . count($dates) . ")");
 
-            // Update array _dates di _RD
-            $datesJson = json_encode($dates, JSON_UNESCAPED_SLASHES);
-            $rdPos = strpos($engineContent, '"_dates":[');
-            if ($rdPos !== false) {
-                $rdEndPos = strpos($engineContent, ']', $rdPos);
-                if ($rdEndPos !== false) {
-                    $oldDates = substr($engineContent, $rdPos, $rdEndPos - $rdPos + 1);
-                    $newDates = '"_dates":' . $datesJson;
-                    $engineContent = str_replace($oldDates, $newDates, $engineContent);
-                }
-            }
-        }
+        $payload = [
+            'QREAL' => $qrealData,
+            'DATES' => $dates,
+            'updated_at' => date('Y-m-d H:i:s'),
+        ];
 
-        // Simpan pembaruan ke file JS
-        file_put_contents($enginePath, $engineContent);
-        $this->info('Berhasil menyinkronkan data emiten_financials & stock_prices ke public/js/avenir-terminal-engine.js!');
+        $jsContent = "window.__TERMINAL_DB = " . json_encode($payload, JSON_UNESCAPED_SLASHES) . ";\n";
+        file_put_contents($dataPath, $jsContent);
+
+        $this->info('Berhasil menyinkronkan data emiten_financials & stock_prices ke public/js/avenir-terminal-data.js!');
 
         return 0;
     }
