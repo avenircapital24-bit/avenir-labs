@@ -75,6 +75,9 @@ class SyncSectorsFinancials extends Command
         $this->newLine();
         $this->info("✓ Financial sync process finished. Success: {$successCount}, Failed/No Data: {$failedCount}");
 
+        $this->info("Menyinkronkan data terbaru ke Avenir Terminal...");
+        \Illuminate\Support\Facades\Artisan::call('terminal:build-data');
+
         return Command::SUCCESS;
     }
 }

@@ -159,6 +159,10 @@ class ImportStoredEodFilesCommand extends Command
         }
 
         $this->info("Import Selesai. Total tanggal berhasil di-import: " . count($importedDates));
+        
+        $this->info("Menyinkronkan data terbaru ke Avenir Terminal...");
+        \Illuminate\Support\Facades\Artisan::call('terminal:build-data');
+
         return self::SUCCESS;
     }
 }
