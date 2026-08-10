@@ -8,12 +8,43 @@ onMounted(() => {
     if (!document.getElementById('avenir-terminal-css')) {
         const cssLink = document.createElement('link');
         cssLink.rel = 'stylesheet';
-        cssLink.href = '/css/avenir-terminal.css?v=20260809_4';
+        cssLink.href = '/css/avenir-terminal.css?v=20260810_1';
         cssLink.id = 'avenir-terminal-css';
         document.head.appendChild(cssLink);
     }
+    if (!document.getElementById('select2-css')) {
+        const s2Css = document.createElement('link');
+        s2Css.rel = 'stylesheet';
+        s2Css.href = 'https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css';
+        s2Css.id = 'select2-css';
+        document.head.appendChild(s2Css);
+    }
 
-    // 2. Ensure Chart.js is loaded, then initialize terminal
+    // 2. Load jQuery, Select2 JS, Chart.js, then initialize terminal
+    const loadJQuery = () => {
+        if (!window.jQuery) {
+            const jq = document.createElement('script');
+            jq.src = 'https://code.jquery.com/jquery-3.7.1.min.js';
+            jq.id = 'jquery-script';
+            jq.onload = loadSelect2;
+            document.head.appendChild(jq);
+        } else {
+            loadSelect2();
+        }
+    };
+
+    const loadSelect2 = () => {
+        if (!window.jQuery || !window.jQuery.fn || !window.jQuery.fn.select2) {
+            const s2Js = document.createElement('script');
+            s2Js.src = 'https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js';
+            s2Js.id = 'select2-js';
+            s2Js.onload = loadChartJs;
+            document.head.appendChild(s2Js);
+        } else {
+            loadChartJs();
+        }
+    };
+
     const loadChartJs = () => {
         if (!window.Chart) {
             const chartScript = document.createElement('script');
@@ -26,7 +57,7 @@ onMounted(() => {
         }
     };
 
-    loadChartJs();
+    loadJQuery();
 });
 
 onUnmounted(() => {
@@ -58,6 +89,22 @@ function initTerminalApp() {
         // Use window.__terminalAPI exposed at bottom of engine script.
         requestAnimationFrame(() => {
             const api = window.__terminalAPI;
+            const sel = document.getElementById('emSel');
+            if (api && api.EMLIST && sel) {
+                sel.innerHTML = api.EMLIST.map(e => `<option value="${e.c}">${e.c} · ${e.n}</option>`).join('');
+                if (window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
+                    const $sel = window.jQuery(sel);
+                    if (!$sel.data('select2')) {
+                        $sel.select2({
+                            width: '280px',
+                            dropdownCssClass: 'terminal-select2-dropdown',
+                            placeholder: 'Cari ticker / nama emiten...'
+                        }).off('change.select2').on('change.select2', ev => {
+                            if (typeof api.setEmiten === 'function') api.setEmiten(ev.target.value);
+                        });
+                    }
+                }
+            }
             if (api && typeof api.setEmiten === 'function') {
                 const par = new URLSearchParams(location.search).get('s');
                 const code = par ? par.toUpperCase() : null;
