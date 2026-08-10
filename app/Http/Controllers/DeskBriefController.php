@@ -553,11 +553,6 @@ class DeskBriefController extends Controller
      */
     private function getTopMovers(string $date): array
     {
-        $snap = MarketSnapshot::where('symbol_or_metric', 'TOP_MOVERS')
-            ->whereDate('date', '<=', $date)
-            ->orderBy('date', 'desc')
-            ->first();
-            
         $movers = [
             'gainers' => [],
             'losers' => [],
@@ -567,89 +562,122 @@ class DeskBriefController extends Controller
             'net_buy' => [],
             'net_sell' => [],
         ];
-        
-        if ($snap && is_array($snap->sparkline_json)) {
-            $movers = array_merge($movers, $snap->sparkline_json);
-        }
 
-        $cached = Cache::get('sectors_top_movers', []);
-        if (is_array($cached)) {
-            foreach (['gainers', 'losers', 'volumes', 'values', 'frequencies', 'net_buy', 'net_sell'] as $k) {
-                if (empty($movers[$k]) && !empty($cached[$k])) {
-                    $movers[$k] = $cached[$k];
-                }
+        $latestPriceDate = \App\Models\StockPrice::whereDate('date', '<=', $date)->max('date');
+
+        // 1. Cek snapshot jika tanggal snapshot cocok persis dengan $latestPriceDate dan punya gainers
+        if ($latestPriceDate) {
+            $snap = MarketSnapshot::where('symbol_or_metric', 'TOP_MOVERS')
+                ->whereDate('date', $latestPriceDate)
+                ->first();
+
+            if ($snap && is_array($snap->sparkline_json) && !empty($snap->sparkline_json['gainers'])) {
+                $movers = array_merge($movers, $snap->sparkline_json);
             }
         }
 
-        // Fallback directly to DB stock_prices if values or volumes are empty
-        $latestPriceDate = \App\Models\StockPrice::whereDate('date', '<=', $date)->max('date');
-        if ($latestPriceDate) {
+        // 2. Jika snapshot belum ada atau tidak lengkap, kalkulasi dinamis langsung dari stock_prices
+        if ($latestPriceDate && (empty($movers['gainers']) || empty($movers['losers']))) {
+            $prices = \App\Models\StockPrice::whereDate('date', $latestPriceDate)->get();
+
+            // Gainers & Losers
+            $validPrices = $prices->filter(fn($sp) => $sp->last_price > 0 && $sp->close > 0)->map(function ($sp) {
+                $sp->price_pct = round((($sp->close - $sp->last_price) / $sp->last_price) * 100, 2);
+                $sp->change_abs = (float)($sp->close - $sp->last_price);
+                return $sp;
+            });
+
+            if (empty($movers['gainers'])) {
+                $movers['gainers'] = $validPrices->where('price_pct', '>', 0)
+                    ->sortByDesc('price_pct')
+                    ->take(20)
+                    ->map(fn($sp) => [
+                        'symbol' => $sp->kode,
+                        'last_close' => (float)$sp->close,
+                        'change_abs' => $sp->change_abs,
+                        'price_pct' => $sp->price_pct,
+                        'volume' => (float)$sp->volume,
+                        'value' => (float)$sp->value,
+                    ])->values()->toArray();
+            }
+
+            if (empty($movers['losers'])) {
+                $movers['losers'] = $validPrices->where('price_pct', '<', 0)
+                    ->sortBy('price_pct')
+                    ->take(20)
+                    ->map(fn($sp) => [
+                        'symbol' => $sp->kode,
+                        'last_close' => (float)$sp->close,
+                        'change_abs' => $sp->change_abs,
+                        'price_pct' => $sp->price_pct,
+                        'volume' => (float)$sp->volume,
+                        'value' => (float)$sp->value,
+                    ])->values()->toArray();
+            }
+
             if (empty($movers['values'])) {
-                $movers['values'] = \App\Models\StockPrice::whereDate('date', $latestPriceDate)
-                    ->where('value', '>', 0)
-                    ->orderBy('value', 'desc')
-                    ->limit(10)
-                    ->get()
+                $movers['values'] = $prices->where('value', '>', 0)
+                    ->sortByDesc('value')
+                    ->take(20)
                     ->map(fn($sp) => [
                         'symbol' => $sp->kode,
                         'last_close' => (float)$sp->close,
                         'value' => (float)$sp->value,
                         'change_abs' => $sp->last_price ? (float)($sp->close - $sp->last_price) : 0,
                         'price_pct' => ($sp->last_price && $sp->last_price > 0) ? round((($sp->close - $sp->last_price) / $sp->last_price) * 100, 2) : 0,
-                    ])->toArray();
+                    ])->values()->toArray();
             }
 
             if (empty($movers['volumes'])) {
-                $movers['volumes'] = \App\Models\StockPrice::whereDate('date', $latestPriceDate)
-                    ->where('volume', '>', 0)
-                    ->orderBy('volume', 'desc')
-                    ->limit(10)
-                    ->get()
+                $movers['volumes'] = $prices->where('volume', '>', 0)
+                    ->sortByDesc('volume')
+                    ->take(20)
                     ->map(fn($sp) => [
                         'symbol' => $sp->kode,
                         'last_close' => (float)$sp->close,
                         'volume' => (float)$sp->volume,
                         'change_abs' => $sp->last_price ? (float)($sp->close - $sp->last_price) : 0,
                         'price_pct' => ($sp->last_price && $sp->last_price > 0) ? round((($sp->close - $sp->last_price) / $sp->last_price) * 100, 2) : 0,
-                    ])->toArray();
+                    ])->values()->toArray();
             }
 
-            // Fallback Net Buy / Net Sell dari stock_prices jika TOP_MOVERS tidak ada data
-            if (empty($movers['net_buy']) || empty($movers['net_sell'])) {
-                $netBuyData = \App\Models\StockPrice::whereDate('date', $latestPriceDate)
-                    ->whereNotNull('foreign_net')
-                    ->where('foreign_net', '>', 0)
-                    ->orderByRaw('(foreign_net * close) DESC')
-                    ->limit(20)
-                    ->get()
+            if (empty($movers['frequencies'])) {
+                $movers['frequencies'] = $prices->where('frequency', '>', 0)
+                    ->sortByDesc('frequency')
+                    ->take(20)
                     ->map(fn($sp) => [
-                        'symbol'      => $sp->kode,
-                        'last_close'  => (float)$sp->close,
-                        'foreign_net' => (float)($sp->foreign_net * $sp->close), // Konversi ke Rupiah Value
-                        'foreign_buy' => (float)($sp->foreign_buy ?? 0),
-                        'foreign_sell'=> (float)($sp->foreign_sell ?? 0),
-                        'price_pct'   => ($sp->last_price && $sp->last_price > 0) ? round((($sp->close - $sp->last_price) / $sp->last_price) * 100, 2) : 0,
-                        'change_abs'  => $sp->last_price ? (float)($sp->close - $sp->last_price) : 0,
-                    ])->toArray();
+                        'symbol' => $sp->kode,
+                        'last_close' => (float)$sp->close,
+                        'frequency' => (float)$sp->frequency,
+                        'change_abs' => $sp->last_price ? (float)($sp->close - $sp->last_price) : 0,
+                        'price_pct' => ($sp->last_price && $sp->last_price > 0) ? round((($sp->close - $sp->last_price) / $sp->last_price) * 100, 2) : 0,
+                    ])->values()->toArray();
+            }
 
-                $netSellData = \App\Models\StockPrice::whereDate('date', $latestPriceDate)
-                    ->whereNotNull('foreign_net')
-                    ->where('foreign_net', '<', 0)
-                    ->orderByRaw('(foreign_net * close) ASC')
-                    ->limit(20)
-                    ->get()
+            if (empty($movers['net_buy'])) {
+                $movers['net_buy'] = $prices->filter(fn($sp) => $sp->foreign_net > 0)
+                    ->sortByDesc(fn($sp) => $sp->foreign_net * $sp->close)
+                    ->take(20)
                     ->map(fn($sp) => [
-                        'symbol'      => $sp->kode,
-                        'last_close'  => (float)$sp->close,
-                        'foreign_net' => (float)($sp->foreign_net * $sp->close), // Konversi ke Rupiah Value
-                        'foreign_buy' => (float)($sp->foreign_buy ?? 0),
-                        'foreign_sell'=> (float)($sp->foreign_sell ?? 0),
-                        'price_pct'   => ($sp->last_price && $sp->last_price > 0) ? round((($sp->close - $sp->last_price) / $sp->last_price) * 100, 2) : 0,
-                        'change_abs'  => $sp->last_price ? (float)($sp->close - $sp->last_price) : 0,
-                    ])->toArray();
+                        'symbol' => $sp->kode,
+                        'last_close' => (float)$sp->close,
+                        'foreign_net' => (float)($sp->foreign_net * $sp->close),
+                        'price_pct' => ($sp->last_price && $sp->last_price > 0) ? round((($sp->close - $sp->last_price) / $sp->last_price) * 100, 2) : 0,
+                        'change_abs' => $sp->last_price ? (float)($sp->close - $sp->last_price) : 0,
+                    ])->values()->toArray();
+            }
 
-                if (!empty($netBuyData) && empty($movers['net_buy'])) $movers['net_buy'] = $netBuyData;
-                if (!empty($netSellData) && empty($movers['net_sell'])) $movers['net_sell'] = $netSellData;
+            if (empty($movers['net_sell'])) {
+                $movers['net_sell'] = $prices->filter(fn($sp) => $sp->foreign_net < 0)
+                    ->sortBy(fn($sp) => $sp->foreign_net * $sp->close)
+                    ->take(20)
+                    ->map(fn($sp) => [
+                        'symbol' => $sp->kode,
+                        'last_close' => (float)$sp->close,
+                        'foreign_net' => (float)($sp->foreign_net * $sp->close),
+                        'price_pct' => ($sp->last_price && $sp->last_price > 0) ? round((($sp->close - $sp->last_price) / $sp->last_price) * 100, 2) : 0,
+                        'change_abs' => $sp->last_price ? (float)($sp->close - $sp->last_price) : 0,
+                    ])->values()->toArray();
             }
         }
         
