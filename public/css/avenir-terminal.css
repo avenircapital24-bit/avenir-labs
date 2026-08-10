@@ -324,23 +324,40 @@ tbody tr:hover td{background:var(--panel-alt)}
   overflow-y: auto !important;
 }
 
-.terminal-select2-dropdown .select2-results__option {
+.terminal-select2-dropdown .select2-results__option,
+.select2-container--default .select2-results__option {
   color: #c9d1d9 !important;
+  background-color: #14171d !important;
   font-family: var(--mono, monospace) !important;
   font-size: 12px !important;
   padding: 8px 12px !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
+  transition: background-color 0.15s ease, color 0.15s ease !important;
 }
 
-.terminal-select2-dropdown .select2-results__option--highlighted[aria-selected] {
+/* Item yang sedang terpilih (selected) */
+.terminal-select2-dropdown .select2-results__option[aria-selected="true"],
+.select2-container--default .select2-results__option[aria-selected="true"],
+.select2-container--default .select2-results__option--selected {
+  background-color: rgba(217, 119, 6, 0.25) !important;
+  color: #fbbf24 !important;
+  font-weight: 700 !important;
+}
+
+/* Item saat di-hover (highlighted) */
+.terminal-select2-dropdown .select2-results__option--highlighted[aria-selected],
+.select2-container--default .select2-results__option--highlighted[aria-selected] {
   background-color: #d97706 !important;
   color: #ffffff !important;
+  font-weight: 600 !important;
 }
 
-.terminal-select2-dropdown .select2-results__option[aria-selected="true"] {
-  background-color: rgba(217, 119, 6, 0.25) !important;
-  color: #f39c12 !important;
-  font-weight: 600 !important;
+/* Item terpilih saat sedang di-hover */
+.terminal-select2-dropdown .select2-results__option--highlighted[aria-selected="true"],
+.select2-container--default .select2-results__option--highlighted[aria-selected="true"] {
+  background-color: #b45309 !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
 }
 .rsk-px{text-align:right}
 .rsk-pxv{font-family:var(--mono);font-size:26px;font-weight:600;color:var(--text)}
