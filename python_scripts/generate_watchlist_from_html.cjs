@@ -19,12 +19,16 @@ const scriptMatches = [...htmlContent.matchAll(/<script>([\s\S]*?)<\/script>/g)]
 let scriptCode = scriptMatches.map(m => m[1]).join('\n');
 
 // Replace top-level const/let declarations so Node VM exports them to global scope
-scriptCode = scriptCode.replace(/const _UNI\s*=/g, 'var _UNI=');
-scriptCode = scriptCode.replace(/const _TRACK\s*=/g, 'var _TRACK=');
-scriptCode = scriptCode.replace(/const SECTIONS\s*=/g, 'var SECTIONS=');
-scriptCode = scriptCode.replace(/const FUND_SECTIONS\s*=/g, 'var FUND_SECTIONS=');
-scriptCode = scriptCode.replace(/let ROWS = null, ACTIVE = 'all', HITS = \{\}, CONF = \{\}, NET = \{\}, ENTRY = \{\}, MODE = 'trading';/g, 'var ROWS = null, ACTIVE = "all", HITS = {}, CONF = {}, NET = {}, ENTRY = {}, MODE = "trading";');
-scriptCode = scriptCode.replace(/let FROWS = null, FACTIVE = 'all', FHITS = \{\}, FCONF = \{\}, FNET = \{\};/g, 'var FROWS = null, FACTIVE = "all", FHITS = {}, FCONF = {}, FNET = {};');
+scriptCode = scriptCode.replace(/(?:const|let|var)\s+_UNI\s*=/g, 'var _UNI=');
+scriptCode = scriptCode.replace(/(?:const|let|var)\s+_TRACK\s*=/g, 'var _TRACK=');
+scriptCode = scriptCode.replace(/(?:const|let|var)\s+_FIN\s*=/g, 'var _FIN=');
+scriptCode = scriptCode.replace(/(?:const|let|var)\s+_QR\s*=/g, 'var _QR=');
+scriptCode = scriptCode.replace(/(?:const|let|var)\s+SECTIONS\s*=/g, 'var SECTIONS=');
+scriptCode = scriptCode.replace(/(?:const|let|var)\s+FUND_SECTIONS\s*=/g, 'var FUND_SECTIONS=');
+scriptCode = scriptCode.replace(/(?:const|let|var)\s+FUND\s*=/g, 'var FUND=');
+scriptCode = scriptCode.replace(/(?:const|let|var)\s+FMETRIC\s*=/g, 'var FMETRIC=');
+scriptCode = scriptCode.replace(/let ROWS\s*=[^;]+;/g, 'var ROWS = null, ACTIVE = "all", HITS = {}, CONF = {}, NET = {}, ENTRY = {}, MODE = "trading";');
+scriptCode = scriptCode.replace(/let FROWS\s*=[^;]+;/g, 'var FROWS = null, FACTIVE = "all", FHITS = {}, FCONF = {}, FNET = {};');
 
 const mockElement = { innerHTML: '', addEventListener: () => {}, querySelectorAll: () => [], classList: { add: () => {}, remove: () => {} } };
 const mockWindow = {
@@ -71,12 +75,13 @@ try {
     const HITS = context.HITS || {};
     const FHITS = context.FHITS || {};
     const CONF = context.CONF || {};
+    const FNET = context.FNET || {};
     const ENTRY = context.ENTRY || {};
 
     const tradeDate = _UNI && _UNI.days ? _UNI.days[_UNI.days.length - 1] : '2026-08-07';
     const nextSession = '2026-08-10';
 
-    const formatSections = (secList, hitsMap) => {
+    const formatSections = (secList, hitsMap, confMap) => {
         return secList.map(S => {
             return {
                 id: S.id,
@@ -96,18 +101,18 @@ try {
                             const symbol = st.symbol || st.t;
                             return {
                                 symbol: symbol,
-                                name: st.n || symbol,
+                                name: st.n || st.name || symbol,
                                 close: st.c || st.price || 0,
                                 chg_1d: st.chg != null ? parseFloat(st.chg.toFixed(2)) : 0,
                                 dist_ma5: st.ma5p != null ? parseFloat(st.ma5p.toFixed(2)) : 0,
                                 dist_ma20: st.ma20p != null ? parseFloat(st.ma20p.toFixed(2)) : 0,
                                 vol_ratio_20: st.volr != null ? parseFloat(st.volr.toFixed(1)) : 1,
-                                value: st.val || 0,
-                                high_20d: st.hi || st.close || 0,
+                                value: st.val || (st.mcap ? st.mcap / 100 : 0),
+                                high_20d: st.hi || st.close || st.price || 0,
                                 dist_high_20d: st.dHi != null ? parseFloat(st.dHi.toFixed(2)) : 0,
                                 low_20d: st.lo || 0,
                                 dist_low_20d: st.dLo != null ? parseFloat(st.dLo.toFixed(2)) : 0,
-                                confirmations: CONF[symbol] || 3,
+                                confirmations: confMap[symbol] || 3,
                                 trade_date: ENTRY[symbol] ? ENTRY[symbol].date : tradeDate,
                             };
                         })
@@ -123,8 +128,8 @@ try {
         universe_size: _UNI && _UNI.e ? Object.keys(_UNI.e).length : 957,
         screened_count: context.ROWS ? context.ROWS.length : 215,
         advancing_count: context.ROWS ? context.ROWS.filter(r => r.chg > 0).length : 125,
-        sections: formatSections(SECTIONS, HITS),
-        fundamental_sections: formatSections(FUND_SECTIONS, FHITS),
+        sections: formatSections(SECTIONS, HITS, CONF),
+        fundamental_sections: formatSections(FUND_SECTIONS, FHITS, FNET),
     };
 
     fs.mkdirSync(path.dirname(outputPath), { recursive: true });
@@ -132,7 +137,8 @@ try {
     console.log('[WatchlistGenerator] Successfully generated watchlist_latest.json from Avenir-Watchlist-5.html!');
     console.log('[WatchlistGenerator] Total Trading Sections:', resultData.sections.length);
     console.log('[WatchlistGenerator] Total Fundamental Sections:', resultData.fundamental_sections.length);
-    console.log('[WatchlistGenerator] Sample Screener Stocks:', resultData.sections[0]?.screeners[0]?.stocks?.map(s => s.symbol));
+    console.log('[WatchlistGenerator] Sample Trading Screener Stocks:', resultData.sections[0]?.screeners[0]?.stocks?.map(s => s.symbol));
+    console.log('[WatchlistGenerator] Sample Fundamental Screener Stocks:', resultData.fundamental_sections[0]?.screeners[0]?.stocks?.map(s => s.symbol));
     process.exit(0);
 } catch (err) {
     console.error('[WatchlistGenerator] Error generating JSON:', err);
