@@ -300,13 +300,20 @@ def parse_html_full_sections():
     }
 
 def main():
-    print("[WatchlistEngine] Starting calculation of 29 screeners from dataset...")
-    output_data = parse_html_full_sections()
-    if output_data:
-        os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
-        with open(OUTPUT_PATH, 'w', encoding='utf-8') as f:
-            json.dump(output_data, f, indent=2, ensure_ascii=False)
-        print(f"[WatchlistEngine] Successfully generated {OUTPUT_PATH}")
+    print("[WatchlistEngine] Running node script generate_watchlist_from_html.cjs to calculate 29 screeners...")
+    cjs_script = os.path.join(BASE_DIR, 'python_scripts', 'generate_watchlist_from_html.cjs')
+    ret = os.system(f"node '{cjs_script}'")
+    if ret == 0 and os.path.exists(OUTPUT_PATH):
+        print(f"[WatchlistEngine] Successfully calculated and updated {OUTPUT_PATH}")
+    else:
+        print("[WatchlistEngine] Warning: node script execution failed, falling back to Python fallback...")
+        output_data = parse_html_full_sections()
+        if output_data:
+            os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
+            with open(OUTPUT_PATH, 'w', encoding='utf-8') as f:
+                json.dump(output_data, f, indent=2, ensure_ascii=False)
+            print(f"[WatchlistEngine] Successfully generated {OUTPUT_PATH} via fallback")
 
 if __name__ == "__main__":
     main()
+
