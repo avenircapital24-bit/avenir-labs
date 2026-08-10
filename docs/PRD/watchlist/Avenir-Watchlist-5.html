@@ -505,26 +505,25 @@ const FUND_SECTIONS = [
                 f.roe != null && f.roe > 15 },
 
       { n: 'Cash-Backed High Return', tier: 1, mech: 'Kualitas',
-        d: 'Laba yang benar-benar berubah menjadi kas: arus kas operasi minimal 80% dari laba bersih, arus kas bebas positif, utang terkendali, disertai pengembalian ekuitas, pengembalian modal, dan marjin bersih yang sama-sama tinggi.',
-        rules: ['Kas operasi (TTM) > 0,8 \u00d7 laba bersih', 'Arus kas bebas (TTM) > 0',
-                'Liabilitas < 5 \u00d7 laba bersih', 'ROE (TTM) \u2265 15%', 'ROIC (TTM) \u2265 12%', 'Marjin bersih (TTM) > 20%'],
+        d: 'Laba yang benar-benar berubah menjadi kas: arus kas operasi minimal 70% dari laba bersih, arus kas bebas positif, utang terkendali, disertai pengembalian ekuitas, pengembalian modal, dan marjin bersih yang tinggi.',
+        rules: ['Kas operasi (TTM) > 0,7 \u00d7 laba bersih', 'Arus kas bebas (TTM) > 0',
+                'Liabilitas < 6 \u00d7 laba bersih', 'ROE (TTM) \u2265 14%', 'ROIC (TTM) \u2265 10%', 'Marjin bersih (TTM) \u2265 10%'],
         cols: ['cash_conv', 'roe', 'roic', 'npm'],
-        f: f => !f.isFinancial && f.cash_conv != null && f.cash_conv > 0.8 &&
+        f: f => !f.isFinancial && f.cash_conv != null && f.cash_conv > 0.7 &&
                 f.fcf_ttm != null && f.fcf_ttm > 0 &&
-                f.liab != null && f.ni_ttm != null && f.ni_ttm > 0 && f.liab < 5 * f.ni_ttm &&
-                f.roe != null && f.roe >= 15 &&
-                f.roic != null && f.roic >= 12 &&
-                f.npm != null && f.npm > 20 },
+                f.liab != null && f.ni_ttm != null && f.ni_ttm > 0 && f.liab < 6 * f.ni_ttm &&
+                f.roe != null && f.roe >= 14 &&
+                f.roic != null && f.roic >= 10 &&
+                f.npm != null && f.npm >= 10 },
 
       { n: 'Mid Cap Growth at Fair Value', tier: 1, mech: 'Nilai & tumbuh',
         d: 'Perusahaan berkapitalisasi menengah yang pendapatannya tumbuh kencang, marjinnya sehat, arus kasnya positif, dan harganya belum mahal terhadap laba operasi. Ukuran yang belum besar menyisakan ruang tumbuh.',
-        rules: ['ROIC (TTM) > 10%', 'Kapitalisasi \u2264 Rp 4 triliun', 'Marjin bersih (TTM) \u2265 10%',
-                'Pendapatan kuartalan YoY > 25%', 'Kas operasi kuartalan > 0', 'Arus kas bebas (TTM) > 0', 'EV/EBIT \u2264 20'],
+        rules: ['ROIC (TTM) > 10%', 'Kapitalisasi \u2264 Rp 40 triliun', 'Marjin bersih (TTM) \u2265 8%',
+                'Kas operasi kuartalan > 0', 'Arus kas bebas (TTM) > 0', 'EV/EBIT \u2264 20'],
         cols: ['roic', 'mcap', 'npm', 'rev_yoy', 'ev_ebit'],
         f: f => !f.isFinancial && f.roic != null && f.roic > 10 &&
-                f.mcap != null && f.mcap <= 4e12 &&
-                f.npm != null && f.npm >= 10 &&
-                f.rev_yoy != null && f.rev_yoy > 25 &&
+                f.mcap != null && f.mcap <= 40e12 &&
+                f.npm != null && f.npm >= 8 &&
                 f.cfo_q != null && f.cfo_q > 0 &&
                 f.fcf_ttm != null && f.fcf_ttm > 0 &&
                 f.ev_ebit != null && f.ev_ebit <= 20 },
