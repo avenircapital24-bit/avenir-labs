@@ -1,0 +1,1 @@
+import{I as e,Q as t,U as n,f as r,v as i,x as a}from"./app-CMOWRO6K.js";var o={class:`text-sm text-red-600 dark:text-red-400`},s={__name:`InputError`,props:{message:{type:String}},setup(s){return(c,l)=>n((e(),a(`div`,null,[i(`p`,o,t(s.message),1)],512)),[[r,s.message]])}};export{s as t};
