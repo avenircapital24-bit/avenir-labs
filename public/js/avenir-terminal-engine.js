@@ -2005,12 +2005,15 @@ function heroFor(code){
 
 function setEmiten(code){
   if(!EMLIST.some(e=>e.c===code)) return;
+  if(active===code) return;
   active=code;
   const sel=document.getElementById('emSel'); 
   if(sel) {
-    sel.value=code;
+    if(sel.value!==code) sel.value=code;
     if(typeof window!=='undefined' && window.jQuery && window.jQuery.fn && window.jQuery.fn.select2 && window.jQuery(sel).data('select2')){
-      window.jQuery(sel).val(code).trigger('change.select2');
+      if(window.jQuery(sel).val()!==code){
+        window.jQuery(sel).val(code).trigger('change.select2');
+      }
     }
   }
   RSK.active=null; TRX.active=null;
@@ -7311,10 +7314,16 @@ function fundRatio(dates, kind) {          // pe / pb dari harga harian
           width: '280px',
           dropdownCssClass: 'terminal-select2-dropdown',
           placeholder: 'Cari ticker / nama emiten...'
-        }).off('change.select2').on('change.select2', ev => setEmiten(ev.target.value));
+        }).on('change', function(){
+          if(this.value && this.value !== active) {
+            setEmiten(this.value);
+          }
+        });
       }
     } else {
-      sel.addEventListener('change',ev=>setEmiten(ev.target.value));
+      sel.addEventListener('change', function(ev){
+        if(ev.target.value && ev.target.value !== active) setEmiten(ev.target.value);
+      });
     }
   }
   const par=new URLSearchParams(location.search).get('s');

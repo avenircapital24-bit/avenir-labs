@@ -73,7 +73,7 @@ function initTerminalApp() {
         window.__terminalInitialized = true;
         const loadEngineScript = () => {
             const termScript = document.createElement('script');
-            termScript.src = '/js/avenir-terminal-engine.js?v=20260809_5';
+            termScript.src = '/js/avenir-terminal-engine.js?v=20260810_2';
             termScript.id = 'avenir-terminal-engine-script';
             document.body.appendChild(termScript);
         };
@@ -99,8 +99,10 @@ function initTerminalApp() {
                             width: '280px',
                             dropdownCssClass: 'terminal-select2-dropdown',
                             placeholder: 'Cari ticker / nama emiten...'
-                        }).off('change.select2').on('change.select2', ev => {
-                            if (typeof api.setEmiten === 'function') api.setEmiten(ev.target.value);
+                        }).on('change', function() {
+                            if (typeof api.setEmiten === 'function' && this.value && api.getActive && api.getActive() !== this.value) {
+                                api.setEmiten(this.value);
+                            }
                         });
                     }
                 }
