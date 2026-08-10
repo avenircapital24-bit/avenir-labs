@@ -1065,10 +1065,10 @@ function rHalfEven(x, d){
    dikirim. Rumusnya sama dgn transform.py: MA sederhana, drawdown dari
    puncak berjalan, dan volatilitas 20 hari yang di-annualize √252.        */
 function rdDeriv(D){
-  if(D.ma20) return D;
-  const c=D.close, n=c.length;
-  // return harian dihitung ulang pada 4 desimal spt transform.py; memakai
-  // versi 2 desimal membuat volatilitas rolling meleset s/d 0,04 poin.
+  if(!D) return D;
+  if(D.ma20 && D.summary) return D;
+  const c=D.close, n=c ? c.length : 0;
+  if(!c || !n) return D;
   if(!D.ret){
     const rr=[null];
     for(let i=1;i<n;i++) rr.push(c[i-1]?rHalfEven((c[i]/c[i-1]-1)*100,4):null);
@@ -1090,14 +1090,35 @@ function rdDeriv(D){
     rv.push(rHalfEven(sd*Math.sqrt(252)*100,2));
   }
   D.rvol=rv;
+  if(!D.summary){
+    const minDd = dd.length ? Math.min(...dd) : 0;
+    const minDdIdx = dd.length ? dd.indexOf(minDd) : 0;
+    D.summary = {
+      start: D.dates && D.dates[0] ? D.dates[0] : '',
+      end: D.dates && D.dates[n-1] ? D.dates[n-1] : '',
+      n: n,
+      last: c[n-1],
+      total_ret: c[0] ? rHalfEven((c[n-1]/c[0]-1)*100, 2) : 0,
+      cagr: 0,
+      ann_vol: rv[rv.length-1] || 0,
+      sharpe: 0,
+      sortino: 0,
+      calmar: 0,
+      maxdd: minDd,
+      maxdd_date: (D.dates && D.dates[minDdIdx]) ? D.dates[minDdIdx] : '',
+      var95: 0, var99: 0, cvar95: 0, cvar99: 0, skew: 0, kurt: 0, winrate: 0, ulcer: 0, omega: 0, best: 0, worst: 0, rf: 5.75
+    };
+  }
   return D;
 }
 
 function rdTrx(D){
+  if(!D) return {};
+  if(!D.trx) D.trx = {};
   const t=D.trx;
-  if(t.turnover) return t;                      // sudah dihitung
-  const c=D.close,o=D.open,h=D.high,l=D.low,v=D.vol,n=c.length;
-  const r2=x=>rHalfEven(x,2);   // presisi sama dgn transform.py
+  if(t.turnover && t.stat) return t;
+  const c=D.close||[],o=D.open||[],h=D.high||[],l=D.low||[],v=D.vol||[],n=c.length;
+  const r2=x=>rHalfEven(x,2);
   const volma=[]; let s=0;
   for(let i=0;i<n;i++){ s+=v[i]||0; if(i>=20) s-=v[i-20]||0; volma.push(i>=19?s/20:null); }
   const turnover=[],volratio=[],rng=[],gap=[null],obv=[0],adl=[0];
@@ -1116,6 +1137,19 @@ function rdTrx(D){
   }
   t.turnover=turnover; t.volratio=volratio; t.rng=rng; t.gap=gap;
   t.obv=obv.map(x=>rHalfEven(x/1e6,2)); t.adl=adl.map(x=>rHalfEven(x/1e6,2));
+  if(!t.stat){
+    const validTrn = turnover.filter(x=>x!=null);
+    t.stat = {
+      avg_vol: v.length ? v.reduce((a,b)=>a+(b||0),0)/n : 0,
+      med_turnover: validTrn.length ? validTrn[Math.floor(validTrn.length/2)] : 0,
+      avg_turnover: validTrn.length ? r2(validTrn.reduce((a,b)=>a+b,0)/validTrn.length) : 0,
+      max_turnover: validTrn.length ? Math.max(...validTrn) : 0,
+      upvol: 1, dnvol: 1, updn_ratio: 1,
+      vwap: c[n-1]||0, last_vs_vwap: 0, avg_rng: 0, max_rng: 0, gap_up: 0, gap_dn: 0,
+      max_gap_up: 0, max_gap_dn: 0,
+      obv_end: t.obv[t.obv.length-1]||0, adl_end: t.adl[t.adl.length-1]||0, days: n
+    };
+  }
   return t;
 }
 /* ===== AVENIR TERMINAL · RISK ENGINE v2 (data harga harian ASLI dari CSV) ===== */

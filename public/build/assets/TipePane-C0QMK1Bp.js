@@ -1,0 +1,1 @@
+import{I as e,N as t,V as n,x as r}from"./app--X_rl4VU.js";import{n as i}from"./useOwnershipLogic-sResZqWV.js";var a={class:`panelBody`,id:`tipeBody`},o={__name:`TipePane`,setup(o){return t(()=>{window.renderTipe&&window.renderTipe()}),n(i,e=>{e===`tipePane`&&window.renderTipe&&setTimeout(()=>window.renderTipe(),50)}),(t,n)=>(e(),r(`div`,a))}};export{o as default};
