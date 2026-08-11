@@ -632,8 +632,8 @@ function initTerminalApp() {
   </div>
 </div></div>
   </div>
-        <WatchlistFootnote note="Terminal ini menyajikan analisis fundamental &amp; teknikal emiten berdasarkan data penutupan terakhir dan disusun untuk mempermudah riset, bukan sebagai rekomendasi beli atau jual. Kinerja masa lalu tidak menjamin hasil di masa mendatang. Keputusan investasi sepenuhnya berada pada masing-masing pemodal." />
-      </div>
-    </div>
-  </AppLayout>
+</div>
+<WatchlistFootnote max-width="1360px" note="Terminal ini menyajikan analisis fundamental &amp; teknikal emiten berdasarkan data penutupan terakhir dan disusun untuk mempermudah riset, bukan sebagai rekomendasi beli atau jual. Kinerja masa lalu tidak menjamin hasil di masa mendatang. Keputusan investasi sepenuhnya berada pada masing-masing pemodal." />
+</div>
+</AppLayout>
 </template>

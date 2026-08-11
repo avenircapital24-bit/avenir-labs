@@ -52,6 +52,7 @@ const currentYear = new Date().getFullYear();
     gap: 24px;
     flex-wrap: wrap;
     margin: 0 auto;
+    padding: 0 20px;
 }
 .foot .fl {
     max-width: 820px;
