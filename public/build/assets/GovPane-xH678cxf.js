@@ -1,1 +1,0 @@
-import{I as e,N as t,V as n,x as r}from"./app-BtrOiWXY.js";import{n as i}from"./useOwnershipLogic-CUFD8299.js";var a={class:`panelBody`,id:`govBody`},o={__name:`GovPane`,setup(o){return t(()=>{window.renderGov&&window.renderGov()}),n(i,e=>{e===`govPane`&&window.renderGov&&setTimeout(()=>window.renderGov(),50)}),(t,n)=>(e(),r(`div`,a))}};export{o as default};
