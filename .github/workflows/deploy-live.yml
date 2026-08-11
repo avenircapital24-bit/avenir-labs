@@ -51,18 +51,17 @@ jobs:
             php artisan optimize:clear
             php artisan view:clear
             php artisan queue:restart
-            php artisan market:fetch || true
-            php artisan sectors:sync || true
 
-            # 6. Rebuild dataset Avenir Terminal & Watchlist dari database
+            # Command berat di-comment agar CI/CD deployment cepat (< 1 menit). Dipindah ke Cronjob / Scheduler:
+            # php artisan market:fetch || true
+            # php artisan sectors:sync || true
+            # php artisan deskbrief:rebuild-foreign-flow || true
+
+            # Rebuild dataset Avenir Terminal & Watchlist dari database (Fast Path)
             php artisan terminal:build-data || true
             php artisan watchlist:calculate || true
 
-            # 7. Rebuild foreign flow dari CSV yang sudah ada di python_bridge
-            # (Mengisi TOP_MOVERS net_buy/net_sell, stock_prices.foreign_net, foreign_flow_daily)
-            php artisan deskbrief:rebuild-foreign-flow || true
-
-            # 7. Bersihkan cache python_bridge agar perbaikan script python klien langsung aktif
+            # Bersihkan cache python_bridge agar perbaikan script python klien langsung aktif
             php artisan python:clear-cache || true
 
             # 8. Pastikan symlink storage terbuat

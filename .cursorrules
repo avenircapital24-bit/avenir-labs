@@ -61,6 +61,7 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
 
 3. **Deploy CI/CD via GitHub Actions (`deploy-live.yml`)**:
    - Guna mencegah error `git ref lock` di VPS saat push cepat beruntun, gunakan perintah `git fetch origin live --prune || (git remote prune origin && git fetch origin live)` diikuti `git reset --hard origin/live`.
+   - **Prinsip CI/CD Fast Deployment (< 1 menit)**: DILARANG KERAS meletakkan command penarikan/rebuild data berat masif (seperti `deskbrief:rebuild-foreign-flow`, `sectors:sync`, `market:fetch`) di dalam script deployment CI/CD (`deploy-live.yml`). Command data berat WAJIB di-comment/dijalankan via Cronjob/Scheduler background VPS. Deployment CI/CD hanya bertugas pull code, composer, npm build, migration, clear cache, queue restart, dan fast-path dataset rebuild (`terminal:build-data`, `watchlist:calculate`).
 
 4. **Manajemen VPS & Penanganan Error Webuzo 50X (File Upload & Timeout)**:
    - **Koneksi SSH Server**: Akses root VPS menggunakan port `50008` (`ssh root@101.50.1.12 -p 50008`).
