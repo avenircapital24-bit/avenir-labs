@@ -54,7 +54,12 @@ jobs:
             php artisan market:fetch || true
             php artisan sectors:sync || true
 
-            # 6. Rebuild foreign flow dari CSV yang sudah ada di python_bridge
+            # 6. Import semua file EOD Excel fisik & rebuild dataset Avenir Terminal & Watchlist
+            php artisan eod:import-stored-files || true
+            php artisan terminal:build-data || true
+            php artisan watchlist:calculate || true
+
+            # 7. Rebuild foreign flow dari CSV yang sudah ada di python_bridge
             # (Mengisi TOP_MOVERS net_buy/net_sell, stock_prices.foreign_net, foreign_flow_daily)
             php artisan deskbrief:rebuild-foreign-flow || true
 

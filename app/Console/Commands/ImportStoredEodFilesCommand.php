@@ -19,12 +19,15 @@ class ImportStoredEodFilesCommand extends Command
         $directories = [
             storage_path('app/private/ringkasan_saham'),
             storage_path('app/private/eod-uploads'),
+            storage_path('app/ringkasan_saham'),
+            storage_path('app/eod-uploads'),
+            storage_path('app/public/eod-uploads'),
         ];
 
         $files = [];
         foreach ($directories as $dir) {
             if (File::exists($dir)) {
-                $files = array_merge($files, File::glob($dir . '/*.xlsx'));
+                $files = array_merge($files, File::glob($dir . '/*.xlsx'), File::glob($dir . '/*.xls'));
             }
         }
 
