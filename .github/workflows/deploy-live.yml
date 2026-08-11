@@ -54,8 +54,7 @@ jobs:
             php artisan market:fetch || true
             php artisan sectors:sync || true
 
-            # 6. Import semua file EOD Excel fisik & rebuild dataset Avenir Terminal & Watchlist
-            php artisan eod:import-stored-files || true
+            # 6. Rebuild dataset Avenir Terminal & Watchlist dari database
             php artisan terminal:build-data || true
             php artisan watchlist:calculate || true
 
