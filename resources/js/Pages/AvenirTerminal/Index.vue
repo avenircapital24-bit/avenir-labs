@@ -74,7 +74,7 @@ function initTerminalApp() {
         window.__terminalInitialized = true;
         const loadEngineScript = () => {
             const termScript = document.createElement('script');
-            termScript.src = '/js/avenir-terminal-engine.js?v=20260810_5';
+            termScript.src = '/js/avenir-terminal-engine.js?v=' + Date.now();
             termScript.id = 'avenir-terminal-engine-script';
             document.body.appendChild(termScript);
         };
@@ -133,19 +133,19 @@ function initTerminalApp() {
     <meta name="description" content="Terminal analisis per-emiten pasar saham Indonesia (IDX): fundamental, risiko, mikrostruktur transaksi, pola chart, algo backtest, quant GARCH, broker flow, dan profil kepemilikan." />
   </Head>
 
-  <AppLayout>
+  <AppLayout title="Avenir Terminal — IDX Emiten Multi-Module Analytics">
     <div class="terminal-wrapper" style="background:var(--bg,#0a0b0d); color:var(--text,#e8eaed); min-height:100vh;">
       <div class="shell" style="max-width:1360px; margin:0 auto; padding:24px 20px 60px;">
-<div class="topline">
-    <span class="dot"></span> LIVE DATASET
-    <span class="sp">·</span> DAILY OHLCV + FUNDAMENTAL KUARTALAN
-    <span class="sp">·</span> IDX: <span id="tlTicker">—</span> <span id="tlDemo"></span>
-  </div>
+        <div class="topline">
+          <span class="dot"></span> LIVE DATASET
+          <span class="sp">·</span> DAILY OHLCV + FUNDAMENTAL KUARTALAN
+          <span class="sp">·</span> IDX: <span id="tlTicker">—</span> <span id="tlDemo"></span>
+        </div>
 
-  <header class="hero">
-    <div class="hero-left">
-      <h1><span id="heroTk">—</span> <span class="name" id="heroName">—</span></h1>
-      <div class="price-row">
+        <header class="hero">
+          <div class="hero-left">
+            <h1><span id="heroTk">—</span> <span class="name" id="heroName">—</span></h1>
+            <div class="price-row">
         <span class="price-now" id="heroPx">—</span>
         <span class="price-chg" id="heroChg">—</span>
       </div>
@@ -630,10 +630,15 @@ function initTerminalApp() {
     <div class="card"><div class="chd"><div class="t">Peer Sub-Industri</div><div class="h">urut skor komposit</div></div><div class="peerlist" id="pfPeers"></div></div>
     <div class="card"><div class="chd"><div class="t">Posisi di Universe</div></div><table class="rsk-stat" id="pfRank"></table></div>
   </div>
-</div></div>
-  </div>
-</div>
-<WatchlistFootnote max-width="1360px" note="Terminal ini menyajikan analisis fundamental &amp; teknikal emiten berdasarkan data penutupan terakhir dan disusun untuk mempermudah riset, bukan sebagai rekomendasi beli atau jual. Kinerja masa lalu tidak menjamin hasil di masa mendatang. Keputusan investasi sepenuhnya berada pada masing-masing pemodal." />
-</div>
-</AppLayout>
+</div></div> <!-- end #pfBody & #v-profile -->
+  </div> <!-- end .page -->
+</div> <!-- end .shell -->
+
+      <!-- Footer Disclaimer Footnote (Matching Watchlist 1:1) -->
+      <WatchlistFootnote
+        max-width="1360px"
+        note="Terminal ini menyajikan analisis fundamental &amp; teknikal emiten berdasarkan data penutupan terakhir dan disusun untuk mempermudah riset, bukan sebagai rekomendasi beli atau jual. Kinerja masa lalu tidak menjamin hasil di masa mendatang. Keputusan investasi sepenuhnya berada pada masing-masing pemodal."
+      />
+    </div> <!-- end .terminal-wrapper -->
+  </AppLayout>
 </template>

@@ -5,8 +5,13 @@ const byCode=new Map(ISS.map(i=>[i.c,i]));
 function syncByCode(){
   const issList=(typeof DB!=='undefined'&&DB&&DB.iss)?DB.iss:ISS;
   if(Array.isArray(issList)){
-    issList.forEach(i=>{if(i&&i.c)byCode.set(i.c,i);});
+    issList.forEach(i=>{if(i&&i.c){byCode.set(i.c,i);byCode.set(i.c+'.JK',i);byCode.set(i.c.toLowerCase(),i);}});
   }
+}
+function getF(c){
+  if(!c || typeof FINDATA === 'undefined' || !FINDATA.fin) return null;
+  const clean = String(c).replace(/\.JK$/i, '').trim();
+  return FINDATA.fin[clean] || FINDATA.fin[c] || FINDATA.fin[c.toLowerCase()] || FINDATA.fin[clean.toLowerCase()] || null;
 }
 /* peringkat market cap (dihitung dari data, bukan field tersimpan) */
 ISS.slice().filter(x=>x.mc!=null&&isFinite(x.mc)).sort((a,b)=>b.mc-a.mc)
@@ -1053,6 +1058,8 @@ const RISKDATA = (function(){
     Object.keys(window.__TERMINAL_DB.RISKDATA).forEach(k => {
       if(!D[k]){
         D[k] = window.__TERMINAL_DB.RISKDATA[k];
+        D[k + '.JK'] = D[k];
+        D[k.toLowerCase()] = D[k];
       }
     });
   }
@@ -6141,18 +6148,35 @@ var FINDATA=(function(){
     }
     syncByCode();
     const issList = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss) ? window.__TERMINAL_DB.iss : ((typeof DB !== 'undefined' && DB && DB.iss) ? DB.iss : ISS);
-    if(typeof QREAL!=='undefined' && issList){
+    const qrealObj = (typeof QREAL !== 'undefined' && QREAL) ? QREAL : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.QREAL) ? window.__TERMINAL_DB.QREAL : {});
+    if(issList){
       issList.forEach(item=>{
-        const c=item.c, q=QREAL[c]||{};
+        const c=item.c, q=qrealObj[c]||{};
         let secKey=null, ssKey=null;
         if(typeof INDDATA!=='undefined' && INDDATA.ind){
           for(const [k,v] of Object.entries(INDDATA.ind)){
             if(v.n===item.s && v.lvl===1) secKey=k;
             if(v.n===item.si && v.lvl===2) ssKey=k;
           }
-          if(!secKey){
+          if(!secKey && item.s){
+            const sLower = item.s.toLowerCase();
             for(const [k,v] of Object.entries(INDDATA.ind)){
-              if(v.lvl===1 && item.s && item.s.includes(v.n)){ secKey=k; break; }
+              if(v.lvl===1 && (sLower.includes(v.n.toLowerCase()) || v.n.toLowerCase().includes(sLower))){ secKey=k; break; }
+            }
+          }
+          if(!ssKey && item.si){
+            const siLower = item.si.toLowerCase();
+            for(const [k,v] of Object.entries(INDDATA.ind)){
+              if(v.lvl===2){
+                const vLower = v.n.toLowerCase();
+                if(vLower.includes(siLower) || siLower.includes(vLower) ||
+                  (siLower.includes('hardware') && k==='I2') ||
+                  (siLower.includes('software') && k==='I1') ||
+                  (siLower.includes('coal') && k==='A1') ||
+                  (siLower.includes('bank') && k==='G1')){
+                  ssKey=k; if(!secKey) secKey=k.slice(0,1); break;
+                }
+              }
             }
           }
           if(!ssKey && secKey){
@@ -6164,6 +6188,12 @@ var FINDATA=(function(){
         const defaultDates = ["2024-06-30","2024-09-30","2024-12-31","2025-03-31","2025-06-30","2025-09-30","2025-12-31","2026-03-31"];
         const qLabels = q.labels || ["24 Q2","24 Q3","24 Q4","25 Q1","25 Q2","25 Q3","25 Q4","26 Q1"];
         const qPeriods = q.periods || defaultDates;
+        // Calculate current PER and PBV from iss snapshot (px/eps, px/bv)
+        const curPer = (item.px > 0 && item.eps > 0) ? +(item.px / item.eps).toFixed(2) : null;
+        const curPbv = (item.px > 0 && item.bv > 0) ? +(item.px / item.bv).toFixed(2) : null;
+        // Build per/pbv arrays: use QREAL data if available, fill last slot with current
+        const perArr = (q.per && q.per.some(v=>v!=null&&v>0)) ? q.per : (curPer ? q.eps.map((_,i,a)=>i===a.length-1?curPer:null) : []);
+        const pbvArr = (q.pbv && q.pbv.some(v=>v!=null&&v>0)) ? q.pbv : (curPbv ? q.bvps.map((_,i,a)=>i===a.length-1?curPbv:null) : []);
         fin[c]={
           code:c, name:item.n, sec:secKey||item.s, ss:ssKey||item.si, sub:item.si,
           asof:DB.asof||'Mei 2026',
@@ -6172,17 +6202,21 @@ var FINDATA=(function(){
           rev_q:q.rev||[], ebt_q:q.op||[], ni_q:q.ni||[], po_q:q.ni||[],
           as:q.as||[], lb:q.lb||[], eq:q.eq||[],
           cfo:q.cfo||[], cfi:q.cfi||[], cff:q.cff||[],
-          eps:q.eps||[], per:q.per||[], pbv:q.pbv||[], der:q.der||[],
+          eps:q.eps||[], per:perArr, pbv:pbvArr, der:q.der||[],
           roa:q.roa||[], roe:q.roe||[], npm:q.npm||[], px:q.px||[],
-          bvps:q.bvps||q.eps||[], rev_ttm:q.rev_ttm||q.rev||[], sh:q.sh||[], npm_ttm:q.npm_ttm||q.npm||[]
+          bvps:q.bvps||q.eps||[], rev_ttm:q.rev_ttm||q.rev||[], sh:q.sh||[], npm_ttm:q.npm_ttm||q.npm||[],
+          cur_per:curPer, cur_pbv:curPbv, cur_px:item.px, cur_eps:item.eps, cur_bv:item.bv, cur_roe:item.roe
         };
+        fin[c + '.JK'] = fin[c];
+        fin[c.toLowerCase()] = fin[c];
         const subName=item.si||item.s;
         if(!members[subName]) members[subName]=[];
-        members[subName].push({c:c, n:item.n, pe:item.per, pbv:item.pbv, ps:item.sl?(item.mc/(item.sl*1000000000)):null});
+        // Use calculated per/pbv for peer comparison
+        members[subName].push({c:c, n:item.n, pe:curPer, pbv:curPbv, ps:null});
       });
       Object.keys(members).forEach(sub=>{
         const mems=members[sub];
-        const peVals=mems.map(m=>m.pe).filter(v=>v!=null&&v>0).sort((a,b)=>a-b);
+        const peVals=mems.map(m=>m.pe).filter(v=>v!=null&&v>0&&v<300).sort((a,b)=>a-b);
         const pbvVals=mems.map(m=>m.pbv).filter(v=>v!=null&&v>0).sort((a,b)=>a-b);
         const psVals=mems.map(m=>m.ps).filter(v=>v!=null&&v>0).sort((a,b)=>a-b);
         const med=arr=>arr.length?(arr.length%2?arr[(arr.length-1)/2]:(arr[arr.length/2-1]+arr[arr.length/2])/2):null;
@@ -6228,7 +6262,7 @@ function fnQoQ(arr, i) {
 
 function drawFundAnalysis(code) {
   const $ = id => document.getElementById(id);
-  const F = (typeof FINDATA !== 'undefined') ? FINDATA.fin[code] : null;
+  const F = getF(code);
   const box = $('faBody'), warn = $('faWarn');
   if (!F) {
     if (box) box.style.display = 'none';
@@ -7031,7 +7065,7 @@ function ttmSum(a) {
 }
 
 function drawIncome(code) {
-  const F = (typeof FINDATA !== 'undefined' && FINDATA.fin) ? FINDATA.fin[code] : null, cv = document.getElementById('isChart');
+  const F = getF(code), cv = document.getElementById('isChart');
   const hd = document.getElementById('isHead'), nt = document.getElementById('isNote');
   if (!F || !cv) return;
   if (!FCH.is) FCH.is = AvMini(cv, { minBar: 54, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%',
@@ -7075,7 +7109,7 @@ function drawIncome(code) {
 }
 
 function drawBalance(code) {
-  const F = (typeof FINDATA !== 'undefined' && FINDATA.fin) ? FINDATA.fin[code] : null, cv = document.getElementById('bsChart');
+  const F = getF(code), cv = document.getElementById('bsChart');
   const hd = document.getElementById('bsHead'), nt = document.getElementById('bsNote');
   if (!F || !cv) return;
   if (!FCH.bs) FCH.bs = AvMini(cv, { minBar: 54, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%',
@@ -7167,52 +7201,59 @@ function drawCashflow(code) {
 
 /* ---------- rasio pasar / sektor / sub-sektor (18 kuartal) ---------- */
 function drawIndustry(code) {
-  const F = (typeof FINDATA !== 'undefined' && FINDATA.fin) ? FINDATA.fin[code] : null, cv = document.getElementById('ixChart');
+  const F = getF(code), cv = document.getElementById('ixChart');
   const hd = document.getElementById('ixHead'), nt = document.getElementById('ixNote');
-  if (!cv || typeof INDDATA === 'undefined') return;
-  const IN = F && F.ss ? INDDATA.ind[F.ss] : null;
-  const SEC = F && F.sec ? INDDATA.ind[F.sec] : null;
-  if (!IN) {
+  if (!cv || !F) return;
+  const subName = F.sub || F.ss;
+  const peerData = (typeof FINDATA !== 'undefined' && FINDATA.peer) ? FINDATA.peer : {};
+  const membersData = (typeof FINDATA !== 'undefined' && FINDATA.members) ? FINDATA.members : {};
+  const peerInfo = peerData[subName];
+  const peerMembers = membersData[subName] || [];
+  if (!peerInfo && peerMembers.length === 0) {
     if (hd) hd.innerHTML = '<span class="ft-val">—</span>';
-    if (nt) nt.textContent = 'Sub-sektor emiten ini tidak ada di berkas rasio industri.';
+    if (nt) nt.textContent = 'Sub-sektor emiten ini tidak tersedia.';
     if (FCH.ix) FCH.ix.set([], []); return;
   }
-  if (!FCH.ix) FCH.ix = AvMini(cv, { minBar: 50, fmt: v => _nf(v, Math.abs(v) < 10 ? 2 : 0),
+  if (!FCH.ix) FCH.ix = AvMini(cv, { minBar: 46, fmt: v => _nf(v, Math.abs(v) < 10 ? 2 : 0),
     onInfo: i => { if (FCH._ix) FCH._ix(i); } });
   const m = FCH.ixM || 'pe';
-  const L = INDDATA.periods.map(p => `${p.slice(2, 4)} Q${(+p.slice(5, 7) + 2) / 3 | 0}`);
-  const mk = (m === 'pe') ? INDDATA.market.per : (m === 'pbv') ? INDDATA.market.pbv : null;
-  // rasio emiten sendiri pada periode yang sama, supaya sebanding
-  const own = INDDATA.periods.map(p => {
-    const j = F.periods.indexOf(p);
-    return j < 0 ? null : (F[m === 'pbv' ? 'pbv' : m] || [])[j];
-  });
+  // Map tab metric to FINDATA.members field
+  const fieldMap = { pe: 'pe', pbv: 'pbv', der: 'pe', eps: 'pe', bv: 'pbv' };
+  const field = fieldMap[m] || 'pe';
+  const metricLabels = { pe: 'P/E', pbv: 'P/BV', der: 'D/E', eps: 'EPS', bv: 'Book Value' };
+  const metricLabel = metricLabels[m] || m.toUpperCase();
+  // Sort peers and take top 12 by value
+  const validPeers = peerMembers.filter(p => p[field] != null && p[field] > 0 && p[field] < 500);
+  validPeers.sort((a, b) => a[field] - b[field]);
+  const showPeers = validPeers.slice(0, 12);
+  const labels = showPeers.map(p => p.c);
+  const barData = showPeers.map(p => p[field]);
+  const ownCode = code.replace('.JK', '');
+  const ownVal = F ? (field === 'pbv' ? F.cur_pbv : F.cur_per) : null;
+  const medVal = peerInfo ? peerInfo[field] : null;
   const series = [
-    { type: 'bar', data: IN[m], color: 'rgba(77,208,225,.75)' },
-    { type: 'line', data: SEC ? SEC[m] : [], color: '#b794f6' },
+    { type: 'bar', data: barData, color: 'rgba(77,208,225,.75)' },
   ];
-  if (mk) series.push({ type: 'line', data: mk, color: '#7a808c' });
-  if (own.some(x => x != null)) series.push({ type: 'line', data: own, color: '#e0a940' });
-  FCH.ix.set(L, series);
-  let li = -1; for (let i = IN[m].length - 1; i >= 0; i--) if (IN[m][i] != null) { li = i; break; }
+  if (medVal != null) series.push({ type: 'line', data: showPeers.map(() => medVal), color: '#b794f6' });
+  FCH.ix.set(labels, series);
+  let li = -1; for (let i = barData.length - 1; i >= 0; i--) if (barData[i] != null) { li = i; break; }
   FCH._ix = (idx) => {
     if (!hd) return;
-    const k = (idx != null && IN[m][idx] != null) ? idx : li;
+    const k = (idx != null && barData[idx] != null) ? idx : li;
     if (k < 0) { hd.innerHTML = '<span class="ft-val">—</span>'; return; }
-    const u = (m === 'eps' || m === 'bv') ? ' IDR' : '×';
-    hd.innerHTML = `<span class="ft-val">${_nf(IN[m][k], 2)}${u}</span>` +
-      `<span class="ft-yoy" style="color:#4dd0e1">${IN.n}</span>` +
-      (SEC ? `<span class="ft-yoy" style="color:#b794f6">${SEC.n} ${_nf(SEC[m][k], 2)}</span>` : '') +
-      (mk && mk[k] != null ? `<span class="ft-yoy" style="color:#7a808c">Pasar ${_nf(mk[k], 2)}</span>` : '') +
-      (own[k] != null ? `<span class="ft-yoy" style="color:#e0a940">${code} ${_nf(own[k], 2)}</span>` : '') +
-      `<span class="ft-lbl">${L[k]}</span>`;
+    const u = (m === 'eps' || m === 'bv') ? '' : '×';
+    const lbl = labels[k] || ownCode;
+    hd.innerHTML = `<span class="ft-val">${_nf(barData[k], 2)}${u}</span>` +
+      `<span class="ft-yoy" style="color:#4dd0e1">${lbl}</span>` +
+      (medVal != null ? `<span class="ft-yoy" style="color:#b794f6">Median ${medVal.toFixed(2)}${u}</span>` : '') +
+      (ownVal != null ? `<span class="ft-yoy" style="color:#e0a940">${ownCode} ${_nf(ownVal,2)}${u}</span>` : '') +
+      `<span class="ft-lbl">${F.asof}</span>`;
   };
   FCH._ix(null);
-  if (nt) nt.innerHTML = `Batang biru = sub-sektor <b>${F.ss} ${IN.n}</b>, garis ungu = sektor` +
-    (SEC ? ` <b>${SEC.n}</b>` : '') + (mk ? ', garis abu = <b>Pasar IDX</b>' : '') +
-    (own.some(x => x != null) ? `, garis kuning = <b>${code}</b>` : '') +
-    ` &middot; sumber Summary Financial Ratio by Industry, ${INDDATA.periods[0]} – ${INDDATA.periods[INDDATA.periods.length - 1]}` +
-    (mk ? '' : ' &middot; acuan pasar hanya tersedia untuk P/E dan P/BV');
+  if (nt) nt.innerHTML = `Batang = emiten sub-sektor <b>${subName}</b> (${showPeers.length} emiten) &middot; ` +
+    `garis ungu = median ${metricLabel} sub-sektor` +
+    (ownVal != null ? ` &middot; ${ownCode}: <b>${_nf(ownVal,2)}${(m==='eps'||m==='bv')?'':'×'}</b>` : '') +
+    ` &middot; sumber: IDX per ${F.asof}`;
 }
 
 function wireFinCards() {

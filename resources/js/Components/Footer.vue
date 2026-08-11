@@ -4,7 +4,7 @@ import { Link } from '@inertiajs/vue3';
 
 <template>
   <footer class="bg-[#090b0a] text-slate-400 border-t border-slate-900/60 font-sans py-12 md:py-16">
-    <div class="max-w-[1360px] mx-auto px-5">
+    <div class="max-w-[1360px] mx-auto px-5" style="max-width: 1360px; margin-left: auto; margin-right: auto; padding-left: 20px; padding-right: 20px; width: 100%;">
       <!-- Top Grid Layout -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 mb-12 text-left">
         
