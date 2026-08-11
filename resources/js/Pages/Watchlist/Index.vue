@@ -72,7 +72,7 @@
             </div>
 
             <!-- Footer Disclaimer -->
-            <WatchlistFootnote :trade-date="watchlist?.trade_date" />
+            <WatchlistFootnote :trade-date="watchlist?.trade_date" max-width="1560px" />
 
             <!-- Stock Detail Modal -->
             <WatchlistStockModal 

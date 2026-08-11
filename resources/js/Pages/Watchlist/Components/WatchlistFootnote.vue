@@ -4,7 +4,7 @@
 -->
 <template>
     <div class="foot">
-        <div class="fr">
+        <div class="fr" :style="{ maxWidth: maxWidth || '1360px' }">
             <div class="fl">
                 <b>Sumber data.</b> Ringkasan Saham Bursa Efek Indonesia, penutupan {{ tradeDate || '7 Agu 2026' }}. Perhitungan memakai harga, volume, frekuensi, antrean bid dan offer, arus beli-jual investor asing, serta jumlah saham tercatat.<br>
                 <b>Catatan.</b> {{ note || 'Watchlist ini menyaring saham berdasarkan kondisi teknikal pada penutupan terakhir dan disusun untuk mempersempit daftar pantauan, bukan sebagai rekomendasi beli atau jual. Kinerja masa lalu tidak menjamin hasil di masa mendatang. Keputusan investasi sepenuhnya berada pada masing-masing pemodal.' }}
@@ -24,6 +24,10 @@ defineProps({
         type: String,
         default: '',
     },
+    maxWidth: {
+        type: String,
+        default: '1360px',
+    },
 });
 
 const currentYear = new Date().getFullYear();
@@ -31,7 +35,7 @@ const currentYear = new Date().getFullYear();
 
 <style scoped>
 .foot {
-    padding: 20px 26px 34px;
+    padding: 20px 20px 34px;
     border-top: 1px solid #242424;
     margin-top: 26px;
     color: #565651;
@@ -47,7 +51,6 @@ const currentYear = new Date().getFullYear();
     justify-content: space-between;
     gap: 24px;
     flex-wrap: wrap;
-    max-width: 1360px;
     margin: 0 auto;
 }
 .foot .fl {
