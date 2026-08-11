@@ -267,9 +267,12 @@ class BuildTerminalDataCommand extends Command
                 'c' => $code,
                 'n' => $s->name ?: $code,
                 's' => $s->sector ?: 'General',
-                'si' => $s->sub_sector ?: ($s->sector ?: 'General'),
+                'si' => $s->sub_industry ?: ($s->sector ?: 'General'),
                 'px' => $latestPriceMap[$code] ?? null,
-                'fd' => '03/31/2026',
+                'fd' => $s->fs_date ?: '03/31/2026',
+                'eps' => $s->eps !== null ? (float)$s->eps : null,
+                'bv' => $s->book_value !== null ? (float)$s->book_value : null,
+                'roe' => $s->roe !== null ? (float)$s->roe : null,
             ];
         })->values()->toArray();
 
