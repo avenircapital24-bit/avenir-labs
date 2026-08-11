@@ -428,9 +428,9 @@ tbody tr:hover td{background:var(--panel-alt)}
   border:1px solid var(--border);padding:6px 12px;border-radius:20px;text-decoration:none;letter-spacing:.03em}
 .toc a:hover{border-color:var(--amber);color:var(--text)}
 
-footer,.foot{margin-top:28px;padding-top:18px;border-top:1px solid var(--border);font-family:var(--mono);
+.terminal-footer,.foot{margin-top:28px;padding-top:18px;border-top:1px solid var(--border);font-family:var(--mono);
   font-size:10.5px;color:var(--text-dimmer);line-height:1.8}
-footer b,.foot b{color:var(--text-dim)}
+.terminal-footer b,.foot b{color:var(--text-dim)}
 
 @media(max-width:1100px){
   .split,.split2,.grid2,.rsk-grid2{grid-template-columns:1fr}

@@ -69,10 +69,10 @@ import { Link } from '@inertiajs/vue3';
           <div class="space-y-4">
             <h4 class="text-xs font-bold text-slate-300 uppercase tracking-widest">MARKET</h4>
             <ul class="space-y-2.5 text-[13px] text-slate-500">
-              <li><Link href="/katalog" class="hover:text-emerald-400 transition-colors">Market Overview</Link></li>
-              <li><Link href="/katalog" class="hover:text-emerald-400 transition-colors">Sektor &amp; Indeks</Link></li>
-              <li><Link href="/news" class="hover:text-emerald-400 transition-colors">Market News</Link></li>
-              <li><Link href="/katalog" class="hover:text-emerald-400 transition-colors">Economic Calendar</Link></li>
+              <li><Link href="/desk-brief" class="hover:text-emerald-400 transition-colors">Desk Brief</Link></li>
+              <li><Link href="/desk-brief/ownership-intelligence" class="hover:text-emerald-400 transition-colors">Ownership Intel</Link></li>
+              <li><Link href="/desk-brief/terminal" class="hover:text-emerald-400 transition-colors">Avenir Terminal</Link></li>
+              <li><Link href="/desk-brief/watchlist" class="hover:text-emerald-400 transition-colors">Watchlist</Link></li>
             </ul>
           </div>
 
@@ -136,7 +136,7 @@ import { Link } from '@inertiajs/vue3';
       <!-- Bottom Disclaimer / Copyright & OJK -->
       <div class="flex flex-col sm:flex-row items-center justify-between gap-6 text-xs text-slate-500">
         <span>
-          &copy; 2025 Avenir Research. All rights reserved.
+          &copy; {{ new Date().getFullYear() }} Avenir Research. All rights reserved.
         </span>
         
         <!-- OJK Compliance Badge -->
