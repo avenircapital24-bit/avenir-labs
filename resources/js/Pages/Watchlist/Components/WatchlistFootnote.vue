@@ -7,7 +7,7 @@
         <div class="fr">
             <div class="fl">
                 <b>Sumber data.</b> Ringkasan Saham Bursa Efek Indonesia, penutupan {{ tradeDate || '7 Agu 2026' }}. Perhitungan memakai harga, volume, frekuensi, antrean bid dan offer, arus beli-jual investor asing, serta jumlah saham tercatat.<br>
-                <b>Catatan.</b> Watchlist ini menyaring saham berdasarkan kondisi teknikal pada penutupan terakhir dan disusun untuk mempersempit daftar pantauan, bukan sebagai rekomendasi beli atau jual. Kinerja masa lalu tidak menjamin hasil di masa mendatang. Keputusan investasi sepenuhnya berada pada masing-masing pemodal.
+                <b>Catatan.</b> {{ note || 'Watchlist ini menyaring saham berdasarkan kondisi teknikal pada penutupan terakhir dan disusun untuk mempersempit daftar pantauan, bukan sebagai rekomendasi beli atau jual. Kinerja masa lalu tidak menjamin hasil di masa mendatang. Keputusan investasi sepenuhnya berada pada masing-masing pemodal.' }}
             </div>
             <div>© {{ currentYear }} Avenir Research</div>
         </div>
@@ -17,6 +17,10 @@
 <script setup>
 defineProps({
     tradeDate: {
+        type: String,
+        default: '',
+    },
+    note: {
         type: String,
         default: '',
     },

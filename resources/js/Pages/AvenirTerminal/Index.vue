@@ -2,6 +2,7 @@
 import { onMounted, onUnmounted } from 'vue';
 import { Head } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import WatchlistFootnote from '@/Pages/Watchlist/Components/WatchlistFootnote.vue';
 
 onMounted(() => {
     // 1. Inject scoped Avenir Terminal stylesheet (idempotent)
@@ -632,6 +633,7 @@ function initTerminalApp() {
 </div></div>
   </div>
       </div>
+      <WatchlistFootnote note="Terminal ini menyajikan analisis fundamental &amp; teknikal emiten berdasarkan data penutupan terakhir dan disusun untuk mempermudah riset, bukan sebagai rekomendasi beli atau jual. Kinerja masa lalu tidak menjamin hasil di masa mendatang. Keputusan investasi sepenuhnya berada pada masing-masing pemodal." />
     </div>
   </AppLayout>
 </template>
