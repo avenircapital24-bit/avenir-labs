@@ -46,6 +46,23 @@ class CalculateWatchlistCommand extends Command
         $jsonPath = storage_path('app/watchlist_latest.json');
         if (File::exists($jsonPath)) {
             $data = json_decode(File::get($jsonPath), true);
+
+            // Update trade_date & next_session dari database stock_prices jika ada tanggal EOD yang lebih baru
+            $latestDbDate = DB::table('stock_prices')->max('date');
+            if ($latestDbDate) {
+                $dateStr = substr((string)$latestDbDate, 0, 10);
+                $data['trade_date'] = $dateStr;
+                
+                $dt = \Carbon\Carbon::parse($dateStr);
+                $nextDt = $dt->copy()->addDay();
+                while ($nextDt->isWeekend()) {
+                    $nextDt->addDay();
+                }
+                $data['next_session'] = $nextDt->format('Y-m-d');
+
+                File::put($jsonPath, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+            }
+
             $this->syncDatabaseOutcomes($data);
         }
 
