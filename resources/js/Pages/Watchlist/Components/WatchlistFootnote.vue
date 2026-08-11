@@ -47,7 +47,7 @@ const currentYear = new Date().getFullYear();
     justify-content: space-between;
     gap: 24px;
     flex-wrap: wrap;
-    max-width: 1560px;
+    max-width: 1360px;
     margin: 0 auto;
 }
 .foot .fl {
