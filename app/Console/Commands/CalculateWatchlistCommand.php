@@ -215,26 +215,46 @@ class CalculateWatchlistCommand extends Command
 
             $c = []; $o = []; $h = []; $l = [];
             $v = []; $val = []; $f = []; $bo = []; $fn = [];
-            $lastLs = 1000000000;
+            $lastC = null; $lastO = null; $lastH = null; $lastL = null; $lastLs = 1000000000;
 
             foreach ($dates as $dStr) {
                 $p = $byDate->get($dStr);
-                if ($p) {
-                    $c[] = $p->close !== null ? (float)$p->close : null;
-                    $o[] = $p->open !== null ? (float)$p->open : null;
-                    $h[] = $p->high !== null ? (float)$p->high : null;
-                    $l[] = $p->low !== null ? (float)$p->low : null;
+                if ($p && $p->close > 0) {
+                    $lastC = (float)$p->close;
+                    $lastO = $p->open > 0 ? (float)$p->open : $lastC;
+                    $lastH = $p->high > 0 ? (float)$p->high : $lastC;
+                    $lastL = $p->low > 0 ? (float)$p->low : $lastC;
+                    if ($p->listed_shares > 0) {
+                        $lastLs = (float)$p->listed_shares;
+                    }
+                    $c[] = $lastC; $o[] = $lastO; $h[] = $lastH; $l[] = $lastL;
                     $v[] = $p->volume ? round((float)$p->volume / 1000, 2) : 0;
                     $val[] = $p->value ? round((float)$p->value / 1e6, 2) : 0;
                     $f[] = $p->frequency ? (int)$p->frequency : 0;
                     $bo[] = null;
                     $fn[] = $p->foreign_net !== null ? (float)$p->foreign_net : 0;
-                    if ($p->listed_shares > 0) {
-                        $lastLs = (float)$p->listed_shares;
-                    }
                 } else {
-                    $c[] = null; $o[] = null; $h[] = null; $l[] = null;
+                    $c[] = $lastC; $o[] = $lastC; $h[] = $lastC; $l[] = $lastC;
                     $v[] = 0; $val[] = 0; $f[] = 0; $bo[] = null; $fn[] = 0;
+                }
+            }
+
+            // Backward fill if initial days had null price
+            $firstVal = null;
+            foreach ($c as $x) {
+                if ($x !== null && $x > 0) {
+                    $firstVal = $x;
+                    break;
+                }
+            }
+            if ($firstVal !== null) {
+                for ($idx = 0; $idx < count($c); $idx++) {
+                    if ($c[$idx] === null) {
+                        $c[$idx] = $firstVal;
+                        $o[$idx] = $firstVal;
+                        $h[$idx] = $firstVal;
+                        $l[$idx] = $firstVal;
+                    }
                 }
             }
 
