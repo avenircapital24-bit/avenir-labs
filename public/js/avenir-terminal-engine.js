@@ -1978,7 +1978,7 @@ function heroFor(code){
     const dummyPx=!!(D&&D.is_dummy);
     dm.innerHTML = (dummyPx||dummyFl) ? '<span class="demo-tag">Data demo'+(dummyPx?'':' · flow')+'</span>' : '';
   }
-  if($$$('heroTk')) $$$('heroTk').textContent = code.trim() + '.JK';
+  if($$$('heroTk')) $$$('heroTk').textContent = code;
   if($$$('heroName')) $$$('heroName').textContent = i ? i.n : (D ? D.name : code);
   const px = D ? D.summary.last : (i ? i.px : null);
   if($$$('heroPx')) $$$('heroPx').textContent = 'Rp' + nf(px);
@@ -2032,63 +2032,66 @@ function setEmiten(code){
   else if(view==='profile')renderProfile();
 }
 
-/* daftar emiten = gabungan universe LQ45 (data fundamental) + emiten ber-CSV harian */
-const EMLIST=(function(){
-  const m=new Map();
-  ISS.forEach(i=>m.set(i.c,{c:i.c,n:i.n.replace(/ Tbk\.?$/,''),fund:true,px:!!(typeof RISKDATA!=='undefined'&&RISKDATA[i.c])}));
-  // hanya emiten dengan data fundamental yang tampil di selector
-  if(typeof RISKDATA!=='undefined') Object.keys(RISKDATA).forEach(k=>{
-    if(m.has(k)) m.get(k).px=true;
-  });
-  return [...m.values()].sort((a,b)=>a.c.localeCompare(b.c));
-})();
-function emName(code){const e=EMLIST.find(x=>x.c===code);return e?e.n:code;}
-function hasFund(code){return byCode.has(code);}
-function hasPx(code){return typeof RISKDATA!=='undefined' && !!RISKDATA[code];}
 
-
-
-
-/* ===== FLOW DATA — ganti isi objek ini dgn keluaran GET /api/bundle ===== */
-const BROKER_REG={"AK":{"name":"UBS Sekuritas","origin":"foreign","cohort":"institutional"},"RX":{"name":"Macquarie Sekuritas","origin":"foreign","cohort":"institutional"},"ZP":{"name":"Maybank Sekuritas","origin":"foreign","cohort":"mixed"},"CC":{"name":"Mandiri Sekuritas","origin":"domestic","cohort":"bumn"},"NI":{"name":"BNI Sekuritas","origin":"domestic","cohort":"bumn"},"YP":{"name":"Mirae Asset Sekuritas","origin":"domestic","cohort":"retail"},"PD":{"name":"Indo Premier","origin":"domestic","cohort":"retail"},"MG":{"name":"Semesta Indovest","origin":"domestic","cohort":"mixed"}};
-/* FLOWDATA adalah data contoh untuk finalisasi UI. Sebelumnya ditanam utuh
-   (531 KB untuk 48 emiten) padahal isinya bukan angka sebenarnya. Sekarang
-   dibangkitkan di browser dari benih tetap per emiten, jadi tampilannya
-   konsisten tiap kali dibuka tetapi tidak membebani berkas.
-   SELURUHNYA berlabel is_dummy dan tidak boleh dibaca sebagai fakta pasar. */
-const FLOWDATA=(function(){
-  const out={}, codes=Object.keys(BROKER_REG);
-  const seedOf=s=>{let x=0;for(let i=0;i<s.length;i++)x=(x*31+s.charCodeAt(i))>>>0;return x||1;};
-  Object.keys(_RD.e).forEach(tk=>{
-    const D=_RD.e[tk], dates=(D.dref?_RD._dates:D.dates).slice(-12);
-    const px=D.close.slice(-12);
-    let s=seedOf(tk);
-    const rnd=()=>{s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff;};
-    const bias=codes.map(()=>rnd()*2-1);
-    // bobot pangsa tiap broker, dijumlahkan jadi 1
-    const w=codes.map(()=>0.4+rnd()); const wsum=w.reduce((a,b)=>a+b,0);
-    const vol=D.vol.slice(-12);
-    const daily=dates.map((d,di)=>({date:d,brokers:codes.map((cd,bi)=>{
-      const p=px[di]||px[px.length-1]||1000;
-      // volume hari itu dibagi antar broker, bukan angka karangan lepas,
-      // supaya total nilai transaksi sepadan dgn turnover sebenarnya
-      const totLot=Math.max(1,(vol[di]||0)/100)*(w[bi]/wsum);
-      const drift=Math.sin((di/dates.length)*Math.PI*2+bias[bi]*3);
-      const bf=Math.min(0.85,Math.max(0.15,0.5+drift*0.22));
-      const blot=Math.round(totLot*bf), slot=Math.round(totLot*(1-bf));
-      return {code:cd,bval:Math.round(blot*100*p),sval:Math.round(slot*100*p),
-              blot,slot,bfreq:Math.max(5,Math.round(blot/900)),sfreq:Math.max(5,Math.round(slot/900))};
-    })}));
-    const foreign=dates.map((d,di)=>{
-      let net=0;
-      daily[di].brokers.forEach((b,bi)=>{ if(BROKER_REG[codes[bi]].origin==='foreign') net+=b.bval-b.sval; });
-      return {date:d,net:Math.round(net)};
+function getEmList(){
+  const iss = (typeof window !== 'undefined' && window.__TERMINAL_DB && Array.isArray(window.__TERMINAL_DB.iss))
+    ? window.__TERMINAL_DB.iss
+    : ((typeof DB !== 'undefined' && DB && Array.isArray(DB.iss)) ? DB.iss : ISS);
+  const m = new Map();
+  if (Array.isArray(iss)) {
+    iss.forEach(i => {
+      if(!i || !i.c) return;
+      m.set(i.c, {
+        c: i.c,
+        n: (i.n || i.c).replace(/ Tbk\.?$/,''),
+        fund: true,
+        px: !!(typeof RISKDATA !== 'undefined' && RISKDATA[i.c])
+      });
     });
-    out[tk]={ticker:tk,range:{start:dates[0],end:dates[dates.length-1],sessions:dates.length},
-             registry:BROKER_REG,daily,foreign,is_dummy:true};
-  });
-  return out;
-})();
+  }
+  if(typeof RISKDATA !== 'undefined') {
+    Object.keys(RISKDATA).forEach(k => {
+      if(m.has(k)) {
+        m.get(k).px = true;
+      } else {
+        m.set(k, { c: k, n: k, fund: false, px: true });
+      }
+    });
+  }
+  return [...m.values()].sort((a,b) => a.c.localeCompare(b.c));
+}
+
+var EMLIST = getEmList();
+
+function refreshSelect2Options() {
+  const list = getEmList();
+  EMLIST.length = 0;
+  list.forEach(e => EMLIST.push(e));
+  const sel = document.getElementById('emSel');
+  if (sel) {
+    sel.innerHTML = EMLIST.map(e => {
+      const tagd = [e.fund ? 'FA' : null, e.px ? 'TA' : null].filter(Boolean).join('+');
+      return `<option value="${e.c}">${e.c} · ${e.n} [${tagd}]</option>`;
+    }).join('');
+    if (typeof window !== 'undefined' && window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
+      const $sel = window.jQuery(sel);
+      if ($sel.data('select2')) {
+        $sel.trigger('change.select2');
+      } else {
+        $sel.select2({
+          width: '320px',
+          dropdownCssClass: 'terminal-select2-dropdown',
+          placeholder: 'Cari ticker / nama emiten...'
+        }).on('change', function() {
+          if (this.value && active !== this.value) {
+            setEmiten(this.value);
+          }
+        });
+      }
+    }
+  }
+}
+
 /* ================= FLOW ANALYSIS (data broker & asing dari Sectors API) =================
    FLOWDATA diisi saat build. Struktur per emiten:
    { ticker, range:{start,end}, updated,
@@ -7282,6 +7285,7 @@ window.FINDATA = {
       if(window.__TERMINAL_DB.QREAL && typeof QREAL !== 'undefined'){
         Object.assign(QREAL, window.__TERMINAL_DB.QREAL);
       }
+      refreshSelect2Options();
     }
   }
 };
