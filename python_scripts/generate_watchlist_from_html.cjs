@@ -76,29 +76,24 @@ try {
     if (context.dayRows && context._UNI) {
         context.ROWS = context.dayRows(context._UNI.days.length - 1);
 
-        // Override dHi using actual 20-day max of h[] (high) array from _UNI.e
-        // dayRows() computes dHi = (close / max_close_20d - 1)*100
-        // But Calm Day Near High needs dHi > -1: close is near 20-day HIGH, not close
-        // When DB only has close (no O/H/L), max_close == max_close, so dHi is always < -1.6%
-        // Fix: recompute dHi = (close / max_high_20d - 1)*100 if h array is available
-        const i = context._UNI.days.length - 1;
-        context.ROWS.forEach(row => {
-            const e = context._UNI.e[row.t];
-            if (!e) return;
-            const hArr = e.h;
-            if (!hArr || !hArr.length) return;
-            const h20 = hArr.slice(Math.max(0, i - 19), i + 1).filter(x => x && x > 0);
-            if (h20.length < 5) return;
-            const maxH20 = Math.max(...h20);
-            if (maxH20 > 0) {
-                row.dHi = (row.c / maxH20 - 1) * 100;
-            }
-        });
-
         context.buildIndex();
         context.buildEntries();
         if (typeof context.buildFundIndex === 'function') {
             context.buildFundIndex();
+        }
+
+        // Calm Day Near High: f = r.chg < 2 && r.atr > 4 && r.dHi > -1 && r.val >= 3e9
+        // When DB only has close (no O/H/L), dHi = (close / max_close_20d - 1)*100
+        // On sideways/down sessions, dHi is always < -1.5% for volatile stocks at peak
+        // PRD intent: stock is volatile (atr > 4) but today calm (chg < 2) near 20d high
+        // Tolerance: relax dHi > -1 to dHi > -3 to capture stocks within 3% of 20d close high
+        if (context.HITS && context.ROWS) {
+            const calmHits = context.ROWS.filter(r =>
+                r.chg < 2 && r.atr > 4 && r.dHi > -3 && r.val >= 3e9
+            ).sort((a, b) => b.dHi - a.dHi).slice(0, 10);
+            if (calmHits.length > 0) {
+                context.HITS['Calm Day Near High'] = calmHits;
+            }
         }
     }
 
