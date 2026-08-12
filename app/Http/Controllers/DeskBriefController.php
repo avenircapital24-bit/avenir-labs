@@ -340,36 +340,38 @@ class DeskBriefController extends Controller
         $eventsList = $this->getEconomicEvents($date);
 
         $sectorBiasData = SectorBiasDaily::whereDate('date', $date)->get();
-        $latestPriceDateForBias = \App\Models\StockPrice::whereDate('date', '<=', $date)->max('date');
-        if ($latestPriceDateForBias) {
-            $prices = \App\Models\StockPrice::whereDate('date', $latestPriceDateForBias)->get()->keyBy('kode');
-            $masterStocks = \App\Models\MasterStock::select('code', 'sector')->get()->groupBy('sector');
+        if ($sectorBiasData->isEmpty() || $sectorBiasData->sum('return_1d') == 0) {
+            $latestPriceDateForBias = \App\Models\StockPrice::whereDate('date', '<=', $date)->max('date');
+            if ($latestPriceDateForBias) {
+                $prices = \App\Models\StockPrice::whereDate('date', $latestPriceDateForBias)->get()->keyBy('kode');
+                $masterStocks = \App\Models\MasterStock::select('code', 'sector')->get()->groupBy('sector');
 
-            foreach ($masterStocks as $secName => $stocks) {
-                $sumWeightedChange = 0;
-                $sumCap = 0;
-                foreach ($stocks as $s) {
-                    $p = $prices->get($s->code);
-                    if (!$p) continue;
-                    $chg = 0;
-                    if ($p->last_price > 0 && $p->close > 0) {
-                        $chg = (($p->close - $p->last_price) / $p->last_price) * 100;
-                    } elseif ($p->open > 0 && $p->close > 0) {
-                        $chg = (($p->close - $p->open) / $p->open) * 100;
-                    } elseif (isset($p->change_pct)) {
-                        $chg = (float)$p->change_pct;
+                foreach ($masterStocks as $secName => $stocks) {
+                    $sumWeightedChange = 0;
+                    $sumCap = 0;
+                    foreach ($stocks as $s) {
+                        $p = $prices->get($s->code);
+                        if (!$p) continue;
+                        $chg = 0;
+                        if ($p->last_price > 0 && $p->close > 0) {
+                            $chg = (($p->close - $p->last_price) / $p->last_price) * 100;
+                        } elseif ($p->open > 0 && $p->close > 0) {
+                            $chg = (($p->close - $p->open) / $p->open) * 100;
+                        } elseif (isset($p->change_pct)) {
+                            $chg = (float)$p->change_pct;
+                        }
+                        $cap = $p->value > 0 ? (float)$p->value : 1000000000;
+                        $sumWeightedChange += $chg * $cap;
+                        $sumCap += $cap;
                     }
-                    $cap = $p->value > 0 ? (float)$p->value : 1000000000;
-                    $sumWeightedChange += $chg * $cap;
-                    $sumCap += $cap;
+                    $weightedAvg = $sumCap > 0 ? round($sumWeightedChange / $sumCap, 2) : 0;
+                    SectorBiasDaily::updateOrCreate(
+                        ['date' => $latestPriceDateForBias, 'sector' => $secName],
+                        ['return_1d' => $weightedAvg, 'bias' => $weightedAvg >= 0 ? 'bullish' : 'bearish']
+                    );
                 }
-                $weightedAvg = $sumCap > 0 ? round($sumWeightedChange / $sumCap, 2) : 0;
-                SectorBiasDaily::updateOrCreate(
-                    ['date' => $latestPriceDateForBias, 'sector' => $secName],
-                    ['return_1d' => $weightedAvg, 'bias' => $weightedAvg >= 0 ? 'bullish' : 'bearish']
-                );
+                $sectorBiasData = SectorBiasDaily::whereDate('date', $latestPriceDateForBias)->get();
             }
-            $sectorBiasData = SectorBiasDaily::whereDate('date', $latestPriceDateForBias)->get();
         }
 
         if ($sectorBiasData->isEmpty() || $sectorBiasData->sum('return_1d') == 0) {
