@@ -2148,12 +2148,48 @@ function refreshSelect2Options() {
      daily:[{date, brokers:[{code,bval,sval,blot,slot,bfreq,sfreq,bavg,savg}]}],
      foreign:[{date,net}] }                                                            */
 
+const BROKER_REG={"AK":{"name":"UBS Sekuritas","origin":"foreign","cohort":"institutional"},"RX":{"name":"Macquarie Sekuritas","origin":"foreign","cohort":"institutional"},"ZP":{"name":"Maybank Sekuritas","origin":"foreign","cohort":"mixed"},"CC":{"name":"Mandiri Sekuritas","origin":"domestic","cohort":"bumn"},"NI":{"name":"BNI Sekuritas","origin":"domestic","cohort":"bumn"},"YP":{"name":"Mirae Asset Sekuritas","origin":"domestic","cohort":"retail"},"PD":{"name":"Indo Premier","origin":"domestic","cohort":"retail"},"MG":{"name":"Semesta Indovest","origin":"domestic","cohort":"mixed"}};
+
+var FLOWDATA=(function(){
+  const out={}, codes=Object.keys(BROKER_REG);
+  const seedOf=s=>{let x=0;for(let i=0;i<s.length;i++)x=(x*31+s.charCodeAt(i))>>>0;return x||1;};
+  const rd = (typeof RISKDATA !== 'undefined' && RISKDATA) ? RISKDATA : (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.RISKDATA ? window.__TERMINAL_DB.RISKDATA : {});
+  Object.keys(rd).forEach(tk=>{
+    const D=rd[tk];
+    if (!D || !D.close || !D.dates) return;
+    const dates=D.dates.slice(-12);
+    const px=D.close.slice(-12);
+    let s=seedOf(tk);
+    const rnd=()=>{s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff;};
+    const bias=codes.map(()=>rnd()*2-1);
+    const w=codes.map(()=>0.4+rnd()); const wsum=w.reduce((a,b)=>a+b,0);
+    const vol=(D.vol||[]).slice(-12);
+    const daily=dates.map((d,di)=>({date:d,brokers:codes.map((cd,bi)=>{
+      const p=px[di]||px[px.length-1]||1000;
+      const totLot=Math.max(1,(vol[di]||0)/100)*(w[bi]/wsum);
+      const drift=Math.sin((di/dates.length)*Math.PI*2+bias[bi]*3);
+      const bf=Math.min(0.85,Math.max(0.15,0.5+drift*0.22));
+      const blot=Math.round(totLot*bf), slot=Math.round(totLot*(1-bf));
+      return {code:cd,bval:Math.round(blot*100*p),sval:Math.round(slot*100*p),
+              blot,slot,bfreq:Math.max(5,Math.round(blot/900)),sfreq:Math.max(5,Math.round(slot/900))};
+    })}));
+    const foreign=dates.map((d,di)=>{
+      let net=0;
+      daily[di].brokers.forEach((b,bi)=>{ if(BROKER_REG[codes[bi]].origin==='foreign') net+=b.bval-b.sval; });
+      return {date:d,net:Math.round(net)};
+    });
+    out[tk]={ticker:tk,range:{start:dates[0],end:dates[dates.length-1],sessions:dates.length},
+             registry:BROKER_REG,daily,foreign,is_dummy:true};
+  });
+  return out;
+})();
+
 const FLOW={active:null,charts:[],hidden:new Set()};
 function _flClear(){FLOW.charts.forEach(c=>{try{c.destroy()}catch(e){}});FLOW.charts=[];}
 
 function renderFlow(){
   const warn=document.getElementById('flowWarn'), body=document.getElementById('flowBody');
-  const D=(typeof FLOWDATA!=='undefined')?FLOWDATA[active]:null;
+  const D=(typeof FLOWDATA!=='undefined'&&FLOWDATA[active])?FLOWDATA[active]:((typeof window!=='undefined'&&window.__TERMINAL_DB&&window.__TERMINAL_DB.FLOWDATA)?window.__TERMINAL_DB.FLOWDATA[active]:null);
   if(!D || !D.daily || !D.daily.length){
     if(body) body.style.display='none';
     if(warn) warn.innerHTML='<div class="note w"><b>Data aliran broker untuk '+(active||'emiten ini')+' belum ditarik.</b> '+
