@@ -2055,8 +2055,53 @@ function updateByCode() {
   const iss = (typeof window !== 'undefined' && window.__TERMINAL_DB && Array.isArray(window.__TERMINAL_DB.iss))
     ? window.__TERMINAL_DB.iss
     : ((typeof DB !== 'undefined' && DB && Array.isArray(DB.iss)) ? DB.iss : ISS);
+  const qreal = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.QREAL)
+    ? window.__TERMINAL_DB.QREAL
+    : (typeof QREAL !== 'undefined' ? QREAL : {});
+
   if (Array.isArray(iss)) {
-    iss.forEach(i => { if (i && i.c) byCode.set(i.c, i); });
+    iss.forEach(i => {
+      if (i && i.c) {
+        const q = qreal[i.c];
+        if (q && Array.isArray(q.rev) && q.rev.length > 0) {
+          const len = q.rev.length;
+          const lastIdx = len - 1;
+          if (i.as == null && Array.isArray(q.as)) i.as = q.as[lastIdx];
+          if (i.lb == null && Array.isArray(q.lb)) i.lb = q.lb[lastIdx];
+          if (i.eq == null && Array.isArray(q.eq)) i.eq = q.eq[lastIdx];
+          if (i.sl == null && Array.isArray(q.rev_ttm)) i.sl = q.rev_ttm[lastIdx];
+          if (i.pf == null && Array.isArray(q.ni_ttm)) i.pf = q.ni_ttm[lastIdx];
+          if (i.eps == null && Array.isArray(q.eps)) i.eps = q.eps[lastIdx];
+          if (i.bv == null && Array.isArray(q.bvps)) i.bv = q.bvps[lastIdx];
+          if (i.per == null && Array.isArray(q.per)) i.per = q.per[lastIdx];
+          if (i.pbv == null && Array.isArray(q.pbv)) i.pbv = q.pbv[lastIdx];
+          if (i.roe == null && Array.isArray(q.roe)) i.roe = q.roe[lastIdx];
+          if (i.roa == null && Array.isArray(q.roa)) i.roa = q.roa[lastIdx];
+          if (i.der == null && Array.isArray(q.der)) i.der = q.der[lastIdx];
+          if (i.npm == null && Array.isArray(q.npm_ttm)) i.npm = q.npm_ttm[lastIdx];
+          if (i.px == null && Array.isArray(q.px)) i.px = q.px[lastIdx];
+          if (i.fd == null && Array.isArray(q.periods)) {
+            const pStr = q.periods[lastIdx];
+            if (pStr) {
+              const parts = pStr.split('-');
+              if (parts.length === 3) i.fd = `${parts[1]}/${parts[2]}/${parts[0]}`;
+            }
+          }
+          if (i.mc == null && i.px > 0 && i.eq > 0 && i.bv > 0) {
+            i.mc = Math.round((i.px / i.bv) * i.eq);
+          }
+          if (i.rgw == null && Array.isArray(q.rev) && len >= 2) {
+            const prev = q.rev[Math.max(0, len - 5)] || q.rev[0];
+            i.rgw = prev !== 0 ? Math.round(((q.rev[lastIdx] - prev) / Math.abs(prev)) * 100) : 0;
+          }
+          if (i.egw == null && Array.isArray(q.ni) && len >= 2) {
+            const prev = q.ni[Math.max(0, len - 5)] || q.ni[0];
+            i.egw = prev !== 0 ? Math.round(((q.ni[lastIdx] - prev) / Math.abs(prev)) * 100) : 0;
+          }
+        }
+        byCode.set(i.c, i);
+      }
+    });
   }
 }
 updateByCode();

@@ -305,21 +305,97 @@ class BuildTerminalDataCommand extends Command
         $maxDate = end($dates) ?: '2026-08-10';
         $this->info("Tanggal EOD terbaru di stock_prices: {$maxDate} (Total emiten ber-harga: " . count($riskDataMap) . ")");
 
-        // 4. Ekspor seluruh 959 master emiten ke iss
-        $issList = $masterStocks->map(function ($s) use ($latestPriceMap) {
+        // 4. Ekspor seluruh master emiten ke iss dengan atribut profil lengkap dari database
+        $issList = $masterStocks->map(function ($s) use ($latestPriceMap, $qrealData) {
             $code = $s->code;
+            $q = $qrealData[$code] ?? null;
+
+            $px = $latestPriceMap[$code] ?? ($q['px'][count($q['px'] ?? []) - 1] ?? null);
+            $eps = $s->eps !== null ? (float)$s->eps : ($q['eps'][count($q['eps'] ?? []) - 1] ?? null);
+            $bv = $s->book_value !== null ? (float)$s->book_value : ($q['bvps'][count($q['bvps'] ?? []) - 1] ?? null);
+            $roe = $s->roe !== null ? (float)$s->roe : ($q['roe'][count($q['roe'] ?? []) - 1] ?? null);
+            $per = $q['per'][count($q['per'] ?? []) - 1] ?? null;
+            $pbv = $q['pbv'][count($q['pbv'] ?? []) - 1] ?? null;
+            $der = $q['der'][count($q['der'] ?? []) - 1] ?? null;
+            $roa = $q['roa'][count($q['roa'] ?? []) - 1] ?? null;
+            $npm = $q['npm_ttm'][count($q['npm_ttm'] ?? []) - 1] ?? null;
+            $as = $q['as'][count($q['as'] ?? []) - 1] ?? null;
+            $lb = $q['lb'][count($q['lb'] ?? []) - 1] ?? null;
+            $eq = $q['eq'][count($q['eq'] ?? []) - 1] ?? null;
+            $sl = $q['rev_ttm'][count($q['rev_ttm'] ?? []) - 1] ?? null;
+            $pf = $q['ni_ttm'][count($q['ni_ttm'] ?? []) - 1] ?? null;
+
+            $mc = null;
+            if ($px > 0 && $bv > 0 && $eq > 0) {
+                $mc = round(($px / $bv) * $eq);
+            }
+
+            $rgw = null;
+            $egw = null;
+            if (isset($q['rev']) && count($q['rev']) >= 2) {
+                $revArr = $q['rev'];
+                $prev = $revArr[max(0, count($revArr) - 5)] ?? $revArr[0];
+                $lastRev = end($revArr);
+                $rgw = $prev != 0 ? round((($lastRev - $prev) / abs($prev)) * 100, 2) : 0;
+            }
+            if (isset($q['ni']) && count($q['ni']) >= 2) {
+                $niArr = $q['ni'];
+                $prev = $niArr[max(0, count($niArr) - 5)] ?? $niArr[0];
+                $lastNi = end($niArr);
+                $egw = $prev != 0 ? round((($lastNi - $prev) / abs($prev)) * 100, 2) : 0;
+            }
+
+            $fd = $s->fs_date ?: '03/31/2026';
+            if (isset($q['periods']) && count($q['periods']) > 0) {
+                $pStr = end($q['periods']);
+                $parts = explode('-', $pStr);
+                if (count($parts) === 3) {
+                    $fd = "{$parts[1]}/{$parts[2]}/{$parts[0]}";
+                }
+            }
+
             return [
                 'c' => $code,
                 'n' => $s->name ?: $code,
                 's' => $s->sector ?: 'General',
                 'si' => $s->sub_industry ?: ($s->sector ?: 'General'),
-                'px' => $latestPriceMap[$code] ?? null,
-                'fd' => $s->fs_date ?: '03/31/2026',
-                'eps' => $s->eps !== null ? (float)$s->eps : null,
-                'bv' => $s->book_value !== null ? (float)$s->book_value : null,
-                'roe' => $s->roe !== null ? (float)$s->roe : null,
+                'sh' => $s->is_sharia ? 'S' : 'N',
+                'px' => $px,
+                'fd' => $fd,
+                'eps' => $eps,
+                'bv' => $bv,
+                'roe' => $roe,
+                'roa' => $roa,
+                'per' => $per,
+                'pbv' => $pbv,
+                'der' => $der,
+                'npm' => $npm,
+                'as' => $as,
+                'lb' => $lb,
+                'eq' => $eq,
+                'sl' => $sl,
+                'pf' => $pf,
+                'mc' => $mc,
+                'rgw' => $rgw,
+                'egw' => $egw,
+                'cs' => $roe !== null ? round(min(99, max(1, $roe * 3.5)), 1) : 50,
+                'rk' => 1,
             ];
         })->values()->toArray();
+
+        // Hitung peringkat (rank rk) berdasarkan kapitalisasi pasar (mc)
+        $rankList = $issList;
+        usort($rankList, function($a, $b) {
+            return ($b['mc'] ?? 0) <=> ($a['mc'] ?? 0);
+        });
+        $rankMap = [];
+        foreach ($rankList as $idx => $item) {
+            $rankMap[$item['c']] = $idx + 1;
+        }
+        foreach ($issList as &$item) {
+            $item['rk'] = $rankMap[$item['c']] ?? 1;
+        }
+        unset($item);
 
         $payload = [
             'iss' => $issList,
