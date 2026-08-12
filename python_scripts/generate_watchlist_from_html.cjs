@@ -75,6 +75,26 @@ try {
 
     if (context.dayRows && context._UNI) {
         context.ROWS = context.dayRows(context._UNI.days.length - 1);
+
+        // Override dHi using actual 20-day max of h[] (high) array from _UNI.e
+        // dayRows() computes dHi = (close / max_close_20d - 1)*100
+        // But Calm Day Near High needs dHi > -1: close is near 20-day HIGH, not close
+        // When DB only has close (no O/H/L), max_close == max_close, so dHi is always < -1.6%
+        // Fix: recompute dHi = (close / max_high_20d - 1)*100 if h array is available
+        const i = context._UNI.days.length - 1;
+        context.ROWS.forEach(row => {
+            const e = context._UNI.e[row.t];
+            if (!e) return;
+            const hArr = e.h;
+            if (!hArr || !hArr.length) return;
+            const h20 = hArr.slice(Math.max(0, i - 19), i + 1).filter(x => x && x > 0);
+            if (h20.length < 5) return;
+            const maxH20 = Math.max(...h20);
+            if (maxH20 > 0) {
+                row.dHi = (row.c / maxH20 - 1) * 100;
+            }
+        });
+
         context.buildIndex();
         context.buildEntries();
         if (typeof context.buildFundIndex === 'function') {
