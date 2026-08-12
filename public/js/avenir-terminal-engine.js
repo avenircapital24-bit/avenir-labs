@@ -1780,12 +1780,12 @@ function chApply(){
 function loadChart(sym){
   const wrap=document.getElementById('chWrap'), cv=document.getElementById('avChart');
   if(!wrap||!cv) return;
-  const D=(typeof RISKDATA!=='undefined')?RISKDATA[sym]:null;
-  if(!D){ wrap.innerHTML='<div class="empty">Data harga '+sym+' tidak tersedia.</div>'; AVC=null; return; }
   const symEl=document.getElementById('chSym');
   if(symEl) symEl.textContent = CH.show==='emiten' ? sym
     : CH.show==='group' ? `Grup ${GRP.members.length} saham (${GRP.weight==='mcap'?'kap. pasar':'setara'})`
     : ((typeof IDXDATA!=='undefined'&&IDXDATA[CH.show])?IDXDATA[CH.show].n:sym);
+  const D=(typeof RISKDATA!=='undefined')?RISKDATA[sym]:null;
+  if(!D){ wrap.innerHTML='<div class="empty">Data harga '+sym+' tidak tersedia.</div>'; AVC=null; return; }
 
   if(!AVC){
     AVC=AvChart(cv,{ onInfo:chRenderLegend, onInds:()=>chRenderLegend(null) });
@@ -2106,8 +2106,7 @@ function refreshSelect2Options() {
   const sel = document.getElementById('emSel');
   if (sel) {
     sel.innerHTML = EMLIST.map(e => {
-      const tagd = [e.fund ? 'FA' : null, e.px ? 'TA' : null].filter(Boolean).join('+');
-      return `<option value="${e.c}">${e.c} · ${e.n} [${tagd}]</option>`;
+      return `<option value="${e.c}">${e.c} · ${e.n}</option>`;
     }).join('');
     if (typeof window !== 'undefined' && window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
       const $sel = window.jQuery(sel);
@@ -7281,8 +7280,7 @@ function fundRatio(dates, kind) {          // pe / pb dari harga harian
   const sel=document.getElementById('emSel');
   if(sel){
     sel.innerHTML=EMLIST.map(e=>{
-      const tagd=[e.fund?'FA':null, e.px?'TA':null].filter(Boolean).join('+');
-      return `<option value="${e.c}">${e.c} · ${e.n} [${tagd}]</option>`;
+      return `<option value="${e.c}">${e.c} · ${e.n}</option>`;
     }).join('');
     sel.addEventListener('change',ev=>setEmiten(ev.target.value));
     if (typeof window !== 'undefined' && window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
