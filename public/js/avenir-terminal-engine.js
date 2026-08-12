@@ -1450,7 +1450,7 @@ function renderProfile(){ if(active) drawProfile(active); }
 
 function drawProfile(code){
   PF.active=code;
-  const i=byCode.get(code);
+  updateByCode(); const i=byCode.get(code);
   const _body=document.getElementById('pfBody'), _top=document.getElementById('pfAlertTop');
   if(!i){
     if(_body) _body.style.display='none';
@@ -1965,7 +1965,7 @@ function chWireTools(){
 }
 
 function heroFor(code){
-  const i=byCode.get(code);
+  updateByCode(); const i=byCode.get(code);
   let D=(typeof RISKDATA!=='undefined')?RISKDATA[code]:null;
   if(D) D=rdDeriv(D);
   const nf=(v,d=0)=>v==null||!isFinite(v)?'—':Number(v).toLocaleString('id-ID',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -2033,7 +2033,41 @@ function setEmiten(code){
 }
 
 
+
+const byCode = new Map();
+function updateByCode() {
+  const iss = (typeof window !== 'undefined' && window.__TERMINAL_DB && Array.isArray(window.__TERMINAL_DB.iss))
+    ? window.__TERMINAL_DB.iss
+    : ((typeof DB !== 'undefined' && DB && Array.isArray(DB.iss)) ? DB.iss : ISS);
+  if (Array.isArray(iss)) {
+    iss.forEach(i => { if (i && i.c) byCode.set(i.c, i); });
+  }
+}
+updateByCode();
+
+function emName(code){
+  const e = typeof EMLIST !== 'undefined' && Array.isArray(EMLIST) ? EMLIST.find(x => x.c === code) : null;
+  if (e && e.n) return e.n;
+  const b = byCode.get(code);
+  if (b && b.n) return b.n.replace(/ Tbk\.?$/,'');
+  return code;
+}
+
+function hasFund(code){
+  if (typeof QREAL !== 'undefined' && QREAL && QREAL[code]) return true;
+  if (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.QREAL && window.__TERMINAL_DB.QREAL[code]) return true;
+  if (typeof FINDATA !== 'undefined' && FINDATA.fin && FINDATA.fin[code]) return true;
+  return byCode.has(code);
+}
+
+function hasPx(code){
+  if (typeof RISKDATA !== 'undefined' && RISKDATA && RISKDATA[code]) return true;
+  if (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.RISKDATA && window.__TERMINAL_DB.RISKDATA[code]) return true;
+  return false;
+}
+
 function getEmList(){
+  updateByCode();
   const iss = (typeof window !== 'undefined' && window.__TERMINAL_DB && Array.isArray(window.__TERMINAL_DB.iss))
     ? window.__TERMINAL_DB.iss
     : ((typeof DB !== 'undefined' && DB && Array.isArray(DB.iss)) ? DB.iss : ISS);
@@ -2044,8 +2078,8 @@ function getEmList(){
       m.set(i.c, {
         c: i.c,
         n: (i.n || i.c).replace(/ Tbk\.?$/,''),
-        fund: true,
-        px: !!(typeof RISKDATA !== 'undefined' && RISKDATA[i.c])
+        fund: hasFund(i.c),
+        px: hasPx(i.c)
       });
     });
   }
@@ -2054,7 +2088,7 @@ function getEmList(){
       if(m.has(k)) {
         m.get(k).px = true;
       } else {
-        m.set(k, { c: k, n: k, fund: false, px: true });
+        m.set(k, { c: k, n: k, fund: hasFund(k), px: true });
       }
     });
   }

@@ -160,7 +160,7 @@ function initTerminalApp() {
     </div>
     <div class="hero-right">
       <select id="emSel" class="rsk-sel"></select>
-      <div class="hero-search" style="display:none;">
+      <div class="hero-search">
         <input id="q" placeholder="cari ticker / nama emiten…" autocomplete="off">
         <div class="sg" id="sg"></div>
       </div>
