@@ -60,6 +60,40 @@ class CalculateWatchlistCommand extends Command
                 }
                 $data['next_session'] = $nextDt->format('Y-m-d');
 
+                // Ambil semua harga EOD terbaru dari stock_prices untuk pencocokan cepat
+                $latestPrices = DB::table('stock_prices')
+                    ->whereDate('date', $dateStr)
+                    ->get()
+                    ->keyBy('kode');
+
+                // Update trade_date, close, dan chg_1d pada setiap stock item di seluruh screener
+                foreach (['sections', 'fundamental_sections'] as $secKey) {
+                    if (isset($data[$secKey]) && is_array($data[$secKey])) {
+                        foreach ($data[$secKey] as &$section) {
+                            foreach ($section['screeners'] ?? [] as &$screener) {
+                                foreach ($screener['stocks'] ?? [] as &$stock) {
+                                    $stock['trade_date'] = $dateStr;
+                                    $sp = $latestPrices->get($stock['symbol']);
+                                    if ($sp) {
+                                        if ($sp->close > 0) {
+                                            $stock['close'] = (float)$sp->close;
+                                            $stock['price'] = (float)$sp->close;
+                                        }
+                                        if ($sp->last_price > 0 && $sp->close > 0) {
+                                            $stock['chg_1d'] = round((($sp->close - $sp->last_price) / $sp->last_price) * 100, 2);
+                                        } elseif ($sp->open > 0 && $sp->close > 0) {
+                                            $stock['chg_1d'] = round((($sp->close - $sp->open) / $sp->open) * 100, 2);
+                                        } elseif (isset($sp->change_pct)) {
+                                            $stock['chg_1d'] = round((float)$sp->change_pct, 2);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                unset($section, $screener, $stock);
+
                 File::put($jsonPath, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
             }
 
