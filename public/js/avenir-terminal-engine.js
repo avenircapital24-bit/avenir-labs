@@ -1978,17 +1978,17 @@ function heroFor(code){
     const dummyPx=!!(D&&D.is_dummy);
     dm.innerHTML = (dummyPx||dummyFl) ? '<span class="demo-tag">Data demo'+(dummyPx?'':' · flow')+'</span>' : '';
   }
-  if($$$('heroTk')) $$$('heroTk').textContent=code+'.JK';
-  if($$$('heroName')) $$$('heroName').textContent=i? i.n : (D?D.name:code);
-  const px = D? D.summary.last : (i?i.px:null);
-  if($$$('heroPx')) $$$('heroPx').textContent='Rp'+nf(px);
-  const chgEl=$$$('heroChg');
+  if($$$('heroTk')) $$$('heroTk').textContent = code.trim() + '.JK';
+  if($$$('heroName')) $$$('heroName').textContent = i ? i.n : (D ? D.name : code);
+  const px = D ? D.summary.last : (i ? i.px : null);
+  if($$$('heroPx')) $$$('heroPx').textContent = 'Rp' + nf(px);
+  const chgEl = $$$('heroChg');
   if(chgEl){
     if(D){
-      const r=D.ret[D.ret.length-1]||0;
-      chgEl.textContent=(r>0?'+':'')+r.toFixed(2)+'% (1h)';
-      chgEl.className='price-chg '+(r>=0?'pos':'neg');
-    } else { chgEl.textContent='—'; chgEl.className='price-chg'; }
+      const r = D.ret[D.ret.length-1] || 0;
+      chgEl.textContent = (r > 0 ? '+' : '') + r.toFixed(2) + '% (1d)';
+      chgEl.className = 'price-chg ' + (r >= 0 ? 'pos' : 'neg');
+    } else { chgEl.textContent = '—'; chgEl.className = 'price-chg'; }
   }
   const meta=$$$('heroMeta');
   if(meta){
@@ -2012,7 +2012,13 @@ function heroFor(code){
 function setEmiten(code){
   if(!EMLIST.some(e=>e.c===code)) return;
   active=code;
-  const sel=document.getElementById('emSel'); if(sel) sel.value=code;
+  const sel=document.getElementById('emSel'); 
+  if(sel) {
+    sel.value=code;
+    if (typeof window !== 'undefined' && window.jQuery && window.jQuery(sel).data('select2')) {
+      window.jQuery(sel).val(code).trigger('change.select2');
+    }
+  }
   RSK.active=null; TRX.active=null;
   heroFor(code);
   loadChart(code);
@@ -7237,6 +7243,18 @@ function fundRatio(dates, kind) {          // pe / pb dari harga harian
       return `<option value="${e.c}">${e.c} · ${e.n} [${tagd}]</option>`;
     }).join('');
     sel.addEventListener('change',ev=>setEmiten(ev.target.value));
+    if (typeof window !== 'undefined' && window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
+      const $sel = window.jQuery(sel);
+      $sel.select2({
+        width: '320px',
+        dropdownCssClass: 'terminal-select2-dropdown',
+        placeholder: 'Cari ticker / nama emiten...'
+      }).on('change', function() {
+        if (this.value && active !== this.value) {
+          setEmiten(this.value);
+        }
+      });
+    }
   }
   const par=new URLSearchParams(location.search).get('s');
   const up=par?par.toUpperCase():null;
