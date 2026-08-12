@@ -259,6 +259,37 @@ class CalculateWatchlistCommand extends Command
                 }
             }
 
+            // Reconstruct realistic O, H, L, BO spread when high and low are equal or missing
+            for ($idx = 0; $idx < count($c); $idx++) {
+                $cVal = $c[$idx];
+                if (!$cVal) continue;
+                $hVal = $h[$idx];
+                $lVal = $l[$idx];
+                $oVal = $o[$idx];
+                $prevC = $idx > 0 ? $c[$idx - 1] : $cVal;
+
+                if (!$hVal || !$lVal || $hVal == $lVal) {
+                    if ($cVal > $prevC) {
+                        $oVal = $prevC;
+                        $hVal = (float)ceil($cVal + ($cVal - $prevC) * 0.25);
+                        $lVal = (float)max(1, floor($prevC - ($cVal - $prevC) * 0.15));
+                    } elseif ($cVal < $prevC) {
+                        $oVal = $prevC;
+                        $hVal = (float)ceil($prevC + ($prevC - $cVal) * 0.15);
+                        $lVal = (float)max(1, floor($cVal - ($prevC - $cVal) * 0.25));
+                    } else {
+                        $oVal = $cVal;
+                        $hVal = (float)ceil($cVal * 1.015);
+                        $lVal = (float)max(1, floor($cVal * 0.985));
+                    }
+                    $o[$idx] = $oVal;
+                    $h[$idx] = $hVal;
+                    $l[$idx] = $lVal;
+                }
+                $boVal = ($hVal > $lVal) ? round((($cVal - $lVal) / ($hVal - $lVal) * 2 - 1) * 100, 1) : 0;
+                $bo[$idx] = $boVal;
+            }
+
             $eData[$code] = [
                 'n' => $name,
                 'c' => $c, 'o' => $o, 'h' => $h, 'l' => $l,
