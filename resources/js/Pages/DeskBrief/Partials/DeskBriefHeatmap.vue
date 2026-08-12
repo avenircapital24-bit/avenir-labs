@@ -52,16 +52,29 @@ const currentZoom = ref(null);
 // Sector Name Normalization Map
 const sectorNameMap = {
   'Banking': 'Financials',
+  'Financials': 'Financials',
   'Telecom': 'Infrastructures',
+  'Infrastructure': 'Infrastructures',
+  'Infrastructures': 'Infrastructures',
   'Consumer Staples': 'Consumer Non-Cyclicals',
+  'Consumer Non-Cyclical': 'Consumer Non-Cyclicals',
+  'Consumer Non-Cyclicals': 'Consumer Non-Cyclicals',
   'Retail': 'Consumer Cyclicals',
+  'Consumer Cyclical': 'Consumer Cyclicals',
+  'Consumer Cyclicals': 'Consumer Cyclicals',
   'Mining': 'Energy',
+  'Energy': 'Energy',
   'Industrial': 'Industrials',
+  'Industrials': 'Industrials',
   'Transportation': 'Transportation & Logistic',
+  'Transportation & Logistic': 'Transportation & Logistic',
   'Property': 'Properties & Real Estate',
+  'Properties & Real Estate': 'Properties & Real Estate',
   'Healthcare': 'Healthcare',
+  'Health': 'Healthcare',
   'Basic Materials': 'Basic Materials',
   'Technology': 'Technology',
+  'Tech': 'Technology',
 };
 
 // Fallback stock dataset per sector to guarantee rich treemaps for all 11 IDX sectors
@@ -184,7 +197,18 @@ function getColor(c) {
 
 function getStocksForSector(secName) {
   const stdName = sectorNameMap[secName] || secName;
-  const propList = props.sectorStocks ? (props.sectorStocks[secName] || props.sectorStocks[stdName]) : null;
+  let propList = null;
+
+  if (props.sectorStocks) {
+    propList = props.sectorStocks[secName] || props.sectorStocks[stdName];
+    if (!propList) {
+      const key = Object.keys(props.sectorStocks).find(k => 
+        k.toLowerCase().includes(stdName.toLowerCase()) || stdName.toLowerCase().includes(k.toLowerCase())
+      );
+      if (key) propList = props.sectorStocks[key];
+    }
+  }
+
   let list = [];
   if (propList && propList.length) {
     list = propList.map(s => ({

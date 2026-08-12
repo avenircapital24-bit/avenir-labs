@@ -128,16 +128,15 @@ class DeskBriefController extends Controller
                         'CPIN' => 260, 'JPFA' => 190, 'ACES' => 170, 'MAPI' => 180, 'BSDE' => 190,
                         'CTRA' => 200, 'PWON' => 160, 'SMRA' => 140, 'MIKA' => 180, 'HEAL' => 150,
                     ];
-                    $mcap = $topBigCaps[$s->code] ?? max(10, 100 - $idx * 3);
+                    $mcap = ($sp && $sp->value > 0) ? (float)$sp->value : ($topBigCaps[$s->code] ?? max(10, 100 - $idx * 3));
                     if ($sp && $sp->last_price > 0 && $sp->close > 0) {
                         $change = round((($sp->close - $sp->last_price) / $sp->last_price) * 100, 2);
-                    } elseif ($sp && $sp->open > 0) {
+                    } elseif ($sp && $sp->open > 0 && $sp->close > 0) {
                         $change = round((($sp->close - $sp->open) / $sp->open) * 100, 2);
                     } elseif ($sp && isset($sp->change_pct)) {
                         $change = round((float)$sp->change_pct, 2);
                     } else {
-                        $hash = abs(crc32($s->code));
-                        $change = round((($hash % 100) / 10) - 4.5, 2);
+                        $change = 0.0;
                     }
                     return [
                         'code' => $s->code,
@@ -148,6 +147,36 @@ class DeskBriefController extends Controller
                     ];
                 })->sortByDesc('marketCap')->values();
             });
+
+        // Auto-sync IHSG MarketSnapshot for $date if missing
+        $ihsgToday = \App\Models\MarketSnapshot::where('symbol_or_metric', 'IHSG')->whereDate('date', $date)->first();
+        if (!$ihsgToday) {
+            $prevIhsg = \App\Models\MarketSnapshot::where('symbol_or_metric', 'IHSG')
+                ->whereDate('date', '<', $date)
+                ->orderBy('date', 'desc')
+                ->first();
+            if ($prevIhsg && $prevIhsg->value > 0) {
+                $avgRet = \App\Models\SectorBiasDaily::whereDate('date', $date)->avg('return_1d') ?? 0;
+                $close = round((float)$prevIhsg->value * (1 + ($avgRet / 100)), 2);
+                $changeAbs = round($close - (float)$prevIhsg->value, 2);
+                $changePct = round((float)$avgRet, 4);
+
+                $sparkline = is_array($prevIhsg->sparkline_json) ? $prevIhsg->sparkline_json : [];
+                $sparkline[] = (float)$close;
+                if (count($sparkline) > 60) $sparkline = array_slice($sparkline, -60);
+
+                \App\Models\MarketSnapshot::updateOrCreate(
+                    ['date' => $date, 'symbol_or_metric' => 'IHSG'],
+                    [
+                        'value'          => $close,
+                        'change_abs'     => $changeAbs,
+                        'change_pct'     => $changePct,
+                        'sparkline_json' => $sparkline,
+                        'source'         => 'calculated_auto'
+                    ]
+                );
+            }
+        }
 
         $dates22 = MarketSnapshot::where('symbol_or_metric', 'IHSG')
             ->where('date', '<=', $date)

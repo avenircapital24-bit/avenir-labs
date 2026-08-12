@@ -241,6 +241,83 @@ class BreadthService
             }
         }
 
+        // ---- 3. Extract/Calculate IHSG Snapshot for $date -----------------
+        $this->syncIhsgSnapshot($date, $indexFullPath);
+
         return $results;
+    }
+
+    /**
+     * Extract IHSG (COMPOSITE) index data from uploaded index_summary file or calculate from sector bias
+     */
+    private function syncIhsgSnapshot(string $date, string $indexFullPath = ''): void
+    {
+        $close = null;
+        $prev  = null;
+        $changeAbs = null;
+        $changePct = null;
+
+        if ($indexFullPath && file_exists($indexFullPath)) {
+            try {
+                $spreadsheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($indexFullPath);
+                $sheet = $spreadsheet->getActiveSheet();
+                $highestRow = min(50, $sheet->getHighestRow());
+                for ($r = 1; $r <= $highestRow; $r++) {
+                    $code = strtoupper(trim((string)$sheet->getCell("B{$r}")->getValue()));
+                    if ($code === 'COMPOSITE' || $code === 'IHSG') {
+                        $prev  = (float)$sheet->getCell("E{$r}")->getValue();
+                        $close = (float)$sheet->getCell("K{$r}")->getValue();
+                        $changeAbs = (float)$sheet->getCell("H{$r}")->getValue();
+                        break;
+                    }
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning("[BreadthService] Could not parse index_summary: " . $e->getMessage());
+            }
+        }
+
+        $prevIhsg = MarketSnapshot::where('symbol_or_metric', 'IHSG')
+            ->whereDate('date', '<', $date)
+            ->orderBy('date', 'desc')
+            ->first();
+
+        if ($close === null || $close <= 0) {
+            if ($prevIhsg && $prevIhsg->value > 0) {
+                $avgRet = \App\Models\SectorBiasDaily::whereDate('date', $date)->avg('return_1d') ?? 0;
+                $close = round((float)$prevIhsg->value * (1 + ((float)$avgRet / 100)), 2);
+                $changeAbs = round($close - (float)$prevIhsg->value, 2);
+                $changePct = round((float)$avgRet, 4);
+            }
+        } else {
+            if ($prev > 0) {
+                $changeAbs = $close - $prev;
+                $changePct = ($changeAbs / $prev) * 100;
+            } elseif ($prevIhsg && $prevIhsg->value > 0) {
+                $changeAbs = $close - (float)$prevIhsg->value;
+                $changePct = ($changeAbs / (float)$prevIhsg->value) * 100;
+            }
+        }
+
+        if ($close > 0) {
+            $sparkline = [];
+            if ($prevIhsg && is_array($prevIhsg->sparkline_json)) {
+                $sparkline = $prevIhsg->sparkline_json;
+            }
+            $sparkline[] = (float)$close;
+            if (count($sparkline) > 60) {
+                $sparkline = array_slice($sparkline, -60);
+            }
+
+            MarketSnapshot::updateOrCreate(
+                ['date' => $date, 'symbol_or_metric' => 'IHSG'],
+                [
+                    'value'          => $close,
+                    'change_abs'     => $changeAbs ?? 0,
+                    'change_pct'     => $changePct ?? 0,
+                    'sparkline_json' => $sparkline,
+                    'source'         => 'ringkasan_saham'
+                ]
+            );
+        }
     }
 }
