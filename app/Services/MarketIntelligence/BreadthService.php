@@ -282,7 +282,12 @@ class BreadthService
             ->first();
 
         if ($close === null || $close <= 0) {
-            if ($prevIhsg && $prevIhsg->value > 0) {
+            $existingSnap = MarketSnapshot::where('symbol_or_metric', 'IHSG')->whereDate('date', $date)->first();
+            if ($existingSnap && $existingSnap->value > 0) {
+                $close = (float)$existingSnap->value;
+                $changeAbs = (float)$existingSnap->change_abs;
+                $changePct = (float)$existingSnap->change_pct;
+            } elseif ($prevIhsg && $prevIhsg->value > 0) {
                 $avgRet = \App\Models\SectorBiasDaily::whereDate('date', $date)->avg('return_1d') ?? 0;
                 $close = round((float)$prevIhsg->value * (1 + ((float)$avgRet / 100)), 2);
                 $changeAbs = round($close - (float)$prevIhsg->value, 2);
