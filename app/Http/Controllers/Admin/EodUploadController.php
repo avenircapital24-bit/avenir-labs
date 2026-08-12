@@ -325,11 +325,15 @@ class EodUploadController extends Controller
                 $count = $sectorsService->syncCompanyFinancials($code);
                 if ($count > 0) {
                     try {
-                        Artisan::call('terminal:build-data');
+                        if (function_exists('exec')) {
+                            @exec('php ' . base_path('artisan') . ' terminal:build-data > /dev/null 2>&1 &');
+                        } else {
+                            Artisan::call('terminal:build-data');
+                        }
                     } catch (\Throwable $t) {
                         Log::error("Failed to build terminal data after sync {$code}: " . $t->getMessage());
                     }
-                    return back()->with('success', "Berhasil sync data keuangan 5 tahun untuk emiten {$code} ({$count} data laporan diperbarui) & Avenir Terminal telah diperbarui!");
+                    return back()->with('success', "Berhasil sync data keuangan 5 tahun untuk emiten {$code} ({$count} data laporan diperbarui). Dataset Avenir Terminal sedang diperbarui di background.");
                 }
                 return back()->with('error', "Gagal menarik data keuangan untuk {$code} atau data tidak ditemukan di API Sectors.");
             } catch (\Throwable $e) {
@@ -346,10 +350,14 @@ class EodUploadController extends Controller
                     '--limit' => $limit,
                 ]);
                 try {
-                    Artisan::call('terminal:build-data');
+                    if (function_exists('exec')) {
+                        @exec('php ' . base_path('artisan') . ' terminal:build-data > /dev/null 2>&1 &');
+                    } else {
+                        Artisan::call('terminal:build-data');
+                    }
                 } catch (\Throwable $t) {}
                 $output = Artisan::output();
-                return back()->with('success', "Proses Batch Sync Hemat Token selesai & Avenir Terminal diperbarui! Output: " . trim($output));
+                return back()->with('success', "Proses Batch Sync Hemat Token selesai! Output: " . trim($output));
             } catch (\Throwable $e) {
                 Log::error("syncSectorsEmiten batch error: " . $e->getMessage());
                 return back()->with('error', "Error batch sync: " . $e->getMessage());
