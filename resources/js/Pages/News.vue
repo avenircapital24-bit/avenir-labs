@@ -38,13 +38,18 @@ const sortOrder = ref('Terbaru');
 const visibleCount = ref(10);
 const activeTab = ref('free');
 
+const categoryPills = ['Semua', 'Private Placement', 'Right Issue', 'Tender', 'Merger', 'Buyback', 'Backdoor Listing', 'Ekonomi/Bisnis'];
+
 const uniqueCategories = computed(() => {
     const cats = props.newsList.map(n => n.category).filter(Boolean).map(s => s.trim());
     return [...new Set(cats)];
 });
 const uniqueSources = computed(() => {
     const sources = props.newsList.map(n => n.source ? n.source.trim() : 'Avenir Research');
-    return [...new Set(sources)];
+    return [...new Set(sources)].sort((a, b) => a.localeCompare(b));
+});
+const mediaPills = computed(() => {
+    return ['Semua', ...uniqueSources.value];
 });
 const uniqueYears = computed(() => {
     const years = props.newsList.map(n => {
@@ -54,6 +59,27 @@ const uniqueYears = computed(() => {
     }).filter(Boolean);
     return ['Semua', ...new Set(years)].sort((a,b) => b-a);
 });
+
+const activeCategory = computed(() => selectedCategories.value[0] || 'Semua');
+const activeSource = computed(() => selectedSources.value[0] || 'Semua');
+
+const selectCategory = (cat) => {
+    if (cat === 'Semua') {
+        selectedCategories.value = [];
+    } else {
+        selectedCategories.value = [cat];
+    }
+    visibleCount.value = 10;
+};
+
+const selectSource = (src) => {
+    if (src === 'Semua') {
+        selectedSources.value = [];
+    } else {
+        selectedSources.value = [src];
+    }
+    visibleCount.value = 10;
+};
 
 const resetFilters = () => {
     searchQuery.value = '';
@@ -66,6 +92,7 @@ const resetFilters = () => {
 const loadMore = () => {
     visibleCount.value += 10;
 };
+
 
 const filteredRecentNews = computed(() => {
     let list = props.newsList || [];
@@ -358,34 +385,14 @@ const trendingTickers = computed(() => {
             <!-- Berita Terbaru -->
             <div>
               <div class="bg-[#111413] border border-white/5 rounded-xl p-4 mb-8">
-                <div class="flex flex-col md:flex-row gap-4 items-end">
+                <div class="flex flex-col md:flex-row gap-4 items-end mb-4">
                   <div class="relative flex-1 w-full">
                     <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                     <input type="text" v-model="searchQuery" placeholder="Cari berita, emiten, topik..." class="w-full bg-[#090b0a] border border-white/10 rounded-lg pl-10 pr-4 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 h-[36px] transition-all">
                   </div>
                   
-                  <div class="flex flex-wrap gap-4 w-full md:w-auto">
-                    <div class="filter-group flex-1 md:flex-none min-w-[140px]">
-                      <label class="text-[10.5px] text-slate-500 font-semibold mb-1.5 block">Kategori</label>
-                      <Multiselect
-                        v-model="selectedCategories"
-                        mode="tags"
-                        :options="uniqueCategories"
-                        :searchable="true"
-                        placeholder="Semua"
-                      />
-                    </div>
-                    <div class="filter-group flex-1 md:flex-none min-w-[140px]">
-                      <label class="text-[10.5px] text-slate-500 font-semibold mb-1.5 block">Sumber Media</label>
-                      <Multiselect
-                        v-model="selectedSources"
-                        mode="tags"
-                        :options="uniqueSources"
-                        :searchable="true"
-                        placeholder="Semua"
-                      />
-                    </div>
-                    <div class="filter-group flex-1 md:flex-none min-w-[120px]">
+                  <div class="flex gap-4 w-full md:w-auto">
+                    <div class="filter-group w-[120px]">
                       <label class="text-[10.5px] text-slate-500 font-semibold mb-1.5 block">Tahun</label>
                       <Multiselect
                         v-model="selectedYear"
@@ -395,9 +402,51 @@ const trendingTickers = computed(() => {
                       />
                     </div>
                     
-                    <button class="flex items-center gap-2 text-xs text-slate-400 bg-transparent border border-white/10 px-4 h-[36px] rounded-lg hover:bg-white/5 hover:text-white transition-colors ml-auto md:ml-0" @click="resetFilters">
+                    <button class="flex items-center gap-2 text-xs text-slate-400 bg-transparent border border-white/10 px-4 h-[36px] rounded-lg hover:bg-white/5 hover:text-white transition-colors mt-auto ml-auto md:ml-0" @click="resetFilters">
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
                       Reset
+                    </button>
+                  </div>
+                </div>
+
+                <div class="border-t border-white/5 my-4"></div>
+
+                <!-- Filter Sumber Media -->
+                <div class="flex flex-col gap-2 mb-4">
+                  <span class="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Sumber Media</span>
+                  <div class="flex flex-wrap gap-2 overflow-x-auto pb-1 scrollbar-none">
+                    <button
+                      v-for="source in mediaPills"
+                      :key="source"
+                      @click="selectSource(source)"
+                      :class="[
+                        'px-3.5 py-1.5 rounded-full text-xs font-medium transition-all duration-200 whitespace-nowrap cursor-pointer',
+                        activeSource === source
+                          ? 'bg-emerald-500 text-[#090b0a] font-semibold shadow-[0_2px_8px_rgba(16,185,129,0.3)]'
+                          : 'bg-[#1a1f1c] text-slate-400 border border-white/5 hover:text-slate-200 hover:bg-[#222724]'
+                      ]"
+                    >
+                      {{ source }}
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Filter Kategori -->
+                <div class="flex flex-col gap-2">
+                  <span class="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Kategori</span>
+                  <div class="flex flex-wrap gap-2 overflow-x-auto pb-1 scrollbar-none">
+                    <button
+                      v-for="cat in categoryPills"
+                      :key="cat"
+                      @click="selectCategory(cat)"
+                      :class="[
+                        'px-3.5 py-1.5 rounded-full text-xs font-medium transition-all duration-200 whitespace-nowrap cursor-pointer',
+                        activeCategory === cat
+                          ? 'bg-emerald-500 text-[#090b0a] font-semibold shadow-[0_2px_8px_rgba(16,185,129,0.3)]'
+                          : 'bg-[#1a1f1c] text-slate-400 border border-white/5 hover:text-slate-200 hover:bg-[#222724]'
+                      ]"
+                    >
+                      {{ cat }}
                     </button>
                   </div>
                 </div>
@@ -559,6 +608,14 @@ const trendingTickers = computed(() => {
 
 <style scoped>
 /* Optional scoped styles can be placed here, but most of the design is driven by Tailwind classes */
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 select {
   -webkit-appearance: none;
   -moz-appearance: none;

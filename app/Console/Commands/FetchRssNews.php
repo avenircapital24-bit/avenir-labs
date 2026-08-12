@@ -150,7 +150,7 @@ class FetchRssNews extends Command
                             News::create([
                                 'title' => $title,
                                 'slug' => $slug,
-                                'category' => 'Ekonomi/Bisnis',
+                                'category' => $this->determineCategory($title, $description),
                                 'source' => $feed['source'],
                                 'source_url' => $link,
                                 'excerpt' => $excerpt,
@@ -175,4 +175,39 @@ class FetchRssNews extends Command
 
         $this->info("RSS News Fetcher completed.");
     }
+
+    /**
+     * Determine category based on title and content keywords.
+     */
+    private function determineCategory(string $title, ?string $content): string
+    {
+        $text = strtolower($title . ' ' . ($content ?? ''));
+
+        if (str_contains($text, 'backdoor listing')) {
+            return 'Backdoor Listing';
+        }
+        
+        if (str_contains($text, 'buyback') || str_contains($text, 'pembelian kembali saham') || str_contains($text, 'pembelian kembali')) {
+            return 'Buyback';
+        }
+
+        if (str_contains($text, 'tender offer') || str_contains($text, 'penawaran tender') || str_contains($text, 'tender sukarela') || str_contains($text, 'tender wajib')) {
+            return 'Tender';
+        }
+
+        if (str_contains($text, 'merger') || str_contains($text, 'akuisisi') || str_contains($text, 'penggabungan usaha') || str_contains($text, 'peleburan usaha') || str_contains($text, 'pencaplokan') || str_contains($text, 'm&a') || str_contains($text, 'mengakuisisi')) {
+            return 'Merger';
+        }
+
+        if (str_contains($text, 'right issue') || str_contains($text, 'rights issue') || str_contains($text, 'hmetd') || str_contains($text, 'hak memesan efek terlebih dahulu') || str_contains($text, 'penambahan modal dengan hak')) {
+            return 'Right Issue';
+        }
+
+        if (str_contains($text, 'private placement') || str_contains($text, 'pmthmetd') || str_contains($text, 'tanpa hak memesan efek') || str_contains($text, 'penambahan modal tanpa hak')) {
+            return 'Private Placement';
+        }
+
+        return 'Ekonomi/Bisnis';
+    }
 }
+
