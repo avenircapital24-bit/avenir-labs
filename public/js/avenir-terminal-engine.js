@@ -1036,20 +1036,26 @@ const _RD={"_dates":["2021-01-04","2021-01-05","2021-01-06","2021-01-07","2021-0
 /* Payload diringkas: emiten dgn rentang tanggal identik berbagi satu array
    tanggal, dan deret transaksi (turnover/OBV/A-D/gap/rentang) dihitung di
    sini alih-alih dikirim. Menghemat ~1,1 MB tanpa mengubah nilainya.        */
-const RISKDATA = (function(){
-  const D=_RD.e, SHARED=_RD._dates;
-  Object.values(D).forEach(v=>{
-    if(v.dref) v.dates=SHARED;
-    if(v.enc){                       // volume disimpan dalam ribuan lembar,
-      const c=v.close;               // dan open/high/low sebagai selisih ke close
-      v.vol=v.vol.map(x=>x==null?null:x*1000);
-      ['open','high','low'].forEach(f=>{
-        v[f]=v[f].map((x,i)=>(x==null||c[i]==null)?null:c[i]+x);
-      });
-      v.enc=0;
-    }
-  });
-  return D;
+var RISKDATA = (function(){
+  const dbRd = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.RISKDATA)
+    ? window.__TERMINAL_DB.RISKDATA
+    : {};
+  if (typeof _RD !== 'undefined' && _RD && _RD.e) {
+    const D=_RD.e, SHARED=_RD._dates;
+    Object.values(D).forEach(v=>{
+      if(v.dref) v.dates=SHARED;
+      if(v.enc){                       // volume disimpan dalam ribuan lembar,
+        const c=v.close;               // dan open/high/low sebagai selisih ke close
+        v.vol=v.vol.map(x=>x==null?null:x*1000);
+        ['open','high','low'].forEach(f=>{
+          v[f]=v[f].map((x,i)=>(x==null||c[i]==null)?null:c[i]+x);
+        });
+        v.enc=0;
+      }
+    });
+    return Object.assign({}, dbRd, D);
+  }
+  return dbRd;
 })();
 
 /* Pembulatan pada nilai double eksak — menyamai round() Python.
@@ -1065,6 +1071,16 @@ function rHalfEven(x, d){
    dikirim. Rumusnya sama dgn transform.py: MA sederhana, drawdown dari
    puncak berjalan, dan volatilitas 20 hari yang di-annualize √252.        */
 function rdDeriv(D){
+  if(!D) return null;
+  if(!D.summary){
+    const c=D.close||[], n=c.length, d=D.dates||[];
+    D.summary = {
+      start: d[0] || '—',
+      end: d[d.length-1] || '—',
+      n: n,
+      last: c[n-1] || null
+    };
+  }
   if(D.ma20) return D;
   const c=D.close, n=c.length;
   // return harian dihitung ulang pada 4 desimal spt transform.py; memakai
@@ -2058,6 +2074,13 @@ function updateByCode() {
   const qreal = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.QREAL)
     ? window.__TERMINAL_DB.QREAL
     : (typeof QREAL !== 'undefined' ? QREAL : {});
+  const risk = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.RISKDATA)
+    ? window.__TERMINAL_DB.RISKDATA
+    : null;
+
+  if (risk && typeof RISKDATA !== 'undefined') {
+    Object.assign(RISKDATA, risk);
+  }
 
   if (Array.isArray(iss)) {
     iss.forEach(i => {
