@@ -1778,14 +1778,28 @@ function chApply(){
 }
 
 function loadChart(sym){
-  const wrap=document.getElementById('chWrap'), cv=document.getElementById('avChart');
-  if(!wrap||!cv) return;
+  const wrap=document.getElementById('chWrap');
+  if(!wrap) return;
+  let cv=document.getElementById('avChart');
+  if(!cv){
+    wrap.innerHTML='<canvas id="avChart"></canvas>';
+    cv=document.getElementById('avChart');
+    AVC=null;
+  }
   const symEl=document.getElementById('chSym');
   if(symEl) symEl.textContent = CH.show==='emiten' ? sym
     : CH.show==='group' ? `Grup ${GRP.members.length} saham (${GRP.weight==='mcap'?'kap. pasar':'setara'})`
     : ((typeof IDXDATA!=='undefined'&&IDXDATA[CH.show])?IDXDATA[CH.show].n:sym);
   const D=(typeof RISKDATA!=='undefined')?RISKDATA[sym]:null;
-  if(!D){ wrap.innerHTML='<div class="empty">Data harga '+sym+' tidak tersedia.</div>'; AVC=null; return; }
+  if(!D){
+    wrap.innerHTML='<canvas id="avChart" style="display:none"></canvas><div class="empty" style="padding:60px 20px;text-align:center;color:var(--text-dimmer);font-family:var(--mono);font-size:13px">Data harga '+sym+' tidak tersedia.</div>';
+    AVC=null;
+    return;
+  }
+
+  const emptyEl = wrap.querySelector('.empty');
+  if (emptyEl) emptyEl.remove();
+  cv.style.display = 'block';
 
   if(!AVC){
     AVC=AvChart(cv,{ onInfo:chRenderLegend, onInds:()=>chRenderLegend(null) });
