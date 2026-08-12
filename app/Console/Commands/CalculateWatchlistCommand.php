@@ -28,6 +28,9 @@ class CalculateWatchlistCommand extends Command
      */
     public function handle()
     {
+        $this->info('Membangun dataset _UNI dari database stock_prices...');
+        $this->buildDynamicUniJson();
+
         $this->info('Menjalankan Watchlist Screener Engine...');
 
         $scriptPath = base_path('python_scripts/watchlist_engine.py');
@@ -172,5 +175,85 @@ class CalculateWatchlistCommand extends Command
             }
             $this->info('Tabel market_outcome berhasil diisi dengan ' . count($marketRecords) . ' record!');
         }
+    }
+
+    /**
+     * Membangun dataset _UNI secara dinamis dari database stock_prices & master_stocks
+     */
+    private function buildDynamicUniJson(): string
+    {
+        $dates = DB::table('stock_prices')
+            ->select('date')
+            ->distinct()
+            ->orderBy('date', 'desc')
+            ->limit(25)
+            ->pluck('date')
+            ->reverse()
+            ->values()
+            ->map(fn($d) => substr((string)$d, 0, 10))
+            ->toArray();
+
+        if (empty($dates)) {
+            return '';
+        }
+
+        $masterStocks = DB::table('master_stocks')->select('code', 'name')->get()->keyBy('code');
+
+        $pricesRaw = DB::table('stock_prices')
+            ->whereIn('date', $dates)
+            ->get()
+            ->groupBy('kode');
+
+        $eData = [];
+        foreach ($pricesRaw as $code => $rows) {
+            $stockMaster = $masterStocks->get($code);
+            $name = $stockMaster ? $stockMaster->name : $code;
+
+            $byDate = $rows->keyBy(function ($r) {
+                return substr((string)$r->date, 0, 10);
+            });
+
+            $c = []; $o = []; $h = []; $l = [];
+            $v = []; $val = []; $f = []; $bo = []; $fn = [];
+            $lastLs = 1000000000;
+
+            foreach ($dates as $dStr) {
+                $p = $byDate->get($dStr);
+                if ($p) {
+                    $c[] = $p->close !== null ? (float)$p->close : null;
+                    $o[] = $p->open !== null ? (float)$p->open : null;
+                    $h[] = $p->high !== null ? (float)$p->high : null;
+                    $l[] = $p->low !== null ? (float)$p->low : null;
+                    $v[] = $p->volume ? round((float)$p->volume / 1000, 2) : 0;
+                    $val[] = $p->value ? round((float)$p->value / 1e6, 2) : 0;
+                    $f[] = $p->frequency ? (int)$p->frequency : 0;
+                    $bo[] = null;
+                    $fn[] = $p->foreign_net !== null ? (float)$p->foreign_net : 0;
+                    if ($p->listed_shares > 0) {
+                        $lastLs = (float)$p->listed_shares;
+                    }
+                } else {
+                    $c[] = null; $o[] = null; $h[] = null; $l[] = null;
+                    $v[] = 0; $val[] = 0; $f[] = 0; $bo[] = null; $fn[] = 0;
+                }
+            }
+
+            $eData[$code] = [
+                'n' => $name,
+                'c' => $c, 'o' => $o, 'h' => $h, 'l' => $l,
+                'v' => $v, 'val' => $val, 'f' => $f, 'bo' => $bo, 'fn' => $fn,
+                'ls' => $lastLs, 'ts' => $lastLs,
+            ];
+        }
+
+        $uniData = [
+            'days' => $dates,
+            'e' => $eData,
+        ];
+
+        $uniPath = storage_path('app/uni_dynamic.json');
+        File::put($uniPath, json_encode($uniData, JSON_UNESCAPED_SLASHES));
+        $this->info('Berhasil membuat storage/app/uni_dynamic.json dengan ' . count($dates) . ' tanggal & ' . count($eData) . ' emiten!');
+        return $uniPath;
     }
 }

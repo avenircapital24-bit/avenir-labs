@@ -60,6 +60,19 @@ const context = vm.createContext(mockWindow);
 try {
     vm.runInContext(scriptCode, context);
 
+    const uniDynamicPath = path.join(__dirname, '../storage/app/uni_dynamic.json');
+    if (fs.existsSync(uniDynamicPath)) {
+        console.log('[WatchlistGenerator] Loading dynamic _UNI from:', uniDynamicPath);
+        try {
+            const dynamicUni = JSON.parse(fs.readFileSync(uniDynamicPath, 'utf8'));
+            if (dynamicUni && dynamicUni.days && dynamicUni.days.length) {
+                context._UNI = dynamicUni;
+            }
+        } catch (e) {
+            console.error('[WatchlistGenerator] Error loading dynamic _UNI:', e);
+        }
+    }
+
     if (context.dayRows && context._UNI) {
         context.ROWS = context.dayRows(context._UNI.days.length - 1);
         context.buildIndex();
