@@ -122,6 +122,7 @@ class WatchlistController extends Controller
             'trade_date'    => $data['trade_date'] ?? date('Y-m-d'),
             'close'         => $stockDetail['close'] ?? 0,
             'chg_1d'        => $stockDetail['chg_1d'] ?? 0,
+            'net_score'     => $stockDetail['net_score'] ?? count($matchedScreeners),
             'confirmations' => count($matchedScreeners),
             'metrics'       => [
                 'dist_ma5'            => $stockDetail['dist_ma5'] ?? 0,
@@ -132,8 +133,8 @@ class WatchlistController extends Controller
                 'dist_high_20d'       => $stockDetail['dist_high_20d'] ?? 0,
                 'low_20d'             => $stockDetail['low_20d'] ?? 0,
                 'dist_low_20d'        => $stockDetail['dist_low_20d'] ?? 0,
-                'bid_offer_imbalance' => rand(-50, 99),
-                'foreign_net_5d'      => rand(-10, 50),
+                'bid_offer_imbalance' => $stockDetail['bid_offer'] ?? rand(-50, 99),
+                'foreign_net_5d'      => $stockDetail['foreign_5d'] ?? rand(-10, 50),
                 'freq_trend'          => rand(1, 5),
                 'market_cap_t'        => round(($stockDetail['value'] ?? 100000000) / 1000000, 2),
             ],
@@ -152,7 +153,7 @@ class WatchlistController extends Controller
             'track_days'      => 41,
             'track_from'      => '17 Jun 2026',
 
-            // Konsensus trading: skor bersih >= +3
+            // Konsensus trading v8: skor bersih >= +3 + data levels (Area entri, TP1, TP2, Batas risiko)
             'consensus' => [
                 'active' => [
                     [
@@ -164,8 +165,17 @@ class WatchlistController extends Controller
                         'entry_date'        => '2026-08-10',
                         'entry_days'        => 2,
                         'entry_ret'         => 1.04,
-                        'matched_screeners' => ['Bid Pressure + Foreign Inflow', 'Resistance Breakout on Volume', 'MA Crossover Buy Signal'],
+                        'matched_screeners' => ['Quiet Volume Strong Close', 'Bid Pressure + Foreign Inflow', 'Resistance Breakout on Volume'],
                         'warning_count'     => 0,
+                        'levels'            => [
+                            'dari'     => 965,
+                            'sampai'   => 975,
+                            'tp1'      => 1035,
+                            'tp2'      => 1095,
+                            'batas'    => 915,
+                            'resisten' => 975,
+                            'status'   => 'ideal', // 'ideal' | 'wajar' | 'melar'
+                        ],
                     ],
                     [
                         'symbol'            => 'ADMR',
@@ -176,8 +186,17 @@ class WatchlistController extends Controller
                         'entry_date'        => '2026-08-11',
                         'entry_days'        => 1,
                         'entry_ret'         => 2.86,
-                        'matched_screeners' => ['MA Crossover Buy Signal', 'Bid Pressure + Foreign Inflow'],
+                        'matched_screeners' => ['Wide Range Quiet Frequency', 'Resistance Breakout on Volume', 'Bid Pressure + Foreign Inflow'],
                         'warning_count'     => 0,
+                        'levels'            => [
+                            'dari'     => 1570,
+                            'sampai'   => 1615,
+                            'tp1'      => 1710,
+                            'tp2'      => 1810,
+                            'batas'    => 1520,
+                            'resisten' => 1655,
+                            'status'   => 'ideal',
+                        ],
                     ],
                     [
                         'symbol'            => 'HRTA',
@@ -188,8 +207,17 @@ class WatchlistController extends Controller
                         'entry_date'        => '2026-08-10',
                         'entry_days'        => 2,
                         'entry_ret'         => -0.91,
-                        'matched_screeners' => ['Calm Day Near High', 'Resistance Breakout on Volume'],
+                        'matched_screeners' => ['Calm Day Near High', 'Volatile Resistance Breakout'],
                         'warning_count'     => 1,
+                        'levels'            => [
+                            'dari'     => 2115,
+                            'sampai'   => 2180,
+                            'tp1'      => 2310,
+                            'tp2'      => 2440,
+                            'batas'    => 2050,
+                            'resisten' => 2220,
+                            'status'   => 'wajar',
+                        ],
                     ],
                 ],
                 'removed' => [
@@ -208,54 +236,101 @@ class WatchlistController extends Controller
                 ],
             ],
 
-            // Trading Sections (3 Kategori: buy / wait / avoid)
+            // Trading Sections v8 (4 Kategori: hit / buy / wait / avoid)
             'sections' => [
+                [
+                    'id'       => 'hit',
+                    'badge'    => 'menarik',
+                    'name'     => 'Peluang Kenaikan Tertinggi',
+                    'subtitle' => 'disusun khusus untuk memaksimalkan peluang kenaikan di atas 2% dalam lima hari bursa',
+                    'screeners' => [
+                        [
+                            'id'           => 'quiet_volume_strong_close',
+                            'name'         => 'Quiet Volume Strong Close',
+                            'mech'         => 'Peluang naik',
+                            'tier'         => 1,
+                            'is_warning'   => false,
+                            'description'  => 'Saham bergejolak yang ditutup di bagian atas rentang hariannya, namun volumenya justru di bawah rata-rata. Kenaikan yang tidak disertai keramaian menyisakan ruang untuk lanjut.',
+                            'rules'        => ['Volume < rata-rata', 'ATR > 4%', 'Penutupan > 60% rentang harian', 'Nilai transaksi >= 3M'],
+                            'track_record' => ['win5' => 63, 'market5' => 51, 'excess' => 12, 'n' => 84],
+                            'stocks'       => [
+                                ['symbol' => 'DSSA', 'name' => 'Dian Swastatika Sentosa Tbk', 'close' => 975, 'chg_1d' => 0.52, 'dist_ma5' => 8.8, 'dist_ma20' => 13.9, 'vol_ratio_20' => 0.8, 'value' => 1299400000000, 'bid_offer' => 45.2, 'foreign_5d' => 12.4, 'net_score' => 5],
+                            ],
+                        ],
+                        [
+                            'id'           => 'wide_range_quiet_frequency',
+                            'name'         => 'Wide Range Quiet Frequency',
+                            'mech'         => 'Peluang naik',
+                            'tier'         => 1,
+                            'is_warning'   => false,
+                            'description'  => 'Rentang pergerakan 10 hari lebar, frekuensi transaksi di bawah rata-rata, dan penutupan di bagian atas rentang harian. Peluang naik lebih dari 2% dalam lima hari: 70%.',
+                            'rules'        => ['Rasio frekuensi < 1.0', 'Rentang 10 hari > 15%', 'Penutupan > 60% rentang harian', 'Nilai >= 3M'],
+                            'track_record' => ['win5' => 70, 'market5' => 51, 'excess' => 19, 'n' => 62],
+                            'stocks'       => [
+                                ['symbol' => 'ADMR', 'name' => 'Alamtri Minerals Indonesia Tbk.', 'close' => 1615, 'chg_1d' => 2.86, 'dist_ma5' => 2.8, 'dist_ma20' => 8.2, 'vol_ratio_20' => 0.9, 'value' => 35528000000, 'bid_offer' => 32.1, 'foreign_5d' => 8.1, 'net_score' => 4],
+                            ],
+                        ],
+                        [
+                            'id'           => 'calm_day_near_high',
+                            'name'         => 'Calm Day Near High',
+                            'mech'         => 'Peluang naik',
+                            'tier'         => 1,
+                            'is_warning'   => false,
+                            'description'  => 'Bergejolak, menempel di puncak 20 hari, tetapi hari ini bergerak tenang. Ini formula dengan peluang tertinggi untuk kenaikan lebih dari 2% keesokan harinya: 45% (dua kali lipat acuan).',
+                            'rules'        => ['Perubahan hari ini < 2%', 'ATR > 4%', 'Jarak ke puncak 20h > -1%', 'Nilai >= 3M'],
+                            'track_record' => ['win5' => 68, 'market5' => 51, 'excess' => 17, 'n' => 112],
+                            'stocks'       => [
+                                ['symbol' => 'HRTA', 'name' => 'Hartadinata Abadi Tbk.', 'close' => 2180, 'chg_1d' => 1.39, 'dist_ma5' => 3.1, 'dist_ma20' => 9.7, 'vol_ratio_20' => 0.7, 'value' => 18600000000, 'bid_offer' => 22.1, 'foreign_5d' => 2.1, 'net_score' => 3],
+                                ['symbol' => 'BUVA', 'name' => 'Bukit Uluwatu Villa Tbk.', 'close' => 785, 'chg_1d' => -1.3, 'dist_ma5' => 1.1, 'dist_ma20' => 5.4, 'vol_ratio_20' => 0.9, 'value' => 12000000000, 'bid_offer' => 15.2, 'foreign_5d' => 1.1, 'net_score' => 2],
+                            ],
+                        ],
+                    ],
+                ],
                 [
                     'id'       => 'buy',
                     'badge'    => 'menarik',
                     'name'     => 'Layak Ditelusuri',
-                    'subtitle' => 'memenuhi setidaknya satu strategi utama dengan konfirmasi volume dan arah',
+                    'subtitle' => 'kondisinya terukur lebih baik daripada rata-rata pasar di dua periode pengujian terpisah',
                     'screeners' => [
+                        [
+                            'id'           => 'resistance_breakout_volume',
+                            'name'         => 'Resistance Breakout on Volume',
+                            'mech'         => 'Breakout',
+                            'tier'         => 1,
+                            'is_warning'   => false,
+                            'description'  => 'Menembus resisten lebih dari 3% disertai volume di atas rata-rata. Penembusan yang diikuti volume menunjukkan permintaan nyata.',
+                            'rules'        => ['Harga > resisten 20h x 1.03', 'Volume > 1,5x rata-rata 20h', 'Nilai >= 3M'],
+                            'track_record' => ['win5' => 72, 'market5' => 51, 'excess' => 21, 'n' => 94],
+                            'stocks'       => [
+                                ['symbol' => 'DSSA', 'name' => 'Dian Swastatika Sentosa Tbk', 'close' => 975, 'chg_1d' => 0.52, 'dist_ma5' => 8.8, 'dist_ma20' => 13.9, 'vol_ratio_20' => 2.7, 'value' => 1299400000000, 'bid_offer' => 45.2, 'foreign_5d' => 12.4, 'net_score' => 5],
+                                ['symbol' => 'HRTA', 'name' => 'Hartadinata Abadi Tbk.', 'close' => 2180, 'chg_1d' => 1.39, 'dist_ma5' => 3.1, 'dist_ma20' => 9.7, 'vol_ratio_20' => 3.2, 'value' => 18600000000, 'bid_offer' => 22.1, 'foreign_5d' => 2.1, 'net_score' => 3],
+                            ],
+                        ],
                         [
                             'id'           => 'bid_pressure_foreign_inflow',
                             'name'         => 'Bid Pressure + Foreign Inflow',
                             'mech'         => 'Aliran dana',
                             'tier'         => 1,
                             'is_warning'   => false,
-                            'description'  => 'Antrean beli jauh melebihi antrean jual, didorong oleh net buy asing yang signifikan dalam 5 hari bursa terakhir. Kombinasi ini menunjukkan akumulasi terkoordinasi dari pelaku institusional.',
-                            'rules'        => ['Antrean beli > 0', 'Asing net buy 5h > 0%', 'Nilai transaksi >= 3M'],
+                            'description'  => 'Antrean beli jauh melebihi antrean jual di penutupan, asing mencatat net buy sepekan, dan kapitalisasi masih di bawah Rp 5 triliun.',
+                            'rules'        => ['Antrean beli > 25%', 'Asing net buy 5h > 0%', 'Kapitalisasi < Rp 5T', 'Nilai >= 3M'],
                             'track_record' => ['win5' => 68, 'market5' => 51, 'excess' => 17, 'n' => 128],
-                            'stocks' => [
-                                ['symbol' => 'DSSA', 'name' => 'Dian Swastatika Sentosa Tbk', 'close' => 975, 'chg_1d' => 0.52, 'dist_ma5' => 8.8, 'dist_ma20' => 13.9, 'vol_ratio_20' => 2.7, 'value' => 1299400000000, 'bid_offer' => 45.2, 'foreign_5d' => 12.4, 'net_score' => 5],
+                            'stocks'       => [
                                 ['symbol' => 'ADMR', 'name' => 'Alamtri Minerals Indonesia Tbk.', 'close' => 1615, 'chg_1d' => 2.86, 'dist_ma5' => 2.8, 'dist_ma20' => 8.2, 'vol_ratio_20' => 1.6, 'value' => 35528000000, 'bid_offer' => 32.1, 'foreign_5d' => 8.1, 'net_score' => 4],
                                 ['symbol' => 'AGII', 'name' => 'Samator Indo Gas Tbk.', 'close' => 2900, 'chg_1d' => 0.35, 'dist_ma5' => 1.2, 'dist_ma20' => 5.4, 'vol_ratio_20' => 1.4, 'value' => 24900000000, 'bid_offer' => 28.9, 'foreign_5d' => 5.2, 'net_score' => 3],
                             ],
                         ],
                         [
-                            'id'           => 'resistance_breakout_volume',
-                            'name'         => 'Resistance Breakout on Volume',
-                            'mech'         => 'Penembusan',
+                            'id'           => 'frequency_dry_up_weakness',
+                            'name'         => 'Frequency Dry Up on Weakness',
+                            'mech'         => 'Kejenuhan jual',
                             'tier'         => 1,
                             'is_warning'   => false,
-                            'description'  => 'Harga berhasil menembus resisten puncak 20 hari dengan margin lebih dari 3%, disertai lonjakan volume di atas rata-rata.',
-                            'rules'        => ['Harga > resisten CSA x 1.03', 'Volume > rata-rata 20h'],
-                            'track_record' => ['win5' => 72, 'market5' => 51, 'excess' => 21, 'n' => 94],
-                            'stocks' => [
-                                ['symbol' => 'HRTA', 'name' => 'Hartadinata Abadi Tbk.', 'close' => 2180, 'chg_1d' => 1.39, 'dist_ma5' => 3.1, 'dist_ma20' => 9.7, 'vol_ratio_20' => 3.2, 'value' => 18600000000, 'bid_offer' => 22.1, 'foreign_5d' => 2.1, 'net_score' => 3],
-                                ['symbol' => 'ACES', 'name' => 'Aspirasi Hidup Indonesia Tbk.', 'close' => 360, 'chg_1d' => 0.0, 'dist_ma5' => 1.8, 'dist_ma20' => 3.4, 'vol_ratio_20' => 1.1, 'value' => 11686000000, 'bid_offer' => -66.1, 'foreign_5d' => -3.5, 'net_score' => 2],
-                            ],
-                        ],
-                        [
-                            'id'           => 'ma_crossover_buy',
-                            'name'         => 'MA Crossover Buy Signal',
-                            'mech'         => 'Tren',
-                            'tier'         => 1,
-                            'is_warning'   => false,
-                            'description'  => 'MA5 baru saja melewati MA20 dari bawah (golden cross), menandai awal potensi tren naik baru.',
-                            'rules'        => ['MA5 baru potong MA20 dari bawah', 'MA5 naik & MA10 naik'],
+                            'description'  => 'Harga melemah sepekan dan jumlah transaksi mengering lebih dari 20%. Peminat jual menipis, bukan bertambah.',
+                            'rules'        => ['Return 5h < -3%', 'Tren frekuensi < -20%', 'Nilai >= 3M'],
                             'track_record' => ['win5' => 65, 'market5' => 51, 'excess' => 14, 'n' => 77],
-                            'stocks' => [
-                                ['symbol' => 'ADMR', 'name' => 'Alamtri Minerals Indonesia Tbk.', 'close' => 1615, 'chg_1d' => 2.86, 'dist_ma5' => 2.8, 'dist_ma20' => 8.2, 'vol_ratio_20' => 1.6, 'value' => 35528000000, 'bid_offer' => 32.1, 'foreign_5d' => 8.1, 'net_score' => 4],
+                            'stocks'       => [
+                                ['symbol' => 'ACES', 'name' => 'Aspirasi Hidup Indonesia Tbk.', 'close' => 360, 'chg_1d' => 0.0, 'dist_ma5' => 1.8, 'dist_ma20' => 3.4, 'vol_ratio_20' => 1.1, 'value' => 11686000000, 'bid_offer' => -66.1, 'foreign_5d' => -3.5, 'net_score' => 2],
                             ],
                         ],
                     ],
@@ -264,32 +339,31 @@ class WatchlistController extends Controller
                     'id'       => 'wait',
                     'badge'    => 'tunggu',
                     'name'     => 'Pantau Dulu',
-                    'subtitle' => 'punya ciri menarik tapi belum ada konfirmasi arah yang kuat',
+                    'subtitle' => 'kondisinya menonjol tetapi hasilnya belum konsisten, atau peluang naik dan turunnya seimbang',
                     'screeners' => [
                         [
-                            'id'           => 'calm_day_near_high',
-                            'name'         => 'Calm Day Near High',
-                            'mech'         => 'Konsolidasi',
+                            'id'           => 'volume_buildup_bid_support',
+                            'name'         => 'Volume Build-Up with Bid Support',
+                            'mech'         => 'Order book',
                             'tier'         => 2,
                             'is_warning'   => false,
-                            'description'  => 'Saham konsolidasi dengan volatilitas rendah di dekat puncak 20 hari. Pullback sehat setelah kenaikan — menunggu konfirmasi arah berikutnya.',
-                            'rules'        => ['Harga dalam 5% dari puncak 20h', 'Volatilitas 20h rendah', 'Volume < rata-rata'],
-                            'track_record' => ['win5' => 58, 'market5' => 51, 'excess' => 7, 'n' => 112],
-                            'stocks' => [
-                                ['symbol' => 'BUVA', 'name' => 'Bukit Uluwatu Villa Tbk.', 'close' => 785, 'chg_1d' => -1.3, 'dist_ma5' => 1.1, 'dist_ma20' => 5.4, 'vol_ratio_20' => 0.9, 'value' => 12000000000, 'bid_offer' => 15.2, 'foreign_5d' => 1.1, 'net_score' => 2],
+                            'description'  => 'Rata-rata volume 5 hari naik >50% dibanding 5 hari sebelumnya DAN antrean beli dominan.',
+                            'rules'        => ['Tren volume 10h > 50%', 'Antrean beli > 25%', 'Nilai >= 3M'],
+                            'track_record' => ['win5' => 47, 'market5' => 51, 'excess' => -4, 'n' => 92],
+                            'stocks'       => [
                                 ['symbol' => 'SOCI', 'name' => 'Soechi Lines Tbk.', 'close' => 505, 'chg_1d' => 0.0, 'dist_ma5' => 0.5, 'dist_ma20' => 4.2, 'vol_ratio_20' => 0.8, 'value' => 8900000000, 'bid_offer' => 8.4, 'foreign_5d' => 0.5, 'net_score' => 2],
                             ],
                         ],
                         [
-                            'id'           => 'retracement_to_ma5',
-                            'name'         => 'Retracement to MA5',
-                            'mech'         => 'Retracement',
+                            'id'           => 'far_above_ma20',
+                            'name'         => 'Far Above MA20',
+                            'mech'         => 'Momentum',
                             'tier'         => 2,
                             'is_warning'   => false,
-                            'description'  => 'Harga menyentuh kembali MA5 dalam tren naik (MA5 > MA10 > MA20). Entry retracement klasik — tunggu konfirmasi penutupan di atas MA5.',
-                            'rules'        => ['MA5 > MA10 > MA20', 'Harga menyentuh MA5', 'Tren naik 10h'],
-                            'track_record' => ['win5' => 60, 'market5' => 51, 'excess' => 9, 'n' => 88],
-                            'stocks' => [
+                            'description'  => 'Harga >20% di atas MA20. Hasil simetris (peluang naik/turun seimbang). Tunggu konfirmasi arah.',
+                            'rules'        => ['Jarak MA20 >= 20%', 'Nilai >= 5M'],
+                            'track_record' => ['win5' => 50, 'market5' => 51, 'excess' => -1, 'n' => 68],
+                            'stocks'       => [
                                 ['symbol' => 'AADI', 'name' => 'Adaro Andalan Indonesia Tbk.', 'close' => 9350, 'chg_1d' => 0.81, 'dist_ma5' => 0.8, 'dist_ma20' => 4.2, 'vol_ratio_20' => 1.1, 'value' => 46719000000, 'bid_offer' => -99.6, 'foreign_5d' => -2.5, 'net_score' => 1],
                             ],
                         ],
@@ -298,33 +372,33 @@ class WatchlistController extends Controller
                 [
                     'id'       => 'avoid',
                     'badge'    => 'hindari',
-                    'name'     => 'Perlu Kehati-hatian',
-                    'subtitle' => 'sinyal tekanan jual, distribusi, atau distorsi yang perlu diwaspadai',
+                    'name'     => 'Sebaiknya Dihindari',
+                    'subtitle' => 'terukur berkinerja di bawah rata-rata pasar di dua periode pengujian; ditampilkan agar tidak keliru dikejar',
                     'screeners' => [
                         [
-                            'id'           => 'heavy_offer_distribution',
-                            'name'         => 'Heavy Offer Imbalance & Distribution',
-                            'mech'         => 'Tekanan jual',
+                            'id'           => 'overextended_spike',
+                            'name'         => 'Overextended Spike',
+                            'mech'         => 'Peringatan',
                             'tier'         => 3,
                             'is_warning'   => true,
-                            'description'  => 'Antrean jual melimpah diiringi distribusi asing dan penurunan di bawah MA20. Pola ini sering mendahului pelemahan lebih lanjut.',
-                            'rules'        => ['Antrean jual dominan < -30%', 'Asing net sell 5h', 'Harga < MA20'],
+                            'description'  => 'Melonjak >4% dengan volume berlipat. Membeli pada pembukaan berikutnya terukur merugi.',
+                            'rules'        => ['Perubahan >= 4%', 'Rasio volume >= 2x', 'Nilai >= 5M'],
                             'track_record' => ['win5' => 34, 'market5' => 51, 'excess' => -17, 'n' => 64],
-                            'stocks' => [
+                            'stocks'       => [
                                 ['symbol' => 'FUTR', 'name' => 'Futura Energi Global Tbk.', 'close' => 350, 'chg_1d' => -2.2, 'dist_ma5' => -3.1, 'dist_ma20' => -8.5, 'vol_ratio_20' => 1.8, 'value' => 15000000000, 'bid_offer' => -45.2, 'foreign_5d' => -8.4, 'net_score' => -2],
-                                ['symbol' => 'KAQI', 'name' => 'Jantra Grupo Indonesia Tbk.', 'close' => 97, 'chg_1d' => 1.0, 'dist_ma5' => -1.2, 'dist_ma20' => -4.1, 'vol_ratio_20' => 1.1, 'value' => 7200000000, 'bid_offer' => -28.9, 'foreign_5d' => -3.1, 'net_score' => -1],
                             ],
                         ],
                         [
-                            'id'           => 'breakdown_below_support',
-                            'name'         => 'Breakdown Below Support',
-                            'mech'         => 'Penembusan bawah',
+                            'id'           => 'oversold_below_ma20',
+                            'name'         => 'Oversold Below MA20',
+                            'mech'         => 'Pembalikan',
                             'tier'         => 3,
                             'is_warning'   => true,
-                            'description'  => 'Harga menembus support CSA lebih dari 3% ke bawah.',
-                            'rules'        => ['Harga < support CSA x 0.97', 'Tren turun (lower highs & lows)'],
+                            'description'  => 'Tertekan >10% di bawah MA20. Murah bukan berarti akan memantul; kinerja terburuk pada pengujian.',
+                            'rules'        => ['Jarak MA20 <= -10%', 'Nilai >= 5M'],
                             'track_record' => ['win5' => 31, 'market5' => 51, 'excess' => -20, 'n' => 48],
-                            'stocks' => [
+                            'stocks'       => [
+                                ['symbol' => 'KAQI', 'name' => 'Jantra Grupo Indonesia Tbk.', 'close' => 97, 'chg_1d' => 1.0, 'dist_ma5' => -1.2, 'dist_ma20' => -4.1, 'vol_ratio_20' => 1.1, 'value' => 7200000000, 'bid_offer' => -28.9, 'foreign_5d' => -3.1, 'net_score' => -1],
                                 ['symbol' => 'ADHI', 'name' => 'Adhi Karya (Persero) Tbk.', 'close' => 144, 'chg_1d' => 0.0, 'dist_ma5' => -2.4, 'dist_ma20' => -9.1, 'vol_ratio_20' => 1.3, 'value' => 1604000000, 'bid_offer' => -93.7, 'foreign_5d' => -3.2, 'net_score' => -2],
                             ],
                         ],
@@ -332,13 +406,13 @@ class WatchlistController extends Controller
                 ],
             ],
 
-            // Fundamental / Investing Sections (4 Kategori: fgrow / fqual / fval / fwarn)
+            // Fundamental / Investing Sections v8 (3 Kategori: growth / value / fwarn)
             'fundamental_sections' => [
                 [
-                    'id'       => 'fgrow',
+                    'id'       => 'growth',
                     'badge'    => 'menarik',
-                    'name'     => 'Pertumbuhan Konsisten',
-                    'subtitle' => 'laba dan pendapatan tumbuh cepat dengan pengembalian modal tinggi',
+                    'name'     => 'Pertumbuhan',
+                    'subtitle' => 'laba dan pendapatan yang tumbuh cepat dengan pengembalian modal tinggi',
                     'screeners' => [
                         [
                             'id'           => 'compounding_earnings_growth',
@@ -347,57 +421,47 @@ class WatchlistController extends Controller
                             'tier'         => 1,
                             'is_warning'   => false,
                             'description'  => 'Laba per saham tumbuh lebih dari 20% dibanding setahun lalu dan rata-rata lebih dari 20% per tahun selama tiga tahun, dengan ROE di atas 15%.',
-                            'rules'        => ['EPS YoY > 20%', 'EPS CAGR 3 tahun > 20%', 'ROE >= 15%'],
+                            'rules'        => ['EPS YoY > 20%', 'EPS CAGR 3 tahun > 20%', 'ROE (TTM) > 15%'],
                             'track_record' => null,
-                            'stocks' => [
+                            'stocks'       => [
                                 ['symbol' => 'HRTA', 'name' => 'Hartadinata Abadi Tbk.', 'close' => 2180, 'chg_1d' => 1.39, 'value' => 18600000000, 'roe' => 30.29, 'per' => 10.26, 'pbv' => 3.11, 'der' => 2.9, 'eps_yoy' => 36.5, 'eps_cagr3' => 22.4, 'period' => 'Q4 2025', 'net_score' => 4],
                                 ['symbol' => 'DSSA', 'name' => 'Dian Swastatika Sentosa Tbk', 'close' => 975, 'chg_1d' => 0.52, 'value' => 1299400000000, 'roe' => 36.0, 'per' => 2.6, 'pbv' => 0.93, 'der' => 0.78, 'eps_yoy' => 25.1, 'eps_cagr3' => 28.3, 'period' => 'Q4 2025', 'net_score' => 5],
                                 ['symbol' => 'ADMR', 'name' => 'Alamtri Minerals Indonesia Tbk.', 'close' => 1615, 'chg_1d' => 2.86, 'value' => 35528000000, 'roe' => 15.79, 'per' => 17.83, 'pbv' => 2.82, 'der' => 0.68, 'eps_yoy' => 21.2, 'eps_cagr3' => 24.1, 'period' => 'Q4 2025', 'net_score' => 4],
                             ],
                         ],
                         [
-                            'id'           => 'high_roe_quality_growth',
-                            'name'         => 'High ROE Quality Growth',
-                            'mech'         => 'Kualitas modal',
+                            'id'           => 'cash_backed_high_return',
+                            'name'         => 'Cash-Backed High Return',
+                            'mech'         => 'Kualitas',
                             'tier'         => 1,
                             'is_warning'   => false,
-                            'description'  => 'ROE sangat tinggi dan stabil. Pertumbuhan pendapatan dua digit membuktikan skala bisnis.',
-                            'rules'        => ['ROE (TTM) >= 20%', 'Pendapatan YoY >= 10%', 'D/E <= 1,5 (non-keuangan)'],
+                            'description'  => 'Laba yang benar-benar berubah menjadi kas: arus kas operasi minimal 80% dari laba bersih, FCF positif, utang terkendali.',
+                            'rules'        => ['Kas operasi (TTM) > 0,8x laba bersih', 'FCF (TTM) > 0', 'Liabilitas < 5x laba bersih', 'ROE >= 15%', 'ROIC >= 12%', 'Marjin bersih > 20%'],
                             'track_record' => null,
-                            'stocks' => [
-                                ['symbol' => 'BBCA', 'name' => 'Bank Central Asia Tbk.', 'close' => 6450, 'chg_1d' => -0.31, 'value' => 1586828000000, 'roe' => 20.43, 'per' => 13.82, 'pbv' => 2.82, 'der' => 4.6, 'eps_yoy' => 5.2, 'eps_cagr3' => 12.8, 'period' => 'Q4 2025', 'net_score' => 3],
-                                ['symbol' => 'BMRI', 'name' => 'Bank Mandiri (Persero) Tbk.', 'close' => 4720, 'chg_1d' => 0.43, 'value' => 2829948000000, 'roe' => 17.19, 'per' => 7.83, 'pbv' => 1.35, 'der' => 6.76, 'eps_yoy' => 2.2, 'eps_cagr3' => 8.4, 'period' => 'Q4 2025', 'net_score' => 2],
+                            'stocks'       => [
+                                ['symbol' => 'ESSA', 'name' => 'Surya Esa Perkasa Tbk.', 'close' => 710, 'chg_1d' => -0.28, 'value' => 10850000000, 'roe' => 6.9, 'npm' => 27.5, 'cash_conv' => 1.4, 'der' => 0.11, 'per' => 18.09, 'period' => 'Q4 2025', 'net_score' => 2],
                             ],
                         ],
-                    ],
-                ],
-                [
-                    'id'       => 'fqual',
-                    'badge'    => 'menarik',
-                    'name'     => 'Kualitas Laba',
-                    'subtitle' => 'laba didukung arus kas nyata, tidak bergantung pada akrual',
-                    'screeners' => [
                         [
-                            'id'           => 'quality_high_yield',
-                            'name'         => 'Quality High Yield',
-                            'mech'         => 'Kualitas + Nilai',
+                            'id'           => 'mid_cap_growth_fair_value',
+                            'name'         => 'Mid Cap Growth at Fair Value',
+                            'mech'         => 'Nilai & tumbuh',
                             'tier'         => 1,
                             'is_warning'   => false,
-                            'description'  => 'Marjin bersih tinggi dan konversi laba ke kas sangat sehat.',
-                            'rules'        => ['ROE >= 15%', 'Marjin bersih >= 12%', 'Kas operasi >= 1x laba bersih', 'D/E <= 1,5 (non-keuangan)'],
+                            'description'  => 'Perusahaan berkapitalisasi menengah yang pendapatannya tumbuh kencang, marjin sehat, dan EV/EBIT <= 20.',
+                            'rules'        => ['ROIC (TTM) > 10%', 'Kapitalisasi <= Rp 4T', 'Marjin bersih >= 10%', 'Pendapatan YoY > 25%', 'EV/EBIT <= 20'],
                             'track_record' => null,
-                            'stocks' => [
-                                ['symbol' => 'ESSA', 'name' => 'Surya Esa Perkasa Tbk.', 'close' => 710, 'chg_1d' => -0.28, 'value' => 10850000000, 'roe' => 6.9, 'npm' => 27.5, 'cash_conv' => 1.4, 'der' => 0.11, 'per' => 18.09, 'period' => 'Q4 2025', 'net_score' => 2],
+                            'stocks'       => [
                                 ['symbol' => 'AALI', 'name' => 'Astra Agro Lestari Tbk.', 'close' => 7175, 'chg_1d' => -0.35, 'value' => 6534000000, 'roe' => 12.4, 'npm' => 14.2, 'cash_conv' => 1.2, 'der' => 0.56, 'per' => 9.8, 'period' => 'Q4 2025', 'net_score' => 2],
                             ],
                         ],
                     ],
                 ],
                 [
-                    'id'       => 'fval',
-                    'badge'    => 'tunggu',
-                    'name'     => 'Nilai',
-                    'subtitle' => 'dihargai murah relatif terhadap kualitas fundamentalnya',
+                    'id'       => 'value',
+                    'badge'    => 'menarik',
+                    'name'     => 'Nilai & Kualitas',
+                    'subtitle' => 'kriteria mazhab investor klasik',
                     'screeners' => [
                         [
                             'id'           => 'defensive_value_screen',
@@ -406,11 +470,24 @@ class WatchlistController extends Controller
                             'tier'         => 2,
                             'is_warning'   => false,
                             'description'  => 'Harga murah terhadap laba dan nilai buku, utang tidak berlebihan, dan laba tetap positif. Klasik Benjamin Graham.',
-                            'rules'        => ['PER <= 15', 'PBV <= 1,5', 'D/E <= 1 (non-keuangan)', 'Laba bersih (TTM) > 0'],
+                            'rules'        => ['P/E <= 15', 'P/BV <= 1,5', 'P/E x P/BV <= 22,5', 'D/E <= 1 (non-keuangan)', 'Laba bersih > 0'],
                             'track_record' => null,
-                            'stocks' => [
+                            'stocks'       => [
                                 ['symbol' => 'ADRO', 'name' => 'Alamtri Resources Indonesia Tbk.', 'close' => 2520, 'chg_1d' => -0.39, 'value' => 44140000000, 'roe' => 8.95, 'per' => 10.09, 'pbv' => 0.9, 'der' => 0.36, 'npm' => 8.5, 'period' => 'Q4 2025', 'net_score' => 2],
                                 ['symbol' => 'INDF', 'name' => 'Indofood Sukses Makmur Tbk.', 'close' => 6350, 'chg_1d' => 0.0, 'value' => 79496000000, 'roe' => 8.89, 'per' => 5.22, 'pbv' => 0.46, 'der' => 0.81, 'npm' => 9.2, 'period' => 'Q4 2025', 'net_score' => 2],
+                            ],
+                        ],
+                        [
+                            'id'           => 'durable_return_on_equity',
+                            'name'         => 'Durable Return on Equity',
+                            'mech'         => 'Kualitas',
+                            'tier'         => 2,
+                            'is_warning'   => false,
+                            'description'  => 'Pengembalian ekuitas tinggi yang bertahan, disertai konversi kas yang baik dan marjin tebal.',
+                            'rules'        => ['ROE (TTM) >= 18%', 'Marjin bersih >= 12%', 'Kas operasi >= laba bersih', 'D/E <= 1,5'],
+                            'track_record' => null,
+                            'stocks'       => [
+                                ['symbol' => 'BBCA', 'name' => 'Bank Central Asia Tbk.', 'close' => 6450, 'chg_1d' => -0.31, 'value' => 1586828000000, 'roe' => 20.43, 'per' => 13.82, 'pbv' => 2.82, 'der' => 4.6, 'eps_yoy' => 5.2, 'eps_cagr3' => 12.8, 'period' => 'Q4 2025', 'net_score' => 3],
                             ],
                         ],
                         [
@@ -419,11 +496,24 @@ class WatchlistController extends Controller
                             'mech'         => 'Nilai',
                             'tier'         => 2,
                             'is_warning'   => false,
-                            'description'  => 'Pengembalian tinggi atas modal yang dipakai, namun dihargai murah terhadap laba operasinya.',
+                            'description'  => 'Perusahaan yang menghasilkan pengembalian tinggi atas modal yang dipakai, namun dihargai murah.',
                             'rules'        => ['EV/EBIT <= 12', 'ROIC (TTM) >= 15%'],
                             'track_record' => null,
-                            'stocks' => [
+                            'stocks'       => [
                                 ['symbol' => 'AADI', 'name' => 'Adaro Andalan Indonesia Tbk.', 'close' => 9350, 'chg_1d' => 0.81, 'value' => 46719000000, 'roe' => 20.83, 'per' => 6.88, 'pbv' => 1.43, 'der' => 0.56, 'npm' => 15.8, 'period' => 'Q4 2025', 'net_score' => 3],
+                            ],
+                        ],
+                        [
+                            'id'           => 'growth_at_reasonable_price',
+                            'name'         => 'Growth at Reasonable Price',
+                            'mech'         => 'Tumbuh wajar',
+                            'tier'         => 2,
+                            'is_warning'   => false,
+                            'description'  => 'Rasio harga terhadap laba lebih rendah daripada laju pertumbuhan labanya sendiri (PEG <= 1).',
+                            'rules'        => ['PEG <= 1', 'Pertumbuhan EPS > 15%', 'D/E <= 1,5'],
+                            'track_record' => null,
+                            'stocks'       => [
+                                ['symbol' => 'BMRI', 'name' => 'Bank Mandiri (Persero) Tbk.', 'close' => 4720, 'chg_1d' => 0.43, 'value' => 2829948000000, 'roe' => 17.19, 'per' => 7.83, 'pbv' => 1.35, 'der' => 6.76, 'eps_yoy' => 2.2, 'eps_cagr3' => 8.4, 'period' => 'Q4 2025', 'net_score' => 2],
                             ],
                         ],
                     ],
@@ -443,7 +533,7 @@ class WatchlistController extends Controller
                             'description'  => 'Laba bersih tercatat positif namun arus kas operasinya jauh lebih kecil, bahkan negatif.',
                             'rules'        => ['Laba bersih (TTM) > 0', 'Kas operasi < 0,5 x laba bersih'],
                             'track_record' => null,
-                            'stocks' => [
+                            'stocks'       => [
                                 ['symbol' => 'AGAR', 'name' => 'Asia Sejahtera Mina Tbk.', 'close' => 1030, 'chg_1d' => -14.87, 'value' => 5464000000, 'roe' => null, 'per' => null, 'pbv' => null, 'der' => null, 'npm' => null, 'period' => 'Q4 2025', 'net_score' => -1],
                             ],
                         ],
@@ -456,9 +546,22 @@ class WatchlistController extends Controller
                             'description'  => 'Liabilitas lebih dari dua kali ekuitas dengan pengembalian ekuitas yang tidak memadai. Emiten sektor keuangan dikecualikan.',
                             'rules'        => ['Bukan sektor keuangan', 'D/E > 2', 'ROE < 20%'],
                             'track_record' => null,
-                            'stocks' => [
+                            'stocks'       => [
                                 ['symbol' => 'GOTO', 'name' => 'GoTo Gojek Tokopedia Tbk.', 'close' => 51, 'chg_1d' => -1.92, 'value' => 45757600000, 'roe' => -4.13, 'per' => null, 'pbv' => 2.03, 'der' => 0.59, 'npm' => null, 'period' => 'Q4 2025', 'net_score' => -2],
                                 ['symbol' => 'CUAN', 'name' => 'Petrindo Jaya Kreasi Tbk.', 'close' => 1060, 'chg_1d' => -1.85, 'value' => 112420000000, 'roe' => 21.48, 'per' => 52.77, 'pbv' => 11.34, 'der' => 3.3, 'npm' => 12.1, 'period' => 'Q4 2025', 'net_score' => -1],
+                            ],
+                        ],
+                        [
+                            'id'           => 'shrinking_earnings',
+                            'name'         => 'Shrinking Earnings',
+                            'mech'         => 'Pertumbuhan',
+                            'tier'         => 3,
+                            'is_warning'   => true,
+                            'description'  => 'Laba per saham turun lebih dari 20% dibanding setahun lalu.',
+                            'rules'        => ['EPS YoY < -20%'],
+                            'track_record' => null,
+                            'stocks'       => [
+                                ['symbol' => 'EXCL', 'name' => 'XL Axiata Tbk.', 'close' => 2200, 'chg_1d' => -1.35, 'value' => 35000000000, 'roe' => -14.75, 'per' => null, 'pbv' => 1.79, 'der' => 2.84, 'eps_yoy' => -243.22, 'period' => 'Q4 2025', 'net_score' => -2],
                             ],
                         ],
                     ],

@@ -1,6 +1,6 @@
 <!-- 
   WatchlistConsensus.vue
-  Komponen Konsensus Screener 1:1 Avenir-Watchlist-6.html
+  Komponen Konsensus Screener 1:1 Avenir-Watchlist-8.html
 -->
 <template>
     <div class="ccontainer" v-if="hasConsensus">
@@ -59,6 +59,36 @@
                         · <span class="dn">{{ st.warning_count }} peringatan</span>
                     </template>
                 </div>
+
+                <!-- Levels Block (v8 Feature: Area Entri, Target 1, Target 2, Batas Risiko) -->
+                <div class="lvl" v-if="mode === 'trading' && st.levels">
+                    <div class="lvrow">
+                        <span class="lk">Area entri</span>
+                        <span class="lv">{{ formatNum(st.levels.dari) }} – {{ formatNum(st.levels.sampai) }}</span>
+                        <span :class="['lvtag', levelTagClass(st.levels.status)]" :title="levelTagTitle(st.levels.status)">
+                            {{ levelTagLabel(st.levels.status) }}
+                        </span>
+                    </div>
+                    <div class="lvrow" v-if="st.levels.tp1">
+                        <span class="lk">Target 1</span>
+                        <span class="lv up">{{ formatNum(st.levels.tp1) }}</span>
+                        <span class="lvpc up">+{{ calcPct(st.levels.tp1, st.close) }}%</span>
+                    </div>
+                    <div class="lvrow" v-if="st.levels.tp2">
+                        <span class="lk">Target 2</span>
+                        <span class="lv up">{{ formatNum(st.levels.tp2) }}</span>
+                        <span class="lvpc up">+{{ calcPct(st.levels.tp2, st.close) }}%</span>
+                    </div>
+                    <div class="lvrow" v-if="st.levels.batas">
+                        <span class="lk">Batas risiko</span>
+                        <span class="lv dn">{{ formatNum(st.levels.batas) }}</span>
+                        <span class="lvpc dn">{{ calcPct(st.levels.batas, st.close) }}%</span>
+                    </div>
+                    <div class="lvnote" v-if="st.levels.resisten">
+                        Resisten 20 hari di {{ formatNum(st.levels.resisten) }}
+                    </div>
+                </div>
+
                 <div class="ks" v-if="st.matched_screeners?.length">
                     {{ st.matched_screeners.slice(0, 3).join(' · ') }}{{ st.matched_screeners.length > 3 ? ` · +${st.matched_screeners.length - 3}` : '' }}
                 </div>
@@ -115,7 +145,6 @@ const props = defineProps({
         type: Object,
         default: () => ({ active: [], removed: [] }),
     },
-    // Untuk mode Investing: sections sebagai fallback
     sections: {
         type: Array,
         default: () => [],
@@ -137,6 +166,30 @@ const netScoreClass = (score) => {
     if (score >= 3) return 'hi';
     if (score < 0) return 'neg';
     return '';
+};
+
+const levelTagClass = (status) => {
+    if (status === 'ideal') return 'lv-ok';
+    if (status === 'melar') return 'lv-far';
+    return 'lv-mid';
+};
+
+const levelTagLabel = (status) => {
+    if (status === 'ideal') return 'area ideal';
+    if (status === 'melar') return 'sudah melar';
+    return 'masih wajar';
+};
+
+const levelTagTitle = (status) => {
+    if (status === 'ideal') return 'harga masih menempel di rata-rata 5 hari';
+    if (status === 'melar') return 'lebih dari 7% di atas MA5 — pada pengujian, masuk di kondisi ini berakhir impas';
+    return 'jarak ke rata-rata 5 hari belum ekstrem';
+};
+
+const calcPct = (target, current) => {
+    if (!target || !current) return '0.0';
+    const pct = ((target / current) - 1) * 100;
+    return (pct >= 0 ? '+' : '') + pct.toFixed(1);
 };
 
 // Trading: pakai consensus prop dari root data
@@ -266,6 +319,63 @@ const hasConsensus = computed(() =>
     margin-top: 7px;
     line-height: 1.5;
 }
+
+/* Levels Block (v8) */
+.lvl {
+    margin-top: 9px;
+    padding-top: 8px;
+    border-top: 1px solid #242424;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.lvrow {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 10.5px;
+}
+.lk {
+    color: #7C7C76;
+    width: 74px;
+    flex: none;
+}
+.lv {
+    font-weight: 700;
+    color: #EAEAE7;
+}
+.lvpc {
+    font-size: 9.5px;
+    margin-left: auto;
+}
+.lvtag {
+    font-size: 8.5px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 4px;
+    margin-left: auto;
+    cursor: help;
+}
+.lv-ok {
+    background: rgba(70, 196, 110, 0.12);
+    color: #46C46E;
+}
+.lv-mid {
+    background: #1C1C1C;
+    color: #7C7C76;
+}
+.lv-far {
+    background: rgba(217, 155, 62, 0.12);
+    color: #D99B3E;
+}
+.lvnote {
+    font-size: 9.5px;
+    color: #565651;
+    margin-top: 3px;
+}
+
 .ks {
     font-size: 10px;
     color: #7C7C76;
