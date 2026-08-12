@@ -1993,7 +1993,7 @@ function heroFor(code){
     const dummyPx=!!(D&&D.is_dummy);
     dm.innerHTML = (dummyPx||dummyFl) ? '<span class="demo-tag">Data demo'+(dummyPx?'':' · flow')+'</span>' : '';
   }
-  if($$$('heroTk')) $$$('heroTk').textContent = code;
+  if($$$('heroTk')) $$$('heroTk').textContent = code + ' . JK';
   if($$$('heroName')) $$$('heroName').textContent = i ? i.n : (D ? D.name : code);
   const px = D ? D.summary.last : (i ? i.px : null);
   if($$$('heroPx')) $$$('heroPx').textContent = 'Rp' + nf(px);
