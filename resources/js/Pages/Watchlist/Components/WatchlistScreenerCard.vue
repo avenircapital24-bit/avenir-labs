@@ -1,59 +1,80 @@
 <!-- 
   WatchlistScreenerCard.vue
-  Komponen Kartu Individu Screener 1:1 Avenir-Watchlist-4.html
+  Komponen Kartu Individu Screener 1:1 Avenir-Watchlist-6.html
 -->
 <template>
     <div :class="['card', screener.is_warning ? 'warn' : '']">
         <div class="chd">
             <div class="cname">
                 {{ screener.name }}
-                <span :class="['pill', 'p' + screener.tier]">
-                    {{ screener.tier === 1 ? 'Tier 1' : screener.tier === 2 ? 'Tier 2' : 'Tier 3' }}
-                </span>
-                <span v-if="screener.is_warning" class="pill p3">PERLU KEHATI-HATIAN</span>
+                <span :class="['pill', badgeCls]">{{ badgeLabel }}</span>
+                <span class="mech">{{ screener.mech }}</span>
             </div>
             <div class="cnt">{{ screener.stocks?.length || 0 }} saham</div>
         </div>
 
-        <div class="rec">
-            <b>Rekam jejak 5 hari:</b> <span class="up">68% naik</span> <span class="sep">(vs pasar 51%, +17 poin)</span> · 128 sinyal sejak 2 Jun 2026
-        </div>
-
         <div class="cd">{{ screener.description }}</div>
 
-        <div v-if="screener.rules && screener.rules.length" class="rules">
-            <span v-for="(rule, idx) in screener.rules" :key="idx" class="rule">{{ rule }}</span>
+        <!-- Rekam jejak dinamis dari data track_record -->
+        <div class="rec" v-if="screener.track_record && screener.track_record.n >= 30">
+            Rekam jejak 5 hari
+            <b>{{ screener.track_record.win5 }}%</b>
+            <span class="sep">·</span>
+            pasar {{ screener.track_record.market5 }}%
+            <span class="sep">·</span>
+            <span :class="screener.track_record.excess >= 0 ? 'up' : 'dn'">
+                {{ screener.track_record.excess >= 0 ? '+' : '' }}{{ screener.track_record.excess }} poin
+            </span>
+            <span class="sep">·</span>
+            {{ screener.track_record.n.toLocaleString('id-ID') }} sinyal sejak {{ trackFrom }}
         </div>
-        <div v-else class="rules">
-            <span class="rule">val ≥ 3M</span>
-            <span class="rule">chg_1d > 0</span>
-            <span class="rule">dist_ma20 > 0</span>
+        <div class="rec" v-else-if="screener.track_record">
+            Rekam jejak belum cukup — terus dikumpulkan sejak {{ trackFrom }}
         </div>
 
-        <WatchlistScreenerTable 
+        <WatchlistScreenerTable
             :screener="screener"
-            :stocks="screener.stocks" 
+            :stocks="screener.stocks"
             :mode="mode"
-            @select-stock="$emit('select-stock', $event)" 
+            @select-stock="$emit('select-stock', $event)"
         />
     </div>
 </template>
 
 <script setup>
+import { computed } from 'vue';
 import WatchlistScreenerTable from './WatchlistScreenerTable.vue';
 
-defineProps({
+const props = defineProps({
     screener: {
         type: Object,
         required: true,
+    },
+    sectionBadge: {
+        type: String,
+        default: 'tunggu', // 'menarik' | 'tunggu' | 'hindari'
     },
     mode: {
         type: String,
         default: 'trading',
     },
+    trackFrom: {
+        type: String,
+        default: '17 Jun 2026',
+    },
 });
 
 defineEmits(['select-stock']);
+
+const BADGE_MAP = {
+    menarik: ['p1', 'Menarik'],
+    tunggu:  ['p2', 'Pantau'],
+    hindari: ['p3', 'Hindari'],
+};
+
+const [badgeCls, badgeLabel] = computed(() => {
+    return BADGE_MAP[props.sectionBadge] ?? BADGE_MAP.tunggu;
+}).value;
 </script>
 
 <style scoped>
@@ -82,7 +103,7 @@ defineEmits(['select-stock']);
     letter-spacing: -.005em;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
     flex-wrap: wrap;
     color: #EAEAE7;
 }
@@ -110,6 +131,13 @@ defineEmits(['select-stock']);
 .p2 { background: #1C1C1C; color: #7C7C76; }
 .p3 { background: rgba(217, 155, 62, 0.12); color: #D99B3E; }
 
+.mech {
+    font-size: 9.5px;
+    color: #565651;
+    letter-spacing: .04em;
+    font-weight: 400;
+}
+
 .rec {
     display: flex;
     align-items: center;
@@ -124,21 +152,6 @@ defineEmits(['select-stock']);
 }
 .rec b { font-weight: 700; color: #B6B6B0; }
 .rec .up { color: #46C46E; }
+.rec .dn { color: #E2705C; }
 .rec .sep { color: #565651; }
-
-.rules {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: 11px;
-}
-.rule {
-    font-family: 'Arimo', Arial, monospace;
-    font-size: 10px;
-    color: #B6B6B0;
-    background: #101010;
-    border: 1px solid #242424;
-    border-radius: 5px;
-    padding: 4px 8px;
-}
 </style>

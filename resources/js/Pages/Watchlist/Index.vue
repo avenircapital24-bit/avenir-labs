@@ -1,6 +1,6 @@
 <!-- 
   Watchlist/Index.vue
-  Halaman Utama Fitur Watchlist Screener 1:1 Avenir-Watchlist-4.html
+  Halaman Utama Fitur Watchlist Screener 1:1 Avenir-Watchlist-6.html
 -->
 <template>
     <Head>
@@ -31,12 +31,16 @@
                     :universe-size="watchlist?.universe_size"
                     :screened-count="watchlist?.screened_count"
                     :advancing-count="watchlist?.advancing_count"
+                    :sections="watchlist?.sections || []"
+                    :fundamental-sections="watchlist?.fundamental_sections || []"
                 />
 
                 <!-- Top Confirmations Consensus Grid -->
                 <WatchlistConsensus 
                     :mode="currentMode"
+                    :consensus="watchlist?.consensus || { active: [], removed: [] }"
                     :sections="currentSectionsData"
+                    :track-days="watchlist?.track_days || 41"
                     @select-stock="openStockModal"
                 />
 
@@ -52,6 +56,7 @@
                     <div v-for="sec in filteredSections" :key="sec.id" class="secblock">
                         <div class="sechd">
                             <h2>{{ sec.name }}</h2>
+                            <span :class="['badge-sec', 'b-' + (sec.badge || 'tunggu')]">{{ badgeText(sec.badge) }}</span>
                             <div class="s">{{ sec.subtitle }}</div>
                         </div>
                         <div class="grid">
@@ -59,7 +64,9 @@
                                 v-for="sc in sec.screeners" 
                                 :key="sc.id" 
                                 :screener="sc"
+                                :section-badge="sec.badge || 'tunggu'"
                                 :mode="currentMode"
+                                :track-from="watchlist?.track_from || '17 Jun 2026'"
                                 @select-stock="openStockModal"
                             />
                         </div>
@@ -127,6 +134,9 @@ const filteredSections = computed(() => {
     }
     return list;
 });
+
+const BADGE_TEXTS = { menarik: 'Layak Ditelusuri', tunggu: 'Pantau Dulu', hindari: 'Perlu Kehati-hatian' };
+const badgeText = (badge) => BADGE_TEXTS[badge] || badge;
 
 const showModal = ref(false);
 const modalLoading = ref(false);
@@ -233,6 +243,18 @@ const handlePrint = () => {
     font-size: 11.5px;
     color: #7C7C76;
 }
+.badge-sec {
+    font-size: 8.5px;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 4px;
+    align-self: center;
+}
+.b-menarik { background: rgba(70, 196, 110, 0.12); color: #46C46E; }
+.b-tunggu  { background: #1C1C1C; color: #7C7C76; }
+.b-hindari { background: rgba(217, 155, 62, 0.12); color: #D99B3E; }
 .grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(430px, 1fr));

@@ -34,11 +34,11 @@
                         </td>
                         <td>{{ formatPeriod(st.period) }}</td>
                         <td>
-                            <button 
-                                :class="['conf', (st.confirmations || 3) >= 3 ? 'hi' : '']" 
+                            <button
+                                :class="['conf', netScoreCls(st.net_score)]"
                                 @click="$emit('select-stock', st.symbol)"
                             >
-                                +{{ st.confirmations || 3 }}
+                                {{ st.net_score > 0 ? '+' : '' }}{{ st.net_score ?? '—' }}
                             </button>
                         </td>
                     </tr>
@@ -59,11 +59,11 @@
                         <th>Perubahan</th>
                         <th>MA5</th>
                         <th>MA20</th>
-                        <th>Volume</th>
+                        <th>Vol×</th>
                         <th>Nilai</th>
-                        <th>Resisten</th>
-                        <th>Support</th>
-                        <th>Konfirmasi</th>
+                        <th>Bid/Offer</th>
+                        <th>Asing 5h</th>
+                        <th>Skor</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -74,17 +74,24 @@
                         </td>
                         <td class="v">{{ formatNum(st.close) }}</td>
                         <td :class="['v', st.chg_1d >= 0 ? 'up' : 'dn']">
-                            {{ st.chg_1d >= 0 ? '+' : '' }}{{ st.chg_1d }}%
+                            {{ st.chg_1d >= 0 ? '+' : '' }}{{ st.chg_1d?.toFixed(2) }}%
                         </td>
-                        <td class="v">{{ formatPct(st.dist_ma5) }}</td>
-                        <td class="v">{{ formatPct(st.dist_ma20) }}</td>
-                        <td>{{ st.vol_ratio_20 ? st.vol_ratio_20 + '×' : '—' }}</td>
+                        <td :class="['v', st.dist_ma5 >= 0 ? 'up' : 'dn']">{{ formatPct(st.dist_ma5) }}</td>
+                        <td :class="['v', st.dist_ma20 >= 0 ? 'up' : 'dn']">{{ formatPct(st.dist_ma20) }}</td>
+                        <td>{{ st.vol_ratio_20 != null ? st.vol_ratio_20 + '×' : '—' }}</td>
                         <td>{{ formatValue(st.value) }}</td>
-                        <td>{{ formatPct(st.dist_high_20d) }}</td>
-                        <td>{{ formatPct(st.dist_low_20d) }}</td>
+                        <td :class="st.bid_offer > 0 ? 'up' : 'dn'">
+                            {{ st.bid_offer != null ? (st.bid_offer > 0 ? '+' : '') + st.bid_offer + '%' : '—' }}
+                        </td>
+                        <td :class="st.foreign_5d >= 0 ? 'up' : 'dn'">
+                            {{ st.foreign_5d != null ? (st.foreign_5d >= 0 ? '+' : '') + st.foreign_5d + '%' : '—' }}
+                        </td>
                         <td>
-                            <button class="conf hi" @click="$emit('select-stock', st.symbol)">
-                                +{{ st.confirmations || 1 }}
+                            <button
+                                :class="['conf', netScoreCls(st.net_score)]"
+                                @click="$emit('select-stock', st.symbol)"
+                            >
+                                {{ st.net_score > 0 ? '+' : '' }}{{ st.net_score ?? '—' }}
                             </button>
                         </td>
                     </tr>
@@ -160,9 +167,16 @@ const getMetricClass = (col, st) => {
     return '';
 };
 
+const netScoreCls = (score) => {
+    if (score == null) return '';
+    if (score >= 3) return 'hi';
+    if (score < 0) return 'neg';
+    return '';
+};
+
 const formatPeriod = (p) => {
     if (!p) return '—';
-    return String(p).slice(0, 7);
+    return String(p);
 };
 
 const nf = (val, dec = 1) => {
@@ -274,6 +288,11 @@ const formatValue = (val) => {
     background: rgba(70, 196, 110, 0.12);
     border-color: #2E9E55;
     color: #46C46E;
+}
+.conf.neg {
+    background: rgba(226, 112, 92, 0.12);
+    border-color: rgba(226, 112, 92, 0.4);
+    color: #E2705C;
 }
 .conf:hover {
     border-color: #2E9E55;

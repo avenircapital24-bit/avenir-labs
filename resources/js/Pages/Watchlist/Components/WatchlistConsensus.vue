@@ -1,50 +1,105 @@
 <!-- 
   WatchlistConsensus.vue
-  Komponen Konsensus Screener 1:1 Avenir-Watchlist-4.html
+  Komponen Konsensus Screener 1:1 Avenir-Watchlist-6.html
 -->
 <template>
-    <div class="ccontainer" v-if="consensusStocks.length > 0">
+    <div class="ccontainer" v-if="hasConsensus">
         <div class="sechd">
             <h2>{{ mode === 'trading' ? 'Konsensus Screener' : 'Konsensus Fundamental' }}</h2>
             <div class="s">
-                {{ mode === 'trading' ? 'skor bersih minimal +3 setelah dikurangi screener peringatan' : 'emiten yang lolos beberapa kriteria sekaligus' }}
+                {{ mode === 'trading'
+                    ? 'skor bersih minimal +3 setelah dikurangi screener peringatan'
+                    : 'emiten yang lolos beberapa kriteria sekaligus' }}
             </div>
         </div>
 
         <div class="konsnote">
             <template v-if="mode === 'trading'">
                 Skor bersih adalah jumlah screener yang menandai saham dikurangi jumlah screener peringatan.
-                Pada 15 hari bursa yang sudah dinilai, saham berskor <b>+3 atau lebih</b> ditutup lebih tinggi dalam tiga hari sebanyak <b>71%</b> dan naik lebih dari 2% sebanyak <b>58%</b>, berbanding 51% dan 35% untuk seluruh saham tersaring. Saham yang setelah tiga hari bursa masih berada di bawah harga saat masuk dikeluarkan dari daftar.
+                Pada <b>{{ trackDays }} hari bursa</b> yang sudah dinilai, saham berskor <b>+3 atau lebih</b>
+                ditutup lebih tinggi dalam tiga hari sebanyak <b>71%</b> dan naik lebih dari 2% sebanyak
+                <b>58%</b>, berbanding 51% dan 35% untuk seluruh saham tersaring.
+                Saham yang setelah tiga hari bursa masih berada di bawah harga saat masuk dikeluarkan dari daftar.
             </template>
             <template v-else>
-                Skor bersih adalah jumlah screener kualitas yang terpenuhi dikurangi jumlah screener peringatan. Emiten dengan skor tinggi lolos beberapa mazhab penilaian sekaligus — pertumbuhan, kualitas laba, dan harga yang wajar tidak sering berpadu pada satu perusahaan.
+                Skor bersih adalah jumlah screener kualitas yang terpenuhi dikurangi jumlah screener peringatan.
+                Emiten dengan skor tinggi lolos beberapa mazhab penilaian sekaligus — pertumbuhan, kualitas laba,
+                dan harga yang wajar tidak sering berpadu pada satu perusahaan.
             </template>
         </div>
 
-        <div class="kwrap">
-            <div 
-                v-for="st in consensusStocks" 
-                :key="st.symbol" 
+        <!-- Saham aktif konsensus -->
+        <div class="kwrap" v-if="activeStocks.length">
+            <div
+                v-for="st in activeStocks"
+                :key="st.symbol"
                 class="kcard"
+                :data-t="st.symbol"
                 @click="$emit('select-stock', st.symbol)"
             >
                 <div class="kt">
                     <span class="tkr">{{ st.symbol }}</span>
-                    <span class="conf hi">+{{ st.confirmations }}</span>
+                    <span :class="['conf', netScoreClass(st.net_score)]">
+                        {{ st.net_score > 0 ? '+' : '' }}{{ st.net_score }}
+                    </span>
                 </div>
                 <div class="kn">{{ st.name }}</div>
                 <div class="kp">
                     <span class="v">{{ formatNum(st.close) }}</span>
-                    <span :class="st.chg_1d >= 0 ? 'up' : 'dn'">{{ st.chg_1d >= 0 ? '+' : '' }}{{ st.chg_1d }}%</span>
+                    <span :class="st.chg_1d >= 0 ? 'up' : 'dn'">
+                        {{ st.chg_1d >= 0 ? '+' : '' }}{{ st.chg_1d?.toFixed(2) }}%
+                    </span>
                 </div>
                 <div class="kentry">
-                    Masuk {{ st.trade_date || '2026-08-07' }} · hari ke-1 · <span class="up">0.0%</span> sejak masuk
+                    Masuk {{ st.entry_date }} · hari ke-{{ (st.entry_days || 0) + 1 }}
+                    <template v-if="st.entry_ret != null">
+                        · <span :class="st.entry_ret >= 0 ? 'up' : 'dn'">{{ st.entry_ret >= 0 ? '+' : '' }}{{ st.entry_ret?.toFixed(2) }}%</span> sejak masuk
+                    </template>
+                    <template v-if="st.warning_count">
+                        · <span class="dn">{{ st.warning_count }} peringatan</span>
+                    </template>
                 </div>
-                <div class="ks">
-                    Bid Pressure · Foreign Inflow · High Turnover
+                <div class="ks" v-if="st.matched_screeners?.length">
+                    {{ st.matched_screeners.slice(0, 3).join(' · ') }}{{ st.matched_screeners.length > 3 ? ` · +${st.matched_screeners.length - 3}` : '' }}
                 </div>
             </div>
         </div>
+
+        <!-- Saham yang dikeluarkan dari konsensus -->
+        <template v-if="removedStocks.length">
+            <div class="kout">
+                <span class="klab">Dikeluarkan</span>
+                bergerak berlawanan setelah tiga hari bursa
+            </div>
+            <div class="kwrap">
+                <div
+                    v-for="st in removedStocks"
+                    :key="st.symbol"
+                    class="kcard out"
+                >
+                    <div class="kt">
+                        <span class="tkr">{{ st.symbol }}</span>
+                        <span class="conf">{{ st.net_score > 0 ? '+' : '' }}{{ st.net_score }}</span>
+                    </div>
+                    <div class="kn">{{ st.name }}</div>
+                    <div class="kp">
+                        <span class="v">{{ formatNum(st.close) }}</span>
+                        <span :class="st.chg_1d >= 0 ? 'up' : 'dn'">
+                            {{ st.chg_1d >= 0 ? '+' : '' }}{{ st.chg_1d?.toFixed(2) }}%
+                        </span>
+                    </div>
+                    <div class="kentry">
+                        Masuk {{ st.entry_date }} · hari ke-{{ (st.entry_days || 0) + 1 }}
+                        <template v-if="st.entry_ret != null">
+                            · <span class="dn">{{ st.entry_ret?.toFixed(2) }}% sejak masuk</span>
+                        </template>
+                    </div>
+                    <div class="ks" v-if="st.matched_screeners?.length">
+                        {{ st.matched_screeners.slice(0, 3).join(' · ') }}
+                    </div>
+                </div>
+            </div>
+        </template>
     </div>
 </template>
 
@@ -56,36 +111,62 @@ const props = defineProps({
         type: String,
         default: 'trading',
     },
+    consensus: {
+        type: Object,
+        default: () => ({ active: [], removed: [] }),
+    },
+    // Untuk mode Investing: sections sebagai fallback
     sections: {
         type: Array,
         default: () => [],
+    },
+    trackDays: {
+        type: Number,
+        default: 41,
     },
 });
 
 defineEmits(['select-stock']);
 
 const formatNum = (val) => {
-    if (val === null || val === undefined) return '0';
+    if (val == null) return '0';
     return Number(val).toLocaleString('id-ID');
 };
 
-const consensusStocks = computed(() => {
+const netScoreClass = (score) => {
+    if (score >= 3) return 'hi';
+    if (score < 0) return 'neg';
+    return '';
+};
+
+// Trading: pakai consensus prop dari root data
+const activeStocks = computed(() => {
+    if (props.mode === 'trading') {
+        return props.consensus?.active || [];
+    }
+    // Investing: build dari sections (skor bersih ≥ 2)
     const map = new Map();
-    (props.sections || []).forEach(sec => {
-        (sec.screeners || []).forEach(sc => {
-            (sc.stocks || []).forEach(st => {
-                if (!map.has(st.symbol)) {
-                    map.set(st.symbol, { ...st });
-                }
+    props.sections.forEach(sec => {
+        sec.screeners?.forEach(sc => {
+            sc.stocks?.forEach(st => {
+                if (!map.has(st.symbol)) map.set(st.symbol, { ...st });
             });
         });
     });
-
     return Array.from(map.values())
-        .filter(st => (st.confirmations || 0) >= 3)
-        .sort((a, b) => (b.confirmations || 0) - (a.confirmations || 0))
+        .filter(st => (st.net_score || 0) >= 2)
+        .sort((a, b) => (b.net_score || 0) - (a.net_score || 0))
         .slice(0, 12);
 });
+
+const removedStocks = computed(() => {
+    if (props.mode !== 'trading') return [];
+    return props.consensus?.removed || [];
+});
+
+const hasConsensus = computed(() =>
+    activeStocks.value.length > 0 || removedStocks.value.length > 0
+);
 </script>
 
 <style scoped>
@@ -116,14 +197,13 @@ const consensusStocks = computed(() => {
     padding: 10px 13px;
     margin-bottom: 12px;
 }
-.konsnote b {
-    color: #EAEAE7;
-}
+.konsnote b { color: #EAEAE7; }
+
 .kwrap {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(212px, 1fr));
     gap: 11px;
-    margin-bottom: 16px;
+    margin-bottom: 6px;
 }
 .kcard {
     background: #151515;
@@ -133,20 +213,17 @@ const consensusStocks = computed(() => {
     cursor: pointer;
     transition: border-color 0.15s;
 }
-.kcard:hover {
-    border-color: #383838;
-}
+.kcard:hover { border-color: #383838; }
+.kcard.out { opacity: .55; border-style: dashed; cursor: default; }
+
 .kt {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
 }
-.tkr {
-    color: #EAEAE7;
-    font-weight: 700;
-    font-size: 12.5px;
-}
+.tkr { color: #EAEAE7; font-weight: 700; font-size: 12.5px; }
+
 .conf {
     display: inline-flex;
     align-items: center;
@@ -161,11 +238,9 @@ const consensusStocks = computed(() => {
     font-size: 11px;
     font-weight: 700;
 }
-.conf.hi {
-    background: rgba(70, 196, 110, 0.12);
-    border-color: #2E9E55;
-    color: #46C46E;
-}
+.conf.hi  { background: rgba(70, 196, 110, 0.12); border-color: #2E9E55; color: #46C46E; }
+.conf.neg { background: rgba(226, 112, 92, 0.12); border-color: rgba(226,112,92,.4); color: #E2705C; }
+
 .kn {
     font-size: 10.5px;
     color: #565651;
@@ -180,17 +255,11 @@ const consensusStocks = computed(() => {
     gap: 9px;
     margin-top: 8px;
 }
-.kp .v {
-    font-size: 17px;
-    font-weight: 700;
-    color: #EAEAE7;
-}
-.kp span:last-child {
-    font-size: 12px;
-    font-weight: 600;
-}
+.kp .v { font-size: 17px; font-weight: 700; color: #EAEAE7; }
+.kp span:last-child { font-size: 12px; font-weight: 600; }
 .up { color: #46C46E; }
 .dn { color: #E2705C; }
+
 .kentry {
     font-size: 9.5px;
     color: #7C7C76;
@@ -204,5 +273,22 @@ const consensusStocks = computed(() => {
     line-height: 1.5;
     border-top: 1px solid #242424;
     padding-top: 7px;
+}
+
+.kout {
+    font-size: 11.5px;
+    color: #7C7C76;
+    margin: 14px 0 9px;
+}
+.klab {
+    font-size: 9px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    font-weight: 700;
+    color: #E2705C;
+    background: rgba(226, 112, 92, 0.12);
+    padding: 3px 8px;
+    border-radius: 4px;
+    margin-right: 7px;
 }
 </style>

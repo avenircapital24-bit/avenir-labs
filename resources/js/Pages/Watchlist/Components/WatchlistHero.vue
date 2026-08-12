@@ -37,17 +37,17 @@
             </div>
             <div class="hs">
                 <div class="k">Layak Ditelusuri</div>
-                <div class="v" style="color:#46C46E">56</div>
+                <div class="v" style="color:#46C46E">{{ nBuy }}</div>
                 <div class="s">prioritas tinjauan</div>
             </div>
             <div class="hs">
                 <div class="k">Pantau Dulu</div>
-                <div class="v" style="color:#D99B3E">100</div>
+                <div class="v" style="color:#D99B3E">{{ nWait }}</div>
                 <div class="s">butuh konfirmasi arah</div>
             </div>
             <div class="hs">
                 <div class="k">Dihindari</div>
-                <div class="v" style="color:#E2705C">82</div>
+                <div class="v" style="color:#E2705C">{{ nAvoid }}</div>
                 <div class="s">terukur di bawah pasar</div>
             </div>
         </div>
@@ -60,17 +60,17 @@
             </div>
             <div class="hs">
                 <div class="k">Lolos Kriteria</div>
-                <div class="v" style="color:#46C46E">{{ advancingCount }}</div>
+                <div class="v" style="color:#46C46E">{{ nFundLolos }}</div>
                 <div class="s">minimal satu screener</div>
             </div>
             <div class="hs">
                 <div class="k">Perlu Diperiksa</div>
-                <div class="v" style="color:#D99B3E">34</div>
+                <div class="v" style="color:#D99B3E">{{ nFundWarn }}</div>
                 <div class="s">tanda tekanan keuangan</div>
             </div>
             <div class="hs">
                 <div class="k">Screener</div>
-                <div class="v">12</div>
+                <div class="v">{{ nFundScreeners }}</div>
                 <div class="s">kriteria fundamental</div>
             </div>
         </div>
@@ -97,11 +97,53 @@ const props = defineProps({
         type: Number,
         default: 125,
     },
+    sections: {
+        type: Array,
+        default: () => [],
+    },
+    fundamentalSections: {
+        type: Array,
+        default: () => [],
+    },
 });
 
 const advancingRatio = computed(() => {
     if (!props.screenedCount) return 0;
     return Math.round((props.advancingCount / props.screenedCount) * 100);
+});
+
+// Hitung jumlah saham unik per badge dari sections
+const countUniqueBadge = (badge) => {
+    const sec = props.sections.find(s => s.badge === badge);
+    if (!sec) return 0;
+    const symbols = new Set();
+    sec.screeners?.forEach(sc => sc.stocks?.forEach(st => symbols.add(st.symbol)));
+    return symbols.size;
+};
+
+const nBuy   = computed(() => countUniqueBadge('menarik'));
+const nWait  = computed(() => countUniqueBadge('tunggu'));
+const nAvoid = computed(() => countUniqueBadge('hindari'));
+
+// Stats investing mode
+const nFundLolos = computed(() => {
+    const symbols = new Set();
+    props.fundamentalSections
+        .filter(s => s.badge !== 'hindari')
+        .forEach(sec => sec.screeners?.forEach(sc => sc.stocks?.forEach(st => symbols.add(st.symbol))));
+    return symbols.size;
+});
+
+const nFundWarn = computed(() => {
+    const symbols = new Set();
+    props.fundamentalSections
+        .filter(s => s.badge === 'hindari')
+        .forEach(sec => sec.screeners?.forEach(sc => sc.stocks?.forEach(st => symbols.add(st.symbol))));
+    return symbols.size;
+});
+
+const nFundScreeners = computed(() => {
+    return props.fundamentalSections.reduce((sum, sec) => sum + (sec.screeners?.length || 0), 0);
 });
 </script>
 
