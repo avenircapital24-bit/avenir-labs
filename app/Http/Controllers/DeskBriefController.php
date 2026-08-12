@@ -340,16 +340,17 @@ class DeskBriefController extends Controller
         $eventsList = $this->getEconomicEvents($date);
 
         $sectorBiasData = SectorBiasDaily::whereDate('date', $date)->get();
-        if ($sectorBiasData->isEmpty() || $sectorBiasData->sum('return_1d') == 0) {
-            $latestPriceDateForBias = \App\Models\StockPrice::whereDate('date', '<=', $date)->max('date');
-            if ($latestPriceDateForBias) {
-                $prices = \App\Models\StockPrice::whereDate('date', $latestPriceDateForBias)->get();
-                $masterStocks = \App\Models\MasterStock::select('code', 'sector')->get()->keyBy('code');
-                $sectorGroups = [];
+        $latestPriceDateForBias = \App\Models\StockPrice::whereDate('date', '<=', $date)->max('date');
+        if ($latestPriceDateForBias) {
+            $prices = \App\Models\StockPrice::whereDate('date', $latestPriceDateForBias)->get()->keyBy('kode');
+            $masterStocks = \App\Models\MasterStock::select('code', 'sector')->get()->groupBy('sector');
 
-                foreach ($prices as $p) {
-                    $stock = $masterStocks->get($p->kode);
-                    if (!$stock || !$stock->sector) continue;
+            foreach ($masterStocks as $secName => $stocks) {
+                $sumWeightedChange = 0;
+                $sumCap = 0;
+                foreach ($stocks as $s) {
+                    $p = $prices->get($s->code);
+                    if (!$p) continue;
                     $chg = 0;
                     if ($p->last_price > 0 && $p->close > 0) {
                         $chg = (($p->close - $p->last_price) / $p->last_price) * 100;
@@ -358,20 +359,17 @@ class DeskBriefController extends Controller
                     } elseif (isset($p->change_pct)) {
                         $chg = (float)$p->change_pct;
                     }
-                    $sectorGroups[$stock->sector][] = $chg;
+                    $cap = $p->value > 0 ? (float)$p->value : 1000000000;
+                    $sumWeightedChange += $chg * $cap;
+                    $sumCap += $cap;
                 }
-
-                if (!empty($sectorGroups)) {
-                    foreach ($sectorGroups as $secName => $returns) {
-                        $avgRet = round(array_sum($returns) / count($returns), 2);
-                        SectorBiasDaily::updateOrCreate(
-                            ['date' => $latestPriceDateForBias, 'sector' => $secName],
-                            ['return_1d' => $avgRet, 'bias' => $avgRet >= 0 ? 'bullish' : 'bearish']
-                        );
-                    }
-                    $sectorBiasData = SectorBiasDaily::whereDate('date', $latestPriceDateForBias)->get();
-                }
+                $weightedAvg = $sumCap > 0 ? round($sumWeightedChange / $sumCap, 2) : 0;
+                SectorBiasDaily::updateOrCreate(
+                    ['date' => $latestPriceDateForBias, 'sector' => $secName],
+                    ['return_1d' => $weightedAvg, 'bias' => $weightedAvg >= 0 ? 'bullish' : 'bearish']
+                );
             }
+            $sectorBiasData = SectorBiasDaily::whereDate('date', $latestPriceDateForBias)->get();
         }
 
         if ($sectorBiasData->isEmpty() || $sectorBiasData->sum('return_1d') == 0) {
