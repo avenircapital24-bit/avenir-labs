@@ -86,42 +86,49 @@ function initTerminalApp() {
         dataScript.onerror = loadEngineScript;
         document.body.appendChild(dataScript);
     } else {
-        // SPA remount: engine script already in memory (cannot be reloaded).
-        // Use window.__terminalAPI exposed at bottom of engine script.
-        requestAnimationFrame(() => {
-            const api = window.__terminalAPI;
-            const sel = document.getElementById('emSel');
-            if (api && api.EMLIST && sel) {
-                sel.innerHTML = api.EMLIST.map(e => `<option value="${e.c}">${e.c} · ${e.n}</option>`).join('');
-                if (window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
-                    const $sel = window.jQuery(sel);
-                    if (!$sel.data('select2')) {
-                        $sel.select2({
-                            width: '280px',
-                            dropdownCssClass: 'terminal-select2-dropdown',
-                            placeholder: 'Cari ticker / nama emiten...'
-                        }).on('change', function() {
-                            if (typeof api.setEmiten === 'function' && this.value && api.getActive && api.getActive() !== this.value) {
-                                api.setEmiten(this.value);
-                            }
-                        });
+        // SPA remount: load fresh terminal data script to ensure newly synced emitens are loaded
+        const freshDataScript = document.createElement('script');
+        freshDataScript.src = '/js/avenir-terminal-data.js?v=' + Date.now();
+        freshDataScript.onload = () => {
+            if (typeof FINDATA !== 'undefined' && typeof FINDATA.sync === 'function') {
+                FINDATA.sync();
+            }
+            requestAnimationFrame(() => {
+                const api = window.__terminalAPI;
+                const sel = document.getElementById('emSel');
+                if (api && api.EMLIST && sel) {
+                    sel.innerHTML = api.EMLIST.map(e => `<option value="${e.c}">${e.c} · ${e.n}</option>`).join('');
+                    if (window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
+                        const $sel = window.jQuery(sel);
+                        if (!$sel.data('select2')) {
+                            $sel.select2({
+                                width: '280px',
+                                dropdownCssClass: 'terminal-select2-dropdown',
+                                placeholder: 'Cari ticker / nama emiten...'
+                            }).on('change', function() {
+                                if (typeof api.setEmiten === 'function' && this.value && api.getActive && api.getActive() !== this.value) {
+                                    api.setEmiten(this.value);
+                                }
+                            });
+                        }
                     }
                 }
-            }
-            if (api && typeof api.setEmiten === 'function') {
-                const par = new URLSearchParams(location.search).get('s');
-                const code = par ? par.toUpperCase() : null;
-                const validCode = (code && api.EMLIST && api.EMLIST.some(e => e.c === code))
-                    ? code
-                    : (api.EMLIST && api.EMLIST[0] ? api.EMLIST[0].c : null);
-                if (validCode) api.setEmiten(validCode);
-                const cur = api.getActive ? api.getActive() : null;
-                api.go(
-                    (typeof api.hasFund === 'function' && api.hasFund(cur))
-                        ? 'financial' : 'risk'
-                );
-            }
-        });
+                if (api && typeof api.setEmiten === 'function') {
+                    const par = new URLSearchParams(location.search).get('s');
+                    const code = par ? par.toUpperCase() : null;
+                    const validCode = (code && api.EMLIST && api.EMLIST.some(e => e.c === code))
+                        ? code
+                        : (api.EMLIST && api.EMLIST[0] ? api.EMLIST[0].c : null);
+                    if (validCode) api.setEmiten(validCode);
+                    const cur = api.getActive ? api.getActive() : null;
+                    api.go(
+                        (typeof api.hasFund === 'function' && api.hasFund(cur))
+                            ? 'financial' : 'risk'
+                    );
+                }
+            });
+        };
+        document.body.appendChild(freshDataScript);
     }
 }
 </script>
