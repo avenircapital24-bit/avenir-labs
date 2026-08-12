@@ -602,6 +602,9 @@ PYTHON;
                 return back()->withErrors(['ringkasan_saham' => 'Gagal memproses Ringkasan Saham: Data tidak valid atau Python script gagal.']);
             }
 
+            // Recalculate and store weighted SectorBiasDaily for all 11 sectors
+            $this->recalculateSectorBiasForDate($date);
+
             // Recalculate Signal Confluence for Panel 5
             try {
                 app(\App\Services\MarketIntelligence\ConfluenceService::class)->calculateAndStore($date);
@@ -848,5 +851,41 @@ PYTHON;
         }
 
         return '';
+    }
+
+    /**
+     * Recalculate and store Market Cap weighted SectorBiasDaily for all 11 sectors
+     */
+    private function recalculateSectorBiasForDate(string $date): void
+    {
+        $prices = \App\Models\StockPrice::whereDate('date', $date)->get()->keyBy('kode');
+        if ($prices->isEmpty()) return;
+
+        $masterStocks = \App\Models\MasterStock::select('code', 'sector')->get()->groupBy('sector');
+
+        foreach ($masterStocks as $secName => $stocks) {
+            $sumWeightedChange = 0;
+            $sumCap = 0;
+            foreach ($stocks as $s) {
+                $p = $prices->get($s->code);
+                if (!$p) continue;
+                $chg = 0;
+                if ($p->last_price > 0 && $p->close > 0) {
+                    $chg = (($p->close - $p->last_price) / $p->last_price) * 100;
+                } elseif ($p->open > 0 && $p->close > 0) {
+                    $chg = (($p->close - $p->open) / $p->open) * 100;
+                } elseif (isset($p->change_pct)) {
+                    $chg = (float)$p->change_pct;
+                }
+                $cap = $p->value > 0 ? (float)$p->value : 1000000000;
+                $sumWeightedChange += $chg * $cap;
+                $sumCap += $cap;
+            }
+            $weightedAvg = $sumCap > 0 ? round($sumWeightedChange / $sumCap, 2) : 0;
+            \App\Models\SectorBiasDaily::updateOrCreate(
+                ['date' => $date, 'sector' => $secName],
+                ['return_1d' => $weightedAvg, 'bias' => $weightedAvg >= 0 ? 'bullish' : 'bearish']
+            );
+        }
     }
 }
