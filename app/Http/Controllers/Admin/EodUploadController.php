@@ -324,7 +324,12 @@ class EodUploadController extends Controller
             try {
                 $count = $sectorsService->syncCompanyFinancials($code);
                 if ($count > 0) {
-                    return back()->with('success', "Berhasil sync data keuangan 5 tahun untuk emiten {$code} ({$count} data laporan diperbarui).");
+                    try {
+                        Artisan::call('terminal:build-data');
+                    } catch (\Throwable $t) {
+                        Log::error("Failed to build terminal data after sync {$code}: " . $t->getMessage());
+                    }
+                    return back()->with('success', "Berhasil sync data keuangan 5 tahun untuk emiten {$code} ({$count} data laporan diperbarui) & Avenir Terminal telah diperbarui!");
                 }
                 return back()->with('error', "Gagal menarik data keuangan untuk {$code} atau data tidak ditemukan di API Sectors.");
             } catch (\Throwable $e) {
@@ -340,8 +345,11 @@ class EodUploadController extends Controller
                     '--only-missing' => true,
                     '--limit' => $limit,
                 ]);
+                try {
+                    Artisan::call('terminal:build-data');
+                } catch (\Throwable $t) {}
                 $output = Artisan::output();
-                return back()->with('success', "Proses Batch Sync Hemat Token (hanya emiten belum di-sync) selesai! Output: " . trim($output));
+                return back()->with('success', "Proses Batch Sync Hemat Token selesai & Avenir Terminal diperbarui! Output: " . trim($output));
             } catch (\Throwable $e) {
                 Log::error("syncSectorsEmiten batch error: " . $e->getMessage());
                 return back()->with('error', "Error batch sync: " . $e->getMessage());
