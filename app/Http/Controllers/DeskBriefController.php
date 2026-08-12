@@ -312,6 +312,40 @@ class DeskBriefController extends Controller
 
         $sectorBiasData = SectorBiasDaily::whereDate('date', $date)->get();
         if ($sectorBiasData->isEmpty() || $sectorBiasData->sum('return_1d') == 0) {
+            $latestPriceDateForBias = \App\Models\StockPrice::whereDate('date', '<=', $date)->max('date');
+            if ($latestPriceDateForBias) {
+                $prices = \App\Models\StockPrice::whereDate('date', $latestPriceDateForBias)->get();
+                $masterStocks = \App\Models\MasterStock::select('code', 'sector')->get()->keyBy('code');
+                $sectorGroups = [];
+
+                foreach ($prices as $p) {
+                    $stock = $masterStocks->get($p->kode);
+                    if (!$stock || !$stock->sector) continue;
+                    $chg = 0;
+                    if ($p->last_price > 0 && $p->close > 0) {
+                        $chg = (($p->close - $p->last_price) / $p->last_price) * 100;
+                    } elseif ($p->open > 0 && $p->close > 0) {
+                        $chg = (($p->close - $p->open) / $p->open) * 100;
+                    } elseif (isset($p->change_pct)) {
+                        $chg = (float)$p->change_pct;
+                    }
+                    $sectorGroups[$stock->sector][] = $chg;
+                }
+
+                if (!empty($sectorGroups)) {
+                    foreach ($sectorGroups as $secName => $returns) {
+                        $avgRet = round(array_sum($returns) / count($returns), 2);
+                        SectorBiasDaily::updateOrCreate(
+                            ['date' => $latestPriceDateForBias, 'sector' => $secName],
+                            ['return_1d' => $avgRet, 'bias' => $avgRet >= 0 ? 'bullish' : 'bearish']
+                        );
+                    }
+                    $sectorBiasData = SectorBiasDaily::whereDate('date', $latestPriceDateForBias)->get();
+                }
+            }
+        }
+
+        if ($sectorBiasData->isEmpty() || $sectorBiasData->sum('return_1d') == 0) {
             $latestBiasDate = SectorBiasDaily::where('date', '<=', $date)
                 ->where('return_1d', '!=', 0)
                 ->max('date');
