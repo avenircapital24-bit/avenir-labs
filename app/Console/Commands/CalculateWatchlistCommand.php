@@ -69,22 +69,25 @@ class CalculateWatchlistCommand extends Command
                 // Update trade_date, close, dan chg_1d pada setiap stock item di seluruh screener
                 foreach (['sections', 'fundamental_sections'] as $secKey) {
                     if (isset($data[$secKey]) && is_array($data[$secKey])) {
-                        foreach ($data[$secKey] as &$section) {
-                            foreach ($section['screeners'] ?? [] as &$screener) {
-                                foreach ($screener['stocks'] ?? [] as &$stock) {
-                                    $stock['trade_date'] = $dateStr;
-                                    $sp = $latestPrices->get($stock['symbol']);
-                                    if ($sp) {
-                                        if ($sp->close > 0) {
-                                            $stock['close'] = (float)$sp->close;
-                                            $stock['price'] = (float)$sp->close;
-                                        }
-                                        if ($sp->last_price > 0 && $sp->close > 0) {
-                                            $stock['chg_1d'] = round((($sp->close - $sp->last_price) / $sp->last_price) * 100, 2);
-                                        } elseif ($sp->open > 0 && $sp->close > 0) {
-                                            $stock['chg_1d'] = round((($sp->close - $sp->open) / $sp->open) * 100, 2);
-                                        } elseif (isset($sp->change_pct)) {
-                                            $stock['chg_1d'] = round((float)$sp->change_pct, 2);
+                        for ($i = 0; $i < count($data[$secKey]); $i++) {
+                            for ($j = 0; $j < count($data[$secKey][$i]['screeners'] ?? []); $j++) {
+                                for ($k = 0; $k < count($data[$secKey][$i]['screeners'][$j]['stocks'] ?? []); $k++) {
+                                    $data[$secKey][$i]['screeners'][$j]['stocks'][$k]['trade_date'] = $dateStr;
+                                    $sym = $data[$secKey][$i]['screeners'][$j]['stocks'][$k]['symbol'] ?? null;
+                                    if ($sym) {
+                                        $sp = $latestPrices->get($sym);
+                                        if ($sp) {
+                                            if ($sp->close > 0) {
+                                                $data[$secKey][$i]['screeners'][$j]['stocks'][$k]['close'] = (float)$sp->close;
+                                                $data[$secKey][$i]['screeners'][$j]['stocks'][$k]['price'] = (float)$sp->close;
+                                            }
+                                            if ($sp->last_price > 0 && $sp->close > 0) {
+                                                $data[$secKey][$i]['screeners'][$j]['stocks'][$k]['chg_1d'] = round((($sp->close - $sp->last_price) / $sp->last_price) * 100, 2);
+                                            } elseif ($sp->open > 0 && $sp->close > 0) {
+                                                $data[$secKey][$i]['screeners'][$j]['stocks'][$k]['chg_1d'] = round((($sp->close - $sp->open) / $sp->open) * 100, 2);
+                                            } elseif (isset($sp->change_pct)) {
+                                                $data[$secKey][$i]['screeners'][$j]['stocks'][$k]['chg_1d'] = round((float)$sp->change_pct, 2);
+                                            }
                                         }
                                     }
                                 }
@@ -92,7 +95,6 @@ class CalculateWatchlistCommand extends Command
                         }
                     }
                 }
-                unset($section, $screener, $stock);
 
                 File::put($jsonPath, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
             }
