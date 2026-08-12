@@ -83,6 +83,14 @@ class BuildTerminalDataCommand extends Command
             $pbvArr = [];
             $pxArr = [];
 
+            // Hitung perkiraan lembar saham (Shares Count) dari MasterStock jika tersedia
+            $shares = null;
+            if ($stock->book_value > 0 && $stock->total_equity > 0) {
+                $shares = (float)$stock->total_equity / (float)$stock->book_value;
+            } elseif ($stock->eps > 0 && $stock->net_profit > 0) {
+                $shares = (float)$stock->net_profit / (float)$stock->eps;
+            }
+
             foreach ($recent as $f) {
                 $yShort = substr((string)$f->year, -2);
                 $qStr = $f->quarter ?: 'Q1';
@@ -118,8 +126,25 @@ class BuildTerminalDataCommand extends Command
                 $cfi[] = $f->investing_cash_flow ? round((float)$f->investing_cash_flow / 1e9, 2) : 0;
                 $cff[] = $f->financing_cash_flow ? round((float)$f->financing_cash_flow / 1e9, 2) : 0;
 
-                $epsArr[] = $f->eps ? (float)$f->eps : 0;
-                $bvpsArr[] = $f->bvps ? (float)$f->bvps : 0;
+                // Hitung / Derive EPS & BVPS jika null di data kuartalan Sectors API
+                $epsVal = $f->eps !== null ? (float)$f->eps : 0;
+                if ($epsVal == 0 && $shares > 0 && $poVal != 0) {
+                    $epsVal = round($poVal / $shares, 2);
+                }
+                if ($epsVal == 0 && $stock->eps > 0) {
+                    $epsVal = (float)$stock->eps;
+                }
+
+                $bvpsVal = $f->bvps !== null ? (float)$f->bvps : 0;
+                if ($bvpsVal == 0 && $shares > 0 && $eqVal > 0) {
+                    $bvpsVal = round($eqVal / $shares, 2);
+                }
+                if ($bvpsVal == 0 && $stock->book_value > 0) {
+                    $bvpsVal = (float)$stock->book_value;
+                }
+
+                $epsArr[] = $epsVal;
+                $bvpsArr[] = $bvpsVal;
 
                 // Hitung Rasio Finansial Kuartalan
                 $npmArr[] = $revVal > 0 ? round(($niVal / $revVal) * 100, 2) : 0;
@@ -162,6 +187,24 @@ class BuildTerminalDataCommand extends Command
                     $cfiTtm[] = round(array_sum(array_slice($cfi, $i - 3, 4)), 2);
                     $cffTtm[] = round(array_sum(array_slice($cff, $i - 3, 4)), 2);
                     $npmTtm[] = $rSum > 0 ? round(($niSum / $rSum) * 100, 2) : 0;
+                }
+            }
+
+            // Derive PER & PBV dari harga terbaru jika null
+            $latestPrice = $latestPriceMap[$code] ?? null;
+            for ($i = 0; $i < count($epsArr); $i++) {
+                if ($perArr[$i] === null && $latestPrice > 0) {
+                    $ttmEps = ($shares > 0 && isset($niTtm[$i])) ? round(($niTtm[$i] * 1e9) / $shares, 2) : $epsArr[$i];
+                    if ($ttmEps <= 0 && $epsArr[$i] > 0) $ttmEps = $epsArr[$i];
+                    if ($ttmEps > 0) {
+                        $perArr[$i] = round($latestPrice / $ttmEps, 2);
+                    }
+                }
+                if ($pbvArr[$i] === null && $latestPrice > 0 && $bvpsArr[$i] > 0) {
+                    $pbvArr[$i] = round($latestPrice / $bvpsArr[$i], 2);
+                }
+                if ($pxArr[$i] == 0 && $latestPrice > 0) {
+                    $pxArr[$i] = (float)$latestPrice;
                 }
             }
 

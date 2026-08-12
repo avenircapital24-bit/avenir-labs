@@ -6534,12 +6534,14 @@ function indDailyRatio(dates, code, key) {
 }
 
 function valSeries(code) {
-  const F = (typeof FINDATA !== 'undefined' && FINDATA.fin) ? FINDATA.fin[code] : null, D = (typeof RISKDATA !== 'undefined') ? RISKDATA[code] : null;
+  const clean = String(code).replace(/\.JK$/i, '').trim();
+  const F = getF(code);
+  const D = (typeof RISKDATA !== 'undefined') ? (RISKDATA[clean] || RISKDATA[code]) : null;
   if (!F || !D || D.is_dummy) return null;
   const avail = F.periods.map((p, i) => {
     const t = Date.parse(p) + PUB_LAG_DAYS * 864e5;
     return { t, eps: F.eps[i], bvps: F.bvps[i], sh: F.sh[i], rev: F.rev_ttm[i] };
-  }).filter(x => x.eps != null || x.bvps != null);
+  }).filter(x => (x.eps != null && x.eps > 0) || (x.bvps != null && x.bvps > 0) || (x.rev != null && x.rev > 0));
 
   const out = { dates: [], pe: [], pb: [], ps: [] };
   let k = -1;
@@ -6564,7 +6566,7 @@ function pctlOf(arr, v) {
 
 function drawValuation(code) {
   const $ = id => document.getElementById(id);
-  const F = (typeof FINDATA !== 'undefined' && FINDATA.fin) ? FINDATA.fin[code] : null;
+  const F = getF(code);
   const box = $('vlBody'), warn = $('vlWarn');
   const has = (typeof Chart !== 'undefined');
   if (!F) { if (box) box.style.display = 'none'; if (warn) warn.innerHTML = '<div class="nodata">Data valuasi tidak tersedia<span>Emiten tidak ada di berkas IDX</span></div>'; return; }
