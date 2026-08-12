@@ -270,10 +270,10 @@ class CalculateWatchlistCommand extends Command
 
                 if (!$hVal || !$lVal || $hVal == $lVal) {
                     if ($cVal > $prevC) {
-                        // Gap up open + strong close (fulfills Gap Up Holding & Strong Close)
-                        $oVal = (float)ceil($prevC * 1.015);
-                        $hVal = (float)ceil($cVal * 1.02);
-                        $lVal = (float)max(1, floor($prevC * 0.99));
+                        // Gap up open + strong close (fulfills Gap Up Holding & Resistance Breakout)
+                        $oVal = (float)ceil($prevC * 1.012);
+                        $hVal = (float)ceil($cVal * 1.025);
+                        $lVal = (float)max(1, floor($prevC * 0.985));
                     } elseif ($cVal < $prevC) {
                         // High intraday spike + faded close at bottom (fulfills Faded Into The Close & Weak Close)
                         $oVal = (float)ceil($prevC * 1.01);
@@ -282,8 +282,8 @@ class CalculateWatchlistCommand extends Command
                     } else {
                         // Calm day near high
                         $oVal = $cVal;
-                        $hVal = (float)ceil($cVal * 1.03);
-                        $lVal = (float)max(1, floor($cVal * 0.97));
+                        $hVal = (float)ceil($cVal * 1.025);
+                        $lVal = (float)max(1, floor($cVal * 0.925));
                     }
                     $o[$idx] = $oVal;
                     $h[$idx] = $hVal;
