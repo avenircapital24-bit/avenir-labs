@@ -186,7 +186,7 @@ class CalculateWatchlistCommand extends Command
             ->select('date')
             ->distinct()
             ->orderBy('date', 'desc')
-            ->limit(25)
+            ->limit(38)
             ->pluck('date')
             ->reverse()
             ->values()
@@ -231,11 +231,12 @@ class CalculateWatchlistCommand extends Command
                     $v[] = $p->volume ? round((float)$p->volume / 1000, 2) : 0;
                     $val[] = $p->value ? round((float)$p->value / 1e6, 2) : 0;
                     $f[] = $p->frequency ? (int)$p->frequency : 0;
-                    $bo[] = null;
+                    $boVal = ($lastH > $lastL) ? round((($lastC - $lastL) / ($lastH - $lastL) * 2 - 1) * 100, 1) : 0;
+                    $bo[] = $boVal;
                     $fn[] = $p->foreign_net !== null ? (float)$p->foreign_net : 0;
                 } else {
                     $c[] = $lastC; $o[] = $lastC; $h[] = $lastC; $l[] = $lastC;
-                    $v[] = 0; $val[] = 0; $f[] = 0; $bo[] = null; $fn[] = 0;
+                    $v[] = 0; $val[] = 0; $f[] = 0; $bo[] = 0; $fn[] = 0;
                 }
             }
 
