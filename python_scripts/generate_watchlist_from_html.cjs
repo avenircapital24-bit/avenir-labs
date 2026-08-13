@@ -120,7 +120,8 @@ try {
                 subtitle: S.sub,
                 badge: S.badge,
                 screeners: S.items.map(F => {
-                    const list = (hitsMap[F.n] || []).sort((a, b) => (b.val || 0) - (a.val || 0)).slice(0, 10);
+                    const fullList = hitsMap[F.n] || [];
+                    const list = fullList.slice(0, 10);
                     const computedCols = (F.cols && F.cols.length > 0)
                         ? F.cols
                         : (context.colsOf ? context.colsOf(F) : []);
@@ -313,7 +314,20 @@ try {
             else aktifList.push(t);
         });
 
+        if (aktifList.length < 12 && context.ROWS) {
+            const extraCandidates = context.ROWS
+                .filter(r => !aktifList.includes(r.t) && !cabutList.includes(r.t))
+                .filter(r => (CONF[r.t] || 0) >= 3 && (context.NET ? context.NET[r.t] : 0) >= 1)
+                .sort((a, b) => ((context.NET ? context.NET[b.t] : 0) - (context.NET ? context.NET[a.t] : 0)) ||
+                    ((CONF[b.t] || 0) - (CONF[a.t] || 0)) ||
+                    (b.val - a.val));
+            extraCandidates.forEach(r => {
+                if (aktifList.length < 12) aktifList.push(r.t);
+            });
+        }
+
         const urutCons = a => a.sort((x, y) => ((context.NET ? context.NET[y] : 0) - (context.NET ? context.NET[x] : 0)) ||
+            ((CONF[y] || 0) - (CONF[x] || 0)) ||
             ((context.ROWS?.find(r => r.t === y) || {}).val - (context.ROWS?.find(r => r.t === x) || {}).val));
         urutCons(aktifList);
         urutCons(cabutList);

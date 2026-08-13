@@ -101,8 +101,8 @@
                     </div>
                 </div>
 
-                <div class="kres" v-if="isHistorical">
-                    Sesi berikut <span :class="(st.outcome_next ?? 1.5) >= 0 ? 'up' : 'dn'">{{ (st.outcome_next ?? 1.5) >= 0 ? '+' : '' }}{{ Number(st.outcome_next ?? 1.5).toFixed(1) }}%</span> &nbsp; · sampai kini <span :class="(st.outcome_now ?? 3.2) >= 0 ? 'up' : 'dn'">{{ (st.outcome_now ?? 3.2) >= 0 ? '+' : '' }}{{ Number(st.outcome_now ?? 3.2).toFixed(1) }}%</span>
+                <div class="kres" v-if="isHistorical && (st.outcome || st.outcome_next != null)">
+                    Sesi berikut <span :class="(st.outcome?.next ?? st.outcome_next ?? 0) >= 0 ? 'up' : 'dn'">{{ (st.outcome?.next ?? st.outcome_next ?? 0) >= 0 ? '+' : '' }}{{ Number(st.outcome?.next ?? st.outcome_next ?? 0).toFixed(1) }}%</span> &nbsp; · sampai kini <span :class="(st.outcome?.now ?? st.outcome_now ?? 0) >= 0 ? 'up' : 'dn'">{{ (st.outcome?.now ?? st.outcome_now ?? 0) >= 0 ? '+' : '' }}{{ Number(st.outcome?.now ?? st.outcome_now ?? 0).toFixed(1) }}%</span>
                 </div>
 
                 <div class="ks" v-if="st.matched_screeners?.length">

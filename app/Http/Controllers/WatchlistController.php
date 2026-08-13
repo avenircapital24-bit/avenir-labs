@@ -782,10 +782,15 @@ class WatchlistController extends Controller
      */
     private function attachLogosToWatchlist(array &$data): void
     {
-        $logoMap = \DB::table('master_stocks')
-            ->whereNotNull('code')
-            ->pluck('logo_url', 'code')
-            ->toArray();
+        $logoMap = [];
+        try {
+            $logoMap = \DB::table('master_stocks')
+                ->whereNotNull('code')
+                ->pluck('logo_url', 'code')
+                ->toArray();
+        } catch (\Throwable $e) {
+            // Fallback jika database offline
+        }
 
         $attachLogo = function (array &$stock) use ($logoMap) {
             if (isset($stock['symbol']) && !empty($stock['symbol'])) {
