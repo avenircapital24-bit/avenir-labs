@@ -260,6 +260,7 @@ try {
     const resultData = {
         trade_date: tradeDate,
         next_session: nextSession,
+        days: _UNI && _UNI.days ? _UNI.days : [],
         universe_size: _UNI && _UNI.e ? Object.keys(_UNI.e).length : 965,
         screened_count: context.ROWS ? context.ROWS.length : 230,
         advancing_count: context.ROWS ? context.ROWS.filter(r => r.chg > 0).length : 156,
