@@ -556,6 +556,14 @@ PYTHON;
                 }
             }
 
+            // Recalculate Watchlist & Terminal dataset
+            try {
+                \Illuminate\Support\Facades\Artisan::call('watchlist:calculate');
+                \Illuminate\Support\Facades\Artisan::call('terminal:build-data');
+            } catch (\Exception $e) {
+                \Illuminate\Support\Facades\Log::warning('Watchlist/Terminal rebuild warning: ' . $e->getMessage());
+            }
+
             // Generate Draft automatically
             \Illuminate\Support\Facades\Artisan::call('deskbrief:draft', [
                 'date' => $date,
@@ -636,6 +644,21 @@ PYTHON;
                 'sector_rotation_score' => $srPayload['sector_rotation_score'] ?? null,
                 'sector_rotation_label' => $srPayload['sector_rotation_label'] ?? null,
             ]);
+
+            // Rebuild Foreign Flow Divergence & Sparklines
+            try {
+                \Illuminate\Support\Facades\Artisan::call('deskbrief:rebuild-foreign-flow', ['--date' => $date]);
+            } catch (\Exception $e) {
+                \Illuminate\Support\Facades\Log::warning('Rebuild Foreign Flow warning: ' . $e->getMessage());
+            }
+
+            // Recalculate Watchlist & Terminal dataset
+            try {
+                \Illuminate\Support\Facades\Artisan::call('watchlist:calculate');
+                \Illuminate\Support\Facades\Artisan::call('terminal:build-data');
+            } catch (\Exception $e) {
+                \Illuminate\Support\Facades\Log::warning('Watchlist/Terminal rebuild warning: ' . $e->getMessage());
+            }
 
             // Generate Draft automatically
             \Illuminate\Support\Facades\Artisan::call('deskbrief:draft', [
