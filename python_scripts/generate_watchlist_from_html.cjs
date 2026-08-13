@@ -120,7 +120,7 @@ try {
                 subtitle: S.sub,
                 badge: S.badge,
                 screeners: S.items.map(F => {
-                    const list = hitsMap[F.n] || [];
+                    const list = (hitsMap[F.n] || []).sort((a, b) => (b.val || 0) - (a.val || 0)).slice(0, 10);
                     const computedCols = (F.cols && F.cols.length > 0)
                         ? F.cols
                         : (context.colsOf ? context.colsOf(F) : []);
@@ -282,7 +282,7 @@ try {
                 name: r.n,
                 close: r.c,
                 chg_1d: r.chg != null ? parseFloat(r.chg.toFixed(2)) : 0,
-                net_score: CONF[t] || (context.NET ? context.NET[t] : 3),
+                net_score: (context.NET && context.NET[t] != null) ? context.NET[t] : (CONF[t] || 3),
                 entry_date: e ? e.date : tradeDate,
                 entry_days: e ? e.days : 0,
                 entry_ret: e && e.ret != null ? parseFloat(e.ret.toFixed(2)) : 0,
@@ -314,7 +314,7 @@ try {
         urutCons(aktifList);
         urutCons(cabutList);
 
-        const activeConsensus = aktifList.map(t => buildConsensusCard(t, false)).filter(Boolean);
+        const activeConsensus = aktifList.slice(0, 12).map(t => buildConsensusCard(t, false)).filter(Boolean);
         const removedConsensus = cabutList.map(t => buildConsensusCard(t, true)).filter(Boolean);
 
         const formattedSections = formatSections(SECTIONS, HITS, CONF, false).map(sec => ({

@@ -651,13 +651,13 @@ class WatchlistController extends Controller
             }
         }
 
-        // Attach net_score to every trading stock item
+        // Attach net_score to trading stock item only if missing
         if (isset($data['sections']) && is_array($data['sections'])) {
             for ($i = 0; $i < count($data['sections']); $i++) {
                 for ($j = 0; $j < count($data['sections'][$i]['screeners'] ?? []); $j++) {
                     for ($k = 0; $k < count($data['sections'][$i]['screeners'][$j]['stocks'] ?? []); $k++) {
                         $sym = strtoupper($data['sections'][$i]['screeners'][$j]['stocks'][$k]['symbol'] ?? '');
-                        if ($sym && isset($tradingHits[$sym])) {
+                        if ($sym && !isset($data['sections'][$i]['screeners'][$j]['stocks'][$k]['net_score']) && isset($tradingHits[$sym])) {
                             $ns = $tradingHits[$sym]['pos'] - $tradingHits[$sym]['warn'];
                             $data['sections'][$i]['screeners'][$j]['stocks'][$k]['net_score'] = $ns;
                         }
@@ -687,13 +687,13 @@ class WatchlistController extends Controller
             }
         }
 
-        // Attach net_score to every fundamental stock item
+        // Attach net_score to every fundamental stock item if missing
         if (isset($data['fundamental_sections']) && is_array($data['fundamental_sections'])) {
             for ($i = 0; $i < count($data['fundamental_sections']); $i++) {
                 for ($j = 0; $j < count($data['fundamental_sections'][$i]['screeners'] ?? []); $j++) {
                     for ($k = 0; $k < count($data['fundamental_sections'][$i]['screeners'][$j]['stocks'] ?? []); $k++) {
                         $sym = strtoupper($data['fundamental_sections'][$i]['screeners'][$j]['stocks'][$k]['symbol'] ?? '');
-                        if ($sym && isset($fundHits[$sym])) {
+                        if ($sym && !isset($data['fundamental_sections'][$i]['screeners'][$j]['stocks'][$k]['net_score']) && isset($fundHits[$sym])) {
                             $ns = $fundHits[$sym]['pos'] - $fundHits[$sym]['warn'];
                             $data['fundamental_sections'][$i]['screeners'][$j]['stocks'][$k]['net_score'] = $ns;
                         }
