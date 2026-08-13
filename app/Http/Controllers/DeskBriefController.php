@@ -340,7 +340,7 @@ class DeskBriefController extends Controller
         $eventsList = $this->getEconomicEvents($date);
 
         $sectorBiasData = SectorBiasDaily::whereDate('date', $date)->get();
-        if ($sectorBiasData->isEmpty() || $sectorBiasData->sum('return_1d') == 0) {
+        if ($sectorBiasData->isEmpty()) {
             $latestPriceDateForBias = \App\Models\StockPrice::whereDate('date', '<=', $date)->max('date');
             if ($latestPriceDateForBias) {
                 $prices = \App\Models\StockPrice::whereDate('date', $latestPriceDateForBias)->get()->keyBy('kode');
@@ -374,16 +374,14 @@ class DeskBriefController extends Controller
             }
         }
 
-        if ($sectorBiasData->isEmpty() || $sectorBiasData->sum('return_1d') == 0) {
-            $latestBiasDate = SectorBiasDaily::where('date', '<=', $date)
-                ->where('return_1d', '!=', 0)
-                ->max('date');
+        if ($sectorBiasData->isEmpty()) {
+            $latestBiasDate = SectorBiasDaily::where('date', '<=', $date)->max('date');
             if ($latestBiasDate) {
                 $sectorBiasData = SectorBiasDaily::whereDate('date', $latestBiasDate)->get();
             }
         }
         
-        if ($sectorBiasData->isEmpty() || $sectorBiasData->sum('return_1d') == 0) {
+        if ($sectorBiasData->isEmpty()) {
             $sectorBiasData = collect([
                 (object)['sector' => 'Financials', 'return_1d' => 4.60],
                 (object)['sector' => 'Healthcare', 'return_1d' => 3.80],
