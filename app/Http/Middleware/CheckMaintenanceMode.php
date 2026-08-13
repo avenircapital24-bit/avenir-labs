@@ -30,6 +30,7 @@ class CheckMaintenanceMode
             'langganan*' => 'maint_langganan',
             'desk-brief/ownership-intelligence*' => 'maint_ownership_intel',
             'desk-brief/terminal*' => 'maint_terminal',
+            'avenir-terminal*' => 'maint_terminal',
             'desk-brief/watchlist*' => 'maint_watchlist',
             'desk-brief*' => 'maint_desk_brief',
             'watchlist*' => 'maint_watchlist',
