@@ -199,12 +199,74 @@ try {
         });
     };
 
+    const S_BADGE = F => {
+        for (const S of SECTIONS) if (S.items.some(x => x.n === F.n)) return S.badge;
+        return 'menarik';
+    };
+
+    const buildConsensusCard = (t, gugur) => {
+        const r = context.ROWS ? context.ROWS.find(x => x.t === t) : null;
+        const e = ENTRY[t];
+        if (!r) return null;
+        const scr = SECTIONS.flatMap(S => S.items)
+            .filter(F => S_BADGE(F) !== 'hindari' && (HITS[F.n] || []).some(x => x.t === t)).map(F => F.n);
+        const neg = SECTIONS.flatMap(S => S.items)
+            .filter(F => S_BADGE(F) === 'hindari' && (HITS[F.n] || []).some(x => x.t === t)).length;
+
+        const ma5 = r.ma5p != null ? r.c / (1 + r.ma5p / 100) : r.c;
+        const dari = Math.min(r.c, ma5), sampai = Math.max(r.c, ma5);
+        const atrVal = r.c * (r.atr / 100);
+        const status = r.ma5p > 7 ? 'melar' : (r.ma5p >= 0 && r.ma5p <= 3 ? 'ideal' : 'wajar');
+
+        return {
+            symbol: t,
+            name: r.n,
+            close: r.c,
+            chg_1d: r.chg != null ? parseFloat(r.chg.toFixed(2)) : 0,
+            net_score: CONF[t] || (context.NET ? context.NET[t] : 3),
+            entry_date: e ? e.date : tradeDate,
+            entry_days: e ? e.days : 0,
+            entry_ret: e && e.ret != null ? parseFloat(e.ret.toFixed(2)) : 0,
+            matched_screeners: scr,
+            warning_count: neg,
+            levels: {
+                dari: Math.round(dari),
+                sampai: Math.round(sampai),
+                status: status,
+                atr: r.atr != null ? parseFloat(r.atr.toFixed(2)) : 3.5,
+                tp1: Math.round(r.c + 1.5 * atrVal),
+                tp2: Math.round(r.c + 3.0 * atrVal),
+                batas: Math.round(r.c - 1.5 * atrVal),
+                resisten: r.hi ? Math.round(r.hi) : null,
+            }
+        };
+    };
+
+    const aktifList = [], cabutList = [];
+    Object.keys(ENTRY).forEach(t => {
+        const e = ENTRY[t];
+        if (e.days >= 3 && e.ret != null && e.ret <= 0) cabutList.push(t);
+        else aktifList.push(t);
+    });
+
+    const urutCons = a => a.sort((x, y) => ((context.NET ? context.NET[y] : 0) - (context.NET ? context.NET[x] : 0)) ||
+        ((context.ROWS?.find(r => r.t === y) || {}).val - (context.ROWS?.find(r => r.t === x) || {}).val));
+    urutCons(aktifList);
+    urutCons(cabutList);
+
+    const activeConsensus = aktifList.map(t => buildConsensusCard(t, false)).filter(Boolean);
+    const removedConsensus = cabutList.map(t => buildConsensusCard(t, true)).filter(Boolean);
+
     const resultData = {
         trade_date: tradeDate,
         next_session: nextSession,
-        universe_size: _UNI && _UNI.e ? Object.keys(_UNI.e).length : 957,
-        screened_count: context.ROWS ? context.ROWS.length : 215,
-        advancing_count: context.ROWS ? context.ROWS.filter(r => r.chg > 0).length : 125,
+        universe_size: _UNI && _UNI.e ? Object.keys(_UNI.e).length : 965,
+        screened_count: context.ROWS ? context.ROWS.length : 230,
+        advancing_count: context.ROWS ? context.ROWS.filter(r => r.chg > 0).length : 156,
+        consensus: {
+            active: activeConsensus,
+            removed: removedConsensus,
+        },
         sections: formatSections(SECTIONS, HITS, CONF, false),
         fundamental_sections: formatSections(FUND_SECTIONS, FHITS, FNET, true),
     };
