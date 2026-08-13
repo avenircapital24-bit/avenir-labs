@@ -37,8 +37,20 @@
                 :data-t="st.symbol"
                 @click="$emit('select-stock', st.symbol)"
             >
-                <div class="kt">
-                    <span class="tkr">{{ st.symbol }}</span>
+                <div class="kt flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <img 
+                            v-if="st.logo_url && !st.imgError"
+                            :src="st.logo_url" 
+                            :alt="st.symbol" 
+                            class="w-6 h-6 rounded object-contain bg-white/5 shrink-0" 
+                            @error="st.imgError = true"
+                        />
+                        <div v-else class="w-6 h-6 rounded bg-[#26352f] flex items-center justify-center text-[10px] text-[#6dff9d] font-bold shrink-0">
+                            {{ st.symbol?.slice(0, 2) }}
+                        </div>
+                        <span class="tkr">{{ st.symbol }}</span>
+                    </div>
                     <span :class="['conf', netScoreClass(st.net_score)]">
                         {{ st.net_score > 0 ? '+' : '' }}{{ st.net_score }}
                     </span>

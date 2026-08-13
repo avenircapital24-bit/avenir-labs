@@ -21,8 +21,22 @@
                 <tbody>
                     <tr v-for="st in stocks" :key="st.symbol">
                         <td class="lt">
-                            <span class="tkr">{{ st.symbol }}</span>
-                            <span class="tnm">{{ st.name }}</span>
+                            <div class="flex items-center gap-2">
+                                <img 
+                                    v-if="st.logo_url && !st.imgError"
+                                    :src="st.logo_url" 
+                                    :alt="st.symbol" 
+                                    class="w-6 h-6 rounded object-contain bg-white/5 shrink-0" 
+                                    @error="st.imgError = true"
+                                />
+                                <div v-else class="w-6 h-6 rounded bg-[#26352f] flex items-center justify-center text-[10px] text-[#6dff9d] font-bold shrink-0">
+                                    {{ st.symbol?.slice(0, 2) }}
+                                </div>
+                                <div>
+                                    <span class="tkr">{{ st.symbol }}</span>
+                                    <span class="tnm">{{ st.name }}</span>
+                                </div>
+                            </div>
                         </td>
                         <td class="v">{{ formatNum(st.close || st.price) }}</td>
                         <td 
@@ -68,8 +82,22 @@
                 <tbody>
                     <tr v-for="st in stocks" :key="st.symbol">
                         <td class="lt">
-                            <span class="tkr">{{ st.symbol }}</span>
-                            <span class="tnm">{{ st.name }}</span>
+                            <div class="flex items-center gap-2">
+                                <img 
+                                    v-if="st.logo_url && !st.imgError"
+                                    :src="st.logo_url" 
+                                    :alt="st.symbol" 
+                                    class="w-6 h-6 rounded object-contain bg-white/5 shrink-0" 
+                                    @error="st.imgError = true"
+                                />
+                                <div v-else class="w-6 h-6 rounded bg-[#26352f] flex items-center justify-center text-[10px] text-[#6dff9d] font-bold shrink-0">
+                                    {{ st.symbol?.slice(0, 2) }}
+                                </div>
+                                <div>
+                                    <span class="tkr">{{ st.symbol }}</span>
+                                    <span class="tnm">{{ st.name }}</span>
+                                </div>
+                            </div>
                         </td>
                         <td class="v">{{ formatNum(st.close) }}</td>
                         <td 

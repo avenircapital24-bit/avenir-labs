@@ -37,6 +37,7 @@ class WatchlistController extends Controller
         }
 
         $this->ensureConsensusData($data);
+        $this->attachLogosToWatchlist($data);
 
         return Inertia::render('Watchlist/Index', [
             'watchlist' => $data,
@@ -767,6 +768,57 @@ class WatchlistController extends Controller
                 'active'  => array_slice($activeConsensus, 0, 12),
                 'removed' => [],
             ];
+        }
+    }
+
+    /**
+     * Hubungkan logo_url dari master_stocks untuk semua emiten pada watchlist
+     */
+    private function attachLogosToWatchlist(array &$data): void
+    {
+        $logoMap = \DB::table('master_stocks')
+            ->whereNotNull('code')
+            ->pluck('logo_url', 'code')
+            ->toArray();
+
+        $attachLogo = function (array &$stock) use ($logoMap) {
+            if (isset($stock['symbol']) && !empty($stock['symbol'])) {
+                $sym = strtoupper(trim($stock['symbol']));
+                $dbLogo = $logoMap[$sym] ?? null;
+                $stock['logo_url'] = $dbLogo ?: "https://assets.goquant.io/logos/idx/{$sym}.png";
+            }
+        };
+
+        if (isset($data['consensus']['active']) && is_array($data['consensus']['active'])) {
+            for ($i = 0; $i < count($data['consensus']['active']); $i++) {
+                $attachLogo($data['consensus']['active'][$i]);
+            }
+        }
+
+        if (isset($data['consensus']['removed']) && is_array($data['consensus']['removed'])) {
+            for ($i = 0; $i < count($data['consensus']['removed']); $i++) {
+                $attachLogo($data['consensus']['removed'][$i]);
+            }
+        }
+
+        if (isset($data['sections']) && is_array($data['sections'])) {
+            foreach ($data['sections'] as &$sec) {
+                foreach ($sec['screeners'] ?? [] as &$sc) {
+                    foreach ($sc['stocks'] ?? [] as &$st) {
+                        $attachLogo($st);
+                    }
+                }
+            }
+        }
+
+        if (isset($data['fundamental_sections']) && is_array($data['fundamental_sections'])) {
+            foreach ($data['fundamental_sections'] as &$sec) {
+                foreach ($sec['screeners'] ?? [] as &$sc) {
+                    foreach ($sc['stocks'] ?? [] as &$st) {
+                        $attachLogo($st);
+                    }
+                }
+            }
         }
     }
 }

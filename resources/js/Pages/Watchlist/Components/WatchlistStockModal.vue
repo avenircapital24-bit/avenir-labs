@@ -6,9 +6,18 @@
     <div v-if="show" class="modal open" @click.self="$emit('close')">
         <div class="mbox">
             <div class="mhd">
-                <div>
-                    <div class="mtkr">{{ stockData?.symbol }}</div>
-                    <div class="mnm">{{ stockData?.name }}</div>
+                <div class="flex items-center gap-3">
+                    <img 
+                        v-if="stockData?.symbol"
+                        :src="stockData?.logo_url || `https://assets.goquant.io/logos/idx/${stockData.symbol}.png`" 
+                        :alt="stockData.symbol" 
+                        class="w-8 h-8 rounded-full object-contain bg-[#161616] p-1 border border-[#2E2E2E] shrink-0" 
+                        @error="$event.target.style.display='none'"
+                    />
+                    <div>
+                        <div class="mtkr">{{ stockData?.symbol }}</div>
+                        <div class="mnm">{{ stockData?.name }}</div>
+                    </div>
                 </div>
                 <button class="mx" @click="$emit('close')">&times;</button>
             </div>
