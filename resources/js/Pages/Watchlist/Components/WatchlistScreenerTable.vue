@@ -171,6 +171,7 @@ const metricMap = {
     chg:     { label: 'Perubahan', fmt: st => pc(st.chg_1d ?? st.chg), cf: st => (st.chg_1d ?? st.chg ?? 0) >= 0 ? 'up' : 'dn' },
     r5:      { label: '5 hari', fmt: st => pc(st.r5), cf: st => (st.r5 || 0) >= 0 ? 'up' : 'dn' },
     r3:      { label: '3 hari', fmt: st => pc(st.r3), cf: st => (st.r3 || 0) >= 0 ? 'up' : 'dn' },
+    ma5:     { label: 'vs MA5', fmt: st => pc(st.dist_ma5 ?? st.ma5p), cf: st => (st.dist_ma5 ?? st.ma5p ?? 0) >= 0 ? 'up' : 'dn' },
     ma5p:    { label: 'vs MA5', fmt: st => pc(st.dist_ma5 ?? st.ma5p), cf: st => (st.dist_ma5 ?? st.ma5p ?? 0) >= 0 ? 'up' : 'dn' },
     ma10:    { label: 'vs MA10', fmt: st => pc(st.ma10), cf: st => (st.ma10 || 0) >= 0 ? 'up' : 'dn' },
     ma20p:   { label: 'vs MA20', fmt: st => pc(st.dist_ma20 ?? st.ma20p), cf: st => (st.dist_ma20 ?? st.ma20p ?? 0) >= 0 ? 'up' : 'dn' },
