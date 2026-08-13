@@ -216,81 +216,158 @@ try {
         return 'menarik';
     };
 
-    const buildConsensusCard = (t, gugur) => {
-        const r = context.ROWS ? context.ROWS.find(x => x.t === t) : null;
-        const e = ENTRY[t];
-        if (!r) return null;
-        const scr = SECTIONS.flatMap(S => S.items)
-            .filter(F => S_BADGE(F) !== 'hindari' && (HITS[F.n] || []).some(x => x.t === t)).map(F => F.n);
-        const neg = SECTIONS.flatMap(S => S.items)
-            .filter(F => S_BADGE(F) === 'hindari' && (HITS[F.n] || []).some(x => x.t === t)).length;
+    const buildWatchlistForDate = (k) => {
+        context.AS_OF = k;
+        if (typeof context.bootTrade === 'function') {
+            context.bootTrade();
+        } else {
+            context.ROWS = context.dayRows(k);
+            context.buildIndex();
+            context.buildEntries();
+        }
+        if (typeof context.buildFundIndex === 'function') {
+            context.buildFundIndex();
+        }
 
-        const ma5 = r.ma5p != null ? r.c / (1 + r.ma5p / 100) : r.c;
-        const dari = Math.min(r.c, ma5), sampai = Math.max(r.c, ma5);
-        const atrVal = r.c * (r.atr / 100);
-        const status = r.ma5p > 7 ? 'melar' : (r.ma5p >= 0 && r.ma5p <= 3 ? 'ideal' : 'wajar');
+        const _UNI = context._UNI;
+        const SECTIONS = context.SECTIONS || [];
+        const FUND_SECTIONS = context.FUND_SECTIONS || [];
+        const HITS = context.HITS || {};
+        const FHITS = context.FHITS || {};
+        const CONF = context.CONF || {};
+        const FNET = context.FNET || {};
+        const ENTRY = context.ENTRY || {};
+        const LASTI = _UNI && _UNI.days ? _UNI.days.length - 1 : k;
+
+        const tradeDate = _UNI && _UNI.days ? _UNI.days[k] : '2026-08-12';
+        
+        const dt = new Date(tradeDate + 'T00:00:00');
+        let nx = new Date(dt);
+        do { nx.setDate(nx.getDate() + 1); } while (nx.getDay() === 0 || nx.getDay() === 6);
+        const daysArr = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+        const monthsArr = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        const nextSession = `${daysArr[nx.getDay()]}, ${nx.getDate()} ${monthsArr[nx.getMonth()]} ${nx.getFullYear()}`;
+
+        const outcome = (t) => {
+            if (k >= LASTI) return null;
+            const d = _UNI && _UNI.e ? _UNI.e[t] : null;
+            if (!d || !d.c) return null;
+            const c0 = d.c[k];
+            if (!c0) return null;
+            const j1 = k + 1;
+            return {
+                days: LASTI - k,
+                next: d.c[j1] ? parseFloat(((d.c[j1] / c0 - 1) * 100).toFixed(2)) : null,
+                now: d.c[LASTI] ? parseFloat(((d.c[LASTI] / c0 - 1) * 100).toFixed(2)) : null,
+            };
+        };
+
+        const buildConsensusCard = (t, gugur) => {
+            const r = context.ROWS ? context.ROWS.find(x => x.t === t) : null;
+            const e = ENTRY[t];
+            if (!r) return null;
+            const scr = SECTIONS.flatMap(S => S.items)
+                .filter(F => S_BADGE(F) !== 'hindari' && (HITS[F.n] || []).some(x => x.t === t)).map(F => F.n);
+            const neg = SECTIONS.flatMap(S => S.items)
+                .filter(F => S_BADGE(F) === 'hindari' && (HITS[F.n] || []).some(x => x.t === t)).length;
+
+            const ma5 = r.ma5p != null ? r.c / (1 + r.ma5p / 100) : r.c;
+            const dari = Math.min(r.c, ma5), sampai = Math.max(r.c, ma5);
+            const atrVal = r.c * (r.atr / 100);
+            const status = r.ma5p > 7 ? 'melar' : (r.ma5p >= 0 && r.ma5p <= 3 ? 'ideal' : 'wajar');
+            const oc = outcome(t);
+
+            return {
+                symbol: t,
+                name: r.n,
+                close: r.c,
+                chg_1d: r.chg != null ? parseFloat(r.chg.toFixed(2)) : 0,
+                net_score: CONF[t] || (context.NET ? context.NET[t] : 3),
+                entry_date: e ? e.date : tradeDate,
+                entry_days: e ? e.days : 0,
+                entry_ret: e && e.ret != null ? parseFloat(e.ret.toFixed(2)) : 0,
+                matched_screeners: scr,
+                warning_count: neg,
+                outcome: oc,
+                levels: {
+                    dari: Math.round(dari),
+                    sampai: Math.round(sampai),
+                    status: status,
+                    atr: r.atr != null ? parseFloat(r.atr.toFixed(2)) : 3.5,
+                    tp1: Math.round(r.c + 1.5 * atrVal),
+                    tp2: Math.round(r.c + 3.0 * atrVal),
+                    batas: Math.round(r.c - 1.5 * atrVal),
+                    resisten: r.hi ? Math.round(r.hi) : null,
+                }
+            };
+        };
+
+        const aktifList = [], cabutList = [];
+        Object.keys(ENTRY).forEach(t => {
+            const e = ENTRY[t];
+            if (e.days >= 3 && e.ret != null && e.ret <= 0) cabutList.push(t);
+            else aktifList.push(t);
+        });
+
+        const urutCons = a => a.sort((x, y) => ((context.NET ? context.NET[y] : 0) - (context.NET ? context.NET[x] : 0)) ||
+            ((context.ROWS?.find(r => r.t === y) || {}).val - (context.ROWS?.find(r => r.t === x) || {}).val));
+        urutCons(aktifList);
+        urutCons(cabutList);
+
+        const activeConsensus = aktifList.map(t => buildConsensusCard(t, false)).filter(Boolean);
+        const removedConsensus = cabutList.map(t => buildConsensusCard(t, true)).filter(Boolean);
+
+        const formattedSections = formatSections(SECTIONS, HITS, CONF, false).map(sec => ({
+            ...sec,
+            screeners: sec.screeners.map(sc => ({
+                ...sc,
+                stocks: sc.stocks.map(st => ({
+                    ...st,
+                    outcome: outcome(st.symbol)
+                }))
+            }))
+        }));
+
+        const formattedFundSections = formatSections(FUND_SECTIONS, FHITS, FNET, true);
 
         return {
-            symbol: t,
-            name: r.n,
-            close: r.c,
-            chg_1d: r.chg != null ? parseFloat(r.chg.toFixed(2)) : 0,
-            net_score: CONF[t] || (context.NET ? context.NET[t] : 3),
-            entry_date: e ? e.date : tradeDate,
-            entry_days: e ? e.days : 0,
-            entry_ret: e && e.ret != null ? parseFloat(e.ret.toFixed(2)) : 0,
-            matched_screeners: scr,
-            warning_count: neg,
-            levels: {
-                dari: Math.round(dari),
-                sampai: Math.round(sampai),
-                status: status,
-                atr: r.atr != null ? parseFloat(r.atr.toFixed(2)) : 3.5,
-                tp1: Math.round(r.c + 1.5 * atrVal),
-                tp2: Math.round(r.c + 3.0 * atrVal),
-                batas: Math.round(r.c - 1.5 * atrVal),
-                resisten: r.hi ? Math.round(r.hi) : null,
-            }
+            trade_date: tradeDate,
+            next_session: nextSession,
+            days: _UNI && _UNI.days ? _UNI.days : [],
+            universe_size: _UNI && _UNI.e ? Object.keys(_UNI.e).length : 965,
+            screened_count: context.ROWS ? context.ROWS.length : 230,
+            advancing_count: context.ROWS ? context.ROWS.filter(r => r.chg > 0).length : 156,
+            consensus: {
+                active: activeConsensus,
+                removed: removedConsensus,
+            },
+            sections: formattedSections,
+            fundamental_sections: formattedFundSections,
         };
     };
 
-    const aktifList = [], cabutList = [];
-    Object.keys(ENTRY).forEach(t => {
-        const e = ENTRY[t];
-        if (e.days >= 3 && e.ret != null && e.ret <= 0) cabutList.push(t);
-        else aktifList.push(t);
-    });
+    const daysList = context._UNI && context._UNI.days ? context._UNI.days : [];
+    const history = {};
 
-    const urutCons = a => a.sort((x, y) => ((context.NET ? context.NET[y] : 0) - (context.NET ? context.NET[x] : 0)) ||
-        ((context.ROWS?.find(r => r.t === y) || {}).val - (context.ROWS?.find(r => r.t === x) || {}).val));
-    urutCons(aktifList);
-    urutCons(cabutList);
+    console.log(`[WatchlistGenerator] Building watchlist history for ${daysList.length} trade dates...`);
+    for (let k = 0; k < daysList.length; k++) {
+        const d = daysList[k];
+        history[d] = buildWatchlistForDate(k);
+    }
 
-    const activeConsensus = aktifList.map(t => buildConsensusCard(t, false)).filter(Boolean);
-    const removedConsensus = cabutList.map(t => buildConsensusCard(t, true)).filter(Boolean);
-
+    const latestDate = daysList.length ? daysList[daysList.length - 1] : '2026-08-12';
+    const latestObj = history[latestDate] || buildWatchlistForDate(daysList.length - 1);
     const resultData = {
-        trade_date: tradeDate,
-        next_session: nextSession,
-        days: _UNI && _UNI.days ? _UNI.days : [],
-        universe_size: _UNI && _UNI.e ? Object.keys(_UNI.e).length : 965,
-        screened_count: context.ROWS ? context.ROWS.length : 230,
-        advancing_count: context.ROWS ? context.ROWS.filter(r => r.chg > 0).length : 156,
-        consensus: {
-            active: activeConsensus,
-            removed: removedConsensus,
-        },
-        sections: formatSections(SECTIONS, HITS, CONF, false),
-        fundamental_sections: formatSections(FUND_SECTIONS, FHITS, FNET, true),
+        ...latestObj,
+        history: history,
     };
 
     fs.mkdirSync(path.dirname(outputPath), { recursive: true });
     fs.writeFileSync(outputPath, JSON.stringify(resultData, null, 2), 'utf8');
-    console.log('[WatchlistGenerator] Successfully generated watchlist_latest.json from Avenir-Watchlist-5.html!');
+    console.log('[WatchlistGenerator] Successfully generated watchlist_latest.json with full date history!');
     console.log('[WatchlistGenerator] Total Trading Sections:', resultData.sections.length);
     console.log('[WatchlistGenerator] Total Fundamental Sections:', resultData.fundamental_sections.length);
-    console.log('[WatchlistGenerator] Sample Fundamental Screener Stock cols:', resultData.fundamental_sections[0]?.screeners[0]?.cols);
-    console.log('[WatchlistGenerator] Sample Fundamental Screener Stock 1:', resultData.fundamental_sections[0]?.screeners[0]?.stocks[0]);
+    process.exit(0);
     process.exit(0);
 } catch (err) {
     console.error('[WatchlistGenerator] Error generating JSON:', err);

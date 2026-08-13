@@ -15,7 +15,7 @@ class WatchlistController extends Controller
      * Tampilkan Market Intelligence Watchlist Screener Harian (29 Strategi)
      * URL: /desk-brief/watchlist
      */
-    public function index(): Response
+    public function index(Request $request): Response
     {
         $jsonPath = storage_path('app/watchlist_latest.json');
         
@@ -26,6 +26,14 @@ class WatchlistController extends Controller
 
         if (!$data) {
             $data = $this->getMockWatchlistData();
+        }
+
+        $requestedDate = $request->query('date');
+        if ($requestedDate && isset($data['history'][$requestedDate])) {
+            $historyData = $data['history'][$requestedDate];
+            $historyData['history'] = array_keys($data['history']);
+            $historyData['days'] = $data['days'] ?? array_keys($data['history']);
+            $data = $historyData;
         }
 
         $this->ensureConsensusData($data);

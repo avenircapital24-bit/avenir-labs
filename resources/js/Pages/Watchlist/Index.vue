@@ -106,7 +106,7 @@
 
 <script setup>
 import { ref, computed } from 'vue';
-import { Head } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import WatchlistHeader from './Components/WatchlistHeader.vue';
 import WatchlistHero from './Components/WatchlistHero.vue';
@@ -142,6 +142,11 @@ const isHistoricalDate = computed(() => {
 
 const handleChangeDate = (newDate) => {
     selectedDate.value = newDate;
+    router.get('/desk-brief/watchlist', { date: newDate }, {
+        preserveState: true,
+        preserveScroll: true,
+        replace: true,
+    });
 };
 
 const switchMode = (mode) => {
