@@ -887,27 +887,20 @@ PYTHON;
         $masterStocks = \App\Models\MasterStock::select('code', 'sector')->get()->groupBy('sector');
 
         foreach ($masterStocks as $secName => $stocks) {
-            $sumWeightedChange = 0;
-            $sumCap = 0;
+            $sumChg = 0;
+            $cnt = 0;
             foreach ($stocks as $s) {
                 $p = $prices->get($s->code);
-                if (!$p) continue;
-                $chg = 0;
-                if ($p->last_price > 0 && $p->close > 0) {
-                    $chg = (($p->close - $p->last_price) / $p->last_price) * 100;
-                } elseif ($p->open > 0 && $p->close > 0) {
-                    $chg = (($p->close - $p->open) / $p->open) * 100;
-                } elseif (isset($p->change_pct)) {
-                    $chg = (float)$p->change_pct;
-                }
-                $cap = $p->value > 0 ? (float)$p->value : 1000000000;
-                $sumWeightedChange += $chg * $cap;
-                $sumCap += $cap;
+                if (!$p || $p->close <= 0 || $p->last_price <= 0) continue;
+                $chg = (($p->close - $p->last_price) / $p->last_price) * 100;
+                if ($chg == 0) continue;
+                $sumChg += $chg;
+                $cnt++;
             }
-            $weightedAvg = $sumCap > 0 ? round($sumWeightedChange / $sumCap, 2) : 0;
+            $avg = $cnt > 0 ? round($sumChg / $cnt, 2) : 0;
             \App\Models\SectorBiasDaily::updateOrCreate(
                 ['date' => $date, 'sector' => $secName],
-                ['return_1d' => $weightedAvg, 'bias' => $weightedAvg >= 0 ? 'bullish' : 'bearish']
+                ['return_1d' => $avg, 'bias' => $avg >= 0 ? 'bullish' : 'bearish']
             );
         }
     }
