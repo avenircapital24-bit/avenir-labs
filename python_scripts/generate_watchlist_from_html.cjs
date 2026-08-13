@@ -34,7 +34,7 @@ scriptCode = scriptCode.replace(/(?:const|let|var)\s+AS_OF\s*=/g, 'var AS_OF=');
 scriptCode = scriptCode.replace(/let ROWS\s*=[^;]+;/g, 'var ROWS = null, ACTIVE = "all", HITS = {}, CONF = {}, NET = {}, ENTRY = {}, MODE = "trading";');
 scriptCode = scriptCode.replace(/let FROWS\s*=[^;]+;/g, 'var FROWS = null, FACTIVE = "all", FHITS = {}, FCONF = {}, FNET = {};');
 
-const mockElement = { innerHTML: '', addEventListener: () => {}, querySelectorAll: () => [], classList: { add: () => {}, remove: () => {} } };
+const mockElement = { innerHTML: '', addEventListener: () => { }, querySelectorAll: () => [], classList: { add: () => { }, remove: () => { } } };
 const mockWindow = {
     console: console,
     Math: Math,
@@ -52,10 +52,10 @@ const mockWindow = {
         getElementById: () => mockElement,
         querySelector: () => mockElement,
         querySelectorAll: () => [],
-        addEventListener: () => {},
+        addEventListener: () => { },
     },
-    setTimeout: () => {},
-    setInterval: () => {},
+    setTimeout: () => { },
+    setInterval: () => { },
 };
 mockWindow.window = mockWindow;
 
@@ -240,7 +240,7 @@ try {
         const LASTI = _UNI && _UNI.days ? _UNI.days.length - 1 : k;
 
         const tradeDate = _UNI && _UNI.days ? _UNI.days[k] : '2026-08-12';
-        
+
         const dt = new Date(tradeDate + 'T00:00:00');
         let nx = new Date(dt);
         do { nx.setDate(nx.getDate() + 1); } while (nx.getDay() === 0 || nx.getDay() === 6);
