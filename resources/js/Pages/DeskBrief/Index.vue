@@ -39,6 +39,7 @@ const props = defineProps({
   rrgStocks:   { type: Object, default: null },
   sectorStocks: { type: Object, default: () => ({}) },
   macroHistory: { type: Object, default: () => ({}) },
+  processingStatus: { type: Object, default: () => ({ is_processing: false }) },
 });
 
 // ──────────────────────────────────────────────
@@ -720,6 +721,18 @@ function getConfClass(label) {
 
 <div v-if="isPreview" class="preview-banner">
   ⚠️ PREVIEW MODE: You are viewing an unpublished draft.
+</div>
+
+<div v-if="processingStatus?.is_processing" class="sys-calc-banner">
+  <div class="sys-calc-inner">
+    <span class="sys-calc-spin">⚙️</span>
+    <div class="sys-calc-text">
+      <div class="sys-calc-title">MODE PERHITUNGAN SISTEM — DATA EOD SEDANG DIPROSES</div>
+      <div class="sys-calc-desc">
+        Dokumen & Data EOD per <b>{{ processingStatus.latest_eod_date }}</b> sedang diunggah & dikalkulasi oleh engine sistem. Menampilkan riset resmi terpublikasi per <b>{{ processingStatus.published_date }}</b>.
+      </div>
+    </div>
+  </div>
 </div>
 
 <!-- PAGE HEADER -->
@@ -1676,4 +1689,38 @@ b, strong { font-weight: 700 !important; }
 .analyst-takeaway-content strong { font-weight: 700 !important; color: #ffffff !important; }
 .rich-text-content a,
 .analyst-takeaway-content a { color: #46C46E !important; text-decoration: underline !important; }
+
+.sys-calc-banner {
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 8px;
+  padding: 12px 18px;
+  margin: 16px 24px 0 24px;
+}
+.sys-calc-inner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.sys-calc-spin {
+  font-size: 20px;
+  animation: sysSpin 6s linear infinite;
+}
+@keyframes sysSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.sys-calc-title {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #f59e0b;
+  text-transform: uppercase;
+}
+.sys-calc-desc {
+  font-size: 12px;
+  color: #d1d5db;
+  margin-top: 2px;
+  line-height: 1.4;
+}
 </style>

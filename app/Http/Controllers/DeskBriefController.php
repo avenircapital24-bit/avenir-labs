@@ -448,6 +448,25 @@ class DeskBriefController extends Controller
             })->values(),
         ];
 
+        $latestStockPriceDate = \App\Models\StockPrice::max('date');
+        $latestPublishedBriefDate = DeskBrief::where('status', 'published')->max('date');
+        $hasUnpublishedDraft = DeskBrief::where('status', 'draft')
+            ->whereDate('date', '>=', $latestPublishedBriefDate ?? today()->toDateString())
+            ->exists();
+
+        $isProcessing = false;
+        if ($latestStockPriceDate && $latestPublishedBriefDate) {
+            $isProcessing = (substr((string)$latestStockPriceDate, 0, 10) > substr((string)$latestPublishedBriefDate, 0, 10)) || $hasUnpublishedDraft;
+        } elseif ($hasUnpublishedDraft) {
+            $isProcessing = true;
+        }
+
+        $processingStatus = [
+            'is_processing' => $isProcessing,
+            'latest_eod_date' => $latestStockPriceDate ? \Carbon\Carbon::parse($latestStockPriceDate)->translatedFormat('d M Y') : \Carbon\Carbon::parse($date)->translatedFormat('d M Y'),
+            'published_date' => $latestBrief ? $latestBrief->date->translatedFormat('d M Y') : \Carbon\Carbon::parse($date)->translatedFormat('d M Y'),
+        ];
+
         return Inertia::render('DeskBrief/Index', [
             'date' => $date,
             'isPreview' => $previewId && $latestBrief && $latestBrief->status !== 'published',
@@ -494,6 +513,7 @@ class DeskBriefController extends Controller
             'todayStance' => $todayStance,
             'yesterdayStance' => $yesterdayStance,
             'periodConclusion' => $periodConclusion,
+            'processingStatus' => $processingStatus,
         ])->withViewData([
             'meta' => [
                 'title' => 'Desk Brief | Avenir Research',
