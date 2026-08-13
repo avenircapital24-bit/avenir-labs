@@ -8,12 +8,15 @@
             <div class="mhd">
                 <div class="flex items-center gap-3">
                     <img 
-                        v-if="stockData?.symbol"
-                        :src="stockData?.logo_url || `https://assets.goquant.io/logos/idx/${stockData.symbol}.png`" 
-                        :alt="stockData.symbol" 
-                        class="w-8 h-8 rounded-full object-contain bg-[#161616] p-1 border border-[#2E2E2E] shrink-0" 
-                        @error="$event.target.style.display='none'"
+                        v-if="stockData?.logo_url && !imgError"
+                        :src="stockData.logo_url" 
+                        :alt="stockData?.symbol" 
+                        class="w-7 h-7 rounded object-contain bg-white/5 shrink-0" 
+                        @error="imgError = true"
                     />
+                    <div v-else-if="stockData?.symbol" class="w-7 h-7 rounded bg-[#26352f] flex items-center justify-center text-[11px] text-[#6dff9d] font-bold shrink-0">
+                        {{ stockData.symbol.slice(0, 2) }}
+                    </div>
                     <div>
                         <div class="mtkr">{{ stockData?.symbol }}</div>
                         <div class="mnm">{{ stockData?.name }}</div>
@@ -190,7 +193,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 
 const props = defineProps({
     show: {
@@ -208,6 +211,11 @@ const props = defineProps({
 });
 
 defineEmits(['close']);
+
+const imgError = ref(false);
+watch(() => props.stockData, () => {
+    imgError.value = false;
+});
 
 const showLevels = computed(() => {
     return props.stockData?.levels && (props.stockData?.net_score || 0) >= 3;

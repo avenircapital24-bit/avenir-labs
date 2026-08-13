@@ -31,10 +31,12 @@ class WatchlistController extends Controller
         $requestedDate = $request->query('date');
         if ($requestedDate && isset($data['history'][$requestedDate])) {
             $historyData = $data['history'][$requestedDate];
-            $historyData['history'] = array_keys($data['history']);
-            $historyData['days'] = $data['days'] ?? array_keys($data['history']);
+            $historyData['days'] = $data['days'] ?? array_keys($data['history'] ?? []);
             $data = $historyData;
         }
+
+        // Hapus kamus history raksasa agar payload Inertia ringan (<300 KB) & lolos limit history.state Firefox
+        unset($data['history']);
 
         $this->ensureConsensusData($data);
         $this->attachLogosToWatchlist($data);
@@ -159,9 +161,13 @@ class WatchlistController extends Controller
             'atr'      => $atr,
         ];
 
+        $dbLogo = \DB::table('master_stocks')->where('code', $cleanSymbol)->value('logo_url');
+        $logoUrl = $stockDetail['logo_url'] ?? ($dbLogo ?: "https://assets.goquant.io/logos/idx/{$cleanSymbol}.png");
+
         return response()->json([
             'symbol'        => $cleanSymbol,
             'name'          => $stockDetail['name'] ?? $cleanSymbol,
+            'logo_url'      => $logoUrl,
             'trade_date'    => $data['trade_date'] ?? date('Y-m-d'),
             'close'         => $close,
             'chg_1d'        => $stockDetail['chg_1d'] ?? 0,
