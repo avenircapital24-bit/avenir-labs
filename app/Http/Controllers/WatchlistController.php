@@ -612,108 +612,153 @@ class WatchlistController extends Controller
     }
 
     /**
-     * Memastikan key 'consensus' selalu terisi secara dinamis jika tidak ada dalam dataset JSON
+     * Memastikan key 'net_score' pada setiap saham terhitung dan 'consensus' terisi presisi
      */
     private function ensureConsensusData(array &$data): void
     {
-        if (!empty($data['consensus']['active'])) {
-            return;
-        }
-
-        $stockHits = [];
-        $stockDetails = [];
-        $sections = $data['sections'] ?? [];
-
-        foreach ($sections as $sec) {
+        // 1. Calculate net_score for trading sections
+        $tradingHits = [];
+        $tradingDetails = [];
+        foreach ($data['sections'] ?? [] as $sec) {
             $isWarnSec = ($sec['badge'] ?? '') === 'hindari';
             foreach ($sec['screeners'] ?? [] as $sc) {
                 $isWarnSc = !empty($sc['is_warning']) || $isWarnSec;
                 $scName = $sc['name'] ?? 'Screener';
-
                 foreach ($sc['stocks'] ?? [] as $st) {
                     $sym = strtoupper($st['symbol'] ?? '');
                     if (!$sym) continue;
 
-                    if (!isset($stockHits[$sym])) {
-                        $stockHits[$sym] = ['pos' => 0, 'warn' => 0, 'screeners' => []];
-                        $stockDetails[$sym] = $st;
+                    if (!isset($tradingHits[$sym])) {
+                        $tradingHits[$sym] = ['pos' => 0, 'warn' => 0, 'screeners' => []];
+                        $tradingDetails[$sym] = $st;
                     }
-
                     if ($isWarnSc) {
-                        $stockHits[$sym]['warn']++;
+                        $tradingHits[$sym]['warn']++;
                     } else {
-                        $stockHits[$sym]['pos']++;
-                        $stockHits[$sym]['screeners'][] = $scName;
+                        $tradingHits[$sym]['pos']++;
+                        $tradingHits[$sym]['screeners'][] = $scName;
                     }
                 }
             }
         }
 
-        $tradeDate = $data['trade_date'] ?? date('Y-m-d');
-
-        $buildCard = function ($sym, $hitInfo) use ($stockDetails, $tradeDate) {
-            $netScore = $hitInfo['pos'] - $hitInfo['warn'];
-            $st = $stockDetails[$sym];
-            $close = (float)($st['close'] ?? $st['price'] ?? 0);
-            $distMa5 = (float)($st['dist_ma5'] ?? 1.5);
-            $atr = (float)($st['atr'] ?? 3.5);
-            $ma5 = $distMa5 != 0 ? ($close / (1 + ($distMa5 / 100))) : ($close * 0.98);
-
-            $bawah = min($close, $ma5);
-            $atas = $close;
-            $status = $distMa5 > 7 ? 'melar' : (($distMa5 >= 0 && $distMa5 <= 3) ? 'ideal' : 'wajar');
-
-            return [
-                'symbol'            => $sym,
-                'name'              => $st['name'] ?? $sym,
-                'close'             => $close,
-                'chg_1d'            => (float)($st['chg_1d'] ?? 0),
-                'net_score'         => $netScore,
-                'entry_date'        => $tradeDate,
-                'entry_days'        => 1,
-                'entry_ret'         => (float)($st['chg_1d'] ?? 0),
-                'matched_screeners' => array_slice($hitInfo['screeners'], 0, 3),
-                'warning_count'     => $hitInfo['warn'],
-                'levels'            => [
-                    'dari'     => round(min($bawah, $atas)),
-                    'sampai'   => round(max($bawah, $atas)),
-                    'tp1'      => round($close * (1 + 1.5 * $atr / 100)),
-                    'tp2'      => round($close * (1 + 3.0 * $atr / 100)),
-                    'batas'    => round($close * (1 - 1.5 * $atr / 100)),
-                    'resisten' => (float)($st['high_20d'] ?? round($close * 1.05)),
-                    'status'   => $status,
-                ],
-            ];
-        };
-
-        $activeConsensus = [];
-        foreach ($stockHits as $sym => $hitInfo) {
-            $netScore = $hitInfo['pos'] - $hitInfo['warn'];
-            if ($netScore >= 3) {
-                $activeConsensus[] = $buildCard($sym, $hitInfo);
+        // Attach net_score to every trading stock item
+        if (isset($data['sections']) && is_array($data['sections'])) {
+            for ($i = 0; $i < count($data['sections']); $i++) {
+                for ($j = 0; $j < count($data['sections'][$i]['screeners'] ?? []); $j++) {
+                    for ($k = 0; $k < count($data['sections'][$i]['screeners'][$j]['stocks'] ?? []); $k++) {
+                        $sym = strtoupper($data['sections'][$i]['screeners'][$j]['stocks'][$k]['symbol'] ?? '');
+                        if ($sym && isset($tradingHits[$sym])) {
+                            $ns = $tradingHits[$sym]['pos'] - $tradingHits[$sym]['warn'];
+                            $data['sections'][$i]['screeners'][$j]['stocks'][$k]['net_score'] = $ns;
+                        }
+                    }
+                }
             }
         }
 
-        // If no stock reaches net_score >= 3, include top stocks with net_score >= 2
-        if (empty($activeConsensus)) {
-            foreach ($stockHits as $sym => $hitInfo) {
+        // 2. Calculate net_score for fundamental investing sections
+        $fundHits = [];
+        foreach ($data['fundamental_sections'] ?? [] as $sec) {
+            $isWarnSec = ($sec['badge'] ?? '') === 'hindari';
+            foreach ($sec['screeners'] ?? [] as $sc) {
+                $isWarnSc = !empty($sc['is_warning']) || $isWarnSec;
+                foreach ($sc['stocks'] ?? [] as $st) {
+                    $sym = strtoupper($st['symbol'] ?? '');
+                    if (!$sym) continue;
+                    if (!isset($fundHits[$sym])) {
+                        $fundHits[$sym] = ['pos' => 0, 'warn' => 0];
+                    }
+                    if ($isWarnSc) {
+                        $fundHits[$sym]['warn']++;
+                    } else {
+                        $fundHits[$sym]['pos']++;
+                    }
+                }
+            }
+        }
+
+        // Attach net_score to every fundamental stock item
+        if (isset($data['fundamental_sections']) && is_array($data['fundamental_sections'])) {
+            for ($i = 0; $i < count($data['fundamental_sections']); $i++) {
+                for ($j = 0; $j < count($data['fundamental_sections'][$i]['screeners'] ?? []); $j++) {
+                    for ($k = 0; $k < count($data['fundamental_sections'][$i]['screeners'][$j]['stocks'] ?? []); $k++) {
+                        $sym = strtoupper($data['fundamental_sections'][$i]['screeners'][$j]['stocks'][$k]['symbol'] ?? '');
+                        if ($sym && isset($fundHits[$sym])) {
+                            $ns = $fundHits[$sym]['pos'] - $fundHits[$sym]['warn'];
+                            $data['fundamental_sections'][$i]['screeners'][$j]['stocks'][$k]['net_score'] = $ns;
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Build consensus if empty
+        if (empty($data['consensus']['active'])) {
+            $tradeDate = $data['trade_date'] ?? date('Y-m-d');
+            $buildCard = function ($sym, $hitInfo) use ($tradingDetails, $tradeDate) {
                 $netScore = $hitInfo['pos'] - $hitInfo['warn'];
-                if ($netScore >= 2) {
+                $st = $tradingDetails[$sym];
+                $close = (float)($st['close'] ?? $st['price'] ?? 0);
+                $distMa5 = (float)($st['dist_ma5'] ?? 1.5);
+                $atr = (float)($st['atr'] ?? 3.5);
+                $ma5 = $distMa5 != 0 ? ($close / (1 + ($distMa5 / 100))) : ($close * 0.98);
+
+                $bawah = min($close, $ma5);
+                $atas = $close;
+                $status = $distMa5 > 7 ? 'melar' : (($distMa5 >= 0 && $distMa5 <= 3) ? 'ideal' : 'wajar');
+
+                return [
+                    'symbol'            => $sym,
+                    'name'              => $st['name'] ?? $sym,
+                    'close'             => $close,
+                    'chg_1d'            => (float)($st['chg_1d'] ?? 0),
+                    'net_score'         => $netScore,
+                    'entry_date'        => $tradeDate,
+                    'entry_days'        => 1,
+                    'entry_ret'         => (float)($st['chg_1d'] ?? 0),
+                    'matched_screeners' => array_slice($hitInfo['screeners'], 0, 3),
+                    'warning_count'     => $hitInfo['warn'],
+                    'levels'            => [
+                        'dari'     => round(min($bawah, $atas)),
+                        'sampai'   => round(max($bawah, $atas)),
+                        'tp1'      => round($close * (1 + 1.5 * $atr / 100)),
+                        'tp2'      => round($close * (1 + 3.0 * $atr / 100)),
+                        'batas'    => round($close * (1 - 1.5 * $atr / 100)),
+                        'resisten' => (float)($st['high_20d'] ?? round($close * 1.05)),
+                        'status'   => $status,
+                    ],
+                ];
+            };
+
+            $activeConsensus = [];
+            foreach ($tradingHits as $sym => $hitInfo) {
+                $netScore = $hitInfo['pos'] - $hitInfo['warn'];
+                if ($netScore >= 3) {
                     $activeConsensus[] = $buildCard($sym, $hitInfo);
                 }
             }
-        }
 
-        usort($activeConsensus, function ($a, $b) {
-            if ($b['net_score'] !== $a['net_score']) {
-                return $b['net_score'] <=> $a['net_score'];
+            if (empty($activeConsensus)) {
+                foreach ($tradingHits as $sym => $hitInfo) {
+                    $netScore = $hitInfo['pos'] - $hitInfo['warn'];
+                    if ($netScore >= 2) {
+                        $activeConsensus[] = $buildCard($sym, $hitInfo);
+                    }
+                }
             }
-            return $b['close'] <=> $a['close'];
-        });
 
-        $data['consensus'] = [
-            'active'  => array_slice($activeConsensus, 0, 12),
-            'removed' => [],
-        ];
+            usort($activeConsensus, function ($a, $b) {
+                if ($b['net_score'] !== $a['net_score']) {
+                    return $b['net_score'] <=> $a['net_score'];
+                }
+                return $b['close'] <=> $a['close'];
+            });
+
+            $data['consensus'] = [
+                'active'  => array_slice($activeConsensus, 0, 12),
+                'removed' => [],
+            ];
+        }
     }
 }

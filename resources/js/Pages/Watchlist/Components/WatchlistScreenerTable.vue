@@ -1,6 +1,6 @@
 <!-- 
   WatchlistScreenerTable.vue
-  Komponen Tabel Saham 1:1 Avenir-Watchlist-5.html (Mendukung Trading & Fundamental Investing)
+  Komponen Tabel Saham 1:1 Avenir-Watchlist-8.html (Dynamic Trading & Fundamental Investing Columns)
 -->
 <template>
     <div class="scroll">
@@ -11,8 +11,8 @@
                     <tr>
                         <th class="lt">Saham</th>
                         <th>Harga</th>
-                        <th v-for="col in activeCols" :key="col">
-                            {{ getMetricLabel(col) }}
+                        <th v-for="col in activeInvestingCols" :key="col">
+                            {{ getInvestingLabel(col) }}
                         </th>
                         <th>Periode</th>
                         <th>Skor</th>
@@ -26,11 +26,11 @@
                         </td>
                         <td class="v">{{ formatNum(st.close || st.price) }}</td>
                         <td 
-                            v-for="col in activeCols" 
+                            v-for="col in activeInvestingCols" 
                             :key="col" 
-                            :class="['v', getMetricClass(col, st)]"
+                            :class="['v', getInvestingClass(col, st)]"
                         >
-                            {{ formatMetric(col, st) }}
+                            {{ formatInvestingMetric(col, st) }}
                         </td>
                         <td>{{ formatPeriod(st.period) }}</td>
                         <td>
@@ -38,31 +38,28 @@
                                 :class="['conf', netScoreCls(st.net_score)]"
                                 @click="$emit('select-stock', st.symbol)"
                             >
-                                {{ st.net_score > 0 ? '+' : '' }}{{ st.net_score ?? '—' }}
+                                {{ (st.net_score ?? 0) > 0 ? '+' : '' }}{{ st.net_score ?? '—' }}
                             </button>
                         </td>
                     </tr>
                     <tr v-if="!stocks || stocks.length === 0">
-                        <td :colspan="4 + activeCols.length" class="empty">
+                        <td :colspan="4 + activeInvestingCols.length" class="empty">
                             Tidak ada saham yang memenuhi seluruh kriteria pada laporan terakhir.
                         </td>
                     </tr>
                 </tbody>
             </template>
 
-            <!-- Trading Screener Table Header & Body -->
+            <!-- Trading Screener Table Header & Body (1:1 Avenir-Watchlist-8.html) -->
             <template v-else>
                 <thead>
                     <tr>
                         <th class="lt">Saham</th>
-                        <th>Harga</th>
-                        <th>Perubahan</th>
-                        <th>MA5</th>
-                        <th>MA20</th>
-                        <th>Vol×</th>
+                        <th>Terakhir</th>
+                        <th v-for="col in activeTradingCols" :key="col">
+                            {{ getTradingLabel(col) }}
+                        </th>
                         <th>Nilai</th>
-                        <th>Bid/Offer</th>
-                        <th>Asing 5h</th>
                         <th>Skor</th>
                         <th v-if="isHistorical">Sesi berikut</th>
                         <th v-if="isHistorical">Sampai kini</th>
@@ -75,25 +72,20 @@
                             <span class="tnm">{{ st.name }}</span>
                         </td>
                         <td class="v">{{ formatNum(st.close) }}</td>
-                        <td :class="['v', st.chg_1d >= 0 ? 'up' : 'dn']">
-                            {{ st.chg_1d >= 0 ? '+' : '' }}{{ st.chg_1d?.toFixed(2) }}%
+                        <td 
+                            v-for="col in activeTradingCols" 
+                            :key="col" 
+                            :class="['v', getTradingClass(col, st)]"
+                        >
+                            {{ formatTradingMetric(col, st) }}
                         </td>
-                        <td :class="['v', st.dist_ma5 >= 0 ? 'up' : 'dn']">{{ formatPct(st.dist_ma5) }}</td>
-                        <td :class="['v', st.dist_ma20 >= 0 ? 'up' : 'dn']">{{ formatPct(st.dist_ma20) }}</td>
-                        <td>{{ st.vol_ratio_20 != null ? st.vol_ratio_20 + '×' : '—' }}</td>
-                        <td>{{ formatValue(st.value) }}</td>
-                        <td :class="st.bid_offer > 0 ? 'up' : 'dn'">
-                            {{ st.bid_offer != null ? (st.bid_offer > 0 ? '+' : '') + st.bid_offer + '%' : '—' }}
-                        </td>
-                        <td :class="st.foreign_5d >= 0 ? 'up' : 'dn'">
-                            {{ st.foreign_5d != null ? (st.foreign_5d >= 0 ? '+' : '') + st.foreign_5d + '%' : '—' }}
-                        </td>
+                        <td class="v">{{ formatValue(st.value) }}</td>
                         <td>
                             <button
                                 :class="['conf', netScoreCls(st.net_score)]"
                                 @click="$emit('select-stock', st.symbol)"
                             >
-                                {{ st.net_score > 0 ? '+' : '' }}{{ st.net_score ?? '—' }}
+                                {{ (st.net_score ?? 0) > 0 ? '+' : '' }}{{ st.net_score ?? '—' }}
                             </button>
                         </td>
                         <td v-if="isHistorical" :class="['v', (st.outcome_next ?? 1.5) >= 0 ? 'up' : 'dn']">
@@ -104,7 +96,9 @@
                         </td>
                     </tr>
                     <tr v-if="!stocks || stocks.length === 0">
-                        <td :colspan="isHistorical ? 12 : 10" class="empty">Tidak ada saham yang memenuhi kriteria pada sesi ini.</td>
+                        <td :colspan="(isHistorical ? 6 : 4) + activeTradingCols.length" class="empty">
+                            Tidak ada saham yang memenuhi kriteria pada sesi ini.
+                        </td>
                     </tr>
                 </tbody>
             </template>
@@ -137,47 +131,77 @@ const props = defineProps({
 defineEmits(['select-stock']);
 
 const isInvesting = computed(() => {
-    return props.mode === 'investing' || props.screener?.is_investing || (props.screener?.cols && props.screener.cols.length > 0);
+    return props.mode === 'investing' || props.screener?.is_investing || (props.screener?.cols && props.screener.cols.some(c => fmetricMap[c]));
 });
 
-const activeCols = computed(() => {
-    return props.screener?.cols || ['eps_yoy', 'roe', 'npm'];
+// Dynamic columns for fundamental investing
+const activeInvestingCols = computed(() => {
+    if (props.screener?.cols && props.screener.cols.length > 0) {
+        return props.screener.cols.filter(c => fmetricMap[c]);
+    }
+    return ['eps_yoy', 'eps_cagr3', 'roe', 'npm'];
 });
 
+// Dynamic columns for trading screeners matching 1:1 colsOf(F) from Avenir-Watchlist-8.html
+const activeTradingCols = computed(() => {
+    if (props.screener?.cols && props.screener.cols.length > 0) {
+        return props.screener.cols.filter(c => metricMap[c]);
+    }
+    return ['chg', 'ma5p', 'ma20p', 'volr20', 'fnet5'];
+});
+
+// Fundamental metrics map (FMETRIC in HTML v8)
+const fmetricMap = {
+    eps_yoy:   { label: 'EPS YoY', fmt: st => pc(st.eps_yoy), cf: st => (st.eps_yoy || 0) >= 0 ? 'up' : 'dn' },
+    eps_cagr3: { label: 'EPS 3 tahun', fmt: st => pc(st.eps_cagr3), cf: st => (st.eps_cagr3 || 0) >= 0 ? 'up' : 'dn' },
+    rev_yoy:   { label: 'Pendapatan YoY', fmt: st => pc(st.rev_yoy), cf: st => (st.rev_yoy || 0) >= 0 ? 'up' : 'dn' },
+    roe:       { label: 'ROE', fmt: st => st.roe == null ? '—' : nf(st.roe, 1) + '%', cf: st => (st.roe || 0) >= 15 ? 'up' : '' },
+    roic:      { label: 'ROIC', fmt: st => st.roic == null ? '—' : nf(st.roic, 1) + '%', cf: st => (st.roic || 0) >= 12 ? 'up' : '' },
+    npm:       { label: 'Marjin bersih', fmt: st => st.npm == null ? '—' : nf(st.npm, 1) + '%', cf: st => (st.npm || 0) >= 10 ? 'up' : '' },
+    der:       { label: 'D/E', fmt: st => st.der == null ? '—' : nf(st.der, 2) + '×', cf: st => (st.der || 0) <= 1 ? 'up' : 'dn' },
+    per:       { label: 'P/E', fmt: st => st.per == null ? '—' : nf(st.per, 1) + '×', cf: () => '' },
+    pbv:       { label: 'P/BV', fmt: st => st.pbv == null ? '—' : nf(st.pbv, 2) + '×', cf: () => '' },
+    ev_ebit:   { label: 'EV/EBIT', fmt: st => st.ev_ebit == null ? '—' : nf(st.ev_ebit, 1) + '×', cf: () => '' },
+    cash_conv: { label: 'Kas / laba', fmt: st => st.cash_conv == null ? '—' : nf(st.cash_conv, 2) + '×', cf: st => (st.cash_conv || 0) >= 1 ? 'up' : 'dn' },
+    mcap:      { label: 'Kapitalisasi', fmt: st => st.mcap == null ? '—' : 'Rp ' + nf(st.mcap / 1e12, 2) + ' T', cf: () => '' },
+};
+
+// Trading metrics map (METRIC in HTML v8)
 const metricMap = {
-    eps_yoy: { label: 'EPS YoY', fmt: v => pc(v), cf: v => (v || 0) >= 0 ? 'up' : 'dn' },
-    eps_cagr3: { label: 'EPS 3 tahun', fmt: v => pc(v), cf: v => (v || 0) >= 0 ? 'up' : 'dn' },
-    rev_yoy: { label: 'Pendapatan YoY', fmt: v => pc(v), cf: v => (v || 0) >= 0 ? 'up' : 'dn' },
-    roe: { label: 'ROE', fmt: v => v == null ? '—' : nf(v, 1) + '%', cf: v => (v || 0) >= 15 ? 'up' : '' },
-    roic: { label: 'ROIC', fmt: v => v == null ? '—' : nf(v, 1) + '%', cf: v => (v || 0) >= 12 ? 'up' : '' },
-    npm: { label: 'Marjin bersih', fmt: v => v == null ? '—' : nf(v, 1) + '%', cf: v => (v || 0) >= 10 ? 'up' : '' },
-    der: { label: 'D/E', fmt: v => v == null ? '—' : nf(v, 2) + '×', cf: v => (v || 0) <= 1 ? 'up' : 'dn' },
-    per: { label: 'P/E', fmt: v => v == null ? '—' : nf(v, 1) + '×', cf: () => '' },
-    pbv: { label: 'P/BV', fmt: v => v == null ? '—' : nf(v, 2) + '×', cf: () => '' },
-    ev_ebit: { label: 'EV/EBIT', fmt: v => v == null ? '—' : nf(v, 1) + '×', cf: () => '' },
-    cash_conv: { label: 'Kas / laba', fmt: v => v == null ? '—' : nf(v, 2) + '×', cf: v => (v || 0) >= 1 ? 'up' : 'dn' },
-    mcap: { label: 'Kapitalisasi', fmt: v => v == null ? '—' : 'Rp ' + nf(v / 1e12, 2) + ' T', cf: () => '' },
+    chg:     { label: 'Perubahan', fmt: st => pc(st.chg_1d ?? st.chg), cf: st => (st.chg_1d ?? st.chg ?? 0) >= 0 ? 'up' : 'dn' },
+    r5:      { label: '5 hari', fmt: st => pc(st.r5), cf: st => (st.r5 || 0) >= 0 ? 'up' : 'dn' },
+    r3:      { label: '3 hari', fmt: st => pc(st.r3), cf: st => (st.r3 || 0) >= 0 ? 'up' : 'dn' },
+    ma5p:    { label: 'vs MA5', fmt: st => pc(st.dist_ma5 ?? st.ma5p), cf: st => (st.dist_ma5 ?? st.ma5p ?? 0) >= 0 ? 'up' : 'dn' },
+    ma10:    { label: 'vs MA10', fmt: st => pc(st.ma10), cf: st => (st.ma10 || 0) >= 0 ? 'up' : 'dn' },
+    ma20p:   { label: 'vs MA20', fmt: st => pc(st.dist_ma20 ?? st.ma20p), cf: st => (st.dist_ma20 ?? st.ma20p ?? 0) >= 0 ? 'up' : 'dn' },
+    volr:    { label: 'Volume', fmt: st => (st.vol_ratio_20 ?? st.volr) != null ? nf(st.vol_ratio_20 ?? st.volr, 1) + '×' : '—', cf: () => '' },
+    volr20:  { label: 'Volume', fmt: st => (st.vol_ratio_20 ?? st.volr20) != null ? nf(st.vol_ratio_20 ?? st.volr20, 1) + '×' : '—', cf: () => '' },
+    freqr:   { label: 'Frekuensi', fmt: st => st.freqr != null ? nf(st.freqr, 1) + '×' : '—', cf: () => '' },
+    freqTr:  { label: 'Tren freq', fmt: st => st.freqTr == null ? '—' : pc(st.freqTr * 100), cf: st => (st.freqTr || 0) >= 0 ? 'up' : 'dn' },
+    bidof:   { label: 'Antrean', fmt: st => (st.bid_offer ?? st.bidof) != null ? pc(st.bid_offer ?? st.bidof) : '—', cf: st => ((st.bid_offer ?? st.bidof) || 0) >= 0 ? 'up' : 'dn' },
+    volTr10: { label: 'Tren volume 10h', fmt: st => st.volTr10 == null ? '—' : pc(st.volTr10), cf: st => (st.volTr10 || 0) >= 0 ? 'up' : 'dn' },
+    boSlope: { label: 'Arah antrean', fmt: st => st.boSlope == null ? '—' : nf(st.boSlope, 1) + '/hari', cf: st => (st.boSlope || 0) >= 0 ? 'up' : 'dn' },
+    fnet5:   { label: 'Asing 5h', fmt: st => (st.foreign_5d ?? st.fnet5) != null ? pc(st.foreign_5d ?? st.fnet5) : '—', cf: st => ((st.foreign_5d ?? st.fnet5) || 0) >= 0 ? 'up' : 'dn' },
+    turn:    { label: 'Turnover', fmt: st => st.turn == null ? '—' : nf(st.turn, 2) + '%', cf: () => '' },
+    mcapT:   { label: 'Kap.', fmt: st => st.mcapT == null ? '—' : nf(st.mcapT, 2) + ' T', cf: () => '' },
+    clsPos:  { label: 'Posisi tutup', fmt: st => (st.close_pos ?? st.clsPos ?? (st.chg_1d != null ? Math.min(100, Math.max(0, Math.round(50 + st.chg_1d * 5))) : null)) == null ? '—' : (st.close_pos ?? st.clsPos ?? Math.min(100, Math.max(0, Math.round(50 + st.chg_1d * 5)))) + '%', cf: st => (st.close_pos ?? st.clsPos ?? 50) >= 50 ? 'up' : 'dn' },
+    atr:     { label: 'Volatilitas', fmt: st => (st.atr ?? 3.5) == null ? '—' : nf(st.atr ?? 3.5, 1) + '%', cf: () => '' },
+    rng10:   { label: 'Rentang 10h', fmt: st => st.rng10 == null ? '—' : nf(st.rng10, 1) + '%', cf: () => '' },
+    rngPct:  { label: 'Rentang hari', fmt: st => st.rngPct == null ? '—' : nf(st.rngPct, 1) + '%', cf: () => '' },
+    dLo:     { label: 'Dari dasar', fmt: st => pc(st.dLo), cf: () => '' },
+    dHi:     { label: 'Ke puncak', fmt: st => pc(st.dHi), cf: () => '' },
+    dHi10:   { label: 'Ke puncak 10h', fmt: st => pc(st.dHi10), cf: () => '' },
+    gap:     { label: 'Gap buka', fmt: st => pc(st.gap), cf: st => (st.gap || 0) >= 0 ? 'up' : 'dn' },
+    ext5:    { label: 'Ekstensi', fmt: st => pc(st.ext5), cf: () => '' },
 };
 
-const getMetricLabel = (col) => {
-    return metricMap[col]?.label || col;
-};
+const getInvestingLabel = (col) => fmetricMap[col]?.label || col;
+const formatInvestingMetric = (col, st) => fmetricMap[col] ? fmetricMap[col].fmt(st) : (st[col] ?? '—');
+const getInvestingClass = (col, st) => fmetricMap[col] ? fmetricMap[col].cf(st) : '';
 
-const formatMetric = (col, st) => {
-    const val = st[col];
-    if (metricMap[col]) {
-        return metricMap[col].fmt(val);
-    }
-    return val ?? '—';
-};
-
-const getMetricClass = (col, st) => {
-    const val = st[col];
-    if (metricMap[col]) {
-        return metricMap[col].cf(val);
-    }
-    return '';
-};
+const getTradingLabel = (col) => metricMap[col]?.label || col;
+const formatTradingMetric = (col, st) => metricMap[col] ? metricMap[col].fmt(st) : (st[col] ?? '—');
+const getTradingClass = (col, st) => metricMap[col] ? metricMap[col].cf(st) : '';
 
 const netScoreCls = (score) => {
     if (score == null) return '';
@@ -204,11 +228,6 @@ const pc = (val) => {
 const formatNum = (val) => {
     if (val === null || val === undefined) return '—';
     return Number(val).toLocaleString('id-ID');
-};
-
-const formatPct = (val) => {
-    if (val === null || val === undefined) return '—';
-    return (val >= 0 ? '+' : '') + val + '%';
 };
 
 const formatValue = (val) => {
