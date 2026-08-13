@@ -30,6 +30,7 @@ scriptCode = scriptCode.replace(/(?:const|let|var)\s+SECTIONS\s*=/g, 'var SECTIO
 scriptCode = scriptCode.replace(/(?:const|let|var)\s+FUND_SECTIONS\s*=/g, 'var FUND_SECTIONS=');
 scriptCode = scriptCode.replace(/(?:const|let|var)\s+FUND\s*=/g, 'var FUND=');
 scriptCode = scriptCode.replace(/(?:const|let|var)\s+FMETRIC\s*=/g, 'var FMETRIC=');
+scriptCode = scriptCode.replace(/(?:const|let|var)\s+AS_OF\s*=/g, 'var AS_OF=');
 scriptCode = scriptCode.replace(/let ROWS\s*=[^;]+;/g, 'var ROWS = null, ACTIVE = "all", HITS = {}, CONF = {}, NET = {}, ENTRY = {}, MODE = "trading";');
 scriptCode = scriptCode.replace(/let FROWS\s*=[^;]+;/g, 'var FROWS = null, FACTIVE = "all", FHITS = {}, FCONF = {}, FNET = {};');
 
@@ -77,10 +78,14 @@ try {
     }
 
     if (context.dayRows && context._UNI) {
-        context.ROWS = context.dayRows(context._UNI.days.length - 1);
-
-        context.buildIndex();
-        context.buildEntries();
+        context.AS_OF = context._UNI.days.length - 1;
+        if (typeof context.bootTrade === 'function') {
+            context.bootTrade();
+        } else {
+            context.ROWS = context.dayRows(context.AS_OF);
+            context.buildIndex();
+            context.buildEntries();
+        }
         if (typeof context.buildFundIndex === 'function') {
             context.buildFundIndex();
         }
