@@ -36,6 +36,8 @@ const form = useForm({
   maint_langganan: props.settings.maint_langganan === '1' || props.settings.maint_langganan === true,
   maint_desk_brief: props.settings.maint_desk_brief === '1' || props.settings.maint_desk_brief === true,
   maint_ownership_intel: props.settings.maint_ownership_intel === '1' || props.settings.maint_ownership_intel === true,
+  maint_terminal: props.settings.maint_terminal === '1' || props.settings.maint_terminal === true,
+  maint_watchlist: props.settings.maint_watchlist === '1' || props.settings.maint_watchlist === true,
   maint_smart_money: props.settings.maint_smart_money === '1' || props.settings.maint_smart_money === true,
   maint_event_radar: props.settings.maint_event_radar === '1' || props.settings.maint_event_radar === true,
   maint_sector_rotation: props.settings.maint_sector_rotation === '1' || props.settings.maint_sector_rotation === true,
@@ -661,6 +663,30 @@ const submit = () => {
                 </div>
                 <label class="relative inline-flex items-center cursor-pointer">
                   <input type="checkbox" v-model="form.maint_ownership_intel" class="sr-only peer">
+                  <div class="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-rose-500"></div>
+                </label>
+              </div>
+
+              <!-- Avenir Terminal -->
+              <div class="p-4 rounded-xl bg-[#090b0a] border border-emerald-950/40 flex items-center justify-between">
+                <div>
+                  <h4 class="text-sm font-bold text-slate-200">Avenir Terminal</h4>
+                  <p class="text-xxs text-slate-500">Analisis mendalam per-emiten (/desk-brief/terminal)</p>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer">
+                  <input type="checkbox" v-model="form.maint_terminal" class="sr-only peer">
+                  <div class="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-rose-500"></div>
+                </label>
+              </div>
+
+              <!-- Watchlist -->
+              <div class="p-4 rounded-xl bg-[#090b0a] border border-emerald-950/40 flex items-center justify-between">
+                <div>
+                  <h4 class="text-sm font-bold text-slate-200">Watchlist</h4>
+                  <p class="text-xxs text-slate-500">Market screener & personal watchlist (/watchlist)</p>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer">
+                  <input type="checkbox" v-model="form.maint_watchlist" class="sr-only peer">
                   <div class="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-rose-500"></div>
                 </label>
               </div>

@@ -36,6 +36,7 @@
             :screener="screener"
             :stocks="screener.stocks"
             :mode="mode"
+            :is-historical="isHistorical"
             @select-stock="$emit('select-stock', $event)"
         />
     </div>
@@ -61,6 +62,10 @@ const props = defineProps({
     trackFrom: {
         type: String,
         default: '17 Jun 2026',
+    },
+    isHistorical: {
+        type: Boolean,
+        default: false,
     },
 });
 

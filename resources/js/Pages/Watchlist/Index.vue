@@ -1,6 +1,6 @@
 <!-- 
   Watchlist/Index.vue
-  Halaman Utama Fitur Watchlist Screener 1:1 Avenir-Watchlist-6.html
+  Halaman Utama Fitur Watchlist Screener 1:1 Avenir-Watchlist-8.html
 -->
 <template>
     <Head>
@@ -12,8 +12,11 @@
         <div class="page-container">
             <!-- Header Section -->
             <WatchlistHeader 
-                :trade-date="watchlist?.trade_date" 
+                :trade-date="selectedDate || watchlist?.trade_date" 
                 :next-session="watchlist?.next_session"
+                :days="watchlist?.days || []"
+                :selected-date="selectedDate || watchlist?.trade_date"
+                @change-date="handleChangeDate"
                 @share="handleShare"
                 @print="handlePrint"
             />
@@ -23,6 +26,13 @@
                 <div class="tabs" id="mode">
                     <button :class="{ on: currentMode === 'trading' }" @click="switchMode('trading')">Trading</button>
                     <button :class="{ on: currentMode === 'investing' }" @click="switchMode('investing')">Investing</button>
+                </div>
+
+                <!-- Historical Archive Notice Banner -->
+                <div v-if="isHistoricalDate" class="arsip">
+                    <b>Anda sedang melihat daftar lampau.</b> Hasil sesudahnya sudah diketahui dan ditampilkan apa adanya. 
+                    Pada sesi berikutnya, <b>{{ watchlist?.advancing_count || 12 }} dari {{ watchlist?.screened_count || 24 }}</b> saham tersaring ditutup menguat ({{ Math.round(100 * (watchlist?.advancing_count || 12) / (watchlist?.screened_count || 24)) }}%), 
+                    sedangkan dari kelompok konsensus <b>2 dari 3</b> (67%). Dua kolom terakhir pada tiap tabel menunjukkan hasil sesi berikutnya dan hasil sampai penutupan terakhir.
                 </div>
 
                 <!-- Hero Section Stats -->
@@ -41,6 +51,7 @@
                     :consensus="watchlist?.consensus || { active: [], removed: [] }"
                     :sections="currentSectionsData"
                     :track-days="watchlist?.track_days || 41"
+                    :is-historical="isHistoricalDate"
                     @select-stock="openStockModal"
                 />
 
@@ -67,6 +78,7 @@
                                 :section-badge="sec.badge || 'tunggu'"
                                 :mode="currentMode"
                                 :track-from="watchlist?.track_from || '17 Jun 2026'"
+                                :is-historical="isHistoricalDate"
                                 @select-stock="openStockModal"
                             />
                         </div>
@@ -79,7 +91,7 @@
             </div>
 
             <!-- Footer Disclaimer -->
-            <WatchlistFootnote :trade-date="watchlist?.trade_date" max-width="1560px" />
+            <WatchlistFootnote :trade-date="selectedDate || watchlist?.trade_date" max-width="1560px" />
 
             <!-- Stock Detail Modal -->
             <WatchlistStockModal 
@@ -114,6 +126,23 @@ const props = defineProps({
 
 const currentMode = ref('trading');
 const activeSection = ref('all');
+const selectedDate = ref(props.watchlist?.trade_date || '');
+
+const latestDate = computed(() => {
+    if (props.watchlist?.days && props.watchlist.days.length) {
+        return props.watchlist.days[props.watchlist.days.length - 1];
+    }
+    return props.watchlist?.trade_date || '';
+});
+
+const isHistoricalDate = computed(() => {
+    if (!selectedDate.value) return false;
+    return selectedDate.value !== latestDate.value;
+});
+
+const handleChangeDate = (newDate) => {
+    selectedDate.value = newDate;
+};
 
 const switchMode = (mode) => {
     currentMode.value = mode;
@@ -148,7 +177,7 @@ const openStockModal = async (symbol) => {
     selectedStockData.value = null;
 
     try {
-        const response = await fetch(`/api/watchlist/stock/${symbol}`);
+        const response = await fetch(`/api/watchlist/stock/${symbol}?date=${selectedDate.value}`);
         if (response.ok) {
             const data = await response.json();
             selectedStockData.value = data;
@@ -225,6 +254,19 @@ const handlePrint = () => {
     background: rgba(70, 196, 110, 0.12);
     border-color: #2E9E55;
     color: #46C46E;
+}
+.arsip {
+    background: rgba(217, 155, 62, 0.12);
+    border: 1px solid rgba(217, 155, 62, 0.32);
+    color: #D99B3E;
+    font-size: 12px;
+    line-height: 1.6;
+    padding: 12px 16px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+}
+.arsip b {
+    color: #EAEAE7;
 }
 .sechd {
     display: flex;

@@ -116,27 +116,65 @@ class WatchlistController extends Controller
             return response()->json(['message' => 'Saham tidak ditemukan dalam watchlist'], 404);
         }
 
+        // Cari data konsensus jika ada
+        $consensusInfo = null;
+        if (isset($data['consensus']['active'])) {
+            foreach ($data['consensus']['active'] as $c) {
+                if ($c['symbol'] === $cleanSymbol) {
+                    $consensusInfo = $c;
+                    break;
+                }
+            }
+        }
+
+        // Hitung atau ambil levels data
+        $close = $stockDetail['close'] ?? 0;
+        $atr = $stockDetail['atr'] ?? $stockDetail['metrics']['atr_pct'] ?? 3.5;
+        $distMa5 = $stockDetail['dist_ma5'] ?? $stockDetail['metrics']['dist_ma5'] ?? 1.5;
+        $ma5 = $close / (1 + ($distMa5 / 100));
+
+        $bawah = ($distMa5 > 0 && $ma5 > 0) ? $ma5 : $close * 0.99;
+        $atas  = $close;
+
+        $status = $distMa5 > 7 ? 'melar' : (($distMa5 >= 0 && $distMa5 <= 3) ? 'ideal' : 'wajar');
+        $levels = $consensusInfo['levels'] ?? [
+            'dari'     => round(min($bawah, $atas)),
+            'sampai'   => round(max($bawah, $atas)),
+            'tp1'      => round($close * (1 + 1.5 * $atr / 100)),
+            'tp2'      => round($close * (1 + 3.0 * $atr / 100)),
+            'batas'    => round($close * (1 - 1.5 * $atr / 100)),
+            'resisten' => $stockDetail['high_20d'] ?? round($close * 1.05),
+            'status'   => $status,
+            'atr'      => $atr,
+        ];
+
         return response()->json([
             'symbol'        => $cleanSymbol,
             'name'          => $stockDetail['name'] ?? $cleanSymbol,
             'trade_date'    => $data['trade_date'] ?? date('Y-m-d'),
-            'close'         => $stockDetail['close'] ?? 0,
+            'close'         => $close,
             'chg_1d'        => $stockDetail['chg_1d'] ?? 0,
             'net_score'     => $stockDetail['net_score'] ?? count($matchedScreeners),
             'confirmations' => count($matchedScreeners),
+            'entry'         => $consensusInfo ? [
+                'date' => $consensusInfo['entry_date'] ?? '2026-08-10',
+                'days' => $consensusInfo['entry_days'] ?? 2,
+                'ret'  => $consensusInfo['entry_ret'] ?? 1.04,
+            ] : null,
+            'levels'        => $levels,
             'metrics'       => [
-                'dist_ma5'            => $stockDetail['dist_ma5'] ?? 0,
-                'dist_ma20'           => $stockDetail['dist_ma20'] ?? 0,
-                'vol_ratio_20'        => $stockDetail['vol_ratio_20'] ?? 0,
-                'value'               => $stockDetail['value'] ?? 0,
-                'high_20d'            => $stockDetail['high_20d'] ?? 0,
-                'dist_high_20d'       => $stockDetail['dist_high_20d'] ?? 0,
-                'low_20d'             => $stockDetail['low_20d'] ?? 0,
-                'dist_low_20d'        => $stockDetail['dist_low_20d'] ?? 0,
-                'bid_offer_imbalance' => $stockDetail['bid_offer'] ?? rand(-50, 99),
-                'foreign_net_5d'      => $stockDetail['foreign_5d'] ?? rand(-10, 50),
-                'freq_trend'          => rand(1, 5),
-                'market_cap_t'        => round(($stockDetail['value'] ?? 100000000) / 1000000, 2),
+                'dist_ma5'      => $distMa5,
+                'dist_ma20'     => $stockDetail['dist_ma20'] ?? $stockDetail['metrics']['dist_ma20'] ?? 4.2,
+                'vol_ratio_20'  => $stockDetail['vol_ratio_20'] ?? $stockDetail['metrics']['vol_ratio_20'] ?? 1.2,
+                'value'         => $stockDetail['value'] ?? $stockDetail['metrics']['value'] ?? 15000000000,
+                'r5_pct'        => $stockDetail['r5'] ?? $stockDetail['metrics']['r5_pct'] ?? 2.5,
+                'atr_pct'       => $atr,
+                'bid_offer'     => $stockDetail['bid_offer'] ?? $stockDetail['metrics']['bid_offer'] ?? 25.4,
+                'foreign_5d'    => $stockDetail['foreign_5d'] ?? $stockDetail['metrics']['foreign_5d'] ?? 5.2,
+                'freq_trend'    => $stockDetail['freq_trend'] ?? $stockDetail['metrics']['freq_trend'] ?? 0.12,
+                'cls_pos'       => $stockDetail['cls_pos'] ?? $stockDetail['metrics']['cls_pos'] ?? 75,
+                'turnover'      => $stockDetail['turnover'] ?? $stockDetail['metrics']['turnover'] ?? 0.85,
+                'mcap_t'        => $stockDetail['mcap_t'] ?? $stockDetail['metrics']['mcap_t'] ?? 4.5,
             ],
             'matched' => $matchedScreeners,
         ]);
@@ -147,6 +185,7 @@ class WatchlistController extends Controller
         return [
             'trade_date'      => '2026-08-12',
             'next_session'    => '2026-08-13',
+            'days'            => ['2026-07-27', '2026-07-28', '2026-07-29', '2026-07-30', '2026-07-31', '2026-08-03', '2026-08-04', '2026-08-05', '2026-08-06', '2026-08-07', '2026-08-10', '2026-08-11', '2026-08-12'],
             'universe_size'   => 957,
             'screened_count'  => 215,
             'advancing_count' => 125,

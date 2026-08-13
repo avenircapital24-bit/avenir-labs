@@ -1,6 +1,6 @@
 <!-- 
   WatchlistHeader.vue
-  Komponen Header Watchlist 1:1 Avenir-Watchlist-4.html
+  Komponen Header Watchlist 1:1 Avenir-Watchlist-8.html
 -->
 <template>
     <div class="phead">
@@ -10,7 +10,23 @@
         </div>
         <div class="pright">
             <div class="lastupd">
-                Penutupan <b>{{ formatDate(tradeDate) }}</b> untuk sesi <b>{{ formatNextSession(nextSession) }}</b>
+                <span class="updlab">Penutupan</span>
+                <select 
+                    v-if="daysList && daysList.length" 
+                    class="dsel" 
+                    :value="selectedDate" 
+                    @change="$emit('change-date', $event.target.value)"
+                >
+                    <option 
+                        v-for="(d, idx) in daysList" 
+                        :key="d" 
+                        :value="d"
+                    >
+                        {{ formatOptionDate(d) }}{{ idx === daysList.length - 1 ? ' · terbaru' : '' }}
+                    </option>
+                </select>
+                <b v-else>{{ formatDate(tradeDate) }}</b>
+                <span class="updlab"> · untuk sesi <b>{{ formatNextSession(nextSession) }}</b></span>
             </div>
             <div class="pbtns">
                 <button class="btn green" @click="$emit('share')">⤴ Bagikan</button>
@@ -21,7 +37,9 @@
 </template>
 
 <script setup>
-defineProps({
+import { computed } from 'vue';
+
+const props = defineProps({
     tradeDate: {
         type: String,
         default: '',
@@ -30,9 +48,40 @@ defineProps({
         type: String,
         default: '',
     },
+    days: {
+        type: Array,
+        default: () => [],
+    },
+    selectedDate: {
+        type: String,
+        default: '',
+    },
 });
 
-defineEmits(['share', 'print']);
+defineEmits(['share', 'print', 'change-date']);
+
+const daysList = computed(() => {
+    if (!props.days || !props.days.length) return [];
+    return [...props.days].reverse();
+});
+
+const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+const formatOptionDate = (dateStr) => {
+    if (!dateStr) return '';
+    try {
+        const parts = dateStr.split('-');
+        if (parts.length === 3) {
+            const dt = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+            const dayName = HARI[dt.getDay()];
+            const fmt = dt.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+            return `${dayName} ${fmt}`;
+        }
+        return dateStr;
+    } catch (e) {
+        return dateStr;
+    }
+};
 
 const formatDate = (dateStr) => {
     if (!dateStr) return '7 Agu 2026';
@@ -108,9 +157,35 @@ const formatNextSession = (dateStr) => {
 .lastupd {
     font-size: 11.5px;
     color: #7C7C76;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
 }
 .lastupd b {
     color: #B6B6B0;
+}
+.updlab {
+    color: #7C7C76;
+}
+.dsel {
+    background: #161616;
+    border: 1px solid #2E2E2E;
+    color: #46C46E;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.15s;
+}
+.dsel:hover, .dsel:focus {
+    border-color: #2E9E55;
+}
+.dsel option {
+    background: #161616;
+    color: #EAEAE7;
 }
 .pbtns {
     display: flex;

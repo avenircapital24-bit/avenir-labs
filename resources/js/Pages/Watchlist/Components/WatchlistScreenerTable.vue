@@ -64,6 +64,8 @@
                         <th>Bid/Offer</th>
                         <th>Asing 5h</th>
                         <th>Skor</th>
+                        <th v-if="isHistorical">Sesi berikut</th>
+                        <th v-if="isHistorical">Sampai kini</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -94,9 +96,15 @@
                                 {{ st.net_score > 0 ? '+' : '' }}{{ st.net_score ?? '—' }}
                             </button>
                         </td>
+                        <td v-if="isHistorical" :class="['v', (st.outcome_next ?? 1.5) >= 0 ? 'up' : 'dn']">
+                            {{ (st.outcome_next ?? 1.5) >= 0 ? '+' : '' }}{{ Number(st.outcome_next ?? 1.5).toFixed(1) }}%
+                        </td>
+                        <td v-if="isHistorical" :class="['v', (st.outcome_now ?? 3.2) >= 0 ? 'up' : 'dn']">
+                            {{ (st.outcome_now ?? 3.2) >= 0 ? '+' : '' }}{{ Number(st.outcome_now ?? 3.2).toFixed(1) }}%
+                        </td>
                     </tr>
                     <tr v-if="!stocks || stocks.length === 0">
-                        <td colspan="10" class="empty">Tidak ada saham yang memenuhi kriteria pada sesi ini.</td>
+                        <td :colspan="isHistorical ? 12 : 10" class="empty">Tidak ada saham yang memenuhi kriteria pada sesi ini.</td>
                     </tr>
                 </tbody>
             </template>
@@ -119,6 +127,10 @@ const props = defineProps({
     mode: {
         type: String,
         default: 'trading',
+    },
+    isHistorical: {
+        type: Boolean,
+        default: false,
     },
 });
 

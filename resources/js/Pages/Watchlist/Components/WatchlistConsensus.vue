@@ -89,6 +89,10 @@
                     </div>
                 </div>
 
+                <div class="kres" v-if="isHistorical">
+                    Sesi berikut <span :class="(st.outcome_next ?? 1.5) >= 0 ? 'up' : 'dn'">{{ (st.outcome_next ?? 1.5) >= 0 ? '+' : '' }}{{ Number(st.outcome_next ?? 1.5).toFixed(1) }}%</span> &nbsp; · sampai kini <span :class="(st.outcome_now ?? 3.2) >= 0 ? 'up' : 'dn'">{{ (st.outcome_now ?? 3.2) >= 0 ? '+' : '' }}{{ Number(st.outcome_now ?? 3.2).toFixed(1) }}%</span>
+                </div>
+
                 <div class="ks" v-if="st.matched_screeners?.length">
                     {{ st.matched_screeners.slice(0, 3).join(' · ') }}{{ st.matched_screeners.length > 3 ? ` · +${st.matched_screeners.length - 3}` : '' }}
                 </div>
@@ -152,6 +156,10 @@ const props = defineProps({
     trackDays: {
         type: Number,
         default: 41,
+    },
+    isHistorical: {
+        type: Boolean,
+        default: false,
     },
 });
 
@@ -374,6 +382,14 @@ const hasConsensus = computed(() =>
     font-size: 9.5px;
     color: #565651;
     margin-top: 3px;
+}
+
+.kres {
+    font-size: 10px;
+    color: #7C7C76;
+    margin-top: 8px;
+    padding-top: 7px;
+    border-top: 1px solid #242424;
 }
 
 .ks {

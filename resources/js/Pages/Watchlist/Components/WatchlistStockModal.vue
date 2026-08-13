@@ -1,6 +1,6 @@
 <!-- 
   WatchlistStockModal.vue
-  Komponen Modal Stock Detail 1:1 Avenir-Watchlist-4.html
+  Komponen Modal Stock Detail 1:1 Avenir-Watchlist-8.html
 -->
 <template>
     <div v-if="show" class="modal open" @click.self="$emit('close')">
@@ -10,58 +10,162 @@
                     <div class="mtkr">{{ stockData?.symbol }}</div>
                     <div class="mnm">{{ stockData?.name }}</div>
                 </div>
-                <button class="mx" @click="$emit('close')">×</button>
+                <button class="mx" @click="$emit('close')">&times;</button>
             </div>
 
-            <div v-if="loading" class="mstat" style="padding: 20px 0;">Memuat rincian sinyal saham...</div>
+            <div v-if="loading" class="mstat" style="padding: 20px 0; text-align: center;">Memuat rincian sinyal saham...</div>
             <div v-else-if="stockData">
+                <!-- Price & Score Header -->
                 <div class="mprice">
                     <span class="p">Rp {{ formatNum(stockData.close) }}</span>
                     <span :class="['c', stockData.chg_1d >= 0 ? 'up' : 'dn']">
                         {{ stockData.chg_1d >= 0 ? '+' : '' }}{{ stockData.chg_1d }}%
                     </span>
-                    <span class="mstat">Sesi {{ stockData.trade_date }}</span>
+                    <span :class="['conf', netScoreClass(stockData.net_score)]">
+                        skor {{ stockData.net_score > 0 ? '+' : '' }}{{ stockData.net_score }}
+                    </span>
+                    <span class="mstat" v-if="stockData.entry">
+                        masuk konsensus {{ stockData.entry.date }} · hari ke-{{ (stockData.entry.days || 0) + 1 }}
+                        <template v-if="stockData.entry.ret != null">
+                            · <span :class="stockData.entry.ret >= 0 ? 'up' : 'dn'">{{ stockData.entry.ret >= 0 ? '+' : '' }}{{ stockData.entry.ret?.toFixed(2) }}%</span> sejak masuk
+                        </template>
+                    </span>
                 </div>
 
+                <!-- 12 Key Technical Metrics Grid -->
                 <div class="mmets">
                     <div class="mmet">
-                        <span class="k">Jarak MA5</span>
-                        <span :class="['v', stockData.metrics?.dist_ma5 >= 0 ? 'up' : 'dn']">
+                        <span class="k">vs MA5</span>
+                        <span :class="['v', (stockData.metrics?.dist_ma5 || 0) >= 0 ? 'up' : 'dn']">
                             {{ formatPct(stockData.metrics?.dist_ma5) }}
                         </span>
                     </div>
                     <div class="mmet">
-                        <span class="k">Jarak MA20</span>
-                        <span :class="['v', stockData.metrics?.dist_ma20 >= 0 ? 'up' : 'dn']">
+                        <span class="k">vs MA20</span>
+                        <span :class="['v', (stockData.metrics?.dist_ma20 || 0) >= 0 ? 'up' : 'dn']">
                             {{ formatPct(stockData.metrics?.dist_ma20) }}
                         </span>
                     </div>
                     <div class="mmet">
-                        <span class="k">Nilai Transaksi</span>
-                        <span class="v">{{ formatVal(stockData.metrics?.value) }}</span>
+                        <span class="k">Volume</span>
+                        <span class="v">{{ stockData.metrics?.vol_ratio_20 || 1.0 }}× rata-rata</span>
                     </div>
                     <div class="mmet">
-                        <span class="k">Rasio Volume 20D</span>
-                        <span class="v">{{ stockData.metrics?.vol_ratio_20 }}×</span>
+                        <span class="k">Nilai</span>
+                        <span class="v">Rp {{ formatVal(stockData.metrics?.value) }}</span>
                     </div>
                     <div class="mmet">
-                        <span class="k">Resisten 20D</span>
-                        <span class="v">{{ formatNum(stockData.metrics?.high_20d) }} ({{ formatPct(stockData.metrics?.dist_high_20d) }})</span>
+                        <span class="k">Return 5 hari</span>
+                        <span :class="['v', (stockData.metrics?.r5_pct || 0) >= 0 ? 'up' : 'dn']">
+                            {{ formatPct(stockData.metrics?.r5_pct) }}
+                        </span>
                     </div>
                     <div class="mmet">
-                        <span class="k">Support 20D</span>
-                        <span class="v">{{ formatNum(stockData.metrics?.low_20d) }} ({{ formatPct(stockData.metrics?.dist_low_20d) }})</span>
+                        <span class="k">Volatilitas 20 hari</span>
+                        <span class="v">{{ stockData.metrics?.atr_pct || '3.5' }}%</span>
+                    </div>
+                    <div class="mmet" v-if="stockData.metrics?.bid_offer != null">
+                        <span class="k">Antrean beli vs jual</span>
+                        <span :class="['v', (stockData.metrics?.bid_offer || 0) >= 0 ? 'up' : 'dn']">
+                            {{ formatPct(stockData.metrics?.bid_offer) }}
+                        </span>
+                    </div>
+                    <div class="mmet" v-if="stockData.metrics?.foreign_5d != null">
+                        <span class="k">Arus asing 5 hari</span>
+                        <span :class="['v', (stockData.metrics?.foreign_5d || 0) >= 0 ? 'up' : 'dn']">
+                            {{ formatPct(stockData.metrics?.foreign_5d) }} dari volume
+                        </span>
+                    </div>
+                    <div class="mmet" v-if="stockData.metrics?.freq_trend != null">
+                        <span class="k">Tren frekuensi</span>
+                        <span :class="['v', (stockData.metrics?.freq_trend || 0) >= 0 ? 'up' : 'dn']">
+                            {{ formatPct(stockData.metrics?.freq_trend) }}
+                        </span>
+                    </div>
+                    <div class="mmet">
+                        <span class="k">Posisi tutup dalam rentang</span>
+                        <span class="v">{{ stockData.metrics?.cls_pos != null ? stockData.metrics.cls_pos + '%' : '—' }}</span>
+                    </div>
+                    <div class="mmet">
+                        <span class="k">Turnover</span>
+                        <span class="v">{{ stockData.metrics?.turnover != null ? stockData.metrics.turnover + '% saham beredar' : '—' }}</span>
+                    </div>
+                    <div class="mmet" v-if="stockData.metrics?.mcap_t != null">
+                        <span class="k">Kapitalisasi</span>
+                        <span class="v">Rp {{ stockData.metrics?.mcap_t }} T</span>
                     </div>
                 </div>
 
-                <div class="mgrp">
-                    <div class="mglab">Screener yang Menandai (+{{ stockData.confirmations }})</div>
+                <!-- Area Entri & Target (Hanya jika levels tersedia & skor >= 3) -->
+                <div class="mgrp" v-if="showLevels">
+                    <div class="mglab">Area entri & target</div>
+                    <div class="mmets">
+                        <div class="mmet">
+                            <span class="k">Area entri</span>
+                            <span class="v">{{ formatNum(stockData.levels.dari) }} – {{ formatNum(stockData.levels.sampai) }}</span>
+                        </div>
+                        <div class="mmet">
+                            <span class="k">Penilaian area</span>
+                            <span :class="['v', levelTagClass(stockData.levels.status)]">
+                                {{ levelTagLabel(stockData.levels.status) }}
+                            </span>
+                        </div>
+                        <div class="mmet">
+                            <span class="k">Target 1 (1,5× volatilitas)</span>
+                            <span class="v up">
+                                {{ formatNum(stockData.levels.tp1) }}
+                                <small>({{ calcPct(stockData.levels.tp1, stockData.close) }})</small>
+                            </span>
+                        </div>
+                        <div class="mmet">
+                            <span class="k">Target 2 (3× volatilitas)</span>
+                            <span class="v up">
+                                {{ formatNum(stockData.levels.tp2) }}
+                                <small>({{ calcPct(stockData.levels.tp2, stockData.close) }})</small>
+                            </span>
+                        </div>
+                        <div class="mmet">
+                            <span class="k">Batas risiko</span>
+                            <span class="v dn">
+                                {{ formatNum(stockData.levels.batas) }}
+                                <small>({{ calcPct(stockData.levels.batas, stockData.close) }})</small>
+                            </span>
+                        </div>
+                        <div class="mmet">
+                            <span class="k">Volatilitas harian</span>
+                            <span class="v">{{ stockData.levels.atr }}%</span>
+                        </div>
+                    </div>
+                    <div class="mfoot" style="border:none; padding-top:8px;">
+                        {{ levelTagTitle(stockData.levels.status) }}
+                    </div>
+                </div>
+
+                <!-- Grouped Matched Screeners Chips -->
+                <div class="mgrp" v-if="utamaScreeners.length">
+                    <div class="mglab">Layak ditelusuri</div>
                     <div class="mchips">
-                        <div 
-                            v-for="m in stockData.matched" 
-                            :key="m.id" 
-                            :class="['mchip', m.is_warning ? 'c3' : 'c1']"
-                        >
+                        <div v-for="m in utamaScreeners" :key="m.id" class="mchip c1">
+                            <span>{{ m.name }}</span>
+                            <i>{{ m.section }} · Tier {{ m.tier }}</i>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mgrp" v-if="dukungScreeners.length">
+                    <div class="mglab">Pantau dulu</div>
+                    <div class="mchips">
+                        <div v-for="m in dukungScreeners" :key="m.id" class="mchip c2">
+                            <span>{{ m.name }}</span>
+                            <i>{{ m.section }} · Tier {{ m.tier }}</i>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mgrp" v-if="peringatanScreeners.length">
+                    <div class="mglab">Sebaiknya dihindari</div>
+                    <div class="mchips">
+                        <div v-for="m in peringatanScreeners" :key="m.id" class="mchip c3">
                             <span>{{ m.name }}</span>
                             <i>{{ m.section }} · Tier {{ m.tier }}</i>
                         </div>
@@ -69,7 +173,7 @@
                 </div>
 
                 <div class="mfoot">
-                    Disusun otomatis oleh Avenir Watchlist Engine berbasis data penutupan harian EOD Bursa Efek Indonesia.
+                    Penutupan {{ stockData.trade_date || 'terbaru' }} · dari {{ stockData.confirmations || stockData.matched?.length || 0 }} screener yang dijalankan
                 </div>
             </div>
         </div>
@@ -77,7 +181,9 @@
 </template>
 
 <script setup>
-defineProps({
+import { computed } from 'vue';
+
+const props = defineProps({
     show: {
         type: Boolean,
         default: false,
@@ -94,6 +200,22 @@ defineProps({
 
 defineEmits(['close']);
 
+const showLevels = computed(() => {
+    return props.stockData?.levels && (props.stockData?.net_score || 0) >= 3;
+});
+
+const utamaScreeners = computed(() => {
+    return (props.stockData?.matched || []).filter(m => !m.is_warning && m.tier === 1);
+});
+
+const dukungScreeners = computed(() => {
+    return (props.stockData?.matched || []).filter(m => !m.is_warning && m.tier !== 1);
+});
+
+const peringatanScreeners = computed(() => {
+    return (props.stockData?.matched || []).filter(m => m.is_warning);
+});
+
 const formatNum = (val) => {
     if (val === null || val === undefined) return '0';
     return Number(val).toLocaleString('id-ID');
@@ -101,14 +223,44 @@ const formatNum = (val) => {
 
 const formatPct = (val) => {
     if (val === null || val === undefined) return '—';
-    return (val >= 0 ? '+' : '') + val + '%';
+    return (val >= 0 ? '+' : '') + Number(val).toFixed(1) + '%';
 };
 
 const formatVal = (val) => {
     if (!val) return '—';
-    if (val >= 1_000_000_000_000) return (val / 1_000_000_000_000).toFixed(2) + ' Triliun';
-    if (val >= 1_000_000_000) return (val / 1_000_000_000).toFixed(2) + ' Miliar';
+    if (val >= 1_000_000_000_000) return (val / 1_000_000_000_000).toFixed(1) + ' T';
+    if (val >= 1_000_000_000) return (val / 1_000_000_000).toFixed(1) + ' M';
     return (val / 1_000_000).toFixed(0) + ' Juta';
+};
+
+const netScoreClass = (score) => {
+    if (score >= 3) return 'hi';
+    if (score < 0) return 'neg';
+    return '';
+};
+
+const levelTagClass = (status) => {
+    if (status === 'ideal') return 'lv-ok';
+    if (status === 'melar') return 'lv-far';
+    return 'lv-mid';
+};
+
+const levelTagLabel = (status) => {
+    if (status === 'ideal') return 'area ideal';
+    if (status === 'melar') return 'sudah melar';
+    return 'masih wajar';
+};
+
+const levelTagTitle = (status) => {
+    if (status === 'ideal') return 'harga masih menempel di rata-rata 5 hari';
+    if (status === 'melar') return 'lebih dari 7% di atas MA5 — pada pengujian, masuk di kondisi ini berakhir impas';
+    return 'jarak ke rata-rata 5 hari belum ekstrem';
+};
+
+const calcPct = (target, current) => {
+    if (!target || !current) return '0.0%';
+    const pct = ((target / current) - 1) * 100;
+    return (pct >= 0 ? '+' : '') + pct.toFixed(1) + '%';
 };
 </script>
 
@@ -132,7 +284,7 @@ const formatVal = (val) => {
     border: 1px solid #2E2E2E;
     border-radius: 12px;
     width: 100%;
-    max-width: 560px;
+    max-width: 580px;
     padding: 20px 22px 18px;
     box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
 }
@@ -146,7 +298,7 @@ const formatVal = (val) => {
     font-size: 22px;
     font-weight: 700;
     letter-spacing: -.01em;
-    color: #46C46E;
+    color: #EAEAE7;
 }
 .mnm {
     font-size: 12px;
@@ -168,7 +320,7 @@ const formatVal = (val) => {
 .mprice {
     display: flex;
     align-items: baseline;
-    gap: 12px;
+    gap: 10px;
     margin-top: 14px;
     flex-wrap: wrap;
 }
@@ -181,11 +333,28 @@ const formatVal = (val) => {
     font-size: 14px;
     font-weight: 600;
 }
+.conf {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 8px;
+    border-radius: 5px;
+    background: #1C1C1C;
+    border: 1px solid #2E2E2E;
+    color: #7C7C76;
+    font-size: 11px;
+    font-weight: 700;
+}
+.conf.hi  { background: rgba(70, 196, 110, 0.12); border-color: #2E9E55; color: #46C46E; }
+.conf.neg { background: rgba(226, 112, 92, 0.12); border-color: rgba(226,112,92,.4); color: #E2705C; }
+
 .up { color: #46C46E; }
 .dn { color: #E2705C; }
 .mstat {
     font-size: 10.5px;
     color: #7C7C76;
+    width: 100%;
+    margin-top: 4px;
 }
 
 .mmets {
@@ -200,7 +369,7 @@ const formatVal = (val) => {
 }
 .mmet {
     background: #101010;
-    padding: 10px 12px;
+    padding: 9px 12px;
     display: flex;
     flex-direction: column;
     gap: 3px;
@@ -213,9 +382,14 @@ const formatVal = (val) => {
     font-weight: 600;
 }
 .mmet .v {
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 600;
     color: #EAEAE7;
+}
+.mmet .v small {
+    font-size: 10px;
+    font-weight: 400;
+    margin-left: 4px;
 }
 
 .mgrp {
@@ -258,11 +432,20 @@ const formatVal = (val) => {
     background: rgba(70, 196, 110, 0.12);
     color: #46C46E;
 }
+.mchip.c2 {
+    border-color: #2E2E2E;
+    background: #101010;
+    color: #B6B6B0;
+}
 .mchip.c3 {
     border-color: rgba(217, 155, 62, 0.32);
     background: rgba(217, 155, 62, 0.12);
     color: #D99B3E;
 }
+
+.lv-ok { color: #46C46E; }
+.lv-mid { color: #7C7C76; }
+.lv-far { color: #D99B3E; }
 
 .mfoot {
     margin-top: 16px;
