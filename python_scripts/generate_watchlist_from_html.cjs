@@ -217,6 +217,10 @@ try {
     };
 
     const buildWatchlistForDate = (k) => {
+        context.HITS = {};
+        context.CONF = {};
+        context.NET = {};
+        context.ENTRY = {};
         context.AS_OF = k;
         if (typeof context.bootTrade === 'function') {
             context.bootTrade();
