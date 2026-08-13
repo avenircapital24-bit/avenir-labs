@@ -198,8 +198,8 @@ const metricMap = {
     brkL3:   { label: 'Bawah support', fmt: st => st.brkL3 ? 'Ya' : '—', cf: st => st.brkL3 ? 'dn' : '' },
     ma10:    { label: 'vs MA10', fmt: st => pc(st.ma10 ? (st.close / st.ma10 - 1)*100 : null), cf: st => (st.ma10 && st.close >= st.ma10) ? 'up' : 'dn' },
     ma20:    { label: 'vs MA20', fmt: st => pc(st.dist_ma20 ?? st.ma20p), cf: st => (st.dist_ma20 ?? st.ma20p ?? 0) >= 0 ? 'up' : 'dn' },
-    lo:      { label: 'Terendah', fmt: st => st.lo == null ? '—' : nf(st.lo, 0), cf: () => '' },
-    o:       { label: 'Pembukaan', fmt: st => st.o == null ? '—' : nf(st.o, 0), cf: () => '' },
+    lo:      { label: 'Terendah', fmt: st => (st.lo ?? st.l ?? st.low_20d) == null ? '—' : nf(st.lo ?? st.l ?? st.low_20d, 0), cf: () => '' },
+    o:       { label: 'Pembukaan', fmt: st => (st.o ?? st.open) == null ? '—' : nf(st.o ?? st.open, 0), cf: () => '' },
 };
 
 const getInvestingLabel = (col) => fmetricMap[col]?.label || col;
