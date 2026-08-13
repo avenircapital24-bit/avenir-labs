@@ -122,9 +122,22 @@
                     v-for="st in removedStocks"
                     :key="st.symbol"
                     class="kcard out"
+                    @click="$emit('select-stock', st.symbol)"
                 >
-                    <div class="kt">
-                        <span class="tkr">{{ st.symbol }}</span>
+                    <div class="kt flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <img 
+                                v-if="st.logo_url && !st.imgError"
+                                :src="st.logo_url" 
+                                :alt="st.symbol" 
+                                class="w-6 h-6 rounded object-contain bg-white/5 shrink-0" 
+                                @error="st.imgError = true"
+                            />
+                            <div v-else class="w-6 h-6 rounded bg-[#26352f] flex items-center justify-center text-[10px] text-[#6dff9d] font-bold shrink-0">
+                                {{ st.symbol?.slice(0, 2) }}
+                            </div>
+                            <span class="tkr">{{ st.symbol }}</span>
+                        </div>
                         <span class="conf">{{ st.net_score > 0 ? '+' : '' }}{{ st.net_score }}</span>
                     </div>
                     <div class="kn">{{ st.name }}</div>
@@ -287,7 +300,7 @@ const hasConsensus = computed(() =>
     transition: border-color 0.15s;
 }
 .kcard:hover { border-color: #383838; }
-.kcard.out { opacity: .55; border-style: dashed; cursor: default; }
+.kcard.out { opacity: .55; border-style: dashed; cursor: pointer; }
 
 .kt {
     display: flex;
