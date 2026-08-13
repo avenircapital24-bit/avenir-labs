@@ -193,6 +193,12 @@ const metricMap = {
     dHi10:   { label: 'Ke puncak 10h', fmt: st => pc(st.dHi10), cf: () => '' },
     gap:     { label: 'Gap buka', fmt: st => pc(st.gap), cf: st => (st.gap || 0) >= 0 ? 'up' : 'dn' },
     ext5:    { label: 'Ekstensi', fmt: st => pc(st.ext5), cf: () => '' },
+    brkH3:   { label: 'Lewat resisten', fmt: st => st.brkH3 ? 'Ya' : '—', cf: st => st.brkH3 ? 'up' : '' },
+    brkL3:   { label: 'Bawah support', fmt: st => st.brkL3 ? 'Ya' : '—', cf: st => st.brkL3 ? 'dn' : '' },
+    ma10:    { label: 'vs MA10', fmt: st => pc(st.ma10 ? (st.close / st.ma10 - 1)*100 : null), cf: st => (st.ma10 && st.close >= st.ma10) ? 'up' : 'dn' },
+    ma20:    { label: 'vs MA20', fmt: st => pc(st.dist_ma20 ?? st.ma20p), cf: st => (st.dist_ma20 ?? st.ma20p ?? 0) >= 0 ? 'up' : 'dn' },
+    lo:      { label: 'Terendah', fmt: st => st.lo == null ? '—' : nf(st.lo, 0), cf: () => '' },
+    o:       { label: 'Pembukaan', fmt: st => st.o == null ? '—' : nf(st.o, 0), cf: () => '' },
 };
 
 const getInvestingLabel = (col) => fmetricMap[col]?.label || col;

@@ -2,7 +2,10 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const htmlPath = path.join(__dirname, '../docs/PRD/watchlist/Avenir-Watchlist-5.html');
+let htmlPath = path.join(__dirname, '../docs/PRD/watchlist/new3/Avenir-Watchlist-8.html');
+if (!fs.existsSync(htmlPath)) {
+    htmlPath = path.join(__dirname, '../docs/PRD/watchlist/Avenir-Watchlist-5.html');
+}
 const outputPath = path.join(__dirname, '../storage/app/watchlist_latest.json');
 
 console.log('[WatchlistGenerator] Reading HTML source from:', htmlPath);
@@ -82,11 +85,6 @@ try {
             context.buildFundIndex();
         }
 
-        // Calm Day Near High: f = r.chg < 2 && r.atr > 4 && r.dHi > -1 && r.val >= 3e9
-        // When DB only has close (no O/H/L), dHi = (close / max_close_20d - 1)*100
-        // On sideways/down sessions, dHi is always < -1.5% for volatile stocks at peak
-        // PRD intent: stock is volatile (atr > 4) but today calm (chg < 2) near 20d high
-        // Tolerance: relax dHi > -1 to dHi > -3 to capture stocks within 3% of 20d close high
         if (context.HITS && context.ROWS) {
             const calmHits = context.ROWS.filter(r =>
                 r.chg < 2 && r.atr > 4 && r.dHi > -3 && r.val >= 3e9
@@ -106,8 +104,8 @@ try {
     const FNET = context.FNET || {};
     const ENTRY = context.ENTRY || {};
 
-    const tradeDate = _UNI && _UNI.days ? _UNI.days[_UNI.days.length - 1] : '2026-08-07';
-    const nextSession = '2026-08-10';
+    const tradeDate = _UNI && _UNI.days ? _UNI.days[_UNI.days.length - 1] : '2026-08-12';
+    const nextSession = '2026-08-13';
 
     const formatSections = (secList, hitsMap, confMap, isFund = false) => {
         return secList.map(S => {
@@ -118,6 +116,9 @@ try {
                 badge: S.badge,
                 screeners: S.items.map(F => {
                     const list = hitsMap[F.n] || [];
+                    const computedCols = (F.cols && F.cols.length > 0)
+                        ? F.cols
+                        : (context.colsOf ? context.colsOf(F) : []);
                     return {
                         id: F.n.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''),
                         name: F.n,
@@ -125,7 +126,7 @@ try {
                         is_warning: S.badge === 'hindari',
                         description: F.d ? F.d.replace(/<[^>]*>/g, '') : '',
                         rules: F.rules || [],
-                        cols: F.cols || [],
+                        cols: computedCols,
                         mech: F.mech || '',
                         is_investing: isFund,
                         stocks: list.map(st => {
@@ -136,9 +137,39 @@ try {
                                 close: st.c || st.price || 0,
                                 price: st.price || st.c || 0,
                                 chg_1d: st.chg != null ? parseFloat(st.chg.toFixed(2)) : 0,
+                                chg: st.chg != null ? parseFloat(st.chg.toFixed(2)) : 0,
                                 dist_ma5: st.ma5p != null ? parseFloat(st.ma5p.toFixed(2)) : 0,
+                                ma5p: st.ma5p != null ? parseFloat(st.ma5p.toFixed(2)) : 0,
                                 dist_ma20: st.ma20p != null ? parseFloat(st.ma20p.toFixed(2)) : 0,
-                                vol_ratio_20: st.volr != null ? parseFloat(st.volr.toFixed(1)) : 1,
+                                ma20p: st.ma20p != null ? parseFloat(st.ma20p.toFixed(2)) : 0,
+                                ma10: st.ma10 != null ? parseFloat(st.ma10.toFixed(2)) : null,
+                                vol_ratio_20: st.volr20 != null ? parseFloat(st.volr20.toFixed(1)) : (st.volr != null ? parseFloat(st.volr.toFixed(1)) : 1),
+                                volr: st.volr != null ? parseFloat(st.volr.toFixed(1)) : 1,
+                                volr20: st.volr20 != null ? parseFloat(st.volr20.toFixed(1)) : 1,
+                                freqr: st.freqr != null ? parseFloat(st.freqr.toFixed(1)) : null,
+                                freqTr: st.freqTr != null ? parseFloat(st.freqTr.toFixed(2)) : null,
+                                bid_offer: st.bidof != null ? parseFloat(st.bidof.toFixed(1)) : null,
+                                bidof: st.bidof != null ? parseFloat(st.bidof.toFixed(1)) : null,
+                                volTr10: st.volTr10 != null ? parseFloat(st.volTr10.toFixed(1)) : null,
+                                boSlope: st.boSlope != null ? parseFloat(st.boSlope.toFixed(2)) : null,
+                                foreign_5d: st.fnet5 != null ? parseFloat(st.fnet5.toFixed(1)) : null,
+                                fnet5: st.fnet5 != null ? parseFloat(st.fnet5.toFixed(1)) : null,
+                                turn: st.turn != null ? parseFloat(st.turn.toFixed(2)) : null,
+                                mcapT: st.mcapT != null ? parseFloat(st.mcapT.toFixed(2)) : null,
+                                close_pos: st.clsPos != null ? parseFloat(st.clsPos.toFixed(0)) : null,
+                                clsPos: st.clsPos != null ? parseFloat(st.clsPos.toFixed(0)) : null,
+                                atr: st.atr != null ? parseFloat(st.atr.toFixed(1)) : 3.5,
+                                rng10: st.rng10 != null ? parseFloat(st.rng10.toFixed(1)) : null,
+                                rngPct: st.rngPct != null ? parseFloat(st.rngPct.toFixed(1)) : null,
+                                dLo: st.dLo != null ? parseFloat(st.dLo.toFixed(1)) : null,
+                                dHi: st.dHi != null ? parseFloat(st.dHi.toFixed(1)) : null,
+                                dHi10: st.dHi10 != null ? parseFloat(st.dHi10.toFixed(1)) : null,
+                                gap: st.gap != null ? parseFloat(st.gap.toFixed(1)) : null,
+                                ext5: st.ext5 != null ? parseFloat(st.ext5.toFixed(1)) : null,
+                                brkH3: st.brkH3 != null ? st.brkH3 : null,
+                                brkL3: st.brkL3 != null ? st.brkL3 : null,
+                                r5: st.r5 != null ? parseFloat(st.r5.toFixed(1)) : null,
+                                r3: st.r3 != null ? parseFloat(st.r3.toFixed(1)) : null,
                                 value: st.val || (st.mcap ? st.mcap / 100 : 0),
                                 high_20d: st.hi || st.close || st.price || 0,
                                 dist_high_20d: st.dHi != null ? parseFloat(st.dHi.toFixed(2)) : 0,
