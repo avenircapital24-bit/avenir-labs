@@ -249,10 +249,44 @@ class BuildTerminalDataCommand extends Command
                 $roeArr[] = ($eqVal && $eqVal > 0 && $niVal !== null) ? round(($niVal / $eqVal) * 100, 2) : null;
                 $roaArr[] = ($asVal && $asVal > 0 && $niVal !== null) ? round(($niVal / $asVal) * 100, 2) : null;
                 $derArr[] = ($eqVal && $eqVal > 0 && $lbVal !== null) ? round($lbVal / $eqVal, 3) : null;
-                $perArr[] = ($f->per && (float)$f->per > 0) ? round((float)$f->per, 2) : null;
-                $pbvArr[] = $f->pbv ? round((float)$f->pbv, 2) : null;
-                $pxArr[] = $f->price ? (float)$f->price : null;
+
+                $latestPrice = $latestPriceMap[$code] ?? null;
+                $quarterPrice = $f->price ? (float)$f->price : ($latestPrice ?? null);
+
+                $perVal = ($quarterPrice && $epsVal && $epsVal > 0) ? round($quarterPrice / $epsVal, 2) : null;
+                $pbvVal = ($quarterPrice && $bvpsVal && $bvpsVal > 0) ? round($quarterPrice / $bvpsVal, 2) : null;
+
+                $perArr[] = $perVal;
+                $pbvArr[] = $pbvVal;
+                $pxArr[] = $quarterPrice;
             }
+
+            $qrealData[$code] = [
+                'real' => true,
+                'ticker' => $code,
+                'labels' => $labels,
+                'periods' => $periods,
+                'rev' => $rev,
+                'op' => $op,
+                'ni' => $ni,
+                'po' => $po,
+                'as' => $as,
+                'lb' => $lb,
+                'eq' => $eq,
+                'cfo' => $cfo,
+                'cfi' => $cfi,
+                'cff' => $cff,
+                'eps' => $epsArr,
+                'bvps' => $bvpsArr,
+                'npm' => $npmArr,
+                'roe' => $roeArr,
+                'roa' => $roaArr,
+                'der' => $derArr,
+                'per' => $perArr,
+                'pbv' => $pbvArr,
+                'px' => $pxArr,
+            ];
+        }
 
         // 4. Ekspor seluruh master emiten ke iss dengan atribut profil lengkap dari database
         $issList = $masterStocks->map(function ($s) use ($latestPriceMap, $qrealData) {
