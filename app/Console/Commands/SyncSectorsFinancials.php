@@ -43,7 +43,23 @@ class SyncSectorsFinancials extends Command
         $total = $stocks->count();
 
         if ($total === 0) {
-            $this->warn('No tickers found in master_stocks table.');
+            $spQuery = DB::table('stock_prices')->select('kode as code')->distinct()->orderBy('kode');
+            if ($onlyMissing) {
+                $spQuery->whereNotExists(function ($sub) {
+                    $sub->select(DB::raw(1))
+                        ->from('emiten_financials')
+                        ->whereColumn('emiten_financials.kode', 'stock_prices.kode');
+                });
+            }
+            if ($limit) {
+                $spQuery->limit($limit);
+            }
+            $stocks = $spQuery->get();
+            $total = $stocks->count();
+        }
+
+        if ($total === 0) {
+            $this->warn('No tickers found in master_stocks or stock_prices table.');
             return Command::SUCCESS;
         }
 
