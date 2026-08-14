@@ -1312,10 +1312,10 @@ function rdDeriv(D){
 }
 
 function rdTrx(D){
-  if(!D) return null;
+  if(!D) return {stat:{}};
   if(!D.trx) D.trx = {};
   const t=D.trx;
-  if(t.turnover) return t;                      // sudah dihitung
+  if(t.stat) return t;                          // sudah dihitung
   const c=D.close||[],o=D.open||c,h=D.high||c,l=D.low||c,v=D.vol||[],n=c.length;
   const r2=x=>rHalfEven(x,2);   // presisi sama dgn transform.py
   const volma=[]; let s=0;
@@ -1336,8 +1336,60 @@ function rdTrx(D){
   }
   t.turnover=turnover; t.volratio=volratio; t.rng=rng; t.gap=gap;
   t.obv=obv.map(x=>rHalfEven(x/1e6,2)); t.adl=adl.map(x=>rHalfEven(x/1e6,2));
+
+  /* ----- summary statistics ----- */
+  const vTo=turnover.filter(x=>x!=null);
+  const sorted=[...vTo].sort((a,b)=>a-b);
+  const med=sorted.length?sorted[Math.floor(sorted.length/2)]:0;
+  const avg=vTo.length?vTo.reduce((a,b)=>a+b,0)/vTo.length:0;
+  const maxTo=sorted.length?sorted[sorted.length-1]:0;
+  const avgVol=v.length?v.reduce((a,b)=>a+b,0)/v.length:0;
+  // VWAP = sum(close*vol)/sum(vol)
+  let sumCV=0,sumV=0;
+  for(let i=0;i<n;i++){ if(c[i]&&v[i]){sumCV+=c[i]*v[i];sumV+=v[i];} }
+  const vwap=sumV?r2(sumCV/sumV):null;
+  const lastVsVwap=vwap&&c[n-1]?r2((c[n-1]/vwap-1)*100):null;
+  // up/down vol
+  let upvol=0,dnvol=0,updays=0,dndays=0;
+  for(let i=1;i<n;i++){
+    if(c[i]>c[i-1]){upvol+=v[i]||0;updays++;}
+    else if(c[i]<c[i-1]){dnvol+=v[i]||0;dndays++;}
+  }
+  const updnRatio=dnvol>0?r2(upvol/dnvol):null;
+  const validRng=rng.filter(x=>x!=null);
+  const avgRng=validRng.length?r2(validRng.reduce((a,b)=>a+b,0)/validRng.length):null;
+  const maxRng=validRng.length?r2(Math.max(...validRng)):null;
+  const validGap=gap.filter(x=>x!=null);
+  const gapUp=validGap.filter(x=>x>0).length;
+  const gapDn=validGap.filter(x=>x<0).length;
+  const maxGapUp=validGap.length?r2(Math.max(...validGap,0)):null;
+  const maxGapDn=validGap.length?r2(Math.min(...validGap,0)):null;
+  const obvEnd=t.obv[t.obv.length-1]||0;
+  const adlEnd=t.adl[t.adl.length-1]||0;
+
+  // topvol: 10 bar dengan volume tertinggi
+  const idxByVol=[...Array(n).keys()].sort((a,b)=>(v[b]||0)-(v[a]||0)).slice(0,10);
+  const topvol=idxByVol.map(i=>({
+    date:(D.dates||[])[i]||'',
+    vol:v[i]||0,
+    turnover:c[i]&&v[i]?c[i]*v[i]:0,
+    close:c[i],
+    ret:i>0&&c[i-1]?r2((c[i]/c[i-1]-1)*100):null,
+    rng:rng[i]
+  })).sort((a,b)=>a.date>b.date?-1:1);
+
+  t.stat={
+    vwap, last_vs_vwap:lastVsVwap,
+    med_turnover:r2(med*1e3), avg_turnover:r2(avg*1e3), max_turnover:r2(maxTo*1e3),
+    avg_vol:avgVol, upvol:r2(upvol/1e6), dnvol:r2(dnvol/1e6),
+    updn_ratio:updnRatio, avg_rng:avgRng, max_rng:maxRng,
+    gap_up:gapUp, gap_dn:gapDn, max_gap_up:maxGapUp, max_gap_dn:maxGapDn,
+    days:n, obv_end:obvEnd, adl_end:adlEnd
+  };
+  t.topvol=topvol;
   return t;
 }
+
 
 /* ===== AVENIR TERMINAL · RISK ENGINE v2 (data harga harian ASLI dari CSV) ===== */
 /* RISKDATA (JSON per emiten) ditanam saat build. Semua metrik = basis harian.    */

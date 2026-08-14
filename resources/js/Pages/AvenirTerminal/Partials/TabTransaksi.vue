@@ -8,7 +8,15 @@
     <div id="trxBody">
       <div class="srcline">Sumber: OHLCV harian &middot; turnover = close &times; volume &middot; VWAP = typical price tertimbang volume</div>
 
+      <div class="trx-hero" style="display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap">
+        <span id="trxTicker" style="font-weight:700;font-size:18px;color:var(--ink)"></span>
+        <span id="trxName" style="color:var(--ink2);font-size:13px"></span>
+        <span id="trxVwap" style="margin-left:auto;font-size:12px;color:var(--faint)"></span>
+        <span id="trxVsVwap" style="font-size:12px;padding:3px 8px;border-radius:6px;font-weight:600"></span>
+      </div>
+
       <div class="rsk-badges" id="trxBadges"></div>
+
 
       <div class="card">
         <div class="chd"><div class="t">Nilai Transaksi Harian (Turnover)</div><span class="cr" data-chart="trxTurnoverChart"><button data-b="252">1T</button><button data-b="756">3T</button><button data-b="1260">5T</button><button data-b="0" class="on">ALL</button></span><div class="h">miliar IDR &middot; garis = rata-rata bergerak volume 20h</div></div>
