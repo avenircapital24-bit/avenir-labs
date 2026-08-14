@@ -64,19 +64,19 @@ header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex
 .sg .it b{font-size:12px;color:var(--text)}
 .sg .it span{color:var(--text-dimmer);font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-.tabnav{display:flex;gap:0;margin:0 0 20px;border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none}
+.tabnav{display:flex;gap:4px;margin:0 0 20px;border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none;background:transparent;padding-bottom:1px}
 .tabnav::-webkit-scrollbar{display:none}
-.fk{background:transparent;border:none;color:var(--text-dimmer);font-family:var(--mono);font-size:12px;
-  letter-spacing:.08em;text-transform:uppercase;padding:11px 4px;margin-right:22px;cursor:pointer;
-  position:relative;font-weight:500;white-space:nowrap;user-select:none}
-.fk::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:2px;background:transparent}
-.fk:hover{color:var(--text-dim)}
-.fk.on{color:var(--text)}
-.fk.on::after{background:var(--amber)}
+.tabnav .fk,.fk{background:transparent;border:none;color:var(--text-dimmer);font-family:var(--mono);font-size:11.5px;
+  letter-spacing:.06em;text-transform:uppercase;padding:10px 14px;margin-right:4px;cursor:pointer;
+  position:relative;font-weight:500;white-space:nowrap;user-select:none;border-radius:6px 6px 0 0;display:inline-flex;align-items:center;gap:6px}
+.tabnav .fk::after,.fk::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:2px;background:transparent}
+.tabnav .fk:hover,.fk:hover{color:var(--text);background:var(--panel-alt)}
+.tabnav .fk.on,.fk.on{color:var(--amber);font-weight:600}
+.tabnav .fk.on::after,.fk.on::after{background:var(--amber)}
 .fk b{display:none}
-.fk .tag{font-family:var(--mono);font-size:9px;background:var(--panel-alt);color:var(--text-dimmer);
-  padding:1px 6px;border-radius:3px;margin-left:7px;letter-spacing:.04em}
-.fk.on .tag{color:var(--amber)}
+.tabnav .fk .tag,.fk .tag{font-family:var(--mono);font-size:9px;background:var(--panel-alt);color:var(--text-dimmer);
+  padding:2px 6px;border-radius:4px;letter-spacing:.04em}
+.tabnav .fk.on .tag,.fk.on .tag{color:var(--amber);background:rgba(224,169,64,.15)}
 .nav{display:none}
 
 /* ===== PANEL / CARD ===== */

@@ -6522,7 +6522,21 @@ function parsePeriodDate(pStr) {
 
 function valSeries(code) {
   const F = FINDATA.fin[code], D = (typeof RISKDATA !== 'undefined') ? RISKDATA[code] : null;
-  if (!F || !D || D.is_dummy) return null;
+  if (!F) return null;
+  if (!D || D.is_dummy || !D.dates || !D.dates.length) {
+    const s = (typeof byCode !== 'undefined') ? byCode.get(code) : null;
+    const px = s ? (s.px || s.last || 0) : 0;
+    const pe = s ? (s.per || s.pe || (s.eps && px ? px / s.eps : 0)) : 0;
+    const pb = s ? (s.pbv || s.pb || (s.bv && px ? px / s.bv : 0)) : 0;
+    const ps = s ? (s.ps || (s.rev && px && s.sh ? (px * s.sh) / s.rev : 0)) : 0;
+    const dStr = (F.periods && F.periods[F.periods.length - 1]) ? F.periods[F.periods.length - 1] : '2026-03-31';
+    return {
+      dates: [dStr],
+      pe: [pe || null],
+      pb: [pb || null],
+      ps: [ps || null]
+    };
+  }
   const avail = F.periods.map((p, i) => {
     const t = parsePeriodDate(p) + PUB_LAG_DAYS * 864e5;
     return { t, eps: F.eps[i], bvps: F.bvps[i], sh: F.sh ? F.sh[i] : null, rev: F.rev_ttm ? F.rev_ttm[i] : null };
