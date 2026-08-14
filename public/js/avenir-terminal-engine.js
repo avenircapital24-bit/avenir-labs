@@ -685,25 +685,29 @@ function buildQuarters(i,N){
   N=N||8;
   if (!i) return { real: false, empty: true, labels: [], rev: [], op: [], ni: [], eps: [], npm: [], roe: [], roa: [], as: [], lb: [], eq: [], px: [], per: [], pbv: [], der: [], cfo: [], cfi: [], cff: [], releaseDate: [] };
 
-  // ---- DATA ASLI (Sectors API) bila tersedia ----
+  // ---- DATA ASLI (Sectors API) bila tersedia dan memiliki data valid non-zero ----
   if(typeof QREAL!=='undefined' && QREAL[i.c]){
     const q=QREAL[i.c];
-    return {
-      real:true, note:q.note||null, priceHistFull:q.priceHistFull!==false, labels:q.labels.slice(),
-      rev:q.rev.slice(), op:q.op.slice(), ni:q.ni.slice(), eps:q.eps.slice(),
-      npm:q.npm.slice(), roe:q.roe.slice(), roa:q.roa.slice(),
-      as:q.as.slice(), lb:q.lb.slice(), eq:q.eq.slice(),
-      px:q.px.slice(), per:q.per.slice(), pbv:q.pbv.slice(), der:q.der.slice(),
-      cfo:q.cfo.slice(), cfi:q.cfi.slice(), cff:q.cff.slice(),
-      releaseDate:q.labels.slice()
-    };
+    const hasValidRev = q.rev && q.rev.some(v => v != null && v !== 0 && isFinite(v));
+    const hasValidNi = q.ni && q.ni.some(v => v != null && v !== 0 && isFinite(v));
+    if (hasValidRev || hasValidNi) {
+      return {
+        real:true, note:q.note||null, priceHistFull:q.priceHistFull!==false, labels:q.labels.slice(),
+        rev:q.rev.slice(), op:q.op.slice(), ni:q.ni.slice(), eps:q.eps.slice(),
+        npm:q.npm.slice(), roe:q.roe.slice(), roa:q.roa.slice(),
+        as:q.as.slice(), lb:q.lb.slice(), eq:q.eq.slice(),
+        px:q.px.slice(), per:q.per.slice(), pbv:q.pbv.slice(), der:q.der.slice(),
+        cfo:q.cfo.slice(), cfi:q.cfi.slice(), cff:q.cff.slice(),
+        releaseDate:q.labels.slice()
+      };
+    }
   }
 
-  // Fallback dari master stock (byCode) bila QREAL belum tersinkronisasi
+  // Fallback dari master stock (byCode) bila QREAL 0 atau belum tersinkronisasi
   const periodLabel = i.fd ? ('FS ' + i.fd) : 'MRQ 2026';
-  const revVal = i.rev || i.sl || 0;
-  const opVal = i.op || 0;
-  const niVal = i.ni || (i.eps && i.sh ? i.eps * i.sh : 0);
+  let revVal = i.rev || i.sl || 0; if (Math.abs(revVal) > 1e6) revVal /= 1e9;
+  let opVal = i.op || 0; if (Math.abs(opVal) > 1e6) opVal /= 1e9;
+  let niVal = i.ni || i.pf || (i.eps && i.sh ? i.eps * i.sh : 0); if (Math.abs(niVal) > 1e6) niVal /= 1e9;
   const epsVal = i.eps || 0;
   const roeVal = i.roe || 0;
   const roaVal = i.roa || 0;
@@ -711,12 +715,12 @@ function buildQuarters(i,N){
   const perVal = i.per || i.pe || 0;
   const pbvVal = i.pbv || i.pb || 0;
   const derVal = i.der || 0;
-  const asVal = i.as || 0;
-  const lbVal = i.lb || 0;
-  const eqVal = i.eq || 0;
-  const cfoVal = i.cfo || niVal;
-  const cfiVal = i.cfi || 0;
-  const cffVal = i.cff || 0;
+  let asVal = i.as || 0; if (Math.abs(asVal) > 1e6) asVal /= 1e9;
+  let lbVal = i.lb || 0; if (Math.abs(lbVal) > 1e6) lbVal /= 1e9;
+  let eqVal = i.eq || 0; if (Math.abs(eqVal) > 1e6) eqVal /= 1e9;
+  let cfoVal = i.cfo || niVal; if (Math.abs(cfoVal) > 1e6) cfoVal /= 1e9;
+  let cfiVal = i.cfi || 0; if (Math.abs(cfiVal) > 1e6) cfiVal /= 1e9;
+  let cffVal = i.cff || 0; if (Math.abs(cffVal) > 1e6) cffVal /= 1e9;
 
   return {
     real: true, note: 'Ringkasan Laporan Keuangan dari Master Stock', priceHistFull: false,
