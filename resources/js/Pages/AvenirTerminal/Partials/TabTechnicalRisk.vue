@@ -18,20 +18,6 @@
             <div class="rsk-chg" id="priceChg">—</div>
           </div>
         </div>
-
-        <div class="chd" style="margin-top:12px">
-          <div class="t">Grafik Harga &amp; Moving Average</div>
-          <span class="cr" data-chart="avChart">
-            <button data-b="252">1T</button>
-            <button data-b="756">3T</button>
-            <button data-b="1260">5T</button>
-            <button data-b="0" class="on">ALL</button>
-          </span>
-          <div class="h">MA20 (hijau) &middot; MA50 (kuning) &middot; MA200 (biru)</div>
-        </div>
-
-        <div id="chWrap"><canvas id="avChart"></canvas></div>
-        <div class="srcline" id="srcLine">Source: IDX EOD &middot; Calculated by Avenir Terminal</div>
       </div>
 
       <div class="rsk-strip" id="badgeStrip"></div>
