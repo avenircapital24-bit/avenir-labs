@@ -25,7 +25,40 @@ const ISS=DB.iss, LBL=DB.labels, W0=DB.weights;
 /* peringkat market cap (dihitung dari data, bukan field tersimpan) */
 ISS.slice().filter(x=>x.mc!=null&&isFinite(x.mc)).sort((a,b)=>b.mc-a.mc)
    .forEach((x,idx)=>{x.mrank=idx+1;});
-const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+function createSafeDOMProxy() {
+  return {
+    innerHTML: '',
+    textContent: '',
+    value: '',
+    style: {},
+    classList: { toggle: () => {}, add: () => {}, remove: () => {}, contains: () => false },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    getAttribute: () => null,
+    setAttribute: () => {},
+    dataset: {},
+    appendChild: () => {},
+    removeChild: () => {},
+    getContext: () => ({
+      clearRect: () => {},
+      beginPath: () => {},
+      arc: () => {},
+      fill: () => {},
+      stroke: () => {},
+      measureText: () => ({ width: 0 })
+    })
+  };
+}
+
+const $ = id => {
+  if (typeof document === 'undefined' || !id) return createSafeDOMProxy();
+  let el = document.getElementById(id);
+  if (!el && typeof id === 'string' && (id.startsWith('#') || id.startsWith('.'))) el = document.querySelector(id);
+  return el || createSafeDOMProxy();
+};
+const $$ = s => (typeof document !== 'undefined' ? [...document.querySelectorAll(s)] : []);
 const fmt=(v,d=2)=> v==null||!isFinite(v)?'-':Number(v).toLocaleString('id-ID',{minimumFractionDigits:0,maximumFractionDigits:d});
 /* Format market cap (input: rupiah penuh) -> ringkas T/M IDR */
 function fmtMc(v){ if(v==null||!isFinite(v))return '-'; const a=Math.abs(v);
@@ -1379,7 +1412,7 @@ function drawRisk(tk){
     Chart.defaults.font.family="'IBM Plex Mono',monospace";
     Chart.defaults.font.size=10.5; Chart.defaults.color=C.mut;
   }
-  const $=id=>document.getElementById(id);
+  const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const fmtIDR=v=>'Rp'+Math.round(v||0).toLocaleString('id-ID');
   const fmtPct=(v,d=2)=>(v>0?'+':'')+Number(v||0).toFixed(d)+'%';
   const grid={grid:{color:C.grid},ticks:{color:C.mut},border:{color:C.axis}};
@@ -1602,7 +1635,7 @@ function drawTrx(tk){
   const has=(typeof Chart!=='undefined');
   const C={grn:'#22c98d',red:'#ff5c72',amb:'#e0a940',blu:'#4d9fff',mut:'#7a808c',
            grid:'rgba(255,255,255,0.045)',axis:'#22252c'};
-  const $=id=>document.getElementById(id);
+  const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const grid={grid:{color:C.grid},ticks:{color:C.mut},border:{color:C.axis}};
   const noLeg={legend:{display:false}};
   const nf=(v,d=2)=>v==null?'—':Number(v).toLocaleString('id-ID',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -1725,7 +1758,7 @@ function drawProfile(code){
   if(_body) _body.style.display='';
   if(_top) _top.innerHTML='';
   
-  const $=id=>document.getElementById(id);
+  const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const _setHtml=(id,val)=>{const el=$(id); if(el) el.innerHTML=val;};
   const _setText=(id,txt)=>{const el=$(id); if(el) el.textContent=txt;};
 
@@ -2577,7 +2610,7 @@ function drawFlow(tk){
   const has=(typeof Chart!=='undefined');
   const C={grn:'#22c98d',red:'#ff5c72',amb:'#e0a940',blu:'#4d9fff',pur:'#b794f6',mut:'#7a808c',
            grid:'rgba(255,255,255,0.045)',axis:'#22252c'};
-  const $=id=>document.getElementById(id);
+  const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const grid={grid:{color:C.grid},ticks:{color:C.mut},border:{color:C.axis}};
   const noLeg={legend:{display:false}};
   _flClear();
@@ -3035,7 +3068,7 @@ const TA = {
 
 /* ==================== PANEL TEKNIKAL LANJUTAN ==================== */
 function drawAdvancedTA(D, C, grid, noLeg, push) {
-  const $ = id => document.getElementById(id);
+  const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const has = (typeof Chart !== 'undefined');
   const close = D.close, high = D.high || [], low = D.low || [], vol = D.vol || [];
   const dates = D.dates;
@@ -3132,7 +3165,7 @@ function drawAdvancedTA(D, C, grid, noLeg, push) {
 
 /* ==================== FLOW ANALYSIS LANJUTAN ==================== */
 function drawAdvancedFlow(D, rows, agg, C, grid, noLeg, push, ctx) {
-  const $ = id => document.getElementById(id);
+  const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const has = (typeof Chart !== 'undefined');
   const reg = D.registry || {};
   const B = v => v == null ? '—' : (Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + ' T'
@@ -3387,7 +3420,7 @@ const COPROFILE={
 const OWN_STATE={code:null,mode:'1'};
 
 function renderOwnTable(){
-  const $=id=>document.getElementById(id);
+  const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const code=OWN_STATE.code, mode=OWN_STATE.mode;
   const O=code?OWNDATA[code]:null;
   if(!O){ ['pfOwnTable','pfOwnBar','pfOwnLegend','pfOwnSrc'].forEach(id=>{const e=$(id); if(e)e.innerHTML='';}); return; }
@@ -3441,7 +3474,7 @@ function renderOwnTable(){
 }
 
 function drawOwnership(code){
-  const $=id=>document.getElementById(id);
+  const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
 
   /* profil perusahaan */
   const P=COPROFILE[code];
@@ -3511,7 +3544,7 @@ function qtTStat(sig, base, h) {
 }
 
 function drawQuantTA(D, C, grid, noLeg, push) {
-  const $ = id => document.getElementById(id);
+  const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const has = (typeof Chart !== 'undefined');
   const close = D.close, high = D.high || [], low = D.low || [], vol = D.vol || [];
   const n = close.length;
@@ -4524,7 +4557,7 @@ function renderQuant() {
 }
 
 function drawQuant(code, R) {
-  const $ = id => document.getElementById(id);
+  const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const has = (typeof Chart !== 'undefined');
   const C = {
     grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', pur: '#b794f6', mut: '#7a808c',
@@ -5023,7 +5056,7 @@ function renderAlgo() {
 }
 
 function drawAlgo() {
-  const $ = id => document.getElementById(id);
+  const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const has = (typeof Chart !== 'undefined');
   const C = {
     grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', mut: '#7a808c',
@@ -6333,7 +6366,7 @@ function renderPola() {
 }
 
 function drawPola() {
-  const $ = id => document.getElementById(id);
+  const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', mut: '#7a808c' };
   const S = PAT.stats, H = S.horizons;
   const pc = (v, d = 2) => v == null || !isFinite(v) ? '—' : (v > 0 ? '+' : '') + Number(v).toFixed(d) + '%';
@@ -6495,7 +6528,7 @@ function fnQoQ(arr, i) {
 }
 
 function drawFundAnalysis(code) {
-  const $ = id => document.getElementById(id);
+  const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const F = (typeof window !== 'undefined' && window.FINDATA) ? FINDATA.fin[code] : null;
   const box = $('faBody'), warn = $('faWarn');
   if (!F) {
@@ -6825,7 +6858,7 @@ function pctlOf(arr, v) {
 }
 
 function drawValuation(code) {
-  const $ = id => document.getElementById(id);
+  const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const F = FINDATA.fin[code];
   const box = $('vlBody'), warn = $('vlWarn');
   const has = (typeof Chart !== 'undefined');
@@ -7000,7 +7033,7 @@ function drawValuation(code) {
 
 /* ---------- Financial Indicators berbasis TTM ---------- */
 function drawFinTTM(code) {
-  const $ = id => document.getElementById(id);
+  const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const F = FINDATA.fin[code];
   if (!F || !$('ftChart')) return;
   const has = (typeof Chart !== 'undefined');
