@@ -7531,6 +7531,44 @@ function getFin(code) {
     _finCache[code] = obj;
     return obj;
   }
+
+  if (typeof byCode !== 'undefined' && byCode.has(code)) {
+    const s = byCode.get(code);
+    const sharesEst = (s.total_equity && s.book_value && s.book_value > 0) ? (s.total_equity / s.book_value) : (s.sh || null);
+    const obj = {
+      c: code,
+      name: s.n || s.name || code,
+      sec: s.s || s.sector || 'General',
+      sub: s.si || s.sub_industry || '',
+      ss: s.si || s.sub_industry || '',
+      labels: ['2026 Q1'],
+      periods: ['2026-03-31'],
+      rev_q: [s.rev || s.sl || 0],
+      op_q: [s.op || s.pf || 0],
+      ni_q: [s.ni || s.pf || 0],
+      cfo_q: [s.cfo || 0],
+      cfi_q: [s.cfi || 0],
+      cff_q: [s.cff || 0],
+      as_q: [s.as || s.total_assets || 0],
+      lb_q: [s.lb || s.total_liabilities || 0],
+      eq_q: [s.eq || s.total_equity || 0],
+      eps: [s.eps || 0],
+      bvps: [s.bv || s.bvps || 0],
+      roe: [s.roe || 0],
+      roa: [s.roa || 0],
+      npm_ttm: [s.npm || 0],
+      pe: [s.per || s.pe || 0],
+      pbv: [s.pbv || s.pb || 0],
+      der: [s.der || 0],
+      rev_ttm: [s.rev || s.sl || 0],
+      ni_ttm: [s.ni || s.pf || 0],
+      sh: [sharesEst],
+      qreal: false
+    };
+    _finCache[code] = obj;
+    return obj;
+  }
+
   return null;
 }
 
