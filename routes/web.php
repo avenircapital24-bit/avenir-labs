@@ -219,10 +219,12 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/eod-uploads/sectors-sync', [\App\Http\Controllers\Admin\EodUploadController::class, 'syncSectorsEmiten'])->name('eod-uploads.sectors-sync');
         Route::get('/eod-uploads/sectors/{code}/detail', [\App\Http\Controllers\Admin\EodUploadController::class, 'sectorsEmitenDetail'])->name('eod-uploads.sectors-detail');
 
-        // Financial Ratios Uploads
+        // Financial Ratios Uploads & Sectors API Sync
         Route::get('/financial-ratios', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'index'])->name('financial-ratios.index');
         Route::post('/financial-ratios', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'store'])->name('financial-ratios.store');
         Route::delete('/financial-ratios/{id}', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'destroy'])->name('financial-ratios.destroy');
+        Route::post('/financial-ratios/sectors-sync', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'syncSectorsEmiten'])->name('financial-ratios.sectors-sync');
+        Route::get('/financial-ratios/sectors/{code}/detail', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'sectorsEmitenDetail'])->name('financial-ratios.sectors-detail');
 
         // Internal APIs
         Route::get('/api/stocks/{code}/historical', [\App\Http\Controllers\Api\StockHistoricalController::class, 'show'])->name('api.stocks.historical');

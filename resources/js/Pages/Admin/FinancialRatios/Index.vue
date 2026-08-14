@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { Head, useForm, router } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
+import axios from 'axios';
 import { 
     Upload, 
     FileText, 
@@ -13,7 +14,13 @@ import {
     Filter, 
     RefreshCw,
     Database,
-    BarChart3
+    BarChart3,
+    Eye,
+    Zap,
+    Layers,
+    CheckCircle2,
+    XCircle,
+    X
 } from 'lucide-vue-next';
 import Swal from 'sweetalert2';
 
@@ -21,8 +28,35 @@ const props = defineProps({
     uploads: Object,
     stats: Object,
     filters: Object,
+    active_tab: {
+        type: String,
+        default: 'ratios',
+    },
+    sectors_data: {
+        type: Object,
+        default: () => ({ stats: {}, emitens: {}, sector_list: [] }),
+    },
 });
 
+const activeTab = ref(props.active_tab || 'ratios');
+
+const switchTab = (tabName) => {
+    activeTab.value = tabName;
+    router.get(route('admin.financial-ratios.index'), {
+        active_tab: tabName,
+        search: '',
+        status: 'all',
+        sector: 'all',
+        sync_status: 'all',
+    }, {
+        preserveState: true,
+        replace: true,
+    });
+};
+
+// -------------------------------
+// TAB 1: UPLOAD FILE RATIOS FORM
+// -------------------------------
 const uploadForm = useForm({
     files: [],
     upload_type: 'financial_ratios',
@@ -58,11 +92,17 @@ const submitUpload = () => {
 
 const search = ref(props.filters?.search || '');
 const statusFilter = ref(props.filters?.status || 'all');
+const sectorFilter = ref(props.filters?.sector || 'all');
+const syncStatusFilter = ref(props.filters?.sync_status || 'all');
+const singleTickerInput = ref('');
 
 const applyFilter = () => {
     router.get(route('admin.financial-ratios.index'), {
+        active_tab: activeTab.value,
         search: search.value,
         status: statusFilter.value,
+        sector: sectorFilter.value,
+        sync_status: syncStatusFilter.value,
     }, {
         preserveState: true,
         replace: true,
@@ -72,6 +112,8 @@ const applyFilter = () => {
 const resetFilter = () => {
     search.value = '';
     statusFilter.value = 'all';
+    sectorFilter.value = 'all';
+    syncStatusFilter.value = 'all';
     applyFilter();
 };
 
@@ -107,6 +149,116 @@ const deleteUpload = (id) => {
     });
 };
 
+// Trigger Single Ticker Sync
+const triggerSingleSync = (tickerToSync = null) => {
+    const targetTicker = (tickerToSync || singleTickerInput.value).toUpperCase().trim();
+    if (!targetTicker) {
+        Swal.fire({
+            title: 'Peringatan',
+            text: 'Kode ticker emiten wajib diisi!',
+            icon: 'warning',
+            background: '#121c19',
+            color: '#ffffff',
+        });
+        return;
+    }
+
+    Swal.fire({
+        title: `Sync API Emiten ${targetTicker}?`,
+        text: `Sistem akan menarik data laporan keuangan 5 tahun (FY + Quarterly) untuk ${targetTicker} dari Sectors API.`,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#10b981',
+        cancelButtonColor: '#374151',
+        confirmButtonText: 'Ya, Sync Sekarang!',
+        cancelButtonText: 'Batal',
+        background: '#121c19',
+        color: '#ffffff',
+    }).then((result) => {
+        if (result.isConfirmed) {
+            router.post(route('admin.financial-ratios.sectors-sync'), {
+                type: 'single',
+                ticker: targetTicker
+            }, {
+                preserveScroll: true,
+                onSuccess: () => {
+                    singleTickerInput.value = '';
+                }
+            });
+        }
+    });
+};
+
+// Trigger Batch Sync Missing Only (Token Saver)
+const triggerBatchSyncMissing = () => {
+    Swal.fire({
+        title: 'Batch Sync Hemat Token (Emiten Belum Di-sync)?',
+        text: 'Sistem akan secara otomatis HANYA memproses emiten yang BELUM PERNAH di-sync (0 data keuangan di DB) untuk menghemat kuota token API client.',
+        icon: 'info',
+        showCancelButton: true,
+        confirmButtonColor: '#10b981',
+        cancelButtonColor: '#374151',
+        confirmButtonText: 'Proses Sync Batch 50 Emiten',
+        cancelButtonText: 'Batal',
+        background: '#121c19',
+        color: '#ffffff',
+    }).then((result) => {
+        if (result.isConfirmed) {
+            router.post(route('admin.financial-ratios.sectors-sync'), {
+                type: 'batch_missing',
+                limit: 50
+            }, {
+                preserveScroll: true,
+            });
+        }
+    });
+};
+
+// Modal Detail Data Emiten
+const isDetailModalOpen = ref(false);
+const detailLoading = ref(false);
+const selectedDetailData = ref(null);
+const modalSubTab = ref('annual'); // 'annual', 'quarterly', 'logs'
+
+const openDetailModal = async (code) => {
+    isDetailModalOpen.value = true;
+    detailLoading.value = true;
+    selectedDetailData.value = null;
+    modalSubTab.value = 'annual';
+
+    try {
+        const response = await axios.get(route('admin.financial-ratios.sectors-detail', code));
+        selectedDetailData.value = response.data;
+    } catch (err) {
+        console.error('Error fetching emiten detail:', err);
+        Swal.fire({
+            title: 'Gagal Memuat Detail',
+            text: 'Terjadi kesalahan saat mengambil detail data emiten dari server.',
+            icon: 'error',
+            background: '#121c19',
+            color: '#ffffff',
+        });
+        isDetailModalOpen.value = false;
+    } finally {
+        detailLoading.value = false;
+    }
+};
+
+const closeDetailModal = () => {
+    isDetailModalOpen.value = false;
+    selectedDetailData.value = null;
+};
+
+// Helper Currency/Number Format
+const formatCurrency = (val) => {
+    if (val === null || val === undefined || isNaN(val)) return '-';
+    const num = Number(val);
+    if (Math.abs(num) >= 1e12) return (num / 1e12).toFixed(2) + ' T';
+    if (Math.abs(num) >= 1e9) return (num / 1e9).toFixed(2) + ' M';
+    if (Math.abs(num) >= 1e6) return (num / 1e6).toFixed(2) + ' Jt';
+    return num.toLocaleString('id-ID');
+};
+
 const getStatusBadgeClass = (status) => {
     switch(status) {
         case 'completed': return 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20';
@@ -139,216 +291,639 @@ const formatDate = (dateString) => {
         <div>
           <h1 class="text-2xl font-bold text-white flex items-center gap-2">
             <Database class="w-6 h-6 text-emerald-500" />
-            Financial Ratios CMS
+            Financial Ratios &amp; Sectors CMS
           </h1>
           <p class="text-slate-400 text-sm mt-1">
-            Unggah dan kelola data rasio keuangan historis emiten (Financial Data and Ratio) &amp; baseline rata-rata rasio industri.
+            Unggah file Excel rasio keuangan &amp; sinkronisasi data keuangan emiten (5-Year Financials) dari Sectors API.
           </p>
         </div>
       </div>
 
-      <!-- Stats Grid -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div class="bg-[#121614] border border-slate-800 rounded-xl p-5 flex items-center gap-4 shadow-sm">
-          <div class="w-12 h-12 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-500">
-            <FileText class="w-6 h-6" />
-          </div>
-          <div>
-            <div class="text-xs font-medium text-slate-400 uppercase tracking-wider">Total Files Uploaded</div>
-            <div class="text-2xl font-bold text-white mt-1">{{ props.stats?.total_uploads ?? 0 }}</div>
-          </div>
-        </div>
+      <!-- Tab Navigation -->
+      <div class="flex border-b border-slate-800 gap-2">
+        <button
+          @click="switchTab('ratios')"
+          :class="[
+            'flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition-all cursor-pointer',
+            activeTab === 'ratios'
+              ? 'border-emerald-500 text-emerald-400 bg-emerald-500/5 rounded-t-lg'
+              : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
+          ]"
+        >
+          <Upload class="w-4 h-4" />
+          Upload Excel Rasio Keuangan
+          <span class="ml-1 px-2 py-0.5 text-xs rounded-full bg-slate-800 text-slate-300 font-mono">
+            {{ uploads?.total || 0 }}
+          </span>
+        </button>
 
-        <div class="bg-[#121614] border border-slate-800 rounded-xl p-5 flex items-center gap-4 shadow-sm">
-          <div class="w-12 h-12 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400">
-            <BarChart3 class="w-6 h-6" />
-          </div>
-          <div>
-            <div class="text-xs font-medium text-slate-400 uppercase tracking-wider">Total Records Processed</div>
-            <div class="text-2xl font-bold text-white mt-1">{{ props.stats?.total_records ?? 0 }}</div>
-          </div>
-        </div>
-
-        <div class="bg-[#121614] border border-slate-800 rounded-xl p-5 flex items-center gap-4 shadow-sm">
-          <div class="w-12 h-12 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
-            <CheckCircle class="w-6 h-6" />
-          </div>
-          <div>
-            <div class="text-xs font-medium text-slate-400 uppercase tracking-wider">Total Emiten Ter-update</div>
-            <div class="text-2xl font-bold text-white mt-1">{{ props.stats?.total_emitens ?? 0 }}</div>
-          </div>
-        </div>
+        <button
+          @click="switchTab('sectors')"
+          :class="[
+            'flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition-all cursor-pointer',
+            activeTab === 'sectors'
+              ? 'border-emerald-500 text-emerald-400 bg-emerald-500/5 rounded-t-lg'
+              : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
+          ]"
+        >
+          <Database class="w-4 h-4" />
+          Data Emiten Sectors API
+          <span class="ml-1 px-2 py-0.5 text-xs rounded-full bg-emerald-500/20 text-emerald-400 font-mono">
+            {{ sectors_data?.stats?.synced_stocks || 0 }} / {{ sectors_data?.stats?.total_stocks || 0 }} Ter-sync
+          </span>
+        </button>
       </div>
 
-      <!-- Upload Form Card (UI/UX Matching /admin/eod-uploads) -->
-      <div class="bg-[#121614] border border-slate-800 rounded-xl p-6 shadow-sm">
-        <div v-if="uploadError" class="mb-4 bg-red-500/10 border border-red-500/20 text-red-500 px-4 py-3 rounded-lg text-sm flex items-center gap-2">
-          <AlertCircle class="w-5 h-5 shrink-0" />
-          {{ uploadError }}
+      <!-- =================================================== -->
+      <!-- TAB 1: UPLOAD FILE EXCEL RASIO                     -->
+      <!-- =================================================== -->
+      <template v-if="activeTab === 'ratios'">
+        <!-- Stats Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="bg-[#121614] border border-slate-800 rounded-xl p-5 shadow-sm flex items-center gap-4">
+            <div class="p-3 bg-emerald-500/10 rounded-lg text-emerald-500">
+              <FileText class="w-6 h-6" />
+            </div>
+            <div>
+              <p class="text-xs text-slate-400 font-medium">Total File Upload</p>
+              <h3 class="text-xl font-bold text-white mt-0.5 font-mono">{{ stats.total_uploads }}</h3>
+            </div>
+          </div>
+
+          <div class="bg-[#121614] border border-slate-800 rounded-xl p-5 shadow-sm flex items-center gap-4">
+            <div class="p-3 bg-blue-500/10 rounded-lg text-blue-500">
+              <BarChart3 class="w-6 h-6" />
+            </div>
+            <div>
+              <p class="text-xs text-slate-400 font-medium font-sans">Total Record Ter-import</p>
+              <h3 class="text-xl font-bold text-white mt-0.5 font-mono">{{ stats.total_records.toLocaleString('id-ID') }}</h3>
+            </div>
+          </div>
+
+          <div class="bg-[#121614] border border-slate-800 rounded-xl p-5 shadow-sm flex items-center gap-4">
+            <div class="p-3 bg-amber-500/10 rounded-lg text-amber-500">
+              <Database class="w-6 h-6" />
+            </div>
+            <div>
+              <p class="text-xs text-slate-400 font-medium">Total Emiten Terdaftar</p>
+              <h3 class="text-xl font-bold text-white mt-0.5 font-mono">{{ stats.total_emitens }} Emiten</h3>
+            </div>
+          </div>
         </div>
 
-        <form @submit.prevent="submitUpload" class="flex flex-col md:flex-row gap-4 items-end">
-          <div class="w-full md:w-1/3">
-            <label class="block text-sm font-medium text-slate-300 mb-2">Tipe Data Excel</label>
-            <select 
-              v-model="uploadForm.upload_type" 
-              class="w-full bg-[#0a0d0b] border border-slate-800 rounded-lg px-4 py-2 text-slate-200 focus:outline-none focus:border-emerald-500/50"
-            >
-              <option value="financial_ratios">Financial Data &amp; Ratios (Financial Data and Ratio.xlsx)</option>
-              <option value="industry_ratios">Summary Financial Ratio by Industry (Summary Financial Ratio by Industry.xlsx)</option>
-            </select>
-          </div>
+        <!-- Upload Form Card -->
+        <div class="bg-[#121614] border border-slate-800 rounded-xl p-6 shadow-sm">
+          <h2 class="text-lg font-bold text-white mb-1 flex items-center gap-2">
+            <Upload class="w-5 h-5 text-emerald-500" />
+            Unggah File Excel Rasio Keuangan
+          </h2>
+          <p class="text-slate-400 text-xs mb-4">
+            Pilih file format <code>.xlsx</code> atau <code>.xls</code> (Financial Ratios / Industry Baseline).
+          </p>
 
-          <div class="w-full md:flex-1">
-            <label class="block text-sm font-medium text-slate-300 mb-2">Unggah File Excel (.xlsx, .csv)</label>
-            <input 
-              id="file-upload" 
-              type="file" 
-              multiple 
-              accept=".xlsx,.xls,.csv"
-              @change="handleFileChange"
-              required
-              class="w-full bg-[#0a0d0b] border border-slate-800 rounded-lg px-4 py-2 text-slate-200 focus:outline-none focus:border-emerald-500/50 file:mr-4 file:py-1 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-emerald-500/10 file:text-emerald-500 hover:file:bg-emerald-500/20 cursor-pointer"
-            />
-          </div>
+          <form @submit.prevent="submitUpload" class="space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Tipe Data Upload</label>
+                <select
+                  v-model="uploadForm.upload_type"
+                  class="w-full bg-[#18221f] border border-slate-700 text-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500"
+                >
+                  <option value="financial_ratios">Financial Ratios Emiten (Per-Ticker)</option>
+                  <option value="industry_ratios">Industry Baseline Ratios (Rata-rata Sektor)</option>
+                </select>
+              </div>
 
-          <div class="w-full md:w-auto">
-            <button 
-              type="submit" 
-              :disabled="uploadForm.processing || uploadForm.files.length === 0"
-              class="w-full md:w-auto bg-emerald-600 hover:bg-emerald-500 text-white px-6 py-2.5 rounded-lg font-medium transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
-            >
-              <Upload class="w-4 h-4" />
-              {{ uploadForm.processing ? 'Uploading...' : `Upload ${uploadForm.files.length > 0 ? uploadForm.files.length + ' File(s)' : 'Data'}` }}
-            </button>
-          </div>
-        </form>
-      </div>
-
-      <!-- History Table with Filter Bar (UI/UX Matching /admin/eod-uploads) -->
-      <div class="bg-[#121614] border border-slate-800 rounded-xl overflow-hidden shadow-sm">
-        <div class="p-6 border-b border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <h2 class="text-lg font-semibold text-white">Riwayat Upload</h2>
-
-          <!-- Search & Filter Controls -->
-          <div class="flex flex-col sm:flex-row items-center gap-3">
-            <div class="relative w-full sm:w-64">
-              <Search class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-              <input 
-                v-model="search" 
-                type="text" 
-                placeholder="Cari nama file / status..." 
-                @keyup.enter="applyFilter"
-                class="w-full bg-[#0a0d0b] border border-slate-800 rounded-lg pl-9 pr-4 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500/50"
-              />
+              <div class="md:col-span-2">
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Pilih File Excel (.xlsx / .xls)</label>
+                <input
+                  id="file-upload"
+                  type="file"
+                  multiple
+                  accept=".xlsx,.xls,.csv"
+                  @change="handleFileChange"
+                  class="w-full bg-[#18221f] border border-slate-700 text-slate-300 rounded-lg px-3 py-1.5 text-sm file:mr-4 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-emerald-600 file:text-white hover:file:bg-emerald-500 cursor-pointer"
+                />
+              </div>
             </div>
 
-            <select 
-              v-model="statusFilter" 
-              @change="applyFilter"
-              class="w-full sm:w-auto bg-[#0a0d0b] border border-slate-800 rounded-lg px-4 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500/50"
-            >
-              <option value="all">Semua Status</option>
-              <option value="completed">Completed</option>
-              <option value="processing">Processing</option>
-              <option value="failed">Failed</option>
-            </select>
+            <div v-if="uploadError" class="p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-red-400 text-xs flex items-center gap-2">
+              <AlertCircle class="w-4 h-4 shrink-0" />
+              <span>{{ uploadError }}</span>
+            </div>
 
-            <button 
-              @click="applyFilter" 
-              class="w-full sm:w-auto bg-slate-800 hover:bg-slate-700 text-slate-200 px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2"
+            <div class="flex justify-end">
+              <button
+                type="submit"
+                :disabled="uploadForm.processing"
+                class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-sm rounded-lg transition-all shadow-sm flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                <Upload v-if="!uploadForm.processing" class="w-4 h-4" />
+                <RefreshCw v-else class="w-4 h-4 animate-spin" />
+                <span>{{ uploadForm.processing ? 'Memproses File...' : 'Mulai Upload & Process' }}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- History Table -->
+        <div class="bg-[#121614] border border-slate-800 rounded-xl overflow-hidden shadow-sm">
+          <div class="p-4 border-b border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+              <Clock class="w-4 h-4 text-slate-400" />
+              Riwayat Upload File
+            </h3>
+
+            <div class="flex items-center gap-2">
+              <div class="relative">
+                <Search class="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                <input
+                  v-model="search"
+                  @keyup.enter="applyFilter"
+                  type="text"
+                  placeholder="Cari nama file..."
+                  class="bg-[#18221f] border border-slate-700 text-slate-200 text-xs rounded-lg pl-9 pr-3 py-2 w-48 focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <select
+                v-model="statusFilter"
+                @change="applyFilter"
+                class="bg-[#18221f] border border-slate-700 text-slate-200 text-xs rounded-lg px-3 py-2 focus:outline-none focus:border-emerald-500"
+              >
+                <option value="all">Semua Status</option>
+                <option value="completed">Completed</option>
+                <option value="processing">Processing</option>
+                <option value="failed">Failed</option>
+              </select>
+
+              <button
+                @click="resetFilter"
+                class="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs transition-colors cursor-pointer"
+                title="Reset Filter"
+              >
+                <RefreshCw class="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs text-slate-300">
+              <thead class="bg-[#18221f] text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-800">
+                <tr>
+                  <th class="px-4 py-3">Nama File</th>
+                  <th class="px-4 py-3">Tipe Upload</th>
+                  <th class="px-4 py-3 text-center">Records</th>
+                  <th class="px-4 py-3 text-center">Status</th>
+                  <th class="px-4 py-3">Log / Pesan</th>
+                  <th class="px-4 py-3">Waktu Upload</th>
+                  <th class="px-4 py-3 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/60">
+                <tr v-if="uploads.data.length === 0">
+                  <td colspan="7" class="px-4 py-8 text-center text-slate-500">
+                    Belum ada riwayat upload file rasio keuangan.
+                  </td>
+                </tr>
+                <tr v-for="item in uploads.data" :key="item.id" class="hover:bg-slate-800/20 transition-colors">
+                  <td class="px-4 py-3 font-medium text-white flex items-center gap-2">
+                    <FileText class="w-4 h-4 text-emerald-500 shrink-0" />
+                    <span class="truncate max-w-xs" :title="item.filename">{{ item.filename }}</span>
+                  </td>
+                  <td class="px-4 py-3 text-slate-400 capitalize">
+                    {{ item.upload_type === 'industry_ratios' ? 'Industry Baseline' : 'Financial Ratios' }}
+                  </td>
+                  <td class="px-4 py-3 text-center font-mono font-medium text-emerald-400">
+                    {{ item.total_records?.toLocaleString('id-ID') || 0 }}
+                  </td>
+                  <td class="px-4 py-3 text-center">
+                    <span :class="['px-2 py-0.5 text-xxs font-semibold rounded-full border capitalize', getStatusBadgeClass(item.status)]">
+                      {{ item.status }}
+                    </span>
+                  </td>
+                  <td class="px-4 py-3 text-slate-400 max-w-xs truncate" :title="item.log_message">
+                    {{ item.log_message || '-' }}
+                  </td>
+                  <td class="px-4 py-3 text-slate-400 whitespace-nowrap">
+                    {{ formatDate(item.created_at) }}
+                  </td>
+                  <td class="px-4 py-3 text-right">
+                    <button
+                      @click="deleteUpload(item.id)"
+                      class="p-1.5 text-slate-400 hover:text-red-400 hover:bg-red-500/10 rounded transition-colors cursor-pointer"
+                      title="Hapus Riwayat"
+                    >
+                      <Trash2 class="w-4 h-4" />
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </template>
+
+      <!-- =================================================== -->
+      <!-- TAB 2: DATA EMITEN SECTORS API                     -->
+      <!-- =================================================== -->
+      <template v-else-if="activeTab === 'sectors'">
+        <!-- Stats Grid Sectors -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div class="bg-[#121614] border border-slate-800 rounded-xl p-5 shadow-sm flex items-center gap-4">
+            <div class="p-3 bg-blue-500/10 rounded-lg text-blue-500">
+              <Database class="w-6 h-6" />
+            </div>
+            <div>
+              <p class="text-xs text-slate-400 font-medium">Total Master Emiten</p>
+              <h3 class="text-xl font-bold text-white mt-0.5 font-mono">{{ sectors_data?.stats?.total_stocks || 0 }}</h3>
+            </div>
+          </div>
+
+          <div class="bg-[#121614] border border-slate-800 rounded-xl p-5 shadow-sm flex items-center gap-4">
+            <div class="p-3 bg-emerald-500/10 rounded-lg text-emerald-500">
+              <CheckCircle2 class="w-6 h-6" />
+            </div>
+            <div>
+              <p class="text-xs text-slate-400 font-medium">Data Keuangan Ter-sync</p>
+              <h3 class="text-xl font-bold text-emerald-400 mt-0.5 font-mono">{{ sectors_data?.stats?.synced_stocks || 0 }}</h3>
+            </div>
+          </div>
+
+          <div class="bg-[#121614] border border-slate-800 rounded-xl p-5 shadow-sm flex items-center gap-4">
+            <div class="p-3 bg-amber-500/10 rounded-lg text-amber-500">
+              <XCircle class="w-6 h-6" />
+            </div>
+            <div>
+              <p class="text-xs text-slate-400 font-medium">Emiten Belum Di-sync</p>
+              <h3 class="text-xl font-bold text-amber-400 mt-0.5 font-mono">{{ sectors_data?.stats?.unsynced_stocks || 0 }}</h3>
+            </div>
+          </div>
+
+          <div class="bg-[#121614] border border-slate-800 rounded-xl p-5 shadow-sm flex items-center gap-4">
+            <div class="p-3 bg-purple-500/10 rounded-lg text-purple-500">
+              <Zap class="w-6 h-6" />
+            </div>
+            <div>
+              <p class="text-xs text-slate-400 font-medium">Akumulasi Credit Token</p>
+              <h3 class="text-xl font-bold text-purple-400 mt-0.5 font-mono">{{ sectors_data?.stats?.total_credits?.toLocaleString('id-ID') || 0 }}</h3>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sync Control Panel -->
+        <div class="bg-[#121614] border border-slate-800 rounded-xl p-6 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
+          <div class="space-y-1">
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+              <Zap class="w-4 h-4 text-emerald-500" />
+              Penarikan Data Keuangan dari Sectors API
+            </h3>
+            <p class="text-xs text-slate-400">
+              Tarik laporan keuangan (Annual 5 Tahun + Quarterly 20 Kuartal) per-emiten secara otomatis.
+            </p>
+          </div>
+
+          <div class="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
+            <!-- Single Sync Input -->
+            <div class="flex items-center gap-2 w-full sm:w-auto">
+              <input
+                v-model="singleTickerInput"
+                @keyup.enter="triggerSingleSync()"
+                type="text"
+                placeholder="KODE TICKER (MISAL: BBCA)"
+                class="bg-[#18221f] border border-slate-700 text-slate-200 text-xs uppercase font-mono rounded-lg px-3 py-2 w-full sm:w-48 focus:outline-none focus:border-emerald-500"
+              />
+              <button
+                @click="triggerSingleSync()"
+                class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-xs rounded-lg transition-colors shadow-sm whitespace-nowrap cursor-pointer"
+              >
+                Sync Single
+              </button>
+            </div>
+
+            <div class="h-6 w-px bg-slate-800 hidden sm:block"></div>
+
+            <!-- Batch Sync Button -->
+            <button
+              @click="triggerBatchSyncMissing()"
+              class="w-full sm:w-auto px-4 py-2 bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-emerald-500/30 font-medium text-xs rounded-lg transition-colors flex items-center justify-center gap-2 cursor-pointer"
             >
-              <Filter class="w-4 h-4" />
-              Filter
+              <Zap class="w-3.5 h-3.5" />
+              Batch Sync (50 Missing Emiten)
             </button>
           </div>
         </div>
 
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-sm text-slate-300">
-            <thead class="bg-[#0a0d0b] border-b border-slate-800 text-slate-400 text-xs font-semibold uppercase tracking-wider">
-              <tr>
-                <th class="px-6 py-4">Nama File</th>
-                <th class="px-6 py-4">Tipe Data</th>
-                <th class="px-6 py-4">Status</th>
-                <th class="px-6 py-4">Rows Processed</th>
-                <th class="px-6 py-4">Uploader</th>
-                <th class="px-6 py-4">Uploaded At</th>
-                <th class="px-6 py-4 text-right">Aksi</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-800/60">
-              <tr v-if="!props.uploads?.data || props.uploads.data.length === 0">
-                <td colspan="7" class="px-6 py-8 text-center text-slate-500 text-sm">
-                  Belum ada data riwayat upload financial ratios.
-                </td>
-              </tr>
+        <!-- Table Data Emiten Sectors -->
+        <div class="bg-[#121614] border border-slate-800 rounded-xl overflow-hidden shadow-sm">
+          <!-- Filter Bar -->
+          <div class="p-4 border-b border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+              <Layers class="w-4 h-4 text-emerald-500" />
+              Daftar Emiten &amp; Status Laporan Keuangan
+            </h3>
 
-              <tr v-for="upload in props.uploads?.data" :key="upload.id" class="hover:bg-slate-800/30 transition-colors">
-                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-200 flex items-center gap-2">
-                  <FileText class="w-4 h-4 text-slate-400 shrink-0" />
-                  <div>
-                    <span>{{ upload.filename }}</span>
-                    <div v-if="upload.log_message" class="text-xs text-slate-500 font-normal mt-0.5 truncate max-w-xs">
-                      {{ upload.log_message }}
+            <div class="flex items-center gap-2 flex-wrap">
+              <div class="relative">
+                <Search class="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                <input
+                  v-model="search"
+                  @keyup.enter="applyFilter"
+                  type="text"
+                  placeholder="Cari kode / nama emiten..."
+                  class="bg-[#18221f] border border-slate-700 text-slate-200 text-xs rounded-lg pl-9 pr-3 py-2 w-48 focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <!-- Filter Sector -->
+              <select
+                v-model="sectorFilter"
+                @change="applyFilter"
+                class="bg-[#18221f] border border-slate-700 text-slate-200 text-xs rounded-lg px-3 py-2 focus:outline-none focus:border-emerald-500"
+              >
+                <option value="all">Semua Sektor</option>
+                <option v-for="sec in sectors_data?.sector_list" :key="sec" :value="sec">{{ sec }}</option>
+              </select>
+
+              <!-- Filter Sync Status -->
+              <select
+                v-model="syncStatusFilter"
+                @change="applyFilter"
+                class="bg-[#18221f] border border-slate-700 text-slate-200 text-xs rounded-lg px-3 py-2 focus:outline-none focus:border-emerald-500"
+              >
+                <option value="all">Semua Status Sync</option>
+                <option value="synced">Sudah Ter-sync (Ada Data)</option>
+                <option value="unsynced">Belum Ter-sync (0 Data)</option>
+              </select>
+
+              <button
+                @click="resetFilter"
+                class="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs transition-colors cursor-pointer"
+                title="Reset Filter"
+              >
+                <RefreshCw class="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <!-- Table -->
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs text-slate-300">
+              <thead class="bg-[#18221f] text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-800">
+                <tr>
+                  <th class="px-4 py-3">Emiten</th>
+                  <th class="px-4 py-3">Sektor &amp; Sub-Industri</th>
+                  <th class="px-4 py-3 text-center">Status Sync</th>
+                  <th class="px-4 py-3 text-right">EPS &amp; BVPS</th>
+                  <th class="px-4 py-3">Sync Terakhir</th>
+                  <th class="px-4 py-3 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/60">
+                <tr v-if="!sectors_data?.emitens?.data || sectors_data.emitens.data.length === 0">
+                  <td colspan="6" class="px-4 py-8 text-center text-slate-500">
+                    Tidak ada data emiten yang cocok dengan filter.
+                  </td>
+                </tr>
+                <tr v-for="item in sectors_data?.emitens?.data" :key="item.code" class="hover:bg-slate-800/20 transition-colors">
+                  <td class="px-4 py-3 font-medium text-white">
+                    <div class="flex items-center gap-2.5">
+                      <div class="w-7 h-7 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-xxs font-bold text-emerald-400 overflow-hidden shrink-0">
+                        <img v-if="item.logo_url" :src="item.logo_url" :alt="item.code" class="w-full h-full object-cover" />
+                        <span v-else>{{ item.code?.substring(0, 2) }}</span>
+                      </div>
+                      <div>
+                        <div class="font-bold text-white font-mono flex items-center gap-1.5">
+                          {{ item.code }}
+                        </div>
+                        <div class="text-xxs text-slate-400 truncate max-w-[200px]">{{ item.name || '-' }}</div>
+                      </div>
                     </div>
-                  </div>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm">
-                  <span 
-                    class="px-2.5 py-1 rounded-full text-xs font-medium border"
-                    :class="upload.upload_type === 'industry_ratios' ? 'bg-purple-500/10 text-purple-400 border-purple-500/20' : 'bg-blue-500/10 text-blue-400 border-blue-500/20'"
-                  >
-                    {{ upload.upload_type === 'industry_ratios' ? 'Industry Baselines' : 'Stock Ratios' }}
-                  </span>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm">
-                  <span 
-                    class="px-2.5 py-1 rounded-full text-xs font-medium border flex items-center gap-1.5 w-fit"
-                    :class="getStatusBadgeClass(upload.status)"
-                  >
-                    <CheckCircle v-if="upload.status === 'completed'" class="w-3.5 h-3.5" />
-                    <Clock v-else-if="upload.status === 'processing'" class="w-3.5 h-3.5 animate-spin" />
-                    <AlertCircle v-else class="w-3.5 h-3.5" />
-                    {{ upload.status }}
-                  </span>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-300 font-mono">
-                  {{ upload.total_records }}
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-400">
-                  {{ upload.user?.name ?? 'Admin' }}
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-400">
-                  {{ formatDate(upload.created_at) }}
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-right">
-                  <button 
-                    @click="deleteUpload(upload.id)" 
-                    class="p-1.5 text-slate-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
-                    title="Hapus"
-                  >
-                    <Trash2 class="w-4 h-4" />
-                  </button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+                  </td>
 
-        <!-- Pagination -->
-        <div v-if="props.uploads?.links && props.uploads.links.length > 3" class="p-4 border-t border-slate-800 flex justify-end">
-          <div class="flex items-center gap-1">
-            <template v-for="(link, key) in props.uploads.links" :key="key">
-              <button 
-                v-if="link.url" 
-                @click="router.get(link.url)" 
-                v-html="link.label"
-                class="px-3 py-1 rounded text-xs transition-colors"
-                :class="link.active ? 'bg-emerald-600 text-white font-semibold' : 'bg-[#0a0d0b] text-slate-400 hover:bg-slate-800 hover:text-slate-200'"
-              ></button>
-              <span v-else v-html="link.label" class="px-3 py-1 text-xs text-slate-600"></span>
+                  <td class="px-4 py-3 text-slate-300">
+                    <div>{{ item.sector || 'General' }}</div>
+                    <div class="text-xxs text-slate-500">{{ item.sub_industry || '-' }}</div>
+                  </td>
+
+                  <td class="px-4 py-3 text-center">
+                    <div class="flex items-center justify-center gap-1.5">
+                      <span v-if="item.annual_count > 0 || item.quarterly_count > 0" class="inline-flex items-center gap-1 px-2 py-0.5 text-xxs font-semibold rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                        <CheckCircle2 class="w-3 h-3" />
+                        Ter-sync
+                      </span>
+                      <span v-else class="inline-flex items-center gap-1 px-2 py-0.5 text-xxs font-semibold rounded-full bg-slate-800 text-slate-400 border border-slate-700">
+                        Belum sync
+                      </span>
+                    </div>
+                    <div class="text-xxs text-slate-500 mt-1 font-mono">
+                      {{ item.annual_count || 0 }} Annual / {{ item.quarterly_count || 0 }} Quarterly
+                    </div>
+                  </td>
+
+                  <td class="px-4 py-3 text-right font-mono">
+                    <div class="text-emerald-400 font-medium">EPS: {{ item.eps !== null ? Number(item.eps).toFixed(2) : '-' }}</div>
+                    <div class="text-slate-400 text-xxs">BVPS: {{ item.book_value !== null ? Number(item.book_value).toFixed(2) : '-' }}</div>
+                  </td>
+
+                  <td class="px-4 py-3 text-slate-400 text-xxs whitespace-nowrap">
+                    {{ formatDate(item.last_synced_at || item.updated_at) }}
+                  </td>
+
+                  <td class="px-4 py-3 text-right">
+                    <div class="flex items-center justify-end gap-1.5">
+                      <button
+                        @click="triggerSingleSync(item.code)"
+                        class="p-1.5 text-emerald-400 hover:bg-emerald-500/10 rounded transition-colors cursor-pointer"
+                        title="Sync Emiten Ini"
+                      >
+                        <Zap class="w-4 h-4" />
+                      </button>
+
+                      <button
+                        @click="openDetailModal(item.code)"
+                        class="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded transition-colors cursor-pointer"
+                        title="Lihat Detail Laporan Keuangan"
+                      >
+                        <Eye class="w-4 h-4" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </template>
+
+      <!-- =================================================== -->
+      <!-- MODAL DETAIL DATA EMITEN SECTORS                   -->
+      <!-- =================================================== -->
+      <div v-if="isDetailModalOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs">
+        <div class="bg-[#121614] border border-slate-800 rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+          <!-- Modal Header -->
+          <div class="p-5 border-b border-slate-800 flex items-center justify-between bg-[#18221f]">
+            <div class="flex items-center gap-3" v-if="selectedDetailData?.stock">
+              <div class="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-sm font-bold text-emerald-400 overflow-hidden shrink-0">
+                <img v-if="selectedDetailData.stock.logo_url" :src="selectedDetailData.stock.logo_url" :alt="selectedDetailData.stock.code" class="w-full h-full object-cover" />
+                <span v-else>{{ selectedDetailData.stock.code?.substring(0, 2) }}</span>
+              </div>
+              <div>
+                <h3 class="text-base font-bold text-white font-mono flex items-center gap-2">
+                  {{ selectedDetailData.stock.code }}
+                  <span class="text-xs font-normal text-slate-400 font-sans">- {{ selectedDetailData.stock.name }}</span>
+                </h3>
+                <p class="text-xs text-slate-400 mt-0.5">
+                  Sektor: <span class="text-emerald-400">{{ selectedDetailData.stock.sector }}</span> | Sub-Industri: {{ selectedDetailData.stock.sub_industry }}
+                </p>
+              </div>
+            </div>
+            <div v-else class="text-white font-bold">Memuat Detail Emiten...</div>
+
+            <button @click="closeDetailModal" class="p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer">
+              <X class="w-5 h-5" />
+            </button>
+          </div>
+
+          <!-- Modal Nav Sub-Tabs -->
+          <div class="flex border-b border-slate-800 px-5 bg-[#141b18]">
+            <button
+              @click="modalSubTab = 'annual'"
+              :class="['px-4 py-2.5 text-xs font-semibold border-b-2 transition-all cursor-pointer', modalSubTab === 'annual' ? 'border-emerald-500 text-emerald-400' : 'border-transparent text-slate-400 hover:text-slate-200']"
+            >
+              Laporan Keuangan Annual (FY 5 Tahun) ({{ selectedDetailData?.annual_financials?.length || 0 }})
+            </button>
+            <button
+              @click="modalSubTab = 'quarterly'"
+              :class="['px-4 py-2.5 text-xs font-semibold border-b-2 transition-all cursor-pointer', modalSubTab === 'quarterly' ? 'border-emerald-500 text-emerald-400' : 'border-transparent text-slate-400 hover:text-slate-200']"
+            >
+              Laporan Keuangan Kuartalan ({{ selectedDetailData?.quarterly_financials?.length || 0 }})
+            </button>
+            <button
+              @click="modalSubTab = 'logs'"
+              :class="['px-4 py-2.5 text-xs font-semibold border-b-2 transition-all cursor-pointer', modalSubTab === 'logs' ? 'border-emerald-500 text-emerald-400' : 'border-transparent text-slate-400 hover:text-slate-200']"
+            >
+              Log Penarikan API Sectors ({{ selectedDetailData?.logs?.length || 0 }})
+            </button>
+          </div>
+
+          <!-- Modal Body Content -->
+          <div class="p-5 overflow-y-auto flex-1 space-y-4">
+            <div v-if="detailLoading" class="p-12 text-center text-slate-400">
+              <RefreshCw class="w-8 h-8 animate-spin mx-auto text-emerald-500 mb-2" />
+              Memuat data laporan keuangan dari database...
+            </div>
+
+            <template v-else-if="selectedDetailData">
+              <!-- Sub Tab: Annual -->
+              <div v-if="modalSubTab === 'annual'">
+                <div class="overflow-x-auto border border-slate-800 rounded-xl">
+                  <table class="w-full text-left text-xs text-slate-300">
+                    <thead class="bg-[#18221f] text-slate-400 uppercase font-semibold">
+                      <tr>
+                        <th class="px-4 py-2.5">Tahun</th>
+                        <th class="px-4 py-2.5 text-right">Revenue</th>
+                        <th class="px-4 py-2.5 text-right">Operating PnL</th>
+                        <th class="px-4 py-2.5 text-right">Net Profit</th>
+                        <th class="px-4 py-2.5 text-right">EPS</th>
+                        <th class="px-4 py-2.5 text-right">Total Assets</th>
+                        <th class="px-4 py-2.5 text-right">Total Equity</th>
+                        <th class="px-4 py-2.5 text-right">Free Cash Flow</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-800 font-mono">
+                      <tr v-if="!selectedDetailData.annual_financials || selectedDetailData.annual_financials.length === 0">
+                        <td colspan="8" class="px-4 py-6 text-center text-slate-500 font-sans">Belum ada data laporan keuangan annual untuk emiten ini.</td>
+                      </tr>
+                      <tr v-for="row in selectedDetailData.annual_financials" :key="row.id" class="hover:bg-slate-800/30">
+                        <td class="px-4 py-2.5 font-bold text-emerald-400">{{ row.year }} (FY)</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.revenue) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.operating_profit) }}</td>
+                        <td class="px-4 py-2.5 text-right font-bold text-emerald-400">{{ formatCurrency(row.net_profit) }}</td>
+                        <td class="px-4 py-2.5 text-right font-bold text-white">{{ row.eps ? Number(row.eps).toFixed(2) : '-' }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.total_assets) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.total_equity) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.free_cash_flow) }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- Sub Tab: Quarterly -->
+              <div v-else-if="modalSubTab === 'quarterly'">
+                <div class="overflow-x-auto border border-slate-800 rounded-xl">
+                  <table class="w-full text-left text-xs text-slate-300">
+                    <thead class="bg-[#18221f] text-slate-400 uppercase font-semibold">
+                      <tr>
+                        <th class="px-4 py-2.5">Kuartal</th>
+                        <th class="px-4 py-2.5 text-right">Revenue</th>
+                        <th class="px-4 py-2.5 text-right">Operating PnL</th>
+                        <th class="px-4 py-2.5 text-right">Net Profit</th>
+                        <th class="px-4 py-2.5 text-right">Total Assets</th>
+                        <th class="px-4 py-2.5 text-right">Total Equity</th>
+                        <th class="px-4 py-2.5 text-right">Operating Cashflow</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-800 font-mono">
+                      <tr v-if="!selectedDetailData.quarterly_financials || selectedDetailData.quarterly_financials.length === 0">
+                        <td colspan="7" class="px-4 py-6 text-center text-slate-500 font-sans">Belum ada data laporan keuangan kuartalan untuk emiten ini.</td>
+                      </tr>
+                      <tr v-for="row in selectedDetailData.quarterly_financials" :key="row.id" class="hover:bg-slate-800/30">
+                        <td class="px-4 py-2.5 font-bold text-emerald-400">{{ row.year }} {{ row.period || row.quarter }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.revenue) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.operating_profit) }}</td>
+                        <td class="px-4 py-2.5 text-right font-bold text-emerald-400">{{ formatCurrency(row.net_profit) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.total_assets) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.total_equity) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.operating_cash_flow) }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- Sub Tab: Logs -->
+              <div v-else-if="modalSubTab === 'logs'">
+                <div class="overflow-x-auto border border-slate-800 rounded-xl">
+                  <table class="w-full text-left text-xs text-slate-300">
+                    <thead class="bg-[#18221f] text-slate-400 uppercase font-semibold">
+                      <tr>
+                        <th class="px-4 py-2.5">Endpoint API</th>
+                        <th class="px-4 py-2.5 text-center">Status</th>
+                        <th class="px-4 py-2.5 text-center">Credits Used</th>
+                        <th class="px-4 py-2.5">Waktu Exec</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-800 font-mono">
+                      <tr v-if="!selectedDetailData.logs || selectedDetailData.logs.length === 0">
+                        <td colspan="4" class="px-4 py-6 text-center text-slate-500 font-sans">Belum ada log penarikan API Sectors untuk emiten ini.</td>
+                      </tr>
+                      <tr v-for="log in selectedDetailData.logs" :key="log.id" class="hover:bg-slate-800/30">
+                        <td class="px-4 py-2.5 text-slate-200">{{ log.endpoint }}</td>
+                        <td class="px-4 py-2.5 text-center">
+                          <span :class="['px-2 py-0.5 rounded-full text-xxs font-semibold', log.status === 'success' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400']">
+                            {{ log.status }}
+                          </span>
+                        </td>
+                        <td class="px-4 py-2.5 text-center font-bold text-purple-400">{{ log.credits_used }}</td>
+                        <td class="px-4 py-2.5 text-slate-400 font-sans text-xxs">{{ formatDate(log.created_at) }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </template>
+          </div>
+
+          <!-- Modal Footer -->
+          <div class="p-4 border-t border-slate-800 bg-[#18221f] flex items-center justify-between">
+            <div class="text-xs text-slate-400">
+              Ticker Symbol: <span class="font-mono text-emerald-400 font-bold">{{ selectedDetailData?.stock?.code || '-' }}</span>
+            </div>
+            <button @click="closeDetailModal" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white font-medium text-xs rounded-lg transition-colors cursor-pointer">
+              Tutup Modal
+            </button>
           </div>
         </div>
       </div>
