@@ -1265,8 +1265,11 @@ function buildDummyRiskData(code) {
 function renderRisk(){
   const host=document.getElementById('riskBody'), warn=document.getElementById('riskWarn');
   if(!active){ if(warn)warn.innerHTML='<div class="empty">Pilih emiten dulu.</div>'; return; }
-  if(typeof RISKDATA !== 'undefined' && !RISKDATA[active]){
-    RISKDATA[active] = buildDummyRiskData(active);
+  const rd = (typeof RISKDATA !== 'undefined' && RISKDATA) ? RISKDATA[active] : null;
+  if(!rd){
+    if(host) host.style.display='none';
+    if(warn) warn.innerHTML='<div class="nodata">Data risiko & teknikal real untuk <b>'+active+'</b> belum tersedia di database.</div>';
+    return;
   }
   if(host) host.style.display='';
   if(warn) warn.innerHTML='';
@@ -1275,6 +1278,7 @@ function renderRisk(){
 
 function drawRisk(tk){
   RSK.active=tk;
+  const hasChart = typeof Chart !== 'undefined';
   const D=rdDeriv(RISKDATA[tk]), S=D ? D.summary : {};
   const C={grn:'#22c98d',red:'#ff5c72',amb:'#e0a940',cyn:'#4d9fff',mut:'#7a808c',
            grid:'rgba(255,255,255,0.045)',axis:'#22252c',ma:'#7a808c'};
@@ -1480,8 +1484,11 @@ function _trxClear(){TRX.charts.forEach(c=>{try{c.destroy()}catch(e){}});TRX.cha
 function renderTrx(){
   const host=document.getElementById('trxBody'), warn=document.getElementById('trxWarn');
   if(!active){ if(warn)warn.innerHTML='<div class="empty">Pilih emiten dulu.</div>'; return; }
-  if(typeof RISKDATA !== 'undefined' && !RISKDATA[active]){
-    RISKDATA[active] = buildDummyRiskData(active);
+  const rd = (typeof RISKDATA !== 'undefined' && RISKDATA) ? RISKDATA[active] : null;
+  if(!rd){
+    if(host) host.style.display='none';
+    if(warn) warn.innerHTML='<div class="nodata">Data transaksi real untuk <b>'+active+'</b> belum tersedia di database.</div>';
+    return;
   }
   if(host) host.style.display='';
   if(warn) warn.innerHTML='';
@@ -2449,9 +2456,6 @@ function buildDummyFlowData(tk) {
 
 function renderFlow(){
   const warn=document.getElementById('flowWarn'), body=document.getElementById('flowBody');
-  if (typeof FLOWDATA !== 'undefined' && !FLOWDATA[active]) {
-    FLOWDATA[active] = buildDummyFlowData(active);
-  }
   const D=(typeof FLOWDATA!=='undefined'&&FLOWDATA[active])?FLOWDATA[active]:((typeof window!=='undefined'&&window.__TERMINAL_DB&&window.__TERMINAL_DB.FLOWDATA)?window.__TERMINAL_DB.FLOWDATA[active]:null);
   if(!D || !D.daily || !D.daily.length){
     if(body) body.style.display='none';
@@ -4387,13 +4391,10 @@ function _qlClear() { QL.charts.forEach(c => { try { c.destroy() } catch (e) { }
 
 function renderQuant() {
   const body = document.getElementById('qlBody'), warn = document.getElementById('qlWarn');
-  if (typeof RISKDATA !== 'undefined' && !RISKDATA[active]) {
-    RISKDATA[active] = buildDummyRiskData(active);
-  }
-  const D = (typeof RISKDATA !== 'undefined') ? RISKDATA[active] : null;
+  const D = (typeof RISKDATA !== 'undefined' && RISKDATA) ? RISKDATA[active] : null;
   if (!D) {
     if (body) body.style.display = 'none';
-    if (warn) warn.innerHTML = '<div class="nodata">Data harga harian ' + (active || '') + ' tidak tersedia<span>Model stokastik butuh deret harga</span></div>';
+    if (warn) warn.innerHTML = '<div class="nodata">Data harga harian real untuk <b>' + (active || '') + '</b> belum tersedia di database.<span>Model stokastik membutuhkan deret harga real</span></div>';
     return;
   }
   if (D.close.length < 60) {
@@ -4895,9 +4896,6 @@ const ALG = { charts: [], busy: false, done: false, nullB: null };
 function _algClear() { ALG.charts.forEach(c => { try { c.destroy() } catch (e) { } }); ALG.charts = []; }
 
 function renderAlgo() {
-  if (typeof RISKDATA !== 'undefined' && !RISKDATA[active]) {
-    RISKDATA[active] = buildDummyRiskData(active);
-  }
   const warn = document.getElementById('algWarn'), body = document.getElementById('algBody');
   if (!ALG.done) {
     if (body) body.style.display = 'none';
@@ -6208,9 +6206,6 @@ function patternStats(datasets, horizons) {
 const PAT = { stats: null, busy: false };
 
 function renderPola() {
-  if (typeof RISKDATA !== 'undefined' && !RISKDATA[active]) {
-    RISKDATA[active] = buildDummyRiskData(active);
-  }
   const warn = document.getElementById('paWarn'), body = document.getElementById('paBody');
   if (!PAT.stats) {
     if (body) body.style.display = 'none';
