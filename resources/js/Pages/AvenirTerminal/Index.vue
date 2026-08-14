@@ -97,7 +97,15 @@ function initTerminalApp() {
                 const api = window.__terminalAPI;
                 const sel = document.getElementById('emSel');
                 if (api && api.EMLIST && sel) {
+                    const par = new URLSearchParams(location.search).get('s');
+                    const codeFromUrl = par ? par.toUpperCase() : null;
+                    const validActiveCode = (codeFromUrl && api.EMLIST.some(e => e.c === codeFromUrl))
+                        ? codeFromUrl
+                        : (api.getActive && api.getActive() ? api.getActive() : (api.EMLIST[0] ? api.EMLIST[0].c : 'AALI'));
+
                     sel.innerHTML = api.EMLIST.map(e => `<option value="${e.c}">${e.c} · ${e.n}</option>`).join('');
+                    sel.value = validActiveCode;
+
                     if (window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
                         const $sel = window.jQuery(sel);
                         if (!$sel.data('select2')) {
@@ -105,26 +113,25 @@ function initTerminalApp() {
                                 width: '280px',
                                 dropdownCssClass: 'terminal-select2-dropdown',
                                 placeholder: 'Cari ticker / nama emiten...'
-                            }).on('change', function() {
+                            }).val(validActiveCode).trigger('change.select2').on('change', function() {
                                 if (typeof api.setEmiten === 'function' && this.value && api.getActive && api.getActive() !== this.value) {
                                     api.setEmiten(this.value);
                                 }
                             });
+                        } else {
+                            $sel.val(validActiveCode).trigger('change.select2');
                         }
                     }
+
+                    if (typeof api.setEmiten === 'function') {
+                        api.setEmiten(validActiveCode);
+                    }
                 }
-                if (api && typeof api.setEmiten === 'function') {
-                    const par = new URLSearchParams(location.search).get('s');
-                    const code = par ? par.toUpperCase() : null;
-                    const validCode = (code && api.EMLIST && api.EMLIST.some(e => e.c === code))
-                        ? code
-                        : (api.EMLIST && api.EMLIST[0] ? api.EMLIST[0].c : null);
-                    if (validCode) api.setEmiten(validCode);
-                    const cur = api.getActive ? api.getActive() : null;
-                    api.go(
-                        (typeof api.hasFund === 'function' && api.hasFund(cur))
-                            ? 'financial' : 'risk'
-                    );
+                if (api && api.getActive) {
+                    const cur = api.getActive();
+                    if (typeof api.go === 'function') {
+                        api.go((typeof api.hasFund === 'function' && api.hasFund(cur)) ? 'financial' : 'risk');
+                    }
                 }
             });
         };

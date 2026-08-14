@@ -2046,9 +2046,10 @@ function setEmiten(code){
   const sel=document.getElementById('emSel'); 
   if(sel) {
     if (sel.value !== code) sel.value = code;
-    if (typeof window !== 'undefined' && window.jQuery && window.jQuery(sel).data('select2')) {
-      if (window.jQuery(sel).val() !== code) {
-        window.jQuery(sel).val(code).trigger('change.select2');
+    if (typeof window !== 'undefined' && window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
+      const $sel = window.jQuery(sel);
+      if ($sel.data('select2') && $sel.val() !== code) {
+        $sel.val(code).trigger('change.select2');
       }
     }
   }
@@ -2187,19 +2188,21 @@ function refreshSelect2Options() {
   list.forEach(e => EMLIST.push(e));
   const sel = document.getElementById('emSel');
   if (sel) {
+    const curActive = active || (EMLIST[0] ? EMLIST[0].c : '');
     sel.innerHTML = EMLIST.map(e => {
       return `<option value="${e.c}">${e.c} · ${e.n}</option>`;
     }).join('');
+    if (curActive) sel.value = curActive;
     if (typeof window !== 'undefined' && window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
       const $sel = window.jQuery(sel);
       if ($sel.data('select2')) {
-        $sel.trigger('change.select2');
+        $sel.val(curActive).trigger('change.select2');
       } else {
         $sel.select2({
           width: '320px',
           dropdownCssClass: 'terminal-select2-dropdown',
           placeholder: 'Cari ticker / nama emiten...'
-        }).on('change', function() {
+        }).val(curActive).trigger('change.select2').on('change', function() {
           if (this.value && active !== this.value) {
             setEmiten(this.value);
           }
@@ -7443,4 +7446,13 @@ window.FINDATA = {
 };
 if(typeof window !== 'undefined' && window.__TERMINAL_DB){
   window.FINDATA.sync();
+}
+
+if (typeof window !== 'undefined') {
+  window.__terminalAPI = {
+    setEmiten: setEmiten,
+    getActive: function() { return active; },
+    EMLIST: EMLIST,
+    refreshSelect2Options: refreshSelect2Options
+  };
 }
