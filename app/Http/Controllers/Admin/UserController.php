@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 class UserController extends Controller
 {
-    public function index(Request $request)
+    private function buildFilteredQuery(Request $request)
     {
         $query = DB::table('users')
             ->leftJoin('user_profiles', 'users.id', '=', 'user_profiles.user_id')
@@ -27,7 +27,7 @@ class UserController extends Controller
             )
             ->orderBy('users.created_at', 'desc');
 
-        if ($request->has('search') && $request->search != '') {
+        if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function($q) use ($search) {
                 $q->where('users.name', 'like', '%' . $search . '%')
@@ -36,7 +36,7 @@ class UserController extends Controller
             });
         }
 
-        if ($request->has('role') && $request->role != '' && $request->role != 'all') {
+        if ($request->filled('role') && $request->role !== 'all') {
             $role = $request->role;
             $query->whereExists(function ($q) use ($role) {
                 $q->select(DB::raw(1))
@@ -48,6 +48,25 @@ class UserController extends Controller
             });
         }
 
+        if ($request->filled('status') && $request->status !== 'all') {
+            $status = $request->status;
+            if ($status === 'subscriber') {
+                $query->where('user_profiles.is_subscriber', 1);
+            } elseif ($status === 'non_subscriber') {
+                $query->where(function ($q) {
+                    $q->whereNull('user_profiles.is_subscriber')
+                      ->orWhere('user_profiles.is_subscriber', 0);
+                });
+            }
+        }
+
+        return $query;
+    }
+
+    public function index(Request $request)
+    {
+        $query = $this->buildFilteredQuery($request);
+
         $paginated = $query->paginate(10)->withQueryString();
 
         $paginated->getCollection()->transform(function ($user) {
@@ -58,9 +77,23 @@ class UserController extends Controller
 
         return Inertia::render('Admin/Users/Index', [
             'users' => $paginated,
-            'filters' => $request->only('search', 'role'),
+            'filters' => $request->only('search', 'role', 'status'),
             'availableRoles' => \Spatie\Permission\Models\Role::pluck('name')
         ]);
+    }
+
+    public function export(Request $request)
+    {
+        $users = $this->buildFilteredQuery($request)->get();
+
+        $users->transform(function ($user) {
+            $userModel = \App\Models\User::find($user->id);
+            $user->roles = $userModel ? $userModel->getRoleNames() : collect([]);
+            return $user;
+        });
+
+        $fileName = 'Data_User_Subscriber_' . date('Y-m-d_His') . '.xlsx';
+        return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\UsersExport($users), $fileName);
     }
 
     public function updateRole(Request $request, $id)

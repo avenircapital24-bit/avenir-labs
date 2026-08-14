@@ -3,7 +3,7 @@ import { ref, watch, computed } from 'vue';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import DataTable from '@/Components/DataTable.vue';
 import { Head, router } from '@inertiajs/vue3';
-import { Users, Trash2 } from '@lucide/vue';
+import { Users, Trash2, FileSpreadsheet, Download } from 'lucide-vue-next';
 import Swal from 'sweetalert2';
 import Multiselect from '@vueform/multiselect';
 import '@vueform/multiselect/themes/default.css';
@@ -27,6 +27,7 @@ const headers = [
 
 const selectedItems = ref([]);
 const filterRole = ref(props.filters?.role || 'all');
+const filterStatus = ref(props.filters?.status || 'all');
 
 const roleOptions = computed(() => {
     return [
@@ -35,17 +36,33 @@ const roleOptions = computed(() => {
     ];
 });
 
+const statusOptions = [
+    { value: 'all', label: 'Semua Status' },
+    { value: 'subscriber', label: 'Premium (Subscriber)' },
+    { value: 'non_subscriber', label: 'Standard (Non-Subscriber)' }
+];
+
 const handleSearch = (searchQuery) => {
   router.get(
     route('admin.users.index'),
-    { search: searchQuery, role: filterRole.value },
+    { search: searchQuery, role: filterRole.value, status: filterStatus.value },
     { preserveState: true, preserveScroll: true, replace: true }
   );
 };
 
-watch(filterRole, () => {
+watch([filterRole, filterStatus], () => {
   handleSearch(props.filters?.search || '');
 });
+
+const handleExport = () => {
+  const params = new URLSearchParams();
+  if (props.filters?.search) params.append('search', props.filters.search);
+  if (filterRole.value && filterRole.value !== 'all') params.append('role', filterRole.value);
+  if (filterStatus.value && filterStatus.value !== 'all') params.append('status', filterStatus.value);
+  
+  const url = route('admin.users.export') + (params.toString() ? '?' + params.toString() : '');
+  window.open(url, '_blank');
+};
 
 const updateRole = (userId, role) => {
   if (confirm(`Apakah Anda yakin ingin mengubah role user ini menjadi ${role}?`)) {
@@ -112,16 +129,28 @@ const handleBulkDelete = async () => {
   <AdminLayout>
     <div class="space-y-6 pb-12">
       <!-- Header -->
-      <div class="flex items-center justify-between border-b border-emerald-950/30 pb-4">
+      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-emerald-950/30 pb-4">
         <div>
           <h2 class="text-2xl font-extrabold tracking-tight text-white flex items-center gap-2">
             <Users class="w-6 h-6 text-emerald-500" />
             User Subscriber
           </h2>
-          <p class="text-sm text-slate-400 mt-1">Daftar semua pengguna terdaftar dan status berlangganan.</p>
+          <p class="text-sm text-slate-400 mt-1">Daftar semua pengguna terdaftar, status berlangganan, dan ekspor data ke Excel.</p>
         </div>
-        <div class="px-3 py-1 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-mono font-bold text-xs rounded-full">
-          {{ users.total }} USERS
+        
+        <div class="flex items-center gap-3">
+          <button 
+            @click="handleExport" 
+            class="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs rounded-lg transition-all shadow-lg shadow-emerald-600/20 active:scale-95 cursor-pointer"
+            title="Export Data Terfilter ke File Excel"
+          >
+            <FileSpreadsheet class="w-4 h-4" />
+            Export Excel
+          </button>
+
+          <div class="px-3 py-1.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-mono font-bold text-xs rounded-lg">
+            {{ users.total }} USERS
+          </div>
         </div>
       </div>
 
@@ -187,14 +216,25 @@ const handleBulkDelete = async () => {
         </template>
         
         <template #actions-header>
-          <div class="w-[200px] z-20 mr-2">
-            <Multiselect
-              v-model="filterRole"
-              :options="roleOptions"
-              :searchable="true"
-              placeholder="Filter by Role"
-              class="w-full text-sm"
-            />
+          <div class="flex items-center gap-2 mr-2">
+            <div class="w-[180px] z-20">
+              <Multiselect
+                v-model="filterStatus"
+                :options="statusOptions"
+                :searchable="false"
+                placeholder="Status Berlangganan"
+                class="w-full text-sm"
+              />
+            </div>
+            <div class="w-[170px] z-20">
+              <Multiselect
+                v-model="filterRole"
+                :options="roleOptions"
+                :searchable="true"
+                placeholder="Filter Role"
+                class="w-full text-sm"
+              />
+            </div>
           </div>
           <button 
             v-if="selectedItems.length > 0"
