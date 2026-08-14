@@ -7854,9 +7854,19 @@ var _finCache = {};
 
 function getFin(code) {
   if (!code) return null;
-  if (_finCache[code]) return _finCache[code];
-  if (typeof QREAL !== 'undefined' && QREAL && QREAL[code]) {
-    const q = QREAL[code];
+
+  const q = (typeof QREAL !== 'undefined' && QREAL && QREAL[code]) ||
+            (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.QREAL && window.__TERMINAL_DB.QREAL[code]);
+
+  if (_finCache[code]) {
+    if (!_finCache[code].qreal && q) {
+      delete _finCache[code];
+    } else {
+      return _finCache[code];
+    }
+  }
+
+  if (q) {
     const s = (typeof byCode !== 'undefined' && byCode.has(code)) ? byCode.get(code) : {};
 
     const rev_ttm = [];
@@ -7889,14 +7899,14 @@ function getFin(code) {
     }
 
     const periodsFormatted = (q.periods || q.labels || []).map(p => {
-      let d = Date.parse(p);
-      if (!isNaN(d)) return new Date(d).toISOString().slice(0, 10);
       const match = String(p).match(/(?:20)?(\d{2})\s*Q([1-4])/i);
       if (match) {
         const yr = '20' + match[1];
         const m = { '1': '03-31', '2': '06-30', '3': '09-30', '4': '12-31' }[match[2]];
         return `${yr}-${m}`;
       }
+      let d = Date.parse(p);
+      if (!isNaN(d)) return new Date(d).toISOString().slice(0, 10);
       return p;
     });
 
@@ -7985,6 +7995,7 @@ window.FINDATA = {
     }
   }),
   sync: function() {
+    _finCache = {};
     if(typeof window !== 'undefined' && window.__TERMINAL_DB){
       if(window.__TERMINAL_DB.iss && typeof DB !== 'undefined'){
         DB.iss = window.__TERMINAL_DB.iss;
