@@ -261,6 +261,20 @@ class BuildTerminalDataCommand extends Command
                 $pxArr[] = $quarterPrice;
             }
 
+            // Hitung TTM (Trailing Twelve Months) untuk Revenue, Net Profit, & NPM
+            $revTTM = [];
+            $niTTM = [];
+            $npmTTM = [];
+            for ($k = 0; $k < count($rev); $k++) {
+                $rSlice = array_slice($rev, max(0, $k - 3), min($k + 1, 4));
+                $nSlice = array_slice($ni, max(0, $k - 3), min($k + 1, 4));
+                $rSum = array_sum(array_filter($rSlice, fn($v) => $v !== null));
+                $nSum = array_sum(array_filter($nSlice, fn($v) => $v !== null));
+                $revTTM[] = $rSum > 0 ? round($rSum, 2) : null;
+                $niTTM[] = round($nSum, 2);
+                $npmTTM[] = ($rSum > 0 && $nSum !== null) ? round(($nSum / $rSum) * 100, 2) : null;
+            }
+
             $qrealData[$code] = [
                 'real' => true,
                 'ticker' => $code,
@@ -269,6 +283,9 @@ class BuildTerminalDataCommand extends Command
                 'rev' => $rev,
                 'op' => $op,
                 'ni' => $ni,
+                'rev_ttm' => $revTTM,
+                'ni_ttm' => $niTTM,
+                'npm_ttm' => $npmTTM,
                 'po' => $po,
                 'as' => $as,
                 'lb' => $lb,
@@ -301,12 +318,12 @@ class BuildTerminalDataCommand extends Command
             $pbv = $q['pbv'][count($q['pbv'] ?? []) - 1] ?? null;
             $der = $q['der'][count($q['der'] ?? []) - 1] ?? null;
             $roa = $q['roa'][count($q['roa'] ?? []) - 1] ?? null;
-            $npm = $q['npm_ttm'][count($q['npm_ttm'] ?? []) - 1] ?? null;
-            $as = $q['as'][count($q['as'] ?? []) - 1] ?? null;
-            $lb = $q['lb'][count($q['lb'] ?? []) - 1] ?? null;
-            $eq = $q['eq'][count($q['eq'] ?? []) - 1] ?? null;
-            $sl = $q['rev_ttm'][count($q['rev_ttm'] ?? []) - 1] ?? null;
-            $pf = $q['ni_ttm'][count($q['ni_ttm'] ?? []) - 1] ?? null;
+            $npm = $q['npm_ttm'][count($q['npm_ttm'] ?? []) - 1] ?? ($s->npm !== null ? (float)$s->npm : null);
+            $as = $q['as'][count($q['as'] ?? []) - 1] ?? ($s->total_assets !== null ? (float)$s->total_assets : null);
+            $lb = $q['lb'][count($q['lb'] ?? []) - 1] ?? ($s->total_liabilities !== null ? (float)$s->total_liabilities : null);
+            $eq = $q['eq'][count($q['eq'] ?? []) - 1] ?? ($s->total_equity !== null ? (float)$s->total_equity : null);
+            $sl = $q['rev_ttm'][count($q['rev_ttm'] ?? []) - 1] ?? ($s->revenue !== null ? (float)$s->revenue : null);
+            $pf = $q['ni_ttm'][count($q['ni_ttm'] ?? []) - 1] ?? ($s->net_profit !== null ? (float)$s->net_profit : null);
 
             $mc = null;
             if ($px > 0 && $bv > 0 && $eq > 0) {
