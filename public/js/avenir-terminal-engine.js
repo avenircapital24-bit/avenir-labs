@@ -1053,8 +1053,8 @@ function rHalfEven(x, d){
    puncak berjalan, dan volatilitas 20 hari yang di-annualize √252.        */
 function rdDeriv(D){
   if(!D) return null;
+  const c=D.close||[], n=c.length, d=D.dates||[];
   if(!D.summary){
-    const c=D.close||[], n=c.length, d=D.dates||[];
     D.summary = {
       start: d[0] || '—',
       end: d[d.length-1] || '—',
@@ -1062,15 +1062,39 @@ function rdDeriv(D){
       last: c[n-1] || null
     };
   }
-  if(D.ma20) return D;
-  const c=D.close, n=c.length;
-  // return harian dihitung ulang pada 4 desimal spt transform.py; memakai
-  // versi 2 desimal membuat volatilitas rolling meleset s/d 0,04 poin.
   if(!D.ret){
     const rr=[null];
     for(let i=1;i<n;i++) rr.push(c[i-1]?rHalfEven((c[i]/c[i-1]-1)*100,4):null);
     D.ret=rr;
   }
+  if(D.summary.cagr == null){
+    const first = c[0] || 1, last = c[n-1] || first;
+    const yrs = Math.max(0.1, n / 252);
+    const cagr = ((last / first) ** (1 / yrs) - 1) * 100;
+    const validRet = (D.ret || []).filter(x => x != null);
+    const mRet = validRet.length ? validRet.reduce((a,b) => a+b, 0)/validRet.length : 0;
+    const stdRet = validRet.length ? Math.sqrt(validRet.reduce((a,b) => a+(b-mRet)**2, 0)/validRet.length) : 0;
+    const ann_vol = stdRet * Math.sqrt(252);
+    const sharpe = ann_vol > 0 ? (cagr / ann_vol) : 0;
+    let peak = c[0] || 1, maxdd = 0;
+    for (let i = 0; i < n; i++) {
+      peak = Math.max(peak, c[i]);
+      const ddVal = (c[i]/peak - 1)*100;
+      if (ddVal < maxdd) maxdd = ddVal;
+    }
+    const posCount = validRet.filter(x => x > 0).length;
+    const winrate = validRet.length ? (posCount / validRet.length) * 100 : 0;
+
+    D.summary.cagr = isNaN(cagr) ? 0 : cagr;
+    D.summary.ann_vol = isNaN(ann_vol) ? 0 : ann_vol;
+    D.summary.sharpe = isNaN(sharpe) ? 0 : sharpe;
+    D.summary.sortino = isNaN(sharpe) ? 0 : sharpe;
+    D.summary.maxdd = isNaN(maxdd) ? 0 : maxdd;
+    D.summary.var95 = isNaN(stdRet * 1.645) ? 0 : stdRet * 1.645;
+    D.summary.calmar = Math.abs(maxdd) > 0 ? (cagr / Math.abs(maxdd)) : 0;
+    D.summary.winrate = isNaN(winrate) ? 0 : winrate;
+  }
+  if(D.ma20) return D;
   D.ma20=TA.sma(c,20).map(x=>rHalfEven(x,2));
   D.ma50=TA.sma(c,50).map(x=>rHalfEven(x,2));
   D.ma200=TA.sma(c,200).map(x=>rHalfEven(x,2));
@@ -1091,9 +1115,11 @@ function rdDeriv(D){
 }
 
 function rdTrx(D){
+  if(!D) return null;
+  if(!D.trx) D.trx = {};
   const t=D.trx;
   if(t.turnover) return t;                      // sudah dihitung
-  const c=D.close,o=D.open,h=D.high,l=D.low,v=D.vol,n=c.length;
+  const c=D.close||[],o=D.open||c,h=D.high||c,l=D.low||c,v=D.vol||[],n=c.length;
   const r2=x=>rHalfEven(x,2);   // presisi sama dgn transform.py
   const volma=[]; let s=0;
   for(let i=0;i<n;i++){ s+=v[i]||0; if(i>=20) s-=v[i-20]||0; volma.push(i>=19?s/20:null); }
@@ -1115,6 +1141,7 @@ function rdTrx(D){
   t.obv=obv.map(x=>rHalfEven(x/1e6,2)); t.adl=adl.map(x=>rHalfEven(x/1e6,2));
   return t;
 }
+
 /* ===== AVENIR TERMINAL · RISK ENGINE v2 (data harga harian ASLI dari CSV) ===== */
 /* RISKDATA (JSON per emiten) ditanam saat build. Semua metrik = basis harian.    */
 
@@ -1136,7 +1163,7 @@ function renderRisk(){
 
 function drawRisk(tk){
   RSK.active=tk;
-  const D=rdDeriv(RISKDATA[tk]), S=D.summary;
+  const D=rdDeriv(RISKDATA[tk]), S=D ? D.summary : {};
   const C={grn:'#22c98d',red:'#ff5c72',amb:'#e0a940',cyn:'#4d9fff',mut:'#7a808c',
            grid:'rgba(255,255,255,0.045)',axis:'#22252c',ma:'#7a808c'};
   if(typeof Chart!=='undefined'){
@@ -1144,30 +1171,30 @@ function drawRisk(tk){
     Chart.defaults.font.size=10.5; Chart.defaults.color=C.mut;
   }
   const $=id=>document.getElementById(id);
-  const fmtIDR=v=>'Rp'+Math.round(v).toLocaleString('id-ID');
-  const fmtPct=(v,d=2)=>(v>0?'+':'')+Number(v).toFixed(d)+'%';
+  const fmtIDR=v=>'Rp'+Math.round(v||0).toLocaleString('id-ID');
+  const fmtPct=(v,d=2)=>(v>0?'+':'')+Number(v||0).toFixed(d)+'%';
   const grid={grid:{color:C.grid},ticks:{color:C.mut},border:{color:C.axis}};
   const noLeg={legend:{display:false}};
   _rc();
 
   // header
   const _set=(id,v)=>{const e=$(id); if(e)e.textContent=v;};
-  _set('rskTicker',tk); _set('rskName',D.name); _set('priceNow',fmtIDR(S.last));
-  const lastRet=D.ret[D.ret.length-1]||0;
+  _set('rskTicker',tk); _set('rskName',D ? D.name : tk); _set('priceNow',fmtIDR(S ? S.last : 0));
+  const lastRet=(D && D.ret) ? (D.ret[D.ret.length-1]||0) : 0;
   const chg=$('priceChg'); if(chg){ chg.textContent=fmtPct(lastRet)+' (1h)'; chg.style.color=lastRet>=0?C.grn:C.red; }
 
   // badges
   const bd=[
-    ['CAGR', S.cagr.toFixed(1)+'%', S.cagr>=0?C.grn:C.red],
-    ['VOL ANN', S.ann_vol.toFixed(1)+'%', C.amb],
-    ['SHARPE', S.sharpe.toFixed(2), S.sharpe>=0?C.grn:C.red],
-    ['SORTINO', S.sortino.toFixed(2), S.sortino>=0?C.grn:C.red],
-    ['MAX DD', S.maxdd.toFixed(1)+'%', C.red],
-    ['VaR 95%', S.var95.toFixed(1)+'%', C.red],
-    ['CALMAR', S.calmar.toFixed(2), S.calmar>=0?C.grn:C.red],
-    ['WIN', S.winrate.toFixed(0)+'%', C.amb],
+    ['CAGR', (S && S.cagr != null ? S.cagr : 0).toFixed(1)+'%', (S && S.cagr >= 0)?C.grn:C.red],
+    ['VOL ANN', (S && S.ann_vol != null ? S.ann_vol : 0).toFixed(1)+'%', C.amb],
+    ['SHARPE', (S && S.sharpe != null ? S.sharpe : 0).toFixed(2), (S && S.sharpe >= 0)?C.grn:C.red],
+    ['SORTINO', (S && S.sortino != null ? S.sortino : 0).toFixed(2), (S && S.sortino >= 0)?C.grn:C.red],
+    ['MAX DD', (S && S.maxdd != null ? S.maxdd : 0).toFixed(1)+'%', C.red],
+    ['VaR 95%', (S && S.var95 != null ? S.var95 : 0).toFixed(1)+'%', C.red],
+    ['CALMAR', (S && S.calmar != null ? S.calmar : 0).toFixed(2), (S && S.calmar >= 0)?C.grn:C.red],
+    ['WIN', (S && S.winrate != null ? S.winrate : 0).toFixed(0)+'%', C.amb],
   ];
-  $('badgeStrip').innerHTML=bd.map(([l,v,c])=>`<div class="rsk-bdg"><div class="k">${l}</div><div class="v" style="color:${c}">${v}</div></div>`).join('');
+  if($('badgeStrip')) $('badgeStrip').innerHTML=bd.map(([l,v,c])=>`<div class="rsk-bdg"><div class="k">${l}</div><div class="v" style="color:${c}">${v}</div></div>`).join('');
 
   const slice=(a,n)=> n==='all'?a:a.slice(-n);
   const hasChart=(typeof Chart!=='undefined');
