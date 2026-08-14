@@ -1225,6 +1225,12 @@ function controllerCard(audit){
   else if(typeKey==='family') explain=`Blok keluarga dengan marga sama menguasai gabungan ${fmtPct(c.pct)}. ${c.detail?('Anggota: '+c.detail):''}`;
   else if(typeKey==='direct'||typeKey==='direct_corp') explain=`Korporasi/individu memegang langsung sebagai pemegang saham terbesar.`;
   else if(typeKey==='government') explain=`Negara/BUMN merupakan pemegang saham dominan.`;
+  
+  if (explain && typeof explain === 'string') {
+    explain = explain.replace(/(https?:\/\/[^\s<]+)/g, (url) => {
+      return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="linkish" style="word-break:break-all;overflow-wrap:anywhere;">${url}</a>`;
+    });
+  }
   const strengthStr = c.strength || (c.pct >= 50 ? 'Mayoritas absolut' : c.pct >= 25 ? 'Pengendali efektif' : 'Pemegang Utama');
   const grp=c.group?`<span class="strengthPill" style="border-color:rgba(53,208,111,.4);color:#6dff9d;cursor:pointer" onclick="focusGroup('${c.group.replace(/'/g,"\\'")}')">❖ ${c.group}</span>`:'';
   const ov=overrides[window._vanillaSelectedKey];
