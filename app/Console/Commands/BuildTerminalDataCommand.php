@@ -33,7 +33,35 @@ class BuildTerminalDataCommand extends Command
 
         $dataPath = public_path('js/avenir-terminal-data.js');
 
-        // 1. Ambil data master saham (universe)
+        // 1. Sync universe ticker dari stock_prices ke master_stocks jika ada yang belum terdaftar
+        $existingMasterCodes = DB::table('master_stocks')->whereNotNull('code')->pluck('code')->toArray();
+        $missingCodes = DB::table('stock_prices')
+            ->whereNotNull('kode')
+            ->whereNotIn('kode', $existingMasterCodes)
+            ->distinct()
+            ->pluck('kode');
+
+        if ($missingCodes->isNotEmpty()) {
+            $insertBatch = [];
+            $now = now();
+            foreach ($missingCodes as $mCode) {
+                $codeClean = strtoupper(trim($mCode));
+                if (!empty($codeClean)) {
+                    $insertBatch[] = [
+                        'code' => $codeClean,
+                        'name' => $codeClean,
+                        'sector' => 'General',
+                        'sub_industry' => 'General',
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
+                }
+            }
+            if (!empty($insertBatch)) {
+                DB::table('master_stocks')->insertOrIgnore($insertBatch);
+            }
+        }
+
         $masterStocks = MasterStock::whereNotNull('code')
             ->orderBy('code')
             ->get();

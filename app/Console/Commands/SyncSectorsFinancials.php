@@ -25,41 +25,33 @@ class SyncSectorsFinancials extends Command
             return Command::SUCCESS;
         }
 
-        $query = DB::table('master_stocks')->select('code')->orderBy('code');
-        
+        $masterCodes = DB::table('master_stocks')->whereNotNull('code')->pluck('code');
+        $spCodes = DB::table('stock_prices')->whereNotNull('kode')->pluck('kode');
+        $allCodes = $masterCodes->concat($spCodes)
+            ->map(fn($c) => strtoupper(trim($c)))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values();
+
         if ($onlyMissing) {
-            $query->whereNotExists(function ($sub) {
-                $sub->select(DB::raw(1))
-                    ->from('emiten_financials')
-                    ->whereColumn('emiten_financials.kode', 'master_stocks.code');
-            });
+            $existingFinancials = DB::table('emiten_financials')
+                ->distinct()
+                ->pluck('kode')
+                ->map(fn($c) => strtoupper(trim($c)))
+                ->toArray();
+
+            $allCodes = $allCodes->reject(fn($c) => in_array($c, $existingFinancials))->values();
         }
 
         if ($limit) {
-            $query->limit($limit);
+            $allCodes = $allCodes->take($limit);
         }
 
-        $stocks = $query->get();
-        $total = $stocks->count();
+        $total = $allCodes->count();
 
         if ($total === 0) {
-            $spQuery = DB::table('stock_prices')->select('kode as code')->distinct()->orderBy('kode');
-            if ($onlyMissing) {
-                $spQuery->whereNotExists(function ($sub) {
-                    $sub->select(DB::raw(1))
-                        ->from('emiten_financials')
-                        ->whereColumn('emiten_financials.kode', 'stock_prices.kode');
-                });
-            }
-            if ($limit) {
-                $spQuery->limit($limit);
-            }
-            $stocks = $spQuery->get();
-            $total = $stocks->count();
-        }
-
-        if ($total === 0) {
-            $this->warn('No tickers found in master_stocks or stock_prices table.');
+            $this->warn('No tickers found to sync in master_stocks or stock_prices table.');
             return Command::SUCCESS;
         }
 
@@ -70,8 +62,7 @@ class SyncSectorsFinancials extends Command
         $successCount = 0;
         $failedCount = 0;
 
-        foreach ($stocks as $stock) {
-            $code = $stock->code;
+        foreach ($allCodes as $code) {
             try {
                 $updated = $sectors->syncCompanyFinancials($code);
                 if ($updated > 0) {
