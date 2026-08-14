@@ -9,22 +9,21 @@
     <span class="sp">·</span> IDX: <span id="tlTicker">AALI</span> <span id="tlDemo"></span>
   </div>
 
-  <div class="top" style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;background:var(--panel);border:1px solid var(--border);border-radius:8px;margin-bottom:16px;flex-wrap:wrap;gap:16px">
-    <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;flex:1;min-width:280px">
+  <header class="hero" style="margin-bottom:16px">
+    <div class="hero-left">
+      <h1><span id="heroTk">—</span> <span class="name" id="heroName">—</span></h1>
+      <div class="price-row">
+        <span class="price-now" id="heroPx">—</span>
+        <span class="price-chg" id="heroChg">—</span>
+      </div>
+      <div class="hero-meta" id="heroMeta"></div>
+    </div>
+    <div class="hero-right">
       <div style="width:280px">
         <select id="emSel" style="width:100%"></select>
       </div>
-      <div>
-        <div class="hdr-tit" id="emTitle" style="font-size:18px;font-weight:700;color:var(--text)">—</div>
-        <div class="hdr-sub" id="emSub" style="font-size:12px;color:var(--text-dim)">—</div>
-      </div>
     </div>
-    <div style="text-align:right">
-      <div style="font-size:10px;color:var(--text-dimmer);letter-spacing:.06em;text-transform:uppercase;font-family:var(--mono)">HARGA TERAKHIR</div>
-      <div class="hdr-px num" id="emPx" style="font-size:22px;font-weight:700;color:var(--text)">—</div>
-      <div class="hdr-chg num" id="emChg" style="font-size:12px;font-weight:600">—</div>
-    </div>
-  </div>
+  </header>
 
   <!-- Interactive Stock Price Chart Card (ABOVE TABS) -->
   <div class="card tvcard" style="margin-bottom:16px">
