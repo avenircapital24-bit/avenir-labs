@@ -490,6 +490,19 @@ footer b,.foot b{color:var(--text-dim)}
 .ch-fx{font-size:15px;line-height:1;display:flex;align-items:baseline;gap:1px;padding:3px 10px}
 .ch-fx i{font-style:italic;font-family:Georgia,serif;font-size:17px}
 .ch-fx sub{font-size:10px}
+.ch-grp{display:inline-flex;margin-right:8px;margin-bottom:8px;vertical-align:middle}
+.ch-grp button{background:transparent;border:1px solid var(--border,#262a33);color:var(--text-dim,#9ca3af);
+  font-family:var(--mono,monospace);font-size:10.5px;padding:4px 10px;cursor:pointer;letter-spacing:.03em;font-weight:500;
+  transition:all .15s ease;display:inline-flex;align-items:center;justify-content:center;outline:none}
+.ch-grp button:not(:last-child){border-right:none}
+.ch-grp button:first-child{border-top-left-radius:4px;border-bottom-left-radius:4px}
+.ch-grp button:last-child{border-top-right-radius:4px;border-bottom-right-radius:4px}
+.ch-grp button:hover{color:var(--text,#f3f4f6);background:rgba(255,255,255,.05)}
+.ch-grp button.on{background:var(--amber,#d97706);color:#0a0b0d!important;border-color:var(--amber,#d97706)!important;font-weight:600}
+.ch-grp button.on.ma20{background:#e0a940!important;border-color:#e0a940!important}
+.ch-grp button.on.ma50{background:#4d9fff!important;border-color:#4d9fff!important}
+.ch-grp button.on.ma200{background:#b794f6!important;border-color:#b794f6!important}
+
 .ch-bar .ch-grp button{font-size:11px;padding:4px 10px;background:transparent;border:1px solid var(--border);
   color:var(--text-dim);font-family:var(--mono);cursor:pointer;font-weight:500}
 .ch-bar .ch-grp button:not(:last-child){border-right:none}
@@ -518,7 +531,7 @@ footer b,.foot b{color:var(--text-dim)}
 .cr button.on{background:var(--amber);color:#0a0b0d;border-color:var(--amber);font-weight:600}
 .chd .t{display:inline-block}
 
-.ft-tabs{margin:2px 0 12px;flex-wrap:wrap}
+.ft-tabs{margin:4px 12px 12px 0;flex-wrap:wrap;display:inline-flex}
 .ft-head{display:flex;align-items:baseline;gap:14px;margin-bottom:10px}
 .ft-val{font-family:var(--mono);font-size:26px;font-weight:600;color:var(--text)}
 .ft-yoy{font-family:var(--mono);font-size:13px;font-weight:600}
