@@ -3,7 +3,7 @@
 </script>
 
 <template>
-  <div class="view" id="v-flow" style="display:none">
+  <div class="view" id="v-flow">
     <div id="flowWarn"></div>
     <div id="flowBody">
 

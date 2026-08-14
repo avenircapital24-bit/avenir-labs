@@ -3,7 +3,7 @@
 </script>
 
 <template>
-  <div class="view" id="v-trx" style="display:none">
+  <div class="view" id="v-trx">
     <div id="trxWarn"></div>
     <div id="trxBody">
       <div class="srcline">Sumber: OHLCV harian &middot; turnover = close &times; volume &middot; VWAP = typical price tertimbang volume</div>

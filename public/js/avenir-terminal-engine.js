@@ -1044,7 +1044,17 @@ function drawBalanceSheet(){
 }
 
 /* ---------- nav ---------- */
-function go(v){view=v;$$('.view').forEach(x=>x.classList.remove('on'));$('#v-'+v).classList.add('on');
+function go(v){
+  view=v;
+  $$('.view').forEach(x=>{
+    x.classList.remove('on');
+    x.style.display='none';
+  });
+  const target = $('#v-'+v);
+  if(target && target.classList){
+    target.classList.add('on');
+    target.style.display='block';
+  }
   $$('.nv').forEach(n=>n.classList.toggle('on',n.dataset.v===v));
   $$('.fk').forEach(n=>n.classList.toggle('on',n.dataset.v===v));
   if(v==='financial')renderFinancial();
@@ -1055,7 +1065,8 @@ function go(v){view=v;$$('.view').forEach(x=>x.classList.remove('on'));$('#v-'+v
   if(v==='quant')renderQuant();
   if(v==='flow')renderFlow();
   if(v==='profile')renderProfile();
-  keepTabsInView();}
+  keepTabsInView();
+}
 
 /* Pindah tab tidak lagi melompat ke paling atas. Yang dijaga hanya dua hal:
    bar tab tetap terlihat, dan posisi gulir tidak menggantung di bawah akhir

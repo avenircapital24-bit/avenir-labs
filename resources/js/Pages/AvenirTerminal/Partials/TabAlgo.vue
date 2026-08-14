@@ -3,7 +3,7 @@
 </script>
 
 <template>
-  <div class="view" id="v-algo" style="display:none">
+  <div class="view" id="v-algo">
     <div id="algWarn"></div>
     <div id="algBody">
       <div class="srcline" style="border-top:none;padding-top:0;margin-top:0;margin-bottom:14px">Backtest 5 tahun &middot; parameter dipilih in-sample, dinilai out-of-sample &middot; biaya 0,15% beli + 0,25% jual</div>

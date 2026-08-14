@@ -3,7 +3,7 @@
 </script>
 
 <template>
-  <div class="view" id="v-pola" style="display:none">
+  <div class="view" id="v-pola">
     <div id="paWarn"></div>
     <div id="paBody">
       <div class="srcline" style="border-top:none;padding-top:0;margin-top:0;margin-bottom:14px">Pola dideteksi dari pivot zigzag &middot; dinilai sejak bar konfirmasi &middot; * = |t| &ge; 2</div>

@@ -3,7 +3,7 @@
 </script>
 
 <template>
-  <div class="view" id="v-profile" style="display:none">
+  <div class="view" id="v-profile">
     <div id="pfAlertTop"></div>
     <div id="pfBody">
 

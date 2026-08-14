@@ -3,7 +3,7 @@
 </script>
 
 <template>
-  <div class="view" id="v-quant" style="display:none">
+  <div class="view" id="v-quant">
     <div id="qlWarn"></div>
     <div id="qlBody">
       <div class="srcline" style="border-top:none;padding-top:0;margin-top:0;margin-bottom:14px">GARCH(1,1) &amp; GJR-GARCH via maximum likelihood &middot; proyeksi Monte Carlo &middot; validasi Kupiec</div>

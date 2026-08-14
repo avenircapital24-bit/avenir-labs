@@ -3,7 +3,7 @@
 </script>
 
 <template>
-  <div class="view" id="v-risk" style="display:none">
+  <div class="view" id="v-risk">
     <div id="riskWarn"></div>
     <div id="riskBody">
       <div class="srcline">Sumber: harga penutupan harian &middot; metrik diannualisasi &radic;252 &middot; Rf 5,75%</div>
