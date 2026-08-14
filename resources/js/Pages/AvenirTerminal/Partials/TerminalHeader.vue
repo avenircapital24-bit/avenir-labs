@@ -20,6 +20,8 @@
     </div>
   </div>
 
+  <div id="topSummaryCard" style="margin-bottom:16px"></div>
+
   <div class="tabnav view-tabs" id="mainTabs" style="margin-bottom:20px">
     <button class="fk on" data-v="financial">Fundamental <span class="tag">FA</span></button>
     <button class="fk" data-v="risk">Technical &amp; Risk <span class="tag">TA</span></button>

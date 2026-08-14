@@ -132,7 +132,7 @@ function initTerminalApp() {
 
   <AppLayout>
     <div class="terminal-page-wrapper">
-      <div id="app" class="av-app">
+      <div id="app" class="av-app shell">
         <!-- Modular Header Component -->
         <TerminalHeader />
 
@@ -159,5 +159,10 @@ function initTerminalApp() {
   min-height: 100vh;
   background-color: #0b0e14;
   color: #e8eaed;
+}
+.av-app.shell {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 24px 20px 60px;
 }
 </style>

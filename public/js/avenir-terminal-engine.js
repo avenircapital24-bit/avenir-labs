@@ -827,27 +827,31 @@ function renderFinancial(){
     {k:'cff', n:'CFF', bars:[{name:'CFF',vals:Q.cff,col:'#A78BFA'}], money:true, latest:finLast(Q.cff)},
   ];
 
-  $('#fbody').innerHTML=`
-  <div class="card" style="display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap">
-    <div style="flex:1;min-width:230px">
-      <h2 style="font-size:22px;font-weight:800;letter-spacing:-.02em">${i.c} <span class="mut" style="font-size:12px;font-weight:600">Financials · IDR · Quarterly</span></h2>
-      <div class="dn2" style="color:var(--muted);font-size:12.5px;margin-top:3px">${i.n}</div>
-      <div class="tags" style="margin-top:8px">
-        <span class="tg" style="color:${scol(i.s)};border-color:${scol(i.s)}44">${i.s}</span>
-        <span class="tg">${i.si}</span><span class="tg">FS ${i.fd||'-'}</span>
-        ${Q.real
-          ? `<span class="tg" style="color:var(--grn);border-color:rgba(0,200,120,.4)">✓ DATA ASLI · Sectors</span>`
-          : `<span class="tg" style="color:var(--amb);border-color:rgba(240,169,75,.35)">⚑ DATA CONTOH</span>`}
+  const topSum = document.getElementById('topSummaryCard');
+  if(topSum) {
+    topSum.innerHTML = `
+    <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:16px 20px;margin-bottom:0">
+      <div style="flex:1;min-width:230px">
+        <h2 style="font-size:20px;font-weight:800;letter-spacing:-.02em;margin:0">${i.c} <span class="mut" style="font-size:12px;font-weight:600">Financials · IDR · Quarterly</span></h2>
+        <div class="dn2" style="color:var(--muted);font-size:12.5px;margin-top:2px">${i.n}</div>
+        <div class="tags" style="margin-top:8px">
+          <span class="tg" style="color:${scol(i.s)};border-color:${scol(i.s)}44">${i.s}</span>
+          <span class="tg">${i.si}</span><span class="tg">FS ${i.fd||'-'}</span>
+          ${Q.real
+            ? `<span class="tg" style="color:var(--grn);border-color:rgba(0,200,120,.4)">✓ DATA ASLI · Sectors</span>`
+            : `<span class="tg" style="color:var(--amb);border-color:rgba(240,169,75,.35)">⚑ DATA CONTOH</span>`}
+        </div>
       </div>
-    </div>
-    <div style="display:flex;gap:16px;flex-wrap:wrap">
-      <div><div class="fink">EPS</div><div class="finbig num ${finLast(Q.eps)>0?'up':'dn'}">${fmt(finLast(Q.eps),2)}</div><div class="fins">kuartal terakhir</div></div>
-      <div><div class="fink">ROE</div><div class="finbig num">${fmt(finLast(Q.roe),1)}<span class="finu">%</span></div><div class="fins">kuartalan</div></div>
-      <div><div class="fink">Net Margin</div><div class="finbig num">${fmt(finLast(Q.npm),1)}<span class="finu">%</span></div><div class="fins">kuartalan</div></div>
-      <div><div class="fink">D/E</div><div class="finbig num">${fmt(i.der,2)}<span class="finu">×</span></div><div class="fins">MRQ</div></div>
-    </div>
-  </div>
+      <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:center">
+        <div><div class="fink">EPS</div><div class="finbig num ${finLast(Q.eps)>0?'up':'dn'}">${fmt(finLast(Q.eps),2)}</div><div class="fins">kuartal terakhir</div></div>
+        <div><div class="fink">ROE</div><div class="finbig num">${fmt(finLast(Q.roe),1)}<span class="finu">%</span></div><div class="fins">kuartalan</div></div>
+        <div><div class="fink">Net Margin</div><div class="finbig num">${fmt(finLast(Q.npm),1)}<span class="finu">%</span></div><div class="fins">kuartalan</div></div>
+        <div><div class="fink">D/E</div><div class="finbig num">${fmt(i.der,2)}<span class="finu">×</span></div><div class="fins">MRQ</div></div>
+      </div>
+    </div>`;
+  }
 
+  $('#fbody').innerHTML=`
   ${Q.real
     ? `<div class="note" style="margin:0 0 14px;border-color:rgba(0,200,120,.3)"><b>Data asli — Sectors API.</b> 8 kuartal terakhir (Jun 2024 – Mar 2026), 1 titik per kuartal. Revenue, laba, neraca, dan arus kas dari laporan keuangan kuartalan.${Q.priceHistFull?' Rasio P/E (TTM) & P/BV memakai <b>closing price hari perdagangan terakhir tiap kuartal</b>.':' <b>P/E &amp; P/BV historis belum tersedia</b> (baru kuartal terakhir yang pakai harga asli) — histori 7 kuartal sebelumnya untuk 2 rasio ini masih kosong, bukan di-nol-kan.'}${Q.note?` <span style="color:var(--amb)">⚠ ${Q.note}</span>`:''}</div>`
     : `<div class="note w" style="margin:0 0 14px"><b>Data laporan keuangan belum ditarik untuk emiten ini.</b> Silakan lakukan sync data keuangan via menu Admin (EOD Uploads / Master Stock).</div>`}
