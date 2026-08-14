@@ -4,24 +4,35 @@
 
 <template>
   <div class="view" id="v-profile" style="display:none">
-    <div id="pfWarn"></div>
+    <div id="pfAlertTop"></div>
     <div id="pfBody">
-      <div class="card">
-        <div class="rsk-hdr">
-          <div>
-            <div class="rsk-tik"><span id="pfTicker">—</span> <span class="rsk-sub" id="pfName">—</span></div>
-            <div class="rsk-sub">Profil Emiten &amp; Informasi Korporasi</div>
-          </div>
+
+      <div class="tags" id="pfTags" style="margin-bottom:16px"></div>
+      <div id="pfAlert"></div>
+
+      <div class="strip" id="pfStrip"></div>
+
+      <div class="callout">
+        <div class="col">
+          <h3>Identitas &amp; Klasifikasi</h3>
+          <div id="pfIdent"></div>
+        </div>
+        <div class="col">
+          <h3>Neraca Ringkas &middot; per FS Date</h3>
+          <div id="pfBalance"></div>
         </div>
       </div>
 
-      <div class="card">
-        <div class="chd">
-          <div class="t">Riwayat Kinerja Kuartalan</div>
-          <div class="h">perbandingan revenue &amp; laba bersih</div>
-        </div>
-        <div class="rsk-cw h300"><canvas id="pfQChart"></canvas></div>
+      <div class="rsk-grid2">
+        <div class="card"><div class="chd"><div class="t">Rasio Kunci</div><div class="h">TTM / kuartal terakhir</div></div><table class="rsk-stat" id="pfRatio"></table></div>
+        <div class="card"><div class="chd"><div class="t">Skor Faktor Kuantitatif</div><div class="h">persentil vs universe (0–100)</div></div><div id="pfFactors"></div></div>
       </div>
+
+      <div class="card">
+        <div class="chd"><div class="t">Struktur Pemegang Saham &amp; Manajemen</div><div class="h">rekap data emiten</div></div>
+        <div id="pfInfo"></div>
+      </div>
+
     </div>
   </div>
 </template>

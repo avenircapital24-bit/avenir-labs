@@ -2375,8 +2375,59 @@ var FLOWDATA=(function(){
 const FLOW={active:null,charts:[],hidden:new Set()};
 function _flClear(){FLOW.charts.forEach(c=>{try{c.destroy()}catch(e){}});FLOW.charts=[];}
 
+function buildDummyFlowData(tk) {
+  const codes = Object.keys(BROKER_REG);
+  if (typeof RISKDATA !== 'undefined' && (!RISKDATA[tk] || !RISKDATA[tk].close)) {
+    RISKDATA[tk] = buildDummyRiskData(tk);
+  }
+  const D = (typeof RISKDATA !== 'undefined') ? RISKDATA[tk] : null;
+  const dates = (D && D.dates) ? D.dates.slice(-12) : ['2026-08-01','2026-08-02','2026-08-03','2026-08-04','2026-08-05','2026-08-06','2026-08-07','2026-08-10','2026-08-11','2026-08-12','2026-08-13','2026-08-14'];
+  const px = (D && D.close) ? D.close.slice(-12) : dates.map(() => 1000);
+  const vol = (D && D.vol) ? D.vol.slice(-12) : dates.map(() => 5000000);
+  
+  const seedOf = s => { let x = 0; for (let i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) >>> 0; return x || 1; };
+  let s = seedOf(tk);
+  const rnd = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
+  const bias = codes.map(() => rnd() * 2 - 1);
+  const w = codes.map(() => 0.4 + rnd());
+  const wsum = w.reduce((a, b) => a + b, 0);
+
+  const daily = dates.map((d, di) => ({
+    date: d,
+    brokers: codes.map((cd, bi) => {
+      const p = px[di] || 1000;
+      const totLot = Math.max(1, (vol[di] || 0) / 100) * (w[bi] / wsum);
+      const drift = Math.sin((di / dates.length) * Math.PI * 2 + bias[bi] * 3);
+      const bf = Math.min(0.85, Math.max(0.15, 0.5 + drift * 0.22));
+      const blot = Math.round(totLot * bf), slot = Math.round(totLot * (1 - bf));
+      return {
+        code: cd, bval: Math.round(blot * 100 * p), sval: Math.round(slot * 100 * p),
+        blot, slot, bfreq: Math.max(5, Math.round(blot / 900)), sfreq: Math.max(5, Math.round(slot / 900))
+      };
+    })
+  }));
+
+  const foreign = dates.map((d, di) => {
+    let net = 0;
+    daily[di].brokers.forEach((b, bi) => { if (BROKER_REG[codes[bi]].origin === 'foreign') net += b.bval - b.sval; });
+    return { date: d, net: Math.round(net) };
+  });
+
+  return {
+    ticker: tk,
+    range: { start: dates[0], end: dates[dates.length - 1], sessions: dates.length },
+    registry: BROKER_REG,
+    daily,
+    foreign,
+    is_dummy: true
+  };
+}
+
 function renderFlow(){
   const warn=document.getElementById('flowWarn'), body=document.getElementById('flowBody');
+  if (typeof FLOWDATA !== 'undefined' && !FLOWDATA[active]) {
+    FLOWDATA[active] = buildDummyFlowData(active);
+  }
   const D=(typeof FLOWDATA!=='undefined'&&FLOWDATA[active])?FLOWDATA[active]:((typeof window!=='undefined'&&window.__TERMINAL_DB&&window.__TERMINAL_DB.FLOWDATA)?window.__TERMINAL_DB.FLOWDATA[active]:null);
   if(!D || !D.daily || !D.daily.length){
     if(body) body.style.display='none';
@@ -4312,6 +4363,9 @@ function _qlClear() { QL.charts.forEach(c => { try { c.destroy() } catch (e) { }
 
 function renderQuant() {
   const body = document.getElementById('qlBody'), warn = document.getElementById('qlWarn');
+  if (typeof RISKDATA !== 'undefined' && !RISKDATA[active]) {
+    RISKDATA[active] = buildDummyRiskData(active);
+  }
   const D = (typeof RISKDATA !== 'undefined') ? RISKDATA[active] : null;
   if (!D) {
     if (body) body.style.display = 'none';
@@ -4817,6 +4871,9 @@ const ALG = { charts: [], busy: false, done: false, nullB: null };
 function _algClear() { ALG.charts.forEach(c => { try { c.destroy() } catch (e) { } }); ALG.charts = []; }
 
 function renderAlgo() {
+  if (typeof RISKDATA !== 'undefined' && !RISKDATA[active]) {
+    RISKDATA[active] = buildDummyRiskData(active);
+  }
   const warn = document.getElementById('algWarn'), body = document.getElementById('algBody');
   if (!ALG.done) {
     if (body) body.style.display = 'none';
@@ -6127,6 +6184,9 @@ function patternStats(datasets, horizons) {
 const PAT = { stats: null, busy: false };
 
 function renderPola() {
+  if (typeof RISKDATA !== 'undefined' && !RISKDATA[active]) {
+    RISKDATA[active] = buildDummyRiskData(active);
+  }
   const warn = document.getElementById('paWarn'), body = document.getElementById('paBody');
   if (!PAT.stats) {
     if (body) body.style.display = 'none';
