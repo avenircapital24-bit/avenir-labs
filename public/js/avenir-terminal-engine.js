@@ -696,65 +696,16 @@ function buildQuarters(i,N){
       releaseDate:q.labels.slice()
     };
   }
-  // ---- fallback: DATA CONTOH (dummy) ----
-  const rnd=seedRand(i.c);
-  const jit=(base,amp)=>base*(1+(rnd()*2-1)*amp);
-  // label kuartal mundur dari FS date (fallback: asумси 2026 Q1)
-  const fd=(i.fd||'03/31/2026');
-  let em=3, ey=2026;
-  const mm=fd.match(/(\d{2})\/(\d{2})\/(\d{4})/);
-  if(mm){em=+mm[1];ey=+mm[3];}
-  let q=Math.max(1,Math.min(4,Math.ceil(em/3)));
-  const labels=[], keys=[];
-  {let qq=q,yy=ey;const tmp=[];for(let k=0;k<N;k++){tmp.push(`${yy} Q${qq}`);qq--;if(qq<1){qq=4;yy--;}}labels.push(...tmp.reverse());}
-  // seed dari snapshot: revenue(sl), net income(pf), assets/liab/equity, eps, price(px)
-  const rev0=Math.abs(i.sl)||Math.abs(i.pf)*4||100;
-  const ni0 = i.pf!=null? i.pf : rev0*0.1;
-  const npm0= i.npm!=null? i.npm/100 : (rev0? ni0/rev0:0.1);
-  const as0 = i.as||rev0*3, lb0=i.lb||as0*0.5, eq0=i.eq||(as0-lb0);
-  const eps0= i.eps!=null? i.eps : 100;
-  const px0 = i.px||1000;
-  const bv0 = i.bv|| (eq0*1e9 / (eps0? (ni0*1e9/eps0):1e9)); // book value/share approx
-  const der0= i.der!=null? i.der : (eq0? lb0/eq0:0.8);
-
-  const out={labels, rev:[], ni:[], op:[], eps:[], npm:[], roe:[], roa:[], as:[], lb:[], eq:[], px:[], per:[], pbv:[], cfo:[], cfi:[], cff:[], releaseDate:[]};
-  // trajektori: tumbuh perlahan ke arah snapshot (kuartal terakhir = snapshot)
-  for(let k=0;k<N;k++){
-    const t=k/(N-1);                     // 0..1 (lama->baru)
-    const growth=0.82+0.18*t;            // ~ -18% di awal, konvergen ke snapshot
-    const rev=jit(rev0*growth,0.05);
-    const npm=Math.max(-0.5,Math.min(0.6, jit(npm0,0.12)));
-    const ni = rev*npm;
-    const op = ni*jit(1.28,0.06);        // operating profit > net income (pajak/bunga)
-    const eps= eps0*growth*jit(1,0.04);
-    const as = as0*(0.9+0.1*t)*jit(1,0.02);
-    const eq = eq0*(0.9+0.1*t)*jit(1,0.02);
-    const lb = as-eq;
-    const roe= eq? (ni/eq)*100 : null;
-    const roa= as? (ni/as)*100 : null;
-    // closing price akhir kuartal (simulasi) -> untuk PER/PBV
-    const px = px0*(0.75+0.25*t)*jit(1,0.06);
-    const per= eps>0? px/(eps): null;
-    const bvps= eq*1e9 / ((eps? (ni*1e9/eps):1e9)); // approx shares
-    const pbv= bvps>0? px/bvps : null;
-    // cash flow
-    const cfo= ni*jit(1.15,0.15);
-    const cfi= -Math.abs(rev)*jit(0.12,0.4);
-    const cff= (cfo+cfi)*-jit(0.55,0.5);
-    out.rev.push(rev); out.ni.push(ni); out.op.push(op); out.eps.push(eps);
-    out.npm.push(npm*100); out.roe.push(roe); out.roa.push(roa);
-    out.as.push(as); out.lb.push(lb); out.eq.push(eq);
-    out.px.push(px); out.per.push(per); out.pbv.push(pbv);
-    out.cfo.push(cfo); out.cfi.push(cfi); out.cff.push(cff);
-    // tanggal rilis approx (akhir kuartal)
-    out.releaseDate.push(labels[k]);
-  }
-  // paksa kuartal terakhir = snapshot asli biar konsisten dgn halaman Detail
-  const L=N-1;
-  out.rev[L]=rev0; out.ni[L]=ni0; out.eps[L]=eps0; out.as[L]=as0; out.lb[L]=lb0; out.eq[L]=eq0;
-  out.roe[L]=i.roe??out.roe[L]; out.roa[L]=i.roa??out.roa[L]; out.npm[L]=i.npm??out.npm[L];
-  out.per[L]=i.per??out.per[L]; out.pbv[L]=i.pbv??out.pbv[L]; out.px[L]=px0;
-  return out;
+  // Tanpa data QREAL: kembalikan struktur kosong (tanpa perhitungan dummy)
+  return {
+    real:false, empty:true, note:null, priceHistFull:false, labels:[],
+    rev:[], op:[], ni:[], eps:[],
+    npm:[], roe:[], roa:[],
+    as:[], lb:[], eq:[],
+    px:[], per:[], pbv:[], der:[],
+    cfo:[], cfi:[], cff:[],
+    releaseDate:[]
+  };
 }
 
 /* YoY (%) kuartalan: kuartal k vs k-4 */
@@ -864,7 +815,7 @@ function renderFinancial(){
         <span class="tg">${i.si}</span><span class="tg">FS ${i.fd||'-'}</span>
         ${Q.real
           ? `<span class="tg" style="color:var(--grn);border-color:rgba(0,200,120,.4)">✓ DATA ASLI · Sectors</span>`
-          : `<span class="tg" style="color:var(--amb);border-color:rgba(240,169,75,.35)">⚑ DATA CONTOH</span>`}
+          : ``}
       </div>
     </div>
     <div style="display:flex;gap:16px;flex-wrap:wrap">
@@ -877,7 +828,7 @@ function renderFinancial(){
 
   ${Q.real
     ? `<div class="note" style="margin:0 0 14px;border-color:rgba(0,200,120,.3)"><b>Data asli — Sectors API.</b> 8 kuartal terakhir (Jun 2024 – Mar 2026), 1 titik per kuartal. Revenue, laba, neraca, dan arus kas dari laporan keuangan kuartalan.${Q.priceHistFull?' Rasio P/E (TTM) & P/BV memakai <b>closing price hari perdagangan terakhir tiap kuartal</b>.':' <b>P/E &amp; P/BV historis belum tersedia</b> (baru kuartal terakhir yang pakai harga asli) — histori 7 kuartal sebelumnya untuk 2 rasio ini masih kosong, bukan di-nol-kan.'}${Q.note?` <span style="color:var(--amb)">⚠ ${Q.note}</span>`:''}</div>`
-    : `<div class="note w" style="margin:0 0 14px"><b>Data contoh (dummy).</b> Deret di bawah adalah <b>8 kuartal</b> simulasi yang di-seed dari fundamental terakhir emiten — untuk finalisasi UI/UX. Titik = <b>1 per kuartal</b> (Q1–Q4). Rasio P/E &amp; P/BV memakai <b>closing price hari terakhir tiap kuartal</b>. Emiten ini belum ditarik kuartalannya; aktifkan lewat QREAL.</div>`}
+    : `<div class="note" style="margin:0 0 14px;border-color:rgba(255,255,255,.1)"><b>Data laporan keuangan belum ditarik untuk emiten ini.</b> Silakan lakukan sync data keuangan via menu Admin (EOD Uploads / Master Stock).</div>`}
 
   </div>`;
 
@@ -2004,10 +1955,7 @@ function heroFor(code){
   if($$$('tlTicker')) $$$('tlTicker').textContent=code;
   const dm=$$$('tlDemo');
   if(dm){
-    let dummyFl=false;
-    try{ dummyFl=!!(FLOWDATA[code]&&FLOWDATA[code].is_dummy); }catch(e){}
-    const dummyPx=!!(D&&D.is_dummy);
-    dm.innerHTML = (dummyPx||dummyFl) ? '<span class="demo-tag">Data demo'+(dummyPx?'':' · flow')+'</span>' : '';
+    dm.innerHTML = '';
   }
   if($$$('heroTk')) $$$('heroTk').textContent = code + ' . JK';
   if($$$('heroName')) $$$('heroName').textContent = i ? i.n : (D ? D.name : code);
@@ -2293,8 +2241,7 @@ function drawFlow(tk){
     return (r.origin||'unknown').toLowerCase();};
   const colOf=c=>{const o=originOf(c); return o==='foreign'?C.red:(o==='bumn'?C.grn:(o==='domestic'?C.pur:C.mut));};
 
-  if($('flowRange')) $('flowRange').innerHTML=(D.range? (D.range.start+' — '+D.range.end+' · '+D.daily.length+' sesi') : '')
-    + (D.is_dummy? ' &nbsp;<span class="demo-tag">Data demo</span>' : '');
+  if($('flowRange')) $('flowRange').innerHTML=(D.range? (D.range.start+' — '+D.range.end+' · '+D.daily.length+' sesi') : '');
 
   /* ---- agregasi net per broker sepanjang periode ---- */
   const agg=new Map();
@@ -4826,8 +4773,7 @@ function drawAlgo() {
     if (!A) {
       const D = (typeof RISKDATA !== 'undefined') ? RISKDATA[active] : null;
       const why = !D ? 'tidak ada data harga'
-        : D.is_dummy ? 'memakai data demo, bukan harga asli'
-          : `hanya ${D.close.length} sesi (butuh ±400 untuk pemanasan indikator + dua periode uji)`;
+        : `hanya ${D.close.length} sesi (butuh ±400 untuk pemanasan indikator + dua periode uji)`;
       $('algDetail').innerHTML = `<tr><td class="lt" colspan="9">${active} tidak diuji: ${why}.</td></tr>`;
     } else {
       let t = '<tr><th class="lt">Strategi</th><th>CAGR IS</th><th>Sharpe IS</th><th>CAGR OOS</th><th>Sharpe OOS</th><th>Max DD OOS</th><th>Transaksi</th><th>Win</th><th>Status</th></tr>';
