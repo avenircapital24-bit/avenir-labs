@@ -685,12 +685,10 @@ function buildQuarters(i,N){
   N=N||8;
   if (!i) return { real: false, empty: true, labels: [], rev: [], op: [], ni: [], eps: [], npm: [], roe: [], roa: [], as: [], lb: [], eq: [], px: [], per: [], pbv: [], der: [], cfo: [], cfi: [], cff: [], releaseDate: [] };
 
-  // ---- DATA ASLI (Sectors API) bila tersedia dan memiliki data valid non-zero ----
+  // ---- DATA ASLI (Sectors API) bila tersedia dan memiliki deret data lebih dari 1 kuartal ----
   if(typeof QREAL!=='undefined' && QREAL[i.c]){
     const q=QREAL[i.c];
-    const hasValidRev = q.rev && q.rev.some(v => v != null && v !== 0 && isFinite(v));
-    const hasValidNi = q.ni && q.ni.some(v => v != null && v !== 0 && isFinite(v));
-    if (hasValidRev || hasValidNi) {
+    if(q.labels && q.labels.length > 1){
       return {
         real:true, note:q.note||null, priceHistFull:q.priceHistFull!==false, labels:q.labels.slice(),
         rev:q.rev.slice(), op:q.op.slice(), ni:q.ni.slice(), eps:q.eps.slice(),
@@ -703,35 +701,63 @@ function buildQuarters(i,N){
     }
   }
 
-  // Fallback dari master stock (byCode) bila QREAL 0 atau belum tersinkronisasi
-  const periodLabel = i.fd ? ('FS ' + i.fd) : 'MRQ 2026';
-  let revVal = i.rev || i.sl || 0; if (Math.abs(revVal) > 1e6) revVal /= 1e9;
-  let opVal = i.op || 0; if (Math.abs(opVal) > 1e6) opVal /= 1e9;
-  let niVal = i.ni || i.pf || (i.eps && i.sh ? i.eps * i.sh : 0); if (Math.abs(niVal) > 1e6) niVal /= 1e9;
-  const epsVal = i.eps || 0;
-  const roeVal = i.roe || 0;
-  const roaVal = i.roa || 0;
-  const npmVal = i.npm || (revVal ? (niVal / revVal) * 100 : 0);
-  const perVal = i.per || i.pe || 0;
-  const pbvVal = i.pbv || i.pb || 0;
-  const derVal = i.der || 0;
-  let asVal = i.as || 0; if (Math.abs(asVal) > 1e6) asVal /= 1e9;
-  let lbVal = i.lb || 0; if (Math.abs(lbVal) > 1e6) lbVal /= 1e9;
-  let eqVal = i.eq || 0; if (Math.abs(eqVal) > 1e6) eqVal /= 1e9;
-  let cfoVal = i.cfo || niVal; if (Math.abs(cfoVal) > 1e6) cfoVal /= 1e9;
-  let cfiVal = i.cfi || 0; if (Math.abs(cfiVal) > 1e6) cfiVal /= 1e9;
-  let cffVal = i.cff || 0; if (Math.abs(cffVal) > 1e6) cffVal /= 1e9;
+  // ---- fallback: DATA CONTOH (dummy) 8 Kuartal ----
+  const rnd=seedRand(i.c);
+  const jit=(base,amp)=>base*(1+(rnd()*2-1)*amp);
+  const fd=(i.fd||'03/31/2026');
+  let em=3, ey=2026;
+  const mm=fd.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+  if(mm){em=+mm[1];ey=+mm[3];}
+  let q=Math.max(1,Math.min(4,Math.ceil(em/3)));
+  const labels=[];
+  {let qq=q,yy=ey;const tmp=[];for(let k=0;k<N;k++){tmp.push(`${yy} Q${qq}`);qq--;if(qq<1){qq=4;yy--;}}labels.push(...tmp.reverse());}
 
-  return {
-    real: true, note: 'Ringkasan Laporan Keuangan dari Master Stock', priceHistFull: false,
-    labels: [periodLabel],
-    rev: [revVal], op: [opVal], ni: [niVal], eps: [epsVal],
-    npm: [npmVal], roe: [roeVal], roa: [roaVal],
-    as: [asVal], lb: [lbVal], eq: [eqVal],
-    px: [i.px || i.last || 0], per: [perVal], pbv: [pbvVal], der: [derVal],
-    cfo: [cfoVal], cfi: [cfiVal], cff: [cffVal],
-    releaseDate: [periodLabel]
-  };
+  let rev0=Math.abs(i.sl)||Math.abs(i.pf)*4||100; if (rev0 > 1e6) rev0 /= 1e9;
+  let ni0 = i.pf!=null? i.pf : rev0*0.1; if (Math.abs(ni0) > 1e6) ni0 /= 1e9;
+  let npm0= i.npm!=null? i.npm/100 : (rev0? ni0/rev0:0.1);
+  let as0 = i.as||rev0*3; if (Math.abs(as0) > 1e6) as0 /= 1e9;
+  let lb0 = i.lb||as0*0.5; if (Math.abs(lb0) > 1e6) lb0 /= 1e9;
+  let eq0 = i.eq||(as0-lb0); if (Math.abs(eq0) > 1e6) eq0 /= 1e9;
+  let eps0= i.eps!=null? i.eps : 100;
+  let px0 = i.px||1000;
+
+  const out={real:false, note:'Data contoh (dummy) 8 kuartal', priceHistFull:false, labels, rev:[], ni:[], op:[], eps:[], npm:[], roe:[], roa:[], as:[], lb:[], eq:[], px:[], per:[], pbv:[], cfo:[], cfi:[], cff:[], releaseDate:[]};
+  for(let k=0;k<N;k++){
+    const t=k/(N-1);
+    const growth=0.82+0.18*t;
+    const rev=jit(rev0*growth,0.05);
+    const npm=Math.max(-0.5,Math.min(0.6, jit(npm0,0.12)));
+    const ni = rev*npm;
+    const op = ni*jit(1.28,0.06);
+    const eps= eps0*growth*jit(1,0.04);
+    const as = as0*(0.9+0.1*t)*jit(1,0.02);
+    const eq = eq0*(0.9+0.1*t)*jit(1,0.02);
+    const lb = as-eq;
+    const roe= eq? (ni/eq)*100 : null;
+    const roa= as? (ni/as)*100 : null;
+    const px = px0*(0.75+0.25*t)*jit(1,0.06);
+    const per= eps>0? px/(eps): null;
+    const bvps= eq*1e9 / ((eps? (ni*1e9/eps):1e9));
+    const pbv= bvps>0? px/bvps : null;
+    const cfo= ni*jit(1.15,0.15);
+    const cfi= -Math.abs(rev)*jit(0.12,0.4);
+    const cff= (cfo+cfi)*-jit(0.55,0.5);
+    out.rev.push(rev); out.ni.push(ni); out.op.push(op); out.eps.push(eps);
+    out.npm.push(npm*100); out.roe.push(roe); out.roa.push(roa);
+    out.as.push(as); out.lb.push(lb); out.eq.push(eq);
+    out.px.push(px); out.per.push(per); out.pbv.push(pbv);
+    out.cfo.push(cfo); out.cfi.push(cfi); out.cff.push(cff);
+    out.releaseDate.push(labels[k]);
+  }
+  const L=N-1;
+  out.rev[L]=rev0; out.ni[L]=ni0; out.eps[L]=eps0; out.as[L]=as0; out.lb[L]=lb0; out.eq[L]=eq0;
+  if (i.roe != null) out.roe[L]=i.roe;
+  if (i.roa != null) out.roa[L]=i.roa;
+  if (i.npm != null) out.npm[L]=i.npm;
+  if (i.per != null) out.per[L]=i.per;
+  if (i.pbv != null) out.pbv[L]=i.pbv;
+  out.px[L]=px0;
+  return out;
 }
 
 /* YoY (%) kuartalan: kuartal k vs k-4 */
