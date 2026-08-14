@@ -984,14 +984,16 @@ window.addEventListener('keydown',e=>{ if(FKMAP[e.key]){e.preventDefault();go(FK
   if(track) track.innerHTML=html+html; // dobel utk loop mulus
 })();
 const q=$('#q'),sg=$('#sg');
-q.addEventListener('input',()=>{const t=q.value.trim().toLowerCase();
-  if(!t){sg.classList.remove('open');return;}
-  const hits=ISS.filter(i=>i.c.toLowerCase().startsWith(t)||i.n.toLowerCase().includes(t)).slice(0,10);
-  sg.innerHTML=hits.map(i=>`<div class="it" data-c="${i.c}"><b>${i.c}</b><span>${i.n.replace(/ Tbk\.?$/,'')} · ${i.s}</span></div>`).join('')||'<div class="it"><span>Tidak ditemukan</span></div>';
-  sg.classList.add('open');});
-sg.addEventListener('click',e=>{const it=e.target.closest('.it');if(!it||!it.dataset.c)return;setEmiten(it.dataset.c);q.value='';sg.classList.remove('open');});
-q.addEventListener('keydown',e=>{if(e.key==='Enter'){const c=q.value.trim().toUpperCase();if(byCode.has(c)){setEmiten(c);q.value='';sg.classList.remove('open');}}});
-document.addEventListener('click',e=>{if(!e.target.closest('.sb'))sg.classList.remove('open');});
+if(q && sg){
+  q.addEventListener('input',()=>{const t=q.value.trim().toLowerCase();
+    if(!t){sg.classList.remove('open');return;}
+    const hits=ISS.filter(i=>i.c.toLowerCase().startsWith(t)||i.n.toLowerCase().includes(t)).slice(0,10);
+    sg.innerHTML=hits.map(i=>`<div class="it" data-c="${i.c}"><b>${i.c}</b><span>${i.n.replace(/ Tbk\.?$/,'')} · ${i.s}</span></div>`).join('')||'<div class="it"><span>Tidak ditemukan</span></div>';
+    sg.classList.add('open');});
+  sg.addEventListener('click',e=>{const it=e.target.closest('.it');if(!it||!it.dataset.c)return;setEmiten(it.dataset.c);q.value='';sg.classList.remove('open');});
+  q.addEventListener('keydown',e=>{if(e.key==='Enter'){const c=q.value.trim().toUpperCase();if(byCode.has(c)){setEmiten(c);q.value='';sg.classList.remove('open');}}});
+  document.addEventListener('click',e=>{if(!e.target.closest('.sb'))sg.classList.remove('open');});
+}
 
 if($('#nissuer'))$('#nissuer').textContent=ISS.length;
 if($('#nenr'))$('#nenr').textContent=DB.enriched;
