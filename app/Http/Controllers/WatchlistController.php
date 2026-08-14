@@ -813,20 +813,20 @@ class WatchlistController extends Controller
         }
 
         if (isset($data['sections']) && is_array($data['sections'])) {
-            foreach ($data['sections'] as &$sec) {
-                foreach ($sec['screeners'] ?? [] as &$sc) {
-                    foreach ($sc['stocks'] ?? [] as &$st) {
-                        $attachLogo($st);
+            for ($i = 0; $i < count($data['sections']); $i++) {
+                for ($j = 0; $j < count($data['sections'][$i]['screeners'] ?? []); $j++) {
+                    for ($k = 0; $k < count($data['sections'][$i]['screeners'][$j]['stocks'] ?? []); $k++) {
+                        $attachLogo($data['sections'][$i]['screeners'][$j]['stocks'][$k]);
                     }
                 }
             }
         }
 
         if (isset($data['fundamental_sections']) && is_array($data['fundamental_sections'])) {
-            foreach ($data['fundamental_sections'] as &$sec) {
-                foreach ($sec['screeners'] ?? [] as &$sc) {
-                    foreach ($sc['stocks'] ?? [] as &$st) {
-                        $attachLogo($st);
+            for ($i = 0; $i < count($data['fundamental_sections']); $i++) {
+                for ($j = 0; $j < count($data['fundamental_sections'][$i]['screeners'] ?? []); $j++) {
+                    for ($k = 0; $k < count($data['fundamental_sections'][$i]['screeners'][$j]['stocks'] ?? []); $k++) {
+                        $attachLogo($data['fundamental_sections'][$i]['screeners'][$j]['stocks'][$k]);
                     }
                 }
             }
