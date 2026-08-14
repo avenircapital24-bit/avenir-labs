@@ -6418,12 +6418,26 @@ function indDailyRatio(dates, code, key) {
   });
 }
 
+function parsePeriodDate(pStr) {
+  if (!pStr) return Date.now();
+  let d = Date.parse(pStr);
+  if (!isNaN(d)) return d;
+  const match = String(pStr).match(/(?:20)?(\d{2})\s*Q([1-4])/i);
+  if (match) {
+    const yr = '20' + match[1];
+    const q = match[2];
+    const m = { '1': '03-31', '2': '06-30', '3': '09-30', '4': '12-31' }[q];
+    return Date.parse(`${yr}-${m}`);
+  }
+  return Date.now();
+}
+
 function valSeries(code) {
   const F = FINDATA.fin[code], D = (typeof RISKDATA !== 'undefined') ? RISKDATA[code] : null;
   if (!F || !D || D.is_dummy) return null;
   const avail = F.periods.map((p, i) => {
-    const t = Date.parse(p) + PUB_LAG_DAYS * 864e5;
-    return { t, eps: F.eps[i], bvps: F.bvps[i], sh: F.sh[i], rev: F.rev_ttm[i] };
+    const t = parsePeriodDate(p) + PUB_LAG_DAYS * 864e5;
+    return { t, eps: F.eps[i], bvps: F.bvps[i], sh: F.sh ? F.sh[i] : null, rev: F.rev_ttm ? F.rev_ttm[i] : null };
   }).filter(x => x.eps != null || x.bvps != null);
 
   const out = { dates: [], pe: [], pb: [], ps: [] };
@@ -7415,6 +7429,18 @@ function getFin(code) {
       sh.push(sharesEst);
     }
 
+    const periodsFormatted = (q.periods || q.labels || []).map(p => {
+      let d = Date.parse(p);
+      if (!isNaN(d)) return new Date(d).toISOString().slice(0, 10);
+      const match = String(p).match(/(?:20)?(\d{2})\s*Q([1-4])/i);
+      if (match) {
+        const yr = '20' + match[1];
+        const m = { '1': '03-31', '2': '06-30', '3': '09-30', '4': '12-31' }[match[2]];
+        return `${yr}-${m}`;
+      }
+      return p;
+    });
+
     const obj = {
       c: code,
       name: s.n || s.name || code,
@@ -7422,12 +7448,24 @@ function getFin(code) {
       sub: s.si || s.sub_industry || '',
       ss: s.si || s.sub_industry || '',
       labels: q.labels || [],
-      periods: q.periods || q.labels || [],
+      periods: periodsFormatted,
       rev_q: q.rev || [],
       op_q: q.op || [],
       ni_q: q.ni || [],
+      cfo_q: q.cfo || [],
+      cfi_q: q.cfi || [],
+      cff_q: q.cff || [],
+      as_q: q.as || [],
+      lb_q: q.lb || [],
+      eq_q: q.eq || [],
       eps: q.eps || [],
       bvps: q.bvps || [],
+      roe: q.roe || [],
+      roa: q.roa || [],
+      npm_ttm: q.npm || [],
+      pe: q.per || [],
+      pbv: q.pbv || [],
+      der: q.der || [],
       rev_ttm: rev_ttm,
       ni_ttm: ni_ttm,
       sh: sh,
