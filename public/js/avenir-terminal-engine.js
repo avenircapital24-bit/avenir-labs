@@ -7377,7 +7377,78 @@ function fundRatio(dates, kind) {          // pe / pb dari harga harian
   go(hasFund(active)?'financial':'risk');
 })();
 
+var _finCache = {};
+
+function getFin(code) {
+  if (!code) return null;
+  if (_finCache[code]) return _finCache[code];
+  if (typeof QREAL !== 'undefined' && QREAL && QREAL[code]) {
+    const q = QREAL[code];
+    const s = (typeof byCode !== 'undefined' && byCode.has(code)) ? byCode.get(code) : {};
+
+    const rev_ttm = [];
+    const ni_ttm = [];
+    const nRev = (q.rev || []).length;
+    for (let i = 0; i < nRev; i++) {
+      if (i < 3) {
+        let rSum = 0, nSum = 0;
+        for (let j = 0; j <= i; j++) {
+          rSum += (q.rev[j] || 0);
+          nSum += (q.ni[j] || 0);
+        }
+        rev_ttm.push(rSum * (4 / (i + 1)));
+        ni_ttm.push(nSum * (4 / (i + 1)));
+      } else {
+        let rSum = 0, nSum = 0;
+        for (let j = i - 3; j <= i; j++) {
+          rSum += (q.rev[j] || 0);
+          nSum += (q.ni[j] || 0);
+        }
+        rev_ttm.push(rSum);
+        ni_ttm.push(nSum);
+      }
+    }
+
+    const sh = [];
+    const sharesEst = (s.total_equity && s.book_value && s.book_value > 0) ? (s.total_equity / s.book_value) : null;
+    for (let i = 0; i < nRev; i++) {
+      sh.push(sharesEst);
+    }
+
+    const obj = {
+      c: code,
+      name: s.n || s.name || code,
+      sec: s.s || s.sector || 'General',
+      sub: s.si || s.sub_industry || '',
+      ss: s.si || s.sub_industry || '',
+      labels: q.labels || [],
+      periods: q.periods || q.labels || [],
+      rev_q: q.rev || [],
+      op_q: q.op || [],
+      ni_q: q.ni || [],
+      eps: q.eps || [],
+      bvps: q.bvps || [],
+      rev_ttm: rev_ttm,
+      ni_ttm: ni_ttm,
+      sh: sh,
+      qreal: true
+    };
+    _finCache[code] = obj;
+    return obj;
+  }
+  return null;
+}
+
 window.FINDATA = {
+  fin: new Proxy(_finCache, {
+    get: function(target, prop) {
+      if (typeof prop === 'string' && prop !== 'then') {
+        if (target[prop]) return target[prop];
+        return getFin(prop);
+      }
+      return target[prop];
+    }
+  }),
   sync: function() {
     if(typeof window !== 'undefined' && window.__TERMINAL_DB){
       if(window.__TERMINAL_DB.iss && typeof DB !== 'undefined'){
