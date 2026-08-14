@@ -683,6 +683,8 @@ function seedRand(str){let h=2166136261;for(let k=0;k<str.length;k++){h^=str.cha
    Jika emiten punya data kuartalan ASLI di QREAL (dari Sectors API), pakai itu. */
 function buildQuarters(i,N){
   N=N||8;
+  if (!i) return { real: false, empty: true, labels: [], rev: [], op: [], ni: [], eps: [], npm: [], roe: [], roa: [], as: [], lb: [], eq: [], px: [], per: [], pbv: [], der: [], cfo: [], cfi: [], cff: [], releaseDate: [] };
+
   // ---- DATA ASLI (Sectors API) bila tersedia ----
   if(typeof QREAL!=='undefined' && QREAL[i.c]){
     const q=QREAL[i.c];
@@ -696,15 +698,35 @@ function buildQuarters(i,N){
       releaseDate:q.labels.slice()
     };
   }
-  // Tanpa data QREAL: kembalikan struktur kosong (tanpa perhitungan dummy)
+
+  // Fallback dari master stock (byCode) bila QREAL belum tersinkronisasi
+  const periodLabel = i.fd ? ('FS ' + i.fd) : 'MRQ 2026';
+  const revVal = i.rev || i.sl || 0;
+  const opVal = i.op || 0;
+  const niVal = i.ni || (i.eps && i.sh ? i.eps * i.sh : 0);
+  const epsVal = i.eps || 0;
+  const roeVal = i.roe || 0;
+  const roaVal = i.roa || 0;
+  const npmVal = i.npm || (revVal ? (niVal / revVal) * 100 : 0);
+  const perVal = i.per || i.pe || 0;
+  const pbvVal = i.pbv || i.pb || 0;
+  const derVal = i.der || 0;
+  const asVal = i.as || 0;
+  const lbVal = i.lb || 0;
+  const eqVal = i.eq || 0;
+  const cfoVal = i.cfo || niVal;
+  const cfiVal = i.cfi || 0;
+  const cffVal = i.cff || 0;
+
   return {
-    real:false, empty:true, note:null, priceHistFull:false, labels:[],
-    rev:[], op:[], ni:[], eps:[],
-    npm:[], roe:[], roa:[],
-    as:[], lb:[], eq:[],
-    px:[], per:[], pbv:[], der:[],
-    cfo:[], cfi:[], cff:[],
-    releaseDate:[]
+    real: true, note: 'Ringkasan Laporan Keuangan dari Master Stock', priceHistFull: false,
+    labels: [periodLabel],
+    rev: [revVal], op: [opVal], ni: [niVal], eps: [epsVal],
+    npm: [npmVal], roe: [roeVal], roa: [roaVal],
+    as: [asVal], lb: [lbVal], eq: [eqVal],
+    px: [i.px || i.last || 0], per: [perVal], pbv: [pbvVal], der: [derVal],
+    cfo: [cfoVal], cfi: [cfiVal], cff: [cffVal],
+    releaseDate: [periodLabel]
   };
 }
 
@@ -773,10 +795,6 @@ function finChips(sec, items, sel){
 }
 
 function renderFinancial(){
-  // panel analisis berdiri sendiri: dirender lebih dulu supaya tetap tampil
-  // meski deret kuartalan Sectors tidak tersedia untuk emiten ini
-  try{ wireValTabs(); wireFinCards(); drawIncome(active); drawBalance(active); drawCashflow(active); drawIndustry(active);
-        drawFinTTM(active); drawValuation(active); drawFundAnalysis(active); }catch(e){ console.warn('FA:',e); }
   if(active && !hasFund(active)){
     $('#fbody').innerHTML='<div class="nodata">Data fundamental '+active+' tidak tersedia<span>Emiten di luar universe ter-cover</span></div>';
     return;
@@ -864,6 +882,17 @@ function renderFinancial(){
   drawFinSec('inc');
   drawFinSec('cf');
   drawBalanceSheet();
+
+  try {
+    wireValTabs();
+    wireFinCards();
+    drawIndustry(active);
+    drawFinTTM(active);
+    drawValuation(active);
+    drawFundAnalysis(active);
+  } catch(e) {
+    console.warn('FA render error:', e);
+  }
 
   $$('#fbody .finchips .tb[data-sec]').forEach(t=>t.addEventListener('click',()=>{
     const sec=t.dataset.sec,k=t.dataset.k; finSel[sec]=k;
