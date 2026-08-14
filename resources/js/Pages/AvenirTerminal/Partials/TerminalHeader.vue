@@ -3,6 +3,12 @@
 </script>
 
 <template>
+  <div class="topline" style="margin-bottom:12px">
+    <span class="dot"></span> LIVE DATASET
+    <span class="sp">·</span> DAILY OHLCV + FUNDAMENTAL KUARTALAN
+    <span class="sp">·</span> IDX: <span id="tlTicker">AALI</span> <span id="tlDemo"></span>
+  </div>
+
   <div class="top" style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;background:var(--panel);border:1px solid var(--border);border-radius:8px;margin-bottom:16px;flex-wrap:wrap;gap:16px">
     <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;flex:1;min-width:280px">
       <div style="width:280px">
@@ -20,9 +26,7 @@
     </div>
   </div>
 
-  <div id="topSummaryCard" style="margin-bottom:16px"></div>
-
-  <!-- Interactive Stock Price Chart Card (Above Tabs) -->
+  <!-- Interactive Stock Price Chart Card (ABOVE TABS) -->
   <div class="card tvcard" style="margin-bottom:16px">
     <div class="ch-bar">
       <span class="ch-sym" id="chSym">—</span>
