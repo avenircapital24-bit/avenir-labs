@@ -815,7 +815,7 @@ function renderFinancial(){
         <span class="tg">${i.si}</span><span class="tg">FS ${i.fd||'-'}</span>
         ${Q.real
           ? `<span class="tg" style="color:var(--grn);border-color:rgba(0,200,120,.4)">✓ DATA ASLI · Sectors</span>`
-          : ``}
+          : `<span class="tg" style="color:var(--amb);border-color:rgba(240,169,75,.35)">⚑ DATA CONTOH</span>`}
       </div>
     </div>
     <div style="display:flex;gap:16px;flex-wrap:wrap">
@@ -828,12 +828,42 @@ function renderFinancial(){
 
   ${Q.real
     ? `<div class="note" style="margin:0 0 14px;border-color:rgba(0,200,120,.3)"><b>Data asli — Sectors API.</b> 8 kuartal terakhir (Jun 2024 – Mar 2026), 1 titik per kuartal. Revenue, laba, neraca, dan arus kas dari laporan keuangan kuartalan.${Q.priceHistFull?' Rasio P/E (TTM) & P/BV memakai <b>closing price hari perdagangan terakhir tiap kuartal</b>.':' <b>P/E &amp; P/BV historis belum tersedia</b> (baru kuartal terakhir yang pakai harga asli) — histori 7 kuartal sebelumnya untuk 2 rasio ini masih kosong, bukan di-nol-kan.'}${Q.note?` <span style="color:var(--amb)">⚠ ${Q.note}</span>`:''}</div>`
-    : `<div class="note" style="margin:0 0 14px;border-color:rgba(255,255,255,.1)"><b>Data laporan keuangan belum ditarik untuk emiten ini.</b> Silakan lakukan sync data keuangan via menu Admin (EOD Uploads / Master Stock).</div>`}
+    : `<div class="note w" style="margin:0 0 14px"><b>Data laporan keuangan belum ditarik untuk emiten ini.</b> Silakan lakukan sync data keuangan via menu Admin (EOD Uploads / Master Stock).</div>`}
 
+  <!-- INCOME STATEMENT -->
+  <div class="card">
+    <div class="chd"><div class="t">Income Statement</div><div class="h">Quarterly · miliar IDR · klik metrik</div></div>
+    ${finChips('inc', INCS, finSel.inc)}
+    <div id="inc-latest" class="finlatest"></div>
+    <div class="chw"><svg class="cv" id="fc-inc" style="height:250px"></svg><div class="tip" id="tip-inc"></div></div>
+    <div class="lgd" id="inc-lgd"></div>
+  </div>
+
+  <!-- BALANCE SHEET -->
+  <div class="card">
+    <div class="chd"><div class="t">Balance Sheet</div><div class="h">Quarterly · miliar IDR · klik metrik</div></div>
+    <div class="tabs finchips">
+      <span class="tb ${finSel.bs==='comp'?'on':''}" data-sec="bs" data-k="comp">Aset vs Liabilitas</span>
+      <span class="tb ${finSel.bs==='der'?'on':''}" data-sec="bs" data-k="der">Rasio D/E</span>
+      <span class="tb ${finSel.bs==='snap'?'on':''}" data-sec="bs" data-k="snap">Komposisi terakhir</span>
+    </div>
+    <div id="bs-latest" class="finlatest"></div>
+    <div id="bs-body"></div>
+  </div>
+
+  <!-- CASH FLOW -->
+  <div class="card">
+    <div class="chd"><div class="t">Cash Flow</div><div class="h">Quarterly · miliar IDR · klik metrik</div></div>
+    ${finChips('cf', CFS, finSel.cf)}
+    <div id="cf-latest" class="finlatest"></div>
+    <div class="chw"><svg class="cv" id="fc-cf" style="height:250px"></svg><div class="tip" id="tip-cf"></div></div>
+    <div class="lgd" id="cf-lgd"></div>
   </div>`;
 
   finConf={Q, i, INDS, INCS, CFS};
-  drawBalanceSheet();   // 'inc' & neraca kini memakai kartu berbasis IDX   // kartu 'ind' digantikan Financial Indicators berbasis TTM
+  drawFinSec('inc');
+  drawFinSec('cf');
+  drawBalanceSheet();
 
   $$('#fbody .finchips .tb[data-sec]').forEach(t=>t.addEventListener('click',()=>{
     const sec=t.dataset.sec,k=t.dataset.k; finSel[sec]=k;
