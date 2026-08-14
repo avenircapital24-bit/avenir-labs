@@ -28,10 +28,10 @@
                 <b v-else>{{ formatDate(tradeDate) }}</b>
                 <span class="updlab"> · untuk sesi <b>{{ formatNextSession(nextSession) }}</b></span>
             </div>
-            <div class="pbtns">
+            <!-- <div class="pbtns">
                 <button class="btn green" @click="$emit('share')">⤴ Bagikan</button>
                 <button class="btn" @click="$emit('print')">⎙ Cetak / PDF</button>
-            </div>
+            </div> -->
         </div>
     </div>
 </template>
