@@ -184,6 +184,33 @@
           <table class="rsk-stat" id="taDiag"></table>
         </div>
       </div>
+
+      <div class="card">
+        <div class="chd"><div class="t">Ringkasan Teknikal</div><div class="h">skor berbasis aturan</div></div>
+        <div id="taVerdict"></div>
+      </div>
+
+      <div class="card">
+        <div class="chd"><div class="t">Peta Musiman &middot; Return Bulanan</div><div class="h">hijau positif &middot; merah negatif</div></div>
+        <div class="rsk-hm-scroll"><table class="rsk-hm" id="heatmapTable"></table></div>
+      </div>
+
+      <div class="rsk-grid2">
+        <div class="card"><div class="chd"><div class="t">Risk / Return Summary</div></div><table class="rsk-stat" id="statTable1"></table></div>
+        <div class="card"><div class="chd"><div class="t">Distribusi &amp; Tail Risk</div></div><table class="rsk-stat" id="statTable2"></table></div>
+      </div>
+
+      <div class="card">
+        <div class="chd"><div class="t">Trailing Returns</div><div class="h">per periode &middot; anualisasi &radic;252 &middot; periode di luar rentang data ditandai &mdash;</div></div>
+        <table class="rsk-stat" id="trailTable"></table>
+      </div>
+
+      <div class="card">
+        <div class="chd"><div class="t">Drawdown Episodes</div><div class="h">5 koreksi terdalam</div></div>
+        <table class="rsk-stat" id="drawdownTable"></table>
+      </div>
+
+      <div class="rsk-tooltip" id="hmTooltip"></div>
     </div>
   </div>
 </template>

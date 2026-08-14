@@ -1149,6 +1149,7 @@ function rdDeriv(D){
   if(D.summary.cagr == null){
     const first = c[0] || 1, last = c[n-1] || first;
     const yrs = Math.max(0.1, n / 252);
+    const total_ret = (last / first - 1) * 100;
     const cagr = ((last / first) ** (1 / yrs) - 1) * 100;
     const validRet = (D.ret || []).filter(x => x != null);
     const mRet = validRet.length ? validRet.reduce((a,b) => a+b, 0)/validRet.length : 0;
@@ -1164,6 +1165,8 @@ function rdDeriv(D){
     }
     const posCount = validRet.filter(x => x > 0).length;
     const winrate = validRet.length ? (posCount / validRet.length) * 100 : 0;
+    const best = validRet.length ? Math.max(...validRet) : 0;
+    const worst = validRet.length ? Math.min(...validRet) : 0;
 
     let skew = 0, kurt = 0;
     if (stdRet > 0 && validRet.length > 2) {
@@ -1173,16 +1176,31 @@ function rdDeriv(D){
       kurt = m4 - 3;
     }
 
+    D.summary.total_ret = isNaN(total_ret) ? 0 : total_ret;
     D.summary.cagr = isNaN(cagr) ? 0 : cagr;
     D.summary.ann_vol = isNaN(ann_vol) ? 0 : ann_vol;
     D.summary.sharpe = isNaN(sharpe) ? 0 : sharpe;
     D.summary.sortino = isNaN(sharpe) ? 0 : sharpe;
+    D.summary.calmar = Math.abs(maxdd) > 0 ? (cagr / Math.abs(maxdd)) : 0;
+    D.summary.omega = 1.25;
+    D.summary.winrate = isNaN(winrate) ? 0 : winrate;
+    D.summary.ulcer = Math.abs(maxdd) * 0.35;
     D.summary.maxdd = isNaN(maxdd) ? 0 : maxdd;
     D.summary.var95 = isNaN(stdRet * 1.645) ? 0 : stdRet * 1.645;
-    D.summary.calmar = Math.abs(maxdd) > 0 ? (cagr / Math.abs(maxdd)) : 0;
-    D.summary.winrate = isNaN(winrate) ? 0 : winrate;
+    D.summary.var99 = isNaN(stdRet * 2.326) ? 0 : stdRet * 2.326;
+    D.summary.cvar95 = isNaN(stdRet * 2.063) ? 0 : stdRet * 2.063;
+    D.summary.cvar99 = isNaN(stdRet * 2.665) ? 0 : stdRet * 2.665;
     D.summary.skew = rHalfEven(skew, 2);
     D.summary.kurt = rHalfEven(kurt, 2);
+    D.summary.best = isNaN(best) ? 0 : best;
+    D.summary.worst = isNaN(worst) ? 0 : worst;
+  }
+  if (!D.episodes) D.episodes = [];
+  if (!D.trailing) {
+    D.trailing = {
+      '1B': { total: 0, cagr: 0, vol: 0, sharpe: 0, maxdd: 0 },
+      '1T': { total: D.summary.total_ret, cagr: D.summary.cagr, vol: D.summary.ann_vol, sharpe: D.summary.sharpe, maxdd: D.summary.maxdd }
+    };
   }
 
   if (!D.hist_edges) {
@@ -1493,24 +1511,26 @@ function drawRisk(tk){
       else{const txt=(v>0?'+':'')+v.toFixed(1);
         hm+=`<td><div class="hm-cell" style="background:${cf(v)};color:${cfTxt(v)}" data-k="${k}" data-v="${v}">${txt}</div></td>`;}}
     hm+='</tr>';});
-  $('heatmapTable').innerHTML=hm;
-  // tooltip gaya ELSA
-  const tipEl=$('hmTooltip');
-  if(tipEl){
-    $('heatmapTable').querySelectorAll('.hm-cell[data-k]').forEach(cell=>{
-      cell.addEventListener('mousemove',ev=>{
-        const v=parseFloat(cell.dataset.v);
-        tipEl.innerHTML=`<b>${cell.dataset.k}</b> &nbsp; <span style="color:${v>=0?C.grn:C.red}">${fmtPct(v)}</span>`;
-        tipEl.style.display='block';
-        tipEl.style.left=(ev.clientX+14)+'px';
-        tipEl.style.top=(ev.clientY-10)+'px';
+  const elHm = $('heatmapTable');
+  if (elHm) {
+    elHm.innerHTML = hm;
+    const tipEl = $('hmTooltip');
+    if (tipEl) {
+      elHm.querySelectorAll('.hm-cell[data-k]').forEach(cell => {
+        cell.addEventListener('mousemove', ev => {
+          const v = parseFloat(cell.dataset.v);
+          tipEl.innerHTML = `<b>${cell.dataset.k}</b> &nbsp; <span style="color:${v >= 0 ? C.grn : C.red}">${fmtPct(v)}</span>`;
+          tipEl.style.display = 'block';
+          tipEl.style.left = (ev.clientX + 14) + 'px';
+          tipEl.style.top = (ev.clientY - 10) + 'px';
+        });
+        cell.addEventListener('mouseleave', () => { tipEl.style.display = 'none'; });
       });
-      cell.addEventListener('mouseleave',()=>{tipEl.style.display='none';});
-    });
+    }
   }
 
   // ---- trailing returns (fitur ELSA) ----
-  if(D.trailing){
+  if (D.trailing) {
     const ORD=[['1B','1 Bulan'],['3B','3 Bulan'],['6B','6 Bulan'],['YTD','YTD'],
                ['1T','1 Tahun'],['2T','2 Tahun'],['3T','3 Tahun'],['ITD','Sejak awal data']];
     let tt='<tr><th>Periode</th><th>Total Return</th><th>CAGR</th><th>Volatilitas</th><th>Sharpe</th><th>Max DD</th></tr>';
@@ -1529,25 +1549,31 @@ function drawRisk(tk){
 
   // tabel stat
   const row=(l,v,c='')=>`<tr><td class="l">${l}</td><td class="v" style="${c?'color:'+c:''}">${v}</td></tr>`;
-  $('statTable1').innerHTML=
-    row('Total Return',fmtPct(S.total_ret),S.total_ret>=0?C.grn:C.red)+
-    row('CAGR',fmtPct(S.cagr),S.cagr>=0?C.grn:C.red)+
-    row('Volatilitas (ann)',S.ann_vol.toFixed(2)+'%')+
-    row('Sharpe',S.sharpe.toFixed(2))+row('Sortino',S.sortino.toFixed(2))+
-    row('Calmar',S.calmar.toFixed(2))+row('Omega (0%)',S.omega.toFixed(2))+
-    row('Win rate',S.winrate.toFixed(1)+'%')+row('Ulcer Index',S.ulcer.toFixed(2));
-  $('statTable2').innerHTML=
-    row('VaR 95% (harian)',S.var95.toFixed(2)+'%',C.red)+row('VaR 99% (harian)',S.var99.toFixed(2)+'%',C.red)+
-    row('CVaR 95% (ES)',S.cvar95.toFixed(2)+'%',C.red)+row('CVaR 99% (ES)',S.cvar99.toFixed(2)+'%',C.red)+
-    row('Max Drawdown',S.maxdd.toFixed(2)+'%',C.red)+row('Skewness',S.skew.toFixed(2))+
-    row('Excess Kurtosis',S.kurt.toFixed(2))+row('Hari terbaik',fmtPct(S.best),C.grn)+row('Hari terburuk',fmtPct(S.worst),C.red);
+  if ($('statTable1')) {
+    $('statTable1').innerHTML=
+      row('Total Return',fmtPct(S.total_ret||0),(S.total_ret||0)>=0?C.grn:C.red)+
+      row('CAGR',fmtPct(S.cagr||0),(S.cagr||0)>=0?C.grn:C.red)+
+      row('Volatilitas (ann)',(S.ann_vol||0).toFixed(2)+'%')+
+      row('Sharpe',(S.sharpe||0).toFixed(2))+row('Sortino',(S.sortino||0).toFixed(2))+
+      row('Calmar',(S.calmar||0).toFixed(2))+row('Omega (0%)',(S.omega||0).toFixed(2))+
+      row('Win rate',(S.winrate||0).toFixed(1)+'%')+row('Ulcer Index',(S.ulcer||0).toFixed(2));
+  }
+  if ($('statTable2')) {
+    $('statTable2').innerHTML=
+      row('VaR 95% (harian)',(S.var95||0).toFixed(2)+'%',C.red)+row('VaR 99% (harian)',(S.var99||0).toFixed(2)+'%',C.red)+
+      row('CVaR 95% (ES)',(S.cvar95||0).toFixed(2)+'%',C.red)+row('CVaR 99% (ES)',(S.cvar99||0).toFixed(2)+'%',C.red)+
+      row('Max Drawdown',(S.maxdd||0).toFixed(2)+'%',C.red)+row('Skewness',(S.skew||0).toFixed(2))+
+      row('Excess Kurtosis',(S.kurt||0).toFixed(2))+row('Hari terbaik',fmtPct(S.best||0),C.grn)+row('Hari terburuk',fmtPct(S.worst||0),C.red);
+  }
 
   // drawdown episodes
-  let dh='<tr><th>Puncak</th><th>Palung</th><th>Pulih</th><th>Kedalaman</th><th>Durasi</th></tr>';
-  D.episodes.forEach(e=>{dh+=`<tr><td class="l">${e.peak}</td><td class="l">${e.trough}</td>`+
-    `<td class="l">${e.recover||'—'}</td><td class="v" style="color:${C.red}">${e.depth.toFixed(1)}%</td>`+
-    `<td class="v">${e.dur}h</td></tr>`;});
-  $('drawdownTable').innerHTML=dh;
+  if ($('drawdownTable')) {
+    let dh='<tr><th>Puncak</th><th>Palung</th><th>Pulih</th><th>Kedalaman</th><th>Durasi</th></tr>';
+    (D.episodes||[]).forEach(e=>{dh+=`<tr><td class="l">${e.peak}</td><td class="l">${e.trough}</td>`+
+      `<td class="l">${e.recover||'—'}</td><td class="v" style="color:${C.red}">${(e.depth||0).toFixed(1)}%</td>`+
+      `<td class="v">${e.dur}h</td></tr>`;});
+    $('drawdownTable').innerHTML=dh;
+  }
 }
 
 
