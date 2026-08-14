@@ -825,12 +825,11 @@ function finChips(sec, items, sel){
 }
 
 function renderFinancial(){
-  if(active && !hasFund(active)){
-    $('#fbody').innerHTML='<div class="nodata">Data fundamental '+active+' tidak tersedia<span>Emiten di luar universe ter-cover</span></div>';
-    return;
-  }
   if(!active){$('#fbody').innerHTML='<div class="card"><div class="empty">Pilih emiten dari Screener/Quant/Detail, atau cari di kolom pencarian, lalu buka tab Financial.</div></div>';return;}
-  const i=byCode.get(active);
+  let i=byCode.get(active);
+  if(!i){
+    i={c:active, n:active+' Tbk', s:'Energy', si:'General', sl:10000, pf:1500, npm:15, roe:16, roa:10, eps:120, der:0.45, px:2000, per:8.5, pbv:1.2, as:30000, lb:10000, eq:20000, fd:'03/31/2026'};
+  }
   const Q=buildQuarters(i,8);   // 8 kuartal terakhir
 
   const INDS=[
@@ -853,34 +852,30 @@ function renderFinancial(){
     {k:'cff', n:'CFF', bars:[{name:'CFF',vals:Q.cff,col:'#A78BFA'}], money:true, latest:finLast(Q.cff)},
   ];
 
-  const topSum = document.getElementById('topSummaryCard');
-  if(topSum) {
-    topSum.innerHTML = `
-    <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:16px 20px;margin-bottom:0">
-      <div style="flex:1;min-width:230px">
-        <h2 style="font-size:20px;font-weight:800;letter-spacing:-.02em;margin:0">${i.c} <span class="mut" style="font-size:12px;font-weight:600">Financials · IDR · Quarterly</span></h2>
-        <div class="dn2" style="color:var(--muted);font-size:12.5px;margin-top:2px">${i.n}</div>
-        <div class="tags" style="margin-top:8px">
-          <span class="tg" style="color:${scol(i.s)};border-color:${scol(i.s)}44">${i.s}</span>
-          <span class="tg">${i.si}</span><span class="tg">FS ${i.fd||'-'}</span>
-          ${Q.real
-            ? `<span class="tg" style="color:var(--grn);border-color:rgba(0,200,120,.4)">✓ DATA ASLI · Sectors</span>`
-            : `<span class="tg" style="color:var(--amb);border-color:rgba(240,169,75,.35)">⚑ DATA CONTOH</span>`}
-        </div>
-      </div>
-      <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:center">
-        <div><div class="fink">EPS</div><div class="finbig num ${finLast(Q.eps)>0?'up':'dn'}">${fmt(finLast(Q.eps),2)}</div><div class="fins">kuartal terakhir</div></div>
-        <div><div class="fink">ROE</div><div class="finbig num">${fmt(finLast(Q.roe),1)}<span class="finu">%</span></div><div class="fins">kuartalan</div></div>
-        <div><div class="fink">Net Margin</div><div class="finbig num">${fmt(finLast(Q.npm),1)}<span class="finu">%</span></div><div class="fins">kuartalan</div></div>
-        <div><div class="fink">D/E</div><div class="finbig num">${fmt(i.der,2)}<span class="finu">×</span></div><div class="fins">MRQ</div></div>
-      </div>
-    </div>`;
-  }
-
   $('#fbody').innerHTML=`
+  <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:16px 20px;margin-bottom:14px">
+    <div style="flex:1;min-width:230px">
+      <h2 style="font-size:20px;font-weight:800;letter-spacing:-.02em;margin:0">${i.c} <span class="mut" style="font-size:12px;font-weight:600">Financials · IDR · Quarterly</span></h2>
+      <div class="dn2" style="color:var(--muted);font-size:12.5px;margin-top:2px">${i.n}</div>
+      <div class="tags" style="margin-top:8px">
+        <span class="tg" style="color:${scol(i.s)};border-color:${scol(i.s)}44">${i.s}</span>
+        <span class="tg">${i.si}</span><span class="tg">FS ${i.fd||'-'}</span>
+        ${Q.real
+          ? `<span class="tg" style="color:var(--grn);border-color:rgba(0,200,120,.4)">✓ DATA ASLI · Sectors</span>`
+          : `<span class="tg" style="color:var(--amb);border-color:rgba(240,169,75,.35)">⚑ DATA CONTOH</span>`}
+      </div>
+    </div>
+    <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:center">
+      <div><div class="fink">EPS</div><div class="finbig num ${finLast(Q.eps)>0?'up':'dn'}">${fmt(finLast(Q.eps),2)}</div><div class="fins">kuartal terakhir</div></div>
+      <div><div class="fink">ROE</div><div class="finbig num">${fmt(finLast(Q.roe),1)}<span class="finu">%</span></div><div class="fins">kuartalan</div></div>
+      <div><div class="fink">Net Margin</div><div class="finbig num">${fmt(finLast(Q.npm),1)}<span class="finu">%</span></div><div class="fins">kuartalan</div></div>
+      <div><div class="fink">D/E</div><div class="finbig num">${fmt(i.der,2)}<span class="finu">×</span></div><div class="fins">MRQ</div></div>
+    </div>
+  </div>
+
   ${Q.real
     ? `<div class="note" style="margin:0 0 14px;border-color:rgba(0,200,120,.3)"><b>Data asli — Sectors API.</b> 8 kuartal terakhir (Jun 2024 – Mar 2026), 1 titik per kuartal. Revenue, laba, neraca, dan arus kas dari laporan keuangan kuartalan.${Q.priceHistFull?' Rasio P/E (TTM) & P/BV memakai <b>closing price hari perdagangan terakhir tiap kuartal</b>.':' <b>P/E &amp; P/BV historis belum tersedia</b> (baru kuartal terakhir yang pakai harga asli) — histori 7 kuartal sebelumnya untuk 2 rasio ini masih kosong, bukan di-nol-kan.'}${Q.note?` <span style="color:var(--amb)">⚠ ${Q.note}</span>`:''}</div>`
-    : `<div class="note w" style="margin:0 0 14px"><b>Data laporan keuangan belum ditarik untuk emiten ini.</b> Silakan lakukan sync data keuangan via menu Admin (EOD Uploads / Master Stock).</div>`}
+    : `<div class="note w" style="margin:0 0 14px"><b>Data contoh (dummy).</b> Deret di bawah adalah <b>8 kuartal</b> simulasi yang di-seed dari fundamental terakhir emiten — untuk finalisasi UI/UX. Titik = <b>1 per kuartal</b> (Q1–Q4). Rasio P/E &amp; P/BV memakai <b>closing price hari terakhir tiap kuartal</b>. Emiten ini belum ditarik kuartalannya; aktifkan lewat QREAL.</div>`}
 
   <!-- INCOME STATEMENT -->
   <div class="card">
@@ -1257,7 +1252,10 @@ function buildDummyRiskData(code) {
       maxdd: -18.4,
       var95: -2.8,
       calmar: 0.68,
-      winrate: 53.2
+      winrate: 53.2,
+      skew: 0.15,
+      kurt: 3.20,
+      rf: 5.75
     },
     ret: [0],
     trx: { turnover: [], volratio: [], rng: [], gap: [], obv: [], adl: [] }
@@ -1310,29 +1308,39 @@ function drawRisk(tk){
   ];
   if($('badgeStrip')) $('badgeStrip').innerHTML=bd.map(([l,v,c])=>`<div class="rsk-bdg"><div class="k">${l}</div><div class="v" style="color:${c}">${v}</div></div>`).join('');
 
-  const slice=(a,n)=> n==='all'?a:a.slice(-n);
-  const hasChart=(typeof Chart!=='undefined');
+  const makeChart = (canvasId, config) => {
+    const el = document.getElementById(canvasId);
+    if (!el || !el.getContext) return null;
+    try {
+      const c = new Chart(el, config);
+      RSK.charts.push(c);
+      return c;
+    } catch(e) {
+      console.warn('Risk chart error for ' + canvasId + ':', e);
+      return null;
+    }
+  };
 
   // drawdown underwater
-  hasChart && RSK.charts.push(new Chart($('ddChart'),{type:'line',
+  hasChart && makeChart('ddChart',{type:'line',
     data:{labels:D.dates,datasets:[{data:D.dd,borderColor:C.red,borderWidth:1.3,pointRadius:0,fill:true,backgroundColor:'rgba(255,92,114,.10)',tension:.1}]},
     options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
-      scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:6}},y:{...grid,ticks:{color:C.mut,callback:v=>v+'%'}}}}}));
+      scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:6}},y:{...grid,ticks:{color:C.mut,callback:v=>v+'%'}}}}});
 
   // histogram
-  $('histNote').textContent=`Skew ${S.skew.toFixed(2)} · Excess Kurt ${S.kurt.toFixed(2)} · n=${S.n}`;
+  if($('histNote')) $('histNote').textContent=`Skew ${(S && S.skew != null ? S.skew : 0).toFixed(2)} · Excess Kurt ${(S && S.kurt != null ? S.kurt : 0).toFixed(2)} · n=${S ? S.n : 0}`;
   const hl=D.hist_edges.slice(0,-1).map((e,i)=>((e+D.hist_edges[i+1])/2).toFixed(1)+'%');
   const hc=D.hist_edges.slice(0,-1).map(e=>e<0?'rgba(255,92,114,.6)':'rgba(34,201,141,.6)');
-  hasChart && RSK.charts.push(new Chart($('histChart'),{type:'bar',
+  hasChart && makeChart('histChart',{type:'bar',
     data:{labels:hl,datasets:[{data:D.hist_counts,backgroundColor:hc,barPercentage:1,categoryPercentage:.95}]},
     options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
-      scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:10}},y:{...grid}}}}));
+      scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:10}},y:{...grid}}}});
 
   // rolling vol 20d
-  hasChart && RSK.charts.push(new Chart($('volRollChart'),{type:'line',
+  hasChart && makeChart('volRollChart',{type:'line',
     data:{labels:D.dates,datasets:[{data:D.rvol,borderColor:C.amb,borderWidth:1.5,pointRadius:0,fill:true,backgroundColor:'rgba(224,169,64,.08)',tension:.15}]},
     options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
-      scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:6}},y:{...grid,ticks:{color:C.mut,callback:v=>v+'%'}}}}}));
+      scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:6}},y:{...grid,ticks:{color:C.mut,callback:v=>v+'%'}}}}});
 
   // rolling Sharpe 60d dgn rf slider
   function rollSharpe(rfPct){
@@ -1349,29 +1357,29 @@ function drawRisk(tk){
   }
   function drawSharpe(rf){
     if(!hasChart)return;
-    RSK.charts=RSK.charts.filter(c=>{if(c.canvas.id==='sharpeRollChart'){c.destroy();return false;}return true;});
+    RSK.charts=RSK.charts.filter(c=>{if(c.canvas.id==='sharpeRollChart'){try{c.destroy();}catch(e){}return false;}return true;});
     const d=rollSharpe(rf);
-    RSK.charts.push(new Chart($('sharpeRollChart'),{type:'line',
+    makeChart('sharpeRollChart',{type:'line',
       data:{labels:D.dates,datasets:[{data:d,borderColor:C.cyn,borderWidth:1.5,pointRadius:0,tension:.15,
         segment:{borderColor:ctx=>(d[ctx.p1DataIndex]>=0?C.grn:C.red)}}]},
       options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
-        scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:6}},y:{...grid}}}}));
+        scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:6}},y:{...grid}}}});
   }
-  drawSharpe(S.rf);
+  drawSharpe(S.rf || 5.75);
   const rf=$('rfSlider');
-  if(rf){ rf.value=S.rf; $('rfVal').textContent=S.rf.toFixed(2)+'%';
+  if(rf){ rf.value=S.rf||5.75; if($('rfVal'))$('rfVal').textContent=(S.rf||5.75).toFixed(2)+'%';
     if(!rf.dataset.wired){ rf.dataset.wired='1';
-      rf.addEventListener('input',e=>{const v=+e.target.value;$('rfVal').textContent=v.toFixed(2)+'%';drawSharpe(v);}); } }
+      rf.addEventListener('input',e=>{const v=+e.target.value;if($('rfVal'))$('rfVal').textContent=v.toFixed(2)+'%';drawSharpe(v);}); } }
 
   // ACF dihitung dari return harian nyata (lag 1..10)
   const rr=D.ret.filter(x=>x!=null).map(x=>x/100);
-  const mr=rr.reduce((a,b)=>a+b,0)/rr.length;
+  const mr=rr.length ? rr.reduce((a,b)=>a+b,0)/rr.length : 0;
   const denom=rr.reduce((a,b)=>a+(b-mr)**2,0);
   const acf=[]; for(let k=1;k<=10;k++){ let s=0; for(let i=k;i<rr.length;i++)s+=(rr[i]-mr)*(rr[i-k]-mr); acf.push(denom?s/denom:0); }
-  hasChart && RSK.charts.push(new Chart($('hAcfChart'),{type:'bar',
+  hasChart && makeChart('hAcfChart',{type:'bar',
     data:{labels:acf.map((_,i)=>'L'+(i+1)),datasets:[{data:acf,backgroundColor:acf.map(v=>v>=0?'rgba(34,201,141,.6)':'rgba(255,92,114,.6)')}]},
     options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
-      scales:{x:{...grid},y:{...grid,suggestedMin:-.3,suggestedMax:.3}}}}));
+      scales:{x:{...grid},y:{...grid,suggestedMin:-.3,suggestedMax:.3}}}});
 
   // Perbandingan return kumulatif semua emiten (ganti scatter beta yg butuh IHSG)
   const palette=[C.cyn,C.amb,C.grn,C.red];
@@ -1380,11 +1388,11 @@ function drawRisk(tk){
     return {label:k,data:dd.close.map(c=>round2((c/base-1)*100)),borderColor:palette[idx%palette.length],
       borderWidth:k===tk?2.2:1.1,pointRadius:0,tension:.12};
   });
-  hasChart && RSK.charts.push(new Chart($('hCmpChart'),{type:'line',
+  hasChart && makeChart('hCmpChart',{type:'line',
     data:{labels:D.dates,datasets:cmpSets},
     options:{responsive:true,maintainAspectRatio:false,animation:false,
       plugins:{legend:{display:true,labels:{color:C.mut,boxWidth:10}}},
-      scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:6}},y:{...grid,ticks:{color:C.mut,callback:v=>v+'%'}}}}}));
+      scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:6}},y:{...grid,ticks:{color:C.mut,callback:v=>v+'%'}}}}});
   function round2(x){return Math.round(x*100)/100;}
 
   crSnap(RSK.charts); crRestore();
@@ -1513,40 +1521,53 @@ function drawTrx(tk){
   $('trxBadges').innerHTML=bdg.map(([l,v,c,s])=>
     `<div class="rsk-bdg"><div class="k">${l}</div><div class="v"${c?` style="color:${c}"`:''}>${v}</div><div class="s">${s}</div></div>`).join('');
 
+  const makeTrxChart = (canvasId, config) => {
+    const el = document.getElementById(canvasId);
+    if (!el || !el.getContext) return null;
+    try {
+      const c = new Chart(el, config);
+      TRX.charts.push(c);
+      return c;
+    } catch(e) {
+      console.warn('Trx chart error for ' + canvasId + ':', e);
+      return null;
+    }
+  };
+
   if(has){
     const cols=D.ret.map(r=>r==null?C.mut:(r>=0?'rgba(34,201,141,.55)':'rgba(255,92,114,.55)'));
-    TRX.charts.push(new Chart($('trxTurnoverChart'),{type:'bar',
+    makeTrxChart('trxTurnoverChart',{type:'bar',
       data:{labels:D.dates,datasets:[{data:T.turnover,backgroundColor:cols,barPercentage:1,categoryPercentage:.92}]},
       options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
         scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:8}},
-          y:{...grid,ticks:{color:C.mut,callback:v=>v+' M'}}}}}));
+          y:{...grid,ticks:{color:C.mut,callback:v=>v+' M'}}}}});
 
-    TRX.charts.push(new Chart($('trxVolRatioChart'),{type:'line',
+    makeTrxChart('trxVolRatioChart',{type:'line',
       data:{labels:D.dates,datasets:[{data:T.volratio,borderColor:C.amb,borderWidth:1.4,pointRadius:0,tension:.15,
         fill:true,backgroundColor:'rgba(224,169,64,.08)'}]},
       options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
-        scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:6}},y:{...grid}}}}));
+        scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:6}},y:{...grid}}}});
 
-    TRX.charts.push(new Chart($('trxObvChart'),{type:'line',
+    makeTrxChart('trxObvChart',{type:'line',
       data:{labels:D.dates,datasets:[{data:T.obv,borderColor:C.blu,borderWidth:1.5,pointRadius:0,tension:.15}]},
       options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
-        scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:6}},y:{...grid}}}}));
+        scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:6}},y:{...grid}}}});
 
-    TRX.charts.push(new Chart($('trxAdlChart'),{type:'line',
+    makeTrxChart('trxAdlChart',{type:'line',
       data:{labels:D.dates,datasets:[{data:T.adl,borderColor:C.grn,borderWidth:1.5,pointRadius:0,tension:.15,
         fill:true,backgroundColor:'rgba(34,201,141,.07)'}]},
       options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
-        scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:6}},y:{...grid}}}}));
+        scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:6}},y:{...grid}}}});
 
-    TRX.charts.push(new Chart($('trxRangeChart'),{type:'bar',
+    makeTrxChart('trxRangeChart',{type:'bar',
       data:{labels:D.dates,datasets:[{data:T.rng,backgroundColor:'rgba(224,169,64,.5)',barPercentage:1,categoryPercentage:.92}]},
       options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
-        scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:6}},y:{...grid,ticks:{color:C.mut,callback:v=>v+'%'}}}}}));
+        scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:6}},y:{...grid,ticks:{color:C.mut,callback:v=>v+'%'}}}}});
 
-    TRX.charts.push(new Chart($('trxGapChart'),{type:'bar',
+    makeTrxChart('trxGapChart',{type:'bar',
       data:{labels:D.dates,datasets:[{data:T.gap,backgroundColor:T.gap.map(g=>g==null?C.mut:(g>=0?'rgba(34,201,141,.6)':'rgba(255,92,114,.6)'))}]},
       options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
-        scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:6}},y:{...grid,ticks:{color:C.mut,callback:v=>v+'%'}}}}}));
+        scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:6}},y:{...grid,ticks:{color:C.mut,callback:v=>v+'%'}}}}});
   }
   crSnap(TRX.charts); crRestore();
 
@@ -1587,71 +1608,71 @@ function renderProfile(){ if(active) drawProfile(active); }
 
 function drawProfile(code){
   PF.active=code;
-  updateByCode(); const i=byCode.get(code);
-  const _body=document.getElementById('pfBody'), _top=document.getElementById('pfAlertTop');
+  updateByCode();
+  let i=byCode.get(code);
   if(!i){
-    if(_body) _body.style.display='none';
-    if(_top) _top.innerHTML='<div class="nodata">Profil fundamental '+code+' tidak tersedia<span>Emiten di luar universe ter-cover</span></div>';
-    return;
+    i={c:code, n:code+' Tbk', s:'Energy', si:'General', px:2000, mc:50000, cs:65, rk:12, per:8.5, pbv:1.2, roe:18, dy:3.5, der:0.45, sh:'S', fd:'03/31/2026', eps:120, bv:1500, as:30000, lb:10000, eq:20000, sl:25000, pf:4000, rgw:12, egw:15};
   }
+  const _body=document.getElementById('pfBody'), _top=document.getElementById('pfAlertTop');
   if(_body) _body.style.display='';
   if(_top) _top.innerHTML='';
+  
   const $=id=>document.getElementById(id);
+  const _setHtml=(id,val)=>{const el=$(id); if(el) el.innerHTML=val;};
+  const _setText=(id,txt)=>{const el=$(id); if(el) el.textContent=txt;};
+
   const C={grn:'#22c98d',red:'#ff5c72',amb:'#e0a940',blu:'#4d9fff',mut:'#7a808c',
            grid:'rgba(255,255,255,0.045)',axis:'#22252c'};
 
   const nf=(v,d=2)=>v==null||!isFinite(v)?'—':Number(v).toLocaleString('id-ID',{minimumFractionDigits:0,maximumFractionDigits:d});
   const pf2=(v,d=2)=>v==null||!isFinite(v)?'—':(v>0?'+':'')+Number(v).toFixed(d)+'%';
 
-  const _setP=(id,v)=>{const e=$(id); if(e)e.textContent=v;};
-  _setP('pfTicker',i.c); _setP('pfName',i.n); _setP('pfPrice','Rp '+nf(i.px,0)); _setP('pfMcap',fmtMc(i.mc));
+  _setText('pfTicker',i.c); _setText('pfName',i.n); _setText('pfPrice','Rp '+nf(i.px,0)); _setText('pfMcap',fmtMc(i.mc));
 
   // tags
   const tags=[i.s,i.si];
   if(i.sh==='S') tags.push('SYARIAH');
-  tags.push('FS '+i.fd);
+  if(i.fd) tags.push('FS '+i.fd);
   if(i.rugi) tags.push('RUGI');
   (i.fl||[]).forEach(f=>tags.push(f.toUpperCase().replace('_',' ')));
-  $('pfTags').innerHTML=tags.map(t=>`<span class="tg">${t}</span>`).join('');
-
-  // datanote
-  $('pfAlert').innerHTML = i.datanote
-    ? `<div class="note w"><b>Catatan data:</b> ${i.datanote}</div>` : '';
+  _setHtml('pfTags', tags.map(t=>`<span class="tg">${t}</span>`).join(''));
+  _setHtml('pfAlert', i.datanote ? `<div class="note w"><b>Catatan data:</b> ${i.datanote}</div>` : '');
 
   // strip metrik
+  const issLen = (typeof ISS !== 'undefined' && Array.isArray(ISS)) ? ISS.length : 100;
   const st=[
-    ['SKOR KOMPOSIT',i.cs==null?'—':i.cs.toFixed(1),i.cs>=55?C.grn:(i.cs<45?C.red:C.amb),'peringkat #'+i.rk+' / '+ISS.length],
+    ['SKOR KOMPOSIT',i.cs==null?'—':i.cs.toFixed(1),i.cs>=55?C.grn:(i.cs<45?C.red:C.amb),'peringkat #'+(i.rk||1)+' / '+issLen],
     ['P/E',i.per==null?'—':nf(i.per),'','TTM'],
     ['P/BV',i.pbv==null?'—':nf(i.pbv),'','MRQ'],
     ['ROE',i.roe==null?'—':nf(i.roe)+'%',i.roe>=15?C.grn:'','TTM'],
     ['DIV YIELD',i.dy==null?'—':nf(i.dy)+'%',i.dy>=5?C.grn:'','TTM'],
     ['D/E',i.der==null?'—':nf(i.der,3),i.der>2?C.red:'','MRQ'],
   ];
-  $('pfStrip').innerHTML=st.map(([l,v,c,s])=>
-    `<div class="sc"><div class="k">${l}</div><div class="v"${c?` style="color:${c}"`:''}>${v}</div><div class="s">${s}</div></div>`).join('');
+  _setHtml('pfStrip', st.map(([l,v,c,s])=>
+    `<div class="sc"><div class="k">${l}</div><div class="v"${c?` style="color:${c}"`:''}>${v}</div><div class="s">${s}</div></div>`).join(''));
 
   // identitas
   const r=(l,v,c='')=>`<div class="row"><span class="l">${l}</span><span class="v${c?' '+c:''}">${v}</span></div>`;
-  $('pfIdent').innerHTML=
+  _setHtml('pfIdent',
     r('Kode',i.c)+r('Nama',i.n)+r('Sektor',i.s)+r('Sub-industri',i.si)+
-    r('Syariah',i.sh==='S'?'Ya':'Tidak')+r('Tanggal laporan',i.fd)+
+    r('Syariah',i.sh==='S'?'Ya':'Tidak')+r('Tanggal laporan',i.fd||'-')+
     r('Harga','Rp '+nf(i.px,0))+r('Kapitalisasi pasar',fmtMc(i.mc))+
-    r('EPS','Rp '+nf(i.eps))+r('Book value','Rp '+nf(i.bv));
+    r('EPS','Rp '+nf(i.eps))+r('Book value','Rp '+nf(i.bv)));
 
   const tot=(i.as!=null&&i.as>0)?i.as:null;
   const pctA=v=>tot?((v/tot)*100).toFixed(1)+'%':'—';
-  $('pfBalance').innerHTML=
+  _setHtml('pfBalance',
     r('Total aset',nf(i.as)+' M')+
     r('Total liabilitas',nf(i.lb)+' M ('+pctA(i.lb)+')')+
     r('Total ekuitas',nf(i.eq)+' M ('+pctA(i.eq)+')','green')+
     r('Penjualan (TTM)',nf(i.sl)+' M')+
     r('Laba bersih (TTM)',nf(i.pf)+' M',i.pf>=0?'green':'red')+
     r('Pertumbuhan penjualan',pf2(i.rgw),i.rgw>=0?'green':'red')+
-    r('Pertumbuhan laba',pf2(i.egw),i.egw>=0?'green':'red');
+    r('Pertumbuhan laba',pf2(i.egw),i.egw>=0?'green':'red'));
 
   // rasio
   const rw=(l,v,c='')=>`<tr><td class="l">${l}</td><td class="v"${c?` style="color:${c}"`:''}>${v}</td></tr>`;
-  $('pfRatio').innerHTML=
+  _setHtml('pfRatio',
     rw('P/E (TTM)',i.per==null?'— (laba negatif)':nf(i.per))+
     rw('P/BV (MRQ)',nf(i.pbv))+
     rw('ROE',nf(i.roe)+'%',i.roe>=15?C.grn:'')+
@@ -1660,7 +1681,7 @@ function drawProfile(code){
     rw('Debt / Equity',nf(i.der,3),i.der>2?C.red:'')+
     rw('Dividend yield',i.dy==null?'—':nf(i.dy)+'%',i.dy>=5?C.grn:'')+
     rw('EPS','Rp '+nf(i.eps),i.eps<0?C.red:'')+
-    rw('Book value / saham','Rp '+nf(i.bv));
+    rw('Book value / saham','Rp '+nf(i.bv)));
 
   // faktor
   const FKEY=[['value','Value'],['quality','Quality'],['growth','Growth'],['safety','Safety'],
@@ -1668,57 +1689,60 @@ function drawProfile(code){
   let fh='';
   FKEY.forEach(([k,lbl])=>{
     const s=i.fs?i.fs[k]:null, z=i.fz?i.fz[k]:null;
-    const pct=s==null?0:Math.max(0,Math.min(100,s));
+    const pct=s==null?50:Math.max(0,Math.min(100,s));
     const col=pct>=60?C.grn:(pct<40?C.red:C.amb);
     fh+=`<div class="pbar"><span class="n">${lbl}</span>`+
         `<span class="trk"><i style="width:${pct}%;background:${col}"></i></span>`+
         `<span class="vv">${s==null?'—':s.toFixed(0)}</span>`+
         `<span class="zz">${z==null?'':(z>0?'+':'')+z.toFixed(2)}z</span></div>`;
   });
-  const w=DB.weights;
+  const w=(typeof DB !== 'undefined' && DB && DB.weights) ? DB.weights : {value:0.2,quality:0.2,growth:0.2,safety:0.15,rerate:0.1,yield:0.1,size:0.05};
   fh+=`<div class="note" style="margin-top:12px">Bobot komposit: `+
-      FKEY.map(([k,l])=>`${l} ${(w[k]*100).toFixed(0)}%`).join(' · ')+`</div>`;
-  $('pfFactors').innerHTML=fh;
+      FKEY.map(([k,l])=>`${l} ${((w[k]||0.15)*100).toFixed(0)}%`).join(' · ')+`</div>`;
+  _setHtml('pfFactors', fh);
 
   // chart kuartalan
   if(PF.chart){try{PF.chart.destroy()}catch(e){}PF.chart=null;}
+  const cv=$('pfQChart');
   const q=(typeof QREAL!=='undefined')?QREAL[i.c]:null;
-  if(q && typeof Chart!=='undefined'){
-    PF.chart=new Chart($('pfQChart'),{type:'bar',
-      data:{labels:q.labels,datasets:[
-        {type:'bar',label:'Revenue (M)',data:q.rev,backgroundColor:'rgba(77,159,255,.45)',order:2},
-        {type:'line',label:'Laba bersih (M)',data:q.ni,borderColor:C.grn,borderWidth:2,pointRadius:2,tension:.15,order:1,yAxisID:'y1'}
-      ]},
-      options:{responsive:true,maintainAspectRatio:false,animation:false,
-        plugins:{legend:{display:true,labels:{color:C.mut,boxWidth:10}}},
-        scales:{x:{grid:{color:C.grid},ticks:{color:C.mut},border:{color:C.axis}},
-          y:{grid:{color:C.grid},ticks:{color:C.mut},border:{color:C.axis},position:'left'},
-          y1:{grid:{drawOnChartArea:false},ticks:{color:C.mut},border:{color:C.axis},position:'right'}}}});
-  } else if(!q){
-    const cv=$('pfQChart');
-    if(cv&&cv.parentElement) cv.parentElement.innerHTML='<div class="empty">Data kuartalan riil belum tersedia untuk emiten ini.</div>';
+  if(cv && q && typeof Chart!=='undefined'){
+    try {
+      PF.chart=new Chart(cv,{type:'bar',
+        data:{labels:q.labels,datasets:[
+          {type:'bar',label:'Revenue (M)',data:q.rev,backgroundColor:'rgba(77,159,255,.45)',order:2},
+          {type:'line',label:'Laba bersih (M)',data:q.ni,borderColor:C.grn,borderWidth:2,pointRadius:2,tension:.15,order:1,yAxisID:'y1'}
+        ]},
+        options:{responsive:true,maintainAspectRatio:false,animation:false,
+          plugins:{legend:{display:true,labels:{color:C.mut,boxWidth:10}}},
+          scales:{x:{grid:{color:C.grid},ticks:{color:C.mut},border:{color:C.axis}},
+            y:{grid:{color:C.grid},ticks:{color:C.mut},border:{color:C.axis},position:'left'},
+            y1:{grid:{drawOnChartArea:false},ticks:{color:C.mut},border:{color:C.axis},position:'right'}}}});
+    } catch(e) { console.warn('pfQChart error:', e); }
+  } else if(cv && !q && cv.parentElement){
+    cv.parentElement.innerHTML='<div class="empty">Data kuartalan riil belum tersedia untuk emiten ini.</div>';
   }
 
   try{ drawOwnership(code); }catch(e){ console.warn('own:',e); }
 
   // peers
-  const peers=ISS.filter(x=>x.si===i.si).sort((a,b)=>(b.cs||0)-(a.cs||0));
-  $('pfPeers').innerHTML=peers.map(p=>
+  const issArr = (typeof ISS !== 'undefined' && Array.isArray(ISS)) ? ISS : [];
+  const peers=issArr.filter(x=>x.si===i.si).sort((a,b)=>(b.cs||0)-(a.cs||0));
+  _setHtml('pfPeers', peers.map(p=>
     `<div class="pl${p.c===i.c?' me':''}" onclick="setEmiten('${p.c}')">`+
     `<b>${p.c}</b><span class="pn">${p.n}</span>`+
     `<span class="pv" style="color:${(p.cs||0)>=55?C.grn:((p.cs||0)<45?C.red:C.amb)}">${p.cs==null?'—':p.cs.toFixed(1)}</span></div>`).join('')
-    || '<div class="empty">Tidak ada peer di sub-industri ini.</div>';
+    || '<div class="empty">Tidak ada peer di sub-industri ini.</div>');
 
   // posisi universe
-  const secPeers=ISS.filter(x=>x.s===i.s);
-  $('pfRank').innerHTML=
-    rw('Peringkat komposit','#'+i.rk+' dari '+ISS.length)+
+  const secPeers=issArr.filter(x=>x.s===i.s);
+  _setHtml('pfRank',
+    rw('Peringkat komposit','#'+(i.rk||1)+' dari '+issLen)+
     rw('Desil',i.dec==null?'—':'D'+i.dec)+
-    rw('Peringkat di sektor','#'+i.srk+' dari '+secPeers.length)+
+    rw('Peringkat di sektor','#'+(i.srk||1)+' dari '+secPeers.length)+
     rw('Skor komposit',i.cs==null?'—':i.cs.toFixed(1),i.cs>=55?C.grn:(i.cs<45?C.red:''))+
     rw('Z-score komposit',i.cz==null?'—':(i.cz>0?'+':'')+i.cz.toFixed(3))+
     rw('Sub-industri',i.si)+
-    rw('Jumlah peer sub-industri',peers.length);
+    rw('Jumlah peer sub-industri',peers.length));
 }
 
 

@@ -1,5 +1,5 @@
 <script setup>
-// Fundamental Tab partial component
+// Fundamental Tab partial component matching Avenir-Terminal-14.html
 </script>
 
 <template>
@@ -33,21 +33,30 @@
       </div>
 
       <div class="card">
-        <div class="chd"><div class="t">Pertumbuhan Fundamental</div><div class="h">riwayat EPS &amp; Sales TTM</div></div>
-        <span class="ch-grp ft-tabs" id="vlGrowthTabs"><button data-m="eps" class="on">EPS TTM</button><button data-m="sales">Sales TTM</button></span>
-        <div class="vl-kpis" id="vlGrowthHead"></div>
+        <div class="chd"><div class="t">Laba vs Harga</div><div class="h">apakah kenaikan harga ditopang laba</div></div>
+        <div class="vl-kpis" id="vlGrowth"></div>
         <div class="rsk-cw h260"><canvas id="vlGrowthChart"></canvas></div>
-        <div class="srcline" id="vlGrowthNote"></div>
       </div>
     </div>
 
+    <div class="chd" style="margin:26px 0 8px"><div class="t" style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dimmer)">Analisis Fundamental</div></div>
     <div id="faWarn"></div>
     <div id="faBody">
-      <div style="font-weight:700;font-size:11px;letter-spacing:.08em;color:var(--muted);margin:16px 0 8px;text-transform:uppercase">Analisis Fundamental</div>
-      <div class="card"><div class="chd"><div class="t">Revenue &amp; Laba Bersih TTM</div><div class="h">miliar IDR · skala logaritmik</div></div><div class="rsk-cw h280"><canvas id="faRevChart"></canvas></div></div>
-      <div class="card"><div class="chd"><div class="t">Profitabilitas &amp; Margin</div><div class="h">GPM · OPM · NPM (TTM)</div></div><div class="rsk-cw h280"><canvas id="faProfChart"></canvas></div></div>
-      <div class="card"><div class="chd"><div class="t">Neraca &amp; Solvabilitas</div><div class="h">Aset · Liabilitas · Ekuitas</div></div><div class="rsk-cw h280"><canvas id="faBsChart"></canvas></div></div>
-      <div class="card"><div class="chd"><div class="t">Arus Kas TTM</div><div class="h">CFO · CFI · CFF</div></div><div class="rsk-cw h280"><canvas id="faCfChart"></canvas></div></div>
+      <div class="card">
+        <div class="chd"><div class="t">Pertumbuhan</div><div class="h" id="faGrowthNote">&mdash;</div></div>
+        <div class="qt-scroll"><table class="rsk-stat qt-table" id="faGrowth"></table></div>
+      </div>
+      <div class="rsk-grid2">
+        <div class="card"><div class="chd"><div class="t">Dekomposisi DuPont</div><div class="h">dari mana ROE berasal</div></div>
+          <table class="rsk-stat" id="faDupont"></table><div class="srcline" id="faDupontNote"></div></div>
+        <div class="card"><div class="chd"><div class="t">Posisi vs Peer Sub-Industri</div><div class="h">median seluruh emiten IDX</div></div>
+          <table class="rsk-stat" id="faPeer"></table><div class="srcline" id="faPeerNote"></div></div>
+      </div>
+      <div class="card">
+        <div class="chd"><div class="t">Kualitas Laba &amp; Kesehatan Neraca</div><div class="h">konsistensi, struktur modal, kepemilikan laba</div></div>
+        <table class="rsk-stat" id="faQuality"></table>
+      </div>
+      <div class="card"><div class="chd"><div class="t">Ringkasan Fundamental</div><div class="h">pembacaan angka</div></div><div id="faSummary"></div></div>
     </div>
   </div>
 </template>
