@@ -140,18 +140,23 @@ class FinancialRatioUploadController extends Controller
                     foreach ($chunks as $chunk) {
                         foreach ($chunk as $r) {
                             // 1. Update master_stocks
+                            $masterUpdate = [
+                                'name'              => $r['name'],
+                                'sector'            => $r['sector'],
+                                'sub_industry_code' => $r['sub_industry_code'],
+                                'sub_industry'      => $r['sub_industry'],
+                                'is_sharia'         => $r['is_sharia'],
+                                'fs_date'           => $r['fs_date'],
+                                'fiscal_year_end'   => $r['fiscal_year_end'],
+                                'updated_at'        => $now,
+                            ];
+                            if (isset($r['eps']) && $r['eps'] !== null) $masterUpdate['eps'] = $r['eps'];
+                            if (isset($r['bvps']) && $r['bvps'] !== null) $masterUpdate['book_value'] = $r['bvps'];
+                            if (isset($r['roe']) && $r['roe'] !== null) $masterUpdate['roe'] = $r['roe'];
+
                             DB::table('master_stocks')->updateOrInsert(
                                 ['code' => $r['code']],
-                                [
-                                    'name'              => $r['name'],
-                                    'sector'            => $r['sector'],
-                                    'sub_industry_code' => $r['sub_industry_code'],
-                                    'sub_industry'      => $r['sub_industry'],
-                                    'is_sharia'         => $r['is_sharia'],
-                                    'fs_date'           => $r['fs_date'],
-                                    'fiscal_year_end'   => $r['fiscal_year_end'],
-                                    'updated_at'        => $now,
-                                ]
+                                $masterUpdate
                             );
 
                             // 2. Upsert into emiten_financials
@@ -163,10 +168,12 @@ class FinancialRatioUploadController extends Controller
                                     'period'      => 'Q1',
                                 ],
                                 [
+                                    'quarter'           => 'Q1',
                                     'total_assets'      => $r['total_assets'],
                                     'total_liabilities' => $r['total_liabilities'],
                                     'total_equity'      => $r['total_equity'],
                                     'revenue'           => $r['revenue'],
+                                    'operating_profit'  => $r['ebt'] ?? null,
                                     'net_profit'        => $r['net_profit'],
                                     'net_profit_parent' => $r['net_profit_parent'],
                                     'eps'               => $r['eps'],
@@ -196,6 +203,15 @@ class FinancialRatioUploadController extends Controller
                     'log_message' => $e->getMessage(),
                 ]);
                 $failedFiles[] = $filename . ' (' . $e->getMessage() . ')';
+            }
+        }
+
+        // Rebuild Avenir Terminal dataset automatically if uploads succeeded
+        if ($processedCount > 0) {
+            try {
+                \Illuminate\Support\Facades\Artisan::call('terminal:build-data');
+            } catch (\Exception $ex) {
+                Log::warning("Failed to automatically rebuild terminal data: " . $ex->getMessage());
             }
         }
 

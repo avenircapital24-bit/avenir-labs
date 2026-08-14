@@ -149,17 +149,18 @@ function initTerminalApp() {
 
   <AppLayout title="Avenir Terminal — IDX Emiten Multi-Module Analytics">
     <div class="terminal-wrapper" style="background:var(--bg,#0a0b0d); color:var(--text,#e8eaed); min-height:100vh;">
-      <div class="shell" style="max-width:1360px; margin:0 auto; padding:24px 20px 60px;">
-        <div class="topline">
-          <span class="dot"></span> LIVE DATASET
-          <span class="sp">·</span> DAILY OHLCV + FUNDAMENTAL KUARTALAN
-          <span class="sp">·</span> IDX: <span id="tlTicker">—</span> <span id="tlDemo"></span>
-        </div>
 
-        <header class="hero">
-          <div class="hero-left">
-            <h1><span id="heroTk">—</span> <span class="name" id="heroName">—</span></h1>
-            <div class="price-row">
+<div class="shell">
+  <div class="topline">
+    <span class="dot"></span> LIVE DATASET
+    <span class="sp">·</span> DAILY OHLCV + FUNDAMENTAL KUARTALAN
+    <span class="sp">·</span> IDX: <span id="tlTicker">—</span> <span id="tlDemo"></span>
+  </div>
+
+  <header class="hero">
+    <div class="hero-left">
+      <h1><span id="heroTk">—</span> <span class="name" id="heroName">—</span></h1>
+      <div class="price-row">
         <span class="price-now" id="heroPx">—</span>
         <span class="price-chg" id="heroChg">—</span>
       </div>
@@ -177,24 +178,19 @@ function initTerminalApp() {
   <div class="card tvcard">
     <div class="ch-bar">
       <span class="ch-sym" id="chSym">—</span>
-      <select class="ch-idxsel" id="chIdxSel" title="Tampilkan indeks"></select>
       <span class="ch-sep"></span>
       <span class="ch-grp" id="chInterval"><button data-tf="D" class="on">D</button><button data-tf="W">W</button><button data-tf="M">M</button></span>
       <span class="ch-sep"></span>
       <span class="ch-grp" id="chType"><button data-t="candle" class="on" title="Candlestick">▮</button><button data-t="line" title="Garis">∿</button></span>
       <span class="ch-sep"></span>
-      <button class="ch-fx" id="chFx" title="Indikator"><i>ƒ</i><sub>x</sub><span class="ch-fxlbl">Indikator</span></button>
+      <button class="ch-fx" id="chFx" title="Indikator"><i>ƒ</i><sub>x</sub></button>
       <span class="ch-sep"></span>
       <span class="ch-grp" id="chRange"><button data-r="3B">3B</button><button data-r="6B">6B</button><button data-r="1T" class="on">1T</button><button data-r="3T">3T</button><button data-r="ALL">ALL</button></span>
       <button class="ch-plain" id="chLog" title="Skala logaritmik">Log</button>
-      <button class="ch-plain" id="chGrpBtn" title="Grup saham">Grup</button>
-      <button class="ch-plain" id="chIndBtn" title="Kelola indikator">☰</button>
       <button class="ch-plain" id="chReset" title="Setel ulang">⟲</button>
       <div class="ch-fxpanel" id="chFxPanel"></div>
-      <div class="ch-fxpanel ind-mgr" id="chIndMgr"></div>
-      <div class="ch-fxpanel grp-mgr" id="chGrpPanel"></div>
     </div>
-    <div class="ch-legend"><div class="ch-row0" id="chLegend"></div></div>
+    <div class="ch-legend"><div class="ch-row0" id="chLegend"></div><div class="ch-inds" id="chInds"></div></div>
     <div id="chWrap"><canvas id="avChart"></canvas></div>
     <div class="srcline">Seret untuk menggeser · roda mouse atau pinch untuk zoom · seret sumbu harga/waktu untuk mengubah skala · klik ganda untuk skala otomatis</div>
   </div>
@@ -214,44 +210,7 @@ function initTerminalApp() {
   </div>
 
   <div class="page">
-<div class="view on" id="v-financial"><div id="fbody"></div>
-
-
-  <div class="card">
-    <div class="chd"><div class="t">Income Statement</div><div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div></div>
-    <span class="ch-grp ft-tabs" id="isTabs"><button data-m="rev_q" class="on">Pendapatan</button><button data-m="ebt_q">Laba sebelum pajak</button><button data-m="ni_q">Laba bersih</button><button data-m="po_q">Laba pemilik induk</button></span>
-    <span class="ch-grp ft-tabs" id="isBasis"><button data-b="ttm" class="on">TTM</button><button data-b="q">Per kuartal</button></span>
-    <div class="ft-head" id="isHead"></div>
-    <div class="rsk-cw h280"><canvas id="isChart"></canvas></div>
-    <div class="srcline" id="isNote"></div>
-  </div>
-
-  <div class="card">
-    <div class="chd"><div class="t">Balance Sheet</div><div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div></div>
-    <span class="ch-grp ft-tabs" id="bsTabs"><button data-m="comp" class="on">Aset vs Liabilitas</button><button data-m="eq">Ekuitas</button><button data-m="der">Rasio D/E</button></span>
-    <div class="ft-head" id="bsHead"></div>
-    <div class="rsk-cw h280"><canvas id="bsChart"></canvas></div>
-    <div class="srcline" id="bsNote"></div>
-  </div>
-
-
-  <div class="card">
-    <div class="chd"><div class="t">Cash Flow</div><div class="h">kuartalan &middot; miliar IDR &middot; sumber Sectors</div></div>
-    <span class="ch-grp ft-tabs" id="cfTabs"><button data-m="all" class="on">Operasi / Investasi / Pendanaan</button><button data-m="cfo">Arus kas operasi</button><button data-m="fcf">Operasi &minus; Investasi</button></span>
-    <span class="ch-grp ft-tabs" id="cfBasis"><button data-b="ttm" class="on">TTM</button><button data-b="q">Per kuartal</button></span>
-    <div class="ft-head" id="cfHead"></div>
-    <div class="rsk-cw h280"><canvas id="cfChart"></canvas></div>
-    <div class="srcline" id="cfNote"></div>
-  </div>
-
-
-  <div class="card">
-    <div class="chd"><div class="t">Pasar, Sektor &amp; Sub-Sektor</div><div class="h">rasio agregat IDX &middot; kuartalan</div></div>
-    <span class="ch-grp ft-tabs" id="ixTabs"><button data-m="pe" class="on">P/E</button><button data-m="pbv">P/BV</button><button data-m="der">D/E</button><button data-m="eps">EPS</button><button data-m="bv">Book Value</button></span>
-    <div class="ft-head" id="ixHead"></div>
-    <div class="rsk-cw h280"><canvas id="ixChart"></canvas></div>
-    <div class="srcline" id="ixNote"></div>
-  </div>
+<div class="view" id="v-financial"><div id="fbody"></div>
 
   <div class="card">
     <div class="chd"><div class="t">Financial Indicators</div><div class="h">basis TTM &middot; sumber IDX</div></div>
@@ -644,15 +603,11 @@ function initTerminalApp() {
     <div class="card"><div class="chd"><div class="t">Peer Sub-Industri</div><div class="h">urut skor komposit</div></div><div class="peerlist" id="pfPeers"></div></div>
     <div class="card"><div class="chd"><div class="t">Posisi di Universe</div></div><table class="rsk-stat" id="pfRank"></table></div>
   </div>
-</div></div> <!-- end #pfBody & #v-profile -->
-  </div> <!-- end .page -->
-</div> <!-- end .shell -->
+</div></div>
+  </div>
+</div>
 
-      <!-- Footer Disclaimer Footnote (Matching Watchlist 1:1) -->
-      <WatchlistFootnote
-        max-width="1360px"
-        note="Terminal ini menyajikan analisis fundamental &amp; teknikal emiten berdasarkan data penutupan terakhir dan disusun untuk mempermudah riset, bukan sebagai rekomendasi beli atau jual. Kinerja masa lalu tidak menjamin hasil di masa mendatang. Keputusan investasi sepenuhnya berada pada masing-masing pemodal."
-      />
-    </div> <!-- end .terminal-wrapper -->
+    </div>
+    <WatchlistFootnote />
   </AppLayout>
 </template>

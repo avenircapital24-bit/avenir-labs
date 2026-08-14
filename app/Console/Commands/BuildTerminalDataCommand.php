@@ -131,28 +131,34 @@ class BuildTerminalDataCommand extends Command
                 $lastDay = ($m === '03' || $m === '12') ? '31' : '30';
                 $periods[] = "{$f->year}-{$m}-{$lastDay}";
 
-                $revVal = $f->revenue ? (float)$f->revenue : 0;
-                $opVal = $f->operating_profit ? (float)$f->operating_profit : 0;
-                $niVal = $f->net_profit ? (float)$f->net_profit : 0;
-                $poVal = $f->net_profit_parent ? (float)$f->net_profit_parent : $niVal;
+                $toB = function ($val) {
+                    if ($val === null) return 0;
+                    $f = (float)$val;
+                    return abs($f) > 1e6 ? round($f / 1e9, 2) : round($f, 2);
+                };
 
-                $asVal = $f->total_assets ? (float)$f->total_assets : 0;
-                $lbVal = $f->total_liabilities ? (float)$f->total_liabilities : 0;
-                $eqVal = $f->total_equity ? (float)$f->total_equity : 0;
+                $revVal = $f->revenue !== null ? (float)$f->revenue : 0;
+                $opVal = $f->operating_profit !== null ? (float)$f->operating_profit : 0;
+                $niVal = $f->net_profit !== null ? (float)$f->net_profit : 0;
+                $poVal = $f->net_profit_parent !== null ? (float)$f->net_profit_parent : $niVal;
 
-                // Konversi angka IDR Full ke Miliar IDR
-                $rev[] = round($revVal / 1e9, 2);
-                $op[] = round($opVal / 1e9, 2);
-                $ni[] = round($niVal / 1e9, 2);
-                $po[] = round($poVal / 1e9, 2);
+                $asVal = $f->total_assets !== null ? (float)$f->total_assets : 0;
+                $lbVal = $f->total_liabilities !== null ? (float)$f->total_liabilities : 0;
+                $eqVal = $f->total_equity !== null ? (float)$f->total_equity : 0;
 
-                $as[] = round($asVal / 1e9, 2);
-                $lb[] = round($lbVal / 1e9, 2);
-                $eq[] = round($eqVal / 1e9, 2);
+                // Konversi angka IDR Full ke Miliar IDR (atau pertahankan jika sudah Miliar)
+                $rev[] = $toB($revVal);
+                $op[] = $toB($opVal);
+                $ni[] = $toB($niVal);
+                $po[] = $toB($poVal);
 
-                $cfo[] = $f->operating_cash_flow ? round((float)$f->operating_cash_flow / 1e9, 2) : 0;
-                $cfi[] = $f->investing_cash_flow ? round((float)$f->investing_cash_flow / 1e9, 2) : 0;
-                $cff[] = $f->financing_cash_flow ? round((float)$f->financing_cash_flow / 1e9, 2) : 0;
+                $as[] = $toB($asVal);
+                $lb[] = $toB($lbVal);
+                $eq[] = $toB($eqVal);
+
+                $cfo[] = $toB($f->operating_cash_flow);
+                $cfi[] = $toB($f->investing_cash_flow);
+                $cff[] = $toB($f->financing_cash_flow);
 
                 // Hitung / Derive EPS & BVPS jika null di data kuartalan Sectors API
                 $epsVal = $f->eps !== null ? (float)$f->eps : 0;
