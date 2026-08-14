@@ -7386,6 +7386,9 @@ window.FINDATA = {
       if(window.__TERMINAL_DB.QREAL && typeof QREAL !== 'undefined'){
         Object.assign(QREAL, window.__TERMINAL_DB.QREAL);
       }
+      if(window.__TERMINAL_DB.RISKDATA && typeof RISKDATA !== 'undefined'){
+        Object.assign(RISKDATA, window.__TERMINAL_DB.RISKDATA);
+      }
       refreshSelect2Options();
     }
   }
