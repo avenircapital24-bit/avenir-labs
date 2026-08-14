@@ -23,8 +23,8 @@ class FetchSectorsIhsgCommand extends Command
             return Command::FAILURE;
         }
 
-        // We fetch the last 14 days to ensure we get the latest trading day (accounting for long holidays)
-        $start = today()->subDays(14)->format('Y-m-d');
+        // We fetch the last 365 days to ensure full history is synced
+        $start = today()->subDays(365)->format('Y-m-d');
         $end = today()->format('Y-m-d');
         
         $url = "https://api.sectors.app/v2/index-daily/ihsg/?start={$start}&end={$end}";
@@ -46,23 +46,31 @@ class FetchSectorsIhsgCommand extends Command
             return Command::SUCCESS;
         }
 
-        // Get the latest item in the array
+        // Sort data ascending by date
+        usort($data, fn($a, $b) => strcmp($a['date'], $b['date']));
+
+        foreach ($data as $idx => $record) {
+            $date = Carbon::parse($record['date'])->format('Y-m-d');
+            $price = (float)$record['price'];
+
+            $prevPrice = isset($data[$idx - 1]) ? (float)$data[$idx - 1]['price'] : null;
+            $changeAbs = $prevPrice !== null ? round($price - $prevPrice, 4) : 0;
+            $changePct = ($prevPrice !== null && $prevPrice > 0) ? round(($price - $prevPrice) / $prevPrice * 100, 4) : 0;
+
+            MarketSnapshot::updateOrCreate(
+                ['date' => $date, 'symbol_or_metric' => 'IHSG'],
+                [
+                    'value' => $price,
+                    'change_abs' => $changeAbs,
+                    'change_pct' => $changePct,
+                    'source' => 'sectors_api'
+                ]
+            );
+        }
+
         $latestRecord = end($data);
-        $date = Carbon::parse($latestRecord['date'])->format('Y-m-d');
-        $price = $latestRecord['price'];
-
-        $this->info("Latest IHSG Data: Date={$date}, Price={$price}");
-
-        // Save to market_snapshots
-        MarketSnapshot::updateOrCreate(
-            ['date' => $date, 'symbol_or_metric' => 'IHSG'],
-            [
-                'value' => $price,
-                'source' => 'sectors_api'
-            ]
-        );
-
-        $this->info("Saved to market_snapshots successfully.");
+        $this->info("Latest IHSG Data: Date={$latestRecord['date']}, Price={$latestRecord['price']}");
+        $this->info("Saved " . count($data) . " IHSG records to market_snapshots successfully.");
         return Command::SUCCESS;
     }
 }
