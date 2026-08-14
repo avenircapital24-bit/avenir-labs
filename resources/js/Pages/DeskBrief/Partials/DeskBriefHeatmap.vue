@@ -5,9 +5,13 @@
         <div class="t">
           <b>11.</b>PETA BURSA — STOCK HEATMAP 
           <span style="color:var(--faint);font-weight:400;text-transform:none;letter-spacing:0">
-            (ukuran = return · warna = return · klik sektor untuk zoom)
+            (ukuran = {{ sortMode === 'mcap' ? 'market cap' : 'return' }} · warna = return · klik sektor untuk zoom)
           </span>
         </div>
+      </div>
+      <div class="seg" id="stmapSeg">
+        <button :class="{ on: sortMode === 'mcap' }" @click="sortMode = 'mcap'; draw()">Market Cap</button>
+        <button :class="{ on: sortMode === 'ret' }" @click="sortMode = 'ret'; draw()">Return</button>
       </div>
     </div>
 
@@ -42,7 +46,7 @@ const props = defineProps({
 
 const stmapContainer = ref(null);
 const stmapSvg = ref(null);
-const sortMode = ref('ret');
+const sortMode = ref('mcap');
 const currentZoom = ref(null);
 
 // Sector Name Normalization Map
