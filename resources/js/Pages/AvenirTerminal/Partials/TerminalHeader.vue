@@ -22,6 +22,10 @@
       <div style="width:280px">
         <select id="emSel" style="width:100%"></select>
       </div>
+      <div class="hero-search">
+        <input id="q" placeholder="cari ticker / nama emiten…" autocomplete="off">
+        <div class="sg" id="sg"></div>
+      </div>
     </div>
   </header>
 
