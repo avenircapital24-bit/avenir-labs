@@ -41,15 +41,23 @@ class BuildTerminalDataCommand extends Command
             ->distinct()
             ->pluck('kode');
 
+        $tickerNameMap = DB::table('tickers')
+            ->whereNotNull('symbol')
+            ->whereNotNull('company_name')
+            ->where('company_name', '!=', '')
+            ->pluck('company_name', 'symbol')
+            ->toArray();
+
         if ($missingCodes->isNotEmpty()) {
             $insertBatch = [];
             $now = now();
             foreach ($missingCodes as $mCode) {
                 $codeClean = strtoupper(trim($mCode));
                 if (!empty($codeClean)) {
+                    $companyName = $tickerNameMap[$codeClean] ?? $codeClean;
                     $insertBatch[] = [
                         'code' => $codeClean,
-                        'name' => $codeClean,
+                        'name' => $companyName,
                         'sector' => 'General',
                         'sub_industry' => 'General',
                         'created_at' => $now,
@@ -62,9 +70,85 @@ class BuildTerminalDataCommand extends Command
             }
         }
 
+        // Update nama emiten di master_stocks dari tickers jika nama di master_stocks masih bernilai sama dengan kode atau kosong
+        foreach ($tickerNameMap as $sym => $cName) {
+            if (!empty($cName)) {
+                DB::table('master_stocks')
+                    ->where('code', $sym)
+                    ->where(function($q) use ($sym) {
+                        $q->whereNull('name')->orWhere('name', $sym)->orWhere('name', '');
+                    })
+                    ->update(['name' => $cName]);
+            }
+        }
+
         $masterStocks = MasterStock::whereNotNull('code')
             ->orderBy('code')
             ->get();
+
+        if ($masterStocks->isEmpty()) {
+            $defaultEmitens = [
+                ['code' => 'AADI', 'name' => 'PT Adaro Andalan Indonesia Tbk', 'sector' => 'Energy', 'sub_industry' => 'Oil, Gas & Coal'],
+                ['code' => 'ADMR', 'name' => 'PT Alamtri Minerals Indonesia Tbk', 'sector' => 'Energy', 'sub_industry' => 'Oil, Gas & Coal'],
+                ['code' => 'ADRO', 'name' => 'Alamtri Resources Indonesia Tbk', 'sector' => 'Energy', 'sub_industry' => 'Coal Production'],
+                ['code' => 'AKRA', 'name' => 'PT AKR Corporindo Tbk', 'sector' => 'Energy', 'sub_industry' => 'Oil, Gas & Coal'],
+                ['code' => 'AMMN', 'name' => 'PT Amman Mineral Internasional Tbk', 'sector' => 'Basic Materials', 'sub_industry' => 'Basic Materials'],
+                ['code' => 'AMRT', 'name' => 'PT Sumber Alfaria Trijaya Tbk', 'sector' => 'Consumer Non-Cyclicals', 'sub_industry' => 'Food & Staples Retailing'],
+                ['code' => 'ANTM', 'name' => 'Aneka Tambang Tbk', 'sector' => 'Basic Materials', 'sub_industry' => 'Diversified Metals & Mining'],
+                ['code' => 'ASII', 'name' => 'Astra International Tbk', 'sector' => 'Industrials', 'sub_industry' => 'Multi-sector Holdings'],
+                ['code' => 'BBNI', 'name' => 'PT Bank Negara Indonesia (Persero) Tbk', 'sector' => 'Financials', 'sub_industry' => 'Banks'],
+                ['code' => 'BBCA', 'name' => 'Bank Central Asia Tbk', 'sector' => 'Financials', 'sub_industry' => 'Banks'],
+                ['code' => 'BBRI', 'name' => 'PT Bank Rakyat Indonesia (Persero) Tbk', 'sector' => 'Financials', 'sub_industry' => 'Banks'],
+                ['code' => 'BBTN', 'name' => 'PT Bank Tabungan Negara (Persero) Tbk', 'sector' => 'Financials', 'sub_industry' => 'Banks'],
+                ['code' => 'BMRI', 'name' => 'PT Bank Mandiri (Persero) Tbk', 'sector' => 'Financials', 'sub_industry' => 'Banks'],
+                ['code' => 'BRPT', 'name' => 'Barito Pacific Tbk', 'sector' => 'Basic Materials', 'sub_industry' => 'Basic Materials'],
+                ['code' => 'BUMI', 'name' => 'Bumi Resources Tbk', 'sector' => 'Energy', 'sub_industry' => 'Oil, Gas & Coal'],
+                ['code' => 'CPIN', 'name' => 'Charoen Pokphand Indonesia Tbk', 'sector' => 'Consumer Non-Cyclicals', 'sub_industry' => 'Food & Beverage'],
+                ['code' => 'CUAN', 'name' => 'PT Petrindo Jaya Kreasi Tbk', 'sector' => 'Energy', 'sub_industry' => 'Oil, Gas & Coal'],
+                ['code' => 'DEWA', 'name' => 'Darma Henwa Tbk', 'sector' => 'Energy', 'sub_industry' => 'Oil, Gas & Coal'],
+                ['code' => 'EMTK', 'name' => 'Elang Mahkota Teknologi Tbk', 'sector' => 'Technology', 'sub_industry' => 'Software & IT Services'],
+                ['code' => 'ESSA', 'name' => 'ESSA Industries Indonesia Tbk', 'sector' => 'Basic Materials', 'sub_industry' => 'Basic Materials'],
+                ['code' => 'EXCL', 'name' => 'PT XLSMART Telecom Sejahtera Tbk', 'sector' => 'Infrastructures', 'sub_industry' => 'Telecommunication'],
+                ['code' => 'GOTO', 'name' => 'GoTo Gojek Tokopedia Tbk', 'sector' => 'Technology', 'sub_industry' => 'Software & IT Services'],
+                ['code' => 'HRTA', 'name' => 'PT Hartadinata Abadi Tbk', 'sector' => 'Consumer Cyclicals', 'sub_industry' => 'Apparel & Luxury Goods'],
+                ['code' => 'ICBP', 'name' => 'Indofood CBP Sukses Makmur Tbk', 'sector' => 'Consumer Non-Cyclicals', 'sub_industry' => 'Processed Foods'],
+                ['code' => 'INCO', 'name' => 'Vale Indonesia Tbk', 'sector' => 'Basic Materials', 'sub_industry' => 'Basic Materials'],
+                ['code' => 'INDF', 'name' => 'Indofood Sukses Makmur Tbk', 'sector' => 'Consumer Non-Cyclicals', 'sub_industry' => 'Food & Beverage'],
+                ['code' => 'INKP', 'name' => 'Indah Kiat Pulp & Paper Tbk', 'sector' => 'Basic Materials', 'sub_industry' => 'Basic Materials'],
+                ['code' => 'ISAT', 'name' => 'PT Indosat Tbk', 'sector' => 'Infrastructures', 'sub_industry' => 'Telecommunication'],
+                ['code' => 'ITMG', 'name' => 'Indo Tambangraya Megah Tbk', 'sector' => 'Energy', 'sub_industry' => 'Oil, Gas & Coal'],
+                ['code' => 'JPFA', 'name' => 'JAPFA Comfeed Indonesia Tbk', 'sector' => 'Consumer Non-Cyclicals', 'sub_industry' => 'Food & Beverage'],
+                ['code' => 'KLBF', 'name' => 'Kalbe Farma Tbk', 'sector' => 'Healthcare', 'sub_industry' => 'Pharmaceuticals'],
+                ['code' => 'MAPI', 'name' => 'Mitra Adiperkasa Tbk', 'sector' => 'Consumer Cyclicals', 'sub_industry' => 'Retailing'],
+                ['code' => 'MBMA', 'name' => 'PT Merdeka Battery Materials Tbk', 'sector' => 'Basic Materials', 'sub_industry' => 'Basic Materials'],
+                ['code' => 'MDKA', 'name' => 'PT Merdeka Copper Gold Tbk', 'sector' => 'Basic Materials', 'sub_industry' => 'Basic Materials'],
+                ['code' => 'MEDC', 'name' => 'PT Medco Energi Internasional Tbk', 'sector' => 'Energy', 'sub_industry' => 'Oil, Gas & Coal'],
+                ['code' => 'PGAS', 'name' => 'PT Perusahaan Gas Negara Tbk', 'sector' => 'Energy', 'sub_industry' => 'Oil, Gas & Coal'],
+                ['code' => 'PGEO', 'name' => 'PT Pertamina Geothermal Energy Tbk', 'sector' => 'Infrastructures', 'sub_industry' => 'Utilities'],
+                ['code' => 'PTBA', 'name' => 'Bukit Asam Tbk', 'sector' => 'Energy', 'sub_industry' => 'Oil, Gas & Coal'],
+                ['code' => 'SCMA', 'name' => 'Surya Citra Media Tbk', 'sector' => 'Consumer Cyclicals', 'sub_industry' => 'Media & Entertainment'],
+                ['code' => 'SMGR', 'name' => 'Semen Indonesia (Persero) Tbk', 'sector' => 'Basic Materials', 'sub_industry' => 'Basic Materials'],
+                ['code' => 'TLKM', 'name' => 'Telkom Indonesia (Persero) Tbk', 'sector' => 'Infrastructures', 'sub_industry' => 'Telecommunication'],
+                ['code' => 'TOWR', 'name' => 'Sarana Menara Nusantara Tbk', 'sector' => 'Infrastructures', 'sub_industry' => 'Telecommunication'],
+                ['code' => 'UNTR', 'name' => 'United Tractors Tbk', 'sector' => 'Industrials', 'sub_industry' => 'Industrial Goods'],
+                ['code' => 'UNVR', 'name' => 'Unilever Indonesia Tbk', 'sector' => 'Consumer Non-Cyclicals', 'sub_industry' => 'Nondurable Household Products'],
+                ['code' => 'WIFI', 'name' => 'PT Solusi Sinergi Digital Tbk', 'sector' => 'Technology', 'sub_industry' => 'Software & IT Services'],
+            ];
+            $now = now();
+            foreach ($defaultEmitens as $de) {
+                DB::table('master_stocks')->updateOrInsert(
+                    ['code' => $de['code']],
+                    [
+                        'name' => $de['name'],
+                        'sector' => $de['sector'],
+                        'sub_industry' => $de['sub_industry'],
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]
+                );
+            }
+            $masterStocks = MasterStock::whereNotNull('code')->orderBy('code')->get();
+        }
 
         $tickers = $masterStocks->pluck('code')->toArray();
         $this->info('Jumlah master emiten: ' . count($tickers));
@@ -147,9 +231,9 @@ class BuildTerminalDataCommand extends Command
             $code = $stock->code;
             $items = $financialsRaw->get($code, collect());
 
-            // Tentukan 8 kuartal terakhir yang tersedia
-            $recent = $items->take(-8)->values();
-            if ($recent->count() === 0) {
+            // Ambil seluruh kuartal yang tersedia untuk menghitung TTM secara akurat
+            $allFinancials = $items->values();
+            if ($allFinancials->count() === 0) {
                 continue;
             }
 
@@ -183,7 +267,13 @@ class BuildTerminalDataCommand extends Command
                 $shares = (float)$stock->net_profit / (float)$stock->eps;
             }
 
-            foreach ($recent as $f) {
+            $toB = function ($val) {
+                if ($val === null) return null;
+                $f = (float)$val;
+                return abs($f) > 1e6 ? round($f / 1e9, 2) : round($f, 2);
+            };
+
+            foreach ($allFinancials as $f) {
                 $yShort = substr((string)$f->year, -2);
                 $qStr = $f->quarter ?: 'Q1';
                 $labels[] = "{$yShort} {$qStr}";
@@ -194,12 +284,6 @@ class BuildTerminalDataCommand extends Command
                 elseif ($qStr === 'Q4') $m = '12';
                 $lastDay = ($m === '03' || $m === '12') ? '31' : '30';
                 $periods[] = "{$f->year}-{$m}-{$lastDay}";
-
-                $toB = function ($val) {
-                    if ($val === null) return null;
-                    $f = (float)$val;
-                    return abs($f) > 1e6 ? round($f / 1e9, 2) : round($f, 2);
-                };
 
                 $revVal = $f->revenue !== null ? (float)$f->revenue : null;
                 $opVal = $f->operating_profit !== null ? (float)$f->operating_profit : null;
@@ -261,47 +345,65 @@ class BuildTerminalDataCommand extends Command
                 $pxArr[] = $quarterPrice;
             }
 
-            // Hitung TTM (Trailing Twelve Months) untuk Revenue, Net Profit, & NPM
+            // Hitung TTM (Trailing Twelve Months) untuk Revenue, Net Profit, & NPM dari seluruh riwayat kuartal
             $revTTM = [];
             $niTTM = [];
             $npmTTM = [];
             for ($k = 0; $k < count($rev); $k++) {
-                $rSlice = array_slice($rev, max(0, $k - 3), min($k + 1, 4));
-                $nSlice = array_slice($ni, max(0, $k - 3), min($k + 1, 4));
-                $rSum = array_sum(array_filter($rSlice, fn($v) => $v !== null));
-                $nSum = array_sum(array_filter($nSlice, fn($v) => $v !== null));
-                $revTTM[] = $rSum > 0 ? round($rSum, 2) : null;
-                $niTTM[] = round($nSum, 2);
-                $npmTTM[] = ($rSum > 0 && $nSum !== null) ? round(($nSum / $rSum) * 100, 2) : null;
+                if ($k < 3) {
+                    // Jika kuartal < 3 tapi ada data kuartal awal, hitung annualized / sum dari kuartal yang tersedia
+                    $rSlice = array_slice($rev, 0, $k + 1);
+                    $nSlice = array_slice($ni, 0, $k + 1);
+                    $rSum = array_sum(array_filter($rSlice, fn($v) => $v !== null));
+                    $nSum = array_sum(array_filter($nSlice, fn($v) => $v !== null));
+                    $factor = 4 / ($k + 1);
+                    $revTTM[] = $rSum > 0 ? round($rSum * $factor, 2) : null;
+                    $niTTM[] = round($nSum * $factor, 2);
+                    $npmTTM[] = ($rSum > 0 && $nSum !== null) ? round(($nSum / $rSum) * 100, 2) : null;
+                } else {
+                    $rSlice = array_slice($rev, $k - 3, 4);
+                    $nSlice = array_slice($ni, $k - 3, 4);
+                    $rSum = array_sum(array_filter($rSlice, fn($v) => $v !== null));
+                    $nSum = array_sum(array_filter($nSlice, fn($v) => $v !== null));
+                    $revTTM[] = $rSum > 0 ? round($rSum, 2) : null;
+                    $niTTM[] = round($nSum, 2);
+                    $npmTTM[] = ($rSum > 0 && $nSum !== null) ? round(($nSum / $rSum) * 100, 2) : null;
+                }
             }
+
+            // Ambil 8 kuartal terakhir untuk disajikan ke frontend, yang SUDAH memiliki TTM lengkap
+            $limit = 8;
+            $sliceArr = function ($arr) use ($limit) {
+                return array_slice($arr, -$limit);
+            };
 
             $qrealData[$code] = [
                 'real' => true,
                 'ticker' => $code,
-                'labels' => $labels,
-                'periods' => $periods,
-                'rev' => $rev,
-                'op' => $op,
-                'ni' => $ni,
-                'rev_ttm' => $revTTM,
-                'ni_ttm' => $niTTM,
-                'npm_ttm' => $npmTTM,
-                'po' => $po,
-                'as' => $as,
-                'lb' => $lb,
-                'eq' => $eq,
-                'cfo' => $cfo,
-                'cfi' => $cfi,
-                'cff' => $cff,
-                'eps' => $epsArr,
-                'bvps' => $bvpsArr,
-                'npm' => $npmArr,
-                'roe' => $roeArr,
-                'roa' => $roaArr,
-                'der' => $derArr,
-                'per' => $perArr,
-                'pbv' => $pbvArr,
-                'px' => $pxArr,
+                'labels' => $sliceArr($labels),
+                'periods' => $sliceArr($periods),
+                'rev' => $sliceArr($rev),
+                'op' => $sliceArr($op),
+                'ni' => $sliceArr($ni),
+                'rev_ttm' => $sliceArr($revTTM),
+                'ni_ttm' => $sliceArr($niTTM),
+                'npm_ttm' => $sliceArr($npmTTM),
+                'po' => $sliceArr($po),
+                'as' => $sliceArr($as),
+                'lb' => $sliceArr($lb),
+                'eq' => $sliceArr($eq),
+                'cfo' => $sliceArr($cfo),
+                'cfi' => $sliceArr($cfi),
+                'cff' => $sliceArr($cff),
+                'eps' => $sliceArr($epsArr),
+                'bvps' => $sliceArr($bvpsArr),
+                'npm' => $sliceArr($npmArr),
+                'roe' => $sliceArr($roeArr),
+                'roa' => $sliceArr($roaArr),
+                'der' => $sliceArr($derArr),
+                'per' => $sliceArr($perArr),
+                'pbv' => $sliceArr($pbvArr),
+                'px' => $sliceArr($pxArr),
             ];
         }
 
