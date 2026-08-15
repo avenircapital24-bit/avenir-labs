@@ -79,51 +79,30 @@ onUnmounted(() => {
 });
 
 function initTerminalApp() {
-    if (!document.getElementById('emSel')) return;
+    requestAnimationFrame(() => {
+        if (!document.getElementById('emSel')) return;
 
-    if (!window.__terminalInitialized) {
-        window.__terminalInitialized = true;
-        const loadEngineScript = () => {
-            const termScript = document.createElement('script');
-            termScript.src = '/js/avenir-terminal-engine.js?v=' + Date.now();
-            termScript.id = 'avenir-terminal-engine-script';
-            document.body.appendChild(termScript);
-        };
+        if (typeof window.bootTerminal === 'function') {
+            window.bootTerminal();
+        } else if (!document.getElementById('avenir-terminal-engine-script')) {
+            const loadEngineScript = () => {
+                const termScript = document.createElement('script');
+                termScript.src = '/js/avenir-terminal-engine.js?v=' + Date.now();
+                termScript.id = 'avenir-terminal-engine-script';
+                termScript.onload = () => {
+                    if (typeof window.bootTerminal === 'function') window.bootTerminal();
+                };
+                document.body.appendChild(termScript);
+            };
 
-        const dataScript = document.createElement('script');
-        dataScript.src = '/js/avenir-terminal-data.js?v=' + Date.now();
-        dataScript.id = 'avenir-terminal-data-script';
-        dataScript.onload = loadEngineScript;
-        dataScript.onerror = loadEngineScript;
-        document.body.appendChild(dataScript);
-    } else {
-        // SPA remount: load fresh terminal data script to ensure newly synced emitens are loaded
-        const freshDataScript = document.createElement('script');
-        freshDataScript.src = '/js/avenir-terminal-data.js?v=' + Date.now();
-        freshDataScript.onload = () => {
-            if (typeof FINDATA !== 'undefined' && typeof FINDATA.sync === 'function') {
-                FINDATA.sync();
-            }
-            requestAnimationFrame(() => {
-                const api = window.__terminalAPI;
-                const sel = document.getElementById('emSel');
-                if (api && api.EMLIST && sel) {
-                    const par = new URLSearchParams(location.search).get('s');
-                    const up = par ? par.toUpperCase() : null;
-                    const targetCode = (up && api.EMLIST.some(e => e.c === up)) ? up : sel.value;
-                    if (targetCode) {
-                        if (typeof window.jQuery !== 'undefined' && window.jQuery(sel).data('select2')) {
-                            window.jQuery(sel).val(targetCode).trigger('change');
-                        } else {
-                            sel.value = targetCode;
-                            if (typeof api.setEmiten === 'function') api.setEmiten(targetCode);
-                        }
-                    }
-                }
-            });
-        };
-        document.body.appendChild(freshDataScript);
-    }
+            const dataScript = document.createElement('script');
+            dataScript.src = '/js/avenir-terminal-data.js?v=' + Date.now();
+            dataScript.id = 'avenir-terminal-data-script';
+            dataScript.onload = loadEngineScript;
+            dataScript.onerror = loadEngineScript;
+            document.body.appendChild(dataScript);
+        }
+    });
 }
 </script>
 

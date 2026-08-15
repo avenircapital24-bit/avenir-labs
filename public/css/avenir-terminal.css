@@ -250,7 +250,7 @@ tbody tr:hover td{background:var(--panel-alt)}
 /* ===== CHART WRAPPERS ===== */
 .chart-wrap,.rsk-cw{position:relative;width:100%;margin-top:6px}
 .chart-wrap.h420,.rsk-cw.h420{height:380px}
-.chart-wrap.h300,.rsk-cw.h300{height:280px}
+.chart-wrap.h300,.rsk-cw.h300,.chart-wrap.h280,.rsk-cw.h280{height:280px}
 .chart-wrap.h260,.rsk-cw.h260{height:230px}
 .chart-wrap.h160,.rsk-cw.h160,.rsk-cw.h150{height:130px}
 

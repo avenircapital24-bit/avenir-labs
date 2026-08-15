@@ -27,6 +27,7 @@ Route::get('/artikel/{slug}', [HomeController::class, 'artikelDetail'])->name('a
 Route::get('/news', [HomeController::class, 'news'])->name('news');
 Route::get('/news/{slug}', [HomeController::class, 'newsDetail'])->name('news.detail');
 Route::get('/api/market-chart/{symbol}', [HomeController::class, 'marketChartApi'])->name('api.market-chart');
+Route::get('/avenir-terminal', [\App\Http\Controllers\DeskBriefController::class, 'terminal'])->name('avenir-terminal');
 
 // Protected Routes (Memerlukan Login & Aktivasi Email)
 Route::middleware(['auth', 'verified'])->group(function () {
@@ -40,7 +41,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/desk-brief/what-changed', [\App\Http\Controllers\DeskBriefController::class, 'whatChanged'])->name('desk-brief.what-changed');
     Route::get('/desk-brief/ownership-intelligence', [\App\Http\Controllers\DeskBriefController::class, 'ownership'])->name('desk-brief.ownership');
     Route::get('/desk-brief/terminal', [\App\Http\Controllers\DeskBriefController::class, 'terminal'])->name('desk-brief.terminal');
-    Route::get('/avenir-terminal', [\App\Http\Controllers\DeskBriefController::class, 'terminal'])->name('avenir-terminal');
 
     // Personal User Watchlist (Saham Favorit Pilihan User)
     Route::get('/watchlist', [\App\Http\Controllers\WatchlistController::class, 'myWatchlist'])->name('watchlist.index');
