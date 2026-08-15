@@ -1996,7 +1996,7 @@ function chSeries(tf){
 const GRP = { members: [], weight: 'mcap', name: 'Grup' };
 
 function grpShares(code) {                  // saham beredar (deret tangga)
-  const F = (typeof window !== 'undefined' && window.FINDATA) ? FINDATA.fin[code] : null;
+  const F = getOrBuildFinData(code);
   const D = RISKDATA[code];
   if (!F || !F.sh) return null;
   const av = F.periods.map((p, i) => ({ t: Date.parse(p) + 75 * 864e5, v: F.sh[i] })).filter(x => x.v);
@@ -2105,7 +2105,7 @@ function chFillIdxSel(){
   const s=document.getElementById('chIdxSel'); if(!s||typeof IDXDATA==='undefined') return;
   if(!s.dataset.filled){
     s.dataset.filled='1';
-    const F=(typeof FINDATA!=='undefined')?FINDATA.fin[active]:null;
+    const F = getOrBuildFinData(active);
     let html='<option value="emiten">Harga emiten</option>';
     html+='<option value="group">Grup saham kustom</option>';
     if(IDXDATA.IHSG) html+='<option value="IHSG">IHSG · Composite</option>';
@@ -5494,7 +5494,8 @@ function indCompute(ind, D){
       return {lines:[{data:c.map((x,i)=>(x!=null&&m[i])?m[i]*k0:null),color:ind.color}]}; }
 
     case 'idxsec': case 'idxihsg': {
-      const key = ind.type==='idxihsg' ? 'IHSG' : (FINDATA.fin[active]||{}).sec;
+      const F_active = getOrBuildFinData(active);
+      const key = ind.type==='idxihsg' ? 'IHSG' : (F_active||{}).sec;
       const X = key && IDXDATA[key]; if(!X) return {lines:[]};
       const m={}; X.dates.forEach((d,i)=>m[d]=X.close[i]);
       // di-rebase ke harga emiten pada titik pertama yang sama-sama ada,
@@ -5505,7 +5506,8 @@ function indCompute(ind, D){
       return {lines:[{data:D.dates.map(d=>m[d]!=null?m[d]*k0:null),color:ind.color}]};
     }
     case 'relsec': case 'relihsg': {
-      const key = ind.type==='relihsg' ? 'IHSG' : (FINDATA.fin[active]||{}).sec;
+      const F_active = getOrBuildFinData(active);
+      const key = ind.type==='relihsg' ? 'IHSG' : (F_active||{}).sec;
       const X = key && IDXDATA[key]; if(!X) return {lines:[]};
       const m={}; X.dates.forEach((d,i)=>m[d]=X.close[i]);
       let b0=-1; for(let i=0;i<D.dates.length;i++){ if(c[i]!=null&&m[D.dates[i]]){b0=i;break;} }
@@ -5515,7 +5517,7 @@ function indCompute(ind, D){
               levels:[100], fmt:x=>x.toFixed(0)};
     }
     case 'indpe': {
-      const F=FINDATA.fin[active]; if(!F||!F.ss) return {lines:[]};
+      const F=getOrBuildFinData(active); if(!F||!F.ss) return {lines:[]};
       const IN=INDDATA.ind[F.ss]; if(!IN) return {lines:[]};
       const av=INDDATA.periods.map((p,i)=>({t:Date.parse(p)+75*864e5,v:IN.pe[i],m:INDDATA.market.per[i]}))
         .filter(x=>x.v!=null);
@@ -6600,7 +6602,7 @@ function fnQoQ(arr, i) {
 
 function drawFundAnalysis(code) {
   const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
-  const F = (typeof window !== 'undefined' && window.FINDATA) ? FINDATA.fin[code] : null;
+  const F = getOrBuildFinData(code);
   const box = $('faBody'), warn = $('faWarn');
   if (!F) {
     if (box) box.style.display = 'none';
