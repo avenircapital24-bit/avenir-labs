@@ -34,12 +34,14 @@
       <span class="ch-sep"></span>
       <span class="ch-grp" id="chType"><button data-t="candle" class="on" title="Candlestick">▮</button><button data-t="line" title="Garis">∿</button></span>
       <span class="ch-sep"></span>
-      <button class="ch-fx" id="chFx" title="Indikator"><i>ƒ</i><sub>x</sub></button>
+      <button class="ch-fx" id="chFx" title="Indikator"><i>ƒ</i><sub>x</sub><span class="ch-fxlbl">Indikator</span></button>
       <span class="ch-sep"></span>
       <span class="ch-grp" id="chRange"><button data-r="3B">3B</button><button data-r="6B">6B</button><button data-r="1T" class="on">1T</button><button data-r="3T">3T</button><button data-r="ALL">ALL</button></span>
       <button class="ch-plain" id="chLog" title="Skala logaritmik">Log</button>
+      <button class="ch-plain" id="chIndBtn" title="Kelola indikator">☰</button>
       <button class="ch-plain" id="chReset" title="Setel ulang">⟲</button>
       <div class="ch-fxpanel" id="chFxPanel"></div>
+      <div class="ch-fxpanel ind-mgr" id="chIndMgr"></div>
     </div>
     <div class="ch-legend"><div class="ch-row0" id="chLegend"></div><div class="ch-inds" id="chInds"></div></div>
     <div id="chWrap"><canvas id="avChart"></canvas></div>

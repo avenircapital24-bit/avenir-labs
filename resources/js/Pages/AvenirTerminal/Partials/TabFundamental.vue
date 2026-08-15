@@ -1,11 +1,41 @@
 <script setup>
-// Fundamental Tab partial component matching Avenir-Terminal-14.html
+// Fundamental Tab — matching Avenir-Terminal-25.html
 </script>
 
 <template>
   <div class="view" id="v-financial">
     <div id="fbody"></div>
 
+    <!-- Income Statement -->
+    <div class="card">
+      <div class="chd"><div class="t">Income Statement</div><div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div></div>
+      <span class="ch-grp ft-tabs" id="isTabs"><button data-m="rev_q" class="on">Pendapatan</button><button data-m="ebt_q">Laba sebelum pajak</button><button data-m="ni_q">Laba bersih</button><button data-m="po_q">Laba pemilik induk</button></span>
+      <span class="ch-grp ft-tabs" id="isBasis"><button data-b="ttm" class="on">TTM</button><button data-b="q">Per kuartal</button></span>
+      <div class="ft-head" id="isHead"></div>
+      <div class="rsk-cw h280"><canvas id="isChart"></canvas></div>
+      <div class="srcline" id="isNote"></div>
+    </div>
+
+    <!-- Balance Sheet -->
+    <div class="card">
+      <div class="chd"><div class="t">Balance Sheet</div><div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div></div>
+      <span class="ch-grp ft-tabs" id="bsTabs"><button data-m="comp" class="on">Aset vs Liabilitas</button><button data-m="eq">Ekuitas</button><button data-m="der">Rasio D/E</button></span>
+      <div class="ft-head" id="bsHead"></div>
+      <div class="rsk-cw h280"><canvas id="bsChart"></canvas></div>
+      <div class="srcline" id="bsNote"></div>
+    </div>
+
+    <!-- Cash Flow -->
+    <div class="card">
+      <div class="chd"><div class="t">Cash Flow</div><div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div></div>
+      <span class="ch-grp ft-tabs" id="cfTabs"><button data-m="all" class="on">Operasi / Investasi / Pendanaan</button><button data-m="cfo">Arus kas operasi</button><button data-m="fcf">Operasi &minus; Investasi</button></span>
+      <span class="ch-grp ft-tabs" id="cfBasis"><button data-b="ttm" class="on">TTM</button><button data-b="q">Per kuartal</button></span>
+      <div class="ft-head" id="cfHead"></div>
+      <div class="rsk-cw h280"><canvas id="cfChart"></canvas></div>
+      <div class="srcline" id="cfNote"></div>
+    </div>
+
+    <!-- Financial Indicators -->
     <div class="card">
       <div class="chd"><div class="t">Financial Indicators</div><div class="h">basis TTM &middot; sumber IDX</div></div>
       <span class="ch-grp ft-tabs" id="ftTabs"><button data-m="eps" class="on">EPS</button><button data-m="roe">ROE</button><button data-m="roa">ROA</button><button data-m="npm_ttm">Net Margin</button><button data-m="pe">P/E</button><button data-m="pbv">P/BV</button></span>
@@ -14,6 +44,7 @@
       <div class="srcline" id="ftNote"></div>
     </div>
 
+    <!-- Valuasi -->
     <div id="vlWarn"></div>
     <div id="vlBody">
       <div class="card">
@@ -39,6 +70,7 @@
       </div>
     </div>
 
+    <!-- Analisis Fundamental -->
     <div class="chd" style="margin:26px 0 8px"><div class="t" style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dimmer)">Analisis Fundamental</div></div>
     <div id="faWarn"></div>
     <div id="faBody">

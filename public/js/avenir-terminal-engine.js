@@ -876,6 +876,183 @@ function finChips(sec, items, sel){
   return `<div class="tabs finchips">${items.map(x=>`<span class="tb ${x.k===sel?'on':''}" data-sec="${sec}" data-k="${x.k}">${x.n}</span>`).join('')}</div>`;
 }
 
+const FCH = { is: null, bs: null, ft: null, cf: null, isM: 'rev_q', bsM: 'comp', cfM: 'all', isB: 'ttm', cfB: 'ttm' };
+
+const _fmtM = v => {
+  if (v == null || !isFinite(v)) return '—';
+  const a = Math.abs(v);
+  if (a >= 1000) {
+    const t = v / 1000;
+    return t.toLocaleString('id-ID', { maximumFractionDigits: Math.abs(t) >= 100 ? 0 : 1 }) + 'T';
+  }
+  return Math.round(v).toLocaleString('id-ID') + 'M';
+};
+
+function ttmSum(a) {
+  return a.map((_, i) => {
+    if (i < 3) return null;
+    const w = a.slice(i - 3, i + 1);
+    return w.every(x => x != null) ? Math.round(w.reduce((x, y) => x + y, 0) * 100) / 100 : null;
+  });
+}
+
+function drawIncome(code) {
+  const F = FINDATA.fin[code], cv = document.getElementById('isChart');
+  const hd = document.getElementById('isHead'), nt = document.getElementById('isNote');
+  if (!F || !cv) return;
+  if (!FCH.is) FCH.is = AvMini(cv, { minBar: 54, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%',
+    onInfo: i => { if (FCH._is) FCH._is(i); } });
+  const M = { rev_q: ['Pendapatan', F.rev_q], ebt_q: ['Laba sebelum pajak', F.ebt_q],
+              ni_q: ['Laba bersih', F.ni_q], po_q: ['Laba pemilik induk', F.po_q] }[FCH.isM];
+  const base = (M && Array.isArray(M[1])) ? M[1] : null;
+  const isTTM = FCH.isB !== 'q';
+  const a = base ? (isTTM ? ttmSum(base) : base) : null;
+  if (!a) {
+    if (hd) hd.innerHTML = '<span class="ft-val">—</span>';
+    if (nt) nt.textContent = 'Pos ini tidak tersedia di berkas IDX untuk emiten ini.';
+    if (FCH.is) FCH.is.set(F.labels || [], []);
+    return;
+  }
+  const yoy = a.map((v, i) => (i >= 4 && v != null && a[i - 4]) ? (v / Math.abs(a[i - 4]) - 1) * 100 : null);
+  FCH.is.set(F.labels, [
+    { type: 'bar', data: a, color: 'rgba(77,208,225,.8)', name: M[0] },
+    { type: 'line', data: yoy, color: '#e0a940', axis: 'y1', name: 'YoY' },
+  ]);
+  FCH._is = (idx) => {
+    if (!hd) return;
+    let li = idx;
+    if (li == null || a[li] == null) { li = -1; for (let i = a.length - 1; i >= 0; i--) if (a[i] != null) { li = i; break; } }
+    if (li < 0) { hd.innerHTML = '<span class="ft-val">—</span>'; return; }
+    hd.innerHTML = `<span class="ft-val">${_fmtM(a[li])}</span>` +
+      `<span class="ft-yoy" style="color:${(yoy[li] || 0) >= 0 ? '#22c98d' : '#ff5c72'}">` +
+      (yoy[li] == null ? '<em style="font-style:normal;color:var(--text-dimmer)">YoY tidak tersedia</em>'
+        : (yoy[li] > 0 ? '+' : '') + yoy[li].toFixed(1) + '% YoY') +
+      `</span><span class="ft-lbl">${F.labels[li]}</span>`;
+  };
+  FCH._is(null);
+  if (nt) nt.innerHTML = (isTTM
+      ? `Basis <b>TTM</b> &mdash; jumlah 4 kuartal terakhir di tiap titik`
+      : `Angka <b>per kuartal</b>, diturunkan dari laporan kumulatif IDX`) +
+    ` &middot; ${F.labels[0]} – ${F.labels[F.labels.length - 1]} &middot; garis oranye = pertumbuhan tahunan (sumbu kanan)` +
+    (isTTM ? ' &middot; tiga titik pertama kosong karena butuh 4 kuartal berurutan' : '');
+}
+
+function drawBalance(code) {
+  const F = FINDATA.fin[code], cv = document.getElementById('bsChart');
+  const hd = document.getElementById('bsHead'), nt = document.getElementById('bsNote');
+  if (!F || !cv) return;
+  if (!FCH.bs) FCH.bs = AvMini(cv, { minBar: 54, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%',
+    onInfo: i => { if (FCH._bs) FCH._bs(i); } });
+  const as_q = F.as_q || F.as || [], lb_q = F.lb_q || F.lb || [], eq_q = F.eq_q || F.eq || [];
+  const der = F.der || [];
+  let li = -1; for (let i = as_q.length - 1; i >= 0; i--) if (as_q[i] != null) { li = i; break; }
+  if (FCH.bsM === 'comp') {
+    const ratio = as_q.map((v, i) => (v && lb_q[i] != null) ? lb_q[i] / v * 100 : null);
+    FCH.bs.set(F.labels, [
+      { type: 'bar', data: as_q, color: 'rgba(77,159,255,.8)', name: 'Aset' },
+      { type: 'bar', data: lb_q, color: 'rgba(34,201,141,.8)', name: 'Liabilitas' },
+      { type: 'line', data: ratio, color: '#e0a940', axis: 'y1', name: 'Liab/Aset' },
+    ]);
+    FCH._bs = (idx) => {
+      if (!hd) return;
+      let k = (idx != null && as_q[idx] != null) ? idx : li;
+      hd.innerHTML = k < 0 ? '<span class="ft-val">—</span>'
+        : `<span class="ft-val">Aset ${_fmtM(as_q[k])}</span>` +
+          `<span class="ft-yoy" style="color:#22c98d">Liabilitas ${_fmtM(lb_q[k])}</span>` +
+          `<span class="ft-lbl">${F.labels[k]}</span>`;
+    };
+    FCH._bs(null);
+  } else if (FCH.bsM === 'eq') {
+    FCH.bs.set(F.labels, [{ type: 'bar', data: eq_q, color: 'rgba(183,148,246,.85)', name: 'Ekuitas' }]);
+    FCH._bs = (idx) => { if (!hd) return; const k = (idx != null && eq_q[idx] != null) ? idx : li;
+      hd.innerHTML = k < 0 ? '<span class="ft-val">—</span>'
+        : `<span class="ft-val">${_fmtM(eq_q[k])}</span><span class="ft-lbl">${F.labels[k]}</span>`; };
+    FCH._bs(null);
+  } else {
+    FCH.bs.set(F.labels, [{ type: 'line', data: der, color: '#e0a940', name: 'D/E' }]);
+    FCH._bs = (idx) => { if (!hd) return; const k = (idx != null && der[idx] != null) ? idx : li;
+      const x = der[k];
+      hd.innerHTML = x == null ? '<span class="ft-val">—</span>'
+        : `<span class="ft-val">${_nf(x, 2)}×</span><span class="ft-yoy" style="color:${x > 3 ? '#ff5c72' : x > 1.5 ? '#e0a940' : '#22c98d'}">` +
+          (x > 3 ? 'utang jauh melebihi ekuitas' : x > 1.5 ? 'utang di atas ekuitas' : 'struktur modal konservatif') +
+          `</span><span class="ft-lbl">${F.labels[k]}</span>`; };
+    FCH._bs(null);
+  }
+  if (nt) nt.innerHTML = `Neraca bersifat titik waktu, tidak diselisihkan &middot; ${F.labels[0]} – ${F.labels[F.labels.length - 1]} &middot; sumber IDX Financial Data and Ratio`;
+}
+
+function drawCashflow(code) {
+  const Q = (typeof QREAL !== 'undefined' && QREAL) ? QREAL[code] : null;
+  const cv = document.getElementById('cfChart');
+  const hd = document.getElementById('cfHead'), nt = document.getElementById('cfNote');
+  if (!cv) return;
+  if (!Q || !Q.cfo) {
+    if (hd) hd.innerHTML = '<span class="ft-val">—</span>';
+    if (nt) nt.textContent = 'Arus kas tidak tersedia untuk emiten ini.';
+    if (FCH.cf) FCH.cf.set([], []);
+    return;
+  }
+  if (!FCH.cf) FCH.cf = AvMini(cv, { minBar: 54, fmt: _fmtM, onInfo: i => { if (FCH._cf) FCH._cf(i); } });
+  const L = Q.labels;
+  const cfTTM = FCH.cfB !== 'q';
+  const T = x => cfTTM ? ttmSum(x) : x;
+  const cfo = T(Q.cfo || []), cfi = T(Q.cfi || []), cff = T(Q.cff || []);
+  let series, main, nama;
+  if (FCH.cfM === 'cfo') { series = [{ type: 'bar', data: cfo, color: 'rgba(34,201,141,.8)' }]; main = cfo; nama = 'Arus kas operasi'; }
+  else if (FCH.cfM === 'fcf') {
+    const fcf = cfo.map((v, i) => (v == null || cfi[i] == null) ? null : v + cfi[i]);
+    series = [{ type: 'bar', data: fcf, color: 'rgba(77,159,255,.8)' }]; main = fcf; nama = 'Operasi − Investasi';
+  } else {
+    series = [
+      { type: 'bar', data: cfo, color: 'rgba(34,201,141,.8)' },
+      { type: 'bar', data: cfi, color: 'rgba(224,169,64,.8)' },
+      { type: 'bar', data: cff, color: 'rgba(183,148,246,.8)' },
+    ]; main = cfo; nama = 'Arus kas operasi';
+  }
+  FCH.cf.set(L, series);
+  let li = -1; for (let i = main.length - 1; i >= 0; i--) if (main[i] != null) { li = i; break; }
+  FCH._cf = (idx) => {
+    if (!hd) return;
+    const k = (idx != null && main[idx] != null) ? idx : li;
+    if (k < 0) { hd.innerHTML = '<span class="ft-val">—</span>'; return; }
+    const v = main[k];
+    hd.innerHTML = `<span class="ft-val">${_fmtM(v)}</span>` +
+      `<span class="ft-yoy" style="color:${v >= 0 ? '#22c98d' : '#ff5c72'}">${nama}${v < 0 ? ' negatif' : ''}</span>` +
+      (FCH.cfM === 'all' && cfi[k] != null
+        ? `<span class="ft-yoy" style="color:#e0a940">Investasi ${_fmtM(cfi[k])}</span><span class="ft-yoy" style="color:#b794f6">Pendanaan ${_fmtM(cff[k])}</span>` : '') +
+      `<span class="ft-lbl">${L[k]}</span>`;
+  };
+  FCH._cf(null);
+  if (nt) nt.innerHTML = (cfTTM ? 'Basis <b>TTM</b> (jumlah 4 kuartal) &middot; ' : 'Basis <b>per kuartal</b> &middot; ') +
+    `berkas IDX Financial Data and Ratio <b>tidak memuat arus kas</b>, jadi kartu ini memakai data Sectors &middot; ${L[0]} – ${L[L.length - 1]}`;
+}
+
+function wireFinCards() {
+  const bind = (id, key, fn) => {
+    const g = document.getElementById(id); if (!g || g.dataset.wired) return;
+    g.dataset.wired = '1';
+    g.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      [...g.children].forEach(x => x.classList.remove('on')); b.classList.add('on');
+      FCH[key] = b.dataset.m; fn();
+    });
+  };
+  bind('isTabs', 'isM', () => drawIncome(active));
+  bind('bsTabs', 'bsM', () => drawBalance(active));
+  bind('cfTabs', 'cfM', () => drawCashflow(active));
+  const bindB = (id, key, fn) => {
+    const g = document.getElementById(id); if (!g || g.dataset.wired) return;
+    g.dataset.wired = '1';
+    g.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      [...g.children].forEach(x => x.classList.remove('on')); b.classList.add('on');
+      FCH[key] = b.dataset.b; fn();
+    });
+  };
+  bindB('isBasis', 'isB', () => drawIncome(active));
+  bindB('cfBasis', 'cfB', () => drawCashflow(active));
+}
+
 function renderFinancial(){
   if(!active){$('#fbody').innerHTML='<div class="card"><div class="empty">Pilih emiten dari Screener/Quant/Detail, atau cari di kolom pencarian, lalu buka tab Financial.</div></div>';return;}
   let i=byCode.get(active);
@@ -905,10 +1082,10 @@ function renderFinancial(){
   ];
 
   $('#fbody').innerHTML=`
-  <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:16px 20px;margin-bottom:14px">
+  <div class="card" style="display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap">
     <div style="flex:1;min-width:230px">
-      <h2 style="font-size:20px;font-weight:800;letter-spacing:-.02em;margin:0">${i.c} <span class="mut" style="font-size:12px;font-weight:600">Financials · IDR · Quarterly</span></h2>
-      <div class="dn2" style="color:var(--muted);font-size:12.5px;margin-top:2px">${i.n}</div>
+      <h2 style="font-size:22px;font-weight:800;letter-spacing:-.02em">${i.c} <span class="mut" style="font-size:12px;font-weight:600">Financials · IDR · Quarterly</span></h2>
+      <div class="dn2" style="color:var(--muted);font-size:12.5px;margin-top:3px">${i.n}</div>
       <div class="tags" style="margin-top:8px">
         <span class="tg" style="color:${scol(i.s)};border-color:${scol(i.s)}44">${i.s}</span>
         <span class="tg">${i.si}</span><span class="tg">FS ${i.fd||'-'}</span>
@@ -917,7 +1094,7 @@ function renderFinancial(){
           : `<span class="tg" style="color:var(--amb);border-color:rgba(240,169,75,.35)">⚑ DATA CONTOH</span>`}
       </div>
     </div>
-    <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:center">
+    <div style="display:flex;gap:16px;flex-wrap:wrap">
       <div><div class="fink">EPS</div><div class="finbig num ${finLast(Q.eps)>0?'up':'dn'}">${fmt(finLast(Q.eps),2)}</div><div class="fins">kuartal terakhir</div></div>
       <div><div class="fink">ROE</div><div class="finbig num">${fmt(finLast(Q.roe),1)}<span class="finu">%</span></div><div class="fins">kuartalan</div></div>
       <div><div class="fink">Net Margin</div><div class="finbig num">${fmt(finLast(Q.npm),1)}<span class="finu">%</span></div><div class="fins">kuartalan</div></div>
@@ -927,59 +1104,22 @@ function renderFinancial(){
 
   ${Q.real
     ? `<div class="note" style="margin:0 0 14px;border-color:rgba(0,200,120,.3)"><b>Data asli — Sectors API.</b> 8 kuartal terakhir (Jun 2024 – Mar 2026), 1 titik per kuartal. Revenue, laba, neraca, dan arus kas dari laporan keuangan kuartalan.${Q.priceHistFull?' Rasio P/E (TTM) & P/BV memakai <b>closing price hari perdagangan terakhir tiap kuartal</b>.':' <b>P/E &amp; P/BV historis belum tersedia</b> (baru kuartal terakhir yang pakai harga asli) — histori 7 kuartal sebelumnya untuk 2 rasio ini masih kosong, bukan di-nol-kan.'}${Q.note?` <span style="color:var(--amb)">⚠ ${Q.note}</span>`:''}</div>`
-    : `<div class="note w" style="margin:0 0 14px"><b>Data contoh (dummy).</b> Deret di bawah adalah <b>8 kuartal</b> simulasi yang di-seed dari fundamental terakhir emiten — untuk finalisasi UI/UX. Titik = <b>1 per kuartal</b> (Q1–Q4). Rasio P/E &amp; P/BV memakai <b>closing price hari terakhir tiap kuartal</b>. Emiten ini belum ditarik kuartalannya; aktifkan lewat QREAL.</div>`}
-
-  <!-- INCOME STATEMENT -->
-  <div class="card">
-    <div class="chd"><div class="t">Income Statement</div><div class="h">Quarterly · miliar IDR · klik metrik</div></div>
-    ${finChips('inc', INCS, finSel.inc)}
-    <div id="inc-latest" class="finlatest"></div>
-    <div class="chw"><svg class="cv" id="fc-inc" style="height:250px"></svg><div class="tip" id="tip-inc"></div></div>
-    <div class="lgd" id="inc-lgd"></div>
-  </div>
-
-  <!-- BALANCE SHEET -->
-  <div class="card">
-    <div class="chd"><div class="t">Balance Sheet</div><div class="h">Quarterly · miliar IDR · klik metrik</div></div>
-    <div class="tabs finchips">
-      <span class="tb ${finSel.bs==='comp'?'on':''}" data-sec="bs" data-k="comp">Aset vs Liabilitas</span>
-      <span class="tb ${finSel.bs==='der'?'on':''}" data-sec="bs" data-k="der">Rasio D/E</span>
-      <span class="tb ${finSel.bs==='snap'?'on':''}" data-sec="bs" data-k="snap">Komposisi terakhir</span>
-    </div>
-    <div id="bs-latest" class="finlatest"></div>
-    <div id="bs-body"></div>
-  </div>
-
-  <!-- CASH FLOW -->
-  <div class="card">
-    <div class="chd"><div class="t">Cash Flow</div><div class="h">Quarterly · miliar IDR · klik metrik</div></div>
-    ${finChips('cf', CFS, finSel.cf)}
-    <div id="cf-latest" class="finlatest"></div>
-    <div class="chw"><svg class="cv" id="fc-cf" style="height:250px"></svg><div class="tip" id="tip-cf"></div></div>
-    <div class="lgd" id="cf-lgd"></div>
-  </div>`;
+    : `<div class="note w" style="margin:0 0 14px"><b>Data contoh (dummy).</b> Deret di bawah adalah <b>8 kuartal</b> simulasi yang di-seed dari fundamental terakhir emiten — untuk finalisasi UI/UX. Titik = <b>1 per kuartal</b> (Q1–Q4). Rasio P/E &amp; P/BV memakai <b>closing price hari terakhir tiap kuartal</b>. Emiten ini belum ditarik kuartalannya; aktifkan lewat QREAL.</div>`}`;
 
   finConf={Q, i, INDS, INCS, CFS};
-  drawFinSec('inc');
-  drawFinSec('cf');
-  drawBalanceSheet();
 
   try {
     wireValTabs();
     wireFinCards();
-    drawIndustry(active);
+    drawIncome(active);
+    drawBalance(active);
+    drawCashflow(active);
     drawFinTTM(active);
     drawValuation(active);
     drawFundAnalysis(active);
   } catch(e) {
     console.warn('FA render error:', e);
   }
-
-  $$('#fbody .finchips .tb[data-sec]').forEach(t=>t.addEventListener('click',()=>{
-    const sec=t.dataset.sec,k=t.dataset.k; finSel[sec]=k;
-    t.parentElement.querySelectorAll('.tb').forEach(x=>x.classList.toggle('on',x===t));
-    if(sec==='bs')drawBalanceSheet(); else drawFinSec(sec);
-  }));
 }
 
 function drawFinSec(sec){
