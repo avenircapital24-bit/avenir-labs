@@ -7534,11 +7534,58 @@ function getSubIndCode(secName, subIndName) {
   if (subIndName && INDDATA.ind[subIndName]) return subIndName;
   if (secName && INDDATA.ind[secName]) return secName;
 
-  const sNorm = (secName || '').toLowerCase().trim();
   const siNorm = (subIndName || '').toLowerCase().trim();
+  const sNorm = (secName || '').toLowerCase().trim();
+
+  if (siNorm.includes('coal') || siNorm.includes('oil') || siNorm.includes('gas') || siNorm.includes('batubara') || siNorm.includes('minyak')) return 'A1';
+  if (siNorm.includes('alternative energy') || siNorm.includes('renew') || siNorm.includes('terbarukan')) return 'A2';
+
+  if (siNorm.includes('basic') || siNorm.includes('metal') || siNorm.includes('mining') || siNorm.includes('tambang') || siNorm.includes('kimia') || siNorm.includes('paper') || siNorm.includes('semen')) return 'B1';
+
+  if (siNorm.includes('telecom') || siNorm.includes('telco') || siNorm.includes('menara') || siNorm.includes('tower') || siNorm.includes('integrated telecommunication')) return 'J3';
+  if (siNorm.includes('construct') || siNorm.includes('civil') || siNorm.includes('kontraktor') || siNorm.includes('bangunan') || siNorm.includes('heavy construction')) return 'J2';
+  if (siNorm.includes('utilit') || siNorm.includes('power') || siNorm.includes('listrik') || siNorm.includes('geothermal')) return 'J4';
+  if (siNorm.includes('transportation infra') || siNorm.includes('tol') || siNorm.includes('pelabuhan') || siNorm.includes('bandara')) return 'J1';
+
+  if (siNorm.includes('softw') || siNorm.includes('it') || siNorm.includes('digital') || siNorm.includes('aplikasi') || siNorm.includes('online application')) return 'I1';
+  if (siNorm.includes('hardw') || siNorm.includes('equipment') || siNorm.includes('perangkat')) return 'I2';
+
+  if (siNorm.includes('tobacco') || siNorm.includes('rokok')) return 'D3';
+  if (siNorm.includes('household') || siNorm.includes('personal care') || siNorm.includes('sabun') || siNorm.includes('kosmetik')) return 'D4';
+  if (siNorm.includes('staples') || siNorm.includes('retail') || siNorm.includes('supermarket')) return 'D1';
+  if (siNorm.includes('food') || siNorm.includes('bev') || siNorm.includes('makanan') || siNorm.includes('minuman') || siNorm.includes('fish') || siNorm.includes('meat') || siNorm.includes('poultry') || siNorm.includes('plantation') || siNorm.includes('crop') || siNorm.includes('sawit') || siNorm.includes('unggas')) return 'D2';
+
+  if (siNorm.includes('bank')) return 'G1';
+  if (siNorm.includes('financ') || siNorm.includes('multifinance')) return 'G2';
+  if (siNorm.includes('invest') || siNorm.includes('sekuritas')) return 'G3';
+  if (siNorm.includes('insur') || siNorm.includes('asuransi')) return 'G4';
+
+  if (siNorm.includes('holding') || siNorm.includes('multi-sector')) return 'C3';
+
+  if (siNorm.includes('auto') || siNorm.includes('komponen') || siNorm.includes('otomotif')) return 'E1';
+  if (siNorm.includes('apparel') || siNorm.includes('luxury') || siNorm.includes('pakaian') || siNorm.includes('perhiasan')) return 'E4';
+  if (siNorm.includes('media') || siNorm.includes('entertainment') || siNorm.includes('penyiaran')) return 'E6';
+  if (siNorm.includes('leisure') || siNorm.includes('hobi')) return 'E3';
+  if (siNorm.includes('retail') || siNorm.includes('eceran') || siNorm.includes('perdagangan')) return 'E7';
+
+  if (siNorm.includes('pharma') || siNorm.includes('farmasi') || siNorm.includes('jamu')) return 'F2';
+  if (siNorm.includes('equipment') || siNorm.includes('provider') || siNorm.includes('rumah sakit') || siNorm.includes('hospital')) return 'F1';
+
+  if (siNorm.includes('logis') || siNorm.includes('kurir') || siNorm.includes('deliver')) return 'K2';
+  if (siNorm.includes('transp') || siNorm.includes('pelayaran') || siNorm.includes('penerbangan') || siNorm.includes('bus') || siNorm.includes('taksi')) return 'K1';
+
+  if (sNorm.includes('consumer non')) return 'D2';
+  if (sNorm.includes('consumer cycl')) return 'E7';
+  if (sNorm.includes('industrial') || sNorm.includes('industri')) return 'C1';
+  if (sNorm.includes('health')) return 'F2';
+  if (sNorm.includes('finan')) return 'G1';
+  if (sNorm.includes('prop') || sNorm.includes('real')) return 'H1';
+  if (sNorm.includes('tech')) return 'I1';
+  if (sNorm.includes('infrastr')) return 'J2';
+  if (sNorm.includes('transp')) return 'K1';
 
   for (const [key, obj] of Object.entries(INDDATA.ind)) {
-    if (!obj || !obj.n) continue;
+    if (!obj || !obj.n || obj.lvl === 1) continue;
     const n = obj.n.toLowerCase().trim();
     if (siNorm && (n === siNorm || siNorm.includes(n) || n.includes(siNorm))) {
       return key;
@@ -7552,18 +7599,6 @@ function getSubIndCode(secName, subIndName) {
       return key;
     }
   }
-
-  if (sNorm.includes('energ') || sNorm.includes('energi')) return 'A1';
-  if (sNorm.includes('material') || sNorm.includes('bahan')) return 'B1';
-  if (sNorm.includes('industrial') || sNorm.includes('industri')) return 'C1';
-  if (sNorm.includes('consumer non') || sNorm.includes('primer')) return 'D2';
-  if (sNorm.includes('consumer') || sNorm.includes('siklikal')) return 'E1';
-  if (sNorm.includes('health') || sNorm.includes('sehat') || sNorm.includes('farmasi')) return 'F2';
-  if (sNorm.includes('finan') || sNorm.includes('keuangan') || sNorm.includes('bank')) return 'G1';
-  if (sNorm.includes('prop') || sNorm.includes('real')) return 'H1';
-  if (sNorm.includes('tech') || sNorm.includes('tekno')) return 'I1';
-  if (sNorm.includes('infrastr') || sNorm.includes('konstruksi')) return 'J2';
-  if (sNorm.includes('transp') || sNorm.includes('logis')) return 'K2';
 
   return 'A1';
 }
