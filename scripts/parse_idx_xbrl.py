@@ -3,25 +3,38 @@ import sys
 import os
 import re
 import json
+import shutil
+import tempfile
 import openpyxl
 
-def parse_idx_xbrl_file(filepath):
+def parse_idx_xbrl_file(filepath, original_filename=None):
     if not os.path.exists(filepath):
         return {"error": f"File not found: {filepath}"}
         
-    filename = os.path.basename(filepath)
-    match = re.search(r'FinancialStatement-(\d{4})-([I|II|III|IV|1|2|3|4]+)-([A-Z0-9]+)\.xlsx', filename, re.IGNORECASE)
+    filename_to_match = original_filename or os.path.basename(filepath)
+    match = re.search(r'FinancialStatement-(\d{4})-([I|II|III|IV|1|2|3|4]+)-([A-Z0-9]+)\.xlsx', filename_to_match, re.IGNORECASE)
     
-    year = int(match.group(1)) if match else None
-    q_raw = match.group(2).upper() if match else 'I'
-    ticker = match.group(3).upper() if match else None
+    year_from_fn = int(match.group(1)) if match else None
+    q_raw_fn = match.group(2).upper() if match else None
+    ticker_from_fn = match.group(3).upper() if match else None
     
     q_map = {'I': 'Q1', '1': 'Q1', 'II': 'Q2', '2': 'Q2', 'III': 'Q3', '3': 'Q3', 'IV': 'Q4', '4': 'Q4', 'TAHUNAN': 'Q4', 'FY': 'Q4'}
-    quarter = q_map.get(q_raw, 'Q1')
-    
+    quarter_from_fn = q_map.get(q_raw_fn) if q_raw_fn else None
+
+    # Handle openpyxl extension issue by copying to a temp file ending in .xlsx if needed
+    tmp_file = None
+    target_path = filepath
+    if not filepath.lower().endswith('.xlsx'):
+        tmp_dir = tempfile.gettempdir()
+        tmp_file = os.path.join(tmp_dir, f"idx_parse_{os.path.basename(filepath)}.xlsx")
+        shutil.copyfile(filepath, tmp_file)
+        target_path = tmp_file
+
     try:
-        wb = openpyxl.load_workbook(filepath, data_only=True, read_only=False)
+        wb = openpyxl.load_workbook(target_path, data_only=True, read_only=False)
     except Exception as e:
+        if tmp_file and os.path.exists(tmp_file):
+            os.remove(tmp_file)
         return {"error": f"Failed to load workbook: {str(e)}"}
     
     info_map = {}
@@ -32,8 +45,30 @@ def parse_idx_xbrl_file(filepath):
             v = ws.cell(r, 2).value
             if k and v is not None:
                 info_map[k] = v
-                
-    ticker = ticker or info_map.get('Kode emiten')
+
+    if tmp_file and os.path.exists(tmp_file):
+        os.remove(tmp_file)
+
+    # Extract ticker, year, quarter from info_map or filename fallback
+    ticker = ticker_from_fn or info_map.get('Kode entitas') or info_map.get('Kode emiten')
+    
+    # Year from Tanggal akhir periode berjalan e.g. "2026-03-31" or year_from_fn
+    dt_end = str(info_map.get('Tanggal akhir periode berjalan') or '')
+    year_match = re.search(r'(\d{4})', dt_end)
+    year = int(year_match.group(1)) if year_match else year_from_fn
+    
+    # Quarter from Periode penyampaian laporan keuangan or quarter_from_fn
+    period_str = str(info_map.get('Periode penyampaian laporan keuangan') or '').lower()
+    quarter = quarter_from_fn or 'Q1'
+    if 'kuartal ii' in period_str or 'second quarter' in period_str:
+        quarter = 'Q2'
+    elif 'kuartal iii' in period_str or 'third quarter' in period_str:
+        quarter = 'Q3'
+    elif 'tahunan' in period_str or 'kuartal iv' in period_str or 'fourth quarter' in period_str:
+        quarter = 'Q4'
+    elif 'kuartal i' in period_str or 'first quarter' in period_str:
+        quarter = 'Q1'
+
     currency = info_map.get('Mata uang pelaporan') or 'IDR'
     unit_str = info_map.get('Pembulatan yang digunakan dalam menyajikan jumlah dalam laporan keuangan') or ''
     
@@ -116,9 +151,10 @@ def parse_idx_xbrl_file(filepath):
 
 if __name__ == '__main__':
     if len(sys.argv) < 2:
-        print(json.dumps({"error": "Usage: parse_idx_xbrl.py <path_to_excel_file>"}))
+        print(json.dumps({"error": "Usage: parse_idx_xbrl.py <path_to_excel_file> [original_filename]"}))
         sys.exit(1)
         
     filepath = sys.argv[1]
-    res = parse_idx_xbrl_file(filepath)
+    orig_name = sys.argv[2] if len(sys.argv) > 2 else None
+    res = parse_idx_xbrl_file(filepath, orig_name)
     print(json.dumps(res, indent=2))

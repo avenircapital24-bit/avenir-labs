@@ -16,7 +16,7 @@ class IdxFinancialParserService
      * @param string $filePath Absolute path to the .xlsx file
      * @return array Resul status & metadata
      */
-    public function parseAndStore(string $filePath): array
+    public function parseAndStore(string $filePath, ?string $originalFilename = null): array
     {
         if (!file_exists($filePath)) {
             return ['status' => 'error', 'message' => "File not found: {$filePath}"];
@@ -27,7 +27,7 @@ class IdxFinancialParserService
             return ['status' => 'error', 'message' => "Parser script not found: {$scriptPath}"];
         }
 
-        $cmd = "python3 " . escapeshellarg($scriptPath) . " " . escapeshellarg($filePath);
+        $cmd = "python3 " . escapeshellarg($scriptPath) . " " . escapeshellarg($filePath) . ($originalFilename ? " " . escapeshellarg($originalFilename) : "");
         $output = shell_exec($cmd);
 
         if (empty($output)) {

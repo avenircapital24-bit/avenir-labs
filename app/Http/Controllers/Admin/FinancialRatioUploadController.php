@@ -171,9 +171,9 @@ class FinancialRatioUploadController extends Controller
 
             try {
                 // If the file is an official IDX XBRL file (e.g. FinancialStatement-2026-I-AADI.xlsx)
-                if (stripos($filename, 'FinancialStatement') !== false) {
+                if (stripos($filename, 'FinancialStatement') !== false || stripos($filename, 'Financial') !== false) {
                     $idxParser = new \App\Services\IdxFinancialParserService();
-                    $parseResult = $idxParser->parseAndStore($fullPath);
+                    $parseResult = $idxParser->parseAndStore($fullPath, $filename);
                     if ($parseResult['status'] === 'success') {
                         $upload->update([
                             'status'        => 'completed',
