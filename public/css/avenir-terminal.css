@@ -782,3 +782,130 @@ body.fx-lock{overflow:hidden}
   width: 280px !important;
   max-width: 100% !important;
 }
+.hero-em-wrapper {
+  width: 280px;
+  max-width: 100%;
+}
+
+/* ===== RESPONSIVE MOBILE STYLES (≤ 768px) ===== */
+@media (max-width: 768px) {
+  .shell, .av-app.shell {
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+    padding-top: 14px !important;
+  }
+  header.hero {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    padding: 12px 0 16px;
+  }
+  .hero-left h1 {
+    font-size: 24px;
+    gap: 8px;
+  }
+  .price-now {
+    font-size: 22px;
+  }
+  .price-chg {
+    font-size: 13px;
+  }
+  .hero-right {
+    width: 100%;
+    align-items: stretch;
+  }
+  .hero-em-wrapper {
+    width: 100% !important;
+  }
+  .hero-right .select2-container {
+    width: 100% !important;
+  }
+  .hero-search {
+    width: 100%;
+  }
+  .hero-search input {
+    width: 100%;
+  }
+
+  .tvcard {
+    padding: 12px 10px;
+  }
+  .ch-bar {
+    gap: 5px 6px;
+    padding: 6px 8px;
+  }
+  .ch-bar .ch-grp button {
+    font-size: 9.5px;
+    padding: 3px 6px;
+    height: 28px;
+  }
+  .ch-plain, .ch-fx {
+    font-size: 10.5px;
+    padding: 3px 7px;
+    height: 28px;
+  }
+  .ch-typebtn {
+    padding: 3px 7px;
+    height: 28px;
+    font-size: 11px;
+  }
+  .ch-idxsel {
+    max-width: 130px;
+    font-size: 10px;
+    height: 28px;
+    padding: 2px 4px;
+  }
+  .ch-fxlbl {
+    display: none;
+  }
+  .ch-sep {
+    display: none;
+  }
+
+  #chWrap {
+    height: 380px;
+    margin-top: 6px;
+  }
+  .ch-tools {
+    left: 4px;
+    padding: 3px;
+    max-height: 88%;
+  }
+  .ch-tool {
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
+  }
+  .ch-menu {
+    width: min(240px, calc(100vw - 24px));
+    max-height: 320px;
+    z-index: 250;
+  }
+  .ch-mi {
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+  .ch-fxpanel, .ind-mgr, .grp-mgr {
+    width: calc(100vw - 20px) !important;
+    max-height: 85vh !important;
+    z-index: 300 !important;
+  }
+  .fx-list {
+    grid-template-columns: 1fr !important;
+  }
+  .grp-list {
+    grid-template-columns: 1fr !important;
+  }
+  .ch-row0 {
+    font-size: 10px;
+    gap: 4px 8px;
+  }
+  .tabnav {
+    margin-bottom: 14px;
+  }
+  .fk {
+    font-size: 11px;
+    padding: 8px 2px;
+    margin-right: 14px;
+  }
+}

@@ -19,7 +19,7 @@
       <div class="hero-meta" id="heroMeta"></div>
     </div>
     <div class="hero-right">
-      <div style="width:280px">
+      <div class="hero-em-wrapper">
         <select id="emSel" style="width:100%"></select>
       </div>
       <div class="hero-search">
