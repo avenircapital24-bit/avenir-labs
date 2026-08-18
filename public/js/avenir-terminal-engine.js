@@ -6785,6 +6785,7 @@ function getSecCode(secName) {
   if ($('faPeer')) {
     const subCode = getSubIndCode(F.sec, F.ss);
     const secCode = getSecCode(F.sec);
+    const ss = subCode;
     const IN = (typeof INDDATA !== 'undefined' && subCode) ? INDDATA.ind[subCode] : null;
     const SEC = (typeof INDDATA !== 'undefined' && secCode) ? INDDATA.ind[secCode] : null;
     if (!IN) $('faPeer').innerHTML = '<tr><td class="lt" colspan="5">Rasio sub-sektor tidak tersedia.</td></tr>';
@@ -6872,7 +6873,8 @@ function getSecCode(secName) {
       (yoyNi == null ? 'Begitu pula laba bersih.'
         : `Laba bersih ${yoyNi >= 0 ? 'tumbuh' : 'turun'} <b>${pc(yoyNi)}</b>` +
         (yoyRev != null ? (yoyNi > yoyRev ? ' — lebih cepat dari pendapatan, margin membaik.' : yoyNi < yoyRev ? ' — lebih lambat dari pendapatan, margin tergerus.' : '.') : '.')) + '</p>';
-    const IN = (typeof INDDATA !== 'undefined' && F.ss) ? INDDATA.ind[F.ss] : null;
+    const subCodeSum = getSubIndCode(F.sec, F.ss);
+    const IN = (typeof INDDATA !== 'undefined' && subCodeSum) ? INDDATA.ind[subCodeSum] : null;
     const pe = fnLast(F.pe);
     if (IN && pe) {
       const li = (() => { for (let i = IN.pe.length - 1; i >= 0; i--) if (IN.pe[i] != null) return i; return -1; })();
