@@ -22,6 +22,14 @@ class IdxFinancialParserService
             return ['status' => 'error', 'message' => "File not found: {$filePath}"];
         }
 
+        $size = filesize($filePath);
+        if ($size < 1024) {
+            return [
+                'status' => 'error',
+                'message' => "File Excel corrupt / terpotong (ukuran file hanya {$size} bytes). Silakan download ulang file resmi dari website IDX."
+            ];
+        }
+
         $scriptPath = base_path('scripts/parse_idx_xbrl.py');
         if (!file_exists($scriptPath)) {
             return ['status' => 'error', 'message' => "Parser script not found: {$scriptPath}"];

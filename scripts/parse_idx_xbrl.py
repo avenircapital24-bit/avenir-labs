@@ -11,6 +11,10 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
     if not os.path.exists(filepath):
         return {"error": f"File not found: {filepath}"}
         
+    file_size = os.path.getsize(filepath)
+    if file_size < 1024:
+        return {"error": f"File Excel corrupt / terpotong (ukuran file hanya {file_size} bytes). Silakan download ulang file resmi dari website IDX."}
+        
     filename_to_match = original_filename or os.path.basename(filepath)
     match = re.search(r'FinancialStatement-(\d{4})-([I|II|III|IV|1|2|3|4]+)-([A-Z0-9]+)\.xlsx', filename_to_match, re.IGNORECASE)
     
