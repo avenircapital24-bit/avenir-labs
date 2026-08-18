@@ -2460,10 +2460,10 @@ function setEmiten(code){
   active=code;
   const sel=document.getElementById('emSel'); 
   if(sel) {
-    if (sel.value !== code) sel.value = code;
+    sel.value = code;
     if (typeof window !== 'undefined' && window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
       const $sel = window.jQuery(sel);
-      if ($sel.data('select2') && $sel.val() !== code) {
+      if ($sel.data('select2')) {
         $sel.val(code).trigger('change.select2');
       }
     }
@@ -2480,8 +2480,6 @@ function setEmiten(code){
   else if(view==='flow')renderFlow();
   else if(view==='profile')renderProfile();
 }
-
-
 
 function updateByCode() {
   const iss = (typeof window !== 'undefined' && window.__TERMINAL_DB && Array.isArray(window.__TERMINAL_DB.iss))
@@ -2623,9 +2621,9 @@ function refreshSelect2Options() {
     sel.innerHTML = EMLIST.map(e => {
       const codeClean = (e.c || '').trim();
       const nameClean = (e.n || '').trim();
-      return `<option value="${codeClean}">${codeClean} · ${nameClean}</option>`;
+      return `<option value="${codeClean}" ${codeClean === curActive ? 'selected="selected"' : ''}>${codeClean} · ${nameClean}</option>`;
     }).join('');
-    if (curActive) sel.value = curActive;
+    sel.value = curActive;
     if (typeof window !== 'undefined' && window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
       const $sel = window.jQuery(sel);
       if ($sel.data('select2')) {
@@ -2635,7 +2633,7 @@ function refreshSelect2Options() {
           width: '320px',
           dropdownCssClass: 'terminal-select2-dropdown',
           placeholder: 'Cari ticker / nama emiten...'
-        }).val(curActive).trigger('change.select2').on('change', function() {
+        }).val(curActive).trigger('change.select2').on('change.terminal', function() {
           if (this.value && active !== this.value) {
             setEmiten(this.value);
           }
@@ -7997,28 +7995,6 @@ function bootTerminal(){
   $$('.nv').forEach(n => n.onclick = () => go(n.dataset.v));
   $$('.fk').forEach(n => n.onclick = () => go(n.dataset.v));
 
-  const sel=document.getElementById('emSel');
-  if(sel){
-    sel.innerHTML=EMLIST.map(e=>{
-      return `<option value="${e.c}">${e.c} · ${e.n}</option>`;
-    }).join('');
-    sel.addEventListener('change',ev=>setEmiten(ev.target.value));
-    if (typeof window !== 'undefined' && window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
-      const $sel = window.jQuery(sel);
-      if ($sel.data('select2')) {
-        try { $sel.select2('destroy'); } catch(e) {}
-      }
-      $sel.select2({
-        width: '320px',
-        dropdownCssClass: 'terminal-select2-dropdown',
-        placeholder: 'Cari ticker / nama emiten...'
-      }).off('change.terminal').on('change.terminal', function() {
-        if (this.value && active !== this.value) {
-          setEmiten(this.value);
-        }
-      });
-    }
-  }
   const par=new URLSearchParams(location.search).get('s');
   const up=par?par.toUpperCase():null;
   let start = (up && EMLIST.some(e=>e.c===up)) ? up : null;
@@ -8028,6 +8004,9 @@ function bootTerminal(){
       .sort((a, b) => ((RISKDATA[b.c] && RISKDATA[b.c].close) ? RISKDATA[b.c].close.length : 0) - ((RISKDATA[a.c] && RISKDATA[a.c].close) ? RISKDATA[a.c].close.length : 0));
     start = (real[0] || EMLIST[0]).c;
   }
+  active = start;
+
+  refreshSelect2Options();
   setEmiten(start);
   if(!active) setEmiten(EMLIST[0].c);        // jaring pengaman
   go(hasFund(active)?'financial':'risk');
