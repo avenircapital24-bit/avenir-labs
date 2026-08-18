@@ -252,33 +252,57 @@ function getStocksForSector(secName) {
   return list;
 }
 
+const OFFICIAL_11_SECTORS = [
+  'Financials',
+  'Energy',
+  'Basic Materials',
+  'Industrials',
+  'Consumer Non-Cyclicals',
+  'Consumer Cyclicals',
+  'Healthcare',
+  'Properties & Real Estate',
+  'Technology',
+  'Infrastructures',
+  'Transportation & Logistic'
+];
+
 function getSectorMarketCap(secName) {
   const stocks = getStocksForSector(secName);
   return stocks.reduce((sum, s) => sum + (s.mcap || s.value || 50), 0);
 }
 
 function getSectorData() {
-  const mapSectors = (props.sectors && props.sectors.length) ? props.sectors : [
-    { name: 'Financials', change: 4.60 },
-    { name: 'Healthcare', change: 3.80 },
-    { name: 'Consumer Non-Cyclicals', change: 3.10 },
-    { name: 'Energy', change: 1.70 },
-    { name: 'Transportation & Logistic', change: 1.50 },
-    { name: 'Properties & Real Estate', change: 0.80 },
-    { name: 'Infrastructures', change: 0.60 },
-    { name: 'Industrials', change: -0.20 },
-    { name: 'Consumer Cyclicals', change: -0.60 },
-    { name: 'Basic Materials', change: -1.20 },
-    { name: 'Technology', change: -1.80 },
-  ];
-
-  const result = mapSectors.map(s => {
+  const inputSectors = (props.sectors && props.sectors.length) ? props.sectors : [];
+  
+  const sectorReturnMap = {};
+  inputSectors.forEach(s => {
     const stdName = sectorNameMap[s.name] || s.name;
-    const mcap = getSectorMarketCap(stdName);
+    if (OFFICIAL_11_SECTORS.includes(stdName)) {
+      sectorReturnMap[stdName] = Number(s.change || 0);
+    }
+  });
+
+  const defaultReturns = {
+    'Financials': 4.60,
+    'Healthcare': 3.80,
+    'Consumer Non-Cyclicals': 3.10,
+    'Energy': 1.70,
+    'Transportation & Logistic': 1.50,
+    'Properties & Real Estate': 0.80,
+    'Infrastructures': 0.60,
+    'Industrials': -0.20,
+    'Consumer Cyclicals': -0.60,
+    'Basic Materials': -1.20,
+    'Technology': -1.80,
+  };
+
+  const result = OFFICIAL_11_SECTORS.map(secName => {
+    const wret = sectorReturnMap[secName] !== undefined ? sectorReturnMap[secName] : (defaultReturns[secName] || 0.0);
+    const mcap = getSectorMarketCap(secName);
     return {
-      name: stdName,
-      rawName: s.name,
-      wret: Number(s.change || 0),
+      name: secName,
+      rawName: secName,
+      wret: wret,
       mcap: mcap,
       value: mcap
     };

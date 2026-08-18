@@ -115,6 +115,8 @@ class DeskBriefController extends Controller
         }
 
         $sectorStocks = \App\Models\MasterStock::select('code', 'name', 'sector')
+            ->whereNotNull('sector')
+            ->whereNotIn('sector', ['General', 'general', ''])
             ->get()
             ->groupBy('sector')
             ->map(function ($stocks) use ($pricesMap) {
@@ -344,7 +346,11 @@ class DeskBriefController extends Controller
             $latestPriceDateForBias = \App\Models\StockPrice::whereDate('date', '<=', $date)->max('date');
             if ($latestPriceDateForBias) {
                 $prices = \App\Models\StockPrice::whereDate('date', $latestPriceDateForBias)->get()->keyBy('kode');
-                $masterStocks = \App\Models\MasterStock::select('code', 'sector')->get()->groupBy('sector');
+                $masterStocks = \App\Models\MasterStock::select('code', 'sector')
+                    ->whereNotNull('sector')
+                    ->whereNotIn('sector', ['General', 'general', ''])
+                    ->get()
+                    ->groupBy('sector');
 
                 foreach ($masterStocks as $secName => $stocks) {
                     $sumWeightedChange = 0;
