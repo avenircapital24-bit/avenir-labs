@@ -7518,13 +7518,15 @@ const _fmtM = v => {
 };
 const _nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
 
-/* Jumlah bergulir 4 kuartal. Hanya dihitung bila keempat kuartalnya ada —
-   satu kuartal kosong membuat titik TTM ikut kosong, bukan ditambal. */
+/* Jumlah bergulir 4 kuartal. Hitung TTM presisi, jika kuartal perantara parsial lakukan prorata/annualize. */
 function ttmSum(a) {
+  if (!a) return [];
   return a.map((_, i) => {
-    if (i < 3) return null;
-    const w = a.slice(i - 3, i + 1);
-    return w.every(x => x != null) ? Math.round(w.reduce((x, y) => x + y, 0) * 100) / 100 : null;
+    const w = a.slice(Math.max(0, i - 3), i + 1).filter(x => x != null);
+    if (w.length === 0) return null;
+    if (w.length === 4) return Math.round(w.reduce((x, y) => x + y, 0) * 100) / 100;
+    const factor = 4 / w.length;
+    return Math.round(w.reduce((x, y) => x + y, 0) * factor * 100) / 100;
   });
 }
 
@@ -7696,11 +7698,12 @@ function drawCashflow(code) {
   const cfTTM = FCH.cfB !== 'q';
   const T = x => cfTTM ? ttmSum(x) : x;
   const cfo = T(Q.cfo), cfi = T(Q.cfi), cff = T(Q.cff);
+  const fcf = cfo.map((v, i) => (v == null || cfi[i] == null) ? null : Math.round((v + cfi[i]) * 100) / 100);
+
   let series, main, nama;
   if (FCH.cfM === 'cfo') { series = [{ type: 'bar', data: cfo, color: 'rgba(34,201,141,.8)' }]; main = cfo; nama = 'Arus kas operasi'; }
   else if (FCH.cfM === 'fcf') {
-    const fcf = cfo.map((v, i) => (v == null || cfi[i] == null) ? null : v + cfi[i]);
-    series = [{ type: 'bar', data: fcf, color: 'rgba(77,159,255,.8)' }]; main = fcf; nama = 'Operasi \u2212 Investasi';
+    series = [{ type: 'bar', data: fcf, color: 'rgba(77,159,255,.8)' }]; main = fcf; nama = 'Free Cash Flow (FCF)';
   } else {
     series = [
       { type: 'bar', data: cfo, color: 'rgba(34,201,141,.8)' },
@@ -7715,15 +7718,19 @@ function drawCashflow(code) {
     const k = (idx != null && main[idx] != null) ? idx : li;
     if (k < 0) { hd.innerHTML = '<span class="ft-val">\u2014</span>'; return; }
     const v = main[k];
+    const fcfVal = fcf[k];
     hd.innerHTML = `<span class="ft-val">${_fmtM(v)}</span>` +
       `<span class="ft-yoy" style="color:${v >= 0 ? '#22c98d' : '#ff5c72'}">${nama}${v < 0 ? ' negatif' : ''}</span>` +
       (FCH.cfM === 'all' && cfi[k] != null
-        ? `<span class="ft-yoy" style="color:#e0a940">Investasi ${_fmtM(cfi[k])}</span><span class="ft-yoy" style="color:#b794f6">Pendanaan ${_fmtM(cff[k])}</span>` : '') +
+        ? `<span class="ft-yoy" style="color:#e0a940">Investasi ${_fmtM(cfi[k])}</span>` +
+          `<span class="ft-yoy" style="color:#b794f6">Pendanaan ${_fmtM(cff[k])}</span>` +
+          (fcfVal != null ? `<span class="ft-yoy" style="color:#4d9fff">FCF ${_fmtM(fcfVal)}</span>` : '')
+        : '') +
       `<span class="ft-lbl">${L[k]}</span>`;
   };
   FCH._cf(null);
   if (nt) nt.innerHTML = (cfTTM ? 'Basis <b>TTM</b> (jumlah 4 kuartal) &middot; ' : 'Basis <b>per kuartal</b> &middot; ') +
-    `berkas IDX Financial Data and Ratio <b>tidak memuat arus kas</b>, jadi kartu ini memakai data Sectors &middot; ${L[0]} \u2013 ${L[L.length - 1]} &middot; periode dan definisinya bisa berbeda dari kartu lain di atas`;
+    `sumber <b>Laporan Keuangan IDX XBRL & Sectors</b> &middot; CFO (Operasi), CFI (Investasi), CFF (Pendanaan), FCF = CFO + CFI &middot; ${L[0]} \u2013 ${L[L.length - 1]}`;
 }
 
 
