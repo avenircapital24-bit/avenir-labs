@@ -6764,13 +6764,29 @@ function drawFundAnalysis(code) {
         : 'Margin dan perputaran memakai basis TTM (4 kuartal terakhir); leverage memakai neraca periode terakhir.';
   }
 
+function getSecCode(secName) {
+  if (typeof INDDATA === 'undefined' || !INDDATA || !INDDATA.ind) return 'A';
+  if (secName && INDDATA.ind[secName] && INDDATA.ind[secName].lvl === 1) return secName;
+  const sNorm = (secName || '').toLowerCase().trim();
+  for (const [key, obj] of Object.entries(INDDATA.ind)) {
+    if (!obj || !obj.n || obj.lvl !== 1) continue;
+    const n = obj.n.toLowerCase().trim();
+    if (sNorm && (n === sNorm || sNorm.includes(n) || n.includes(sNorm))) {
+      return key;
+    }
+  }
+  return 'A';
+}
+
   /* ---------- 3. posisi terhadap sub-sektor & pasar ----------
      Memakai Summary Financial Ratio by Industry terbitan IDX, bukan median
      yang dihitung sendiri: angkanya agregat resmi per sub-sektor, tersedia
      kuartalan, dan menyertakan Market PER/PBV sebagai acuan pasar.        */
   if ($('faPeer')) {
-    const ss = F.ss, IN = (typeof INDDATA !== 'undefined' && ss) ? INDDATA.ind[ss] : null;
-    const SEC = (typeof INDDATA !== 'undefined' && F.sec) ? INDDATA.ind[F.sec] : null;
+    const subCode = getSubIndCode(F.sec, F.ss);
+    const secCode = getSecCode(F.sec);
+    const IN = (typeof INDDATA !== 'undefined' && subCode) ? INDDATA.ind[subCode] : null;
+    const SEC = (typeof INDDATA !== 'undefined' && secCode) ? INDDATA.ind[secCode] : null;
     if (!IN) $('faPeer').innerHTML = '<tr><td class="lt" colspan="5">Rasio sub-sektor tidak tersedia.</td></tr>';
     else {
       const li = (() => { for (let i = IN.pe.length - 1; i >= 0; i--) if (IN.pe[i] != null) return i; return -1; })();
@@ -7661,6 +7677,7 @@ function getOrBuildFinData(code) {
     pbv: Q.pbv,
     sec: secName,
     ss: subCode,
+    asof: (i && i.fd) ? i.fd : (Q.labels && Q.labels.length ? Q.labels[Q.labels.length - 1] : '-'),
     name: i ? i.n : code
   };
   if (typeof window !== 'undefined') {
