@@ -223,9 +223,9 @@ function getStocksForSector(secName) {
     list = fallback.map(s => ({
       code: s.code,
       name: s.name,
-      wret: s.change,
-      mcap: s.marketCap,
-      value: s.marketCap
+      wret: Number(s.change || 0),
+      mcap: Number(s.marketCap || 50),
+      value: Number(s.marketCap || 50)
     }));
   }
 
@@ -234,6 +234,20 @@ function getStocksForSector(secName) {
   } else {
     list.sort((a, b) => b.mcap - a.mcap);
   }
+
+  const returns = list.map(s => s.wret);
+  const minRet = Math.min(...returns);
+  const maxRet = Math.max(...returns);
+  const retRange = maxRet - minRet;
+
+  list.forEach(s => {
+    if (retRange > 0.001) {
+      const norm = (s.wret - minRet) / retRange;
+      s.retWeight = 15 + Math.pow(norm, 1.2) * 85;
+    } else {
+      s.retWeight = 50;
+    }
+  });
 
   return list;
 }
@@ -276,6 +290,20 @@ function getSectorData() {
     result.sort((a, b) => b.mcap - a.mcap);
   }
 
+  const returns = result.map(s => s.wret);
+  const minRet = Math.min(...returns);
+  const maxRet = Math.max(...returns);
+  const retRange = maxRet - minRet;
+
+  result.forEach(s => {
+    if (retRange > 0.001) {
+      const norm = (s.wret - minRet) / retRange;
+      s.retWeight = 15 + Math.pow(norm, 1.2) * 85;
+    } else {
+      s.retWeight = 50;
+    }
+  });
+
   return result;
 }
 
@@ -298,7 +326,7 @@ function draw() {
     root = d3.hierarchy({ name: "IHSG", children: sectorData });
 
     if (sortMode.value === 'ret') {
-      root.sum(d => d.wret !== undefined ? Math.max(0.1, d.wret + 10) : 0);
+      root.sum(d => d.retWeight || 0);
     } else {
       root.sum(d => d.mcap || d.value || 1);
     }
@@ -306,7 +334,7 @@ function draw() {
     root.sort((a, b) => b.value - a.value);
 
     d3.treemap()
-      .tile(d3.treemapBinary)
+      .tile(d3.treemapSquarify)
       .size([W, H])
       .paddingInner(6)
       .round(true)(root);
@@ -401,7 +429,7 @@ function draw() {
     root = d3.hierarchy({ name: currentZoom.value, children: stocks });
 
     if (sortMode.value === 'ret') {
-      root.sum(d => d.wret !== undefined ? Math.max(0.1, d.wret + 10) : 0);
+      root.sum(d => d.retWeight || 0);
     } else {
       root.sum(d => d.mcap || d.value || 1);
     }
@@ -409,7 +437,7 @@ function draw() {
     root.sort((a, b) => b.value - a.value);
 
     d3.treemap()
-      .tile(d3.treemapBinary)
+      .tile(d3.treemapSquarify)
       .size([W, H])
       .paddingInner(4)
       .round(true)(root);
