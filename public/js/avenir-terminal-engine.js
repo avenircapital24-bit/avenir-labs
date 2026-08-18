@@ -7528,10 +7528,55 @@ function ttmSum(a) {
   });
 }
 
+function getSubIndCode(secName, subIndName) {
+  if (typeof INDDATA === 'undefined' || !INDDATA || !INDDATA.ind) return 'A1';
+
+  if (subIndName && INDDATA.ind[subIndName]) return subIndName;
+  if (secName && INDDATA.ind[secName]) return secName;
+
+  const sNorm = (secName || '').toLowerCase().trim();
+  const siNorm = (subIndName || '').toLowerCase().trim();
+
+  for (const [key, obj] of Object.entries(INDDATA.ind)) {
+    if (!obj || !obj.n) continue;
+    const n = obj.n.toLowerCase().trim();
+    if (siNorm && (n === siNorm || siNorm.includes(n) || n.includes(siNorm))) {
+      return key;
+    }
+  }
+
+  for (const [key, obj] of Object.entries(INDDATA.ind)) {
+    if (!obj || !obj.n) continue;
+    const n = obj.n.toLowerCase().trim();
+    if (sNorm && (n === sNorm || sNorm.includes(n) || n.includes(sNorm))) {
+      return key;
+    }
+  }
+
+  if (sNorm.includes('energ') || sNorm.includes('energi')) return 'A1';
+  if (sNorm.includes('material') || sNorm.includes('bahan')) return 'B1';
+  if (sNorm.includes('industrial') || sNorm.includes('industri')) return 'C1';
+  if (sNorm.includes('consumer non') || sNorm.includes('primer')) return 'D2';
+  if (sNorm.includes('consumer') || sNorm.includes('siklikal')) return 'E1';
+  if (sNorm.includes('health') || sNorm.includes('sehat') || sNorm.includes('farmasi')) return 'F2';
+  if (sNorm.includes('finan') || sNorm.includes('keuangan') || sNorm.includes('bank')) return 'G1';
+  if (sNorm.includes('prop') || sNorm.includes('real')) return 'H1';
+  if (sNorm.includes('tech') || sNorm.includes('tekno')) return 'I1';
+  if (sNorm.includes('infrastr') || sNorm.includes('konstruksi')) return 'J2';
+  if (sNorm.includes('transp') || sNorm.includes('logis')) return 'K2';
+
+  return 'A1';
+}
+
 function getOrBuildFinData(code) {
   if (!code) code = typeof active !== 'undefined' ? active : 'AALI';
   if (typeof window !== 'undefined' && window.FINDATA && window.FINDATA.fin && window.FINDATA.fin[code]) {
-    return window.FINDATA.fin[code];
+    const cached = window.FINDATA.fin[code];
+    if (!cached.ss && cached.sec) {
+      let i = (typeof byCode !== 'undefined' && byCode.get) ? byCode.get(code) : null;
+      cached.ss = getSubIndCode(cached.sec, i ? i.si : null);
+    }
+    return cached;
   }
   let i = (typeof byCode !== 'undefined' && byCode.get) ? byCode.get(code) : null;
   if (!i) {
@@ -7556,6 +7601,10 @@ function getOrBuildFinData(code) {
     per: [8, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7],
     pbv: [1.1, 1.12, 1.15, 1.18, 1.2, 1.22, 1.25, 1.28]
   };
+  const secName = i ? (i.s || 'Energy') : 'Energy';
+  const subName = i ? (i.si || 'General') : 'General';
+  const subCode = (i && i.ss) ? i.ss : getSubIndCode(secName, subName);
+
   const fd = {
     labels: Q.labels,
     rev_q: Q.rev,
@@ -7575,8 +7624,9 @@ function getOrBuildFinData(code) {
     npm: Q.npm,
     per: Q.per,
     pbv: Q.pbv,
-    sec: i.s,
-    name: i.n
+    sec: secName,
+    ss: subCode,
+    name: i ? i.n : code
   };
   if (typeof window !== 'undefined') {
     if (!window.FINDATA) window.FINDATA = { fin: {} };
