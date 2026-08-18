@@ -1101,31 +1101,59 @@ const formatCurrency = (val) => {
                         <!-- SUB-TAB 1: ANNUAL FINANCIALS -->
                         <div v-if="modalSubTab === 'annual'">
                             <div v-if="selectedDetailData?.annual_financials?.length > 0" class="overflow-x-auto border border-slate-800 rounded-lg">
-                                <table class="w-full text-left text-xs text-slate-300">
+                                <table class="w-full text-left text-xs text-slate-300 whitespace-nowrap">
                                     <thead class="bg-[#0a0d0b] text-slate-400 uppercase border-b border-slate-800 font-mono">
                                         <tr>
-                                            <th class="px-4 py-3 font-semibold">Tahun</th>
+                                            <th class="px-4 py-3 font-semibold sticky left-0 bg-[#0a0d0b]">Tahun</th>
                                             <th class="px-4 py-3 font-semibold text-right">Revenue</th>
+                                            <th class="px-4 py-3 font-semibold text-right">Gross Profit</th>
                                             <th class="px-4 py-3 font-semibold text-right">Operating PnL</th>
+                                            <th class="px-4 py-3 font-semibold text-right">EBITDA</th>
+                                            <th class="px-4 py-3 font-semibold text-right">Laba Sblm Pajak</th>
                                             <th class="px-4 py-3 font-semibold text-right">Net Profit</th>
+                                            <th class="px-4 py-3 font-semibold text-right">Laba Induk</th>
                                             <th class="px-4 py-3 font-semibold text-right">EPS</th>
                                             <th class="px-4 py-3 font-semibold text-right">Total Assets</th>
+                                            <th class="px-4 py-3 font-semibold text-right">Kas & Setara Kas</th>
+                                            <th class="px-4 py-3 font-semibold text-right">Persediaan</th>
+                                            <th class="px-4 py-3 font-semibold text-right">Total Liabilitas</th>
+                                            <th class="px-4 py-3 font-semibold text-right">Utang Bunga</th>
                                             <th class="px-4 py-3 font-semibold text-right">Total Equity</th>
+                                            <th class="px-4 py-3 font-semibold text-right">BVPS</th>
+                                            <th class="px-4 py-3 font-semibold text-right">CFO (Operasi)</th>
+                                            <th class="px-4 py-3 font-semibold text-right">CFI (Investasi)</th>
+                                            <th class="px-4 py-3 font-semibold text-right">CFF (Pendanaan)</th>
+                                            <th class="px-4 py-3 font-semibold text-right">Capex</th>
                                             <th class="px-4 py-3 font-semibold text-right">Free Cash Flow</th>
+                                            <th class="px-4 py-3 font-semibold text-right">Lembar Saham</th>
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y divide-slate-800 font-mono">
                                         <tr v-for="fin in selectedDetailData.annual_financials" :key="fin.id" class="hover:bg-slate-800/40">
-                                            <td class="px-4 py-3 font-bold text-emerald-400">{{ fin.year }} (FY)</td>
+                                            <td class="px-4 py-3 font-bold text-emerald-400 sticky left-0 bg-[#0e1210]">{{ fin.year }} (FY)</td>
                                             <td class="px-4 py-3 text-right">{{ formatCurrency(fin.revenue) }}</td>
+                                            <td class="px-4 py-3 text-right">{{ formatCurrency(fin.gross_profit) }}</td>
                                             <td class="px-4 py-3 text-right">{{ formatCurrency(fin.operating_profit) }}</td>
+                                            <td class="px-4 py-3 text-right">{{ formatCurrency(fin.ebitda) }}</td>
+                                            <td class="px-4 py-3 text-right">{{ formatCurrency(fin.profit_before_tax) }}</td>
                                             <td class="px-4 py-3 text-right font-semibold" :class="Number(fin.net_profit) >= 0 ? 'text-emerald-400' : 'text-red-400'">
                                                 {{ formatCurrency(fin.net_profit) }}
                                             </td>
+                                            <td class="px-4 py-3 text-right">{{ formatCurrency(fin.net_profit_parent) }}</td>
                                             <td class="px-4 py-3 text-right font-bold text-white">{{ fin.eps !== null ? fin.eps : '-' }}</td>
                                             <td class="px-4 py-3 text-right">{{ formatCurrency(fin.total_assets) }}</td>
+                                            <td class="px-4 py-3 text-right">{{ formatCurrency(fin.cash_and_equivalents) }}</td>
+                                            <td class="px-4 py-3 text-right">{{ formatCurrency(fin.inventory) }}</td>
+                                            <td class="px-4 py-3 text-right">{{ formatCurrency(fin.total_liabilities) }}</td>
+                                            <td class="px-4 py-3 text-right">{{ formatCurrency(fin.interest_bearing_debt) }}</td>
                                             <td class="px-4 py-3 text-right">{{ formatCurrency(fin.total_equity) }}</td>
+                                            <td class="px-4 py-3 text-right">{{ fin.bvps ? Number(fin.bvps).toFixed(2) : '-' }}</td>
+                                            <td class="px-4 py-3 text-right">{{ formatCurrency(fin.operating_cash_flow) }}</td>
+                                            <td class="px-4 py-3 text-right">{{ formatCurrency(fin.investing_cash_flow) }}</td>
+                                            <td class="px-4 py-3 text-right">{{ formatCurrency(fin.financing_cash_flow) }}</td>
+                                            <td class="px-4 py-3 text-right">{{ formatCurrency(fin.capex) }}</td>
                                             <td class="px-4 py-3 text-right">{{ formatCurrency(fin.free_cash_flow) }}</td>
+                                            <td class="px-4 py-3 text-right text-slate-400">{{ fin.shares_outstanding ? Number(fin.shares_outstanding).toLocaleString('id-ID') : '-' }}</td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -1138,29 +1166,59 @@ const formatCurrency = (val) => {
                         <!-- SUB-TAB 2: QUARTERLY FINANCIALS -->
                         <div v-if="modalSubTab === 'quarterly'">
                             <div v-if="selectedDetailData?.quarterly_financials?.length > 0" class="overflow-x-auto border border-slate-800 rounded-lg">
-                                <table class="w-full text-left text-xs text-slate-300">
+                                <table class="w-full text-left text-xs text-slate-300 whitespace-nowrap">
                                     <thead class="bg-[#0a0d0b] text-slate-400 uppercase border-b border-slate-800 font-mono">
                                         <tr>
-                                            <th class="px-4 py-3 font-semibold">Periode</th>
+                                            <th class="px-4 py-3 font-semibold sticky left-0 bg-[#0a0d0b]">Periode</th>
                                             <th class="px-4 py-3 font-semibold text-right">Revenue</th>
+                                            <th class="px-4 py-3 font-semibold text-right">Gross Profit</th>
                                             <th class="px-4 py-3 font-semibold text-right">Operating PnL</th>
+                                            <th class="px-4 py-3 font-semibold text-right">EBITDA</th>
+                                            <th class="px-4 py-3 font-semibold text-right">Laba Sblm Pajak</th>
                                             <th class="px-4 py-3 font-semibold text-right">Net Profit</th>
+                                            <th class="px-4 py-3 font-semibold text-right">Laba Induk</th>
+                                            <th class="px-4 py-3 font-semibold text-right">EPS</th>
                                             <th class="px-4 py-3 font-semibold text-right">Total Assets</th>
+                                            <th class="px-4 py-3 font-semibold text-right">Kas & Setara Kas</th>
+                                            <th class="px-4 py-3 font-semibold text-right">Persediaan</th>
+                                            <th class="px-4 py-3 font-semibold text-right">Total Liabilitas</th>
+                                            <th class="px-4 py-3 font-semibold text-right">Utang Bunga</th>
                                             <th class="px-4 py-3 font-semibold text-right">Total Equity</th>
-                                            <th class="px-4 py-3 font-semibold text-right">Cash & Equiv</th>
+                                            <th class="px-4 py-3 font-semibold text-right">BVPS</th>
+                                            <th class="px-4 py-3 font-semibold text-right">CFO (Operasi)</th>
+                                            <th class="px-4 py-3 font-semibold text-right">CFI (Investasi)</th>
+                                            <th class="px-4 py-3 font-semibold text-right">CFF (Pendanaan)</th>
+                                            <th class="px-4 py-3 font-semibold text-right">Capex</th>
+                                            <th class="px-4 py-3 font-semibold text-right">Free Cash Flow</th>
+                                            <th class="px-4 py-3 font-semibold text-right">Lembar Saham</th>
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y divide-slate-800 font-mono">
                                         <tr v-for="qFin in selectedDetailData.quarterly_financials" :key="qFin.id" class="hover:bg-slate-800/40">
-                                            <td class="px-4 py-3 font-bold text-purple-400">{{ qFin.year }} {{ qFin.period || qFin.quarter }}</td>
+                                            <td class="px-4 py-3 font-bold text-purple-400 sticky left-0 bg-[#0e1210]">{{ qFin.year }} {{ qFin.period || qFin.quarter }}</td>
                                             <td class="px-4 py-3 text-right">{{ formatCurrency(qFin.revenue) }}</td>
+                                            <td class="px-4 py-3 text-right">{{ formatCurrency(qFin.gross_profit) }}</td>
                                             <td class="px-4 py-3 text-right">{{ formatCurrency(qFin.operating_profit) }}</td>
+                                            <td class="px-4 py-3 text-right">{{ formatCurrency(qFin.ebitda) }}</td>
+                                            <td class="px-4 py-3 text-right">{{ formatCurrency(qFin.profit_before_tax) }}</td>
                                             <td class="px-4 py-3 text-right font-semibold" :class="Number(qFin.net_profit) >= 0 ? 'text-emerald-400' : 'text-red-400'">
                                                 {{ formatCurrency(qFin.net_profit) }}
                                             </td>
+                                            <td class="px-4 py-3 text-right">{{ formatCurrency(qFin.net_profit_parent) }}</td>
+                                            <td class="px-4 py-3 text-right font-bold text-white">{{ qFin.eps !== null ? qFin.eps : '-' }}</td>
                                             <td class="px-4 py-3 text-right">{{ formatCurrency(qFin.total_assets) }}</td>
-                                            <td class="px-4 py-3 text-right">{{ formatCurrency(qFin.total_equity) }}</td>
                                             <td class="px-4 py-3 text-right">{{ formatCurrency(qFin.cash_and_equivalents) }}</td>
+                                            <td class="px-4 py-3 text-right">{{ formatCurrency(qFin.inventory) }}</td>
+                                            <td class="px-4 py-3 text-right">{{ formatCurrency(qFin.total_liabilities) }}</td>
+                                            <td class="px-4 py-3 text-right">{{ formatCurrency(qFin.interest_bearing_debt) }}</td>
+                                            <td class="px-4 py-3 text-right">{{ formatCurrency(qFin.total_equity) }}</td>
+                                            <td class="px-4 py-3 text-right">{{ qFin.bvps ? Number(qFin.bvps).toFixed(2) : '-' }}</td>
+                                            <td class="px-4 py-3 text-right">{{ formatCurrency(qFin.operating_cash_flow) }}</td>
+                                            <td class="px-4 py-3 text-right">{{ formatCurrency(qFin.investing_cash_flow) }}</td>
+                                            <td class="px-4 py-3 text-right">{{ formatCurrency(qFin.financing_cash_flow) }}</td>
+                                            <td class="px-4 py-3 text-right">{{ formatCurrency(qFin.capex) }}</td>
+                                            <td class="px-4 py-3 text-right">{{ formatCurrency(qFin.free_cash_flow) }}</td>
+                                            <td class="px-4 py-3 text-right text-slate-400">{{ qFin.shares_outstanding ? Number(qFin.shares_outstanding).toLocaleString('id-ID') : '-' }}</td>
                                         </tr>
                                     </tbody>
                                 </table>

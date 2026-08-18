@@ -863,32 +863,60 @@ const formatDate = (dateString) => {
               <!-- Sub Tab: Annual -->
               <div v-if="modalSubTab === 'annual'">
                 <div class="overflow-x-auto border border-slate-800 rounded-xl">
-                  <table class="w-full text-left text-xs text-slate-300">
+                  <table class="w-full text-left text-xs text-slate-300 whitespace-nowrap">
                     <thead class="bg-[#18221f] text-slate-400 uppercase font-semibold">
                       <tr>
-                        <th class="px-4 py-2.5">Tahun</th>
+                        <th class="px-4 py-2.5 sticky left-0 bg-[#18221f]">Tahun</th>
                         <th class="px-4 py-2.5 text-right">Revenue</th>
+                        <th class="px-4 py-2.5 text-right">Gross Profit</th>
                         <th class="px-4 py-2.5 text-right">Operating PnL</th>
+                        <th class="px-4 py-2.5 text-right">EBITDA</th>
+                        <th class="px-4 py-2.5 text-right">Laba Sblm Pajak</th>
                         <th class="px-4 py-2.5 text-right">Net Profit</th>
+                        <th class="px-4 py-2.5 text-right">Laba Induk</th>
                         <th class="px-4 py-2.5 text-right">EPS</th>
                         <th class="px-4 py-2.5 text-right">Total Assets</th>
+                        <th class="px-4 py-2.5 text-right">Kas & Setara Kas</th>
+                        <th class="px-4 py-2.5 text-right">Persediaan</th>
+                        <th class="px-4 py-2.5 text-right">Total Liabilitas</th>
+                        <th class="px-4 py-2.5 text-right">Utang Bunga</th>
                         <th class="px-4 py-2.5 text-right">Total Equity</th>
+                        <th class="px-4 py-2.5 text-right">BVPS</th>
+                        <th class="px-4 py-2.5 text-right">CFO (Operasi)</th>
+                        <th class="px-4 py-2.5 text-right">CFI (Investasi)</th>
+                        <th class="px-4 py-2.5 text-right">CFF (Pendanaan)</th>
+                        <th class="px-4 py-2.5 text-right">Capex</th>
                         <th class="px-4 py-2.5 text-right">Free Cash Flow</th>
+                        <th class="px-4 py-2.5 text-right">Lembar Saham</th>
                       </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-800 font-mono">
                       <tr v-if="!selectedDetailData.annual_financials || selectedDetailData.annual_financials.length === 0">
-                        <td colspan="8" class="px-4 py-6 text-center text-slate-500 font-sans">Belum ada data laporan keuangan annual untuk emiten ini.</td>
+                        <td colspan="22" class="px-4 py-6 text-center text-slate-500 font-sans">Belum ada data laporan keuangan annual untuk emiten ini.</td>
                       </tr>
                       <tr v-for="row in selectedDetailData.annual_financials" :key="row.id" class="hover:bg-slate-800/30">
-                        <td class="px-4 py-2.5 font-bold text-emerald-400">{{ row.year }} (FY)</td>
+                        <td class="px-4 py-2.5 font-bold text-emerald-400 sticky left-0 bg-[#121614]">{{ row.year }} (FY)</td>
                         <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.revenue) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.gross_profit) }}</td>
                         <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.operating_profit) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.ebitda) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.profit_before_tax) }}</td>
                         <td class="px-4 py-2.5 text-right font-bold text-emerald-400">{{ formatCurrency(row.net_profit) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.net_profit_parent) }}</td>
                         <td class="px-4 py-2.5 text-right font-bold text-white">{{ row.eps ? Number(row.eps).toFixed(2) : '-' }}</td>
                         <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.total_assets) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.cash_and_equivalents) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.inventory) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.total_liabilities) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.interest_bearing_debt) }}</td>
                         <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.total_equity) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ row.bvps ? Number(row.bvps).toFixed(2) : '-' }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.operating_cash_flow) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.investing_cash_flow) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.financing_cash_flow) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.capex) }}</td>
                         <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.free_cash_flow) }}</td>
+                        <td class="px-4 py-2.5 text-right text-slate-400">{{ row.shares_outstanding ? Number(row.shares_outstanding).toLocaleString('id-ID') : '-' }}</td>
                       </tr>
                     </tbody>
                   </table>
@@ -898,30 +926,60 @@ const formatDate = (dateString) => {
               <!-- Sub Tab: Quarterly -->
               <div v-else-if="modalSubTab === 'quarterly'">
                 <div class="overflow-x-auto border border-slate-800 rounded-xl">
-                  <table class="w-full text-left text-xs text-slate-300">
+                  <table class="w-full text-left text-xs text-slate-300 whitespace-nowrap">
                     <thead class="bg-[#18221f] text-slate-400 uppercase font-semibold">
                       <tr>
-                        <th class="px-4 py-2.5">Kuartal</th>
+                        <th class="px-4 py-2.5 sticky left-0 bg-[#18221f]">Kuartal</th>
                         <th class="px-4 py-2.5 text-right">Revenue</th>
+                        <th class="px-4 py-2.5 text-right">Gross Profit</th>
                         <th class="px-4 py-2.5 text-right">Operating PnL</th>
+                        <th class="px-4 py-2.5 text-right">EBITDA</th>
+                        <th class="px-4 py-2.5 text-right">Laba Sblm Pajak</th>
                         <th class="px-4 py-2.5 text-right">Net Profit</th>
+                        <th class="px-4 py-2.5 text-right">Laba Induk</th>
+                        <th class="px-4 py-2.5 text-right">EPS</th>
                         <th class="px-4 py-2.5 text-right">Total Assets</th>
+                        <th class="px-4 py-2.5 text-right">Kas & Setara Kas</th>
+                        <th class="px-4 py-2.5 text-right">Persediaan</th>
+                        <th class="px-4 py-2.5 text-right">Total Liabilitas</th>
+                        <th class="px-4 py-2.5 text-right">Utang Bunga</th>
                         <th class="px-4 py-2.5 text-right">Total Equity</th>
-                        <th class="px-4 py-2.5 text-right">Operating Cashflow</th>
+                        <th class="px-4 py-2.5 text-right">BVPS</th>
+                        <th class="px-4 py-2.5 text-right">CFO (Operasi)</th>
+                        <th class="px-4 py-2.5 text-right">CFI (Investasi)</th>
+                        <th class="px-4 py-2.5 text-right">CFF (Pendanaan)</th>
+                        <th class="px-4 py-2.5 text-right">Capex</th>
+                        <th class="px-4 py-2.5 text-right">Free Cash Flow</th>
+                        <th class="px-4 py-2.5 text-right">Lembar Saham</th>
                       </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-800 font-mono">
                       <tr v-if="!selectedDetailData.quarterly_financials || selectedDetailData.quarterly_financials.length === 0">
-                        <td colspan="7" class="px-4 py-6 text-center text-slate-500 font-sans">Belum ada data laporan keuangan kuartalan untuk emiten ini.</td>
+                        <td colspan="22" class="px-4 py-6 text-center text-slate-500 font-sans">Belum ada data laporan keuangan kuartalan untuk emiten ini.</td>
                       </tr>
                       <tr v-for="row in selectedDetailData.quarterly_financials" :key="row.id" class="hover:bg-slate-800/30">
-                        <td class="px-4 py-2.5 font-bold text-emerald-400">{{ row.year }} {{ row.period || row.quarter }}</td>
+                        <td class="px-4 py-2.5 font-bold text-emerald-400 sticky left-0 bg-[#121614]">{{ row.year }} {{ row.period || row.quarter }}</td>
                         <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.revenue) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.gross_profit) }}</td>
                         <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.operating_profit) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.ebitda) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.profit_before_tax) }}</td>
                         <td class="px-4 py-2.5 text-right font-bold text-emerald-400">{{ formatCurrency(row.net_profit) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.net_profit_parent) }}</td>
+                        <td class="px-4 py-2.5 text-right font-bold text-white">{{ row.eps ? Number(row.eps).toFixed(2) : '-' }}</td>
                         <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.total_assets) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.cash_and_equivalents) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.inventory) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.total_liabilities) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.interest_bearing_debt) }}</td>
                         <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.total_equity) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ row.bvps ? Number(row.bvps).toFixed(2) : '-' }}</td>
                         <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.operating_cash_flow) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.investing_cash_flow) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.financing_cash_flow) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.capex) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.free_cash_flow) }}</td>
+                        <td class="px-4 py-2.5 text-right text-slate-400">{{ row.shares_outstanding ? Number(row.shares_outstanding).toLocaleString('id-ID') : '-' }}</td>
                       </tr>
                     </tbody>
                   </table>

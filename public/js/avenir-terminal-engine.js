@@ -7664,6 +7664,10 @@ function getOrBuildFinData(code) {
     ebt_q: Q.op,
     ni_q: Q.ni,
     po_q: Q.ni,
+    rev_yoy: Q.rev_yoy,
+    ni_yoy: Q.ni_yoy,
+    rev_ttm_yoy: Q.rev_ttm_yoy,
+    ni_ttm_yoy: Q.ni_ttm_yoy,
     as: Q.as,
     lb: Q.lb,
     eq: Q.eq,
@@ -7706,7 +7710,17 @@ function drawIncome(code) {
     if (nt) nt.textContent = 'Pos ini tidak tersedia di berkas IDX untuk emiten ini.';
     FCH.is.set(F.labels, []); return;
   }
-  const yoy = a.map((v, i) => (i >= 4 && v != null && a[i - 4]) ? (v / Math.abs(a[i - 4]) - 1) * 100 : null);
+  const preYoY = isTTM ? (FCH.isM === 'rev_q' ? F.rev_ttm_yoy : FCH.isM === 'ni_q' ? F.ni_ttm_yoy : null)
+                       : (FCH.isM === 'rev_q' ? F.rev_yoy : FCH.isM === 'ni_q' ? F.ni_yoy : null);
+
+  const yoy = (preYoY && Array.isArray(preYoY) && preYoY.length === a.length) ? preYoY : a.map((v, i) => {
+    if (i >= 4 && v != null && a[i - 4] != null && a[i - 4] > 0) {
+      const g = (v / a[i - 4] - 1) * 100;
+      return (isFinite(g) && Math.abs(g) <= 1000) ? Math.round(g * 10) / 10 : null;
+    }
+    return null;
+  });
+
   FCH.is.set(F.labels, [
     { type: 'bar', data: a, color: 'rgba(77,208,225,.8)', name: M[0] },
     { type: 'line', data: yoy, color: '#e0a940', axis: 'y1', name: 'YoY' },
@@ -8131,6 +8145,10 @@ function buildQuarters(i,N){
       as:q.as.slice(), lb:q.lb.slice(), eq:q.eq.slice(),
       px:q.px.slice(), per:q.per.slice(), pbv:q.pbv.slice(), der:q.der.slice(),
       cfo:q.cfo.slice(), cfi:q.cfi.slice(), cff:q.cff.slice(),
+      rev_yoy: q.rev_yoy ? q.rev_yoy.slice() : null,
+      ni_yoy: q.ni_yoy ? q.ni_yoy.slice() : null,
+      rev_ttm_yoy: q.rev_ttm_yoy ? q.rev_ttm_yoy.slice() : null,
+      ni_ttm_yoy: q.ni_ttm_yoy ? q.ni_ttm_yoy.slice() : null,
       releaseDate:q.labels.slice()
     };
   }
@@ -8256,18 +8274,28 @@ function getFin(code) {
       labels: q.labels || [],
       periods: periodsFormatted,
       rev_q: q.rev || [],
+      gp_q: q.gp || [],
       op_q: q.op || [],
+      ebitda_q: q.ebitda || [],
+      ebt_q: (q.ebt || q.pbt) ? (q.ebt || q.pbt) : (q.ni || []).map(v => v != null ? v * 1.25 : null),
       ni_q: q.ni || [],
-      ebt_q: (q.ni || []).map(v => v != null ? v * 1.25 : null),
-      po_q: q.ni || [],
+      po_q: q.po || q.ni || [],
       cfo_q: q.cfo || [],
       cfi_q: q.cfi || [],
       cff_q: q.cff || [],
+      capex_q: q.capex || [],
+      fcf_q: q.fcf || [],
       as: q.as || [],
+      cash: q.cash || [],
+      inv: q.inv || [],
       lb: q.lb || [],
+      debt: q.debt || [],
       eq: q.eq || [],
       as_q: q.as || [],
+      cash_q: q.cash || [],
+      inv_q: q.inv || [],
       lb_q: q.lb || [],
+      debt_q: q.debt || [],
       eq_q: q.eq || [],
       eps: q.eps || [],
       bvps: q.bvps || [],
@@ -8279,9 +8307,13 @@ function getFin(code) {
       per: q.per || q.pe || [],
       pbv: q.pbv || [],
       der: q.der || [],
+      sh_q: q.sh || sh || [],
+      div_q: q.div || [],
+      payout_q: q.payout || [],
+      yield_q: q.yield || [],
       rev_ttm: rev_ttm,
       ni_ttm: ni_ttm,
-      sh: sh,
+      sh: q.sh || sh,
       qreal: true
     };
     _finCache[code] = obj;

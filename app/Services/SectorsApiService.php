@@ -509,6 +509,10 @@ class SectorsApiService
                     $eps = (float)$row['earnings'] / (float)$row['outstanding_shares'];
                 }
 
+                $bvps = $row['bvps'] ?? (!empty($row['outstanding_shares']) && !empty($row['total_equity'])
+                    ? ((float)$row['total_equity'] / (float)$row['outstanding_shares'])
+                    : null);
+
                 \Illuminate\Support\Facades\DB::table('emiten_financials')->updateOrInsert(
                     [
                         'kode'        => $cleanSymbol,
@@ -526,14 +530,19 @@ class SectorsApiService
                         'ebitda'               => $row['ebitda'] ?? null,
                         'profit_before_tax'    => $row['earnings_before_tax'] ?? null,
                         'net_profit'           => $row['earnings'] ?? null,
+                        'net_profit_parent'    => $row['earnings_parent'] ?? $row['net_profit_parent'] ?? null,
                         'eps'                  => $eps,
                         'total_assets'         => $row['total_assets'] ?? null,
                         'cash_and_equivalents' => $row['cash_and_equivalents'] ?? $row['cash_only'] ?? null,
+                        'inventory'            => $row['inventory'] ?? null,
                         'total_liabilities'    => $row['total_liabilities'] ?? null,
+                        'interest_bearing_debt'=> $row['interest_bearing_debt'] ?? $row['debt'] ?? null,
                         'total_equity'         => $row['total_equity'] ?? null,
+                        'bvps'                 => $bvps,
                         'operating_cash_flow'  => $row['operating_cash_flow'] ?? null,
                         'investing_cash_flow'  => $row['investing_cash_flow'] ?? null,
                         'financing_cash_flow'  => $row['financing_cash_flow'] ?? null,
+                        'capex'                => $row['capex'] ?? null,
                         'free_cash_flow'       => $row['free_cash_flow'] ?? null,
                         'shares_outstanding'   => $row['outstanding_shares'] ?? null,
                         'validation_status'    => 'Validated',
@@ -546,13 +555,13 @@ class SectorsApiService
             // Update master_stocks with latest available metrics if present
             $latestFin = collect($historicalFin)->sortByDesc('year')->first();
             $latestEps = $latestFin ? ($historicalEps->get((string)($latestFin['year'] ?? ''))['eps'] ?? null) : null;
-            $bvps = ($latestFin && !empty($latestFin['outstanding_shares']) && !empty($latestFin['total_equity']))
+            $latestBvps = ($latestFin && !empty($latestFin['outstanding_shares']) && !empty($latestFin['total_equity']))
                 ? ((float)$latestFin['total_equity'] / (float)$latestFin['outstanding_shares'])
                 : null;
 
             $updateData = ['updated_at' => now()];
             if ($latestEps !== null) $updateData['eps'] = $latestEps;
-            if ($bvps !== null) $updateData['book_value'] = $bvps;
+            if ($latestBvps !== null) $updateData['book_value'] = $latestBvps;
             if (isset($report['overview']['sub_industry'])) $updateData['sub_industry'] = $report['overview']['sub_industry'];
             if (isset($report['overview']['sector'])) $updateData['sector'] = $report['overview']['sector'];
 
@@ -582,6 +591,10 @@ class SectorsApiService
                     $qCode = 'Q4';
                 }
 
+                $qBvps = $qRow['bvps'] ?? (!empty($qRow['outstanding_shares']) && !empty($qRow['total_equity'])
+                    ? ((float)$qRow['total_equity'] / (float)$qRow['outstanding_shares'])
+                    : null);
+
                 \Illuminate\Support\Facades\DB::table('emiten_financials')->updateOrInsert(
                     [
                         'kode'        => $cleanSymbol,
@@ -599,14 +612,20 @@ class SectorsApiService
                         'ebitda'               => $qRow['ebitda'] ?? null,
                         'profit_before_tax'    => $qRow['earnings_before_tax'] ?? null,
                         'net_profit'           => $qRow['earnings'] ?? null,
+                        'net_profit_parent'    => $qRow['earnings_parent'] ?? $qRow['net_profit_parent'] ?? null,
                         'total_assets'         => $qRow['total_assets'] ?? null,
                         'cash_and_equivalents' => $qRow['cash_and_short_term_investments'] ?? $qRow['cash_only'] ?? null,
+                        'inventory'            => $qRow['inventory'] ?? null,
                         'total_liabilities'    => $qRow['total_liabilities'] ?? null,
+                        'interest_bearing_debt'=> $qRow['interest_bearing_debt'] ?? $qRow['debt'] ?? null,
                         'total_equity'         => $qRow['total_equity'] ?? null,
+                        'bvps'                 => $qBvps,
                         'operating_cash_flow'  => $qRow['operating_cash_flow'] ?? null,
                         'investing_cash_flow'  => $qRow['investing_cash_flow'] ?? null,
                         'financing_cash_flow'  => $qRow['financing_cash_flow'] ?? null,
+                        'capex'                => $qRow['capex'] ?? null,
                         'free_cash_flow'       => $qRow['free_cash_flow'] ?? null,
+                        'shares_outstanding'   => $qRow['outstanding_shares'] ?? null,
                         'validation_status'    => 'Validated',
                         'updated_at'           => now(),
                     ]

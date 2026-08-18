@@ -240,15 +240,23 @@ class BuildTerminalDataCommand extends Command
             $labels = [];
             $periods = [];
             $rev = [];
+            $gp = [];
             $op = [];
+            $ebitda = [];
+            $ebt = [];
             $ni = [];
             $po = [];
             $as = [];
+            $cash = [];
+            $inv = [];
             $lb = [];
+            $debt = [];
             $eq = [];
             $cfo = [];
             $cfi = [];
             $cff = [];
+            $capex = [];
+            $fcf = [];
             $epsArr = [];
             $bvpsArr = [];
             $npmArr = [];
@@ -258,6 +266,10 @@ class BuildTerminalDataCommand extends Command
             $perArr = [];
             $pbvArr = [];
             $pxArr = [];
+            $shArr = [];
+            $divArr = [];
+            $payoutArr = [];
+            $yieldArr = [];
 
             // Hitung perkiraan lembar saham (Shares Count) dari MasterStock jika tersedia
             $shares = null;
@@ -292,27 +304,57 @@ class BuildTerminalDataCommand extends Command
                 $curr = $f->currency ?? 'IDR';
 
                 $revVal = $f->revenue !== null ? (float)$f->revenue : null;
+                $gpVal = $f->gross_profit !== null ? (float)$f->gross_profit : null;
                 $opVal = $f->operating_profit !== null ? (float)$f->operating_profit : null;
+                $ebitdaVal = $f->ebitda !== null ? (float)$f->ebitda : null;
+                $ebtVal = $f->profit_before_tax !== null ? (float)$f->profit_before_tax : null;
                 $niVal = $f->net_profit !== null ? (float)$f->net_profit : null;
                 $poVal = $f->net_profit_parent !== null ? (float)$f->net_profit_parent : $niVal;
 
                 $asVal = $f->total_assets !== null ? (float)$f->total_assets : null;
+                $cashVal = $f->cash_and_equivalents !== null ? (float)$f->cash_and_equivalents : null;
+                $invVal = $f->inventory !== null ? (float)$f->inventory : null;
                 $lbVal = $f->total_liabilities !== null ? (float)$f->total_liabilities : null;
+                $debtVal = $f->interest_bearing_debt !== null ? (float)$f->interest_bearing_debt : null;
                 $eqVal = $f->total_equity !== null ? (float)$f->total_equity : null;
 
                 // Konversi angka IDR/USD Full ke Satuan Miliar (IDR) / Juta (USD)
-                $rev[] = $toB($revVal, $curr);
+                // Filter anomaly revenue negatif akibat penyelisihan laporan restated/spin-off (misal ADRO Q4 2024)
+                $revConverted = $toB($revVal, $curr);
+                if ($revConverted !== null && $revConverted < 0) {
+                    $revConverted = null;
+                }
+                $rev[] = $revConverted;
+                $gp[] = $toB($gpVal, $curr);
                 $op[] = $toB($opVal, $curr);
+                $ebitda[] = $toB($ebitdaVal, $curr);
+                $ebt[] = $toB($ebtVal, $curr);
                 $ni[] = $toB($niVal, $curr);
                 $po[] = $toB($poVal, $curr);
 
                 $as[] = $toB($asVal, $curr);
+                $cash[] = $toB($cashVal, $curr);
+                $inv[] = $toB($invVal, $curr);
                 $lb[] = $toB($lbVal, $curr);
+                $debt[] = $toB($debtVal, $curr);
                 $eq[] = $toB($eqVal, $curr);
 
                 $cfo[] = $toB($f->operating_cash_flow, $curr);
                 $cfi[] = $toB($f->investing_cash_flow, $curr);
                 $cff[] = $toB($f->financing_cash_flow, $curr);
+                $capex[] = $toB($f->capex, $curr);
+
+                $fcfCalculated = ($f->free_cash_flow !== null)
+                    ? (float)$f->free_cash_flow
+                    : (($f->operating_cash_flow !== null && $f->investing_cash_flow !== null)
+                        ? ((float)$f->operating_cash_flow + (float)$f->investing_cash_flow)
+                        : null);
+                $fcf[] = $toB($fcfCalculated, $curr);
+
+                $divArr[] = $f->dividend_per_share !== null ? (float)$f->dividend_per_share : null;
+                $payoutArr[] = $f->payout_ratio !== null ? (float)$f->payout_ratio : null;
+                $yieldArr[] = $f->dividend_yield !== null ? (float)$f->dividend_yield : null;
+                $shArr[] = $f->shares_outstanding ? (int)$f->shares_outstanding : ($shares ? (int)$shares : null);
 
                 // Hitung / Derive EPS & BVPS jika null di data kuartalan Sectors API
                 $epsVal = $f->eps !== null ? (float)$f->eps : null;
@@ -377,7 +419,39 @@ class BuildTerminalDataCommand extends Command
                 }
             }
 
-            // Ambil 8 kuartal terakhir untuk disajikan ke frontend, yang SUDAH memiliki TTM lengkap
+            // Hitung YoY growth presisi 8 titik dari seluruh riwayat kuartal (mencegah grafik garis terputus di 4 titik awal)
+            $revYoY = [];
+            $niYoY = [];
+            $revTtmYoY = [];
+            $niTtmYoY = [];
+
+            for ($k = 0; $k < count($rev); $k++) {
+                if ($k >= 4 && $rev[$k] !== null && isset($rev[$k - 4]) && $rev[$k - 4] > 0) {
+                    $revYoY[] = round(($rev[$k] / $rev[$k - 4] - 1) * 100, 2);
+                } else {
+                    $revYoY[] = null;
+                }
+                if ($k >= 4 && $ni[$k] !== null && isset($ni[$k - 4]) && $ni[$k - 4] > 0) {
+                    $niYoY[] = round(($ni[$k] / $ni[$k - 4] - 1) * 100, 2);
+                } else {
+                    $niYoY[] = null;
+                }
+            }
+
+            for ($k = 0; $k < count($revTTM); $k++) {
+                if ($k >= 4 && $revTTM[$k] !== null && isset($revTTM[$k - 4]) && $revTTM[$k - 4] > 0) {
+                    $revTtmYoY[] = round(($revTTM[$k] / $revTTM[$k - 4] - 1) * 100, 2);
+                } else {
+                    $revTtmYoY[] = null;
+                }
+                if ($k >= 4 && $niTTM[$k] !== null && isset($niTTM[$k - 4]) && $niTTM[$k - 4] > 0) {
+                    $niTtmYoY[] = round(($niTTM[$k] / $niTTM[$k - 4] - 1) * 100, 2);
+                } else {
+                    $niTtmYoY[] = null;
+                }
+            }
+
+            // Ambil 8 kuartal terakhir untuk disajikan ke frontend
             $limit = 8;
             $sliceArr = function ($arr) use ($limit) {
                 return array_slice($arr, -$limit);
@@ -389,18 +463,31 @@ class BuildTerminalDataCommand extends Command
                 'labels' => $sliceArr($labels),
                 'periods' => $sliceArr($periods),
                 'rev' => $sliceArr($rev),
+                'gp' => $sliceArr($gp),
                 'op' => $sliceArr($op),
+                'ebitda' => $sliceArr($ebitda),
+                'ebt' => $sliceArr($ebt),
+                'pbt' => $sliceArr($ebt),
                 'ni' => $sliceArr($ni),
+                'po' => $sliceArr($po),
                 'rev_ttm' => $sliceArr($revTTM),
                 'ni_ttm' => $sliceArr($niTTM),
                 'npm_ttm' => $sliceArr($npmTTM),
-                'po' => $sliceArr($po),
+                'rev_yoy' => $sliceArr($revYoY),
+                'ni_yoy' => $sliceArr($niYoY),
+                'rev_ttm_yoy' => $sliceArr($revTtmYoY),
+                'ni_ttm_yoy' => $sliceArr($niTtmYoY),
                 'as' => $sliceArr($as),
+                'cash' => $sliceArr($cash),
+                'inv' => $sliceArr($inv),
                 'lb' => $sliceArr($lb),
+                'debt' => $sliceArr($debt),
                 'eq' => $sliceArr($eq),
                 'cfo' => $sliceArr($cfo),
                 'cfi' => $sliceArr($cfi),
                 'cff' => $sliceArr($cff),
+                'capex' => $sliceArr($capex),
+                'fcf' => $sliceArr($fcf),
                 'eps' => $sliceArr($epsArr),
                 'bvps' => $sliceArr($bvpsArr),
                 'npm' => $sliceArr($npmArr),
@@ -410,6 +497,10 @@ class BuildTerminalDataCommand extends Command
                 'per' => $sliceArr($perArr),
                 'pbv' => $sliceArr($pbvArr),
                 'px' => $sliceArr($pxArr),
+                'sh' => $sliceArr($shArr),
+                'div' => $sliceArr($divArr),
+                'payout' => $sliceArr($payoutArr),
+                'yield' => $sliceArr($yieldArr),
             ];
         }
 
