@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue';
-import { Head, useForm, router } from '@inertiajs/vue3';
+import { Head, Link, useForm, router } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import axios from 'axios';
 import { 
@@ -59,7 +59,7 @@ const switchTab = (tabName) => {
 // -------------------------------
 const uploadForm = useForm({
     files: [],
-    upload_type: 'financial_ratios',
+    upload_type: 'auto',
 });
 const uploadError = ref(null);
 
@@ -389,8 +389,9 @@ const formatDate = (dateString) => {
                   v-model="uploadForm.upload_type"
                   class="w-full bg-[#18221f] border border-slate-700 text-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500"
                 >
-                  <option value="financial_ratios">Laporan Keuangan IDX XBRL / Rasio Emiten (Auto-Detect Ticker &amp; Periode)</option>
-                  <option value="industry_ratios">Industry Baseline Ratios (Rata-rata Sektor)</option>
+                  <option value="auto">⚡ Otomatis Deteksi Tipe File (Auto-Detect)</option>
+                  <option value="laporan_keuangan">📄 Laporan Keuangan Official IDX XBRL (Kuartalan / Per Emiten)</option>
+                  <option value="summary_financial_ratio">📊 Summary Financial Data &amp; Ratio by Industry (Rata-rata Sektor)</option>
                 </select>
               </div>
 
@@ -496,8 +497,16 @@ const formatDate = (dateString) => {
                     <FileText class="w-4 h-4 text-emerald-500 shrink-0" />
                     <span class="truncate max-w-xs" :title="item.filename">{{ item.filename }}</span>
                   </td>
-                  <td class="px-4 py-3 text-slate-400 capitalize">
-                    {{ item.upload_type === 'industry_ratios' ? 'Industry Baseline' : 'Financial Ratios' }}
+                  <td class="px-4 py-3 font-medium">
+                    <span v-if="item.upload_type === 'laporan_keuangan' || item.upload_type === 'idx_xbrl'" class="px-2 py-0.5 text-xxs font-semibold rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                      Laporan Keuangan (XBRL)
+                    </span>
+                    <span v-else-if="item.upload_type === 'summary_financial_ratio' || item.upload_type === 'industry_ratios'" class="px-2 py-0.5 text-xxs font-semibold rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                      Summary Financial Ratio
+                    </span>
+                    <span v-else class="px-2 py-0.5 text-xxs font-semibold rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                      Rasio Keuangan
+                    </span>
                   </td>
                   <td class="px-4 py-3 text-center font-mono font-medium text-emerald-400">
                     {{ item.total_records?.toLocaleString('id-ID') || 0 }}
@@ -525,6 +534,24 @@ const formatDate = (dateString) => {
                 </tr>
               </tbody>
             </table>
+          </div>
+
+          <!-- Pagination -->
+          <div class="p-4 border-t border-slate-800 flex items-center justify-center gap-1" v-if="uploads.links && uploads.links.length > 3">
+            <template v-for="(link, index) in uploads.links" :key="index">
+              <Link 
+                v-if="link.url"
+                :href="link.url" 
+                v-html="link.label"
+                class="px-3 py-1 rounded text-xs transition-colors"
+                :class="link.active ? 'bg-emerald-500/20 text-emerald-400 font-medium' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'"
+              />
+              <span 
+                v-else 
+                v-html="link.label"
+                class="px-3 py-1 rounded text-xs text-slate-600"
+              ></span>
+            </template>
           </div>
         </div>
       </template>

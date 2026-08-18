@@ -35,7 +35,7 @@ class FinancialRatioUploadController extends Controller
             }
         }
 
-        $uploads = $query->paginate(10, ['*'], 'page')->withQueryString();
+        $uploads = $query->paginate(20, ['*'], 'page')->withQueryString();
 
         $stats = [
             'total_uploads'  => FinancialRatioUpload::count(),
@@ -148,11 +148,11 @@ class FinancialRatioUploadController extends Controller
                     }
                 }
             ],
-            'upload_type' => 'nullable|string|in:financial_ratios,industry_ratios',
+            'upload_type' => 'nullable|string|in:auto,laporan_keuangan,summary_financial_ratio,financial_ratios,industry_ratios',
         ]);
 
         $files = $request->file('files');
-        $uploadTypeInput = $request->input('upload_type', 'financial_ratios');
+        $uploadTypeInput = $request->input('upload_type', 'auto');
         $processedCount = 0;
         $failedFiles = [];
 
@@ -161,23 +161,25 @@ class FinancialRatioUploadController extends Controller
             $path = $file->store('financial-ratios-uploads', 'local');
             $fullPath = Storage::disk('local')->path($path);
 
+            $initialType = in_array($uploadTypeInput, ['laporan_keuangan', 'auto']) ? 'laporan_keuangan' : ($uploadTypeInput === 'summary_financial_ratio' ? 'summary_financial_ratio' : $uploadTypeInput);
+
             $upload = FinancialRatioUpload::create([
                 'user_id'     => auth()->id(),
                 'filename'    => $filename,
                 'file_path'   => $path,
-                'upload_type' => $uploadTypeInput,
+                'upload_type' => $initialType,
                 'status'      => 'processing',
             ]);
 
             try {
-                // If the file is an official IDX XBRL file (e.g. FinancialStatement-2026-I-AADI.xlsx)
-                if (stripos($filename, 'FinancialStatement') !== false || stripos($filename, 'Financial') !== false) {
+                // Try XBRL parser if upload_type is auto, laporan_keuangan, or filename indicates Financial Statement
+                if ($uploadTypeInput === 'laporan_keuangan' || $uploadTypeInput === 'auto' || stripos($filename, 'FinancialStatement') !== false || stripos($filename, 'Financial') !== false) {
                     $idxParser = new \App\Services\IdxFinancialParserService();
                     $parseResult = $idxParser->parseAndStore($fullPath, $filename);
                     if ($parseResult['status'] === 'success') {
                         $upload->update([
                             'status'        => 'completed',
-                            'upload_type'   => 'idx_xbrl',
+                            'upload_type'   => 'laporan_keuangan',
                             'total_records' => 1,
                             'log_message'   => "Berhasil memproses Laporan Keuangan XBRL IDX emiten {$parseResult['ticker']} ({$parseResult['year']} {$parseResult['quarter']}).",
                         ]);
@@ -185,11 +187,15 @@ class FinancialRatioUploadController extends Controller
                         continue;
                     } else {
                         Log::warning("IdxFinancialParserService fallback to standard import for {$filename}: " . ($parseResult['message'] ?? 'Unknown error'));
+                        if ($uploadTypeInput === 'laporan_keuangan') {
+                            throw new \Exception("Gagal membaca Laporan Keuangan XBRL: " . ($parseResult['message'] ?? 'Format file tidak sesuai'));
+                        }
                     }
                 }
 
                 $scriptPath = base_path('scripts/import_financial_ratios.py');
-                $cmd = "python3 -W ignore " . escapeshellarg($scriptPath) . " " . escapeshellarg($fullPath) . " " . escapeshellarg($uploadTypeInput);
+                $pyTypeParam = ($uploadTypeInput === 'summary_financial_ratio' || $uploadTypeInput === 'industry_ratios') ? 'industry_ratios' : 'financial_ratios';
+                $cmd = "python3 -W ignore " . escapeshellarg($scriptPath) . " " . escapeshellarg($fullPath) . " " . escapeshellarg($pyTypeParam);
                 $output = shell_exec($cmd . ' 2>&1');
 
                 if (!$output) {
