@@ -1013,6 +1013,7 @@ class HomeController extends Controller
         $userNama = $profile ? trim(($profile->first_name ?? '') . ' ' . ($profile->last_name ?? '')) : $user->name;
 
         // Insert using query builder
+        $submittedAt = now();
         \Illuminate\Support\Facades\DB::table('payment_submissions')->insert([
             'id' => \Illuminate\Support\Str::uuid()->toString(),
             'user_id' => $user->id,
@@ -1022,12 +1023,38 @@ class HomeController extends Controller
             'bukti_url' => $url,
             'bukti_path' => $path,
             'status' => 'pending',
-            'submitted_at' => now(),
+            'submitted_at' => $submittedAt,
             'user_email' => $user->email,
             'user_nama' => $userNama ?: $user->name,
-            'created_at' => now(),
-            'updated_at' => now(),
+            'created_at' => $submittedAt,
+            'updated_at' => $submittedAt,
         ]);
+
+        // Send notification email to admin for verification
+        $adminEmail = env('ADMIN_NOTIFICATION_EMAIL', 'admin@avenirresearch.app');
+        $ccEmail = env('ADMIN_CC_EMAIL', 'avenircapital24@gmail.com');
+
+        if (!empty($adminEmail)) {
+            try {
+                $mailable = new \App\Mail\AdminSubscriptionNotification(
+                    userNama: $userNama ?: $user->name,
+                    userEmail: $user->email,
+                    packageName: $package->name,
+                    nominal: $nominal,
+                    buktiUrl: $url,
+                    submittedAt: $submittedAt->format('d M Y, H:i') . ' WIB',
+                    verifyUrl: url('/admin/payments')
+                );
+
+                $mail = \Illuminate\Support\Facades\Mail::to($adminEmail);
+                if (!empty($ccEmail)) {
+                    $mail->cc($ccEmail);
+                }
+                $mail->send($mailable);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::error('Gagal mengirim email notifikasi langganan ke admin: ' . $e->getMessage());
+            }
+        }
 
         return redirect()->route('langganan')->with('success', 'Bukti transfer berhasil dikirim. Admin akan segera memverifikasinya.');
     }
