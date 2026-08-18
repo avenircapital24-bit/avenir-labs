@@ -33,6 +33,17 @@ class FinancialRatioUploadController extends Controller
             if ($request->filled('status') && $request->status !== 'all') {
                 $query->where('status', $request->status);
             }
+
+            if ($request->filled('upload_type') && $request->upload_type !== 'all') {
+                $type = $request->upload_type;
+                if ($type === 'laporan_keuangan') {
+                    $query->whereIn('upload_type', ['laporan_keuangan', 'idx_xbrl']);
+                } elseif ($type === 'summary_financial_ratio') {
+                    $query->whereIn('upload_type', ['summary_financial_ratio', 'industry_ratios']);
+                } else {
+                    $query->where('upload_type', $type);
+                }
+            }
         }
 
         $uploads = $query->paginate(20, ['*'], 'page')->withQueryString();
@@ -122,6 +133,7 @@ class FinancialRatioUploadController extends Controller
             'filters' => [
                 'search' => $request->search ?? '',
                 'status' => $request->status ?? 'all',
+                'upload_type' => $request->upload_type ?? 'all',
                 'sector' => $request->sector ?? 'all',
                 'sync_status' => $request->sync_status ?? 'all',
             ],

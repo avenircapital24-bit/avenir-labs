@@ -92,6 +92,7 @@ const submitUpload = () => {
 
 const search = ref(props.filters?.search || '');
 const statusFilter = ref(props.filters?.status || 'all');
+const uploadTypeFilter = ref(props.filters?.upload_type || 'all');
 const sectorFilter = ref(props.filters?.sector || 'all');
 const syncStatusFilter = ref(props.filters?.sync_status || 'all');
 const singleTickerInput = ref('');
@@ -101,6 +102,7 @@ const applyFilter = () => {
         active_tab: activeTab.value,
         search: search.value,
         status: statusFilter.value,
+        upload_type: uploadTypeFilter.value,
         sector: sectorFilter.value,
         sync_status: syncStatusFilter.value,
     }, {
@@ -112,6 +114,7 @@ const applyFilter = () => {
 const resetFilter = () => {
     search.value = '';
     statusFilter.value = 'all';
+    uploadTypeFilter.value = 'all';
     sectorFilter.value = 'all';
     syncStatusFilter.value = 'all';
     applyFilter();
@@ -451,6 +454,16 @@ const formatDate = (dateString) => {
                   class="bg-[#18221f] border border-slate-700 text-slate-200 text-xs rounded-lg pl-9 pr-3 py-2 w-48 focus:outline-none focus:border-emerald-500"
                 />
               </div>
+
+              <select
+                v-model="uploadTypeFilter"
+                @change="applyFilter"
+                class="bg-[#18221f] border border-slate-700 text-slate-200 text-xs rounded-lg px-3 py-2 focus:outline-none focus:border-emerald-500"
+              >
+                <option value="all">Semua Tipe Upload</option>
+                <option value="laporan_keuangan">Laporan Keuangan (XBRL)</option>
+                <option value="summary_financial_ratio">Summary Financial Ratio</option>
+              </select>
 
               <select
                 v-model="statusFilter"
