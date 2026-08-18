@@ -267,10 +267,14 @@ class BuildTerminalDataCommand extends Command
                 $shares = (float)$stock->net_profit / (float)$stock->eps;
             }
 
-            $toB = function ($val) {
+            $toB = function ($val, $curr = 'IDR') {
                 if ($val === null) return null;
                 $f = (float)$val;
-                return abs($f) > 1e6 ? round($f / 1e9, 2) : round($f, 2);
+                $isUsd = str_contains(strtolower((string)$curr), 'usd') || str_contains(strtolower((string)$curr), 'dollar');
+                if ($isUsd) {
+                    return abs($f) > 100 ? round($f / 1e3, 2) : round($f, 2);
+                }
+                return abs($f) > 1e8 ? round($f / 1e9, 2) : round($f, 2);
             };
 
             foreach ($allFinancials as $f) {
@@ -285,6 +289,8 @@ class BuildTerminalDataCommand extends Command
                 $lastDay = ($m === '03' || $m === '12') ? '31' : '30';
                 $periods[] = "{$f->year}-{$m}-{$lastDay}";
 
+                $curr = $f->currency ?? 'IDR';
+
                 $revVal = $f->revenue !== null ? (float)$f->revenue : null;
                 $opVal = $f->operating_profit !== null ? (float)$f->operating_profit : null;
                 $niVal = $f->net_profit !== null ? (float)$f->net_profit : null;
@@ -294,19 +300,19 @@ class BuildTerminalDataCommand extends Command
                 $lbVal = $f->total_liabilities !== null ? (float)$f->total_liabilities : null;
                 $eqVal = $f->total_equity !== null ? (float)$f->total_equity : null;
 
-                // Konversi angka IDR Full ke Miliar IDR (atau pertahankan jika sudah Miliar)
-                $rev[] = $toB($revVal);
-                $op[] = $toB($opVal);
-                $ni[] = $toB($niVal);
-                $po[] = $toB($poVal);
+                // Konversi angka IDR/USD Full ke Satuan Miliar (IDR) / Juta (USD)
+                $rev[] = $toB($revVal, $curr);
+                $op[] = $toB($opVal, $curr);
+                $ni[] = $toB($niVal, $curr);
+                $po[] = $toB($poVal, $curr);
 
-                $as[] = $toB($asVal);
-                $lb[] = $toB($lbVal);
-                $eq[] = $toB($eqVal);
+                $as[] = $toB($asVal, $curr);
+                $lb[] = $toB($lbVal, $curr);
+                $eq[] = $toB($eqVal, $curr);
 
-                $cfo[] = $toB($f->operating_cash_flow);
-                $cfi[] = $toB($f->investing_cash_flow);
-                $cff[] = $toB($f->financing_cash_flow);
+                $cfo[] = $toB($f->operating_cash_flow, $curr);
+                $cfi[] = $toB($f->investing_cash_flow, $curr);
+                $cff[] = $toB($f->financing_cash_flow, $curr);
 
                 // Hitung / Derive EPS & BVPS jika null di data kuartalan Sectors API
                 $epsVal = $f->eps !== null ? (float)$f->eps : null;

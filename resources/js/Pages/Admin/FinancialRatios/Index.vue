@@ -378,7 +378,7 @@ const formatDate = (dateString) => {
             Unggah File Excel Rasio Keuangan
           </h2>
           <p class="text-slate-400 text-xs mb-4">
-            Pilih file format <code>.xlsx</code> atau <code>.xls</code> (Financial Ratios / Industry Baseline).
+            Pilih file format <code>.xlsx</code> atau <code>.xls</code> (Laporan Keuangan Official IDX XBRL <code>FinancialStatement-*.xlsx</code> / Rasio Emiten / Industry Baseline).
           </p>
 
           <form @submit.prevent="submitUpload" class="space-y-4">
@@ -389,13 +389,18 @@ const formatDate = (dateString) => {
                   v-model="uploadForm.upload_type"
                   class="w-full bg-[#18221f] border border-slate-700 text-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500"
                 >
-                  <option value="financial_ratios">Financial Ratios Emiten (Per-Ticker)</option>
+                  <option value="financial_ratios">Laporan Keuangan IDX XBRL / Rasio Emiten (Auto-Detect Ticker &amp; Periode)</option>
                   <option value="industry_ratios">Industry Baseline Ratios (Rata-rata Sektor)</option>
                 </select>
               </div>
 
               <div class="md:col-span-2">
-                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Pilih File Excel (.xlsx / .xls)</label>
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5">
+                  Pilih File Excel (.xlsx / .xls)
+                  <span class="ml-2 text-[11px] font-normal text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded">
+                    ⚡ Otomatis Deteksi Kode Emiten, Tahun &amp; Kuartal dari File
+                  </span>
+                </label>
                 <input
                   id="file-upload"
                   type="file"

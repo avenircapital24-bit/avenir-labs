@@ -170,6 +170,24 @@ class FinancialRatioUploadController extends Controller
             ]);
 
             try {
+                // If the file is an official IDX XBRL file (e.g. FinancialStatement-2026-I-AADI.xlsx)
+                if (stripos($filename, 'FinancialStatement') !== false) {
+                    $idxParser = new \App\Services\IdxFinancialParserService();
+                    $parseResult = $idxParser->parseAndStore($fullPath);
+                    if ($parseResult['status'] === 'success') {
+                        $upload->update([
+                            'status'        => 'completed',
+                            'upload_type'   => 'idx_xbrl',
+                            'total_records' => 1,
+                            'log_message'   => "Berhasil memproses Laporan Keuangan XBRL IDX emiten {$parseResult['ticker']} ({$parseResult['year']} {$parseResult['quarter']}).",
+                        ]);
+                        $processedCount++;
+                        continue;
+                    } else {
+                        Log::warning("IdxFinancialParserService fallback to standard import for {$filename}: " . ($parseResult['message'] ?? 'Unknown error'));
+                    }
+                }
+
                 $scriptPath = base_path('scripts/import_financial_ratios.py');
                 $cmd = "python3 -W ignore " . escapeshellarg($scriptPath) . " " . escapeshellarg($fullPath) . " " . escapeshellarg($uploadTypeInput);
                 $output = shell_exec($cmd . ' 2>&1');
