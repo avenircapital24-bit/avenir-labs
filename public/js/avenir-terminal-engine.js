@@ -2101,6 +2101,86 @@ function wireGrp() {
   }
 }
 
+/* ==================== JENIS CHART & ALAT GAMBAR ==================== */
+const CHART_TYPES=[
+  {k:'bars',      n:'Bars',            i:'⑂'},
+  {k:'candle',    n:'Candles',         i:'▮'},
+  {k:'hollow',    n:'Hollow candles',  i:'▯'},
+  {k:'volcandle', n:'Volume candles',  i:'▥'},
+  {k:'hlcbars',   n:'HLC bars',        i:'⊢'},
+  {k:'line',      n:'Line',            i:'∿'},
+  {k:'markers',   n:'Line with markers',i:'⁘'},
+  {k:'step',      n:'Step line',       i:'⊓'},
+  {k:'area',      n:'Area',            i:'◣'},
+  {k:'hlcarea',   n:'HLC area',        i:'◤'},
+  {k:'baseline',  n:'Baseline',        i:'⊟'},
+  {k:'columns',   n:'Columns',         i:'⊪'},
+  {k:'highlow',   n:'High-low',        i:'⌶'},
+  {k:'heikin',    n:'Heikin Ashi',     i:'◫'},
+];
+const DRAW_TOOLS=[
+  {k:null,      n:'Kursor / pilih',      i:'✛'},
+  {k:'trend',   n:'Garis tren',          i:'╱'},
+  {k:'ray',     n:'Sinar',               i:'➚'},
+  {k:'arrow',   n:'Panah',               i:'↗'},
+  {k:'hline',   n:'Garis horizontal',    i:'─'},
+  {k:'hray',    n:'Sinar horizontal',    i:'⊸'},
+  {k:'vline',   n:'Garis vertikal',      i:'│'},
+  {k:'channel', n:'Kanal paralel',       i:'∥', need3:1},
+  {k:'pitch',   n:'Pitchfork',           i:'⋔', need3:1},
+  {k:'rect',    n:'Kotak',               i:'▭'},
+  {k:'range',   n:'Kotak rentang',       i:'▤'},
+  {k:'ellipse', n:'Elips',               i:'○'},
+  {k:'tri',     n:'Segitiga',            i:'△', need3:1},
+  {k:'fib',     n:'Fibonacci retrace',   i:'≣'},
+  {k:'fibext',  n:'Fibonacci extension', i:'⋮', need3:1},
+  {k:'brush',   n:'Kuas bebas',          i:'✎'},
+  {k:'text',    n:'Teks',                i:'T'},
+  {k:'measure', n:'Ukur',                i:'⇔'},
+];
+const DRAW_COLORS=['#e0a940','#4d9fff','#22c98d','#ff5c72','#b794f6','#e8eaed'];
+
+function chTypeMenuHTML(){
+  return CHART_TYPES.map(t=>`<button class="ch-mi${(AVC&&AVC.state.type===t.k)?' on':''}" data-t="${t.k}">`+
+    `<i>${t.i}</i>${t.n}</button>`).join('');
+}
+function chToolsHTML(){
+  return DRAW_TOOLS.map(t=>`<button class="ch-tool${(AVC&&AVC.state.tool===t.k)?' on':''}" data-k="${t.k||''}" title="${t.n}">${t.i}</button>`).join('')
+    + `<div class="ch-pal">${DRAW_COLORS.map(c=>`<button class="ch-swatch${(AVC&&AVC.state.color===c)?' on':''}" data-c="${c}" style="background:${c}"></button>`).join('')}</div>`
+    + `<button class="ch-tool ch-tool-del" data-k="__del" title="Hapus terpilih">✕</button>`
+    + `<button class="ch-tool ch-tool-del" data-k="__clear" title="Hapus semua">🗑</button>`;
+}
+function chWireDraw(){
+  const tb=document.getElementById('chTypeBtn'), tm=document.getElementById('chTypeMenu');
+  if(tb&&!tb.dataset.wired){ tb.dataset.wired='1';
+    tb.addEventListener('click',e=>{ e.stopPropagation();
+      tm.innerHTML=chTypeMenuHTML(); tm.classList.toggle('open'); });
+    tm.addEventListener('click',e=>{ const b=e.target.closest('.ch-mi'); if(!b||!AVC)return;
+      AVC.setType(b.dataset.t);
+      const ico=document.getElementById('chTypeIco');
+      const def=CHART_TYPES.find(x=>x.k===b.dataset.t);
+      if(ico&&def) ico.textContent=def.i;
+      tm.classList.remove('open'); });
+    document.addEventListener('click',e=>{ if(!tm.contains(e.target)&&e.target!==tb) tm.classList.remove('open'); });
+  }
+  const db=document.getElementById('chDrawBtn'), tl=document.getElementById('chTools');
+  if(db&&tl&&!db.dataset.wired){ db.dataset.wired='1';
+    db.addEventListener('click',e=>{ e.stopPropagation();
+      const on=!tl.classList.contains('open');
+      tl.innerHTML=chToolsHTML(); tl.classList.toggle('open',on); db.classList.toggle('on',on);
+      if(!on&&AVC) AVC.setTool(null); });
+    tl.addEventListener('click',e=>{
+      const sw=e.target.closest('.ch-swatch');
+      if(sw&&AVC){ AVC.setColor(sw.dataset.c);
+        [...tl.querySelectorAll('.ch-swatch')].forEach(x=>x.classList.remove('on')); sw.classList.add('on'); return; }
+      const b=e.target.closest('.ch-tool'); if(!b||!AVC)return;
+      if(b.dataset.k==='__clear'){ AVC.clearDraws(); return; }
+      if(b.dataset.k==='__del'){ AVC.deleteSelected(); return; }
+      AVC.setTool(b.dataset.k||null);
+      [...tl.querySelectorAll('.ch-tool')].forEach(x=>x.classList.remove('on')); b.classList.add('on'); });
+  }
+}
+
 function chFillIdxSel(){
   const s=document.getElementById('chIdxSel'); if(!s||typeof IDXDATA==='undefined') return;
   if(!s.dataset.filled){
@@ -2158,7 +2238,7 @@ function loadChart(sym){
   if(!AVC){
     AVC=AvChart(cv,{ onInfo:chRenderLegend, onInds:()=>chRenderLegend(null) });
     AVC.onManage(openIndMgr);
-    chWireTools(); wireIndMgr(); wireGrp();
+    chWireTools(); wireIndMgr(); wireGrp(); chWireDraw();
     ['ma','ma','vol'].forEach((t,k)=>AVC.addInd(t, t==='ma'?{n:k?50:20}:{}));   // bawaan
   }
   CH.sym=sym; CH.agg={};
@@ -5607,6 +5687,7 @@ function AvChart(canvas, opts) {
     inds: [], seq: 1, cacheKey: null, cache: {},
     cross: null, drag: null, dpr: 1,
     legendOpen: true, hits: [],
+    tool: null, draws: [], drawing: null, sel: -1, dobj: null, color: '#e0a940', objDrag: null,
     onInfo: (opts && opts.onInfo) || null,
     onInds: (opts && opts.onInds) || null,
   };
@@ -6149,6 +6230,13 @@ function AvChart(canvas, opts) {
   return {
     setData, fit, draw, addInd, removeInd, toggleInd, clearInds, updateInd, setAllVisible,
     setLegendOpen: v => { S.legendOpen = v; draw(); },
+    setTool: t => { S.tool = t; if (t) S.sel = null; draw(); },
+    setColor: c => { S.color = c; if (S.sel != null && S.draws[S.sel]) { S.draws[S.sel].color = c; draw(); } },
+    deleteSelected: () => { if (S.sel != null) { S.draws.splice(S.sel, 1); S.sel = null; draw(); } },
+    clearDraws: () => { S.draws = []; S.drawing = null; S.sel = null; draw(); },
+    draws: () => S.draws,
+    xyOf: pt => ({ x: xAt(pt.i), y: yAt(pt.p) }),
+    selected: () => S.sel,
     onManage: f => { S.onManage = f; },
     inds: () => S.inds,
     setType: t => { S.type = t; draw(); },
