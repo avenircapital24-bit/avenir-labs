@@ -231,8 +231,16 @@ class BuildTerminalDataCommand extends Command
             $code = $stock->code;
             $items = $financialsRaw->get($code, collect());
 
-            // Ambil seluruh kuartal yang tersedia untuk menghitung TTM secara akurat
-            $allFinancials = $items->values();
+            // Ambil seluruh kuartal yang tersedia dan urutkan secara kronologis presisi (Year * 10 + Quarter)
+            $allFinancials = $items->sortBy(function ($f) {
+                $qStr = strtoupper(trim((string)($f->quarter ?? 'Q1')));
+                $qNum = 1;
+                if (str_contains($qStr, '2')) $qNum = 2;
+                elseif (str_contains($qStr, '3')) $qNum = 3;
+                elseif (str_contains($qStr, '4')) $qNum = 4;
+                return ((int)$f->year) * 10 + $qNum;
+            })->values();
+
             if ($allFinancials->count() === 0) {
                 continue;
             }
