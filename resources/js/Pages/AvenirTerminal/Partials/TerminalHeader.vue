@@ -42,7 +42,7 @@
       <span class="ch-sep"></span>
       <button class="ch-fx" id="chFx" title="Indikator"><i>ƒ</i><sub>x</sub><span class="ch-fxlbl">Indikator</span></button>
       <span class="ch-sep"></span>
-      <span class="ch-grp" id="chRange"><button data-r="3B">3B</button><button data-r="6B">6B</button><button data-r="1T" class="on">1T</button><button data-r="3T">3T</button><button data-r="ALL">ALL</button></span>
+      <span class="ch-grp" id="chRange"><button data-r="3B">3B</button><button data-r="6B">6B</button><button data-r="1T" class="on">1T</button><button data-r="3T">3T</button><button data-r="5T">5T</button><button data-r="ALL">ALL</button></span>
       <button class="ch-plain" id="chLog" title="Skala logaritmik">Log</button>
       <button class="ch-plain" id="chDrawBtn" title="Alat gambar">🖌</button>
       <button class="ch-plain" id="chGrpBtn" title="Grup saham">Grup</button>

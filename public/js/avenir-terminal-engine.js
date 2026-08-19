@@ -1952,6 +1952,7 @@ const CH_RANGE = {
   '6B' :{tf:'D', bars:126},
   '1T' :{tf:'D', bars:252},
   '3T' :{tf:'W', bars:756},
+  '5T' :{tf:'W', bars:1260},
   'ALL':{tf:'M', bars:0},
 };
 const CH_TFNAME = {D:'Harian', W:'Mingguan', M:'Bulanan'};

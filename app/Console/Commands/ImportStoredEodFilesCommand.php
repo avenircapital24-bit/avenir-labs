@@ -154,6 +154,17 @@ class ImportStoredEodFilesCommand extends Command
                             $row
                         );
                     }
+
+                    // Synchronize status in eod_uploads table
+                    DB::table('eod_uploads')
+                        ->where('trading_date', $detectedDate)
+                        ->orWhere('filename', $filename)
+                        ->update([
+                            'status' => 'completed',
+                            'processed_rows' => count($priceUpserts),
+                            'updated_at' => now(),
+                        ]);
+
                     $this->info("  ✓ {$filename} -> {$detectedDate} (" . count($priceUpserts) . " emiten)");
                 }
             } catch (\Throwable $e) {

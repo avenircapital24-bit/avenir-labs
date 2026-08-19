@@ -155,9 +155,7 @@ class BuildTerminalDataCommand extends Command
 
         // 2. Query tanggal EOD & deret harga harian dari stock_prices untuk RISKDATA (dijalankan awal agar $latestPriceMap tersedia)
         $this->info('Mengambil data harga harian dari stock_prices...');
-        $minDate = date('Y-m-d', strtotime('-3 years'));
         $allStockPrices = StockPrice::select('kode', 'date', 'close', 'open', 'high', 'low', 'volume')
-            ->where('date', '>=', $minDate)
             ->whereNotNull('close')
             ->orderBy('date', 'asc')
             ->get()
