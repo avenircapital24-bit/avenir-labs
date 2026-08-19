@@ -16,14 +16,96 @@ class MasterStockController extends Controller
      */
     public function index()
     {
-        $stocks = DB::table('master_stocks')
+        $stocksRaw = DB::table('master_stocks')
             ->select('code', 'name', 'sector', 'sub_industry_code', 'sub_industry', 'is_sharia', 'logo_url', 'fiscal_year_end', 'fs_date')
             ->orderBy('sector')
             ->orderBy('code')
             ->get();
 
+        // 1. Fetch latest EOD date and count per ticker
+        $eodStats = DB::table('stock_prices')
+            ->select('kode', DB::raw('MAX(date) as latest_eod'), DB::raw('COUNT(*) as total_eod'))
+            ->groupBy('kode')
+            ->get()
+            ->keyBy('kode');
+
+        $latestGlobalEod = DB::table('stock_prices')->max('date') ?: date('Y-m-d');
+
+        // 2. Fetch financial records count per ticker
+        $financialStats = DB::table('emiten_financials')
+            ->select('kode', DB::raw('COUNT(*) as total_fin'), DB::raw('MAX(year) as max_year'))
+            ->groupBy('kode')
+            ->get()
+            ->keyBy('kode');
+
+        $totalEmitens = $stocksRaw->count();
+        $withEod = 0;
+        $upToDateEod = 0;
+        $withFinancials = 0;
+        $needsFinancials = 0;
+        $staleOrMissingEod = 0;
+
+        $stocks = $stocksRaw->map(function ($s) use (
+            $eodStats,
+            $financialStats,
+            $latestGlobalEod,
+            &$withEod,
+            &$upToDateEod,
+            &$withFinancials,
+            &$needsFinancials,
+            &$staleOrMissingEod
+        ) {
+            $code = strtoupper(trim($s->code));
+            $eod = $eodStats->get($code);
+            $fin = $financialStats->get($code);
+
+            $latestEodDate = $eod ? substr((string)$eod->latest_eod, 0, 10) : null;
+            $eodCount = $eod ? (int)$eod->total_eod : 0;
+            $finCount = $fin ? (int)$fin->total_fin : 0;
+            $maxFinYear = $fin ? (int)$fin->max_year : null;
+
+            if ($eodCount > 0) {
+                $withEod++;
+            }
+            if ($finCount > 0) {
+                $withFinancials++;
+            } else {
+                $needsFinancials++;
+            }
+
+            // Determine status
+            $isEodUpToDate = $latestEodDate && (strtotime($latestGlobalEod) - strtotime($latestEodDate) <= 7 * 86400);
+
+            if ($isEodUpToDate) {
+                $upToDateEod++;
+            }
+
+            if (!$latestEodDate || !$isEodUpToDate) {
+                $status = 'stale_eod';
+                $staleOrMissingEod++;
+            } elseif ($finCount === 0) {
+                $status = 'needs_financials';
+            } else {
+                $status = 'complete';
+            }
+
+            $s->latest_eod = $latestEodDate;
+            $s->eod_count = $eodCount;
+            $s->fin_count = $finCount;
+            $s->max_fin_year = $maxFinYear;
+            $s->completeness_status = $status;
+
+            return $s;
+        });
+
         $stats = [
-            'total'   => $stocks->count(),
+            'total'                 => $totalEmitens,
+            'with_eod'              => $withEod,
+            'latest_global_eod'     => $latestGlobalEod,
+            'up_to_date_eod'        => $upToDateEod,
+            'with_financials'       => $withFinancials,
+            'needs_financials'      => $needsFinancials,
+            'stale_or_missing_eod'  => $staleOrMissingEod,
             'sectors' => DB::table('master_stocks')
                             ->select('sector', DB::raw('COUNT(*) as total'))
                             ->whereNotNull('sector')

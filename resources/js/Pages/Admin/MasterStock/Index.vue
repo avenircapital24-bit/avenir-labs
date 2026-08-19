@@ -157,6 +157,7 @@ const deleteStock = (code) => {
 /* ── Table Filters ── */
 const search = ref('');
 const sectorFilter = ref('');
+const completenessFilter = ref('');
 
 const sectorOptions = computed(() => {
     const s = new Set(props.stocks.map(s => s.sector).filter(Boolean));
@@ -166,6 +167,7 @@ const sectorOptions = computed(() => {
 const filtered = computed(() => {
     let list = props.stocks;
     if (sectorFilter.value) list = list.filter(s => s.sector === sectorFilter.value);
+    if (completenessFilter.value) list = list.filter(s => s.completeness_status === completenessFilter.value);
     if (search.value.trim()) {
         const q = search.value.trim().toUpperCase();
         list = list.filter(s =>
@@ -215,14 +217,50 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
 
             <!-- Stats -->
 
-            <div class="statsGrid">
-                <div class="statCard">
-                    <div class="statLabel">Total Emiten</div>
-                    <div class="statNum">{{ stats.total }}</div>
+            <!-- Data Completeness Dashboard Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                <div class="statCard cursor-pointer hover:border-emerald-500/50 transition-all"
+                    :class="{ 'border-emerald-500 bg-emerald-950/20': completenessFilter === '' }"
+                    @click="completenessFilter = ''; page = 1">
+                    <div class="statLabel text-xs text-[var(--muted)] uppercase font-semibold">Total Emiten Master</div>
+                    <div class="statNum text-2xl font-bold text-white mt-1">{{ stats.total }}</div>
+                    <div class="text-[11px] text-[var(--muted)] mt-1">EOD Terbaru: <span class="text-[#6dff9d] font-mono">{{ stats.latest_global_eod }}</span></div>
                 </div>
-                <div class="statCard" v-for="s in stats.sectors" :key="s.sector">
-                    <div class="statLabel">{{ s.sector }}</div>
-                    <div class="statNum">{{ s.total }}</div>
+
+                <div class="statCard cursor-pointer hover:border-emerald-500/50 transition-all"
+                    :class="{ 'border-emerald-500 bg-emerald-950/20': completenessFilter === 'complete' }"
+                    @click="completenessFilter = 'complete'; page = 1">
+                    <div class="statLabel text-xs text-emerald-400 uppercase font-semibold flex items-center gap-1">
+                        <span>🟢</span> Data Lengkap
+                    </div>
+                    <div class="statNum text-2xl font-bold text-emerald-400 mt-1">
+                        {{ stocks.filter(s => s.completeness_status === 'complete').length }}
+                    </div>
+                    <div class="text-[11px] text-emerald-300/70 mt-1">EOD & Keuangan Ter-sync</div>
+                </div>
+
+                <div class="statCard cursor-pointer hover:border-amber-500/50 transition-all"
+                    :class="{ 'border-amber-500 bg-amber-950/20': completenessFilter === 'needs_financials' }"
+                    @click="completenessFilter = 'needs_financials'; page = 1">
+                    <div class="statLabel text-xs text-amber-400 uppercase font-semibold flex items-center gap-1">
+                        <span>🟡</span> Perlu Sync Keuangan
+                    </div>
+                    <div class="statNum text-2xl font-bold text-amber-400 mt-1">
+                        {{ stats.needs_financials }}
+                    </div>
+                    <div class="text-[11px] text-amber-300/70 mt-1">Laporan 5 Thn Belum Sync</div>
+                </div>
+
+                <div class="statCard cursor-pointer hover:border-rose-500/50 transition-all"
+                    :class="{ 'border-rose-500 bg-rose-950/20': completenessFilter === 'stale_eod' }"
+                    @click="completenessFilter = 'stale_eod'; page = 1">
+                    <div class="statLabel text-xs text-rose-400 uppercase font-semibold flex items-center gap-1">
+                        <span>🔴</span> EOD Stale / Bolong
+                    </div>
+                    <div class="statNum text-2xl font-bold text-rose-400 mt-1">
+                        {{ stats.stale_or_missing_eod }}
+                    </div>
+                    <div class="text-[11px] text-rose-300/70 mt-1">Tertinggal >7 Hari Bursa</div>
                 </div>
             </div>
 
@@ -258,8 +296,8 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
             <!-- Table -->
             <div class="adminForm !p-0 overflow-hidden">
                 <!-- Table Header / Filters -->
-                <div class="flex items-center gap-3 p-4 border-b border-[var(--line)]">
-                    <div class="relative flex-1 max-w-sm">
+                <div class="flex flex-wrap items-center gap-3 p-4 border-b border-[var(--line)]">
+                    <div class="relative flex-1 min-w-[200px] max-w-sm">
                         <Search class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
                         <input
                             v-model="search"
@@ -268,6 +306,13 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
                             @input="page = 1"
                         />
                     </div>
+                    <select v-model="completenessFilter" @change="page = 1"
+                        class="bg-[#111] border border-[var(--line)] rounded-lg text-sm text-white px-3 py-2 focus:border-[#42e579] outline-none">
+                        <option value="">Semua Status Kelengkapan</option>
+                        <option value="complete">🟢 Lengkap (EOD & Keuangan)</option>
+                        <option value="needs_financials">🟡 Perlu Sync Keuangan (Sectors API)</option>
+                        <option value="stale_eod">🔴 EOD Stale / Data Bolong</option>
+                    </select>
                     <select v-model="sectorFilter" @change="page = 1"
                         class="bg-[#111] border border-[var(--line)] rounded-lg text-sm text-white px-3 py-2 focus:border-[#42e579] outline-none">
                         <option value="">Semua Sektor</option>
@@ -287,10 +332,9 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
                                 <th>Kode</th>
                                 <th>Nama</th>
                                 <th>Sektor</th>
-                                <th>Sub Industri</th>
-                                <th>Kode SI</th>
-                                <th>Sharia</th>
-                                <th>FS Date</th>
+                                <th>Kelengkapan Data</th>
+                                <th>Histori EOD</th>
+                                <th>Laporan Keuangan</th>
                                 <th class="text-right">Aksi</th>
                             </tr>
                         </thead>
@@ -307,22 +351,42 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
                                     <div v-else class="w-8 h-8 rounded bg-[#26352f] flex items-center justify-center text-[10px] text-[var(--muted)] font-bold">{{ stock.code.slice(0,2) }}</div>
                                 </td>
                                 <td><span class="font-mono font-bold text-[#6dff9d]">{{ stock.code }}</span></td>
-                                <td class="max-w-[220px] truncate" :title="stock.name">{{ stock.name }}</td>
+                                <td class="max-w-[200px] truncate" :title="stock.name">{{ stock.name }}</td>
                                 <td>
-                                    <span class="text-[var(--text2)] text-xs">{{ stock.sector }}</span>
+                                    <span class="text-[var(--text2)] text-xs block">{{ stock.sector }}</span>
+                                    <span class="text-[10px] text-[var(--muted)] block truncate max-w-[150px]">{{ stock.sub_industry }}</span>
                                 </td>
                                 <td>
-                                    <span class="badge">{{ stock.sub_industry }}</span>
-                                </td>
-                                <td><span class="font-mono text-xs text-[var(--muted)]">{{ stock.sub_industry_code }}</span></td>
-                                <td>
-                                    <span :class="stock.is_sharia ? 'badge-sharia' : 'text-[var(--muted)] text-xs'">
-                                        {{ stock.is_sharia ? 'Syariah' : '—' }}
+                                    <span v-if="stock.completeness_status === 'complete'"
+                                        class="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-400 border border-emerald-800/60 font-medium">
+                                        🟢 Lengkap
+                                    </span>
+                                    <span v-else-if="stock.completeness_status === 'needs_financials'"
+                                        class="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-amber-950/80 text-amber-400 border border-amber-800/60 font-medium">
+                                        🟡 Belum Sync FS
+                                    </span>
+                                    <span v-else
+                                        class="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-rose-950/80 text-rose-400 border border-rose-800/60 font-medium">
+                                        🔴 EOD Stale
                                     </span>
                                 </td>
-                                <td class="text-xs text-[var(--muted)]">{{ stock.fs_date }}</td>
                                 <td>
-                                    <div class="flex justify-end gap-2">
+                                    <div class="text-xs font-mono">
+                                        <span v-if="stock.latest_eod" class="text-white">{{ stock.latest_eod }}</span>
+                                        <span v-else class="text-rose-400">Tidak ada</span>
+                                        <span class="text-[10px] text-[var(--muted)] block">({{ stock.eod_count }} sesi)</span>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="text-xs">
+                                        <span v-if="stock.fin_count > 0" class="text-emerald-400 font-medium">
+                                            {{ stock.fin_count }} kuartal (s/d {{ stock.max_fin_year }})
+                                        </span>
+                                        <span v-else class="text-amber-400 font-mono text-[11px]">Belum Sync</span>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="flex justify-end gap-1">
                                         <button @click="syncFinancials(stock.code)" class="miniBtn flex items-center gap-1 bg-emerald-950/40 text-emerald-300 border-emerald-800/50 hover:bg-emerald-900/60" title="Sync data keuangan 5 tahun dari Sectors API">
                                             <RefreshCw class="w-3 h-3" /> Sync FS
                                         </button>
