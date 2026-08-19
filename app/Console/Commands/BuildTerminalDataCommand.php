@@ -285,7 +285,7 @@ class BuildTerminalDataCommand extends Command
                 $shares = (float)$pricesGrouped[$code][0]->listed_shares;
             }
             if (!$shares) {
-                foreach ($financials as $fCheck) {
+                foreach ($allFinancials as $fCheck) {
                     if (isset($fCheck->shares_outstanding) && (float)$fCheck->shares_outstanding > 0) {
                         $shares = (float)$fCheck->shares_outstanding;
                         break;
