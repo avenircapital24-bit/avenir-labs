@@ -294,7 +294,16 @@ class BuildTerminalDataCommand extends Command
                 if ($isUsd) {
                     return abs($f) > 100 ? round($f / 1e3, 2) : round($f, 2);
                 }
-                return abs($f) > 1e8 ? round($f / 1e9, 2) : round($f, 2);
+                // Sanitasi & Normalisasi Nominal IDR ke Satuan Miliar IDR:
+                // 1. Nominal Rupiah Penuh (> 100 Miliar / 1e11): bagi 1e9 -> Miliar IDR
+                // 2. Nominal Ribuan IDR (> 1 Juta / 1e6): bagi 1e3 -> Miliar IDR
+                // 3. Nominal Miliar IDR (< 1 Juta / 1e6): sudah Miliar IDR
+                if (abs($f) > 1e11) {
+                    return round($f / 1e9, 2);
+                } elseif (abs($f) > 1e6) {
+                    return round($f / 1e3, 2);
+                }
+                return round($f, 2);
             };
 
             foreach ($allFinancials as $f) {
