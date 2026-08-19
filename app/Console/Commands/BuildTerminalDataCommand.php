@@ -459,6 +459,27 @@ class BuildTerminalDataCommand extends Command
                 }
             }
 
+            // Hitung Indikator Finansial TTM Dinamis (EPS TTM, ROE TTM, ROA TTM, PER TTM)
+            for ($k = 0; $k < count($rev); $k++) {
+                $netProfitTTM = $niTTM[$k] ?? null;
+                $shCount = $shArr[$k] ?? ($shares > 0 ? $shares : null);
+                if ($shCount > 0 && $netProfitTTM !== null) {
+                    $calculatedEps = round(($netProfitTTM * 1e9) / $shCount, 2);
+                    if ($calculatedEps != 0) {
+                        $epsArr[$k] = $calculatedEps;
+                    }
+                }
+                if (isset($eq[$k]) && $eq[$k] > 0 && $netProfitTTM !== null) {
+                    $roeArr[$k] = round(($netProfitTTM / $eq[$k]) * 100, 2);
+                }
+                if (isset($as[$k]) && $as[$k] > 0 && $netProfitTTM !== null) {
+                    $roaArr[$k] = round(($netProfitTTM / $as[$k]) * 100, 2);
+                }
+                if (isset($pxArr[$k]) && $pxArr[$k] > 0 && isset($epsArr[$k]) && $epsArr[$k] > 0) {
+                    $perArr[$k] = round($pxArr[$k] / $epsArr[$k], 2);
+                }
+            }
+
             // Hitung YoY growth presisi 8 titik dari seluruh riwayat kuartal (mencegah grafik garis terputus di 4 titik awal)
             $revYoY = [];
             $niYoY = [];

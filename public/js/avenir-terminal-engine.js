@@ -6703,8 +6703,12 @@ function drawFundAnalysis(code) {
   const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
   const pc = (v, d = 1) => v == null || !isFinite(v) ? '—' : (v > 0 ? '+' : '') + Number(v).toFixed(d) + '%';
   const L = F.labels;
+  const rev_q = F.rev_q || F.rev || [];
+  const ebt_q = F.ebt_q || F.ebt || [];
+  const ni_q = F.ni_q || F.ni || [];
+  const po_q = F.po_q || F.po || [];
 
-  const lastRev = fnLast(F.rev_q), lastNi = fnLast(F.ni_q);
+  const lastRev = fnLast(rev_q), lastNi = fnLast(ni_q);
   const iRev = lastRev ? lastRev.i : -1;
 
   /* ---------- 1. pertumbuhan ---------- */
@@ -6730,8 +6734,8 @@ function drawFundAnalysis(code) {
     };
     $('faGrowth').innerHTML =
       `<tr><th class="lt">Pos</th><th>Kuartal terakhir</th><th>YoY</th><th>QoQ</th><th>Tumbuh YoY</th></tr>` +
-      row('Pendapatan', F.rev_q, ' M') + row('Laba sebelum pajak', F.ebt_q, ' M') +
-      row('Laba bersih', F.ni_q, ' M') + row('Laba pemilik induk', F.po_q, ' M') +
+      row('Pendapatan', rev_q, ' M') + row('Laba sebelum pajak', ebt_q, ' M') +
+      row('Laba bersih', ni_q, ' M') + row('Laba pemilik induk', po_q, ' M') +
       row('Ekuitas', F.eq, ' M') + row('Aset', F.as, ' M');
   }
   if ($('faGrowthNote')) $('faGrowthNote').textContent =
@@ -6741,7 +6745,7 @@ function drawFundAnalysis(code) {
   if ($('faDupont')) {
     const i = fnLast(F.eq) ? fnLast(F.eq).i : -1;
     const rev4 = [], ni4 = [];
-    for (let k = Math.max(0, i - 3); k <= i; k++) { if (F.rev_q[k] != null) rev4.push(F.rev_q[k]); if (F.ni_q[k] != null) ni4.push(F.ni_q[k]); }
+    for (let k = Math.max(0, i - 3); k <= i; k++) { if (rev_q[k] != null) rev4.push(rev_q[k]); if (ni_q[k] != null) ni4.push(ni_q[k]); }
     const ttmRev = rev4.length === 4 ? rev4.reduce((a, b) => a + b, 0) : null;
     const ttmNi = ni4.length === 4 ? ni4.reduce((a, b) => a + b, 0) : null;
     const as = F.as[i], eq = F.eq[i];
@@ -6863,10 +6867,10 @@ function getSecCode(secName) {
 
   /* ---------- 5. ringkasan ---------- */
   if ($('faSummary')) {
-    const l = fnLast(F.ni_q);
-    const yoyNi = l ? fnYoY(F.ni_q, l.i) : null;
-    const yoyRev = lastRev ? fnYoY(F.rev_q, lastRev.i) : null;
-    const gaps = F.rev_q.map((v, i) => v == null ? F.labels[i] : null).filter(Boolean);
+    const l = fnLast(ni_q);
+    const yoyNi = l ? fnYoY(ni_q, l.i) : null;
+    const yoyRev = lastRev ? fnYoY(rev_q, lastRev.i) : null;
+    const gaps = rev_q.map((v, i) => v == null ? F.labels[i] : null).filter(Boolean);
     let s = '';
     s += `<p><b>Kuartal terakhir (${F.asof}).</b> ` +
       (yoyRev == null ? 'Pertumbuhan pendapatan tahunan tidak dapat dihitung karena kuartal pembanding belum tersedia. '
