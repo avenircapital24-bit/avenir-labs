@@ -178,11 +178,12 @@ class BuildTerminalDataCommand extends Command
                 $cVal = (float)$p->close;
                 if ($cVal <= 0) continue;
 
+                $prevVal = $p->last_price ? (float)$p->last_price : 0;
                 $oVal = (float)$p->open;
                 $hVal = (float)$p->high;
                 $lVal = (float)$p->low;
 
-                $finalOpen = $oVal > 0 ? $oVal : $cVal;
+                $finalOpen = $oVal > 0 ? $oVal : ($prevVal > 0 ? $prevVal : $cVal);
                 $finalHigh = $hVal > 0 ? max($hVal, $cVal, $finalOpen) : max($cVal, $finalOpen);
                 $finalLow = $lVal > 0 ? min($lVal, $cVal, $finalOpen) : min($cVal, $finalOpen);
 

@@ -1951,9 +1951,9 @@ const CH_RANGE = {
   '3B' :{tf:'D', bars:63},
   '6B' :{tf:'D', bars:126},
   '1T' :{tf:'D', bars:252},
-  '3T' :{tf:'W', bars:756},
-  '5T' :{tf:'W', bars:1260},
-  'ALL':{tf:'M', bars:0},
+  '3T' :{tf:'D', bars:756},
+  '5T' :{tf:'D', bars:1260},
+  'ALL':{tf:'D', bars:0},
 };
 const CH_TFNAME = {D:'Harian', W:'Mingguan', M:'Bulanan'};
 
@@ -2367,7 +2367,7 @@ function chWireTools(){
   const rng=document.getElementById('chRange');
   if(rng&&!rng.dataset.wired){ rng.dataset.wired='1';
     rng.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b)return;
-      CH.range=b.dataset.r; CH.tf=(CH_RANGE[CH.range]||CH_RANGE['1T']).tf; chApply();}); }
+      CH.range=b.dataset.r; chApply();}); }
   const ty=document.getElementById('chType');
   if(ty&&!ty.dataset.wired){ ty.dataset.wired='1';
     ty.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b)return;
