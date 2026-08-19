@@ -7231,7 +7231,8 @@ function drawFinTTM(code) {
     roa: { a: F.roa || [], n: 'ROA', u: '%', d: 2 }, npm_ttm: { a: F.npm_ttm || F.npm || [], n: 'Net Margin', u: '%', d: 2 },
     pe: { a: F.pe || F.per || [], n: 'P/E', u: '×', d: 2 }, pbv: { a: F.pbv || [], n: 'P/BV', u: '×', d: 2 },
   };
-  const m = MET[VAL.fmMetric] || MET.eps, a = m.a || [];
+  const metricKey = (typeof FCH !== 'undefined' && FCH.ftM) || (typeof VAL !== 'undefined' && VAL.fmMetric) || 'eps';
+  const m = MET[metricKey] || MET.eps, a = m.a || [];
   let last = null, li = -1;
   for (let i = a.length - 1; i >= 0; i--) if (a[i] != null) { last = a[i]; li = i; break; }
   let yoy = (li >= 4 && a[li] != null && a[li - 4]) ? (a[li] / Math.abs(a[li - 4]) - 1) * 100 : null;
@@ -7944,6 +7945,7 @@ function wireFinCards() {
   bindB('isBasis', 'isB', () => drawIncome(active));
   bindB('cfBasis', 'cfB', () => drawCashflow(active));
   bind('ixTabs', 'ixM', () => drawIndustry(active));
+  bind('ftTabs', 'ftM', () => drawFinTTM(active));
 }
 
 /* ==================== INDIKATOR TAMBAHAN ====================

@@ -35,6 +35,15 @@
       <div class="srcline" id="cfNote"></div>
     </div>
 
+    <!-- Pasar, Sektor & Sub-Sektor -->
+    <div class="card">
+      <div class="chd"><div class="t">Pasar, Sektor &amp; Sub-Sektor</div><div class="h">rasio agregat IDX &middot; kuartalan</div></div>
+      <span class="ch-grp ft-tabs" id="ixTabs"><button data-m="pe" class="on">P/E</button><button data-m="pbv">P/BV</button><button data-m="der">D/E</button><button data-m="eps">EPS</button><button data-m="bv">Book Value</button></span>
+      <div class="ft-head" id="ixHead"></div>
+      <div class="rsk-cw h280"><canvas id="ixChart"></canvas></div>
+      <div class="srcline" id="ixNote"></div>
+    </div>
+
     <!-- Financial Indicators -->
     <div class="card">
       <div class="chd"><div class="t">Financial Indicators</div><div class="h">basis TTM &middot; sumber IDX</div></div>
