@@ -97,11 +97,15 @@ class ImportStoredEodFilesCommand extends Command
                         } catch (\Throwable $t) {}
                     }
 
-                    $close = (float)($row[$closeIdx] ?? 0);
-                    $prev  = $prevIdx !== false ? (float)($row[$prevIdx] ?? 0) : $close;
-                    $open  = $openIdx !== false ? (float)($row[$openIdx] ?? 0) : $close;
-                    $high  = $highIdx !== false ? (float)($row[$highIdx] ?? 0) : $close;
-                    $low   = $lowIdx !== false ? (float)($row[$lowIdx] ?? 0) : $close;
+                    $close   = (float)($row[$closeIdx] ?? 0);
+                    $prev    = $prevIdx !== false && (float)($row[$prevIdx] ?? 0) > 0 ? (float)$row[$prevIdx] : $close;
+                    $rawOpen = $openIdx !== false ? (float)($row[$openIdx] ?? 0) : 0;
+                    $rawHigh = $highIdx !== false ? (float)($row[$highIdx] ?? 0) : 0;
+                    $rawLow  = $lowIdx !== false ? (float)($row[$lowIdx] ?? 0) : 0;
+
+                    $open = $rawOpen > 0 ? $rawOpen : ($prev > 0 ? $prev : $close);
+                    $high = $rawHigh > 0 ? max($rawHigh, $close, $open) : max($close, $open);
+                    $low  = $rawLow > 0 ? min($rawLow, $close, $open) : min($close, $open);
                     $vol   = $volIdx !== false ? (int)($row[$volIdx] ?? 0) : 0;
                     $val   = $valIdx !== false ? (float)($row[$valIdx] ?? 0) : 0;
                     $freq  = $freqIdx !== false ? (int)($row[$freqIdx] ?? 0) : 0;

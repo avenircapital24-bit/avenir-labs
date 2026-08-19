@@ -39,17 +39,28 @@ class StockSummaryImport implements ToModel, WithHeadingRow, WithBatchInserts, W
             $tradingDate = $this->upload->trading_date;
         }
 
+        $close = !empty($row['close']) ? (float)$row['close'] : (!empty($row['last_price']) ? (float)$row['last_price'] : 0);
+        $prev  = !empty($row['previous_price']) ? (float)$row['previous_price'] : $close;
+
+        $rawOpen = !empty($row['open_price']) ? (float)$row['open_price'] : 0;
+        $rawHigh = !empty($row['high']) ? (float)$row['high'] : 0;
+        $rawLow  = !empty($row['low']) ? (float)$row['low'] : 0;
+
+        $open = $rawOpen > 0 ? $rawOpen : ($prev > 0 ? $prev : $close);
+        $high = $rawHigh > 0 ? max($rawHigh, $close, $open) : max($close, $open);
+        $low  = $rawLow > 0 ? min($rawLow, $close, $open) : min($close, $open);
+
         return StockPrice::updateOrCreate(
             [
                 'kode' => $row['stock_code'],
                 'date' => $tradingDate->format('Y-m-d'),
             ],
             [
-                'open' => $row['open_price'] ?? 0,
-                'high' => $row['high'] ?? 0,
-                'low' => $row['low'] ?? 0,
-                'close' => $row['close'] ?? 0,
-                'last_price' => $row['close'] ?? 0,
+                'open' => $open,
+                'high' => $high,
+                'low' => $low,
+                'close' => $close,
+                'last_price' => $prev,
                 'volume' => $row['volume'] ?? 0,
                 'value' => $row['value'] ?? 0,
                 'frequency' => $row['frequency'] ?? 0,
