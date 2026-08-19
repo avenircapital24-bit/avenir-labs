@@ -7701,11 +7701,12 @@ function drawIncome(code) {
   if (!F || !cv) return;
   if (!FCH.is) FCH.is = AvMini(cv, { minBar: 54, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%',
     onInfo: i => { if (FCH._is) FCH._is(i); } });
-  const M = { rev_q: ['Pendapatan', F.rev_q], ebt_q: ['Laba sebelum pajak', F.ebt_q],
-              ni_q: ['Laba bersih', F.ni_q], po_q: ['Laba pemilik induk', F.po_q] }[FCH.isM];
+  const M = { rev_q: ['Pendapatan', F.rev_q || F.rev], ebt_q: ['Laba sebelum pajak', F.ebt_q || F.ebt],
+              ni_q: ['Laba bersih', F.ni_q || F.ni], po_q: ['Laba pemilik induk', F.po_q || F.po] }[FCH.isM];
   const base = (M && Array.isArray(M[1])) ? M[1] : null;
   const isTTM = FCH.isB !== 'q';
-  const a = base ? (isTTM ? ttmSum(base) : base) : null;
+  const preTTM = isTTM ? { rev_q: F.rev_ttm, ni_q: F.ni_ttm, ebt_q: F.ebt_ttm, po_q: F.po_ttm }[FCH.isM] : null;
+  const a = base ? (isTTM ? ((preTTM && Array.isArray(preTTM) && preTTM.length === base.length) ? preTTM : ttmSum(base)) : base) : null;
   if (!a) {                                  // deret tidak ada di berkas
     if (hd) hd.innerHTML = '<span class="ft-val">—</span>';
     if (nt) nt.textContent = 'Pos ini tidak tersedia di berkas IDX untuk emiten ini.';
