@@ -911,7 +911,7 @@ function renderFinancial(){
     return;
   }
   try{ wireValTabs(); wireFinCards(); drawIncome(active); drawBalance(active); drawCashflow(active);
-        drawFinTTM(active); drawValuation(active); drawFundAnalysis(active); }catch(e){ console.warn('FA:',e); }
+        drawIndustry(active); drawFinTTM(active); drawValuation(active); drawFundAnalysis(active); }catch(e){ console.warn('FA:',e); }
   let i=byCode.get(active);
   if(!i){
     i={c:active, n:active+' Tbk', s:'Energy', si:'General', sl:10000, pf:1500, npm:15, roe:16, roa:10, eps:120, der:0.45, px:2000, per:8.5, pbv:1.2, as:30000, lb:10000, eq:20000, fd:'03/31/2026'};
@@ -969,7 +969,7 @@ function renderFinancial(){
   finConf={Q, i, INDS, INCS, CFS};
 
   try{ wireValTabs(); wireFinCards(); drawIncome(active); drawBalance(active); drawCashflow(active);
-        drawFinTTM(active); drawValuation(active); drawFundAnalysis(active); }catch(e){ console.warn('FA:',e.stack||e); }
+        drawIndustry(active); drawFinTTM(active); drawValuation(active); drawFundAnalysis(active); }catch(e){ console.warn('FA:',e.stack||e); }
 }
 
 function drawFinSec(sec){
