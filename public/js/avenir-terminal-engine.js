@@ -6833,16 +6833,16 @@ function getSecCode(secName) {
     const row = (l, v, c, note) => `<tr><td class="lt">${l}</td><td class="v"${c ? ` style="color:${c}"` : ''}>${v}</td>` +
       `<td class="v" style="color:${C.mut};font-weight:400">${note}</td></tr>`;
     // porsi laba milik pemegang saham induk
-    const ni = F.ni_q[i] != null ? F.ni_q[i] : (lastNi ? lastNi.v : null);
-    const po = F.po_q[i] != null ? F.po_q[i] : null;
+    const ni = ni_q[i] != null ? ni_q[i] : (lastNi ? lastNi.v : null);
+    const po = po_q[i] != null ? po_q[i] : null;
     const share = (ni && po != null && ni !== 0) ? po / ni * 100 : null;
     // pertumbuhan ekuitas vs aset (12 bulan)
     const eqG = fnYoY(F.eq, i), asG = fnYoY(F.as, i);
     // kuartal rugi
-    const lossQ = F.ni_q.filter(x => x != null && x < 0).length;
-    const nQ = F.ni_q.filter(x => x != null).length;
+    const lossQ = ni_q.filter(x => x != null && x < 0).length;
+    const nQ = ni_q.filter(x => x != null).length;
     // volatilitas laba
-    const nis = F.ni_q.filter(x => x != null);
+    const nis = ni_q.filter(x => x != null);
     const m = nis.length ? nis.reduce((a, b) => a + b, 0) / nis.length : null;
     const sd = nis.length > 1 ? Math.sqrt(nis.reduce((a, b) => a + (b - m) ** 2, 0) / (nis.length - 1)) : null;
     const cv = (sd != null && m) ? Math.abs(sd / m) * 100 : null;
