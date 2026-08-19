@@ -279,20 +279,23 @@ class BuildTerminalDataCommand extends Command
             $payoutArr = [];
             $yieldArr = [];
 
-            // Hitung perkiraan lembar saham (Shares Count) presisi dari MasterStock / MarketCap / Price
+            // Hitung perkiraan lembar saham (Shares Count) presisi dari stock_prices / emiten_financials / MasterStock
             $shares = null;
-            if (isset($stock->listed_shares) && (float)$stock->listed_shares > 0) {
+            if (isset($pricesGrouped[$code]) && count($pricesGrouped[$code]) > 0 && isset($pricesGrouped[$code][0]->listed_shares) && (float)$pricesGrouped[$code][0]->listed_shares > 0) {
+                $shares = (float)$pricesGrouped[$code][0]->listed_shares;
+            }
+            if (!$shares) {
+                foreach ($financials as $fCheck) {
+                    if (isset($fCheck->shares_outstanding) && (float)$fCheck->shares_outstanding > 0) {
+                        $shares = (float)$fCheck->shares_outstanding;
+                        break;
+                    }
+                }
+            }
+            if (!$shares && isset($stock->listed_shares) && (float)$stock->listed_shares > 0) {
                 $shares = (float)$stock->listed_shares;
-            } elseif (isset($stock->shares_outstanding) && (float)$stock->shares_outstanding > 0) {
-                $shares = (float)$stock->shares_outstanding;
-            } elseif (isset($stock->market_cap) && (float)$stock->market_cap > 0 && isset($stock->price) && (float)$stock->price > 0) {
-                $mc = (float)$stock->market_cap;
-                if ($mc < 1e6) $mc = $mc * 1e9;
-                $shares = round($mc / (float)$stock->price);
-            } elseif ($stock->book_value > 0 && $stock->total_equity > 0) {
-                $eqRupiah = (float)$stock->total_equity > 1e6 ? (float)$stock->total_equity : (float)$stock->total_equity * 1e9;
-                $shares = round($eqRupiah / (float)$stock->book_value);
-            } elseif ($stock->eps > 0 && $stock->net_profit > 0) {
+            }
+            if (!$shares && $stock->book_value > 0 && isset($stock->net_profit) && (float)$stock->net_profit > 0 && isset($stock->eps) && (float)$stock->eps > 0) {
                 $niRupiah = (float)$stock->net_profit > 1e6 ? (float)$stock->net_profit : (float)$stock->net_profit * 1e9;
                 $shares = round($niRupiah / (float)$stock->eps);
             }
