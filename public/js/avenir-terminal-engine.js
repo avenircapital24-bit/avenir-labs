@@ -7624,6 +7624,22 @@ function getSubIndCode(secName, subIndName) {
 
 function getOrBuildFinData(code) {
   if (!code) code = typeof active !== 'undefined' ? active : 'AALI';
+
+  // 1. Cek data QREAL resmi dari Database Backend (window.__TERMINAL_DB.QREAL / window.QREAL)
+  const qRealObj = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.QREAL && window.__TERMINAL_DB.QREAL[code])
+    ? window.__TERMINAL_DB.QREAL[code]
+    : ((typeof QREAL !== 'undefined' && QREAL && QREAL[code]) ? QREAL[code] : null);
+
+  if (qRealObj) {
+    let i = (typeof byCode !== 'undefined' && byCode.get) ? byCode.get(code) : null;
+    const secName = i ? (i.s || 'Consumer Non-Cyclicals') : 'Consumer Non-Cyclicals';
+    const subName = i ? (i.si || 'General') : 'General';
+    qRealObj.sec = secName;
+    qRealObj.ss = (i && i.ss) ? i.ss : getSubIndCode(secName, subName);
+    return qRealObj;
+  }
+
+  // 2. Cek FINDATA.fin
   if (typeof window !== 'undefined' && window.FINDATA && window.FINDATA.fin && window.FINDATA.fin[code]) {
     const cached = window.FINDATA.fin[code];
     if (!cached.ss && cached.sec) {
