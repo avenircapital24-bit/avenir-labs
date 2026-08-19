@@ -414,6 +414,11 @@ class BuildTerminalDataCommand extends Command
             $revTTM = [];
             $niTTM = [];
             $npmTTM = [];
+            $cfoTTM = [];
+            $cfiTTM = [];
+            $cffTTM = [];
+            $fcfTTM = [];
+
             for ($k = 0; $k < count($rev); $k++) {
                 if ($k < 3) {
                     // Jika kuartal < 3 tapi ada data kuartal awal, hitung annualized / sum dari kuartal yang tersedia
@@ -425,6 +430,15 @@ class BuildTerminalDataCommand extends Command
                     $revTTM[] = $rSum > 0 ? round($rSum * $factor, 2) : null;
                     $niTTM[] = round($nSum * $factor, 2);
                     $npmTTM[] = ($rSum > 0 && $nSum !== null) ? round(($nSum / $rSum) * 100, 2) : null;
+
+                    $cfoS = array_slice($cfo, 0, $k + 1);
+                    $cfiS = array_slice($cfi, 0, $k + 1);
+                    $cffS = array_slice($cff, 0, $k + 1);
+                    $fcfS = array_slice($fcf, 0, $k + 1);
+                    $cfoTTM[] = round(array_sum(array_filter($cfoS, fn($v) => $v !== null)) * $factor, 2);
+                    $cfiTTM[] = round(array_sum(array_filter($cfiS, fn($v) => $v !== null)) * $factor, 2);
+                    $cffTTM[] = round(array_sum(array_filter($cffS, fn($v) => $v !== null)) * $factor, 2);
+                    $fcfTTM[] = round(array_sum(array_filter($fcfS, fn($v) => $v !== null)) * $factor, 2);
                 } else {
                     $rSlice = array_slice($rev, $k - 3, 4);
                     $nSlice = array_slice($ni, $k - 3, 4);
@@ -433,6 +447,15 @@ class BuildTerminalDataCommand extends Command
                     $revTTM[] = $rSum > 0 ? round($rSum, 2) : null;
                     $niTTM[] = round($nSum, 2);
                     $npmTTM[] = ($rSum > 0 && $nSum !== null) ? round(($nSum / $rSum) * 100, 2) : null;
+
+                    $cfoS = array_slice($cfo, $k - 3, 4);
+                    $cfiS = array_slice($cfi, $k - 3, 4);
+                    $cffS = array_slice($cff, $k - 3, 4);
+                    $fcfS = array_slice($fcf, $k - 3, 4);
+                    $cfoTTM[] = round(array_sum(array_filter($cfoS, fn($v) => $v !== null)), 2);
+                    $cfiTTM[] = round(array_sum(array_filter($cfiS, fn($v) => $v !== null)), 2);
+                    $cffTTM[] = round(array_sum(array_filter($cffS, fn($v) => $v !== null)), 2);
+                    $fcfTTM[] = round(array_sum(array_filter($fcfS, fn($v) => $v !== null)), 2);
                 }
             }
 
@@ -505,6 +528,10 @@ class BuildTerminalDataCommand extends Command
                 'cff' => $sliceArr($cff),
                 'capex' => $sliceArr($capex),
                 'fcf' => $sliceArr($fcf),
+                'cfo_ttm' => $sliceArr($cfoTTM),
+                'cfi_ttm' => $sliceArr($cfiTTM),
+                'cff_ttm' => $sliceArr($cffTTM),
+                'fcf_ttm' => $sliceArr($fcfTTM),
                 'eps' => $sliceArr($epsArr),
                 'bvps' => $sliceArr($bvpsArr),
                 'npm' => $sliceArr($npmArr),

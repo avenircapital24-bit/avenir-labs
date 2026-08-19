@@ -7812,16 +7812,11 @@ function drawBalance(code) {
 
 function drawCashflow(code) {
   const F = getOrBuildFinData(code);
-  const Q = (typeof QREAL !== 'undefined' && QREAL && QREAL[code]) ? QREAL[code] : (F ? {
-    labels: F.labels,
-    cfo: F.cfo_q || F.cfo,
-    cfi: F.cfi_q || F.cfi,
-    cff: F.cff_q || F.cff
-  } : null);
+  const Q = F || ((typeof QREAL !== 'undefined' && QREAL && QREAL[code]) ? QREAL[code] : null);
   const cv = document.getElementById('cfChart');
   const hd = document.getElementById('cfHead'), nt = document.getElementById('cfNote');
   if (!cv) return;
-  if (!Q || !Q.cfo) {
+  if (!Q || (!Q.cfo && !Q.cfo_q)) {
     if (hd) hd.innerHTML = '<span class="ft-val">—</span>';
     if (nt) nt.textContent = 'Arus kas tidak tersedia untuk emiten ini.';
     if (FCH.cf) FCH.cf.set([], []);
@@ -7830,9 +7825,15 @@ function drawCashflow(code) {
   if (!FCH.cf) FCH.cf = AvMini(cv, { minBar: 54, fmt: _fmtM, onInfo: i => { if (FCH._cf) FCH._cf(i); } });
   const L = Q.labels;
   const cfTTM = FCH.cfB !== 'q';
-  const T = x => cfTTM ? ttmSum(x) : x;
-  const cfo = T(Q.cfo), cfi = T(Q.cfi), cff = T(Q.cff);
-  const fcf = cfo.map((v, i) => (v == null || cfi[i] == null) ? null : Math.round((v + cfi[i]) * 100) / 100);
+  const rawCfo = Q.cfo_q || Q.cfo;
+  const rawCfi = Q.cfi_q || Q.cfi;
+  const rawCff = Q.cff_q || Q.cff;
+  const rawFcf = Q.fcf_q || Q.fcf;
+
+  const cfo = cfTTM ? ((Q.cfo_ttm && Array.isArray(Q.cfo_ttm) && Q.cfo_ttm.length === L.length) ? Q.cfo_ttm : ttmSum(rawCfo)) : rawCfo;
+  const cfi = cfTTM ? ((Q.cfi_ttm && Array.isArray(Q.cfi_ttm) && Q.cfi_ttm.length === L.length) ? Q.cfi_ttm : ttmSum(rawCfi)) : rawCfi;
+  const cff = cfTTM ? ((Q.cff_ttm && Array.isArray(Q.cff_ttm) && Q.cff_ttm.length === L.length) ? Q.cff_ttm : ttmSum(rawCff)) : rawCff;
+  const fcf = cfTTM ? ((Q.fcf_ttm && Array.isArray(Q.fcf_ttm) && Q.fcf_ttm.length === L.length) ? Q.fcf_ttm : cfo.map((v, i) => (v == null || cfi[i] == null) ? null : Math.round((v + cfi[i]) * 100) / 100)) : (rawFcf || cfo.map((v, i) => (v == null || cfi[i] == null) ? null : Math.round((v + cfi[i]) * 100) / 100));
 
   let series, main, nama;
   if (FCH.cfM === 'cfo') { series = [{ type: 'bar', data: cfo, color: 'rgba(34,201,141,.8)' }]; main = cfo; nama = 'Arus kas operasi'; }
