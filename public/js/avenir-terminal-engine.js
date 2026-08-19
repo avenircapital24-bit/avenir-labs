@@ -7892,9 +7892,10 @@ function drawIndustry(code) {
   const L = INDDATA.periods.map(p => `${p.slice(2, 4)} Q${(+p.slice(5, 7) + 2) / 3 | 0}`);
   const mk = (m === 'pe') ? INDDATA.market.per : (m === 'pbv') ? INDDATA.market.pbv : null;
   // rasio emiten sendiri pada periode yang sama, supaya sebanding
+  const ownArr = (m === 'pe' ? (F.pe || F.per) : (m === 'bv' ? (F.bv || F.bvps) : F[m])) || [];
   const own = INDDATA.periods.map(p => {
-    const j = F.periods.indexOf(p);
-    return j < 0 ? null : (F[m === 'pbv' ? 'pbv' : m] || [])[j];
+    const j = (F.periods || []).indexOf(p);
+    return j < 0 ? null : ownArr[j];
   });
   const series = [
     { type: 'bar', data: IN[m], color: 'rgba(77,208,225,.75)' },
