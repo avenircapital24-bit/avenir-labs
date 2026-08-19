@@ -7880,7 +7880,7 @@ function drawIndustry(code) {
   const hd = document.getElementById('ixHead'), nt = document.getElementById('ixNote');
   if (!cv || typeof INDDATA === 'undefined') return;
   const IN = F && F.ss ? INDDATA.ind[F.ss] : null;
-  const SEC = F && F.sec ? INDDATA.ind[F.sec] : null;
+  const SEC = F && F.sec ? (INDDATA.ind[F.sec] || (F.ss ? INDDATA.ind[F.ss.charAt(0)] : null)) : null;
   if (!IN) {
     if (hd) hd.innerHTML = '<span class="ft-val">—</span>';
     if (nt) nt.textContent = 'Sub-sektor emiten ini tidak ada di berkas rasio industri.';
