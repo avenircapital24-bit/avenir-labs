@@ -470,13 +470,8 @@ class BuildTerminalDataCommand extends Command
             }
 
             // Hitung Indikator Finansial TTM Dinamis (EPS TTM, ROE TTM, ROA TTM, PER TTM)
-            $totalQAll = count($qListAll);
-            $totalQRev = count($rev);
-            $offsetTTM = max(0, $totalQAll - $totalQRev);
-
-            for ($k = 0; $k < $totalQRev; $k++) {
-                $idxTTM = $offsetTTM + $k;
-                $netProfitTTM = $niTTM[$idxTTM] ?? null;
+            for ($k = 0; $k < count($rev); $k++) {
+                $netProfitTTM = $niTTM[$k] ?? null;
                 $shCount = $shArr[$k] ?? ($shares > 0 ? $shares : null);
                 if ($shCount > 0 && $netProfitTTM !== null) {
                     $calculatedEps = round(($netProfitTTM * 1e9) / $shCount, 2);
