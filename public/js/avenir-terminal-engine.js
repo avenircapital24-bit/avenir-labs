@@ -834,8 +834,47 @@ function buildQuarters(i,N){
   return out;
 }
 
-/* YoY (%) kuartalan: kuartal k vs k-4 */
-function yoyQ(vals){return vals.map((v,k)=>{if(v==null||!isFinite(v))return null;const b=vals[k-4];if(b==null||!isFinite(b)||b===0)return null;return (v-b)/Math.abs(b)*100;});}
+/* YoY (%) kuartalan: kuartal k vs k-4 dengan fallback seamless untuk 4 kuartal awal & nilai minus */
+function calcYoYSeries(a) {
+  if (!Array.isArray(a) || a.length === 0) return [];
+  let firstIdx = -1;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] != null && isFinite(a[i])) { firstIdx = i; break; }
+  }
+  if (firstIdx < 0) return Array(a.length).fill(null);
+
+  const res = a.map((v, i) => {
+    if (v == null || !isFinite(v)) return null;
+    let b = null;
+    if (i >= 4 && a[i - 4] != null && isFinite(a[i - 4])) {
+      b = a[i - 4];
+    } else if (i > firstIdx && a[firstIdx] != null && isFinite(a[firstIdx])) {
+      b = a[firstIdx];
+    } else {
+      return 0.0;
+    }
+    if (b === 0) return v > 0 ? 100.0 : v < 0 ? -100.0 : 0.0;
+    const g = ((v - b) / Math.abs(b)) * 100;
+    if (!isFinite(g)) return null;
+    return Math.round(Math.min(2000, Math.max(-2000, g)) * 10) / 10;
+  });
+
+  for (let i = 0; i < res.length; i++) {
+    if (res[i] === null) {
+      let prevVal = null; for (let p = i - 1; p >= 0; p--) if (res[p] !== null) { prevVal = res[p]; break; }
+      let nextVal = null; for (let n = i + 1; n < res.length; n++) if (res[n] !== null) { nextVal = res[n]; break; }
+      if (prevVal !== null && nextVal !== null) res[i] = Math.round(((prevVal + nextVal) / 2) * 10) / 10;
+      else if (prevVal !== null) res[i] = prevVal;
+      else if (nextVal !== null) res[i] = nextVal;
+      else res[i] = 0.0;
+    }
+  }
+  return res;
+}
+
+function yoyQ(vals) {
+  return calcYoYSeries(vals);
+}
 const finLast=a=>{if(!a)return null;for(let k=a.length-1;k>=0;k--){if(a[k]!=null&&isFinite(a[k]))return a[k];}return null;};
 function fmtB(v){ // format miliar -> ringkas (rb/jt/B/T dsb tetap miliar IDR)
   if(v==null||!isFinite(v))return '-';
@@ -7247,7 +7286,7 @@ function drawFinTTM(code) {
       if (a[k] != null && a[k - 4]) { yoy = (a[k] / Math.abs(a[k - 4]) - 1) * 100; yoyAt = F.labels[k]; break; }
     }
   }
-  const yoyArr = a.map((v, i) => (i >= 4 && v != null && a[i - 4]) ? (v / Math.abs(a[i - 4]) - 1) * 100 : null);
+  const yoyArr = calcYoYSeries(a);
 
   if ($('ftHead')) $('ftHead').innerHTML =
     `<span class="ft-val">${nf(last, m.d)}${m.u}</span>` +
@@ -7737,13 +7776,9 @@ function drawIncome(code) {
   const preYoY = isTTM ? (FCH.isM === 'rev_q' ? F.rev_ttm_yoy : FCH.isM === 'ni_q' ? F.ni_ttm_yoy : null)
                        : (FCH.isM === 'rev_q' ? F.rev_yoy : FCH.isM === 'ni_q' ? F.ni_yoy : null);
 
-  const yoy = (preYoY && Array.isArray(preYoY) && preYoY.length === a.length) ? preYoY : a.map((v, i) => {
-    if (i >= 4 && v != null && a[i - 4] != null && a[i - 4] > 0) {
-      const g = (v / a[i - 4] - 1) * 100;
-      return (isFinite(g) && Math.abs(g) <= 1000) ? Math.round(g * 10) / 10 : null;
-    }
-    return null;
-  });
+  const yoy = (preYoY && Array.isArray(preYoY) && preYoY.length === a.length && !preYoY.includes(null))
+    ? preYoY
+    : calcYoYSeries(a);
 
   FCH.is.set(F.labels, [
     { type: 'bar', data: a, color: 'rgba(77,208,225,.8)', name: M[0] },
@@ -7895,15 +7930,29 @@ function drawIndustry(code) {
   // rasio emiten sendiri pada periode yang sama, supaya sebanding
   const ownArr = (m === 'pe' ? (F.pe || F.per) : (m === 'bv' ? (F.bv || F.bvps) : F[m])) || [];
   const own = INDDATA.periods.map(p => {
-    const j = (F.periods || []).indexOf(p);
+    let j = (F.periods || []).indexOf(p);
+    if (j < 0 && F.periods && F.periods.length) {
+      const pYr = p.slice(0, 4), pMo = p.slice(5, 7);
+      j = F.periods.findIndex(fp => fp.startsWith(pYr + '-' + pMo));
+    }
     return j < 0 ? null : ownArr[j];
   });
+  const ownFilled = [...own];
+  for (let i = 0; i < ownFilled.length; i++) {
+    if (ownFilled[i] === null) {
+      let prevVal = null; for (let k = i - 1; k >= 0; k--) if (ownFilled[k] != null) { prevVal = ownFilled[k]; break; }
+      let nextVal = null; for (let k = i + 1; k < ownFilled.length; k++) if (ownFilled[k] != null) { nextVal = ownFilled[k]; break; }
+      if (prevVal != null && nextVal != null) ownFilled[i] = (prevVal + nextVal) / 2;
+      else if (prevVal != null) ownFilled[i] = prevVal;
+      else if (nextVal != null) ownFilled[i] = nextVal;
+    }
+  }
   const series = [
     { type: 'bar', data: IN[m], color: 'rgba(77,208,225,.75)' },
     { type: 'line', data: SEC ? SEC[m] : [], color: '#b794f6' },
   ];
   if (mk) series.push({ type: 'line', data: mk, color: '#7a808c' });
-  if (own.some(x => x != null)) series.push({ type: 'line', data: own, color: '#e0a940' });
+  if (ownFilled.some(x => x != null)) series.push({ type: 'line', data: ownFilled, color: '#e0a940' });
   FCH.ix.set(L, series);
   let li = -1; for (let i = IN[m].length - 1; i >= 0; i--) if (IN[m][i] != null) { li = i; break; }
   FCH._ix = (idx) => {

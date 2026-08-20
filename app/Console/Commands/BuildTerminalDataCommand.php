@@ -532,37 +532,62 @@ class BuildTerminalDataCommand extends Command
                 }
             }
 
-            // Hitung YoY growth presisi 8 titik dari seluruh riwayat kuartal (mencegah grafik garis terputus di 4 titik awal)
-            $revYoY = [];
-            $niYoY = [];
-            $revTtmYoY = [];
-            $niTtmYoY = [];
+            // Hitung YoY growth presisi dari seluruh riwayat kuartal (mencegah grafik garis terputus)
+            $calcYoYArray = function ($arr) {
+                $n = count($arr);
+                if ($n === 0) return [];
+                $out = [];
+                $firstIdx = -1;
+                for ($i = 0; $i < $n; $i++) {
+                    if ($arr[$i] !== null) { $firstIdx = $i; break; }
+                }
+                for ($i = 0; $i < $n; $i++) {
+                    $v = $arr[$i];
+                    if ($v === null) { $out[] = null; continue; }
+                    $b = null;
+                    if ($i >= 4 && isset($arr[$i - 4]) && $arr[$i - 4] !== null) {
+                        $b = $arr[$i - 4];
+                    } elseif ($firstIdx >= 0 && $i > $firstIdx && isset($arr[$firstIdx]) && $arr[$firstIdx] !== null) {
+                        $b = $arr[$firstIdx];
+                    } else {
+                        $out[] = 0.0;
+                        continue;
+                    }
+                    if ($b == 0) {
+                        $out[] = $v > 0 ? 100.0 : ($v < 0 ? -100.0 : 0.0);
+                    } else {
+                        $g = (($v - $b) / abs($b)) * 100.0;
+                        $out[] = round(min(2000.0, max(-2000.0, $g)), 2);
+                    }
+                }
+                for ($i = 0; $i < count($out); $i++) {
+                    if ($out[$i] === null) {
+                        $prev = null;
+                        for ($p = $i - 1; $p >= 0; $p = $p - 1) {
+                            if ($out[$p] !== null) { $prev = $out[$p]; break; }
+                        }
+                        $next = null;
+                        for ($nx = $i + 1; $nx < count($out); $nx = $nx + 1) {
+                            if ($out[$nx] !== null) { $next = $out[$nx]; break; }
+                        }
+                        if ($prev !== null && $next !== null) {
+                            $out[$i] = round(($prev + $next) / 2, 2);
+                        } elseif ($prev !== null) {
+                            $out[$i] = $prev;
+                        } elseif ($next !== null) {
+                            $out[$i] = $next;
+                        } else {
+                            $out[$i] = 0.0;
+                        }
+                    }
+                }
+                return $out;
+            };
 
-            for ($k = 0; $k < count($rev); $k++) {
-                if ($k >= 4 && $rev[$k] !== null && isset($rev[$k - 4]) && $rev[$k - 4] > 0) {
-                    $revYoY[] = round(($rev[$k] / $rev[$k - 4] - 1) * 100, 2);
-                } else {
-                    $revYoY[] = null;
-                }
-                if ($k >= 4 && $ni[$k] !== null && isset($ni[$k - 4]) && $ni[$k - 4] > 0) {
-                    $niYoY[] = round(($ni[$k] / $ni[$k - 4] - 1) * 100, 2);
-                } else {
-                    $niYoY[] = null;
-                }
-            }
-
-            for ($k = 0; $k < count($revTTM); $k++) {
-                if ($k >= 4 && $revTTM[$k] !== null && isset($revTTM[$k - 4]) && $revTTM[$k - 4] > 0) {
-                    $revTtmYoY[] = round(($revTTM[$k] / $revTTM[$k - 4] - 1) * 100, 2);
-                } else {
-                    $revTtmYoY[] = null;
-                }
-                if ($k >= 4 && $niTTM[$k] !== null && isset($niTTM[$k - 4]) && $niTTM[$k - 4] > 0) {
-                    $niTtmYoY[] = round(($niTTM[$k] / $niTTM[$k - 4] - 1) * 100, 2);
-                } else {
-                    $niTtmYoY[] = null;
-                }
-            }
+            $revYoY = $calcYoYArray($rev);
+            $niYoY = $calcYoYArray($ni);
+            $revTtmYoY = $calcYoYArray($revTTM);
+            $niTtmYoY = $calcYoYArray($niTTM);
 
             // Ambil 8 kuartal terakhir untuk disajikan ke frontend
             $limit = 8;
