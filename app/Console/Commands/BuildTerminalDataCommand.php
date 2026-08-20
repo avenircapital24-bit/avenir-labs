@@ -285,27 +285,6 @@ class BuildTerminalDataCommand extends Command
             $payoutArr = [];
             $yieldArr = [];
 
-            // Hitung perkiraan lembar saham (Shares Count) presisi dari stock_prices / emiten_financials / MasterStock
-            $shares = null;
-            if (isset($pricesGrouped[$code]) && count($pricesGrouped[$code]) > 0 && isset($pricesGrouped[$code][0]->listed_shares) && (float)$pricesGrouped[$code][0]->listed_shares > 0) {
-                $shares = (float)$pricesGrouped[$code][0]->listed_shares;
-            }
-            if (!$shares) {
-                foreach ($allFinancials as $fCheck) {
-                    if (isset($fCheck->shares_outstanding) && (float)$fCheck->shares_outstanding > 0) {
-                        $shares = (float)$fCheck->shares_outstanding;
-                        break;
-                    }
-                }
-            }
-            if (!$shares && isset($stock->listed_shares) && (float)$stock->listed_shares > 0) {
-                $shares = (float)$stock->listed_shares;
-            }
-            if (!$shares && $stock->book_value > 0 && isset($stock->net_profit) && (float)$stock->net_profit > 0 && isset($stock->eps) && (float)$stock->eps > 0) {
-                $niRupiah = (float)$stock->net_profit > 1e6 ? (float)$stock->net_profit : (float)$stock->net_profit * 1e9;
-                $shares = round($niRupiah / (float)$stock->eps);
-            }
-
             $getUsdRate = function ($year = null) {
                 $y = (int)$year;
                 if ($y >= 2025) return 16000.0;
@@ -344,6 +323,34 @@ class BuildTerminalDataCommand extends Command
                 }
                 return round($f, 2);
             };
+
+            // Hitung perkiraan lembar saham (Shares Count) presisi dari stock_prices / emiten_financials / MasterStock
+            $shares = null;
+            if (isset($pricesGrouped[$code]) && count($pricesGrouped[$code]) > 0 && isset($pricesGrouped[$code][0]->listed_shares) && (float)$pricesGrouped[$code][0]->listed_shares > 0) {
+                $shares = (float)$pricesGrouped[$code][0]->listed_shares;
+            }
+            if (!$shares) {
+                foreach ($allFinancials as $fCheck) {
+                    if (isset($fCheck->shares_outstanding) && (float)$fCheck->shares_outstanding > 0) {
+                        $shares = (float)$fCheck->shares_outstanding;
+                        break;
+                    }
+                }
+            }
+            if (!$shares && isset($stock->listed_shares) && (float)$stock->listed_shares > 0) {
+                $shares = (float)$stock->listed_shares;
+            }
+            if (!$shares && isset($stock->book_value) && (float)$stock->book_value > 0) {
+                foreach ($allFinancials as $fCheck) {
+                    if ($fCheck->total_equity !== null && (float)$fCheck->total_equity > 0) {
+                        $eqValCheck = $toB($fCheck->total_equity, $fCheck->currency ?? 'IDR', $fCheck->year);
+                        if ($eqValCheck > 0) {
+                            $shares = round(($eqValCheck * 1e9) / (float)$stock->book_value);
+                            break;
+                        }
+                    }
+                }
+            }
 
             foreach ($allFinancials as $f) {
                 $yShort = substr((string)$f->year, -2);
@@ -637,6 +644,13 @@ class BuildTerminalDataCommand extends Command
             for ($k = 0; $k < count($rev); $k++) {
                 $netProfitTTM = $niTTM[$k] ?? null;
                 $shCount = $shArr[$k] ?? ($shares > 0 ? $shares : null);
+                if (!$shCount && isset($eq[$k]) && $eq[$k] > 0 && isset($stock->book_value) && (float)$stock->book_value > 0) {
+                    $shCount = round(($eq[$k] * 1e9) / (float)$stock->book_value);
+                }
+                if (!$shCount && $netProfitTTM !== null && $netProfitTTM != 0 && isset($stock->eps) && (float)$stock->eps > 0) {
+                    $shCount = round((abs($netProfitTTM) * 1e9) / (float)$stock->eps);
+                }
+
                 if ($shCount > 0 && $netProfitTTM !== null) {
                     $calculatedEps = round(($netProfitTTM * 1e9) / $shCount, 2);
                     if ($calculatedEps != 0) {
@@ -651,6 +665,9 @@ class BuildTerminalDataCommand extends Command
                 }
                 if (isset($pxArr[$k]) && $pxArr[$k] > 0 && isset($epsArr[$k]) && $epsArr[$k] > 0) {
                     $perArr[$k] = round($pxArr[$k] / $epsArr[$k], 2);
+                }
+                if (isset($pxArr[$k]) && $pxArr[$k] > 0 && $shCount > 0 && isset($eq[$k]) && $eq[$k] > 0) {
+                    $pbvArr[$k] = round($pxArr[$k] / (($eq[$k] * 1e9) / $shCount), 2);
                 }
             }
 
