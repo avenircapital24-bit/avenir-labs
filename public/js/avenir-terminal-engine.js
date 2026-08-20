@@ -1997,26 +1997,38 @@ const CH_RANGE = {
 };
 const CH_TFNAME = {D:'Harian', W:'Mingguan', M:'Bulanan'};
 
+function getISOWeekKey(dateStr) {
+  if (!dateStr) return '';
+  const parts = dateStr.split('-');
+  if (parts.length < 3) return dateStr;
+  const d = new Date(Date.UTC(+parts[0], +parts[1] - 1, +parts[2]));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+  return d.getUTCFullYear() + '-W' + String(weekNo).padStart(2, '0');
+}
+
 /* Agregasi bar harian -> mingguan/bulanan. MA dihitung ulang pada deret hasil
    agregasi, sehingga MA20 di mingguan berarti 20 minggu.                     */
 function chAggregate(D, tf){
   if(tf==='D') return D;
-  const keyOf = tf==='W' ? d => Math.floor(Date.parse(d)/(7*864e5)) : d => d.slice(0,7);
+  const keyOf = tf==='W' ? d => getISOWeekKey(d) : d => d ? d.slice(0,7) : '';
   const dates=[],open=[],high=[],low=[],close=[],vol=[];
   let key=null;
   for(let i=0;i<D.close.length;i++){
-    if(D.close[i]==null) continue;
+    if(D.close[i]==null || D.close[i]<=0) continue;
     const k=keyOf(D.dates[i]);
     if(k!==key){
       key=k; dates.push(D.dates[i]);
-      open.push(D.open[i]!=null?D.open[i]:D.close[i]);
-      high.push(D.high[i]!=null?D.high[i]:D.close[i]);
-      low.push(D.low[i]!=null?D.low[i]:D.close[i]);
+      open.push(D.open[i]!=null && D.open[i]>0 ? D.open[i] : D.close[i]);
+      high.push(D.high[i]!=null && D.high[i]>0 ? D.high[i] : D.close[i]);
+      low.push(D.low[i]!=null && D.low[i]>0 ? D.low[i] : D.close[i]);
       close.push(D.close[i]); vol.push(D.vol[i]||0);
     } else {
       const j=close.length-1; dates[j]=D.dates[i];
-      if(D.high[i]!=null) high[j]=Math.max(high[j],D.high[i]);
-      if(D.low[i]!=null)  low[j]=Math.min(low[j],D.low[i]);
+      if(D.high[i]!=null && D.high[i]>0) high[j]=Math.max(high[j],D.high[i]);
+      if(D.low[i]!=null && D.low[i]>0)  low[j]=Math.min(low[j],D.low[i]);
       close[j]=D.close[i]; vol[j]+=D.vol[i]||0;
     }
   }
@@ -2293,9 +2305,35 @@ function loadChart(sym){
     const X=IDXDATA[CH.show];
     CH.base={dates:X.dates,open:X.open,high:X.high,low:X.low,close:X.close,vol:X.vol};
   } else if(CH.show==='emiten'){
-    CH.base={
-      dates:D.dates, open:D.open||D.close, high:D.high||D.close, low:D.low||D.close,
-      close:D.close, vol:D.vol||D.close.map(()=>0)
+    const c = D.close || [];
+    const dates = D.dates || [];
+    const o = (D.open && D.open.length === c.length) ? D.open : c;
+    const h = (D.high && D.high.length === c.length) ? D.high : c;
+    const l = (D.low && D.low.length === c.length) ? D.low : c;
+    const v = (D.vol && D.vol.length === c.length) ? D.vol : c.map(() => 0);
+
+    const cleanOpen = [], cleanHigh = [], cleanLow = [], cleanVol = [];
+    for (let i = 0; i < c.length; i++) {
+      const pxC = c[i];
+      const prevC = i > 0 ? c[i - 1] : pxC;
+      const pxO = (o[i] != null && o[i] > 0) ? o[i] : prevC;
+      const pxH = (h[i] != null && h[i] > 0) ? Math.max(h[i], pxO, pxC) : Math.max(pxO, pxC);
+      const pxL = (l[i] != null && l[i] > 0) ? Math.min(l[i], pxO, pxC) : Math.min(pxO, pxC);
+      const pxV = (v[i] != null && v[i] >= 0) ? v[i] : 0;
+
+      cleanOpen.push(pxO);
+      cleanHigh.push(pxH);
+      cleanLow.push(pxL);
+      cleanVol.push(pxV);
+    }
+
+    CH.base = {
+      dates: dates,
+      open: cleanOpen,
+      high: cleanHigh,
+      low: cleanLow,
+      close: c,
+      vol: cleanVol
     };
   }
   CH.tf=(CH_RANGE[CH.range]||CH_RANGE['1T']).tf;
@@ -5879,14 +5917,30 @@ function AvChart(canvas, opts) {
     /* candle / garis */
     if (S.type === 'candle') {
       for (let i = a; i <= b; i++) {
-        const o = D.open[i], h = D.high[i], l = D.low[i], c = D.close[i];
-        if (c == null) continue;
+        const c = D.close[i];
+        if (c == null || c <= 0) continue;
         const x = xAt(i); if (x < PAD.l - bw || x > W() - PAD.r + bw) continue;
+
+        const o = (D.open && D.open[i] != null && D.open[i] > 0) ? D.open[i] : c;
+        const h = (D.high && D.high[i] != null && D.high[i] > 0) ? Math.max(D.high[i], o, c) : Math.max(o, c);
+        const l = (D.low && D.low[i] != null && D.low[i] > 0) ? Math.min(D.low[i], o, c) : Math.min(o, c);
+
         const up = (o != null ? c >= o : (i > 0 ? c >= D.close[i - 1] : true));
         ctx.strokeStyle = up ? CLR.up : CLR.dn; ctx.fillStyle = up ? CLR.upFill : CLR.dnFill;
-        if (h != null && l != null) { ctx.beginPath(); ctx.moveTo(Math.round(x) + .5, yAt(h)); ctx.lineTo(Math.round(x) + .5, yAt(l)); ctx.stroke(); }
-        if (o != null) { const y1 = yAt(Math.max(o, c)), y2 = yAt(Math.min(o, c)); ctx.fillRect(x - body / 2, y1, body, Math.max(1, y2 - y1)); }
-        else ctx.fillRect(x - body / 2, yAt(c) - 1, body, 2);
+
+        const cxInt = Math.round(x) + 0.5;
+        ctx.beginPath();
+        ctx.moveTo(cxInt, Math.round(yAt(h)));
+        ctx.lineTo(cxInt, Math.round(yAt(l)));
+        ctx.stroke();
+
+        const y1 = Math.round(yAt(Math.max(o, c)));
+        const y2 = Math.round(yAt(Math.min(o, c)));
+        const bodyH = Math.max(1, y2 - y1);
+        const bxInt = Math.round(x - body / 2);
+        const bwInt = Math.max(1, Math.round(body));
+
+        ctx.fillRect(bxInt, y1, bwInt, bodyH);
       }
     } else {
       ctx.strokeStyle = '#4d9fff'; ctx.lineWidth = 1.6; ctx.beginPath(); let st = false;
