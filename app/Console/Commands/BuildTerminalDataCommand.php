@@ -362,7 +362,7 @@ class BuildTerminalDataCommand extends Command
                 $gpVal = $f->gross_profit !== null ? (float)$f->gross_profit : null;
                 $opVal = $f->operating_profit !== null ? (float)$f->operating_profit : null;
                 $ebitdaVal = $f->ebitda !== null ? (float)$f->ebitda : null;
-                $ebtVal = $f->profit_before_tax !== null ? (float)$f->profit_before_tax : null;
+                $ebtVal = $f->profit_before_tax !== null ? (float)$f->profit_before_tax : ($opVal !== null ? $opVal : $niVal);
                 $niVal = $f->net_profit !== null ? (float)$f->net_profit : null;
                 $poVal = $f->net_profit_parent !== null ? (float)$f->net_profit_parent : $niVal;
 
@@ -789,13 +789,17 @@ class BuildTerminalDataCommand extends Command
                 'labels' => array_values($labels),
                 'periods' => array_values($periods),
                 'rev' => array_values($rev),
+                'rev_q' => array_values($rev),
                 'gp' => array_values($gp),
                 'op' => array_values($op),
                 'ebitda' => array_values($ebitda),
                 'ebt' => array_values($ebt),
+                'ebt_q' => array_values($ebt),
                 'pbt' => array_values($ebt),
                 'ni' => array_values($ni),
+                'ni_q' => array_values($ni),
                 'po' => array_values($po),
+                'po_q' => array_values($po),
                 'rev_ttm' => array_values($revTTM),
                 'ni_ttm' => array_values($niTTM),
                 'npm_ttm' => array_values($npmTTM),
