@@ -7055,7 +7055,18 @@ function valSeries(code) {
   }
   const avail = (F.periods || F.labels || []).map((p, i) => {
     const t = parsePeriodDate(p) + PUB_LAG_DAYS * 864e5;
-    return { t, eps: (F.eps || [])[i], bvps: (F.bvps || [])[i], sh: F.sh ? F.sh[i] : null, rev: F.rev_ttm ? F.rev_ttm[i] : null };
+    let eps = (F.eps || [])[i];
+    let bvps = (F.bvps || [])[i];
+    let rev = F.rev_ttm ? F.rev_ttm[i] : null;
+    let sh = (F.sh && F.sh[i]) ? F.sh[i] : null;
+    if (!sh && eps > 0 && F.ni_ttm && F.ni_ttm[i] != null) {
+      sh = (F.ni_ttm[i] * 1e9) / eps;
+    }
+    if (!sh && typeof byCode !== 'undefined' && byCode.get) {
+      const info = byCode.get(code);
+      if (info) sh = info.sh || (info.mc && info.px ? (info.mc / info.px) : null);
+    }
+    return { t, eps, bvps, sh, rev };
   }).filter(x => x.eps != null || x.bvps != null);
 
   const out = { dates: [], pe: [], pb: [], ps: [] };
@@ -7067,7 +7078,7 @@ function valSeries(code) {
     out.dates.push(D.dates[i]);
     out.pe.push(a && a.eps > 0 && c ? c / a.eps : null);
     out.pb.push(a && a.bvps > 0 && c ? c / a.bvps : null);
-    out.ps.push(a && a.rev > 0 && a.sh && c ? (c * a.sh) / a.rev : null);
+    out.ps.push(a && a.rev > 0 && a.sh && c ? (c * (a.sh / 1e9)) / a.rev : null);
   }
   return out;
 }
