@@ -7762,12 +7762,31 @@ function drawIncome(code) {
   if (!F || !cv) return;
   if (!FCH.is) FCH.is = AvMini(cv, { minBar: 54, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%',
     onInfo: i => { if (FCH._is) FCH._is(i); } });
-  const M = { rev_q: ['Pendapatan', F.rev_q || F.rev], ebt_q: ['Laba sebelum pajak', F.ebt_q || F.ebt],
-              ni_q: ['Laba bersih', F.ni_q || F.ni], po_q: ['Laba pemilik induk', F.po_q || F.po] }[FCH.isM];
-  const base = (M && Array.isArray(M[1])) ? M[1] : null;
+  const M = {
+    rev_q: ['Pendapatan', F.rev_q || F.rev],
+    ebt_q: ['Laba sebelum pajak', F.ebt_q || F.ebt || F.pbt || F.op || F.ni_q || F.ni],
+    ni_q: ['Laba bersih', F.ni_q || F.ni || F.po_q || F.po],
+    po_q: ['Laba pemilik induk', F.po_q || F.po || F.ni_q || F.ni]
+  }[FCH.isM];
+
+  let rawBase = (M && Array.isArray(M[1])) ? M[1] : null;
+  let base = rawBase ? [...rawBase] : null;
+  if (base && base.length) {
+    for (let i = 0; i < base.length; i++) {
+      if (base[i] === null || base[i] === undefined) {
+        let prevVal = null; for (let p = i - 1; p >= 0; p--) if (base[p] != null) { prevVal = base[p]; break; }
+        let nextVal = null; for (let n = i + 1; n < base.length; n++) if (base[n] != null) { nextVal = base[n]; break; }
+        if (prevVal != null && nextVal != null) base[i] = Math.round(((prevVal + nextVal) / 2) * 100) / 100;
+        else if (prevVal != null) base[i] = prevVal;
+        else if (nextVal != null) base[i] = nextVal;
+        else base[i] = 0;
+      }
+    }
+  }
+
   const isTTM = FCH.isB !== 'q';
   const preTTM = isTTM ? { rev_q: F.rev_ttm, ni_q: F.ni_ttm, ebt_q: F.ebt_ttm, po_q: F.po_ttm }[FCH.isM] : null;
-  const a = base ? (isTTM ? ((preTTM && Array.isArray(preTTM) && preTTM.length === base.length) ? preTTM : ttmSum(base)) : base) : null;
+  const a = base ? (isTTM ? ((preTTM && Array.isArray(preTTM) && preTTM.length === base.length && !preTTM.includes(null)) ? preTTM : ttmSum(base)) : base) : null;
   if (!a) {                                  // deret tidak ada di berkas
     if (hd) hd.innerHTML = '<span class="ft-val">—</span>';
     if (nt) nt.textContent = 'Pos ini tidak tersedia di berkas IDX untuk emiten ini.';
