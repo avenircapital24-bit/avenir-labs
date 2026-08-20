@@ -37,6 +37,7 @@ Setiap implementasi backend dan frontend WAJIB mematuhi 7 prinsip utama:
 - **P5 — Random Benchmark Gate**: Setiap klaim performa strategi atau pola wajib dibandingkan dengan sinyal acak yang melewati protokol seleksi identik. Jika tidak mengalahkan acak, tidak boleh diterbitkan sebagai sinyal live.
 - **P6 — Regular Market Foreign Flow**: Foreign flow hanya menghitung transaksi pasar reguler, dilarang mencampur transaksi pasar negosiasi.
 - **P7 — Ownership Labeling Boundaries**: Pengumuman KSEI ≥5% yang bersifat scripless ditandai `"partial": true`. Bila `partial = true`, persentase sisa DILARANG dilabeli sebagai "masyarakat".
+- **P8 — Mandatory USD to IDR Currency Conversion**: Seluruh data laporan keuangan yang ber-denominasi USD (misal AADI, ADRO) WAJIB dikonversi ke Rupiah (IDR) menggunakan kurs transaksi/tahun terkait (~16.000 IDR/USD) agar seluruh grafik dan tabel konsisten dalam Miliar IDR (Rp).
 
 ---
 

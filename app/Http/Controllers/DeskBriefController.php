@@ -55,13 +55,13 @@ class DeskBriefController extends Controller
     {
         $symbol = strtoupper(trim($symbol));
 
-        $annual = DB::table('emiten_financials')
+        $annualRaw = DB::table('emiten_financials')
             ->where('kode', $symbol)
             ->where('period_type', 'Annual')
             ->orderBy('year', 'desc')
             ->get();
 
-        $quarterly = DB::table('emiten_financials')
+        $quarterlyRaw = DB::table('emiten_financials')
             ->where('kode', $symbol)
             ->where('period_type', 'Quarterly')
             ->orderBy('year', 'desc')
@@ -71,6 +71,60 @@ class DeskBriefController extends Controller
         $stock = DB::table('master_stocks')
             ->where('code', $symbol)
             ->first();
+
+        $getUsdRate = function ($year) {
+            $y = (int)$year;
+            if ($y >= 2025) return 16000.0;
+            if ($y === 2024) return 15800.0;
+            if ($y === 2023) return 15400.0;
+            if ($y === 2022) return 15000.0;
+            if ($y === 2021) return 14300.0;
+            return 16000.0;
+        };
+
+        $convertRecord = function ($r) use ($getUsdRate) {
+            $curr = strtolower((string)($r->currency ?? 'IDR'));
+            $isUsd = str_contains($curr, 'usd') || str_contains($curr, 'dollar');
+            if (!$isUsd) return $r;
+
+            $rate = $getUsdRate($r->year ?? 2026);
+            $fields = [
+                'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
+                'net_profit', 'net_profit_parent', 'total_assets', 'cash_and_equivalents',
+                'inventory', 'total_liabilities', 'interest_bearing_debt', 'total_equity',
+                'operating_cash_flow', 'investing_cash_flow', 'financing_cash_flow',
+                'capex', 'free_cash_flow'
+            ];
+
+            $copy = clone $r;
+            $copy->original_currency = $r->currency;
+            $copy->currency = 'IDR';
+
+            foreach ($fields as $f) {
+                if (isset($copy->$f) && $copy->$f !== null) {
+                    $val = (float)$copy->$f;
+                    $usdFull = $val;
+                    if (abs($val) < 1e5 && abs($val) > 50) {
+                        $usdFull = $val * 1e6;
+                    } elseif (abs($val) < 1e8 && abs($val) >= 1e5) {
+                        $usdFull = $val * 1e3;
+                    }
+                    $copy->$f = round(($usdFull * $rate) / 1e9, 2);
+                }
+            }
+
+            if (isset($copy->eps) && $copy->eps !== null) {
+                $copy->eps = round((float)$copy->eps * $rate, 2);
+            }
+            if (isset($copy->bvps) && $copy->bvps !== null) {
+                $copy->bvps = round((float)$copy->bvps * $rate, 2);
+            }
+
+            return $copy;
+        };
+
+        $annual = $annualRaw->map($convertRecord);
+        $quarterly = $quarterlyRaw->map($convertRecord);
 
         return response()->json([
             'symbol' => $symbol,

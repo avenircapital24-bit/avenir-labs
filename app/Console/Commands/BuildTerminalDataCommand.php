@@ -306,13 +306,32 @@ class BuildTerminalDataCommand extends Command
                 $shares = round($niRupiah / (float)$stock->eps);
             }
 
-            $toB = function ($val, $curr = 'IDR') {
+            $getUsdRate = function ($year = null) {
+                $y = (int)$year;
+                if ($y >= 2025) return 16000.0;
+                if ($y === 2024) return 15800.0;
+                if ($y === 2023) return 15400.0;
+                if ($y === 2022) return 15000.0;
+                if ($y === 2021) return 14300.0;
+                return 16000.0;
+            };
+
+            $toB = function ($val, $curr = 'IDR', $year = null) use ($getUsdRate) {
                 if ($val === null) return null;
                 $f = (float)$val;
                 $isUsd = str_contains(strtolower((string)$curr), 'usd') || str_contains(strtolower((string)$curr), 'dollar');
                 if ($isUsd) {
-                    return abs($f) > 100 ? round($f / 1e3, 2) : round($f, 2);
+                    $rate = $getUsdRate($year);
+                    $usdFull = $f;
+                    if (abs($f) < 1e5 && abs($f) > 50) {
+                        $usdFull = $f * 1e6;
+                    } elseif (abs($f) < 1e8 && abs($f) >= 1e5) {
+                        $usdFull = $f * 1e3;
+                    }
+                    $idrFull = $usdFull * $rate;
+                    return round($idrFull / 1e9, 2);
                 }
+
                 // Sanitasi & Normalisasi Nominal IDR ke Satuan Miliar IDR:
                 // 1. Nominal Rupiah Penuh (> 100 Miliar / 1e11): bagi 1e9 -> Miliar IDR
                 // 2. Nominal Ribuan IDR (> 1 Juta / 1e6): bagi 1e3 -> Miliar IDR
@@ -356,29 +375,29 @@ class BuildTerminalDataCommand extends Command
 
                 // Konversi angka IDR/USD Full ke Satuan Miliar (IDR) / Juta (USD)
                 // Filter anomaly revenue negatif akibat penyelisihan laporan restated/spin-off (misal ADRO Q4 2024)
-                $revConverted = $toB($revVal, $curr);
+                $revConverted = $toB($revVal, $curr, $f->year);
                 if ($revConverted !== null && $revConverted < 0) {
                     $revConverted = null;
                 }
                 $rev[] = $revConverted;
-                $gp[] = $toB($gpVal, $curr);
-                $op[] = $toB($opVal, $curr);
-                $ebitda[] = $toB($ebitdaVal, $curr);
-                $ebt[] = $toB($ebtVal, $curr);
-                $ni[] = $toB($niVal, $curr);
-                $po[] = $toB($poVal, $curr);
+                $gp[] = $toB($gpVal, $curr, $f->year);
+                $op[] = $toB($opVal, $curr, $f->year);
+                $ebitda[] = $toB($ebitdaVal, $curr, $f->year);
+                $ebt[] = $toB($ebtVal, $curr, $f->year);
+                $ni[] = $toB($niVal, $curr, $f->year);
+                $po[] = $toB($poVal, $curr, $f->year);
 
-                $as[] = $toB($asVal, $curr);
-                $cash[] = $toB($cashVal, $curr);
-                $inv[] = $toB($invVal, $curr);
-                $lb[] = $toB($lbVal, $curr);
-                $debt[] = $toB($debtVal, $curr);
-                $eq[] = $toB($eqVal, $curr);
+                $as[] = $toB($asVal, $curr, $f->year);
+                $cash[] = $toB($cashVal, $curr, $f->year);
+                $inv[] = $toB($invVal, $curr, $f->year);
+                $lb[] = $toB($lbVal, $curr, $f->year);
+                $debt[] = $toB($debtVal, $curr, $f->year);
+                $eq[] = $toB($eqVal, $curr, $f->year);
 
-                $cfo[] = $toB($f->operating_cash_flow, $curr);
-                $cfi[] = $toB($f->investing_cash_flow, $curr);
-                $cff[] = $toB($f->financing_cash_flow, $curr);
-                $capex[] = $toB($f->capex, $curr);
+                $cfo[] = $toB($f->operating_cash_flow, $curr, $f->year);
+                $cfi[] = $toB($f->investing_cash_flow, $curr, $f->year);
+                $cff[] = $toB($f->financing_cash_flow, $curr, $f->year);
+                $capex[] = $toB($f->capex, $curr, $f->year);
 
                 $fcfCalculated = ($f->free_cash_flow !== null)
                     ? (float)$f->free_cash_flow
@@ -570,27 +589,28 @@ class BuildTerminalDataCommand extends Command
             $annCapex = [];
             $annEps = [];
             $annBvps = [];
-            $annNpm = [];
-
             foreach ($annualItems as $af) {
                 $annCurr = $af->currency ?? 'IDR';
                 $annLabels[] = "12M " . (string)$af->year;
-                $annRev[] = $toB($af->revenue, $annCurr);
-                $annGp[] = $toB($af->gross_profit, $annCurr);
-                $annOp[] = $toB($af->operating_profit, $annCurr);
-                $annEbt[] = $toB($af->profit_before_tax, $annCurr);
-                $annNi[] = $toB($af->net_profit, $annCurr);
-                $annPo[] = $toB($af->net_profit_parent ?? $af->net_profit, $annCurr);
-                $annAs[] = $toB($af->total_assets, $annCurr);
-                $annCash[] = $toB($af->cash_and_equivalents, $annCurr);
-                $annLb[] = $toB($af->total_liabilities, $annCurr);
-                $annEq[] = $toB($af->total_equity, $annCurr);
-                $annCfo[] = $toB($af->operating_cash_flow, $annCurr);
-                $annCfi[] = $toB($af->investing_cash_flow, $annCurr);
-                $annCff[] = $toB($af->financing_cash_flow, $annCurr);
-                $annCapex[] = $toB($af->capex, $annCurr);
-                $annEps[] = $af->eps !== null ? (float)$af->eps : null;
-                $annBvps[] = $af->bvps !== null ? (float)$af->bvps : null;
+                $annRev[] = $toB($af->revenue, $annCurr, $af->year);
+                $annGp[] = $toB($af->gross_profit, $annCurr, $af->year);
+                $annOp[] = $toB($af->operating_profit, $annCurr, $af->year);
+                $annEbt[] = $toB($af->profit_before_tax, $annCurr, $af->year);
+                $annNi[] = $toB($af->net_profit, $annCurr, $af->year);
+                $annPo[] = $toB($af->net_profit_parent ?? $af->net_profit, $annCurr, $af->year);
+                $annAs[] = $toB($af->total_assets, $annCurr, $af->year);
+                $annCash[] = $toB($af->cash_and_equivalents, $annCurr, $af->year);
+                $annLb[] = $toB($af->total_liabilities, $annCurr, $af->year);
+                $annEq[] = $toB($af->total_equity, $annCurr, $af->year);
+                $annCfo[] = $toB($af->operating_cash_flow, $annCurr, $af->year);
+                $annCfi[] = $toB($af->investing_cash_flow, $annCurr, $af->year);
+                $annCff[] = $toB($af->financing_cash_flow, $annCurr, $af->year);
+                $annCapex[] = $toB($af->capex, $annCurr, $af->year);
+                
+                $isUsdAnn = str_contains(strtolower((string)$annCurr), 'usd') || str_contains(strtolower((string)$annCurr), 'dollar');
+                $annRate = $isUsdAnn ? $getUsdRate($af->year) : 1.0;
+                $annEps[] = $af->eps !== null ? round((float)$af->eps * $annRate, 2) : null;
+                $annBvps[] = $af->bvps !== null ? round((float)$af->bvps * $annRate, 2) : null;
 
                 $r = $af->revenue !== null ? (float)$af->revenue : null;
                 $n = $af->net_profit !== null ? (float)$af->net_profit : null;
