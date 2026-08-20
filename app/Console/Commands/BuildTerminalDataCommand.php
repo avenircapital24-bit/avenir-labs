@@ -333,12 +333,16 @@ class BuildTerminalDataCommand extends Command
                 }
 
                 // Sanitasi & Normalisasi Nominal IDR ke Satuan Miliar IDR:
-                // 1. Nominal Rupiah Penuh (> 100 Miliar / 1e11): bagi 1e9 -> Miliar IDR
-                // 2. Nominal Ribuan IDR (> 1 Juta / 1e6): bagi 1e3 -> Miliar IDR
-                // 3. Nominal Miliar IDR (< 1 Juta / 1e6): sudah Miliar IDR
-                if (abs($f) > 1e11) {
+                // 1. Full IDR (abs >= 1e8): bagi 1e9 -> Miliar IDR
+                // 2. Ribuan IDR (abs >= 10,000): perkalian 1e3 (jadi Full IDR) lalu bagi 1e9 -> bagi 1e6
+                // 3. Juta IDR (abs >= 100): bagi 1e3
+                // 4. Miliar IDR (abs < 100): sudah Miliar IDR
+                $abs = abs($f);
+                if ($abs >= 1e8) {
                     return round($f / 1e9, 2);
-                } elseif (abs($f) > 1e6) {
+                } elseif ($abs >= 10000) {
+                    return round($f / 1e6, 2);
+                } elseif ($abs >= 100) {
                     return round($f / 1e3, 2);
                 }
                 return round($f, 2);
