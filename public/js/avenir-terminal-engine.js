@@ -5852,12 +5852,12 @@ function AvChart(canvas, opts) {
   function clampX() {
     const n = S.data ? S.data.close.length : 0;
     let span = S.i1 - S.i0;
-    const maxSpan = Math.max(30, plotW() / 2.5);
-    span = Math.max(15, Math.min(Math.min(n * 1.2, maxSpan), span));
-    if (S.i0 < -n * 0.05) S.i0 = -n * 0.05;
-    if (S.i0 > n - 5) S.i0 = n - 5;
+    const maxSpan = Math.max(10, n);
+    span = Math.max(5, Math.min(maxSpan, span));
+    if (S.i0 < -span * 0.05) S.i0 = -span * 0.05;
+    if (S.i0 > n - 2) S.i0 = n - 2;
     S.i1 = S.i0 + span;
-    if (S.i1 > n + span * 0.15) { S.i1 = n + span * 0.15; S.i0 = S.i1 - span; }
+    if (S.i1 > n + span * 0.05) { S.i1 = n + span * 0.05; S.i0 = S.i1 - span; }
   }
 
   const fmtP = v => v == null ? '—' : (typeof v !== 'number' || !isFinite(v)) ? String(v) : (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('id-ID') : v.toFixed(v < 10 ? 2 : 0));
@@ -6285,8 +6285,7 @@ function AvChart(canvas, opts) {
   /* ---------- API ---------- */
   function fit(bars) {
     const n = S.data ? S.data.close.length : 0;
-    const maxSpan = Math.max(30, plotW() / 2.5);
-    const span = Math.min(n, Math.min(bars || n, maxSpan));
+    const span = bars ? Math.min(n, bars) : n;
     S.i1 = n; S.i0 = n - span; S.yManual = false; clampX(); draw();
   }
   function setData(D, key) {
