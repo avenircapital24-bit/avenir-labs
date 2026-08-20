@@ -362,8 +362,8 @@ class BuildTerminalDataCommand extends Command
                 $gpVal = $f->gross_profit !== null ? (float)$f->gross_profit : null;
                 $opVal = $f->operating_profit !== null ? (float)$f->operating_profit : null;
                 $ebitdaVal = $f->ebitda !== null ? (float)$f->ebitda : null;
-                $ebtVal = $f->profit_before_tax !== null ? (float)$f->profit_before_tax : ($opVal !== null ? $opVal : $niVal);
                 $niVal = $f->net_profit !== null ? (float)$f->net_profit : null;
+                $ebtVal = $f->profit_before_tax !== null ? (float)$f->profit_before_tax : ($opVal !== null ? $opVal : $niVal);
                 $poVal = $f->net_profit_parent !== null ? (float)$f->net_profit_parent : $niVal;
 
                 $asVal = $f->total_assets !== null ? (float)$f->total_assets : null;
