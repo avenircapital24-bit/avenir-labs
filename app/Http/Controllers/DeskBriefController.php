@@ -51,6 +51,37 @@ class DeskBriefController extends Controller
         return Inertia::render('AvenirTerminal/Index');
     }
 
+    public function emitenFinancials(string $symbol)
+    {
+        $symbol = strtoupper(trim($symbol));
+
+        $annual = DB::table('emiten_financials')
+            ->where('kode', $symbol)
+            ->where('period_type', 'Annual')
+            ->orderBy('year', 'desc')
+            ->get();
+
+        $quarterly = DB::table('emiten_financials')
+            ->where('kode', $symbol)
+            ->where('period_type', 'Quarterly')
+            ->orderBy('year', 'desc')
+            ->orderBy('quarter', 'desc')
+            ->get();
+
+        $stock = DB::table('master_stocks')
+            ->where('code', $symbol)
+            ->first();
+
+        return response()->json([
+            'symbol' => $symbol,
+            'name' => $stock->name ?? $symbol,
+            'sector' => $stock->sector ?? 'N/A',
+            'sub_industry' => $stock->sub_industry ?? 'N/A',
+            'annual' => $annual,
+            'quarterly' => $quarterly,
+        ]);
+    }
+
     public function index(Request $request, \App\Services\MarketIntelligence\DeltaEngine $deltaEngine)
     {
         $previewId = $request->query('preview_id');

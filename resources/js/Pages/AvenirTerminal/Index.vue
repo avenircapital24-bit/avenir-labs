@@ -7,6 +7,7 @@ import WatchlistFootnote from '@/Pages/Watchlist/Components/WatchlistFootnote.vu
 // Import Modular Tab Components per-card / per-tab
 import TerminalHeader from './Partials/TerminalHeader.vue';
 import TabFundamental from './Partials/TabFundamental.vue';
+import TabFs from './Partials/TabFs.vue';
 import TabTechnicalRisk from './Partials/TabTechnicalRisk.vue';
 import TabTransaksi from './Partials/TabTransaksi.vue';
 import TabPola from './Partials/TabPola.vue';
@@ -118,6 +119,7 @@ function initTerminalApp() {
         <!-- Modular Tab Components -->
         <div class="page">
           <TabFundamental />
+          <TabFs />
           <TabTechnicalRisk />
           <TabTransaksi />
           <TabPola />

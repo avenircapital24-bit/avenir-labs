@@ -58,6 +58,7 @@
 
   <div class="tabnav view-tabs" id="mainTabs" style="margin-bottom:20px">
     <button class="fk on" data-v="financial">Fundamental <span class="tag">FA</span></button>
+    <button class="fk" data-v="fs">Finansial <span class="tag">FS</span></button>
     <button class="fk" data-v="risk">Technical &amp; Risk <span class="tag">TA</span></button>
     <button class="fk" data-v="trx">Transaksi <span class="tag">TX</span></button>
     <button class="fk" data-v="pola">Pola <span class="tag">PT</span></button>
@@ -68,7 +69,7 @@
   </div>
   
   <div class="nav" style="display:none">
-    <span class="nv on" data-v="financial"></span><span class="nv" data-v="risk"></span><span class="nv" data-v="trx"></span><span class="nv" data-v="pola"></span><span class="nv" data-v="algo"></span><span class="nv" data-v="quant"></span><span class="nv" data-v="flow"></span><span class="nv" data-v="profile"></span>
+    <span class="nv on" data-v="financial"></span><span class="nv" data-v="fs"></span><span class="nv" data-v="risk"></span><span class="nv" data-v="trx"></span><span class="nv" data-v="pola"></span><span class="nv" data-v="algo"></span><span class="nv" data-v="quant"></span><span class="nv" data-v="flow"></span><span class="nv" data-v="profile"></span>
   </div>
 </template>
 

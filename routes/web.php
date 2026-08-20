@@ -41,6 +41,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/desk-brief/what-changed', [\App\Http\Controllers\DeskBriefController::class, 'whatChanged'])->name('desk-brief.what-changed');
     Route::get('/desk-brief/ownership-intelligence', [\App\Http\Controllers\DeskBriefController::class, 'ownership'])->name('desk-brief.ownership');
     Route::get('/desk-brief/terminal', [\App\Http\Controllers\DeskBriefController::class, 'terminal'])->name('desk-brief.terminal');
+    Route::get('/api/emiten/{symbol}/financials', [\App\Http\Controllers\DeskBriefController::class, 'emitenFinancials'])->name('api.emiten.financials');
 
     // Personal User Watchlist (Saham Favorit Pilihan User)
     Route::get('/watchlist', [\App\Http\Controllers\WatchlistController::class, 'myWatchlist'])->name('watchlist.index');

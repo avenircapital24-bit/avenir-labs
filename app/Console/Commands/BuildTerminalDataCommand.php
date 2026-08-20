@@ -225,6 +225,12 @@ class BuildTerminalDataCommand extends Command
             ->get()
             ->groupBy('kode');
 
+        $annualRaw = EmitenFinancial::whereIn('kode', $tickers)
+            ->where('period_type', 'Annual')
+            ->orderBy('year', 'asc')
+            ->get()
+            ->groupBy('kode');
+
         $qrealData = [];
 
         foreach ($masterStocks as $stock) {
@@ -545,9 +551,75 @@ class BuildTerminalDataCommand extends Command
                 return array_slice($arr, -$limit);
             };
 
+            // Process Annual Financials Data
+            $annualItems = $annualRaw->get($code, collect())->sortBy('year')->values();
+            $annLabels = [];
+            $annRev = [];
+            $annGp = [];
+            $annOp = [];
+            $annEbt = [];
+            $annNi = [];
+            $annPo = [];
+            $annAs = [];
+            $annCash = [];
+            $annLb = [];
+            $annEq = [];
+            $annCfo = [];
+            $annCfi = [];
+            $annCff = [];
+            $annCapex = [];
+            $annEps = [];
+            $annBvps = [];
+            $annNpm = [];
+
+            foreach ($annualItems as $af) {
+                $annCurr = $af->currency ?? 'IDR';
+                $annLabels[] = "12M " . (string)$af->year;
+                $annRev[] = $toB($af->revenue, $annCurr);
+                $annGp[] = $toB($af->gross_profit, $annCurr);
+                $annOp[] = $toB($af->operating_profit, $annCurr);
+                $annEbt[] = $toB($af->profit_before_tax, $annCurr);
+                $annNi[] = $toB($af->net_profit, $annCurr);
+                $annPo[] = $toB($af->net_profit_parent ?? $af->net_profit, $annCurr);
+                $annAs[] = $toB($af->total_assets, $annCurr);
+                $annCash[] = $toB($af->cash_and_equivalents, $annCurr);
+                $annLb[] = $toB($af->total_liabilities, $annCurr);
+                $annEq[] = $toB($af->total_equity, $annCurr);
+                $annCfo[] = $toB($af->operating_cash_flow, $annCurr);
+                $annCfi[] = $toB($af->investing_cash_flow, $annCurr);
+                $annCff[] = $toB($af->financing_cash_flow, $annCurr);
+                $annCapex[] = $toB($af->capex, $annCurr);
+                $annEps[] = $af->eps !== null ? (float)$af->eps : null;
+                $annBvps[] = $af->bvps !== null ? (float)$af->bvps : null;
+
+                $r = $af->revenue !== null ? (float)$af->revenue : null;
+                $n = $af->net_profit !== null ? (float)$af->net_profit : null;
+                $annNpm[] = ($r && $r > 0 && $n !== null) ? round(($n / $r) * 100, 2) : null;
+            }
+
             $qrealData[$code] = [
                 'real' => true,
                 'ticker' => $code,
+                'annual' => [
+                    'labels' => $annLabels,
+                    'rev' => $annRev,
+                    'gp' => $annGp,
+                    'op' => $annOp,
+                    'ebt' => $annEbt,
+                    'ni' => $annNi,
+                    'po' => $annPo,
+                    'as' => $annAs,
+                    'cash' => $annCash,
+                    'lb' => $annLb,
+                    'eq' => $annEq,
+                    'cfo' => $annCfo,
+                    'cfi' => $annCfi,
+                    'cff' => $annCff,
+                    'capex' => $annCapex,
+                    'eps' => $annEps,
+                    'bvps' => $annBvps,
+                    'npm' => $annNpm,
+                ],
                 'labels' => array_values($labels),
                 'periods' => array_values($periods),
                 'rev' => array_values($rev),

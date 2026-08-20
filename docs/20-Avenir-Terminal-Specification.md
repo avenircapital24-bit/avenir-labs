@@ -7,15 +7,16 @@
 
 ## 1. Ringkasan & Ruang Lingkup
 
-**Avenir Terminal** adalah terminal analisis per-emiten untuk pasar saham Indonesia (IDX). Mengintegrasikan 8 modul analisis per emiten:
+**Avenir Terminal** adalah terminal analisis per-emiten untuk pasar saham Indonesia (IDX). Mengintegrasikan 9 modul analisis per emiten:
 1. **Fundamental Kuartalan (FA / F1)**
-2. **Risiko Harga & Teknikal (TA / F2)**
-3. **Mikrostruktur Transaksi (TX / F3)**
-4. **Pola Chart & Konfirmasi (PT / F4)**
-5. **Uji Strategi Algo & Out-of-Sample (AL / F5)**
-6. **Model Stokastik & GARCH Quant (QT / F6)**
-7. **Aliran Broker & Foreign Flow (FL / F7)**
-8. **Profil Emiten & Struktur Kepemilikan (PF / F8)**
+2. **Finansial Laporan Keuangan (FS / F9)** (Disebelah kanan Fundamental)
+3. **Risiko Harga & Teknikal (TA / F2)**
+4. **Mikrostruktur Transaksi (TX / F3)**
+5. **Pola Chart & Konfirmasi (PT / F4)**
+6. **Uji Strategi Algo & Out-of-Sample (AL / F5)**
+7. **Model Stokastik & GARCH Quant (QT / F6)**
+8. **Aliran Broker & Foreign Flow (FL / F7)**
+9. **Profil Emiten & Struktur Kepemilikan (PF / F8)**
 
 ### Tujuan Utama:
 - **G1**: Seluruh data dilayani API, bukan ditanam dalam payload (~350 KB HTML/JS footprint).
@@ -89,6 +90,13 @@ Setiap implementasi backend dan frontend WAJIB mematuhi 7 prinsip utama:
 ### 3.9 Profile (F8 / PF)
 - Profil Perusahaan, Struktur Kepemilikan (KSEI > 1% & 100%).
 - Composite 7-Factor Radar Score (Value 24%, Quality 20%, Growth 14%, Safety 14%, Yield 12%, Re-rating 8%, Size 8%).
+
+### 3.10 Finansial (F9 / FS — Mentahan Laporan Keuangan)
+- Terletak di sebelah kanan tab **Fundamental (FA)**.
+- Mentahan ekspor Laporan Keuangan (Income Statement / Laba Rugi, Balance Sheet / Neraca, Cash Flow / Arus Kas).
+- Filter Periode: `Annual` (5 tahun) vs `Quarterly` (8 kuartal).
+- Mode Format: Currency Nominal (`$`), Persentase YoY/Margin (`%`).
+- Mode Visual: Tampilan Tabel Matriks (`📋`) & Tampilan Grafik Trend (`📊`).
 
 ---
 

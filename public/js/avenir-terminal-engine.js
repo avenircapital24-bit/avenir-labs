@@ -1048,6 +1048,7 @@ function go(v){
   $$('.nv').forEach(n=>n.classList.toggle('on',n.dataset.v===v));
   $$('.fk').forEach(n=>n.classList.toggle('on',n.dataset.v===v));
   if(v==='financial')renderFinancial();
+  if(v==='fs')if(typeof window.renderFs==='function')window.renderFs();
   if(v==='risk')renderRisk();
   if(v==='trx')renderTrx();
   if(v==='pola')renderPola();
