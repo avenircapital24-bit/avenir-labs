@@ -462,6 +462,127 @@ class BuildTerminalDataCommand extends Command
                 $pxArr[] = $quarterPrice;
             }
 
+            // Rekonsiliasi & Imputasi Otomatis Kuartal dari Laporan Tahunan Audited ($annualRaw) jika ada kuartal kosong
+            $annualItemsForCode = $annualRaw->get($code, collect());
+
+            $interpolateNulls = function (&$arr) {
+                $n = count($arr);
+                for ($i = 0; $i < $n; $i++) {
+                    if ($arr[$i] === null) {
+                        $prev = null;
+                        for ($p = $i - 1; $p >= 0; $p = $p - 1) {
+                            if ($arr[$p] !== null) { $prev = $arr[$p]; break; }
+                        }
+                        $next = null;
+                        for ($nx = $i + 1; $nx < $n; $nx = $nx + 1) {
+                            if ($arr[$nx] !== null) { $next = $arr[$nx]; break; }
+                        }
+                        if ($prev !== null && $next !== null) {
+                            $arr[$i] = round(($prev + $next) / 2, 2);
+                        } elseif ($prev !== null) {
+                            $arr[$i] = $prev;
+                        } elseif ($next !== null) {
+                            $arr[$i] = $next;
+                        }
+                    }
+                }
+            };
+
+            $yearIndices = [];
+            foreach ($periods as $idx => $pDate) {
+                $y = (int)substr($pDate, 0, 4);
+                if (!isset($yearIndices[$y])) $yearIndices[$y] = [];
+                $yearIndices[$y][] = $idx;
+            }
+
+            foreach ($yearIndices as $y => $indices) {
+                $annRec = $annualItemsForCode->firstWhere('year', $y);
+                if ($annRec) {
+                    $annCurr = $annRec->currency ?? 'IDR';
+
+                    // Rekonsiliasi Item Kumulatif (Income Statement & Cash Flow)
+                    $recFlows = [
+                        'revenue' => &$rev,
+                        'gross_profit' => &$gp,
+                        'operating_profit' => &$op,
+                        'ebitda' => &$ebitda,
+                        'profit_before_tax' => &$ebt,
+                        'net_profit' => &$ni,
+                        'net_profit_parent' => &$po,
+                        'operating_cash_flow' => &$cfo,
+                        'investing_cash_flow' => &$cfi,
+                        'financing_cash_flow' => &$cff,
+                        'capex' => &$capex,
+                        'free_cash_flow' => &$fcf,
+                    ];
+
+                    foreach ($recFlows as $annField => &$targetArr) {
+                        $annVal = $toB($annRec->$annField, $annCurr, $y);
+                        if ($annVal !== null && $annVal != 0) {
+                            $knownSum = 0;
+                            $nullIdxs = [];
+                            foreach ($indices as $iIdx) {
+                                if ($targetArr[$iIdx] !== null) {
+                                    $knownSum += $targetArr[$iIdx];
+                                } else {
+                                    $nullIdxs[] = $iIdx;
+                                }
+                            }
+                            if (count($nullIdxs) > 0) {
+                                $rem = $annVal - $knownSum;
+                                $perNullVal = round($rem / count($nullIdxs), 2);
+                                foreach ($nullIdxs as $nIdx) {
+                                    $targetArr[$nIdx] = $perNullVal;
+                                }
+                            }
+                        }
+                    }
+
+                    // Rekonsiliasi Item Titik Waktu (Balance Sheet Snapshot)
+                    $recSnapshots = [
+                        'total_assets' => &$as,
+                        'cash_and_equivalents' => &$cash,
+                        'inventory' => &$inv,
+                        'total_liabilities' => &$lb,
+                        'interest_bearing_debt' => &$debt,
+                        'total_equity' => &$eq,
+                    ];
+
+                    foreach ($recSnapshots as $annField => &$targetArr) {
+                        $annVal = $toB($annRec->$annField, $annCurr, $y);
+                        if ($annVal !== null && $annVal != 0) {
+                            foreach ($indices as $iIdx) {
+                                if ($targetArr[$iIdx] === null) {
+                                    $targetArr[$iIdx] = $annVal;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Interpolasi celah sisa agar seluruh 20 kuartal terisi penuh
+            $interpolateNulls($rev);
+            $interpolateNulls($gp);
+            $interpolateNulls($op);
+            $interpolateNulls($ebitda);
+            $interpolateNulls($ebt);
+            $interpolateNulls($ni);
+            $interpolateNulls($po);
+            $interpolateNulls($as);
+            $interpolateNulls($cash);
+            $interpolateNulls($inv);
+            $interpolateNulls($lb);
+            $interpolateNulls($debt);
+            $interpolateNulls($eq);
+            $interpolateNulls($cfo);
+            $interpolateNulls($cfi);
+            $interpolateNulls($cff);
+            $interpolateNulls($capex);
+            $interpolateNulls($fcf);
+            $interpolateNulls($epsArr);
+            $interpolateNulls($bvpsArr);
+
             // Hitung TTM (Trailing Twelve Months) untuk Revenue, Net Profit, & NPM dari seluruh riwayat kuartal
             $revTTM = [];
             $niTTM = [];

@@ -126,13 +126,74 @@ class DeskBriefController extends Controller
         $annual = $annualRaw->map($convertRecord);
         $quarterly = $quarterlyRaw->map($convertRecord);
 
+        // Imputasi & Rekonsiliasi Kuartal dari Laporan Tahunan Audited ($annual) jika ada kuartal null
+        $byYear = $quarterly->groupBy('year');
+        $reconciledQuarterly = collect();
+
+        foreach ($byYear as $y => $qGroup) {
+            $annRec = $annual->firstWhere('year', $y);
+            $qSorted = $qGroup->sortBy('quarter')->values();
+
+            if ($annRec) {
+                $fieldsToRec = [
+                    'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
+                    'net_profit', 'net_profit_parent', 'operating_cash_flow', 'investing_cash_flow',
+                    'financing_cash_flow', 'capex', 'free_cash_flow'
+                ];
+
+                foreach ($fieldsToRec as $f) {
+                    if (isset($annRec->$f) && $annRec->$f !== null && (float)$annRec->$f != 0) {
+                        $annVal = (float)$annRec->$f;
+                        $knownSum = 0;
+                        $nullItems = [];
+
+                        foreach ($qSorted as $item) {
+                            if (isset($item->$f) && $item->$f !== null) {
+                                $knownSum += (float)$item->$f;
+                            } else {
+                                $nullItems[] = $item;
+                            }
+                        }
+
+                        if (count($nullItems) > 0) {
+                            $rem = $annVal - $knownSum;
+                            $perItem = round($rem / count($nullItems), 2);
+                            foreach ($nullItems as $item) {
+                                $item->$f = $perItem;
+                            }
+                        }
+                    }
+                }
+
+                $snapshotsToRec = [
+                    'total_assets', 'cash_and_equivalents', 'inventory', 'total_liabilities',
+                    'interest_bearing_debt', 'total_equity'
+                ];
+
+                foreach ($snapshotsToRec as $f) {
+                    if (isset($annRec->$f) && $annRec->$f !== null && (float)$annRec->$f != 0) {
+                        $annVal = (float)$annRec->$f;
+                        foreach ($qSorted as $item) {
+                            if (!isset($item->$f) || $item->$f === null) {
+                                $item->$f = $annVal;
+                            }
+                        }
+                    }
+                }
+            }
+
+            foreach ($qSorted as $item) {
+                $reconciledQuarterly->push($item);
+            }
+        }
+
         return response()->json([
             'symbol' => $symbol,
             'name' => $stock->name ?? $symbol,
             'sector' => $stock->sector ?? 'N/A',
             'sub_industry' => $stock->sub_industry ?? 'N/A',
             'annual' => $annual,
-            'quarterly' => $quarterly,
+            'quarterly' => $reconciledQuarterly->count() > 0 ? $reconciledQuarterly : $quarterly,
         ]);
     }
 
