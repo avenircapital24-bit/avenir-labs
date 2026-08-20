@@ -7252,20 +7252,29 @@ function drawValuation(code) {
   if ($('vlGrowth')) {
     const D = (typeof RISKDATA !== 'undefined' && RISKDATA) ? RISKDATA[code] : null;
     const pts = [];
-    if (D && D.dates && Array.isArray(F.periods) && Array.isArray(F.eps)) {
+    if (Array.isArray(F.periods) && Array.isArray(F.eps)) {
       F.periods.forEach((p, i) => {
-        if (F.eps[i] == null || F.eps[i] <= 0) return;
-        const t = Date.parse(p) + PUB_LAG_DAYS * 864e5;
-        let px = null;
-        for (let k = 0; k < (D.dates||[]).length; k++) { if (Date.parse(D.dates[k]) >= t) { px = D.close[k]; break; } }
-        if (px == null && D.close && D.close.length) px = D.close[D.close.length - 1];
-        pts.push({ lbl: F.labels ? F.labels[i] : p, eps: F.eps[i], px });
+        if (F.eps[i] == null) return;
+        let px = (F.px && F.px[i] > 0) ? F.px[i] : null;
+        if (px == null && D && D.dates) {
+          const t = Date.parse(p) + PUB_LAG_DAYS * 864e5;
+          for (let k = 0; k < (D.dates||[]).length; k++) {
+            if (Date.parse(D.dates[k]) >= t) { px = D.close[k]; break; }
+          }
+          if (px == null && D.close && D.close.length) px = D.close[D.close.length - 1];
+        }
+        if (px != null) {
+          pts.push({ lbl: F.labels ? F.labels[i] : p, eps: F.eps[i], px });
+        }
       });
     }
     if (pts.length < 3) { $('vlGrowth').innerHTML = '<div class="empty">Butuh minimal 3 periode laba untuk membandingkan.</div>'; }
     else {
-      const e0 = pts[0].eps, p0 = pts[0].px;
-      const eMul = pts[pts.length - 1].eps / e0, pMul = pts[pts.length - 1].px / p0;
+      const baseObj = pts.find(x => x.eps != null && x.eps > 0 && x.px > 0) || pts[0];
+      const e0 = (baseObj && baseObj.eps > 0) ? baseObj.eps : 1;
+      const p0 = (baseObj && baseObj.px > 0) ? baseObj.px : 1;
+      const lastPt = pts[pts.length - 1];
+      const eMul = lastPt.eps / e0, pMul = lastPt.px / p0;
       const yrs = (Date.parse(F.periods[F.periods.length - 1]) - Date.parse(F.periods[0])) / (365.25 * 864e5);
       $('vlGrowth').innerHTML =
         `<div class="vl-kpi"><span class="k">Laba per saham (${yrs.toFixed(1)} thn)</span><span class="v" style="color:${eMul >= 1 ? C.grn : C.red}">${eMul >= 1 ? '+' : ''}${nf(eMul)}×</span></div>` +
