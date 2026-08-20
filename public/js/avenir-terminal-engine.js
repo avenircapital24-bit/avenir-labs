@@ -7175,20 +7175,50 @@ function drawValuation(code) {
     (M === 'ps' && valid.length < arr.length * 0.5 ? ' · P/S terputus karena pendapatan TTM butuh 4 kuartal berurutan' : '');
 
   /* ---------- distribusi industri ---------- */
-  const mem = (FINDATA.members && FINDATA.members[F.sub] ? FINDATA.members[F.sub] : []).slice();
+  const allIss = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss)
+    ? window.__TERMINAL_DB.iss
+    : ((typeof byCode !== 'undefined' && byCode.values) ? Array.from(byCode.values()) : []);
+  const curIss = allIss.find(x => x.c === code);
+  const targetSector = F.sec || (curIss ? curIss.s : null);
+  const targetSubInd = F.sub || (curIss ? curIss.si : null);
+  const targetSubCode = F.ss || (curIss ? curIss.ss : null);
+
+  const mem = allIss.filter(x => {
+    if (targetSubCode && x.ss) return x.ss === targetSubCode;
+    if (targetSubInd && x.si) return x.si === targetSubInd;
+    if (targetSector && x.s) return x.s === targetSector;
+    return false;
+  }).map(x => {
+    const px = x.px || 0;
+    const peVal = x.per != null ? x.per : (x.eps > 0 && px ? px / x.eps : null);
+    const pbvVal = x.pbv != null ? x.pbv : (x.bv > 0 && px ? px / x.bv : null);
+    const psVal = x.ps != null ? x.ps : (x.sl > 0 && x.mc ? (x.mc / x.sl) : null);
+    const mcVal = x.mc != null ? x.mc : (px > 0 && x.bv > 0 && x.eq > 0 ? Math.round((px / x.bv) * x.eq) : 1000);
+    return {
+      c: x.c,
+      n: x.n,
+      pe: peVal != null ? Math.round(peVal * 100) / 100 : null,
+      pbv: pbvVal != null ? Math.round(pbvVal * 100) / 100 : null,
+      ps: psVal != null ? Math.round(psVal * 100) / 100 : null,
+      mc: mcVal
+    };
+  });
+
   const key = { pe: 'pe', pb: 'pbv', ps: 'ps' }[VAL.indMetric];
   const me = mem.find(x => x.c === code);
+  const validPeers = mem.filter(x => x[key] != null && x[key] > 0).sort((a, b) => a[key] - b[key]);
   const rank = (() => {
-    const v = mem.filter(x => x[key] != null && x[key] > 0).sort((a, b) => a[key] - b[key]);
-    const i = v.findIndex(x => x.c === code);
-    return i < 0 ? null : { r: i + 1, n: v.length };
+    const i = validPeers.findIndex(x => x.c === code);
+    return i < 0 ? null : { r: i + 1, n: validPeers.length };
   })();
+  const md = validPeers.length ? validPeers[Math.floor(validPeers.length / 2)][key] : null;
+
   if ($('vlRank')) {
     const mn = { pe: 'P/E', pbv: 'P/BV', ps: 'P/S' }[key];
-    const mv = me ? me[key] : null, md = FINDATA.peer && FINDATA.peer[F.sub] ? FINDATA.peer[F.sub][key] : null;
+    const mv = me ? me[key] : null;
     $('vlRank').innerHTML =
       `<div class="vl-kpi"><span class="k">Peringkat termurah</span><span class="v">${rank ? rank.r : '—'}<em>/${rank ? rank.n : '—'}</em></span>` +
-      `<span class="s">${mn} di ${F.sub || '—'}</span></div>` +
+      `<span class="s">${mn} di ${targetSubInd || targetSector || '—'}</span></div>` +
       `<div class="vl-bars"><div class="vb"><span>${code}</span><i style="width:${mv && md ? Math.min(100, mv / Math.max(mv, md) * 100) : 0}%;background:${C.blu}"></i><b>${nf(mv)}</b></div>` +
       `<div class="vb"><span>Industri</span><i style="width:${mv && md ? Math.min(100, md / Math.max(mv, md) * 100) : 0}%;background:${C.cyn}"></i><b>${nf(md)}</b></div></div>`;
   }
@@ -7216,7 +7246,7 @@ function drawValuation(code) {
     }));
   }
   if ($('vlScatterNote')) $('vlScatterNote').textContent =
-    `${mem.length} emiten sub-industri ${F.sub || '—'} pada laporan tahunan ${FINDATA.ann} · kapitalisasi diturunkan dari P/BV × ekuitas`;
+    `${mem.length} emiten sub-industri ${targetSubInd || targetSector || '—'} · kapitalisasi pasar dari harga × jumlah saham`;
 
   /* ---------- laba vs harga ---------- */
   if ($('vlGrowth')) {

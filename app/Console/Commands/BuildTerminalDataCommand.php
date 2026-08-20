@@ -850,8 +850,8 @@ class BuildTerminalDataCommand extends Command
             $eps = $s->eps !== null ? (float)$s->eps : ($q['eps'][count($q['eps'] ?? []) - 1] ?? null);
             $bv = $s->book_value !== null ? (float)$s->book_value : ($q['bvps'][count($q['bvps'] ?? []) - 1] ?? null);
             $roe = $s->roe !== null ? (float)$s->roe : ($q['roe'][count($q['roe'] ?? []) - 1] ?? null);
-            $per = $q['per'][count($q['per'] ?? []) - 1] ?? null;
-            $pbv = $q['pbv'][count($q['pbv'] ?? []) - 1] ?? null;
+            $per = $q['per'][count($q['per'] ?? []) - 1] ?? ($eps > 0 && $px > 0 ? round($px / $eps, 2) : null);
+            $pbv = $q['pbv'][count($q['pbv'] ?? []) - 1] ?? ($bv > 0 && $px > 0 ? round($px / $bv, 2) : null);
             $der = $q['der'][count($q['der'] ?? []) - 1] ?? null;
             $roa = $q['roa'][count($q['roa'] ?? []) - 1] ?? null;
             $npm = $q['npm_ttm'][count($q['npm_ttm'] ?? []) - 1] ?? ($s->npm !== null ? (float)$s->npm : null);
@@ -861,9 +861,13 @@ class BuildTerminalDataCommand extends Command
             $sl = $q['rev_ttm'][count($q['rev_ttm'] ?? []) - 1] ?? ($s->revenue !== null ? (float)$s->revenue : null);
             $pf = $q['ni_ttm'][count($q['ni_ttm'] ?? []) - 1] ?? ($s->net_profit !== null ? (float)$s->net_profit : null);
 
+            $ps = $q['ps'][count($q['ps'] ?? []) - 1] ?? ($sl > 0 && $pf > 0 && $eps > 0 && $px > 0 ? round(($px * (($pf * 1e9) / $eps)) / ($sl * 1e9), 2) : null);
+
             $mc = null;
             if ($px > 0 && $bv > 0 && $eq > 0) {
                 $mc = round(($px / $bv) * $eq);
+            } elseif ($px > 0 && $eps > 0 && $pf > 0) {
+                $mc = round(($px * (($pf * 1e9) / $eps)) / 1e9);
             }
 
             $rgw = null;
@@ -904,6 +908,7 @@ class BuildTerminalDataCommand extends Command
                 'roa' => $roa,
                 'per' => $per,
                 'pbv' => $pbv,
+                'ps' => $ps,
                 'der' => $der,
                 'npm' => $npm,
                 'as' => $as,
