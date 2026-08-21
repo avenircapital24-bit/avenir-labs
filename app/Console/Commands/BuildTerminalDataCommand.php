@@ -30,7 +30,7 @@ class BuildTerminalDataCommand extends Command
      */
     public function handle()
     {
-        ini_set('memory_limit', '2048M');
+        ini_set('memory_limit', '-1');
         $this->info('Memulai generasi dataset Avenir Terminal dari Database...');
 
         $dataPath = public_path('js/avenir-terminal-data.js');
@@ -243,7 +243,8 @@ class BuildTerminalDataCommand extends Command
             $smiVal = 100.0;
             $prevSmi = 100.0;
 
-            foreach ($prices as $pIdx => $p) {
+            $recentPrices = array_slice($prices, -90);
+            foreach ($recentPrices as $pIdx => $p) {
                 $dStr = substr((string)$p->date, 0, 10);
                 $cVal = (float)$p->close;
                 if ($cVal <= 0) continue;
