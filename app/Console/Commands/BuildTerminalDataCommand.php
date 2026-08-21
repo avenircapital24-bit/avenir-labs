@@ -30,6 +30,7 @@ class BuildTerminalDataCommand extends Command
      */
     public function handle()
     {
+        ini_set('memory_limit', '2048M');
         $this->info('Memulai generasi dataset Avenir Terminal dari Database...');
 
         $dataPath = public_path('js/avenir-terminal-data.js');
