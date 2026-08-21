@@ -57,6 +57,13 @@
     <div id="vlWarn"></div>
     <div id="vlBody">
       <div class="card">
+        <div class="chd"><div class="t">Nilai Intrinsik</div><div class="h">perkiraan nilai wajar &middot; ubah asumsinya sendiri</div></div>
+        <span class="ch-grp ft-tabs" id="ivTabs"><button data-m="dcf" class="on">Arus Kas Diskonto</button><button data-m="rel">Pembanding Industri</button><button data-m="ddm">Diskonto Dividen</button></span>
+        <div id="ivBody"></div>
+        <div class="srcline" id="ivNote"></div>
+      </div>
+
+      <div class="card">
         <div class="chd"><div class="t">Valuasi</div><div class="h">posisi terhadap riwayatnya sendiri &amp; industri</div></div>
         <span class="ch-grp ft-tabs" id="vlTabs"><button data-m="pe" class="on">P/E</button><button data-m="pb">P/BV</button><button data-m="ps">P/S</button></span>
         <div class="vl-kpis" id="vlHead"></div>
