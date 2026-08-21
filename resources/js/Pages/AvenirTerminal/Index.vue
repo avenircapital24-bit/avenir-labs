@@ -37,7 +37,7 @@ onMounted(() => {
     if (!document.getElementById('avenir-terminal-css')) {
         const cssLink = document.createElement('link');
         cssLink.rel = 'stylesheet';
-        cssLink.href = '/css/avenir-terminal.css?v=20260814_3';
+        cssLink.href = '/css/avenir-terminal.css?v=' + Date.now();
         cssLink.id = 'avenir-terminal-css';
         document.head.appendChild(cssLink);
     }
