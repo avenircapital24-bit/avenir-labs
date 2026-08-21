@@ -55,7 +55,7 @@ onUnmounted(() => {
         <div class="logo-wrapper">
           <div class="pulse-ring"></div>
           <div class="brand-logo">
-            <span class="logo-mark">▲</span>
+            <img src="/favicon.png" alt="Avenir Logo" class="logo-img" />
             <span class="logo-text">AVENIR</span>
           </div>
         </div>
@@ -170,11 +170,10 @@ onUnmounted(() => {
   box-shadow: 0 8px 20px rgba(70, 196, 110, 0.15);
 }
 
-.logo-mark {
-  color: #46C46E;
-  font-size: 20px;
-  line-height: 1;
-  font-weight: 800;
+.logo-img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
 }
 
 .logo-text {
@@ -182,7 +181,7 @@ onUnmounted(() => {
   font-weight: 800;
   letter-spacing: 0.15em;
   color: #e8eaed;
-  margin-top: 2px;
+  margin-top: 3px;
 }
 
 .loader-title {
