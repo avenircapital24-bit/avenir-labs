@@ -91,9 +91,10 @@ class DeskBriefController extends Controller
             $fields = [
                 'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
                 'net_profit', 'net_profit_parent', 'total_assets', 'cash_and_equivalents',
-                'inventory', 'total_liabilities', 'interest_bearing_debt', 'total_equity',
-                'operating_cash_flow', 'investing_cash_flow', 'financing_cash_flow',
-                'capex', 'free_cash_flow'
+                'receivables', 'inventory', 'current_assets', 'non_current_assets',
+                'total_liabilities', 'short_term_liabilities', 'long_term_liabilities',
+                'interest_bearing_debt', 'total_equity', 'operating_cash_flow',
+                'investing_cash_flow', 'financing_cash_flow', 'capex', 'free_cash_flow'
             ];
 
             $copy = clone $r;
@@ -166,8 +167,10 @@ class DeskBriefController extends Controller
                 }
 
                 $snapshotsToRec = [
-                    'total_assets', 'cash_and_equivalents', 'inventory', 'total_liabilities',
-                    'interest_bearing_debt', 'total_equity'
+                    'total_assets', 'cash_and_equivalents', 'receivables', 'inventory',
+                    'current_assets', 'non_current_assets', 'total_liabilities',
+                    'short_term_liabilities', 'long_term_liabilities', 'interest_bearing_debt',
+                    'total_equity'
                 ];
 
                 foreach ($snapshotsToRec as $f) {

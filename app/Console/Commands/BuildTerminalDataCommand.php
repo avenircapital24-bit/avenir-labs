@@ -262,8 +262,13 @@ class BuildTerminalDataCommand extends Command
             $po = [];
             $as = [];
             $cash = [];
+            $rec = [];
             $inv = [];
+            $currAssets = [];
+            $nonCurrAssets = [];
             $lb = [];
+            $shortTermLiab = [];
+            $longTermLiab = [];
             $debt = [];
             $eq = [];
             $cfo = [];
@@ -397,8 +402,13 @@ class BuildTerminalDataCommand extends Command
 
                 $as[] = $toB($asVal, $curr, $f->year);
                 $cash[] = $toB($cashVal, $curr, $f->year);
+                $rec[] = $toB($f->receivables, $curr, $f->year);
                 $inv[] = $toB($invVal, $curr, $f->year);
+                $currAssets[] = $toB($f->current_assets, $curr, $f->year);
+                $nonCurrAssets[] = $toB($f->non_current_assets, $curr, $f->year);
                 $lb[] = $toB($lbVal, $curr, $f->year);
+                $shortTermLiab[] = $toB($f->short_term_liabilities, $curr, $f->year);
+                $longTermLiab[] = $toB($f->long_term_liabilities, $curr, $f->year);
                 $debt[] = $toB($debtVal, $curr, $f->year);
                 $eq[] = $toB($eqVal, $curr, $f->year);
 
@@ -827,8 +837,13 @@ class BuildTerminalDataCommand extends Command
                 'ni_ttm_yoy' => array_values($niTtmYoY),
                 'as' => array_values($as),
                 'cash' => array_values($cash),
+                'rec' => array_values($rec),
                 'inv' => array_values($inv),
+                'curr_assets' => array_values($currAssets),
+                'non_curr_assets' => array_values($nonCurrAssets),
                 'lb' => array_values($lb),
+                'short_term_liab' => array_values($shortTermLiab),
+                'long_term_liab' => array_values($longTermLiab),
                 'debt' => array_values($debt),
                 'eq' => array_values($eq),
                 'cfo' => array_values($cfo),
