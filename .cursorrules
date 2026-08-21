@@ -89,6 +89,7 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
    - **Ukuran Assets**: Footprint HTML/JS < 500 KB, data dilayani via internal API endpoints.
    - **Parser CSV**: Mendukung eksplisit format Indonesia (`DD/MM/YYYY`, desimal koma) dan Inggris (`MM/DD/YYYY`, desimal titik). DILARANG MENEBAK format agar harga dan tanggal tidak terdistorsi.
    - **Konversi Wajib USD ke IDR (Rupiah)**: Seluruh data laporan keuangan yang ber-denominasi USD (seperti emiten AADI, ADRO, dsb.) WAJIB dikonversi ke Rupiah (IDR) menggunakan kurs USD/IDR (~16.000 IDR/USD atau kurs periode terkait) pada pipeline backend/parser/command agar seluruh grafik dan tabel di Avenir Terminal konsisten dalam satuan Miliar IDR (Rp).
+   - **Modul Nilai Intrinsik (Tab Fundamental `FA`)**: Kartu Nilai Intrinsik WAJIB dimuat langsung dari data riil laporan keuangan (`emiten_financials` & `QREAL`), DILARANG KERAS menggunakan data dummy/hardcoded. Perhitungan DCF (Arus Kas Diskonto), Pembanding Industri (Relative Valuation), dan Diskonto Dividen (DDM) harus secara dinamis mengambil basis FCF, CFO, CFI, Utang Bersih, EPS, BVPS, dan DPS dari database riil yang dibangun via `php artisan terminal:build-data`.
 
 7. **Penggunaan SweetAlert2 (`Swal.fire`) untuk Notifikasi & Dialog Konfirmasi**:
    - Selalu gunakan SweetAlert2 (`Swal.fire`) untuk semua dialog konfirmasi (seperti konfirmasi hapus data) dan alert pesan sukses/error di seluruh komponen Admin Panel maupun Frontend. DILARANG MENGGUNAKAN `window.confirm()` atau `window.alert()` bawaan browser.

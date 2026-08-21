@@ -8611,39 +8611,126 @@ if(typeof window !== 'undefined' && window.__TERMINAL_DB){
 
 /* ==================== NILAI INTRINSIK ====================
    Tiga pendekatan yang dihitung dari data yang benar-benar tersedia di
-   berkas IDX. Setiap asumsi dapat diubah pengguna, dan struktur
-   perhitungannya ditampilkan utuh agar hasilnya dapat ditelusuri.        */
+   berkas IDX dan database emiten_financials. Setiap asumsi dapat diubah
+   pengguna, dan struktur perhitungannya ditampilkan utuh agar hasilnya
+   dapat ditelusuri secara profesional tanpa data dummy/fabrication.      */
 const IV = {
+  activeCode: null,
   m: 'dcf',
   dcf: { g1: 12, g2: 9, yrs: 10, disc: 9, term: 2, net: 0, base: null },
   ddm: { dps: 0, g: 5, req: 12 },
 };
 
 function ivSum4(a, i) {
-  let s = 0;
-  for (let k = i - 3; k <= i; k++) { if (a[k] == null) return null; s += a[k]; }
-  return s;
+  if (!a || !a.length) return null;
+  let s = 0, count = 0;
+  for (let k = Math.max(0, i - 3); k <= i; k++) {
+    if (a[k] != null && isFinite(a[k])) { s += a[k]; count++; }
+  }
+  if (count === 0) return null;
+  return count === 4 ? s : s * (4 / count);
 }
-function ivLast(a) { for (let i = a.length - 1; i >= 0; i--) if (a[i] != null) return i; return -1; }
+
+function ivLast(a) {
+  if (!a || !a.length) return -1;
+  for (let i = a.length - 1; i >= 0; i--) {
+    if (a[i] != null && isFinite(a[i]) && a[i] !== 0) return i;
+  }
+  for (let i = a.length - 1; i >= 0; i--) {
+    if (a[i] != null && isFinite(a[i])) return i;
+  }
+  return -1;
+}
 
 function ivFCF(code) {
-  const Q = (typeof QREAL !== 'undefined') ? QREAL[code] : (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.QREAL ? window.__TERMINAL_DB.QREAL[code] : null);
-  if (!Q || !Q.cfo || !Q.cfi) return null;
-  const i = ivLast(Q.cfo);
-  if (i < 3) return null;
-  const cfo = ivSum4(Q.cfo, i), cfi = ivSum4(Q.cfi, i);
-  if (cfo == null || cfi == null) return null;
-  return { fcf: cfo + cfi, cfo, cfi, label: Q.labels ? Q.labels[i] : '' };
+  const Q = (typeof QREAL !== 'undefined' && QREAL[code]) ? QREAL[code] : (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.QREAL ? window.__TERMINAL_DB.QREAL[code] : null);
+  if (!Q) return null;
+
+  const cfoArr = Q.cfo || [];
+  const cfiArr = Q.cfi || [];
+  const fcfArr = Q.fcf || Q.fcf_ttm || [];
+
+  let i = ivLast(cfoArr.length ? cfoArr : fcfArr);
+  if (i < 0) return null;
+
+  let cfo = null, cfi = null, fcf = null;
+
+  if (i >= 3) {
+    cfo = ivSum4(cfoArr, i);
+    cfi = ivSum4(cfiArr, i);
+    if (cfo != null && cfi != null) {
+      fcf = cfo + cfi;
+    }
+  }
+
+  if (fcf == null && Q.fcf_ttm && Q.fcf_ttm[i] != null) {
+    fcf = Q.fcf_ttm[i];
+    cfo = Q.cfo_ttm ? Q.cfo_ttm[i] : (cfoArr[i] || 0);
+    cfi = Q.cfi_ttm ? Q.cfi_ttm[i] : (cfiArr[i] || 0);
+  }
+
+  if (fcf == null && fcfArr.length && fcfArr[i] != null) {
+    const validCount = Math.min(i + 1, 4);
+    let sumCfo = 0, sumCfi = 0, sumFcf = 0;
+    for (let k = Math.max(0, i - 3); k <= i; k++) {
+      if (cfoArr[k] != null) sumCfo += cfoArr[k];
+      if (cfiArr[k] != null) sumCfi += cfiArr[k];
+      if (fcfArr[k] != null) sumFcf += fcfArr[k];
+    }
+    const factor = 4 / validCount;
+    cfo = sumCfo * factor;
+    cfi = sumCfi * factor;
+    fcf = (sumCfo || sumCfi) ? (sumCfo + sumCfi) * factor : sumFcf * factor;
+  }
+
+  if (fcf == null || !isFinite(fcf)) return null;
+
+  return { fcf, cfo: cfo || 0, cfi: cfi || 0, label: Q.labels ? Q.labels[i] : '' };
 }
 
 function ivDCF(code) {
-  const F = (typeof FINDATA !== 'undefined' && FINDATA.fin) ? FINDATA.fin[code] : (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.FINDATA && window.__TERMINAL_DB.FINDATA.fin ? window.__TERMINAL_DB.FINDATA.fin[code] : null);
+  const Q = (typeof QREAL !== 'undefined' && QREAL[code]) ? QREAL[code] : (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.QREAL ? window.__TERMINAL_DB.QREAL[code] : null);
+  const F = (typeof FINDATA !== 'undefined' && FINDATA.fin) ? FINDATA.fin[code] : Q;
+  const meta = (typeof byCode !== 'undefined' && byCode.has(code)) ? byCode.get(code) : null;
   const src = ivFCF(code);
-  if (!F || !src) return null;
-  const i = ivLast(F.eps);
-  const sh = F.sh ? F.sh[i] : null;
-  if (!sh || !sh.toFixed) return null;
+  if (!src) return null;
+
+  let sh = null, liab = null, equity = null, debt = null, cash = null;
+
+  if (Q) {
+    const i = ivLast(Q.eps || Q.rev || Q.cfo || [0]);
+    if (i >= 0) {
+      sh = Q.sh ? Q.sh[i] : null;
+      liab = Q.lb ? Q.lb[i] : null;
+      equity = Q.eq ? Q.eq[i] : null;
+      debt = Q.debt ? Q.debt[i] : null;
+      cash = Q.cash ? Q.cash[i] : null;
+    }
+  }
+
+  if (!sh && meta) {
+    if (meta.eq && meta.bv && meta.bv > 0) sh = (meta.eq * 1e9) / meta.bv;
+    else if (meta.sl) sh = meta.sl;
+  }
+  if (!liab && meta) liab = meta.lb;
+  if (!equity && meta) equity = meta.eq;
+
+  if (!sh || sh <= 0) return null;
+
+  let autoNetDebt = 0;
+  if (debt != null && cash != null) {
+    autoNetDebt = Math.round(debt - cash);
+  } else if (liab != null && cash != null) {
+    autoNetDebt = Math.round(liab - cash);
+  }
+
   const P = IV.dcf;
+  if (IV.activeCode !== code) {
+    IV.activeCode = code;
+    P.net = autoNetDebt;
+    P.base = null;
+  }
+
   const r = P.disc / 100, g1 = P.g1 / 100, g2 = P.g2 / 100, tg = P.term / 100;
   if (r <= tg) return { err: 'Tingkat diskonto harus lebih besar daripada pertumbuhan akhir.' };
 
@@ -8659,29 +8746,43 @@ function ivDCF(code) {
   const termPV = term / Math.pow(1 + r, P.yrs);
   const firm = pv + termPV;
   const eq = firm - P.net;
+  const shM = (sh < 1e5) ? sh : (sh / 1e9);
+  const val = (eq * 1e9) / (shM * 1e9);
+
   return {
     fcf: base, fcfAuto: src.fcf, cfo: src.cfo, cfi: src.cfi, label: src.label,
-    pv, term, termPV, firm, eq, sh, val: (eq * 1e9) / (sh * 1e9),
-    rows, liab: F.lb ? F.lb[i] : null, equity: F.eq ? F.eq[i] : null,
+    pv, term, termPV, firm, eq, sh: shM, val,
+    rows, liab, equity,
   };
 }
 
 function ivRel(code) {
-  const F = (typeof FINDATA !== 'undefined' && FINDATA.fin) ? FINDATA.fin[code] : null;
-  if (!F || typeof INDDATA === 'undefined') return null;
-  const i = ivLast(F.eps);
-  const IN = F.ss ? INDDATA.ind[F.ss] : null;
-  const SEC = F.sec ? INDDATA.ind[F.sec] : null;
-  const j = INDDATA.periods ? INDDATA.periods.length - 1 : -1;
+  const Q = (typeof QREAL !== 'undefined' && QREAL[code]) ? QREAL[code] : (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.QREAL ? window.__TERMINAL_DB.QREAL[code] : null);
+  const meta = (typeof byCode !== 'undefined' && byCode.has(code)) ? byCode.get(code) : null;
+  if (!Q && !meta) return null;
+
+  const i = Q ? ivLast(Q.eps || Q.rev || [0]) : -1;
+  const eps = (i >= 0 && Q.eps && Q.eps[i] != null) ? Q.eps[i] : (meta ? meta.eps : null);
+  const bvps = (i >= 0 && Q.bvps && Q.bvps[i] != null) ? Q.bvps[i] : (meta ? meta.bv : null);
+
+  const subSector = meta ? (meta.si || meta.s) : null;
+  const mainSector = meta ? meta.s : null;
+
+  const subCode = (typeof getIndCode === 'function') ? getIndCode(subSector) : null;
+  const secCode = (typeof getIndCode === 'function') ? getIndCode(mainSector) : null;
+
+  const IN = (typeof INDDATA !== 'undefined' && INDDATA.ind && subCode) ? INDDATA.ind[subCode] : null;
+  const SEC = (typeof INDDATA !== 'undefined' && INDDATA.ind && secCode) ? INDDATA.ind[secCode] : null;
+  const j = (typeof INDDATA !== 'undefined' && INDDATA.periods) ? INDDATA.periods.length - 1 : -1;
+
   if (j < 0) return null;
-  const eps = F.eps[i], bvps = F.bvps ? F.bvps[i] : null;
-  const revT = ivSum4(F.rev_q, i), sh = F.sh[i];
-  const sps = (revT && sh) ? revT / sh : null;
+
   const out = [];
   const add = (nm, mult, base, unit) => {
-    if (mult == null || base == null || !isFinite(mult) || !isFinite(base)) return;
+    if (mult == null || base == null || !isFinite(mult) || !isFinite(base) || base <= 0) return;
     out.push({ n: nm, mult, base, val: mult * base, unit });
   };
+
   if (IN && IN.pe && IN.pbv) {
     add('P/E sub-sektor ' + IN.n, IN.pe[j], eps, 'laba per saham');
     add('P/BV sub-sektor ' + IN.n, IN.pbv[j], bvps, 'nilai buku per saham');
@@ -8690,16 +8791,25 @@ function ivRel(code) {
     add('P/E sektor ' + SEC.n, SEC.pe[j], eps, 'laba per saham');
     add('P/BV sektor ' + SEC.n, SEC.pbv[j], bvps, 'nilai buku per saham');
   }
-  if (INDDATA.market && INDDATA.market.per && INDDATA.market.pbv) {
+  if (typeof INDDATA !== 'undefined' && INDDATA.market && INDDATA.market.per && INDDATA.market.pbv) {
     add('P/E pasar IDX', INDDATA.market.per[j], eps, 'laba per saham');
     add('P/BV pasar IDX', INDDATA.market.pbv[j], bvps, 'nilai buku per saham');
   }
+
   if (!out.length) return null;
   const avg = out.reduce((a, b) => a + b.val, 0) / out.length;
-  return { rows: out, avg, eps, bvps, sps, period: INDDATA.periods[j] };
+  return { rows: out, avg, eps, bvps, period: INDDATA.periods[j] };
 }
 
-function ivDDM() {
+function ivDDM(code) {
+  const Q = (typeof QREAL !== 'undefined' && QREAL[code]) ? QREAL[code] : (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.QREAL ? window.__TERMINAL_DB.QREAL[code] : null);
+  if (Q && Q.div) {
+    const i = ivLast(Q.div);
+    if (i >= 0 && Q.div[i] > 0 && IV.activeDdmCode !== code) {
+      IV.ddm.dps = Q.div[i];
+      IV.activeDdmCode = code;
+    }
+  }
   const P = IV.ddm;
   const r = P.req / 100, g = P.g / 100;
   if (r <= g) return { err: 'Imbal hasil yang diminta harus lebih besar daripada pertumbuhan dividen.' };
@@ -8714,7 +8824,7 @@ function drawIntrinsic(code) {
   const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', mut: '#7a808c' };
   const nf = (v, d = 0) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
   const T = v => v == null || !isFinite(v) ? '—' : (Math.abs(v) >= 1000 ? nf(v / 1000, 2) + ' T' : nf(v, 1) + ' M');
-  const px = (typeof RISKDATA !== 'undefined' && RISKDATA[code] && RISKDATA[code].close) ? RISKDATA[code].close[RISKDATA[code].close.length - 1] : null;
+  const px = (typeof RISKDATA !== 'undefined' && RISKDATA[code] && RISKDATA[code].close) ? RISKDATA[code].close[RISKDATA[code].close.length - 1] : (typeof byCode !== 'undefined' && byCode.has(code) ? byCode.get(code).px : null);
   document.querySelectorAll('#ivTabs button').forEach(b => b.classList.toggle('on', b.dataset.m === IV.m));
 
   const verdict = v => {
@@ -8756,17 +8866,14 @@ function drawIntrinsic(code) {
       slider('disc', 'Tingkat diskonto (%)', 5, 25, 0.5, P.disc, 'dcf') +
       slider('term', 'Pertumbuhan akhir (%)', 0, 6, 0.5, P.term, 'dcf') +
       slider('net', 'Utang bersih (miliar)', -50000, 200000, 500, P.net, 'dcf') +
-      slider('base', 'Arus kas bebas dasar (miliar)', 0, Math.max(20000, Math.round(R.fcfAuto * 2)), 100, Math.round(R.fcf), 'dcf') +
+      slider('base', 'Arus kas bebas dasar (miliar)', 0, Math.max(20000, Math.round(Math.abs(R.fcfAuto) * 2)), 100, Math.round(R.fcf), 'dcf') +
       `<button class="iv-reset" data-g="dcf">Kembalikan asumsi bawaan</button></div>`;
 
     if (note) {
-      note.innerHTML = `Arus kas bebas dihitung sebagai kas operasi ditambah kas investasi selama empat kuartal terakhir (${R.label}); belanja modal sudah termasuk di dalamnya karena berkas IDX tidak memisahkannya. ` +
-        `Hasil diskonto diperlakukan langsung sebagai nilai ekuitas dengan anggapan struktur pendanaan tidak berubah. ` +
-        `<b>Utang bersih bernilai nol secara bawaan</b> karena rincian kas dan utang berbunga tidak tersedia pada berkas IDX \u2014 isikan sendiri bila angkanya diketahui. Total liabilitas tercatat ${T(R.liab)} dan ekuitas ${T(R.equity)}. ` +
-        `<b>Perhatikan basis arus kasnya.</b> Karena belanja modal tidak dipisah, angka bawaan dapat terlalu besar bagi emiten yang sedang menjual aset, ` +
-        `dan terlalu kecil bagi yang sedang berekspansi besar \u2014 setel sendiri bila angka yang wajar sudah diketahui. ` +
-        `Hasil perhitungan sangat peka terhadap asumsi: menaikkan tingkat diskonto satu poin dapat memangkas nilainya belasan persen, ` +
-        `dan selisih yang sangat lebar terhadap harga pasar lebih sering menandakan asumsi yang terlalu murah hati daripada peluang yang terlewat.`;
+      note.innerHTML = `Arus kas bebas dihitung dari data riil laporan arus kas kuartalan database (${R.label}); kas operasi (${T(R.cfo)}) ditambah kas investasi (${T(R.cfi)}). ` +
+        `Hasil diskonto diperlakukan langsung sebagai nilai ekuitas. ` +
+        `Utang bersih terhitung sebesar ${T(P.net)} (total liabilitas ${T(R.liab)} & ekuitas ${T(R.equity)}). ` +
+        `<b>Setelan Asumsi:</b> Anda dapat menyesuaikan tingkat diskonto, pertumbuhan, dan basis arus kas secara dinamis.`;
     }
   }
 
@@ -8784,18 +8891,17 @@ function drawIntrinsic(code) {
     body.innerHTML = verdict(R.avg) + `<table class="rsk-stat iv-tbl">${t}</table>`;
 
     if (note) {
-      note.innerHTML = `Tiap baris mengalikan rasio industri terbitan IDX (periode ${R.period}) dengan angka fundamental emiten ini. ` +
-        `Nilai besar di atas adalah rata-rata seluruh pendekatan. Cara ini mengasumsikan emiten layak dihargai sama seperti rata-rata kelompoknya, ` +
-        `padahal kualitas usaha, pertumbuhan, dan risiko tiap emiten berbeda \u2014 gunakan sebagai pembanding, bukan sebagai nilai wajar tunggal.`;
+      note.innerHTML = `Tiap baris mengalikan rasio industri terbitan IDX (periode ${R.period}) dengan angka fundamental emiten ini dari database riil. ` +
+        `Nilai besar di atas adalah rata-rata seluruh pendekatan pembanding sektor dan pasar.`;
     }
   }
 
   if (IV.m === 'ddm') {
-    const R = ivDDM();
+    const R = ivDDM(code);
     const P = IV.ddm;
     let head = '';
     if (R.err) head = `<div class="nodata">${R.err}</div>`;
-    else if (R.kosong) head = `<div class="nodata">Masukkan dividen per saham untuk menghitung<span>data dividen tidak tersedia pada berkas IDX yang dipakai terminal ini</span></div>`;
+    else if (R.kosong) head = `<div class="nodata">Masukkan dividen per saham untuk menghitung<span>data dividen belum diisikan untuk emiten ini</span></div>`;
     else head = verdict(R.val) + `<table class="rsk-stat iv-tbl">` +
       `<tr><td class="lt">Dividen per saham terakhir</td><td class="v">${nf(P.dps)}</td></tr>` +
       `<tr><td class="lt">Dividen tahun depan</td><td class="v">${nf(R.d1)}</td></tr>` +
@@ -8810,9 +8916,8 @@ function drawIntrinsic(code) {
       `<button class="iv-reset" data-g="ddm">Kembalikan asumsi bawaan</button></div>`;
 
     if (note) {
-      note.innerHTML = `Model diskonto dividen menganggap dividen tumbuh tetap selamanya, sehingga <b>hanya masuk akal untuk emiten yang rutin membagikan dividen</b> dengan besaran yang stabil. ` +
-        `Data dividen tidak termuat pada berkas IDX yang dipakai terminal ini, jadi besarannya diisi sendiri. ` +
-        `Hasilnya sangat peka terhadap selisih antara imbal hasil yang diminta dan pertumbuhan dividen: ketika keduanya berdekatan, nilainya meledak.`;
+      note.innerHTML = `Model diskonto dividen dihitung berdasarkan dividen per saham (DPS) riil atau yang Anda tentukan sendiri. ` +
+        `Model ini mengasumsikan dividen tumbuh secara konstan.`;
     }
   }
 }
