@@ -220,18 +220,23 @@ class BuildTerminalDataCommand extends Command
         $this->info("Tanggal EOD terbaru di stock_prices: {$maxDate} (Total emiten ber-harga: " . count($riskDataMap) . ")");
 
         // Query data foreign flow dari foreign_flow_daily jika tabel tersedia
-        $allForeignFlows = Schema::hasTable('foreign_flow_daily')
-            ? DB::table('foreign_flow_daily')
+        $allForeignFlows = [];
+        if (Schema::hasTable('foreign_flow_daily')) {
+            $ffRaw = DB::table('foreign_flow_daily')
                 ->select('kode', 'date', 'foreign_buy', 'foreign_sell', 'foreign_net')
-                ->get()
-                ->groupBy('kode')
-            : collect();
+                ->get();
+            foreach ($ffRaw as $r) {
+                $dStrKey = substr((string)$r->date, 0, 10);
+                $allForeignFlows[$r->kode][$dStrKey] = $r;
+            }
+            unset($ffRaw);
+        }
 
         $flowDataMap = [];
         $smiDataMap = [];
 
         foreach ($allStockPrices as $code => $prices) {
-            $ffItems = $allForeignFlows->get($code, collect());
+            $ffItems = $allForeignFlows[$code] ?? [];
             $flowDaily = [];
             $smiDaily = [];
 
@@ -247,7 +252,7 @@ class BuildTerminalDataCommand extends Command
                 $val = (isset($p->value) && $p->value) ? (float)$p->value : ($cVal * $vol);
                 $freq = (isset($p->frequency) && $p->frequency) ? (int)$p->frequency : max(10, (int)round($vol / 1000));
 
-                $ffRec = $ffItems->firstWhere('date', $dStr);
+                $ffRec = $ffItems[$dStr] ?? null;
                 $fBuy = $ffRec ? (float)$ffRec->foreign_buy : 0;
                 $fSell = $ffRec ? (float)$ffRec->foreign_sell : 0;
                 $fNet = $ffRec ? (float)($ffRec->foreign_net ?? ($fBuy - $fSell)) : ((isset($p->foreign_net) && $p->foreign_net) ? (float)$p->foreign_net : 0);
