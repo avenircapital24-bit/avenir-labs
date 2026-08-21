@@ -157,7 +157,7 @@ class BuildTerminalDataCommand extends Command
         // 2. Query tanggal EOD & deret harga harian dari stock_prices untuk RISKDATA (dijalankan awal agar $latestPriceMap tersedia)
         $this->info('Mengambil data harga harian dari stock_prices...');
         $allStockPrices = DB::table('stock_prices')
-            ->select('kode', 'date', 'close', 'open', 'high', 'low', 'volume', 'last_price')
+            ->select('kode', 'date', 'close', 'open', 'high', 'low', 'volume', 'value', 'frequency', 'last_price')
             ->whereNotNull('close')
             ->orderBy('date', 'asc')
             ->get()
@@ -242,9 +242,9 @@ class BuildTerminalDataCommand extends Command
                 $cVal = (float)$p->close;
                 if ($cVal <= 0) continue;
 
-                $vol = (float)$p->volume;
-                $val = $p->value ? (float)$p->value : ($cVal * $vol);
-                $freq = $p->frequency ? (int)$p->frequency : max(10, (int)round($vol / 1000));
+                $vol = (float)($p->volume ?? 0);
+                $val = (isset($p->value) && $p->value) ? (float)$p->value : ($cVal * $vol);
+                $freq = (isset($p->frequency) && $p->frequency) ? (int)$p->frequency : max(10, (int)round($vol / 1000));
 
                 $ffRec = $ffItems->firstWhere('date', $dStr);
                 $fBuy = $ffRec ? (float)$ffRec->foreign_buy : 0;
