@@ -186,4 +186,21 @@ class ArticleController extends Controller
         
         return redirect()->back()->with('success', $message);
     }
+
+    public function uploadEditorImage(Request $request)
+    {
+        $request->validate([
+            'image' => 'required|image|mimes:jpeg,jpg,png,gif,webp|max:10240',
+        ]);
+
+        if ($request->hasFile('image')) {
+            $path = $request->file('image')->store('editor-images', 'public');
+            return response()->json([
+                'url' => '/storage/' . $path,
+                'success' => true
+            ]);
+        }
+
+        return response()->json(['error' => 'Gagal mengunggah gambar'], 400);
+    }
 }

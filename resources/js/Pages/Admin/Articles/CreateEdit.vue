@@ -156,6 +156,66 @@ const submit = (onSuccessCb = null, onErrorCb = null) => {
     form.post(route('admin.articles.store'), options);
   }
 };
+
+const quillInstance = ref(null);
+const editorImageInputRef = ref(null);
+const isUploadingEditorImage = ref(false);
+
+const onEditorReady = (quill) => {
+  quillInstance.value = quill;
+  const toolbar = quill.getModule('toolbar');
+  if (toolbar) {
+    toolbar.addHandler('image', () => {
+      editorImageInputRef.value?.click();
+    });
+  }
+};
+
+const handleEditorImageChange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  isUploadingEditorImage.value = true;
+  try {
+    const formData = new FormData();
+    formData.append('image', file);
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
+
+    const res = await fetch(route('admin.articles.upload-image'), {
+      method: 'POST',
+      headers: {
+        'X-CSRF-TOKEN': csrfToken,
+        'Accept': 'application/json',
+      },
+      body: formData,
+    });
+
+    const data = await res.json();
+    if (data.url) {
+      insertImageToQuill(data.url);
+    }
+  } catch (err) {
+    console.error('Upload error, using base64 fallback:', err);
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      insertImageToQuill(evt.target.result);
+    };
+    reader.readAsDataURL(file);
+  } finally {
+    isUploadingEditorImage.value = false;
+    e.target.value = '';
+  }
+};
+
+const insertImageToQuill = (url) => {
+  if (quillInstance.value) {
+    const range = quillInstance.value.getSelection(true) || { index: quillInstance.value.getLength() };
+    quillInstance.value.insertEmbed(range.index, 'image', url);
+    quillInstance.value.setSelection(range.index + 1);
+  } else {
+    localContent.value = (localContent.value || '') + `<p><img src="${url}" alt="Gambar Artikel" /></p>`;
+  }
+};
 </script>
 
 <template>
@@ -291,7 +351,7 @@ const submit = (onSuccessCb = null, onErrorCb = null) => {
           <!-- HTML Content / WYSIWYG Editor -->
           <div class="space-y-1 mt-6">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <div class="flex items-center gap-3">
+              <div class="flex flex-wrap items-center gap-3">
                 <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Isi Artikel HTML</label>
                 
                 <input 
@@ -309,8 +369,25 @@ const submit = (onSuccessCb = null, onErrorCb = null) => {
                   <FileCode class="w-3.5 h-3.5" />
                   Upload File HTML Artikel
                 </button>
+
+                <input 
+                  type="file" 
+                  ref="editorImageInputRef" 
+                  accept="image/*" 
+                  class="hidden" 
+                  @change="handleEditorImageChange" 
+                />
+                <button 
+                  type="button" 
+                  @click="editorImageInputRef?.click()" 
+                  :disabled="isUploadingEditorImage"
+                  class="px-2.5 py-1 bg-emerald-950/60 hover:bg-emerald-900 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-400 flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                >
+                  <ImageIcon class="w-3.5 h-3.5" />
+                  {{ isUploadingEditorImage ? 'Uploading...' : 'Sisipkan Gambar' }}
+                </button>
               </div>
-              
+
               <!-- Toggle switch for Raw HTML -->
               <label class="flex items-center cursor-pointer">
                 <div class="relative">
@@ -329,6 +406,7 @@ const submit = (onSuccessCb = null, onErrorCb = null) => {
                 theme="snow" 
                 v-model:content="localContent" 
                 contentType="html"
+                @ready="onEditorReady"
                 style="min-height: 400px; color: white;" 
               />
             </div>

@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { Head, useForm, Link } from '@inertiajs/vue3';
 import MitraLayout from '@/Layouts/MitraLayout.vue';
 import { Save, ChevronLeft, Image as ImageIcon } from '@lucide/vue';
@@ -39,19 +39,6 @@ const form = useForm({
 
 const localContent = ref(form.content);
 
-const hasRawHtmlTags = (str) => {
-  return typeof str === 'string' && (
-    str.includes('class=') || 
-    str.includes('<div') || 
-    str.includes('<table') || 
-    str.includes('<style') || 
-    str.includes('<section') || 
-    str.includes('<svg')
-  );
-};
-
-const isRawHtmlMode = ref(hasRawHtmlTags(props.research?.content || form.content));
-
 const isSlugTouched = ref(false);
 
 const slugify = (text) => {
@@ -80,9 +67,6 @@ watch(localContent, (newVal) => {
   form.content = newVal;
 });
 watch(() => form.content, (newVal) => {
-  if (newVal && hasRawHtmlTags(newVal) && !isRawHtmlMode.value) {
-    isRawHtmlMode.value = true;
-  }
   if (localContent.value !== newVal) {
     localContent.value = newVal;
   }
@@ -321,40 +305,19 @@ const submit = () => {
             </div>
           </div>
 
-          <!-- HTML Content / WYSIWYG Editor -->
+          <!-- WYSIWYG Editor -->
           <div class="space-y-1 mt-6">
             <div class="flex items-center justify-between mb-2">
-              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Isi Artikel HTML (Vercel Legacy)</label>
-              
-              <!-- Toggle switch for Raw HTML -->
-              <label class="flex items-center cursor-pointer">
-                <div class="relative">
-                  <input type="checkbox" v-model="isRawHtmlMode" class="sr-only" />
-                  <div class="block bg-[#090b0a] border border-emerald-950/40 w-10 h-6 rounded-full transition-colors" :class="{'bg-emerald-600': isRawHtmlMode}"></div>
-                  <div class="dot absolute left-1 top-1 bg-slate-300 w-4 h-4 rounded-full transition-transform" :class="{'translate-x-4 bg-white': isRawHtmlMode}"></div>
-                </div>
-                <div class="ml-3 text-xs font-medium text-slate-300">
-                  Raw HTML Mode (Untuk Kode Kompleks)
-                </div>
-              </label>
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Ringkasan / Isi Tesis Riset</label>
             </div>
 
-            <div v-if="!isRawHtmlMode" class="bg-[#090b0a] border border-emerald-950/40 rounded-xl overflow-hidden quill-wrapper">
+            <div class="bg-[#090b0a] border border-emerald-950/40 rounded-xl overflow-hidden quill-wrapper">
               <QuillEditor 
                 theme="snow" 
                 v-model:content="localContent" 
                 contentType="html"
                 style="min-height: 400px; color: white;" 
               />
-            </div>
-            
-            <div v-else class="bg-[#090b0a] border border-emerald-950/40 rounded-xl overflow-hidden">
-              <textarea 
-                v-model="form.content"
-                class="w-full bg-transparent p-4 text-sm font-mono text-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                style="min-height: 400px;"
-                placeholder="Paste kode HTML lengkap di sini..."
-              ></textarea>
             </div>
           </div>
 

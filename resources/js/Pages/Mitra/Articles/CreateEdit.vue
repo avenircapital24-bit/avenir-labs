@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue';
 import { Head, useForm, Link } from '@inertiajs/vue3';
 import MitraLayout from '@/Layouts/MitraLayout.vue';
-import { Save, ChevronLeft, Image as ImageIcon, FileCode } from '@lucide/vue';
+import { Save, ChevronLeft, Image as ImageIcon } from '@lucide/vue';
 import { QuillEditor } from '@vueup/vue-quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
 
@@ -28,60 +28,17 @@ const form = useForm({
 });
 
 const localContent = ref(form.content);
-const fileInputRef = ref(null);
-
-const hasRawHtmlTags = (str) => {
-  return typeof str === 'string' && (
-    str.includes('class=') || 
-    str.includes('<div') || 
-    str.includes('<table') || 
-    str.includes('<style') || 
-    str.includes('<section') || 
-    str.includes('<svg')
-  );
-};
-
-const isRawHtmlMode = ref(hasRawHtmlTags(props.article?.content || form.content));
 
 watch(localContent, (newVal) => {
   form.content = newVal;
 });
 
 watch(() => form.content, (newVal) => {
-  if (newVal && hasRawHtmlTags(newVal) && !isRawHtmlMode.value) {
-    isRawHtmlMode.value = true;
-  }
   if (localContent.value !== newVal) {
     localContent.value = newVal;
   }
 });
 
-const handleHtmlFileUpload = (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (event) => {
-    const rawHtml = event.target.result;
-    form.content = rawHtml;
-    localContent.value = rawHtml;
-    isRawHtmlMode.value = true;
-  };
-  reader.readAsText(file);
-};
-
-const handleQuillPaste = (e) => {
-  const clipboardData = e.clipboardData || window.clipboardData;
-  if (!clipboardData) return;
-
-  const text = clipboardData.getData('text/plain') || clipboardData.getData('text/html');
-  if (text && hasRawHtmlTags(text)) {
-    e.preventDefault();
-    e.stopPropagation();
-    isRawHtmlMode.value = true;
-    form.content = text;
-    localContent.value = text;
-  }
-};
 const imagePreview = ref(props.article?.cover_image || null);
 const isDragging = ref(false);
 
@@ -112,6 +69,66 @@ const submit = () => {
     form.post(route('mitra.articles.store'), {
       forceFormData: true
     });
+  }
+};
+
+const quillInstance = ref(null);
+const editorImageInputRef = ref(null);
+const isUploadingEditorImage = ref(false);
+
+const onEditorReady = (quill) => {
+  quillInstance.value = quill;
+  const toolbar = quill.getModule('toolbar');
+  if (toolbar) {
+    toolbar.addHandler('image', () => {
+      editorImageInputRef.value?.click();
+    });
+  }
+};
+
+const handleEditorImageChange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  isUploadingEditorImage.value = true;
+  try {
+    const formData = new FormData();
+    formData.append('image', file);
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
+
+    const res = await fetch(route('mitra.articles.upload-image'), {
+      method: 'POST',
+      headers: {
+        'X-CSRF-TOKEN': csrfToken,
+        'Accept': 'application/json',
+      },
+      body: formData,
+    });
+
+    const data = await res.json();
+    if (data.url) {
+      insertImageToQuill(data.url);
+    }
+  } catch (err) {
+    console.error('Upload error, using base64 fallback:', err);
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      insertImageToQuill(evt.target.result);
+    };
+    reader.readAsDataURL(file);
+  } finally {
+    isUploadingEditorImage.value = false;
+    e.target.value = '';
+  }
+};
+
+const insertImageToQuill = (url) => {
+  if (quillInstance.value) {
+    const range = quillInstance.value.getSelection(true) || { index: quillInstance.value.getLength() };
+    quillInstance.value.insertEmbed(range.index, 'image', url);
+    quillInstance.value.setSelection(range.index + 1);
+  } else {
+    localContent.value = (localContent.value || '') + `<p><img src="${url}" alt="Gambar Artikel" /></p>`;
   }
 };
 </script>
@@ -246,58 +263,39 @@ const submit = () => {
             ></textarea>
           </div>
 
-          <!-- HTML Content / WYSIWYG Editor -->
+          <!-- WYSIWYG Editor -->
           <div class="space-y-1 mt-6">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div class="flex items-center justify-between gap-2 mb-2">
               <div class="flex items-center gap-3">
-                <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Isi Artikel HTML</label>
+                <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Isi Artikel</label>
                 
                 <input 
                   type="file" 
-                  ref="fileInputRef" 
-                  accept=".html,.htm,.txt" 
+                  ref="editorImageInputRef" 
+                  accept="image/*" 
                   class="hidden" 
-                  @change="handleHtmlFileUpload" 
+                  @change="handleEditorImageChange" 
                 />
                 <button 
                   type="button" 
-                  @click="fileInputRef?.click()" 
-                  class="px-2.5 py-1 bg-emerald-950/60 hover:bg-emerald-900 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-400 flex items-center gap-1.5 transition-all cursor-pointer"
+                  @click="editorImageInputRef?.click()" 
+                  :disabled="isUploadingEditorImage"
+                  class="px-2.5 py-1 bg-emerald-950/60 hover:bg-emerald-900 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-400 flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
                 >
-                  <FileCode class="w-3.5 h-3.5" />
-                  Upload File HTML Artikel
+                  <ImageIcon class="w-3.5 h-3.5" />
+                  {{ isUploadingEditorImage ? 'Uploading...' : 'Sisipkan Gambar' }}
                 </button>
               </div>
-              
-              <!-- Toggle switch for Raw HTML -->
-              <label class="flex items-center cursor-pointer">
-                <div class="relative">
-                  <input type="checkbox" v-model="isRawHtmlMode" class="sr-only" />
-                  <div class="block bg-[#090b0a] border border-emerald-950/40 w-10 h-6 rounded-full transition-colors" :class="{'bg-emerald-600': isRawHtmlMode}"></div>
-                  <div class="dot absolute left-1 top-1 bg-slate-300 w-4 h-4 rounded-full transition-transform" :class="{'translate-x-4 bg-white': isRawHtmlMode}"></div>
-                </div>
-                <div class="ml-3 text-xs font-medium text-slate-300">
-                  Raw HTML Mode (Untuk Kode Kompleks)
-                </div>
-              </label>
             </div>
 
-            <div v-if="!isRawHtmlMode" @paste="handleQuillPaste" class="bg-[#090b0a] border border-emerald-950/40 rounded-xl overflow-hidden quill-wrapper">
+            <div class="bg-[#090b0a] border border-emerald-950/40 rounded-xl overflow-hidden quill-wrapper">
               <QuillEditor 
                 theme="snow" 
                 v-model:content="localContent" 
                 contentType="html"
+                @ready="onEditorReady"
                 style="min-height: 400px; color: white;" 
               />
-            </div>
-            
-            <div v-else class="bg-[#090b0a] border border-emerald-950/40 rounded-xl overflow-hidden">
-              <textarea 
-                v-model="form.content"
-                class="w-full bg-transparent p-4 text-sm font-mono text-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                style="min-height: 400px;"
-                placeholder="Paste kode HTML lengkap di sini..."
-              ></textarea>
             </div>
           </div>
 

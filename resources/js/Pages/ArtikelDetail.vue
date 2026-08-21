@@ -771,6 +771,16 @@ const submitComment = () => {
   margin: 0 0 24px !important;
 }
 
+.article-detail-page .guest-lock-content img,
+.article-detail-page .db-content img {
+  max-width: 100% !important;
+  height: auto !important;
+  border-radius: 12px !important;
+  margin: 24px auto !important;
+  display: block !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4) !important;
+}
+
 .article-detail-page .guest-lock-content h2,
 .article-detail-page .db-content h2 {
   font-family: 'Roboto', sans-serif !important;

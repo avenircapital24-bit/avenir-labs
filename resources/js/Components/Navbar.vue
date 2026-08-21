@@ -110,11 +110,15 @@ function notifUrl(url, category) {
     return raw.startsWith('http') ? raw : '/' + raw;
 }
 
-// Close notification dropdown when clicking outside
+// Close notification and user dropdown when clicking outside
 const notifRef = ref(null);
+const userMenuRef = ref(null);
 function handleOutsideClick(e) {
     if (notifRef.value && !notifRef.value.contains(e.target)) {
         notifOpen.value = false;
+    }
+    if (userMenuRef.value && !userMenuRef.value.contains(e.target)) {
+        dropdownOpen.value = false;
     }
 }
 onMounted(() => document.addEventListener('mousedown', handleOutsideClick));
@@ -229,7 +233,7 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', handleOutsideCli
             💬 Discord VIP
           </a>
 
-          <div class="hidden-mobile" style="position: relative;">
+          <div class="hidden-mobile" style="position: relative;" ref="userMenuRef">
             <button 
               class="nav-btn-user" 
               @click="dropdownOpen = !dropdownOpen"
@@ -242,10 +246,9 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', handleOutsideCli
             <div 
               v-if="dropdownOpen" 
               class="user-dropdown"
-              @click="dropdownOpen = false"
             >
               <!-- Discord VIP Member (only for active subscribers) -->
-              <a v-if="user?.is_subscriber" href="https://discord.gg/J2YHTNVm" target="_blank" rel="noopener noreferrer" class="user-dd-item" style="background:rgba(88,101,242,0.12); border-left:3px solid #5865F2;">
+              <a v-if="user?.is_subscriber" href="https://discord.gg/J2YHTNVm" target="_blank" rel="noopener noreferrer" class="user-dd-item" style="background:rgba(88,101,242,0.12); border-left:3px solid #5865F2;" @click="dropdownOpen = false">
                 <span class="user-dd-icon">💬</span>
                 <span>
                   <strong style="color:#818cf8;">Discord VIP Member</strong>
@@ -254,7 +257,7 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', handleOutsideCli
               </a>
 
               <!-- Dashboard Admin (only for admin) -->
-              <Link v-if="isAdmin" href="/admin/dashboard" class="user-dd-item">
+              <Link v-if="isAdmin" href="/admin/dashboard" class="user-dd-item" @click="dropdownOpen = false">
                 <span class="user-dd-icon">📊</span>
                 <span>
                   <strong>Dashboard Admin</strong>
@@ -263,7 +266,7 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', handleOutsideCli
               </Link>
               
               <!-- Dashboard Mitra (only for mitra) -->
-              <Link v-if="isMitra" href="/mitra/dashboard" class="user-dd-item">
+              <Link v-if="isMitra" href="/mitra/dashboard" class="user-dd-item" @click="dropdownOpen = false">
                 <span class="user-dd-icon">📊</span>
                 <span>
                   <strong>Dashboard Mitra</strong>
@@ -272,7 +275,7 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', handleOutsideCli
               </Link>
 
               <!-- Akun Saya (accessible by all) -->
-              <Link href="/profile" class="user-dd-item">
+              <Link href="/profile" class="user-dd-item" @click="dropdownOpen = false">
                 <span class="user-dd-icon">👤</span>
                 <span>
                   <strong>Akun Saya</strong>
