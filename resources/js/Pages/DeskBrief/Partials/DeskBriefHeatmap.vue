@@ -36,7 +36,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, watch, nextTick } from 'vue';
+import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue';
 import * as d3 from 'd3';
 
 const props = defineProps({
@@ -48,6 +48,7 @@ const stmapContainer = ref(null);
 const stmapSvg = ref(null);
 const sortMode = ref('mcap');
 const currentZoom = ref(null);
+let resizeObserver = null;
 
 // Sector Name Normalization Map
 const sectorNameMap = {
@@ -77,7 +78,6 @@ const sectorNameMap = {
   'Tech': 'Technology',
 };
 
-// Fallback stock dataset per sector to guarantee rich treemaps for all 11 IDX sectors
 // Fallback stock dataset per sector to guarantee rich treemaps for all 11 IDX sectors
 const fallbackStockMap = {
   'Financials': [
@@ -157,19 +157,19 @@ const fallbackStockMap = {
   ]
 };
 
-function getSectorDisplayName(name, width) {
+function getSectorDisplayName(name, width, height) {
   if (!name) return '';
-  if (width < 35) return '';
+  if (width < 32 || height < 20) return '';
 
   const shortNameMap = {
-    'Consumer Non-Cyclicals': { full: 'Consumer Non-Cyclicals', mid: 'Consumer Non-C.', short: 'Non-Cyclical', micro: 'NON-CYC' },
-    'Consumer Cyclicals': { full: 'Consumer Cyclicals', mid: 'Consumer Cyclical', short: 'Cyclical', micro: 'CYC' },
-    'Properties & Real Estate': { full: 'Properties & Real Estate', mid: 'Properties & RE', short: 'Property', micro: 'PROP' },
+    'Consumer Non-Cyclicals': { full: 'Consumer Non-Cyclicals', mid: 'Consumer Non-C.', short: 'Non-Cyclicals', micro: 'NON-CYC' },
+    'Consumer Cyclicals': { full: 'Consumer Cyclicals', mid: 'Consumer Cyclical', short: 'Cyclicals', micro: 'CYC' },
+    'Properties & Real Estate': { full: 'Properties & Real Estate', mid: 'Properties & RE', short: 'Properties', micro: 'PROP' },
     'Transportation & Logistic': { full: 'Transportation & Logistic', mid: 'Transportation', short: 'Transport', micro: 'TRANS' },
-    'Basic Materials': { full: 'Basic Materials', mid: 'Basic Materials', short: 'Basic-Ind', micro: 'BASIC' },
-    'Infrastructures': { full: 'Infrastructures', mid: 'Infrastructure', short: 'Infrastruc', micro: 'INFRA' },
+    'Basic Materials': { full: 'Basic Materials', mid: 'Basic Materials', short: 'Basic Materials', micro: 'BASIC' },
+    'Infrastructures': { full: 'Infrastructures', mid: 'Infrastructures', short: 'Infra', micro: 'INFRA' },
     'Industrials': { full: 'Industrials', mid: 'Industrials', short: 'Industrial', micro: 'IND' },
-    'Financials': { full: 'Financials', mid: 'Financials', short: 'Finance', micro: 'FIN' },
+    'Financials': { full: 'Financials', mid: 'Financials', short: 'Financials', micro: 'FIN' },
     'Healthcare': { full: 'Healthcare', mid: 'Healthcare', short: 'Health', micro: 'HLTH' },
     'Technology': { full: 'Technology', mid: 'Technology', short: 'Tech', micro: 'TECH' },
     'Energy': { full: 'Energy', mid: 'Energy', short: 'Energy', micro: 'NRG' }
@@ -177,15 +177,15 @@ function getSectorDisplayName(name, width) {
 
   const entry = shortNameMap[name];
   if (!entry) {
-    if (width > 150) return name;
-    if (width > 100) return name.length > 15 ? name.substring(0, 13) + '..' : name;
+    if (width > 165) return name;
+    if (width > 115) return name.length > 15 ? name.substring(0, 13) + '..' : name;
     if (width > 60) return name.length > 8 ? name.substring(0, 7) + '..' : name;
     return name.substring(0, 4);
   }
 
-  if (width > 150) return entry.full;
-  if (width > 105) return entry.mid;
-  if (width > 65) return entry.short;
+  if (width >= 170) return entry.full;
+  if (width >= 115) return entry.mid;
+  if (width >= 60) return entry.short;
   return entry.micro;
 }
 
@@ -215,8 +215,8 @@ function getStocksForSector(secName) {
       code: s.code,
       name: s.name || s.code,
       wret: Number(s.change || 0),
-      mcap: Number(s.marketCap || 50),
-      value: Number(s.marketCap || 50)
+      mcap: Number(s.marketCap || s.mcap || 50),
+      value: Number(s.marketCap || s.mcap || 50)
     }));
   } else {
     const fallback = fallbackStockMap[stdName] || fallbackStockMap['Financials'];
@@ -335,11 +335,14 @@ function draw() {
   if (!stmapSvg.value || !stmapContainer.value) return;
   const container = stmapContainer.value;
   const W = container.clientWidth;
-  const H = W <= 600 ? 420 : 520;
+  const H = container.clientHeight || (W <= 600 ? 440 : 520);
+  if (W === 0 || H === 0) return;
+
   const svg = d3.select(stmapSvg.value);
   svg.selectAll('*').remove();
-
-  if (W === 0) return;
+  svg.attr("width", W)
+     .attr("height", H)
+     .attr("viewBox", `0 0 ${W} ${H}`);
 
   const defs = svg.append("defs");
   let root;
@@ -371,10 +374,10 @@ function draw() {
       defs.append("clipPath")
         .attr("id", `stmap-clip-sec-${i}`)
         .append("rect")
-        .attr("x", 4)
-        .attr("y", 4)
-        .attr("width", Math.max(0, w - 8))
-        .attr("height", Math.max(0, h - 8));
+        .attr("x", 2)
+        .attr("y", 2)
+        .attr("width", Math.max(0, w - 4))
+        .attr("height", Math.max(0, h - 4));
     });
 
     const nodes = svg.selectAll("g")
@@ -407,18 +410,20 @@ function draw() {
       .attr("x", 8)
       .attr("y", d => {
         const h = d.y1 - d.y0;
-        return h < 50 ? 16 : 22;
+        return h < 50 ? 14 : 20;
       })
       .attr("fill", "#ffffff")
       .style("font-size", d => {
         const w = d.x1 - d.x0;
-        if (w > 140) return "13px";
-        if (w > 90) return "11px";
-        return "10px";
+        const h = d.y1 - d.y0;
+        const minDim = Math.min(w, h);
+        if (minDim > 120) return "12px";
+        if (minDim > 80) return "11px";
+        return "9.5px";
       })
       .style("font-weight", "700")
       .style("pointer-events", "none")
-      .text(d => getSectorDisplayName(d.data.name, d.x1 - d.x0));
+      .text(d => getSectorDisplayName(d.data.name, d.x1 - d.x0, d.y1 - d.y0));
 
     // Sector Change Return %
     labelGroup.append("text")
@@ -427,23 +432,26 @@ function draw() {
       .attr("y", d => {
         const w = d.x1 - d.x0;
         const h = d.y1 - d.y0;
-        const nameY = h < 50 ? 16 : 22;
-        const fontSize = w > 140 ? 13 : (w > 90 ? 11 : 10);
-        return nameY + fontSize + 4;
+        const nameY = h < 50 ? 14 : 20;
+        const minDim = Math.min(w, h);
+        const nameFontSize = minDim > 120 ? 12 : (minDim > 80 ? 11 : 9.5);
+        return nameY + nameFontSize + 3;
       })
       .attr("fill", "#ffffff")
       .style("font-size", d => {
         const w = d.x1 - d.x0;
-        if (w > 140) return "12px";
-        if (w > 90) return "10.5px";
-        return "9.5px";
+        const h = d.y1 - d.y0;
+        const minDim = Math.min(w, h);
+        if (minDim > 120) return "11px";
+        if (minDim > 80) return "10px";
+        return "9px";
       })
       .style("font-weight", "700")
       .style("pointer-events", "none")
       .text(d => {
         const w = d.x1 - d.x0;
         const h = d.y1 - d.y0;
-        if (w < 35 || h < 35) return '';
+        if (w < 32 || h < 34) return '';
         return (d.data.wret > 0 ? '+' : '') + d.data.wret.toFixed(2) + '%';
       });
   } 
@@ -502,13 +510,16 @@ function draw() {
     labelGroup.append("text")
       .attr("class", "stk-code")
       .attr("x", d => (d.x1 - d.x0) / 2)
-      .attr("y", d => (d.y1 - d.y0) / 2 - 2)
+      .attr("y", d => {
+        const h = d.y1 - d.y0;
+        return h > 30 ? (h / 2 - 2) : (h / 2 + 3);
+      })
       .attr("text-anchor", "middle")
       .attr("fill", "#ffffff")
-      .style("font-size", d => Math.min(13, Math.max(9, (d.x1 - d.x0) / 4)) + "px")
+      .style("font-size", d => Math.min(13, Math.max(8.5, (d.x1 - d.x0) / 4)) + "px")
       .style("font-weight", "800")
       .style("pointer-events", "none")
-      .text(d => (d.x1 - d.x0 > 24 && d.y1 - d.y0 > 18) ? d.data.code : '');
+      .text(d => (d.x1 - d.x0 > 22 && d.y1 - d.y0 > 16) ? d.data.code : '');
 
     // Stock Return % Label
     labelGroup.append("text")
@@ -517,10 +528,10 @@ function draw() {
       .attr("y", d => (d.y1 - d.y0) / 2 + 11)
       .attr("text-anchor", "middle")
       .attr("fill", "#ffffff")
-      .style("font-size", d => Math.min(11, Math.max(8.5, (d.x1 - d.x0) / 5)) + "px")
+      .style("font-size", d => Math.min(10.5, Math.max(8, (d.x1 - d.x0) / 5)) + "px")
       .style("font-weight", "600")
       .style("pointer-events", "none")
-      .text(d => (d.x1 - d.x0 > 32 && d.y1 - d.y0 > 28) ? ((d.data.wret > 0 ? '+' : '') + d.data.wret.toFixed(1) + '%') : '');
+      .text(d => (d.x1 - d.x0 > 30 && d.y1 - d.y0 > 30) ? ((d.data.wret > 0 ? '+' : '') + d.data.wret.toFixed(1) + '%') : '');
   }
 }
 
@@ -541,7 +552,19 @@ onMounted(() => {
         .style("background", getColor(i));
     }
   });
+
+  if (stmapContainer.value) {
+    resizeObserver = new ResizeObserver(() => {
+      draw();
+    });
+    resizeObserver.observe(stmapContainer.value);
+  }
   window.addEventListener('resize', draw);
+});
+
+onUnmounted(() => {
+  if (resizeObserver) resizeObserver.disconnect();
+  window.removeEventListener('resize', draw);
 });
 
 watch(() => [props.sectors, props.sectorStocks], draw, { deep: true });
@@ -557,7 +580,7 @@ watch(() => [props.sectors, props.sectorStocks], draw, { deep: true });
 .stmap-head .seg button{background:none;border:none;color:var(--muted);padding:6px 12px;font-size:11px;font-weight:600;cursor:pointer;font-family:var(--sans)}
 .stmap-head .seg button+button{border-left:1px solid var(--line2)}
 .stmap-head .seg button.on{background:#1E1E1E;color:var(--green);box-shadow:inset 0 -2px 0 var(--green)}
-#stmap{width:100%;height:560px;position:relative;border-radius:8px;overflow:hidden;background:var(--inset)}
+#stmap{width:100%;height:520px;position:relative;border-radius:8px;overflow:hidden;background:var(--inset)}
 .stmap .sec-name{font-family:var(--sans);font-weight:700;fill:#fff;}
 .stmap .sec-ret{font-family:var(--mono);font-weight:700;fill:#fff;}
 .stmap .stk-code{font-family:var(--sans);font-weight:800;fill:#fff;}
@@ -584,7 +607,7 @@ watch(() => [props.sectors, props.sectorStocks], draw, { deep: true });
     flex: 1;
   }
   #stmap {
-    height: 400px;
+    height: 440px;
   }
 }
 </style>
