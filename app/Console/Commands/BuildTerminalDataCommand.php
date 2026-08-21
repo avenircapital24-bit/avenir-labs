@@ -1082,10 +1082,10 @@ class BuildTerminalDataCommand extends Command
 
         $payload = [
             'iss' => $issList,
-            'QREAL' => $qrealData,
-            'RISKDATA' => $riskDataMap,
-            'FLOWDATA' => $flowDataMap,
-            'SMIDATA' => $smiDataMap,
+            'QREAL' => count($qrealData) > 0 ? $qrealData : (object)[],
+            'RISKDATA' => count($riskDataMap) > 0 ? $riskDataMap : (object)[],
+            'FLOWDATA' => count($flowDataMap) > 0 ? $flowDataMap : (object)[],
+            'SMIDATA' => count($smiDataMap) > 0 ? $smiDataMap : (object)[],
             'DATES' => $dates,
             'updated_at' => date('Y-m-d H:i:s'),
         ];

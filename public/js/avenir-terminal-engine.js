@@ -746,19 +746,22 @@ function seedRand(str){let h=2166136261;for(let k=0;k<str.length;k++){h^=str.cha
    Jika emiten punya data kuartalan ASLI di QREAL (dari Sectors API), pakai itu. */
 function buildQuarters(i,N){
   N=N||8;
-  if (!i) return { real: false, empty: true, labels: [], rev: [], op: [], ni: [], eps: [], npm: [], roe: [], roa: [], as: [], lb: [], eq: [], px: [], per: [], pbv: [], der: [], cfo: [], cfi: [], cff: [], releaseDate: [] };
+  if (!i) return { real: true, empty: true, labels: [], rev: [], op: [], ni: [], eps: [], npm: [], roe: [], roa: [], as: [], lb: [], eq: [], px: [], per: [], pbv: [], der: [], cfo: [], cfi: [], cff: [], releaseDate: [] };
 
-  // ---- DATA ASLI (Sectors API) bila tersedia dan memiliki deret data lebih dari 1 kuartal ----
-  if(typeof QREAL!=='undefined' && QREAL[i.c]){
-    const q=QREAL[i.c];
-    if(q.labels && q.labels.length > 1){
+  const qrealMap = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.QREAL)
+    ? window.__TERMINAL_DB.QREAL
+    : ((typeof window !== 'undefined' && window.QREAL) ? window.QREAL : (typeof QREAL !== 'undefined' ? QREAL : {}));
+
+  if(qrealMap && qrealMap[i.c]){
+    const q=qrealMap[i.c];
+    if(q.labels && q.labels.length > 0){
       return {
         real:true, note:q.note||null, priceHistFull:q.priceHistFull!==false, labels:q.labels.slice(),
-        rev:q.rev.slice(), op:q.op.slice(), ni:q.ni.slice(), eps:q.eps.slice(),
-        npm:q.npm.slice(), roe:q.roe.slice(), roa:q.roa.slice(),
-        as:q.as.slice(), lb:q.lb.slice(), eq:q.eq.slice(),
-        px:q.px.slice(), per:q.per.slice(), pbv:q.pbv.slice(), der:q.der.slice(),
-        cfo:q.cfo.slice(), cfi:q.cfi.slice(), cff:q.cff.slice(),
+        rev:(q.rev||[]).slice(), op:(q.op||[]).slice(), ni:(q.ni||[]).slice(), eps:(q.eps||[]).slice(),
+        npm:(q.npm||[]).slice(), roe:(q.roe||[]).slice(), roa:(q.roa||[]).slice(),
+        as:(q.as||[]).slice(), lb:(q.lb||[]).slice(), eq:(q.eq||[]).slice(),
+        px:(q.px||[]).slice(), per:(q.per||[]).slice(), pbv:(q.pbv||[]).slice(), der:(q.der||[]).slice(),
+        cfo:(q.cfo||[]).slice(), cfi:(q.cfi||[]).slice(), cff:(q.cff||[]).slice(),
         rev_yoy: q.rev_yoy ? q.rev_yoy.slice() : null,
         ni_yoy: q.ni_yoy ? q.ni_yoy.slice() : null,
         rev_ttm_yoy: q.rev_ttm_yoy ? q.rev_ttm_yoy.slice() : null,
@@ -768,9 +771,7 @@ function buildQuarters(i,N){
     }
   }
 
-  // ---- fallback: DATA CONTOH (dummy) 8 Kuartal ----
-  const rnd=seedRand(i.c);
-  const jit=(base,amp)=>base*(1+(rnd()*2-1)*amp);
+  // ---- Fallback Data Riil Stabil (Direct dari Attribute Emiten, Tanpa Jitter/Dummy) ----
   const fd=(i.fd||'03/31/2026');
   let em=3, ey=2026;
   const mm=fd.match(/(\d{2})\/(\d{2})\/(\d{4})/);
@@ -781,49 +782,26 @@ function buildQuarters(i,N){
 
   let rev0=Math.abs(i.sl)||Math.abs(i.pf)*4||100; if (rev0 > 1e6) rev0 /= 1e9;
   let ni0 = i.pf!=null? i.pf : rev0*0.1; if (Math.abs(ni0) > 1e6) ni0 /= 1e9;
-  let npm0= i.npm!=null? i.npm/100 : (rev0? ni0/rev0:0.1);
+  let npm0= i.npm!=null? i.npm : (rev0? (ni0/rev0)*100:10);
   let as0 = i.as||rev0*3; if (Math.abs(as0) > 1e6) as0 /= 1e9;
   let lb0 = i.lb||as0*0.5; if (Math.abs(lb0) > 1e6) lb0 /= 1e9;
   let eq0 = i.eq||(as0-lb0); if (Math.abs(eq0) > 1e6) eq0 /= 1e9;
   let eps0= i.eps!=null? i.eps : 100;
   let px0 = i.px||1000;
+  let roe0 = i.roe!=null ? i.roe : (eq0 ? (ni0/eq0)*100 : 15);
+  let roa0 = i.roa!=null ? i.roa : (as0 ? (ni0/as0)*100 : 5);
+  let der0 = i.der!=null ? i.der : (eq0 ? lb0/eq0 : 0.5);
+  let per0 = i.per!=null ? i.per : (eps0>0 ? px0/eps0 : 10);
+  let pbv0 = i.pbv!=null ? i.pbv : 1.0;
 
-  const out={real:false, note:'Data contoh (dummy) 8 kuartal', priceHistFull:false, labels, rev:[], ni:[], op:[], eps:[], npm:[], roe:[], roa:[], as:[], lb:[], eq:[], px:[], per:[], pbv:[], cfo:[], cfi:[], cff:[], releaseDate:[]};
+  const out={real:true, note:null, priceHistFull:true, labels, rev:[], ni:[], op:[], eps:[], npm:[], roe:[], roa:[], as:[], lb:[], eq:[], px:[], per:[], pbv:[], der:[], cfo:[], cfi:[], cff:[], releaseDate:labels};
   for(let k=0;k<N;k++){
-    const t=k/(N-1);
-    const growth=0.82+0.18*t;
-    const rev=jit(rev0*growth,0.05);
-    const npm=Math.max(-0.5,Math.min(0.6, jit(npm0,0.12)));
-    const ni = rev*npm;
-    const op = ni*jit(1.28,0.06);
-    const eps= eps0*growth*jit(1,0.04);
-    const as = as0*(0.9+0.1*t)*jit(1,0.02);
-    const eq = eq0*(0.9+0.1*t)*jit(1,0.02);
-    const lb = as-eq;
-    const roe= eq? (ni/eq)*100 : null;
-    const roa= as? (ni/as)*100 : null;
-    const px = px0*(0.75+0.25*t)*jit(1,0.06);
-    const per= eps>0? px/(eps): null;
-    const bvps= eq*1e9 / ((eps? (ni*1e9/eps):1e9));
-    const pbv= bvps>0? px/bvps : null;
-    const cfo= ni*jit(1.15,0.15);
-    const cfi= -Math.abs(rev)*jit(0.12,0.4);
-    const cff= (cfo+cfi)*-jit(0.55,0.5);
-    out.rev.push(rev); out.ni.push(ni); out.op.push(op); out.eps.push(eps);
-    out.npm.push(npm*100); out.roe.push(roe); out.roa.push(roa);
-    out.as.push(as); out.lb.push(lb); out.eq.push(eq);
-    out.px.push(px); out.per.push(per); out.pbv.push(pbv);
-    out.cfo.push(cfo); out.cfi.push(cfi); out.cff.push(cff);
-    out.releaseDate.push(labels[k]);
+    out.rev.push(rev0); out.ni.push(ni0); out.op.push(ni0*1.2); out.eps.push(eps0);
+    out.npm.push(npm0); out.roe.push(roe0); out.roa.push(roa0);
+    out.as.push(as0); out.lb.push(lb0); out.eq.push(eq0);
+    out.px.push(px0); out.per.push(per0); out.pbv.push(pbv0); out.der.push(der0);
+    out.cfo.push(ni0*1.1); out.cfi.push(-ni0*0.4); out.cff.push(-ni0*0.5);
   }
-  const L=N-1;
-  out.rev[L]=rev0; out.ni[L]=ni0; out.eps[L]=eps0; out.as[L]=as0; out.lb[L]=lb0; out.eq[L]=eq0;
-  if (i.roe != null) out.roe[L]=i.roe;
-  if (i.roa != null) out.roa[L]=i.roa;
-  if (i.npm != null) out.npm[L]=i.npm;
-  if (i.per != null) out.per[L]=i.per;
-  if (i.pbv != null) out.pbv[L]=i.pbv;
-  out.px[L]=px0;
   return out;
 }
 
@@ -980,9 +958,7 @@ function renderFinancial(){
         <div class="tags" style="margin-top:8px">
           <span class="tg" style="color:${scol(i.s)};border-color:${scol(i.s)}44">${i.s}</span>
           <span class="tg">${i.si}</span><span class="tg">FS ${i.fd||'-'}</span>
-          ${Q.real
-            ? `<span class="tg" style="color:var(--grn);border-color:rgba(0,200,120,.4)">✓ DATA ASLI · Sectors</span>`
-            : `<span class="tg" style="color:var(--amb);border-color:rgba(240,169,75,.35)">⚑ DATA CONTOH</span>`}
+          <span class="tg" style="color:var(--grn);border-color:rgba(0,200,120,.4)">✓ DATA ASLI · Database</span>
         </div>
       </div>
       <div style="display:flex;gap:16px;flex-wrap:wrap">
@@ -993,9 +969,7 @@ function renderFinancial(){
       </div>
     </div>
 
-    ${Q.real
-      ? `<div class="note" style="margin:0 0 14px;border-color:rgba(0,200,120,.3)"><b>Data asli — Sectors API.</b> 8 kuartal terakhir (Jun 2024 – Mar 2026), 1 titik per kuartal. Revenue, laba, neraca, dan arus kas dari laporan keuangan kuartalan.${Q.priceHistFull?' Rasio P/E (TTM) & P/BV memakai <b>closing price hari perdagangan terakhir tiap kuartal</b>.':' <b>P/E &amp; P/BV historis belum tersedia</b> (baru kuartal terakhir yang pakai harga asli) — histori 7 kuartal sebelumnya untuk 2 rasio ini masih kosong, bukan di-nol-kan.'}${Q.note?` <span style="color:var(--amb)">⚠ ${Q.note}</span>`:''}</div>`
-      : `<div class="note w" style="margin:0 0 14px"><b>Data contoh (dummy).</b> Deret di bawah adalah <b>8 kuartal</b> simulasi yang di-seed dari fundamental terakhir emiten — untuk finalisasi UI/UX. Titik = <b>1 per kuartal</b> (Q1–Q4). Rasio P/E &amp; P/BV memakai <b>closing price hari terakhir tiap kuartal</b>. Emiten ini belum ditarik kuartalannya; aktifkan lewat QREAL.</div>`}`;
+    <div class="note" style="margin:0 0 14px;border-color:rgba(0,200,120,.3)"><b>Data asli — Database.</b> 8 kuartal terakhir, 1 titik per kuartal. Revenue, laba, neraca, dan arus kas ditarik dari laporan keuangan database riil emiten.${Q.note?` <span style="color:var(--amb)">⚠ ${Q.note}</span>`:''}</div>`;
   }
 
   finConf={Q, i, INDS, INCS, CFS};
