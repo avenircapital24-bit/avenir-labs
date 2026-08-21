@@ -2732,62 +2732,604 @@ var FLOWDATA=(function(){
   return out;
 })();
 
-const FLOW={active:null,charts:[],hidden:new Set()};
-function _flClear(){FLOW.charts.forEach(c=>{try{c.destroy()}catch(e){}});FLOW.charts=[];}
+const FLOW = {
+  active: null,
+  date: null,
+  charts: [],
+  hidden: new Set(),
+  agg: { sum: 0, dist: 0, cal: 0, pl: 0, smi: 0 },
+  plmode: 'all',
+  netMode: true,
+  sumNet: true
+};
 
-function buildDummyFlowData(tk) {
-  const codes = Object.keys(BROKER_REG);
-  if (typeof RISKDATA !== 'undefined' && (!RISKDATA[tk] || !RISKDATA[tk].close)) {
-    RISKDATA[tk] = buildDummyRiskData(tk);
-  }
-  const D = (typeof RISKDATA !== 'undefined') ? RISKDATA[tk] : null;
-  const dates = (D && D.dates) ? D.dates.slice(-12) : ['2026-08-01','2026-08-02','2026-08-03','2026-08-04','2026-08-05','2026-08-06','2026-08-07','2026-08-10','2026-08-11','2026-08-12','2026-08-13','2026-08-14'];
-  const px = (D && D.close) ? D.close.slice(-12) : dates.map(() => 1000);
-  const vol = (D && D.vol) ? D.vol.slice(-12) : dates.map(() => 5000000);
-  
-  const seedOf = s => { let x = 0; for (let i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) >>> 0; return x || 1; };
-  let s = seedOf(tk);
-  const rnd = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
-  const bias = codes.map(() => rnd() * 2 - 1);
-  const w = codes.map(() => 0.4 + rnd());
-  const wsum = w.reduce((a, b) => a + b, 0);
+function _flClear() {
+  FLOW.charts.forEach(c => { try { c.destroy(); } catch (e) {} });
+  FLOW.charts = [];
+}
 
-  const daily = dates.map((d, di) => ({
-    date: d,
-    brokers: codes.map((cd, bi) => {
-      const p = px[di] || 1000;
-      const totLot = Math.max(1, (vol[di] || 0) / 100) * (w[bi] / wsum);
-      const drift = Math.sin((di / dates.length) * Math.PI * 2 + bias[bi] * 3);
-      const bf = Math.min(0.85, Math.max(0.15, 0.5 + drift * 0.22));
-      const blot = Math.round(totLot * bf), slot = Math.round(totLot * (1 - bf));
-      return {
-        code: cd, bval: Math.round(blot * 100 * p), sval: Math.round(slot * 100 * p),
-        blot, slot, bfreq: Math.max(5, Math.round(blot / 900)), sfreq: Math.max(5, Math.round(slot / 900))
-      };
-    })
+function flowDates(tk) {
+  const D = (typeof FLOWDATA !== 'undefined' && FLOWDATA[tk]) ? FLOWDATA[tk] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.FLOWDATA) ? window.__TERMINAL_DB.FLOWDATA[tk] : null);
+  return D ? D.daily.map(x => x.date) : [];
+}
+
+function flowIdx(tk) {
+  const ds = flowDates(tk);
+  if (!ds.length) return -1;
+  const i = ds.indexOf(FLOW.date);
+  return i < 0 ? ds.length - 1 : i;
+}
+
+function drawFlowNav(tk) {
+  const el = document.getElementById('flDateNav');
+  if (!el) return;
+  const ds = flowDates(tk);
+  if (!ds.length) { el.innerHTML = ''; return; }
+  if (typeof dpInit === 'function') dpInit();
+  const i = flowIdx(tk), d = new Date(ds[i] + 'T00:00:00');
+  const HR = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  const BL = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  el.innerHTML =
+    `<button class="fl-nb" data-step="-1"${i === 0 ? ' disabled' : ''}>&lsaquo;</button>` +
+    `<button class="fl-dbtn" id="flDBtn">` +
+      `<span class="dd">${HR[d.getDay()]} ${d.getDate()} ${BL[d.getMonth()]} ${String(d.getFullYear()).slice(2)}</span>` +
+      `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">` +
+      `<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg></button>` +
+    `<button class="fl-nb" data-step="1"${i === ds.length - 1 ? ' disabled' : ''}>&rsaquo;</button>` +
+    `<span class="fl-dinfo">sesi ke-${i + 1} dari ${ds.length}</span>`;
+  el.querySelectorAll('.fl-nb').forEach(b => b.addEventListener('click', () => {
+    const j = flowIdx(tk) + (+b.dataset.step);
+    if (j < 0 || j >= ds.length) return;
+    FLOW.date = ds[j]; renderFlow();
   }));
+  const dbtn = document.getElementById('flDBtn');
+  if (dbtn) {
+    dbtn.addEventListener('click', () => {
+      if (typeof dpOpen === 'function') dpOpen(ds, ds[flowIdx(tk)], k => { FLOW.date = k; renderFlow(); });
+    });
+  }
+}
 
-  const foreign = dates.map((d, di) => {
-    let net = 0;
-    daily[di].brokers.forEach((b, bi) => { if (BROKER_REG[codes[bi]].origin === 'foreign') net += b.bval - b.sval; });
-    return { date: d, net: Math.round(net) };
+let _alignPending = 0;
+function startAlignWatcher() {
+  if (typeof window !== 'undefined' && window._alignWatch) return;
+  const run = () => { _alignPending = 0; try { alignTables(); } catch (e) { } };
+  const obs = new MutationObserver(() => {
+    if (_alignPending) cancelAnimationFrame(_alignPending);
+    _alignPending = requestAnimationFrame(run);
   });
+  if (typeof document !== 'undefined' && document.body) {
+    obs.observe(document.body, { childList: true, subtree: true });
+    if (typeof window !== 'undefined') window._alignWatch = obs;
+    run();
+  }
+}
 
+function alignTables(root) {
+  (root || document).querySelectorAll('table.rsk-stat, table.own-table, table.rsk-hm').forEach(tb => {
+    const rows = [...tb.querySelectorAll('tr')];
+    const heads = rows.filter(r => r.querySelector('th'));
+    if (!heads.length) return;
+    heads.forEach(head => {
+      const th = [...head.children];
+      const body = rows.slice(rows.indexOf(head) + 1)
+        .find(r => r.children.length === th.length && !r.querySelector('th')
+          && !r.classList.contains('smi-sec'));
+      if (!body) return;
+      [...body.children].forEach((c, i) => {
+        if (!th[i]) return;
+        const a = getComputedStyle(c).textAlign;
+        if (th[i].style.textAlign !== a) th[i].style.textAlign = a;
+      });
+    });
+  });
+}
+
+const RNGLABEL = { 0: 'Harian', 5: '5H', 10: '10H', 20: '1B', 60: '3B' };
+
+function rngChip(kunci, tk) {
+  const ds = flowDates(tk);
+  const tgl = ds.length ? ds[flowIdx(tk)] : null;
+  const n = +(FLOW.agg[kunci] || 0);
+  const BL = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  let tampil = '—';
+  if (tgl) { const [, m, d] = tgl.split('-').map(Number); tampil = d + ' ' + BL[m - 1]; }
+  return `<button class="rng-chip" data-rng="${kunci}">` +
+    `<span class="tg">${tampil}</span><span class="sp">·</span>` +
+    `<span class="rg">${RNGLABEL[n] || n + ' sesi'}</span>` +
+    `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4">` +
+    `<path d="M6 9l6 6 6-6"/></svg></button>`;
+}
+
+function rngPop(chip, kunci, tk, sesudah) {
+  document.querySelectorAll('.rng-pop').forEach(x => x.remove());
+  const ds = flowDates(tk); if (!ds.length) return;
+  const i = flowIdx(tk);
+  const pop = document.createElement('div');
+  pop.className = 'rng-pop';
+  pop.innerHTML =
+    `<div class="rp-sec">Tanggal</div>` +
+    `<div class="rp-nav">` +
+      `<button class="rp-nb" data-step="-1"${i === 0 ? ' disabled' : ''}>&lsaquo;</button>` +
+      `<button class="rp-date">${ds[i]}</button>` +
+      `<button class="rp-nb" data-step="1"${i === ds.length - 1 ? ' disabled' : ''}>&rsaquo;</button>` +
+    `</div>` +
+    `<div class="rp-info">sesi ke-${i + 1} dari ${ds.length}</div>` +
+    `<div class="rp-sec">Rentang</div>` +
+    `<div class="rp-rng">` +
+      [0, 5, 10, 20, 60].map(n =>
+        `<button data-a="${n}"${+(FLOW.agg[kunci] || 0) === n ? ' class="on"' : ''}>${RNGLABEL[n]}</button>`).join('') +
+    `</div>`;
+  document.body.appendChild(pop);
+  const r = chip.getBoundingClientRect();
+  const lb = pop.offsetWidth, tb = pop.offsetHeight;
+  let kiri = r.left + window.scrollX + r.width - lb;
+  kiri = Math.max(8 + window.scrollX, Math.min(kiri, window.scrollX + window.innerWidth - lb - 8));
+  const bawah = r.bottom + 6 + tb < window.innerHeight;
+  pop.style.left = kiri + 'px';
+  pop.style.top = (bawah ? r.bottom + window.scrollY + 6 : r.top + window.scrollY - tb - 6) + 'px';
+
+  const tutup = () => { pop.remove(); document.removeEventListener('click', luar, true); };
+  const luar = ev => { if (!pop.contains(ev.target) && !chip.contains(ev.target)) tutup(); };
+  setTimeout(() => document.addEventListener('click', luar, true), 0);
+
+  pop.querySelectorAll('.rp-nb').forEach(b => b.addEventListener('click', () => {
+    const j = flowIdx(tk) + (+b.dataset.step);
+    if (j < 0 || j >= ds.length) return;
+    FLOW.date = ds[j]; tutup(); renderFlow();
+  }));
+  pop.querySelector('.rp-date').addEventListener('click', () => {
+    tutup();
+    if (typeof dpOpen === 'function') dpOpen(ds, ds[flowIdx(tk)], t => { FLOW.date = t; renderFlow(); });
+  });
+  pop.querySelectorAll('.rp-rng button').forEach(b => b.addEventListener('click', () => {
+    FLOW.agg[kunci] = +b.dataset.a; tutup(); (sesudah || renderFlow)();
+  }));
+}
+
+function wireRngChip(kunci, tk, sesudah) {
+  document.querySelectorAll(`.rng-chip[data-rng="${kunci}"]`).forEach(c => {
+    if (c.dataset.wired) return;
+    c.dataset.wired = '1';
+    c.addEventListener('click', e => { e.stopPropagation(); rngPop(c, kunci, tk, sesudah); });
+  });
+}
+
+const FLB = {
+  B: v => v == null ? '—' : (Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + ' T'
+    : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2) + ' M'
+    : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + ' jt'
+    : Math.round(v).toLocaleString('id-ID')),
+  n: (v, d = 0) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d }),
+  col: (reg, c) => {
+    const r = (reg && reg[c]) ? reg[c] : ((typeof BROKER_REG !== 'undefined' && BROKER_REG[c]) ? BROKER_REG[c] : null);
+    if (!r) return '#7a808c';
+    const o = (r.origin || '').toLowerCase();
+    if (o === 'foreign') return '#ff5c72';
+    if (o === 'bumn') return '#22c98d';
+    if (o === 'domestic') return '#b794f6';
+    return '#7a808c';
+  },
+};
+
+function flowSummaryDay(day, reg, net) {
+  if (!day) return '';
+  const bs = day.brokers || [];
+
+  let topB, topS;
+  if (net) {
+    const nb = [], ns = [];
+    bs.forEach(x => {
+      const nv = (x.bval || 0) - (x.sval || 0);
+      const nl = (x.blot || 0) - (x.slot || 0);
+      if (nv === 0 && nl === 0) return;
+      const rec = { code: x.code, val: Math.abs(nv), lot: Math.abs(nl),
+        freq: (x.bfreq || 0) + (x.sfreq || 0),
+        avg: nl ? Math.abs(nv) / (Math.abs(nl) * 100) : null };
+      (nv >= 0 ? nb : ns).push(rec);
+    });
+    topB = nb.sort((a, b) => b.val - a.val).slice(0, 12);
+    topS = ns.sort((a, b) => b.val - a.val).slice(0, 12);
+  } else {
+    topB = bs.filter(x => x.bval > 0).sort((a, b) => b.bval - a.bval).slice(0, 12)
+      .map(x => ({ code: x.code, val: x.bval, lot: x.blot, freq: x.bfreq, avg: x.bavg }));
+    topS = bs.filter(x => x.sval > 0).sort((a, b) => b.sval - a.sval).slice(0, 12)
+      .map(x => ({ code: x.code, val: x.sval, lot: x.slot, freq: x.sfreq, avg: x.savg }));
+  }
+
+  const P = net ? 'N' : 'B', Q = net ? 'N' : 'S';
+  let t = `<tr><th>BY</th><th>${P}.Val</th><th>${P}.Lot</th><th>${P}.Freq</th><th>${P}.Avg</th>` +
+    `<th class="sep">SL</th><th>${Q}.Val</th><th>${Q}.Lot</th><th>${Q}.Freq</th><th>${Q}.Avg</th></tr>`;
+  const kosong = sep => `<td class="l${sep ? ' sep' : ''}">—</td><td class="v">—</td>` +
+    `<td class="v">—</td><td class="v">—</td><td class="v">—</td>`;
+  const isi = (r, sisi, sep) =>
+    `<td class="l${sep ? ' sep' : ''}" style="color:${FLB.col(reg, r.code)};font-weight:700">${r.code}</td>` +
+    `<td class="v ${sisi}">${FLB.B(r.val)}</td><td class="v">${FLB.n(r.lot)}</td>` +
+    `<td class="v">${FLB.n(r.freq)}</td><td class="v">${r.avg ? FLB.n(r.avg) : '—'}</td>`;
+  const N = Math.max(topB.length, topS.length);
+  for (let k = 0; k < N; k++) {
+    t += '<tr>' + (topB[k] ? isi(topB[k], 'up', false) : kosong(false)) +
+      (topS[k] ? isi(topS[k], 'dn', true) : kosong(true)) + '</tr>';
+  }
+  return t;
+}
+
+function flowSankey(day, reg, W) {
+  if (!day) return '';
+  const bs = day.brokers || [];
+  const net = bs.map(x => ({ code: x.code, v: (x.bval || 0) - (x.sval || 0) }));
+  const buy = net.filter(x => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 8);
+  const sell = net.filter(x => x.v < 0).map(x => ({ code: x.code, v: -x.v })).sort((a, b) => b.v - a.v).slice(0, 8);
+  const tb = buy.reduce((s, x) => s + x.v, 0), ts = sell.reduce((s, x) => s + x.v, 0);
+  if (!tb || !ts) return '<div class="nodata">Tidak ada arus bersih pada sesi ini</div>';
+  const tot = Math.min(tb, ts);
+
+  const H = Math.max(190, Math.min(420, 34 * Math.max(buy.length, sell.length)));
+  const PAD = 3, NW = 9, LBL = 46;
+  const x0 = LBL, x1 = W - LBL - NW;
+
+  const place = (arr, x) => {
+    let y = 0; const out = [];
+    arr.forEach(b => {
+      const h = Math.max(2, (b.v / tot) * (H - PAD * (arr.length - 1)));
+      out.push({ ...b, y, h, x, rem: b.v });
+      y += h + PAD;
+    });
+    return out;
+  };
+  const L = place(buy, x0), R = place(sell, x1);
+
+  const rib = [];
+  let i = 0, j = 0, ly = L.length ? L[0].y : 0, ry = R.length ? R[0].y : 0;
+  while (i < L.length && j < R.length) {
+    const take = Math.min(L[i].rem, R[j].rem);
+    if (take <= 0) break;
+    const hh = (take / tot) * (H - PAD * (Math.max(L.length, R.length) - 1));
+    rib.push({ y0: ly, y1: ry, h: Math.max(1, hh), cb: FLB.col(reg, L[i].code), cs: FLB.col(reg, R[j].code) });
+    ly += hh; ry += hh;
+    L[i].rem -= take; R[j].rem -= take;
+    if (L[i].rem <= 1e-6) { i++; if (L[i]) ly = L[i].y; }
+    if (R[j].rem <= 1e-6) { j++; if (R[j]) ry = R[j].y; }
+  }
+
+  const path = r => {
+    const a = x0 + NW, b = x1, m = (a + b) / 2;
+    return `M${a},${r.y0} C${m},${r.y0} ${m},${r.y1} ${b},${r.y1} ` +
+      `L${b},${r.y1 + r.h} C${m},${r.y1 + r.h} ${m},${r.y0 + r.h} ${a},${r.y0 + r.h} Z`;
+  };
+  let svg = `<svg class="fl-sankey" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:${H}px">`;
+  svg += '<defs>' + rib.map((r, k) =>
+    `<linearGradient id="g${k}" x1="0" x2="1"><stop offset="0" stop-color="${r.cb}" stop-opacity=".55"/>` +
+    `<stop offset="1" stop-color="${r.cs}" stop-opacity=".55"/></linearGradient>`).join('') + '</defs>';
+  rib.forEach((r, k) => { svg += `<path d="${path(r)}" fill="url(#g${k})"/>`; });
+  L.forEach(b => {
+    svg += `<rect x="${x0}" y="${b.y}" width="${NW}" height="${b.h}" rx="2" fill="${FLB.col(reg, b.code)}"/>`;
+  });
+  R.forEach(b => {
+    svg += `<rect x="${x1}" y="${b.y}" width="${NW}" height="${b.h}" rx="2" fill="${FLB.col(reg, b.code)}"/>`;
+  });
+  svg += '</svg>';
+
+  const lab = (arr, side) => arr.filter(b => b.h >= 15).map(b =>
+    `<div class="fl-sklab ${side}" style="top:${b.y + b.h / 2}px;color:${FLB.col(reg, b.code)}">` +
+    `<b>${b.code}</b><span>${FLB.B(b.v)}</span></div>`).join('');
+  return `<div class="fl-skwrap" style="height:${H}px">${svg}${lab(L, 'l')}${lab(R, 'r')}</div>`;
+}
+
+function flowCalendar(D, code, ym) {
+  const days = {};
+  D.daily.forEach(d => {
+    const b = (d.brokers || []).find(x => x.code === code);
+    if (!b) return;
+    const nv = (b.bval || 0) - (b.sval || 0), nl = (b.blot || 0) - (b.slot || 0);
+    const av = (b.bval || 0) + (b.sval || 0), al = ((b.blot || 0) + (b.slot || 0)) * 100;
+    days[d.date] = { nv, nl, avg: al ? av / al : null };
+  });
+  const all = Object.keys(days).sort();
+  if (!all.length) return { html: '<div class="nodata">Broker ini tidak bertransaksi pada rentang data</div>', months: [] };
+  const months = [...new Set(all.map(x => x.slice(0, 7)))];
+  const m = (ym && months.includes(ym)) ? ym : months[months.length - 1];
+  const [Y, M] = m.split('-').map(Number);
+  const lastDay = new Date(Y, M, 0).getDate();
+
+  const col = d => (new Date(Y, M - 1, d).getDay() + 6) % 7;
+  let first = 1;
+  while (first <= lastDay && col(first) > 4) first++;
+  let cells = '';
+  for (let k = 0; k < col(first); k++) cells += '<div class="fl-cal-c off"></div>';
+  for (let d = first; d <= lastDay; d++) {
+    const c = col(d);
+    if (c > 4) continue;
+    const key = `${Y}-${String(M).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const v = days[key];
+    if (!v) { cells += `<div class="fl-cal-c"><span class="d">${d}</span></div>`; continue; }
+    const up = v.nv >= 0;
+    cells += `<div class="fl-cal-c ${up ? 'up' : 'dn'}"><span class="d">${d}</span>` +
+      `<span class="v">${up ? '↗' : '↘'} ${FLB.B(Math.abs(v.nv))}</span>` +
+      `<span class="l">${FLB.n(Math.abs(v.nl))} lot</span>` +
+      `<span class="a">${v.avg ? 'Rata ' + FLB.n(v.avg) : ''}</span></div>`;
+  }
+  const HR = ['SEN', 'SEL', 'RAB', 'KAM', 'JUM'];
   return {
-    ticker: tk,
-    range: { start: dates[0], end: dates[dates.length - 1], sessions: dates.length },
-    registry: BROKER_REG,
-    daily,
-    foreign,
-    is_dummy: true
+    html: `<div class="fl-cal-hd">${HR.map(x => `<span>${x}</span>`).join('')}</div><div class="fl-cal">${cells}</div>`,
+    months, active: m,
   };
 }
 
-function renderFlow(){
+const FLCAL = { code: null, ym: null };
+function drawBrokerCal(tk, D) {
+  const $ = id => document.getElementById(id);
+  if (!$('flCalCard')) return;
+  if (!D || !D.daily || !D.daily.length) { $('flCalCard').style.display = 'none'; return; }
+  $('flCalCard').style.display = '';
+  const reg = D.registry || {};
+  const act = {};
+  D.daily.forEach(d => (d.brokers || []).forEach(b => {
+    act[b.code] = (act[b.code] || 0) + (b.bval || 0) + (b.sval || 0);
+  }));
+  const codes = Object.keys(act).sort((a, b) => act[b] - act[a]);
+  if (!codes.length) { $('flCalCard').style.display = 'none'; return; }
+  if (!FLCAL.code || !codes.includes(FLCAL.code)) FLCAL.code = codes[0];
+  const i = codes.indexOf(FLCAL.code);
+
+  $('flBrNav').innerHTML =
+    `<button class="fl-nb" data-br="-1"${i === 0 ? ' disabled' : ''}>&lsaquo;</button>` +
+    `<select id="flBrSel" class="fl-dsel">` +
+    codes.map(c => `<option value="${c}"${c === FLCAL.code ? ' selected' : ''}>${c} · ${(reg[c] && reg[c].name) || 'Kode tidak dikenal'}</option>`).join('') +
+    `</select>` +
+    `<button class="fl-nb" data-br="1"${i === codes.length - 1 ? ' disabled' : ''}>&rsaquo;</button>`;
+  $('flBrNav').querySelectorAll('.fl-nb').forEach(b => b.addEventListener('click', () => {
+    const j = codes.indexOf(FLCAL.code) + (+b.dataset.br);
+    if (j < 0 || j >= codes.length) return;
+    FLCAL.code = codes[j]; FLCAL.ym = null; drawBrokerCal(tk, D);
+  }));
+  const brSel = $('flBrSel');
+  if (brSel) brSel.addEventListener('change', e => { FLCAL.code = e.target.value; FLCAL.ym = null; drawBrokerCal(tk, D); });
+
+  const R = flowCalendar(D, FLCAL.code, FLCAL.ym);
+  const BL = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  $('flMonths').innerHTML = (R.months || []).map(m => {
+    const [y, mm] = m.split('-');
+    return `<button class="fl-mt${m === R.active ? ' on' : ''}" data-m="${m}">${BL[+mm - 1]} ${y.slice(2)}</button>`;
+  }).join('');
+  $('flMonths').querySelectorAll('.fl-mt').forEach(b => b.addEventListener('click', () => {
+    FLCAL.ym = b.dataset.m; drawBrokerCal(tk, D);
+  }));
+  $('flCalBody').innerHTML = R.html;
+}
+
+const SMI_STATUS = [
+  { k: 'akum',    n: 'Akumulasi',           c: '#22c98d', d: 'Indeks di atas basis dan tekanan menguat' },
+  { k: 'akumlem', n: 'Akumulasi melemah',   c: '#e0a940', d: 'Masih di atas basis, tetapi tekanan menurun' },
+  { k: 'rebound', n: 'Rebound belum pulih', c: '#4d9fff', d: 'Membaik, namun belum kembali ke basis' },
+  { k: 'dist',    n: 'Distribusi',          c: '#ff5c72', d: 'Indeks di bawah basis dan melemah' },
+  { k: 'netral',  n: 'Netral',              c: '#7a808c', d: 'Belum ada regime yang cukup kuat' },
+  { k: 'transisi',n: 'Netral transisi',     c: '#7a808c', d: 'Gerak belum melewati batas' },
+];
+
+function smiStatus(smi, d5, basis) {
+  const rel = smi - basis;
+  if (Math.abs(rel) <= 2 && Math.abs(d5) < 0.5) return SMI_STATUS[4];
+  if (rel > 0 && d5 >= 0.5) return SMI_STATUS[0];
+  if (rel > 0 && d5 <= -0.5) return SMI_STATUS[1];
+  if (rel < 0 && d5 >= 0.5) return SMI_STATUS[2];
+  if (rel < 0 && d5 <= -0.5) return SMI_STATUS[3];
+  return SMI_STATUS[5];
+}
+
+let SMIPTS = [];
+function drawSMI(code) {
+  const $ = id => document.getElementById(id);
+  const card = $('smiCard'), body = $('smiBody'), note = $('smiNote');
+  if (!card) return;
+  let D = (typeof SMIDATA !== 'undefined') ? SMIDATA[code] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.SMIDATA) ? window.__TERMINAL_DB.SMIDATA[code] : null);
+  if (!D) {
+    card.style.display = 'none';
+    return;
+  }
+  card.style.display = '';
+  const _sel = FLOW.date;
+  const _k = _sel ? D.d.findIndex(x => x.d === _sel) : -1;
+  if (_k > 0) {
+    const cut = D.d.slice(0, _k + 1);
+    const w = cut.slice(-20).map(x => x.smi).sort((a, b) => a - b);
+    const med = w.length % 2 ? w[(w.length - 1) / 2] : (w[w.length / 2 - 1] + w[w.length / 2]) / 2;
+    D = Object.assign({}, D, { d: cut, n: _k + 1, to: _sel, basis: Math.round(med * 100) / 100 });
+  }
+  const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const B = v => v == null ? '—' : (Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + ' T' : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2) + ' M' : (v / 1e6).toFixed(0) + ' jt');
+  const d = D.d, last = d[d.length - 1];
+  const base = d.length >= 6 ? d[d.length - 6].smi : d[0].smi;
+  const d5 = last.smi - base;
+  const S = smiStatus(last.smi, d5, D.basis);
+
+  const line = (() => {
+    const n = d.length;
+    if (n < 2) return '<div class="nodata">Riwayat belum cukup untuk digambar</div>';
+    const medOf = a => { const w = a.slice().sort((p, q) => p - q); const m = w.length >> 1;
+      return w.length % 2 ? w[m] : (w[m - 1] + w[m]) / 2; };
+    const rel = d.map((x, i) => {
+      const w = d.slice(Math.max(0, i - 19), i + 1).map(y => y.smi);
+      return x.smi - medOf(w);
+    });
+
+    const W = 600, H = 150, PL = 2, PR = 2, PT = 8, PB = 4;
+    let lo = Math.min(0, ...rel), hi = Math.max(0, ...rel);
+    const pad = Math.max(0.4, (hi - lo) * 0.16);
+    lo -= pad; hi += pad;
+    const X = i => PL + (i / (n - 1)) * (W - PL - PR);
+    const Y = v => PT + (1 - (v - lo) / (hi - lo)) * (H - PT - PB);
+    const y0 = Y(0);
+    const pts = rel.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+    const area = `M${X(0)},${y0} L` + pts.replace(/ /g, ' L') + ` L${X(n - 1)},${y0} Z`;
+    const ticks = '';
+    const relLast = rel[n - 1];
+    const cLast = relLast >= 0 ? '#22c98d' : '#ff5c72';
+
+    SMIPTS = d.map((x, i) => ({ i, d: x.d, smi: x.smi, rel: rel[i], delta: x.delta,
+      tekan: x.tekan, x: X(i), y: Y(rel[i]) }));
+
+    return `<svg class="smi-line" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">` +
+      `<defs>` +
+      `<clipPath id="smiUp"><rect x="0" y="0" width="${W}" height="${y0}"/></clipPath>` +
+      `<clipPath id="smiDn"><rect x="0" y="${y0}" width="${W}" height="${H - y0}"/></clipPath>` +
+      `<linearGradient id="smiGu" x1="0" y1="0" x2="0" y2="1">` +
+      `<stop offset="0" stop-color="#22c98d" stop-opacity=".30"/><stop offset="1" stop-color="#22c98d" stop-opacity="0"/></linearGradient>` +
+      `<linearGradient id="smiGd" x1="0" y1="1" x2="0" y2="0">` +
+      `<stop offset="0" stop-color="#ff5c72" stop-opacity=".30"/><stop offset="1" stop-color="#ff5c72" stop-opacity="0"/></linearGradient>` +
+      `</defs>` +
+      `<path d="${area}" fill="url(#smiGu)" clip-path="url(#smiUp)"/>` +
+      `<path d="${area}" fill="url(#smiGd)" clip-path="url(#smiDn)"/>` +
+      `<line x1="${PL}" y1="${y0.toFixed(1)}" x2="${W - PR}" y2="${y0.toFixed(1)}" ` +
+      `stroke="#7a808c" stroke-width="1" stroke-dasharray="4 4" opacity=".7"/>` +
+      `<polyline points="${pts}" fill="none" stroke="#e0a940" stroke-width="1.8" ` +
+      `vector-effect="non-scaling-stroke" stroke-linejoin="round"/>` +
+      `<line class="smi-cross" x1="0" y1="${PT}" x2="0" y2="${H - PB}" ` +
+      `stroke="#7a808c" stroke-width="1" opacity="0"/>` +
+      `<circle class="smi-hov" cx="0" cy="0" r="4" fill="#e0a940" opacity="0"/>` +
+      `<circle cx="${X(n - 1).toFixed(1)}" cy="${Y(relLast).toFixed(1)}" r="3.2" fill="${cLast}"/>` +
+      ticks + `</svg>` +
+      `<div class="smi-tip" hidden></div>` +
+      `<div class="smi-lg"><span><i class="d"></i>acuan berjalan (median 20 sesi sebelumnya)</span>` +
+      `<span><i class="u"></i>di atas acuan</span><span><i class="n"></i>di bawah acuan</span>` +
+      `<span class="rg">${d[0].d} → ${last.d}</span></div>`;
+  })();
+
+  const asalID = o => ({foreign:'Asing', domestic:'Domestik', bumn:'BUMN'})[o] || 'Tidak diketahui';
+  const smiAndil = (jml) => {
+    const F = (typeof FLOWDATA !== 'undefined') ? FLOWDATA[code] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.FLOWDATA) ? window.__TERMINAL_DB.FLOWDATA[code] : null);
+    if (!F) return null;
+    let sisa = F.daily;
+    if (FLOW.date) { const k = sisa.findIndex(x => x.date === FLOW.date); if (k >= 0) sisa = sisa.slice(0, k + 1); }
+    const w = jml > 0 ? sisa.slice(-jml) : sisa.slice(-1);
+    if (!w.length) return null;
+    let pem = 0, peny = 0;
+    const m = new Map();
+    w.forEach(hari => {
+      const S = hari.brokers || [];
+      const tv = S.reduce((a, b) => a + (b.bval || 0) + (b.sval || 0), 0);
+      const tf = S.reduce((a, b) => a + (b.bfreq || 0) + (b.sfreq || 0), 0);
+      if (tf <= 0 || tv <= 0) return;
+      const tiket = tv / tf;
+      S.forEach(b => {
+        const a = m.get(b.code) || { c: b.code, v: 0, k: 0, bv: 0, bf: 0, sv: 0, sf: 0 };
+        a.v += (b.bval || 0) - (b.sval || 0);
+        a.bv += b.bval || 0; a.bf += b.bfreq || 0;
+        a.sv += b.sval || 0; a.sf += b.sfreq || 0;
+        [[b.bval || 0, b.bfreq || 0, 1], [b.sval || 0, b.sfreq || 0, -1]].forEach(([val, frq, tanda]) => {
+          if (frq <= 0 || val <= 0) return;
+          const bobot = (val / frq) / tiket;
+          a.k += tanda * val * bobot; pem += tanda * val * bobot; peny += val * bobot;
+        });
+        m.set(b.code, a);
+      });
+    });
+    if (peny <= 0) return null;
+    const baris = [...m.values()].map(a => ({ c: a.c, v: Math.round(a.v),
+      k: Math.round(a.k / peny * 10000) / 100,
+      xb: a.bf ? Math.round((a.bv / a.bf) / (peny / peny) * 0) : null }));
+    const tvAll = w.reduce((s, h2) => s + (h2.brokers || []).reduce((a, b) => a + (b.bval || 0) + (b.sval || 0), 0), 0);
+    const tfAll = w.reduce((s, h2) => s + (h2.brokers || []).reduce((a, b) => a + (b.bfreq || 0) + (b.sfreq || 0), 0), 0);
+    const tiketAll = tfAll ? tvAll / tfAll : 0;
+    [...m.values()].forEach((a, ix) => {
+      baris[ix].xb = (a.bf && a.bv && tiketAll) ? Math.round((a.bv / a.bf) / tiketAll * 10) / 10 : null;
+      baris[ix].xs = (a.sf && a.sv && tiketAll) ? Math.round((a.sv / a.sf) / tiketAll * 10) / 10 : null;
+    });
+    return { baris, tekan: pem / peny * 100, label: _smiLabel(w) };
+  };
+  const _smiLabel = w => w.length === 1 ? w[0].date
+    : w.length + ' sesi (' + w[0].date + ' → ' + w[w.length - 1].date + ')';
+
+  const _hasilAndil = smiAndil(+(FLOW.agg.smi || 0));
+  const _andilNaik = _hasilAndil ? _hasilAndil.baris.filter(x => x.k > 0).sort((a, b) => b.k - a.k).slice(0, 6) : [];
+  const _andilTurun = _hasilAndil ? _hasilAndil.baris.filter(x => x.k < 0).sort((a, b) => a.k - b.k).slice(0, 6) : [];
+  const _nNaik = _hasilAndil ? _hasilAndil.baris.filter(x => x.k > 0).length : 0;
+  const _nTurun = _hasilAndil ? _hasilAndil.baris.filter(x => x.k < 0).length : 0;
+  const _labelAndil = _hasilAndil ? _hasilAndil.label : (last ? last.d : '');
+
+  const attr = (arr, sisi) => {
+    if (!arr || !arr.length) return `<tr><td class="lt" colspan="6">Tidak ada broker pada sisi ini.</td></tr>`;
+    return arr.map(x => `<tr><td class="lt">${x.c}</td>` +
+      `<td>${asalID((typeof BROKER_REG !== 'undefined' && BROKER_REG[x.c]) ? BROKER_REG[x.c].origin : '')}</td>` +
+      `<td class="v" style="color:${x.v >= 0 ? '#22c98d' : '#ff5c72'}">${(x.v > 0 ? '+' : '') + B(x.v)}</td>` +
+      `<td class="v">${x.xb ? nf(x.xb, 1) + '×' : '—'}</td>` +
+      `<td class="v">${x.xs ? nf(x.xs, 1) + '×' : '—'}</td>` +
+      `<td class="v" style="color:${sisi === 'b' ? '#22c98d' : '#ff5c72'}">${(x.k > 0 ? '+' : '') + nf(x.k, 2)}%</td></tr>`).join('');
+  };
+
+  if (body) {
+    body.innerHTML =
+      `<div class="smi-head"><div class="smi-big" style="color:${S.c}">${nf(last.smi)}</div>` +
+      `<div class="smi-st" style="background:${S.c}1f;color:${S.c}">${S.n}</div>` +
+      `<div class="smi-sub">acuan ${nf(D.basis)} · selisih ${last.smi - D.basis >= 0 ? '+' : ''}${nf(last.smi - D.basis)} ` +
+      `· perubahan 5 sesi ${d5 >= 0 ? '+' : ''}${nf(d5)} · ${D.n} sesi · ${S.d}</div></div>` +
+
+      `<div class="smi-grid">` +
+      `<div class="smi-m"><div class="k">Perubahan hari ini</div><div class="v" style="color:${last.delta >= 0 ? '#22c98d' : '#ff5c72'}">${last.delta >= 0 ? '+' : ''}${nf(last.delta)}</div></div>` +
+      `<div class="smi-m"><div class="k">Tekanan bersih</div><div class="v" style="color:${last.tekan >= 0 ? '#22c98d' : '#ff5c72'}">${nf(last.tekan * 100, 1)}%</div></div>` +
+      `<div class="smi-m"><div class="k">Tekanan beli</div><div class="v" style="color:#22c98d">${nf(last.beli, 1)}%</div><div class="k" style="margin-top:2px">${last.nBeli} broker</div></div>` +
+      `<div class="smi-m"><div class="k">Tekanan jual</div><div class="v" style="color:#ff5c72">${nf(last.jual, 1)}%</div><div class="k" style="margin-top:2px">${last.nJual} broker</div></div>` +
+      `<div class="smi-m"><div class="k">Nilai transaksi</div><div class="v">${B(last.nilai)}</div><div class="k" style="margin-top:2px">${last.nBroker} broker aktif</div></div>` +
+      `<div class="smi-m"><div class="k">VWAP sesi</div><div class="v">${last.vwap ? nf(last.vwap, 0) : '—'}</div></div>` +
+      `</div>` +
+
+      `<div class="smi-lwrap">${line}</div>` +
+
+      ((kepala) =>
+        `<table class="rsk-stat smi-attr">` +
+        `<tr class="smi-sec"><td class="lt sec-up" colspan="6">Mendorong naik · 6 terbesar dari ${_nNaik} broker · ${_labelAndil}</td></tr>` +
+        kepala + attr(_andilNaik, 'b') +
+        `<tr class="smi-sec"><td class="lt sec-dn" colspan="6">Mendorong turun · 6 terbesar dari ${_nTurun} broker · ${_labelAndil}</td></tr>` +
+        kepala + attr(_andilTurun, 's') +
+        `</table>`
+      )(`<tr class="smi-hd"><th class="lt">Broker</th><th>Asal</th><th>Net</th><th>Ukuran beli</th><th>Ukuran jual</th><th>Kontribusi</th></tr>`);
+
+    (function () {
+      const wrap = body.querySelector('.smi-lwrap');
+      const svg = wrap && wrap.querySelector('.smi-line');
+      const tip = wrap && wrap.querySelector('.smi-tip');
+      if (!svg || !tip || !SMIPTS.length) return;
+      const cross = svg.querySelector('.smi-cross');
+      const hov = svg.querySelector('.smi-hov');
+      const VB = 600;
+
+      const tampil = (clientX) => {
+        const r = svg.getBoundingClientRect();
+        if (!r.width) return;
+        const vx = (clientX - r.left) / r.width * VB;
+        let p = SMIPTS[0], jarak = Infinity;
+        for (const q of SMIPTS) { const j = Math.abs(q.x - vx); if (j < jarak) { jarak = j; p = q; } }
+        if (cross) { cross.setAttribute('x1', p.x); cross.setAttribute('x2', p.x); cross.style.opacity = '1'; }
+        if (hov) { hov.setAttribute('cx', p.x); hov.setAttribute('cy', p.y); hov.style.opacity = '1'; }
+        tip.hidden = false;
+        tip.innerHTML = `<b>${p.d}</b><br>SMI: <b>${p.smi.toFixed(2)}</b> (selisih ${(p.rel >= 0 ? '+' : '') + p.rel.toFixed(2)})<br>` +
+          `Perubahan: <span style="color:${p.delta >= 0 ? '#22c98d' : '#ff5c72'}">${(p.delta >= 0 ? '+' : '') + p.delta.toFixed(2)}</span> · ` +
+          `Tekanan: <span style="color:${p.tekan >= 0 ? '#22c98d' : '#ff5c72'}">${(p.tekan * 100).toFixed(1)}%</span>`;
+        let px = (p.x / VB) * r.width;
+        if (px + 170 > r.width) px = r.width - 170;
+        tip.style.left = Math.max(0, px) + 'px';
+      };
+      const sembunyi = () => {
+        if (cross) cross.style.opacity = '0';
+        if (hov) hov.style.opacity = '0';
+        tip.hidden = true;
+      };
+      svg.addEventListener('mousemove', e => tampil(e.clientX));
+      svg.addEventListener('mouseleave', sembunyi);
+      svg.addEventListener('touchstart', e => { if (e.touches[0]) tampil(e.touches[0].clientX); }, { passive: true });
+      svg.addEventListener('touchend', sembunyi);
+    })();
+  }
+}
+
+function renderFlow() {
+  if (FLOW.active !== active) FLOW.date = null;
   const warn = document.getElementById('flowWarn'), body = document.getElementById('flowBody');
   const D = (typeof FLOWDATA !== 'undefined' && FLOWDATA[active]) ? FLOWDATA[active] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.FLOWDATA) ? window.__TERMINAL_DB.FLOWDATA[active] : null);
   if (!D || !D.daily || !D.daily.length) {
     if (body) body.style.display = 'none';
+    const nav = document.getElementById('flDateNav'); if (nav) nav.innerHTML = '';
+    drawSMI(active);
     if (warn) warn.innerHTML = '<div class="note w"><b>Data aliran broker untuk ' + (active || 'emiten ini') + ' belum ditarik.</b> ' +
       'Tab ini membaca <i>broker summary</i> (nilai, lot, frekuensi, harga rata-rata per broker per hari) dan <i>foreign flow</i> dari Sectors API. ' +
       'Belum ada satu angka pun yang ditampilkan di sini karena datanya memang belum tersedia — bukan diisi perkiraan. ' +
@@ -2796,34 +3338,92 @@ function renderFlow(){
   }
   if (body) body.style.display = '';
   if (warn) warn.innerHTML = '';
+  drawFlowNav(active);
   drawFlow(active);
+  drawSMI(active);
 }
 
 function drawFlow(tk) {
   FLOW.active = tk;
-  const D = (typeof FLOWDATA !== 'undefined' && FLOWDATA[tk]) ? FLOWDATA[tk] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.FLOWDATA) ? window.__TERMINAL_DB.FLOWDATA[tk] : null);
+  const D0 = (typeof FLOWDATA !== 'undefined' && FLOWDATA[tk]) ? FLOWDATA[tk] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.FLOWDATA) ? window.__TERMINAL_DB.FLOWDATA[tk] : null);
+  const _i = flowIdx(tk);
+  const D = (!D0 || _i < 0) ? D0 : Object.assign({}, D0, {
+    daily: D0.daily.slice(0, _i + 1),
+    foreign: (D0.foreign || []).slice(0, _i + 1),
+    day: D0.daily[_i],
+    range: { start: D0.daily[0].date, end: D0.daily[_i].date, sessions: _i + 1 },
+  });
   if (!D || !D.daily || !D.daily.length) return;
+
   const has = (typeof Chart !== 'undefined');
-  const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', pur: '#b794f6', mut: '#7a808c', grid: 'rgba(255,255,255,0.045)', axis: '#22252c' };
-  const $ = id => (document.getElementById(id) || (typeof id === 'string' && (id.startsWith('#') || id.startsWith('.')) ? document.querySelector(id) : null) || createSafeDOMProxy());
+  const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', pur: '#b794f6', mut: '#7a808c', grid: 'rgba(255,255,255,0.045)', axis: '#22252c', cyn: '#2ee6d6' };
+  const $ = id => document.getElementById(id);
   const grid = { grid: { color: C.grid }, ticks: { color: C.mut }, border: { color: C.axis } };
-  const B = v => v == null ? '—' : (Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2) + ' M' : (v / 1e6).toFixed(0) + ' jt');
+  const noLeg = { legend: { display: false } };
   _flClear();
 
-  const reg = D.registry || BROKER_REG;
-  const originOf = c => { const r = reg[c] || BROKER_REG[c]; if (!r) return 'unknown'; return (r.origin || 'unknown').toLowerCase(); };
+  const B = v => v == null ? '—' : (Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + ' T' : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2) + ' M' : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + ' jt' : Math.round(v).toLocaleString('id-ID'));
+  const nf = (v, d = 0) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const reg = D.registry || (typeof BROKER_REG !== 'undefined' ? BROKER_REG : {});
+  const originOf = c => { const r = reg[c] || (typeof BROKER_REG !== 'undefined' ? BROKER_REG[c] : null); if (!r) return 'unknown'; return (r.origin || 'unknown').toLowerCase(); };
+  const cohortOf = c => { const r = reg[c] || (typeof BROKER_REG !== 'undefined' ? BROKER_REG[c] : null); if (!r) return 'mixed'; return (r.cohort || 'mixed').toLowerCase(); };
   const colOf = c => { const o = originOf(c); return o === 'foreign' ? C.red : (o === 'bumn' ? C.grn : (o === 'domestic' ? C.pur : C.mut)); };
 
-  if ($('flowRange')) $('flowRange').innerHTML = (D.from && D.to ? `${D.from} — ${D.to} · ${D.daily.length} sesi` : `${D.daily.length} sesi`);
+  const mkRows = src => {
+    const m = new Map();
+    src.forEach(day => (day.brokers || []).forEach(b => {
+      const a = m.get(b.code) || { code: b.code, bval: 0, sval: 0, blot: 0, slot: 0, bfreq: 0, sfreq: 0 };
+      a.bval += b.bval || 0; a.sval += b.sval || 0; a.blot += b.blot || 0; a.slot += b.slot || 0;
+      a.bfreq += b.bfreq || 0; a.sfreq += b.sfreq || 0;
+      m.set(b.code, a);
+    }));
+    return [...m.values()].map(a => ({ ...a, net: a.bval - a.sval,
+      bavg: a.blot ? a.bval / (a.blot * 100) : null, savg: a.slot ? a.sval / (a.slot * 100) : null }));
+  };
 
-  const agg = new Map();
-  D.daily.forEach(day => { (day.brokers || []).forEach(b => {
-    const a = agg.get(b.code) || { code: b.code, bval: 0, sval: 0, blot: 0, slot: 0, bfreq: 0, sfreq: 0 };
-    a.bval += b.bval || 0; a.sval += b.sval || 0; a.blot += b.blot || 0; a.slot += b.slot || 0;
-    a.bfreq += b.bfreq || 0; a.sfreq += b.sfreq || 0;
-    agg.set(b.code, a);
-  }); });
-  const rows = [...agg.values()].map(a => ({ ...a, net: a.bval - a.sval, bavg: a.blot ? a.bval / (a.blot * 100) : null, savg: a.slot ? a.sval / (a.slot * 100) : null }));
+  const _win = n => (n > 0 ? D.daily.slice(-n) : (D.day ? [D.day] : []));
+  const _label = w => (!w || !w.length) ? '' :
+    (w.length === 1 ? w[0].date + ' · sesi tunggal'
+      : w.length + ' sesi (' + w[0].date + ' → ' + w[w.length - 1].date + ')');
+  const _gab = w => {
+    if (!w || w.length <= 1) return (w && w[0]) || D.day;
+    const m = new Map();
+    w.forEach(hari => (hari.brokers || []).forEach(b => {
+      const a = m.get(b.code) || { code: b.code, bval: 0, sval: 0, blot: 0, slot: 0, bfreq: 0, sfreq: 0 };
+      a.bval += b.bval || 0; a.sval += b.sval || 0;
+      a.blot += b.blot || 0; a.slot += b.slot || 0;
+      a.bfreq += b.bfreq || 0; a.sfreq += b.sfreq || 0;
+      m.set(b.code, a);
+    }));
+    const br = [...m.values()].map(a => ({ ...a,
+      bavg: a.blot ? a.bval / (a.blot * 100) : null,
+      savg: a.slot ? a.sval / (a.slot * 100) : null }))
+      .sort((x, y) => (y.bval + y.sval) - (x.bval + x.sval));
+    return { date: w[0].date + ' → ' + w[w.length - 1].date, brokers: br };
+  };
+
+  const _wAksi = _win(+(FLOW.agg.ringkas || 0));
+  const _wRing = _win(+(FLOW.agg.ringkas || 0));
+  const _wSbr  = _win(+(FLOW.agg.sebar || 0));
+  const rows    = mkRows(_wAksi);
+  const rowsAll = mkRows(D.daily);
+
+  [['flSumTF','ringkas'],['flDistTF','sebar']].forEach(([id,kunci]) => {
+    const el = $(id); if (!el) return;
+    el.innerHTML = rngChip(kunci, tk) +
+      (kunci === 'ringkas'
+        ? `<button class="net-sw${FLOW.sumNet ? ' on' : ''}" id="flNetSw" ` +
+          `title="tampilkan nilai bersih tiap broker">Net<i></i></button>`
+        : '');
+    wireRngChip(kunci, tk);
+  });
+  if ($('flNetSw') && !$('flNetSw').dataset.wired) {
+    $('flNetSw').dataset.wired = '1';
+    $('flNetSw').addEventListener('click', () => { FLOW.sumNet = !FLOW.sumNet; drawFlow(FLOW.active); });
+  }
+
+  if ($('flowRange')) $('flowRange').innerHTML = (_wAksi.length > 1 ? _label(_wAksi) : '');
+
   const buyers = rows.filter(r => r.net > 0).sort((a, b) => b.net - a.net);
   const sellers = rows.filter(r => r.net < 0).sort((a, b) => a.net - b.net);
   const totBuy = buyers.reduce((s, r) => s + r.net, 0);
@@ -2835,13 +3435,14 @@ function drawFlow(tk) {
   const skew = (t5b - t5s) / denom;
   const pos = Math.max(0, Math.min(100, (skew + 1) / 2 * 100));
   if ($('flGaugeMark')) $('flGaugeMark').style.left = pos + '%';
-  const label = skew > 0.35 ? 'BIG ACCUMULATION' : (skew > 0.12 ? 'Akumulasi' : (skew < -0.35 ? 'BIG DISTRIBUTION' : (skew < -0.12 ? 'Distribusi' : 'Netral')));
+  const label = skew > 0.35 ? 'BIG ACCUMULATION' : skew > 0.12 ? 'Akumulasi' : skew < -0.35 ? 'BIG DISTRIBUTION' : skew < -0.12 ? 'Distribusi' : 'Netral';
   const lcol = skew > 0.12 ? C.grn : (skew < -0.12 ? C.red : C.amb);
   if ($('flVerdict')) $('flVerdict').innerHTML =
-    `<b style="color:${lcol}">${label}</b> · skew net broker <b>${(skew * 100).toFixed(0)}%</b> ` +
-    `(top-5 beli bersih ${B(t5b)} vs top-5 jual bersih ${B(t5s)})`;
+    `<b style="color:${lcol}">${label}</b> · condong <b>${(skew * 100).toFixed(0)}%</b> ke sisi itu ` +
+    `(5 pembeli terbesar ${B(t5b)} lawan 5 penjual terbesar ${B(t5s)})`;
 
-  const foreignNet = (D.foreign || []).reduce((s, f) => s + (f.net || 0), 0);
+  const _tglSet = new Set(_wAksi.map(x => x.date));
+  const foreignNet = (D.foreign || []).reduce((s, f) => s + (_tglSet.has(f.date) ? (f.net || 0) : 0), 0);
   const fNetRows = rows.filter(r => originOf(r.code) === 'foreign').reduce((s, r) => s + r.net, 0);
   const nBroker = rows.length;
   const conc = totBuy ? (buyers.slice(0, 3).reduce((s, r) => s + r.net, 0) / totBuy * 100) : null;
@@ -2851,127 +3452,375 @@ function drawFlow(tk) {
     ['TOTAL NET BELI', B(totBuy), C.grn, buyers.length + ' broker'],
     ['TOTAL NET JUAL', B(totSell), C.red, sellers.length + ' broker'],
     ['KONSENTRASI TOP-3', conc == null ? '—' : conc.toFixed(0) + '%', C.amb, 'dari total net beli'],
-    ['NET ASING (BROKER)', B(fNetRows), fNetRows >= 0 ? C.grn : C.red, 'agregat broker asing'],
+    ['NET ASING (BROKER)', B(fNetRows), fNetRows >= 0 ? C.grn : C.red, _wAksi.length > 1 ? 'rentang ini' : 'sesi ini'],
     ['NET ASING (RG)', (D.foreign && D.foreign.length) ? B(foreignNet) : '—', foreignNet >= 0 ? C.grn : C.red, 'pasar reguler'],
-    ['BROKER AKTIF', nBroker, '', D.daily.length + ' sesi'],
+    ['BROKER AKTIF', nBroker, '', _wAksi.length > 1 ? (_wAksi.length + ' sesi') : (D.day ? D.day.date : '—')],
   ];
   if ($('flowBadges')) $('flowBadges').innerHTML = bd.map(([l, v, c, s]) =>
     `<div class="rsk-bdg"><div class="k">${l}</div><div class="v"${c ? ` style="color:${c}"` : ''}>${v}</div><div class="s">${s}</div></div>`).join('');
 
-  if ($('flowSummary')) $('flowSummary').innerHTML = flowSummaryDay(D.daily[D.daily.length - 1], reg, FLOW.netMode !== false);
+  if ($('flowSummary')) $('flowSummary').innerHTML = flowSummaryDay(_gab(_wRing), reg, !!FLOW.sumNet);
+  if ($('flSumHd')) $('flSumHd').textContent = (_wRing.length > 1 ? _label(_wRing) + ' · ' : '') + 'nilai, lot, frekuensi, harga rata-rata';
 
-  const maxAbs = Math.max(buyers[0] ? buyers[0].net : 0, sellers[0] ? Math.abs(sellers[0].net) : 0, 1);
-  const mk = r => {
-    const w = Math.abs(r.net) / maxAbs * 100, buy = r.net > 0;
-    return `<div class="fl-row">
-      <span class="fl-code" style="color:${colOf(r.code)}">${r.code}</span>
-      <span class="fl-bar"><i style="width:${w}%;background:${buy ? C.grn : C.red};margin-left:${buy ? '0' : 'auto'}"></i></span>
-      <span class="fl-val" style="color:${buy ? C.grn : C.red}">${buy ? '+' : '−'}${B(Math.abs(r.net))}</span>
-    </div>`;
-  };
-  if ($('flowDist')) $('flowDist').innerHTML =
-    '<div class="fl-dist"><div class="fl-col"><div class="fl-h" style="color:' + C.grn + '">Net Buyer</div>' +
-    (buyers.slice(0, 10).map(mk).join('') || '<div class="empty">tidak ada</div>') + '</div>' +
-    '<div class="fl-col"><div class="fl-h" style="color:' + C.red + '">Net Seller</div>' +
-    (sellers.slice(0, 10).map(mk).join('') || '<div class="empty">tidak ada</div>') + '</div></div>';
+  if ($('flowDist')) {
+    const w = Math.max(280, $('flowDist').clientWidth || 360);
+    $('flowDist').innerHTML = flowSankey(_gab(_wSbr), reg, w);
+  }
+  if ($('flDistHd')) $('flDistHd').textContent = 'lebar pita sebanding nilai bersih';
 
-  const focus = [...buyers.slice(0, 3), ...sellers.slice(0, 3)].map(r => r.code);
-  const dates = D.daily.map(d => d.date);
+  drawBrokerCal(tk, D0);
+
+  const BF_PAL = ['#4d9fff', '#22c98d', '#e0a940', '#b794f6', '#ff5c72', '#2ee6d6', '#ff9f45', '#7bd88f', '#f472b6', '#a3a3ff'];
+  const bfCol = i => BF_PAL[i % BF_PAL.length];
+
+  if (!FLOW.pick || FLOW.pickOf !== tk) {
+    const bA = rowsAll.filter(r => r.net > 0).sort((a, b) => b.net - a.net);
+    const sA = rowsAll.filter(r => r.net < 0).sort((a, b) => a.net - b.net);
+    FLOW.pick = [...bA.slice(0, 3), ...sA.slice(0, 3)].map(r => r.code);
+    FLOW.pickOf = tk;
+  }
+  const focus = FLOW.pick.filter(c => rowsAll.some(r => r.code === c));
+  const metric = FLOW.metric || 'val';
+  const tf = +(FLOW.tf || 0);
+  const win = tf > 0 ? D.daily.slice(-tf) : D.daily;
+  const dates = win.map(d => d.date);
+  const unit = metric === 'val' ? 'M' : 'rb lot';
   const series = focus.map((code, idx) => {
     let cum = 0;
-    const data = D.daily.map(day => {
+    const data = win.map(day => {
       const b = (day.brokers || []).find(x => x.code === code);
-      cum += b ? ((b.bval || 0) - (b.sval || 0)) : 0;
-      return Math.round(cum / 1e9 * 100) / 100;
+      if (b) cum += metric === 'val' ? ((b.bval || 0) - (b.sval || 0)) : ((b.blot || 0) - (b.slot || 0));
+      return metric === 'val' ? Math.round(cum / 1e9 * 100) / 100 : Math.round(cum / 1e3 * 10) / 10;
     });
-    return { label: code, data, borderColor: colOf(code), borderWidth: 1.8, pointRadius: 0, tension: .15, borderDash: idx >= 3 ? [4, 3] : undefined };
+    return { label: code, data, borderColor: bfCol(idx), backgroundColor: bfCol(idx), borderWidth: 2, pointRadius: 0, tension: .18 };
   });
+  if ($('flowBFHd')) $('flowBFHd').textContent =
+    (metric === 'val' ? 'akumulasi nilai net' : 'akumulasi lot net') + ' per broker · ' +
+    dates.length + ' sesi' + (dates.length ? ' (' + dates[0] + ' → ' + dates[dates.length - 1] + ')' : '');
 
   if (has && $('flowBrokerChart')) {
     FLOW.charts.push(new Chart($('flowBrokerChart'), { type: 'line',
-      data: { labels: dates, datasets: series.filter(s => !FLOW.hidden.has(s.label)) },
+      data: { labels: dates, datasets: series },
       options: { responsive: true, maintainAspectRatio: false, animation: false,
-        plugins: { legend: { display: true, labels: { color: C.mut, boxWidth: 10 } } },
-        scales: { x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 8 } }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' M' } } } } }));
+        interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { display: false },
+          tooltip: { callbacks: { label: c => c.dataset.label + '  ' + c.formattedValue + ' ' + unit } } },
+        scales: { x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6, maxRotation: 0, autoSkip: true } },
+          y: { ...grid, ticks: { color: C.mut, callback: v => v + ' ' + unit } } } } }));
+  }
+
+  if ($('flowChips')) {
+    const semua = rowsAll.slice().sort((a, b) => (b.bval + b.sval) - (a.bval + a.sval));
+    $('flowChips').innerHTML =
+      focus.map((c, i) => `<span class="fl-chip" data-c="${c}" style="border-color:${bfCol(i)};color:${bfCol(i)}">` +
+        `<i style="background:${bfCol(i)}"></i>${c}<b class="x">×</b></span>`).join('') +
+      `<button class="fl-add" id="flAdd">+</button>` +
+      `<div class="fl-pop" id="flPop" hidden>` +
+        semua.filter(r => !focus.includes(r.code)).slice(0, 40).map(r =>
+          `<button data-add="${r.code}"><b>${r.code}</b><span>${(reg[r.code] && reg[r.code].name) || ''}</span></button>`).join('') +
+      `</div>`;
+  }
+
+  if ($('flowMetric') && !$('flowMetric').dataset.wired) {
+    $('flowMetric').dataset.wired = '1';
+    $('flowMetric').addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      FLOW.metric = b.dataset.m; drawFlow(FLOW.active);
+    });
+  }
+  if ($('flowTF') && !$('flowTF').dataset.wired) {
+    $('flowTF').dataset.wired = '1';
+    $('flowTF').addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      FLOW.tf = +b.dataset.t; drawFlow(FLOW.active);
+    });
+  }
+  if ($('flowMetric')) $('flowMetric').querySelectorAll('button').forEach(b =>
+    b.classList.toggle('on', b.dataset.m === metric));
+  if ($('flowTF')) $('flowTF').querySelectorAll('button').forEach(b =>
+    b.classList.toggle('on', +b.dataset.t === tf));
+
+  if ($('flowChips') && !$('flowChips').dataset.wired) {
+    $('flowChips').dataset.wired = '1';
+    $('flowChips').addEventListener('click', e => {
+      const add = e.target.closest('[data-add]');
+      if (add) { FLOW.pick = [...FLOW.pick, add.dataset.add]; drawFlow(FLOW.active); return; }
+      if (e.target.closest('#flAdd')) {
+        const pop = document.getElementById('flPop');
+        if (pop) pop.hidden = !pop.hidden;
+        return;
+      }
+      const ch = e.target.closest('.fl-chip');
+      if (ch) { FLOW.pick = FLOW.pick.filter(x => x !== ch.dataset.c); drawFlow(FLOW.active); }
+    });
+    document.addEventListener('click', e => {
+      const pop = document.getElementById('flPop');
+      if (pop && !pop.hidden && !e.target.closest('#flPop') && !e.target.closest('#flAdd')) pop.hidden = true;
+    });
   }
 
   const F = D.foreign || [];
   if (has && F.length && $('flowForeignChart')) {
     const fd = F.map(x => Math.round((x.net || 0) / 1e9 * 100) / 100);
     FLOW.charts.push(new Chart($('flowForeignChart'), { type: 'bar',
-      data: { labels: F.map(x => x.date), datasets: [{ data: fd, backgroundColor: fd.map(v => v >= 0 ? C.grn : C.red) }] },
-      options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { display: false } },
-        scales: { x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 8 } }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' M' } } } } }));
+      data: { labels: F.map(x => x.date), datasets: [{ data: fd,
+        backgroundColor: fd.map(v => v >= 0 ? 'rgba(34,201,141,.6)' : 'rgba(255,92,114,.6)') }] },
+      options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: noLeg,
+        scales: { x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6 } }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' M' } } } } }));
+    let cum = 0; const fc = fd.map(v => { cum += v; return Math.round(cum * 100) / 100; });
+    FLOW.charts.push(new Chart($('flowForeignCum'), { type: 'line',
+      data: { labels: F.map(x => x.date), datasets: [{ data: fc, borderColor: C.blu, borderWidth: 1.8, pointRadius: 0, tension: .15,
+        fill: true, backgroundColor: 'rgba(77,159,255,.08)' }] },
+      options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: noLeg,
+        scales: { x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6 } }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' M' } } } } }));
   }
 
-  drawSMI(tk);
-  drawBrokerCal(tk, D);
+  /* ---- Posisi & P/L Broker ---- */
+  const mode = FLOW.plmode || 'all';
+  if ($('flPLHd')) $('flPLHd').textContent = (_wAksi.length > 1 ? _label(_wAksi) + ' · ' : '') + 'estimasi laba/rugi posisi dari rentang ini';
 
-  /* ---- ADVANCE & ANALISIS NARATIF ---- */
-  let ADV = null;
-  let lastPx = null;
-  try {
-    const R = (typeof RISKDATA !== 'undefined') ? RISKDATA[tk] : null;
-    if (R && R.close) lastPx = R.close[R.close.length - 1];
+  if ($('flPL')) {
+    const n = +(FLOW.agg.pl || 0);
+    const rentangPL = n > 0 ? D.daily.slice(-n) : D.daily;
+    const seen = new Set();
+    const hitungPL = arr => {
+      const bw = {};
+      arr.forEach(day => (day.brokers || []).forEach(b => {
+        const a = bw[b.code] || { code: b.code, bval: 0, sval: 0, blot: 0, slot: 0 };
+        a.bval += b.bval || 0; a.sval += b.sval || 0;
+        a.blot += b.blot || 0; a.slot += b.slot || 0;
+        bw[b.code] = a;
+      }));
 
-    const bw = {};
-    D.daily.forEach(day => { (day.brokers || []).forEach(b => {
-      const a = bw[b.code] || { code: b.code, bval: 0, sval: 0, blot: 0, slot: 0 };
-      a.bval += b.bval || 0; a.sval += b.sval || 0; a.blot += b.blot || 0; a.slot += b.slot || 0;
-      bw[b.code] = a;
-    }); });
-    const pl = Object.values(bw).map(b => {
-      const netVal = b.bval - b.sval, netLot = b.blot - b.slot;
-      const bAvg = b.blot ? b.bval / (b.blot * 100) : null;
-      const sAvg = b.slot ? b.sval / (b.slot * 100) : null;
-      let avgPrice = null;
-      if (netLot > 0 && b.blot) avgPrice = b.bval / (b.blot * 100);
-      else if (netLot < 0 && b.slot) avgPrice = b.sval / (b.slot * 100);
-      let plVal = null, plPct = null;
-      if (avgPrice != null && lastPx != null && netLot !== 0) {
-        plVal = (lastPx - avgPrice) * netLot * 100;
-        plPct = (lastPx / avgPrice - 1) * 100 * (netLot > 0 ? 1 : -1);
+      const R_ticker = (typeof RISKDATA !== 'undefined') ? RISKDATA[tk] : null;
+      let pxTutup = (R_ticker && R_ticker.close) ? R_ticker.close[R_ticker.close.length - 1] : null;
+      if (!pxTutup && D.daily.length) {
+        const dLast = D.daily[D.daily.length - 1];
+        const bLast = (dLast.brokers || []).find(b => b.bval && b.blot);
+        if (bLast) pxTutup = bLast.bval / (bLast.blot * 100);
       }
-      return { code: b.code, netVal, netLot, bAvg, sAvg, avgPrice, plVal, plPct };
-    }).filter(r => r.netLot !== 0).sort((a, b) => Math.abs(b.netVal) - Math.abs(a.netVal));
 
-    const half = Math.floor(D.daily.length / 2);
-    const d1 = D.daily.slice(0, half), d2 = D.daily.slice(half);
-    const sum1 = {}, sum2 = {};
-    d1.forEach(day => { (day.brokers || []).forEach(b => { sum1[b.code] = (sum1[b.code] || 0) + (b.bval - b.sval); }); });
-    d2.forEach(day => { (day.brokers || []).forEach(b => { sum2[b.code] = (sum2[b.code] || 0) + (b.bval - b.sval); }); });
-    const flips = [];
-    Object.keys(sum1).forEach(c => {
-      if (sum2[c] != null && ((sum1[c] > 0 && sum2[c] < 0) || (sum1[c] < 0 && sum2[c] > 0))) {
-        flips.push({ code: c, from: sum1[c], to: sum2[c] });
+      let nLepas = 0, lotLepas = 0;
+      const res = Object.values(bw).map(b => {
+        const netLot = b.blot - b.slot;
+        const avgBeli = b.blot ? b.bval / (b.blot * 100) : null;
+        const avgJual = b.slot ? b.sval / (b.slot * 100) : null;
+        const lotReal = Math.min(b.blot, b.slot);
+        const real = lotReal ? (avgJual - avgBeli) * lotReal * 100 : 0;
+        const unreal = (netLot > 0 && pxTutup && avgBeli) ? (pxTutup - avgBeli) * netLot * 100 : 0;
+        const estPL = real + unreal;
+
+        let avgPokok = null;
+        if (b.blot > 0) avgPokok = avgBeli;
+        else if (b.slot > 0) avgPokok = avgJual;
+
+        if (netLot < 0) { nLepas++; lotLepas += Math.abs(netLot); }
+        return { code: b.code, netLot, blot: b.blot, slot: b.slot, bval: b.bval, sval: b.sval,
+          avgPokok, terjual: lotReal, real, unreal, estPL };
+      }).sort((a, b) => Math.abs(b.estPL) - Math.abs(a.estPL));
+
+      return { res, nLepas, lotLepas };
+    };
+
+    const { res: plRes, nLepas, lotLepas } = hitungPL(rentangPL);
+    let top = plRes;
+    if (mode === 'real') top = plRes.filter(r => Math.abs(r.real) > 1e4).sort((a, b) => Math.abs(b.real) - Math.abs(a.real));
+    else if (mode === 'unreal') top = plRes.filter(r => r.netLot > 0 && Math.abs(r.unreal) > 1e4).sort((a, b) => Math.abs(b.unreal) - Math.abs(a.unreal));
+
+    const warna = v => v > 0 ? C.grn : (v < 0 ? C.red : C.mut);
+    const tulis = v => Math.abs(v) < 1 ? '—' : (v > 0 ? '+' : '') + B(v);
+
+    let t = '';
+    let catatanPL = '';
+    if (!top.length) {
+      t = '<tr><td class="lt" colspan="7">Tidak ada broker pada kategori ini.</td></tr>';
+      catatanPL = nLepas
+        ? `${nLepas} broker melepas ${nf(lotLepas, 0)} lot melebihi persediaan yang dibangunnya di rentang ini.`
+        : '';
+    } else {
+      t = '<tr><th class="lt">Broker</th><th>Sisa Lot</th><th>Avg Buy</th><th>Lot Terjual</th>' +
+        '<th class="bts">Realized</th><th>Unrealized</th><th>Total</th></tr>';
+      top.forEach(r => {
+        if (seen.has(r.code)) return; seen.add(r.code);
+        const adaPosisi = r.netLot > 0;
+        t += `<tr><td class="lt" style="color:${colOf(r.code)};font-weight:600">${r.code}</td>` +
+          `<td class="v" style="color:${r.netLot > 0 ? C.grn : C.mut}">${r.netLot > 0 ? nf(r.netLot, 0) : '—'}</td>` +
+          `<td class="v">${r.avgPokok ? nf(r.avgPokok, 0) : '—'}</td>` +
+          `<td class="v">${r.terjual ? nf(r.terjual, 0) : '—'}</td>` +
+          `<td class="v bts" style="color:${warna(r.real)}">${tulis(r.real)}</td>` +
+          `<td class="v" style="color:${adaPosisi ? warna(r.unreal) : C.mut}">` +
+          `${adaPosisi ? tulis(r.unreal) : '—'}</td>` +
+          `<td class="v" style="color:${warna(r.estPL)};font-weight:700">${tulis(r.estPL)}</td></tr>`;
+      });
+    }
+    $('flPL').innerHTML = t;
+  }
+
+  if ($('flPLMode') && !$('flPLMode').dataset.wired) {
+    $('flPLMode').dataset.wired = '1';
+    $('flPLMode').addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      FLOW.plmode = b.dataset.m; drawFlow(FLOW.active);
+    });
+  }
+  if ($('flPLMode')) $('flPLMode').querySelectorAll('button').forEach(b =>
+    b.classList.toggle('on', b.dataset.m === mode));
+
+  if ($('flPLTF')) { $('flPLTF').innerHTML = rngChip('pl', D.ticker || FLOW.active); wireRngChip('pl', D.ticker || FLOW.active); }
+
+  /* ---- Split kohort & asal ---- */
+  const groupNet = keyFn => {
+    const m = {};
+    rows.forEach(r => { const k = keyFn(r.code); m[k] = (m[k] || 0) + r.net; });
+    return m;
+  };
+  const byCohort = groupNet(cohortOf);
+  if (has && $('flCohortChart')) {
+    const labels = Object.keys(byCohort);
+    const vals = labels.map(k => Math.round(byCohort[k] / 1e9 * 100) / 100);
+    FLOW.charts.push(new Chart($('flCohortChart'), {
+      type: 'bar',
+      data: { labels: labels.map(l => l.toUpperCase()), datasets: [{ data: vals, backgroundColor: vals.map(v => v >= 0 ? 'rgba(34,201,141,.65)' : 'rgba(255,92,114,.65)') }] },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false, plugins: noLeg,
+        scales: { x: { ...grid }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' M' } } }
       }
-    });
+    }));
+  }
 
-    const m3 = D.daily.slice(-3).reduce((s, d) => s + (d.brokers || []).reduce((a, b) => a + (b.bval - b.sval), 0), 0);
-    const m10 = D.daily.slice(-10).reduce((s, d) => s + (d.brokers || []).reduce((a, b) => a + (b.bval - b.sval), 0), 0);
+  /* ---- Asing vs domestik kumulatif ---- */
+  if (has && $('flOriginChart')) {
+    const mk = pred => {
+      let cum = 0;
+      return D.daily.map(day => {
+        (day.brokers || []).forEach(b => { if (pred(b.code)) cum += (b.bval || 0) - (b.sval || 0); });
+        return Math.round(cum / 1e9 * 100) / 100;
+      });
+    };
+    FLOW.charts.push(new Chart($('flOriginChart'), {
+      type: 'line',
+      data: {
+        labels: dates, datasets: [
+          { label: 'Asing', data: mk(c => originOf(c) === 'foreign'), borderColor: C.red, borderWidth: 1.8, pointRadius: 0, tension: .15 },
+          { label: 'Domestik', data: mk(c => originOf(c) !== 'foreign'), borderColor: C.pur, borderWidth: 1.8, pointRadius: 0, tension: .15 },
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        plugins: { legend: { display: true, labels: { color: C.mut, boxWidth: 10 } } },
+        scales: { x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6 } }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' M' } } }
+      }
+    }));
+  }
 
-    ADV = { pl, flips, mom3: m3, mom10: m10 };
-  } catch (e) { console.warn('Flow ADV err', e); }
+  /* ---- Net flow harian vs harga ---- */
+  const _asing = kode => originOf(kode) === 'foreign';
+  const dailyNet = D.daily.map(day =>
+    (day.brokers || []).reduce((s, b) =>
+      s + (_asing(b.code) ? ((b.bval || 0) - (b.sval || 0)) : 0), 0));
+  let priceSeries = null, leadlag = null;
 
-  if (ADV && $('flowPL')) {
-    let t = '<tr><th>Broker</th><th>Net Val</th><th>Net Lot</th><th>Rata Beli</th><th>Rata Jual</th><th>Posisi Est</th><th>Harga Terakhir</th><th>P/L Est</th><th>P/L %</th></tr>';
-    ADV.pl.slice(0, 10).forEach(r => {
-      const nf = (v, d = 0) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
-      const posLabel = r.netLot > 0 ? 'LONG NET' : 'SHORT NET';
-      const plColor = (r.plVal || 0) >= 0 ? '#22c98d' : '#ff5c72';
-      t += `<tr>
-        <td class="l" style="font-weight:600">${r.code}</td>
-        <td class="v" style="color:${r.netVal >= 0 ? '#22c98d' : '#ff5c72'}">${r.netVal >= 0 ? '+' : ''}${B(r.netVal)}</td>
-        <td class="v">${nf(r.netLot)}</td>
-        <td class="v">${r.bAvg ? nf(r.bAvg) : '—'}</td>
-        <td class="v">${r.sAvg ? nf(r.sAvg) : '—'}</td>
-        <td class="v">${posLabel} @ ${r.avgPrice ? nf(r.avgPrice) : '—'}</td>
-        <td class="v">${lastPx ? nf(lastPx) : '—'}</td>
-        <td class="v" style="color:${plColor}">${r.plVal != null ? (r.plVal >= 0 ? '+' : '') + B(r.plVal) : '—'}</td>
-        <td class="v" style="color:${plColor}">${r.plPct != null ? (r.plPct >= 0 ? '+' : '') + r.plPct.toFixed(1) + '%' : '—'}</td>
-      </tr>`;
-    });
-    $('flowPL').innerHTML = t;
+  const R_ctx = (typeof RISKDATA !== 'undefined') ? RISKDATA[tk] : null;
+  if (R_ctx && R_ctx.close && R_ctx.dates) {
+    const pMap = {};
+    R_ctx.dates.forEach((dt, idx) => { pMap[dt] = R_ctx.close[idx]; });
+    priceSeries = dates.map(d => pMap[d] ?? null);
+    const retSeries = dates.map((d, i) => (i === 0 || !priceSeries[i] || !priceSeries[i - 1]) ? null
+      : (priceSeries[i] / priceSeries[i - 1] - 1) * 100);
+    const corr = (x, y) => {
+      const pairs = x.map((v, i) => [v, y[i]]).filter(([a, c]) => a != null && c != null && isFinite(a) && isFinite(c));
+      if (pairs.length < 4) return null;
+      const mx = pairs.reduce((s, p) => s + p[0], 0) / pairs.length;
+      const my = pairs.reduce((s, p) => s + p[1], 0) / pairs.length;
+      const num = pairs.reduce((s, p) => s + (p[0] - mx) * (p[1] - my), 0);
+      const dx = Math.sqrt(pairs.reduce((s, p) => s + (p[0] - mx) ** 2, 0));
+      const dy = Math.sqrt(pairs.reduce((s, p) => s + (p[1] - my) ** 2, 0));
+      return (dx && dy) ? num / (dx * dy) : null;
+    };
+    leadlag = {
+      same: corr(dailyNet, retSeries),
+      lead: corr(dailyNet.slice(0, -1), retSeries.slice(1)),
+    };
+  }
+
+  if (has && $('flNetPriceChart')) {
+    const ds = [{
+      type: 'bar', label: 'Net broker asing', yAxisID: 'y',
+      data: dailyNet.map(v => Math.round(v / 1e9 * 100) / 100),
+      backgroundColor: dailyNet.map(v => v >= 0 ? 'rgba(34,201,141,.55)' : 'rgba(255,92,114,.55)')
+    }];
+    if (priceSeries && priceSeries.some(v => v != null))
+      ds.push({ type: 'line', label: 'Harga', data: priceSeries, borderColor: C.cyn, borderWidth: 1.8, pointRadius: 0, yAxisID: 'y1', tension: .15 });
+    FLOW.charts.push(new Chart($('flNetPriceChart'), {
+      type: 'bar', data: { labels: dates, datasets: ds },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        plugins: { legend: { display: true, labels: { color: C.mut, boxWidth: 10 } } },
+        scales: {
+          x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6 } },
+          y: { ...grid, position: 'left', ticks: { color: C.mut, callback: v => v + ' M' } },
+          y1: { ...grid, position: 'right', grid: { drawOnChartArea: false }, ticks: { color: C.mut } }
+        }
+      }
+    }));
+  }
+
+  /* ---- Konsentrasi, momentum, rotasi ---- */
+  const grossNet = rows.reduce((s, r) => s + Math.abs(r.net), 0) || 1;
+  const hhi = rows.reduce((s, r) => s + (Math.abs(r.net) / grossNet) ** 2, 0) * 10000;
+  const nDays = D.daily.length;
+  const sumLast = k => dailyNet.slice(-k).reduce((s, v) => s + v, 0);
+  const mom3 = sumLast(Math.min(3, nDays)), mom10 = sumLast(Math.min(10, nDays));
+  const accDays = dailyNet.filter(v => v > 0).length;
+  const distDays = dailyNet.filter(v => v < 0).length;
+
+  const half = Math.floor(nDays / 2);
+  const halfNet = (from, to) => {
+    const m = {};
+    D.daily.slice(from, to).forEach(day => (day.brokers || []).forEach(b => {
+      m[b.code] = (m[b.code] || 0) + ((b.bval || 0) - (b.sval || 0));
+    }));
+    return m;
+  };
+  const h1 = halfNet(0, half), h2 = halfNet(half, nDays);
+  const flips = Object.keys(h2).filter(c => h1[c] != null && Math.sign(h1[c]) !== Math.sign(h2[c]))
+    .map(c => ({ code: c, from: h1[c], to: h2[c] }))
+    .sort((a, b) => Math.abs(b.to - b.from) - Math.abs(a.to - a.from)).slice(0, 5);
+
+  if ($('flMicro')) {
+    const row = (l, v, c, note) =>
+      `<tr><td class="l">${l}</td><td class="v"${c ? ` style="color:${c}"` : ''}>${v}</td>` +
+      `<td class="v" style="color:${C.mut};font-weight:400">${note}</td></tr>`;
+    const hhiNote = hhi > 2500 ? 'sangat terkonsentrasi' : hhi > 1500 ? 'terkonsentrasi sedang' : 'tersebar';
+    $('flMicro').innerHTML =
+      '<tr><th>Metrik</th><th>Nilai</th><th>Interpretasi</th></tr>' +
+      row('HHI konsentrasi net', Math.round(hhi), hhi > 2500 ? C.red : hhi > 1500 ? C.amb : C.grn, hhiNote) +
+      row('Hari akumulasi : distribusi', accDays + ' : ' + distDays,
+        accDays >= distDays ? C.grn : C.red, 'dari ' + nDays + ' sesi') +
+      row('Net aliran 3 sesi', B(mom3), mom3 >= 0 ? C.grn : C.red, 'momentum jangka pendek') +
+      row('Net aliran 10 sesi', B(mom10), mom10 >= 0 ? C.grn : C.red, 'momentum jangka menengah') +
+      row('Arah momentum', (mom3 >= 0) === (mom10 >= 0) ? 'Selaras' : 'Berbalik',
+        (mom3 >= 0) === (mom10 >= 0) ? C.grn : C.amb,
+        (mom3 >= 0) === (mom10 >= 0) ? 'tren aliran konsisten' : 'aliran jangka pendek melawan tren') +
+      (leadlag ? row('Korelasi aliran vs return (t)', leadlag.same == null ? '—' : leadlag.same.toFixed(2),
+        C.amb, 'searah harga hari yang sama') : '') +
+      (leadlag ? row('Korelasi aliran vs return (t+1)', leadlag.lead == null ? '—' : leadlag.lead.toFixed(2),
+        leadlag.lead != null && Math.abs(leadlag.lead) > 0.3 ? C.grn : C.mut,
+        leadlag.lead != null && Math.abs(leadlag.lead) > 0.3 ? 'aliran mendahului harga' : 'tidak ada efek pendahulu jelas') : '');
+  }
+
+  if ($('flRotasi')) {
+    if (!flips.length) $('flRotasi').innerHTML = '<div class="empty">Tidak ada broker yang berbalik arah signifikan.</div>';
+    else {
+      let t = '<tr><th>Broker</th><th>Paruh awal</th><th>Paruh akhir</th><th>Perubahan</th></tr>';
+      flips.forEach(f => {
+        t += `<tr><td class="l" style="color:${colOf(f.code)};font-weight:600">${f.code}</td>` +
+          `<td class="v" style="color:${f.from >= 0 ? C.grn : C.red}">${(f.from >= 0 ? '+' : '−') + B(Math.abs(f.from))}</td>` +
+          `<td class="v" style="color:${f.to >= 0 ? C.grn : C.red}">${(f.to >= 0 ? '+' : '−') + B(Math.abs(f.to))}</td>` +
+          `<td class="v" style="color:${C.amb}">${f.to > f.from ? 'jual → beli' : 'beli → jual'}</td></tr>`;
+      });
+      $('flRotasi').innerHTML = t;
+    }
   }
 
   let a = `<p>Berdasarkan <b>${D.daily.length} sesi terakhir</b> (${D.range ? D.range.start + ' sampai ' + D.range.end : ''}), ` +
@@ -2983,20 +3832,9 @@ function drawFlow(tk) {
   if (sellers.length) {
     a += `<p><b>Broker Pelepas Utama:</b> ${sellers.slice(0, 3).map(s => `<b>${s.code}</b> (${B(Math.abs(s.net))})`).join(', ')}.</p>`;
   }
-  if (ADV) {
-    a += `<p><b>Momentum Aliran:</b> ` +
-      `Momentum 3 sesi ${B(ADV.mom3)} versus 10 sesi ${B(ADV.mom10)}, ` +
-      `${(ADV.mom3 >= 0) === (ADV.mom10 >= 0) ? 'arah keduanya selaras' : 'jangka pendek berbalik melawan tren menengah'}.</p>`;
-    const inProfit = ADV.pl.filter(r => r.plPct != null && r.plPct > 0).length;
-    const inLoss = ADV.pl.filter(r => r.plPct != null && r.plPct < 0).length;
-    if (inProfit + inLoss > 0)
-      a += `<p><b>Posisi broker:</b> ${inProfit} broker rata-rata belinya di bawah harga sekarang (untung di atas kertas), ${inLoss} di atas harga sekarang. ` +
-        `Broker yang tertahan rugi berpotensi jadi sumber tekanan jual saat harga mendekati titik impas mereka.</p>`;
-    if (ADV.flips.length)
-      a += `<p><b>Rotasi:</b> ${ADV.flips.slice(0, 3).map(f => `<b>${f.code}</b> (${f.to > f.from ? 'jual → beli' : 'beli → jual'})`).join(', ')} berbalik arah antar paruh periode.</p>`;
-  }
-  a += `<div class="srcline" style="margin-top:14px">Broker summary mencerminkan eksekusi, bukan kepemilikan akhir. Harga rata-rata diturunkan dari nilai dibagi lot, bukan data order. Bukan data KSEI.</div>`;
   if ($('flowAnalysis')) $('flowAnalysis').innerHTML = a;
+
+  startAlignWatcher();
 }
 
 
