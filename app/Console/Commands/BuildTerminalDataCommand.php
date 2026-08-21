@@ -243,7 +243,7 @@ class BuildTerminalDataCommand extends Command
             $smiVal = 100.0;
             $prevSmi = 100.0;
 
-            $recentPrices = array_slice($prices, -90);
+            $recentPrices = $prices->take(-90);
             foreach ($recentPrices as $pIdx => $p) {
                 $dStr = substr((string)$p->date, 0, 10);
                 $cVal = (float)$p->close;
