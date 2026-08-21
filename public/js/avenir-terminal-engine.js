@@ -2817,180 +2817,20 @@ function buildDummyFlowData(tk) {
 }
 
 function renderFlow(){
-  const warn=document.getElementById('flowWarn'), body=document.getElementById('flowBody');
-  const D=(typeof FLOWDATA!=='undefined'&&FLOWDATA[active])?FLOWDATA[active]:((typeof window!=='undefined'&&window.__TERMINAL_DB&&window.__TERMINAL_DB.FLOWDATA)?window.__TERMINAL_DB.FLOWDATA[active]:null);
-  if(!D || !D.daily || !D.daily.length){
-    if(body) body.style.display='none';
-    if(warn) warn.innerHTML='<div class="note w"><b>Data aliran broker untuk '+(active||'emiten ini')+' belum ditarik.</b> '+
-      'Tab ini membaca <i>broker summary</i> (nilai, lot, frekuensi, harga rata-rata per broker per hari) dan <i>foreign flow</i> dari Sectors API. '+
-      'Belum ada satu angka pun yang ditampilkan di sini karena datanya memang belum tersedia — bukan diisi perkiraan. '+
+  const warn = document.getElementById('flowWarn'), body = document.getElementById('flowBody');
+  const D = (typeof FLOWDATA !== 'undefined' && FLOWDATA[active]) ? FLOWDATA[active] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.FLOWDATA) ? window.__TERMINAL_DB.FLOWDATA[active] : null);
+  if (!D || !D.daily || !D.daily.length) {
+    if (body) body.style.display = 'none';
+    if (warn) warn.innerHTML = '<div class="note w"><b>Data aliran broker untuk ' + (active || 'emiten ini') + ' belum ditarik.</b> ' +
+      'Tab ini membaca <i>broker summary</i> (nilai, lot, frekuensi, harga rata-rata per broker per hari) dan <i>foreign flow</i> dari Sectors API. ' +
+      'Belum ada satu angka pun yang ditampilkan di sini karena datanya memang belum tersedia — bukan diisi perkiraan. ' +
       'Begitu data ditarik, seluruh panel di tab ini (Broker Action, Broker Summary, Distribution, Broker Flow, Foreign Flow, dan Analisis) akan terisi otomatis.</div>';
     return;
   }
-  if(body) body.style.display='';
-  if(warn) warn.innerHTML='';
+  if (body) body.style.display = '';
+  if (warn) warn.innerHTML = '';
   drawFlow(active);
 }
-
-function drawFlow(tk){
-  FLOW.active=tk;
-  const D=FLOWDATA[tk];
-  const has=(typeof Chart!=='undefined');
-  const C={grn:'#22c98d',red:'#ff5c72',amb:'#e0a940',blu:'#4d9fff',pur:'#b794f6',mut:'#7a808c',
-           grid:'rgba(255,255,255,0.045)',axis:'#22252c'};
-  const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
-  const grid={grid:{color:C.grid},ticks:{color:C.mut},border:{color:C.axis}};
-  const noLeg={legend:{display:false}};
-  _flClear();
-
-  const B=v=>v==null?'—':(Math.abs(v)>=1e12?(v/1e12).toFixed(2)+' T':Math.abs(v)>=1e9?(v/1e9).toFixed(2)+' M':Math.abs(v)>=1e6?(v/1e6).toFixed(1)+' jt':Math.round(v).toLocaleString('id-ID'));
-  const nf=(v,d=0)=>v==null||!isFinite(v)?'—':Number(v).toLocaleString('id-ID',{minimumFractionDigits:d,maximumFractionDigits:d});
-  const reg=D.registry||{};
-  const originOf=c=>{const r=reg[c]; if(!r)return 'unknown';
-    if(r.cohort && String(r.cohort).toLowerCase()==='bumn') return 'bumn';
-    return (r.origin||'unknown').toLowerCase();};
-  const colOf=c=>{const o=originOf(c); return o==='foreign'?C.red:(o==='bumn'?C.grn:(o==='domestic'?C.pur:C.mut));};
-
-  if($('flowRange')) $('flowRange').innerHTML=(D.range? (D.range.start+' — '+D.range.end+' · '+D.daily.length+' sesi') : '');
-
-  /* ---- agregasi net per broker sepanjang periode ---- */
-  const agg=new Map();
-  D.daily.forEach(day=>{(day.brokers||[]).forEach(b=>{
-    const a=agg.get(b.code)||{code:b.code,bval:0,sval:0,blot:0,slot:0,bfreq:0,sfreq:0};
-    a.bval+=b.bval||0; a.sval+=b.sval||0; a.blot+=b.blot||0; a.slot+=b.slot||0;
-    a.bfreq+=b.bfreq||0; a.sfreq+=b.sfreq||0;
-    agg.set(b.code,a);
-  });});
-  const rows=[...agg.values()].map(a=>({...a,net:a.bval-a.sval,
-    bavg:a.blot?a.bval/(a.blot*100):null, savg:a.slot?a.sval/(a.slot*100):null}));
-  const buyers=rows.filter(r=>r.net>0).sort((a,b)=>b.net-a.net);
-  const sellers=rows.filter(r=>r.net<0).sort((a,b)=>a.net-b.net);
-  const totBuy=buyers.reduce((s,r)=>s+r.net,0);
-  const totSell=Math.abs(sellers.reduce((s,r)=>s+r.net,0));
-  const grossVal=rows.reduce((s,r)=>s+r.bval+r.sval,0);
-
-  /* ---- Broker Action gauge: net top-5 pembeli vs top-5 penjual thd gross ---- */
-  const t5b=buyers.slice(0,5).reduce((s,r)=>s+r.net,0);
-  const t5s=Math.abs(sellers.slice(0,5).reduce((s,r)=>s+r.net,0));
-  const denom=(t5b+t5s)||1;
-  const skew=(t5b-t5s)/denom;               // -1 (big dist) .. +1 (big acc)
-  const pos=Math.max(0,Math.min(100,(skew+1)/2*100));
-  if($('flGaugeMark')) $('flGaugeMark').style.left=pos+'%';
-  const label = skew>0.35?'BIG ACCUMULATION':skew>0.12?'Akumulasi':skew<-0.35?'BIG DISTRIBUTION':skew<-0.12?'Distribusi':'Netral';
-  const lcol = skew>0.12?C.grn:(skew<-0.12?C.red:C.amb);
-  if($('flVerdict')) $('flVerdict').innerHTML=
-    `<b style="color:${lcol}">${label}</b> · skew net broker <b>${(skew*100).toFixed(0)}%</b> `+
-    `(top-5 beli bersih ${B(t5b)} vs top-5 jual bersih ${B(t5s)})`;
-
-  /* ---- badges ---- */
-  const foreignNet=(D.foreign||[]).reduce((s,f)=>s+(f.net||0),0);
-  const fNetRows=rows.filter(r=>originOf(r.code)==='foreign').reduce((s,r)=>s+r.net,0);
-  const nBroker=rows.length;
-  const conc=totBuy? (buyers.slice(0,3).reduce((s,r)=>s+r.net,0)/totBuy*100):null;
-  const bd=[
-    ['NET PEMBELI TERBESAR', buyers[0]?buyers[0].code:'—', C.grn, buyers[0]?B(buyers[0].net):''],
-    ['NET PENJUAL TERBESAR', sellers[0]?sellers[0].code:'—', C.red, sellers[0]?B(Math.abs(sellers[0].net)):''],
-    ['TOTAL NET BELI', B(totBuy), C.grn, buyers.length+' broker'],
-    ['TOTAL NET JUAL', B(totSell), C.red, sellers.length+' broker'],
-    ['KONSENTRASI TOP-3', conc==null?'—':conc.toFixed(0)+'%', C.amb, 'dari total net beli'],
-    ['NET ASING (BROKER)', B(fNetRows), fNetRows>=0?C.grn:C.red, 'agregat broker asing'],
-    ['NET ASING (RG)', (D.foreign&&D.foreign.length)?B(foreignNet):'—', foreignNet>=0?C.grn:C.red, 'pasar reguler'],
-    ['BROKER AKTIF', nBroker, '', D.daily.length+' sesi'],
-  ];
-  if($('flowBadges')) $('flowBadges').innerHTML=bd.map(([l,v,c,s])=>
-    `<div class="rsk-bdg"><div class="k">${l}</div><div class="v"${c?` style="color:${c}"`:''}>${v}</div><div class="s">${s}</div></div>`).join('');
-
-  /* ---- Broker Summary table (top 12 tiap sisi, berdampingan) ---- */
-  const N=12;
-  let th='<tr><th>BY</th><th>B.Val</th><th>B.Lot</th><th>B.Freq</th><th>B.Avg</th>'+
-         '<th>SL</th><th>S.Val</th><th>S.Lot</th><th>S.Freq</th><th>S.Avg</th></tr>';
-  const topB=rows.slice().sort((a,b)=>b.bval-a.bval).slice(0,N);
-  const topS=rows.slice().sort((a,b)=>b.sval-a.sval).slice(0,N);
-  for(let k=0;k<N;k++){
-    const b=topB[k], s=topS[k];
-    if(!b&&!s) break;
-    th+='<tr>'+
-      (b?`<td class="l" style="color:${colOf(b.code)};font-weight:600">${b.code}</td>`+
-          `<td class="v" style="color:${C.grn}">${B(b.bval)}</td><td class="v">${nf(b.blot)}</td>`+
-          `<td class="v">${nf(b.bfreq)}</td><td class="v">${b.bavg?nf(b.bavg):'—'}</td>`
-        :'<td class="l">—</td><td class="v">—</td><td class="v">—</td><td class="v">—</td><td class="v">—</td>')+
-      (s?`<td class="l" style="color:${colOf(s.code)};font-weight:600">${s.code}</td>`+
-          `<td class="v" style="color:${C.red}">${B(s.sval)}</td><td class="v">${nf(s.slot)}</td>`+
-          `<td class="v">${nf(s.sfreq)}</td><td class="v">${s.savg?nf(s.savg):'—'}</td>`
-        :'<td class="l">—</td><td class="v">—</td><td class="v">—</td><td class="v">—</td><td class="v">—</td>')+
-      '</tr>';
-  }
-  if($('flowSummary')) $('flowSummary').innerHTML=th;
-
-  /* ---- Broker Distribution: bar diverging ---- */
-  const maxAbs=Math.max(buyers[0]?buyers[0].net:0, sellers[0]?Math.abs(sellers[0].net):0, 1);
-  const mk=r=>{
-    const w=Math.abs(r.net)/maxAbs*100, buy=r.net>0;
-    return `<div class="fl-row">
-      <span class="fl-code" style="color:${colOf(r.code)}">${r.code}</span>
-      <span class="fl-bar"><i style="width:${w}%;background:${buy?C.grn:C.red};margin-left:${buy?'0':'auto'}"></i></span>
-      <span class="fl-val" style="color:${buy?C.grn:C.red}">${buy?'+':'−'}${B(Math.abs(r.net))}</span>
-    </div>`;
-  };
-  if($('flowDist')) $('flowDist').innerHTML=
-    '<div class="fl-dist"><div class="fl-col"><div class="fl-h" style="color:'+C.grn+'">Net Buyer</div>'+
-    (buyers.slice(0,10).map(mk).join('')||'<div class="empty">tidak ada</div>')+'</div>'+
-    '<div class="fl-col"><div class="fl-h" style="color:'+C.red+'">Net Seller</div>'+
-    (sellers.slice(0,10).map(mk).join('')||'<div class="empty">tidak ada</div>')+'</div></div>';
-
-  /* ---- Broker Flow: net kumulatif per broker ---- */
-  const focus=[...buyers.slice(0,3),...sellers.slice(0,3)].map(r=>r.code);
-  const dates=D.daily.map(d=>d.date);
-  const series=focus.map((code,idx)=>{
-    let cum=0;
-    const data=D.daily.map(day=>{
-      const b=(day.brokers||[]).find(x=>x.code===code);
-      cum+=b?((b.bval||0)-(b.sval||0)):0;
-      return Math.round(cum/1e9*100)/100;   // miliar
-    });
-    return {label:code,data,borderColor:colOf(code),borderWidth:1.8,pointRadius:0,tension:.15,
-            borderDash: idx>=3?[4,3]:undefined};
-  });
-  if(has && $('flowBrokerChart')){
-    FLOW.charts.push(new Chart($('flowBrokerChart'),{type:'line',
-      data:{labels:dates,datasets:series.filter(s=>!FLOW.hidden.has(s.label))},
-      options:{responsive:true,maintainAspectRatio:false,animation:false,
-        plugins:{legend:{display:true,labels:{color:C.mut,boxWidth:10}}},
-        scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:8}},
-          y:{...grid,ticks:{color:C.mut,callback:v=>v+' M'}}}}}));
-  }
-  if($('flowChips')) $('flowChips').innerHTML=focus.map(c=>
-    `<span class="fl-chip${FLOW.hidden.has(c)?' off':''}" data-c="${c}" style="border-color:${colOf(c)}55">
-      <i style="background:${colOf(c)}"></i>${c}</span>`).join('');
-  if($('flowChips') && !$('flowChips').dataset.wired){
-    $('flowChips').dataset.wired='1';
-    $('flowChips').addEventListener('click',e=>{
-      const ch=e.target.closest('.fl-chip'); if(!ch)return;
-      const c=ch.dataset.c;
-      if(FLOW.hidden.has(c))FLOW.hidden.delete(c); else FLOW.hidden.add(c);
-      drawFlow(FLOW.active);
-    });
-  }
-
-  /* ---- Foreign flow ---- */
-  const F=D.foreign||[];
-  if(has && F.length && $('flowForeignChart')){
-    const fd=F.map(x=>Math.round((x.net||0)/1e9*100)/100);
-    FLOW.charts.push(new Chart($('flowForeignChart'),{type:'bar',
-      data:{labels:F.map(x=>x.date),datasets:[{data:fd,
-        backgroundColor:fd.map(v=>v>=0?'rgba(34,201,141,.6)':'rgba(255,92,114,.6)')}]},
-      options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
-        scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:6}},y:{...grid,ticks:{color:C.mut,callback:v=>v+' M'}}}}}));
-    let cum=0; const fc=fd.map(v=>{cum+=v;return Math.round(cum*100)/100;});
-    FLOW.charts.push(new Chart($('flowForeignCum'),{type:'line',
-      data:{labels:F.map(x=>x.date),datasets:[{data:fc,borderColor:C.blu,borderWidth:1.8,pointRadius:0,tension:.15,
-        fill:true,backgroundColor:'rgba(77,159,255,.08)'}]},
-      options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
-        scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:6}},y:{...grid,ticks:{color:C.mut,callback:v=>v+' M'}}}}}));
-  } else if($('flowForeignChart')){
-    ['flowForeignChart','flowForeignCum'].forEach(id=>{const cv=$(id);
-      if(cv&&cv.parentElement) cv.parentElement.innerHTML='<div class="empty">Data foreign flow belum ditarik untuk emiten ini.</div>';});
-  }
 
   /* ---- panel lanjutan ---- */
   let ADV=null;

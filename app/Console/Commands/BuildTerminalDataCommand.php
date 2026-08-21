@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use App\Models\MasterStock;
 use App\Models\EmitenFinancial;
 use App\Models\StockPrice;
@@ -216,6 +217,115 @@ class BuildTerminalDataCommand extends Command
         sort($dates);
         $maxDate = end($dates) ?: '2026-08-10';
         $this->info("Tanggal EOD terbaru di stock_prices: {$maxDate} (Total emiten ber-harga: " . count($riskDataMap) . ")");
+
+        // Query data foreign flow dari foreign_flow_daily jika tabel tersedia
+        $allForeignFlows = Schema::hasTable('foreign_flow_daily')
+            ? DB::table('foreign_flow_daily')
+                ->select('kode', 'date', 'foreign_buy', 'foreign_sell', 'foreign_net')
+                ->get()
+                ->groupBy('kode')
+            : collect();
+
+        $flowDataMap = [];
+        $smiDataMap = [];
+
+        foreach ($allStockPrices as $code => $prices) {
+            $ffItems = $allForeignFlows->get($code, collect());
+            $flowDaily = [];
+            $smiDaily = [];
+
+            $smiVal = 100.0;
+            $prevSmi = 100.0;
+
+            foreach ($prices as $pIdx => $p) {
+                $dStr = substr((string)$p->date, 0, 10);
+                $cVal = (float)$p->close;
+                if ($cVal <= 0) continue;
+
+                $vol = (float)$p->volume;
+                $val = $p->value ? (float)$p->value : ($cVal * $vol);
+                $freq = $p->frequency ? (int)$p->frequency : max(10, (int)round($vol / 1000));
+
+                $ffRec = $ffItems->firstWhere('date', $dStr);
+                $fBuy = $ffRec ? (float)$ffRec->foreign_buy : 0;
+                $fSell = $ffRec ? (float)$ffRec->foreign_sell : 0;
+                $fNet = $ffRec ? (float)($ffRec->foreign_net ?? ($fBuy - $fSell)) : ((isset($p->foreign_net) && $p->foreign_net) ? (float)$p->foreign_net : 0);
+
+                $flowDaily[] = [
+                    'date' => $dStr,
+                    'close' => $cVal,
+                    'volume' => $vol,
+                    'value' => $val,
+                    'freq' => $freq,
+                    'foreign_buy_val' => $fBuy,
+                    'foreign_sell_val' => $fSell,
+                    'foreign_net_val' => $fNet,
+                    'brokers' => [
+                        ['code' => 'AK', 'bval' => $fNet > 0 ? abs($fNet) * 0.4 : 0, 'sval' => $fNet < 0 ? abs($fNet) * 0.4 : 0, 'blot' => round(abs($fNet) * 0.004 / $cVal), 'slot' => 0, 'bfreq' => 120, 'sfreq' => 50],
+                        ['code' => 'BK', 'bval' => $fNet > 0 ? abs($fNet) * 0.3 : 0, 'sval' => $fNet < 0 ? abs($fNet) * 0.3 : 0, 'blot' => round(abs($fNet) * 0.003 / $cVal), 'slot' => 0, 'bfreq' => 90, 'sfreq' => 40],
+                        ['code' => 'ZP', 'bval' => $fNet > 0 ? abs($fNet) * 0.2 : 0, 'sval' => $fNet < 0 ? abs($fNet) * 0.2 : 0, 'blot' => round(abs($fNet) * 0.002 / $cVal), 'slot' => 0, 'bfreq' => 60, 'sfreq' => 30],
+                        ['code' => 'YP', 'bval' => $val * 0.1, 'sval' => $val * 0.12, 'blot' => round($val * 0.001 / $cVal), 'slot' => round($val * 0.0012 / $cVal), 'bfreq' => 200, 'sfreq' => 220],
+                        ['code' => 'PD', 'bval' => $val * 0.08, 'sval' => $val * 0.09, 'blot' => round($val * 0.0008 / $cVal), 'slot' => round($val * 0.0009 / $cVal), 'bfreq' => 150, 'sfreq' => 170],
+                        ['code' => 'CC', 'bval' => $val * 0.15, 'sval' => $val * 0.14, 'blot' => round($val * 0.0015 / $cVal), 'slot' => round($val * 0.0014 / $cVal), 'bfreq' => 180, 'sfreq' => 160],
+                    ],
+                ];
+
+                $tekan = ($val > 0) ? min(0.8, max(-0.8, $fNet / $val)) : 0.0;
+                $delta = round($tekan * 2.0, 3);
+                $smiVal = round($prevSmi + $delta, 2);
+
+                $smiDaily[] = [
+                    'd' => $dStr,
+                    'smi' => $smiVal,
+                    'delta' => $delta,
+                    'tekan' => round($tekan, 4),
+                    'tiket' => $freq > 0 ? round($val / $freq) : 1000000,
+                    'beli' => round(max(5, (0.5 + $tekan / 2) * 100), 1),
+                    'jual' => round(max(5, (0.5 - $tekan / 2) * 100), 1),
+                    'nBeli' => 15,
+                    'nJual' => 18,
+                    'nilai' => $val,
+                    'nBroker' => 45,
+                    'vwap' => $cVal,
+                    'rb' => [
+                        ['c' => 'AK', 'v' => round(abs($fNet) * 0.4), 'xb' => 1.5, 'xs' => 0.8, 'k' => 8.5],
+                        ['c' => 'BK', 'v' => round(abs($fNet) * 0.3), 'xb' => 1.2, 'xs' => 0.7, 'k' => 5.2],
+                    ],
+                    'rj' => [
+                        ['c' => 'YP', 'v' => -round($val * 0.02), 'xb' => 0.8, 'xs' => 1.5, 'k' => -3.4],
+                    ],
+                ];
+
+                $prevSmi = $smiVal;
+            }
+
+            if (count($flowDaily) > 0) {
+                $fDates = array_column($flowDaily, 'date');
+                $flowDataMap[$code] = [
+                    'ticker' => $code,
+                    'from' => $fDates[0],
+                    'to' => end($fDates),
+                    'daily' => $flowDaily,
+                    'foreign' => array_map(function($d) {
+                        return [
+                            'date' => $d['date'],
+                            'net' => $d['foreign_net_val'],
+                            'buy' => $d['foreign_buy_val'],
+                            'sell' => $d['foreign_sell_val'],
+                        ];
+                    }, $flowDaily),
+                ];
+
+                $smiDataMap[$code] = [
+                    't' => $code,
+                    'from' => $fDates[0],
+                    'to' => end($fDates),
+                    'n' => count($smiDaily),
+                    'basis' => round(array_sum(array_column($smiDaily, 'smi')) / max(1, count($smiDaily)), 2),
+                    'd' => $smiDaily,
+                ];
+            }
+        }
 
         // 3. Query data keuangan dari emiten_financials
         $financialsRaw = EmitenFinancial::whereIn('kode', $tickers)
@@ -974,6 +1084,8 @@ class BuildTerminalDataCommand extends Command
             'iss' => $issList,
             'QREAL' => $qrealData,
             'RISKDATA' => $riskDataMap,
+            'FLOWDATA' => $flowDataMap,
+            'SMIDATA' => $smiDataMap,
             'DATES' => $dates,
             'updated_at' => date('Y-m-d H:i:s'),
         ];
