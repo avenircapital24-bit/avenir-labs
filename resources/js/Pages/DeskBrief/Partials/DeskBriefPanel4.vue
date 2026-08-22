@@ -234,7 +234,12 @@ const getCutoffDate = (tf) => {
 const filteredHistoricalScores = computed(() => {
   const scores = effectiveScores.value;
   if (!scores || !scores.length) return [];
-  const sorted = [...scores].sort((a, b) => new Date(a.date) - new Date(b.date));
+  let sorted = [...scores].sort((a, b) => new Date(a.date) - new Date(b.date));
+
+  if (selectedChart.value === 'regime') {
+    sorted = sorted.filter(item => (item.date ? item.date.substring(0, 10) : '') >= '2026-07-01');
+  }
+
   const cutoff = getCutoffDate(activeTimeframe.value);
   return sorted.filter(item => new Date(item.date) >= cutoff);
 });
