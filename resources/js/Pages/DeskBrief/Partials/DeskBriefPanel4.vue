@@ -235,6 +235,13 @@ const filteredHistoricalScores = computed(() => {
   const scores = effectiveScores.value;
   if (!scores || !scores.length) return [];
   const sorted = [...scores].sort((a, b) => new Date(a.date) - new Date(b.date));
+
+  if (selectedChart.value === 'regime') {
+    const regimeScores = sorted.filter(item => (item.date ? item.date.substring(0, 10) : '') >= '2026-07-01');
+    const cutoff = getCutoffDate(activeTimeframe.value);
+    return regimeScores.filter(item => new Date(item.date) >= cutoff);
+  }
+
   const cutoff = getCutoffDate(activeTimeframe.value);
   return sorted.filter(item => new Date(item.date) >= cutoff);
 });
@@ -391,7 +398,7 @@ const chartOptions = computed(() => ({
   dataLabels: { enabled: false },
   stroke: {
     curve: 'smooth',
-    width: selectedChart.value === 'regime' ? 3 : [3, 2, 2],
+    width: selectedChart.value === 'regime' ? 1 : [1, 1, 1],
     dashArray: selectedChart.value === 'regime' ? 0 : [0, 6, 3]
   },
   xaxis: {
