@@ -1,7 +1,8 @@
 <script setup>
-import { computed, ref, onMounted } from 'vue';
+import { computed, ref, onMounted, onUnmounted } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import AppLoader from '@/Components/AppLoader.vue';
 import IhsgChart from './Partials/IhsgChart.vue';
 import DeskBriefHeatmap from './Partials/DeskBriefHeatmap.vue';
 import DeskBriefPanel4 from './Partials/DeskBriefPanel4.vue';
@@ -362,8 +363,33 @@ function hideTip() {
   tipVisible.value = false;
 }
 
-// Animated score on mount
+const isDeskBriefLoading = ref(true);
+const loadProgress = ref(15);
+const loadError = ref(null);
+let progressInterval = null;
+
+function reloadPage() {
+  window.location.reload();
+}
+
+// Animated score & AppLoader transition on mount
 onMounted(() => {
+  progressInterval = setInterval(() => {
+    if (loadProgress.value < 90) {
+      loadProgress.value += Math.min(20, (90 - loadProgress.value) * 0.35);
+    }
+  }, 150);
+
+  requestAnimationFrame(() => {
+    setTimeout(() => {
+      loadProgress.value = 100;
+      if (progressInterval) clearInterval(progressInterval);
+      setTimeout(() => {
+        isDeskBriefLoading.value = false;
+      }, 250);
+    }, 300);
+  });
+
   const target = brief.value.marketStance.score;
   const duration = 1200;
   const step = 16;
@@ -374,6 +400,10 @@ onMounted(() => {
     animatedScore.value = Math.round(current);
     if (current >= target) clearInterval(timer);
   }, step);
+});
+
+onUnmounted(() => {
+  if (progressInterval) clearInterval(progressInterval);
 });
 
 // ──────────────────────────────────────────────
@@ -717,6 +747,17 @@ function getConfClass(label) {
     </Head>
   <AppLayout>
     <Head title="Desk Brief - Avenir" />
+    
+    <!-- Professional Full-Screen App Loader -->
+    <AppLoader 
+      :show="isDeskBriefLoading" 
+      title="Memuat Intelligence Desk Brief..."
+      subtitle="Menyiapkan Radar Pasar 7 Panel, Matriks Rotasi Sektoral, & Engine Regime"
+      :progress="loadProgress"
+      :error="loadError"
+      @retry="reloadPage"
+    />
+
     <div class="deskbrief-page ">
 
 <div v-if="isPreview" class="preview-banner">
