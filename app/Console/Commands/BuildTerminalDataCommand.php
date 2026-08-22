@@ -190,6 +190,38 @@ class BuildTerminalDataCommand extends Command
                 $finalHigh = $hVal > 0 ? max($hVal, $cVal, $finalOpen) : max($cVal, $finalOpen);
                 $finalLow = $lVal > 0 ? min($lVal, $cVal, $finalOpen) : min($cVal, $finalOpen);
 
+                // Auto gap-filling for missing weekdays between records
+                if (count($dates) > 0) {
+                    $lastDateStr = end($dates);
+                    $lastClose = end($close);
+                    try {
+                        $pDate = new \DateTime($lastDateStr);
+                        $cDate = new \DateTime($dStr);
+                        $interval = $pDate->diff($cDate);
+                        $daysDiff = (int)$interval->days;
+
+                        if ($daysDiff > 1 && $daysDiff <= 60) {
+                            $tDate = clone $pDate;
+                            $tDate->modify('+1 day');
+
+                            while ($tDate < $cDate) {
+                                $w = (int)$tDate->format('N'); // 1 = Mon, 7 = Sun
+                                if ($w >= 1 && $w <= 5) {
+                                    $fillDStr = $tDate->format('Y-m-d');
+                                    $dates[] = $fillDStr;
+                                    $allDates[$fillDStr] = true;
+                                    $close[] = $lastClose;
+                                    $open[] = $lastClose;
+                                    $high[] = $lastClose;
+                                    $low[] = $lastClose;
+                                    $vol[] = 0;
+                                }
+                                $tDate->modify('+1 day');
+                            }
+                        }
+                    } catch (\Throwable $t) {}
+                }
+
                 $dates[] = $dStr;
                 $allDates[$dStr] = true;
                 $close[] = $cVal;

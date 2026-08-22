@@ -2272,22 +2272,58 @@ function loadChart(sym){
     const X=IDXDATA[CH.show];
     CH.base={dates:X.dates,open:X.open,high:X.high,low:X.low,close:X.close,vol:X.vol};
   } else if(CH.show==='emiten'){
-    const c = D.close || [];
-    const dates = D.dates || [];
-    const o = (D.open && D.open.length === c.length) ? D.open : c;
-    const h = (D.high && D.high.length === c.length) ? D.high : c;
-    const l = (D.low && D.low.length === c.length) ? D.low : c;
-    const v = (D.vol && D.vol.length === c.length) ? D.vol : c.map(() => 0);
+    const cRaw = D.close || [];
+    const datesRaw = D.dates || [];
+    const oRaw = (D.open && D.open.length === cRaw.length) ? D.open : cRaw;
+    const hRaw = (D.high && D.high.length === cRaw.length) ? D.high : cRaw;
+    const lRaw = (D.low && D.low.length === cRaw.length) ? D.low : cRaw;
+    const vRaw = (D.vol && D.vol.length === cRaw.length) ? D.vol : cRaw.map(() => 0);
 
-    const cleanOpen = [], cleanHigh = [], cleanLow = [], cleanVol = [];
-    for (let i = 0; i < c.length; i++) {
-      const pxC = c[i];
-      const prevC = i > 0 ? c[i - 1] : pxC;
-      const pxO = (o[i] != null && o[i] > 0) ? o[i] : prevC;
-      const pxH = (h[i] != null && h[i] > 0) ? Math.max(h[i], pxO, pxC) : Math.max(pxO, pxC);
-      const pxL = (l[i] != null && l[i] > 0) ? Math.min(l[i], pxO, pxC) : Math.min(pxO, pxC);
-      const pxV = (v[i] != null && v[i] >= 0) ? v[i] : 0;
+    const dates = [], c = [], cleanOpen = [], cleanHigh = [], cleanLow = [], cleanVol = [];
 
+    for (let i = 0; i < cRaw.length; i++) {
+      const dStr = datesRaw[i];
+      const pxC = cRaw[i];
+      const prevC = i > 0 ? cRaw[i - 1] : pxC;
+
+      if (i > 0) {
+        try {
+          const prevDate = new Date(datesRaw[i - 1]);
+          const currDate = new Date(dStr);
+          const diffDays = Math.round((currDate - prevDate) / (1000 * 60 * 60 * 24));
+
+          if (diffDays > 1 && diffDays <= 60) {
+            const tempDate = new Date(prevDate);
+            tempDate.setDate(tempDate.getDate() + 1);
+
+            while (tempDate < currDate) {
+              const dayOfWeek = tempDate.getDay();
+              if (dayOfWeek !== 0 && dayOfWeek !== 6) {
+                const yyyy = tempDate.getFullYear();
+                const mm = String(tempDate.getMonth() + 1).padStart(2, '0');
+                const dd = String(tempDate.getDate()).padStart(2, '0');
+                const fillDStr = `${yyyy}-${mm}-${dd}`;
+
+                dates.push(fillDStr);
+                c.push(prevC);
+                cleanOpen.push(prevC);
+                cleanHigh.push(prevC);
+                cleanLow.push(prevC);
+                cleanVol.push(0);
+              }
+              tempDate.setDate(tempDate.getDate() + 1);
+            }
+          }
+        } catch (e) {}
+      }
+
+      const pxO = (oRaw[i] != null && oRaw[i] > 0) ? oRaw[i] : prevC;
+      const pxH = (hRaw[i] != null && hRaw[i] > 0) ? Math.max(hRaw[i], pxO, pxC) : Math.max(pxO, pxC);
+      const pxL = (lRaw[i] != null && lRaw[i] > 0) ? Math.min(lRaw[i], pxO, pxC) : Math.min(pxO, pxC);
+      const pxV = (vRaw[i] != null && vRaw[i] >= 0) ? vRaw[i] : 0;
+
+      dates.push(dStr);
+      c.push(pxC);
       cleanOpen.push(pxO);
       cleanHigh.push(pxH);
       cleanLow.push(pxL);
