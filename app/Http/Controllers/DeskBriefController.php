@@ -85,8 +85,6 @@ class DeskBriefController extends Controller
         $convertRecord = function ($r) use ($getUsdRate) {
             $curr = strtolower((string)($r->currency ?? 'IDR'));
             $isUsd = str_contains($curr, 'usd') || str_contains($curr, 'dollar');
-            if (!$isUsd) return $r;
-
             $rate = $getUsdRate($r->year ?? 2026);
             $fields = [
                 'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
@@ -104,21 +102,32 @@ class DeskBriefController extends Controller
             foreach ($fields as $f) {
                 if (isset($copy->$f) && $copy->$f !== null) {
                     $val = (float)$copy->$f;
-                    $usdFull = $val;
-                    if (abs($val) < 1e5 && abs($val) > 50) {
-                        $usdFull = $val * 1e6;
-                    } elseif (abs($val) < 1e8 && abs($val) >= 1e5) {
-                        $usdFull = $val * 1e3;
+                    if ($isUsd) {
+                        $usdFull = $val;
+                        if (abs($val) < 1e5 && abs($val) > 50) {
+                            $usdFull = $val * 1e6;
+                        } elseif (abs($val) < 1e8 && abs($val) >= 1e5) {
+                            $usdFull = $val * 1e3;
+                        }
+                        $copy->$f = round(($usdFull * $rate) / 1e9, 2);
+                    } else {
+                        $abs = abs($val);
+                        if ($abs >= 1e8) {
+                            $copy->$f = round($val / 1e9, 2);
+                        } elseif ($abs >= 1e5) {
+                            $copy->$f = round($val / 1e6, 2);
+                        } else {
+                            $copy->$f = round($val, 2);
+                        }
                     }
-                    $copy->$f = round(($usdFull * $rate) / 1e9, 2);
                 }
             }
 
             if (isset($copy->eps) && $copy->eps !== null) {
-                $copy->eps = round((float)$copy->eps * $rate, 2);
+                $copy->eps = round((float)$copy->eps * ($isUsd ? $rate : 1.0), 2);
             }
             if (isset($copy->bvps) && $copy->bvps !== null) {
-                $copy->bvps = round((float)$copy->bvps * $rate, 2);
+                $copy->bvps = round((float)$copy->bvps * ($isUsd ? $rate : 1.0), 2);
             }
 
             return $copy;

@@ -506,9 +506,30 @@ class BuildTerminalDataCommand extends Command
                 }
             }
 
-            // Map quarterly & annual items by year to calculate standalone per-quarter flow values
-            $qByYear = [];
+            // 1. Pre-convert all quarterly & annual items into normalized IDR Miliar
+            $allFinFields = [
+                'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
+                'net_profit', 'net_profit_parent', 'total_assets', 'cash_and_equivalents',
+                'receivables', 'inventory', 'current_assets', 'non_current_assets',
+                'total_liabilities', 'short_term_liabilities', 'long_term_liabilities',
+                'interest_bearing_debt', 'total_equity', 'operating_cash_flow',
+                'investing_cash_flow', 'financing_cash_flow', 'capex', 'free_cash_flow'
+            ];
+
+            $allFinConverted = [];
             foreach ($allFinancials as $fItem) {
+                $cRec = clone $fItem;
+                $cCurr = $fItem->currency ?? 'IDR';
+                foreach ($allFinFields as $fld) {
+                    if (isset($fItem->$fld) && $fItem->$fld !== null) {
+                        $cRec->$fld = $toB($fItem->$fld, $cCurr, $fItem->year);
+                    }
+                }
+                $allFinConverted[] = $cRec;
+            }
+
+            $qByYear = [];
+            foreach ($allFinConverted as $fItem) {
                 $qStrCheck = strtoupper(trim((string)($fItem->quarter ?? 'Q1')));
                 $qNumCheck = 1;
                 if (str_contains($qStrCheck, '2')) $qNumCheck = 2;
@@ -520,11 +541,18 @@ class BuildTerminalDataCommand extends Command
             $annByYear = [];
             $annForCode = $annualRaw->get($code, collect());
             foreach ($annForCode as $aItem) {
-                $annByYear[$aItem->year] = $aItem;
+                $aRec = clone $aItem;
+                $aCurr = $aItem->currency ?? 'IDR';
+                foreach ($allFinFields as $fld) {
+                    if (isset($aItem->$fld) && $aItem->$fld !== null) {
+                        $aRec->$fld = $toB($aItem->$fld, $aCurr, $aItem->year);
+                    }
+                }
+                $annByYear[$aItem->year] = $aRec;
             }
 
             $getStandaloneVal = function ($fItem, $field) use ($qByYear, $annByYear) {
-                $currVal = $fItem->$field !== null ? (float)$fItem->$field : null;
+                $currVal = isset($fItem->$field) && $fItem->$field !== null ? (float)$fItem->$field : null;
                 if ($currVal === null) return null;
 
                 $qStrCheck = strtoupper(trim((string)($fItem->quarter ?? 'Q1')));
@@ -541,33 +569,33 @@ class BuildTerminalDataCommand extends Command
 
                 if ($qNumCheck === 2) {
                     $q1Item = $qByYear[$year][1] ?? null;
-                    $q1Val = ($q1Item && $q1Item->$field !== null) ? (float)$q1Item->$field : null;
+                    $q1Val = ($q1Item && isset($q1Item->$field) && $q1Item->$field !== null) ? (float)$q1Item->$field : null;
                     if ($q1Val !== null && $currVal >= $q1Val) {
-                        return $currVal - $q1Val;
+                        return round($currVal - $q1Val, 2);
                     }
                     return $currVal;
                 }
 
                 if ($qNumCheck === 3) {
                     $q2Item = $qByYear[$year][2] ?? null;
-                    $q2Val = ($q2Item && $q2Item->$field !== null) ? (float)$q2Item->$field : null;
+                    $q2Val = ($q2Item && isset($q2Item->$field) && $q2Item->$field !== null) ? (float)$q2Item->$field : null;
                     if ($q2Val !== null && $currVal >= $q2Val) {
-                        return $currVal - $q2Val;
+                        return round($currVal - $q2Val, 2);
                     }
                     return $currVal;
                 }
 
                 if ($qNumCheck === 4) {
                     $annItem = $annByYear[$year] ?? null;
-                    $annVal = ($annItem && $annItem->$field !== null) ? (float)$annItem->$field : null;
+                    $annVal = ($annItem && isset($annItem->$field) && $annItem->$field !== null) ? (float)$annItem->$field : null;
                     $q3Item = $qByYear[$year][3] ?? null;
-                    $q3Val = ($q3Item && $q3Item->$field !== null) ? (float)$q3Item->$field : null;
+                    $q3Val = ($q3Item && isset($q3Item->$field) && $q3Item->$field !== null) ? (float)$q3Item->$field : null;
 
                     if ($annVal !== null && $q3Val !== null && $annVal >= $q3Val) {
-                        return $annVal - $q3Val;
+                        return round($annVal - $q3Val, 2);
                     }
                     if ($q3Val !== null && $currVal >= $q3Val) {
-                        return $currVal - $q3Val;
+                        return round($currVal - $q3Val, 2);
                     }
                     return $currVal;
                 }
@@ -575,7 +603,7 @@ class BuildTerminalDataCommand extends Command
                 return $currVal;
             };
 
-            foreach ($allFinancials as $f) {
+            foreach ($allFinConverted as $f) {
                 $yShort = substr((string)$f->year, -2);
                 $qStr = $f->quarter ?: 'Q1';
                 $labels[] = "{$yShort} {$qStr}";
@@ -586,8 +614,6 @@ class BuildTerminalDataCommand extends Command
                 elseif ($qStr === 'Q4') $m = '12';
                 $lastDay = ($m === '03' || $m === '12') ? '31' : '30';
                 $periods[] = "{$f->year}-{$m}-{$lastDay}";
-
-                $curr = $f->currency ?? 'IDR';
 
                 $revVal = $getStandaloneVal($f, 'revenue');
                 $gpVal = $getStandaloneVal($f, 'gross_profit');
@@ -606,31 +632,25 @@ class BuildTerminalDataCommand extends Command
                 $debtVal = $f->interest_bearing_debt !== null ? (float)$f->interest_bearing_debt : null;
                 $eqVal = $f->total_equity !== null ? (float)$f->total_equity : null;
 
-                // Konversi angka IDR/USD Full ke Satuan Miliar (IDR) / Juta (USD)
-                // Filter anomaly revenue negatif akibat penyelisihan laporan restated/spin-off (misal ADRO Q4 2024)
-                $revConverted = $toB($revVal, $curr, $f->year);
-                if ($revConverted !== null && $revConverted < 0) {
-                    $revConverted = null;
-                }
-                $rev[] = $revConverted;
-                $gp[] = $toB($gpVal, $curr, $f->year);
-                $op[] = $toB($opVal, $curr, $f->year);
-                $ebitda[] = $toB($ebitdaVal, $curr, $f->year);
-                $ebt[] = $toB($ebtVal, $curr, $f->year);
-                $ni[] = $toB($niVal, $curr, $f->year);
-                $po[] = $toB($poVal, $curr, $f->year);
+                $rev[] = $revVal;
+                $gp[] = $gpVal;
+                $op[] = $opVal;
+                $ebitda[] = $ebitdaVal;
+                $ebt[] = $ebtVal;
+                $ni[] = $niVal;
+                $po[] = $poVal;
 
-                $as[] = $toB($asVal, $curr, $f->year);
-                $cash[] = $toB($cashVal, $curr, $f->year);
-                $rec[] = $toB($f->receivables, $curr, $f->year);
-                $inv[] = $toB($invVal, $curr, $f->year);
-                $currAssets[] = $toB($f->current_assets, $curr, $f->year);
-                $nonCurrAssets[] = $toB($f->non_current_assets, $curr, $f->year);
-                $lb[] = $toB($lbVal, $curr, $f->year);
-                $shortTermLiab[] = $toB($f->short_term_liabilities, $curr, $f->year);
-                $longTermLiab[] = $toB($f->long_term_liabilities, $curr, $f->year);
-                $debt[] = $toB($debtVal, $curr, $f->year);
-                $eq[] = $toB($eqVal, $curr, $f->year);
+                $as[] = $asVal;
+                $cash[] = $cashVal;
+                $rec[] = $f->receivables !== null ? (float)$f->receivables : null;
+                $inv[] = $invVal;
+                $currAssets[] = $f->current_assets !== null ? (float)$f->current_assets : null;
+                $nonCurrAssets[] = $f->non_current_assets !== null ? (float)$f->non_current_assets : null;
+                $lb[] = $lbVal;
+                $shortTermLiab[] = $f->short_term_liabilities !== null ? (float)$f->short_term_liabilities : null;
+                $longTermLiab[] = $f->long_term_liabilities !== null ? (float)$f->long_term_liabilities : null;
+                $debt[] = $debtVal;
+                $eq[] = $eqVal;
 
                 $cfoVal = $getStandaloneVal($f, 'operating_cash_flow');
                 $cfiVal = $getStandaloneVal($f, 'investing_cash_flow');
@@ -638,17 +658,17 @@ class BuildTerminalDataCommand extends Command
                 $capexVal = $getStandaloneVal($f, 'capex');
                 $fcfValRaw = $getStandaloneVal($f, 'free_cash_flow');
 
-                $cfo[] = $toB($cfoVal, $curr, $f->year);
-                $cfi[] = $toB($cfiVal, $curr, $f->year);
-                $cff[] = $toB($cffVal, $curr, $f->year);
-                $capex[] = $toB($capexVal, $curr, $f->year);
+                $cfo[] = $cfoVal;
+                $cfi[] = $cfiVal;
+                $cff[] = $cffVal;
+                $capex[] = $capexVal;
 
                 $fcfCalculated = ($fcfValRaw !== null)
                     ? $fcfValRaw
                     : (($cfoVal !== null && $cfiVal !== null)
                         ? ($cfoVal + $cfiVal)
                         : null);
-                $fcf[] = $toB($fcfCalculated, $curr);
+                $fcf[] = $fcfCalculated;
 
                 $divArr[] = $f->dividend_per_share !== null ? (float)$f->dividend_per_share : null;
                 $payoutArr[] = $f->payout_ratio !== null ? (float)$f->payout_ratio : null;
