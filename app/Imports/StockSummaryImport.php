@@ -26,33 +26,48 @@ class StockSummaryImport implements ToModel, WithHeadingRow, WithBatchInserts, W
         // Increment processed rows count
         $this->upload->increment('processed_rows');
 
+        $kode = $row['kode_saham'] ?? $row['stock_code'] ?? $row['kode'] ?? null;
+        $dateRaw = $row['tanggal_perdagangan_terakhir'] ?? $row['last_trading_date'] ?? $row['date'] ?? null;
+
         // Check required fields
-        if (empty($row['stock_code']) || empty($row['last_trading_date'])) {
+        if (empty($kode) || empty($dateRaw)) {
             return null;
         }
 
         try {
-            $tradingDate = is_numeric($row['last_trading_date']) 
-                ? Carbon::instance(Date::excelToDateTimeObject($row['last_trading_date']))
-                : Carbon::parse($row['last_trading_date']);
+            if (is_numeric($dateRaw)) {
+                $tradingDate = Carbon::instance(Date::excelToDateTimeObject($dateRaw));
+            } else if (preg_match('/(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/', (string)$dateRaw, $m)) {
+                $months = ['Jan'=>'01','Feb'=>'02','Mar'=>'03','Apr'=>'04','Mei'=>'05','Jun'=>'06','Jul'=>'07','Agu'=>'08','Agt'=>'08','Agust'=>'08','Sep'=>'09','Okt'=>'10','Nov'=>'11','Des'=>'12'];
+                $monthStr = substr($m[2], 0, 3);
+                $monthNum = $months[$monthStr] ?? '01';
+                $dayStr = str_pad($m[1], 2, '0', STR_PAD_LEFT);
+                $tradingDate = Carbon::parse("{$m[3]}-{$monthNum}-{$dayStr}");
+            } else {
+                $tradingDate = Carbon::parse($dateRaw);
+            }
         } catch (\Exception $e) {
-            $tradingDate = $this->upload->trading_date;
+            $tradingDate = Carbon::parse($this->upload->trading_date);
         }
 
-        $close = !empty($row['close']) ? (float)$row['close'] : (!empty($row['last_price']) ? (float)$row['last_price'] : 0);
-        $prev  = !empty($row['previous_price']) ? (float)$row['previous_price'] : $close;
+        $close = !empty($row['penutupan']) ? (float)$row['penutupan'] : (!empty($row['close']) ? (float)$row['close'] : (!empty($row['last_price']) ? (float)$row['last_price'] : 0));
+        $prev  = !empty($row['sebelumnya']) ? (float)$row['sebelumnya'] : (!empty($row['previous_price']) ? (float)$row['previous_price'] : $close);
 
-        $rawOpen = !empty($row['open_price']) ? (float)$row['open_price'] : 0;
-        $rawHigh = !empty($row['high']) ? (float)$row['high'] : 0;
-        $rawLow  = !empty($row['low']) ? (float)$row['low'] : 0;
+        $rawOpen = !empty($row['open_price']) ? (float)$row['open_price'] : (!empty($row['open']) ? (float)$row['open'] : 0);
+        $rawHigh = !empty($row['tertinggi']) ? (float)$row['tertinggi'] : (!empty($row['high']) ? (float)$row['high'] : 0);
+        $rawLow  = !empty($row['terendah']) ? (float)$row['terendah'] : (!empty($row['low']) ? (float)$row['low'] : 0);
 
         $open = $rawOpen > 0 ? $rawOpen : ($prev > 0 ? $prev : $close);
         $high = $rawHigh > 0 ? max($rawHigh, $close, $open) : max($close, $open);
         $low  = $rawLow > 0 ? min($rawLow, $close, $open) : min($close, $open);
 
+        $foreignBuy = !empty($row['foreign_buy']) ? (float)$row['foreign_buy'] : 0;
+        $foreignSell = !empty($row['foreign_sell']) ? (float)$row['foreign_sell'] : 0;
+        $foreignNet = $foreignBuy - $foreignSell;
+
         return StockPrice::updateOrCreate(
             [
-                'kode' => $row['stock_code'],
+                'kode' => strtoupper(trim((string)$kode)),
                 'date' => $tradingDate->format('Y-m-d'),
             ],
             [
@@ -62,8 +77,12 @@ class StockSummaryImport implements ToModel, WithHeadingRow, WithBatchInserts, W
                 'close' => $close,
                 'last_price' => $prev,
                 'volume' => $row['volume'] ?? 0,
-                'value' => $row['value'] ?? 0,
-                'frequency' => $row['frequency'] ?? 0,
+                'value' => $row['nilai'] ?? $row['value'] ?? 0,
+                'frequency' => $row['frekuensi'] ?? $row['frequency'] ?? 0,
+                'foreign_buy' => $foreignBuy,
+                'foreign_sell' => $foreignSell,
+                'foreign_net' => $foreignNet,
+                'listed_shares' => $row['listed_shares'] ?? 0,
                 'source' => 'excel_eod',
                 'price_type' => 'close',
             ]
