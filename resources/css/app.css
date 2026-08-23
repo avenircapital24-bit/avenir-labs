@@ -24,8 +24,15 @@ html, body {
   font-family: 'Roboto', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: #090b0a;
+  background-color: #090b0a !important;
   color: #cbd5e1;
+}
+
+/* Disable browser native view transition flickering */
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-group(root) {
+  animation: none !important;
 }
 
 /* Custom Scrollbar */

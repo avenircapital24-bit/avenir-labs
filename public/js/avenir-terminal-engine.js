@@ -9362,7 +9362,7 @@ if(typeof window !== 'undefined' && window.__TERMINAL_DB){
    berkas IDX dan database emiten_financials. Setiap asumsi dapat diubah
    pengguna, dan struktur perhitungannya ditampilkan utuh agar hasilnya
    dapat ditelusuri secara profesional tanpa data dummy/fabrication.      */
-const IV = {
+window.IV = window.IV || {
   activeCode: null,
   m: 'dcf',
   dcf: { g1: 12, g2: 9, yrs: 10, disc: 9, term: 2, net: 0, base: null },
@@ -9472,9 +9472,9 @@ function ivDCF(code) {
     autoNetDebt = Math.round(liab - cash);
   }
 
-  const P = IV.dcf;
-  if (IV.activeCode !== code) {
-    IV.activeCode = code;
+  const P = window.IV.dcf;
+  if (window.IV.activeCode !== code) {
+    window.IV.activeCode = code;
     P.net = autoNetDebt;
     P.base = null;
   }
@@ -9553,12 +9553,12 @@ function ivDDM(code) {
   const Q = (typeof QREAL !== 'undefined' && QREAL[code]) ? QREAL[code] : (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.QREAL ? window.__TERMINAL_DB.QREAL[code] : null);
   if (Q && Q.div) {
     const i = ivLast(Q.div);
-    if (i >= 0 && Q.div[i] > 0 && IV.activeDdmCode !== code) {
-      IV.ddm.dps = Q.div[i];
-      IV.activeDdmCode = code;
+    if (i >= 0 && Q.div[i] > 0 && window.IV.activeDdmCode !== code) {
+      window.IV.ddm.dps = Q.div[i];
+      window.IV.activeDdmCode = code;
     }
   }
-  const P = IV.ddm;
+  const P = window.IV.ddm;
   const r = P.req / 100, g = P.g / 100;
   if (r <= g) return { err: 'Imbal hasil yang diminta harus lebih besar daripada pertumbuhan dividen.' };
   if (!P.dps) return { kosong: true };
@@ -9572,8 +9572,9 @@ function drawIntrinsic(code) {
   const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', mut: '#7a808c' };
   const nf = (v, d = 0) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
   const T = v => v == null || !isFinite(v) ? '—' : (Math.abs(v) >= 1000 ? nf(v / 1000, 2) + ' T' : nf(v, 1) + ' M');
-  const px = (typeof RISKDATA !== 'undefined' && RISKDATA[code] && RISKDATA[code].close) ? RISKDATA[code].close[RISKDATA[code].close.length - 1] : (typeof byCode !== 'undefined' && byCode.has(code) ? byCode.get(code).px : null);
-  document.querySelectorAll('#ivTabs button').forEach(b => b.classList.toggle('on', b.dataset.m === IV.m));
+  const ivObj = window.IV;
+  if (!ivObj) return;
+  document.querySelectorAll('#ivTabs button').forEach(b => b.classList.toggle('on', b.dataset.m === ivObj.m));
 
   const verdict = v => {
     if (v == null || !px) return '';
@@ -9588,11 +9589,11 @@ function drawIntrinsic(code) {
     `<input type="range" min="${min}" max="${max}" step="${step}" value="${val}" data-g="${grp}" data-k="${k}">` +
     `<input type="number" step="${step}" value="${val}" data-g="${grp}" data-k="${k}"></div>`;
 
-  if (IV.m === 'dcf') {
+  if (ivObj.m === 'dcf') {
     const R = ivDCF(code);
     if (!R) { body.innerHTML = '<div class="nodata">Data arus kas belum tersedia untuk emiten ini<span>perhitungan arus kas diskonto memerlukan laporan arus kas kuartalan</span></div>'; if (note) note.textContent = ''; return; }
     if (R.err) { body.innerHTML = `<div class="nodata">${R.err}</div>`; return; }
-    const P = IV.dcf;
+    const P = ivObj.dcf;
     body.innerHTML = verdict(R.val) +
       `<table class="rsk-stat iv-tbl">` +
       `<tr><td class="lt">Arus kas bebas yang dipakai</td><td class="v">${T(R.fcf)}` +
@@ -9625,7 +9626,7 @@ function drawIntrinsic(code) {
     }
   }
 
-  if (IV.m === 'rel') {
+  if (ivObj.m === 'rel') {
     const R = ivRel(code);
     if (!R) { body.innerHTML = '<div class="nodata">Pembanding industri belum tersedia untuk emiten ini</div>'; if (note) note.textContent = ''; return; }
     let t = '<tr><th class="lt">Pendekatan</th><th>Pengali</th><th>Dasar</th><th>Nilai per saham</th><th>vs harga</th></tr>';
@@ -9644,9 +9645,9 @@ function drawIntrinsic(code) {
     }
   }
 
-  if (IV.m === 'ddm') {
+  if (ivObj.m === 'ddm') {
     const R = ivDDM(code);
-    const P = IV.ddm;
+    const P = ivObj.ddm;
     let head = '';
     if (R.err) head = `<div class="nodata">${R.err}</div>`;
     else if (R.kosong) head = `<div class="nodata">Masukkan dividen per saham untuk menghitung<span>data dividen belum diisikan untuk emiten ini</span></div>`;
@@ -9676,7 +9677,7 @@ function wireIntrinsic() {
     tabs.dataset.wired = '1';
     tabs.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
-      IV.m = b.dataset.m; drawIntrinsic(active);
+      window.IV.m = b.dataset.m; drawIntrinsic(active);
     });
   }
   const body = document.getElementById('ivBody');
@@ -9686,15 +9687,15 @@ function wireIntrinsic() {
       const el = e.target;
       if (el.dataset && el.dataset.k) {
         const v = parseFloat(el.value);
-        if (!isNaN(v)) { IV[el.dataset.g][el.dataset.k] = v; drawIntrinsic(active); }
+        if (!isNaN(v)) { window.IV[el.dataset.g][el.dataset.k] = v; drawIntrinsic(active); }
       }
     };
     body.addEventListener('input', apply);
     body.addEventListener('change', apply);
     body.addEventListener('click', e => {
       const r = e.target.closest('.iv-reset'); if (!r) return;
-      if (r.dataset.g === 'dcf') IV.dcf = { g1: 12, g2: 9, yrs: 10, disc: 9, term: 2, net: 0, base: null };
-      else IV.ddm = { dps: 0, g: 5, req: 12 };
+      if (r.dataset.g === 'dcf') window.IV.dcf = { g1: 12, g2: 9, yrs: 10, disc: 9, term: 2, net: 0, base: null };
+      else window.IV.ddm = { dps: 0, g: 5, req: 12 };
       drawIntrinsic(active);
     });
   }

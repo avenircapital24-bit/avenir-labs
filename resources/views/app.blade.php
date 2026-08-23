@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="bg-[#090b0a]">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#090b0a">
         
         <!-- Google AdSense meta (non-blocking) -->
         <meta name="google-adsense-account" content="ca-pub-7190047001129861">
@@ -56,10 +57,10 @@
 
         <!-- Scripts -->
         @routes
-        @vite(['resources/js/app.js', "resources/js/Pages/{$page['component']}.vue"])
+        @vite(['resources/js/app.js'])
         @inertiaHead
     </head>
-    <body class="font-sans antialiased">
+    <body class="font-sans antialiased bg-[#090b0a] text-slate-100 min-h-screen">
         @inertia
 
         <!-- Google AdSense (defer agar tidak blocking page load) -->

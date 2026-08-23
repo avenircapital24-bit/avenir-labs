@@ -88,18 +88,21 @@ class ConfluenceService
             ->map(fn($r) => ['date' => substr((string)$r->date, 0, 10), 'close' => (float)$r->value])
             ->toArray();
 
-        $sectorPrices = DB::table('sector_prices')
-            ->whereDate('date', '<=', $date)
-            ->orderBy('date', 'desc')
-            ->limit(25 * 11)
-            ->get(['date', 'sector_code', 'sector_name', 'close', 'change_pct'])
-            ->map(fn($r) => [
-                'date' => substr((string)$r->date, 0, 10),
-                'sector' => $r->sector_name,
-                'code' => $r->sector_code,
-                'close' => (float)$r->close,
-                'change_pct' => (float)$r->change_pct,
-            ])->toArray();
+        $sectorPrices = [];
+        if (\Illuminate\Support\Facades\Schema::hasTable('sector_prices')) {
+            $sectorPrices = DB::table('sector_prices')
+                ->whereDate('date', '<=', $date)
+                ->orderBy('date', 'desc')
+                ->limit(25 * 11)
+                ->get(['date', 'sector_code', 'sector_name', 'close', 'change_pct'])
+                ->map(fn($r) => [
+                    'date' => substr((string)$r->date, 0, 10),
+                    'sector' => $r->sector_name,
+                    'code' => $r->sector_code,
+                    'close' => (float)$r->close,
+                    'change_pct' => (float)$r->change_pct,
+                ])->toArray();
+        }
 
         $tempDir = $this->bridge->getTempDir();
         $inputFile = $tempDir . "/confluence_in_{$date}.json";

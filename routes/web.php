@@ -29,8 +29,8 @@ Route::get('/news/{slug}', [HomeController::class, 'newsDetail'])->name('news.de
 Route::get('/api/market-chart/{symbol}', [HomeController::class, 'marketChartApi'])->name('api.market-chart');
 Route::get('/avenir-terminal', [\App\Http\Controllers\DeskBriefController::class, 'terminal'])->name('avenir-terminal');
 
-// Protected Routes (Memerlukan Login & Aktivasi Email)
-Route::middleware(['auth', 'verified'])->group(function () {
+// Protected Routes (Memerlukan Login)
+Route::middleware(['auth'])->group(function () {
     // Katalog Riset Detail & Download
     Route::get('/katalog/{id}/download', [HomeController::class, 'downloadKatalogPdf'])->name('katalog.download');
     Route::post('/katalog/{id}/comments', [\App\Http\Controllers\CommentController::class, 'store'])->name('comments.store');

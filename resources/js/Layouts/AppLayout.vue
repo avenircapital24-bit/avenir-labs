@@ -1,19 +1,38 @@
 <script setup>
+import { ref } from 'vue';
 import Navbar from '@/Components/Navbar.vue';
 import Footer from '@/Components/Footer.vue';
 import AuthModal from '@/Components/AuthModal.vue';
+
+const isSidebarCollapsed = ref(false);
+
+const toggleCollapse = () => {
+    isSidebarCollapsed.value = !isSidebarCollapsed.value;
+};
 </script>
 
 <template>
-  <div>
-    <Navbar />
-    
-    <!-- Page Content -->
-    <main>
-      <slot />
-    </main>
-    
-    <Footer />
+  <div class="min-h-screen bg-[#090b0a] text-slate-100 font-sans antialiased relative overflow-x-hidden">
+    <!-- Navbar Component contains Sidebar (persistent on desktop lg:, drawer overlay on mobile) & Top Sticky Header -->
+    <Navbar 
+      :is-sidebar-collapsed="isSidebarCollapsed" 
+      @toggle-collapse="toggleCollapse"
+    />
+
+    <!-- Main Content Wrapper (Pushed right on desktop to accommodate persistent sidebar) -->
+    <div 
+      :class="[
+        isSidebarCollapsed ? 'lg:pl-20' : 'lg:pl-72',
+        'flex flex-col min-h-screen transition-all duration-300 ease-in-out'
+      ]"
+    >
+      <!-- Page Content -->
+      <main class="flex-1 bg-[#090b0a] min-w-0 w-full">
+        <slot />
+      </main>
+
+      <Footer />
+    </div>
 
     <!-- Global Auth Modal -->
     <AuthModal />

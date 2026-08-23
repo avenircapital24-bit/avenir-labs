@@ -156,10 +156,19 @@ class DashboardController extends Controller
         });
 
         // Heatmap Aktivitas
+        $driver = \Illuminate\Support\Facades\DB::connection()->getDriverName();
+        if ($driver === 'sqlite') {
+            $dayOfWeekSql = "CAST(strftime('%w', created_at) AS INTEGER) + 1";
+            $hourOfDaySql = "CAST(strftime('%H', created_at) AS INTEGER)";
+        } else {
+            $dayOfWeekSql = "DAYOFWEEK(created_at)";
+            $hourOfDaySql = "HOUR(created_at)";
+        }
+
         $heatmapQuery = \Illuminate\Support\Facades\DB::table('research_view_logs')
             ->select(
-                \Illuminate\Support\Facades\DB::raw('DAYOFWEEK(created_at) as day_of_week'),
-                \Illuminate\Support\Facades\DB::raw('HOUR(created_at) as hour_of_day'),
+                \Illuminate\Support\Facades\DB::raw("{$dayOfWeekSql} as day_of_week"),
+                \Illuminate\Support\Facades\DB::raw("{$hourOfDaySql} as hour_of_day"),
                 \Illuminate\Support\Facades\DB::raw('count(*) as views_count')
             )
             ->where('created_at', '>=', now()->subDays(30))

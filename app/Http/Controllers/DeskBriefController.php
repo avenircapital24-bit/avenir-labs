@@ -33,6 +33,16 @@ class DeskBriefController extends Controller
             $dataUrl = \Illuminate\Support\Facades\Storage::url($latestSnapshot->file_path);
         }
 
+        // Automatic Fallback: Find latest JSON file in storage/app/public/ownership_data
+        if (!$dataUrl) {
+            $files = \Illuminate\Support\Facades\Storage::disk('public')->files('ownership_data');
+            $jsonFiles = array_values(array_filter($files, fn($f) => str_ends_with($f, '.json') && !str_ends_with($f, '.bak')));
+            rsort($jsonFiles);
+            if (!empty($jsonFiles)) {
+                $dataUrl = \Illuminate\Support\Facades\Storage::url($jsonFiles[0]);
+            }
+        }
+
         $manualInputs = \App\Models\OwnershipManualInput::all()->keyBy('ticker');
 
         return Inertia::render('OwnershipIntelligence/Index', [
@@ -331,7 +341,7 @@ class DeskBriefController extends Controller
         $periodConclusion = $periodConclusionEngine->generateConclusion($date);
 
         $latestPriceDateForStocks = \App\Models\StockPrice::whereDate('date', '<=', $date)->max('date');
-        $pricesMap = [];
+        $pricesMap = collect();
         if ($latestPriceDateForStocks) {
             $pricesMap = \App\Models\StockPrice::whereDate('date', $latestPriceDateForStocks)
                 ->get()

@@ -207,7 +207,6 @@ const handleCloseModal = () => {
         <meta name="geo.position" content="-0.789275;113.921327" />
         <meta name="ICBM" content="-0.789275, 113.921327" />
         <meta name="language" content="id-ID" />
-        <meta name="view-transition" content="same-origin" />
     </Head>
 
   <Head title="Langganan Premium" />

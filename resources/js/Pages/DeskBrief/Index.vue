@@ -374,32 +374,38 @@ function reloadPage() {
 
 // Animated score & AppLoader transition on mount
 onMounted(() => {
-  progressInterval = setInterval(() => {
-    if (loadProgress.value < 90) {
-      loadProgress.value += Math.min(20, (90 - loadProgress.value) * 0.35);
-    }
-  }, 150);
+  const safetyTimer = setTimeout(() => {
+    isDeskBriefLoading.value = false;
+  }, 500);
 
-  requestAnimationFrame(() => {
+  try {
+    progressInterval = setInterval(() => {
+      if (loadProgress.value < 90) {
+        loadProgress.value += Math.min(20, (90 - loadProgress.value) * 0.35);
+      }
+    }, 100);
+
     setTimeout(() => {
       loadProgress.value = 100;
       if (progressInterval) clearInterval(progressInterval);
-      setTimeout(() => {
-        isDeskBriefLoading.value = false;
-      }, 250);
-    }, 300);
-  });
+      isDeskBriefLoading.value = false;
+      clearTimeout(safetyTimer);
+    }, 250);
 
-  const target = brief.value.marketStance.score;
-  const duration = 1200;
-  const step = 16;
-  const increment = target / (duration / step);
-  let current = 0;
-  const timer = setInterval(() => {
-    current = Math.min(current + increment, target);
-    animatedScore.value = Math.round(current);
-    if (current >= target) clearInterval(timer);
-  }, step);
+    const target = brief.value?.marketStance?.score ?? 50;
+    const duration = 1200;
+    const step = 16;
+    const increment = target / (duration / step);
+    let current = 0;
+    const timer = setInterval(() => {
+      current = Math.min(current + increment, target);
+      animatedScore.value = Math.round(current);
+      if (current >= target) clearInterval(timer);
+    }, step);
+  } catch (e) {
+    console.error('DeskBrief mount error:', e);
+    isDeskBriefLoading.value = false;
+  }
 });
 
 onUnmounted(() => {
@@ -743,7 +749,6 @@ function getConfClass(label) {
         <meta name="geo.position" content="-0.789275;113.921327" />
         <meta name="ICBM" content="-0.789275, 113.921327" />
         <meta name="language" content="id-ID" />
-        <meta name="view-transition" content="same-origin" />
     </Head>
   <AppLayout>
     <Head title="Desk Brief - Avenir" />
