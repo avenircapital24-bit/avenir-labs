@@ -19,18 +19,29 @@ const loadProgress = ref(15);
 const loadError = ref(null);
 
 let progressInterval = null;
+let bootedListener = null;
 
 onMounted(() => {
-    // Safety fallback: Guarantee loader disappears within 600ms
+    // Safety fallback: Guarantee loader disappears if scripts fail or network hangs after 10s
     const safetyTimer = setTimeout(() => {
-        isTerminalLoading.value = false;
-    }, 600);
+        if (isTerminalLoading.value) {
+            loadProgress.value = 100;
+            setTimeout(() => {
+                isTerminalLoading.value = false;
+            }, 300);
+        }
+    }, 10000);
 
     progressInterval = setInterval(() => {
         if (loadProgress.value < 90) {
-            loadProgress.value += Math.min(15, (90 - loadProgress.value) * 0.3);
+            loadProgress.value += Math.min(10, (90 - loadProgress.value) * 0.25);
         }
     }, 120);
+
+    bootedListener = () => {
+        markComplete(safetyTimer);
+    };
+    window.addEventListener('terminal-booted', bootedListener, { once: true });
 
     // 1. Inject CSS
     if (!document.getElementById('avenir-terminal-css')) {
@@ -101,32 +112,35 @@ onMounted(() => {
 
 onUnmounted(() => {
     if (progressInterval) clearInterval(progressInterval);
+    if (bootedListener) window.removeEventListener('terminal-booted', bootedListener);
     const cssLink = document.getElementById('avenir-terminal-css');
     if (cssLink) cssLink.remove();
 });
 
+function markComplete(safetyTimer) {
+    loadProgress.value = 100;
+    if (progressInterval) clearInterval(progressInterval);
+    setTimeout(() => {
+        isTerminalLoading.value = false;
+        if (safetyTimer) clearTimeout(safetyTimer);
+    }, 300);
+}
+
 function initTerminalApp(safetyTimer) {
     requestAnimationFrame(() => {
-        const markComplete = () => {
-            loadProgress.value = 100;
-            if (progressInterval) clearInterval(progressInterval);
-            setTimeout(() => {
-                isTerminalLoading.value = false;
-                if (safetyTimer) clearTimeout(safetyTimer);
-            }, 200);
-        };
-
         if (typeof window.bootTerminal === 'function') {
             window.bootTerminal();
-            markComplete();
+            markComplete(safetyTimer);
         } else if (!document.getElementById('avenir-terminal-engine-script')) {
             const loadEngineScript = () => {
                 const termScript = document.createElement('script');
                 termScript.src = '/js/avenir-terminal-engine.js?v=' + Date.now();
                 termScript.id = 'avenir-terminal-engine-script';
                 termScript.onload = () => {
-                    if (typeof window.bootTerminal === 'function') window.bootTerminal();
-                    markComplete();
+                    if (typeof window.bootTerminal === 'function') {
+                        window.bootTerminal();
+                    }
+                    markComplete(safetyTimer);
                 };
                 termScript.onerror = () => {
                     loadError.value = 'Gagal mengunduh Terminal Engine script';
@@ -142,7 +156,7 @@ function initTerminalApp(safetyTimer) {
             dataScript.onerror = loadEngineScript;
             document.body.appendChild(dataScript);
         } else {
-            markComplete();
+            markComplete(safetyTimer);
         }
     });
 }
@@ -161,7 +175,7 @@ function initTerminalApp(safetyTimer) {
       :error="loadError"
     />
 
-    <div class="terminal-page-wrapper">
+    <div class="terminal-page-wrapper" :class="{ 'is-ready': !isTerminalLoading }">
       <div id="app" class="av-app shell">
         <!-- Modular Header Component -->
         <TerminalHeader />
@@ -190,6 +204,11 @@ function initTerminalApp(safetyTimer) {
   background-color: #0b0e14;
   color: #e8eaed;
   padding: 24px 28px 60px;
+  opacity: 0;
+  transition: opacity 0.35s ease-out;
+}
+.terminal-page-wrapper.is-ready {
+  opacity: 1;
 }
 .av-app.shell {
   max-width: 100%;

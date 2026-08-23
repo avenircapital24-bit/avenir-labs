@@ -9143,6 +9143,9 @@ function bootTerminal(){
   setEmiten(start);
   if(!active) setEmiten(EMLIST[0].c);        // jaring pengaman
   go(hasFund(active)?'financial':'risk');
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('terminal-booted', { detail: { active: active } }));
+  }
 }
 window.bootTerminal = bootTerminal;
 bootTerminal();
