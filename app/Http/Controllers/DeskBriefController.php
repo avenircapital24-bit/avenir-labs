@@ -12,6 +12,7 @@ use App\Models\RiskAlert;
 use App\Models\SmartMoneyFlow;
 use App\Models\EconomicEvent;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class DeskBriefController extends Controller
 {
