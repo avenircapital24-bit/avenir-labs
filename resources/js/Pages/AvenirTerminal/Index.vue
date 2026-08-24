@@ -17,37 +17,65 @@ import TabProfile from './Partials/TabProfile.vue';
 const isTerminalLoading = ref(true);
 const loadProgress = ref(15);
 const loadError = ref(null);
+const dataWarning = ref(null);
+const loaderSubtitle = ref('Menyiapkan 9 Modul Analisis, Engine Grafik, & Master Dataset Emiten');
 
 let progressInterval = null;
 let bootedListener = null;
+let maxTimeoutTimer = null;
+
+function reloadTerminal() {
+    window.location.reload();
+}
+
+function verifyDataLoaded() {
+    return (
+        typeof window.bootTerminal === 'function' &&
+        (typeof window.EMLIST !== 'undefined' && Array.isArray(window.EMLIST) && window.EMLIST.length > 0)
+    );
+}
+
+function markComplete(timer) {
+    if (timer) clearTimeout(timer);
+    loadProgress.value = 100;
+    if (progressInterval) clearInterval(progressInterval);
+    setTimeout(() => {
+        isTerminalLoading.value = false;
+        if (!verifyDataLoaded()) {
+            dataWarning.value = 'Dataset emiten belum sepenuhnya siap. Silakan klik Muat Ulang jika data belum lengkap.';
+        } else {
+            dataWarning.value = null;
+        }
+    }, 300);
+}
 
 onMounted(() => {
-    // Safety fallback: Guarantee loader disappears if scripts fail or network hangs after 10s
-    const safetyTimer = setTimeout(() => {
-        if (isTerminalLoading.value) {
-            loadProgress.value = 100;
-            setTimeout(() => {
-                isTerminalLoading.value = false;
-            }, 300);
-        }
-    }, 10000);
-
     progressInterval = setInterval(() => {
         if (loadProgress.value < 90) {
-            loadProgress.value += Math.min(10, (90 - loadProgress.value) * 0.25);
+            loadProgress.value += Math.min(10, (90 - loadProgress.value) * 0.2);
         }
-    }, 120);
+    }, 150);
 
     bootedListener = () => {
-        markComplete(safetyTimer);
+        markComplete(maxTimeoutTimer);
     };
     window.addEventListener('terminal-booted', bootedListener, { once: true });
 
-    // 1. Inject CSS
+    maxTimeoutTimer = setTimeout(() => {
+        if (isTerminalLoading.value) {
+            if (verifyDataLoaded()) {
+                markComplete();
+            } else {
+                loadError.value = 'Proses mengunduh dataset emiten memakan waktu terlalu lama. Pastikan koneksi internet Anda stabil.';
+            }
+        }
+    }, 30000);
+
+    // 1. Inject CSS (using stable version for browser caching)
     if (!document.getElementById('avenir-terminal-css')) {
         const cssLink = document.createElement('link');
         cssLink.rel = 'stylesheet';
-        cssLink.href = '/css/avenir-terminal.css?v=' + Date.now();
+        cssLink.href = '/css/avenir-terminal.css?v=2.5.1';
         cssLink.id = 'avenir-terminal-css';
         document.head.appendChild(cssLink);
     }
@@ -67,7 +95,6 @@ onMounted(() => {
             jq.onload = loadSelect2;
             jq.onerror = () => {
                 loadError.value = 'Gagal mengunduh jQuery library';
-                isTerminalLoading.value = false;
             };
             document.head.appendChild(jq);
         } else {
@@ -83,7 +110,6 @@ onMounted(() => {
             s2Js.onload = loadChartJs;
             s2Js.onerror = () => {
                 loadError.value = 'Gagal mengunduh Select2 library';
-                isTerminalLoading.value = false;
             };
             document.head.appendChild(s2Js);
         } else {
@@ -96,14 +122,13 @@ onMounted(() => {
             const chartScript = document.createElement('script');
             chartScript.src = 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js';
             chartScript.id = 'chartjs-script';
-            chartScript.onload = () => initTerminalApp(safetyTimer);
+            chartScript.onload = () => initTerminalApp();
             chartScript.onerror = () => {
                 loadError.value = 'Gagal mengunduh Chart.js library';
-                isTerminalLoading.value = false;
             };
             document.head.appendChild(chartScript);
         } else {
-            initTerminalApp(safetyTimer);
+            initTerminalApp();
         }
     };
 
@@ -112,51 +137,53 @@ onMounted(() => {
 
 onUnmounted(() => {
     if (progressInterval) clearInterval(progressInterval);
+    if (maxTimeoutTimer) clearTimeout(maxTimeoutTimer);
     if (bootedListener) window.removeEventListener('terminal-booted', bootedListener);
     const cssLink = document.getElementById('avenir-terminal-css');
     if (cssLink) cssLink.remove();
 });
 
-function markComplete(safetyTimer) {
-    loadProgress.value = 100;
-    if (progressInterval) clearInterval(progressInterval);
-    setTimeout(() => {
-        isTerminalLoading.value = false;
-        if (safetyTimer) clearTimeout(safetyTimer);
-    }, 300);
-}
-
-function initTerminalApp(safetyTimer) {
+function initTerminalApp() {
     requestAnimationFrame(() => {
-        if (typeof window.bootTerminal === 'function') {
+        if (typeof window.bootTerminal === 'function' && verifyDataLoaded()) {
             window.bootTerminal();
-            markComplete(safetyTimer);
+            markComplete(maxTimeoutTimer);
         } else if (!document.getElementById('avenir-terminal-engine-script')) {
             const loadEngineScript = () => {
+                loaderSubtitle.value = 'Menyiapkan modul visualisasi grafik...';
                 const termScript = document.createElement('script');
-                termScript.src = '/js/avenir-terminal-engine.js?v=' + Date.now();
+                termScript.src = '/js/avenir-terminal-engine.js?v=2.5.1';
                 termScript.id = 'avenir-terminal-engine-script';
                 termScript.onload = () => {
                     if (typeof window.bootTerminal === 'function') {
                         window.bootTerminal();
                     }
-                    markComplete(safetyTimer);
+                    markComplete(maxTimeoutTimer);
                 };
                 termScript.onerror = () => {
                     loadError.value = 'Gagal mengunduh Terminal Engine script';
-                    isTerminalLoading.value = false;
                 };
                 document.body.appendChild(termScript);
             };
 
-            const dataScript = document.createElement('script');
-            dataScript.src = '/js/avenir-terminal-data.js?v=' + Date.now();
-            dataScript.id = 'avenir-terminal-data-script';
-            dataScript.onload = loadEngineScript;
-            dataScript.onerror = loadEngineScript;
-            document.body.appendChild(dataScript);
+            if (verifyDataLoaded()) {
+                loadEngineScript();
+            } else {
+                loaderSubtitle.value = 'Mengunduh Master Dataset Emiten BEI...';
+                const dataScript = document.createElement('script');
+                dataScript.src = '/js/avenir-terminal-data.js?v=2.5.1';
+                dataScript.id = 'avenir-terminal-data-script';
+                dataScript.onload = loadEngineScript;
+                dataScript.onerror = () => {
+                    loadError.value = 'Gagal mengunduh dataset master emiten.';
+                };
+                document.body.appendChild(dataScript);
+            }
         } else {
-            markComplete(safetyTimer);
+            if (typeof window.bootTerminal === 'function') {
+                window.bootTerminal();
+            }
+            markComplete(maxTimeoutTimer);
         }
     });
 }
@@ -170,13 +197,25 @@ function initTerminalApp(safetyTimer) {
     <AppLoader 
       :show="isTerminalLoading" 
       title="Memuat Avenir Terminal..."
-      subtitle="Menyiapkan 9 Modul Analisis, Engine Grafik, & Master Dataset Emiten"
+      :subtitle="loaderSubtitle"
       :progress="loadProgress"
       :error="loadError"
+      @retry="reloadTerminal"
     />
 
     <div class="terminal-page-wrapper" :class="{ 'is-ready': !isTerminalLoading }">
       <div id="app" class="av-app shell">
+        <!-- Incomplete Data Warning Banner if dataset didn't fully finish -->
+        <div v-if="dataWarning" class="p-3 mb-4 bg-amber-500/10 border border-amber-500/30 rounded-xl flex items-center justify-between text-xs text-amber-300 shadow-lg">
+          <div class="flex items-center gap-2">
+            <span class="text-base">⚠️</span>
+            <span>{{ dataWarning }}</span>
+          </div>
+          <button @click="reloadTerminal" class="px-3.5 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 rounded-lg text-xs font-bold transition-all cursor-pointer">
+            🔄 Muat Ulang Data
+          </button>
+        </div>
+
         <!-- Modular Header Component -->
         <TerminalHeader />
 
