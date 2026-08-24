@@ -4556,6 +4556,93 @@ function renderOwnTable(){
     : `Sumber: pengumuman kepemilikan efek KSEI per ${O.asof} · ${O.holders.length} pemegang ≥1% · total ${nf(O.total)}% · publik ${nf(O.public)}%`;
 }
 
+const DB_PROFILE_CACHE = {};
+
+function fetchRealProfileOwnershipFor(code){
+  if(DB_PROFILE_CACHE[code]) return Promise.resolve(DB_PROFILE_CACHE[code]);
+  return fetch('/api/emiten/'+code+'/profile-ownership')
+    .then(r => r.ok ? r.json() : null)
+    .then(data => {
+      if(data) {
+        DB_PROFILE_CACHE[code] = data;
+        if(data.ownership && Array.isArray(data.ownership.holders) && data.ownership.holders.length > 0) {
+          OWNDATA[code] = data.ownership;
+        }
+      }
+      return data;
+    })
+    .catch(err => {
+      console.warn('Profile Ownership API error for '+code, err);
+      return null;
+    });
+}
+
+function renderUboCard(manual, stock){
+  const uboCard = document.getElementById('pfUboCard');
+  const uboContent = document.getElementById('pfUboContent');
+  if(!uboCard || !uboContent) return;
+
+  if(!manual || (!manual.ubo && !manual.group_override && !manual.note && !manual.ubo_image_url && !manual.shareholder_image_url && !manual.pdf_url)){
+    uboCard.style.display = 'none';
+    uboContent.innerHTML = '';
+    return;
+  }
+
+  uboCard.style.display = 'block';
+
+  let html = '';
+
+  // 1. Badges Summary (UBO, Pct, Group)
+  if(manual.ubo || manual.group_override || manual.ubo_pct){
+    html += `<div class="dm mb-3" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); border-radius: 8px;">`;
+    if(manual.ubo){
+      html += `<div class="sc"><div class="k">Pemilik Manfaat Akhir (UBO)</div><div class="v" style="font-size:15px; color:var(--text);">${manual.ubo}</div><div class="s">${manual.ubo_source ? 'Sumber: '+manual.ubo_source : 'Data Terverifikasi'}</div></div>`;
+    }
+    if(manual.ubo_pct){
+      html += `<div class="sc"><div class="k">Porsi Kepemilikan UBO</div><div class="v" style="font-size:18px; color:var(--green);">${manual.ubo_pct}%</div><div class="s">Hak Suara / Kendali</div></div>`;
+    }
+    if(manual.group_override){
+      html += `<div class="sc"><div class="k">Grup Korporasi</div><div class="v" style="font-size:16px; color:var(--amber);">${manual.group_override}</div><div class="s">Kelompok Pengendali</div></div>`;
+    }
+    html += `</div>`;
+  }
+
+  // 2. Full Note / Analysis Text
+  if(manual.note){
+    html += `<div class="note b mb-3" style="font-size: 12.5px; line-height: 1.7; background: rgba(77,159,255,0.08); border-color: rgba(77,159,255,0.25);">`;
+    html += `<b class="block mb-1 text-blue-400">Analisis Kepemilikan &amp; UBO:</b> ${manual.note}`;
+    html += `</div>`;
+  }
+
+  // 3. Diagram Upload Images
+  if(manual.ubo_image_url || manual.shareholder_image_url){
+    html += `<div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3">`;
+    if(manual.ubo_image_url){
+      html += `<div class="bg-[#15171d] border border-[#22252c] rounded-lg p-3">`;
+      html += `<div class="text-xs font-bold text-gray-300 uppercase tracking-wider mb-2">Bagan / Diagram UBO</div>`;
+      html += `<a href="${manual.ubo_image_url}" target="_blank"><img src="${manual.ubo_image_url}" class="w-full h-auto rounded border border-[#22252c] max-h-[360px] object-contain hover:opacity-90 transition-opacity" alt="Diagram UBO" /></a>`;
+      html += `</div>`;
+    }
+    if(manual.shareholder_image_url){
+      html += `<div class="bg-[#15171d] border border-[#22252c] rounded-lg p-3">`;
+      html += `<div class="text-xs font-bold text-gray-300 uppercase tracking-wider mb-2">Bagan Pemegang Saham</div>`;
+      html += `<a href="${manual.shareholder_image_url}" target="_blank"><img src="${manual.shareholder_image_url}" class="w-full h-auto rounded border border-[#22252c] max-h-[360px] object-contain hover:opacity-90 transition-opacity" alt="Bagan Kepemilikan" /></a>`;
+      html += `</div>`;
+    }
+    html += `</div>`;
+  }
+
+  // 4. PDF File Download Button
+  if(manual.pdf_url){
+    html += `<div class="mt-3 pt-3 border-t border-[#1a1c22] flex items-center justify-between">`;
+    html += `<span class="text-xs text-gray-400 font-mono">Dokumen Keterbukaan Resmi Admin</span>`;
+    html += `<a href="${manual.pdf_url}" target="_blank" class="btn inline-flex items-center gap-2 text-emerald-400 border-emerald-500/40 hover:bg-emerald-500/10 transition-colors" style="height:32px; font-size:11.5px;">📄 ${manual.pdf_name || 'Lihat Dokumen PDF'}</a>`;
+    html += `</div>`;
+  }
+
+  uboContent.innerHTML = html;
+}
+
 function drawOwnership(code){
   const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
 
@@ -4566,30 +4653,51 @@ function drawOwnership(code){
   if($('pfCoMeta')) $('pfCoMeta').textContent = P
     ? `berdiri ${P.f} · tercatat di BEI ${P.l} · ${P.g}` : '';
 
-  /* ganti emiten -> kembali ke tampilan rinci ≥1% (mode tidak menempel) */
+  /* ganti emiten -> kembali ke tampilan rinci ≥1% */
   if(OWN_STATE.code!==code) OWN_STATE.mode='1';
   OWN_STATE.code=code;
-  const O=OWNDATA[code];
-  if($('pfOwnAsof')) $('pfOwnAsof').textContent = O ? ('Terakhir diperbarui: '+O.asof) : '';
 
-  const tg=$('pfOwnToggle');
-  if(tg && !tg.dataset.wired){
-    tg.dataset.wired='1';
-    tg.addEventListener('click',e=>{
-      const b=e.target.closest('button'); if(!b)return;
-      [...tg.children].forEach(x=>x.classList.remove('on')); b.classList.add('on');
-      OWN_STATE.mode=b.dataset.mode;
-      renderOwnTable();                 // baca state terkini, bukan closure lama
-    });
-  }
-  if(tg){
-    const n1=O?O.holders.length:0, n5=O?O.holders.filter(x=>x.p>=5).length:0;
-    const b1=tg.querySelector('button[data-mode="1"]'), b5=tg.querySelector('button[data-mode="100"]');
-    if(b1) b1.innerHTML='&gt; 1% <em>'+n1+'</em>';
-    if(b5) b5.innerHTML='100% <em>'+n5+'</em>';
-    [...tg.children].forEach(x=>x.classList.toggle('on', x.dataset.mode===OWN_STATE.mode));
-  }
-  renderOwnTable();
+  /* Fetch database profile & ownership real data including admin manual inputs */
+  fetchRealProfileOwnershipFor(code).then(data => {
+    if(data) {
+      if(data.stock) {
+        if(data.stock.name && $('pfName')) $('pfName').textContent = data.stock.name;
+        if(data.stock.sector && $('pfCoMeta') && (!P || !P.g)) {
+          $('pfCoMeta').textContent = `Sektor: ${data.stock.sector} · Sub-Industri: ${data.stock.sub_industry || 'N/A'}`;
+        }
+      }
+
+      // Render UBO & Admin Uploaded Files Card
+      renderUboCard(data.manualInput, data.stock);
+
+      // Refresh Ownership Table if new real data received
+      if(data.ownership && Array.isArray(data.ownership.holders) && data.ownership.holders.length > 0) {
+        OWNDATA[code] = data.ownership;
+      }
+    }
+
+    const O=OWNDATA[code];
+    if($('pfOwnAsof')) $('pfOwnAsof').textContent = O ? ('Terakhir diperbarui: '+O.asof) : '';
+
+    const tg=$('pfOwnToggle');
+    if(tg && !tg.dataset.wired){
+      tg.dataset.wired='1';
+      tg.addEventListener('click',e=>{
+        const b=e.target.closest('button'); if(!b)return;
+        [...tg.children].forEach(x=>x.classList.remove('on')); b.classList.add('on');
+        OWN_STATE.mode=b.dataset.mode;
+        renderOwnTable();
+      });
+    }
+    if(tg){
+      const n1=O?O.holders.length:0, n5=O?O.holders.filter(x=>x.p>=5).length:0;
+      const b1=tg.querySelector('button[data-mode="1"]'), b5=tg.querySelector('button[data-mode="100"]');
+      if(b1) b1.innerHTML='&gt; 1% <em>'+n1+'</em>';
+      if(b5) b5.innerHTML='100% <em>'+n5+'</em>';
+      [...tg.children].forEach(x=>x.classList.toggle('on', x.dataset.mode===OWN_STATE.mode));
+    }
+    renderOwnTable();
+  });
 }
 
 

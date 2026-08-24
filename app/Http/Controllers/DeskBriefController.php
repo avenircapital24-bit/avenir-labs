@@ -286,6 +286,83 @@ class DeskBriefController extends Controller
         ]);
     }
 
+    public function emitenProfileOwnership(string $symbol)
+    {
+        $symbol = strtoupper(trim($symbol));
+
+        // 1. MasterStock details
+        $stock = DB::table('master_stocks')->where('code', $symbol)->first();
+
+        // 2. Manual Inputs & Admin Uploaded Files (UBO, diagram image, shareholder image, PDF)
+        $manual = DB::table('ownership_manual_inputs')->where('ticker', $symbol)->first();
+        $manualData = null;
+        if ($manual) {
+            $manualData = [
+                'ticker' => $manual->ticker,
+                'ubo' => $manual->ubo,
+                'ubo_pct' => $manual->ubo_pct ? (float)$manual->ubo_pct : null,
+                'group_override' => $manual->group_override,
+                'ubo_source' => $manual->ubo_source,
+                'note' => $manual->note,
+                'ubo_image_url' => $manual->ubo_image_path ? Storage::url($manual->ubo_image_path) : null,
+                'shareholder_image_url' => $manual->shareholder_image_path ? Storage::url($manual->shareholder_image_path) : null,
+                'pdf_url' => $manual->pdf_path ? Storage::url($manual->pdf_path) : null,
+                'pdf_name' => $manual->pdf_name,
+                'updated_at' => $manual->updated_at,
+            ];
+        }
+
+        // 3. Ownership Data (Holders) from Latest Snapshot & Edges
+        $latestSnapshot = DB::table('ownership_snapshots')
+            ->orderBy('period_date', 'desc')
+            ->orderBy('id', 'desc')
+            ->first();
+
+        $holders = [];
+        $asof = 'Mei 2026';
+        $total = 0;
+        $publicPct = 0;
+
+        if ($latestSnapshot) {
+            $asof = date('d M Y', strtotime($latestSnapshot->period_date));
+            $edges = DB::table('ownership_edges')
+                ->where('snapshot_id', $latestSnapshot->id)
+                ->where(function($q) use ($symbol) {
+                    $q->where('ticker', $symbol)
+                      ->orWhere('to_key', 'E:' . $symbol);
+                })
+                ->orderBy('pct', 'desc')
+                ->get();
+
+            if ($edges->count() > 0) {
+                foreach ($edges as $edge) {
+                    $pct = (float)$edge->pct;
+                    $holders[] = [
+                        'n' => $edge->investor_name ?: $edge->investor_raw,
+                        'p' => $pct,
+                        's' => (int)$edge->shares,
+                        'c' => $edge->classification ?: 'Corporate',
+                        'f' => ($edge->local_foreign === 'F' || strtolower((string)$edge->nationality) === 'foreign') ? 1 : 0,
+                    ];
+                    $total += $pct;
+                }
+                $publicPct = max(0, round(100 - $total, 2));
+            }
+        }
+
+        return response()->json([
+            'symbol' => $symbol,
+            'stock' => $stock,
+            'manualInput' => $manualData,
+            'ownership' => [
+                'asof' => $asof,
+                'holders' => $holders,
+                'total' => round($total, 2),
+                'public' => $publicPct,
+            ],
+        ]);
+    }
+
     public function index(Request $request, \App\Services\MarketIntelligence\DeltaEngine $deltaEngine)
     {
         $previewId = $request->query('preview_id');
