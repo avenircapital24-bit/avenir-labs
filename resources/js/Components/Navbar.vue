@@ -166,8 +166,28 @@ function notifUrl(url, category) {
     return raw.startsWith('http') ? raw : '/' + raw;
 }
 
-const notifRef = ref(null);
-const userMenuRef = ref(null);
+const isNavigating = ref(false);
+const navigatingHref = ref('');
+
+let removeStartListener = null;
+let removeFinishListener = null;
+
+function isItemNavigating(href) {
+    if (!isNavigating.value || !href || !navigatingHref.value) return false;
+    const cleanNav = navigatingHref.value.split('?')[0].replace(/\/$/, '') || '/';
+    const cleanHref = href.split('?')[0].replace(/\/$/, '') || '/';
+    return cleanNav === cleanHref;
+}
+
+const targetNavName = computed(() => {
+    if (!navigatingHref.value) return 'Halaman';
+    for (const group of navigationGroups.value) {
+        for (const item of group.items) {
+            if (isItemNavigating(item.href)) return item.name;
+        }
+    }
+    return 'Halaman';
+});
 
 function handleOutsideClick(e) {
     if (notifRef.value && !notifRef.value.contains(e.target)) {
@@ -185,10 +205,22 @@ function handleKeyDown(e) {
 }
 
 onMounted(() => {
+    removeStartListener = router.on('start', (event) => {
+        isNavigating.value = true;
+        navigatingHref.value = event.detail.visit.url.pathname || event.detail.visit.url.href || '';
+    });
+    removeFinishListener = router.on('finish', () => {
+        isNavigating.value = false;
+        navigatingHref.value = '';
+    });
+
     document.addEventListener('mousedown', handleOutsideClick);
     document.addEventListener('keydown', handleKeyDown);
 });
+
 onBeforeUnmount(() => {
+    if (removeStartListener) removeStartListener();
+    if (removeFinishListener) removeFinishListener();
     document.removeEventListener('mousedown', handleOutsideClick);
     document.removeEventListener('keydown', handleKeyDown);
 });
@@ -255,6 +287,12 @@ const navigationGroups = computed(() => {
 </script>
 
 <template>
+  <!-- Top Animated Progress Loader Bar when page is switching -->
+  <div 
+    v-if="isNavigating" 
+    class="fixed top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-300 z-[100] animate-pulse shadow-[0_0_15px_#10b981]"
+  ></div>
+
   <!-- Mobile Sidebar Backdrop Overlay -->
   <div 
     v-if="isSidebarOpen" 
@@ -331,17 +369,30 @@ const navigationGroups = computed(() => {
                 v-else 
                 :href="item.href"
                 :class="[
-                  isUrlActive(item.href) 
-                    ? 'bg-gradient-to-r from-emerald-600/20 to-emerald-600/5 text-emerald-400 border-l-4 border-emerald-500 font-bold shadow-sm shadow-emerald-500/10' 
-                    : item.highlight ? 'bg-emerald-950/30 text-emerald-300 border-l-4 border-emerald-600/50' : 'text-slate-400 hover:bg-emerald-900/40 hover:text-slate-200 border-l-4 border-transparent',
+                  isItemNavigating(item.href)
+                    ? 'bg-emerald-500/20 text-emerald-300 border-l-4 border-emerald-400 font-bold shadow-lg shadow-emerald-500/20 animate-pulse'
+                    : isUrlActive(item.href) 
+                      ? 'bg-gradient-to-r from-emerald-600/20 to-emerald-600/5 text-emerald-400 border-l-4 border-emerald-500 font-bold shadow-sm shadow-emerald-500/10' 
+                      : item.highlight ? 'bg-emerald-950/30 text-emerald-300 border-l-4 border-emerald-600/50' : 'text-slate-400 hover:bg-emerald-900/40 hover:text-slate-200 border-l-4 border-transparent',
                   isSidebarCollapsed ? 'lg:justify-center lg:px-0' : 'px-4',
-                  'group flex items-center py-3 text-xs font-semibold rounded-r-xl transition-all duration-300 cursor-pointer'
+                  'group flex items-center py-3 text-xs font-semibold rounded-r-xl transition-all duration-300 cursor-pointer relative'
                 ]"
-                :title="isSidebarCollapsed ? item.name : ''"
+                :title="isSidebarCollapsed ? (isItemNavigating(item.href) ? 'Memuat ' + item.name + '...' : item.name) : ''"
                 @click="isSidebarOpen = false"
               >
-                <span :class="[isSidebarCollapsed ? 'lg:mr-0' : 'mr-3', 'text-base shrink-0']">{{ item.icon }}</span>
-                <span :class="[isSidebarCollapsed ? 'lg:hidden' : 'block', 'whitespace-nowrap truncate']">{{ item.name }}</span>
+                <span v-if="isItemNavigating(item.href)" :class="[isSidebarCollapsed ? 'lg:mr-0' : 'mr-3', 'shrink-0 flex items-center justify-center']">
+                  <svg class="animate-spin h-4 w-4 text-emerald-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  </svg>
+                </span>
+                <span v-else :class="[isSidebarCollapsed ? 'lg:mr-0' : 'mr-3', 'text-base shrink-0 transition-transform group-hover:scale-110']">{{ item.icon }}</span>
+
+                <span :class="[isSidebarCollapsed ? 'lg:hidden' : 'block', 'whitespace-nowrap truncate flex-1']">{{ item.name }}</span>
+
+                <span v-if="isItemNavigating(item.href) && !isSidebarCollapsed" class="ml-2 shrink-0">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping inline-block"></span>
+                </span>
               </Link>
             </template>
           </div>
@@ -466,8 +517,15 @@ const navigationGroups = computed(() => {
 
     <!-- Right Header Elements -->
     <div class="flex items-center gap-3 md:gap-5">
-      <!-- Server Status Indicator -->
-      <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-emerald-500/10 border border-emerald-500/20 rounded-full text-[10px] font-bold text-emerald-450 uppercase tracking-wider">
+      <!-- Server / Navigation Status Indicator -->
+      <div v-if="isNavigating" class="flex items-center gap-2 px-3.5 py-1.5 bg-emerald-500/20 border border-emerald-500/40 rounded-full text-[10px] font-bold text-emerald-300 uppercase tracking-wider animate-pulse">
+        <svg class="animate-spin w-3.5 h-3.5 text-emerald-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+        </svg>
+        <span>Memuat {{ targetNavName }}...</span>
+      </div>
+      <div v-else class="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-emerald-500/10 border border-emerald-500/20 rounded-full text-[10px] font-bold text-emerald-450 uppercase tracking-wider">
         <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-ping"></span>
         Server: Online
       </div>

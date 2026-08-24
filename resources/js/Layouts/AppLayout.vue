@@ -6,8 +6,20 @@ import AuthModal from '@/Components/AuthModal.vue';
 
 const isSidebarCollapsed = ref(false);
 
+onMounted(() => {
+    try {
+        const saved = localStorage.getItem('avenir_sidebar_collapsed');
+        if (saved !== null) {
+            isSidebarCollapsed.value = saved === 'true';
+        }
+    } catch (e) {}
+});
+
 const toggleCollapse = () => {
     isSidebarCollapsed.value = !isSidebarCollapsed.value;
+    try {
+        localStorage.setItem('avenir_sidebar_collapsed', isSidebarCollapsed.value ? 'true' : 'false');
+    } catch (e) {}
 };
 </script>
 
