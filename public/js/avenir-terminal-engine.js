@@ -835,7 +835,6 @@ function buildQuarters(i,N){
     as: [], lb: [], eq: [], px: [], per: [], pbv: [], der: [], cfo: [], cfi: [], cff: [], releaseDate: []
   };
 }
-}
 
 /* YoY (%) kuartalan: kuartal k vs k-4 dengan fallback seamless untuk 4 kuartal awal & nilai minus */
 function calcYoYSeries(a) {

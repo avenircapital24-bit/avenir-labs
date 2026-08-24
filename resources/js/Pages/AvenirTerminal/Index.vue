@@ -104,7 +104,7 @@ onMounted(() => {
     if (!document.getElementById('avenir-terminal-css')) {
         const cssLink = document.createElement('link');
         cssLink.rel = 'stylesheet';
-        cssLink.href = '/css/avenir-terminal.css?v=2.5.2';
+        cssLink.href = '/css/avenir-terminal.css?v=2.5.3';
         cssLink.id = 'avenir-terminal-css';
         document.head.appendChild(cssLink);
     }
@@ -183,7 +183,7 @@ function initTerminalApp() {
             const loadEngineScript = () => {
                 loaderSubtitle.value = 'Menyiapkan modul visualisasi grafik...';
                 const termScript = document.createElement('script');
-                termScript.src = '/js/avenir-terminal-engine.js?v=2.5.2';
+                termScript.src = '/js/avenir-terminal-engine.js?v=2.5.3';
                 termScript.id = 'avenir-terminal-engine-script';
                 termScript.onload = () => {
                     if (typeof window.bootTerminal === 'function') {
@@ -202,7 +202,7 @@ function initTerminalApp() {
             } else {
                 loaderSubtitle.value = 'Mengunduh Master Dataset Emiten BEI...';
                 const dataScript = document.createElement('script');
-                dataScript.src = '/js/avenir-terminal-data.js?v=2.5.2';
+                dataScript.src = '/js/avenir-terminal-data.js?v=2.5.3';
                 dataScript.id = 'avenir-terminal-data-script';
                 dataScript.onload = loadEngineScript;
                 dataScript.onerror = () => {
