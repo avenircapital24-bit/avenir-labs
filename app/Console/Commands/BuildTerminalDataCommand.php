@@ -156,10 +156,13 @@ class BuildTerminalDataCommand extends Command
         $this->info('Jumlah master emiten: ' . count($tickers));
 
         // 2. Query tanggal EOD & deret harga harian dari stock_prices untuk RISKDATA (dijalankan awal agar $latestPriceMap tersedia)
-        $this->info('Mengambil data harga harian dari stock_prices...');
+        // CATATAN: Data 2020 sangat fragmentar (~4 hari per emiten) sehingga menyebabkan gap >398 hari
+        // yang merusak rendering chart candlestick. Data dimulai dari 2021-01-01.
+        $this->info('Mengambil data harga harian dari stock_prices (mulai 2021-01-01)...');
         $allStockPrices = DB::table('stock_prices')
             ->select('kode', 'date', 'close', 'open', 'high', 'low', 'volume', 'value', 'frequency', 'last_price')
             ->whereNotNull('close')
+            ->where('date', '>=', '2021-01-01')
             ->orderBy('date', 'asc')
             ->get()
             ->groupBy('kode');
@@ -190,7 +193,8 @@ class BuildTerminalDataCommand extends Command
                 $finalHigh = $hVal > 0 ? max($hVal, $cVal, $finalOpen) : max($cVal, $finalOpen);
                 $finalLow = $lVal > 0 ? min($lVal, $cVal, $finalOpen) : min($cVal, $finalOpen);
 
-                // Auto gap-filling for missing weekdays between records
+                // Auto gap-filling untuk hari libur/cuti panjang (max 10 hari kalender = ~7 hari kerja).
+                // Gap > 10 hari artinya emiten memang tidak aktif di periode itu, bukan data hilang.
                 if (count($dates) > 0) {
                     $lastDateStr = end($dates);
                     $lastClose = end($close);
@@ -200,7 +204,7 @@ class BuildTerminalDataCommand extends Command
                         $interval = $pDate->diff($cDate);
                         $daysDiff = (int)$interval->days;
 
-                        if ($daysDiff > 1 && $daysDiff <= 60) {
+                        if ($daysDiff > 1 && $daysDiff <= 10) {
                             $tDate = clone $pDate;
                             $tDate->modify('+1 day');
 
