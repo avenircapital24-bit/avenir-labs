@@ -19,43 +19,39 @@ class ReprocessMissingEodCommand extends Command
     {
         ini_set('memory_limit', '-1');
 
-        // Temukan bulan yang ada di eod_uploads tapi kosong di stock_prices
-        $uploadMonths = DB::table('eod_uploads')
-            ->selectRaw("DATE_FORMAT(trading_date, '%Y-%m') as ym")
-            ->distinct()->pluck('ym')->toArray();
-
-        $spMonths = DB::table('stock_prices')
-            ->selectRaw("DATE_FORMAT(date, '%Y-%m') as ym")
-            ->distinct()->pluck('ym')->toArray();
-
-        $missingMonths = array_diff($uploadMonths, $spMonths);
-        sort($missingMonths);
+        // Cari semua file di eod_uploads yang datanya belum ada (atau < 100 rows) di stock_prices
+        $allUploads = EodUpload::whereNotNull('file_path')
+            ->where('trading_date', '>=', '2021-01-01')
+            ->orderBy('trading_date')
+            ->get();
 
         if ($specificMonth = $this->option('month')) {
-            $missingMonths = array_filter($missingMonths, fn($m) => $m === $specificMonth);
+            $allUploads = $allUploads->filter(fn($u) => str_starts_with($u->trading_date, $specificMonth));
         }
 
-        if (empty($missingMonths)) {
-            $this->info('✅ Tidak ada bulan yang kosong di stock_prices. Semua data sudah lengkap.');
+        $missingUploads = [];
+        foreach ($allUploads as $u) {
+            $cnt = DB::table('stock_prices')->where('date', $u->trading_date)->count();
+            if ($cnt < 100) {
+                $missingUploads[] = $u;
+            }
+        }
+
+        if (empty($missingUploads)) {
+            $this->info('✅ Tidak ada tanggal yang kosong di stock_prices. Semua data terupload sudah masuk.');
             return 0;
         }
 
-        $this->info('Bulan yang perlu direprocess: ' . implode(', ', $missingMonths));
-        $this->info('Total: ' . count($missingMonths) . ' bulan');
+        $this->info('File/Tanggal EOD yang perlu direprocess: ' . count($missingUploads) . ' file');
         $this->newLine();
 
         $totalInserted = 0;
         $totalFailed = 0;
 
-        foreach ($missingMonths as $ym) {
-            $uploads = EodUpload::where('trading_date', 'like', "$ym%")
-                ->orderBy('trading_date')
-                ->get();
+        foreach ($missingUploads as $upload) {
+            $this->info("📅 Memproses {$upload->trading_date} ({$upload->filename})...");
 
-            $this->info("📅 Memproses bulan $ym (" . count($uploads) . " file)...");
-
-            foreach ($uploads as $upload) {
-                if (!$upload->file_path || !Storage::disk('public')->exists($upload->file_path)) {
+            if (!$upload->file_path || !Storage::disk('public')->exists($upload->file_path)) {
                     $this->warn("  ⚠️  File tidak ada: {$upload->filename}");
                     $totalFailed++;
                     continue;
@@ -142,9 +138,6 @@ class ReprocessMissingEodCommand extends Command
 
                 // Bebaskan memory
                 gc_collect_cycles();
-            }
-
-            $this->newLine();
         }
 
         $this->info("🎉 Selesai! Total inserted: $totalInserted rows, Gagal: $totalFailed file");
