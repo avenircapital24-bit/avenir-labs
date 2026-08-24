@@ -744,6 +744,54 @@ function seedRand(str){let h=2166136261;for(let k=0;k<str.length;k++){h^=str.cha
 
 /* Bangun N kuartal ke belakang dari snapshot emiten. Semua nilai fundamental dalam miliar IDR.
    Jika emiten punya data kuartalan ASLI di QREAL (dari Sectors API), pakai itu. */
+function fetchRealFinancialsFor(code, callback) {
+  if (!code) return;
+  if (typeof window !== 'undefined' && window.QREAL && window.QREAL[code] && window.QREAL[code].labels && window.QREAL[code].labels.length > 0) {
+    if (callback) callback(window.QREAL[code]);
+    return;
+  }
+  fetch('/api/emiten/' + encodeURIComponent(code) + '/financials')
+    .then(r => r.json())
+    .then(data => {
+      if (data && data.quarterly && Array.isArray(data.quarterly) && data.quarterly.length > 0) {
+        const qList = data.quarterly;
+        const labels = qList.map(q => (q.year || '2026') + ' ' + (q.quarter || 'Q1'));
+        const rev = qList.map(q => q.revenue != null ? Number(q.revenue) : null);
+        const op = qList.map(q => q.operating_profit != null ? Number(q.operating_profit) : null);
+        const ni = qList.map(q => q.net_profit != null ? Number(q.net_profit) : null);
+        const eps = qList.map(q => q.eps != null ? Number(q.eps) : null);
+        const npm = qList.map(q => (q.revenue && q.net_profit) ? Math.round((Number(q.net_profit) / Number(q.revenue))*100 * 10)/10 : null);
+        const as = qList.map(q => q.total_assets != null ? Number(q.total_assets) : null);
+        const lb = qList.map(q => q.total_liabilities != null ? Number(q.total_liabilities) : null);
+        const eq = qList.map(q => q.total_equity != null ? Number(q.total_equity) : null);
+        const cfo = qList.map(q => q.operating_cash_flow != null ? Number(q.operating_cash_flow) : null);
+        const cfi = qList.map(q => q.investing_cash_flow != null ? Number(q.investing_cash_flow) : null);
+        const cff = qList.map(q => q.financing_cash_flow != null ? Number(q.financing_cash_flow) : null);
+        const px = qList.map(() => null);
+        const per = qList.map(() => null);
+        const pbv = qList.map(() => null);
+        const der = qList.map((q, idx) => (lb[idx] != null && eq[idx] && eq[idx] !== 0) ? Math.round((lb[idx] / eq[idx])*100)/100 : null);
+
+        const realObj = {
+          labels, rev, op, ni, eps, npm, as, lb, eq, cfo, cfi, cff, px, per, pbv, der,
+          roe: [], roa: [],
+          qreal: true, real: true, note: 'Laporan Keuangan Real dari Database IDX/Sectors'
+        };
+        if (typeof window !== 'undefined') {
+          if (!window.QREAL) window.QREAL = {};
+          window.QREAL[code] = realObj;
+          if (window.__TERMINAL_DB) {
+            if (!window.__TERMINAL_DB.QREAL) window.__TERMINAL_DB.QREAL = {};
+            window.__TERMINAL_DB.QREAL[code] = realObj;
+          }
+        }
+        if (typeof _finCache !== 'undefined' && _finCache[code]) delete _finCache[code];
+        if (callback) callback(realObj);
+      }
+    })
+    .catch(err => console.warn('Financials API fetch notice:', err));
+}
+
 function buildQuarters(i,N){
   N=N||8;
   if (!i) return { real: true, empty: true, labels: [], rev: [], op: [], ni: [], eps: [], npm: [], roe: [], roa: [], as: [], lb: [], eq: [], px: [], per: [], pbv: [], der: [], cfo: [], cfi: [], cff: [], releaseDate: [] };
@@ -771,38 +819,22 @@ function buildQuarters(i,N){
     }
   }
 
-  // ---- Fallback Data Riil Stabil (Direct dari Attribute Emiten, Tanpa Jitter/Dummy) ----
-  const fd=(i.fd||'03/31/2026');
-  let em=3, ey=2026;
-  const mm=fd.match(/(\d{2})\/(\d{2})\/(\d{4})/);
-  if(mm){em=+mm[1];ey=+mm[3];}
-  let q=Math.max(1,Math.min(4,Math.ceil(em/3)));
-  const labels=[];
-  {let qq=q,yy=ey;const tmp=[];for(let k=0;k<N;k++){tmp.push(`${yy} Q${qq}`);qq--;if(qq<1){qq=4;yy--;}}labels.push(...tmp.reverse());}
-
-  let rev0=Math.abs(i.sl)||Math.abs(i.pf)*4||100; if (rev0 > 1e6) rev0 /= 1e9;
-  let ni0 = i.pf!=null? i.pf : rev0*0.1; if (Math.abs(ni0) > 1e6) ni0 /= 1e9;
-  let npm0= i.npm!=null? i.npm : (rev0? (ni0/rev0)*100:10);
-  let as0 = i.as||rev0*3; if (Math.abs(as0) > 1e6) as0 /= 1e9;
-  let lb0 = i.lb||as0*0.5; if (Math.abs(lb0) > 1e6) lb0 /= 1e9;
-  let eq0 = i.eq||(as0-lb0); if (Math.abs(eq0) > 1e6) eq0 /= 1e9;
-  let eps0= i.eps!=null? i.eps : 100;
-  let px0 = i.px||1000;
-  let roe0 = i.roe!=null ? i.roe : (eq0 ? (ni0/eq0)*100 : 15);
-  let roa0 = i.roa!=null ? i.roa : (as0 ? (ni0/as0)*100 : 5);
-  let der0 = i.der!=null ? i.der : (eq0 ? lb0/eq0 : 0.5);
-  let per0 = i.per!=null ? i.per : (eps0>0 ? px0/eps0 : 10);
-  let pbv0 = i.pbv!=null ? i.pbv : 1.0;
-
-  const out={real:true, note:null, priceHistFull:true, labels, rev:[], ni:[], op:[], eps:[], npm:[], roe:[], roa:[], as:[], lb:[], eq:[], px:[], per:[], pbv:[], der:[], cfo:[], cfi:[], cff:[], releaseDate:labels};
-  for(let k=0;k<N;k++){
-    out.rev.push(rev0); out.ni.push(ni0); out.op.push(ni0*1.2); out.eps.push(eps0);
-    out.npm.push(npm0); out.roe.push(roe0); out.roa.push(roa0);
-    out.as.push(as0); out.lb.push(lb0); out.eq.push(eq0);
-    out.px.push(px0); out.per.push(per0); out.pbv.push(pbv0); out.der.push(der0);
-    out.cfo.push(ni0*1.1); out.cfi.push(-ni0*0.4); out.cff.push(-ni0*0.5);
+  // Auto-fetch real financials dynamically if not available in memory
+  if (i && i.c) {
+    fetchRealFinancialsFor(i.c, () => {
+      if (typeof view !== 'undefined' && view === 'financial' && typeof renderFinancial === 'function') {
+        renderFinancial();
+      }
+    });
   }
-  return out;
+
+  // Return clean empty structure until real data arrives (NO DUMMY BARS)
+  return {
+    real: true, empty: true, note: 'Memuat data keuangan real emiten...', priceHistFull: true,
+    labels: [], rev: [], ni: [], op: [], eps: [], npm: [], roe: [], roa: [],
+    as: [], lb: [], eq: [], px: [], per: [], pbv: [], der: [], cfo: [], cfi: [], cff: [], releaseDate: []
+  };
+}
 }
 
 /* YoY (%) kuartalan: kuartal k vs k-4 dengan fallback seamless untuk 4 kuartal awal & nilai minus */
@@ -1042,6 +1074,9 @@ function drawBalanceSheet(){
 /* ---------- nav ---------- */
 function go(v){
   view=v;
+  if(typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('terminal-tab-switching', { detail: { view: v } }));
+  }
   $$('.view').forEach(x=>{
     x.classList.remove('on');
     x.style.display='none';
@@ -1063,6 +1098,9 @@ function go(v){
   if(v==='flow')renderFlow();
   if(v==='profile')renderProfile();
   keepTabsInView();
+  if(typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('terminal-tab-switched', { detail: { view: v } }));
+  }
 }
 
 /* Pindah tab tidak lagi melompat ke paling atas. Yang dijaga hanya dua hal:

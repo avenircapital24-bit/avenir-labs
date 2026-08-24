@@ -15,14 +15,30 @@ import TabFlow from './Partials/TabFlow.vue';
 import TabProfile from './Partials/TabProfile.vue';
 
 const isTerminalLoading = ref(true);
+const isTabLoading = ref(false);
+const activeTabName = ref('');
 const loadProgress = ref(15);
 const loadError = ref(null);
 const dataWarning = ref(null);
 const loaderSubtitle = ref('Menyiapkan 9 Modul Analisis, Engine Grafik, & Master Dataset Emiten');
 
+const tabNameMap = {
+  financial: 'Fundamental (FA)',
+  fs: 'Finansial (FS)',
+  risk: 'Technical & Risk (TA)',
+  trx: 'Transaksi (TX)',
+  pola: 'Pola (PT)',
+  algo: 'Algo (AL)',
+  quant: 'Quant (QT)',
+  flow: 'Flow (FL)',
+  profile: 'Profile (PF)'
+};
+
 let progressInterval = null;
 let bootedListener = null;
 let maxTimeoutTimer = null;
+let tabSwitchingListener = null;
+let tabSwitchedListener = null;
 
 function reloadTerminal() {
     window.location.reload();
@@ -60,6 +76,19 @@ onMounted(() => {
         markComplete(maxTimeoutTimer);
     };
     window.addEventListener('terminal-booted', bootedListener, { once: true });
+
+    tabSwitchingListener = (e) => {
+        const v = e.detail?.view || '';
+        activeTabName.value = tabNameMap[v] || v || 'Modul';
+        isTabLoading.value = true;
+    };
+    tabSwitchedListener = () => {
+        setTimeout(() => {
+            isTabLoading.value = false;
+        }, 200);
+    };
+    window.addEventListener('terminal-tab-switching', tabSwitchingListener);
+    window.addEventListener('terminal-tab-switched', tabSwitchedListener);
 
     maxTimeoutTimer = setTimeout(() => {
         if (isTerminalLoading.value) {
@@ -139,6 +168,8 @@ onUnmounted(() => {
     if (progressInterval) clearInterval(progressInterval);
     if (maxTimeoutTimer) clearTimeout(maxTimeoutTimer);
     if (bootedListener) window.removeEventListener('terminal-booted', bootedListener);
+    if (tabSwitchingListener) window.removeEventListener('terminal-tab-switching', tabSwitchingListener);
+    if (tabSwitchedListener) window.removeEventListener('terminal-tab-switched', tabSwitchedListener);
     const cssLink = document.getElementById('avenir-terminal-css');
     if (cssLink) cssLink.remove();
 });
@@ -220,7 +251,20 @@ function initTerminalApp() {
         <TerminalHeader />
 
         <!-- Modular Tab Components -->
-        <div class="page">
+        <div class="page relative min-h-[400px]">
+          <!-- Inline Tab Loading Spinner Overlay -->
+          <Transition name="fade">
+            <div v-if="isTabLoading" class="absolute inset-0 z-30 flex items-start justify-center pt-20 bg-[#0b0e14]/75 backdrop-blur-sm rounded-2xl">
+              <div class="flex items-center gap-3 px-6 py-3.5 bg-[#141824] border border-emerald-500/40 rounded-full shadow-2xl">
+                <svg class="animate-spin w-5 h-5 text-emerald-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <span class="text-xs font-bold text-emerald-300 uppercase tracking-wider">Memuat Data Real {{ activeTabName }}...</span>
+              </div>
+            </div>
+          </Transition>
+
           <TabFundamental />
           <TabFs />
           <TabTechnicalRisk />
