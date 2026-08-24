@@ -9718,6 +9718,8 @@ function drawIntrinsic(code) {
   const $ = id => document.getElementById(id);
   const body = $('ivBody'), note = $('ivNote');
   if (!body) return;
+  const meta = (typeof byCode !== 'undefined' && byCode.has(code)) ? byCode.get(code) : (typeof ISS !== 'undefined' ? ISS.find(x => x.c === code) : null);
+  const px = meta ? meta.px : null;
   const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', mut: '#7a808c' };
   const nf = (v, d = 0) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
   const T = v => v == null || !isFinite(v) ? '—' : (Math.abs(v) >= 1000 ? nf(v / 1000, 2) + ' T' : nf(v, 1) + ' M');
