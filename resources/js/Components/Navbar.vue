@@ -27,6 +27,8 @@ const isMitra = computed(() => hasRole('mitra'));
 const dropdownOpen = ref(false);
 const notifOpen = ref(false);
 const isSidebarOpen = ref(false);
+const notifRef = ref(null);
+const userMenuRef = ref(null);
 
 // Active URL Matching Helper
 function isUrlActive(href) {
