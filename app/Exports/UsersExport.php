@@ -29,6 +29,7 @@ class UsersExport implements FromCollection, WithHeadings, WithMapping, ShouldAu
             'ID User',
             'Nama Lengkap',
             'Alamat Email',
+            'Status Aktivasi',
             'Jabatan / Posisi',
             'Status Berlangganan',
             'Masa Aktif Berlangganan',
@@ -42,6 +43,7 @@ class UsersExport implements FromCollection, WithHeadings, WithMapping, ShouldAu
     {
         $isSubscriber = isset($user->is_subscriber) && $user->is_subscriber;
         $statusText = $isSubscriber ? 'Premium (Subscriber)' : 'Standard';
+        $activationText = !empty($user->email_verified_at) ? 'Aktif (' . date('d-m-Y H:i', strtotime($user->email_verified_at)) . ')' : 'Belum Aktif';
         
         $rolesStr = is_iterable($user->roles) 
             ? implode(', ', is_array($user->roles) ? $user->roles : $user->roles->toArray())
@@ -51,6 +53,7 @@ class UsersExport implements FromCollection, WithHeadings, WithMapping, ShouldAu
             $user->id,
             $user->name,
             $user->email,
+            $activationText,
             $user->position ?: '-',
             $statusText,
             $user->subscription_ends_at ? date('d-m-Y H:i', strtotime($user->subscription_ends_at)) : '-',

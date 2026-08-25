@@ -3,7 +3,7 @@ import { ref, watch, computed } from 'vue';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import DataTable from '@/Components/DataTable.vue';
 import { Head, router } from '@inertiajs/vue3';
-import { Users, Trash2, FileSpreadsheet, Download } from 'lucide-vue-next';
+import { Users, Trash2, FileSpreadsheet, Download, CheckCircle2, AlertCircle } from 'lucide-vue-next';
 import Swal from 'sweetalert2';
 import Multiselect from '@vueform/multiselect';
 import '@vueform/multiselect/themes/default.css';
@@ -17,8 +17,9 @@ const props = defineProps({
 const headers = [
   { text: 'Nama', value: 'name' },
   { text: 'Email', value: 'email' },
+  { text: 'Aktivasi', value: 'email_verified_at' },
   { text: 'Jabatan / Posisi', value: 'position' },
-  { text: 'Status', value: 'is_subscriber' },
+  { text: 'Status Sub', value: 'is_subscriber' },
   { text: 'Masa Aktif', value: 'subscription_ends_at', type: 'date' },
   { text: 'No HP', value: 'phone_number' },
   { text: 'Role', value: 'roles' },
@@ -28,6 +29,7 @@ const headers = [
 const selectedItems = ref([]);
 const filterRole = ref(props.filters?.role || 'all');
 const filterStatus = ref(props.filters?.status || 'all');
+const filterActivation = ref(props.filters?.activation || 'all');
 
 const roleOptions = computed(() => {
     return [
@@ -37,20 +39,31 @@ const roleOptions = computed(() => {
 });
 
 const statusOptions = [
-    { value: 'all', label: 'Semua Status' },
+    { value: 'all', label: 'Semua Sub' },
     { value: 'subscriber', label: 'Premium (Subscriber)' },
     { value: 'non_subscriber', label: 'Standard (Non-Subscriber)' }
+];
+
+const activationOptions = [
+    { value: 'all', label: 'Semua Aktivasi' },
+    { value: 'verified', label: 'Aktif' },
+    { value: 'unverified', label: 'Belum Aktif' }
 ];
 
 const handleSearch = (searchQuery) => {
   router.get(
     route('admin.users.index'),
-    { search: searchQuery, role: filterRole.value, status: filterStatus.value },
+    { 
+      search: searchQuery, 
+      role: filterRole.value, 
+      status: filterStatus.value,
+      activation: filterActivation.value
+    },
     { preserveState: true, preserveScroll: true, replace: true }
   );
 };
 
-watch([filterRole, filterStatus], () => {
+watch([filterRole, filterStatus, filterActivation], () => {
   handleSearch(props.filters?.search || '');
 });
 
@@ -59,6 +72,7 @@ const handleExport = () => {
   if (props.filters?.search) params.append('search', props.filters.search);
   if (filterRole.value && filterRole.value !== 'all') params.append('role', filterRole.value);
   if (filterStatus.value && filterStatus.value !== 'all') params.append('status', filterStatus.value);
+  if (filterActivation.value && filterActivation.value !== 'all') params.append('activation', filterActivation.value);
   
   const url = route('admin.users.export') + (params.toString() ? '?' + params.toString() : '');
   window.open(url, '_blank');
@@ -76,6 +90,31 @@ const updatePosition = (userId, position) => {
   router.put(route('admin.users.update-position', userId), { position: position }, {
     preserveScroll: true
   });
+};
+
+const handleToggleActivation = async (item) => {
+  const isCurrentlyActive = !!item.email_verified_at;
+  const actionText = isCurrentlyActive ? 'menonaktifkan' : 'mengaktifkan';
+  const confirmButtonText = isCurrentlyActive ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan!';
+
+  const result = await Swal.fire({
+    title: 'Konfirmasi Aktivasi',
+    text: `Apakah Anda yakin ingin ${actionText} akun user "${item.name}"?`,
+    icon: 'question',
+    showCancelButton: true,
+    confirmButtonColor: isCurrentlyActive ? '#ef4444' : '#10b981',
+    cancelButtonColor: '#64748b',
+    confirmButtonText: confirmButtonText,
+    cancelButtonText: 'Batal',
+    background: '#121614',
+    color: '#cbd5e1'
+  });
+
+  if (result.isConfirmed) {
+    router.put(route('admin.users.toggle-activation', item.id), {}, {
+      preserveScroll: true
+    });
+  }
 };
 
 const handleDelete = async (item) => {
@@ -135,7 +174,7 @@ const handleBulkDelete = async () => {
             <Users class="w-6 h-6 text-emerald-500" />
             User Subscriber
           </h2>
-          <p class="text-sm text-slate-400 mt-1">Daftar semua pengguna terdaftar, status berlangganan, dan ekspor data ke Excel.</p>
+          <p class="text-sm text-slate-400 mt-1">Daftar semua pengguna terdaftar, status aktivasi akun, status berlangganan, dan ekspor data ke Excel.</p>
         </div>
         
         <div class="flex items-center gap-3">
@@ -167,6 +206,21 @@ const handleBulkDelete = async () => {
         @search="handleSearch"
         @delete="handleDelete"
       >
+        <template #cell(email_verified_at)="{ item }">
+          <button
+            @click="handleToggleActivation(item)"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold rounded-md transition-all cursor-pointer border shadow-sm active:scale-95"
+            :class="item.email_verified_at 
+              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20' 
+              : 'bg-amber-500/10 text-amber-400 border-amber-500/30 hover:bg-amber-500/20'"
+            :title="item.email_verified_at ? 'Klik untuk menonaktifkan akun' : 'Klik untuk mengaktifkan akun (bila URL aktivasi kadalwarsa)'"
+          >
+            <span class="w-1.5 h-1.5 rounded-full" :class="item.email_verified_at ? 'bg-emerald-400 shadow-sm shadow-emerald-400' : 'bg-amber-400 animate-pulse'"></span>
+            <span>{{ item.email_verified_at ? 'Aktif' : 'Belum Aktif' }}</span>
+          </button>
+        </template>
+
         <template #cell(position)="{ item }">
           <input 
             type="text"
@@ -217,7 +271,16 @@ const handleBulkDelete = async () => {
         
         <template #actions-header>
           <div class="flex items-center gap-2 mr-2">
-            <div class="w-[180px] z-20">
+            <div class="w-[150px] z-20">
+              <Multiselect
+                v-model="filterActivation"
+                :options="activationOptions"
+                :searchable="false"
+                placeholder="Filter Aktivasi"
+                class="w-full text-sm"
+              />
+            </div>
+            <div class="w-[160px] z-20">
               <Multiselect
                 v-model="filterStatus"
                 :options="statusOptions"
@@ -226,7 +289,7 @@ const handleBulkDelete = async () => {
                 class="w-full text-sm"
               />
             </div>
-            <div class="w-[170px] z-20">
+            <div class="w-[150px] z-20">
               <Multiselect
                 v-model="filterRole"
                 :options="roleOptions"
