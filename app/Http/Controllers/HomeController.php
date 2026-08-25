@@ -343,7 +343,7 @@ class HomeController extends Controller
             ],
         ])->withViewData([
                     'meta' => [
-                        'title' => ($research->ticker ? $research->ticker . ' — ' : '') . $research->resolved_seo_title . ' | Avenir Research',
+                        'title' => $research->resolved_seo_title . ' | Avenir Research',
                         'description' => $research->resolved_meta_description,
                         'keywords' => $research->resolved_seo_keywords,
                         'canonical' => $research->resolved_canonical_url,

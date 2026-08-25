@@ -239,7 +239,7 @@ const handleShare = async () => {
 
 const pageTitle = computed(() => {
   const baseTitle = props.research?.seo_title || props.research?.title || '';
-  return `${props.research?.ticker ? props.research.ticker + ' — ' : ''}${baseTitle} | Avenir Research`;
+  return `${baseTitle} | Avenir Research`;
 });
 
 const seoDescription = computed(() => {
@@ -259,7 +259,7 @@ const seoKeywords = computed(() => {
 
 const ogTitle = computed(() => {
   const baseTitle = props.research?.og_title || props.research?.seo_title || props.research?.title || '';
-  return `${props.research?.ticker ? props.research.ticker + ' — ' : ''}${baseTitle} | Avenir Research`;
+  return `${baseTitle} | Avenir Research`;
 });
 
 const ogDescription = computed(() => {
