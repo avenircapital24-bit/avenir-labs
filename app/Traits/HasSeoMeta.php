@@ -79,14 +79,26 @@ trait HasSeoMeta
         $rawImage = $this->og_image ?? $this->cover_image ?? $this->image ?? null;
 
         if (empty($rawImage)) {
-            return url('/favicon.png');
+            $defaultOg = \App\Models\Setting::getValue('default_og_image');
+            if ($defaultOg) {
+                if (str_starts_with($defaultOg, 'http://') || str_starts_with($defaultOg, 'https://')) {
+                    return $defaultOg;
+                }
+                return url('/' . ltrim($defaultOg, '/'));
+            }
+            return url('/images/hero_laptop.png');
         }
 
         if (str_starts_with($rawImage, 'http://') || str_starts_with($rawImage, 'https://')) {
             return $rawImage;
         }
 
-        return url(ltrim($rawImage, '/'));
+        $cleanPath = ltrim($rawImage, '/');
+        if (!str_starts_with($cleanPath, 'storage/') && !str_starts_with($cleanPath, 'images/') && !str_starts_with($cleanPath, 'assets/')) {
+            $cleanPath = 'storage/' . $cleanPath;
+        }
+
+        return url($cleanPath);
     }
 
     /**

@@ -15,19 +15,27 @@
             $siteDescSetting = \App\Models\Setting::getValue('site_description');
             $defaultDescription = ($siteDescSetting && !str_contains($siteDescSetting, 'CMS serbaguna')) ? $siteDescSetting : 'Avenir - Platform riset dan direktori pasar modal Indonesia yang komprehensif.';
             
+            $pageProps = $page['props'] ?? [];
+            $meta = $meta ?? ($pageProps['meta'] ?? []);
+
             $seoTitle = (!empty($meta['title']) && $meta['title'] !== 'My Premium CMS') ? $meta['title'] : $defaultSiteName;
-            $seoDesc = $meta['description'] ?? $defaultDescription;
+            $seoDesc = !empty($meta['description']) ? $meta['description'] : $defaultDescription;
             $seoKeywords = $meta['keywords'] ?? null;
-            $canonicalUrl = $meta['canonical'] ?? request()->url();
-            $ogTitle = $meta['og_title'] ?? $seoTitle;
-            $ogDesc = $meta['og_description'] ?? $seoDesc;
-            $rawImage = !empty($meta['image']) ? $meta['image'] : 'favicon.png';
+            $canonicalUrl = !empty($meta['canonical']) ? $meta['canonical'] : request()->url();
+            $ogTitle = !empty($meta['og_title']) ? $meta['og_title'] : $seoTitle;
+            $ogDesc = !empty($meta['og_description']) ? $meta['og_description'] : $seoDesc;
+            
+            $rawImage = !empty($meta['image']) ? $meta['image'] : (!empty($meta['og_image']) ? $meta['og_image'] : '/images/hero_laptop.png');
             if (str_starts_with($rawImage, 'http://') || str_starts_with($rawImage, 'https://')) {
                 $seoImage = $rawImage;
             } else {
-                $seoImage = 'https://researchavenir.com/' . ltrim($rawImage, '/');
+                $cleanPath = ltrim($rawImage, '/');
+                if (!str_starts_with($cleanPath, 'storage/') && !str_starts_with($cleanPath, 'images/') && !str_starts_with($cleanPath, 'assets/')) {
+                    $cleanPath = 'storage/' . $cleanPath;
+                }
+                $seoImage = url($cleanPath);
             }
-            $seoType = $meta['type'] ?? 'website';
+            $seoType = $meta['type'] ?? 'article';
             $seoTwitter = $meta['twitter_card'] ?? 'summary_large_image';
             $jsonLd = $meta['json_ld'] ?? null;
         @endphp
@@ -44,7 +52,8 @@
         <meta name="keywords" content="{{ $seoKeywords }}">
         @endif
 
-        <!-- Open Graph / Facebook -->
+        <!-- Open Graph / Facebook / WhatsApp -->
+        <meta property="og:site_name" content="{{ $defaultSiteName }}">
         <meta property="og:type" content="{{ $seoType }}">
         <meta property="og:url" content="{{ $canonicalUrl }}">
         <meta property="og:title" content="{{ $ogTitle }}">

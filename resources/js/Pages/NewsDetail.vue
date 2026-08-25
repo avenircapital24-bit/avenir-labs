@@ -51,9 +51,13 @@ const seoImage = computed(() => {
   const img = props.news?.og_image || props.news?.cover_image;
   if (img) {
     if (img.startsWith('http')) return img;
-    return `https://researchavenir.com/${img.replace(/^\//, '')}`;
+    const cleanImg = img.replace(/^\//, '');
+    if (!cleanImg.startsWith('storage/') && !cleanImg.startsWith('images/') && !cleanImg.startsWith('assets/')) {
+      return `https://researchavenir.com/storage/${cleanImg}`;
+    }
+    return `https://researchavenir.com/${cleanImg}`;
   }
-  return 'https://researchavenir.com/favicon.png';
+  return 'https://researchavenir.com/images/hero_laptop.png';
 });
 
 const pageUrl = computed(() => {
