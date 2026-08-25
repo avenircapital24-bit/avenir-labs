@@ -183,7 +183,7 @@ function initTerminalApp() {
             const loadEngineScript = () => {
                 loaderSubtitle.value = 'Menyiapkan modul visualisasi grafik...';
                 const termScript = document.createElement('script');
-                termScript.src = '/js/avenir-terminal-engine.js?v=2.5.3';
+                termScript.src = '/js/avenir-terminal-engine.js?v=2.6.0';
                 termScript.id = 'avenir-terminal-engine-script';
                 termScript.onload = () => {
                     if (typeof window.bootTerminal === 'function') {
@@ -202,7 +202,7 @@ function initTerminalApp() {
             } else {
                 loaderSubtitle.value = 'Mengunduh Master Dataset Emiten BEI...';
                 const dataScript = document.createElement('script');
-                dataScript.src = '/js/avenir-terminal-data.js?v=2.5.3';
+                dataScript.src = '/js/avenir-terminal-data.js?v=2.6.0';
                 dataScript.id = 'avenir-terminal-data-script';
                 dataScript.onload = loadEngineScript;
                 dataScript.onerror = () => {
