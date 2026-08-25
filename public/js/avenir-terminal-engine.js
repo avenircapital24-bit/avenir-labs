@@ -2322,38 +2322,6 @@ function loadChart(sym){
       const dStr = datesRaw[i];
       const pxC = cRaw[i];
       const prevC = i > 0 ? cRaw[i - 1] : pxC;
-
-      if (i > 0) {
-        try {
-          const prevDate = new Date(datesRaw[i - 1]);
-          const currDate = new Date(dStr);
-          const diffDays = Math.round((currDate - prevDate) / (1000 * 60 * 60 * 24));
-
-          if (diffDays > 1 && diffDays <= 60) {
-            const tempDate = new Date(prevDate);
-            tempDate.setDate(tempDate.getDate() + 1);
-
-            while (tempDate < currDate) {
-              const dayOfWeek = tempDate.getDay();
-              if (dayOfWeek !== 0 && dayOfWeek !== 6) {
-                const yyyy = tempDate.getFullYear();
-                const mm = String(tempDate.getMonth() + 1).padStart(2, '0');
-                const dd = String(tempDate.getDate()).padStart(2, '0');
-                const fillDStr = `${yyyy}-${mm}-${dd}`;
-
-                dates.push(fillDStr);
-                c.push(prevC);
-                cleanOpen.push(prevC);
-                cleanHigh.push(prevC);
-                cleanLow.push(prevC);
-                cleanVol.push(0);
-              }
-              tempDate.setDate(tempDate.getDate() + 1);
-            }
-          }
-        } catch (e) {}
-      }
-
       const pxO = (oRaw[i] != null && oRaw[i] > 0) ? oRaw[i] : prevC;
       const pxH = (hRaw[i] != null && hRaw[i] > 0) ? Math.max(hRaw[i], pxO, pxC) : Math.max(pxO, pxC);
       const pxL = (lRaw[i] != null && lRaw[i] > 0) ? Math.min(lRaw[i], pxO, pxC) : Math.min(pxO, pxC);
