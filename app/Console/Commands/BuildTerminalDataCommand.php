@@ -500,14 +500,19 @@ class BuildTerminalDataCommand extends Command
                 $allFinConverted[] = $cRec;
             }
 
+            $getQuarterNum = function ($rec) {
+                $qStr = strtoupper(trim((string)($rec->quarter ?? $rec->period ?? '')));
+                if (str_contains($qStr, 'Q1') || str_contains($qStr, '-03-')) return 1;
+                if (str_contains($qStr, 'Q2') || str_contains($qStr, '-06-')) return 2;
+                if (str_contains($qStr, 'Q3') || str_contains($qStr, '-09-')) return 3;
+                if (str_contains($qStr, 'Q4') || str_contains($qStr, '-12-') || str_contains($qStr, 'FY')) return 4;
+                return 1;
+            };
+
             $qByYear = [];
             foreach ($allFinConverted as $fItem) {
-                $qStrCheck = strtoupper(trim((string)($fItem->quarter ?? 'Q1')));
-                $qNumCheck = 1;
-                if (str_contains($qStrCheck, '2')) $qNumCheck = 2;
-                elseif (str_contains($qStrCheck, '3')) $qNumCheck = 3;
-                elseif (str_contains($qStrCheck, '4')) $qNumCheck = 4;
-                $qByYear[$fItem->year][$qNumCheck] = $fItem;
+                $qNum = $getQuarterNum($fItem);
+                $qByYear[$fItem->year][$qNum] = $fItem;
             }
 
             $annByYear = [];
@@ -523,53 +528,90 @@ class BuildTerminalDataCommand extends Command
                 $annByYear[$aItem->year] = $aRec;
             }
 
-            $getStandaloneVal = function ($fItem, $field) use ($qByYear, $annByYear) {
+            $flowFieldsToUnaccumulate = [
+                'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
+                'net_profit', 'net_profit_parent', 'operating_cash_flow', 'investing_cash_flow',
+                'financing_cash_flow', 'capex', 'free_cash_flow'
+            ];
+
+            // Pre-compute standalone values for each year and quarter
+            $standaloneMap = [];
+            foreach ($qByYear as $year => $qDict) {
+                $annRec = $annByYear[$year] ?? null;
+
+                foreach ($flowFieldsToUnaccumulate as $fld) {
+                    $v1Raw = isset($qDict[1]->$fld) && $qDict[1]->$fld !== null ? (float)$qDict[1]->$fld : null;
+                    $v2Raw = isset($qDict[2]->$fld) && $qDict[2]->$fld !== null ? (float)$qDict[2]->$fld : null;
+                    $v3Raw = isset($qDict[3]->$fld) && $qDict[3]->$fld !== null ? (float)$qDict[3]->$fld : null;
+                    $v4Raw = isset($qDict[4]->$fld) && $qDict[4]->$fld !== null ? (float)$qDict[4]->$fld : null;
+                    $annVal = isset($annRec->$fld) && $annRec->$fld !== null ? (float)$annRec->$fld : null;
+
+                    // Q1 Standalone
+                    $s1 = $v1Raw;
+                    if ($s1 !== null) {
+                        $standaloneMap[$year][1][$fld] = round($s1, 2);
+                    }
+
+                    // Q2 Standalone (v2Raw is 6-month cumulative in standard BEI reports)
+                    $s2 = null;
+                    if ($v2Raw !== null) {
+                        $s2 = ($s1 !== null) ? ($v2Raw - $s1) : $v2Raw;
+                        $standaloneMap[$year][2][$fld] = round($s2, 2);
+                    }
+
+                    $cum12 = ($s1 ?? 0) + ($s2 ?? 0);
+                    $hasCum12 = ($s1 !== null || $s2 !== null);
+
+                    // Q3 Standalone
+                    $s3 = null;
+                    if ($v3Raw !== null) {
+                        if ($hasCum12) {
+                            if ($v3Raw > $cum12 && $cum12 > 0) {
+                                $s3 = $v3Raw - $cum12;
+                            } else {
+                                $s3 = $v3Raw;
+                            }
+                        } else {
+                            $s3 = $v3Raw;
+                        }
+                        $standaloneMap[$year][3][$fld] = round($s3, 2);
+                    }
+
+                    $cum123 = ($s1 ?? 0) + ($s2 ?? 0) + ($s3 ?? 0);
+                    $hasCum123 = ($s1 !== null || $s2 !== null || $s3 !== null);
+
+                    // Q4 Standalone: Q4 = FullYear (or Q4/12-31 cumulative) - (Q1 + Q2 + Q3)
+                    $fullYearTotal = $v4Raw ?? $annVal;
+                    $s4 = null;
+                    if ($fullYearTotal !== null) {
+                        if ($hasCum123) {
+                            $s4 = $fullYearTotal - $cum123;
+                        } elseif ($v3Raw !== null && $v3Raw > $fullYearTotal * 0.5) {
+                            $s4 = $fullYearTotal - $v3Raw;
+                        } else {
+                            $s4 = $fullYearTotal;
+                        }
+                        $standaloneMap[$year][4][$fld] = round($s4, 2);
+                    } elseif ($v4Raw !== null) {
+                        $s4 = $v4Raw;
+                        $standaloneMap[$year][4][$fld] = round($s4, 2);
+                    }
+                }
+            }
+
+            $getStandaloneVal = function ($fItem, $field) use ($standaloneMap, $flowFieldsToUnaccumulate, $getQuarterNum) {
                 $currVal = isset($fItem->$field) && $fItem->$field !== null ? (float)$fItem->$field : null;
                 if ($currVal === null) return null;
 
-                $qStrCheck = strtoupper(trim((string)($fItem->quarter ?? 'Q1')));
-                $qNumCheck = 1;
-                if (str_contains($qStrCheck, '2')) $qNumCheck = 2;
-                elseif (str_contains($qStrCheck, '3')) $qNumCheck = 3;
-                elseif (str_contains($qStrCheck, '4')) $qNumCheck = 4;
+                if (!in_array($field, $flowFieldsToUnaccumulate)) {
+                    return $currVal;
+                }
 
+                $qNum = $getQuarterNum($fItem);
                 $year = $fItem->year;
 
-                if ($qNumCheck === 1) {
-                    return $currVal;
-                }
-
-                if ($qNumCheck === 2) {
-                    $q1Item = $qByYear[$year][1] ?? null;
-                    $q1Val = ($q1Item && isset($q1Item->$field) && $q1Item->$field !== null) ? (float)$q1Item->$field : null;
-                    if ($q1Val !== null && $currVal >= $q1Val) {
-                        return round($currVal - $q1Val, 2);
-                    }
-                    return $currVal;
-                }
-
-                if ($qNumCheck === 3) {
-                    $q2Item = $qByYear[$year][2] ?? null;
-                    $q2Val = ($q2Item && isset($q2Item->$field) && $q2Item->$field !== null) ? (float)$q2Item->$field : null;
-                    if ($q2Val !== null && $currVal >= $q2Val) {
-                        return round($currVal - $q2Val, 2);
-                    }
-                    return $currVal;
-                }
-
-                if ($qNumCheck === 4) {
-                    $annItem = $annByYear[$year] ?? null;
-                    $annVal = ($annItem && isset($annItem->$field) && $annItem->$field !== null) ? (float)$annItem->$field : null;
-                    $q3Item = $qByYear[$year][3] ?? null;
-                    $q3Val = ($q3Item && isset($q3Item->$field) && $q3Item->$field !== null) ? (float)$q3Item->$field : null;
-
-                    if ($annVal !== null && $q3Val !== null && $annVal >= $q3Val) {
-                        return round($annVal - $q3Val, 2);
-                    }
-                    if ($q3Val !== null && $currVal >= $q3Val) {
-                        return round($currVal - $q3Val, 2);
-                    }
-                    return $currVal;
+                if (isset($standaloneMap[$year][$qNum][$field])) {
+                    return $standaloneMap[$year][$qNum][$field];
                 }
 
                 return $currVal;

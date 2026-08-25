@@ -148,14 +148,19 @@ class DeskBriefController extends Controller
         $quarterlyConverted = $quarterlyRaw->map($convertRecord);
 
         // Un-accumulate cumulative flow metrics into standalone quarterly values
+        $getQuarterNum = function ($rec) {
+            $qStr = strtoupper(trim((string)($rec->quarter ?? $rec->period ?? '')));
+            if (str_contains($qStr, 'Q1') || str_contains($qStr, '-03-')) return 1;
+            if (str_contains($qStr, 'Q2') || str_contains($qStr, '-06-')) return 2;
+            if (str_contains($qStr, 'Q3') || str_contains($qStr, '-09-')) return 3;
+            if (str_contains($qStr, 'Q4') || str_contains($qStr, '-12-') || str_contains($qStr, 'FY')) return 4;
+            return 1;
+        };
+
         $qMapByYear = [];
         foreach ($quarterlyConverted as $qRec) {
-            $qStrCheck = strtoupper(trim((string)($qRec->quarter ?? 'Q1')));
-            $qNumCheck = 1;
-            if (str_contains($qStrCheck, '2')) $qNumCheck = 2;
-            elseif (str_contains($qStrCheck, '3')) $qNumCheck = 3;
-            elseif (str_contains($qStrCheck, '4')) $qNumCheck = 4;
-            $qMapByYear[$qRec->year][$qNumCheck] = $qRec;
+            $qNum = $getQuarterNum($qRec);
+            $qMapByYear[$qRec->year][$qNum] = $qRec;
         }
 
         $annMapByYear = [];
@@ -169,44 +174,75 @@ class DeskBriefController extends Controller
             'financing_cash_flow', 'capex', 'free_cash_flow'
         ];
 
-        $quarterly = $quarterlyConverted->map(function ($qRec) use ($qMapByYear, $annMapByYear, $flowFields) {
+        // Pre-compute standalone values for each year and quarter
+        $standaloneApiMap = [];
+        foreach ($qMapByYear as $year => $qDict) {
+            $annRec = $annMapByYear[$year] ?? null;
+
+            foreach ($flowFields as $fld) {
+                $v1Raw = isset($qDict[1]->$fld) && $qDict[1]->$fld !== null ? (float)$qDict[1]->$fld : null;
+                $v2Raw = isset($qDict[2]->$fld) && $qDict[2]->$fld !== null ? (float)$qDict[2]->$fld : null;
+                $v3Raw = isset($qDict[3]->$fld) && $qDict[3]->$fld !== null ? (float)$qDict[3]->$fld : null;
+                $v4Raw = isset($qDict[4]->$fld) && $qDict[4]->$fld !== null ? (float)$qDict[4]->$fld : null;
+                $annVal = isset($annRec->$fld) && $annRec->$fld !== null ? (float)$annRec->$fld : null;
+
+                $s1 = $v1Raw;
+                if ($s1 !== null) {
+                    $standaloneApiMap[$year][1][$fld] = round($s1, 2);
+                }
+
+                $s2 = null;
+                if ($v2Raw !== null) {
+                    $s2 = ($s1 !== null) ? ($v2Raw - $s1) : $v2Raw;
+                    $standaloneApiMap[$year][2][$fld] = round($s2, 2);
+                }
+
+                $cum12 = ($s1 ?? 0) + ($s2 ?? 0);
+                $hasCum12 = ($s1 !== null || $s2 !== null);
+
+                $s3 = null;
+                if ($v3Raw !== null) {
+                    if ($hasCum12) {
+                        if ($v3Raw > $cum12 && $cum12 > 0) {
+                            $s3 = $v3Raw - $cum12;
+                        } else {
+                            $s3 = $v3Raw;
+                        }
+                    } else {
+                        $s3 = $v3Raw;
+                    }
+                    $standaloneApiMap[$year][3][$fld] = round($s3, 2);
+                }
+
+                $cum123 = ($s1 ?? 0) + ($s2 ?? 0) + ($s3 ?? 0);
+                $hasCum123 = ($s1 !== null || $s2 !== null || $s3 !== null);
+
+                $fullYearTotal = $v4Raw ?? $annVal;
+                $s4 = null;
+                if ($fullYearTotal !== null) {
+                    if ($hasCum123) {
+                        $s4 = $fullYearTotal - $cum123;
+                    } elseif ($v3Raw !== null && $v3Raw > $fullYearTotal * 0.5) {
+                        $s4 = $fullYearTotal - $v3Raw;
+                    } else {
+                        $s4 = $fullYearTotal;
+                    }
+                    $standaloneApiMap[$year][4][$fld] = round($s4, 2);
+                } elseif ($v4Raw !== null) {
+                    $s4 = $v4Raw;
+                    $standaloneApiMap[$year][4][$fld] = round($s4, 2);
+                }
+            }
+        }
+
+        $quarterly = $quarterlyConverted->map(function ($qRec) use ($standaloneApiMap, $flowFields, $getQuarterNum) {
             $copy = clone $qRec;
             $year = $copy->year;
-            $qStrCheck = strtoupper(trim((string)($copy->quarter ?? 'Q1')));
-            $qNumCheck = 1;
-            if (str_contains($qStrCheck, '2')) $qNumCheck = 2;
-            elseif (str_contains($qStrCheck, '3')) $qNumCheck = 3;
-            elseif (str_contains($qStrCheck, '4')) $qNumCheck = 4;
-
-            if ($qNumCheck === 1) return $copy;
+            $qNum = $getQuarterNum($copy);
 
             foreach ($flowFields as $field) {
-                $currVal = isset($copy->$field) && $copy->$field !== null ? (float)$copy->$field : null;
-                if ($currVal === null) continue;
-
-                if ($qNumCheck === 2) {
-                    $q1Rec = $qMapByYear[$year][1] ?? null;
-                    $q1Val = ($q1Rec && isset($q1Rec->$field) && $q1Rec->$field !== null) ? (float)$q1Rec->$field : null;
-                    if ($q1Val !== null && $currVal >= $q1Val) {
-                        $copy->$field = round($currVal - $q1Val, 2);
-                    }
-                } elseif ($qNumCheck === 3) {
-                    $q2Rec = $qMapByYear[$year][2] ?? null;
-                    $q2Val = ($q2Rec && isset($q2Rec->$field) && $q2Rec->$field !== null) ? (float)$q2Rec->$field : null;
-                    if ($q2Val !== null && $currVal >= $q2Val) {
-                        $copy->$field = round($currVal - $q2Val, 2);
-                    }
-                } elseif ($qNumCheck === 4) {
-                    $annRec = $annMapByYear[$year] ?? null;
-                    $annVal = ($annRec && isset($annRec->$field) && $annRec->$field !== null) ? (float)$annRec->$field : null;
-                    $q3Rec = $qMapByYear[$year][3] ?? null;
-                    $q3Val = ($q3Rec && isset($q3Rec->$field) && $q3Rec->$field !== null) ? (float)$q3Rec->$field : null;
-
-                    if ($annVal !== null && $q3Val !== null && $annVal >= $q3Val) {
-                        $copy->$field = round($annVal - $q3Val, 2);
-                    } elseif ($q3Val !== null && $currVal >= $q3Val) {
-                        $copy->$field = round($currVal - $q3Val, 2);
-                    }
+                if (isset($standaloneApiMap[$year][$qNum][$field])) {
+                    $copy->$field = $standaloneApiMap[$year][$qNum][$field];
                 }
             }
 
