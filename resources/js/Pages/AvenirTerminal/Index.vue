@@ -100,11 +100,29 @@ onMounted(() => {
         }
     }, 30000);
 
+    // Force purge stale in-memory datasets when mounting or updating versions
+    const CURRENT_VERSION = '2.6.1';
+    if (window.__TERMINAL_VERSION !== CURRENT_VERSION) {
+        window.__TERMINAL_VERSION = CURRENT_VERSION;
+        try {
+            delete window.__TERMINAL_DB;
+            delete window.EMLIST;
+            delete window.RISKDATA;
+            delete window.QREAL;
+            delete window.FLOWDATA;
+            delete window.SMIDATA;
+        } catch(e){}
+        const ds = document.getElementById('avenir-terminal-data-script');
+        if (ds) ds.remove();
+        const es = document.getElementById('avenir-terminal-engine-script');
+        if (es) es.remove();
+    }
+
     // 1. Inject CSS (using stable version for browser caching)
     if (!document.getElementById('avenir-terminal-css')) {
         const cssLink = document.createElement('link');
         cssLink.rel = 'stylesheet';
-        cssLink.href = '/css/avenir-terminal.css?v=2.5.3';
+        cssLink.href = '/css/avenir-terminal.css?v=2.6.1';
         cssLink.id = 'avenir-terminal-css';
         document.head.appendChild(cssLink);
     }
@@ -183,7 +201,7 @@ function initTerminalApp() {
             const loadEngineScript = () => {
                 loaderSubtitle.value = 'Menyiapkan modul visualisasi grafik...';
                 const termScript = document.createElement('script');
-                termScript.src = '/js/avenir-terminal-engine.js?v=2.6.0';
+                termScript.src = '/js/avenir-terminal-engine.js?v=2.6.1';
                 termScript.id = 'avenir-terminal-engine-script';
                 termScript.onload = () => {
                     if (typeof window.bootTerminal === 'function') {
@@ -202,7 +220,7 @@ function initTerminalApp() {
             } else {
                 loaderSubtitle.value = 'Mengunduh Master Dataset Emiten BEI...';
                 const dataScript = document.createElement('script');
-                dataScript.src = '/js/avenir-terminal-data.js?v=2.6.0';
+                dataScript.src = '/js/avenir-terminal-data.js?v=2.6.1';
                 dataScript.id = 'avenir-terminal-data-script';
                 dataScript.onload = loadEngineScript;
                 dataScript.onerror = () => {
