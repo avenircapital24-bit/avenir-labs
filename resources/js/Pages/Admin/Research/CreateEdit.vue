@@ -6,6 +6,8 @@ import { Save, ChevronLeft, Image as ImageIcon, FileCode } from '@lucide/vue';
 import { QuillEditor } from '@vueup/vue-quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
 
+import SeoFormAccordion from '@/Components/Admin/SeoFormAccordion.vue';
+
 const props = defineProps({
   research: {
     type: Object,
@@ -39,7 +41,16 @@ const form = useForm({
   pdf_path: props.research?.pdf_path || '',
   image: props.research?.image || '',
   subtitle: props.research?.subtitle || '',
-  content: props.research?.content || ''
+  content: props.research?.content || '',
+  seo_title: props.research?.seo_title || '',
+  meta_description: props.research?.meta_description || '',
+  seo_keywords: props.research?.seo_keywords || '',
+  canonical_url: props.research?.canonical_url || '',
+  og_title: props.research?.og_title || '',
+  og_description: props.research?.og_description || '',
+  og_image: props.research?.og_image || '',
+  schema_type: props.research?.schema_type || 'Article',
+  structured_data: props.research?.structured_data || ''
 });
 
 const localContent = ref(form.content);
@@ -449,6 +460,15 @@ const submit = () => {
               class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-emerald-500 transition-all resize-none"
             ></textarea>
           </div>
+
+          <!-- Section Optimasi SEO & Meta Tags -->
+          <SeoFormAccordion 
+            :form="form" 
+            :default-title="form.title" 
+            :default-excerpt="form.subtitle" 
+            :default-image="imagePreview" 
+            content-type="Article" 
+          />
 
         </div>
 

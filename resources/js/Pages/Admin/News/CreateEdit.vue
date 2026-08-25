@@ -6,6 +6,8 @@ import { Save, ChevronLeft, Image as ImageIcon, FileCode } from '@lucide/vue';
 import { QuillEditor } from '@vueup/vue-quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
 
+import SeoFormAccordion from '@/Components/Admin/SeoFormAccordion.vue';
+
 const props = defineProps({
   news: {
     type: Object,
@@ -27,7 +29,16 @@ const form = useForm({
   published_at: props.news?.published_at ? new Date(new Date(props.news.published_at).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16),
   status: props.news?.status || 'published',
   is_paid: props.news?.is_paid ? true : false,
-  image: ''
+  image: '',
+  seo_title: props.news?.seo_title || '',
+  meta_description: props.news?.meta_description || '',
+  seo_keywords: props.news?.seo_keywords || '',
+  canonical_url: props.news?.canonical_url || '',
+  og_title: props.news?.og_title || '',
+  og_description: props.news?.og_description || '',
+  og_image: props.news?.og_image || '',
+  schema_type: props.news?.schema_type || 'NewsArticle',
+  structured_data: props.news?.structured_data || ''
 });
 
 const localContent = ref(form.content);
@@ -344,6 +355,15 @@ const submit = () => {
               ></textarea>
             </div>
           </div>
+
+          <!-- Section Optimasi SEO & Meta Tags -->
+          <SeoFormAccordion 
+            :form="form" 
+            :default-title="form.title" 
+            :default-excerpt="form.excerpt" 
+            :default-image="imagePreview" 
+            content-type="NewsArticle" 
+          />
 
         </div>
 

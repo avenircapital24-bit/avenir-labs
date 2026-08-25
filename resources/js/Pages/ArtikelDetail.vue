@@ -178,25 +178,106 @@ const submitComment = () => {
         onSuccess: () => commentForm.reset('content'),
     });
 };
+
+const pageTitle = computed(() => {
+    const baseTitle = props.article?.seo_title || props.article?.title || '';
+    return `${baseTitle} | Avenir Research`;
+});
+
+const seoDescription = computed(() => {
+    if (props.article?.meta_description) return props.article.meta_description;
+    if (props.article?.excerpt) {
+        return props.article.excerpt.replace(/<[^>]*>/g, '').trim().slice(0, 160);
+    }
+    if (props.article?.content) {
+        return props.article.content.replace(/<[^>]*>/g, '').trim().slice(0, 160);
+    }
+    return 'Artikel riset mendalam dari Avenir Research.';
+});
+
+const seoKeywords = computed(() => {
+    return props.article?.seo_keywords || props.article?.category || null;
+});
+
+const ogTitle = computed(() => {
+    const baseTitle = props.article?.og_title || props.article?.seo_title || props.article?.title || '';
+    return `${baseTitle} | Avenir Research`;
+});
+
+const ogDescription = computed(() => {
+    return props.article?.og_description || seoDescription.value;
+});
+
+const seoImage = computed(() => {
+    const img = props.article?.og_image || props.article?.cover_image;
+    if (img) {
+        if (img.startsWith('http')) return img;
+        return `https://researchavenir.com/${img.replace(/^\//, '')}`;
+    }
+    return 'https://researchavenir.com/favicon.png';
+});
+
+const pageUrl = computed(() => {
+    return props.article?.canonical_url || `https://researchavenir.com/artikel/${props.article?.slug || ''}`;
+});
+
+const schemaType = computed(() => props.article?.schema_type || 'Article');
+
+const jsonLdSchema = computed(() => {
+    if (props.article?.structured_data) {
+        try {
+            return typeof props.article.structured_data === 'string' ? JSON.parse(props.article.structured_data) : props.article.structured_data;
+        } catch (e) {
+            // Fallback
+        }
+    }
+
+    return {
+        '@context': 'https://schema.org',
+        '@type': schemaType.value,
+        'headline': props.article?.seo_title || props.article?.title || '',
+        'description': seoDescription.value,
+        'image': [seoImage.value],
+        'datePublished': props.article?.created_at || '',
+        'dateModified': props.article?.updated_at || props.article?.created_at || '',
+        'author': {
+            '@type': 'Person',
+            'name': props.article?.author?.name || 'Tim Avenir Research'
+        },
+        'publisher': {
+            '@type': 'Organization',
+            'name': 'Avenir Research',
+            'logo': {
+                '@type': 'ImageObject',
+                'url': 'https://researchavenir.com/favicon.png'
+            }
+        },
+        'mainEntityOfPage': {
+            '@type': 'WebPage',
+            '@id': pageUrl.value
+        }
+    };
+});
 </script>
 
 <template>
     <Head>
-        <title>{{ article.title }} | Avenir</title>
-        <meta name="description" :content="article.excerpt || 'Artikel riset mendalam dari Avenir Research.'" />
+        <title>{{ pageTitle }}</title>
+        <meta name="description" :content="seoDescription" />
+        <meta v-if="seoKeywords" name="keywords" :content="seoKeywords" />
         <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
-        <link rel="canonical" :href="`https://researchavenir.com/artikel/${article.slug}`" />
+        <link rel="canonical" :href="pageUrl" />
         
-        <meta property="og:title" :content="article.title" />
-        <meta property="og:description" :content="article.excerpt || 'Artikel riset mendalam dari Avenir Research.'" />
+        <meta property="og:title" :content="ogTitle" />
+        <meta property="og:description" :content="ogDescription" />
         <meta property="og:type" content="article" />
-        <meta property="og:url" :content="`https://researchavenir.com/artikel/${article.slug}`" />
-        <meta property="og:image" :content="article.cover_image || 'https://researchavenir.com/favicon.png'" />
+        <meta property="og:url" :content="pageUrl" />
+        <meta property="og:image" :content="seoImage" />
         
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" :content="article.title" />
-        <meta name="twitter:description" :content="article.excerpt || 'Artikel riset mendalam dari Avenir Research.'" />
-        <meta name="twitter:image" :content="article.cover_image || 'https://researchavenir.com/favicon.png'" />
+        <meta name="twitter:title" :content="ogTitle" />
+        <meta name="twitter:description" :content="ogDescription" />
+        <meta name="twitter:image" :content="seoImage" />
         
         <!-- GEO Tags -->
         <meta name="geo.region" content="ID" />
@@ -207,30 +288,7 @@ const submitComment = () => {
         
         <!-- JSON-LD Article Schema -->
         <component :is="'script'" type="application/ld+json">
-        {
-          "@context": "https://schema.org",
-          "@type": "Article",
-          "headline": "{{ article.title.replace(/"/g, '\\"') }}",
-          "image": [
-            "{{ article.cover_image || 'https://researchavenir.com/favicon.png' }}"
-          ],
-          "datePublished": "{{ article.created_at }}",
-          "dateModified": "{{ article.updated_at || article.created_at }}",
-          "author": [{
-              "@type": "Person",
-              "name": "{{ article.author?.name || 'Tim Avenir Research' }}"
-          }],
-          "publisher": {
-            "@type": "Organization",
-            "name": "Avenir Research",
-            "logo": {
-              "@type": "ImageObject",
-              "url": "https://researchavenir.com/favicon.png"
-            }
-          },
-          "description": "{{ (article.excerpt || '').replace(/"/g, '\\"') }}",
-          "isAccessibleForFree": "{{ !article.is_paid ? 'True' : 'False' }}"
-        }
+            {{ JSON.stringify(jsonLdSchema) }}
         </component>
     </Head>
 

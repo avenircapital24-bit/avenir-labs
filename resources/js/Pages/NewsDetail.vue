@@ -18,7 +18,13 @@ const isLocked = computed(() => {
     return props.news.is_paid && !props.news.is_unlocked;
 });
 
+const pageTitle = computed(() => {
+  const baseTitle = props.news?.seo_title || props.news?.title || '';
+  return `${baseTitle} | Avenir Research`;
+});
+
 const seoDescription = computed(() => {
+  if (props.news?.meta_description) return props.news.meta_description;
   if (props.news?.excerpt) {
     return props.news.excerpt.replace(/<[^>]*>/g, '').trim().slice(0, 160);
   }
@@ -28,25 +34,47 @@ const seoDescription = computed(() => {
   return 'Berita pasar modal dan insight pasar saham terbaru dari Avenir Research.';
 });
 
+const seoKeywords = computed(() => {
+  return props.news?.seo_keywords || props.news?.category || null;
+});
+
+const ogTitle = computed(() => {
+  const baseTitle = props.news?.og_title || props.news?.seo_title || props.news?.title || '';
+  return `${baseTitle} | Avenir Research`;
+});
+
+const ogDescription = computed(() => {
+  return props.news?.og_description || seoDescription.value;
+});
+
 const seoImage = computed(() => {
-  if (props.news?.cover_image) {
-    if (props.news.cover_image.startsWith('http')) {
-      return props.news.cover_image;
-    }
-    return `https://researchavenir.com/${props.news.cover_image.replace(/^\//, '')}`;
+  const img = props.news?.og_image || props.news?.cover_image;
+  if (img) {
+    if (img.startsWith('http')) return img;
+    return `https://researchavenir.com/${img.replace(/^\//, '')}`;
   }
   return 'https://researchavenir.com/favicon.png';
 });
 
 const pageUrl = computed(() => {
-  return `https://researchavenir.com/news/${props.news?.slug || ''}`;
+  return props.news?.canonical_url || `https://researchavenir.com/news/${props.news?.slug || ''}`;
 });
 
+const schemaType = computed(() => props.news?.schema_type || 'NewsArticle');
+
 const jsonLdSchema = computed(() => {
+  if (props.news?.structured_data) {
+    try {
+      return typeof props.news.structured_data === 'string' ? JSON.parse(props.news.structured_data) : props.news.structured_data;
+    } catch (e) {
+      // Fallback
+    }
+  }
+
   return {
     '@context': 'https://schema.org',
-    '@type': 'NewsArticle',
-    'headline': props.news?.title || '',
+    '@type': schemaType.value,
+    'headline': props.news?.seo_title || props.news?.title || '',
     'description': seoDescription.value,
     'image': [seoImage.value],
     'datePublished': props.news?.published_at || props.news?.created_at || '',
@@ -72,20 +100,21 @@ const jsonLdSchema = computed(() => {
 
 <template>
     <Head>
-        <title>{{ news.title }} | Avenir Research</title>
+        <title>{{ pageTitle }}</title>
         <meta name="description" :content="seoDescription" />
+        <meta v-if="seoKeywords" name="keywords" :content="seoKeywords" />
         <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
         <link rel="canonical" :href="pageUrl" />
         
-        <meta property="og:title" :content="`${news.title} | Avenir Research`" />
-        <meta property="og:description" :content="seoDescription" />
+        <meta property="og:title" :content="ogTitle" />
+        <meta property="og:description" :content="ogDescription" />
         <meta property="og:type" content="article" />
         <meta property="og:url" :content="pageUrl" />
         <meta property="og:image" :content="seoImage" />
         
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" :content="`${news.title} | Avenir Research`" />
-        <meta name="twitter:description" :content="seoDescription" />
+        <meta name="twitter:title" :content="ogTitle" />
+        <meta name="twitter:description" :content="ogDescription" />
         <meta name="twitter:image" :content="seoImage" />
         
         <!-- GEO Tags -->

@@ -48,7 +48,16 @@ class ArticleController extends Controller
             'is_paid' => 'boolean',
             'status' => 'required|string',
             'image' => 'nullable|image|max:5120',
-            'is_preview' => 'nullable|boolean'
+            'is_preview' => 'nullable|boolean',
+            'seo_title' => 'nullable|string|max:255',
+            'meta_description' => 'nullable|string',
+            'seo_keywords' => 'nullable|string|max:255',
+            'canonical_url' => 'nullable|string|max:500',
+            'og_title' => 'nullable|string|max:255',
+            'og_description' => 'nullable|string',
+            'og_image' => 'nullable|string|max:500',
+            'schema_type' => 'nullable|string|max:50',
+            'structured_data' => 'nullable|string',
         ]);
 
         $data['slug'] = Str::slug($data['title']);
@@ -101,7 +110,16 @@ class ArticleController extends Controller
             'is_paid' => 'boolean',
             'status' => 'required|string',
             'image' => 'nullable|image|max:5120',
-            'is_preview' => 'nullable|boolean'
+            'is_preview' => 'nullable|boolean',
+            'seo_title' => 'nullable|string|max:255',
+            'meta_description' => 'nullable|string',
+            'seo_keywords' => 'nullable|string|max:255',
+            'canonical_url' => 'nullable|string|max:500',
+            'og_title' => 'nullable|string|max:255',
+            'og_description' => 'nullable|string',
+            'og_image' => 'nullable|string|max:500',
+            'schema_type' => 'nullable|string|max:50',
+            'structured_data' => 'nullable|string',
         ]);
 
         if ($data['title'] !== $article->title) {

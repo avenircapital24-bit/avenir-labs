@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Traits\HasSeoMeta;
 use Illuminate\Database\Eloquent\Model;
 
 class News extends Model
 {
+    use HasSeoMeta;
+
     protected $guarded = [];
 
     protected $casts = [

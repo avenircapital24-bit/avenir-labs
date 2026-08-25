@@ -237,7 +237,13 @@ const handleShare = async () => {
     }
 };
 
+const pageTitle = computed(() => {
+  const baseTitle = props.research?.seo_title || props.research?.title || '';
+  return `${props.research?.ticker ? props.research.ticker + ' — ' : ''}${baseTitle} | Avenir Research`;
+});
+
 const seoDescription = computed(() => {
+  if (props.research?.meta_description) return props.research.meta_description;
   if (props.research?.subtitle) {
     return props.research.subtitle.replace(/<[^>]*>/g, '').trim().slice(0, 160);
   }
@@ -247,25 +253,49 @@ const seoDescription = computed(() => {
   return 'Laporan riset saham komprehensif dan analisis dari Avenir Research.';
 });
 
+const seoKeywords = computed(() => {
+  return props.research?.seo_keywords || props.research?.tags || props.research?.sector || null;
+});
+
+const ogTitle = computed(() => {
+  const baseTitle = props.research?.og_title || props.research?.seo_title || props.research?.title || '';
+  return `${props.research?.ticker ? props.research.ticker + ' — ' : ''}${baseTitle} | Avenir Research`;
+});
+
+const ogDescription = computed(() => {
+  return props.research?.og_description || seoDescription.value;
+});
+
 const seoImage = computed(() => {
-  if (props.research?.image) {
-    if (props.research.image.startsWith('http')) {
-      return props.research.image;
+  const img = props.research?.og_image || props.research?.image;
+  if (img) {
+    if (img.startsWith('http')) {
+      return img;
     }
-    return `https://researchavenir.com/${props.research.image.replace(/^\//, '')}`;
+    return `https://researchavenir.com/${img.replace(/^\//, '')}`;
   }
   return 'https://researchavenir.com/favicon.png';
 });
 
 const pageUrl = computed(() => {
-  return `https://researchavenir.com/katalog/${props.research?.slug || ''}`;
+  return props.research?.canonical_url || `https://researchavenir.com/katalog/${props.research?.slug || ''}`;
 });
 
+const schemaType = computed(() => props.research?.schema_type || 'Article');
+
 const jsonLdSchema = computed(() => {
+  if (props.research?.structured_data) {
+    try {
+      return typeof props.research.structured_data === 'string' ? JSON.parse(props.research.structured_data) : props.research.structured_data;
+    } catch (e) {
+      // Fallback to auto generated
+    }
+  }
+
   return {
     '@context': 'https://schema.org',
-    '@type': 'Article',
-    'headline': props.research?.title || '',
+    '@type': schemaType.value,
+    'headline': props.research?.seo_title || props.research?.title || '',
     'description': seoDescription.value,
     'image': [seoImage.value],
     'datePublished': props.research?.created_at || '',
@@ -293,20 +323,21 @@ const jsonLdSchema = computed(() => {
 
 <template>
     <Head>
-        <title>{{ (research.ticker ? research.ticker + ' — ' : '') + research.title }} | Avenir Research</title>
+        <title>{{ pageTitle }}</title>
         <meta name="description" :content="seoDescription" />
+        <meta v-if="seoKeywords" name="keywords" :content="seoKeywords" />
         <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
         <link rel="canonical" :href="pageUrl" />
         
-        <meta property="og:title" :content="`${research.ticker ? research.ticker + ' — ' : ''}${research.title} | Avenir Research`" />
-        <meta property="og:description" :content="seoDescription" />
+        <meta property="og:title" :content="ogTitle" />
+        <meta property="og:description" :content="ogDescription" />
         <meta property="og:type" content="article" />
         <meta property="og:url" :content="pageUrl" />
         <meta property="og:image" :content="seoImage" />
         
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" :content="`${research.ticker ? research.ticker + ' — ' : ''}${research.title} | Avenir Research`" />
-        <meta name="twitter:description" :content="seoDescription" />
+        <meta name="twitter:title" :content="ogTitle" />
+        <meta name="twitter:description" :content="ogDescription" />
         <meta name="twitter:image" :content="seoImage" />
         
         <!-- GEO Tags -->

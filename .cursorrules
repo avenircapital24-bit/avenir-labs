@@ -24,6 +24,7 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
 - **`docs/PRD/rules-panel-5-6-7-sync.md`**: Baca ini WAJIB jika mengerjakan atau merubah fitur **Desk Brief Intelligence (Panel 5, 6 & 7 RRG)**. Berisi standarisasi parameter RRG, optimasi Fast-Path JSON, aturan import data EOD, dan sinkronisasi tanggal.
 - **`docs/PRD/ownership/rules-ownership-intelligence.md`**: Baca ini WAJIB jika mengerjakan atau merubah fitur **Ownership Intelligence & Jaringan Kepemilikan (`NetworkPane.vue`)**. Berisi spesifikasi UI/UX acuan `Avenir-OwnershipIntelligence-35-deskbrief-ui.html`, data mapping `Ownership_Mapping-3.xlsx`, integrasi icon master sektor `/admin/master-stock`, serta baseline database `db_avenir_live_backup_2026-07-30.sql`.
 - **`docs/20-Avenir-Terminal-Specification.md`**: Baca ini WAJIB jika Anda mengerjakan atau mengubah fitur **Avenir Terminal** (`/desk-brief/terminal` atau `/avenir-terminal`). Dokumen ini berisi arsitektur 8 modul per-emiten, prinsip P1–P7, pemetaan skema database, serta aturan integrasi API dan frontend.
+- **`docs/21-SEO-Optimization-Specification.md`**: Baca ini WAJIB jika Anda mengerjakan atau mengubah fitur **Artikel, News, & Katalog Riset**. Dokumen ini berisi spesifikasi 10 kolom SEO CMS, smart fallback trait `HasSeoMeta`, komponen `SeoFormAccordion.vue`, serta standar JSON-LD Structured Data Google Search Console.
 - **`docs/PRD/watchlist/PRD-Avenir-Watchlist.pdf` & `docs/PRD/watchlist/Avenir-Watchlist-4.html`**: Baca ini WAJIB jika Anda mengerjakan atau mengubah fitur **Watchlist** (`/watchlist`). Dokumen ini berisi arsitektur 29 screener otomatis, struktur data 4 menu platform, spesifikasi UI/UX, dan evaluasi rekam jejak.
 
 
@@ -93,5 +94,10 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
 
 7. **Penggunaan SweetAlert2 (`Swal.fire`) untuk Notifikasi & Dialog Konfirmasi**:
    - Selalu gunakan SweetAlert2 (`Swal.fire`) untuk semua dialog konfirmasi (seperti konfirmasi hapus data) dan alert pesan sukses/error di seluruh komponen Admin Panel maupun Frontend. DILARANG MENGGUNAKAN `window.confirm()` atau `window.alert()` bawaan browser.
+
+8. **Aturan Standar Optimasi SEO CMS (Artikel, News, & Katalog Riset)**:
+   - **10 Kolom Wajib SEO**: Setiap pembacaan dan pengolahan data konten (`articles`, `news`, `research`) WAJIB mendukung 10 parameter SEO: `title` (Headline), `seo_title`, `meta_description`, `seo_keywords`, `slug`, `canonical_url`, `og_title`, `og_description`, `og_image`, `schema_type` (`Article`/`NewsArticle`/`Report`), dan `structured_data` (JSON-LD).
+   - **Prinsip Smart Fallback**: DILARANG KERAS membiarkan tag meta kosong jika kolom SEO opsional di database dikosongkan. Gunakan Trait `App\Traits\HasSeoMeta` untuk secara otomatis menurunkan nilai fallback dari `title`, `excerpt/subtitle`, `cover_image/image`, dan URL publik halaman.
+   - **Form CMS & JSON-LD**: Setiap perubahan form Admin (`CreateEdit.vue`) wajib menyertakan komponen `SeoFormAccordion.vue` yang menampilkan live preview Google Search, kartu Open Graph, indikator jumlah karakter (60 & 160 huruf), dan pratinjau JSON-LD Schema.org.
 
 **PENTING**: Jika instruksi dari pengguna kurang jelas atau Anda ragu mengenai struktur data, selesaikan dengan bertanya terlebih dahulu. Selalu berikan jawaban megenai analisa yang singkat, padat, dan langsung ke inti.

@@ -17,6 +17,10 @@
             
             $seoTitle = (!empty($meta['title']) && $meta['title'] !== 'My Premium CMS') ? $meta['title'] : $defaultSiteName;
             $seoDesc = $meta['description'] ?? $defaultDescription;
+            $seoKeywords = $meta['keywords'] ?? null;
+            $canonicalUrl = $meta['canonical'] ?? request()->url();
+            $ogTitle = $meta['og_title'] ?? $seoTitle;
+            $ogDesc = $meta['og_description'] ?? $seoDesc;
             $rawImage = !empty($meta['image']) ? $meta['image'] : 'favicon.png';
             if (str_starts_with($rawImage, 'http://') || str_starts_with($rawImage, 'https://')) {
                 $seoImage = $rawImage;
@@ -25,27 +29,41 @@
             }
             $seoType = $meta['type'] ?? 'website';
             $seoTwitter = $meta['twitter_card'] ?? 'summary_large_image';
+            $jsonLd = $meta['json_ld'] ?? null;
         @endphp
 
         <title inertia>{{ $seoTitle }}</title>
         
+        <!-- Canonical URL -->
+        <link rel="canonical" href="{{ $canonicalUrl }}">
+
         <!-- Primary Meta Tags -->
         <meta name="title" content="{{ $seoTitle }}">
         <meta name="description" content="{{ $seoDesc }}">
+        @if($seoKeywords)
+        <meta name="keywords" content="{{ $seoKeywords }}">
+        @endif
 
         <!-- Open Graph / Facebook -->
         <meta property="og:type" content="{{ $seoType }}">
-        <meta property="og:url" content="{{ request()->url() }}">
-        <meta property="og:title" content="{{ $seoTitle }}">
-        <meta property="og:description" content="{{ $seoDesc }}">
+        <meta property="og:url" content="{{ $canonicalUrl }}">
+        <meta property="og:title" content="{{ $ogTitle }}">
+        <meta property="og:description" content="{{ $ogDesc }}">
         <meta property="og:image" content="{{ $seoImage }}">
 
         <!-- Twitter -->
         <meta property="twitter:card" content="{{ $seoTwitter }}">
-        <meta property="twitter:url" content="{{ request()->url() }}">
-        <meta property="twitter:title" content="{{ $seoTitle }}">
-        <meta property="twitter:description" content="{{ $seoDesc }}">
+        <meta property="twitter:url" content="{{ $canonicalUrl }}">
+        <meta property="twitter:title" content="{{ $ogTitle }}">
+        <meta property="twitter:description" content="{{ $ogDesc }}">
         <meta property="twitter:image" content="{{ $seoImage }}">
+
+        @if($jsonLd)
+        <!-- Google Search Console Structured Data (JSON-LD) -->
+        <script type="application/ld+json">
+        {!! json_encode($jsonLd, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}
+        </script>
+        @endif
 
         <!-- Fonts -->
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

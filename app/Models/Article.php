@@ -3,10 +3,13 @@
 namespace App\Models;
 
 use App\Events\ArticlePublished;
+use App\Traits\HasSeoMeta;
 use Illuminate\Database\Eloquent\Model;
 
 class Article extends Model
 {
+    use HasSeoMeta;
+
     protected $guarded = [];
 
     protected $casts = [

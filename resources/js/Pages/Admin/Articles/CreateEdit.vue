@@ -6,6 +6,8 @@ import { Save, ChevronLeft, Image as ImageIcon, Eye, FileCode } from '@lucide/vu
 import { QuillEditor } from '@vueup/vue-quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
 
+import SeoFormAccordion from '@/Components/Admin/SeoFormAccordion.vue';
+
 const props = defineProps({
   article: {
     type: Object,
@@ -25,7 +27,16 @@ const form = useForm({
   is_paid: props.article?.is_paid ? true : false,
   status: props.article?.status || 'published',
   image: '',
-  is_preview: false
+  is_preview: false,
+  seo_title: props.article?.seo_title || '',
+  meta_description: props.article?.meta_description || '',
+  seo_keywords: props.article?.seo_keywords || '',
+  canonical_url: props.article?.canonical_url || '',
+  og_title: props.article?.og_title || '',
+  og_description: props.article?.og_description || '',
+  og_image: props.article?.og_image || '',
+  schema_type: props.article?.schema_type || 'Article',
+  structured_data: props.article?.structured_data || ''
 });
 
 const page = usePage();
@@ -420,6 +431,15 @@ const insertImageToQuill = (url) => {
               ></textarea>
             </div>
           </div>
+
+          <!-- Section Optimasi SEO & Meta Tags -->
+          <SeoFormAccordion 
+            :form="form" 
+            :default-title="form.title" 
+            :default-excerpt="form.excerpt" 
+            :default-image="imagePreview" 
+            content-type="Article" 
+          />
 
         </div>
 

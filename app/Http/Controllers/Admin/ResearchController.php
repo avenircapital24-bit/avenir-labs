@@ -79,6 +79,15 @@ class ResearchController extends Controller
             'image' => 'nullable',
             'content' => 'nullable|string',
             'subtitle' => 'nullable|string',
+            'seo_title' => 'nullable|string|max:255',
+            'meta_description' => 'nullable|string',
+            'seo_keywords' => 'nullable|string|max:255',
+            'canonical_url' => 'nullable|string|max:500',
+            'og_title' => 'nullable|string|max:255',
+            'og_description' => 'nullable|string',
+            'og_image' => 'nullable|string|max:500',
+            'schema_type' => 'nullable|string|max:50',
+            'structured_data' => 'nullable|string',
         ]);
 
         if (!$canUseHtmlFormat) {
@@ -155,6 +164,15 @@ class ResearchController extends Controller
             'image' => 'nullable',
             'content' => 'nullable|string',
             'subtitle' => 'nullable|string',
+            'seo_title' => 'nullable|string|max:255',
+            'meta_description' => 'nullable|string',
+            'seo_keywords' => 'nullable|string|max:255',
+            'canonical_url' => 'nullable|string|max:500',
+            'og_title' => 'nullable|string|max:255',
+            'og_description' => 'nullable|string',
+            'og_image' => 'nullable|string|max:500',
+            'schema_type' => 'nullable|string|max:50',
+            'structured_data' => 'nullable|string',
         ]);
 
         if (!$canUseHtmlFormat) {
