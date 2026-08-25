@@ -80,22 +80,10 @@ trait HasSeoMeta
 
         if (empty($rawImage)) {
             $defaultOg = \App\Models\Setting::getValue('default_og_image');
-            if ($defaultOg) {
-                return url('/og-thumb?path=' . urlencode(ltrim($defaultOg, '/')));
-            }
-            return url('/og-thumb?path=images/hero_laptop.png');
+            $rawImage = $defaultOg ?: 'images/hero_laptop.png';
         }
 
-        if (str_starts_with($rawImage, 'http://') || str_starts_with($rawImage, 'https://')) {
-            return url('/og-thumb?path=' . urlencode($rawImage));
-        }
-
-        $cleanPath = ltrim($rawImage, '/');
-        if (!str_starts_with($cleanPath, 'storage/') && !str_starts_with($cleanPath, 'images/') && !str_starts_with($cleanPath, 'assets/')) {
-            $cleanPath = 'storage/' . $cleanPath;
-        }
-
-        return url('/og-thumb?path=' . urlencode($cleanPath));
+        return \App\Helpers\OgImageHelper::getOptimizedOgUrl($rawImage);
     }
 
     /**

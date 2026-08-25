@@ -26,16 +26,7 @@
             $ogDesc = !empty($meta['og_description']) ? $meta['og_description'] : $seoDesc;
             
             $rawImage = !empty($meta['image']) ? $meta['image'] : (!empty($meta['og_image']) ? $meta['og_image'] : '/images/hero_laptop.png');
-            if (str_contains($rawImage, '/og-thumb')) {
-                $seoImage = $rawImage;
-            } else {
-                $cleanPath = ltrim(parse_url($rawImage, PHP_URL_PATH) ?? $rawImage, '/');
-                if (!str_starts_with($cleanPath, 'storage/') && !str_starts_with($cleanPath, 'images/') && !str_starts_with($cleanPath, 'assets/') && !str_starts_with($rawImage, 'http')) {
-                    $cleanPath = 'storage/' . $cleanPath;
-                }
-                $paramToThumb = str_starts_with($rawImage, 'http') ? $rawImage : $cleanPath;
-                $seoImage = url('/og-thumb?path=' . urlencode($paramToThumb));
-            }
+            $seoImage = \App\Helpers\OgImageHelper::getOptimizedOgUrl($rawImage);
             $seoType = $meta['type'] ?? 'article';
             $seoTwitter = $meta['twitter_card'] ?? 'summary_large_image';
             $jsonLd = $meta['json_ld'] ?? null;
