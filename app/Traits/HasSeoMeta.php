@@ -81,16 +81,13 @@ trait HasSeoMeta
         if (empty($rawImage)) {
             $defaultOg = \App\Models\Setting::getValue('default_og_image');
             if ($defaultOg) {
-                if (str_starts_with($defaultOg, 'http://') || str_starts_with($defaultOg, 'https://')) {
-                    return $defaultOg;
-                }
-                return url('/' . ltrim($defaultOg, '/'));
+                return url('/og-thumb?path=' . urlencode(ltrim($defaultOg, '/')));
             }
-            return url('/images/hero_laptop.png');
+            return url('/og-thumb?path=images/hero_laptop.png');
         }
 
         if (str_starts_with($rawImage, 'http://') || str_starts_with($rawImage, 'https://')) {
-            return $rawImage;
+            return url('/og-thumb?path=' . urlencode($rawImage));
         }
 
         $cleanPath = ltrim($rawImage, '/');
@@ -98,7 +95,7 @@ trait HasSeoMeta
             $cleanPath = 'storage/' . $cleanPath;
         }
 
-        return url($cleanPath);
+        return url('/og-thumb?path=' . urlencode($cleanPath));
     }
 
     /**
