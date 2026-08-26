@@ -316,4 +316,9 @@ function initTerminalApp() {
   margin: 0 auto;
   padding: 0;
 }
+@media (max-width: 767px) {
+  .terminal-page-wrapper {
+    padding: 10px 10px 40px !important;
+  }
+}
 </style>

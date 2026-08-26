@@ -1128,4 +1128,130 @@ body.fx-lock{overflow:hidden}
 .avdp-ok:hover{background:#56b077}
 @media(max-width:560px){.avdp-i{font-size:17px}.avdp-hd span{font-size:15px}}
 
+/* ===== MOBILE OPTIMIZATION (CARD ELIMINATION & SEKAT PEMISAH Desk Brief STYLE) ===== */
+@media (max-width: 767px) {
+  .shell, .page, .av-app {
+    padding-left: 2px !important;
+    padding-right: 2px !important;
+  }
+
+  /* Eliminasi Container / Card Wrapper di Tampilan Seluler (iOS/Android) -> Model Sekat Pemisah Bersih */
+  .card, .panel {
+    background: transparent !important;
+    border: none !important;
+    border-bottom: 1px solid var(--border) !important;
+    border-radius: 0 !important;
+    padding: 14px 2px 14px !important;
+    margin-bottom: 0 !important;
+    box-shadow: none !important;
+  }
+  .card:last-child, .panel:last-child {
+    border-bottom: none !important;
+  }
+
+  /* Compact metrics strip & badge grid */
+  .strip, .dm, .rsk-badges {
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)) !important;
+    gap: 1px !important;
+    margin-bottom: 12px !important;
+    border-radius: 6px !important;
+  }
+  .sc, .rsk-bdg, .badge {
+    padding: 10px 12px !important;
+  }
+  .sc .v, .rsk-bdg .v, .badge .val {
+    font-size: 16px !important;
+  }
+
+  /* Kompaktifikasi Tinggi Chart & Wrapper di Mobile */
+  .chart-wrap, .rsk-cw, #chWrap {
+    height: 200px !important;
+    margin-top: 4px !important;
+  }
+  .chart-wrap.h420, .rsk-cw.h420 {
+    height: 210px !important;
+  }
+  .chart-wrap.h300, .rsk-cw.h300, .chart-wrap.h280, .rsk-cw.h280 {
+    height: 180px !important;
+  }
+  .chart-wrap.h260, .rsk-cw.h260 {
+    height: 160px !important;
+  }
+  .chart-wrap.h160, .rsk-cw.h160, .rsk-cw.h150 {
+    height: 120px !important;
+  }
+
+  .chw canvas, .chw svg {
+    max-height: 210px !important;
+  }
+
+  /* Compact Tab Buttons & Controls */
+  .ft-tabs, .ch-grp {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 4px !important;
+    margin-bottom: 8px !important;
+  }
+  .ft-tabs button, .ch-grp button, .toggle-group button {
+    padding: 4px 8px !important;
+    font-size: 10px !important;
+    border-radius: 4px !important;
+  }
+
+  /* Compact Table Spacing & Scroll */
+  .tw {
+    max-height: 360px !important;
+    border-radius: 4px !important;
+  }
+  th, td {
+    padding: 6px 6px !important;
+    font-size: 11px !important;
+  }
+  .stat-table td, .rsk-stat td, .own-table td {
+    padding: 7px 6px !important;
+  }
+
+  /* Callouts & Grids */
+  .callout {
+    grid-template-columns: 1fr !important;
+    padding: 12px 14px !important;
+    gap: 10px !important;
+    background: var(--panel-alt) !important;
+    border-radius: 6px !important;
+    border: 1px solid var(--border) !important;
+    margin-bottom: 12px !important;
+  }
+  .split, .split2, .grid2, .rsk-grid2 {
+    grid-template-columns: 1fr !important;
+    gap: 0 !important;
+  }
+
+  /* Text & Headers */
+  .chd, .panel-title {
+    margin-bottom: 8px !important;
+    gap: 6px !important;
+  }
+  .chd .t {
+    font-size: 13px !important;
+  }
+  .chd .h {
+    font-size: 9.5px !important;
+  }
+
+  /* Hero & Tape */
+  header.hero {
+    padding: 12px 0 14px !important;
+    gap: 10px !important;
+  }
+  .hero-left h1 {
+    font-size: 22px !important;
+    gap: 8px !important;
+  }
+  .topline {
+    font-size: 9.5px !important;
+    gap: 6px !important;
+  }
+}
+
+
 
