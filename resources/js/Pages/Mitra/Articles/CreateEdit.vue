@@ -310,9 +310,9 @@ const insertImageToQuill = (url) => {
 const insertHtmlSnippet = (snippetHtml) => {
   if (quillInstance.value) {
     try {
-      quillInstance.value.focus();
       let index = null;
 
+      // 1. Try current active selection BEFORE calling focus() (calling focus() resets selection to document end)
       try {
         const selection = quillInstance.value.getSelection();
         if (selection && typeof selection.index === 'number') {
@@ -320,19 +320,23 @@ const insertHtmlSnippet = (snippetHtml) => {
         }
       } catch (selErr) {}
 
-      if (index === null && savedSelectionIndex.value !== null) {
+      // 2. Use saved cursor position captured before file dialog / focus lost
+      if ((index === null || index === undefined) && savedSelectionIndex.value !== null) {
         index = savedSelectionIndex.value;
       }
 
-      if (index === null) {
+      // 3. Fallback to end of document
+      if (index === null || index === undefined) {
         index = Math.max(0, quillInstance.value.getLength() - 1);
       }
 
+      // Insert HTML at the exact index
       quillInstance.value.clipboard.dangerouslyPasteHTML(index, snippetHtml);
 
       const newIndex = index + 1;
       savedSelectionIndex.value = newIndex;
       try {
+        quillInstance.value.focus();
         quillInstance.value.setSelection(newIndex);
       } catch (setSelErr) {}
     } catch (e) {
