@@ -348,19 +348,63 @@ class DeskBriefController extends Controller
             ];
         }
 
-        // 3. Ownership Data (Holders) from Snapshot & Edges
+        // 3. Ownership Data (Holders) from JSON Snapshot & Fallbacks
         $latestSnapshot = DB::table('ownership_snapshots')
             ->orderBy('period_date', 'desc')
             ->orderBy('id', 'desc')
             ->first();
 
         $holders = [];
-        $asof = 'Mei 2026';
+        $asof = 'Agustus 2026';
         $total = 0;
         $publicPct = 0;
 
+        $jsonPath = null;
         if ($latestSnapshot) {
             $asof = date('d M Y', strtotime($latestSnapshot->period_date));
+            if ($latestSnapshot->file_path && Storage::disk('public')->exists($latestSnapshot->file_path)) {
+                $jsonPath = Storage::disk('public')->path($latestSnapshot->file_path);
+            }
+        }
+
+        if (!$jsonPath) {
+            $files = Storage::disk('public')->files('ownership_data');
+            $jsonFiles = array_values(array_filter($files, fn($f) => str_ends_with($f, '.json') && !str_ends_with($f, '.bak')));
+            rsort($jsonFiles);
+            if (!empty($jsonFiles)) {
+                $jsonPath = Storage::disk('public')->path($jsonFiles[0]);
+            }
+        }
+
+        if ($jsonPath && file_exists($jsonPath)) {
+            $jsonData = json_decode(file_get_contents($jsonPath), true);
+            $edges = $jsonData['edges'] ?? [];
+
+            $symbolEdges = array_filter($edges, function($e) use ($symbol) {
+                return (isset($e['ticker']) && strtoupper($e['ticker']) === $symbol)
+                    || (isset($e['to']) && strtoupper($e['to']) === 'E:' . $symbol)
+                    || (isset($e['to_key']) && strtoupper($e['to_key']) === 'E:' . $symbol)
+                    || (isset($e['issuer']) && strtoupper($e['issuer']) === $symbol);
+            });
+
+            usort($symbolEdges, fn($a, $b) => ($b['pct'] ?? 0) <=> ($a['pct'] ?? 0));
+
+            foreach ($symbolEdges as $edge) {
+                $pct = (float)($edge['pct'] ?? 0);
+                $holders[] = [
+                    'n' => $edge['investor'] ?? $edge['investor_name'] ?? $edge['investor_raw'] ?? $edge['from'] ?? 'Pemegang Saham',
+                    'p' => $pct,
+                    's' => isset($edge['shares']) ? (int)$edge['shares'] : null,
+                    'c' => $edge['classification'] ?? 'Corporate',
+                    'f' => (($edge['local_foreign'] ?? '') === 'F' || strtolower((string)($edge['nationality'] ?? '')) === 'foreign') ? 1 : 0,
+                ];
+                $total += $pct;
+            }
+            $publicPct = max(0, round(100 - $total, 2));
+        }
+
+        // Secondary Fallback: Check DB table ownership_edges if JSON snapshot returned no holders
+        if (count($holders) === 0 && $latestSnapshot) {
             $edges = DB::table('ownership_edges')
                 ->where('snapshot_id', $latestSnapshot->id)
                 ->where(function($q) use ($symbol) {
@@ -372,43 +416,6 @@ class DeskBriefController extends Controller
 
             if ($edges->count() > 0) {
                 foreach ($edges as $edge) {
-                    $pct = (float)$edge->pct;
-                    $holders[] = [
-                        'n' => $edge->investor_name ?: $edge->investor_raw,
-                        'p' => $pct,
-                        's' => (int)$edge->shares,
-                        'c' => $edge->classification ?: 'Corporate',
-                        'f' => ($edge->local_foreign === 'F' || strtolower((string)$edge->nationality) === 'foreign') ? 1 : 0,
-                    ];
-                    $total += $pct;
-                }
-                $publicPct = max(0, round(100 - $total, 2));
-            }
-        }
-
-        // Fallback: If latest snapshot has no edges for this ticker, check most recent snapshot with edges
-        if (count($holders) === 0) {
-            $edgeMatch = DB::table('ownership_edges')
-                ->where('ticker', $symbol)
-                ->orWhere('to_key', 'E:' . $symbol)
-                ->orderBy('snapshot_id', 'desc')
-                ->first();
-
-            if ($edgeMatch) {
-                $snapshot = DB::table('ownership_snapshots')->find($edgeMatch->snapshot_id);
-                if ($snapshot) {
-                    $asof = date('d M Y', strtotime($snapshot->period_date));
-                }
-                $fallbackEdges = DB::table('ownership_edges')
-                    ->where('snapshot_id', $edgeMatch->snapshot_id)
-                    ->where(function($q) use ($symbol) {
-                        $q->where('ticker', $symbol)
-                          ->orWhere('to_key', 'E:' . $symbol);
-                    })
-                    ->orderBy('pct', 'desc')
-                    ->get();
-
-                foreach ($fallbackEdges as $edge) {
                     $pct = (float)$edge->pct;
                     $holders[] = [
                         'n' => $edge->investor_name ?: $edge->investor_raw,
