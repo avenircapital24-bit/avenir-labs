@@ -129,6 +129,7 @@ Route::middleware(['auth'])->prefix('mitra')->name('mitra.')->group(function () 
     Route::middleware(['role:mitra'])->group(function () {
         Route::get('/dashboard', [\App\Http\Controllers\MitraController::class, 'dashboard'])->name('dashboard');
         Route::post('articles/upload-editor-image', [\App\Http\Controllers\Mitra\ArticleController::class, 'uploadEditorImage'])->name('articles.upload-image');
+        Route::post('articles/upload-base64-image', [\App\Http\Controllers\Mitra\ArticleController::class, 'uploadBase64Image'])->name('articles.upload-base64');
         Route::delete('articles/bulk-delete', [\App\Http\Controllers\Mitra\ArticleController::class, 'bulkDestroy'])->name('articles.bulk-destroy');
         Route::patch('articles/{article}/toggle-editor-pick', [\App\Http\Controllers\Mitra\ArticleController::class, 'toggleEditorPick'])->name('articles.toggle-editor-pick');
         Route::resource('articles', \App\Http\Controllers\Mitra\ArticleController::class);
@@ -158,6 +159,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         // Artikel Edukasi
         Route::post('articles/upload-editor-image', [\App\Http\Controllers\Admin\ArticleController::class, 'uploadEditorImage'])->name('articles.upload-image');
+        Route::post('articles/upload-base64-image', [\App\Http\Controllers\Admin\ArticleController::class, 'uploadBase64Image'])->name('articles.upload-base64');
         Route::delete('articles/bulk-delete', [\App\Http\Controllers\Admin\ArticleController::class, 'bulkDestroy'])->name('articles.bulk-destroy');
         Route::patch('articles/{article}/toggle-editor-pick', [\App\Http\Controllers\Admin\ArticleController::class, 'toggleEditorPick'])->name('articles.toggle-editor-pick');
         Route::post('articles/{article}/approve', [\App\Http\Controllers\Admin\ArticleController::class, 'approve'])->name('articles.approve');

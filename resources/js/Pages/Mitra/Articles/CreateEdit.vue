@@ -2,10 +2,7 @@
 import { ref, watch } from 'vue';
 import { Head, useForm, Link } from '@inertiajs/vue3';
 import MitraLayout from '@/Layouts/MitraLayout.vue';
-import { 
-  Save, ChevronLeft, Image as ImageIcon, Info, Table, Target, 
-  AlertTriangle, Minus, RotateCcw, RotateCw 
-} from '@lucide/vue';
+import { Save, ChevronLeft, Image as ImageIcon, Info } from '@lucide/vue';
 import { QuillEditor } from '@vueup/vue-quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
 import SeoFormAccordion from '@/Components/Admin/SeoFormAccordion.vue';
@@ -72,7 +69,50 @@ const handleDrop = (e) => {
   }
 };
 
-const submit = () => {
+// Process any Base64 images to permanent storage before submit
+const processBase64ImagesInContent = async (htmlContent) => {
+  if (!htmlContent || !htmlContent.includes('data:image/')) {
+    return htmlContent;
+  }
+
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(htmlContent, 'text/html');
+  const imgs = doc.querySelectorAll('img[src^="data:image/"]');
+
+  if (imgs.length === 0) return htmlContent;
+
+  const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
+
+  for (const img of imgs) {
+    const base64Src = img.getAttribute('src');
+    try {
+      const res = await fetch(route('mitra.articles.upload-base64'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-TOKEN': csrfToken,
+          'Accept': 'application/json',
+        },
+        body: JSON.stringify({ image_base64: base64Src }),
+      });
+      const data = await res.json();
+      if (data.url) {
+        img.setAttribute('src', data.url);
+      }
+    } catch (err) {
+      console.error('Failed to convert base64 image:', err);
+    }
+  }
+
+  return doc.body.innerHTML;
+};
+
+const submit = async () => {
+  if (localContent.value && localContent.value.includes('data:image/')) {
+    localContent.value = await processBase64ImagesInContent(localContent.value);
+    form.content = localContent.value;
+  }
+
   if (isEdit) {
     form.post(route('mitra.articles.update', props.article.id), {
       forceFormData: true,
@@ -89,8 +129,9 @@ const quillInstance = ref(null);
 const editorImageInputRef = ref(null);
 const isUploadingEditorImage = ref(false);
 
-// CKEditor / WordPress Classic Style Rich Toolbar Array
+// Rich WordPress / CKEditor Style Toolbar (Undo & Redo included directly inside toolbar)
 const toolbarOptions = [
+  ['undo', 'redo'],
   [{ header: [1, 2, 3, 4, 5, 6, false] }],
   ['bold', 'italic', 'underline', 'strike'],
   [{ color: [] }, { background: [] }],
@@ -104,30 +145,59 @@ const toolbarOptions = [
 
 const onEditorReady = (quill) => {
   quillInstance.value = quill;
+
+  // Render SVG icons for Undo & Redo inside Quill toolbar
+  const undoBtn = quill.container.previousSibling?.querySelector('.ql-undo');
+  if (undoBtn) {
+    undoBtn.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>`;
+    undoBtn.title = "Undo (Urungkan)";
+  }
+
+  const redoBtn = quill.container.previousSibling?.querySelector('.ql-redo');
+  if (redoBtn) {
+    redoBtn.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>`;
+    redoBtn.title = "Redo (Ulangi)";
+  }
+
   const toolbar = quill.getModule('toolbar');
   if (toolbar) {
-    toolbar.addHandler('image', () => {
-      editorImageInputRef.value?.click();
-    });
+    toolbar.addHandler('undo', () => quill.history.undo());
+    toolbar.addHandler('redo', () => quill.history.redo());
+    toolbar.addHandler('image', () => editorImageInputRef.value?.click());
   }
+
+  // Catch Clipboard Pasted Images (Screenshots / Copy-pasted image files)
+  quill.root.addEventListener('paste', handleEditorPaste);
 };
 
-const handleUndo = () => {
-  if (quillInstance.value?.history) {
-    quillInstance.value.history.undo();
+// Automatic Paste Upload Handler for Copied Screenshots & External Images
+const handleEditorPaste = async (e) => {
+  const clipboardData = e.clipboardData || window.clipboardData;
+  if (!clipboardData) return;
+
+  const items = clipboardData.items;
+  if (!items) return;
+
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    if (item.type.indexOf('image') !== -1) {
+      e.preventDefault();
+      const file = item.getAsFile();
+      if (file) {
+        await uploadAndInsertImage(file);
+      }
+    }
   }
+
+  // Check pasted HTML for base64 images after paste event
+  setTimeout(async () => {
+    if (localContent.value && localContent.value.includes('data:image/')) {
+      localContent.value = await processBase64ImagesInContent(localContent.value);
+    }
+  }, 100);
 };
 
-const handleRedo = () => {
-  if (quillInstance.value?.history) {
-    quillInstance.value.history.redo();
-  }
-};
-
-const handleEditorImageChange = async (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-
+const uploadAndInsertImage = async (file) => {
   isUploadingEditorImage.value = true;
   try {
     const formData = new FormData();
@@ -148,20 +218,29 @@ const handleEditorImageChange = async (e) => {
       insertImageToQuill(data.url);
     }
   } catch (err) {
-    console.error('Upload error, using base64 fallback:', err);
+    console.error('Upload error, converting to base64:', err);
     const reader = new FileReader();
-    reader.onload = (evt) => {
-      insertImageToQuill(evt.target.result);
+    reader.onload = async (evt) => {
+      const base64Url = evt.target.result;
+      const permUrl = await processBase64ImagesInContent(`<img src="${base64Url}" />`);
+      const match = permUrl.match(/src="([^"]+)"/);
+      insertImageToQuill(match ? match[1] : base64Url);
     };
     reader.readAsDataURL(file);
   } finally {
     isUploadingEditorImage.value = false;
-    e.target.value = '';
   }
 };
 
+const handleEditorImageChange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  await uploadAndInsertImage(file);
+  e.target.value = '';
+};
+
 const insertImageToQuill = (url) => {
-  const imageSnippet = `<p class="my-4 text-center"><img src="${url}" alt="Grafik Riset Saham" class="max-w-full rounded-xl border border-emerald-950/40 shadow-lg inline-block" /><br/><em class="text-xs text-slate-400 mt-1 inline-block">Sumber: Data Riset / Olahan Analis</em></p>`;
+  const imageSnippet = `<p class="my-4 text-center"><img src="${url}" alt="Gambar Riset Saham" class="max-w-full rounded-xl border border-emerald-950/40 shadow-lg inline-block" /></p>`;
   
   if (quillInstance.value) {
     const range = quillInstance.value.getSelection(true) || { index: quillInstance.value.getLength() };
@@ -170,110 +249,6 @@ const insertImageToQuill = (url) => {
   } else {
     localContent.value = (localContent.value || '') + '\n' + imageSnippet;
   }
-};
-
-const insertHtmlSnippet = (snippetHtml) => {
-  if (quillInstance.value) {
-    const range = quillInstance.value.getSelection(true) || { index: quillInstance.value.getLength() };
-    quillInstance.value.clipboard.dangerouslyPasteHTML(range.index, snippetHtml);
-    quillInstance.value.setSelection(range.index + 1);
-  } else {
-    localContent.value = (localContent.value || '') + '\n' + snippetHtml;
-  }
-};
-
-const insertValuationTable = () => {
-  const tableHtml = `
-<table class="w-full text-sm border-collapse my-6 border border-emerald-950/40 bg-[#090b0a] rounded-xl overflow-hidden shadow-xl">
-  <thead>
-    <tr class="bg-emerald-950/70 text-emerald-300 font-bold border-b border-emerald-900/50">
-      <th class="p-3 text-left">Metrik Keuangan / Valuasi</th>
-      <th class="p-3 text-right">2023A</th>
-      <th class="p-3 text-right">2024A</th>
-      <th class="p-3 text-right">2025F</th>
-      <th class="p-3 text-right">2026F</th>
-    </tr>
-  </thead>
-  <tbody class="divide-y divide-emerald-950/30 text-slate-200">
-    <tr>
-      <td class="p-3 font-medium text-slate-300">Pendapatan (Rp Miliar)</td>
-      <td class="p-3 text-right">12.500</td>
-      <td class="p-3 text-right">14.200</td>
-      <td class="p-3 text-right">16.800</td>
-      <td class="p-3 text-right">19.500</td>
-    </tr>
-    <tr>
-      <td class="p-3 font-medium text-slate-300">Laba Bersih (Rp Miliar)</td>
-      <td class="p-3 text-right">1.800</td>
-      <td class="p-3 text-right">2.100</td>
-      <td class="p-3 text-right">2.650</td>
-      <td class="p-3 text-right">3.100</td>
-    </tr>
-    <tr>
-      <td class="p-3 font-medium text-slate-300">EPS (Rp)</td>
-      <td class="p-3 text-right">180</td>
-      <td class="p-3 text-right">210</td>
-      <td class="p-3 text-right">265</td>
-      <td class="p-3 text-right">310</td>
-    </tr>
-    <tr>
-      <td class="p-3 font-medium text-slate-300">P/E Ratio (x)</td>
-      <td class="p-3 text-right font-semibold text-emerald-400">15,2x</td>
-      <td class="p-3 text-right font-semibold text-emerald-400">13,1x</td>
-      <td class="p-3 text-right font-semibold text-emerald-400">10,4x</td>
-      <td class="p-3 text-right font-semibold text-emerald-400">8,9x</td>
-    </tr>
-    <tr>
-      <td class="p-3 font-medium text-slate-300">ROE (%)</td>
-      <td class="p-3 text-right">18,5%</td>
-      <td class="p-3 text-right">19,2%</td>
-      <td class="p-3 text-right">21,0%</td>
-      <td class="p-3 text-right">22,4%</td>
-    </tr>
-  </tbody>
-</table>
-<p></p>
-  `;
-  insertHtmlSnippet(tableHtml);
-};
-
-const insertTargetPriceBox = () => {
-  const thesisHtml = `
-<div class="my-6 p-5 rounded-2xl border border-emerald-500/30 bg-emerald-950/20 text-slate-100 shadow-xl">
-  <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-    <span class="text-xs font-black uppercase px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 tracking-wider">REKOMENDASI: BUY</span>
-    <span class="text-sm font-extrabold text-emerald-400">Target Price: Rp 4.500 (+25% Upside)</span>
-  </div>
-  <p class="text-sm font-bold text-slate-200 mb-1">Tesis Utama Investasi:</p>
-  <ul class="text-xs text-slate-300 space-y-1.5 list-disc pl-5">
-    <li>Pertumbuhan pendapatan konsisten didorong perluasan pangsa pasar dan efisiensi operasional.</li>
-    <li>Valuasi relatif menarik dengan potensi ekspansi Multiple P/E menuju rata-rata 5 tahun.</li>
-    <li>Neraca keuangan sehat dengan rasio Net Debt to Equity tetap berada di bawah 0,5x.</li>
-  </ul>
-</div>
-<p></p>
-  `;
-  insertHtmlSnippet(thesisHtml);
-};
-
-const insertRiskBox = () => {
-  const riskHtml = `
-<div class="my-6 p-5 rounded-2xl border border-rose-500/30 bg-rose-950/20 text-rose-200 shadow-xl">
-  <strong class="font-extrabold text-rose-400 text-sm block mb-1">⚠️ Risiko Utama Investasi:</strong>
-  <ul class="text-xs text-rose-300/90 space-y-1 list-disc pl-5">
-    <li>Volatilitas harga komoditas utama dan nilai tukar mata uang asing.</li>
-    <li>Potensi perlambatan permintaan di pasar domestik maupun global.</li>
-    <li>Perubahan regulasi tarif perpajakan atau kebijakan pemerintah sektor terkait.</li>
-  </ul>
-</div>
-<p></p>
-  `;
-  insertHtmlSnippet(riskHtml);
-};
-
-const insertDivider = () => {
-  const hrHtml = `<hr class="my-8 border-t border-emerald-950/60" /><p></p>`;
-  insertHtmlSnippet(hrHtml);
 };
 </script>
 
@@ -292,7 +267,7 @@ const insertDivider = () => {
             {{ isEdit ? 'Edit Artikel Riset' : 'Tambah Artikel Riset' }}
           </h2>
           <p class="text-sm text-slate-400 mt-1">
-            Gunakan editor profesional di bawah untuk membuat analisa riset ekuitas lengkap dengan gambar, tabel valuasi, dan tesis investasi.
+            Gunakan editor profesional di bawah untuk membuat analisa riset ekuitas lengkap dengan gambar dan tabel.
           </p>
         </div>
       </div>
@@ -418,94 +393,25 @@ const insertDivider = () => {
             ></textarea>
           </div>
 
-          <!-- Professional CKEditor / WordPress Style Rich Editor Section -->
+          <!-- Professional Visual Editor Section -->
           <div class="space-y-3 mt-6">
             <div class="flex items-center justify-between gap-3 bg-[#090b0a] p-3 rounded-xl border border-emerald-950/40">
               <div class="flex items-center gap-2">
                 <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-400 px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-800/40">
                   ISI ARTIKEL RESEARCH
                 </span>
-                <span class="text-xs text-slate-400 font-medium">Editor Visual CKEditor / WordPress Classic Style</span>
+                <span class="text-xs text-slate-400 font-medium">Editor Visual CKEditor / WordPress Style (Mendukung Copy-Paste Gambar)</span>
               </div>
             </div>
 
-            <!-- Equity Research Fast Insert Toolstrip (Dark Theme Avenir) -->
-            <div class="flex flex-wrap items-center gap-2 p-2 bg-[#090b0a]/80 border border-emerald-950/30 rounded-xl">
-              <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-2">Alat Riset:</span>
-
-              <!-- Undo & Redo -->
-              <button type="button" @click="handleUndo" class="p-1.5 bg-[#121614] border border-emerald-950/50 rounded hover:bg-emerald-950/60 text-slate-300" title="Undo (Urungkan)">
-                <RotateCcw class="w-3.5 h-3.5" />
-              </button>
-              <button type="button" @click="handleRedo" class="p-1.5 bg-[#121614] border border-emerald-950/50 rounded hover:bg-emerald-950/60 text-slate-300" title="Redo (Ulangi)">
-                <RotateCw class="w-3.5 h-3.5" />
-              </button>
-
-              <span class="h-4 w-px bg-emerald-950/60 mx-1"></span>
-
-              <!-- Image File Upload -->
-              <input 
-                type="file" 
-                ref="editorImageInputRef" 
-                accept="image/*" 
-                class="hidden" 
-                @change="handleEditorImageChange" 
-              />
-              <button 
-                type="button" 
-                @click="editorImageInputRef?.click()" 
-                :disabled="isUploadingEditorImage"
-                class="px-2.5 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-400 flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
-                title="Unggah & Sisipkan Gambar/Grafik ke Sela-Sela Tulisan"
-              >
-                <ImageIcon class="w-3.5 h-3.5" />
-                {{ isUploadingEditorImage ? 'Uploading...' : 'Sisipkan Gambar/Grafik' }}
-              </button>
-
-              <!-- Insert Valuation Table -->
-              <button 
-                type="button" 
-                @click="insertValuationTable" 
-                class="px-2.5 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-300 flex items-center gap-1.5 transition-all cursor-pointer"
-                title="Sisipkan Tabel Keuangan/Valuasi Saham Siap Isi"
-              >
-                <Table class="w-3.5 h-3.5 text-emerald-400" />
-                Tabel Valuasi
-              </button>
-
-              <!-- Insert Target Price Box -->
-              <button 
-                type="button" 
-                @click="insertTargetPriceBox" 
-                class="px-2.5 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-300 flex items-center gap-1.5 transition-all cursor-pointer"
-                title="Sisipkan Box Tesis & Target Price Rekomendasi"
-              >
-                <Target class="w-3.5 h-3.5 text-emerald-400" />
-                Target Price & Tesis
-              </button>
-
-              <!-- Insert Risk Box -->
-              <button 
-                type="button" 
-                @click="insertRiskBox" 
-                class="px-2.5 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-rose-500/30 rounded-lg text-xs font-semibold text-rose-300 flex items-center gap-1.5 transition-all cursor-pointer"
-                title="Sisipkan Box Catatan Risiko Utama"
-              >
-                <AlertTriangle class="w-3.5 h-3.5 text-rose-400" />
-                Box Catatan Risiko
-              </button>
-
-              <!-- Insert HR Divider -->
-              <button 
-                type="button" 
-                @click="insertDivider" 
-                class="px-2.5 py-1.5 bg-[#121614] hover:bg-slate-800 border border-slate-700 rounded-lg text-xs font-semibold text-slate-300 flex items-center gap-1.5 transition-all cursor-pointer"
-                title="Sisipkan Garis Pembatas Bab"
-              >
-                <Minus class="w-3.5 h-3.5" />
-                Garis Pembatas
-              </button>
-            </div>
+            <!-- Hidden Image Input for Editor Upload Handler -->
+            <input 
+              type="file" 
+              ref="editorImageInputRef" 
+              accept="image/*" 
+              class="hidden" 
+              @change="handleEditorImageChange" 
+            />
 
             <!-- CKEditor Style Visible Toolbar & Editor Box -->
             <div class="bg-[#090b0a] border border-emerald-950/40 rounded-xl overflow-hidden quill-wrapper shadow-inner">
@@ -590,7 +496,7 @@ const insertDivider = () => {
   margin-bottom: 0.75rem !important;
 }
 
-/* Toolbar Icons & Picker Styling (CKEditor Look) */
+/* Toolbar Icons & Picker Styling */
 .quill-wrapper .ql-stroke {
   stroke: #cbd5e1 !important;
   stroke-width: 2px !important;

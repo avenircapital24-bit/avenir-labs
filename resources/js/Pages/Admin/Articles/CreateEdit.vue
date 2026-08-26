@@ -150,7 +150,50 @@ const saveAndPublish = () => {
   submit();
 };
 
-const submit = (onSuccessCb = null, onErrorCb = null) => {
+// Process any Base64 images to permanent storage before submit
+const processBase64ImagesInContent = async (htmlContent) => {
+  if (!htmlContent || !htmlContent.includes('data:image/')) {
+    return htmlContent;
+  }
+
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(htmlContent, 'text/html');
+  const imgs = doc.querySelectorAll('img[src^="data:image/"]');
+
+  if (imgs.length === 0) return htmlContent;
+
+  const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
+
+  for (const img of imgs) {
+    const base64Src = img.getAttribute('src');
+    try {
+      const res = await fetch(route('admin.articles.upload-base64'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-TOKEN': csrfToken,
+          'Accept': 'application/json',
+        },
+        body: JSON.stringify({ image_base64: base64Src }),
+      });
+      const data = await res.json();
+      if (data.url) {
+        img.setAttribute('src', data.url);
+      }
+    } catch (err) {
+      console.error('Failed to convert base64 image:', err);
+    }
+  }
+
+  return doc.body.innerHTML;
+};
+
+const submit = async (onSuccessCb = null, onErrorCb = null) => {
+  if (localContent.value && localContent.value.includes('data:image/')) {
+    localContent.value = await processBase64ImagesInContent(localContent.value);
+    form.content = localContent.value;
+  }
+
   const options = {
     forceFormData: true,
     preserveScroll: true,
@@ -173,34 +216,70 @@ const quillInstance = ref(null);
 const editorImageInputRef = ref(null);
 const isUploadingEditorImage = ref(false);
 
-const quillModules = {
-  toolbar: [
-    [{ header: [1, 2, 3, 4, 5, 6, false] }],
-    ['bold', 'italic', 'underline', 'strike'],
-    [{ color: [] }, { background: [] }],
-    [{ align: [] }],
-    [{ list: 'ordered' }, { list: 'bullet' }],
-    [{ indent: '-1' }, { indent: '+1' }],
-    ['blockquote', 'code-block'],
-    ['link', 'image'],
-    ['clean']
-  ]
-};
+const toolbarOptions = [
+  ['undo', 'redo'],
+  [{ header: [1, 2, 3, 4, 5, 6, false] }],
+  ['bold', 'italic', 'underline', 'strike'],
+  [{ color: [] }, { background: [] }],
+  [{ align: [] }],
+  [{ list: 'ordered' }, { list: 'bullet' }],
+  [{ indent: '-1' }, { indent: '+1' }],
+  ['blockquote', 'code-block'],
+  ['link', 'image'],
+  ['clean']
+];
 
 const onEditorReady = (quill) => {
   quillInstance.value = quill;
+
+  const undoBtn = quill.container.previousSibling?.querySelector('.ql-undo');
+  if (undoBtn) {
+    undoBtn.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>`;
+    undoBtn.title = "Undo (Urungkan)";
+  }
+
+  const redoBtn = quill.container.previousSibling?.querySelector('.ql-redo');
+  if (redoBtn) {
+    redoBtn.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>`;
+    redoBtn.title = "Redo (Ulangi)";
+  }
+
   const toolbar = quill.getModule('toolbar');
   if (toolbar) {
-    toolbar.addHandler('image', () => {
-      editorImageInputRef.value?.click();
-    });
+    toolbar.addHandler('undo', () => quill.history.undo());
+    toolbar.addHandler('redo', () => quill.history.redo());
+    toolbar.addHandler('image', () => editorImageInputRef.value?.click());
   }
+
+  quill.root.addEventListener('paste', handleEditorPaste);
 };
 
-const handleEditorImageChange = async (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
+const handleEditorPaste = async (e) => {
+  const clipboardData = e.clipboardData || window.clipboardData;
+  if (!clipboardData) return;
 
+  const items = clipboardData.items;
+  if (!items) return;
+
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    if (item.type.indexOf('image') !== -1) {
+      e.preventDefault();
+      const file = item.getAsFile();
+      if (file) {
+        await uploadAndInsertImage(file);
+      }
+    }
+  }
+
+  setTimeout(async () => {
+    if (localContent.value && localContent.value.includes('data:image/')) {
+      localContent.value = await processBase64ImagesInContent(localContent.value);
+    }
+  }, 100);
+};
+
+const uploadAndInsertImage = async (file) => {
   isUploadingEditorImage.value = true;
   try {
     const formData = new FormData();
@@ -221,16 +300,25 @@ const handleEditorImageChange = async (e) => {
       insertImageToQuill(data.url);
     }
   } catch (err) {
-    console.error('Upload error, using base64 fallback:', err);
+    console.error('Upload error:', err);
     const reader = new FileReader();
-    reader.onload = (evt) => {
-      insertImageToQuill(evt.target.result);
+    reader.onload = async (evt) => {
+      const base64Url = evt.target.result;
+      const permUrl = await processBase64ImagesInContent(`<img src="${base64Url}" />`);
+      const match = permUrl.match(/src="([^"]+)"/);
+      insertImageToQuill(match ? match[1] : base64Url);
     };
     reader.readAsDataURL(file);
   } finally {
     isUploadingEditorImage.value = false;
-    e.target.value = '';
   }
+};
+
+const handleEditorImageChange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  await uploadAndInsertImage(file);
+  e.target.value = '';
 };
 
 const insertImageToQuill = (url) => {
@@ -623,9 +711,9 @@ const insertDivider = () => {
             <div v-if="!isRawHtmlMode" @paste="handleQuillPaste" class="bg-[#090b0a] border border-emerald-950/40 rounded-xl overflow-hidden quill-wrapper shadow-inner">
               <QuillEditor 
                 theme="snow" 
+                :toolbar="toolbarOptions"
                 v-model:content="localContent" 
                 contentType="html"
-                :modules="quillModules"
                 @ready="onEditorReady"
                 style="min-height: 480px; color: white;" 
               />

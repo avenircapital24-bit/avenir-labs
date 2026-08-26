@@ -273,4 +273,34 @@ class ArticleController extends Controller
 
         return response()->json(['error' => 'Gagal mengunggah gambar'], 400);
     }
+
+    public function uploadBase64Image(Request $request)
+    {
+        $request->validate([
+            'image_base64' => 'required|string',
+        ]);
+
+        $imageBase64 = $request->input('image_base64');
+        if (preg_match('/^data:image\/(\w+);base64,/', $imageBase64, $type)) {
+            $data = substr($imageBase64, strpos($imageBase64, ',') + 1);
+            $type = strtolower($type[1]);
+            if (!in_array($type, ['jpg', 'jpeg', 'gif', 'png', 'webp'])) {
+                $type = 'png';
+            }
+            $data = base64_decode($data);
+            if ($data === false) {
+                return response()->json(['error' => 'Base64 decode failed'], 400);
+            }
+        } else {
+            return response()->json(['error' => 'Invalid base64 string'], 400);
+        }
+
+        $fileName = 'editor-images/' . Str::random(40) . '.' . $type;
+        Storage::disk('public')->put($fileName, $data);
+
+        return response()->json([
+            'url' => '/storage/' . $fileName,
+            'success' => true
+        ]);
+    }
 }
