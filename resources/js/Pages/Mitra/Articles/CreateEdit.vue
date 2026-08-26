@@ -4,7 +4,7 @@ import { Head, useForm, Link } from '@inertiajs/vue3';
 import MitraLayout from '@/Layouts/MitraLayout.vue';
 import { 
   Save, ChevronLeft, Image as ImageIcon, Info, Table, Target, 
-  AlertTriangle, Minus, Eye, Trash2, RotateCcw, RotateCw, FileText
+  AlertTriangle, Minus, RotateCcw, RotateCw 
 } from '@lucide/vue';
 import { QuillEditor } from '@vueup/vue-quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
@@ -72,8 +72,7 @@ const handleDrop = (e) => {
   }
 };
 
-const submitWithStatus = (targetStatus) => {
-  form.status = targetStatus;
+const submit = () => {
   if (isEdit) {
     form.post(route('mitra.articles.update', props.article.id), {
       forceFormData: true,
@@ -86,33 +85,11 @@ const submitWithStatus = (targetStatus) => {
   }
 };
 
-const handlePreview = () => {
-  const previewWindow = window.open('', '_blank');
-  if (previewWindow) {
-    previewWindow.document.write(`
-      <html>
-        <head>
-          <title>Pratinjau Riset - ${form.title || 'Tanpa Judul'}</title>
-          <script src="https://cdn.tailwindcss.com"><\/script>
-          <style>body { background: #090b0a; color: #f8fafc; font-family: system-ui, sans-serif; padding: 2rem; }</style>
-        </head>
-        <body class="max-w-4xl mx-auto space-y-6">
-          <div class="border-b border-emerald-900/50 pb-4">
-            <span class="text-xs font-bold text-emerald-400 uppercase tracking-widest">[Pratinjau Artikel Riset Mitra]</span>
-            <h1 class="text-3xl font-extrabold text-white mt-2">${form.title || 'Judul Riset...'}</h1>
-            <p class="text-sm text-slate-400 mt-2 italic">${form.excerpt || ''}</p>
-          </div>
-          <div class="prose prose-invert max-w-none leading-relaxed">${localContent.value || '<p class="text-slate-500 italic">Belum ada isi konten...</p>'}</div>
-        </body>
-      </html>
-    `);
-  }
-};
-
 const quillInstance = ref(null);
 const editorImageInputRef = ref(null);
 const isUploadingEditorImage = ref(false);
 
+// Rich WordPress Classic Style Quill Toolbar Modules
 const quillModules = {
   toolbar: [
     [{ header: [1, 2, 3, 4, 5, 6, false] }],
@@ -186,7 +163,7 @@ const handleEditorImageChange = async (e) => {
 };
 
 const insertImageToQuill = (url) => {
-  const imageSnippet = `<p class="my-4 text-center"><img src="${url}" alt="Grafik Riset Saham" class="max-w-full rounded-xl border border-slate-300 shadow-md inline-block" /><br/><em class="text-xs text-slate-500 mt-1 inline-block">Sumber: Data Riset / Olahan Analis</em></p>`;
+  const imageSnippet = `<p class="my-4 text-center"><img src="${url}" alt="Grafik Riset Saham" class="max-w-full rounded-xl border border-emerald-950/40 shadow-lg inline-block" /><br/><em class="text-xs text-slate-400 mt-1 inline-block">Sumber: Data Riset / Olahan Analis</em></p>`;
   
   if (quillInstance.value) {
     const range = quillInstance.value.getSelection(true) || { index: quillInstance.value.getLength() };
@@ -209,9 +186,9 @@ const insertHtmlSnippet = (snippetHtml) => {
 
 const insertValuationTable = () => {
   const tableHtml = `
-<table class="w-full text-sm border-collapse my-6 border border-slate-200 bg-white rounded-xl overflow-hidden shadow-sm">
+<table class="w-full text-sm border-collapse my-6 border border-emerald-950/40 bg-[#090b0a] rounded-xl overflow-hidden shadow-xl">
   <thead>
-    <tr class="bg-slate-100 text-slate-800 font-bold border-b border-slate-200">
+    <tr class="bg-emerald-950/70 text-emerald-300 font-bold border-b border-emerald-900/50">
       <th class="p-3 text-left">Metrik Keuangan / Valuasi</th>
       <th class="p-3 text-right">2023A</th>
       <th class="p-3 text-right">2024A</th>
@@ -219,37 +196,37 @@ const insertValuationTable = () => {
       <th class="p-3 text-right">2026F</th>
     </tr>
   </thead>
-  <tbody class="divide-y divide-slate-100 text-slate-700">
+  <tbody class="divide-y divide-emerald-950/30 text-slate-200">
     <tr>
-      <td class="p-3 font-medium">Pendapatan (Rp Miliar)</td>
+      <td class="p-3 font-medium text-slate-300">Pendapatan (Rp Miliar)</td>
       <td class="p-3 text-right">12.500</td>
       <td class="p-3 text-right">14.200</td>
       <td class="p-3 text-right">16.800</td>
       <td class="p-3 text-right">19.500</td>
     </tr>
     <tr>
-      <td class="p-3 font-medium">Laba Bersih (Rp Miliar)</td>
+      <td class="p-3 font-medium text-slate-300">Laba Bersih (Rp Miliar)</td>
       <td class="p-3 text-right">1.800</td>
       <td class="p-3 text-right">2.100</td>
       <td class="p-3 text-right">2.650</td>
       <td class="p-3 text-right">3.100</td>
     </tr>
     <tr>
-      <td class="p-3 font-medium">EPS (Rp)</td>
+      <td class="p-3 font-medium text-slate-300">EPS (Rp)</td>
       <td class="p-3 text-right">180</td>
       <td class="p-3 text-right">210</td>
       <td class="p-3 text-right">265</td>
       <td class="p-3 text-right">310</td>
     </tr>
     <tr>
-      <td class="p-3 font-medium">P/E Ratio (x)</td>
-      <td class="p-3 text-right font-bold text-emerald-600">15,2x</td>
-      <td class="p-3 text-right font-bold text-emerald-600">13,1x</td>
-      <td class="p-3 text-right font-bold text-emerald-600">10,4x</td>
-      <td class="p-3 text-right font-bold text-emerald-600">8,9x</td>
+      <td class="p-3 font-medium text-slate-300">P/E Ratio (x)</td>
+      <td class="p-3 text-right font-semibold text-emerald-400">15,2x</td>
+      <td class="p-3 text-right font-semibold text-emerald-400">13,1x</td>
+      <td class="p-3 text-right font-semibold text-emerald-400">10,4x</td>
+      <td class="p-3 text-right font-semibold text-emerald-400">8,9x</td>
     </tr>
     <tr>
-      <td class="p-3 font-medium">ROE (%)</td>
+      <td class="p-3 font-medium text-slate-300">ROE (%)</td>
       <td class="p-3 text-right">18,5%</td>
       <td class="p-3 text-right">19,2%</td>
       <td class="p-3 text-right">21,0%</td>
@@ -264,13 +241,13 @@ const insertValuationTable = () => {
 
 const insertTargetPriceBox = () => {
   const thesisHtml = `
-<div class="my-6 p-5 rounded-2xl border border-emerald-300 bg-emerald-50 text-slate-800 shadow-sm">
+<div class="my-6 p-5 rounded-2xl border border-emerald-500/30 bg-emerald-950/20 text-slate-100 shadow-xl">
   <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-    <span class="text-xs font-black uppercase px-3 py-1 rounded-lg bg-emerald-600 text-white tracking-wider">REKOMENDASI: BUY</span>
-    <span class="text-sm font-extrabold text-emerald-700">Target Price: Rp 4.500 (+25% Upside)</span>
+    <span class="text-xs font-black uppercase px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 tracking-wider">REKOMENDASI: BUY</span>
+    <span class="text-sm font-extrabold text-emerald-400">Target Price: Rp 4.500 (+25% Upside)</span>
   </div>
-  <p class="text-sm font-bold text-slate-900 mb-1">Tesis Utama Investasi:</p>
-  <ul class="text-xs text-slate-700 space-y-1.5 list-disc pl-5">
+  <p class="text-sm font-bold text-slate-200 mb-1">Tesis Utama Investasi:</p>
+  <ul class="text-xs text-slate-300 space-y-1.5 list-disc pl-5">
     <li>Pertumbuhan pendapatan konsisten didorong perluasan pangsa pasar dan efisiensi operasional.</li>
     <li>Valuasi relatif menarik dengan potensi ekspansi Multiple P/E menuju rata-rata 5 tahun.</li>
     <li>Neraca keuangan sehat dengan rasio Net Debt to Equity tetap berada di bawah 0,5x.</li>
@@ -283,9 +260,9 @@ const insertTargetPriceBox = () => {
 
 const insertRiskBox = () => {
   const riskHtml = `
-<div class="my-6 p-5 rounded-2xl border border-rose-300 bg-rose-50 text-rose-900 shadow-sm">
-  <strong class="font-extrabold text-rose-700 text-sm block mb-1">⚠️ Risiko Utama Investasi:</strong>
-  <ul class="text-xs text-rose-800 space-y-1 list-disc pl-5">
+<div class="my-6 p-5 rounded-2xl border border-rose-500/30 bg-rose-950/20 text-rose-200 shadow-xl">
+  <strong class="font-extrabold text-rose-400 text-sm block mb-1">⚠️ Risiko Utama Investasi:</strong>
+  <ul class="text-xs text-rose-300/90 space-y-1 list-disc pl-5">
     <li>Volatilitas harga komoditas utama dan nilai tukar mata uang asing.</li>
     <li>Potensi perlambatan permintaan di pasar domestik maupun global.</li>
     <li>Perubahan regulasi tarif perpajakan atau kebijakan pemerintah sektor terkait.</li>
@@ -297,7 +274,7 @@ const insertRiskBox = () => {
 };
 
 const insertDivider = () => {
-  const hrHtml = `<hr class="my-8 border-t border-slate-300" /><p></p>`;
+  const hrHtml = `<hr class="my-8 border-t border-emerald-950/60" /><p></p>`;
   insertHtmlSnippet(hrHtml);
 };
 </script>
@@ -306,330 +283,334 @@ const insertDivider = () => {
   <Head :title="isEdit ? 'Edit Artikel' : 'Tambah Artikel'" />
 
   <MitraLayout>
-    <div class="space-y-6 pb-12">
-      <!-- Header Bar & Quick Info -->
-      <div class="flex flex-wrap items-center justify-between gap-4">
-        <div class="flex items-center gap-3">
-          <Link :href="route('mitra.articles.index')" class="p-2 bg-[#121614] border border-emerald-950/25 hover:bg-[#090b0a] rounded-xl text-slate-400 hover:text-slate-200 transition-colors">
-            <ChevronLeft class="w-5 h-5" />
-          </Link>
-          <div>
-            <h2 class="text-2xl font-extrabold tracking-tight text-white flex items-center gap-2">
-              <FileText class="w-6 h-6 text-emerald-400" />
-              {{ isEdit ? 'Edit Artikel Riset Mitra' : 'Buat Artikel Riset Baru' }}
-            </h2>
-            <p class="text-xs text-slate-400 mt-0.5">Editor dokumen artikel riset ekuitas gaya WordPress / Classic Editor.</p>
-          </div>
-        </div>
-
-        <!-- Action Control Buttons Top Right (Like WordPress / Classic Editor) -->
-        <div class="flex flex-wrap items-center gap-2">
-          <Link 
-            :href="route('mitra.articles.index')" 
-            class="px-4 py-2 bg-rose-600/90 hover:bg-rose-700 text-xs font-bold text-white rounded-lg shadow-md transition-all flex items-center gap-1.5"
-          >
-            <Trash2 class="w-3.5 h-3.5" />
-            Batal
-          </Link>
-
-          <button 
-            type="button" 
-            @click="handlePreview"
-            class="px-4 py-2 bg-white hover:bg-slate-100 text-xs font-bold text-slate-800 rounded-lg shadow-md transition-all flex items-center gap-1.5 border border-slate-300 cursor-pointer"
-          >
-            <Eye class="w-3.5 h-3.5 text-slate-600" />
-            Pratinjau
-          </button>
-
-          <button 
-            type="button" 
-            @click="submitWithStatus('draft')"
-            :disabled="form.processing"
-            class="px-4 py-2 bg-sky-500 hover:bg-sky-600 text-xs font-bold text-white rounded-lg shadow-md shadow-sky-500/20 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-          >
-            <Save class="w-3.5 h-3.5" />
-            Simpan Draft
-          </button>
-
-          <button 
-            type="button" 
-            @click="submitWithStatus('pending_approval')"
-            :disabled="form.processing"
-            class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-xs font-bold text-white rounded-lg shadow-md shadow-emerald-600/20 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-          >
-            <Save class="w-4 h-4" />
-            {{ isEdit ? 'Perbarui & Ajukan' : 'Kirim & Ajukan Approval' }}
-          </button>
+    <div class="space-y-8 pb-12">
+      <!-- Header -->
+      <div class="flex items-center gap-4">
+        <Link :href="route('mitra.articles.index')" class="p-2 bg-[#121614] border border-emerald-950/25 hover:bg-[#090b0a] rounded-xl text-slate-400 hover:text-slate-200 transition-colors">
+          <ChevronLeft class="w-5 h-5" />
+        </Link>
+        <div>
+          <h2 class="text-3xl font-extrabold tracking-tight text-white">
+            {{ isEdit ? 'Edit Artikel Riset' : 'Tambah Artikel Riset' }}
+          </h2>
+          <p class="text-sm text-slate-400 mt-1">
+            Gunakan editor profesional di bawah untuk membuat analisa riset ekuitas lengkap dengan gambar, tabel valuasi, dan tesis investasi.
+          </p>
         </div>
       </div>
 
       <!-- Info Banner Approval -->
-      <div class="p-3.5 bg-amber-500/10 border border-amber-500/30 rounded-xl flex items-start gap-3 text-amber-300 text-xs leading-relaxed">
-        <Info class="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
+      <div class="p-4 bg-amber-500/10 border border-amber-500/30 rounded-xl flex items-start gap-3 text-amber-300 text-xs leading-relaxed">
+        <Info class="w-5 h-5 shrink-0 text-amber-400 mt-0.5" />
         <div>
-          <strong class="font-bold text-amber-200">Alur Pengajuan Mitra:</strong> Artikel akan disimpan dengan status <strong>Menunggu Approval</strong> untuk direview dan disetujui oleh Tim Internal Avenir sebelum terbit ke publik.
+          <strong class="font-bold text-amber-200 block mb-0.5">Alur Approval Artikel Mitra:</strong>
+          Artikel yang Anda buat/edit tidak langsung terpublikasi secara otomatis ke publik. Setiap artikel wajib diajukan dengan status <strong>Menunggu Approval</strong> agar dapat direview, disetujui, dan dipublikasikan oleh Tim Internal Avenir.
         </div>
       </div>
 
-      <!-- Main Document Editor Paper Container (WordPress Classic Canvas Style) -->
-      <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden text-slate-900">
-        
-        <!-- Document Title Input (Embedded on Paper Header) -->
-        <div class="p-6 md:p-8 border-b border-slate-200 bg-slate-50/50">
-          <input 
-            v-model="form.title"
-            type="text" 
-            required
-            class="w-full bg-transparent text-2xl md:text-3xl font-extrabold text-slate-900 placeholder-slate-400 focus:outline-none transition-all border-b-2 border-transparent focus:border-emerald-500 pb-2"
-            placeholder="Tuliskan Judul Riset / Headline Artikel di Sini..."
-          />
-          <div v-if="form.errors.title" class="text-xs text-rose-600 font-semibold mt-1">{{ form.errors.title }}</div>
-
-          <!-- Category, Badge & Premium Meta Bar -->
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6 pt-4 border-t border-slate-200/80">
-            <div>
-              <label class="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Kategori</label>
+      <form @submit.prevent="submit" class="bg-[#121614] border border-emerald-950/30 rounded-2xl overflow-hidden shadow-xl shadow-slate-950/20">
+        <div class="p-6 md:p-8 space-y-6">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- Title -->
+            <div class="space-y-1 md:col-span-2">
+              <label for="title" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Judul Artikel / Headline Riset</label>
               <input 
+                id="title"
+                v-model="form.title"
+                type="text" 
+                required
+                class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-650 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
+                placeholder="Contoh: Analisis Kinerja Q2 BBRI: Efisiensi Operasional Mendorong Pertumbuhan Laba"
+              />
+              <div v-if="form.errors.title" class="text-xs text-rose-500 font-semibold">{{ form.errors.title }}</div>
+            </div>
+
+            <!-- Category & Badge -->
+            <div class="space-y-1">
+              <label for="category" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Kategori</label>
+              <input 
+                id="category"
                 v-model="form.category"
                 type="text" 
-                class="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
-                placeholder="Edukasi, Market Insight, Stock Pick"
+                class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-650 focus:outline-none focus:border-emerald-500 transition-all"
+                placeholder="Contoh: Edukasi, Tutorial, Market Insight, Stock Pick"
               />
             </div>
-            <div>
-              <label class="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Badge (Opsional)</label>
+            
+            <div class="space-y-1">
+              <label for="badge" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Badge (Opsional)</label>
               <input 
+                id="badge"
                 v-model="form.badge"
                 type="text" 
-                class="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
-                placeholder="Hot, Trending, Info"
+                class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-650 focus:outline-none focus:border-emerald-500 transition-all"
+                placeholder="Contoh: Hot, Trending, Info"
               />
             </div>
-            <div class="flex items-end">
-              <label class="flex items-center gap-2 cursor-pointer bg-slate-100 border border-slate-300 px-3 py-2 rounded-lg w-full">
-                <input type="checkbox" v-model="form.is_paid" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 bg-white border-slate-400" />
-                <span class="text-xs font-semibold text-slate-800">Artikel PREMIUM (Terkunci)</span>
+
+            <!-- Status -->
+            <div class="space-y-1">
+              <label for="status" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Status Pengajuan</label>
+              <select 
+                id="status"
+                v-model="form.status"
+                class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500 transition-all"
+              >
+                <option value="pending_approval">Ajukan Approval (Tim Internal)</option>
+                <option value="draft">Draft (Simpan Sementara)</option>
+              </select>
+            </div>
+
+            <!-- Premium Checkbox -->
+            <div class="space-y-1 flex items-center pt-5">
+              <label class="flex items-center gap-2 cursor-pointer bg-[#090b0a] border border-emerald-950/40 p-4 rounded-xl w-full">
+                <input type="checkbox" v-model="form.is_paid" class="w-5 h-5 rounded text-emerald-600 focus:ring-emerald-500 bg-slate-900 border-slate-700" />
+                <span class="text-sm font-semibold text-slate-200">Jadikan Artikel PREMIUM (Terkunci untuk Pelanggan)</span>
               </label>
             </div>
-          </div>
-        </div>
+            
+            <!-- Cover Image -->
+            <div class="space-y-1 md:col-span-2">
+              <label for="image" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Cover Image Artikel</label>
+              <div 
+                @dragover.prevent="isDragging = true"
+                @dragleave.prevent="isDragging = false"
+                @drop.prevent="handleDrop"
+                :class="[
+                  isDragging ? 'border-emerald-500 bg-emerald-500/5' : 'border-emerald-950/40 bg-[#090b0a]',
+                  'border-2 border-dashed rounded-xl p-4 flex flex-col items-center justify-center text-center cursor-pointer transition-all duration-300 relative min-h-[120px]'
+                ]"
+              >
+                <input 
+                  id="image"
+                  type="file" 
+                  class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" 
+                  accept="image/*"
+                  @change="handleImageChange"
+                />
 
-        <!-- Excerpt Input -->
-        <div class="px-6 md:px-8 py-4 bg-slate-50/30 border-b border-slate-200">
-          <label class="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Ringkasan Singkat (Excerpt)</label>
-          <textarea 
-            v-model="form.excerpt"
-            rows="2"
-            class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-emerald-500 resize-none"
-            placeholder="Ringkasan 2-3 kalimat mengenai tesis riset ini..."
-          ></textarea>
-        </div>
-
-        <!-- Cover Image Section -->
-        <div class="px-6 md:px-8 py-4 bg-slate-50/20 border-b border-slate-200">
-          <label class="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Cover Image Artikel</label>
-          <div 
-            @dragover.prevent="isDragging = true"
-            @dragleave.prevent="isDragging = false"
-            @drop.prevent="handleDrop"
-            :class="[
-              isDragging ? 'border-emerald-500 bg-emerald-50' : 'border-slate-300 bg-slate-50',
-              'border-2 border-dashed rounded-xl p-3 flex flex-col items-center justify-center text-center cursor-pointer transition-all relative min-h-[90px]'
-            ]"
-          >
-            <input 
-              type="file" 
-              class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" 
-              accept="image/*"
-              @change="handleImageChange"
-            />
-            <div v-if="imagePreview" class="relative max-h-[80px] rounded overflow-hidden">
-              <img :src="imagePreview" alt="Cover Preview" class="max-h-[80px] object-contain" />
+                <div v-if="imagePreview" class="relative group max-h-[100px] rounded overflow-hidden">
+                  <img 
+                    :src="imagePreview" 
+                    alt="Cover Preview" 
+                    class="max-w-full max-h-[100px] object-contain"
+                  />
+                </div>
+                <div v-else class="flex flex-col items-center gap-2">
+                  <div class="p-2 bg-emerald-500/10 rounded-lg text-emerald-400 border border-emerald-500/20">
+                    <ImageIcon class="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p class="text-xs font-semibold text-slate-200">Klik atau Drag Cover ke sini</p>
+                    <p class="text-[10px] text-slate-500 mt-0.5">Maks 5MB (JPG, PNG, WebP)</p>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div v-else class="flex items-center gap-2 text-slate-600">
-              <ImageIcon class="w-4 h-4 text-emerald-600" />
-              <span class="text-xs font-semibold">Klik atau Drag Cover Image ke sini (Maks 5MB)</span>
+          </div>
+
+          <div class="space-y-1 mt-6">
+            <label for="excerpt" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Excerpt / Ringkasan Pendek</label>
+            <textarea 
+              id="excerpt"
+              v-model="form.excerpt"
+              rows="3"
+              class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-emerald-500 transition-all resize-none"
+              placeholder="Tuliskan ringkasan singkat 2-3 kalimat mengenai poin utama artikel riset ini..."
+            ></textarea>
+          </div>
+
+          <!-- Professional WYSIWYG Editor Section -->
+          <div class="space-y-3 mt-6">
+            <div class="flex items-center justify-between gap-3 bg-[#090b0a] p-3 rounded-xl border border-emerald-950/40">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-400 px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-800/40">
+                  ISI ARTIKEL RESEARCH
+                </span>
+                <span class="text-xs text-slate-400 font-medium">Editor Visual Penulis Riset Saham</span>
+              </div>
+            </div>
+
+            <!-- Equity Research Fast Insert Toolstrip (Dark Theme Avenir) -->
+            <div class="flex flex-wrap items-center gap-2 p-2 bg-[#090b0a]/80 border border-emerald-950/30 rounded-xl">
+              <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-2">Alat Riset:</span>
+
+              <!-- Undo & Redo -->
+              <button type="button" @click="handleUndo" class="p-1.5 bg-[#121614] border border-emerald-950/50 rounded hover:bg-emerald-950/60 text-slate-300" title="Undo (Urungkan)">
+                <RotateCcw class="w-3.5 h-3.5" />
+              </button>
+              <button type="button" @click="handleRedo" class="p-1.5 bg-[#121614] border border-emerald-950/50 rounded hover:bg-emerald-950/60 text-slate-300" title="Redo (Ulangi)">
+                <RotateCw class="w-3.5 h-3.5" />
+              </button>
+
+              <span class="h-4 w-px bg-emerald-950/60 mx-1"></span>
+
+              <!-- Image File Upload -->
+              <input 
+                type="file" 
+                ref="editorImageInputRef" 
+                accept="image/*" 
+                class="hidden" 
+                @change="handleEditorImageChange" 
+              />
+              <button 
+                type="button" 
+                @click="editorImageInputRef?.click()" 
+                :disabled="isUploadingEditorImage"
+                class="px-2.5 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-400 flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                title="Unggah & Sisipkan Gambar/Grafik ke Sela-Sela Tulisan"
+              >
+                <ImageIcon class="w-3.5 h-3.5" />
+                {{ isUploadingEditorImage ? 'Uploading...' : 'Sisipkan Gambar/Grafik' }}
+              </button>
+
+              <!-- Insert Valuation Table -->
+              <button 
+                type="button" 
+                @click="insertValuationTable" 
+                class="px-2.5 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-300 flex items-center gap-1.5 transition-all cursor-pointer"
+                title="Sisipkan Tabel Keuangan/Valuasi Saham Siap Isi"
+              >
+                <Table class="w-3.5 h-3.5 text-emerald-400" />
+                Tabel Valuasi
+              </button>
+
+              <!-- Insert Target Price Box -->
+              <button 
+                type="button" 
+                @click="insertTargetPriceBox" 
+                class="px-2.5 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-300 flex items-center gap-1.5 transition-all cursor-pointer"
+                title="Sisipkan Box Tesis & Target Price Rekomendasi"
+              >
+                <Target class="w-3.5 h-3.5 text-emerald-400" />
+                Target Price & Tesis
+              </button>
+
+              <!-- Insert Risk Box -->
+              <button 
+                type="button" 
+                @click="insertRiskBox" 
+                class="px-2.5 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-rose-500/30 rounded-lg text-xs font-semibold text-rose-300 flex items-center gap-1.5 transition-all cursor-pointer"
+                title="Sisipkan Box Catatan Risiko Utama"
+              >
+                <AlertTriangle class="w-3.5 h-3.5 text-rose-400" />
+                Box Catatan Risiko
+              </button>
+
+              <!-- Insert HR Divider -->
+              <button 
+                type="button" 
+                @click="insertDivider" 
+                class="px-2.5 py-1.5 bg-[#121614] hover:bg-slate-800 border border-slate-700 rounded-lg text-xs font-semibold text-slate-300 flex items-center gap-1.5 transition-all cursor-pointer"
+                title="Sisipkan Garis Pembatas Bab"
+              >
+                <Minus class="w-3.5 h-3.5" />
+                Garis Pembatas
+              </button>
+            </div>
+
+            <!-- WYSIWYG Visual Editor (Original Dark Theme UI/UX) -->
+            <div class="bg-[#090b0a] border border-emerald-950/40 rounded-xl overflow-hidden quill-wrapper shadow-inner">
+              <QuillEditor 
+                theme="snow" 
+                v-model:content="localContent" 
+                contentType="html"
+                :modules="quillModules"
+                @ready="onEditorReady"
+                style="min-height: 480px; color: white;" 
+              />
             </div>
           </div>
-        </div>
 
-        <!-- Equity Research Fast Toolstrip (Classic WordPress Tool Button Style) -->
-        <div class="px-6 md:px-8 py-2.5 bg-slate-100 border-b border-slate-200 flex flex-wrap items-center gap-2">
-          <span class="text-[11px] font-bold text-slate-600 uppercase tracking-wider pr-1">Sisipkan Sisipan Riset:</span>
-
-          <!-- Undo & Redo -->
-          <button type="button" @click="handleUndo" class="p-1.5 bg-white border border-slate-300 rounded hover:bg-slate-50 text-slate-700" title="Undo (Urungkan)">
-            <RotateCcw class="w-3.5 h-3.5" />
-          </button>
-          <button type="button" @click="handleRedo" class="p-1.5 bg-white border border-slate-300 rounded hover:bg-slate-50 text-slate-700" title="Redo (Ulangi)">
-            <RotateCw class="w-3.5 h-3.5" />
-          </button>
-
-          <span class="h-4 w-px bg-slate-300 mx-1"></span>
-
-          <!-- Image File Upload -->
-          <input 
-            type="file" 
-            ref="editorImageInputRef" 
-            accept="image/*" 
-            class="hidden" 
-            @change="handleEditorImageChange" 
+          <!-- Section Optimasi SEO & Meta Tags (10 Kolom SEO Standard) -->
+          <SeoFormAccordion 
+            :form="form" 
+            :default-title="form.title" 
+            :default-excerpt="form.excerpt" 
+            :default-image="imagePreview" 
+            content-type="Article" 
           />
-          <button 
-            type="button" 
-            @click="editorImageInputRef?.click()" 
-            :disabled="isUploadingEditorImage"
-            class="px-2.5 py-1 bg-white hover:bg-emerald-50 border border-emerald-300 rounded text-xs font-semibold text-emerald-700 flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
-            title="Unggah Gambar / Grafik Riset ke Sela-Sela Tulisan"
-          >
-            <ImageIcon class="w-3.5 h-3.5 text-emerald-600" />
-            {{ isUploadingEditorImage ? 'Uploading...' : 'Sisipkan Gambar/Grafik' }}
-          </button>
 
-          <!-- Insert Valuation Table -->
-          <button 
-            type="button" 
-            @click="insertValuationTable" 
-            class="px-2.5 py-1 bg-white hover:bg-slate-50 border border-slate-300 rounded text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition-all cursor-pointer"
-            title="Sisipkan Tabel Keuangan / Valuasi Saham"
-          >
-            <Table class="w-3.5 h-3.5 text-slate-600" />
-            Tabel Valuasi
-          </button>
-
-          <!-- Insert Target Price Box -->
-          <button 
-            type="button" 
-            @click="insertTargetPriceBox" 
-            class="px-2.5 py-1 bg-white hover:bg-emerald-50 border border-emerald-300 rounded text-xs font-semibold text-emerald-800 flex items-center gap-1.5 transition-all cursor-pointer"
-            title="Sisipkan Box Tesis & Target Price Rekomendasi"
-          >
-            <Target class="w-3.5 h-3.5 text-emerald-600" />
-            Target Price & Tesis
-          </button>
-
-          <!-- Insert Risk Box -->
-          <button 
-            type="button" 
-            @click="insertRiskBox" 
-            class="px-2.5 py-1 bg-white hover:bg-rose-50 border border-rose-300 rounded text-xs font-semibold text-rose-800 flex items-center gap-1.5 transition-all cursor-pointer"
-            title="Sisipkan Box Catatan Risiko Utama"
-          >
-            <AlertTriangle class="w-3.5 h-3.5 text-rose-600" />
-            Box Catatan Risiko
-          </button>
-
-          <!-- Insert HR Divider -->
-          <button 
-            type="button" 
-            @click="insertDivider" 
-            class="px-2.5 py-1 bg-white hover:bg-slate-50 border border-slate-300 rounded text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition-all cursor-pointer"
-            title="Sisipkan Garis Pembatas Bab"
-          >
-            <Minus class="w-3.5 h-3.5" />
-            Garis Pembatas
-          </button>
         </div>
 
-        <!-- Classic WYSIWYG Editor Paper Canvas -->
-        <div class="quill-paper-wrapper min-h-[500px]">
-          <QuillEditor 
-            theme="snow" 
-            v-model:content="localContent" 
-            contentType="html"
-            :modules="quillModules"
-            @ready="onEditorReady"
-            style="min-height: 500px; color: #1e293b;" 
-          />
+        <div class="px-6 py-4 bg-[#090b0a]/40 border-t border-emerald-950/30 flex justify-end">
+          <button 
+            type="submit" 
+            :disabled="form.processing"
+            class="inline-flex items-center px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-sm font-semibold text-white rounded-xl shadow-lg shadow-emerald-600/20 transition-all duration-200 cursor-pointer"
+          >
+            <Save class="w-4 h-4 mr-2" />
+            {{ form.status === 'draft' ? (isEdit ? 'Simpan Draft' : 'Simpan Draft') : (isEdit ? 'Perbarui & Ajukan Approval' : 'Kirim & Ajukan Approval') }}
+          </button>
         </div>
-      </div>
-
-      <!-- Section Optimasi SEO & Meta Tags (10 Kolom SEO Standard) -->
-      <div class="bg-[#121614] border border-emerald-950/30 rounded-2xl p-6">
-        <SeoFormAccordion 
-          :form="form" 
-          :default-title="form.title" 
-          :default-excerpt="form.excerpt" 
-          :default-image="imagePreview" 
-          content-type="Article" 
-        />
-      </div>
-
+      </form>
     </div>
   </MitraLayout>
 </template>
 
 <style>
-/* Classic WordPress / Ghost Light Document Styling for Quill Editor */
-.quill-paper-wrapper .ql-toolbar {
-  background: #f8fafc !important;
+/* Adjusting quill editor dark theme & WordPress style rich toolbar */
+.quill-wrapper .ql-toolbar {
+  background: #121614 !important;
   border: none !important;
-  border-bottom: 1px solid #e2e8f0 !important;
-  padding: 8px 16px !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+  padding: 10px !important;
 }
 
-.quill-paper-wrapper .ql-container {
+.quill-wrapper .ql-container {
   border: none !important;
-  font-family: Georgia, Cambria, "Times New Roman", Times, serif !important;
-  font-size: 16px !important;
-  line-height: 1.8 !important;
-  background: #ffffff !important;
+  font-family: inherit !important;
+  font-size: 15px !important;
+  line-height: 1.7 !important;
 }
 
-.quill-paper-wrapper .ql-editor {
-  min-height: 500px;
-  color: #1e293b !important;
-  padding: 32px !important;
+.quill-wrapper .ql-editor {
+  min-height: 480px;
+  color: #f1f5f9 !important;
+  padding: 20px !important;
 }
 
-.quill-paper-wrapper .ql-editor.ql-blank::before {
-  color: #94a3b8 !important;
-  font-style: italic !important;
+.quill-wrapper .ql-editor p {
+  margin-bottom: 1rem;
 }
 
-.quill-paper-wrapper .ql-editor p {
-  margin-bottom: 1.25rem;
-}
-
-.quill-paper-wrapper .ql-editor h1,
-.quill-paper-wrapper .ql-editor h2,
-.quill-paper-wrapper .ql-editor h3,
-.quill-paper-wrapper .ql-editor h4 {
-  font-family: system-ui, -apple-system, sans-serif !important;
-  color: #0f172a !important;
+.quill-wrapper .ql-editor h1,
+.quill-wrapper .ql-editor h2,
+.quill-wrapper .ql-editor h3,
+.quill-wrapper .ql-editor h4 {
+  color: #ffffff !important;
   font-weight: 800 !important;
-  margin-top: 2rem !important;
-  margin-bottom: 1rem !important;
+  margin-top: 1.5rem !important;
+  margin-bottom: 0.75rem !important;
 }
 
-.quill-paper-wrapper .ql-stroke {
-  stroke: #475569 !important;
+.quill-wrapper .ql-stroke {
+  stroke: #94a3b8 !important;
 }
 
-.quill-paper-wrapper .ql-fill {
-  fill: #475569 !important;
+.quill-wrapper .ql-fill {
+  fill: #94a3b8 !important;
 }
 
-.quill-paper-wrapper .ql-picker {
-  color: #334155 !important;
+.quill-wrapper .ql-picker {
+  color: #94a3b8 !important;
 }
 
-.quill-paper-wrapper .ql-picker-options {
-  background-color: #ffffff !important;
-  border: 1px solid #cbd5e1 !important;
+.quill-wrapper .ql-picker-options {
+  background-color: #121614 !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
   border-radius: 8px !important;
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1) !important;
 }
 
-.quill-paper-wrapper .ql-active .ql-stroke {
-  stroke: #059669 !important;
+.quill-wrapper .ql-active .ql-stroke {
+  stroke: #10b981 !important;
 }
 
-.quill-paper-wrapper .ql-active .ql-fill {
-  fill: #059669 !important;
+.quill-wrapper .ql-active .ql-fill {
+  fill: #10b981 !important;
 }
 
-.quill-paper-wrapper .ql-active {
-  color: #059669 !important;
+.quill-wrapper .ql-active {
+  color: #10b981 !important;
 }
 </style>
