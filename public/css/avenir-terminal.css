@@ -1,12 +1,12 @@
 
 :root{
-  --bg:#0a0b0d; --panel:#111318; --panel-alt:#15171d;
-  --border:#22252c; --border-soft:#1a1c22;
-  --text:#e8eaed; --text-dim:#7a808c; --text-dimmer:#454952;
-  --green:#22c98d; --green-soft:rgba(34,201,141,.14);
-  --red:#ff5c72; --red-soft:rgba(255,92,114,.14);
-  --amber:#e0a940; --amber-soft:rgba(224,169,64,.14);
-  --blue:#4d9fff; --blue-soft:rgba(77,159,255,.14);
+  --bg:#0b0e14; --panel:#111520; --panel-alt:#161a29;
+  --border:#1e2434; --border-soft:#171c2b;
+  --text:#e2e8f0; --text-dim:#94a3b8; --text-dimmer:#64748b;
+  --green:#10b981; --green-soft:rgba(16,185,129,.14);
+  --red:#ef4444; --red-soft:rgba(239,68,68,.14);
+  --amber:#f59e0b; --amber-soft:rgba(245,158,11,.14);
+  --blue:#3b82f6; --blue-soft:rgba(59,130,246,.14);
   --mono:'IBM Plex Mono',ui-monospace,monospace;
   --sans:'IBM Plex Sans',system-ui,sans-serif;
   /* alias kompatibilitas kode lama */
@@ -14,7 +14,7 @@
   --ink:var(--text); --ink2:var(--text-dim); --muted:var(--text-dim); --faint:var(--text-dimmer);
   --grn:var(--green); --grn2:var(--green); --gs:var(--green-soft);
   --rs:var(--red-soft); --amb:var(--amber); --as:var(--amber-soft);
-  --blu:var(--blue); --bs:var(--blue-soft); --cyn:var(--blue); --pur:#b794f6;
+  --blu:var(--blue); --bs:var(--blue-soft); --cyn:var(--blue); --pur:#a78bfa;
 }
 .av-app *{box-sizing:border-box}
 .av-app{font-family:var(--sans);font-size:13px;color:var(--text)}
@@ -247,11 +247,11 @@ tbody tr:hover td{background:var(--panel-alt)}
 .dhead .dn2{color:var(--text-dim);font-size:13px;margin-top:4px;font-family:var(--sans)}
 
 /* ===== CHART WRAPPERS ===== */
-.chart-wrap,.rsk-cw{position:relative;width:100%;margin-top:6px}
-.chart-wrap.h420,.rsk-cw.h420{height:380px}
-.chart-wrap.h300,.rsk-cw.h300,.chart-wrap.h280,.rsk-cw.h280{height:280px}
-.chart-wrap.h260,.rsk-cw.h260{height:230px}
-.chart-wrap.h160,.rsk-cw.h160,.rsk-cw.h150{height:130px}
+.chart-wrap,.rsk-cw{position:relative;width:100%;margin-top:8px}
+.chart-wrap.h420,.rsk-cw.h420{height:480px}
+.chart-wrap.h300,.rsk-cw.h300,.chart-wrap.h280,.rsk-cw.h280{height:380px}
+.chart-wrap.h260,.rsk-cw.h260{height:340px}
+.chart-wrap.h160,.rsk-cw.h160,.rsk-cw.h150{height:180px}
 
 /* ===== RISK HEADER (dropdown emiten) ===== */
 .rsk-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:18px;flex-wrap:wrap}
@@ -1165,24 +1165,24 @@ body.fx-lock{overflow:hidden}
 
   /* Kompaktifikasi Tinggi Chart & Wrapper di Mobile */
   .chart-wrap, .rsk-cw, #chWrap {
-    height: 200px !important;
+    height: 260px !important;
     margin-top: 4px !important;
   }
   .chart-wrap.h420, .rsk-cw.h420 {
-    height: 210px !important;
+    height: 320px !important;
   }
   .chart-wrap.h300, .rsk-cw.h300, .chart-wrap.h280, .rsk-cw.h280 {
-    height: 180px !important;
+    height: 280px !important;
   }
   .chart-wrap.h260, .rsk-cw.h260 {
-    height: 160px !important;
+    height: 250px !important;
   }
   .chart-wrap.h160, .rsk-cw.h160, .rsk-cw.h150 {
-    height: 120px !important;
+    height: 160px !important;
   }
 
   .chw canvas, .chw svg {
-    max-height: 210px !important;
+    max-height: 320px !important;
   }
 
   /* Compact Tab Buttons & Controls */

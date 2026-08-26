@@ -119,6 +119,14 @@ class MarketDataService
      */
     public function getHistoricalData($symbol, $range = '1D')
     {
+        // Auto-format symbol for IDX stocks if needed
+        $cleanSymbol = strtoupper(trim($symbol));
+        if (!str_contains($cleanSymbol, '.') && !str_contains($cleanSymbol, '^') && !str_contains($cleanSymbol, '=')) {
+            $formattedSymbol = $cleanSymbol . '.JK';
+        } else {
+            $formattedSymbol = $cleanSymbol;
+        }
+
         // Map UI range to Yahoo API interval
         $intervalMap = [
             '1D' => '5m',
@@ -146,64 +154,100 @@ class MarketDataService
         $interval = $intervalMap[$range] ?? '1d';
         $yahooRange = $yahooRangeMap[$range] ?? '1mo';
 
+        // 1. Try Yahoo Finance Public Query API
         try {
             $response = \Illuminate\Support\Facades\Http::withHeaders([
-                'User-Agent' => 'Mozilla/5.0',
-            ])->get("https://query2.finance.yahoo.com/v8/finance/chart/" . urlencode($symbol), [
+                'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+            ])->timeout(8)->get("https://query2.finance.yahoo.com/v8/finance/chart/" . urlencode($formattedSymbol), [
                 'range' => $yahooRange,
                 'interval' => $interval,
             ]);
 
             if ($response->successful()) {
-                $data = $response->json();
-                $result = $data['chart']['result'][0] ?? null;
-                if ($result) {
-                    $quote = $result['indicators']['quote'][0] ?? [];
-                    $closes = $quote['close'] ?? [];
-                    $opens = $quote['open'] ?? [];
-                    $highs = $quote['high'] ?? [];
-                    $lows = $quote['low'] ?? [];
-                    $timestamps = $result['timestamp'] ?? [];
-                    
-                    $meta = $result['meta'] ?? [];
-                    $prevClose = $meta['chartPreviousClose'] ?? ($closes[0] ?? 0);
-
-                    $points = [];
-                    foreach ($closes as $i => $c) {
-                        if ($c !== null) {
-                            $points[] = [
-                                'time' => $timestamps[$i] ?? null,
-                                'open' => round($opens[$i] ?? $c, 2),
-                                'high' => round($highs[$i] ?? $c, 2),
-                                'low' => round($lows[$i] ?? $c, 2),
-                                'close' => round($c, 2),
-                            ];
-                        }
-                    }
-
-                    // Optional: Subsample if too many points for the frontend
-                    if (count($points) > 500) {
-                        $step = max(1, floor(count($points) / 300));
-                        $subsampled = [];
-                        for ($i = 0; $i < count($points); $i += $step) {
-                            $subsampled[] = $points[$i];
-                        }
-                        $points = $subsampled;
-                    }
-
-                    return [
-                        'points' => $points,
-                        'prevClose' => $prevClose,
-                    ];
+                $parsed = $this->parseYahooChartResponse($response->json());
+                if (!empty($parsed['points'])) {
+                    return $parsed;
                 }
             }
         } catch (\Exception $e) {
-            Log::error("Exception in getHistoricalData ($symbol, $range): " . $e->getMessage());
+            Log::warning("Public Yahoo Query failed for $formattedSymbol: " . $e->getMessage());
         }
-        
+
+        // 2. Fallback to RapidAPI Yahoo Finance if API Key is configured
+        if (!empty($this->apiKey)) {
+            try {
+                $rapidResponse = \Illuminate\Support\Facades\Http::withHeaders([
+                    'X-RapidAPI-Key' => $this->apiKey,
+                    'X-RapidAPI-Host' => $this->apiHost,
+                    'User-Agent' => 'Mozilla/5.0',
+                ])->timeout(10)->get("https://{$this->apiHost}/api/stock/get-histories", [
+                    'symbol' => $formattedSymbol,
+                    'region' => 'ID',
+                ]);
+
+                if ($rapidResponse->successful()) {
+                    $parsed = $this->parseYahooChartResponse($rapidResponse->json());
+                    if (!empty($parsed['points'])) {
+                        return $parsed;
+                    }
+                }
+            } catch (\Exception $e) {
+                Log::error("RapidAPI Yahoo Finance failed for $formattedSymbol: " . $e->getMessage());
+            }
+        }
+
         return [
             'points' => [],
             'prevClose' => 0
+        ];
+    }
+
+    /**
+     * Helper to parse standard Yahoo Finance chart JSON response structure.
+     */
+    protected function parseYahooChartResponse($data)
+    {
+        $result = $data['chart']['result'][0] ?? null;
+        if (!$result) {
+            return ['points' => [], 'prevClose' => 0];
+        }
+
+        $quote = $result['indicators']['quote'][0] ?? [];
+        $closes = $quote['close'] ?? [];
+        $opens = $quote['open'] ?? [];
+        $highs = $quote['high'] ?? [];
+        $lows = $quote['low'] ?? [];
+        $timestamps = $result['timestamp'] ?? [];
+        
+        $meta = $result['meta'] ?? [];
+        $prevClose = $meta['chartPreviousClose'] ?? ($closes[0] ?? 0);
+
+        $points = [];
+        foreach ($closes as $i => $c) {
+            if ($c !== null) {
+                $points[] = [
+                    'time' => $timestamps[$i] ?? null,
+                    'open' => round($opens[$i] ?? $c, 2),
+                    'high' => round($highs[$i] ?? $c, 2),
+                    'low' => round($lows[$i] ?? $c, 2),
+                    'close' => round($c, 2),
+                ];
+            }
+        }
+
+        // Subsample if there are more than 500 data points for performance
+        if (count($points) > 500) {
+            $step = max(1, floor(count($points) / 300));
+            $subsampled = [];
+            for ($i = 0; $i < count($points); $i += $step) {
+                $subsampled[] = $points[$i];
+            }
+            $points = $subsampled;
+        }
+
+        return [
+            'points' => $points,
+            'prevClose' => $prevClose,
         ];
     }
 }
