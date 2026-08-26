@@ -411,16 +411,19 @@ const insertImageToQuill = (url) => {
 
       quillInstance.value.focus();
       quillInstance.value.insertEmbed(index, 'image', url, 'user');
+      
+      // Insert clean newline after image so following paragraph is unformatted left-aligned
       const nextIndex = index + 1;
-      quillInstance.value.setSelection(nextIndex, 0, 'user');
-      savedSelectionIndex.value = nextIndex;
+      quillInstance.value.insertText(nextIndex, '\n', 'user');
+      quillInstance.value.setSelection(nextIndex + 1, 0, 'user');
+      savedSelectionIndex.value = nextIndex + 1;
       return;
     } catch (e) {
       console.warn('Fallback insertEmbed:', e);
     }
   }
 
-  const imageSnippet = `<p class="my-4 text-center"><img src="${url}" alt="Grafik Riset Saham" class="max-w-full rounded-xl border border-emerald-950/40 shadow-lg inline-block" /><br/><em class="text-xs text-slate-400 mt-1 inline-block">Sumber: Data Riset / Olahan Analis</em></p>`;
+  const imageSnippet = `<p class="my-4"><img src="${url}" alt="Grafik Riset Saham" /></p>`;
   insertHtmlSnippet(imageSnippet);
 };
 
