@@ -23,7 +23,7 @@ const form = useForm({
   badge: props.article?.badge || '',
   excerpt: props.article?.excerpt || '',
   content: props.article?.content || '',
-  is_paid: props.article?.is_paid ? true : false,
+  is_paid: true,
   status: props.article?.status === 'draft' ? 'draft' : 'pending_approval',
   image: '',
   seo_title: props.article?.seo_title || '',
@@ -334,13 +334,6 @@ const insertImageToQuill = (url) => {
               </select>
             </div>
 
-            <!-- Premium Checkbox -->
-            <div class="space-y-1 flex items-center pt-5">
-              <label class="flex items-center gap-2 cursor-pointer bg-[#090b0a] border border-emerald-950/40 p-4 rounded-xl w-full">
-                <input type="checkbox" v-model="form.is_paid" class="w-5 h-5 rounded text-emerald-600 focus:ring-emerald-500 bg-slate-900 border-slate-700" />
-                <span class="text-sm font-semibold text-slate-200">Jadikan Artikel PREMIUM (Terkunci untuk Pelanggan)</span>
-              </label>
-            </div>
             
             <!-- Cover Image -->
             <div class="space-y-1 md:col-span-2">

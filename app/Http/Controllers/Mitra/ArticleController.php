@@ -71,6 +71,7 @@ class ArticleController extends Controller
 
         $data['user_id'] = auth()->id();
         $data['author'] = auth()->user()->name;
+        $data['is_paid'] = true;
 
         // Mitra artikel tidak langsung published, melainkan pending_approval kecuali disimpan sebagai draft
         if ($data['status'] !== 'draft') {
@@ -155,6 +156,7 @@ class ArticleController extends Controller
 
         $data['user_id'] = auth()->id();
         $data['author'] = auth()->user()->name;
+        $data['is_paid'] = true;
 
         $article->update($data);
 
