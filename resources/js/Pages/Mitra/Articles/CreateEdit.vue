@@ -4,7 +4,7 @@ import { Head, useForm, Link } from '@inertiajs/vue3';
 import MitraLayout from '@/Layouts/MitraLayout.vue';
 import { 
   Save, ChevronLeft, Image as ImageIcon, Info, Table as TableIcon, 
-  BarChart3, Plus, X, Check, HelpCircle 
+  BarChart3, Plus, X, Check, HelpCircle, AlertTriangle 
 } from '@lucide/vue';
 import { QuillEditor } from '@vueup/vue-quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
@@ -436,6 +436,16 @@ const insertManualChart = () => {
           <p class="text-sm text-slate-400 mt-1">
             Gunakan editor profesional di bawah untuk membuat analisa riset ekuitas lengkap dengan gambar, tabel, dan grafik.
           </p>
+        </div>
+      </div>
+
+      <!-- Alert Catatan Revisi dari Tim Internal -->
+      <div v-if="props.article?.rejection_reason" class="p-5 bg-rose-500/10 border-2 border-rose-500/40 rounded-xl flex items-start gap-4 text-rose-200 text-xs leading-relaxed shadow-lg">
+        <AlertTriangle class="w-6 h-6 shrink-0 text-rose-400 mt-0.5" />
+        <div class="space-y-1">
+          <strong class="font-bold text-rose-300 text-sm block">⚠️ Catatan Revisi dari Tim Internal:</strong>
+          <p class="text-xs text-rose-100 whitespace-pre-wrap font-medium leading-relaxed">{{ props.article.rejection_reason }}</p>
+          <p class="text-[11px] text-rose-400/80 mt-1">Silakan perbaiki poin-poin di atas lalu simpan artikel dengan status <strong>"Ajukan Approval (Tim Internal)"</strong> di bawah.</p>
         </div>
       </div>
 

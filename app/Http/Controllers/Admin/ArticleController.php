@@ -8,6 +8,9 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Log;
+use App\Mail\MitraArticleRevisionNotification;
 
 class ArticleController extends Controller
 {
@@ -72,24 +75,25 @@ class ArticleController extends Controller
         }
         unset($data['image']);
 
-        $data['user_id'] = auth()->id();
-        $data['author'] = auth()->user()->name ?? 'Tim Avenir Research';
         if ($data['status'] === 'published') {
             $data['published_at'] = now();
         }
+
+        $data['user_id'] = auth()->id();
+        $data['author'] = auth()->user()->name ?? 'Tim Avenir Research';
 
         unset($data['is_preview']);
 
         $article = Article::create($data);
 
         if ($request->boolean('is_preview')) {
-            return redirect()->route('admin.articles.edit', $article->id)->with([
+            return redirect()->back()->with([
                 'success' => 'Artikel disimpan sebagai draft',
                 'preview_slug' => $article->slug
             ]);
         }
 
-        return redirect()->route('admin.articles.index')->with('success', 'Artikel berhasil ditambahkan');
+        return redirect()->route('admin.articles.index')->with('success', 'Artikel berhasil dibuat');
     }
 
     public function edit(Article $article)
@@ -173,9 +177,43 @@ class ArticleController extends Controller
         $article->update([
             'status' => 'published',
             'published_at' => $article->published_at ?? now(),
+            'rejection_reason' => null
         ]);
 
         return redirect()->back()->with('success', 'Artikel "' . $article->title . '" berhasil disetujui dan dipublikasikan!');
+    }
+
+    public function reject(Request $request, Article $article)
+    {
+        $request->validate([
+            'rejection_reason' => 'required|string|max:2000',
+        ]);
+
+        $reason = $request->input('rejection_reason');
+
+        $article->update([
+            'status' => 'rejected',
+            'rejection_reason' => $reason,
+        ]);
+
+        // Send Email Notification to Mitra Author
+        $author = $article->author;
+        if ($author && $author->email) {
+            try {
+                Mail::to($author->email)->send(
+                    new MitraArticleRevisionNotification(
+                        articleTitle: $article->title,
+                        mitraName: $author->name,
+                        rejectionReason: $reason,
+                        editUrl: route('mitra.articles.edit', $article->id)
+                    )
+                );
+            } catch (\Exception $e) {
+                Log::error('Gagal mengirim email catatan revisi artikel ke mitra: ' . $e->getMessage());
+            }
+        }
+
+        return redirect()->back()->with('success', 'Catatan revisi berhasil dikirim ke mitra dan email pemberitahuan telah terkirim.');
     }
 
     public function destroy(Article $article)

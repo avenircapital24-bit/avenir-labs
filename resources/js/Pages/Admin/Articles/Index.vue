@@ -5,7 +5,8 @@ import AdminLayout from '@/Layouts/AdminLayout.vue';
 import DataTable from '@/Components/DataTable.vue';
 import { 
   Plus, Trash2, LibraryBig, Crown, Star, CheckCircle, 
-  Eye, X, Edit2, FileText, Search, Code, Image as ImageIcon, ShieldCheck 
+  Eye, X, Edit2, FileText, Search, Code, Image as ImageIcon, ShieldCheck,
+  XCircle, AlertTriangle
 } from '@lucide/vue';
 import Swal from 'sweetalert2';
 
@@ -62,6 +63,39 @@ const handleApprove = async (item) => {
       closeReviewModal();
     }
     router.post(route('admin.articles.approve', item.id));
+  }
+};
+
+const handleReject = async (item) => {
+  const { value: text } = await Swal.fire({
+    title: 'Kirim Catatan Revisi / Tolak Artikel',
+    input: 'textarea',
+    inputLabel: `Berikan catatan revisi detail untuk mitra "${item.title}"`,
+    inputPlaceholder: 'Tuliskan catatan revisi di sini (misal: Harap lengkapi sumber data grafik dan gunakan bahasa riset yang netral)...',
+    inputAttributes: {
+      'aria-label': 'Catatan revisi artikel'
+    },
+    showCancelButton: true,
+    confirmButtonColor: '#f43f5e',
+    cancelButtonColor: '#64748b',
+    confirmButtonText: 'Kirim Catatan Revisi & Email',
+    cancelButtonText: 'Batal',
+    background: '#121614',
+    color: '#cbd5e1',
+    inputValidator: (value) => {
+      if (!value || !value.trim()) {
+        return 'Catatan revisi wajib diisi agar mitra paham perbaikan yang harus dilakukan!';
+      }
+    }
+  });
+
+  if (text) {
+    if (reviewingArticle.value?.id === item.id) {
+      closeReviewModal();
+    }
+    router.post(route('admin.articles.reject', item.id), {
+      rejection_reason: text
+    });
   }
 };
 
@@ -189,8 +223,9 @@ const handleBulkDelete = async () => {
                 <span 
                   v-else-if="item.status === 'rejected'" 
                   class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20"
+                  :title="item.rejection_reason ? 'Catatan Revisi: ' + item.rejection_reason : 'Artikel Perlu Revisi'"
                 >
-                  Ditolak
+                  Perlu Revisi
                 </span>
                 <span 
                   v-else 
@@ -209,16 +244,26 @@ const handleBulkDelete = async () => {
                   Review Isian
                 </button>
 
-                <!-- Approve Button -->
-                <button 
-                  v-if="item.status === 'pending_approval'"
-                  @click="handleApprove(item)"
-                  class="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600/90 hover:bg-emerald-600 text-white rounded-lg text-xs font-semibold shadow-sm transition-all cursor-pointer"
-                  title="Approve & Publish Artikel Ini"
-                >
-                  <CheckCircle class="w-3.5 h-3.5" />
-                  Approve
-                </button>
+                <!-- Action Buttons: Approve & Reject (Minta Revisi) -->
+                <div v-if="item.status === 'pending_approval' || item.status === 'rejected'" class="flex items-center gap-1.5">
+                  <button 
+                    @click="handleApprove(item)"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-sm transition-all cursor-pointer"
+                    title="Approve & Publish Artikel Ini"
+                  >
+                    <CheckCircle class="w-3.5 h-3.5" />
+                    Approve
+                  </button>
+
+                  <button 
+                    @click="handleReject(item)"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 bg-rose-600/90 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold shadow-sm transition-all cursor-pointer"
+                    title="Tolak & Kirim Catatan Revisi via Email ke Mitra"
+                  >
+                    <XCircle class="w-3.5 h-3.5" />
+                    Tolak / Revisi
+                  </button>
+                </div>
               </div>
             </template>
 
@@ -286,6 +331,9 @@ const handleBulkDelete = async () => {
               <span v-else-if="reviewingArticle.status === 'published'" class="px-2.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">
                 Published
               </span>
+              <span v-else-if="reviewingArticle.status === 'rejected'" class="px-2.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[10px] font-bold">
+                Perlu Revisi
+              </span>
               <span v-else class="px-2.5 py-0.5 rounded bg-slate-800 text-slate-400 text-[10px] font-bold">
                 Draft
               </span>
@@ -302,6 +350,15 @@ const handleBulkDelete = async () => {
           <button @click="closeReviewModal" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors">
             <X class="w-6 h-6" />
           </button>
+        </div>
+
+        <!-- Rejection Reason Alert if available -->
+        <div v-if="reviewingArticle.rejection_reason" class="p-4 bg-rose-500/10 border-b border-rose-500/30 flex items-start gap-3 shrink-0">
+          <AlertTriangle class="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+          <div class="text-xs text-rose-200 leading-relaxed">
+            <strong class="font-bold text-rose-300 block mb-0.5">Catatan Revisi Terakhir (Terkirim ke Email Mitra):</strong>
+            {{ reviewingArticle.rejection_reason }}
+          </div>
         </div>
 
         <!-- Modal Tab Navigation -->
@@ -435,15 +492,25 @@ const handleBulkDelete = async () => {
               Edit Artikel Ini
             </button>
           </div>
-          <div class="flex items-center gap-3">
+          <div class="flex items-center gap-3 flex-wrap">
             <button 
               @click="closeReviewModal"
               class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl transition-all cursor-pointer"
             >
               Tutup
             </button>
+
+            <!-- Reject / Revision Button inside Modal -->
             <button 
-              v-if="reviewingArticle.status === 'pending_approval'"
+              @click="handleReject(reviewingArticle)"
+              class="px-4 py-2 bg-rose-600/90 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-lg shadow-rose-600/20 flex items-center gap-1.5 transition-all cursor-pointer"
+            >
+              <XCircle class="w-4 h-4" />
+              Tolak & Kirim Catatan Revisi
+            </button>
+
+            <!-- Approve Button inside Modal -->
+            <button 
               @click="handleApprove(reviewingArticle)"
               class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-lg shadow-emerald-600/20 flex items-center gap-1.5 transition-all cursor-pointer"
             >

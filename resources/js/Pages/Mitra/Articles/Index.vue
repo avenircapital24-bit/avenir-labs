@@ -145,9 +145,11 @@ const handleBulkDelete = async () => {
               </span>
               <span 
                 v-else-if="item.status === 'rejected'" 
-                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20"
+                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20 cursor-pointer"
+                :title="item.rejection_reason ? 'Catatan Revisi: ' + item.rejection_reason : 'Artikel Perlu Revisi'"
+                @click="handleEdit(item)"
               >
-                Ditolak
+                Perlu Revisi
               </span>
               <span 
                 v-else 
