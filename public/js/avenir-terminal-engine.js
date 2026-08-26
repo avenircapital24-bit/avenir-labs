@@ -1112,10 +1112,8 @@ function keepTabsInView(){
   const nav=document.querySelector('.tabnav');
   if(!nav) return;
   requestAnimationFrame(()=>{
-    const r=nav.getBoundingClientRect();
-    if(r.top<0){ window.scrollTo({top:window.scrollY+r.top-8}); return; }
     const max=Math.max(0, document.documentElement.scrollHeight-window.innerHeight);
-    if(window.scrollY>max) window.scrollTo({top:max});
+    if(window.scrollY>max) window.scrollTo({top:max, behavior:'smooth'});
   });
 }
 $$('.nv').forEach(n=>n.addEventListener('click',()=>go(n.dataset.v)));
