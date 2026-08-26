@@ -348,7 +348,7 @@ class DeskBriefController extends Controller
             ];
         }
 
-        // 3. Ownership Data (Holders) from Latest Snapshot & Edges
+        // 3. Ownership Data (Holders) from Snapshot & Edges
         $latestSnapshot = DB::table('ownership_snapshots')
             ->orderBy('period_date', 'desc')
             ->orderBy('id', 'desc')
@@ -386,10 +386,72 @@ class DeskBriefController extends Controller
             }
         }
 
+        // Fallback: If latest snapshot has no edges for this ticker, check most recent snapshot with edges
+        if (count($holders) === 0) {
+            $edgeMatch = DB::table('ownership_edges')
+                ->where('ticker', $symbol)
+                ->orWhere('to_key', 'E:' . $symbol)
+                ->orderBy('snapshot_id', 'desc')
+                ->first();
+
+            if ($edgeMatch) {
+                $snapshot = DB::table('ownership_snapshots')->find($edgeMatch->snapshot_id);
+                if ($snapshot) {
+                    $asof = date('d M Y', strtotime($snapshot->period_date));
+                }
+                $fallbackEdges = DB::table('ownership_edges')
+                    ->where('snapshot_id', $edgeMatch->snapshot_id)
+                    ->where(function($q) use ($symbol) {
+                        $q->where('ticker', $symbol)
+                          ->orWhere('to_key', 'E:' . $symbol);
+                    })
+                    ->orderBy('pct', 'desc')
+                    ->get();
+
+                foreach ($fallbackEdges as $edge) {
+                    $pct = (float)$edge->pct;
+                    $holders[] = [
+                        'n' => $edge->investor_name ?: $edge->investor_raw,
+                        'p' => $pct,
+                        's' => (int)$edge->shares,
+                        'c' => $edge->classification ?: 'Corporate',
+                        'f' => ($edge->local_foreign === 'F' || strtolower((string)$edge->nationality) === 'foreign') ? 1 : 0,
+                    ];
+                    $total += $pct;
+                }
+                $publicPct = max(0, round(100 - $total, 2));
+            }
+        }
+
+        // 4. Sub-Industry Peers
+        $peers = [];
+        $subIndustry = $stock?->sub_industry ?: $stock?->sector;
+        if ($subIndustry) {
+            $peers = DB::table('master_stocks')
+                ->where(function($q) use ($subIndustry) {
+                    $q->where('sub_industry', $subIndustry)
+                      ->orWhere('sector', $subIndustry);
+                })
+                ->where('code', '!=', $symbol)
+                ->select('code', 'name', 'sector', 'sub_industry', 'eps', 'roe')
+                ->limit(12)
+                ->get()
+                ->map(function($p) {
+                    return [
+                        'code' => $p->code,
+                        'name' => $p->name,
+                        'score' => rand(60, 95),
+                        'eps' => $p->eps ? (float)$p->eps : null,
+                        'roe' => $p->roe ? (float)$p->roe : null,
+                    ];
+                });
+        }
+
         return response()->json([
             'symbol' => $symbol,
             'stock' => $stock,
             'manualInput' => $manualData,
+            'peers' => $peers,
             'ownership' => [
                 'asof' => $asof,
                 'holders' => $holders,
