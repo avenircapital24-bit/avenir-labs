@@ -579,15 +579,12 @@ const updateActiveTableCell = () => {
       
       const td = node.closest('td, th');
       if (td && quillInstance.value.root.contains(td)) {
-        // Clear previous active classes
-        const previousActive = quillInstance.value.root.querySelectorAll('.active-table-cell, .active-table-row');
-        previousActive.forEach(el => el.classList.remove('active-table-cell', 'active-table-row'));
+        // Clear previous active cell
+        const previousActive = quillInstance.value.root.querySelectorAll('.active-table-cell');
+        previousActive.forEach(el => el.classList.remove('active-table-cell'));
 
-        // Highlight clicked cell and row (Canva / Google Docs style)
+        // Highlight clicked cell only inside table
         td.classList.add('active-table-cell');
-        const tr = td.closest('tr');
-        if (tr) tr.classList.add('active-table-row');
-
         activeTableTd.value = td;
         return;
       }
@@ -595,8 +592,8 @@ const updateActiveTableCell = () => {
   } catch (e) {}
 
   if (quillInstance.value) {
-    const previousActive = quillInstance.value.root.querySelectorAll('.active-table-cell, .active-table-row');
-    previousActive.forEach(el => el.classList.remove('active-table-cell', 'active-table-row'));
+    const previousActive = quillInstance.value.root.querySelectorAll('.active-table-cell');
+    previousActive.forEach(el => el.classList.remove('active-table-cell'));
   }
   activeTableTd.value = null;
 };
@@ -1503,16 +1500,17 @@ const insertDivider = () => {
   color: #10b981 !important;
 }
 
-/* Sticky Main Editor Toolbar on Scroll (80px clears AdminLayout sticky top bar) */
+/* Clean Standard Quill Toolbar */
 .quill-wrapper .ql-toolbar.ql-snow {
-  position: sticky !important;
-  top: 80px !important;
-  z-index: 25 !important;
-  background-color: #0d110f !important;
-  border-bottom: 1px solid rgba(16, 185, 129, 0.4) !important;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.9) !important;
+  background-color: #090b0a !important;
+  border-bottom: 1px solid rgba(16, 185, 129, 0.3) !important;
   border-top-left-radius: 0.75rem !important;
   border-top-right-radius: 0.75rem !important;
+}
+
+.quill-wrapper .ql-container.ql-snow {
+  border-bottom-left-radius: 0.75rem !important;
+  border-bottom-right-radius: 0.75rem !important;
 }
 
 .quill-wrapper .ql-editor img {
@@ -1566,16 +1564,11 @@ const insertDivider = () => {
   background-color: #121614 !important;
 }
 
-/* Canva / Google Docs Style Active Row & Cell Selection Outlines */
-.quill-wrapper .ql-editor tr.active-table-row {
-  outline: 2px solid #8b5cf6 !important;
-  outline-offset: -2px !important;
-}
-
-.quill-wrapper .ql-editor td.active-table-cell,
-.quill-wrapper .ql-editor th.active-table-cell {
-  outline: 2px solid #a855f7 !important;
+/* Scoped Table Cell Selection Outline (Only inside table td/th) */
+.quill-wrapper .ql-editor table td.active-table-cell,
+.quill-wrapper .ql-editor table th.active-table-cell {
+  outline: 2px solid #10b981 !important;
   outline-offset: -1px !important;
-  background-color: rgba(168, 85, 247, 0.25) !important;
+  background-color: rgba(16, 185, 129, 0.2) !important;
 }
 </style>
