@@ -89,20 +89,18 @@ const quillInstance = ref(null);
 const editorImageInputRef = ref(null);
 const isUploadingEditorImage = ref(false);
 
-// Rich WordPress Classic Style Quill Toolbar Modules
-const quillModules = {
-  toolbar: [
-    [{ header: [1, 2, 3, 4, 5, 6, false] }],
-    ['bold', 'italic', 'underline', 'strike'],
-    [{ color: [] }, { background: [] }],
-    [{ align: [] }],
-    [{ list: 'ordered' }, { list: 'bullet' }],
-    [{ indent: '-1' }, { indent: '+1' }],
-    ['blockquote', 'code-block'],
-    ['link', 'image'],
-    ['clean']
-  ]
-};
+// CKEditor / WordPress Classic Style Rich Toolbar Array
+const toolbarOptions = [
+  [{ header: [1, 2, 3, 4, 5, 6, false] }],
+  ['bold', 'italic', 'underline', 'strike'],
+  [{ color: [] }, { background: [] }],
+  [{ align: [] }],
+  [{ list: 'ordered' }, { list: 'bullet' }],
+  [{ indent: '-1' }, { indent: '+1' }],
+  ['blockquote', 'code-block'],
+  ['link', 'image'],
+  ['clean']
+];
 
 const onEditorReady = (quill) => {
   quillInstance.value = quill;
@@ -420,14 +418,14 @@ const insertDivider = () => {
             ></textarea>
           </div>
 
-          <!-- Professional WYSIWYG Editor Section -->
+          <!-- Professional CKEditor / WordPress Style Rich Editor Section -->
           <div class="space-y-3 mt-6">
             <div class="flex items-center justify-between gap-3 bg-[#090b0a] p-3 rounded-xl border border-emerald-950/40">
               <div class="flex items-center gap-2">
                 <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-400 px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-800/40">
                   ISI ARTIKEL RESEARCH
                 </span>
-                <span class="text-xs text-slate-400 font-medium">Editor Visual Penulis Riset Saham</span>
+                <span class="text-xs text-slate-400 font-medium">Editor Visual CKEditor / WordPress Classic Style</span>
               </div>
             </div>
 
@@ -509,13 +507,13 @@ const insertDivider = () => {
               </button>
             </div>
 
-            <!-- WYSIWYG Visual Editor (Original Dark Theme UI/UX) -->
+            <!-- CKEditor Style Visible Toolbar & Editor Box -->
             <div class="bg-[#090b0a] border border-emerald-950/40 rounded-xl overflow-hidden quill-wrapper shadow-inner">
               <QuillEditor 
                 theme="snow" 
+                :toolbar="toolbarOptions"
                 v-model:content="localContent" 
                 contentType="html"
-                :modules="quillModules"
                 @ready="onEditorReady"
                 style="min-height: 480px; color: white;" 
               />
@@ -549,16 +547,24 @@ const insertDivider = () => {
 </template>
 
 <style>
-/* Adjusting quill editor dark theme & WordPress style rich toolbar */
-.quill-wrapper .ql-toolbar {
+/* High Contrast CKEditor Style Dark Theme Toolbar */
+.quill-wrapper .ql-toolbar.ql-snow {
   background: #121614 !important;
-  border: none !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
-  padding: 10px !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+  border-top-left-radius: 0.75rem !important;
+  border-top-right-radius: 0.75rem !important;
+  padding: 10px 14px !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 4px !important;
 }
 
-.quill-wrapper .ql-container {
-  border: none !important;
+.quill-wrapper .ql-container.ql-snow {
+  background: #090b0a !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+  border-top: none !important;
+  border-bottom-left-radius: 0.75rem !important;
+  border-bottom-right-radius: 0.75rem !important;
   font-family: inherit !important;
   font-size: 15px !important;
   line-height: 1.7 !important;
@@ -566,7 +572,7 @@ const insertDivider = () => {
 
 .quill-wrapper .ql-editor {
   min-height: 480px;
-  color: #f1f5f9 !important;
+  color: #f8fafc !important;
   padding: 20px !important;
 }
 
@@ -584,33 +590,60 @@ const insertDivider = () => {
   margin-bottom: 0.75rem !important;
 }
 
+/* Toolbar Icons & Picker Styling (CKEditor Look) */
 .quill-wrapper .ql-stroke {
-  stroke: #94a3b8 !important;
+  stroke: #cbd5e1 !important;
+  stroke-width: 2px !important;
 }
 
 .quill-wrapper .ql-fill {
-  fill: #94a3b8 !important;
+  fill: #cbd5e1 !important;
 }
 
 .quill-wrapper .ql-picker {
-  color: #94a3b8 !important;
+  color: #cbd5e1 !important;
+  font-weight: 600 !important;
+}
+
+.quill-wrapper .ql-picker-label {
+  color: #cbd5e1 !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  border-radius: 6px !important;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
 }
 
 .quill-wrapper .ql-picker-options {
   background-color: #121614 !important;
-  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+  border: 1px solid rgba(16, 185, 129, 0.4) !important;
   border-radius: 8px !important;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.7) !important;
+  padding: 6px !important;
 }
 
+.quill-wrapper button:hover .ql-stroke,
+.quill-wrapper .ql-picker-label:hover .ql-stroke,
 .quill-wrapper .ql-active .ql-stroke {
   stroke: #10b981 !important;
 }
 
+.quill-wrapper button:hover .ql-fill,
+.quill-wrapper .ql-picker-label:hover .ql-fill,
 .quill-wrapper .ql-active .ql-fill {
   fill: #10b981 !important;
 }
 
 .quill-wrapper .ql-active {
   color: #10b981 !important;
+}
+
+.quill-wrapper button {
+  padding: 4px 6px !important;
+  border-radius: 6px !important;
+  transition: all 0.15s ease !important;
+}
+
+.quill-wrapper button:hover {
+  background: rgba(16, 185, 129, 0.15) !important;
 }
 </style>
