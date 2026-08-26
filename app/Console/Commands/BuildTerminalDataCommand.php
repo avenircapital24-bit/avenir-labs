@@ -421,9 +421,21 @@ class BuildTerminalDataCommand extends Command
                 return 16000.0;
             };
 
-            $toB = function ($val, $curr = 'IDR', $year = null) use ($getUsdRate) {
+            $toB = function ($val, $curr = 'IDR', $year = null, $unit = null) use ($getUsdRate) {
                 if ($val === null) return null;
                 $f = (float)$val;
+                $unitLower = strtolower(trim((string)$unit));
+
+                if (str_contains($unitLower, 'billion') || str_contains($unitLower, 'miliar') || $unitLower === 'b') {
+                    return round($f, 2);
+                }
+                if (str_contains($unitLower, 'million') || str_contains($unitLower, 'juta') || $unitLower === 'm') {
+                    return round($f / 1e3, 2);
+                }
+                if (str_contains($unitLower, 'thousand') || str_contains($unitLower, 'ribu') || $unitLower === 'k') {
+                    return round($f / 1e6, 2);
+                }
+
                 $isUsd = str_contains(strtolower((string)$curr), 'usd') || str_contains(strtolower((string)$curr), 'dollar');
                 if ($isUsd) {
                     $rate = $getUsdRate($year);
@@ -438,13 +450,13 @@ class BuildTerminalDataCommand extends Command
                 }
 
                 // Sanitasi & Normalisasi Nominal IDR ke Satuan Miliar IDR:
-                // 1. Full IDR (abs >= 1e8): misal 7.182.390.000.000 -> bagi 1e9 = 7182.39 Miliar
-                // 2. Ribuan IDR (abs >= 1000): misal 6.581.321 (Ribuan) -> bagi 1e3 = 6581.32 Miliar
-                // 3. Miliar IDR (abs < 1000): misal 483.45 (Miliar) -> 483.45 Miliar
+                // 1. Full IDR (abs >= 1e8): misal 7.182.390.000.000 (Rupiah Penuh) -> bagi 1e9 = 7182.39 Miliar
+                // 2. Ribuan IDR (abs >= 1e5 dan abs < 1e8): misal 6.581.321 (Ribuan) -> bagi 1e3 = 6581.32 Miliar
+                // 3. Miliar IDR (abs < 1e5): misal 14689.80 (Miliar IDR dari Sectors API) atau 483.45 -> tetap 14689.80 Miliar
                 $abs = abs($f);
                 if ($abs >= 1e8) {
                     return round($f / 1e9, 2);
-                } elseif ($abs >= 1000) {
+                } elseif ($abs >= 1e5) {
                     return round($f / 1e3, 2);
                 }
                 return round($f, 2);
@@ -492,9 +504,10 @@ class BuildTerminalDataCommand extends Command
             foreach ($allFinancials as $fItem) {
                 $cRec = clone $fItem;
                 $cCurr = $fItem->currency ?? 'IDR';
+                $cUnit = $fItem->unit ?? 'full';
                 foreach ($allFinFields as $fld) {
                     if (isset($fItem->$fld) && $fItem->$fld !== null) {
-                        $cRec->$fld = $toB($fItem->$fld, $cCurr, $fItem->year);
+                        $cRec->$fld = $toB($fItem->$fld, $cCurr, $fItem->year, $cUnit);
                     }
                 }
                 $allFinConverted[] = $cRec;
@@ -520,9 +533,10 @@ class BuildTerminalDataCommand extends Command
             foreach ($annForCode as $aItem) {
                 $aRec = clone $aItem;
                 $aCurr = $aItem->currency ?? 'IDR';
+                $aUnit = $aItem->unit ?? 'full';
                 foreach ($allFinFields as $fld) {
                     if (isset($aItem->$fld) && $aItem->$fld !== null) {
-                        $aRec->$fld = $toB($aItem->$fld, $aCurr, $aItem->year);
+                        $aRec->$fld = $toB($aItem->$fld, $aCurr, $aItem->year, $aUnit);
                     }
                 }
                 $annByYear[$aItem->year] = $aRec;

@@ -523,7 +523,7 @@ class SectorsApiService
                     [
                         'quarter'              => null,
                         'currency'             => 'IDR',
-                        'unit'                 => 'full',
+                        'unit'                 => 'billion',
                         'revenue'              => $row['revenue'] ?? null,
                         'gross_profit'         => $row['gross_profit'] ?? null,
                         'operating_profit'     => $row['operating_pnl'] ?? $row['ebit'] ?? null,
@@ -605,7 +605,7 @@ class SectorsApiService
                     [
                         'quarter'              => $qCode,
                         'currency'             => 'IDR',
-                        'unit'                 => 'full',
+                        'unit'                 => 'billion',
                         'revenue'              => $qRow['revenue'] ?? null,
                         'gross_profit'         => $qRow['gross_profit'] ?? null,
                         'operating_profit'     => $qRow['operating_pnl'] ?? $qRow['ebit'] ?? null,
