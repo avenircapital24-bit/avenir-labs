@@ -8,6 +8,30 @@ function scrollCard(targetId, direction) {
     wrapper.scrollBy({ left: distance, behavior: 'smooth' });
   }
 }
+
+function openCardInfo(title, content) {
+  if (window.Swal) {
+    window.Swal.fire({
+      title: title || 'Penjelasan Analisis',
+      html: `<div style="text-align:left; font-size:13px; line-height:1.7; color:#cbd5e1;">${content}</div>`,
+      background: '#0d111a',
+      color: '#f8fafc',
+      confirmButtonColor: '#10b981',
+      confirmButtonText: 'Tutup',
+      customClass: {
+        popup: 'border border-slate-700 shadow-2xl rounded-xl'
+      }
+    });
+  } else {
+    alert(content);
+  }
+}
+
+function showFullSummaryModal() {
+  const el = document.getElementById('faSummary');
+  const content = el ? el.innerHTML : 'Data analisis fundamental sedang dimuat...';
+  openCardInfo('Ringkasan Analisis Fundamental', content);
+}
 </script>
 
 <template>
@@ -18,14 +42,17 @@ function scrollCard(targetId, direction) {
     <div class="card">
       <div class="chd">
         <div class="chd-left">
-          <div class="t">Income Statement</div>
+          <div class="t">
+            Income Statement
+            <button class="info-btn" @click="openCardInfo('Income Statement', 'Laporan Laba Rugi kuartalan berbasis Miliar IDR langsung dari rilis publikasi resmi IDX.')" title="Klik untuk penjelasan">ⓘ</button>
+          </div>
           <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
         </div>
       </div>
       <span class="ch-grp ft-tabs" id="isTabs"><button data-m="rev_q" class="on">Pendapatan</button><button data-m="ebt_q">Laba sebelum pajak</button><button data-m="ni_q">Laba bersih</button><button data-m="po_q">Laba pemilik induk</button></span>
       <span class="ch-grp ft-tabs" id="isBasis"><button data-b="ttm" class="on">TTM</button><button data-b="q">Per kuartal</button></span>
       <div class="ft-head" id="isHead"></div>
-      <div class="rsk-cw h280"><canvas id="isChart"></canvas></div>
+      <div class="rsk-cw h300"><canvas id="isChart"></canvas></div>
       <div class="srcline" id="isNote"></div>
     </div>
 
@@ -33,13 +60,16 @@ function scrollCard(targetId, direction) {
     <div class="card">
       <div class="chd">
         <div class="chd-left">
-          <div class="t">Balance Sheet</div>
+          <div class="t">
+            Balance Sheet
+            <button class="info-btn" @click="openCardInfo('Balance Sheet', 'Grafik perkembangan Aset, Liabilitas, Ekuitas, dan Rasio Utang terhadap Ekuitas (D/E) per kuartal.')" title="Klik untuk penjelasan">ⓘ</button>
+          </div>
           <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
         </div>
       </div>
       <span class="ch-grp ft-tabs" id="bsTabs"><button data-m="comp" class="on">Aset vs Liabilitas</button><button data-m="eq">Ekuitas</button><button data-m="der">Rasio D/E</button></span>
       <div class="ft-head" id="bsHead"></div>
-      <div class="rsk-cw h280"><canvas id="bsChart"></canvas></div>
+      <div class="rsk-cw h300"><canvas id="bsChart"></canvas></div>
       <div class="srcline" id="bsNote"></div>
     </div>
 
@@ -47,14 +77,17 @@ function scrollCard(targetId, direction) {
     <div class="card">
       <div class="chd">
         <div class="chd-left">
-          <div class="t">Cash Flow</div>
+          <div class="t">
+            Cash Flow
+            <button class="info-btn" @click="openCardInfo('Cash Flow', 'Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF).')" title="Klik untuk penjelasan">ⓘ</button>
+          </div>
           <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
         </div>
       </div>
       <span class="ch-grp ft-tabs" id="cfTabs"><button data-m="all" class="on">Operasi / Investasi / Pendanaan</button><button data-m="cfo">Arus kas operasi</button><button data-m="fcf">Free Cash Flow (FCF)</button></span>
       <span class="ch-grp ft-tabs" id="cfBasis"><button data-b="ttm" class="on">TTM</button><button data-b="q">Per kuartal</button></span>
       <div class="ft-head" id="cfHead"></div>
-      <div class="rsk-cw h280"><canvas id="cfChart"></canvas></div>
+      <div class="rsk-cw h300"><canvas id="cfChart"></canvas></div>
       <div class="srcline" id="cfNote"></div>
     </div>
 
@@ -62,13 +95,16 @@ function scrollCard(targetId, direction) {
     <div class="card">
       <div class="chd">
         <div class="chd-left">
-          <div class="t">Pasar, Sektor &amp; Sub-Sektor</div>
+          <div class="t">
+            Pasar, Sektor &amp; Sub-Sektor
+            <button class="info-btn" @click="openCardInfo('Pasar, Sektor & Sub-Sektor', 'Perbandingan rasio agregat emiten terhadap rata-rata industri dan pasar secara keseluruhan.')" title="Klik untuk penjelasan">ⓘ</button>
+          </div>
           <div class="h">rasio agregat IDX &middot; kuartalan</div>
         </div>
       </div>
       <span class="ch-grp ft-tabs" id="ixTabs"><button data-m="pe" class="on">P/E</button><button data-m="pbv">P/BV</button><button data-m="der">D/E</button><button data-m="eps">EPS</button><button data-m="bv">Book Value</button></span>
       <div class="ft-head" id="ixHead"></div>
-      <div class="rsk-cw h280"><canvas id="ixChart"></canvas></div>
+      <div class="rsk-cw h300"><canvas id="ixChart"></canvas></div>
       <div class="srcline" id="ixNote"></div>
     </div>
 
@@ -76,13 +112,16 @@ function scrollCard(targetId, direction) {
     <div class="card">
       <div class="chd">
         <div class="chd-left">
-          <div class="t">Financial Indicators</div>
+          <div class="t">
+            Financial Indicators
+            <button class="info-btn" @click="openCardInfo('Financial Indicators', 'Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM.')" title="Klik untuk penjelasan">ⓘ</button>
+          </div>
           <div class="h">basis TTM &middot; sumber IDX</div>
         </div>
       </div>
       <span class="ch-grp ft-tabs" id="ftTabs"><button data-m="eps" class="on">EPS</button><button data-m="roe">ROE</button><button data-m="roa">ROA</button><button data-m="npm_ttm">Net Margin</button><button data-m="pe">P/E</button><button data-m="pbv">P/BV</button></span>
       <div class="ft-head" id="ftHead"></div>
-      <div class="rsk-cw h280"><canvas id="ftChart"></canvas></div>
+      <div class="rsk-cw h300"><canvas id="ftChart"></canvas></div>
       <div class="srcline" id="ftNote"></div>
     </div>
 
@@ -92,7 +131,10 @@ function scrollCard(targetId, direction) {
       <div class="card">
         <div class="chd">
           <div class="chd-left">
-            <div class="t">Nilai Intrinsik</div>
+            <div class="t">
+              Nilai Intrinsik
+              <button class="info-btn" @click="openCardInfo('Nilai Intrinsik', 'Perkiraan nilai wajar emiten menggunakan metode Discounted Cash Flow (DCF), Relative Valuation, dan Dividend Discount Model (DDM).')" title="Klik untuk penjelasan">ⓘ</button>
+            </div>
             <div class="h">perkiraan nilai wajar &middot; ubah asumsinya sendiri</div>
           </div>
         </div>
@@ -104,7 +146,10 @@ function scrollCard(targetId, direction) {
       <div class="card">
         <div class="chd">
           <div class="chd-left">
-            <div class="t">Valuasi</div>
+            <div class="t">
+              Valuasi
+              <button class="info-btn" @click="openCardInfo('Valuasi', 'Posisi rasio harga saham (P/E, P/BV, P/S) dibandingkan dengan pita historis sendiri dan rata-rata industri.')" title="Klik untuk penjelasan">ⓘ</button>
+            </div>
             <div class="h">posisi terhadap riwayatnya sendiri &amp; industri</div>
           </div>
         </div>
@@ -117,7 +162,10 @@ function scrollCard(targetId, direction) {
       <div class="card">
         <div class="chd">
           <div class="chd-left">
-            <div class="t">Distribusi Industri</div>
+            <div class="t">
+              Distribusi Industri
+              <button class="info-btn" @click="openCardInfo('Distribusi Industri', 'Sebaran rasio emiten di antara seluruh kompetitor dalam sub-industri yang sama.')" title="Klik untuk penjelasan">ⓘ</button>
+            </div>
             <div class="h">posisi di sub-industri</div>
           </div>
         </div>
@@ -130,12 +178,15 @@ function scrollCard(targetId, direction) {
       <div class="card">
         <div class="chd">
           <div class="chd-left">
-            <div class="t">Laba vs Harga</div>
+            <div class="t">
+              Laba vs Harga
+              <button class="info-btn" @click="openCardInfo('Laba vs Harga', 'Menganalisis apakah tren kenaikan harga saham ditopang oleh pertumbuhan laba riil perusahaan.')" title="Klik untuk penjelasan">ⓘ</button>
+            </div>
             <div class="h">apakah kenaikan harga ditopang laba</div>
           </div>
         </div>
         <div class="vl-kpis" id="vlGrowth"></div>
-        <div class="rsk-cw h260"><canvas id="vlGrowthChart"></canvas></div>
+        <div class="rsk-cw h280"><canvas id="vlGrowthChart"></canvas></div>
       </div>
     </div>
 
@@ -211,11 +262,15 @@ function scrollCard(targetId, direction) {
         <div class="chd">
           <div class="chd-left">
             <div class="t">Ringkasan Fundamental</div>
-            <div class="h">pembacaan angka</div>
+            <div class="h">pembacaan angka kuartalan</div>
           </div>
+          <button @click="showFullSummaryModal" class="px-3 py-1 text-xs font-semibold rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500 hover:text-black transition">
+            📄 Pop-up Rincian Analisis
+          </button>
         </div>
-        <div id="faSummary"></div>
+        <div id="faSummary" class="text-xs text-slate-300 leading-relaxed max-h-36 overflow-y-auto"></div>
       </div>
     </div>
   </div>
 </template>
+

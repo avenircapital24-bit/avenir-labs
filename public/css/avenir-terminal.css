@@ -1,11 +1,11 @@
 
 :root{
-  --bg:#0b0e14; --panel:#111520; --panel-alt:#161a29;
-  --border:#1e2434; --border-soft:#171c2b;
-  --text:#e2e8f0; --text-dim:#94a3b8; --text-dimmer:#64748b;
+  --bg:#07090e; --panel:#0d111a; --panel-alt:#111624;
+  --border:#1e293b; --border-soft:rgba(255,255,255,0.06);
+  --text:#f1f5f9; --text-dim:#94a3b8; --text-dimmer:#64748b;
   --green:#10b981; --green-soft:rgba(16,185,129,.14);
   --red:#ef4444; --red-soft:rgba(239,68,68,.14);
-  --amber:#f59e0b; --amber-soft:rgba(245,158,11,.14);
+  --amber:#10b981; --amber-soft:rgba(16,185,129,.14);
   --blue:#3b82f6; --blue-soft:rgba(59,130,246,.14);
   --mono:'IBM Plex Mono',ui-monospace,monospace;
   --sans:'IBM Plex Sans',system-ui,sans-serif;
@@ -13,7 +13,7 @@
   --bg2:var(--panel-alt); --card:var(--panel); --line:var(--border); --line2:var(--border);
   --ink:var(--text); --ink2:var(--text-dim); --muted:var(--text-dim); --faint:var(--text-dimmer);
   --grn:var(--green); --grn2:var(--green); --gs:var(--green-soft);
-  --rs:var(--red-soft); --amb:var(--amber); --as:var(--amber-soft);
+  --rs:var(--red-soft); --amb:var(--green); --as:var(--green-soft);
   --blu:var(--blue); --bs:var(--blue-soft); --cyn:var(--blue); --pur:#a78bfa;
 }
 .av-app *{box-sizing:border-box}
@@ -487,8 +487,30 @@ footer b,.foot b{color:var(--text-dim)}
 #flowAnalysis b{color:var(--text)}
 
 /* ===== PRODUCTION COPY COMPONENTS ===== */
-.srcline{font-family:var(--mono);font-size:10.5px;color:var(--text-dimmer);letter-spacing:.02em;
-  padding:9px 0 0;border-top:1px solid var(--border-soft);margin-top:12px}
+.info-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #10b981;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  margin-left: 8px;
+  transition: all 0.2s ease;
+  vertical-align: middle;
+}
+.info-btn:hover {
+  background: #10b981;
+  color: #07090e;
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.4);
+}
+.srcline{font-family:var(--mono);font-size:10px;color:var(--text-dimmer);letter-spacing:.02em;
+  padding:6px 0 0;border-top:1px solid var(--border-soft);margin-top:8px;display:none !important}
 .nodata{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
   padding:52px 24px;background:var(--panel);border:1px solid var(--border);border-radius:8px;
   font-family:var(--mono);font-size:13px;color:var(--text-dim);text-align:center}
@@ -794,16 +816,17 @@ body.fx-lock{overflow:hidden}
 
 /* ===== SELECT2 DARK THEME UNTUK TERMINAL ===== */
 .select2-container--default .select2-selection--single {
-  background-color: var(--panel, #14171d) !important;
-  border: 1px solid var(--amber, #d97706) !important;
+  background-color: var(--panel, #0d111a) !important;
+  border: 1px solid var(--green, #10b981) !important;
   border-radius: 6px !important;
   height: 36px !important;
   display: flex !important;
   align-items: center !important;
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.15) !important;
 }
 
 .select2-container--default .select2-selection--single .select2-selection__rendered {
-  color: var(--text, #e8eaed) !important;
+  color: var(--text, #f1f5f9) !important;
   font-family: var(--mono, monospace) !important;
   font-size: 12px !important;
   font-weight: 500 !important;
@@ -818,30 +841,30 @@ body.fx-lock{overflow:hidden}
 }
 
 .select2-container--default .select2-selection--single .select2-selection__arrow b {
-  border-color: var(--amber, #d97706) transparent transparent transparent !important;
+  border-color: var(--green, #10b981) transparent transparent transparent !important;
 }
 
 .select2-container--default.select2-container--open .select2-selection--single .select2-selection__arrow b {
-  border-color: transparent transparent var(--amber, #d97706) transparent !important;
+  border-color: transparent transparent var(--green, #10b981) transparent !important;
 }
 
 .terminal-select2-dropdown {
-  background-color: #14171d !important;
-  border: 1px solid var(--amber, #d97706) !important;
+  background-color: #0d111a !important;
+  border: 1px solid var(--green, #10b981) !important;
   border-radius: 6px !important;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7) !important;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.8) !important;
   z-index: 99999 !important;
 }
 
 .terminal-select2-dropdown .select2-search--dropdown {
   padding: 8px !important;
-  background-color: #0e1015 !important;
+  background-color: #07090e !important;
 }
 
 .terminal-select2-dropdown .select2-search__field {
-  background-color: #1a1d24 !important;
+  background-color: #111624 !important;
   color: #ffffff !important;
-  border: 1px solid #d97706 !important;
+  border: 1px solid #10b981 !important;
   border-radius: 4px !important;
   padding: 6px 10px !important;
   font-family: var(--mono, monospace) !important;
@@ -856,8 +879,8 @@ body.fx-lock{overflow:hidden}
 
 .terminal-select2-dropdown .select2-results__option,
 .select2-container--default .select2-results__option {
-  color: #c9d1d9 !important;
-  background-color: #14171d !important;
+  color: #cbd5e1 !important;
+  background-color: #0d111a !important;
   font-family: var(--mono, monospace) !important;
   font-size: 12px !important;
   padding: 8px 12px !important;
@@ -868,21 +891,21 @@ body.fx-lock{overflow:hidden}
 .terminal-select2-dropdown .select2-results__option[aria-selected="true"],
 .select2-container--default .select2-results__option[aria-selected="true"],
 .select2-container--default .select2-results__option--selected {
-  background-color: rgba(217, 119, 6, 0.25) !important;
-  color: #fbbf24 !important;
+  background-color: rgba(16, 185, 129, 0.2) !important;
+  color: #10b981 !important;
   font-weight: 700 !important;
 }
 
 .terminal-select2-dropdown .select2-results__option--highlighted[aria-selected],
 .select2-container--default .select2-results__option--highlighted[aria-selected] {
-  background-color: #d97706 !important;
+  background-color: #059669 !important;
   color: #ffffff !important;
   font-weight: 600 !important;
 }
 
 .terminal-select2-dropdown .select2-results__option--highlighted[aria-selected="true"],
 .select2-container--default .select2-results__option--highlighted[aria-selected="true"] {
-  background-color: #b45309 !important;
+  background-color: #047857 !important;
   color: #ffffff !important;
   font-weight: 700 !important;
 }
