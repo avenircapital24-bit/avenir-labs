@@ -1500,12 +1500,16 @@ const insertDivider = () => {
   color: #10b981 !important;
 }
 
-/* Clean Standard Quill Toolbar */
+/* Sticky Floating Quill Editor Toolbar on Scroll */
 .quill-wrapper .ql-toolbar.ql-snow {
-  background-color: #090b0a !important;
-  border-bottom: 1px solid rgba(16, 185, 129, 0.3) !important;
+  position: sticky !important;
+  top: 80px !important;
+  z-index: 30 !important;
+  background-color: #0d110f !important;
+  border-bottom: 1px solid rgba(16, 185, 129, 0.4) !important;
   border-top-left-radius: 0.75rem !important;
   border-top-right-radius: 0.75rem !important;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.95) !important;
 }
 
 .quill-wrapper .ql-container.ql-snow {
