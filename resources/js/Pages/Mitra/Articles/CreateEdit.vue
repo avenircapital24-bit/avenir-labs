@@ -1,8 +1,11 @@
 <script setup>
-import { ref, watch } from 'vue';
+import { ref, watch, computed } from 'vue';
 import { Head, useForm, Link } from '@inertiajs/vue3';
 import MitraLayout from '@/Layouts/MitraLayout.vue';
-import { Save, ChevronLeft, Image as ImageIcon, Info } from '@lucide/vue';
+import { 
+  Save, ChevronLeft, Image as ImageIcon, Info, Table as TableIcon, 
+  BarChart3, Plus, X, Check, HelpCircle 
+} from '@lucide/vue';
 import { QuillEditor } from '@vueup/vue-quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
 import SeoFormAccordion from '@/Components/Admin/SeoFormAccordion.vue';
@@ -143,6 +146,46 @@ const toolbarOptions = [
   ['clean']
 ];
 
+const addTooltipsToQuillToolbar = (quill) => {
+  const toolbarContainer = quill.container.previousSibling;
+  if (!toolbarContainer) return;
+
+  const tooltipMap = [
+    { selector: '.ql-undo', title: 'Urungkan Perubahan (Undo - Ctrl+Z)' },
+    { selector: '.ql-redo', title: 'Ulangi Perubahan (Redo - Ctrl+Y)' },
+    { selector: '.ql-header .ql-picker-label', title: 'Pilih Format Judul & Paragraf (Heading 1-6)' },
+    { selector: '.ql-bold', title: 'Teks Tebal / Bold (Ctrl+B)' },
+    { selector: '.ql-italic', title: 'Teks Miring / Italic (Ctrl+I)' },
+    { selector: '.ql-underline', title: 'Garis Bawah / Underline (Ctrl+U)' },
+    { selector: '.ql-strike', title: 'Coret Teks / Strikethrough' },
+    { selector: '.ql-color .ql-picker-label', title: 'Ubah Warna Teks (Font Color)' },
+    { selector: '.ql-background .ql-picker-label', title: 'Ubah Warna Latar / Stabilo (Highlight Color)' },
+    { selector: '.ql-align .ql-picker-label', title: 'Perataan Teks (Kiri, Tengah, Kanan, Justify)' },
+    { selector: '.ql-list[value="ordered"]', title: 'Daftar Berurutan Angka (1, 2, 3)' },
+    { selector: '.ql-list[value="bullet"]', title: 'Daftar Poin / Bullet List' },
+    { selector: '.ql-indent[value="-1"]', title: 'Kurangi Indentasi Paragraf' },
+    { selector: '.ql-indent[value="+1"]', title: 'Tambah Indentasi Paragraf' },
+    { selector: '.ql-blockquote', title: 'Format Kutipan Teks (Blockquote)' },
+    { selector: '.ql-code-block', title: 'Format Blok Kode Program / HTML' },
+    { selector: '.ql-link', title: 'Sisipkan / Edit Link URL' },
+    { selector: '.ql-image', title: 'Unggah / Sisipkan Gambar & Grafik' },
+    { selector: '.ql-clean', title: 'Hapus Semua Format Teks (Clear Formatting)' }
+  ];
+
+  tooltipMap.forEach(({ selector, title }) => {
+    const els = toolbarContainer.querySelectorAll(selector);
+    els.forEach(el => {
+      el.setAttribute('title', title);
+      el.setAttribute('aria-label', title);
+      const label = el.querySelector('.ql-picker-label');
+      if (label) {
+        label.setAttribute('title', title);
+        label.setAttribute('aria-label', title);
+      }
+    });
+  });
+};
+
 const onEditorReady = (quill) => {
   quillInstance.value = quill;
 
@@ -150,13 +193,11 @@ const onEditorReady = (quill) => {
   const undoBtn = quill.container.previousSibling?.querySelector('.ql-undo');
   if (undoBtn) {
     undoBtn.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>`;
-    undoBtn.title = "Undo (Urungkan)";
   }
 
   const redoBtn = quill.container.previousSibling?.querySelector('.ql-redo');
   if (redoBtn) {
     redoBtn.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>`;
-    redoBtn.title = "Redo (Ulangi)";
   }
 
   const toolbar = quill.getModule('toolbar');
@@ -166,7 +207,10 @@ const onEditorReady = (quill) => {
     toolbar.addHandler('image', () => editorImageInputRef.value?.click());
   }
 
-  // Catch Clipboard Pasted Images (Screenshots / Copy-pasted image files)
+  // Add rich tooltips to toolbar buttons
+  addTooltipsToQuillToolbar(quill);
+
+  // Catch Clipboard Pasted Images
   quill.root.addEventListener('paste', handleEditorPaste);
 };
 
@@ -189,7 +233,6 @@ const handleEditorPaste = async (e) => {
     }
   }
 
-  // Check pasted HTML for base64 images after paste event
   setTimeout(async () => {
     if (localContent.value && localContent.value.includes('data:image/')) {
       localContent.value = await processBase64ImagesInContent(localContent.value);
@@ -241,14 +284,116 @@ const handleEditorImageChange = async (e) => {
 
 const insertImageToQuill = (url) => {
   const imageSnippet = `<p class="my-4 text-center"><img src="${url}" alt="Gambar Riset Saham" class="max-w-full rounded-xl border border-emerald-950/40 shadow-lg inline-block" /></p>`;
-  
+  insertHtmlSnippet(imageSnippet);
+};
+
+const insertHtmlSnippet = (snippetHtml) => {
   if (quillInstance.value) {
     const range = quillInstance.value.getSelection(true) || { index: quillInstance.value.getLength() };
-    quillInstance.value.clipboard.dangerouslyPasteHTML(range.index, imageSnippet);
+    quillInstance.value.clipboard.dangerouslyPasteHTML(range.index, snippetHtml);
     quillInstance.value.setSelection(range.index + 1);
   } else {
-    localContent.value = (localContent.value || '') + '\n' + imageSnippet;
+    localContent.value = (localContent.value || '') + '\n' + snippetHtml;
   }
+};
+
+// ----------------------------------------------------
+// MANUAL TABLE GENERATOR MODAL LOGIC
+// ----------------------------------------------------
+const showTableModal = ref(false);
+const tableRows = ref(4);
+const tableCols = ref(4);
+const tableTheme = ref('emerald'); // emerald, slate, transparent
+
+const insertManualTable = () => {
+  const rows = Math.max(1, Math.min(20, parseInt(tableRows.value) || 4));
+  const cols = Math.max(1, Math.min(10, parseInt(tableCols.value) || 4));
+
+  let tableClass = "w-full text-sm border-collapse my-6 border border-emerald-950/40 bg-[#090b0a] rounded-xl overflow-hidden shadow-xl";
+  let headerClass = "bg-emerald-950/70 text-emerald-300 font-bold border-b border-emerald-900/50";
+  let cellClass = "p-3 border border-emerald-950/30 text-slate-200";
+
+  if (tableTheme.value === 'slate') {
+    tableClass = "w-full text-sm border-collapse my-6 border border-slate-800 bg-[#0f172a] rounded-xl overflow-hidden shadow-xl";
+    headerClass = "bg-slate-800 text-slate-200 font-bold border-b border-slate-700";
+    cellClass = "p-3 border border-slate-800 text-slate-300";
+  } else if (tableTheme.value === 'transparent') {
+    tableClass = "w-full text-sm border-collapse my-6 border border-slate-700 rounded-xl overflow-hidden";
+    headerClass = "bg-slate-900/50 text-slate-200 font-bold border-b border-slate-700";
+    cellClass = "p-3 border border-slate-800/60 text-slate-300";
+  }
+
+  let html = `<table class="${tableClass}">\n<thead>\n<tr class="${headerClass}">\n`;
+  for (let c = 1; c <= cols; c++) {
+    html += `<th class="p-3 text-left">Header ${c}</th>\n`;
+  }
+  html += `</tr>\n</thead>\n<tbody class="divide-y divide-emerald-950/30">\n`;
+
+  for (let r = 1; r <= rows; r++) {
+    html += `<tr>\n`;
+    for (let c = 1; c <= cols; c++) {
+      html += `<td class="${cellClass}">Data ${r}-${c}</td>\n`;
+    }
+    html += `</tr>\n`;
+  }
+  html += `</tbody>\n</table>\n<p></p>`;
+
+  insertHtmlSnippet(html);
+  showTableModal.value = false;
+};
+
+// ----------------------------------------------------
+// MANUAL CHART GENERATOR MODAL LOGIC (QuickChart Engine)
+// ----------------------------------------------------
+const showChartModal = ref(false);
+const chartTitle = ref('Proyeksi Laba Bersih BBRI (Rp Triliun)');
+const chartType = ref('bar'); // bar, line, pie, doughnut
+const chartLabels = ref('2021, 2022, 2023, 2024, 2025F');
+const chartValues = ref('32.2, 51.4, 60.4, 63.5, 71.0');
+const chartThemeColor = ref('#10b981'); // Emerald
+
+const previewChartUrl = computed(() => {
+  const labels = (chartLabels.value || '').split(',').map(s => s.trim());
+  const values = (chartValues.value || '').split(',').map(s => parseFloat(s.trim()) || 0);
+
+  const chartConfig = {
+    type: chartType.value || 'bar',
+    data: {
+      labels: labels,
+      datasets: [{
+        label: chartTitle.value || 'Data Riset',
+        data: values,
+        backgroundColor: chartType.value === 'line' ? 'rgba(16, 185, 129, 0.2)' : chartThemeColor.value,
+        borderColor: chartThemeColor.value,
+        borderWidth: 2,
+        fill: chartType.value === 'line'
+      }]
+    },
+    options: {
+      title: {
+        display: !!chartTitle.value,
+        text: chartTitle.value,
+        fontColor: '#ffffff',
+        fontSize: 16,
+        fontStyle: 'bold'
+      },
+      legend: {
+        labels: { fontColor: '#cbd5e1' }
+      },
+      scales: (chartType.value === 'pie' || chartType.value === 'doughnut') ? {} : {
+        xAxes: [{ ticks: { fontColor: '#94a3b8' }, gridLines: { color: 'rgba(255,255,255,0.1)' } }],
+        yAxes: [{ ticks: { fontColor: '#94a3b8' }, gridLines: { color: 'rgba(255,255,255,0.1)' } }]
+      }
+    }
+  };
+
+  return `https://quickchart.io/chart?c=${encodeURIComponent(JSON.stringify(chartConfig))}&bkg=transparent&w=800&h=420&f=png`;
+});
+
+const insertManualChart = () => {
+  const chartImgHtml = `<p class="my-6 text-center"><img src="${previewChartUrl.value}" alt="${chartTitle.value || 'Grafik Riset Saham'}" class="max-w-full rounded-xl border border-emerald-950/40 shadow-xl inline-block" /><br/><em class="text-xs text-slate-400 mt-1 inline-block">${chartTitle.value ? chartTitle.value : 'Grafik Analisis Riset Saham'}</em></p><p></p>`;
+  insertHtmlSnippet(chartImgHtml);
+  showChartModal.value = false;
 };
 </script>
 
@@ -267,7 +412,7 @@ const insertImageToQuill = (url) => {
             {{ isEdit ? 'Edit Artikel Riset' : 'Tambah Artikel Riset' }}
           </h2>
           <p class="text-sm text-slate-400 mt-1">
-            Gunakan editor profesional di bawah untuk membuat analisa riset ekuitas lengkap dengan gambar dan tabel.
+            Gunakan editor profesional di bawah untuk membuat analisa riset ekuitas lengkap dengan gambar, tabel, dan grafik.
           </p>
         </div>
       </div>
@@ -322,7 +467,7 @@ const insertImageToQuill = (url) => {
             </div>
 
             <!-- Status -->
-            <div class="space-y-1">
+            <div class="space-y-1 md:col-span-2">
               <label for="status" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Status Pengajuan</label>
               <select 
                 id="status"
@@ -333,7 +478,6 @@ const insertImageToQuill = (url) => {
                 <option value="draft">Draft (Simpan Sementara)</option>
               </select>
             </div>
-
             
             <!-- Cover Image -->
             <div class="space-y-1 md:col-span-2">
@@ -388,12 +532,34 @@ const insertImageToQuill = (url) => {
 
           <!-- Professional Visual Editor Section -->
           <div class="space-y-3 mt-6">
-            <div class="flex items-center justify-between gap-3 bg-[#090b0a] p-3 rounded-xl border border-emerald-950/40">
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-[#090b0a] p-3 rounded-xl border border-emerald-950/40">
               <div class="flex items-center gap-2">
                 <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-400 px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-800/40">
                   ISI ARTIKEL RESEARCH
                 </span>
-                <span class="text-xs text-slate-400 font-medium">Editor Visual CKEditor / WordPress Style (Mendukung Copy-Paste Gambar)</span>
+                <span class="text-xs text-slate-400 font-medium hidden sm:inline">Arahkan kursor pada ikon untuk melihat fungsi tombol</span>
+              </div>
+
+              <!-- Extra Helper Buttons for Manual Table & Chart Creation -->
+              <div class="flex items-center gap-2">
+                <button 
+                  type="button" 
+                  @click="showTableModal = true"
+                  class="px-3 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-300 flex items-center gap-1.5 transition-all cursor-pointer shadow-sm"
+                  title="Buat & Sisipkan Tabel Manual dengan Baris/Kolom Kustom"
+                >
+                  <TableIcon class="w-3.5 h-3.5 text-emerald-400" />
+                  + Buat Tabel Manual
+                </button>
+                <button 
+                  type="button" 
+                  @click="showChartModal = true"
+                  class="px-3 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-300 flex items-center gap-1.5 transition-all cursor-pointer shadow-sm"
+                  title="Buat & Sisipkan Grafik Riset Saham (Bar, Line, Pie)"
+                >
+                  <BarChart3 class="w-3.5 h-3.5 text-emerald-400" />
+                  + Buat Grafik Riset
+                </button>
               </div>
             </div>
 
@@ -437,10 +603,118 @@ const insertImageToQuill = (url) => {
             class="inline-flex items-center px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-sm font-semibold text-white rounded-xl shadow-lg shadow-emerald-600/20 transition-all duration-200 cursor-pointer"
           >
             <Save class="w-4 h-4 mr-2" />
-            {{ form.status === 'draft' ? (isEdit ? 'Simpan Draft' : 'Simpan Draft') : (isEdit ? 'Perbarui & Ajukan Approval' : 'Kirim & Ajukan Approval') }}
+            {{ form.status === 'draft' ? 'Simpan Draft' : (isEdit ? 'Perbarui & Ajukan Approval' : 'Kirim & Ajukan Approval') }}
           </button>
         </div>
       </form>
+    </div>
+
+    <!-- MODAL GENERATOR TABEL MANUAL -->
+    <div v-if="showTableModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-[#121614] border border-emerald-500/30 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-5">
+        <div class="flex items-center justify-between border-b border-emerald-950/50 pb-3">
+          <div class="flex items-center gap-2">
+            <TableIcon class="w-5 h-5 text-emerald-400" />
+            <h3 class="text-lg font-bold text-white">Buat Tabel Manual</h3>
+          </div>
+          <button @click="showTableModal = false" class="text-slate-400 hover:text-white p-1">
+            <X class="w-5 h-5" />
+          </button>
+        </div>
+
+        <div class="space-y-4">
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Jumlah Baris (Row)</label>
+              <input type="number" min="1" max="20" v-model="tableRows" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Jumlah Kolom (Col)</label>
+              <input type="number" min="1" max="10" v-model="tableCols" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" />
+            </div>
+          </div>
+
+          <div>
+            <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Tema / Style Tabel</label>
+            <select v-model="tableTheme" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+              <option value="emerald">Tabel Valuasi Ekuitas (Emerald Dark)</option>
+              <option value="slate">Tabel Standar (Slate Dark)</option>
+              <option value="transparent">Tabel Minimalis (Transparan)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-3 pt-2">
+          <button type="button" @click="showTableModal = false" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl">Batal</button>
+          <button type="button" @click="insertManualTable" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-lg shadow-emerald-600/20">Sisipkan Tabel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL GENERATOR GRAFIK RISET MANUAL -->
+    <div v-if="showChartModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+      <div class="bg-[#121614] border border-emerald-500/30 rounded-2xl p-6 max-w-xl w-full shadow-2xl space-y-5 my-8">
+        <div class="flex items-center justify-between border-b border-emerald-950/50 pb-3">
+          <div class="flex items-center gap-2">
+            <BarChart3 class="w-5 h-5 text-emerald-400" />
+            <h3 class="text-lg font-bold text-white">Buat Grafik Riset Saham</h3>
+          </div>
+          <button @click="showChartModal = false" class="text-slate-400 hover:text-white p-1">
+            <X class="w-5 h-5" />
+          </button>
+        </div>
+
+        <div class="space-y-4">
+          <div>
+            <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Judul Grafik</label>
+            <input type="text" v-model="chartTitle" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" placeholder="Contoh: Pertumbuhan Laba Bersih BBRI (Rp T)" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Tipe Grafik</label>
+              <select v-model="chartType" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                <option value="bar">Diagram Batang (Bar Chart)</option>
+                <option value="line">Grafik Garis (Line Chart)</option>
+                <option value="pie">Diagram Lingkaran (Pie Chart)</option>
+                <option value="doughnut">Diagram Donut (Doughnut Chart)</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Warna Tema Grafik</label>
+              <select v-model="chartThemeColor" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                <option value="#10b981">Emerald Green</option>
+                <option value="#3b82f6">Cyan Blue</option>
+                <option value="#f59e0b">Amber Gold</option>
+                <option value="#f43f5e">Rose Red</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Label Sumbu X (Pisahkan dengan koma)</label>
+            <input type="text" v-model="chartLabels" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" placeholder="2021, 2022, 2023, 2024, 2025F" />
+          </div>
+
+          <div>
+            <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Nilai Data (Pisahkan dengan koma)</label>
+            <input type="text" v-model="chartValues" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" placeholder="32.2, 51.4, 60.4, 63.5, 71.0" />
+          </div>
+
+          <!-- Live Preview Chart Box -->
+          <div class="space-y-1">
+            <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Pratinjau Hasil Grafik:</label>
+            <div class="bg-[#090b0a] border border-emerald-950/40 rounded-xl p-3 flex justify-center items-center min-h-[160px]">
+              <img :src="previewChartUrl" alt="Chart Preview" class="max-h-[180px] object-contain rounded" />
+            </div>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-3 pt-2">
+          <button type="button" @click="showChartModal = false" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl">Batal</button>
+          <button type="button" @click="insertManualChart" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-lg shadow-emerald-600/20">Sisipkan Grafik ke Artikel</button>
+        </div>
+      </div>
     </div>
   </MitraLayout>
 </template>

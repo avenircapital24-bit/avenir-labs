@@ -229,19 +229,57 @@ const toolbarOptions = [
   ['clean']
 ];
 
+const addTooltipsToQuillToolbar = (quill) => {
+  const toolbarContainer = quill.container.previousSibling;
+  if (!toolbarContainer) return;
+
+  const tooltipMap = [
+    { selector: '.ql-undo', title: 'Urungkan Perubahan (Undo - Ctrl+Z)' },
+    { selector: '.ql-redo', title: 'Ulangi Perubahan (Redo - Ctrl+Y)' },
+    { selector: '.ql-header .ql-picker-label', title: 'Pilih Format Judul & Paragraf (Heading 1-6)' },
+    { selector: '.ql-bold', title: 'Teks Tebal / Bold (Ctrl+B)' },
+    { selector: '.ql-italic', title: 'Teks Miring / Italic (Ctrl+I)' },
+    { selector: '.ql-underline', title: 'Garis Bawah / Underline (Ctrl+U)' },
+    { selector: '.ql-strike', title: 'Coret Teks / Strikethrough' },
+    { selector: '.ql-color .ql-picker-label', title: 'Ubah Warna Teks (Font Color)' },
+    { selector: '.ql-background .ql-picker-label', title: 'Ubah Warna Latar / Stabilo (Highlight Color)' },
+    { selector: '.ql-align .ql-picker-label', title: 'Perataan Teks (Kiri, Tengah, Kanan, Justify)' },
+    { selector: '.ql-list[value="ordered"]', title: 'Daftar Berurutan Angka (1, 2, 3)' },
+    { selector: '.ql-list[value="bullet"]', title: 'Daftar Poin / Bullet List' },
+    { selector: '.ql-indent[value="-1"]', title: 'Kurangi Indentasi Paragraf' },
+    { selector: '.ql-indent[value="+1"]', title: 'Tambah Indentasi Paragraf' },
+    { selector: '.ql-blockquote', title: 'Format Kutipan Teks (Blockquote)' },
+    { selector: '.ql-code-block', title: 'Format Blok Kode Program / HTML' },
+    { selector: '.ql-link', title: 'Sisipkan / Edit Link URL' },
+    { selector: '.ql-image', title: 'Unggah / Sisipkan Gambar & Grafik' },
+    { selector: '.ql-clean', title: 'Hapus Semua Format Teks (Clear Formatting)' }
+  ];
+
+  tooltipMap.forEach(({ selector, title }) => {
+    const els = toolbarContainer.querySelectorAll(selector);
+    els.forEach(el => {
+      el.setAttribute('title', title);
+      el.setAttribute('aria-label', title);
+      const label = el.querySelector('.ql-picker-label');
+      if (label) {
+        label.setAttribute('title', title);
+        label.setAttribute('aria-label', title);
+      }
+    });
+  });
+};
+
 const onEditorReady = (quill) => {
   quillInstance.value = quill;
 
   const undoBtn = quill.container.previousSibling?.querySelector('.ql-undo');
   if (undoBtn) {
     undoBtn.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>`;
-    undoBtn.title = "Undo (Urungkan)";
   }
 
   const redoBtn = quill.container.previousSibling?.querySelector('.ql-redo');
   if (redoBtn) {
     redoBtn.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>`;
-    redoBtn.title = "Redo (Ulangi)";
   }
 
   const toolbar = quill.getModule('toolbar');
@@ -251,6 +289,7 @@ const onEditorReady = (quill) => {
     toolbar.addHandler('image', () => editorImageInputRef.value?.click());
   }
 
+  addTooltipsToQuillToolbar(quill);
   quill.root.addEventListener('paste', handleEditorPaste);
 };
 
