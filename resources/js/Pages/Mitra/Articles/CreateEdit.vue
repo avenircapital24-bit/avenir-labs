@@ -394,23 +394,87 @@ const insertManualTable = () => {
 };
 
 // ----------------------------------------------------
-// MANUAL CHART GENERATOR MODAL LOGIC (QuickChart Engine)
+// MANUAL & EXCEL/CSV CHART GENERATOR MODAL LOGIC (QuickChart Engine)
 // ----------------------------------------------------
 const showChartModal = ref(false);
-const chartTitle = ref('Proyeksi Laba Bersih BBRI (Rp Triliun)');
+const chartInputMode = ref('excel'); // 'excel' or 'manual'
+const chartTitle = ref('Proyeksi Finansial & Laba Bersih BBRI (Rp Triliun)');
 const chartType = ref('bar'); // bar, line, pie, doughnut
 const chartLabels = ref('2021, 2022, 2023, 2024, 2025F');
 const chartValues = ref('32.2, 51.4, 60.4, 63.5, 71.0');
 const chartThemeColor = ref('#10b981'); // Emerald
 
-const previewChartUrl = computed(() => {
-  const labels = (chartLabels.value || '').split(',').map(s => s.trim());
-  const values = (chartValues.value || '').split(',').map(s => parseFloat(s.trim()) || 0);
+const rawExcelCsvText = ref(`Tahun, Pendapatan, Laba Bersih
+2020, 100.2, 25.1
+2021, 115.8, 32.2
+2022, 124.2, 51.4
+2023, 138.5, 60.4
+2024, 150.2, 63.5
+2025F, 168.0, 71.0`);
 
-  const chartConfig = {
-    type: chartType.value || 'bar',
-    data: {
-      labels: labels,
+const handleCsvFileUpload = (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (evt) => {
+    rawExcelCsvText.value = evt.target.result || '';
+  };
+  reader.readAsText(file);
+};
+
+const parsedChartData = computed(() => {
+  if (chartInputMode.value === 'excel') {
+    const raw = rawExcelCsvText.value || '';
+    const lines = raw.trim().split(/\r?\n/).filter(line => line.trim().length > 0);
+    if (lines.length === 0) return { labels: [], datasets: [] };
+
+    const firstLine = lines[0];
+    let delimiter = ',';
+    if (firstLine.includes('\t')) delimiter = '\t';
+    else if (firstLine.includes(';')) delimiter = ';';
+
+    const headers = firstLine.split(delimiter).map(s => s.trim().replace(/^["']|["']$/g, ''));
+    const labels = [];
+    const seriesCount = Math.max(1, headers.length - 1);
+    const datasetsData = [];
+
+    for (let s = 0; s < seriesCount; s++) {
+      datasetsData.push({
+        label: headers[s + 1] || `Seri ${s + 1}`,
+        data: []
+      });
+    }
+
+    for (let i = 1; i < lines.length; i++) {
+      const cols = lines[i].split(delimiter).map(s => s.trim().replace(/^["']|["']$/g, ''));
+      if (cols.length > 0) {
+        labels.push(cols[0]);
+        for (let s = 0; s < seriesCount; s++) {
+          const valStr = cols[s + 1] ? cols[s + 1].replace(',', '.') : '0';
+          const num = parseFloat(valStr) || 0;
+          datasetsData[s].data.push(num);
+        }
+      }
+    }
+
+    const palette = ['#10b981', '#3b82f6', '#f59e0b', '#f43f5e', '#8b5cf6', '#06b6d4', '#ec4899'];
+
+    const datasets = datasetsData.map((ds, idx) => ({
+      label: ds.label,
+      data: ds.data,
+      backgroundColor: chartType.value === 'line' ? 'transparent' : palette[idx % palette.length],
+      borderColor: palette[idx % palette.length],
+      borderWidth: 2,
+      fill: chartType.value === 'line' ? false : true
+    }));
+
+    return { labels, datasets };
+  } else {
+    const labels = (chartLabels.value || '').split(',').map(s => s.trim());
+    const values = (chartValues.value || '').split(',').map(s => parseFloat(s.trim()) || 0);
+
+    return {
+      labels,
       datasets: [{
         label: chartTitle.value || 'Data Riset',
         data: values,
@@ -419,6 +483,18 @@ const previewChartUrl = computed(() => {
         borderWidth: 2,
         fill: chartType.value === 'line'
       }]
+    };
+  }
+});
+
+const previewChartUrl = computed(() => {
+  const { labels, datasets } = parsedChartData.value;
+
+  const chartConfig = {
+    type: chartType.value || 'bar',
+    data: {
+      labels: labels,
+      datasets: datasets
     },
     options: {
       title: {
@@ -429,6 +505,7 @@ const previewChartUrl = computed(() => {
         fontStyle: 'bold'
       },
       legend: {
+        display: datasets.length > 1 || (datasets[0] && datasets[0].label !== 'Data Riset'),
         labels: { fontColor: '#cbd5e1' }
       },
       scales: (chartType.value === 'pie' || chartType.value === 'doughnut') ? {} : {
@@ -712,7 +789,7 @@ const insertManualChart = () => {
       </div>
     </div>
 
-    <!-- MODAL GENERATOR GRAFIK RISET MANUAL -->
+    <!-- MODAL GENERATOR GRAFIK RISET MANUAL & EXCEL/CSV MULTI-SERIES -->
     <div v-if="showChartModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
       <div class="bg-[#121614] border border-emerald-500/30 rounded-2xl p-6 max-w-xl w-full shadow-2xl space-y-5 my-8">
         <div class="flex items-center justify-between border-b border-emerald-950/50 pb-3">
@@ -726,6 +803,26 @@ const insertManualChart = () => {
         </div>
 
         <div class="space-y-4">
+          <!-- Input Mode Tab Switcher -->
+          <div class="flex bg-[#090b0a] p-1 rounded-xl border border-emerald-950/40">
+            <button 
+              type="button" 
+              @click="chartInputMode = 'excel'" 
+              class="flex-1 py-2 text-xs font-bold rounded-lg transition-all"
+              :class="chartInputMode === 'excel' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 hover:text-white'"
+            >
+              📊 Copas Excel / CSV (Multi-Data)
+            </button>
+            <button 
+              type="button" 
+              @click="chartInputMode = 'manual'" 
+              class="flex-1 py-2 text-xs font-bold rounded-lg transition-all"
+              :class="chartInputMode === 'manual' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 hover:text-white'"
+            >
+              ✍️ Input Manual (1 Seri)
+            </button>
+          </div>
+
           <div>
             <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Judul Grafik</label>
             <input type="text" v-model="chartTitle" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" placeholder="Contoh: Pertumbuhan Laba Bersih BBRI (Rp T)" />
@@ -741,7 +838,7 @@ const insertManualChart = () => {
                 <option value="doughnut">Diagram Donut (Doughnut Chart)</option>
               </select>
             </div>
-            <div>
+            <div v-if="chartInputMode === 'manual'">
               <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Warna Tema Grafik</label>
               <select v-model="chartThemeColor" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
                 <option value="#10b981">Emerald Green</option>
@@ -750,23 +847,45 @@ const insertManualChart = () => {
                 <option value="#f43f5e">Rose Red</option>
               </select>
             </div>
+            <div v-else class="flex flex-col justify-end">
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Upload File CSV (Opsional)</label>
+              <input type="file" accept=".csv,.txt" @change="handleCsvFileUpload" class="text-xs text-slate-400 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-950/80 file:text-emerald-300 hover:file:bg-emerald-900 cursor-pointer" />
+            </div>
           </div>
 
-          <div>
-            <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Label Sumbu X (Pisahkan dengan koma)</label>
-            <input type="text" v-model="chartLabels" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" placeholder="2021, 2022, 2023, 2024, 2025F" />
+          <!-- Mode Excel / CSV Input Area -->
+          <div v-if="chartInputMode === 'excel'" class="space-y-1">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Copas Data Dari Excel / CSV (Mendukung Multi-Data)</label>
+              <span class="text-[11px] text-emerald-400">Kolom 1: Sumbu X | Kolom 2+: Datasets</span>
+            </div>
+            <textarea 
+              v-model="rawExcelCsvText" 
+              rows="6" 
+              class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-emerald-500 leading-relaxed" 
+              placeholder="Tahun, Pendapatan, Laba Bersih&#10;2020, 100.2, 25.1&#10;2021, 115.8, 32.2&#10;2022, 124.2, 51.4&#10;2023, 138.5, 60.4"
+            ></textarea>
+            <p class="text-[11px] text-slate-400 italic">💡 Anda dapat langsung meng-copas (*Ctrl+V*) tabel dari Microsoft Excel atau Google Sheets ke kotak di atas.</p>
           </div>
 
-          <div>
-            <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Nilai Data (Pisahkan dengan koma)</label>
-            <input type="text" v-model="chartValues" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" placeholder="32.2, 51.4, 60.4, 63.5, 71.0" />
+          <!-- Mode Input Manual -->
+          <div v-else class="space-y-3">
+            <div>
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Label Sumbu X (Pisahkan dengan koma)</label>
+              <input type="text" v-model="chartLabels" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" placeholder="2021, 2022, 2023, 2024, 2025F" />
+            </div>
+
+            <div>
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Nilai Data (Pisahkan dengan koma)</label>
+              <input type="text" v-model="chartValues" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" placeholder="32.2, 51.4, 60.4, 63.5, 71.0" />
+            </div>
           </div>
 
           <!-- Live Preview Chart Box -->
           <div class="space-y-1">
             <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Pratinjau Hasil Grafik:</label>
             <div class="bg-[#090b0a] border border-emerald-950/40 rounded-xl p-3 flex justify-center items-center min-h-[160px]">
-              <img :src="previewChartUrl" alt="Chart Preview" class="max-h-[180px] object-contain rounded" />
+              <img :src="previewChartUrl" alt="Chart Preview" class="max-h-[220px] object-contain rounded" />
             </div>
           </div>
         </div>

@@ -514,6 +514,179 @@ const insertRiskBox = () => {
   insertHtmlSnippet(riskHtml);
 };
 
+const showTableModal = ref(false);
+const tableRows = ref(4);
+const tableCols = ref(4);
+const tableTheme = ref('emerald'); // emerald, slate, transparent
+
+const insertManualTable = () => {
+  const rows = Math.max(1, Math.min(20, parseInt(tableRows.value) || 4));
+  const cols = Math.max(1, Math.min(10, parseInt(tableCols.value) || 4));
+
+  let tableClass = "w-full text-sm border-collapse my-6 border border-emerald-950/40 bg-[#090b0a] rounded-xl overflow-hidden shadow-xl";
+  let headerClass = "bg-emerald-950/70 text-emerald-300 font-bold border-b border-emerald-900/50";
+  let cellClass = "p-3 border border-emerald-950/30 text-slate-200";
+
+  if (tableTheme.value === 'slate') {
+    tableClass = "w-full text-sm border-collapse my-6 border border-slate-800 bg-[#0f172a] rounded-xl overflow-hidden shadow-xl";
+    headerClass = "bg-slate-800 text-slate-200 font-bold border-b border-slate-700";
+    cellClass = "p-3 border border-slate-800 text-slate-300";
+  } else if (tableTheme.value === 'transparent') {
+    tableClass = "w-full text-sm border-collapse my-6 border border-slate-700 rounded-xl overflow-hidden";
+    headerClass = "bg-slate-900/50 text-slate-200 font-bold border-b border-slate-700";
+    cellClass = "p-3 border border-slate-800/60 text-slate-300";
+  }
+
+  let html = `<table class="${tableClass}">\n<thead>\n<tr class="${headerClass}">\n`;
+  for (let c = 1; c <= cols; c++) {
+    html += `<th class="p-3 text-left">Header ${c}</th>\n`;
+  }
+  html += `</tr>\n</thead>\n<tbody class="divide-y divide-emerald-950/30">\n`;
+
+  for (let r = 1; r <= rows; r++) {
+    html += `<tr>\n`;
+    for (let c = 1; c <= cols; c++) {
+      html += `<td class="${cellClass}">Data ${r}-${c}</td>\n`;
+    }
+    html += `</tr>\n`;
+  }
+  html += `</tbody>\n</table>\n<p></p>`;
+
+  insertHtmlSnippet(html);
+  showTableModal.value = false;
+};
+
+// ----------------------------------------------------
+// MANUAL & EXCEL/CSV CHART GENERATOR MODAL LOGIC (QuickChart Engine)
+// ----------------------------------------------------
+const showChartModal = ref(false);
+const chartInputMode = ref('excel'); // 'excel' or 'manual'
+const chartTitle = ref('Proyeksi Finansial & Laba Bersih BBRI (Rp Triliun)');
+const chartType = ref('bar'); // bar, line, pie, doughnut
+const chartLabels = ref('2021, 2022, 2023, 2024, 2025F');
+const chartValues = ref('32.2, 51.4, 60.4, 63.5, 71.0');
+const chartThemeColor = ref('#10b981'); // Emerald
+
+const rawExcelCsvText = ref(`Tahun, Pendapatan, Laba Bersih
+2020, 100.2, 25.1
+2021, 115.8, 32.2
+2022, 124.2, 51.4
+2023, 138.5, 60.4
+2024, 150.2, 63.5
+2025F, 168.0, 71.0`);
+
+const handleCsvFileUpload = (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (evt) => {
+    rawExcelCsvText.value = evt.target.result || '';
+  };
+  reader.readAsText(file);
+};
+
+const parsedChartData = computed(() => {
+  if (chartInputMode.value === 'excel') {
+    const raw = rawExcelCsvText.value || '';
+    const lines = raw.trim().split(/\r?\n/).filter(line => line.trim().length > 0);
+    if (lines.length === 0) return { labels: [], datasets: [] };
+
+    const firstLine = lines[0];
+    let delimiter = ',';
+    if (firstLine.includes('\t')) delimiter = '\t';
+    else if (firstLine.includes(';')) delimiter = ';';
+
+    const headers = firstLine.split(delimiter).map(s => s.trim().replace(/^["']|["']$/g, ''));
+    const labels = [];
+    const seriesCount = Math.max(1, headers.length - 1);
+    const datasetsData = [];
+
+    for (let s = 0; s < seriesCount; s++) {
+      datasetsData.push({
+        label: headers[s + 1] || `Seri ${s + 1}`,
+        data: []
+      });
+    }
+
+    for (let i = 1; i < lines.length; i++) {
+      const cols = lines[i].split(delimiter).map(s => s.trim().replace(/^["']|["']$/g, ''));
+      if (cols.length > 0) {
+        labels.push(cols[0]);
+        for (let s = 0; s < seriesCount; s++) {
+          const valStr = cols[s + 1] ? cols[s + 1].replace(',', '.') : '0';
+          const num = parseFloat(valStr) || 0;
+          datasetsData[s].data.push(num);
+        }
+      }
+    }
+
+    const palette = ['#10b981', '#3b82f6', '#f59e0b', '#f43f5e', '#8b5cf6', '#06b6d4', '#ec4899'];
+
+    const datasets = datasetsData.map((ds, idx) => ({
+      label: ds.label,
+      data: ds.data,
+      backgroundColor: chartType.value === 'line' ? 'transparent' : palette[idx % palette.length],
+      borderColor: palette[idx % palette.length],
+      borderWidth: 2,
+      fill: chartType.value === 'line' ? false : true
+    }));
+
+    return { labels, datasets };
+  } else {
+    const labels = (chartLabels.value || '').split(',').map(s => s.trim());
+    const values = (chartValues.value || '').split(',').map(s => parseFloat(s.trim()) || 0);
+
+    return {
+      labels,
+      datasets: [{
+        label: chartTitle.value || 'Data Riset',
+        data: values,
+        backgroundColor: chartType.value === 'line' ? 'rgba(16, 185, 129, 0.2)' : chartThemeColor.value,
+        borderColor: chartThemeColor.value,
+        borderWidth: 2,
+        fill: chartType.value === 'line'
+      }]
+    };
+  }
+});
+
+const previewChartUrl = computed(() => {
+  const { labels, datasets } = parsedChartData.value;
+
+  const chartConfig = {
+    type: chartType.value || 'bar',
+    data: {
+      labels: labels,
+      datasets: datasets
+    },
+    options: {
+      title: {
+        display: !!chartTitle.value,
+        text: chartTitle.value,
+        fontColor: '#ffffff',
+        fontSize: 16,
+        fontStyle: 'bold'
+      },
+      legend: {
+        display: datasets.length > 1 || (datasets[0] && datasets[0].label !== 'Data Riset'),
+        labels: { fontColor: '#cbd5e1' }
+      },
+      scales: (chartType.value === 'pie' || chartType.value === 'doughnut') ? {} : {
+        xAxes: [{ ticks: { fontColor: '#94a3b8' }, gridLines: { color: 'rgba(255,255,255,0.1)' } }],
+        yAxes: [{ ticks: { fontColor: '#94a3b8' }, gridLines: { color: 'rgba(255,255,255,0.1)' } }]
+      }
+    }
+  };
+
+  return `https://quickchart.io/chart?c=${encodeURIComponent(JSON.stringify(chartConfig))}&bkg=transparent&w=800&h=420&f=png`;
+});
+
+const insertManualChart = () => {
+  const chartHtml = `<p class="my-6 text-center"><img src="${previewChartUrl.value}" alt="${chartTitle.value}" class="max-w-full rounded-xl border border-emerald-950/40 shadow-xl inline-block" /><br/><em class="text-xs text-slate-400 mt-1.5 inline-block">Sumber: Olahan Data Riset Analis (${chartTitle.value})</em></p><p></p>`;
+  insertHtmlSnippet(chartHtml);
+  showChartModal.value = false;
+};
+
 const insertDivider = () => {
   const hrHtml = `<hr class="my-8 border-t border-emerald-950/60" /><p></p>`;
   insertHtmlSnippet(hrHtml);
@@ -726,6 +899,28 @@ const insertDivider = () => {
                 {{ isUploadingEditorImage ? 'Uploading...' : 'Sisipkan Gambar/Grafik' }}
               </button>
 
+              <!-- Manual Table Button -->
+              <button 
+                type="button" 
+                @click="showTableModal = true" 
+                class="px-2.5 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-300 flex items-center gap-1.5 transition-all cursor-pointer"
+                title="Buat & Sisipkan Tabel Manual dengan Baris/Kolom Kustom"
+              >
+                <TableIcon class="w-3.5 h-3.5 text-emerald-400" />
+                + Buat Tabel Manual
+              </button>
+
+              <!-- Manual & CSV/Excel Chart Button -->
+              <button 
+                type="button" 
+                @click="showChartModal = true" 
+                class="px-2.5 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-300 flex items-center gap-1.5 transition-all cursor-pointer"
+                title="Buat & Sisipkan Grafik Riset Saham dari Copas Excel/CSV atau Manual"
+              >
+                <BarChart3 class="w-3.5 h-3.5 text-emerald-400" />
+                + Buat Grafik Riset
+              </button>
+
               <!-- Insert Valuation Table -->
               <button 
                 type="button" 
@@ -848,6 +1043,156 @@ const insertDivider = () => {
           </button>
         </div>
       </form>
+    </div>
+
+    <!-- MODAL GENERATOR TABEL MANUAL -->
+    <div v-if="showTableModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-[#121614] border border-emerald-500/30 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-5">
+        <div class="flex items-center justify-between border-b border-emerald-950/50 pb-3">
+          <div class="flex items-center gap-2">
+            <TableIcon class="w-5 h-5 text-emerald-400" />
+            <h3 class="text-lg font-bold text-white">Buat Tabel Manual</h3>
+          </div>
+          <button @click="showTableModal = false" class="text-slate-400 hover:text-white p-1">
+            <X class="w-5 h-5" />
+          </button>
+        </div>
+
+        <div class="space-y-4">
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Jumlah Baris (Row)</label>
+              <input type="number" min="1" max="20" v-model="tableRows" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Jumlah Kolom (Col)</label>
+              <input type="number" min="1" max="10" v-model="tableCols" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" />
+            </div>
+          </div>
+
+          <div>
+            <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Tema / Style Tabel</label>
+            <select v-model="tableTheme" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+              <option value="emerald">Tabel Valuasi Ekuitas (Emerald Dark)</option>
+              <option value="slate">Tabel Standar (Slate Dark)</option>
+              <option value="transparent">Tabel Minimalis (Transparan)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-3 pt-2">
+          <button type="button" @click="showTableModal = false" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl">Batal</button>
+          <button type="button" @click="insertManualTable" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-lg shadow-emerald-600/20">Sisipkan Tabel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL GENERATOR GRAFIK RISET MANUAL & EXCEL/CSV MULTI-SERIES -->
+    <div v-if="showChartModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+      <div class="bg-[#121614] border border-emerald-500/30 rounded-2xl p-6 max-w-xl w-full shadow-2xl space-y-5 my-8">
+        <div class="flex items-center justify-between border-b border-emerald-950/50 pb-3">
+          <div class="flex items-center gap-2">
+            <BarChart3 class="w-5 h-5 text-emerald-400" />
+            <h3 class="text-lg font-bold text-white">Buat Grafik Riset Saham</h3>
+          </div>
+          <button @click="showChartModal = false" class="text-slate-400 hover:text-white p-1">
+            <X class="w-5 h-5" />
+          </button>
+        </div>
+
+        <div class="space-y-4">
+          <!-- Input Mode Tab Switcher -->
+          <div class="flex bg-[#090b0a] p-1 rounded-xl border border-emerald-950/40">
+            <button 
+              type="button" 
+              @click="chartInputMode = 'excel'" 
+              class="flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer"
+              :class="chartInputMode === 'excel' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 hover:text-white'"
+            >
+              📊 Copas Excel / CSV (Multi-Data)
+            </button>
+            <button 
+              type="button" 
+              @click="chartInputMode = 'manual'" 
+              class="flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer"
+              :class="chartInputMode === 'manual' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 hover:text-white'"
+            >
+              ✍️ Input Manual (1 Seri)
+            </button>
+          </div>
+
+          <div>
+            <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Judul Grafik</label>
+            <input type="text" v-model="chartTitle" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" placeholder="Contoh: Pertumbuhan Laba Bersih BBRI (Rp T)" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Tipe Grafik</label>
+              <select v-model="chartType" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                <option value="bar">Diagram Batang (Bar Chart)</option>
+                <option value="line">Grafik Garis (Line Chart)</option>
+                <option value="pie">Diagram Lingkaran (Pie Chart)</option>
+                <option value="doughnut">Diagram Donut (Doughnut Chart)</option>
+              </select>
+            </div>
+            <div v-if="chartInputMode === 'manual'">
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Warna Tema Grafik</label>
+              <select v-model="chartThemeColor" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                <option value="#10b981">Emerald Green</option>
+                <option value="#3b82f6">Cyan Blue</option>
+                <option value="#f59e0b">Amber Gold</option>
+                <option value="#f43f5e">Rose Red</option>
+              </select>
+            </div>
+            <div v-else class="flex flex-col justify-end">
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Upload File CSV (Opsional)</label>
+              <input type="file" accept=".csv,.txt" @change="handleCsvFileUpload" class="text-xs text-slate-400 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-950/80 file:text-emerald-300 hover:file:bg-emerald-900 cursor-pointer" />
+            </div>
+          </div>
+
+          <!-- Mode Excel / CSV Input Area -->
+          <div v-if="chartInputMode === 'excel'" class="space-y-1">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Copas Data Dari Excel / CSV (Mendukung Multi-Data)</label>
+              <span class="text-[11px] text-emerald-400">Kolom 1: Sumbu X | Kolom 2+: Datasets</span>
+            </div>
+            <textarea 
+              v-model="rawExcelCsvText" 
+              rows="6" 
+              class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-emerald-500 leading-relaxed" 
+              placeholder="Tahun, Pendapatan, Laba Bersih&#10;2020, 100.2, 25.1&#10;2021, 115.8, 32.2&#10;2022, 124.2, 51.4&#10;2023, 138.5, 60.4"
+            ></textarea>
+            <p class="text-[11px] text-slate-400 italic">💡 Anda dapat langsung meng-copas (*Ctrl+V*) tabel dari Microsoft Excel atau Google Sheets ke kotak di atas.</p>
+          </div>
+
+          <!-- Mode Input Manual -->
+          <div v-else class="space-y-3">
+            <div>
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Label Sumbu X (Pisahkan dengan koma)</label>
+              <input type="text" v-model="chartLabels" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" placeholder="2021, 2022, 2023, 2024, 2025F" />
+            </div>
+
+            <div>
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Nilai Data (Pisahkan dengan koma)</label>
+              <input type="text" v-model="chartValues" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" placeholder="32.2, 51.4, 60.4, 63.5, 71.0" />
+            </div>
+          </div>
+
+          <!-- Live Preview Chart Box -->
+          <div class="space-y-1">
+            <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Pratinjau Hasil Grafik:</label>
+            <div class="bg-[#090b0a] border border-emerald-950/40 rounded-xl p-3 flex justify-center items-center min-h-[160px]">
+              <img :src="previewChartUrl" alt="Chart Preview" class="max-h-[220px] object-contain rounded" />
+            </div>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-3 pt-2">
+          <button type="button" @click="showChartModal = false" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl cursor-pointer">Batal</button>
+          <button type="button" @click="insertManualChart" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-lg shadow-emerald-600/20 cursor-pointer">Sisipkan Grafik ke Artikel</button>
+        </div>
+      </div>
     </div>
   </AdminLayout>
 </template>
