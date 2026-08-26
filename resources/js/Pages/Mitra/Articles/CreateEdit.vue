@@ -256,18 +256,21 @@ const uploadAndInsertImage = async (file) => {
       body: formData,
     });
 
+    if (!res.ok) {
+      throw new Error(`Upload HTTP status ${res.status}`);
+    }
+
     const data = await res.json();
     if (data.url) {
       insertImageToQuill(data.url);
+      return;
     }
   } catch (err) {
-    console.error('Upload error, converting to base64:', err);
+    console.error('Upload error, using fallback:', err);
     const reader = new FileReader();
     reader.onload = async (evt) => {
       const base64Url = evt.target.result;
-      const permUrl = await processBase64ImagesInContent(`<img src="${base64Url}" />`);
-      const match = permUrl.match(/src="([^"]+)"/);
-      insertImageToQuill(match ? match[1] : base64Url);
+      insertImageToQuill(base64Url);
     };
     reader.readAsDataURL(file);
   } finally {
@@ -289,9 +292,28 @@ const insertImageToQuill = (url) => {
 
 const insertHtmlSnippet = (snippetHtml) => {
   if (quillInstance.value) {
-    const range = quillInstance.value.getSelection(true) || { index: quillInstance.value.getLength() };
-    quillInstance.value.clipboard.dangerouslyPasteHTML(range.index, snippetHtml);
-    quillInstance.value.setSelection(range.index + 1);
+    try {
+      quillInstance.value.focus();
+      let index = 0;
+      try {
+        const selection = quillInstance.value.getSelection();
+        if (selection && typeof selection.index === 'number') {
+          index = selection.index;
+        } else {
+          index = Math.max(0, quillInstance.value.getLength() - 1);
+        }
+      } catch (selErr) {
+        index = Math.max(0, quillInstance.value.getLength() - 1);
+      }
+
+      quillInstance.value.clipboard.dangerouslyPasteHTML(index, snippetHtml);
+      try {
+        quillInstance.value.setSelection(index + 1);
+      } catch (setSelErr) {}
+    } catch (e) {
+      console.warn('Fallback inserting HTML snippet:', e);
+      localContent.value = (localContent.value || '') + '\n' + snippetHtml;
+    }
   } else {
     localContent.value = (localContent.value || '') + '\n' + snippetHtml;
   }
