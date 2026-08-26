@@ -399,10 +399,10 @@ const insertHtmlSnippet = (snippetHtml) => {
       } catch (setSelErr) {}
     } catch (e) {
       console.warn('Fallback inserting HTML snippet:', e);
-      localContent.value = (localContent.value || '') + '\n' + snippetHtml;
+      form.content = (form.content || '') + '\n' + snippetHtml;
     }
   } else {
-    localContent.value = (localContent.value || '') + '\n' + snippetHtml;
+    form.content = (form.content || '') + '\n' + snippetHtml;
   }
 };
 

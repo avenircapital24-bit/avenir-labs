@@ -74,7 +74,6 @@ const handleHtmlFileUpload = (e) => {
   reader.onload = (event) => {
     const rawHtml = event.target.result;
     form.content = rawHtml;
-    localContent.value = rawHtml;
     isRawHtmlMode.value = true;
   };
   reader.readAsText(file);
@@ -90,7 +89,6 @@ const handleQuillPaste = (e) => {
     e.stopPropagation();
     isRawHtmlMode.value = true;
     form.content = text;
-    localContent.value = text;
   }
 };
 
@@ -340,8 +338,8 @@ const handleEditorPaste = async (e) => {
   }
 
   setTimeout(async () => {
-    if (localContent.value && localContent.value.includes('data:image/')) {
-      localContent.value = await processBase64ImagesInContent(localContent.value);
+    if (form.content && form.content.includes('data:image/')) {
+      form.content = await processBase64ImagesInContent(form.content);
     }
   }, 100);
 };
@@ -469,10 +467,10 @@ const insertHtmlSnippet = (snippetHtml) => {
       } catch (setSelErr) {}
     } catch (e) {
       console.warn('Fallback inserting HTML snippet:', e);
-      localContent.value = (localContent.value || '') + '\n' + snippetHtml;
+      form.content = (form.content || '') + '\n' + snippetHtml;
     }
   } else {
-    localContent.value = (localContent.value || '') + '\n' + snippetHtml;
+    form.content = (form.content || '') + '\n' + snippetHtml;
   }
 };
 
