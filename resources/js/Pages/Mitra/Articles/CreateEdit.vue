@@ -186,8 +186,17 @@ const addTooltipsToQuillToolbar = (quill) => {
   });
 };
 
+const savedSelectionIndex = ref(null);
+
 const onEditorReady = (quill) => {
   quillInstance.value = quill;
+
+  // Track selection change so we remember exact cursor position before file picker opens!
+  quill.on('selection-change', (range) => {
+    if (range && typeof range.index === 'number') {
+      savedSelectionIndex.value = range.index;
+    }
+  });
 
   // Render SVG icons for Undo & Redo inside Quill toolbar
   const undoBtn = quill.container.previousSibling?.querySelector('.ql-undo');
@@ -204,7 +213,15 @@ const onEditorReady = (quill) => {
   if (toolbar) {
     toolbar.addHandler('undo', () => quill.history.undo());
     toolbar.addHandler('redo', () => quill.history.redo());
-    toolbar.addHandler('image', () => editorImageInputRef.value?.click());
+    toolbar.addHandler('image', () => {
+      try {
+        const sel = quill.getSelection();
+        if (sel && typeof sel.index === 'number') {
+          savedSelectionIndex.value = sel.index;
+        }
+      } catch (e) {}
+      editorImageInputRef.value?.click();
+    });
   }
 
   // Add rich tooltips to toolbar buttons
@@ -294,21 +311,29 @@ const insertHtmlSnippet = (snippetHtml) => {
   if (quillInstance.value) {
     try {
       quillInstance.value.focus();
-      let index = 0;
+      let index = null;
+
       try {
         const selection = quillInstance.value.getSelection();
         if (selection && typeof selection.index === 'number') {
           index = selection.index;
-        } else {
-          index = Math.max(0, quillInstance.value.getLength() - 1);
         }
-      } catch (selErr) {
+      } catch (selErr) {}
+
+      if (index === null && savedSelectionIndex.value !== null) {
+        index = savedSelectionIndex.value;
+      }
+
+      if (index === null) {
         index = Math.max(0, quillInstance.value.getLength() - 1);
       }
 
       quillInstance.value.clipboard.dangerouslyPasteHTML(index, snippetHtml);
+
+      const newIndex = index + 1;
+      savedSelectionIndex.value = newIndex;
       try {
-        quillInstance.value.setSelection(index + 1);
+        quillInstance.value.setSelection(newIndex);
       } catch (setSelErr) {}
     } catch (e) {
       console.warn('Fallback inserting HTML snippet:', e);
