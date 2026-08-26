@@ -860,48 +860,59 @@ const insertManualChart = () => {
 
           <!-- Professional Visual Editor Section -->
           <div class="space-y-3 mt-6">
-            <!-- Sticky Floating Top Action Bar -->
-            <div class="sticky top-0 z-40 bg-[#060807] pt-1 pb-1">
-              <div class="flex flex-wrap items-center justify-between gap-3 bg-[#090b0a] p-3 rounded-xl border border-emerald-950/40 shadow-lg">
-                <div class="flex items-center gap-2">
-                  <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-400 px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-800/40">
-                    ISI ARTIKEL RESEARCH
-                  </span>
-                  <span class="text-xs text-slate-400 font-medium hidden sm:inline">Arahkan kursor pada ikon untuk melihat fungsi tombol</span>
-                </div>
+            <!-- Top Helper Action Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-[#090b0a] p-3 rounded-xl border border-emerald-950/40 shadow-sm">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-400 px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-800/40">
+                  ISI ARTIKEL RESEARCH
+                </span>
+                <span class="text-xs text-slate-400 font-medium hidden sm:inline">Arahkan kursor pada ikon untuk melihat fungsi tombol</span>
+              </div>
 
-                <!-- Extra Helper Buttons for Manual Table & Chart Creation -->
-                <div class="flex items-center gap-2">
-                  <button 
-                    type="button" 
-                    @click="showTableModal = true"
-                    class="px-3 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-300 flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95"
-                    title="Buat & Sisipkan Tabel Manual dengan Baris/Kolom Kustom"
-                  >
-                    <TableIcon class="w-3.5 h-3.5 text-emerald-400" />
-                    + Buat Tabel Manual
-                  </button>
-                  <button 
-                    type="button" 
-                    @click="showChartModal = true"
-                    class="px-3 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-300 flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95"
-                    title="Buat & Sisipkan Grafik Riset Saham (Bar, Line, Pie)"
-                  >
-                    <BarChart3 class="w-3.5 h-3.5 text-emerald-400" />
-                    + Buat Grafik Riset
-                  </button>
-                </div>
+              <!-- Extra Helper Buttons for Manual Table & Chart Creation -->
+              <div class="flex items-center gap-2">
+                <button 
+                  type="button" 
+                  @click="showTableModal = true"
+                  class="px-3 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-300 flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95"
+                  title="Buat & Sisipkan Tabel Manual dengan Baris/Kolom Kustom"
+                >
+                  <TableIcon class="w-3.5 h-3.5 text-emerald-400" />
+                  + Buat Tabel Manual
+                </button>
+                <button 
+                  type="button" 
+                  @click="showChartModal = true"
+                  class="px-3 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-300 flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95"
+                  title="Buat & Sisipkan Grafik Riset Saham (Bar, Line, Pie)"
+                >
+                  <BarChart3 class="w-3.5 h-3.5 text-emerald-400" />
+                  + Buat Grafik Riset
+                </button>
               </div>
             </div>
 
             <!-- Hidden Image Input for Editor Upload Handler -->
             <input 
               type="file" 
-              ref="editorImageInputRef" 
-              accept="image/*" 
+              ref="quillFileInput" 
               class="hidden" 
-              @change="handleEditorImageChange" 
+              accept="image/*" 
+              @change="handleQuillImageUpload" 
             />
+
+            <!-- Main Quill Editor Container (No overflow-hidden so sticky toolbar works) -->
+            <div class="bg-[#090b0a] border border-emerald-950/40 rounded-xl quill-wrapper shadow-inner">
+              <QuillEditor 
+                theme="snow" 
+                :toolbar="toolbarOptions"
+                :content="initialContent" 
+                contentType="html"
+                @update:content="onEditorContentUpdate"
+                @ready="onEditorReady"
+                style="min-height: 480px; color: white;" 
+              />
+            </div>
 
             <!-- Dynamic Floating Table Context Toolbar (Fixed at bottom-center of screen) -->
             <div v-if="activeTableTd" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex flex-wrap items-center gap-2 p-3 bg-[#121614]/95 backdrop-blur-md border-2 border-emerald-500/80 rounded-2xl shadow-2xl animate-fade-in max-w-[95vw]">
@@ -1250,14 +1261,16 @@ const insertManualChart = () => {
   background: rgba(16, 185, 129, 0.15) !important;
 }
 
-/* Sticky Main Editor Toolbar on Scroll */
+/* Sticky Main Editor Toolbar on Scroll (80px clears MitraLayout sticky top bar) */
 .quill-wrapper .ql-toolbar.ql-snow {
   position: sticky !important;
-  top: 52px !important;
-  z-index: 35 !important;
-  background-color: #090b0a !important;
+  top: 80px !important;
+  z-index: 25 !important;
+  background-color: #0d110f !important;
   border-bottom: 1px solid rgba(16, 185, 129, 0.4) !important;
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.8) !important;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.9) !important;
+  border-top-left-radius: 0.75rem !important;
+  border-top-right-radius: 0.75rem !important;
 }
 
 .quill-wrapper .ql-editor img {

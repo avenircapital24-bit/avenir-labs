@@ -1225,8 +1225,8 @@ const insertDivider = () => {
               </button>
             </div>
 
-            <!-- WYSIWYG Visual Editor Mode -->
-            <div v-if="!isRawHtmlMode" @paste="handleQuillPaste" class="bg-[#090b0a] border border-emerald-950/40 rounded-xl overflow-hidden quill-wrapper shadow-inner">
+            <!-- WYSIWYG Visual Editor Mode (No overflow-hidden so sticky toolbar works) -->
+            <div v-if="!isRawHtmlMode" @paste="handleQuillPaste" class="bg-[#090b0a] border border-emerald-950/40 rounded-xl quill-wrapper shadow-inner">
               <QuillEditor 
                 theme="snow" 
                 :toolbar="toolbarOptions"
@@ -1505,14 +1505,16 @@ const insertDivider = () => {
   color: #10b981 !important;
 }
 
-/* Sticky Main Editor Toolbar on Scroll */
+/* Sticky Main Editor Toolbar on Scroll (80px clears AdminLayout sticky top bar) */
 .quill-wrapper .ql-toolbar.ql-snow {
   position: sticky !important;
-  top: 52px !important;
-  z-index: 35 !important;
-  background-color: #090b0a !important;
+  top: 80px !important;
+  z-index: 25 !important;
+  background-color: #0d110f !important;
   border-bottom: 1px solid rgba(16, 185, 129, 0.4) !important;
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.8) !important;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.9) !important;
+  border-top-left-radius: 0.75rem !important;
+  border-top-right-radius: 0.75rem !important;
 }
 
 .quill-wrapper .ql-editor img {
