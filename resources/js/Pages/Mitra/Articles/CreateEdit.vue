@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue';
 import { Head, useForm, Link } from '@inertiajs/vue3';
 import MitraLayout from '@/Layouts/MitraLayout.vue';
-import { Save, ChevronLeft, Image as ImageIcon } from '@lucide/vue';
+import { Save, ChevronLeft, Image as ImageIcon, Info } from '@lucide/vue';
 import { QuillEditor } from '@vueup/vue-quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
 
@@ -23,7 +23,7 @@ const form = useForm({
   excerpt: props.article?.excerpt || '',
   content: props.article?.content || '',
   is_paid: props.article?.is_paid ? true : false,
-  status: props.article?.status || 'published',
+  status: props.article?.status === 'draft' ? 'draft' : 'pending_approval',
   image: ''
 });
 
@@ -153,6 +153,15 @@ const insertImageToQuill = (url) => {
         </div>
       </div>
 
+      <!-- Info Banner Approval -->
+      <div class="p-4 bg-amber-500/10 border border-amber-500/30 rounded-xl flex items-start gap-3 text-amber-300 text-xs leading-relaxed">
+        <Info class="w-5 h-5 shrink-0 text-amber-400 mt-0.5" />
+        <div>
+          <strong class="font-bold text-amber-200 block mb-0.5">Alur Approval Artikel Mitra:</strong>
+          Artikel yang Anda buat/edit tidak langsung terpublikasi secara otomatis ke publik. Setiap artikel wajib diajukan dengan status <strong>Menunggu Approval</strong> agar dapat direview, disetujui, dan dipublikasikan oleh Tim Internal Avenir.
+        </div>
+      </div>
+
       <form @submit.prevent="submit" class="bg-[#121614] border border-emerald-950/30 rounded-2xl overflow-hidden shadow-xl shadow-slate-950/20">
         <div class="p-6 md:p-8 space-y-6">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -194,14 +203,14 @@ const insertImageToQuill = (url) => {
 
             <!-- Status -->
             <div class="space-y-1">
-              <label for="status" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Status</label>
+              <label for="status" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Status Pengajuan</label>
               <select 
                 id="status"
                 v-model="form.status"
                 class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500 transition-all"
               >
-                <option value="published">Published</option>
-                <option value="draft">Draft</option>
+                <option value="pending_approval">Ajukan Approval (Tim Internal)</option>
+                <option value="draft">Draft (Simpan Sementara)</option>
               </select>
             </div>
 
@@ -308,7 +317,7 @@ const insertImageToQuill = (url) => {
             class="inline-flex items-center px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-sm font-semibold text-white rounded-xl shadow-lg shadow-emerald-600/20 transition-all duration-200 cursor-pointer"
           >
             <Save class="w-4 h-4 mr-2" />
-            {{ isEdit ? 'Perbarui Artikel' : 'Simpan Artikel' }}
+            {{ form.status === 'draft' ? (isEdit ? 'Simpan Draft' : 'Simpan Draft') : (isEdit ? 'Perbarui & Ajukan Approval' : 'Kirim & Ajukan Approval') }}
           </button>
         </div>
       </form>

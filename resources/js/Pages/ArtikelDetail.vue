@@ -425,7 +425,7 @@ const jsonLdSchema = computed(() => {
         <!-- Lock Overlay Gate -->
         <Paywall 
           v-if="isLocked"
-          :price="'Setelah trial: mulai <strong>Rp 149.000 / bulan</strong>'"
+          :price="'Setelah trial: mulai <strong>' + ($page.props.starting_subscription_price || 'Rp 99.000 / bulan') + '</strong>'"
         />
       </div>
 

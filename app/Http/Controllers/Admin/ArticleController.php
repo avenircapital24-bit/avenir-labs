@@ -146,8 +146,13 @@ class ArticleController extends Controller
             $data['published_at'] = now();
         }
 
-        $data['user_id'] = auth()->id();
-        $data['author'] = auth()->user()->name ?? 'Tim Avenir Research';
+        // Jangan menimpa user_id dan author milik mitra jika artikel ini dibuat oleh mitra
+        if (!$article->user_id) {
+            $data['user_id'] = auth()->id();
+        }
+        if (!$article->author) {
+            $data['author'] = auth()->user()->name ?? 'Tim Avenir Research';
+        }
 
         unset($data['is_preview']);
 
@@ -161,6 +166,16 @@ class ArticleController extends Controller
         }
 
         return redirect()->route('admin.articles.index')->with('success', 'Artikel berhasil diperbarui');
+    }
+
+    public function approve(Article $article)
+    {
+        $article->update([
+            'status' => 'published',
+            'published_at' => $article->published_at ?? now(),
+        ]);
+
+        return redirect()->back()->with('success', 'Artikel "' . $article->title . '" berhasil disetujui dan dipublikasikan!');
     }
 
     public function destroy(Article $article)

@@ -71,13 +71,22 @@ class ArticleController extends Controller
 
         $data['user_id'] = auth()->id();
         $data['author'] = auth()->user()->name;
-        if ($data['status'] === 'published') {
-            $data['published_at'] = now();
+
+        // Mitra artikel tidak langsung published, melainkan pending_approval kecuali disimpan sebagai draft
+        if ($data['status'] !== 'draft') {
+            $data['status'] = 'pending_approval';
+        }
+        $data['published_at'] = null;
+
+        $article = Article::create($data);
+
+        // Jika diajukan untuk approval (pending_approval), kirim notifikasi email ke tim internal
+        if ($article->status === 'pending_approval') {
+            $this->sendApprovalNotificationToInternalTeam($article);
+            return redirect()->route('mitra.articles.index')->with('success', 'Artikel berhasil diajukan dan menunggu approval dari Tim Internal.');
         }
 
-        Article::create($data);
-
-        return redirect()->route('mitra.articles.index')->with('success', 'Artikel berhasil ditambahkan');
+        return redirect()->route('mitra.articles.index')->with('success', 'Artikel berhasil disimpan sebagai Draft.');
     }
 
     public function edit(Article $article)
@@ -137,8 +146,11 @@ class ArticleController extends Controller
         }
         unset($data['image']);
 
-        if ($data['status'] === 'published' && !$article->published_at) {
-            $data['published_at'] = now();
+        $previousStatus = $article->status;
+
+        // Mitra artikel tidak boleh langsung publish sendiri, wajib lewat approval kecuali draft
+        if ($data['status'] !== 'draft') {
+            $data['status'] = 'pending_approval';
         }
 
         $data['user_id'] = auth()->id();
@@ -146,7 +158,47 @@ class ArticleController extends Controller
 
         $article->update($data);
 
-        return redirect()->route('mitra.articles.index')->with('success', 'Artikel berhasil diperbarui');
+        // Kirim email jika status berubah atau diajukan kembali untuk approval
+        if ($article->status === 'pending_approval' && $previousStatus !== 'pending_approval') {
+            $this->sendApprovalNotificationToInternalTeam($article);
+            return redirect()->route('mitra.articles.index')->with('success', 'Artikel berhasil diperbarui dan diajukan ke Tim Internal untuk approval.');
+        }
+
+        return redirect()->route('mitra.articles.index')->with('success', 'Artikel berhasil diperbarui.');
+    }
+
+    /**
+     * Kirim email notifikasi ke Tim Internal ketika ada artikel mitra yang butuh diapprove.
+     */
+    protected function sendApprovalNotificationToInternalTeam(Article $article): void
+    {
+        try {
+            $recipients = \App\Models\User::role(['admin', 'tim_internal'])->pluck('email')->filter()->unique()->toArray();
+            
+            if (empty($recipients)) {
+                $fallback = env('ADMIN_NOTIFICATION_EMAIL', config('mail.from.address', 'admin@researchavenir.com'));
+                if (!empty($fallback)) {
+                    $recipients = [$fallback];
+                }
+            }
+
+            if (!empty($recipients)) {
+                $user = auth()->user();
+                $mailable = new \App\Mail\MitraArticleApprovalNotification(
+                    articleTitle: $article->title,
+                    mitraName: $user ? $user->name : ($article->author ?? 'Mitra Avenir'),
+                    mitraEmail: $user ? $user->email : '-',
+                    category: $article->category ?? 'Edukasi',
+                    excerpt: $article->excerpt ?? '',
+                    submittedAt: now()->format('d M Y, H:i') . ' WIB',
+                    reviewUrl: route('admin.articles.edit', $article->id)
+                );
+
+                \Illuminate\Support\Facades\Mail::to($recipients)->send($mailable);
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Gagal mengirim email notifikasi approval artikel mitra: ' . $e->getMessage());
+        }
     }
 
     public function destroy(Article $article)

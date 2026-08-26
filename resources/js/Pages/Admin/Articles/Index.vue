@@ -3,7 +3,7 @@ import { ref } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import DataTable from '@/Components/DataTable.vue';
-import { Plus, Trash2, LibraryBig, Crown, Star } from '@lucide/vue';
+import { Plus, Trash2, LibraryBig, Crown, Star, CheckCircle } from '@lucide/vue';
 import Swal from 'sweetalert2';
 
 const props = defineProps({
@@ -27,6 +27,25 @@ const selectedItems = ref([]);
 
 const handleEdit = (item) => {
   router.get(route('admin.articles.edit', item.id));
+};
+
+const handleApprove = async (item) => {
+  const result = await Swal.fire({
+    title: 'Approve Artikel Mitra',
+    text: `Apakah Anda yakin ingin menyetujui dan mempublikasikan artikel "${item.title}"?`,
+    icon: 'question',
+    showCancelButton: true,
+    confirmButtonColor: '#10b981',
+    cancelButtonColor: '#64748b',
+    confirmButtonText: 'Ya, Approve & Publish!',
+    cancelButtonText: 'Batal',
+    background: '#121614',
+    color: '#cbd5e1'
+  });
+
+  if (result.isConfirmed) {
+    router.post(route('admin.articles.approve', item.id));
+  }
 };
 
 const toggleEditorPick = (item) => {
@@ -129,6 +148,44 @@ const handleBulkDelete = async () => {
           >
             <template #cell(author)="{ item }">
               {{ typeof item.author === 'object' && item.author !== null ? item.author.name : item.author }}
+            </template>
+            <template #cell(status)="{ item }">
+              <div class="flex items-center gap-2">
+                <span 
+                  v-if="item.status === 'published'" 
+                  class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                >
+                  Published
+                </span>
+                <span 
+                  v-else-if="item.status === 'pending_approval'" 
+                  class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                >
+                  Menunggu Approval
+                </span>
+                <span 
+                  v-else-if="item.status === 'rejected'" 
+                  class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20"
+                >
+                  Ditolak
+                </span>
+                <span 
+                  v-else 
+                  class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700"
+                >
+                  Draft
+                </span>
+
+                <button 
+                  v-if="item.status === 'pending_approval'"
+                  @click="handleApprove(item)"
+                  class="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600/90 hover:bg-emerald-600 text-white rounded-lg text-xs font-semibold shadow-sm transition-all cursor-pointer"
+                  title="Approve & Publish Artikel Ini"
+                >
+                  <CheckCircle class="w-3.5 h-3.5" />
+                  Approve
+                </button>
+              </div>
             </template>
             <template #cell(badge)="{ item }">
               <button 

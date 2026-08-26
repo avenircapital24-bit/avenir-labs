@@ -35,12 +35,23 @@ class HandleInertiaRequests extends Middleware
             $user->load(['partner', 'roles']);
         }
         
+        $startingSubscriptionPrice = 'Rp 99.000 / bulan';
+        try {
+            $minPrice = \App\Models\SubscriptionPackage::where('is_active', true)->get()->map(fn($p) => $p->active_price)->min();
+            if ($minPrice && $minPrice > 0) {
+                $startingSubscriptionPrice = 'Rp ' . number_format($minPrice, 0, ',', '.') . ' / bulan';
+            }
+        } catch (\Throwable $e) {
+            // fallback
+        }
+
         return [
 
             ...parent::share($request),
             'auth' => [
                 'user' => $user,
             ],
+            'starting_subscription_price' => $startingSubscriptionPrice,
             'notifications' => DB::table('notifications')
                 ->orderBy('created_at', 'desc')
                 ->limit(10)

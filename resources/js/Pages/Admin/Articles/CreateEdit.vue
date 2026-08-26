@@ -2,7 +2,7 @@
 import { ref, computed, watch } from 'vue';
 import { Head, useForm, Link, usePage } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
-import { Save, ChevronLeft, Image as ImageIcon, Eye, FileCode } from '@lucide/vue';
+import { Save, ChevronLeft, Image as ImageIcon, Eye, FileCode, CheckCircle, Info } from '@lucide/vue';
 import { QuillEditor } from '@vueup/vue-quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
 
@@ -249,6 +249,17 @@ const insertImageToQuill = (url) => {
         </div>
       </div>
 
+      <!-- Approval Notice Banner if Pending Approval -->
+      <div v-if="props.article?.status === 'pending_approval'" class="p-4 bg-amber-500/10 border border-amber-500/30 rounded-xl flex items-center justify-between gap-4 text-amber-300 text-xs">
+        <div class="flex items-center gap-3">
+          <Info class="w-5 h-5 shrink-0 text-amber-400" />
+          <div>
+            <strong class="font-bold text-amber-200 block">Artikel Menunggu Approval:</strong>
+            Artikel ini dibuat/diajukan oleh {{ typeof props.article.author === 'object' ? props.article.author?.name : props.article.author }}. Silakan review konten dan klik "Approve & Publish" untuk menayangkan artikel.
+          </div>
+        </div>
+      </div>
+
       <form @submit.prevent="saveAndPublish" class="bg-[#121614] border border-emerald-950/30 rounded-2xl overflow-hidden shadow-xl shadow-slate-950/20">
         <div class="p-6 md:p-8 space-y-6">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -290,14 +301,16 @@ const insertImageToQuill = (url) => {
 
             <!-- Status -->
             <div class="space-y-1">
-              <label for="status" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Status</label>
+              <label for="status" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Status Artikel</label>
               <select 
                 id="status"
                 v-model="form.status"
                 class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500 transition-all"
               >
                 <option value="published">Published</option>
+                <option value="pending_approval">Menunggu Approval</option>
                 <option value="draft">Draft</option>
+                <option value="rejected">Ditolak</option>
               </select>
             </div>
 
