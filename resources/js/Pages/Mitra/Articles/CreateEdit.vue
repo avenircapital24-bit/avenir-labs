@@ -1,10 +1,10 @@
 <script setup>
-import { ref, watch, computed } from 'vue';
+import { ref, watch, computed, onMounted, onUnmounted } from 'vue';
 import { Head, useForm, Link } from '@inertiajs/vue3';
 import MitraLayout from '@/Layouts/MitraLayout.vue';
 import { 
   Save, ChevronLeft, Image as ImageIcon, Info, Table as TableIcon, 
-  BarChart3, Plus, X, Check, HelpCircle, AlertTriangle 
+  BarChart3, Plus, X, Check, HelpCircle, AlertTriangle, Maximize2, Minimize2 
 } from '@lucide/vue';
 import { QuillEditor } from '@vueup/vue-quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
@@ -405,6 +405,36 @@ const insertHtmlSnippet = (snippetHtml) => {
     form.content = (form.content || '') + '\n' + snippetHtml;
   }
 };
+
+// ----------------------------------------------------
+// FULLSCREEN DISTRACTION-FREE EDITOR MODE LOGIC
+// ----------------------------------------------------
+const isFullscreenEditor = ref(false);
+
+const toggleFullscreenEditor = () => {
+  isFullscreenEditor.value = !isFullscreenEditor.value;
+  if (isFullscreenEditor.value) {
+    document.body.style.overflow = 'hidden';
+  } else {
+    document.body.style.overflow = '';
+  }
+};
+
+const handleKeyDown = (e) => {
+  if (e.key === 'Escape' && isFullscreenEditor.value) {
+    isFullscreenEditor.value = false;
+    document.body.style.overflow = '';
+  }
+};
+
+onMounted(() => {
+  window.addEventListener('keydown', handleKeyDown);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeyDown);
+  document.body.style.overflow = '';
+});
 
 // ----------------------------------------------------
 // DYNAMIC TABLE CONTEXT TOOLBAR LOGIC (Canva / CKEditor Style)
@@ -856,17 +886,23 @@ const insertManualChart = () => {
           </div>
 
           <!-- Professional Visual Editor Section -->
-          <div class="space-y-3 mt-6">
+          <div :class="[
+            isFullscreenEditor 
+              ? 'fixed inset-0 z-50 bg-[#060807] p-6 overflow-y-auto flex flex-col gap-4 animate-fade-in' 
+              : 'space-y-3 mt-6'
+          ]">
             <!-- Top Helper Action Bar -->
             <div class="flex flex-wrap items-center justify-between gap-3 bg-[#090b0a] p-3 rounded-xl border border-emerald-950/40 shadow-sm">
               <div class="flex items-center gap-2">
                 <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-400 px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-800/40">
                   ISI ARTIKEL RESEARCH
                 </span>
-                <span class="text-xs text-slate-400 font-medium hidden sm:inline">Arahkan kursor pada ikon untuk melihat fungsi tombol</span>
+                <span class="text-xs text-slate-400 font-medium hidden sm:inline">
+                  {{ isFullscreenEditor ? 'Mode Fullscreen (Tekan ESC untuk keluar)' : 'Arahkan kursor pada ikon untuk melihat fungsi tombol' }}
+                </span>
               </div>
 
-              <!-- Extra Helper Buttons for Manual Table & Chart Creation -->
+              <!-- Extra Helper Buttons for Manual Table, Chart Creation & FULLSCREEN -->
               <div class="flex items-center gap-2">
                 <button 
                   type="button" 
@@ -886,6 +922,23 @@ const insertManualChart = () => {
                   <BarChart3 class="w-3.5 h-3.5 text-emerald-400" />
                   + Buat Grafik Riset
                 </button>
+
+                <!-- Fullscreen Toggle Button -->
+                <button 
+                  type="button" 
+                  @click="toggleFullscreenEditor"
+                  :class="[
+                    isFullscreenEditor 
+                      ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg border-emerald-400' 
+                      : 'bg-[#121614] hover:bg-emerald-950/80 border-emerald-500/30 text-emerald-300',
+                    'px-3 py-1.5 border rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95'
+                  ]"
+                  :title="isFullscreenEditor ? 'Keluar Mode Layar Penuh (Esc)' : 'Mode Layar Penuh / Distraction-Free (Fullscreen)'"
+                >
+                  <Maximize2 v-if="!isFullscreenEditor" class="w-3.5 h-3.5 text-emerald-400" />
+                  <Minimize2 v-else class="w-3.5 h-3.5 text-white" />
+                  <span>{{ isFullscreenEditor ? 'Keluar Fullscreen' : 'Mode Fullscreen' }}</span>
+                </button>
               </div>
             </div>
 
@@ -898,8 +951,11 @@ const insertManualChart = () => {
               @change="handleQuillImageUpload" 
             />
 
-            <!-- Main Quill Editor Container (No overflow-hidden so sticky toolbar works) -->
-            <div class="bg-[#090b0a] border border-emerald-950/40 rounded-xl quill-wrapper shadow-inner">
+            <!-- Main Quill Editor Container -->
+            <div :class="[
+              'bg-[#090b0a] border border-emerald-950/40 rounded-xl quill-wrapper shadow-inner',
+              isFullscreenEditor ? 'flex-1 flex flex-col min-h-[calc(100vh-160px)]' : ''
+            ]">
               <QuillEditor 
                 theme="snow" 
                 :toolbar="toolbarOptions"
@@ -907,7 +963,7 @@ const insertManualChart = () => {
                 contentType="html"
                 @update:content="onEditorContentUpdate"
                 @ready="onEditorReady"
-                style="min-height: 480px; color: white;" 
+                :style="{ minHeight: isFullscreenEditor ? 'calc(100vh - 230px)' : '480px', color: 'white' }"
               />
             </div>
 

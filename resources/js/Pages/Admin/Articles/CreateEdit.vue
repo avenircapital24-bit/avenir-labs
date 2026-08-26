@@ -1,10 +1,10 @@
 <script setup>
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { Head, useForm, Link, usePage } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { 
   Save, ChevronLeft, Image as ImageIcon, Eye, FileCode, CheckCircle, Info,
-  Table, Target, AlertTriangle, Code, Minus
+  Table, Target, AlertTriangle, Code, Minus, Maximize2, Minimize2
 } from '@lucide/vue';
 import { QuillEditor } from '@vueup/vue-quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
@@ -564,6 +564,36 @@ const insertRiskBox = () => {
 };
 
 // ----------------------------------------------------
+// FULLSCREEN DISTRACTION-FREE EDITOR MODE LOGIC
+// ----------------------------------------------------
+const isFullscreenEditor = ref(false);
+
+const toggleFullscreenEditor = () => {
+  isFullscreenEditor.value = !isFullscreenEditor.value;
+  if (isFullscreenEditor.value) {
+    document.body.style.overflow = 'hidden';
+  } else {
+    document.body.style.overflow = '';
+  }
+};
+
+const handleKeyDown = (e) => {
+  if (e.key === 'Escape' && isFullscreenEditor.value) {
+    isFullscreenEditor.value = false;
+    document.body.style.overflow = '';
+  }
+};
+
+onMounted(() => {
+  window.addEventListener('keydown', handleKeyDown);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeyDown);
+  document.body.style.overflow = '';
+});
+
+// ----------------------------------------------------
 // DYNAMIC TABLE CONTEXT TOOLBAR LOGIC (Fixed Floating Pill)
 // ----------------------------------------------------
 const activeTableTd = ref(null);
@@ -1015,16 +1045,21 @@ const insertDivider = () => {
           </div>
 
           <!-- Professional WordPress/Blogspot Style Editor Section for Admin -->
-          <div class="space-y-3 mt-6">
-            <!-- Sticky Floating Top Action Bar -->
-            <div class="sticky top-0 z-40 bg-[#060807] pt-1 pb-1">
-              <div class="flex flex-wrap items-center justify-between gap-3 bg-[#090b0a] p-3 rounded-xl border border-emerald-950/40 shadow-lg">
-                <div class="flex items-center gap-2">
-                  <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-400 px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-800/40">
-                    ISI ARTIKEL RESEARCH (ADMIN)
-                  </span>
-                  <span class="text-xs text-slate-400 font-medium">Editor Visual & HTML Raw</span>
-                </div>
+          <div :class="[
+            isFullscreenEditor 
+              ? 'fixed inset-0 z-50 bg-[#060807] p-6 overflow-y-auto flex flex-col gap-4 animate-fade-in' 
+              : 'space-y-3 mt-6'
+          ]">
+            <!-- Header & Visual/HTML Mode Switcher -->
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-[#090b0a] p-3 rounded-xl border border-emerald-950/40 shadow-sm">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-400 px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-800/40">
+                  ISI ARTIKEL RESEARCH (ADMIN)
+                </span>
+                <span class="text-xs text-slate-400 font-medium">
+                  {{ isFullscreenEditor ? 'Mode Fullscreen (Tekan ESC untuk keluar)' : 'Editor Visual & HTML Raw' }}
+                </span>
+              </div>
 
               <div class="flex items-center gap-2">
                 <!-- Mode Switcher Tabs -->
@@ -1052,6 +1087,23 @@ const insertDivider = () => {
                     Kode HTML (Raw)
                   </button>
                 </div>
+
+                <!-- Fullscreen Toggle Button -->
+                <button 
+                  type="button" 
+                  @click="toggleFullscreenEditor"
+                  :class="[
+                    isFullscreenEditor 
+                      ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg border-emerald-400' 
+                      : 'bg-[#121614] hover:bg-emerald-950/80 border-emerald-500/30 text-emerald-300',
+                    'px-3 py-1.5 border rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95'
+                  ]"
+                  :title="isFullscreenEditor ? 'Keluar Mode Layar Penuh (Esc)' : 'Mode Layar Penuh / Distraction-Free (Fullscreen)'"
+                >
+                  <Maximize2 v-if="!isFullscreenEditor" class="w-3.5 h-3.5 text-emerald-400" />
+                  <Minimize2 v-else class="w-3.5 h-3.5 text-white" />
+                  <span>{{ isFullscreenEditor ? 'Keluar Fullscreen' : 'Mode Fullscreen' }}</span>
+                </button>
               </div>
             </div>
 
@@ -1162,7 +1214,6 @@ const insertDivider = () => {
                 Import File HTML
               </button>
             </div>
-          </div>
 
             <!-- Dynamic Floating Table Context Toolbar (Fixed at bottom-center of screen) -->
             <div v-if="activeTableTd" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex flex-wrap items-center gap-2 p-3 bg-[#121614]/95 backdrop-blur-md border-2 border-emerald-500/80 rounded-2xl shadow-2xl animate-fade-in max-w-[95vw]">
@@ -1220,8 +1271,15 @@ const insertDivider = () => {
               </button>
             </div>
 
-            <!-- WYSIWYG Visual Editor Mode (No overflow-hidden so sticky toolbar works) -->
-            <div v-if="!isRawHtmlMode" @paste="handleQuillPaste" class="bg-[#090b0a] border border-emerald-950/40 rounded-xl quill-wrapper shadow-inner">
+            <!-- WYSIWYG Visual Editor Mode -->
+            <div 
+              v-if="!isRawHtmlMode" 
+              @paste="handleQuillPaste" 
+              :class="[
+                'bg-[#090b0a] border border-emerald-950/40 rounded-xl quill-wrapper shadow-inner',
+                isFullscreenEditor ? 'flex-1 flex flex-col min-h-[calc(100vh-200px)]' : ''
+              ]"
+            >
               <QuillEditor 
                 theme="snow" 
                 :toolbar="toolbarOptions"
@@ -1229,7 +1287,7 @@ const insertDivider = () => {
                 contentType="html"
                 @update:content="onEditorContentUpdate"
                 @ready="onEditorReady"
-                style="min-height: 480px; color: white;" 
+                :style="{ minHeight: isFullscreenEditor ? 'calc(100vh - 280px)' : '480px', color: 'white' }"
               />
             </div>
             
