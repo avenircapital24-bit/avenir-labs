@@ -187,6 +187,26 @@ const addTooltipsToQuillToolbar = (quill) => {
 };
 
 const savedSelectionIndex = ref(null);
+const pendingInsertIndex = ref(null);
+
+const lockInsertIndex = () => {
+  let idx = null;
+  if (quillInstance.value) {
+    try {
+      const sel = quillInstance.value.getSelection();
+      if (sel && typeof sel.index === 'number') {
+        idx = sel.index;
+      }
+    } catch (e) {}
+  }
+  if (idx === null || idx === undefined) {
+    idx = savedSelectionIndex.value;
+  }
+  if ((idx === null || idx === undefined) && quillInstance.value) {
+    idx = Math.max(0, quillInstance.value.getLength() - 1);
+  }
+  pendingInsertIndex.value = idx;
+};
 
 const onEditorReady = (quill) => {
   quillInstance.value = quill;
@@ -194,7 +214,10 @@ const onEditorReady = (quill) => {
   // Track selection change so we remember exact cursor position before file picker opens!
   quill.on('selection-change', (range) => {
     if (range && typeof range.index === 'number') {
-      savedSelectionIndex.value = range.index;
+      // Only update savedSelectionIndex if pendingInsertIndex is NOT currently locked for an ongoing upload!
+      if (pendingInsertIndex.value === null) {
+        savedSelectionIndex.value = range.index;
+      }
     }
   });
 
@@ -214,12 +237,7 @@ const onEditorReady = (quill) => {
     toolbar.addHandler('undo', () => quill.history.undo());
     toolbar.addHandler('redo', () => quill.history.redo());
     toolbar.addHandler('image', () => {
-      try {
-        const sel = quill.getSelection();
-        if (sel && typeof sel.index === 'number') {
-          savedSelectionIndex.value = sel.index;
-        }
-      } catch (e) {}
+      lockInsertIndex();
       editorImageInputRef.value?.click();
     });
   }
@@ -245,6 +263,7 @@ const handleEditorPaste = async (e) => {
       e.preventDefault();
       const file = item.getAsFile();
       if (file) {
+        lockInsertIndex();
         await uploadAndInsertImage(file);
       }
     }
@@ -298,6 +317,9 @@ const uploadAndInsertImage = async (file) => {
 const handleEditorImageChange = async (e) => {
   const file = e.target.files[0];
   if (!file) return;
+  if (pendingInsertIndex.value === null) {
+    lockInsertIndex();
+  }
   await uploadAndInsertImage(file);
   e.target.value = '';
 };
@@ -312,20 +334,28 @@ const insertHtmlSnippet = (snippetHtml) => {
     try {
       let index = null;
 
-      // 1. Try current active selection BEFORE calling focus() (calling focus() resets selection to document end)
-      try {
-        const selection = quillInstance.value.getSelection();
-        if (selection && typeof selection.index === 'number') {
-          index = selection.index;
-        }
-      } catch (selErr) {}
+      // 1. Prioritize locked pendingInsertIndex if set!
+      if (pendingInsertIndex.value !== null && pendingInsertIndex.value !== undefined) {
+        index = pendingInsertIndex.value;
+        pendingInsertIndex.value = null; // unlock
+      }
 
-      // 2. Use saved cursor position captured before file dialog / focus lost
+      // 2. Try current active selection
+      if (index === null || index === undefined) {
+        try {
+          const selection = quillInstance.value.getSelection();
+          if (selection && typeof selection.index === 'number') {
+            index = selection.index;
+          }
+        } catch (selErr) {}
+      }
+
+      // 3. Use saved cursor position captured before focus lost
       if ((index === null || index === undefined) && savedSelectionIndex.value !== null) {
         index = savedSelectionIndex.value;
       }
 
-      // 3. Fallback to end of document
+      // 4. Fallback to end of document
       if (index === null || index === undefined) {
         index = Math.max(0, quillInstance.value.getLength() - 1);
       }
