@@ -401,6 +401,31 @@ const handleEditorImageChange = async (e) => {
 };
 
 const insertImageToQuill = (url) => {
+  if (quillInstance.value && !isRawHtmlMode.value) {
+    try {
+      let index = null;
+      if (pendingInsertIndex.value !== null && pendingInsertIndex.value !== undefined) {
+        index = pendingInsertIndex.value;
+        pendingInsertIndex.value = null;
+      }
+      if ((index === null || index === undefined) && savedSelectionIndex.value !== null) {
+        index = savedSelectionIndex.value;
+      }
+      if (index === null || index === undefined) {
+        index = Math.max(0, quillInstance.value.getLength() - 1);
+      }
+
+      quillInstance.value.focus();
+      quillInstance.value.insertEmbed(index, 'image', url, 'user');
+      const nextIndex = index + 1;
+      quillInstance.value.setSelection(nextIndex, 0, 'user');
+      savedSelectionIndex.value = nextIndex;
+      return;
+    } catch (e) {
+      console.warn('Fallback insertEmbed:', e);
+    }
+  }
+
   const imageSnippet = `<p class="my-4 text-center"><img src="${url}" alt="Grafik Riset Saham" class="max-w-full rounded-xl border border-emerald-950/40 shadow-lg inline-block" /><br/><em class="text-xs text-slate-400 mt-1 inline-block">Sumber: Data Riset / Olahan Analis</em></p>`;
   insertHtmlSnippet(imageSnippet);
 };

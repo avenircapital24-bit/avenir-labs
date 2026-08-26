@@ -247,6 +247,10 @@ const onEditorReady = (quill) => {
 
   // Catch Clipboard Pasted Images
   quill.root.addEventListener('paste', handleEditorPaste);
+
+  // Listen to cell click/navigation to toggle Table Context Toolbar
+  quill.root.addEventListener('click', updateActiveTableCell);
+  quill.root.addEventListener('keyup', updateActiveTableCell);
 };
 
 // Automatic Paste Upload Handler for Copied Screenshots & External Images
@@ -325,6 +329,31 @@ const handleEditorImageChange = async (e) => {
 };
 
 const insertImageToQuill = (url) => {
+  if (quillInstance.value) {
+    try {
+      let index = null;
+      if (pendingInsertIndex.value !== null && pendingInsertIndex.value !== undefined) {
+        index = pendingInsertIndex.value;
+        pendingInsertIndex.value = null;
+      }
+      if ((index === null || index === undefined) && savedSelectionIndex.value !== null) {
+        index = savedSelectionIndex.value;
+      }
+      if (index === null || index === undefined) {
+        index = Math.max(0, quillInstance.value.getLength() - 1);
+      }
+
+      quillInstance.value.focus();
+      quillInstance.value.insertEmbed(index, 'image', url, 'user');
+      const nextIndex = index + 1;
+      quillInstance.value.setSelection(nextIndex, 0, 'user');
+      savedSelectionIndex.value = nextIndex;
+      return;
+    } catch (e) {
+      console.warn('Fallback insertEmbed:', e);
+    }
+  }
+
   const imageSnippet = `<p class="my-4 text-center"><img src="${url}" alt="Gambar Riset Saham" class="max-w-full rounded-xl border border-emerald-950/40 shadow-lg inline-block" /></p>`;
   insertHtmlSnippet(imageSnippet);
 };
@@ -375,6 +404,124 @@ const insertHtmlSnippet = (snippetHtml) => {
     }
   } else {
     localContent.value = (localContent.value || '') + '\n' + snippetHtml;
+  }
+};
+
+// ----------------------------------------------------
+// DYNAMIC TABLE CONTEXT TOOLBAR LOGIC (Canva / CKEditor Style)
+// ----------------------------------------------------
+const activeTableTd = ref(null);
+
+const updateActiveTableCell = () => {
+  if (!quillInstance.value) return;
+  try {
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0) {
+      const range = sel.getRangeAt(0);
+      let node = range.startContainer;
+      if (node.nodeType === 3) node = node.parentNode;
+      
+      const td = node.closest('td, th');
+      if (td && quillInstance.value.root.contains(td)) {
+        activeTableTd.value = td;
+        return;
+      }
+    }
+  } catch (e) {}
+  activeTableTd.value = null;
+};
+
+const addRowToTable = () => {
+  if (!activeTableTd.value) return;
+  const tr = activeTableTd.value.closest('tr');
+  if (!tr) return;
+
+  const newTr = tr.cloneNode(true);
+  const cells = newTr.querySelectorAll('td, th');
+  cells.forEach(cell => {
+    cell.textContent = '...';
+  });
+
+  tr.parentNode.insertBefore(newTr, tr.nextSibling);
+  if (quillInstance.value) {
+    localContent.value = quillInstance.value.root.innerHTML;
+  }
+};
+
+const deleteRowFromTable = () => {
+  if (!activeTableTd.value) return;
+  const tr = activeTableTd.value.closest('tr');
+  if (!tr) return;
+
+  const tbodyOrTable = tr.parentNode;
+  tr.remove();
+
+  if (tbodyOrTable.querySelectorAll('tr').length === 0) {
+    const table = tbodyOrTable.closest('table');
+    if (table) table.remove();
+  }
+
+  activeTableTd.value = null;
+  if (quillInstance.value) {
+    localContent.value = quillInstance.value.root.innerHTML;
+  }
+};
+
+const addColumnToTable = () => {
+  if (!activeTableTd.value) return;
+  const cellIndex = activeTableTd.value.cellIndex;
+  const table = activeTableTd.value.closest('table');
+  if (!table) return;
+
+  const rows = table.querySelectorAll('tr');
+  rows.forEach(row => {
+    const cells = row.children;
+    if (cells[cellIndex]) {
+      const isHeader = cells[cellIndex].tagName.toLowerCase() === 'th';
+      const newCell = document.createElement(isHeader ? 'th' : 'td');
+      newCell.className = cells[cellIndex].className;
+      newCell.textContent = isHeader ? 'Header' : 'Data';
+      row.insertBefore(newCell, cells[cellIndex].nextSibling);
+    }
+  });
+
+  if (quillInstance.value) {
+    localContent.value = quillInstance.value.root.innerHTML;
+  }
+};
+
+const deleteColumnFromTable = () => {
+  if (!activeTableTd.value) return;
+  const cellIndex = activeTableTd.value.cellIndex;
+  const table = activeTableTd.value.closest('table');
+  if (!table) return;
+
+  const rows = table.querySelectorAll('tr');
+  rows.forEach(row => {
+    const cells = row.children;
+    if (cells[cellIndex]) {
+      cells[cellIndex].remove();
+    }
+  });
+
+  if (table.querySelectorAll('td, th').length === 0) {
+    table.remove();
+  }
+
+  activeTableTd.value = null;
+  if (quillInstance.value) {
+    localContent.value = quillInstance.value.root.innerHTML;
+  }
+};
+
+const deleteEntireTable = () => {
+  if (!activeTableTd.value) return;
+  const table = activeTableTd.value.closest('table');
+  if (table) table.remove();
+  activeTableTd.value = null;
+
+  if (quillInstance.value) {
+    localContent.value = quillInstance.value.root.innerHTML;
   }
 };
 
@@ -740,6 +887,62 @@ const insertManualChart = () => {
               @change="handleEditorImageChange" 
             />
 
+            <!-- Dynamic Floating Table Context Toolbar (Appears when activeTableTd is clicked) -->
+            <div v-if="activeTableTd" class="flex flex-wrap items-center gap-2 p-3 bg-[#121614] border border-emerald-500/50 rounded-xl shadow-2xl animate-fade-in my-2">
+              <span class="text-xs font-bold text-emerald-400 flex items-center gap-1.5 px-1">
+                <TableIcon class="w-4 h-4 text-emerald-400" /> Pengaturan Tabel:
+              </span>
+              <div class="h-4 w-px bg-emerald-900/60 mx-1 hidden sm:block"></div>
+              
+              <!-- Baris Controls -->
+              <button 
+                type="button" 
+                @click="addRowToTable" 
+                class="px-2.5 py-1.5 bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 text-xs font-semibold rounded-lg flex items-center gap-1 transition-all cursor-pointer shadow"
+                title="Tambahkan 1 Baris Baru Di Bawah Sel Aktif"
+              >
+                <span>➕</span> Tambahkan 1 Baris
+              </button>
+              <button 
+                type="button" 
+                @click="deleteRowFromTable" 
+                class="px-2.5 py-1.5 bg-rose-950/70 hover:bg-rose-900/90 border border-rose-500/40 text-rose-300 text-xs font-semibold rounded-lg flex items-center gap-1 transition-all cursor-pointer shadow"
+                title="Hapus 1 Baris Tempat Kursor Berada"
+              >
+                <span>🗑️</span> Hapus 1 Baris
+              </button>
+
+              <div class="h-4 w-px bg-emerald-900/60 mx-1 hidden sm:block"></div>
+
+              <!-- Kolom Controls -->
+              <button 
+                type="button" 
+                @click="addColumnToTable" 
+                class="px-2.5 py-1.5 bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 text-xs font-semibold rounded-lg flex items-center gap-1 transition-all cursor-pointer shadow"
+                title="Tambahkan 1 Kolom Baru Di Samping Kanan Sel Aktif"
+              >
+                <span>➕</span> Tambahkan 1 Kolom
+              </button>
+              <button 
+                type="button" 
+                @click="deleteColumnFromTable" 
+                class="px-2.5 py-1.5 bg-rose-950/70 hover:bg-rose-900/90 border border-rose-500/40 text-rose-300 text-xs font-semibold rounded-lg flex items-center gap-1 transition-all cursor-pointer shadow"
+                title="Hapus 1 Kolom Tempat Kursor Berada"
+              >
+                <span>🗑️</span> Hapus 1 Kolom
+              </button>
+
+              <!-- Hapus Tabel Entirely -->
+              <button 
+                type="button" 
+                @click="deleteEntireTable" 
+                class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg flex items-center gap-1 shadow-lg transition-all cursor-pointer ml-auto"
+                title="Hapus Seluruh Tabel Ini"
+              >
+                <span>❌</span> Hapus Tabel
+              </button>
+            </div>
+
             <!-- CKEditor Style Visible Toolbar & Editor Box -->
             <div class="bg-[#090b0a] border border-emerald-950/40 rounded-xl overflow-hidden quill-wrapper shadow-inner">
               <QuillEditor 
@@ -1028,5 +1231,14 @@ const insertManualChart = () => {
 
 .quill-wrapper button:hover {
   background: rgba(16, 185, 129, 0.15) !important;
+}
+
+.quill-wrapper .ql-editor img {
+  max-width: 100% !important;
+  border-radius: 0.75rem !important;
+  margin: 1rem auto !important;
+  display: block !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5) !important;
 }
 </style>
