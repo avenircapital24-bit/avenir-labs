@@ -440,7 +440,7 @@ const addRowToTable = () => {
 
   tr.parentNode.insertBefore(newTr, tr.nextSibling);
   if (quillInstance.value) {
-    localContent.value = quillInstance.value.root.innerHTML;
+    form.content = quillInstance.value.root.innerHTML;
   }
 };
 
@@ -459,7 +459,7 @@ const deleteRowFromTable = () => {
 
   activeTableTd.value = null;
   if (quillInstance.value) {
-    localContent.value = quillInstance.value.root.innerHTML;
+    form.content = quillInstance.value.root.innerHTML;
   }
 };
 
@@ -482,7 +482,7 @@ const addColumnToTable = () => {
   });
 
   if (quillInstance.value) {
-    localContent.value = quillInstance.value.root.innerHTML;
+    form.content = quillInstance.value.root.innerHTML;
   }
 };
 
@@ -506,7 +506,7 @@ const deleteColumnFromTable = () => {
 
   activeTableTd.value = null;
   if (quillInstance.value) {
-    localContent.value = quillInstance.value.root.innerHTML;
+    form.content = quillInstance.value.root.innerHTML;
   }
 };
 
@@ -517,7 +517,7 @@ const deleteEntireTable = () => {
   activeTableTd.value = null;
 
   if (quillInstance.value) {
-    localContent.value = quillInstance.value.root.innerHTML;
+    form.content = quillInstance.value.root.innerHTML;
   }
 };
 
@@ -883,56 +883,56 @@ const insertManualChart = () => {
               @change="handleEditorImageChange" 
             />
 
-            <!-- Dynamic Floating Table Context Toolbar (Appears when activeTableTd is clicked) -->
-            <div v-if="activeTableTd" class="flex flex-wrap items-center gap-2 p-3 bg-[#121614] border border-emerald-500/50 rounded-xl shadow-2xl animate-fade-in my-2">
-              <span class="text-xs font-bold text-emerald-400 flex items-center gap-1.5 px-1">
-                <TableIcon class="w-4 h-4 text-emerald-400" /> Pengaturan Tabel:
+            <!-- Dynamic Floating Table Context Toolbar (Fixed at bottom-center of screen) -->
+            <div v-if="activeTableTd" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex flex-wrap items-center gap-2 p-3 bg-[#121614]/95 backdrop-blur-md border-2 border-emerald-500/80 rounded-2xl shadow-2xl animate-fade-in max-w-[95vw]">
+              <span class="text-xs font-extrabold text-emerald-400 flex items-center gap-1.5 px-1">
+                <TableIcon class="w-4 h-4 text-emerald-400" /> EDIT TABEL AKTIF:
               </span>
-              <div class="h-4 w-px bg-emerald-900/60 mx-1 hidden sm:block"></div>
+              <div class="h-4 w-px bg-emerald-800/60 mx-1 hidden sm:block"></div>
               
               <!-- Baris Controls -->
               <button 
                 type="button" 
                 @click="addRowToTable" 
-                class="px-2.5 py-1.5 bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 text-xs font-semibold rounded-lg flex items-center gap-1 transition-all cursor-pointer shadow"
+                class="px-2.5 py-1.5 bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/50 text-emerald-300 text-xs font-bold rounded-xl flex items-center gap-1 transition-all cursor-pointer shadow-md active:scale-95"
                 title="Tambahkan 1 Baris Baru Di Bawah Sel Aktif"
               >
-                <span>➕</span> Tambahkan 1 Baris
+                <span>➕</span> Tambah Baris
               </button>
               <button 
                 type="button" 
                 @click="deleteRowFromTable" 
-                class="px-2.5 py-1.5 bg-rose-950/70 hover:bg-rose-900/90 border border-rose-500/40 text-rose-300 text-xs font-semibold rounded-lg flex items-center gap-1 transition-all cursor-pointer shadow"
+                class="px-2.5 py-1.5 bg-rose-950/80 hover:bg-rose-900 border border-rose-500/50 text-rose-300 text-xs font-bold rounded-xl flex items-center gap-1 transition-all cursor-pointer shadow-md active:scale-95"
                 title="Hapus 1 Baris Tempat Kursor Berada"
               >
-                <span>🗑️</span> Hapus 1 Baris
+                <span>🗑️</span> Hapus Baris
               </button>
 
-              <div class="h-4 w-px bg-emerald-900/60 mx-1 hidden sm:block"></div>
+              <div class="h-4 w-px bg-emerald-800/60 mx-1 hidden sm:block"></div>
 
               <!-- Kolom Controls -->
               <button 
                 type="button" 
                 @click="addColumnToTable" 
-                class="px-2.5 py-1.5 bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 text-xs font-semibold rounded-lg flex items-center gap-1 transition-all cursor-pointer shadow"
+                class="px-2.5 py-1.5 bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/50 text-emerald-300 text-xs font-bold rounded-xl flex items-center gap-1 transition-all cursor-pointer shadow-md active:scale-95"
                 title="Tambahkan 1 Kolom Baru Di Samping Kanan Sel Aktif"
               >
-                <span>➕</span> Tambahkan 1 Kolom
+                <span>➕</span> Tambah Kolom
               </button>
               <button 
                 type="button" 
                 @click="deleteColumnFromTable" 
-                class="px-2.5 py-1.5 bg-rose-950/70 hover:bg-rose-900/90 border border-rose-500/40 text-rose-300 text-xs font-semibold rounded-lg flex items-center gap-1 transition-all cursor-pointer shadow"
+                class="px-2.5 py-1.5 bg-rose-950/80 hover:bg-rose-900 border border-rose-500/50 text-rose-300 text-xs font-bold rounded-xl flex items-center gap-1 transition-all cursor-pointer shadow-md active:scale-95"
                 title="Hapus 1 Kolom Tempat Kursor Berada"
               >
-                <span>🗑️</span> Hapus 1 Kolom
+                <span>🗑️</span> Hapus Kolom
               </button>
 
               <!-- Hapus Tabel Entirely -->
               <button 
                 type="button" 
                 @click="deleteEntireTable" 
-                class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg flex items-center gap-1 shadow-lg transition-all cursor-pointer ml-auto"
+                class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl flex items-center gap-1 shadow-lg transition-all cursor-pointer active:scale-95 ml-auto"
                 title="Hapus Seluruh Tabel Ini"
               >
                 <span>❌</span> Hapus Tabel
@@ -1237,5 +1237,44 @@ const insertManualChart = () => {
   display: block !important;
   border: 1px solid rgba(16, 185, 129, 0.3) !important;
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* Explicit Table Layout Styles inside Quill Editor */
+.quill-wrapper .ql-editor table {
+  width: 100% !important;
+  border-collapse: collapse !important;
+  margin: 1.5rem 0 !important;
+  background-color: #090b0a !important;
+  border-radius: 0.75rem !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5) !important;
+  display: table !important;
+}
+
+.quill-wrapper .ql-editor tr {
+  display: table-row !important;
+}
+
+.quill-wrapper .ql-editor th {
+  display: table-cell !important;
+  background-color: rgba(6, 78, 59, 0.8) !important;
+  color: #6ee7b7 !important;
+  font-weight: 700 !important;
+  padding: 10px 14px !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+  text-align: left !important;
+}
+
+.quill-wrapper .ql-editor td {
+  display: table-cell !important;
+  padding: 10px 14px !important;
+  border: 1px solid rgba(16, 185, 129, 0.2) !important;
+  color: #e2e8f0 !important;
+  background-color: #0d110f !important;
+}
+
+.quill-wrapper .ql-editor tr:nth-child(even) td {
+  background-color: #121614 !important;
 }
 </style>

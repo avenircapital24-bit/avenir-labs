@@ -316,6 +316,8 @@ const onEditorReady = (quill) => {
 
   addTooltipsToQuillToolbar(quill);
   quill.root.addEventListener('paste', handleEditorPaste);
+  quill.root.addEventListener('click', updateActiveTableCell);
+  quill.root.addEventListener('keyup', updateActiveTableCell);
 };
 
 const handleEditorPaste = async (e) => {
@@ -558,6 +560,124 @@ const insertRiskBox = () => {
 <p></p>
   `;
   insertHtmlSnippet(riskHtml);
+};
+
+// ----------------------------------------------------
+// DYNAMIC TABLE CONTEXT TOOLBAR LOGIC (Fixed Floating Pill)
+// ----------------------------------------------------
+const activeTableTd = ref(null);
+
+const updateActiveTableCell = () => {
+  if (!quillInstance.value) return;
+  try {
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0) {
+      const range = sel.getRangeAt(0);
+      let node = range.startContainer;
+      if (node.nodeType === 3) node = node.parentNode;
+      
+      const td = node.closest('td, th');
+      if (td && quillInstance.value.root.contains(td)) {
+        activeTableTd.value = td;
+        return;
+      }
+    }
+  } catch (e) {}
+  activeTableTd.value = null;
+};
+
+const addRowToTable = () => {
+  if (!activeTableTd.value) return;
+  const tr = activeTableTd.value.closest('tr');
+  if (!tr) return;
+
+  const newTr = tr.cloneNode(true);
+  const cells = newTr.querySelectorAll('td, th');
+  cells.forEach(cell => {
+    cell.textContent = '...';
+  });
+
+  tr.parentNode.insertBefore(newTr, tr.nextSibling);
+  if (quillInstance.value) {
+    form.content = quillInstance.value.root.innerHTML;
+  }
+};
+
+const deleteRowFromTable = () => {
+  if (!activeTableTd.value) return;
+  const tr = activeTableTd.value.closest('tr');
+  if (!tr) return;
+
+  const tbodyOrTable = tr.parentNode;
+  tr.remove();
+
+  if (tbodyOrTable.querySelectorAll('tr').length === 0) {
+    const table = tbodyOrTable.closest('table');
+    if (table) table.remove();
+  }
+
+  activeTableTd.value = null;
+  if (quillInstance.value) {
+    form.content = quillInstance.value.root.innerHTML;
+  }
+};
+
+const addColumnToTable = () => {
+  if (!activeTableTd.value) return;
+  const cellIndex = activeTableTd.value.cellIndex;
+  const table = activeTableTd.value.closest('table');
+  if (!table) return;
+
+  const rows = table.querySelectorAll('tr');
+  rows.forEach(row => {
+    const cells = row.children;
+    if (cells[cellIndex]) {
+      const isHeader = cells[cellIndex].tagName.toLowerCase() === 'th';
+      const newCell = document.createElement(isHeader ? 'th' : 'td');
+      newCell.className = cells[cellIndex].className;
+      newCell.textContent = isHeader ? 'Header' : 'Data';
+      row.insertBefore(newCell, cells[cellIndex].nextSibling);
+    }
+  });
+
+  if (quillInstance.value) {
+    form.content = quillInstance.value.root.innerHTML;
+  }
+};
+
+const deleteColumnFromTable = () => {
+  if (!activeTableTd.value) return;
+  const cellIndex = activeTableTd.value.cellIndex;
+  const table = activeTableTd.value.closest('table');
+  if (!table) return;
+
+  const rows = table.querySelectorAll('tr');
+  rows.forEach(row => {
+    const cells = row.children;
+    if (cells[cellIndex]) {
+      cells[cellIndex].remove();
+    }
+  });
+
+  if (table.querySelectorAll('td, th').length === 0) {
+    table.remove();
+  }
+
+  activeTableTd.value = null;
+  if (quillInstance.value) {
+    form.content = quillInstance.value.root.innerHTML;
+  }
+};
+
+const deleteEntireTable = () => {
+  if (!activeTableTd.value) return;
+  const table = activeTableTd.value.closest('table');
+  if (table) table.remove();
+  activeTableTd.value = null;
+
+  if (quillInstance.value) {
+    form.content = quillInstance.value.root.innerHTML;
+  }
 };
 
 const showTableModal = ref(false);
@@ -1030,6 +1150,62 @@ const insertDivider = () => {
               </button>
             </div>
 
+            <!-- Dynamic Floating Table Context Toolbar (Fixed at bottom-center of screen) -->
+            <div v-if="activeTableTd" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex flex-wrap items-center gap-2 p-3 bg-[#121614]/95 backdrop-blur-md border-2 border-emerald-500/80 rounded-2xl shadow-2xl animate-fade-in max-w-[95vw]">
+              <span class="text-xs font-extrabold text-emerald-400 flex items-center gap-1.5 px-1">
+                <TableIcon class="w-4 h-4 text-emerald-400" /> EDIT TABEL AKTIF:
+              </span>
+              <div class="h-4 w-px bg-emerald-800/60 mx-1 hidden sm:block"></div>
+              
+              <!-- Baris Controls -->
+              <button 
+                type="button" 
+                @click="addRowToTable" 
+                class="px-2.5 py-1.5 bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/50 text-emerald-300 text-xs font-bold rounded-xl flex items-center gap-1 transition-all cursor-pointer shadow-md active:scale-95"
+                title="Tambahkan 1 Baris Baru Di Bawah Sel Aktif"
+              >
+                <span>➕</span> Tambah Baris
+              </button>
+              <button 
+                type="button" 
+                @click="deleteRowFromTable" 
+                class="px-2.5 py-1.5 bg-rose-950/80 hover:bg-rose-900 border border-rose-500/50 text-rose-300 text-xs font-bold rounded-xl flex items-center gap-1 transition-all cursor-pointer shadow-md active:scale-95"
+                title="Hapus 1 Baris Tempat Kursor Berada"
+              >
+                <span>🗑️</span> Hapus Baris
+              </button>
+
+              <div class="h-4 w-px bg-emerald-800/60 mx-1 hidden sm:block"></div>
+
+              <!-- Kolom Controls -->
+              <button 
+                type="button" 
+                @click="addColumnToTable" 
+                class="px-2.5 py-1.5 bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/50 text-emerald-300 text-xs font-bold rounded-xl flex items-center gap-1 transition-all cursor-pointer shadow-md active:scale-95"
+                title="Tambahkan 1 Kolom Baru Di Samping Kanan Sel Aktif"
+              >
+                <span>➕</span> Tambah Kolom
+              </button>
+              <button 
+                type="button" 
+                @click="deleteColumnFromTable" 
+                class="px-2.5 py-1.5 bg-rose-950/80 hover:bg-rose-900 border border-rose-500/50 text-rose-300 text-xs font-bold rounded-xl flex items-center gap-1 transition-all cursor-pointer shadow-md active:scale-95"
+                title="Hapus 1 Kolom Tempat Kursor Berada"
+              >
+                <span>🗑️</span> Hapus Kolom
+              </button>
+
+              <!-- Hapus Tabel Entirely -->
+              <button 
+                type="button" 
+                @click="deleteEntireTable" 
+                class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl flex items-center gap-1 shadow-lg transition-all cursor-pointer active:scale-95 ml-auto"
+                title="Hapus Seluruh Tabel Ini"
+              >
+                <span>❌</span> Hapus Tabel
+              </button>
+            </div>
+
             <!-- WYSIWYG Visual Editor Mode -->
             <div v-if="!isRawHtmlMode" @paste="handleQuillPaste" class="bg-[#090b0a] border border-emerald-950/40 rounded-xl overflow-hidden quill-wrapper shadow-inner">
               <QuillEditor 
@@ -1308,5 +1484,53 @@ const insertDivider = () => {
 
 .quill-wrapper .ql-active {
   color: #10b981 !important;
+}
+
+.quill-wrapper .ql-editor img {
+  max-width: 100% !important;
+  border-radius: 0.75rem !important;
+  margin: 1rem auto !important;
+  display: block !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* Explicit Table Layout Styles inside Quill Editor */
+.quill-wrapper .ql-editor table {
+  width: 100% !important;
+  border-collapse: collapse !important;
+  margin: 1.5rem 0 !important;
+  background-color: #090b0a !important;
+  border-radius: 0.75rem !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5) !important;
+  display: table !important;
+}
+
+.quill-wrapper .ql-editor tr {
+  display: table-row !important;
+}
+
+.quill-wrapper .ql-editor th {
+  display: table-cell !important;
+  background-color: rgba(6, 78, 59, 0.8) !important;
+  color: #6ee7b7 !important;
+  font-weight: 700 !important;
+  padding: 10px 14px !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+  text-align: left !important;
+}
+
+.quill-wrapper .ql-editor td {
+  display: table-cell !important;
+  padding: 10px 14px !important;
+  border: 1px solid rgba(16, 185, 129, 0.2) !important;
+  color: #e2e8f0 !important;
+  background-color: #0d110f !important;
+}
+
+.quill-wrapper .ql-editor tr:nth-child(even) td {
+  background-color: #121614 !important;
 }
 </style>
