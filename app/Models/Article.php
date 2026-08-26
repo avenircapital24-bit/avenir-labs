@@ -26,6 +26,11 @@ class Article extends Model
         return $this->belongsTo(User::class, 'user_id');
     }
 
+    public function user()
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
     public function tickers()
     {
         return $this->belongsToMany(Ticker::class);

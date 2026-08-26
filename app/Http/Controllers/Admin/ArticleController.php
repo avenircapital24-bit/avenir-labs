@@ -197,13 +197,16 @@ class ArticleController extends Controller
         ]);
 
         // Send Email Notification to Mitra Author
-        $author = $article->author;
-        if ($author && $author->email) {
+        $mitraUser = $article->user ?? ($article->user_id ? \App\Models\User::find($article->user_id) : null);
+        $mitraEmail = $mitraUser?->email;
+        $mitraName = $mitraUser?->name ?? (is_string($article->author) ? $article->author : 'Mitra');
+
+        if ($mitraEmail) {
             try {
-                Mail::to($author->email)->send(
+                Mail::to($mitraEmail)->send(
                     new MitraArticleRevisionNotification(
                         articleTitle: $article->title,
-                        mitraName: $author->name,
+                        mitraName: $mitraName,
                         rejectionReason: $reason,
                         editUrl: route('mitra.articles.edit', $article->id)
                     )
