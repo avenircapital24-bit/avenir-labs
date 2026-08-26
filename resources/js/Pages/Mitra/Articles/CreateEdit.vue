@@ -452,7 +452,7 @@ const addRowToTable = () => {
   const newTr = tr.cloneNode(true);
   const cells = newTr.querySelectorAll('td, th');
   cells.forEach(cell => {
-    cell.textContent = '...';
+    cell.innerHTML = '<p>...</p>';
   });
 
   tr.parentNode.insertBefore(newTr, tr.nextSibling);
@@ -566,14 +566,14 @@ const insertManualTable = () => {
 
   let html = `<table class="${tableClass}">\n<thead>\n<tr class="${headerClass}">\n`;
   for (let c = 1; c <= cols; c++) {
-    html += `<th class="p-3 text-left">Header ${c}</th>\n`;
+    html += `<th class="p-3 text-left"><p>Header ${c}</p></th>\n`;
   }
   html += `</tr>\n</thead>\n<tbody class="divide-y divide-emerald-950/30">\n`;
 
   for (let r = 1; r <= rows; r++) {
     html += `<tr>\n`;
     for (let c = 1; c <= cols; c++) {
-      html += `<td class="${cellClass}">Data ${r}-${c}</td>\n`;
+      html += `<td class="${cellClass}"><p>Data ${r}-${c}</p></td>\n`;
     }
     html += `</tr>\n`;
   }
