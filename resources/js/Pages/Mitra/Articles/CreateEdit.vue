@@ -860,34 +860,37 @@ const insertManualChart = () => {
 
           <!-- Professional Visual Editor Section -->
           <div class="space-y-3 mt-6">
-            <div class="flex flex-wrap items-center justify-between gap-3 bg-[#090b0a] p-3 rounded-xl border border-emerald-950/40">
-              <div class="flex items-center gap-2">
-                <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-400 px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-800/40">
-                  ISI ARTIKEL RESEARCH
-                </span>
-                <span class="text-xs text-slate-400 font-medium hidden sm:inline">Arahkan kursor pada ikon untuk melihat fungsi tombol</span>
-              </div>
+            <!-- Sticky Floating Top Action Bar -->
+            <div class="sticky top-0 z-40 bg-[#060807] pt-1 pb-1">
+              <div class="flex flex-wrap items-center justify-between gap-3 bg-[#090b0a] p-3 rounded-xl border border-emerald-950/40 shadow-lg">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-400 px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-800/40">
+                    ISI ARTIKEL RESEARCH
+                  </span>
+                  <span class="text-xs text-slate-400 font-medium hidden sm:inline">Arahkan kursor pada ikon untuk melihat fungsi tombol</span>
+                </div>
 
-              <!-- Extra Helper Buttons for Manual Table & Chart Creation -->
-              <div class="flex items-center gap-2">
-                <button 
-                  type="button" 
-                  @click="showTableModal = true"
-                  class="px-3 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-300 flex items-center gap-1.5 transition-all cursor-pointer shadow-sm"
-                  title="Buat & Sisipkan Tabel Manual dengan Baris/Kolom Kustom"
-                >
-                  <TableIcon class="w-3.5 h-3.5 text-emerald-400" />
-                  + Buat Tabel Manual
-                </button>
-                <button 
-                  type="button" 
-                  @click="showChartModal = true"
-                  class="px-3 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-300 flex items-center gap-1.5 transition-all cursor-pointer shadow-sm"
-                  title="Buat & Sisipkan Grafik Riset Saham (Bar, Line, Pie)"
-                >
-                  <BarChart3 class="w-3.5 h-3.5 text-emerald-400" />
-                  + Buat Grafik Riset
-                </button>
+                <!-- Extra Helper Buttons for Manual Table & Chart Creation -->
+                <div class="flex items-center gap-2">
+                  <button 
+                    type="button" 
+                    @click="showTableModal = true"
+                    class="px-3 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-300 flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95"
+                    title="Buat & Sisipkan Tabel Manual dengan Baris/Kolom Kustom"
+                  >
+                    <TableIcon class="w-3.5 h-3.5 text-emerald-400" />
+                    + Buat Tabel Manual
+                  </button>
+                  <button 
+                    type="button" 
+                    @click="showChartModal = true"
+                    class="px-3 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-300 flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95"
+                    title="Buat & Sisipkan Grafik Riset Saham (Bar, Line, Pie)"
+                  >
+                    <BarChart3 class="w-3.5 h-3.5 text-emerald-400" />
+                    + Buat Grafik Riset
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1245,6 +1248,16 @@ const insertManualChart = () => {
 
 .quill-wrapper button:hover {
   background: rgba(16, 185, 129, 0.15) !important;
+}
+
+/* Sticky Main Editor Toolbar on Scroll */
+.quill-wrapper .ql-toolbar.ql-snow {
+  position: sticky !important;
+  top: 52px !important;
+  z-index: 35 !important;
+  background-color: #090b0a !important;
+  border-bottom: 1px solid rgba(16, 185, 129, 0.4) !important;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.8) !important;
 }
 
 .quill-wrapper .ql-editor img {

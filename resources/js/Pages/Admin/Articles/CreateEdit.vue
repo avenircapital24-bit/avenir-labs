@@ -1021,14 +1021,15 @@ const insertDivider = () => {
 
           <!-- Professional WordPress/Blogspot Style Editor Section for Admin -->
           <div class="space-y-3 mt-6">
-            <!-- Header & Visual/HTML Mode Switcher -->
-            <div class="flex flex-wrap items-center justify-between gap-3 bg-[#090b0a] p-3 rounded-xl border border-emerald-950/40">
-              <div class="flex items-center gap-2">
-                <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-400 px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-800/40">
-                  ISI ARTIKEL RESEARCH (ADMIN)
-                </span>
-                <span class="text-xs text-slate-400 font-medium">Editor Visual & HTML Raw</span>
-              </div>
+            <!-- Sticky Floating Top Action Bar -->
+            <div class="sticky top-0 z-40 bg-[#060807] pt-1 pb-1">
+              <div class="flex flex-wrap items-center justify-between gap-3 bg-[#090b0a] p-3 rounded-xl border border-emerald-950/40 shadow-lg">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-400 px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-800/40">
+                    ISI ARTIKEL RESEARCH (ADMIN)
+                  </span>
+                  <span class="text-xs text-slate-400 font-medium">Editor Visual & HTML Raw</span>
+                </div>
 
               <div class="flex items-center gap-2">
                 <!-- Mode Switcher Tabs -->
@@ -1166,6 +1167,7 @@ const insertDivider = () => {
                 Import File HTML
               </button>
             </div>
+          </div>
 
             <!-- Dynamic Floating Table Context Toolbar (Fixed at bottom-center of screen) -->
             <div v-if="activeTableTd" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex flex-wrap items-center gap-2 p-3 bg-[#121614]/95 backdrop-blur-md border-2 border-emerald-500/80 rounded-2xl shadow-2xl animate-fade-in max-w-[95vw]">
@@ -1501,6 +1503,16 @@ const insertDivider = () => {
 
 .quill-wrapper .ql-active {
   color: #10b981 !important;
+}
+
+/* Sticky Main Editor Toolbar on Scroll */
+.quill-wrapper .ql-toolbar.ql-snow {
+  position: sticky !important;
+  top: 52px !important;
+  z-index: 35 !important;
+  background-color: #090b0a !important;
+  border-bottom: 1px solid rgba(16, 185, 129, 0.4) !important;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.8) !important;
 }
 
 .quill-wrapper .ql-editor img {
