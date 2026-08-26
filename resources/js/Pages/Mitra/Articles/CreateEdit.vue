@@ -40,17 +40,11 @@ const form = useForm({
   structured_data: props.article?.structured_data || ''
 });
 
-const localContent = ref(form.content);
+const initialContent = ref(props.article?.content || '');
 
-watch(localContent, (newVal) => {
-  form.content = newVal;
-});
-
-watch(() => form.content, (newVal) => {
-  if (localContent.value !== newVal) {
-    localContent.value = newVal;
-  }
-});
+const onEditorContentUpdate = (newHtml) => {
+  form.content = newHtml;
+};
 
 const imagePreview = ref(props.article?.cover_image || null);
 const isDragging = ref(false);
@@ -111,10 +105,11 @@ const processBase64ImagesInContent = async (htmlContent) => {
 };
 
 const submit = async () => {
-  if (localContent.value && localContent.value.includes('data:image/')) {
-    localContent.value = await processBase64ImagesInContent(localContent.value);
-    form.content = localContent.value;
+  let html = quillInstance.value ? quillInstance.value.root.innerHTML : form.content;
+  if (html && html.includes('data:image/')) {
+    html = await processBase64ImagesInContent(html);
   }
+  form.content = html;
 
   if (isEdit) {
     form.post(route('mitra.articles.update', props.article.id), {
@@ -274,8 +269,9 @@ const handleEditorPaste = async (e) => {
   }
 
   setTimeout(async () => {
-    if (localContent.value && localContent.value.includes('data:image/')) {
-      localContent.value = await processBase64ImagesInContent(localContent.value);
+    let currentHtml = quillInstance.value ? quillInstance.value.root.innerHTML : form.content;
+    if (currentHtml && currentHtml.includes('data:image/')) {
+      form.content = await processBase64ImagesInContent(currentHtml);
     }
   }, 100);
 };
@@ -948,8 +944,9 @@ const insertManualChart = () => {
               <QuillEditor 
                 theme="snow" 
                 :toolbar="toolbarOptions"
-                v-model:content="localContent" 
+                :content="initialContent" 
                 contentType="html"
+                @update:content="onEditorContentUpdate"
                 @ready="onEditorReady"
                 style="min-height: 480px; color: white;" 
               />
