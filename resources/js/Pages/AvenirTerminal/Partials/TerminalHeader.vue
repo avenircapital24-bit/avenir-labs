@@ -1,5 +1,14 @@
 <script setup>
-// Header navigation component for search box and tab buttons
+import { ref } from 'vue';
+
+const tabnavRef = ref(null);
+
+function scrollTabNav(direction) {
+  const el = tabnavRef.value || document.getElementById('mainTabs');
+  if (el) {
+    el.scrollBy({ left: direction === 'left' ? -220 : 220, behavior: 'smooth' });
+  }
+}
 </script>
 
 <template>
@@ -56,16 +65,25 @@
     <div id="chWrap"><div class="ch-tools" id="chTools"></div><canvas id="avChart"></canvas></div>
   </div>
 
-  <div class="tabnav view-tabs" id="mainTabs" style="margin-bottom:20px">
-    <button class="fk on" data-v="financial">Fundamental <span class="tag">FA</span></button>
-    <button class="fk" data-v="fs">Finansial <span class="tag">FS</span></button>
-    <button class="fk" data-v="risk">Technical &amp; Risk <span class="tag">TA</span></button>
-    <button class="fk" data-v="trx">Transaksi <span class="tag">TX</span></button>
-    <button class="fk" data-v="pola">Pola <span class="tag">PT</span></button>
-    <button class="fk" data-v="algo">Algo <span class="tag">AL</span></button>
-    <button class="fk" data-v="quant">Quant <span class="tag">QT</span></button>
-    <button class="fk" data-v="flow">Flow <span class="tag">FL</span></button>
-    <button class="fk" data-v="profile">Profile <span class="tag">PF</span></button>
+  <!-- Sticky Subnav Bar with Navigation Arrows -->
+  <div class="tabnav-wrapper">
+    <button @click="scrollTabNav('left')" class="tabnav-scroll-btn left-0" title="Geser Kiri" aria-label="Geser Tab Kiri">
+      ‹
+    </button>
+    <div ref="tabnavRef" class="tabnav view-tabs" id="mainTabs">
+      <button class="fk on" data-v="financial">Fundamental <span class="tag">FA</span></button>
+      <button class="fk" data-v="fs">Finansial <span class="tag">FS</span></button>
+      <button class="fk" data-v="risk">Technical &amp; Risk <span class="tag">TA</span></button>
+      <button class="fk" data-v="trx">Transaksi <span class="tag">TX</span></button>
+      <button class="fk" data-v="pola">Pola <span class="tag">PT</span></button>
+      <button class="fk" data-v="algo">Algo <span class="tag">AL</span></button>
+      <button class="fk" data-v="quant">Quant <span class="tag">QT</span></button>
+      <button class="fk" data-v="flow">Flow <span class="tag">FL</span></button>
+      <button class="fk" data-v="profile">Profile <span class="tag">PF</span></button>
+    </div>
+    <button @click="scrollTabNav('right')" class="tabnav-scroll-btn right-0" title="Geser Kanan" aria-label="Geser Tab Kanan">
+      ›
+    </button>
   </div>
   
   <div class="nav" style="display:none">
