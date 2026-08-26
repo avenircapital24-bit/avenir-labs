@@ -7953,7 +7953,8 @@ function getSecCode(secName) {
     const yoyRev = lastRev ? fnYoY(rev_q, lastRev.i) : null;
     const gaps = rev_q.map((v, i) => v == null ? F.labels[i] : null).filter(Boolean);
     let s = '';
-    s += `<p><b>Kuartal terakhir (${F.asof}).</b> ` +
+    const qLabel = F.asof ? F.asof : 'Periode Terbaru';
+    s += `<p><b>Kuartal terakhir (${qLabel}).</b> ` +
       (yoyRev == null ? 'Pertumbuhan pendapatan tahunan tidak dapat dihitung karena kuartal pembanding belum tersedia. '
         : `Pendapatan ${yoyRev >= 0 ? 'tumbuh' : 'turun'} <b>${pc(yoyRev)}</b> dibanding kuartal yang sama tahun lalu. `) +
       (yoyNi == null ? 'Begitu pula laba bersih.'

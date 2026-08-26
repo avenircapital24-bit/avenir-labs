@@ -1,4 +1,6 @@
 <script setup>
+import Swal from 'sweetalert2';
+
 function scrollCard(targetId, direction) {
   const table = document.getElementById(targetId);
   if (!table) return;
@@ -10,26 +12,30 @@ function scrollCard(targetId, direction) {
 }
 
 function openCardInfo(title, content) {
-  if (window.Swal) {
-    window.Swal.fire({
-      title: title || 'Penjelasan Analisis',
-      html: `<div style="text-align:left; font-size:13px; line-height:1.7; color:#cbd5e1;">${content}</div>`,
-      background: '#0d111a',
-      color: '#f8fafc',
-      confirmButtonColor: '#10b981',
-      confirmButtonText: 'Tutup',
-      customClass: {
-        popup: 'border border-slate-700 shadow-2xl rounded-xl'
-      }
-    });
-  } else {
-    alert(content);
+  let cleanContent = content || '';
+  if (typeof cleanContent === 'string') {
+    cleanContent = cleanContent.replace(/\(undefined\)/g, '(Periode Terbaru)').replace(/undefined/g, 'terbaru');
   }
+
+  Swal.fire({
+    title: title || 'Penjelasan Analisis',
+    html: `<div style="text-align:left; font-size:13px; line-height:1.7; color:#cbd5e1;">${cleanContent}</div>`,
+    background: '#0d111a',
+    color: '#f8fafc',
+    confirmButtonColor: '#10b981',
+    confirmButtonText: 'Tutup',
+    customClass: {
+      popup: 'border border-slate-700 shadow-2xl rounded-xl text-left'
+    }
+  });
 }
 
 function showFullSummaryModal() {
   const el = document.getElementById('faSummary');
-  const content = el ? el.innerHTML : 'Data analisis fundamental sedang dimuat...';
+  let content = el ? el.innerHTML : 'Data analisis fundamental sedang dimuat...';
+  if (!content || content.trim() === '') {
+    content = '<p>Data analisis fundamental sedang disiapkan dari laporan keuangan IDX.</p>';
+  }
   openCardInfo('Ringkasan Analisis Fundamental', content);
 }
 </script>
