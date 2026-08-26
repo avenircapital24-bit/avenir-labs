@@ -13,6 +13,7 @@ use App\Models\SmartMoneyFlow;
 use App\Models\EconomicEvent;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class DeskBriefController extends Controller
 {
