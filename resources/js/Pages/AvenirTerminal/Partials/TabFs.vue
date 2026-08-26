@@ -317,6 +317,13 @@ function renderChartIfNeeded() {
   });
 }
 
+function scrollFsTable(direction) {
+  const el = document.querySelector('.fs-table-wrapper');
+  if (el) {
+    el.scrollBy({ left: direction === 'left' ? -260 : 260, behavior: 'smooth' });
+  }
+}
+
 watch([subTab, periodType, viewMode], () => {
   renderChartIfNeeded();
 });
@@ -386,6 +393,17 @@ onMounted(() => {
 
     <!-- Data Content Card -->
     <div class="card fs-content-card">
+      <div class="chd" style="margin-bottom:14px">
+        <div class="chd-left">
+          <div class="t">Laporan Keuangan {{ currentTicker }}</div>
+          <div class="h">{{ subTab.toUpperCase() }} &middot; {{ periodType }} &middot; {{ mode === 'currency' ? 'Miliar IDR' : 'Persentase' }}</div>
+        </div>
+        <div class="chd-scroll-arrows" v-if="viewMode === 'table'">
+          <button @click="scrollFsTable('left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
+          <button @click="scrollFsTable('right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
+        </div>
+      </div>
+
       <div v-if="loading" class="fs-loading">
         <div class="fs-spinner"></div>
         <span>Memuat Laporan Keuangan {{ currentTicker }}...</span>

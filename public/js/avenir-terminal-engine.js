@@ -22,6 +22,22 @@ if (typeof window !== 'undefined') {
   window.QREAL = QREAL;
   window.RISKDATA = RISKDATA;
   window.FLOWDATA = FLOWDATA;
+  window.scrollCardTable = function(btnOrId, direction) {
+    let scrollTarget = null;
+    if (typeof btnOrId === 'string') {
+      const el = document.getElementById(btnOrId);
+      if (el) scrollTarget = el.closest('.table-scroll-wrapper, .qt-scroll, .rsk-hm-scroll, .fl-sumwrap, .fl-actwrap') || el.parentElement;
+    } else if (btnOrId && btnOrId.closest) {
+      const card = btnOrId.closest('.card') || btnOrId.closest('.panel');
+      if (card) {
+        scrollTarget = card.querySelector('.table-scroll-wrapper, .qt-scroll, .rsk-hm-scroll, .heatmap-scroll, .fl-sumwrap, .fl-actwrap, table, .ch-grp, .ft-tabs, .fs-pills');
+      }
+    }
+    if (scrollTarget) {
+      const amount = direction === 'left' ? -260 : 260;
+      scrollTarget.scrollBy({ left: amount, behavior: 'smooth' });
+    }
+  };
 }
 
 const ISS=DB.iss, LBL=DB.labels, W0=DB.weights;

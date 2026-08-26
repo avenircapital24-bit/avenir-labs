@@ -1,5 +1,13 @@
 <script setup>
-// Flow Analysis Tab partial component — matching Avenir-Terminal-20.html & PRD-Avenir-Flow.pdf
+function scrollCard(targetId, direction) {
+  const table = document.getElementById(targetId);
+  if (!table) return;
+  const wrapper = table.closest('.table-scroll-wrapper, .fl-sumwrap') || table.parentElement;
+  if (wrapper) {
+    const distance = direction === 'left' ? -240 : 240;
+    wrapper.scrollBy({ left: distance, behavior: 'smooth' });
+  }
+}
 </script>
 
 <template>
@@ -18,7 +26,17 @@
       <div class="rsk-badges" id="flowBadges"></div>
 
       <div class="card">
-        <div class="chd"><div class="t">Broker Summary</div><div class="h" id="flSumHd">&mdash;</div><span class="chd-act" id="flSumTF"></span></div>
+        <div class="chd">
+          <div class="chd-left">
+            <div class="t">Broker Summary</div>
+            <div class="h" id="flSumHd">&mdash;</div>
+          </div>
+          <div class="chd-scroll-arrows">
+            <button @click="scrollCard('flowSummary', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
+            <button @click="scrollCard('flowSummary', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
+          </div>
+          <span class="chd-act" id="flSumTF"></span>
+        </div>
         <div class="fl-actwrap">
           <div class="fl-actlbl">Broker Action
             <button class="note-btn" data-fold="flVerdict" aria-label="penjelasan">&#9432;</button>
@@ -28,7 +46,7 @@
           </div>
           <div class="fl-verdict note-fold" id="flVerdict"></div>
         </div>
-        <div class="fl-sumwrap">
+        <div class="fl-sumwrap table-scroll-wrapper">
           <table class="rsk-stat fl-sum" id="flowSummary"></table>
         </div>
       </div>
@@ -72,7 +90,17 @@
       </div>
 
       <div class="card">
-        <div class="chd"><div class="t">Posisi &amp; P/L Broker</div><div class="h" id="flPLHd"></div><span class="chd-act" id="flPLTF"></span></div>
+        <div class="chd">
+          <div class="chd-left">
+            <div class="t">Posisi &amp; P/L Broker</div>
+            <div class="h" id="flPLHd"></div>
+          </div>
+          <div class="chd-scroll-arrows">
+            <button @click="scrollCard('flPL', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
+            <button @click="scrollCard('flPL', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
+          </div>
+          <span class="chd-act" id="flPLTF"></span>
+        </div>
         <div class="fl-bfbar">
           <div class="fl-seg" id="flPLMode">
             <button class="on" data-m="all">Total</button>
@@ -82,7 +110,7 @@
           <button class="note-btn" data-fold="flPLNote" aria-label="penjelasan">&#9432;</button>
         </div>
         <div class="fl-plexp note-fold" id="flPLNote"></div>
-        <div class="fl-sumwrap"><table class="rsk-stat fl-sum" id="flPL"></table></div>
+        <div class="fl-sumwrap table-scroll-wrapper"><table class="rsk-stat fl-sum" id="flPL"></table></div>
       </div>
 
       <div class="rsk-grid2">
@@ -96,8 +124,32 @@
       </div>
 
       <div class="rsk-grid2">
-        <div class="card"><div class="chd"><div class="t">Mikrostruktur Aliran</div><div class="h">konsentrasi &middot; momentum &middot; lead-lag</div></div><table class="rsk-stat" id="flMicro"></table></div>
-        <div class="card"><div class="chd"><div class="t">Rotasi Broker</div><div class="h">berbalik arah antar paruh periode</div></div><table class="rsk-stat" id="flRotasi"></table></div>
+        <div class="card">
+          <div class="chd">
+            <div class="chd-left">
+              <div class="t">Mikrostruktur Aliran</div>
+              <div class="h">konsentrasi &middot; momentum &middot; lead-lag</div>
+            </div>
+            <div class="chd-scroll-arrows">
+              <button @click="scrollCard('flMicro', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
+              <button @click="scrollCard('flMicro', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
+            </div>
+          </div>
+          <div class="table-scroll-wrapper"><table class="rsk-stat" id="flMicro"></table></div>
+        </div>
+        <div class="card">
+          <div class="chd">
+            <div class="chd-left">
+              <div class="t">Rotasi Broker</div>
+              <div class="h">berbalik arah antar paruh periode</div>
+            </div>
+            <div class="chd-scroll-arrows">
+              <button @click="scrollCard('flRotasi', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
+              <button @click="scrollCard('flRotasi', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
+            </div>
+          </div>
+          <div class="table-scroll-wrapper"><table class="rsk-stat" id="flRotasi"></table></div>
+        </div>
       </div>
 
       <div class="card" id="flowAnalysisCard">
