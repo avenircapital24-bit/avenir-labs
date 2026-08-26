@@ -1,10 +1,10 @@
 <script setup>
-import { ref, watch, computed } from 'vue';
+import { ref, watch } from 'vue';
 import { Head, useForm, Link } from '@inertiajs/vue3';
 import MitraLayout from '@/Layouts/MitraLayout.vue';
 import { 
   Save, ChevronLeft, Image as ImageIcon, Info, Table, Target, 
-  AlertTriangle, FileCode, Code, Eye, Minus, HelpCircle 
+  AlertTriangle, Minus 
 } from '@lucide/vue';
 import { QuillEditor } from '@vueup/vue-quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
@@ -40,29 +40,13 @@ const form = useForm({
   structured_data: props.article?.structured_data || ''
 });
 
-const hasRawHtmlTags = (str) => {
-  return typeof str === 'string' && (
-    str.includes('class=') || 
-    str.includes('<div') || 
-    str.includes('<table') || 
-    str.includes('<style') || 
-    str.includes('<section') || 
-    str.includes('<svg')
-  );
-};
-
-const isRawHtmlMode = ref(hasRawHtmlTags(props.article?.content || form.content));
 const localContent = ref(form.content);
-const fileInputRef = ref(null);
 
 watch(localContent, (newVal) => {
   form.content = newVal;
 });
 
 watch(() => form.content, (newVal) => {
-  if (newVal && hasRawHtmlTags(newVal) && !isRawHtmlMode.value) {
-    isRawHtmlMode.value = true;
-  }
   if (localContent.value !== newVal) {
     localContent.value = newVal;
   }
@@ -86,19 +70,6 @@ const handleDrop = (e) => {
     form.image = file;
     imagePreview.value = URL.createObjectURL(file);
   }
-};
-
-const handleHtmlFileUpload = (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (event) => {
-    const rawHtml = event.target.result;
-    form.content = rawHtml;
-    localContent.value = rawHtml;
-    isRawHtmlMode.value = true;
-  };
-  reader.readAsText(file);
 };
 
 const submit = () => {
@@ -182,7 +153,7 @@ const handleEditorImageChange = async (e) => {
 const insertImageToQuill = (url) => {
   const imageSnippet = `<p class="my-4 text-center"><img src="${url}" alt="Grafik Riset Saham" class="max-w-full rounded-xl border border-emerald-950/40 shadow-lg inline-block" /><br/><em class="text-xs text-slate-400 mt-1 inline-block">Sumber: Data Riset / Olahan Analis</em></p>`;
   
-  if (quillInstance.value && !isRawHtmlMode.value) {
+  if (quillInstance.value) {
     const range = quillInstance.value.getSelection(true) || { index: quillInstance.value.getLength() };
     quillInstance.value.clipboard.dangerouslyPasteHTML(range.index, imageSnippet);
     quillInstance.value.setSelection(range.index + 1);
@@ -192,7 +163,7 @@ const insertImageToQuill = (url) => {
 };
 
 const insertHtmlSnippet = (snippetHtml) => {
-  if (quillInstance.value && !isRawHtmlMode.value) {
+  if (quillInstance.value) {
     const range = quillInstance.value.getSelection(true) || { index: quillInstance.value.getLength() };
     quillInstance.value.clipboard.dangerouslyPasteHTML(range.index, snippetHtml);
     quillInstance.value.setSelection(range.index + 1);
@@ -437,43 +408,14 @@ const insertDivider = () => {
             ></textarea>
           </div>
 
-          <!-- Professional WordPress/Blogspot Style Editor Section -->
+          <!-- Professional WYSIWYG Editor Section -->
           <div class="space-y-3 mt-6">
-            <!-- Header & Visual/HTML Mode Switcher -->
-            <div class="flex flex-wrap items-center justify-between gap-3 bg-[#090b0a] p-3 rounded-xl border border-emerald-950/40">
+            <div class="flex items-center justify-between gap-3 bg-[#090b0a] p-3 rounded-xl border border-emerald-950/40">
               <div class="flex items-center gap-2">
                 <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-400 px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-800/40">
                   ISI ARTIKEL RESEARCH
                 </span>
-                <span class="text-xs text-slate-400 font-medium">Editor Visual & HTML WordPress Style</span>
-              </div>
-
-              <div class="flex items-center gap-2">
-                <!-- Mode Switcher Tabs -->
-                <div class="inline-flex p-1 bg-[#121614] border border-emerald-950/50 rounded-xl">
-                  <button 
-                    type="button" 
-                    @click="isRawHtmlMode = false"
-                    :class="[
-                      !isRawHtmlMode ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 hover:text-slate-200',
-                      'px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer'
-                    ]"
-                  >
-                    <Eye class="w-3.5 h-3.5" />
-                    Editor Visual
-                  </button>
-                  <button 
-                    type="button" 
-                    @click="isRawHtmlMode = true"
-                    :class="[
-                      isRawHtmlMode ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 hover:text-slate-200',
-                      'px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer'
-                    ]"
-                  >
-                    <Code class="w-3.5 h-3.5" />
-                    Kode HTML (Text)
-                  </button>
-                </div>
+                <span class="text-xs text-slate-400 font-medium">Editor Visual Profesional Penulis Riset Saham</span>
               </div>
             </div>
 
@@ -543,28 +485,10 @@ const insertDivider = () => {
                 <Minus class="w-3.5 h-3.5" />
                 Garis Pembatas
               </button>
-
-              <!-- HTML File Upload -->
-              <input 
-                type="file" 
-                ref="fileInputRef" 
-                accept=".html,.htm,.txt" 
-                class="hidden" 
-                @change="handleHtmlFileUpload" 
-              />
-              <button 
-                type="button" 
-                @click="fileInputRef?.click()" 
-                class="px-2.5 py-1.5 bg-[#121614] hover:bg-slate-800 border border-slate-700 rounded-lg text-xs font-semibold text-slate-300 flex items-center gap-1.5 transition-all cursor-pointer ml-auto"
-                title="Upload File HTML Lengkap"
-              >
-                <FileCode class="w-3.5 h-3.5 text-amber-400" />
-                Import File HTML
-              </button>
             </div>
 
-            <!-- WYSIWYG Visual Editor Mode -->
-            <div v-if="!isRawHtmlMode" class="bg-[#090b0a] border border-emerald-950/40 rounded-xl overflow-hidden quill-wrapper shadow-inner">
+            <!-- WYSIWYG Visual Editor -->
+            <div class="bg-[#090b0a] border border-emerald-950/40 rounded-xl overflow-hidden quill-wrapper shadow-inner">
               <QuillEditor 
                 theme="snow" 
                 v-model:content="localContent" 
@@ -573,20 +497,6 @@ const insertDivider = () => {
                 @ready="onEditorReady"
                 style="min-height: 480px; color: white;" 
               />
-            </div>
-            
-            <!-- Raw HTML Code Editor Mode -->
-            <div v-else class="bg-[#090b0a] border border-emerald-950/40 rounded-xl overflow-hidden shadow-inner">
-              <div class="px-4 py-2 bg-[#121614] border-b border-emerald-950/40 text-xs font-semibold text-slate-400 flex items-center justify-between">
-                <span>Mode Kode HTML Raw (WordPress Text Mode)</span>
-                <span>Mendukung Tag HTML Kompleks & Class `.dcf-box`</span>
-              </div>
-              <textarea 
-                v-model="form.content"
-                class="w-full bg-transparent p-4 text-sm font-mono text-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-500 leading-relaxed"
-                style="min-height: 480px;"
-                placeholder="Paste atau tuliskan kode HTML lengkap riset di sini..."
-              ></textarea>
             </div>
           </div>
 
@@ -617,7 +527,7 @@ const insertDivider = () => {
 </template>
 
 <style>
-/* Adjusting quill editor dark theme & WordPress style rich toolbar */
+/* Adjusting quill editor dark theme & rich toolbar */
 .quill-wrapper .ql-toolbar {
   background: #121614 !important;
   border: none !important;
