@@ -2,7 +2,10 @@
 import { ref, computed, watch } from 'vue';
 import { Head, useForm, Link, usePage } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
-import { Save, ChevronLeft, Image as ImageIcon, Eye, FileCode, CheckCircle, Info } from '@lucide/vue';
+import { 
+  Save, ChevronLeft, Image as ImageIcon, Eye, FileCode, CheckCircle, Info,
+  Table, Target, AlertTriangle, Code, Minus
+} from '@lucide/vue';
 import { QuillEditor } from '@vueup/vue-quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
 
@@ -45,9 +48,6 @@ const isFormValid = computed(() => {
   return form.title && form.title.trim() !== '';
 });
 
-const localContent = ref(form.content);
-const fileInputRef = ref(null);
-
 const hasRawHtmlTags = (str) => {
   return typeof str === 'string' && (
     str.includes('class=') || 
@@ -60,6 +60,8 @@ const hasRawHtmlTags = (str) => {
 };
 
 const isRawHtmlMode = ref(hasRawHtmlTags(props.article?.content || form.content));
+const localContent = ref(form.content);
+const fileInputRef = ref(null);
 
 watch(localContent, (newVal) => {
   form.content = newVal;
@@ -125,7 +127,6 @@ const saveAsDraftAndPreview = () => {
   form.status = 'draft';
   form.is_preview = true;
   
-  // Open blank window immediately to bypass popup blockers
   const previewWindow = window.open('', '_blank');
   if (previewWindow) {
     previewWindow.document.write('<div style="font-family:sans-serif;padding:2rem;text-align:center;">Menyimpan draft dan menyiapkan pratinjau...</div>');
@@ -171,6 +172,20 @@ const submit = (onSuccessCb = null, onErrorCb = null) => {
 const quillInstance = ref(null);
 const editorImageInputRef = ref(null);
 const isUploadingEditorImage = ref(false);
+
+const quillModules = {
+  toolbar: [
+    [{ header: [1, 2, 3, 4, 5, 6, false] }],
+    ['bold', 'italic', 'underline', 'strike'],
+    [{ color: [] }, { background: [] }],
+    [{ align: [] }],
+    [{ list: 'ordered' }, { list: 'bullet' }],
+    [{ indent: '-1' }, { indent: '+1' }],
+    ['blockquote', 'code-block'],
+    ['link', 'image'],
+    ['clean']
+  ]
+};
 
 const onEditorReady = (quill) => {
   quillInstance.value = quill;
@@ -219,13 +234,119 @@ const handleEditorImageChange = async (e) => {
 };
 
 const insertImageToQuill = (url) => {
-  if (quillInstance.value) {
+  const imageSnippet = `<p class="my-4 text-center"><img src="${url}" alt="Grafik Riset Saham" class="max-w-full rounded-xl border border-emerald-950/40 shadow-lg inline-block" /><br/><em class="text-xs text-slate-400 mt-1 inline-block">Sumber: Data Riset / Olahan Analis</em></p>`;
+
+  if (quillInstance.value && !isRawHtmlMode.value) {
     const range = quillInstance.value.getSelection(true) || { index: quillInstance.value.getLength() };
-    quillInstance.value.insertEmbed(range.index, 'image', url);
+    quillInstance.value.clipboard.dangerouslyPasteHTML(range.index, imageSnippet);
     quillInstance.value.setSelection(range.index + 1);
   } else {
-    localContent.value = (localContent.value || '') + `<p><img src="${url}" alt="Gambar Artikel" /></p>`;
+    localContent.value = (localContent.value || '') + '\n' + imageSnippet;
   }
+};
+
+const insertHtmlSnippet = (snippetHtml) => {
+  if (quillInstance.value && !isRawHtmlMode.value) {
+    const range = quillInstance.value.getSelection(true) || { index: quillInstance.value.getLength() };
+    quillInstance.value.clipboard.dangerouslyPasteHTML(range.index, snippetHtml);
+    quillInstance.value.setSelection(range.index + 1);
+  } else {
+    localContent.value = (localContent.value || '') + '\n' + snippetHtml;
+  }
+};
+
+const insertValuationTable = () => {
+  const tableHtml = `
+<table class="w-full text-sm border-collapse my-6 border border-emerald-950/40 bg-[#090b0a] rounded-xl overflow-hidden shadow-xl">
+  <thead>
+    <tr class="bg-emerald-950/70 text-emerald-300 font-bold border-b border-emerald-900/50">
+      <th class="p-3 text-left">Metrik Keuangan / Valuasi</th>
+      <th class="p-3 text-right">2023A</th>
+      <th class="p-3 text-right">2024A</th>
+      <th class="p-3 text-right">2025F</th>
+      <th class="p-3 text-right">2026F</th>
+    </tr>
+  </thead>
+  <tbody class="divide-y divide-emerald-950/30 text-slate-200">
+    <tr>
+      <td class="p-3 font-medium text-slate-300">Pendapatan (Rp Miliar)</td>
+      <td class="p-3 text-right">12.500</td>
+      <td class="p-3 text-right">14.200</td>
+      <td class="p-3 text-right">16.800</td>
+      <td class="p-3 text-right">19.500</td>
+    </tr>
+    <tr>
+      <td class="p-3 font-medium text-slate-300">Laba Bersih (Rp Miliar)</td>
+      <td class="p-3 text-right">1.800</td>
+      <td class="p-3 text-right">2.100</td>
+      <td class="p-3 text-right">2.650</td>
+      <td class="p-3 text-right">3.100</td>
+    </tr>
+    <tr>
+      <td class="p-3 font-medium text-slate-300">EPS (Rp)</td>
+      <td class="p-3 text-right">180</td>
+      <td class="p-3 text-right">210</td>
+      <td class="p-3 text-right">265</td>
+      <td class="p-3 text-right">310</td>
+    </tr>
+    <tr>
+      <td class="p-3 font-medium text-slate-300">P/E Ratio (x)</td>
+      <td class="p-3 text-right font-semibold text-emerald-400">15,2x</td>
+      <td class="p-3 text-right font-semibold text-emerald-400">13,1x</td>
+      <td class="p-3 text-right font-semibold text-emerald-400">10,4x</td>
+      <td class="p-3 text-right font-semibold text-emerald-400">8,9x</td>
+    </tr>
+    <tr>
+      <td class="p-3 font-medium text-slate-300">ROE (%)</td>
+      <td class="p-3 text-right">18,5%</td>
+      <td class="p-3 text-right">19,2%</td>
+      <td class="p-3 text-right">21,0%</td>
+      <td class="p-3 text-right">22,4%</td>
+    </tr>
+  </tbody>
+</table>
+<p></p>
+  `;
+  insertHtmlSnippet(tableHtml);
+};
+
+const insertTargetPriceBox = () => {
+  const thesisHtml = `
+<div class="my-6 p-5 rounded-2xl border border-emerald-500/30 bg-emerald-950/20 text-slate-100 shadow-xl">
+  <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+    <span class="text-xs font-black uppercase px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 tracking-wider">REKOMENDASI: BUY</span>
+    <span class="text-sm font-extrabold text-emerald-400">Target Price: Rp 4.500 (+25% Upside)</span>
+  </div>
+  <p class="text-sm font-bold text-slate-200 mb-1">Tesis Utama Investasi:</p>
+  <ul class="text-xs text-slate-300 space-y-1.5 list-disc pl-5">
+    <li>Pertumbuhan pendapatan konsisten didorong perluasan pangsa pasar dan efisiensi operasional.</li>
+    <li>Valuasi relatif menarik dengan potensi ekspansi Multiple P/E menuju rata-rata 5 tahun.</li>
+    <li>Neraca keuangan sehat dengan rasio Net Debt to Equity tetap berada di bawah 0,5x.</li>
+  </ul>
+</div>
+<p></p>
+  `;
+  insertHtmlSnippet(thesisHtml);
+};
+
+const insertRiskBox = () => {
+  const riskHtml = `
+<div class="my-6 p-5 rounded-2xl border border-rose-500/30 bg-rose-950/20 text-rose-200 shadow-xl">
+  <strong class="font-extrabold text-rose-400 text-sm block mb-1">⚠️ Risiko Utama Investasi:</strong>
+  <ul class="text-xs text-rose-300/90 space-y-1 list-disc pl-5">
+    <li>Volatilitas harga komoditas utama dan nilai tukar mata uang asing.</li>
+    <li>Potensi perlambatan permintaan di pasar domestik maupun global.</li>
+    <li>Perubahan regulasi tarif perpajakan atau kebijakan pemerintah sektor terkait.</li>
+  </ul>
+</div>
+<p></p>
+  `;
+  insertHtmlSnippet(riskHtml);
+};
+
+const insertDivider = () => {
+  const hrHtml = `<hr class="my-8 border-t border-emerald-950/60" /><p></p>`;
+  insertHtmlSnippet(hrHtml);
 };
 </script>
 
@@ -244,7 +365,7 @@ const insertImageToQuill = (url) => {
             {{ isEdit ? 'Edit Artikel' : 'Tambah Artikel' }}
           </h2>
           <p class="text-sm text-slate-400 mt-1">
-            Isi detail dan artikel panjang HTML menggunakan editor di bawah ini.
+            Isi detail dan artikel panjang HTML menggunakan editor profesional di bawah ini.
           </p>
         </div>
       </div>
@@ -314,7 +435,7 @@ const insertImageToQuill = (url) => {
               </select>
             </div>
 
-            <!-- Empty slot to balance the grid -->
+            <!-- Premium Checkbox -->
             <div class="space-y-1 flex items-center pt-5">
               <label class="flex items-center gap-2 cursor-pointer bg-[#090b0a] border border-emerald-950/40 p-4 rounded-xl w-full">
                 <input type="checkbox" v-model="form.is_paid" class="w-5 h-5 rounded text-emerald-600 focus:ring-emerald-500 bg-slate-900 border-slate-700" />
@@ -372,75 +493,155 @@ const insertImageToQuill = (url) => {
             ></textarea>
           </div>
 
-          <!-- HTML Content / WYSIWYG Editor -->
-          <div class="space-y-1 mt-6">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <div class="flex flex-wrap items-center gap-3">
-                <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Isi Artikel HTML</label>
-                
-                <input 
-                  type="file" 
-                  ref="fileInputRef" 
-                  accept=".html,.htm,.txt" 
-                  class="hidden" 
-                  @change="handleHtmlFileUpload" 
-                />
-                <button 
-                  type="button" 
-                  @click="fileInputRef?.click()" 
-                  class="px-2.5 py-1 bg-emerald-950/60 hover:bg-emerald-900 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-400 flex items-center gap-1.5 transition-all cursor-pointer"
-                >
-                  <FileCode class="w-3.5 h-3.5" />
-                  Upload File HTML Artikel
-                </button>
-
-                <input 
-                  type="file" 
-                  ref="editorImageInputRef" 
-                  accept="image/*" 
-                  class="hidden" 
-                  @change="handleEditorImageChange" 
-                />
-                <button 
-                  type="button" 
-                  @click="editorImageInputRef?.click()" 
-                  :disabled="isUploadingEditorImage"
-                  class="px-2.5 py-1 bg-emerald-950/60 hover:bg-emerald-900 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-400 flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
-                >
-                  <ImageIcon class="w-3.5 h-3.5" />
-                  {{ isUploadingEditorImage ? 'Uploading...' : 'Sisipkan Gambar' }}
-                </button>
+          <!-- Professional WordPress/Blogspot Style Editor Section -->
+          <div class="space-y-3 mt-6">
+            <!-- Header & Visual/HTML Mode Switcher -->
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-[#090b0a] p-3 rounded-xl border border-emerald-950/40">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-400 px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-800/40">
+                  ISI ARTIKEL RESEARCH
+                </span>
+                <span class="text-xs text-slate-400 font-medium">Editor Visual & HTML WordPress Style</span>
               </div>
 
-              <!-- Toggle switch for Raw HTML -->
-              <label class="flex items-center cursor-pointer">
-                <div class="relative">
-                  <input type="checkbox" v-model="isRawHtmlMode" class="sr-only" />
-                  <div class="block bg-[#090b0a] border border-emerald-950/40 w-10 h-6 rounded-full transition-colors" :class="{'bg-emerald-600': isRawHtmlMode}"></div>
-                  <div class="dot absolute left-1 top-1 bg-slate-300 w-4 h-4 rounded-full transition-transform" :class="{'translate-x-4 bg-white': isRawHtmlMode}"></div>
+              <div class="flex items-center gap-2">
+                <!-- Mode Switcher Tabs -->
+                <div class="inline-flex p-1 bg-[#121614] border border-emerald-950/50 rounded-xl">
+                  <button 
+                    type="button" 
+                    @click="isRawHtmlMode = false"
+                    :class="[
+                      !isRawHtmlMode ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 hover:text-slate-200',
+                      'px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer'
+                    ]"
+                  >
+                    <Eye class="w-3.5 h-3.5" />
+                    Editor Visual
+                  </button>
+                  <button 
+                    type="button" 
+                    @click="isRawHtmlMode = true"
+                    :class="[
+                      isRawHtmlMode ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 hover:text-slate-200',
+                      'px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer'
+                    ]"
+                  >
+                    <Code class="w-3.5 h-3.5" />
+                    Kode HTML (Text)
+                  </button>
                 </div>
-                <div class="ml-3 text-xs font-medium text-slate-300">
-                  Raw HTML Mode (Untuk Kode Kompleks)
-                </div>
-              </label>
+              </div>
             </div>
 
-            <div v-if="!isRawHtmlMode" @paste="handleQuillPaste" class="bg-[#090b0a] border border-emerald-950/40 rounded-xl overflow-hidden quill-wrapper">
+            <!-- Equity Research Fast Insert Toolstrip -->
+            <div class="flex flex-wrap items-center gap-2 p-2 bg-[#090b0a]/80 border border-emerald-950/30 rounded-xl">
+              <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-2">Alat Riset:</span>
+              
+              <!-- Image File Upload -->
+              <input 
+                type="file" 
+                ref="editorImageInputRef" 
+                accept="image/*" 
+                class="hidden" 
+                @change="handleEditorImageChange" 
+              />
+              <button 
+                type="button" 
+                @click="editorImageInputRef?.click()" 
+                :disabled="isUploadingEditorImage"
+                class="px-2.5 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-400 flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                title="Unggah & Sisipkan Gambar/Grafik ke Sela-Sela Tulisan"
+              >
+                <ImageIcon class="w-3.5 h-3.5" />
+                {{ isUploadingEditorImage ? 'Uploading...' : 'Sisipkan Gambar/Grafik' }}
+              </button>
+
+              <!-- Insert Valuation Table -->
+              <button 
+                type="button" 
+                @click="insertValuationTable" 
+                class="px-2.5 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-300 flex items-center gap-1.5 transition-all cursor-pointer"
+                title="Sisipkan Tabel Keuangan/Valuasi Saham Siap Isi"
+              >
+                <Table class="w-3.5 h-3.5 text-emerald-400" />
+                Tabel Valuasi
+              </button>
+
+              <!-- Insert Target Price Box -->
+              <button 
+                type="button" 
+                @click="insertTargetPriceBox" 
+                class="px-2.5 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-300 flex items-center gap-1.5 transition-all cursor-pointer"
+                title="Sisipkan Box Tesis & Target Price Rekomendasi"
+              >
+                <Target class="w-3.5 h-3.5 text-emerald-400" />
+                Target Price & Tesis
+              </button>
+
+              <!-- Insert Risk Box -->
+              <button 
+                type="button" 
+                @click="insertRiskBox" 
+                class="px-2.5 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-rose-500/30 rounded-lg text-xs font-semibold text-rose-300 flex items-center gap-1.5 transition-all cursor-pointer"
+                title="Sisipkan Box Catatan Risiko Utama"
+              >
+                <AlertTriangle class="w-3.5 h-3.5 text-rose-400" />
+                Box Catatan Risiko
+              </button>
+
+              <!-- Insert HR Divider -->
+              <button 
+                type="button" 
+                @click="insertDivider" 
+                class="px-2.5 py-1.5 bg-[#121614] hover:bg-slate-800 border border-slate-700 rounded-lg text-xs font-semibold text-slate-300 flex items-center gap-1.5 transition-all cursor-pointer"
+                title="Sisipkan Garis Pembatas Bab"
+              >
+                <Minus class="w-3.5 h-3.5" />
+                Garis Pembatas
+              </button>
+
+              <!-- HTML File Upload -->
+              <input 
+                type="file" 
+                ref="fileInputRef" 
+                accept=".html,.htm,.txt" 
+                class="hidden" 
+                @change="handleHtmlFileUpload" 
+              />
+              <button 
+                type="button" 
+                @click="fileInputRef?.click()" 
+                class="px-2.5 py-1.5 bg-[#121614] hover:bg-slate-800 border border-slate-700 rounded-lg text-xs font-semibold text-slate-300 flex items-center gap-1.5 transition-all cursor-pointer ml-auto"
+                title="Upload File HTML Lengkap"
+              >
+                <FileCode class="w-3.5 h-3.5 text-amber-400" />
+                Import File HTML
+              </button>
+            </div>
+
+            <!-- WYSIWYG Visual Editor Mode -->
+            <div v-if="!isRawHtmlMode" @paste="handleQuillPaste" class="bg-[#090b0a] border border-emerald-950/40 rounded-xl overflow-hidden quill-wrapper shadow-inner">
               <QuillEditor 
                 theme="snow" 
                 v-model:content="localContent" 
                 contentType="html"
+                :modules="quillModules"
                 @ready="onEditorReady"
-                style="min-height: 400px; color: white;" 
+                style="min-height: 480px; color: white;" 
               />
             </div>
             
-            <div v-else class="bg-[#090b0a] border border-emerald-950/40 rounded-xl overflow-hidden">
+            <!-- Raw HTML Code Editor Mode -->
+            <div v-else class="bg-[#090b0a] border border-emerald-950/40 rounded-xl overflow-hidden shadow-inner">
+              <div class="px-4 py-2 bg-[#121614] border-b border-emerald-950/40 text-xs font-semibold text-slate-400 flex items-center justify-between">
+                <span>Mode Kode HTML Raw (WordPress Text Mode)</span>
+                <span>Mendukung Tag HTML Kompleks & Class `.dcf-box`</span>
+              </div>
               <textarea 
                 v-model="form.content"
-                class="w-full bg-transparent p-4 text-sm font-mono text-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                style="min-height: 400px;"
-                placeholder="Paste kode HTML lengkap di sini..."
+                class="w-full bg-transparent p-4 text-sm font-mono text-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-500 leading-relaxed"
+                style="min-height: 480px;"
+                placeholder="Paste atau tuliskan kode HTML lengkap riset di sini..."
               ></textarea>
             </div>
           </div>
@@ -482,27 +683,68 @@ const insertImageToQuill = (url) => {
 </template>
 
 <style>
-/* Adjusting quill editor dark theme */
+/* Adjusting quill editor dark theme & WordPress style rich toolbar */
 .quill-wrapper .ql-toolbar {
   background: #121614 !important;
   border: none !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+  padding: 10px !important;
 }
+
 .quill-wrapper .ql-container {
   border: none !important;
   font-family: inherit !important;
-  font-size: 14px !important;
+  font-size: 15px !important;
+  line-height: 1.7 !important;
 }
+
 .quill-wrapper .ql-editor {
-  min-height: 400px;
+  min-height: 480px;
+  color: #f1f5f9 !important;
+  padding: 20px !important;
 }
+
+.quill-wrapper .ql-editor p {
+  margin-bottom: 1rem;
+}
+
+.quill-wrapper .ql-editor h1,
+.quill-wrapper .ql-editor h2,
+.quill-wrapper .ql-editor h3,
+.quill-wrapper .ql-editor h4 {
+  color: #ffffff !important;
+  font-weight: 800 !important;
+  margin-top: 1.5rem !important;
+  margin-bottom: 0.75rem !important;
+}
+
 .quill-wrapper .ql-stroke {
   stroke: #94a3b8 !important;
 }
+
 .quill-wrapper .ql-fill {
   fill: #94a3b8 !important;
 }
-.quill-wrapper .ql-picker-label {
+
+.quill-wrapper .ql-picker {
   color: #94a3b8 !important;
+}
+
+.quill-wrapper .ql-picker-options {
+  background-color: #121614 !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+  border-radius: 8px !important;
+}
+
+.quill-wrapper .ql-active .ql-stroke {
+  stroke: #10b981 !important;
+}
+
+.quill-wrapper .ql-active .ql-fill {
+  fill: #10b981 !important;
+}
+
+.quill-wrapper .ql-active {
+  color: #10b981 !important;
 }
 </style>
