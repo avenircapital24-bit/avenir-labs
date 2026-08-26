@@ -581,11 +581,25 @@ const updateActiveTableCell = () => {
       
       const td = node.closest('td, th');
       if (td && quillInstance.value.root.contains(td)) {
+        // Clear previous active classes
+        const previousActive = quillInstance.value.root.querySelectorAll('.active-table-cell, .active-table-row');
+        previousActive.forEach(el => el.classList.remove('active-table-cell', 'active-table-row'));
+
+        // Highlight clicked cell and row (Canva / Google Docs style)
+        td.classList.add('active-table-cell');
+        const tr = td.closest('tr');
+        if (tr) tr.classList.add('active-table-row');
+
         activeTableTd.value = td;
         return;
       }
     }
   } catch (e) {}
+
+  if (quillInstance.value) {
+    const previousActive = quillInstance.value.root.querySelectorAll('.active-table-cell, .active-table-row');
+    previousActive.forEach(el => el.classList.remove('active-table-cell', 'active-table-row'));
+  }
   activeTableTd.value = null;
 };
 
@@ -1538,5 +1552,18 @@ const insertDivider = () => {
 
 .quill-wrapper .ql-editor tr:nth-child(even) td {
   background-color: #121614 !important;
+}
+
+/* Canva / Google Docs Style Active Row & Cell Selection Outlines */
+.quill-wrapper .ql-editor tr.active-table-row {
+  outline: 2px solid #8b5cf6 !important;
+  outline-offset: -2px !important;
+}
+
+.quill-wrapper .ql-editor td.active-table-cell,
+.quill-wrapper .ql-editor th.active-table-cell {
+  outline: 2px solid #a855f7 !important;
+  outline-offset: -1px !important;
+  background-color: rgba(168, 85, 247, 0.25) !important;
 }
 </style>
