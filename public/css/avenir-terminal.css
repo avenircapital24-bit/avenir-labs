@@ -163,16 +163,40 @@ header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex
 .fk.on .tag { background: var(--green); color: #0b0e14; font-weight: 700; border-color: var(--green); }
 .nav { display: none; }
 
-/* ===== PANEL / CARD ===== */
+/* ===== PANEL / CARD & CARD ARROWS ===== */
 .page{max-width:none;margin:0;padding:0}
 .view{display:none;opacity:0;transform:translateY(6px);transition:opacity .18s ease-out,transform .18s ease-out;will-change:opacity,transform}
 .view.on{display:block;opacity:1;transform:translateY(0)}
-.card,.panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:18px 20px 15px;margin-bottom:16px;box-shadow:0 4px 16px rgba(0,0,0,.2)}
-.chd,.panel-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px}
+.card,.panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:18px 20px 15px;margin-bottom:16px;box-shadow:0 4px 16px rgba(0,0,0,.2);overflow:hidden}
+.chd,.panel-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:nowrap;gap:8px}
+.chd-left{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
 .chd .t{font-family:var(--sans);font-size:13px;font-weight:600;letter-spacing:.01em;color:var(--text);text-transform:none}
 .chd .h{font-family:var(--mono);font-size:10px;color:var(--text-dimmer)}
+.chd-scroll-arrows{display:inline-flex;align-items:center;gap:5px;margin-left:auto;flex-shrink:0}
+.card-arrow-btn{width:26px;height:26px;border-radius:6px;background:#181d2c;border:1px solid var(--border);color:var(--text-dim);font-size:15px;font-weight:bold;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:all .18s ease;user-select:none}
+.card-arrow-btn:hover{background:var(--green);color:#0b0e14;border-color:var(--green)}
+
+/* Horizontal scroll wrapper for card tables */
+.table-scroll-wrapper, .qt-scroll {
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+  -webkit-overflow-scrolling: touch;
+  margin-bottom: 4px;
+}
+.table-scroll-wrapper::-webkit-scrollbar {
+  height: 4px;
+}
+.table-scroll-wrapper::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 4px;
+}
 .split{display:grid;grid-template-columns:1.35fr .65fr;gap:16px}
 .split2,.grid2,.rsk-grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:767px){
+  .rsk-grid2{grid-template-columns:1fr}
+}
 .chw{position:relative}svg.cv{width:100%;display:block}
 
 /* ===== BADGE STRIP (metric cards) ===== */
