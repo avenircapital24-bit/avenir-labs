@@ -1501,11 +1501,11 @@ const insertDivider = () => {
 /* Explicit Table Layout Styles inside Quill Editor */
 .quill-wrapper .ql-editor table {
   width: 100% !important;
+  min-width: 600px !important;
   border-collapse: collapse !important;
   margin: 1.5rem 0 !important;
   background-color: #090b0a !important;
   border-radius: 0.75rem !important;
-  overflow: hidden !important;
   border: 1px solid rgba(16, 185, 129, 0.3) !important;
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5) !important;
   display: table !important;
@@ -1523,6 +1523,8 @@ const insertDivider = () => {
   padding: 10px 14px !important;
   border: 1px solid rgba(16, 185, 129, 0.3) !important;
   text-align: left !important;
+  min-width: 110px !important;
+  white-space: nowrap !important;
 }
 
 .quill-wrapper .ql-editor td {
@@ -1531,6 +1533,7 @@ const insertDivider = () => {
   border: 1px solid rgba(16, 185, 129, 0.2) !important;
   color: #e2e8f0 !important;
   background-color: #0d110f !important;
+  min-width: 110px !important;
 }
 
 .quill-wrapper .ql-editor tr:nth-child(even) td {

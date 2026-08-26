@@ -1171,6 +1171,48 @@ const jsonLdSchema = computed(() => {
   margin-bottom: 8px !important;
 }
 
+/* Responsive Scrollable Table Container for Readers */
+.article-detail-page table {
+  width: 100% !important;
+  min-width: 600px !important;
+  border-collapse: collapse !important;
+  margin: 2rem 0 !important;
+  background-color: #090b0a !important;
+  border-radius: 0.75rem !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4) !important;
+  display: table !important;
+}
+
+.article-detail-page tr {
+  display: table-row !important;
+}
+
+.article-detail-page th {
+  display: table-cell !important;
+  background-color: rgba(6, 78, 59, 0.8) !important;
+  color: #6ee7b7 !important;
+  font-weight: 700 !important;
+  padding: 12px 16px !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+  text-align: left !important;
+  min-width: 120px !important;
+  white-space: nowrap !important;
+}
+
+.article-detail-page td {
+  display: table-cell !important;
+  padding: 12px 16px !important;
+  border: 1px solid rgba(16, 185, 129, 0.2) !important;
+  color: #e2e8f0 !important;
+  background-color: #0d110f !important;
+  min-width: 120px !important;
+}
+
+.article-detail-page tr:nth-child(even) td {
+  background-color: #121614 !important;
+}
+
 @media (max-width: 600px) {
   .gl-title { font-size: 26px; }
   .gl-sub { font-size: 14px; }
