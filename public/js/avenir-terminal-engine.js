@@ -1087,19 +1087,22 @@ function go(v){
   }
   $$('.nv').forEach(n=>n.classList.toggle('on',n.dataset.v===v));
   $$('.fk').forEach(n=>n.classList.toggle('on',n.dataset.v===v));
-  if(v==='financial')renderFinancial();
-  if(v==='fs')if(typeof window.renderFs==='function')window.renderFs();
-  if(v==='risk')renderRisk();
-  if(v==='trx')renderTrx();
-  if(v==='pola')renderPola();
-  if(v==='algo')renderAlgo();
-  if(v==='quant')renderQuant();
-  if(v==='flow')renderFlow();
-  if(v==='profile')renderProfile();
-  keepTabsInView();
-  if(typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('terminal-tab-switched', { detail: { view: v } }));
-  }
+
+  setTimeout(() => {
+    if(v==='financial')renderFinancial();
+    if(v==='fs')if(typeof window.renderFs==='function')window.renderFs();
+    if(v==='risk')renderRisk();
+    if(v==='trx')renderTrx();
+    if(v==='pola')renderPola();
+    if(v==='algo')renderAlgo();
+    if(v==='quant')renderQuant();
+    if(v==='flow')renderFlow();
+    if(v==='profile')renderProfile();
+    keepTabsInView();
+    if(typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('terminal-tab-switched', { detail: { view: v } }));
+    }
+  }, 40);
 }
 
 /* Pindah tab tidak lagi melompat ke paling atas. Yang dijaga hanya dua hal:
@@ -2545,6 +2548,9 @@ function heroFor(code){
 function setEmiten(code){
   if(!EMLIST.some(e=>e.c===code)) return;
   active=code;
+  if(typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('terminal-tab-switching', { detail: { view: view } }));
+  }
   const sel=document.getElementById('emSel'); 
   if(sel) {
     sel.value = code;
@@ -2558,14 +2564,22 @@ function setEmiten(code){
   RSK.active=null; TRX.active=null;
   heroFor(code);
   loadChart(code);
-  if(view==='financial')renderFinancial();
-  else if(view==='risk')renderRisk();
-  else if(view==='trx')renderTrx();
-  else if(view==='pola')renderPola();
-  else if(view==='algo')renderAlgo();
-  else if(view==='quant')renderQuant();
-  else if(view==='flow')renderFlow();
-  else if(view==='profile')renderProfile();
+
+  setTimeout(() => {
+    if(view==='financial')renderFinancial();
+    else if(view==='fs')if(typeof window.renderFs==='function')window.renderFs();
+    else if(view==='risk')renderRisk();
+    else if(view==='trx')renderTrx();
+    else if(view==='pola')renderPola();
+    else if(view==='algo')renderAlgo();
+    else if(view==='quant')renderQuant();
+    else if(view==='flow')renderFlow();
+    else if(view==='profile')renderProfile();
+
+    if(typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('terminal-tab-switched', { detail: { view: view } }));
+    }
+  }, 40);
 }
 
 function updateByCode() {
