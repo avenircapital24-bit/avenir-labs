@@ -166,6 +166,11 @@ class MarketDataService
             if ($response->successful()) {
                 $parsed = $this->parseYahooChartResponse($response->json());
                 if (!empty($parsed['points'])) {
+                    // Asynchronously queue DB persistence in background
+                    try {
+                        \App\Jobs\PersistYFinanceStockPricesJob::dispatch($formattedSymbol, $parsed['points']);
+                    } catch (\Throwable $th) {}
+
                     return $parsed;
                 }
             }
@@ -188,6 +193,11 @@ class MarketDataService
                 if ($rapidResponse->successful()) {
                     $parsed = $this->parseYahooChartResponse($rapidResponse->json());
                     if (!empty($parsed['points'])) {
+                        // Asynchronously queue DB persistence in background
+                        try {
+                            \App\Jobs\PersistYFinanceStockPricesJob::dispatch($formattedSymbol, $parsed['points']);
+                        } catch (\Throwable $th) {}
+
                         return $parsed;
                     }
                 }
