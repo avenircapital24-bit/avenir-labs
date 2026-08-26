@@ -226,22 +226,48 @@ const reprocessItem = (item) => {
     });
 };
 
-const getStatusBadgeClass = (status) => {
+const getStatusBadgeClass = (upload) => {
+    if (typeof upload === 'string') {
+        switch(upload) {
+            case 'completed': return 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20';
+            case 'processing': return 'bg-blue-500/10 text-blue-500 border-blue-500/20';
+            case 'failed': return 'bg-red-500/10 text-red-500 border-red-500/20';
+            default: return 'bg-slate-500/10 text-slate-400 border-slate-500/20';
+        }
+    }
+    const status = upload?.status;
+    const rows = upload?.processed_rows ?? 0;
+    if (status === 'failed' || (status === 'completed' && rows === 0)) {
+        return 'bg-red-500/10 text-red-400 border-red-500/30';
+    }
+    if (status === 'processing' && rows === 0) {
+        return 'bg-amber-500/10 text-amber-400 border-amber-500/30';
+    }
     switch(status) {
         case 'completed': return 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20';
         case 'processing': return 'bg-blue-500/10 text-blue-500 border-blue-500/20';
-        case 'failed': return 'bg-red-500/10 text-red-500 border-red-500/20';
         default: return 'bg-slate-500/10 text-slate-400 border-slate-500/20';
     }
 };
 
-const getStatusIcon = (status) => {
+const getStatusIcon = (upload) => {
+    const status = typeof upload === 'string' ? upload : upload?.status;
+    const rows = typeof upload === 'object' ? (upload?.processed_rows ?? 0) : 1;
+    if (status === 'failed' || (status === 'completed' && rows === 0)) return AlertCircle;
+    if (status === 'processing' && rows === 0) return AlertCircle;
     switch(status) {
         case 'completed': return CheckCircle;
         case 'processing': return Clock;
-        case 'failed': return AlertCircle;
         default: return Clock;
     }
+};
+
+const getStatusText = (upload) => {
+    const status = upload?.status;
+    const rows = upload?.processed_rows ?? 0;
+    if (status === 'completed' && rows === 0) return 'failed (0 baris)';
+    if (status === 'processing' && rows === 0) return 'processing (macet)';
+    return status;
 };
 
 // --- TAB 2: SECTORS API EMITEN DATA LOGIC ---
@@ -577,12 +603,15 @@ const formatCurrency = (val) => {
                                         <span class="truncate max-w-[220px]" :title="upload.filename">{{ upload.filename }}</span>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
-                                        <span :class="['inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border', getStatusBadgeClass(upload.status)]">
-                                            <component :is="getStatusIcon(upload.status)" class="w-3 h-3" />
-                                            {{ upload.status }}
+                                        <span :class="['inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border', getStatusBadgeClass(upload)]">
+                                            <component :is="getStatusIcon(upload)" class="w-3 h-3" />
+                                            {{ getStatusText(upload) }}
                                         </span>
-                                        <div v-if="upload.error_message" class="text-xs text-red-400 mt-1 truncate max-w-[200px]" :title="upload.error_message">
+                                        <div v-if="upload.error_message" class="text-xs text-red-400 mt-1 truncate max-w-[220px]" :title="upload.error_message">
                                             {{ upload.error_message }}
+                                        </div>
+                                        <div v-else-if="upload.processed_rows === 0 && upload.status !== 'pending'" class="text-xs text-red-400/90 mt-1 truncate max-w-[220px]" title="0 baris data ter-import (File kosong / header tidak cocok / queue terhenti)">
+                                            ⚠️ 0 baris di-import (gagal)
                                         </div>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap font-mono text-slate-300">

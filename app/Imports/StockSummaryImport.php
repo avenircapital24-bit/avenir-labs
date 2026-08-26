@@ -103,12 +103,20 @@ class StockSummaryImport implements ToModel, WithHeadingRow, WithBatchInserts, W
     {
         return [
             AfterImport::class => function(AfterImport $event) {
-                $this->upload->update(['status' => 'completed']);
-                try {
-                    \Illuminate\Support\Facades\Artisan::call('terminal:build-data');
-                    \Illuminate\Support\Facades\Artisan::call('watchlist:calculate');
-                } catch (\Throwable $e) {
-                    \Illuminate\Support\Facades\Log::error('Error building terminal/watchlist data after EOD import: ' . $e->getMessage());
+                // Check if processed rows is 0
+                if ($this->upload->processed_rows === 0) {
+                    $this->upload->update([
+                        'status' => 'failed',
+                        'error_message' => 'Gagal: 0 baris data berhasil di-import dari file Excel ini. Harap periksa nama sheet atau header kolom.',
+                    ]);
+                } else {
+                    $this->upload->update(['status' => 'completed']);
+                    try {
+                        \Illuminate\Support\Facades\Artisan::call('terminal:build-data');
+                        \Illuminate\Support\Facades\Artisan::call('watchlist:calculate');
+                    } catch (\Throwable $e) {
+                        \Illuminate\Support\Facades\Log::error('Error building terminal/watchlist data after EOD import: ' . $e->getMessage());
+                    }
                 }
             },
             ImportFailed::class => function(ImportFailed $event) {
