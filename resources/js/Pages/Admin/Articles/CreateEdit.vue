@@ -676,7 +676,7 @@ const addRowToTable = () => {
   const newTr = tr.cloneNode(true);
   const cells = newTr.querySelectorAll('td, th');
   cells.forEach(cell => {
-    cell.innerHTML = '<p>...</p>';
+    cell.textContent = '...';
   });
 
   tr.parentNode.insertBefore(newTr, tr.nextSibling);
@@ -817,13 +817,13 @@ const insertManualTable = () => {
   if (tableInputMode.value === 'excel' && parsedTableFromExcel.value) {
     const { headers, rows } = parsedTableFromExcel.value;
     headers.forEach(h => {
-      html += `<th class="p-3 text-left"><p>${h || '-'}</p></th>\n`;
+      html += `<th class="p-3 text-left">${h || '-'}</th>\n`;
     });
     html += `</tr>\n</thead>\n<tbody class="divide-y divide-emerald-950/30">\n`;
     rows.forEach(r => {
       html += `<tr>\n`;
       headers.forEach((_, colIdx) => {
-        html += `<td class="${cellClass}"><p>${r[colIdx] !== undefined ? r[colIdx] : ''}</p></td>\n`;
+        html += `<td class="${cellClass}">${r[colIdx] !== undefined ? r[colIdx] : ''}</td>\n`;
       });
       html += `</tr>\n`;
     });
@@ -832,14 +832,14 @@ const insertManualTable = () => {
     const cols = Math.max(1, Math.min(10, parseInt(tableCols.value) || 4));
 
     for (let c = 1; c <= cols; c++) {
-      html += `<th class="p-3 text-left"><p>Header ${c}</p></th>\n`;
+      html += `<th class="p-3 text-left">Header ${c}</th>\n`;
     }
     html += `</tr>\n</thead>\n<tbody class="divide-y divide-emerald-950/30">\n`;
 
     for (let r = 1; r <= rows; r++) {
       html += `<tr>\n`;
       for (let c = 1; c <= cols; c++) {
-        html += `<td class="${cellClass}"><p>Data ${r}-${c}</p></td>\n`;
+        html += `<td class="${cellClass}">Data ${r}-${c}</td>\n`;
       }
       html += `</tr>\n`;
     }
