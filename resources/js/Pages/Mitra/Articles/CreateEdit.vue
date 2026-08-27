@@ -550,27 +550,39 @@ const onEditorReady = (quill) => {
       quill.setSelection(targetIdx, 0, 'user');
     } catch (e) {}
 
-    const targetRange = { index: targetIdx, length: 0 };
-    const origGetSelection = quill.getSelection;
-    quill.getSelection = function() {
-      return targetRange;
-    };
+    const existingTablesCount = quill.root ? quill.root.querySelectorAll('table').length : 0;
 
     const betterTable = quill.getModule('better-table');
-
     if (betterTable && typeof betterTable.insertTable === 'function') {
+      const targetRange = { index: targetIdx, length: 0 };
+      const origGetSelection = quill.getSelection;
+      quill.getSelection = function() {
+        return targetRange;
+      };
+
       try {
         betterTable.insertTable(3, 3);
       } catch (err) {
-        console.error('betterTable.insertTable error:', err);
+        console.warn('betterTable.insertTable error, fallback to HTML snippet:', err);
       } finally {
         quill.getSelection = origGetSelection;
       }
-    } else {
-      quill.getSelection = origGetSelection;
     }
 
     setTimeout(() => {
+      const newTablesCount = quill.root ? quill.root.querySelectorAll('table').length : 0;
+      
+      // If betterTable did not insert a new <table> DOM element, force insert structured HTML table
+      if (newTablesCount <= existingTablesCount) {
+        let tableClass = "w-full text-sm border-collapse border border-emerald-500/50 bg-[#0d110f] rounded-xl overflow-hidden shadow-2xl my-6";
+        let headerCellClass = "p-3 text-left font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-500/40";
+        let cellClass = "p-3 border border-emerald-500/30 text-slate-200 bg-[#090b0a]";
+
+        let html = `<p><br></p>\n<div class="custom-table-wrapper my-6 overflow-x-auto">\n<table class="${tableClass}">\n<thead>\n<tr class="header-row">\n<th class="${headerCellClass}" contenteditable="true">Header 1</th>\n<th class="${headerCellClass}" contenteditable="true">Header 2</th>\n<th class="${headerCellClass}" contenteditable="true">Header 3</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td class="${cellClass}" contenteditable="true">Data 1.1</td>\n<td class="${cellClass}" contenteditable="true">Data 1.2</td>\n<td class="${cellClass}" contenteditable="true">Data 1.3</td>\n</tr>\n<tr>\n<td class="${cellClass}" contenteditable="true">Data 2.1</td>\n<td class="${cellClass}" contenteditable="true">Data 2.2</td>\n<td class="${cellClass}" contenteditable="true">Data 2.3</td>\n</tr>\n<tr>\n<td class="${cellClass}" contenteditable="true">Data 3.1</td>\n<td class="${cellClass}" contenteditable="true">Data 3.2</td>\n<td class="${cellClass}" contenteditable="true">Data 3.3</td>\n</tr>\n</tbody>\n</table>\n</div>\n<p><br></p>`;
+        
+        insertHtmlSnippet(html);
+      }
+
       if (quillInstance.value?.root) {
         form.content = quillInstance.value.root.innerHTML;
         const tables = quillInstance.value.root.querySelectorAll('table');
@@ -579,7 +591,7 @@ const onEditorReady = (quill) => {
           lastTable.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
       }
-    }, 100);
+    }, 60);
   };
 
   const toolbar = quill.getModule('toolbar');
