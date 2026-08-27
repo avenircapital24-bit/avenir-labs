@@ -5,12 +5,15 @@ import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { 
   Save, ChevronLeft, Image as ImageIcon, Eye, FileCode, CheckCircle, Info,
   Table, Target, AlertTriangle, Code, Minus, Maximize2, Minimize2, BarChart3, X, Check, Trash2,
-  AlignLeft, AlignCenter, AlignRight, RotateCw
+  AlignLeft, AlignCenter, AlignRight, RotateCw, Crop
 } from '@lucide/vue';
 import { QuillEditor, Quill } from '@vueup/vue-quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
 import QuillBetterTable from 'quill-better-table';
 import 'quill-better-table/dist/quill-better-table.css';
+
+import Cropper from 'cropperjs';
+import 'cropperjs/dist/cropper.css';
 
 if (Quill) {
   try {
@@ -410,6 +413,91 @@ const rotateImageDirectly = () => {
     }
   };
   imageObj.src = img.src;
+};
+
+// ----------------------------------------------------
+// IMAGE CROP MODAL LOGIC (Cropper.js)
+// ----------------------------------------------------
+const showCropModal = ref(false);
+const cropImageSrc = ref('');
+const cropImageElement = ref(null);
+let cropperInstance = null;
+const cropAspectRatio = ref(NaN);
+
+const openCropModal = () => {
+  if (!activeSelectedImage.value) return;
+  cropImageSrc.value = activeSelectedImage.value.src;
+  showCropModal.value = true;
+
+  setTimeout(() => {
+    if (cropImageElement.value) {
+      if (cropperInstance) {
+        cropperInstance.destroy();
+      }
+      cropperInstance = new Cropper(cropImageElement.value, {
+        aspectRatio: cropAspectRatio.value,
+        viewMode: 1,
+        autoCropArea: 0.9,
+        responsive: true,
+        background: false,
+      });
+    }
+  }, 150);
+};
+
+const changeCropAspectRatio = (ratio) => {
+  cropAspectRatio.value = ratio;
+  if (cropperInstance) {
+    cropperInstance.setAspectRatio(ratio);
+  }
+};
+
+const rotateCropper = (degree) => {
+  if (cropperInstance) {
+    cropperInstance.rotate(degree);
+  }
+};
+
+const zoomCropper = (delta) => {
+  if (cropperInstance) {
+    cropperInstance.zoom(delta);
+  }
+};
+
+const resetCropper = () => {
+  if (cropperInstance) {
+    cropperInstance.reset();
+  }
+};
+
+const applyCroppedImage = () => {
+  if (!cropperInstance || !activeSelectedImage.value) return;
+
+  const canvas = cropperInstance.getCroppedCanvas({
+    maxWidth: 2000,
+    maxHeight: 2000,
+    fillColor: '#fff',
+    imageSmoothingEnabled: true,
+    imageSmoothingQuality: 'high',
+  });
+
+  if (canvas) {
+    const croppedDataUrl = canvas.toDataURL('image/png', 0.92);
+    activeSelectedImage.value.src = croppedDataUrl;
+    if (quillInstance.value?.root) {
+      form.content = quillInstance.value.root.innerHTML;
+    }
+  }
+
+  closeCropModal();
+};
+
+const closeCropModal = () => {
+  if (cropperInstance) {
+    cropperInstance.destroy();
+    cropperInstance = null;
+  }
+  showCropModal.value = false;
 };
 
 const lastClickedParagraphNode = ref(null);
@@ -1881,8 +1969,12 @@ const insertDivider = () => {
                 <span class="text-xs font-bold text-white">Kelola Gambar</span>
               </div>
 
-              <!-- Quick Rotate & Edit -->
-              <div class="flex items-center gap-1 border-r border-emerald-950/60 pr-3">
+              <!-- Quick Rotate, Crop & Edit -->
+              <div class="flex items-center gap-1.5 border-r border-emerald-950/60 pr-3">
+                <button type="button" @click="openCropModal" class="px-2.5 py-1 bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/40 text-xs font-bold text-emerald-300 rounded-lg flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-95" title="Buka Tool Potong Gambar (Crop Tool)">
+                  <Crop class="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Potong / Crop</span>
+                </button>
                 <button type="button" @click="rotateImageDirectly" class="px-2.5 py-1 bg-[#090b0a] hover:bg-emerald-950 text-xs font-semibold text-emerald-300 rounded-lg border border-emerald-950/40 flex items-center gap-1.5 cursor-pointer" title="Putar Gambar 90 Derajat">
                   <RotateCw class="w-3.5 h-3.5 text-emerald-400" />
                   <span>Putar 90°</span>
@@ -2392,6 +2484,62 @@ const insertDivider = () => {
             <button type="button" @click="showChartModal = false" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl cursor-pointer">Batal</button>
             <button type="button" @click="insertManualChart" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-lg shadow-emerald-600/20 cursor-pointer">Sisipkan Grafik ke Artikel</button>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CROP GAMBAR MODAL (Cropper.js) -->
+    <div v-if="showCropModal" class="fixed inset-0 z-[110] bg-black/85 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto animate-fade-in">
+      <div class="bg-[#121614] border border-emerald-500/40 rounded-2xl p-6 max-w-3xl w-full shadow-2xl space-y-5 my-auto">
+        <!-- Header -->
+        <div class="flex items-center justify-between border-b border-emerald-950/60 pb-3">
+          <div class="flex items-center gap-2">
+            <div class="p-2 bg-emerald-500/10 rounded-xl text-emerald-400 border border-emerald-500/20">
+              <Crop class="w-5 h-5" />
+            </div>
+            <div>
+              <h3 class="text-lg font-bold text-white">Potong & Edit Gambar (Crop Tool)</h3>
+              <p class="text-xs text-slate-400">Atur rasio pemotongan, rotasi, zoom, dan posisi gambar secara presisi</p>
+            </div>
+          </div>
+          <button type="button" @click="closeCropModal" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer">
+            <X class="w-5 h-5" />
+          </button>
+        </div>
+
+        <!-- Cropper Container -->
+        <div class="bg-[#090b0a] border border-emerald-950/50 rounded-xl p-3 max-h-[450px] flex items-center justify-center overflow-hidden">
+          <img ref="cropImageElement" :src="cropImageSrc" class="max-w-full max-h-[400px] block" />
+        </div>
+
+        <!-- Toolbar Controls -->
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-[#090b0a] p-3 rounded-xl border border-emerald-950/40 text-xs">
+          <!-- Aspect Ratios -->
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="font-bold text-slate-400 uppercase tracking-wider mr-1">Rasio:</span>
+            <button type="button" @click="changeCropAspectRatio(NaN)" :class="[isNaN(cropAspectRatio) ? 'bg-emerald-600 text-white font-bold' : 'bg-[#121614] text-slate-300 hover:text-white', 'px-2.5 py-1 rounded-lg border border-emerald-950/40 cursor-pointer']">Bebas</button>
+            <button type="button" @click="changeCropAspectRatio(16/9)" :class="[cropAspectRatio === 16/9 ? 'bg-emerald-600 text-white font-bold' : 'bg-[#121614] text-slate-300 hover:text-white', 'px-2.5 py-1 rounded-lg border border-emerald-950/40 cursor-pointer']">16:9</button>
+            <button type="button" @click="changeCropAspectRatio(4/3)" :class="[cropAspectRatio === 4/3 ? 'bg-emerald-600 text-white font-bold' : 'bg-[#121614] text-slate-300 hover:text-white', 'px-2.5 py-1 rounded-lg border border-emerald-950/40 cursor-pointer']">4:3</button>
+            <button type="button" @click="changeCropAspectRatio(1)" :class="[cropAspectRatio === 1 ? 'bg-emerald-600 text-white font-bold' : 'bg-[#121614] text-slate-300 hover:text-white', 'px-2.5 py-1 rounded-lg border border-emerald-950/40 cursor-pointer']">1:1</button>
+          </div>
+
+          <!-- Action Buttons (Rotate, Zoom, Flip) -->
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" @click="rotateCropper(-90)" class="px-2 py-1 bg-[#121614] hover:bg-emerald-950 text-slate-200 rounded-lg border border-emerald-950/40 cursor-pointer" title="Putar Kiri 90°">↩️ Putar -90°</button>
+            <button type="button" @click="rotateCropper(90)" class="px-2 py-1 bg-[#121614] hover:bg-emerald-950 text-slate-200 rounded-lg border border-emerald-950/40 cursor-pointer" title="Putar Kanan 90°">↪️ Putar +90°</button>
+            <button type="button" @click="zoomCropper(0.1)" class="px-2 py-1 bg-[#121614] hover:bg-emerald-950 text-slate-200 rounded-lg border border-emerald-950/40 cursor-pointer" title="Perbesar">🔍+</button>
+            <button type="button" @click="zoomCropper(-0.1)" class="px-2 py-1 bg-[#121614] hover:bg-emerald-950 text-slate-200 rounded-lg border border-emerald-950/40 cursor-pointer" title="Perkecil">🔍-</button>
+            <button type="button" @click="resetCropper" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg cursor-pointer" title="Reset Pemotongan">🔄 Reset</button>
+          </div>
+        </div>
+
+        <!-- Footer Actions -->
+        <div class="flex items-center justify-between pt-2 border-t border-emerald-950/40">
+          <button type="button" @click="closeCropModal" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl cursor-pointer">Batal</button>
+          <button type="button" @click="applyCroppedImage" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-emerald-600/20 cursor-pointer flex items-center gap-1.5">
+            <Check class="w-4 h-4" />
+            <span>Terapkan Potongan Gambar</span>
+          </button>
         </div>
       </div>
     </div>
