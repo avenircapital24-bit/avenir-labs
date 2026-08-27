@@ -673,11 +673,16 @@ const insertHtmlSnippet = (snippetHtml) => {
       rootEl.innerHTML = cleanSnippet + '<p><br></p>';
     }
 
+    // 4. Sync Vue reactive model immediately
     form.content = rootEl.innerHTML;
 
+    // 5. Smooth scroll inserted element into view & move focus safely in DOM
     setTimeout(() => {
       try {
         if (firstInsertedNode) {
+          if (typeof firstInsertedNode.scrollIntoView === 'function') {
+            firstInsertedNode.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
           const sel = window.getSelection();
           if (sel) {
             const range = document.createRange();
@@ -688,7 +693,7 @@ const insertHtmlSnippet = (snippetHtml) => {
           }
         }
       } catch (e) {}
-    }, 50);
+    }, 100);
   } else {
     form.content = (form.content || '') + '\n<p><br></p>' + cleanSnippet;
   }
@@ -907,7 +912,7 @@ const insertManualTable = () => {
     cellClass = "p-3 border border-slate-800/60 text-slate-300";
   }
 
-  let html = `<p><br></p>\n<div class="custom-table-wrapper my-6 overflow-x-auto select-none" contenteditable="false">\n<table class="${tableClass}">\n<tr class="header-row">\n`;
+  let html = `<p><br></p>\n<div class="custom-table-wrapper my-6 overflow-x-auto">\n<table class="${tableClass}">\n<tr class="header-row">\n`;
 
   if (tableInputMode.value === 'excel' && parsedTableFromExcel.value) {
     const { headers, rows } = parsedTableFromExcel.value;
