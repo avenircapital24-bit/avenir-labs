@@ -1076,7 +1076,7 @@ const jsonLdSchema = computed(() => {
 .kdp-container {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 0 20px;
+  padding: 0 12px;
   position: relative;
   z-index: 2;
 }
@@ -1111,9 +1111,9 @@ const jsonLdSchema = computed(() => {
   }
 }
 
-/* Fallback content - Typography Improvements */
-.kdp-page:not(.has-custom-content) .guest-lock-content,
-.kdp-page:not(.has-custom-content) .db-content {
+/* Content - Typography Improvements for all content including custom HTML */
+.guest-lock-content,
+.db-content {
   font-size: 15px !important;
   line-height: 1.65 !important;
   color: #cbd5e1 !important;
@@ -1121,10 +1121,10 @@ const jsonLdSchema = computed(() => {
 }
 
 /* Remove huge gaps caused by empty paragraphs */
-.kdp-page:not(.has-custom-content) .guest-lock-content p:empty,
-.kdp-page:not(.has-custom-content) .db-content p:empty,
-.kdp-page:not(.has-custom-content) .guest-lock-content p:has(br:only-child),
-.kdp-page:not(.has-custom-content) .db-content p:has(br:only-child) {
+.guest-lock-content p:empty,
+.db-content p:empty,
+.guest-lock-content p:has(br:only-child),
+.db-content p:has(br:only-child) {
   display: none !important;
 }
 
@@ -1156,31 +1156,36 @@ const jsonLdSchema = computed(() => {
   border-radius: 12px;
 }
 
-.kdp-page:not(.has-custom-content) .guest-lock-content p,
-.kdp-page:not(.has-custom-content) .db-content p {
+.guest-lock-content p,
+.db-content p {
   margin: 0 0 1rem !important;
+  font-size: 15px !important;
+  line-height: 1.65 !important;
 }
 
 /* Fix huge spaces from consecutive <br> tags */
-.kdp-page:not(.has-custom-content) .db-content br + br {
+.db-content br + br {
   display: none !important;
 }
 
-
 /* Styling for lists */
-.kdp-page:not(.has-custom-content) .db-content ul {
+.db-content ul, .guest-lock-content ul {
   list-style-type: disc;
   padding-left: 1.5rem;
   margin-bottom: 1.25rem !important;
   color: #cbd5e1;
 }
-.kdp-page:not(.has-custom-content) .db-content li {
+.db-content li, .guest-lock-content li {
   margin-bottom: 0.5rem;
+  font-size: 15px !important;
+  line-height: 1.65 !important;
 }
 
 /* Highlight strong text */
-.kdp-page:not(.has-custom-content) .db-content strong,
-.kdp-page:not(.has-custom-content) .db-content b {
+.db-content strong,
+.db-content b,
+.guest-lock-content strong,
+.guest-lock-content b {
   color: #fff;
   font-weight: 600;
 }
