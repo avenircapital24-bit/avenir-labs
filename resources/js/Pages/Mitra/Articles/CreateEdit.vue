@@ -502,19 +502,27 @@ const onEditorReady = (quill) => {
   const insertBetterTableDirectly = () => {
     if (!quillInstance.value) return;
     const quill = quillInstance.value;
-    try {
-      quill.focus();
-    } catch (e) {}
 
     lockInsertIndex();
     const targetIdx = pendingInsertIndex.value ?? savedSelectionIndex.value ?? Math.max(0, quill.getLength() - 1);
     
+    if (quill.root) {
+      try {
+        quill.root.focus();
+      } catch (e) {}
+    }
+
+    const targetRange = { index: targetIdx, length: 0 };
     try {
       quill.setSelection(targetIdx, 0, 'user');
-      if (quill.selection) {
-        quill.selection.setRange({ index: targetIdx, length: 0 });
-      }
     } catch (e) {}
+
+    // Monkey-patch getSelection so quill-better-table's internal getSelection call receives a valid Range even if document.activeElement is blurred
+    const origGetSelection = quill.getSelection.bind(quill);
+    quill.getSelection = (focus = false) => {
+      const sel = origGetSelection(true);
+      return sel || targetRange;
+    };
 
     const betterTable = quill.getModule('better-table');
     let inserted = false;
@@ -525,7 +533,11 @@ const onEditorReady = (quill) => {
         inserted = true;
       } catch (err) {
         console.warn('betterTable.insertTable failed, using structured HTML table fallback:', err);
+      } finally {
+        quill.getSelection = origGetSelection;
       }
+    } else {
+      quill.getSelection = origGetSelection;
     }
 
     if (!inserted) {
@@ -574,6 +586,7 @@ const onEditorReady = (quill) => {
   setTimeout(() => {
     const imageBtns = document.querySelectorAll('.ql-image');
     imageBtns.forEach(btn => {
+      btn.onmousedown = (e) => e.preventDefault();
       btn.onclick = (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -582,6 +595,7 @@ const onEditorReady = (quill) => {
     });
     const tableBtns = document.querySelectorAll('.ql-table, .ql-customTableBtn');
     tableBtns.forEach(btn => {
+      btn.onmousedown = (e) => e.preventDefault();
       btn.onclick = (e) => {
         e.preventDefault();
         e.stopPropagation();
