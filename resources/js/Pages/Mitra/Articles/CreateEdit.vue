@@ -653,27 +653,27 @@ const parsedTableFromExcel = computed(() => {
 
 const insertManualTable = () => {
   let tableClass = "w-full text-sm border-collapse border border-emerald-950/40 bg-[#090b0a] rounded-xl overflow-hidden shadow-xl";
-  let headerClass = "bg-emerald-950/70 text-emerald-300 font-bold border-b border-emerald-900/50";
+  let headerTrClass = "bg-emerald-950/80 text-emerald-300 font-bold border-b border-emerald-900/60";
   let cellClass = "p-3 border border-emerald-950/30 text-slate-200";
 
   if (tableTheme.value === 'slate') {
     tableClass = "w-full text-sm border-collapse border border-slate-800 bg-[#0f172a] rounded-xl overflow-hidden shadow-xl";
-    headerClass = "bg-slate-800 text-slate-200 font-bold border-b border-slate-700";
+    headerTrClass = "bg-slate-800 text-slate-200 font-bold border-b border-slate-700";
     cellClass = "p-3 border border-slate-800 text-slate-300";
   } else if (tableTheme.value === 'transparent') {
     tableClass = "w-full text-sm border-collapse border border-slate-700 rounded-xl overflow-hidden";
-    headerClass = "bg-slate-900/50 text-slate-200 font-bold border-b border-slate-700";
+    headerTrClass = "bg-slate-900/60 text-slate-200 font-bold border-b border-slate-700";
     cellClass = "p-3 border border-slate-800/60 text-slate-300";
   }
 
-  let html = `<div class="custom-table-wrapper my-6 overflow-x-auto select-none" contenteditable="false">\n<table class="${tableClass}">\n<thead>\n<tr class="${headerClass}">\n`;
+  let html = `<div class="custom-table-wrapper my-6 overflow-x-auto select-none" contenteditable="false">\n<table class="${tableClass}">\n<tr class="${headerTrClass}">\n`;
 
   if (tableInputMode.value === 'excel' && parsedTableFromExcel.value) {
     const { headers, rows } = parsedTableFromExcel.value;
     headers.forEach(h => {
-      html += `<th class="p-3 text-left font-bold" contenteditable="true">${h || '-'}</th>\n`;
+      html += `<th class="p-3 text-left font-bold border border-emerald-950/40" contenteditable="true">${h || '-'}</th>\n`;
     });
-    html += `</tr>\n</thead>\n<tbody class="divide-y divide-emerald-950/30">\n`;
+    html += `</tr>\n`;
     rows.forEach(r => {
       html += `<tr>\n`;
       headers.forEach((_, colIdx) => {
@@ -686,9 +686,9 @@ const insertManualTable = () => {
     const cols = Math.max(1, Math.min(10, parseInt(tableCols.value) || 4));
 
     for (let c = 1; c <= cols; c++) {
-      html += `<th class="p-3 text-left font-bold" contenteditable="true">Header ${c}</th>\n`;
+      html += `<th class="p-3 text-left font-bold border border-emerald-950/40" contenteditable="true">Header ${c}</th>\n`;
     }
-    html += `</tr>\n</thead>\n<tbody class="divide-y divide-emerald-950/30">\n`;
+    html += `</tr>\n`;
 
     for (let r = 1; r <= rows; r++) {
       html += `<tr>\n`;
@@ -699,7 +699,7 @@ const insertManualTable = () => {
     }
   }
 
-  html += `</tbody>\n</table>\n</div>\n<p><br></p>`;
+  html += `</table>\n</div>\n<p><br></p>`;
 
   insertHtmlSnippet(html);
   showTableModal.value = false;
