@@ -722,13 +722,13 @@ const addColumnToTable = () => {
   if (!table) return;
 
   const rows = table.querySelectorAll('tr');
-  rows.forEach(row => {
+  rows.forEach((row, rIdx) => {
     const cells = row.children;
     if (cells[cellIndex]) {
-      const isHeader = cells[cellIndex].tagName.toLowerCase() === 'th';
-      const newCell = document.createElement(isHeader ? 'th' : 'td');
+      const newCell = document.createElement('td');
       newCell.className = cells[cellIndex].className;
-      newCell.textContent = isHeader ? 'Header' : 'Data';
+      newCell.setAttribute('contenteditable', 'true');
+      newCell.textContent = rIdx === 0 ? 'Header' : 'Data';
       row.insertBefore(newCell, cells[cellIndex].nextSibling);
     }
   });
@@ -752,7 +752,7 @@ const deleteColumnFromTable = () => {
     }
   });
 
-  if (table.querySelectorAll('td, th').length === 0) {
+  if (table.querySelectorAll('td').length === 0) {
     table.remove();
   }
 
@@ -810,25 +810,25 @@ const parsedTableFromExcel = computed(() => {
 
 const insertManualTable = () => {
   let tableClass = "w-full text-sm border-collapse border border-emerald-950/40 bg-[#090b0a] rounded-xl overflow-hidden shadow-xl";
-  let headerTrClass = "bg-emerald-950/80 text-emerald-300 font-bold border-b border-emerald-900/60";
+  let headerCellClass = "p-3 text-left font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-950/50";
   let cellClass = "p-3 border border-emerald-950/30 text-slate-200";
 
   if (tableTheme.value === 'slate') {
     tableClass = "w-full text-sm border-collapse border border-slate-800 bg-[#0f172a] rounded-xl overflow-hidden shadow-xl";
-    headerTrClass = "bg-slate-800 text-slate-200 font-bold border-b border-slate-700";
+    headerCellClass = "p-3 text-left font-bold bg-slate-800 text-slate-200 border border-slate-700";
     cellClass = "p-3 border border-slate-800 text-slate-300";
   } else if (tableTheme.value === 'transparent') {
     tableClass = "w-full text-sm border-collapse border border-slate-700 rounded-xl overflow-hidden";
-    headerTrClass = "bg-slate-900/60 text-slate-200 font-bold border-b border-slate-700";
+    headerCellClass = "p-3 text-left font-bold bg-slate-900/80 text-slate-200 border border-slate-700";
     cellClass = "p-3 border border-slate-800/60 text-slate-300";
   }
 
-  let html = `<div class="custom-table-wrapper my-6 overflow-x-auto select-none" contenteditable="false">\n<table class="${tableClass}">\n<tr class="${headerTrClass}">\n`;
+  let html = `<div class="custom-table-wrapper my-6 overflow-x-auto select-none" contenteditable="false">\n<table class="${tableClass}">\n<tr class="header-row">\n`;
 
   if (tableInputMode.value === 'excel' && parsedTableFromExcel.value) {
     const { headers, rows } = parsedTableFromExcel.value;
     headers.forEach(h => {
-      html += `<th class="p-3 text-left font-bold border border-emerald-950/40" contenteditable="true">${h || '-'}</th>\n`;
+      html += `<td class="${headerCellClass}" contenteditable="true">${h || '-'}</td>\n`;
     });
     html += `</tr>\n`;
     rows.forEach(r => {
@@ -843,7 +843,7 @@ const insertManualTable = () => {
     const cols = Math.max(1, Math.min(10, parseInt(tableCols.value) || 4));
 
     for (let c = 1; c <= cols; c++) {
-      html += `<th class="p-3 text-left font-bold border border-emerald-950/40" contenteditable="true">Header ${c}</th>\n`;
+      html += `<td class="${headerCellClass}" contenteditable="true">Header ${c}</td>\n`;
     }
     html += `</tr>\n`;
 
@@ -2079,36 +2079,13 @@ const insertDivider = () => {
   display: table !important;
 }
 
-.quill-wrapper .ql-editor .custom-table-wrapper thead,
-.quill-wrapper .ql-editor thead {
-  display: table-header-group !important;
-}
-
-.quill-wrapper .ql-editor .custom-table-wrapper tbody,
-.quill-wrapper .ql-editor tbody {
-  display: table-row-group !important;
-}
-
 .quill-wrapper .ql-editor .custom-table-wrapper tr,
-.quill-wrapper .ql-editor tr {
+.quill-wrapper .ql-editor table tr {
   display: table-row !important;
 }
 
-.quill-wrapper .ql-editor .custom-table-wrapper th,
-.quill-wrapper .ql-editor th {
-  display: table-cell !important;
-  background-color: rgba(6, 78, 59, 0.9) !important;
-  color: #6ee7b7 !important;
-  font-weight: 700 !important;
-  padding: 12px 16px !important;
-  border: 1px solid rgba(16, 185, 129, 0.3) !important;
-  text-align: left !important;
-  min-width: 100px !important;
-  white-space: nowrap !important;
-}
-
 .quill-wrapper .ql-editor .custom-table-wrapper td,
-.quill-wrapper .ql-editor td {
+.quill-wrapper .ql-editor table td {
   display: table-cell !important;
   padding: 12px 16px !important;
   border: 1px solid rgba(16, 185, 129, 0.2) !important;
@@ -2117,14 +2094,21 @@ const insertDivider = () => {
   min-width: 100px !important;
 }
 
-.quill-wrapper .ql-editor .custom-table-wrapper tr:nth-child(even) td,
-.quill-wrapper .ql-editor tr:nth-child(even) td {
+.quill-wrapper .ql-editor .custom-table-wrapper tr:first-child td,
+.quill-wrapper .ql-editor table tr:first-child td {
+  background-color: rgba(6, 78, 59, 0.95) !important;
+  color: #6ee7b7 !important;
+  font-weight: 700 !important;
+  border-bottom: 2px solid rgba(16, 185, 129, 0.5) !important;
+}
+
+.quill-wrapper .ql-editor .custom-table-wrapper tr:nth-child(even):not(:first-child) td,
+.quill-wrapper .ql-editor table tr:nth-child(even):not(:first-child) td {
   background-color: #121614 !important;
 }
 
-/* Scoped Table Cell Selection Outline (Only inside table td/th) */
-.quill-wrapper .ql-editor table td.active-table-cell,
-.quill-wrapper .ql-editor table th.active-table-cell {
+/* Scoped Table Cell Selection Outline (Only inside table td) */
+.quill-wrapper .ql-editor table td.active-table-cell {
   outline: 2px solid #10b981 !important;
   outline-offset: -1px !important;
   background-color: rgba(16, 185, 129, 0.2) !important;
