@@ -318,6 +318,14 @@ const deleteSelectedImage = () => {
   }
 };
 
+const getSafeImageSrc = (src) => {
+  if (!src) return '';
+  if (src.startsWith('data:') || src.startsWith('blob:') || src.startsWith('/storage/') || src.includes(window.location.host)) {
+    return src;
+  }
+  return `/api/proxy-image?url=${encodeURIComponent(src)}`;
+};
+
 const rotateImageDirectly = () => {
   if (!activeSelectedImage.value) return;
   const img = activeSelectedImage.value;
@@ -326,17 +334,26 @@ const rotateImageDirectly = () => {
   const imageObj = new Image();
   imageObj.crossOrigin = 'anonymous';
   imageObj.onload = () => {
-    canvas.width = imageObj.height || 400;
-    canvas.height = imageObj.width || 400;
-    ctx.translate(canvas.width / 2, canvas.height / 2);
-    ctx.rotate((90 * Math.PI) / 180);
-    ctx.drawImage(imageObj, -imageObj.width / 2, -imageObj.height / 2);
-    img.src = canvas.toDataURL('image/png');
-    if (quillInstance.value?.root) {
-      form.content = quillInstance.value.root.innerHTML;
+    try {
+      canvas.width = imageObj.height || 400;
+      canvas.height = imageObj.width || 400;
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.rotate((90 * Math.PI) / 180);
+      ctx.drawImage(imageObj, -imageObj.width / 2, -imageObj.height / 2);
+      img.src = canvas.toDataURL('image/png');
+      if (quillInstance.value?.root) {
+        form.content = quillInstance.value.root.innerHTML;
+      }
+    } catch (err) {
+      console.error('Failed to rotate image:', err);
     }
   };
-  imageObj.src = img.src;
+  imageObj.onerror = () => {
+    if (!imageObj.src.includes('/api/proxy-image')) {
+      imageObj.src = `/api/proxy-image?url=${encodeURIComponent(img.src)}`;
+    }
+  };
+  imageObj.src = getSafeImageSrc(img.src);
 };
 
 // ----------------------------------------------------
@@ -350,7 +367,7 @@ const cropAspectRatio = ref(NaN);
 
 const openCropModal = () => {
   if (!activeSelectedImage.value) return;
-  cropImageSrc.value = activeSelectedImage.value.src;
+  cropImageSrc.value = getSafeImageSrc(activeSelectedImage.value.src);
   showCropModal.value = true;
 
   setTimeout(() => {
@@ -364,6 +381,7 @@ const openCropModal = () => {
         autoCropArea: 0.9,
         responsive: true,
         background: false,
+        checkCrossOrigin: false,
       });
     }
   }, 150);
