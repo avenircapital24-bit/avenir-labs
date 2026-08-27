@@ -435,75 +435,16 @@ const insertHtmlSnippet = (snippetHtml) => {
       quill.focus();
     } catch (fErr) {}
 
-    let index = null;
-    if (pendingInsertIndex.value !== null && pendingInsertIndex.value !== undefined) {
-      index = pendingInsertIndex.value;
-      pendingInsertIndex.value = null;
-    }
-    if ((index === null || index === undefined) && savedSelectionIndex.value !== null && savedSelectionIndex.value !== undefined) {
-      index = savedSelectionIndex.value;
-    }
-    if (index === null || index === undefined || isNaN(index) || index < 0) {
-      try {
-        const range = quill.getSelection();
-        if (range && typeof range.index === 'number') {
-          index = range.index;
-        } else {
-          index = Math.max(0, quill.getLength() - 1);
-        }
-      } catch (e) {
-        index = 0;
-      }
-    }
-
-    const currentLen = typeof quill.getLength === 'function' ? quill.getLength() : 0;
-    index = Math.max(0, Math.min(index, currentLen ? currentLen - 1 : 0));
-
     try {
-      quill.setSelection(index, 0, 'silent');
-    } catch (selErr) {}
+      const tempDiv = document.createElement('div');
+      tempDiv.innerHTML = cleanSnippet;
 
-    let insertedSuccess = false;
-
-    // 1. Primary: dangerouslyPasteHTML with valid target index
-    try {
-      quill.clipboard.dangerouslyPasteHTML(index, cleanSnippet, 'user');
-      insertedSuccess = true;
-    } catch (e1) {
-      console.warn('dangerouslyPasteHTML with index failed:', e1);
-    }
-
-    // 2. Safe Fallback: Convert snippet to Delta and insert without replacing content
-    if (!insertedSuccess) {
-      try {
-        const pasteDelta = quill.clipboard.convert(cleanSnippet);
-        if (pasteDelta && pasteDelta.ops) {
-          const insertDelta = {
-            ops: [
-              { retain: index },
-              ...pasteDelta.ops
-            ]
-          };
-          quill.updateContents(insertDelta, 'user');
-          insertedSuccess = true;
-        }
-      } catch (e2) {
-        console.warn('updateContents convert failed:', e2);
+      let node;
+      while ((node = tempDiv.firstChild)) {
+        quill.root.appendChild(node);
       }
-    }
-
-    // 3. Fallback: Append DOM element safely at end of root (APPEND, NEVER OVERWRITE!)
-    if (!insertedSuccess) {
-      try {
-        const tempDiv = document.createElement('div');
-        tempDiv.innerHTML = cleanSnippet;
-        while (tempDiv.firstChild) {
-          quill.root.appendChild(tempDiv.firstChild);
-        }
-        insertedSuccess = true;
-      } catch (domErr) {
-        quill.root.innerHTML = (quill.root.innerHTML || '') + '<p><br></p>' + cleanSnippet;
-      }
+    } catch (domErr) {
+      quill.root.innerHTML = (quill.root.innerHTML || '') + '<p><br></p>' + cleanSnippet;
     }
 
     if (quill.root) {
@@ -1412,7 +1353,7 @@ const insertManualChart = () => {
                 </template>
                 <template v-else>
                   <tr v-for="r in Math.min(2, parseInt(tableRows) || 2)" :key="r">
-                    <td v-for="c in parseInt(tableCols) || 4" :key="c" class="p-2 border border-emerald-950/30 text-slate-300">Data {{ r }}-{{ c }}</td>
+                    <td v-for="c in parseInt(tableCols) || 4" :key="c" class="p-2 border border-emerald-950/30 text-slate-300"></td>
                   </tr>
                 </template>
               </tbody>
