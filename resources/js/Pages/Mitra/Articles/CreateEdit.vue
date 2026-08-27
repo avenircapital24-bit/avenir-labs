@@ -167,7 +167,7 @@ const toolbarOptions = [
   [{ list: 'ordered' }, { list: 'bullet' }],
   [{ indent: '-1' }, { indent: '+1' }],
   ['blockquote', 'code-block'],
-  ['link', 'image'],
+  ['link', 'image', 'customTableBtn', 'customChartBtn'],
   ['clean']
 ];
 
@@ -193,7 +193,9 @@ const addTooltipsToQuillToolbar = (quill) => {
     { selector: '.ql-blockquote', title: 'Format Kutipan Teks (Blockquote)' },
     { selector: '.ql-code-block', title: 'Format Blok Kode Program / HTML' },
     { selector: '.ql-link', title: 'Sisipkan / Edit Link URL' },
-    { selector: '.ql-image', title: 'Unggah / Sisipkan Gambar & Grafik' },
+    { selector: '.ql-image', title: 'Unggah / Sisipkan Gambar' },
+    { selector: '.ql-customTableBtn', title: 'Buat & Sisipkan Tabel Manual / Copas Excel' },
+    { selector: '.ql-customChartBtn', title: 'Buat & Sisipkan Grafik Riset' },
     { selector: '.ql-clean', title: 'Hapus Semua Format Teks (Clear Formatting)' }
   ];
 
@@ -363,7 +365,7 @@ const onEditorReady = (quill) => {
     }
   });
 
-  // Render SVG icons for Undo & Redo inside Quill toolbar
+  // Render SVG icons for Undo, Redo, Table & Chart inside Quill toolbar
   const undoBtn = quill.container.previousSibling?.querySelector('.ql-undo');
   if (undoBtn) {
     undoBtn.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>`;
@@ -374,11 +376,23 @@ const onEditorReady = (quill) => {
     redoBtn.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>`;
   }
 
+  const tableBtn = quill.container.previousSibling?.querySelector('.ql-customTableBtn');
+  if (tableBtn) {
+    tableBtn.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>`;
+  }
+
+  const chartBtn = quill.container.previousSibling?.querySelector('.ql-customChartBtn');
+  if (chartBtn) {
+    chartBtn.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>`;
+  }
+
   const toolbar = quill.getModule('toolbar');
   if (toolbar) {
     toolbar.addHandler('undo', () => quill.history.undo());
     toolbar.addHandler('redo', () => quill.history.redo());
     toolbar.addHandler('image', triggerImageUpload);
+    toolbar.addHandler('customTableBtn', () => openTableModal());
+    toolbar.addHandler('customChartBtn', () => openChartModal());
   }
 
   setTimeout(() => {
@@ -388,6 +402,22 @@ const onEditorReady = (quill) => {
         e.preventDefault();
         e.stopPropagation();
         triggerImageUpload();
+      };
+    });
+    const tableBtns = document.querySelectorAll('.ql-customTableBtn');
+    tableBtns.forEach(btn => {
+      btn.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openTableModal();
+      };
+    });
+    const chartBtns = document.querySelectorAll('.ql-customChartBtn');
+    chartBtns.forEach(btn => {
+      btn.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openChartModal();
       };
     });
   }, 200);
