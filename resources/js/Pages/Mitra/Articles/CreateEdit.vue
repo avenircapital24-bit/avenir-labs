@@ -5,10 +5,35 @@ import MitraLayout from '@/Layouts/MitraLayout.vue';
 import { 
   Save, ChevronLeft, Image as ImageIcon, Info, Table as TableIcon, 
   BarChart3, Plus, X, Check, HelpCircle, AlertTriangle, Maximize2, Minimize2, Trash2, Eye,
-  AlignLeft, AlignCenter, AlignRight
+  AlignLeft, AlignCenter, AlignRight, Scissors, RotateCw, Crop
 } from '@lucide/vue';
-import { QuillEditor } from '@vueup/vue-quill';
+import { QuillEditor, Quill } from '@vueup/vue-quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
+
+if (Quill) {
+  try {
+    const BlockEmbed = Quill.import('blots/block/embed');
+    class CustomTableBlot extends BlockEmbed {
+      static create(value) {
+        const node = super.create();
+        node.setAttribute('class', 'custom-table-wrapper my-6 overflow-x-auto');
+        if (typeof value === 'string') {
+          node.innerHTML = value;
+        } else if (value && value.html) {
+          node.innerHTML = value.html;
+        }
+        return node;
+      }
+      static value(node) {
+        return node.innerHTML;
+      }
+    }
+    CustomTableBlot.blotName = 'customTable';
+    CustomTableBlot.tagName = 'div';
+    CustomTableBlot.className = 'custom-table-wrapper';
+    Quill.register(CustomTableBlot, true);
+  } catch (e) {}
+}
 import SeoFormAccordion from '@/Components/Admin/SeoFormAccordion.vue';
 
 const props = defineProps({
@@ -217,8 +242,28 @@ const triggerImageUpload = () => {
     tempInput.type = 'file';
     tempInput.accept = 'image/*';
     tempInput.onchange = (e) => handleEditorImageChange(e);
-    tempInput.click();
   }
+};
+
+const rotateImageDirectly = () => {
+  if (!activeSelectedImage.value) return;
+  const img = activeSelectedImage.value;
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  const imageObj = new Image();
+  imageObj.crossOrigin = 'anonymous';
+  imageObj.onload = () => {
+    canvas.width = imageObj.height || 400;
+    canvas.height = imageObj.width || 400;
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate((90 * Math.PI) / 180);
+    ctx.drawImage(imageObj, -imageObj.width / 2, -imageObj.height / 2);
+    img.src = canvas.toDataURL('image/png');
+    if (quillInstance.value?.root) {
+      form.content = quillInstance.value.root.innerHTML;
+    }
+  };
+  imageObj.src = img.src;
 };
 
 const onEditorReady = (quill) => {
@@ -413,13 +458,32 @@ const insertHtmlSnippet = (snippetHtml) => {
 
     let insertedSuccess = false;
 
-    // 1. Primary: Use quill.clipboard.dangerouslyPasteHTML at exact targetIndex
-    try {
-      quill.focus();
-      quill.clipboard.dangerouslyPasteHTML(targetIndex, cleanSnippet, 'user');
-      insertedSuccess = true;
-    } catch (e1) {
-      console.warn('dangerouslyPasteHTML failed at index, using DOM position fallback:', e1);
+    // 1. Primary: If it contains table, use customTable Blot insertion for Quill 1.3
+    if (cleanSnippet.includes('<table') || cleanSnippet.includes('custom-table-wrapper')) {
+      try {
+        const tempDiv = document.createElement('div');
+        tempDiv.innerHTML = cleanSnippet;
+        const tableEl = tempDiv.querySelector('table');
+        if (tableEl) {
+          quill.focus();
+          quill.insertEmbed(targetIndex, 'customTable', tableEl.outerHTML, 'user');
+          quill.insertText(targetIndex + 1, '\n', 'user');
+          insertedSuccess = true;
+        }
+      } catch (blotErr) {
+        console.warn('Custom table blot insertion fallback:', blotErr);
+      }
+    }
+
+    // 2. Secondary: dangerouslyPasteHTML at exact targetIndex
+    if (!insertedSuccess) {
+      try {
+        quill.focus();
+        quill.clipboard.dangerouslyPasteHTML(targetIndex, cleanSnippet, 'user');
+        insertedSuccess = true;
+      } catch (e1) {
+        console.warn('dangerouslyPasteHTML failed at index, using DOM position fallback:', e1);
+      }
     }
 
     // 2. DOM Fallback: Insert snippet at target position in quill.root children
@@ -1381,6 +1445,14 @@ const insertManualChart = () => {
               <div class="flex items-center gap-1.5 border-r border-emerald-950/60 pr-3">
                 <ImageIcon class="w-4 h-4 text-emerald-400" />
                 <span class="text-xs font-bold text-white">Kelola Gambar</span>
+              </div>
+
+              <!-- Quick Rotate & Edit -->
+              <div class="flex items-center gap-1 border-r border-emerald-950/60 pr-3">
+                <button type="button" @click="rotateImageDirectly" class="px-2.5 py-1 bg-[#090b0a] hover:bg-emerald-950 text-xs font-semibold text-emerald-300 rounded-lg border border-emerald-950/40 flex items-center gap-1.5 cursor-pointer" title="Putar Gambar 90 Derajat">
+                  <RotateCw class="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Putar 90°</span>
+                </button>
               </div>
 
               <!-- Size Options -->
