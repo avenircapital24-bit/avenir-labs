@@ -18,6 +18,11 @@ const props = defineProps({
 
 const trendData = props.stats.trend_data || [];
 const totalViews = props.stats.total_views || 0;
+const websiteViewsToday = props.stats.website_views_today || 0;
+const websiteViewsMonth = props.stats.website_views_month || 0;
+const uniqueVisitorsCount = props.stats.unique_visitors_count || 0;
+const topPages = props.stats.top_pages || [];
+
 const activeSubscribers = props.stats.active_subscribers || 0;
 const activeTrials = props.stats.active_trials || 0;
 const totalMitra = props.stats.total_mitra || 0;
@@ -32,6 +37,9 @@ const topResearch = props.stats.top_research || [];
 const topArticles = props.stats.top_articles || [];
 const topAuthors = props.stats.top_authors || [];
 const heatmapData = props.stats.heatmap || [];
+
+// Mode Grafik: 'cumulative' (Akumulasi per periode) vs 'daily' (Harian)
+const chartViewMode = ref('cumulative');
 
 // Donut chart math helpers
 const donutData = [
@@ -68,57 +76,43 @@ const donutArcs = donutData.map(d => {
 const filters = ['Trending Now', 'Kesehatan Perusahaan', 'Persaingan', 'Sales Flow & Valuasi', 'Target Evaluasi', 'Fitback'];
 const activeFilter = ref('Trending Now');
 
-// Provide real top research data when Trending Now is selected
-const filteredResearch = computed(() => {
-  return topResearch;
-});
-
-const filteredTrendViews = computed(() => {
-  const multipliers = {
-    'Trending Now': 1,
-    'Kesehatan Perusahaan': 0.8,
-    'Persaingan': 0.6,
-    'Sales Flow & Valuasi': 0.7,
-    'Target Evaluasi': 0.4,
-    'Fitback': 0.3
-  };
-  const mult = multipliers[activeFilter.value] || 1;
-  return trendData.map(val => ({
-    date: val.date,
-    research_views: Math.round(val.research_views * mult),
-    article_views: Math.round(val.article_views * mult)
-  }));
-});
-
-const filteredTotalViews = computed(() => {
-  const base = totalViews;
-  const multipliers = {
-    'Trending Now': 1,
-    'Kesehatan Perusahaan': 0.8,
-    'Persaingan': 0.6,
-    'Sales Flow & Valuasi': 0.7,
-    'Target Evaluasi': 0.4,
-    'Fitback': 0.3
-  };
-  return Math.round(base * (multipliers[activeFilter.value] || 1));
-});
-
 const chartSeries = computed(() => {
-  const data = filteredTrendViews.value;
+  const data = trendData;
+  if (chartViewMode.value === 'cumulative') {
+    return [
+      {
+        name: 'Total Akumulasi Traffic',
+        data: data.map(item => item.cumulative_views || 0)
+      },
+      {
+        name: 'Akumulasi Riset Views',
+        data: data.map(item => item.cumulative_research || 0)
+      },
+      {
+        name: 'Akumulasi Artikel Views',
+        data: data.map(item => item.cumulative_article || 0)
+      }
+    ];
+  }
+
   return [
     {
-      name: 'Research Views',
-      data: data.map(item => item.research_views)
+      name: 'Trafik Harian Website',
+      data: data.map(item => item.daily_views || 0)
     },
     {
-      name: 'Article Views',
-      data: data.map(item => item.article_views)
+      name: 'Riset Views Harian',
+      data: data.map(item => item.research_views || 0)
+    },
+    {
+      name: 'Artikel Views Harian',
+      data: data.map(item => item.article_views || 0)
     }
   ];
 });
 
 const chartOptions = computed(() => {
-  const data = filteredTrendViews.value;
+  const data = trendData;
   return {
     chart: {
       type: 'area',
@@ -126,29 +120,26 @@ const chartOptions = computed(() => {
       background: 'transparent',
       parentHeightOffset: 0
     },
-    colors: ['#4c940c', '#3b82f6'],
+    colors: ['#10b981', '#3b82f6', '#f59e0b'],
     fill: {
       type: 'gradient',
       gradient: {
         shadeIntensity: 1,
-        opacityFrom: [0.3, 0.3],
-        opacityTo: [0, 0],
+        opacityFrom: [0.35, 0.2, 0.15],
+        opacityTo: [0.02, 0, 0],
         stops: [0, 100]
       }
     },
     stroke: {
-      curve: 'straight',
-      width: 2,
-      dashArray: [0, 4]
+      curve: 'smooth',
+      width: [3, 2, 2]
     },
     markers: {
-      size: 4,
-      colors: ['#121614', '#121614'],
-      strokeColors: ['#4c940c', '#3b82f6'],
+      size: 3,
+      colors: ['#121614', '#121614', '#121614'],
+      strokeColors: ['#10b981', '#3b82f6', '#f59e0b'],
       strokeWidth: 2,
-      hover: {
-        size: 6
-      }
+      hover: { size: 6 }
     },
     dataLabels: { enabled: false },
     grid: {
@@ -167,7 +158,11 @@ const chartOptions = computed(() => {
       tooltip: { enabled: false }
     },
     yaxis: {
-      labels: { show: true, style: { colors: '#64748b', fontSize: '10px' } }
+      labels: {
+        show: true,
+        style: { colors: '#64748b', fontSize: '10px' },
+        formatter: (val) => Math.round(val).toLocaleString('id-ID')
+      }
     },
     legend: {
       position: 'bottom',
@@ -243,73 +238,118 @@ const getHeatmapClass = (day, hour) => {
         </button>
       </div>
 
-      <!-- Stats Grid (5 cards like Screenshot) -->
-      <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+      <!-- Stats Grid (6 cards) -->
+      <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
         <div class="bg-[#0f3823] border border-[#0f3823] rounded-2xl p-5 relative overflow-hidden shadow-xl flex flex-col justify-between">
           <div class="text-[10px] font-bold text-emerald-300 uppercase tracking-widest mb-3 flex items-center gap-1.5">
             <span>⚡</span> Total Akun
           </div>
           <div>
             <h3 class="text-3xl font-black text-white font-mono">{{ totalAccounts }}</h3>
-            <p class="text-xs text-emerald-400 mt-1">12 baru bulan ini</p>
+            <p class="text-xs text-emerald-400 mt-1">{{ newUsersThisMonth }} baru bulan ini</p>
           </div>
         </div>
 
         <div class="bg-[#121614] border border-emerald-950/30 rounded-2xl p-5 relative overflow-hidden shadow-xl flex flex-col justify-between">
           <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3 flex items-center gap-1.5">
-            <Users class="w-3.5 h-3.5" /> Subscriber Aktif
+            <Users class="w-3.5 h-3.5" /> Subscriber
           </div>
           <div>
             <h3 class="text-3xl font-black text-emerald-500 font-mono">{{ activeSubscribers }}</h3>
-            <p class="text-[10px] text-slate-500 mt-1">Berbayar/mitra</p>
+            <p class="text-[10px] text-slate-500 mt-1">Berbayar / Aktif</p>
           </div>
         </div>
 
         <div class="bg-[#121614] border border-emerald-950/30 rounded-2xl p-5 relative overflow-hidden shadow-xl flex flex-col justify-between">
           <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3 flex items-center gap-1.5">
-            <Layers class="w-3.5 h-3.5" /> Trial Aktif
+            <Activity class="w-3.5 h-3.5 text-emerald-400" /> Total Traffic
           </div>
           <div>
-            <h3 class="text-3xl font-black text-blue-500 font-mono">{{ activeTrials }}</h3>
-            <p class="text-[10px] text-slate-500 mt-1">Dalam 7 hari</p>
+            <h3 class="text-3xl font-black text-white font-mono">{{ totalViews.toLocaleString('id-ID') }}</h3>
+            <p class="text-[10px] text-emerald-400 mt-1">Pageviews Keseluruhan</p>
           </div>
         </div>
 
         <div class="bg-[#121614] border border-emerald-950/30 rounded-2xl p-5 relative overflow-hidden shadow-xl flex flex-col justify-between">
           <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3 flex items-center gap-1.5">
-            <UserCheck class="w-3.5 h-3.5" /> Mitra
+            <UserCheck class="w-3.5 h-3.5 text-blue-400" /> Pengunjung Unik
           </div>
           <div>
-            <h3 class="text-3xl font-black text-amber-500 font-mono">{{ totalMitra }}</h3>
-            <p class="text-[10px] text-slate-500 mt-1">Aktif</p>
+            <h3 class="text-3xl font-black text-blue-400 font-mono">{{ uniqueVisitorsCount.toLocaleString('id-ID') }}</h3>
+            <p class="text-[10px] text-slate-500 mt-1">IP Sesi Unik</p>
           </div>
         </div>
 
         <div class="bg-[#121614] border border-emerald-950/30 rounded-2xl p-5 relative overflow-hidden shadow-xl flex flex-col justify-between">
           <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3 flex items-center gap-1.5">
-            <Search class="w-3.5 h-3.5" /> Research Views
+            <TrendingUp class="w-3.5 h-3.5 text-amber-400" /> Traffic Hari Ini
           </div>
           <div>
-            <h3 class="text-3xl font-black text-white font-mono">{{ filteredTotalViews.toLocaleString('id-ID') }}</h3>
-            <p class="text-[10px] text-slate-500 mt-1">Exclude Tim Avenir</p>
+            <h3 class="text-3xl font-black text-amber-400 font-mono">{{ websiteViewsToday.toLocaleString('id-ID') }}</h3>
+            <p class="text-[10px] text-slate-500 mt-1">Hari Ini</p>
+          </div>
+        </div>
+
+        <div class="bg-[#121614] border border-emerald-950/30 rounded-2xl p-5 relative overflow-hidden shadow-xl flex flex-col justify-between">
+          <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3 flex items-center gap-1.5">
+            <Search class="w-3.5 h-3.5 text-slate-400" /> Traffic Bulan Ini
+          </div>
+          <div>
+            <h3 class="text-3xl font-black text-slate-200 font-mono">{{ websiteViewsMonth.toLocaleString('id-ID') }}</h3>
+            <p class="text-[10px] text-slate-500 mt-1">Bulan Ini</p>
           </div>
         </div>
       </div>
 
-      <!-- Trend Chart -->
+      <!-- Cumulative Trend Chart (Grafik Akumulasi Per Periode) -->
       <div class="bg-[#121614] border border-emerald-950/30 rounded-2xl p-6 shadow-xl space-y-6">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h3 class="text-lg font-bold text-white">Trend Views — 30 Hari Terakhir</h3>
-            <p class="text-xs text-slate-500">LIVE · {{ activeFilter }}</p>
+            <h3 class="text-lg font-bold text-white flex items-center gap-2">
+              <TrendingUp class="w-5 h-5 text-emerald-400" />
+              Grafik Akumulasi Traffic Website (30 Hari Terakhir)
+            </h3>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Akumulasi pertumbuhan kunjungan website per periode secara bertahap.
+            </p>
           </div>
-          <div class="px-3 py-1 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-mono font-bold text-xs rounded-full">
-            {{ filteredTotalViews.toLocaleString('id-ID') }} VIEWS
+          
+          <div class="flex items-center gap-3">
+            <div class="bg-[#090b0a] border border-emerald-950/60 p-1 rounded-xl flex items-center gap-1">
+              <button 
+                type="button"
+                @click="chartViewMode = 'cumulative'"
+                :class="[
+                  'px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer',
+                  chartViewMode === 'cumulative'
+                    ? 'bg-emerald-600 text-white shadow-md'
+                    : 'text-slate-400 hover:text-slate-200'
+                ]"
+              >
+                📈 Akumulasi (Periode)
+              </button>
+              <button 
+                type="button"
+                @click="chartViewMode = 'daily'"
+                :class="[
+                  'px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer',
+                  chartViewMode === 'daily'
+                    ? 'bg-emerald-600 text-white shadow-md'
+                    : 'text-slate-400 hover:text-slate-200'
+                ]"
+              >
+                📊 Harian (Daily)
+              </button>
+            </div>
+
+            <div class="px-3 py-1.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-mono font-bold text-xs rounded-xl">
+              {{ totalViews.toLocaleString('id-ID') }} TOTAL VIEWS
+            </div>
           </div>
         </div>
         
-        <div class="relative w-full h-[240px] mt-4">
-          <VueApexCharts type="area" height="240" :options="chartOptions" :series="chartSeries" />
+        <div class="relative w-full h-[260px] mt-4">
+          <VueApexCharts type="area" height="260" :options="chartOptions" :series="chartSeries" />
         </div>
       </div>
 
@@ -382,6 +422,39 @@ const getHeatmapClass = (day, hour) => {
               </div>
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- Top Visited Pages Table (Halaman Paling Sering Dikunjungi) -->
+      <div class="bg-[#121614] border border-emerald-950/30 rounded-2xl p-6 shadow-xl space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-lg font-bold text-white flex items-center gap-2">
+              <Activity class="w-5 h-5 text-emerald-400" />
+              Halaman Website Paling Sering Dikunjungi
+            </h3>
+            <p class="text-xs text-slate-500">Log ranking halaman dengan jumlah pageviews terbanyak di platform.</p>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-[#090b0a] text-slate-400 uppercase font-bold text-[10px] tracking-wider border-b border-emerald-950/50">
+              <tr>
+                <th class="py-3 px-4">URL Halaman</th>
+                <th class="py-3 px-4 text-right">Total Pageviews</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-emerald-950/30 text-slate-200">
+              <tr v-if="topPages.length === 0">
+                <td colspan="2" class="py-4 text-center text-slate-500 italic">Traffic akan otomatis tercatat saat pengunjung membuka halaman website.</td>
+              </tr>
+              <tr v-for="(pageItem, idx) in topPages" :key="idx" class="hover:bg-emerald-950/20 transition-colors">
+                <td class="py-2.5 px-4 font-mono font-medium text-emerald-300">{{ pageItem.url }}</td>
+                <td class="py-2.5 px-4 text-right font-bold text-white font-mono">{{ pageItem.views_count.toLocaleString('id-ID') }}</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
 
