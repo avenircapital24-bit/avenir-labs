@@ -1240,60 +1240,86 @@ const insertManualChart = () => {
               />
             </div>
 
-            <!-- Dynamic Floating Table Context Toolbar (Fixed at bottom-center of screen) -->
-            <div v-if="activeTableTd" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex flex-wrap items-center gap-2 p-3 bg-[#121614]/95 backdrop-blur-md border-2 border-emerald-500/80 rounded-2xl shadow-2xl animate-fade-in max-w-[95vw]">
-              <span class="text-xs font-extrabold text-emerald-400 flex items-center gap-1.5 px-1">
-                <TableIcon class="w-4 h-4 text-emerald-400" /> EDIT TABEL AKTIF:
-              </span>
-              <div class="h-4 w-px bg-emerald-800/60 mx-1 hidden sm:block"></div>
-              
-              <!-- Baris Controls -->
-              <button 
-                type="button" 
-                @click="addRowToTable" 
-                class="px-2.5 py-1.5 bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/50 text-emerald-300 text-xs font-bold rounded-xl flex items-center gap-1 transition-all cursor-pointer shadow-md active:scale-95"
-                title="Tambahkan 1 Baris Baru Di Bawah Sel Aktif"
-              >
-                <span>➕</span> Tambah Baris
-              </button>
-              <button 
-                type="button" 
-                @click="deleteRowFromTable" 
-                class="px-2.5 py-1.5 bg-rose-950/80 hover:bg-rose-900 border border-rose-500/50 text-rose-300 text-xs font-bold rounded-xl flex items-center gap-1 transition-all cursor-pointer shadow-md active:scale-95"
-                title="Hapus 1 Baris Tempat Kursor Berada"
-              >
-                <span>🗑️</span> Hapus Baris
-              </button>
+            <!-- CANVA / NOTION STYLE FLOATING TABLE CONTEXT MENU CARD -->
+            <div 
+              v-if="activeTableTd" 
+              class="fixed bottom-6 right-6 z-50 bg-[#121614]/95 backdrop-blur-xl border-2 border-emerald-500/80 rounded-2xl p-4 shadow-2xl space-y-3 w-64 animate-fade-in text-slate-100"
+            >
+              <div class="flex items-center justify-between border-b border-emerald-950/60 pb-2">
+                <div class="flex items-center gap-2">
+                  <TableIcon class="w-4 h-4 text-emerald-400" />
+                  <span class="text-xs font-extrabold tracking-wide uppercase text-white">Opsi Tabel</span>
+                </div>
+                <button type="button" @click="activeTableTd = null" class="text-slate-400 hover:text-white p-0.5 cursor-pointer">
+                  <X class="w-4 h-4" />
+                </button>
+              </div>
 
-              <div class="h-4 w-px bg-emerald-800/60 mx-1 hidden sm:block"></div>
+              <div class="space-y-1.5 text-xs font-medium">
+                <!-- Hapus 1 baris -->
+                <button 
+                  type="button" 
+                  @click="deleteRowFromTable" 
+                  class="w-full px-3 py-2 bg-[#090b0a] hover:bg-rose-950/60 border border-rose-500/20 text-rose-300 rounded-xl flex items-center justify-between transition-all cursor-pointer shadow-sm active:scale-95"
+                >
+                  <div class="flex items-center gap-2">
+                    <Trash2 class="w-4 h-4 text-rose-400" />
+                    <span>Hapus 1 baris</span>
+                  </div>
+                </button>
 
-              <!-- Kolom Controls -->
-              <button 
-                type="button" 
-                @click="addColumnToTable" 
-                class="px-2.5 py-1.5 bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/50 text-emerald-300 text-xs font-bold rounded-xl flex items-center gap-1 transition-all cursor-pointer shadow-md active:scale-95"
-                title="Tambahkan 1 Kolom Baru Di Samping Kanan Sel Aktif"
-              >
-                <span>➕</span> Tambah Kolom
-              </button>
-              <button 
-                type="button" 
-                @click="deleteColumnFromTable" 
-                class="px-2.5 py-1.5 bg-rose-950/80 hover:bg-rose-900 border border-rose-500/50 text-rose-300 text-xs font-bold rounded-xl flex items-center gap-1 transition-all cursor-pointer shadow-md active:scale-95"
-                title="Hapus 1 Kolom Tempat Kursor Berada"
-              >
-                <span>🗑️</span> Hapus Kolom
-              </button>
+                <!-- Tambahkan 1 baris -->
+                <button 
+                  type="button" 
+                  @click="addRowToTable" 
+                  class="w-full px-3 py-2 bg-emerald-950/60 hover:bg-emerald-900/80 border border-emerald-500/30 text-emerald-300 rounded-xl flex items-center justify-between transition-all cursor-pointer shadow-sm active:scale-95"
+                >
+                  <div class="flex items-center gap-2">
+                    <Plus class="w-4 h-4 text-emerald-400" />
+                    <span>Tambahkan 1 baris</span>
+                  </div>
+                </button>
 
-              <!-- Hapus Tabel Entirely -->
-              <button 
-                type="button" 
-                @click="deleteEntireTable" 
-                class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl flex items-center gap-1 shadow-lg transition-all cursor-pointer active:scale-95 ml-auto"
-                title="Hapus Seluruh Tabel Ini"
-              >
-                <span>❌</span> Hapus Tabel
-              </button>
+                <div class="h-px bg-emerald-950/60 my-1"></div>
+
+                <!-- Hapus 1 kolom -->
+                <button 
+                  type="button" 
+                  @click="deleteColumnFromTable" 
+                  class="w-full px-3 py-2 bg-[#090b0a] hover:bg-rose-950/60 border border-rose-500/20 text-rose-300 rounded-xl flex items-center justify-between transition-all cursor-pointer shadow-sm active:scale-95"
+                >
+                  <div class="flex items-center gap-2">
+                    <Trash2 class="w-4 h-4 text-rose-400" />
+                    <span>Hapus 1 kolom</span>
+                  </div>
+                </button>
+
+                <!-- Tambahkan 1 kolom -->
+                <button 
+                  type="button" 
+                  @click="addColumnToTable" 
+                  class="w-full px-3 py-2 bg-emerald-950/60 hover:bg-emerald-900/80 border border-emerald-500/30 text-emerald-300 rounded-xl flex items-center justify-between transition-all cursor-pointer shadow-sm active:scale-95"
+                >
+                  <div class="flex items-center gap-2">
+                    <Plus class="w-4 h-4 text-emerald-400" />
+                    <span>Tambahkan 1 kolom</span>
+                  </div>
+                </button>
+
+                <div class="h-px bg-emerald-950/60 my-1"></div>
+
+                <!-- Hapus Tabel Entirely -->
+                <button 
+                  type="button" 
+                  @click="deleteEntireTable" 
+                  class="w-full px-3 py-2 bg-rose-900/40 hover:bg-rose-800/80 border border-rose-500/50 text-rose-200 font-bold rounded-xl flex items-center justify-between transition-all cursor-pointer shadow-md active:scale-95"
+                >
+                  <div class="flex items-center gap-2">
+                    <X class="w-4 h-4 text-rose-300" />
+                    <span>Hapus Seluruh Tabel</span>
+                  </div>
+                </button>
+              </div>
             </div>
 
 
