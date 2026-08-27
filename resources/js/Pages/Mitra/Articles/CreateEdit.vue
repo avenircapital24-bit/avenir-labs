@@ -666,7 +666,7 @@ const insertManualTable = () => {
     cellClass = "p-3 border border-slate-800/60 text-slate-300";
   }
 
-  let html = `<div class="custom-table-wrapper my-6 overflow-x-auto select-none" contenteditable="false">\n<table class="${tableClass}">\n<tr class="header-row">\n`;
+  let html = `<p><br></p>\n<div class="custom-table-wrapper my-6 overflow-x-auto select-none" contenteditable="false">\n<table class="${tableClass}">\n<tr class="header-row">\n`;
 
   if (tableInputMode.value === 'excel' && parsedTableFromExcel.value) {
     const { headers, rows } = parsedTableFromExcel.value;
