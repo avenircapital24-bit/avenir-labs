@@ -688,7 +688,19 @@ const insertHtmlSnippet = (snippetHtml) => {
     }
     targetIndex = Math.min(targetIndex, Math.max(0, totalLen - 1));
 
-    ensureValidQuillSelection(quill, targetIndex);
+    // Temporarily patch quill.selection.getRange to prevent Quill 1.3 "r is null" crash when modal is open!
+    const originalGetRange = quill.selection ? quill.selection.getRange : null;
+    if (quill.selection) {
+      quill.selection.getRange = function() {
+        try {
+          if (originalGetRange) {
+            const res = originalGetRange.apply(this, arguments);
+            if (res && res[0]) return res;
+          }
+        } catch (e) {}
+        return [{ index: targetIndex, length: 0 }, {}];
+      };
+    }
 
     let insertedSuccess = false;
 
@@ -699,7 +711,6 @@ const insertHtmlSnippet = (snippetHtml) => {
         tempDiv.innerHTML = cleanSnippet;
         const tableEl = tempDiv.querySelector('table');
         if (tableEl) {
-          ensureValidQuillSelection(quill, targetIndex);
           quill.insertEmbed(targetIndex, 'customTable', tableEl.outerHTML, 'user');
           quill.insertText(targetIndex + 1, '\n', 'user');
           insertedSuccess = true;
@@ -712,12 +723,16 @@ const insertHtmlSnippet = (snippetHtml) => {
     // 2. Secondary: dangerouslyPasteHTML at exact targetIndex
     if (!insertedSuccess) {
       try {
-        ensureValidQuillSelection(quill, targetIndex);
         quill.clipboard.dangerouslyPasteHTML(targetIndex, cleanSnippet, 'user');
         insertedSuccess = true;
       } catch (e1) {
         console.warn('dangerouslyPasteHTML failed at index, using DOM position fallback:', e1);
       }
+    }
+
+    // Restore original getRange method
+    if (quill.selection && originalGetRange) {
+      quill.selection.getRange = originalGetRange;
     }
 
     // 2. DOM Fallback: Insert snippet at target position in quill.root children
