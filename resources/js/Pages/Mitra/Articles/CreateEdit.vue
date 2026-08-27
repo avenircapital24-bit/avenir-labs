@@ -501,15 +501,69 @@ const onEditorReady = (quill) => {
 
   const insertBetterTableDirectly = () => {
     if (!quillInstance.value) return;
-    const betterTable = quillInstance.value.getModule('better-table');
+    const quill = quillInstance.value;
+    try {
+      quill.focus();
+    } catch (e) {}
+
+    lockInsertIndex();
+    const targetIdx = pendingInsertIndex.value ?? savedSelectionIndex.value ?? Math.max(0, quill.getLength() - 1);
+    
+    try {
+      quill.setSelection(targetIdx, 0);
+    } catch (e) {}
+
+    const betterTable = quill.getModule('better-table');
     if (betterTable && typeof betterTable.insertTable === 'function') {
-      betterTable.insertTable(3, 3);
-      setTimeout(() => {
-        if (quillInstance.value?.root) {
-          form.content = quillInstance.value.root.innerHTML;
+      try {
+        betterTable.insertTable(3, 3);
+      } catch (err) {
+        console.warn('betterTable.insertTable failed, using structured HTML table fallback:', err);
+        let tableClass = "w-full text-sm border-collapse border border-emerald-950/40 bg-[#090b0a] rounded-xl overflow-hidden shadow-xl";
+        let headerCellClass = "p-3 text-left font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-950/50";
+        let cellClass = "p-3 border border-emerald-950/30 text-slate-200";
+
+        let html = `<p><br></p>\n<div class="custom-table-wrapper my-6 overflow-x-auto">\n<table class="${tableClass}">\n<tr class="header-row">\n`;
+        for (let c = 1; c <= 3; c++) {
+          html += `<th class="${headerCellClass}" contenteditable="true">Header ${c}</th>\n`;
         }
-      }, 50);
+        html += `</tr>\n`;
+        for (let r = 1; r <= 3; r++) {
+          html += `<tr>\n`;
+          for (let c = 1; c <= 3; c++) {
+            html += `<td class="${cellClass}" contenteditable="true">Data ${r}.${c}</td>\n`;
+          }
+          html += `</tr>\n`;
+        }
+        html += `</table>\n</div>\n<p><br></p>`;
+        insertHtmlSnippet(html);
+      }
+    } else {
+      let tableClass = "w-full text-sm border-collapse border border-emerald-950/40 bg-[#090b0a] rounded-xl overflow-hidden shadow-xl";
+      let headerCellClass = "p-3 text-left font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-950/50";
+      let cellClass = "p-3 border border-emerald-950/30 text-slate-200";
+
+      let html = `<p><br></p>\n<div class="custom-table-wrapper my-6 overflow-x-auto">\n<table class="${tableClass}">\n<tr class="header-row">\n`;
+      for (let c = 1; c <= 3; c++) {
+        html += `<th class="${headerCellClass}" contenteditable="true">Header ${c}</th>\n`;
+      }
+      html += `</tr>\n`;
+      for (let r = 1; r <= 3; r++) {
+        html += `<tr>\n`;
+        for (let c = 1; c <= 3; c++) {
+          html += `<td class="${cellClass}" contenteditable="true">Data ${r}.${c}</td>\n`;
+        }
+        html += `</tr>\n`;
+      }
+      html += `</table>\n</div>\n<p><br></p>`;
+      insertHtmlSnippet(html);
     }
+
+    setTimeout(() => {
+      if (quillInstance.value?.root) {
+        form.content = quillInstance.value.root.innerHTML;
+      }
+    }, 50);
   };
 
   const toolbar = quill.getModule('toolbar');
