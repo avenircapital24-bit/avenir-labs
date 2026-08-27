@@ -587,6 +587,15 @@ const onEditorReady = (quill) => {
     if (quill.root) {
       try {
         quill.root.focus();
+        const domSel = window.getSelection();
+        if (domSel) {
+          domSel.removeAllRanges();
+          const domRange = document.createRange();
+          const targetNode = quill.root.firstChild || quill.root;
+          domRange.setStart(targetNode, 0);
+          domRange.setEnd(targetNode, 0);
+          domSel.addRange(domRange);
+        }
       } catch (e) {}
     }
 
@@ -595,11 +604,14 @@ const onEditorReady = (quill) => {
       quill.setSelection(targetIdx, 0, 'user');
     } catch (e) {}
 
-    // Monkey-patch getSelection so quill-better-table's internal getSelection call receives a valid Range even if document.activeElement is blurred
+    // Monkey-patch getSelection safely so origGetSelection exceptions are caught without crashing
     const origGetSelection = quill.getSelection.bind(quill);
     quill.getSelection = (focus = false) => {
-      const sel = origGetSelection(true);
-      return sel || targetRange;
+      try {
+        const sel = origGetSelection(true);
+        if (sel && typeof sel.index === 'number') return sel;
+      } catch (e) {}
+      return targetRange;
     };
 
     const betterTable = quill.getModule('better-table');
@@ -610,7 +622,7 @@ const onEditorReady = (quill) => {
         betterTable.insertTable(3, 3);
         inserted = true;
       } catch (err) {
-        console.warn('betterTable.insertTable failed, using structured HTML table fallback:', err);
+        // Fallback safely if betterTable fails
       } finally {
         quill.getSelection = origGetSelection;
       }
