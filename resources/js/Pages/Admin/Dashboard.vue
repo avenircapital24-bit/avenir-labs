@@ -38,6 +38,10 @@ const topArticles = props.stats.top_articles || [];
 const topAuthors = props.stats.top_authors || [];
 const heatmapData = props.stats.heatmap || [];
 
+const filteredResearch = computed(() => {
+  return topResearch;
+});
+
 // Mode Grafik: 'cumulative' (Akumulasi per periode) vs 'daily' (Harian)
 const chartViewMode = ref('cumulative');
 
