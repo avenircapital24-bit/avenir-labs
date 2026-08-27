@@ -600,6 +600,30 @@ const onEditorReady = (quill) => {
     }
   }
 
+  // Prevent Quill's scrollIntoView from jumping/scrolling to top on Enter key press
+  if (quill && typeof quill.scrollIntoView === 'function') {
+    quill.scrollIntoView = function() {
+      try {
+        const range = quill.getSelection();
+        if (range) {
+          const bounds = quill.getBounds(range.index);
+          if (bounds) {
+            const editorEl = quill.root;
+            const containerRect = editorEl.getBoundingClientRect();
+            const cursorY = containerRect.top + bounds.top;
+            
+            if (cursorY < 100 || cursorY > window.innerHeight - 100) {
+              window.scrollTo({
+                top: window.scrollY + (cursorY - window.innerHeight / 2),
+                behavior: 'smooth'
+              });
+            }
+          }
+        }
+      } catch (e) {}
+    };
+  }
+
   // Render SVG icons for Undo, Redo, Table & Chart inside Quill toolbar
   const undoBtn = quill.container.previousSibling?.querySelector('.ql-undo');
   if (undoBtn) {
@@ -1525,7 +1549,7 @@ const parsedChartData = computed(() => {
         backgroundColor: chartType.value === 'line' ? 'rgba(16, 185, 129, 0.2)' : chartThemeColor.value,
         borderColor: chartThemeColor.value,
         borderWidth: 2,
-        fill: chartType.value === 'line'
+        fill: chartType.value === 'line' ? false : true
       }]
     };
   }
@@ -1533,12 +1557,35 @@ const parsedChartData = computed(() => {
 
 const previewChartUrl = computed(() => {
   const { labels, datasets } = parsedChartData.value;
+  if (!labels.length || !datasets.length) return '';
+
+  let renderLabels = labels;
+  let renderDatasets = datasets;
+
+  // Smart downsampling if row count is large (> 250 rows up to 5,000 rows)
+  if (labels.length > 250) {
+    const step = Math.ceil(labels.length / 200);
+    renderLabels = labels.filter((_, idx) => idx % step === 0 || idx === labels.length - 1);
+    renderDatasets = datasets.map(ds => ({
+      ...ds,
+      data: ds.data.filter((_, idx) => idx % step === 0 || idx === ds.data.length - 1)
+    }));
+  }
+
+  const activeDatasets = renderDatasets.map(d => ({
+    ...d,
+    pointRadius: 0,
+    pointHitRadius: 10,
+    pointHoverRadius: 0,
+    borderWidth: 2,
+    fill: chartType.value === 'line' ? false : true
+  }));
 
   const chartConfig = {
     type: chartType.value || 'line',
     data: {
-      labels: labels,
-      datasets: datasets
+      labels: renderLabels,
+      datasets: activeDatasets
     },
     options: {
       title: {
@@ -1552,9 +1599,33 @@ const previewChartUrl = computed(() => {
         display: datasets.length > 1 || (datasets[0] && datasets[0].label !== 'Data Riset'),
         labels: { fontColor: '#cbd5e1' }
       },
+      elements: {
+        point: { radius: 0 }
+      },
       scales: (chartType.value === 'pie' || chartType.value === 'doughnut') ? {} : {
-        xAxes: [{ ticks: { fontColor: '#94a3b8' }, gridLines: { color: 'rgba(255,255,255,0.1)' } }],
-        yAxes: [{ ticks: { fontColor: '#94a3b8' }, gridLines: { color: 'rgba(255,255,255,0.1)' } }]
+        xAxes: [{
+          ticks: {
+            fontColor: '#94a3b8',
+            maxTicksLimit: 8,
+            maxRotation: 0,
+            autoSkip: true
+          },
+          gridLines: {
+            display: false,
+            drawOnChartArea: false
+          }
+        }],
+        yAxes: [{
+          ticks: {
+            fontColor: '#94a3b8',
+            maxTicksLimit: 6
+          },
+          gridLines: {
+            color: 'rgba(255, 255, 255, 0.06)',
+            zeroLineColor: 'rgba(255, 255, 255, 0.12)',
+            lineWidth: 1
+          }
+        }]
       }
     }
   };
@@ -1563,7 +1634,8 @@ const previewChartUrl = computed(() => {
 });
 
 const insertManualChart = () => {
-  const chartImgHtml = `<p class="my-6 text-center"><img src="${previewChartUrl.value}" alt="${chartTitle.value || 'Grafik Riset Saham'}" class="max-w-full rounded-xl border border-emerald-950/40 shadow-xl inline-block" /><br/><em class="text-xs text-slate-400 mt-1 inline-block">${chartTitle.value ? chartTitle.value : 'Grafik Analisis Riset Saham'}</em></p><p></p>`;
+  const titleText = chartTitle.value || 'Grafik Analisis Riset Saham';
+  const chartImgHtml = '<p class="my-6 text-center"><img src="' + previewChartUrl.value + '" alt="' + titleText + '" class="max-w-full rounded-xl border border-emerald-950/40 shadow-xl inline-block" /><br/><em class="text-xs text-slate-400 mt-1 inline-block">' + titleText + '<' + '/em><' + '/p><p><' + '/p>';
   insertHtmlSnippet(chartImgHtml);
   showChartModal.value = false;
 };
@@ -2234,9 +2306,13 @@ const insertManualChart = () => {
                   <label class="text-[11px] font-bold text-slate-300 uppercase tracking-wider block mb-1">Jumlah Baris Data Tampil</label>
                   <select v-model="maxDataLimit" class="w-full bg-[#121614] border border-emerald-900/40 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
                     <option value="30">30 Data Terakhir</option>
-                    <option value="50">50 Data Terakhir (Rekomendasi)</option>
+                    <option value="50">50 Data Terakhir</option>
                     <option value="100">100 Data Terakhir</option>
-                    <option value="all">Tampilkan Semua Baris Data</option>
+                    <option value="250">250 Data Terakhir (~1 Tahun Bursa)</option>
+                    <option value="500">500 Data Terakhir (~2 Tahun Bursa)</option>
+                    <option value="1000">1.000 Data Terakhir</option>
+                    <option value="5000">5.000 Data Terakhir (Histori s/d 20 Tahun)</option>
+                    <option value="all">Tampilkan Semua Baris Data (Downsampling Otomatis)</option>
                   </select>
                 </div>
               </div>
