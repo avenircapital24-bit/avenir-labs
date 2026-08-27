@@ -705,6 +705,11 @@ const chartLabels = ref('2021, 2022, 2023, 2024, 2025F');
 const chartValues = ref('32.2, 51.4, 60.4, 63.5, 71.0');
 const chartThemeColor = ref('#10b981'); // Emerald
 
+// Interactive Column Selection & Filtering State
+const selectedXColumnIndex = ref(0);
+const selectedSeriesIndices = ref([1]);
+const reverseDataOrder = ref(true); // default true for historical stock CSVs (newest first -> reverse to oldest first)
+const maxDataLimit = ref('50'); // '30', '50', '100', 'all'
 const rawExcelCsvText = ref(''); // Default EMPTY as requested!
 
 const clearChartModalData = () => {
