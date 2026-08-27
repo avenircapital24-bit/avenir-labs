@@ -4,7 +4,7 @@ import { Head, useForm, Link, usePage } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { 
   Save, ChevronLeft, Image as ImageIcon, Eye, FileCode, CheckCircle, Info,
-  Table, Target, AlertTriangle, Code, Minus, Maximize2, Minimize2
+  Table, Target, AlertTriangle, Code, Minus, Maximize2, Minimize2, BarChart3, X, Check
 } from '@lucide/vue';
 import { QuillEditor } from '@vueup/vue-quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
@@ -770,7 +770,7 @@ const insertManualTable = () => {
 const showChartModal = ref(false);
 const chartInputMode = ref('excel'); // 'excel' or 'manual'
 const chartTitle = ref('Proyeksi Finansial & Laba Bersih BBRI (Rp Triliun)');
-const chartType = ref('bar'); // bar, line, pie, doughnut
+const chartType = ref('line'); // line (default for stock historical), bar, pie, doughnut
 const chartLabels = ref('2021, 2022, 2023, 2024, 2025F');
 const chartValues = ref('32.2, 51.4, 60.4, 63.5, 71.0');
 const chartThemeColor = ref('#10b981'); // Emerald
@@ -783,6 +783,12 @@ const rawExcelCsvText = ref(`Tahun, Pendapatan, Laba Bersih
 2024, 150.2, 63.5
 2025F, 168.0, 71.0`);
 
+// Interactive Column Selection & Filtering State
+const selectedXColumnIndex = ref(0);
+const selectedSeriesIndices = ref([1]);
+const reverseDataOrder = ref(true); // default true for historical stock CSVs (newest first -> reverse to oldest first)
+const maxDataLimit = ref('50'); // '30', '50', '100', 'all'
+
 const handleCsvFileUpload = (e) => {
   const file = e.target.files[0];
   if (!file) return;
@@ -793,56 +799,168 @@ const handleCsvFileUpload = (e) => {
   reader.readAsText(file);
 };
 
+const parseCsvRow = (str, sep) => {
+  const result = [];
+  let current = '';
+  let inQuotes = false;
+  for (let i = 0; i < str.length; i++) {
+    const char = str[i];
+    if (char === '"' || char === "'") {
+      inQuotes = !inQuotes;
+    } else if (char === sep && !inQuotes) {
+      result.push(current.trim().replace(/^["']|["']$/g, ''));
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+  result.push(current.trim().replace(/^["']|["']$/g, ''));
+  return result;
+};
+
+const parseFormattedNumber = (valStr) => {
+  if (!valStr || typeof valStr !== 'string') return 0;
+  let s = valStr.trim();
+  if (!s) return 0;
+
+  // Strip percentage sign
+  s = s.replace(/%$/, '').trim();
+
+  // Strip volume / multiplier suffix if any (e.g. B, M, K)
+  const lastChar = s.slice(-1).toUpperCase();
+  if (['B', 'M', 'K'].includes(lastChar)) {
+    s = s.slice(0, -1).trim();
+  }
+
+  // Indonesian / European format vs US format
+  if (s.includes('.') && s.includes(',')) {
+    if (s.lastIndexOf('.') < s.lastIndexOf(',')) {
+      s = s.replace(/\./g, '').replace(',', '.');
+    } else {
+      s = s.replace(/,/g, '');
+    }
+  } else if (s.includes(',')) {
+    s = s.replace(',', '.');
+  }
+
+  const num = parseFloat(s);
+  return isNaN(num) ? 0 : num;
+};
+
+const parsedCsvRawStructure = computed(() => {
+  const raw = rawExcelCsvText.value || '';
+  const lines = raw.trim().split(/\r?\n/).filter(line => line.trim().length > 0);
+  if (lines.length === 0) return { headers: [], rows: [], delimiter: ',' };
+
+  const firstLine = lines[0];
+  let delimiter = ',';
+  if (firstLine.includes('\t')) delimiter = '\t';
+  else if (firstLine.includes(';')) delimiter = ';';
+
+  let headers = parseCsvRow(firstLine, delimiter);
+  // Remove empty trailing header fields (e.g. trailing comma)
+  while (headers.length > 0 && !headers[headers.length - 1]) {
+    headers.pop();
+  }
+
+  const rows = [];
+  for (let i = 1; i < lines.length; i++) {
+    const cols = parseCsvRow(lines[i], delimiter);
+    if (cols.some(c => c.length > 0)) {
+      rows.push(cols);
+    }
+  }
+
+  return { headers, rows, delimiter };
+});
+
+const detectedCsvColumns = computed(() => {
+  const { headers } = parsedCsvRawStructure.value;
+  return headers.map((header, idx) => ({
+    index: idx,
+    label: header || `Kolom ${idx + 1}`
+  }));
+});
+
+// Auto adjust selected series when CSV text / columns change
+watch(detectedCsvColumns, (cols) => {
+  if (cols.length > 1) {
+    const availableDataCols = cols.filter(c => c.index !== selectedXColumnIndex.value).map(c => c.index);
+    if (availableDataCols.length > 0) {
+      selectedSeriesIndices.value = [availableDataCols[0]];
+    }
+  } else {
+    selectedSeriesIndices.value = [];
+  }
+}, { immediate: true });
+
+const toggleSeriesColumn = (colIdx) => {
+  const idx = selectedSeriesIndices.value.indexOf(colIdx);
+  if (idx > -1) {
+    selectedSeriesIndices.value.splice(idx, 1);
+  } else {
+    selectedSeriesIndices.value.push(colIdx);
+  }
+};
+
+const selectAllSeriesColumns = () => {
+  selectedSeriesIndices.value = detectedCsvColumns.value
+    .filter(c => c.index !== selectedXColumnIndex.value)
+    .map(c => c.index);
+};
+
+const resetToFirstSeriesColumn = () => {
+  const firstData = detectedCsvColumns.value.find(c => c.index !== selectedXColumnIndex.value);
+  if (firstData) {
+    selectedSeriesIndices.value = [firstData.index];
+  }
+};
+
 const parsedChartData = computed(() => {
   if (chartInputMode.value === 'excel') {
-    const raw = rawExcelCsvText.value || '';
-    const lines = raw.trim().split(/\r?\n/).filter(line => line.trim().length > 0);
-    if (lines.length === 0) return { labels: [], datasets: [] };
+    const { headers, rows } = parsedCsvRawStructure.value;
+    if (rows.length === 0) return { labels: [], datasets: [] };
 
-    const firstLine = lines[0];
-    let delimiter = ',';
-    if (firstLine.includes('\t')) delimiter = '\t';
-    else if (firstLine.includes(';')) delimiter = ';';
+    let processedRows = [...rows];
 
-    const headers = firstLine.split(delimiter).map(s => s.trim().replace(/^["']|["']$/g, ''));
-    const labels = [];
-    const seriesCount = Math.max(1, headers.length - 1);
-    const datasetsData = [];
-
-    for (let s = 0; s < seriesCount; s++) {
-      datasetsData.push({
-        label: headers[s + 1] || `Seri ${s + 1}`,
-        data: []
-      });
+    if (reverseDataOrder.value) {
+      processedRows.reverse();
     }
 
-    for (let i = 1; i < lines.length; i++) {
-      const cols = lines[i].split(delimiter).map(s => s.trim().replace(/^["']|["']$/g, ''));
-      if (cols.length > 0) {
-        labels.push(cols[0]);
-        for (let s = 0; s < seriesCount; s++) {
-          const valStr = cols[s + 1] ? cols[s + 1].replace(',', '.') : '0';
-          const num = parseFloat(valStr) || 0;
-          datasetsData[s].data.push(num);
-        }
+    if (maxDataLimit.value !== 'all') {
+      const limit = parseInt(maxDataLimit.value) || 50;
+      if (processedRows.length > limit) {
+        processedRows = processedRows.slice(-limit);
       }
     }
 
-    const palette = ['#10b981', '#3b82f6', '#f59e0b', '#f43f5e', '#8b5cf6', '#06b6d4', '#ec4899'];
+    const xIdx = selectedXColumnIndex.value;
+    const labels = processedRows.map(r => r[xIdx] || '');
 
-    const datasets = datasetsData.map((ds, idx) => ({
-      label: ds.label,
-      data: ds.data,
-      backgroundColor: chartType.value === 'line' ? 'transparent' : palette[idx % palette.length],
-      borderColor: palette[idx % palette.length],
-      borderWidth: 2,
-      fill: chartType.value === 'line' ? false : true
-    }));
+    const activeSeries = selectedSeriesIndices.value.length > 0
+      ? selectedSeriesIndices.value
+      : (headers.length > 1 ? [1] : []);
+
+    const palette = ['#10b981', '#3b82f6', '#f59e0b', '#f43f5e', '#8b5cf6', '#06b6d4', '#ec4899', '#eab308', '#a855f7'];
+
+    const datasets = activeSeries.map((sIdx, colorIdx) => {
+      const seriesLabel = headers[sIdx] || `Seri ${sIdx + 1}`;
+      const seriesData = processedRows.map(r => parseFormattedNumber(r[sIdx]));
+
+      return {
+        label: seriesLabel,
+        data: seriesData,
+        backgroundColor: chartType.value === 'line' ? 'transparent' : palette[colorIdx % palette.length],
+        borderColor: palette[colorIdx % palette.length],
+        borderWidth: 2,
+        fill: chartType.value === 'line' ? false : true
+      };
+    });
 
     return { labels, datasets };
   } else {
     const labels = (chartLabels.value || '').split(',').map(s => s.trim());
-    const values = (chartValues.value || '').split(',').map(s => parseFloat(s.trim()) || 0);
+    const values = (chartValues.value || '').split(',').map(s => parseFormattedNumber(s.trim()));
 
     return {
       labels,
@@ -862,7 +980,7 @@ const previewChartUrl = computed(() => {
   const { labels, datasets } = parsedChartData.value;
 
   const chartConfig = {
-    type: chartType.value || 'bar',
+    type: chartType.value || 'line',
     data: {
       labels: labels,
       datasets: datasets
@@ -1384,13 +1502,13 @@ const insertDivider = () => {
 
     <!-- MODAL GENERATOR GRAFIK RISET MANUAL & EXCEL/CSV MULTI-SERIES -->
     <div v-if="showChartModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-      <div class="bg-[#121614] border border-emerald-500/30 rounded-2xl p-6 max-w-xl w-full shadow-2xl space-y-5 my-8">
+      <div class="bg-[#121614] border border-emerald-500/30 rounded-2xl p-6 max-w-2xl w-full shadow-2xl space-y-5 my-8">
         <div class="flex items-center justify-between border-b border-emerald-950/50 pb-3">
           <div class="flex items-center gap-2">
             <BarChart3 class="w-5 h-5 text-emerald-400" />
             <h3 class="text-lg font-bold text-white">Buat Grafik Riset Saham</h3>
           </div>
-          <button @click="showChartModal = false" class="text-slate-400 hover:text-white p-1">
+          <button @click="showChartModal = false" class="text-slate-400 hover:text-white p-1 cursor-pointer">
             <X class="w-5 h-5" />
           </button>
         </div>
@@ -1404,7 +1522,7 @@ const insertDivider = () => {
               class="flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer"
               :class="chartInputMode === 'excel' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 hover:text-white'"
             >
-              📊 Copas Excel / CSV (Multi-Data)
+              📊 Copas Excel / CSV (Multi-Kolom Pilihan)
             </button>
             <button 
               type="button" 
@@ -1418,15 +1536,15 @@ const insertDivider = () => {
 
           <div>
             <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Judul Grafik</label>
-            <input type="text" v-model="chartTitle" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" placeholder="Contoh: Pertumbuhan Laba Bersih BBRI (Rp T)" />
+            <input type="text" v-model="chartTitle" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" placeholder="Contoh: Pergerakan Harga Histori Composite / BBRI" />
           </div>
 
           <div class="grid grid-cols-2 gap-4">
             <div>
               <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Tipe Grafik</label>
               <select v-model="chartType" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                <option value="line">Grafik Garis (Line Chart - Rekomendasi Histori Saham)</option>
                 <option value="bar">Diagram Batang (Bar Chart)</option>
-                <option value="line">Grafik Garis (Line Chart)</option>
                 <option value="pie">Diagram Lingkaran (Pie Chart)</option>
                 <option value="doughnut">Diagram Donut (Doughnut Chart)</option>
               </select>
@@ -1447,18 +1565,88 @@ const insertDivider = () => {
           </div>
 
           <!-- Mode Excel / CSV Input Area -->
-          <div v-if="chartInputMode === 'excel'" class="space-y-1">
-            <div class="flex items-center justify-between">
-              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Copas Data Dari Excel / CSV (Mendukung Multi-Data)</label>
-              <span class="text-[11px] text-emerald-400">Kolom 1: Sumbu X | Kolom 2+: Datasets</span>
+          <div v-if="chartInputMode === 'excel'" class="space-y-3">
+            <div>
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Copas Data Dari Excel / CSV</label>
+              <textarea 
+                v-model="rawExcelCsvText" 
+                rows="5" 
+                class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-emerald-500 leading-relaxed" 
+                placeholder="Tanggal, Harga, Pembukaan, Tinggi, Rendah, Vol., Prb.%"
+              ></textarea>
+              <p class="text-[11px] text-slate-400 italic mt-1">💡 Anda dapat meng-copas data tabel Excel/Google Sheets atau mengunggah file CSV dari pihak ketiga (Investing, Yahoo Finance, IDX).</p>
             </div>
-            <textarea 
-              v-model="rawExcelCsvText" 
-              rows="6" 
-              class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-emerald-500 leading-relaxed" 
-              placeholder="Tahun, Pendapatan, Laba Bersih&#10;2020, 100.2, 25.1&#10;2021, 115.8, 32.2&#10;2022, 124.2, 51.4&#10;2023, 138.5, 60.4"
-            ></textarea>
-            <p class="text-[11px] text-slate-400 italic">💡 Anda dapat langsung meng-copas (*Ctrl+V*) tabel dari Microsoft Excel atau Google Sheets ke kotak di atas.</p>
+
+            <!-- Interactive Column Selector Controls -->
+            <div v-if="detectedCsvColumns.length > 0" class="p-3.5 bg-[#090b0a] border border-emerald-950/50 rounded-xl space-y-3">
+              <div class="flex items-center justify-between border-b border-emerald-950/40 pb-2">
+                <span class="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                  <Info class="w-4 h-4 text-emerald-400" /> Filter Kolom Data Grafik
+                </span>
+                <span class="text-[11px] text-slate-400">Terdeteksi {{ detectedCsvColumns.length }} Kolom ({{ parsedCsvRawStructure.rows.length }} Baris)</span>
+              </div>
+
+              <!-- Pick X Axis Column & Sampling -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="text-[11px] font-bold text-slate-300 uppercase tracking-wider block mb-1">Sumbu X (Label Waktu/Tanggal)</label>
+                  <select v-model="selectedXColumnIndex" class="w-full bg-[#121614] border border-emerald-900/40 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
+                    <option v-for="col in detectedCsvColumns" :key="col.index" :value="col.index">
+                      {{ col.label }} (Kolom {{ col.index + 1 }})
+                    </option>
+                  </select>
+                </div>
+
+                <div>
+                  <label class="text-[11px] font-bold text-slate-300 uppercase tracking-wider block mb-1">Jumlah Baris Data Tampil</label>
+                  <select v-model="maxDataLimit" class="w-full bg-[#121614] border border-emerald-900/40 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
+                    <option value="30">30 Data Terakhir</option>
+                    <option value="50">50 Data Terakhir (Rekomendasi)</option>
+                    <option value="100">100 Data Terakhir</option>
+                    <option value="all">Tampilkan Semua Baris Data</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Select Data Series Columns (Pills / Checkboxes) -->
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label class="text-[11px] font-bold text-slate-300 uppercase tracking-wider">Pilih Kolom Seri yang Ditampilkan</label>
+                  <div class="flex gap-2">
+                    <button type="button" @click="resetToFirstSeriesColumn" class="text-[10px] text-emerald-400 hover:underline font-semibold cursor-pointer">Hanya Kolom Utama</button>
+                    <span class="text-slate-600">|</span>
+                    <button type="button" @click="selectAllSeriesColumns" class="text-[10px] text-slate-400 hover:underline font-semibold cursor-pointer">Pilih Semua</button>
+                  </div>
+                </div>
+                
+                <div class="flex flex-wrap gap-2 pt-1">
+                  <template v-for="col in detectedCsvColumns" :key="col.index">
+                    <button 
+                      v-if="col.index !== selectedXColumnIndex"
+                      type="button" 
+                      @click="toggleSeriesColumn(col.index)"
+                      :class="[
+                        'px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all border cursor-pointer',
+                        selectedSeriesIndices.includes(col.index) 
+                          ? 'bg-emerald-950 border-emerald-500 text-emerald-300 shadow-sm' 
+                          : 'bg-[#121614] border-slate-800 text-slate-400 hover:text-slate-200'
+                      ]"
+                    >
+                      <Check v-if="selectedSeriesIndices.includes(col.index)" class="w-3.5 h-3.5 text-emerald-400" />
+                      <span>{{ col.label }}</span>
+                    </button>
+                  </template>
+                </div>
+              </div>
+
+              <!-- Data Order Reverse Toggle -->
+              <div class="flex items-center gap-2 pt-1 border-t border-emerald-950/30">
+                <input type="checkbox" id="reverseOrderAdmin" v-model="reverseDataOrder" class="rounded border-emerald-900 bg-[#121614] text-emerald-600 focus:ring-emerald-500 cursor-pointer" />
+                <label for="reverseOrderAdmin" class="text-xs text-slate-300 cursor-pointer">
+                  Balik Urutan Data (Lama ➔ Baru). <span class="text-slate-500 italic">(Aktifkan untuk file histori saham yang urutannya terbaru di paling atas)</span>
+                </label>
+              </div>
+            </div>
           </div>
 
           <!-- Mode Input Manual -->
@@ -1476,8 +1664,13 @@ const insertDivider = () => {
 
           <!-- Live Preview Chart Box -->
           <div class="space-y-1">
-            <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Pratinjau Hasil Grafik:</label>
-            <div class="bg-[#090b0a] border border-emerald-950/40 rounded-xl p-3 flex justify-center items-center min-h-[160px]">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Pratinjau Hasil Grafik:</label>
+              <span class="text-[11px] text-slate-400" v-if="parsedChartData.datasets.length > 0">
+                {{ parsedChartData.labels.length }} Titik Data | {{ parsedChartData.datasets.length }} Seri Output
+              </span>
+            </div>
+            <div class="bg-[#090b0a] border border-emerald-950/40 rounded-xl p-3 flex justify-center items-center min-h-[180px]">
               <img :src="previewChartUrl" alt="Chart Preview" class="max-h-[220px] object-contain rounded" />
             </div>
           </div>
