@@ -246,12 +246,14 @@ const lockInsertIndex = () => {
 const triggerImageUpload = () => {
   lockInsertIndex();
   if (editorImageInputRef.value) {
+    editorImageInputRef.value.value = '';
     editorImageInputRef.value.click();
   } else {
     const tempInput = document.createElement('input');
     tempInput.type = 'file';
     tempInput.accept = 'image/*';
     tempInput.onchange = (e) => handleEditorImageChange(e);
+    tempInput.click();
   }
 };
 
@@ -1694,10 +1696,10 @@ const insertManualChart = () => {
             <!-- Hidden Image Input for Editor Upload Handler -->
             <input 
               type="file" 
-              ref="quillFileInput" 
+              ref="editorImageInputRef" 
               class="hidden" 
               accept="image/*" 
-              @change="handleQuillImageUpload" 
+              @change="handleEditorImageChange" 
             />
 
             <!-- Main Quill Editor Container -->

@@ -324,11 +324,13 @@ const lockInsertIndex = () => {
 const triggerImageUpload = () => {
   lockInsertIndex();
   if (editorImageInputRef.value) {
+    editorImageInputRef.value.value = '';
     editorImageInputRef.value.click();
   } else {
     const tempInput = document.createElement('input');
     tempInput.type = 'file';
     tempInput.accept = 'image/*';
+    tempInput.onchange = (e) => handleEditorImageChange(e);
     tempInput.click();
   }
 };
