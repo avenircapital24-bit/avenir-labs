@@ -1589,9 +1589,8 @@ const insertDivider = () => {
               <QuillEditor 
                 theme="snow" 
                 :toolbar="toolbarOptions"
-                :content="initialContent" 
+                v-model:content="form.content" 
                 contentType="html"
-                @update:content="onEditorContentUpdate"
                 @ready="onEditorReady"
                 :style="{ minHeight: isFullscreenEditor ? 'calc(100vh - 280px)' : '480px', color: 'white' }"
               />
