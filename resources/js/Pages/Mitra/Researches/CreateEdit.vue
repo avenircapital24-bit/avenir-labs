@@ -324,21 +324,99 @@ const onEditorReady = (quill) => {
   quill.root.addEventListener('click', handleEditorImageClick);
 };
 
+const ensureValidQuillSelection = (quill, targetIndex) => {
+  if (!quill || !quill.root) return;
+  try {
+    quill.root.focus();
+    const sel = window.getSelection();
+    if (sel) {
+      const range = document.createRange();
+      if (quill.root.lastChild) {
+        range.selectNodeContents(quill.root.lastChild);
+        range.collapse(false);
+      } else {
+        range.selectNodeContents(quill.root);
+        range.collapse(false);
+      }
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+  } catch (e) {}
+
+  try {
+    const validIdx = Math.max(0, Math.min(targetIndex ?? 0, quill.getLength() - 1));
+    quill.setSelection(validIdx, 0, 'silent');
+  } catch (e) {}
+};
+
 const handleEditorPaste = async (e) => {
   const clipboardData = e.clipboardData || window.clipboardData;
   if (!clipboardData) return;
 
-  const items = clipboardData.items;
-  if (!items) return;
+  const htmlData = clipboardData.getData('text/html');
 
-  for (let i = 0; i < items.length; i++) {
-    const item = items[i];
-    if (item.type.indexOf('image') !== -1) {
-      e.preventDefault();
-      const file = item.getAsFile();
-      if (file) {
+  // Handle pasted article content with external images (Detik, CNBC, Kompas, etc.)
+  if (htmlData && htmlData.includes('<img')) {
+    try {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(htmlData, 'text/html');
+      const imgs = doc.querySelectorAll('img');
+
+      imgs.forEach(img => {
+        let realSrc = img.getAttribute('data-src') || 
+                      img.getAttribute('data-original') || 
+                      img.getAttribute('data-lazy-src') || 
+                      img.getAttribute('src');
+
+        if (realSrc) {
+          if (realSrc.startsWith('//')) {
+            realSrc = 'https:' + realSrc;
+          }
+          img.setAttribute('src', realSrc);
+        }
+        img.removeAttribute('srcset');
+        img.removeAttribute('data-src');
+        img.removeAttribute('loading');
+        img.style.maxWidth = '100%';
+        img.style.height = 'auto';
+      });
+
+      // Unwrap figure/picture containers for Quill 1.3 compatibility
+      const figures = doc.querySelectorAll('figure, picture');
+      figures.forEach(fig => {
+        const img = fig.querySelector('img');
+        if (img && fig.parentNode) {
+          const p = doc.createElement('p');
+          p.className = 'my-4 text-center';
+          p.appendChild(img.cloneNode(true));
+          fig.parentNode.replaceChild(p, fig);
+        }
+      });
+
+      const cleanedHtml = doc.body.innerHTML;
+      if (cleanedHtml && cleanedHtml.trim()) {
+        e.preventDefault();
         lockInsertIndex();
-        await uploadAndInsertImage(file);
+        insertHtmlSnippet(cleanedHtml);
+        return;
+      }
+    } catch (pasteErr) {
+      console.warn('HTML Paste cleaning error:', pasteErr);
+    }
+  }
+
+  // Handle direct file blobs pasted from clipboard
+  const items = clipboardData.items;
+  if (items) {
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      if (item.type.indexOf('image') !== -1) {
+        e.preventDefault();
+        const file = item.getAsFile();
+        if (file) {
+          lockInsertIndex();
+          await uploadAndInsertImage(file);
+        }
       }
     }
   }
@@ -565,6 +643,8 @@ const insertHtmlSnippet = (snippetHtml) => {
     }
     targetIndex = Math.min(targetIndex, Math.max(0, totalLen - 1));
 
+    ensureValidQuillSelection(quill, targetIndex);
+
     let insertedSuccess = false;
 
     // 1. Primary: If it contains table, use customTable Blot insertion for Quill 1.3
@@ -574,7 +654,7 @@ const insertHtmlSnippet = (snippetHtml) => {
         tempDiv.innerHTML = cleanSnippet;
         const tableEl = tempDiv.querySelector('table');
         if (tableEl) {
-          quill.focus();
+          ensureValidQuillSelection(quill, targetIndex);
           quill.insertEmbed(targetIndex, 'customTable', tableEl.outerHTML, 'user');
           quill.insertText(targetIndex + 1, '\n', 'user');
           insertedSuccess = true;
@@ -587,7 +667,7 @@ const insertHtmlSnippet = (snippetHtml) => {
     // 2. Secondary: dangerouslyPasteHTML at exact targetIndex
     if (!insertedSuccess) {
       try {
-        quill.focus();
+        ensureValidQuillSelection(quill, targetIndex);
         quill.clipboard.dangerouslyPasteHTML(targetIndex, cleanSnippet, 'user');
         insertedSuccess = true;
       } catch (e1) {
