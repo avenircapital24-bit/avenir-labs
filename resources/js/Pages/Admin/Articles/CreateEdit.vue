@@ -577,11 +577,25 @@ const onEditorReady = (quill) => {
   }
 
   const toolbar = quill.getModule('toolbar');
+  const insertBetterTableDirectly = () => {
+    if (!quillInstance.value) return;
+    const betterTable = quillInstance.value.getModule('better-table');
+    if (betterTable && typeof betterTable.insertTable === 'function') {
+      betterTable.insertTable(3, 3);
+      setTimeout(() => {
+        if (quillInstance.value?.root) {
+          form.content = quillInstance.value.root.innerHTML;
+        }
+      }, 50);
+    }
+  };
+
   if (toolbar) {
     toolbar.addHandler('undo', () => quill.history.undo());
     toolbar.addHandler('redo', () => quill.history.redo());
     toolbar.addHandler('image', triggerImageUpload);
-    toolbar.addHandler('customTableBtn', () => openTableModal());
+    toolbar.addHandler('table', insertBetterTableDirectly);
+    toolbar.addHandler('customTableBtn', insertBetterTableDirectly);
     toolbar.addHandler('customChartBtn', () => openChartModal());
   }
 
@@ -594,12 +608,12 @@ const onEditorReady = (quill) => {
         triggerImageUpload();
       };
     });
-    const tableBtns = document.querySelectorAll('.ql-customTableBtn');
+    const tableBtns = document.querySelectorAll('.ql-table, .ql-customTableBtn');
     tableBtns.forEach(btn => {
       btn.onclick = (e) => {
         e.preventDefault();
         e.stopPropagation();
-        openTableModal();
+        insertBetterTableDirectly();
       };
     });
     const chartBtns = document.querySelectorAll('.ql-customChartBtn');
@@ -1892,17 +1906,6 @@ const insertDivider = () => {
               >
                 <ImageIcon class="w-3.5 h-3.5" />
                 {{ isUploadingEditorImage ? 'Uploading...' : 'Sisipkan Gambar/Grafik' }}
-              </button>
-
-              <!-- Manual Table Button -->
-              <button 
-                type="button" 
-                @click="openTableModal" 
-                class="px-2.5 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-300 flex items-center gap-1.5 transition-all cursor-pointer"
-                title="Buat & Sisipkan Tabel Manual dengan Baris/Kolom Kustom"
-              >
-                <TableIcon class="w-3.5 h-3.5 text-emerald-400" />
-                + Buat Tabel Manual
               </button>
 
               <!-- Manual & CSV/Excel Chart Button -->

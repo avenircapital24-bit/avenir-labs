@@ -499,12 +499,26 @@ const onEditorReady = (quill) => {
     chartBtn.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>`;
   }
 
+  const insertBetterTableDirectly = () => {
+    if (!quillInstance.value) return;
+    const betterTable = quillInstance.value.getModule('better-table');
+    if (betterTable && typeof betterTable.insertTable === 'function') {
+      betterTable.insertTable(3, 3);
+      setTimeout(() => {
+        if (quillInstance.value?.root) {
+          form.content = quillInstance.value.root.innerHTML;
+        }
+      }, 50);
+    }
+  };
+
   const toolbar = quill.getModule('toolbar');
   if (toolbar) {
     toolbar.addHandler('undo', () => quill.history.undo());
     toolbar.addHandler('redo', () => quill.history.redo());
     toolbar.addHandler('image', triggerImageUpload);
-    toolbar.addHandler('customTableBtn', () => openTableModal());
+    toolbar.addHandler('table', insertBetterTableDirectly);
+    toolbar.addHandler('customTableBtn', insertBetterTableDirectly);
     toolbar.addHandler('customChartBtn', () => openChartModal());
   }
 
@@ -517,12 +531,12 @@ const onEditorReady = (quill) => {
         triggerImageUpload();
       };
     });
-    const tableBtns = document.querySelectorAll('.ql-customTableBtn');
+    const tableBtns = document.querySelectorAll('.ql-table, .ql-customTableBtn');
     tableBtns.forEach(btn => {
       btn.onclick = (e) => {
         e.preventDefault();
         e.stopPropagation();
-        openTableModal();
+        insertBetterTableDirectly();
       };
     });
     const chartBtns = document.querySelectorAll('.ql-customChartBtn');
@@ -1660,17 +1674,8 @@ const insertManualChart = () => {
                 </span>
               </div>
 
-              <!-- Extra Helper Buttons for Manual Table, Chart Creation & FULLSCREEN -->
+              <!-- Extra Helper Buttons for Chart Creation & FULLSCREEN -->
               <div class="flex items-center gap-2">
-                <button 
-                  type="button" 
-                  @click="openTableModal"
-                  class="px-3 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-300 flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95"
-                  title="Buat & Sisipkan Tabel Manual dengan Baris/Kolom Kustom"
-                >
-                  <TableIcon class="w-3.5 h-3.5 text-emerald-400" />
-                  + Buat Tabel Manual
-                </button>
                 <button 
                   type="button" 
                   @click="openChartModal"
