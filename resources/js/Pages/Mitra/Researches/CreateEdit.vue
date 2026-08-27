@@ -5,20 +5,38 @@ import MitraLayout from '@/Layouts/MitraLayout.vue';
 import { 
   Save, ChevronLeft, Image as ImageIcon, Table as TableIcon, BarChart3, 
   Maximize2, Minimize2, Trash2, X, Eye, HelpCircle, FileText, Info, AlertTriangle,
-  AlignLeft, AlignCenter, AlignRight, RotateCw
+  AlignLeft, AlignCenter, AlignRight, RotateCw, Crop, Check
 } from 'lucide-vue-next';
-import { QuillEditor, Quill } from '@vueup/vue-quill';
+import { QuillEditor } from '@vueup/vue-quill';
+import Quill from 'quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
 import QuillBetterTable from 'quill-better-table';
 import 'quill-better-table/dist/quill-better-table.css';
 
-if (Quill) {
-  try {
+import Cropper from 'cropperjs';
+import 'cropperjs/dist/cropper.css';
+
+try {
+  if (Quill && typeof Quill.register === 'function') {
     Quill.register({
       'modules/better-table': QuillBetterTable
     }, true);
-  } catch (e) {}
-}
+
+    const Inline = Quill.import('blots/inline');
+    if (Inline) {
+      class CustomTableBtnFormat extends Inline {
+        static blotName = 'customTableBtn';
+        static tagName = 'span';
+      }
+      class CustomChartBtnFormat extends Inline {
+        static blotName = 'customChartBtn';
+        static tagName = 'span';
+      }
+      Quill.register(CustomTableBtnFormat, true);
+      Quill.register(CustomChartBtnFormat, true);
+    }
+  }
+} catch (e) {}
 
 const props = defineProps({
   research: {
@@ -287,20 +305,27 @@ const triggerImageUpload = () => {
 const activeSelectedImage = ref(null);
 
 const handleEditorImageClick = (e) => {
-  if (!quillInstance.value || !quillInstance.value.root) return;
-  try {
-    let target = e.target;
-    if (target && target.tagName === 'IMG' && quillInstance.value.root.contains(target)) {
-      if (activeSelectedImage.value && activeSelectedImage.value !== target) {
+  if (!e || !e.target) return;
+
+  const imgTarget = e.target.tagName === 'IMG' ? e.target : e.target.closest('img');
+  
+  if (imgTarget) {
+    const qlEditor = imgTarget.closest('.ql-editor');
+    if (qlEditor) {
+      if (activeSelectedImage.value && activeSelectedImage.value !== imgTarget) {
         activeSelectedImage.value.classList.remove('ring-4', 'ring-emerald-500', 'rounded-lg');
       }
-      target.classList.add('ring-4', 'ring-emerald-500', 'rounded-lg');
-      activeSelectedImage.value = target;
+      imgTarget.classList.add('ring-4', 'ring-emerald-500', 'rounded-lg');
+      activeSelectedImage.value = imgTarget;
       return;
     }
-  } catch (err) {}
+  }
 
-  if (activeSelectedImage.value && (!e.target || !e.target.closest('.image-control-card'))) {
+  if (e.target.closest('.image-control-menu') || e.target.closest('.image-control-card')) {
+    return;
+  }
+
+  if (activeSelectedImage.value) {
     activeSelectedImage.value.classList.remove('ring-4', 'ring-emerald-500', 'rounded-lg');
     activeSelectedImage.value = null;
   }
@@ -366,6 +391,92 @@ const rotateImageDirectly = () => {
   imageObj.src = img.src;
 };
 
+// ----------------------------------------------------
+// IMAGE CROP MODAL LOGIC (Cropper.js)
+// ----------------------------------------------------
+const showCropModal = ref(false);
+const cropImageSrc = ref('');
+const cropImageElement = ref(null);
+let cropperInstance = null;
+const cropAspectRatio = ref(NaN);
+
+const openCropModal = () => {
+  if (!activeSelectedImage.value) return;
+  cropImageSrc.value = getSafeImageSrc(activeSelectedImage.value.src);
+  showCropModal.value = true;
+
+  setTimeout(() => {
+    if (cropImageElement.value) {
+      if (cropperInstance) {
+        cropperInstance.destroy();
+      }
+      cropperInstance = new Cropper(cropImageElement.value, {
+        aspectRatio: cropAspectRatio.value,
+        viewMode: 1,
+        autoCropArea: 0.9,
+        responsive: true,
+        background: false,
+        checkCrossOrigin: false,
+      });
+    }
+  }, 150);
+};
+
+const changeCropAspectRatio = (ratio) => {
+  cropAspectRatio.value = ratio;
+  if (cropperInstance) {
+    cropperInstance.setAspectRatio(ratio);
+  }
+};
+
+const rotateCropper = (degree) => {
+  if (cropperInstance) {
+    cropperInstance.rotate(degree);
+  }
+};
+
+const zoomCropper = (delta) => {
+  if (cropperInstance) {
+    cropperInstance.zoom(delta);
+  }
+};
+
+const resetCropper = () => {
+  if (cropperInstance) {
+    cropperInstance.reset();
+  }
+};
+
+const applyCroppedImage = () => {
+  if (!cropperInstance || !activeSelectedImage.value) return;
+
+  const canvas = cropperInstance.getCroppedCanvas({
+    maxWidth: 2000,
+    maxHeight: 2000,
+    fillColor: '#fff',
+    imageSmoothingEnabled: true,
+    imageSmoothingQuality: 'high',
+  });
+
+  if (canvas) {
+    const croppedDataUrl = canvas.toDataURL('image/png', 0.92);
+    activeSelectedImage.value.src = croppedDataUrl;
+    if (quillInstance.value?.root) {
+      form.content = quillInstance.value.root.innerHTML;
+    }
+  }
+
+  closeCropModal();
+};
+
+const closeCropModal = () => {
+  if (cropperInstance) {
+    cropperInstance.destroy();
+    cropperInstance = null;
+  }
+  showCropModal.value = false;
+};
+
 const lastClickedParagraphNode = ref(null);
 
 const handleEditorInteraction = (e) => {
@@ -393,6 +504,38 @@ const handleEditorInteraction = (e) => {
 const onEditorReady = (quill) => {
   quillInstance.value = quill;
 
+  const QuillClass = quill.constructor || Quill;
+  if (QuillClass && typeof QuillClass.import === 'function') {
+    try {
+      const BlockEmbed = QuillClass.import('blots/block/embed');
+      class CustomTableBlot extends BlockEmbed {
+        static blotName = 'customTable';
+        static tagName = 'div';
+        static className = 'custom-table-wrapper';
+
+        static create(value) {
+          const node = super.create();
+          if (typeof value === 'string') {
+            node.innerHTML = value;
+          } else if (value && value.html) {
+            node.innerHTML = value.html;
+          }
+          return node;
+        }
+
+        static value(node) {
+          return { html: node.innerHTML };
+        }
+      }
+
+      QuillClass.register('blots/customTable', CustomTableBlot, true);
+      QuillClass.register('formats/customTable', CustomTableBlot, true);
+      QuillClass.register(CustomTableBlot, true);
+    } catch (e) {
+      console.warn('CustomTableBlot registration warning:', e);
+    }
+  }
+
   quill.on('selection-change', (range) => {
     if (range && typeof range.index === 'number') {
       if (pendingInsertIndex.value === null) {
@@ -400,6 +543,37 @@ const onEditorReady = (quill) => {
       }
     }
   });
+
+  // Patch quill.selection.normalizedToRange & getRange to prevent "r is null" crashes in Quill core when focus is lost during toolbar actions
+  if (quill.selection) {
+    if (typeof quill.selection.normalizedToRange === 'function') {
+      const origNormalizedToRange = quill.selection.normalizedToRange.bind(quill.selection);
+      quill.selection.normalizedToRange = function(range) {
+        if (!range) return null;
+        try {
+          return origNormalizedToRange(range);
+        } catch (e) {
+          return null;
+        }
+      };
+    }
+
+    if (typeof quill.selection.getRange === 'function') {
+      const origGetRange = quill.selection.getRange.bind(quill.selection);
+      quill.selection.getRange = function() {
+        try {
+          return origGetRange();
+        } catch (e) {
+          const fallbackIdx = (pendingInsertIndex.value !== null && pendingInsertIndex.value !== undefined)
+            ? pendingInsertIndex.value
+            : ((savedSelectionIndex.value !== null && savedSelectionIndex.value !== undefined)
+                ? savedSelectionIndex.value
+                : Math.max(0, quill.getLength() - 1));
+          return [{ index: fallbackIdx, length: 0 }, null];
+        }
+      };
+    }
+  }
 
   // Render SVG icons for Undo, Redo, Table & Chart inside Quill toolbar
   const undoBtn = quill.container.previousSibling?.querySelector('.ql-undo');
@@ -427,25 +601,28 @@ const onEditorReady = (quill) => {
     toolbar.addHandler('undo', () => quill.history.undo());
     toolbar.addHandler('redo', () => quill.history.redo());
     toolbar.addHandler('image', triggerImageUpload);
-    toolbar.addHandler('customTableBtn', () => openTableModal());
+    toolbar.addHandler('table', insertBetterTableDirectly);
+    toolbar.addHandler('customTableBtn', insertBetterTableDirectly);
     toolbar.addHandler('customChartBtn', () => openChartModal());
   }
 
   setTimeout(() => {
     const imageBtns = document.querySelectorAll('.ql-image');
     imageBtns.forEach(btn => {
+      btn.onmousedown = (e) => e.preventDefault();
       btn.onclick = (e) => {
         e.preventDefault();
         e.stopPropagation();
         triggerImageUpload();
       };
     });
-    const tableBtns = document.querySelectorAll('.ql-customTableBtn');
+    const tableBtns = document.querySelectorAll('.ql-table, .ql-customTableBtn');
     tableBtns.forEach(btn => {
+      btn.onmousedown = (e) => e.preventDefault();
       btn.onclick = (e) => {
         e.preventDefault();
         e.stopPropagation();
-        openTableModal();
+        insertBetterTableDirectly();
       };
     });
     const chartBtns = document.querySelectorAll('.ql-customChartBtn');
@@ -658,6 +835,56 @@ const insertImageToQuill = (url) => {
   insertHtmlSnippet(imageSnippet);
 };
 
+const insertBetterTableDirectly = () => {
+  if (!quillInstance.value) return;
+  const quill = quillInstance.value;
+
+  lockInsertIndex();
+  let targetIdx = pendingInsertIndex.value ?? savedSelectionIndex.value;
+  if (targetIdx === null || targetIdx === undefined || targetIdx < 0) {
+    targetIdx = Math.max(0, quill.getLength() - 1);
+  }
+  
+  if (quill.root) {
+    try {
+      quill.root.focus();
+    } catch (e) {}
+  }
+
+  let tableClass = "w-full text-sm border-collapse border border-emerald-500/50 bg-[#0d110f] rounded-xl overflow-hidden shadow-2xl my-6";
+  let headerCellClass = "p-3 text-left font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-500/40";
+  let cellClass = "p-3 border border-emerald-500/30 text-slate-200 bg-[#090b0a]";
+
+  let htmlContent = `<table class="${tableClass}"><thead><tr class="header-row"><th class="${headerCellClass}" contenteditable="true">Header 1</th><th class="${headerCellClass}" contenteditable="true">Header 2</th><th class="${headerCellClass}" contenteditable="true">Header 3</th></tr></thead><tbody><tr><td class="${cellClass}" contenteditable="true"><br></td><td class="${cellClass}" contenteditable="true"><br></td><td class="${cellClass}" contenteditable="true"><br></td></tr><tr><td class="${cellClass}" contenteditable="true"><br></td><td class="${cellClass}" contenteditable="true"><br></td><td class="${cellClass}" contenteditable="true"><br></td></tr><tr><td class="${cellClass}" contenteditable="true"><br></td><td class="${cellClass}" contenteditable="true"><br></td><td class="${cellClass}" contenteditable="true"><br></td></tr></tbody></table>`.trim();
+
+  let inserted = false;
+  try {
+    quill.insertEmbed(targetIdx, 'customTable', { html: htmlContent }, 'user');
+    try {
+      quill.setSelection(targetIdx + 1, 0, 'user');
+    } catch (e) {}
+    inserted = true;
+  } catch (err) {
+    console.warn('insertEmbed customTable error, trying fallback:', err);
+  }
+
+  if (!inserted) {
+    const fullWrapperHtml = `<p><br></p>\n<div class="custom-table-wrapper my-6 overflow-x-auto">\n${htmlContent}\n</div>\n<p><br></p>`;
+    insertHtmlSnippet(fullWrapperHtml);
+  }
+
+  setTimeout(() => {
+    if (quillInstance.value?.root) {
+      form.content = quillInstance.value.root.innerHTML;
+      const tables = quillInstance.value.root.querySelectorAll('table');
+      if (tables.length > 0) {
+        const lastTable = tables[tables.length - 1];
+        lastTable.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+  }, 60);
+};
+
 const openTableModal = () => {
   lockInsertIndex();
   showTableModal.value = true;
@@ -774,10 +1001,12 @@ const handleKeyDown = (e) => {
 
 onMounted(() => {
   window.addEventListener('keydown', handleKeyDown);
+  window.addEventListener('click', handleEditorImageClick);
 });
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeyDown);
+  window.removeEventListener('click', handleEditorImageClick);
   document.body.style.overflow = '';
 });
 
@@ -1006,20 +1235,23 @@ const insertManualTable = () => {
   showTableModal.value = false;
 };
 
-// Chart Modal Generator
+// ----------------------------------------------------
+// MANUAL & EXCEL/CSV CHART GENERATOR MODAL LOGIC (QuickChart Engine)
+// ----------------------------------------------------
 const showChartModal = ref(false);
-const chartInputMode = ref('excel');
+const chartInputMode = ref('excel'); // 'excel' or 'manual'
 const chartTitle = ref('');
-const chartType = ref('line');
+const chartType = ref('line'); // line (default for stock historical), bar, pie, doughnut
 const chartLabels = ref('2021, 2022, 2023, 2024, 2025F');
 const chartValues = ref('32.2, 51.4, 60.4, 63.5, 71.0');
-const chartThemeColor = ref('#10b981');
+const chartThemeColor = ref('#10b981'); // Emerald
 
+// Interactive Column Selection & Filtering State
 const selectedXColumnIndex = ref(0);
 const selectedSeriesIndices = ref([1]);
-const reverseDataOrder = ref(true);
-const maxDataLimit = ref('50');
-const rawExcelCsvText = ref('');
+const reverseDataOrder = ref(true); // default true for historical stock CSVs (newest first -> reverse to oldest first)
+const maxDataLimit = ref('50'); // '30', '50', '100', 'all'
+const rawExcelCsvText = ref(''); // Default EMPTY as requested!
 
 const clearChartModalData = () => {
   rawExcelCsvText.value = '';
@@ -1027,124 +1259,287 @@ const clearChartModalData = () => {
   chartLabels.value = '';
   chartValues.value = '';
   selectedSeriesIndices.value = [];
+  selectedXColumnIndex.value = 0;
 };
 
-const toggleSeriesSelection = (index) => {
-  const current = [...selectedSeriesIndices.value];
-  const idxLoc = current.indexOf(index);
-  if (idxLoc !== -1) {
-    if (current.length > 1) current.splice(idxLoc, 1);
-  } else {
-    current.push(index);
+// Detect binary XLSX zip headers in raw text paste
+watch(rawExcelCsvText, (newText) => {
+  if (newText && (newText.startsWith('PK\x03\x04') || newText.startsWith('PK\x01\x02') || newText.includes('xl/drawings/drawing'))) {
+    rawExcelCsvText.value = '';
+    if (typeof window !== 'undefined' && window.Swal) {
+      window.Swal.fire({
+        icon: 'warning',
+        title: 'Format File Binary (.xlsx)',
+        text: 'File Excel (.xlsx) tidak dapat dibaca langsung sebagai teks biasa. Silakan Copas (Ctrl+V) tabel dari Excel ke kotak ini, atau Simpan sebagai file CSV (Comma Delimited).',
+        confirmColor: '#10b981'
+      });
+    }
   }
-  selectedSeriesIndices.value = current;
+});
+
+const handleCsvFileUpload = (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (evt) => {
+    rawExcelCsvText.value = evt.target.result || '';
+  };
+  reader.readAsText(file);
 };
 
-const isSeriesSelected = (index) => selectedSeriesIndices.value.includes(index);
 
-const parsedChartData = computed(() => {
-  if (chartInputMode.value === 'manual') {
-    const labels = chartLabels.value.split(',').map(s => s.trim()).filter(Boolean);
-    const values = chartValues.value.split(',').map(s => parseFloat(s.trim())).filter(n => !isNaN(n));
-    return {
-      labels,
-      datasets: [{ label: chartTitle.value || 'Metrik Utama', data: values, borderColor: chartThemeColor.value, backgroundColor: chartThemeColor.value + '33' }]
-    };
+
+const parseFormattedNumber = (valStr) => {
+  if (!valStr || typeof valStr !== 'string') return 0;
+  let s = valStr.trim();
+  if (!s) return 0;
+
+  // Strip percentage sign
+  s = s.replace(/%$/, '').trim();
+
+  // Strip volume / multiplier suffix if any (e.g. B, M, K)
+  const lastChar = s.slice(-1).toUpperCase();
+  if (['B', 'M', 'K'].includes(lastChar)) {
+    s = s.slice(0, -1).trim();
   }
 
-  const raw = (rawExcelCsvText.value || '').trim();
-  if (!raw) return { labels: [], datasets: [] };
+  // Indonesian / European format vs US format
+  if (s.includes('.') && s.includes(',')) {
+    if (s.lastIndexOf('.') < s.lastIndexOf(',')) {
+      s = s.replace(/\./g, '').replace(',', '.');
+    } else {
+      s = s.replace(/,/g, '');
+    }
+  } else if (s.includes(',')) {
+    s = s.replace(',', '.');
+  }
 
-  const lines = raw.split(/\r?\n/).filter(l => l.trim().length > 0);
-  if (lines.length === 0) return { labels: [], datasets: [] };
+  const num = parseFloat(s);
+  return isNaN(num) ? 0 : num;
+};
+
+const parsedCsvRawStructure = computed(() => {
+  const raw = rawExcelCsvText.value || '';
+  const lines = raw.trim().split(/\r?\n/).filter(line => line.trim().length > 0);
+  if (lines.length === 0) return { headers: [], rows: [], delimiter: ',' };
 
   const firstLine = lines[0];
-  let delimiter = '\t';
+  let delimiter = ',';
   if (firstLine.includes('\t')) delimiter = '\t';
   else if (firstLine.includes(';')) delimiter = ';';
-  else if (firstLine.includes(',')) delimiter = ',';
 
-  const headers = parseCsvRow(firstLine, delimiter);
+  let headers = parseCsvRow(firstLine, delimiter);
+  // Remove empty trailing header fields (e.g. trailing comma)
+  while (headers.length > 0 && !headers[headers.length - 1]) {
+    headers.pop();
+  }
+
   const rows = [];
   for (let i = 1; i < lines.length; i++) {
-    rows.push(parseCsvRow(lines[i], delimiter));
-  }
-
-  if (rows.length === 0) return { labels: [], datasets: [] };
-
-  let processedRows = [...rows];
-  if (reverseDataOrder.value) {
-    processedRows.reverse();
-  }
-
-  if (maxDataLimit.value !== 'all') {
-    const limit = parseInt(maxDataLimit.value) || 50;
-    if (processedRows.length > limit) {
-      processedRows = processedRows.slice(processedRows.length - limit);
+    const cols = parseCsvRow(lines[i], delimiter);
+    if (cols.some(c => c.length > 0)) {
+      rows.push(cols);
     }
   }
 
-  const xIdx = selectedXColumnIndex.value >= 0 && selectedXColumnIndex.value < headers.length ? selectedXColumnIndex.value : 0;
-  const labels = processedRows.map(r => r[xIdx] || '');
+  return { headers, rows, delimiter };
+});
 
-  const defaultColors = ['#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#8b5cf6', '#06b6d4', '#f97316'];
-  const datasets = [];
+const detectedCsvColumns = computed(() => {
+  const { headers } = parsedCsvRawStructure.value;
+  return headers.map((header, idx) => ({
+    index: idx,
+    label: header || `Kolom ${idx + 1}`
+  }));
+});
 
-  selectedSeriesIndices.value.forEach((colIdx, idx) => {
-    if (colIdx >= 0 && colIdx < headers.length && colIdx !== xIdx) {
-      const seriesLabel = headers[colIdx] || `Seri ${colIdx + 1}`;
-      const dataValues = processedRows.map(r => {
-        const valStr = r[colIdx] ? r[colIdx].replace(/,/g, '').replace(/%/g, '').trim() : '';
-        const valNum = parseFloat(valStr);
-        return isNaN(valNum) ? null : valNum;
-      });
-      const color = defaultColors[idx % defaultColors.length];
-      datasets.push({
+const isClosePriceHeader = (headerLabel) => {
+  if (!headerLabel) return false;
+  const s = headerLabel.toLowerCase().trim();
+  return (
+    s === 'harga' ||
+    s === 'close' ||
+    s === 'penutupan' ||
+    s === 'terakhir' ||
+    s === 'last' ||
+    s.includes('close') ||
+    s.includes('harga') ||
+    s.includes('penutupan')
+  );
+};
+
+const isSecondaryOhlcHeader = (headerLabel) => {
+  if (!headerLabel) return false;
+  const s = headerLabel.toLowerCase().trim();
+  return (
+    s.includes('open') ||
+    s.includes('pembukaan') ||
+    s.includes('high') ||
+    s.includes('tinggi') ||
+    s.includes('low') ||
+    s.includes('rendah') ||
+    s.includes('vol') ||
+    s.includes('prb') ||
+    s.includes('chg') ||
+    s.includes('%')
+  );
+};
+
+// Auto adjust selected series when CSV text / columns change (Auto select Close price only!)
+watch(detectedCsvColumns, (cols) => {
+  if (cols.length > 1) {
+    // Auto detect X axis (Date / Tanggal)
+    const dateCol = cols.find(c => {
+      const lbl = c.label.toLowerCase();
+      return lbl.includes('tanggal') || lbl.includes('date') || lbl.includes('tahun') || lbl.includes('waktu');
+    });
+    if (dateCol) {
+      selectedXColumnIndex.value = dateCol.index;
+    } else {
+      selectedXColumnIndex.value = 0;
+    }
+
+    // Auto select ONLY the Close / Harga column (eliminating Open, High, Low, Vol)
+    const closeCol = cols.find(c => c.index !== selectedXColumnIndex.value && isClosePriceHeader(c.label));
+    if (closeCol) {
+      selectedSeriesIndices.value = [closeCol.index];
+    } else {
+      const primaryDataCol = cols.find(c => c.index !== selectedXColumnIndex.value && !isSecondaryOhlcHeader(c.label));
+      if (primaryDataCol) {
+        selectedSeriesIndices.value = [primaryDataCol.index];
+      } else {
+        const availableDataCols = cols.filter(c => c.index !== selectedXColumnIndex.value).map(c => c.index);
+        selectedSeriesIndices.value = availableDataCols.length > 0 ? [availableDataCols[0]] : [];
+      }
+    }
+  } else {
+    selectedSeriesIndices.value = [];
+  }
+}, { immediate: true });
+
+const toggleSeriesColumn = (colIdx) => {
+  const idx = selectedSeriesIndices.value.indexOf(colIdx);
+  if (idx > -1) {
+    selectedSeriesIndices.value.splice(idx, 1);
+  } else {
+    selectedSeriesIndices.value.push(colIdx);
+  }
+};
+
+const selectAllSeriesColumns = () => {
+  selectedSeriesIndices.value = detectedCsvColumns.value
+    .filter(c => c.index !== selectedXColumnIndex.value)
+    .map(c => c.index);
+};
+
+const resetToFirstSeriesColumn = () => {
+  const closeCol = detectedCsvColumns.value.find(
+    c => c.index !== selectedXColumnIndex.value && isClosePriceHeader(c.label)
+  );
+  if (closeCol) {
+    selectedSeriesIndices.value = [closeCol.index];
+  } else {
+    const firstData = detectedCsvColumns.value.find(c => c.index !== selectedXColumnIndex.value);
+    if (firstData) {
+      selectedSeriesIndices.value = [firstData.index];
+    }
+  }
+};
+
+const parsedChartData = computed(() => {
+  if (chartInputMode.value === 'excel') {
+    const { headers, rows } = parsedCsvRawStructure.value;
+    if (rows.length === 0) return { labels: [], datasets: [] };
+
+    let processedRows = [...rows];
+
+    if (reverseDataOrder.value) {
+      processedRows.reverse();
+    }
+
+    if (maxDataLimit.value !== 'all') {
+      const limit = parseInt(maxDataLimit.value) || 50;
+      if (processedRows.length > limit) {
+        processedRows = processedRows.slice(-limit);
+      }
+    }
+
+    const xIdx = selectedXColumnIndex.value;
+    const labels = processedRows.map(r => r[xIdx] || '');
+
+    const activeSeries = selectedSeriesIndices.value.length > 0
+      ? selectedSeriesIndices.value
+      : (headers.length > 1 ? [1] : []);
+
+    const palette = ['#10b981', '#3b82f6', '#f59e0b', '#f43f5e', '#8b5cf6', '#06b6d4', '#ec4899', '#eab308', '#a855f7'];
+
+    const datasets = activeSeries.map((sIdx, colorIdx) => {
+      const seriesLabel = headers[sIdx] || `Seri ${sIdx + 1}`;
+      const seriesData = processedRows.map(r => parseFormattedNumber(r[sIdx]));
+
+      return {
         label: seriesLabel,
-        data: dataValues,
-        borderColor: color,
-        backgroundColor: color + '33'
-      });
-    }
-  });
+        data: seriesData,
+        backgroundColor: chartType.value === 'line' ? 'transparent' : palette[colorIdx % palette.length],
+        borderColor: palette[colorIdx % palette.length],
+        borderWidth: 2,
+        fill: chartType.value === 'line' ? false : true
+      };
+    });
 
-  return { labels, datasets };
+    return { labels, datasets };
+  } else {
+    const labels = (chartLabels.value || '').split(',').map(s => s.trim());
+    const values = (chartValues.value || '').split(',').map(s => parseFormattedNumber(s.trim()));
+
+    return {
+      labels,
+      datasets: [{
+        label: chartTitle.value || 'Data Riset',
+        data: values,
+        backgroundColor: chartType.value === 'line' ? 'rgba(16, 185, 129, 0.2)' : chartThemeColor.value,
+        borderColor: chartThemeColor.value,
+        borderWidth: 2,
+        fill: chartType.value === 'line'
+      }]
+    };
+  }
 });
 
 const previewChartUrl = computed(() => {
+  const { labels, datasets } = parsedChartData.value;
+
   const chartConfig = {
-    type: chartType.value,
+    type: chartType.value || 'line',
     data: {
-      labels: parsedChartData.value.labels.length > 0 ? parsedChartData.value.labels : ['2021', '2022', '2023', '2024'],
-      datasets: parsedChartData.value.datasets.length > 0 
-        ? parsedChartData.value.datasets.map(ds => ({
-            label: ds.label,
-            data: ds.data,
-            borderColor: ds.borderColor,
-            backgroundColor: ds.backgroundColor,
-            fill: chartType.value === 'line' ? false : true,
-            borderWidth: 2
-          }))
-        : [{ label: 'Contoh', data: [10, 25, 45, 60], borderColor: '#10b981', backgroundColor: '#10b98133', fill: false }]
+      labels: labels,
+      datasets: datasets
     },
     options: {
-      title: { display: !!chartTitle.value, text: chartTitle.value || '', fontColor: '#ffffff' },
-      legend: { display: true, labels: { fontColor: '#cbd5e1' } },
-      scales: {
-        xAxes: [{ ticks: { fontColor: '#94a3b8' }, gridLines: { color: 'rgba(255,255,255,0.05)' } }],
+      title: {
+        display: !!chartTitle.value,
+        text: chartTitle.value,
+        fontColor: '#ffffff',
+        fontSize: 16,
+        fontStyle: 'bold'
+      },
+      legend: {
+        display: datasets.length > 1 || (datasets[0] && datasets[0].label !== 'Data Riset'),
+        labels: { fontColor: '#cbd5e1' }
+      },
+      scales: (chartType.value === 'pie' || chartType.value === 'doughnut') ? {} : {
+        xAxes: [{ ticks: { fontColor: '#94a3b8' }, gridLines: { color: 'rgba(255,255,255,0.1)' } }],
         yAxes: [{ ticks: { fontColor: '#94a3b8' }, gridLines: { color: 'rgba(255,255,255,0.1)' } }]
       }
     }
   };
 
-  const encodedConfig = encodeURIComponent(JSON.stringify(chartConfig));
-  return `https://quickchart.io/chart?c=${encodedConfig}&bkg=%23090b0a&w=600&h=300&devicePixelRatio=2`;
+  return `https://quickchart.io/chart?c=${encodeURIComponent(JSON.stringify(chartConfig))}&bkg=transparent&w=800&h=420&f=png`;
 });
 
 const insertManualChart = () => {
-  const chartUrl = previewChartUrl.value;
-  const imageSnippet = `<div class="my-6 text-center select-none" contenteditable="false"><img src="${chartUrl}" alt="${chartTitle.value || 'Grafik Riset'}" class="mx-auto rounded-xl border border-emerald-950/40 shadow-xl max-w-full" /><p class="text-xs text-slate-400 mt-2 font-medium">${chartTitle.value || 'Grafik Riset Saham'}</p></div><p><br></p>`;
-  insertHtmlSnippet(imageSnippet);
+  const chartImgHtml = `<p class="my-6 text-center"><img src="${previewChartUrl.value}" alt="${chartTitle.value || 'Grafik Riset Saham'}" class="max-w-full rounded-xl border border-emerald-950/40 shadow-xl inline-block" /><br/><em class="text-xs text-slate-400 mt-1 inline-block">${chartTitle.value ? chartTitle.value : 'Grafik Analisis Riset Saham'}</em></p><p></p>`;
+  insertHtmlSnippet(chartImgHtml);
   showChartModal.value = false;
 };
 </script>
@@ -1376,15 +1771,6 @@ const insertManualChart = () => {
               <div class="flex items-center gap-2 flex-wrap">
                 <button 
                   type="button" 
-                  @click="openTableModal"
-                  class="px-3 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-300 flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95"
-                  title="Buat & Sisipkan Tabel Manual dengan Baris/Kolom Kustom"
-                >
-                  <TableIcon class="w-3.5 h-3.5 text-emerald-400" />
-                  + Buat Tabel Manual
-                </button>
-                <button 
-                  type="button" 
                   @click="openChartModal"
                   class="px-3 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-300 flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95"
                   title="Buat & Sisipkan Grafik Riset Saham (Bar, Line, Pie)"
@@ -1511,31 +1897,36 @@ const insertManualChart = () => {
                 </div>
               </button>
 
-              <!-- Hapus Seluruh Tabel -->
-              <button 
-                type="button" 
-                @click="deleteEntireTable" 
-                class="w-full px-3 py-2 bg-rose-950/80 hover:bg-rose-900 border border-rose-500/40 text-rose-200 font-bold rounded-xl flex items-center justify-between transition-all cursor-pointer shadow-md active:scale-95 mt-2"
-              >
-                <div class="flex items-center gap-2">
-                  <Trash2 class="w-4 h-4 text-rose-300" />
-                  <span>Hapus Seluruh Tabel</span>
-                </div>
-              </button>
+                <!-- Hapus Seluruh Tabel -->
+                <button 
+                  type="button" 
+                  @click="deleteEntireTable" 
+                  class="w-full px-3 py-2 bg-rose-950/80 hover:bg-rose-900 border border-rose-500/40 text-rose-200 font-bold rounded-xl flex items-center justify-between transition-all cursor-pointer shadow-md active:scale-95 mt-2"
+                >
+                  <div class="flex items-center gap-2">
+                    <Trash2 class="w-4 h-4 text-rose-300" />
+                    <span>Hapus Seluruh Tabel</span>
+                  </div>
+                </button>
+              </div>
             </div>
 
             <!-- FLOATING IMAGE MANIPULATION CARD -->
             <div 
               v-if="activeSelectedImage" 
-              class="image-control-menu fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[#121614]/95 backdrop-blur-xl border-2 border-emerald-500/80 rounded-2xl p-3 shadow-2xl flex items-center gap-3 text-slate-100 animate-fade-in"
+              class="image-control-menu fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] bg-[#121614]/95 backdrop-blur-xl border-2 border-emerald-500/80 rounded-2xl p-3 shadow-2xl flex items-center gap-3 text-slate-100 animate-fade-in"
             >
               <div class="flex items-center gap-1.5 border-r border-emerald-950/60 pr-3">
                 <ImageIcon class="w-4 h-4 text-emerald-400" />
                 <span class="text-xs font-bold text-white">Kelola Gambar</span>
               </div>
 
-              <!-- Quick Rotate & Edit -->
-              <div class="flex items-center gap-1 border-r border-emerald-950/60 pr-3">
+              <!-- Quick Rotate, Crop & Edit -->
+              <div class="flex items-center gap-1.5 border-r border-emerald-950/60 pr-3">
+                <button type="button" @click="openCropModal" class="px-2.5 py-1 bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/40 text-xs font-bold text-emerald-300 rounded-lg flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-95" title="Buka Tool Potong Gambar (Crop Tool)">
+                  <Crop class="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Potong / Crop</span>
+                </button>
                 <button type="button" @click="rotateImageDirectly" class="px-2.5 py-1 bg-[#090b0a] hover:bg-emerald-950 text-xs font-semibold text-emerald-300 rounded-lg border border-emerald-950/40 flex items-center gap-1.5 cursor-pointer" title="Putar Gambar 90 Derajat">
                   <RotateCw class="w-3.5 h-3.5 text-emerald-400" />
                   <span>Putar 90°</span>
@@ -1575,7 +1966,6 @@ const insertManualChart = () => {
                 <X class="w-4 h-4" />
               </button>
             </div>
-          </div>
         </div>
 
         <div class="px-6 py-4 bg-[#090b0a]/40 border-t border-emerald-950/30 flex items-center justify-between">
@@ -1718,91 +2108,197 @@ const insertManualChart = () => {
       </div>
     </div>
 
-    <!-- MODAL GENERATOR GRAFIK RISET -->
-    <div v-if="showChartModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fade-in overflow-y-auto">
-      <div class="bg-[#121614] border border-emerald-500/30 rounded-2xl w-full max-w-2xl p-6 shadow-2xl space-y-5 my-auto">
-        <div class="flex items-center justify-between border-b border-emerald-950/60 pb-3">
-          <div class="flex items-center gap-2.5">
-            <div class="p-2 bg-emerald-500/10 rounded-xl text-emerald-400 border border-emerald-500/20">
-              <BarChart3 class="w-5 h-5" />
-            </div>
-            <div>
-              <h3 class="text-base font-bold text-white">Buat & Sisipkan Grafik Riset Saham</h3>
-              <p class="text-xs text-slate-400">Konversi data Excel/CSV atau manual menjadi grafik visual interaktif</p>
-            </div>
+    <!-- MODAL GENERATOR GRAFIK RISET MANUAL & EXCEL/CSV MULTI-SERIES -->
+    <div v-if="showChartModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+      <div class="bg-[#121614] border border-emerald-500/30 rounded-2xl p-6 max-w-2xl w-full shadow-2xl space-y-5 my-8">
+        <div class="flex items-center justify-between border-b border-emerald-950/50 pb-3">
+          <div class="flex items-center gap-2">
+            <BarChart3 class="w-5 h-5 text-emerald-400" />
+            <h3 class="text-lg font-bold text-white">Buat Grafik Riset Saham</h3>
           </div>
-          <button type="button" @click="showChartModal = false" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer">
+          <button @click="showChartModal = false" class="text-slate-400 hover:text-white p-1 cursor-pointer">
             <X class="w-5 h-5" />
           </button>
         </div>
 
-        <div class="flex bg-[#090b0a] p-1 rounded-xl border border-emerald-950/40">
-          <button type="button" @click="chartInputMode = 'excel'" :class="['flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer', chartInputMode === 'excel' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 hover:text-slate-200']">
-            📊 Copas Excel / CSV (Otomatis Multi-Kolom)
-          </button>
-          <button type="button" @click="chartInputMode = 'manual'" :class="['flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer', chartInputMode === 'manual' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 hover:text-slate-200']">
-            ✍️ Input Manual Sederhana
-          </button>
-        </div>
-
-        <div class="grid grid-cols-2 gap-4">
-          <div class="col-span-2 sm:col-span-1">
-            <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Judul Grafik</label>
-            <input type="text" v-model="chartTitle" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" placeholder="Contoh: Pertumbuhan Pendapatan BBCA (2020-2024)" />
-          </div>
-          <div class="col-span-2 sm:col-span-1">
-            <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Tipe Grafik Visual</label>
-            <select v-model="chartType" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
-              <option value="line">Grafik Garis (Line Chart - Tren Saham)</option>
-              <option value="bar">Grafik Batang (Bar Chart - Perbandingan)</option>
-              <option value="pie">Grafik Lingkaran (Pie Chart - Porsi)</option>
-              <option value="doughnut">Grafik Donat (Doughnut Chart)</option>
-            </select>
-          </div>
-        </div>
-
-        <div v-if="chartInputMode === 'excel'" class="space-y-4">
-          <div class="p-3 bg-emerald-950/30 border border-emerald-500/20 rounded-xl space-y-1">
-            <div class="flex items-center gap-1.5 text-xs font-bold text-emerald-300">
-              <HelpCircle class="w-3.5 h-3.5 text-emerald-400" />
-              <span>Petunjuk Import Data Saham:</span>
-            </div>
-            <p class="text-xs text-slate-300 leading-relaxed">
-              Copy seluruh tabel dari Excel/CSV ➔ Paste di bawah. Sistem otomatis mendeteksi kolom tanggal/tahun & memilih harga penutupan (Close).
-            </p>
+        <div class="space-y-4">
+          <!-- Input Mode Tab Switcher -->
+          <div class="flex bg-[#090b0a] p-1 rounded-xl border border-emerald-950/40">
+            <button 
+              type="button" 
+              @click="chartInputMode = 'excel'" 
+              class="flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer"
+              :class="chartInputMode === 'excel' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 hover:text-white'"
+            >
+              📊 Copas Excel / CSV (Multi-Kolom Pilihan)
+            </button>
+            <button 
+              type="button" 
+              @click="chartInputMode = 'manual'" 
+              class="flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer"
+              :class="chartInputMode === 'manual' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 hover:text-white'"
+            >
+              ✍️ Input Manual (1 Seri)
+            </button>
           </div>
 
           <div>
-            <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Data Excel / CSV (Paste di Sini)</label>
-            <textarea v-model="rawExcelCsvText" rows="4" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-3 text-xs text-slate-100 font-mono focus:outline-none focus:border-emerald-500" placeholder="Paste data tabel dari Excel/CSV di sini..."></textarea>
+            <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Judul Grafik</label>
+            <input type="text" v-model="chartTitle" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" placeholder="Contoh: Pergerakan Harga Histori Composite / BBRI" />
           </div>
-        </div>
 
-        <div v-else class="space-y-4">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="grid grid-cols-2 gap-4">
             <div>
-              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Label X-Axis (Sumbu Horizontal)</label>
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Tipe Grafik</label>
+              <select v-model="chartType" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                <option value="line">Grafik Garis (Line Chart - Rekomendasi Histori Saham)</option>
+                <option value="bar">Diagram Batang (Bar Chart)</option>
+                <option value="pie">Diagram Lingkaran (Pie Chart)</option>
+                <option value="doughnut">Diagram Donut (Doughnut Chart)</option>
+              </select>
+            </div>
+            <div v-if="chartInputMode === 'manual'">
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Warna Tema Grafik</label>
+              <select v-model="chartThemeColor" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                <option value="#10b981">Emerald Green</option>
+                <option value="#3b82f6">Cyan Blue</option>
+                <option value="#f59e0b">Amber Gold</option>
+                <option value="#f43f5e">Rose Red</option>
+              </select>
+            </div>
+            <div v-else class="flex flex-col justify-end">
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Upload File CSV (Opsional)</label>
+              <input type="file" accept=".csv,.txt" @change="handleCsvFileUpload" class="text-xs text-slate-400 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-950/80 file:text-emerald-300 hover:file:bg-emerald-900 cursor-pointer" />
+            </div>
+          </div>
+
+          <!-- Mode Excel / CSV Input Area -->
+          <div v-if="chartInputMode === 'excel'" class="space-y-3">
+            <div>
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Copas Data Dari Excel / CSV</label>
+              <textarea 
+                v-model="rawExcelCsvText" 
+                rows="5" 
+                class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-emerald-500 leading-relaxed" 
+                placeholder="Tanggal, Harga, Pembukaan, Tinggi, Rendah, Vol., Prb.%"
+              ></textarea>
+              <p class="text-[11px] text-slate-400 italic mt-1">💡 Anda dapat meng-copas data tabel Excel/Google Sheets atau mengunggah file CSV dari pihak ketiga (Investing, Yahoo Finance, IDX).</p>
+            </div>
+
+            <!-- Interactive Column Selector Controls -->
+            <div v-if="detectedCsvColumns.length > 0" class="p-3.5 bg-[#090b0a] border border-emerald-950/50 rounded-xl space-y-3">
+              <div class="flex items-center justify-between border-b border-emerald-950/40 pb-2">
+                <span class="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                  <Info class="w-4 h-4 text-emerald-400" /> Filter Kolom Data Grafik
+                </span>
+                <span class="text-[11px] text-slate-400">Terdeteksi {{ detectedCsvColumns.length }} Kolom ({{ parsedCsvRawStructure.rows.length }} Baris)</span>
+              </div>
+
+              <!-- Pick X Axis Column & Sampling -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="text-[11px] font-bold text-slate-300 uppercase tracking-wider block mb-1">Sumbu X (Label Waktu/Tanggal)</label>
+                  <select v-model="selectedXColumnIndex" class="w-full bg-[#121614] border border-emerald-900/40 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
+                    <option v-for="col in detectedCsvColumns" :key="col.index" :value="col.index">
+                      {{ col.label }} (Kolom {{ col.index + 1 }})
+                    </option>
+                  </select>
+                </div>
+
+                <div>
+                  <label class="text-[11px] font-bold text-slate-300 uppercase tracking-wider block mb-1">Jumlah Baris Data Tampil</label>
+                  <select v-model="maxDataLimit" class="w-full bg-[#121614] border border-emerald-900/40 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
+                    <option value="30">30 Data Terakhir</option>
+                    <option value="50">50 Data Terakhir (Rekomendasi)</option>
+                    <option value="100">100 Data Terakhir</option>
+                    <option value="all">Tampilkan Semua Baris Data</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Select Data Series Columns (Pills / Checkboxes) -->
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label class="text-[11px] font-bold text-slate-300 uppercase tracking-wider">Pilih Kolom Seri yang Ditampilkan</label>
+                  <div class="flex gap-2">
+                    <button type="button" @click="resetToFirstSeriesColumn" class="text-[10px] text-emerald-400 hover:underline font-semibold cursor-pointer">🎯 Hanya Harga Close</button>
+                    <span class="text-slate-600">|</span>
+                    <button type="button" @click="selectAllSeriesColumns" class="text-[10px] text-slate-400 hover:underline font-semibold cursor-pointer">Pilih Semua Kolom</button>
+                  </div>
+                </div>
+
+                <div class="text-[11px] text-emerald-400/90 bg-emerald-950/40 p-2 rounded-lg border border-emerald-900/40 italic flex items-center gap-1.5 mb-2">
+                  <span>💡</span> Kolom Open, High, Low, & Vol dieliminasi secara otomatis agar grafik tetap bersih.
+                </div>
+                
+                <div class="flex flex-wrap gap-2 pt-1">
+                  <template v-for="col in detectedCsvColumns" :key="col.index">
+                    <button 
+                      v-if="col.index !== selectedXColumnIndex"
+                      type="button" 
+                      @click="toggleSeriesColumn(col.index)"
+                      :class="[
+                        'px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all border cursor-pointer',
+                        selectedSeriesIndices.includes(col.index) 
+                          ? 'bg-emerald-950 border-emerald-500 text-emerald-300 shadow-sm' 
+                          : 'bg-[#121614] border-slate-800 text-slate-400 hover:text-slate-200'
+                      ]"
+                    >
+                      <Check v-if="selectedSeriesIndices.includes(col.index)" class="w-3.5 h-3.5 text-emerald-400" />
+                      <span>{{ col.label }}</span>
+                    </button>
+                  </template>
+                </div>
+              </div>
+
+              <!-- Data Order Reverse Toggle -->
+              <div class="flex items-center gap-2 pt-1 border-t border-emerald-950/30">
+                <input type="checkbox" id="reverseOrderResearches" v-model="reverseDataOrder" class="rounded border-emerald-900 bg-[#121614] text-emerald-600 focus:ring-emerald-500 cursor-pointer" />
+                <label for="reverseOrderResearches" class="text-xs text-slate-300 cursor-pointer">
+                  Balik Urutan Data (Lama ➔ Baru). <span class="text-slate-500 italic">(Aktifkan untuk file histori saham yang urutannya terbaru di paling atas)</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mode Input Manual -->
+          <div v-else class="space-y-3">
+            <div>
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Label Sumbu X (Pisahkan dengan koma)</label>
               <input type="text" v-model="chartLabels" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" placeholder="2021, 2022, 2023, 2024, 2025F" />
             </div>
+
             <div>
               <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Nilai Data (Pisahkan dengan koma)</label>
               <input type="text" v-model="chartValues" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" placeholder="32.2, 51.4, 60.4, 63.5, 71.0" />
             </div>
           </div>
-        </div>
 
-        <div class="space-y-1">
-          <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Pratinjau Hasil Grafik:</label>
-          <div class="bg-[#090b0a] border border-emerald-950/40 rounded-xl p-3 flex justify-center items-center min-h-[180px]">
-            <img :src="previewChartUrl" alt="Chart Preview" class="max-h-[220px] object-contain rounded" />
+          <!-- Live Preview Chart Box -->
+          <div class="space-y-1">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Pratinjau Hasil Grafik:</label>
+              <span class="text-[11px] text-slate-400" v-if="parsedChartData.datasets.length > 0">
+                {{ parsedChartData.labels.length }} Titik Data | {{ parsedChartData.datasets.length }} Seri Output
+              </span>
+            </div>
+            <div class="bg-[#090b0a] border border-emerald-950/40 rounded-xl p-3 flex justify-center items-center min-h-[180px]">
+              <img :src="previewChartUrl" alt="Chart Preview" class="max-h-[220px] object-contain rounded" />
+            </div>
           </div>
         </div>
 
         <div class="flex items-center justify-between pt-2 border-t border-emerald-950/40">
-          <button type="button" @click="clearChartModalData" class="px-3 py-2 bg-rose-950/60 hover:bg-rose-900 border border-rose-500/30 text-rose-300 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-all cursor-pointer active:scale-95">
+          <button 
+            type="button" 
+            @click="clearChartModalData" 
+            class="px-3 py-2 bg-rose-950/60 hover:bg-rose-900 border border-rose-500/30 text-rose-300 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+            title="Bersihkan / Reset Isi Data Grafik"
+          >
             <Trash2 class="w-3.5 h-3.5 text-rose-400" />
             <span>Hapus / Reset Data</span>
           </button>
+
           <div class="flex items-center gap-3">
             <button type="button" @click="showChartModal = false" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl cursor-pointer">Batal</button>
             <button type="button" @click="insertManualChart" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-lg shadow-emerald-600/20 cursor-pointer">Sisipkan Grafik ke Laporan</button>
@@ -1900,6 +2396,62 @@ const insertManualChart = () => {
             class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-emerald-600/20 transition-all cursor-pointer active:scale-95"
           >
             Tutup Pratinjau & Lanjutkan Edit
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CROP GAMBAR MODAL (Cropper.js) -->
+    <div v-if="showCropModal" class="fixed inset-0 z-[110] bg-black/85 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto animate-fade-in">
+      <div class="bg-[#121614] border border-emerald-500/40 rounded-2xl p-6 max-w-3xl w-full shadow-2xl space-y-5 my-auto">
+        <!-- Header -->
+        <div class="flex items-center justify-between border-b border-emerald-950/60 pb-3">
+          <div class="flex items-center gap-2">
+            <div class="p-2 bg-emerald-500/10 rounded-xl text-emerald-400 border border-emerald-500/20">
+              <Crop class="w-5 h-5" />
+            </div>
+            <div>
+              <h3 class="text-lg font-bold text-white">Potong & Edit Gambar (Crop Tool)</h3>
+              <p class="text-xs text-slate-400">Atur rasio pemotongan, rotasi, zoom, dan posisi gambar secara presisi</p>
+            </div>
+          </div>
+          <button type="button" @click="closeCropModal" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer">
+            <X class="w-5 h-5" />
+          </button>
+        </div>
+
+        <!-- Cropper Container -->
+        <div class="bg-[#090b0a] border border-emerald-950/50 rounded-xl p-3 max-h-[450px] flex items-center justify-center overflow-hidden">
+          <img ref="cropImageElement" :src="cropImageSrc" class="max-w-full max-h-[400px] block" />
+        </div>
+
+        <!-- Toolbar Controls -->
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-[#090b0a] p-3 rounded-xl border border-emerald-950/40 text-xs">
+          <!-- Aspect Ratios -->
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="font-bold text-slate-400 uppercase tracking-wider mr-1">Rasio:</span>
+            <button type="button" @click="changeCropAspectRatio(NaN)" :class="[isNaN(cropAspectRatio) ? 'bg-emerald-600 text-white font-bold' : 'bg-[#121614] text-slate-300 hover:text-white', 'px-2.5 py-1 rounded-lg border border-emerald-950/40 cursor-pointer']">Bebas</button>
+            <button type="button" @click="changeCropAspectRatio(16/9)" :class="[cropAspectRatio === 16/9 ? 'bg-emerald-600 text-white font-bold' : 'bg-[#121614] text-slate-300 hover:text-white', 'px-2.5 py-1 rounded-lg border border-emerald-950/40 cursor-pointer']">16:9</button>
+            <button type="button" @click="changeCropAspectRatio(4/3)" :class="[cropAspectRatio === 4/3 ? 'bg-emerald-600 text-white font-bold' : 'bg-[#121614] text-slate-300 hover:text-white', 'px-2.5 py-1 rounded-lg border border-emerald-950/40 cursor-pointer']">4:3</button>
+            <button type="button" @click="changeCropAspectRatio(1)" :class="[cropAspectRatio === 1 ? 'bg-emerald-600 text-white font-bold' : 'bg-[#121614] text-slate-300 hover:text-white', 'px-2.5 py-1 rounded-lg border border-emerald-950/40 cursor-pointer']">1:1</button>
+          </div>
+
+          <!-- Action Buttons (Rotate, Zoom, Flip) -->
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" @click="rotateCropper(-90)" class="px-2 py-1 bg-[#121614] hover:bg-emerald-950 text-slate-200 rounded-lg border border-emerald-950/40 cursor-pointer" title="Putar Kiri 90°">↩️ Putar -90°</button>
+            <button type="button" @click="rotateCropper(90)" class="px-2 py-1 bg-[#121614] hover:bg-emerald-950 text-slate-200 rounded-lg border border-emerald-950/40 cursor-pointer" title="Putar Kanan 90°">↪️ Putar +90°</button>
+            <button type="button" @click="zoomCropper(0.1)" class="px-2 py-1 bg-[#121614] hover:bg-emerald-950 text-slate-200 rounded-lg border border-emerald-950/40 cursor-pointer" title="Perbesar">🔍+</button>
+            <button type="button" @click="zoomCropper(-0.1)" class="px-2 py-1 bg-[#121614] hover:bg-emerald-950 text-slate-200 rounded-lg border border-emerald-950/40 cursor-pointer" title="Perkecil">🔍-</button>
+            <button type="button" @click="resetCropper" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg cursor-pointer" title="Reset Pemotongan">🔄 Reset</button>
+          </div>
+        </div>
+
+        <!-- Footer Actions -->
+        <div class="flex items-center justify-between pt-2 border-t border-emerald-950/40">
+          <button type="button" @click="closeCropModal" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl cursor-pointer">Batal</button>
+          <button type="button" @click="applyCroppedImage" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-emerald-600/20 cursor-pointer flex items-center gap-1.5">
+            <Check class="w-4 h-4" />
+            <span>Terapkan Potongan Gambar</span>
           </button>
         </div>
       </div>
@@ -2039,11 +2591,11 @@ const insertManualChart = () => {
 .quill-wrapper .ql-editor table {
   width: 100% !important;
   border-collapse: collapse !important;
-  margin: 1.5rem 0 !important;
+  margin: 0.5rem 0 !important;
   background-color: #090b0a !important;
-  border-radius: 0.75rem !important;
+  border-radius: 0.5rem !important;
   border: 1px solid rgba(16, 185, 129, 0.3) !important;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5) !important;
+  box-shadow: none !important;
   display: table !important;
 }
 
@@ -2055,7 +2607,7 @@ const insertManualChart = () => {
 .quill-wrapper .ql-editor .custom-table-wrapper td,
 .quill-wrapper .ql-editor table td {
   display: table-cell !important;
-  padding: 12px 16px !important;
+  padding: 10px 14px !important;
   border: 1px solid rgba(16, 185, 129, 0.2) !important;
   color: #e2e8f0 !important;
   background-color: #0d110f !important;
@@ -2080,5 +2632,16 @@ const insertManualChart = () => {
   outline: 2px solid #10b981 !important;
   outline-offset: -1px !important;
   background-color: rgba(16, 185, 129, 0.2) !important;
+}
+
+/* Explicit Quill Better Table Dark Theme Styling */
+.ql-editor table.quill-better-table {
+  width: 100% !important;
+  border-collapse: collapse !important;
+  margin: 0.5rem 0 !important;
+  background-color: #0d110f !important;
+  border: 1.5px solid rgba(16, 185, 129, 0.4) !important;
+  border-radius: 0.5rem !important;
+  box-shadow: none !important;
 }
 </style>

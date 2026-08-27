@@ -7,7 +7,8 @@ import {
   BarChart3, Plus, X, Check, HelpCircle, AlertTriangle, Maximize2, Minimize2, Trash2, Eye,
   AlignLeft, AlignCenter, AlignRight, Scissors, RotateCw, Crop
 } from '@lucide/vue';
-import { QuillEditor, Quill } from '@vueup/vue-quill';
+import { QuillEditor } from '@vueup/vue-quill';
+import Quill from 'quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
 import QuillBetterTable from 'quill-better-table';
 import 'quill-better-table/dist/quill-better-table.css';
@@ -15,13 +16,27 @@ import 'quill-better-table/dist/quill-better-table.css';
 import Cropper from 'cropperjs';
 import 'cropperjs/dist/cropper.css';
 
-if (Quill) {
-  try {
+try {
+  if (Quill && typeof Quill.register === 'function') {
     Quill.register({
       'modules/better-table': QuillBetterTable
     }, true);
-  } catch (e) {}
-}
+
+    const Inline = Quill.import('blots/inline');
+    if (Inline) {
+      class CustomTableBtnFormat extends Inline {
+        static blotName = 'customTableBtn';
+        static tagName = 'span';
+      }
+      class CustomChartBtnFormat extends Inline {
+        static blotName = 'customChartBtn';
+        static tagName = 'span';
+      }
+      Quill.register(CustomTableBtnFormat, true);
+      Quill.register(CustomChartBtnFormat, true);
+    }
+  }
+} catch (e) {}
 import SeoFormAccordion from '@/Components/Admin/SeoFormAccordion.vue';
 
 const props = defineProps({
@@ -260,20 +275,27 @@ const triggerImageUpload = () => {
 const activeSelectedImage = ref(null);
 
 const handleEditorImageClick = (e) => {
-  if (!quillInstance.value || !quillInstance.value.root) return;
-  try {
-    let target = e.target;
-    if (target && target.tagName === 'IMG' && quillInstance.value.root.contains(target)) {
-      if (activeSelectedImage.value && activeSelectedImage.value !== target) {
+  if (!e || !e.target) return;
+
+  const imgTarget = e.target.tagName === 'IMG' ? e.target : e.target.closest('img');
+  
+  if (imgTarget) {
+    const qlEditor = imgTarget.closest('.ql-editor');
+    if (qlEditor) {
+      if (activeSelectedImage.value && activeSelectedImage.value !== imgTarget) {
         activeSelectedImage.value.classList.remove('ring-4', 'ring-emerald-500', 'rounded-lg');
       }
-      target.classList.add('ring-4', 'ring-emerald-500', 'rounded-lg');
-      activeSelectedImage.value = target;
+      imgTarget.classList.add('ring-4', 'ring-emerald-500', 'rounded-lg');
+      activeSelectedImage.value = imgTarget;
       return;
     }
-  } catch (err) {}
+  }
 
-  if (activeSelectedImage.value && (!e.target || !e.target.closest('.image-control-card'))) {
+  if (e.target.closest('.image-control-menu') || e.target.closest('.image-control-card')) {
+    return;
+  }
+
+  if (activeSelectedImage.value) {
     activeSelectedImage.value.classList.remove('ring-4', 'ring-emerald-500', 'rounded-lg');
     activeSelectedImage.value = null;
   }
@@ -469,6 +491,38 @@ const handleEditorInteraction = (e) => {
 const onEditorReady = (quill) => {
   quillInstance.value = quill;
 
+  const QuillClass = quill.constructor || Quill;
+  if (QuillClass && typeof QuillClass.import === 'function') {
+    try {
+      const BlockEmbed = QuillClass.import('blots/block/embed');
+      class CustomTableBlot extends BlockEmbed {
+        static blotName = 'customTable';
+        static tagName = 'div';
+        static className = 'custom-table-wrapper';
+
+        static create(value) {
+          const node = super.create();
+          if (typeof value === 'string') {
+            node.innerHTML = value;
+          } else if (value && value.html) {
+            node.innerHTML = value.html;
+          }
+          return node;
+        }
+
+        static value(node) {
+          return { html: node.innerHTML };
+        }
+      }
+
+      QuillClass.register('blots/customTable', CustomTableBlot, true);
+      QuillClass.register('formats/customTable', CustomTableBlot, true);
+      QuillClass.register(CustomTableBlot, true);
+    } catch (e) {
+      console.warn('CustomTableBlot registration warning:', e);
+    }
+  }
+
   // Track selection change so we remember exact cursor position before file picker opens!
   quill.on('selection-change', (range) => {
     if (range && typeof range.index === 'number') {
@@ -546,43 +600,29 @@ const onEditorReady = (quill) => {
       } catch (e) {}
     }
 
+    let tableClass = "w-full text-sm border-collapse border border-emerald-500/50 bg-[#0d110f] rounded-xl overflow-hidden shadow-2xl my-6";
+    let headerCellClass = "p-3 text-left font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-500/40";
+    let cellClass = "p-3 border border-emerald-500/30 text-slate-200 bg-[#090b0a]";
+
+    let htmlContent = `<table class="${tableClass}"><thead><tr class="header-row"><th class="${headerCellClass}" contenteditable="true">Header 1</th><th class="${headerCellClass}" contenteditable="true">Header 2</th><th class="${headerCellClass}" contenteditable="true">Header 3</th></tr></thead><tbody><tr><td class="${cellClass}" contenteditable="true"><br></td><td class="${cellClass}" contenteditable="true"><br></td><td class="${cellClass}" contenteditable="true"><br></td></tr><tr><td class="${cellClass}" contenteditable="true"><br></td><td class="${cellClass}" contenteditable="true"><br></td><td class="${cellClass}" contenteditable="true"><br></td></tr><tr><td class="${cellClass}" contenteditable="true"><br></td><td class="${cellClass}" contenteditable="true"><br></td><td class="${cellClass}" contenteditable="true"><br></td></tr></tbody></table>`.trim();
+
+    let inserted = false;
     try {
-      quill.setSelection(targetIdx, 0, 'user');
-    } catch (e) {}
-
-    const existingTablesCount = quill.root ? quill.root.querySelectorAll('table').length : 0;
-
-    const betterTable = quill.getModule('better-table');
-    if (betterTable && typeof betterTable.insertTable === 'function') {
-      const targetRange = { index: targetIdx, length: 0 };
-      const origGetSelection = quill.getSelection;
-      quill.getSelection = function() {
-        return targetRange;
-      };
-
+      quill.insertEmbed(targetIdx, 'customTable', { html: htmlContent }, 'user');
       try {
-        betterTable.insertTable(3, 3);
-      } catch (err) {
-        console.warn('betterTable.insertTable error, fallback to HTML snippet:', err);
-      } finally {
-        quill.getSelection = origGetSelection;
-      }
+        quill.setSelection(targetIdx + 1, 0, 'user');
+      } catch (e) {}
+      inserted = true;
+    } catch (err) {
+      console.warn('insertEmbed customTable error, trying fallback:', err);
+    }
+
+    if (!inserted) {
+      const fullWrapperHtml = `<p><br></p>\n<div class="custom-table-wrapper my-6 overflow-x-auto">\n${htmlContent}\n</div>\n<p><br></p>`;
+      insertHtmlSnippet(fullWrapperHtml);
     }
 
     setTimeout(() => {
-      const newTablesCount = quill.root ? quill.root.querySelectorAll('table').length : 0;
-      
-      // If betterTable did not insert a new <table> DOM element, force insert structured HTML table
-      if (newTablesCount <= existingTablesCount) {
-        let tableClass = "w-full text-sm border-collapse border border-emerald-500/50 bg-[#0d110f] rounded-xl overflow-hidden shadow-2xl my-6";
-        let headerCellClass = "p-3 text-left font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-500/40";
-        let cellClass = "p-3 border border-emerald-500/30 text-slate-200 bg-[#090b0a]";
-
-        let html = `<p><br></p>\n<div class="custom-table-wrapper my-6 overflow-x-auto">\n<table class="${tableClass}">\n<thead>\n<tr class="header-row">\n<th class="${headerCellClass}" contenteditable="true">Header 1</th>\n<th class="${headerCellClass}" contenteditable="true">Header 2</th>\n<th class="${headerCellClass}" contenteditable="true">Header 3</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td class="${cellClass}" contenteditable="true">Data 1.1</td>\n<td class="${cellClass}" contenteditable="true">Data 1.2</td>\n<td class="${cellClass}" contenteditable="true">Data 1.3</td>\n</tr>\n<tr>\n<td class="${cellClass}" contenteditable="true">Data 2.1</td>\n<td class="${cellClass}" contenteditable="true">Data 2.2</td>\n<td class="${cellClass}" contenteditable="true">Data 2.3</td>\n</tr>\n<tr>\n<td class="${cellClass}" contenteditable="true">Data 3.1</td>\n<td class="${cellClass}" contenteditable="true">Data 3.2</td>\n<td class="${cellClass}" contenteditable="true">Data 3.3</td>\n</tr>\n</tbody>\n</table>\n</div>\n<p><br></p>`;
-        
-        insertHtmlSnippet(html);
-      }
-
       if (quillInstance.value?.root) {
         form.content = quillInstance.value.root.innerHTML;
         const tables = quillInstance.value.root.querySelectorAll('table');
@@ -1908,7 +1948,7 @@ const insertManualChart = () => {
             <!-- FLOATING IMAGE MANIPULATION CARD -->
             <div 
               v-if="activeSelectedImage" 
-              class="image-control-menu fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[#121614]/95 backdrop-blur-xl border-2 border-emerald-500/80 rounded-2xl p-3 shadow-2xl flex items-center gap-3 text-slate-100 animate-fade-in"
+              class="image-control-menu fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] bg-[#121614]/95 backdrop-blur-xl border-2 border-emerald-500/80 rounded-2xl p-3 shadow-2xl flex items-center gap-3 text-slate-100 animate-fade-in"
             >
               <div class="flex items-center gap-1.5 border-r border-emerald-950/60 pr-3">
                 <ImageIcon class="w-4 h-4 text-emerald-400" />
@@ -2596,11 +2636,11 @@ const insertManualChart = () => {
 .quill-wrapper .ql-editor table {
   width: 100% !important;
   border-collapse: collapse !important;
-  margin: 1.5rem 0 !important;
+  margin: 0.5rem 0 !important;
   background-color: #090b0a !important;
-  border-radius: 0.75rem !important;
+  border-radius: 0.5rem !important;
   border: 1px solid rgba(16, 185, 129, 0.3) !important;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5) !important;
+  box-shadow: none !important;
   display: table !important;
 }
 
@@ -2612,7 +2652,7 @@ const insertManualChart = () => {
 .quill-wrapper .ql-editor .custom-table-wrapper td,
 .quill-wrapper .ql-editor table td {
   display: table-cell !important;
-  padding: 12px 16px !important;
+  padding: 10px 14px !important;
   border: 1px solid rgba(16, 185, 129, 0.2) !important;
   color: #e2e8f0 !important;
   background-color: #0d110f !important;
@@ -2643,11 +2683,11 @@ const insertManualChart = () => {
 .ql-editor table.quill-better-table {
   width: 100% !important;
   border-collapse: collapse !important;
-  margin: 1.5rem 0 !important;
+  margin: 0.5rem 0 !important;
   background-color: #0d110f !important;
-  border: 2px solid rgba(16, 185, 129, 0.5) !important;
-  border-radius: 0.75rem !important;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.6) !important;
+  border: 1.5px solid rgba(16, 185, 129, 0.4) !important;
+  border-radius: 0.5rem !important;
+  box-shadow: none !important;
 }
 
 .ql-editor table.quill-better-table td,
