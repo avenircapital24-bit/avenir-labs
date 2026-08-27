@@ -1485,6 +1485,205 @@ const insertManualChart = () => {
         </div>
       </div>
     </div>
+
+    <!-- MODAL GENERATOR GRAFIK RISET MANUAL & EXCEL/CSV MULTI-SERIES -->
+    <div v-if="showChartModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+      <div class="bg-[#121614] border border-emerald-500/30 rounded-2xl p-6 max-w-2xl w-full shadow-2xl space-y-5 my-8">
+        <div class="flex items-center justify-between border-b border-emerald-950/50 pb-3">
+          <div class="flex items-center gap-2">
+            <BarChart3 class="w-5 h-5 text-emerald-400" />
+            <h3 class="text-lg font-bold text-white">Buat Grafik Riset Saham</h3>
+          </div>
+          <button @click="showChartModal = false" class="text-slate-400 hover:text-white p-1 cursor-pointer">
+            <X class="w-5 h-5" />
+          </button>
+        </div>
+
+        <div class="space-y-4">
+          <!-- Input Mode Tab Switcher -->
+          <div class="flex bg-[#090b0a] p-1 rounded-xl border border-emerald-950/40">
+            <button 
+              type="button" 
+              @click="chartInputMode = 'excel'" 
+              class="flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer"
+              :class="chartInputMode === 'excel' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 hover:text-white'"
+            >
+              📊 Copas Excel / CSV (Multi-Kolom Pilihan)
+            </button>
+            <button 
+              type="button" 
+              @click="chartInputMode = 'manual'" 
+              class="flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer"
+              :class="chartInputMode === 'manual' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 hover:text-white'"
+            >
+              ✍️ Input Manual (1 Seri)
+            </button>
+          </div>
+
+          <div>
+            <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Judul Grafik</label>
+            <input type="text" v-model="chartTitle" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" placeholder="Contoh: Pergerakan Harga Histori Composite / BBRI" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Tipe Grafik</label>
+              <select v-model="chartType" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                <option value="line">Grafik Garis (Line Chart - Rekomendasi Histori Saham)</option>
+                <option value="bar">Diagram Batang (Bar Chart)</option>
+                <option value="pie">Diagram Lingkaran (Pie Chart)</option>
+                <option value="doughnut">Diagram Donut (Doughnut Chart)</option>
+              </select>
+            </div>
+            <div v-if="chartInputMode === 'manual'">
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Warna Tema Grafik</label>
+              <select v-model="chartThemeColor" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                <option value="#10b981">Emerald Green</option>
+                <option value="#3b82f6">Cyan Blue</option>
+                <option value="#f59e0b">Amber Gold</option>
+                <option value="#f43f5e">Rose Red</option>
+              </select>
+            </div>
+            <div v-else class="flex flex-col justify-end">
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Upload File CSV (Opsional)</label>
+              <input type="file" accept=".csv,.txt" @change="handleCsvFileUpload" class="text-xs text-slate-400 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-950/80 file:text-emerald-300 hover:file:bg-emerald-900 cursor-pointer" />
+            </div>
+          </div>
+
+          <!-- Mode Excel / CSV Input Area -->
+          <div v-if="chartInputMode === 'excel'" class="space-y-3">
+            <div>
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Copas Data Dari Excel / CSV</label>
+              <textarea 
+                v-model="rawExcelCsvText" 
+                rows="5" 
+                class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-emerald-500 leading-relaxed" 
+                placeholder="Tanggal, Harga, Pembukaan, Tinggi, Rendah, Vol., Prb.%"
+              ></textarea>
+              <p class="text-[11px] text-slate-400 italic mt-1">💡 Anda dapat meng-copas data tabel Excel/Google Sheets atau mengunggah file CSV dari pihak ketiga (Investing, Yahoo Finance, IDX).</p>
+            </div>
+
+            <!-- Interactive Column Selector Controls -->
+            <div v-if="detectedCsvColumns.length > 0" class="p-3.5 bg-[#090b0a] border border-emerald-950/50 rounded-xl space-y-3">
+              <div class="flex items-center justify-between border-b border-emerald-950/40 pb-2">
+                <span class="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                  <Info class="w-4 h-4 text-emerald-400" /> Filter Kolom Data Grafik
+                </span>
+                <span class="text-[11px] text-slate-400">Terdeteksi {{ detectedCsvColumns.length }} Kolom ({{ parsedCsvRawStructure.rows.length }} Baris)</span>
+              </div>
+
+              <!-- Pick X Axis Column & Sampling -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="text-[11px] font-bold text-slate-300 uppercase tracking-wider block mb-1">Sumbu X (Label Waktu/Tanggal)</label>
+                  <select v-model="selectedXColumnIndex" class="w-full bg-[#121614] border border-emerald-900/40 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
+                    <option v-for="col in detectedCsvColumns" :key="col.index" :value="col.index">
+                      {{ col.label }} (Kolom {{ col.index + 1 }})
+                    </option>
+                  </select>
+                </div>
+
+                <div>
+                  <label class="text-[11px] font-bold text-slate-300 uppercase tracking-wider block mb-1">Jumlah Baris Data Tampil</label>
+                  <select v-model="maxDataLimit" class="w-full bg-[#121614] border border-emerald-900/40 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
+                    <option value="30">30 Data Terakhir</option>
+                    <option value="50">50 Data Terakhir (Rekomendasi)</option>
+                    <option value="100">100 Data Terakhir</option>
+                    <option value="all">Tampilkan Semua Baris Data</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Select Data Series Columns (Pills / Checkboxes) -->
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label class="text-[11px] font-bold text-slate-300 uppercase tracking-wider">Pilih Kolom Seri yang Ditampilkan</label>
+                  <div class="flex gap-2">
+                    <button type="button" @click="resetToFirstSeriesColumn" class="text-[10px] text-emerald-400 hover:underline font-semibold cursor-pointer">🎯 Hanya Harga Close</button>
+                    <span class="text-slate-600">|</span>
+                    <button type="button" @click="selectAllSeriesColumns" class="text-[10px] text-slate-400 hover:underline font-semibold cursor-pointer">Pilih Semua Kolom</button>
+                  </div>
+                </div>
+
+                <div class="text-[11px] text-emerald-400/90 bg-emerald-950/40 p-2 rounded-lg border border-emerald-900/40 italic flex items-center gap-1.5 mb-2">
+                  <span>💡</span> Kolom Open, High, Low, & Vol dieliminasi secara otomatis agar grafik tetap bersih.
+                </div>
+                
+                <div class="flex flex-wrap gap-2 pt-1">
+                  <template v-for="col in detectedCsvColumns" :key="col.index">
+                    <button 
+                      v-if="col.index !== selectedXColumnIndex"
+                      type="button" 
+                      @click="toggleSeriesColumn(col.index)"
+                      :class="[
+                        'px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all border cursor-pointer',
+                        selectedSeriesIndices.includes(col.index) 
+                          ? 'bg-emerald-950 border-emerald-500 text-emerald-300 shadow-sm' 
+                          : 'bg-[#121614] border-slate-800 text-slate-400 hover:text-slate-200'
+                      ]"
+                    >
+                      <Check v-if="selectedSeriesIndices.includes(col.index)" class="w-3.5 h-3.5 text-emerald-400" />
+                      <span>{{ col.label }}</span>
+                    </button>
+                  </template>
+                </div>
+              </div>
+
+              <!-- Data Order Reverse Toggle -->
+              <div class="flex items-center gap-2 pt-1 border-t border-emerald-950/30">
+                <input type="checkbox" id="reverseOrderMitra" v-model="reverseDataOrder" class="rounded border-emerald-900 bg-[#121614] text-emerald-600 focus:ring-emerald-500 cursor-pointer" />
+                <label for="reverseOrderMitra" class="text-xs text-slate-300 cursor-pointer">
+                  Balik Urutan Data (Lama ➔ Baru). <span class="text-slate-500 italic">(Aktifkan untuk file histori saham yang urutannya terbaru di paling atas)</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mode Input Manual -->
+          <div v-else class="space-y-3">
+            <div>
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Label Sumbu X (Pisahkan dengan koma)</label>
+              <input type="text" v-model="chartLabels" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" placeholder="2021, 2022, 2023, 2024, 2025F" />
+            </div>
+
+            <div>
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Nilai Data (Pisahkan dengan koma)</label>
+              <input type="text" v-model="chartValues" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" placeholder="32.2, 51.4, 60.4, 63.5, 71.0" />
+            </div>
+          </div>
+
+          <!-- Live Preview Chart Box -->
+          <div class="space-y-1">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Pratinjau Hasil Grafik:</label>
+              <span class="text-[11px] text-slate-400" v-if="parsedChartData.datasets.length > 0">
+                {{ parsedChartData.labels.length }} Titik Data | {{ parsedChartData.datasets.length }} Seri Output
+              </span>
+            </div>
+            <div class="bg-[#090b0a] border border-emerald-950/40 rounded-xl p-3 flex justify-center items-center min-h-[180px]">
+              <img :src="previewChartUrl" alt="Chart Preview" class="max-h-[220px] object-contain rounded" />
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-2 border-t border-emerald-950/40">
+          <button 
+            type="button" 
+            @click="clearChartModalData" 
+            class="px-3 py-2 bg-rose-950/60 hover:bg-rose-900 border border-rose-500/30 text-rose-300 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+            title="Bersihkan / Reset Isi Data Grafik"
+          >
+            <Trash2 class="w-3.5 h-3.5 text-rose-400" />
+            <span>Hapus / Reset Data</span>
+          </button>
+
+          <div class="flex items-center gap-3">
+            <button type="button" @click="showChartModal = false" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl cursor-pointer">Batal</button>
+            <button type="button" @click="insertManualChart" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-lg shadow-emerald-600/20 cursor-pointer">Sisipkan Grafik ke Artikel</button>
+          </div>
+        </div>
+      </div>
+    </div>
   </MitraLayout>
 </template>
 
