@@ -43,7 +43,11 @@ const form = useForm({
 const initialContent = ref(props.article?.content || '');
 
 const onEditorContentUpdate = (newHtml) => {
-  form.content = newHtml;
+  if (quillInstance.value && quillInstance.value.root) {
+    form.content = quillInstance.value.root.innerHTML;
+  } else {
+    form.content = newHtml;
+  }
 };
 
 const imagePreview = ref(props.article?.cover_image || null);

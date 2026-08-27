@@ -64,7 +64,11 @@ const initialContent = ref(props.article?.content || '');
 const fileInputRef = ref(null);
 
 const onEditorContentUpdate = (newHtml) => {
-  form.content = newHtml;
+  if (quillInstance.value && quillInstance.value.root) {
+    form.content = quillInstance.value.root.innerHTML;
+  } else {
+    form.content = newHtml;
+  }
 };
 
 const handleHtmlFileUpload = (e) => {
