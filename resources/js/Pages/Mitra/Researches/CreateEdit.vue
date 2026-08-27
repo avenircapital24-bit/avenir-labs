@@ -4,7 +4,7 @@ import { Head, useForm, Link } from '@inertiajs/vue3';
 import MitraLayout from '@/Layouts/MitraLayout.vue';
 import { 
   Save, ChevronLeft, Image as ImageIcon, Table as TableIcon, BarChart3, 
-  Maximize2, Minimize2, Trash2, X, Eye, HelpCircle, FileText 
+  Maximize2, Minimize2, Trash2, X, Eye, HelpCircle, FileText, Info, AlertTriangle 
 } from 'lucide-vue-next';
 import { QuillEditor } from '@vueup/vue-quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
@@ -33,6 +33,7 @@ const form = useForm({
   target_price: props.research?.target_price || '',
   upside: props.research?.upside || '',
   report_type: props.research?.report_type || 'Equity Research',
+  status: props.research?.status || 'pending_approval',
   is_premium: true, // Mitra research catalog is automatically premium upon approval
   pdf_path: props.research?.pdf_path || '',
   image: props.research?.image || '',
@@ -907,7 +908,26 @@ const insertManualChart = () => {
         </button>
       </div>
 
-      <form @submit.prevent="submit" class="bg-[#121614] border border-emerald-950/30 rounded-2xl overflow-hidden shadow-xl shadow-slate-950/20">
+      <!-- Alert Catatan Revisi dari Tim Internal -->
+      <div v-if="props.research?.rejection_reason" class="p-5 bg-rose-500/10 border-2 border-rose-500/40 rounded-xl flex items-start gap-4 text-rose-200 text-xs leading-relaxed shadow-lg">
+        <AlertTriangle class="w-6 h-6 shrink-0 text-rose-400 mt-0.5" />
+        <div class="space-y-1">
+          <strong class="font-bold text-rose-300 text-sm block">⚠️ Catatan Revisi dari Tim Internal:</strong>
+          <p class="text-xs text-rose-100 whitespace-pre-wrap font-medium leading-relaxed">{{ props.research.rejection_reason }}</p>
+          <p class="text-[11px] text-rose-400/80 mt-1">Silakan perbaiki poin-poin di atas lalu simpan katalog dengan status <strong>"Kirim & Ajukan Approval"</strong> di bawah.</p>
+        </div>
+      </div>
+
+      <!-- Info Banner Approval -->
+      <div class="p-4 bg-amber-500/10 border border-amber-500/30 rounded-xl flex items-start gap-3 text-amber-300 text-xs leading-relaxed">
+        <Info class="w-5 h-5 shrink-0 text-amber-400 mt-0.5" />
+        <div>
+          <strong class="font-bold text-amber-200 block mb-0.5">Alur Approval Katalog Riset Mitra:</strong>
+          Katalog riset yang Anda buat tidak langsung terpublikasi secara otomatis ke publik. Setiap katalog riset wajib diajukan dengan status <strong>Menunggu Approval</strong> agar dapat direview, disetujui, dan dipublikasikan sebagai Katalog Premium oleh Tim Internal Avenir.
+        </div>
+      </div>
+
+      <form @submit.prevent="form.status = 'pending_approval'; submit()" class="bg-[#121614] border border-emerald-950/30 rounded-2xl overflow-hidden shadow-xl shadow-slate-950/20">
         <div class="p-6 md:p-8 space-y-6">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <!-- Title -->
@@ -1246,14 +1266,26 @@ const insertManualChart = () => {
             <span>👁️ Pratinjau Live</span>
           </button>
 
-          <button 
-            type="submit" 
-            :disabled="form.processing"
-            class="inline-flex items-center px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-sm font-semibold text-white rounded-xl shadow-lg shadow-emerald-600/20 transition-all duration-200 cursor-pointer"
-          >
-            <Save class="w-4 h-4 mr-2" />
-            {{ isEdit ? 'Perbarui Katalog' : 'Simpan Katalog' }}
-          </button>
+          <div class="flex items-center gap-3">
+            <button 
+              type="button"
+              @click="form.status = 'draft'; submit()"
+              :disabled="form.processing"
+              class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-xs font-bold text-slate-300 rounded-xl transition-all cursor-pointer"
+            >
+              Simpan Draft
+            </button>
+
+            <button 
+              type="button" 
+              @click="form.status = 'pending_approval'; submit()"
+              :disabled="form.processing"
+              class="inline-flex items-center px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-sm font-semibold text-white rounded-xl shadow-lg shadow-emerald-600/20 transition-all duration-200 cursor-pointer"
+            >
+              <Save class="w-4 h-4 mr-2" />
+              {{ isEdit ? 'Perbarui & Ajukan Approval' : 'Kirim & Ajukan Approval' }}
+            </button>
+          </div>
         </div>
       </form>
     </div>
