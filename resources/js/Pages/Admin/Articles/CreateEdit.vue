@@ -640,8 +640,13 @@ const onEditorReady = (quill) => {
     setTimeout(() => {
       if (quillInstance.value?.root) {
         form.content = quillInstance.value.root.innerHTML;
+        const tables = quillInstance.value.root.querySelectorAll('table');
+        if (tables.length > 0) {
+          const lastTable = tables[tables.length - 1];
+          lastTable.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
       }
-    }, 50);
+    }, 80);
   };
 
   if (toolbar) {
@@ -2843,5 +2848,38 @@ const insertDivider = () => {
   outline: 2px solid #10b981 !important;
   outline-offset: -1px !important;
   background-color: rgba(16, 185, 129, 0.2) !important;
+}
+
+/* Explicit Quill Better Table Dark Theme Styling */
+.ql-editor table.quill-better-table {
+  width: 100% !important;
+  border-collapse: collapse !important;
+  margin: 1.5rem 0 !important;
+  background-color: #0d110f !important;
+  border: 2px solid rgba(16, 185, 129, 0.5) !important;
+  border-radius: 0.75rem !important;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.6) !important;
+}
+
+.ql-editor table.quill-better-table td,
+.ql-editor table.quill-better-table th {
+  padding: 12px 16px !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+  color: #e2e8f0 !important;
+  background-color: #090b0a !important;
+  min-width: 90px !important;
+  vertical-align: top !important;
+}
+
+.ql-editor table.quill-better-table tr:first-child td,
+.ql-editor table.quill-better-table tr:first-child th {
+  background-color: rgba(6, 78, 59, 0.95) !important;
+  color: #6ee7b7 !important;
+  font-weight: 700 !important;
+  border-bottom: 2px solid rgba(16, 185, 129, 0.5) !important;
+}
+
+.ql-editor table.quill-better-table tr:nth-child(even):not(:first-child) td {
+  background-color: #121614 !important;
 }
 </style>
