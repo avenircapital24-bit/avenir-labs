@@ -4,7 +4,7 @@ import { Head, useForm, Link, usePage } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { 
   Save, ChevronLeft, Image as ImageIcon, Eye, FileCode, CheckCircle, Info,
-  Table, Target, AlertTriangle, Code, Minus, Maximize2, Minimize2, BarChart3, X, Check
+  Table, Target, AlertTriangle, Code, Minus, Maximize2, Minimize2, BarChart3, X, Check, Trash2
 } from '@lucide/vue';
 import { QuillEditor } from '@vueup/vue-quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
@@ -762,15 +762,42 @@ const deleteEntireTable = () => {
   }
 };
 
+// ----------------------------------------------------
+// MANUAL & EXCEL CONVERTER TABLE GENERATOR MODAL LOGIC
+// ----------------------------------------------------
 const showTableModal = ref(false);
+const tableInputMode = ref('excel'); // 'excel' or 'manual'
 const tableRows = ref(4);
 const tableCols = ref(4);
 const tableTheme = ref('emerald'); // emerald, slate, transparent
+const rawTableExcelText = ref('');
+
+const clearTableModalData = () => {
+  rawTableExcelText.value = '';
+};
+
+const parsedTableFromExcel = computed(() => {
+  const raw = (rawTableExcelText.value || '').trim();
+  if (!raw) return null;
+
+  const lines = raw.split(/\r?\n/).filter(l => l.trim().length > 0);
+  if (lines.length === 0) return null;
+
+  const firstLine = lines[0];
+  let delimiter = '\t';
+  if (firstLine.includes('\t')) delimiter = '\t';
+  else if (firstLine.includes(';')) delimiter = ';';
+  else if (firstLine.includes(',')) delimiter = ',';
+
+  const headers = parseCsvRow(firstLine, delimiter);
+  const rows = [];
+  for (let i = 1; i < lines.length; i++) {
+    rows.push(parseCsvRow(lines[i], delimiter));
+  }
+  return { headers, rows };
+});
 
 const insertManualTable = () => {
-  const rows = Math.max(1, Math.min(20, parseInt(tableRows.value) || 4));
-  const cols = Math.max(1, Math.min(10, parseInt(tableCols.value) || 4));
-
   let tableClass = "w-full text-sm border-collapse my-6 border border-emerald-950/40 bg-[#090b0a] rounded-xl overflow-hidden shadow-xl";
   let headerClass = "bg-emerald-950/70 text-emerald-300 font-bold border-b border-emerald-900/50";
   let cellClass = "p-3 border border-emerald-950/30 text-slate-200";
@@ -786,18 +813,38 @@ const insertManualTable = () => {
   }
 
   let html = `<table class="${tableClass}">\n<thead>\n<tr class="${headerClass}">\n`;
-  for (let c = 1; c <= cols; c++) {
-    html += `<th class="p-3 text-left"><p>Header ${c}</p></th>\n`;
-  }
-  html += `</tr>\n</thead>\n<tbody class="divide-y divide-emerald-950/30">\n`;
 
-  for (let r = 1; r <= rows; r++) {
-    html += `<tr>\n`;
+  if (tableInputMode.value === 'excel' && parsedTableFromExcel.value) {
+    const { headers, rows } = parsedTableFromExcel.value;
+    headers.forEach(h => {
+      html += `<th class="p-3 text-left"><p>${h || '-'}</p></th>\n`;
+    });
+    html += `</tr>\n</thead>\n<tbody class="divide-y divide-emerald-950/30">\n`;
+    rows.forEach(r => {
+      html += `<tr>\n`;
+      headers.forEach((_, colIdx) => {
+        html += `<td class="${cellClass}"><p>${r[colIdx] !== undefined ? r[colIdx] : ''}</p></td>\n`;
+      });
+      html += `</tr>\n`;
+    });
+  } else {
+    const rows = Math.max(1, Math.min(20, parseInt(tableRows.value) || 4));
+    const cols = Math.max(1, Math.min(10, parseInt(tableCols.value) || 4));
+
     for (let c = 1; c <= cols; c++) {
-      html += `<td class="${cellClass}"><p>Data ${r}-${c}</p></td>\n`;
+      html += `<th class="p-3 text-left"><p>Header ${c}</p></th>\n`;
     }
-    html += `</tr>\n`;
+    html += `</tr>\n</thead>\n<tbody class="divide-y divide-emerald-950/30">\n`;
+
+    for (let r = 1; r <= rows; r++) {
+      html += `<tr>\n`;
+      for (let c = 1; c <= cols; c++) {
+        html += `<td class="${cellClass}"><p>Data ${r}-${c}</p></td>\n`;
+      }
+      html += `</tr>\n`;
+    }
   }
+
   html += `</tbody>\n</table>\n<p></p>`;
 
   insertHtmlSnippet(html);
@@ -809,24 +856,12 @@ const insertManualTable = () => {
 // ----------------------------------------------------
 const showChartModal = ref(false);
 const chartInputMode = ref('excel'); // 'excel' or 'manual'
-const chartTitle = ref('Proyeksi Finansial & Laba Bersih BBRI (Rp Triliun)');
+const chartTitle = ref('');
 const chartType = ref('line'); // line (default for stock historical), bar, pie, doughnut
 const chartLabels = ref('2021, 2022, 2023, 2024, 2025F');
 const chartValues = ref('32.2, 51.4, 60.4, 63.5, 71.0');
 const chartThemeColor = ref('#10b981'); // Emerald
 
-const rawExcelCsvText = ref(`Tahun, Pendapatan, Laba Bersih
-2020, 100.2, 25.1
-2021, 115.8, 32.2
-2022, 124.2, 51.4
-2023, 138.5, 60.4
-2024, 150.2, 63.5
-2025F, 168.0, 71.0`);
-
-// Interactive Column Selection & Filtering State
-const selectedXColumnIndex = ref(0);
-const selectedSeriesIndices = ref([1]);
-const reverseDataOrder = ref(true); // default true for historical stock CSVs (newest first -> reverse to oldest first)
 const maxDataLimit = ref('50'); // '30', '50', '100', 'all'
 
 const handleCsvFileUpload = (e) => {
@@ -1557,44 +1592,132 @@ const insertDivider = () => {
       </form>
     </div>
 
-    <!-- MODAL GENERATOR TABEL MANUAL -->
-    <div v-if="showTableModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div class="bg-[#121614] border border-emerald-500/30 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-5">
+    <!-- MODAL GENERATOR & CONVERTER TABEL EXCEL/CSV MANUAL -->
+    <div v-if="showTableModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+      <div class="bg-[#121614] border border-emerald-500/30 rounded-2xl p-6 max-w-3xl w-full shadow-2xl space-y-5 my-8">
         <div class="flex items-center justify-between border-b border-emerald-950/50 pb-3">
           <div class="flex items-center gap-2">
             <TableIcon class="w-5 h-5 text-emerald-400" />
-            <h3 class="text-lg font-bold text-white">Buat Tabel Manual</h3>
+            <h3 class="text-lg font-bold text-white">Buat & Sisipkan Tabel Riset</h3>
           </div>
-          <button @click="showTableModal = false" class="text-slate-400 hover:text-white p-1">
+          <button @click="showTableModal = false" class="text-slate-400 hover:text-white p-1 cursor-pointer">
             <X class="w-5 h-5" />
           </button>
         </div>
 
         <div class="space-y-4">
-          <div class="grid grid-cols-2 gap-4">
+          <!-- Input Mode Switcher -->
+          <div class="flex bg-[#090b0a] p-1 rounded-xl border border-emerald-950/40">
+            <button 
+              type="button" 
+              @click="tableInputMode = 'excel'" 
+              class="flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer"
+              :class="tableInputMode === 'excel' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 hover:text-white'"
+            >
+              📊 Copas Excel / CSV ke Tabel (Cara Tercepat)
+            </button>
+            <button 
+              type="button" 
+              @click="tableInputMode = 'manual'" 
+              class="flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer"
+              :class="tableInputMode === 'manual' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 hover:text-white'"
+            >
+              ✍️ Builder Tabel Manual
+            </button>
+          </div>
+
+          <!-- Mode Copas Excel / CSV -->
+          <div v-if="tableInputMode === 'excel'" class="space-y-3">
             <div>
-              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Jumlah Baris (Row)</label>
-              <input type="number" min="1" max="20" v-model="tableRows" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" />
-            </div>
-            <div>
-              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Jumlah Kolom (Col)</label>
-              <input type="number" min="1" max="10" v-model="tableCols" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" />
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Copas Tabel Dari Excel / Google Sheets</label>
+              <textarea 
+                v-model="rawTableExcelText" 
+                rows="6" 
+                class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-emerald-500 leading-relaxed" 
+                placeholder="Salin/Copy tabel dari Microsoft Excel atau Google Sheets lalu Paste (Ctrl+V) di sini..."
+              ></textarea>
+              <p class="text-[11px] text-slate-400 italic mt-1">💡 Cukup blok sel tabel di Excel ➔ tekan Ctrl+C ➔ Paste (Ctrl+V) di sini. Tabel HTML otomatis terbentuk rapi.</p>
             </div>
           </div>
 
+          <!-- Mode Manual Builder -->
+          <div v-else class="space-y-4">
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Jumlah Baris (Row)</label>
+                <input type="number" min="1" max="20" v-model="tableRows" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Jumlah Kolom (Col)</label>
+                <input type="number" min="1" max="10" v-model="tableCols" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Selection Tema Tabel -->
           <div>
-            <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Tema / Style Tabel</label>
+            <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Tema / Style Visual Tabel</label>
             <select v-model="tableTheme" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
-              <option value="emerald">Tabel Valuasi Ekuitas (Emerald Dark)</option>
-              <option value="slate">Tabel Standar (Slate Dark)</option>
-              <option value="transparent">Tabel Minimalis (Transparan)</option>
+              <option value="emerald">Tabel Riset Ekuitas (Emerald Dark Header)</option>
+              <option value="slate">Tabel Standar (Slate Dark Header)</option>
+              <option value="transparent">Tabel Minimalis Transparan</option>
             </select>
+          </div>
+
+          <!-- Pratinjau Live Hasil Tabel -->
+          <div class="space-y-1">
+            <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Pratinjau Hasil Tabel:</label>
+            <div class="bg-[#090b0a] border border-emerald-950/40 rounded-xl p-4 max-h-[260px] overflow-auto">
+              <table v-if="tableInputMode === 'excel' && parsedTableFromExcel" class="w-full text-xs border-collapse border border-emerald-950/40 bg-[#0d110f] rounded-lg overflow-hidden">
+                <thead>
+                  <tr class="bg-emerald-950/80 text-emerald-300 font-bold border-b border-emerald-900/50">
+                    <th v-for="(h, idx) in parsedTableFromExcel.headers" :key="idx" class="p-2.5 text-left border border-emerald-900/40">{{ h || `Header ${idx+1}` }}</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-emerald-950/40 text-slate-200">
+                  <tr v-for="(row, rIdx) in parsedTableFromExcel.rows" :key="rIdx" class="hover:bg-emerald-950/20">
+                    <td v-for="(_, cIdx) in parsedTableFromExcel.headers" :key="cIdx" class="p-2.5 border border-emerald-950/30">
+                      {{ row[cIdx] !== undefined ? row[cIdx] : '' }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div v-else-if="tableInputMode === 'excel'" class="text-center py-6 text-xs text-slate-500">
+                Belum ada data tabel yang di-copas. Silakan paste tabel dari Excel ke dalam textarea di atas.
+              </div>
+
+              <table v-else class="w-full text-xs border-collapse border border-emerald-950/40 bg-[#0d110f] rounded-lg overflow-hidden">
+                <thead>
+                  <tr class="bg-emerald-950/80 text-emerald-300 font-bold border-b border-emerald-900/50">
+                    <th v-for="c in Math.min(10, Math.max(1, parseInt(tableCols) || 4))" :key="c" class="p-2.5 text-left border border-emerald-900/40">Header {{ c }}</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-emerald-950/40 text-slate-200">
+                  <tr v-for="r in Math.min(20, Math.max(1, parseInt(tableRows) || 4))" :key="r" class="hover:bg-emerald-950/20">
+                    <td v-for="c in Math.min(10, Math.max(1, parseInt(tableCols) || 4))" :key="c" class="p-2.5 border border-emerald-950/30">Data {{ r }}-{{ c }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
 
-        <div class="flex justify-end gap-3 pt-2">
-          <button type="button" @click="showTableModal = false" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl">Batal</button>
-          <button type="button" @click="insertManualTable" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-lg shadow-emerald-600/20">Sisipkan Tabel</button>
+        <div class="flex items-center justify-between pt-2 border-t border-emerald-950/40">
+          <button 
+            type="button" 
+            @click="clearTableModalData" 
+            class="px-3 py-2 bg-rose-950/60 hover:bg-rose-900 border border-rose-500/30 text-rose-300 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+            title="Bersihkan Isi Data Tabel"
+          >
+            <Trash2 class="w-3.5 h-3.5 text-rose-400" />
+            <span>Hapus / Clear Data</span>
+          </button>
+
+          <div class="flex items-center gap-3">
+            <button type="button" @click="showTableModal = false" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl cursor-pointer">Batal</button>
+            <button type="button" @click="insertManualTable" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-lg shadow-emerald-600/20 cursor-pointer">Sisipkan Tabel ke Artikel</button>
+          </div>
         </div>
       </div>
     </div>
@@ -1779,9 +1902,21 @@ const insertDivider = () => {
           </div>
         </div>
 
-        <div class="flex justify-end gap-3 pt-2">
-          <button type="button" @click="showChartModal = false" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl cursor-pointer">Batal</button>
-          <button type="button" @click="insertManualChart" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-lg shadow-emerald-600/20 cursor-pointer">Sisipkan Grafik ke Artikel</button>
+        <div class="flex items-center justify-between pt-2 border-t border-emerald-950/40">
+          <button 
+            type="button" 
+            @click="clearChartModalData" 
+            class="px-3 py-2 bg-rose-950/60 hover:bg-rose-900 border border-rose-500/30 text-rose-300 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+            title="Bersihkan / Reset Isi Data Grafik"
+          >
+            <Trash2 class="w-3.5 h-3.5 text-rose-400" />
+            <span>Hapus / Reset Data</span>
+          </button>
+
+          <div class="flex items-center gap-3">
+            <button type="button" @click="showChartModal = false" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl cursor-pointer">Batal</button>
+            <button type="button" @click="insertManualChart" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-lg shadow-emerald-600/20 cursor-pointer">Sisipkan Grafik ke Artikel</button>
+          </div>
         </div>
       </div>
     </div>
