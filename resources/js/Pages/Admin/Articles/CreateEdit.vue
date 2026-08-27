@@ -319,9 +319,90 @@ const triggerImageUpload = () => {
     const tempInput = document.createElement('input');
     tempInput.type = 'file';
     tempInput.accept = 'image/*';
-    tempInput.onchange = (e) => handleEditorImageChange(e);
     tempInput.click();
   }
+};
+
+const activeSelectedImage = ref(null);
+
+const handleEditorImageClick = (e) => {
+  if (!quillInstance.value || !quillInstance.value.root) return;
+  try {
+    let target = e.target;
+    if (target && target.tagName === 'IMG' && quillInstance.value.root.contains(target)) {
+      if (activeSelectedImage.value && activeSelectedImage.value !== target) {
+        activeSelectedImage.value.classList.remove('ring-4', 'ring-emerald-500', 'rounded-lg');
+      }
+      target.classList.add('ring-4', 'ring-emerald-500', 'rounded-lg');
+      activeSelectedImage.value = target;
+      return;
+    }
+  } catch (err) {}
+
+  if (activeSelectedImage.value && (!e.target || !e.target.closest('.image-control-card'))) {
+    activeSelectedImage.value.classList.remove('ring-4', 'ring-emerald-500', 'rounded-lg');
+    activeSelectedImage.value = null;
+  }
+};
+
+const resizeSelectedImage = (sizePercent) => {
+  if (!activeSelectedImage.value) return;
+  activeSelectedImage.value.style.width = sizePercent + '%';
+  activeSelectedImage.value.style.height = 'auto';
+  if (quillInstance.value?.root) {
+    form.content = quillInstance.value.root.innerHTML;
+  }
+};
+
+const alignSelectedImage = (align) => {
+  if (!activeSelectedImage.value) return;
+  const parentP = activeSelectedImage.value.closest('p') || activeSelectedImage.value.parentElement;
+  if (parentP) {
+    if (align === 'left') {
+      parentP.style.textAlign = 'left';
+    } else if (align === 'center') {
+      parentP.style.textAlign = 'center';
+    } else if (align === 'right') {
+      parentP.style.textAlign = 'right';
+    }
+  }
+  if (quillInstance.value?.root) {
+    form.content = quillInstance.value.root.innerHTML;
+  }
+};
+
+const deleteSelectedImage = () => {
+  if (!activeSelectedImage.value) return;
+  const parentP = activeSelectedImage.value.closest('p');
+  activeSelectedImage.value.remove();
+  if (parentP && parentP.children.length === 0 && !parentP.textContent.trim()) {
+    parentP.remove();
+  }
+  activeSelectedImage.value = null;
+  if (quillInstance.value?.root) {
+    form.content = quillInstance.value.root.innerHTML;
+  }
+};
+
+const rotateImageDirectly = () => {
+  if (!activeSelectedImage.value) return;
+  const img = activeSelectedImage.value;
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  const imageObj = new Image();
+  imageObj.crossOrigin = 'anonymous';
+  imageObj.onload = () => {
+    canvas.width = imageObj.height || 400;
+    canvas.height = imageObj.width || 400;
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate((90 * Math.PI) / 180);
+    ctx.drawImage(imageObj, -imageObj.width / 2, -imageObj.height / 2);
+    img.src = canvas.toDataURL('image/png');
+    if (quillInstance.value?.root) {
+      form.content = quillInstance.value.root.innerHTML;
+    }
+  };
+  imageObj.src = img.src;
 };
 
 const lastClickedParagraphNode = ref(null);
@@ -605,103 +686,7 @@ const openPreviewModal = () => {
   showPreviewModal.value = true;
 };
 
-const activeSelectedImage = ref(null);
 
-const resizeSelectedImage = (widthPercent) => {
-  if (!activeSelectedImage.value) return;
-  activeSelectedImage.value.style.width = widthPercent;
-  activeSelectedImage.value.style.height = 'auto';
-  activeSelectedImage.value.style.maxWidth = '100%';
-  if (quillInstance.value?.root) {
-    form.content = quillInstance.value.root.innerHTML;
-  }
-};
-
-const alignSelectedImage = (align) => {
-  if (!activeSelectedImage.value) return;
-  const img = activeSelectedImage.value;
-  const parent = img.parentElement;
-  if (parent && parent.tagName === 'P') {
-    if (align === 'center') {
-      parent.style.textAlign = 'center';
-      img.style.display = 'inline-block';
-      img.style.margin = '0 auto';
-    } else if (align === 'left') {
-      parent.style.textAlign = 'left';
-      img.style.display = 'inline-block';
-      img.style.margin = '0';
-    } else if (align === 'right') {
-      parent.style.textAlign = 'right';
-      img.style.display = 'inline-block';
-      img.style.margin = '0 0 0 auto';
-    }
-  } else {
-    if (align === 'center') {
-      img.style.display = 'block';
-      img.style.margin = '0 auto';
-    } else if (align === 'left') {
-      img.style.display = 'block';
-      img.style.margin = '0';
-    } else if (align === 'right') {
-      img.style.display = 'block';
-      img.style.margin = '0 0 0 auto';
-    }
-  }
-  if (quillInstance.value?.root) {
-    form.content = quillInstance.value.root.innerHTML;
-  }
-};
-
-const deleteSelectedImage = () => {
-  if (!activeSelectedImage.value) return;
-  const img = activeSelectedImage.value;
-  const parent = img.parentElement;
-  img.remove();
-  if (parent && parent.tagName === 'P' && parent.children.length === 0 && !parent.textContent.trim()) {
-    parent.remove();
-  }
-  activeSelectedImage.value = null;
-  if (quillInstance.value?.root) {
-    form.content = quillInstance.value.root.innerHTML;
-  }
-};
-
-const handleEditorImageClick = (e) => {
-  const target = e.target;
-  if (target && target.tagName === 'IMG') {
-    const allImgs = quillInstance.value ? quillInstance.value.root.querySelectorAll('img') : document.querySelectorAll('.quill-wrapper img');
-    allImgs.forEach(img => img.classList.remove('ring-4', 'ring-emerald-500', 'rounded-lg'));
-
-    target.classList.add('ring-4', 'ring-emerald-500', 'rounded-lg');
-    activeSelectedImage.value = target;
-  } else if (!e.target.closest('.image-control-menu')) {
-    if (activeSelectedImage.value) {
-      activeSelectedImage.value.classList.remove('ring-4', 'ring-emerald-500', 'rounded-lg');
-      activeSelectedImage.value = null;
-    }
-  }
-};
-
-const rotateImageDirectly = () => {
-  if (!activeSelectedImage.value) return;
-  const img = activeSelectedImage.value;
-  const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d');
-  const imageObj = new Image();
-  imageObj.crossOrigin = 'anonymous';
-  imageObj.onload = () => {
-    canvas.width = imageObj.height || 400;
-    canvas.height = imageObj.width || 400;
-    ctx.translate(canvas.width / 2, canvas.height / 2);
-    ctx.rotate((90 * Math.PI) / 180);
-    ctx.drawImage(imageObj, -imageObj.width / 2, -imageObj.height / 2);
-    img.src = canvas.toDataURL('image/png');
-    if (quillInstance.value?.root) {
-      form.content = quillInstance.value.root.innerHTML;
-    }
-  };
-  imageObj.src = img.src;
-};
 
 const insertHtmlSnippet = (snippetHtml) => {
   if (!snippetHtml || !snippetHtml.trim()) return;

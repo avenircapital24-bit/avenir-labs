@@ -245,6 +245,67 @@ const triggerImageUpload = () => {
   }
 };
 
+const activeSelectedImage = ref(null);
+
+const handleEditorImageClick = (e) => {
+  if (!quillInstance.value || !quillInstance.value.root) return;
+  try {
+    let target = e.target;
+    if (target && target.tagName === 'IMG' && quillInstance.value.root.contains(target)) {
+      if (activeSelectedImage.value && activeSelectedImage.value !== target) {
+        activeSelectedImage.value.classList.remove('ring-4', 'ring-emerald-500', 'rounded-lg');
+      }
+      target.classList.add('ring-4', 'ring-emerald-500', 'rounded-lg');
+      activeSelectedImage.value = target;
+      return;
+    }
+  } catch (err) {}
+
+  if (activeSelectedImage.value && (!e.target || !e.target.closest('.image-control-card'))) {
+    activeSelectedImage.value.classList.remove('ring-4', 'ring-emerald-500', 'rounded-lg');
+    activeSelectedImage.value = null;
+  }
+};
+
+const resizeSelectedImage = (sizePercent) => {
+  if (!activeSelectedImage.value) return;
+  activeSelectedImage.value.style.width = sizePercent + '%';
+  activeSelectedImage.value.style.height = 'auto';
+  if (quillInstance.value?.root) {
+    form.content = quillInstance.value.root.innerHTML;
+  }
+};
+
+const alignSelectedImage = (align) => {
+  if (!activeSelectedImage.value) return;
+  const parentP = activeSelectedImage.value.closest('p') || activeSelectedImage.value.parentElement;
+  if (parentP) {
+    if (align === 'left') {
+      parentP.style.textAlign = 'left';
+    } else if (align === 'center') {
+      parentP.style.textAlign = 'center';
+    } else if (align === 'right') {
+      parentP.style.textAlign = 'right';
+    }
+  }
+  if (quillInstance.value?.root) {
+    form.content = quillInstance.value.root.innerHTML;
+  }
+};
+
+const deleteSelectedImage = () => {
+  if (!activeSelectedImage.value) return;
+  const parentP = activeSelectedImage.value.closest('p');
+  activeSelectedImage.value.remove();
+  if (parentP && parentP.children.length === 0 && !parentP.textContent.trim()) {
+    parentP.remove();
+  }
+  activeSelectedImage.value = null;
+  if (quillInstance.value?.root) {
+    form.content = quillInstance.value.root.innerHTML;
+  }
+};
+
 const rotateImageDirectly = () => {
   if (!activeSelectedImage.value) return;
   const img = activeSelectedImage.value;
