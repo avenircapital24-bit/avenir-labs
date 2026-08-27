@@ -285,6 +285,19 @@ const lockInsertIndex = () => {
   pendingInsertIndex.value = idx;
 };
 
+const triggerImageUpload = () => {
+  lockInsertIndex();
+  if (editorImageInputRef.value) {
+    editorImageInputRef.value.click();
+  } else {
+    const tempInput = document.createElement('input');
+    tempInput.type = 'file';
+    tempInput.accept = 'image/*';
+    tempInput.onchange = (e) => handleEditorImageChange(e);
+    tempInput.click();
+  }
+};
+
 const onEditorReady = (quill) => {
   quillInstance.value = quill;
 
@@ -310,11 +323,19 @@ const onEditorReady = (quill) => {
   if (toolbar) {
     toolbar.addHandler('undo', () => quill.history.undo());
     toolbar.addHandler('redo', () => quill.history.redo());
-    toolbar.addHandler('image', () => {
-      lockInsertIndex();
-      editorImageInputRef.value?.click();
-    });
+    toolbar.addHandler('image', triggerImageUpload);
   }
+
+  setTimeout(() => {
+    const imageBtns = document.querySelectorAll('.ql-image');
+    imageBtns.forEach(btn => {
+      btn.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        triggerImageUpload();
+      };
+    });
+  }, 200);
 
   addTooltipsToQuillToolbar(quill);
   quill.root.addEventListener('paste', handleEditorPaste);
@@ -387,13 +408,13 @@ const uploadAndInsertImage = async (file) => {
 };
 
 const handleEditorImageChange = async (e) => {
-  const file = e.target.files[0];
+  const file = e.target?.files ? e.target.files[0] : null;
   if (!file) return;
   if (pendingInsertIndex.value === null) {
     lockInsertIndex();
   }
   await uploadAndInsertImage(file);
-  e.target.value = '';
+  if (e.target) e.target.value = '';
 };
 
 const insertImageToQuill = (url) => {
@@ -414,7 +435,6 @@ const insertImageToQuill = (url) => {
       quillInstance.value.focus();
       quillInstance.value.insertEmbed(index, 'image', url, 'user');
       
-      // Insert clean newline after image so following paragraph is unformatted left-aligned
       const nextIndex = index + 1;
       quillInstance.value.insertText(nextIndex, '\n', 'user');
       quillInstance.value.setSelection(nextIndex + 1, 0, 'user');
@@ -449,7 +469,6 @@ const openPreviewModal = () => {
 };
 
 const insertHtmlSnippet = (snippetHtml) => {
-  // Clean any stray <p> tags nested inside <th> or <td>
   const cleanSnippet = (snippetHtml || '')
     .replace(/<th([^>]*)>\s*<p>(.*?)<\/p>\s*<\/th>/gi, '<th$1>$2</th>')
     .replace(/<td([^>]*)>\s*<p>(.*?)<\/p>\s*<\/td>/gi, '<td$1>$2</td>');
@@ -457,7 +476,6 @@ const insertHtmlSnippet = (snippetHtml) => {
   if (quillInstance.value && !isRawHtmlMode.value) {
     const quill = quillInstance.value;
 
-    // 1. Focus editor to establish DOM context
     try {
       quill.focus();
     } catch (fErr) {}
@@ -470,18 +488,22 @@ const insertHtmlSnippet = (snippetHtml) => {
     if ((index === null || index === undefined) && savedSelectionIndex.value !== null && savedSelectionIndex.value !== undefined) {
       index = savedSelectionIndex.value;
     }
-    if (index === null || index === undefined || isNaN(index)) {
+    if (index === null || index === undefined || isNaN(index) || index < 0) {
       try {
-        index = Math.max(0, quill.getLength() - 1);
+        const range = quill.getSelection();
+        if (range && typeof range.index === 'number') {
+          index = range.index;
+        } else {
+          index = Math.max(0, quill.getLength() - 1);
+        }
       } catch (e) {
         index = 0;
       }
     }
 
-    const maxLen = typeof quill.getLength === 'function' ? quill.getLength() : 0;
-    index = Math.max(0, Math.min(index, maxLen ? maxLen - 1 : 0));
+    const currentLen = typeof quill.getLength === 'function' ? quill.getLength() : 0;
+    index = Math.max(0, Math.min(index, currentLen ? currentLen - 1 : 0));
 
-    // Force Quill selection so getSelection() is non-null for dangerouslyPasteHTML (prevents TypeError: r is null)
     try {
       quill.setSelection(index, 0, 'silent');
     } catch (selErr) {}
@@ -496,17 +518,26 @@ const insertHtmlSnippet = (snippetHtml) => {
       console.warn('dangerouslyPasteHTML with index failed:', e1);
     }
 
-    // 2. Fallback: dangerouslyPasteHTML without index (pastes at active cursor)
+    // 2. Safe Fallback: Convert snippet to Delta and insert without replacing content
     if (!insertedSuccess) {
       try {
-        quill.clipboard.dangerouslyPasteHTML(cleanSnippet, 'user');
-        insertedSuccess = true;
+        const pasteDelta = quill.clipboard.convert(cleanSnippet);
+        if (pasteDelta && pasteDelta.ops) {
+          const insertDelta = {
+            ops: [
+              { retain: index },
+              ...pasteDelta.ops
+            ]
+          };
+          quill.updateContents(insertDelta, 'user');
+          insertedSuccess = true;
+        }
       } catch (e2) {
-        console.warn('dangerouslyPasteHTML without index failed:', e2);
+        console.warn('updateContents convert failed:', e2);
       }
     }
 
-    // 3. Last Fallback: Direct DOM Append to quill.root
+    // 3. Fallback: Append DOM element safely at end of root (APPEND, NEVER OVERWRITE!)
     if (!insertedSuccess) {
       try {
         const tempDiv = document.createElement('div');
@@ -516,11 +547,10 @@ const insertHtmlSnippet = (snippetHtml) => {
         }
         insertedSuccess = true;
       } catch (domErr) {
-        quill.root.innerHTML = (quill.root.innerHTML || '') + cleanSnippet;
+        quill.root.innerHTML = (quill.root.innerHTML || '') + '<p><br></p>' + cleanSnippet;
       }
     }
 
-    // ALWAYS synchronize form.content with real DOM innerHTML!
     if (quill.root) {
       form.content = quill.root.innerHTML;
     }
@@ -530,7 +560,7 @@ const insertHtmlSnippet = (snippetHtml) => {
       quill.setSelection(newLen, 0, 'user');
     } catch (setSelErr) {}
   } else {
-    form.content = (form.content || '') + '\n' + cleanSnippet;
+    form.content = (form.content || '') + '\n<p><br></p>' + cleanSnippet;
   }
 };
 
@@ -859,7 +889,7 @@ const insertManualTable = () => {
     for (let r = 1; r <= rows; r++) {
       html += `<tr>\n`;
       for (let c = 1; c <= cols; c++) {
-        html += `<td class="${cellClass}" contenteditable="true">Data ${r}-${c}</td>\n`;
+        html += `<td class="${cellClass}" contenteditable="true"></td>\n`;
       }
       html += `</tr>\n`;
     }
