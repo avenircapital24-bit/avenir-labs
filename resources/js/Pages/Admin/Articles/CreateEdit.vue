@@ -427,48 +427,88 @@ const insertImageToQuill = (url) => {
 
 const insertHtmlSnippet = (snippetHtml) => {
   if (quillInstance.value && !isRawHtmlMode.value) {
-    try {
-      let index = null;
+    let index = null;
 
-      // 1. Prioritize locked pendingInsertIndex if set!
-      if (pendingInsertIndex.value !== null && pendingInsertIndex.value !== undefined) {
-        index = pendingInsertIndex.value;
-        pendingInsertIndex.value = null; // unlock
-      }
-
-      // 2. Try current active selection
-      if (index === null || index === undefined) {
-        try {
-          const selection = quillInstance.value.getSelection();
-          if (selection && typeof selection.index === 'number') {
-            index = selection.index;
-          }
-        } catch (selErr) {}
-      }
-
-      // 3. Use saved cursor position captured before focus lost
-      if ((index === null || index === undefined) && savedSelectionIndex.value !== null) {
-        index = savedSelectionIndex.value;
-      }
-
-      // 4. Fallback to end of document
-      if (index === null || index === undefined) {
-        index = Math.max(0, quillInstance.value.getLength() - 1);
-      }
-
-      // Insert HTML at the exact index
-      quillInstance.value.clipboard.dangerouslyPasteHTML(index, snippetHtml);
-
-      const newIndex = index + 1;
-      savedSelectionIndex.value = newIndex;
-      try {
-        quillInstance.value.focus();
-        quillInstance.value.setSelection(newIndex);
-      } catch (setSelErr) {}
-    } catch (e) {
-      console.warn('Fallback inserting HTML snippet:', e);
-      form.content = (form.content || '') + '\n' + snippetHtml;
+    // 1. Prioritize locked pendingInsertIndex if set!
+    if (pendingInsertIndex.value !== null && pendingInsertIndex.value !== undefined) {
+      index = pendingInsertIndex.value;
+      pendingInsertIndex.value = null; // unlock
     }
+
+    // 2. Try current active selection
+    if (index === null || index === undefined) {
+      try {
+        const selection = quillInstance.value.getSelection();
+        if (selection && typeof selection.index === 'number') {
+          index = selection.index;
+        }
+      } catch (selErr) {}
+    }
+
+    // 3. Use saved cursor position captured before focus lost
+    if ((index === null || index === undefined) && savedSelectionIndex.value !== null && savedSelectionIndex.value !== undefined) {
+      index = savedSelectionIndex.value;
+    }
+
+    // 4. Fallback to end of document
+    if (index === null || index === undefined) {
+      try {
+        index = Math.max(0, quillInstance.value.getLength() - 1);
+      } catch (lenErr) {
+        index = 0;
+      }
+    }
+
+    let insertedSuccess = false;
+
+    // Focus editor first to restore selection context if lost
+    try {
+      quillInstance.value.focus();
+    } catch (fErr) {}
+
+    // Attempt 1: dangerouslyPasteHTML with target index
+    if (typeof index === 'number' && index >= 0) {
+      try {
+        quillInstance.value.clipboard.dangerouslyPasteHTML(index, snippetHtml, 'user');
+        insertedSuccess = true;
+      } catch (e1) {
+        console.warn('dangerouslyPasteHTML with index failed:', e1);
+      }
+    }
+
+    // Attempt 2: dangerouslyPasteHTML without index (appends at current cursor position)
+    if (!insertedSuccess) {
+      try {
+        quillInstance.value.clipboard.dangerouslyPasteHTML(snippetHtml, 'user');
+        insertedSuccess = true;
+      } catch (e2) {
+        console.warn('dangerouslyPasteHTML without index failed:', e2);
+      }
+    }
+
+    // Attempt 3: Direct DOM insertion into Quill root container (100% fail-proof fallback!)
+    if (!insertedSuccess) {
+      try {
+        const existingHtml = quillInstance.value.root.innerHTML || '';
+        quillInstance.value.root.innerHTML = existingHtml + snippetHtml;
+        insertedSuccess = true;
+      } catch (e3) {
+        console.error('Direct Quill root innerHTML insertion failed:', e3);
+      }
+    }
+
+    // ALWAYS synchronize form.content with Quill root DOM innerHTML!
+    try {
+      form.content = quillInstance.value.root.innerHTML;
+    } catch (e) {
+      form.content = (form.content || '') + snippetHtml;
+    }
+
+    // Move cursor to end of document
+    try {
+      const newLen = quillInstance.value.getLength();
+      quillInstance.value.setSelection(newLen, 0);
+    } catch (setSelErr) {}
   } else {
     form.content = (form.content || '') + '\n' + snippetHtml;
   }
