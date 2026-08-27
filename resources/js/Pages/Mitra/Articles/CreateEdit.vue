@@ -877,7 +877,23 @@ const updateActiveTableCell = () => {
   activeTableTd.value = null;
 };
 
+const getBetterTableModule = () => {
+  if (quillInstance.value) {
+    try {
+      return quillInstance.value.getModule('better-table');
+    } catch (e) {}
+  }
+  return null;
+};
+
 const addRowToTable = () => {
+  const bt = getBetterTableModule();
+  if (bt && typeof bt.insertRowBelow === 'function') {
+    bt.insertRowBelow();
+    if (quillInstance.value?.root) form.content = quillInstance.value.root.innerHTML;
+    return;
+  }
+
   if (!activeTableTd.value) return;
   const tr = activeTableTd.value.closest('tr');
   if (!tr) return;
@@ -895,6 +911,13 @@ const addRowToTable = () => {
 };
 
 const deleteRowFromTable = () => {
+  const bt = getBetterTableModule();
+  if (bt && typeof bt.deleteRow === 'function') {
+    bt.deleteRow();
+    if (quillInstance.value?.root) form.content = quillInstance.value.root.innerHTML;
+    return;
+  }
+
   if (!activeTableTd.value) return;
   const tr = activeTableTd.value.closest('tr');
   if (!tr) return;
@@ -914,6 +937,13 @@ const deleteRowFromTable = () => {
 };
 
 const addColumnToTable = () => {
+  const bt = getBetterTableModule();
+  if (bt && typeof bt.insertColumnRight === 'function') {
+    bt.insertColumnRight();
+    if (quillInstance.value?.root) form.content = quillInstance.value.root.innerHTML;
+    return;
+  }
+
   if (!activeTableTd.value) return;
   const cellIndex = activeTableTd.value.cellIndex;
   const table = activeTableTd.value.closest('table');
@@ -937,6 +967,13 @@ const addColumnToTable = () => {
 };
 
 const deleteColumnFromTable = () => {
+  const bt = getBetterTableModule();
+  if (bt && typeof bt.deleteColumn === 'function') {
+    bt.deleteColumn();
+    if (quillInstance.value?.root) form.content = quillInstance.value.root.innerHTML;
+    return;
+  }
+
   if (!activeTableTd.value) return;
   const cellIndex = activeTableTd.value.cellIndex;
   const table = activeTableTd.value.closest('table');
@@ -961,6 +998,13 @@ const deleteColumnFromTable = () => {
 };
 
 const deleteEntireTable = () => {
+  const bt = getBetterTableModule();
+  if (bt && typeof bt.deleteTable === 'function') {
+    bt.deleteTable();
+    if (quillInstance.value?.root) form.content = quillInstance.value.root.innerHTML;
+    return;
+  }
+
   if (!activeTableTd.value) return;
   const table = activeTableTd.value.closest('table');
   if (table) table.remove();
@@ -1007,56 +1051,94 @@ const parsedTableFromExcel = computed(() => {
 });
 
 const insertManualTable = () => {
-  let tableClass = "w-full text-sm border-collapse border border-emerald-950/40 bg-[#090b0a] rounded-xl overflow-hidden shadow-xl";
-  let headerCellClass = "p-3 text-left font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-950/50";
-  let cellClass = "p-3 border border-emerald-950/30 text-slate-200";
+  const rows = Math.max(1, Math.min(20, parseInt(tableRows.value) || 4));
+  const cols = Math.max(1, Math.min(10, parseInt(tableCols.value) || 4));
 
-  if (tableTheme.value === 'slate') {
-    tableClass = "w-full text-sm border-collapse border border-slate-800 bg-[#0f172a] rounded-xl overflow-hidden shadow-xl";
-    headerCellClass = "p-3 text-left font-bold bg-slate-800 text-slate-200 border border-slate-700";
-    cellClass = "p-3 border border-slate-800 text-slate-300";
-  } else if (tableTheme.value === 'transparent') {
-    tableClass = "w-full text-sm border-collapse border border-slate-700 rounded-xl overflow-hidden";
-    headerCellClass = "p-3 text-left font-bold bg-slate-900/80 text-slate-200 border border-slate-700";
-    cellClass = "p-3 border border-slate-800/60 text-slate-300";
-  }
-
-  let html = `<p><br></p>\n<div class="custom-table-wrapper my-6 overflow-x-auto">\n<table class="${tableClass}">\n<tr class="header-row">\n`;
+  const bt = getBetterTableModule();
 
   if (tableInputMode.value === 'excel' && parsedTableFromExcel.value) {
-    const { headers, rows } = parsedTableFromExcel.value;
-    headers.forEach(h => {
-      html += `<td class="${headerCellClass}" contenteditable="true">${h || '-'}</td>\n`;
-    });
-    html += `</tr>\n`;
-    rows.forEach(r => {
-      html += `<tr>\n`;
-      headers.forEach((_, colIdx) => {
-        html += `<td class="${cellClass}" contenteditable="true">${r[colIdx] !== undefined ? r[colIdx] : ''}</td>\n`;
+    const { headers, rows: tableData } = parsedTableFromExcel.value;
+    const totalRows = tableData.length + 1;
+    const totalCols = headers.length;
+
+    if (bt && typeof bt.insertTable === 'function') {
+      bt.insertTable(totalRows, totalCols);
+      setTimeout(() => {
+        try {
+          const tableEl = quillInstance.value.root.querySelector('table.quill-better-table, table');
+          if (tableEl) {
+            const trs = tableEl.querySelectorAll('tr');
+            if (trs[0]) {
+              const ths = trs[0].querySelectorAll('td, th');
+              headers.forEach((h, i) => {
+                if (ths[i]) ths[i].textContent = h || '';
+              });
+            }
+            tableData.forEach((r, rIdx) => {
+              const tr = trs[rIdx + 1];
+              if (tr) {
+                const tds = tr.querySelectorAll('td, th');
+                r.forEach((cellVal, cIdx) => {
+                  if (tds[cIdx]) tds[cIdx].textContent = cellVal || '';
+                });
+              }
+            });
+            form.content = quillInstance.value.root.innerHTML;
+          }
+        } catch (err) {
+          console.warn('Better table populate error:', err);
+        }
+      }, 50);
+    } else {
+      let tableClass = "w-full text-sm border-collapse border border-emerald-950/40 bg-[#090b0a] rounded-xl overflow-hidden shadow-xl";
+      let headerCellClass = "p-3 text-left font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-950/50";
+      let cellClass = "p-3 border border-emerald-950/30 text-slate-200";
+
+      let html = `<p><br></p>\n<div class="custom-table-wrapper my-6 overflow-x-auto">\n<table class="${tableClass}">\n<tr class="header-row">\n`;
+      headers.forEach(h => {
+        html += `<td class="${headerCellClass}" contenteditable="true">${h || '-'}</td>\n`;
       });
       html += `</tr>\n`;
-    });
-  } else {
-    const rows = Math.max(1, Math.min(20, parseInt(tableRows.value) || 4));
-    const cols = Math.max(1, Math.min(10, parseInt(tableCols.value) || 4));
-
-    for (let c = 1; c <= cols; c++) {
-      html += `<td class="${headerCellClass}" contenteditable="true">Header ${c}</td>\n`;
+      tableData.forEach(r => {
+        html += `<tr>\n`;
+        headers.forEach((_, colIdx) => {
+          html += `<td class="${cellClass}" contenteditable="true">${r[colIdx] !== undefined ? r[colIdx] : ''}</td>\n`;
+        });
+        html += `</tr>\n`;
+      });
+      html += `</table>\n</div>\n<p><br></p>`;
+      insertHtmlSnippet(html);
     }
-    html += `</tr>\n`;
+  } else {
+    if (bt && typeof bt.insertTable === 'function') {
+      bt.insertTable(rows, cols);
+      setTimeout(() => {
+        if (quillInstance.value?.root) form.content = quillInstance.value.root.innerHTML;
+      }, 50);
+    } else {
+      let tableClass = "w-full text-sm border-collapse border border-emerald-950/40 bg-[#090b0a] rounded-xl overflow-hidden shadow-xl";
+      let headerCellClass = "p-3 text-left font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-950/50";
+      let cellClass = "p-3 border border-emerald-950/30 text-slate-200";
 
-    for (let r = 1; r <= rows; r++) {
-      html += `<tr>\n`;
+      let html = `<p><br></p>\n<div class="custom-table-wrapper my-6 overflow-x-auto">\n<table class="${tableClass}">\n<tr class="header-row">\n`;
       for (let c = 1; c <= cols; c++) {
-        html += `<td class="${cellClass}" contenteditable="true"></td>\n`;
+        html += `<td class="${headerCellClass}" contenteditable="true">Header ${c}</td>\n`;
       }
       html += `</tr>\n`;
+
+      for (let r = 1; r <= rows; r++) {
+        html += `<tr>\n`;
+        for (let c = 1; c <= cols; c++) {
+          html += `<td class="${cellClass}" contenteditable="true"></td>\n`;
+        }
+        html += `</tr>\n`;
+      }
+      html += `</table>\n</div>\n<p><br></p>`;
+
+      insertHtmlSnippet(html);
     }
   }
 
-  html += `</table>\n</div>\n<p><br></p>`;
-
-  insertHtmlSnippet(html);
   showTableModal.value = false;
 };
 
