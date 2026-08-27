@@ -768,12 +768,64 @@ const detectedCsvColumns = computed(() => {
   }));
 });
 
-// Auto adjust selected series when CSV text / columns change
+const isClosePriceHeader = (headerLabel) => {
+  if (!headerLabel) return false;
+  const s = headerLabel.toLowerCase().trim();
+  return (
+    s === 'harga' ||
+    s === 'close' ||
+    s === 'penutupan' ||
+    s === 'terakhir' ||
+    s === 'last' ||
+    s.includes('close') ||
+    s.includes('harga') ||
+    s.includes('penutupan')
+  );
+};
+
+const isSecondaryOhlcHeader = (headerLabel) => {
+  if (!headerLabel) return false;
+  const s = headerLabel.toLowerCase().trim();
+  return (
+    s.includes('open') ||
+    s.includes('pembukaan') ||
+    s.includes('high') ||
+    s.includes('tinggi') ||
+    s.includes('low') ||
+    s.includes('rendah') ||
+    s.includes('vol') ||
+    s.includes('prb') ||
+    s.includes('chg') ||
+    s.includes('%')
+  );
+};
+
+// Auto adjust selected series when CSV text / columns change (Auto select Close price only!)
 watch(detectedCsvColumns, (cols) => {
   if (cols.length > 1) {
-    const availableDataCols = cols.filter(c => c.index !== selectedXColumnIndex.value).map(c => c.index);
-    if (availableDataCols.length > 0) {
-      selectedSeriesIndices.value = [availableDataCols[0]];
+    // Auto detect X axis (Date / Tanggal)
+    const dateCol = cols.find(c => {
+      const lbl = c.label.toLowerCase();
+      return lbl.includes('tanggal') || lbl.includes('date') || lbl.includes('tahun') || lbl.includes('waktu');
+    });
+    if (dateCol) {
+      selectedXColumnIndex.value = dateCol.index;
+    } else {
+      selectedXColumnIndex.value = 0;
+    }
+
+    // Auto select ONLY the Close / Harga column (eliminating Open, High, Low, Vol)
+    const closeCol = cols.find(c => c.index !== selectedXColumnIndex.value && isClosePriceHeader(c.label));
+    if (closeCol) {
+      selectedSeriesIndices.value = [closeCol.index];
+    } else {
+      const primaryDataCol = cols.find(c => c.index !== selectedXColumnIndex.value && !isSecondaryOhlcHeader(c.label));
+      if (primaryDataCol) {
+        selectedSeriesIndices.value = [primaryDataCol.index];
+      } else {
+        const availableDataCols = cols.filter(c => c.index !== selectedXColumnIndex.value).map(c => c.index);
+        selectedSeriesIndices.value = availableDataCols.length > 0 ? [availableDataCols[0]] : [];
+      }
     }
   } else {
     selectedSeriesIndices.value = [];
@@ -796,9 +848,16 @@ const selectAllSeriesColumns = () => {
 };
 
 const resetToFirstSeriesColumn = () => {
-  const firstData = detectedCsvColumns.value.find(c => c.index !== selectedXColumnIndex.value);
-  if (firstData) {
-    selectedSeriesIndices.value = [firstData.index];
+  const closeCol = detectedCsvColumns.value.find(
+    c => c.index !== selectedXColumnIndex.value && isClosePriceHeader(c.label)
+  );
+  if (closeCol) {
+    selectedSeriesIndices.value = [closeCol.index];
+  } else {
+    const firstData = detectedCsvColumns.value.find(c => c.index !== selectedXColumnIndex.value);
+    if (firstData) {
+      selectedSeriesIndices.value = [firstData.index];
+    }
   }
 };
 
@@ -1363,10 +1422,14 @@ const insertManualChart = () => {
                 <div class="flex items-center justify-between mb-1.5">
                   <label class="text-[11px] font-bold text-slate-300 uppercase tracking-wider">Pilih Kolom Seri yang Ditampilkan</label>
                   <div class="flex gap-2">
-                    <button type="button" @click="resetToFirstSeriesColumn" class="text-[10px] text-emerald-400 hover:underline font-semibold cursor-pointer">Hanya Kolom Utama</button>
+                    <button type="button" @click="resetToFirstSeriesColumn" class="text-[10px] text-emerald-400 hover:underline font-semibold cursor-pointer">🎯 Hanya Harga Close</button>
                     <span class="text-slate-600">|</span>
-                    <button type="button" @click="selectAllSeriesColumns" class="text-[10px] text-slate-400 hover:underline font-semibold cursor-pointer">Pilih Semua</button>
+                    <button type="button" @click="selectAllSeriesColumns" class="text-[10px] text-slate-400 hover:underline font-semibold cursor-pointer">Pilih Semua Kolom</button>
                   </div>
+                </div>
+
+                <div class="text-[11px] text-emerald-400/90 bg-emerald-950/40 p-2 rounded-lg border border-emerald-900/40 italic flex items-center gap-1.5 mb-2">
+                  <span>💡</span> Kolom Open, High, Low, & Vol dieliminasi secara otomatis agar grafik tetap bersih.
                 </div>
                 
                 <div class="flex flex-wrap gap-2 pt-1">
