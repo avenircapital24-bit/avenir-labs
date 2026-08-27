@@ -4,7 +4,8 @@ import { Head, useForm, Link } from '@inertiajs/vue3';
 import MitraLayout from '@/Layouts/MitraLayout.vue';
 import { 
   Save, ChevronLeft, Image as ImageIcon, Info, Table as TableIcon, 
-  BarChart3, Plus, X, Check, HelpCircle, AlertTriangle, Maximize2, Minimize2, Trash2, Eye 
+  BarChart3, Plus, X, Check, HelpCircle, AlertTriangle, Maximize2, Minimize2, Trash2, Eye,
+  AlignLeft, AlignCenter, AlignRight
 } from '@lucide/vue';
 import { QuillEditor } from '@vueup/vue-quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
@@ -401,20 +402,58 @@ const insertHtmlSnippet = (snippetHtml) => {
   if (quillInstance.value) {
     const quill = quillInstance.value;
 
+    let targetIndex = pendingInsertIndex.value ?? savedSelectionIndex.value;
+    pendingInsertIndex.value = null;
+
+    const totalLen = quill.getLength();
+    if (targetIndex === null || targetIndex === undefined || isNaN(targetIndex) || targetIndex < 0) {
+      targetIndex = Math.max(0, totalLen - 1);
+    }
+    targetIndex = Math.min(targetIndex, Math.max(0, totalLen - 1));
+
+    let insertedSuccess = false;
+
+    // 1. Primary: Use quill.clipboard.dangerouslyPasteHTML at exact targetIndex
     try {
       quill.focus();
-    } catch (fErr) {}
+      quill.clipboard.dangerouslyPasteHTML(targetIndex, cleanSnippet, 'user');
+      insertedSuccess = true;
+    } catch (e1) {
+      console.warn('dangerouslyPasteHTML failed at index, using DOM position fallback:', e1);
+    }
 
-    try {
-      const tempDiv = document.createElement('div');
-      tempDiv.innerHTML = cleanSnippet;
+    // 2. DOM Fallback: Insert snippet at target position in quill.root children
+    if (!insertedSuccess) {
+      try {
+        const tempDiv = document.createElement('div');
+        tempDiv.innerHTML = cleanSnippet;
 
-      let node;
-      while ((node = tempDiv.firstChild)) {
-        quill.root.appendChild(node);
+        const children = Array.from(quill.root.children);
+        let insertBeforeChild = null;
+
+        if (children.length > 0) {
+          let currLen = 0;
+          for (let child of children) {
+            currLen += (child.textContent || '').length + 1;
+            if (currLen >= targetIndex) {
+              insertBeforeChild = child.nextSibling;
+              break;
+            }
+          }
+        }
+
+        let node;
+        while ((node = tempDiv.firstChild)) {
+          if (insertBeforeChild && insertBeforeChild.parentNode === quill.root) {
+            quill.root.insertBefore(node, insertBeforeChild);
+          } else {
+            quill.root.appendChild(node);
+          }
+        }
+        insertedSuccess = true;
+      } catch (domErr) {
+        quill.root.innerHTML = (quill.root.innerHTML || '') + '<p><br></p>' + cleanSnippet;
       }
-    } catch (domErr) {
-      quill.root.innerHTML = (quill.root.innerHTML || '') + '<p><br></p>' + cleanSnippet;
     }
 
     if (quill.root) {
@@ -422,8 +461,9 @@ const insertHtmlSnippet = (snippetHtml) => {
     }
 
     try {
+      quill.focus();
       const newLen = quill.getLength();
-      quill.setSelection(newLen, 0, 'user');
+      quill.setSelection(Math.min(targetIndex + 20, newLen), 0, 'user');
     } catch (setSelErr) {}
   } else {
     form.content = (form.content || '') + '\n<p><br></p>' + cleanSnippet;
@@ -1331,6 +1371,50 @@ const insertManualChart = () => {
                   </div>
                 </button>
               </div>
+            </div>
+
+            <!-- FLOATING IMAGE MANIPULATION CARD -->
+            <div 
+              v-if="activeSelectedImage" 
+              class="image-control-menu fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[#121614]/95 backdrop-blur-xl border-2 border-emerald-500/80 rounded-2xl p-3 shadow-2xl flex items-center gap-3 text-slate-100 animate-fade-in"
+            >
+              <div class="flex items-center gap-1.5 border-r border-emerald-950/60 pr-3">
+                <ImageIcon class="w-4 h-4 text-emerald-400" />
+                <span class="text-xs font-bold text-white">Kelola Gambar</span>
+              </div>
+
+              <!-- Size Options -->
+              <div class="flex items-center gap-1 border-r border-emerald-950/60 pr-3">
+                <span class="text-[10px] text-slate-400 uppercase font-bold mr-1">Ukuran:</span>
+                <button type="button" @click="resizeSelectedImage('25%')" class="px-2 py-1 bg-[#090b0a] hover:bg-emerald-950 text-xs font-semibold text-emerald-300 rounded-lg border border-emerald-950/40 cursor-pointer">25%</button>
+                <button type="button" @click="resizeSelectedImage('50%')" class="px-2 py-1 bg-[#090b0a] hover:bg-emerald-950 text-xs font-semibold text-emerald-300 rounded-lg border border-emerald-950/40 cursor-pointer">50%</button>
+                <button type="button" @click="resizeSelectedImage('75%')" class="px-2 py-1 bg-[#090b0a] hover:bg-emerald-950 text-xs font-semibold text-emerald-300 rounded-lg border border-emerald-950/40 cursor-pointer">75%</button>
+                <button type="button" @click="resizeSelectedImage('100%')" class="px-2 py-1 bg-[#090b0a] hover:bg-emerald-950 text-xs font-semibold text-emerald-300 rounded-lg border border-emerald-950/40 cursor-pointer">100%</button>
+              </div>
+
+              <!-- Alignment Options -->
+              <div class="flex items-center gap-1 border-r border-emerald-950/60 pr-3">
+                <span class="text-[10px] text-slate-400 uppercase font-bold mr-1">Posisi:</span>
+                <button type="button" @click="alignSelectedImage('left')" class="p-1 bg-[#090b0a] hover:bg-emerald-950 text-slate-300 hover:text-white rounded-lg border border-emerald-950/40 cursor-pointer" title="Rata Kiri">
+                  <AlignLeft class="w-4 h-4" />
+                </button>
+                <button type="button" @click="alignSelectedImage('center')" class="p-1 bg-[#090b0a] hover:bg-emerald-950 text-slate-300 hover:text-white rounded-lg border border-emerald-950/40 cursor-pointer" title="Rata Tengah">
+                  <AlignCenter class="w-4 h-4" />
+                </button>
+                <button type="button" @click="alignSelectedImage('right')" class="p-1 bg-[#090b0a] hover:bg-emerald-950 text-slate-300 hover:text-white rounded-lg border border-emerald-950/40 cursor-pointer" title="Rata Kanan">
+                  <AlignRight class="w-4 h-4" />
+                </button>
+              </div>
+
+              <!-- Delete Image -->
+              <button type="button" @click="deleteSelectedImage" class="px-2.5 py-1 bg-rose-950/60 hover:bg-rose-900 border border-rose-500/30 text-rose-300 text-xs font-semibold rounded-lg flex items-center gap-1 cursor-pointer">
+                <Trash2 class="w-3.5 h-3.5 text-rose-400" />
+                <span>Hapus</span>
+              </button>
+
+              <button type="button" @click="activeSelectedImage.classList.remove('ring-4', 'ring-emerald-500', 'rounded-lg'); activeSelectedImage = null;" class="text-slate-400 hover:text-white p-1 cursor-pointer">
+                <X class="w-4 h-4" />
+              </button>
             </div>
 
 

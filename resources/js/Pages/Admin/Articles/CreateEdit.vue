@@ -4,7 +4,8 @@ import { Head, useForm, Link, usePage } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { 
   Save, ChevronLeft, Image as ImageIcon, Eye, FileCode, CheckCircle, Info,
-  Table, Target, AlertTriangle, Code, Minus, Maximize2, Minimize2, BarChart3, X, Check, Trash2
+  Table, Target, AlertTriangle, Code, Minus, Maximize2, Minimize2, BarChart3, X, Check, Trash2,
+  AlignLeft, AlignCenter, AlignRight
 } from '@lucide/vue';
 import { QuillEditor } from '@vueup/vue-quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
@@ -341,6 +342,7 @@ const onEditorReady = (quill) => {
   quill.root.addEventListener('paste', handleEditorPaste);
   quill.root.addEventListener('click', updateActiveTableCell);
   quill.root.addEventListener('keyup', updateActiveTableCell);
+  quill.root.addEventListener('click', handleEditorImageClick);
 };
 
 const handleEditorPaste = async (e) => {
@@ -468,6 +470,83 @@ const openPreviewModal = () => {
   showPreviewModal.value = true;
 };
 
+const activeSelectedImage = ref(null);
+
+const resizeSelectedImage = (widthPercent) => {
+  if (!activeSelectedImage.value) return;
+  activeSelectedImage.value.style.width = widthPercent;
+  activeSelectedImage.value.style.height = 'auto';
+  activeSelectedImage.value.style.maxWidth = '100%';
+  if (quillInstance.value?.root) {
+    form.content = quillInstance.value.root.innerHTML;
+  }
+};
+
+const alignSelectedImage = (align) => {
+  if (!activeSelectedImage.value) return;
+  const img = activeSelectedImage.value;
+  const parent = img.parentElement;
+  if (parent && parent.tagName === 'P') {
+    if (align === 'center') {
+      parent.style.textAlign = 'center';
+      img.style.display = 'inline-block';
+      img.style.margin = '0 auto';
+    } else if (align === 'left') {
+      parent.style.textAlign = 'left';
+      img.style.display = 'inline-block';
+      img.style.margin = '0';
+    } else if (align === 'right') {
+      parent.style.textAlign = 'right';
+      img.style.display = 'inline-block';
+      img.style.margin = '0 0 0 auto';
+    }
+  } else {
+    if (align === 'center') {
+      img.style.display = 'block';
+      img.style.margin = '0 auto';
+    } else if (align === 'left') {
+      img.style.display = 'block';
+      img.style.margin = '0';
+    } else if (align === 'right') {
+      img.style.display = 'block';
+      img.style.margin = '0 0 0 auto';
+    }
+  }
+  if (quillInstance.value?.root) {
+    form.content = quillInstance.value.root.innerHTML;
+  }
+};
+
+const deleteSelectedImage = () => {
+  if (!activeSelectedImage.value) return;
+  const img = activeSelectedImage.value;
+  const parent = img.parentElement;
+  img.remove();
+  if (parent && parent.tagName === 'P' && parent.children.length === 0 && !parent.textContent.trim()) {
+    parent.remove();
+  }
+  activeSelectedImage.value = null;
+  if (quillInstance.value?.root) {
+    form.content = quillInstance.value.root.innerHTML;
+  }
+};
+
+const handleEditorImageClick = (e) => {
+  const target = e.target;
+  if (target && target.tagName === 'IMG') {
+    const allImgs = quillInstance.value ? quillInstance.value.root.querySelectorAll('img') : document.querySelectorAll('.quill-wrapper img');
+    allImgs.forEach(img => img.classList.remove('ring-4', 'ring-emerald-500', 'rounded-lg'));
+
+    target.classList.add('ring-4', 'ring-emerald-500', 'rounded-lg');
+    activeSelectedImage.value = target;
+  } else if (!e.target.closest('.image-control-menu')) {
+    if (activeSelectedImage.value) {
+      activeSelectedImage.value.classList.remove('ring-4', 'ring-emerald-500', 'rounded-lg');
+      activeSelectedImage.value = null;
+    }
+  }
+};
+
 const insertHtmlSnippet = (snippetHtml) => {
   const cleanSnippet = (snippetHtml || '')
     .replace(/<th([^>]*)>\s*<p>(.*?)<\/p>\s*<\/th>/gi, '<th$1>$2</th>')
@@ -476,20 +555,58 @@ const insertHtmlSnippet = (snippetHtml) => {
   if (quillInstance.value && !isRawHtmlMode.value) {
     const quill = quillInstance.value;
 
+    let targetIndex = pendingInsertIndex.value ?? savedSelectionIndex.value;
+    pendingInsertIndex.value = null;
+
+    const totalLen = quill.getLength();
+    if (targetIndex === null || targetIndex === undefined || isNaN(targetIndex) || targetIndex < 0) {
+      targetIndex = Math.max(0, totalLen - 1);
+    }
+    targetIndex = Math.min(targetIndex, Math.max(0, totalLen - 1));
+
+    let insertedSuccess = false;
+
+    // 1. Primary: Use quill.clipboard.dangerouslyPasteHTML at exact targetIndex
     try {
       quill.focus();
-    } catch (fErr) {}
+      quill.clipboard.dangerouslyPasteHTML(targetIndex, cleanSnippet, 'user');
+      insertedSuccess = true;
+    } catch (e1) {
+      console.warn('dangerouslyPasteHTML failed at index, using DOM position fallback:', e1);
+    }
 
-    try {
-      const tempDiv = document.createElement('div');
-      tempDiv.innerHTML = cleanSnippet;
+    // 2. DOM Fallback: Insert snippet at target position in quill.root children
+    if (!insertedSuccess) {
+      try {
+        const tempDiv = document.createElement('div');
+        tempDiv.innerHTML = cleanSnippet;
 
-      let node;
-      while ((node = tempDiv.firstChild)) {
-        quill.root.appendChild(node);
+        const children = Array.from(quill.root.children);
+        let insertBeforeChild = null;
+
+        if (children.length > 0) {
+          let currLen = 0;
+          for (let child of children) {
+            currLen += (child.textContent || '').length + 1;
+            if (currLen >= targetIndex) {
+              insertBeforeChild = child.nextSibling;
+              break;
+            }
+          }
+        }
+
+        let node;
+        while ((node = tempDiv.firstChild)) {
+          if (insertBeforeChild && insertBeforeChild.parentNode === quill.root) {
+            quill.root.insertBefore(node, insertBeforeChild);
+          } else {
+            quill.root.appendChild(node);
+          }
+        }
+        insertedSuccess = true;
+      } catch (domErr) {
+        quill.root.innerHTML = (quill.root.innerHTML || '') + '<p><br></p>' + cleanSnippet;
       }
-    } catch (domErr) {
-      quill.root.innerHTML = (quill.root.innerHTML || '') + '<p><br></p>' + cleanSnippet;
     }
 
     if (quill.root) {
@@ -497,8 +614,9 @@ const insertHtmlSnippet = (snippetHtml) => {
     }
 
     try {
+      quill.focus();
       const newLen = quill.getLength();
-      quill.setSelection(newLen, 0, 'user');
+      quill.setSelection(Math.min(targetIndex + 20, newLen), 0, 'user');
     } catch (setSelErr) {}
   } else {
     form.content = (form.content || '') + '\n<p><br></p>' + cleanSnippet;
@@ -1575,6 +1693,50 @@ const insertDivider = () => {
                   </div>
                 </button>
               </div>
+            </div>
+
+            <!-- FLOATING IMAGE MANIPULATION CARD -->
+            <div 
+              v-if="activeSelectedImage" 
+              class="image-control-menu fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[#121614]/95 backdrop-blur-xl border-2 border-emerald-500/80 rounded-2xl p-3 shadow-2xl flex items-center gap-3 text-slate-100 animate-fade-in"
+            >
+              <div class="flex items-center gap-1.5 border-r border-emerald-950/60 pr-3">
+                <ImageIcon class="w-4 h-4 text-emerald-400" />
+                <span class="text-xs font-bold text-white">Kelola Gambar</span>
+              </div>
+
+              <!-- Size Options -->
+              <div class="flex items-center gap-1 border-r border-emerald-950/60 pr-3">
+                <span class="text-[10px] text-slate-400 uppercase font-bold mr-1">Ukuran:</span>
+                <button type="button" @click="resizeSelectedImage('25%')" class="px-2 py-1 bg-[#090b0a] hover:bg-emerald-950 text-xs font-semibold text-emerald-300 rounded-lg border border-emerald-950/40 cursor-pointer">25%</button>
+                <button type="button" @click="resizeSelectedImage('50%')" class="px-2 py-1 bg-[#090b0a] hover:bg-emerald-950 text-xs font-semibold text-emerald-300 rounded-lg border border-emerald-950/40 cursor-pointer">50%</button>
+                <button type="button" @click="resizeSelectedImage('75%')" class="px-2 py-1 bg-[#090b0a] hover:bg-emerald-950 text-xs font-semibold text-emerald-300 rounded-lg border border-emerald-950/40 cursor-pointer">75%</button>
+                <button type="button" @click="resizeSelectedImage('100%')" class="px-2 py-1 bg-[#090b0a] hover:bg-emerald-950 text-xs font-semibold text-emerald-300 rounded-lg border border-emerald-950/40 cursor-pointer">100%</button>
+              </div>
+
+              <!-- Alignment Options -->
+              <div class="flex items-center gap-1 border-r border-emerald-950/60 pr-3">
+                <span class="text-[10px] text-slate-400 uppercase font-bold mr-1">Posisi:</span>
+                <button type="button" @click="alignSelectedImage('left')" class="p-1 bg-[#090b0a] hover:bg-emerald-950 text-slate-300 hover:text-white rounded-lg border border-emerald-950/40 cursor-pointer" title="Rata Kiri">
+                  <AlignLeft class="w-4 h-4" />
+                </button>
+                <button type="button" @click="alignSelectedImage('center')" class="p-1 bg-[#090b0a] hover:bg-emerald-950 text-slate-300 hover:text-white rounded-lg border border-emerald-950/40 cursor-pointer" title="Rata Tengah">
+                  <AlignCenter class="w-4 h-4" />
+                </button>
+                <button type="button" @click="alignSelectedImage('right')" class="p-1 bg-[#090b0a] hover:bg-emerald-950 text-slate-300 hover:text-white rounded-lg border border-emerald-950/40 cursor-pointer" title="Rata Kanan">
+                  <AlignRight class="w-4 h-4" />
+                </button>
+              </div>
+
+              <!-- Delete Image -->
+              <button type="button" @click="deleteSelectedImage" class="px-2.5 py-1 bg-rose-950/60 hover:bg-rose-900 border border-rose-500/30 text-rose-300 text-xs font-semibold rounded-lg flex items-center gap-1 cursor-pointer">
+                <Trash2 class="w-3.5 h-3.5 text-rose-400" />
+                <span>Hapus</span>
+              </button>
+
+              <button type="button" @click="activeSelectedImage.classList.remove('ring-4', 'ring-emerald-500', 'rounded-lg'); activeSelectedImage = null;" class="text-slate-400 hover:text-white p-1 cursor-pointer">
+                <X class="w-4 h-4" />
+              </button>
             </div>
 
             <!-- WYSIWYG Visual Editor Mode -->
