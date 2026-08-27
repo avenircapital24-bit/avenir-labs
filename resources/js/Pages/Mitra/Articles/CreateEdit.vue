@@ -361,6 +361,16 @@ const insertImageToQuill = (url) => {
   insertHtmlSnippet(imageSnippet);
 };
 
+const openTableModal = () => {
+  lockInsertIndex();
+  showTableModal.value = true;
+};
+
+const openChartModal = () => {
+  lockInsertIndex();
+  showChartModal.value = true;
+};
+
 const insertHtmlSnippet = (snippetHtml) => {
   // Clean any stray <p> tags nested inside <th> or <td>
   const cleanSnippet = (snippetHtml || '')
@@ -368,54 +378,85 @@ const insertHtmlSnippet = (snippetHtml) => {
     .replace(/<td([^>]*)>\s*<p>(.*?)<\/p>\s*<\/td>/gi, '<td$1>$2</td>');
 
   if (quillInstance.value) {
+    const quill = quillInstance.value;
+
     try {
-      quillInstance.value.focus();
+      quill.focus();
     } catch (fErr) {}
+
+    let index = null;
+    if (pendingInsertIndex.value !== null && pendingInsertIndex.value !== undefined) {
+      index = pendingInsertIndex.value;
+      pendingInsertIndex.value = null;
+    }
+    if ((index === null || index === undefined) && savedSelectionIndex.value !== null && savedSelectionIndex.value !== undefined) {
+      index = savedSelectionIndex.value;
+    }
+    if (index === null || index === undefined) {
+      try {
+        index = Math.max(0, quill.getLength() - 1);
+      } catch (e) {
+        index = 0;
+      }
+    }
 
     let insertedSuccess = false;
 
-    // 1. Try inserting DOM Fragment directly at selection cursor position (bypasses Quill's destructive clipboard converter)
+    // 1. Primary: Use dangerouslyPasteHTML at target cursor index
     try {
-      const sel = window.getSelection();
-      if (sel && sel.rangeCount > 0) {
-        const domRange = sel.getRangeAt(0);
-        if (quillInstance.value.root && quillInstance.value.root.contains(domRange.startContainer)) {
-          const tempDiv = document.createElement('div');
-          tempDiv.innerHTML = cleanSnippet;
-
-          const fragment = document.createDocumentFragment();
-          let node;
-          while ((node = tempDiv.firstChild)) {
-            fragment.appendChild(node);
-          }
-
-          domRange.deleteContents();
-          domRange.insertNode(fragment);
-          insertedSuccess = true;
-        }
-      }
-    } catch (domErr) {
-      console.warn('DOM Fragment insertion failed:', domErr);
+      quill.clipboard.dangerouslyPasteHTML(index, cleanSnippet, 'user');
+      insertedSuccess = true;
+    } catch (e1) {
+      console.warn('dangerouslyPasteHTML with index failed:', e1);
     }
 
-    // 2. Fallback: Append DOM nodes directly to quill.root container
+    // 2. Fallback: Direct DOM range insert at active selection
+    if (!insertedSuccess) {
+      try {
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount > 0) {
+          const domRange = sel.getRangeAt(0);
+          if (quill.root && quill.root.contains(domRange.startContainer)) {
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = cleanSnippet;
+            const fragment = document.createDocumentFragment();
+            let node;
+            while ((node = tempDiv.firstChild)) {
+              fragment.appendChild(node);
+            }
+            domRange.deleteContents();
+            domRange.insertNode(fragment);
+            insertedSuccess = true;
+          }
+        }
+      } catch (domErr) {
+        console.warn('DOM Fragment insertion failed:', domErr);
+      }
+    }
+
+    // 3. Last Fallback: Append DOM nodes to quill.root
     if (!insertedSuccess) {
       try {
         const tempDiv = document.createElement('div');
         tempDiv.innerHTML = cleanSnippet;
         while (tempDiv.firstChild) {
-          quillInstance.value.root.appendChild(tempDiv.firstChild);
+          quill.root.appendChild(tempDiv.firstChild);
         }
         insertedSuccess = true;
       } catch (e2) {
-        quillInstance.value.root.innerHTML = (quillInstance.value.root.innerHTML || '') + cleanSnippet;
+        quill.root.innerHTML = (quill.root.innerHTML || '') + cleanSnippet;
       }
     }
 
     // ALWAYS synchronize form.content with real DOM innerHTML!
-    if (quillInstance.value.root) {
-      form.content = quillInstance.value.root.innerHTML;
+    if (quill.root) {
+      form.content = quill.root.innerHTML;
     }
+
+    try {
+      const newLen = quill.getLength();
+      quill.setSelection(newLen, 0);
+    } catch (setSelErr) {}
   } else {
     form.content = (form.content || '') + '\n' + cleanSnippet;
   }
@@ -1159,7 +1200,7 @@ const insertManualChart = () => {
               <div class="flex items-center gap-2">
                 <button 
                   type="button" 
-                  @click="showTableModal = true"
+                  @click="openTableModal"
                   class="px-3 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-300 flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95"
                   title="Buat & Sisipkan Tabel Manual dengan Baris/Kolom Kustom"
                 >
@@ -1168,7 +1209,7 @@ const insertManualChart = () => {
                 </button>
                 <button 
                   type="button" 
-                  @click="showChartModal = true"
+                  @click="openChartModal"
                   class="px-3 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-300 flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95"
                   title="Buat & Sisipkan Grafik Riset Saham (Bar, Line, Pie)"
                 >
