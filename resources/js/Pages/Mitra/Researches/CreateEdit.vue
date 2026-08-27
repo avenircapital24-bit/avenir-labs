@@ -33,7 +33,7 @@ const form = useForm({
   target_price: props.research?.target_price || '',
   upside: props.research?.upside || '',
   report_type: props.research?.report_type || 'Equity Research',
-  is_premium: props.research?.is_premium ? true : false,
+  is_premium: true, // Mitra research catalog is automatically premium upon approval
   pdf_path: props.research?.pdf_path || '',
   image: props.research?.image || '',
   subtitle: props.research?.subtitle || '',
@@ -140,6 +140,7 @@ const processBase64ImagesInContent = async (htmlContent) => {
 };
 
 const submit = async () => {
+  form.is_premium = true;
   let html = quillInstance.value ? quillInstance.value.root.innerHTML : form.content;
   if (html && html.includes('data:image/')) {
     html = await processBase64ImagesInContent(html);
@@ -924,30 +925,6 @@ const insertManualChart = () => {
               <div v-if="form.errors.title" class="text-xs text-rose-500 font-semibold">{{ form.errors.title }}</div>
             </div>
 
-            <!-- Slug & Posisi Penulis -->
-            <div class="space-y-1">
-              <label for="slug" class="text-xs font-bold text-slate-400 uppercase tracking-wider">URL Slug (Standar Artikel)</label>
-              <input 
-                id="slug"
-                v-model="form.slug"
-                @input="onSlugInput"
-                type="text" 
-                class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-650 focus:outline-none focus:border-emerald-500 transition-all"
-                placeholder="Otomatis dari judul jika dikosongkan"
-              />
-            </div>
-            
-            <div class="space-y-1">
-              <label for="author_role" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Posisi / Jabatan Penulis</label>
-              <input 
-                id="author_role"
-                v-model="form.author_role"
-                type="text" 
-                class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-650 focus:outline-none focus:border-emerald-500 transition-all"
-                placeholder="Contoh: Lead Equity Research Analyst"
-              />
-            </div>
-
             <!-- Ticker & Sector -->
             <div class="space-y-1">
               <label for="ticker" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Ticker</label>
@@ -1072,12 +1049,6 @@ const insertManualChart = () => {
               </div>
             </div>
             
-            <div class="space-y-1 md:col-span-2">
-              <label class="flex items-center gap-2 cursor-pointer bg-[#090b0a] border border-emerald-950/40 p-4 rounded-xl">
-                <input type="checkbox" v-model="form.is_premium" class="w-5 h-5 rounded text-emerald-600 focus:ring-emerald-500 bg-slate-900 border-slate-700" />
-                <span class="text-sm font-semibold text-slate-200">Jadikan Laporan PREMIUM (Terkunci)</span>
-              </label>
-            </div>
           </div>
 
           <div class="space-y-1">
