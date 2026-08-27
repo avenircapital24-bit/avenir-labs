@@ -448,6 +448,7 @@ const insertHtmlSnippet = (snippetHtml) => {
   if (quillInstance.value && !isRawHtmlMode.value) {
     const quill = quillInstance.value;
 
+    // 1. Focus editor to establish DOM context
     try {
       quill.focus();
     } catch (fErr) {}
@@ -460,7 +461,7 @@ const insertHtmlSnippet = (snippetHtml) => {
     if ((index === null || index === undefined) && savedSelectionIndex.value !== null && savedSelectionIndex.value !== undefined) {
       index = savedSelectionIndex.value;
     }
-    if (index === null || index === undefined) {
+    if (index === null || index === undefined || isNaN(index)) {
       try {
         index = Math.max(0, quill.getLength() - 1);
       } catch (e) {
@@ -468,9 +469,17 @@ const insertHtmlSnippet = (snippetHtml) => {
       }
     }
 
+    const maxLen = typeof quill.getLength === 'function' ? quill.getLength() : 0;
+    index = Math.max(0, Math.min(index, maxLen ? maxLen - 1 : 0));
+
+    // Force Quill selection so getSelection() is non-null for dangerouslyPasteHTML (prevents TypeError: r is null)
+    try {
+      quill.setSelection(index, 0, 'silent');
+    } catch (selErr) {}
+
     let insertedSuccess = false;
 
-    // 1. Primary: Use dangerouslyPasteHTML at target cursor index
+    // 1. Primary: dangerouslyPasteHTML with valid target index
     try {
       quill.clipboard.dangerouslyPasteHTML(index, cleanSnippet, 'user');
       insertedSuccess = true;
@@ -478,31 +487,17 @@ const insertHtmlSnippet = (snippetHtml) => {
       console.warn('dangerouslyPasteHTML with index failed:', e1);
     }
 
-    // 2. Fallback: Direct DOM range insert at active selection
+    // 2. Fallback: dangerouslyPasteHTML without index (pastes at active cursor)
     if (!insertedSuccess) {
       try {
-        const sel = window.getSelection();
-        if (sel && sel.rangeCount > 0) {
-          const domRange = sel.getRangeAt(0);
-          if (quill.root && quill.root.contains(domRange.startContainer)) {
-            const tempDiv = document.createElement('div');
-            tempDiv.innerHTML = cleanSnippet;
-            const fragment = document.createDocumentFragment();
-            let node;
-            while ((node = tempDiv.firstChild)) {
-              fragment.appendChild(node);
-            }
-            domRange.deleteContents();
-            domRange.insertNode(fragment);
-            insertedSuccess = true;
-          }
-        }
-      } catch (domErr) {
-        console.warn('DOM Fragment insertion failed:', domErr);
+        quill.clipboard.dangerouslyPasteHTML(cleanSnippet, 'user');
+        insertedSuccess = true;
+      } catch (e2) {
+        console.warn('dangerouslyPasteHTML without index failed:', e2);
       }
     }
 
-    // 3. Last Fallback: Append DOM nodes to quill.root
+    // 3. Last Fallback: Direct DOM Append to quill.root
     if (!insertedSuccess) {
       try {
         const tempDiv = document.createElement('div');
@@ -511,7 +506,7 @@ const insertHtmlSnippet = (snippetHtml) => {
           quill.root.appendChild(tempDiv.firstChild);
         }
         insertedSuccess = true;
-      } catch (e2) {
+      } catch (domErr) {
         quill.root.innerHTML = (quill.root.innerHTML || '') + cleanSnippet;
       }
     }
@@ -523,7 +518,7 @@ const insertHtmlSnippet = (snippetHtml) => {
 
     try {
       const newLen = quill.getLength();
-      quill.setSelection(newLen, 0);
+      quill.setSelection(newLen, 0, 'user');
     } catch (setSelErr) {}
   } else {
     form.content = (form.content || '') + '\n' + cleanSnippet;
