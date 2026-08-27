@@ -4,7 +4,7 @@ import { Head, useForm, Link } from '@inertiajs/vue3';
 import MitraLayout from '@/Layouts/MitraLayout.vue';
 import { 
   Save, ChevronLeft, Image as ImageIcon, Info, Table as TableIcon, 
-  BarChart3, Plus, X, Check, HelpCircle, AlertTriangle, Maximize2, Minimize2, Trash2 
+  BarChart3, Plus, X, Check, HelpCircle, AlertTriangle, Maximize2, Minimize2, Trash2, Eye 
 } from '@lucide/vue';
 import { QuillEditor } from '@vueup/vue-quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
@@ -369,6 +369,15 @@ const openTableModal = () => {
 const openChartModal = () => {
   lockInsertIndex();
   showChartModal.value = true;
+};
+
+const showPreviewModal = ref(false);
+
+const openPreviewModal = () => {
+  if (quillInstance.value && quillInstance.value.root) {
+    form.content = quillInstance.value.root.innerHTML;
+  }
+  showPreviewModal.value = true;
 };
 
 const insertHtmlSnippet = (snippetHtml) => {
@@ -1037,18 +1046,30 @@ const insertManualChart = () => {
   <MitraLayout>
     <div class="space-y-8 pb-12">
       <!-- Header -->
-      <div class="flex items-center gap-4">
-        <Link :href="route('mitra.articles.index')" class="p-2 bg-[#121614] border border-emerald-950/25 hover:bg-[#090b0a] rounded-xl text-slate-400 hover:text-slate-200 transition-colors">
-          <ChevronLeft class="w-5 h-5" />
-        </Link>
-        <div>
-          <h2 class="text-3xl font-extrabold tracking-tight text-white">
-            {{ isEdit ? 'Edit Artikel Riset' : 'Tambah Artikel Riset' }}
-          </h2>
-          <p class="text-sm text-slate-400 mt-1">
-            Gunakan editor profesional di bawah untuk membuat analisa riset ekuitas lengkap dengan gambar, tabel, dan grafik.
-          </p>
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-4">
+          <Link :href="route('mitra.articles.index')" class="p-2 bg-[#121614] border border-emerald-950/25 hover:bg-[#090b0a] rounded-xl text-slate-400 hover:text-slate-200 transition-colors">
+            <ChevronLeft class="w-5 h-5" />
+          </Link>
+          <div>
+            <h2 class="text-3xl font-extrabold tracking-tight text-white">
+              {{ isEdit ? 'Edit Artikel Riset' : 'Tambah Artikel Riset' }}
+            </h2>
+            <p class="text-sm text-slate-400 mt-1">
+              Gunakan editor profesional di bawah untuk membuat analisa riset ekuitas lengkap dengan gambar, tabel, dan grafik.
+            </p>
+          </div>
         </div>
+
+        <!-- LIVE PREVIEW BUTTON AT HEADER -->
+        <button 
+          type="button" 
+          @click="openPreviewModal"
+          class="px-4 py-2.5 bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 text-xs font-bold rounded-xl flex items-center gap-2 transition-all cursor-pointer shadow-lg shadow-emerald-950/40 active:scale-95"
+        >
+          <Eye class="w-4 h-4 text-emerald-400" />
+          <span>👁️ Pratinjau / Preview Live</span>
+        </button>
       </div>
 
       <!-- Alert Catatan Revisi dari Tim Internal -->
@@ -1212,6 +1233,17 @@ const insertManualChart = () => {
                   + Buat Grafik Riset
                 </button>
 
+                <!-- Live Preview Button inside Editor Header -->
+                <button 
+                  type="button" 
+                  @click="openPreviewModal"
+                  class="px-3 py-1.5 bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 text-xs font-bold rounded-lg flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95"
+                  title="Tampilkan Pratinjau Tampilan Artikel Sebelum Disimpan"
+                >
+                  <Eye class="w-3.5 h-3.5 text-emerald-400" />
+                  <span>👁️ Pratinjau Live</span>
+                </button>
+
                 <!-- Fullscreen Toggle Button -->
                 <button 
                   type="button" 
@@ -1352,7 +1384,17 @@ const insertManualChart = () => {
 
         </div>
 
-        <div class="px-6 py-4 bg-[#090b0a]/40 border-t border-emerald-950/30 flex justify-end">
+        <div class="px-6 py-4 bg-[#090b0a]/40 border-t border-emerald-950/30 flex items-center justify-between">
+          <!-- Live Preview Action Button at Bottom -->
+          <button 
+            type="button" 
+            @click="openPreviewModal"
+            class="px-4 py-2.5 bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 text-xs font-bold rounded-xl flex items-center gap-2 transition-all cursor-pointer active:scale-95"
+          >
+            <Eye class="w-4 h-4 text-emerald-400" />
+            <span>👁️ Pratinjau Live</span>
+          </button>
+
           <button 
             type="submit" 
             :disabled="form.processing"
@@ -1363,6 +1405,83 @@ const insertManualChart = () => {
           </button>
         </div>
       </form>
+    </div>
+
+    <!-- LIVE ARTICLE PREVIEW MODAL -->
+    <div v-if="showPreviewModal" class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fade-in overflow-y-auto">
+      <div class="bg-[#0e1210] border border-emerald-500/30 rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden my-auto">
+        <!-- Modal Header -->
+        <div class="flex items-center justify-between px-6 py-4 border-b border-emerald-950/60 bg-[#121614]">
+          <div class="flex items-center gap-2.5">
+            <div class="p-2 bg-emerald-500/10 rounded-xl text-emerald-400 border border-emerald-500/20">
+              <Eye class="w-5 h-5" />
+            </div>
+            <div>
+              <h3 class="text-base font-bold text-white">Live Preview / Pratinjau Tampilan Artikel</h3>
+              <p class="text-xs text-slate-400">Tampilan persis yang akan dilihat oleh pembaca di halaman publik</p>
+            </div>
+          </div>
+          <button type="button" @click="showPreviewModal = false" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer">
+            <X class="w-5 h-5" />
+          </button>
+        </div>
+
+        <!-- Modal Content Preview Body -->
+        <div class="p-6 md:p-8 overflow-y-auto space-y-6 flex-1 text-slate-100">
+          <!-- Category & Status Badge -->
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-3 py-1 bg-emerald-950/80 text-emerald-300 border border-emerald-800/50 rounded-full text-xs font-bold uppercase tracking-wider">
+              {{ form.category || 'Artikel Riset' }}
+            </span>
+            <span v-if="form.tags" class="text-xs text-slate-400 font-medium">
+              Tags: {{ form.tags }}
+            </span>
+          </div>
+
+          <!-- Article Title -->
+          <h1 class="text-2xl md:text-4xl font-extrabold text-white leading-tight tracking-tight">
+            {{ form.title || 'Judul Artikel Belum Diisi' }}
+          </h1>
+
+          <!-- Excerpt -->
+          <p v-if="form.excerpt" class="text-base text-slate-300 italic border-l-4 border-emerald-500 pl-4 py-1 bg-emerald-950/20 rounded-r-xl">
+            {{ form.excerpt }}
+          </p>
+
+          <!-- Cover Image -->
+          <div v-if="imagePreview" class="rounded-2xl overflow-hidden border border-emerald-950/40 shadow-xl max-h-[400px]">
+            <img :src="imagePreview" alt="Cover Preview" class="w-full h-full object-cover max-h-[400px]" />
+          </div>
+
+          <!-- Formatted Article Content Body -->
+          <div class="border-t border-emerald-950/60 pt-6 mt-6">
+            <div class="text-xs font-bold uppercase tracking-widest text-emerald-400 mb-4 flex items-center gap-2">
+              <span>Isi Artikel</span>
+              <div class="h-px flex-1 bg-emerald-950/60"></div>
+            </div>
+            <div 
+              v-if="form.content" 
+              class="prose prose-invert prose-emerald max-w-none text-slate-200 leading-relaxed text-sm md:text-base space-y-4 quill-wrapper ql-editor px-0"
+              v-html="form.content"
+            ></div>
+            <div v-else class="text-sm text-slate-500 italic py-8 text-center bg-[#090b0a] rounded-xl border border-dashed border-emerald-950/40">
+              (Belum ada isi konten artikel yang ditulis)
+            </div>
+          </div>
+        </div>
+
+        <!-- Modal Footer -->
+        <div class="px-6 py-4 bg-[#090b0a] border-t border-emerald-950/60 flex items-center justify-between">
+          <span class="text-xs text-slate-400">Mode Pratinjau Penulis</span>
+          <button 
+            type="button" 
+            @click="showPreviewModal = false" 
+            class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-emerald-600/20 transition-all cursor-pointer active:scale-95"
+          >
+            Tutup Pratinjau & Lanjutkan Edit
+          </button>
+        </div>
+      </div>
     </div>
 
 
