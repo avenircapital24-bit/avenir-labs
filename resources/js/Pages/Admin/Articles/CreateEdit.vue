@@ -324,6 +324,30 @@ const triggerImageUpload = () => {
   }
 };
 
+const lastClickedParagraphNode = ref(null);
+
+const handleEditorInteraction = (e) => {
+  if (!quillInstance.value || !quillInstance.value.root) return;
+
+  try {
+    const sel = quillInstance.value.getSelection();
+    if (sel && typeof sel.index === 'number') {
+      savedSelectionIndex.value = sel.index;
+    }
+  } catch (err) {}
+
+  if (e && e.target) {
+    let target = e.target;
+    const root = quillInstance.value.root;
+    while (target && target !== root && target.parentNode !== root) {
+      target = target.parentNode;
+    }
+    if (target && target.parentNode === root) {
+      lastClickedParagraphNode.value = target;
+    }
+  }
+};
+
 const onEditorReady = (quill) => {
   quillInstance.value = quill;
 
@@ -365,9 +389,17 @@ const onEditorReady = (quill) => {
 
   addTooltipsToQuillToolbar(quill);
   quill.root.addEventListener('paste', handleEditorPaste);
-  quill.root.addEventListener('click', updateActiveTableCell);
-  quill.root.addEventListener('keyup', updateActiveTableCell);
-  quill.root.addEventListener('click', handleEditorImageClick);
+  quill.root.addEventListener('click', (e) => {
+    updateActiveTableCell(e);
+    handleEditorImageClick(e);
+    handleEditorInteraction(e);
+  });
+  quill.root.addEventListener('keyup', (e) => {
+    updateActiveTableCell(e);
+    handleEditorInteraction(e);
+  });
+  quill.root.addEventListener('mousedown', handleEditorInteraction);
+  quill.root.addEventListener('focus', handleEditorInteraction);
 };
 
 const ensureValidQuillSelection = (quill, targetIndex) => {
@@ -692,7 +724,9 @@ const insertHtmlSnippet = (snippetHtml) => {
 
     let insertBeforeChild = null;
 
-    if (children.length > 0 && targetIndex !== null && targetIndex !== undefined && targetIndex >= 0) {
+    if (lastClickedParagraphNode.value && lastClickedParagraphNode.value.parentNode === rootEl) {
+      insertBeforeChild = lastClickedParagraphNode.value.nextSibling;
+    } else if (children.length > 0 && targetIndex !== null && targetIndex !== undefined && targetIndex >= 0) {
       let currLen = 0;
       for (let child of children) {
         currLen += (child.textContent || '').length + 1;
