@@ -344,17 +344,19 @@ const handleEditorPaste = async (e) => {
 
   const htmlData = clipboardData.getData('text/html');
 
-  // Handle pasted article content with external images (Detik, CNBC, Kompas, etc.)
-  if (htmlData && htmlData.includes('<img')) {
+  // Handle pasted article content from web pages (Detik, CNBC, Kompas, etc.)
+  if (htmlData && (htmlData.includes('<img') || htmlData.includes('<p') || htmlData.includes('<h'))) {
     try {
       const parser = new DOMParser();
       const doc = parser.parseFromString(htmlData, 'text/html');
+      
+      // Clean up & fix external images
       const imgs = doc.querySelectorAll('img');
-
       imgs.forEach(img => {
         let realSrc = img.getAttribute('data-src') || 
                       img.getAttribute('data-original') || 
                       img.getAttribute('data-lazy-src') || 
+                      img.getAttribute('data-actualsrc') ||
                       img.getAttribute('src');
 
         if (realSrc) {
@@ -368,9 +370,11 @@ const handleEditorPaste = async (e) => {
         img.removeAttribute('loading');
         img.style.maxWidth = '100%';
         img.style.height = 'auto';
+        img.style.display = 'block';
+        img.style.margin = '1rem auto';
       });
 
-      // Unwrap figure/picture containers for Quill 1.3 compatibility
+      // Unwrap figure/picture containers for editor compatibility
       const figures = doc.querySelectorAll('figure, picture');
       figures.forEach(fig => {
         const img = fig.querySelector('img');
@@ -385,6 +389,7 @@ const handleEditorPaste = async (e) => {
       const cleanedHtml = doc.body.innerHTML;
       if (cleanedHtml && cleanedHtml.trim()) {
         e.preventDefault();
+        e.stopPropagation();
         lockInsertIndex();
         insertHtmlSnippet(cleanedHtml);
         return;
@@ -401,6 +406,7 @@ const handleEditorPaste = async (e) => {
       const item = items[i];
       if (item.type.indexOf('image') !== -1) {
         e.preventDefault();
+        e.stopPropagation();
         const file = item.getAsFile();
         if (file) {
           lockInsertIndex();
@@ -409,13 +415,6 @@ const handleEditorPaste = async (e) => {
       }
     }
   }
-
-  setTimeout(async () => {
-    let currentHtml = quillInstance.value ? quillInstance.value.root.innerHTML : form.content;
-    if (currentHtml && currentHtml.includes('data:image/')) {
-      form.content = await processBase64ImagesInContent(currentHtml);
-    }
-  }, 100);
 };
 
 const uploadAndInsertImage = async (file) => {
@@ -518,106 +517,74 @@ const openPreviewModal = () => {
 };
 
 const insertHtmlSnippet = (snippetHtml) => {
+  if (!snippetHtml || !snippetHtml.trim()) return;
+
   const cleanSnippet = (snippetHtml || '')
     .replace(/<th([^>]*)>\s*<p>(.*?)<\/p>\s*<\/th>/gi, '<th$1>$2</th>')
     .replace(/<td([^>]*)>\s*<p>(.*?)<\/p>\s*<\/td>/gi, '<td$1>$2</td>');
 
-  if (quillInstance.value) {
+  if (quillInstance.value && quillInstance.value.root) {
     const quill = quillInstance.value;
+    const rootEl = quill.root;
 
     let targetIndex = pendingInsertIndex.value ?? savedSelectionIndex.value;
     pendingInsertIndex.value = null;
 
-    const totalLen = quill.getLength();
-    if (targetIndex === null || targetIndex === undefined || isNaN(targetIndex) || targetIndex < 0) {
-      targetIndex = Math.max(0, totalLen - 1);
-    }
-    targetIndex = Math.min(targetIndex, Math.max(0, totalLen - 1));
+    const children = Array.from(rootEl.children || []);
 
-    // Temporarily patch quill.selection.getRange to prevent Quill 1.3 "r is null" crash when modal is open!
-    const originalGetRange = quill.selection ? quill.selection.getRange : null;
-    if (quill.selection) {
-      quill.selection.getRange = function() {
-        try {
-          if (originalGetRange) {
-            const res = originalGetRange.apply(this, arguments);
-            if (res && res[0]) return res;
-          }
-        } catch (e) {}
-        return [{ index: targetIndex, length: 0 }, {}];
-      };
-    }
+    // 1. Create temporary container for parsing HTML nodes
+    const tempContainer = document.createElement('div');
+    tempContainer.innerHTML = cleanSnippet;
 
-    let insertedSuccess = false;
+    // 2. Find target location in quill.root children
+    let insertBeforeChild = null;
 
-    // 1. Primary: If it contains table, use customTable Blot insertion for Quill 1.3
-    if (cleanSnippet.includes('<table') || cleanSnippet.includes('custom-table-wrapper')) {
-      try {
-        const tempDiv = document.createElement('div');
-        tempDiv.innerHTML = cleanSnippet;
-        const tableEl = tempDiv.querySelector('table');
-        if (tableEl) {
-          quill.insertEmbed(targetIndex, 'customTable', tableEl.outerHTML, 'user');
-          quill.insertText(targetIndex + 1, '\n', 'user');
-          insertedSuccess = true;
+    if (children.length > 0 && targetIndex !== null && targetIndex !== undefined && targetIndex >= 0) {
+      let currLen = 0;
+      for (let child of children) {
+        currLen += (child.textContent || '').length + 1;
+        if (currLen >= targetIndex) {
+          insertBeforeChild = child.nextSibling;
+          break;
         }
-      } catch (blotErr) {
-        console.warn('Custom table blot insertion fallback:', blotErr);
       }
     }
 
-    // 2. Secondary: dangerouslyPasteHTML at exact targetIndex
-    if (!insertedSuccess) {
-      try {
-        quill.clipboard.dangerouslyPasteHTML(targetIndex, cleanSnippet, 'user');
-        insertedSuccess = true;
-      } catch (e1) {
-        console.warn('dangerouslyPasteHTML failed at index, using DOM position fallback:', e1);
+    // 3. Insert DOM nodes directly into quill.root
+    let firstInsertedNode = null;
+    while (tempContainer.firstChild) {
+      const node = tempContainer.firstChild;
+      if (!firstInsertedNode) firstInsertedNode = node;
+      if (insertBeforeChild && insertBeforeChild.parentNode === rootEl) {
+        rootEl.insertBefore(node, insertBeforeChild);
+      } else {
+        rootEl.appendChild(node);
       }
     }
 
-    // Restore original getRange method
-    if (quill.selection && originalGetRange) {
-      quill.selection.getRange = originalGetRange;
+    // Handle empty editor state
+    if (!rootEl.innerHTML || !rootEl.innerHTML.trim()) {
+      rootEl.innerHTML = cleanSnippet + '<p><br></p>';
     }
 
-    // 3. DOM Fallback: Insert snippet at target position in quill.root children
-    if (!insertedSuccess) {
+    // 4. Sync Vue reactive model immediately
+    form.content = rootEl.innerHTML;
+
+    // 5. Move cursor/focus safely in DOM
+    setTimeout(() => {
       try {
-        const tempDiv = document.createElement('div');
-        tempDiv.innerHTML = cleanSnippet;
-
-        const children = Array.from(quill.root.children);
-        let insertBeforeChild = null;
-
-        if (children.length > 0) {
-          let currLen = 0;
-          for (let child of children) {
-            currLen += (child.textContent || '').length + 1;
-            if (currLen >= targetIndex) {
-              insertBeforeChild = child.nextSibling;
-              break;
-            }
+        if (firstInsertedNode) {
+          const sel = window.getSelection();
+          if (sel) {
+            const range = document.createRange();
+            range.setStartAfter(firstInsertedNode);
+            range.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(range);
           }
         }
-
-        let node;
-        while ((node = tempDiv.firstChild)) {
-          if (insertBeforeChild && insertBeforeChild.parentNode === quill.root) {
-            quill.root.insertBefore(node, insertBeforeChild);
-          } else {
-            quill.root.appendChild(node);
-          }
-        }
-        insertedSuccess = true;
-      } catch (domErr) {
-        quill.root.innerHTML = (quill.root.innerHTML || '') + '<p><br></p>' + cleanSnippet;
-      }
-    }
-
-    if (quill.root) {
-      form.content = quill.root.innerHTML;
-    }
+      } catch (e) {}
+    }, 50);
   } else {
     form.content = (form.content || '') + '\n<p><br></p>' + cleanSnippet;
   }
