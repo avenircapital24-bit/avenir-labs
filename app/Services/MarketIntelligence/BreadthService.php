@@ -279,6 +279,12 @@ class BreadthService
                     if ($code === 'COMPOSITE' || $code === 'IHSG') {
                         $prev  = (float)$sheet->getCell("E{$r}")->getValue();
                         $close = (float)$sheet->getCell("K{$r}")->getValue();
+                        if ($close <= 0) {
+                            $close = (float)$sheet->getCell("G{$r}")->getValue();
+                        }
+                        if ($close <= 0) {
+                            $close = (float)$sheet->getCell("D{$r}")->getValue();
+                        }
                         $changeAbs = (float)$sheet->getCell("H{$r}")->getValue();
                         break;
                     }
