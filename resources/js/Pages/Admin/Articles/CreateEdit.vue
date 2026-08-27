@@ -9,29 +9,14 @@ import {
 } from '@lucide/vue';
 import { QuillEditor, Quill } from '@vueup/vue-quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
+import QuillBetterTable from 'quill-better-table';
+import 'quill-better-table/dist/quill-better-table.css';
 
 if (Quill) {
   try {
-    const BlockEmbed = Quill.import('blots/block/embed');
-    class CustomTableBlot extends BlockEmbed {
-      static create(value) {
-        const node = super.create();
-        node.setAttribute('class', 'custom-table-wrapper my-6 overflow-x-auto');
-        if (typeof value === 'string') {
-          node.innerHTML = value;
-        } else if (value && value.html) {
-          node.innerHTML = value.html;
-        }
-        return node;
-      }
-      static value(node) {
-        return node.innerHTML;
-      }
-    }
-    CustomTableBlot.blotName = 'customTable';
-    CustomTableBlot.tagName = 'div';
-    CustomTableBlot.className = 'custom-table-wrapper';
-    Quill.register(CustomTableBlot, true);
+    Quill.register({
+      'modules/better-table': QuillBetterTable
+    }, true);
   } catch (e) {}
 }
 
@@ -248,6 +233,26 @@ const toolbarOptions = [
   ['link', 'image', 'customTableBtn', 'customChartBtn'],
   ['clean']
 ];
+
+const editorOptions = computed(() => {
+  return {
+    theme: 'snow',
+    modules: {
+      toolbar: toolbarOptions,
+      table: false,
+      'better-table': {
+        operationMenu: {
+          items: {
+            unmergeCells: { text: 'Bagi Sel' }
+          }
+        }
+      },
+      keyboard: {
+        bindings: QuillBetterTable ? QuillBetterTable.keyboardBindings : {}
+      }
+    }
+  };
+});
 
 const addTooltipsToQuillToolbar = (quill) => {
   const toolbarContainer = quill.container.previousSibling;
@@ -1928,8 +1933,7 @@ const insertDivider = () => {
               ]"
             >
               <QuillEditor 
-                theme="snow" 
-                :toolbar="toolbarOptions"
+                :options="editorOptions"
                 v-model:content="form.content" 
                 contentType="html"
                 @ready="onEditorReady"
