@@ -536,6 +536,31 @@ const onEditorReady = (quill) => {
     }
   }
 
+  // Automatic Clipboard Paste Sanitizer: Strip inline dark text colors & white backgrounds
+  if (quill.clipboard && typeof quill.clipboard.addMatcher === 'function') {
+    try {
+      quill.clipboard.addMatcher(Node.ELEMENT_NODE, (node, delta) => {
+        delta.ops.forEach(op => {
+          if (op.attributes) {
+            if (op.attributes.color) {
+              const col = String(op.attributes.color).toLowerCase();
+              if (col === '#000000' || col === '#000' || col === 'black' || col.includes('0, 0, 0') || col.includes('33, 37, 41') || col.includes('rgb(0,') || col.includes('rgb(17,') || col.includes('rgb(21,')) {
+                delete op.attributes.color;
+              }
+            }
+            if (op.attributes.background) {
+              const bg = String(op.attributes.background).toLowerCase();
+              if (bg === '#ffffff' || bg === '#fff' || bg === 'white' || bg.includes('255, 255, 255')) {
+                delete op.attributes.background;
+              }
+            }
+          }
+        });
+        return delta;
+      });
+    } catch (e) {}
+  }
+
   quill.on('selection-change', (range) => {
     if (range && typeof range.index === 'number') {
       if (pendingInsertIndex.value === null) {
@@ -2483,6 +2508,32 @@ const insertManualChart = () => {
 .quill-wrapper .ql-editor {
   padding: 1.25rem 1.5rem !important;
   line-height: 1.75 !important;
+  color: #f8fafc !important;
+}
+
+.quill-wrapper .ql-editor p,
+.quill-wrapper .ql-editor span,
+.quill-wrapper .ql-editor div,
+.quill-wrapper .ql-editor li,
+.quill-wrapper .ql-editor font {
+  color: #f8fafc;
+}
+
+.quill-wrapper .ql-editor [style*="color: rgb(0,"],
+.quill-wrapper .ql-editor [style*="color: rgb(17,"],
+.quill-wrapper .ql-editor [style*="color: rgb(21,"],
+.quill-wrapper .ql-editor [style*="color: rgb(33,"],
+.quill-wrapper .ql-editor [style*="color: black"],
+.quill-wrapper .ql-editor [style*="color: #000"],
+.quill-wrapper .ql-editor [style*="color:#000"] {
+  color: #f8fafc !important;
+}
+
+.quill-wrapper .ql-editor [style*="background-color: rgb(255,"],
+.quill-wrapper .ql-editor [style*="background-color: white"],
+.quill-wrapper .ql-editor [style*="background-color: #fff"],
+.quill-wrapper .ql-editor [style*="background-color:#fff"] {
+  background-color: transparent !important;
 }
 
 .quill-wrapper .ql-editor.ql-blank::before {
