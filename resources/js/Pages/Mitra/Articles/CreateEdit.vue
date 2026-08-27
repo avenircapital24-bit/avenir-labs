@@ -478,6 +478,37 @@ const onEditorReady = (quill) => {
     }
   });
 
+  // Patch quill.selection.normalizedToRange & getRange to prevent "r is null" crashes in Quill core when focus is lost during toolbar actions
+  if (quill.selection) {
+    if (typeof quill.selection.normalizedToRange === 'function') {
+      const origNormalizedToRange = quill.selection.normalizedToRange.bind(quill.selection);
+      quill.selection.normalizedToRange = function(range) {
+        if (!range) return null;
+        try {
+          return origNormalizedToRange(range);
+        } catch (e) {
+          return null;
+        }
+      };
+    }
+
+    if (typeof quill.selection.getRange === 'function') {
+      const origGetRange = quill.selection.getRange.bind(quill.selection);
+      quill.selection.getRange = function() {
+        try {
+          return origGetRange();
+        } catch (e) {
+          const fallbackIdx = (pendingInsertIndex.value !== null && pendingInsertIndex.value !== undefined)
+            ? pendingInsertIndex.value
+            : ((savedSelectionIndex.value !== null && savedSelectionIndex.value !== undefined)
+                ? savedSelectionIndex.value
+                : Math.max(0, quill.getLength() - 1));
+          return [{ index: fallbackIdx, length: 0 }, null];
+        }
+      };
+    }
+  }
+
   // Render SVG icons for Undo, Redo, Table & Chart inside Quill toolbar
   const undoBtn = quill.container.previousSibling?.querySelector('.ql-undo');
   if (undoBtn) {
