@@ -524,10 +524,10 @@ class DeskBriefController extends Controller
         $periodConclusionEngine = app(\App\Services\MarketIntelligence\PeriodConclusionEngine::class);
         $periodConclusion = $periodConclusionEngine->generateConclusion($date);
 
-        $latestPriceDateForStocks = \App\Models\StockPrice::whereDate('date', '<=', $date)->max('date');
+        $latestPriceDateForStocks = \App\Models\StockPrice::where('date', '<=', $date . ' 23:59:59')->max('date');
         $pricesMap = collect();
         if ($latestPriceDateForStocks) {
-            $pricesMap = \App\Models\StockPrice::whereDate('date', $latestPriceDateForStocks)
+            $pricesMap = \App\Models\StockPrice::where('date', $latestPriceDateForStocks)
                 ->get()
                 ->keyBy('kode');
         }
@@ -607,7 +607,7 @@ class DeskBriefController extends Controller
             ->toArray();
 
         if (count($dates22) < 22) {
-            $spDates = \App\Models\StockPrice::whereDate('date', '<=', $date)
+            $spDates = \App\Models\StockPrice::where('date', '<=', $date . ' 23:59:59')
                 ->distinct()
                 ->orderBy('date', 'desc')
                 ->limit(22)
@@ -640,28 +640,48 @@ class DeskBriefController extends Controller
             $rrgSector = json_decode(file_get_contents($secJson), true);
             $rrgStocks = json_decode(file_get_contents($stkJson), true);
         } else {
-            // Slow-path: Export CSV & run Python script ONCE
-            $pricesCsv = $bridge->exportPricesCsv($rrgDate, 25);
-            $benchCsv = $bridge->exportBenchmarkCsv($rrgDate, 25);
-            $secCsv = $bridge->exportSectorMasterCsv($rrgDate);
-            $secPricesCsv = $bridge->exportSectorPricesCsv($rrgDate, 25);
-
-            $payload = $bridge->run('rrg_jdk.py', [
-                '--prices' => $pricesCsv,
-                '--benchmark' => $benchCsv,
-                '--sector-master' => $secCsv,
-                '--sector-prices' => $secPricesCsv,
-                '--output-dir' => $outDir,
-            ], $secJson);
-
-            if ($payload) {
-                $rrgSector = $payload;
-                if (file_exists($stkJson)) {
-                    $rrgStocks = json_decode(file_get_contents($stkJson), true);
+            // Fallback: check if ANY recent rrg_*.json exists in python_bridge folder to serve instantly!
+            $baseBridgeDir = $bridge->getTempDir();
+            $recentDirs = glob($baseBridgeDir . '/rrg_*', GLOB_ONLYDIR);
+            $foundFallback = false;
+            if (!empty($recentDirs)) {
+                rsort($recentDirs);
+                foreach ($recentDirs as $rDir) {
+                    $fSec = $rDir . "/rrg_sector.json";
+                    $fStk = $rDir . "/rrg_stocks.json";
+                    if (file_exists($fSec) && file_exists($fStk)) {
+                        $rrgSector = json_decode(file_get_contents($fSec), true);
+                        $rrgStocks = json_decode(file_get_contents($fStk), true);
+                        $foundFallback = true;
+                        break;
+                    }
                 }
             }
 
-            $bridge->cleanup([$pricesCsv, $benchCsv, $secCsv, $secPricesCsv]);
+            if (!$foundFallback) {
+                // Slow-path: Export CSV & run Python script ONCE
+                $pricesCsv = $bridge->exportPricesCsv($rrgDate, 25);
+                $benchCsv = $bridge->exportBenchmarkCsv($rrgDate, 25);
+                $secCsv = $bridge->exportSectorMasterCsv($rrgDate);
+                $secPricesCsv = $bridge->exportSectorPricesCsv($rrgDate, 25);
+
+                $payload = $bridge->run('rrg_jdk.py', [
+                    '--prices' => $pricesCsv,
+                    '--benchmark' => $benchCsv,
+                    '--sector-master' => $secCsv,
+                    '--sector-prices' => $secPricesCsv,
+                    '--output-dir' => $outDir,
+                ], $secJson);
+
+                if ($payload) {
+                    $rrgSector = $payload;
+                    if (file_exists($stkJson)) {
+                        $rrgStocks = json_decode(file_get_contents($stkJson), true);
+                    }
+                }
+
+                $bridge->cleanup([$pricesCsv, $benchCsv, $secCsv, $secPricesCsv]);
+            }
         }
 
         $macroSnapshots = MarketSnapshot::whereIn('symbol_or_metric', [
