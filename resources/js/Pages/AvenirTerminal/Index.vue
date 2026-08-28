@@ -95,10 +95,10 @@ onMounted(() => {
             if (verifyDataLoaded()) {
                 markComplete();
             } else {
-                loadError.value = 'Proses mengunduh dataset emiten memakan waktu terlalu lama. Pastikan koneksi internet Anda stabil.';
+                loadError.value = 'Proses mengunduh dataset emiten memakan waktu lebih lama dari biasanya (~21 MB). Pastikan koneksi internet Anda stabil.';
             }
         }
-    }, 30000);
+    }, 120000);
 
     // Force purge stale in-memory datasets when mounting or updating versions
     const CURRENT_VERSION = '3.1.0';
