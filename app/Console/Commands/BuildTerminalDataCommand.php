@@ -159,20 +159,52 @@ class BuildTerminalDataCommand extends Command
         // CATATAN: Data 2020 sangat fragmentar (~4 hari per emiten) sehingga menyebabkan gap >398 hari
         // yang merusak rendering chart candlestick. Data dimulai dari 2021-01-01.
         $this->info('Mengambil data harga harian dari stock_prices (mulai 2021-01-01)...');
-        $allStockPrices = DB::table('stock_prices')
-            ->select('kode', 'date', 'close', 'open', 'high', 'low', 'volume', 'value', 'frequency', 'last_price')
-            ->whereNotNull('close')
-            ->where('date', '>=', '2021-01-01')
-            ->orderBy('date', 'asc')
-            ->get()
-            ->groupBy('kode');
 
         $riskDataMap = [];
         $latestPriceMap = [];
+        $flowDataMap = [];
+        $smiDataMap = [];
         $allDates = [];
 
-        foreach ($allStockPrices as $code => $prices) {
-            $dates = [];
+        // Pre-fetch list tanggal aktif bursa
+        $datesRaw = DB::table('stock_prices')
+            ->whereNotNull('close')
+            ->where('date', '>=', '2021-01-01')
+            ->distinct()
+            ->orderBy('date', 'asc')
+            ->pluck('date');
+
+        foreach ($datesRaw as $dVal) {
+            $dStr = substr((string)$dVal, 0, 10);
+            $allDates[$dStr] = true;
+        }
+
+        $dates = array_keys($allDates);
+        sort($dates);
+        $maxDate = end($dates) ?: '2026-08-10';
+
+        // Memory efficient cursor for foreign flow
+        $allForeignFlows = [];
+        if (Schema::hasTable('foreign_flow_daily')) {
+            foreach (DB::table('foreign_flow_daily')->select('kode', 'date', 'foreign_buy', 'foreign_sell', 'foreign_net')->cursor() as $r) {
+                $dStrKey = substr((string)$r->date, 0, 10);
+                $allForeignFlows[$r->kode][$dStrKey] = $r;
+            }
+        }
+
+        // Processing emiten by emiten to keep PHP memory usage < 40MB
+        foreach ($tickers as $code) {
+            $prices = DB::table('stock_prices')
+                ->select('kode', 'date', 'close', 'open', 'high', 'low', 'volume', 'value', 'frequency', 'last_price')
+                ->where('kode', $code)
+                ->whereNotNull('close')
+                ->where('date', '>=', '2021-01-01')
+                ->orderBy('date', 'asc')
+                ->get();
+
+            if ($prices->isEmpty()) continue;
+
+            $tDates = [];
             $close = [];
             $open = [];
             $high = [];
@@ -193,9 +225,7 @@ class BuildTerminalDataCommand extends Command
                 $finalHigh = $hVal > 0 ? max($hVal, $cVal, $finalOpen) : max($cVal, $finalOpen);
                 $finalLow = $lVal > 0 ? min($lVal, $cVal, $finalOpen) : min($cVal, $finalOpen);
 
-                // Hanya menyajikan hari bursa aktif (trading days) tanpa menyisapkan candle sintetis pada tanggal merah/libur bursa
-                $dates[] = $dStr;
-                $allDates[$dStr] = true;
+                $tDates[] = $dStr;
                 $close[] = $cVal;
                 $open[] = $finalOpen;
                 $high[] = $finalHigh;
@@ -207,7 +237,7 @@ class BuildTerminalDataCommand extends Command
                 $latestPriceMap[$code] = end($close);
                 $riskDataMap[$code] = [
                     'ticker' => $code,
-                    'dates' => $dates,
+                    'dates' => $tDates,
                     'close' => $close,
                     'open' => $open,
                     'high' => $high,
@@ -216,30 +246,7 @@ class BuildTerminalDataCommand extends Command
                     'is_dummy' => false,
                 ];
             }
-        }
 
-        $dates = array_keys($allDates);
-        sort($dates);
-        $maxDate = end($dates) ?: '2026-08-10';
-        $this->info("Tanggal EOD terbaru di stock_prices: {$maxDate} (Total emiten ber-harga: " . count($riskDataMap) . ")");
-
-        // Query data foreign flow dari foreign_flow_daily jika tabel tersedia
-        $allForeignFlows = [];
-        if (Schema::hasTable('foreign_flow_daily')) {
-            $ffRaw = DB::table('foreign_flow_daily')
-                ->select('kode', 'date', 'foreign_buy', 'foreign_sell', 'foreign_net')
-                ->get();
-            foreach ($ffRaw as $r) {
-                $dStrKey = substr((string)$r->date, 0, 10);
-                $allForeignFlows[$r->kode][$dStrKey] = $r;
-            }
-            unset($ffRaw);
-        }
-
-        $flowDataMap = [];
-        $smiDataMap = [];
-
-        foreach ($allStockPrices as $code => $prices) {
             $ffItems = $allForeignFlows[$code] ?? [];
             $flowDaily = [];
             $smiDaily = [];
@@ -248,7 +255,7 @@ class BuildTerminalDataCommand extends Command
             $prevSmi = 100.0;
 
             $recentPrices = $prices->take(-90);
-            foreach ($recentPrices as $pIdx => $p) {
+            foreach ($recentPrices as $p) {
                 $dStr = substr((string)$p->date, 0, 10);
                 $cVal = (float)$p->close;
                 if ($cVal <= 0) continue;
@@ -337,6 +344,8 @@ class BuildTerminalDataCommand extends Command
                 ];
             }
         }
+
+        $this->info("Tanggal EOD terbaru di stock_prices: {$maxDate} (Total emiten ber-harga: " . count($riskDataMap) . ")");
 
         // 3. Query data keuangan dari emiten_financials
         $financialsRaw = EmitenFinancial::whereIn('kode', $tickers)
