@@ -31,7 +31,7 @@ class ConfluenceService
 
         $latestPriceDateForFlow = \App\Models\StockPrice::whereNotNull('foreign_net')
             ->where('foreign_net', '!=', 0)
-            ->whereDate('date', '<=', $date)
+            ->where('date', '<=', $date . ' 23:59:59')
             ->max('date');
 
         // Fallback: ambil dari foreign_flow_daily jika stock_prices belum punya data foreign
@@ -39,16 +39,16 @@ class ConfluenceService
         $foreignNets = collect();
 
         if ($latestPriceDateForFlow) {
-            $foreignNets = \App\Models\StockPrice::whereDate('date', $latestPriceDateForFlow)
+            $foreignNets = \App\Models\StockPrice::where('date', $latestPriceDateForFlow)
                 ->whereNotNull('foreign_net')
                 ->get(['kode as code', 'foreign_net'])
                 ->keyBy('code');
         }
 
         if ($foreignNets->isEmpty()) {
-            $latestFlowDate = \App\Models\ForeignFlowDaily::whereDate('date', '<=', $date)->max('date');
+            $latestFlowDate = \App\Models\ForeignFlowDaily::where('date', '<=', $date . ' 23:59:59')->max('date');
             if ($latestFlowDate) {
-                $foreignNets = \App\Models\ForeignFlowDaily::whereDate('date', $latestFlowDate)
+                $foreignNets = \App\Models\ForeignFlowDaily::where('date', $latestFlowDate)
                     ->get(['kode as code', DB::raw('(foreign_buy - foreign_sell) as foreign_net')])
                     ->keyBy('code');
                 $flowSource = 'foreign_flow_daily';
@@ -81,7 +81,7 @@ class ConfluenceService
         })->toArray();
 
         $ihsgSnapshots = MarketSnapshot::where('symbol_or_metric', 'IHSG')
-            ->whereDate('date', '<=', $date)
+            ->where('date', '<=', $date . ' 23:59:59')
             ->orderBy('date', 'desc')
             ->limit(25)
             ->get(['date', 'value'])
@@ -91,7 +91,7 @@ class ConfluenceService
         $sectorPrices = [];
         if (\Illuminate\Support\Facades\Schema::hasTable('sector_prices')) {
             $sectorPrices = DB::table('sector_prices')
-                ->whereDate('date', '<=', $date)
+                ->where('date', '<=', $date . ' 23:59:59')
                 ->orderBy('date', 'desc')
                 ->limit(25 * 11)
                 ->get(['date', 'sector_code', 'sector_name', 'close', 'change_pct'])
@@ -101,52 +101,28 @@ class ConfluenceService
                     'code' => $r->sector_code,
                     'close' => (float)$r->close,
                     'change_pct' => (float)$r->change_pct,
-                ])->toArray();
+                ])
+                ->toArray();
         }
 
-        $tempDir = $this->bridge->getTempDir();
-        $inputFile = $tempDir . "/confluence_in_{$date}.json";
-        $outputFile = $tempDir . "/confluence_out_{$date}.json";
+        $inputData = [
+            'date'           => $date,
+            'stock_prices'   => $stockPricesArray,
+            'master_stocks'  => $masterStocksArray,
+            'ihsg'           => $ihsgSnapshots,
+            'sector_prices'  => $sectorPrices,
+            'rrg_sector'     => $rrgSectorJson,
+        ];
 
-        file_put_contents($inputFile, json_encode([
-            'stock_prices' => $stockPricesArray,
-            'master_stocks' => $masterStocksArray,
-            'rrg_sector' => $rrgSectorJson ?? [],
-            'ihsg' => $ihsgSnapshots,
-            'sector_prices' => $sectorPrices,
-        ]));
+        $jsonFile = $this->bridge->getTempDir() . "/confluence_in_{$date}.json";
+        file_put_contents($jsonFile, json_encode($inputData, JSON_PRETTY_PRINT));
 
-        $pyScript = <<<PYTHON
-import sys, json
-import pandas as pd
-from sector_confluence import calculate_confluence
-
-with open(sys.argv[1]) as f:
-    data = json.load(f)
-
-sp_df = pd.DataFrame(data.get('stock_prices', []))
-ms_df = pd.DataFrame(data.get('master_stocks', []))
-rrg = data.get('rrg_sector', {})
-ihsg_df = pd.DataFrame(data.get('ihsg', [])) if data.get('ihsg') else None
-sec_p_df = pd.DataFrame(data.get('sector_prices', [])) if data.get('sector_prices') else None
-
-res = calculate_confluence(sp_df, ms_df, rrg, ihsg_df, sec_p_df)
-with open(sys.argv[2], 'w') as f:
-    json.dump(res, f, indent=2)
-PYTHON;
-
-        $tmpPy = $tempDir . "/run_confluence_{$date}.py";
-        file_put_contents($tmpPy, $pyScript);
-
-        $cmd = "PYTHONPATH=" . escapeshellarg(base_path('scripts/python')) . " python3 " . escapeshellarg($tmpPy) . " " . escapeshellarg($inputFile) . " " . escapeshellarg($outputFile) . " 2>&1";
+        $cmd = "python3 " . escapeshellarg($this->bridge->getScriptPath('sector_confluence.py')) . " " . escapeshellarg($jsonFile);
         $output = shell_exec($cmd);
+        @unlink($jsonFile);
 
-        @unlink($inputFile);
-        @unlink($tmpPy);
-
-        if (file_exists($outputFile)) {
-            $result = json_decode(file_get_contents($outputFile), true);
-            @unlink($outputFile);
+        if ($output) {
+            $result = json_decode($output, true);
 
             if ($result && is_array($result)) {
                 MarketSnapshot::updateOrCreate(
@@ -171,9 +147,15 @@ PYTHON;
     public function getConfluence(string $date): array
     {
         $snap = MarketSnapshot::where('symbol_or_metric', 'SIGNAL_CONFLUENCE')
-            ->whereDate('date', '<=', $date)
+            ->where('date', '<=', $date . ' 23:59:59')
             ->orderBy('date', 'desc')
             ->first();
+
+        if (!$snap) {
+            $snap = MarketSnapshot::where('symbol_or_metric', 'SIGNAL_CONFLUENCE')
+                ->orderBy('date', 'desc')
+                ->first();
+        }
 
         if ($snap && is_array($snap->sparkline_json) && !empty($snap->sparkline_json['rows'])) {
             $hasValidSignals = false;
