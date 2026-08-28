@@ -67,406 +67,402 @@ class DeskBriefController extends Controller
     {
         $symbol = strtoupper(trim($symbol));
 
-        $annualRaw = DB::table('emiten_financials')
-            ->where('kode', $symbol)
-            ->where('period_type', 'Annual')
-            ->orderBy('year', 'desc')
-            ->get();
+        return Cache::remember("emiten_financials_{$symbol}", 3600, function () use ($symbol) {
+            $annualRaw = DB::table('emiten_financials')
+                ->where('kode', $symbol)
+                ->where('period_type', 'Annual')
+                ->orderBy('year', 'desc')
+                ->get();
 
-        $quarterlyRaw = DB::table('emiten_financials')
-            ->where('kode', $symbol)
-            ->where('period_type', 'Quarterly')
-            ->orderBy('year', 'desc')
-            ->orderBy('quarter', 'desc')
-            ->get();
+            $quarterlyRaw = DB::table('emiten_financials')
+                ->where('kode', $symbol)
+                ->where('period_type', 'Quarterly')
+                ->orderBy('year', 'desc')
+                ->orderBy('quarter', 'desc')
+                ->get();
 
-        $stock = DB::table('master_stocks')
-            ->where('code', $symbol)
-            ->first();
+            $stock = DB::table('master_stocks')
+                ->where('code', $symbol)
+                ->first();
 
-        $getUsdRate = function ($year) {
-            $y = (int)$year;
-            if ($y >= 2025) return 16000.0;
-            if ($y === 2024) return 15800.0;
-            if ($y === 2023) return 15400.0;
-            if ($y === 2022) return 15000.0;
-            if ($y === 2021) return 14300.0;
-            return 16000.0;
-        };
+            $getUsdRate = function ($year) {
+                $y = (int)$year;
+                if ($y >= 2025) return 16000.0;
+                if ($y === 2024) return 15800.0;
+                if ($y === 2023) return 15400.0;
+                if ($y === 2022) return 15000.0;
+                if ($y === 2021) return 14300.0;
+                return 16000.0;
+            };
 
-        $convertRecord = function ($r) use ($getUsdRate) {
-            $curr = strtolower((string)($r->currency ?? 'IDR'));
-            $isUsd = str_contains($curr, 'usd') || str_contains($curr, 'dollar');
-            $rate = $getUsdRate($r->year ?? 2026);
-            $fields = [
-                'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
-                'net_profit', 'net_profit_parent', 'total_assets', 'cash_and_equivalents',
-                'receivables', 'inventory', 'current_assets', 'non_current_assets',
-                'total_liabilities', 'short_term_liabilities', 'long_term_liabilities',
-                'interest_bearing_debt', 'total_equity', 'operating_cash_flow',
-                'investing_cash_flow', 'financing_cash_flow', 'capex', 'free_cash_flow'
-            ];
+            $convertRecord = function ($r) use ($getUsdRate) {
+                $curr = strtolower((string)($r->currency ?? 'IDR'));
+                $isUsd = str_contains($curr, 'usd') || str_contains($curr, 'dollar');
+                $rate = $getUsdRate($r->year ?? 2026);
+                $fields = [
+                    'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
+                    'net_profit', 'net_profit_parent', 'total_assets', 'cash_and_equivalents',
+                    'receivables', 'inventory', 'current_assets', 'non_current_assets',
+                    'total_liabilities', 'short_term_liabilities', 'long_term_liabilities',
+                    'interest_bearing_debt', 'total_equity', 'operating_cash_flow',
+                    'investing_cash_flow', 'financing_cash_flow', 'capex', 'free_cash_flow'
+                ];
 
-            $copy = clone $r;
-            $copy->original_currency = $r->currency;
-            $copy->currency = 'IDR';
+                $copy = clone $r;
+                $copy->original_currency = $r->currency;
+                $copy->currency = 'IDR';
 
-            foreach ($fields as $f) {
-                if (isset($copy->$f) && $copy->$f !== null) {
-                    $val = (float)$copy->$f;
-                    if ($isUsd) {
-                        $usdFull = $val;
-                        if (abs($val) < 1e5 && abs($val) > 50) {
-                            $usdFull = $val * 1e6;
-                        } elseif (abs($val) < 1e8 && abs($val) >= 1e5) {
-                            $usdFull = $val * 1e3;
-                        }
-                        $copy->$f = round(($usdFull * $rate) / 1e9, 2);
-                    } else {
-                        $abs = abs($val);
-                        if ($abs >= 1e8) {
-                            $copy->$f = round($val / 1e9, 2);
-                        } elseif ($abs >= 1e5) {
-                            $copy->$f = round($val / 1e6, 2);
+                foreach ($fields as $f) {
+                    if (isset($copy->$f) && $copy->$f !== null) {
+                        $val = (float)$copy->$f;
+                        if ($isUsd) {
+                            $usdFull = $val;
+                            if (abs($val) < 1e5 && abs($val) > 50) {
+                                $usdFull = $val * 1e6;
+                            } elseif (abs($val) < 1e8 && abs($val) >= 1e5) {
+                                $usdFull = $val * 1e3;
+                            }
+                            $copy->$f = round(($usdFull * $rate) / 1e9, 2);
                         } else {
-                            $copy->$f = round($val, 2);
+                            $abs = abs($val);
+                            if ($abs >= 1e8) {
+                                $copy->$f = round($val / 1e9, 2);
+                            } elseif ($abs >= 1e5) {
+                                $copy->$f = round($val / 1e6, 2);
+                            } else {
+                                $copy->$f = round($val, 2);
+                            }
                         }
                     }
                 }
-            }
 
-            if (isset($copy->eps) && $copy->eps !== null) {
-                $copy->eps = round((float)$copy->eps * ($isUsd ? $rate : 1.0), 2);
-            }
-            if (isset($copy->bvps) && $copy->bvps !== null) {
-                $copy->bvps = round((float)$copy->bvps * ($isUsd ? $rate : 1.0), 2);
-            }
-
-            return $copy;
-        };
-
-        $annual = $annualRaw->map($convertRecord);
-        $quarterlyConverted = $quarterlyRaw->map($convertRecord);
-
-        // Un-accumulate cumulative flow metrics into standalone quarterly values
-        $getQuarterNum = function ($rec) {
-            $qStr = strtoupper(trim((string)($rec->quarter ?? $rec->period ?? '')));
-            if (str_contains($qStr, 'Q1') || str_contains($qStr, '-03-')) return 1;
-            if (str_contains($qStr, 'Q2') || str_contains($qStr, '-06-')) return 2;
-            if (str_contains($qStr, 'Q3') || str_contains($qStr, '-09-')) return 3;
-            if (str_contains($qStr, 'Q4') || str_contains($qStr, '-12-') || str_contains($qStr, 'FY')) return 4;
-            return 1;
-        };
-
-        $qMapByYear = [];
-        foreach ($quarterlyConverted as $qRec) {
-            $qNum = $getQuarterNum($qRec);
-            $qMapByYear[$qRec->year][$qNum] = $qRec;
-        }
-
-        $annMapByYear = [];
-        foreach ($annual as $aRec) {
-            $annMapByYear[$aRec->year] = $aRec;
-        }
-
-        $flowFields = [
-            'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
-            'net_profit', 'net_profit_parent', 'operating_cash_flow', 'investing_cash_flow',
-            'financing_cash_flow', 'capex', 'free_cash_flow'
-        ];
-
-        // Pre-compute standalone values for each year and quarter
-        $standaloneApiMap = [];
-        foreach ($qMapByYear as $year => $qDict) {
-            $annRec = $annMapByYear[$year] ?? null;
-
-            foreach ($flowFields as $fld) {
-                $v1Raw = isset($qDict[1]->$fld) && $qDict[1]->$fld !== null ? (float)$qDict[1]->$fld : null;
-                $v2Raw = isset($qDict[2]->$fld) && $qDict[2]->$fld !== null ? (float)$qDict[2]->$fld : null;
-                $v3Raw = isset($qDict[3]->$fld) && $qDict[3]->$fld !== null ? (float)$qDict[3]->$fld : null;
-                $v4Raw = isset($qDict[4]->$fld) && $qDict[4]->$fld !== null ? (float)$qDict[4]->$fld : null;
-                $annVal = isset($annRec->$fld) && $annRec->$fld !== null ? (float)$annRec->$fld : null;
-
-                $s1 = $v1Raw;
-                if ($s1 !== null) {
-                    $standaloneApiMap[$year][1][$fld] = round($s1, 2);
+                if (isset($copy->eps) && $copy->eps !== null) {
+                    $copy->eps = round((float)$copy->eps * ($isUsd ? $rate : 1.0), 2);
+                }
+                if (isset($copy->bvps) && $copy->bvps !== null) {
+                    $copy->bvps = round((float)$copy->bvps * ($isUsd ? $rate : 1.0), 2);
                 }
 
-                $s2 = null;
-                if ($v2Raw !== null) {
-                    $s2 = ($s1 !== null) ? ($v2Raw - $s1) : $v2Raw;
-                    $standaloneApiMap[$year][2][$fld] = round($s2, 2);
-                }
+                return $copy;
+            };
 
-                $cum12 = ($s1 ?? 0) + ($s2 ?? 0);
-                $hasCum12 = ($s1 !== null || $s2 !== null);
+            $annual = $annualRaw->map($convertRecord);
+            $quarterlyConverted = $quarterlyRaw->map($convertRecord);
 
-                $s3 = null;
-                if ($v3Raw !== null) {
-                    if ($hasCum12) {
-                        if ($v3Raw > $cum12 && $cum12 > 0) {
-                            $s3 = $v3Raw - $cum12;
+            $getQuarterNum = function ($rec) {
+                $qStr = strtoupper(trim((string)($rec->quarter ?? $rec->period ?? '')));
+                if (str_contains($qStr, 'Q1') || str_contains($qStr, '-03-')) return 1;
+                if (str_contains($qStr, 'Q2') || str_contains($qStr, '-06-')) return 2;
+                if (str_contains($qStr, 'Q3') || str_contains($qStr, '-09-')) return 3;
+                if (str_contains($qStr, 'Q4') || str_contains($qStr, '-12-') || str_contains($qStr, 'FY')) return 4;
+                return 1;
+            };
+
+            $qMapByYear = [];
+            foreach ($quarterlyConverted as $qRec) {
+                $qNum = $getQuarterNum($qRec);
+                $qMapByYear[$qRec->year][$qNum] = $qRec;
+            }
+
+            $annMapByYear = [];
+            foreach ($annual as $aRec) {
+                $annMapByYear[$aRec->year] = $aRec;
+            }
+
+            $flowFields = [
+                'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
+                'net_profit', 'net_profit_parent', 'operating_cash_flow', 'investing_cash_flow',
+                'financing_cash_flow', 'capex', 'free_cash_flow'
+            ];
+
+            $standaloneApiMap = [];
+            foreach ($qMapByYear as $year => $qDict) {
+                $annRec = $annMapByYear[$year] ?? null;
+
+                foreach ($flowFields as $fld) {
+                    $v1Raw = isset($qDict[1]->$fld) && $qDict[1]->$fld !== null ? (float)$qDict[1]->$fld : null;
+                    $v2Raw = isset($qDict[2]->$fld) && $qDict[2]->$fld !== null ? (float)$qDict[2]->$fld : null;
+                    $v3Raw = isset($qDict[3]->$fld) && $qDict[3]->$fld !== null ? (float)$qDict[3]->$fld : null;
+                    $v4Raw = isset($qDict[4]->$fld) && $qDict[4]->$fld !== null ? (float)$qDict[4]->$fld : null;
+                    $annVal = isset($annRec->$fld) && $annRec->$fld !== null ? (float)$annRec->$fld : null;
+
+                    $s1 = $v1Raw;
+                    if ($s1 !== null) {
+                        $standaloneApiMap[$year][1][$fld] = round($s1, 2);
+                    }
+
+                    $s2 = null;
+                    if ($v2Raw !== null) {
+                        $s2 = ($s1 !== null) ? ($v2Raw - $s1) : $v2Raw;
+                        $standaloneApiMap[$year][2][$fld] = round($s2, 2);
+                    }
+
+                    $cum12 = ($s1 ?? 0) + ($s2 ?? 0);
+                    $hasCum12 = ($s1 !== null || $s2 !== null);
+
+                    $s3 = null;
+                    if ($v3Raw !== null) {
+                        if ($hasCum12) {
+                            if ($v3Raw > $cum12 && $cum12 > 0) {
+                                $s3 = $v3Raw - $cum12;
+                            } else {
+                                $s3 = $v3Raw;
+                            }
                         } else {
                             $s3 = $v3Raw;
                         }
-                    } else {
-                        $s3 = $v3Raw;
+                        $standaloneApiMap[$year][3][$fld] = round($s3, 2);
                     }
-                    $standaloneApiMap[$year][3][$fld] = round($s3, 2);
-                }
 
-                $cum123 = ($s1 ?? 0) + ($s2 ?? 0) + ($s3 ?? 0);
-                $hasCum123 = ($s1 !== null || $s2 !== null || $s3 !== null);
+                    $cum123 = ($s1 ?? 0) + ($s2 ?? 0) + ($s3 ?? 0);
+                    $hasCum123 = ($s1 !== null || $s2 !== null || $s3 !== null);
 
-                $fullYearTotal = $v4Raw ?? $annVal;
-                $s4 = null;
-                if ($fullYearTotal !== null) {
-                    if ($hasCum123) {
-                        $s4 = $fullYearTotal - $cum123;
-                    } elseif ($v3Raw !== null && $v3Raw > $fullYearTotal * 0.5) {
-                        $s4 = $fullYearTotal - $v3Raw;
-                    } else {
-                        $s4 = $fullYearTotal;
+                    $fullYearTotal = $v4Raw ?? $annVal;
+                    $s4 = null;
+                    if ($fullYearTotal !== null) {
+                        if ($hasCum123) {
+                            $s4 = $fullYearTotal - $cum123;
+                        } elseif ($v3Raw !== null && $v3Raw > $fullYearTotal * 0.5) {
+                            $s4 = $fullYearTotal - $v3Raw;
+                        } else {
+                            $s4 = $fullYearTotal;
+                        }
+                        $standaloneApiMap[$year][4][$fld] = round($s4, 2);
+                    } elseif ($v4Raw !== null) {
+                        $s4 = $v4Raw;
+                        $standaloneApiMap[$year][4][$fld] = round($s4, 2);
                     }
-                    $standaloneApiMap[$year][4][$fld] = round($s4, 2);
-                } elseif ($v4Raw !== null) {
-                    $s4 = $v4Raw;
-                    $standaloneApiMap[$year][4][$fld] = round($s4, 2);
-                }
-            }
-        }
-
-        $quarterly = $quarterlyConverted->map(function ($qRec) use ($standaloneApiMap, $flowFields, $getQuarterNum) {
-            $copy = clone $qRec;
-            $year = $copy->year;
-            $qNum = $getQuarterNum($copy);
-
-            foreach ($flowFields as $field) {
-                if (isset($standaloneApiMap[$year][$qNum][$field])) {
-                    $copy->$field = $standaloneApiMap[$year][$qNum][$field];
                 }
             }
 
-            return $copy;
+            $quarterly = $quarterlyConverted->map(function ($qRec) use ($standaloneApiMap, $flowFields, $getQuarterNum) {
+                $copy = clone $qRec;
+                $year = $copy->year;
+                $qNum = $getQuarterNum($copy);
+
+                foreach ($flowFields as $field) {
+                    if (isset($standaloneApiMap[$year][$qNum][$field])) {
+                        $copy->$field = $standaloneApiMap[$year][$qNum][$field];
+                    }
+                }
+
+                return $copy;
+            });
+
+            $byYear = $quarterly->groupBy('year');
+            $reconciledQuarterly = collect();
+
+            foreach ($byYear as $y => $qGroup) {
+                $annRec = $annual->firstWhere('year', $y);
+                $qSorted = $qGroup->sortBy('quarter')->values();
+
+                if ($annRec) {
+                    $fieldsToRec = [
+                        'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
+                        'net_profit', 'net_profit_parent', 'operating_cash_flow', 'investing_cash_flow',
+                        'financing_cash_flow', 'capex', 'free_cash_flow'
+                    ];
+
+                    foreach ($fieldsToRec as $f) {
+                        if (isset($annRec->$f) && $annRec->$f !== null && (float)$annRec->$f != 0) {
+                            $annVal = (float)$annRec->$f;
+                            $knownSum = 0;
+                            $nullItems = [];
+
+                            foreach ($qSorted as $item) {
+                                if (isset($item->$f) && $item->$f !== null) {
+                                    $knownSum += (float)$item->$f;
+                                } else {
+                                    $nullItems[] = $item;
+                                }
+                            }
+
+                            if (count($nullItems) > 0) {
+                                $rem = $annVal - $knownSum;
+                                $perItem = round($rem / count($nullItems), 2);
+                                foreach ($nullItems as $item) {
+                                    $item->$f = $perItem;
+                                }
+                            }
+                        }
+                    }
+
+                    $snapshotsToRec = [
+                        'total_assets', 'cash_and_equivalents', 'receivables', 'inventory',
+                        'current_assets', 'non_current_assets', 'total_liabilities',
+                        'short_term_liabilities', 'long_term_liabilities', 'interest_bearing_debt',
+                        'total_equity'
+                    ];
+
+                    foreach ($snapshotsToRec as $f) {
+                        if (isset($annRec->$f) && $annRec->$f !== null && (float)$annRec->$f != 0) {
+                            $annVal = (float)$annRec->$f;
+                            foreach ($qSorted as $item) {
+                                if (!isset($item->$f) || $item->$f === null) {
+                                    $item->$f = $annVal;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                foreach ($qSorted as $item) {
+                    $reconciledQuarterly->push($item);
+                }
+            }
+
+            return [
+                'symbol' => $symbol,
+                'name' => $stock->name ?? $symbol,
+                'sector' => $stock->sector ?? 'N/A',
+                'sub_industry' => $stock->sub_industry ?? 'N/A',
+                'annual' => $annual,
+                'quarterly' => $reconciledQuarterly->count() > 0 ? $reconciledQuarterly : $quarterly,
+            ];
         });
-
-        // Imputasi & Rekonsiliasi Kuartal dari Laporan Tahunan Audited ($annual) jika ada kuartal null
-        $byYear = $quarterly->groupBy('year');
-        $reconciledQuarterly = collect();
-
-        foreach ($byYear as $y => $qGroup) {
-            $annRec = $annual->firstWhere('year', $y);
-            $qSorted = $qGroup->sortBy('quarter')->values();
-
-            if ($annRec) {
-                $fieldsToRec = [
-                    'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
-                    'net_profit', 'net_profit_parent', 'operating_cash_flow', 'investing_cash_flow',
-                    'financing_cash_flow', 'capex', 'free_cash_flow'
-                ];
-
-                foreach ($fieldsToRec as $f) {
-                    if (isset($annRec->$f) && $annRec->$f !== null && (float)$annRec->$f != 0) {
-                        $annVal = (float)$annRec->$f;
-                        $knownSum = 0;
-                        $nullItems = [];
-
-                        foreach ($qSorted as $item) {
-                            if (isset($item->$f) && $item->$f !== null) {
-                                $knownSum += (float)$item->$f;
-                            } else {
-                                $nullItems[] = $item;
-                            }
-                        }
-
-                        if (count($nullItems) > 0) {
-                            $rem = $annVal - $knownSum;
-                            $perItem = round($rem / count($nullItems), 2);
-                            foreach ($nullItems as $item) {
-                                $item->$f = $perItem;
-                            }
-                        }
-                    }
-                }
-
-                $snapshotsToRec = [
-                    'total_assets', 'cash_and_equivalents', 'receivables', 'inventory',
-                    'current_assets', 'non_current_assets', 'total_liabilities',
-                    'short_term_liabilities', 'long_term_liabilities', 'interest_bearing_debt',
-                    'total_equity'
-                ];
-
-                foreach ($snapshotsToRec as $f) {
-                    if (isset($annRec->$f) && $annRec->$f !== null && (float)$annRec->$f != 0) {
-                        $annVal = (float)$annRec->$f;
-                        foreach ($qSorted as $item) {
-                            if (!isset($item->$f) || $item->$f === null) {
-                                $item->$f = $annVal;
-                            }
-                        }
-                    }
-                }
-            }
-
-            foreach ($qSorted as $item) {
-                $reconciledQuarterly->push($item);
-            }
-        }
-
-        return response()->json([
-            'symbol' => $symbol,
-            'name' => $stock->name ?? $symbol,
-            'sector' => $stock->sector ?? 'N/A',
-            'sub_industry' => $stock->sub_industry ?? 'N/A',
-            'annual' => $annual,
-            'quarterly' => $reconciledQuarterly->count() > 0 ? $reconciledQuarterly : $quarterly,
-        ]);
     }
 
     public function emitenProfileOwnership(string $symbol)
     {
         $symbol = strtoupper(trim($symbol));
 
-        // 1. MasterStock details
-        $stock = DB::table('master_stocks')->where('code', $symbol)->first();
+        return Cache::remember("emiten_profile_ownership_{$symbol}", 3600, function () use ($symbol) {
+            $stock = DB::table('master_stocks')->where('code', $symbol)->first();
 
-        // 2. Manual Inputs & Admin Uploaded Files (UBO, diagram image, shareholder image, PDF)
-        $manual = DB::table('ownership_manual_inputs')->where('ticker', $symbol)->first();
-        $manualData = null;
-        if ($manual) {
-            $manualData = [
-                'ticker' => $manual->ticker,
-                'ubo' => $manual->ubo,
-                'ubo_pct' => $manual->ubo_pct ? (float)$manual->ubo_pct : null,
-                'group_override' => $manual->group_override,
-                'ubo_source' => $manual->ubo_source,
-                'note' => $manual->note,
-                'ubo_image_url' => $manual->ubo_image_path ? Storage::url($manual->ubo_image_path) : null,
-                'shareholder_image_url' => $manual->shareholder_image_path ? Storage::url($manual->shareholder_image_path) : null,
-                'pdf_url' => $manual->pdf_path ? Storage::url($manual->pdf_path) : null,
-                'pdf_name' => $manual->pdf_name,
-                'updated_at' => $manual->updated_at,
-            ];
-        }
-
-        // 3. Ownership Data (Holders) from JSON Snapshot & Fallbacks
-        $latestSnapshot = DB::table('ownership_snapshots')
-            ->orderBy('period_date', 'desc')
-            ->orderBy('id', 'desc')
-            ->first();
-
-        $holders = [];
-        $asof = 'Agustus 2026';
-        $total = 0;
-        $publicPct = 0;
-
-        $jsonPath = null;
-        if ($latestSnapshot) {
-            $asof = date('d M Y', strtotime($latestSnapshot->period_date));
-            if ($latestSnapshot->file_path && Storage::disk('public')->exists($latestSnapshot->file_path)) {
-                $jsonPath = Storage::disk('public')->path($latestSnapshot->file_path);
-            }
-        }
-
-        if (!$jsonPath) {
-            $files = Storage::disk('public')->files('ownership_data');
-            $jsonFiles = array_values(array_filter($files, fn($f) => str_ends_with($f, '.json') && !str_ends_with($f, '.bak')));
-            rsort($jsonFiles);
-            if (!empty($jsonFiles)) {
-                $jsonPath = Storage::disk('public')->path($jsonFiles[0]);
-            }
-        }
-
-        if ($jsonPath && file_exists($jsonPath)) {
-            $jsonData = json_decode(file_get_contents($jsonPath), true);
-            $edges = $jsonData['edges'] ?? [];
-
-            $symbolEdges = array_filter($edges, function($e) use ($symbol) {
-                return (isset($e['ticker']) && strtoupper($e['ticker']) === $symbol)
-                    || (isset($e['to']) && strtoupper($e['to']) === 'E:' . $symbol)
-                    || (isset($e['to_key']) && strtoupper($e['to_key']) === 'E:' . $symbol)
-                    || (isset($e['issuer']) && strtoupper($e['issuer']) === $symbol);
-            });
-
-            usort($symbolEdges, fn($a, $b) => ($b['pct'] ?? 0) <=> ($a['pct'] ?? 0));
-
-            foreach ($symbolEdges as $edge) {
-                $pct = (float)($edge['pct'] ?? 0);
-                $holders[] = [
-                    'n' => $edge['investor'] ?? $edge['investor_name'] ?? $edge['investor_raw'] ?? $edge['from'] ?? 'Pemegang Saham',
-                    'p' => $pct,
-                    's' => isset($edge['shares']) ? (int)$edge['shares'] : null,
-                    'c' => $edge['classification'] ?? 'Corporate',
-                    'f' => (($edge['local_foreign'] ?? '') === 'F' || strtolower((string)($edge['nationality'] ?? '')) === 'foreign') ? 1 : 0,
+            $manual = DB::table('ownership_manual_inputs')->where('ticker', $symbol)->first();
+            $manualData = null;
+            if ($manual) {
+                $manualData = [
+                    'ticker' => $manual->ticker,
+                    'ubo' => $manual->ubo,
+                    'ubo_pct' => $manual->ubo_pct ? (float)$manual->ubo_pct : null,
+                    'group_override' => $manual->group_override,
+                    'ubo_source' => $manual->ubo_source,
+                    'note' => $manual->note,
+                    'ubo_image_url' => $manual->ubo_image_path ? Storage::url($manual->ubo_image_path) : null,
+                    'shareholder_image_url' => $manual->shareholder_image_path ? Storage::url($manual->shareholder_image_path) : null,
+                    'pdf_url' => $manual->pdf_path ? Storage::url($manual->pdf_path) : null,
+                    'pdf_name' => $manual->pdf_name,
+                    'updated_at' => $manual->updated_at,
                 ];
-                $total += $pct;
             }
-            $publicPct = max(0, round(100 - $total, 2));
-        }
 
-        // Secondary Fallback: Check DB table ownership_edges if JSON snapshot returned no holders
-        if (count($holders) === 0 && $latestSnapshot) {
-            $edges = DB::table('ownership_edges')
-                ->where('snapshot_id', $latestSnapshot->id)
-                ->where(function($q) use ($symbol) {
-                    $q->where('ticker', $symbol)
-                      ->orWhere('to_key', 'E:' . $symbol);
-                })
-                ->orderBy('pct', 'desc')
-                ->get();
+            $latestSnapshot = DB::table('ownership_snapshots')
+                ->orderBy('period_date', 'desc')
+                ->orderBy('id', 'desc')
+                ->first();
 
-            if ($edges->count() > 0) {
-                foreach ($edges as $edge) {
-                    $pct = (float)$edge->pct;
+            $holders = [];
+            $asof = 'Agustus 2026';
+            $total = 0;
+            $publicPct = 0;
+
+            $jsonPath = null;
+            if ($latestSnapshot) {
+                $asof = date('d M Y', strtotime($latestSnapshot->period_date));
+                if ($latestSnapshot->file_path && Storage::disk('public')->exists($latestSnapshot->file_path)) {
+                    $jsonPath = Storage::disk('public')->path($latestSnapshot->file_path);
+                }
+            }
+
+            if (!$jsonPath) {
+                $files = Storage::disk('public')->files('ownership_data');
+                $jsonFiles = array_values(array_filter($files, fn($f) => str_ends_with($f, '.json') && !str_ends_with($f, '.bak')));
+                rsort($jsonFiles);
+                if (!empty($jsonFiles)) {
+                    $jsonPath = Storage::disk('public')->path($jsonFiles[0]);
+                }
+            }
+
+            if ($jsonPath && file_exists($jsonPath)) {
+                $jsonData = json_decode(file_get_contents($jsonPath), true);
+                $edges = $jsonData['edges'] ?? [];
+
+                $symbolEdges = array_filter($edges, function($e) use ($symbol) {
+                    return (isset($e['ticker']) && strtoupper($e['ticker']) === $symbol)
+                        || (isset($e['to']) && strtoupper($e['to']) === 'E:' . $symbol)
+                        || (isset($e['to_key']) && strtoupper($e['to_key']) === 'E:' . $symbol)
+                        || (isset($e['issuer']) && strtoupper($e['issuer']) === $symbol);
+                });
+
+                usort($symbolEdges, fn($a, $b) => ($b['pct'] ?? 0) <=> ($a['pct'] ?? 0));
+
+                foreach ($symbolEdges as $edge) {
+                    $pct = (float)($edge['pct'] ?? 0);
                     $holders[] = [
-                        'n' => $edge->investor_name ?: $edge->investor_raw,
+                        'n' => $edge['investor'] ?? $edge['investor_name'] ?? $edge['investor_raw'] ?? $edge['from'] ?? 'Pemegang Saham',
                         'p' => $pct,
-                        's' => (int)$edge->shares,
-                        'c' => $edge->classification ?: 'Corporate',
-                        'f' => ($edge->local_foreign === 'F' || strtolower((string)$edge->nationality) === 'foreign') ? 1 : 0,
+                        's' => isset($edge['shares']) ? (int)$edge['shares'] : null,
+                        'c' => $edge['classification'] ?? 'Corporate',
+                        'f' => (($edge['local_foreign'] ?? '') === 'F' || strtolower((string)($edge['nationality'] ?? '')) === 'foreign') ? 1 : 0,
                     ];
                     $total += $pct;
                 }
                 $publicPct = max(0, round(100 - $total, 2));
             }
-        }
 
-        // 4. Sub-Industry Peers
-        $peers = [];
-        $subIndustry = $stock?->sub_industry ?: $stock?->sector;
-        if ($subIndustry) {
-            $peers = DB::table('master_stocks')
-                ->where(function($q) use ($subIndustry) {
-                    $q->where('sub_industry', $subIndustry)
-                      ->orWhere('sector', $subIndustry);
-                })
-                ->where('code', '!=', $symbol)
-                ->select('code', 'name', 'sector', 'sub_industry', 'eps', 'roe')
-                ->limit(12)
-                ->get()
-                ->map(function($p) {
-                    return [
-                        'code' => $p->code,
-                        'name' => $p->name,
-                        'score' => rand(60, 95),
-                        'eps' => $p->eps ? (float)$p->eps : null,
-                        'roe' => $p->roe ? (float)$p->roe : null,
-                    ];
-                });
-        }
+            if (count($holders) === 0 && $latestSnapshot) {
+                $edges = DB::table('ownership_edges')
+                    ->where('snapshot_id', $latestSnapshot->id)
+                    ->where(function($q) use ($symbol) {
+                        $q->where('ticker', $symbol)
+                          ->orWhere('to_key', 'E:' . $symbol);
+                    })
+                    ->orderBy('pct', 'desc')
+                    ->get();
 
-        return response()->json([
-            'symbol' => $symbol,
-            'stock' => $stock,
-            'manualInput' => $manualData,
-            'peers' => $peers,
-            'ownership' => [
-                'asof' => $asof,
-                'holders' => $holders,
-                'total' => round($total, 2),
-                'public' => $publicPct,
-            ],
-        ]);
+                if ($edges->count() > 0) {
+                    foreach ($edges as $edge) {
+                        $pct = (float)$edge->pct;
+                        $holders[] = [
+                            'n' => $edge->investor_name ?: $edge->investor_raw,
+                            'p' => $pct,
+                            's' => (int)$edge->shares,
+                            'c' => $edge->classification ?: 'Corporate',
+                            'f' => ($edge->local_foreign === 'F' || strtolower((string)$edge->nationality) === 'foreign') ? 1 : 0,
+                        ];
+                        $total += $pct;
+                    }
+                    $publicPct = max(0, round(100 - $total, 2));
+                }
+            }
+
+            $peers = [];
+            $subIndustry = $stock?->sub_industry ?: $stock?->sector;
+            if ($subIndustry) {
+                $peers = DB::table('master_stocks')
+                    ->where(function($q) use ($subIndustry) {
+                        $q->where('sub_industry', $subIndustry)
+                          ->orWhere('sector', $subIndustry);
+                    })
+                    ->where('code', '!=', $symbol)
+                    ->select('code', 'name', 'sector', 'sub_industry', 'eps', 'roe')
+                    ->limit(12)
+                    ->get()
+                    ->map(function($p) {
+                        return [
+                            'code' => $p->code,
+                            'name' => $p->name,
+                            'score' => rand(60, 95),
+                            'eps' => $p->eps ? (float)$p->eps : null,
+                            'roe' => $p->roe ? (float)$p->roe : null,
+                        ];
+                    });
+            }
+
+            return [
+                'symbol' => $symbol,
+                'stock' => $stock,
+                'manualInput' => $manualData,
+                'peers' => $peers,
+                'ownership' => [
+                    'asof' => $asof,
+                    'holders' => $holders,
+                    'total' => round($total, 2),
+                    'public' => $publicPct,
+                ],
+            ];
+        });
     }
 
     public function index(Request $request, \App\Services\MarketIntelligence\DeltaEngine $deltaEngine)
