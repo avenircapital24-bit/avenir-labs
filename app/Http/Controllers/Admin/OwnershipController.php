@@ -302,55 +302,62 @@ class OwnershipController extends Controller
             ]);
         }
 
-        $jsonContent = Storage::disk('public')->get($latestSnapshot->file_path);
-        $data = json_decode($jsonContent, true);
+        $snapshotId = $latestSnapshot->id;
+        $cacheKey = "ownership_json_payload_{$snapshotId}";
 
-        if ($data && is_array($data)) {
+        $payloadData = \Illuminate\Support\Facades\Cache::remember($cacheKey, 3600, function () use ($latestSnapshot) {
+            $jsonContent = Storage::disk('public')->get($latestSnapshot->file_path);
+            $data = json_decode($jsonContent, true) ?: [];
+
             if (!isset($data['insiderData'])) {
                 $data['insiderData'] = ['snapshots' => []];
             }
             if (!isset($data['monthlyData'])) {
                 $data['monthlyData'] = ['satu' => [], 'klas' => [], 'tipe' => []];
             }
-        }
 
-        // Fetch DB Manual Inputs and map to dbOverrides for frontend sync
-        $manualInputs = OwnershipManualInput::all();
-        $dbOverrides = [];
-        foreach ($manualInputs as $mi) {
-            $key = 'E:' . $mi->ticker;
-            $dbOverrides[$key] = [
-                'ticker' => $mi->ticker,
-                'ubo' => $mi->ubo,
-                'uboPct' => $mi->ubo_pct ? floatval($mi->ubo_pct) : null,
-                'group' => $mi->group_override,
-                'uboSource' => $mi->ubo_source,
-                'note' => $mi->note,
-                'chartImage' => $mi->ubo_image_path ? Storage::url($mi->ubo_image_path) : null,
-                'pdfFile' => $mi->pdf_path ? Storage::url($mi->pdf_path) : null,
-                'pdfName' => $mi->pdf_name,
-                'updatedAt' => $mi->updated_at ? $mi->updated_at->toISOString() : null,
+            // Fetch DB Manual Inputs and map to dbOverrides for frontend sync
+            $manualInputs = OwnershipManualInput::all();
+            $dbOverrides = [];
+            foreach ($manualInputs as $mi) {
+                $key = 'E:' . $mi->ticker;
+                $dbOverrides[$key] = [
+                    'ticker' => $mi->ticker,
+                    'ubo' => $mi->ubo,
+                    'uboPct' => $mi->ubo_pct ? floatval($mi->ubo_pct) : null,
+                    'group' => $mi->group_override,
+                    'uboSource' => $mi->ubo_source,
+                    'note' => $mi->note,
+                    'chartImage' => $mi->ubo_image_path ? Storage::url($mi->ubo_image_path) : null,
+                    'pdfFile' => $mi->pdf_path ? Storage::url($mi->pdf_path) : null,
+                    'pdfName' => $mi->pdf_name,
+                    'updatedAt' => $mi->updated_at ? $mi->updated_at->toISOString() : null,
+                ];
+            }
+
+            $data['dbOverrides'] = $dbOverrides;
+            $jsonString = json_encode($data);
+
+            return [
+                'raw' => $jsonString,
+                'gzipped' => function_exists('gzencode') ? gzencode($jsonString, 6) : null
             ];
-        }
+        });
 
-        $data['dbOverrides'] = $dbOverrides;
-
-        $jsonString = json_encode($data);
         $acceptEncoding = request()->header('Accept-Encoding', '');
 
-        if (str_contains($acceptEncoding, 'gzip') && function_exists('gzencode')) {
-            $compressed = gzencode($jsonString, 6);
-            return response($compressed, 200, [
+        if (str_contains($acceptEncoding, 'gzip') && !empty($payloadData['gzipped'])) {
+            return response($payloadData['gzipped'], 200, [
                 'Content-Type' => 'application/json',
                 'Content-Encoding' => 'gzip',
-                'Content-Length' => strlen($compressed),
-                'Cache-Control' => 'public, max-age=120, stale-while-revalidate=600',
+                'Content-Length' => strlen($payloadData['gzipped']),
+                'Cache-Control' => 'public, max-age=3600, stale-while-revalidate=86400',
             ]);
         }
 
-        return response($jsonString, 200, [
+        return response($payloadData['raw'], 200, [
             'Content-Type' => 'application/json',
-            'Cache-Control' => 'public, max-age=120, stale-while-revalidate=600',
+            'Cache-Control' => 'public, max-age=3600, stale-while-revalidate=86400',
         ]);
     }
 }
