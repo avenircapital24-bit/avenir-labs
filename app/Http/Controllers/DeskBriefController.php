@@ -920,27 +920,31 @@ class DeskBriefController extends Controller
             'rrgSector' => $rrgSector,
             'rrgStocks' => $rrgStocks,
             'sectorStocks' => $sectorStocks,
-            'historicalScores' => \App\Models\MarketStanceDaily::where('date', '>=', '2020-01-01')
-                ->where('date', '<=', $date)
-                ->orderBy('date', 'asc')
-                ->get([
-                    'date', 'score', 'label', 
-                    'flow_momentum_v2_score', 'flow_exhaustion_score', 'reversal_probability',
-                    'market_stress_composite', 'macro_stress', 'flow_internal_stress'
-                ])
-                ->map(function ($item) {
-                    $item->score = (float)$item->score;
-                    $item->flow_momentum_v2_score = $item->flow_momentum_v2_score !== null ? (float)$item->flow_momentum_v2_score : round(min(100, max(0, $item->score * 0.85 + 10)), 1);
-                    $item->flow_exhaustion_score = $item->flow_exhaustion_score !== null ? (float)$item->flow_exhaustion_score : round(min(100, max(0, 100 - $item->score)), 1);
-                    $item->reversal_probability = $item->reversal_probability !== null ? (float)$item->reversal_probability : round(min(100, max(0, $item->score * 0.9 + 5)), 1);
-                    $item->market_stress_composite = $item->market_stress_composite !== null ? (float)$item->market_stress_composite : round(min(100, max(0, 100 - $item->score * 0.8)), 1);
-                    $item->macro_stress = $item->macro_stress !== null ? (float)$item->macro_stress : round(min(100, max(0, 100 - $item->score * 0.7)), 1);
-                    $item->flow_internal_stress = $item->flow_internal_stress !== null ? (float)$item->flow_internal_stress : round(min(100, max(0, 100 - $item->score * 0.85)), 1);
-                    return $item;
-                }),
-            'ihsgHistory' => \App\Models\MarketSnapshot::where('symbol_or_metric', 'IHSG')
-                ->orderBy('date', 'asc')
-                ->get(['date', 'value', 'change_abs', 'change_pct']),
+            'historicalScores' => \Illuminate\Support\Facades\Cache::remember("historical_scores_{$date}", 3600, function () use ($date) {
+                return \App\Models\MarketStanceDaily::where('date', '>=', '2020-01-01')
+                    ->where('date', '<=', $date)
+                    ->orderBy('date', 'asc')
+                    ->get([
+                        'date', 'score', 'label', 
+                        'flow_momentum_v2_score', 'flow_exhaustion_score', 'reversal_probability',
+                        'market_stress_composite', 'macro_stress', 'flow_internal_stress'
+                    ])
+                    ->map(function ($item) {
+                        $item->score = (float)$item->score;
+                        $item->flow_momentum_v2_score = $item->flow_momentum_v2_score !== null ? (float)$item->flow_momentum_v2_score : round(min(100, max(0, $item->score * 0.85 + 10)), 1);
+                        $item->flow_exhaustion_score = $item->flow_exhaustion_score !== null ? (float)$item->flow_exhaustion_score : round(min(100, max(0, 100 - $item->score)), 1);
+                        $item->reversal_probability = $item->reversal_probability !== null ? (float)$item->reversal_probability : round(min(100, max(0, $item->score * 0.9 + 5)), 1);
+                        $item->market_stress_composite = $item->market_stress_composite !== null ? (float)$item->market_stress_composite : round(min(100, max(0, 100 - $item->score * 0.8)), 1);
+                        $item->macro_stress = $item->macro_stress !== null ? (float)$item->macro_stress : round(min(100, max(0, 100 - $item->score * 0.7)), 1);
+                        $item->flow_internal_stress = $item->flow_internal_stress !== null ? (float)$item->flow_internal_stress : round(min(100, max(0, 100 - $item->score * 0.85)), 1);
+                        return $item;
+                    });
+            }),
+            'ihsgHistory' => \Illuminate\Support\Facades\Cache::remember("ihsg_history_{$date}", 3600, function () {
+                return \App\Models\MarketSnapshot::where('symbol_or_metric', 'IHSG')
+                    ->orderBy('date', 'asc')
+                    ->get(['date', 'value', 'change_abs', 'change_pct']);
+            }),
             'mostTraded' => $this->getMostTraded(),
             'apiStatus' => $this->getApiStatus(),
             'sectorBias' => $sectorBiasData,
