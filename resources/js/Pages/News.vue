@@ -110,7 +110,7 @@ const filteredRecentNews = computed(() => {
     // Hanya kecualikan berita utama dari daftar terbaru jika total berita cukup banyak (> 5)
     // agar bagian 'Berita Terbaru' tidak terlihat kosong saat jumlah berita masih sedikit.
     const featuredIds = featuredNews.value.map(f => f.id);
-    const hasFilters = searchQuery.value || selectedCategories.value.length > 0 || selectedSources.value.length > 0 || selectedYear.value !== 'Semua';
+    const hasFilters = searchQuery.value || selectedCategories.value.length > 0 || selectedSources.value.length > 0 || selectedYear.value !== 'Semua' || activeTab.value !== 'all';
     
     if (list.length > 5 && !hasFilters) {
         list = list.filter(n => !featuredIds.includes(n.id));

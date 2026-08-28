@@ -661,13 +661,31 @@ class HomeController extends Controller
      */
     public function news()
     {
-        $newsList = News::with('author')
-            ->select(['id', 'title', 'slug', 'category', 'sentiment', 'source', 'source_url', 'excerpt', 'published_at', 'created_at', 'cover_image', 'author_id', 'status', 'is_paid', 'is_featured'])
+        $selectCols = ['id', 'title', 'slug', 'category', 'sentiment', 'source', 'source_url', 'excerpt', 'published_at', 'created_at', 'cover_image', 'author_id', 'status', 'is_paid', 'is_featured'];
+
+        $latestNews = News::with('author')
+            ->select($selectCols)
             ->where('status', 'published')
             ->orderBy('published_at', 'desc')
             ->orderBy('id', 'desc')
             ->take(200)
-            ->get()
+            ->get();
+
+        $premiumNews = News::with('author')
+            ->select($selectCols)
+            ->where('status', 'published')
+            ->where('is_paid', 1)
+            ->orderBy('published_at', 'desc')
+            ->orderBy('id', 'desc')
+            ->take(50)
+            ->get();
+
+        $newsList = $latestNews->concat($premiumNews)
+            ->unique('id')
+            ->sortByDesc(function ($n) {
+                return $n->published_at ? $n->published_at->timestamp : 0;
+            })
+            ->values()
             ->map(function ($news) {
                 return [
                     'id' => $news->id,
@@ -683,8 +701,8 @@ class HomeController extends Controller
                     'created_at' => $news->created_at ? $news->created_at->format('d M Y H:i') : null,
                     'cover_image' => $news->cover_image,
                     'author' => $news->author,
-                    'is_paid' => $news->is_paid,
-                    'is_featured' => $news->is_featured,
+                    'is_paid' => (bool)$news->is_paid,
+                    'is_featured' => (bool)$news->is_featured,
                 ];
             });
 
