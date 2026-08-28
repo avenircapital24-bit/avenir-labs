@@ -784,10 +784,12 @@ class WatchlistController extends Controller
     {
         $logoMap = [];
         try {
-            $logoMap = \DB::table('master_stocks')
-                ->whereNotNull('code')
-                ->pluck('logo_url', 'code')
-                ->toArray();
+            $logoMap = \Illuminate\Support\Facades\Cache::remember('master_stocks_logo_map', 3600, function () {
+                return \DB::table('master_stocks')
+                    ->whereNotNull('code')
+                    ->pluck('logo_url', 'code')
+                    ->toArray();
+            });
         } catch (\Throwable $e) {
             // Fallback jika database offline
         }
