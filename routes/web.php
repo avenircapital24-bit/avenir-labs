@@ -69,6 +69,17 @@ Route::get('/api/watchlist/stock/{symbol}', [\App\Http\Controllers\WatchlistCont
 // Public API: Ownership Intelligence data (membaca JSON file langsung, tanpa auth admin)
 Route::get('/desk-brief/ownership-intelligence/data', [\App\Http\Controllers\Admin\OwnershipController::class, 'getOwnershipData'])->name('desk-brief.ownership.public-data');
 
+Route::get('/js/avenir-terminal-data-extended.js', function () {
+    $path = storage_path('app/terminal/avenir-terminal-data-extended.js');
+    if (!file_exists($path)) {
+        return response("window.__TERMINAL_DB = window.__TERMINAL_DB || {};", 200, ['Content-Type' => 'text/javascript']);
+    }
+    return response()->file($path, [
+        'Content-Type' => 'text/javascript',
+        'Cache-Control' => 'public, max-age=31536000, immutable',
+    ]);
+});
+
 // Market Tickers API for News Marquee
 Route::get('/api/market-tickers', [\App\Http\Controllers\EmitenHubController::class, 'tickers'])->name('emiten.tickers');
 
