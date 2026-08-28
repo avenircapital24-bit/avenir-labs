@@ -7,8 +7,10 @@
   --red:#ff5c67; --red-soft:rgba(255,92,103,.14);
   --amber:#f6c247; --amber-soft:rgba(246,194,71,.14);
   --blue:#3aa0ff; --blue-soft:rgba(58,160,255,.14);
-  --mono:'IBM Plex Mono',ui-monospace,monospace;
-  --sans:'IBM Plex Sans',system-ui,sans-serif;
+  --mono:Arial, Helvetica, sans-serif;
+  --sans:Arial, Helvetica, sans-serif;
+  --font-sans:Arial, Helvetica, sans-serif;
+  --font-mono:Arial, Helvetica, sans-serif;
   /* alias kompatibilitas kode lama */
   --bg2:var(--panel-alt); --card:var(--panel); --line:var(--border); --line2:var(--border);
   --ink:var(--text); --ink2:var(--text-dim); --muted:var(--text-dim); --faint:var(--text-dimmer);
@@ -16,10 +18,13 @@
   --rs:var(--red-soft); --amb:var(--amber); --as:var(--amber-soft);
   --blu:var(--blue); --bs:var(--blue-soft); --cyn:var(--blue); --pur:#9b6cff;
 }
+body, button, input, select, textarea, .av-app, .av-app *, table, th, td, div, span, p, h1, h2, h3, h4, h5, h6 {
+  font-family: Arial, Helvetica, sans-serif !important;
+}
 .av-app *{box-sizing:border-box}
-.av-app{font-family:var(--sans);font-size:13px;color:var(--text)}
+.av-app{font-family:Arial, Helvetica, sans-serif !important;font-size:13px;color:var(--text)}
 ::selection{background:var(--amber);color:#0a0b0d}
-.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.num{font-family:Arial, Helvetica, sans-serif !important;font-variant-numeric:tabular-nums}
 .up{color:var(--green)}.dn{color:var(--red)}.mut{color:var(--text-dim)}
 
 /* ===== SHELL: topline / tape / hero / tabnav ===== */
@@ -252,7 +257,7 @@ input.rng{width:74px}
   overflow-x: auto !important;
   scrollbar-width: none !important;
   -webkit-overflow-scrolling: touch !important;
-  vertical-align: middle !alignment;
+  vertical-align: middle !important;
 }
 .ch-grp::-webkit-scrollbar, .ft-tabs::-webkit-scrollbar, .tabs::-webkit-scrollbar, .toggle-group::-webkit-scrollbar {
   display: none !important;

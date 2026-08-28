@@ -571,31 +571,51 @@ class BuildTerminalDataCommand extends Command
 
                     // Q1 Standalone
                     $s1 = $v1Raw;
+                    if ($fld === 'revenue' && $s1 !== null && $s1 < 0) {
+                        $s1 = 0;
+                    }
                     if ($s1 !== null) {
                         $standaloneMap[$year][1][$fld] = round($s1, 2);
                     }
 
-                    // Q2 Standalone (v2Raw is 6-month cumulative in standard BEI reports)
+                    // Q2 Standalone (Detect if v2Raw is cumulative or standalone)
                     $s2 = null;
                     if ($v2Raw !== null) {
-                        $s2 = ($s1 !== null) ? ($v2Raw - $s1) : $v2Raw;
+                        if ($s1 !== null) {
+                            if ($fld === 'revenue') {
+                                $s2 = ($v2Raw >= $s1) ? ($v2Raw - $s1) : max(0, $v2Raw);
+                            } else {
+                                $sub = $v2Raw - $s1;
+                                $s2 = (abs($sub) < abs($v2Raw) || $v2Raw > $s1) ? $sub : $v2Raw;
+                            }
+                        } else {
+                            $s2 = ($fld === 'revenue') ? max(0, $v2Raw) : $v2Raw;
+                        }
                         $standaloneMap[$year][2][$fld] = round($s2, 2);
                     }
 
                     $cum12 = ($s1 ?? 0) + ($s2 ?? 0);
                     $hasCum12 = ($s1 !== null || $s2 !== null);
 
-                    // Q3 Standalone
+                    // Q3 Standalone (Detect if v3Raw is cumulative YTD or standalone Q3)
                     $s3 = null;
                     if ($v3Raw !== null) {
-                        if ($hasCum12) {
-                            if ($v3Raw > $cum12 && $cum12 > 0) {
+                        if ($fld === 'revenue') {
+                            if ($v2Raw !== null && $v3Raw >= $v2Raw) {
+                                $s3 = $v3Raw - $v2Raw;
+                            } elseif ($hasCum12 && $v3Raw >= $cum12) {
+                                $s3 = $v3Raw - $cum12;
+                            } else {
+                                $s3 = max(0, $v3Raw);
+                            }
+                        } else {
+                            if ($v2Raw !== null && abs($v3Raw - $v2Raw) < abs($v3Raw)) {
+                                $s3 = $v3Raw - $v2Raw;
+                            } elseif ($hasCum12 && abs($v3Raw - $cum12) < abs($v3Raw)) {
                                 $s3 = $v3Raw - $cum12;
                             } else {
                                 $s3 = $v3Raw;
                             }
-                        } else {
-                            $s3 = $v3Raw;
                         }
                         $standaloneMap[$year][3][$fld] = round($s3, 2);
                     }
@@ -603,20 +623,28 @@ class BuildTerminalDataCommand extends Command
                     $cum123 = ($s1 ?? 0) + ($s2 ?? 0) + ($s3 ?? 0);
                     $hasCum123 = ($s1 !== null || $s2 !== null || $s3 !== null);
 
-                    // Q4 Standalone: Q4 = FullYear (or Q4/12-31 cumulative) - (Q1 + Q2 + Q3)
+                    // Q4 Standalone: Q4 = FullYear (or Q4 cumulative) - (Q1 + Q2 + Q3)
                     $fullYearTotal = $v4Raw ?? $annVal;
                     $s4 = null;
                     if ($fullYearTotal !== null) {
-                        if ($hasCum123) {
-                            $s4 = $fullYearTotal - $cum123;
-                        } elseif ($v3Raw !== null && $v3Raw > $fullYearTotal * 0.5) {
-                            $s4 = $fullYearTotal - $v3Raw;
+                        if ($fld === 'revenue') {
+                            if ($hasCum123 && $fullYearTotal >= $cum123) {
+                                $s4 = $fullYearTotal - $cum123;
+                            } elseif ($v3Raw !== null && $fullYearTotal >= $v3Raw) {
+                                $s4 = $fullYearTotal - $v3Raw;
+                            } else {
+                                $s4 = max(0, $fullYearTotal);
+                            }
                         } else {
-                            $s4 = $fullYearTotal;
+                            if ($hasCum123 && abs($fullYearTotal - $cum123) < abs($fullYearTotal)) {
+                                $s4 = $fullYearTotal - $cum123;
+                            } else {
+                                $s4 = $fullYearTotal;
+                            }
                         }
                         $standaloneMap[$year][4][$fld] = round($s4, 2);
                     } elseif ($v4Raw !== null) {
-                        $s4 = $v4Raw;
+                        $s4 = ($fld === 'revenue') ? max(0, $v4Raw) : $v4Raw;
                         $standaloneMap[$year][4][$fld] = round($s4, 2);
                     }
                 }
@@ -634,9 +662,12 @@ class BuildTerminalDataCommand extends Command
                 $year = $fItem->year;
 
                 if (isset($standaloneMap[$year][$qNum][$field])) {
-                    return $standaloneMap[$year][$qNum][$field];
+                    $val = $standaloneMap[$year][$qNum][$field];
+                    if ($field === 'revenue' && $val < 0) return 0;
+                    return $val;
                 }
 
+                if ($field === 'revenue' && $currVal < 0) return 0;
                 return $currVal;
             };
 
@@ -653,6 +684,8 @@ class BuildTerminalDataCommand extends Command
                 $periods[] = "{$f->year}-{$m}-{$lastDay}";
 
                 $revVal = $getStandaloneVal($f, 'revenue');
+                if ($revVal !== null && $revVal < 0) $revVal = 0;
+
                 $gpVal = $getStandaloneVal($f, 'gross_profit');
                 $opVal = $getStandaloneVal($f, 'operating_profit');
                 $ebitdaVal = $getStandaloneVal($f, 'ebitda');
@@ -668,6 +701,11 @@ class BuildTerminalDataCommand extends Command
                 $lbVal = $f->total_liabilities !== null ? (float)$f->total_liabilities : null;
                 $debtVal = $f->interest_bearing_debt !== null ? (float)$f->interest_bearing_debt : null;
                 $eqVal = $f->total_equity !== null ? (float)$f->total_equity : null;
+
+                // Balance Sheet Equation Check: Asset = Liabilities + Equity
+                if (($asVal === null || $asVal <= 0) && ($lbVal !== null && $lbVal > 0) && ($eqVal !== null && $eqVal > 0)) {
+                    $asVal = round($lbVal + $eqVal, 2);
+                }
 
                 $rev[] = $revVal;
                 $gp[] = $gpVal;
@@ -832,6 +870,9 @@ class BuildTerminalDataCommand extends Command
                             if (count($nullIdxs) > 0) {
                                 $rem = $annVal - $knownSum;
                                 $perNullVal = round($rem / count($nullIdxs), 2);
+                                if ($annField === 'revenue' && $perNullVal < 0) {
+                                    $perNullVal = max(0, round($annVal / 4, 2));
+                                }
                                 foreach ($nullIdxs as $nIdx) {
                                     $targetArr[$nIdx] = $perNullVal;
                                 }
@@ -862,7 +903,7 @@ class BuildTerminalDataCommand extends Command
                 }
             }
 
-            // Interpolasi celah sisa agar seluruh 20 kuartal terisi penuh
+            // Interpolasi celah sisa agar seluruh kuartal terisi penuh
             $interpolateNulls($rev);
             $interpolateNulls($gp);
             $interpolateNulls($op);
@@ -883,6 +924,23 @@ class BuildTerminalDataCommand extends Command
             $interpolateNulls($fcf);
             $interpolateNulls($epsArr);
             $interpolateNulls($bvpsArr);
+
+            // Post-process Sanity Check: Revenue tidak boleh minus & Balance Sheet Equation Aset = Liabilitas + Ekuitas
+            $finLen = count($rev);
+            for ($i = 0; $i < $finLen; $i++) {
+                if ($rev[$i] !== null && $rev[$i] < 0) {
+                    $rev[$i] = 0;
+                }
+                if (($as[$i] === null || $as[$i] <= 0) && isset($lb[$i], $eq[$i]) && $lb[$i] > 0 && $eq[$i] > 0) {
+                    $as[$i] = round($lb[$i] + $eq[$i], 2);
+                }
+                if (($lb[$i] === null || $lb[$i] <= 0) && isset($as[$i], $eq[$i]) && $as[$i] > 0 && $eq[$i] > 0 && $as[$i] > $eq[$i]) {
+                    $lb[$i] = round($as[$i] - $eq[$i], 2);
+                }
+                if (($eq[$i] === null || $eq[$i] <= 0) && isset($as[$i], $lb[$i]) && $as[$i] > 0 && $lb[$i] > 0 && $as[$i] > $lb[$i]) {
+                    $eq[$i] = round($as[$i] - $lb[$i], 2);
+                }
+            }
 
             // Hitung TTM (Trailing Twelve Months) untuk Revenue, Net Profit, & NPM dari seluruh riwayat kuartal
             $revTTM = [];

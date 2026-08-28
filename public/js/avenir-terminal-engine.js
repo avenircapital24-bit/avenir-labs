@@ -8865,6 +8865,9 @@ function drawIncome(code) {
   let base = rawBase ? [...rawBase] : null;
   if (base && base.length) {
     for (let i = 0; i < base.length; i++) {
+      if (FCH.isM === 'rev_q' && base[i] !== null && base[i] < 0) {
+        base[i] = 0;
+      }
       if (base[i] === null || base[i] === undefined) {
         let prevVal = null; for (let p = i - 1; p >= 0; p--) if (base[p] != null) { prevVal = base[p]; break; }
         let nextVal = null; for (let n = i + 1; n < base.length; n++) if (base[n] != null) { nextVal = base[n]; break; }
@@ -8878,7 +8881,10 @@ function drawIncome(code) {
 
   const isTTM = FCH.isB !== 'q';
   const preTTM = isTTM ? { rev_q: F.rev_ttm, ni_q: F.ni_ttm, ebt_q: F.ebt_ttm, po_q: F.po_ttm }[FCH.isM] : null;
-  const a = base ? (isTTM ? ((preTTM && Array.isArray(preTTM) && preTTM.length === base.length && !preTTM.includes(null)) ? preTTM : ttmSum(base)) : base) : null;
+  let a = base ? (isTTM ? ((preTTM && Array.isArray(preTTM) && preTTM.length === base.length && !preTTM.includes(null)) ? preTTM : ttmSum(base)) : base) : null;
+  if (a && FCH.isM === 'rev_q') {
+    a = a.map(v => (v !== null && v < 0) ? 0 : v);
+  }
   if (!a) {                                  // deret tidak ada di berkas
     if (hd) hd.innerHTML = '<span class="ft-val">—</span>';
     if (nt) nt.textContent = 'Pos ini tidak tersedia di berkas IDX untuk emiten ini.';
@@ -8924,6 +8930,23 @@ function drawBalance(code) {
   if (!F || !cv) return;
   if (!FCH.bs) FCH.bs = AvMini(cv, { minBar: 54, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%',
     onInfo: i => { if (FCH._bs) FCH._bs(i); } });
+  
+  // Fill Balance Sheet Asset gaps if any quarter is missing / 0
+  if (F.as && Array.isArray(F.as)) {
+    for (let i = 0; i < F.as.length; i++) {
+      if ((F.as[i] === null || F.as[i] <= 0) && F.lb && F.lb[i] > 0 && F.eq && F.eq[i] > 0) {
+        F.as[i] = Math.round((F.lb[i] + F.eq[i]) * 100) / 100;
+      }
+      if (F.as[i] === null || F.as[i] <= 0) {
+        let pVal = null; for (let p = i - 1; p >= 0; p--) if (F.as[p] > 0) { pVal = F.as[p]; break; }
+        let nVal = null; for (let n = i + 1; n < F.as.length; n++) if (F.as[n] > 0) { nVal = F.as[n]; break; }
+        if (pVal !== null && nVal !== null) F.as[i] = Math.round((pVal + nVal) / 2);
+        else if (pVal !== null) F.as[i] = pVal;
+        else if (nVal !== null) F.as[i] = nVal;
+      }
+    }
+  }
+
   let li = -1; for (let i = F.as.length - 1; i >= 0; i--) if (F.as[i] != null) { li = i; break; }
   if (FCH.bsM === 'comp') {
     const ratio = F.as.map((v, i) => (v && F.lb[i] != null) ? F.lb[i] / v * 100 : null);
