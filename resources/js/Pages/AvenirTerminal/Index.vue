@@ -74,6 +74,9 @@ onMounted(() => {
 
     bootedListener = () => {
         markComplete(maxTimeoutTimer);
+        if (!document.getElementById('avenir-terminal-data-ext-script')) {
+            loadScript('/js/avenir-terminal-data-extended.js?v=3.2.0', 'avenir-terminal-data-ext-script').catch(() => {});
+        }
     };
     window.addEventListener('terminal-booted', bootedListener, { once: true });
 
@@ -101,7 +104,7 @@ onMounted(() => {
     }, 120000);
 
     // Force purge stale in-memory datasets when mounting or updating versions
-    const CURRENT_VERSION = '3.1.0';
+    const CURRENT_VERSION = '3.2.0';
     if (window.__TERMINAL_VERSION !== CURRENT_VERSION) {
         window.__TERMINAL_VERSION = CURRENT_VERSION;
         try {
@@ -116,13 +119,15 @@ onMounted(() => {
         if (ds) ds.remove();
         const es = document.getElementById('avenir-terminal-engine-script');
         if (es) es.remove();
+        const ext = document.getElementById('avenir-terminal-data-ext-script');
+        if (ext) ext.remove();
     }
 
     // 1. Inject CSS (using stable version for browser caching)
     if (!document.getElementById('avenir-terminal-css')) {
         const cssLink = document.createElement('link');
         cssLink.rel = 'stylesheet';
-        cssLink.href = '/css/avenir-terminal.css?v=3.1.0';
+        cssLink.href = '/css/avenir-terminal.css?v=3.2.0';
         cssLink.id = 'avenir-terminal-css';
         document.head.appendChild(cssLink);
     }
@@ -191,10 +196,10 @@ function initTerminalApp() {
         
         const promises = [];
         if (!verifyDataLoaded() && !document.getElementById('avenir-terminal-data-script')) {
-            promises.push(loadScript('/js/avenir-terminal-data.js?v=3.1.0', 'avenir-terminal-data-script'));
+            promises.push(loadScript('/js/avenir-terminal-data.js?v=3.2.0', 'avenir-terminal-data-script'));
         }
         if (!document.getElementById('avenir-terminal-engine-script')) {
-            promises.push(loadScript('/js/avenir-terminal-engine.js?v=3.1.0', 'avenir-terminal-engine-script'));
+            promises.push(loadScript('/js/avenir-terminal-engine.js?v=3.2.0', 'avenir-terminal-engine-script'));
         }
 
         Promise.all(promises).then(() => {
@@ -202,6 +207,9 @@ function initTerminalApp() {
                 window.bootTerminal();
             }
             markComplete(maxTimeoutTimer);
+            if (!document.getElementById('avenir-terminal-data-ext-script')) {
+                loadScript('/js/avenir-terminal-data-extended.js?v=3.2.0', 'avenir-terminal-data-ext-script').catch(() => {});
+            }
         }).catch(() => {
             loadError.value = 'Gagal mengunduh script Avenir Terminal Engine atau Dataset.';
         });

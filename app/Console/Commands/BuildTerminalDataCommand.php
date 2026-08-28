@@ -1244,20 +1244,26 @@ class BuildTerminalDataCommand extends Command
         }
         unset($item);
 
-        $payload = [
+        $corePayload = [
             'iss' => $issList,
-            'QREAL' => count($qrealData) > 0 ? $qrealData : (object)[],
-            'RISKDATA' => count($riskDataMap) > 0 ? $riskDataMap : (object)[],
-            'FLOWDATA' => count($flowDataMap) > 0 ? $flowDataMap : (object)[],
-            'SMIDATA' => count($smiDataMap) > 0 ? $smiDataMap : (object)[],
             'DATES' => $dates,
             'updated_at' => date('Y-m-d H:i:s'),
         ];
 
-        $jsContent = "window.__TERMINAL_DB = " . json_encode($payload, JSON_UNESCAPED_SLASHES) . ";\n";
-        file_put_contents($dataPath, $jsContent);
+        $extendedPayload = [
+            'QREAL' => count($qrealData) > 0 ? $qrealData : (object)[],
+            'RISKDATA' => count($riskDataMap) > 0 ? $riskDataMap : (object)[],
+            'FLOWDATA' => count($flowDataMap) > 0 ? $flowDataMap : (object)[],
+            'SMIDATA' => count($smiDataMap) > 0 ? $smiDataMap : (object)[],
+        ];
 
-        $this->info('Berhasil menyinkronkan data emiten_financials & stock_prices ke public/js/avenir-terminal-data.js!');
+        $coreJsContent = "window.__TERMINAL_DB = " . json_encode($corePayload, JSON_UNESCAPED_SLASHES) . ";\n";
+        file_put_contents(public_path('js/avenir-terminal-data.js'), $coreJsContent);
+
+        $extJsContent = "(function(){ var ext = " . json_encode($extendedPayload, JSON_UNESCAPED_SLASHES) . "; window.__TERMINAL_DB = Object.assign(window.__TERMINAL_DB || {}, ext); if(window.FINDATA && typeof window.FINDATA.sync === 'function') window.FINDATA.sync(); })();\n";
+        file_put_contents(public_path('js/avenir-terminal-data-extended.js'), $extJsContent);
+
+        $this->info('Berhasil menyinkronkan data core & extended ke public/js/avenir-terminal-data.js!');
 
         return 0;
     }
