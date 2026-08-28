@@ -63,7 +63,20 @@ const isFormValid = computed(() => {
   return form.title && form.title.trim() !== '';
 });
 
-const isRawHtmlMode = ref(false);
+const hasRawHtmlTags = (str) => {
+  return typeof str === 'string' && (
+    str.includes('<!DOCTYPE') ||
+    str.includes('<html') ||
+    str.includes('<style') ||
+    str.includes('<table') ||
+    str.includes('<section') ||
+    str.includes('<svg') ||
+    str.includes('<iframe') ||
+    str.includes('class=')
+  );
+};
+
+const isRawHtmlMode = ref(hasRawHtmlTags(props.article?.content || form.content));
 const initialContent = ref(props.article?.content || '');
 const fileInputRef = ref(null);
 

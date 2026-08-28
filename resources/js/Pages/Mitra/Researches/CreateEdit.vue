@@ -73,8 +73,21 @@ const form = useForm({
 const initialContent = ref(props.research?.content || '');
 const isSlugTouched = ref(false);
 
+const hasRawHtmlTags = (str) => {
+  return typeof str === 'string' && (
+    str.includes('<!DOCTYPE') ||
+    str.includes('<html') ||
+    str.includes('<style') ||
+    str.includes('<table') ||
+    str.includes('<section') ||
+    str.includes('<svg') ||
+    str.includes('<iframe') ||
+    str.includes('class=')
+  );
+};
+
 const fileInputRef = ref(null);
-const isRawHtmlMode = ref(false);
+const isRawHtmlMode = ref(hasRawHtmlTags(props.research?.content || form.content));
 
 const handleHtmlFileUpload = (e) => {
   const file = e.target.files[0];

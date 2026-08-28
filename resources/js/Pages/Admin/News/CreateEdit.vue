@@ -41,17 +41,38 @@ const form = useForm({
   structured_data: props.news?.structured_data || ''
 });
 
-const localContent = ref(form.content);
+const quillInstance = ref(null);
 const fileInputRef = ref(null);
-const isRawHtmlMode = ref(false);
 
-watch(localContent, (newVal) => {
-  form.content = newVal;
-});
+const hasRawHtmlTags = (str) => {
+  return typeof str === 'string' && (
+    str.includes('<!DOCTYPE') ||
+    str.includes('<html') ||
+    str.includes('<style') ||
+    str.includes('<table') ||
+    str.includes('<section') ||
+    str.includes('<svg') ||
+    str.includes('<iframe') ||
+    str.includes('class=')
+  );
+};
+
+const isRawHtmlMode = ref(hasRawHtmlTags(props.news?.content || form.content));
+
+const onEditorReady = (quill) => {
+  quillInstance.value = quill;
+  if (form.content && quill.root) {
+    quill.root.innerHTML = form.content;
+  }
+};
 
 watch(isRawHtmlMode, (newVal) => {
   if (!newVal) {
-    localContent.value = form.content;
+    setTimeout(() => {
+      if (quillInstance.value?.root) {
+        quillInstance.value.root.innerHTML = form.content;
+      }
+    }, 50);
   }
 });
 
@@ -62,7 +83,6 @@ const handleHtmlFileUpload = (e) => {
   reader.onload = (event) => {
     const rawHtml = event.target.result;
     form.content = rawHtml;
-    localContent.value = rawHtml;
     isRawHtmlMode.value = true;
   };
   reader.readAsText(file);
@@ -89,6 +109,10 @@ const handleDrop = (e) => {
 };
 
 const submit = () => {
+  if (!isRawHtmlMode.value && quillInstance.value?.root) {
+    form.content = quillInstance.value.root.innerHTML;
+  }
+
   if (isEdit) {
     form.post(route('admin.news.update', props.news.id), {
       forceFormData: true,
@@ -311,8 +335,9 @@ const submit = () => {
             <div v-if="!isRawHtmlMode" class="bg-[#090b0a] border border-emerald-950/40 rounded-xl overflow-hidden quill-wrapper">
               <QuillEditor 
                 theme="snow" 
-                v-model:content="localContent" 
+                v-model:content="form.content" 
                 contentType="html"
+                @ready="onEditorReady"
                 style="min-height: 400px; color: white;" 
               />
             </div>

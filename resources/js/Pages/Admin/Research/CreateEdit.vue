@@ -53,9 +53,20 @@ const form = useForm({
   structured_data: props.research?.structured_data || ''
 });
 
-const localContent = ref(form.content);
-const fileInputRef = ref(null);
-const isRawHtmlMode = ref(false);
+const hasRawHtmlTags = (str) => {
+  return typeof str === 'string' && (
+    str.includes('<!DOCTYPE') ||
+    str.includes('<html') ||
+    str.includes('<style') ||
+    str.includes('<table') ||
+    str.includes('<section') ||
+    str.includes('<svg') ||
+    str.includes('<iframe') ||
+    str.includes('class=')
+  );
+};
+
+const isRawHtmlMode = ref(hasRawHtmlTags(props.research?.content || form.content));
 
 const isSlugTouched = ref(false);
 
