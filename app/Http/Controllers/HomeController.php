@@ -663,8 +663,10 @@ class HomeController extends Controller
     {
         $newsList = News::with('author')
             ->select(['id', 'title', 'slug', 'category', 'sentiment', 'source', 'source_url', 'excerpt', 'published_at', 'created_at', 'cover_image', 'author_id', 'status', 'is_paid', 'is_featured'])
-            ->orderBy('updated_at', 'desc')
-            ->orderBy('created_at', 'desc')
+            ->where('status', 'published')
+            ->orderBy('published_at', 'desc')
+            ->orderBy('id', 'desc')
+            ->take(60)
             ->get()
             ->map(function ($news) {
                 return [
