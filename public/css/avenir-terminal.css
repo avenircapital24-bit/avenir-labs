@@ -1317,85 +1317,168 @@ body.fx-lock{overflow:hidden}
 .avdp-ok:hover{background:#56b077}
 @media(max-width:560px){.avdp-i{font-size:17px}.avdp-hd span{font-size:15px}}
 
-/* ===== MOBILE OPTIMIZATION (STOCKBIT-STYLE CARD BREATHING ROOM & SMOOTH CAPSULE PILLS) ===== */
+/* ===== MOBILE OPTIMIZATION (STOCKBIT & TRADINGVIEW STYLE RESPONSIVE CARD DESIGN) ===== */
 @media (max-width: 767px) {
   .shell, .page, .av-app {
-    padding-left: 4px !important;
-    padding-right: 4px !important;
+    padding-left: 6px !important;
+    padding-right: 6px !important;
   }
 
-  /* Smooth Rounded Cards with Padding & Breathing Room (Stockbit Style) */
-  .card, .panel {
-    background: linear-gradient(180deg, rgba(16, 24, 22, 0.92), rgba(9, 14, 13, 0.94)) !important;
-    border: 1px solid var(--border) !important;
+  /* Smooth Rounded Cards with Professional Breathing Room */
+  .card, .panel, .fl-card, .rsk-card {
+    background: linear-gradient(180deg, rgba(18, 24, 23, 0.96), rgba(11, 16, 15, 0.98)) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
     border-radius: 14px !important;
-    padding: 14px 14px 12px !important;
+    padding: 14px 12px 12px !important;
     margin-bottom: 14px !important;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.3) !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35) !important;
+    overflow: hidden !important;
   }
 
-  /* Compact metrics strip & badge grid */
+  /* Top Main Menu Nav Bar on Mobile */
+  .nv-wrap, .nv-tabs, .main-nav-tabs, .top-nav-bar {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: none !important;
+    padding: 4px 2px !important;
+    margin-bottom: 10px !important;
+  }
+  .nv-wrap::-webkit-scrollbar, .nv-tabs::-webkit-scrollbar, .top-nav-bar::-webkit-scrollbar {
+    display: none !important;
+  }
+  .nv {
+    white-space: nowrap !important;
+    flex: 0 0 auto !important;
+    font-size: 11.5px !important;
+    padding: 7px 13px !important;
+  }
+
+  /* Compact Metrics Badge Strip */
   .strip, .dm, .rsk-badges {
-    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)) !important;
-    gap: 1px !important;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)) !important;
+    gap: 6px !important;
     margin-bottom: 12px !important;
     border-radius: 8px !important;
   }
   .sc, .rsk-bdg, .badge {
-    padding: 10px 12px !important;
+    padding: 8px 10px !important;
   }
   .sc .v, .rsk-bdg .v, .badge .val {
-    font-size: 16px !important;
+    font-size: 15px !important;
   }
 
-  /* Kompaktifikasi Tinggi Chart & Wrapper di Mobile */
-  .chart-wrap, .rsk-cw, #chWrap {
-    height: 270px !important;
-    margin-top: 4px !important;
+  /* Structured Header Metric Values & Pill Chips on Mobile */
+  .ft-head {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 6px 8px !important;
+    margin-bottom: 10px !important;
+    padding-bottom: 8px !important;
+    border-bottom: 1px dashed rgba(255, 255, 255, 0.08) !important;
   }
-  .chart-wrap.h420, .rsk-cw.h420 {
-    height: 320px !important;
+  .ft-val {
+    font-size: 20px !important;
+    font-weight: 700 !important;
+    color: var(--text, #ffffff) !important;
+    line-height: 1.1 !important;
+    white-space: nowrap !important;
+    letter-spacing: -0.02em !important;
   }
-  .chart-wrap.h300, .rsk-cw.h300, .chart-wrap.h280, .rsk-cw.h280 {
-    height: 280px !important;
-  }
-  .chart-wrap.h260, .rsk-cw.h260 {
-    height: 250px !important;
-  }
-  .chart-wrap.h160, .rsk-cw.h160, .rsk-cw.h150 {
-    height: 160px !important;
-  }
-
-  .chw canvas, .chw svg {
-    max-height: 320px !important;
-  }
-
-  /* Segmented Capsule Pills di Mobile */
-  .ft-tabs, .ch-grp, .tabs, .toggle-group {
+  .ft-yoy {
+    font-size: 10.5px !important;
+    font-weight: 600 !important;
+    padding: 3px 8px !important;
+    border-radius: 6px !important;
+    background: rgba(255, 255, 255, 0.05) !important;
+    border: 1px solid rgba(255, 255, 255, 0.06) !important;
+    white-space: nowrap !important;
     display: inline-flex !important;
+    align-items: center !important;
+  }
+  .ft-lbl {
+    font-size: 10px !important;
+    margin-left: auto !important;
+    padding: 3px 8px !important;
+    background: rgba(34, 201, 141, 0.12) !important;
+    color: #22c98d !important;
+    border-radius: 6px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.04em !important;
+  }
+
+  /* Segmented Touch Pill Buttons with Smooth Horizontal Scroll */
+  .ft-tabs, .ch-grp, .tabs, .toggle-group, .fl-mtabs, .pills, .ft-pills {
+    display: flex !important;
     flex-wrap: nowrap !important;
+    max-width: 100% !important;
     overflow-x: auto !important;
-    gap: 3px !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: none !important;
+    gap: 4px !important;
     padding: 3px !important;
     border-radius: 9999px !important;
     margin-bottom: 10px !important;
-    -webkit-overflow-scrolling: touch !important;
+    background: rgba(0, 0, 0, 0.25) !important;
+    border: 1px solid rgba(255, 255, 255, 0.05) !important;
   }
-  .ft-tabs button, .ch-grp button, .toggle-group button {
+  .ft-tabs::-webkit-scrollbar, .ch-grp::-webkit-scrollbar, .tabs::-webkit-scrollbar, .toggle-group::-webkit-scrollbar, .fl-mtabs::-webkit-scrollbar, .pills::-webkit-scrollbar, .ft-pills::-webkit-scrollbar {
+    display: none !important;
+  }
+  .ft-tabs button, .ch-grp button, .toggle-group button, .fl-mtabs button, .pills button, .ft-pills button, .ft-tabs .btn, .ch-grp .btn {
+    white-space: nowrap !important;
+    flex: 0 0 auto !important;
     padding: 5px 12px !important;
-    font-size: 10.5px !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
     border-radius: 9999px !important;
-    height: 30px !important;
+    height: 32px !important;
+    line-height: 1.2 !important;
+  }
+  .ft-tabs button.on, .ch-grp button.on, .toggle-group button.on, .fl-mtabs button.on, .pills button.on, .ft-pills button.on {
+    background: rgba(34, 201, 141, 0.18) !important;
+    border-color: #22c98d !important;
+    color: #22c98d !important;
+    font-weight: 700 !important;
   }
 
-  /* Compact Table Spacing & Scroll */
+  /* Compact & Crisp Chart Canvas Heights for Mobile */
+  .chart-wrap, .rsk-cw, #chWrap, .chw {
+    height: 260px !important;
+    min-height: 220px !important;
+    margin-top: 6px !important;
+    position: relative !important;
+    border-radius: 8px !important;
+  }
+  .chart-wrap.h420, .rsk-cw.h420 {
+    height: 300px !important;
+  }
+  .chart-wrap.h300, .rsk-cw.h300, .chart-wrap.h280, .rsk-cw.h280 {
+    height: 265px !important;
+  }
+  .chart-wrap.h260, .rsk-cw.h260 {
+    height: 240px !important;
+  }
+  .chart-wrap.h160, .rsk-cw.h160, .rsk-cw.h150 {
+    height: 150px !important;
+  }
+
+  .chw canvas, .chw svg {
+    max-height: 300px !important;
+  }
+
+  /* Compact Table Spacing & Horizontal Scroll */
   .tw {
     max-height: 360px !important;
-    border-radius: 4px !important;
+    border-radius: 6px !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
   }
   th, td {
     padding: 6px 6px !important;
-    font-size: 11px !important;
+    font-size: 10.5px !important;
   }
   .stat-table td, .rsk-stat td, .own-table td {
     padding: 7px 6px !important;
@@ -1404,10 +1487,10 @@ body.fx-lock{overflow:hidden}
   /* Callouts & Grids */
   .callout {
     grid-template-columns: 1fr !important;
-    padding: 12px 14px !important;
+    padding: 12px 12px !important;
     gap: 10px !important;
     background: var(--panel-alt) !important;
-    border-radius: 6px !important;
+    border-radius: 8px !important;
     border: 1px solid var(--border) !important;
     margin-bottom: 12px !important;
   }
@@ -1420,9 +1503,11 @@ body.fx-lock{overflow:hidden}
   .chd, .panel-title {
     margin-bottom: 8px !important;
     gap: 6px !important;
+    flex-wrap: wrap !important;
   }
   .chd .t {
-    font-size: 13px !important;
+    font-size: 13.5px !important;
+    font-weight: 700 !important;
   }
   .chd .h {
     font-size: 9.5px !important;
@@ -1430,16 +1515,16 @@ body.fx-lock{overflow:hidden}
 
   /* Hero & Tape */
   header.hero {
-    padding: 12px 0 14px !important;
-    gap: 10px !important;
-  }
-  .hero-left h1 {
-    font-size: 22px !important;
+    padding: 10px 0 12px !important;
     gap: 8px !important;
   }
-  .topline {
-    font-size: 9.5px !important;
+  .hero-left h1 {
+    font-size: 20px !important;
     gap: 6px !important;
+  }
+  .topline {
+    font-size: 9px !important;
+    gap: 4px !important;
   }
 }
 
