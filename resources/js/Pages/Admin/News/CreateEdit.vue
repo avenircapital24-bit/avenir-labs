@@ -43,30 +43,15 @@ const form = useForm({
 
 const localContent = ref(form.content);
 const fileInputRef = ref(null);
-
-const hasRawHtmlTags = (str) => {
-  return typeof str === 'string' && (
-    str.includes('class=') || 
-    str.includes('<div') || 
-    str.includes('<table') || 
-    str.includes('<style') || 
-    str.includes('<section') || 
-    str.includes('<svg')
-  );
-};
-
-const isRawHtmlMode = ref(hasRawHtmlTags(props.news?.content || form.content));
+const isRawHtmlMode = ref(false);
 
 watch(localContent, (newVal) => {
   form.content = newVal;
 });
 
-watch(() => form.content, (newVal) => {
-  if (newVal && hasRawHtmlTags(newVal) && !isRawHtmlMode.value) {
-    isRawHtmlMode.value = true;
-  }
-  if (localContent.value !== newVal) {
-    localContent.value = newVal;
+watch(isRawHtmlMode, (newVal) => {
+  if (!newVal) {
+    localContent.value = form.content;
   }
 });
 
@@ -81,20 +66,6 @@ const handleHtmlFileUpload = (e) => {
     isRawHtmlMode.value = true;
   };
   reader.readAsText(file);
-};
-
-const handleQuillPaste = (e) => {
-  const clipboardData = e.clipboardData || window.clipboardData;
-  if (!clipboardData) return;
-
-  const text = clipboardData.getData('text/plain') || clipboardData.getData('text/html');
-  if (text && hasRawHtmlTags(text)) {
-    e.preventDefault();
-    e.stopPropagation();
-    isRawHtmlMode.value = true;
-    form.content = text;
-    localContent.value = text;
-  }
 };
 
 const imagePreview = ref(props.news?.cover_image || null);
@@ -337,7 +308,7 @@ const submit = () => {
               </label>
             </div>
 
-            <div v-if="!isRawHtmlMode" @paste="handleQuillPaste" class="bg-[#090b0a] border border-emerald-950/40 rounded-xl overflow-hidden quill-wrapper">
+            <div v-if="!isRawHtmlMode" class="bg-[#090b0a] border border-emerald-950/40 rounded-xl overflow-hidden quill-wrapper">
               <QuillEditor 
                 theme="snow" 
                 v-model:content="localContent" 

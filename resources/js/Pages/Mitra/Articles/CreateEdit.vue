@@ -5,7 +5,7 @@ import MitraLayout from '@/Layouts/MitraLayout.vue';
 import { 
   Save, ChevronLeft, Image as ImageIcon, Info, Table as TableIcon, 
   BarChart3, Plus, X, Check, HelpCircle, AlertTriangle, Maximize2, Minimize2, Trash2, Eye,
-  AlignLeft, AlignCenter, AlignRight, Scissors, RotateCw, Crop
+  AlignLeft, AlignCenter, AlignRight, Scissors, RotateCw, Crop, FileCode
 } from '@lucide/vue';
 import { QuillEditor } from '@vueup/vue-quill';
 import Quill from 'quill';
@@ -70,6 +70,20 @@ const form = useForm({
 });
 
 const initialContent = ref(props.article?.content || '');
+const fileInputRef = ref(null);
+const isRawHtmlMode = ref(false);
+
+const handleHtmlFileUpload = (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (event) => {
+    const rawHtml = event.target.result;
+    form.content = rawHtml;
+    isRawHtmlMode.value = true;
+  };
+  reader.readAsText(file);
+};
 
 const onEditorContentUpdate = (newHtml) => {
   if (quillInstance.value && quillInstance.value.root) {
@@ -1896,7 +1910,36 @@ const insertManualChart = () => {
               </div>
 
               <!-- Extra Helper Buttons for Chart Creation & FULLSCREEN -->
-              <div class="flex items-center gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <input 
+                  type="file" 
+                  ref="fileInputRef" 
+                  accept=".html,.htm,.txt" 
+                  class="hidden" 
+                  @change="handleHtmlFileUpload" 
+                />
+                <button 
+                  type="button" 
+                  @click="fileInputRef?.click()" 
+                  class="px-2.5 py-1.5 bg-emerald-950/60 hover:bg-emerald-900 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-400 flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95"
+                  title="Upload File HTML Artikel"
+                >
+                  <FileCode class="w-3.5 h-3.5" />
+                  <span>Upload File HTML</span>
+                </button>
+
+                <!-- Toggle switch for Raw HTML -->
+                <label class="flex items-center cursor-pointer px-2.5 py-1 bg-[#090b0a] border border-emerald-950/40 rounded-lg">
+                  <div class="relative">
+                    <input type="checkbox" v-model="isRawHtmlMode" class="sr-only" />
+                    <div class="block bg-[#121614] border border-emerald-950/40 w-8 h-4.5 rounded-full transition-colors" :class="{'bg-emerald-600': isRawHtmlMode}"></div>
+                    <div class="dot absolute left-0.5 top-0.5 bg-slate-300 w-3.5 h-3.5 rounded-full transition-transform" :class="{'translate-x-3.5 bg-white': isRawHtmlMode}"></div>
+                  </div>
+                  <div class="ml-2 text-xs font-medium text-slate-300 whitespace-nowrap">
+                    Raw HTML Mode
+                  </div>
+                </label>
+
                 <button 
                   type="button" 
                   @click="openChartModal"
@@ -1947,7 +1990,7 @@ const insertManualChart = () => {
             />
 
             <!-- Main Quill Editor Container -->
-            <div :class="[
+            <div v-if="!isRawHtmlMode" :class="[
               'bg-[#090b0a] border border-emerald-950/40 rounded-xl quill-wrapper shadow-inner',
               isFullscreenEditor ? 'flex-1 flex flex-col min-h-[calc(100vh-160px)]' : ''
             ]">
@@ -1958,6 +2001,15 @@ const insertManualChart = () => {
                 @ready="onEditorReady"
                 :style="{ minHeight: isFullscreenEditor ? 'calc(100vh - 230px)' : '480px', color: 'white' }"
               />
+            </div>
+
+            <div v-else class="bg-[#090b0a] border border-emerald-950/40 rounded-xl overflow-hidden shadow-inner">
+              <textarea 
+                v-model="form.content"
+                class="w-full bg-transparent p-4 text-sm font-mono text-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-500 leading-relaxed"
+                :style="{ minHeight: isFullscreenEditor ? 'calc(100vh - 230px)' : '480px' }"
+                placeholder="Paste atau ketik kode HTML lengkap di sini..."
+              ></textarea>
             </div>
 
             <!-- CANVA / NOTION STYLE FLOATING TABLE CONTEXT MENU CARD -->

@@ -63,18 +63,7 @@ const isFormValid = computed(() => {
   return form.title && form.title.trim() !== '';
 });
 
-const hasRawHtmlTags = (str) => {
-  return typeof str === 'string' && (
-    str.includes('class=') || 
-    str.includes('<div') || 
-    str.includes('<table') || 
-    str.includes('<style') || 
-    str.includes('<section') || 
-    str.includes('<svg')
-  );
-};
-
-const isRawHtmlMode = ref(hasRawHtmlTags(props.article?.content || form.content));
+const isRawHtmlMode = ref(false);
 const initialContent = ref(props.article?.content || '');
 const fileInputRef = ref(null);
 
@@ -96,19 +85,6 @@ const handleHtmlFileUpload = (e) => {
     isRawHtmlMode.value = true;
   };
   reader.readAsText(file);
-};
-
-const handleQuillPaste = (e) => {
-  const clipboardData = e.clipboardData || window.clipboardData;
-  if (!clipboardData) return;
-
-  const text = clipboardData.getData('text/plain') || clipboardData.getData('text/html');
-  if (text && hasRawHtmlTags(text)) {
-    e.preventDefault();
-    e.stopPropagation();
-    isRawHtmlMode.value = true;
-    form.content = text;
-  }
 };
 
 const imagePreview = ref(props.article?.cover_image || null);
