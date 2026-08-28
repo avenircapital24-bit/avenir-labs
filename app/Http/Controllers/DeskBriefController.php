@@ -1252,74 +1252,75 @@ class DeskBriefController extends Controller
      */
     private function buildForeignFlowDivergence(string $date, array $dates22): array
     {
-        $ffd = [];
+        return \Illuminate\Support\Facades\Cache::remember("ffd_divergence_{$date}", 3600, function () use ($date, $dates22) {
+            $ffd = [];
 
-        foreach ([5, 10, 22] as $w) {
-            $wDates = array_slice($dates22, 0, $w);
-            if (empty($wDates)) {
-                $ffd[$w] = null;
-                continue;
-            }
-            $from = end($wDates);
-            $to   = reset($wDates);
+            foreach ([5, 10, 22] as $w) {
+                $wDates = array_slice($dates22, 0, $w);
+                if (empty($wDates)) {
+                    $ffd[$w] = null;
+                    continue;
+                }
+                $from = end($wDates);
+                $to   = reset($wDates);
 
-            // Aggregate market net foreign for window (from market_snapshots)
-            $aggTot = MarketSnapshot::whereIn('date', $wDates)
-                ->where('symbol_or_metric', 'FOREIGN_NET_TODAY')
-                ->sum('value');
+                // Aggregate market net foreign for window (from market_snapshots)
+                $aggTot = MarketSnapshot::whereIn('date', $wDates)
+                    ->where('symbol_or_metric', 'FOREIGN_NET_TODAY')
+                    ->sum('value');
 
-            // Per-emiten: ambil dari foreign_flow_daily dan join dengan stock_prices untuk return
-            // Gunakan data dari foreign_flow_daily jika ada, fallback ke stock_prices
-            $hasFfd = \App\Models\ForeignFlowDaily::whereIn('date', $wDates)->exists();
+                // Per-emiten: ambil dari foreign_flow_daily dan join dengan stock_prices untuk return
+                // Gunakan data dari foreign_flow_daily jika ada, fallback ke stock_prices
+                $hasFfd = \App\Models\ForeignFlowDaily::whereIn('date', $wDates)->exists();
 
-            if ($hasFfd) {
-                // Aggregate per emiten selama window ini dari foreign_flow_daily
-                $stockFlows = \DB::table('foreign_flow_daily as ffd')
-                    ->selectRaw('ffd.kode,
-                        SUM(ffd.foreign_buy - ffd.foreign_sell) as net,
-                        SUM((ffd.foreign_buy - ffd.foreign_sell) * sp.close) as net_value,
-                        SUM(ffd.foreign_buy) as total_buy,
-                        SUM(ffd.foreign_sell) as total_sell,
-                        ms.name, ms.sector')
-                    ->leftJoin('master_stocks as ms', 'ms.code', '=', 'ffd.kode')
-                    ->leftJoin('stock_prices as sp', function($join) {
-                        $join->on('sp.kode', '=', 'ffd.kode')
-                             ->on('sp.date', '=', 'ffd.date');
-                    })
-                    ->whereIn('ffd.date', $wDates)
-                    ->groupBy('ffd.kode', 'ms.name', 'ms.sector')
-                    ->having(\DB::raw('ABS(SUM(ffd.foreign_buy - ffd.foreign_sell))'), '>', 0)
-                    ->get()
-                    ->keyBy('kode');
-            } else {
-                // Fallback langsung ke stock_prices jika foreign_flow_daily kosong
-                $stockFlows = \DB::table('stock_prices as sp')
-                    ->selectRaw('sp.kode,
-                        SUM(COALESCE(sp.foreign_net, COALESCE(sp.foreign_buy, 0) - COALESCE(sp.foreign_sell, 0))) as net,
-                        SUM(COALESCE(sp.foreign_net, COALESCE(sp.foreign_buy, 0) - COALESCE(sp.foreign_sell, 0)) * sp.close) as net_value,
-                        SUM(COALESCE(sp.foreign_buy, 0)) as total_buy,
-                        SUM(COALESCE(sp.foreign_sell, 0)) as total_sell,
-                        ms.name, ms.sector')
-                    ->leftJoin('master_stocks as ms', 'ms.code', '=', 'sp.kode')
-                    ->whereIn('sp.date', $wDates)
-                    ->whereNotNull('sp.foreign_net')
-                    ->groupBy('sp.kode', 'ms.name', 'ms.sector')
-                    ->having(\DB::raw('ABS(SUM(COALESCE(sp.foreign_net, COALESCE(sp.foreign_buy, 0) - COALESCE(sp.foreign_sell, 0))))'), '>', 0)
-                    ->get()
-                    ->keyBy('kode');
-            }
+                if ($hasFfd) {
+                    // Aggregate per emiten selama window ini dari foreign_flow_daily
+                    $stockFlows = \DB::table('foreign_flow_daily as ffd')
+                        ->selectRaw('ffd.kode,
+                            SUM(ffd.foreign_buy - ffd.foreign_sell) as net,
+                            SUM((ffd.foreign_buy - ffd.foreign_sell) * sp.close) as net_value,
+                            SUM(ffd.foreign_buy) as total_buy,
+                            SUM(ffd.foreign_sell) as total_sell,
+                            ms.name, ms.sector')
+                        ->leftJoin('master_stocks as ms', 'ms.code', '=', 'ffd.kode')
+                        ->leftJoin('stock_prices as sp', function($join) {
+                            $join->on('sp.kode', '=', 'ffd.kode')
+                                 ->on('sp.date', '=', 'ffd.date');
+                        })
+                        ->whereIn('ffd.date', $wDates)
+                        ->groupBy('ffd.kode', 'ms.name', 'ms.sector')
+                        ->having(\DB::raw('ABS(SUM(ffd.foreign_buy - ffd.foreign_sell))'), '>', 0)
+                        ->get()
+                        ->keyBy('kode');
+                } else {
+                    // Fallback langsung ke stock_prices jika foreign_flow_daily kosong
+                    $stockFlows = \DB::table('stock_prices as sp')
+                        ->selectRaw('sp.kode,
+                            SUM(COALESCE(sp.foreign_net, COALESCE(sp.foreign_buy, 0) - COALESCE(sp.foreign_sell, 0))) as net,
+                            SUM(COALESCE(sp.foreign_net, COALESCE(sp.foreign_buy, 0) - COALESCE(sp.foreign_sell, 0)) * sp.close) as net_value,
+                            SUM(COALESCE(sp.foreign_buy, 0)) as total_buy,
+                            SUM(COALESCE(sp.foreign_sell, 0)) as total_sell,
+                            ms.name, ms.sector')
+                        ->leftJoin('master_stocks as ms', 'ms.code', '=', 'sp.kode')
+                        ->whereIn('sp.date', $wDates)
+                        ->whereNotNull('sp.foreign_net')
+                        ->groupBy('sp.kode', 'ms.name', 'ms.sector')
+                        ->having(\DB::raw('ABS(SUM(COALESCE(sp.foreign_net, COALESCE(sp.foreign_buy, 0) - COALESCE(sp.foreign_sell, 0))))'), '>', 0)
+                        ->get()
+                        ->keyBy('kode');
+                }
 
-            if ($stockFlows->isNotEmpty()) {
-                // Ambil return harga terbaru ($to) dan harga awal window ($from)
-                $latestPrices = \App\Models\StockPrice::whereDate('date', $to)
-                    ->whereIn('kode', $stockFlows->keys()->toArray())
-                    ->get(['kode', 'close', 'last_price'])
-                    ->keyBy('kode');
+                if ($stockFlows->isNotEmpty()) {
+                    // Ambil return harga terbaru ($to) dan harga awal window ($from)
+                    $latestPrices = \App\Models\StockPrice::where('date', $to)
+                        ->whereIn('kode', $stockFlows->keys()->toArray())
+                        ->get(['kode', 'close', 'last_price'])
+                        ->keyBy('kode');
 
-                $startPrices = \App\Models\StockPrice::whereDate('date', $from)
-                    ->whereIn('kode', $stockFlows->keys()->toArray())
-                    ->get(['kode', 'close'])
-                    ->keyBy('kode');
+                    $startPrices = \App\Models\StockPrice::where('date', $from)
+                        ->whereIn('kode', $stockFlows->keys()->toArray())
+                        ->get(['kode', 'close'])
+                        ->keyBy('kode');
 
                 $acc = []; // Akumulasi Senyap: harga ≤ +2%, asing net beli
                 $dis = []; // Distribusi saat Menguat: harga ≥ +3%, asing net jual
@@ -1388,6 +1389,7 @@ class DeskBriefController extends Controller
         }
 
         return $ffd;
+        });
     }
 
     /**
