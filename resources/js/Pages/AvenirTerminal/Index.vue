@@ -47,7 +47,10 @@ function reloadTerminal() {
 function verifyDataLoaded() {
     return (
         typeof window.bootTerminal === 'function' &&
-        (typeof window.EMLIST !== 'undefined' && Array.isArray(window.EMLIST) && window.EMLIST.length > 0)
+        (
+            (typeof window.EMLIST !== 'undefined' && Array.isArray(window.EMLIST) && window.EMLIST.length > 0) ||
+            (typeof window.__TERMINAL_DB !== 'undefined' && window.__TERMINAL_DB && Array.isArray(window.__TERMINAL_DB.iss) && window.__TERMINAL_DB.iss.length > 0)
+        )
     );
 }
 
@@ -58,7 +61,7 @@ function markComplete(timer) {
     setTimeout(() => {
         isTerminalLoading.value = false;
         if (!verifyDataLoaded()) {
-            dataWarning.value = 'Dataset emiten belum sepenuhnya siap. Silakan klik Muat Ulang jika data belum lengkap.';
+            dataWarning.value = 'Dataset emiten belum fully ready. Silakan klik Muat Ulang jika data belum lengkap.';
         } else {
             dataWarning.value = null;
         }
@@ -98,7 +101,7 @@ onMounted(() => {
             if (verifyDataLoaded()) {
                 markComplete();
             } else {
-                loadError.value = 'Proses mengunduh dataset emiten memakan waktu lebih lama dari biasanya (~21 MB). Pastikan koneksi internet Anda stabil.';
+                loadError.value = 'Proses mengunduh dataset emiten memakan waktu lebih lama dari biasanya. Pastikan koneksi internet Anda stabil.';
             }
         }
     }, 120000);
@@ -108,24 +111,12 @@ onMounted(() => {
     if (window.__TERMINAL_VERSION !== CURRENT_VERSION) {
         window.__TERMINAL_VERSION = CURRENT_VERSION;
         try {
-            delete window.__TERMINAL_DB;
-            delete window.EMLIST;
-            delete window.RISKDATA;
-            delete window.QREAL;
-            delete window.FLOWDATA;
-            delete window.SMIDATA;
-        } catch(e){}
-        const ds = document.getElementById('avenir-terminal-data-script');
-        if (ds) ds.remove();
-        const es = document.getElementById('avenir-terminal-engine-script');
-        if (es) es.remove();
-        const ext = document.getElementById('avenir-terminal-data-ext-script');
-        if (ext) ext.remove();
+            if (window.__TERMINAL_DB) delete window.__TERMINAL_DB;
+        } catch (e) {}
     }
 
-    // 1. Inject CSS (using stable version for browser caching)
-    if (!document.getElementById('avenir-terminal-css')) {
-        const cssLink = document.createElement('link');
+    const cssLink = document.getElementById('avenir-terminal-css') || document.createElement('link');
+    if (!cssLink.parentNode) {
         cssLink.rel = 'stylesheet';
         cssLink.href = '/css/avenir-terminal.css?v=3.2.0';
         cssLink.id = 'avenir-terminal-css';
@@ -160,14 +151,14 @@ onMounted(() => {
         document.head.appendChild(s);
     });
 
-    // Load jQuery first, then load Select2 + Chart.js concurrently in parallel
+    // Load jQuery first, then load Select2 + Chart.js concurrently in parallel, then data.js and engine.js sequentially
     loadScript('https://code.jquery.com/jquery-3.7.1.min.js', 'jquery-script')
         .then(() => Promise.all([
             loadScript('https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js', 'select2-js'),
             loadScript('https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js', 'chartjs-script')
         ]))
         .then(() => {
-            initTerminalApp();
+            initTerminalApp(loadScript);
         })
         .catch((err) => {
             loadError.value = 'Gagal mengunduh library dependency Terminal (jQuery/Select2/Chart.js)';
@@ -184,7 +175,7 @@ onUnmounted(() => {
     if (cssLink) cssLink.remove();
 });
 
-function initTerminalApp() {
+function initTerminalApp(loadScriptFn) {
     requestAnimationFrame(() => {
         if (typeof window.bootTerminal === 'function' && verifyDataLoaded()) {
             window.bootTerminal();
@@ -194,25 +185,29 @@ function initTerminalApp() {
 
         loaderSubtitle.value = 'Menyiapkan Master Dataset Emiten BEI & Engine Grafik...';
         
-        const promises = [];
-        if (!verifyDataLoaded() && !document.getElementById('avenir-terminal-data-script')) {
-            promises.push(loadScript('/js/avenir-terminal-data.js?v=3.2.0', 'avenir-terminal-data-script'));
-        }
-        if (!document.getElementById('avenir-terminal-engine-script')) {
-            promises.push(loadScript('/js/avenir-terminal-engine.js?v=3.2.0', 'avenir-terminal-engine-script'));
-        }
+        const fetchScript = loadScriptFn || ((src, id) => new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.src = src;
+            s.id = id;
+            s.onload = resolve;
+            s.onerror = reject;
+            document.head.appendChild(s);
+        }));
 
-        Promise.all(promises).then(() => {
-            if (typeof window.bootTerminal === 'function') {
-                window.bootTerminal();
-            }
-            markComplete(maxTimeoutTimer);
-            if (!document.getElementById('avenir-terminal-data-ext-script')) {
-                loadScript('/js/avenir-terminal-data-extended.js?v=3.2.0', 'avenir-terminal-data-ext-script').catch(() => {});
-            }
-        }).catch(() => {
-            loadError.value = 'Gagal mengunduh script Avenir Terminal Engine atau Dataset.';
-        });
+        fetchScript('/js/avenir-terminal-data.js?v=3.2.0', 'avenir-terminal-data-script')
+            .then(() => fetchScript('/js/avenir-terminal-engine.js?v=3.2.0', 'avenir-terminal-engine-script'))
+            .then(() => {
+                if (typeof window.bootTerminal === 'function') {
+                    window.bootTerminal();
+                }
+                markComplete(maxTimeoutTimer);
+                if (!document.getElementById('avenir-terminal-data-ext-script')) {
+                    fetchScript('/js/avenir-terminal-data-extended.js?v=3.2.0', 'avenir-terminal-data-ext-script').catch(() => {});
+                }
+            })
+            .catch(() => {
+                loadError.value = 'Gagal mengunduh script Avenir Terminal Engine atau Dataset.';
+            });
     });
 }
 </script>
