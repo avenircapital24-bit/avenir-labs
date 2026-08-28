@@ -93,13 +93,23 @@ const onSlugInput = () => {
   isSlugTouched.value = true;
 };
 
-watch(localContent, (newVal) => {
-  form.content = newVal;
-});
+const quillInstance = ref(null);
+const fileInputRef = ref(null);
+
+const onEditorReady = (quill) => {
+  quillInstance.value = quill;
+  if (form.content && quill.root) {
+    quill.root.innerHTML = form.content;
+  }
+};
 
 watch(isRawHtmlMode, (newVal) => {
   if (!newVal) {
-    localContent.value = form.content;
+    setTimeout(() => {
+      if (quillInstance.value?.root) {
+        quillInstance.value.root.innerHTML = form.content;
+      }
+    }, 50);
   }
 });
 
@@ -110,7 +120,6 @@ const handleHtmlFileUpload = (e) => {
   reader.onload = (event) => {
     const rawHtml = event.target.result;
     form.content = rawHtml;
-    localContent.value = rawHtml;
     isRawHtmlMode.value = true;
   };
   reader.readAsText(file);
@@ -144,6 +153,10 @@ const handlePdfChange = (e) => {
 };
 
 const submit = () => {
+  if (!isRawHtmlMode.value && quillInstance.value?.root) {
+    form.content = quillInstance.value.root.innerHTML;
+  }
+
   if (isEdit) {
     form.post(route('admin.katalog-riset.update', props.research.id), {
       forceFormData: true,
@@ -417,8 +430,9 @@ const submit = () => {
             <div v-if="!isRawHtmlMode" class="bg-[#090b0a] border border-emerald-950/40 rounded-xl overflow-hidden quill-wrapper">
               <QuillEditor 
                 theme="snow" 
-                v-model:content="localContent" 
+                v-model:content="form.content" 
                 contentType="html"
+                @ready="onEditorReady"
                 style="min-height: 400px; color: white;" 
               />
             </div>
