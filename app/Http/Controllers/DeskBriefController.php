@@ -1076,32 +1076,33 @@ class DeskBriefController extends Controller
      */
     private function getTopMovers(string $date): array
     {
-        $movers = [
-            'gainers' => [],
-            'losers' => [],
-            'volumes' => [],
-            'values' => [],
-            'frequencies' => [],
-            'net_buy' => [],
-            'net_sell' => [],
-        ];
+        return \Illuminate\Support\Facades\Cache::remember("top_movers_{$date}", 300, function () use ($date) {
+            $movers = [
+                'gainers' => [],
+                'losers' => [],
+                'volumes' => [],
+                'values' => [],
+                'frequencies' => [],
+                'net_buy' => [],
+                'net_sell' => [],
+            ];
 
-        $latestPriceDate = \App\Models\StockPrice::whereDate('date', '<=', $date)->max('date');
+            $latestPriceDate = \App\Models\StockPrice::where('date', '<=', $date . ' 23:59:59')->max('date');
 
-        // 1. Cek snapshot jika tanggal snapshot cocok persis dengan $latestPriceDate dan punya gainers
-        if ($latestPriceDate) {
-            $snap = MarketSnapshot::where('symbol_or_metric', 'TOP_MOVERS')
-                ->whereDate('date', $latestPriceDate)
-                ->first();
+            // 1. Cek snapshot jika tanggal snapshot cocok persis dengan $latestPriceDate dan punya gainers
+            if ($latestPriceDate) {
+                $snap = MarketSnapshot::where('symbol_or_metric', 'TOP_MOVERS')
+                    ->where('date', $latestPriceDate)
+                    ->first();
 
-            if ($snap && is_array($snap->sparkline_json) && !empty($snap->sparkline_json['gainers'])) {
-                $movers = array_merge($movers, $snap->sparkline_json);
+                if ($snap && is_array($snap->sparkline_json) && !empty($snap->sparkline_json['gainers'])) {
+                    $movers = array_merge($movers, $snap->sparkline_json);
+                }
             }
-        }
 
-        // 2. Jika snapshot belum ada atau tidak lengkap, kalkulasi dinamis langsung dari stock_prices
-        if ($latestPriceDate && (empty($movers['gainers']) || empty($movers['losers']))) {
-            $prices = \App\Models\StockPrice::whereDate('date', $latestPriceDate)->get();
+            // 2. Jika snapshot belum ada atau tidak lengkap, kalkulasi dinamis langsung dari stock_prices
+            if ($latestPriceDate && (empty($movers['gainers']) || empty($movers['losers']))) {
+                $prices = \App\Models\StockPrice::where('date', $latestPriceDate)->get();
 
             // Gainers & Losers
             $validPrices = $prices->filter(fn($sp) => $sp->last_price > 0 && $sp->close > 0)->map(function ($sp) {
@@ -1233,6 +1234,7 @@ class DeskBriefController extends Controller
         }
         
         return $movers;
+        });
     }
 
     /**
