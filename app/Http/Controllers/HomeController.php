@@ -666,7 +666,7 @@ class HomeController extends Controller
             ->where('status', 'published')
             ->orderBy('published_at', 'desc')
             ->orderBy('id', 'desc')
-            ->take(60)
+            ->take(200)
             ->get()
             ->map(function ($news) {
                 return [

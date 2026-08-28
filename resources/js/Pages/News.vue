@@ -26,8 +26,14 @@ const props = defineProps({
 
 // Computed split for Featured and Recent
 const featuredNews = computed(() => {
-    if (!props.newsList) return [];
-    return props.newsList.filter(n => n.is_featured).slice(0, 3);
+    if (!props.newsList || props.newsList.length === 0) return [];
+    let feat = props.newsList.filter(n => n.is_featured);
+    if (feat.length < 3) {
+        const featIds = feat.map(f => f.id);
+        const fillers = props.newsList.filter(n => !featIds.includes(n.id)).slice(0, 3 - feat.length);
+        feat = [...feat, ...fillers];
+    }
+    return feat.slice(0, 3);
 });
 
 const selectedCategories = ref([]);
@@ -36,13 +42,17 @@ const selectedYear = ref('Semua');
 const searchQuery = ref('');
 const sortOrder = ref('Terbaru');
 const visibleCount = ref(10);
-const activeTab = ref('free');
-
-const categoryPills = ['Semua', 'Private Placement', 'Right Issue', 'Tender', 'Merger', 'Buyback', 'Backdoor Listing', 'Ekonomi/Bisnis'];
+const activeTab = ref('all');
 
 const uniqueCategories = computed(() => {
     const cats = props.newsList.map(n => n.category).filter(Boolean).map(s => s.trim());
     return [...new Set(cats)];
+});
+
+const categoryPills = computed(() => {
+    const defaultPills = ['Semua', 'Market', 'Corporate', 'Macro', 'Commodity', 'Global', 'Corporate Action', 'Ekonomi/Bisnis', 'Private Placement', 'Right Issue', 'Tender', 'Merger', 'Buyback'];
+    const merged = new Set([...defaultPills, ...uniqueCategories.value]);
+    return Array.from(merged);
 });
 const uniqueSources = computed(() => {
     const sources = props.newsList.map(n => n.source ? n.source.trim() : 'Avenir Research');
@@ -136,9 +146,10 @@ const filteredRecentNews = computed(() => {
 const displayedNews = computed(() => {
     if (activeTab.value === 'free') {
         return filteredRecentNews.value.filter(n => !n.is_paid);
-    } else {
+    } else if (activeTab.value === 'premium') {
         return filteredRecentNews.value.filter(n => n.is_paid);
     }
+    return filteredRecentNews.value;
 });
 
 const recentNews = computed(() => {
@@ -454,15 +465,19 @@ const trendingTickers = computed(() => {
               
               <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center border-b border-white/10 pb-4 mb-2 gap-4">
                  <div class="flex items-center gap-6">
-                    <button @click="activeTab = 'free'; visibleCount = 10" 
-                            :class="['font-bold text-[17px] transition-colors pb-1 border-b-2', activeTab === 'free' ? 'text-white border-emerald-500' : 'text-slate-500 border-transparent hover:text-slate-300']">
-                        Berita Terbaru
-                    </button>
-                    <button @click="activeTab = 'premium'; visibleCount = 10" 
-                            :class="['font-bold text-[17px] transition-colors pb-1 border-b-2 flex items-center gap-1.5', activeTab === 'premium' ? 'text-amber-400 border-amber-400' : 'text-slate-500 border-transparent hover:text-amber-400/70']">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-                        Premium
-                    </button>
+                     <button @click="activeTab = 'all'; visibleCount = 10" 
+                             :class="['font-bold text-[17px] transition-colors pb-1 border-b-2', activeTab === 'all' ? 'text-white border-emerald-500' : 'text-slate-500 border-transparent hover:text-slate-300']">
+                         Semua Berita
+                     </button>
+                     <button @click="activeTab = 'free'; visibleCount = 10" 
+                             :class="['font-bold text-[17px] transition-colors pb-1 border-b-2', activeTab === 'free' ? 'text-emerald-400 border-emerald-400' : 'text-slate-500 border-transparent hover:text-emerald-400/70']">
+                         Berita Gratis
+                     </button>
+                     <button @click="activeTab = 'premium'; visibleCount = 10" 
+                             :class="['font-bold text-[17px] transition-colors pb-1 border-b-2 flex items-center gap-1.5', activeTab === 'premium' ? 'text-amber-400 border-amber-400' : 'text-slate-500 border-transparent hover:text-amber-400/70']">
+                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                         Premium
+                     </button>
                  </div>
                  <div class="flex items-center gap-2 text-xs text-slate-400">
                    <span>Sort by:</span>
