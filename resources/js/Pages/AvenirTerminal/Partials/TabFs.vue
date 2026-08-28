@@ -765,7 +765,7 @@ onMounted(() => {
   min-width: 260px;
   position: sticky;
   left: 0;
-  background: #0e1117;
+  background: #0c1311;
   z-index: 1;
 }
 .fs-table .col-val {

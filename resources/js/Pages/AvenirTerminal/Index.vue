@@ -272,8 +272,8 @@ function initTerminalApp() {
         <div class="page relative min-h-[400px]">
           <!-- Inline Tab Loading Spinner Overlay -->
           <Transition name="fade">
-            <div v-if="isTabLoading" class="absolute inset-0 z-30 flex items-start justify-center pt-20 bg-[#0b0e14]/75 backdrop-blur-sm rounded-2xl">
-              <div class="flex items-center gap-3 px-6 py-3.5 bg-[#141824] border border-emerald-500/40 rounded-full shadow-2xl">
+            <div v-if="isTabLoading" class="absolute inset-0 z-30 flex items-start justify-center pt-20 bg-[#070b0a]/80 backdrop-blur-md rounded-2xl">
+              <div class="flex items-center gap-3 px-6 py-3.5 bg-[#101816] border border-emerald-500/40 rounded-full shadow-2xl">
                 <svg class="animate-spin w-5 h-5 text-emerald-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                   <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                   <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
@@ -302,8 +302,9 @@ function initTerminalApp() {
 .terminal-page-wrapper {
   width: 100%;
   min-height: calc(100vh - 80px);
-  background-color: #0b0e14;
-  color: #e8eaed;
+  background: radial-gradient(1400px 700px at 60% -20%, #173023 0%, #08100d 35%, #070b0a 100%);
+  background-color: #070b0a;
+  color: #e7efe9;
   padding: 24px 28px 60px;
   opacity: 0;
   transition: opacity 0.35s ease-out;
