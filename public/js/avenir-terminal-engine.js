@@ -3321,7 +3321,7 @@ function drawBrokerCal(tk, D) {
   if (!$('flCalCard')) return;
   if (!D || !D.daily || !D.daily.length) { $('flCalCard').style.display = 'none'; return; }
   $('flCalCard').style.display = '';
-  const reg = D.registry || {};
+  const reg = Object.assign({}, typeof BROKER_REG !== 'undefined' ? BROKER_REG : {}, D.registry || {});
   const act = {};
   D.daily.forEach(d => (d.brokers || []).forEach(b => {
     act[b.code] = (act[b.code] || 0) + (b.bval || 0) + (b.sval || 0);
@@ -3334,7 +3334,11 @@ function drawBrokerCal(tk, D) {
   $('flBrNav').innerHTML =
     `<button class="fl-nb" data-br="-1"${i === 0 ? ' disabled' : ''}>&lsaquo;</button>` +
     `<select id="flBrSel" class="fl-dsel">` +
-    codes.map(c => `<option value="${c}"${c === FLCAL.code ? ' selected' : ''}>${c} · ${(reg[c] && reg[c].name) || 'Kode tidak dikenal'}</option>`).join('') +
+    codes.map(c => {
+      const bObj = reg[c] || (typeof BROKER_REG !== 'undefined' ? BROKER_REG[c] : null);
+      const bName = (bObj && bObj.name) ? bObj.name : 'Kode tidak dikenal';
+      return `<option value="${c}"${c === FLCAL.code ? ' selected' : ''}>${c} · ${bName}</option>`;
+    }).join('') +
     `</select>` +
     `<button class="fl-nb" data-br="1"${i === codes.length - 1 ? ' disabled' : ''}>&rsaquo;</button>`;
   $('flBrNav').querySelectorAll('.fl-nb').forEach(b => b.addEventListener('click', () => {
