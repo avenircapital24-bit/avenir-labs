@@ -239,10 +239,20 @@ class NotificationController extends Controller
             }
         }
 
+        $cleanTitle = trim(mb_convert_encoding($title, 'UTF-8', 'UTF-8'));
+        $cleanCategory = trim(mb_convert_encoding($category, 'UTF-8', 'UTF-8'));
+        $cleanExcerpt = trim(mb_convert_encoding($excerpt, 'UTF-8', 'UTF-8'));
+        $subjectLine = str_replace(["\r", "\n"], ' ', $cleanTitle);
+
         $uniqueEmails = $emails->filter(fn($e) => filter_var($e, FILTER_VALIDATE_EMAIL))->unique()->values();
         $dateStr = now()->translatedFormat('d M Y');
 
-        $displayExcerpt = trim($excerpt) ?: 'Berikut adalah rangkuman ulasan dan analisa terbaru dari Avenir Research. Klik tombol di bawah untuk membaca selengkapnya.';
+        $displayExcerpt = $cleanExcerpt ?: 'Berikut adalah rangkuman ulasan dan analisa terbaru dari Avenir Research. Klik tombol di bawah untuk membaca selengkapnya.';
+
+        $safeCategory = htmlspecialchars($cleanCategory, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $safeTitle = htmlspecialchars($cleanTitle, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $safeExcerpt = nl2br(htmlspecialchars($displayExcerpt, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
+        $safeUrl = htmlspecialchars($targetUrl, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
         $htmlBody = '
         <!DOCTYPE html>
@@ -286,19 +296,19 @@ class NotificationController extends Controller
 
                 <!-- Daily Roundup Hero Card -->
                 <div class="hero-banner">
-                    <div class="hero-badge">📰 ' . htmlspecialchars($category) . '</div>
-                    <h2 class="hero-title">' . htmlspecialchars($title) . '</h2>
+                    <div class="hero-badge">📰 ' . $safeCategory . '</div>
+                    <h2 class="hero-title">' . $safeTitle . '</h2>
                     <p class="hero-desc">Halo Pembaca, berikut rangkuman publikasi terbaru dari Avenir Research per ' . $dateStr . '.</p>
                 </div>
 
                 <!-- Content Highlight Card -->
                 <div class="content-card">
-                    <span class="meta-badge">' . htmlspecialchars($category) . '</span>
-                    <h3 class="content-title">' . htmlspecialchars($title) . '</h3>
-                    <div class="content-excerpt">' . nl2br(htmlspecialchars($displayExcerpt)) . '</div>
+                    <span class="meta-badge">' . $safeCategory . '</span>
+                    <h3 class="content-title">' . $safeTitle . '</h3>
+                    <div class="content-excerpt">' . $safeExcerpt . '</div>
                     
                     <div class="cta-wrapper">
-                        <a href="' . htmlspecialchars($targetUrl) . '" class="cta-btn" target="_blank">Baca Selengkapnya &rarr;</a>
+                        <a href="' . $safeUrl . '" class="cta-btn" target="_blank">Baca Selengkapnya &rarr;</a>
                     </div>
                 </div>
 
@@ -317,13 +327,13 @@ class NotificationController extends Controller
 
         foreach ($uniqueEmails as $recipient) {
             try {
-                \Illuminate\Support\Facades\Mail::html($htmlBody, function($msg) use ($recipient, $title, $fromAddress, $fromName) {
+                \Illuminate\Support\Facades\Mail::html($htmlBody, function($msg) use ($recipient, $subjectLine, $fromAddress, $fromName) {
                     $msg->from($fromAddress, $fromName)
                         ->to($recipient)
-                        ->subject($title);
+                        ->subject($subjectLine);
                 });
                 $sentCount++;
-                \Illuminate\Support\Facades\Log::info("Email Blast successfully sent to {$recipient} for category [{$category}] - Subject: {$title}");
+                \Illuminate\Support\Facades\Log::info("Email Blast successfully sent to {$recipient} for category [{$cleanCategory}] - Subject: {$subjectLine}");
             } catch (\Exception $e) {
                 \Illuminate\Support\Facades\Log::error("Email Blast error for {$recipient}: " . $e->getMessage());
             }
