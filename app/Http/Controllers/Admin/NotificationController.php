@@ -52,7 +52,11 @@ class NotificationController extends Controller
             'updated_at' => now()
         ]);
 
-        return redirect()->back()->with('success', 'Notifikasi berhasil ditambahkan.');
+        if ($request->broadcast_email) {
+            $this->sendEmailBlast($request->title, $request->category, $request->url);
+        }
+
+        return redirect()->back()->with('success', 'Notifikasi berhasil ditambahkan' . ($request->broadcast_email ? ' dan email blast berhasil dikirim!' : '.'));
     }
 
     public function update(Request $request, $id)
@@ -70,12 +74,114 @@ class NotificationController extends Controller
             'updated_at' => now()
         ]);
 
-        return redirect()->back()->with('success', 'Notifikasi berhasil diperbarui.');
+        if ($request->broadcast_email) {
+            $this->sendEmailBlast($request->title, $request->category, $request->url);
+        }
+
+        return redirect()->back()->with('success', 'Notifikasi berhasil diperbarui' . ($request->broadcast_email ? ' dan email blast berhasil dikirim!' : '.'));
+    }
+
+    public function blast(Request $request, $id)
+    {
+        $notif = DB::table('notifications')->where('id', $id)->first();
+        if (!$notif) {
+            return redirect()->back()->with('error', 'Notifikasi tidak ditemukan.');
+        }
+
+        $sentCount = $this->sendEmailBlast($notif->title, $notif->category, $notif->url);
+
+        return redirect()->back()->with('success', "Email blast berhasil dikirim ke {$sentCount} penerima!");
     }
 
     public function destroy($id)
     {
         DB::table('notifications')->where('id', $id)->delete();
         return redirect()->back()->with('success', 'Notifikasi berhasil dihapus.');
+    }
+
+    private function sendEmailBlast($title, $category, $url)
+    {
+        $targetUrl = $url ?: config('app.url', 'https://researchavenir.com');
+        if (!preg_match('/^https?:\/\//i', $targetUrl)) {
+            $targetUrl = rtrim(config('app.url', 'https://researchavenir.com'), '/') . '/' . ltrim($targetUrl, '/');
+        }
+
+        // Get recipients: users and newsletter subscribers
+        $emails = collect([]);
+
+        try {
+            $userEmails = DB::table('users')->whereNotNull('email')->pluck('email');
+            $emails = $emails->merge($userEmails);
+        } catch (\Exception $e) {}
+
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('subscribers')) {
+                $subEmails = DB::table('subscribers')->whereNotNull('email')->pluck('email');
+                $emails = $emails->merge($subEmails);
+            }
+        } catch (\Exception $e) {}
+
+        // Add admin fallback emails
+        $emails->push(env('ADMIN_NOTIFICATION_EMAIL', 'admin@avenirfortuna.com'));
+        $emails->push(env('ADMIN_CC_EMAIL', 'avenircapital24@gmail.com'));
+
+        $uniqueEmails = $emails->filter(fn($e) => filter_var($e, FILTER_VALIDATE_EMAIL))->unique()->values();
+        $dateStr = now()->translatedFormat('d M Y');
+
+        $htmlBody = '
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <style>
+                body { font-family: "Helvetica Neue", Arial, sans-serif; background-color: #0b0f0e; color: #e2e8f0; margin: 0; padding: 20px; }
+                .container { max-width: 580px; margin: 0 auto; background-color: #121715; border: 1px solid #1e2925; border-radius: 16px; overflow: hidden; padding: 32px 28px; }
+                .brand { text-align: center; padding-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.08); margin-bottom: 24px; }
+                .brand-title { color: #00c878; font-size: 20px; font-weight: 900; letter-spacing: 2px; text-transform: uppercase; margin: 0; }
+                .brand-sub { color: #64748b; font-size: 11px; font-weight: 600; letter-spacing: 1px; margin-top: 4px; }
+                .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; background: rgba(0,200,120,0.12); color: #00c878; border: 1px solid rgba(0,200,120,0.25); margin-bottom: 16px; }
+                .headline { font-size: 20px; font-weight: 800; line-height: 1.4; color: #ffffff; margin: 0 0 14px 0; }
+                .meta { font-size: 12px; color: #94a3b8; margin-bottom: 24px; }
+                .btn-wrapper { text-align: center; margin: 32px 0 24px 0; }
+                .btn { display: inline-block; padding: 14px 28px; background-color: #00c878; color: #061a12 !important; font-weight: 800; font-size: 14px; text-decoration: none; border-radius: 10px; box-shadow: 0 4px 14px rgba(0,200,120,0.3); }
+                .footer { text-align: center; margin-top: 32px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.08); font-size: 11px; color: #64748b; line-height: 1.6; }
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <div class="brand">
+                    <h1 class="brand-title">AVENIR RESEARCH</h1>
+                    <div class="brand-sub">PT AVENIR FORTUNA CORPORINDO</div>
+                </div>
+                <div>
+                    <span class="badge">' . htmlspecialchars($category) . '</span>
+                    <h2 class="headline">' . htmlspecialchars($title) . '</h2>
+                    <div class="meta">🗓️ ' . $dateStr . ' &middot; ' . htmlspecialchars($category) . '</div>
+                    
+                    <div class="btn-wrapper">
+                        <a href="' . htmlspecialchars($targetUrl) . '" class="btn" target="_blank">Baca Selengkapnya &rarr;</a>
+                    </div>
+                </div>
+                <div class="footer">
+                    Anda menerima email ini karena terdaftar sebagai subscriber / anggota di Avenir Research.<br>
+                    &copy; ' . date('Y') . ' PT Avenir Fortuna Corporindo. All rights reserved.
+                </div>
+            </div>
+        </body>
+        </html>';
+
+        $sentCount = 0;
+        foreach ($uniqueEmails as $recipient) {
+            try {
+                \Illuminate\Support\Facades\Mail::html($htmlBody, function($msg) use ($recipient, $title) {
+                    $msg->to($recipient)->subject($title);
+                });
+                $sentCount++;
+            } catch (\Exception $e) {
+                \Illuminate\Support\Facades\Log::error("Email Blast error for {$recipient}: " . $e->getMessage());
+            }
+        }
+
+        return $sentCount;
     }
 }

@@ -319,6 +319,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // Notifications
         Route::get('/notifications', [\App\Http\Controllers\Admin\NotificationController::class, 'index'])->name('notifications.index');
         Route::post('/notifications', [\App\Http\Controllers\Admin\NotificationController::class, 'store'])->name('notifications.store');
+        Route::post('/notifications/{id}/blast', [\App\Http\Controllers\Admin\NotificationController::class, 'blast'])->name('notifications.blast');
         Route::put('/notifications/{id}', [\App\Http\Controllers\Admin\NotificationController::class, 'update'])->name('notifications.update');
         Route::delete('/notifications/{id}', [\App\Http\Controllers\Admin\NotificationController::class, 'destroy'])->name('notifications.destroy');
         // Settings

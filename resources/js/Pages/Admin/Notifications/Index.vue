@@ -1,7 +1,7 @@
 <script setup>
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { Head, useForm, router } from '@inertiajs/vue3';
-import { Bell, Plus, Send, Trash2, Link as LinkIcon, Edit } from '@lucide/vue';
+import { Bell, Plus, Send, Trash2, Link as LinkIcon, Edit, Mail } from 'lucide-vue-next';
 import { ref } from 'vue';
 import Swal from 'sweetalert2';
 
@@ -48,8 +48,27 @@ function editNotification(notif) {
   form.category = notif.category || 'Riset Baru';
   form.title = notif.title || '';
   form.url = notif.url || '';
-  // Note: we just default the rest for demo editing since DB only stores basic fields
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+async function blastNotification(id) {
+  const result = await Swal.fire({
+    title: 'Kirim Email Blast Sekarang?',
+    text: 'Notifikasi ini akan dikirim via Email Blast ke seluruh pengguna terdaftar.',
+    icon: 'question',
+    showCancelButton: true,
+    confirmButtonColor: '#10b981',
+    cancelButtonColor: '#64748b',
+    confirmButtonText: 'Kirim Email Blast',
+    cancelButtonText: 'Batal',
+    background: '#121614',
+    color: '#cbd5e1'
+  });
+  if (result.isConfirmed) {
+    router.post(route('admin.notifications.blast', id), {}, {
+      preserveScroll: true
+    });
+  }
 }
 
 async function deleteNotification(id) {
@@ -218,6 +237,9 @@ function formatDate(dateString) {
                 </td>
                 <td class="px-5 py-4 text-right">
                   <div class="flex items-center justify-end gap-2">
+                    <button @click="blastNotification(notif.id)" class="p-1.5 text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/20 rounded transition-colors" title="Kirim Email Blast Now">
+                      <Mail class="w-4 h-4" />
+                    </button>
                     <button @click="editNotification(notif)" class="p-1.5 text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10 rounded transition-colors" title="Edit">
                       <Edit class="w-4 h-4" />
                     </button>

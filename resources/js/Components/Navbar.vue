@@ -154,8 +154,17 @@ function catStyle(cat) {
 
 function notifUrl(url, category) {
     if (!url) return '#';
+    
+    let path = url;
+    try {
+        if (url.startsWith('http://') || url.startsWith('https://')) {
+            const parsed = new URL(url);
+            path = parsed.pathname;
+        }
+    } catch (e) {}
+
     const cat = (category || '').toUpperCase();
-    let raw = url.replace(/\.html$/i, '').replace(/^\/+/, '');
+    let raw = path.replace(/\.html$/i, '').replace(/^\/+/, '');
 
     if (cat === 'ARTIKEL') {
         let slug = raw.replace(/^artikel\//i, '').replace(/^artikel-/i, '');
@@ -165,7 +174,12 @@ function notifUrl(url, category) {
         let slug = raw.replace(/^news\//i, '');
         return '/news/' + slug;
     }
-    return raw.startsWith('http') ? raw : '/' + raw;
+    if (cat === 'KATALOG' || cat === 'RISET BARU') {
+        let slug = raw.replace(/^katalog\//i, '');
+        return '/katalog/' + slug;
+    }
+
+    return path.startsWith('/') ? path : '/' + path;
 }
 
 const isNavigating = ref(false);
