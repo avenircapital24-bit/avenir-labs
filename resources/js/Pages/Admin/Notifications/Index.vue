@@ -14,11 +14,23 @@ const props = defineProps({
   subscriberList: {
     type: Array,
     default: () => []
+  },
+  publishedArticles: {
+    type: Array,
+    default: () => []
+  },
+  publishedNews: {
+    type: Array,
+    default: () => []
+  },
+  publishedResearch: {
+    type: Array,
+    default: () => []
   }
 });
 
 const form = useForm({
-  category: 'Riset Baru',
+  category: 'ARTIKEL',
   title: '',
   url: '',
   target_audience: 'Semua User',
@@ -33,6 +45,28 @@ const editId = ref(null);
 const emailSearch = ref('');
 const showEmailDropdown = ref(false);
 const customEmailInput = ref('');
+const selectedContentId = ref('');
+
+const availableContentList = computed(() => {
+  const cat = (form.category || '').toUpperCase();
+  if (cat === 'ARTIKEL') return props.publishedArticles || [];
+  if (cat === 'NEWS') return props.publishedNews || [];
+  if (cat === 'RISET BARU' || cat === 'KATALOG') return props.publishedResearch || [];
+  return [
+    ...(props.publishedArticles || []),
+    ...(props.publishedNews || []),
+    ...(props.publishedResearch || [])
+  ];
+});
+
+function onContentSelect(id) {
+  if (!id) return;
+  const found = availableContentList.value.find(c => String(c.id) === String(id));
+  if (found) {
+    form.title = found.title;
+    form.url = found.url;
+  }
+}
 
 const allAvailableEmails = computed(() => {
   const map = new Map();
@@ -201,9 +235,24 @@ function formatDate(dateString) {
                 <option>Alert</option>
               </select>
             </div>
+
+            <!-- Pilih dari Konten Terbit (Auto-Fill) -->
+            <div>
+              <label class="block text-[10px] font-bold text-emerald-400 uppercase tracking-widest mb-1">Pilih Konten {{ form.category }} Terbit (Auto-Fill)</label>
+              <select
+                v-model="selectedContentId"
+                @change="onContentSelect($event.target.value)"
+                class="w-full bg-[#090b0a] border border-emerald-500/30 text-emerald-300 rounded-lg px-3 py-2 text-sm focus:ring-1 focus:ring-emerald-500 outline-none transition-all"
+              >
+                <option value="">-- Pilih dari list {{ form.category }} terbit --</option>
+                <option v-for="item in availableContentList" :key="item.id" :value="item.id">
+                  {{ item.title }}
+                </option>
+              </select>
+            </div>
             
             <!-- Judul -->
-            <div>
+            <div class="md:col-span-2">
               <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Judul / Headline</label>
               <input type="text" v-model="form.title" placeholder="Contoh: Outlook Kuartal 3 2026 Tersedia" class="w-full bg-[#090b0a] border border-emerald-950/50 text-white rounded-lg px-3 py-2 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all" required />
             </div>

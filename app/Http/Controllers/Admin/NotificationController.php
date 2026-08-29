@@ -34,10 +34,55 @@ class NotificationController extends Controller
             }
         } catch (\Exception $e) {}
 
+        $publishedArticles = collect([]);
+        try {
+            $publishedArticles = \App\Models\Article::select('id', 'title', 'slug')
+                ->orderBy('created_at', 'desc')
+                ->take(50)
+                ->get()
+                ->map(fn($item) => [
+                    'id' => $item->id,
+                    'title' => $item->title,
+                    'url' => 'https://researchavenir.com/artikel/' . ($item->slug ?: $item->id),
+                    'category' => 'ARTIKEL'
+                ]);
+        } catch (\Exception $e) {}
+
+        $publishedNews = collect([]);
+        try {
+            $publishedNews = \App\Models\News::select('id', 'title', 'slug')
+                ->orderBy('created_at', 'desc')
+                ->take(50)
+                ->get()
+                ->map(fn($item) => [
+                    'id' => $item->id,
+                    'title' => $item->title,
+                    'url' => 'https://researchavenir.com/news/' . ($item->slug ?: $item->id),
+                    'category' => 'NEWS'
+                ]);
+        } catch (\Exception $e) {}
+
+        $publishedResearch = collect([]);
+        try {
+            $publishedResearch = \App\Models\Research::select('id', 'title', 'slug')
+                ->orderBy('created_at', 'desc')
+                ->take(50)
+                ->get()
+                ->map(fn($item) => [
+                    'id' => $item->id,
+                    'title' => $item->title,
+                    'url' => 'https://researchavenir.com/katalog/' . ($item->slug ?: $item->id),
+                    'category' => 'Riset Baru'
+                ]);
+        } catch (\Exception $e) {}
+
         return Inertia::render('Admin/Notifications/Index', [
             'notifications' => $notifications,
             'userList' => $users,
-            'subscriberList' => $subscribers
+            'subscriberList' => $subscribers,
+            'publishedArticles' => $publishedArticles,
+            'publishedNews' => $publishedNews,
+            'publishedResearch' => $publishedResearch,
         ]);
     }
 
