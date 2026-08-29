@@ -95,8 +95,6 @@ class NotificationController extends Controller
             'target_audience' => 'nullable|string',
             'target_emails' => 'nullable|array',
             'published_at' => 'nullable|date',
-            'broadcast_email' => 'boolean',
-            'broadcast_telegram' => 'boolean',
         ]);
 
         $id = (int) (microtime(true) * 1000);
@@ -112,11 +110,9 @@ class NotificationController extends Controller
             'updated_at' => now()
         ]);
 
-        if ($request->broadcast_email) {
-            $this->sendEmailBlast($request->title, $request->category, $request->url, $request->target_audience, $request->target_emails ?: []);
-        }
+        $sentCount = $this->sendEmailBlast($request->title, $request->category, $request->url, $request->target_audience, $request->target_emails ?: []);
 
-        return redirect()->back()->with('success', 'Notifikasi berhasil ditambahkan' . ($request->broadcast_email ? ' dan email blast berhasil dikirim!' : '.'));
+        return redirect()->back()->with('success', "Notifikasi berhasil ditambahkan dan Email Blast dikirim ke {$sentCount} penerima!");
     }
 
     public function update(Request $request, $id)
@@ -135,11 +131,7 @@ class NotificationController extends Controller
             'updated_at' => now()
         ]);
 
-        if ($request->broadcast_email) {
-            $this->sendEmailBlast($request->title, $request->category, $request->url, $request->target_audience, $request->target_emails ?: []);
-        }
-
-        return redirect()->back()->with('success', 'Notifikasi berhasil diperbarui' . ($request->broadcast_email ? ' dan email blast berhasil dikirim!' : '.'));
+        return redirect()->back()->with('success', 'Notifikasi berhasil diperbarui.');
     }
 
     public function blast(Request $request, $id)

@@ -36,8 +36,6 @@ const form = useForm({
   target_audience: 'Semua User',
   target_emails: [],
   published_at: '',
-  broadcast_email: false,
-  broadcast_telegram: false,
 });
 
 const isEditing = ref(false);
@@ -418,22 +416,7 @@ function formatDate(dateString) {
             </div>
           </div>
 
-          <div class="flex items-center gap-6 py-2">
-            <label class="flex items-center gap-2 cursor-pointer group">
-              <div class="relative flex items-center">
-                <input type="checkbox" v-model="form.broadcast_email" class="w-4 h-4 rounded border-emerald-950/50 bg-[#090b0a] text-emerald-500 focus:ring-emerald-500 focus:ring-offset-[#121614]" />
-              </div>
-              <span class="text-sm font-semibold text-slate-300 group-hover:text-white transition-colors">Broadcast via Email</span>
-            </label>
-            <label class="flex items-center gap-2 cursor-pointer group">
-              <div class="relative flex items-center">
-                <input type="checkbox" v-model="form.broadcast_telegram" class="w-4 h-4 rounded border-emerald-950/50 bg-[#090b0a] text-emerald-500 focus:ring-emerald-500 focus:ring-offset-[#121614]" />
-              </div>
-              <span class="text-sm font-semibold text-slate-300 group-hover:text-white transition-colors">Broadcast via Telegram</span>
-            </label>
-          </div>
-
-          <div class="flex items-center gap-3 pt-2 border-t border-emerald-950/30">
+          <div class="flex items-center gap-3 pt-4 border-t border-emerald-950/30">
             <button type="submit" :disabled="form.processing" class="flex items-center gap-2 px-5 py-2 bg-emerald-500 hover:bg-emerald-400 text-white font-bold text-sm rounded-lg transition-colors disabled:opacity-50">
               <Send class="w-4 h-4" />
               {{ isEditing ? 'Simpan Perubahan' : 'Kirim / Jadwalkan' }}
