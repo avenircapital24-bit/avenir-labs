@@ -223,7 +223,10 @@ async function blastNotification(id) {
     color: '#cbd5e1'
   });
   if (result.isConfirmed) {
-    router.post(route('admin.notifications.blast', id), {}, {
+    router.post(route('admin.notifications.blast', id), {
+      target_audience: form.target_audience,
+      target_emails: form.target_emails
+    }, {
       preserveScroll: true
     });
   }

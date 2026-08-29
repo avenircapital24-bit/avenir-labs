@@ -164,27 +164,52 @@ class NotificationController extends Controller
 
         $emails = collect([]);
 
-        // If specific custom emails provided (multi-select picker), send to them
+        // 1. Merge custom target emails if provided
         if (is_array($customEmails) && count($customEmails) > 0) {
             $emails = $emails->merge($customEmails);
-        } else {
-            // Otherwise use target audience grouping
-            try {
-                $userEmails = DB::table('users')->whereNotNull('email')->pluck('email');
-                $emails = $emails->merge($userEmails);
-            } catch (\Exception $e) {}
-
-            try {
-                if (\Illuminate\Support\Facades\Schema::hasTable('subscribers')) {
-                    $subEmails = DB::table('subscribers')->whereNotNull('email')->pluck('email');
-                    $emails = $emails->merge($subEmails);
-                }
-            } catch (\Exception $e) {}
         }
 
-        // Add admin fallback emails
-        $emails->push(env('ADMIN_NOTIFICATION_EMAIL', 'admin@avenirfortuna.com'));
-        $emails->push(env('ADMIN_CC_EMAIL', 'avenircapital24@gmail.com'));
+        // 2. Unless strictly set to 'Pilih Email Spesifik (Multi-Select)' with custom emails present,
+        // fetch audience emails from database according to selected targetAudience
+        if ($targetAudience !== 'Pilih Email Spesifik (Multi-Select)' || count($customEmails) === 0) {
+            if ($targetAudience === 'Mitra & Subscriber Aktif') {
+                try {
+                    if (\Illuminate\Support\Facades\Schema::hasTable('subscribers')) {
+                        $subEmails = DB::table('subscribers')->whereNotNull('email')->pluck('email');
+                        $emails = $emails->merge($subEmails);
+                    }
+                    $userEmails = DB::table('users')->whereNotNull('email')->pluck('email');
+                    $emails = $emails->merge($userEmails);
+                } catch (\Exception $e) {
+                    \Illuminate\Support\Facades\Log::error("Email Blast error fetching active subscribers: " . $e->getMessage());
+                }
+            } else {
+                // Default / 'Semua User': Fetch all registered users & subscribers
+                try {
+                    $userEmails = DB::table('users')->whereNotNull('email')->pluck('email');
+                    $emails = $emails->merge($userEmails);
+                } catch (\Exception $e) {
+                    \Illuminate\Support\Facades\Log::error("Email Blast error fetching users: " . $e->getMessage());
+                }
+
+                try {
+                    if (\Illuminate\Support\Facades\Schema::hasTable('subscribers')) {
+                        $subEmails = DB::table('subscribers')->whereNotNull('email')->pluck('email');
+                        $emails = $emails->merge($subEmails);
+                    }
+                } catch (\Exception $e) {
+                    \Illuminate\Support\Facades\Log::error("Email Blast error fetching subscribers: " . $e->getMessage());
+                }
+            }
+        }
+
+        // Add admin fallback emails if configured
+        if (env('ADMIN_NOTIFICATION_EMAIL')) {
+            $emails->push(env('ADMIN_NOTIFICATION_EMAIL'));
+        }
+        if (env('ADMIN_CC_EMAIL')) {
+            $emails->push(env('ADMIN_CC_EMAIL'));
+        }
 
         $uniqueEmails = $emails->filter(fn($e) => filter_var($e, FILTER_VALIDATE_EMAIL))->unique()->values();
         $dateStr = now()->translatedFormat('d M Y');
