@@ -2420,6 +2420,47 @@ function loadChart(sym){
   if (tvModal && tvModal.classList.contains('is-active')) {
     initTradingViewWidget(sym);
   }
+  fetchAndApplyRealtime(sym);
+}
+
+let _rtTimer = null;
+function fetchAndApplyRealtime(sym) {
+  if (!sym || sym === 'group') return;
+  if (_rtTimer) clearTimeout(_rtTimer);
+
+  fetch('/api/terminal/realtime-chart/' + encodeURIComponent(sym) + '?interval=5m&range=1d')
+    .then(r => r.json())
+    .then(data => {
+      if (data && data.success && Array.isArray(data.candles) && data.candles.length > 0) {
+        if (data.regularMarketPrice) {
+          const pxEl = document.getElementById('chPx');
+          const chgEl = document.getElementById('chChg');
+          const lastCandle = data.candles[data.candles.length - 1];
+          const prevClose = data.previousClose || (data.candles.length > 1 ? data.candles[0].o : lastCandle.c);
+          const diff = lastCandle.c - prevClose;
+          const pct = prevClose ? (diff / prevClose) * 100 : 0;
+          if (pxEl) pxEl.textContent = Number(lastCandle.c).toLocaleString('id-ID') + ' IDR';
+          if (chgEl) {
+            chgEl.textContent = (diff >= 0 ? '+' : '') + Math.round(diff) + ' (' + (diff >= 0 ? '+' : '') + pct.toFixed(2) + '%)';
+            chgEl.style.color = diff >= 0 ? '#22c98d' : '#ff5c72';
+          }
+        }
+        if (CH.sym === sym && CH.range === '1D' && typeof AVC !== 'undefined' && AVC) {
+          const times = data.candles.map(c => c.time);
+          const opens = data.candles.map(c => c.o);
+          const highs = data.candles.map(c => c.h);
+          const lows = data.candles.map(c => c.l);
+          const closes = data.candles.map(c => c.c);
+          const vols = data.candles.map(c => c.v);
+
+          CH.base = {
+            dates: times, open: opens, high: highs, low: lows, close: closes, vol: vols
+          };
+          chApply();
+        }
+      }
+    })
+    .catch(err => console.warn('Realtime fetch notice:', err));
 }
 
 /* ---------- TRADINGVIEW FULLSCREEN WIDGET INTEGRATION ---------- */

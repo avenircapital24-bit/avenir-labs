@@ -661,6 +661,85 @@ class SectorsApiService
     }
 
     /**
+     * Fetch real-time intraday candlestick chart from RapidAPI Yahoo Finance.
+     */
+    public function fetchYFinanceRealtimeChart(string $symbol, string $interval = '5m', string $range = '1d'): array
+    {
+        $symbol = strtoupper(trim($symbol));
+        if ($symbol === 'IHSG' || $symbol === 'COMPOSITE' || $symbol === '^JKSE') {
+            $yahooSymbol = '^JKSE';
+        } else {
+            $cleanCode = str_replace('.JK', '', $symbol);
+            $yahooSymbol = "{$cleanCode}.JK";
+        }
+
+        $cacheKey = "yfinance_chart_{$yahooSymbol}_{$interval}_{$range}";
+        return Cache::store('file')->remember($cacheKey, 60, function () use ($yahooSymbol, $interval, $range) {
+            $rapidKey = config('services.rapidapi.key') ?: env('RAPIDAPI_KEY', 'db7e3835eemsh2a8fb993c9736ebp1662b6jsn2867b91b073f');
+            $rapidHost = config('services.rapidapi.host') ?: env('RAPIDAPI_HOST', 'yahoo-finance166.p.rapidapi.com');
+
+            try {
+                $response = Http::withHeaders([
+                    'x-rapidapi-key'  => $rapidKey,
+                    'x-rapidapi-host' => $rapidHost,
+                ])->timeout(10)->get("https://{$rapidHost}/api/stock/get-chart", [
+                    'symbol'   => $yahooSymbol,
+                    'interval' => $interval,
+                    'range'    => $range,
+                    'region'   => 'ID',
+                ]);
+
+                if ($response->successful()) {
+                    $json = $response->json();
+                    $result = $json['chart']['result'][0] ?? null;
+                    if ($result) {
+                        $meta = $result['meta'] ?? [];
+                        $timestamps = $result['timestamp'] ?? [];
+                        $quotes = $result['indicators']['quote'][0] ?? [];
+
+                        $opens = $quotes['open'] ?? [];
+                        $highs = $quotes['high'] ?? [];
+                        $lows = $quotes['low'] ?? [];
+                        $closes = $quotes['close'] ?? [];
+                        $volumes = $quotes['volume'] ?? [];
+
+                        $candles = [];
+                        for ($i = 0; $i < count($timestamps); $i++) {
+                            if (isset($closes[$i]) && $closes[$i] !== null) {
+                                $candles[] = [
+                                    't' => $timestamps[$i],
+                                    'time' => date('H:i', $timestamps[$i]),
+                                    'o' => round((float)($opens[$i] ?? $closes[$i]), 2),
+                                    'h' => round((float)($highs[$i] ?? $closes[$i]), 2),
+                                    'l' => round((float)($lows[$i] ?? $closes[$i]), 2),
+                                    'c' => round((float)$closes[$i], 2),
+                                    'v' => (int)($volumes[$i] ?? 0),
+                                ];
+                            }
+                        }
+
+                        return [
+                            'success'             => true,
+                            'symbol'              => $meta['symbol'] ?? $yahooSymbol,
+                            'regularMarketPrice'  => $meta['regularMarketPrice'] ?? (count($candles) ? $candles[count($candles)-1]['c'] : null),
+                            'previousClose'       => $meta['chartPreviousClose'] ?? $meta['previousClose'] ?? null,
+                            'currency'            => $meta['currency'] ?? 'IDR',
+                            'exchangeTimezoneName'=> $meta['exchangeTimezoneName'] ?? 'Asia/Jakarta',
+                            'candles'             => $candles,
+                            'is_realtime'         => true,
+                            'fetched_at'          => now()->toIso8601String(),
+                        ];
+                    }
+                }
+            } catch (\Throwable $e) {
+                Log::error("fetchYFinanceRealtimeChart exception for {$yahooSymbol}: " . $e->getMessage());
+            }
+
+            return ['success' => false, 'symbol' => $yahooSymbol, 'candles' => []];
+        });
+    }
+
+    /**
      * Log API call to api_sync_logs table.
      */
     protected function logSync(

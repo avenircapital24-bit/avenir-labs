@@ -70,15 +70,20 @@ Route::get('/api/watchlist/stock/{symbol}', [\App\Http\Controllers\WatchlistCont
 Route::get('/desk-brief/ownership-intelligence/data', [\App\Http\Controllers\Admin\OwnershipController::class, 'getOwnershipData'])->name('desk-brief.ownership.public-data');
 
 Route::get('/js/avenir-terminal-data-extended.js', function () {
-    $path = storage_path('app/terminal/avenir-terminal-data-extended.js');
+    $path = public_path('js/avenir-terminal-data-extended.js');
+    if (!file_exists($path)) {
+        $path = storage_path('app/terminal/avenir-terminal-data-extended.js');
+    }
     if (!file_exists($path)) {
         return response("window.__TERMINAL_DB = window.__TERMINAL_DB || {};", 200, ['Content-Type' => 'text/javascript']);
     }
     return response()->file($path, [
         'Content-Type' => 'text/javascript',
-        'Cache-Control' => 'public, max-age=31536000, immutable',
+        'Cache-Control' => 'public, max-age=3600',
     ]);
 });
+
+Route::get('/api/terminal/realtime-chart/{symbol}', [\App\Http\Controllers\DeskBriefController::class, 'realtimeChart'])->name('terminal.realtime-chart');
 
 // Market Tickers API for News Marquee
 Route::get('/api/market-tickers', [\App\Http\Controllers\EmitenHubController::class, 'tickers'])->name('emiten.tickers');

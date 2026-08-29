@@ -63,6 +63,14 @@ class DeskBriefController extends Controller
         return Inertia::render('AvenirTerminal/Index');
     }
 
+    public function realtimeChart(string $symbol, \Illuminate\Http\Request $request, \App\Services\SectorsApiService $sectorsApi)
+    {
+        $interval = $request->query('interval', '5m');
+        $range = $request->query('range', '1d');
+        $data = $sectorsApi->fetchYFinanceRealtimeChart($symbol, $interval, $range);
+        return response()->json($data);
+    }
+
     public function emitenFinancials(string $symbol)
     {
         $symbol = strtoupper(trim($symbol));
