@@ -60,13 +60,32 @@ function scrollCard(targetId, direction) {
 
         <div class="card">
           <div class="chd">
-            <div class="chd-left"><div class="t">Perilaku Perdagangan</div></div>
+            <div class="chd-left">
+              <div class="t">Perilaku Perdagangan</div>
+            </div>
             <div class="chd-scroll-arrows">
               <button @click="scrollCard('trxStat2', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
               <button @click="scrollCard('trxStat2', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
             </div>
           </div>
           <div class="table-scroll-wrapper"><table class="rsk-stat" id="trxStat2"></table></div>
+        </div>
+      </div>
+
+      <!-- Card: Broker Daily Activity -->
+      <div class="card" id="trxBrokerDailyCard">
+        <div class="chd">
+          <div class="chd-left">
+            <div class="t">Aktivitas Broker Harian (Broker Daily Activity)</div>
+            <div class="h" id="trxBrokerDailyHd">Top net buy &amp; top net sell per kode broker &middot; derived from IDX broker summary</div>
+          </div>
+          <div class="chd-scroll-arrows">
+            <button @click="scrollCard('trxBrokerDaily', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
+            <button @click="scrollCard('trxBrokerDaily', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
+          </div>
+        </div>
+        <div class="table-scroll-wrapper">
+          <table class="rsk-stat fl-sum" id="trxBrokerDaily"></table>
         </div>
       </div>
 

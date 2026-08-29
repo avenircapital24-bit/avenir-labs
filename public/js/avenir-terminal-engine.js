@@ -1947,6 +1947,20 @@ function drawTrx(tk){
         `<td class="v">${nf(t.rng)}%</td></tr>`;
   });
   $('trxTopVol').innerHTML=th;
+
+  const elB = $('trxBrokerDaily');
+  if (elB) {
+    const F = (typeof FLOWDATA !== 'undefined' && FLOWDATA[tk]) ? FLOWDATA[tk] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.FLOWDATA) ? window.__TERMINAL_DB.FLOWDATA[tk] : null);
+    if (F && F.daily && F.daily.length) {
+      const lastDay = F.daily[F.daily.length - 1];
+      const reg = F.registry || (typeof BROKER_REG !== 'undefined' ? BROKER_REG : {});
+      _setT('trxBrokerDailyHd', 'Aktivitas Harian (' + (lastDay.date || '') + ') · Top Net Buyers vs Top Net Sellers');
+      elB.innerHTML = flowSummaryDay(lastDay, reg, true);
+    } else {
+      _setT('trxBrokerDailyHd', 'Data broker harian belum tersedia untuk ' + tk);
+      elB.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:16px;color:var(--faint)">Data aktivitas broker belum tersedia untuk emiten ini</td></tr>';
+    }
+  }
 }
 
 /* ================= PROFILE ================= */
@@ -3241,20 +3255,21 @@ function flowSummaryDay(day, reg, net) {
       .map(x => ({ code: x.code, val: x.sval, lot: x.slot, freq: x.sfreq, avg: x.savg }));
   }
 
-  const P = net ? 'N' : 'B', Q = net ? 'N' : 'S';
-  let t = `<tr><th>BY</th><th>${P}.Val</th><th>${P}.Lot</th><th>${P}.Freq</th><th>${P}.Avg</th>` +
-    `<th class="sep">SL</th><th>${Q}.Val</th><th>${Q}.Lot</th><th>${Q}.Freq</th><th>${Q}.Avg</th></tr>`;
-  const kosong = sep => `<td class="l${sep ? ' sep' : ''}">—</td><td class="v">—</td>` +
-    `<td class="v">—</td><td class="v">—</td><td class="v">—</td>`;
-  const isi = (r, sisi, sep) =>
-    `<td class="l${sep ? ' sep' : ''}" style="color:${FLB.col(reg, r.code)};font-weight:700">${r.code}</td>` +
-    `<td class="v ${sisi}">${FLB.B(r.val)}</td><td class="v">${FLB.n(r.lot)}</td>` +
-    `<td class="v">${FLB.n(r.freq)}</td><td class="v">${r.avg ? FLB.n(r.avg) : '—'}</td>`;
+  let t = `<thead><tr><th style="text-align:center;width:24px">#</th><th style="text-align:left;color:#22c98d">TOP NET BUYERS</th><th style="text-align:right">TOTAL VALUE</th><th style="text-align:right">LOT</th><th style="text-align:right">AVG</th>` +
+    `<th class="sep" style="text-align:center;width:24px">#</th><th style="text-align:left;color:#ff5c72">TOP NET SELLERS</th><th style="text-align:right">TOTAL VALUE</th><th style="text-align:right">LOT</th><th style="text-align:right">AVG</th></tr></thead><tbody>`;
+  const kosong = sep => `<td class="v${sep ? ' sep' : ''}">—</td><td class="l">—</td><td class="v">—</td>` +
+    `<td class="v">—</td><td class="v">—</td>`;
+  const isi = (rank, r, sisi, sep) =>
+    `<td class="v${sep ? ' sep' : ''}" style="color:var(--faint);text-align:center;font-size:11px">${rank}</td>` +
+    `<td class="l" style="color:${FLB.col(reg, r.code)};font-weight:700">${r.code}</td>` +
+    `<td class="v ${sisi}">${FLB.B(r.val)}</td><td class="v">${FLB.B(r.lot * 100)}</td>` +
+    `<td class="v">${r.avg ? FLB.n(r.avg, 0) : '—'}</td>`;
   const N = Math.max(topB.length, topS.length);
   for (let k = 0; k < N; k++) {
-    t += '<tr>' + (topB[k] ? isi(topB[k], 'up', false) : kosong(false)) +
-      (topS[k] ? isi(topS[k], 'dn', true) : kosong(true)) + '</tr>';
+    t += '<tr>' + (topB[k] ? isi(k + 1, topB[k], 'up', false) : kosong(false)) +
+      (topS[k] ? isi(k + 1, topS[k], 'dn', true) : kosong(true)) + '</tr>';
   }
+  t += '</tbody>';
   return t;
 }
 
