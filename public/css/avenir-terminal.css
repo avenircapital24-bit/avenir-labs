@@ -213,16 +213,56 @@ header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex
 .chw{position:relative}svg.cv{width:100%;display:block}
 
 /* ===== BADGE STRIP (metric cards) ===== */
-.strip,.dm,.rsk-badges{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--border);
-  border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:20px}
-.rsk-badges{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
-.sc,.rsk-bdg,.badge{background:var(--panel);padding:14px 16px;border:none;border-radius:0}
-.sc .k,.rsk-bdg .k,.badge .lbl{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;color:var(--text-dimmer);
-  text-transform:uppercase;margin-bottom:6px;font-weight:500}
-.sc .k::before,.rsk-bdg .k::before{content:none}
-.sc .v,.rsk-bdg .v,.badge .val{font-family:var(--mono);font-size:19px;font-weight:600;color:var(--text);text-shadow:none;margin-top:0}
-.sc .s,.rsk-bdg .s,.badge .sub{font-family:var(--mono);font-size:9.5px;color:var(--text-dimmer);margin-top:3px}
-.badge .val.green{color:var(--green)}.badge .val.red{color:var(--red)}.badge .val.amber{color:var(--amber)}
+.strip, .dm, .rsk-badges {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  background: transparent;
+  border: none;
+  margin-bottom: 16px;
+}
+.rsk-badges {
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+}
+.sc, .rsk-bdg, .badge {
+  background: rgba(13, 20, 19, 0.95);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  transition: all 0.2s ease;
+}
+.sc:hover, .rsk-bdg:hover, .badge:hover {
+  border-color: rgba(53, 208, 111, 0.35);
+  transform: translateY(-1px);
+}
+.sc .k, .rsk-bdg .k, .badge .lbl {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .08em;
+  color: var(--text-dimmer);
+  text-transform: uppercase;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.sc .k::before, .rsk-bdg .k::before { content: none; }
+.sc .v, .rsk-bdg .v, .badge .val {
+  font-family: var(--mono);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text);
+  text-shadow: none;
+  margin-top: 0;
+  line-height: 1.2;
+}
+.sc .s, .rsk-bdg .s, .badge .sub {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--text-dimmer);
+  margin-top: 4px;
+}
+.badge .val.green { color: var(--green); }
+.badge .val.red { color: var(--red); }
+.badge .val.amber { color: var(--amber); }
 
 /* ===== FILTERS / CONTROLS ===== */
 .filters{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}

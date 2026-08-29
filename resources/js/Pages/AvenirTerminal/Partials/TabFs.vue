@@ -652,66 +652,79 @@ onMounted(() => {
   gap: 12px;
 }
 .fs-pills {
-  display: flex;
-  gap: 6px;
+  display: inline-flex;
+  gap: 3px;
+  background: #09100e;
+  border: 1px solid #23322d;
+  border-radius: 9999px;
+  padding: 3px;
 }
 .fs-pill {
   background: transparent;
-  border: 1px solid var(--border, #1e2430);
-  color: var(--text-dim, #9aa0a6);
-  border-radius: 20px;
+  border: none;
+  color: var(--text-dim, #8fa09a);
+  border-radius: 9999px;
   padding: 5px 14px;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all 0.2s ease;
 }
 .fs-pill:hover {
-  color: #fff;
-  border-color: #00c878;
+  color: #e7efe9;
+  background: rgba(53, 208, 111, 0.12);
 }
 .fs-pill.active {
-  background: rgba(0, 200, 120, 0.1);
-  border-color: #00c878;
-  color: #00c878;
-  font-weight: 600;
+  background: var(--green, #35d06f);
+  color: #001b0b;
+  font-weight: 700;
+  box-shadow: 0 2px 10px rgba(53, 208, 111, 0.35);
 }
 .fs-options {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 .fs-select {
-  background: var(--bg-card, #12161f);
-  border: 1px solid var(--border, #1e2430);
+  background: #09100e;
+  border: 1px solid #23322d;
   color: #e8eaed;
-  border-radius: 6px;
-  padding: 4px 10px;
-  font-size: 12px;
+  border-radius: 9999px;
+  padding: 4px 12px;
+  font-size: 11.5px;
+  font-weight: 500;
   cursor: pointer;
 }
 .fs-toggle-grp {
   display: inline-flex;
-  border: 1px solid var(--border, #1e2430);
-  border-radius: 6px;
-  overflow: hidden;
+  align-items: center;
+  gap: 2px;
+  background: #09100e;
+  border: 1px solid #23322d;
+  border-radius: 9999px;
+  padding: 3px;
 }
 .fs-btn {
   background: transparent;
   border: none;
-  color: #9aa0a6;
-  padding: 4px 10px;
-  font-size: 12px;
+  color: #8fa09a;
+  padding: 4px 11px;
+  font-size: 11.5px;
   font-weight: 600;
+  border-radius: 9999px;
   cursor: pointer;
-  transition: background 0.15s;
+  transition: all 0.2s ease;
 }
 .fs-btn:hover {
   color: #fff;
+  background: rgba(53, 208, 111, 0.12);
 }
 .fs-btn.active {
-  background: #00c878;
-  color: #0b0e14;
+  background: var(--green, #35d06f);
+  color: #001b0b;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(53, 208, 111, 0.3);
 }
 .fs-content-card {
   padding: 16px;
