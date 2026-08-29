@@ -320,6 +320,7 @@ class NotificationController extends Controller
                         ->subject($title);
                 });
                 $sentCount++;
+                \Illuminate\Support\Facades\Log::info("Email Blast successfully sent to {$recipient} for category [{$category}] - Subject: {$title}");
             } catch (\Exception $e) {
                 \Illuminate\Support\Facades\Log::error("Email Blast error for {$recipient}: " . $e->getMessage());
             }

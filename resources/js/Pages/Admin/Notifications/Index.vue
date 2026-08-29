@@ -127,6 +127,9 @@ function selectContent(item) {
   form.title = item.title;
   form.url = item.url;
   form.excerpt = item.excerpt || '';
+  if (item.category) {
+    form.category = item.category;
+  }
   isContentDropdownOpen.value = false;
   contentSearchQuery.value = '';
 }
