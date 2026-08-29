@@ -190,13 +190,11 @@ class NotificationController extends Controller
 
         $emails = collect([]);
 
-        // 1. Merge custom target emails if provided
+        // 1. If specific custom emails provided in chip list, ONLY send to those specific custom emails!
         if (is_array($customEmails) && count($customEmails) > 0) {
             $emails = $emails->merge($customEmails);
-        }
-
-        // 2. Fetch audience emails from DB unless strictly 'Pilih Email Spesifik' with custom emails
-        if ($targetAudience !== 'Pilih Email Spesifik (Multi-Select)' || count($customEmails) === 0) {
+        } else {
+            // 2. Otherwise use target audience grouping from DB
             if ($targetAudience === 'Mitra & Subscriber Aktif') {
                 try {
                     if (\Illuminate\Support\Facades\Schema::hasTable('subscribers')) {
@@ -208,8 +206,13 @@ class NotificationController extends Controller
                 } catch (\Exception $e) {
                     \Illuminate\Support\Facades\Log::error("Email Blast error fetching active subscribers: " . $e->getMessage());
                 }
-            } else {
-                // Default / 'Semua User': Fetch all registered users & subscribers
+            } elseif ($targetAudience === 'User Trial') {
+                try {
+                    $userEmails = DB::table('users')->whereNotNull('email')->pluck('email');
+                    $emails = $emails->merge($userEmails);
+                } catch (\Exception $e) {}
+            } elseif ($targetAudience === 'Semua User') {
+                // Default: Fetch all registered users & subscribers
                 try {
                     $userEmails = DB::table('users')->whereNotNull('email')->pluck('email');
                     $emails = $emails->merge($userEmails);
@@ -226,14 +229,6 @@ class NotificationController extends Controller
                     \Illuminate\Support\Facades\Log::error("Email Blast error fetching subscribers: " . $e->getMessage());
                 }
             }
-        }
-
-        // Add admin fallback emails if configured
-        if (env('ADMIN_NOTIFICATION_EMAIL')) {
-            $emails->push(env('ADMIN_NOTIFICATION_EMAIL'));
-        }
-        if (env('ADMIN_CC_EMAIL')) {
-            $emails->push(env('ADMIN_CC_EMAIL'));
         }
 
         $uniqueEmails = $emails->filter(fn($e) => filter_var($e, FILTER_VALIDATE_EMAIL))->unique()->values();
@@ -309,10 +304,15 @@ class NotificationController extends Controller
         </html>';
 
         $sentCount = 0;
+        $fromAddress = config('mail.from.address', 'admin@avenirfortuna.com');
+        $fromName = config('mail.from.name', 'Avenir Research');
+
         foreach ($uniqueEmails as $recipient) {
             try {
-                \Illuminate\Support\Facades\Mail::html($htmlBody, function($msg) use ($recipient, $title) {
-                    $msg->to($recipient)->subject($title);
+                \Illuminate\Support\Facades\Mail::html($htmlBody, function($msg) use ($recipient, $title, $fromAddress, $fromName) {
+                    $msg->from($fromAddress, $fromName)
+                        ->to($recipient)
+                        ->subject($title);
                 });
                 $sentCount++;
             } catch (\Exception $e) {

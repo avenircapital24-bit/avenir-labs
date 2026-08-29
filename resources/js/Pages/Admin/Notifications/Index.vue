@@ -2,7 +2,7 @@
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { Head, useForm, router } from '@inertiajs/vue3';
 import { Bell, Plus, Send, Trash2, Link as LinkIcon, Edit, Mail } from 'lucide-vue-next';
-import { ref, computed, watchEffect } from 'vue';
+import { ref, computed, watch, watchEffect } from 'vue';
 import Swal from 'sweetalert2';
 
 const props = defineProps({
@@ -55,6 +55,14 @@ const form = useForm({
   target_audience: 'Semua User',
   target_emails: [],
   published_at: '',
+});
+
+watch(() => form.target_emails.length, (newCount) => {
+  if (newCount > 0) {
+    form.target_audience = 'Pilih Email Spesifik (Multi-Select)';
+  } else if (form.target_audience === 'Pilih Email Spesifik (Multi-Select)') {
+    form.target_audience = 'Semua User';
+  }
 });
 
 watchEffect(() => {
