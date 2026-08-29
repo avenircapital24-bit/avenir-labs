@@ -4,6 +4,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import Multiselect from '@vueform/multiselect';
 import '@vueform/multiselect/themes/default.css';
+import LazyImage from '@/Components/LazyImage.vue';
 
 const props = defineProps({
     newsList: {
@@ -346,7 +347,7 @@ const trendingTickers = computed(() => {
               <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
                 <component :is="(!news.author && news.source_url) ? 'a' : Link" v-for="news in featuredNews" :key="news.id" :href="(!news.author && news.source_url) ? news.source_url : ('/news/' + news.slug)" :target="(!news.author && news.source_url) ? '_blank' : null" class="group flex flex-col bg-[#111413] border border-white/5 rounded-[14px] overflow-hidden hover:border-emerald-500/30 transition-all duration-300 shadow-sm hover:shadow-[0_8px_25px_rgba(0,0,0,0.5)]">
                    <div class="aspect-[16/10] relative overflow-hidden bg-slate-800">
-                     <img v-if="news.cover_image" :src="news.cover_image" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                     <LazyImage v-if="news.cover_image" :src="news.cover_image" :alt="news.title" class="w-full h-full group-hover:scale-105 transition-transform duration-500" />
                      <div class="absolute inset-0 bg-gradient-to-t from-[#111413] via-[#111413]/20 to-transparent opacity-80"></div>
                      <div class="absolute bottom-3 left-3 bg-emerald-500 text-white text-[9px] font-bold px-2 py-0.5 rounded shadow-sm tracking-wider">FEATURED</div>
                      <div v-if="news.is_paid" class="absolute top-3 right-3 bg-[#090b0a]/80 backdrop-blur-md text-amber-400 px-2 py-1 flex items-center gap-1 text-[10px] font-bold rounded shadow-sm border border-amber-500/20" title="Premium News">

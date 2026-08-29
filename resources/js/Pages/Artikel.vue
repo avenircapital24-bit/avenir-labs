@@ -2,6 +2,7 @@
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
+import LazyImage from '@/Components/LazyImage.vue';
 
 const props = defineProps({
     articles: Array,
@@ -116,7 +117,7 @@ const getReadTime = (article) => article.read_time || Math.floor(Math.random() *
             <div v-if="featuredArticle" class="featured-article">
               <Link :href="'/artikel/' + featuredArticle.slug" class="featured-inner">
                 <div class="featured-image">
-                  <img v-if="featuredArticle.cover_image" :src="featuredArticle.cover_image" :alt="featuredArticle.title" />
+                  <LazyImage v-if="featuredArticle.cover_image" :src="featuredArticle.cover_image" :alt="featuredArticle.title" class="w-full h-full" />
                   <div v-else class="placeholder-img"></div>
                   <div class="badge-cat" v-if="featuredArticle.badge">{{ featuredArticle.badge.toUpperCase() }}</div>
                 </div>
@@ -187,7 +188,7 @@ const getReadTime = (article) => article.read_time || Math.floor(Math.random() *
                 class="recent-card"
               >
                 <div class="recent-image">
-                  <img v-if="article.cover_image" :src="article.cover_image" loading="lazy" :alt="article.title" />
+                  <LazyImage v-if="article.cover_image" :src="article.cover_image" :alt="article.title" class="w-full h-full" />
                   <div v-else class="placeholder-img"></div>
                   <div class="badge-cat" v-if="article.badge">{{ article.badge.toUpperCase() }}</div>
                 </div>

@@ -1,6 +1,7 @@
 <script setup>
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import LazyImage from '@/Components/LazyImage.vue';
 
 const props = defineProps({
     data: {
@@ -47,7 +48,7 @@ const formattedDate = computed(() => {
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
           LAPORAN UNGGULAN
         </div>
-        <img v-if="data.image" :src="data.image" :alt="data.title" loading="lazy" />
+        <LazyImage v-if="data.image" :src="data.image" :alt="data.title" class="w-full h-full" />
         <div v-else class="rcard-cover-placeholder">
           <span class="placeholder-icon">📊</span>
         </div>
