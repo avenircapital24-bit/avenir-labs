@@ -190,11 +190,16 @@ class NotificationController extends Controller
 
         $emails = collect([]);
 
-        // 1. If specific custom emails provided in chip list, ONLY send to those specific custom emails!
-        if (is_array($customEmails) && count($customEmails) > 0) {
-            $emails = $emails->merge($customEmails);
+        // Sanitize and filter valid emails from customEmails array
+        $validCustomEmails = is_array($customEmails) 
+            ? collect($customEmails)->filter(fn($e) => filter_var($e, FILTER_VALIDATE_EMAIL))->values()->toArray() 
+            : [];
+
+        // 1. If specific valid custom emails provided in chip list, ONLY send to those valid custom emails!
+        if (count($validCustomEmails) > 0) {
+            $emails = $emails->merge($validCustomEmails);
         } else {
-            // 2. Otherwise use target audience grouping from DB
+            // 2. Otherwise fallback to target audience grouping from DB
             if ($targetAudience === 'Mitra & Subscriber Aktif') {
                 try {
                     if (\Illuminate\Support\Facades\Schema::hasTable('subscribers')) {
@@ -211,8 +216,8 @@ class NotificationController extends Controller
                     $userEmails = DB::table('users')->whereNotNull('email')->pluck('email');
                     $emails = $emails->merge($userEmails);
                 } catch (\Exception $e) {}
-            } elseif ($targetAudience === 'Semua User') {
-                // Default: Fetch all registered users & subscribers
+            } else {
+                // Default / 'Semua User': Fetch all registered users & subscribers
                 try {
                     $userEmails = DB::table('users')->whereNotNull('email')->pluck('email');
                     $emails = $emails->merge($userEmails);
