@@ -37,10 +37,14 @@ jobs:
             git reset --hard origin/live
             git clean -fd || true
 
-            # Fix MAIL_PASSWORD in .env on VPS (wrap in single quotes to prevent dotenv variable expansion of $ character)
+            # Ensure .env on VPS uses correct active SMTP account for researchavenir.com
             if [ -f .env ]; then
-              sed -i "s/MAIL_PASSWORD=\"8y2N08QbCf8k}\*x\"/MAIL_PASSWORD='8y2N08QbCf8k}\*x'/g" .env || true
-              sed -i "s/MAIL_PASSWORD=8y2N08QbCf8k}\*x/MAIL_PASSWORD='8y2N08QbCf8k}\*x'/g" .env || true
+              sed -i 's/MAIL_HOST=.*/MAIL_HOST=127.0.0.1/g' .env || true
+              sed -i 's/MAIL_PORT=.*/MAIL_PORT=465/g' .env || true
+              sed -i 's/MAIL_USERNAME=.*/MAIL_USERNAME="admin@researchavenir.com"/g' .env || true
+              sed -i 's/MAIL_PASSWORD=.*/MAIL_PASSWORD="DemiAllah@1"/g' .env || true
+              sed -i 's/MAIL_ENCRYPTION=.*/MAIL_ENCRYPTION=ssl/g' .env || true
+              sed -i 's/MAIL_FROM_ADDRESS=.*/MAIL_FROM_ADDRESS="admin@researchavenir.com"/g' .env || true
             fi
 
 
