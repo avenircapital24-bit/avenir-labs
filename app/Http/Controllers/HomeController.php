@@ -663,24 +663,25 @@ class HomeController extends Controller
     {
         $selectCols = ['id', 'title', 'slug', 'category', 'sentiment', 'source', 'source_url', 'excerpt', 'published_at', 'created_at', 'cover_image', 'author_id', 'status', 'is_paid', 'is_featured'];
 
-        $latestNews = News::with('author')
+        $inHouseNews = News::with('author')
             ->select($selectCols)
             ->where('status', 'published')
+            ->whereNotNull('author_id')
             ->orderBy('published_at', 'desc')
             ->orderBy('id', 'desc')
             ->take(200)
             ->get();
 
-        $premiumNews = News::with('author')
+        $rssNews = News::with('author')
             ->select($selectCols)
             ->where('status', 'published')
-            ->where('is_paid', 1)
+            ->whereNull('author_id')
             ->orderBy('published_at', 'desc')
             ->orderBy('id', 'desc')
-            ->take(50)
+            ->take(200)
             ->get();
 
-        $newsList = $latestNews->concat($premiumNews)
+        $newsList = $inHouseNews->concat($rssNews)
             ->unique('id')
             ->sortByDesc(function ($n) {
                 return $n->published_at ? $n->published_at->timestamp : 0;
