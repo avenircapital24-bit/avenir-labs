@@ -50,6 +50,7 @@ const broadcastTime = ref(getCurrentTimeString());
 const form = useForm({
   category: 'ARTIKEL',
   title: '',
+  excerpt: '',
   url: '',
   target_audience: 'Semua User',
   target_emails: [],
@@ -117,6 +118,7 @@ function selectContent(item) {
   selectedContentTitle.value = item.title;
   form.title = item.title;
   form.url = item.url;
+  form.excerpt = item.excerpt || '';
   isContentDropdownOpen.value = false;
   contentSearchQuery.value = '';
 }
@@ -205,6 +207,7 @@ function editNotification(notif) {
   editId.value = notif.id;
   form.category = notif.category || 'Riset Baru';
   form.title = notif.title || '';
+  form.excerpt = notif.excerpt || '';
   form.url = notif.url || '';
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -225,7 +228,8 @@ async function blastNotification(id) {
   if (result.isConfirmed) {
     router.post(route('admin.notifications.blast', id), {
       target_audience: form.target_audience,
-      target_emails: form.target_emails
+      target_emails: form.target_emails,
+      excerpt: form.excerpt
     }, {
       preserveScroll: true
     });
@@ -361,6 +365,20 @@ function formatDate(dateString) {
             <div class="md:col-span-2">
               <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Judul / Headline</label>
               <input type="text" v-model="form.title" placeholder="Contoh: Outlook Kuartal 3 2026 Tersedia" class="w-full bg-[#090b0a] border border-emerald-950/50 text-white rounded-lg px-3 py-2 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all" required />
+            </div>
+
+            <!-- Excerpt / Highlight Konten -->
+            <div class="md:col-span-2">
+              <div class="flex items-center justify-between mb-1">
+                <label class="block text-[10px] font-bold text-emerald-400 uppercase tracking-widest">📌 Highlight / Excerpt Ringkasan Konten (Tampil di Email Blast)</label>
+                <span class="text-[10px] text-slate-400">Otomatis terisi jika pilih artikel/news terbit</span>
+              </div>
+              <textarea
+                v-model="form.excerpt"
+                rows="3"
+                placeholder="Tulis ringkasan singkat / poin penting konten untuk menarik minat pembaca email..."
+                class="w-full bg-[#090b0a] border border-emerald-950/60 text-emerald-100 rounded-lg p-3 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all placeholder:text-slate-600"
+              ></textarea>
             </div>
             
             <!-- Pesan / Link URL -->

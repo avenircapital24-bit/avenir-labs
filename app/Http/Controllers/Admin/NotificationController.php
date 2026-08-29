@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class NotificationController extends Controller
 {
@@ -36,13 +37,14 @@ class NotificationController extends Controller
 
         $publishedArticles = collect([]);
         try {
-            $publishedArticles = \App\Models\Article::select('id', 'title', 'slug')
+            $publishedArticles = \App\Models\Article::select('id', 'title', 'slug', 'excerpt', 'content')
                 ->orderBy('created_at', 'desc')
                 ->take(50)
                 ->get()
                 ->map(fn($item) => [
                     'id' => $item->id,
                     'title' => $item->title,
+                    'excerpt' => $item->excerpt ?: Str::limit(strip_tags($item->content), 160),
                     'url' => 'https://researchavenir.com/artikel/' . ($item->slug ?: $item->id),
                     'category' => 'ARTIKEL'
                 ]);
@@ -50,13 +52,14 @@ class NotificationController extends Controller
 
         $publishedNews = collect([]);
         try {
-            $publishedNews = \App\Models\News::select('id', 'title', 'slug')
+            $publishedNews = \App\Models\News::select('id', 'title', 'slug', 'excerpt', 'content')
                 ->orderBy('created_at', 'desc')
                 ->take(50)
                 ->get()
                 ->map(fn($item) => [
                     'id' => $item->id,
                     'title' => $item->title,
+                    'excerpt' => $item->excerpt ?: Str::limit(strip_tags($item->content), 160),
                     'url' => 'https://researchavenir.com/news/' . ($item->slug ?: $item->id),
                     'category' => 'NEWS'
                 ]);
@@ -64,13 +67,14 @@ class NotificationController extends Controller
 
         $publishedResearch = collect([]);
         try {
-            $publishedResearch = \App\Models\Research::select('id', 'title', 'slug')
+            $publishedResearch = \App\Models\Research::select('id', 'title', 'slug', 'subtitle')
                 ->orderBy('created_at', 'desc')
                 ->take(50)
                 ->get()
                 ->map(fn($item) => [
                     'id' => $item->id,
                     'title' => $item->title,
+                    'excerpt' => $item->subtitle ?: $item->title,
                     'url' => 'https://researchavenir.com/katalog/' . ($item->slug ?: $item->id),
                     'category' => 'Riset Baru'
                 ]);
@@ -91,6 +95,7 @@ class NotificationController extends Controller
         $request->validate([
             'title' => 'required|string|max:255',
             'category' => 'required|string|max:255',
+            'excerpt' => 'nullable|string',
             'url' => 'nullable|string',
             'target_audience' => 'nullable|string',
             'target_emails' => 'nullable|array',
@@ -99,7 +104,7 @@ class NotificationController extends Controller
 
         $id = (int) (microtime(true) * 1000);
 
-        DB::table('notifications')->insert([
+        $insertData = [
             'id' => $id,
             'title' => $request->title,
             'category' => $request->category,
@@ -108,9 +113,22 @@ class NotificationController extends Controller
             'published_at' => $request->published_at ?: now(),
             'created_at' => now(),
             'updated_at' => now()
-        ]);
+        ];
 
-        $sentCount = $this->sendEmailBlast($request->title, $request->category, $request->url, $request->target_audience, $request->target_emails ?: []);
+        if (\Illuminate\Support\Facades\Schema::hasColumn('notifications', 'excerpt')) {
+            $insertData['excerpt'] = $request->excerpt;
+        }
+
+        DB::table('notifications')->insert($insertData);
+
+        $sentCount = $this->sendEmailBlast(
+            $request->title,
+            $request->category,
+            $request->url,
+            $request->target_audience,
+            $request->target_emails ?: [],
+            $request->excerpt ?: ''
+        );
 
         return redirect()->back()->with('success', "Notifikasi berhasil ditambahkan dan Email Blast dikirim ke {$sentCount} penerima!");
     }
@@ -120,16 +138,23 @@ class NotificationController extends Controller
         $request->validate([
             'title' => 'required|string|max:255',
             'category' => 'required|string|max:255',
+            'excerpt' => 'nullable|string',
             'url' => 'nullable|string',
             'target_emails' => 'nullable|array',
         ]);
 
-        DB::table('notifications')->where('id', $id)->update([
+        $updateData = [
             'title' => $request->title,
             'category' => $request->category,
             'url' => $request->url,
             'updated_at' => now()
-        ]);
+        ];
+
+        if (\Illuminate\Support\Facades\Schema::hasColumn('notifications', 'excerpt')) {
+            $updateData['excerpt'] = $request->excerpt;
+        }
+
+        DB::table('notifications')->where('id', $id)->update($updateData);
 
         return redirect()->back()->with('success', 'Notifikasi berhasil diperbarui.');
     }
@@ -143,8 +168,9 @@ class NotificationController extends Controller
 
         $customEmails = $request->input('target_emails', []);
         $targetAudience = $request->input('target_audience', 'Semua User');
+        $excerpt = $request->input('excerpt', $notif->excerpt ?? '');
 
-        $sentCount = $this->sendEmailBlast($notif->title, $notif->category, $notif->url, $targetAudience, $customEmails);
+        $sentCount = $this->sendEmailBlast($notif->title, $notif->category, $notif->url, $targetAudience, $customEmails, $excerpt);
 
         return redirect()->back()->with('success', "Email blast berhasil dikirim ke {$sentCount} penerima!");
     }
@@ -155,7 +181,7 @@ class NotificationController extends Controller
         return redirect()->back()->with('success', 'Notifikasi berhasil dihapus.');
     }
 
-    private function sendEmailBlast($title, $category, $url, $targetAudience = 'Semua User', $customEmails = [])
+    private function sendEmailBlast($title, $category, $url, $targetAudience = 'Semua User', $customEmails = [], $excerpt = '')
     {
         $targetUrl = $url ?: config('app.url', 'https://researchavenir.com');
         if (!preg_match('/^https?:\/\//i', $targetUrl)) {
@@ -169,8 +195,7 @@ class NotificationController extends Controller
             $emails = $emails->merge($customEmails);
         }
 
-        // 2. Unless strictly set to 'Pilih Email Spesifik (Multi-Select)' with custom emails present,
-        // fetch audience emails from database according to selected targetAudience
+        // 2. Fetch audience emails from DB unless strictly 'Pilih Email Spesifik' with custom emails
         if ($targetAudience !== 'Pilih Email Spesifik (Multi-Select)' || count($customEmails) === 0) {
             if ($targetAudience === 'Mitra & Subscriber Aktif') {
                 try {
@@ -214,43 +239,70 @@ class NotificationController extends Controller
         $uniqueEmails = $emails->filter(fn($e) => filter_var($e, FILTER_VALIDATE_EMAIL))->unique()->values();
         $dateStr = now()->translatedFormat('d M Y');
 
+        $displayExcerpt = trim($excerpt) ?: 'Berikut adalah rangkuman ulasan dan analisa terbaru dari Avenir Research. Klik tombol di bawah untuk membaca selengkapnya.';
+
         $htmlBody = '
         <!DOCTYPE html>
         <html>
         <head>
             <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
             <style>
-                body { font-family: "Helvetica Neue", Arial, sans-serif; background-color: #0b0f0e; color: #e2e8f0; margin: 0; padding: 20px; }
-                .container { max-width: 580px; margin: 0 auto; background-color: #121715; border: 1px solid #1e2925; border-radius: 16px; overflow: hidden; padding: 32px 28px; }
-                .brand { text-align: center; padding-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.08); margin-bottom: 24px; }
-                .brand-title { color: #00c878; font-size: 20px; font-weight: 900; letter-spacing: 2px; text-transform: uppercase; margin: 0; }
-                .brand-sub { color: #64748b; font-size: 11px; font-weight: 600; letter-spacing: 1px; margin-top: 4px; }
-                .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; background: rgba(0,200,120,0.12); color: #00c878; border: 1px solid rgba(0,200,120,0.25); margin-bottom: 16px; }
-                .headline { font-size: 20px; font-weight: 800; line-height: 1.4; color: #ffffff; margin: 0 0 14px 0; }
-                .meta { font-size: 12px; color: #94a3b8; margin-bottom: 24px; }
-                .btn-wrapper { text-align: center; margin: 32px 0 24px 0; }
-                .btn { display: inline-block; padding: 14px 28px; background-color: #00c878; color: #061a12 !important; font-weight: 800; font-size: 14px; text-decoration: none; border-radius: 10px; box-shadow: 0 4px 14px rgba(0,200,120,0.3); }
-                .footer { text-align: center; margin-top: 32px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.08); font-size: 11px; color: #64748b; line-height: 1.6; }
+                body { font-family: -apple-system, BlinkMacSystemFont, "Georgia", "Segoe UI", Roboto, Arial, sans-serif; background-color: #0b0f0e; color: #e2e8f0; margin: 0; padding: 24px 12px; }
+                .container { max-width: 580px; margin: 0 auto; background-color: #121715; border: 1px solid rgba(255,255,255,0.08); border-radius: 20px; overflow: hidden; padding: 32px 24px; box-shadow: 0 20px 40px rgba(0,0,0,0.6); }
+                .header-brand { text-align: center; padding-bottom: 20px; margin-bottom: 24px; }
+                .brand-title { color: #00c878; font-family: "Georgia", serif; font-size: 26px; font-weight: 700; letter-spacing: 0.5px; margin: 0; }
+                .brand-sub { color: #829288; font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; margin-top: 6px; }
+                
+                /* Daily Roundup Banner Hero Card */
+                .hero-banner { background: linear-gradient(135deg, #15803d 0%, #047857 100%); border-radius: 16px; padding: 24px; margin-bottom: 24px; color: #ffffff; }
+                .hero-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: #a7f3d0; margin-bottom: 10px; }
+                .hero-title { font-family: "Georgia", serif; font-size: 22px; font-weight: 700; line-height: 1.35; margin: 0 0 10px 0; color: #ffffff; }
+                .hero-desc { font-size: 13px; line-height: 1.6; color: #d1fae5; margin: 0; opacity: 0.95; }
+                
+                /* Content Card */
+                .content-card { background-color: #171c19; border: 1px solid rgba(0, 200, 120, 0.2); border-radius: 16px; padding: 24px; margin-bottom: 24px; }
+                .meta-badge { display: inline-block; padding: 4px 10px; border-radius: 6px; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; background: #00c878; color: #061a12; margin-bottom: 12px; }
+                .content-title { font-family: "Georgia", serif; font-size: 19px; font-weight: 700; line-height: 1.4; color: #ffffff; margin: 0 0 12px 0; }
+                .content-excerpt { font-size: 13px; line-height: 1.65; color: #94a3b8; margin-bottom: 20px; }
+                
+                /* Call to Action Button */
+                .cta-wrapper { text-align: left; margin-top: 18px; }
+                .cta-btn { display: inline-block; padding: 12px 24px; background-color: #00c878; color: #061a12 !important; font-weight: 800; font-size: 13px; text-decoration: none; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,200,120,0.25); }
+                
+                .footer { text-align: center; margin-top: 32px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.06); font-size: 11px; color: #64748b; line-height: 1.6; }
             </style>
         </head>
         <body>
             <div class="container">
-                <div class="brand">
-                    <h1 class="brand-title">AVENIR RESEARCH</h1>
-                    <div class="brand-sub">PT AVENIR FORTUNA CORPORINDO</div>
+                <!-- Branding Header -->
+                <div class="header-brand">
+                    <h1 class="brand-title">Avenir Research</h1>
+                    <div class="brand-sub">EQUITY RESEARCH &middot; INDONESIA</div>
                 </div>
-                <div>
-                    <span class="badge">' . htmlspecialchars($category) . '</span>
-                    <h2 class="headline">' . htmlspecialchars($title) . '</h2>
-                    <div class="meta">🗓️ ' . $dateStr . ' &middot; ' . htmlspecialchars($category) . '</div>
+
+                <!-- Daily Roundup Hero Card -->
+                <div class="hero-banner">
+                    <div class="hero-badge">📰 ' . htmlspecialchars($category) . '</div>
+                    <h2 class="hero-title">' . htmlspecialchars($title) . '</h2>
+                    <p class="hero-desc">Halo Pembaca, berikut rangkuman publikasi terbaru dari Avenir Research per ' . $dateStr . '.</p>
+                </div>
+
+                <!-- Content Highlight Card -->
+                <div class="content-card">
+                    <span class="meta-badge">' . htmlspecialchars($category) . '</span>
+                    <h3 class="content-title">' . htmlspecialchars($title) . '</h3>
+                    <div class="content-excerpt">' . nl2br(htmlspecialchars($displayExcerpt)) . '</div>
                     
-                    <div class="btn-wrapper">
-                        <a href="' . htmlspecialchars($targetUrl) . '" class="btn" target="_blank">Baca Selengkapnya &rarr;</a>
+                    <div class="cta-wrapper">
+                        <a href="' . htmlspecialchars($targetUrl) . '" class="cta-btn" target="_blank">Baca Selengkapnya &rarr;</a>
                     </div>
                 </div>
+
+                <!-- Footer -->
                 <div class="footer">
                     Anda menerima email ini karena terdaftar sebagai subscriber / anggota di Avenir Research.<br>
-                    &copy; ' . date('Y') . ' PT Avenir Fortuna Corporindo. All rights reserved.
+                    &copy; ' . date('Y') . ' Avenir Research. All rights reserved.
                 </div>
             </div>
         </body>
