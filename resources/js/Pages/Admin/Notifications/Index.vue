@@ -194,6 +194,26 @@ function clearAllTargetEmails() {
 }
 
 function submitForm() {
+  // Auto capture custom email input if typed without pressing enter
+  if (customEmailInput.value && customEmailInput.value.includes('@')) {
+    addCustomEmail();
+  }
+  if (emailSearch.value && emailSearch.value.includes('@')) {
+    toggleEmailSelect(emailSearch.value.trim());
+    emailSearch.value = '';
+  }
+
+  // If specific audience selected but no emails in list, show warning
+  if (form.target_audience === 'Pilih Email Spesifik (Multi-Select)' && form.target_emails.length === 0) {
+    Swal.fire({
+      icon: 'warning',
+      title: 'Email Penerima Kosong',
+      text: 'Harap pilih minimal 1 email spesifik dari daftar pencarian atau ketik email manual.',
+      confirmButtonColor: '#00c878'
+    });
+    return;
+  }
+
   if (isEditing.value) {
     form.put(route('admin.notifications.update', editId.value), {
       preserveScroll: true,

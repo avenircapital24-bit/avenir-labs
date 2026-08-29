@@ -199,8 +199,11 @@ class NotificationController extends Controller
         if (count($validCustomEmails) > 0) {
             $emails = $emails->merge($validCustomEmails);
         } else {
-            // 2. Otherwise fallback to target audience grouping from DB
-            if ($targetAudience === 'Mitra & Subscriber Aktif') {
+            // 2. Otherwise use target audience grouping from DB
+            if ($targetAudience === 'Pilih Email Spesifik (Multi-Select)') {
+                // Do not fallback to all users if specific mode is explicitly set without emails
+                return 0;
+            } elseif ($targetAudience === 'Mitra & Subscriber Aktif') {
                 try {
                     if (\Illuminate\Support\Facades\Schema::hasTable('subscribers')) {
                         $subEmails = DB::table('subscribers')->whereNotNull('email')->pluck('email');
