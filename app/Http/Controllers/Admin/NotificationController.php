@@ -121,7 +121,7 @@ class NotificationController extends Controller
 
         DB::table('notifications')->insert($insertData);
 
-        $sentCount = $this->sendEmailBlast(
+        $blastResult = $this->sendEmailBlast(
             $request->title,
             $request->category,
             $request->url,
@@ -130,7 +130,13 @@ class NotificationController extends Controller
             $request->excerpt ?: ''
         );
 
-        return redirect()->back()->with('success', "Notifikasi berhasil ditambahkan dan Email Blast dikirim ke {$sentCount} penerima!");
+        if ($blastResult['sent'] > 0) {
+            return redirect()->back()->with('success', "Notifikasi berhasil ditambahkan dan Email Blast dikirim ke {$blastResult['sent']} penerima!");
+        } elseif ($blastResult['total'] > 0 && !empty($blastResult['error'])) {
+            return redirect()->back()->with('error', "Notifikasi disimpan, namun email gagal terkirim via SMTP: " . $blastResult['error']);
+        } else {
+            return redirect()->back()->with('success', "Notifikasi berhasil ditambahkan.");
+        }
     }
 
     public function update(Request $request, $id)
@@ -170,9 +176,15 @@ class NotificationController extends Controller
         $targetAudience = $request->input('target_audience', 'Semua User');
         $excerpt = $request->input('excerpt', $notif->excerpt ?? '');
 
-        $sentCount = $this->sendEmailBlast($notif->title, $notif->category, $notif->url, $targetAudience, $customEmails, $excerpt);
+        $blastResult = $this->sendEmailBlast($notif->title, $notif->category, $notif->url, $targetAudience, $customEmails, $excerpt);
 
-        return redirect()->back()->with('success', "Email blast berhasil dikirim ke {$sentCount} penerima!");
+        if ($blastResult['sent'] > 0) {
+            return redirect()->back()->with('success', "Email blast berhasil dikirim ke {$blastResult['sent']} penerima!");
+        } elseif ($blastResult['total'] > 0 && !empty($blastResult['error'])) {
+            return redirect()->back()->with('error', "Email blast gagal terkirim via SMTP: " . $blastResult['error']);
+        } else {
+            return redirect()->back()->with('success', "Email blast diproses.");
+        }
     }
 
     public function destroy($id)
@@ -202,7 +214,7 @@ class NotificationController extends Controller
             // 2. Otherwise use target audience grouping from DB
             if ($targetAudience === 'Pilih Email Spesifik (Multi-Select)') {
                 // Do not fallback to all users if specific mode is explicitly set without emails
-                return 0;
+                return ['sent' => 0, 'total' => 0, 'error' => 'Alamat email spesifik belum dimasukkan.'];
             } elseif ($targetAudience === 'Mitra & Subscriber Aktif') {
                 try {
                     if (\Illuminate\Support\Facades\Schema::hasTable('subscribers')) {
@@ -324,6 +336,7 @@ class NotificationController extends Controller
         $sentCount = 0;
         $fromAddress = config('mail.from.address', 'admin@avenirfortuna.com');
         $fromName = config('mail.from.name', 'Avenir Research');
+        $lastError = null;
 
         foreach ($uniqueEmails as $recipient) {
             try {
@@ -335,10 +348,15 @@ class NotificationController extends Controller
                 $sentCount++;
                 \Illuminate\Support\Facades\Log::info("Email Blast successfully sent to {$recipient} for category [{$cleanCategory}] - Subject: {$subjectLine}");
             } catch (\Exception $e) {
-                \Illuminate\Support\Facades\Log::error("Email Blast error for {$recipient}: " . $e->getMessage());
+                $lastError = $e->getMessage();
+                \Illuminate\Support\Facades\Log::error("Email Blast error for {$recipient}: " . $lastError);
             }
         }
 
-        return $sentCount;
+        return [
+            'sent' => $sentCount,
+            'total' => count($uniqueEmails),
+            'error' => $lastError
+        ];
     }
 }
