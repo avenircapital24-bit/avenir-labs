@@ -1625,19 +1625,71 @@ function drawRisk(tk){
     options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
       scales:{x:{...grid},y:{...grid,suggestedMin:-.3,suggestedMax:.3}}}});
 
-  // Perbandingan return kumulatif semua emiten (ganti scatter beta yg butuh IHSG)
-  const palette=[C.cyn,C.amb,C.grn,C.red];
-  const cmpSets=Object.keys(RISKDATA).map((k,idx)=>{
-    const dd=RISKDATA[k]; const base=dd.close[0];
-    return {label:k,data:dd.close.map(c=>round2((c/base-1)*100)),borderColor:palette[idx%palette.length],
-      borderWidth:k===tk?2.2:1.1,pointRadius:0,tension:.12};
+  // Perbandingan return kumulatif per sub-industri / sektor emiten aktif (Client Requirement)
+  const activeItem = byCode.get(tk);
+  const activeSubSec = activeItem ? (activeItem.si || activeItem.s) : null;
+  const activeSec = activeItem ? activeItem.s : null;
+
+  let peerKeys = Object.keys(RISKDATA).filter(k => {
+    if (k === tk) return true;
+    const item = byCode.get(k);
+    if (!item) return false;
+    if (activeSubSec && item.si === activeSubSec) return true;
+    if (!activeSubSec && activeSec && item.s === activeSec) return true;
+    return false;
   });
-  hasChart && makeChart('hCmpChart',{type:'line',
-    data:{labels:D.dates,datasets:cmpSets},
-    options:{responsive:true,maintainAspectRatio:false,animation:false,
-      plugins:{legend:{display:true,labels:{color:C.mut,boxWidth:10}}},
-      scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:6}},y:{...grid,ticks:{color:C.mut,callback:v=>v+'%'}}}}});
-  function round2(x){return Math.round(x*100)/100;}
+
+  if (peerKeys.length < 2 && activeSec) {
+    peerKeys = Object.keys(RISKDATA).filter(k => {
+      if (k === tk) return true;
+      const item = byCode.get(k);
+      return item && item.s === activeSec;
+    });
+  }
+
+  const subNotice = document.getElementById('hCmpSub');
+  if (subNotice) {
+    subNotice.textContent = `rebase 0% dari awal · Sub-Industri: ${activeSubSec || activeSec || 'Sektoral'} (${peerKeys.length} Emiten) · active ${tk} tebal`;
+  }
+
+  const palette = ['#3aa0ff', '#f6c247', '#35d06f', '#ff5c67', '#9b6cff', '#2dd4bf', '#f5535d', '#a78bfa'];
+  const sortedPeerKeys = peerKeys.sort((a, b) => (a === tk ? 1 : b === tk ? -1 : 0));
+
+  const cmpSets = sortedPeerKeys.map((k, idx) => {
+    const dd = RISKDATA[k];
+    const base = (dd && dd.close && dd.close.length) ? dd.close[0] : 1;
+    const isActive = (k === tk);
+    return {
+      label: k + (isActive ? ' (Aktif)' : ''),
+      data: (dd && dd.close) ? dd.close.map(c => round2((c / base - 1) * 100)) : [],
+      borderColor: isActive ? '#35d06f' : palette[idx % palette.length],
+      borderWidth: isActive ? 3 : 1.2,
+      pointRadius: 0,
+      tension: 0.12,
+      order: isActive ? 0 : 1
+    };
+  });
+
+  hasChart && makeChart('hCmpChart', {
+    type: 'line',
+    data: { labels: D.dates, datasets: cmpSets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      plugins: {
+        legend: {
+          display: true,
+          labels: { color: C.mut, boxWidth: 10 }
+        }
+      },
+      scales: {
+        x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6 } },
+        y: { ...grid, ticks: { color: C.mut, callback: v => v + '%' } }
+      }
+    }
+  });
+  function round2(x) { return Math.round(x * 100) / 100; }
 
   crSnap(RSK.charts); crRestore();
 
@@ -2862,7 +2914,7 @@ function refreshSelect2Options() {
      daily:[{date, brokers:[{code,bval,sval,blot,slot,bfreq,sfreq,bavg,savg}]}],
      foreign:[{date,net}] }                                                            */
 
-const BROKER_REG={"AK":{"name":"UBS Sekuritas","origin":"foreign","cohort":"institutional"},"RX":{"name":"Macquarie Sekuritas","origin":"foreign","cohort":"institutional"},"ZP":{"name":"Maybank Sekuritas","origin":"foreign","cohort":"mixed"},"CC":{"name":"Mandiri Sekuritas","origin":"domestic","cohort":"bumn"},"NI":{"name":"BNI Sekuritas","origin":"domestic","cohort":"bumn"},"YP":{"name":"Mirae Asset Sekuritas","origin":"domestic","cohort":"retail"},"PD":{"name":"Indo Premier","origin":"domestic","cohort":"retail"},"MG":{"name":"Semesta Indovest","origin":"domestic","cohort":"mixed"}};
+const BROKER_REG={"AD": {"name": "Sukadana Prima Sekuritas", "origin": "domestic", "cohort": "mixed"}, "AF": {"name": "Harita Kencana Sekuritas", "origin": "domestic", "cohort": "mixed"}, "AG": {"name": "Kiwoom Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "AH": {"name": "Shinhan Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "AI": {"name": "Kay Hian Sekuritas", "origin": "foreign", "cohort": "institutional"}, "AK": {"name": "UBS Sekuritas Indonesia", "origin": "foreign", "cohort": "institutional"}, "AO": {"name": "ERDIKHA ELIT SEKURITAS", "origin": "domestic", "cohort": "mixed"}, "AP": {"name": "Pacific Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "AR": {"name": "Binaartha Sekuritas", "origin": "domestic", "cohort": "mixed"}, "AT": {"name": "Phintraco Sekuritas", "origin": "domestic", "cohort": "mixed"}, "AZ": {"name": "Sucor Sekuritas", "origin": "domestic", "cohort": "retail"}, "BB": {"name": "Verdhana Sekuritas Indonesia", "origin": "domestic", "cohort": "bumn"}, "BF": {"name": "Inti Fikasa Sekuritas", "origin": "domestic", "cohort": "mixed"}, "BK": {"name": "J.P. Morgan Sekuritas Indonesia", "origin": "foreign", "cohort": "institutional"}, "BQ": {"name": "Korea Investment and Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "BR": {"name": "Trust Sekuritas", "origin": "domestic", "cohort": "mixed"}, "BS": {"name": "Equity Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "CC": {"name": "MANDIRI SEKURITAS", "origin": "domestic", "cohort": "bumn"}, "CD": {"name": "Mega Capital Sekuritas", "origin": "domestic", "cohort": "mixed"}, "CP": {"name": "KB Valbury Sekuritas", "origin": "domestic", "cohort": "retail"}, "DD": {"name": "Makindo Sekuritas", "origin": "domestic", "cohort": "mixed"}, "DH": {"name": "SINARMAS SEKURITAS", "origin": "domestic", "cohort": "mixed"}, "DP": {"name": "DBS Vickers Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "DR": {"name": "RHB Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "DU": {"name": "KAF Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "DX": {"name": "Bahana Sekuritas", "origin": "domestic", "cohort": "mixed"}, "EL": {"name": "Evergreen Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "EP": {"name": "MNC Sekuritas", "origin": "domestic", "cohort": "mixed"}, "ES": {"name": "EKOKAPITAL SEKURITAS", "origin": "domestic", "cohort": "mixed"}, "FO": {"name": "Forte Global Sekuritas", "origin": "domestic", "cohort": "mixed"}, "FS": {"name": "Yuanta Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "FZ": {"name": "Waterfront Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "GA": {"name": "BNC Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "GI": {"name": "Webull Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "GR": {"name": "PANIN SEKURITAS Tbk.", "origin": "domestic", "cohort": "mixed"}, "HD": {"name": "KGI Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "HP": {"name": "Henan Putihrai Sekuritas", "origin": "domestic", "cohort": "mixed"}, "IC": {"name": "Integrity Capital Sekuritas", "origin": "domestic", "cohort": "mixed"}, "ID": {"name": "Anugerah Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "IF": {"name": "SAMUEL SEKURITAS INDONESIA", "origin": "domestic", "cohort": "mixed"}, "IH": {"name": "Indo Harvest Sekuritas", "origin": "domestic", "cohort": "mixed"}, "II": {"name": "Danatama Makmur Sekuritas", "origin": "domestic", "cohort": "mixed"}, "IN": {"name": "INVESTINDO NUSANTARA SEKURITA", "origin": "domestic", "cohort": "mixed"}, "IT": {"name": "INTI TELADAN SEKURITAS", "origin": "domestic", "cohort": "mixed"}, "IU": {"name": "Indo Capital Sekuritas", "origin": "domestic", "cohort": "mixed"}, "KI": {"name": "Ciptadana Sekuritas Asia", "origin": "domestic", "cohort": "mixed"}, "KK": {"name": "Phillip Sekuritas Indonesia", "origin": "domestic", "cohort": "retail"}, "KZ": {"name": "CLSA Sekuritas Indonesia", "origin": "foreign", "cohort": "institutional"}, "LG": {"name": "Trimegah Sekuritas Indonesia Tbk.", "origin": "foreign", "cohort": "institutional"}, "LS": {"name": "Reliance Sekuritas Indonesia Tbk.", "origin": "domestic", "cohort": "mixed"}, "MG": {"name": "Semesta Indovest Sekuritas", "origin": "domestic", "cohort": "mixed"}, "MI": {"name": "Victoria Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "MU": {"name": "Minna Padi Investama Sekuritas", "origin": "domestic", "cohort": "mixed"}, "NI": {"name": "BNI Sekuritas", "origin": "domestic", "cohort": "bumn"}, "OD": {"name": "BRI Danareksa Sekuritas", "origin": "foreign", "cohort": "bumn"}, "OK": {"name": "NET SEKURITAS", "origin": "domestic", "cohort": "mixed"}, "PC": {"name": "FAC Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "PD": {"name": "Indo Premier Sekuritas", "origin": "domestic", "cohort": "retail"}, "PF": {"name": "Danasakti Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "PG": {"name": "Panca Global Sekuritas", "origin": "domestic", "cohort": "mixed"}, "PI": {"name": "Magenta Kapital Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "PO": {"name": "Pilarmas Investindo Sekuritas", "origin": "domestic", "cohort": "mixed"}, "PP": {"name": "Aldiracita Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "QA": {"name": "Tuntun Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "RB": {"name": "Ina Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "RF": {"name": "Buana Capital Sekuritas", "origin": "domestic", "cohort": "mixed"}, "RG": {"name": "Profindo Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "RO": {"name": "Pluang Maju Sekuritas", "origin": "domestic", "cohort": "mixed"}, "RS": {"name": "Yulie Sekuritas Indonesia Tbk.", "origin": "domestic", "cohort": "mixed"}, "RX": {"name": "Macquarie Sekuritas Indonesia", "origin": "foreign", "cohort": "institutional"}, "SA": {"name": "Elit Sukses Sekuritas", "origin": "domestic", "cohort": "mixed"}, "SF": {"name": "Surya Fajar Sekuritas", "origin": "domestic", "cohort": "mixed"}, "SH": {"name": "Artha Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "SQ": {"name": "BCA Sekuritas", "origin": "domestic", "cohort": "retail"}, "SS": {"name": "Supra Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "TF": {"name": "Laba Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "TP": {"name": "OCBC Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "TS": {"name": "Dwidana Sakti Sekuritas", "origin": "domestic", "cohort": "mixed"}, "XA": {"name": "NH Korindo Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "XC": {"name": "Ajaib Sekuritas Asia", "origin": "domestic", "cohort": "retail"}, "XL": {"name": "Stockbit Sekuritas Digital", "origin": "domestic", "cohort": "retail"}, "YB": {"name": "Yakin Bertumbuh Sekuritas", "origin": "domestic", "cohort": "mixed"}, "YJ": {"name": "Lotus Andalan Sekuritas", "origin": "domestic", "cohort": "mixed"}, "YO": {"name": "Amantara Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "YP": {"name": "Mirae Asset Sekuritas Indonesia", "origin": "domestic", "cohort": "retail"}, "YU": {"name": "CGS International Sekuritas Indonesia", "origin": "foreign", "cohort": "institutional"}, "ZP": {"name": "Maybank Sekuritas Indonesia", "origin": "foreign", "cohort": "institutional"}, "ZR": {"name": "Bumiputera Sekuritas", "origin": "domestic", "cohort": "mixed"}};
 
 var FLOWDATA=(function(){
   const out={}, codes=Object.keys(BROKER_REG);
@@ -8459,8 +8511,24 @@ function drawFinTTM(code) {
   const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', cyn: '#4dd0e1', mut: '#7a808c', grid: 'rgba(255,255,255,0.045)', axis: '#22252c' };
   const grid = { grid: { color: C.grid }, ticks: { color: C.mut }, border: { color: C.axis } };
   const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
+  // Sanitize and auto-correct inflated EPS values
+  let cleanEpsSeries = (F.eps || []).slice();
+  if (F.ni_q && Array.isArray(F.ni_q)) {
+    const item = (typeof byCode !== 'undefined' && byCode.get) ? byCode.get(code) : null;
+    const stockPx = item ? (item.px || 1000) : 1000;
+    let rawShares = null;
+    if (item && item.pf && item.eps && item.eps > 0) {
+      rawShares = (item.pf * 1e9) / item.eps;
+    }
+    if (cleanEpsSeries.some(v => v != null && Math.abs(v) > Math.max(2500, stockPx * 0.8))) {
+      if (rawShares && rawShares > 0) {
+        cleanEpsSeries = F.ni_q.map(ni => ni != null ? Math.round(((ni * 1e9) / rawShares) * 100) / 100 : null);
+      }
+    }
+  }
+
   const MET = {
-    eps: { a: F.eps || [], n: 'EPS', u: ' IDR', d: 2 }, roe: { a: F.roe || [], n: 'ROE', u: '%', d: 2 },
+    eps: { a: cleanEpsSeries, n: 'EPS', u: ' IDR', d: 2 }, roe: { a: F.roe || [], n: 'ROE', u: '%', d: 2 },
     roa: { a: F.roa || [], n: 'ROA', u: '%', d: 2 }, npm_ttm: { a: F.npm_ttm || F.npm || [], n: 'Net Margin', u: '%', d: 2 },
     pe: { a: F.pe || F.per || [], n: 'P/E', u: '×', d: 2 }, pbv: { a: F.pbv || [], n: 'P/BV', u: '×', d: 2 },
   };

@@ -82,7 +82,7 @@ function scrollCard(targetId, direction) {
               <button data-b="1260">5T</button>
               <button data-b="0" class="on">ALL</button>
             </span>
-            <div class="h">rebase 0% dari awal &middot; emiten aktif tebal</div>
+            <div class="h" id="hCmpSub">rebase 0% dari awal &middot; peer sub-industri &middot; emiten aktif tebal</div>
           </div>
           <div class="rsk-cw h300"><canvas id="hCmpChart"></canvas></div>
         </div>

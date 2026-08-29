@@ -748,20 +748,26 @@ class BuildTerminalDataCommand extends Command
                 $divArr[] = $f->dividend_per_share !== null ? (float)$f->dividend_per_share : null;
                 $payoutArr[] = $f->payout_ratio !== null ? (float)$f->payout_ratio : null;
                 $yieldArr[] = $f->dividend_yield !== null ? (float)$f->dividend_yield : null;
-                $shArr[] = $f->shares_outstanding ? (int)$f->shares_outstanding : ($shares ? (int)$shares : null);
+                $rawShares = $f->shares_outstanding ? (float)$f->shares_outstanding : ($shares ? (float)$shares : null);
+                if ($rawShares && $rawShares < 1000) {
+                    $rawShares = $rawShares * 1e9;
+                } elseif ($rawShares && $rawShares < 1000000) {
+                    $rawShares = $rawShares * 1e6;
+                }
+                $shArr[] = $rawShares;
 
                 // Hitung / Derive EPS & BVPS jika null di data kuartalan Sectors API
                 $epsVal = $f->eps !== null ? (float)$f->eps : null;
-                if ($epsVal === null && $shares > 0 && $poVal !== null && $poVal != 0) {
-                    $epsVal = round($poVal / $shares, 2);
+                if (($epsVal === null || $epsVal > 10000) && $rawShares > 0 && $poVal !== null && $poVal != 0) {
+                    $epsVal = round(($poVal * 1e9) / $rawShares, 2);
                 }
                 if ($epsVal === null && $stock->eps > 0) {
                     $epsVal = (float)$stock->eps;
                 }
 
                 $bvpsVal = $f->bvps !== null ? (float)$f->bvps : null;
-                if ($bvpsVal === null && $shares > 0 && $eqVal > 0) {
-                    $bvpsVal = round($eqVal / $shares, 2);
+                if ($bvpsVal === null && $rawShares > 0 && $eqVal > 0) {
+                    $bvpsVal = round(($eqVal * 1e9) / $rawShares, 2);
                 }
                 if ($bvpsVal === null && $stock->book_value > 0) {
                     $bvpsVal = (float)$stock->book_value;
@@ -1003,9 +1009,9 @@ class BuildTerminalDataCommand extends Command
                 }
 
                 if ($shCount > 0 && $netProfitTTM !== null) {
-                    $calculatedEps = round(($netProfitTTM * 1e9) / $shCount, 2);
-                    if ($calculatedEps != 0) {
-                        $epsArr[$k] = $calculatedEps;
+                    $calculatedEpsTTM = round(($netProfitTTM * 1e9) / $shCount, 2);
+                    if ($calculatedEpsTTM != 0 && (empty($epsArr[$k]) || $epsArr[$k] > 10000)) {
+                        $epsArr[$k] = $calculatedEpsTTM;
                     }
                 }
                 if (isset($eq[$k]) && $eq[$k] > 0 && $netProfitTTM !== null) {
