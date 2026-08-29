@@ -45,7 +45,11 @@ const editId = ref(null);
 const emailSearch = ref('');
 const showEmailDropdown = ref(false);
 const customEmailInput = ref('');
+
 const selectedContentId = ref('');
+const selectedContentTitle = ref('');
+const contentSearchQuery = ref('');
+const isContentDropdownOpen = ref(false);
 
 const availableContentList = computed(() => {
   const cat = (form.category || '').toUpperCase();
@@ -59,13 +63,27 @@ const availableContentList = computed(() => {
   ];
 });
 
-function onContentSelect(id) {
-  if (!id) return;
-  const found = availableContentList.value.find(c => String(c.id) === String(id));
-  if (found) {
-    form.title = found.title;
-    form.url = found.url;
-  }
+const filteredContentList = computed(() => {
+  const q = contentSearchQuery.value.toLowerCase().trim();
+  if (!q) return availableContentList.value;
+  return availableContentList.value.filter(item =>
+    item.title.toLowerCase().includes(q) || (item.url && item.url.toLowerCase().includes(q))
+  );
+});
+
+function selectContent(item) {
+  selectedContentId.value = item.id;
+  selectedContentTitle.value = item.title;
+  form.title = item.title;
+  form.url = item.url;
+  isContentDropdownOpen.value = false;
+  contentSearchQuery.value = '';
+}
+
+function clearContentSelection() {
+  selectedContentId.value = '';
+  selectedContentTitle.value = '';
+  contentSearchQuery.value = '';
 }
 
 const allAvailableEmails = computed(() => {
@@ -236,19 +254,63 @@ function formatDate(dateString) {
               </select>
             </div>
 
-            <!-- Pilih dari Konten Terbit (Auto-Fill) -->
-            <div>
-              <label class="block text-[10px] font-bold text-emerald-400 uppercase tracking-widest mb-1">Pilih Konten {{ form.category }} Terbit (Auto-Fill)</label>
-              <select
-                v-model="selectedContentId"
-                @change="onContentSelect($event.target.value)"
-                class="w-full bg-[#090b0a] border border-emerald-500/30 text-emerald-300 rounded-lg px-3 py-2 text-sm focus:ring-1 focus:ring-emerald-500 outline-none transition-all"
+            <!-- Select2 Searchable Dropdown Konten Terbit (Auto-Fill) -->
+            <div class="relative">
+              <div class="flex items-center justify-between mb-1">
+                <label class="block text-[10px] font-bold text-emerald-400 uppercase tracking-widest">🔍 Cari {{ form.category }} Terbit (Select2 Auto-Fill)</label>
+                <span v-if="selectedContentTitle" class="text-[10px] text-emerald-400 font-medium">Terpilih: 1 item</span>
+              </div>
+              
+              <div class="relative">
+                <input
+                  type="text"
+                  v-model="contentSearchQuery"
+                  @focus="isContentDropdownOpen = true"
+                  :placeholder="selectedContentTitle ? selectedContentTitle : `Ketik untuk cari judul ${form.category} terbit...`"
+                  class="w-full bg-[#090b0a] border border-emerald-500/40 text-emerald-200 rounded-lg pl-3 pr-8 py-2 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all cursor-pointer placeholder:text-slate-500 truncate"
+                />
+                <button
+                  v-if="selectedContentId || contentSearchQuery"
+                  type="button"
+                  @click="clearContentSelection"
+                  class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-400 text-xs font-bold p-1"
+                  title="Reset Pilihan"
+                >
+                  ✕
+                </button>
+                <div v-else class="absolute right-3 top-1/2 -translate-y-1/2 text-emerald-500 pointer-events-none text-xs">
+                  ▼
+                </div>
+              </div>
+
+              <!-- Select2 Dropdown Popup List -->
+              <div
+                v-if="isContentDropdownOpen"
+                class="absolute left-0 right-0 top-full mt-1 max-h-60 overflow-y-auto bg-[#121614] border border-emerald-500/50 rounded-xl shadow-2xl z-50 divide-y divide-white/5 custom-scrollbar"
               >
-                <option value="">-- Pilih dari list {{ form.category }} terbit --</option>
-                <option v-for="item in availableContentList" :key="item.id" :value="item.id">
-                  {{ item.title }}
-                </option>
-              </select>
+                <div v-if="filteredContentList.length === 0" class="px-4 py-3 text-xs text-slate-400 text-center italic">
+                  Tidak ada {{ form.category }} yang cocok dengan "{{ contentSearchQuery }}"
+                </div>
+                <div
+                  v-for="item in filteredContentList"
+                  :key="item.id"
+                  @click="selectContent(item)"
+                  class="px-3 py-2.5 hover:bg-emerald-950/50 cursor-pointer flex items-center justify-between transition-colors group"
+                  :class="{'bg-emerald-950/70 text-emerald-300': String(item.id) === String(selectedContentId)}"
+                >
+                  <div class="flex-1 pr-2 min-w-0">
+                    <div class="text-xs font-semibold text-slate-200 group-hover:text-emerald-300 transition-colors truncate">
+                      {{ item.title }}
+                    </div>
+                    <div class="text-[10px] text-slate-400 font-mono truncate mt-0.5">
+                      {{ item.url }}
+                    </div>
+                  </div>
+                  <span class="text-[9px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">
+                    {{ item.category }}
+                  </span>
+                </div>
+              </div>
             </div>
             
             <!-- Judul -->
