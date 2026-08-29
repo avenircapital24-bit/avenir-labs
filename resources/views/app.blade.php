@@ -81,10 +81,35 @@
         <!-- Scripts -->
         @routes
         @vite(['resources/js/app.js'])
-        @inertiaHead
+        <style>
+            @keyframes spin { to { transform: rotate(360deg); } }
+        </style>
+        <script>
+            // Mobile Webview & Safari Storage Protection
+            window.safeStorage = {
+                getItem: function(k) { try { return localStorage.getItem(k); } catch(e) { return null; } },
+                setItem: function(k, v) { try { localStorage.setItem(k, v); } catch(e) {} },
+                removeItem: function(k) { try { localStorage.removeItem(k); } catch(e) {} }
+            };
+        </script>
     </head>
     <body class="font-sans antialiased bg-[#090b0a] text-slate-100 min-h-screen">
         @inertia
+
+        <script>
+            // Fallback timeout for mobile webviews (Safari, In-App Browsers, Email links)
+            setTimeout(function() {
+                var appEl = document.getElementById('app');
+                if (appEl && (!appEl.children || appEl.children.length === 0 || (appEl.children.length === 1 && appEl.children[0].id === 'inertia-loader-fallback'))) {
+                    appEl.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80vh;padding:24px;text-align:center;color:#e2e8f0;font-family:sans-serif;">' +
+                        '<div style="width:44px;height:44px;border:3px solid rgba(16,185,129,0.2);border-top-color:#10b981;border-radius:50%;animation:spin 0.8s linear infinite;margin-bottom:16px;"></div>' +
+                        '<div style="font-size:16px;font-weight:600;margin-bottom:6px;">Avenir Research</div>' +
+                        '<div style="font-size:13px;color:#94a3b8;margin-bottom:20px;">Memuat aplikasi pada peramban seluler...</div>' +
+                        '<button onclick="window.location.reload(true)" style="background:#10b981;color:#ffffff;border:none;padding:10px 22px;border-radius:8px;font-weight:600;font-size:14px;cursor:pointer;box-shadow:0 4px 12px rgba(16,185,129,0.3);">Muat Ulang Halaman</button>' +
+                        '</div>';
+                }
+            }, 6000);
+        </script>
 
         <!-- Google AdSense (defer agar tidak blocking page load) -->
         <script defer src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7190047001129861" crossorigin="anonymous"></script>
