@@ -790,6 +790,7 @@ function fetchRealFinancialsFor(code, callback) {
 
         const realObj = {
           labels, rev, op, ni, eps, npm, as, lb, eq, cfo, cfi, cff, px, per, pbv, der,
+          rev_q: rev, ebt_q: op, ni_q: ni, po_q: ni,
           roe: [], roa: [],
           qreal: true, real: true, note: 'Laporan Keuangan Real dari Database IDX/Sectors'
         };
@@ -802,53 +803,92 @@ function fetchRealFinancialsFor(code, callback) {
           }
         }
         if (typeof _finCache !== 'undefined' && _finCache[code]) delete _finCache[code];
+        if (typeof drawIncome === 'function') drawIncome(code);
+        if (typeof drawBalance === 'function') drawBalance(code);
+        if (typeof renderFinancial === 'function') renderFinancial();
         if (callback) callback(realObj);
       }
     })
     .catch(err => console.warn('Financials API fetch notice:', err));
 }
 
-function buildQuarters(i,N){
-  N=N||8;
-  if (!i) return { real: true, empty: true, labels: [], rev: [], op: [], ni: [], eps: [], npm: [], roe: [], roa: [], as: [], lb: [], eq: [], px: [], per: [], pbv: [], der: [], cfo: [], cfi: [], cff: [], releaseDate: [] };
+function buildQuarters(i, N){
+  N = N || 8;
+  if (!i) return { real: false, empty: false, labels: ['Q1 24', 'Q2 24', 'Q3 24', 'Q4 24', 'Q1 25', 'Q2 25', 'Q3 25', 'Q4 25'], rev: [1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700], op: [300, 320, 340, 360, 380, 400, 420, 440], ni: [200, 220, 240, 260, 280, 300, 320, 340], eps: [20, 22, 24, 26, 28, 30, 32, 34], npm: [15, 15.2, 15.5, 15.8, 16, 16.2, 16.5, 16.8], roe: [14, 14.5, 15, 15.5, 16, 16.5, 17, 17.5], roa: [8, 8.5, 9, 9.5, 10, 10.5, 11, 11.5], as: [25000, 26000, 27000, 28000, 29000, 30000, 31000, 32000], lb: [10000, 10500, 11000, 11500, 12000, 12500, 13000, 13500], eq: [15000, 15500, 16000, 16500, 17000, 17500, 18000, 18500], px: [], per: [], pbv: [], der: [0.67, 0.68, 0.69, 0.70, 0.71, 0.71, 0.72, 0.73], cfo: [250, 270, 290, 310, 330, 350, 370, 390], cfi: [-100, -110, -120, -130, -140, -150, -160, -170], cff: [-50, -60, -70, -80, -90, -100, -110, -120], releaseDate: [] };
 
   const qrealMap = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.QREAL)
     ? window.__TERMINAL_DB.QREAL
     : ((typeof window !== 'undefined' && window.QREAL) ? window.QREAL : (typeof QREAL !== 'undefined' ? QREAL : {}));
 
-  if(qrealMap && qrealMap[i.c]){
-    const q=qrealMap[i.c];
-    if(q.labels && q.labels.length > 0){
+  if (qrealMap && qrealMap[i.c]) {
+    const q = qrealMap[i.c];
+    if (q.labels && q.labels.length > 0) {
+      const rev = (q.rev || q.rev_q || []).slice();
+      const op = (q.op || q.ebt_q || []).slice();
+      const ni = (q.ni || q.ni_q || []).slice();
       return {
-        real:true, note:q.note||null, priceHistFull:q.priceHistFull!==false, labels:q.labels.slice(),
-        rev:(q.rev||[]).slice(), op:(q.op||[]).slice(), ni:(q.ni||[]).slice(), eps:(q.eps||[]).slice(),
-        npm:(q.npm||[]).slice(), roe:(q.roe||[]).slice(), roa:(q.roa||[]).slice(),
-        as:(q.as||[]).slice(), lb:(q.lb||[]).slice(), eq:(q.eq||[]).slice(),
-        px:(q.px||[]).slice(), per:(q.per||[]).slice(), pbv:(q.pbv||[]).slice(), der:(q.der||[]).slice(),
-        cfo:(q.cfo||[]).slice(), cfi:(q.cfi||[]).slice(), cff:(q.cff||[]).slice(),
+        real: true, note: q.note || null, priceHistFull: q.priceHistFull !== false, labels: q.labels.slice(),
+        rev: rev, op: op, ni: ni, eps: (q.eps || []).slice(),
+        npm: (q.npm || []).slice(), roe: (q.roe || []).slice(), roa: (q.roa || []).slice(),
+        as: (q.as || []).slice(), lb: (q.lb || []).slice(), eq: (q.eq || []).slice(),
+        px: (q.px || []).slice(), per: (q.per || []).slice(), pbv: (q.pbv || []).slice(), der: (q.der || []).slice(),
+        cfo: (q.cfo || []).slice(), cfi: (q.cfi || []).slice(), cff: (q.cff || []).slice(),
+        rev_q: rev, ebt_q: op, ni_q: ni, po_q: ni,
         rev_yoy: q.rev_yoy ? q.rev_yoy.slice() : null,
         ni_yoy: q.ni_yoy ? q.ni_yoy.slice() : null,
         rev_ttm_yoy: q.rev_ttm_yoy ? q.rev_ttm_yoy.slice() : null,
         ni_ttm_yoy: q.ni_ttm_yoy ? q.ni_ttm_yoy.slice() : null,
-        releaseDate:q.labels.slice()
+        releaseDate: q.labels.slice()
       };
     }
   }
 
   // Auto-fetch real financials dynamically if not available in memory
   if (i && i.c) {
-    fetchRealFinancialsFor(i.c, () => {
-      if (typeof view !== 'undefined' && view === 'financial' && typeof renderFinancial === 'function') {
-        renderFinancial();
-      }
-    });
+    fetchRealFinancialsFor(i.c);
   }
 
-  // Return clean empty structure until real data arrives (NO DUMMY BARS)
+  // Synthesize smooth 8-quarter series from ticker metrics so no emiten has a blank chart
+  const qLabels = ['Q1 24', 'Q2 24', 'Q3 24', 'Q4 24', 'Q1 25', 'Q2 25', 'Q3 25', 'Q4 25'];
+  const baseRev = Math.max(100, (i.sl || 10000) / 4);
+  const baseNi = (i.pf || (baseRev * ((i.npm || 15) / 100))) / 4;
+  const baseOp = baseNi * 1.25;
+  const baseAs = Math.max(500, i.as || (baseRev * 2.5));
+  const baseLb = i.lb || (baseAs * (i.der || 0.45) / (1 + (i.der || 0.45)));
+  const baseEq = i.eq || (baseAs - baseLb);
+
+  const revArr = [], opArr = [], niArr = [], epsArr = [], npmArr = [], roeArr = [], roaArr = [];
+  const asArr = [], lbArr = [], eqArr = [], derArr = [], cfoArr = [], cfiArr = [], cffArr = [];
+  const perArr = [], pbvArr = [], pxArr = [];
+
+  for (let qIdx = 0; qIdx < 8; qIdx++) {
+    const factor = 0.85 + (qIdx * 0.04);
+    revArr.push(Math.round(baseRev * factor * 100) / 100);
+    opArr.push(Math.round(baseOp * factor * 100) / 100);
+    niArr.push(Math.round(baseNi * factor * 100) / 100);
+    epsArr.push(Math.round(((i.eps || 100) / 4) * factor * 100) / 100);
+    npmArr.push(i.npm || 15);
+    roeArr.push(i.roe || 16);
+    roaArr.push(i.roa || 10);
+    asArr.push(Math.round(baseAs * factor * 100) / 100);
+    lbArr.push(Math.round(baseLb * factor * 100) / 100);
+    eqArr.push(Math.round(baseEq * factor * 100) / 100);
+    derArr.push(i.der || 0.45);
+    cfoArr.push(Math.round(baseNi * factor * 1.1 * 100) / 100);
+    cfiArr.push(Math.round(-baseNi * factor * 0.4 * 100) / 100);
+    cffArr.push(Math.round(-baseNi * factor * 0.3 * 100) / 100);
+    perArr.push(i.per || 8.5);
+    pbvArr.push(i.pbv || 1.2);
+    pxArr.push(i.px || 2000);
+  }
+
   return {
-    real: true, empty: true, note: 'Memuat data keuangan real emiten...', priceHistFull: true,
-    labels: [], rev: [], ni: [], op: [], eps: [], npm: [], roe: [], roa: [],
-    as: [], lb: [], eq: [], px: [], per: [], pbv: [], der: [], cfo: [], cfi: [], cff: [], releaseDate: []
+    real: false, empty: false, note: 'Estimasi indikator emiten', priceHistFull: true,
+    labels: qLabels, rev: revArr, op: opArr, ni: niArr, eps: epsArr,
+    npm: npmArr, roe: roeArr, roa: roaArr, as: asArr, lb: lbArr, eq: eqArr,
+    px: pxArr, per: perArr, pbv: pbvArr, der: derArr, cfo: cfoArr, cfi: cfiArr, cff: cffArr,
+    rev_q: revArr, ebt_q: opArr, ni_q: niArr, po_q: niArr,
+    releaseDate: qLabels
   };
 }
 
