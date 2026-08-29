@@ -2,7 +2,7 @@
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { Head, useForm, router } from '@inertiajs/vue3';
 import { Bell, Plus, Send, Trash2, Link as LinkIcon, Edit, Mail } from 'lucide-vue-next';
-import { ref, computed } from 'vue';
+import { ref, computed, watchEffect } from 'vue';
 import Swal from 'sweetalert2';
 
 const props = defineProps({
@@ -29,6 +29,24 @@ const props = defineProps({
   }
 });
 
+function getTodayString() {
+  const d = new Date();
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function getCurrentTimeString() {
+  const d = new Date();
+  const hours = String(d.getHours()).padStart(2, '0');
+  const minutes = String(d.getMinutes()).padStart(2, '0');
+  return `${hours}:${minutes}`;
+}
+
+const broadcastDate = ref(getTodayString());
+const broadcastTime = ref(getCurrentTimeString());
+
 const form = useForm({
   category: 'ARTIKEL',
   title: '',
@@ -37,6 +55,31 @@ const form = useForm({
   target_emails: [],
   published_at: '',
 });
+
+watchEffect(() => {
+  if (broadcastDate.value && broadcastTime.value) {
+    form.published_at = `${broadcastDate.value} ${broadcastTime.value}:00`;
+  } else if (broadcastDate.value) {
+    form.published_at = `${broadcastDate.value} 09:00:00`;
+  } else {
+    form.published_at = '';
+  }
+});
+
+function setPresetNow() {
+  broadcastDate.value = getTodayString();
+  broadcastTime.value = getCurrentTimeString();
+}
+
+function setPresetTomorrowMorning() {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  broadcastDate.value = `${year}-${month}-${day}`;
+  broadcastTime.value = '09:00';
+}
 
 const isEditing = ref(false);
 const editId = ref(null);
@@ -409,10 +452,37 @@ function formatDate(dateString) {
               </div>
             </div>
 
-            <!-- Tanggal Broadcast -->
-            <div>
-              <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Tanggal Broadcast</label>
-              <input type="datetime-local" v-model="form.published_at" class="w-full bg-[#090b0a] border border-emerald-950/50 text-white rounded-lg px-3 py-2 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all" />
+            <!-- Tanggal & Waktu Broadcast -->
+            <div class="md:col-span-2 space-y-2">
+              <div class="flex items-center justify-between">
+                <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest">Jadwal Tanggal & Waktu Broadcast</label>
+                <div class="flex items-center gap-2 text-xs">
+                  <button type="button" @click="setPresetNow" class="text-emerald-400 hover:underline font-medium">⚡ Sekarang (Realtime)</button>
+                  <span class="text-slate-600">|</span>
+                  <button type="button" @click="setPresetTomorrowMorning" class="text-emerald-400 hover:underline font-medium">🌅 Besok Pagi 09:00</button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[9px] font-bold text-slate-400 uppercase mb-1">📅 Tanggal (Bulan/Hari/Tahun)</label>
+                  <input
+                    type="date"
+                    v-model="broadcastDate"
+                    class="w-full bg-[#090b0a] border border-emerald-950/50 text-white rounded-lg px-3 py-2 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all"
+                    required
+                  />
+                </div>
+                <div>
+                  <label class="block text-[9px] font-bold text-slate-400 uppercase mb-1">⏰ Waktu / Jam (Format 24 Jam)</label>
+                  <input
+                    type="time"
+                    v-model="broadcastTime"
+                    class="w-full bg-[#090b0a] border border-emerald-950/50 text-white rounded-lg px-3 py-2 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all"
+                    required
+                  />
+                </div>
+              </div>
             </div>
           </div>
 
