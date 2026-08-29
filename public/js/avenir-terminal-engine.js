@@ -87,12 +87,12 @@ const $ = id => {
 };
 const $$ = s => (typeof document !== 'undefined' ? [...document.querySelectorAll(s)] : []);
 const fmt=(v,d=2)=> v==null||!isFinite(v)?'-':Number(v).toLocaleString('id-ID',{minimumFractionDigits:0,maximumFractionDigits:d});
-/* Format market cap (input: rupiah penuh) -> ringkas T/M IDR */
 function fmtMc(v){ if(v==null||!isFinite(v))return '-'; const a=Math.abs(v);
-  if(a>=1e12) return (v/1e12).toLocaleString('id-ID',{maximumFractionDigits:1})+' T';
-  if(a>=1e9)  return (v/1e9 ).toLocaleString('id-ID',{maximumFractionDigits:1})+' M';
-  if(a>=1e6)  return (v/1e6 ).toLocaleString('id-ID',{maximumFractionDigits:1})+' jt';
-  return v.toLocaleString('id-ID'); }
+  if(a>=1e12) return (v/1e12).toFixed(2) + 'T';
+  if(a>=1e9)  return (v/1e9 ).toFixed(2) + 'B';
+  if(a>=1e6)  return (v/1e6 ).toFixed(2) + 'M';
+  if(a>=1e3)  return (v/1e3 ).toFixed(1) + 'K';
+  return v.toLocaleString('en-US'); }
 const med=a=>{const v=a.filter(x=>x!=null&&isFinite(x)).sort((x,y)=>x-y);return v.length?(v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2):null;};
 const avgf=a=>{const v=a.filter(x=>x!=null&&isFinite(x));return v.length?v.reduce((x,y)=>x+y,0)/v.length:null;};
 
@@ -3195,11 +3195,16 @@ function wireRngChip(kunci, tk, sesudah) {
 }
 
 const FLB = {
-  B: v => v == null ? '—' : (Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + ' T'
-    : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2) + ' M'
-    : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + ' jt'
-    : Math.round(v).toLocaleString('id-ID')),
-  n: (v, d = 0) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d }),
+  B: v => {
+    if (v == null || !isFinite(v)) return '—';
+    const a = Math.abs(v);
+    if (a >= 1e12) return (v / 1e12).toFixed(2) + 'T';
+    if (a >= 1e9)  return (v / 1e9).toFixed(2) + 'B';
+    if (a >= 1e6)  return (v / 1e6).toFixed(2) + 'M';
+    if (a >= 1e3)  return (v / 1e3).toFixed(1) + 'K';
+    return Math.round(v).toLocaleString('en-US');
+  },
+  n: (v, d = 0) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }),
   col: (reg, c) => {
     const r = (reg && reg[c]) ? reg[c] : ((typeof BROKER_REG !== 'undefined' && BROKER_REG[c]) ? BROKER_REG[c] : null);
     if (!r) return '#7a808c';
@@ -3440,7 +3445,7 @@ function drawSMI(code) {
     D = Object.assign({}, D, { d: cut, n: _k + 1, to: _sel, basis: Math.round(med * 100) / 100 });
   }
   const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
-  const B = v => v == null ? '—' : (Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + ' T' : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2) + ' M' : (v / 1e6).toFixed(0) + ' jt');
+  const B = v => v == null ? '—' : (Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + 'T' : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : Math.abs(v) >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : Math.round(v).toLocaleString('en-US'));
   const d = D.d, last = d[d.length - 1];
   const base = d.length >= 6 ? d[d.length - 6].smi : d[0].smi;
   const d5 = last.smi - base;
@@ -3665,7 +3670,7 @@ function drawFlow(tk) {
   const noLeg = { legend: { display: false } };
   _flClear();
 
-  const B = v => v == null ? '—' : (Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + ' T' : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2) + ' M' : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + ' jt' : Math.round(v).toLocaleString('id-ID'));
+  const B = v => v == null ? '—' : (Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + 'T' : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : Math.abs(v) >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : Math.round(v).toLocaleString('en-US'));
   const nf = (v, d = 0) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
   const reg = D.registry || (typeof BROKER_REG !== 'undefined' ? BROKER_REG : {});
   const originOf = c => { const r = reg[c] || (typeof BROKER_REG !== 'undefined' ? BROKER_REG[c] : null); if (!r) return 'unknown'; return (r.origin || 'unknown').toLowerCase(); };
@@ -4480,9 +4485,10 @@ function drawAdvancedFlow(D, rows, agg, C, grid, noLeg, push, ctx) {
   const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const has = (typeof Chart !== 'undefined');
   const reg = D.registry || {};
-  const B = v => v == null ? '—' : (Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + ' T'
-    : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2) + ' M'
-      : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + ' jt' : Math.round(v).toLocaleString('id-ID'));
+  const B = v => v == null ? '—' : (Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + 'T'
+    : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2) + 'B'
+      : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + 'M'
+        : Math.abs(v) >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : Math.round(v).toLocaleString('en-US'));
   const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID',
     { minimumFractionDigits: d, maximumFractionDigits: d });
   const originOf = c => {
@@ -6936,7 +6942,7 @@ function indCompute(ind, D){
     case 'ad': { const o2=[0];
       for(let i=1;i<c.length;i++){ const H=h[i],L=l[i]; const mfm=(H!==L)?((c[i]-L)-(H-c[i]))/(H-L):0;
         o2.push(o2[i-1]+mfm*(v[i]||0)); }
-      return {lines:[{data:o2.map(x=>x/1e6),color:ind.color}], fmt:x=>x.toFixed(0)+' jt'}; }
+      return {lines:[{data:o2.map(x=>x/1e6),color:ind.color}], fmt:x=>x.toFixed(0)+' M'}; }
 
     case 'fpe':  return {lines:[{data:fundRatio(D.dates,'pe'),color:ind.color}], fmt:x=>x.toFixed(1)+'×'};
     case 'fpbv': return {lines:[{data:fundRatio(D.dates,'pb'),color:ind.color}], fmt:x=>x.toFixed(2)+'×'};
@@ -6954,7 +6960,7 @@ function indCompute(ind, D){
       const m={}; if(F) F.daily.forEach(d=>{ let n=0; d.brokers.forEach(b=>n+=b.bval-b.sval); m[d.date]=n; });
       return {bars:{data:D.dates.map(d=>m[d]!=null?m[d]/1e9:null)}, fmt:x=>x.toFixed(0)+'M', zero:true}; }
 
-    case 'vol':  return {bars:{data:v, byDir:true}, fmt:v=>v>=1e9?(v/1e9).toFixed(1)+'B':v>=1e6?(v/1e6).toFixed(1)+'jt':Math.round(v)};
+    case 'vol':  return {bars:{data:v, byDir:true}, fmt:v=>v>=1e12?(v/1e12).toFixed(1)+'T':v>=1e9?(v/1e9).toFixed(1)+'B':v>=1e6?(v/1e6).toFixed(1)+'M':Math.round(v)};
     case 'rsi':  return {lines:[{data:TA.rsi(c,P.n),color:ind.color}], range:[0,100], levels:[30,70]};
     case 'macd': {
       const m=TA.macd(c,P.f,P.s,P.g);
@@ -6971,7 +6977,7 @@ function indCompute(ind, D){
     case 'obv': {
       const o=[0];
       for(let i=1;i<c.length;i++){const vv=v[i]||0; o.push(o[i-1]+(c[i]>c[i-1]?vv:c[i]<c[i-1]?-vv:0));}
-      return {lines:[{data:o.map(x=>x/1e6),color:ind.color}], fmt:v=>v.toFixed(0)+' jt'};
+      return {lines:[{data:o.map(x=>x/1e6),color:ind.color}], fmt:v=>v.toFixed(0)+' M'};
     }
   }
   return {};
