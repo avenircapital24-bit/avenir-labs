@@ -15,8 +15,29 @@ class NotificationController extends Controller
             ->orderBy('created_at', 'desc')
             ->get();
 
+        $users = collect([]);
+        try {
+            $users = DB::table('users')
+                ->select('id', 'name', 'email')
+                ->whereNotNull('email')
+                ->orderBy('name', 'asc')
+                ->get();
+        } catch (\Exception $e) {}
+
+        $subscribers = collect([]);
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('subscribers')) {
+                $subscribers = DB::table('subscribers')
+                    ->select('id', 'email')
+                    ->whereNotNull('email')
+                    ->get();
+            }
+        } catch (\Exception $e) {}
+
         return Inertia::render('Admin/Notifications/Index', [
-            'notifications' => $notifications
+            'notifications' => $notifications,
+            'userList' => $users,
+            'subscriberList' => $subscribers
         ]);
     }
 
@@ -27,18 +48,12 @@ class NotificationController extends Controller
             'category' => 'required|string|max:255',
             'url' => 'nullable|string',
             'target_audience' => 'nullable|string',
+            'target_emails' => 'nullable|array',
             'published_at' => 'nullable|date',
             'broadcast_email' => 'boolean',
             'broadcast_telegram' => 'boolean',
         ]);
 
-        // Generate simple snowflake-like or auto-incrementing ID since schema uses bigInteger
-        // For simplicity we will just let the DB handle it if it is auto_increment, but schema says:
-        // $table->bigInteger('id')->primary();
-        // Wait, if it doesn't auto-increment, we need an ID. Let's use timestamp-based ID or just use DB::table insertGetId if auto_increment is true.
-        // Actually Laravel bigInteger does not auto increment by default unless bigIncrements.
-        // Let's use a generated ID (timestamp in ms).
-        
         $id = (int) (microtime(true) * 1000);
 
         DB::table('notifications')->insert([
@@ -53,7 +68,7 @@ class NotificationController extends Controller
         ]);
 
         if ($request->broadcast_email) {
-            $this->sendEmailBlast($request->title, $request->category, $request->url);
+            $this->sendEmailBlast($request->title, $request->category, $request->url, $request->target_audience, $request->target_emails ?: []);
         }
 
         return redirect()->back()->with('success', 'Notifikasi berhasil ditambahkan' . ($request->broadcast_email ? ' dan email blast berhasil dikirim!' : '.'));
@@ -65,6 +80,7 @@ class NotificationController extends Controller
             'title' => 'required|string|max:255',
             'category' => 'required|string|max:255',
             'url' => 'nullable|string',
+            'target_emails' => 'nullable|array',
         ]);
 
         DB::table('notifications')->where('id', $id)->update([
@@ -75,7 +91,7 @@ class NotificationController extends Controller
         ]);
 
         if ($request->broadcast_email) {
-            $this->sendEmailBlast($request->title, $request->category, $request->url);
+            $this->sendEmailBlast($request->title, $request->category, $request->url, $request->target_audience, $request->target_emails ?: []);
         }
 
         return redirect()->back()->with('success', 'Notifikasi berhasil diperbarui' . ($request->broadcast_email ? ' dan email blast berhasil dikirim!' : '.'));
@@ -88,7 +104,10 @@ class NotificationController extends Controller
             return redirect()->back()->with('error', 'Notifikasi tidak ditemukan.');
         }
 
-        $sentCount = $this->sendEmailBlast($notif->title, $notif->category, $notif->url);
+        $customEmails = $request->input('target_emails', []);
+        $targetAudience = $request->input('target_audience', 'Semua User');
+
+        $sentCount = $this->sendEmailBlast($notif->title, $notif->category, $notif->url, $targetAudience, $customEmails);
 
         return redirect()->back()->with('success', "Email blast berhasil dikirim ke {$sentCount} penerima!");
     }
@@ -99,27 +118,32 @@ class NotificationController extends Controller
         return redirect()->back()->with('success', 'Notifikasi berhasil dihapus.');
     }
 
-    private function sendEmailBlast($title, $category, $url)
+    private function sendEmailBlast($title, $category, $url, $targetAudience = 'Semua User', $customEmails = [])
     {
         $targetUrl = $url ?: config('app.url', 'https://researchavenir.com');
         if (!preg_match('/^https?:\/\//i', $targetUrl)) {
             $targetUrl = rtrim(config('app.url', 'https://researchavenir.com'), '/') . '/' . ltrim($targetUrl, '/');
         }
 
-        // Get recipients: users and newsletter subscribers
         $emails = collect([]);
 
-        try {
-            $userEmails = DB::table('users')->whereNotNull('email')->pluck('email');
-            $emails = $emails->merge($userEmails);
-        } catch (\Exception $e) {}
+        // If specific custom emails provided (multi-select picker), send to them
+        if (is_array($customEmails) && count($customEmails) > 0) {
+            $emails = $emails->merge($customEmails);
+        } else {
+            // Otherwise use target audience grouping
+            try {
+                $userEmails = DB::table('users')->whereNotNull('email')->pluck('email');
+                $emails = $emails->merge($userEmails);
+            } catch (\Exception $e) {}
 
-        try {
-            if (\Illuminate\Support\Facades\Schema::hasTable('subscribers')) {
-                $subEmails = DB::table('subscribers')->whereNotNull('email')->pluck('email');
-                $emails = $emails->merge($subEmails);
-            }
-        } catch (\Exception $e) {}
+            try {
+                if (\Illuminate\Support\Facades\Schema::hasTable('subscribers')) {
+                    $subEmails = DB::table('subscribers')->whereNotNull('email')->pluck('email');
+                    $emails = $emails->merge($subEmails);
+                }
+            } catch (\Exception $e) {}
+        }
 
         // Add admin fallback emails
         $emails->push(env('ADMIN_NOTIFICATION_EMAIL', 'admin@avenirfortuna.com'));

@@ -6,7 +6,15 @@ import { ref } from 'vue';
 import Swal from 'sweetalert2';
 
 const props = defineProps({
-  notifications: Array
+  notifications: Array,
+  userList: {
+    type: Array,
+    default: () => []
+  },
+  subscriberList: {
+    type: Array,
+    default: () => []
+  }
 });
 
 const form = useForm({
@@ -14,6 +22,7 @@ const form = useForm({
   title: '',
   url: '',
   target_audience: 'Semua User',
+  target_emails: [],
   published_at: '',
   broadcast_email: false,
   broadcast_telegram: false,
@@ -21,6 +30,62 @@ const form = useForm({
 
 const isEditing = ref(false);
 const editId = ref(null);
+const emailSearch = ref('');
+const showEmailDropdown = ref(false);
+const customEmailInput = ref('');
+
+const allAvailableEmails = computed(() => {
+  const map = new Map();
+  (props.userList || []).forEach(u => {
+    if (u.email) map.set(u.email.toLowerCase(), { email: u.email, name: u.name || u.email, type: 'User' });
+  });
+  (props.subscriberList || []).forEach(s => {
+    if (s.email && !map.has(s.email.toLowerCase())) {
+      map.set(s.email.toLowerCase(), { email: s.email, name: 'Subscriber', type: 'Subscriber' });
+    }
+  });
+  return Array.from(map.values());
+});
+
+const filteredEmails = computed(() => {
+  const q = emailSearch.value.toLowerCase().trim();
+  const selected = new Set(form.target_emails.map(e => e.toLowerCase()));
+  return allAvailableEmails.value.filter(item => {
+    if (selected.has(item.email.toLowerCase())) return false;
+    if (!q) return true;
+    return item.email.toLowerCase().includes(q) || item.name.toLowerCase().includes(q);
+  });
+});
+
+function toggleEmailSelect(email) {
+  const idx = form.target_emails.indexOf(email);
+  if (idx > -1) {
+    form.target_emails.splice(idx, 1);
+  } else {
+    form.target_emails.push(email);
+  }
+}
+
+function addCustomEmail() {
+  const e = customEmailInput.value.trim();
+  if (e && e.includes('@') && !form.target_emails.includes(e)) {
+    form.target_emails.push(e);
+    customEmailInput.value = '';
+  }
+}
+
+function removeEmail(email) {
+  const idx = form.target_emails.indexOf(email);
+  if (idx > -1) form.target_emails.splice(idx, 1);
+}
+
+function selectAllUsers() {
+  form.target_emails = allAvailableEmails.value.map(i => i.email);
+}
+
+function clearAllTargetEmails() {
+  form.target_emails = [];
+}
 
 function submitForm() {
   if (isEditing.value) {
@@ -149,14 +214,90 @@ function formatDate(dateString) {
               <input type="text" v-model="form.url" placeholder="https://researchavenir.com/..." class="w-full bg-[#090b0a] border border-emerald-950/50 text-white rounded-lg px-3 py-2 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all" />
             </div>
 
-            <!-- Target Audience -->
-            <div>
-              <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Target Audience</label>
-              <select v-model="form.target_audience" class="w-full bg-[#090b0a] border border-emerald-950/50 text-white rounded-lg px-3 py-2 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all">
-                <option>Semua User</option>
-                <option>Mitra & Subscriber Aktif</option>
-                <option>User Trial</option>
-              </select>
+            <!-- Target Audience & Email Select2 Multi-Select -->
+            <div class="md:col-span-2 space-y-2">
+              <div class="flex items-center justify-between">
+                <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest">Target Audience & Email Penerima</label>
+                <div class="flex items-center gap-2 text-xs">
+                  <button type="button" @click="selectAllUsers" class="text-emerald-400 hover:underline">Pilih Semua User ({{ allAvailableEmails.length }})</button>
+                  <span class="text-slate-600">|</span>
+                  <button type="button" @click="clearAllTargetEmails" class="text-rose-400 hover:underline">Reset Pilihan</button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <select v-model="form.target_audience" class="w-full bg-[#090b0a] border border-emerald-950/50 text-white rounded-lg px-3 py-2 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all">
+                  <option>Semua User</option>
+                  <option>Mitra & Subscriber Aktif</option>
+                  <option>User Trial</option>
+                  <option>Pilih Email Spesifik (Multi-Select)</option>
+                </select>
+
+                <!-- Search & Add Custom Email -->
+                <div class="relative">
+                  <input
+                    type="text"
+                    v-model="emailSearch"
+                    @focus="showEmailDropdown = true"
+                    placeholder="Ketik cari nama / email..."
+                    class="w-full bg-[#090b0a] border border-emerald-950/50 text-white rounded-lg px-3 py-2 text-sm focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all"
+                  />
+                  <!-- Dropdown Search Results -->
+                  <div
+                    v-if="showEmailDropdown && filteredEmails.length > 0"
+                    class="absolute left-0 right-0 top-full mt-1 max-h-48 overflow-y-auto bg-[#121614] border border-emerald-950/80 rounded-lg shadow-2xl z-50 divide-y divide-white/5 custom-scrollbar"
+                  >
+                    <div
+                      v-for="item in filteredEmails"
+                      :key="item.email"
+                      @click="toggleEmailSelect(item.email); showEmailDropdown = false;"
+                      class="px-3 py-2 hover:bg-emerald-950/30 cursor-pointer flex items-center justify-between transition-colors"
+                    >
+                      <div>
+                        <div class="text-xs font-bold text-slate-200">{{ item.name }}</div>
+                        <div class="text-[10px] text-slate-400 font-mono">{{ item.email }}</div>
+                      </div>
+                      <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">{{ item.type }}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Selected Email Chips / Tags -->
+              <div v-if="form.target_emails.length > 0" class="p-3 bg-[#090b0a] border border-emerald-950/40 rounded-xl space-y-2">
+                <div class="flex items-center justify-between text-[11px] font-bold text-slate-400">
+                  <span>Penerima Spesifik Terpilih ({{ form.target_emails.length }} email):</span>
+                  <button type="button" @click="clearAllTargetEmails" class="text-rose-400 hover:underline">Hapus Semua</button>
+                </div>
+                <div class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto custom-scrollbar pt-1">
+                  <span
+                    v-for="email in form.target_emails"
+                    :key="email"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-950/50 text-emerald-300 border border-emerald-500/30 text-xs font-medium"
+                  >
+                    {{ email }}
+                    <button type="button" @click="removeEmail(email)" class="hover:text-rose-400 text-slate-400 font-bold">&times;</button>
+                  </span>
+                </div>
+              </div>
+
+              <!-- Manual Add Email Input -->
+              <div class="flex items-center gap-2">
+                <input
+                  type="email"
+                  v-model="customEmailInput"
+                  @keyup.enter.prevent="addCustomEmail"
+                  placeholder="Atau ketik email manual (misal: user@gmail.com) lalu tekan Enter..."
+                  class="flex-1 bg-[#090b0a] border border-emerald-950/50 text-white rounded-lg px-3 py-1.5 text-xs focus:ring-1 focus:ring-emerald-500 outline-none"
+                />
+                <button
+                  type="button"
+                  @click="addCustomEmail"
+                  class="px-3 py-1.5 bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-800/40 text-emerald-400 text-xs font-bold rounded-lg transition-colors"
+                >
+                  + Tambah Email
+                </button>
+              </div>
             </div>
 
             <!-- Tanggal Broadcast -->
