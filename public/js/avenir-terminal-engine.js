@@ -2312,7 +2312,7 @@ function loadChart(sym){
   if(!AVC){
     AVC=AvChart(cv,{ onInfo:chRenderLegend, onInds:()=>chRenderLegend(null) });
     AVC.onManage(openIndMgr);
-    chWireTools(); wireIndMgr(); wireGrp(); chWireDraw();
+    chWireTools(); wireIndMgr(); wireGrp(); chWireDraw(); wireTradingViewModalEvents();
     ['ma','ma','vol'].forEach((t,k)=>AVC.addInd(t, t==='ma'?{n:k?50:20}:{}));   // bawaan
   }
   CH.sym=sym; CH.agg={};
@@ -2363,7 +2363,104 @@ function loadChart(sym){
   }
   CH.tf=(CH_RANGE[CH.range]||CH_RANGE['1T']).tf;
   chApply();
+  wireTradingViewModalEvents();
+  const tvModal = document.getElementById('tvModalOverlay');
+  if (tvModal && tvModal.classList.contains('is-active')) {
+    initTradingViewWidget(sym);
+  }
 }
+
+/* ---------- TRADINGVIEW FULLSCREEN WIDGET INTEGRATION ---------- */
+let tvWidgetInstance = null;
+
+function initTradingViewWidget(symbol) {
+  const sym = symbol || (typeof active !== 'undefined' ? active : 'AALI');
+  const modalSymbolEl = document.getElementById('tvModalSymbol');
+  if (modalSymbolEl) modalSymbolEl.textContent = sym;
+
+  const container = document.getElementById('tv_chart_container');
+  if (!container) return;
+
+  container.innerHTML = '';
+
+  const renderWidget = () => {
+    if (typeof TradingView !== 'undefined' && TradingView.widget) {
+      try {
+        tvWidgetInstance = new TradingView.widget({
+          autosize: true,
+          symbol: "IDX:" + sym,
+          interval: "D",
+          timezone: "Asia/Jakarta",
+          theme: "dark",
+          style: "1",
+          locale: "id",
+          toolbar_bg: "#0a0b0d",
+          enable_publishing: false,
+          allow_symbol_change: true,
+          container_id: "tv_chart_container"
+        });
+      } catch (e) {
+        console.error("TradingView widget error:", e);
+      }
+    }
+  };
+
+  if (typeof TradingView !== 'undefined' && TradingView.widget) {
+    renderWidget();
+  } else {
+    const s = document.createElement('script');
+    s.src = 'https://s3.tradingview.com/tv.js';
+    s.onload = renderWidget;
+    document.head.appendChild(s);
+  }
+}
+
+function openTradingViewModal(symbol) {
+  const modal = document.getElementById('tvModalOverlay');
+  if (!modal) return;
+  modal.classList.add('is-active');
+  document.body.style.overflow = 'hidden';
+  initTradingViewWidget(symbol || (typeof active !== 'undefined' ? active : 'AALI'));
+}
+
+function closeTradingViewModal() {
+  const modal = document.getElementById('tvModalOverlay');
+  if (!modal) return;
+  modal.classList.remove('is-active');
+  document.body.style.overflow = '';
+}
+
+function wireTradingViewModalEvents() {
+  const btnOpen = document.getElementById('btnFullTv');
+  if (btnOpen && !btnOpen.dataset.wired) {
+    btnOpen.dataset.wired = '1';
+    btnOpen.addEventListener('click', () => {
+      openTradingViewModal(typeof active !== 'undefined' ? active : 'AALI');
+    });
+  }
+
+  const btnClose = document.getElementById('btnTvClose');
+  if (btnClose && !btnClose.dataset.wired) {
+    btnClose.dataset.wired = '1';
+    btnClose.addEventListener('click', closeTradingViewModal);
+  }
+
+  const overlay = document.getElementById('tvModalOverlay');
+  if (overlay && !overlay.dataset.wired) {
+    overlay.dataset.wired = '1';
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) closeTradingViewModal();
+    });
+  }
+
+  if (!window._tvEscKeyWired) {
+    window._tvEscKeyWired = true;
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeTradingViewModal();
+    });
+  }
+}
+
 
 /* legend: hanya baris OHLC. Baris indikator digambar di dalam kanvas
    supaya penambahan indikator tidak mendorong chart ke bawah. */

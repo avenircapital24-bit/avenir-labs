@@ -40,29 +40,67 @@ function scrollTabNav(direction) {
 
   <!-- Interactive Stock Price Chart Card (ABOVE TABS) -->
   <div class="card tvcard" style="margin-bottom:16px">
-    <div class="ch-bar">
-      <span class="ch-sym" id="chSym">—</span>
-      <select class="ch-idxsel" id="chIdxSel" title="Tampilkan indeks"></select>
-      <span class="ch-sep"></span>
-      <span class="ch-grp" id="chInterval"><button data-tf="D" class="on">D</button><button data-tf="W">W</button><button data-tf="M">M</button></span>
-      <span class="ch-sep"></span>
-      <button class="ch-plain ch-typebtn" id="chTypeBtn" title="Jenis chart"><span id="chTypeIco">▮</span> <span class="ch-cara">▾</span></button>
-      <div class="ch-menu" id="chTypeMenu"></div>
-      <span class="ch-sep"></span>
-      <button class="ch-fx" id="chFx" title="Indikator"><i>ƒ</i><sub>x</sub><span class="ch-fxlbl">Indikator</span></button>
-      <span class="ch-sep"></span>
-      <span class="ch-grp" id="chRange"><button data-r="3B">3B</button><button data-r="6B">6B</button><button data-r="1T" class="on">1T</button><button data-r="3T">3T</button><button data-r="5T">5T</button><button data-r="ALL">ALL</button></span>
-      <button class="ch-plain" id="chLog" title="Skala logaritmik">Log</button>
-      <button class="ch-plain" id="chDrawBtn" title="Alat gambar">🖌</button>
-      <button class="ch-plain" id="chGrpBtn" title="Grup saham">Grup</button>
-      <button class="ch-plain" id="chIndBtn" title="Kelola indikator">☰</button>
-      <button class="ch-plain" id="chReset" title="Setel ulang">⟲</button>
+    <div class="ch-bar flex items-center justify-between gap-2 flex-wrap">
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <span class="ch-sym" id="chSym">—</span>
+        <span class="ch-sep"></span>
+        <span class="ch-grp" id="chRange"><button data-r="3B">3B</button><button data-r="6B">6B</button><button data-r="1T" class="on">1T</button><button data-r="3T">3T</button><button data-r="5T">5T</button><button data-r="ALL">ALL</button></span>
+        <span class="ch-sep"></span>
+        <span class="ch-grp" id="chInterval"><button data-tf="D" class="on">D</button><button data-tf="W">W</button><button data-tf="M">M</button></span>
+      </div>
+
+      <div class="flex items-center gap-2 ml-auto flex-wrap">
+        <select class="ch-idxsel hidden sm:inline-block" id="chIdxSel" title="Tampilkan indeks"></select>
+        <button class="ch-plain ch-typebtn" id="chTypeBtn" title="Jenis chart"><span id="chTypeIco">▮</span> <span class="ch-cara">▾</span></button>
+        <div class="ch-menu" id="chTypeMenu"></div>
+        <button class="ch-fx" id="chFx" title="Indikator"><i>ƒ</i><sub>x</sub><span class="ch-fxlbl">Indikator</span></button>
+        <button class="ch-plain" id="chLog" title="Skala logaritmik">Log</button>
+        <button class="ch-plain" id="chReset" title="Setel ulang">⟲</button>
+        <button class="ch-plain" id="chDrawBtn" style="display:none" title="Alat gambar">🖌</button>
+        <button class="ch-plain" id="chGrpBtn" style="display:none" title="Grup saham">Grup</button>
+        <button class="ch-plain" id="chIndBtn" style="display:none" title="Kelola indikator">☰</button>
+
+        <!-- Stockbit-Style TradingView Fullscreen Action Button -->
+        <button type="button" id="btnFullTv" class="tv-fullscreen-btn flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 rounded-lg text-xs font-bold transition-all cursor-pointer shadow-sm">
+          <svg class="w-4 h-4 text-emerald-400" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M4 4h6v2H6v4H4V4zm16 0h-6v2h4v4h2V4zM4 20h6v-2H6v-4H4v6zm16 0h-6v-2h4v-4h2v6z"/>
+          </svg>
+          <span class="font-mono tracking-wide">TradingView</span>
+          <span class="px-1 py-0.5 text-[9px] bg-emerald-500/30 text-emerald-200 rounded font-semibold">FULL</span>
+        </button>
+      </div>
+
       <div class="ch-fxpanel" id="chFxPanel"></div>
       <div class="ch-fxpanel ind-mgr" id="chIndMgr"></div>
       <div class="ch-fxpanel grp-mgr" id="chGrpPanel"></div>
     </div>
     <div class="ch-legend"><div class="ch-row0" id="chLegend"></div></div>
     <div id="chWrap"><div class="ch-tools" id="chTools"></div><canvas id="avChart"></canvas></div>
+  </div>
+
+  <!-- Fullscreen TradingView Modal Container -->
+  <div id="tvModalOverlay" class="tv-modal-overlay">
+    <div class="tv-modal-content">
+      <div class="tv-modal-header">
+        <div class="tv-modal-title flex items-center gap-3">
+          <div class="flex items-center gap-2">
+            <span id="tvModalSymbol" class="font-mono text-lg font-extrabold text-emerald-400">AALI</span>
+            <span class="text-xs px-2 py-0.5 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded font-mono font-bold">IDX</span>
+          </div>
+          <span class="text-gray-400 text-xs sm:text-sm hidden sm:inline">• TradingView Interactive Chart</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <button id="btnTvClose" class="tv-modal-close" title="Tutup Modal (ESC)">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="tv-modal-body">
+        <div id="tv_chart_container" class="w-full h-full"></div>
+      </div>
+    </div>
   </div>
 
   <!-- Sticky Subnav Bar with Navigation Arrows -->

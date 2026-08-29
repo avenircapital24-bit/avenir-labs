@@ -151,11 +151,12 @@ onMounted(() => {
         document.head.appendChild(s);
     });
 
-    // Load jQuery first, then load Select2 + Chart.js concurrently in parallel, then data.js and engine.js sequentially
+    // Load jQuery first, then load Select2 + Chart.js + TradingView tv.js concurrently in parallel, then data.js and engine.js sequentially
     loadScript('https://code.jquery.com/jquery-3.7.1.min.js', 'jquery-script')
         .then(() => Promise.all([
             loadScript('https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js', 'select2-js'),
-            loadScript('https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js', 'chartjs-script')
+            loadScript('https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js', 'chartjs-script'),
+            loadScript('https://s3.tradingview.com/tv.js', 'tradingview-tv-js').catch(() => {})
         ]))
         .then(() => {
             initTerminalApp(loadScript);
