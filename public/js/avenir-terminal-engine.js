@@ -2581,7 +2581,7 @@ function fetchAndApplyRealtime(sym) {
 let tvWidgetInstance = null;
 
 function initTradingViewWidget(symbol) {
-  const sym = symbol || (typeof active !== 'undefined' ? active : 'AALI');
+  const sym = symbol || (typeof active !== 'undefined' ? active : 'ADRO');
   const modalSymbolEl = document.getElementById('tvModalSymbol');
   if (modalSymbolEl) modalSymbolEl.textContent = sym;
 
@@ -2627,7 +2627,7 @@ function openTradingViewModal(symbol) {
   if (!modal) return;
   modal.classList.add('is-active');
   document.body.style.overflow = 'hidden';
-  initTradingViewWidget(symbol || (typeof active !== 'undefined' ? active : 'AALI'));
+  initTradingViewWidget(symbol || (typeof active !== 'undefined' ? active : 'ADRO'));
 }
 
 function closeTradingViewModal() {
@@ -2642,7 +2642,7 @@ function wireTradingViewModalEvents() {
   if (btnOpen && !btnOpen.dataset.wired) {
     btnOpen.dataset.wired = '1';
     btnOpen.addEventListener('click', () => {
-      openTradingViewModal(typeof active !== 'undefined' ? active : 'AALI');
+      openTradingViewModal(typeof active !== 'undefined' ? active : 'ADRO');
     });
   }
 
@@ -2828,6 +2828,7 @@ function heroFor(code){
   const nf=(v,d=0)=>v==null||!isFinite(v)?'—':Number(v).toLocaleString('id-ID',{minimumFractionDigits:d,maximumFractionDigits:d});
   const $$$=id=>document.getElementById(id);
   if($$$('tlTicker')) $$$('tlTicker').textContent=code;
+  if($$$('tvModalSymbol')) $$$('tvModalSymbol').textContent=code;
   const dm=$$$('tlDemo');
   if(dm){
     dm.innerHTML = '';
@@ -9105,7 +9106,7 @@ function getSubIndCode(secName, subIndName) {
 }
 
 function getOrBuildFinData(code) {
-  if (!code) code = typeof active !== 'undefined' ? active : 'AALI';
+  if (!code) code = typeof active !== 'undefined' ? active : 'ADRO';
 
   // 1. Cek data QREAL resmi dari Database Backend (window.__TERMINAL_DB.QREAL / window.QREAL)
   const qRealObj = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.QREAL && window.__TERMINAL_DB.QREAL[code])

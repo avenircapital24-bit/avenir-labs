@@ -7,10 +7,11 @@ const mode = ref('currency'); // 'currency' | 'percent'
 const viewMode = ref('table'); // 'table' | 'chart'
 const loading = ref(false);
 const rawData = ref(null);
-const currentTicker = ref('AALI');
+const currentTicker = ref('ADRO');
 
 // Chart instance reference
 let chartInstance = null;
+
 
 // Collapsible section states
 const expandedSections = ref({
@@ -336,12 +337,12 @@ watch([subTab, periodType, viewMode], () => {
 onMounted(() => {
   // Global window handler for tab switching engine
   window.renderFs = function() {
-    const activeTk = document.getElementById('tlTicker')?.innerText || 'AALI';
+    const activeTk = document.getElementById('tlTicker')?.innerText || 'ADRO';
     loadFinancialData(activeTk);
   };
 
   // Initial load
-  const activeTk = document.getElementById('tlTicker')?.innerText || 'AALI';
+  const activeTk = document.getElementById('tlTicker')?.innerText || 'ADRO';
   loadFinancialData(activeTk);
 
   // Observer for ticker changes in header

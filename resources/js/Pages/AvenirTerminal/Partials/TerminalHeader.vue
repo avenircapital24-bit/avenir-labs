@@ -15,7 +15,7 @@ function scrollTabNav(direction) {
   <div class="topline" style="margin-bottom:12px">
     <span class="dot"></span> LIVE DATASET
     <span class="sp">·</span> DAILY OHLCV + FUNDAMENTAL KUARTALAN
-    <span class="sp">·</span> IDX: <span id="tlTicker">AALI</span> <span id="tlDemo"></span>
+    <span class="sp">·</span> IDX: <span id="tlTicker">ADRO</span> <span id="tlDemo"></span>
   </div>
 
   <header class="hero" style="margin-bottom:16px">
@@ -84,7 +84,7 @@ function scrollTabNav(direction) {
       <div class="tv-modal-header">
         <div class="tv-modal-title flex items-center gap-3">
           <div class="flex items-center gap-2">
-            <span id="tvModalSymbol" class="font-mono text-lg font-extrabold text-emerald-400">AALI</span>
+            <span id="tvModalSymbol" class="font-mono text-lg font-extrabold text-emerald-400">ADRO</span>
             <span class="text-xs px-2 py-0.5 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded font-mono font-bold">IDX</span>
           </div>
           <span class="text-gray-400 text-xs sm:text-sm hidden sm:inline">• TradingView Interactive Chart</span>
