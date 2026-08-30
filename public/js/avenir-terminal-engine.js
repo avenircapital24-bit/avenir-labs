@@ -762,8 +762,14 @@ function seedRand(str){let h=2166136261;for(let k=0;k<str.length;k++){h^=str.cha
    Jika emiten punya data kuartalan ASLI di QREAL (dari Sectors API), pakai itu. */
 function fetchRealFinancialsFor(code, callback) {
   if (!code) return;
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('emiten-financials-loading', { detail: { code } }));
+  }
   if (typeof window !== 'undefined' && window.QREAL && window.QREAL[code] && window.QREAL[code].labels && window.QREAL[code].labels.length > 0) {
     if (callback) callback(window.QREAL[code]);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('emiten-financials-loaded', { detail: { code } }));
+    }
     return;
   }
   fetch('/api/emiten/' + encodeURIComponent(code) + '/financials')
@@ -809,8 +815,16 @@ function fetchRealFinancialsFor(code, callback) {
         if (typeof renderFinancial === 'function') renderFinancial();
         if (callback) callback(realObj);
       }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('emiten-financials-loaded', { detail: { code } }));
+      }
     })
-    .catch(err => console.warn('Financials API fetch notice:', err));
+    .catch(err => {
+      console.warn('Financials API fetch notice:', err);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('emiten-financials-loaded', { detail: { code } }));
+      }
+    });
 }
 
 function buildQuarters(i, N){
@@ -2853,6 +2867,7 @@ function setEmiten(code){
   if(!EMLIST.some(e=>e.c===code)) return;
   active=code;
   if(typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('emiten-financials-loading', { detail: { code } }));
     window.dispatchEvent(new CustomEvent('terminal-tab-switching', { detail: { view: view } }));
   }
   const sel=document.getElementById('emSel'); 
@@ -2868,6 +2883,9 @@ function setEmiten(code){
   RSK.active=null; TRX.active=null;
   heroFor(code);
   loadChart(code);
+  if(typeof fetchRealFinancialsFor==='function') {
+    fetchRealFinancialsFor(code);
+  }
 
   setTimeout(() => {
     if(view==='financial')renderFinancial();

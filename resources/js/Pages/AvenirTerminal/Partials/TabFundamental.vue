@@ -8,6 +8,9 @@ let bootListener = null;
 let switchListener = null;
 let switchedListener = null;
 
+let finLoadingListener = null;
+let finLoadedListener = null;
+
 onMounted(() => {
   // Check if terminal data & engine are already loaded
   if (typeof window.bootTerminal === 'function' && window.__TERMINAL_BOOTED) {
@@ -18,32 +21,39 @@ onMounted(() => {
     setTimeout(() => { isTabLoading.value = false; }, 300);
   };
   switchListener = (e) => {
-    const view = e.detail?.view || '';
-    if (view === 'financial') {
-      isTabLoading.value = true;
-    }
+    isTabLoading.value = true;
   };
   switchedListener = (e) => {
     const view = e.detail?.view || '';
     if (!view || view === 'financial') {
-      setTimeout(() => { isTabLoading.value = false; }, 300);
+      setTimeout(() => { isTabLoading.value = false; }, 250);
     }
+  };
+  finLoadingListener = () => {
+    isTabLoading.value = true;
+  };
+  finLoadedListener = () => {
+    setTimeout(() => { isTabLoading.value = false; }, 250);
   };
 
   window.addEventListener('terminal-booted', bootListener);
   window.addEventListener('terminal-tab-switching', switchListener);
   window.addEventListener('terminal-tab-switched', switchedListener);
+  window.addEventListener('emiten-financials-loading', finLoadingListener);
+  window.addEventListener('emiten-financials-loaded', finLoadedListener);
 
   // Safety fallback timeout
   setTimeout(() => {
     isTabLoading.value = false;
-  }, 1200);
+  }, 1500);
 });
 
 onUnmounted(() => {
   if (bootListener) window.removeEventListener('terminal-booted', bootListener);
   if (switchListener) window.removeEventListener('terminal-tab-switching', switchListener);
   if (switchedListener) window.removeEventListener('terminal-tab-switched', switchedListener);
+  if (finLoadingListener) window.removeEventListener('emiten-financials-loading', finLoadingListener);
+  if (finLoadedListener) window.removeEventListener('emiten-financials-loaded', finLoadedListener);
 });
 
 function scrollCard(targetId, direction) {
