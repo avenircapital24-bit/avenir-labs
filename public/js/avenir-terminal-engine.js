@@ -2404,8 +2404,46 @@ function loadChart(sym){
   if(symEl) symEl.textContent = CH.show==='emiten' ? sym
     : CH.show==='group' ? `Grup ${GRP.members.length} saham (${GRP.weight==='mcap'?'kap. pasar':'setara'})`
     : ((typeof IDXDATA!=='undefined'&&IDXDATA[CH.show])?IDXDATA[CH.show].n:sym);
-  const D=(typeof RISKDATA!=='undefined')?RISKDATA[sym]:null;
+  let D=(typeof RISKDATA!=='undefined')?RISKDATA[sym]:null;
   if(!D){
+    if (!window.__FETCHING_PRICE) window.__FETCHING_PRICE = {};
+    if (!window.__FETCHING_PRICE[sym]) {
+      window.__FETCHING_PRICE[sym] = true;
+      wrap.innerHTML='<canvas id="avChart" style="display:none"></canvas><div class="empty" style="padding:60px 20px;text-align:center;color:#4ade80;font-family:var(--mono);font-size:13px"><span class="inline-block animate-spin mr-2">⏳</span> Memuat deret harga harian '+sym+' dari server...</div>';
+      
+      fetch('/api/terminal/realtime-chart/' + encodeURIComponent(sym) + '?range=1Y')
+        .then(r => r.json())
+        .then(res => {
+          if (res && res.status === 'success' && res.dates && res.dates.length > 0) {
+            if (typeof RISKDATA === 'undefined') window.RISKDATA = {};
+            const cArr = res.close || [];
+            const retArr = [];
+            for (let idx = 0; idx < cArr.length; idx++) {
+              if (idx === 0) retArr.push(0);
+              else {
+                const prev = cArr[idx-1] || cArr[idx];
+                retArr.push(prev ? ((cArr[idx] - prev) / prev) * 100 : 0);
+              }
+            }
+            res.ret = retArr;
+            res.summary = res.summary || {
+              last: cArr[cArr.length - 1] || 0,
+              start: res.dates[0] || '',
+              end: res.dates[res.dates.length - 1] || '',
+              n: res.dates.length
+            };
+            window.RISKDATA[sym] = res;
+            heroFor(sym);
+            loadChart(sym);
+          } else {
+            wrap.innerHTML='<canvas id="avChart" style="display:none"></canvas><div class="empty" style="padding:60px 20px;text-align:center;color:var(--text-dimmer);font-family:var(--mono);font-size:13px">Data harga '+sym+' tidak tersedia.</div>';
+          }
+        })
+        .catch(() => {
+          wrap.innerHTML='<canvas id="avChart" style="display:none"></canvas><div class="empty" style="padding:60px 20px;text-align:center;color:var(--text-dimmer);font-family:var(--mono);font-size:13px">Data harga '+sym+' tidak tersedia.</div>';
+        });
+      return;
+    }
     wrap.innerHTML='<canvas id="avChart" style="display:none"></canvas><div class="empty" style="padding:60px 20px;text-align:center;color:var(--text-dimmer);font-family:var(--mono);font-size:13px">Data harga '+sym+' tidak tersedia.</div>';
     AVC=null;
     return;

@@ -63,12 +63,106 @@ class DeskBriefController extends Controller
         return Inertia::render('AvenirTerminal/Index');
     }
 
-    public function realtimeChart(string $symbol, \Illuminate\Http\Request $request, \App\Services\SectorsApiService $sectorsApi)
+    public function realtimeChart(string $symbol, \Illuminate\Http\Request $request, \App\Services\MarketDataService $marketService)
     {
-        $interval = $request->query('interval', '5m');
-        $range = $request->query('range', '1d');
-        $data = $sectorsApi->fetchYFinanceRealtimeChart($symbol, $interval, $range);
-        return response()->json($data);
+        $symbol = strtoupper(trim($symbol));
+        $range = $request->query('range', '1Y');
+
+        if (empty($symbol)) {
+            return response()->json(['status' => 'error', 'message' => 'Symbol required'], 400);
+        }
+
+        // 1. Check stock_prices table first
+        $dbPrices = DB::table('stock_prices')
+            ->where('kode', $symbol)
+            ->orderBy('tanggal', 'asc')
+            ->get();
+
+        if ($dbPrices->count() >= 5) {
+            $dates = [];
+            $open = [];
+            $high = [];
+            $low = [];
+            $close = [];
+            $vol = [];
+
+            foreach ($dbPrices as $p) {
+                $dates[] = $p->tanggal;
+                $open[] = (float)$p->open;
+                $high[] = (float)$p->high;
+                $low[] = (float)$p->low;
+                $close[] = (float)$p->close;
+                $vol[] = (float)($p->volume ?? 0);
+            }
+
+            return response()->json([
+                'status'  => 'success',
+                'source'  => 'database',
+                'symbol'  => $symbol,
+                'dates'   => $dates,
+                'open'    => $open,
+                'high'    => $high,
+                'low'     => $low,
+                'close'   => $close,
+                'vol'     => $vol,
+                'summary' => [
+                    'start' => reset($dates),
+                    'end'   => end($dates),
+                    'n'     => count($dates),
+                ]
+            ]);
+        }
+
+        // 2. Fallback: Fetch from MarketDataService (Yahoo Finance Public / RapidAPI)
+        try {
+            $hist = $marketService->getHistoricalData($symbol, $range);
+            if (!empty($hist['points'])) {
+                $dates = [];
+                $open = [];
+                $high = [];
+                $low = [];
+                $close = [];
+                $vol = [];
+
+                foreach ($hist['points'] as $pt) {
+                    if (empty($pt['time'])) continue;
+                    $dateStr = date('Y-m-d', $pt['time']);
+                    $dates[] = $dateStr;
+                    $c = (float)($pt['close'] ?? 0);
+                    $open[] = (float)($pt['open'] ?? $c);
+                    $high[] = (float)($pt['high'] ?? $c);
+                    $low[] = (float)($pt['low'] ?? $c);
+                    $close[] = $c;
+                    $vol[] = (float)($pt['volume'] ?? 0);
+                }
+
+                if (count($dates) > 0) {
+                    return response()->json([
+                        'status'  => 'success',
+                        'source'  => 'api_fallback',
+                        'symbol'  => $symbol,
+                        'dates'   => $dates,
+                        'open'    => $open,
+                        'high'    => $high,
+                        'low'     => $low,
+                        'close'   => $close,
+                        'vol'     => $vol,
+                        'summary' => [
+                            'start' => reset($dates),
+                            'end'   => end($dates),
+                            'n'     => count($dates),
+                        ]
+                    ]);
+                }
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning("realtimeChart fallback exception for {$symbol}: " . $e->getMessage());
+        }
+
+        return response()->json([
+            'status' => 'error',
+            'message' => "Data harga {$symbol} tidak ditemukan"
+        ], 404);
     }
 
     public function emitenFinancials(string $symbol)
