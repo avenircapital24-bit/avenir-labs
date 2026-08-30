@@ -78,7 +78,7 @@ header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex
   -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--border);
   margin-bottom: 20px;
-  padding: 4px 10px 2px;
+  padding: 4px 34px 2px;
   border-radius: 8px;
 }
 
@@ -1524,6 +1524,20 @@ body.fx-lock{overflow:hidden}
   th, td {
     padding: 6px 6px !important;
     font-size: 10.5px !important;
+  }
+  /* Mobile table position un-fix (no sticky headers/columns on mobile to prevent overlapping) */
+  th, .tw th, .fs-table th, .fs-table .col-item, td.col-item, th.col-item {
+    position: static !important;
+    top: auto !important;
+    left: auto !important;
+    z-index: auto !important;
+  }
+  .fs-table .col-item, td.col-item, th.col-item {
+    min-width: 150px !important;
+    background: transparent !important;
+  }
+  .tabnav-wrapper {
+    padding: 4px 36px 2px !important;
   }
   .stat-table td, .rsk-stat td, .own-table td {
     padding: 7px 6px !important;

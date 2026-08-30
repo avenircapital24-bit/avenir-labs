@@ -786,6 +786,15 @@ onMounted(() => {
   background: #0c1311;
   z-index: 1;
 }
+@media (max-width: 767px) {
+  .fs-table .col-item, .fs-table th {
+    position: static !important;
+    left: auto !important;
+    top: auto !important;
+    min-width: 150px !important;
+    background: transparent !important;
+  }
+}
 .fs-table .col-val {
   text-align: right;
   min-width: 110px;
