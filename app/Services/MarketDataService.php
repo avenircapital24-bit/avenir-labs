@@ -154,11 +154,14 @@ class MarketDataService
         $interval = $intervalMap[$range] ?? '1d';
         $yahooRange = $yahooRangeMap[$range] ?? '1mo';
 
+        $startedAt = now();
+
         // 1. Try Yahoo Finance Public Query API
         try {
+            $endpointUrl = "https://query2.finance.yahoo.com/v8/finance/chart/" . urlencode($formattedSymbol);
             $response = \Illuminate\Support\Facades\Http::withHeaders([
                 'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-            ])->timeout(8)->get("https://query2.finance.yahoo.com/v8/finance/chart/" . urlencode($formattedSymbol), [
+            ])->timeout(8)->get($endpointUrl, [
                 'range' => $yahooRange,
                 'interval' => $interval,
             ]);
@@ -166,21 +169,28 @@ class MarketDataService
             if ($response->successful()) {
                 $parsed = $this->parseYahooChartResponse($response->json());
                 if (!empty($parsed['points'])) {
+                    $this->logApiSync('yahoo_finance', $formattedSymbol, 'success', 0, "Fetch chart intraday/history ($range) OK");
                     // Asynchronously queue DB persistence in background
                     try {
                         \App\Jobs\PersistYFinanceStockPricesJob::dispatch($formattedSymbol, $parsed['points']);
                     } catch (\Throwable $th) {}
 
                     return $parsed;
+                } else {
+                    $this->logApiSync('yahoo_finance', $formattedSymbol, 'warning', 0, "Respons JSON Yahoo Finance Public kosong/tanpa data points");
                 }
+            } else {
+                $this->logApiSync('yahoo_finance', $formattedSymbol, 'error', 0, "HTTP " . $response->status() . " dari Yahoo Finance Public");
             }
         } catch (\Exception $e) {
             Log::warning("Public Yahoo Query failed for $formattedSymbol: " . $e->getMessage());
+            $this->logApiSync('yahoo_finance', $formattedSymbol, 'error', 0, "Public Yahoo Query Exception: " . $e->getMessage());
         }
 
         // 2. Fallback to RapidAPI Yahoo Finance if API Key is configured
         if (!empty($this->apiKey)) {
             try {
+                $rapidEndpoint = "https://{$this->apiHost}/api/stock/get-histories?symbol=" . urlencode($formattedSymbol);
                 $rapidResponse = \Illuminate\Support\Facades\Http::withHeaders([
                     'X-RapidAPI-Key' => $this->apiKey,
                     'X-RapidAPI-Host' => $this->apiHost,
@@ -193,16 +203,22 @@ class MarketDataService
                 if ($rapidResponse->successful()) {
                     $parsed = $this->parseYahooChartResponse($rapidResponse->json());
                     if (!empty($parsed['points'])) {
+                        $this->logApiSync('rapidapi_yahoo', $formattedSymbol, 'success', 1, "Fetch RapidAPI Yahoo Finance ($range) OK");
                         // Asynchronously queue DB persistence in background
                         try {
                             \App\Jobs\PersistYFinanceStockPricesJob::dispatch($formattedSymbol, $parsed['points']);
                         } catch (\Throwable $th) {}
 
                         return $parsed;
+                    } else {
+                        $this->logApiSync('rapidapi_yahoo', $formattedSymbol, 'warning', 1, "Data RapidAPI Yahoo Finance kosong untuk {$formattedSymbol}");
                     }
+                } else {
+                    $this->logApiSync('rapidapi_yahoo', $formattedSymbol, 'error', 0, "RapidAPI HTTP " . $rapidResponse->status() . ": " . substr($rapidResponse->body(), 0, 150));
                 }
             } catch (\Exception $e) {
                 Log::error("RapidAPI Yahoo Finance failed for $formattedSymbol: " . $e->getMessage());
+                $this->logApiSync('rapidapi_yahoo', $formattedSymbol, 'error', 0, "RapidAPI Exception: " . $e->getMessage());
             }
         }
 
@@ -210,6 +226,28 @@ class MarketDataService
             'points' => [],
             'prevClose' => 0
         ];
+    }
+
+    /**
+     * Helper to log API sync requests into api_sync_logs table.
+     */
+    protected function logApiSync(string $provider, string $endpoint, string $status, int $credits = 0, ?string $errorMessage = null)
+    {
+        try {
+            \Illuminate\Support\Facades\DB::table('api_sync_logs')->insert([
+                'provider'      => $provider,
+                'endpoint'      => $endpoint,
+                'status'        => $status,
+                'credits_used'  => $credits,
+                'started_at'    => now(),
+                'completed_at'  => now(),
+                'error_message' => $errorMessage,
+                'created_at'    => now(),
+                'updated_at'    => now(),
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning("Failed to write ApiSyncLog: " . $e->getMessage());
+        }
     }
 
     /**

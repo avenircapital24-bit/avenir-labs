@@ -351,10 +351,18 @@ class MasterStockController extends Controller
             ->orderBy('period', 'desc')
             ->get();
 
+        $logs = DB::table('api_sync_logs')
+            ->whereIn('provider', ['sectors_app', 'rapidapi_yahoo', 'yahoo_finance'])
+            ->where('endpoint', 'like', "%{$code}%")
+            ->orderBy('id', 'desc')
+            ->take(15)
+            ->get();
+
         return response()->json([
             'status'  => 'success',
             'code'    => $code,
             'records' => $records,
+            'logs'    => $logs,
         ]);
     }
 }

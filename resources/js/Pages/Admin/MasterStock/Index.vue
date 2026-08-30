@@ -15,18 +15,23 @@ const detailModal = ref(false);
 const detailLoading = ref(false);
 const selectedStock = ref(null);
 const financialRecords = ref([]);
+const apiLogs = ref([]);
+const activeModalTab = ref('financials');
 
 const openDetailModal = async (stock) => {
     selectedStock.value = stock;
     detailModal.value = true;
     detailLoading.value = true;
     financialRecords.value = [];
+    apiLogs.value = [];
+    activeModalTab.value = 'financials';
 
     try {
         const res = await fetch(route('admin.master-stock.financials', stock.code));
         const json = await res.json();
         if (json.status === 'success') {
             financialRecords.value = json.records || [];
+            apiLogs.value = json.logs || [];
         }
     } catch (err) {
         console.error('Failed to load financial records:', err);
@@ -573,55 +578,115 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
                     <button @click="detailModal = false" class="modalClose"><X class="w-5 h-5"/></button>
                 </div>
 
-                <div class="modalBody max-h-[75vh] overflow-y-auto">
+                <!-- Modal Sub-Tabs -->
+                <div class="flex border-b border-[var(--line)] px-6 bg-[#0b1210]">
+                    <button
+                        @click="activeModalTab = 'financials'"
+                        :class="['px-4 py-2.5 text-xs font-semibold border-b-2 transition-all cursor-pointer', activeModalTab === 'financials' ? 'border-[#42e579] text-[#6dff9d]' : 'border-transparent text-[var(--muted)] hover:text-white']"
+                    >
+                        Laporan Keuangan Multi-Tahun ({{ financialRecords.length }})
+                    </button>
+                    <button
+                        @click="activeModalTab = 'logs'"
+                        :class="['px-4 py-2.5 text-xs font-semibold border-b-2 transition-all cursor-pointer', activeModalTab === 'logs' ? 'border-[#42e579] text-[#6dff9d]' : 'border-transparent text-[var(--muted)] hover:text-white']"
+                    >
+                        Log Penarikan API ({{ apiLogs.length }})
+                    </button>
+                </div>
+
+                <div class="modalBody max-h-[70vh] overflow-y-auto">
                     <div v-if="detailLoading" class="py-12 text-center">
                         <div class="inline-block w-8 h-8 rounded-full border-3 border-emerald-500/20 border-t-emerald-400 animate-spin"></div>
-                        <p class="text-xs text-[var(--muted)] mt-2">Memuat rekaman data keuangan {{ selectedStock?.code }}...</p>
+                        <p class="text-xs text-[var(--muted)] mt-2">Memuat rekaman data {{ selectedStock?.code }}...</p>
                     </div>
 
-                    <div v-else-if="!financialRecords.length" class="py-12 text-center">
-                        <p class="text-amber-400 font-semibold">Belum ada rekaman laporan keuangan di database.</p>
-                        <p class="text-xs text-[var(--muted)] mt-1">Klik tombol <b class="text-emerald-400">Sync FS</b> di tabel untuk menarik 5 tahun data keuangan dari Sectors API.</p>
-                    </div>
-
-                    <div v-else class="space-y-4">
-                        <div class="text-xs text-[var(--muted)] flex justify-between items-center bg-[#0b1210] p-3 rounded-lg border border-[var(--line)]">
-                            <span>Total Rekaman: <b class="text-emerald-400">{{ financialRecords.length }} Laporan Periode</b></span>
-                            <span>Sektor: <b class="text-white">{{ selectedStock?.sector }}</b></span>
+                    <!-- TAB 1: FINANCIALS -->
+                    <div v-else-if="activeModalTab === 'financials'">
+                        <div v-if="!financialRecords.length" class="py-12 text-center">
+                            <p class="text-amber-400 font-semibold">Belum ada rekaman laporan keuangan di database.</p>
+                            <p class="text-xs text-[var(--muted)] mt-1">Klik tombol <b class="text-emerald-400">Sync FS</b> di tabel untuk menarik 5 tahun data keuangan dari Sectors API.</p>
                         </div>
 
-                        <div class="overflow-x-auto rounded-lg border border-[var(--line)]">
+                        <div v-else class="space-y-4">
+                            <div class="text-xs text-[var(--muted)] flex justify-between items-center bg-[#0b1210] p-3 rounded-lg border border-[var(--line)]">
+                                <span>Total Rekaman: <b class="text-emerald-400">{{ financialRecords.length }} Laporan Periode</b></span>
+                                <span>Sektor: <b class="text-white">{{ selectedStock?.sector }}</b></span>
+                            </div>
+
+                            <div class="overflow-x-auto rounded-lg border border-[var(--line)]">
+                                <table class="admTable !text-xs">
+                                    <thead>
+                                        <tr>
+                                            <th>Tahun</th>
+                                            <th>Periode</th>
+                                            <th>Revenue</th>
+                                            <th>Laba Bersih</th>
+                                            <th>Total Aset</th>
+                                            <th>Total Ekuitas</th>
+                                            <th>Kas Operasi (CFO)</th>
+                                            <th>EPS</th>
+                                            <th>BVPS</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr v-for="rec in financialRecords" :key="rec.id">
+                                            <td class="font-bold text-white font-mono">{{ rec.year }}</td>
+                                            <td>
+                                                <span class="px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-300 font-mono text-[11px]">
+                                                    {{ rec.quarter || rec.period || rec.period_type }}
+                                                </span>
+                                            </td>
+                                            <td class="font-mono text-white">{{ formatAmount(rec.revenue) }}</td>
+                                            <td class="font-mono font-semibold" :class="(rec.net_profit || 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'">
+                                                {{ formatAmount(rec.net_profit) }}
+                                            </td>
+                                            <td class="font-mono text-[var(--text2)]">{{ formatAmount(rec.total_assets) }}</td>
+                                            <td class="font-mono text-[var(--text2)]">{{ formatAmount(rec.total_equity) }}</td>
+                                            <td class="font-mono text-cyan-300">{{ formatAmount(rec.operating_cash_flow) }}</td>
+                                            <td class="font-mono text-amber-300">{{ rec.eps !== null ? rec.eps : '-' }}</td>
+                                            <td class="font-mono text-amber-300">{{ rec.bvps !== null ? rec.bvps : '-' }}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- TAB 2: API SYNC LOGS -->
+                    <div v-else-if="activeModalTab === 'logs'">
+                        <div v-if="!apiLogs.length" class="py-12 text-center text-[var(--muted)] italic">
+                            Belum ada catatan log penarikan API (Sectors API / RapidAPI Yahoo Finance) untuk emiten ini.
+                        </div>
+                        <div v-else class="overflow-x-auto rounded-lg border border-[var(--line)]">
                             <table class="admTable !text-xs">
                                 <thead>
                                     <tr>
-                                        <th>Tahun</th>
-                                        <th>Periode</th>
-                                        <th>Revenue</th>
-                                        <th>Laba Bersih</th>
-                                        <th>Total Aset</th>
-                                        <th>Total Ekuitas</th>
-                                        <th>Kas Operasi (CFO)</th>
-                                        <th>EPS</th>
-                                        <th>BVPS</th>
+                                        <th>Provider API</th>
+                                        <th>Endpoint / Symbol</th>
+                                        <th>Status</th>
+                                        <th>Credits</th>
+                                        <th>Detail Catatan / Log Status</th>
+                                        <th>Waktu</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <tr v-for="rec in financialRecords" :key="rec.id">
-                                        <td class="font-bold text-white font-mono">{{ rec.year }}</td>
-                                        <td>
-                                            <span class="px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-300 font-mono text-[11px]">
-                                                {{ rec.quarter || rec.period || rec.period_type }}
+                                    <tr v-for="log in apiLogs" :key="log.id">
+                                        <td class="font-bold font-mono">
+                                            <span :class="['px-2 py-0.5 rounded text-[10px] uppercase font-mono tracking-wider', log.provider === 'sectors_app' ? 'bg-emerald-950 text-emerald-300 border border-emerald-800/60' : 'bg-cyan-950 text-cyan-300 border border-cyan-800/60']">
+                                                {{ log.provider || 'SECTORS_APP' }}
                                             </span>
                                         </td>
-                                        <td class="font-mono text-white">{{ formatAmount(rec.revenue) }}</td>
-                                        <td class="font-mono font-semibold" :class="(rec.net_profit || 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'">
-                                            {{ formatAmount(rec.net_profit) }}
+                                        <td class="font-mono text-white max-w-[180px] truncate" :title="log.endpoint">{{ log.endpoint }}</td>
+                                        <td>
+                                            <span :class="['px-2 py-0.5 rounded-full text-[10px] font-semibold', log.status === 'success' ? 'bg-emerald-950 text-emerald-400 border border-emerald-800/60' : log.status === 'warning' ? 'bg-amber-950 text-amber-400 border border-amber-800/60' : 'bg-rose-950 text-rose-400 border border-rose-800/60']">
+                                                {{ log.status }}
+                                            </span>
                                         </td>
-                                        <td class="font-mono text-[var(--text2)]">{{ formatAmount(rec.total_assets) }}</td>
-                                        <td class="font-mono text-[var(--text2)]">{{ formatAmount(rec.total_equity) }}</td>
-                                        <td class="font-mono text-cyan-300">{{ formatAmount(rec.operating_cash_flow) }}</td>
-                                        <td class="font-mono text-amber-300">{{ rec.eps !== null ? rec.eps : '-' }}</td>
-                                        <td class="font-mono text-amber-300">{{ rec.bvps !== null ? rec.bvps : '-' }}</td>
+                                        <td class="font-mono font-bold text-purple-300">{{ log.credits_used || 0 }}</td>
+                                        <td class="text-xs text-[var(--text2)] max-w-[280px]">
+                                            {{ log.error_message || (log.status === 'success' ? 'Berhasil menarik data' : '-') }}
+                                        </td>
+                                        <td class="text-[10px] text-[var(--muted)] font-mono whitespace-nowrap">{{ log.created_at || log.started_at }}</td>
                                     </tr>
                                 </tbody>
                             </table>

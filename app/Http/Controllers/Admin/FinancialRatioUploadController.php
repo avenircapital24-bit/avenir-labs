@@ -386,10 +386,10 @@ class FinancialRatioUploadController extends Controller
             ->get();
 
         $logs = DB::table('api_sync_logs')
-            ->where('provider', 'sectors_app')
+            ->whereIn('provider', ['sectors_app', 'rapidapi_yahoo', 'yahoo_finance'])
             ->where('endpoint', 'like', "%{$cleanSymbol}%")
             ->orderBy('id', 'desc')
-            ->take(10)
+            ->take(15)
             ->get();
 
         return response()->json([
