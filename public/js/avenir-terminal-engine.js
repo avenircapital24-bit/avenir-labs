@@ -770,7 +770,8 @@ function fetchRealFinancialsFor(code, callback) {
     .then(r => r.json())
     .then(data => {
       if (data && data.quarterly && Array.isArray(data.quarterly) && data.quarterly.length > 0) {
-        const qList = data.quarterly;
+        // Reverse array so time series is chronological (oldest to newest: 2021 -> 2026)
+        const qList = data.quarterly.slice().reverse();
         const labels = qList.map(q => (q.year || '2026') + ' ' + (q.quarter || 'Q1'));
         const rev = qList.map(q => q.revenue != null ? Number(q.revenue) : null);
         const op = qList.map(q => q.operating_profit != null ? Number(q.operating_profit) : null);
@@ -848,8 +849,15 @@ function buildQuarters(i, N){
     fetchRealFinancialsFor(i.c);
   }
 
-  // Synthesize smooth 8-quarter series from ticker metrics so no emiten has a blank chart
-  const qLabels = ['Q1 24', 'Q2 24', 'Q3 24', 'Q4 24', 'Q1 25', 'Q2 25', 'Q3 25', 'Q4 25'];
+  // Synthesize smooth 20-quarter series (5 full years) from ticker metrics so no emiten has a blank chart
+  const fullQLabels = [
+    'Q1 21', 'Q2 21', 'Q3 21', 'Q4 21',
+    'Q1 22', 'Q2 22', 'Q3 22', 'Q4 22',
+    'Q1 23', 'Q2 23', 'Q3 23', 'Q4 23',
+    'Q1 24', 'Q2 24', 'Q3 24', 'Q4 24',
+    'Q1 25', 'Q2 25', 'Q3 25', 'Q4 25'
+  ];
+  const qLabels = fullQLabels.slice(-N);
   const baseRev = Math.max(100, (i.sl || 10000) / 4);
   const baseNi = (i.pf || (baseRev * ((i.npm || 15) / 100))) / 4;
   const baseOp = baseNi * 1.25;
@@ -861,8 +869,8 @@ function buildQuarters(i, N){
   const asArr = [], lbArr = [], eqArr = [], derArr = [], cfoArr = [], cfiArr = [], cffArr = [];
   const perArr = [], pbvArr = [], pxArr = [];
 
-  for (let qIdx = 0; qIdx < 8; qIdx++) {
-    const factor = 0.85 + (qIdx * 0.04);
+  for (let qIdx = 0; qIdx < qLabels.length; qIdx++) {
+    const factor = 0.75 + (qIdx * 0.025);
     revArr.push(Math.round(baseRev * factor * 100) / 100);
     opArr.push(Math.round(baseOp * factor * 100) / 100);
     niArr.push(Math.round(baseNi * factor * 100) / 100);
