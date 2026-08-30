@@ -36,7 +36,25 @@ class MasterStockController extends Controller
             ->select('kode', DB::raw('COUNT(*) as total_fin'), DB::raw('MAX(year) as max_year'))
             ->groupBy('kode')
             ->get()
-            ->keyBy('kode');
+            ->keyBy(function ($item) {
+                return strtoupper(trim($item->kode));
+            });
+
+        // 3. Fetch latest financial record metrics per ticker for table preview
+        $latestFinSub = DB::table('emiten_financials')
+            ->select('kode', DB::raw('MAX(id) as max_id'))
+            ->groupBy('kode');
+
+        $latestFinRecords = DB::table('emiten_financials as ef')
+            ->joinSub($latestFinSub, 'latest', function ($join) {
+                $join->on('ef.kode', '=', 'latest.kode')
+                     ->on('ef.id', '=', 'latest.max_id');
+            })
+            ->select('ef.kode', 'ef.year', 'ef.quarter', 'ef.period', 'ef.period_type', 'ef.currency', 'ef.unit', 'ef.revenue', 'ef.net_profit', 'ef.net_profit_parent', 'ef.total_assets', 'ef.total_equity', 'ef.operating_cash_flow', 'ef.eps', 'ef.bvps')
+            ->get()
+            ->keyBy(function ($item) {
+                return strtoupper(trim($item->kode));
+            });
 
         $totalEmitens = $stocksRaw->count();
         $withEod = 0;
@@ -48,6 +66,7 @@ class MasterStockController extends Controller
         $stocks = $stocksRaw->map(function ($s) use (
             $eodStats,
             $financialStats,
+            $latestFinRecords,
             $latestGlobalEod,
             &$withEod,
             &$upToDateEod,
@@ -58,6 +77,7 @@ class MasterStockController extends Controller
             $code = strtoupper(trim($s->code));
             $eod = $eodStats->get($code);
             $fin = $financialStats->get($code);
+            $latestFin = $latestFinRecords->get($code);
 
             $latestEodDate = $eod ? substr((string)$eod->latest_eod, 0, 10) : null;
             $eodCount = $eod ? (int)$eod->total_eod : 0;
@@ -94,6 +114,21 @@ class MasterStockController extends Controller
             $s->fin_count = $finCount;
             $s->max_fin_year = $maxFinYear;
             $s->completeness_status = $status;
+            $s->latest_fin = $latestFin ? [
+                'year' => $latestFin->year,
+                'quarter' => $latestFin->quarter,
+                'period' => $latestFin->period,
+                'period_type' => $latestFin->period_type,
+                'currency' => $latestFin->currency,
+                'revenue' => $latestFin->revenue !== null ? (float)$latestFin->revenue : null,
+                'net_profit' => $latestFin->net_profit !== null ? (float)$latestFin->net_profit : null,
+                'net_profit_parent' => $latestFin->net_profit_parent !== null ? (float)$latestFin->net_profit_parent : null,
+                'total_assets' => $latestFin->total_assets !== null ? (float)$latestFin->total_assets : null,
+                'total_equity' => $latestFin->total_equity !== null ? (float)$latestFin->total_equity : null,
+                'operating_cash_flow' => $latestFin->operating_cash_flow !== null ? (float)$latestFin->operating_cash_flow : null,
+                'eps' => $latestFin->eps !== null ? (float)$latestFin->eps : null,
+                'bvps' => $latestFin->bvps !== null ? (float)$latestFin->bvps : null,
+            ] : null;
 
             return $s;
         });
@@ -302,6 +337,25 @@ class MasterStockController extends Controller
             Log::error("syncFinancials batch error: " . $e->getMessage());
             return back()->withErrors(['message' => "Error sync batch: " . $e->getMessage()]);
         }
+    }
+
+    /**
+     * Get multi-year financial statement records for a ticker modal.
+     */
+    public function getFinancialHistory(string $code)
+    {
+        $code = strtoupper(trim($code));
+        $records = DB::table('emiten_financials')
+            ->where('kode', $code)
+            ->orderBy('year', 'desc')
+            ->orderBy('period', 'desc')
+            ->get();
+
+        return response()->json([
+            'status'  => 'success',
+            'code'    => $code,
+            'records' => $records,
+        ]);
     }
 }
 

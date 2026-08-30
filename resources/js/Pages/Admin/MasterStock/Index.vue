@@ -2,13 +2,52 @@
 import { ref, computed } from 'vue';
 import { Head, useForm, router } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
-import { Upload, Trash2, Pencil, X, Search, Building2, RefreshCw } from '@lucide/vue';
+import { Upload, Trash2, Pencil, X, Search, Building2, RefreshCw, FileText, BarChart3, ChevronRight } from '@lucide/vue';
 import Swal from 'sweetalert2';
 
 const props = defineProps({
     stocks: Array,
     stats: Object,
 });
+
+/* ── Financial Detail Modal ── */
+const detailModal = ref(false);
+const detailLoading = ref(false);
+const selectedStock = ref(null);
+const financialRecords = ref([]);
+
+const openDetailModal = async (stock) => {
+    selectedStock.value = stock;
+    detailModal.value = true;
+    detailLoading.value = true;
+    financialRecords.value = [];
+
+    try {
+        const res = await fetch(route('admin.master-stock.financials', stock.code));
+        const json = await res.json();
+        if (json.status === 'success') {
+            financialRecords.value = json.records || [];
+        }
+    } catch (err) {
+        console.error('Failed to load financial records:', err);
+    } finally {
+        detailLoading.value = false;
+    }
+};
+
+const formatAmount = (val) => {
+    if (val === null || val === undefined || isNaN(val)) return '-';
+    const num = Number(val);
+    const absVal = Math.abs(num);
+    if (absVal >= 1e12) {
+        return (num / 1e12).toFixed(2) + ' T';
+    } else if (absVal >= 1e9) {
+        return (num / 1e9).toFixed(2) + ' B';
+    } else if (absVal >= 1e6) {
+        return (num / 1e6).toFixed(2) + ' M';
+    }
+    return num.toLocaleString('id-ID');
+};
 
 /* ── Import Excel Form ── */
 const importForm = useForm({ file: null });
@@ -332,9 +371,13 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
                                 <th>Kode</th>
                                 <th>Nama</th>
                                 <th>Sektor</th>
-                                <th>Kelengkapan Data</th>
+                                <th>Kelengkapan</th>
+                                <th>Periode LK</th>
+                                <th>Revenue</th>
+                                <th>Laba Bersih</th>
+                                <th>Ekuitas</th>
+                                <th>EPS / BVPS</th>
                                 <th>Histori EOD</th>
-                                <th>Laporan Keuangan</th>
                                 <th class="text-right">Aksi</th>
                             </tr>
                         </thead>
@@ -351,10 +394,10 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
                                     <div v-else class="w-8 h-8 rounded bg-[#26352f] flex items-center justify-center text-[10px] text-[var(--muted)] font-bold">{{ stock.code.slice(0,2) }}</div>
                                 </td>
                                 <td><span class="font-mono font-bold text-[#6dff9d]">{{ stock.code }}</span></td>
-                                <td class="max-w-[200px] truncate" :title="stock.name">{{ stock.name }}</td>
+                                <td class="max-w-[180px] truncate" :title="stock.name">{{ stock.name }}</td>
                                 <td>
-                                    <span class="text-[var(--text2)] text-xs block">{{ stock.sector }}</span>
-                                    <span class="text-[10px] text-[var(--muted)] block truncate max-w-[150px]">{{ stock.sub_industry }}</span>
+                                    <span class="text-[var(--text2)] text-xs block max-w-[130px] truncate">{{ stock.sector }}</span>
+                                    <span class="text-[10px] text-[var(--muted)] block truncate max-w-[130px]">{{ stock.sub_industry }}</span>
                                 </td>
                                 <td>
                                     <span v-if="stock.completeness_status === 'complete'"
@@ -370,6 +413,44 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
                                         🔴 EOD Stale
                                     </span>
                                 </td>
+                                <!-- Periode LK -->
+                                <td>
+                                    <div class="text-xs font-mono">
+                                        <span v-if="stock.latest_fin" class="text-emerald-300 font-semibold">
+                                            {{ stock.latest_fin.year }} {{ stock.latest_fin.quarter || stock.latest_fin.period }}
+                                        </span>
+                                        <span v-else-if="stock.fin_count > 0" class="text-amber-300">
+                                            {{ stock.max_fin_year }} ({{ stock.fin_count }}Q)
+                                        </span>
+                                        <span v-else class="text-amber-400/70 text-[11px] italic">Belum Sync</span>
+                                    </div>
+                                </td>
+                                <!-- Revenue -->
+                                <td>
+                                    <span class="text-xs font-mono text-white">
+                                        {{ formatAmount(stock.latest_fin?.revenue) }}
+                                    </span>
+                                </td>
+                                <!-- Net Profit -->
+                                <td>
+                                    <span :class="['text-xs font-mono font-semibold', (stock.latest_fin?.net_profit || 0) >= 0 ? 'text-emerald-400' : 'text-rose-400']">
+                                        {{ formatAmount(stock.latest_fin?.net_profit) }}
+                                    </span>
+                                </td>
+                                <!-- Equity -->
+                                <td>
+                                    <span class="text-xs font-mono text-[var(--text2)]">
+                                        {{ formatAmount(stock.latest_fin?.total_equity) }}
+                                    </span>
+                                </td>
+                                <!-- EPS / BVPS -->
+                                <td>
+                                    <div class="text-[11px] font-mono text-cyan-300/90">
+                                        <span>EPS: {{ stock.latest_fin?.eps !== null && stock.latest_fin?.eps !== undefined ? stock.latest_fin.eps : '-' }}</span>
+                                        <span class="block text-[10px] text-[var(--muted)]">BVPS: {{ stock.latest_fin?.bvps !== null && stock.latest_fin?.bvps !== undefined ? stock.latest_fin.bvps : '-' }}</span>
+                                    </div>
+                                </td>
+                                <!-- Histori EOD -->
                                 <td>
                                     <div class="text-xs font-mono">
                                         <span v-if="stock.latest_eod" class="text-white">{{ stock.latest_eod }}</span>
@@ -377,16 +458,12 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
                                         <span class="text-[10px] text-[var(--muted)] block">({{ stock.eod_count }} sesi)</span>
                                     </div>
                                 </td>
-                                <td>
-                                    <div class="text-xs">
-                                        <span v-if="stock.fin_count > 0" class="text-emerald-400 font-medium">
-                                            {{ stock.fin_count }} kuartal (s/d {{ stock.max_fin_year }})
-                                        </span>
-                                        <span v-else class="text-amber-400 font-mono text-[11px]">Belum Sync</span>
-                                    </div>
-                                </td>
+                                <!-- Aksi -->
                                 <td>
                                     <div class="flex justify-end gap-1">
+                                        <button @click="openDetailModal(stock)" class="miniBtn flex items-center gap-1 bg-cyan-950/40 text-cyan-300 border-cyan-800/50 hover:bg-cyan-900/60" title="Buka Detail LK 5-Tahun untuk pencocokan data">
+                                            <FileText class="w-3 h-3" /> Detail LK
+                                        </button>
                                         <button @click="syncFinancials(stock.code)" class="miniBtn flex items-center gap-1 bg-emerald-950/40 text-emerald-300 border-emerald-800/50 hover:bg-emerald-900/60" title="Sync data keuangan 5 tahun dari Sectors API">
                                             <RefreshCw class="w-3 h-3" /> Sync FS
                                         </button>
@@ -400,7 +477,7 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
                                 </td>
                             </tr>
                             <tr v-if="!paginated.length">
-                                <td colspan="9" class="text-center py-10 text-[var(--muted)] italic">Tidak ada data ditemukan.</td>
+                                <td colspan="12" class="text-center py-10 text-[var(--muted)] italic">Tidak ada data ditemukan.</td>
                             </tr>
                         </tbody>
                     </table>
@@ -480,6 +557,81 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
                         </button>
                     </div>
                 </form>
+            </div>
+        </div>
+    </Teleport>
+
+    <!-- Detail LK 5-Tahun Modal -->
+    <Teleport to="body">
+        <div v-if="detailModal" class="modalOverlay" @click.self="detailModal = false">
+            <div class="modalBox !max-w-4xl">
+                <div class="modalHead">
+                    <div class="flex items-center gap-2">
+                        <FileText class="w-5 h-5 text-cyan-400" />
+                        <h3>Detail Laporan Keuangan Multi-Tahun — <span class="text-[#6dff9d] font-mono">{{ selectedStock?.code }}</span> ({{ selectedStock?.name }})</h3>
+                    </div>
+                    <button @click="detailModal = false" class="modalClose"><X class="w-5 h-5"/></button>
+                </div>
+
+                <div class="modalBody max-h-[75vh] overflow-y-auto">
+                    <div v-if="detailLoading" class="py-12 text-center">
+                        <div class="inline-block w-8 h-8 rounded-full border-3 border-emerald-500/20 border-t-emerald-400 animate-spin"></div>
+                        <p class="text-xs text-[var(--muted)] mt-2">Memuat rekaman data keuangan {{ selectedStock?.code }}...</p>
+                    </div>
+
+                    <div v-else-if="!financialRecords.length" class="py-12 text-center">
+                        <p class="text-amber-400 font-semibold">Belum ada rekaman laporan keuangan di database.</p>
+                        <p class="text-xs text-[var(--muted)] mt-1">Klik tombol <b class="text-emerald-400">Sync FS</b> di tabel untuk menarik 5 tahun data keuangan dari Sectors API.</p>
+                    </div>
+
+                    <div v-else class="space-y-4">
+                        <div class="text-xs text-[var(--muted)] flex justify-between items-center bg-[#0b1210] p-3 rounded-lg border border-[var(--line)]">
+                            <span>Total Rekaman: <b class="text-emerald-400">{{ financialRecords.length }} Laporan Periode</b></span>
+                            <span>Sektor: <b class="text-white">{{ selectedStock?.sector }}</b></span>
+                        </div>
+
+                        <div class="overflow-x-auto rounded-lg border border-[var(--line)]">
+                            <table class="admTable !text-xs">
+                                <thead>
+                                    <tr>
+                                        <th>Tahun</th>
+                                        <th>Periode</th>
+                                        <th>Revenue</th>
+                                        <th>Laba Bersih</th>
+                                        <th>Total Aset</th>
+                                        <th>Total Ekuitas</th>
+                                        <th>Kas Operasi (CFO)</th>
+                                        <th>EPS</th>
+                                        <th>BVPS</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="rec in financialRecords" :key="rec.id">
+                                        <td class="font-bold text-white font-mono">{{ rec.year }}</td>
+                                        <td>
+                                            <span class="px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-300 font-mono text-[11px]">
+                                                {{ rec.quarter || rec.period || rec.period_type }}
+                                            </span>
+                                        </td>
+                                        <td class="font-mono text-white">{{ formatAmount(rec.revenue) }}</td>
+                                        <td class="font-mono font-semibold" :class="(rec.net_profit || 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'">
+                                            {{ formatAmount(rec.net_profit) }}
+                                        </td>
+                                        <td class="font-mono text-[var(--text2)]">{{ formatAmount(rec.total_assets) }}</td>
+                                        <td class="font-mono text-[var(--text2)]">{{ formatAmount(rec.total_equity) }}</td>
+                                        <td class="font-mono text-cyan-300">{{ formatAmount(rec.operating_cash_flow) }}</td>
+                                        <td class="font-mono text-amber-300">{{ rec.eps !== null ? rec.eps : '-' }}</td>
+                                        <td class="font-mono text-amber-300">{{ rec.bvps !== null ? rec.bvps : '-' }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end mt-6 pt-4 border-t border-[var(--line)]">
+                        <button type="button" @click="detailModal = false" class="btn">Tutup</button>
+                    </div>
+                </div>
             </div>
         </div>
     </Teleport>

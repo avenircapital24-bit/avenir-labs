@@ -245,6 +245,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         // Master Stock (Emiten)
         Route::get('/master-stock', [\App\Http\Controllers\Admin\MasterStockController::class, 'index'])->name('master-stock.index');
+        Route::get('/master-stock/{code}/financials', [\App\Http\Controllers\Admin\MasterStockController::class, 'getFinancialHistory'])->name('master-stock.financials');
         Route::post('/master-stock/import', [\App\Http\Controllers\Admin\MasterStockController::class, 'import'])->name('master-stock.import');
         Route::post('/master-stock/sync-logos', [\App\Http\Controllers\Admin\MasterStockController::class, 'syncLogos'])->name('master-stock.sync-logos');
         Route::post('/master-stock/sync-financials', [\App\Http\Controllers\Admin\MasterStockController::class, 'syncFinancials'])->name('master-stock.sync-financials');
