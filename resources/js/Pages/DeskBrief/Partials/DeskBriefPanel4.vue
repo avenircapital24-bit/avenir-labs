@@ -431,8 +431,10 @@ const filteredHistoricalScores = computed(() => {
   const cutoff = getCutoffDate(activeTimeframe.value);
   let res = scores.filter(d => new Date(d.date) >= cutoff);
   if (selectedChart.value === 'regime') {
-    // User request: 4.a regime score ambil di awal juli (1 Juli 2026) saja agar tidak terlalu panjang garis datar 50
-    res = res.filter(d => new Date(d.date) >= new Date('2026-07-01'));
+    // Only 'regime' (Regime Score) starts from July 2026 (1 Juli 2026) to avoid flat 50 baseline line
+    const juliCutoff = new Date('2026-07-01');
+    const effectiveCutoff = cutoff > juliCutoff ? cutoff : juliCutoff;
+    res = res.filter(d => new Date(d.date) >= effectiveCutoff);
   }
   return res;
 });

@@ -570,6 +570,8 @@ PYTHON;
                 '--force' => true
             ]);
 
+            \Illuminate\Support\Facades\Cache::flush();
+
             return back()->with('success', 'Data Foreign Flow berhasil diupload & Draft otomatis diperbarui.');
         } catch (\Exception $e) {
             \Illuminate\Support\Facades\Log::error($e);

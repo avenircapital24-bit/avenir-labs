@@ -1038,8 +1038,11 @@ class DeskBriefController extends Controller
                         return $item;
                     });
             }),
-            'ihsgHistory' => \Illuminate\Support\Facades\Cache::remember("ihsg_history_{$date}", 3600, function () {
+            'ihsgHistory' => \Illuminate\Support\Facades\Cache::remember("ihsg_history_{$date}_v3", 300, function () use ($date) {
                 return \App\Models\MarketSnapshot::where('symbol_or_metric', 'IHSG')
+                    ->where('date', '<=', $date . ' 23:59:59')
+                    ->whereNotNull('value')
+                    ->where('value', '>', 0)
                     ->orderBy('date', 'asc')
                     ->get(['date', 'value', 'change_abs', 'change_pct']);
             }),
