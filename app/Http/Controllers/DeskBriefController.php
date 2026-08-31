@@ -1607,7 +1607,7 @@ class DeskBriefController extends Controller
 
     private function getMacroAndFearGreed(string $date): array
     {
-        return \Illuminate\Support\Facades\Cache::remember("macro_fg_{$date}_v3", 600, function () use ($date) {
+        return \Illuminate\Support\Facades\Cache::remember("macro_fg_{$date}_v4", 600, function () use ($date) {
             $snapMacro = \App\Models\MarketSnapshot::where('symbol_or_metric', 'MACRO_CYCLE')->whereDate('date', '<=', $date)->orderBy('date', 'desc')->first();
             $snapFg = \App\Models\MarketSnapshot::where('symbol_or_metric', 'FEAR_GREED')->whereDate('date', '<=', $date)->orderBy('date', 'desc')->first();
 
@@ -1658,8 +1658,10 @@ class DeskBriefController extends Controller
                         else if ($macroZ < 1.5) $mPhase = 'Bull';
                         else $mPhase = 'Overheated Bull';
 
-                        $historyRows = \App\Models\MarketStanceDaily::where('date', '>=', '2021-01-01')
+                        $historyRows = \App\Models\MarketStanceDaily::where('date', '>=', '2026-07-01')
                             ->where('date', '<=', $date)
+                            ->whereNotNull('score')
+                            ->where('score', '>', 0)
                             ->orderBy('date', 'asc')
                             ->get(['date', 'score']);
 
