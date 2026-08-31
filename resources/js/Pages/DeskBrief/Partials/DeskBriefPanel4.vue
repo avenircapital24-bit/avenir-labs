@@ -811,7 +811,22 @@ const macroChartOptions = computed(() => {
     colors: ['#3B82F6', '#FFFFFF'],
     xaxis: {
       type: 'category',
-      labels: { style: { colors: '#9CA3AF', fontSize: '10px' } },
+      tickAmount: 8,
+      labels: {
+        hideOverlappingLabels: true,
+        rotate: -30,
+        style: { colors: '#9CA3AF', fontSize: '10px' },
+        formatter: function(val) {
+          if (!val) return '';
+          const parts = String(val).split('-');
+          if (parts.length === 3) {
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            const mIdx = parseInt(parts[1], 10) - 1;
+            return parts[2] + ' ' + (months[mIdx] || parts[1]);
+          }
+          return val;
+        }
+      },
       axisBorder: { show: false },
       axisTicks: { show: false }
     },
