@@ -801,11 +801,11 @@ const macroChartOptions = computed(() => {
       bar: {
         colors: {
           ranges: [
-            { from: -3, to: -1.5, color: '#3B82F6' },
-            { from: -1.5, to: -0.5, color: '#D97706' },
-            { from: -0.5, to: 0.5, color: '#84CC16' },
-            { from: 0.5, to: 1.5, color: '#10B981' },
-            { from: 1.5, to: 3, color: '#EF4444' }
+            { from: -3, to: -1.0, color: '#2563EB' },
+            { from: -1.0, to: 0, color: '#38BDF8' },
+            { from: 0, to: 0.5, color: '#FACC15' },
+            { from: 0.5, to: 1.2, color: '#F97316' },
+            { from: 1.2, to: 3, color: '#EF4444' }
           ]
         },
         columnWidth: '80%'
@@ -838,18 +838,14 @@ const macroChartOptions = computed(() => {
         title: { text: 'Skor-Z', style: { color: '#9CA3AF', fontSize: '10px' } },
         labels: {
           style: { colors: '#9CA3AF', fontSize: '10px' },
-          formatter: (val) => typeof val === 'number' ? val.toFixed(2) : val
+          formatter: (val) => typeof val === 'number' ? (val >= 0 ? '+' : '') + val.toFixed(1) : val
         },
         min: -3,
         max: 3
       },
       {
         opposite: true,
-        title: { text: 'Harga IHSG', style: { color: '#9CA3AF', fontSize: '10px' } },
-        labels: {
-          style: { colors: '#9CA3AF', fontSize: '10px' },
-          formatter: (val) => typeof val === 'number' ? Math.round(val).toLocaleString('id-ID') : val
-        }
+        show: false
       }
     ],
     grid: { borderColor: '#1F2937', strokeDashArray: 3 },

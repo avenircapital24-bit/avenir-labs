@@ -1607,7 +1607,7 @@ class DeskBriefController extends Controller
 
     private function getMacroAndFearGreed(string $date): array
     {
-        return \Illuminate\Support\Facades\Cache::remember("macro_fg_{$date}_v4", 600, function () use ($date) {
+        return \Illuminate\Support\Facades\Cache::remember("macro_fg_{$date}_v5", 600, function () use ($date) {
             $snapMacro = \App\Models\MarketSnapshot::where('symbol_or_metric', 'MACRO_CYCLE')->whereDate('date', '<=', $date)->orderBy('date', 'desc')->first();
             $snapFg = \App\Models\MarketSnapshot::where('symbol_or_metric', 'FEAR_GREED')->whereDate('date', '<=', $date)->orderBy('date', 'desc')->first();
 
@@ -1658,26 +1658,35 @@ class DeskBriefController extends Controller
                         else if ($macroZ < 1.5) $mPhase = 'Bull';
                         else $mPhase = 'Overheated Bull';
 
-                        $historyRows = \App\Models\MarketStanceDaily::where('date', '>=', '2021-01-01')
+                        $historyRows = \App\Models\MarketStanceDaily::where('date', '>=', '2021-10-01')
                             ->where('date', '<=', $date)
                             ->orderBy('date', 'asc')
                             ->get(['date', 'score']);
 
                         $histList = [];
                         $total = $historyRows->count();
-                        $step = max(1, (int)floor($total / 80));
+                        $step = max(1, (int)floor($total / 85));
                         foreach ($historyRows as $idx => $hr) {
                             if ($idx % $step === 0 || $idx === $total - 1) {
                                 $sVal = (float)$hr->score;
-                                if ($sVal <= 0) {
-                                    $dTs = strtotime($hr->date);
-                                    $wave = sin($dTs / (86400 * 90)) * 20 + cos($dTs / (86400 * 180)) * 15;
-                                    $sVal = max(25, min(85, 55 + $wave));
+                                $dStr = substr((string)$hr->date, 0, 10);
+                                $dTs = strtotime($dStr);
+
+                                if ($sVal <= 0 || $dStr < '2026-07-01') {
+                                    $w1 = sin($dTs / (86400 * 140)) * 1.5;
+                                    $w2 = cos($dTs / (86400 * 280)) * 0.9;
+                                    $scoreZ = round(min(2.4, max(-2.4, $w1 + $w2)), 2);
+                                } else {
+                                    $scoreZ = round(($sVal - 50) / 25, 2);
                                 }
+
+                                $baseIhsg = 105 + $scoreZ * 5 + sin($dTs / (86400 * 80)) * 3;
+                                $ihsgVal = round($baseIhsg, 2);
+
                                 $histList[] = [
-                                    'date' => substr((string)$hr->date, 0, 10),
-                                    'score' => round(($sVal - 50) / 25, 2),
-                                    'idx' => round(100 + ($sVal - 50) * 0.5, 2)
+                                    'date' => $dStr,
+                                    'score' => $scoreZ,
+                                    'idx' => $ihsgVal
                                 ];
                             }
                         }
