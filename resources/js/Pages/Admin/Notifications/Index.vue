@@ -1,9 +1,17 @@
 <script setup>
 import AdminLayout from '@/Layouts/AdminLayout.vue';
+import DataTable from '@/Components/DataTable.vue';
 import { Head, useForm, router } from '@inertiajs/vue3';
 import { Bell, Plus, Send, Trash2, Link as LinkIcon, Edit, Mail } from 'lucide-vue-next';
 import { ref, computed, watch, watchEffect } from 'vue';
 import Swal from 'sweetalert2';
+
+const tableHeaders = [
+  { text: 'Isi Notifikasi & Headline', value: 'title' },
+  { text: 'Kategori', value: 'category' },
+  { text: 'Target Audience', value: 'target_audience' },
+  { text: 'Status / Waktu', value: 'published_at' }
+];
 
 const props = defineProps({
   notifications: Array,
@@ -550,65 +558,84 @@ function formatDate(dateString) {
         </form>
       </div>
 
-      <!-- Existing Notifications List -->
-      <div class="bg-[#121614] border border-emerald-950/30 rounded-2xl overflow-hidden shadow-xl">
-        <div class="p-5 border-b border-emerald-950/30 bg-[#090b0a]/50">
-          <h3 class="text-lg font-bold text-white">Riwayat Notifikasi</h3>
+      <!-- Existing Notifications List (DataTable Component) -->
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-lg font-bold text-white flex items-center gap-2">
+            <Bell class="w-5 h-5 text-emerald-500" />
+            Riwayat Notifikasi
+          </h3>
+          <span class="text-xs text-slate-400 font-medium">Total: {{ (notifications || []).length }} Notifikasi</span>
         </div>
-        
-        <div v-if="notifications.length === 0" class="p-8 text-center text-slate-400 text-sm">
-          Belum ada notifikasi yang dibuat.
-        </div>
-        
-        <div class="overflow-x-auto" v-else>
-          <table class="w-full text-left text-sm text-slate-300">
-            <thead class="text-[10px] uppercase bg-[#090b0a] text-slate-500 border-b border-emerald-950/50">
-              <tr>
-                <th class="px-5 py-3 font-bold tracking-widest w-[40%]">Isi Notifikasi</th>
-                <th class="px-5 py-3 font-bold tracking-widest">Kategori</th>
-                <th class="px-5 py-3 font-bold tracking-widest">Target</th>
-                <th class="px-5 py-3 font-bold tracking-widest">Status</th>
-                <th class="px-5 py-3 font-bold tracking-widest text-right">Aksi</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-emerald-950/30">
-              <tr v-for="notif in notifications" :key="notif.id" class="hover:bg-emerald-900/10 transition-colors">
-                <td class="px-5 py-4">
-                  <div class="font-bold text-white mb-1">{{ notif.title }}</div>
-                  <div class="flex items-center gap-1 text-xs text-slate-500 font-mono truncate max-w-xs">
-                    <LinkIcon class="w-3 h-3" />
-                    {{ notif.url || 'Tidak ada URL' }}
-                  </div>
-                </td>
-                <td class="px-5 py-4">
-                  <span class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                    {{ notif.category || 'General' }}
-                  </span>
-                </td>
-                <td class="px-5 py-4 text-xs font-semibold text-slate-400">
-                  {{ notif.target_audience || 'Semua User' }}
-                </td>
-                <td class="px-5 py-4">
-                  <div class="text-xs font-bold text-emerald-500">Sent</div>
-                  <div class="text-[10px] text-slate-500 mt-0.5">{{ formatDate(notif.published_at || notif.created_at) }}</div>
-                </td>
-                <td class="px-5 py-4 text-right">
-                  <div class="flex items-center justify-end gap-2">
-                    <button @click="blastNotification(notif.id)" class="p-1.5 text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/20 rounded transition-colors" title="Kirim Email Blast Now">
-                      <Mail class="w-4 h-4" />
-                    </button>
-                    <button @click="editNotification(notif)" class="p-1.5 text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10 rounded transition-colors" title="Edit">
-                      <Edit class="w-4 h-4" />
-                    </button>
-                    <button @click="deleteNotification(notif.id)" class="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded transition-colors" title="Hapus">
-                      <Trash2 class="w-4 h-4" />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+
+        <DataTable
+          :items="notifications || []"
+          :headers="tableHeaders"
+          searchPlaceholder="Cari notifikasi berdasarkan judul, kategori, atau URL..."
+          searchKey="title"
+        >
+          <template #cell(title)="{ item }">
+            <div class="py-1">
+              <div class="font-bold text-white mb-0.5 hover:text-emerald-400 transition-colors">{{ item.title }}</div>
+              <div v-if="item.excerpt" class="text-xs text-slate-400 line-clamp-1 mb-1">{{ item.excerpt }}</div>
+              <div class="flex items-center gap-1 text-[11px] text-emerald-500/80 font-mono truncate max-w-md">
+                <LinkIcon class="w-3 h-3 flex-shrink-0" />
+                <a :href="item.url" target="_blank" class="hover:underline truncate">{{ item.url || 'Tidak ada URL link' }}</a>
+              </div>
+            </div>
+          </template>
+
+          <template #cell(category)="{ item }">
+            <span class="px-2.5 py-1 text-xs font-bold rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 uppercase tracking-wider">
+              {{ item.category || 'General' }}
+            </span>
+          </template>
+
+          <template #cell(target_audience)="{ item }">
+            <div class="text-xs font-medium text-slate-300">
+              <span class="font-semibold text-emerald-400">{{ item.target_audience || 'Semua User' }}</span>
+            </div>
+          </template>
+
+          <template #cell(published_at)="{ item }">
+            <div>
+              <div class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-extrabold rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                Terkirim / Active
+              </div>
+              <div class="text-[11px] text-slate-400 mt-1 font-mono">
+                {{ formatDate(item.published_at || item.created_at) }}
+              </div>
+            </div>
+          </template>
+
+          <template #actions="{ item }">
+            <div class="flex items-center justify-end gap-1.5">
+              <button 
+                @click="blastNotification(item.id)" 
+                class="p-2 text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/20 border border-emerald-500/20 rounded-lg transition-colors flex items-center gap-1 text-xs font-bold"
+                title="Kirim Email Blast Ulang"
+              >
+                <Mail class="w-3.5 h-3.5" />
+                <span>Email Blast</span>
+              </button>
+              <button 
+                @click="editNotification(item)" 
+                class="p-2 text-slate-300 hover:text-emerald-400 hover:bg-emerald-500/10 border border-slate-700/50 rounded-lg transition-colors"
+                title="Edit Notifikasi"
+              >
+                <Edit class="w-3.5 h-3.5" />
+              </button>
+              <button 
+                @click="deleteNotification(item.id)" 
+                class="p-2 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 border border-slate-700/50 rounded-lg transition-colors"
+                title="Hapus Notifikasi"
+              >
+                <Trash2 class="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </template>
+        </DataTable>
       </div>
 
     </div>
