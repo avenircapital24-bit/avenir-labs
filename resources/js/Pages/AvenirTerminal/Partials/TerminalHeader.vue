@@ -126,7 +126,7 @@ function scrollTabNav(direction) {
   </div>
 
   <!-- Fullscreen TradingView Modal Container -->
-  <div id="tvModalOverlay" class="tv-modal-overlay">
+  <div id="tvModalOverlay" class="tv-modal-overlay" style="display:none">
     <div class="tv-modal-content">
       <div class="tv-modal-header">
         <div class="tv-modal-title flex items-center gap-3">

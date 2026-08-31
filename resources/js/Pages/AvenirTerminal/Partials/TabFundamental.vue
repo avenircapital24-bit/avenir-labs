@@ -12,28 +12,32 @@ let finLoadingListener = null;
 let finLoadedListener = null;
 
 onMounted(() => {
-  // Check if terminal data & engine are already loaded
-  if (typeof window.bootTerminal === 'function' && window.__TERMINAL_BOOTED) {
-    setTimeout(() => { isTabLoading.value = false; }, 250);
-  }
+  // Keep loading true on document ready until fundamental dataset & components are ready
+  isTabLoading.value = true;
 
   bootListener = () => {
-    setTimeout(() => { isTabLoading.value = false; }, 300);
+    setTimeout(() => { isTabLoading.value = false; }, 350);
   };
   switchListener = (e) => {
-    isTabLoading.value = true;
+    const view = e.detail?.view || '';
+    if (!view || view === 'financial') {
+      isTabLoading.value = true;
+    }
   };
   switchedListener = (e) => {
     const view = e.detail?.view || '';
     if (!view || view === 'financial') {
-      setTimeout(() => { isTabLoading.value = false; }, 250);
+      const code = typeof window !== 'undefined' ? window.active : null;
+      if (code && typeof window !== 'undefined' && window.QREAL && window.QREAL[code]) {
+        setTimeout(() => { isTabLoading.value = false; }, 300);
+      }
     }
   };
   finLoadingListener = () => {
     isTabLoading.value = true;
   };
   finLoadedListener = () => {
-    setTimeout(() => { isTabLoading.value = false; }, 250);
+    setTimeout(() => { isTabLoading.value = false; }, 350);
   };
 
   window.addEventListener('terminal-booted', bootListener);
@@ -42,10 +46,16 @@ onMounted(() => {
   window.addEventListener('emiten-financials-loading', finLoadingListener);
   window.addEventListener('emiten-financials-loaded', finLoadedListener);
 
+  // Check if financial data for active emiten is already present
+  const activeCode = typeof window !== 'undefined' ? window.active : null;
+  if (activeCode && typeof window !== 'undefined' && window.QREAL && window.QREAL[activeCode]) {
+    setTimeout(() => { isTabLoading.value = false; }, 300);
+  }
+
   // Safety fallback timeout
   setTimeout(() => {
     isTabLoading.value = false;
-  }, 1500);
+  }, 4000);
 });
 
 onUnmounted(() => {
