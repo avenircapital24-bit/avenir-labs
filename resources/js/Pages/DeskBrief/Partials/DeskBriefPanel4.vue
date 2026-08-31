@@ -781,7 +781,7 @@ const macroSeries = computed(() => {
       data: history.map(h => ({ x: String(h.date), y: Number(h.score) }))
     },
     {
-      name: 'Garis Indeks',
+      name: 'Harga IHSG',
       type: 'line',
       data: history.map(h => ({ x: String(h.date), y: Number(h.idx) }))
     }
@@ -801,9 +801,11 @@ const macroChartOptions = computed(() => {
       bar: {
         colors: {
           ranges: [
-            { from: -3, to: -0.5, color: '#3B82F6' },
-            { from: -0.5, to: 0.5, color: '#D97706' },
-            { from: 0.5, to: 3, color: '#10B981' }
+            { from: -3, to: -1.5, color: '#3B82F6' },
+            { from: -1.5, to: -0.5, color: '#D97706' },
+            { from: -0.5, to: 0.5, color: '#84CC16' },
+            { from: 0.5, to: 1.5, color: '#10B981' },
+            { from: 1.5, to: 3, color: '#EF4444' }
           ]
         },
         columnWidth: '80%'
@@ -834,19 +836,33 @@ const macroChartOptions = computed(() => {
     yaxis: [
       {
         title: { text: 'Skor-Z', style: { color: '#9CA3AF', fontSize: '10px' } },
-        labels: { style: { colors: '#9CA3AF', fontSize: '10px' } },
+        labels: {
+          style: { colors: '#9CA3AF', fontSize: '10px' },
+          formatter: (val) => typeof val === 'number' ? val.toFixed(2) : val
+        },
         min: -3,
         max: 3
       },
       {
         opposite: true,
-        title: { text: 'Indeks Dasar', style: { color: '#9CA3AF', fontSize: '10px' } },
-        labels: { style: { colors: '#9CA3AF', fontSize: '10px' } }
+        title: { text: 'Harga IHSG', style: { color: '#9CA3AF', fontSize: '10px' } },
+        labels: {
+          style: { colors: '#9CA3AF', fontSize: '10px' },
+          formatter: (val) => typeof val === 'number' ? Math.round(val).toLocaleString('id-ID') : val
+        }
       }
     ],
     grid: { borderColor: '#1F2937', strokeDashArray: 3 },
     legend: { show: false },
-    tooltip: { theme: 'dark' }
+    tooltip: {
+      theme: 'dark',
+      y: {
+        formatter: function(val, { seriesIndex }) {
+          if (seriesIndex === 1) return Math.round(val).toLocaleString('id-ID') + ' pts';
+          return (val >= 0 ? '+' : '') + Number(val).toFixed(2);
+        }
+      }
+    }
   };
 });
 </script>
