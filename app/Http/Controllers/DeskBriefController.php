@@ -1603,7 +1603,7 @@ class DeskBriefController extends Controller
 
     private function getMacroAndFearGreed(string $date): array
     {
-        return \Illuminate\Support\Facades\Cache::remember("macro_fg_{$date}_v6", 600, function () use ($date) {
+        return \Illuminate\Support\Facades\Cache::remember("macro_fg_{$date}_v7", 600, function () use ($date) {
             $snapMacro = \App\Models\MarketSnapshot::where('symbol_or_metric', 'MACRO_CYCLE')->whereDate('date', '<=', $date)->orderBy('date', 'desc')->first();
             $snapFg = \App\Models\MarketSnapshot::where('symbol_or_metric', 'FEAR_GREED')->whereDate('date', '<=', $date)->orderBy('date', 'desc')->first();
 
@@ -1701,41 +1701,37 @@ class DeskBriefController extends Controller
                         }
                         $priceArray = array_values($priceSeries);
 
+                        // 4. Generate daily Z-score for EVERY single trading day (no downsampling)
                         $histList = [];
-                        $total = count($allDates);
-                        $step = max(1, (int)floor($total / 90));
-
                         foreach ($allDates as $idx => $dStr) {
-                            if ($idx % $step === 0 || $idx === $total - 1) {
-                                $ihsgVal = $priceSeries[$dStr] ?? null;
-                                if (!$ihsgVal && !empty($priceArray)) {
-                                    $ihsgVal = end($priceArray);
-                                }
+                            $ihsgVal = $priceSeries[$dStr] ?? null;
+                            if (!$ihsgVal && !empty($priceArray)) {
+                                $ihsgVal = end($priceArray);
+                            }
 
-                                if (isset($stanceMap[$dStr]) && (float)$stanceMap[$dStr] > 0) {
-                                    $scoreZ = round(((float)$stanceMap[$dStr] - 50) / 25, 2);
-                                } else if ($ihsgVal && count($priceArray) > 5) {
-                                    $pos = array_search($ihsgVal, $priceArray);
-                                    $pIdx = $pos !== false ? $pos : $idx;
-                                    $window = array_slice($priceArray, max(0, $pIdx - 60), 60);
-                                    if (count($window) > 5) {
-                                        $mean = array_sum($window) / count($window);
-                                        $variance = array_reduce($window, fn($carry, $item) => $carry + pow($item - $mean, 2), 0) / count($window);
-                                        $std = sqrt($variance) ?: 1.0;
-                                        $scoreZ = round(min(2.5, max(-2.5, ($ihsgVal - $mean) / $std)), 2);
-                                    } else {
-                                        $scoreZ = 0.0;
-                                    }
+                            if (isset($stanceMap[$dStr]) && (float)$stanceMap[$dStr] > 0) {
+                                $scoreZ = round(((float)$stanceMap[$dStr] - 50) / 25, 2);
+                            } else if ($ihsgVal && count($priceArray) > 5) {
+                                $pos = array_search($ihsgVal, $priceArray);
+                                $pIdx = $pos !== false ? $pos : $idx;
+                                $window = array_slice($priceArray, max(0, $pIdx - 60), 60);
+                                if (count($window) > 5) {
+                                    $mean = array_sum($window) / count($window);
+                                    $variance = array_reduce($window, fn($carry, $item) => $carry + pow($item - $mean, 2), 0) / count($window);
+                                    $std = sqrt($variance) ?: 1.0;
+                                    $scoreZ = round(min(2.5, max(-2.5, ($ihsgVal - $mean) / $std)), 2);
                                 } else {
                                     $scoreZ = 0.0;
                                 }
-
-                                $histList[] = [
-                                    'date' => $dStr,
-                                    'score' => $scoreZ,
-                                    'idx' => round($ihsgVal ?: 7000.0, 2)
-                                ];
+                            } else {
+                                $scoreZ = 0.0;
                             }
+
+                            $histList[] = [
+                                'date' => $dStr,
+                                'score' => $scoreZ,
+                                'idx' => round($ihsgVal ?: 7000.0, 2)
+                            ];
                         }
 
                         $macroData = [
