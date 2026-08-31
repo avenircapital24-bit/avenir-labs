@@ -302,6 +302,7 @@ class NotificationController extends Controller
             <div class="container">
                 <!-- Branding Header -->
                 <div class="header-brand">
+                    <img src="https://researchavenir.com/favicon.png" alt="Avenir Research Logo" style="width: 44px; height: 44px; margin-bottom: 8px; border-radius: 10px; display: inline-block; vertical-align: middle;">
                     <h1 class="brand-title">Avenir Research</h1>
                     <div class="brand-sub">EQUITY RESEARCH &middot; INDONESIA</div>
                 </div>
