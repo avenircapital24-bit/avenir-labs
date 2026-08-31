@@ -1,510 +1,388 @@
 <template>
-  <div class="card span12" style="padding:24px; margin-bottom:24px; display:block">
-    <!-- DESKTOP HEADER -->
-    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-3 gap-4">
-      <div>
-        <div class="flex items-center gap-3 flex-wrap">
-          <h2 class="text-xl font-bold text-white tracking-tight" style="margin:0">
-            <span style="color:#888; font-weight:700; margin-right:6px">4.</span>REGIME &amp; FLOW
-          </h2>
+  <div class="span12 mb-6" id="p4Card">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      
+      <!-- 4c. FEAR & GREED IDX (ORDER 1 ON NARROW / MOBILE, RIGHT COL 4 ON DESKTOP) -->
+      <div class="lg:col-span-4 lg:order-2 order-1 bg-[var(--card)] border border-[var(--line2)] rounded-xl p-5 shadow-lg flex flex-col justify-between" id="card4c">
+        <div>
+          <!-- Header 4c -->
+          <div class="flex items-center justify-between mb-1">
+            <h3 class="text-sm font-bold text-white tracking-wide uppercase flex items-center gap-2">
+              <span class="text-emerald-400 font-mono font-extrabold">4c.</span> FEAR &amp; GREED IDX
+            </h3>
+            <span class="text-[10px] font-mono text-[var(--muted)]">0 – 100</span>
+          </div>
+          <p class="text-[11px] text-[var(--muted)] mb-4">
+            {{ fgMeta.emitenCount || '957' }} emiten · 5 komponen · data {{ fgMeta.dataDate || '28 Agu 2026' }}
+          </p>
 
-          <!-- Dropdown chart selector -->
-          <div class="p4dd" :class="{ open: ddOpen }" @click.stop="ddOpen = !ddOpen">
-            <button class="p4dd-btn">
-              <span id="p4DdLabel">{{ selectedChartLabel }}</span>
-              <span class="p4dd-arw">▾</span>
-            </button>
-            <div class="p4dd-menu">
-              <div class="p4dd-item" :class="{ on: selectedChart === 'regime' }" @click.stop="selectChart('regime')">
-                <div style="display:flex;align-items:center;gap:10px">
-                  <span class="p4dd-dot" style="background:#5FA0D8"></span>
-                  <span>Regime Score</span>
-                </div>
-                <span class="p4dd-check">✓</span>
+          <!-- Speedometer 180° SVG Gauge Container -->
+          <div class="relative w-full max-w-[280px] mx-auto flex flex-col items-center justify-center my-2">
+            <svg viewBox="0 0 200 120" class="w-full h-auto overflow-visible">
+              <defs>
+                <!-- Dropshadow for gauge needle pin -->
+                <filter id="gaugeShadow" x="-20%" y="-20%" width="140%" height="140%">
+                  <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#000000" flood-opacity="0.5"/>
+                </filter>
+              </defs>
+
+              <!-- 5 Arc Bands (Total 180°, 36° each band) -->
+              <!-- Outer Radius: 85, Inner Radius: 55, Center: (100, 100) -->
+              <!-- Band 1: Extreme Fear (0-25 => 180° to 135°) -->
+              <path d="M 15 100 A 85 85 0 0 1 39.9 39.9 L 57.6 57.6 A 60 60 0 0 0 40 100 Z" fill="#B91C1C" />
+              <!-- Band 2: Fear (25-45 => 135° to 99°) -->
+              <path d="M 39.9 39.9 A 85 85 0 0 1 86.7 16.1 L 90.6 40.8 A 60 60 0 0 0 57.6 57.6 Z" fill="#EF4444" />
+              <!-- Band 3: Neutral (45-55 => 99° to 81°) -->
+              <path d="M 86.7 16.1 A 85 85 0 0 1 113.3 16.1 L 109.4 40.8 A 60 60 0 0 0 90.6 40.8 Z" fill="#F59E0B" />
+              <!-- Band 4: Greed (55-75 => 81° to 45°) -->
+              <path d="M 113.3 16.1 A 85 85 0 0 1 160.1 39.9 L 142.4 57.6 A 60 60 0 0 0 109.4 40.8 Z" fill="#10B981" />
+              <!-- Band 5: Extreme Greed (75-100 => 45° to 0°) -->
+              <path d="M 160.1 39.9 A 85 85 0 0 1 185 100 L 160 100 A 60 60 0 0 0 142.4 57.6 Z" fill="#047857" />
+
+              <!-- Needle Pointer (Rotating around (100, 100)) -->
+              <g :style="{ transform: `rotate(${needleAngle}deg)`, transformOrigin: '100px 100px', transition: 'transform 0.5s ease-out' }">
+                <!-- Sharp Triangular Needle -->
+                <polygon points="100,103 96,100 100,18 104,100" :fill="fgColor" filter="url(#gaugeShadow)" />
+                <!-- Pin Circle at base -->
+                <circle cx="100" cy="100" r="5" fill="#FFFFFF" />
+                <circle cx="100" cy="100" r="2.5" :fill="fgColor" />
+              </g>
+
+              <!-- Center Score Display -->
+              <text x="100" y="82" text-anchor="middle" class="font-mono text-3xl font-extrabold" :fill="fgColor">{{ currentFgScore }}</text>
+              <text x="100" y="96" text-anchor="middle" class="text-[11px] font-bold tracking-wider uppercase" :fill="fgColor">{{ fgPhaseLabel }}</text>
+
+              <!-- Scale Marks 0 and 100 -->
+              <text x="18" y="114" class="text-[10px] font-mono fill-gray-400">0</text>
+              <text x="182" y="114" class="text-[10px] font-mono fill-gray-400" text-anchor="end">100</text>
+            </svg>
+          </div>
+        </div>
+
+        <!-- 5 Band Color Legend Pills -->
+        <div class="mt-4 pt-3 border-t border-[var(--line2)] flex flex-wrap justify-between gap-1 text-[10px] font-semibold">
+          <div class="flex items-center gap-1">
+            <span class="w-2.5 h-2.5 rounded-sm bg-[#B91C1C]"></span>
+            <span class="text-gray-300">Extreme Fear <span class="text-[9px] text-[var(--muted)]">0-25</span></span>
+          </div>
+          <div class="flex items-center gap-1">
+            <span class="w-2.5 h-2.5 rounded-sm bg-[#EF4444]"></span>
+            <span class="text-gray-300">Fear <span class="text-[9px] text-[var(--muted)]">25-45</span></span>
+          </div>
+          <div class="flex items-center gap-1">
+            <span class="w-2.5 h-2.5 rounded-sm bg-[#F59E0B]"></span>
+            <span class="text-gray-300">Neutral <span class="text-[9px] text-[var(--muted)]">45-55</span></span>
+          </div>
+          <div class="flex items-center gap-1">
+            <span class="w-2.5 h-2.5 rounded-sm bg-[#10B981]"></span>
+            <span class="text-gray-300">Greed <span class="text-[9px] text-[var(--muted)]">55-75</span></span>
+          </div>
+          <div class="flex items-center gap-1">
+            <span class="w-2.5 h-2.5 rounded-sm bg-[#047857]"></span>
+            <span class="text-gray-300">Extreme Greed <span class="text-[9px] text-[var(--muted)]">75-100</span></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4b. SIKLUS MAKRO (ORDER 2 ON NARROW / MOBILE, LEFT COL 8 ON DESKTOP) -->
+      <div class="lg:col-span-8 lg:order-1 order-2 bg-[var(--card)] border border-[var(--line2)] rounded-xl p-5 shadow-lg flex flex-col justify-between" id="card4b">
+        <div>
+          <!-- Header 4b -->
+          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-3 gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-white tracking-wide uppercase flex items-center gap-2">
+                <span class="text-blue-400 font-mono font-extrabold">4b.</span> SIKLUS MAKRO
+              </h3>
+              <div class="flex items-baseline gap-2 mt-1 flex-wrap">
+                <span class="text-xl font-extrabold tracking-tight" :style="{ color: macroPhaseColor }">
+                  {{ macroPhaseName }}
+                </span>
+                <span class="text-xs text-[var(--muted)] font-mono">
+                  sejak {{ macroPhaseSince }} · skor {{ macroZScoreStr }}
+                </span>
               </div>
-              <div class="p4dd-item" :class="{ on: selectedChart === 'momentum' }" @click.stop="selectChart('momentum')">
-                <div style="display:flex;align-items:center;gap:10px">
-                  <span class="p4dd-dot" style="background:#FFFFFF"></span>
-                  <span>Foreign Momentum</span>
-                </div>
-                <span class="p4dd-check">✓</span>
-              </div>
-              <div class="p4dd-item" :class="{ on: selectedChart === 'stress' }" @click.stop="selectChart('stress')">
-                <div style="display:flex;align-items:center;gap:10px">
-                  <span class="p4dd-dot" style="background:#FFFFFF"></span>
-                  <span>Market Stress Engine</span>
-                </div>
-                <span class="p4dd-check">✓</span>
-              </div>
+            </div>
+
+            <!-- Timeframe selector -->
+            <div class="flex items-center gap-1 bg-[var(--bg2)] p-1 rounded-md text-xs">
+              <button 
+                v-for="tf in macroTimeframes" 
+                :key="tf"
+                @click="activeMacroTf = tf"
+                :class="['px-2.5 py-0.5 rounded font-mono font-bold transition-all', activeMacroTf === tf ? 'bg-blue-600 text-white shadow' : 'text-gray-400 hover:text-white']">
+                {{ tf }}
+              </button>
+            </div>
+          </div>
+
+          <!-- Main Bar Chart Container (Historical Z-Score Bar Chart + Index Line) -->
+          <div class="h-56 w-full relative my-2">
+            <VueApexCharts
+              v-if="macroSeries.length"
+              type="line"
+              height="100%"
+              :options="macroChartOptions"
+              :series="macroSeries"
+            />
+            <div v-else class="h-full flex items-center justify-center text-xs text-gray-500 font-mono">
+              Memuat data Siklus Makro...
             </div>
           </div>
         </div>
 
-        <!-- Latest Value & Subtitle Info -->
-        <div class="mt-2 flex items-baseline gap-3 flex-wrap">
-          <span class="text-3xl font-bold text-white" style="font-variant-numeric:tabular-nums">
-            {{ chartStats.current }}
-          </span>
-          <span class="text-sm font-semibold px-2.5 py-1 rounded-md" :style="{ color: chartColor, background: 'var(--inset)', border: '1px solid var(--line2)' }">
-            {{ chartStats.lvl }}
-          </span>
-          <span class="text-xs font-medium" style="color:var(--muted)">
-            {{ subTitleText }}
-          </span>
+        <!-- 3 Component Indicators Row Below Chart -->
+        <div class="mt-3 pt-3 border-t border-[var(--line2)] grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <!-- Foreign Flow -->
+          <div class="bg-[var(--bg2)] p-2.5 rounded-lg border border-[var(--line2)]">
+            <div class="flex justify-between items-center mb-1 font-mono">
+              <span class="text-[11px] text-gray-400">Aliran asing</span>
+              <span class="font-bold" :class="components.k4.z >= 0 ? 'text-emerald-400' : 'text-rose-400'">
+                {{ components.k4.valStr }} ({{ components.k4.zStr }})
+              </span>
+            </div>
+            <!-- Two-way Progress Bar -->
+            <div class="w-full bg-gray-800 h-1.5 rounded-full overflow-hidden relative flex items-center">
+              <div class="absolute left-1/2 top-0 bottom-0 w-[1px] bg-gray-500 z-10"></div>
+              <div 
+                class="h-full rounded-full transition-all"
+                :class="components.k4.z >= 0 ? 'bg-emerald-500' : 'bg-rose-500'"
+                :style="{
+                  width: Math.min(Math.abs(components.k4.z) / 3 * 50, 50) + '%',
+                  marginLeft: components.k4.z >= 0 ? '50%' : 'calc(50% - ' + Math.min(Math.abs(components.k4.z) / 3 * 50, 50) + '%)'
+                }">
+              </div>
+            </div>
+          </div>
+
+          <!-- Order Book -->
+          <div class="bg-[var(--bg2)] p-2.5 rounded-lg border border-[var(--line2)]">
+            <div class="flex justify-between items-center mb-1 font-mono">
+              <span class="text-[11px] text-gray-400">Buku order</span>
+              <span class="font-bold" :class="components.k5.z >= 0 ? 'text-emerald-400' : 'text-rose-400'">
+                {{ components.k5.valStr }} ({{ components.k5.zStr }})
+              </span>
+            </div>
+            <!-- Two-way Progress Bar -->
+            <div class="w-full bg-gray-800 h-1.5 rounded-full overflow-hidden relative flex items-center">
+              <div class="absolute left-1/2 top-0 bottom-0 w-[1px] bg-gray-500 z-10"></div>
+              <div 
+                class="h-full rounded-full transition-all"
+                :class="components.k5.z >= 0 ? 'bg-emerald-500' : 'bg-rose-500'"
+                :style="{
+                  width: Math.min(Math.abs(components.k5.z) / 3 * 50, 50) + '%',
+                  marginLeft: components.k5.z >= 0 ? '50%' : 'calc(50% - ' + Math.min(Math.abs(components.k5.z) / 3 * 50, 50) + '%)'
+                }">
+              </div>
+            </div>
+          </div>
+
+          <!-- Participation -->
+          <div class="bg-[var(--bg2)] p-2.5 rounded-lg border border-[var(--line2)]">
+            <div class="flex justify-between items-center mb-1 font-mono">
+              <span class="text-[11px] text-gray-400">Partisipasi</span>
+              <span class="font-bold" :class="components.k6.z >= 0 ? 'text-emerald-400' : 'text-rose-400'">
+                {{ components.k6.valStr }} ({{ components.k6.zStr }})
+              </span>
+            </div>
+            <!-- Two-way Progress Bar -->
+            <div class="w-full bg-gray-800 h-1.5 rounded-full overflow-hidden relative flex items-center">
+              <div class="absolute left-1/2 top-0 bottom-0 w-[1px] bg-gray-500 z-10"></div>
+              <div 
+                class="h-full rounded-full transition-all"
+                :class="components.k6.z >= 0 ? 'bg-emerald-500' : 'bg-rose-500'"
+                :style="{
+                  width: Math.min(Math.abs(components.k6.z) / 3 * 50, 50) + '%',
+                  marginLeft: components.k6.z >= 0 ? '50%' : 'calc(50% - ' + Math.min(Math.abs(components.k6.z) / 3 * 50, 50) + '%)'
+                }">
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
-      <!-- Timeframe selector buttons -->
-      <div class="flex flex-wrap gap-1 p-1 rounded-lg" style="background:var(--bg2)">
-        <button 
-          v-for="tf in timeframes" 
-          :key="tf"
-          @click="activeTimeframe = tf"
-          :class="['px-3 py-1 text-xs font-medium rounded-md transition-colors', activeTimeframe === tf ? 'text-white shadow-sm' : 'hover:text-white']"
-          :style="activeTimeframe === tf ? 'background:var(--card)' : 'color:var(--muted)'"
-        >
-          {{ tf }}
-        </button>
-      </div>
-    </div>
-
-    <!-- END VALUES SUMMARY BADGES / LEGEND -->
-    <div v-if="endValues.length" class="flex flex-wrap gap-4 mb-3 text-xs font-semibold px-1">
-      <div v-for="(ev, idx) in endValues" :key="idx" class="flex items-center gap-1.5" :style="{ color: ev.color }">
-        <span class="w-2.5 h-2.5 rounded-full" :style="{ background: ev.color }"></span>
-        <span>{{ ev.label }}: {{ ev.value }}</span>
-      </div>
-    </div>
-
-    <!-- MAIN CHART AREA -->
-    <div class="h-80 w-full relative">
-      <VueApexCharts
-        v-if="chartSeries.length && filteredHistoricalScores.length"
-        :key="selectedChart + '_' + activeTimeframe"
-        type="line"
-        height="100%"
-        :options="chartOptions"
-        :series="chartSeries"
-      />
-      <div v-else class="h-full flex items-center justify-center text-gray-500">
-        No historical data available
-      </div>
-    </div>
-
-    <!-- BOTTOM STATS CARDS -->
-    <div class="smstats grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
-      <div class="sms">
-        <div class="k">CURRENT {{ selectedChartLabel.toUpperCase() }}</div>
-        <div class="v" :style="{ color: chartColor }">{{ chartStats.current }}</div>
-        <div class="s">{{ chartStats.lvl }}</div>
-      </div>
-      <div class="sms">
-        <div class="k">AVG ({{ activeTimeframe }})</div>
-        <div class="v">{{ chartStats.avg }}</div>
-        <div class="s">Rata-rata periode</div>
-      </div>
-      <div class="sms">
-        <div class="k">RANGE ({{ activeTimeframe }})</div>
-        <div class="v">{{ chartStats.min }}–{{ chartStats.max }}</div>
-        <div class="s">Min–Max skor</div>
-      </div>
-    </div>
-
-    <div class="csrc mt-3 text-xs" style="color:var(--faint)">
-      Source: Avenir Research — {{ sourceDesc }} — {{ activeTimeframe }} EOD
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed } from 'vue';
 import VueApexCharts from 'vue3-apexcharts';
-import { CHARTS } from './MockDataPanel567.js';
 
 const props = defineProps({
-  historicalScores: { type: Array, default: () => [] },
-  ihsgHistory: { type: Array, default: () => [] },
+  macroCycle: { type: Object, default: null },
+  fearGreed: { type: Object, default: null },
+  historicalScores: { type: Array, default: () => [] }
 });
 
-const ddOpen = ref(false);
-const selectedChart = ref('regime'); // Default to 'regime'
-const timeframes = ['1M', '3M', '6M', 'YTD', '1Y', 'All'];
-const activeTimeframe = ref('All');
+const macroTimeframes = ['1T', '3T', '5T', 'ALL'];
+const activeMacroTf = ref('ALL');
 
-const closeDd = () => { ddOpen.value = false; };
-onMounted(() => { document.addEventListener('click', closeDd); });
-onUnmounted(() => { document.removeEventListener('click', closeDd); });
-
-function selectChart(val) {
-  selectedChart.value = val;
-  ddOpen.value = false;
-}
-
-const selectedChartLabel = computed(() => {
-  if (selectedChart.value === 'regime') return 'Regime Score';
-  if (selectedChart.value === 'momentum') return 'Foreign Momentum';
-  if (selectedChart.value === 'stress') return 'Market Stress Engine';
-  return '';
+// ----------------------------------------------------
+// 4c. FEAR & GREED COMPUTED
+// ----------------------------------------------------
+const fgMeta = computed(() => {
+  return {
+    emitenCount: props.fearGreed?.emiten_count ?? '957',
+    dataDate: props.fearGreed?.date ?? '28 Agu 2026'
+  };
 });
 
-const chartColor = computed(() => {
-  if (selectedChart.value === 'regime') return '#5FA0D8';
-  if (selectedChart.value === 'momentum') return '#FFFFFF';
-  if (selectedChart.value === 'stress') return '#FFFFFF';
-  return '#FFFFFF';
+const currentFgScore = computed(() => {
+  return props.fearGreed?.score ?? 43;
 });
 
-const sourceDesc = computed(() => {
-  if (selectedChart.value === 'regime') return 'engine Avenir 5-komponen';
-  if (selectedChart.value === 'momentum') return 'foreign flow momentum & exhaustion model';
-  if (selectedChart.value === 'stress') return 'IHSG, USD/IDR, Indonesia 10Y, and foreign-flow historical data';
-  return '';
+const needleAngle = computed(() => {
+  const score = Math.max(0, Math.min(100, currentFgScore.value));
+  // Map 0 -> -90 deg (left), 100 -> 90 deg (right)
+  return -90 + (score * 1.8);
 });
 
-const effectiveScores = computed(() => {
-  if (props.historicalScores && props.historicalScores.length) {
-    return props.historicalScores;
-  }
-  
-  if (!CHARTS) return [];
-  
-  const dateMap = {};
-  
-  const fm = CHARTS.foreign_momentum;
-  if (fm && fm.raw_dates) {
-    for (let i = 0; i < fm.raw_dates.length; i++) {
-      const d = fm.raw_dates[i];
-      dateMap[d] = {
-        date: d,
-        score: 50,
-        flow_momentum_v2_score: fm.values?.[i] ?? 50,
-        flow_exhaustion_score: fm.exhaustion?.[i] ?? 20,
-        reversal_probability: fm.reversal?.[i] ?? 50,
-        market_stress_composite: 50,
-        macro_stress: 50,
-        flow_internal_stress: 50,
-        label: 'Neutral',
-      };
+const fgPhaseLabel = computed(() => {
+  const score = currentFgScore.value;
+  if (score < 25) return 'EXTREME FEAR';
+  if (score < 45) return 'FEAR';
+  if (score < 55) return 'NEUTRAL';
+  if (score < 75) return 'GREED';
+  return 'EXTREME GREED';
+});
+
+const fgColor = computed(() => {
+  const score = currentFgScore.value;
+  if (score < 25) return '#B91C1C';
+  if (score < 45) return '#EF4444';
+  if (score < 55) return '#F59E0B';
+  if (score < 75) return '#10B981';
+  return '#047857';
+});
+
+// ----------------------------------------------------
+// 4b. SIKLUS MAKRO COMPUTED
+// ----------------------------------------------------
+const macroZScore = computed(() => {
+  return props.macroCycle?.score ?? -1.26;
+});
+
+const macroZScoreStr = computed(() => {
+  const z = macroZScore.value;
+  return (z >= 0 ? '+' : '') + z.toFixed(2).replace('.', ',');
+});
+
+const macroPhaseName = computed(() => {
+  const z = macroZScore.value;
+  if (z < -1.5) return 'Extreme Bear';
+  if (z < -0.5) return 'Bear';
+  if (z < 0.5) return 'Early Bull';
+  if (z < 1.5) return 'Bull';
+  return 'Overheated Bull';
+});
+
+const macroPhaseColor = computed(() => {
+  const z = macroZScore.value;
+  if (z < -1.5) return '#3B82F6';
+  if (z < -0.5) return '#60A5FA';
+  if (z < 0.5) return '#F59E0B';
+  if (z < 1.5) return '#10B981';
+  return '#059669';
+});
+
+const macroPhaseSince = computed(() => {
+  return props.macroCycle?.phase_since ?? '19 Mei 2026';
+});
+
+const components = computed(() => {
+  const c = props.macroCycle?.components ?? {};
+  return {
+    k4: {
+      valStr: c.k4?.value_str ?? '-6,7%',
+      zStr: (c.k4?.z >= 0 ? '+' : '') + (c.k4?.z ?? -1.60).toFixed(2).replace('.', ','),
+      z: c.k4?.z ?? -1.60
+    },
+    k5: {
+      valStr: c.k5?.value_str ?? '+17,3%',
+      zStr: (c.k5?.z >= 0 ? '+' : '') + (c.k5?.z ?? 0.86).toFixed(2).replace('.', ','),
+      z: c.k5?.z ?? 0.86
+    },
+    k6: {
+      valStr: c.k6?.value_str ?? '0,83×',
+      zStr: (c.k6?.z >= 0 ? '+' : '') + (c.k6?.z ?? -0.81).toFixed(2).replace('.', ','),
+      z: c.k6?.z ?? -0.81
     }
-  }
-
-  const ms = CHARTS.market_stress;
-  if (ms && ms.raw_dates) {
-    for (let i = 0; i < ms.raw_dates.length; i++) {
-      const d = ms.raw_dates[i];
-      if (!dateMap[d]) {
-        dateMap[d] = { date: d, score: 50 };
-      }
-      dateMap[d].market_stress_composite = ms.values?.[i] ?? 50;
-      dateMap[d].macro_stress = ms.macro?.[i] ?? 50;
-      dateMap[d].flow_internal_stress = ms.flowint?.[i] ?? 50;
-    }
-  }
-
-  const rf = CHARTS.regime_flow;
-  if (rf && rf.raw_dates) {
-    for (let i = 0; i < rf.raw_dates.length; i++) {
-      const d = rf.raw_dates[i];
-      if (!dateMap[d]) {
-        dateMap[d] = { date: d };
-      }
-      dateMap[d].score = rf.values?.[i] ?? 50;
-      dateMap[d].label = rf.label_text || 'Defensive Neutral';
-    }
-  }
-
-  return Object.values(dateMap).sort((a, b) => new Date(a.date) - new Date(b.date));
+  };
 });
 
-const getCutoffDate = (tf) => {
-  if (tf === 'All') return new Date(0);
-  const data = effectiveScores.value;
-  const lastDate = (data && data.length)
-    ? new Date(data[data.length - 1].date)
-    : new Date();
-  const cutoff = new Date(lastDate.getTime());
-  if (tf === '1M') cutoff.setDate(cutoff.getDate() - 30);
-  else if (tf === '3M') cutoff.setDate(cutoff.getDate() - 90);
-  else if (tf === '6M') cutoff.setDate(cutoff.getDate() - 180);
-  else if (tf === 'YTD') { cutoff.setFullYear(lastDate.getFullYear(), 0, 1); cutoff.setHours(0, 0, 0, 0); }
-  else if (tf === '1Y') cutoff.setDate(cutoff.getDate() - 365);
-  return cutoff;
-};
-
-const filteredHistoricalScores = computed(() => {
-  const scores = effectiveScores.value;
-  if (!scores || !scores.length) return [];
-  let sorted = [...scores].sort((a, b) => new Date(a.date) - new Date(b.date));
-
-  if (selectedChart.value === 'regime') {
-    sorted = sorted.filter(item => (item.date ? item.date.substring(0, 10) : '') >= '2026-07-01');
-  }
-
-  const cutoff = getCutoffDate(activeTimeframe.value);
-  return sorted.filter(item => new Date(item.date) >= cutoff);
-});
-
-const latestRow = computed(() => {
-  const data = filteredHistoricalScores.value;
-  return data.length ? data[data.length - 1] : null;
-});
-
-const subTitleText = computed(() => {
-  const row = latestRow.value;
-  if (!row) return '';
-
-  if (selectedChart.value === 'momentum') {
-    const mom = parseFloat(row.flow_momentum_v2_score ?? row.score ?? 50);
-    const exh = parseFloat(row.flow_exhaustion_score ?? 20);
-    const rev = parseFloat(row.reversal_probability ?? 50);
-
-    let phase = 'Neutral / Transition';
-    if (exh >= 70 && mom < 45) phase = 'Capitulation / Exhaustion';
-    else if (exh >= 60 && mom >= 45 && mom < 60) phase = 'Absorption';
-    else if (mom >= 60 && rev >= 60) phase = 'Accumulation';
-    else if (mom >= 70) phase = 'Positive Momentum';
-    else if (mom < 35) phase = 'Selling Acceleration';
-
-    let signal = 'HOLD / WAIT';
-    if (rev >= 65 && mom >= 55) signal = 'BUY / ACCUMULATION';
-    else if (rev <= 35 && mom <= 40) signal = 'SELL / DISTRIBUTION';
-
-    return `Latest phase: ${phase} | Signal: ${signal} | ▼ Momentum lemah (p15<41) ▲ Momentum kuat (p85>59) · return IHSG 15 hari bursa`;
-  }
-
-  if (selectedChart.value === 'stress') {
-    const comp = parseFloat(row.market_stress_composite ?? 50);
-    let regime = 'Elevated';
-    if (comp > 65) regime = 'Extreme Stress';
-    else if (comp >= 45) regime = 'Elevated';
-    else regime = 'Low Stress / Normal';
-
-    return `Latest regime: ${regime} | Composite stress: ${comp.toFixed(1)}`;
-  }
-
-  return `Latest stance: ${(row.label || 'Neutral').toUpperCase()} | Score: ${Math.round(row.score || 50)} / 100 · 5-komponen Avenir`;
-});
-
-const endValues = computed(() => {
-  const row = latestRow.value;
-  if (!row) return [];
-
-  if (selectedChart.value === 'momentum') {
-    return [
-      { label: 'Flow Momentum', value: parseFloat(row.flow_momentum_v2_score ?? row.score ?? 50).toFixed(1), color: '#FFFFFF' },
-      { label: 'Flow Exhaustion', value: parseFloat(row.flow_exhaustion_score ?? 20).toFixed(1), color: '#46C46E' },
-      { label: 'Reversal Probability', value: parseFloat(row.reversal_probability ?? 50).toFixed(1) + '%', color: '#E2705C' }
-    ];
-  }
-
-  if (selectedChart.value === 'stress') {
-    return [
-      { label: 'Market Stress Composite', value: parseFloat(row.market_stress_composite ?? 50).toFixed(1), color: '#FFFFFF' },
-      { label: 'Macro Stress', value: parseFloat(row.macro_stress ?? 50).toFixed(1), color: '#46C46E' },
-      { label: 'Flow & Internal Stress', value: parseFloat(row.flow_internal_stress ?? 50).toFixed(1), color: '#E2705C' }
-    ];
-  }
+// Chart Series & Options for Siklus Makro
+const macroSeries = computed(() => {
+  const history = props.macroCycle?.history ?? [
+    { date: '2021-10-27', score: 0.85, idx: 100 },
+    { date: '2022-04-15', score: 1.20, idx: 112 },
+    { date: '2022-11-20', score: -0.45, idx: 104 },
+    { date: '2023-05-10', score: -1.10, idx: 98 },
+    { date: '2024-01-18', score: 0.60, idx: 115 },
+    { date: '2024-08-30', score: 1.45, idx: 128 },
+    { date: '2025-03-12', score: -0.80, idx: 110 },
+    { date: '2025-10-05', score: -1.65, idx: 95 },
+    { date: '2026-05-19', score: -1.26, idx: 102 },
+    { date: '2026-08-28', score: -1.26, idx: 105 }
+  ];
 
   return [
-    { label: 'Regime Score', value: Math.round(row.score || 50).toString(), color: '#5FA0D8' }
+    {
+      name: 'Skor-Z Siklus',
+      type: 'column',
+      data: history.map(h => ({ x: h.date, y: h.score }))
+    },
+    {
+      name: 'Garis Indeks',
+      type: 'line',
+      data: history.map(h => ({ x: h.date, y: h.idx }))
+    }
   ];
 });
 
-const chartSeries = computed(() => {
-  const data = filteredHistoricalScores.value;
-  if (!data.length) return [];
-
-  if (selectedChart.value === 'regime') {
-    return [{
-      name: 'Regime Score',
-      data: data.map(d => ({
-        x: new Date(d.date).getTime(),
-        y: Math.round(parseFloat(d.score || 50))
-      }))
-    }];
-  }
-
-  if (selectedChart.value === 'momentum') {
-    return [
-      {
-        name: 'Flow Momentum',
-        data: data.map(d => ({ x: new Date(d.date).getTime(), y: parseFloat(d.flow_momentum_v2_score ?? d.score ?? 50) }))
-      },
-      {
-        name: 'Flow Exhaustion',
-        data: data.map(d => ({ x: new Date(d.date).getTime(), y: parseFloat(d.flow_exhaustion_score ?? 20) }))
-      },
-      {
-        name: 'Reversal Probability',
-        data: data.map(d => ({ x: new Date(d.date).getTime(), y: parseFloat(d.reversal_probability ?? 50) }))
-      }
-    ];
-  }
-
-  if (selectedChart.value === 'stress') {
-    return [
-      {
-        name: 'Market Stress Composite',
-        data: data.map(d => ({ x: new Date(d.date).getTime(), y: parseFloat(d.market_stress_composite ?? 50) }))
-      },
-      {
-        name: 'Macro Stress',
-        data: data.map(d => ({ x: new Date(d.date).getTime(), y: parseFloat(d.macro_stress ?? 50) }))
-      },
-      {
-        name: 'Flow & Internal Stress',
-        data: data.map(d => ({ x: new Date(d.date).getTime(), y: parseFloat(d.flow_internal_stress ?? 50) }))
-      }
-    ];
-  }
-  return [];
-});
-
-const highLowAnnotations = computed(() => {
-  // Sesuai revisi klien: hilangkan penanda high/low pada chart
-  return [];
-});
-
-const chartOptions = computed(() => ({
-  chart: {
-    type: 'line',
-    toolbar: { show: false },
-    background: 'transparent',
-    parentHeightOffset: 0,
-    zoom: { enabled: false },
-    animations: { enabled: false },
-  },
-  colors: selectedChart.value === 'regime' 
-    ? ['#5FA0D8']
-    : (selectedChart.value === 'momentum' 
-      ? ['#FFFFFF', '#46C46E', '#E2705C'] 
-      : ['#FFFFFF', '#46C46E', '#E2705C']),
-  annotations: {
-    yaxes: [
-      {
-        y: 50,
-        borderColor: '#4b5563',
-        strokeDashArray: 4,
-        label: {
-          text: 'Neutral (50)',
-          style: { color: '#9ca3af', background: '#1f2937' }
-        }
-      }
-    ],
-    points: highLowAnnotations.value
-  },
-  dataLabels: { enabled: false },
-  stroke: {
-    curve: 'smooth',
-    width: selectedChart.value === 'regime' ? 1 : [1, 1, 1],
-    dashArray: selectedChart.value === 'regime' ? 0 : [0, 6, 3]
-  },
-  xaxis: {
-    type: 'datetime',
-    labels: {
-      style: { colors: '#9ca3af' },
-      datetimeUTC: false,
-      datetimeFormatter: {
-        year: 'yyyy',
-        month: "MMM 'yy",
-        day: 'dd MMM',
-        hour: 'HH:mm'
+const macroChartOptions = computed(() => {
+  return {
+    chart: {
+      type: 'line',
+      toolbar: { show: false },
+      background: 'transparent'
+    },
+    theme: { mode: 'dark' },
+    stroke: { width: [0, 2.5], curve: 'smooth' },
+    plotOptions: {
+      bar: {
+        colors: {
+          ranges: [
+            { from: -3, to: -0.5, color: '#3B82F6' },
+            { from: -0.5, to: 0.5, color: '#D97706' },
+            { from: 0.5, to: 3, color: '#10B981' }
+          ]
+        },
+        columnWidth: '80%'
       }
     },
-    axisBorder: { show: false },
-    axisTicks: { show: false },
-    tooltip: { enabled: false }
-  },
-  yaxis: {
-    min: 0,
-    max: 100,
-    labels: {
-      align: 'left',
-      offsetX: -10,
-      formatter: (val) => Math.round(val),
-      style: { colors: '#9ca3af' }
-    }
-  },
-  grid: {
-    borderColor: '#2E2E2E',
-    strokeDashArray: 4,
-    xaxis: { lines: { show: false } },
-    yaxis: { lines: { show: true } },
-    padding: { top: 10, right: 10, bottom: 0, left: 10 }
-  },
-  legend: {
-    show: false, // Disembunyikan agar tidak double dengan badge ringkasan di atas
-  },
-  tooltip: {
-    theme: 'dark',
-    x: { format: 'dd MMM yyyy' },
-    y: { formatter: (val) => typeof val === 'number' ? val.toFixed(1) : val }
-  }
-}));
-
-const chartStats = computed(() => {
-  const data = filteredHistoricalScores.value;
-  if (!data || !data.length) return { current: '-', avg: '-', min: '-', max: '-', lvl: 'No Data' };
-
-  const getVal = (d) => {
-    if (selectedChart.value === 'regime') return d.score || 50;
-    if (selectedChart.value === 'momentum') return d.flow_momentum_v2_score ?? d.score ?? 50;
-    if (selectedChart.value === 'stress') return d.market_stress_composite ?? 50;
-    return 50;
-  };
-
-  const values = data.map(d => parseFloat(getVal(d)));
-  const current = values[values.length - 1];
-  const avg = (values.reduce((a, b) => a + b, 0) / values.length).toFixed(1);
-  const min = Math.min(...values).toFixed(1);
-  const max = Math.max(...values).toFixed(1);
-
-  let lvl = 'Neutral';
-  if (selectedChart.value === 'stress') {
-    if (current < 40) lvl = 'Low Stress / Normal';
-    else if (current > 60) lvl = 'Extreme Stress';
-    else lvl = 'Elevated';
-  } else if (selectedChart.value === 'momentum') {
-    if (current > 60) lvl = 'Accumulation Phase';
-    else if (current < 40) lvl = 'Distribution Phase';
-    else lvl = 'Neutral / Transition';
-  } else {
-    if (current > 60) lvl = 'Bullish Regime';
-    else if (current < 40) lvl = 'Bearish Regime';
-    else lvl = 'Neutral Regime';
-  }
-
-  const currentFormatted = selectedChart.value === 'regime' ? Math.round(current).toString() : current.toFixed(1);
-
-  return {
-    current: currentFormatted,
-    avg,
-    min,
-    max,
-    lvl
+    colors: ['#3B82F6', '#FFFFFF'],
+    xaxis: {
+      type: 'datetime',
+      labels: { style: { colors: '#9CA3AF', fontSize: '10px' } },
+      axisBorder: { show: false },
+      axisTicks: { show: false }
+    },
+    yaxis: [
+      {
+        title: { text: 'Skor-Z', style: { color: '#9CA3AF', fontSize: '10px' } },
+        labels: { style: { colors: '#9CA3AF', fontSize: '10px' } },
+        min: -3,
+        max: 3
+      },
+      {
+        opposite: true,
+        title: { text: 'Indeks Dasar', style: { color: '#9CA3AF', fontSize: '10px' } },
+        labels: { style: { colors: '#9CA3AF', fontSize: '10px' } }
+      }
+    ],
+    grid: { borderColor: '#1F2937', strokeDashArray: 3 },
+    legend: { show: false },
+    tooltip: { theme: 'dark' }
   };
 });
 </script>
-
-<style scoped>
-.chd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
-.p4dd { position: relative; display: inline-block; }
-.p4dd-btn { display: flex; align-items: center; gap: 8px; background: transparent; border: 1px solid var(--green2); color: var(--green); font-size: 11px; font-weight: 600; padding: 5px 12px; border-radius: 20px; cursor: pointer; transition: background .12s; }
-.p4dd-btn:hover { background: rgba(70,196,110,.08); }
-.p4dd-arw { font-size: 9px; transition: transform .18s; }
-.p4dd.open .p4dd-arw { transform: rotate(180deg); }
-.p4dd-menu { position: absolute; top: calc(100% + 6px); left: 0; min-width: 190px; background: #161616; border: 1px solid var(--line3); border-radius: 10px; padding: 5px; z-index: 40; opacity: 0; visibility: hidden; transform: translateY(-6px); transition: opacity .14s, transform .14s; box-shadow: 0 14px 40px rgba(0,0,0,.6); }
-.p4dd.open .p4dd-menu { opacity: 1; visibility: visible; transform: translateY(0); }
-.p4dd-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 11px; border-radius: 7px; font-size: 11.5px; color: var(--ink2); cursor: pointer; }
-.p4dd-item:hover { background: #1F1F1F; color: var(--ink); }
-.p4dd-item.on { color: var(--green); }
-.p4dd-item .p4dd-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
-.p4dd-item .p4dd-check { font-size: 11px; opacity: 0; }
-.p4dd-item.on .p4dd-check { opacity: 1; }
-
-.smstats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
-.sms { background: var(--inset); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
-.sms .k { font-size: 8.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
-.sms .v { font-size: 16px; font-weight: 700; margin-top: 4px; }
-.sms .s { font-size: 9.5px; color: var(--faint); margin-top: 2px; }
-</style>

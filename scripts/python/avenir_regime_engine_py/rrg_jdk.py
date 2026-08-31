@@ -25,14 +25,19 @@ def get_quadrant(x, y):
     else:
         return "IMPROVING" if y >= 100 else "LAGGING"
 
-def calculate_rrg_metrics(prices_df, benchmark_df, target_cols, id_col, value_col, lag=3, span=5):
+def calculate_rrg_metrics(prices_df, benchmark_df, target_cols, id_col, value_col, W=100, L=10, span=8):
     """
-    Computes RS-Ratio and RS-Momentum according to PRD Panel 5/6/7 Section 3.3:
-    1. Sector Index[t] = MarketCap_Sector[t] / MarketCap_Sector[t=0] * 100
-    2. RS[t] = (Index_Sector[t] / Index_Benchmark[t]) * 100
-    3. RS-Ratio_raw[t] = 100 + Z-score(RS[t] across 11 sectors on day t) * 2 -> EMA_5
-    4. ROC[t] = (RS-Ratio[t] / RS-Ratio[t-LAG]) * 100 - 100  (LAG = 3 sessions)
-    5. RS-Momentum_raw[t] = 100 + Z-score(ROC[t] across 11 sectors on day t) * 2 -> EMA_5
+    Computes RS-Ratio and RS-Momentum according to PRD-Avenir-Makro.pdf Section 7.3:
+    LANGKAH 1 — Kekuatan relatif mentah:
+      RS(s,t) = 100 * Sekt(s,t) / Bench(t)
+    LANGKAH 2 — RS-Ratio: rasio terhadap rata-rata bergeraknya
+      RS-Ratio(s,t) = 100 * RS(s,t) / MA(RS(s), t, W) (W = 100 sessions, min 60% window)
+    LANGKAH 3 — Perataan:
+      R(s,t) = EMA(RS-Ratio(s), 8)
+    LANGKAH 4 — RS-Momentum:
+      RS-Mom(s,t) = 100 + [ R(s,t) - R(s, t-L) ] (L = 10 sessions)
+    LANGKAH 5 — Kuadran:
+      x = R(s,t), y = RS-Mom(s,t), potong di 100
     """
     price_pivot = prices_df.pivot(index='date', columns=id_col, values=value_col)
     merged = price_pivot.join(benchmark_df.set_index('date')['value'].rename('benchmark'), how='left')
@@ -40,71 +45,26 @@ def calculate_rrg_metrics(prices_df, benchmark_df, target_cols, id_col, value_co
     merged = merged.sort_index()
     
     dates = merged.index.tolist()
-    if len(dates) < 16 and len(dates) > 0:
-        pad_needed = 16 - len(dates)
-        first_row = merged.iloc[0:1]
-        padded_rows = []
-        base_date = pd.to_datetime(dates[0]) if isinstance(dates[0], str) and '-' in dates[0] else pd.Timestamp('2026-07-01')
-        for i in range(pad_needed, 0, -1):
-            r = first_row.copy()
-            d_str = (base_date - pd.Timedelta(days=i)).strftime('%Y-%m-%d')
-            r.index = [d_str]
-            padded_rows.append(r)
-        merged = pd.concat(padded_rows + [merged])
-        dates = merged.index.tolist()
-    elif len(dates) == 0:
+    if len(dates) == 0:
         raise ValueError("Price history is empty for RRG calculation.")
         
     bench = merged['benchmark'].replace(0, 1e-9)
     
-    # 1. Base Index (basis 100 at window start t=0)
-    base_p = merged[target_cols].bfill().ffill().iloc[0].replace(0, 1e-9)
-    base_b = bench.iloc[0] if bench.iloc[0] != 0 else 1e-9
+    # 1. Raw Relative Strength: RS(s,t) = 100 * Sekt(s,t) / Bench(t)
+    rs_df = merged[target_cols].div(bench, axis=0) * 100.0
     
-    norm_p = merged[target_cols].div(base_p, axis=1) * 100.0
-    norm_b = (bench / base_b) * 100.0
+    # 2. RS-Ratio raw: 100 * RS(s,t) / MA(RS(s), t, W) with W = 100 (min 60% window)
+    min_p = max(1, int(0.6 * W))
+    ma_rs = rs_df.rolling(window=W, min_periods=min_p).mean()
+    rs_ratio_raw = (rs_df / ma_rs) * 100.0
     
-    # 2. RS[t] = (index_sektor[t] / index_benchmark[t]) * 100
-    rs_df = norm_p.div(norm_b, axis=0) * 100.0
+    # 3. EMA Smoothing (EMA-8)
+    R_df = rs_ratio_raw.ewm(span=span, adjust=False).mean()
     
-    # 3. RS-Ratio_raw[t] = 100 + Z-score(RS[t]) * 2
-    rs_ratio_raw = pd.DataFrame(index=dates, columns=target_cols, dtype=float)
-    for date in dates:
-        row = rs_df.loc[date].astype(float)
-        m = row.mean()
-        s = row.std(ddof=0)
-        if pd.isna(s) or s == 0:
-            rs_ratio_raw.loc[date] = 100.0
-        else:
-            z = (row - m) / s
-            # Clamp Z-score to [-3.0, 3.0] so extreme penny stock spikes don't distort visual scale
-            z = np.clip(z, -3.0, 3.0)
-            rs_ratio_raw.loc[date] = 100.0 + z * 2.0
+    # 4. RS-Momentum: 100 + [ R(s,t) - R(s, t-L) ] with L = 10
+    RS_Mom_df = 100.0 + (R_df - R_df.shift(L))
             
-    # RS-Ratio EMA Smoothing (span=5)
-    rs_ratio_df = rs_ratio_raw.ewm(span=span, adjust=False).mean()
-    
-    # 4. RS-Momentum: ROC[t] over LAG=3 sessions
-    rs_roc = (rs_ratio_df / rs_ratio_df.shift(lag) - 1.0) * 100.0
-    rs_mom_raw = pd.DataFrame(index=dates, columns=target_cols, dtype=float)
-    for date in dates:
-        row = rs_roc.loc[date].astype(float)
-        if row.isna().any():
-            rs_mom_raw.loc[date] = np.nan
-            continue
-        m = row.mean()
-        s = row.std(ddof=0)
-        if pd.isna(s) or s == 0:
-            rs_mom_raw.loc[date] = 100.0
-        else:
-            z = (row - m) / s
-            z = np.clip(z, -3.0, 3.0)
-            rs_mom_raw.loc[date] = 100.0 + z * 2.0
-            
-    # RS-Momentum EMA Smoothing (span=5)
-    rs_mom_df = rs_mom_raw.ewm(span=span, adjust=False).mean()
-            
-    return rs_ratio_df, rs_mom_df, dates
+    return R_df, RS_Mom_df, dates
 
 def main():
     parser = argparse.ArgumentParser()
