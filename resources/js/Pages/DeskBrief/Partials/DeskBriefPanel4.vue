@@ -729,20 +729,32 @@ const components = computed(() => {
 
 const safeMacroHistory = computed(() => {
   const raw = props.macroCycle?.history;
-  if (Array.isArray(raw)) return raw;
-  if (raw && typeof raw === 'object') return Object.values(raw);
-  return [
-    { date: '2021-10-27', score: 0.85, idx: 100 },
-    { date: '2022-04-15', score: 1.20, idx: 112 },
-    { date: '2022-11-20', score: -0.45, idx: 104 },
-    { date: '2023-05-10', score: -1.10, idx: 98 },
-    { date: '2024-01-18', score: 0.60, idx: 115 },
-    { date: '2024-08-30', score: 1.45, idx: 128 },
-    { date: '2025-03-12', score: -0.80, idx: 110 },
-    { date: '2025-10-05', score: -1.65, idx: 95 },
-    { date: '2026-05-19', score: -1.26, idx: 102 },
-    { date: '2026-08-31', score: 0.56, idx: 105 }
-  ];
+  let items = [];
+  if (Array.isArray(raw)) items = raw;
+  else if (raw && typeof raw === 'object') items = Object.values(raw);
+  
+  if (!items || !items.length) {
+    items = [
+      { date: '2021-10-27', score: 0.85, idx: 100 },
+      { date: '2022-04-15', score: 1.20, idx: 112 },
+      { date: '2022-11-20', score: -0.45, idx: 104 },
+      { date: '2023-05-10', score: -1.10, idx: 98 },
+      { date: '2024-01-18', score: 0.60, idx: 115 },
+      { date: '2024-08-30', score: 1.45, idx: 128 },
+      { date: '2025-03-12', score: -0.80, idx: 110 },
+      { date: '2025-10-05', score: -1.65, idx: 95 },
+      { date: '2026-05-19', score: -1.26, idx: 102 },
+      { date: '2026-08-31', score: 0.56, idx: 105 }
+    ];
+  }
+
+  return items
+    .filter(h => h && h.date)
+    .map(h => ({
+      date: String(h.date).slice(0, 10),
+      score: typeof h.score === 'number' ? h.score : (parseFloat(h.score) || 0),
+      idx: typeof h.idx === 'number' ? h.idx : (parseFloat(h.idx) || 100)
+    }));
 });
 
 const filteredMacroHistory = computed(() => {
@@ -759,16 +771,18 @@ const filteredMacroHistory = computed(() => {
 
 const macroSeries = computed(() => {
   const history = filteredMacroHistory.value;
+  if (!history.length) return [];
+
   return [
     {
       name: 'Skor-Z Siklus',
       type: 'column',
-      data: history.map(h => ({ x: new Date(h.date).getTime(), y: Number(h.score) }))
+      data: history.map(h => ({ x: String(h.date), y: Number(h.score) }))
     },
     {
       name: 'Garis Indeks',
       type: 'line',
-      data: history.map(h => ({ x: new Date(h.date).getTime(), y: Number(h.idx) }))
+      data: history.map(h => ({ x: String(h.date), y: Number(h.idx) }))
     }
   ];
 });
