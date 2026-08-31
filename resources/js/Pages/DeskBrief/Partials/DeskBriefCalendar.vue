@@ -1,5 +1,5 @@
 <template>
-  <div class="card span4">
+  <div class="card w-full">
     <div class="chd"><div class="t"><b>8.</b>CATALYST CALENDAR</div></div>
     <div class="caltabs">
       <span class="caltab" :class="{ on: activeTab === 'upcoming' }" @click="activeTab = 'upcoming'">Upcoming</span>

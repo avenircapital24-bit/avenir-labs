@@ -639,48 +639,51 @@ function sectorBg(change) {
       <div class="scale"><span>−5%</span><span>Avenir · 27 Jun</span><span>+5%</span></div>
     </div>
 
-    <!-- 8. CATALYST CALENDAR -->
-    <div class="card span3">
-      <div class="chd"><div class="t"><b>8.</b>CATALYST CALENDAR</div></div>
-      <div class="caltabs"><span class="caltab on">Upcoming</span><span class="caltab">Past Events</span></div>
-      <div class="cal2-wrap">
-        <table class="cal2">
-          <thead><tr><th>Date</th><th>Event</th><th>Imp</th></tr></thead>
-          <tbody>
-            <tr><td class="dt">27 Jun</td><td class="ev">US Durable Goods Orders</td><td><span class="lvl-med" style="font-weight:700;font-size:9px">● Med</span></td></tr>
-            <tr><td class="dt">30 Jun</td><td class="ev">Indonesia Inflation Jun<div class="imp-sub">→ <b>Consumer, Banks</b> · hist: CPI lunak → IHSG +0.6% (1d)</div></td><td><span class="lvl-high" style="font-weight:700;font-size:9px">● High</span></td></tr>
-            <tr><td class="dt">1 Jul</td><td class="ev">China Caixin Mfg PMI</td><td><span class="lvl-med" style="font-weight:700;font-size:9px">● Med</span></td></tr>
-            <tr><td class="dt">3 Jul</td><td class="ev">Indonesia FX Reserves</td><td><span class="lvl-low" style="font-weight:700;font-size:9px">● Low</span></td></tr>
-            <tr><td class="dt">8 Jul</td><td class="ev">BI Board of Governors Mtg<div class="imp-sub">→ <b>Banks, yield</b> · hist: hold → banks +1.2% (3d)</div></td><td><span class="lvl-high" style="font-weight:700;font-size:9px">● High</span></td></tr>
-          </tbody>
-        </table>
+    <!-- 8 & 9 LEFT CONTAINER: CATALYST CALENDAR (TOP) + RISK MONITOR (BOTTOM) -->
+    <div class="span5 flex flex-col gap-[14px]">
+      <!-- 8. CATALYST CALENDAR -->
+      <div class="card w-full">
+        <div class="chd"><div class="t"><b>8.</b>CATALYST CALENDAR</div></div>
+        <div class="caltabs"><span class="caltab on">Upcoming</span><span class="caltab">Past Events</span></div>
+        <div class="cal2-wrap">
+          <table class="cal2">
+            <thead><tr><th>Date</th><th>Event</th><th>Imp</th></tr></thead>
+            <tbody>
+              <tr><td class="dt">27 Jun</td><td class="ev">US Durable Goods Orders</td><td><span class="lvl-med" style="font-weight:700;font-size:9px">● Med</span></td></tr>
+              <tr><td class="dt">30 Jun</td><td class="ev">Indonesia Inflation Jun<div class="imp-sub">→ <b>Consumer, Banks</b> · hist: CPI lunak → IHSG +0.6% (1d)</div></td><td><span class="lvl-high" style="font-weight:700;font-size:9px">● High</span></td></tr>
+              <tr><td class="dt">1 Jul</td><td class="ev">China Caixin Mfg PMI</td><td><span class="lvl-med" style="font-weight:700;font-size:9px">● Med</span></td></tr>
+              <tr><td class="dt">3 Jul</td><td class="ev">Indonesia FX Reserves</td><td><span class="lvl-low" style="font-weight:700;font-size:9px">● Low</span></td></tr>
+              <tr><td class="dt">8 Jul</td><td class="ev">BI Board of Governors Mtg<div class="imp-sub">→ <b>Banks, yield</b> · hist: hold → banks +1.2% (3d)</div></td><td><span class="lvl-high" style="font-weight:700;font-size:9px">● High</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="viewall">View Full Calendar →</div>
       </div>
-      <div class="viewall">View Full Calendar →</div>
+
+      <!-- 9. RISK MONITOR -->
+      <div class="card w-full">
+        <div class="chd"><div class="t"><b>9.</b>RISK MONITOR</div><div class="meta amb">↑ rising</div></div>
+        <div class="risk">
+          <div class="rkr"><span class="n">US Policy / Rates Shock</span><span class="lvl lvl-high"><span class="dt"></span>High ▲</span></div>
+          <div class="rkr"><span class="n">Geopolitical Tension</span><span class="lvl lvl-high"><span class="dt"></span>High</span></div>
+          <div class="rkr"><span class="n">Global Recession Risk</span><span class="lvl lvl-med"><span class="dt"></span>Medium</span></div>
+          <div class="rkr"><span class="n">China Growth Slowdown</span><span class="lvl lvl-med"><span class="dt"></span>Medium</span></div>
+          <div class="rkr"><span class="n">Commodity Price Shock</span><span class="lvl lvl-med"><span class="dt"></span>Medium</span></div>
+          <div class="rkr"><span class="n">IDR Volatility</span><span class="lvl lvl-low"><span class="dt"></span>Low ▲</span></div>
+          <div class="rkr"><span class="n">Domestic Policy Risk</span><span class="lvl lvl-low"><span class="dt"></span>Low</span></div>
+        </div>
+        <div class="rkidx"><div><div class="lab">Risk Index (Composite)</div><div class="rkbar" style="width:148px"><i style="width:55%"></i></div></div><div class="v">55<span style="font-size:11px;color:var(--muted)">/100</span></div></div>
+        <div class="csrc">Transition watch: yield SBN &gt; 7.0% atau DXY break → naikkan ke Defensive.</div>
+      </div>
     </div>
 
-    <!-- 9. RISK MONITOR -->
-    <div class="card span3">
-      <div class="chd"><div class="t"><b>9.</b>RISK MONITOR</div><div class="meta amb">↑ rising</div></div>
-      <div class="risk">
-        <div class="rkr"><span class="n">US Policy / Rates Shock</span><span class="lvl lvl-high"><span class="dt"></span>High ▲</span></div>
-        <div class="rkr"><span class="n">Geopolitical Tension</span><span class="lvl lvl-high"><span class="dt"></span>High</span></div>
-        <div class="rkr"><span class="n">Global Recession Risk</span><span class="lvl lvl-med"><span class="dt"></span>Medium</span></div>
-        <div class="rkr"><span class="n">China Growth Slowdown</span><span class="lvl lvl-med"><span class="dt"></span>Medium</span></div>
-        <div class="rkr"><span class="n">Commodity Price Shock</span><span class="lvl lvl-med"><span class="dt"></span>Medium</span></div>
-        <div class="rkr"><span class="n">IDR Volatility</span><span class="lvl lvl-low"><span class="dt"></span>Low ▲</span></div>
-        <div class="rkr"><span class="n">Domestic Policy Risk</span><span class="lvl lvl-low"><span class="dt"></span>Low</span></div>
-      </div>
-      <div class="rkidx"><div><div class="lab">Risk Index (Composite)</div><div class="rkbar" style="width:148px"><i style="width:55%"></i></div></div><div class="v">55<span style="font-size:11px;color:var(--muted)">/100</span></div></div>
-      <div class="csrc">Transition watch: yield SBN &gt; 7.0% atau DXY break → naikkan ke Defensive.</div>
-    </div>
-
-    <!-- 10. ANALYST TAKEAWAY -->
-    <div class="card span4">
+    <!-- 10. ANALYST TAKEAWAY (RIGHT WIDE COLUMN) -->
+    <div class="card span7">
       <div class="chd"><div class="t"><b>10.</b>ANALYST TAKEAWAY</div></div>
-      <div style="font-size:12px;line-height:1.6;color:var(--ink2);font-style:italic;text-align:justify;text-justify:inter-word;">
+      <div style="font-size:13px;line-height:1.65;color:var(--ink2);text-align:justify;text-justify:inter-word;">
         Selective risk-on. Lean ke <b style="color:var(--ink);font-style:normal">confluence tertinggi (Banks, Telco)</b> dengan domestic revenue &amp; dividend. Ikuti akumulasi diam-diam (BMRI/ASII), hindari mengejar spike retail. Avoid Property &amp; Tech sampai yield mereda.
       </div>
-      <div class="byline" style="margin-top:13px"><div class="av">AR</div><div><div class="nm">Riset Avenir Research</div><div class="rl">Head of Market Intelligence · reviewed</div></div></div>
+      <div class="byline" style="margin-top:16px"><div class="av">AR</div><div><div class="nm">Riset Avenir Research</div><div class="rl">Head of Market Intelligence · reviewed</div></div></div>
       <div class="picks"><span class="pl">Top Picks</span><span class="pk">BBCA</span><span class="pk">TLKM</span><span class="pk">UNVR</span><span class="pk">AMMN</span><span class="pk">PGAS</span></div>
     </div>
 
