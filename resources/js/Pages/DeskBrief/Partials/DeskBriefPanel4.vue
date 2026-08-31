@@ -221,16 +221,23 @@
           </div>
 
           <!-- Main Bar Chart Container (Historical Z-Score Bar Chart + Index Line) -->
-          <div class="h-56 w-full relative my-2">
-            <VueApexCharts
-              v-if="macroSeries.length"
-              type="line"
-              height="100%"
-              :options="macroChartOptions"
-              :series="macroSeries"
-            />
-            <div v-else class="h-full flex items-center justify-center text-xs text-gray-500 font-mono">
-              Memuat data Siklus Makro...
+          <div class="h-56 w-full relative my-2 flex flex-col justify-between">
+            <div class="h-48 w-full">
+              <VueApexCharts
+                v-if="macroSeries.length"
+                type="line"
+                height="100%"
+                :options="macroChartOptions"
+                :series="macroSeries"
+              />
+              <div v-else class="h-full flex items-center justify-center text-xs text-gray-500 font-mono">
+                Memuat data Siklus Makro...
+              </div>
+            </div>
+            <!-- Start and End Date labels matching PRD 2.3 -->
+            <div class="flex justify-between items-center px-1 text-[11px] font-mono text-gray-400 mt-1 select-none">
+              <span>{{ macroStartDate }}</span>
+              <span>{{ macroEndDate }}</span>
             </div>
           </div>
         </div>
@@ -770,6 +777,16 @@ const filteredMacroHistory = computed(() => {
   return hist.filter(h => h && new Date(h.date) >= cutoff);
 });
 
+const macroStartDate = computed(() => {
+  const hist = filteredMacroHistory.value;
+  return hist.length ? hist[0].date : '';
+});
+
+const macroEndDate = computed(() => {
+  const hist = filteredMacroHistory.value;
+  return hist.length ? hist[hist.length - 1].date : '';
+});
+
 const macroSeries = computed(() => {
   const history = filteredMacroHistory.value;
   if (!history.length) return [];
@@ -814,22 +831,7 @@ const macroChartOptions = computed(() => {
     colors: ['#3B82F6', '#FFFFFF'],
     xaxis: {
       type: 'category',
-      tickAmount: 8,
-      labels: {
-        hideOverlappingLabels: true,
-        rotate: -30,
-        style: { colors: '#9CA3AF', fontSize: '10px' },
-        formatter: function(val) {
-          if (!val) return '';
-          const parts = String(val).split('-');
-          if (parts.length === 3) {
-            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-            const mIdx = parseInt(parts[1], 10) - 1;
-            return parts[2] + ' ' + (months[mIdx] || parts[1]);
-          }
-          return val;
-        }
-      },
+      labels: { show: false },
       axisBorder: { show: false },
       axisTicks: { show: false }
     },
