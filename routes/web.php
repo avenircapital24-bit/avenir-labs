@@ -20,8 +20,11 @@ Route::get('/og-thumb', [\App\Http\Controllers\OgImageController::class, 'show']
 Route::get('/privacy-policy', [HomeController::class, 'privacyPolicy'])->name('privacy-policy');
 Route::get('/syarat-penggunaan', [HomeController::class, 'syaratPenggunaan'])->name('syarat-penggunaan');
 Route::get('/webmail', function () {
-    return redirect('https://researchavenir.com:2003/mail/');
+    return redirect('https://researchavenir.com/webmail/');
 })->name('webmail');
+Route::any('/mail/{any?}', function () {
+    return redirect('https://researchavenir.com/webmail/');
+})->where('any', '.*');
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/katalog', [HomeController::class, 'katalog'])->name('katalog');
