@@ -2580,46 +2580,90 @@ function fetchAndApplyRealtime(sym) {
 /* ---------- TRADINGVIEW FULLSCREEN WIDGET INTEGRATION ---------- */
 let tvWidgetInstance = null;
 
+function createFallbackTvIframe(container, sym) {
+  if (!container) return;
+  const config = {
+    symbol: "IDX:" + sym,
+    interval: "D",
+    timezone: "Asia/Jakarta",
+    theme: "dark",
+    style: "1",
+    locale: "id",
+    toolbar_bg: "#0a0b0d",
+    enable_publishing: false,
+    allow_symbol_change: true,
+    width: "100%",
+    height: "100%"
+  };
+  const encodedConfig = encodeURIComponent(JSON.stringify(config));
+  container.innerHTML = `<iframe src="https://www.tradingview-widget.com/embed-widget/advanced-chart/?locale=id#${encodedConfig}" style="width:100%;height:100%;min-height:400px;border:none;" frameborder="0" allowtransparency="true" scrolling="no"></iframe>`;
+}
+
 function initTradingViewWidget(symbol) {
-  const sym = symbol || (typeof active !== 'undefined' ? active : 'ADRO');
+  const sym = (symbol || (typeof active !== 'undefined' ? active : null) || document.getElementById('tlTicker')?.innerText?.trim() || 'ADRO').toUpperCase();
   const modalSymbolEl = document.getElementById('tvModalSymbol');
   if (modalSymbolEl) modalSymbolEl.textContent = sym;
 
   const container = document.getElementById('tv_chart_container');
   if (!container) return;
 
-  container.innerHTML = '';
+  container.innerHTML = '<div class="flex items-center justify-center h-full text-xs font-mono text-emerald-400 gap-2 p-10"><svg class="animate-spin w-5 h-5 text-emerald-400" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>Memuat TradingView Interactive Chart...</div>';
 
-  const renderWidget = () => {
+  setTimeout(() => {
+    container.innerHTML = '';
+    const renderWidget = () => {
+      if (typeof TradingView !== 'undefined' && TradingView.widget) {
+        try {
+          tvWidgetInstance = new TradingView.widget({
+            autosize: true,
+            width: "100%",
+            height: "100%",
+            symbol: "IDX:" + sym,
+            interval: "D",
+            timezone: "Asia/Jakarta",
+            theme: "dark",
+            style: "1",
+            locale: "id",
+            toolbar_bg: "#0a0b0d",
+            enable_publishing: false,
+            allow_symbol_change: true,
+            container_id: "tv_chart_container"
+          });
+          // Check after 2.5s if widget iframe loaded properly, else fallback
+          setTimeout(() => {
+            const iframe = container.querySelector('iframe');
+            if (!iframe || iframe.offsetHeight === 0) {
+              createFallbackTvIframe(container, sym);
+            }
+          }, 2500);
+        } catch (e) {
+          console.error("TradingView widget error:", e);
+          createFallbackTvIframe(container, sym);
+        }
+      } else {
+        createFallbackTvIframe(container, sym);
+      }
+    };
+
     if (typeof TradingView !== 'undefined' && TradingView.widget) {
-      try {
-        tvWidgetInstance = new TradingView.widget({
-          autosize: true,
-          symbol: "IDX:" + sym,
-          interval: "D",
-          timezone: "Asia/Jakarta",
-          theme: "dark",
-          style: "1",
-          locale: "id",
-          toolbar_bg: "#0a0b0d",
-          enable_publishing: false,
-          allow_symbol_change: true,
-          container_id: "tv_chart_container"
-        });
-      } catch (e) {
-        console.error("TradingView widget error:", e);
+      renderWidget();
+    } else {
+      const existingScript = document.getElementById('tradingview-tv-js');
+      if (existingScript) {
+        existingScript.addEventListener('load', renderWidget, { once: true });
+        setTimeout(() => {
+          if (!container.querySelector('iframe')) createFallbackTvIframe(container, sym);
+        }, 2000);
+      } else {
+        const s = document.createElement('script');
+        s.id = 'tradingview-tv-js';
+        s.src = 'https://s3.tradingview.com/tv.js';
+        s.onload = renderWidget;
+        s.onerror = () => createFallbackTvIframe(container, sym);
+        document.head.appendChild(s);
       }
     }
-  };
-
-  if (typeof TradingView !== 'undefined' && TradingView.widget) {
-    renderWidget();
-  } else {
-    const s = document.createElement('script');
-    s.src = 'https://s3.tradingview.com/tv.js';
-    s.onload = renderWidget;
-    document.head.appendChild(s);
-  }
+  }, 80);
 }
 
 function openTradingViewModal(symbol) {
@@ -2628,7 +2672,12 @@ function openTradingViewModal(symbol) {
   modal.style.display = 'flex';
   modal.classList.add('is-active');
   document.body.style.overflow = 'hidden';
-  initTradingViewWidget(symbol || (typeof active !== 'undefined' ? active : 'ADRO'));
+
+  const targetSymbol = (symbol || (typeof active !== 'undefined' ? active : null) || document.getElementById('tlTicker')?.innerText?.trim() || 'ADRO').toUpperCase();
+  const modalSymbolEl = document.getElementById('tvModalSymbol');
+  if (modalSymbolEl) modalSymbolEl.textContent = targetSymbol;
+
+  initTradingViewWidget(targetSymbol);
 }
 
 function closeTradingViewModal() {
