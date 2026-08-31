@@ -132,7 +132,7 @@
 
           <!-- Speedometer 180° SVG Gauge Container -->
           <div class="relative w-full max-w-[280px] mx-auto flex flex-col items-center justify-center my-2">
-            <svg viewBox="0 0 200 120" class="w-full h-auto overflow-visible">
+            <svg viewBox="0 0 200 108" class="w-full h-auto overflow-visible">
               <defs>
                 <filter id="gaugeShadow" x="-20%" y="-20%" width="140%" height="140%">
                   <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#000000" flood-opacity="0.5"/>
@@ -153,14 +153,20 @@
                 <circle cx="100" cy="100" r="2.5" :fill="fgColor" />
               </g>
 
-              <!-- Center Score Display -->
-              <text x="100" y="82" text-anchor="middle" class="font-mono text-3xl font-extrabold" :fill="fgColor">{{ currentFgScore }}</text>
-              <text x="100" y="96" text-anchor="middle" class="text-[11px] font-bold tracking-wider uppercase" :fill="fgColor">{{ fgPhaseLabel }}</text>
-
               <!-- Scale Marks -->
-              <text x="18" y="114" class="text-[10px] font-mono fill-gray-400">0</text>
-              <text x="182" y="114" class="text-[10px] font-mono fill-gray-400" text-anchor="end">100</text>
+              <text x="18" y="112" class="text-[10px] font-mono fill-gray-400">0</text>
+              <text x="182" y="112" class="text-[10px] font-mono fill-gray-400" text-anchor="end">100</text>
             </svg>
+
+            <!-- Score & Phase Label Moved Below Pivot to Prevent Needle Overlap -->
+            <div class="text-center mt-1">
+              <div class="text-3xl font-extrabold font-mono tracking-tight leading-none" :style="{ color: fgColor }">
+                {{ currentFgScore }}
+              </div>
+              <div class="text-xs font-bold tracking-widest uppercase mt-1" :style="{ color: fgColor }">
+                {{ fgPhaseLabel }}
+              </div>
+            </div>
           </div>
         </div>
 
