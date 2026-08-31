@@ -1007,7 +1007,9 @@ class DeskBriefController extends Controller
             'published_date' => $latestBrief ? $latestBrief->date->translatedFormat('d M Y') : \Carbon\Carbon::parse($date)->translatedFormat('d M Y'),
         ];
 
-        return Inertia::render('DeskBrief/Index', [
+            $macroFg = $this->getMacroAndFearGreed($date);
+
+            return Inertia::render('DeskBrief/Index', [
             'date' => $date,
             'isPreview' => $previewId && $latestBrief && $latestBrief->status !== 'published',
             'deskBrief' => $latestBrief,
@@ -1018,6 +1020,8 @@ class DeskBriefController extends Controller
             'rrgSector' => $rrgSector,
             'rrgStocks' => $rrgStocks,
             'sectorStocks' => $sectorStocks,
+            'macroCycle' => $macroFg['macroCycle'],
+            'fearGreed' => $macroFg['fearGreed'],
             'historicalScores' => \Illuminate\Support\Facades\Cache::remember("historical_scores_{$date}", 3600, function () use ($date) {
                 return \App\Models\MarketStanceDaily::where('date', '>=', '2020-01-01')
                     ->where('date', '<=', $date)
@@ -1599,5 +1603,55 @@ class DeskBriefController extends Controller
                 'is_past' => $isPast,
             ];
         })->toArray();
+    }
+
+    private function getMacroAndFearGreed(string $date): array
+    {
+        return \Illuminate\Support\Facades\Cache::remember("macro_fg_{$date}_v1", 600, function () use ($date) {
+            $snapMacro = \App\Models\MarketSnapshot::where('symbol_or_metric', 'MACRO_CYCLE')->whereDate('date', '<=', $date)->orderBy('date', 'desc')->first();
+            $snapFg = \App\Models\MarketSnapshot::where('symbol_or_metric', 'FEAR_GREED')->whereDate('date', '<=', $date)->orderBy('date', 'desc')->first();
+
+            $macroData = $snapMacro && is_array($snapMacro->sparkline_json) ? $snapMacro->sparkline_json : null;
+            $fgData = $snapFg && is_array($snapFg->sparkline_json) ? $snapFg->sparkline_json : null;
+
+            if (!$macroData || !$fgData) {
+                try {
+                    $bridge = new \App\Services\MarketIntelligence\PythonBridge();
+                    $pricesCsv = $bridge->exportPricesCsv($date, 300);
+                    $scriptPath = $bridge->getScriptPath('macro_fear_greed_engine.py');
+                    if (file_exists($scriptPath)) {
+                        $cmd = "python3 " . escapeshellarg($scriptPath) . " " . escapeshellarg($pricesCsv) . " " . escapeshellarg($date);
+                        $output = shell_exec($cmd);
+                        @unlink($pricesCsv);
+                        if ($output) {
+                            $res = json_decode($output, true);
+                            if ($res && is_array($res)) {
+                                if (isset($res['macro_cycle']) && $res['macro_cycle']) {
+                                    $macroData = $res['macro_cycle'];
+                                    \App\Models\MarketSnapshot::updateOrCreate(
+                                        ['date' => $date, 'symbol_or_metric' => 'MACRO_CYCLE'],
+                                        ['sparkline_json' => $macroData, 'source' => 'macro_engine']
+                                    );
+                                }
+                                if (isset($res['fear_greed']) && $res['fear_greed']) {
+                                    $fgData = $res['fear_greed'];
+                                    \App\Models\MarketSnapshot::updateOrCreate(
+                                        ['date' => $date, 'symbol_or_metric' => 'FEAR_GREED'],
+                                        ['sparkline_json' => $fgData, 'source' => 'macro_engine']
+                                    );
+                                }
+                            }
+                        }
+                    }
+                } catch (\Exception $e) {
+                    \Illuminate\Support\Facades\Log::warning('[DeskBriefController] Macro/FG calculation notice: ' . $e->getMessage());
+                }
+            }
+
+            return [
+                'macroCycle' => $macroData,
+                'fearGreed' => $fgData,
+            ];
+        });
     }
 }

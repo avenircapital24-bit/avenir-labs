@@ -40,6 +40,8 @@ const props = defineProps({
   rrgStocks:   { type: Object, default: null },
   sectorStocks: { type: Object, default: () => ({}) },
   macroHistory: { type: Object, default: () => ({}) },
+  macroCycle: { type: Object, default: null },
+  fearGreed: { type: Object, default: null },
   processingStatus: { type: Object, default: () => ({ is_processing: false }) },
 });
 
@@ -1037,7 +1039,7 @@ function getConfClass(label) {
     </div>
 
     <!-- 4. REGIME TREND CHART -->
-    <DeskBriefPanel4 :historical-scores="props.historicalScores" :ihsg-history="props.ihsgHistory" />
+    <DeskBriefPanel4 :macro-cycle="props.macroCycle" :fear-greed="props.fearGreed" :historical-scores="props.historicalScores" :ihsg-history="props.ihsgHistory" />
 
     <!-- 5. SIGNAL CONFLUENCE -->
     <DeskBriefPanel5 :date="props.date" :conf-data="props.conf" />
