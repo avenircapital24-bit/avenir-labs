@@ -429,7 +429,12 @@ const filteredHistoricalScores = computed(() => {
   const scores = effectiveScores.value;
   if (!scores || !scores.length) return [];
   const cutoff = getCutoffDate(activeTimeframe.value);
-  return scores.filter(d => new Date(d.date) >= cutoff);
+  let res = scores.filter(d => new Date(d.date) >= cutoff);
+  if (selectedChart.value === 'regime') {
+    // User request: 4.a regime score ambil di awal juli (1 Juli 2026) saja agar tidak terlalu panjang garis datar 50
+    res = res.filter(d => new Date(d.date) >= new Date('2026-07-01'));
+  }
+  return res;
 });
 
 const chartSeries = computed(() => {
