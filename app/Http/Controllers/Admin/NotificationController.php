@@ -103,6 +103,17 @@ class NotificationController extends Controller
         ]);
 
         $id = (int) (microtime(true) * 1000);
+        $targetEmails = $request->target_emails ?: [];
+        $targetAudienceInput = $request->target_audience ?: 'Semua User';
+
+        $audienceLabel = $targetAudienceInput;
+        if (!empty($targetEmails)) {
+            if (count($targetEmails) === 1) {
+                $audienceLabel = $targetEmails[0];
+            } else {
+                $audienceLabel = count($targetEmails) . ' Email Spesifik';
+            }
+        }
 
         $insertData = [
             'id' => $id,
@@ -118,6 +129,10 @@ class NotificationController extends Controller
         if (\Illuminate\Support\Facades\Schema::hasColumn('notifications', 'excerpt')) {
             $insertData['excerpt'] = $request->excerpt;
         }
+        if (\Illuminate\Support\Facades\Schema::hasColumn('notifications', 'target_audience')) {
+            $insertData['target_audience'] = $audienceLabel;
+            $insertData['target_emails'] = json_encode($targetEmails);
+        }
 
         DB::table('notifications')->insert($insertData);
 
@@ -125,8 +140,8 @@ class NotificationController extends Controller
             $request->title,
             $request->category,
             $request->url,
-            $request->target_audience,
-            $request->target_emails ?: [],
+            $targetAudienceInput,
+            $targetEmails,
             $request->excerpt ?: ''
         );
 
@@ -149,6 +164,18 @@ class NotificationController extends Controller
             'target_emails' => 'nullable|array',
         ]);
 
+        $targetEmails = $request->target_emails ?: [];
+        $targetAudienceInput = $request->target_audience ?: 'Semua User';
+
+        $audienceLabel = $targetAudienceInput;
+        if (!empty($targetEmails)) {
+            if (count($targetEmails) === 1) {
+                $audienceLabel = $targetEmails[0];
+            } else {
+                $audienceLabel = count($targetEmails) . ' Email Spesifik';
+            }
+        }
+
         $updateData = [
             'title' => $request->title,
             'category' => $request->category,
@@ -158,6 +185,10 @@ class NotificationController extends Controller
 
         if (\Illuminate\Support\Facades\Schema::hasColumn('notifications', 'excerpt')) {
             $updateData['excerpt'] = $request->excerpt;
+        }
+        if (\Illuminate\Support\Facades\Schema::hasColumn('notifications', 'target_audience')) {
+            $updateData['target_audience'] = $audienceLabel;
+            $updateData['target_emails'] = json_encode($targetEmails);
         }
 
         DB::table('notifications')->where('id', $id)->update($updateData);
@@ -175,6 +206,23 @@ class NotificationController extends Controller
         $customEmails = $request->input('target_emails', []);
         $targetAudience = $request->input('target_audience', 'Semua User');
         $excerpt = $request->input('excerpt', $notif->excerpt ?? '');
+
+        $audienceLabel = $targetAudience;
+        if (!empty($customEmails)) {
+            if (count($customEmails) === 1) {
+                $audienceLabel = $customEmails[0];
+            } else {
+                $audienceLabel = count($customEmails) . ' Email Spesifik';
+            }
+        }
+
+        if (\Illuminate\Support\Facades\Schema::hasColumn('notifications', 'target_audience')) {
+            DB::table('notifications')->where('id', $id)->update([
+                'target_audience' => $audienceLabel,
+                'target_emails' => json_encode($customEmails),
+                'updated_at' => now(),
+            ]);
+        }
 
         $blastResult = $this->sendEmailBlast($notif->title, $notif->category, $notif->url, $targetAudience, $customEmails, $excerpt);
 

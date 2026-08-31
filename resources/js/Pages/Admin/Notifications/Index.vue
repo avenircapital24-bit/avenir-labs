@@ -592,8 +592,27 @@ function formatDate(dateString) {
           </template>
 
           <template #cell(target_audience)="{ item }">
-            <div class="text-xs font-medium text-slate-300">
-              <span class="font-semibold text-emerald-400">{{ item.target_audience || 'Semua User' }}</span>
+            <div class="text-xs font-medium">
+              <span 
+                v-if="item.target_audience && item.target_audience.includes('@')"
+                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-xs font-mono font-bold"
+                :title="item.target_audience"
+              >
+                <Mail class="w-3 h-3 text-emerald-400 flex-shrink-0" />
+                <span>{{ item.target_audience }}</span>
+              </span>
+              <span 
+                v-else-if="item.target_audience"
+                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950/40 text-emerald-300 border border-emerald-800/40 text-xs font-semibold"
+              >
+                <span>{{ item.target_audience }}</span>
+              </span>
+              <span 
+                v-else
+                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-800/80 text-slate-300 border border-slate-700/50 text-xs font-semibold"
+              >
+                <span>Semua User</span>
+              </span>
             </div>
           </template>
 
