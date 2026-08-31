@@ -53,6 +53,7 @@ jobs:
             composer install --no-interaction --prefer-dist --optimize-autoloader
 
             # 4. Compile frontend Vue
+            export NODE_OPTIONS="--max-old-space-size=2048"
             npm install --no-audit
             npm run build
 
