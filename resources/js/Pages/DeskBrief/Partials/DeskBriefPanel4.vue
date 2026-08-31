@@ -727,8 +727,11 @@ const components = computed(() => {
   };
 });
 
-const macroSeries = computed(() => {
-  const history = props.macroCycle?.history ?? [
+const safeMacroHistory = computed(() => {
+  const raw = props.macroCycle?.history;
+  if (Array.isArray(raw)) return raw;
+  if (raw && typeof raw === 'object') return Object.values(raw);
+  return [
     { date: '2021-10-27', score: 0.85, idx: 100 },
     { date: '2022-04-15', score: 1.20, idx: 112 },
     { date: '2022-11-20', score: -0.45, idx: 104 },
@@ -738,19 +741,34 @@ const macroSeries = computed(() => {
     { date: '2025-03-12', score: -0.80, idx: 110 },
     { date: '2025-10-05', score: -1.65, idx: 95 },
     { date: '2026-05-19', score: -1.26, idx: 102 },
-    { date: '2026-08-28', score: -1.26, idx: 105 }
+    { date: '2026-08-31', score: 0.56, idx: 105 }
   ];
+});
 
+const filteredMacroHistory = computed(() => {
+  const hist = safeMacroHistory.value;
+  if (!hist.length) return [];
+  const tf = activeMacroTf.value;
+  if (tf === 'ALL') return hist;
+  
+  const years = tf === '1T' ? 1 : (tf === '3T' ? 3 : 5);
+  const now = new Date();
+  const cutoff = new Date(now.getFullYear() - years, now.getMonth(), now.getDate());
+  return hist.filter(h => new Date(h.date) >= cutoff);
+});
+
+const macroSeries = computed(() => {
+  const history = filteredMacroHistory.value;
   return [
     {
       name: 'Skor-Z Siklus',
       type: 'column',
-      data: history.map(h => ({ x: h.date, y: h.score }))
+      data: history.map(h => ({ x: new Date(h.date).getTime(), y: Number(h.score) }))
     },
     {
       name: 'Garis Indeks',
       type: 'line',
-      data: history.map(h => ({ x: h.date, y: h.idx }))
+      data: history.map(h => ({ x: new Date(h.date).getTime(), y: Number(h.idx) }))
     }
   ];
 });
