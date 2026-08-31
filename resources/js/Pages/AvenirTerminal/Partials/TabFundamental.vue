@@ -7,37 +7,49 @@ const isTabLoading = ref(true);
 let bootListener = null;
 let switchListener = null;
 let switchedListener = null;
-
 let finLoadingListener = null;
 let finLoadedListener = null;
+let fbodyObserver = null;
+
+function checkFbodyReady() {
+  const fbody = document.getElementById('fbody');
+  if (fbody && fbody.children && fbody.children.length > 0 && fbody.innerText.trim().length > 20) {
+    isTabLoading.value = false;
+  }
+}
 
 onMounted(() => {
-  // Keep loading true on document ready until fundamental dataset & components are ready
-  isTabLoading.value = true;
+  // Check if fbody is already populated
+  checkFbodyReady();
 
   bootListener = () => {
-    setTimeout(() => { isTabLoading.value = false; }, 350);
+    checkFbodyReady();
+    setTimeout(checkFbodyReady, 200);
   };
   switchListener = (e) => {
     const view = e.detail?.view || '';
     if (!view || view === 'financial') {
-      isTabLoading.value = true;
+      const fbody = document.getElementById('fbody');
+      if (!fbody || !fbody.children || fbody.children.length === 0) {
+        isTabLoading.value = true;
+      } else {
+        isTabLoading.value = false;
+      }
     }
   };
   switchedListener = (e) => {
     const view = e.detail?.view || '';
     if (!view || view === 'financial') {
-      const code = typeof window !== 'undefined' ? window.active : null;
-      if (code && typeof window !== 'undefined' && window.QREAL && window.QREAL[code]) {
-        setTimeout(() => { isTabLoading.value = false; }, 300);
-      }
+      checkFbodyReady();
+      setTimeout(checkFbodyReady, 150);
     }
   };
   finLoadingListener = () => {
     isTabLoading.value = true;
   };
   finLoadedListener = () => {
-    setTimeout(() => { isTabLoading.value = false; }, 350);
+    checkFbodyReady();
+    setTimeout(() => { isTabLoading.value = false; }, 150);
   };
 
   window.addEventListener('terminal-booted', bootListener);
@@ -46,16 +58,19 @@ onMounted(() => {
   window.addEventListener('emiten-financials-loading', finLoadingListener);
   window.addEventListener('emiten-financials-loaded', finLoadedListener);
 
-  // Check if financial data for active emiten is already present
-  const activeCode = typeof window !== 'undefined' ? window.active : null;
-  if (activeCode && typeof window !== 'undefined' && window.QREAL && window.QREAL[activeCode]) {
-    setTimeout(() => { isTabLoading.value = false; }, 300);
+  // MutationObserver on #fbody so as soon as engine populates fundamental cards, loader turns off
+  const fbody = document.getElementById('fbody');
+  if (fbody) {
+    fbodyObserver = new MutationObserver(() => {
+      checkFbodyReady();
+    });
+    fbodyObserver.observe(fbody, { childList: true, subtree: true });
   }
 
   // Safety fallback timeout
   setTimeout(() => {
     isTabLoading.value = false;
-  }, 4000);
+  }, 2500);
 });
 
 onUnmounted(() => {
@@ -64,6 +79,7 @@ onUnmounted(() => {
   if (switchedListener) window.removeEventListener('terminal-tab-switched', switchedListener);
   if (finLoadingListener) window.removeEventListener('emiten-financials-loading', finLoadingListener);
   if (finLoadedListener) window.removeEventListener('emiten-financials-loaded', finLoadedListener);
+  if (fbodyObserver) fbodyObserver.disconnect();
 });
 
 function scrollCard(targetId, direction) {
@@ -106,10 +122,10 @@ function showFullSummaryModal() {
 </script>
 
 <template>
-  <div class="view" id="v-financial">
-    <!-- Fundamental Tab Skeleton Loader (Document Ready & Tab Load) -->
+  <div class="view relative min-h-[400px]" id="v-financial">
+    <!-- Fundamental Tab Skeleton Loader (Document Ready & Tab Load Overlay) -->
     <Transition name="fade">
-      <div v-if="isTabLoading" class="fa-loader-wrapper p-5 space-y-5 mb-6 bg-[#08120e]/95 border border-emerald-500/30 rounded-2xl backdrop-blur-lg shadow-2xl">
+      <div v-if="isTabLoading" class="fa-loader-wrapper absolute inset-0 z-30 p-5 space-y-5 bg-[#08120e]/95 border border-emerald-500/30 rounded-2xl backdrop-blur-lg shadow-2xl overflow-hidden min-h-[500px]">
         <!-- Top Banner Skeleton -->
         <div class="p-6 bg-[#0e1c16] border border-emerald-500/20 rounded-xl animate-pulse space-y-4">
           <div class="flex items-center justify-between">
