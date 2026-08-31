@@ -251,10 +251,16 @@ function editNotification(notif) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-async function blastNotification(id) {
+async function blastNotification(item) {
+  const targetLabel = item.target_audience || 'Semua User';
+  let targetEmails = [];
+  try {
+    targetEmails = item.target_emails ? JSON.parse(item.target_emails || '[]') : [];
+  } catch (e) {}
+
   const result = await Swal.fire({
-    title: 'Kirim Email Blast Sekarang?',
-    text: 'Notifikasi ini akan dikirim via Email Blast ke seluruh pengguna terdaftar.',
+    title: 'Kirim Email Blast Ulang?',
+    html: `Notifikasi <strong>"${item.title}"</strong> akan dikirim via Email Blast ke target:<br><span class="text-emerald-400 font-bold font-mono text-sm mt-1 inline-block">${targetLabel}</span>`,
     icon: 'question',
     showCancelButton: true,
     confirmButtonColor: '#10b981',
@@ -265,10 +271,10 @@ async function blastNotification(id) {
     color: '#cbd5e1'
   });
   if (result.isConfirmed) {
-    router.post(route('admin.notifications.blast', id), {
-      target_audience: form.target_audience,
-      target_emails: form.target_emails,
-      excerpt: form.excerpt
+    router.post(route('admin.notifications.blast', item.id), {
+      target_audience: targetLabel,
+      target_emails: targetEmails,
+      excerpt: item.excerpt || ''
     }, {
       preserveScroll: true
     });
@@ -631,7 +637,7 @@ function formatDate(dateString) {
           <template #actions="{ item }">
             <div class="flex items-center justify-end gap-1.5">
               <button 
-                @click="blastNotification(item.id)" 
+                @click="blastNotification(item)" 
                 class="p-2 text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/20 border border-emerald-500/20 rounded-lg transition-colors flex items-center gap-1 text-xs font-bold"
                 title="Kirim Email Blast Ulang"
               >

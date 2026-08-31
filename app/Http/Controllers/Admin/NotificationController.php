@@ -203,22 +203,30 @@ class NotificationController extends Controller
             return redirect()->back()->with('error', 'Notifikasi tidak ditemukan.');
         }
 
-        $customEmails = $request->input('target_emails', []);
-        $targetAudience = $request->input('target_audience', 'Semua User');
-        $excerpt = $request->input('excerpt', $notif->excerpt ?? '');
+        $savedTargetAudience = $notif->target_audience ?? 'Semua User';
+        $savedTargetEmails = !empty($notif->target_emails) ? json_decode($notif->target_emails, true) : [];
 
-        $audienceLabel = $targetAudience;
+        $customEmails = !empty($request->input('target_emails'))
+            ? $request->input('target_emails')
+            : ($savedTargetEmails ?: []);
+
+        $targetAudience = $request->filled('target_audience') && $request->input('target_audience') !== 'Semua User'
+            ? $request->input('target_audience')
+            : ($savedTargetAudience ?: 'Semua User');
+
         if (!empty($customEmails)) {
             if (count($customEmails) === 1) {
-                $audienceLabel = $customEmails[0];
+                $targetAudience = $customEmails[0];
             } else {
-                $audienceLabel = count($customEmails) . ' Email Spesifik';
+                $targetAudience = count($customEmails) . ' Email Spesifik';
             }
         }
 
+        $excerpt = $request->input('excerpt', $notif->excerpt ?? '');
+
         if (\Illuminate\Support\Facades\Schema::hasColumn('notifications', 'target_audience')) {
             DB::table('notifications')->where('id', $id)->update([
-                'target_audience' => $audienceLabel,
+                'target_audience' => $targetAudience,
                 'target_emails' => json_encode($customEmails),
                 'updated_at' => now(),
             ]);
@@ -227,7 +235,7 @@ class NotificationController extends Controller
         $blastResult = $this->sendEmailBlast($notif->title, $notif->category, $notif->url, $targetAudience, $customEmails, $excerpt);
 
         if ($blastResult['sent'] > 0) {
-            return redirect()->back()->with('success', "Email blast berhasil dikirim ke {$blastResult['sent']} penerima!");
+            return redirect()->back()->with('success', "Email blast untuk '{$notif->title}' berhasil dikirim ke {$blastResult['sent']} penerima ({$targetAudience})!");
         } elseif ($blastResult['total'] > 0 && !empty($blastResult['error'])) {
             return redirect()->back()->with('error', "Email blast gagal terkirim via SMTP: " . $blastResult['error']);
         } else {
