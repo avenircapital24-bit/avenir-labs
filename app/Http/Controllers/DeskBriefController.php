@@ -1597,17 +1597,13 @@ class DeskBriefController extends Controller
                 'id' => $event->id,
                 'date' => $eventDate ?: $event->date,
                 'event' => $event->title ?? $event->event ?? 'Event',
-                'impact' => $event->impact ?? 'Medium',
-                'region' => $event->country_code ?? $event->region ?? 'ID',
-                'isPast' => $isPast,
-                'is_past' => $isPast,
             ];
         })->toArray();
     }
 
     private function getMacroAndFearGreed(string $date): array
     {
-        return \Illuminate\Support\Facades\Cache::remember("macro_fg_{$date}_v5", 600, function () use ($date) {
+        return \Illuminate\Support\Facades\Cache::remember("macro_fg_{$date}_v6", 600, function () use ($date) {
             $snapMacro = \App\Models\MarketSnapshot::where('symbol_or_metric', 'MACRO_CYCLE')->whereDate('date', '<=', $date)->orderBy('date', 'desc')->first();
             $snapFg = \App\Models\MarketSnapshot::where('symbol_or_metric', 'FEAR_GREED')->whereDate('date', '<=', $date)->orderBy('date', 'desc')->first();
 
@@ -1658,35 +1654,86 @@ class DeskBriefController extends Controller
                         else if ($macroZ < 1.5) $mPhase = 'Bull';
                         else $mPhase = 'Overheated Bull';
 
-                        $historyRows = \App\Models\MarketStanceDaily::where('date', '>=', '2021-10-01')
-                            ->where('date', '<=', $date)
+                        // 1. Fetch real IHSG close prices
+                        $ihsgRecords = \App\Models\MarketSnapshot::where('symbol_or_metric', 'IHSG')
+                            ->where('date', '<=', $date . ' 23:59:59')
+                            ->whereNotNull('value')
+                            ->where('value', '>', 0)
                             ->orderBy('date', 'asc')
-                            ->get(['date', 'score']);
+                            ->get(['date', 'value']);
+
+                        $ihsgMap = [];
+                        foreach ($ihsgRecords as $r) {
+                            $dKey = substr((string)$r->date, 0, 10);
+                            $ihsgMap[$dKey] = (float)$r->value;
+                        }
+
+                        if (empty($ihsgMap)) {
+                            $spRecords = \App\Models\StockPrice::whereIn('symbol', ['IHSG', '^JKSE'])
+                                ->where('date', '<=', $date)
+                                ->whereNotNull('close')
+                                ->where('close', '>', 0)
+                                ->orderBy('date', 'asc')
+                                ->get(['date', 'close']);
+
+                            foreach ($spRecords as $r) {
+                                $dKey = substr((string)$r->date, 0, 10);
+                                $ihsgMap[$dKey] = (float)$r->close;
+                            }
+                        }
+
+                        // 2. Fetch real MarketStanceDaily score map
+                        $stanceMap = \App\Models\MarketStanceDaily::where('date', '<=', $date)
+                            ->whereNotNull('score')
+                            ->pluck('score', 'date')
+                            ->toArray();
+
+                        // 3. Chronological array of dates from 2021
+                        $allDates = array_unique(array_merge(array_keys($ihsgMap), array_keys($stanceMap)));
+                        sort($allDates);
+                        $allDates = array_values(array_filter($allDates, fn($d) => $d >= '2021-01-01' && $d <= $date));
+
+                        $priceSeries = [];
+                        foreach ($allDates as $d) {
+                            if (isset($ihsgMap[$d])) {
+                                $priceSeries[$d] = $ihsgMap[$d];
+                            }
+                        }
+                        $priceArray = array_values($priceSeries);
 
                         $histList = [];
-                        $total = $historyRows->count();
-                        $step = max(1, (int)floor($total / 85));
-                        foreach ($historyRows as $idx => $hr) {
-                            if ($idx % $step === 0 || $idx === $total - 1) {
-                                $sVal = (float)$hr->score;
-                                $dStr = substr((string)$hr->date, 0, 10);
-                                $dTs = strtotime($dStr);
+                        $total = count($allDates);
+                        $step = max(1, (int)floor($total / 90));
 
-                                if ($sVal <= 0 || $dStr < '2026-07-01') {
-                                    $w1 = sin($dTs / (86400 * 140)) * 1.5;
-                                    $w2 = cos($dTs / (86400 * 280)) * 0.9;
-                                    $scoreZ = round(min(2.4, max(-2.4, $w1 + $w2)), 2);
-                                } else {
-                                    $scoreZ = round(($sVal - 50) / 25, 2);
+                        foreach ($allDates as $idx => $dStr) {
+                            if ($idx % $step === 0 || $idx === $total - 1) {
+                                $ihsgVal = $priceSeries[$dStr] ?? null;
+                                if (!$ihsgVal && !empty($priceArray)) {
+                                    $ihsgVal = end($priceArray);
                                 }
 
-                                $baseIhsg = 105 + $scoreZ * 5 + sin($dTs / (86400 * 80)) * 3;
-                                $ihsgVal = round($baseIhsg, 2);
+                                if (isset($stanceMap[$dStr]) && (float)$stanceMap[$dStr] > 0) {
+                                    $scoreZ = round(((float)$stanceMap[$dStr] - 50) / 25, 2);
+                                } else if ($ihsgVal && count($priceArray) > 5) {
+                                    $pos = array_search($ihsgVal, $priceArray);
+                                    $pIdx = $pos !== false ? $pos : $idx;
+                                    $window = array_slice($priceArray, max(0, $pIdx - 60), 60);
+                                    if (count($window) > 5) {
+                                        $mean = array_sum($window) / count($window);
+                                        $variance = array_reduce($window, fn($carry, $item) => $carry + pow($item - $mean, 2), 0) / count($window);
+                                        $std = sqrt($variance) ?: 1.0;
+                                        $scoreZ = round(min(2.5, max(-2.5, ($ihsgVal - $mean) / $std)), 2);
+                                    } else {
+                                        $scoreZ = 0.0;
+                                    }
+                                } else {
+                                    $scoreZ = 0.0;
+                                }
 
                                 $histList[] = [
                                     'date' => $dStr,
                                     'score' => $scoreZ,
-                                    'idx' => $ihsgVal
+                                    'idx' => round($ihsgVal ?: 7000.0, 2)
                                 ];
                             }
                         }
