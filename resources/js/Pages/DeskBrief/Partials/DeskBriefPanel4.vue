@@ -810,7 +810,7 @@ const macroChartOptions = computed(() => {
     },
     colors: ['#3B82F6', '#FFFFFF'],
     xaxis: {
-      type: 'datetime',
+      type: 'category',
       labels: { style: { colors: '#9CA3AF', fontSize: '10px' } },
       axisBorder: { show: false },
       axisTicks: { show: false }
