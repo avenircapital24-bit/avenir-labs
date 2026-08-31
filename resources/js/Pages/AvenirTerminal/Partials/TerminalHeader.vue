@@ -1,7 +1,54 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, onMounted, onUnmounted } from 'vue';
 
 const tabnavRef = ref(null);
+const currentTicker = ref('—');
+
+function updateTickerFromEvent(e) {
+  const symbol = e.detail?.code || e.detail?.active;
+  if (symbol) {
+    currentTicker.value = symbol.toUpperCase();
+  }
+}
+
+function updateTickerFromDOM() {
+  const el = document.getElementById('tlTicker');
+  if (el && el.innerText.trim() && el.innerText.trim() !== '—' && el.innerText.trim() !== currentTicker.value) {
+    currentTicker.value = el.innerText.trim().toUpperCase();
+  }
+}
+
+let bootedHandler = null;
+let finLoadingHandler = null;
+let observer = null;
+
+onMounted(() => {
+  if (typeof window !== 'undefined' && window.active) {
+    currentTicker.value = window.active.toUpperCase();
+  } else {
+    updateTickerFromDOM();
+  }
+
+  bootedHandler = (e) => updateTickerFromEvent(e);
+  finLoadingHandler = (e) => updateTickerFromEvent(e);
+
+  window.addEventListener('terminal-booted', bootedHandler);
+  window.addEventListener('emiten-financials-loading', finLoadingHandler);
+
+  const tickerEl = document.getElementById('tlTicker');
+  if (tickerEl) {
+    observer = new MutationObserver(() => {
+      updateTickerFromDOM();
+    });
+    observer.observe(tickerEl, { childList: true, characterData: true, subtree: true });
+  }
+});
+
+onUnmounted(() => {
+  if (bootedHandler) window.removeEventListener('terminal-booted', bootedHandler);
+  if (finLoadingHandler) window.removeEventListener('emiten-financials-loading', finLoadingHandler);
+  if (observer) observer.disconnect();
+});
 
 function scrollTabNav(direction) {
   const el = tabnavRef.value || document.getElementById('mainTabs');
@@ -15,7 +62,7 @@ function scrollTabNav(direction) {
   <div class="topline" style="margin-bottom:12px">
     <span class="dot"></span> LIVE DATASET
     <span class="sp">·</span> DAILY OHLCV + FUNDAMENTAL KUARTALAN
-    <span class="sp">·</span> IDX: <span id="tlTicker">ADRO</span> <span id="tlDemo"></span>
+    <span class="sp">·</span> IDX: <span id="tlTicker">{{ currentTicker }}</span> <span id="tlDemo"></span>
   </div>
 
   <header class="hero" style="margin-bottom:16px">
@@ -84,7 +131,7 @@ function scrollTabNav(direction) {
       <div class="tv-modal-header">
         <div class="tv-modal-title flex items-center gap-3">
           <div class="flex items-center gap-2">
-            <span id="tvModalSymbol" class="font-mono text-lg font-extrabold text-emerald-400">ADRO</span>
+            <span id="tvModalSymbol" class="font-mono text-lg font-extrabold text-emerald-400">{{ currentTicker }}</span>
             <span class="text-xs px-2 py-0.5 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded font-mono font-bold">IDX</span>
           </div>
           <span class="text-gray-400 text-xs sm:text-sm hidden sm:inline">• TradingView Interactive Chart</span>

@@ -7,7 +7,7 @@ const mode = ref('currency'); // 'currency' | 'percent'
 const viewMode = ref('table'); // 'table' | 'chart'
 const loading = ref(false);
 const rawData = ref(null);
-const currentTicker = ref('ADRO');
+const currentTicker = ref('—');
 
 // Chart instance reference
 let chartInstance = null;
@@ -337,13 +337,13 @@ watch([subTab, periodType, viewMode], () => {
 onMounted(() => {
   // Global window handler for tab switching engine
   window.renderFs = function() {
-    const activeTk = document.getElementById('tlTicker')?.innerText || 'ADRO';
-    loadFinancialData(activeTk);
+    const activeTk = document.getElementById('tlTicker')?.innerText || (typeof window !== 'undefined' ? window.active : null) || '—';
+    if (activeTk && activeTk !== '—') loadFinancialData(activeTk);
   };
 
   // Initial load
-  const activeTk = document.getElementById('tlTicker')?.innerText || 'ADRO';
-  loadFinancialData(activeTk);
+  const activeTk = document.getElementById('tlTicker')?.innerText || (typeof window !== 'undefined' ? window.active : null) || '—';
+  if (activeTk && activeTk !== '—') loadFinancialData(activeTk);
 
   // Observer for ticker changes in header
   const tickerEl = document.getElementById('tlTicker');
