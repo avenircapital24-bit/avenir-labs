@@ -2625,6 +2625,7 @@ function initTradingViewWidget(symbol) {
 function openTradingViewModal(symbol) {
   const modal = document.getElementById('tvModalOverlay');
   if (!modal) return;
+  modal.style.display = 'flex';
   modal.classList.add('is-active');
   document.body.style.overflow = 'hidden';
   initTradingViewWidget(symbol || (typeof active !== 'undefined' ? active : 'ADRO'));
@@ -2633,6 +2634,7 @@ function openTradingViewModal(symbol) {
 function closeTradingViewModal() {
   const modal = document.getElementById('tvModalOverlay');
   if (!modal) return;
+  modal.style.display = 'none';
   modal.classList.remove('is-active');
   document.body.style.overflow = '';
 }
@@ -10261,9 +10263,13 @@ function wireIntrinsic() {
 if (typeof window !== 'undefined') {
   window.setEmiten = setEmiten;
   window.go = go;
+  window.openTradingViewModal = openTradingViewModal;
+  window.closeTradingViewModal = closeTradingViewModal;
   window.__terminalAPI = {
     setEmiten: setEmiten,
     go: go,
+    openTradingViewModal: openTradingViewModal,
+    closeTradingViewModal: closeTradingViewModal,
     getActive: function() { return active; },
     EMLIST: EMLIST,
     refreshSelect2Options: refreshSelect2Options

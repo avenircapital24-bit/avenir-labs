@@ -56,6 +56,36 @@ function scrollTabNav(direction) {
     el.scrollBy({ left: direction === 'left' ? -220 : 220, behavior: 'smooth' });
   }
 }
+
+function handleOpenTvModal() {
+  const code = (currentTicker.value && currentTicker.value !== '—') 
+    ? currentTicker.value 
+    : (typeof window !== 'undefined' ? window.active : null);
+
+  if (typeof window !== 'undefined' && typeof window.openTradingViewModal === 'function') {
+    window.openTradingViewModal(code);
+  } else {
+    const modal = document.getElementById('tvModalOverlay');
+    if (modal) {
+      modal.style.display = 'flex';
+      modal.classList.add('is-active');
+      document.body.style.overflow = 'hidden';
+    }
+  }
+}
+
+function handleCloseTvModal() {
+  if (typeof window !== 'undefined' && typeof window.closeTradingViewModal === 'function') {
+    window.closeTradingViewModal();
+  } else {
+    const modal = document.getElementById('tvModalOverlay');
+    if (modal) {
+      modal.style.display = 'none';
+      modal.classList.remove('is-active');
+      document.body.style.overflow = '';
+    }
+  }
+}
 </script>
 
 <template>
@@ -108,7 +138,7 @@ function scrollTabNav(direction) {
         <button class="ch-plain" id="chIndBtn" style="display:none" title="Kelola indikator">☰</button>
 
         <!-- Stockbit-Style TradingView Fullscreen Action Button -->
-        <button type="button" id="btnFullTv" class="tv-fullscreen-btn flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 rounded-lg text-xs font-bold transition-all cursor-pointer shadow-sm">
+        <button type="button" id="btnFullTv" @click="handleOpenTvModal" class="tv-fullscreen-btn flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 rounded-lg text-xs font-bold transition-all cursor-pointer shadow-sm">
           <svg class="w-4 h-4 text-emerald-400" viewBox="0 0 24 24" fill="currentColor">
             <path d="M4 4h6v2H6v4H4V4zm16 0h-6v2h4v4h2V4zM4 20h6v-2H6v-4H4v6zm16 0h-6v-2h4v-4h2v6z"/>
           </svg>
@@ -137,7 +167,7 @@ function scrollTabNav(direction) {
           <span class="text-gray-400 text-xs sm:text-sm hidden sm:inline">• TradingView Interactive Chart</span>
         </div>
         <div class="flex items-center gap-3">
-          <button id="btnTvClose" class="tv-modal-close" title="Tutup Modal (ESC)">
+          <button id="btnTvClose" @click="handleCloseTvModal" class="tv-modal-close" title="Tutup Modal (ESC)">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/>
             </svg>
