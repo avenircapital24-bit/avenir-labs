@@ -763,10 +763,11 @@ const filteredMacroHistory = computed(() => {
   const tf = activeMacroTf.value;
   if (tf === 'ALL') return hist;
   
+  const lastItem = hist[hist.length - 1];
+  const lastDate = lastItem && lastItem.date ? new Date(lastItem.date) : new Date();
   const years = tf === '1T' ? 1 : (tf === '3T' ? 3 : 5);
-  const now = new Date();
-  const cutoff = new Date(now.getFullYear() - years, now.getMonth(), now.getDate());
-  return hist.filter(h => new Date(h.date) >= cutoff);
+  const cutoff = new Date(lastDate.getFullYear() - years, lastDate.getMonth(), lastDate.getDate());
+  return hist.filter(h => h && new Date(h.date) >= cutoff);
 });
 
 const macroSeries = computed(() => {
