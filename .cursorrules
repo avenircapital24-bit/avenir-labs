@@ -110,4 +110,12 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
    - **Prinsip Smart Fallback**: DILARANG KERAS membiarkan tag meta kosong jika kolom SEO opsional di database dikosongkan. Gunakan Trait `App\Traits\HasSeoMeta` untuk secara otomatis menurunkan nilai fallback dari `title`, `excerpt/subtitle`, `cover_image/image`, dan URL publik halaman.
    - **Form CMS & JSON-LD**: Setiap perubahan form Admin (`CreateEdit.vue`) wajib menyertakan komponen `SeoFormAccordion.vue` yang menampilkan live preview Google Search, kartu Open Graph, indikator jumlah karakter (60 & 160 huruf), dan pratinjau JSON-LD Schema.org.
 
+9. **Aturan Khusus Desk Brief Panel 4 (4a Regime & Flow, 4b Siklus Makro, 4c Fear & Greed)**:
+   - **4a Filter Tanggal per Tipe Grafik**:
+     - Tipe **`Regime Score`**: WAJIB dibatasi mulai tanggal **1 Juli 2026** (`2026-07-01`) agar garis datar awal 50 sebelum Juli 2026 tidak muncul di grafik.
+     - Tipe **`Market Stress Engine`** & **`Foreign Flow Momentum`**: DILARANG KERAS dipotong dari bulan Juli 2026. Keduanya WAJIB menampilkan riwayat historis real sejak **1 Januari 2025** (`2025-01-01`), sekaligus membuang garis datar dummy 50 periode 2020-2024.
+   - **4b (Siklus Makro) & 4c (Fear & Greed) Data Real**:
+     - DILARANG KERAS membiarkan Panel 4b & 4c me-render nilai fallback hardcoded dummy (Skor F&G 43 Fear atau Z-Score Makro -1,26 Bear) pada lingkungan live.
+     - Datanya WAJIB dihitung dan di-pass secara dinamis dari database (`MarketStanceDaily`, `MarketSnapshot`, `StockPrice`, `MasterStock`) via `DeskBriefController.php` dan `macro_fear_greed_engine.py`.
+
 **PENTING**: Jika instruksi dari pengguna kurang jelas atau Anda ragu mengenai struktur data, selesaikan dengan bertanya terlebih dahulu. Selalu berikan jawaban megenai analisa yang singkat, padat, dan langsung ke inti.

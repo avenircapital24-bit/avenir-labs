@@ -431,9 +431,14 @@ const filteredHistoricalScores = computed(() => {
   const cutoff = getCutoffDate(activeTimeframe.value);
   let res = scores.filter(d => new Date(d.date) >= cutoff);
   if (selectedChart.value === 'regime') {
-    // Only 'regime' (Regime Score) starts from July 2026 (1 Juli 2026) to avoid flat 50 baseline line
+    // Only 'regime' (Regime Score) starts from 1 July 2026
     const juliCutoff = new Date('2026-07-01');
     const effectiveCutoff = cutoff > juliCutoff ? cutoff : juliCutoff;
+    res = res.filter(d => new Date(d.date) >= effectiveCutoff);
+  } else if (selectedChart.value === 'momentum' || selectedChart.value === 'stress') {
+    // Market Stress Engine & Foreign Momentum start from 2025-01-01 (excluding flat 50 baseline from 2020-2024)
+    const realEngineCutoff = new Date('2025-01-01');
+    const effectiveCutoff = cutoff > realEngineCutoff ? cutoff : realEngineCutoff;
     res = res.filter(d => new Date(d.date) >= effectiveCutoff);
   }
   return res;

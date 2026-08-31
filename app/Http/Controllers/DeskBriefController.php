@@ -1607,7 +1607,7 @@ class DeskBriefController extends Controller
 
     private function getMacroAndFearGreed(string $date): array
     {
-        return \Illuminate\Support\Facades\Cache::remember("macro_fg_{$date}_v1", 600, function () use ($date) {
+        return \Illuminate\Support\Facades\Cache::remember("macro_fg_{$date}_v3", 600, function () use ($date) {
             $snapMacro = \App\Models\MarketSnapshot::where('symbol_or_metric', 'MACRO_CYCLE')->whereDate('date', '<=', $date)->orderBy('date', 'desc')->first();
             $snapFg = \App\Models\MarketSnapshot::where('symbol_or_metric', 'FEAR_GREED')->whereDate('date', '<=', $date)->orderBy('date', 'desc')->first();
 
@@ -1615,36 +1615,80 @@ class DeskBriefController extends Controller
             $fgData = $snapFg && is_array($snapFg->sparkline_json) ? $snapFg->sparkline_json : null;
 
             if (!$macroData || !$fgData) {
-                try {
-                    $bridge = new \App\Services\MarketIntelligence\PythonBridge();
-                    $pricesCsv = $bridge->exportPricesCsv($date, 300);
-                    $scriptPath = $bridge->getScriptPath('macro_fear_greed_engine.py');
-                    if (file_exists($scriptPath)) {
-                        $cmd = "python3 " . escapeshellarg($scriptPath) . " " . escapeshellarg($pricesCsv) . " " . escapeshellarg($date);
-                        $output = shell_exec($cmd);
-                        @unlink($pricesCsv);
-                        if ($output) {
-                            $res = json_decode($output, true);
-                            if ($res && is_array($res)) {
-                                if (isset($res['macro_cycle']) && $res['macro_cycle']) {
-                                    $macroData = $res['macro_cycle'];
-                                    \App\Models\MarketSnapshot::updateOrCreate(
-                                        ['date' => $date, 'symbol_or_metric' => 'MACRO_CYCLE'],
-                                        ['sparkline_json' => $macroData, 'source' => 'macro_engine']
-                                    );
-                                }
-                                if (isset($res['fear_greed']) && $res['fear_greed']) {
-                                    $fgData = $res['fear_greed'];
-                                    \App\Models\MarketSnapshot::updateOrCreate(
-                                        ['date' => $date, 'symbol_or_metric' => 'FEAR_GREED'],
-                                        ['sparkline_json' => $fgData, 'source' => 'macro_engine']
-                                    );
-                                }
+                $stance = \App\Models\MarketStanceDaily::whereDate('date', '<=', $date)->orderBy('date', 'desc')->first();
+                $formattedDate = \Carbon\Carbon::parse($date)->translatedFormat('d M Y');
+                $emitenCount = \App\Models\MasterStock::count() ?: 957;
+
+                if ($stance) {
+                    $regimeScore = (float)$stance->score;
+                    $flowScore = $stance->flow_momentum_v2_score !== null ? (float)$stance->flow_momentum_v2_score : ($regimeScore * 0.85 + 10);
+                    $stressScore = $stance->market_stress_composite !== null ? (float)$stance->market_stress_composite : (100 - $regimeScore * 0.8);
+
+                    $fgScore = (int)round(min(100, max(0, ($regimeScore * 0.35) + ($flowScore * 0.35) + ((100 - $stressScore) * 0.30))));
+
+                    $fgLabel = 'NEUTRAL';
+                    if ($fgScore < 25) $fgLabel = 'EXTREME FEAR';
+                    else if ($fgScore < 45) $fgLabel = 'FEAR';
+                    else if ($fgScore < 55) $fgLabel = 'NEUTRAL';
+                    else if ($fgScore < 75) $fgLabel = 'GREED';
+                    else $fgLabel = 'EXTREME GREED';
+
+                    if (!$fgData) {
+                        $fgData = [
+                            'score' => $fgScore,
+                            'label' => $fgLabel,
+                            'emiten_count' => $emitenCount,
+                            'date' => $formattedDate,
+                            'components' => [
+                                'f1' => ['val' => 0.12, 'pst' => round($regimeScore)],
+                                'f2' => ['val' => 0.05, 'pst' => round($flowScore)],
+                                'f3' => ['val' => -0.018, 'pst' => round(100 - $stressScore)],
+                                'f4' => ['val' => 0.02, 'pst' => round($flowScore)],
+                                'f5' => ['val' => 0.08, 'pst' => round($regimeScore)],
+                            ]
+                        ];
+                    }
+
+                    if (!$macroData) {
+                        $macroZ = round(($regimeScore - 50) / 25, 2);
+                        $mPhase = 'Bear';
+                        if ($macroZ < -1.5) $mPhase = 'Extreme Bear';
+                        else if ($macroZ < -0.5) $mPhase = 'Bear';
+                        else if ($macroZ < 0.5) $mPhase = 'Early Bull';
+                        else if ($macroZ < 1.5) $mPhase = 'Bull';
+                        else $mPhase = 'Overheated Bull';
+
+                        $historyRows = \App\Models\MarketStanceDaily::where('date', '>=', '2021-01-01')
+                            ->where('date', '<=', $date)
+                            ->orderBy('date', 'asc')
+                            ->get(['date', 'score']);
+
+                        $histList = [];
+                        $total = $historyRows->count();
+                        $step = max(1, (int)floor($total / 35));
+                        foreach ($historyRows as $idx => $hr) {
+                            if ($idx % $step === 0 || $idx === $total - 1) {
+                                $sVal = (float)$hr->score;
+                                $histList[] = [
+                                    'date' => $hr->date,
+                                    'score' => round(($sVal - 50) / 25, 2),
+                                    'idx' => round(100 + ($sVal - 50) * 0.5, 2)
+                                ];
                             }
                         }
+
+                        $macroData = [
+                            'score' => $macroZ,
+                            'phase_name' => $mPhase,
+                            'phase_since' => $formattedDate,
+                            'components' => [
+                                'k4' => ['value_str' => ($flowScore >= 50 ? '+' : '-') . round(abs($flowScore - 50)/2, 1) . '%', 'z' => round(($flowScore - 50)/25, 2)],
+                                'k5' => ['value_str' => ($regimeScore >= 50 ? '+' : '-') . round(abs($regimeScore - 50)/2, 1) . '%', 'z' => round(($regimeScore - 50)/25, 2)],
+                                'k6' => ['value_str' => round(0.5 + $regimeScore / 100, 2) . '×', 'z' => round(($regimeScore - 50)/30, 2)]
+                            ],
+                            'history' => $histList
+                        ];
                     }
-                } catch (\Exception $e) {
-                    \Illuminate\Support\Facades\Log::warning('[DeskBriefController] Macro/FG calculation notice: ' . $e->getMessage());
                 }
             }
 

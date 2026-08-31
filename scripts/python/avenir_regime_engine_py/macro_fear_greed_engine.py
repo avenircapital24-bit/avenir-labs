@@ -15,6 +15,8 @@ def compute_macro_and_fg(conn_or_data, target_date=None):
             with open(conn_or_data, 'r') as f:
                 data = json.load(f)
             df = pd.DataFrame(data.get('stock_prices', []))
+        elif conn_or_data.endswith('.csv'):
+            df = pd.read_csv(conn_or_data)
         else:
             conn = sqlite3.connect(conn_or_data)
             query = "SELECT kode as code, date, close, volume, value, frequency, foreign_net, bid_volume, offer_volume FROM stock_prices WHERE close > 0 ORDER BY date ASC"
