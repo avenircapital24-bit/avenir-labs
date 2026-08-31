@@ -310,4 +310,20 @@ class PythonBridge
     {
         return $this->tempDir;
     }
+
+    public function getScriptPath(string $filename = ''): string
+    {
+        if ($filename) {
+            $pathInSub = $this->scriptsDir . '/' . $filename;
+            if (file_exists($pathInSub)) {
+                return $pathInSub;
+            }
+            $pathInBase = base_path('scripts/python/' . $filename);
+            if (file_exists($pathInBase)) {
+                return $pathInBase;
+            }
+            return $pathInSub;
+        }
+        return $this->scriptsDir;
+    }
 }

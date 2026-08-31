@@ -347,23 +347,35 @@ def calculate_confluence(stock_prices_df, master_stocks_df, rrg_sector_json, ihs
     }
 
 if __name__ == '__main__':
-    if len(sys.argv) < 3:
-        print(json.dumps({'error': 'Usage: sector_confluence.py <sqlite_db_or_json> <output_json>'}))
+    if len(sys.argv) < 2:
+        print(json.dumps({'error': 'Usage: sector_confluence.py <input_file> [output_file]'}))
         sys.exit(1)
         
-    db_path = sys.argv[1]
-    out_path = sys.argv[2]
+    input_path = sys.argv[1]
+    out_path = sys.argv[2] if len(sys.argv) > 2 else None
     
-    # Run calculation via SQLite DB or mock payload
-    if os.path.exists(db_path):
-        conn = sqlite3.connect(db_path)
-        sp_df = pd.read_sql("SELECT kode as code, date, close, volume, value, frequency, foreign_net FROM stock_prices ORDER BY date ASC", conn)
-        ms_df = pd.read_sql("SELECT code, name, sector, eps, book_value, roe, fs_date FROM master_stocks", conn)
-        conn.close()
+    if os.path.exists(input_path):
+        if input_path.endswith('.json'):
+            with open(input_path, 'r') as f:
+                data = json.load(f)
+            sp_df = pd.DataFrame(data.get('stock_prices', []))
+            ms_df = pd.DataFrame(data.get('master_stocks', []))
+            ihsg_df = pd.DataFrame(data.get('ihsg', [])) if data.get('ihsg') else None
+            sec_df = pd.DataFrame(data.get('sector_prices', [])) if data.get('sector_prices') else None
+            rrg_json = data.get('rrg_sector', {})
+            result = calculate_confluence(sp_df, ms_df, rrg_json, ihsg_df, sec_df)
+        else:
+            conn = sqlite3.connect(input_path)
+            sp_df = pd.read_sql("SELECT kode as code, date, close, volume, value, frequency, foreign_net FROM stock_prices ORDER BY date ASC", conn)
+            ms_df = pd.read_sql("SELECT code, name, sector, eps, book_value, roe, fs_date FROM master_stocks", conn)
+            conn.close()
+            result = calculate_confluence(sp_df, ms_df, {})
         
-        result = calculate_confluence(sp_df, ms_df, {})
-        with open(out_path, 'w') as f:
-            json.dump(result, f, indent=2)
-        print(json.dumps({'success': True, 'output': out_path}))
+        if out_path:
+            with open(out_path, 'w') as f:
+                json.dump(result, f, indent=2)
+            print(json.dumps({'success': True, 'output': out_path}))
+        else:
+            print(json.dumps(result))
     else:
-        print(json.dumps({'error': f'Database path not found: {db_path}'}))
+        print(json.dumps({'error': f'Path not found: {input_path}'}))
