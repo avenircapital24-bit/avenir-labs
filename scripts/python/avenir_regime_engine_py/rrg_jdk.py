@@ -153,11 +153,15 @@ def main():
     for sec in available_sectors:
         pts = []
         for d in vis_dates:
-            pts.append({
-                "d": d,
-                "x": round(float(rs_ratio_sec.loc[d, sec]), 3),
-                "y": round(float(rs_mom_sec.loc[d, sec]), 3)
-            })
+            if d in rs_ratio_sec.index and sec in rs_ratio_sec.columns:
+                x_val = float(rs_ratio_sec.loc[d, sec])
+                y_val = float(rs_mom_sec.loc[d, sec])
+                if not np.isnan(x_val) and not np.isnan(y_val) and not np.isinf(x_val) and not np.isinf(y_val):
+                    pts.append({
+                        "d": d,
+                        "x": round(x_val, 3),
+                        "y": round(y_val, 3)
+                    })
         
         if not pts:
             continue
@@ -240,11 +244,14 @@ def main():
                 pts = []
                 for d in stk_vis_dates:
                     if d in rs_ratio_stk.index and stk in rs_ratio_stk.columns:
-                        pts.append({
-                            "d": d,
-                            "x": round(float(rs_ratio_stk.loc[d, stk]), 3),
-                            "y": round(float(rs_mom_stk.loc[d, stk]), 3)
-                        })
+                        x_val = float(rs_ratio_stk.loc[d, stk])
+                        y_val = float(rs_mom_stk.loc[d, stk])
+                        if not np.isnan(x_val) and not np.isnan(y_val) and not np.isinf(x_val) and not np.isinf(y_val):
+                            pts.append({
+                                "d": d,
+                                "x": round(x_val, 3),
+                                "y": round(y_val, 3)
+                            })
                 
                 if not pts:
                     continue
