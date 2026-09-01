@@ -93,6 +93,11 @@ function fmtMc(v){ if(v==null||!isFinite(v))return '-'; const a=Math.abs(v);
   if(a>=1e6)  return (v/1e6 ).toFixed(2) + 'M';
   if(a>=1e3)  return (v/1e3 ).toFixed(1) + 'K';
   return v.toLocaleString('en-US'); }
+function fmtVol(v){ if(v==null||!isFinite(v))return '—'; const a=Math.abs(v);
+  if(a>=1e9)  return (v/1e9).toFixed(2) + ' B';
+  if(a>=1e6)  return (v/1e6).toFixed(2) + ' M';
+  if(a>=1e3)  return (v/1e3).toFixed(1) + ' K';
+  return v.toLocaleString('id-ID'); }
 const med=a=>{const v=a.filter(x=>x!=null&&isFinite(x)).sort((x,y)=>x-y);return v.length?(v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2):null;};
 const avgf=a=>{const v=a.filter(x=>x!=null&&isFinite(x));return v.length?v.reduce((x,y)=>x+y,0)/v.length:null;};
 
