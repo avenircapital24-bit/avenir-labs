@@ -472,18 +472,6 @@ class FinancialRatioUploadController extends Controller
             $year = $item['year'];
             $q = $item['quarter'];
 
-            // Skip 100% empty ghost records with no financial metrics
-            $hasMetric = false;
-            foreach ($fields as $f) {
-                if (isset($r->$f) && $r->$f !== null && $r->$f !== '' && (float)$r->$f != 0) {
-                    $hasMetric = true;
-                    break;
-                }
-            }
-            if (!$hasMetric) {
-                continue;
-            }
-
             $r->period = $q;
             if ($type === 'Quarterly') {
                 $r->quarter = $q;
