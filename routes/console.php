@@ -25,9 +25,31 @@ Schedule::command('sectors:fetch-ihsg')
     ->between('17:00', '19:00')
     ->timezone('Asia/Jakarta');
 
-// Rebuild Foreign Flow & Top Movers 1x sehari (Senin-Jumat jam 17:30 WIB)
+// 1. Sync EOD Stock Prices dari Yahoo Finance setelah market close (Senin-Jumat jam 16:30 WIB)
+Schedule::command('yfinance:sync-missing')
+    ->weekdays()
+    ->at('16:30')
+    ->timezone('Asia/Jakarta');
+
+// 2. Import file EOD Ringkasan Saham dari storage jika ada (Senin-Jumat jam 16:45 WIB)
+Schedule::command('eod:import-stored-files')
+    ->weekdays()
+    ->at('16:45')
+    ->timezone('Asia/Jakarta');
+
+// 3. Rebuild Foreign Flow & Top Movers 1x sehari (Senin-Jumat jam 17:30 WIB)
 Schedule::command('deskbrief:rebuild-foreign-flow')
     ->weekdays()
     ->at('17:30')
+    ->timezone('Asia/Jakarta');
+
+// 4. Sync Laporan Keuangan Kuartalan terbaru dari Sectors API (Setiap Hari jam 20:00 WIB)
+Schedule::command('sectors:sync-financials')
+    ->dailyAt('20:00')
+    ->timezone('Asia/Jakarta');
+
+// 5. Rebuild Avenir Terminal dataset secara otomatis (Setiap Hari jam 20:30 WIB)
+Schedule::command('terminal:build-data')
+    ->dailyAt('20:30')
     ->timezone('Asia/Jakarta');
 
