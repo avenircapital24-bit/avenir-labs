@@ -302,10 +302,147 @@ class EodUploadController extends Controller
 
         return response()->json([
             'stock' => $stock,
-            'annual_financials' => $annualFinancials,
-            'quarterly_financials' => $quarterlyFinancials,
+            'annual_financials' => $this->normalizeAndDeduplicateFinancials($annualFinancials, 'Annual'),
+            'quarterly_financials' => $this->normalizeAndDeduplicateFinancials($quarterlyFinancials, 'Quarterly'),
             'logs' => $logs,
         ]);
+    }
+
+    /**
+     * Normalisasi nominal angka ke Full IDR dan hilangkan duplikasi periode kuartal/tahun.
+     */
+    private function normalizeAndDeduplicateFinancials($records, string $type = 'Quarterly')
+    {
+        if (empty($records) || (is_object($records) && $records->isEmpty())) {
+            return [];
+        }
+
+        $getUsdRate = function ($year) {
+            $y = (int)$year;
+            if ($y >= 2025) return 16000.0;
+            if ($y === 2024) return 15800.0;
+            if ($y === 2023) return 15400.0;
+            if ($y === 2022) return 15000.0;
+            return 14500.0;
+        };
+
+        $fields = [
+            'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
+            'net_profit', 'net_profit_parent', 'total_assets', 'cash_and_equivalents',
+            'receivables', 'inventory', 'current_assets', 'non_current_assets',
+            'total_liabilities', 'short_term_liabilities', 'long_term_liabilities',
+            'interest_bearing_debt', 'total_equity', 'operating_cash_flow',
+            'investing_cash_flow', 'financing_cash_flow', 'capex', 'free_cash_flow'
+        ];
+
+        $grouped = [];
+
+        foreach ($records as $r) {
+            $year = $r->year ?? (isset($r->period) && strlen($r->period) >= 4 ? substr($r->period, 0, 4) : '2026');
+            $p = strtoupper(trim((string)($r->period ?? $r->quarter ?? '')));
+
+            if ($type === 'Annual') {
+                $q = 'FY';
+            } else {
+                $q = 'Q1';
+                if (str_contains($p, 'Q1') || str_contains($p, '-03-')) $q = 'Q1';
+                elseif (str_contains($p, 'Q2') || str_contains($p, '-06-')) $q = 'Q2';
+                elseif (str_contains($p, 'Q3') || str_contains($p, '-09-')) $q = 'Q3';
+                elseif (str_contains($p, 'Q4') || str_contains($p, '-12-') || str_contains($p, 'FY')) $q = 'Q4';
+            }
+
+            $key = "{$year}_{$q}";
+
+            $curr = strtolower((string)($r->currency ?? 'IDR'));
+            $isUsd = str_contains($curr, 'usd') || str_contains($curr, 'dollar');
+            $unit = strtolower((string)($r->unit ?? ''));
+
+            $score = 0;
+            if (!$isUsd) $score += 20;
+            if ($unit === 'billion' || $unit === 'trillion') $score += 15;
+            if (!empty($r->quarter)) $score += 10;
+            if (isset($r->revenue) && (float)$r->revenue > 1e6) $score += 10;
+
+            if (!isset($grouped[$key]) || $score > $grouped[$key]['score']) {
+                $grouped[$key] = [
+                    'record' => $r,
+                    'year' => $year,
+                    'quarter' => $q,
+                    'score' => $score
+                ];
+            }
+        }
+
+        $result = [];
+
+        foreach ($grouped as $item) {
+            $r = clone $item['record'];
+            $year = $item['year'];
+            $q = $item['quarter'];
+            $r->period = $q;
+            if ($type === 'Quarterly') {
+                $r->quarter = $q;
+            }
+
+            $curr = strtolower((string)($r->currency ?? 'IDR'));
+            $isUsd = str_contains($curr, 'usd') || str_contains($curr, 'dollar');
+            $unit = strtolower((string)($r->unit ?? ''));
+            $rate = $isUsd ? $getUsdRate($year) : 1.0;
+
+            foreach ($fields as $f) {
+                if (isset($r->$f) && $r->$f !== null && $r->$f !== '') {
+                    $num = (float)$r->$f;
+                    if ($num == 0) {
+                        $r->$f = 0;
+                        continue;
+                    }
+                    $abs = abs($num);
+
+                    if ($isUsd) {
+                        if ($abs < 1e6 && $abs > 50) {
+                            $fullUsd = $num * 1e3;
+                        } elseif ($abs <= 50) {
+                            $fullUsd = $num * 1e6;
+                        } else {
+                            $fullUsd = $num;
+                        }
+                        $r->$f = round($fullUsd * $rate);
+                    } else {
+                        if ($unit === 'billion') {
+                            $r->$f = ($abs < 1e8) ? round($num * 1e9) : round($num);
+                        } elseif ($unit === 'million') {
+                            $r->$f = ($abs < 1e8) ? round($num * 1e6) : round($num);
+                        } elseif ($abs < 1e6 && $abs >= 100) {
+                            $r->$f = round($num * 1e9);
+                        } else {
+                            $r->$f = round($num);
+                        }
+                    }
+                }
+            }
+
+            if (isset($r->eps) && $r->eps !== null && $r->eps !== '') {
+                $r->eps = round((float)$r->eps * ($isUsd ? $rate : 1.0), 2);
+            }
+            if (isset($r->bvps) && $r->bvps !== null && $r->bvps !== '') {
+                $r->bvps = round((float)$r->bvps * ($isUsd ? $rate : 1.0), 2);
+            }
+
+            $r->currency = 'IDR';
+            $r->unit = 'full';
+
+            $result[] = $r;
+        }
+
+        usort($result, function ($a, $b) use ($type) {
+            if ($a->year != $b->year) return (int)$b->year <=> (int)$a->year;
+            if ($type === 'Quarterly') {
+                return strcmp((string)$b->quarter, (string)$a->quarter);
+            }
+            return 0;
+        });
+
+        return $result;
     }
 
     /**
