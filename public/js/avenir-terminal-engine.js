@@ -8685,16 +8685,39 @@ function drawValuation(code) {
 
   /* ---------- laba vs harga ---------- */
   if ($('vlGrowth')) {
+    const parsePeriodTs = (pStr) => {
+      if (!pStr) return NaN;
+      let ts = Date.parse(pStr);
+      if (!isNaN(ts)) return ts;
+      let clean = String(pStr).trim();
+      let parts = clean.split(/\s+/);
+      if (parts.length === 2) {
+        let q = parts[0].includes('Q') ? parts[0].replace(/\D/g, '') : parts[1].replace(/\D/g, '');
+        let y = parts[0].includes('Q') ? parts[1].replace(/\D/g, '') : parts[0].replace(/\D/g, '');
+        if (q && y) {
+          let fullYear = y.length === 2 ? '20' + y : y;
+          let month = q === '1' ? '03' : q === '2' ? '06' : q === '3' ? '09' : '12';
+          let day = (month === '03' || month === '12') ? '31' : '30';
+          return Date.parse(`${fullYear}-${month}-${day}`);
+        }
+      }
+      return NaN;
+    };
+
     const D = (typeof RISKDATA !== 'undefined' && RISKDATA) ? RISKDATA[code] : null;
     const pts = [];
+    const lagDays = (typeof PUB_LAG_DAYS !== 'undefined' && PUB_LAG_DAYS) ? PUB_LAG_DAYS : 45;
+
     if (Array.isArray(F.periods) && Array.isArray(F.eps)) {
       F.periods.forEach((p, i) => {
         if (F.eps[i] == null) return;
         let px = (F.px && F.px[i] > 0) ? F.px[i] : null;
-        if (px == null && D && D.dates) {
-          const t = Date.parse(p) + PUB_LAG_DAYS * 864e5;
+        let pTs = parsePeriodTs(p);
+        if (px == null && D && D.dates && !isNaN(pTs)) {
+          const t = pTs + lagDays * 864e5;
           for (let k = 0; k < (D.dates||[]).length; k++) {
-            if (Date.parse(D.dates[k]) >= t) { px = D.close[k]; break; }
+            let dTs = Date.parse(D.dates[k]);
+            if (!isNaN(dTs) && dTs >= t) { px = D.close[k]; break; }
           }
           if (px == null && D.close && D.close.length) px = D.close[D.close.length - 1];
         }
@@ -8710,10 +8733,15 @@ function drawValuation(code) {
       const p0 = (baseObj && baseObj.px > 0) ? baseObj.px : 1;
       const lastPt = pts[pts.length - 1];
       const eMul = lastPt.eps / e0, pMul = lastPt.px / p0;
-      const yrs = (Date.parse(F.periods[F.periods.length - 1]) - Date.parse(F.periods[0])) / (365.25 * 864e5);
+      
+      const tsStart = parsePeriodTs(F.periods[0]);
+      const tsEnd = parsePeriodTs(F.periods[F.periods.length - 1]);
+      const yrsVal = (!isNaN(tsStart) && !isNaN(tsEnd) && tsEnd > tsStart) ? (tsEnd - tsStart) / (365.25 * 864e5) : 4.0;
+      const yrsStr = yrsVal.toFixed(1);
+
       $('vlGrowth').innerHTML =
-        `<div class="vl-kpi"><span class="k">Laba per saham (${yrs.toFixed(1)} thn)</span><span class="v" style="color:${eMul >= 1 ? C.grn : C.red}">${eMul >= 1 ? '+' : ''}${nf(eMul)}×</span></div>` +
-        `<div class="vl-kpi"><span class="k">Harga (${yrs.toFixed(1)} thn)</span><span class="v" style="color:${pMul >= 1 ? C.grn : C.red}">${pMul >= 1 ? '+' : ''}${nf(pMul)}×</span></div>` +
+        `<div class="vl-kpi"><span class="k">Laba per saham (${yrsStr} thn)</span><span class="v" style="color:${eMul >= 1 ? C.grn : C.red}">${eMul >= 1 ? '+' : ''}${nf(eMul)}×</span></div>` +
+        `<div class="vl-kpi"><span class="k">Harga (${yrsStr} thn)</span><span class="v" style="color:${pMul >= 1 ? C.grn : C.red}">${pMul >= 1 ? '+' : ''}${nf(pMul)}×</span></div>` +
         `<p class="vl-msg">${eMul > pMul * 1.05
           ? 'Laba tumbuh lebih cepat daripada harga. Bila laba bertahan, ada ruang penilaian ulang ke atas.'
           : pMul > eMul * 1.05
