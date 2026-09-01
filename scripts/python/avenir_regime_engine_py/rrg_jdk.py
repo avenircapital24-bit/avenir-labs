@@ -25,7 +25,9 @@ def get_quadrant(x, y):
     else:
         return "IMPROVING" if y >= 100 else "LAGGING"
 
-def calculate_rrg_metrics(prices_df, benchmark_df, target_cols, id_col, value_col, W=100, L=10, span=8):
+def calculate_rrg_metrics(prices_df, benchmark_df, target_cols, id_col, value_col, W=100, L=10, span=8, lag=None):
+    if lag is not None:
+        L = lag
     """
     Computes RS-Ratio and RS-Momentum according to PRD-Avenir-Makro.pdf Section 7.3:
     LANGKAH 1 — Kekuatan relatif mentah:
