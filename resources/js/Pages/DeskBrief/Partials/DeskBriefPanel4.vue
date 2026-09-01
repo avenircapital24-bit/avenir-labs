@@ -430,11 +430,11 @@ const effectiveScores = computed(() => {
 const getCutoffDate = (tf) => {
   if (tf === 'All') return new Date(0);
   const now = new Date();
-  if (tf === '1M') return new Date(now.setMonth(now.getMonth() - 1));
-  if (tf === '3M') return new Date(now.setMonth(now.getMonth() - 3));
-  if (tf === '6M') return new Date(now.setMonth(now.getMonth() - 6));
-  if (tf === '1Y') return new Date(now.setFullYear(now.getFullYear() - 1));
-  if (tf === 'YTD') return new Date(now.getFullYear(), 0, 1);
+  if (tf === '1M') { const d = new Date(now); d.setMonth(d.getMonth() - 1); return d; }
+  if (tf === '3M') { const d = new Date(now); d.setMonth(d.getMonth() - 3); return d; }
+  if (tf === '6M') { const d = new Date(now); d.setMonth(d.getMonth() - 6); return d; }
+  if (tf === '1Y') { const d = new Date(now); d.setFullYear(d.getFullYear() - 1); return d; }
+  if (tf === 'YTD') { return new Date(now.getFullYear(), 0, 1); }
   return new Date(0);
 };
 
