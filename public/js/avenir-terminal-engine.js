@@ -2896,34 +2896,44 @@ function heroFor(code){
   if(dm){
     dm.innerHTML = '';
   }
-  if($$$('heroTk')) $$$('heroTk').textContent = code + ' . JK';
+  if($$$('heroTk')) $$$('heroTk').textContent = code;
   if($$$('heroName')) $$$('heroName').textContent = i ? i.n : (D ? D.name : code);
   const px = D ? D.summary.last : (i ? i.px : null);
   if($$$('heroPx')) $$$('heroPx').textContent = 'Rp' + nf(px);
   const chgEl = $$$('heroChg');
   if(chgEl){
-    if(D){
-      const r = D.ret[D.ret.length-1] || 0;
-      chgEl.textContent = (r > 0 ? '+' : '') + r.toFixed(2) + '% (1d)';
-      chgEl.className = 'price-chg ' + (r >= 0 ? 'pos' : 'neg');
+    if(D && D.close && D.close.length > 1){
+      const cl = D.close;
+      const last = cl[cl.length - 1];
+      const prev = cl[cl.length - 2];
+      const diff = last - prev;
+      const pct = (diff / prev) * 100;
+      const sign = diff > 0 ? '+' : '';
+      chgEl.textContent = `${sign}${nf(diff)} (${sign}${pct.toFixed(2)}%) Hari Ini`;
+      chgEl.className = 'price-chg ' + (diff >= 0 ? 'pos' : 'neg');
     } else { chgEl.textContent = '—'; chgEl.className = 'price-chg'; }
   }
   const meta=$$$('heroMeta');
   if(meta){
+    let tagsHtml = '';
+    if(i){
+      if(i.s) tagsHtml += `<span class="hero-pill">${i.s}</span>`;
+      if(i.si) tagsHtml += `<span class="hero-pill">${i.si}</span>`;
+    }
+    let statsHtml = '';
     if(D){
       const S=D.summary, cl=D.close;
       const w52=cl.slice(-252), lo=Math.min(...w52), hi=Math.max(...w52);
-      const alo=Math.min(...cl), ahi=Math.max(...cl);
-      meta.innerHTML=
-        `Periode data: <b>${S.start}</b> — <b>${S.end}</b> (${S.n} hari bursa)<br>`+
-        `52W Range (close): <b>Rp${nf(lo)}</b> — <b>Rp${nf(hi)}</b><br>`+
-        `Rentang dataset: <b>Rp${nf(alo)}</b> — <b>Rp${nf(ahi)}</b>`;
-    } else if(i){
-      meta.innerHTML=
-        `Sektor: <b>${i.s}</b> · <b>${i.si}</b><br>`+
-        `Laporan keuangan: <b>${i.fd}</b> · Mcap <b>${fmtMc(i.mc)}</b><br>`+
-        `<span style="color:var(--amber)">Deret harga harian belum diunggah — tab Technical &amp; Transaksi nonaktif</span>`;
-    } else { meta.innerHTML=''; }
+      const lastVol = D.volume && D.volume.length ? D.volume[D.volume.length - 1] : 0;
+      const avgVol = D.volume && D.volume.length >= 20 ? D.volume.slice(-20).reduce((a,b)=>a+b,0)/20 : lastVol;
+      statsHtml =
+        `<div class="hero-stat-row">` +
+        `<span>Volume: <b>${fmtVol(lastVol)}</b></span>` +
+        `<span class="sp">·</span><span>Rata-rata: <b>${fmtVol(avgVol)}</b></span>` +
+        `<span class="sp">·</span><span>52W: <b>Rp${nf(lo)} - Rp${nf(hi)}</b></span>` +
+        `</div>`;
+    }
+    meta.innerHTML = `<div class="hero-pills-row">${tagsHtml}</div>${statsHtml}`;
   }
 }
 
