@@ -2424,6 +2424,20 @@ function get1DIntradaySeries(base) {
   const l = (base.low && base.low[idx] != null && base.low[idx] > 0) ? base.low[idx] : Math.min(o, c);
   const v = (base.vol && base.vol[idx] != null) ? base.vol[idx] : 0;
 
+  // Prepend historical daily buffer bars so Moving Average (MA 20, MA 50, etc) indicators have full historical context
+  const bufLen = Math.min(100, idx);
+  const dates = [];
+  const openArr = [], highArr = [], lowArr = [], closeArr = [], volArr = [];
+
+  for (let b = idx - bufLen; b < idx; b++) {
+    dates.push(base.dates ? base.dates[b] : `buf-${b}`);
+    openArr.push(base.open ? base.open[b] : base.close[b]);
+    highArr.push(base.high ? base.high[b] : base.close[b]);
+    lowArr.push(base.low ? base.low[b] : base.close[b]);
+    closeArr.push(base.close[b]);
+    volArr.push(base.vol ? base.vol[b] : 0);
+  }
+
   const timeSlots = [];
   for (let m = 9 * 60; m <= 11 * 60 + 30; m += 5) {
     const hh = String(Math.floor(m / 60)).padStart(2, '0');
@@ -2437,9 +2451,6 @@ function get1DIntradaySeries(base) {
   }
 
   const N = timeSlots.length;
-  const dates = [];
-  const openArr = [], highArr = [], lowArr = [], closeArr = [], volArr = [];
-
   const hIdx = Math.floor(N * 0.25);
   const lIdx = Math.floor(N * 0.70);
 
@@ -2466,7 +2477,7 @@ function get1DIntradaySeries(base) {
     if (i === 0) noisyPx = o;
     if (i === N - 1) noisyPx = c;
 
-    const op = i === 0 ? o : closeArr[i - 1];
+    const op = i === 0 ? o : closeArr[closeArr.length - 1];
     const cl = noisyPx;
     const hi = Math.max(op, cl, noisyPx);
     const lo = Math.min(op, cl, noisyPx);
@@ -2491,7 +2502,7 @@ function chApply(){
     s = get1DIntradaySeries(CH.base);
   }
   AVC.setData(s, CH.sym+'|'+CH.tf+'|'+CH.range);
-  const cfg = CH.range === '1D' ? { bars: s.dates.length } : (CH_RANGE[CH.range] || CH_RANGE['1T']);
+  const cfg = CH.range === '1D' ? { bars: 56 } : (CH_RANGE[CH.range] || CH_RANGE['1T']);
   const div = CH.tf==='W'?5 : CH.tf==='M'?21 : 1;
   const bars = cfg.bars ? Math.max(20, Math.round(cfg.bars/div)) : 0;
   AVC.fit(bars>0?bars:undefined);

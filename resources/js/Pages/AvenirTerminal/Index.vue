@@ -192,9 +192,9 @@ function initTerminalApp(loadScriptFn) {
             document.head.appendChild(s);
         }));
 
-        fetchScript('/js/avenir-terminal-data.js?v=3.2.2', 'avenir-terminal-data-script')
-            .then(() => fetchScript('/js/avenir-terminal-data-extended.js?v=3.2.2', 'avenir-terminal-data-ext-script').catch(() => {}))
-            .then(() => fetchScript('/js/avenir-terminal-engine.js?v=3.2.2', 'avenir-terminal-engine-script'))
+        fetchScript('/js/avenir-terminal-data.js?v=3.2.3', 'avenir-terminal-data-script')
+            .then(() => fetchScript('/js/avenir-terminal-data-extended.js?v=3.2.3', 'avenir-terminal-data-ext-script').catch(() => {}))
+            .then(() => fetchScript('/js/avenir-terminal-engine.js?v=3.2.3', 'avenir-terminal-engine-script'))
             .then(() => {
                 if (typeof window.bootTerminal === 'function') {
                     window.bootTerminal();
