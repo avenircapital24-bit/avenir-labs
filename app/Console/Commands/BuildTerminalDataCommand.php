@@ -464,10 +464,12 @@ class BuildTerminalDataCommand extends Command
                 if ($isUsd) {
                     $rate = $getUsdRate($year);
                     $usdFull = $f;
-                    if (abs($f) < 1e5 && abs($f) > 50) {
-                        $usdFull = $f * 1e6;
-                    } elseif (abs($f) < 1e8 && abs($f) >= 1e5) {
+                    if (abs($f) >= 1e8) {
+                        $usdFull = $f;
+                    } elseif (abs($f) >= 50) {
                         $usdFull = $f * 1e3;
+                    } else {
+                        $usdFull = $f * 1e6;
                     }
                     $idrFull = $usdFull * $rate;
                     return round($idrFull / 1e9, 2);
@@ -475,12 +477,12 @@ class BuildTerminalDataCommand extends Command
 
                 // Sanitasi & Normalisasi Nominal IDR ke Satuan Miliar IDR:
                 // 1. Full IDR (abs >= 1e8): misal 7.182.390.000.000 (Rupiah Penuh) -> bagi 1e9 = 7182.39 Miliar
-                // 2. Ribuan IDR (abs >= 1e5 dan abs < 1e8): misal 6.581.321 (Ribuan) -> bagi 1e3 = 6581.32 Miliar
-                // 3. Miliar IDR (abs < 1e5): misal 14689.80 (Miliar IDR dari Sectors API) atau 483.45 -> tetap 14689.80 Miliar
+                // 2. Jutaan IDR (abs >= 1e4 dan abs < 1e8): misal 530226 (Jutaan) -> bagi 1e3 = 530.23 Miliar
+                // 3. Miliar IDR (abs < 1e4): misal 483.45 -> tetap 483.45 Miliar
                 $abs = abs($f);
                 if ($abs >= 1e8) {
                     return round($f / 1e9, 2);
-                } elseif ($abs >= 1e5) {
+                } elseif ($abs >= 1e4) {
                     return round($f / 1e3, 2);
                 }
                 return round($f, 2);
