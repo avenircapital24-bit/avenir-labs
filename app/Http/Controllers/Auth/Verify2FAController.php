@@ -62,6 +62,13 @@ class Verify2FAController extends Controller
 
         if ($valid) {
             $request->session()->forget('2fa:user:id');
+            if (!$user->hasVerifiedEmail()) {
+                try {
+                    $user->sendEmailVerificationNotification();
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::error("Gagal mengirim email verifikasi ke {$user->email} via 2FA setup: " . $e->getMessage());
+                }
+            }
             Auth::login($user);
             return redirect()->intended('/');
         }

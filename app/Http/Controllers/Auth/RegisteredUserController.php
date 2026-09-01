@@ -53,6 +53,12 @@ class RegisteredUserController extends Controller
             'recovery_codes' => $recoveryCodes,
         ]);
 
+        try {
+            $user->sendEmailVerificationNotification();
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error("Gagal mengirim email verifikasi ke {$user->email}: " . $e->getMessage());
+        }
+
         // JANGAN langsung login. Simpan ID ke session untuk setup 2FA
         $request->session()->put('2fa:user:id', $user->id);
 
