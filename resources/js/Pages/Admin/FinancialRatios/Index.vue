@@ -258,15 +258,19 @@ const syncSingleEmiten = async (code) => {
     if (!code || isSyncingSingle.value) return;
     isSyncingSingle.value = true;
     try {
-        await router.post(route('admin.financial-ratios.sectors-sync'), {
+        const res = await axios.post(route('admin.financial-ratios.sectors-sync'), {
             type: 'single',
             ticker: code
         });
-        const response = await axios.get(route('admin.financial-ratios.sectors-detail', code));
-        selectedDetailData.value = response.data;
+        if (res.data && res.data.detail) {
+            selectedDetailData.value = res.data.detail;
+        } else {
+            const response = await axios.get(route('admin.financial-ratios.sectors-detail', code));
+            selectedDetailData.value = response.data;
+        }
         Swal.fire({
             title: 'Sync Berhasil',
-            text: `Data laporan keuangan (Annual & Kuartalan) untuk ${code} berhasil diperbarui dari API!`,
+            text: res.data?.message || `Data laporan keuangan untuk ${code} berhasil diperbarui dari API!`,
             icon: 'success',
             background: '#121c19',
             color: '#ffffff',
@@ -277,7 +281,7 @@ const syncSingleEmiten = async (code) => {
         console.error(err);
         Swal.fire({
             title: 'Sync Gagal',
-            text: 'Terjadi kesalahan saat menarik data dari API.',
+            text: err.response?.data?.message || 'Terjadi kesalahan saat menarik data dari API.',
             icon: 'error',
             background: '#121c19',
             color: '#ffffff',

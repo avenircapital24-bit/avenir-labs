@@ -548,6 +548,9 @@ class FinancialRatioUploadController extends Controller
         if ($type === 'single') {
             $code = strtoupper(trim($request->input('ticker', '')));
             if (empty($code)) {
+                if ($request->wantsJson() || $request->ajax()) {
+                    return response()->json(['success' => false, 'message' => 'Kode ticker emiten wajib diisi.'], 400);
+                }
                 return back()->with('error', 'Kode ticker emiten wajib diisi.');
             }
 
@@ -559,11 +562,25 @@ class FinancialRatioUploadController extends Controller
                     } catch (\Throwable $t) {
                         Log::error("Failed to build terminal data after sync {$code}: " . $t->getMessage());
                     }
+                    if ($request->wantsJson() || $request->ajax()) {
+                        $detailRes = $this->sectorsEmitenDetail($code);
+                        return response()->json([
+                            'success' => true,
+                            'message' => "Berhasil sync data keuangan 5 tahun untuk emiten {$code} ({$count} data laporan diperbarui)!",
+                            'detail' => $detailRes->getData(),
+                        ]);
+                    }
                     return back()->with('success', "Berhasil sync data keuangan 5 tahun untuk emiten {$code} ({$count} data laporan diperbarui) & dataset Avenir Terminal telah diperbarui!");
+                }
+                if ($request->wantsJson() || $request->ajax()) {
+                    return response()->json(['success' => false, 'message' => "Gagal menarik data atau data tidak ditemukan di API Sectors."], 404);
                 }
                 return back()->with('error', "Gagal menarik data keuangan untuk {$code} atau data tidak ditemukan di API Sectors.");
             } catch (\Throwable $e) {
                 Log::error("syncSectorsEmiten error for {$code}: " . $e->getMessage());
+                if ($request->wantsJson() || $request->ajax()) {
+                    return response()->json(['success' => false, 'message' => "Error sync: " . $e->getMessage()], 500);
+                }
                 return back()->with('error', "Error sync {$code}: " . $e->getMessage());
             }
         }
