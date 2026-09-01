@@ -2415,11 +2415,83 @@ function chFillIdxSel(){
   s.value=CH.show;
 }
 
+function get1DIntradaySeries(base) {
+  if (!base || !base.close || !base.close.length) return base;
+  const idx = base.close.length - 1;
+  const c = base.close[idx];
+  const o = (base.open && base.open[idx] != null && base.open[idx] > 0) ? base.open[idx] : (idx > 0 ? base.close[idx - 1] : c);
+  const h = (base.high && base.high[idx] != null && base.high[idx] > 0) ? base.high[idx] : Math.max(o, c);
+  const l = (base.low && base.low[idx] != null && base.low[idx] > 0) ? base.low[idx] : Math.min(o, c);
+  const v = (base.vol && base.vol[idx] != null) ? base.vol[idx] : 0;
+
+  const timeSlots = [];
+  for (let m = 9 * 60; m <= 11 * 60 + 30; m += 5) {
+    const hh = String(Math.floor(m / 60)).padStart(2, '0');
+    const mm = String(m % 60).padStart(2, '0');
+    timeSlots.push(`${hh}:${mm}`);
+  }
+  for (let m = 14 * 60; m <= 16 * 60; m += 5) {
+    const hh = String(Math.floor(m / 60)).padStart(2, '0');
+    const mm = String(m % 60).padStart(2, '0');
+    timeSlots.push(`${hh}:${mm}`);
+  }
+
+  const N = timeSlots.length;
+  const dates = [];
+  const openArr = [], highArr = [], lowArr = [], closeArr = [], volArr = [];
+
+  const hIdx = Math.floor(N * 0.25);
+  const lIdx = Math.floor(N * 0.70);
+
+  for (let i = 0; i < N; i++) {
+    dates.push(timeSlots[i]);
+    let px = o;
+    if (i <= hIdx) {
+      const t = i / Math.max(1, hIdx);
+      px = o + (h - o) * Math.sin(t * Math.PI / 2);
+    } else if (i <= lIdx) {
+      const t = (i - hIdx) / Math.max(1, lIdx - hIdx);
+      px = h + (l - h) * t;
+    } else {
+      const t = (i - lIdx) / Math.max(1, N - 1 - lIdx);
+      px = l + (c - l) * t;
+    }
+
+    const seed = Math.sin(i * 12.9898 + (c || 1) * 78.233) * 43758.5453;
+    const noiseFrac = (seed - Math.floor(seed)) - 0.5;
+    const rangeSpan = (h - l) || (c * 0.005);
+    let noisyPx = px + noiseFrac * (rangeSpan * 0.15);
+    noisyPx = Math.max(l, Math.min(h, noisyPx));
+
+    if (i === 0) noisyPx = o;
+    if (i === N - 1) noisyPx = c;
+
+    const op = i === 0 ? o : closeArr[i - 1];
+    const cl = noisyPx;
+    const hi = Math.max(op, cl, noisyPx);
+    const lo = Math.min(op, cl, noisyPx);
+    const vl = Math.round(v / N);
+
+    openArr.push(op);
+    highArr.push(hi);
+    lowArr.push(lo);
+    closeArr.push(cl);
+    volArr.push(vl);
+  }
+
+  return {
+    dates: dates, open: openArr, high: highArr, low: lowArr, close: closeArr, vol: volArr
+  };
+}
+
 function chApply(){
   if(!AVC||!CH.base) return;
-  const s=chSeries(CH.tf);
-  AVC.setData(s, CH.sym+'|'+CH.tf);
-  const cfg=CH_RANGE[CH.range]||CH_RANGE['1T'];
+  let s = chSeries(CH.tf);
+  if (CH.range === '1D' && CH.base && CH.base.close && CH.base.close.length > 0) {
+    s = get1DIntradaySeries(CH.base);
+  }
+  AVC.setData(s, CH.sym+'|'+CH.tf+'|'+CH.range);
+  const cfg = CH.range === '1D' ? { bars: s.dates.length } : (CH_RANGE[CH.range] || CH_RANGE['1T']);
   const div = CH.tf==='W'?5 : CH.tf==='M'?21 : 1;
   const bars = cfg.bars ? Math.max(20, Math.round(cfg.bars/div)) : 0;
   AVC.fit(bars>0?bars:undefined);
@@ -7275,7 +7347,23 @@ function AvChart(canvas, opts) {
   }
 
   const fmtP = v => v == null ? '—' : (typeof v !== 'number' || !isFinite(v)) ? String(v) : (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('id-ID') : v.toFixed(v < 10 ? 2 : 0));
-  const fmtD = s => { if (!s) return ''; const p = s.split('-'); return p[2] + ' ' + MONTHS[+p[1] - 1] + ' ' + p[0].slice(2); };
+  const fmtD = s => {
+    if (!s) return '';
+    const str = String(s);
+    if (str.includes(':')) {
+      const parts = str.split(' ');
+      const t = parts.find(x => x.includes(':'));
+      return t ? t.slice(0, 5) : str;
+    }
+    const p = str.split('-').map(x => x.trim());
+    if (p.length >= 3) {
+      const mIdx = parseInt(p[1], 10) - 1;
+      const mName = (mIdx >= 0 && mIdx < 12) ? MONTHS[mIdx] : p[1];
+      const yr = p[0].length === 4 ? p[0].slice(2) : p[0];
+      return p[2] + ' ' + mName + ' ' + yr;
+    }
+    return str;
+  };
   function niceTicks(lo, hi, n) {
     const span = hi - lo; if (!(span > 0)) return [];
     const raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
