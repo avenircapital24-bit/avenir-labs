@@ -252,6 +252,41 @@ const closeDetailModal = () => {
     selectedDetailData.value = null;
 };
 
+const isSyncingSingle = ref(false);
+
+const syncSingleEmiten = async (code) => {
+    if (!code || isSyncingSingle.value) return;
+    isSyncingSingle.value = true;
+    try {
+        await router.post(route('admin.financial-ratios.sectors-sync'), {
+            type: 'single',
+            ticker: code
+        });
+        const response = await axios.get(route('admin.financial-ratios.sectors-detail', code));
+        selectedDetailData.value = response.data;
+        Swal.fire({
+            title: 'Sync Berhasil',
+            text: `Data laporan keuangan (Annual & Kuartalan) untuk ${code} berhasil diperbarui dari API!`,
+            icon: 'success',
+            background: '#121c19',
+            color: '#ffffff',
+            timer: 2000,
+            showConfirmButton: false,
+        });
+    } catch (err) {
+        console.error(err);
+        Swal.fire({
+            title: 'Sync Gagal',
+            text: 'Terjadi kesalahan saat menarik data dari API.',
+            icon: 'error',
+            background: '#121c19',
+            color: '#ffffff',
+        });
+    } finally {
+        isSyncingSingle.value = false;
+    }
+};
+
 // Helper Currency/Number Format
 const formatCurrency = (val) => {
     if (val === null || val === undefined || isNaN(val)) return '-';
@@ -825,9 +860,20 @@ const formatDate = (dateString) => {
             </div>
             <div v-else class="text-white font-bold">Memuat Detail Emiten...</div>
 
-            <button @click="closeDetailModal" class="p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer">
-              <X class="w-5 h-5" />
-            </button>
+            <div class="flex items-center gap-2">
+              <button
+                v-if="selectedDetailData?.stock"
+                @click="syncSingleEmiten(selectedDetailData.stock.code)"
+                :disabled="isSyncingSingle"
+                class="px-3 py-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': isSyncingSingle }" />
+                {{ isSyncingSingle ? 'Syncing...' : 'Sync API Financials' }}
+              </button>
+              <button @click="closeDetailModal" class="p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer">
+                <X class="w-5 h-5" />
+              </button>
+            </div>
           </div>
 
           <!-- Modal Nav Sub-Tabs -->
