@@ -107,28 +107,33 @@ def main():
     
     fallback_sector_index_series = merged_prices.groupby(['date', 'sector'])['cap_value'].sum().reset_index()
 
-    # Use official sector prices if available
+    # Use official sector prices if available and up to date
     use_official_sector_prices = False
     if args.sector_prices and Path(args.sector_prices).exists():
         try:
             sec_p_df = pd.read_csv(args.sector_prices)
             if not sec_p_df.empty and 'date' in sec_p_df.columns and 'close' in sec_p_df.columns:
                 sec_p_df['date'] = pd.to_datetime(sec_p_df['date']).dt.strftime('%Y-%m-%d')
-                sec_col = 'sector_name' if 'sector_name' in sec_p_df.columns else ('sector' if 'sector' in sec_p_df.columns else None)
-                if sec_col:
-                    sec_p_df = sec_p_df.rename(columns={sec_col: 'sector', 'close': 'cap_value'})
-                    sec_p_df['cap_value'] = pd.to_numeric(sec_p_df['cap_value'], errors='coerce')
-                    sec_p_df = sec_p_df.dropna(subset=['date', 'sector', 'cap_value'])
-                    
-                    # Supplement missing sectors (e.g. Properties & Real Estate) from fallback
-                    missing_sectors = [s for s in SECTOR_CONFIG.keys() if s not in sec_p_df['sector'].unique()]
-                    if missing_sectors:
-                        fallback_missing = fallback_sector_index_series[fallback_sector_index_series['sector'].isin(missing_sectors)]
-                        sector_index_series = pd.concat([sec_p_df[['date', 'sector', 'cap_value']], fallback_missing[['date', 'sector', 'cap_value']]], ignore_index=True)
-                    else:
-                        sector_index_series = sec_p_df[['date', 'sector', 'cap_value']]
-                    
-                    use_official_sector_prices = True
+                latest_sec_date = sec_p_df['date'].max()
+                latest_fallback_date = fallback_sector_index_series['date'].max() if not fallback_sector_index_series.empty else ''
+                
+                # Only use official sector prices if it covers up to the latest stock prices date
+                if latest_sec_date >= latest_fallback_date:
+                    sec_col = 'sector_name' if 'sector_name' in sec_p_df.columns else ('sector' if 'sector' in sec_p_df.columns else None)
+                    if sec_col:
+                        sec_p_df = sec_p_df.rename(columns={sec_col: 'sector', 'close': 'cap_value'})
+                        sec_p_df['cap_value'] = pd.to_numeric(sec_p_df['cap_value'], errors='coerce')
+                        sec_p_df = sec_p_df.dropna(subset=['date', 'sector', 'cap_value'])
+                        
+                        # Supplement missing sectors (e.g. Properties & Real Estate) from fallback
+                        missing_sectors = [s for s in SECTOR_CONFIG.keys() if s not in sec_p_df['sector'].unique()]
+                        if missing_sectors:
+                            fallback_missing = fallback_sector_index_series[fallback_sector_index_series['sector'].isin(missing_sectors)]
+                            sector_index_series = pd.concat([sec_p_df[['date', 'sector', 'cap_value']], fallback_missing[['date', 'sector', 'cap_value']]], ignore_index=True)
+                        else:
+                            sector_index_series = sec_p_df[['date', 'sector', 'cap_value']]
+                        
+                        use_official_sector_prices = True
         except Exception as e:
             pass
 

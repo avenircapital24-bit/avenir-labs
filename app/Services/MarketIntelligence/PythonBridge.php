@@ -117,26 +117,16 @@ class PythonBridge
     /**
      * Export historical stock prices for standard JdK calculation.
      */
-    public function exportPricesCsv(string $date, int $days = 60): string
+    public function exportPricesCsv(string $date, int $days = 180): string
     {
-        $minDate = '2026-06-19';
         $dates = \DB::table('stock_prices')
-            ->whereDate('date', '>=', $minDate)
             ->whereDate('date', '<=', $date)
             ->distinct()
-            ->orderBy('date', 'asc')
-            ->pluck('date');
-
-        if ($dates->count() < 25) {
-            $dates = \DB::table('stock_prices')
-                ->whereDate('date', '<=', $date)
-                ->distinct()
-                ->orderBy('date', 'desc')
-                ->limit(max(25, $days))
-                ->pluck('date')
-                ->sort()
-                ->values();
-        }
+            ->orderBy('date', 'desc')
+            ->limit(max(60, $days))
+            ->pluck('date')
+            ->sort()
+            ->values();
 
         $rows = \DB::table('stock_prices')
             ->join('master_stocks', 'stock_prices.kode', '=', 'master_stocks.code')
@@ -177,26 +167,16 @@ class PythonBridge
     /**
      * Export benchmark (IHSG) history for standard JdK calculation.
      */
-    public function exportBenchmarkCsv(string $date, int $days = 60): string
+    public function exportBenchmarkCsv(string $date, int $days = 180): string
     {
-        $minDate = '2026-06-19';
         $dates = \DB::table('stock_prices')
-            ->whereDate('date', '>=', $minDate)
             ->whereDate('date', '<=', $date)
             ->distinct()
-            ->orderBy('date', 'asc')
-            ->pluck('date');
-
-        if ($dates->count() < 25) {
-            $dates = \DB::table('stock_prices')
-                ->whereDate('date', '<=', $date)
-                ->distinct()
-                ->orderBy('date', 'desc')
-                ->limit(max(25, $days))
-                ->pluck('date')
-                ->sort()
-                ->values();
-        }
+            ->orderBy('date', 'desc')
+            ->limit(max(60, $days))
+            ->pluck('date')
+            ->sort()
+            ->values();
 
         $snapshots = MarketSnapshot::where('symbol_or_metric', 'IHSG')
             ->whereIn('date', $dates)
