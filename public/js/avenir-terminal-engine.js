@@ -2929,8 +2929,9 @@ function heroFor(code){
     if(D){
       const S=D.summary, cl=D.close;
       const w52=cl.slice(-252), lo=Math.min(...w52), hi=Math.max(...w52);
-      const lastVol = D.volume && D.volume.length ? D.volume[D.volume.length - 1] : 0;
-      const avgVol = D.volume && D.volume.length >= 20 ? D.volume.slice(-20).reduce((a,b)=>a+b,0)/20 : lastVol;
+      const volArr = D.vol || D.volume || [];
+      const lastVol = volArr.length ? volArr[volArr.length - 1] : 0;
+      const avgVol = volArr.length >= 20 ? volArr.slice(-20).reduce((a,b)=>a+b,0)/20 : lastVol;
       statsHtml =
         `<div class="hero-stat-row">` +
         `<span>Volume: <b>${fmtVol(lastVol)}</b></span>` +

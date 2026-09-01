@@ -78,7 +78,7 @@ onMounted(() => {
     bootedListener = () => {
         markComplete(maxTimeoutTimer);
         if (!document.getElementById('avenir-terminal-data-ext-script')) {
-            loadScript('/js/avenir-terminal-data-extended.js?v=3.2.0', 'avenir-terminal-data-ext-script').catch(() => {});
+            loadScript('/js/avenir-terminal-data-extended.js?v=3.2.1', 'avenir-terminal-data-ext-script').catch(() => {});
         }
     };
     window.addEventListener('terminal-booted', bootedListener, { once: true });
@@ -107,7 +107,7 @@ onMounted(() => {
     }, 120000);
 
     // Force purge stale in-memory datasets when mounting or updating versions
-    const CURRENT_VERSION = '3.2.0';
+    const CURRENT_VERSION = '3.2.1';
     if (window.__TERMINAL_VERSION !== CURRENT_VERSION) {
         window.__TERMINAL_VERSION = CURRENT_VERSION;
         try {

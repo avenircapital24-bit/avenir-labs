@@ -85,7 +85,7 @@ Route::get('/js/avenir-terminal-data-extended.js', function () {
     }
     return response()->file($path, [
         'Content-Type' => 'text/javascript',
-        'Cache-Control' => 'public, max-age=3600',
+        'Cache-Control' => 'no-cache, must-revalidate',
     ]);
 });
 
