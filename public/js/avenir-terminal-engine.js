@@ -2920,6 +2920,7 @@ function chWireTools(){
   const iv=document.getElementById('chInterval');
   if(iv&&!iv.dataset.wired){ iv.dataset.wired='1';
     iv.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b)return; CH.tf=b.dataset.tf; chApply();}); }
+  const rng=document.getElementById('chRange');
   if(rng&&!rng.dataset.wired){ rng.dataset.wired='1';
     rng.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b)return;
       CH.range=b.dataset.r; if(CH.range==='1D'&&AVC) AVC.setType('area'); chApply();}); }
