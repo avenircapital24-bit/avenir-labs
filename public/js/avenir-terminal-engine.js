@@ -2142,6 +2142,15 @@ let AVC=null;
 const CH = { tf:'D', range:'1T', base:null, agg:{}, sym:null, show:'emiten' };
 
 const CH_RANGE = {
+  '1D' :{tf:'D', bars:5},
+  '1W' :{tf:'D', bars:10},
+  '1M' :{tf:'D', bars:21},
+  '3M' :{tf:'D', bars:63},
+  '6M' :{tf:'D', bars:126},
+  'YTD':{tf:'D', bars:170},
+  '1Y' :{tf:'D', bars:252},
+  '3Y' :{tf:'D', bars:756},
+  '5Y' :{tf:'D', bars:1260},
   '3B' :{tf:'D', bars:63},
   '6B' :{tf:'D', bars:126},
   '1T' :{tf:'D', bars:252},
@@ -7349,9 +7358,45 @@ function AvChart(canvas, opts) {
         ctx.fillRect(bxInt, y1, bwInt, bodyH);
       }
     } else {
-      ctx.strokeStyle = '#4d9fff'; ctx.lineWidth = 1.6; ctx.beginPath(); let st = false;
-      for (let i = a; i <= b; i++) { const c = D.close[i]; if (c == null) continue; const x = xAt(i), y = yAt(c); if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y); }
-      ctx.stroke(); ctx.lineWidth = 1;
+      const isUp = (b > a && D.close && D.close[b] != null && D.close[a] != null) ? (D.close[b] >= D.close[a]) : true;
+      const strokeColor = isUp ? '#10b981' : '#f43f5e';
+      const gradTop = isUp ? 'rgba(16, 185, 129, 0.25)' : 'rgba(244, 63, 94, 0.25)';
+      const gradBottom = isUp ? 'rgba(16, 185, 129, 0.01)' : 'rgba(244, 63, 94, 0.01)';
+      
+      const grad = ctx.createLinearGradient(0, pp.top, 0, pp.top + pp.h);
+      grad.addColorStop(0, gradTop);
+      grad.addColorStop(1, gradBottom);
+
+      let st = false;
+      let firstX = PAD.l, lastX = PAD.l;
+      ctx.beginPath();
+      for (let i = a; i <= b; i++) {
+        const c = D.close[i]; if (c == null) continue;
+        const x = xAt(i), y = yAt(c);
+        if (!st) { ctx.moveTo(x, y); firstX = x; st = true; }
+        else { ctx.lineTo(x, y); }
+        lastX = x;
+      }
+
+      if (st && S.type === 'area') {
+        ctx.lineTo(lastX, pp.top + pp.h);
+        ctx.lineTo(firstX, pp.top + pp.h);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+      }
+
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      st = false;
+      for (let i = a; i <= b; i++) {
+        const c = D.close[i]; if (c == null) continue;
+        const x = xAt(i), y = yAt(c);
+        if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.lineWidth = 1;
     }
 
     /* overlay */
