@@ -514,25 +514,27 @@ class FinancialRatioUploadController extends Controller
                 }
             }
 
-            $kode = $r->kode ?? $r->symbol ?? '';
-            $shares = (isset($r->shares_outstanding) && (float)$r->shares_outstanding > 0) ? (float)$r->shares_outstanding : null;
-            if (!$shares && !empty($kode)) {
+            $kode = strtoupper(trim($r->kode ?? $r->symbol ?? ''));
+            if (!empty($kode) && !isset($masterSharesMap[$kode])) {
                 $mStock = \Illuminate\Support\Facades\DB::table('master_stocks')->where('code', $kode)->first();
-                $shares = (float)($mStock?->shares_outstanding ?? 0);
-                if (!$shares && !empty($mStock?->market_cap) && !empty($mStock?->last_price) && (float)$mStock->last_price > 0) {
-                    $shares = round((float)$mStock->market_cap / (float)$mStock->last_price);
+                $sCount = (float)($mStock?->shares_outstanding ?? 0);
+                if ($sCount <= 0 && !empty($mStock?->market_cap) && !empty($mStock?->last_price) && (float)$mStock->last_price > 0) {
+                    $sCount = round((float)$mStock->market_cap / (float)$mStock->last_price);
                 }
-                if (!$shares && !empty($r->total_equity) && !empty($mStock?->book_value) && (float)$mStock->book_value > 0) {
-                    $shares = round((float)$r->total_equity / (float)$mStock->book_value);
-                }
+                $masterSharesMap[$kode] = $sCount > 0 ? $sCount : null;
             }
+
+            $shares = (isset($r->shares_outstanding) && (float)$r->shares_outstanding > 0)
+                ? (float)$r->shares_outstanding
+                : ($masterSharesMap[$kode] ?? null);
+
             if ($shares) {
                 $r->shares_outstanding = $shares;
             }
 
             if (isset($r->eps) && $r->eps !== null && $r->eps !== '' && (float)$r->eps != 0) {
                 $r->eps = round((float)$r->eps * ($isUsd ? $rate : 1.0), 2);
-            } elseif (!empty($r->shares_outstanding) && (float)$r->shares_outstanding > 0 && !empty($r->net_profit_parent ?? $r->net_profit)) {
+            } elseif (!empty($r->shares_outstanding) && (float)$r->shares_outstanding > 0 && (isset($r->net_profit_parent) || isset($r->net_profit))) {
                 $netP = (float)($r->net_profit_parent ?? $r->net_profit);
                 $r->eps = round($netP / (float)$r->shares_outstanding, 2);
             }

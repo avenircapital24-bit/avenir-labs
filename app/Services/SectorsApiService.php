@@ -570,6 +570,15 @@ class SectorsApiService
                 ->update($updateData);
         }
 
+        $fallbackShares = null;
+        if (isset($report['overview']) && is_array($report['overview'])) {
+            $mCap = (float)($report['overview']['market_cap'] ?? 0);
+            $cPrice = (float)($report['overview']['last_close_price'] ?? 0);
+            if ($mCap > 0 && $cPrice > 0) {
+                $fallbackShares = round($mCap / $cPrice);
+            }
+        }
+
         // 2. Quarterly Financials (last 20 quarters / 5 years)
         $quarterlyData = $this->fetchCompanyQuarterlyFinancials($cleanSymbol, 20);
         if (is_array($quarterlyData)) {
@@ -591,11 +600,7 @@ class SectorsApiService
                     $qCode = 'Q4';
                 }
 
-                $shares = $qRow['outstanding_shares'] ?? null;
-                if (!$shares) {
-                    $masterStock = \Illuminate\Support\Facades\DB::table('master_stocks')->where('code', $cleanSymbol)->first();
-                    $shares = $masterStock?->shares_outstanding ?? null;
-                }
+                $shares = $qRow['outstanding_shares'] ?? $qRow['total_shares'] ?? $fallbackShares;
 
                 $netProfit = $qRow['earnings'] ?? null;
                 $minorities = $qRow['minorities'] ?? 0;
