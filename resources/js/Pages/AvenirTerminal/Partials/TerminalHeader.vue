@@ -121,7 +121,7 @@ function handleCloseTvModal() {
       <div class="flex items-center gap-2.5 flex-wrap">
         <span class="ch-sym" id="chSym">—</span>
         <span class="ch-sep"></span>
-        <span class="ch-grp" id="chRange"><button data-r="1D">1D</button><button data-r="1W">1W</button><button data-r="1M">1M</button><button data-r="3M">3M</button><button data-r="YTD">YTD</button><button data-r="1Y" class="on">1Y</button><button data-r="3Y">3Y</button><button data-r="5Y">5Y</button><button data-r="ALL">ALL</button></span>
+        <span class="ch-grp" id="chRange"><button data-r="1D" class="on">1D</button><button data-r="1W">1W</button><button data-r="1M">1M</button><button data-r="3M">3M</button><button data-r="YTD">YTD</button><button data-r="1Y">1Y</button><button data-r="3Y">3Y</button><button data-r="5Y">5Y</button><button data-r="ALL">ALL</button></span>
         <span class="ch-sep"></span>
         <span class="ch-grp" id="chInterval"><button data-tf="D" class="on">D</button><button data-tf="W">W</button><button data-tf="M">M</button></span>
       </div>

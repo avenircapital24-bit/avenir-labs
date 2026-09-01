@@ -2139,7 +2139,7 @@ renderHero();
 
 /* ================= TERMINAL: EMITEN AKTIF · HERO · TRADINGVIEW ================= */
 let AVC=null;
-const CH = { tf:'D', range:'1T', base:null, agg:{}, sym:null, show:'emiten' };
+const CH = { tf:'D', range:'1D', base:null, agg:{}, sym:null, show:'emiten' };
 
 const CH_RANGE = {
   '1D' :{tf:'D', bars:5},
@@ -2848,10 +2848,9 @@ function chWireTools(){
   const iv=document.getElementById('chInterval');
   if(iv&&!iv.dataset.wired){ iv.dataset.wired='1';
     iv.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b)return; CH.tf=b.dataset.tf; chApply();}); }
-  const rng=document.getElementById('chRange');
   if(rng&&!rng.dataset.wired){ rng.dataset.wired='1';
     rng.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b)return;
-      CH.range=b.dataset.r; chApply();}); }
+      CH.range=b.dataset.r; if(CH.range==='1D'&&AVC) AVC.setType('area'); chApply();}); }
   const ty=document.getElementById('chType');
   if(ty&&!ty.dataset.wired){ ty.dataset.wired='1';
     ty.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b)return;
@@ -7175,7 +7174,7 @@ function AvChart(canvas, opts) {
   const S = {
     data: null, i0: 0, i1: 0,
     yMin: null, yMax: null, yManual: false,
-    type: 'candle', logY: false,
+    type: (typeof CH !== 'undefined' && CH.range === '1D') ? 'area' : 'candle', logY: false,
     inds: [], seq: 1, cacheKey: null, cache: {},
     cross: null, drag: null, dpr: 1,
     legendOpen: true, hits: [],
