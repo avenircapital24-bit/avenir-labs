@@ -1056,6 +1056,7 @@ class DeskBriefController extends Controller
             'apiStatus' => $this->getApiStatus(),
             'sectorBias' => $sectorBiasData,
             'riskAlerts' => RiskAlert::whereDate('date', $date)->get(),
+            'riskData' => $this->buildRiskMonitorData($date, $todayStance),
             'smartMoney' => SmartMoneyFlow::whereDate('date', $date)->first(),
             'internals' => $internalsData,
             'events' => $eventsList,
@@ -1591,14 +1592,84 @@ class DeskBriefController extends Controller
         }
 
         return $dbEvents->map(function ($event) use ($date) {
-            $eventDate = $event->date ? substr((string)$event->date, 0, 10) : '';
+            $eventDate = $event->date ? (is_string($event->date) ? substr($event->date, 0, 10) : $event->date->toDateString()) : '';
             $isPast = $eventDate ? ($eventDate < $date) : (bool)$event->is_past;
+            
+            // Format display date like "01 Sep" or "15 Sep"
+            $displayDate = $eventDate;
+            if ($eventDate) {
+                try {
+                    $displayDate = \Carbon\Carbon::parse($eventDate)->translatedFormat('d M');
+                } catch (\Exception $e) {}
+            }
+
             return [
                 'id' => $event->id,
-                'date' => $eventDate ?: $event->date,
+                'date' => $displayDate ?: $event->date,
+                'raw_date' => $eventDate,
                 'event' => $event->title ?? $event->event ?? 'Event',
+                'impact' => $event->impact ?? 'Medium',
+                'region' => $event->region ?? 'ID',
+                'isPast' => $isPast,
+                'is_past' => $isPast,
             ];
         })->toArray();
+    }
+
+    /**
+     * Dynamically compute Risk Monitor (Panel 9) data
+     */
+    private function buildRiskMonitorData(string $date, $todayStance): array
+    {
+        $stanceScore = $todayStance?->score ?? 60;
+        $compositeRiskIndex = (int) round(min(100, max(0, 100 - $stanceScore)));
+        if ($todayStance?->market_stress_composite !== null) {
+            $compositeRiskIndex = (int) round($todayStance->market_stress_composite);
+        }
+
+        $dbAlerts = RiskAlert::whereDate('date', '<=', $date)
+            ->orderBy('date', 'desc')
+            ->take(7)
+            ->get();
+
+        $items = [];
+        if ($dbAlerts->isNotEmpty()) {
+            foreach ($dbAlerts as $alert) {
+                $items[] = [
+                    'name' => $alert->indicator ?: $alert->risk_type ?: 'Market Risk',
+                    'severity' => ucfirst(strtolower($alert->severity ?: 'Medium')),
+                    'trend' => str_contains(strtolower($alert->impact ?: ''), 'up') || str_contains(strtolower($alert->impact ?: ''), 'rising') ? '▲' : '',
+                ];
+            }
+        }
+
+        if (empty($items)) {
+            $usdIdrSnap = MarketSnapshot::where('symbol_or_metric', 'IDR=X')->whereDate('date', '<=', $date)->orderBy('date', 'desc')->first();
+            $idrRate = $usdIdrSnap?->value ?: 15850;
+            $idrSeverity = $idrRate >= 16200 ? 'High' : ($idrRate >= 15700 ? 'Medium' : 'Low');
+
+            $items = [
+                ['name' => 'US Policy / Rates Shock', 'severity' => 'High', 'trend' => '▲'],
+                ['name' => 'Geopolitical Tension', 'severity' => 'High', 'trend' => ''],
+                ['name' => 'Global Recession Risk', 'severity' => 'Medium', 'trend' => ''],
+                ['name' => 'China Growth Slowdown', 'severity' => 'Medium', 'trend' => ''],
+                ['name' => 'Commodity Price Shock', 'severity' => 'Medium', 'trend' => ''],
+                ['name' => 'IDR Volatility (Rp' . number_format($idrRate, 0, ',', '.') . ')', 'severity' => $idrSeverity, 'trend' => $idrRate >= 16000 ? '▲' : ''],
+                ['name' => 'Domestic Policy Risk', 'severity' => 'Low', 'trend' => ''],
+            ];
+        }
+
+        $trend = $compositeRiskIndex >= 60 ? 'rising' : ($compositeRiskIndex <= 40 ? 'easing' : 'stable');
+        $transitionWatch = $compositeRiskIndex >= 60
+            ? "Transition watch: Composite Risk High ({$compositeRiskIndex}/100) → prioritaskan Defensive & Cash Preservation."
+            : "Transition watch: yield SBN > 7.0% atau DXY break → naikkan ke Defensive.";
+
+        return [
+            'riskIndex' => $compositeRiskIndex,
+            'trend' => $trend,
+            'items' => $items,
+            'transitionWatch' => $transitionWatch,
+        ];
     }
 
     private function getMacroAndFearGreed(string $date): array

@@ -10,6 +10,7 @@ import DeskBriefPanel5 from './Partials/DeskBriefPanel5.vue';
 import DeskBriefPanel6 from './Partials/DeskBriefPanel6.vue';
 import DeskBriefPanel7 from './Partials/DeskBriefPanel7.vue';
 import DeskBriefCalendar from './Partials/DeskBriefCalendar.vue';
+import DeskBriefPanel9 from './Partials/DeskBriefPanel9.vue';
 import DeskBriefTopMovers from './Partials/DeskBriefTopMovers.vue';
 
 
@@ -1056,20 +1057,7 @@ function getConfClass(label) {
       <DeskBriefCalendar :catalysts="brief.catalysts" />
 
       <!-- 9. RISK MONITOR -->
-      <div class="card w-full">
-        <div class="chd"><div class="t"><b>9.</b>RISK MONITOR</div><div class="meta amb">↑ rising</div></div>
-        <div class="risk">
-          <div class="rkr"><span class="n">US Policy / Rates Shock</span><span class="lvl lvl-high"><span class="dt"></span>High ▲</span></div>
-          <div class="rkr"><span class="n">Geopolitical Tension</span><span class="lvl lvl-high"><span class="dt"></span>High</span></div>
-          <div class="rkr"><span class="n">Global Recession Risk</span><span class="lvl lvl-med"><span class="dt"></span>Medium</span></div>
-          <div class="rkr"><span class="n">China Growth Slowdown</span><span class="lvl lvl-med"><span class="dt"></span>Medium</span></div>
-          <div class="rkr"><span class="n">Commodity Price Shock</span><span class="lvl lvl-med"><span class="dt"></span>Medium</span></div>
-          <div class="rkr"><span class="n">IDR Volatility</span><span class="lvl lvl-low"><span class="dt"></span>Low ▲</span></div>
-          <div class="rkr"><span class="n">Domestic Policy Risk</span><span class="lvl lvl-low"><span class="dt"></span>Low</span></div>
-        </div>
-        <div class="rkidx"><div><div class="lab">Risk Index (Composite)</div><div class="rkbar" style="width:148px"><i style="width:55%"></i></div></div><div class="v">55<span style="font-size:11px;color:var(--muted)">/100</span></div></div>
-        <div class="csrc">Transition watch: yield SBN &gt; 7.0% atau DXY break → naikkan ke Defensive.</div>
-      </div>
+      <DeskBriefPanel9 :risk-data="props.riskData" />
     </div>
 
     <!-- 10. ANALYST TAKEAWAY (RIGHT WIDE COLUMN) -->
