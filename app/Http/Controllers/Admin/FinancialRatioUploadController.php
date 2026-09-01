@@ -505,8 +505,10 @@ class FinancialRatioUploadController extends Controller
                             $r->$f = ($abs < 1e8) ? round($num * 1e9) : round($num);
                         } elseif ($unit === 'million') {
                             $r->$f = ($abs < 1e8) ? round($num * 1e6) : round($num);
-                        } elseif ($abs < 1e6 && $abs >= 100) {
+                        } elseif ($abs < 1e4 && $abs > 0) {
                             $r->$f = round($num * 1e9);
+                        } elseif ($abs >= 1e4 && $abs < 1e8) {
+                            $r->$f = round($num * 1e6);
                         } else {
                             $r->$f = round($num);
                         }

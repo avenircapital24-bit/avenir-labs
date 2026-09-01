@@ -41,18 +41,25 @@ def find_flow_file():
     candidates = [
         DOWNLOADS / "Data Foreign Flow - Data.csv",
         BASE_DIR / "storage/app/foreign_flow/Data Foreign Flow - Data.csv",
+        BASE_DIR / "storage/app/private/foreign_flow/Data Foreign Flow - Data.csv",
         BASE_DIR / "Data Foreign Flow - Data.csv",
     ]
     for cand in candidates:
         if cand.exists(): return cand
 
-    search_dirs = [BASE_DIR / "storage/app/foreign_flow", BASE_DIR / "storage/app", BASE_DIR, DOWNLOADS]
+    search_dirs = [
+        BASE_DIR / "storage/app/private/foreign_flow",
+        BASE_DIR / "storage/app/foreign_flow",
+        BASE_DIR / "storage/app/private",
+        BASE_DIR / "storage/app",
+        BASE_DIR,
+        DOWNLOADS
+    ]
     for d in search_dirs:
         if not d.exists(): continue
-        for f in d.glob("*"):
-            if f.is_file() and f.suffix.lower() in [".csv", ".xlsx", ".xls"]:
-                fname = f.name.lower()
-                if "foreign" in fname or "flow" in fname: return f
+        files = sorted([f for f in d.glob("*") if f.is_file() and f.suffix.lower() in [".csv", ".xlsx", ".xls"]], key=lambda x: x.stat().st_mtime, reverse=True)
+        if files:
+            return files[0]
     return None
 
 def load_flow_data():
@@ -238,9 +245,9 @@ def compute_all():
     mom_out.to_csv(MOMENTUM_OUTPUT, index=False)
 
     # Stress Engine Calculations (keep existing)
-    macro_stress = sigmoid_score(-df["price_20d_z"], slope=1.0)
-    flow_internal_stress = sigmoid_score(-df["velocity_z"], slope=1.0)
-    df["market_stress_composite"] = (0.5 * macro_stress + 0.5 * flow_internal_stress).round(1)
+    df["macro_stress"] = sigmoid_score(-df["price_20d_z"], slope=1.0).round(1)
+    df["flow_internal_stress"] = sigmoid_score(-df["velocity_z"], slope=1.0).round(1)
+    df["market_stress_composite"] = (0.5 * df["macro_stress"] + 0.5 * df["flow_internal_stress"]).round(1)
 
     stress_out = df[["date", "market_stress_composite", "macro_stress", "flow_internal_stress"]].copy()
     stress_out["date"] = stress_out["date"].dt.strftime("%Y-%m-%d")

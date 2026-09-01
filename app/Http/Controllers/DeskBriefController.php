@@ -75,7 +75,7 @@ class DeskBriefController extends Controller
         // 1. Check stock_prices table first
         $dbPrices = DB::table('stock_prices')
             ->where('kode', $symbol)
-            ->orderBy('tanggal', 'asc')
+            ->orderBy('date', 'asc')
             ->get();
 
         if ($dbPrices->count() >= 5) {
@@ -87,7 +87,7 @@ class DeskBriefController extends Controller
             $vol = [];
 
             foreach ($dbPrices as $p) {
-                $dates[] = $p->tanggal;
+                $dates[] = $p->date;
                 $open[] = (float)$p->open;
                 $high[] = (float)$p->high;
                 $low[] = (float)$p->low;
@@ -229,8 +229,8 @@ class DeskBriefController extends Controller
                             $abs = abs($val);
                             if ($abs >= 1e8) {
                                 $copy->$f = round($val / 1e9, 2);
-                            } elseif ($abs >= 1e5) {
-                                $copy->$f = round($val / 1e6, 2);
+                            } elseif ($abs >= 1e4) {
+                                $copy->$f = round($val / 1e3, 2);
                             } else {
                                 $copy->$f = round($val, 2);
                             }
