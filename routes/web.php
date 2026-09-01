@@ -75,6 +75,28 @@ Route::get('/api/watchlist/stock/{symbol}', [\App\Http\Controllers\WatchlistCont
 // Public API: Ownership Intelligence data (membaca JSON file langsung, tanpa auth admin)
 Route::get('/desk-brief/ownership-intelligence/data', [\App\Http\Controllers\Admin\OwnershipController::class, 'getOwnershipData'])->name('desk-brief.ownership.public-data');
 
+Route::get('/js/avenir-terminal-data.js', function () {
+    $path = public_path('js/avenir-terminal-data.js');
+    if (!file_exists($path)) {
+        return response("window.__TERMINAL_DB = window.__TERMINAL_DB || {};", 200, ['Content-Type' => 'text/javascript']);
+    }
+    return response()->file($path, [
+        'Content-Type' => 'text/javascript',
+        'Cache-Control' => 'no-cache, must-revalidate',
+    ]);
+});
+
+Route::get('/js/avenir-terminal-engine.js', function () {
+    $path = public_path('js/avenir-terminal-engine.js');
+    if (!file_exists($path)) {
+        return response("// Engine not found", 404, ['Content-Type' => 'text/javascript']);
+    }
+    return response()->file($path, [
+        'Content-Type' => 'text/javascript',
+        'Cache-Control' => 'no-cache, must-revalidate',
+    ]);
+});
+
 Route::get('/js/avenir-terminal-data-extended.js', function () {
     $path = public_path('js/avenir-terminal-data-extended.js');
     if (!file_exists($path)) {
