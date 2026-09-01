@@ -159,6 +159,9 @@ def main():
                 "y": round(float(rs_mom_sec.loc[d, sec]), 3)
             })
         
+        if not pts:
+            continue
+        
         cfg = SECTOR_CONFIG[sec]
         sector_series.append({
             "name": sec,
@@ -227,6 +230,8 @@ def main():
             )
             
             stk_valid_dates = [d for d in stk_dates if not pd.isna(rs_mom_stk.loc[d].iloc[0])]
+            if not stk_valid_dates:
+                continue
             stk_vis_dates = stk_valid_dates[-15:] if len(stk_valid_dates) >= 15 else stk_valid_dates
             
             stock_series = []
@@ -241,6 +246,9 @@ def main():
                             "y": round(float(rs_mom_stk.loc[d, stk]), 3)
                         })
                 
+                if not pts:
+                    continue
+
                 # Find company name
                 stk_rows = sec_prices[sec_prices['code'] == stk]
                 name = stk_rows.iloc[0]['name'] if 'name' in sec_prices.columns and not stk_rows.empty else stk

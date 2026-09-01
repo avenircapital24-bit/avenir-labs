@@ -757,11 +757,11 @@ class DeskBriefController extends Controller
             }
 
             if (!$foundFallback) {
-                // Slow-path: Export CSV & run Python script ONCE
-                $pricesCsv = $bridge->exportPricesCsv($rrgDate, 25);
-                $benchCsv = $bridge->exportBenchmarkCsv($rrgDate, 25);
+                // Slow-path: Export CSV & run Python script ONCE (180 days history for 100-session rolling window)
+                $pricesCsv = $bridge->exportPricesCsv($rrgDate, 180);
+                $benchCsv = $bridge->exportBenchmarkCsv($rrgDate, 180);
                 $secCsv = $bridge->exportSectorMasterCsv($rrgDate);
-                $secPricesCsv = $bridge->exportSectorPricesCsv($rrgDate, 25);
+                $secPricesCsv = $bridge->exportSectorPricesCsv($rrgDate, 180);
 
                 $payload = $bridge->run('rrg_jdk.py', [
                     '--prices' => $pricesCsv,
@@ -1040,7 +1040,7 @@ class DeskBriefController extends Controller
                         $item->macro_stress = $item->macro_stress !== null ? (float)$item->macro_stress : round(min(100, max(0, 100 - $item->score * 0.7)), 1);
                         $item->flow_internal_stress = $item->flow_internal_stress !== null ? (float)$item->flow_internal_stress : round(min(100, max(0, 100 - $item->score * 0.85)), 1);
                         return $item;
-                    });
+                    })->toArray();
             }),
             'ihsgHistory' => \Illuminate\Support\Facades\Cache::remember("ihsg_history_{$date}_v4", 300, function () use ($date) {
                 return \App\Models\MarketSnapshot::where('symbol_or_metric', 'IHSG')
