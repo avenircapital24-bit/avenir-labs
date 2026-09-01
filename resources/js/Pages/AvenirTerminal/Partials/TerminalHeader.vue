@@ -119,24 +119,12 @@ function handleCloseTvModal() {
   <div class="card tvcard" style="margin-bottom:16px">
     <div class="ch-bar flex items-center justify-between gap-2 flex-wrap">
       <div class="flex items-center gap-2.5 flex-wrap">
-        <span class="ch-sym" id="chSym">—</span>
-        <span class="ch-sep"></span>
         <span class="ch-grp" id="chRange"><button data-r="1D" class="on">1D</button><button data-r="1W">1W</button><button data-r="1M">1M</button><button data-r="3M">3M</button><button data-r="YTD">YTD</button><button data-r="1Y">1Y</button><button data-r="3Y">3Y</button><button data-r="5Y">5Y</button><button data-r="ALL">ALL</button></span>
         <span class="ch-sep"></span>
         <span class="ch-grp" id="chInterval"><button data-tf="D" class="on">D</button><button data-tf="W">W</button><button data-tf="M">M</button></span>
       </div>
 
       <div class="flex items-center gap-2 ml-auto flex-wrap">
-        <select class="ch-idxsel hidden sm:inline-block" id="chIdxSel" title="Tampilkan indeks"></select>
-        <button class="ch-plain ch-typebtn" id="chTypeBtn" title="Jenis chart"><span id="chTypeIco">▮</span> <span class="ch-cara">▾</span></button>
-        <div class="ch-menu" id="chTypeMenu"></div>
-        <button class="ch-fx" id="chFx" title="Indikator"><i>ƒ</i><sub>x</sub><span class="ch-fxlbl">Indikator</span></button>
-        <button class="ch-plain" id="chLog" title="Skala logaritmik">Log</button>
-        <button class="ch-plain" id="chReset" title="Setel ulang">⟲</button>
-        <button class="ch-plain" id="chDrawBtn" style="display:none" title="Alat gambar">🖌</button>
-        <button class="ch-plain" id="chGrpBtn" style="display:none" title="Grup saham">Grup</button>
-        <button class="ch-plain" id="chIndBtn" style="display:none" title="Kelola indikator">☰</button>
-
         <!-- Stockbit-Style TradingView Fullscreen Action Button -->
         <button type="button" id="btnFullTv" @click="handleOpenTvModal" class="tv-fullscreen-btn flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 rounded-lg text-xs font-bold transition-all cursor-pointer shadow-sm">
           <svg class="w-4 h-4 text-emerald-400" viewBox="0 0 24 24" fill="currentColor">
