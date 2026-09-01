@@ -1350,7 +1350,7 @@ class BuildTerminalDataCommand extends Command
         $coreJsContent = "window.__TERMINAL_DB = " . json_encode($corePayload, JSON_UNESCAPED_SLASHES) . ";\n";
         file_put_contents(public_path('js/avenir-terminal-data.js'), $coreJsContent);
 
-        $extJsContent = "(function(){ var ext = " . json_encode($extendedPayload, JSON_UNESCAPED_SLASHES) . "; window.__TERMINAL_DB = Object.assign(window.__TERMINAL_DB || {}, ext); if(window.FINDATA && typeof window.FINDATA.sync === 'function') window.FINDATA.sync(); })();\n";
+        $extJsContent = "(function(){ var ext = " . json_encode($extendedPayload, JSON_UNESCAPED_SLASHES) . "; window.__TERMINAL_DB = Object.assign(window.__TERMINAL_DB || {}, ext); if(window.FINDATA && typeof window.FINDATA.sync === 'function') window.FINDATA.sync(); if(typeof window.syncTerminalData === 'function') window.syncTerminalData(); })();\n";
         
         $extStorageDir = storage_path('app/terminal');
         if (!file_exists($extStorageDir)) {

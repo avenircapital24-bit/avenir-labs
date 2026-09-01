@@ -2889,7 +2889,26 @@ function chWireTools(){
     }); }
 }
 
+function syncRiskData(){
+  if(typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.RISKDATA){
+    if(typeof RISKDATA === 'undefined') window.RISKDATA = {};
+    Object.assign(RISKDATA, window.__TERMINAL_DB.RISKDATA);
+  }
+}
+
+if(typeof window !== 'undefined'){
+  window.syncTerminalData = function(){
+    syncRiskData();
+    const currentCode = window.active || (typeof active !== 'undefined' ? active : 'ADRO');
+    if(currentCode){
+      heroFor(currentCode);
+      if(typeof loadChart === 'function') loadChart(currentCode);
+    }
+  };
+}
+
 function heroFor(code){
+  syncRiskData();
   updateByCode(); const i=byCode.get(code);
   let D=(typeof RISKDATA!=='undefined')?RISKDATA[code]:null;
   if(D) D=rdDeriv(D);
