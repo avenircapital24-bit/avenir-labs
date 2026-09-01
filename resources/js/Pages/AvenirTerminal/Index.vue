@@ -77,9 +77,6 @@ onMounted(() => {
 
     bootedListener = () => {
         markComplete(maxTimeoutTimer);
-        if (!document.getElementById('avenir-terminal-data-ext-script')) {
-            loadScript('/js/avenir-terminal-data-extended.js?v=3.2.1', 'avenir-terminal-data-ext-script').catch(() => {});
-        }
     };
     window.addEventListener('terminal-booted', bootedListener, { once: true });
 
@@ -118,7 +115,7 @@ onMounted(() => {
     const cssLink = document.getElementById('avenir-terminal-css') || document.createElement('link');
     if (!cssLink.parentNode) {
         cssLink.rel = 'stylesheet';
-        cssLink.href = '/css/avenir-terminal.css?v=3.2.0';
+        cssLink.href = '/css/avenir-terminal.css?v=3.2.1';
         cssLink.id = 'avenir-terminal-css';
         document.head.appendChild(cssLink);
     }
@@ -151,7 +148,7 @@ onMounted(() => {
         document.head.appendChild(s);
     });
 
-    // Load jQuery first, then load Select2 + Chart.js + TradingView tv.js concurrently in parallel, then data.js and engine.js sequentially
+    // Load jQuery first, then load Select2 + Chart.js + TradingView tv.js concurrently in parallel, then datasets and engine
     loadScript('https://code.jquery.com/jquery-3.7.1.min.js', 'jquery-script')
         .then(() => Promise.all([
             loadScript('https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js', 'select2-js'),
@@ -195,16 +192,14 @@ function initTerminalApp(loadScriptFn) {
             document.head.appendChild(s);
         }));
 
-        fetchScript('/js/avenir-terminal-data.js?v=3.2.0', 'avenir-terminal-data-script')
-            .then(() => fetchScript('/js/avenir-terminal-engine.js?v=3.2.0', 'avenir-terminal-engine-script'))
+        fetchScript('/js/avenir-terminal-data.js?v=3.2.1', 'avenir-terminal-data-script')
+            .then(() => fetchScript('/js/avenir-terminal-data-extended.js?v=3.2.1', 'avenir-terminal-data-ext-script').catch(() => {}))
+            .then(() => fetchScript('/js/avenir-terminal-engine.js?v=3.2.1', 'avenir-terminal-engine-script'))
             .then(() => {
                 if (typeof window.bootTerminal === 'function') {
                     window.bootTerminal();
                 }
                 markComplete(maxTimeoutTimer);
-                if (!document.getElementById('avenir-terminal-data-ext-script')) {
-                    fetchScript('/js/avenir-terminal-data-extended.js?v=3.2.0', 'avenir-terminal-data-ext-script').catch(() => {});
-                }
             })
             .catch(() => {
                 loadError.value = 'Gagal mengunduh script Avenir Terminal Engine atau Dataset.';
