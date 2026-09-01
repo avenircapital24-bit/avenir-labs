@@ -910,6 +910,19 @@ const formatDate = (dateString) => {
             </div>
 
             <template v-else-if="selectedDetailData">
+              <!-- Info Data Keuangan Alert Banner -->
+              <div class="p-3.5 bg-emerald-950/40 border border-emerald-500/30 rounded-xl text-xs text-slate-300 flex items-start gap-3 shadow-inner">
+                <Info class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <div class="space-y-0.5">
+                  <p class="font-bold text-emerald-400 flex items-center gap-1.5">
+                    Catatan Kelengkapan Data & Kuartal Pre-IPO
+                  </p>
+                  <p class="text-slate-400 text-[11px] leading-relaxed">
+                    Nilai <code class="text-emerald-400 font-bold bg-slate-900 border border-slate-800 px-1.5 py-0.5 rounded">-</code> menandakan kuartal historis yang <strong>belum dirilis / sebelum IPO</strong> (misal emiten baru melantai di BEI belum rilis laporan kuartal pre-IPO) atau indikator spesifik yang tidak dipublikasikan Bursa/API. Anda dapat melengkapi baris & kolom ini kapan saja melalui menu <strong>Upload Rasio Keuangan (Excel)</strong>.
+                  </p>
+                </div>
+              </div>
+
               <!-- Sub Tab: Annual -->
               <div v-if="modalSubTab === 'annual'">
                 <div class="overflow-x-auto border border-slate-800 rounded-xl">

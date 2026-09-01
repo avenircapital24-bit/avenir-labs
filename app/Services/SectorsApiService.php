@@ -634,7 +634,7 @@ class SectorsApiService
                         'cash_and_equivalents' => $qRow['cash_and_short_term_investments'] ?? $qRow['cash_only'] ?? null,
                         'inventory'            => $qRow['inventory'] ?? null,
                         'total_liabilities'    => $qRow['total_liabilities'] ?? null,
-                        'interest_bearing_debt'=> $qRow['interest_bearing_debt'] ?? $qRow['debt'] ?? null,
+                        'interest_bearing_debt'=> $qRow['total_debt'] ?? $qRow['interest_bearing_debt'] ?? $qRow['debt'] ?? null,
                         'total_equity'         => $qRow['total_equity'] ?? null,
                         'bvps'                 => $qBvps,
                         'operating_cash_flow'  => $qRow['operating_cash_flow'] ?? null,

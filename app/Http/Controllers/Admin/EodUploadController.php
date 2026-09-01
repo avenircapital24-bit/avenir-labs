@@ -422,11 +422,33 @@ class EodUploadController extends Controller
                 }
             }
 
-            if (isset($r->eps) && $r->eps !== null && $r->eps !== '') {
-                $r->eps = round((float)$r->eps * ($isUsd ? $rate : 1.0), 2);
+            $kode = $r->kode ?? $r->symbol ?? '';
+            $shares = (isset($r->shares_outstanding) && (float)$r->shares_outstanding > 0) ? (float)$r->shares_outstanding : null;
+            if (!$shares && !empty($kode)) {
+                $mStock = \Illuminate\Support\Facades\DB::table('master_stocks')->where('code', $kode)->first();
+                $shares = (float)($mStock?->shares_outstanding ?? 0);
+                if (!$shares && !empty($mStock?->market_cap) && !empty($mStock?->last_price) && (float)$mStock->last_price > 0) {
+                    $shares = round((float)$mStock->market_cap / (float)$mStock->last_price);
+                }
+                if (!$shares && !empty($r->total_equity) && !empty($mStock?->book_value) && (float)$mStock->book_value > 0) {
+                    $shares = round((float)$r->total_equity / (float)$mStock->book_value);
+                }
             }
-            if (isset($r->bvps) && $r->bvps !== null && $r->bvps !== '') {
+            if ($shares) {
+                $r->shares_outstanding = $shares;
+            }
+
+            if (isset($r->eps) && $r->eps !== null && $r->eps !== '' && (float)$r->eps != 0) {
+                $r->eps = round((float)$r->eps * ($isUsd ? $rate : 1.0), 2);
+            } elseif (!empty($r->shares_outstanding) && (float)$r->shares_outstanding > 0 && !empty($r->net_profit_parent ?? $r->net_profit)) {
+                $netP = (float)($r->net_profit_parent ?? $r->net_profit);
+                $r->eps = round($netP / (float)$r->shares_outstanding, 2);
+            }
+
+            if (isset($r->bvps) && $r->bvps !== null && $r->bvps !== '' && (float)$r->bvps != 0) {
                 $r->bvps = round((float)$r->bvps * ($isUsd ? $rate : 1.0), 2);
+            } elseif (!empty($r->shares_outstanding) && (float)$r->shares_outstanding > 0 && !empty($r->total_equity)) {
+                $r->bvps = round((float)$r->total_equity / (float)$r->shares_outstanding, 2);
             }
 
             $r->currency = 'IDR';
