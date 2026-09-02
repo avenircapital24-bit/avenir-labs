@@ -3013,29 +3013,54 @@ function heroFor(code){
     dm.innerHTML = '';
   }
   if($$$('heroTk')) $$$('heroTk').textContent = code;
-  if($$$('heroName')) $$$('heroName').textContent = i ? i.n : (D ? D.name : code);
+  if($$$('mHeroTk')) $$$('mHeroTk').textContent = code;
+  
+  const nameStr = i ? i.n : (D ? D.name : code);
+  if($$$('heroName')) $$$('heroName').textContent = nameStr;
+  if($$$('mHeroName')) $$$('mHeroName').textContent = nameStr;
+
   const px = D ? D.summary.last : (i ? i.px : null);
   if($$$('heroPx')) $$$('heroPx').textContent = 'Rp' + nf(px);
+  if($$$('mHeroPx')) $$$('mHeroPx').textContent = nf(px);
+
   const chgEl = $$$('heroChg');
-  if(chgEl){
-    if(D && D.close && D.close.length > 1){
-      const cl = D.close;
-      const last = cl[cl.length - 1];
-      const prev = cl[cl.length - 2];
-      const diff = last - prev;
-      const pct = (diff / prev) * 100;
-      const sign = diff > 0 ? '+' : '';
-      chgEl.textContent = `${sign}${nf(diff)} (${sign}${pct.toFixed(2)}%) Hari Ini`;
+  const mChgEl = $$$('mHeroChg');
+  if(D && D.close && D.close.length > 1){
+    const cl = D.close;
+    const last = cl[cl.length - 1];
+    const prev = cl[cl.length - 2];
+    const diff = last - prev;
+    const pct = (diff / prev) * 100;
+    const sign = diff > 0 ? '+' : '';
+    const textStr = `${sign}${nf(diff)} (${sign}${pct.toFixed(2)}%) Hari Ini`;
+    const arrowSign = diff >= 0 ? '↗ ' : '↙ ';
+    
+    if(chgEl){
+      chgEl.textContent = textStr;
       chgEl.className = 'price-chg ' + (diff >= 0 ? 'pos' : 'neg');
-    } else { chgEl.textContent = '—'; chgEl.className = 'price-chg'; }
-  }
-  const meta=$$$('heroMeta');
-  if(meta){
-    let tagsHtml = '';
-    if(i){
-      if(i.s) tagsHtml += `<span class="hero-pill">${i.s}</span>`;
-      if(i.si) tagsHtml += `<span class="hero-pill">${i.si}</span>`;
     }
+    if(mChgEl){
+      mChgEl.textContent = arrowSign + textStr;
+      mChgEl.className = 'flex items-center gap-1 mt-1 text-xs font-bold ' + (diff >= 0 ? 'text-emerald-400' : 'text-red-400');
+    }
+  } else {
+    if(chgEl){ chgEl.textContent = '—'; chgEl.className = 'price-chg'; }
+    if(mChgEl){ mChgEl.textContent = '—'; mChgEl.className = 'text-xs text-gray-400'; }
+  }
+
+  const meta=$$$('heroMeta');
+  const mMeta=$$$('mHeroMeta');
+  let tagsHtml = '';
+  if(i){
+    if(i.s) tagsHtml += `<span class="hero-pill">${i.s}</span>`;
+    if(i.si) tagsHtml += `<span class="hero-pill">${i.si}</span>`;
+  }
+  let mTagsHtml = '';
+  if(i){
+    if(i.s) mTagsHtml += `<span class="px-3 py-1 text-xs rounded-full border border-emerald-500/40 text-emerald-400 bg-emerald-500/10 shrink-0 font-medium">${i.s}</span>`;
+    if(i.si) mTagsHtml += `<span class="px-3 py-1 text-xs rounded-full border border-emerald-500/40 text-emerald-400 bg-emerald-500/10 shrink-0 font-medium">${i.si}</span>`;
+  }
+  if(meta){
     let statsHtml = '';
     if(D){
       const S=D.summary, cl=D.close;
@@ -3051,6 +3076,9 @@ function heroFor(code){
         `</div>`;
     }
     meta.innerHTML = `<div class="hero-pills-row">${tagsHtml}</div>${statsHtml}`;
+  }
+  if(mMeta){
+    mMeta.innerHTML = mTagsHtml;
   }
 }
 

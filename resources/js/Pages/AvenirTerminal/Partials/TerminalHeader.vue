@@ -89,35 +89,81 @@ function handleCloseTvModal() {
 </script>
 
 <template>
-  <div class="topline" style="margin-bottom:12px">
-    <span class="dot"></span> LIVE DATASET
-    <span class="sp">·</span> DAILY OHLCV + FUNDAMENTAL KUARTALAN
-    <span class="sp">·</span> IDX: <span id="tlTicker">{{ currentTicker }}</span> <span id="tlDemo"></span>
+  <!-- ================= DESKTOP HEADER COMPONENT (md:block) ================= -->
+  <div class="hidden md:block">
+    <div class="topline" style="margin-bottom:12px">
+      <span class="dot"></span> LIVE DATASET
+      <span class="sp">·</span> DAILY OHLCV + FUNDAMENTAL KUARTALAN
+      <span class="sp">·</span> IDX: <span id="tlTicker">{{ currentTicker }}</span> <span id="tlDemo"></span>
+    </div>
+
+    <header class="hero" style="margin-bottom:16px">
+      <div class="hero-left">
+        <h1><span id="heroTk">—</span> <span class="name" id="heroName">—</span></h1>
+        <div class="price-row">
+          <span class="price-now" id="heroPx">—</span>
+          <span class="price-chg" id="heroChg">—</span>
+        </div>
+        <div class="hero-meta" id="heroMeta"></div>
+      </div>
+      <div class="hero-right">
+        <div class="hero-em-wrapper">
+          <select id="emSel" style="width:100%"></select>
+        </div>
+        <div class="hero-search">
+          <input id="q" placeholder="cari ticker / nama emiten…" autocomplete="off">
+          <div class="sg" id="sg"></div>
+        </div>
+      </div>
+    </header>
   </div>
 
-  <header class="hero" style="margin-bottom:16px">
-    <div class="hero-left">
-      <h1><span id="heroTk">—</span> <span class="name" id="heroName">—</span></h1>
-      <div class="price-row">
-        <span class="price-now" id="heroPx">—</span>
-        <span class="price-chg" id="heroChg">—</span>
+  <!-- ================= MOBILE STOCKBIT HEADER COMPONENT (md:hidden) ================= -->
+  <div class="block md:hidden pb-3 px-1">
+    <!-- Header Top Row (Ticker, Badges & Logo) -->
+    <div class="flex items-start justify-between gap-2">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <h1 class="text-2xl font-black text-white font-mono tracking-tight" id="mHeroTk">{{ currentTicker }}</h1>
+          <span class="px-1.5 py-0.5 text-[10px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 rounded font-mono font-bold">4x</span>
+          <span class="px-1.5 py-0.5 text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded font-mono font-bold">TL</span>
+          <span class="p-1 rounded-full bg-emerald-500/20 text-emerald-400">
+            <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"/></svg>
+          </span>
+        </div>
+        <p class="text-xs text-gray-400 mt-0.5" id="mHeroName">—</p>
       </div>
-      <div class="hero-meta" id="heroMeta"></div>
-    </div>
-    <div class="hero-right">
-      <div class="hero-em-wrapper">
-        <select id="emSel" style="width:100%"></select>
-      </div>
-      <div class="hero-search">
-        <input id="q" placeholder="cari ticker / nama emiten…" autocomplete="off">
-        <div class="sg" id="sg"></div>
-      </div>
-    </div>
-  </header>
 
-  <!-- Interactive Stock Price Chart Card (ABOVE TABS) -->
+      <div class="w-10 h-10 rounded-full bg-emerald-950/80 border border-emerald-500/30 flex items-center justify-center shrink-0 shadow-sm">
+        <svg class="w-5 h-5 text-emerald-400" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Big Price & Change Row (Stockbit 1:1) -->
+    <div class="mt-2.5">
+      <div class="text-3xl font-black text-white font-mono tracking-tight" id="mHeroPx">—</div>
+      <div class="flex items-center gap-1.5 mt-0.5 text-xs font-bold text-red-400" id="mHeroChg">
+        <span>—</span>
+      </div>
+    </div>
+
+    <!-- Category Pills (Stockbit 1:1) -->
+    <div class="flex items-center gap-2 mt-3 overflow-x-auto no-scrollbar py-0.5" id="mHeroMeta"></div>
+
+    <!-- Mobile Ticker Selector -->
+    <div class="mt-3 flex flex-col gap-2">
+      <div class="hero-em-wrapper w-full">
+        <select id="emSelMobile" style="width:100%"></select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive Stock Price Chart Card (DESKTOP & MOBILE RESPONSIVE) -->
   <div class="card tvcard" style="margin-bottom:16px">
-    <div class="ch-bar flex items-center justify-between gap-2">
+    <!-- Desktop Top Toolbar (hidden on mobile) -->
+    <div class="ch-bar hidden md:flex items-center justify-between gap-2">
       <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
         <span class="ch-grp shrink-0" id="chRange"><button data-r="1D" class="on">1D</button><button data-r="1W">1W</button><button data-r="1M">1M</button><button data-r="3M">3M</button><button data-r="YTD">YTD</button><button data-r="1Y">1Y</button><button data-r="3Y">3Y</button><button data-r="5Y">5Y</button><button data-r="ALL">ALL</button></span>
         <span class="ch-sep shrink-0"></span>
@@ -153,6 +199,45 @@ function handleCloseTvModal() {
     </div>
     <div class="ch-legend"><div class="ch-row0" id="chLegend"></div></div>
     <div id="chWrap"><div class="ch-tools" id="chTools"></div><canvas id="avChart"></canvas></div>
+
+    <!-- Stockbit Mobile Bottom Range & Tools Bar (block md:hidden) -->
+    <div class="flex md:hidden items-center justify-between gap-2 mt-2 pt-2 border-t border-gray-800/60 px-1">
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
+        <span class="ch-grp shrink-0 flex items-center gap-1">
+          <button data-r="1D" class="on text-xs font-semibold px-2 py-1 text-gray-300 hover:text-emerald-400">1D</button>
+          <button data-r="1W" class="text-xs font-semibold px-2 py-1 text-gray-300 hover:text-emerald-400">1W</button>
+          <button data-r="1M" class="text-xs font-semibold px-2 py-1 text-gray-300 hover:text-emerald-400">1M</button>
+          <button data-r="3M" class="text-xs font-semibold px-2 py-1 text-gray-300 hover:text-emerald-400">3M</button>
+          <button data-r="YTD" class="text-xs font-semibold px-2 py-1 text-gray-300 hover:text-emerald-400">YTD</button>
+          <button data-r="1Y" class="text-xs font-semibold px-2 py-1 text-gray-300 hover:text-emerald-400">1Y</button>
+          <button data-r="3Y" class="text-xs font-semibold px-2 py-1 text-gray-300 hover:text-emerald-400">3Y</button>
+          <button data-r="5Y" class="text-xs font-semibold px-2 py-1 text-gray-300 hover:text-emerald-400">5Y</button>
+        </span>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0 ml-auto">
+        <!-- Floating Pill Chart Mode Toggle (Stockbit 1:1) -->
+        <span class="flex items-center p-0.5 bg-gray-900 border border-gray-700/80 rounded-full" id="chTypeMobile">
+          <button data-t="candle" title="Candle Mode" class="p-1.5 rounded-full text-gray-400 hover:text-emerald-400">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M9 4h2v2h2v10h-2v4H9v-4H7V6h2V4zm-1 4v6h4V8H8zm8-6h2v4h2v6h-2v8h-2v-8h-2V6h2V2zm-1 6v2h4V8h-4z"/>
+            </svg>
+          </button>
+          <button data-t="area" title="Line Mode" class="p-1.5 rounded-full text-emerald-400 bg-emerald-500/20">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8"/>
+            </svg>
+          </button>
+        </span>
+
+        <!-- Stockbit Fullscreen Icon Button -->
+        <button type="button" @click="handleOpenTvModal" title="TradingView Fullscreen" class="p-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 border border-emerald-500/40 rounded-lg cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M4 4h6v2H6v4H4V4zm16 0h-6v2h4v4h2V4zM4 20h6v-2H6v-4H4v6zm16 0h-6v-2h4v-4h2v6z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
   </div>
 
   <!-- Fullscreen TradingView Modal Container -->
