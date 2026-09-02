@@ -458,8 +458,33 @@ class BuildTerminalDataCommand extends Command
             $toB = function ($val, $curr = 'IDR', $year = null, $unit = null) use ($getUsdRate) {
                 if ($val === null) return null;
                 $f = (float)$val;
-                $unitLower = strtolower(trim((string)$unit));
+                $abs = abs($f);
 
+                // 1. Jika nominal Rupiah penuh (abs >= 1e8, contoh 17.749.238.267.520 IDR), WAJIB bagi 1e9 menjadi Miliar IDR
+                if ($abs >= 1e8) {
+                    return round($f / 1e9, 2);
+                }
+                // 2. Jika nominal Jutaan IDR (abs >= 1e4), WAJIB bagi 1e3 menjadi Miliar IDR
+                if ($abs >= 1e4) {
+                    return round($f / 1e3, 2);
+                }
+
+                $isUsd = str_contains(strtolower((string)$curr), 'usd') || str_contains(strtolower((string)$curr), 'dollar');
+                if ($isUsd) {
+                    $rate = $getUsdRate($year);
+                    $usdFull = $f;
+                    if ($abs >= 1e8) {
+                        $usdFull = $f;
+                    } elseif ($abs >= 50) {
+                        $usdFull = $f * 1e3;
+                    } else {
+                        $usdFull = $f * 1e6;
+                    }
+                    $idrFull = $usdFull * $rate;
+                    return round($idrFull / 1e9, 2);
+                }
+
+                $unitLower = strtolower(trim((string)$unit));
                 if (str_contains($unitLower, 'billion') || str_contains($unitLower, 'miliar') || $unitLower === 'b') {
                     return round($f, 2);
                 }
@@ -470,31 +495,6 @@ class BuildTerminalDataCommand extends Command
                     return round($f / 1e6, 2);
                 }
 
-                $isUsd = str_contains(strtolower((string)$curr), 'usd') || str_contains(strtolower((string)$curr), 'dollar');
-                if ($isUsd) {
-                    $rate = $getUsdRate($year);
-                    $usdFull = $f;
-                    if (abs($f) >= 1e8) {
-                        $usdFull = $f;
-                    } elseif (abs($f) >= 50) {
-                        $usdFull = $f * 1e3;
-                    } else {
-                        $usdFull = $f * 1e6;
-                    }
-                    $idrFull = $usdFull * $rate;
-                    return round($idrFull / 1e9, 2);
-                }
-
-                // Sanitasi & Normalisasi Nominal IDR ke Satuan Miliar IDR:
-                // 1. Full IDR (abs >= 1e8): misal 7.182.390.000.000 (Rupiah Penuh) -> bagi 1e9 = 7182.39 Miliar
-                // 2. Jutaan IDR (abs >= 1e4 dan abs < 1e8): misal 530226 (Jutaan) -> bagi 1e3 = 530.23 Miliar
-                // 3. Miliar IDR (abs < 1e4): misal 483.45 -> tetap 483.45 Miliar
-                $abs = abs($f);
-                if ($abs >= 1e8) {
-                    return round($f / 1e9, 2);
-                } elseif ($abs >= 1e4) {
-                    return round($f / 1e3, 2);
-                }
                 return round($f, 2);
             };
 

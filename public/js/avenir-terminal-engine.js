@@ -9492,12 +9492,17 @@ const FCH = { is: null, bs: null, ft: null, cf: null, isM: 'rev_q', bsM: 'comp',
    Versi sebelumnya membagi 1e6 lalu menulis "jt", sehingga 2.135.371 miliar
    (2.135 triliun) tampil sebagai "2,0jt" — salah tiga tingkat satuan. */
 const _fmtM = v => {
-  const a = Math.abs(v);
-  if (a >= 1000) {
-    const t = v / 1000;
-    return t.toLocaleString('id-ID', { maximumFractionDigits: Math.abs(t) >= 100 ? 0 : 1 }) + 'T';
+  if (v == null || !isFinite(v)) return '—';
+  let num = Number(v);
+  if (Math.abs(num) >= 1e8) {
+    num = num / 1e9; // Sanitasi jika data mentah Rupiah Penuh lolos
   }
-  return Math.round(v).toLocaleString('id-ID') + 'M';
+  const abs = Math.abs(num);
+  if (abs >= 1000) {
+    const t = num / 1000;
+    return t.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + 'T';
+  }
+  return num.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + 'M';
 };
 const _nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
 
