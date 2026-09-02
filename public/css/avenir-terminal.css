@@ -1139,21 +1139,21 @@ body.fx-lock{overflow:hidden}
     box-shadow: none;
     margin-bottom: 12px !important;
   }
-  #chWrap {
+  .ch-legend {
     order: 1;
+    padding: 4px 6px;
+    margin-bottom: 4px;
+  }
+  #chWrap {
+    order: 2;
     height: 380px;
     margin-top: 0;
     border-radius: 8px;
     border: 1px solid rgba(255, 255, 255, 0.08);
     background: #0d0e12;
   }
-  .ch-legend {
-    order: 2;
-    padding: 4px 6px;
-    margin-top: 4px;
-  }
-  .ch-bar {
-    display: none !important;
+  #mChBar, .ch-bar {
+    order: 3;
   }
   .ch-bar .ch-grp button {
     font-size: 11px;

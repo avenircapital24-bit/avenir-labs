@@ -213,11 +213,11 @@ function handleCloseTvModal() {
   </div>
 
   <!-- Interactive Stock Price Chart Card (DESKTOP & MOBILE RESPONSIVE) -->
-  <div class="card tvcard" style="margin-bottom:16px">
-    <div class="ch-legend"><div class="ch-row0" id="chLegend"></div></div>
+  <div class="card tvcard flex flex-col" style="margin-bottom:16px">
+    <div class="ch-legend order-1"><div class="ch-row0" id="chLegend"></div></div>
     
     <!-- Chart Canvas Container (CLICKABLE TO OPEN TRADINGVIEW FULLSCREEN ON DESKTOP & MOBILE) -->
-    <div id="chWrap" @click="handleOpenTvModal" class="cursor-pointer relative group" title="Klik grafik untuk membuka TradingView Fullscreen">
+    <div id="chWrap" @click="handleOpenTvModal" class="cursor-pointer relative group order-2" title="Klik grafik untuk membuka TradingView Fullscreen">
       <div class="ch-tools" id="chTools"></div>
       <canvas id="avChart"></canvas>
       <!-- Subtle hover overlay hint on desktop -->
@@ -230,7 +230,7 @@ function handleCloseTvModal() {
     </div>
 
     <!-- Desktop Bottom Toolbar (hidden on mobile - placed below chart) -->
-    <div class="ch-bar hidden md:flex items-center justify-between gap-2 mt-2 pt-2 border-t border-gray-800/60">
+    <div class="ch-bar hidden md:flex items-center justify-between gap-2 mt-2 pt-2 border-t border-gray-800/60 order-3">
       <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
         <span class="ch-grp shrink-0" id="chRange"><button data-r="1W">1W</button><button data-r="1M">1M</button><button data-r="3M">3M</button><button data-r="YTD">YTD</button><button data-r="1Y" class="on">1Y</button><button data-r="3Y">3Y</button><button data-r="5Y">5Y</button><button data-r="ALL">ALL</button></span>
         <span class="ch-sep shrink-0"></span>
@@ -266,7 +266,7 @@ function handleCloseTvModal() {
     </div>
 
     <!-- Stockbit Mobile Bottom Range & Tools Bar (block md:hidden - 1:1 Gambar 3) -->
-    <div class="flex md:hidden items-center justify-between gap-2 mt-2 pt-2 border-t border-gray-800/60 px-1" id="mChBar">
+    <div class="flex md:hidden items-center justify-between gap-2 mt-2 pt-2 border-t border-gray-800/60 px-1 order-3" id="mChBar">
       <div class="flex items-center gap-1 overflow-x-auto no-scrollbar py-1 shrink min-w-0" id="chRangeMobile" style="-webkit-overflow-scrolling: touch;">
         <span class="ch-grp shrink-0 flex items-center gap-1">
           <button type="button" data-r="1W" class="text-xs font-bold px-2.5 py-1 text-gray-400 hover:text-emerald-400 transition-all shrink-0 active:scale-95">1W</button>
