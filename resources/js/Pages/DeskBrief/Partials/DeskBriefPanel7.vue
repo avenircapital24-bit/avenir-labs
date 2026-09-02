@@ -129,7 +129,8 @@ const quad = (x, y) => x >= 100 ? (y >= 100 ? 'LEADING' : 'WEAKENING') : (y >= 1
 const evFor = (key) => {
   const s = S.find(x => x.key === key || x.lbl === key);
   if (!s || !s.pts || s.pts.length < 2) {
-    return mode.value === 'stock' ? (activeRotev.value.stock[cur.value] || {})[key] : activeRotev.value.sector[key];
+    const rawEv = mode.value === 'stock' ? (activeRotev.value.stock[cur.value] || {})[key] : activeRotev.value.sector[key];
+    return (rawEv && rawEv.dwell >= 3) ? rawEv : null;
   }
   const current_q = quad(s.pts[s.pts.length - 1].x, s.pts[s.pts.length - 1].y);
   let dwell = 1;
@@ -143,12 +144,12 @@ const evFor = (key) => {
       break;
     }
   }
-  if (frm && frm !== current_q) {
+  if (frm && frm !== current_q && dwell >= 3) {
     return {
       frm,
       to: current_q,
       dwell,
-      status: dwell === 1 ? 'fresh' : 'confirmed'
+      status: 'confirmed'
     };
   }
   return null;
@@ -174,7 +175,7 @@ const scopeText = computed(() => {
   const r = activeRrg.value;
   const rs = activeRrgs.value;
   return mode.value === 'sector'
-    ? `Benchmark: <b>IHSG resmi</b> · ${r.meta?.universe || 959} emiten, index sektor cap-weighted · RS-Ratio <b>EMA-8</b>, momentum lag <b>8 sesi</b> (proporsional, standar JdK)`
+    ? `Benchmark: <b>IHSG resmi</b> · ${r.meta?.universe || 959} emiten, index sektor cap-weighted · RS-Ratio <b>EMA-8</b>, momentum lag <b>10 sesi</b> (proporsional, standar JdK)`
     : `Benchmark: <b>index ${rs.short[cur.value]}</b> · 20 emiten teraktif (median nilai transaksi)`;
 });
 
@@ -341,14 +342,43 @@ const legendItems = computed(() => {
 
 const noteHtml = computed(() => {
   sVersion.value;
+  if (!S.length) return '—';
   const cnt = { LEADING: 0, WEAKENING: 0, LAGGING: 0, IMPROVING: 0 };
-  S.forEach(s => { const L = s.pts[s.pts.length - 1]; cnt[quad(L.x, L.y)]++; });
-  const top = [...S].sort((a, b) => b.pts[b.pts.length - 1].x - a.pts[a.pts.length - 1].x);
-  if(!top.length) return '—';
+  
+  const scored = S.map(s => {
+    const L = s.pts[s.pts.length - 1];
+    const q = quad(L.x, L.y);
+    cnt[q]++;
+    const dist = Math.hypot(L.x - 100, L.y - 100);
+    const score = (L.x - 100) + (L.y - 100);
+    return { s, L, q, dist, score };
+  });
+
+  const leaders = scored.filter(x => x.q === 'LEADING').sort((a, b) => b.score - a.score);
+  const laggards = scored.filter(x => x.q === 'LAGGING').sort((a, b) => a.score - b.score);
+
+  let leadText = '';
+  if (leaders.length >= 2) {
+    leadText = `<b>${leaders[0].s.lbl}</b> &amp; <b>${leaders[1].s.lbl}</b> memimpin`;
+  } else if (leaders.length === 1) {
+    leadText = `<b>${leaders[0].s.lbl}</b> memimpin`;
+  } else {
+    const topOverall = [...scored].sort((a, b) => b.score - a.score)[0];
+    leadText = `<b>${topOverall.s.lbl}</b> unggul relatif`;
+  }
+
+  let lagText = '';
+  if (laggards.length >= 1) {
+    lagText = `<b>${laggards[0].s.lbl}</b> paling tertinggal`;
+  } else {
+    const bottomOverall = [...scored].sort((a, b) => a.score - b.score)[0];
+    lagText = `<b>${bottomOverall.s.lbl}</b> terlemah`;
+  }
+
   const r = activeRrg.value;
   const sessions = r.meta?.sessions || r.dates.length;
-  const lag = r.lag || 3;
-  return `<b>${top[0].lbl}</b> &amp; <b>${top[1].lbl}</b> memimpin; <b>${top[top.length - 1].lbl}</b> paling tertinggal.<br>${cnt.LEADING} leading · ${cnt.IMPROVING} improving · ${cnt.WEAKENING} weakening · ${cnt.LAGGING} lagging.<br><span style="color:var(--amber)">⚠</span> Basis ${sessions} sesi harian (bukan mingguan). Momentum lag ${lag} sesi — arah ekor masih sensitif terhadap data baru.`;
+  const lag = r.lag || 10;
+  return `${leadText}; ${lagText}.<br>${cnt.LEADING} leading · ${cnt.IMPROVING} improving · ${cnt.WEAKENING} weakening · ${cnt.LAGGING} lagging.<br><span style="color:var(--amber)">⚠</span> Basis ${sessions} sesi harian (bukan mingguan). Momentum lag ${lag} sesi — arah ekor masih sensitif terhadap data baru.`;
 });
 
 const narrativeHtml = computed(() => {

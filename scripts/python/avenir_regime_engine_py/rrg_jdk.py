@@ -144,9 +144,10 @@ def main():
     
     # ----------------------------------------------------
     # Sector level RRG Calculation (Benchmark = IHSG)
+    # PRD-Avenir-Makro.pdf Sec 7.3 & 7.8: W=100, span=8 (EMA-8), lag=10
     # ----------------------------------------------------
     rs_ratio_sec, rs_mom_sec, dates = calculate_rrg_metrics(
-        sector_index_series, benchmark, available_sectors, 'sector', 'cap_value', lag=8, span=8
+        sector_index_series, benchmark, available_sectors, 'sector', 'cap_value', lag=10, span=8, W=100
     )
     
     # Filter for valid dates where momentum is defined
@@ -179,7 +180,8 @@ def main():
             "pts": pts
         })
         
-        # Calculate rotation event (rotev)
+        # Calculate rotation event (rotev) according to PRD Sec 7.5 & 7.8:
+        # Rotation is recorded ONLY if new quadrant persists for >= 3 consecutive sessions
         current_q = get_quadrant(pts[-1]["x"], pts[-1]["y"])
         dwell = 1
         frm = None
@@ -190,17 +192,17 @@ def main():
             else:
                 frm = q
                 break
-        if frm is not None and frm != current_q:
+        if frm is not None and frm != current_q and dwell >= 3:
             rotev_sector[sec] = {
                 "frm": frm,
                 "to": current_q,
                 "dwell": dwell,
-                "status": "fresh" if dwell == 1 else "confirmed"
+                "status": "confirmed"
             }
         
     rrg_sector = {
         "dates": vis_dates,
-        "lag": 8,
+        "lag": 10,
         "series": sector_series,
         "rotev": rotev_sector,
         "meta": {
@@ -235,7 +237,7 @@ def main():
             sector_bench = sector_index_series[sector_index_series['sector'] == sec][['date', 'cap_value']].rename(columns={'cap_value': 'value'})
             
             rs_ratio_stk, rs_mom_stk, stk_dates = calculate_rrg_metrics(
-                sec_prices[sec_prices['code'].isin(top_stocks)], sector_bench, top_stocks, 'code', 'close', lag=8, span=8
+                sec_prices[sec_prices['code'].isin(top_stocks)], sector_bench, top_stocks, 'code', 'close', lag=10, span=8, W=100
             )
             
             stk_valid_dates = [d for d in stk_dates if not pd.isna(rs_mom_stk.loc[d].iloc[0])]
@@ -273,7 +275,7 @@ def main():
                     "val": round(float(sec_prices[(sec_prices['code'] == stk) & (sec_prices['date'] == stk_vis_dates[-1])]['value'].iloc[0]) / 1e9, 2) if not sec_prices[(sec_prices['code'] == stk) & (sec_prices['date'] == stk_vis_dates[-1])].empty else 0.0
                 })
                 
-                # Calculate stock rotation event
+                # Calculate stock rotation event (PRD Sec 7.5 & 7.8: dwell >= 3)
                 if len(pts) > 1:
                     current_q = get_quadrant(pts[-1]["x"], pts[-1]["y"])
                     dwell = 1
@@ -285,12 +287,12 @@ def main():
                         else:
                             frm = q
                             break
-                    if frm is not None and frm != current_q:
+                    if frm is not None and frm != current_q and dwell >= 3:
                         rotev_stock[stk] = {
                             "frm": frm,
                             "to": current_q,
                             "dwell": dwell,
-                            "status": "fresh" if dwell == 1 else "confirmed"
+                            "status": "confirmed"
                         }
                 
             rrg_stocks["sectors"][sec] = {
