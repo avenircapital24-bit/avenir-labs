@@ -59,15 +59,30 @@ class EodUploadController extends Controller
                   ->whereColumn('emiten_financials.kode', 'master_stocks.code');
             })->count();
 
-        $stocksWithOwnership = 0;
-        if ($hasOwnershipTable) {
-            $stocksWithOwnership = DB::table('master_stocks')
-                ->whereExists(function($q) {
-                    $q->select(DB::raw(1))
-                      ->from('ownership_data')
-                      ->whereColumn('ownership_data.kode', 'master_stocks.code');
-                })->count();
-        }
+        $stocksWithOwnership = DB::table('master_stocks')
+            ->where(function($query) {
+                if (DB::getSchemaBuilder()->hasTable('ownership_entities')) {
+                    $query->orWhereExists(function($q) {
+                        $q->select(DB::raw(1))
+                          ->from('ownership_entities')
+                          ->whereColumn('ownership_entities.ticker', 'master_stocks.code');
+                    });
+                }
+                if (DB::getSchemaBuilder()->hasTable('ownership_manual_inputs')) {
+                    $query->orWhereExists(function($q) {
+                        $q->select(DB::raw(1))
+                          ->from('ownership_manual_inputs')
+                          ->whereColumn('ownership_manual_inputs.ticker', 'master_stocks.code');
+                    });
+                }
+                if (DB::getSchemaBuilder()->hasTable('ownership_snapshots')) {
+                    $query->orWhereExists(function($q) {
+                        $q->select(DB::raw(1))
+                          ->from('ownership_snapshots')
+                          ->whereNotNull('file_path');
+                    });
+                }
+            })->count();
 
         $completeStocks = DB::table('master_stocks')
             ->whereExists(function($q) {
@@ -112,16 +127,10 @@ class EodUploadController extends Controller
             DB::raw("(SELECT MAX(updated_at) FROM emiten_financials WHERE emiten_financials.kode = master_stocks.code) as last_synced_at"),
             DB::raw("(SELECT MAX(date) FROM stock_prices WHERE stock_prices.kode = master_stocks.code) as last_eod_date"),
             DB::raw("(SELECT COUNT(*) FROM stock_prices WHERE stock_prices.kode = master_stocks.code) as eod_rows_count"),
-            DB::raw("(SELECT MAX(period) FROM emiten_financials WHERE emiten_financials.kode = master_stocks.code) as last_financial_period")
+            DB::raw("(SELECT MAX(period) FROM emiten_financials WHERE emiten_financials.kode = master_stocks.code) as last_financial_period"),
+            DB::raw("(SELECT (SELECT COUNT(*) FROM ownership_entities WHERE ownership_entities.ticker = master_stocks.code) + (SELECT COUNT(*) FROM ownership_manual_inputs WHERE ownership_manual_inputs.ticker = master_stocks.code) + (SELECT COUNT(*) FROM ownership_snapshots WHERE file_path IS NOT NULL LIMIT 1)) as ownership_count"),
+            DB::raw("(SELECT MAX(period_date) FROM ownership_snapshots WHERE file_path IS NOT NULL) as last_ownership_date")
         ];
-
-        if ($hasOwnershipTable) {
-            $selects[] = DB::raw("(SELECT COUNT(*) FROM ownership_data WHERE ownership_data.kode = master_stocks.code) as ownership_count");
-            $selects[] = DB::raw("(SELECT MAX(as_of_date) FROM ownership_data WHERE ownership_data.kode = master_stocks.code) as last_ownership_date");
-        } else {
-            $selects[] = DB::raw("0 as ownership_count");
-            $selects[] = DB::raw("NULL as last_ownership_date");
-        }
 
         $sectorsQuery = DB::table('master_stocks')->select($selects);
 
@@ -409,10 +418,33 @@ class EodUploadController extends Controller
         // Details of Ownership data collected from KSEI Excel imports
         $ownershipCount = 0;
         $latestOwnershipDate = null;
+
+        if (DB::getSchemaBuilder()->hasTable('ownership_entities')) {
+            $ownershipCount += DB::table('ownership_entities')->where('ticker', $cleanSymbol)->count();
+        }
+        if (DB::getSchemaBuilder()->hasTable('ownership_manual_inputs')) {
+            $ownershipCount += DB::table('ownership_manual_inputs')->where('ticker', $cleanSymbol)->count();
+        }
         if (DB::getSchemaBuilder()->hasTable('ownership_data')) {
-            $ownershipQuery = DB::table('ownership_data')->where('kode', $cleanSymbol);
-            $ownershipCount = $ownershipQuery->count();
-            $latestOwnershipDate = $ownershipQuery->max('as_of_date') ?? $ownershipQuery->max('created_at');
+            $ownershipCount += DB::table('ownership_data')->where('kode', $cleanSymbol)->count();
+        }
+
+        $latestSnapshot = DB::table('ownership_snapshots')
+            ->whereNotNull('file_path')
+            ->orderBy('id', 'desc')
+            ->first();
+
+        if ($latestSnapshot) {
+            $latestOwnershipDate = $latestSnapshot->period_date ?? $latestSnapshot->created_at;
+            if ($ownershipCount === 0 && \Illuminate\Support\Facades\Storage::disk('public')->exists($latestSnapshot->file_path)) {
+                try {
+                    $jsonContent = \Illuminate\Support\Facades\Storage::disk('public')->get($latestSnapshot->file_path);
+                    $json = json_decode($jsonContent, true);
+                    if (isset($json['audits']["E:{$cleanSymbol}"]) || isset($json['insiderData']['snapshots'][0]['issuers'][$cleanSymbol])) {
+                        $ownershipCount = 1;
+                    }
+                } catch (\Throwable $t) {}
+            }
         }
 
         // Applied frontend pages mapping for clear user-friendly explanation

@@ -119,11 +119,115 @@ def num(v):
     except ValueError:
         return None
 
+def parse_ksei_txt_file(file_path):
+    if not file_path or not os.path.exists(file_path):
+        return None
+    try:
+        issuers = {}
+        date_now = ""
+        with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
+            for line in f:
+                line_str = line.strip()
+                if not line_str:
+                    continue
+                parts = [p.strip() for p in line_str.split('|')]
+                if len(parts) < 15:
+                    parts = [p.strip() for p in line_str.split(',')]
+                if len(parts) < 15:
+                    continue
+                
+                if 'Code' in parts[1] or 'Date' in parts[0] or 'EQUITY' not in parts[2].upper():
+                    continue
+                
+                raw_date = parts[0]
+                ticker = parts[1].upper()
+                if not ticker or len(ticker) > 6:
+                    continue
+                
+                if not date_now and raw_date:
+                    try:
+                        d_parsed = pd.to_datetime(raw_date)
+                        date_now = d_parsed.strftime('%Y-%m-%d')
+                    except:
+                        date_now = raw_date
+
+                sec_num = num(parts[3]) if len(parts) > 3 else 0
+                price = num(parts[4]) if len(parts) > 4 else 0
+                local_total = num(parts[14]) if len(parts) > 14 else 0
+                foreign_total = num(parts[24]) if len(parts) > 24 else 0
+
+                rows = []
+                if local_total and local_total > 0:
+                    pct_loc = round((local_total / sec_num * 100), 2) if sec_num else 50.0
+                    rows.append({
+                        'investor': 'INVESTOR LOKAL (KSEI)',
+                        'broker': '-',
+                        'change': 0,
+                        'pctNow': pct_loc,
+                        'pctPrev': pct_loc,
+                        'sharesNow': local_total,
+                        'sharesPrev': local_total,
+                        'type': 'Lokal',
+                        'domicile': 'LOCAL',
+                        'brokerCount': 1,
+                        'pct': pct_loc,
+                        'shares': local_total,
+                        'prev': pct_loc,
+                        'lf': 'L',
+                        'cls': 'Lokal'
+                    })
+                if foreign_total and foreign_total > 0:
+                    pct_for = round((foreign_total / sec_num * 100), 2) if sec_num else 50.0
+                    rows.append({
+                        'investor': 'INVESTOR ASING (KSEI)',
+                        'broker': '-',
+                        'change': 0,
+                        'pctNow': pct_for,
+                        'pctPrev': pct_for,
+                        'sharesNow': foreign_total,
+                        'sharesPrev': foreign_total,
+                        'type': 'Asing',
+                        'domicile': 'FOREIGN',
+                        'brokerCount': 1,
+                        'pct': pct_for,
+                        'shares': foreign_total,
+                        'prev': pct_for,
+                        'lf': 'F',
+                        'cls': 'Asing'
+                    })
+
+                if rows:
+                    issuers[ticker] = rows
+
+        return {
+            'kind': 'tipe',
+            'date': date_now or '2026-08-31',
+            'dateNow': date_now or '2026-08-31',
+            'datePrev': '',
+            'issuers': issuers,
+            'source': 'KSEI Balancepos Text'
+        }
+    except Exception as e:
+        sys.stderr.write(f"Warning: Failed to parse txt file: {e}\n")
+        return None
+
 def parse_ksei_workbook(file_path):
     if not file_path or file_path == 'none' or not os.path.exists(file_path):
         return {'dateNow': '', 'datePrev': '', 'issuers': {}}
-    import openpyxl
-    wb = openpyxl.load_workbook(file_path, read_only=True, data_only=True)
+    
+    if file_path.lower().endswith('.txt') or file_path.lower().endswith('.csv'):
+        txt_res = parse_ksei_txt_file(file_path)
+        if txt_res:
+            return txt_res
+
+    try:
+        import openpyxl
+        wb = openpyxl.load_workbook(file_path, read_only=True, data_only=True)
+    except Exception as e:
+        txt_res = parse_ksei_txt_file(file_path)
+        if txt_res:
+            return txt_res
+        raise e
     ws = wb.active
     row_iter = ws.iter_rows(values_only=True)
     
@@ -263,8 +367,20 @@ def date_from_rows(rows, startIdx, col):
 def parse_monthly_workbook(file_path):
     if not file_path or file_path == 'none' or not os.path.exists(file_path):
         return {'kind': 'unknown', 'date': '', 'issuers': {}}
-    import openpyxl
-    wb = openpyxl.load_workbook(file_path, read_only=True, data_only=True)
+    
+    if file_path.lower().endswith('.txt') or file_path.lower().endswith('.csv'):
+        txt_res = parse_ksei_txt_file(file_path)
+        if txt_res:
+            return txt_res
+
+    try:
+        import openpyxl
+        wb = openpyxl.load_workbook(file_path, read_only=True, data_only=True)
+    except Exception as e:
+        txt_res = parse_ksei_txt_file(file_path)
+        if txt_res:
+            return txt_res
+        raise e
     ws = wb.active
     row_iter = ws.iter_rows(values_only=True)
     

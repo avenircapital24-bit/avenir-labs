@@ -42,6 +42,7 @@ const props = defineProps({
 const activeTab = ref(props.active_tab || 'eod');
 
 const switchTab = (tab) => {
+    isDetailModalOpen.value = false;
     activeTab.value = tab;
     router.get(route('admin.eod-uploads.index'), {
         active_tab: tab,
