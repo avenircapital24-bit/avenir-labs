@@ -2426,8 +2426,19 @@ function get1DIntradaySeries(base) {
   const l = (base.low && base.low[idx] != null && base.low[idx] > 0) ? base.low[idx] : Math.min(o, c);
   const v = (base.vol && base.vol[idx] != null) ? base.vol[idx] : 0;
 
+  // Prepend historical daily buffer bars so Moving Average (MA 20, MA 50, etc) indicators are fully continuous from 09:00
+  const bufLen = Math.min(100, idx);
   const dates = [];
   const openArr = [], highArr = [], lowArr = [], closeArr = [], volArr = [];
+
+  for (let b = idx - bufLen; b < idx; b++) {
+    dates.push(''); // Empty string date so no historical daily dates render on X-axis ticks
+    openArr.push(base.open ? base.open[b] : base.close[b]);
+    highArr.push(base.high ? base.high[b] : base.close[b]);
+    lowArr.push(base.low ? base.low[b] : base.close[b]);
+    closeArr.push(base.close[b]);
+    volArr.push(base.vol ? base.vol[b] : 0);
+  }
 
   const timeSlots = [];
   for (let m = 9 * 60; m <= 11 * 60 + 30; m += 5) {
@@ -2482,6 +2493,7 @@ function get1DIntradaySeries(base) {
   }
 
   return {
+    is1D: true, bufLen: bufLen,
     dates: dates, open: openArr, high: highArr, low: lowArr, close: closeArr, vol: volArr
   };
 }
@@ -2493,10 +2505,18 @@ function chApply(){
     s = get1DIntradaySeries(CH.base);
   }
   AVC.setData(s, CH.sym+'|'+CH.tf+'|'+CH.range);
-  const cfg = CH.range === '1D' ? { bars: 56 } : (CH_RANGE[CH.range] || CH_RANGE['1T']);
-  const div = CH.tf==='W'?5 : CH.tf==='M'?21 : 1;
-  const bars = cfg.bars ? Math.max(20, Math.round(cfg.bars/div)) : 0;
-  AVC.fit(bars>0?bars:undefined);
+  if (CH.range === '1D' && s && s.is1D) {
+    if (typeof AVC.fit1D === 'function') {
+      AVC.fit1D(s.bufLen || 0, s.close.length);
+    } else {
+      AVC.fit(56);
+    }
+  } else {
+    const cfg = CH_RANGE[CH.range] || CH_RANGE['1T'];
+    const div = CH.tf==='W'?5 : CH.tf==='M'?21 : 1;
+    const bars = cfg.bars ? Math.max(20, Math.round(cfg.bars/div)) : 0;
+    AVC.fit(bars>0?bars:undefined);
+  }
   document.querySelectorAll('#chInterval button').forEach(b=>b.classList.toggle('on',b.dataset.tf===CH.tf));
   document.querySelectorAll('[data-r]').forEach(b=>b.classList.toggle('on',b.dataset.r===CH.range));
   const curType = (AVC && AVC.state && AVC.state.type) ? AVC.state.type : (AVC && typeof AVC.getType === 'function' ? AVC.getType() : 'candle');
@@ -7430,10 +7450,12 @@ function AvChart(canvas, opts) {
   }
   function clampX() {
     const n = S.data ? S.data.close.length : 0;
+    const is1D = S.data && S.data.is1D;
+    const minI0 = is1D ? (S.data.bufLen || 0) : - (S.i1 - S.i0) * 0.05;
     let span = S.i1 - S.i0;
-    const maxSpan = Math.max(10, n);
+    const maxSpan = is1D ? (n - (S.data.bufLen || 0)) : Math.max(10, n);
     span = Math.max(5, Math.min(maxSpan, span));
-    if (S.i0 < -span * 0.05) S.i0 = -span * 0.05;
+    if (S.i0 < minI0) S.i0 = minI0;
     if (S.i0 > n - 2) S.i0 = n - 2;
     S.i1 = S.i0 + span;
     if (S.i1 > n + span * 0.05) { S.i1 = n + span * 0.05; S.i0 = S.i1 - span; }
@@ -7938,6 +7960,11 @@ function AvChart(canvas, opts) {
     const span = bars ? Math.min(n, bars) : n;
     S.i1 = n; S.i0 = n - span; S.yManual = false; clampX(); draw();
   }
+  function fit1D(bufLen, totalN) {
+    S.i0 = bufLen || 0;
+    S.i1 = totalN || (S.data ? S.data.close.length : 0);
+    S.yManual = false; clampX(); draw();
+  }
   function setData(D, key) {
     S.data = D; S.cacheKey = key || String(D.close.length);
     invalidate();
@@ -7970,7 +7997,7 @@ function AvChart(canvas, opts) {
   }
   function setAllVisible(v) { S.inds.forEach(x => x.on = v); draw(); if (S.onInds) S.onInds(S.inds); }
   return {
-    setData, fit, draw, addInd, removeInd, toggleInd, clearInds, updateInd, setAllVisible,
+    setData, fit, fit1D, draw, addInd, removeInd, toggleInd, clearInds, updateInd, setAllVisible,
     setLegendOpen: v => { S.legendOpen = v; draw(); },
     setTool: t => { S.tool = t; if (t) S.sel = null; draw(); },
     setColor: c => { S.color = c; if (S.sel != null && S.draws[S.sel]) { S.draws[S.sel].color = c; draw(); } },
