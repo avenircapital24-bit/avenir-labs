@@ -382,15 +382,25 @@ class BuildTerminalDataCommand extends Command
             $code = $stock->code;
             $items = $financialsRaw->get($code, collect());
 
-            // Ambil seluruh kuartal yang tersedia dan urutkan secara kronologis presisi (Year * 10 + Quarter)
-            $allFinancials = $items->sortBy(function ($f) {
-                $qStr = strtoupper(trim((string)($f->quarter ?? 'Q1')));
+            // Deduplicate per year & quarter, preferring standalone Q1/Q2/Q3/Q4 rows
+            $deduped = [];
+            foreach ($items as $fItem) {
+                $y = (int)$fItem->year;
+                $pStr = strtoupper(trim((string)$fItem->period));
+                $qStr = strtoupper(trim((string)($fItem->quarter ?? 'Q1')));
                 $qNum = 1;
-                if (str_contains($qStr, '2')) $qNum = 2;
-                elseif (str_contains($qStr, '3')) $qNum = 3;
-                elseif (str_contains($qStr, '4')) $qNum = 4;
-                return ((int)$f->year) * 10 + $qNum;
-            })->values();
+                if (str_contains($qStr, '2') || str_contains($pStr, '06-30') || $pStr === 'Q2') $qNum = 2;
+                elseif (str_contains($qStr, '3') || str_contains($pStr, '09-30') || $pStr === 'Q3') $qNum = 3;
+                elseif (str_contains($qStr, '4') || str_contains($pStr, '12-31') || $pStr === 'Q4') $qNum = 4;
+
+                $key = "{$y}-Q{$qNum}";
+                $isStandalone = in_array($pStr, ['Q1','Q2','Q3','Q4']);
+                if (!isset($deduped[$key]) || $isStandalone || ($fItem->revenue !== null && $deduped[$key]->revenue === null)) {
+                    $deduped[$key] = $fItem;
+                }
+            }
+            ksort($deduped);
+            $allFinancials = collect(array_values($deduped));
 
             if ($allFinancials->count() === 0) {
                 continue;
