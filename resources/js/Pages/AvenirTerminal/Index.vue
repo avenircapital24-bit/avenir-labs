@@ -127,39 +127,74 @@ onMounted(() => {
         document.head.appendChild(s2Css);
     }
 
-    const loadScript = (src, id) => new Promise((resolve, reject) => {
-        const existing = document.getElementById(id);
-        if (existing) {
-            if (existing.getAttribute('data-loaded') === 'true' || window[id.replace('-script', '')] || (id === 'jquery-script' && window.jQuery) || (id === 'chartjs-script' && window.Chart)) {
-                return resolve();
+    const loadScriptWithFallback = (urls, id) => {
+        const urlArray = Array.isArray(urls) ? urls : [urls];
+        return new Promise((resolve, reject) => {
+            const existing = document.getElementById(id);
+            if (existing) {
+                if (existing.getAttribute('data-loaded') === 'true' || (id === 'jquery-script' && window.jQuery) || (id === 'chartjs-script' && window.Chart)) {
+                    return resolve();
+                }
             }
-            existing.addEventListener('load', resolve, { once: true });
-            existing.addEventListener('error', reject, { once: true });
-            return;
-        }
-        const s = document.createElement('script');
-        s.src = src;
-        s.id = id;
-        s.onload = () => {
-            s.setAttribute('data-loaded', 'true');
-            resolve();
-        };
-        s.onerror = reject;
-        document.head.appendChild(s);
-    });
 
-    // Load jQuery first, then load Select2 + Chart.js + TradingView tv.js concurrently in parallel, then datasets and engine
-    loadScript('https://code.jquery.com/jquery-3.7.1.min.js', 'jquery-script')
+            let attemptIndex = 0;
+            const tryNext = () => {
+                if (attemptIndex >= urlArray.length) {
+                    return reject(new Error('Failed to load ' + id + ' from all sources'));
+                }
+                const currentUrl = urlArray[attemptIndex++];
+                const prev = document.getElementById(id);
+                if (prev) prev.remove();
+
+                const s = document.createElement('script');
+                s.src = currentUrl;
+                s.id = id;
+                s.onload = () => {
+                    s.setAttribute('data-loaded', 'true');
+                    resolve();
+                };
+                s.onerror = () => {
+                    s.remove();
+                    tryNext();
+                };
+                document.head.appendChild(s);
+            };
+            tryNext();
+        });
+    };
+
+    // Load jQuery first (with cdnjs & jsdelivr fallbacks)
+    loadScriptWithFallback([
+        'https://code.jquery.com/jquery-3.7.1.min.js',
+        'https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js',
+        'https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js'
+    ], 'jquery-script')
         .then(() => Promise.all([
-            loadScript('https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js', 'select2-js'),
-            loadScript('https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js', 'chartjs-script'),
-            loadScript('https://s3.tradingview.com/tv.js', 'tradingview-tv-js').catch(() => {})
+            loadScriptWithFallback([
+                'https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js',
+                'https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js',
+                'https://unpkg.com/select2@4.0.13/dist/js/select2.min.js'
+            ], 'select2-js').catch(() => {}),
+            loadScriptWithFallback([
+                'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js',
+                'https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.min.js',
+                'https://unpkg.com/chart.js@4.5.0/dist/chart.umd.js'
+            ], 'chartjs-script').catch(() => {}),
+            loadScriptWithFallback([
+                'https://s3.tradingview.com/tv.js',
+                'https://charting-library.tradingview.com/tv.js'
+            ], 'tradingview-tv-js').catch(() => {})
         ]))
         .then(() => {
-            initTerminalApp(loadScript);
+            initTerminalApp(loadScriptWithFallback);
         })
         .catch((err) => {
-            loadError.value = 'Gagal mengunduh library dependency Terminal (jQuery/Select2/Chart.js)';
+            console.warn('Script loading error:', err);
+            if (window.jQuery || typeof window.bootTerminal === 'function') {
+                initTerminalApp(loadScriptWithFallback);
+            } else {
+                loadError.value = 'Gagal mengunduh library dependency Terminal (jQuery/Select2/Chart.js). Periksa koneksi internet atau adblocker Anda.';
+            }
         });
 });
 
