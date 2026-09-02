@@ -93,6 +93,19 @@ onMounted(() => {
     window.addEventListener('terminal-tab-switching', tabSwitchingListener);
     window.addEventListener('terminal-tab-switched', tabSwitchedListener);
 
+    const emitenSwitchingListener = (e) => {
+        const code = e.detail?.code || '';
+        activeTabName.value = `Emiten ${code}`;
+        isTabLoading.value = true;
+    };
+    const emitenSwitchedListener = () => {
+        setTimeout(() => {
+            isTabLoading.value = false;
+        }, 300);
+    };
+    window.addEventListener('emiten-switching', emitenSwitchingListener);
+    window.addEventListener('emiten-switched', emitenSwitchedListener);
+
     maxTimeoutTimer = setTimeout(() => {
         if (isTerminalLoading.value) {
             if (verifyDataLoaded()) {
