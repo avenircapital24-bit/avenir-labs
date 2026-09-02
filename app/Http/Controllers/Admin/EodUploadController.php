@@ -41,14 +41,46 @@ class EodUploadController extends Controller
 
         $uploads = $eodQuery->paginate(10, ['*'], 'page')->withQueryString();
 
-        // Stats summary
+        // Stats & Data Completeness Audit summary
         $totalStocks = DB::table('master_stocks')->count();
+        $hasOwnershipTable = DB::getSchemaBuilder()->hasTable('ownership_data');
+
+        $stocksWithEod = DB::table('master_stocks')
+            ->whereExists(function($q) {
+                $q->select(DB::raw(1))
+                  ->from('stock_prices')
+                  ->whereColumn('stock_prices.kode', 'master_stocks.code');
+            })->count();
+
         $syncedStocks = DB::table('master_stocks')
             ->whereExists(function($q) {
                 $q->select(DB::raw(1))
                   ->from('emiten_financials')
                   ->whereColumn('emiten_financials.kode', 'master_stocks.code');
             })->count();
+
+        $stocksWithOwnership = 0;
+        if ($hasOwnershipTable) {
+            $stocksWithOwnership = DB::table('master_stocks')
+                ->whereExists(function($q) {
+                    $q->select(DB::raw(1))
+                      ->from('ownership_data')
+                      ->whereColumn('ownership_data.kode', 'master_stocks.code');
+                })->count();
+        }
+
+        $completeStocks = DB::table('master_stocks')
+            ->whereExists(function($q) {
+                $q->select(DB::raw(1))
+                  ->from('stock_prices')
+                  ->whereColumn('stock_prices.kode', 'master_stocks.code');
+            })
+            ->whereExists(function($q) {
+                $q->select(DB::raw(1))
+                  ->from('emiten_financials')
+                  ->whereColumn('emiten_financials.kode', 'master_stocks.code');
+            })->count();
+
         $totalPricesRows = DB::table('stock_prices')->count();
         $totalCredits = (int) DB::table('api_sync_logs')
             ->where('provider', 'sectors_app')
@@ -56,29 +88,42 @@ class EodUploadController extends Controller
 
         $sectorsStats = [
             'total_stocks' => $totalStocks,
+            'stocks_with_eod' => $stocksWithEod,
             'synced_stocks' => $syncedStocks,
+            'stocks_with_ownership' => $stocksWithOwnership,
+            'complete_stocks' => $completeStocks,
+            'incomplete_stocks' => max(0, $totalStocks - $completeStocks),
             'unsynced_stocks' => max(0, $totalStocks - $syncedStocks),
             'total_prices_rows' => $totalPricesRows,
             'total_credits' => $totalCredits,
         ];
 
-        $sectorsQuery = DB::table('master_stocks')
-            ->select(
-                'master_stocks.code',
-                'master_stocks.name',
-                'master_stocks.sector',
-                'master_stocks.sub_industry',
-                'master_stocks.logo_url',
-                'master_stocks.eps',
-                'master_stocks.book_value',
-                'master_stocks.updated_at',
-                DB::raw("(SELECT COUNT(*) FROM emiten_financials WHERE emiten_financials.kode = master_stocks.code AND period_type = 'Annual') as annual_count"),
-                DB::raw("(SELECT COUNT(*) FROM emiten_financials WHERE emiten_financials.kode = master_stocks.code AND period_type = 'Quarterly') as quarterly_count"),
-                DB::raw("(SELECT MAX(updated_at) FROM emiten_financials WHERE emiten_financials.kode = master_stocks.code) as last_synced_at"),
-                DB::raw("(SELECT MAX(date) FROM stock_prices WHERE stock_prices.kode = master_stocks.code) as last_eod_date"),
-                DB::raw("(SELECT COUNT(*) FROM stock_prices WHERE stock_prices.kode = master_stocks.code) as eod_rows_count"),
-                DB::raw("(SELECT MAX(period) FROM emiten_financials WHERE emiten_financials.kode = master_stocks.code) as last_financial_period")
-            );
+        $selects = [
+            'master_stocks.code',
+            'master_stocks.name',
+            'master_stocks.sector',
+            'master_stocks.sub_industry',
+            'master_stocks.logo_url',
+            'master_stocks.eps',
+            'master_stocks.book_value',
+            'master_stocks.updated_at',
+            DB::raw("(SELECT COUNT(*) FROM emiten_financials WHERE emiten_financials.kode = master_stocks.code AND period_type = 'Annual') as annual_count"),
+            DB::raw("(SELECT COUNT(*) FROM emiten_financials WHERE emiten_financials.kode = master_stocks.code AND period_type = 'Quarterly') as quarterly_count"),
+            DB::raw("(SELECT MAX(updated_at) FROM emiten_financials WHERE emiten_financials.kode = master_stocks.code) as last_synced_at"),
+            DB::raw("(SELECT MAX(date) FROM stock_prices WHERE stock_prices.kode = master_stocks.code) as last_eod_date"),
+            DB::raw("(SELECT COUNT(*) FROM stock_prices WHERE stock_prices.kode = master_stocks.code) as eod_rows_count"),
+            DB::raw("(SELECT MAX(period) FROM emiten_financials WHERE emiten_financials.kode = master_stocks.code) as last_financial_period")
+        ];
+
+        if ($hasOwnershipTable) {
+            $selects[] = DB::raw("(SELECT COUNT(*) FROM ownership_data WHERE ownership_data.kode = master_stocks.code) as ownership_count");
+            $selects[] = DB::raw("(SELECT MAX(as_of_date) FROM ownership_data WHERE ownership_data.kode = master_stocks.code) as last_ownership_date");
+        } else {
+            $selects[] = DB::raw("0 as ownership_count");
+            $selects[] = DB::raw("NULL as last_ownership_date");
+        }
+
+        $sectorsQuery = DB::table('master_stocks')->select($selects);
 
         if ($activeTab === 'excel' || $activeTab === 'api') {
             if ($request->filled('search')) {
@@ -91,6 +136,43 @@ class EodUploadController extends Controller
 
             if ($request->filled('sector') && $request->sector !== 'all') {
                 $sectorsQuery->where('master_stocks.sector', $request->sector);
+            }
+
+            if ($request->filled('data_status') && $request->data_status !== 'all') {
+                $ds = $request->data_status;
+                if ($ds === 'complete') {
+                    $sectorsQuery->whereExists(function($q) {
+                        $q->select(DB::raw(1))->from('stock_prices')->whereColumn('stock_prices.kode', 'master_stocks.code');
+                    })->whereExists(function($q) {
+                        $q->select(DB::raw(1))->from('emiten_financials')->whereColumn('emiten_financials.kode', 'master_stocks.code');
+                    });
+                } elseif ($ds === 'missing_eod') {
+                    $sectorsQuery->whereNotExists(function($q) {
+                        $q->select(DB::raw(1))->from('stock_prices')->whereColumn('stock_prices.kode', 'master_stocks.code');
+                    });
+                } elseif ($ds === 'missing_financials') {
+                    $sectorsQuery->whereNotExists(function($q) {
+                        $q->select(DB::raw(1))->from('emiten_financials')->whereColumn('emiten_financials.kode', 'master_stocks.code');
+                    });
+                } elseif ($ds === 'missing_ownership' && $hasOwnershipTable) {
+                    $sectorsQuery->whereNotExists(function($q) {
+                        $q->select(DB::raw(1))->from('ownership_data')->whereColumn('ownership_data.kode', 'master_stocks.code');
+                    });
+                } elseif ($ds === 'incomplete') {
+                    $sectorsQuery->where(function($q) use ($hasOwnershipTable) {
+                        $q->whereNotExists(function($q2) {
+                            $q2->select(DB::raw(1))->from('stock_prices')->whereColumn('stock_prices.kode', 'master_stocks.code');
+                        })
+                        ->orWhereNotExists(function($q2) {
+                            $q2->select(DB::raw(1))->from('emiten_financials')->whereColumn('emiten_financials.kode', 'master_stocks.code');
+                        });
+                        if ($hasOwnershipTable) {
+                            $q->orWhereNotExists(function($q2) {
+                                $q2->select(DB::raw(1))->from('ownership_data')->whereColumn('ownership_data.kode', 'master_stocks.code');
+                            });
+                        }
+                    });
+                }
             }
 
             if ($request->filled('sync_status') && $request->sync_status !== 'all') {
@@ -129,6 +211,7 @@ class EodUploadController extends Controller
                 'status' => $request->status ?? 'all',
                 'sector' => $request->sector ?? 'all',
                 'sync_status' => $request->sync_status ?? 'all',
+                'data_status' => $request->data_status ?? 'all',
             ],
             'sectors_data' => [
                 'stats' => $sectorsStats,
@@ -364,8 +447,23 @@ class EodUploadController extends Controller
             ],
         ];
 
+        $missingComponents = [];
+        if ($eodCount === 0) $missingComponents[] = 'EOD Stock Summary Excel';
+        if (($annualFinancials->count() + $quarterlyFinancials->count()) === 0) $missingComponents[] = 'Laporan Keuangan (XBRL)';
+        if ($ownershipCount === 0) $missingComponents[] = 'Data Kepemilikan KSEI';
+
+        $auditSummary = [
+            'is_eod_complete' => $eodCount > 0,
+            'is_financial_complete' => ($annualFinancials->count() + $quarterlyFinancials->count()) > 0,
+            'is_ownership_complete' => $ownershipCount > 0,
+            'is_overall_complete' => count($missingComponents) === 0,
+            'missing_components' => $missingComponents,
+            'status_label' => count($missingComponents) === 0 ? 'LENGKAP' : (count($missingComponents) === 3 ? 'KOSONG' : 'PARSIAL / KURANG DATA'),
+        ];
+
         return response()->json([
             'stock' => $stock,
+            'audit_summary' => $auditSummary,
             'annual_financials' => $this->normalizeAndDeduplicateFinancials($annualFinancials, 'Annual'),
             'quarterly_financials' => $this->normalizeAndDeduplicateFinancials($quarterlyFinancials, 'Quarterly'),
             'eod_summary' => [
