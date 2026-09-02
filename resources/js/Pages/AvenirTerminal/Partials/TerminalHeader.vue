@@ -297,6 +297,33 @@ function handleCloseTvModal() {
     </div>
   </div>
 
+  <!-- Stockbit 1:1 Notasi Khusus Popover Modal -->
+  <div id="notasiModalOverlay" class="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 transition-all duration-200" style="display:none">
+    <div class="bg-[#121824] border border-amber-500/40 rounded-2xl p-5 max-w-md w-full shadow-2xl relative">
+      <button onclick="document.getElementById('notasiModalOverlay').style.display='none'" class="absolute top-4 right-4 text-gray-400 hover:text-white p-1 rounded-lg transition-colors" title="Tutup">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+
+      <div class="flex items-center gap-2 mb-1">
+        <h3 class="text-xl font-mono font-black text-white" id="notasiModalTicker">—</h3>
+        <span class="px-2 py-0.5 text-xs bg-amber-500/20 text-amber-300 border border-amber-500/40 rounded-full font-mono font-bold">⚠️ Notasi Khusus</span>
+      </div>
+      <p class="text-xs text-gray-400 mb-4" id="notasiModalName">—</p>
+
+      <p class="text-xs font-semibold text-gray-300 mb-3 pb-2 border-b border-gray-800">Perusahaan memiliki Notasi Khusus sebagai berikut:</p>
+
+      <div class="space-y-3 max-h-[60vh] overflow-y-auto pr-1" id="notasiModalList">
+        <!-- Notasi Khusus items rendered dynamically -->
+      </div>
+
+      <div class="mt-5 pt-3 border-t border-gray-800 flex justify-end">
+        <button onclick="document.getElementById('notasiModalOverlay').style.display='none'" class="px-4 py-2 text-xs font-bold bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 border border-amber-500/40 rounded-xl transition-all cursor-pointer">
+          Tutup
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Fullscreen TradingView Modal Container -->
   <div id="tvModalOverlay" class="tv-modal-overlay" style="display:none">
     <div class="tv-modal-content">

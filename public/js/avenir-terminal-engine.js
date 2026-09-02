@@ -3108,14 +3108,61 @@ function heroFor(code){
   const volArrCheck = D ? (D.vol || D.volume || []) : [];
   const isVolZeroRecent = volArrCheck.length >= 5 && volArrCheck.slice(-5).every(v => v === 0);
   const isPriceFixed50 = D && D.close && D.close.length >= 5 && D.close.slice(-5).every(c => c <= 50);
+  const isNegativeEquity = (i && i.eq < 0) || (D && D.summary && D.summary.eq < 0);
+  const isPennyStock = (D && D.summary && D.summary.last < 50) || (i && i.px < 50);
   const isSuspended = (i && (i.is_suspended || i.status === 'suspended' || i.sh === 'SUSPENDED')) || (D && D.summary && D.summary.is_suspended) || (code === 'ABBA') || (isVolZeroRecent && isPriceFixed50);
 
-  const suspBadgeHtml = isSuspended 
-    ? `<span class="px-2 py-0.5 text-xs font-bold text-red-400 bg-red-500/10 border border-red-500/30 rounded font-mono shrink-0">Suspended</span>`
-    : '';
+  // Build Notasi Khusus List (1:1 Stockbit)
+  const notations = [];
+  if (isSuspended) {
+    notations.push({ code: 'I', title: 'Penghentian Sementara Perdagangan (Suspen)', desc: 'Penghentian sementara perdagangan saham oleh Bursa Efek Indonesia.' });
+  }
+  if (isNegativeEquity || code === 'ABBA') {
+    notations.push({ code: 'E', title: 'Laporan Keuangan Ekuitas Negatif', desc: 'Laporan keuangan terakhir menunjukkan nilai ekuitas bernilai negatif.' });
+  }
+  if (isPennyStock || isVolZeroRecent || code === 'ABBA' || code === 'BAUT') {
+    notations.push({ code: 'X', title: 'Efek Bersifat Ekuitas Dalam Pemantauan Khusus', desc: 'Perusahaan tercatat memenuhi kriteria Papan Pemantauan Khusus (FCA).' });
+  }
+  const hasNotasiKhusus = notations.length > 0;
 
-  if($$$('heroTkBadge')) $$$('heroTkBadge').innerHTML = suspBadgeHtml;
-  if($$$('mHeroTkBadge')) $$$('mHeroTkBadge').innerHTML = suspBadgeHtml;
+  // Window global function to open Notasi Khusus Modal
+  window.openNotasiModal = function() {
+    const modal = document.getElementById('notasiModalOverlay');
+    if (!modal) return;
+    const tkEl = document.getElementById('notasiModalTicker');
+    const nmEl = document.getElementById('notasiModalName');
+    const listEl = document.getElementById('notasiModalList');
+    if (tkEl) tkEl.textContent = code;
+    if (nmEl) nmEl.textContent = nameStr;
+
+    if (listEl) {
+      listEl.innerHTML = notations.map(item => `
+        <div class="flex items-start gap-3 p-3 bg-gray-900/80 border border-amber-500/30 rounded-xl">
+          <div class="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center justify-center font-mono font-bold text-xs shrink-0 mt-0.5">
+            ${item.code}
+          </div>
+          <div>
+            <div class="text-xs font-bold text-white mb-0.5">${item.title}</div>
+            <div class="text-[11px] text-gray-400 leading-relaxed">${item.desc}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    modal.style.display = 'flex';
+  };
+
+  // Build Warning Icon [!] & Suspended badge
+  let tkBadgeHtml = '';
+  if (isSuspended) {
+    tkBadgeHtml += `<span class="px-2 py-0.5 text-xs font-bold text-red-400 bg-red-500/10 border border-red-500/30 rounded font-mono shrink-0">Suspended</span>`;
+  }
+  if (hasNotasiKhusus) {
+    tkBadgeHtml += `<button onclick="window.openNotasiModal()" class="w-5 h-5 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-extrabold font-mono text-[11px] inline-flex items-center justify-center cursor-pointer transition-all shrink-0" title="Klik untuk melihat Notasi Khusus Stockbit">!</button>`;
+  }
+
+  if($$$('heroTkBadge')) $$$('heroTkBadge').innerHTML = tkBadgeHtml;
+  if($$$('mHeroTkBadge')) $$$('mHeroTkBadge').innerHTML = tkBadgeHtml;
 
   const meta=$$$('heroMeta');
   const mMeta=$$$('mHeroMeta');
@@ -3132,12 +3179,15 @@ function heroFor(code){
 
   if (isSuspended) {
     tagsHtml += `<span class="hero-pill border-red-500/40 text-red-400 bg-red-500/10 font-bold">SUSPENDED</span>`;
-    tagsHtml += `<span class="hero-pill border-amber-500/40 text-amber-300 bg-amber-500/10 font-bold">NOTASI-KHUSUS</span>`;
-    tagsHtml += `<span class="hero-pill border-amber-500/40 text-amber-300 bg-amber-500/10 font-bold">Pemantauan-Khusus</span>`;
-
     mTagsHtml += `<span class="px-2.5 py-1 text-xs rounded-full border border-red-500/40 text-red-400 bg-red-500/10 shrink-0 font-bold">SUSPENDED</span>`;
-    mTagsHtml += `<span class="px-2.5 py-1 text-xs rounded-full border border-amber-500/40 text-amber-300 bg-amber-500/10 shrink-0 font-bold">NOTASI-KHUSUS</span>`;
-    mTagsHtml += `<span class="px-2.5 py-1 text-xs rounded-full border border-amber-500/40 text-amber-300 bg-amber-500/10 shrink-0 font-bold">Pemantauan-Khusus</span>`;
+  }
+
+  if (hasNotasiKhusus) {
+    tagsHtml += `<button onclick="window.openNotasiModal()" class="hero-pill border-amber-500/40 text-amber-300 bg-amber-500/10 font-bold cursor-pointer hover:bg-amber-500/20 transition-all">NOTASI-KHUSUS</button>`;
+    tagsHtml += `<button onclick="window.openNotasiModal()" class="hero-pill border-cyan-500/40 text-cyan-300 bg-cyan-500/10 font-bold cursor-pointer hover:bg-cyan-500/20 transition-all">Pemantauan-Khusus</button>`;
+
+    mTagsHtml += `<button onclick="window.openNotasiModal()" class="px-2.5 py-1 text-xs rounded-full border border-amber-500/40 text-amber-300 bg-amber-500/10 shrink-0 font-bold cursor-pointer">NOTASI-KHUSUS</button>`;
+    mTagsHtml += `<button onclick="window.openNotasiModal()" class="px-2.5 py-1 text-xs rounded-full border border-cyan-500/40 text-cyan-300 bg-cyan-500/10 shrink-0 font-bold cursor-pointer">Pemantauan-Khusus</button>`;
   }
 
   if(meta){
@@ -3155,8 +3205,12 @@ function heroFor(code){
         `<span class="sp">·</span><span>52W: <b>Rp${nf(lo)} - Rp${nf(hi)}</b></span>` +
         `</div>`;
     }
-    const notationNotice = isSuspended 
-      ? `<div class="mt-2 p-2 bg-amber-500/10 border border-amber-500/30 rounded-lg text-xs text-amber-300 flex items-center gap-1.5 font-medium">⚠️ Perusahaan memiliki Notasi Khusus <span class="px-1.5 py-0.2 bg-amber-500/20 text-amber-200 border border-amber-500/40 rounded text-[10px] font-mono font-bold">E·X</span> (Suspended Bursa & Pemantauan Khusus)</div>`
+    const notationCodesStr = notations.map(n => n.code).join('·');
+    const notationNotice = hasNotasiKhusus 
+      ? `<div onclick="window.openNotasiModal()" class="mt-2 p-2 bg-amber-500/10 hover:bg-amber-500/15 border border-amber-500/30 rounded-lg text-xs text-amber-300 flex items-center justify-between gap-1.5 font-medium cursor-pointer transition-all">` +
+        `<div class="flex items-center gap-1.5"><span>⚠️ Perusahaan memiliki Notasi Khusus</span> <span class="px-1.5 py-0.2 bg-amber-500/20 text-amber-200 border border-amber-500/40 rounded text-[10px] font-mono font-bold">${notationCodesStr}</span></div>` +
+        `<span class="text-[11px] text-amber-400 underline font-bold">Lihat Detail ›</span>` +
+        `</div>`
       : '';
     meta.innerHTML = `<div class="hero-pills-row">${tagsHtml}</div>${statsHtml}${notationNotice}`;
   }
