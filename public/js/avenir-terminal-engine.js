@@ -1066,14 +1066,19 @@ function renderFinancial(){
 
   const fb = $('#fbody');
   if(fb){
+    const logoUrl = i.logo_url || 'https://assets.stockbit.com/logos/companies/' + i.c + '.png';
+    const backupUrl = 'https://sectors.app/logo/' + i.c + '.png';
     fb.innerHTML=`
     <div class="card" style="display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap">
-      <div style="flex:1;min-width:230px">
-        <h2 style="font-size:22px;font-weight:800;letter-spacing:-.02em">${i.c} <span class="mut" style="font-size:12px;font-weight:600">Financials · IDR · Quarterly</span></h2>
-        <div class="dn2" style="color:var(--muted);font-size:12.5px;margin-top:3px">${i.n}</div>
-        <div class="tags" style="margin-top:8px">
-          <span class="tg" style="color:${scol(i.s)};border-color:${scol(i.s)}44">${i.s}</span>
-          <span class="tg">${i.si}</span><span class="tg">FS ${i.fd||'-'}</span>
+      <div style="flex:1;min-width:230px;display:flex;align-items:center;gap:12px">
+        <img src="${logoUrl}" onerror="if(this.src!=='${backupUrl}'){this.src='${backupUrl}';}else{this.style.display='none';}" style="width:42px;height:42px;border-radius:50%;background:#1a1d24;object-fit:contain;padding:2px;border:1px solid rgba(255,255,255,0.12);flex-shrink:0" alt="${i.c}" />
+        <div>
+          <h2 style="font-size:22px;font-weight:800;letter-spacing:-.02em;display:flex;align-items:center;gap:8px;line-height:1.2">${i.c} <span class="mut" style="font-size:12px;font-weight:600">Financials · IDR · Quarterly</span></h2>
+          <div class="dn2" style="color:var(--muted);font-size:12.5px;margin-top:2px">${i.n}</div>
+          <div class="tags" style="margin-top:8px">
+            <span class="tg" style="color:${scol(i.s)};border-color:${scol(i.s)}44">${i.s}</span>
+            <span class="tg">${i.si}</span><span class="tg">FS ${i.fd||'-'}</span>
+          </div>
         </div>
       </div>
       <div style="display:flex;gap:16px;flex-wrap:wrap">
