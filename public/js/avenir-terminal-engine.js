@@ -3239,19 +3239,22 @@ function refreshSelect2Options() {
     }).join('');
     sel.value = curActive;
     if (typeof window !== 'undefined' && window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
-      const $sel = window.jQuery(sel);
-      if ($sel.data('select2')) {
-        $sel.val(curActive).trigger('change.select2');
-      } else {
-        $sel.select2({
-          width: '320px',
-          dropdownCssClass: 'terminal-select2-dropdown',
-          placeholder: 'Cari ticker / nama emiten...'
-        }).val(curActive).trigger('change.select2').on('change.terminal', function() {
-          if (this.value && active !== this.value) {
-            setEmiten(this.value);
-          }
-        });
+      try {
+        const $sel = window.jQuery(sel);
+        if ($sel.data('select2')) {
+          $sel.val(curActive).trigger('change.select2');
+        } else {
+          $sel.select2({
+            width: '100%',
+            placeholder: 'Cari ticker / nama emiten...'
+          }).val(curActive).trigger('change.select2').on('change.terminal', function() {
+            if (this.value && active !== this.value) {
+              setEmiten(this.value);
+            }
+          });
+        }
+      } catch (e) {
+        console.warn('Select2 initialization warning:', e);
       }
     }
   }
@@ -9940,26 +9943,35 @@ function fundRatio(dates, kind) {          // pe / pb dari harga harian
 /* boot dijalankan paling akhir: seluruh const (FINDATA, IND_DEFS, dsb) harus
    sudah terinisialisasi sebelum render pertama. */
 function bootTerminal(){
-  $$('.nv').forEach(n => n.onclick = () => go(n.dataset.v));
-  $$('.fk').forEach(n => n.onclick = () => go(n.dataset.v));
+  try {
+    $$('.nv').forEach(n => n.onclick = () => go(n.dataset.v));
+    $$('.fk').forEach(n => n.onclick = () => go(n.dataset.v));
 
-  const par=new URLSearchParams(location.search).get('s');
-  const up=par?par.toUpperCase():null;
-  let start = (up && EMLIST.some(e=>e.c===up)) ? up : null;
-  if(!start){
-    // Emiten awal WAJIB ada di selector.
-    const real = EMLIST.filter(e => e.px && typeof RISKDATA !== 'undefined' && RISKDATA && RISKDATA[e.c] && !RISKDATA[e.c].is_dummy && RISKDATA[e.c].close)
-      .sort((a, b) => ((RISKDATA[b.c] && RISKDATA[b.c].close) ? RISKDATA[b.c].close.length : 0) - ((RISKDATA[a.c] && RISKDATA[a.c].close) ? RISKDATA[a.c].close.length : 0));
-    start = (real[0] || EMLIST[0]).c;
-  }
-  active = start;
+    const par=new URLSearchParams(location.search).get('s');
+    const up=par?par.toUpperCase():null;
+    let start = (up && EMLIST.some(e=>e.c===up)) ? up : null;
+    if(!start){
+      // Emiten awal WAJIB ada di selector.
+      const real = EMLIST.filter(e => e.px && typeof RISKDATA !== 'undefined' && RISKDATA && RISKDATA[e.c] && !RISKDATA[e.c].is_dummy && RISKDATA[e.c].close)
+        .sort((a, b) => ((RISKDATA[b.c] && RISKDATA[b.c].close) ? RISKDATA[b.c].close.length : 0) - ((RISKDATA[a.c] && RISKDATA[a.c].close) ? RISKDATA[a.c].close.length : 0));
+      start = (real[0] || EMLIST[0]).c;
+    }
+    active = start;
 
-  refreshSelect2Options();
-  setEmiten(start);
-  if(!active) setEmiten(EMLIST[0].c);        // jaring pengaman
-  go(hasFund(active)?'financial':'risk');
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('terminal-booted', { detail: { active: active } }));
+    try {
+      refreshSelect2Options();
+    } catch (e) {
+      console.warn('refreshSelect2Options warning:', e);
+    }
+    setEmiten(start);
+    if(!active) setEmiten(EMLIST[0].c);        // jaring pengaman
+    go(hasFund(active)?'financial':'risk');
+  } catch (err) {
+    console.error('bootTerminal execution warning:', err);
+  } finally {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('terminal-booted', { detail: { active: active } }));
+    }
   }
 }
 window.bootTerminal = bootTerminal;
