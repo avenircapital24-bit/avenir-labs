@@ -256,37 +256,38 @@ function handleCloseTvModal() {
     <div id="chWrap"><div class="ch-tools" id="chTools"></div><canvas id="avChart"></canvas></div>
 
     <!-- Stockbit Mobile Bottom Range & Tools Bar (block md:hidden) -->
-    <div class="flex md:hidden items-center justify-between gap-2 mt-2 pt-2 border-t border-gray-800/60 px-1">
-      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
+    <div class="flex md:hidden items-center justify-between gap-2 mt-2 pt-2 border-t border-gray-800/60 px-1" id="mChBar">
+      <div class="flex items-center gap-1 overflow-x-auto no-scrollbar py-1 shrink min-w-0" id="chRangeMobile" style="-webkit-overflow-scrolling: touch;">
         <span class="ch-grp shrink-0 flex items-center gap-1">
-          <button data-r="1D" class="on text-xs font-semibold px-2 py-1 text-gray-300 hover:text-emerald-400">1D</button>
-          <button data-r="1W" class="text-xs font-semibold px-2 py-1 text-gray-300 hover:text-emerald-400">1W</button>
-          <button data-r="1M" class="text-xs font-semibold px-2 py-1 text-gray-300 hover:text-emerald-400">1M</button>
-          <button data-r="3M" class="text-xs font-semibold px-2 py-1 text-gray-300 hover:text-emerald-400">3M</button>
-          <button data-r="YTD" class="text-xs font-semibold px-2 py-1 text-gray-300 hover:text-emerald-400">YTD</button>
-          <button data-r="1Y" class="text-xs font-semibold px-2 py-1 text-gray-300 hover:text-emerald-400">1Y</button>
-          <button data-r="3Y" class="text-xs font-semibold px-2 py-1 text-gray-300 hover:text-emerald-400">3Y</button>
-          <button data-r="5Y" class="text-xs font-semibold px-2 py-1 text-gray-300 hover:text-emerald-400">5Y</button>
+          <button type="button" data-r="1D" class="on text-xs font-bold px-3 py-1.5 text-gray-300 hover:text-emerald-400 rounded-full transition-all shrink-0 active:scale-95">1D</button>
+          <button type="button" data-r="1W" class="text-xs font-bold px-3 py-1.5 text-gray-400 hover:text-emerald-400 rounded-full transition-all shrink-0 active:scale-95">1W</button>
+          <button type="button" data-r="1M" class="text-xs font-bold px-3 py-1.5 text-gray-400 hover:text-emerald-400 rounded-full transition-all shrink-0 active:scale-95">1M</button>
+          <button type="button" data-r="3M" class="text-xs font-bold px-3 py-1.5 text-gray-400 hover:text-emerald-400 rounded-full transition-all shrink-0 active:scale-95">3M</button>
+          <button type="button" data-r="YTD" class="text-xs font-bold px-3 py-1.5 text-gray-400 hover:text-emerald-400 rounded-full transition-all shrink-0 active:scale-95">YTD</button>
+          <button type="button" data-r="1Y" class="text-xs font-bold px-3 py-1.5 text-gray-400 hover:text-emerald-400 rounded-full transition-all shrink-0 active:scale-95">1Y</button>
+          <button type="button" data-r="3Y" class="text-xs font-bold px-3 py-1.5 text-gray-400 hover:text-emerald-400 rounded-full transition-all shrink-0 active:scale-95">3Y</button>
+          <button type="button" data-r="5Y" class="text-xs font-bold px-3 py-1.5 text-gray-400 hover:text-emerald-400 rounded-full transition-all shrink-0 active:scale-95">5Y</button>
+          <button type="button" data-r="ALL" class="text-xs font-bold px-3 py-1.5 text-gray-400 hover:text-emerald-400 rounded-full transition-all shrink-0 active:scale-95">ALL</button>
         </span>
       </div>
 
       <div class="flex items-center gap-1.5 shrink-0 ml-auto">
         <!-- Floating Pill Chart Mode Toggle (Stockbit 1:1) -->
         <span class="flex items-center p-0.5 bg-gray-900 border border-gray-700/80 rounded-full" id="chTypeMobile">
-          <button data-t="candle" title="Candle Mode" class="p-1.5 rounded-full text-gray-400 hover:text-emerald-400">
-            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+          <button type="button" data-t="candle" title="Candlestick Mode" class="p-2 rounded-full text-gray-400 hover:text-emerald-400 transition-all active:scale-95">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
               <path d="M9 4h2v2h2v10h-2v4H9v-4H7V6h2V4zm-1 4v6h4V8H8zm8-6h2v4h2v6h-2v8h-2v-8h-2V6h2V2zm-1 6v2h4V8h-4z"/>
             </svg>
           </button>
-          <button data-t="area" title="Line Mode" class="p-1.5 rounded-full text-emerald-400 bg-emerald-500/20">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <button type="button" data-t="area" title="Line Mode" class="p-2 rounded-full text-emerald-400 bg-emerald-500/20 transition-all active:scale-95">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8"/>
             </svg>
           </button>
         </span>
 
         <!-- Stockbit Fullscreen Icon Button -->
-        <button type="button" @click="handleOpenTvModal" title="TradingView Fullscreen" class="p-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 border border-emerald-500/40 rounded-lg cursor-pointer">
+        <button type="button" @click="handleOpenTvModal" title="TradingView Fullscreen" class="p-2 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 border border-emerald-500/40 rounded-xl cursor-pointer transition-all active:scale-95 shadow-md">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
             <path d="M4 4h6v2H6v4H4V4zm16 0h-6v2h4v4h2V4zM4 20h6v-2H6v-4H4v6zm16 0h-6v-2h4v-4h2v6z"/>
           </svg>

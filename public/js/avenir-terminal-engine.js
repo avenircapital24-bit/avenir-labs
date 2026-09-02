@@ -2508,7 +2508,8 @@ function chApply(){
   AVC.fit(bars>0?bars:undefined);
   document.querySelectorAll('#chInterval button').forEach(b=>b.classList.toggle('on',b.dataset.tf===CH.tf));
   document.querySelectorAll('[data-r]').forEach(b=>b.classList.toggle('on',b.dataset.r===CH.range));
-  document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===(AVC?AVC.getType():'candle')));
+  const curType = (AVC && AVC.state && AVC.state.type) ? AVC.state.type : (AVC && typeof AVC.getType === 'function' ? AVC.getType() : 'candle');
+  document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===curType));
 }
 
 function loadChart(sym){
@@ -7965,6 +7966,7 @@ function AvChart(canvas, opts) {
     onManage: f => { S.onManage = f; },
     inds: () => S.inds,
     setType: t => { S.type = t; draw(); },
+    getType: () => S.type,
     setLog: v => { S.logY = v; S.yManual = false; draw(); },
     isLog: () => S.logY,
     state: S,
