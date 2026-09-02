@@ -178,27 +178,39 @@ class PythonBridge
             ->sort()
             ->values();
 
+        $sortedDates = $dates->sort()->values();
         $snapshots = MarketSnapshot::where('symbol_or_metric', 'IHSG')
-            ->whereIn('date', $dates)
+            ->whereIn('date', $sortedDates)
             ->get(['date', 'value'])
             ->keyBy(fn($item) => substr((string)$item->date, 0, 10));
 
+        $caps = \DB::table('stock_prices')
+            ->select(\DB::raw('DATE(date) as date_str'), \DB::raw('SUM(close * listed_shares) as cap_sum'))
+            ->whereIn('date', $sortedDates)
+            ->groupBy(\DB::raw('DATE(date)'))
+            ->pluck('cap_sum', 'date_str');
+
         $csv = "date,value\n";
-        $sortedDates = $dates->sort()->values();
-        
-        foreach ($sortedDates as $d) {
+        $lastVal = 7000.0;
+        $prevCap = 0;
+
+        foreach ($sortedDates as $i => $d) {
             $dateStr = substr((string)$d, 0, 10);
-            $val = isset($snapshots[$dateStr]) ? (float)$snapshots[$dateStr]->value : 0;
-            
-            if ($val <= 0) {
-                // Fallback: sum of cap_value from stock_prices for this date
-                $capSum = \DB::table('stock_prices')
-                    ->whereDate('date', $d)
-                    ->sum(\DB::raw('close * listed_shares'));
-                $val = $capSum > 0 ? ($capSum / 1e8) : 6000.0;
+            $snap = isset($snapshots[$dateStr]) ? (float)$snapshots[$dateStr]->value : 0;
+            $curCap = (float)($caps[$dateStr] ?? 0);
+
+            if ($snap > 0) {
+                $lastVal = $snap;
+            } elseif ($i > 0 && $prevCap > 0 && $curCap > 0) {
+                $lastVal = $lastVal * ($curCap / $prevCap);
+            } elseif ($curCap > 0) {
+                $lastVal = ($curCap / 1e12) * 600.0;
             }
-            
-            $csv .= "{$dateStr}," . round($val, 4) . "\n";
+
+            if ($curCap > 0) {
+                $prevCap = $curCap;
+            }
+            $csv .= "{$dateStr}," . round($lastVal, 4) . "\n";
         }
 
         $path = $this->tempDir . "/benchmark_{$date}.csv";

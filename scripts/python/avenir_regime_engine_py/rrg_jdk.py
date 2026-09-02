@@ -55,16 +55,22 @@ def calculate_rrg_metrics(prices_df, benchmark_df, target_cols, id_col, value_co
     # 1. Raw Relative Strength: RS(s,t) = 100 * Sekt(s,t) / Bench(t)
     rs_df = merged[target_cols].div(bench, axis=0) * 100.0
     
-    # 2. RS-Ratio raw: 100 * RS(s,t) / MA(RS(s), t, W) with W = 100 (min 60% window)
-    min_p = max(1, int(0.6 * W))
+    # 2. RS-Ratio raw: 100 * RS(s,t) / MA(RS(s), t, W) with W = 100
+    min_p = max(1, int(0.4 * W))
     ma_rs = rs_df.rolling(window=W, min_periods=min_p).mean()
     rs_ratio_raw = (rs_df / ma_rs) * 100.0
     
-    # 3. EMA Smoothing (EMA-8)
-    R_df = rs_ratio_raw.ewm(span=span, adjust=False).mean()
+    # 3. Cross-sectional centering (JdK RRG standard) so mean across entities is 100
+    ratio_mean = rs_ratio_raw.mean(axis=1)
+    rs_ratio_norm = 100.0 + (rs_ratio_raw.sub(ratio_mean, axis=0))
     
-    # 4. RS-Momentum: 100 + [ R(s,t) - R(s, t-L) ] with L = 10
-    RS_Mom_df = 100.0 + (R_df - R_df.shift(L))
+    # 4. EMA Smoothing (EMA-8)
+    R_df = rs_ratio_norm.ewm(span=span, adjust=False).mean()
+    
+    # 5. RS-Momentum: 100 + [ R(s,t) - R(s, t-L) ] with L = 10 (cross-sectionally centered)
+    raw_mom = R_df - R_df.shift(L)
+    mom_mean = raw_mom.mean(axis=1)
+    RS_Mom_df = 100.0 + (raw_mom.sub(mom_mean, axis=0))
             
     return R_df, RS_Mom_df, dates
 
