@@ -2426,19 +2426,8 @@ function get1DIntradaySeries(base) {
   const l = (base.low && base.low[idx] != null && base.low[idx] > 0) ? base.low[idx] : Math.min(o, c);
   const v = (base.vol && base.vol[idx] != null) ? base.vol[idx] : 0;
 
-  // Prepend historical daily buffer bars so Moving Average (MA 20, MA 50, etc) indicators have full historical context
-  const bufLen = Math.min(100, idx);
   const dates = [];
   const openArr = [], highArr = [], lowArr = [], closeArr = [], volArr = [];
-
-  for (let b = idx - bufLen; b < idx; b++) {
-    dates.push(base.dates ? base.dates[b] : `buf-${b}`);
-    openArr.push(base.open ? base.open[b] : base.close[b]);
-    highArr.push(base.high ? base.high[b] : base.close[b]);
-    lowArr.push(base.low ? base.low[b] : base.close[b]);
-    closeArr.push(base.close[b]);
-    volArr.push(base.vol ? base.vol[b] : 0);
-  }
 
   const timeSlots = [];
   for (let m = 9 * 60; m <= 11 * 60 + 30; m += 5) {
