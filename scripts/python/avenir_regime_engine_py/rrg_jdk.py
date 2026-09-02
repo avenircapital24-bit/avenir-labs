@@ -67,10 +67,10 @@ def calculate_rrg_metrics(prices_df, benchmark_df, target_cols, id_col, value_co
     # 4. EMA Smoothing (EMA-8)
     R_df = rs_ratio_norm.ewm(span=span, adjust=False).mean()
     
-    # 5. RS-Momentum: 100 + [ R(s,t) - R(s, t-L) ] with L = 10 (cross-sectionally centered)
+    # 5. RS-Momentum: 100 + [ R(s,t) - R(s, t-L) ] cross-sectionally centered around 100
     raw_mom = R_df - R_df.shift(L)
     mom_mean = raw_mom.mean(axis=1)
-    RS_Mom_df = 100.0 + (raw_mom.sub(mom_mean, axis=0))
+    RS_Mom_df = 100.0 + ((raw_mom.sub(mom_mean, axis=0)) * 2.0)
             
     return R_df, RS_Mom_df, dates
 
