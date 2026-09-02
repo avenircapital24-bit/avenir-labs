@@ -286,8 +286,7 @@ const draw = () => {
     if (off.value.has(i)) return;
     const pts = s.pts.slice(-tail.value); if (!pts.length) return;
     const L = pts[pts.length - 1], X = sx(L.x), Y = sy(L.y);
-    const curQ = quad(L.x, L.y);
-    const renderColor = mode.value === 'sector' ? QC[curQ][1] : s.color;
+    const renderColor = s.color;
 
     const hl = hover.value === i, dim = hover.value >= 0 && !hl;
     ctx.lineWidth = hl ? (isMobile ? 3.2 : 2.4) : (isMobile ? 2.2 : 1.5); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -379,10 +378,8 @@ const legendItems = computed(() => {
       const q = quad(L.x, L.y);
       const ev = evFor(item.s.key);
       const validEv = (ev && ev.frm && ev.frm !== ev.to) ? ev : null;
-      const displayColor = mode.value === 'sector' ? QC[q][1] : item.s.color;
       return {
         ...item,
-        s: { ...item.s, color: displayColor },
         q,
         qc: QC[q][0],
         qs: QS[q],
