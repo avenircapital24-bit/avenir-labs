@@ -164,10 +164,6 @@ function handleCloseTvModal() {
         <div class="hero-em-wrapper">
           <select id="emSel" style="width:100%"></select>
         </div>
-        <div class="hero-search">
-          <input id="q" placeholder="cari ticker / nama emiten…" autocomplete="off">
-          <div class="sg" id="sg"></div>
-        </div>
       </div>
     </header>
   </div>
@@ -221,7 +217,7 @@ function handleCloseTvModal() {
     <!-- Desktop Top Toolbar (hidden on mobile) -->
     <div class="ch-bar hidden md:flex items-center justify-between gap-2">
       <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
-        <span class="ch-grp shrink-0" id="chRange"><button data-r="1D" class="on">1D</button><button data-r="1W">1W</button><button data-r="1M">1M</button><button data-r="3M">3M</button><button data-r="YTD">YTD</button><button data-r="1Y">1Y</button><button data-r="3Y">3Y</button><button data-r="5Y">5Y</button><button data-r="ALL">ALL</button></span>
+        <span class="ch-grp shrink-0" id="chRange"><button data-r="1W">1W</button><button data-r="1M">1M</button><button data-r="3M">3M</button><button data-r="YTD">YTD</button><button data-r="1Y" class="on">1Y</button><button data-r="3Y">3Y</button><button data-r="5Y">5Y</button><button data-r="ALL">ALL</button></span>
         <span class="ch-sep shrink-0"></span>
         <span class="ch-grp shrink-0" id="chInterval"><button data-tf="D" class="on">D</button><button data-tf="W">W</button><button data-tf="M">M</button></span>
         <span class="ch-sep shrink-0"></span>
@@ -272,12 +268,11 @@ function handleCloseTvModal() {
     <div class="flex md:hidden items-center justify-between gap-2 mt-2 pt-2 border-t border-gray-800/60 px-1" id="mChBar">
       <div class="flex items-center gap-1 overflow-x-auto no-scrollbar py-1 shrink min-w-0" id="chRangeMobile" style="-webkit-overflow-scrolling: touch;">
         <span class="ch-grp shrink-0 flex items-center gap-1">
-          <button type="button" data-r="1D" class="on text-xs font-bold px-2.5 py-1 text-gray-300 hover:text-emerald-400 transition-all shrink-0 active:scale-95">1D</button>
           <button type="button" data-r="1W" class="text-xs font-bold px-2.5 py-1 text-gray-400 hover:text-emerald-400 transition-all shrink-0 active:scale-95">1W</button>
           <button type="button" data-r="1M" class="text-xs font-bold px-2.5 py-1 text-gray-400 hover:text-emerald-400 transition-all shrink-0 active:scale-95">1M</button>
           <button type="button" data-r="3M" class="text-xs font-bold px-2.5 py-1 text-gray-400 hover:text-emerald-400 transition-all shrink-0 active:scale-95">3M</button>
           <button type="button" data-r="YTD" class="text-xs font-bold px-2.5 py-1 text-gray-400 hover:text-emerald-400 transition-all shrink-0 active:scale-95">YTD</button>
-          <button type="button" data-r="1Y" class="text-xs font-bold px-2.5 py-1 text-gray-400 hover:text-emerald-400 transition-all shrink-0 active:scale-95">1Y</button>
+          <button type="button" data-r="1Y" class="on text-xs font-bold px-2.5 py-1 text-gray-300 hover:text-emerald-400 transition-all shrink-0 active:scale-95">1Y</button>
           <button type="button" data-r="3Y" class="text-xs font-bold px-2.5 py-1 text-gray-400 hover:text-emerald-400 transition-all shrink-0 active:scale-95">3Y</button>
           <button type="button" data-r="5Y" class="text-xs font-bold px-2.5 py-1 text-gray-400 hover:text-emerald-400 transition-all shrink-0 active:scale-95">5Y</button>
           <button type="button" data-r="ALL" class="text-xs font-bold px-2.5 py-1 text-gray-400 hover:text-emerald-400 transition-all shrink-0 active:scale-95">ALL</button>

@@ -343,19 +343,7 @@ const navigationGroups = computed(() => {
         </button>
       </div>
 
-      <!-- Search input in sidebar (when expanded) -->
-      <div v-if="!isSidebarCollapsed" class="px-4 pt-4 pb-2">
-        <div 
-          @click="navigateTo('/katalog')"
-          class="flex items-center gap-2 px-3.5 py-2.5 bg-[#090b0a] border border-white/10 rounded-xl text-xs text-slate-400 cursor-pointer hover:border-emerald-500/50 hover:text-slate-200 transition-colors"
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="8"></circle>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-          </svg>
-          <span class="truncate">Cari Emiten / Riset...</span>
-        </div>
-      </div>
+
 
       <!-- Navigation Links Groups -->
       <nav class="flex-1 px-3 py-4 space-y-5 overflow-y-auto custom-scrollbar">
@@ -511,24 +499,8 @@ const navigationGroups = computed(() => {
         </svg>
       </button>
       
-      <!-- Floating Search Bar -->
-      <div class="relative w-full hidden sm:block">
-        <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="8"></circle>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-          </svg>
-        </span>
-        <input 
-          type="text" 
-          placeholder="Ketik '/' untuk mencari riset atau emiten..."
-          @click="navigateTo('/katalog')"
-          class="w-full bg-[#090b0a] border border-[#090b0a] rounded-xl pl-10 pr-4 py-2.5 text-xs text-slate-250 placeholder-slate-550 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-colors cursor-pointer"
-        />
-        <span class="absolute right-3.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 bg-slate-800 text-[10px] font-bold text-slate-500 rounded border border-slate-700">
-          /
-        </span>
-      </div>
+      <!-- Floating Search Bar removed as per revision request -->
+      <div class="relative w-full hidden sm:block"></div>
     </div>
 
     <!-- Right Header Elements -->

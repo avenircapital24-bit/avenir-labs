@@ -1074,7 +1074,6 @@ function renderFinancial(){
         <div class="tags" style="margin-top:8px">
           <span class="tg" style="color:${scol(i.s)};border-color:${scol(i.s)}44">${i.s}</span>
           <span class="tg">${i.si}</span><span class="tg">FS ${i.fd||'-'}</span>
-          <span class="tg" style="color:var(--grn);border-color:rgba(0,200,120,.4)">✓ DATA ASLI · Database</span>
         </div>
       </div>
       <div style="display:flex;gap:16px;flex-wrap:wrap">
@@ -1083,9 +1082,7 @@ function renderFinancial(){
         <div><div class="fink">Net Margin</div><div class="finbig num">${fmt(finLast(Q.npm),1)}<span class="finu">%</span></div><div class="fins">kuartalan</div></div>
         <div><div class="fink">D/E</div><div class="finbig num">${fmt(i.der,2)}<span class="finu">×</span></div><div class="fins">MRQ</div></div>
       </div>
-    </div>
-
-    <div class="note" style="margin:0 0 14px;border-color:rgba(0,200,120,.3)"><b>Data asli — Database.</b> 8 kuartal terakhir, 1 titik per kuartal. Revenue, laba, neraca, dan arus kas ditarik dari laporan keuangan database riil emiten.${Q.note?` <span style="color:var(--amb)">⚠ ${Q.note}</span>`:''}</div>`;
+    </div>`;
   }
 
   finConf={Q, i, INDS, INCS, CFS};
@@ -2141,7 +2138,7 @@ renderHero();
 
 /* ================= TERMINAL: EMITEN AKTIF · HERO · TRADINGVIEW ================= */
 let AVC=null;
-const CH = { tf:'D', range:'1D', base:null, agg:{}, sym:null, show:'emiten' };
+const CH = { tf:'D', range:'1Y', base:null, agg:{}, sym:null, show:'emiten' };
 
 const CH_RANGE = {
   '1D' :{tf:'D', bars:5},
@@ -7882,7 +7879,7 @@ function AvChart(canvas, opts) {
       return x + 15;
     };
     ctx.font = '10px "IBM Plex Sans","IBM Plex Mono",sans-serif'; ctx.textBaseline = 'middle';
-    if (!isMobileView && S.inds.length) {
+    if (false && !isMobileView && S.inds.length) {
       if (!S.legendOpen) {
         const lbl = S.inds.length + ' indikator';
         const w = ctx.measureText(lbl).width;
