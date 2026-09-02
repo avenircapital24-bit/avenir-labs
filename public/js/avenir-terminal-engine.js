@@ -10608,11 +10608,23 @@ function ivRel(code) {
 
 function ivDDM(code) {
   const Q = (typeof QREAL !== 'undefined' && QREAL[code]) ? QREAL[code] : (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.QREAL ? window.__TERMINAL_DB.QREAL[code] : null);
-  if (Q && Q.div) {
-    const i = ivLast(Q.div);
-    if (i >= 0 && Q.div[i] > 0 && window.IV.activeDdmCode !== code) {
-      window.IV.ddm.dps = Q.div[i];
-      window.IV.activeDdmCode = code;
+  if (Q) {
+    let dpsFound = false;
+    if (Q.div) {
+      const i = ivLast(Q.div);
+      if (i >= 0 && Q.div[i] > 0 && window.IV.activeDdmCode !== code) {
+        window.IV.ddm.dps = Q.div[i];
+        window.IV.activeDdmCode = code;
+        dpsFound = true;
+      }
+    }
+    // Jika data dividen riil belum terisi di Excel/Database, namun emiten memiliki EPS positif, estimasikan DPS (35% Payout Ratio)
+    if (!dpsFound && (!window.IV.ddm.dps || window.IV.activeDdmCode !== code) && Q.eps) {
+      const lastEps = ivLast(Q.eps);
+      if (lastEps > 0) {
+        window.IV.ddm.dps = Math.round(lastEps * 0.35);
+        window.IV.activeDdmCode = code;
+      }
     }
   }
   const P = window.IV.ddm;
