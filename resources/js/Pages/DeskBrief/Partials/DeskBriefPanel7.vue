@@ -75,7 +75,7 @@ const isDropdownOpen = ref(false);
 const mode = ref('sector');
 const cur = ref(null);
 const ddLabel = ref('Semua Sektor');
-const tail = ref(15);
+const tail = ref(12);
 const hover = ref(-1);
 const off = ref(new Set());
 
@@ -443,14 +443,13 @@ const narrativeHtml = computed(() => {
   confirmed.sort((a, b) => b.ev.dwell - a.ev.dwell);
   fresh.sort((a, b) => b.s.pts[b.s.pts.length - 1].x - a.s.pts[a.s.pts.length - 1].x);
 
-  let html = `<div class="hd"><b>⟳ Rotasi Kuadran${mode.value === 'stock' ? ' — ' + activeRrgs.value.short[cur.value] : ''}</b></div>`;
   if (!confirmed.length && !fresh.length) {
-    html += '<div class="rrgnarr-empty">Belum ada rotasi kuadran pada rentang data ini.</div>';
-  } else {
-    const mkEv = (s, ev) => `<div class="ev"><span style="color:${s.color};font-weight:700">${s.lbl}</span><span class="arr">${ev.frm} → </span><b style="color:${QARR[ev.to]}">${ev.to}</b>${ev.status === 'confirmed' ? `<span class="rotbadge confirmed">bertahan ${ev.dwell} sesi</span>` : '<span class="rotbadge fresh">baru, awasi</span>'}</div>`;
-    if (confirmed.length) html += confirmed.slice(0, 4).map(({ s, ev }) => mkEv(s, ev)).join('');
-    if (fresh.length) html += fresh.slice(0, 3).map(({ s, ev }) => mkEv(s, ev)).join('');
+    return '';
   }
+  let html = `<div class="hd"><b>⟳ Rotasi Kuadran${mode.value === 'stock' ? ' — ' + activeRrgs.value.short[cur.value] : ''}</b></div>`;
+  const mkEv = (s, ev) => `<div class="ev"><span style="color:${s.color};font-weight:700">${s.lbl}</span><span class="arr">${ev.frm} → </span><b style="color:${QARR[ev.to]}">${ev.to}</b>${ev.status === 'confirmed' ? `<span class="rotbadge confirmed">bertahan ${ev.dwell} sesi</span>` : '<span class="rotbadge fresh">baru, awasi</span>'}</div>`;
+  if (confirmed.length) html += confirmed.slice(0, 4).map(({ s, ev }) => mkEv(s, ev)).join('');
+  if (fresh.length) html += fresh.slice(0, 3).map(({ s, ev }) => mkEv(s, ev)).join('');
   return html;
 });
 
