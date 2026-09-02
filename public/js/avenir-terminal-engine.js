@@ -7573,13 +7573,29 @@ function AvChart(canvas, opts) {
       ctx.lineWidth = 2.0;
       ctx.beginPath();
       st = false;
+      let maxP = -Infinity, minP = Infinity;
+      let maxIdx = -1, minIdx = -1;
       for (let i = a; i <= b; i++) {
         const c = D.close[i]; if (c == null) continue;
         const x = xAt(i), y = yAt(c);
         if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y);
+        if (c > maxP) { maxP = c; maxIdx = i; }
+        if (c < minP) { minP = c; minIdx = i; }
       }
       ctx.stroke();
       ctx.lineWidth = 1;
+
+      /* High & Low price callout labels (Stockbit 1:1) */
+      if (maxIdx >= 0 && minIdx >= 0 && maxP !== -Infinity && minP !== Infinity) {
+        ctx.font = '700 10px "IBM Plex Mono",monospace';
+        ctx.fillStyle = strokeColor;
+        const hX = xAt(maxIdx), hY = yAt(maxP);
+        ctx.textAlign = hX > W() - PAD.r - 40 ? 'right' : 'left';
+        ctx.fillText(fmtP(maxP), hX, Math.max(PAD.t + 12, hY - 6));
+        const lX = xAt(minIdx), lY = yAt(minP);
+        ctx.textAlign = lX > W() - PAD.r - 40 ? 'right' : 'left';
+        ctx.fillText(fmtP(minP), lX, Math.min(pp.top + pp.h - 6, lY + 12));
+      }
     }
 
     /* overlay */
@@ -7752,6 +7768,7 @@ function AvChart(canvas, opts) {
        banyak indikator makin turun chartnya. Sekarang digambar melayang
        di atas panel harga dan bisa dilipat.                              */
     S.hits = [];
+    const isMobileView = typeof window !== 'undefined' && window.innerWidth <= 768;
     const pri = S.inds.filter(x => IND_DEFS[x.type].pane === 'price');
     const vmap = {};
     if (info && info.inds) info.inds.forEach(x => vmap[x.id] = x);
@@ -7764,7 +7781,7 @@ function AvChart(canvas, opts) {
       return x + 15;
     };
     ctx.font = '10px "IBM Plex Sans","IBM Plex Mono",sans-serif'; ctx.textBaseline = 'middle';
-    if (S.inds.length) {
+    if (!isMobileView && S.inds.length) {
       if (!S.legendOpen) {
         const lbl = S.inds.length + ' indikator';
         const w = ctx.measureText(lbl).width;
@@ -7808,26 +7825,28 @@ function AvChart(canvas, opts) {
     }
 
     /* label indikator di panel masing-masing */
-    PN.slice(1).forEach(pn => {
-      const ind = pn.ind, v = vmap[ind.id];
-      const nm = v ? v.label : indLabel(ind);
-      const vals = v ? v.vals.filter(z => z != null).slice(0, 4).join(' ') : '';
-      const y = pn.top + 9;
-      ctx.globalAlpha = ind.on ? 1 : .42;
-      ctx.font = '10px "IBM Plex Sans",sans-serif';
-      const wLbl = 32 + ctx.measureText(nm).width + ctx.measureText(vals).width + 30;
-      ctx.fillStyle = 'rgba(17,19,24,.78)'; ctx.fillRect(PAD.l, y - 9, wLbl, 17);
-      ctx.fillStyle = ind.color; ctx.fillRect(PAD.l + 6, y - 1, 9, 2);
-      ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.font = '10px "IBM Plex Sans",sans-serif';
-      ctx.fillText(nm, PAD.l + 20, y);
-      const wn = ctx.measureText(nm).width;
-      ctx.fillStyle = CLR.textHi; ctx.fillText(vals, PAD.l + 26 + wn, y);
-      const wv = ctx.measureText(vals).width;
-      let ix = PAD.l + 32 + wn + wv;
-      ix = icon(ind.on ? '\u25C9' : '\u25CB', ix, y, 'eye', ind.id);
-      icon('\u2715', ix, y, 'del', ind.id);
-      ctx.globalAlpha = 1;
-    });
+    if (!isMobileView) {
+      PN.slice(1).forEach(pn => {
+        const ind = pn.ind, v = vmap[ind.id];
+        const nm = v ? v.label : indLabel(ind);
+        const vals = v ? v.vals.filter(z => z != null).slice(0, 4).join(' ') : '';
+        const y = pn.top + 9;
+        ctx.globalAlpha = ind.on ? 1 : .42;
+        ctx.font = '10px "IBM Plex Sans",sans-serif';
+        const wLbl = 32 + ctx.measureText(nm).width + ctx.measureText(vals).width + 30;
+        ctx.fillStyle = 'rgba(17,19,24,.78)'; ctx.fillRect(PAD.l, y - 9, wLbl, 17);
+        ctx.fillStyle = ind.color; ctx.fillRect(PAD.l + 6, y - 1, 9, 2);
+        ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.font = '10px "IBM Plex Sans",sans-serif';
+        ctx.fillText(nm, PAD.l + 20, y);
+        const wn = ctx.measureText(nm).width;
+        ctx.fillStyle = CLR.textHi; ctx.fillText(vals, PAD.l + 26 + wn, y);
+        const wv = ctx.measureText(vals).width;
+        let ix = PAD.l + 32 + wn + wv;
+        ix = icon(ind.on ? '\u25C9' : '\u25CB', ix, y, 'eye', ind.id);
+        icon('\u2715', ix, y, 'del', ind.id);
+        ctx.globalAlpha = 1;
+      });
+    }
 
     if (S.onInfo) S.onInfo(info);
   }
