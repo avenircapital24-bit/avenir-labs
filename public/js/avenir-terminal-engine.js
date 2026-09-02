@@ -818,6 +818,8 @@ function fetchRealFinancialsFor(code, callback) {
         if (typeof drawIncome === 'function') drawIncome(code);
         if (typeof drawBalance === 'function') drawBalance(code);
         if (typeof renderFinancial === 'function') renderFinancial();
+        if (typeof window.renderFs === 'function') window.renderFs();
+        if (typeof renderProfile === 'function') renderProfile();
         if (callback) callback(realObj);
       }
       if (typeof window !== 'undefined') {
@@ -3155,6 +3157,9 @@ function setEmiten(code){
   if(typeof fetchRealFinancialsFor==='function') {
     fetchRealFinancialsFor(code);
   }
+  if(typeof fetchRealProfileOwnershipFor==='function') {
+    fetchRealProfileOwnershipFor(code);
+  }
 
   setTimeout(() => {
     if(view==='financial')renderFinancial();
@@ -5164,6 +5169,9 @@ function fetchRealProfileOwnershipFor(code){
         DB_PROFILE_CACHE[code] = data;
         if(data.ownership && Array.isArray(data.ownership.holders) && data.ownership.holders.length > 0) {
           OWNDATA[code] = data.ownership;
+        }
+        if(typeof view !== 'undefined' && view === 'profile' && typeof renderProfile === 'function') {
+          renderProfile();
         }
       }
       return data;
