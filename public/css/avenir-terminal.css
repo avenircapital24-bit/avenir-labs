@@ -1745,4 +1745,39 @@ body.fx-lock{overflow:hidden}
     height: 44px !important;
     padding: 0 12px !important;
   }
+
+  /* ===== STOCKBIT MOBILE CHART SIMPLIFICATION & CLEANUP ===== */
+  /* Hide cluttered top bar, legends & internal tools on mobile chart card */
+  .tvcard .ch-bar,
+  .tvcard .ch-legend,
+  .tvcard .ch-tools {
+    display: none !important;
+  }
+
+  /* Make chart container clean & responsive on mobile */
+  .tvcard {
+    padding: 10px 8px 8px !important;
+  }
+
+  /* Bottom Range Buttons active capsule pill style */
+  #chRangeMobile button,
+  [data-r] {
+    transition: all 0.15s ease-in-out;
+  }
+  #chRangeMobile button.on,
+  .ch-grp button.on {
+    background: #35d06f !important;
+    color: #070b0a !important;
+    font-weight: 800 !important;
+    box-shadow: 0 2px 8px rgba(53, 208, 111, 0.35) !important;
+    border-radius: 9999px !important;
+  }
+
+  /* Chart Mode Toggle active style */
+  #chTypeMobile button.on,
+  [data-t].on {
+    background: rgba(53, 208, 111, 0.25) !important;
+    color: #35d06f !important;
+    border-radius: 9999px !important;
+  }
 }

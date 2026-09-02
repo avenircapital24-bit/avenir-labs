@@ -2507,7 +2507,8 @@ function chApply(){
   const bars = cfg.bars ? Math.max(20, Math.round(cfg.bars/div)) : 0;
   AVC.fit(bars>0?bars:undefined);
   document.querySelectorAll('#chInterval button').forEach(b=>b.classList.toggle('on',b.dataset.tf===CH.tf));
-  document.querySelectorAll('#chRange button').forEach(b=>b.classList.toggle('on',b.dataset.r===CH.range));
+  document.querySelectorAll('[data-r]').forEach(b=>b.classList.toggle('on',b.dataset.r===CH.range));
+  document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===(AVC?AVC.getType():'candle')));
 }
 
 function loadChart(sym){
@@ -2931,14 +2932,32 @@ function chWireTools(){
   const iv=document.getElementById('chInterval');
   if(iv&&!iv.dataset.wired){ iv.dataset.wired='1';
     iv.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b)return; CH.tf=b.dataset.tf; chApply();}); }
-  const rng=document.getElementById('chRange');
-  if(rng&&!rng.dataset.wired){ rng.dataset.wired='1';
-    rng.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b)return;
-      CH.range=b.dataset.r; if(CH.range==='1D'&&AVC) AVC.setType('area'); chApply();}); }
-  const ty=document.getElementById('chType');
-  if(ty&&!ty.dataset.wired){ ty.dataset.wired='1';
-    ty.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b)return;
-      [...ty.children].forEach(x=>x.classList.remove('on')); b.classList.add('on'); AVC&&AVC.setType(b.dataset.t);}); }
+
+  document.querySelectorAll('[data-r]').forEach(b => {
+    if(!b.dataset.wired) {
+      b.dataset.wired = '1';
+      b.addEventListener('click', e => {
+        const btn = e.target.closest('button');
+        if (!btn || !btn.dataset.r) return;
+        CH.range = btn.dataset.r;
+        if (CH.range === '1D' && AVC) AVC.setType('area');
+        chApply();
+      });
+    }
+  });
+
+  document.querySelectorAll('[data-t]').forEach(b => {
+    if(!b.dataset.wired) {
+      b.dataset.wired = '1';
+      b.addEventListener('click', e => {
+        const btn = e.target.closest('button');
+        if (!btn || !btn.dataset.t) return;
+        const tType = btn.dataset.t;
+        if (AVC) AVC.setType(tType);
+        document.querySelectorAll('[data-t]').forEach(x => x.classList.toggle('on', x.dataset.t === tType));
+      });
+    }
+  });
   const lg=document.getElementById('chLog');
   if(lg&&!lg.dataset.wired){ lg.dataset.wired='1';
     lg.addEventListener('click',()=>{ if(!AVC)return; const on=!AVC.isLog(); AVC.setLog(on); lg.classList.toggle('on',on);}); }
