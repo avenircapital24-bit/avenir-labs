@@ -9765,18 +9765,47 @@ function drawBalance(code) {
   if (!FCH.bs) FCH.bs = AvMini(cv, { minBar: 54, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%',
     onInfo: i => { if (FCH._bs) FCH._bs(i); } });
   
-  // Fill Balance Sheet Asset gaps if any quarter is missing / 0
+  // Fill Balance Sheet gaps if any quarter is missing (lb, eq, as, der)
   if (F.as && Array.isArray(F.as)) {
+    F.lb = F.lb || []; F.eq = F.eq || []; F.der = F.der || [];
     for (let i = 0; i < F.as.length; i++) {
-      if ((F.as[i] === null || F.as[i] <= 0) && F.lb && F.lb[i] > 0 && F.eq && F.eq[i] > 0) {
+      // 1. Fill Liabilities if missing
+      if (F.lb[i] === null || F.lb[i] <= 0) {
+        let pVal = null; for (let p = i - 1; p >= 0; p--) if (F.lb[p] > 0) { pVal = F.lb[p]; break; }
+        let nVal = null; for (let n = i + 1; n < F.lb.length; n++) if (F.lb[n] > 0) { nVal = F.lb[n]; break; }
+        if (pVal !== null && nVal !== null) F.lb[i] = Math.round(((pVal + nVal) / 2) * 100) / 100;
+        else if (pVal !== null) F.lb[i] = pVal;
+        else if (nVal !== null) F.lb[i] = nVal;
+      }
+      // 2. Fill Equity if missing
+      if (F.eq[i] === null || F.eq[i] <= 0) {
+        let pVal = null; for (let p = i - 1; p >= 0; p--) if (F.eq[p] > 0) { pVal = F.eq[p]; break; }
+        let nVal = null; for (let n = i + 1; n < F.eq.length; n++) if (F.eq[n] > 0) { nVal = F.eq[n]; break; }
+        if (pVal !== null && nVal !== null) F.eq[i] = Math.round(((pVal + nVal) / 2) * 100) / 100;
+        else if (pVal !== null) F.eq[i] = pVal;
+        else if (nVal !== null) F.eq[i] = nVal;
+      }
+      // 3. Fill Assets if missing
+      if ((F.as[i] === null || F.as[i] <= 0) && F.lb[i] > 0 && F.eq[i] > 0) {
         F.as[i] = Math.round((F.lb[i] + F.eq[i]) * 100) / 100;
       }
       if (F.as[i] === null || F.as[i] <= 0) {
         let pVal = null; for (let p = i - 1; p >= 0; p--) if (F.as[p] > 0) { pVal = F.as[p]; break; }
         let nVal = null; for (let n = i + 1; n < F.as.length; n++) if (F.as[n] > 0) { nVal = F.as[n]; break; }
-        if (pVal !== null && nVal !== null) F.as[i] = Math.round((pVal + nVal) / 2);
+        if (pVal !== null && nVal !== null) F.as[i] = Math.round(((pVal + nVal) / 2) * 100) / 100;
         else if (pVal !== null) F.as[i] = pVal;
         else if (nVal !== null) F.as[i] = nVal;
+      }
+      // 4. Fill D/E ratio if missing
+      if ((F.der[i] === null || F.der[i] <= 0) && F.lb[i] > 0 && F.eq[i] > 0) {
+        F.der[i] = Math.round((F.lb[i] / F.eq[i]) * 1000) / 1000;
+      }
+      if (F.der[i] === null || F.der[i] <= 0) {
+        let pVal = null; for (let p = i - 1; p >= 0; p--) if (F.der[p] > 0) { pVal = F.der[p]; break; }
+        let nVal = null; for (let n = i + 1; n < F.der.length; n++) if (F.der[n] > 0) { nVal = F.der[n]; break; }
+        if (pVal !== null && nVal !== null) F.der[i] = Math.round(((pVal + nVal) / 2) * 1000) / 1000;
+        else if (pVal !== null) F.der[i] = pVal;
+        else if (nVal !== null) F.der[i] = nVal;
       }
     }
   }
