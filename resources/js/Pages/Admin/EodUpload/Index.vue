@@ -363,6 +363,51 @@ const triggerBatchSyncMissing = () => {
     });
 };
 
+// Modal Upload KSEI Data Kepemilikan (Direct Upload Center)
+const isKseiModalOpen = ref(false);
+const kseiForm = useForm({
+    ksei_file: null,
+    period_date: new Date().toISOString().split('T')[0],
+});
+
+const openKseiModal = () => {
+    isKseiModalOpen.value = true;
+};
+const closeKseiModal = () => {
+    isKseiModalOpen.value = false;
+    kseiForm.reset();
+};
+const handleKseiFileChange = (e) => {
+    if (e.target.files && e.target.files[0]) {
+        kseiForm.ksei_file = e.target.files[0];
+    }
+};
+const submitKseiUpload = () => {
+    if (!kseiForm.ksei_file) {
+        Swal.fire({
+            title: 'Pilih File KSEI',
+            text: 'Silakan pilih file KSEI (.txt / .csv / .xlsx / .zip) terlebih dahulu.',
+            icon: 'warning',
+            background: '#121c19',
+            color: '#ffffff',
+        });
+        return;
+    }
+    kseiForm.post(route('admin.eod-uploads.upload-ksei'), {
+        preserveScroll: true,
+        onSuccess: () => {
+            closeKseiModal();
+            Swal.fire({
+                title: 'Upload File KSEI Berhasil!',
+                text: 'File KSEI sedang diproses oleh sistem di latar belakang. Data kepemilikan emiten & status audit akan ter-update otomatis.',
+                icon: 'success',
+                background: '#121c19',
+                color: '#ffffff',
+            });
+        },
+    });
+};
+
 // Modal Detail Data Emiten
 const isDetailModalOpen = ref(false);
 const detailLoading = ref(false);
@@ -424,6 +469,14 @@ const formatCurrency = (val) => {
                     <p class="text-slate-400 text-sm mt-1">Kelola upload data EOD Stock Summary Excel, Laporan Keuangan XBRL, dan data kepemilikan KSEI per emiten.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2.5">
+                    <button
+                        @click="openKseiModal"
+                        class="inline-flex items-center gap-2 px-4 py-2.5 bg-purple-600 hover:bg-purple-500 text-white font-medium text-sm rounded-lg transition-colors shadow-sm cursor-pointer"
+                    >
+                        <Layers class="w-4 h-4" />
+                        Upload File KSEI (.txt/.xlsx)
+                    </button>
+
                     <Link
                         :href="route('admin.eod-uploads.rebuild-terminal')"
                         method="post"
@@ -2393,13 +2446,83 @@ const formatCurrency = (val) => {
                     <span class="text-xs text-slate-500 font-mono">
                         Ticker Symbol: {{ selectedDetailData?.stock?.code }}
                     </span>
-                    <button
-                        @click="closeDetailModal"
-                        class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
-                    >
-                        Tutup Modal
+                    <div class="flex items-center gap-2">
+                        <button
+                            @click="openKseiModal"
+                            class="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1"
+                        >
+                            <Layers class="w-3.5 h-3.5" />
+                            Upload File KSEI
+                        </button>
+                        <button
+                            @click="closeDetailModal"
+                            class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                            Tutup Modal
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- =================================================== -->
+        <!-- MODAL DIRECT UPLOAD FILE KSEI (.txt / .csv / .xlsx)-->
+        <!-- =================================================== -->
+        <div v-if="isKseiModalOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+            <div class="bg-[#121614] border border-slate-800 rounded-xl w-full max-w-lg overflow-hidden shadow-2xl">
+                <div class="p-5 border-b border-slate-800 flex items-center justify-between bg-[#0a0d0b]">
+                    <h3 class="font-bold text-white text-base flex items-center gap-2">
+                        <Layers class="w-5 h-5 text-purple-400" />
+                        Upload Data Kepemilikan KSEI
+                    </h3>
+                    <button @click="closeKseiModal" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer">
+                        <X class="w-5 h-5" />
                     </button>
                 </div>
+
+                <form @submit.prevent="submitKseiUpload" class="p-5 space-y-4">
+                    <div class="bg-purple-500/10 border border-purple-500/20 rounded-lg p-3 text-xs text-purple-300">
+                        💡 <strong>Format File KSEI:</strong> Anda dapat langsung mengunggah file Teks KSEI asli (seperti <code>Balancepos20260831.txt</code>), file CSV, Excel (<code>.xlsx</code>), atau archive <code>.zip</code> hasil download dari KSEI.
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1.5">Tanggal Periode Laporan (Optional)</label>
+                        <input 
+                            type="date" 
+                            v-model="kseiForm.period_date" 
+                            class="w-full bg-[#0a0d0b] border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-purple-500/50"
+                        />
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1.5">File Kepemilikan KSEI (.txt / .csv / .xlsx / .zip)</label>
+                        <input 
+                            type="file" 
+                            @change="handleKseiFileChange"
+                            accept=".txt,.csv,.xlsx,.xls,.zip"
+                            required
+                            class="w-full bg-[#0a0d0b] border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-300 file:mr-3 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-purple-600 file:text-white hover:file:bg-purple-500 cursor-pointer"
+                        />
+                    </div>
+
+                    <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
+                        <button 
+                            type="button" 
+                            @click="closeKseiModal" 
+                            class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                            Batal
+                        </button>
+                        <button 
+                            type="submit" 
+                            :disabled="kseiForm.processing" 
+                            class="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
+                        >
+                            <Upload class="w-3.5 h-3.5" />
+                            {{ kseiForm.processing ? 'Mengunggah & Memproses...' : 'Unggah File KSEI' }}
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
     </AdminLayout>

@@ -285,6 +285,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/eod-uploads', [\App\Http\Controllers\Admin\EodUploadController::class, 'index'])->name('eod-uploads.index');
         Route::post('/eod-uploads', [\App\Http\Controllers\Admin\EodUploadController::class, 'store'])->name('eod-uploads.store');
         Route::put('/eod-uploads/{id}', [\App\Http\Controllers\Admin\EodUploadController::class, 'update'])->name('eod-uploads.update');
+        Route::post('/eod-uploads/upload-ksei', [\App\Http\Controllers\Admin\EodUploadController::class, 'uploadKseiFile'])->name('eod-uploads.upload-ksei');
         Route::delete('/eod-uploads/{id}', [\App\Http\Controllers\Admin\EodUploadController::class, 'destroy'])->name('eod-uploads.destroy');
         Route::post('/eod-uploads/{id}/reprocess', [\App\Http\Controllers\Admin\EodUploadController::class, 'reprocess'])->name('eod-uploads.reprocess');
         Route::post('/eod-uploads/recalculate-watchlist', [\App\Http\Controllers\Admin\EodUploadController::class, 'recalculateWatchlist'])->name('eod-uploads.recalculate-watchlist');

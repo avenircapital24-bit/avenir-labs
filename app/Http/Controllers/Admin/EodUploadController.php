@@ -693,5 +693,40 @@ class EodUploadController extends Controller
 
         return back()->with('error', 'Tipe sync tidak valid.');
     }
+
+    /**
+     * Upload Data Kepemilikan KSEI (.txt / .csv / .xlsx) secara langsung dari Pusat Koleksi Data
+     */
+    public function uploadKseiFile(Request $request)
+    {
+        $request->validate([
+            'ksei_file' => 'required|file',
+            'period_date' => 'nullable|date',
+        ]);
+
+        try {
+            $file = $request->file('ksei_file');
+            $originalName = $file->getClientOriginalName();
+            $timePrefix = time();
+            
+            $path = $file->storeAs('ownership_excel', 'ksei_direct_' . $timePrefix . '_' . $originalName, 'local');
+
+            $snapshotId = DB::table('ownership_snapshots')->insertGetId([
+                'period_date' => $request->period_date ?: date('Y-m-d'),
+                'snapshot_type' => 'Direct Upload KSEI',
+                'files_summary' => 'Direct KSEI Upload: ' . $originalName,
+                'file_path' => null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            \App\Jobs\ProcessOwnershipCsvJob::dispatch($snapshotId, $path, $path, null, null);
+
+            return back()->with('success', "File Kepemilikan KSEI ($originalName) berhasil diunggah! Sistem sedang memproses data di latar belakang.");
+        } catch (\Throwable $e) {
+            Log::error("Error uploading KSEI file in EodUploadController: " . $e->getMessage());
+            return back()->withErrors(['message' => 'Gagal mengunggah file KSEI: ' . $e->getMessage()]);
+        }
+    }
 }
 
