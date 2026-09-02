@@ -953,6 +953,8 @@ body.fx-lock{overflow:hidden}
   border-color: transparent transparent var(--green, #35d06f) transparent !important;
 }
 
+.select2-dropdown,
+.select2-container--default .select2-dropdown,
 .terminal-select2-dropdown {
   background-color: #0d1413 !important;
   border: 1px solid var(--green, #35d06f) !important;
@@ -961,11 +963,15 @@ body.fx-lock{overflow:hidden}
   z-index: 99999 !important;
 }
 
+.select2-search--dropdown,
+.select2-container--default .select2-search--dropdown,
 .terminal-select2-dropdown .select2-search--dropdown {
   padding: 8px !important;
   background-color: #070b0a !important;
 }
 
+.select2-search__field,
+.select2-container--default .select2-search__field,
 .terminal-select2-dropdown .select2-search__field {
   background-color: #09100e !important;
   color: #ffffff !important;
@@ -977,13 +983,17 @@ body.fx-lock{overflow:hidden}
   outline: none !important;
 }
 
+.select2-results__options,
+.select2-container--default .select2-results__options,
 .terminal-select2-dropdown .select2-results__options {
+  background-color: #0d1413 !important;
   max-height: 280px !important;
   overflow-y: auto !important;
 }
 
-.terminal-select2-dropdown .select2-results__option,
-.select2-container--default .select2-results__option {
+.select2-results__option,
+.select2-container--default .select2-results__option,
+.terminal-select2-dropdown .select2-results__option {
   color: #cdd8d4 !important;
   background-color: #0d1413 !important;
   font-family: var(--mono, monospace) !important;
@@ -993,23 +1003,26 @@ body.fx-lock{overflow:hidden}
   transition: background-color 0.15s ease, color 0.15s ease !important;
 }
 
-.terminal-select2-dropdown .select2-results__option[aria-selected="true"],
+.select2-results__option[aria-selected="true"],
 .select2-container--default .select2-results__option[aria-selected="true"],
-.select2-container--default .select2-results__option--selected {
+.select2-container--default .select2-results__option--selected,
+.terminal-select2-dropdown .select2-results__option[aria-selected="true"] {
   background-color: rgba(53, 208, 111, 0.2) !important;
   color: #35d06f !important;
   font-weight: 700 !important;
 }
 
-.terminal-select2-dropdown .select2-results__option--highlighted[aria-selected],
-.select2-container--default .select2-results__option--highlighted[aria-selected] {
+.select2-results__option--highlighted[aria-selected],
+.select2-container--default .select2-results__option--highlighted[aria-selected],
+.terminal-select2-dropdown .select2-results__option--highlighted[aria-selected] {
   background-color: #1ca95a !important;
   color: #ffffff !important;
   font-weight: 600 !important;
 }
 
-.terminal-select2-dropdown .select2-results__option--highlighted[aria-selected="true"],
-.select2-container--default .select2-results__option--highlighted[aria-selected="true"] {
+.select2-results__option--highlighted[aria-selected="true"],
+.select2-container--default .select2-results__option--highlighted[aria-selected="true"],
+.terminal-select2-dropdown .select2-results__option--highlighted[aria-selected="true"] {
   background-color: #148344 !important;
   color: #ffffff !important;
   font-weight: 700 !important;
