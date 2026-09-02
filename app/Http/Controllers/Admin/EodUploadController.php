@@ -65,7 +65,10 @@ class EodUploadController extends Controller
                 'master_stocks.updated_at',
                 DB::raw("(SELECT COUNT(*) FROM emiten_financials WHERE emiten_financials.kode = master_stocks.code AND period_type = 'Annual') as annual_count"),
                 DB::raw("(SELECT COUNT(*) FROM emiten_financials WHERE emiten_financials.kode = master_stocks.code AND period_type = 'Quarterly') as quarterly_count"),
-                DB::raw("(SELECT MAX(updated_at) FROM emiten_financials WHERE emiten_financials.kode = master_stocks.code) as last_synced_at")
+                DB::raw("(SELECT MAX(updated_at) FROM emiten_financials WHERE emiten_financials.kode = master_stocks.code) as last_synced_at"),
+                DB::raw("(SELECT MAX(date) FROM stock_prices WHERE stock_prices.kode = master_stocks.code) as last_eod_date"),
+                DB::raw("(SELECT COUNT(*) FROM stock_prices WHERE stock_prices.kode = master_stocks.code) as eod_rows_count"),
+                DB::raw("(SELECT MAX(period) FROM emiten_financials WHERE emiten_financials.kode = master_stocks.code) as last_financial_period")
             );
 
         if ($activeTab === 'sectors') {
@@ -300,10 +303,73 @@ class EodUploadController extends Controller
             ->take(10)
             ->get();
 
+        // Details of EOD prices collected from Excel imports
+        $eodPricesQuery = DB::table('stock_prices')->where('kode', $cleanSymbol);
+        $eodCount = $eodPricesQuery->count();
+        $latestTradingDate = $eodPricesQuery->max('date');
+        $earliestTradingDate = $eodPricesQuery->min('date');
+        $recentEodPrices = DB::table('stock_prices')
+            ->where('kode', $cleanSymbol)
+            ->orderBy('date', 'desc')
+            ->take(15)
+            ->get(['date', 'open', 'high', 'low', 'close', 'volume', 'value', 'foreign_buy', 'foreign_sell', 'foreign_net', 'source']);
+
+        // Details of Ownership data collected from KSEI Excel imports
+        $ownershipCount = 0;
+        $latestOwnershipDate = null;
+        if (DB::getSchemaBuilder()->hasTable('ownership_data')) {
+            $ownershipQuery = DB::table('ownership_data')->where('kode', $cleanSymbol);
+            $ownershipCount = $ownershipQuery->count();
+            $latestOwnershipDate = $ownershipQuery->max('as_of_date') ?? $ownershipQuery->max('created_at');
+        }
+
+        // Applied frontend pages mapping for clear user-friendly explanation
+        $appliedPages = [
+            [
+                'name' => 'Avenir Terminal (FA & FS)',
+                'route_path' => '/desk-brief/terminal?emiten=' . $cleanSymbol,
+                'badge' => 'Terminal Modul FA, FS, TA, TX, FL',
+                'description' => 'Kartu Nilai Intrinsik DCF/DDM, Grafik Laba Rugi, Neraca, Arus Kas (CFO/CFI/CFF), Deret Candlestick, & Regular Foreign Flow.',
+                'status' => 'Active',
+            ],
+            [
+                'name' => 'Watchlist Intelligence',
+                'route_path' => '/watchlist',
+                'badge' => '29 Screener Otomatis',
+                'description' => 'Disupply langsung untuk kalkulasi 29 screener otomatis (Spike Volume, Net Foreign Accumulation, PER/PBV Valuation, 52-W Range).',
+                'status' => 'Active',
+            ],
+            [
+                'name' => 'Desk Brief Intelligence',
+                'route_path' => '/desk-brief',
+                'badge' => 'Panel 4, 5, 6 & 7 (RRG)',
+                'description' => 'Memberikan basis masukan untuk Siklus Makro (Panel 4b), Confluence Signal (Panel 5), dan Sector Rotation RRG (Panel 7).',
+                'status' => 'Active',
+            ],
+            [
+                'name' => 'Ownership Intelligence',
+                'route_path' => '/desk-brief/ownership-intelligence',
+                'badge' => 'Visualisasi Jaringan KSEI',
+                'description' => 'Menyajikan struktur pemegang saham ≥5%, kepemilikan lokal vs asing, dan diagram jaringan kepemilikan institusi.',
+                'status' => 'Active',
+            ],
+        ];
+
         return response()->json([
             'stock' => $stock,
             'annual_financials' => $this->normalizeAndDeduplicateFinancials($annualFinancials, 'Annual'),
             'quarterly_financials' => $this->normalizeAndDeduplicateFinancials($quarterlyFinancials, 'Quarterly'),
+            'eod_summary' => [
+                'total_rows' => $eodCount,
+                'latest_date' => $latestTradingDate,
+                'earliest_date' => $earliestTradingDate,
+                'recent_prices' => $recentEodPrices,
+            ],
+            'ownership_summary' => [
+                'total_rows' => $ownershipCount,
+                'latest_date' => $latestOwnershipDate,
+            ],
+            'applied_frontend_pages' => $appliedPages,
             'logs' => $logs,
         ]);
     }

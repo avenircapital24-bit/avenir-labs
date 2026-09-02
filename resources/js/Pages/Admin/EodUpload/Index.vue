@@ -418,7 +418,7 @@ const formatCurrency = (val) => {
                         <Layers class="w-6 h-6 text-emerald-500" />
                         Pusat Koleksi & Upload Data Emiten
                     </h1>
-                    <p class="text-slate-400 text-sm mt-1">Kelola upload data EOD Stock Summary Excel & sinkronisasi data keuangan emiten dari Sectors API.</p>
+                    <p class="text-slate-400 text-sm mt-1">Kelola upload data EOD Stock Summary Excel, Laporan Keuangan XBRL, dan data kepemilikan KSEI per emiten.</p>
                 </div>
                 <div>
                     <Link
@@ -461,9 +461,9 @@ const formatCurrency = (val) => {
                     ]"
                 >
                     <Database class="w-4 h-4" />
-                    Data Emiten Sectors API
+                    Data Emiten & Excel Data Lake
                     <span class="ml-1 px-2 py-0.5 text-xs rounded-full bg-emerald-500/20 text-emerald-400 font-mono">
-                        {{ sectors_data?.stats?.synced_stocks || 0 }} / {{ sectors_data?.stats?.total_stocks || 0 }} Ter-sync
+                        {{ sectors_data?.stats?.synced_stocks || 0 }} / {{ sectors_data?.stats?.total_stocks || 0 }} Ter-sync DB
                     </span>
                 </button>
             </div>
@@ -838,10 +838,10 @@ const formatCurrency = (val) => {
                                 <tr>
                                     <th scope="col" class="px-6 py-4 font-medium">Emiten</th>
                                     <th scope="col" class="px-6 py-4 font-medium">Sektor & Sub-Industri</th>
+                                    <th scope="col" class="px-6 py-4 font-medium">Tanggal & Baris Excel (DB)</th>
                                     <th scope="col" class="px-6 py-4 font-medium">Data Keuangan di DB</th>
                                     <th scope="col" class="px-6 py-4 font-medium">Metrik Kunci</th>
-                                    <th scope="col" class="px-6 py-4 font-medium">Status Sync</th>
-                                    <th scope="col" class="px-6 py-4 font-medium">Sync Terakhir</th>
+                                    <th scope="col" class="px-6 py-4 font-medium">Penerapan Halaman Depan</th>
                                     <th scope="col" class="px-6 py-4 font-medium text-right">Aksi</th>
                                 </tr>
                             </thead>
@@ -879,6 +879,21 @@ const formatCurrency = (val) => {
                                         </div>
                                     </td>
 
+                                    <!-- Date & Row Counts from Excel -->
+                                    <td class="px-6 py-4 whitespace-nowrap text-xs font-mono">
+                                        <div class="flex items-center gap-1.5">
+                                            <span class="text-slate-300 font-bold">EOD:</span>
+                                            <span class="text-emerald-400 font-semibold">{{ stock.last_eod_date ? new Date(stock.last_eod_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-' }}</span>
+                                            <span v-if="stock.eod_rows_count" class="px-1.5 py-0.5 rounded text-[10px] bg-slate-800 text-slate-300 border border-slate-700">
+                                                {{ (stock.eod_rows_count || 0).toLocaleString('id-ID') }} baris
+                                            </span>
+                                        </div>
+                                        <div class="text-slate-500 text-[11px] mt-1 flex items-center gap-1.5">
+                                            <span>Financial Period:</span>
+                                            <span class="text-purple-300 font-medium">{{ stock.last_financial_period || '-' }}</span>
+                                        </div>
+                                    </td>
+
                                     <!-- Financial Records Count -->
                                     <td class="px-6 py-4 whitespace-nowrap text-xs">
                                         <div class="flex items-center gap-1.5">
@@ -901,27 +916,22 @@ const formatCurrency = (val) => {
                                         </div>
                                     </td>
 
-                                    <!-- Status Sync -->
-                                    <td class="px-6 py-4 whitespace-nowrap">
-                                        <span 
-                                            v-if="(stock.annual_count + stock.quarterly_count) > 0"
-                                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                                        >
-                                            <CheckCircle class="w-3 h-3" />
-                                            Ter-sync
-                                        </span>
-                                        <span 
-                                            v-else
-                                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20"
-                                        >
-                                            <AlertTriangle class="w-3 h-3" />
-                                            Belum Sync
-                                        </span>
-                                    </td>
-
-                                    <!-- Last Synced Date -->
-                                    <td class="px-6 py-4 whitespace-nowrap text-xs text-slate-500 font-mono">
-                                        {{ stock.last_synced_at ? new Date(stock.last_synced_at).toLocaleString('id-ID') : '-' }}
+                                    <!-- Applied Frontend Pages Badges -->
+                                    <td class="px-6 py-4 whitespace-nowrap text-xs">
+                                        <div class="flex flex-wrap gap-1 max-w-[240px]">
+                                            <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 border border-emerald-500/20 text-emerald-400" title="Terminal Modul FA, FS, TA, TX, FL">
+                                                Terminal FA & FS
+                                            </span>
+                                            <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-500/10 border border-blue-500/20 text-blue-400" title="Watchlist Screener & 29 Strategi">
+                                                Watchlist
+                                            </span>
+                                            <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/10 border border-amber-500/20 text-amber-400" title="Desk Brief Panel 4, 5, 6 & 7 RRG">
+                                                Desk Brief
+                                            </span>
+                                            <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-purple-500/10 border border-purple-500/20 text-purple-400" title="Ownership Intelligence KSEI">
+                                                Ownership
+                                            </span>
+                                        </div>
                                     </td>
 
                                     <!-- Actions -->
@@ -929,7 +939,7 @@ const formatCurrency = (val) => {
                                         <div class="flex items-center justify-end gap-2">
                                             <button 
                                                 @click="openDetailModal(stock.code)" 
-                                                title="Lihat Detail Isi Tabel Data"
+                                                title="Lihat Detail Isi Tabel Data Excel & Financials"
                                                 class="px-2.5 py-1 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 rounded text-xs font-medium transition-colors flex items-center gap-1 cursor-pointer"
                                             >
                                                 <Eye class="w-3.5 h-3.5" />
@@ -1077,25 +1087,68 @@ const formatCurrency = (val) => {
                     </button>
                 </div>
 
+                <!-- Top KPI Summary Cards in Modal -->
+                <div v-if="selectedDetailData && !detailLoading" class="p-5 border-b border-slate-800 bg-[#0e1210] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div class="bg-[#121614] border border-slate-800 rounded-lg p-3">
+                        <div class="text-[11px] text-slate-400 font-semibold uppercase tracking-wider">Deret Harga EOD Excel</div>
+                        <div class="text-lg font-bold text-emerald-400 font-mono mt-0.5">
+                            {{ (selectedDetailData?.eod_summary?.total_rows || 0).toLocaleString('id-ID') }} Baris
+                        </div>
+                        <div class="text-[11px] text-slate-500 font-mono mt-0.5">
+                            {{ selectedDetailData?.eod_summary?.earliest_date || '-' }} s/d {{ selectedDetailData?.eod_summary?.latest_date || '-' }}
+                        </div>
+                    </div>
+
+                    <div class="bg-[#121614] border border-slate-800 rounded-lg p-3">
+                        <div class="text-[11px] text-slate-400 font-semibold uppercase tracking-wider">Laporan Keuangan</div>
+                        <div class="text-lg font-bold text-blue-400 font-mono mt-0.5">
+                            {{ selectedDetailData?.annual_financials?.length || 0 }} FY | {{ selectedDetailData?.quarterly_financials?.length || 0 }} Q
+                        </div>
+                        <div class="text-[11px] text-slate-500 font-mono mt-0.5">
+                            Period: {{ selectedDetailData?.stock?.last_financial_period || 'Terbaru' }}
+                        </div>
+                    </div>
+
+                    <div class="bg-[#121614] border border-slate-800 rounded-lg p-3">
+                        <div class="text-[11px] text-slate-400 font-semibold uppercase tracking-wider">Data Kepemilikan KSEI</div>
+                        <div class="text-lg font-bold text-purple-400 font-mono mt-0.5">
+                            {{ (selectedDetailData?.ownership_summary?.total_rows || 0).toLocaleString('id-ID') }} Record
+                        </div>
+                        <div class="text-[11px] text-slate-500 font-mono mt-0.5">
+                            As of: {{ selectedDetailData?.ownership_summary?.latest_date || '-' }}
+                        </div>
+                    </div>
+
+                    <div class="bg-[#121614] border border-slate-800 rounded-lg p-3">
+                        <div class="text-[11px] text-slate-400 font-semibold uppercase tracking-wider">Penerapan Frontend</div>
+                        <div class="text-sm font-bold text-amber-400 mt-1 flex flex-wrap gap-1">
+                            <span class="px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Terminal</span>
+                            <span class="px-1.5 py-0.5 rounded text-[10px] bg-blue-500/10 text-blue-400 border border-blue-500/20">Watchlist</span>
+                            <span class="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/10 text-amber-400 border border-amber-500/20">Desk Brief</span>
+                            <span class="px-1.5 py-0.5 rounded text-[10px] bg-purple-500/10 text-purple-400 border border-purple-500/20">Ownership</span>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Modal Sub-Tabs -->
-                <div class="flex border-b border-slate-800 px-5 bg-[#0e1210]">
+                <div class="flex border-b border-slate-800 px-5 bg-[#0e1210] overflow-x-auto">
                     <button
                         @click="modalSubTab = 'annual'"
                         :class="[
-                            'px-4 py-2.5 text-xs font-semibold border-b-2 transition-all cursor-pointer',
+                            'px-4 py-2.5 text-xs font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap',
                             modalSubTab === 'annual'
                                 ? 'border-emerald-500 text-emerald-400'
                                 : 'border-transparent text-slate-400 hover:text-slate-200'
                         ]"
                     >
-                        Laporan Keuangan Annual (FY 5 Tahun)
+                        Laporan Keuangan Annual (FY)
                         <span class="ml-1 text-slate-500">({{ selectedDetailData?.annual_financials?.length || 0 }})</span>
                     </button>
 
                     <button
                         @click="modalSubTab = 'quarterly'"
                         :class="[
-                            'px-4 py-2.5 text-xs font-semibold border-b-2 transition-all cursor-pointer',
+                            'px-4 py-2.5 text-xs font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap',
                             modalSubTab === 'quarterly'
                                 ? 'border-emerald-500 text-emerald-400'
                                 : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -1106,15 +1159,41 @@ const formatCurrency = (val) => {
                     </button>
 
                     <button
+                        @click="modalSubTab = 'eod'"
+                        :class="[
+                            'px-4 py-2.5 text-xs font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap',
+                            modalSubTab === 'eod'
+                                ? 'border-emerald-500 text-emerald-400'
+                                : 'border-transparent text-slate-400 hover:text-slate-200'
+                        ]"
+                    >
+                        Deret Harga EOD Excel (stock_prices)
+                        <span class="ml-1 text-slate-500">({{ selectedDetailData?.eod_summary?.total_rows || 0 }})</span>
+                    </button>
+
+                    <button
+                        @click="modalSubTab = 'applied_pages'"
+                        :class="[
+                            'px-4 py-2.5 text-xs font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap',
+                            modalSubTab === 'applied_pages'
+                                ? 'border-emerald-500 text-emerald-400'
+                                : 'border-transparent text-slate-400 hover:text-slate-200'
+                        ]"
+                    >
+                        Lokasi Penerapan Halaman Depan
+                        <span class="ml-1 text-emerald-400 font-bold">(4 Fitur)</span>
+                    </button>
+
+                    <button
                         @click="modalSubTab = 'logs'"
                         :class="[
-                            'px-4 py-2.5 text-xs font-semibold border-b-2 transition-all cursor-pointer',
+                            'px-4 py-2.5 text-xs font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap',
                             modalSubTab === 'logs'
                                 ? 'border-emerald-500 text-emerald-400'
                                 : 'border-transparent text-slate-400 hover:text-slate-200'
                         ]"
                     >
-                        Log Penarikan API Sectors
+                        Log Penarikan API
                         <span class="ml-1 text-slate-500">({{ selectedDetailData?.logs?.length || 0 }})</span>
                     </button>
                 </div>
@@ -1188,7 +1267,7 @@ const formatCurrency = (val) => {
                                 </table>
                             </div>
                             <div v-else class="py-12 text-center text-slate-500">
-                                Belum ada data laporan keuangan tahunan di database. Klik tombol "Sync API" untuk menarik dari Sectors API.
+                                Belum ada data laporan keuangan tahunan di database.
                             </div>
                         </div>
 
@@ -1257,7 +1336,95 @@ const formatCurrency = (val) => {
                             </div>
                         </div>
 
-                        <!-- SUB-TAB 3: API LOGS -->
+                        <!-- SUB-TAB 3: EOD EXCEL PRICES (stock_prices) -->
+                        <div v-if="modalSubTab === 'eod'">
+                            <div v-if="selectedDetailData?.eod_summary?.recent_prices?.length > 0" class="space-y-3">
+                                <div class="text-xs text-slate-400 flex items-center justify-between">
+                                    <span>Menampilkan <strong class="text-emerald-400">{{ selectedDetailData.eod_summary.recent_prices.length }} baris terbaru</strong> dari total {{ selectedDetailData.eod_summary.total_rows }} baris data EOD Stock Summary Excel:</span>
+                                    <span class="font-mono text-slate-500">Range: {{ selectedDetailData.eod_summary.earliest_date }} s/d {{ selectedDetailData.eod_summary.latest_date }}</span>
+                                </div>
+                                <div class="overflow-x-auto border border-slate-800 rounded-lg">
+                                    <table class="w-full text-left text-xs text-slate-300 whitespace-nowrap">
+                                        <thead class="bg-[#0a0d0b] text-slate-400 uppercase border-b border-slate-800 font-mono">
+                                            <tr>
+                                                <th class="px-4 py-2.5 font-semibold">Tanggal Bursa</th>
+                                                <th class="px-4 py-2.5 font-semibold text-right">Open</th>
+                                                <th class="px-4 py-2.5 font-semibold text-right">High</th>
+                                                <th class="px-4 py-2.5 font-semibold text-right">Low</th>
+                                                <th class="px-4 py-2.5 font-semibold text-right">Close</th>
+                                                <th class="px-4 py-2.5 font-semibold text-right">Volume</th>
+                                                <th class="px-4 py-2.5 font-semibold text-right">Foreign Buy</th>
+                                                <th class="px-4 py-2.5 font-semibold text-right">Foreign Sell</th>
+                                                <th class="px-4 py-2.5 font-semibold text-right">Net Foreign</th>
+                                                <th class="px-4 py-2.5 font-semibold">Sumber Upload</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-slate-800 font-mono">
+                                            <tr v-for="p in selectedDetailData.eod_summary.recent_prices" :key="p.date" class="hover:bg-slate-800/40">
+                                                <td class="px-4 py-2.5 font-bold text-emerald-400">{{ p.date }}</td>
+                                                <td class="px-4 py-2.5 text-right">{{ Number(p.open).toLocaleString('id-ID') }}</td>
+                                                <td class="px-4 py-2.5 text-right">{{ Number(p.high).toLocaleString('id-ID') }}</td>
+                                                <td class="px-4 py-2.5 text-right">{{ Number(p.low).toLocaleString('id-ID') }}</td>
+                                                <td class="px-4 py-2.5 text-right font-bold text-white">{{ Number(p.close).toLocaleString('id-ID') }}</td>
+                                                <td class="px-4 py-2.5 text-right text-slate-400">{{ Number(p.volume).toLocaleString('id-ID') }}</td>
+                                                <td class="px-4 py-2.5 text-right text-blue-400">{{ Number(p.foreign_buy).toLocaleString('id-ID') }}</td>
+                                                <td class="px-4 py-2.5 text-right text-amber-400">{{ Number(p.foreign_sell).toLocaleString('id-ID') }}</td>
+                                                <td class="px-4 py-2.5 text-right font-bold" :class="Number(p.foreign_net) >= 0 ? 'text-emerald-400' : 'text-red-400'">
+                                                    {{ (Number(p.foreign_net) >= 0 ? '+' : '') + Number(p.foreign_net).toLocaleString('id-ID') }}
+                                                </td>
+                                                <td class="px-4 py-2.5 text-slate-500 font-sans text-[11px]">{{ p.source || 'excel_eod' }}</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            <div v-else class="py-12 text-center text-slate-500">
+                                Belum ada data transaksi harian Excel (stock_prices) untuk emiten ini.
+                            </div>
+                        </div>
+
+                        <!-- SUB-TAB 4: APPLIED FRONTEND PAGES -->
+                        <div v-if="modalSubTab === 'applied_pages'" class="space-y-4">
+                            <div class="text-xs text-slate-400 bg-emerald-500/10 border border-emerald-500/20 p-3 rounded-lg flex items-center gap-2">
+                                <CheckCircle class="w-4 h-4 text-emerald-400 shrink-0" />
+                                Data dari file Excel (EOD Stock Summary & XBRL) secara langsung digunakan pada 4 fitur utama platform frontend berikut:
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div 
+                                    v-for="page in selectedDetailData?.applied_frontend_pages" 
+                                    :key="page.name"
+                                    class="bg-[#0e1210] border border-slate-800 rounded-xl p-4 flex flex-col justify-between space-y-3"
+                                >
+                                    <div>
+                                        <div class="flex items-center justify-between">
+                                            <span class="font-bold text-white text-sm font-mono flex items-center gap-2">
+                                                <Database class="w-4 h-4 text-emerald-400" />
+                                                {{ page.name }}
+                                            </span>
+                                            <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
+                                                {{ page.badge }}
+                                            </span>
+                                        </div>
+                                        <p class="text-xs text-slate-400 mt-2 leading-relaxed">
+                                            {{ page.description }}
+                                        </p>
+                                    </div>
+                                    <div class="pt-2 border-t border-slate-800/60 flex items-center justify-between">
+                                        <span class="text-[11px] text-slate-500 font-mono">Route: {{ page.route_path }}</span>
+                                        <a 
+                                            :href="page.route_path" 
+                                            target="_blank"
+                                            class="inline-flex items-center gap-1 text-xs text-emerald-400 hover:text-emerald-300 font-medium underline"
+                                        >
+                                            Buka Halaman <Eye class="w-3 h-3" />
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- SUB-TAB 5: API LOGS -->
                         <div v-if="modalSubTab === 'logs'">
                             <div v-if="selectedDetailData?.logs?.length > 0" class="overflow-x-auto border border-slate-800 rounded-lg">
                                 <table class="w-full text-left text-xs text-slate-300">
