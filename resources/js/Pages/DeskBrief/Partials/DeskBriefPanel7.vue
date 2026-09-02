@@ -184,12 +184,26 @@ const tipLeft = ref(0);
 const tipTop = ref(0);
 const tipHtml = ref('');
 
+const INDO_SECTOR_SHORT = {
+  "Basic Materials": "Barang Baku",
+  "Consumer Cyclicals": "Konsumen Siklikal",
+  "Consumer Non-Cyclicals": "Konsumen Primer",
+  "Energy": "Energi",
+  "Financials": "Keuangan",
+  "Healthcare": "Kesehatan",
+  "Industrials": "Industri",
+  "Infrastructures": "Infrastruktur",
+  "Properties & Real Estate": "Properti",
+  "Technology": "Teknologi",
+  "Transportation & Logistic": "Transportasi"
+};
+
 const load = () => {
   const r = activeRrg.value;
   const rs = activeRrgs.value;
   if (mode.value === 'sector') {
     S = r.series.map(s => ({
-      key: s.name, lbl: s.short, full: s.name, color: s.color, pts: s.pts,
+      key: s.name, lbl: INDO_SECTOR_SHORT[s.name] || s.short, full: s.name, color: s.color, pts: s.pts,
       chg: null, val: null, flow: s.flow ? s.flow[s.flow.length - 1] : null
     }));
   } else {
@@ -271,22 +285,25 @@ const draw = () => {
   S.forEach((s, i) => {
     if (off.value.has(i)) return;
     const pts = s.pts.slice(-tail.value); if (!pts.length) return;
+    const L = pts[pts.length - 1], X = sx(L.x), Y = sy(L.y);
+    const curQ = quad(L.x, L.y);
+    const renderColor = mode.value === 'sector' ? QC[curQ][1] : s.color;
+
     const hl = hover.value === i, dim = hover.value >= 0 && !hl;
     ctx.lineWidth = hl ? (isMobile ? 3.2 : 2.4) : (isMobile ? 2.2 : 1.5); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     for (let k = 1; k < pts.length; k++) {
       const a = (k / (pts.length - 1)) * 0.55 + 0.18;
-      ctx.strokeStyle = s.color + Math.round((dim ? a * 0.22 : a) * 255).toString(16).padStart(2, '0');
+      ctx.strokeStyle = renderColor + Math.round((dim ? a * 0.22 : a) * 255).toString(16).padStart(2, '0');
       ctx.beginPath(); ctx.moveTo(sx(pts[k - 1].x), sy(pts[k - 1].y)); ctx.lineTo(sx(pts[k].x), sy(pts[k].y)); ctx.stroke();
     }
     for (let k = 0; k < pts.length - 1; k++) {
-      ctx.fillStyle = s.color + Math.round((dim ? 0.12 : 0.4) * 255).toString(16).padStart(2, '0');
+      ctx.fillStyle = renderColor + Math.round((dim ? 0.12 : 0.4) * 255).toString(16).padStart(2, '0');
       ctx.beginPath(); ctx.arc(sx(pts[k].x), sy(pts[k].y), hl ? 3 : 2.2, 0, 6.284); ctx.fill();
     }
-    const L = pts[pts.length - 1], X = sx(L.x), Y = sy(L.y);
     ctx.globalAlpha = dim ? 0.28 : 1;
 
     // Outer background stroke for point clarity
-    ctx.fillStyle = s.color;
+    ctx.fillStyle = renderColor;
     ctx.beginPath();
     ctx.arc(X, Y, hl ? (isMobile ? 8 : 6) : (isMobile ? 6 : 4.5), 0, 6.284);
     ctx.fill();
@@ -296,7 +313,7 @@ const draw = () => {
 
     s._hx = X; s._hy = Y;
     if (!many || hl || !dim) {
-      labelList.push({ s, X, Y, hl, dim, isRight: X >= x100 });
+      labelList.push({ s, X, Y, hl, dim, renderColor, isRight: X >= x100 });
     }
     ctx.globalAlpha = 1;
   });
@@ -333,7 +350,7 @@ const draw = () => {
       const ly = item.targetY;
 
       // Elbow pointer line extending from dot outwards
-      ctx.strokeStyle = item.s.color + 'aa';
+      ctx.strokeStyle = (item.renderColor || item.s.color) + 'aa';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(item.X, item.Y);
@@ -362,8 +379,10 @@ const legendItems = computed(() => {
       const q = quad(L.x, L.y);
       const ev = evFor(item.s.key);
       const validEv = (ev && ev.frm && ev.frm !== ev.to) ? ev : null;
+      const displayColor = mode.value === 'sector' ? QC[q][1] : item.s.color;
       return {
         ...item,
+        s: { ...item.s, color: displayColor },
         q,
         qc: QC[q][0],
         qs: QS[q],

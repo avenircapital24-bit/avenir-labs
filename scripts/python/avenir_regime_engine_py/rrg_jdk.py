@@ -6,17 +6,17 @@ from pathlib import Path
 
 # Color and short name mappings for Sectors
 SECTOR_CONFIG = {
-    "Basic Materials": {"short": "Basic Mat.", "color": "#C9A227"},
-    "Consumer Cyclicals": {"short": "Cons. Cycl.", "color": "#E2705C"},
-    "Consumer Non-Cyclicals": {"short": "Cons. Non-Cycl.", "color": "#46C46E"},
-    "Energy": {"short": "Energy", "color": "#D99B3E"},
-    "Financials": {"short": "Financials", "color": "#5FA0D8"},
-    "Healthcare": {"short": "Healthcare", "color": "#8FD4A8"},
-    "Industrials": {"short": "Industrials", "color": "#A98BD0"},
-    "Infrastructures": {"short": "Infrastruct.", "color": "#6BC5C0"},
-    "Properties & Real Estate": {"short": "Property", "color": "#D08BA8"},
-    "Technology": {"short": "Technology", "color": "#7C9BE0"},
-    "Transportation & Logistic": {"short": "Transport", "color": "#B0B0A8"}
+    "Basic Materials": {"short": "Barang Baku", "color": "#C9A227"},
+    "Consumer Cyclicals": {"short": "Konsumen Siklikal", "color": "#E2705C"},
+    "Consumer Non-Cyclicals": {"short": "Konsumen Primer", "color": "#46C46E"},
+    "Energy": {"short": "Energi", "color": "#D99B3E"},
+    "Financials": {"short": "Keuangan", "color": "#5FA0D8"},
+    "Healthcare": {"short": "Kesehatan", "color": "#8FD4A8"},
+    "Industrials": {"short": "Industri", "color": "#A98BD0"},
+    "Infrastructures": {"short": "Infrastruktur", "color": "#6BC5C0"},
+    "Properties & Real Estate": {"short": "Properti", "color": "#D08BA8"},
+    "Technology": {"short": "Teknologi", "color": "#7C9BE0"},
+    "Transportation & Logistic": {"short": "Transportasi", "color": "#B0B0A8"}
 }
 
 def get_quadrant(x, y):
