@@ -17,6 +17,9 @@ class EodUploadController extends Controller
     public function index(Request $request)
     {
         $activeTab = $request->query('active_tab', 'eod');
+        if ($activeTab === 'sectors') {
+            $activeTab = 'api';
+        }
 
         // EOD Uploads Query
         $eodQuery = EodUpload::with('user')->orderBy('created_at', 'desc');
@@ -38,20 +41,26 @@ class EodUploadController extends Controller
 
         $uploads = $eodQuery->paginate(10, ['*'], 'page')->withQueryString();
 
-        // Sectors API Emiten Data
+        // Stats summary
+        $totalStocks = DB::table('master_stocks')->count();
+        $syncedStocks = DB::table('master_stocks')
+            ->whereExists(function($q) {
+                $q->select(DB::raw(1))
+                  ->from('emiten_financials')
+                  ->whereColumn('emiten_financials.kode', 'master_stocks.code');
+            })->count();
+        $totalPricesRows = DB::table('stock_prices')->count();
+        $totalCredits = (int) DB::table('api_sync_logs')
+            ->where('provider', 'sectors_app')
+            ->sum('credits_used');
+
         $sectorsStats = [
-            'total_stocks' => DB::table('master_stocks')->count(),
-            'synced_stocks' => DB::table('master_stocks')
-                ->whereExists(function($q) {
-                    $q->select(DB::raw(1))
-                      ->from('emiten_financials')
-                      ->whereColumn('emiten_financials.kode', 'master_stocks.code');
-                })->count(),
-            'total_credits' => (int) DB::table('api_sync_logs')
-                ->where('provider', 'sectors_app')
-                ->sum('credits_used'),
+            'total_stocks' => $totalStocks,
+            'synced_stocks' => $syncedStocks,
+            'unsynced_stocks' => max(0, $totalStocks - $syncedStocks),
+            'total_prices_rows' => $totalPricesRows,
+            'total_credits' => $totalCredits,
         ];
-        $sectorsStats['unsynced_stocks'] = max(0, $sectorsStats['total_stocks'] - $sectorsStats['synced_stocks']);
 
         $sectorsQuery = DB::table('master_stocks')
             ->select(
@@ -71,7 +80,7 @@ class EodUploadController extends Controller
                 DB::raw("(SELECT MAX(period) FROM emiten_financials WHERE emiten_financials.kode = master_stocks.code) as last_financial_period")
             );
 
-        if ($activeTab === 'sectors') {
+        if ($activeTab === 'excel' || $activeTab === 'api') {
             if ($request->filled('search')) {
                 $search = $request->search;
                 $sectorsQuery->where(function($q) use ($search) {
