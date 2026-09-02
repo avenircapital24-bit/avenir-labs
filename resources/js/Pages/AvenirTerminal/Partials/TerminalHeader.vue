@@ -117,21 +117,33 @@ function handleCloseTvModal() {
 
   <!-- Interactive Stock Price Chart Card (ABOVE TABS) -->
   <div class="card tvcard" style="margin-bottom:16px">
-    <div class="ch-bar flex items-center justify-between gap-2 flex-wrap">
-      <div class="flex items-center gap-2.5 flex-wrap">
-        <span class="ch-grp" id="chRange"><button data-r="1D" class="on">1D</button><button data-r="1W">1W</button><button data-r="1M">1M</button><button data-r="3M">3M</button><button data-r="YTD">YTD</button><button data-r="1Y">1Y</button><button data-r="3Y">3Y</button><button data-r="5Y">5Y</button><button data-r="ALL">ALL</button></span>
-        <span class="ch-sep"></span>
-        <span class="ch-grp" id="chInterval"><button data-tf="D" class="on">D</button><button data-tf="W">W</button><button data-tf="M">M</button></span>
+    <div class="ch-bar flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+        <span class="ch-grp shrink-0" id="chRange"><button data-r="1D" class="on">1D</button><button data-r="1W">1W</button><button data-r="1M">1M</button><button data-r="3M">3M</button><button data-r="YTD">YTD</button><button data-r="1Y">1Y</button><button data-r="3Y">3Y</button><button data-r="5Y">5Y</button><button data-r="ALL">ALL</button></span>
+        <span class="ch-sep shrink-0"></span>
+        <span class="ch-grp shrink-0" id="chInterval"><button data-tf="D" class="on">D</button><button data-tf="W">W</button><button data-tf="M">M</button></span>
+        <span class="ch-sep shrink-0"></span>
+        <!-- Candle vs Line Mode Toggle -->
+        <span class="ch-grp shrink-0" id="chType">
+          <button data-t="candle" title="Candlestick Chart" class="on">
+            <svg class="w-3.5 h-3.5 inline-block" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M9 4h2v2h2v10h-2v4H9v-4H7V6h2V4zm-1 4v6h4V8H8zm8-6h2v4h2v6h-2v8h-2v-8h-2V6h2V2zm-1 6v2h4V8h-4z"/>
+            </svg>
+          </button>
+          <button data-t="area" title="Line Chart">
+            <svg class="w-3.5 h-3.5 inline-block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8"/>
+            </svg>
+          </button>
+        </span>
       </div>
 
-      <div class="flex items-center gap-2 ml-auto flex-wrap">
-        <!-- Stockbit-Style TradingView Fullscreen Action Button -->
-        <button type="button" id="btnFullTv" @click="handleOpenTvModal" class="tv-fullscreen-btn flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 rounded-lg text-xs font-bold transition-all cursor-pointer shadow-sm">
+      <div class="flex items-center gap-2 ml-auto shrink-0">
+        <!-- Stockbit-Style TradingView Fullscreen Action Icon Button -->
+        <button type="button" id="btnFullTv" @click="handleOpenTvModal" title="TradingView Interactive Fullscreen Chart" class="tv-fullscreen-btn flex items-center justify-center p-2 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 rounded-lg transition-all cursor-pointer shadow-sm">
           <svg class="w-4 h-4 text-emerald-400" viewBox="0 0 24 24" fill="currentColor">
             <path d="M4 4h6v2H6v4H4V4zm16 0h-6v2h4v4h2V4zM4 20h6v-2H6v-4H4v6zm16 0h-6v-2h4v-4h2v6z"/>
           </svg>
-          <span class="font-mono tracking-wide">TradingView</span>
-          <span class="px-1 py-0.5 text-[9px] bg-emerald-500/30 text-emerald-200 rounded font-semibold">FULL</span>
         </button>
       </div>
 

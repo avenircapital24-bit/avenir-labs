@@ -857,7 +857,7 @@ body.fx-lock{overflow:hidden}
 .ch-mi.on i{color:var(--amber)}
 
 /* toolbar gambar */
-#chWrap{position:relative;height:460px;margin-top:8px;border:1px solid var(--border);border-radius:6px;overflow:hidden;background:#111318}
+#chWrap{position:relative;height:520px;margin-top:6px;border:1px solid var(--border);border-radius:6px;overflow:hidden;background:#111318}
 .ch-tools{display:none;position:absolute;top:50%;transform:translateY(-50%);left:6px;z-index:30;flex-direction:column;gap:2px;
   background:rgba(17,19,24,.92);border:1px solid var(--border);border-radius:7px;padding:4px;max-height:82%;overflow-y:auto}
 .ch-tools.open{display:flex}
@@ -1065,15 +1065,24 @@ body.fx-lock{overflow:hidden}
   }
 
   .tvcard {
-    padding: 12px 10px;
+    padding: 8px 10px;
   }
   .ch-bar {
-    gap: 5px 6px;
+    gap: 6px;
     padding: 6px 8px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
   }
   .ch-bar .ch-grp button {
-    font-size: 9.5px;
-    padding: 3px 6px;
+    font-size: 10px;
+    padding: 3px 7px;
     height: 28px;
   }
   .ch-plain, .ch-fx {
@@ -1100,7 +1109,7 @@ body.fx-lock{overflow:hidden}
   }
 
   #chWrap {
-    height: 380px;
+    height: 420px;
     margin-top: 6px;
   }
   .ch-tools {
