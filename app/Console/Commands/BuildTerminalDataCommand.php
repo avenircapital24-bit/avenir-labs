@@ -1296,6 +1296,7 @@ class BuildTerminalDataCommand extends Command
                 's' => $s->sector ?: 'General',
                 'si' => $s->sub_industry ?: ($s->sector ?: 'General'),
                 'sh' => $s->is_sharia ? 'S' : 'N',
+                'logo_url' => $s->logo_url ?: "https://assets.stockbit.com/logos/companies/{$code}.png",
                 'px' => $px,
                 'fd' => $fd,
                 'eps' => $eps,

@@ -3019,11 +3019,31 @@ function heroFor(code){
   if($$$('heroName')) $$$('heroName').textContent = nameStr;
   if($$$('mHeroName')) $$$('mHeroName').textContent = nameStr;
 
-  const logoUrl = (i && i.logo_url) ? i.logo_url : `https://sectors.app/logo/${code}.png`;
-  const logoEl = $$$('heroLogo');
-  const mLogoEl = $$$('mHeroLogo');
-  if (logoEl) logoEl.src = logoUrl;
-  if (mLogoEl) mLogoEl.src = logoUrl;
+  const primaryLogo = (i && i.logo_url) ? i.logo_url : `https://assets.stockbit.com/logos/companies/${code}.png`;
+  const backupLogo = `https://sectors.app/logo/${code}.png`;
+
+  function applyHeaderLogo(imgId, fallId) {
+    const imgEl = $$$(imgId);
+    const fallEl = $$$(fallId);
+    if (!imgEl) return;
+    imgEl.style.display = 'block';
+    if (fallEl) fallEl.style.display = 'none';
+    imgEl.src = primaryLogo;
+    imgEl.onerror = function() {
+      if (this.src !== backupLogo) {
+        this.src = backupLogo;
+      } else {
+        this.style.display = 'none';
+        if (fallEl) {
+          fallEl.textContent = code.substring(0, 2);
+          fallEl.style.display = 'flex';
+        }
+      }
+    };
+  }
+
+  applyHeaderLogo('heroLogo', 'heroLogoFallback');
+  applyHeaderLogo('mHeroLogo', 'mHeroLogoFallback');
 
   const px = D ? D.summary.last : (i ? i.px : null);
   if($$$('heroPx')) $$$('heroPx').textContent = 'Rp' + nf(px);

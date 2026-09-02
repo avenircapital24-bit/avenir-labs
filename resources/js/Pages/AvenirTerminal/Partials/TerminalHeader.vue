@@ -1,22 +1,66 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, onMounted, onUnmounted, watch } from 'vue';
 
 const tabnavRef = ref(null);
 const currentTicker = ref('—');
+
+function initHeaderLogo(symbol) {
+  const code = (symbol && symbol !== '—') 
+    ? symbol 
+    : ((currentTicker.value && currentTicker.value !== '—') 
+      ? currentTicker.value 
+      : (typeof window !== 'undefined' && window.active ? window.active : null));
+
+  if (!code || code === '—') return;
+
+  const primaryLogo = `https://assets.stockbit.com/logos/companies/${code}.png`;
+  const backupLogo = `https://sectors.app/logo/${code}.png`;
+
+  ['heroLogo', 'mHeroLogo'].forEach((id) => {
+    const img = document.getElementById(id);
+    const fallId = id === 'heroLogo' ? 'heroLogoFallback' : 'mHeroLogoFallback';
+    const fall = document.getElementById(fallId);
+    if (img) {
+      img.style.display = 'block';
+      if (fall) fall.style.display = 'none';
+      img.src = primaryLogo;
+      img.onerror = function() {
+        if (this.src !== backupLogo) {
+          this.src = backupLogo;
+        } else {
+          this.style.display = 'none';
+          if (fall) {
+            fall.textContent = code.substring(0, 2);
+            fall.style.display = 'flex';
+          }
+        }
+      };
+    }
+  });
+}
 
 function updateTickerFromEvent(e) {
   const symbol = e.detail?.code || e.detail?.active;
   if (symbol) {
     currentTicker.value = symbol.toUpperCase();
+    initHeaderLogo(symbol.toUpperCase());
   }
 }
 
 function updateTickerFromDOM() {
   const el = document.getElementById('tlTicker');
   if (el && el.innerText.trim() && el.innerText.trim() !== '—' && el.innerText.trim() !== currentTicker.value) {
-    currentTicker.value = el.innerText.trim().toUpperCase();
+    const symbol = el.innerText.trim().toUpperCase();
+    currentTicker.value = symbol;
+    initHeaderLogo(symbol);
   }
 }
+
+watch(currentTicker, (newVal) => {
+  if (newVal && newVal !== '—') {
+    initHeaderLogo(newVal);
+  }
+});
 
 let bootedHandler = null;
 let finLoadingHandler = null;
@@ -28,6 +72,8 @@ onMounted(() => {
   } else {
     updateTickerFromDOM();
   }
+
+  initHeaderLogo(currentTicker.value);
 
   bootedHandler = (e) => updateTickerFromEvent(e);
   finLoadingHandler = (e) => updateTickerFromEvent(e);
@@ -99,8 +145,11 @@ function handleCloseTvModal() {
 
     <header class="hero" style="margin-bottom:16px">
       <div class="hero-left flex items-center gap-3.5">
-        <div class="w-12 h-12 rounded-full bg-emerald-950/80 border border-emerald-500/30 overflow-hidden flex items-center justify-center shrink-0 shadow-md p-1" id="heroLogoWrap">
-          <img id="heroLogo" src="" alt="Emiten Logo" class="w-full h-full object-contain rounded-full" onerror="this.onerror=null; this.src='https://assets.financialmodelingprep.com/symbol/'+(document.getElementById('heroTk')?document.getElementById('heroTk').textContent:'')+'.png';" />
+        <div class="w-12 h-12 rounded-full bg-emerald-950/80 border border-emerald-500/30 overflow-hidden flex items-center justify-center shrink-0 shadow-md p-1 relative" id="heroLogoWrap">
+          <img id="heroLogo" src="" alt="" class="w-full h-full object-contain rounded-full" />
+          <div id="heroLogoFallback" class="w-full h-full rounded-full bg-emerald-900/80 text-emerald-300 font-bold text-sm items-center justify-center font-mono uppercase hidden">
+            {{ currentTicker !== '—' ? currentTicker.substring(0, 2) : 'EM' }}
+          </div>
         </div>
         <div>
           <h1><span id="heroTk">—</span> <span class="name" id="heroName">—</span></h1>
@@ -139,8 +188,11 @@ function handleCloseTvModal() {
         <p class="text-xs text-gray-400 mt-0.5" id="mHeroName">—</p>
       </div>
 
-      <div class="w-11 h-11 rounded-full bg-emerald-950/80 border border-emerald-500/30 overflow-hidden flex items-center justify-center shrink-0 shadow-md p-1" id="mHeroLogoWrap">
-        <img id="mHeroLogo" src="" alt="Emiten Logo" class="w-full h-full object-contain rounded-full" onerror="this.onerror=null; this.src='https://assets.financialmodelingprep.com/symbol/'+(document.getElementById('mHeroTk')?document.getElementById('mHeroTk').textContent:'')+'.png';" />
+      <div class="w-11 h-11 rounded-full bg-emerald-950/80 border border-emerald-500/30 overflow-hidden flex items-center justify-center shrink-0 shadow-md p-1 relative" id="mHeroLogoWrap">
+        <img id="mHeroLogo" src="" alt="" class="w-full h-full object-contain rounded-full" />
+        <div id="mHeroLogoFallback" class="w-full h-full rounded-full bg-emerald-900/80 text-emerald-300 font-bold text-xs items-center justify-center font-mono uppercase hidden">
+          {{ currentTicker !== '—' ? currentTicker.substring(0, 2) : 'EM' }}
+        </div>
       </div>
     </div>
 
