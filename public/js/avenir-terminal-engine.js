@@ -3019,6 +3019,12 @@ function heroFor(code){
   if($$$('heroName')) $$$('heroName').textContent = nameStr;
   if($$$('mHeroName')) $$$('mHeroName').textContent = nameStr;
 
+  const logoUrl = (i && i.logo_url) ? i.logo_url : `https://sectors.app/logo/${code}.png`;
+  const logoEl = $$$('heroLogo');
+  const mLogoEl = $$$('mHeroLogo');
+  if (logoEl) logoEl.src = logoUrl;
+  if (mLogoEl) mLogoEl.src = logoUrl;
+
   const px = D ? D.summary.last : (i ? i.px : null);
   if($$$('heroPx')) $$$('heroPx').textContent = 'Rp' + nf(px);
   if($$$('mHeroPx')) $$$('mHeroPx').textContent = nf(px);

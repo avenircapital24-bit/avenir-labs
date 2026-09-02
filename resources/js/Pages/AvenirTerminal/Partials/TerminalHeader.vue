@@ -98,13 +98,18 @@ function handleCloseTvModal() {
     </div>
 
     <header class="hero" style="margin-bottom:16px">
-      <div class="hero-left">
-        <h1><span id="heroTk">—</span> <span class="name" id="heroName">—</span></h1>
-        <div class="price-row">
-          <span class="price-now" id="heroPx">—</span>
-          <span class="price-chg" id="heroChg">—</span>
+      <div class="hero-left flex items-center gap-3.5">
+        <div class="w-12 h-12 rounded-full bg-emerald-950/80 border border-emerald-500/30 overflow-hidden flex items-center justify-center shrink-0 shadow-md p-1" id="heroLogoWrap">
+          <img id="heroLogo" src="" alt="Emiten Logo" class="w-full h-full object-contain rounded-full" onerror="this.onerror=null; this.src='https://assets.financialmodelingprep.com/symbol/'+(document.getElementById('heroTk')?document.getElementById('heroTk').textContent:'')+'.png';" />
         </div>
-        <div class="hero-meta" id="heroMeta"></div>
+        <div>
+          <h1><span id="heroTk">—</span> <span class="name" id="heroName">—</span></h1>
+          <div class="price-row">
+            <span class="price-now" id="heroPx">—</span>
+            <span class="price-chg" id="heroChg">—</span>
+          </div>
+          <div class="hero-meta" id="heroMeta"></div>
+        </div>
       </div>
       <div class="hero-right">
         <div class="hero-em-wrapper">
@@ -134,10 +139,8 @@ function handleCloseTvModal() {
         <p class="text-xs text-gray-400 mt-0.5" id="mHeroName">—</p>
       </div>
 
-      <div class="w-10 h-10 rounded-full bg-emerald-950/80 border border-emerald-500/30 flex items-center justify-center shrink-0 shadow-sm">
-        <svg class="w-5 h-5 text-emerald-400" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
-        </svg>
+      <div class="w-11 h-11 rounded-full bg-emerald-950/80 border border-emerald-500/30 overflow-hidden flex items-center justify-center shrink-0 shadow-md p-1" id="mHeroLogoWrap">
+        <img id="mHeroLogo" src="" alt="Emiten Logo" class="w-full h-full object-contain rounded-full" onerror="this.onerror=null; this.src='https://assets.financialmodelingprep.com/symbol/'+(document.getElementById('mHeroTk')?document.getElementById('mHeroTk').textContent:'')+'.png';" />
       </div>
     </div>
 

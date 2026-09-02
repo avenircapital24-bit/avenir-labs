@@ -1153,18 +1153,7 @@ body.fx-lock{overflow:hidden}
     margin-top: 4px;
   }
   .ch-bar {
-    order: 3;
-    margin-top: 8px;
-    padding: 6px 8px;
-    background: #111318;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
+    display: none !important;
   }
   .ch-bar .ch-grp button {
     font-size: 11px;
