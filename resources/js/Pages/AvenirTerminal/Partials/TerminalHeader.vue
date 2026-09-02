@@ -214,8 +214,23 @@ function handleCloseTvModal() {
 
   <!-- Interactive Stock Price Chart Card (DESKTOP & MOBILE RESPONSIVE) -->
   <div class="card tvcard" style="margin-bottom:16px">
-    <!-- Desktop Top Toolbar (hidden on mobile) -->
-    <div class="ch-bar hidden md:flex items-center justify-between gap-2">
+    <div class="ch-legend"><div class="ch-row0" id="chLegend"></div></div>
+    
+    <!-- Chart Canvas Container (CLICKABLE TO OPEN TRADINGVIEW FULLSCREEN ON DESKTOP & MOBILE) -->
+    <div id="chWrap" @click="handleOpenTvModal" class="cursor-pointer relative group" title="Klik grafik untuk membuka TradingView Fullscreen">
+      <div class="ch-tools" id="chTools"></div>
+      <canvas id="avChart"></canvas>
+      <!-- Subtle hover overlay hint on desktop -->
+      <div class="hidden md:flex absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity bg-black/70 backdrop-blur text-emerald-400 text-[10px] font-mono font-bold px-2.5 py-1 rounded-lg border border-emerald-500/30 pointer-events-none items-center gap-1.5 shadow-lg">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M4 4h6v2H6v4H4V4zm16 0h-6v2h4v4h2V4zM4 20h6v-2H6v-4H4v6zm16 0h-6v-2h4v-4h2v6z"/>
+        </svg>
+        <span>Klik untuk Fullscreen TradingView</span>
+      </div>
+    </div>
+
+    <!-- Desktop Bottom Toolbar (hidden on mobile - placed below chart) -->
+    <div class="ch-bar hidden md:flex items-center justify-between gap-2 mt-2 pt-2 border-t border-gray-800/60">
       <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
         <span class="ch-grp shrink-0" id="chRange"><button data-r="1W">1W</button><button data-r="1M">1M</button><button data-r="3M">3M</button><button data-r="YTD">YTD</button><button data-r="1Y" class="on">1Y</button><button data-r="3Y">3Y</button><button data-r="5Y">5Y</button><button data-r="ALL">ALL</button></span>
         <span class="ch-sep shrink-0"></span>
@@ -248,20 +263,6 @@ function handleCloseTvModal() {
       <div class="ch-fxpanel" id="chFxPanel"></div>
       <div class="ch-fxpanel ind-mgr" id="chIndMgr"></div>
       <div class="ch-fxpanel grp-mgr" id="chGrpPanel"></div>
-    </div>
-    <div class="ch-legend"><div class="ch-row0" id="chLegend"></div></div>
-    
-    <!-- Chart Canvas Container (CLICKABLE TO OPEN TRADINGVIEW FULLSCREEN ON DESKTOP & MOBILE) -->
-    <div id="chWrap" @click="handleOpenTvModal" class="cursor-pointer relative group" title="Klik grafik untuk membuka TradingView Fullscreen">
-      <div class="ch-tools" id="chTools"></div>
-      <canvas id="avChart"></canvas>
-      <!-- Subtle hover overlay hint on desktop -->
-      <div class="hidden md:flex absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity bg-black/70 backdrop-blur text-emerald-400 text-[10px] font-mono font-bold px-2.5 py-1 rounded-lg border border-emerald-500/30 pointer-events-none items-center gap-1.5 shadow-lg">
-        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M4 4h6v2H6v4H4V4zm16 0h-6v2h4v4h2V4zM4 20h6v-2H6v-4H4v6zm16 0h-6v-2h4v-4h2v6z"/>
-        </svg>
-        <span>Klik untuk Fullscreen TradingView</span>
-      </div>
     </div>
 
     <!-- Stockbit Mobile Bottom Range & Tools Bar (block md:hidden - 1:1 Gambar 3) -->

@@ -82,7 +82,9 @@ Route::get('/js/avenir-terminal-data.js', function () {
     }
     return response()->file($path, [
         'Content-Type' => 'text/javascript',
-        'Cache-Control' => 'no-cache, must-revalidate',
+        'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+        'Pragma' => 'no-cache',
+        'Expires' => '0',
     ]);
 });
 
@@ -93,7 +95,9 @@ Route::get('/js/avenir-terminal-engine.js', function () {
     }
     return response()->file($path, [
         'Content-Type' => 'text/javascript',
-        'Cache-Control' => 'no-cache, must-revalidate',
+        'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+        'Pragma' => 'no-cache',
+        'Expires' => '0',
     ]);
 });
 
@@ -107,7 +111,9 @@ Route::get('/js/avenir-terminal-data-extended.js', function () {
     }
     return response()->file($path, [
         'Content-Type' => 'text/javascript',
-        'Cache-Control' => 'no-cache, must-revalidate',
+        'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+        'Pragma' => 'no-cache',
+        'Expires' => '0',
     ]);
 });
 

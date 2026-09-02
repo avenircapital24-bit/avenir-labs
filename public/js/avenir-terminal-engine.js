@@ -3073,14 +3073,15 @@ function heroFor(code){
   applyHeaderLogo('heroLogo', 'heroLogoFallback');
   applyHeaderLogo('mHeroLogo', 'mHeroLogoFallback');
 
-  const px = D ? D.summary.last : (i ? i.px : null);
+  const dailyEod = (typeof RISKDATA !== 'undefined' && code && RISKDATA[code]) ? RISKDATA[code] : D;
+  const px = dailyEod && dailyEod.close && dailyEod.close.length > 0 ? dailyEod.close[dailyEod.close.length - 1] : (i ? i.px : null);
   if($$$('heroPx')) $$$('heroPx').textContent = 'Rp' + nf(px);
   if($$$('mHeroPx')) $$$('mHeroPx').textContent = nf(px);
 
   const chgEl = $$$('heroChg');
   const mChgEl = $$$('mHeroChg');
-  if(D && D.close && D.close.length > 1){
-    const cl = D.close;
+  if(dailyEod && dailyEod.close && dailyEod.close.length > 1){
+    const cl = dailyEod.close;
     const last = cl[cl.length - 1];
     const prev = cl[cl.length - 2];
     const diff = last - prev;

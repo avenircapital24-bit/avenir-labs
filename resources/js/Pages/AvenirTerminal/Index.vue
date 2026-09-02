@@ -240,9 +240,10 @@ function initTerminalApp(loadScriptFn) {
             document.head.appendChild(s);
         }));
 
-        fetchScript('/js/avenir-terminal-data.js?v=3.2.3', 'avenir-terminal-data-script')
-            .then(() => fetchScript('/js/avenir-terminal-data-extended.js?v=3.2.3', 'avenir-terminal-data-ext-script').catch(() => {}))
-            .then(() => fetchScript('/js/avenir-terminal-engine.js?v=3.2.3', 'avenir-terminal-engine-script'))
+        const vCache = '3.4.0_' + Math.floor(Date.now() / 60000);
+        fetchScript(`/js/avenir-terminal-data.js?v=${vCache}`, 'avenir-terminal-data-script')
+            .then(() => fetchScript(`/js/avenir-terminal-data-extended.js?v=${vCache}`, 'avenir-terminal-data-ext-script').catch(() => {}))
+            .then(() => fetchScript(`/js/avenir-terminal-engine.js?v=${vCache}`, 'avenir-terminal-engine-script'))
             .then(() => {
                 if (typeof window.bootTerminal === 'function') {
                     window.bootTerminal();
