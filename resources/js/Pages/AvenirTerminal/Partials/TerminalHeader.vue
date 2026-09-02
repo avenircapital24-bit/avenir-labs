@@ -223,12 +223,12 @@ function handleCloseTvModal() {
         <span class="ch-sep shrink-0"></span>
         <!-- Candle vs Line Mode Toggle -->
         <span class="ch-grp shrink-0" id="chType">
-          <button data-t="candle" title="Candlestick Chart" class="on">
+          <button data-t="candle" title="Candlestick Chart">
             <svg class="w-3.5 h-3.5 inline-block" viewBox="0 0 24 24" fill="currentColor">
               <path d="M9 4h2v2h2v10h-2v4H9v-4H7V6h2V4zm-1 4v6h4V8H8zm8-6h2v4h2v6h-2v8h-2v-8h-2V6h2V2zm-1 6v2h4V8h-4z"/>
             </svg>
           </button>
-          <button data-t="area" title="Line Chart">
+          <button data-t="area" title="Line Chart" class="on">
             <svg class="w-3.5 h-3.5 inline-block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8"/>
             </svg>

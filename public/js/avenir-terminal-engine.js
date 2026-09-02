@@ -2516,7 +2516,7 @@ function chApply(){
   }
   document.querySelectorAll('#chInterval button').forEach(b=>b.classList.toggle('on',b.dataset.tf===CH.tf));
   document.querySelectorAll('[data-r]').forEach(b=>b.classList.toggle('on',b.dataset.r===CH.range));
-  const curType = (AVC && AVC.state && AVC.state.type) ? AVC.state.type : (AVC && typeof AVC.getType === 'function' ? AVC.getType() : 'candle');
+  const curType = (AVC && AVC.state && AVC.state.type) ? AVC.state.type : (AVC && typeof AVC.getType === 'function' ? AVC.getType() : 'area');
   document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===curType));
 }
 
@@ -7438,7 +7438,7 @@ function AvChart(canvas, opts) {
   const S = {
     data: null, i0: 0, i1: 0,
     yMin: null, yMax: null, yManual: false,
-    type: (typeof CH !== 'undefined' && CH.range === '1D') ? 'area' : 'candle', logY: false,
+    type: 'area', logY: false,
     inds: [], seq: 1, cacheKey: null, cache: {},
     cross: null, drag: null, dpr: 1,
     legendOpen: true, hits: [],
