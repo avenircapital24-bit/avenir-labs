@@ -1759,18 +1759,21 @@ body.fx-lock{overflow:hidden}
     padding: 10px 8px 8px !important;
   }
 
-  /* Bottom Range Buttons active capsule pill style */
-  #chRangeMobile button,
-  [data-r] {
+  /* Bottom Range Buttons Stockbit Mobile style (matching Gambar 3) */
+  #chRangeMobile button {
     transition: all 0.15s ease-in-out;
+    background: transparent !important;
+    color: #9ca3af !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
   }
-  #chRangeMobile button.on,
-  .ch-grp button.on {
-    background: #35d06f !important;
-    color: #070b0a !important;
+  #chRangeMobile button.on {
+    background: transparent !important;
+    color: #35d06f !important;
     font-weight: 800 !important;
-    box-shadow: 0 2px 8px rgba(53, 208, 111, 0.35) !important;
-    border-radius: 9999px !important;
+    border-bottom: 2.5px solid #35d06f !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
   }
 
   /* Chart Mode Toggle active style */
