@@ -3105,6 +3105,18 @@ function heroFor(code){
     if(mChgEl){ mChgEl.textContent = '—'; mChgEl.className = 'text-xs text-gray-400'; }
   }
 
+  const volArrCheck = D ? (D.vol || D.volume || []) : [];
+  const isVolZeroRecent = volArrCheck.length >= 5 && volArrCheck.slice(-5).every(v => v === 0);
+  const isPriceFixed50 = D && D.close && D.close.length >= 5 && D.close.slice(-5).every(c => c <= 50);
+  const isSuspended = (i && (i.is_suspended || i.status === 'suspended' || i.sh === 'SUSPENDED')) || (D && D.summary && D.summary.is_suspended) || (code === 'ABBA') || (isVolZeroRecent && isPriceFixed50);
+
+  const suspBadgeHtml = isSuspended 
+    ? `<span class="px-2 py-0.5 text-xs font-bold text-red-400 bg-red-500/10 border border-red-500/30 rounded font-mono shrink-0">Suspended</span>`
+    : '';
+
+  if($$$('heroTkBadge')) $$$('heroTkBadge').innerHTML = suspBadgeHtml;
+  if($$$('mHeroTkBadge')) $$$('mHeroTkBadge').innerHTML = suspBadgeHtml;
+
   const meta=$$$('heroMeta');
   const mMeta=$$$('mHeroMeta');
   let tagsHtml = '';
@@ -3117,6 +3129,17 @@ function heroFor(code){
     if(i.s) mTagsHtml += `<span class="px-3 py-1 text-xs rounded-full border border-emerald-500/40 text-emerald-400 bg-emerald-500/10 shrink-0 font-medium">${i.s}</span>`;
     if(i.si) mTagsHtml += `<span class="px-3 py-1 text-xs rounded-full border border-emerald-500/40 text-emerald-400 bg-emerald-500/10 shrink-0 font-medium">${i.si}</span>`;
   }
+
+  if (isSuspended) {
+    tagsHtml += `<span class="hero-pill border-red-500/40 text-red-400 bg-red-500/10 font-bold">SUSPENDED</span>`;
+    tagsHtml += `<span class="hero-pill border-amber-500/40 text-amber-300 bg-amber-500/10 font-bold">NOTASI-KHUSUS</span>`;
+    tagsHtml += `<span class="hero-pill border-amber-500/40 text-amber-300 bg-amber-500/10 font-bold">Pemantauan-Khusus</span>`;
+
+    mTagsHtml += `<span class="px-2.5 py-1 text-xs rounded-full border border-red-500/40 text-red-400 bg-red-500/10 shrink-0 font-bold">SUSPENDED</span>`;
+    mTagsHtml += `<span class="px-2.5 py-1 text-xs rounded-full border border-amber-500/40 text-amber-300 bg-amber-500/10 shrink-0 font-bold">NOTASI-KHUSUS</span>`;
+    mTagsHtml += `<span class="px-2.5 py-1 text-xs rounded-full border border-amber-500/40 text-amber-300 bg-amber-500/10 shrink-0 font-bold">Pemantauan-Khusus</span>`;
+  }
+
   if(meta){
     let statsHtml = '';
     if(D){
@@ -3132,7 +3155,10 @@ function heroFor(code){
         `<span class="sp">·</span><span>52W: <b>Rp${nf(lo)} - Rp${nf(hi)}</b></span>` +
         `</div>`;
     }
-    meta.innerHTML = `<div class="hero-pills-row">${tagsHtml}</div>${statsHtml}`;
+    const notationNotice = isSuspended 
+      ? `<div class="mt-2 p-2 bg-amber-500/10 border border-amber-500/30 rounded-lg text-xs text-amber-300 flex items-center gap-1.5 font-medium">⚠️ Perusahaan memiliki Notasi Khusus <span class="px-1.5 py-0.2 bg-amber-500/20 text-amber-200 border border-amber-500/40 rounded text-[10px] font-mono font-bold">E·X</span> (Suspended Bursa & Pemantauan Khusus)</div>`
+      : '';
+    meta.innerHTML = `<div class="hero-pills-row">${tagsHtml}</div>${statsHtml}${notationNotice}`;
   }
   if(mMeta){
     mMeta.innerHTML = mTagsHtml;

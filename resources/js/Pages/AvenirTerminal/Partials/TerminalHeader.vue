@@ -152,7 +152,7 @@ function handleCloseTvModal() {
           </div>
         </div>
         <div>
-          <h1><span id="heroTk">—</span> <span class="name" id="heroName">—</span></h1>
+          <h1 class="flex items-center gap-2 flex-wrap"><span id="heroTk">—</span> <span id="heroTkBadge"></span> <span class="name" id="heroName">—</span></h1>
           <div class="price-row">
             <span class="price-now" id="heroPx">—</span>
             <span class="price-chg" id="heroChg">—</span>
@@ -179,6 +179,7 @@ function handleCloseTvModal() {
       <div>
         <div class="flex items-center gap-2 flex-wrap">
           <h1 class="text-2xl font-black text-white font-mono tracking-tight" id="mHeroTk">{{ currentTicker }}</h1>
+          <span id="mHeroTkBadge"></span>
           <span class="px-1.5 py-0.5 text-[10px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 rounded font-mono font-bold">4x</span>
           <span class="px-1.5 py-0.5 text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded font-mono font-bold">TL</span>
           <span class="p-1 rounded-full bg-emerald-500/20 text-emerald-400">
