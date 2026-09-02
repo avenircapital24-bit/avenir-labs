@@ -2586,7 +2586,7 @@ function loadChart(sym){
     AVC=AvChart(cv,{ onInfo:chRenderLegend, onInds:()=>chRenderLegend(null) });
     AVC.onManage(openIndMgr);
     chWireTools(); wireIndMgr(); wireGrp(); chWireDraw(); wireTradingViewModalEvents();
-    ['ma','ma','vol'].forEach((t,k)=>AVC.addInd(t, t==='ma'?{n:k?50:20}:{}));   // bawaan
+    ['vol'].forEach((t,k)=>AVC.addInd(t, {}));   // bawaan (hanya volume)
   }
   CH.sym=sym; CH.agg={};
   chFillIdxSel();
