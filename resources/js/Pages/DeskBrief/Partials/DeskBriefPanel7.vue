@@ -267,6 +267,7 @@ const draw = () => {
   ctx.textBaseline = 'top'; ctx.fillText('RS-MOMENTUM  →  arah', 0, 0); ctx.restore();
 
   const many = S.length > 14;
+  const labelList = [];
   S.forEach((s, i) => {
     if (off.value.has(i)) return;
     const pts = s.pts.slice(-tail.value); if (!pts.length) return;
@@ -293,31 +294,63 @@ const draw = () => {
     ctx.lineWidth = 1.6;
     ctx.stroke();
 
+    s._hx = X; s._hy = Y;
     if (!many || hl || !dim) {
-      ctx.font = (hl ? '700 ' : '600 ') + (isMobile ? '11px sans-serif' : '9.5px sans-serif');
-      const isRight = X >= x100;
-      const isTop = Y <= y100;
-      const offsetX = isRight ? 12 : -12;
-      const offsetY = isTop ? -8 : 8;
-      const lx = X + offsetX;
-      const ly = Y + offsetY;
-
-      // Angled pointer line extending from point outwards
-      ctx.strokeStyle = s.color + 'bb';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(X, Y);
-      ctx.lineTo(lx - (isRight ? 2 : -2), ly);
-      ctx.stroke();
-
-      ctx.textAlign = isRight ? 'left' : 'right';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = hl ? '#FFFFFF' : '#E5E7EB';
-      ctx.fillText(s.lbl, lx, ly);
+      labelList.push({ s, X, Y, hl, dim, isRight: X >= x100 });
     }
     ctx.globalAlpha = 1;
-    s._hx = X; s._hy = Y;
   });
+
+  // Vertical Collision Avoidance Layout for Labels (PRD Sec 7.7)
+  const layoutGroup = group => {
+    group.sort((a, b) => a.Y - b.Y);
+    const minGap = isMobile ? 16 : 14;
+    for (let i = 0; i < group.length; i++) {
+      group[i].targetY = group[i].Y;
+    }
+    for (let i = 1; i < group.length; i++) {
+      if (group[i].targetY < group[i - 1].targetY + minGap) {
+        group[i].targetY = group[i - 1].targetY + minGap;
+      }
+    }
+    const maxAllowedY = PAD.t + PH - (isMobile ? 12 : 8);
+    if (group.length && group[group.length - 1].targetY > maxAllowedY) {
+      const shift = group[group.length - 1].targetY - maxAllowedY;
+      for (let i = 0; i < group.length; i++) {
+        group[i].targetY -= shift;
+      }
+    }
+    for (let i = group.length - 2; i >= 0; i--) {
+      if (group[i].targetY > group[i + 1].targetY - minGap) {
+        group[i].targetY = group[i + 1].targetY - minGap;
+      }
+    }
+    group.forEach(item => {
+      ctx.globalAlpha = item.dim ? 0.28 : 1;
+      ctx.font = (item.hl ? '700 ' : '600 ') + (isMobile ? '11px sans-serif' : '9.5px sans-serif');
+      const offsetX = item.isRight ? (isMobile ? 18 : 14) : (isMobile ? -18 : -14);
+      const lx = item.X + offsetX;
+      const ly = item.targetY;
+
+      // Elbow pointer line extending from dot outwards
+      ctx.strokeStyle = item.s.color + 'aa';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(item.X, item.Y);
+      ctx.lineTo(item.X + (item.isRight ? 8 : -8), ly);
+      ctx.lineTo(lx - (item.isRight ? 2 : -2), ly);
+      ctx.stroke();
+
+      ctx.textAlign = item.isRight ? 'left' : 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = item.hl ? '#FFFFFF' : '#E5E7EB';
+      ctx.fillText(item.s.lbl, lx, ly);
+      ctx.globalAlpha = 1;
+    });
+  };
+
+  layoutGroup(labelList.filter(l => !l.isRight));
+  layoutGroup(labelList.filter(l => l.isRight));
 };
 
 const legendItems = computed(() => {
