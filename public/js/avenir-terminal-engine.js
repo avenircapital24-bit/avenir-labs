@@ -3089,16 +3089,20 @@ function setEmiten(code){
     window.dispatchEvent(new CustomEvent('emiten-financials-loading', { detail: { code } }));
     window.dispatchEvent(new CustomEvent('terminal-tab-switching', { detail: { view: view } }));
   }
-  const sel=document.getElementById('emSel'); 
-  if(sel) {
-    sel.value = code;
-    if (typeof window !== 'undefined' && window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
-      const $sel = window.jQuery(sel);
-      if ($sel.data('select2')) {
-        $sel.val(code).trigger('change.select2');
+  ['emSel', 'emSelMobile'].forEach(id => {
+    const sel = document.getElementById(id); 
+    if(sel) {
+      sel.value = code;
+      if (typeof window !== 'undefined' && window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
+        try {
+          const $sel = window.jQuery(sel);
+          if ($sel.data('select2')) {
+            $sel.val(code).trigger('change.select2');
+          }
+        } catch(e){}
       }
     }
-  }
+  });
   RSK.active=null; TRX.active=null;
   heroFor(code);
   loadChart(code);
@@ -3257,35 +3261,38 @@ function refreshSelect2Options() {
   const list = getEmList();
   EMLIST.length = 0;
   list.forEach(e => EMLIST.push(e));
-  const sel = document.getElementById('emSel');
-  if (sel) {
-    const curActive = active || (EMLIST[0] ? EMLIST[0].c : '');
-    sel.innerHTML = EMLIST.map(e => {
-      const codeClean = (e.c || '').trim();
-      const nameClean = (e.n || '').trim();
-      return `<option value="${codeClean}" ${codeClean === curActive ? 'selected="selected"' : ''}>${codeClean} · ${nameClean}</option>`;
-    }).join('');
-    sel.value = curActive;
-    if (typeof window !== 'undefined' && window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
-      try {
-        const $sel = window.jQuery(sel);
-        if ($sel.data('select2')) {
-          $sel.val(curActive).trigger('change.select2');
-        } else {
-          $sel.select2({
-            width: '100%',
-            placeholder: 'Cari ticker / nama emiten...'
-          }).val(curActive).trigger('change.select2').on('change.terminal', function() {
-            if (this.value && active !== this.value) {
-              setEmiten(this.value);
-            }
-          });
+
+  ['emSel', 'emSelMobile'].forEach(id => {
+    const sel = document.getElementById(id);
+    if (sel) {
+      const curActive = active || (EMLIST[0] ? EMLIST[0].c : '');
+      sel.innerHTML = EMLIST.map(e => {
+        const codeClean = (e.c || '').trim();
+        const nameClean = (e.n || '').trim();
+        return `<option value="${codeClean}" ${codeClean === curActive ? 'selected="selected"' : ''}>${codeClean} · ${nameClean}</option>`;
+      }).join('');
+      sel.value = curActive;
+      if (typeof window !== 'undefined' && window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
+        try {
+          const $sel = window.jQuery(sel);
+          if ($sel.data('select2')) {
+            $sel.val(curActive).trigger('change.select2');
+          } else {
+            $sel.select2({
+              width: '100%',
+              placeholder: 'Cari ticker / nama emiten...'
+            }).val(curActive).trigger('change.select2').on('change.terminal', function() {
+              if (this.value && active !== this.value) {
+                setEmiten(this.value);
+              }
+            });
+          }
+        } catch (e) {
+          console.warn('Select2 initialization warning:', e);
         }
-      } catch (e) {
-        console.warn('Select2 initialization warning:', e);
       }
     }
-  }
+  });
 }
 
 /* ================= FLOW ANALYSIS (data broker & asing dari Sectors API) =================
