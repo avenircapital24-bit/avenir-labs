@@ -1350,15 +1350,24 @@ class BuildTerminalDataCommand extends Command
 
         $coreJsContent = "window.__TERMINAL_DB = " . json_encode($corePayload, JSON_UNESCAPED_SLASHES) . ";\n";
         file_put_contents(public_path('js/avenir-terminal-data.js'), $coreJsContent);
+        unset($coreJsContent);
 
-        $extJsContent = "(function(){ var ext = " . json_encode($extendedPayload, JSON_UNESCAPED_SLASHES) . "; window.__TERMINAL_DB = Object.assign(window.__TERMINAL_DB || {}, ext); if(window.FINDATA && typeof window.FINDATA.sync === 'function') window.FINDATA.sync(); if(typeof window.syncTerminalData === 'function') window.syncTerminalData(); })();\n";
-        
         $extStorageDir = storage_path('app/terminal');
         if (!file_exists($extStorageDir)) {
             @mkdir($extStorageDir, 0755, true);
         }
-        file_put_contents(public_path('js/avenir-terminal-data-extended.js'), $extJsContent);
-        file_put_contents($extStorageDir . '/avenir-terminal-data-extended.js', $extJsContent);
+
+        $extFilePath = public_path('js/avenir-terminal-data-extended.js');
+        $extStoragePath = $extStorageDir . '/avenir-terminal-data-extended.js';
+
+        $fp = fopen($extFilePath, 'w');
+        if ($fp) {
+            fwrite($fp, "(function(){ var ext = ");
+            fwrite($fp, json_encode($extendedPayload, JSON_UNESCAPED_SLASHES));
+            fwrite($fp, "; window.__TERMINAL_DB = Object.assign(window.__TERMINAL_DB || {}, ext); if(window.FINDATA && typeof window.FINDATA.sync === 'function') window.FINDATA.sync(); if(typeof window.syncTerminalData === 'function') window.syncTerminalData(); })();\n");
+            fclose($fp);
+            copy($extFilePath, $extStoragePath);
+        }
 
         $this->info('Berhasil menyinkronkan data core (350KB) dan extended ke public/js/ dan storage/app/terminal/!');
 
