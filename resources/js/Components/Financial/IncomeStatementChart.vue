@@ -233,6 +233,12 @@ const chartSeries = computed(() => {
   ];
 });
 
+// Dynamic Minimum Width for horizontal scroll when many quarters are displayed
+const chartMinWidth = computed(() => {
+  const len = activeMetricData.value?.labels?.length || 5;
+  return len > 6 ? `${len * 55}px` : '100%';
+});
+
 // Dynamic Chart Height based on responsive viewports
 const chartHeight = computed(() => {
   return 260;
@@ -291,17 +297,19 @@ const chartOptions = computed(() => {
       },
       padding: {
         top: 10,
-        right: 15,
+        right: 32,
         bottom: 0,
-        left: 15,
+        left: 32,
       },
     },
     xaxis: {
       categories: categories,
       labels: {
+        hideOverlappingLabels: true,
+        rotate: 0,
         style: {
           colors: '#7E8B87',
-          fontSize: '11px',
+          fontSize: '10px',
           fontWeight: 500,
         },
       },
@@ -314,7 +322,7 @@ const chartOptions = computed(() => {
         seriesName: 'YoY Growth',
         opposite: false,
         labels: {
-          offsetX: -4,
+          offsetX: -12,
           style: {
             colors: '#F5AE28',
             fontSize: '10px',
@@ -333,7 +341,7 @@ const chartOptions = computed(() => {
         seriesName: metricLabel,
         opposite: true,
         labels: {
-          offsetX: 4,
+          offsetX: 12,
           style: {
             colors: '#7E8B87',
             fontSize: '10px',
@@ -506,14 +514,16 @@ const chartOptions = computed(() => {
       />
 
       <!-- 5. MAIN COMBINED CHART -->
-      <div class="relative w-full overflow-hidden min-h-[220px] sm:min-h-[260px] md:min-h-[290px]">
-        <VueApexCharts
-          type="line"
-          width="100%"
-          :height="chartHeight"
-          :options="chartOptions"
-          :series="chartSeries"
-        />
+      <div class="relative w-full overflow-x-auto scrollbar-none pb-1 min-h-[220px] sm:min-h-[260px] md:min-h-[290px]">
+        <div :style="{ minWidth: chartMinWidth, width: '100%' }">
+          <VueApexCharts
+            type="line"
+            width="100%"
+            :height="chartHeight"
+            :options="chartOptions"
+            :series="chartSeries"
+          />
+        </div>
       </div>
     </div>
   </div>
