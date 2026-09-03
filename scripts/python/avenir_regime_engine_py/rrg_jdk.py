@@ -25,7 +25,7 @@ def get_quadrant(x, y):
     else:
         return "IMPROVING" if y >= 100 else "LAGGING"
 
-def calculate_rrg_metrics(prices_df, benchmark_df, target_cols, id_col, value_col, W=100, L=10, span=8, lag=None, scale_x=1.0):
+def calculate_rrg_metrics(prices_df, benchmark_df, target_cols, id_col, value_col, W=100, L=10, span=8, lag=None):
     if lag is not None:
         L = lag
     """
@@ -65,15 +65,12 @@ def calculate_rrg_metrics(prices_df, benchmark_df, target_cols, id_col, value_co
     rs_ratio_norm = 100.0 + (rs_ratio_raw.sub(ratio_mean, axis=0))
     
     # 4. EMA Smoothing (EMA-8)
-    R_df_raw = rs_ratio_norm.ewm(span=span, adjust=False).mean()
+    R_df = rs_ratio_norm.ewm(span=span, adjust=False).mean()
     
     # 5. RS-Momentum: 100 + [ R(s,t) - R(s, t-L) ] cross-sectionally centered around 100 (PRD Sec 7.3)
-    raw_mom = R_df_raw - R_df_raw.shift(L)
+    raw_mom = R_df - R_df.shift(L)
     mom_mean = raw_mom.mean(axis=1)
     RS_Mom_df = 100.0 + (raw_mom.sub(mom_mean, axis=0))
-    
-    # Apply scale_x to R_df (x) after raw_mom calculation so x dispersion matches y dispersion
-    R_df = 100.0 + ((R_df_raw - 100.0) * scale_x)
             
     return R_df, RS_Mom_df, dates
 
@@ -242,11 +239,9 @@ def main():
             continue
             
         try:
-            # Benchmark is respective Sector Index
-            sector_bench = sector_index_series[sector_index_series['sector'] == sec][['date', 'cap_value']].rename(columns={'cap_value': 'value'})
-            
+            # Benchmark is IHSG Resmi according to PRD 7.3 & .cursorrules line 60
             rs_ratio_stk, rs_mom_stk, stk_dates = calculate_rrg_metrics(
-                sec_prices[sec_prices['code'].isin(top_stocks)], sector_bench, top_stocks, 'code', 'close', lag=10, span=8, W=100, scale_x=12.0
+                sec_prices[sec_prices['code'].isin(top_stocks)], benchmark, top_stocks, 'code', 'close', lag=10, span=8, W=100
             )
             
             stk_valid_dates = [d for d in stk_dates if not pd.isna(rs_mom_stk.loc[d].iloc[0])]
