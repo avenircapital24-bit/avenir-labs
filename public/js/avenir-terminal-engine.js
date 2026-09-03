@@ -7052,9 +7052,7 @@ function drawAlgo() {
     }
   }
   if ($('algSignalNote')) {
-    $('algSignalNote').innerHTML = verdict === 'TIDAK LOLOS'
-      ? `<div class="note w" style="margin-top:0;margin-bottom:10px;padding:8px 12px;font-size:11px;line-height:1.4"><b style="color:var(--amber)">ⓘ Catatan:</b> Status posisi bukan rekomendasi karena strategi tidak melampaui sinyal acak.</div>`
-      : '';
+    $('algSignalNote').innerHTML = '';
   }
 
   /* ---------- detail emiten aktif ---------- */
@@ -7091,37 +7089,50 @@ function drawAlgo() {
   }
 
   /* ---------- kurva ekuitas ---------- */
-  if (has && $('algEquity') && A && A.rows.length) {
-    const best = A.rows[0];
-    const from = A.warm, to = A.n - 1;
-    const labels = A.dates.slice(from + 1, to + 1);
-    const full = btRun(A.close, best.pos, from, to);
-    const bhFull = btRun(A.close, A.close.map(() => 1), from, to);
-    const splitIdx = A.split - from - 1;
-    ALG.charts.push(new Chart($('algEquity'), {
-      type: 'line',
-      data: {
-        labels, datasets: [
-          { label: best.fam + ' (' + best.label + ')', data: full.equity, borderColor: C.blu, borderWidth: 1.8, pointRadius: 0, tension: .1 },
-          { label: 'Buy & Hold', data: bhFull.equity, borderColor: C.mut, borderWidth: 1.4, pointRadius: 0, tension: .1 },
-          {
-            label: 'Mulai out-of-sample', data: labels.map((_, i) => i === splitIdx ? Math.max(...full.equity, ...bhFull.equity) : null),
-            borderColor: C.amb, borderWidth: 0, pointRadius: 0, showLine: false
-          },
-        ]
-      },
-      options: {
-        responsive: true, maintainAspectRatio: false, animation: false,
-        plugins: { legend: { display: true, labels: { color: C.mut, boxWidth: 10 } } },
-        scales: {
-          x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 8 } },
-          y: { ...grid, ticks: { color: C.mut, callback: v => nf(v, 2) + '×' } }
+  const targetA = (A && A.rows && A.rows.length) ? A : (codes.length > 0 ? all[codes[0]] : null);
+  if (has && $('algEquity') && targetA && targetA.rows && targetA.rows.length) {
+    const best = targetA.rows[0];
+    const from = targetA.warm, to = targetA.n - 1;
+    const labels = targetA.dates ? targetA.dates.slice(from + 1, to + 1) : [];
+    const full = btRun(targetA.close, best.pos, from, to);
+    const bhFull = btRun(targetA.close, targetA.close.map(() => 1), from, to);
+    const splitIdx = targetA.split - from - 1;
+    
+    const canvas = $('algEquity');
+    if (canvas) {
+      setTimeout(() => {
+        try {
+          const chartObj = new Chart(canvas, {
+            type: 'line',
+            data: {
+              labels, datasets: [
+                { label: best.fam + ' (' + best.label + ')', data: full.equity, borderColor: C.blu, borderWidth: 1.8, pointRadius: 0, tension: .1 },
+                { label: 'Buy & Hold', data: bhFull.equity, borderColor: C.mut, borderWidth: 1.4, pointRadius: 0, tension: .1 },
+                {
+                  label: 'Mulai out-of-sample', data: labels.map((_, i) => i === splitIdx ? Math.max(...full.equity, ...bhFull.equity) : null),
+                  borderColor: C.amb, borderWidth: 0, pointRadius: 0, showLine: false
+                },
+              ]
+            },
+            options: {
+              responsive: true, maintainAspectRatio: false, animation: false,
+              plugins: { legend: { display: true, labels: { color: C.mut, boxWidth: 10 } } },
+              scales: {
+                x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 8 } },
+                y: { ...grid, ticks: { color: C.mut, callback: v => nf(v, 2) + '×' } }
+              }
+            }
+          });
+          ALG.charts.push(chartObj);
+        } catch (err) {
+          console.warn('algEquity chart render error:', err);
         }
-      }
-    }));
+      }, 50);
+    }
+
     if ($('algEquityNote')) $('algEquityNote').innerHTML =
-      `Strategi terbaik menurut Sharpe OOS: <b>${best.fam} (${best.label})</b>. ` +
-      `Bagian sebelum ${A.dates[A.split]} dipakai memilih parameter; setelahnya murni uji. ` +
+      `Strategi terbaik (${targetA === A ? active : (codes[0] || 'Acuan')}): <b>${best.fam} (${best.label})</b>. ` +
+      `Bagian sebelum ${targetA.dates[targetA.split]} dipakai memilih parameter; setelahnya murni uji. ` +
       `Ekuitas akhir strategi ${nf(full.equity[full.equity.length - 1], 2)}× vs buy &amp; hold ${nf(bhFull.equity[bhFull.equity.length - 1], 2)}×.`;
   } else if ($('algEquityNote')) {
     $('algEquityNote').textContent = A ? '' : 'Emiten aktif tidak masuk pengujian.';

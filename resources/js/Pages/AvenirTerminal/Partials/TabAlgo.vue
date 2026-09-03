@@ -52,7 +52,6 @@
             <button type="button" onclick="scrollTableRight(this)" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
           </div>
         </div>
-        <div id="algSignalNote"></div>
         <div class="qt-scroll"><table class="rsk-stat qt-table" id="algSignals"></table></div>
       </div>
 
