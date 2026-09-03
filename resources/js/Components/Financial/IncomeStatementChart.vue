@@ -265,7 +265,7 @@ const chartOptions = computed(() => {
     },
     plotOptions: {
       bar: {
-        columnWidth: '45%',
+        columnWidth: '36%',
         borderRadius: 4,
         borderRadiusApplication: 'top',
       },
@@ -291,9 +291,9 @@ const chartOptions = computed(() => {
       },
       padding: {
         top: 10,
-        right: 10,
+        right: 15,
         bottom: 0,
-        left: 10,
+        left: 15,
       },
     },
     xaxis: {
@@ -314,6 +314,7 @@ const chartOptions = computed(() => {
         seriesName: 'YoY Growth',
         opposite: false,
         labels: {
+          offsetX: -4,
           style: {
             colors: '#F5AE28',
             fontSize: '10px',
@@ -332,6 +333,7 @@ const chartOptions = computed(() => {
         seriesName: metricLabel,
         opposite: true,
         labels: {
+          offsetX: 4,
           style: {
             colors: '#7E8B87',
             fontSize: '10px',
