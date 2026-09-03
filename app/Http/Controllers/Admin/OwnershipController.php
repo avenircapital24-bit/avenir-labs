@@ -269,7 +269,7 @@ class OwnershipController extends Controller
 
     public function getOwnershipData()
     {
-        // Find latest valid snapshot whose file actually exists on disk
+        // Find latest valid snapshot whose file actually exists on disk and is a complete JSON
         $snapshots = DB::table('ownership_snapshots')
                         ->whereNotNull('file_path')
                         ->orderBy('period_date', 'desc')
@@ -279,8 +279,19 @@ class OwnershipController extends Controller
         $latestSnapshot = null;
         foreach ($snapshots as $snap) {
             if ($snap->file_path && Storage::disk('public')->exists($snap->file_path)) {
-                $latestSnapshot = $snap;
-                break;
+                $fullPath = Storage::disk('public')->path($snap->file_path);
+                if (@filesize($fullPath) > 100) {
+                    $handle = @fopen($fullPath, 'rb');
+                    if ($handle) {
+                        fseek($handle, -50, SEEK_END);
+                        $tail = fread($handle, 50);
+                        fclose($handle);
+                        if (str_contains($tail, '}')) {
+                            $latestSnapshot = $snap;
+                            break;
+                        }
+                    }
+                }
             }
         }
 
