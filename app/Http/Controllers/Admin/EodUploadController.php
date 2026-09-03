@@ -760,5 +760,29 @@ class EodUploadController extends Controller
             return back()->withErrors(['message' => 'Gagal mengunggah file KSEI: ' . $e->getMessage()]);
         }
     }
+
+    /**
+     * Rebuild dataset Avenir Terminal & Watchlist dari Database secara manual oleh Admin
+     */
+    public function rebuildTerminalDataset(Request $request)
+    {
+        try {
+            ini_set('memory_limit', '-1');
+            set_time_limit(300);
+
+            Artisan::call('terminal:build-data');
+            
+            try {
+                Artisan::call('watchlist:calculate');
+            } catch (\Throwable $wErr) {
+                Log::warning("Rebuild Watchlist in rebuildTerminalDataset warning: " . $wErr->getMessage());
+            }
+
+            return back()->with('success', 'Dataset Avenir Terminal & Watchlist Screener berhasil dibangun ulang 100% dari Database Excel!');
+        } catch (\Throwable $e) {
+            Log::error("rebuildTerminalDataset error: " . $e->getMessage());
+            return back()->with('error', 'Gagal membangun ulang dataset Terminal: ' . $e->getMessage());
+        }
+    }
 }
 
