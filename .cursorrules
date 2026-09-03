@@ -118,4 +118,9 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
      - DILARANG KERAS membiarkan Panel 4b & 4c me-render nilai fallback hardcoded dummy (Skor F&G 43 Fear atau Z-Score Makro -1,26 Bear) pada lingkungan live.
      - Datanya WAJIB dihitung dan di-pass secara dinamis dari database (`MarketStanceDaily`, `MarketSnapshot`, `StockPrice`, `MasterStock`) via `DeskBriefController.php` dan `macro_fear_greed_engine.py`.
 
+10. **Aturan Utama Sumber Data Laporan Keuangan & EOD Stock Prices (MURNI DATABASE EXCEL UPLOAD)**:
+    - **SUMBER DATA MURNI DARI DATABASE EXCEL**: Seluruh data Laporan Keuangan (`emiten_financials`) dan Harga EOD Saham (`stock_prices`) WAJIB MURNI (100%) dimuat dari database lokal hasil koleksi upload Excel/Financial PDF di Panel Admin (`/admin/eod-uploads` & `/admin/master-stock`).
+    - **NONAKTIFKAN CRONJOB SECTORS API & YFINANCE UNTUK FINANCIALS/PRICES**: DILARANG KERAS menjalankan cronjob atau skrip otomatis yang menarik/menimpa data keuangan (`sectors:sync-financials`, `sectors:sync`) maupun harga saham (`yfinance:sync-missing`, `market:fetch`) dari API eksternal. Cronjob otomatis di server (`routes/console.php`) HANYA diizinkan untuk penarikan **Berita RSS (`news:fetch-rss`)** dan **Import Excel EOD lokal (`eod:import-stored-files`)** serta **Rebuild Data Terminal (`terminal:build-data`)**.
+
 **PENTING**: Jika instruksi dari pengguna kurang jelas atau Anda ragu mengenai struktur data, selesaikan dengan bertanya terlebih dahulu. Selalu berikan jawaban megenai analisa yang singkat, padat, dan langsung ke inti.
+
