@@ -7053,7 +7053,7 @@ function drawAlgo() {
   }
   if ($('algSignalNote')) {
     $('algSignalNote').innerHTML = verdict === 'TIDAK LOLOS'
-      ? `<div class="note w"><b>Status posisi di bawah bukan rekomendasi.</b> Karena tingkat kelolosan strategi tidak melampaui sinyal acak, kolom LONG/CASH hanya menunjukkan keadaan aturan saat ini — belum ada bukti bahwa mengikutinya menguntungkan.</div>`
+      ? `<div class="note w" style="margin-top:0;margin-bottom:10px;padding:8px 12px;font-size:11px;line-height:1.4"><b style="color:var(--amber)">ⓘ Catatan:</b> Status posisi bukan rekomendasi karena strategi tidak melampaui sinyal acak.</div>`
       : '';
   }
 
@@ -10773,5 +10773,23 @@ if (typeof window !== 'undefined') {
     getActive: function() { return active; },
     EMLIST: EMLIST,
     refreshSelect2Options: refreshSelect2Options
+  };
+  window.scrollTableLeft = function(btn) {
+    if (!btn) return;
+    const card = btn.closest('.card') || btn.closest('.panel');
+    if (!card) return;
+    const target = card.querySelector('.qt-scroll, .table-scroll-wrapper, .fs-table-wrapper, table');
+    if (target) {
+      target.scrollBy({ left: -220, behavior: 'smooth' });
+    }
+  };
+  window.scrollTableRight = function(btn) {
+    if (!btn) return;
+    const card = btn.closest('.card') || btn.closest('.panel');
+    if (!card) return;
+    const target = card.querySelector('.qt-scroll, .table-scroll-wrapper, .fs-table-wrapper, table');
+    if (target) {
+      target.scrollBy({ left: 220, behavior: 'smooth' });
+    }
   };
 }
