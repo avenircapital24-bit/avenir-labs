@@ -130,6 +130,8 @@ class DeskBriefController extends Controller
             'analyst_id' => auth()->id()
         ]);
 
+        \Illuminate\Support\Facades\Cache::flush();
+
         return redirect()->route('admin.desk-brief.index')->with('success', 'Desk Brief published successfully.');
     }
 
@@ -257,9 +259,20 @@ class DeskBriefController extends Controller
                 $existing = \App\Models\MarketSnapshot::where('date', $date)
                             ->where('symbol_or_metric', $metric)
                             ->first();
-                // Skip overwriting if score was already populated by Excel or Live API engines
-                if ($existing && in_array($existing->source, ['ringkasan_saham', 'foreign_flow', 'manual_excel', 'api_live'])) {
+                // Skip overwriting if score was already populated by Excel or Live API engines (except IHSG metric from official PDF)
+                if ($metric !== 'IHSG' && $existing && in_array($existing->source, ['ringkasan_saham', 'foreign_flow', 'manual_excel', 'api_live'])) {
                     continue;
+                }
+
+                if ($metric === 'IHSG' && isset($data['value']) && $data['value'] > 0) {
+                    $prevIhsg = \App\Models\MarketSnapshot::where('symbol_or_metric', 'IHSG')
+                        ->whereDate('date', '<', $date)
+                        ->orderBy('date', 'desc')
+                        ->first();
+                    $sparkline = ($prevIhsg && is_array($prevIhsg->sparkline_json)) ? $prevIhsg->sparkline_json : [];
+                    $sparkline[] = (float)$data['value'];
+                    if (count($sparkline) > 60) $sparkline = array_slice($sparkline, -60);
+                    $data['sparkline_json'] = $sparkline;
                 }
 
                 \App\Models\MarketSnapshot::updateOrCreate(
@@ -283,6 +296,8 @@ class DeskBriefController extends Controller
                 'date' => $date,
                 '--force' => true
             ]);
+
+            \Illuminate\Support\Facades\Cache::flush();
 
             return back()->with('success', 'PDF berhasil diupload, data di-ekstrak, dan Draft berhasil dibuat untuk tanggal ' . $date);
 
