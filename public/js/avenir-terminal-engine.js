@@ -10159,9 +10159,18 @@ function bootTerminal(){
     $$('.nv').forEach(n => n.onclick = () => go(n.dataset.v));
     $$('.fk').forEach(n => n.onclick = () => go(n.dataset.v));
 
-    const par=new URLSearchParams(location.search).get('s');
-    const up=par?par.toUpperCase():null;
-    let start = (up && EMLIST.some(e=>e.c===up)) ? up : null;
+    const searchParams = new URLSearchParams(location.search);
+    const rawParam = (typeof window !== 'undefined' && window.__INITIAL_SYMBOL__)
+      || searchParams.get('symbol')
+      || searchParams.get('s')
+      || searchParams.get('ticker')
+      || searchParams.get('code');
+    const up = rawParam ? rawParam.toUpperCase().trim() : null;
+    let start = null;
+    if (up) {
+      const match = EMLIST.find(e => e.c && e.c.toUpperCase() === up);
+      if (match) start = match.c;
+    }
     if(!start){
       // Default emiten pertama kali load document ready WAJIB AADI
       const hasAadi = EMLIST.some(e => e.c === 'AADI');

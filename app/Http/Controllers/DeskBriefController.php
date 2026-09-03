@@ -58,9 +58,12 @@ class DeskBriefController extends Controller
         return Inertia::render('OwnershipIntelligence/IndexMockup');
     }
 
-    public function terminal()
+    public function terminal(\Illuminate\Http\Request $request)
     {
-        return Inertia::render('AvenirTerminal/Index');
+        $symbol = strtoupper(trim($request->query('symbol', $request->query('s', ''))));
+        return Inertia::render('AvenirTerminal/Index', [
+            'symbol' => $symbol
+        ]);
     }
 
     public function realtimeChart(string $symbol, \Illuminate\Http\Request $request, \App\Services\MarketDataService $marketService)

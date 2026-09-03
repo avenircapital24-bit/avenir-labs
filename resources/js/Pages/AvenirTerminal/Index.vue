@@ -1,6 +1,16 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue';
 import { Head } from '@inertiajs/vue3';
+
+const props = defineProps({
+  symbol: { type: String, default: '' }
+});
+
+if (props.symbol) {
+  if (typeof window !== 'undefined') {
+    window.__INITIAL_SYMBOL__ = props.symbol.toUpperCase().trim();
+  }
+}
 import AppLayout from '@/Layouts/AppLayout.vue';
 import AppLoader from '@/Components/AppLoader.vue';
 import TerminalHeader from './Partials/TerminalHeader.vue';
