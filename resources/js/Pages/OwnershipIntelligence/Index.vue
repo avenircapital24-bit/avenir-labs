@@ -180,7 +180,7 @@ onUnmounted(() => {
             <button :class="{ on: currentTab === 'instPane' }" data-tab="instPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('instPane')">Investor Institusi</button>
             <button :class="{ on: currentTab === 'shadowPane' }" data-tab="shadowPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('shadowPane')">Jaringan Tersembunyi</button>
             <button :class="{ on: currentTab === 'insiderPane' }" data-tab="insiderPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('insiderPane')">Pergerakan ≥5%</button>
-            <button :class="{ on: currentTab === 'komposisiPane' }" data-tab="komposisiPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('komposisiPane')">Komposisi Pemegang</button>
+            <button :class="{ on: currentTab === 'komposisiPane' }" data-tab="komposisiPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('komposisiPane')">Pergerakan ≥1%</button>
             <button :class="{ on: currentTab === 'klasifikasiPane' }" data-tab="klasifikasiPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('klasifikasiPane')">Klasifikasi Investor</button>
             <button :class="{ on: currentTab === 'tipePane' }" data-tab="tipePane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('tipePane')">Domestik vs Asing</button>
             <button :class="{ on: currentTab === 'proxyPane' }" data-tab="proxyPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('proxyPane')">Penelusuran Proxy</button>

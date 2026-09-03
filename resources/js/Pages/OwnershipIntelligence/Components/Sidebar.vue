@@ -44,10 +44,10 @@ function vSwitchMode(mode) {
         <span class="ic">◇</span> Shadow Network
       </a>
       <a data-nav="insiderPane" data-mode="global" href="#" @click.prevent="vSwitchTab('insiderPane')">
-        <span class="ic">⇅</span> Pergerakan 5%
+        <span class="ic">⇅</span> Pergerakan ≥5%
       </a>
       <a data-nav="komposisiPane" data-mode="global" href="#" @click.prevent="vSwitchTab('komposisiPane')">
-        <span class="ic">◧</span> Komposisi 1%
+        <span class="ic">◧</span> Pergerakan ≥1%
       </a>
       <a data-nav="klasifikasiPane" data-mode="global" href="#" @click.prevent="vSwitchTab('klasifikasiPane')">
         <span class="ic">▦</span> Klasifikasi

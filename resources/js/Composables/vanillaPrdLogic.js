@@ -2266,8 +2266,8 @@ function renderKomposisi(){
     return true;
   }).sort((a,b)=>Math.abs(b.dshares)-Math.abs(a.dshares));
 
-  const hero=`<div class="readCard intel" style="margin-bottom:14px"><h4>Perubahan Kepemilikan ≥1% (KSEI)${badge}</h4>
-    <p>${diff.flat.length} perubahan posisi pemegang saham ≥1% antara <b>${diff.datePrev}</b> → <b>${diff.dateNow}</b>. Menampilkan lot dibeli/dijual, perubahan persentase, dan kepemilikan sebelum vs sesudah — hanya posisi yang benar-benar berubah.</p></div>`;
+  const hero=`<div class="readCard intel" style="margin-bottom:14px"><h4>Pergerakan Kepemilikan ≥1% (KSEI Bulanan)${badge}</h4>
+    <p>${diff.flat.length} perubahan posisi pemegang saham ≥1% antara <b>${diff.datePrev}</b> → <b>${diff.dateNow}</b>. Data ini melacak akumulasi &amp; distribusi pemegang saham ≥1% berdasarkan laporan bulanan KSEI — hanya posisi yang mengalami perubahan.</p></div>`;
   const stats=`<div class="govHero" style="margin-bottom:14px">
     <div class="govStat"><div class="gl">Total perubahan</div><div class="gv">${diff.flat.length}</div><div class="gn">${diff.datePrev} → ${diff.dateNow}</div></div>
     <div class="govStat"><div class="gl">Akumulasi (naik)</div><div class="gv" style="color:var(--green)">${totalUp}</div><div class="gn">posisi bertambah</div></div>
@@ -2289,7 +2289,7 @@ function renderKomposisi(){
     exit:'<span class="tag" style="background:rgba(255,92,103,.12);color:#ff8087;border-color:rgba(255,92,103,.35)">Keluar</span>',
     up:'<span class="tag" style="background:rgba(53,208,111,.14);color:#6dff9d;border-color:rgba(53,208,111,.4)">Akumulasi</span>',
     down:'<span class="tag" style="background:rgba(255,92,103,.12);color:#ff8087;border-color:rgba(255,92,103,.35)">Distribusi</span>'};
-  const rows=list.slice(0,20).map(m=>{
+  const rows=list.slice(0,400).map(m=>{
     const up=m.dshares>0; const col=up?'var(--green)':'var(--red)';
     const dpct=m.pctNow-m.pctPrev;
     return `<tr>
@@ -2302,7 +2302,7 @@ function renderKomposisi(){
       <td><b>${fmtPct(m.pctNow)}</b></td>
     </tr>`;
   }).join('');
-  const table=`<div class="panel" style="box-shadow:none"><div class="panelHead"><h3>Perubahan kepemilikan ≥1%</h3><span class="muted small">Menampilkan ${Math.min(20,list.length)} dari ${list.length}${list.length>20?' — cari/filter untuk lainnya':''}</span></div>
+  const table=`<div class="panel" style="box-shadow:none"><div class="panelHead"><h3>Perubahan kepemilikan ≥1% (KSEI Bulanan)</h3><span class="muted small">Menampilkan ${Math.min(400,list.length)} dari ${list.length}${list.length>400?' · 400 teratas':''}</span></div>
     <div class="tableWrap"><table class="tbl">${tableHtml(['Emiten','Pemegang Saham','Aksi','Lot berubah','Δ%','% Sebelum','% Sesudah'],
       rows?[rows]:['<tr><td colspan="7" class="muted">Tidak ada perubahan cocok filter.</td></tr>'])}</table></div></div>`;
   host.innerHTML=hero+stats+bar+table;
