@@ -229,19 +229,19 @@ const load = () => {
 const bounds = () => {
   let a = [], b = [];
   S.forEach((s, i) => { if (off.value.has(i)) return; s.pts.slice(-tail.value).forEach(p => { a.push(p.x); b.push(p.y); }); });
-  if (!a.length) { a = [99.5, 100.5]; b = [98, 102]; }
+  if (!a.length) { a = [98, 102]; b = [98, 102]; }
   
-  // Sumbu simetris terhadap 100 dengan batas rX dan rY independen agar sebaran data mengisi penuh canvas
-  let devX = Math.max(...a.map(x => Math.abs(x - 100)), 0.3);
-  let devY = Math.max(...b.map(y => Math.abs(y - 100)), 1.2);
-  let rx = devX * 1.25;
-  let ry = devY * 1.25;
+  // PRD 7.7: Sumbu simetris terhadap 100, bentang = maksimum simpangan * 1.18, minimal +-2
+  let devX = Math.max(...a.map(x => Math.abs(x - 100)), 2.0);
+  let devY = Math.max(...b.map(y => Math.abs(y - 100)), 2.0);
+  let maxDev = Math.max(devX, devY);
+  let r = maxDev * 1.18;
 
   return {
-    x0: 100 - rx,
-    x1: 100 + rx,
-    y0: 100 - ry,
-    y1: 100 + ry
+    x0: 100 - r,
+    x1: 100 + r,
+    y0: 100 - r,
+    y1: 100 + r
   };
 };
 

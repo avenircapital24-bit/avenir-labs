@@ -25,7 +25,7 @@ def get_quadrant(x, y):
     else:
         return "IMPROVING" if y >= 100 else "LAGGING"
 
-def calculate_rrg_metrics(prices_df, benchmark_df, target_cols, id_col, value_col, W=100, L=10, span=8, lag=None):
+def calculate_rrg_metrics(prices_df, benchmark_df, target_cols, id_col, value_col, W=100, L=10, span=8, lag=None, scale_x=1.0):
     if lag is not None:
         L = lag
     """
@@ -62,7 +62,7 @@ def calculate_rrg_metrics(prices_df, benchmark_df, target_cols, id_col, value_co
     
     # 3. Cross-sectional centering (JdK RRG standard) so mean across entities is 100
     ratio_mean = rs_ratio_raw.mean(axis=1)
-    rs_ratio_norm = 100.0 + (rs_ratio_raw.sub(ratio_mean, axis=0))
+    rs_ratio_norm = 100.0 + ((rs_ratio_raw.sub(ratio_mean, axis=0)) * scale_x)
     
     # 4. EMA Smoothing (EMA-8)
     R_df = rs_ratio_norm.ewm(span=span, adjust=False).mean()
@@ -243,7 +243,7 @@ def main():
             sector_bench = sector_index_series[sector_index_series['sector'] == sec][['date', 'cap_value']].rename(columns={'cap_value': 'value'})
             
             rs_ratio_stk, rs_mom_stk, stk_dates = calculate_rrg_metrics(
-                sec_prices[sec_prices['code'].isin(top_stocks)], sector_bench, top_stocks, 'code', 'close', lag=10, span=8, W=100
+                sec_prices[sec_prices['code'].isin(top_stocks)], sector_bench, top_stocks, 'code', 'close', lag=10, span=8, W=100, scale_x=4.0
             )
             
             stk_valid_dates = [d for d in stk_dates if not pd.isna(rs_mom_stk.loc[d].iloc[0])]
