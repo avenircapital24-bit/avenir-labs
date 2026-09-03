@@ -229,19 +229,19 @@ const load = () => {
 const bounds = () => {
   let a = [], b = [];
   S.forEach((s, i) => { if (off.value.has(i)) return; s.pts.slice(-tail.value).forEach(p => { a.push(p.x); b.push(p.y); }); });
-  if (!a.length) { a = [99, 101]; b = [99, 101]; }
+  if (!a.length) { a = [98, 102]; b = [98, 102]; }
   
-  let minX = Math.min(...a), maxX = Math.max(...a);
-  let minY = Math.min(...b), maxY = Math.max(...b);
-
-  let rx = Math.max(Math.abs(maxX - 100), Math.abs(minX - 100), 0.8) * 1.18;
-  let ry = Math.max(Math.abs(maxY - 100), Math.abs(minY - 100), 1.5) * 1.18;
+  // PRD 7.7: Sumbu simetris terhadap 100, bentang = maksimum simpangan * 1.18, minimal +-2
+  let devX = Math.max(...a.map(x => Math.abs(x - 100)), 2.0);
+  let devY = Math.max(...b.map(y => Math.abs(y - 100)), 2.0);
+  let maxDev = Math.max(devX, devY);
+  let r = maxDev * 1.18;
 
   return {
-    x0: 100 - rx,
-    x1: 100 + rx,
-    y0: 100 - ry,
-    y1: 100 + ry
+    x0: 100 - r,
+    x1: 100 + r,
+    y0: 100 - r,
+    y1: 100 + r
   };
 };
 
