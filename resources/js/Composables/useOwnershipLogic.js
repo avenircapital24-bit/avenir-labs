@@ -158,7 +158,20 @@ export async function loadOwnershipData(url = '/desk-brief/ownership-intelligenc
             dataLoaded.value = true;
             return;
         }
-        const DATA = await res.json();
+        const text = await res.text();
+        let DATA;
+        try {
+            DATA = JSON.parse(text);
+        } catch (e) {
+            console.warn('JSON parse warning, attempting trim of trailing content:', e);
+            const lastBrace = text.lastIndexOf('}');
+            if (lastBrace > 0) {
+                const cleanText = text.substring(0, lastBrace + 1);
+                DATA = JSON.parse(cleanText);
+            } else {
+                throw e;
+            }
+        }
 
         // Also fetch master stocks for sector icons & logos
         try {

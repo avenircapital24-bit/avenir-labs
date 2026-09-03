@@ -316,7 +316,8 @@ class OwnershipController extends Controller
         $filePath = Storage::disk('public')->path($latestSnapshot->file_path);
 
         return response()->file($filePath, [
-            'Content-Type' => 'application/json',
+            'Content-Type' => 'application/json; charset=utf-8',
+            'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'public, max-age=3600, stale-while-revalidate=86400',
         ]);
     }
