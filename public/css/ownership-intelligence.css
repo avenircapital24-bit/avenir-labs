@@ -197,11 +197,32 @@ body{margin:0;
 .afm b{color:var(--amber)}
 
 /* Tables */
-.tableWrap{overflow:auto}
+.tableWrap {
+  overflow-x: auto;
+  overflow-y: auto;
+  max-height: 600px;
+  position: relative;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(53, 208, 111, 0.4) rgba(11, 18, 16, 0.8);
+}
+.tableWrap::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.tableWrap::-webkit-scrollbar-track {
+  background: rgba(11, 18, 16, 0.8);
+}
+.tableWrap::-webkit-scrollbar-thumb {
+  background: rgba(53, 208, 111, 0.4);
+  border-radius: 4px;
+}
+.tableWrap::-webkit-scrollbar-thumb:hover {
+  background: rgba(53, 208, 111, 0.7);
+}
 .tbl{width:100%;border-collapse:collapse}
 .tbl th,.tbl td{padding:10px 12px;border-bottom:1px solid rgba(35,50,45,.7);text-align:left;white-space:nowrap}
 .tbl th{color:var(--muted);font-size:11.5px;font-weight:650;background:#0b1210;
-  position:sticky;top:0;letter-spacing:.02em}
+  position:sticky;top:0;z-index:10;letter-spacing:.02em;box-shadow: 0 1px 0 rgba(35,50,45,.9);}
 .tbl td{font-size:13px;color:var(--text2)}
 .tbl tr:hover td{background:rgba(53,208,111,.04)}
 .tbl tr:last-child td{border-bottom:none}
