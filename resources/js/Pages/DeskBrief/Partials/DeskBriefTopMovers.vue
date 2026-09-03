@@ -30,7 +30,13 @@ const tabs = [
   { id: 'net_sell', name: 'Top Net Sell Foreign' }
 ];
 
-const getStockLogo = (symbol) => `https://assets.stockbit.com/logos/companies/${symbol}.png`;
+const getStockLogo = (symbol) => `https://assets.stockbit.com/logos/companies/${symbol ? symbol.toUpperCase() : ''}.png`;
+
+function openTerminal(item) {
+  const code = item.code || item.symbol;
+  if (!code) return;
+  window.location.href = `/desk-brief/terminal?symbol=${code.toUpperCase()}`;
+}
 
 const currentItems = computed(() => {
   let list = [];
@@ -283,6 +289,7 @@ function getAvatarBg(symbol) {
         v-for="(item, idx) in currentItems"
         :key="(item.code || item.symbol) + idx"
         class="mover-row"
+        @click="openTerminal(item)"
       >
         <!-- Left: Logo + Symbol & Badge + Name -->
         <div class="mover-left">
@@ -449,16 +456,18 @@ function getAvatarBg(symbol) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 4px;
+  padding: 12px 6px;
   border-bottom: 1px solid var(--line, #1f1f1f);
-  transition: background 0.1s ease;
+  transition: background 0.15s ease;
   min-width: 0;
+  cursor: pointer;
+  border-radius: 6px;
 }
 .mover-row:last-child {
   border-bottom: none;
 }
 .mover-row:hover {
-  background: rgba(255, 255, 255, 0.02);
+  background: rgba(255, 255, 255, 0.05);
 }
 
 /* Mover Left */
