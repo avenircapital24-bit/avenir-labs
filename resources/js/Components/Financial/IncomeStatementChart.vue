@@ -241,7 +241,7 @@ const chartMinWidth = computed(() => {
 
 // Dynamic Chart Height based on responsive viewports
 const chartHeight = computed(() => {
-  return 260;
+  return 280;
 });
 
 // ApexCharts Options Computed
@@ -305,8 +305,9 @@ const chartOptions = computed(() => {
     xaxis: {
       categories: categories,
       labels: {
-        hideOverlappingLabels: true,
-        rotate: 0,
+        rotate: -45,
+        rotateAlways: true,
+        hideOverlappingLabels: false,
         style: {
           colors: '#7E8B87',
           fontSize: '10px',
