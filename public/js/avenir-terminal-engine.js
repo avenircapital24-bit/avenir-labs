@@ -9243,13 +9243,6 @@ function wireValTabs() {
   bind('vlIndTabs', 'indMetric', () => drawValuation(active));
 }
 
-
-/* ==================== AvMini — chart batang/garis interaktif ====================
-   Dipakai kartu fundamental. Berbeda dari Chart.js yang selalu memampatkan
-   seluruh titik ke dalam lebar kanvas, di sini lebar batang punya nilai
-   minimum: kalau tidak muat, tampilan digeser, bukan dipadatkan.
-   Interaksi: seret untuk menggeser, roda/pinch untuk zoom, klik ganda reset. */
-
 function AvMini(canvas, opt) {
   const cv = canvas, ctx = cv.getContext('2d');
   const S = {
@@ -9263,26 +9256,25 @@ function AvMini(canvas, opt) {
     bg: 'transparent', grid: 'rgba(255,255,255,0.05)', axis: '#22252c',
     text: '#7a808c', textHi: '#e8eaed', cross: 'rgba(232,234,237,.35)', tag: '#1c1f26',
   };
-  // Lorong sumbu dihitung dari lebar teks sebenarnya, bukan angka tetap.
-  // Sebelumnya label digambar di dalam area plot sehingga batang menabraknya.
   const PAD = { l: 10, r: 62, t: 14, b: 28 };
   const W = () => cv.clientWidth, H = () => cv.clientHeight;
   const plotW = () => W() - PAD.l - PAD.r;
   const plotH = () => H() - PAD.t - PAD.b;
   function measurePads() {
-    ctx.font = '10px "IBM Plex Mono",monospace';
+    const isMobile = (window.innerWidth || document.documentElement.clientWidth || 800) <= 768;
+    ctx.font = (isMobile ? '9px' : '10px') + ' "IBM Plex Mono",monospace';
     const by = bounds('y'), by1 = bounds('y1');
-    let r = 18;
-    if (by) ticks(by[0], by[1], 4).forEach(v => { r = Math.max(r, ctx.measureText(S.fmt(v)).width + 14); });
-    PAD.r = Math.min(96, Math.ceil(r));
-    let l = 10;
+    let r = isMobile ? 12 : 18;
+    if (by) ticks(by[0], by[1], 4).forEach(v => { r = Math.max(r, ctx.measureText(S.fmt(v)).width + (isMobile ? 6 : 14)); });
+    PAD.r = Math.min(isMobile ? 52 : 96, Math.ceil(r));
+    let l = isMobile ? 6 : 10;
     if (by1) {
       const tk = ticks(by1[0], by1[1], 4);
       const gapT = tk.length > 1 ? Math.abs(tk[1] - tk[0]) : 1;
       const dec = gapT < 0.1 ? 2 : gapT < 1 ? 1 : 0;
-      tk.forEach(v => { l = Math.max(l, ctx.measureText((S.fmt2 || S.fmt)(v, dec)).width + 14); });
+      tk.forEach(v => { l = Math.max(l, ctx.measureText((S.fmt2 || S.fmt)(v, dec)).width + (isMobile ? 6 : 14)); });
     }
-    PAD.l = Math.min(72, Math.ceil(l));
+    PAD.l = Math.min(isMobile ? 44 : 72, Math.ceil(l));
   }
   const step = () => plotW() / Math.max(1, S.i1 - S.i0);
   const xAt = i => PAD.l + (i - S.i0 + 0.5) * step();
@@ -9291,7 +9283,9 @@ function AvMini(canvas, opt) {
   function clamp() {
     const n = S.labels.length;
     let span = S.i1 - S.i0;
-    const maxSpan = Math.max(2, plotW() / S.minBar);   // inti: batang tak boleh tipis
+    const isMobile = (window.innerWidth || document.documentElement.clientWidth || 800) <= 768;
+    const effectiveMinBar = isMobile ? 16 : S.minBar;
+    const maxSpan = Math.max(n, Math.max(2, plotW() / effectiveMinBar));
     span = Math.min(Math.max(2, span), Math.min(n, maxSpan));
     if (S.i0 < 0) S.i0 = 0;
     if (S.i0 + span > n) S.i0 = Math.max(0, n - span);
@@ -9304,15 +9298,13 @@ function AvMini(canvas, opt) {
       for (let i = a; i <= b; i++) { const v = s.data[i]; if (v != null && isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
     });
     if (!isFinite(lo) || !isFinite(hi)) return null;
-    if (which === 'y') lo = Math.min(0, lo);            // batang berbasis nol
-    if (!(hi > lo)) { hi = lo + (Math.abs(lo) || 1) * .1; }   // rentang tak boleh nol
+    if (which === 'y') lo = Math.min(0, lo);
+    if (!(hi > lo)) { hi = lo + (Math.abs(lo) || 1) * .1; }
     const pad = (hi - lo) * .12;
     const out = [lo - (which === 'y' && lo === 0 ? 0 : pad), hi + pad];
     return (isFinite(out[0]) && isFinite(out[1]) && out[1] > out[0]) ? out : null;
   }
   function ticks(lo, hi, n) {
-    // Setiap tahap dijaga: langkah nol atau tak hingga pernah membuat
-    // perulangan di bawah tidak pernah berakhir dan menghentikan tab.
     const sp = hi - lo;
     if (!isFinite(sp) || sp <= 0) return [];
     const raw = sp / Math.max(1, n);
@@ -9349,34 +9341,15 @@ function AvMini(canvas, opt) {
       ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText(S.fmt(v), W() - PAD.r + 7, y);
     });
 
-    ctx.save();
-    ctx.beginPath(); ctx.rect(PAD.l, PAD.t - 4, plotW(), plotH() + 8); ctx.clip();
-    const bars = S.series.filter(s => s.type === 'bar');
-    // lebar kelompok batang dibatasi 52% jarak antar titik, dan tiap batang
-    // dalam kelompok diberi sela; sebelumnya 72% membuat batang saling dempet
-    const group = Math.min(step() * 0.52, 56);
-    const gap = bars.length > 1 ? 3 : 0;
-    const bw = Math.max(3, (group - gap * (bars.length - 1)) / Math.max(1, bars.length));
-    bars.forEach((s, si) => {
+    const isMobile = (window.innerWidth || document.documentElement.clientWidth || 800) <= 768;
+    ctx.save(); ctx.beginPath(); ctx.rect(PAD.l, PAD.t - 2, plotW(), plotH() + 4); ctx.clip();
+    const stp = step();
+    S.series.filter(s => s.type === 'bar').forEach(s => {
+      ctx.fillStyle = s.color;
+      const bw = Math.max(2, Math.min(stp * 0.72, stp - (isMobile ? 2 : 4)));
       for (let i = a; i <= b; i++) {
-        const cx = xAt(i) - group / 2 + si * (bw + gap);
-        const v = s.data[i];
-        if (v == null) {
-          // kuartal tanpa data digambar sebagai bingkai putus-putus, bukan
-          // dibiarkan kosong, supaya tidak terbaca sebagai nol atau bug
-          if (si) continue;
-          ctx.save();
-          ctx.strokeStyle = 'rgba(255,255,255,.14)'; ctx.setLineDash([3, 3]);
-          const yb = yAt(0), ht = plotH() * 0.3;
-          ctx.strokeRect(xAt(i) - group / 2 + .5, yb - ht + .5, group - 1, ht - 1);
-          ctx.setLineDash([]);
-          ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.textAlign = 'center';
-          ctx.fillText('n/a', xAt(i), yb - ht / 2);
-          ctx.restore();
-          continue;
-        }
-        ctx.fillStyle = s.color;
-        const y0 = yAt(0), y1 = yAt(v);
+        const v = s.data[i]; if (v == null) continue;
+        const cx = xAt(i) - bw / 2, y0 = yAt(0), y1 = yAt(v);
         ctx.fillRect(cx, Math.min(y0, y1), bw, Math.max(1, Math.abs(y1 - y0)));
       }
     });
@@ -9395,8 +9368,6 @@ function AvMini(canvas, opt) {
     ctx.restore();
     if (by1) {
       const tk = ticks(by1[0], by1[1], 4);
-      // desimal mengikuti jarak antar tick; tanpa ini rentang sempit
-      // menghasilkan label kembar seperti "85%" dua kali
       const gapT = tk.length > 1 ? Math.abs(tk[1] - tk[0]) : 1;
       const dec = gapT < 0.1 ? 2 : gapT < 1 ? 1 : 0;
       tk.forEach(v => {
@@ -9407,7 +9378,8 @@ function AvMini(canvas, opt) {
     }
 
     ctx.textAlign = 'center';
-    const every = Math.max(1, Math.round((b - a + 1) / Math.max(2, Math.floor(plotW() / 52))));
+    const labelThreshold = isMobile ? 26 : 52;
+    const every = Math.max(1, Math.round((b - a + 1) / Math.max(2, Math.floor(plotW() / labelThreshold))));
     for (let i = a; i <= b; i++) {
       if ((i - a) % every) continue;
       ctx.fillStyle = CLR.text; ctx.fillText(S.labels[i], xAt(i), H() - PAD.b / 2);
@@ -9425,7 +9397,6 @@ function AvMini(canvas, opt) {
       }
     } else if (S.onInfo) S.onInfo(b);
 
-    // penanda kalau masih ada data di luar layar
     if (S.i0 > 0.01) { ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText('‹', PAD.l + 2, PAD.t + 6); }
     if (S.i1 < S.labels.length - 0.01) { ctx.fillStyle = CLR.text; ctx.textAlign = 'right'; ctx.fillText('›', W() - PAD.r - 2, PAD.t + 6); }
   }
@@ -9442,6 +9413,21 @@ function AvMini(canvas, opt) {
     }
     S.cross = x; draw();
   });
+  cv.addEventListener('touchstart', e => {
+    if (e.touches && e.touches.length === 1) {
+      const t = e.touches[0]; const x = pos(t);
+      S.drag = { x, i0: S.i0, i1: S.i1 }; S.cross = x; draw();
+    }
+  }, { passive: true });
+  cv.addEventListener('touchmove', e => {
+    if (S.drag && e.touches && e.touches.length === 1) {
+      const t = e.touches[0]; const x = pos(t);
+      const di = -(x - S.drag.x) / step();
+      S.i0 = S.drag.i0 + di; S.i1 = S.drag.i1 + di; S.cross = x;
+      clamp(); draw();
+    }
+  }, { passive: true });
+  cv.addEventListener('touchend', () => { S.drag = null; });
   cv.addEventListener('wheel', e => {
     if (S.labels.length <= 2) return;
     e.preventDefault();
