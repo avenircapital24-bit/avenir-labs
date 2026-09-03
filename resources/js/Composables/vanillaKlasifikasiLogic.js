@@ -49,8 +49,28 @@ export function createKlasifikasiModule(ctx) {
 
       const barHtml = items.slice(0, 10).map((it, i) => `<span style="width:${it.pct.toFixed(2)}%;background:${CLS_COLORS[i % CLS_COLORS.length]}" title="${it.k}: ${it.pct.toFixed(2)}%"></span>`).join('');
       const legHtml = items.slice(0, 6).map((it, i) => `<span class="li"><span class="sw" style="background:${CLS_COLORS[i % CLS_COLORS.length]}"></span>${it.k} ${it.pct.toFixed(1)}%</span>`).join('');
-      return `<div class="groupCard"><div class="groupCardHead"><h3><span class="linkish" onclick="setSelected('E:${t}')">${t}</span></h3><div class="gc">${items.length} jenis pemegang</div></div>
-        <div class="groupCardBody"><div class="mbar" style="height:12px">${barHtml}</div><div class="blegend" style="margin-top:8px">${legHtml}</div></div></div>`;
+      const logoUrl = `https://assets.stockbit.com/logos/companies/${t.toUpperCase()}.png`;
+      const logoHtml = `<div class="stk-logo-wrap" style="width:28px;height:28px;border-radius:5px;background:#18221c;border:1px solid rgba(255,255,255,0.15);overflow:hidden;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+        <img src="${logoUrl}" alt="${t}" style="width:100%;height:100%;object-fit:contain;padding:1px" onerror="this.onerror=null;this.parentElement.innerHTML='<span style=\"font-size:10px;font-weight:800;color:#46C46E\">${t.slice(0,2)}</span>'" />
+      </div>`;
+
+      return `<div class="groupCard" style="cursor:pointer" onclick="window.openTerminal('${t}')">
+        <div class="groupCardHead" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <div style="display:flex;align-items:center;gap:10px">
+            ${logoHtml}
+            <div>
+              <h3 style="margin:0;font-size:14.5px;font-weight:800;color:#fff;display:flex;align-items:center;gap:6px">
+                <span>${t}</span>
+              </h3>
+              <div class="gc" style="font-size:11px;color:var(--muted)">${items.length} jenis pemegang</div>
+            </div>
+          </div>
+          <button type="button" class="btn-terminal-sm" style="background:rgba(63,179,107,0.12);border:1px solid rgba(63,179,107,0.35);color:#46C46E;font-size:11px;font-weight:700;padding:4px 8px;border-radius:6px;cursor:pointer;white-space:nowrap" onclick="event.stopPropagation();window.openTerminal('${t}')">
+            Terminal →
+          </button>
+        </div>
+        <div class="groupCardBody"><div class="mbar" style="height:12px">${barHtml}</div><div class="blegend" style="margin-top:8px">${legHtml}</div></div>
+      </div>`;
     }).join('');
     host.innerHTML = hero + bar + `<div class="groupGrid">${cards || '<p class="muted">Tidak ada emiten cocok.</p>'}</div>`;
     const si = document.getElementById('klasSearch');

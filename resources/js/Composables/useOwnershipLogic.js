@@ -55,6 +55,14 @@ export function setSelected(k) {
     selectedKey.value = k;
 }
 
+if (typeof window !== 'undefined') {
+  window.openTerminal = function(code) {
+    if (!code) return;
+    const sym = String(code).replace(/^[EIUBO]+:/, '').toUpperCase().trim();
+    window.location.href = `/desk-brief/terminal?symbol=${sym}`;
+  };
+}
+
 export const filteredInEdges = computed(() => (inEdges.value[selectedKey.value] || []).filter(e => e.pct >= minPct.value));
 export const filteredOutEdges = computed(() => (outEdges.value[selectedKey.value] || []).filter(e => e.pct >= minPct.value));
 
