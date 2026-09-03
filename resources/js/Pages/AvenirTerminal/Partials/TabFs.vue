@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onMounted, watch, computed, nextTick } from 'vue';
+import IncomeStatementChart from '@/Components/IncomeStatementChart.vue';
 
 const subTab = ref('income'); // 'income' | 'balance' | 'cashflow'
 const periodType = ref('Annual'); // 'Annual' | 'Quarterly'
@@ -636,7 +637,8 @@ onMounted(() => {
 
         <!-- Chart View -->
         <div v-else class="fs-chart-wrapper">
-          <div class="rsk-cw h300">
+          <IncomeStatementChart v-if="subTab === 'income'" :symbol="currentTicker" />
+          <div v-else class="rsk-cw h300">
             <canvas id="fsChartCanvas"></canvas>
           </div>
         </div>
