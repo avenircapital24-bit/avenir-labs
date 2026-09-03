@@ -229,19 +229,19 @@ const load = () => {
 const bounds = () => {
   let a = [], b = [];
   S.forEach((s, i) => { if (off.value.has(i)) return; s.pts.slice(-tail.value).forEach(p => { a.push(p.x); b.push(p.y); }); });
-  if (!a.length) { a = [98, 102]; b = [98, 102]; }
+  if (!a.length) { a = [99.5, 100.5]; b = [98, 102]; }
   
-  // PRD 7.7: Sumbu simetris terhadap 100, bentang = maksimum simpangan * 1.18, minimal +-2
-  let devX = Math.max(...a.map(x => Math.abs(x - 100)), 2.0);
-  let devY = Math.max(...b.map(y => Math.abs(y - 100)), 2.0);
-  let maxDev = Math.max(devX, devY);
-  let r = maxDev * 1.18;
+  // Sumbu simetris terhadap 100 dengan batas rX dan rY independen agar sebaran data mengisi penuh canvas
+  let devX = Math.max(...a.map(x => Math.abs(x - 100)), 0.3);
+  let devY = Math.max(...b.map(y => Math.abs(y - 100)), 1.2);
+  let rx = devX * 1.25;
+  let ry = devY * 1.25;
 
   return {
-    x0: 100 - r,
-    x1: 100 + r,
-    y0: 100 - r,
-    y1: 100 + r
+    x0: 100 - rx,
+    x1: 100 + rx,
+    y0: 100 - ry,
+    y1: 100 + ry
   };
 };
 
@@ -265,12 +265,13 @@ const draw = () => {
   ['IMPROVING', '#5FA0D8', PAD.l + 8, PAD.t + 6, 'left']]
     .forEach(([t, c, x, y, al]) => { ctx.fillStyle = c + 'aa'; ctx.textAlign = al; ctx.fillText(t, x, y); });
   ctx.strokeStyle = '#242424'; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
-  const sp = B.x1 - B.x0, step = sp > 6 ? 2 : sp > 3 ? 1 : 0.5;
-  for (let v = Math.ceil(B.x0 / step) * step; v < B.x1; v += step) {
+  const spX = B.x1 - B.x0, stepX = spX > 10 ? 4 : spX > 5 ? 2 : spX > 2 ? 1 : spX > 0.8 ? 0.2 : 0.1;
+  const spY = B.y1 - B.y0, stepY = spY > 10 ? 4 : spY > 5 ? 2 : spY > 2 ? 1 : spY > 0.8 ? 0.2 : 0.1;
+  for (let v = Math.ceil(B.x0 / stepX) * stepX; v < B.x1; v += stepX) {
     if (Math.abs(v - 100) < 1e-9) continue;
     const X = Math.round(sx(v)) + .5; ctx.beginPath(); ctx.moveTo(X, PAD.t); ctx.lineTo(X, PAD.t + PH); ctx.stroke();
   }
-  for (let v = Math.ceil(B.y0 / step) * step; v < B.y1; v += step) {
+  for (let v = Math.ceil(B.y0 / stepY) * stepY; v < B.y1; v += stepY) {
     if (Math.abs(v - 100) < 1e-9) continue;
     const Y = Math.round(sy(v)) + .5; ctx.beginPath(); ctx.moveTo(PAD.l, Y); ctx.lineTo(PAD.l + PW, Y); ctx.stroke();
   }
@@ -280,9 +281,9 @@ const draw = () => {
   ctx.beginPath(); ctx.moveTo(PAD.l, Math.round(y100) + .5); ctx.lineTo(PAD.l + PW, Math.round(y100) + .5); ctx.stroke();
   ctx.font = isMobile ? '10px Arial' : '9px Arial'; ctx.fillStyle = '#565651';
   ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-  for (let v = Math.ceil(B.x0 / step) * step; v < B.x1; v += step) ctx.fillText(v.toFixed(step < 1 ? 1 : 0), sx(v), PAD.t + PH + 7);
+  for (let v = Math.ceil(B.x0 / stepX) * stepX; v < B.x1; v += stepX) ctx.fillText(v.toFixed(stepX < 1 ? 1 : 0), sx(v), PAD.t + PH + 7);
   ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-  for (let v = Math.ceil(B.y0 / step) * step; v < B.y1; v += step) ctx.fillText(v.toFixed(step < 1 ? 1 : 0), PAD.l - 8, sy(v));
+  for (let v = Math.ceil(B.y0 / stepY) * stepY; v < B.y1; v += stepY) ctx.fillText(v.toFixed(stepY < 1 ? 1 : 0), PAD.l - 8, sy(v));
   ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#7C7C76'; ctx.font = isMobile ? '700 10px Arial' : '700 9px Arial';
   ctx.fillText('RS-RATIO  →  kekuatan relatif', PAD.l + PW / 2, PAD.t + PH + 18);
   ctx.save(); ctx.translate(13, PAD.t + PH / 2); ctx.rotate(-Math.PI / 2);
