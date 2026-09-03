@@ -75,12 +75,21 @@ const isLoggedIn = computed(() => !!page.props.auth?.user);
 // Terkunci jika is_paid dan tidak unlocked
 const isLocked = computed(() => props.research.is_paid && !props.research.is_unlocked);
 
-// Konten mengandung HTML kustom dari file website jika ada class art-page, av-ai-institutional, atau style tag
 const hasCustomHtml = computed(() => {
-    return props.research.content && (
-        props.research.content.includes('art-page') || 
-        props.research.content.includes('av-ai-institutional') ||
-        props.research.content.includes('<style')
+    if (!props.research?.content) return false;
+    const content = props.research.content;
+    return (
+        content.includes('art-page') || 
+        content.includes('av-ai-institutional') ||
+        content.includes('av-ss') ||
+        content.includes('ss-facts') ||
+        content.includes('ss-deck') ||
+        content.includes('<style') ||
+        content.includes('<table') ||
+        content.includes('<section') ||
+        content.includes('<svg') ||
+        content.includes('<iframe') ||
+        content.includes('class=')
     );
 });
 

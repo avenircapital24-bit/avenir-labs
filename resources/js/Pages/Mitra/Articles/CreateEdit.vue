@@ -71,7 +71,8 @@ const form = useForm({
 
 const initialContent = ref(props.article?.content || '');
 const hasRawHtmlTags = (str) => {
-  return typeof str === 'string' && (
+  if (typeof str !== 'string' || !str) return false;
+  return (
     str.includes('<!DOCTYPE') ||
     str.includes('<html') ||
     str.includes('<style') ||
@@ -79,7 +80,11 @@ const hasRawHtmlTags = (str) => {
     str.includes('<section') ||
     str.includes('<svg') ||
     str.includes('<iframe') ||
-    str.includes('class=')
+    str.includes('class=') ||
+    str.includes('av-ss') ||
+    str.includes('ss-facts') ||
+    str.includes('art-page') ||
+    str.includes('av-ai-institutional')
   );
 };
 

@@ -64,7 +64,8 @@ const isFormValid = computed(() => {
 });
 
 const hasRawHtmlTags = (str) => {
-  return typeof str === 'string' && (
+  if (typeof str !== 'string' || !str) return false;
+  return (
     str.includes('<!DOCTYPE') ||
     str.includes('<html') ||
     str.includes('<style') ||
@@ -72,7 +73,11 @@ const hasRawHtmlTags = (str) => {
     str.includes('<section') ||
     str.includes('<svg') ||
     str.includes('<iframe') ||
-    str.includes('class=')
+    str.includes('class=') ||
+    str.includes('av-ss') ||
+    str.includes('ss-facts') ||
+    str.includes('art-page') ||
+    str.includes('av-ai-institutional')
   );
 };
 
@@ -96,6 +101,13 @@ const handleHtmlFileUpload = (e) => {
     const rawHtml = event.target.result;
     form.content = rawHtml;
     isRawHtmlMode.value = true;
+
+    if (!form.title || form.title.trim() === '') {
+      const match = rawHtml.match(/<title[^>]*>(.*?)<\/title>/i) || rawHtml.match(/<h1[^>]*>(.*?)<\/h1>/i);
+      if (match && match[1]) {
+        form.title = match[1].replace(/<[^>]*>/g, '').trim();
+      }
+    }
   };
   reader.readAsText(file);
 };
@@ -186,7 +198,10 @@ const processBase64ImagesInContent = async (htmlContent) => {
 };
 
 const submit = async (onSuccessCb = null, onErrorCb = null) => {
-  let html = (quillInstance.value && !isRawHtmlMode.value) ? quillInstance.value.root.innerHTML : form.content;
+  let html = form.content;
+  if (!isRawHtmlMode.value && quillInstance.value?.root) {
+    html = quillInstance.value.root.innerHTML;
+  }
   if (html && html.includes('data:image/')) {
     html = await processBase64ImagesInContent(html);
   }

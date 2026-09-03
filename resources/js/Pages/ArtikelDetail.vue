@@ -78,7 +78,21 @@ const isLocked = computed(() => {
 });
 
 const hasCustomHtml = computed(() => {
-    return props.article.content && props.article.content.includes('art-page');
+    if (!props.article?.content) return false;
+    const content = props.article.content;
+    return (
+        content.includes('art-page') || 
+        content.includes('av-ss') ||
+        content.includes('ss-facts') ||
+        content.includes('ss-deck') ||
+        content.includes('av-ai-institutional') ||
+        content.includes('<style') ||
+        content.includes('<table') ||
+        content.includes('<section') ||
+        content.includes('<svg') ||
+        content.includes('<iframe') ||
+        content.includes('class=')
+    );
 });
 
 // ── Like ──────────────────────────────────────────────────────────────────
