@@ -889,16 +889,17 @@ function drawNet(svg){
   const nodeStr=nodes.map(n=>{
     const r=nodeRadius(n.key,center); const cls=nodeClass(n.key,center);
     const e=ent(n.key);
-    let ticker=e.ticker || (n.key.startsWith('E:') ? n.key.slice(2) : null);
+    const rawKey = n.key.replace(/^[EI]:/, '').trim().toUpperCase();
+    let ticker=e.ticker || (MASTER_MAP[rawKey] ? rawKey : (n.key.startsWith('E:') ? n.key.slice(2).toUpperCase() : (rawKey.length <= 5 ? rawKey : null)));
     let stockObj = ticker ? MASTER_MAP[ticker] : null;
     
     if(!stockObj) {
-      const cleanLbl = (e.label || n.key.replace(/^[EI]:/, '')).replace(/,?\s*TBK\.?/gi, '').replace(/^PT\.?\s*/gi, '').replace(/\./g, '').trim().toUpperCase();
-      stockObj = NAME_TO_STOCK_MAP[cleanLbl] || NAME_TO_STOCK_MAP[e.label ? e.label.toUpperCase() : ''];
+      const cleanLbl = (e.label || rawKey).replace(/,?\s*TBK\.?/gi, '').replace(/^PT\.?\s*/gi, '').replace(/\./g, '').trim().toUpperCase();
+      stockObj = NAME_TO_STOCK_MAP[cleanLbl] || NAME_TO_STOCK_MAP[rawKey] || NAME_TO_STOCK_MAP[e.label ? e.label.toUpperCase() : ''];
       if(stockObj) ticker = stockObj.code;
     }
 
-    const ini=(ticker||(e.label||'?')).slice(0,2).toUpperCase();
+    const ini=(ticker||(e.label||rawKey||'?')).slice(0,2).toUpperCase();
     const rawLogo=(ticker && LOGOS_MAP[ticker]) ? LOGOS_MAP[ticker] : (stockObj && stockObj.logo_url ? stockObj.logo_url : (e.logo_url || null));
     
     let href = null;
@@ -918,7 +919,8 @@ function drawNet(svg){
       clipDefs.push(`<clipPath id="${cid}"><circle r="${r-1.5}"/></clipPath>`);
       return `<g class="netnode haslogo" data-key="${n.key}"><circle r="${r}" class="${cls}" stroke-width="2"/><image href="${href}" x="${-(r-1.5)}" y="${-(r-1.5)}" width="${(r-1.5)*2}" height="${(r-1.5)*2}" clip-path="url(#${cid})" preserveAspectRatio="xMidYMid slice"/></g>`;
     }
-    return `<g class="netnode" data-key="${n.key}"><circle r="${r}" class="${cls}" stroke-width="2"/><text class="ini">${ini}</text></g>`;
+    const fontSize = Math.max(10, Math.round(r * 0.45));
+    return `<g class="netnode" data-key="${n.key}"><circle r="${r}" class="${cls}" stroke-width="2"/><text class="ini" y="0.35em" text-anchor="middle" font-weight="800" font-size="${fontSize}px" fill="#ffffff">${ini}</text></g>`;
   }).join('');
   const labelStr=nodes.map(n=>{
     const e=ent(n.key); const isC=n.key===center; const lbl=e.ticker||shortLabel(e.label,14);
