@@ -70,7 +70,7 @@ const wrapTablesInScrollContainer = () => {
         tables.forEach(table => {
             let parent = table.parentElement;
             const pClass = parent ? (parent.getAttribute('class') || '') : '';
-            
+
             if (parent && (
                 parent.classList.contains('table-responsive-wrapper') ||
                 parent.classList.contains('art-table-wrap') ||
@@ -111,7 +111,7 @@ const hasCustomHtml = computed(() => {
     if (!props.research?.content) return false;
     const content = props.research.content;
     return (
-        content.includes('art-page') || 
+        content.includes('art-page') ||
         content.includes('av-') ||
         content.includes('-facts') ||
         content.includes('-fact') ||
@@ -378,25 +378,25 @@ const jsonLdSchema = computed(() => {
         <meta v-if="seoKeywords" name="keywords" :content="seoKeywords" />
         <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
         <link rel="canonical" :href="pageUrl" />
-        
+
         <meta property="og:title" :content="ogTitle" />
         <meta property="og:description" :content="ogDescription" />
         <meta property="og:type" content="article" />
         <meta property="og:url" :content="pageUrl" />
         <meta property="og:image" :content="seoImage" />
-        
+
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" :content="ogTitle" />
         <meta name="twitter:description" :content="ogDescription" />
         <meta name="twitter:image" :content="seoImage" />
-        
+
         <!-- GEO Tags -->
         <meta name="geo.region" content="ID" />
         <meta name="geo.placename" content="Indonesia" />
         <meta name="geo.position" content="-0.789275;113.921327" />
         <meta name="ICBM" content="-0.789275, 113.921327" />
         <meta name="language" content="id-ID" />
-        
+
         <!-- JSON-LD Article Schema -->
         <component :is="'script'" type="application/ld+json">
             {{ JSON.stringify(jsonLdSchema) }}
@@ -539,7 +539,7 @@ const jsonLdSchema = computed(() => {
       <div v-show="showComments" class="kdp-container mt-4 mb-8">
         <div class="comments-card w-full">
           <h3 class="comments-title">Komentar</h3>
-          
+
           <form @submit.prevent="submitComment" class="comment-form mb-8">
             <div v-if="!isLoggedIn" class="mb-4">
               <input v-model="commentForm.guest_name" type="text" placeholder="Nama Anda (Guest)" class="w-full bg-[#1e293b] text-white border border-slate-700 rounded-lg px-4 py-2 focus:outline-none focus:border-emerald-500" />
@@ -613,15 +613,18 @@ const jsonLdSchema = computed(() => {
             </div>
           </div>
 
-          <!-- Actions -->
+          <!-- Posisi download konsisten; state terkunci ditutup oleh access layer -->
           <div class="ac-actions">
-            <template v-if="isLocked">
-              <Link :href="route('login')" class="ac-btn-download">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                  Login untuk Mengunduh PDF
-              </Link>
-              <p class="text-[10px] text-center text-slate-500 mt-3 px-2">Anda memerlukan akses Premium untuk mengunduh laporan ini.</p>
-            </template>
+            <div v-if="isLocked" class="ac-download-lock">
+              <button type="button" disabled class="ac-btn-download ac-btn-download--blurred" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                Unduh PDF Lengkap
+              </button>
+              <span class="ac-download-gate" aria-label="Unduhan khusus pelanggan premium">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                Khusus premium
+              </span>
+            </div>
             <template v-else>
               <a v-if="research.pdf_path" :href="`/katalog/${research.id}/download`" target="_blank" download class="ac-btn-download shadow-lg shadow-emerald-500/20">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
@@ -638,10 +641,10 @@ const jsonLdSchema = computed(() => {
       <!-- ─── MAIN CONTENT AREA ──────────────────────────────── -->
       <div class="kdp-content-area" :class="{ 'is-custom': isHtmlFormat || hasCustomHero }">
         <div class="kdp-container">
-          
+
           <!-- Full HTML Content (Format HTML Interaktif / Legacy Custom HTML) -->
           <div v-if="isHtmlFormat || hasCustomHero" class="guest-lock-wrap my-6" :class="{ 'is-guest': isLocked }">
-            
+
             <!-- Custom Breadcrumb for Legacy Custom Hero Pages -->
             <div v-if="hasCustomHero" class="kdp-custom-breadcrumb">
               <a href="/katalog" class="kdp-bc-link-custom">
@@ -672,14 +675,8 @@ const jsonLdSchema = computed(() => {
       </div>
 
       <!-- Sticky Bottom Action Bar (Mobile Only - Hanya untuk Format PDF) -->
-      <div v-if="research.format_type === 'pdf'" class="kdp-sticky-bottom block md:hidden">
-         <template v-if="isLocked">
-            <Link :href="route('login')" class="ac-btn-download w-full">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                Login untuk Mengunduh PDF
-            </Link>
-         </template>
-         <template v-else>
+      <div v-if="research.format_type === 'pdf' && !isLocked" class="kdp-sticky-bottom block md:hidden">
+         <template>
             <a v-if="research.pdf_path" :href="`/katalog/${research.id}/download`" target="_blank" download class="ac-btn-download w-full shadow-lg shadow-emerald-500/20">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
               Unduh PDF Lengkap
@@ -1055,6 +1052,38 @@ const jsonLdSchema = computed(() => {
 .ac-btn-download:hover {
   background: #059669;
   transform: translateY(-2px);
+}
+
+.ac-download-lock {
+  position: relative;
+  width: 100%;
+  min-height: 50px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #0d1512;
+}
+.ac-btn-download--blurred {
+  filter: blur(3px);
+  opacity: 0.34;
+  pointer-events: none;
+  transform: scale(1.015);
+}
+.ac-download-gate {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: #ecfdf5;
+  background: rgba(9, 18, 14, 0.64);
+  border: 1px solid rgba(52, 211, 153, 0.26);
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  backdrop-filter: blur(3px);
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
 }
 
 .ac-btn-disabled {
