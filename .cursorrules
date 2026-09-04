@@ -126,7 +126,10 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
     - **Tab Technical & Risk (`TA`), Transaksi (`TX`), & Pola (`PT`)**: Dimuat dari tabel `stock_prices` (Diisi via Upload Excel Stock Summary Harian IDX di **`/admin/eod-uploads`**).
     - **Tab Flow (`FL`)**: Dimuat dari tabel `foreign_flow_daily` & `stock_prices` (Diisi via Upload Excel Stock Summary Harian IDX di **`/admin/eod-uploads`**).
     - **Tab Algo (`AL`) & Quant (`QT`)**: Dimuat dari kombinasi `stock_prices` & `emiten_financials` (Diisi via Upload Excel EOD di **`/admin/eod-uploads`** & Excel Keuangan di **`/admin/financial-ratios`**).
-    - Referensi detail pemetaan lengkap dapat dibaca di **`docs/22-Avenir-Terminal-Data-Mapping.md`**.
+12. **Aturan Perhitungan Standar Rasio Keuangan & Konversi Kuartalan (Standard Financial Ratio & Discrete Quarter Rules - Stockbit Baseline)**:
+    - **P/E Ratio (TTM Baseline)**: P/E Ratio WAJIB dihitung dari `Harga_Saham / EPS_TTM` (Jumlah EPS 4 Kuartal Terakhir). DILARANG MEMBAGI HARGA DENGAN EPS KUARTAL TUNGGAL (yang menyebabkan P/E melonjak 4x lipat seperti ACES 38.91 padahal acuan Stockbit adalah 8.00).
+    - **Ekstraksi Discrete 3-Month Kuartalan**: Laporan Keuangan IDX XBRL yang bersifat kumulatif (Q2 6-bulan, Q3 9-bulan, FY 12-bulan) WAJIB dikonversi menjadi angka **Discrete 3-Bulanan Murni** (`Q2_discrete = Q2_cumulative - Q1`, `Q3_discrete = Q3_cumulative - Q2_cumulative`, `Q4_discrete = FY - Q3_cumulative`) agar tidak terjadi deviasi/anomali angka negatif pada kuartal akhir.
+    - **Keseragaman Visual Grafik & Legenda**: Komponen perbandingan Sektor & Sub-Industri di Avenir Terminal WAJIB menggunakan **Line Chart** yang konsisten dengan legenda warna yang terpadu di seluruh modul.
 
 **PENTING**: Jika instruksi dari pengguna kurang jelas atau Anda ragu mengenai struktur data, selesaikan dengan bertanya terlebih dahulu. Selalu berikan jawaban megenai analisa yang singkat, padat, dan langsung ke inti.
 
