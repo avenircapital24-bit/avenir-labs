@@ -755,77 +755,6 @@ function seedRand(str){let h=2166136261;for(let k=0;k<str.length;k++){h^=str.cha
 
 /* Bangun N kuartal ke belakang dari snapshot emiten. Semua nilai fundamental dalam miliar IDR.
    Jika emiten punya data kuartalan ASLI di QREAL (dari Sectors API), pakai itu. */
-function buildQuarters(i,N){
-  N=N||8;
-  if (!i) return { real: false, empty: true, labels: [], rev: [], op: [], ni: [], eps: [], npm: [], roe: [], roa: [], as: [], lb: [], eq: [], px: [], per: [], pbv: [], der: [], cfo: [], cfi: [], cff: [], releaseDate: [] };
-
-  // ---- DATA ASLI (Sectors API) bila tersedia dan memiliki deret data lebih dari 1 kuartal ----
-  if(typeof QREAL!=='undefined' && QREAL[i.c]){
-    const q=QREAL[i.c];
-    if(q.labels && q.labels.length > 1){
-      return {
-        real:true, note:q.note||null, priceHistFull:q.priceHistFull!==false, labels:q.labels.slice(),
-        rev:q.rev.slice(), op:q.op.slice(), ni:q.ni.slice(), eps:q.eps.slice(),
-        npm:q.npm.slice(), roe:q.roe.slice(), roa:q.roa.slice(),
-        as:q.as.slice(), lb:q.lb.slice(), eq:q.eq.slice(),
-        px:q.px.slice(), per:q.per.slice(), pbv:q.pbv.slice(), der:q.der.slice(),
-        cfo:q.cfo.slice(), cfi:q.cfi.slice(), cff:q.cff.slice(),
-        releaseDate:q.labels.slice()
-      };
-    }
-  }
-
-  // ---- fallback: DATA CONTOH (dummy) 8 Kuartal ----
-  const rnd=seedRand(i.c);
-  const jit=(base,amp)=>base*(1+(rnd()*2-1)*amp);
-  const fd=(i.fd||'03/31/2026');
-  let em=3, ey=2026;
-  const mm=fd.match(/(\d{2})\/(\d{2})\/(\d{4})/);
-  if(mm){em=+mm[1];ey=+mm[3];}
-  let q=Math.max(1,Math.min(4,Math.ceil(em/3)));
-  const labels=[];
-  {let qq=q,yy=ey;const tmp=[];for(let k=0;k<N;k++){tmp.push(`${yy} Q${qq}`);qq--;if(qq<1){qq=4;yy--;}}labels.push(...tmp.reverse());}
-
-  let rev0=Math.abs(i.sl)||Math.abs(i.pf)*4||100; if (rev0 > 1e6) rev0 /= 1e9;
-  let ni0 = i.pf!=null? i.pf : rev0*0.1; if (Math.abs(ni0) > 1e6) ni0 /= 1e9;
-  let npm0= i.npm!=null? i.npm/100 : (rev0? ni0/rev0:0.1);
-  let as0 = i.as||rev0*3; if (Math.abs(as0) > 1e6) as0 /= 1e9;
-  let lb0 = i.lb||as0*0.5; if (Math.abs(lb0) > 1e6) lb0 /= 1e9;
-  let eq0 = i.eq||(as0-lb0); if (Math.abs(eq0) > 1e6) eq0 /= 1e9;
-  let eps0= i.eps!=null? i.eps : 100;
-  let px0 = i.px||1000;
-
-  const out={real:false, note:'Data contoh (dummy) 8 kuartal', priceHistFull:false, labels, rev:[], ni:[], op:[], eps:[], npm:[], roe:[], roa:[], as:[], lb:[], eq:[], px:[], per:[], pbv:[], cfo:[], cfi:[], cff:[], releaseDate:[]};
-  for(let k=0;k<N;k++){
-    const t=k/(N-1);
-    const growth=0.82+0.18*t;
-    const rev=jit(rev0*growth,0.05);
-    const npm=Math.max(-0.5,Math.min(0.6, jit(npm0,0.12)));
-    const ni = rev*npm;
-    const op = ni*jit(1.28,0.06);
-    const eps= eps0*growth*jit(1,0.04);
-    const as = as0*(0.9+0.1*t)*jit(1,0.02);
-    const eq = eq0*(0.9+0.1*t)*jit(1,0.02);
-    const lb = as-eq;
-    const roe= eq? (ni/eq)*100 : null;
-    const roa= as? (ni/as)*100 : null;
-    const px = px0*(0.75+0.25*t)*jit(1,0.06);
-    const per= eps>0? px/(eps): null;
-    const bvps= eq*1e9 / ((eps? (ni*1e9/eps):1e9));
-    const pbv= bvps>0? px/bvps : null;
-    const cfo= ni*jit(1.15,0.15);
-    const cfi= -Math.abs(rev)*jit(0.12,0.4);
-    const cff= (cfo+cfi)*-jit(0.55,0.5);
-    out.rev.push(rev); out.ni.push(ni); out.op.push(op); out.eps.push(eps);
-    out.npm.push(npm*100); out.roe.push(roe); out.roa.push(roa);
-    out.as.push(as); out.lb.push(lb); out.eq.push(eq);
-    out.px.push(px); out.per.push(per); out.pbv.push(pbv);
-    out.cfo.push(cfo); out.cfi.push(cfi); out.cff.push(cff);
-    out.releaseDate.push(labels[k]);
-  }
-  const L=N-1;
-  out.rev[L]=rev0; out.ni[L]=ni0; out.eps[L]=eps0; out.as[L]=as0; out.lb[L]=lb0; out.eq[L]=eq0;
-  if (i.roe != null) out.roe[L]=i.roe;
   if (i.roa != null) out.roa[L]=i.roa;
   if (i.npm != null) out.npm[L]=i.npm;
   if (i.per != null) out.per[L]=i.per;
@@ -7623,75 +7552,42 @@ function getSubIndCode(secName, subIndName) {
 
 function getOrBuildFinData(code) {
   if (!code) code = typeof active !== 'undefined' ? active : 'AALI';
-  if (typeof window !== 'undefined' && window.FINDATA && window.FINDATA.fin && window.FINDATA.fin[code]) {
-    const cached = window.FINDATA.fin[code];
-    if (!cached.ss && cached.sec) {
-      let i = (typeof byCode !== 'undefined' && byCode.get) ? byCode.get(code) : null;
-      cached.ss = getSubIndCode(cached.sec, i ? i.si : null);
-    }
-    return cached;
+
+  // 1. Cek data QREAL resmi dari Database Backend (window.__TERMINAL_DB.QREAL / window.QREAL / QREAL)
+  const qRealObj = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.QREAL && window.__TERMINAL_DB.QREAL[code])
+    ? window.__TERMINAL_DB.QREAL[code]
+    : ((typeof QREAL !== 'undefined' && QREAL && QREAL[code]) ? QREAL[code] : null);
+
+  if (qRealObj && qRealObj.labels && qRealObj.labels.length > 0) {
+    let i = (typeof byCode !== 'undefined' && byCode.get) ? byCode.get(code) : null;
+    const secName = i ? (i.s || 'General') : 'General';
+    const subName = i ? (i.si || 'General') : 'General';
+    qRealObj.sec = secName;
+    qRealObj.ss = (i && i.ss) ? i.ss : getSubIndCode(secName, subName);
+    return qRealObj;
   }
+
+  // 2. Jika emiten belum diupload Excel-nya di Admin Panel (0 kuartal),
+  // Murni kembalikan empty state tanpa data sintetis/dummy
   let i = (typeof byCode !== 'undefined' && byCode.get) ? byCode.get(code) : null;
-  if (!i) {
-    i = { c: code, n: code + ' Tbk', s: 'Energy', si: 'General', sl: 10000, pf: 1500, npm: 15, roe: 16, roa: 10, eps: 120, der: 0.45, px: 2000, per: 8.5, pbv: 1.2, as: 30000, lb: 10000, eq: 20000, fd: '03/31/2026' };
-  }
-  const Q = (typeof buildQuarters === 'function') ? buildQuarters(i, 8) : {
-    labels: ['Q1 24', 'Q2 24', 'Q3 24', 'Q4 24', 'Q1 25', 'Q2 25', 'Q3 25', 'Q4 25'],
-    rev: [1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700],
-    op: [300, 320, 340, 360, 380, 400, 420, 440],
-    ni: [200, 220, 240, 260, 280, 300, 320, 340],
-    as: [25000, 26000, 27000, 28000, 29000, 30000, 31000, 32000],
-    lb: [10000, 10500, 11000, 11500, 12000, 12500, 13000, 13500],
-    eq: [15000, 15500, 16000, 16500, 17000, 17500, 18000, 18500],
-    der: [0.67, 0.68, 0.69, 0.70, 0.71, 0.71, 0.72, 0.73],
-    cfo: [250, 270, 290, 310, 330, 350, 370, 390],
-    cfi: [-100, -110, -120, -130, -140, -150, -160, -170],
-    cff: [-50, -60, -70, -80, -90, -100, -110, -120],
-    eps: [20, 22, 24, 26, 28, 30, 32, 34],
-    roe: [14, 14.5, 15, 15.5, 16, 16.5, 17, 17.5],
-    roa: [8, 8.5, 9, 9.5, 10, 10.5, 11, 11.5],
-    npm: [15, 15.2, 15.5, 15.8, 16, 16.2, 16.5, 16.8],
-    per: [8, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7],
-    pbv: [1.1, 1.12, 1.15, 1.18, 1.2, 1.22, 1.25, 1.28]
-  };
-  const secName = i ? (i.s || 'Energy') : 'Energy';
+  const secName = i ? (i.s || 'General') : 'General';
   const subName = i ? (i.si || 'General') : 'General';
   const subCode = (i && i.ss) ? i.ss : getSubIndCode(secName, subName);
 
-  const fd = {
-    labels: Q.labels,
-    rev_q: Q.rev,
-    ebt_q: Q.op,
-    ni_q: Q.ni,
-    po_q: Q.ni,
-    rev_yoy: Q.rev_yoy,
-    ni_yoy: Q.ni_yoy,
-    rev_ttm_yoy: Q.rev_ttm_yoy,
-    ni_ttm_yoy: Q.ni_ttm_yoy,
-    as: Q.as,
-    lb: Q.lb,
-    eq: Q.eq,
-    der: Q.der ? Q.der.map(v => v != null ? v : (i.der || 0.45)) : Array(Q.labels.length).fill(i.der || 0.45),
-    cfo: Q.cfo,
-    cfi: Q.cfi,
-    cff: Q.cff,
-    eps: Q.eps,
-    roe: Q.roe,
-    roa: Q.roa,
-    npm: Q.npm,
-    per: Q.per,
-    pbv: Q.pbv,
+  return {
+    empty: true,
+    no_data: true,
+    labels: [],
+    rev_q: [], ebt_q: [], ni_q: [], po_q: [],
+    rev_a: [], ebt_a: [], ni_a: [], po_a: [],
+    as: [], lb: [], eq: [],
+    eps: [], bvps: [], roe: [], roa: [], der: [], npm: [], per: [], pbv: [],
+    cfo: [], cfi: [], cff: [],
     sec: secName,
     ss: subCode,
-    asof: (i && i.fd) ? i.fd : (Q.labels && Q.labels.length ? Q.labels[Q.labels.length - 1] : '-'),
+    asof: '-',
     name: i ? i.n : code
   };
-  if (typeof window !== 'undefined') {
-    if (!window.FINDATA) window.FINDATA = { fin: {} };
-    if (!window.FINDATA.fin) window.FINDATA.fin = {};
-    window.FINDATA.fin[code] = fd;
-  }
-  return fd;
 }
 
 function drawIncome(code) {
@@ -8320,62 +8216,32 @@ function getFin(code) {
     return obj;
   }
 
+  // Jika emiten belum diupload Excel-nya di Admin Panel (0 kuartal), kembalikan empty object
   const s = (typeof byCode !== 'undefined' && byCode.has && byCode.has(code)) ? byCode.get(code)
           : ((typeof EMLIST !== 'undefined' && Array.isArray(EMLIST) ? EMLIST.find(x => x.c === code) : null) || { c: code, n: code });
-  if (s) {
-    const bq = buildQuarters(s, 16);
-    const sharesEst = (s.total_equity && s.book_value && s.book_value > 0) ? (s.total_equity / s.book_value) : (s.sh || null);
-    const sh = bq.labels.map(() => sharesEst);
 
-    const rev_ttm = bq.rev.map((_, i, arr) => {
-      if (i < 3) return arr.slice(0, i + 1).reduce((sum, val) => sum + val, 0) * (4 / (i + 1));
-      return arr.slice(i - 3, i + 1).reduce((sum, val) => sum + val, 0);
-    });
-    const ni_ttm = bq.ni.map((_, i, arr) => {
-      if (i < 3) return arr.slice(0, i + 1).reduce((sum, val) => sum + val, 0) * (4 / (i + 1));
-      return arr.slice(i - 3, i + 1).reduce((sum, val) => sum + val, 0);
-    });
+  const emptyObj = {
+    c: code,
+    name: s ? (s.n || s.name || code) : code,
+    sec: s ? (s.s || s.sector || 'General') : 'General',
+    sub: s ? (s.si || s.sub_industry || '') : '',
+    ss: s ? (s.si || s.sub_industry || '') : '',
+    empty: true,
+    no_data: true,
+    labels: [],
+    periods: [],
+    rev_q: [], op_q: [], ni_q: [], ebt_q: [], po_q: [],
+    cfo_q: [], cfi_q: [], cff_q: [], capex_q: [], fcf_q: [],
+    as: [], cash: [], inv: [], lb: [], debt: [], eq: [],
+    as_q: [], cash_q: [], inv_q: [], lb_q: [], debt_q: [], eq_q: [],
+    eps: [], bvps: [], roe: [], roa: [], npm_ttm: [], npm: [],
+    pe: [], per: [], pbv: [], der: [], sh_q: [], div_q: [], payout_q: [], yield_q: [],
+    rev_ttm: [], ni_ttm: [], sh: [],
+    qreal: false
+  };
 
-    const obj = {
-      c: code,
-      name: s.n || s.name || code,
-      sec: s.s || s.sector || 'General',
-      sub: s.si || s.sub_industry || '',
-      ss: s.si || s.sub_industry || '',
-      labels: bq.labels,
-      periods: bq.releaseDate,
-      rev_q: bq.rev,
-      op_q: bq.op,
-      ni_q: bq.ni,
-      ebt_q: bq.ni.map(v => v != null ? v * 1.25 : null),
-      po_q: bq.ni,
-      cfo_q: bq.cfo,
-      cfi_q: bq.cfi,
-      cff_q: bq.cff,
-      as: bq.as,
-      lb: bq.lb,
-      eq: bq.eq,
-      as_q: bq.as,
-      lb_q: bq.lb,
-      eq_q: bq.eq,
-      eps: bq.eps,
-      bvps: bq.eq.map((e, idx) => (e != null && sharesEst ? (e * 1e9 / sharesEst) : null)),
-      roe: bq.roe,
-      roa: bq.roa,
-      npm_ttm: bq.npm,
-      pe: bq.per,
-      pbv: bq.pbv,
-      der: bq.der || bq.lb.map((l, idx) => (l != null && bq.eq[idx]) ? l / bq.eq[idx] : null),
-      rev_ttm: rev_ttm,
-      ni_ttm: ni_ttm,
-      sh: sh,
-      qreal: false
-    };
-    _finCache[code] = obj;
-    return obj;
-  }
-
-  return null;
+  _finCache[code] = emptyObj;
+  return emptyObj;
 }
 
 window.FINDATA = {
