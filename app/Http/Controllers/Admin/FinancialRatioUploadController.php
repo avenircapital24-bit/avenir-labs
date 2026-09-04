@@ -118,13 +118,23 @@ class FinancialRatioUploadController extends Controller
             $foundCount = 0;
             foreach ($records as $r) {
                 $y = (int)$r->year;
+                $qStr = strtoupper(trim((string)($r->quarter ?? '')));
+                $pStr = strtoupper(trim((string)($r->period ?? '')));
+
                 $q = (int)$r->quarter;
-                if (($q === 0 || $q === null) && strtolower((string)($r->period_type ?? '')) === 'annual') {
-                    $q = 4;
-                }
                 if ($q < 1 || $q > 4) {
-                    if (preg_match('/Q([1-4])/i', (string)($r->period ?? ''), $m)) {
+                    if (preg_match('/Q([1-4])/i', $qStr, $m)) {
                         $q = (int)$m[1];
+                    } elseif (preg_match('/Q([1-4])/i', $pStr, $m)) {
+                        $q = (int)$m[1];
+                    } elseif (str_contains($pStr, '-03-')) {
+                        $q = 1;
+                    } elseif (str_contains($pStr, '-06-')) {
+                        $q = 2;
+                    } elseif (str_contains($pStr, '-09-')) {
+                        $q = 3;
+                    } elseif (str_contains($pStr, '-12-') || strtolower((string)($r->period_type ?? '')) === 'annual') {
+                        $q = 4;
                     }
                 }
                 if ($y >= 2022 && $y <= 2026 && $q >= 1 && $q <= 4) {
