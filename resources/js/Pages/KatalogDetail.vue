@@ -90,6 +90,8 @@ const hasCustomHtml = computed(() => {
         content.includes('ss-fact') ||
         content.includes('ss-deck') ||
         content.includes('ss-eyebrow') ||
+        content.includes('ss-cap') ||
+        content.includes('ss-fig') ||
         content.includes('av-ai-institutional') ||
         content.includes('dcf-box') ||
         content.includes('<style') ||
@@ -621,14 +623,14 @@ const jsonLdSchema = computed(() => {
               </a>
             </div>
 
-            <div ref="researchRef" class="guest-lock-content db-content" v-html="research.content" />
+            <div ref="researchRef" class="guest-lock-content" :class="{ 'db-content': !isHtmlFormat && !hasCustomHtml }" v-html="research.content" />
             <Paywall v-if="isLocked" />
           </div>
 
           <!-- Standard PDF-Centric Layout -->
           <div v-else class="summary-card w-full">
             <div class="guest-lock-wrap" :class="{ 'is-guest': isLocked }">
-              <div class="guest-lock-content db-content">
+              <div class="guest-lock-content" :class="{ 'db-content': !isHtmlFormat && !hasCustomHtml }">
                 <div v-if="research.content" v-html="research.content"></div>
                 <div v-else-if="research.subtitle" v-html="research.subtitle"></div>
                 <div v-else class="empty-summary text-slate-400">

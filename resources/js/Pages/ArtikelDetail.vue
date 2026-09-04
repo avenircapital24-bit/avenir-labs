@@ -92,6 +92,8 @@ const hasCustomHtml = computed(() => {
         content.includes('ss-fact') ||
         content.includes('ss-deck') ||
         content.includes('ss-eyebrow') ||
+        content.includes('ss-cap') ||
+        content.includes('ss-fig') ||
         content.includes('av-ai-institutional') ||
         content.includes('dcf-box') ||
         content.includes('<style') ||

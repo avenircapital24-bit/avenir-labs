@@ -1116,6 +1116,21 @@ class HomeController extends Controller
         if (empty($html))
             return $html;
 
+        // Bypass DOM manipulation if content contains custom styles/HTML structure
+        if (
+            str_contains($html, '<style') ||
+            str_contains($html, 'av-ss') ||
+            str_contains($html, 'av-bf') ||
+            str_contains($html, 'art-page') ||
+            str_contains($html, 'av-ai-institutional') ||
+            str_contains($html, 'dcf-box') ||
+            str_contains($html, '<iframe') ||
+            str_contains($html, '<svg') ||
+            str_contains($html, '<table')
+        ) {
+            return $html;
+        }
+
         $dom = new \DOMDocument();
         @$dom->loadHTML('<?xml encoding="UTF-8">' . $html, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
 
