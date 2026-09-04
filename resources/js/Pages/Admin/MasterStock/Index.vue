@@ -2,7 +2,7 @@
 import { ref, computed } from 'vue';
 import { Head, useForm, router } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
-import { Upload, Trash2, Pencil, X, Search, Building2, RefreshCw, FileText, BarChart3, ChevronRight } from '@lucide/vue';
+import { Upload, Trash2, Pencil, X, Search, Building2, RefreshCw, FileText, BarChart3, ChevronRight, ExternalLink } from '@lucide/vue';
 import Swal from 'sweetalert2';
 
 const props = defineProps({
@@ -471,6 +471,9 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
                                 <!-- Aksi -->
                                 <td>
                                     <div class="flex justify-end gap-1">
+                                        <a :href="`/desk-brief/terminal?symbol=${stock.code}`" target="_blank" class="miniBtn flex items-center gap-1 bg-[#182a22] text-[#6dff9d] border-[#1ea95b]/40 hover:bg-[#1ea95b]/20" title="Buka Avenir Terminal di Tab Baru">
+                                            <ExternalLink class="w-3 h-3" /> Terminal
+                                        </a>
                                         <button @click="openDetailModal(stock)" class="miniBtn flex items-center gap-1 bg-cyan-950/40 text-cyan-300 border-cyan-800/50 hover:bg-cyan-900/60" title="Buka Detail LK 5-Tahun untuk pencocokan data">
                                             <FileText class="w-3 h-3" /> Detail LK
                                         </button>

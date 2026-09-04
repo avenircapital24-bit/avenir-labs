@@ -20,7 +20,8 @@ import {
     Layers,
     CheckCircle2,
     XCircle,
-    X
+    X,
+    ExternalLink
 } from 'lucide-vue-next';
 import Swal from 'sweetalert2';
 
@@ -837,6 +838,14 @@ const formatDate = (dateString) => {
                       >
                         <FileText class="w-3.5 h-3.5" /> DB View
                       </button>
+                      <a
+                        :href="`/desk-brief/terminal?symbol=${item.code}`"
+                        target="_blank"
+                        class="px-2 py-1 bg-cyan-950/50 hover:bg-cyan-900/70 text-cyan-300 border border-cyan-800/60 rounded text-xs flex items-center gap-1 transition-colors cursor-pointer"
+                        title="Buka Avenir Terminal emiten di Tab Baru"
+                      >
+                        <ExternalLink class="w-3.5 h-3.5" /> Terminal
+                      </a>
                     </div>
                   </td>
                 </tr>
@@ -1094,6 +1103,15 @@ const formatDate = (dateString) => {
                       >
                         <Eye class="w-4 h-4" />
                       </button>
+
+                      <a
+                        :href="`/desk-brief/terminal?symbol=${item.code}`"
+                        target="_blank"
+                        class="p-1.5 text-cyan-400 hover:bg-cyan-500/10 rounded transition-colors cursor-pointer"
+                        title="Buka Avenir Terminal di Tab Baru"
+                      >
+                        <ExternalLink class="w-4 h-4" />
+                      </a>
                     </div>
                   </td>
                 </tr>
@@ -1415,12 +1433,21 @@ const formatDate = (dateString) => {
 
             <!-- Actions -->
             <div class="flex justify-between items-center pt-2 border-t border-slate-800">
-              <button
-                @click="isAuditModalOpen = false; openDetailModal(selectedAuditEmiten.code)"
-                class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <FileText class="w-4 h-4" /> Buka Laporan Keuangan DB
-              </button>
+              <div class="flex items-center gap-2">
+                <button
+                  @click="isAuditModalOpen = false; openDetailModal(selectedAuditEmiten.code)"
+                  class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <FileText class="w-4 h-4" /> Buka Laporan Keuangan DB
+                </button>
+                <a
+                  :href="`/desk-brief/terminal?symbol=${selectedAuditEmiten?.code}`"
+                  target="_blank"
+                  class="px-4 py-2 bg-cyan-950/60 hover:bg-cyan-900/80 text-cyan-300 border border-cyan-800/60 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <ExternalLink class="w-4 h-4" /> Terminal ↗
+                </a>
+              </div>
               <button
                 @click="isAuditModalOpen = false"
                 class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs rounded-lg transition-colors cursor-pointer"
