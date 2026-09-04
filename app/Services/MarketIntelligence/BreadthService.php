@@ -93,12 +93,24 @@ class BreadthService
                                         ? (float)$data['foreign_net']
                                         : ($fBuy - $fSell);
 
-                            // Add to bulk upserts for stock_prices (now including foreign columns)
+                            $closeVal = (float)($data['close']    ?? 0);
+                            $prevVal  = (float)($data['previous'] ?? 0);
+                            $rawOpen  = isset($data['open']) && (float)$data['open'] > 0 ? (float)$data['open'] : (isset($data['open_price']) && (float)$data['open_price'] > 0 ? (float)$data['open_price'] : 0);
+                            $openVal  = $rawOpen > 0 ? $rawOpen : ($prevVal > 0 ? $prevVal : $closeVal);
+                            $rawHigh  = isset($data['high']) && (float)$data['high'] > 0 ? (float)$data['high'] : 0;
+                            $highVal  = $rawHigh > 0 ? max($rawHigh, $openVal, $closeVal) : max($openVal, $closeVal);
+                            $rawLow   = isset($data['low']) && (float)$data['low'] > 0 ? (float)$data['low'] : 0;
+                            $lowVal   = $rawLow > 0 ? min($rawLow, $openVal, $closeVal) : min($openVal, $closeVal);
+
+                            // Add to bulk upserts for stock_prices (now including open, high, low, foreign columns)
                             $priceUpserts[] = [
                                 'kode'         => $data['symbol'],
                                 'date'         => $date,
-                                'close'        => (float)($data['close']    ?? 0),
-                                'last_price'   => (float)($data['previous'] ?? 0),
+                                'open'         => $openVal,
+                                'high'         => $highVal,
+                                'low'          => $lowVal,
+                                'close'        => $closeVal,
+                                'last_price'   => $prevVal,
                                 'volume'       => (int)($data['volume']     ?? 0),
                                 'value'        => (float)($data['trading_value'] ?? 0),
                                 'frequency'    => (int)($data['frequency']  ?? 0),
@@ -267,6 +279,12 @@ class BreadthService
                     if ($code === 'COMPOSITE' || $code === 'IHSG') {
                         $prev  = (float)$sheet->getCell("E{$r}")->getValue();
                         $close = (float)$sheet->getCell("K{$r}")->getValue();
+                        if ($close <= 0) {
+                            $close = (float)$sheet->getCell("G{$r}")->getValue();
+                        }
+                        if ($close <= 0) {
+                            $close = (float)$sheet->getCell("D{$r}")->getValue();
+                        }
                         $changeAbs = (float)$sheet->getCell("H{$r}")->getValue();
                         break;
                     }

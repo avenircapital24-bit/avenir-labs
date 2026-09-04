@@ -570,6 +570,8 @@ PYTHON;
                 '--force' => true
             ]);
 
+            \Illuminate\Support\Facades\Cache::flush();
+
             return back()->with('success', 'Data Foreign Flow berhasil diupload & Draft otomatis diperbarui.');
         } catch (\Exception $e) {
             \Illuminate\Support\Facades\Log::error($e);
@@ -697,7 +699,8 @@ PYTHON;
                 if (!$valA) continue;
 
                 $dt = null;
-                if (\PhpOffice\PhpSpreadsheet\Shared\Date::isDateTime($cellA)) {
+                $isExcelDate = \PhpOffice\PhpSpreadsheet\Shared\Date::isDateTime($cellA);
+                if ($isExcelDate) {
                     $dt = \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject($valA);
                 } else {
                     try {
@@ -713,8 +716,8 @@ PYTHON;
                 $month = (int)$dt->format('m');
                 $day = (int)$dt->format('d');
 
-                // Correct Excel mmm-yy cells where year was parsed as current year and day was the 2-digit year (16..50)
-                if ($year >= 2025 && $day >= 16 && $day <= 50) {
+                // Only correct raw text strings (non-Excel dates) where year was parsed into day
+                if (!$isExcelDate && $year >= 2025 && $day >= 16 && $day <= 50) {
                     $year = 2000 + $day;
                     $day = 1;
                 }

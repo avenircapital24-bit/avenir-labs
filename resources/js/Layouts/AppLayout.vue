@@ -1,19 +1,50 @@
 <script setup>
+import { ref, onMounted } from 'vue';
 import Navbar from '@/Components/Navbar.vue';
 import Footer from '@/Components/Footer.vue';
 import AuthModal from '@/Components/AuthModal.vue';
+
+const isSidebarCollapsed = ref(false);
+
+onMounted(() => {
+    try {
+        const saved = localStorage.getItem('avenir_sidebar_collapsed');
+        if (saved !== null) {
+            isSidebarCollapsed.value = saved === 'true';
+        }
+    } catch (e) {}
+});
+
+const toggleCollapse = () => {
+    isSidebarCollapsed.value = !isSidebarCollapsed.value;
+    try {
+        localStorage.setItem('avenir_sidebar_collapsed', isSidebarCollapsed.value ? 'true' : 'false');
+    } catch (e) {}
+};
 </script>
 
 <template>
-  <div>
-    <Navbar />
-    
-    <!-- Page Content -->
-    <main>
-      <slot />
-    </main>
-    
-    <Footer />
+  <div class="min-h-screen bg-[#090b0a] text-slate-100 font-sans antialiased relative overflow-x-clip">
+    <!-- Navbar Component contains Sidebar (persistent on desktop lg:, drawer overlay on mobile) & Top Sticky Header -->
+    <Navbar 
+      :is-sidebar-collapsed="isSidebarCollapsed" 
+      @toggle-collapse="toggleCollapse"
+    />
+
+    <!-- Main Content Wrapper (Pushed right on desktop to accommodate persistent sidebar) -->
+    <div 
+      :class="[
+        isSidebarCollapsed ? 'lg:pl-20' : 'lg:pl-72',
+        'flex flex-col min-h-screen transition-all duration-300 ease-in-out'
+      ]"
+    >
+      <!-- Page Content -->
+      <main class="flex-1 bg-[#090b0a] min-w-0 w-full">
+        <slot />
+      </main>
+
+      <Footer />
+    </div>
 
     <!-- Global Auth Modal -->
     <AuthModal />

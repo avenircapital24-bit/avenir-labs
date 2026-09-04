@@ -237,7 +237,13 @@ const handleShare = async () => {
     }
 };
 
+const pageTitle = computed(() => {
+  const baseTitle = props.research?.seo_title || props.research?.title || '';
+  return `${baseTitle} | Avenir Research`;
+});
+
 const seoDescription = computed(() => {
+  if (props.research?.meta_description) return props.research.meta_description;
   if (props.research?.subtitle) {
     return props.research.subtitle.replace(/<[^>]*>/g, '').trim().slice(0, 160);
   }
@@ -247,25 +253,53 @@ const seoDescription = computed(() => {
   return 'Laporan riset saham komprehensif dan analisis dari Avenir Research.';
 });
 
+const seoKeywords = computed(() => {
+  return props.research?.seo_keywords || props.research?.tags || props.research?.sector || null;
+});
+
+const ogTitle = computed(() => {
+  const baseTitle = props.research?.og_title || props.research?.seo_title || props.research?.title || '';
+  return `${baseTitle} | Avenir Research`;
+});
+
+const ogDescription = computed(() => {
+  return props.research?.og_description || seoDescription.value;
+});
+
 const seoImage = computed(() => {
-  if (props.research?.image) {
-    if (props.research.image.startsWith('http')) {
-      return props.research.image;
+  const img = props.research?.og_image || props.research?.image;
+  if (img) {
+    if (img.startsWith('http')) {
+      return img;
     }
-    return `https://researchavenir.com/${props.research.image.replace(/^\//, '')}`;
+    const cleanImg = img.replace(/^\//, '');
+    if (!cleanImg.startsWith('storage/') && !cleanImg.startsWith('images/') && !cleanImg.startsWith('assets/')) {
+      return `https://researchavenir.com/storage/${cleanImg}`;
+    }
+    return `https://researchavenir.com/${cleanImg}`;
   }
-  return 'https://researchavenir.com/favicon.png';
+  return 'https://researchavenir.com/images/hero_laptop.png';
 });
 
 const pageUrl = computed(() => {
-  return `https://researchavenir.com/katalog/${props.research?.slug || ''}`;
+  return props.research?.canonical_url || `https://researchavenir.com/katalog/${props.research?.slug || ''}`;
 });
 
+const schemaType = computed(() => props.research?.schema_type || 'Article');
+
 const jsonLdSchema = computed(() => {
+  if (props.research?.structured_data) {
+    try {
+      return typeof props.research.structured_data === 'string' ? JSON.parse(props.research.structured_data) : props.research.structured_data;
+    } catch (e) {
+      // Fallback to auto generated
+    }
+  }
+
   return {
     '@context': 'https://schema.org',
-    '@type': 'Article',
-    'headline': props.research?.title || '',
+    '@type': schemaType.value,
+    'headline': props.research?.seo_title || props.research?.title || '',
     'description': seoDescription.value,
     'image': [seoImage.value],
     'datePublished': props.research?.created_at || '',
@@ -293,20 +327,21 @@ const jsonLdSchema = computed(() => {
 
 <template>
     <Head>
-        <title>{{ (research.ticker ? research.ticker + ' — ' : '') + research.title }} | Avenir Research</title>
+        <title>{{ pageTitle }}</title>
         <meta name="description" :content="seoDescription" />
+        <meta v-if="seoKeywords" name="keywords" :content="seoKeywords" />
         <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
         <link rel="canonical" :href="pageUrl" />
         
-        <meta property="og:title" :content="`${research.ticker ? research.ticker + ' — ' : ''}${research.title} | Avenir Research`" />
-        <meta property="og:description" :content="seoDescription" />
+        <meta property="og:title" :content="ogTitle" />
+        <meta property="og:description" :content="ogDescription" />
         <meta property="og:type" content="article" />
         <meta property="og:url" :content="pageUrl" />
         <meta property="og:image" :content="seoImage" />
         
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" :content="`${research.ticker ? research.ticker + ' — ' : ''}${research.title} | Avenir Research`" />
-        <meta name="twitter:description" :content="seoDescription" />
+        <meta name="twitter:title" :content="ogTitle" />
+        <meta name="twitter:description" :content="ogDescription" />
         <meta name="twitter:image" :content="seoImage" />
         
         <!-- GEO Tags -->
@@ -315,7 +350,6 @@ const jsonLdSchema = computed(() => {
         <meta name="geo.position" content="-0.789275;113.921327" />
         <meta name="ICBM" content="-0.789275, 113.921327" />
         <meta name="language" content="id-ID" />
-        <meta name="view-transition" content="same-origin" />
         
         <!-- JSON-LD Article Schema -->
         <component :is="'script'" type="application/ld+json">
@@ -1042,7 +1076,7 @@ const jsonLdSchema = computed(() => {
 .kdp-container {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 0 20px;
+  padding: 0 12px;
   position: relative;
   z-index: 2;
 }
@@ -1077,9 +1111,9 @@ const jsonLdSchema = computed(() => {
   }
 }
 
-/* Fallback content - Typography Improvements */
-.kdp-page:not(.has-custom-content) .guest-lock-content,
-.kdp-page:not(.has-custom-content) .db-content {
+/* Content - Typography Improvements for all content including custom HTML */
+.guest-lock-content,
+.db-content {
   font-size: 15px !important;
   line-height: 1.65 !important;
   color: #cbd5e1 !important;
@@ -1087,10 +1121,10 @@ const jsonLdSchema = computed(() => {
 }
 
 /* Remove huge gaps caused by empty paragraphs */
-.kdp-page:not(.has-custom-content) .guest-lock-content p:empty,
-.kdp-page:not(.has-custom-content) .db-content p:empty,
-.kdp-page:not(.has-custom-content) .guest-lock-content p:has(br:only-child),
-.kdp-page:not(.has-custom-content) .db-content p:has(br:only-child) {
+.guest-lock-content p:empty,
+.db-content p:empty,
+.guest-lock-content p:has(br:only-child),
+.db-content p:has(br:only-child) {
   display: none !important;
 }
 
@@ -1122,31 +1156,36 @@ const jsonLdSchema = computed(() => {
   border-radius: 12px;
 }
 
-.kdp-page:not(.has-custom-content) .guest-lock-content p,
-.kdp-page:not(.has-custom-content) .db-content p {
+.guest-lock-content p,
+.db-content p {
   margin: 0 0 1rem !important;
+  font-size: 15px !important;
+  line-height: 1.65 !important;
 }
 
 /* Fix huge spaces from consecutive <br> tags */
-.kdp-page:not(.has-custom-content) .db-content br + br {
+.db-content br + br {
   display: none !important;
 }
 
-
 /* Styling for lists */
-.kdp-page:not(.has-custom-content) .db-content ul {
+.db-content ul, .guest-lock-content ul {
   list-style-type: disc;
   padding-left: 1.5rem;
   margin-bottom: 1.25rem !important;
   color: #cbd5e1;
 }
-.kdp-page:not(.has-custom-content) .db-content li {
+.db-content li, .guest-lock-content li {
   margin-bottom: 0.5rem;
+  font-size: 15px !important;
+  line-height: 1.65 !important;
 }
 
 /* Highlight strong text */
-.kdp-page:not(.has-custom-content) .db-content strong,
-.kdp-page:not(.has-custom-content) .db-content b {
+.db-content strong,
+.db-content b,
+.guest-lock-content strong,
+.guest-lock-content b {
   color: #fff;
   font-weight: 600;
 }

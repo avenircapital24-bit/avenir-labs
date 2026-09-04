@@ -1,1380 +1,1421 @@
 <script setup>
-import { Head, router, Link } from '@inertiajs/vue3';
-import AppLayout from '@/Layouts/AppLayout.vue';
+import { Head, Link, usePage, router } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import NewFooter from '@/Components/NewFooter.vue';
+import NewNavbar from '@/Components/NewNavbar.vue';
 
 const props = defineProps({
-    contributors: {
-        type: Array,
-        default: () => []
-    }
+  contributors: {
+    type: Array,
+    default: () => []
+  }
 });
 
+const page = usePage();
+const user = computed(() => page.props.auth?.user);
 
+const openAuth = (tab = 'login') => {
+  router.visit(tab === 'register' ? '/register' : '/login');
+};
 </script>
 
 <template>
-  <Head title="Contributor Research | Avenir" />
+  <Head>
+    <title>Contributor Research | Avenir Research</title>
+    <meta name="description" content="Terbitkan riset ekuitas dan ulasan pasar modal di Avenir Research. Distribusi langsung ke investor berbayar dengan skema Avenir Mitra Pool." />
+    <meta property="og:title" content="Contributor Research | Avenir Research" />
+    <meta property="og:description" content="Terbitkan riset ekuitas dan bangun reputasi analis pasar modal Anda bersama ekosistem Avenir Research." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/images/avenir-editorial-desk.webp" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="language" content="id-ID" />
+  </Head>
 
-  <AppLayout>
-    <div class="contributor-page-wrapper">
-      <div class="radial-glow glow-top"></div>
-      
-      <div class="contributor-container">
-        
-        <!-- Hero Section -->
-        <section class="hero-section">
-          <div class="hero-content">
-            <div class="hero-eyebrow">AVENIR RESEARCH CONTRIBUTOR NETWORK</div>
-            <h1>Jadi <span class="hl">Contributor Research</span> di Avenir</h1>
-            <p>
-              Terbitkan riset, paper, dan artikel analitis berbasis data melalui ekosistem Avenir Research. Bantu investor memahami pasar lebih dalam dengan insight yang berkualitas dan dapat diandalkan.
-            </p>
-            <div class="hero-actions">
-              <Link :href="route('mitra.register')" class="btn-primary" style="display: inline-block; text-align: center;">Daftar Sebagai Contributor &rarr;</Link>
-              <a href="#registered-contributors" class="btn-outline">Lihat Contributor Terdaftar &darr;</a>
-            </div>
-            
-            <div class="hero-social-proof">
-              <div class="avatars-group">
-                <img src="/images/avatar-1.jpg" alt="Avatar" class="avatar-sm" onerror="this.src='https://ui-avatars.com/api/?name=A&background=10b981&color=fff'" />
-                <img src="/images/avatar-2.jpg" alt="Avatar" class="avatar-sm" onerror="this.src='https://ui-avatars.com/api/?name=B&background=047857&color=fff'" />
-                <img src="/images/avatar-3.jpg" alt="Avatar" class="avatar-sm" onerror="this.src='https://ui-avatars.com/api/?name=C&background=065f46&color=fff'" />
-              </div>
-              <div class="proof-text">
-                Bergabung bersama analis independen, investment club, dan penulis pasar modal lainnya dalam ekosistem riset premium.
-              </div>
-            </div>
-          </div>
-          
-          <div class="hero-visual">
-            <div class="dashboard-mockup">
-                <div class="mock-header">
-                    <div class="mock-logo"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg> Contributor Workspace</div>
-                </div>
-                <div class="mock-body">
-                    <div class="mock-sidebar">
-                        <div class="mock-nav-item active">Dashboard</div>
-                        <div class="mock-nav-item">Katalog Riset</div>
-                        <div class="mock-nav-item">Artikel Premium</div>
-                        <div class="mock-nav-item">Kinerja Saya</div>
-                        <div class="mock-nav-item">Draft</div>
-                        <div class="mock-nav-item">Analitik</div>
-                        <div class="mock-btn-submit">Buat Konten</div>
-                    </div>
-                    <div class="mock-main">
-                        <div class="mock-top-cards">
-                            <div class="mock-card lg">
-                                <div class="mock-card-header">Katalog Riset <span class="mock-link">Lihat Semua &rarr;</span></div>
-                                <div class="mock-grid-3">
-                                    <div class="mock-mini-card">
-                                        <div class="mock-img img-1"></div>
-                                        <div class="mock-mini-title">BBCA Company Deep Dive</div>
-                                        <div class="mock-mini-date">15 Nov 2024</div>
-                                    </div>
-                                    <div class="mock-mini-card">
-                                        <div class="mock-img img-2"></div>
-                                        <div class="mock-mini-title">Banking Sector Outlook 2024</div>
-                                        <div class="mock-mini-date">10 Nov 2024</div>
-                                    </div>
-                                    <div class="mock-mini-card">
-                                        <div class="mock-img img-3"></div>
-                                        <div class="mock-mini-title">ASII Valuation Update</div>
-                                        <div class="mock-mini-date">5 Nov 2024</div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="mock-card md">
-                                <div class="mock-profile-header">
-                                    <div class="mock-avatar">A</div>
-                                    <div>
-                                        <div class="mock-name">Contributor Research</div>
-                                        <div class="mock-badge">✓ Aktif</div>
-                                    </div>
-                                </div>
-                                <div class="mock-stats">
-                                    <div class="mock-stat-item">
-                                        <div class="mock-stat-val">12</div>
-                                        <div class="mock-stat-lbl">Konten Terbit</div>
-                                    </div>
-                                    <div class="mock-stat-item">
-                                        <div class="mock-stat-val">3</div>
-                                        <div class="mock-stat-lbl">Katalog Riset</div>
-                                    </div>
-                                    <div class="mock-stat-item">
-                                        <div class="mock-stat-val">4</div>
-                                        <div class="mock-stat-lbl">Artikel Premium</div>
-                                    </div>
-                                </div>
-                                <div class="mock-premium-box">
-                                    <div class="mock-premium-title">🔒 Akses Premium</div>
-                                    <div class="mock-premium-desc">Konten Anda hanya dapat diakses oleh user berlangganan premium.</div>
-                                    <div class="mock-premium-tag">Premium Subscriber Access</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-          </div>
-        </section>
+  <div class="contributor-home">
+    <NewNavbar :user="user" active="contributor" @auth-request="openAuth" />
 
-        <!-- Feature Strip -->
-        <section class="feature-strip">
-          <div class="feature-item">
-            <div class="feat-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg></div>
-            <div class="feat-text">
-              <h4>Katalog Riset Premium</h4>
-              <p>Riset mendalam, paper, dan analisis komprehensif berbasis data.</p>
-            </div>
-          </div>
-          <div class="feature-item">
-            <div class="feat-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg></div>
-            <div class="feat-text">
-              <h4>Artikel Analisis</h4>
-              <p>Insight pasar, emiten, sektor, makro, dan tema investasi.</p>
-            </div>
-          </div>
-          <div class="feature-item">
-            <div class="feat-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg></div>
-            <div class="feat-text">
-              <h4>Contributor Network</h4>
-              <p>Jaringan analis dan penulis yang berkontribusi untuk ekosistem Avenir.</p>
-            </div>
-          </div>
-          <div class="feature-item">
-            <div class="feat-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></div>
-            <div class="feat-text">
-              <h4>Hanya untuk Subscriber</h4>
-              <p>Konten hanya dapat diakses oleh user berlangganan premium.</p>
-            </div>
-          </div>
-        </section>
-
-        <!-- Apa itu Contributor Research -->
-        <section class="about-contributor">
-          <div class="about-text">
-            <h2>Apa itu <br/>Contributor Research?</h2>
-            <p>
-              Contributor Research adalah program Avenir untuk analis independen, penulis pasar modal, investment club, dan contributor yang ingin menerbitkan konten berkualitas untuk pembaca premium.
-            </p>
-            <p>
-              Setiap kontribusi membantu memperluas coverage emiten, sektor, dan tema pasar modal di Indonesia.
-            </p>
-          </div>
-          <div class="about-cards">
-            <div class="feature-box">
-              <h3>Katalog Riset</h3>
-              <p>Ruang untuk riset yang lebih komprehensif dan mendalam.</p>
-              <div class="tags">
-                <span class="tag">Equity Research</span>
-                <span class="tag">Company Deep Dive</span>
-                <span class="tag">Sector Deep Dive</span>
-                <span class="tag">Valuation Paper</span>
-                <span class="tag">Scenario Analysis</span>
-                <span class="tag">Corporate Action</span>
-              </div>
-              <a href="/katalog" class="card-link">Lihat Katalog Riset &rarr;</a>
-            </div>
-            <div class="feature-box secondary">
-              <h3>Artikel Premium</h3>
-              <p>Kanal untuk artikel analitis berbasis data yang relevan untuk investor.</p>
-              <div class="tags">
-                <span class="tag">Artikel Emiten</span>
-                <span class="tag">Artikel Sektor</span>
-                <span class="tag">Macro Market</span>
-                <span class="tag">Public Expose</span>
-                <span class="tag">Keterbukaan Informasi</span>
-                <span class="tag">Edukasi Riset</span>
-              </div>
-              <a href="/artikel" class="card-link">Lihat Artikel &rarr;</a>
-            </div>
-          </div>
-        </section>
-
-        <!-- Cara Kerja -->
-        <section class="how-it-works">
-          <h2>Cara Kerja Contributor Research?</h2>
-          <div class="steps-container">
-            <div class="step-line"></div>
-            <div class="step-item">
-              <div class="step-circle">1</div>
-              <div class="step-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg></div>
-              <h4>Daftar</h4>
-              <p>Lengkapi profil, pengalaman, dan sample riset atau tulisanmu.</p>
-            </div>
-            <div class="step-item">
-              <div class="step-circle">2</div>
-              <div class="step-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></div>
-              <h4>Dapatkan Akses</h4>
-              <p>Akunmu akan diverifikasi dan mendapat akses Contributor Workspace.</p>
-            </div>
-            <div class="step-item">
-              <div class="step-circle">3</div>
-              <div class="step-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg></div>
-              <h4>Pilih Kanal</h4>
-              <p>Tentukan apakah kontenmu untuk Katalog Riset atau Artikel Premium.</p>
-            </div>
-            <div class="step-item">
-              <div class="step-circle">4</div>
-              <div class="step-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg></div>
-              <h4>Tulis & Lengkapi</h4>
-              <p>Tulis dan lengkapi metadata, sumber, serta disclosure sesuai standar Avenir.</p>
-            </div>
-            <div class="step-item">
-              <div class="step-circle">5</div>
-              <div class="step-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg></div>
-              <h4>Publish Konten</h4>
-              <p>Kontenmu melalui proses review dan kemudian diterbitkan ke ekosistem Avenir.</p>
-            </div>
-            <div class="step-item">
-              <div class="step-circle">6</div>
-              <div class="step-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg></div>
-              <h4>Bangun Track Record</h4>
-              <p>Kontribusi berkualitas akan membangun reputasi dan eksposur di platform.</p>
-            </div>
-          </div>
-        </section>
-
-        <!-- Program Apresiasi -->
-        <section class="apresiasi-program">
-          <div class="apresiasi-header">
-            <div class="ap-title-box">
-                <h2>Program Apresiasi Contributor</h2>
-                <p>
-                Avenir memiliki program apresiasi untuk Contributor Research berdasarkan kontribusi konten terhadap ekosistem premium Avenir.
-                </p>
-                <p>
-                Sistem ini tidak berbentuk gaji tetap dan tidak dihitung dari jumlah artikel semata.
-                </p>
-                <div class="apresiasi-disclaimer">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 8px;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-                Detail mekanisme apresiasi mengikuti kebijakan internal Avenir dan dapat diperbarui sesuai perkembangan platform.
-                </div>
-            </div>
-            
-            <div class="apresiasi-cards">
-                <div class="apresiasi-card">
-                <div class="apresiasi-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg></div>
-                <h4>Berbasis Engagement Premium</h4>
-                <p>Dinilai dari interaksi user premium seperti pembacaan, penyimpanan, akses paper, dan aktivitas bernilai lainnya.</p>
-                </div>
-                <div class="apresiasi-card">
-                <div class="apresiasi-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"></rect><circle cx="12" cy="12" r="2"></circle><path d="M6 12h.01M18 12h.01"></path></svg></div>
-                <h4>Bukan Gaji Tetap</h4>
-                <p>Apresiasi bukan fixed salary dan bukan fee per artikel. Diberikan berdasarkan kontribusi aktual.</p>
-                </div>
-                <div class="apresiasi-card">
-                <div class="apresiasi-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></div>
-                <h4>Kualitas Tetap Utama</h4>
-                <p>Konten berbasis data, thesis jelas, dan relevan bagi investor premium memiliki nilai lebih tinggi.</p>
-                </div>
-                <div class="apresiasi-card">
-                <div class="apresiasi-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg></div>
-                <h4>Terukur & Terkurasi</h4>
-                <p>Konten tetap melewati standar editorial dan compliance. Konten yang melanggar dapat kehilangan eligibility apresiasi.</p>
-                </div>
-            </div>
-          </div>
-          
-          <div class="apresiasi-footer">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 12px; flex-shrink: 0;"><path d="M3 3v18h18"></path><path d="M18.7 8l-5.1 5.2-2.8-2.7L7 14.3"></path></svg>
-            Semakin berguna konten bagi subscriber premium, semakin besar peluang contributor memperoleh apresiasi dari ekosistem Avenir.
-          </div>
-        </section>
-
-        <!-- Contributor List -->
-        <section id="registered-contributors" class="contributor-list-section">
-          <div class="section-header-flex">
-            <div>
-                <h2>Contributor Research Terdaftar</h2>
-                <p class="section-subtitle">Kenali contributor yang sudah bergabung dan berkontribusi di Avenir Research.</p>
-            </div>
-            <a href="#" class="view-all-link">Lihat semua contributor &rarr;</a>
-          </div>
-          
-          <div class="contributor-grid" v-if="props.contributors && props.contributors.length > 0">
-            <div v-for="contributor in props.contributors" :key="contributor.id" class="contributor-profile-card">
-              <div class="card-top">
-                <img :src="contributor.avatar" :alt="contributor.name" class="profile-avatar" onerror="this.src='https://ui-avatars.com/api/?name=A&background=10b981&color=fff'" />
-                <div class="profile-info">
-                  <h4 class="profile-name">{{ contributor.name }}</h4>
-                  <div class="profile-role">
-                    <span class="role-badge">Contributor Research</span>
-                  </div>
-                  <div class="profile-specs" v-if="Array.isArray(contributor.specializations) && contributor.specializations.length > 0">
-                    {{ contributor.specializations.join(' • ') }}
-                  </div>
-                  <div class="profile-specs" v-else-if="typeof contributor.specializations === 'string' && contributor.specializations.length > 0">
-                    {{ contributor.specializations }}
-                  </div>
-                </div>
-              </div>
-              <div class="card-stats">
-                <div class="stat-box">
-                  <span class="stat-label">Konten Terbit</span>
-                  <span class="stat-value">{{ contributor.konten_terbit }}</span>
-                </div>
-                <div class="stat-box">
-                  <span class="stat-label">Kanal</span>
-                  <span class="stat-value">{{ contributor.kanal }}</span>
-                </div>
-              </div>
-              <button class="btn-full-outline">Lihat Konten</button>
-            </div>
-          </div>
-          <div v-else class="empty-state">
-             Belum ada Contributor Research yang terverifikasi saat ini.
-          </div>
-        </section>
-
-        <!-- CTA Section -->
-        <section class="cta-section">
-          <div class="cta-content">
-            <h2>Siap Menerbitkan Riset di Avenir?</h2>
-            <p>Bangun track record riset, perluas distribusi insight, dan jadi bagian dari ekosistem Avenir Research.</p>
-            <div class="cta-actions">
-              <Link :href="route('mitra.register')" class="btn-primary" style="display: inline-block; text-align: center;">Daftar Sebagai Contributor</Link>
-              <a href="/katalog" class="btn-outline-white">Lihat Katalog Riset</a>
-            </div>
-          </div>
-          <div class="cta-visual">
-             <div class="mock-book">
-                <div class="book-cover">
-                    <div class="book-logo">▵ AVENIR RESEARCH</div>
-                    <div class="book-line"></div>
-                    <div class="book-chart">
-                       <svg viewBox="0 0 100 40" preserveAspectRatio="none">
-                          <polyline points="0,30 20,25 40,35 60,15 80,20 100,5" fill="none" stroke="#10b981" stroke-width="2"/>
-                       </svg>
-                    </div>
-                </div>
-             </div>
-          </div>
-        </section>
-
-        <!-- Mandatory Disclaimer -->
-        <div class="mandatory-disclaimer">
-            <strong>Disclaimer:</strong> Avenir Research bukan penasihat investasi personal. Seluruh konten riset, artikel, dan analisis yang diterbitkan di platform Avenir bersifat informasi dan edukasi, bukan ajakan membeli atau menjual efek tertentu. Keputusan investasi sepenuhnya menjadi tanggung jawab masing-masing investor. Mitra Analis Avenir wajib mematuhi standar editorial, disclosure konflik kepentingan, dan kebijakan publikasi Avenir. Avenir berhak menolak, mengedit, menunda, atau mencabut konten yang tidak sesuai dengan standar platform. Partisipasi dalam Avenir Mitra Pool tidak menjamin pendapatan tetap.
+    <main id="main-content">
+      <!-- Briefing Strip -->
+      <section class="briefing-strip" aria-label="Informasi contributor">
+        <div class="shell briefing-inner">
+          <strong>AVENIR CONTRIBUTOR DESK</strong>
+          <span>Untuk analis independen, periset sektor, dan penulis investasi.</span>
+          <a href="#alur-kerja">Lihat alur →</a>
         </div>
-        
-        <div class="footer-guarantees">
-            <span class="guarantee-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> Thesis jelas</span>
-            <span class="guarantee-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> Data dapat ditelusuri</span>
-            <span class="guarantee-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> Sumber dicantumkan</span>
-            <span class="guarantee-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> Disclosure wajib</span>
-            <span class="guarantee-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> Tidak menyesatkan</span>
-            <span class="guarantee-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> Bebas plagiarisme</span>
-            <a href="#" class="learn-more">Pelajari standar konten kami &rarr;</a>
+      </section>
+
+      <!-- Hero Section -->
+      <section class="lead-section shell" aria-labelledby="contributor-title">
+        <div class="lead-copy-col">
+          <p class="content-label">AVENIR CONTRIBUTOR</p>
+          <h1 id="contributor-title">Tempat riset yang baik menemukan pembacanya.</h1>
+          <p class="hero-desc">
+            Terbitkan analisis berbasis data dengan dukungan editorial, atribusi yang jelas, dan distribusi kepada pembaca Avenir.
+          </p>
+          <div class="hero-cta-group">
+            <Link :href="route('mitra.register')" class="btn-primary">
+              AJUKAN PROFIL
+            </Link>
+            <a href="#katalog-format" class="btn-outline">
+              LIHAT FORMAT PUBLIKASI ↓
+            </a>
+          </div>
+          <div class="hero-cred-bar">
+            <span>Profil ditinjau</span>
+            <span>Karya tetap atas nama Anda</span>
+            <span>Bagi hasil bulanan</span>
+          </div>
         </div>
 
-      </div>
-    </div>
-  </AppLayout>
+        <aside class="lead-preview-col" aria-label="Contoh publikasi riset Avenir">
+          <div class="preview-card">
+            <div class="preview-header">
+              <span class="preview-badge">CONTOH FORMAT RISET</span>
+              <span class="preview-code">EQ-COVERAGE · 2026</span>
+            </div>
+            <div class="preview-emiten">
+              <strong>BBCA · PT Bank Central Asia Tbk</strong>
+              <div class="emiten-callout">
+                <span class="rating-tag">OVERWEIGHT</span>
+                <span class="target-txt">Target: <strong>Rp 11.200</strong></span>
+                <span class="upside-txt">+13.7% Upside</span>
+              </div>
+            </div>
+            <div class="metrics-row">
+              <div class="metric-item">
+                <small>HARGA</small>
+                <strong>Rp 9.850</strong>
+              </div>
+              <div class="metric-item">
+                <small>P/E 24F</small>
+                <strong>21.4x</strong>
+              </div>
+              <div class="metric-item">
+                <small>PBV</small>
+                <strong>4.8x</strong>
+              </div>
+              <div class="metric-item">
+                <small>ROE</small>
+                <strong>22.8%</strong>
+              </div>
+            </div>
+            <div class="preview-thesis">
+              <small>RINGKASAN TESIS INVESTASI</small>
+              <p>
+                Rasio CASA yang kuat (81,2%) menjaga marjin bunga bersih di tengah siklus suku bunga tinggi. Pertumbuhan kredit korporasi dan konsumer solid dengan NPL terkendali di level 1,8%.
+              </p>
+            </div>
+            <div class="preview-byline">
+              <div class="byline-avatar">MR</div>
+              <div class="byline-info">
+                <strong>M. Raditya, CFA</strong>
+                <small>Contributor Research · Banking & Financials</small>
+              </div>
+              <span class="verified-tag">✓ TERVERIFIKASI</span>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- 4 Pillars Strip -->
+      <section class="pillars-strip shell" aria-label="Keunggulan contributor">
+        <div class="pillar-item">
+          <span class="pillar-num">01</span>
+          <h4>Katalog Riset</h4>
+            <p>Laporan ekuitas dengan valuasi, tesis, dan risiko yang dapat ditelusuri.</p>
+        </div>
+        <div class="pillar-item">
+          <span class="pillar-num">02</span>
+          <h4>Artikel Analisis</h4>
+            <p>Ulasan tematik dari keterbukaan informasi, kinerja, dan tren makro.</p>
+        </div>
+        <div class="pillar-item">
+          <span class="pillar-num">03</span>
+          <h4>Avenir Mitra Pool</h4>
+            <p>Apresiasi dari langganan berdasarkan keterlibatan pembaca.</p>
+        </div>
+        <div class="pillar-item">
+          <span class="pillar-num">04</span>
+          <h4>Audiens Tertarget</h4>
+            <p>Distribusi kepada pelanggan yang aktif membaca riset pasar modal.</p>
+        </div>
+      </section>
+
+      <!-- Channels Section -->
+      <section id="katalog-format" class="content-section shell" aria-labelledby="channels-title">
+        <div class="section-heading">
+          <div>
+            <h2 id="channels-title">Dua format, satu standar editorial.</h2>
+            <p class="section-subtitle">Pilih bentuk yang paling sesuai dengan kedalaman analisis Anda.</p>
+          </div>
+          <Link href="/katalog">Buka Katalog Riset →</Link>
+        </div>
+
+        <div class="channels-grid">
+          <article class="channel-card">
+            <div class="channel-head">
+              <span class="format-badge">FORMAT 01 · UTAMA</span>
+              <h3>Katalog Riset (Research Desk)</h3>
+              <p>Riset ekuitas mendalam dengan lampiran pemodelan keuangan dan target harga terukur.</p>
+            </div>
+            <table class="specs-table">
+              <tbody>
+                <tr>
+                  <th scope="row">Format Deliverable</th>
+                  <td>PDF Dossier Riset Resmi + Ringkasan Web</td>
+                </tr>
+                <tr>
+                  <th scope="row">Panjang Naskah</th>
+                  <td>1.500 – 3.500+ kata</td>
+                </tr>
+                <tr>
+                  <th scope="row">Standar Wajib</th>
+                  <td>Valuasi (DCF / PE Band / PBV Band) & Risiko</td>
+                </tr>
+                <tr>
+                  <th scope="row">Target Pembaca</th>
+                  <td>Subscriber Avenir Pro & Platinum</td>
+                </tr>
+                <tr>
+                  <th scope="row">Topik Umum</th>
+                  <td>Initiating Coverage, Deep Dive Sektor, Earnings Preview</td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="channel-foot">
+              <Link href="/katalog" class="text-link">Jelajahi contoh Katalog Riset →</Link>
+            </div>
+          </article>
+
+          <article class="channel-card highlight-card">
+            <div class="channel-head">
+              <span class="format-badge accent">FORMAT 02 · TEMATIK</span>
+              <h3>Artikel Analisis</h3>
+              <p>Ulasan berkala berbobot seputar aksi korporasi, evaluasi kinerja kuartalan, dan catatan pasar.</p>
+            </div>
+            <table class="specs-table">
+              <tbody>
+                <tr>
+                  <th scope="row">Format Deliverable</th>
+                  <td>Web Editorial Paper + Grafik Data Pendukung</td>
+                </tr>
+                <tr>
+                  <th scope="row">Panjang Naskah</th>
+                  <td>700 – 1.500 kata</td>
+                </tr>
+                <tr>
+                  <th scope="row">Standar Wajib</th>
+                  <td>Sitasi Laporan Keuangan & Keterbukaan Resmi</td>
+                </tr>
+                <tr>
+                  <th scope="row">Target Pembaca</th>
+                  <td>Seluruh Pembaca & Subscriber Avenir</td>
+                </tr>
+                <tr>
+                  <th scope="row">Topik Umum</th>
+                  <td>Ulasan Public Expose, Kebijakan Moneter, RUPS & Dividen</td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="channel-foot">
+              <Link href="/artikel" class="text-link">Jelajahi contoh Artikel Analisis →</Link>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Workflow Section -->
+      <section id="alur-kerja" class="content-section shell" aria-labelledby="workflow-title">
+        <div class="section-heading">
+          <div>
+            <h2 id="workflow-title">Dari pengajuan hingga terbit.</h2>
+            <p class="section-subtitle">Tiga tahap dengan tanggung jawab yang jelas.</p>
+          </div>
+          <Link :href="route('mitra.register')">Daftar sekarang →</Link>
+        </div>
+
+        <div class="workflow-grid">
+          <div class="workflow-step">
+            <div class="step-num">TAHAP 01</div>
+            <h3>Pendaftaran & Profil</h3>
+            <p>Isi identitas diri, latar belakang analisis pasar modal, dan tautan portofolio riset Anda.</p>
+            <ul class="step-points">
+              <li>Formulir daring cepat & aman</li>
+              <li>Lampiran sertifikasi (CFA/WMI/analis) bila ada</li>
+              <li>Verifikasi berkas maksimal 2×24 jam</li>
+            </ul>
+          </div>
+
+          <div class="workflow-step">
+            <div class="step-num">TAHAP 02</div>
+            <h3>Penyusunan & Editorial</h3>
+            <p>Susun naskah melalui dashboard kontributor dengan template standar editorial Avenir.</p>
+            <ul class="step-points">
+              <li>Pemeriksaan akurasi data & sitasi fakta</li>
+              <li>Kewajiban pengungkapan posisi (disclosure)</li>
+              <li>Feedback konstruktif dari tim redaksi</li>
+            </ul>
+          </div>
+
+          <div class="workflow-step">
+            <div class="step-num">TAHAP 03</div>
+            <h3>Publikasi & Bagi Hasil</h3>
+            <p>Karya Anda terbit ke ribuan pelanggan berbayar dan otomatis masuk perhitungan Mitra Pool.</p>
+            <ul class="step-points">
+              <li>Distribusi eksklusif di dashboard subscriber</li>
+              <li>Laporan performa baca & bookmark transparan</li>
+              <li>Penyaluran apresiasi bulanan ke rekening bank</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Mitra Pool Section -->
+      <section class="content-section shell" aria-labelledby="pool-title">
+        <div class="section-heading">
+          <div>
+            <h2 id="pool-title">Apresiasi untuk karya yang dibaca.</h2>
+            <p class="section-subtitle">Mitra Pool menghubungkan pendapatan langganan dengan keterlibatan pembaca.</p>
+          </div>
+        </div>
+
+        <div class="pool-layout">
+          <div class="pool-manifesto">
+            <p class="lead-p">
+              Analisis yang baik membutuhkan waktu dan disiplin. Avenir mengalokasikan sebagian pendapatan langganan ke dalam <strong>Avenir Mitra Pool</strong>.
+            </p>
+            <p>
+              Distribusi mempertimbangkan <strong>durasi membaca aktif</strong> dan <strong>penyimpanan karya</strong> oleh pelanggan. Statistiknya tersedia di dashboard kontributor.
+            </p>
+            <div class="callout-box">
+              <strong>PRINSIP KEPATUHAN & TRANSPARANSI</strong>
+              <p>Mitra Pool bukan komisi transaksi saham atau fee penasihat perorangan. Ini adalah skema bagi hasil konten intelektual berstandar OJK dan kode etik pasar modal.</p>
+            </div>
+          </div>
+
+          <div class="pool-metrics">
+            <div class="metric-box">
+              <span class="box-num">01</span>
+              <h4>Durasi Baca Aktif</h4>
+              <p>Hanya waktu membaca nyata dari subscriber berbayar yang dihitung, menyaring klik palsu atau scrolling cepat.</p>
+            </div>
+            <div class="metric-box">
+              <span class="box-num">02</span>
+              <h4>Bookmark & Referensi</h4>
+              <p>Riset yang disimpan sebagai acuan jangka panjang mendapat bobot perhitungan lebih tinggi.</p>
+            </div>
+            <div class="metric-box">
+              <span class="box-num">03</span>
+              <h4>Kelengkapan Model</h4>
+              <p>Naskah dengan kertas kerja finansial terverifikasi mendapatkan pengali apresiasi khusus.</p>
+            </div>
+            <div class="metric-box">
+              <span class="box-num">04</span>
+              <h4>Rekonsiliasi Bulanan</h4>
+              <p>Statistik performa dapat dipantau langsung di dashboard dengan tanggal transfer yang pasti setiap bulan.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Registered Contributors Section -->
+      <section id="registered-contributors" class="content-section shell" aria-labelledby="contributors-title">
+        <div class="section-heading">
+          <div>
+            <h2 id="contributors-title">Kontributor Avenir.</h2>
+            <p class="section-subtitle">Periset dan praktisi yang menerbitkan analisis di Avenir.</p>
+          </div>
+          <Link :href="route('mitra.register')">Gabung sebagai kontributor →</Link>
+        </div>
+
+        <div v-if="props.contributors && props.contributors.length > 0" class="contributors-grid">
+          <article v-for="contributor in props.contributors" :key="contributor.id" class="contributor-card">
+            <div class="contributor-header">
+              <img
+                :src="contributor.avatar"
+                :alt="contributor.name"
+                class="contributor-img"
+                onerror="this.src='https://ui-avatars.com/api/?name=A&background=111713&color=ffffff'"
+              />
+              <div>
+                <span class="role-badge">Contributor Research</span>
+                <h4>{{ contributor.name }}</h4>
+              </div>
+            </div>
+
+            <div class="specialization-tag">
+              <span v-if="Array.isArray(contributor.specializations) && contributor.specializations.length">
+                {{ contributor.specializations.join(' · ') }}
+              </span>
+              <span v-else-if="contributor.specializations">
+                {{ contributor.specializations }}
+              </span>
+              <span v-else>Equity Research · Indonesia Market</span>
+            </div>
+
+            <div class="contributor-stats">
+              <div>
+                <small>KONTEN TERBIT</small>
+                <strong>{{ contributor.konten_terbit || 0 }} Karya</strong>
+              </div>
+              <div>
+                <small>KANAL</small>
+                <strong>{{ contributor.kanal || 'Riset & Artikel' }}</strong>
+              </div>
+            </div>
+
+            <Link :href="route('mitra.register')" class="btn-card">
+              LIHAT PROFIL & RISET →
+            </Link>
+          </article>
+        </div>
+
+        <div v-else class="empty-box">
+          <strong>Belum ada Contributor Research terdaftar.</strong>
+          <p>Jadilah analis pertama yang mempublikasikan riset ekuitas terkurasi bersama ekosistem Avenir.</p>
+          <Link :href="route('mitra.register')" class="btn-primary" style="display: inline-block; margin-top: 14px;">
+            DAFTAR SEBAGAI CONTRIBUTOR PERTAMA
+          </Link>
+        </div>
+      </section>
+
+      <!-- Signature CTA Section (Matching Home.vue subscription-section) -->
+      <section class="subscription-section shell" aria-labelledby="cta-title">
+        <div class="subscription-copy">
+          <h2 id="cta-title">Bawa riset Anda ke ruang redaksi.</h2>
+          <span>Kirim profil dan contoh karya. Tim editorial kami akan meninjau keduanya.</span>
+        </div>
+        <div class="subscription-actions">
+          <Link :href="route('mitra.register')">AJUKAN PROFIL</Link>
+          <Link href="/katalog" class="btn-sub-outline">LIHAT KATALOG RISET</Link>
+          <small>Sudah punya akun analis? <Link href="/login">Masuk di sini</Link></small>
+        </div>
+      </section>
+
+      <!-- Standards Strip -->
+      <section class="standards-strip shell" aria-label="Standar riset">
+        <div class="standard-cell">✓ Tesis Berbasis Data</div>
+        <div class="standard-cell">✓ Sumber Primer Terverifikasi</div>
+        <div class="standard-cell">✓ Wajib Disclosure Posisi</div>
+        <div class="standard-cell">✓ Metodologi Terbuka</div>
+        <div class="standard-cell">✓ Tanpa Konflik Kepentingan</div>
+      </section>
+
+      <!-- Legal Disclaimer -->
+      <section class="disclaimer-strip shell" aria-label="Disclaimer hukum">
+        <p>
+          <strong>DISCLAIMER & KEPATUHAN HUKUM:</strong>
+          <br>Seluruh laporan riset dan artikel yang diterbitkan oleh Contributor Research ditujukan untuk tujuan edukasi dan penyediaan informasi independen. Materi bukan merupakan nasihat investasi individual, ajakan, atau paksaan untuk membeli atau menjual efek tertentu. Avenir Research mewajibkan seluruh kontributor untuk mematuhi prinsip independensi dan pengungkapan potensi benturan kepentingan.
+        </p>
+      </section>
+    </main>
+
+    <NewFooter />
+  </div>
 </template>
 
 <style scoped>
-.contributor-page-wrapper {
-  background-color: #050907;
-  color: #cbd5e1;
-  font-family: 'Inter', 'Roboto', sans-serif;
-  min-height: 100vh;
-  position: relative;
-  overflow-x: hidden;
-  padding-bottom: 60px;
+:global(html) {
+  scroll-behavior: smooth;
+  scroll-padding-top: 96px;
+  background: #ffffff !important;
+}
+:global(body) {
+  margin: 0;
+  background: #ffffff !important;
 }
 
-.radial-glow {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(140px);
-  pointer-events: none;
-  z-index: 1;
-}
-.glow-top {
-  top: -10%;
-  right: -5%;
-  width: 600px;
-  height: 600px;
-  background: radial-gradient(circle, rgba(16, 185, 129, 0.08) 0%, rgba(5, 9, 7, 0) 70%);
-}
-
-.contributor-container {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 40px 24px;
-  position: relative;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  gap: 80px;
-}
-
-/* Typography Shared */
-h1, h2, h3, h4 {
-  color: #F8FAFC;
-  font-weight: 600;
-  line-height: 1.2;
-}
-
-/* HERO SECTION */
-.hero-section {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 40px;
-  align-items: center;
-  margin-top: 20px;
-}
-
-@media (max-width: 992px) {
-  .hero-section {
-    grid-template-columns: 1fr;
-  }
-}
-
-.hero-eyebrow {
-  color: #10b981;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  margin-bottom: 20px;
-}
-
-.hero-content h1 {
-  font-size: clamp(36px, 4vw, 52px);
-  font-weight: 700;
-  margin-bottom: 24px;
-}
-
-.hero-content h1 .hl {
-  color: #10b981;
-}
-
-.hero-content p {
+.contributor-home {
+  --emerald: #008f5a;
+  --ink: #111713;
+  --paper: #ffffff;
+  --muted: #667069;
+  min-height: 100dvh;
+  overflow-x: clip;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'Roboto', Arial, sans-serif;
   font-size: 16px;
-  line-height: 1.7;
-  color: #94A3B8;
-  margin-bottom: 32px;
-  max-width: 540px;
-}
-
-.hero-actions {
-  display: flex;
-  gap: 16px;
-  margin-bottom: 40px;
-  flex-wrap: wrap;
-}
-
-.btn-primary {
-  background: #10b981;
-  color: #042f2e;
-  padding: 12px 24px;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 600;
-  border: none;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.btn-primary:hover {
-  background: #059669;
-  color: #ffffff;
-}
-
-.btn-outline {
-  background: transparent;
-  color: #e2e8f0;
-  padding: 12px 24px;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  cursor: pointer;
-  text-decoration: none;
-  transition: all 0.2s;
-}
-
-.btn-outline:hover {
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.btn-outline-white {
-  background: transparent;
-  color: #ffffff;
-  padding: 12px 24px;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  cursor: pointer;
-  text-decoration: none;
-  transition: all 0.2s;
-}
-
-.btn-outline-white:hover {
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.hero-social-proof {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.avatars-group {
-  display: flex;
-}
-
-.avatar-sm {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  border: 2px solid #050907;
-  margin-left: -8px;
-}
-.avatar-sm:first-child {
-  margin-left: 0;
-}
-
-.proof-text {
-  font-size: 12px;
-  color: #64748b;
   line-height: 1.5;
-  max-width: 300px;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Mockup CSS */
-.hero-visual {
-  position: relative;
-  display: flex;
-  justify-content: flex-end;
+.contributor-home *, .contributor-home *::before, .contributor-home *::after {
+  box-sizing: border-box;
+  border-radius: 0 !important;
 }
 
-.dashboard-mockup {
-  background: #09100C;
-  border: 1px solid rgba(16, 185, 129, 0.2);
-  border-radius: 12px;
-  width: 100%;
-  max-width: 550px;
-  overflow: hidden;
-  box-shadow: 0 24px 40px rgba(0, 0, 0, 0.4);
+.contributor-home a, .contributor-home button {
+  color: inherit;
+}
+.contributor-home button {
+  font-family: inherit;
+}
+.contributor-home a:focus-visible, .contributor-home button:focus-visible {
+  outline: 3px solid var(--emerald);
+  outline-offset: 3px;
 }
 
-.mock-header {
-  padding: 12px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  display: flex;
+.shell {
+  width: min(100% - 48px, 1440px);
+  margin-inline: auto;
+}
+
+
+/* Briefing Strip */
+.briefing-strip {
+  background: var(--ink);
+  color: var(--paper);
+}
+.briefing-inner {
+  min-height: 42px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-}
-
-.mock-logo {
+  gap: 20px;
   font-size: 12px;
-  font-weight: 600;
-  color: #f8fafc;
-  display: flex;
-  align-items: center;
-  gap: 6px;
+}
+.briefing-inner > strong {
+  color: var(--emerald);
+  letter-spacing: .1em;
+}
+.briefing-inner a {
+  color: var(--emerald);
+  font-weight: 800;
+  text-decoration: none;
+}
+.briefing-inner a:hover {
+  text-decoration: underline;
 }
 
-.mock-body {
-  display: flex;
-  height: 320px;
+/* Lead Hero Section */
+.lead-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(360px, 1fr);
+  border-inline: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
 }
-
-.mock-sidebar {
-  width: 140px;
-  border-right: 1px solid rgba(255, 255, 255, 0.05);
-  padding: 16px 12px;
+.lead-copy-col {
+  padding: clamp(36px, 4.5vw, 60px);
+  border-right: 1px solid var(--ink);
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-
-.mock-nav-item {
-  font-size: 10px;
-  color: #64748b;
-  padding: 6px 8px;
-  border-radius: 4px;
-}
-
-.mock-nav-item.active {
-  background: rgba(16, 185, 129, 0.1);
-  color: #10b981;
-}
-
-.mock-btn-submit {
-  margin-top: auto;
-  background: rgba(16, 185, 129, 0.1);
-  color: #10b981;
-  font-size: 10px;
-  text-align: center;
-  padding: 8px;
-  border-radius: 4px;
-  border: 1px solid rgba(16, 185, 129, 0.2);
-}
-
-.mock-main {
-  flex: 1;
-  padding: 16px;
-  background: #050907;
-}
-
-.mock-top-cards {
-  display: flex;
-  gap: 12px;
-}
-
-.mock-card {
-  background: #0A1310;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: 8px;
-  padding: 12px;
-}
-
-.mock-card.lg {
-  flex: 2;
-}
-
-.mock-card.md {
-  flex: 1;
-}
-
-.mock-card-header {
-  font-size: 11px;
-  font-weight: 600;
-  color: #f8fafc;
-  display: flex;
   justify-content: space-between;
-  margin-bottom: 12px;
 }
-
-.mock-link {
-  color: #10b981;
-  font-size: 9px;
+.content-label {
+  margin: 0 0 16px;
+  color: var(--emerald);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: .12em;
+  text-transform: uppercase;
 }
-
-.mock-grid-3 {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+.lead-copy-col h1 {
+  margin: 0 0 20px;
+  font-size: clamp(34px, 4vw, 56px);
+  font-weight: 900;
+  letter-spacing: -.045em;
+  line-height: 1.02;
+  text-wrap: balance;
 }
-
-.mock-mini-card {
-  background: #050907;
-  border-radius: 6px;
-  overflow: hidden;
+.hero-desc {
+  max-width: 54ch;
+  margin: 0 0 32px;
+  font-size: 17px;
+  line-height: 1.6;
+  color: #2b352e;
 }
-
-.mock-img {
-  height: 40px;
-  background: #1e293b;
-}
-
-.mock-img.img-1 { background: linear-gradient(135deg, #1e293b, #334155); }
-.mock-img.img-2 { background: linear-gradient(135deg, #0f172a, #1e293b); }
-.mock-img.img-3 { background: linear-gradient(135deg, #064e3b, #047857); }
-
-.mock-mini-title {
-  font-size: 8px;
-  color: #cbd5e1;
-  padding: 6px 6px 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.mock-mini-date {
-  font-size: 7px;
-  color: #64748b;
-  padding: 0 6px 6px;
-}
-
-.mock-profile-header {
+.hero-cta-group {
   display: flex;
-  gap: 8px;
   align-items: center;
-  margin-bottom: 12px;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 32px;
 }
-
-.mock-avatar {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: #10b981;
-  color: #fff;
-  display: flex;
+.btn-primary {
+  min-height: 48px;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  padding: 0 22px;
+  background: var(--emerald);
+  color: var(--paper) !important;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: .08em;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+.btn-primary:hover {
+  background: var(--ink);
+}
+.btn-primary:active {
+  transform: translateY(1px);
+}
+.btn-outline {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 20px;
+  border: 1px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: .08em;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+.btn-outline:hover {
+  background: #f0f4f1;
+}
+
+.hero-cred-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(17, 23, 19, 0.15);
   font-size: 12px;
   font-weight: 700;
+  color: var(--muted);
+}
+.hero-cred-bar span {
+  color: var(--ink);
 }
 
-.mock-name {
-  font-size: 10px;
-  color: #f8fafc;
-  font-weight: 500;
+/* Lead Preview Column */
+.lead-preview-col {
+  padding: clamp(28px, 3.5vw, 48px);
+  background: #f7faf8;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
-
-.mock-badge {
-  font-size: 8px;
-  color: #10b981;
+.preview-card {
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  display: flex;
+  flex-direction: column;
 }
-
-.mock-stats {
+.preview-header {
   display: flex;
   justify-content: space-between;
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  padding: 8px 0;
-  margin-bottom: 12px;
+  align-items: center;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--ink);
+  background: #f0f4f1;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .08em;
 }
-
-.mock-stat-item {
-  text-align: center;
+.preview-badge {
+  color: var(--emerald);
 }
-
-.mock-stat-val {
+.preview-code {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.preview-emiten {
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--ink);
+}
+.preview-emiten strong {
+  display: block;
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: -.03em;
+  margin-bottom: 10px;
+}
+.emiten-callout {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
   font-size: 12px;
-  font-weight: 600;
-  color: #f8fafc;
 }
-
-.mock-stat-lbl {
-  font-size: 7px;
-  color: #64748b;
-}
-
-.mock-premium-box {
-  background: rgba(16, 185, 129, 0.05);
-  border: 1px solid rgba(16, 185, 129, 0.1);
-  padding: 8px;
-  border-radius: 6px;
-}
-
-.mock-premium-title {
+.rating-tag {
+  padding: 3px 6px;
+  background: var(--emerald);
+  color: var(--paper);
   font-size: 9px;
-  color: #10b981;
-  font-weight: 600;
-  margin-bottom: 4px;
+  font-weight: 900;
+  letter-spacing: .06em;
 }
-
-.mock-premium-desc {
-  font-size: 7px;
-  color: #94a3b8;
-  line-height: 1.4;
-  margin-bottom: 6px;
+.target-txt strong {
+  display: inline;
+  color: var(--emerald);
 }
-
-.mock-premium-tag {
-  font-size: 7px;
-  color: #10b981;
-  background: rgba(16, 185, 129, 0.1);
-  display: inline-block;
-  padding: 2px 4px;
-  border-radius: 2px;
+.upside-txt {
+  color: var(--emerald);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
 }
-
-/* Feature Strip */
-.feature-strip {
+.metrics-row {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 24px;
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  padding: 32px 0;
+  border-bottom: 1px solid var(--ink);
+  background: #ffffff;
 }
-
-@media (max-width: 992px) {
-  .feature-strip {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-@media (max-width: 576px) {
-  .feature-strip {
-    grid-template-columns: 1fr;
-  }
-}
-
-.feature-item {
+.metric-item {
+  padding: 10px 14px;
+  border-right: 1px solid var(--ink);
   display: flex;
-  gap: 16px;
+  flex-direction: column;
+  gap: 2px;
 }
-
-.feat-icon {
-  color: #10b981;
-  flex-shrink: 0;
+.metric-item:last-child {
+  border-right: 0;
 }
-
-.feat-text h4 {
-  font-size: 14px;
+.metric-item small {
+  font-size: 9px;
+  font-weight: 900;
+  color: var(--muted);
+}
+.metric-item strong {
+  font-size: 13px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.preview-thesis {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--ink);
+}
+.preview-thesis small {
+  display: block;
+  color: var(--emerald);
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: .08em;
   margin-bottom: 6px;
 }
-
-.feat-text p {
+.preview-thesis p {
+  margin: 0;
   font-size: 13px;
-  color: #64748b;
-  line-height: 1.5;
-}
-
-/* About Contributor */
-.about-contributor {
-  display: grid;
-  grid-template-columns: 300px 1fr;
-  gap: 40px;
-}
-
-@media (max-width: 992px) {
-  .about-contributor {
-    grid-template-columns: 1fr;
-  }
-}
-
-.about-text h2 {
-  font-size: 28px;
-  margin-bottom: 24px;
-}
-
-.about-text p {
-  font-size: 14px;
-  color: #94A3B8;
   line-height: 1.6;
-  margin-bottom: 16px;
+  color: #333d36;
+}
+.preview-byline {
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #fafbfa;
+}
+.byline-avatar {
+  width: 32px;
+  height: 32px;
+  background: var(--ink);
+  color: var(--paper);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 900;
+}
+.byline-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.byline-info strong {
+  font-size: 13px;
+  font-weight: 900;
+}
+.byline-info small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.verified-tag {
+  font-size: 10px;
+  font-weight: 900;
+  color: var(--emerald);
+  letter-spacing: .04em;
 }
 
-.about-cards {
+/* 4 Pillars Strip */
+.pillars-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-inline: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+  background: var(--paper);
+}
+.pillar-item {
+  padding: clamp(24px, 3vw, 36px);
+  border-right: 1px solid var(--ink);
+  display: flex;
+  flex-direction: column;
+}
+.pillar-item:last-child {
+  border-right: 0;
+}
+.pillar-num {
+  color: var(--emerald);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: .08em;
+  margin-bottom: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.pillar-item h4 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: -.025em;
+}
+.pillar-item p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+/* General Content Section & Section Heading (Exact match with Home.vue) */
+.content-section {
+  padding-block: clamp(64px, 7vw, 92px);
+  border-inline: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+}
+.section-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+  padding-bottom: 18px;
+  border-bottom: 4px solid var(--ink);
+  margin-bottom: 36px;
+}
+.section-heading h2 {
+  margin: 0;
+  font-size: clamp(28px, 3vw, 44px);
+  font-weight: 900;
+  letter-spacing: -.045em;
+  line-height: 1;
+}
+.section-subtitle {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+.section-heading > a, .section-heading > div + a {
+  flex: none;
+  color: var(--emerald);
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: none;
+}
+.section-heading > a:hover, .section-heading > div + a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Channels Grid */
+.channels-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 20px;
+  border: 1px solid var(--ink);
 }
-
-@media (max-width: 640px) {
-  .about-cards {
-    grid-template-columns: 1fr;
-  }
-}
-
-.feature-box {
-  background: #0A1310;
-  border: 1px solid rgba(16, 185, 129, 0.1);
-  padding: 32px 24px;
-  border-radius: 12px;
-  position: relative;
-  overflow: hidden;
-}
-
-.feature-box.secondary {
-  border: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.feature-box h3 {
-  font-size: 18px;
-  margin-bottom: 12px;
-  color: #10b981;
-}
-
-.feature-box.secondary h3 {
-  color: #f8fafc;
-}
-
-.feature-box p {
-  font-size: 13px;
-  color: #94a3b8;
-  margin-bottom: 24px;
-  line-height: 1.5;
-}
-
-.tags {
+.channel-card {
+  padding: clamp(28px, 3.6vw, 44px);
+  border-right: 1px solid var(--ink);
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 32px;
+  flex-direction: column;
+}
+.channel-card:last-child {
+  border-right: 0;
+}
+.highlight-card {
+  background: #f7faf8;
+}
+.format-badge {
+  display: inline-block;
+  margin-bottom: 12px;
+  padding: 3px 6px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: .08em;
+}
+.format-badge.accent {
+  background: var(--emerald);
+}
+.channel-head h3 {
+  margin: 0 0 10px;
+  font-size: clamp(22px, 2.2vw, 30px);
+  font-weight: 900;
+  letter-spacing: -.03em;
+}
+.channel-head p {
+  margin: 0 0 24px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.55;
 }
 
-.tag {
-  background: #111e17;
-  color: #cbd5e1;
-  font-size: 11px;
-  padding: 4px 10px;
-  border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.03);
-}
-
-.card-link {
-  color: #10b981;
+.specs-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 28px;
   font-size: 13px;
-  font-weight: 500;
-  text-decoration: none;
 }
-
-.card-link:hover {
-  text-decoration: underline;
-}
-
-/* How It Works */
-.how-it-works h2 {
-  font-size: 24px;
-  margin-bottom: 40px;
-}
-
-.steps-container {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 20px;
-  position: relative;
-}
-
-@media (max-width: 992px) {
-  .steps-container {
-    grid-template-columns: repeat(3, 1fr);
-    row-gap: 40px;
-  }
-}
-@media (max-width: 576px) {
-  .steps-container {
-    grid-template-columns: 1fr;
-    row-gap: 32px;
-  }
-}
-
-.step-line {
-  position: absolute;
-  top: 14px;
-  left: 30px;
-  right: calc(16.66% - 30px);
-  height: 1px;
-  background: dashed 1px rgba(255, 255, 255, 0.1);
-  border-top: 1px dashed rgba(255, 255, 255, 0.1);
-  z-index: 1;
-}
-
-@media (max-width: 992px) {
-  .step-line {
-    display: none;
-  }
-}
-
-.step-item {
-  position: relative;
-  z-index: 2;
+.specs-table th, .specs-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(17, 23, 19, 0.15);
   text-align: left;
 }
-
-.step-circle {
-  width: 28px;
-  height: 28px;
-  background: #10b981;
-  color: #042f2e;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 12px;
+.specs-table th {
+  width: 38%;
+  color: var(--muted);
   font-weight: 700;
-  margin-bottom: 16px;
-}
-
-.step-icon {
-  margin-bottom: 12px;
-  color: #f8fafc;
-}
-
-.step-item h4 {
-  font-size: 14px;
-  margin-bottom: 8px;
-}
-
-.step-item p {
-  font-size: 12px;
-  color: #64748b;
-  line-height: 1.5;
-}
-
-/* Apresiasi Program */
-.apresiasi-program {
-  background: #0A1310;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: 16px;
-  padding: 40px;
-}
-
-@media (max-width: 768px) {
-  .apresiasi-program {
-    padding: 24px;
-  }
-}
-
-.apresiasi-header {
-  display: flex;
-  flex-direction: column;
-  gap: 32px;
-  margin-bottom: 40px;
-}
-
-@media (min-width: 992px) {
-  .apresiasi-header {
-    flex-direction: row;
-    align-items: flex-start;
-  }
-  .ap-title-box {
-    flex: 1;
-  }
-  .apresiasi-cards {
-    flex: 2;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-  }
-}
-
-@media (max-width: 991px) {
-  .apresiasi-cards {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-  }
-}
-@media (max-width: 576px) {
-  .apresiasi-cards {
-    grid-template-columns: 1fr;
-  }
-}
-
-.ap-title-box h2 {
-  font-size: 24px;
-  margin-bottom: 16px;
-}
-
-.ap-title-box p {
-  font-size: 14px;
-  color: #94A3B8;
-  line-height: 1.6;
-  margin-bottom: 12px;
-}
-
-.apresiasi-disclaimer {
-  font-size: 11px;
-  color: #10b981;
-  display: flex;
-  align-items: flex-start;
-  margin-top: 24px;
-  background: rgba(16, 185, 129, 0.05);
-  padding: 12px;
-  border-radius: 6px;
-}
-
-.apresiasi-card {
-  background: #0D1914;
-  border: 1px solid rgba(255, 255, 255, 0.03);
-  padding: 20px;
-  border-radius: 12px;
-}
-
-.apresiasi-icon {
-  margin-bottom: 12px;
-}
-
-.apresiasi-card h4 {
-  font-size: 14px;
-  margin-bottom: 8px;
-}
-
-.apresiasi-card p {
-  font-size: 12px;
-  color: #64748b;
-  line-height: 1.5;
-}
-
-.apresiasi-footer {
-  margin-top: 32px;
-  padding-top: 24px;
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
-  font-size: 13px;
-  color: #cbd5e1;
-  display: flex;
-  align-items: center;
-}
-
-/* Contributor List */
-.section-header-flex {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  margin-bottom: 8px;
-}
-
-.section-header-flex h2 {
-  font-size: 24px;
-  margin-bottom: 8px;
-}
-
-.section-subtitle {
-  font-size: 14px;
-  color: #94A3B8;
-  margin-bottom: 32px;
-}
-
-.view-all-link {
-  color: #10b981;
-  font-size: 13px;
-  text-decoration: none;
-  font-weight: 500;
-  margin-bottom: 32px;
-}
-
-.contributor-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 20px;
-}
-
-.contributor-profile-card {
-  background: #0A1310;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: 12px;
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-}
-
-.card-top {
-  display: flex;
-  gap: 16px;
-  margin-bottom: 20px;
-  align-items: flex-start;
-}
-
-.profile-avatar {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  object-fit: cover;
-  background: #111e17;
-}
-
-.profile-name {
-  font-size: 16px;
-  margin-bottom: 4px;
-}
-
-.role-badge {
-  font-size: 10px;
-  background: rgba(16, 185, 129, 0.1);
-  color: #10b981;
-  padding: 2px 8px;
-  border-radius: 12px;
-  display: inline-block;
-  margin-bottom: 8px;
-}
-
-.profile-specs {
-  font-size: 11px;
-  color: #64748b;
-  line-height: 1.4;
-}
-
-.card-stats {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 24px;
-}
-
-.stat-box {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.stat-label {
-  font-size: 10px;
-  color: #64748b;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.stat-value {
-  font-size: 13px;
-  color: #f8fafc;
-  font-weight: 600;
-}
-
-.btn-full-outline {
-  width: 100%;
   background: transparent;
-  color: #cbd5e1;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
-  padding: 10px;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.2s;
+}
+.specs-table td {
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.channel-foot {
   margin-top: auto;
 }
-
-.btn-full-outline:hover {
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.empty-state {
-  text-align: center;
-  padding: 40px;
-  color: #64748b;
-  background: #0A1310;
-  border-radius: 12px;
-  border: 1px dashed rgba(255, 255, 255, 0.1);
-}
-
-/* CTA Section */
-.cta-section {
-  background: linear-gradient(135deg, #064e3b 0%, #022c22 100%);
-  border-radius: 16px;
-  display: flex;
-  overflow: hidden;
-  position: relative;
-}
-
-@media (max-width: 768px) {
-  .cta-section {
-    flex-direction: column;
-  }
-}
-
-.cta-content {
-  padding: 48px;
-  flex: 1;
-  z-index: 2;
-}
-
-@media (max-width: 576px) {
-  .cta-content {
-    padding: 32px 24px;
-  }
-}
-
-.cta-content h2 {
-  font-size: 28px;
-  margin-bottom: 16px;
-}
-
-.cta-content p {
-  font-size: 15px;
-  color: #a7f3d0;
-  margin-bottom: 32px;
-  line-height: 1.6;
-  max-width: 400px;
-}
-
-.cta-actions {
-  display: flex;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.cta-visual {
-  flex: 1;
-  position: relative;
-  min-height: 200px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.mock-book {
-  width: 200px;
-  height: 280px;
-  background: #042f2e;
-  border-radius: 4px 12px 12px 4px;
-  box-shadow: -10px 10px 30px rgba(0,0,0,0.5), inset 4px 0 10px rgba(255,255,255,0.1);
-  transform: perspective(800px) rotateY(-15deg);
-  position: absolute;
-  right: 40px;
-  top: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-left: 8px solid #022c22;
-}
-
-@media (max-width: 768px) {
-  .mock-book {
-    position: relative;
-    right: 0;
-    top: 0;
-    margin: 0 auto 40px;
-  }
-}
-
-.book-cover {
-  width: 80%;
-  height: 80%;
-  display: flex;
-  flex-direction: column;
-}
-
-.book-logo {
-  color: #10b981;
+.text-link {
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  margin-bottom: 40px;
-}
-
-.book-line {
-  height: 2px;
-  width: 40px;
-  background: rgba(255,255,255,0.2);
-  margin-bottom: 40px;
-}
-
-.book-chart {
-  margin-top: auto;
-  opacity: 0.5;
-}
-
-.footer-guarantees {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px;
-  align-items: center;
-  justify-content: center;
-  margin-top: -60px;
-  padding: 0 24px;
-}
-
-.guarantee-item {
-  font-size: 11px;
-  color: #64748b;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.learn-more {
-  font-size: 11px;
-  color: #10b981;
+  font-weight: 900;
+  color: var(--emerald);
   text-decoration: none;
-  margin-left: 16px;
 }
-
-.learn-more:hover {
+.text-link:hover {
   text-decoration: underline;
 }
 
-.mandatory-disclaimer {
-  margin: 40px auto;
-  max-width: 900px;
-  padding: 24px;
-  background: #09100C;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: 12px;
+/* Workflow Grid */
+.workflow-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border: 1px solid var(--ink);
+}
+.workflow-step {
+  padding: clamp(28px, 3.2vw, 40px);
+  border-right: 1px solid var(--ink);
+  display: flex;
+  flex-direction: column;
+}
+.workflow-step:last-child {
+  border-right: 0;
+}
+.step-num {
   font-size: 11px;
-  color: #64748b;
+  font-weight: 900;
+  color: var(--emerald);
+  letter-spacing: .12em;
+  margin-bottom: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.workflow-step h3 {
+  margin: 0 0 12px;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: -.025em;
+}
+.workflow-step > p {
+  margin: 0 0 20px;
+  color: var(--muted);
+  font-size: 14px;
   line-height: 1.6;
+}
+.step-points {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  border-top: 1px solid rgba(17, 23, 19, 0.15);
+  padding-top: 16px;
+}
+.step-points li::before {
+  content: "— ";
+  color: var(--emerald);
+  font-weight: 900;
+}
+
+/* Mitra Pool Layout */
+.pool-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.9fr);
+  gap: clamp(32px, 5vw, 60px);
+  align-items: start;
+}
+.pool-manifesto .lead-p {
+  margin: 0 0 18px;
+  font-size: 17px;
+  line-height: 1.65;
+  color: var(--ink);
+}
+.pool-manifesto p {
+  margin: 0 0 20px;
+  font-size: 15px;
+  line-height: 1.65;
+  color: #333d36;
+}
+.callout-box {
+  padding: 16px 20px;
+  background: #f7faf8;
+  border-left: 3px solid var(--emerald);
+  border-block: 1px solid var(--ink);
+  border-right: 1px solid var(--ink);
+}
+.callout-box strong {
+  display: block;
+  font-size: 11px;
+  letter-spacing: .08em;
+  margin-bottom: 6px;
+}
+.callout-box p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.pool-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid var(--ink);
+}
+.metric-box {
+  padding: clamp(20px, 2.5vw, 30px);
+  border-right: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+  display: flex;
+  flex-direction: column;
+}
+.metric-box:nth-child(2n) {
+  border-right: 0;
+}
+.metric-box:nth-child(3), .metric-box:nth-child(4) {
+  border-bottom: 0;
+}
+.box-num {
+  font-size: 11px;
+  font-weight: 900;
+  color: var(--emerald);
+  letter-spacing: .1em;
+  margin-bottom: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.metric-box h4 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: -.02em;
+}
+.metric-box p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+/* Contributors Grid */
+.contributors-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+  border-left: 1px solid var(--ink);
+  border-top: 1px solid var(--ink);
+}
+.contributor-card {
+  padding: 26px;
+  border-right: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+}
+.contributor-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.contributor-img {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border: 1px solid var(--ink);
+}
+.role-badge {
+  display: block;
+  color: var(--emerald);
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+.contributor-header h4 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: -.02em;
+}
+.specialization-tag {
+  min-height: 40px;
+  margin-bottom: 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.contributor-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding-block: 12px;
+  margin-bottom: 20px;
+  border-block: 1px solid rgba(17, 23, 19, 0.15);
+}
+.contributor-stats small {
+  display: block;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: .06em;
+}
+.contributor-stats strong {
+  font-size: 13px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.btn-card {
+  width: 100%;
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: auto;
+  border: 1px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: .08em;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.btn-card:hover {
+  background: var(--ink);
+  color: var(--paper) !important;
+}
+
+.empty-box {
+  padding: 48px 24px;
+  text-align: center;
+  border: 1px solid var(--ink);
+  background: #f7faf8;
+}
+.empty-box strong {
+  display: block;
+  font-size: 20px;
+  font-weight: 900;
+  margin-bottom: 8px;
+}
+.empty-box p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* Signature CTA Section (Home.vue style) */
+.subscription-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 60px;
+  margin-bottom: 80px;
+  padding: clamp(32px, 5vw, 72px);
+  background: var(--ink);
+  color: var(--paper);
+}
+.subscription-copy h2 {
+  max-width: 16ch;
+  margin: 0 0 16px;
+  font-size: clamp(36px, 5vw, 64px);
+  font-weight: 900;
+  letter-spacing: -.05em;
+  line-height: .98;
+  text-wrap: balance;
+}
+.subscription-copy > span {
+  display: block;
+  max-width: 58ch;
+  font-size: 16px;
+  line-height: 1.6;
+  color: #d1dad3;
+}
+.subscription-actions {
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+.subscription-actions > a {
+  min-height: 52px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 25px;
+  border: 1px solid var(--paper);
+  background: var(--emerald);
+  color: var(--paper) !important;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: .08em;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.subscription-actions > a:hover {
+  background: var(--paper);
+  color: var(--ink) !important;
+}
+.subscription-actions > a:active {
+  transform: translateY(1px);
+}
+.btn-sub-outline {
+  background: transparent !important;
+  border: 1px solid var(--paper) !important;
+}
+.btn-sub-outline:hover {
+  background: var(--paper) !important;
+  color: var(--ink) !important;
+}
+.subscription-actions small {
+  font-size: 11px;
+  text-align: center;
+  color: #9aa59e;
+}
+.subscription-actions small a {
+  color: var(--paper);
+  text-decoration: underline;
+}
+
+/* Standards Strip */
+.standards-strip {
+  display: flex;
+  flex-wrap: wrap;
+  border-inline: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+  background: #f0f4f1;
+}
+.standard-cell {
+  flex: 1 1 200px;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 16px;
+  border-right: 1px solid var(--ink);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .04em;
   text-align: center;
 }
-.mandatory-disclaimer strong {
-  color: #94a3b8;
+.standard-cell:last-child {
+  border-right: 0;
+}
+
+/* Disclaimer Strip */
+.disclaimer-strip {
+  padding: 36px 0;
+  border-inline: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+}
+.disclaimer-strip p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+.disclaimer-strip strong {
+  color: var(--ink);
+}
+
+
+/* Responsive Media Queries matching Home.vue */
+@media (max-width: 1100px) {
+  .lead-section {
+    grid-template-columns: 1fr;
+  }
+  .lead-copy-col {
+    border-right: 0;
+    border-bottom: 1px solid var(--ink);
+  }
+  .pillars-strip {
+    grid-template-columns: 1fr 1fr;
+  }
+  .pillar-item:nth-child(2) {
+    border-right: 0;
+  }
+  .pillar-item:nth-child(1), .pillar-item:nth-child(2) {
+    border-bottom: 1px solid var(--ink);
+  }
+}
+
+@media (max-width: 820px) {
+  .shell {
+    width: min(100% - 32px, 1440px);
+  }
+  .lead-section {
+    border-inline: 0;
+  }
+  .channels-grid {
+    grid-template-columns: 1fr;
+  }
+  .channel-card {
+    border-right: 0;
+    border-bottom: 1px solid var(--ink);
+  }
+  .channel-card:last-child {
+    border-bottom: 0;
+  }
+  .workflow-grid {
+    grid-template-columns: 1fr;
+  }
+  .workflow-step {
+    border-right: 0;
+    border-bottom: 1px solid var(--ink);
+  }
+  .workflow-step:last-child {
+    border-bottom: 0;
+  }
+  .pool-layout {
+    grid-template-columns: 1fr;
+  }
+  .subscription-section {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+}
+
+@media (max-width: 560px) {
+  .shell {
+    width: min(100% - 24px, 1440px);
+  }
+  .briefing-inner {
+    grid-template-columns: 1fr;
+    gap: 6px;
+    padding: 10px 0;
+  }
+  .lead-copy-col {
+    padding: 32px 20px;
+  }
+  .lead-copy-col h1 {
+    font-size: clamp(32px, 9vw, 42px);
+  }
+  .lead-preview-col {
+    padding: 24px 16px;
+  }
+  .pillars-strip {
+    grid-template-columns: 1fr;
+  }
+  .pillar-item {
+    border-right: 0;
+    border-bottom: 1px solid var(--ink);
+  }
+  .pillar-item:last-child {
+    border-bottom: 0;
+  }
+  .pool-metrics {
+    grid-template-columns: 1fr;
+  }
+  .metric-box {
+    border-right: 0;
+    border-bottom: 1px solid var(--ink);
+  }
+  .metric-box:last-child {
+    border-bottom: 0;
+  }
+  .metrics-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .metric-item:nth-child(2) {
+    border-right: 0;
+  }
+  .metric-item:nth-child(1), .metric-item:nth-child(2) {
+    border-bottom: 1px solid var(--ink);
+  }
+  .subscription-copy h2 {
+    font-size: clamp(30px, 8vw, 40px);
+  }
+}
+
+/* Editorial refinement aligned with Home and About. */
+.briefing-inner { min-height: 46px; }
+.lead-section { grid-template-columns: minmax(0, 1.15fr) minmax(360px, .85fr); }
+.lead-copy-col { min-height: 610px; justify-content: center; padding: clamp(48px, 6vw, 88px); }
+.lead-copy-col h1 { max-width: 12ch; font-size: clamp(46px, 5.5vw, 78px); line-height: .96; text-wrap: balance; }
+.hero-desc { max-width: 51ch; font-size: clamp(16px, 1.25vw, 18px); line-height: 1.65; }
+.hero-cta-group { margin-top: 34px; }
+.hero-cred-bar { gap: 10px 24px; padding-top: 24px; border-top: 1px solid rgba(17, 23, 19, .18); }
+.hero-cred-bar span { font-size: 12px; font-weight: 600; }
+.lead-preview-col { padding: clamp(28px, 4vw, 58px); background: #f7faf8; }
+.preview-card { box-shadow: none; }
+.pillars-strip { margin-top: 0; border-top: 0; }
+.pillar-item { min-height: 190px; padding: 28px; }
+.pillar-item p { max-width: 34ch; font-size: 14px; line-height: 1.6; }
+.content-section { padding-block: clamp(72px, 8vw, 112px); }
+.section-heading { margin-bottom: 42px; padding-bottom: 20px; border-bottom-width: 4px; }
+.section-heading h2 { max-width: 18ch; font-size: clamp(34px, 4vw, 58px); line-height: 1; text-wrap: balance; }
+.section-subtitle { max-width: 56ch; margin-top: 14px; font-size: 16px; line-height: 1.6; }
+.channel-card { padding: clamp(30px, 4vw, 54px); }
+.channel-head h3 { max-width: 15ch; font-size: clamp(27px, 3vw, 40px); line-height: 1.05; text-wrap: balance; }
+.channel-head p { max-width: 50ch; font-size: 16px; line-height: 1.65; }
+.workflow-step { min-height: 390px; padding: clamp(30px, 4vw, 52px); }
+.workflow-step h3 { max-width: 14ch; font-size: 24px; line-height: 1.1; }
+.workflow-step > p { max-width: 42ch; font-size: 16px; line-height: 1.65; }
+.step-points { margin-top: auto; padding-top: 22px; font-size: 14px; line-height: 1.5; }
+.pool-manifesto .lead-p { max-width: 48ch; font-size: 20px; line-height: 1.6; }
+.pool-manifesto p { max-width: 58ch; font-size: 16px; }
+.metric-box { min-height: 190px; padding: clamp(24px, 3vw, 38px); }
+.metric-box h4 { font-size: 18px; }
+.metric-box p { max-width: 38ch; font-size: 14px; line-height: 1.6; }
+.contributors-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.contributor-card { padding: 30px; }
+.contributor-header h4 { font-size: 18px; }
+.specialization-tag { font-size: 14px; line-height: 1.5; }
+.standards-strip { background: var(--paper); }
+.standard-cell { min-height: 54px; }
+.disclaimer-strip p { max-width: 110ch; font-size: 13px; }
+
+@media (max-width: 1100px) {
+  .lead-section { grid-template-columns: 1fr; }
+  .lead-copy-col { min-height: auto; }
+}
+
+@media (max-width: 560px) {
+  .lead-copy-col { padding: 58px 20px 64px; }
+  .lead-copy-col h1 { font-size: clamp(39px, 11vw, 52px); }
+  .hero-cred-bar { display: grid; }
+  .pillar-item { min-height: 0; }
+  .content-section { padding-block: 68px; }
+  .workflow-step { min-height: 0; }
+  .pool-manifesto .lead-p { font-size: 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .contributor-home *, .contributor-home *::before, .contributor-home *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
 }
 </style>

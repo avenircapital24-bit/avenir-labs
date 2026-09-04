@@ -2,13 +2,57 @@
 import { ref, computed } from 'vue';
 import { Head, useForm, router } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
-import { Upload, Trash2, Pencil, X, Search, Building2, RefreshCw } from '@lucide/vue';
+import { Upload, Trash2, Pencil, X, Search, Building2, RefreshCw, FileText, BarChart3, ChevronRight } from '@lucide/vue';
 import Swal from 'sweetalert2';
 
 const props = defineProps({
     stocks: Array,
     stats: Object,
 });
+
+/* ── Financial Detail Modal ── */
+const detailModal = ref(false);
+const detailLoading = ref(false);
+const selectedStock = ref(null);
+const financialRecords = ref([]);
+const apiLogs = ref([]);
+const activeModalTab = ref('financials');
+
+const openDetailModal = async (stock) => {
+    selectedStock.value = stock;
+    detailModal.value = true;
+    detailLoading.value = true;
+    financialRecords.value = [];
+    apiLogs.value = [];
+    activeModalTab.value = 'financials';
+
+    try {
+        const res = await fetch(route('admin.master-stock.financials', stock.code));
+        const json = await res.json();
+        if (json.status === 'success') {
+            financialRecords.value = json.records || [];
+            apiLogs.value = json.logs || [];
+        }
+    } catch (err) {
+        console.error('Failed to load financial records:', err);
+    } finally {
+        detailLoading.value = false;
+    }
+};
+
+const formatAmount = (val) => {
+    if (val === null || val === undefined || isNaN(val)) return '-';
+    const num = Number(val);
+    const absVal = Math.abs(num);
+    if (absVal >= 1e12) {
+        return (num / 1e12).toFixed(2) + ' T';
+    } else if (absVal >= 1e9) {
+        return (num / 1e9).toFixed(2) + ' B';
+    } else if (absVal >= 1e6) {
+        return (num / 1e6).toFixed(2) + ' M';
+    }
+    return num.toLocaleString('id-ID');
+};
 
 /* ── Import Excel Form ── */
 const importForm = useForm({ file: null });
@@ -157,6 +201,7 @@ const deleteStock = (code) => {
 /* ── Table Filters ── */
 const search = ref('');
 const sectorFilter = ref('');
+const completenessFilter = ref('');
 
 const sectorOptions = computed(() => {
     const s = new Set(props.stocks.map(s => s.sector).filter(Boolean));
@@ -166,6 +211,7 @@ const sectorOptions = computed(() => {
 const filtered = computed(() => {
     let list = props.stocks;
     if (sectorFilter.value) list = list.filter(s => s.sector === sectorFilter.value);
+    if (completenessFilter.value) list = list.filter(s => s.completeness_status === completenessFilter.value);
     if (search.value.trim()) {
         const q = search.value.trim().toUpperCase();
         list = list.filter(s =>
@@ -215,14 +261,50 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
 
             <!-- Stats -->
 
-            <div class="statsGrid">
-                <div class="statCard">
-                    <div class="statLabel">Total Emiten</div>
-                    <div class="statNum">{{ stats.total }}</div>
+            <!-- Data Completeness Dashboard Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                <div class="statCard cursor-pointer hover:border-emerald-500/50 transition-all"
+                    :class="{ 'border-emerald-500 bg-emerald-950/20': completenessFilter === '' }"
+                    @click="completenessFilter = ''; page = 1">
+                    <div class="statLabel text-xs text-[var(--muted)] uppercase font-semibold">Total Emiten Master</div>
+                    <div class="statNum text-2xl font-bold text-white mt-1">{{ stats.total }}</div>
+                    <div class="text-[11px] text-[var(--muted)] mt-1">EOD Terbaru: <span class="text-[#6dff9d] font-mono">{{ stats.latest_global_eod }}</span></div>
                 </div>
-                <div class="statCard" v-for="s in stats.sectors" :key="s.sector">
-                    <div class="statLabel">{{ s.sector }}</div>
-                    <div class="statNum">{{ s.total }}</div>
+
+                <div class="statCard cursor-pointer hover:border-emerald-500/50 transition-all"
+                    :class="{ 'border-emerald-500 bg-emerald-950/20': completenessFilter === 'complete' }"
+                    @click="completenessFilter = 'complete'; page = 1">
+                    <div class="statLabel text-xs text-emerald-400 uppercase font-semibold flex items-center gap-1">
+                        <span>🟢</span> Data Lengkap
+                    </div>
+                    <div class="statNum text-2xl font-bold text-emerald-400 mt-1">
+                        {{ stocks.filter(s => s.completeness_status === 'complete').length }}
+                    </div>
+                    <div class="text-[11px] text-emerald-300/70 mt-1">EOD & Keuangan Ter-sync</div>
+                </div>
+
+                <div class="statCard cursor-pointer hover:border-amber-500/50 transition-all"
+                    :class="{ 'border-amber-500 bg-amber-950/20': completenessFilter === 'needs_financials' }"
+                    @click="completenessFilter = 'needs_financials'; page = 1">
+                    <div class="statLabel text-xs text-amber-400 uppercase font-semibold flex items-center gap-1">
+                        <span>🟡</span> Perlu Sync Keuangan
+                    </div>
+                    <div class="statNum text-2xl font-bold text-amber-400 mt-1">
+                        {{ stats.needs_financials }}
+                    </div>
+                    <div class="text-[11px] text-amber-300/70 mt-1">Laporan 5 Thn Belum Sync</div>
+                </div>
+
+                <div class="statCard cursor-pointer hover:border-rose-500/50 transition-all"
+                    :class="{ 'border-rose-500 bg-rose-950/20': completenessFilter === 'stale_eod' }"
+                    @click="completenessFilter = 'stale_eod'; page = 1">
+                    <div class="statLabel text-xs text-rose-400 uppercase font-semibold flex items-center gap-1">
+                        <span>🔴</span> EOD Stale / Bolong
+                    </div>
+                    <div class="statNum text-2xl font-bold text-rose-400 mt-1">
+                        {{ stats.stale_or_missing_eod }}
+                    </div>
+                    <div class="text-[11px] text-rose-300/70 mt-1">Tertinggal >7 Hari Bursa</div>
                 </div>
             </div>
 
@@ -258,8 +340,8 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
             <!-- Table -->
             <div class="adminForm !p-0 overflow-hidden">
                 <!-- Table Header / Filters -->
-                <div class="flex items-center gap-3 p-4 border-b border-[var(--line)]">
-                    <div class="relative flex-1 max-w-sm">
+                <div class="flex flex-wrap items-center gap-3 p-4 border-b border-[var(--line)]">
+                    <div class="relative flex-1 min-w-[200px] max-w-sm">
                         <Search class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
                         <input
                             v-model="search"
@@ -268,6 +350,13 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
                             @input="page = 1"
                         />
                     </div>
+                    <select v-model="completenessFilter" @change="page = 1"
+                        class="bg-[#111] border border-[var(--line)] rounded-lg text-sm text-white px-3 py-2 focus:border-[#42e579] outline-none">
+                        <option value="">Semua Status Kelengkapan</option>
+                        <option value="complete">🟢 Lengkap (EOD & Keuangan)</option>
+                        <option value="needs_financials">🟡 Perlu Sync Keuangan (Sectors API)</option>
+                        <option value="stale_eod">🔴 EOD Stale / Data Bolong</option>
+                    </select>
                     <select v-model="sectorFilter" @change="page = 1"
                         class="bg-[#111] border border-[var(--line)] rounded-lg text-sm text-white px-3 py-2 focus:border-[#42e579] outline-none">
                         <option value="">Semua Sektor</option>
@@ -287,10 +376,13 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
                                 <th>Kode</th>
                                 <th>Nama</th>
                                 <th>Sektor</th>
-                                <th>Sub Industri</th>
-                                <th>Kode SI</th>
-                                <th>Sharia</th>
-                                <th>FS Date</th>
+                                <th>Kelengkapan</th>
+                                <th>Periode LK</th>
+                                <th>Revenue</th>
+                                <th>Laba Bersih</th>
+                                <th>Ekuitas</th>
+                                <th>EPS / BVPS</th>
+                                <th>Histori EOD</th>
                                 <th class="text-right">Aksi</th>
                             </tr>
                         </thead>
@@ -307,22 +399,76 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
                                     <div v-else class="w-8 h-8 rounded bg-[#26352f] flex items-center justify-center text-[10px] text-[var(--muted)] font-bold">{{ stock.code.slice(0,2) }}</div>
                                 </td>
                                 <td><span class="font-mono font-bold text-[#6dff9d]">{{ stock.code }}</span></td>
-                                <td class="max-w-[220px] truncate" :title="stock.name">{{ stock.name }}</td>
+                                <td class="max-w-[180px] truncate" :title="stock.name">{{ stock.name }}</td>
                                 <td>
-                                    <span class="text-[var(--text2)] text-xs">{{ stock.sector }}</span>
+                                    <span class="text-[var(--text2)] text-xs block max-w-[130px] truncate">{{ stock.sector }}</span>
+                                    <span class="text-[10px] text-[var(--muted)] block truncate max-w-[130px]">{{ stock.sub_industry }}</span>
                                 </td>
                                 <td>
-                                    <span class="badge">{{ stock.sub_industry }}</span>
-                                </td>
-                                <td><span class="font-mono text-xs text-[var(--muted)]">{{ stock.sub_industry_code }}</span></td>
-                                <td>
-                                    <span :class="stock.is_sharia ? 'badge-sharia' : 'text-[var(--muted)] text-xs'">
-                                        {{ stock.is_sharia ? 'Syariah' : '—' }}
+                                    <span v-if="stock.completeness_status === 'complete'"
+                                        class="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-400 border border-emerald-800/60 font-medium">
+                                        🟢 Lengkap
+                                    </span>
+                                    <span v-else-if="stock.completeness_status === 'needs_financials'"
+                                        class="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-amber-950/80 text-amber-400 border border-amber-800/60 font-medium">
+                                        🟡 Belum Sync FS
+                                    </span>
+                                    <span v-else
+                                        class="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-rose-950/80 text-rose-400 border border-rose-800/60 font-medium">
+                                        🔴 EOD Stale
                                     </span>
                                 </td>
-                                <td class="text-xs text-[var(--muted)]">{{ stock.fs_date }}</td>
+                                <!-- Periode LK -->
                                 <td>
-                                    <div class="flex justify-end gap-2">
+                                    <div class="text-xs font-mono">
+                                        <span v-if="stock.latest_fin" class="text-emerald-300 font-semibold">
+                                            {{ stock.latest_fin.year }} {{ stock.latest_fin.quarter || stock.latest_fin.period }}
+                                        </span>
+                                        <span v-else-if="stock.fin_count > 0" class="text-amber-300">
+                                            {{ stock.max_fin_year }} ({{ stock.fin_count }}Q)
+                                        </span>
+                                        <span v-else class="text-amber-400/70 text-[11px] italic">Belum Sync</span>
+                                    </div>
+                                </td>
+                                <!-- Revenue -->
+                                <td>
+                                    <span class="text-xs font-mono text-white">
+                                        {{ formatAmount(stock.latest_fin?.revenue) }}
+                                    </span>
+                                </td>
+                                <!-- Net Profit -->
+                                <td>
+                                    <span :class="['text-xs font-mono font-semibold', (stock.latest_fin?.net_profit || 0) >= 0 ? 'text-emerald-400' : 'text-rose-400']">
+                                        {{ formatAmount(stock.latest_fin?.net_profit) }}
+                                    </span>
+                                </td>
+                                <!-- Equity -->
+                                <td>
+                                    <span class="text-xs font-mono text-[var(--text2)]">
+                                        {{ formatAmount(stock.latest_fin?.total_equity) }}
+                                    </span>
+                                </td>
+                                <!-- EPS / BVPS -->
+                                <td>
+                                    <div class="text-[11px] font-mono text-cyan-300/90">
+                                        <span>EPS: {{ stock.latest_fin?.eps !== null && stock.latest_fin?.eps !== undefined ? stock.latest_fin.eps : '-' }}</span>
+                                        <span class="block text-[10px] text-[var(--muted)]">BVPS: {{ stock.latest_fin?.bvps !== null && stock.latest_fin?.bvps !== undefined ? stock.latest_fin.bvps : '-' }}</span>
+                                    </div>
+                                </td>
+                                <!-- Histori EOD -->
+                                <td>
+                                    <div class="text-xs font-mono">
+                                        <span v-if="stock.latest_eod" class="text-white">{{ stock.latest_eod }}</span>
+                                        <span v-else class="text-rose-400">Tidak ada</span>
+                                        <span class="text-[10px] text-[var(--muted)] block">({{ stock.eod_count }} sesi)</span>
+                                    </div>
+                                </td>
+                                <!-- Aksi -->
+                                <td>
+                                    <div class="flex justify-end gap-1">
+                                        <button @click="openDetailModal(stock)" class="miniBtn flex items-center gap-1 bg-cyan-950/40 text-cyan-300 border-cyan-800/50 hover:bg-cyan-900/60" title="Buka Detail LK 5-Tahun untuk pencocokan data">
+                                            <FileText class="w-3 h-3" /> Detail LK
+                                        </button>
                                         <button @click="syncFinancials(stock.code)" class="miniBtn flex items-center gap-1 bg-emerald-950/40 text-emerald-300 border-emerald-800/50 hover:bg-emerald-900/60" title="Sync data keuangan 5 tahun dari Sectors API">
                                             <RefreshCw class="w-3 h-3" /> Sync FS
                                         </button>
@@ -336,7 +482,7 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
                                 </td>
                             </tr>
                             <tr v-if="!paginated.length">
-                                <td colspan="9" class="text-center py-10 text-[var(--muted)] italic">Tidak ada data ditemukan.</td>
+                                <td colspan="12" class="text-center py-10 text-[var(--muted)] italic">Tidak ada data ditemukan.</td>
                             </tr>
                         </tbody>
                     </table>
@@ -416,6 +562,141 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
                         </button>
                     </div>
                 </form>
+            </div>
+        </div>
+    </Teleport>
+
+    <!-- Detail LK 5-Tahun Modal -->
+    <Teleport to="body">
+        <div v-if="detailModal" class="modalOverlay" @click.self="detailModal = false">
+            <div class="modalBox !max-w-4xl">
+                <div class="modalHead">
+                    <div class="flex items-center gap-2">
+                        <FileText class="w-5 h-5 text-cyan-400" />
+                        <h3>Detail Laporan Keuangan Multi-Tahun — <span class="text-[#6dff9d] font-mono">{{ selectedStock?.code }}</span> ({{ selectedStock?.name }})</h3>
+                    </div>
+                    <button @click="detailModal = false" class="modalClose"><X class="w-5 h-5"/></button>
+                </div>
+
+                <!-- Modal Sub-Tabs -->
+                <div class="flex border-b border-[var(--line)] px-6 bg-[#0b1210]">
+                    <button
+                        @click="activeModalTab = 'financials'"
+                        :class="['px-4 py-2.5 text-xs font-semibold border-b-2 transition-all cursor-pointer', activeModalTab === 'financials' ? 'border-[#42e579] text-[#6dff9d]' : 'border-transparent text-[var(--muted)] hover:text-white']"
+                    >
+                        Laporan Keuangan Multi-Tahun ({{ financialRecords.length }})
+                    </button>
+                    <button
+                        @click="activeModalTab = 'logs'"
+                        :class="['px-4 py-2.5 text-xs font-semibold border-b-2 transition-all cursor-pointer', activeModalTab === 'logs' ? 'border-[#42e579] text-[#6dff9d]' : 'border-transparent text-[var(--muted)] hover:text-white']"
+                    >
+                        Log Penarikan API ({{ apiLogs.length }})
+                    </button>
+                </div>
+
+                <div class="modalBody max-h-[70vh] overflow-y-auto">
+                    <div v-if="detailLoading" class="py-12 text-center">
+                        <div class="inline-block w-8 h-8 rounded-full border-3 border-emerald-500/20 border-t-emerald-400 animate-spin"></div>
+                        <p class="text-xs text-[var(--muted)] mt-2">Memuat rekaman data {{ selectedStock?.code }}...</p>
+                    </div>
+
+                    <!-- TAB 1: FINANCIALS -->
+                    <div v-else-if="activeModalTab === 'financials'">
+                        <div v-if="!financialRecords.length" class="py-12 text-center">
+                            <p class="text-amber-400 font-semibold">Belum ada rekaman laporan keuangan di database.</p>
+                            <p class="text-xs text-[var(--muted)] mt-1">Klik tombol <b class="text-emerald-400">Sync FS</b> di tabel untuk menarik 5 tahun data keuangan dari Sectors API.</p>
+                        </div>
+
+                        <div v-else class="space-y-4">
+                            <div class="text-xs text-[var(--muted)] flex justify-between items-center bg-[#0b1210] p-3 rounded-lg border border-[var(--line)]">
+                                <span>Total Rekaman: <b class="text-emerald-400">{{ financialRecords.length }} Laporan Periode</b></span>
+                                <span>Sektor: <b class="text-white">{{ selectedStock?.sector }}</b></span>
+                            </div>
+
+                            <div class="overflow-x-auto rounded-lg border border-[var(--line)]">
+                                <table class="admTable !text-xs">
+                                    <thead>
+                                        <tr>
+                                            <th>Tahun</th>
+                                            <th>Periode</th>
+                                            <th>Revenue</th>
+                                            <th>Laba Bersih</th>
+                                            <th>Total Aset</th>
+                                            <th>Total Ekuitas</th>
+                                            <th>Kas Operasi (CFO)</th>
+                                            <th>EPS</th>
+                                            <th>BVPS</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr v-for="rec in financialRecords" :key="rec.id">
+                                            <td class="font-bold text-white font-mono">{{ rec.year }}</td>
+                                            <td>
+                                                <span class="px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-300 font-mono text-[11px]">
+                                                    {{ rec.quarter || rec.period || rec.period_type }}
+                                                </span>
+                                            </td>
+                                            <td class="font-mono text-white">{{ formatAmount(rec.revenue) }}</td>
+                                            <td class="font-mono font-semibold" :class="(rec.net_profit || 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'">
+                                                {{ formatAmount(rec.net_profit) }}
+                                            </td>
+                                            <td class="font-mono text-[var(--text2)]">{{ formatAmount(rec.total_assets) }}</td>
+                                            <td class="font-mono text-[var(--text2)]">{{ formatAmount(rec.total_equity) }}</td>
+                                            <td class="font-mono text-cyan-300">{{ formatAmount(rec.operating_cash_flow) }}</td>
+                                            <td class="font-mono text-amber-300">{{ rec.eps !== null ? rec.eps : '-' }}</td>
+                                            <td class="font-mono text-amber-300">{{ rec.bvps !== null ? rec.bvps : '-' }}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- TAB 2: API SYNC LOGS -->
+                    <div v-else-if="activeModalTab === 'logs'">
+                        <div v-if="!apiLogs.length" class="py-12 text-center text-[var(--muted)] italic">
+                            Belum ada catatan log penarikan API (Sectors API / RapidAPI Yahoo Finance) untuk emiten ini.
+                        </div>
+                        <div v-else class="overflow-x-auto rounded-lg border border-[var(--line)]">
+                            <table class="admTable !text-xs">
+                                <thead>
+                                    <tr>
+                                        <th>Provider API</th>
+                                        <th>Endpoint / Symbol</th>
+                                        <th>Status</th>
+                                        <th>Credits</th>
+                                        <th>Detail Catatan / Log Status</th>
+                                        <th>Waktu</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="log in apiLogs" :key="log.id">
+                                        <td class="font-bold font-mono">
+                                            <span :class="['px-2 py-0.5 rounded text-[10px] uppercase font-mono tracking-wider', log.provider === 'sectors_app' ? 'bg-emerald-950 text-emerald-300 border border-emerald-800/60' : 'bg-cyan-950 text-cyan-300 border border-cyan-800/60']">
+                                                {{ log.provider || 'SECTORS_APP' }}
+                                            </span>
+                                        </td>
+                                        <td class="font-mono text-white max-w-[180px] truncate" :title="log.endpoint">{{ log.endpoint }}</td>
+                                        <td>
+                                            <span :class="['px-2 py-0.5 rounded-full text-[10px] font-semibold', log.status === 'success' ? 'bg-emerald-950 text-emerald-400 border border-emerald-800/60' : log.status === 'warning' ? 'bg-amber-950 text-amber-400 border border-amber-800/60' : 'bg-rose-950 text-rose-400 border border-rose-800/60']">
+                                                {{ log.status }}
+                                            </span>
+                                        </td>
+                                        <td class="font-mono font-bold text-purple-300">{{ log.credits_used || 0 }}</td>
+                                        <td class="text-xs text-[var(--text2)] max-w-[280px]">
+                                            {{ log.error_message || (log.status === 'success' ? 'Berhasil menarik data' : '-') }}
+                                        </td>
+                                        <td class="text-[10px] text-[var(--muted)] font-mono whitespace-nowrap">{{ log.created_at || log.started_at }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end mt-6 pt-4 border-t border-[var(--line)]">
+                        <button type="button" @click="detailModal = false" class="btn">Tutup</button>
+                    </div>
+                </div>
             </div>
         </div>
     </Teleport>

@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 
 class ResearchController extends Controller
 {
@@ -29,7 +30,7 @@ class ResearchController extends Controller
             'id', 'title', 'ticker', 'sector', 'slug', 'subtitle', 'revenue', 
             'patmi', 'sales', 'tags', 'date', 'price', 'recommendation', 
             'target_price', 'upside', 'report_type', 'is_premium', 'pdf_path', 
-            'image', 'author_id', 'author_role', 'created_at', 'updated_at'
+            'image', 'author_id', 'author_role', 'status', 'rejection_reason', 'created_at', 'updated_at'
         ])->latest()->paginate(10)->withQueryString();
 
         return Inertia::render('Mitra/Researches/Index', [
@@ -68,11 +69,21 @@ class ResearchController extends Controller
             'upside' => 'nullable|string|max:50',
             'report_type' => 'nullable|string|max:255',
             'author_role' => 'nullable|string|max:255',
+            'status' => 'nullable|string',
             'is_premium' => 'boolean',
             'pdf_path' => 'nullable',
             'image' => 'nullable',
             'content' => 'nullable|string',
             'subtitle' => 'nullable|string',
+            'seo_title' => 'nullable|string|max:255',
+            'meta_description' => 'nullable|string',
+            'seo_keywords' => 'nullable|string|max:255',
+            'canonical_url' => 'nullable|string|max:500',
+            'og_title' => 'nullable|string|max:255',
+            'og_description' => 'nullable|string',
+            'og_image' => 'nullable|string|max:500',
+            'schema_type' => 'nullable|string|max:50',
+            'structured_data' => 'nullable|string',
         ]);
 
         $validated['slug'] = $this->generateUniqueSlug($validated['title'], $request->input('slug'));
@@ -90,9 +101,19 @@ class ResearchController extends Controller
             $validated['image'] = '/storage/' . $request->file('image')->store('covers', 'public');
         }
 
-        Research::create($validated);
+        // Mitra riset tidak langsung published, melainkan pending_approval kecuali disimpan sebagai draft
+        $statusInput = $request->input('status', 'pending_approval');
+        $validated['status'] = ($statusInput === 'draft') ? 'draft' : 'pending_approval';
+        $validated['is_premium'] = true;
 
-        return redirect()->route('mitra.researches.index')->with('success', 'Katalog Riset berhasil ditambahkan.');
+        $research = Research::create($validated);
+
+        if ($research->status === 'pending_approval') {
+            $this->sendApprovalNotificationToInternalTeam($research);
+            return redirect()->route('mitra.researches.index')->with('success', 'Katalog Riset berhasil diajukan dan menunggu approval dari Tim Internal.');
+        }
+
+        return redirect()->route('mitra.researches.index')->with('success', 'Katalog Riset berhasil disimpan sebagai Draft.');
     }
 
     /**
@@ -140,11 +161,21 @@ class ResearchController extends Controller
             'upside' => 'nullable|string|max:50',
             'report_type' => 'nullable|string|max:255',
             'author_role' => 'nullable|string|max:255',
+            'status' => 'nullable|string',
             'is_premium' => 'boolean',
             'pdf_path' => 'nullable',
             'image' => 'nullable',
             'content' => 'nullable|string',
             'subtitle' => 'nullable|string',
+            'seo_title' => 'nullable|string|max:255',
+            'meta_description' => 'nullable|string',
+            'seo_keywords' => 'nullable|string|max:255',
+            'canonical_url' => 'nullable|string|max:500',
+            'og_title' => 'nullable|string|max:255',
+            'og_description' => 'nullable|string',
+            'og_image' => 'nullable|string|max:500',
+            'schema_type' => 'nullable|string|max:50',
+            'structured_data' => 'nullable|string',
         ]);
 
         if ($request->filled('slug')) {
@@ -181,9 +212,53 @@ class ResearchController extends Controller
             unset($validated['image']); // Keep existing if string
         }
 
+        $previousStatus = $research->status;
+        $statusInput = $request->input('status', 'pending_approval');
+        $validated['status'] = ($statusInput === 'draft') ? 'draft' : 'pending_approval';
+        $validated['is_premium'] = true;
+
         $research->update($validated);
 
+        if ($research->status === 'pending_approval' && $previousStatus !== 'pending_approval') {
+            $this->sendApprovalNotificationToInternalTeam($research);
+            return redirect()->route('mitra.researches.index')->with('success', 'Katalog Riset berhasil diperbarui dan diajukan ke Tim Internal untuk approval.');
+        }
+
         return redirect()->route('mitra.researches.index')->with('success', 'Katalog Riset berhasil diperbarui.');
+    }
+
+    /**
+     * Kirim email notifikasi ke Tim Internal ketika ada katalog riset mitra yang butuh diapprove.
+     */
+    protected function sendApprovalNotificationToInternalTeam(Research $research): void
+    {
+        try {
+            $recipients = \App\Models\User::role(['admin', 'tim_internal'])->pluck('email')->filter()->unique()->toArray();
+            
+            if (empty($recipients)) {
+                $fallback = env('ADMIN_NOTIFICATION_EMAIL', config('mail.from.address', 'admin@researchavenir.com'));
+                if (!empty($fallback)) {
+                    $recipients = [$fallback];
+                }
+            }
+
+            if (!empty($recipients)) {
+                $user = auth()->user();
+                $mailable = new \App\Mail\MitraResearchApprovalNotification(
+                    researchTitle: $research->title,
+                    mitraName: $user ? $user->name : ($research->author->name ?? 'Mitra Avenir'),
+                    mitraEmail: $user ? $user->email : '-',
+                    ticker: $research->ticker ?? '',
+                    recommendation: $research->recommendation ?? 'NO RECOMMENDATIONS',
+                    submittedAt: now()->format('d M Y, H:i') . ' WIB',
+                    reviewUrl: route('admin.researches.edit', $research->id)
+                );
+
+                \Illuminate\Support\Facades\Mail::to($recipients)->send($mailable);
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Gagal mengirim email notifikasi approval katalog riset mitra: ' . $e->getMessage());
+        }
     }
 
     /**

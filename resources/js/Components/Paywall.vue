@@ -3,9 +3,9 @@ import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 const page = usePage();
-const user = computed(() => page.props.auth.user);
+const user = computed(() => page.props.auth?.user);
 
-defineProps({
+const props = defineProps({
     title: {
         type: String,
         default: 'Daftar Gratis untuk Mulai Akses'
@@ -16,8 +16,16 @@ defineProps({
     },
     price: {
         type: String,
-        default: 'Mulai dari <strong>Rp 149.000 / bulan</strong>'
+        default: null
     }
+});
+
+const displayPrice = computed(() => {
+    if (props.price) {
+        return props.price;
+    }
+    const dynamicPrice = page.props.starting_subscription_price || 'Rp 99.000 / bulan';
+    return `Mulai dari <strong>${dynamicPrice}</strong>`;
 });
 </script>
 
@@ -32,7 +40,7 @@ defineProps({
         <h2 class="pw-title">{{ title }}</h2>
         <p class="pw-sub">{{ subtitle }}</p>
         
-        <div class="pw-price" v-html="price"></div>
+        <div class="pw-price" v-html="displayPrice"></div>
         
         <div class="pw-actions">
             <template v-if="!user">

@@ -14,8 +14,18 @@ const form = useForm({
 });
 
 const submit = () => {
+    console.log('[Register] Submitted form:', form.data());
+
     form.post(route('register'), {
-        onFinish: () => form.reset('password', 'password_confirmation'),
+        onStart: () => console.log('[Register] Request started'),
+        onSuccess: (page) => console.log('[Register] Registration successful', {
+            url: page.url,
+        }),
+        onError: (errors) => console.error('[Register] Registration failed', errors),
+        onFinish: () => {
+            console.log('[Register] Request finished');
+            form.reset('password', 'password_confirmation');
+        },
     });
 };
 </script>
@@ -25,8 +35,8 @@ const submit = () => {
         <Head title="Register" />
 
         <div class="mb-8">
-            <h2 class="text-2xl font-bold text-white mb-2">Create an account</h2>
-            <p class="text-sm text-slate-400">Join us to access premium market intelligence.</p>
+            <h2 class="text-2xl font-bold text-[#171A18] mb-2">Create an account</h2>
+            <p class="text-sm text-[#626863]">Join us to access premium market intelligence.</p>
         </div>
 
         <form @submit.prevent="submit" class="space-y-5">
@@ -110,17 +120,17 @@ const submit = () => {
                     Create Account
                 </PrimaryButton>
             </div>
-            
+
             <div class="relative flex items-center py-2">
-                <div class="flex-grow border-t border-emerald-950/40"></div>
-                <span class="flex-shrink-0 mx-4 text-xs font-semibold text-slate-500 uppercase tracking-widest">Or sign up with</span>
-                <div class="flex-grow border-t border-emerald-950/40"></div>
+                <div class="grow border-t border-[#E3E6E4]"></div>
+                <span class="shrink-0 mx-4 text-xs font-semibold text-[#626863] uppercase tracking-widest">Or sign up with</span>
+                <div class="grow border-t border-[#E3E6E4]"></div>
             </div>
 
             <div>
                 <a
                     href="/auth/google"
-                    class="flex items-center justify-center w-full px-4 py-2.5 text-sm font-semibold text-slate-200 bg-[#121614] border border-emerald-950/60 rounded-xl hover:bg-[#1a201d] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-[#090b0a] focus:ring-emerald-500/50 transition-all duration-200 shadow-sm group"
+                    class="flex items-center justify-center w-full px-4 py-2.5 text-sm font-semibold text-[#171A18] bg-white border border-[#E3E6E4] rounded-xl hover:bg-[#F6F7F6] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-white focus:ring-[#058743]/50 transition-all duration-200 shadow-sm group"
                 >
                     <svg class="w-5 h-5 mr-3 transition-transform group-hover:scale-110" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                         <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
@@ -132,9 +142,9 @@ const submit = () => {
                 </a>
             </div>
 
-            <p class="text-center text-sm text-slate-400 mt-6">
+            <p class="text-center text-sm text-[#626863] mt-6">
                 Already registered? 
-                <Link :href="route('login')" class="font-semibold text-emerald-500 hover:text-emerald-400 transition-colors">
+                <Link :href="route('login')" class="font-semibold text-[#058743] hover:text-[#058743]/80 transition-colors">
                     Sign in here
                 </Link>
             </p>

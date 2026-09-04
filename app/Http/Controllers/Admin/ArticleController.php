@@ -8,6 +8,9 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Log;
+use App\Mail\MitraArticleRevisionNotification;
 
 class ArticleController extends Controller
 {
@@ -48,7 +51,16 @@ class ArticleController extends Controller
             'is_paid' => 'boolean',
             'status' => 'required|string',
             'image' => 'nullable|image|max:5120',
-            'is_preview' => 'nullable|boolean'
+            'is_preview' => 'nullable|boolean',
+            'seo_title' => 'nullable|string|max:255',
+            'meta_description' => 'nullable|string',
+            'seo_keywords' => 'nullable|string|max:255',
+            'canonical_url' => 'nullable|string|max:500',
+            'og_title' => 'nullable|string|max:255',
+            'og_description' => 'nullable|string',
+            'og_image' => 'nullable|string|max:500',
+            'schema_type' => 'nullable|string|max:50',
+            'structured_data' => 'nullable|string',
         ]);
 
         $data['slug'] = Str::slug($data['title']);
@@ -63,24 +75,25 @@ class ArticleController extends Controller
         }
         unset($data['image']);
 
-        $data['user_id'] = auth()->id();
-        $data['author'] = auth()->user()->name ?? 'Tim Avenir Research';
         if ($data['status'] === 'published') {
             $data['published_at'] = now();
         }
+
+        $data['user_id'] = auth()->id();
+        $data['author'] = auth()->user()->name ?? 'Tim Avenir Research';
 
         unset($data['is_preview']);
 
         $article = Article::create($data);
 
         if ($request->boolean('is_preview')) {
-            return redirect()->route('admin.articles.edit', $article->id)->with([
+            return redirect()->back()->with([
                 'success' => 'Artikel disimpan sebagai draft',
                 'preview_slug' => $article->slug
             ]);
         }
 
-        return redirect()->route('admin.articles.index')->with('success', 'Artikel berhasil ditambahkan');
+        return redirect()->route('admin.articles.index')->with('success', 'Artikel berhasil dibuat');
     }
 
     public function edit(Article $article)
@@ -101,7 +114,16 @@ class ArticleController extends Controller
             'is_paid' => 'boolean',
             'status' => 'required|string',
             'image' => 'nullable|image|max:5120',
-            'is_preview' => 'nullable|boolean'
+            'is_preview' => 'nullable|boolean',
+            'seo_title' => 'nullable|string|max:255',
+            'meta_description' => 'nullable|string',
+            'seo_keywords' => 'nullable|string|max:255',
+            'canonical_url' => 'nullable|string|max:500',
+            'og_title' => 'nullable|string|max:255',
+            'og_description' => 'nullable|string',
+            'og_image' => 'nullable|string|max:500',
+            'schema_type' => 'nullable|string|max:50',
+            'structured_data' => 'nullable|string',
         ]);
 
         if ($data['title'] !== $article->title) {
@@ -128,8 +150,13 @@ class ArticleController extends Controller
             $data['published_at'] = now();
         }
 
-        $data['user_id'] = auth()->id();
-        $data['author'] = auth()->user()->name ?? 'Tim Avenir Research';
+        // Jangan menimpa user_id dan author milik mitra jika artikel ini dibuat oleh mitra
+        if (!$article->user_id) {
+            $data['user_id'] = auth()->id();
+        }
+        if (!$article->author) {
+            $data['author'] = auth()->user()->name ?? 'Tim Avenir Research';
+        }
 
         unset($data['is_preview']);
 
@@ -143,6 +170,53 @@ class ArticleController extends Controller
         }
 
         return redirect()->route('admin.articles.index')->with('success', 'Artikel berhasil diperbarui');
+    }
+
+    public function approve(Article $article)
+    {
+        $article->update([
+            'status' => 'published',
+            'published_at' => $article->published_at ?? now(),
+            'rejection_reason' => null
+        ]);
+
+        return redirect()->back()->with('success', 'Artikel "' . $article->title . '" berhasil disetujui dan dipublikasikan!');
+    }
+
+    public function reject(Request $request, Article $article)
+    {
+        $request->validate([
+            'rejection_reason' => 'required|string|max:2000',
+        ]);
+
+        $reason = $request->input('rejection_reason');
+
+        $article->update([
+            'status' => 'rejected',
+            'rejection_reason' => $reason,
+        ]);
+
+        // Send Email Notification to Mitra Author
+        $mitraUser = $article->user ?? ($article->user_id ? \App\Models\User::find($article->user_id) : null);
+        $mitraEmail = $mitraUser?->email;
+        $mitraName = $mitraUser?->name ?? (is_string($article->author) ? $article->author : 'Mitra');
+
+        if ($mitraEmail) {
+            try {
+                Mail::to($mitraEmail)->send(
+                    new MitraArticleRevisionNotification(
+                        articleTitle: $article->title,
+                        mitraName: $mitraName,
+                        rejectionReason: $reason,
+                        editUrl: route('mitra.articles.edit', $article->id)
+                    )
+                );
+            } catch (\Exception $e) {
+                Log::error('Gagal mengirim email catatan revisi artikel ke mitra: ' . $e->getMessage());
+            }
+        }
+
+        return redirect()->back()->with('success', 'Catatan revisi berhasil dikirim ke mitra dan email pemberitahuan telah terkirim.');
     }
 
     public function destroy(Article $article)
@@ -191,5 +265,52 @@ class ArticleController extends Controller
         }
         
         return redirect()->back()->with('success', $message);
+    }
+
+    public function uploadEditorImage(Request $request)
+    {
+        $request->validate([
+            'image' => 'required|image|mimes:jpeg,jpg,png,gif,webp|max:10240',
+        ]);
+
+        if ($request->hasFile('image')) {
+            $path = $request->file('image')->store('editor-images', 'public');
+            return response()->json([
+                'url' => '/storage/' . $path,
+                'success' => true
+            ]);
+        }
+
+        return response()->json(['error' => 'Gagal mengunggah gambar'], 400);
+    }
+
+    public function uploadBase64Image(Request $request)
+    {
+        $request->validate([
+            'image_base64' => 'required|string',
+        ]);
+
+        $imageBase64 = $request->input('image_base64');
+        if (preg_match('/^data:image\/(\w+);base64,/', $imageBase64, $type)) {
+            $data = substr($imageBase64, strpos($imageBase64, ',') + 1);
+            $type = strtolower($type[1]);
+            if (!in_array($type, ['jpg', 'jpeg', 'gif', 'png', 'webp'])) {
+                $type = 'png';
+            }
+            $data = base64_decode($data);
+            if ($data === false) {
+                return response()->json(['error' => 'Base64 decode failed'], 400);
+            }
+        } else {
+            return response()->json(['error' => 'Invalid base64 string'], 400);
+        }
+
+        $fileName = 'editor-images/' . Str::random(40) . '.' . $type;
+        Storage::disk('public')->put($fileName, $data);
+
+        return response()->json([
+            'url' => '/storage/' . $fileName,
+            'success' => true
+        ]);
     }
 }

@@ -79,6 +79,15 @@ class ResearchController extends Controller
             'image' => 'nullable',
             'content' => 'nullable|string',
             'subtitle' => 'nullable|string',
+            'seo_title' => 'nullable|string|max:255',
+            'meta_description' => 'nullable|string',
+            'seo_keywords' => 'nullable|string|max:255',
+            'canonical_url' => 'nullable|string|max:500',
+            'og_title' => 'nullable|string|max:255',
+            'og_description' => 'nullable|string',
+            'og_image' => 'nullable|string|max:500',
+            'schema_type' => 'nullable|string|max:50',
+            'structured_data' => 'nullable|string',
         ]);
 
         if (!$canUseHtmlFormat) {
@@ -150,11 +159,22 @@ class ResearchController extends Controller
             'report_type' => 'nullable|string|max:255',
             'author_role' => 'nullable|string|max:255',
             'format_type' => 'nullable|string|in:pdf,html',
+            'status' => 'nullable|string',
+            'rejection_reason' => 'nullable|string',
             'is_premium' => 'boolean',
             'pdf_path' => 'nullable',
             'image' => 'nullable',
             'content' => 'nullable|string',
             'subtitle' => 'nullable|string',
+            'seo_title' => 'nullable|string|max:255',
+            'meta_description' => 'nullable|string',
+            'seo_keywords' => 'nullable|string|max:255',
+            'canonical_url' => 'nullable|string|max:500',
+            'og_title' => 'nullable|string|max:255',
+            'og_description' => 'nullable|string',
+            'og_image' => 'nullable|string|max:500',
+            'schema_type' => 'nullable|string|max:50',
+            'structured_data' => 'nullable|string',
         ]);
 
         if (!$canUseHtmlFormat) {
@@ -185,7 +205,35 @@ class ResearchController extends Controller
             unset($validated['image']); // Keep existing if string
         }
 
+        $previousStatus = $katalog_riset->status;
+        if (!isset($validated['status'])) {
+            $validated['status'] = 'published';
+        }
+
         $katalog_riset->update($validated);
+
+        // Jika diapprove / dipublish oleh Admin, pastikan is_premium true
+        if (in_array($katalog_riset->status, ['published', 'approved'])) {
+            $katalog_riset->update(['status' => 'published', 'is_premium' => true]);
+        }
+
+        // Jika tim internal meminta revisi (status rejected), kirim email notifikasi ke Mitra
+        if ($katalog_riset->status === 'rejected' && $katalog_riset->author_id && $katalog_riset->rejection_reason) {
+            try {
+                $authorUser = \App\Models\User::find($katalog_riset->author_id);
+                if ($authorUser && $authorUser->email) {
+                    $mailable = new \App\Mail\MitraResearchRevisionNotification(
+                        researchTitle: $katalog_riset->title,
+                        mitraName: $authorUser->name,
+                        rejectionReason: $katalog_riset->rejection_reason,
+                        editUrl: route('mitra.researches.edit', $katalog_riset->id)
+                    );
+                    \Illuminate\Support\Facades\Mail::to($authorUser->email)->send($mailable);
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::error('Gagal mengirim email revisi riset ke mitra: ' . $e->getMessage());
+            }
+        }
 
         return redirect()->route('admin.katalog-riset.index')->with('success', 'Katalog Riset berhasil diperbarui.');
     }

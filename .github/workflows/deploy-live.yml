@@ -37,11 +37,23 @@ jobs:
             git reset --hard origin/live
             git clean -fd || true
 
+            # Ensure .env on VPS uses localhost 127.0.0.1:25 for admin@avenirfortuna.com
+            if [ -f .env ]; then
+              sed -i 's/MAIL_MAILER=.*/MAIL_MAILER=smtp/g' .env || true
+              sed -i 's/MAIL_HOST=.*/MAIL_HOST=127.0.0.1/g' .env || true
+              sed -i 's/MAIL_PORT=.*/MAIL_PORT=25/g' .env || true
+              sed -i 's/MAIL_USERNAME=.*/MAIL_USERNAME="admin@avenirfortuna.com"/g' .env || true
+              sed -i "s/MAIL_PASSWORD=.*/MAIL_PASSWORD='8y2N08QbCf8k}\*x'/g" .env || true
+              sed -i 's/MAIL_ENCRYPTION=.*/MAIL_ENCRYPTION=null/g' .env || true
+              sed -i 's/MAIL_FROM_ADDRESS=.*/MAIL_FROM_ADDRESS="admin@avenirfortuna.com"/g' .env || true
+            fi
+
 
             # 3. Update library PHP
             composer install --no-interaction --prefer-dist --optimize-autoloader
 
             # 4. Compile frontend Vue
+            export NODE_OPTIONS="--max-old-space-size=2048"
             npm install --no-audit
             npm run build
 

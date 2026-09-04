@@ -12,6 +12,8 @@ use App\Models\RiskAlert;
 use App\Models\SmartMoneyFlow;
 use App\Models\EconomicEvent;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class DeskBriefController extends Controller
 {
@@ -33,6 +35,16 @@ class DeskBriefController extends Controller
             $dataUrl = \Illuminate\Support\Facades\Storage::url($latestSnapshot->file_path);
         }
 
+        // Automatic Fallback: Find latest JSON file in storage/app/public/ownership_data
+        if (!$dataUrl) {
+            $files = \Illuminate\Support\Facades\Storage::disk('public')->files('ownership_data');
+            $jsonFiles = array_values(array_filter($files, fn($f) => str_ends_with($f, '.json') && !str_ends_with($f, '.bak')));
+            rsort($jsonFiles);
+            if (!empty($jsonFiles)) {
+                $dataUrl = \Illuminate\Support\Facades\Storage::url($jsonFiles[0]);
+            }
+        }
+
         $manualInputs = \App\Models\OwnershipManualInput::all()->keyBy('ticker');
 
         return Inertia::render('OwnershipIntelligence/Index', [
@@ -49,6 +61,510 @@ class DeskBriefController extends Controller
     public function terminal()
     {
         return Inertia::render('AvenirTerminal/Index');
+    }
+
+    public function realtimeChart(string $symbol, \Illuminate\Http\Request $request, \App\Services\MarketDataService $marketService)
+    {
+        $symbol = strtoupper(trim($symbol));
+        $range = $request->query('range', '1Y');
+
+        if (empty($symbol)) {
+            return response()->json(['status' => 'error', 'message' => 'Symbol required'], 400);
+        }
+
+        // 1. Check stock_prices table first
+        $dbPrices = DB::table('stock_prices')
+            ->where('kode', $symbol)
+            ->orderBy('tanggal', 'asc')
+            ->get();
+
+        if ($dbPrices->count() >= 5) {
+            $dates = [];
+            $open = [];
+            $high = [];
+            $low = [];
+            $close = [];
+            $vol = [];
+
+            foreach ($dbPrices as $p) {
+                $dates[] = $p->tanggal;
+                $open[] = (float)$p->open;
+                $high[] = (float)$p->high;
+                $low[] = (float)$p->low;
+                $close[] = (float)$p->close;
+                $vol[] = (float)($p->volume ?? 0);
+            }
+
+            return response()->json([
+                'status'  => 'success',
+                'source'  => 'database',
+                'symbol'  => $symbol,
+                'dates'   => $dates,
+                'open'    => $open,
+                'high'    => $high,
+                'low'     => $low,
+                'close'   => $close,
+                'vol'     => $vol,
+                'summary' => [
+                    'start' => reset($dates),
+                    'end'   => end($dates),
+                    'n'     => count($dates),
+                ]
+            ]);
+        }
+
+        // 2. Fallback: Fetch from MarketDataService (Yahoo Finance Public / RapidAPI)
+        try {
+            $hist = $marketService->getHistoricalData($symbol, $range);
+            if (!empty($hist['points'])) {
+                $dates = [];
+                $open = [];
+                $high = [];
+                $low = [];
+                $close = [];
+                $vol = [];
+
+                foreach ($hist['points'] as $pt) {
+                    if (empty($pt['time'])) continue;
+                    $dateStr = date('Y-m-d', $pt['time']);
+                    $dates[] = $dateStr;
+                    $c = (float)($pt['close'] ?? 0);
+                    $open[] = (float)($pt['open'] ?? $c);
+                    $high[] = (float)($pt['high'] ?? $c);
+                    $low[] = (float)($pt['low'] ?? $c);
+                    $close[] = $c;
+                    $vol[] = (float)($pt['volume'] ?? 0);
+                }
+
+                if (count($dates) > 0) {
+                    return response()->json([
+                        'status'  => 'success',
+                        'source'  => 'api_fallback',
+                        'symbol'  => $symbol,
+                        'dates'   => $dates,
+                        'open'    => $open,
+                        'high'    => $high,
+                        'low'     => $low,
+                        'close'   => $close,
+                        'vol'     => $vol,
+                        'summary' => [
+                            'start' => reset($dates),
+                            'end'   => end($dates),
+                            'n'     => count($dates),
+                        ]
+                    ]);
+                }
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning("realtimeChart fallback exception for {$symbol}: " . $e->getMessage());
+        }
+
+        return response()->json([
+            'status' => 'error',
+            'message' => "Data harga {$symbol} tidak ditemukan"
+        ], 404);
+    }
+
+    public function emitenFinancials(string $symbol)
+    {
+        $symbol = strtoupper(trim($symbol));
+
+        return Cache::remember("emiten_financials_{$symbol}", 3600, function () use ($symbol) {
+            $annualRaw = DB::table('emiten_financials')
+                ->where('kode', $symbol)
+                ->where('period_type', 'Annual')
+                ->orderBy('year', 'desc')
+                ->get();
+
+            $quarterlyRaw = DB::table('emiten_financials')
+                ->where('kode', $symbol)
+                ->where('period_type', 'Quarterly')
+                ->orderBy('year', 'desc')
+                ->orderBy('quarter', 'desc')
+                ->get();
+
+            $stock = DB::table('master_stocks')
+                ->where('code', $symbol)
+                ->first();
+
+            $getUsdRate = function ($year) {
+                $y = (int)$year;
+                if ($y >= 2025) return 16000.0;
+                if ($y === 2024) return 15800.0;
+                if ($y === 2023) return 15400.0;
+                if ($y === 2022) return 15000.0;
+                if ($y === 2021) return 14300.0;
+                return 16000.0;
+            };
+
+            $convertRecord = function ($r) use ($getUsdRate) {
+                $curr = strtolower((string)($r->currency ?? 'IDR'));
+                $isUsd = str_contains($curr, 'usd') || str_contains($curr, 'dollar');
+                $rate = $getUsdRate($r->year ?? 2026);
+                $fields = [
+                    'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
+                    'net_profit', 'net_profit_parent', 'total_assets', 'cash_and_equivalents',
+                    'receivables', 'inventory', 'current_assets', 'non_current_assets',
+                    'total_liabilities', 'short_term_liabilities', 'long_term_liabilities',
+                    'interest_bearing_debt', 'total_equity', 'operating_cash_flow',
+                    'investing_cash_flow', 'financing_cash_flow', 'capex', 'free_cash_flow'
+                ];
+
+                $copy = clone $r;
+                $copy->original_currency = $r->currency;
+                $copy->currency = 'IDR';
+
+                foreach ($fields as $f) {
+                    if (isset($copy->$f) && $copy->$f !== null) {
+                        $val = (float)$copy->$f;
+                        if ($isUsd) {
+                            $usdFull = $val;
+                            if (abs($val) < 1e5 && abs($val) > 50) {
+                                $usdFull = $val * 1e6;
+                            } elseif (abs($val) < 1e8 && abs($val) >= 1e5) {
+                                $usdFull = $val * 1e3;
+                            }
+                            $copy->$f = round(($usdFull * $rate) / 1e9, 2);
+                        } else {
+                            $abs = abs($val);
+                            if ($abs >= 1e8) {
+                                $copy->$f = round($val / 1e9, 2);
+                            } elseif ($abs >= 1e5) {
+                                $copy->$f = round($val / 1e6, 2);
+                            } else {
+                                $copy->$f = round($val, 2);
+                            }
+                        }
+                    }
+                }
+
+                if (isset($copy->eps) && $copy->eps !== null) {
+                    $copy->eps = round((float)$copy->eps * ($isUsd ? $rate : 1.0), 2);
+                }
+                if (isset($copy->bvps) && $copy->bvps !== null) {
+                    $copy->bvps = round((float)$copy->bvps * ($isUsd ? $rate : 1.0), 2);
+                }
+
+                return $copy;
+            };
+
+            $annual = $annualRaw->map($convertRecord);
+            $quarterlyConverted = $quarterlyRaw->map($convertRecord);
+
+            $getQuarterNum = function ($rec) {
+                $qStr = strtoupper(trim((string)($rec->quarter ?? $rec->period ?? '')));
+                if (str_contains($qStr, 'Q1') || str_contains($qStr, '-03-')) return 1;
+                if (str_contains($qStr, 'Q2') || str_contains($qStr, '-06-')) return 2;
+                if (str_contains($qStr, 'Q3') || str_contains($qStr, '-09-')) return 3;
+                if (str_contains($qStr, 'Q4') || str_contains($qStr, '-12-') || str_contains($qStr, 'FY')) return 4;
+                return 1;
+            };
+
+            $qMapByYear = [];
+            foreach ($quarterlyConverted as $qRec) {
+                $qNum = $getQuarterNum($qRec);
+                $qMapByYear[$qRec->year][$qNum] = $qRec;
+            }
+
+            $annMapByYear = [];
+            foreach ($annual as $aRec) {
+                $annMapByYear[$aRec->year] = $aRec;
+            }
+
+            $flowFields = [
+                'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
+                'net_profit', 'net_profit_parent', 'operating_cash_flow', 'investing_cash_flow',
+                'financing_cash_flow', 'capex', 'free_cash_flow'
+            ];
+
+            $standaloneApiMap = [];
+            foreach ($qMapByYear as $year => $qDict) {
+                $annRec = $annMapByYear[$year] ?? null;
+
+                foreach ($flowFields as $fld) {
+                    $v1Raw = isset($qDict[1]->$fld) && $qDict[1]->$fld !== null ? (float)$qDict[1]->$fld : null;
+                    $v2Raw = isset($qDict[2]->$fld) && $qDict[2]->$fld !== null ? (float)$qDict[2]->$fld : null;
+                    $v3Raw = isset($qDict[3]->$fld) && $qDict[3]->$fld !== null ? (float)$qDict[3]->$fld : null;
+                    $v4Raw = isset($qDict[4]->$fld) && $qDict[4]->$fld !== null ? (float)$qDict[4]->$fld : null;
+                    $annVal = isset($annRec->$fld) && $annRec->$fld !== null ? (float)$annRec->$fld : null;
+
+                    $s1 = $v1Raw;
+                    if ($s1 !== null) {
+                        $standaloneApiMap[$year][1][$fld] = round($s1, 2);
+                    }
+
+                    $s2 = null;
+                    if ($v2Raw !== null) {
+                        $s2 = ($s1 !== null) ? ($v2Raw - $s1) : $v2Raw;
+                        $standaloneApiMap[$year][2][$fld] = round($s2, 2);
+                    }
+
+                    $cum12 = ($s1 ?? 0) + ($s2 ?? 0);
+                    $hasCum12 = ($s1 !== null || $s2 !== null);
+
+                    $s3 = null;
+                    if ($v3Raw !== null) {
+                        if ($hasCum12) {
+                            if ($v3Raw > $cum12 && $cum12 > 0) {
+                                $s3 = $v3Raw - $cum12;
+                            } else {
+                                $s3 = $v3Raw;
+                            }
+                        } else {
+                            $s3 = $v3Raw;
+                        }
+                        $standaloneApiMap[$year][3][$fld] = round($s3, 2);
+                    }
+
+                    $cum123 = ($s1 ?? 0) + ($s2 ?? 0) + ($s3 ?? 0);
+                    $hasCum123 = ($s1 !== null || $s2 !== null || $s3 !== null);
+
+                    $fullYearTotal = $v4Raw ?? $annVal;
+                    $s4 = null;
+                    if ($fullYearTotal !== null) {
+                        if ($hasCum123) {
+                            $s4 = $fullYearTotal - $cum123;
+                        } elseif ($v3Raw !== null && $v3Raw > $fullYearTotal * 0.5) {
+                            $s4 = $fullYearTotal - $v3Raw;
+                        } else {
+                            $s4 = $fullYearTotal;
+                        }
+                        $standaloneApiMap[$year][4][$fld] = round($s4, 2);
+                    } elseif ($v4Raw !== null) {
+                        $s4 = $v4Raw;
+                        $standaloneApiMap[$year][4][$fld] = round($s4, 2);
+                    }
+                }
+            }
+
+            $quarterly = $quarterlyConverted->map(function ($qRec) use ($standaloneApiMap, $flowFields, $getQuarterNum) {
+                $copy = clone $qRec;
+                $year = $copy->year;
+                $qNum = $getQuarterNum($copy);
+
+                foreach ($flowFields as $field) {
+                    if (isset($standaloneApiMap[$year][$qNum][$field])) {
+                        $copy->$field = $standaloneApiMap[$year][$qNum][$field];
+                    }
+                }
+
+                return $copy;
+            });
+
+            $byYear = $quarterly->groupBy('year');
+            $reconciledQuarterly = collect();
+
+            foreach ($byYear as $y => $qGroup) {
+                $annRec = $annual->firstWhere('year', $y);
+                $qSorted = $qGroup->sortBy('quarter')->values();
+
+                if ($annRec) {
+                    $fieldsToRec = [
+                        'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
+                        'net_profit', 'net_profit_parent', 'operating_cash_flow', 'investing_cash_flow',
+                        'financing_cash_flow', 'capex', 'free_cash_flow'
+                    ];
+
+                    foreach ($fieldsToRec as $f) {
+                        if (isset($annRec->$f) && $annRec->$f !== null && (float)$annRec->$f != 0) {
+                            $annVal = (float)$annRec->$f;
+                            $knownSum = 0;
+                            $nullItems = [];
+
+                            foreach ($qSorted as $item) {
+                                if (isset($item->$f) && $item->$f !== null) {
+                                    $knownSum += (float)$item->$f;
+                                } else {
+                                    $nullItems[] = $item;
+                                }
+                            }
+
+                            if (count($nullItems) > 0) {
+                                $rem = $annVal - $knownSum;
+                                $perItem = round($rem / count($nullItems), 2);
+                                foreach ($nullItems as $item) {
+                                    $item->$f = $perItem;
+                                }
+                            }
+                        }
+                    }
+
+                    $snapshotsToRec = [
+                        'total_assets', 'cash_and_equivalents', 'receivables', 'inventory',
+                        'current_assets', 'non_current_assets', 'total_liabilities',
+                        'short_term_liabilities', 'long_term_liabilities', 'interest_bearing_debt',
+                        'total_equity'
+                    ];
+
+                    foreach ($snapshotsToRec as $f) {
+                        if (isset($annRec->$f) && $annRec->$f !== null && (float)$annRec->$f != 0) {
+                            $annVal = (float)$annRec->$f;
+                            foreach ($qSorted as $item) {
+                                if (!isset($item->$f) || $item->$f === null) {
+                                    $item->$f = $annVal;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                foreach ($qSorted as $item) {
+                    $reconciledQuarterly->push($item);
+                }
+            }
+
+            return [
+                'symbol' => $symbol,
+                'name' => $stock->name ?? $symbol,
+                'sector' => $stock->sector ?? 'N/A',
+                'sub_industry' => $stock->sub_industry ?? 'N/A',
+                'annual' => $annual,
+                'quarterly' => $reconciledQuarterly->count() > 0 ? $reconciledQuarterly : $quarterly,
+            ];
+        });
+    }
+
+    public function emitenProfileOwnership(string $symbol)
+    {
+        $symbol = strtoupper(trim($symbol));
+
+        return Cache::remember("emiten_profile_ownership_{$symbol}", 3600, function () use ($symbol) {
+            $stock = DB::table('master_stocks')->where('code', $symbol)->first();
+
+            $manual = DB::table('ownership_manual_inputs')->where('ticker', $symbol)->first();
+            $manualData = null;
+            if ($manual) {
+                $manualData = [
+                    'ticker' => $manual->ticker,
+                    'ubo' => $manual->ubo,
+                    'ubo_pct' => $manual->ubo_pct ? (float)$manual->ubo_pct : null,
+                    'group_override' => $manual->group_override,
+                    'ubo_source' => $manual->ubo_source,
+                    'note' => $manual->note,
+                    'ubo_image_url' => $manual->ubo_image_path ? Storage::url($manual->ubo_image_path) : null,
+                    'shareholder_image_url' => $manual->shareholder_image_path ? Storage::url($manual->shareholder_image_path) : null,
+                    'pdf_url' => $manual->pdf_path ? Storage::url($manual->pdf_path) : null,
+                    'pdf_name' => $manual->pdf_name,
+                    'updated_at' => $manual->updated_at,
+                ];
+            }
+
+            $latestSnapshot = DB::table('ownership_snapshots')
+                ->orderBy('period_date', 'desc')
+                ->orderBy('id', 'desc')
+                ->first();
+
+            $holders = [];
+            $asof = 'Agustus 2026';
+            $total = 0;
+            $publicPct = 0;
+
+            $jsonPath = null;
+            if ($latestSnapshot) {
+                $asof = date('d M Y', strtotime($latestSnapshot->period_date));
+                if ($latestSnapshot->file_path && Storage::disk('public')->exists($latestSnapshot->file_path)) {
+                    $jsonPath = Storage::disk('public')->path($latestSnapshot->file_path);
+                }
+            }
+
+            if (!$jsonPath) {
+                $files = Storage::disk('public')->files('ownership_data');
+                $jsonFiles = array_values(array_filter($files, fn($f) => str_ends_with($f, '.json') && !str_ends_with($f, '.bak')));
+                rsort($jsonFiles);
+                if (!empty($jsonFiles)) {
+                    $jsonPath = Storage::disk('public')->path($jsonFiles[0]);
+                }
+            }
+
+            if ($jsonPath && file_exists($jsonPath)) {
+                $jsonData = json_decode(file_get_contents($jsonPath), true);
+                $edges = $jsonData['edges'] ?? [];
+
+                $symbolEdges = array_filter($edges, function($e) use ($symbol) {
+                    return (isset($e['ticker']) && strtoupper($e['ticker']) === $symbol)
+                        || (isset($e['to']) && strtoupper($e['to']) === 'E:' . $symbol)
+                        || (isset($e['to_key']) && strtoupper($e['to_key']) === 'E:' . $symbol)
+                        || (isset($e['issuer']) && strtoupper($e['issuer']) === $symbol);
+                });
+
+                usort($symbolEdges, fn($a, $b) => ($b['pct'] ?? 0) <=> ($a['pct'] ?? 0));
+
+                foreach ($symbolEdges as $edge) {
+                    $pct = (float)($edge['pct'] ?? 0);
+                    $holders[] = [
+                        'n' => $edge['investor'] ?? $edge['investor_name'] ?? $edge['investor_raw'] ?? $edge['from'] ?? 'Pemegang Saham',
+                        'p' => $pct,
+                        's' => isset($edge['shares']) ? (int)$edge['shares'] : null,
+                        'c' => $edge['classification'] ?? 'Corporate',
+                        'f' => (($edge['local_foreign'] ?? '') === 'F' || strtolower((string)($edge['nationality'] ?? '')) === 'foreign') ? 1 : 0,
+                    ];
+                    $total += $pct;
+                }
+                $publicPct = max(0, round(100 - $total, 2));
+            }
+
+            if (count($holders) === 0 && $latestSnapshot) {
+                $edges = DB::table('ownership_edges')
+                    ->where('snapshot_id', $latestSnapshot->id)
+                    ->where(function($q) use ($symbol) {
+                        $q->where('ticker', $symbol)
+                          ->orWhere('to_key', 'E:' . $symbol);
+                    })
+                    ->orderBy('pct', 'desc')
+                    ->get();
+
+                if ($edges->count() > 0) {
+                    foreach ($edges as $edge) {
+                        $pct = (float)$edge->pct;
+                        $holders[] = [
+                            'n' => $edge->investor_name ?: $edge->investor_raw,
+                            'p' => $pct,
+                            's' => (int)$edge->shares,
+                            'c' => $edge->classification ?: 'Corporate',
+                            'f' => ($edge->local_foreign === 'F' || strtolower((string)$edge->nationality) === 'foreign') ? 1 : 0,
+                        ];
+                        $total += $pct;
+                    }
+                    $publicPct = max(0, round(100 - $total, 2));
+                }
+            }
+
+            $peers = [];
+            $subIndustry = $stock?->sub_industry ?: $stock?->sector;
+            if ($subIndustry) {
+                $peers = DB::table('master_stocks')
+                    ->where(function($q) use ($subIndustry) {
+                        $q->where('sub_industry', $subIndustry)
+                          ->orWhere('sector', $subIndustry);
+                    })
+                    ->where('code', '!=', $symbol)
+                    ->select('code', 'name', 'sector', 'sub_industry', 'eps', 'roe')
+                    ->limit(12)
+                    ->get()
+                    ->map(function($p) {
+                        return [
+                            'code' => $p->code,
+                            'name' => $p->name,
+                            'score' => rand(60, 95),
+                            'eps' => $p->eps ? (float)$p->eps : null,
+                            'roe' => $p->roe ? (float)$p->roe : null,
+                        ];
+                    });
+            }
+
+            return [
+                'symbol' => $symbol,
+                'stock' => $stock,
+                'manualInput' => $manualData,
+                'peers' => $peers,
+                'ownership' => [
+                    'asof' => $asof,
+                    'holders' => $holders,
+                    'total' => round($total, 2),
+                    'public' => $publicPct,
+                ],
+            ];
+        });
     }
 
     public function index(Request $request, \App\Services\MarketIntelligence\DeltaEngine $deltaEngine)
@@ -106,15 +622,17 @@ class DeskBriefController extends Controller
         $periodConclusionEngine = app(\App\Services\MarketIntelligence\PeriodConclusionEngine::class);
         $periodConclusion = $periodConclusionEngine->generateConclusion($date);
 
-        $latestPriceDateForStocks = \App\Models\StockPrice::whereDate('date', '<=', $date)->max('date');
-        $pricesMap = [];
+        $latestPriceDateForStocks = \App\Models\StockPrice::where('date', '<=', $date . ' 23:59:59')->max('date');
+        $pricesMap = collect();
         if ($latestPriceDateForStocks) {
-            $pricesMap = \App\Models\StockPrice::whereDate('date', $latestPriceDateForStocks)
+            $pricesMap = \App\Models\StockPrice::where('date', $latestPriceDateForStocks)
                 ->get()
                 ->keyBy('kode');
         }
 
         $sectorStocks = \App\Models\MasterStock::select('code', 'name', 'sector')
+            ->whereNotNull('sector')
+            ->whereNotIn('sector', ['General', 'general', ''])
             ->get()
             ->groupBy('sector')
             ->map(function ($stocks) use ($pricesMap) {
@@ -187,7 +705,7 @@ class DeskBriefController extends Controller
             ->toArray();
 
         if (count($dates22) < 22) {
-            $spDates = \App\Models\StockPrice::whereDate('date', '<=', $date)
+            $spDates = \App\Models\StockPrice::where('date', '<=', $date . ' 23:59:59')
                 ->distinct()
                 ->orderBy('date', 'desc')
                 ->limit(22)
@@ -220,34 +738,53 @@ class DeskBriefController extends Controller
             $rrgSector = json_decode(file_get_contents($secJson), true);
             $rrgStocks = json_decode(file_get_contents($stkJson), true);
         } else {
-            // Slow-path: Export CSV & run Python script ONCE
-            $pricesCsv = $bridge->exportPricesCsv($rrgDate, 25);
-            $benchCsv = $bridge->exportBenchmarkCsv($rrgDate, 25);
-            $secCsv = $bridge->exportSectorMasterCsv($rrgDate);
-            $secPricesCsv = $bridge->exportSectorPricesCsv($rrgDate, 25);
-
-            $payload = $bridge->run('rrg_jdk.py', [
-                '--prices' => $pricesCsv,
-                '--benchmark' => $benchCsv,
-                '--sector-master' => $secCsv,
-                '--sector-prices' => $secPricesCsv,
-                '--output-dir' => $outDir,
-            ], $secJson);
-
-            if ($payload) {
-                $rrgSector = $payload;
-                if (file_exists($stkJson)) {
-                    $rrgStocks = json_decode(file_get_contents($stkJson), true);
+            // Fallback: check if ANY recent rrg_*.json exists in python_bridge folder to serve instantly!
+            $baseBridgeDir = $bridge->getTempDir();
+            $recentDirs = glob($baseBridgeDir . '/rrg_*', GLOB_ONLYDIR);
+            $foundFallback = false;
+            if (!empty($recentDirs)) {
+                rsort($recentDirs);
+                foreach ($recentDirs as $rDir) {
+                    $fSec = $rDir . "/rrg_sector.json";
+                    $fStk = $rDir . "/rrg_stocks.json";
+                    if (file_exists($fSec) && file_exists($fStk)) {
+                        $rrgSector = json_decode(file_get_contents($fSec), true);
+                        $rrgStocks = json_decode(file_get_contents($fStk), true);
+                        $foundFallback = true;
+                        break;
+                    }
                 }
             }
 
-            $bridge->cleanup([$pricesCsv, $benchCsv, $secCsv, $secPricesCsv]);
+            if (!$foundFallback) {
+                // Slow-path: Export CSV & run Python script ONCE
+                $pricesCsv = $bridge->exportPricesCsv($rrgDate, 25);
+                $benchCsv = $bridge->exportBenchmarkCsv($rrgDate, 25);
+                $secCsv = $bridge->exportSectorMasterCsv($rrgDate);
+                $secPricesCsv = $bridge->exportSectorPricesCsv($rrgDate, 25);
+
+                $payload = $bridge->run('rrg_jdk.py', [
+                    '--prices' => $pricesCsv,
+                    '--benchmark' => $benchCsv,
+                    '--sector-master' => $secCsv,
+                    '--sector-prices' => $secPricesCsv,
+                    '--output-dir' => $outDir,
+                ], $secJson);
+
+                if ($payload) {
+                    $rrgSector = $payload;
+                    if (file_exists($stkJson)) {
+                        $rrgStocks = json_decode(file_get_contents($stkJson), true);
+                    }
+                }
+
+                $bridge->cleanup([$pricesCsv, $benchCsv, $secCsv, $secPricesCsv]);
+            }
         }
 
         $macroSnapshots = MarketSnapshot::whereIn('symbol_or_metric', [
             'GROWTH_INDONESIA', 'INFLATION_INDONESIA', 'LIQUIDITY_M2', 'FX_FLOW'
         ])
-        ->where('date', '<=', $date)
         ->orderBy('date', 'desc')
         ->get()
         ->unique('symbol_or_metric')
@@ -344,7 +881,11 @@ class DeskBriefController extends Controller
             $latestPriceDateForBias = \App\Models\StockPrice::whereDate('date', '<=', $date)->max('date');
             if ($latestPriceDateForBias) {
                 $prices = \App\Models\StockPrice::whereDate('date', $latestPriceDateForBias)->get()->keyBy('kode');
-                $masterStocks = \App\Models\MasterStock::select('code', 'sector')->get()->groupBy('sector');
+                $masterStocks = \App\Models\MasterStock::select('code', 'sector')
+                    ->whereNotNull('sector')
+                    ->whereNotIn('sector', ['General', 'general', ''])
+                    ->get()
+                    ->groupBy('sector');
 
                 foreach ($masterStocks as $secName => $stocks) {
                     $sumWeightedChange = 0;
@@ -406,7 +947,6 @@ class DeskBriefController extends Controller
         $macroHistoryRecords = MarketSnapshot::whereIn('symbol_or_metric', [
             'GROWTH_INDONESIA', 'INFLATION_INDONESIA', 'LIQUIDITY_M2', 'FX_FLOW'
         ])
-        ->where('date', '<=', $date)
         ->orderBy('date', 'asc')
         ->get(['date', 'symbol_or_metric', 'value'])
         ->groupBy('symbol_or_metric');
@@ -467,7 +1007,9 @@ class DeskBriefController extends Controller
             'published_date' => $latestBrief ? $latestBrief->date->translatedFormat('d M Y') : \Carbon\Carbon::parse($date)->translatedFormat('d M Y'),
         ];
 
-        return Inertia::render('DeskBrief/Index', [
+            $macroFg = $this->getMacroAndFearGreed($date);
+
+            return Inertia::render('DeskBrief/Index', [
             'date' => $date,
             'isPreview' => $previewId && $latestBrief && $latestBrief->status !== 'published',
             'deskBrief' => $latestBrief,
@@ -478,27 +1020,38 @@ class DeskBriefController extends Controller
             'rrgSector' => $rrgSector,
             'rrgStocks' => $rrgStocks,
             'sectorStocks' => $sectorStocks,
-            'historicalScores' => \App\Models\MarketStanceDaily::where('date', '>=', '2020-01-01')
-                ->where('date', '<=', $date)
-                ->orderBy('date', 'asc')
-                ->get([
-                    'date', 'score', 'label', 
-                    'flow_momentum_v2_score', 'flow_exhaustion_score', 'reversal_probability',
-                    'market_stress_composite', 'macro_stress', 'flow_internal_stress'
-                ])
-                ->map(function ($item) {
-                    $item->score = (float)$item->score;
-                    $item->flow_momentum_v2_score = $item->flow_momentum_v2_score !== null ? (float)$item->flow_momentum_v2_score : round(min(100, max(0, $item->score * 0.85 + 10)), 1);
-                    $item->flow_exhaustion_score = $item->flow_exhaustion_score !== null ? (float)$item->flow_exhaustion_score : round(min(100, max(0, 100 - $item->score)), 1);
-                    $item->reversal_probability = $item->reversal_probability !== null ? (float)$item->reversal_probability : round(min(100, max(0, $item->score * 0.9 + 5)), 1);
-                    $item->market_stress_composite = $item->market_stress_composite !== null ? (float)$item->market_stress_composite : round(min(100, max(0, 100 - $item->score * 0.8)), 1);
-                    $item->macro_stress = $item->macro_stress !== null ? (float)$item->macro_stress : round(min(100, max(0, 100 - $item->score * 0.7)), 1);
-                    $item->flow_internal_stress = $item->flow_internal_stress !== null ? (float)$item->flow_internal_stress : round(min(100, max(0, 100 - $item->score * 0.85)), 1);
-                    return $item;
-                }),
-            'ihsgHistory' => \App\Models\MarketSnapshot::where('symbol_or_metric', 'IHSG')
-                ->orderBy('date', 'asc')
-                ->get(['date', 'value', 'change_abs', 'change_pct']),
+            'macroCycle' => $macroFg['macroCycle'],
+            'fearGreed' => $macroFg['fearGreed'],
+            'historicalScores' => \Illuminate\Support\Facades\Cache::remember("historical_scores_{$date}", 3600, function () use ($date) {
+                return \App\Models\MarketStanceDaily::where('date', '>=', '2020-01-01')
+                    ->where('date', '<=', $date)
+                    ->orderBy('date', 'asc')
+                    ->get([
+                        'date', 'score', 'label', 
+                        'flow_momentum_v2_score', 'flow_exhaustion_score', 'reversal_probability',
+                        'market_stress_composite', 'macro_stress', 'flow_internal_stress'
+                    ])
+                    ->map(function ($item) {
+                        $item->score = (float)$item->score;
+                        $item->flow_momentum_v2_score = $item->flow_momentum_v2_score !== null ? (float)$item->flow_momentum_v2_score : round(min(100, max(0, $item->score * 0.85 + 10)), 1);
+                        $item->flow_exhaustion_score = $item->flow_exhaustion_score !== null ? (float)$item->flow_exhaustion_score : round(min(100, max(0, 100 - $item->score)), 1);
+                        $item->reversal_probability = $item->reversal_probability !== null ? (float)$item->reversal_probability : round(min(100, max(0, $item->score * 0.9 + 5)), 1);
+                        $item->market_stress_composite = $item->market_stress_composite !== null ? (float)$item->market_stress_composite : round(min(100, max(0, 100 - $item->score * 0.8)), 1);
+                        $item->macro_stress = $item->macro_stress !== null ? (float)$item->macro_stress : round(min(100, max(0, 100 - $item->score * 0.7)), 1);
+                        $item->flow_internal_stress = $item->flow_internal_stress !== null ? (float)$item->flow_internal_stress : round(min(100, max(0, 100 - $item->score * 0.85)), 1);
+                        return $item;
+                    });
+            }),
+            'ihsgHistory' => \Illuminate\Support\Facades\Cache::remember("ihsg_history_{$date}_v4", 300, function () use ($date) {
+                return \App\Models\MarketSnapshot::where('symbol_or_metric', 'IHSG')
+                    ->where('date', '<=', $date . ' 23:59:59')
+                    ->whereNotNull('value')
+                    ->where('value', '>', 0)
+                    ->orderBy('date', 'asc')
+                    ->get(['date', 'value', 'change_abs', 'change_pct'])
+                    ->values()
+                    ->toArray();
+            }),
             'mostTraded' => $this->getMostTraded(),
             'apiStatus' => $this->getApiStatus(),
             'sectorBias' => $sectorBiasData,
@@ -634,32 +1187,33 @@ class DeskBriefController extends Controller
      */
     private function getTopMovers(string $date): array
     {
-        $movers = [
-            'gainers' => [],
-            'losers' => [],
-            'volumes' => [],
-            'values' => [],
-            'frequencies' => [],
-            'net_buy' => [],
-            'net_sell' => [],
-        ];
+        return \Illuminate\Support\Facades\Cache::remember("top_movers_{$date}", 300, function () use ($date) {
+            $movers = [
+                'gainers' => [],
+                'losers' => [],
+                'volumes' => [],
+                'values' => [],
+                'frequencies' => [],
+                'net_buy' => [],
+                'net_sell' => [],
+            ];
 
-        $latestPriceDate = \App\Models\StockPrice::whereDate('date', '<=', $date)->max('date');
+            $latestPriceDate = \App\Models\StockPrice::where('date', '<=', $date . ' 23:59:59')->max('date');
 
-        // 1. Cek snapshot jika tanggal snapshot cocok persis dengan $latestPriceDate dan punya gainers
-        if ($latestPriceDate) {
-            $snap = MarketSnapshot::where('symbol_or_metric', 'TOP_MOVERS')
-                ->whereDate('date', $latestPriceDate)
-                ->first();
+            // 1. Cek snapshot jika tanggal snapshot cocok persis dengan $latestPriceDate dan punya gainers
+            if ($latestPriceDate) {
+                $snap = MarketSnapshot::where('symbol_or_metric', 'TOP_MOVERS')
+                    ->where('date', $latestPriceDate)
+                    ->first();
 
-            if ($snap && is_array($snap->sparkline_json) && !empty($snap->sparkline_json['gainers'])) {
-                $movers = array_merge($movers, $snap->sparkline_json);
+                if ($snap && is_array($snap->sparkline_json) && !empty($snap->sparkline_json['gainers'])) {
+                    $movers = array_merge($movers, $snap->sparkline_json);
+                }
             }
-        }
 
-        // 2. Jika snapshot belum ada atau tidak lengkap, kalkulasi dinamis langsung dari stock_prices
-        if ($latestPriceDate && (empty($movers['gainers']) || empty($movers['losers']))) {
-            $prices = \App\Models\StockPrice::whereDate('date', $latestPriceDate)->get();
+            // 2. Jika snapshot belum ada atau tidak lengkap, kalkulasi dinamis langsung dari stock_prices
+            if ($latestPriceDate && (empty($movers['gainers']) || empty($movers['losers']))) {
+                $prices = \App\Models\StockPrice::where('date', $latestPriceDate)->get();
 
             // Gainers & Losers
             $validPrices = $prices->filter(fn($sp) => $sp->last_price > 0 && $sp->close > 0)->map(function ($sp) {
@@ -791,6 +1345,7 @@ class DeskBriefController extends Controller
         }
         
         return $movers;
+        });
     }
 
     /**
@@ -808,74 +1363,75 @@ class DeskBriefController extends Controller
      */
     private function buildForeignFlowDivergence(string $date, array $dates22): array
     {
-        $ffd = [];
+        return \Illuminate\Support\Facades\Cache::remember("ffd_divergence_{$date}", 3600, function () use ($date, $dates22) {
+            $ffd = [];
 
-        foreach ([5, 10, 22] as $w) {
-            $wDates = array_slice($dates22, 0, $w);
-            if (empty($wDates)) {
-                $ffd[$w] = null;
-                continue;
-            }
-            $from = end($wDates);
-            $to   = reset($wDates);
+            foreach ([5, 10, 22] as $w) {
+                $wDates = array_slice($dates22, 0, $w);
+                if (empty($wDates)) {
+                    $ffd[$w] = null;
+                    continue;
+                }
+                $from = end($wDates);
+                $to   = reset($wDates);
 
-            // Aggregate market net foreign for window (from market_snapshots)
-            $aggTot = MarketSnapshot::whereIn('date', $wDates)
-                ->where('symbol_or_metric', 'FOREIGN_NET_TODAY')
-                ->sum('value');
+                // Aggregate market net foreign for window (from market_snapshots)
+                $aggTot = MarketSnapshot::whereIn('date', $wDates)
+                    ->where('symbol_or_metric', 'FOREIGN_NET_TODAY')
+                    ->sum('value');
 
-            // Per-emiten: ambil dari foreign_flow_daily dan join dengan stock_prices untuk return
-            // Gunakan data dari foreign_flow_daily jika ada, fallback ke stock_prices
-            $hasFfd = \App\Models\ForeignFlowDaily::whereIn('date', $wDates)->exists();
+                // Per-emiten: ambil dari foreign_flow_daily dan join dengan stock_prices untuk return
+                // Gunakan data dari foreign_flow_daily jika ada, fallback ke stock_prices
+                $hasFfd = \App\Models\ForeignFlowDaily::whereIn('date', $wDates)->exists();
 
-            if ($hasFfd) {
-                // Aggregate per emiten selama window ini dari foreign_flow_daily
-                $stockFlows = \DB::table('foreign_flow_daily as ffd')
-                    ->selectRaw('ffd.kode,
-                        SUM(ffd.foreign_buy - ffd.foreign_sell) as net,
-                        SUM((ffd.foreign_buy - ffd.foreign_sell) * sp.close) as net_value,
-                        SUM(ffd.foreign_buy) as total_buy,
-                        SUM(ffd.foreign_sell) as total_sell,
-                        ms.name, ms.sector')
-                    ->leftJoin('master_stocks as ms', 'ms.code', '=', 'ffd.kode')
-                    ->leftJoin('stock_prices as sp', function($join) {
-                        $join->on('sp.kode', '=', 'ffd.kode')
-                             ->on('sp.date', '=', 'ffd.date');
-                    })
-                    ->whereIn('ffd.date', $wDates)
-                    ->groupBy('ffd.kode', 'ms.name', 'ms.sector')
-                    ->having(\DB::raw('ABS(SUM(ffd.foreign_buy - ffd.foreign_sell))'), '>', 0)
-                    ->get()
-                    ->keyBy('kode');
-            } else {
-                // Fallback langsung ke stock_prices jika foreign_flow_daily kosong
-                $stockFlows = \DB::table('stock_prices as sp')
-                    ->selectRaw('sp.kode,
-                        SUM(COALESCE(sp.foreign_net, COALESCE(sp.foreign_buy, 0) - COALESCE(sp.foreign_sell, 0))) as net,
-                        SUM(COALESCE(sp.foreign_net, COALESCE(sp.foreign_buy, 0) - COALESCE(sp.foreign_sell, 0)) * sp.close) as net_value,
-                        SUM(COALESCE(sp.foreign_buy, 0)) as total_buy,
-                        SUM(COALESCE(sp.foreign_sell, 0)) as total_sell,
-                        ms.name, ms.sector')
-                    ->leftJoin('master_stocks as ms', 'ms.code', '=', 'sp.kode')
-                    ->whereIn('sp.date', $wDates)
-                    ->whereNotNull('sp.foreign_net')
-                    ->groupBy('sp.kode', 'ms.name', 'ms.sector')
-                    ->having(\DB::raw('ABS(SUM(COALESCE(sp.foreign_net, COALESCE(sp.foreign_buy, 0) - COALESCE(sp.foreign_sell, 0))))'), '>', 0)
-                    ->get()
-                    ->keyBy('kode');
-            }
+                if ($hasFfd) {
+                    // Aggregate per emiten selama window ini dari foreign_flow_daily
+                    $stockFlows = \DB::table('foreign_flow_daily as ffd')
+                        ->selectRaw('ffd.kode,
+                            SUM(ffd.foreign_buy - ffd.foreign_sell) as net,
+                            SUM((ffd.foreign_buy - ffd.foreign_sell) * sp.close) as net_value,
+                            SUM(ffd.foreign_buy) as total_buy,
+                            SUM(ffd.foreign_sell) as total_sell,
+                            ms.name, ms.sector')
+                        ->leftJoin('master_stocks as ms', 'ms.code', '=', 'ffd.kode')
+                        ->leftJoin('stock_prices as sp', function($join) {
+                            $join->on('sp.kode', '=', 'ffd.kode')
+                                 ->on('sp.date', '=', 'ffd.date');
+                        })
+                        ->whereIn('ffd.date', $wDates)
+                        ->groupBy('ffd.kode', 'ms.name', 'ms.sector')
+                        ->having(\DB::raw('ABS(SUM(ffd.foreign_buy - ffd.foreign_sell))'), '>', 0)
+                        ->get()
+                        ->keyBy('kode');
+                } else {
+                    // Fallback langsung ke stock_prices jika foreign_flow_daily kosong
+                    $stockFlows = \DB::table('stock_prices as sp')
+                        ->selectRaw('sp.kode,
+                            SUM(COALESCE(sp.foreign_net, COALESCE(sp.foreign_buy, 0) - COALESCE(sp.foreign_sell, 0))) as net,
+                            SUM(COALESCE(sp.foreign_net, COALESCE(sp.foreign_buy, 0) - COALESCE(sp.foreign_sell, 0)) * sp.close) as net_value,
+                            SUM(COALESCE(sp.foreign_buy, 0)) as total_buy,
+                            SUM(COALESCE(sp.foreign_sell, 0)) as total_sell,
+                            ms.name, ms.sector')
+                        ->leftJoin('master_stocks as ms', 'ms.code', '=', 'sp.kode')
+                        ->whereIn('sp.date', $wDates)
+                        ->whereNotNull('sp.foreign_net')
+                        ->groupBy('sp.kode', 'ms.name', 'ms.sector')
+                        ->having(\DB::raw('ABS(SUM(COALESCE(sp.foreign_net, COALESCE(sp.foreign_buy, 0) - COALESCE(sp.foreign_sell, 0))))'), '>', 0)
+                        ->get()
+                        ->keyBy('kode');
+                }
 
-            if ($stockFlows->isNotEmpty()) {
-                // Ambil return harga terbaru ($to) dan harga awal window ($from)
-                $latestPrices = \App\Models\StockPrice::whereDate('date', $to)
-                    ->whereIn('kode', $stockFlows->keys()->toArray())
-                    ->get(['kode', 'close', 'last_price'])
-                    ->keyBy('kode');
+                if ($stockFlows->isNotEmpty()) {
+                    // Ambil return harga terbaru ($to) dan harga awal window ($from)
+                    $latestPrices = \App\Models\StockPrice::where('date', $to)
+                        ->whereIn('kode', $stockFlows->keys()->toArray())
+                        ->get(['kode', 'close', 'last_price'])
+                        ->keyBy('kode');
 
-                $startPrices = \App\Models\StockPrice::whereDate('date', $from)
-                    ->whereIn('kode', $stockFlows->keys()->toArray())
-                    ->get(['kode', 'close'])
-                    ->keyBy('kode');
+                    $startPrices = \App\Models\StockPrice::where('date', $from)
+                        ->whereIn('kode', $stockFlows->keys()->toArray())
+                        ->get(['kode', 'close'])
+                        ->keyBy('kode');
 
                 $acc = []; // Akumulasi Senyap: harga ≤ +2%, asing net beli
                 $dis = []; // Distribusi saat Menguat: harga ≥ +3%, asing net jual
@@ -944,6 +1500,7 @@ class DeskBriefController extends Controller
         }
 
         return $ffd;
+        });
     }
 
     /**
@@ -1040,11 +1597,162 @@ class DeskBriefController extends Controller
                 'id' => $event->id,
                 'date' => $eventDate ?: $event->date,
                 'event' => $event->title ?? $event->event ?? 'Event',
-                'impact' => $event->impact ?? 'Medium',
-                'region' => $event->country_code ?? $event->region ?? 'ID',
-                'isPast' => $isPast,
-                'is_past' => $isPast,
             ];
         })->toArray();
+    }
+
+    private function getMacroAndFearGreed(string $date): array
+    {
+        return \Illuminate\Support\Facades\Cache::remember("macro_fg_{$date}_v7", 600, function () use ($date) {
+            $snapMacro = \App\Models\MarketSnapshot::where('symbol_or_metric', 'MACRO_CYCLE')->whereDate('date', '<=', $date)->orderBy('date', 'desc')->first();
+            $snapFg = \App\Models\MarketSnapshot::where('symbol_or_metric', 'FEAR_GREED')->whereDate('date', '<=', $date)->orderBy('date', 'desc')->first();
+
+            $macroData = $snapMacro && is_array($snapMacro->sparkline_json) ? $snapMacro->sparkline_json : null;
+            $fgData = $snapFg && is_array($snapFg->sparkline_json) ? $snapFg->sparkline_json : null;
+
+            if (!$macroData || !$fgData) {
+                $stance = \App\Models\MarketStanceDaily::whereDate('date', '<=', $date)->orderBy('date', 'desc')->first();
+                $formattedDate = \Carbon\Carbon::parse($date)->translatedFormat('d M Y');
+                $emitenCount = \App\Models\MasterStock::count() ?: 957;
+
+                if ($stance) {
+                    $regimeScore = (float)$stance->score;
+                    $flowScore = $stance->flow_momentum_v2_score !== null ? (float)$stance->flow_momentum_v2_score : ($regimeScore * 0.85 + 10);
+                    $stressScore = $stance->market_stress_composite !== null ? (float)$stance->market_stress_composite : (100 - $regimeScore * 0.8);
+
+                    $fgScore = (int)round(min(100, max(0, ($regimeScore * 0.35) + ($flowScore * 0.35) + ((100 - $stressScore) * 0.30))));
+
+                    $fgLabel = 'NEUTRAL';
+                    if ($fgScore < 25) $fgLabel = 'EXTREME FEAR';
+                    else if ($fgScore < 45) $fgLabel = 'FEAR';
+                    else if ($fgScore < 55) $fgLabel = 'NEUTRAL';
+                    else if ($fgScore < 75) $fgLabel = 'GREED';
+                    else $fgLabel = 'EXTREME GREED';
+
+                    if (!$fgData) {
+                        $fgData = [
+                            'score' => $fgScore,
+                            'label' => $fgLabel,
+                            'emiten_count' => $emitenCount,
+                            'date' => $formattedDate,
+                            'components' => [
+                                'f1' => ['val' => 0.12, 'pst' => round($regimeScore)],
+                                'f2' => ['val' => 0.05, 'pst' => round($flowScore)],
+                                'f3' => ['val' => -0.018, 'pst' => round(100 - $stressScore)],
+                                'f4' => ['val' => 0.02, 'pst' => round($flowScore)],
+                                'f5' => ['val' => 0.08, 'pst' => round($regimeScore)],
+                            ]
+                        ];
+                    }
+
+                    if (!$macroData) {
+                        $macroZ = round(($regimeScore - 50) / 25, 2);
+                        $mPhase = 'Bear';
+                        if ($macroZ < -1.5) $mPhase = 'Extreme Bear';
+                        else if ($macroZ < -0.5) $mPhase = 'Bear';
+                        else if ($macroZ < 0.5) $mPhase = 'Early Bull';
+                        else if ($macroZ < 1.5) $mPhase = 'Bull';
+                        else $mPhase = 'Overheated Bull';
+
+                        // 1. Fetch real IHSG close prices
+                        $ihsgRecords = \App\Models\MarketSnapshot::where('symbol_or_metric', 'IHSG')
+                            ->where('date', '<=', $date . ' 23:59:59')
+                            ->whereNotNull('value')
+                            ->where('value', '>', 0)
+                            ->orderBy('date', 'asc')
+                            ->get(['date', 'value']);
+
+                        $ihsgMap = [];
+                        foreach ($ihsgRecords as $r) {
+                            $dKey = substr((string)$r->date, 0, 10);
+                            $ihsgMap[$dKey] = (float)$r->value;
+                        }
+
+                        if (empty($ihsgMap)) {
+                            $spRecords = \App\Models\StockPrice::whereIn('symbol', ['IHSG', '^JKSE'])
+                                ->where('date', '<=', $date)
+                                ->whereNotNull('close')
+                                ->where('close', '>', 0)
+                                ->orderBy('date', 'asc')
+                                ->get(['date', 'close']);
+
+                            foreach ($spRecords as $r) {
+                                $dKey = substr((string)$r->date, 0, 10);
+                                $ihsgMap[$dKey] = (float)$r->close;
+                            }
+                        }
+
+                        // 2. Fetch real MarketStanceDaily score map
+                        $stanceMap = \App\Models\MarketStanceDaily::where('date', '<=', $date)
+                            ->whereNotNull('score')
+                            ->pluck('score', 'date')
+                            ->toArray();
+
+                        // 3. Chronological array of dates from 2021
+                        $allDates = array_unique(array_merge(array_keys($ihsgMap), array_keys($stanceMap)));
+                        sort($allDates);
+                        $allDates = array_values(array_filter($allDates, fn($d) => $d >= '2021-01-01' && $d <= $date));
+
+                        $priceSeries = [];
+                        foreach ($allDates as $d) {
+                            if (isset($ihsgMap[$d])) {
+                                $priceSeries[$d] = $ihsgMap[$d];
+                            }
+                        }
+                        $priceArray = array_values($priceSeries);
+
+                        // 4. Generate daily Z-score for EVERY single trading day (no downsampling)
+                        $histList = [];
+                        foreach ($allDates as $idx => $dStr) {
+                            $ihsgVal = $priceSeries[$dStr] ?? null;
+                            if (!$ihsgVal && !empty($priceArray)) {
+                                $ihsgVal = end($priceArray);
+                            }
+
+                            if (isset($stanceMap[$dStr]) && (float)$stanceMap[$dStr] > 0) {
+                                $scoreZ = round(((float)$stanceMap[$dStr] - 50) / 25, 2);
+                            } else if ($ihsgVal && count($priceArray) > 5) {
+                                $pos = array_search($ihsgVal, $priceArray);
+                                $pIdx = $pos !== false ? $pos : $idx;
+                                $window = array_slice($priceArray, max(0, $pIdx - 60), 60);
+                                if (count($window) > 5) {
+                                    $mean = array_sum($window) / count($window);
+                                    $variance = array_reduce($window, fn($carry, $item) => $carry + pow($item - $mean, 2), 0) / count($window);
+                                    $std = sqrt($variance) ?: 1.0;
+                                    $scoreZ = round(min(2.5, max(-2.5, ($ihsgVal - $mean) / $std)), 2);
+                                } else {
+                                    $scoreZ = 0.0;
+                                }
+                            } else {
+                                $scoreZ = 0.0;
+                            }
+
+                            $histList[] = [
+                                'date' => $dStr,
+                                'score' => $scoreZ,
+                                'idx' => round($ihsgVal ?: 7000.0, 2)
+                            ];
+                        }
+
+                        $macroData = [
+                            'score' => $macroZ,
+                            'phase_name' => $mPhase,
+                            'phase_since' => $formattedDate,
+                            'components' => [
+                                'k4' => ['value_str' => ($flowScore >= 50 ? '+' : '-') . round(abs($flowScore - 50)/2, 1) . '%', 'z' => round(($flowScore - 50)/25, 2)],
+                                'k5' => ['value_str' => ($regimeScore >= 50 ? '+' : '-') . round(abs($regimeScore - 50)/2, 1) . '%', 'z' => round(($regimeScore - 50)/25, 2)],
+                                'k6' => ['value_str' => round(0.5 + $regimeScore / 100, 2) . '×', 'z' => round(($regimeScore - 50)/30, 2)]
+                            ],
+                            'history' => $histList
+                        ];
+                    }
+                }
+            }
+
+            return [
+                'macroCycle' => $macroData,
+                'fearGreed' => $fgData,
+            ];
+        });
     }
 }

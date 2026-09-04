@@ -1,46 +1,291 @@
 <script setup>
-// Fundamental Tab — matching Avenir-Terminal-25.html
+import { ref, onMounted, onUnmounted } from 'vue';
+import Swal from 'sweetalert2';
+
+const isTabLoading = ref(true);
+
+let bootListener = null;
+let switchListener = null;
+let switchedListener = null;
+let finLoadingListener = null;
+let finLoadedListener = null;
+let fbodyObserver = null;
+
+function checkFbodyReady() {
+  const fbody = document.getElementById('fbody');
+  if (fbody && fbody.children && fbody.children.length > 0 && fbody.innerText.trim().length > 20) {
+    isTabLoading.value = false;
+  }
+}
+
+onMounted(() => {
+  // Check if fbody is already populated
+  checkFbodyReady();
+
+  bootListener = () => {
+    checkFbodyReady();
+    setTimeout(checkFbodyReady, 200);
+  };
+  switchListener = (e) => {
+    const view = e.detail?.view || '';
+    if (!view || view === 'financial') {
+      const fbody = document.getElementById('fbody');
+      if (!fbody || !fbody.children || fbody.children.length === 0) {
+        isTabLoading.value = true;
+      } else {
+        isTabLoading.value = false;
+      }
+    }
+  };
+  switchedListener = (e) => {
+    const view = e.detail?.view || '';
+    if (!view || view === 'financial') {
+      checkFbodyReady();
+      setTimeout(checkFbodyReady, 150);
+    }
+  };
+  finLoadingListener = () => {
+    isTabLoading.value = true;
+  };
+  finLoadedListener = () => {
+    checkFbodyReady();
+    setTimeout(() => { isTabLoading.value = false; }, 150);
+  };
+
+  window.addEventListener('terminal-booted', bootListener);
+  window.addEventListener('terminal-tab-switching', switchListener);
+  window.addEventListener('terminal-tab-switched', switchedListener);
+  window.addEventListener('emiten-financials-loading', finLoadingListener);
+  window.addEventListener('emiten-financials-loaded', finLoadedListener);
+
+  // MutationObserver on #fbody so as soon as engine populates fundamental cards, loader turns off
+  const fbody = document.getElementById('fbody');
+  if (fbody) {
+    fbodyObserver = new MutationObserver(() => {
+      checkFbodyReady();
+    });
+    fbodyObserver.observe(fbody, { childList: true, subtree: true });
+  }
+
+  // Safety fallback timeout
+  setTimeout(() => {
+    isTabLoading.value = false;
+  }, 2500);
+});
+
+onUnmounted(() => {
+  if (bootListener) window.removeEventListener('terminal-booted', bootListener);
+  if (switchListener) window.removeEventListener('terminal-tab-switching', switchListener);
+  if (switchedListener) window.removeEventListener('terminal-tab-switched', switchedListener);
+  if (finLoadingListener) window.removeEventListener('emiten-financials-loading', finLoadingListener);
+  if (finLoadedListener) window.removeEventListener('emiten-financials-loaded', finLoadedListener);
+  if (fbodyObserver) fbodyObserver.disconnect();
+});
+
+function scrollCard(targetId, direction) {
+  const table = document.getElementById(targetId);
+  if (!table) return;
+  const wrapper = table.closest('.table-scroll-wrapper, .qt-scroll') || table.parentElement;
+  if (wrapper) {
+    const distance = direction === 'left' ? -240 : 240;
+    wrapper.scrollBy({ left: distance, behavior: 'smooth' });
+  }
+}
+
+function openCardInfo(title, content) {
+  let cleanContent = content || '';
+  if (typeof cleanContent === 'string') {
+    cleanContent = cleanContent.replace(/\(undefined\)/g, '(Periode Terbaru)').replace(/undefined/g, 'terbaru');
+  }
+
+  Swal.fire({
+    title: title || 'Penjelasan Analisis',
+    html: `<div style="text-align:left; font-size:13px; line-height:1.7; color:#cbd5e1;">${cleanContent}</div>`,
+    background: '#0d111a',
+    color: '#f8fafc',
+    confirmButtonColor: '#10b981',
+    confirmButtonText: 'Tutup',
+    customClass: {
+      popup: 'border border-slate-700 shadow-2xl rounded-xl text-left'
+    }
+  });
+}
+
+function showFullSummaryModal() {
+  const el = document.getElementById('faSummary');
+  let content = el ? el.innerHTML : 'Data analisis fundamental sedang dimuat...';
+  if (!content || content.trim() === '') {
+    content = '<p>Data analisis fundamental sedang disiapkan dari laporan keuangan IDX.</p>';
+  }
+  openCardInfo('Ringkasan Analisis Fundamental', content);
+}
 </script>
 
 <template>
-  <div class="view" id="v-financial">
-    <div id="fbody"></div>
+  <div class="view relative min-h-[400px]" id="v-financial">
+    <!-- Fundamental Tab Skeleton Loader (Document Ready & Tab Load Overlay) -->
+    <Transition name="fade">
+      <div v-if="isTabLoading" class="fa-loader-wrapper absolute inset-0 z-30 p-5 space-y-5 bg-[#08120e]/95 border border-emerald-500/30 rounded-2xl backdrop-blur-lg shadow-2xl overflow-hidden min-h-[500px]">
+        <!-- Top Banner Skeleton -->
+        <div class="p-6 bg-[#0e1c16] border border-emerald-500/20 rounded-xl animate-pulse space-y-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div class="h-7 w-7 rounded-lg bg-emerald-500/30"></div>
+              <div class="h-6 w-60 bg-emerald-500/20 rounded-lg"></div>
+            </div>
+            <div class="h-5 w-28 bg-emerald-500/10 rounded-md"></div>
+          </div>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3 pt-2">
+            <div class="h-20 bg-[#152720] rounded-xl border border-emerald-500/10 p-3 flex flex-col justify-between">
+              <div class="h-3 w-16 bg-emerald-500/20 rounded"></div>
+              <div class="h-6 w-24 bg-emerald-500/30 rounded"></div>
+            </div>
+            <div class="h-20 bg-[#152720] rounded-xl border border-emerald-500/10 p-3 flex flex-col justify-between">
+              <div class="h-3 w-16 bg-emerald-500/20 rounded"></div>
+              <div class="h-6 w-24 bg-emerald-500/30 rounded"></div>
+            </div>
+            <div class="h-20 bg-[#152720] rounded-xl border border-emerald-500/10 p-3 flex flex-col justify-between">
+              <div class="h-3 w-16 bg-emerald-500/20 rounded"></div>
+              <div class="h-6 w-24 bg-emerald-500/30 rounded"></div>
+            </div>
+            <div class="h-20 bg-[#152720] rounded-xl border border-emerald-500/10 p-3 flex flex-col justify-between">
+              <div class="h-3 w-16 bg-emerald-500/20 rounded"></div>
+              <div class="h-6 w-24 bg-emerald-500/30 rounded"></div>
+            </div>
+          </div>
+        </div>
+        <!-- Cards Grid Skeleton -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="h-64 bg-[#0e1c16] border border-slate-800/80 rounded-xl p-5 animate-pulse flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <div class="h-5 w-44 bg-slate-800 rounded"></div>
+              <div class="h-4 w-20 bg-slate-800/60 rounded"></div>
+            </div>
+            <div class="h-44 bg-slate-800/30 rounded-lg flex items-center justify-center border border-slate-800/40">
+              <div class="flex items-center gap-2">
+                <svg class="animate-spin w-4 h-4 text-emerald-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <span class="text-xs font-mono text-emerald-300">Menyiapkan Income Statement...</span>
+              </div>
+            </div>
+          </div>
+          <div class="h-64 bg-[#0e1c16] border border-slate-800/80 rounded-xl p-5 animate-pulse flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <div class="h-5 w-44 bg-slate-800 rounded"></div>
+              <div class="h-4 w-20 bg-slate-800/60 rounded"></div>
+            </div>
+            <div class="h-44 bg-slate-800/30 rounded-lg flex items-center justify-center border border-slate-800/40">
+              <div class="flex items-center gap-2">
+                <svg class="animate-spin w-4 h-4 text-emerald-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <span class="text-xs font-mono text-emerald-300">Menyiapkan Balance Sheet...</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Transition>
+
+    <div id="fbody" :class="{ 'hidden': isTabLoading }"></div>
 
     <!-- Income Statement -->
     <div class="card">
-      <div class="chd"><div class="t">Income Statement</div><div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div></div>
-      <span class="ch-grp ft-tabs" id="isTabs"><button data-m="rev_q" class="on">Pendapatan</button><button data-m="ebt_q">Laba sebelum pajak</button><button data-m="ni_q">Laba bersih</button><button data-m="po_q">Laba pemilik induk</button></span>
-      <span class="ch-grp ft-tabs" id="isBasis"><button data-b="ttm" class="on">TTM</button><button data-b="q">Per kuartal</button></span>
+      <div class="chd">
+        <div class="chd-left">
+          <div class="t">
+            Income Statement
+            <button class="info-btn" @click="openCardInfo('Income Statement', 'Laporan Laba Rugi kuartalan berbasis Miliar IDR langsung dari rilis publikasi resmi IDX.')" title="Klik untuk penjelasan">ⓘ</button>
+          </div>
+          <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
+        <span class="ch-grp ft-tabs" id="isTabs"><button data-m="rev_q" class="on">Pendapatan</button><button data-m="ebt_q">Laba sebelum pajak</button><button data-m="ni_q">Laba bersih</button><button data-m="po_q">Laba pemilik induk</button></span>
+        <span class="ch-grp ft-tabs" id="isBasis"><button data-b="ttm" class="on">TTM</button><button data-b="q">Per kuartal</button></span>
+      </div>
       <div class="ft-head" id="isHead"></div>
-      <div class="rsk-cw h280"><canvas id="isChart"></canvas></div>
+      <div class="rsk-cw h300"><canvas id="isChart"></canvas></div>
       <div class="srcline" id="isNote"></div>
     </div>
 
     <!-- Balance Sheet -->
     <div class="card">
-      <div class="chd"><div class="t">Balance Sheet</div><div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div></div>
-      <span class="ch-grp ft-tabs" id="bsTabs"><button data-m="comp" class="on">Aset vs Liabilitas</button><button data-m="eq">Ekuitas</button><button data-m="der">Rasio D/E</button></span>
+      <div class="chd">
+        <div class="chd-left">
+          <div class="t">
+            Balance Sheet
+            <button class="info-btn" @click="openCardInfo('Balance Sheet', 'Grafik perkembangan Aset, Liabilitas, Ekuitas, dan Rasio Utang terhadap Ekuitas (D/E) per kuartal.')" title="Klik untuk penjelasan">ⓘ</button>
+          </div>
+          <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
+        <span class="ch-grp ft-tabs" id="bsTabs"><button data-m="comp" class="on">Aset vs Liabilitas</button><button data-m="eq">Ekuitas</button><button data-m="der">Rasio D/E</button></span>
+      </div>
       <div class="ft-head" id="bsHead"></div>
-      <div class="rsk-cw h280"><canvas id="bsChart"></canvas></div>
+      <div class="rsk-cw h300"><canvas id="bsChart"></canvas></div>
       <div class="srcline" id="bsNote"></div>
     </div>
 
     <!-- Cash Flow -->
     <div class="card">
-      <div class="chd"><div class="t">Cash Flow</div><div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div></div>
-      <span class="ch-grp ft-tabs" id="cfTabs"><button data-m="all" class="on">Operasi / Investasi / Pendanaan</button><button data-m="cfo">Arus kas operasi</button><button data-m="fcf">Free Cash Flow (FCF)</button></span>
-      <span class="ch-grp ft-tabs" id="cfBasis"><button data-b="ttm" class="on">TTM</button><button data-b="q">Per kuartal</button></span>
+      <div class="chd">
+        <div class="chd-left">
+          <div class="t">
+            Cash Flow
+            <button class="info-btn" @click="openCardInfo('Cash Flow', 'Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF).')" title="Klik untuk penjelasan">ⓘ</button>
+          </div>
+          <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
+        <span class="ch-grp ft-tabs" id="cfTabs"><button data-m="all" class="on">Operasi / Investasi / Pendanaan</button><button data-m="cfo">Arus kas operasi</button><button data-m="fcf">Free Cash Flow (FCF)</button></span>
+        <span class="ch-grp ft-tabs" id="cfBasis"><button data-b="ttm" class="on">TTM</button><button data-b="q">Per kuartal</button></span>
+      </div>
       <div class="ft-head" id="cfHead"></div>
-      <div class="rsk-cw h280"><canvas id="cfChart"></canvas></div>
+      <div class="rsk-cw h300"><canvas id="cfChart"></canvas></div>
       <div class="srcline" id="cfNote"></div>
+    </div>
+
+    <!-- Pasar, Sektor & Sub-Sektor -->
+    <div class="card">
+      <div class="chd">
+        <div class="chd-left">
+          <div class="t">
+            Pasar, Sektor &amp; Sub-Sektor
+            <button class="info-btn" @click="openCardInfo('Pasar, Sektor & Sub-Sektor', 'Perbandingan rasio agregat emiten terhadap rata-rata industri dan pasar secara keseluruhan.')" title="Klik untuk penjelasan">ⓘ</button>
+          </div>
+          <div class="h">rasio agregat IDX &middot; kuartalan</div>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
+        <span class="ch-grp ft-tabs" id="ixTabs"><button data-m="pe" class="on">P/E</button><button data-m="pbv">P/BV</button><button data-m="der">D/E</button><button data-m="eps">EPS</button><button data-m="bv">Book Value</button></span>
+      </div>
+      <div class="ft-head" id="ixHead"></div>
+      <div class="rsk-cw h300"><canvas id="ixChart"></canvas></div>
+      <div class="srcline" id="ixNote"></div>
     </div>
 
     <!-- Financial Indicators -->
     <div class="card">
-      <div class="chd"><div class="t">Financial Indicators</div><div class="h">basis TTM &middot; sumber IDX</div></div>
-      <span class="ch-grp ft-tabs" id="ftTabs"><button data-m="eps" class="on">EPS</button><button data-m="roe">ROE</button><button data-m="roa">ROA</button><button data-m="npm_ttm">Net Margin</button><button data-m="pe">P/E</button><button data-m="pbv">P/BV</button></span>
+      <div class="chd">
+        <div class="chd-left">
+          <div class="t">
+            Financial Indicators
+            <button class="info-btn" @click="openCardInfo('Financial Indicators', 'Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM.')" title="Klik untuk penjelasan">ⓘ</button>
+          </div>
+          <div class="h">basis TTM &middot; sumber IDX</div>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
+        <span class="ch-grp ft-tabs" id="ftTabs"><button data-m="eps" class="on">EPS</button><button data-m="roe">ROE</button><button data-m="roa">ROA</button><button data-m="npm_ttm">Net Margin</button><button data-m="pe">P/E</button><button data-m="pbv">P/BV</button></span>
+      </div>
       <div class="ft-head" id="ftHead"></div>
-      <div class="rsk-cw h280"><canvas id="ftChart"></canvas></div>
+      <div class="rsk-cw h300"><canvas id="ftChart"></canvas></div>
       <div class="srcline" id="ftNote"></div>
     </div>
 
@@ -48,25 +293,70 @@
     <div id="vlWarn"></div>
     <div id="vlBody">
       <div class="card">
-        <div class="chd"><div class="t">Valuasi</div><div class="h">posisi terhadap riwayatnya sendiri &amp; industri</div></div>
-        <span class="ch-grp ft-tabs" id="vlTabs"><button data-m="pe" class="on">P/E</button><button data-m="pb">P/BV</button><button data-m="ps">P/S</button></span>
+        <div class="chd">
+          <div class="chd-left">
+            <div class="t">
+              Nilai Intrinsik
+              <button class="info-btn" @click="openCardInfo('Nilai Intrinsik', 'Perkiraan nilai wajar emiten menggunakan metode Discounted Cash Flow (DCF), Relative Valuation, dan Dividend Discount Model (DDM).')" title="Klik untuk penjelasan">ⓘ</button>
+            </div>
+            <div class="h">perkiraan nilai wajar &middot; ubah asumsinya sendiri</div>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
+          <span class="ch-grp ft-tabs" id="ivTabs"><button data-m="dcf" class="on">Arus Kas Diskonto</button><button data-m="rel">Pembanding Industri</button><button data-m="ddm">Diskonto Dividen</button></span>
+        </div>
+        <div id="ivBody"></div>
+        <div class="srcline" id="ivNote"></div>
+      </div>
+
+      <div class="card">
+        <div class="chd">
+          <div class="chd-left">
+            <div class="t">
+              Valuasi
+              <button class="info-btn" @click="openCardInfo('Valuasi', 'Posisi rasio harga saham (P/E, P/BV, P/S) dibandingkan dengan pita historis sendiri dan rata-rata industri.')" title="Klik untuk penjelasan">ⓘ</button>
+            </div>
+            <div class="h">posisi terhadap riwayatnya sendiri &amp; industri</div>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
+          <span class="ch-grp ft-tabs" id="vlTabs"><button data-m="pe" class="on">P/E</button><button data-m="pb">P/BV</button><button data-m="ps">P/S</button></span>
+        </div>
         <div class="vl-kpis" id="vlHead"></div>
         <div class="rsk-cw h300"><canvas id="vlChart"></canvas></div>
         <div class="srcline" id="vlNote"></div>
       </div>
 
       <div class="card">
-        <div class="chd"><div class="t">Distribusi Industri</div><div class="h">posisi di sub-industri</div></div>
-        <span class="ch-grp ft-tabs" id="vlIndTabs"><button data-m="pe" class="on">P/E</button><button data-m="pb">P/BV</button><button data-m="ps">P/S</button></span>
+        <div class="chd">
+          <div class="chd-left">
+            <div class="t">
+              Distribusi Industri
+              <button class="info-btn" @click="openCardInfo('Distribusi Industri', 'Sebaran rasio emiten di antara seluruh kompetitor dalam sub-industri yang sama.')" title="Klik untuk penjelasan">ⓘ</button>
+            </div>
+            <div class="h">posisi di sub-industri</div>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
+          <span class="ch-grp ft-tabs" id="vlIndTabs"><button data-m="pe" class="on">P/E</button><button data-m="pb">P/BV</button><button data-m="ps">P/S</button></span>
+        </div>
         <div class="vl-kpis" id="vlRank"></div>
         <div class="rsk-cw h300"><canvas id="vlScatter"></canvas></div>
         <div class="srcline" id="vlScatterNote"></div>
       </div>
 
       <div class="card">
-        <div class="chd"><div class="t">Laba vs Harga</div><div class="h">apakah kenaikan harga ditopang laba</div></div>
+        <div class="chd">
+          <div class="chd-left">
+            <div class="t">
+              Laba vs Harga
+              <button class="info-btn" @click="openCardInfo('Laba vs Harga', 'Menganalisis apakah tren kenaikan harga saham ditopang oleh pertumbuhan laba riil perusahaan.')" title="Klik untuk penjelasan">ⓘ</button>
+            </div>
+            <div class="h">apakah kenaikan harga ditopang laba</div>
+          </div>
+        </div>
         <div class="vl-kpis" id="vlGrowth"></div>
-        <div class="rsk-cw h260"><canvas id="vlGrowthChart"></canvas></div>
+        <div class="rsk-cw h280"><canvas id="vlGrowthChart"></canvas></div>
       </div>
     </div>
 
@@ -75,20 +365,82 @@
     <div id="faWarn"></div>
     <div id="faBody">
       <div class="card">
-        <div class="chd"><div class="t">Pertumbuhan</div><div class="h" id="faGrowthNote">&mdash;</div></div>
-        <div class="qt-scroll"><table class="rsk-stat qt-table" id="faGrowth"></table></div>
+        <div class="chd">
+          <div class="chd-left">
+            <div class="t">Pertumbuhan</div>
+            <div class="h" id="faGrowthNote">&mdash;</div>
+          </div>
+          <div class="chd-scroll-arrows">
+            <button @click="scrollCard('faGrowth', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
+            <button @click="scrollCard('faGrowth', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
+          </div>
+        </div>
+        <div class="table-scroll-wrapper qt-scroll">
+          <table class="rsk-stat qt-table" id="faGrowth"></table>
+        </div>
       </div>
       <div class="rsk-grid2">
-        <div class="card"><div class="chd"><div class="t">Dekomposisi DuPont</div><div class="h">dari mana ROE berasal</div></div>
-          <table class="rsk-stat" id="faDupont"></table><div class="srcline" id="faDupontNote"></div></div>
-        <div class="card"><div class="chd"><div class="t">Posisi vs Peer Sub-Industri</div><div class="h">median seluruh emiten IDX</div></div>
-          <table class="rsk-stat" id="faPeer"></table><div class="srcline" id="faPeerNote"></div></div>
+        <div class="card">
+          <div class="chd">
+            <div class="chd-left">
+              <div class="t">Dekomposisi DuPont</div>
+              <div class="h">dari mana ROE berasal</div>
+            </div>
+            <div class="chd-scroll-arrows">
+              <button @click="scrollCard('faDupont', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
+              <button @click="scrollCard('faDupont', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
+            </div>
+          </div>
+          <div class="table-scroll-wrapper">
+            <table class="rsk-stat" id="faDupont"></table>
+          </div>
+          <div class="srcline" id="faDupontNote"></div>
+        </div>
+        <div class="card">
+          <div class="chd">
+            <div class="chd-left">
+              <div class="t">Posisi vs Peer Sub-Industri</div>
+              <div class="h">median seluruh emiten IDX</div>
+            </div>
+            <div class="chd-scroll-arrows">
+              <button @click="scrollCard('faPeer', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
+              <button @click="scrollCard('faPeer', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
+            </div>
+          </div>
+          <div class="table-scroll-wrapper">
+            <table class="rsk-stat" id="faPeer"></table>
+          </div>
+          <div class="srcline" id="faPeerNote"></div>
+        </div>
       </div>
       <div class="card">
-        <div class="chd"><div class="t">Kualitas Laba &amp; Kesehatan Neraca</div><div class="h">konsistensi, struktur modal, kepemilikan laba</div></div>
-        <table class="rsk-stat" id="faQuality"></table>
+        <div class="chd">
+          <div class="chd-left">
+            <div class="t">Kualitas Laba &amp; Kesehatan Neraca</div>
+            <div class="h">konsistensi, struktur modal, kepemilikan laba</div>
+          </div>
+          <div class="chd-scroll-arrows">
+            <button @click="scrollCard('faQuality', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
+            <button @click="scrollCard('faQuality', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
+          </div>
+        </div>
+        <div class="table-scroll-wrapper">
+          <table class="rsk-stat" id="faQuality"></table>
+        </div>
       </div>
-      <div class="card"><div class="chd"><div class="t">Ringkasan Fundamental</div><div class="h">pembacaan angka</div></div><div id="faSummary"></div></div>
+      <div class="card">
+        <div class="chd">
+          <div class="chd-left">
+            <div class="t">Ringkasan Fundamental</div>
+            <div class="h">pembacaan angka kuartalan</div>
+          </div>
+          <button @click="showFullSummaryModal" class="px-3 py-1 text-xs font-semibold rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500 hover:text-black transition">
+            📄 Pop-up Rincian Analisis
+          </button>
+        </div>
+        <div id="faSummary" class="text-xs text-slate-300 leading-relaxed max-h-36 overflow-y-auto"></div>
+      </div>
     </div>
   </div>
 </template>
+

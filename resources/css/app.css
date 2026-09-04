@@ -24,8 +24,15 @@ html, body {
   font-family: 'Roboto', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: #090b0a;
+  background-color: #090b0a !important;
   color: #cbd5e1;
+}
+
+/* Disable browser native view transition flickering */
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-group(root) {
+  animation: none !important;
 }
 
 /* Custom Scrollbar */
@@ -33,3 +40,50 @@ html, body {
 ::-webkit-scrollbar-track { background: var(--color-avenir-bg); }
 ::-webkit-scrollbar-thumb { background: var(--color-avenir-surface-hover); border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--color-avenir-neon); }
+
+/* ── Mobile Side Padding Reduction (Kiri/Kanan Diperkecil) ── */
+@media (max-width: 767px) {
+  .kdp-container,
+  .article-container,
+  .kdp-hero-info,
+  .kdp-custom-breadcrumb {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+
+  .guest-lock-content,
+  .db-content,
+  .art-page,
+  .av-ai-institutional {
+    padding-left: 4px !important;
+    padding-right: 4px !important;
+  }
+}
+
+/* ── Standardized Fixed Typography (Ukuran Font Seragam 15px) ── */
+.guest-lock-content,
+.db-content,
+.art-page,
+.av-ai-institutional {
+  font-size: 15px !important;
+  line-height: 1.65 !important;
+  color: #cbd5e1;
+}
+
+.guest-lock-content p,
+.guest-lock-content span:not([class*="badge"]):not([class*="icon"]):not([class*="tag"]):not([class*="ticker"]):not([class*="btn"]):not([class*="ac-"]),
+.guest-lock-content li,
+.db-content p,
+.db-content span:not([class*="badge"]):not([class*="icon"]):not([class*="tag"]):not([class*="ticker"]):not([class*="btn"]):not([class*="ac-"]),
+.db-content li,
+.art-page p,
+.art-page span:not([class*="badge"]):not([class*="icon"]):not([class*="tag"]):not([class*="ticker"]):not([class*="btn"]):not([class*="ac-"]),
+.art-page li {
+  font-size: 15px !important;
+  line-height: 1.65 !important;
+}
+
+.guest-lock-content h1, .db-content h1, .art-page h1 { font-size: 22px !important; line-height: 1.3 !important; font-weight: 700 !important; }
+.guest-lock-content h2, .db-content h2, .art-page h2 { font-size: 19px !important; line-height: 1.35 !important; font-weight: 700 !important; }
+.guest-lock-content h3, .db-content h3, .art-page h3 { font-size: 17px !important; line-height: 1.4 !important; font-weight: 700 !important; }
+.guest-lock-content h4, .db-content h4, .art-page h4 { font-size: 15px !important; line-height: 1.4 !important; font-weight: 700 !important; }

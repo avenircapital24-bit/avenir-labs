@@ -343,10 +343,15 @@ class HomeController extends Controller
             ],
         ])->withViewData([
                     'meta' => [
-                        'title' => ($research->ticker ? $research->ticker . ' — ' : '') . $research->title . ' | Avenir Research',
-                        'description' => \Illuminate\Support\Str::limit(trim(preg_replace('/\s+/', ' ', strip_tags($research->subtitle ?? $research->content))), 150),
-                        'image' => $research->image ? (str_starts_with($research->image, 'http') ? $research->image : 'https://researchavenir.com/' . ltrim($research->image, '/')) : 'https://researchavenir.com/favicon.png',
+                        'title' => $research->resolved_seo_title . ' | Avenir Research',
+                        'description' => $research->resolved_meta_description,
+                        'keywords' => $research->resolved_seo_keywords,
+                        'canonical' => $research->resolved_canonical_url,
+                        'og_title' => $research->resolved_og_title,
+                        'og_description' => $research->resolved_og_description,
+                        'image' => $research->resolved_og_image,
                         'type' => 'article',
+                        'json_ld' => $research->generateJsonLdSchema(),
                     ]
                 ]);
     }
@@ -533,10 +538,15 @@ class HomeController extends Controller
             ]
         ])->withViewData([
                     'meta' => [
-                        'title' => $article->title . ' | Avenir Research',
-                        'description' => $article->excerpt ? \Illuminate\Support\Str::limit(trim(preg_replace('/\s+/', ' ', strip_tags($article->excerpt))), 150) : \Illuminate\Support\Str::limit(trim(preg_replace('/\s+/', ' ', strip_tags($content))), 150),
-                        'image' => $article->cover_image ? (str_starts_with($article->cover_image, 'http') ? $article->cover_image : 'https://researchavenir.com/' . ltrim($article->cover_image, '/')) : 'https://researchavenir.com/favicon.png',
+                        'title' => $article->resolved_seo_title . ' | Avenir Research',
+                        'description' => $article->resolved_meta_description,
+                        'keywords' => $article->resolved_seo_keywords,
+                        'canonical' => $article->resolved_canonical_url,
+                        'og_title' => $article->resolved_og_title,
+                        'og_description' => $article->resolved_og_description,
+                        'image' => $article->resolved_og_image,
                         'type' => 'article',
+                        'json_ld' => $article->generateJsonLdSchema(),
                     ]
                 ]);
     }
@@ -651,11 +661,32 @@ class HomeController extends Controller
      */
     public function news()
     {
-        $newsList = News::with('author')
-            ->select(['id', 'title', 'slug', 'category', 'sentiment', 'source', 'source_url', 'excerpt', 'published_at', 'created_at', 'cover_image', 'author_id', 'status', 'is_paid', 'is_featured'])
-            ->orderBy('updated_at', 'desc')
-            ->orderBy('created_at', 'desc')
-            ->get()
+        $selectCols = ['id', 'title', 'slug', 'category', 'sentiment', 'source', 'source_url', 'excerpt', 'published_at', 'created_at', 'cover_image', 'author_id', 'status', 'is_paid', 'is_featured'];
+
+        $inHouseNews = News::with('author')
+            ->select($selectCols)
+            ->where('status', 'published')
+            ->whereNotNull('author_id')
+            ->orderBy('published_at', 'desc')
+            ->orderBy('id', 'desc')
+            ->take(200)
+            ->get();
+
+        $rssNews = News::with('author')
+            ->select($selectCols)
+            ->where('status', 'published')
+            ->whereNull('author_id')
+            ->orderBy('published_at', 'desc')
+            ->orderBy('id', 'desc')
+            ->take(200)
+            ->get();
+
+        $newsList = $inHouseNews->concat($rssNews)
+            ->unique('id')
+            ->sortByDesc(function ($n) {
+                return $n->published_at ? $n->published_at->timestamp : 0;
+            })
+            ->values()
             ->map(function ($news) {
                 return [
                     'id' => $news->id,
@@ -671,8 +702,8 @@ class HomeController extends Controller
                     'created_at' => $news->created_at ? $news->created_at->format('d M Y H:i') : null,
                     'cover_image' => $news->cover_image,
                     'author' => $news->author,
-                    'is_paid' => $news->is_paid,
-                    'is_featured' => $news->is_featured,
+                    'is_paid' => (bool)$news->is_paid,
+                    'is_featured' => (bool)$news->is_featured,
                 ];
             });
 
@@ -751,10 +782,15 @@ class HomeController extends Controller
             ]
         ])->withViewData([
                     'meta' => [
-                        'title' => $news->title . ' | Avenir Research',
-                        'description' => $news->excerpt ? \Illuminate\Support\Str::limit(trim(preg_replace('/\s+/', ' ', strip_tags($news->excerpt))), 150) : \Illuminate\Support\Str::limit(trim(preg_replace('/\s+/', ' ', strip_tags($content))), 150),
-                        'image' => $news->cover_image ? (str_starts_with($news->cover_image, 'http') ? $news->cover_image : 'https://researchavenir.com/' . ltrim($news->cover_image, '/')) : 'https://researchavenir.com/favicon.png',
+                        'title' => $news->resolved_seo_title . ' | Avenir Research',
+                        'description' => $news->resolved_meta_description,
+                        'keywords' => $news->resolved_seo_keywords,
+                        'canonical' => $news->resolved_canonical_url,
+                        'og_title' => $news->resolved_og_title,
+                        'og_description' => $news->resolved_og_description,
+                        'image' => $news->resolved_og_image,
                         'type' => 'article',
+                        'json_ld' => $news->generateJsonLdSchema(),
                     ]
                 ]);
     }

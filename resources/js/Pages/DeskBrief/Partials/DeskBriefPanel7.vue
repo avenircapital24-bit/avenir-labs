@@ -272,7 +272,7 @@ const draw = () => {
     const hl = hover.value === i, dim = hover.value >= 0 && !hl;
     ctx.lineWidth = hl ? (isMobile ? 3.2 : 2.4) : (isMobile ? 2.2 : 1.5); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     for (let k = 1; k < pts.length; k++) {
-      const a = (k / (pts.length - 1)) * 0.6 + 0.16;
+      const a = (k / (pts.length - 1)) * 0.55 + 0.18;
       ctx.strokeStyle = s.color + Math.round((dim ? a * 0.22 : a) * 255).toString(16).padStart(2, '0');
       ctx.beginPath(); ctx.moveTo(sx(pts[k - 1].x), sy(pts[k - 1].y)); ctx.lineTo(sx(pts[k].x), sy(pts[k].y)); ctx.stroke();
     }
@@ -282,15 +282,37 @@ const draw = () => {
     }
     const L = pts[pts.length - 1], X = sx(L.x), Y = sy(L.y);
     ctx.globalAlpha = dim ? 0.28 : 1;
-    ctx.fillStyle = s.color; ctx.beginPath(); ctx.arc(X, Y, hl ? (isMobile ? 9 : 7) : (isMobile ? 7 : 5.2), 0, 6.284); ctx.fill();
-    ctx.strokeStyle = '#0A0A0A'; ctx.lineWidth = 1.6; ctx.stroke();
+
+    // Outer background stroke for point clarity
+    ctx.fillStyle = s.color;
+    ctx.beginPath();
+    ctx.arc(X, Y, hl ? (isMobile ? 8 : 6) : (isMobile ? 6 : 4.5), 0, 6.284);
+    ctx.fill();
+    ctx.strokeStyle = '#0A0B0D';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
     if (!many || hl || !dim) {
-      ctx.font = (hl ? '700 ' : '600 ') + (isMobile ? '11px Arial' : '9.5px Arial'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      const tw = ctx.measureText(s.lbl).width;
-      let lx = X + 10, ly = Y;
-      if (lx + tw > PAD.l + PW - 4) lx = X - 10 - tw;
-      ctx.fillStyle = '#0A0A0Ac4'; ctx.fillRect(lx - 3, ly - (isMobile ? 8 : 6.5), tw + 6, isMobile ? 16 : 13);
-      ctx.fillStyle = hl ? '#EAEAE7' : '#B6B6B0'; ctx.fillText(s.lbl, lx, ly);
+      ctx.font = (hl ? '700 ' : '600 ') + (isMobile ? '11px sans-serif' : '9.5px sans-serif');
+      const isRight = X >= x100;
+      const isTop = Y <= y100;
+      const offsetX = isRight ? 12 : -12;
+      const offsetY = isTop ? -8 : 8;
+      const lx = X + offsetX;
+      const ly = Y + offsetY;
+
+      // Angled pointer line extending from point outwards
+      ctx.strokeStyle = s.color + 'bb';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(X, Y);
+      ctx.lineTo(lx - (isRight ? 2 : -2), ly);
+      ctx.stroke();
+
+      ctx.textAlign = isRight ? 'left' : 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = hl ? '#FFFFFF' : '#E5E7EB';
+      ctx.fillText(s.lbl, lx, ly);
     }
     ctx.globalAlpha = 1;
     s._hx = X; s._hy = Y;

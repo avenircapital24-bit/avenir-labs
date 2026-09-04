@@ -16,7 +16,28 @@ class StockHistoricalController extends Controller
         $prices = DB::table('stock_prices')
             ->where('kode', strtoupper($code))
             ->orderBy('date', 'asc')
-            ->get(['date', 'close as value', 'open', 'high', 'low', 'volume', 'foreign_net']);
+            ->get(['date', 'close as value', 'open', 'high', 'low', 'last_price', 'volume', 'foreign_net'])
+            ->map(function ($p) {
+                $close = (float) ($p->value ?? 0);
+                $prev  = (float) ($p->last_price ?? 0);
+                $oVal  = (float) ($p->open ?? 0);
+                $hVal  = (float) ($p->high ?? 0);
+                $lVal  = (float) ($p->low ?? 0);
+
+                $open = $oVal > 0 ? $oVal : ($prev > 0 ? $prev : $close);
+                $high = $hVal > 0 ? max($hVal, $close, $open) : max($close, $open);
+                $low  = $lVal > 0 ? min($lVal, $close, $open) : min($close, $open);
+
+                return [
+                    'date' => $p->date,
+                    'value' => $close,
+                    'open' => $open,
+                    'high' => $high,
+                    'low' => $low,
+                    'volume' => (int) ($p->volume ?? 0),
+                    'foreign_net' => (float) ($p->foreign_net ?? 0),
+                ];
+            });
             
         return response()->json($prices);
     }
@@ -111,12 +132,21 @@ class StockHistoricalController extends Controller
         }
 
         foreach ($rows as $row) {
+            $close = (float) $row->close;
+            $oVal  = (float) $row->open;
+            $hVal  = (float) $row->high;
+            $lVal  = (float) $row->low;
+
+            $open = $oVal > 0 ? $oVal : $close;
+            $high = $hVal > 0 ? max($hVal, $close, $open) : max($close, $open);
+            $low  = $lVal > 0 ? min($lVal, $close, $open) : min($close, $open);
+
             $grouped[$row->kode][] = [
                 'date' => $row->date,
-                'close' => (float) $row->close,
-                'open' => (float) $row->open,
-                'high' => (float) $row->high,
-                'low' => (float) $row->low,
+                'close' => $close,
+                'open' => $open,
+                'high' => $high,
+                'low' => $low,
                 'volume' => (int) $row->volume,
                 'foreign_net' => (float) $row->foreign_net,
             ];

@@ -246,11 +246,14 @@ class PythonBridge
      */
     public function exportSectorPricesCsv(string $date, int $days = 60): string
     {
-        $rows = \DB::table('sector_prices')
-            ->whereDate('date', '<=', $date)
-            ->orderBy('date', 'desc')
-            ->limit($days * 11)
-            ->get(['date', 'sector_code', 'sector_name', 'close', 'change_pct']);
+        $rows = [];
+        if (\Illuminate\Support\Facades\Schema::hasTable('sector_prices')) {
+            $rows = \DB::table('sector_prices')
+                ->whereDate('date', '<=', $date)
+                ->orderBy('date', 'desc')
+                ->limit($days * 11)
+                ->get(['date', 'sector_code', 'sector_name', 'close', 'change_pct']);
+        }
 
         $csv = "date,sector_code,sector_name,close,change_pct\n";
         foreach ($rows as $r) {
@@ -306,5 +309,21 @@ class PythonBridge
     public function getTempDir(): string
     {
         return $this->tempDir;
+    }
+
+    public function getScriptPath(string $filename = ''): string
+    {
+        if ($filename) {
+            $pathInSub = $this->scriptsDir . '/' . $filename;
+            if (file_exists($pathInSub)) {
+                return $pathInSub;
+            }
+            $pathInBase = base_path('scripts/python/' . $filename);
+            if (file_exists($pathInBase)) {
+                return $pathInBase;
+            }
+            return $pathInSub;
+        }
+        return $this->scriptsDir;
     }
 }

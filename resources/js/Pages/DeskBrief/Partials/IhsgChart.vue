@@ -3,7 +3,13 @@ import { computed, ref } from 'vue';
 import VueApexCharts from 'vue3-apexcharts';
 
 const props = defineProps({
-  history: { type: Array, required: true },
+  history: { type: [Array, Object], required: true, default: () => [] },
+});
+
+const safeHistory = computed(() => {
+  if (Array.isArray(props.history)) return props.history;
+  if (props.history && typeof props.history === 'object') return Object.values(props.history);
+  return [];
 });
 
 const timeframes = ['1M', '3M', '6M', 'YTD', '1Y', '3Y', '5Y', 'All'];
@@ -12,7 +18,7 @@ const activeTimeframe = ref('1Y');
 // Helper to get cutoff date based on timeframe
 const getCutoffDate = (tf) => {
   if (tf === 'All') return new Date(0);
-  const data = props.history;
+  const data = safeHistory.value;
   const lastDate = (data && data.length)
     ? new Date(data[data.length - 1].date)
     : new Date();
@@ -29,7 +35,7 @@ const getCutoffDate = (tf) => {
 
 const chartDataRaw = computed(() => {
   const cutoff = getCutoffDate(activeTimeframe.value);
-  return props.history.filter(item => new Date(item.date) >= cutoff);
+  return safeHistory.value.filter(item => item && item.date && new Date(item.date) >= cutoff);
 });
 
 const chartData = computed(() => {

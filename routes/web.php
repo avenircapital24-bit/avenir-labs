@@ -16,8 +16,15 @@ use App\Http\Controllers\SitemapController;
 
 // SEO & Legal Routes
 Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
+Route::get('/og-thumb', [\App\Http\Controllers\OgImageController::class, 'show'])->name('og.thumb');
 Route::get('/privacy-policy', [HomeController::class, 'privacyPolicy'])->name('privacy-policy');
 Route::get('/syarat-penggunaan', [HomeController::class, 'syaratPenggunaan'])->name('syarat-penggunaan');
+Route::get('/webmail', function () {
+    return redirect('https://researchavenir.com/webmail/');
+})->name('webmail');
+Route::any('/mail/{any?}', function () {
+    return redirect('https://researchavenir.com/webmail/');
+})->where('any', '.*');
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/katalog', [HomeController::class, 'katalog'])->name('katalog');
@@ -29,8 +36,8 @@ Route::get('/news/{slug}', [HomeController::class, 'newsDetail'])->name('news.de
 Route::get('/api/market-chart/{symbol}', [HomeController::class, 'marketChartApi'])->name('api.market-chart');
 Route::get('/avenir-terminal', [\App\Http\Controllers\DeskBriefController::class, 'terminal'])->name('avenir-terminal');
 
-// Protected Routes (Memerlukan Login & Aktivasi Email)
-Route::middleware(['auth', 'verified'])->group(function () {
+// Protected Routes (Memerlukan Login)
+Route::middleware(['auth'])->group(function () {
     // Katalog Riset Detail & Download
     Route::get('/katalog/{id}/download', [HomeController::class, 'downloadKatalogPdf'])->name('katalog.download');
     Route::post('/katalog/{id}/comments', [\App\Http\Controllers\CommentController::class, 'store'])->name('comments.store');
@@ -41,6 +48,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/desk-brief/what-changed', [\App\Http\Controllers\DeskBriefController::class, 'whatChanged'])->name('desk-brief.what-changed');
     Route::get('/desk-brief/ownership-intelligence', [\App\Http\Controllers\DeskBriefController::class, 'ownership'])->name('desk-brief.ownership');
     Route::get('/desk-brief/terminal', [\App\Http\Controllers\DeskBriefController::class, 'terminal'])->name('desk-brief.terminal');
+    Route::get('/api/emiten/{symbol}/financials', [\App\Http\Controllers\DeskBriefController::class, 'emitenFinancials'])->name('api.emiten.financials');
+    Route::get('/api/emiten/{symbol}/profile-ownership', [\App\Http\Controllers\DeskBriefController::class, 'emitenProfileOwnership'])->name('api.emiten.profile-ownership');
 
     // Personal User Watchlist (Saham Favorit Pilihan User)
     Route::get('/watchlist', [\App\Http\Controllers\WatchlistController::class, 'myWatchlist'])->name('watchlist.index');
@@ -66,6 +75,22 @@ Route::get('/api/watchlist/stock/{symbol}', [\App\Http\Controllers\WatchlistCont
 // Public API: Ownership Intelligence data (membaca JSON file langsung, tanpa auth admin)
 Route::get('/desk-brief/ownership-intelligence/data', [\App\Http\Controllers\Admin\OwnershipController::class, 'getOwnershipData'])->name('desk-brief.ownership.public-data');
 
+Route::get('/js/avenir-terminal-data-extended.js', function () {
+    $path = public_path('js/avenir-terminal-data-extended.js');
+    if (!file_exists($path)) {
+        $path = storage_path('app/terminal/avenir-terminal-data-extended.js');
+    }
+    if (!file_exists($path)) {
+        return response("window.__TERMINAL_DB = window.__TERMINAL_DB || {};", 200, ['Content-Type' => 'text/javascript']);
+    }
+    return response()->file($path, [
+        'Content-Type' => 'text/javascript',
+        'Cache-Control' => 'public, max-age=3600',
+    ]);
+});
+
+Route::get('/api/terminal/realtime-chart/{symbol}', [\App\Http\Controllers\DeskBriefController::class, 'realtimeChart'])->name('terminal.realtime-chart');
+
 // Market Tickers API for News Marquee
 Route::get('/api/market-tickers', [\App\Http\Controllers\EmitenHubController::class, 'tickers'])->name('emiten.tickers');
 
@@ -75,6 +100,24 @@ Route::get('/api/ringkasan-saham/rrg', [\App\Http\Controllers\Api\StockHistorica
 
 // Master Stock API — emiten list dengan sektor, sub-industry, logo (publik, no auth)
 Route::get('/api/master-stocks', [\App\Http\Controllers\Admin\MasterStockController::class, 'apiList'])->name('master-stock.api-list');
+
+// Image Proxy Endpoint for CORS-restricted external images in Editor
+Route::get('/api/proxy-image', function (\Illuminate\Http\Request $request) {
+    $url = $request->query('url');
+    if (!$url || !filter_var($url, FILTER_VALIDATE_URL)) {
+        return response('Invalid URL', 400);
+    }
+    try {
+        $response = \Illuminate\Support\Facades\Http::timeout(12)->get($url);
+        if ($response->successful()) {
+            $contentType = $response->header('Content-Type') ?: 'image/jpeg';
+            return response($response->body(), 200)
+                ->header('Content-Type', $contentType)
+                ->header('Access-Control-Allow-Origin', '*');
+        }
+    } catch (\Exception $e) {}
+    return response('Failed to fetch image', 500);
+})->name('api.proxy-image');
 
 // Deprecated Market Hub Routes
 Route::get('/emiten', [\App\Http\Controllers\EmitenHubController::class, 'index'])->name('emiten.index');
@@ -125,6 +168,8 @@ Route::middleware(['auth'])->prefix('mitra')->name('mitra.')->group(function () 
     // Route mitra lainnya yang butuh role 'mitra'
     Route::middleware(['role:mitra'])->group(function () {
         Route::get('/dashboard', [\App\Http\Controllers\MitraController::class, 'dashboard'])->name('dashboard');
+        Route::post('articles/upload-editor-image', [\App\Http\Controllers\Mitra\ArticleController::class, 'uploadEditorImage'])->name('articles.upload-image');
+        Route::post('articles/upload-base64-image', [\App\Http\Controllers\Mitra\ArticleController::class, 'uploadBase64Image'])->name('articles.upload-base64');
         Route::delete('articles/bulk-delete', [\App\Http\Controllers\Mitra\ArticleController::class, 'bulkDestroy'])->name('articles.bulk-destroy');
         Route::patch('articles/{article}/toggle-editor-pick', [\App\Http\Controllers\Mitra\ArticleController::class, 'toggleEditorPick'])->name('articles.toggle-editor-pick');
         Route::resource('articles', \App\Http\Controllers\Mitra\ArticleController::class);
@@ -153,8 +198,12 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::resource('news', \App\Http\Controllers\Admin\NewsController::class);
 
         // Artikel Edukasi
+        Route::post('articles/upload-editor-image', [\App\Http\Controllers\Admin\ArticleController::class, 'uploadEditorImage'])->name('articles.upload-image');
+        Route::post('articles/upload-base64-image', [\App\Http\Controllers\Admin\ArticleController::class, 'uploadBase64Image'])->name('articles.upload-base64');
         Route::delete('articles/bulk-delete', [\App\Http\Controllers\Admin\ArticleController::class, 'bulkDestroy'])->name('articles.bulk-destroy');
         Route::patch('articles/{article}/toggle-editor-pick', [\App\Http\Controllers\Admin\ArticleController::class, 'toggleEditorPick'])->name('articles.toggle-editor-pick');
+        Route::post('articles/{article}/approve', [\App\Http\Controllers\Admin\ArticleController::class, 'approve'])->name('articles.approve');
+        Route::post('articles/{article}/reject', [\App\Http\Controllers\Admin\ArticleController::class, 'reject'])->name('articles.reject');
         Route::resource('articles', \App\Http\Controllers\Admin\ArticleController::class);
 
         // Posts & Categories
@@ -202,6 +251,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         // Master Stock (Emiten)
         Route::get('/master-stock', [\App\Http\Controllers\Admin\MasterStockController::class, 'index'])->name('master-stock.index');
+        Route::get('/master-stock/{code}/financials', [\App\Http\Controllers\Admin\MasterStockController::class, 'getFinancialHistory'])->name('master-stock.financials');
         Route::post('/master-stock/import', [\App\Http\Controllers\Admin\MasterStockController::class, 'import'])->name('master-stock.import');
         Route::post('/master-stock/sync-logos', [\App\Http\Controllers\Admin\MasterStockController::class, 'syncLogos'])->name('master-stock.sync-logos');
         Route::post('/master-stock/sync-financials', [\App\Http\Controllers\Admin\MasterStockController::class, 'syncFinancials'])->name('master-stock.sync-financials');
@@ -269,12 +319,14 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/users', [\App\Http\Controllers\Admin\UserController::class, 'index'])->name('users.index');
         Route::put('/users/{id}/role', [\App\Http\Controllers\Admin\UserController::class, 'updateRole'])->name('users.update-role');
         Route::put('/users/{id}/position', [\App\Http\Controllers\Admin\UserController::class, 'updatePosition'])->name('users.update-position');
+        Route::put('/users/{id}/toggle-activation', [\App\Http\Controllers\Admin\UserController::class, 'toggleActivation'])->name('users.toggle-activation');
         Route::delete('/users/bulk-destroy', [\App\Http\Controllers\Admin\UserController::class, 'bulkDestroy'])->name('users.bulk-destroy');
         Route::delete('/users/{user}', [\App\Http\Controllers\Admin\UserController::class, 'destroy'])->name('users.destroy');
 
         // Notifications
         Route::get('/notifications', [\App\Http\Controllers\Admin\NotificationController::class, 'index'])->name('notifications.index');
         Route::post('/notifications', [\App\Http\Controllers\Admin\NotificationController::class, 'store'])->name('notifications.store');
+        Route::post('/notifications/{id}/blast', [\App\Http\Controllers\Admin\NotificationController::class, 'blast'])->name('notifications.blast');
         Route::put('/notifications/{id}', [\App\Http\Controllers\Admin\NotificationController::class, 'update'])->name('notifications.update');
         Route::delete('/notifications/{id}', [\App\Http\Controllers\Admin\NotificationController::class, 'destroy'])->name('notifications.destroy');
         // Settings
