@@ -633,23 +633,46 @@ class DeskBriefController extends Controller
                 ->keyBy('kode');
         }
 
+        // Fetch latest known listed_shares for all tickers from stock_prices DB
+        $sharesMap = \Illuminate\Support\Facades\DB::table('stock_prices')
+            ->where('listed_shares', '>', 0)
+            ->select('kode', 'listed_shares')
+            ->orderBy('date', 'desc')
+            ->get()
+            ->unique('kode')
+            ->pluck('listed_shares', 'kode');
+
         $sectorStocks = \App\Models\MasterStock::select('code', 'name', 'sector')
             ->whereNotNull('sector')
             ->whereNotIn('sector', ['General', 'general', ''])
             ->get()
             ->groupBy('sector')
-            ->map(function ($stocks) use ($pricesMap) {
-                return $stocks->map(function ($s, $idx) use ($pricesMap) {
+            ->map(function ($stocks) use ($pricesMap, $sharesMap) {
+                return $stocks->map(function ($s, $idx) use ($pricesMap, $sharesMap) {
                     $sp = $pricesMap->get($s->code);
+
+                    // Market Cap Formula: Price (Close) x Listed Shares (Jumlah Lembar Saham)
+                    $close = ($sp && (float)$sp->close > 0) ? (float)$sp->close : (($sp && (float)$sp->last_price > 0) ? (float)$sp->last_price : 0);
+                    $shares = ($sp && (float)$sp->listed_shares > 0) ? (float)$sp->listed_shares : (float)($sharesMap->get($s->code) ?? 0);
+
+                    // Baseline Market Cap in Triliun IDR for major big caps fallback
                     $topBigCaps = [
-                        'BBCA' => 1000, 'BBRI' => 850, 'BMRI' => 750, 'BBNI' => 450, 'TLKM' => 600,
-                        'ASII' => 500, 'UNVR' => 350, 'ICBP' => 300, 'INDF' => 280, 'AMRT' => 270,
-                        'ADRO' => 320, 'PTBA' => 180, 'ITMG' => 160, 'PGAS' => 200, 'GOTO' => 400,
-                        'TPIA' => 550, 'BRPT' => 300, 'MDKA' => 250, 'ANTM' => 220, 'KLBF' => 240,
-                        'CPIN' => 260, 'JPFA' => 190, 'ACES' => 170, 'MAPI' => 180, 'BSDE' => 190,
-                        'CTRA' => 200, 'PWON' => 160, 'SMRA' => 140, 'MIKA' => 180, 'HEAL' => 150,
+                        'BBCA' => 1260, 'BBRI' => 800, 'BMRI' => 650, 'BBNI' => 210, 'TLKM' => 300,
+                        'ASII' => 200, 'UNVR' => 110, 'ICBP' => 130, 'INDF' => 60, 'AMRT' => 120,
+                        'ADRO' => 100, 'PTBA' => 30, 'ITMG' => 30, 'PGAS' => 38, 'GOTO' => 75,
+                        'TPIA' => 780, 'BRPT' => 100, 'MDKA' => 60, 'ANTM' => 35, 'KLBF' => 70,
+                        'CPIN' => 80, 'JPFA' => 20, 'ACES' => 14, 'MAPI' => 25, 'BSDE' => 22,
+                        'CTRA' => 24, 'PWON' => 20, 'SMRA' => 10, 'MIKA' => 40, 'HEAL' => 20,
+                        'BREN' => 1100, 'BYAN' => 600, 'AMMN' => 650, 'CUAN' => 85, 'BUMI' => 52
                     ];
-                    $mcap = ($sp && $sp->value > 0) ? (float)$sp->value : ($topBigCaps[$s->code] ?? max(10, 100 - $idx * 3));
+
+                    if ($close > 0 && $shares > 0) {
+                        // Formula: Harga x Lembar Saham, dikonversi ke satuan Triliun IDR
+                        $mcap = round(($close * $shares) / 1e12, 2);
+                    } else {
+                        $mcap = (float)($topBigCaps[$s->code] ?? max(1, 10 - $idx * 0.5));
+                    }
+
                     if ($sp && $sp->last_price > 0 && $sp->close > 0) {
                         $change = round((($sp->close - $sp->last_price) / $sp->last_price) * 100, 2);
                     } elseif ($sp && $sp->open > 0 && $sp->close > 0) {

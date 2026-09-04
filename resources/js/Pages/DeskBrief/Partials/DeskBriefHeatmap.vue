@@ -223,8 +223,12 @@ const getStockLogo = (symbol) => {
 
 // Format Number helper
 const formatNum = (val) => {
-  if (val == null) return '0';
-  return Number(val).toLocaleString('id-ID', { maximumFractionDigits: 1 });
+  if (val == null || isNaN(val)) return '0';
+  const num = Number(val);
+  if (num < 1 && num > 0) {
+    return num.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  return num.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 };
 
 // Sector Name Normalization Map
