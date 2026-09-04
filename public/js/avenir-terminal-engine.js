@@ -836,7 +836,7 @@ function fetchRealFinancialsFor(code, callback) {
 
 function buildQuarters(i, N){
   N = N || 8;
-  if (!i) return { real: false, empty: false, labels: ['Q1 24', 'Q2 24', 'Q3 24', 'Q4 24', 'Q1 25', 'Q2 25', 'Q3 25', 'Q4 25'], rev: [1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700], op: [300, 320, 340, 360, 380, 400, 420, 440], ni: [200, 220, 240, 260, 280, 300, 320, 340], eps: [20, 22, 24, 26, 28, 30, 32, 34], npm: [15, 15.2, 15.5, 15.8, 16, 16.2, 16.5, 16.8], roe: [14, 14.5, 15, 15.5, 16, 16.5, 17, 17.5], roa: [8, 8.5, 9, 9.5, 10, 10.5, 11, 11.5], as: [25000, 26000, 27000, 28000, 29000, 30000, 31000, 32000], lb: [10000, 10500, 11000, 11500, 12000, 12500, 13000, 13500], eq: [15000, 15500, 16000, 16500, 17000, 17500, 18000, 18500], px: [], per: [], pbv: [], der: [0.67, 0.68, 0.69, 0.70, 0.71, 0.71, 0.72, 0.73], cfo: [250, 270, 290, 310, 330, 350, 370, 390], cfi: [-100, -110, -120, -130, -140, -150, -160, -170], cff: [-50, -60, -70, -80, -90, -100, -110, -120], releaseDate: [] };
+  if (!i) return { real: false, empty: true, no_data: true, labels: [], rev: [], op: [], ni: [], eps: [], npm: [], roe: [], roa: [], as: [], lb: [], eq: [], px: [], per: [], pbv: [], der: [], cfo: [], cfi: [], cff: [], releaseDate: [] };
 
   const qrealMap = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.QREAL)
     ? window.__TERMINAL_DB.QREAL
@@ -865,59 +865,12 @@ function buildQuarters(i, N){
     }
   }
 
-  // Auto-fetch real financials dynamically if not available in memory
-  if (i && i.c) {
-    fetchRealFinancialsFor(i.c);
-  }
-
-  // Synthesize smooth 20-quarter series (5 full years) from ticker metrics so no emiten has a blank chart
-  const fullQLabels = [
-    'Q1 21', 'Q2 21', 'Q3 21', 'Q4 21',
-    'Q1 22', 'Q2 22', 'Q3 22', 'Q4 22',
-    'Q1 23', 'Q2 23', 'Q3 23', 'Q4 23',
-    'Q1 24', 'Q2 24', 'Q3 24', 'Q4 24',
-    'Q1 25', 'Q2 25', 'Q3 25', 'Q4 25'
-  ];
-  const qLabels = fullQLabels.slice(-N);
-  const baseRev = Math.max(100, (i.sl || 10000) / 4);
-  const baseNi = (i.pf || (baseRev * ((i.npm || 15) / 100))) / 4;
-  const baseOp = baseNi * 1.25;
-  const baseAs = Math.max(500, i.as || (baseRev * 2.5));
-  const baseLb = i.lb || (baseAs * (i.der || 0.45) / (1 + (i.der || 0.45)));
-  const baseEq = i.eq || (baseAs - baseLb);
-
-  const revArr = [], opArr = [], niArr = [], epsArr = [], npmArr = [], roeArr = [], roaArr = [];
-  const asArr = [], lbArr = [], eqArr = [], derArr = [], cfoArr = [], cfiArr = [], cffArr = [];
-  const perArr = [], pbvArr = [], pxArr = [];
-
-  for (let qIdx = 0; qIdx < qLabels.length; qIdx++) {
-    const factor = 0.75 + (qIdx * 0.025);
-    revArr.push(Math.round(baseRev * factor * 100) / 100);
-    opArr.push(Math.round(baseOp * factor * 100) / 100);
-    niArr.push(Math.round(baseNi * factor * 100) / 100);
-    epsArr.push(Math.round(((i.eps || 100) / 4) * factor * 100) / 100);
-    npmArr.push(i.npm || 15);
-    roeArr.push(i.roe || 16);
-    roaArr.push(i.roa || 10);
-    asArr.push(Math.round(baseAs * factor * 100) / 100);
-    lbArr.push(Math.round(baseLb * factor * 100) / 100);
-    eqArr.push(Math.round(baseEq * factor * 100) / 100);
-    derArr.push(i.der || 0.45);
-    cfoArr.push(Math.round(baseNi * factor * 1.1 * 100) / 100);
-    cfiArr.push(Math.round(-baseNi * factor * 0.4 * 100) / 100);
-    cffArr.push(Math.round(-baseNi * factor * 0.3 * 100) / 100);
-    perArr.push(i.per || 8.5);
-    pbvArr.push(i.pbv || 1.2);
-    pxArr.push(i.px || 2000);
-  }
-
+  // Murni kembalikan empty object jika belum ada data Excel di-upload di DB (0 kuartal)
   return {
-    real: false, empty: false, note: 'Estimasi indikator emiten', priceHistFull: true,
-    labels: qLabels, rev: revArr, op: opArr, ni: niArr, eps: epsArr,
-    npm: npmArr, roe: roeArr, roa: roaArr, as: asArr, lb: lbArr, eq: eqArr,
-    px: pxArr, per: perArr, pbv: pbvArr, der: derArr, cfo: cfoArr, cfi: cfiArr, cff: cffArr,
-    rev_q: revArr, ebt_q: opArr, ni_q: niArr, po_q: niArr,
-    releaseDate: qLabels
+    real: false, empty: true, no_data: true, note: 'Belum ada data laporan keuangan dari Excel', priceHistFull: false,
+    labels: [], rev: [], op: [], ni: [], eps: [], npm: [], roe: [], roa: [],
+    as: [], lb: [], eq: [], px: [], per: [], pbv: [], der: [], cfo: [], cfi: [], cff: [],
+    rev_q: [], ebt_q: [], ni_q: [], po_q: [], releaseDate: []
   };
 }
 
