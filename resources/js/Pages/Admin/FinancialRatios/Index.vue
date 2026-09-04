@@ -32,6 +32,10 @@ const props = defineProps({
         type: String,
         default: 'ratios',
     },
+    db_audit_data: {
+        type: Object,
+        default: () => ({ stats: {}, emitens: {} }),
+    },
     sectors_data: {
         type: Object,
         default: () => ({ stats: {}, emitens: {}, sector_list: [] }),
@@ -95,7 +99,16 @@ const statusFilter = ref(props.filters?.status || 'all');
 const uploadTypeFilter = ref(props.filters?.upload_type || 'all');
 const sectorFilter = ref(props.filters?.sector || 'all');
 const syncStatusFilter = ref(props.filters?.sync_status || 'all');
+const auditStatusFilter = ref(props.filters?.audit_status || 'all');
 const singleTickerInput = ref('');
+
+const isAuditModalOpen = ref(false);
+const selectedAuditEmiten = ref(null);
+
+const openAuditModal = (emiten) => {
+    selectedAuditEmiten.value = emiten;
+    isAuditModalOpen.value = true;
+};
 
 const applyFilter = () => {
     router.get(route('admin.financial-ratios.index'), {
@@ -105,6 +118,7 @@ const applyFilter = () => {
         upload_type: uploadTypeFilter.value,
         sector: sectorFilter.value,
         sync_status: syncStatusFilter.value,
+        audit_status: auditStatusFilter.value,
     }, {
         preserveState: true,
         replace: true,
@@ -117,6 +131,7 @@ const resetFilter = () => {
     uploadTypeFilter.value = 'all';
     sectorFilter.value = 'all';
     syncStatusFilter.value = 'all';
+    auditStatusFilter.value = 'all';
     applyFilter();
 };
 
@@ -342,11 +357,11 @@ const formatDate = (dateString) => {
       </div>
 
       <!-- Tab Navigation -->
-      <div class="flex border-b border-slate-800 gap-2">
+      <div class="flex border-b border-slate-800 gap-2 overflow-x-auto">
         <button
           @click="switchTab('ratios')"
           :class="[
-            'flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition-all cursor-pointer',
+            'flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap',
             activeTab === 'ratios'
               ? 'border-emerald-500 text-emerald-400 bg-emerald-500/5 rounded-t-lg'
               : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
@@ -360,9 +375,25 @@ const formatDate = (dateString) => {
         </button>
 
         <button
+          @click="switchTab('db_audit')"
+          :class="[
+            'flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap',
+            activeTab === 'db_audit'
+              ? 'border-emerald-500 text-emerald-400 bg-emerald-500/5 rounded-t-lg'
+              : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
+          ]"
+        >
+          <CheckCircle2 class="w-4 h-4 text-emerald-400" />
+          Audit Keuangan DB Emiten (Q1 2022 - Q2 2026)
+          <span class="ml-1 px-2 py-0.5 text-xs rounded-full bg-emerald-500/20 text-emerald-400 font-mono">
+            {{ db_audit_data?.stats?.complete_emitens || 0 }} / {{ db_audit_data?.stats?.total_emitens || 0 }} Lengkap
+          </span>
+        </button>
+
+        <button
           @click="switchTab('sectors')"
           :class="[
-            'flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition-all cursor-pointer',
+            'flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap',
             activeTab === 'sectors'
               ? 'border-emerald-500 text-emerald-400 bg-emerald-500/5 rounded-t-lg'
               : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
@@ -370,7 +401,7 @@ const formatDate = (dateString) => {
         >
           <Database class="w-4 h-4" />
           Data Emiten Sectors API
-          <span class="ml-1 px-2 py-0.5 text-xs rounded-full bg-emerald-500/20 text-emerald-400 font-mono">
+          <span class="ml-1 px-2 py-0.5 text-xs rounded-full bg-slate-800 text-slate-300 font-mono">
             {{ sectors_data?.stats?.synced_stocks || 0 }} / {{ sectors_data?.stats?.total_stocks || 0 }} Ter-sync
           </span>
         </button>
@@ -609,7 +640,239 @@ const formatDate = (dateString) => {
       </template>
 
       <!-- =================================================== -->
-      <!-- TAB 2: DATA EMITEN SECTORS API                     -->
+      <!-- TAB 2: AUDIT DATABASE KEUANGAN EMITEN (Q1 2022 - Q2 2026) -->
+      <!-- =================================================== -->
+      <template v-else-if="activeTab === 'db_audit'">
+        <!-- Stats Bar -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div class="bg-[#121614] border border-slate-800 rounded-xl p-5 shadow-sm flex items-center gap-4">
+            <div class="p-3 bg-emerald-500/10 rounded-lg text-emerald-500">
+              <CheckCircle2 class="w-6 h-6" />
+            </div>
+            <div>
+              <p class="text-xs text-slate-400 font-medium uppercase tracking-wider">🟢 Data Lengkap (18/18 Q)</p>
+              <h3 class="text-2xl font-bold text-emerald-400 mt-0.5 font-mono">{{ db_audit_data?.stats?.complete_emitens || 0 }}</h3>
+              <p class="text-[11px] text-slate-500 mt-0.5">Semua 18 Kuartal (Q1 2022-Q2 2026) Ada</p>
+            </div>
+          </div>
+
+          <div class="bg-[#121614] border border-slate-800 rounded-xl p-5 shadow-sm flex items-center gap-4">
+            <div class="p-3 bg-amber-500/10 rounded-lg text-amber-500">
+              <AlertCircle class="w-6 h-6" />
+            </div>
+            <div>
+              <p class="text-xs text-slate-400 font-medium uppercase tracking-wider">🟡 Belum Lengkap (&lt;18 Q)</p>
+              <h3 class="text-2xl font-bold text-amber-400 mt-0.5 font-mono">{{ db_audit_data?.stats?.incomplete_emitens || 0 }}</h3>
+              <p class="text-[11px] text-slate-500 mt-0.5">Ada Data Tapi &lt; 18 Kuartal</p>
+            </div>
+          </div>
+
+          <div class="bg-[#121614] border border-slate-800 rounded-xl p-5 shadow-sm flex items-center gap-4">
+            <div class="p-3 bg-red-500/10 rounded-lg text-red-500">
+              <XCircle class="w-6 h-6" />
+            </div>
+            <div>
+              <p class="text-xs text-slate-400 font-medium uppercase tracking-wider">🔴 Belum Ada Data (0 Q)</p>
+              <h3 class="text-2xl font-bold text-red-400 mt-0.5 font-mono">{{ db_audit_data?.stats?.empty_emitens || 0 }}</h3>
+              <p class="text-[11px] text-slate-500 mt-0.5">0 Data Lap. Keuangan Ter-load</p>
+            </div>
+          </div>
+
+          <div class="bg-[#121614] border border-slate-800 rounded-xl p-5 shadow-sm flex items-center gap-4">
+            <div class="p-3 bg-cyan-500/10 rounded-lg text-cyan-400">
+              <Database class="w-6 h-6" />
+            </div>
+            <div>
+              <p class="text-xs text-slate-400 font-medium uppercase tracking-wider">Total Rekaman Database</p>
+              <h3 class="text-2xl font-bold text-white mt-0.5 font-mono">{{ (db_audit_data?.stats?.total_db_records || 0).toLocaleString('id-ID') }}</h3>
+              <p class="text-[11px] text-slate-500 mt-0.5">Dari {{ db_audit_data?.stats?.total_emitens || 0 }} Emiten Master</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Filter & Search Bar -->
+        <div class="bg-[#121614] border border-slate-800 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div class="flex flex-col sm:flex-row items-center gap-3 flex-1">
+            <div class="relative w-full sm:w-64">
+              <Search class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+              <input
+                v-model="search"
+                type="text"
+                placeholder="Cari Kode / Nama Emiten..."
+                class="w-full bg-[#18221f] border border-slate-700 text-slate-200 text-xs rounded-lg pl-9 pr-3 py-2 focus:outline-none focus:border-emerald-500"
+                @keyup.enter="applyFilter"
+              />
+            </div>
+
+            <select
+              v-model="auditStatusFilter"
+              @change="applyFilter"
+              class="w-full sm:w-56 bg-[#18221f] border border-slate-700 text-slate-200 text-xs rounded-lg px-3 py-2 focus:outline-none focus:border-emerald-500"
+            >
+              <option value="all">Semua Status Audit Baseline</option>
+              <option value="complete">🟢 Lengkap (18/18 Q1 2022 - Q2 2026)</option>
+              <option value="incomplete">🟡 Belum Lengkap (1–17 Kuartal)</option>
+              <option value="empty">🔴 Belum Ada Data (0 Kuartal)</option>
+            </select>
+
+            <select
+              v-model="sectorFilter"
+              @change="applyFilter"
+              class="w-full sm:w-48 bg-[#18221f] border border-slate-700 text-slate-200 text-xs rounded-lg px-3 py-2 focus:outline-none focus:border-emerald-500"
+            >
+              <option value="all">Semua Sektor</option>
+              <option v-for="sec in sectors_data?.sector_list || []" :key="sec" :value="sec">{{ sec }}</option>
+            </select>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button
+              @click="applyFilter"
+              class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Filter class="w-3.5 h-3.5" /> Filter
+            </button>
+            <button
+              @click="resetFilter"
+              class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium rounded-lg flex items-center gap-1 transition-colors cursor-pointer"
+            >
+              <RefreshCw class="w-3.5 h-3.5" /> Reset
+            </button>
+          </div>
+        </div>
+
+        <!-- Table Audit Emiten DB -->
+        <div class="bg-[#121614] border border-slate-800 rounded-xl overflow-hidden shadow-sm">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs text-slate-300">
+              <thead class="bg-[#18221f] text-slate-400 uppercase font-semibold border-b border-slate-800">
+                <tr>
+                  <th class="px-4 py-3">Emiten</th>
+                  <th class="px-4 py-3">Sektor</th>
+                  <th class="px-4 py-3 text-center">Status Kelengkapan</th>
+                  <th class="px-4 py-3 text-center">Terisi (Baseline)</th>
+                  <th class="px-4 py-3 text-center">Total Rekaman DB</th>
+                  <th class="px-4 py-3">Periode Belum Ada (Missing)</th>
+                  <th class="px-4 py-3 text-right">Aksi Audit</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/60 font-sans">
+                <tr v-if="!db_audit_data?.emitens?.data || db_audit_data.emitens.data.length === 0">
+                  <td colspan="7" class="px-4 py-8 text-center text-slate-500 italic">
+                    Tidak ada data emiten audit yang sesuai dengan filter.
+                  </td>
+                </tr>
+                <tr
+                  v-for="item in db_audit_data?.emitens?.data || []"
+                  :key="item.code"
+                  class="hover:bg-slate-800/30 transition-colors"
+                >
+                  <td class="px-4 py-3">
+                    <div class="flex items-center gap-2.5">
+                      <img
+                        v-if="item.logo_url"
+                        :src="item.logo_url"
+                        :alt="item.code"
+                        class="w-7 h-7 rounded object-contain bg-white/5 p-0.5"
+                        @error="item.logo_url = null"
+                      />
+                      <div v-else class="w-7 h-7 rounded bg-slate-800 flex items-center justify-center text-[10px] text-slate-400 font-bold font-mono">
+                        {{ item.code?.slice(0, 2) }}
+                      </div>
+                      <div>
+                        <span class="font-mono font-bold text-emerald-400 text-sm block">{{ item.code }}</span>
+                        <span class="text-[11px] text-slate-400 max-w-[180px] truncate block" :title="item.name">{{ item.name }}</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="px-4 py-3 text-slate-300 text-xs">
+                    <span>{{ item.sector || '-' }}</span>
+                    <span class="block text-[10px] text-slate-500 truncate max-w-[150px]">{{ item.sub_industry }}</span>
+                  </td>
+                  <td class="px-4 py-3 text-center">
+                    <span
+                      v-if="item.status === 'complete'"
+                      class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-950/80 text-emerald-400 border border-emerald-800/60"
+                    >
+                      🟢 Lengkap (18/18)
+                    </span>
+                    <span
+                      v-else-if="item.status === 'incomplete'"
+                      class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-950/80 text-amber-400 border border-amber-800/60"
+                    >
+                      🟡 Belum Lengkap ({{ item.found_count }}/18)
+                    </span>
+                    <span
+                      v-else
+                      class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-950/80 text-rose-400 border border-rose-800/60"
+                    >
+                      🔴 Belum Ada Data (0/18)
+                    </span>
+                  </td>
+                  <td class="px-4 py-3 text-center font-mono text-xs font-bold text-white">
+                    {{ item.found_count }} / 18 Q
+                  </td>
+                  <td class="px-4 py-3 text-center font-mono text-xs text-slate-400">
+                    {{ item.total_db_records }} Lap.
+                  </td>
+                  <td class="px-4 py-3 max-w-[220px]">
+                    <span v-if="item.missing_periods?.length === 0" class="text-xs text-emerald-400 font-medium">✓ Lengkap</span>
+                    <span v-else class="text-[11px] font-mono text-amber-300/80 line-clamp-2" :title="item.missing_periods.join(', ')">
+                      {{ item.missing_periods.join(', ') }}
+                    </span>
+                  </td>
+                  <td class="px-4 py-3 text-right">
+                    <div class="flex items-center justify-end gap-1.5">
+                      <button
+                        @click="openAuditModal(item)"
+                        class="px-2.5 py-1 bg-emerald-950/40 hover:bg-emerald-900/60 text-emerald-300 border border-emerald-800/50 rounded text-xs flex items-center gap-1 transition-colors cursor-pointer"
+                        title="Buka rincian 18 kuartal baseline"
+                      >
+                        <Eye class="w-3.5 h-3.5" /> Detail Audit
+                      </button>
+                      <button
+                        @click="openDetailModal(item.code)"
+                        class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs flex items-center gap-1 transition-colors cursor-pointer"
+                        title="Lihat isi tabel database & log"
+                      >
+                        <FileText class="w-3.5 h-3.5" /> DB View
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Pagination DB Audit -->
+          <div v-if="db_audit_data?.emitens?.links" class="p-4 border-t border-slate-800 flex items-center justify-between">
+            <span class="text-xs text-slate-400">
+              Menampilkan {{ db_audit_data.emitens.from || 0 }} - {{ db_audit_data.emitens.to || 0 }} dari {{ db_audit_data.emitens.total || 0 }} emiten
+            </span>
+            <div class="flex gap-1">
+              <Link
+                v-for="(link, i) in db_audit_data.emitens.links"
+                :key="i"
+                :href="link.url || '#'"
+                v-html="link.label"
+                :class="[
+                  'px-3 py-1 text-xs rounded transition-colors',
+                  link.active
+                    ? 'bg-emerald-600 text-white font-bold'
+                    : link.url
+                    ? 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                    : 'bg-slate-900 text-slate-600 cursor-not-allowed'
+                ]"
+                preserve-scroll
+                preserve-state
+              />
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <!-- =================================================== -->
+      <!-- TAB 3: DATA EMITEN SECTORS API                     -->
       <!-- =================================================== -->
       <template v-else-if="activeTab === 'sectors'">
         <!-- Stats Grid Sectors -->
@@ -1103,6 +1366,72 @@ const formatDate = (dateString) => {
           </div>
         </div>
       </div>
+
+    <!-- Audit Detail Modal (Q1 2022 - Q2 2026) -->
+    <Teleport to="body">
+      <div v-if="isAuditModalOpen" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" @click.self="isAuditModalOpen = false">
+        <div class="bg-[#121614] border border-slate-800 rounded-xl max-w-2xl w-full p-6 space-y-4 shadow-2xl">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div class="flex items-center gap-2">
+              <CheckCircle2 class="w-5 h-5 text-emerald-400" />
+              <h3 class="text-base font-bold text-white">
+                Rincian Audit Financials — <span class="font-mono text-emerald-400">{{ selectedAuditEmiten?.code }}</span> ({{ selectedAuditEmiten?.name }})
+              </h3>
+            </div>
+            <button @click="isAuditModalOpen = false" class="text-slate-400 hover:text-white p-1">
+              <X class="w-5 h-5" />
+            </button>
+          </div>
+
+          <div class="space-y-4">
+            <div class="p-3.5 bg-slate-900/80 border border-slate-800 rounded-lg text-xs space-y-1">
+              <div class="flex justify-between items-center flex-wrap gap-1">
+                <span class="text-slate-400">Sektor: <b class="text-white">{{ selectedAuditEmiten?.sector }}</b></span>
+                <span class="text-slate-400">Status Baseline: 
+                  <b :class="selectedAuditEmiten?.status === 'complete' ? 'text-emerald-400' : selectedAuditEmiten?.status === 'incomplete' ? 'text-amber-400' : 'text-rose-400'">
+                    {{ selectedAuditEmiten?.status === 'complete' ? 'Lengkap (18/18)' : selectedAuditEmiten?.status === 'incomplete' ? `Belum Lengkap (${selectedAuditEmiten?.found_count}/18)` : 'Belum Ada Data (0/18)' }}
+                  </b>
+                </span>
+              </div>
+              <div class="text-slate-400 text-[11px]">
+                Target Baseline: <span class="text-emerald-300 font-mono font-bold">18 Kuartal (Q1 2022 s/d Q2 2026)</span>. Emiten terisi {{ selectedAuditEmiten?.found_count }} kuartal.
+              </div>
+            </div>
+
+            <!-- Missing list warning if incomplete -->
+            <div v-if="selectedAuditEmiten?.missing_periods?.length" class="p-3 bg-amber-950/40 border border-amber-500/30 rounded-lg text-xs text-amber-300 space-y-1">
+              <div class="font-bold text-amber-400 flex items-center gap-1.5">
+                <AlertCircle class="w-4 h-4 shrink-0" />
+                Periode Belum Ada di Database ({{ selectedAuditEmiten.missing_periods.length }} Kuartal):
+              </div>
+              <p class="font-mono text-[11px] text-amber-200/80 leading-relaxed">
+                {{ selectedAuditEmiten.missing_periods.join(', ') }}
+              </p>
+            </div>
+
+            <div v-else class="p-3 bg-emerald-950/40 border border-emerald-500/30 rounded-lg text-xs text-emerald-300">
+              <span class="font-bold text-emerald-400">✓ Data Lengkap!</span> Semua 18 kuartal dari Q1 2022 hingga Q2 2026 sudah ter-load di database.
+            </div>
+
+            <!-- Actions -->
+            <div class="flex justify-between items-center pt-2 border-t border-slate-800">
+              <button
+                @click="isAuditModalOpen = false; openDetailModal(selectedAuditEmiten.code)"
+                class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <FileText class="w-4 h-4" /> Buka Laporan Keuangan DB
+              </button>
+              <button
+                @click="isAuditModalOpen = false"
+                class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs rounded-lg transition-colors cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Teleport>
 
     </div>
   </AdminLayout>

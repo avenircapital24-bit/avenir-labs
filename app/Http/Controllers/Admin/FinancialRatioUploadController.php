@@ -54,7 +54,133 @@ class FinancialRatioUploadController extends Controller
             'total_emitens'  => DB::table('emiten_financials')->distinct('kode')->count('kode'),
         ];
 
-        // Sectors API Emiten Data
+        // ----------------------------------------------------
+        // TAB 2: AUDIT DATABASE KEUANGAN EMITEN (Q1 2022 - Q2 2026)
+        // ----------------------------------------------------
+        $finGrouped = DB::table('emiten_financials')
+            ->select('kode', 'year', 'quarter', 'period_type', 'period', 'updated_at')
+            ->where('year', '>=', 2022)
+            ->where('year', '<=', 2026)
+            ->get()
+            ->groupBy(function ($item) {
+                return strtoupper(trim($item->kode));
+            });
+
+        $finAllStats = DB::table('emiten_financials')
+            ->select('kode', DB::raw('COUNT(*) as total_records'), DB::raw('MAX(updated_at) as last_updated'))
+            ->groupBy('kode')
+            ->get()
+            ->keyBy(function ($item) {
+                return strtoupper(trim($item->kode));
+            });
+
+        $auditQuery = DB::table('master_stocks')
+            ->select('code', 'name', 'sector', 'sub_industry', 'logo_url');
+
+        if ($activeTab === 'db_audit') {
+            if ($request->filled('search')) {
+                $search = $request->search;
+                $auditQuery->where(function($q) use ($search) {
+                    $q->where('code', 'like', "%{$search}%")
+                      ->orWhere('name', 'like', "%{$search}%");
+                });
+            }
+
+            if ($request->filled('sector') && $request->sector !== 'all') {
+                $auditQuery->where('sector', $request->sector);
+            }
+        }
+
+        $auditRawList = $auditQuery->orderBy('code', 'asc')->get();
+
+        $auditCompleteCount = 0;
+        $auditIncompleteCount = 0;
+        $auditEmptyCount = 0;
+
+        $auditedEmitens = $auditRawList->map(function ($s) use ($finGrouped, $finAllStats, &$auditCompleteCount, &$auditIncompleteCount, &$auditEmptyCount) {
+            $code = strtoupper(trim($s->code));
+            $records = $finGrouped->get($code, collect());
+            $stat = $finAllStats->get($code);
+
+            $baseline = [];
+            for ($y = 2022; $y <= 2026; $y++) {
+                $maxQ = ($y === 2026) ? 2 : 4;
+                for ($q = 1; $q <= $maxQ; $q++) {
+                    $key = "{$y}-Q{$q}";
+                    $baseline[$key] = [
+                        'key' => $key,
+                        'label' => "{$y} Q{$q}",
+                        'exists' => false,
+                    ];
+                }
+            }
+
+            $foundCount = 0;
+            foreach ($records as $r) {
+                $y = (int)$r->year;
+                $q = (int)$r->quarter;
+                if (($q === 0 || $q === null) && strtolower((string)($r->period_type ?? '')) === 'annual') {
+                    $q = 4;
+                }
+                if ($q < 1 || $q > 4) {
+                    if (preg_match('/Q([1-4])/i', (string)($r->period ?? ''), $m)) {
+                        $q = (int)$m[1];
+                    }
+                }
+                if ($y >= 2022 && $y <= 2026 && $q >= 1 && $q <= 4) {
+                    $key = "{$y}-Q{$q}";
+                    if (isset($baseline[$key]) && !$baseline[$key]['exists']) {
+                        $baseline[$key]['exists'] = true;
+                        $foundCount++;
+                    }
+                }
+            }
+
+            $status = $foundCount === 0 ? 'empty' : ($foundCount >= 18 ? 'complete' : 'incomplete');
+
+            if ($status === 'complete') $auditCompleteCount++;
+            elseif ($status === 'incomplete') $auditIncompleteCount++;
+            else $auditEmptyCount++;
+
+            $missing = [];
+            foreach ($baseline as $b) {
+                if (!$b['exists']) $missing[] = $b['label'];
+            }
+
+            $s->found_count = $foundCount;
+            $s->total_expected = 18;
+            $s->status = $status;
+            $s->missing_periods = $missing;
+            $s->total_db_records = $stat ? (int)$stat->total_records : 0;
+            $s->last_updated_at = $stat ? $stat->last_updated : null;
+
+            return $s;
+        });
+
+        if ($activeTab === 'db_audit' && $request->filled('audit_status') && $request->audit_status !== 'all') {
+            $statusFilterVal = $request->audit_status;
+            $auditedEmitens = $auditedEmitens->filter(function ($item) use ($statusFilterVal) {
+                return $item->status === $statusFilterVal;
+            })->values();
+        }
+
+        $perPage = 15;
+        $page = (int)($request->db_audit_page ?? 1);
+        $totalAudited = $auditedEmitens->count();
+        $slicedAudited = $auditedEmitens->slice(($page - 1) * $perPage, $perPage)->values();
+
+        $dbAuditPaginated = new \Illuminate\Pagination\LengthAwarePaginator(
+            $slicedAudited,
+            $totalAudited,
+            $perPage,
+            $page,
+            ['path' => route('admin.financial-ratios.index'), 'pageName' => 'db_audit_page']
+        );
+        $dbAuditPaginated->withQueryString();
+
+        // ----------------------------------------------------
+        // TAB 3: SECTORS API EMITEN DATA
+        // ----------------------------------------------------
         $sectorsStats = [
             'total_stocks' => DB::table('master_stocks')->count(),
             'synced_stocks' => DB::table('master_stocks')
@@ -136,6 +262,17 @@ class FinancialRatioUploadController extends Controller
                 'upload_type' => $request->upload_type ?? 'all',
                 'sector' => $request->sector ?? 'all',
                 'sync_status' => $request->sync_status ?? 'all',
+                'audit_status' => $request->audit_status ?? 'all',
+            ],
+            'db_audit_data' => [
+                'stats' => [
+                    'total_emitens' => $auditRawList->count(),
+                    'complete_emitens' => $auditCompleteCount,
+                    'incomplete_emitens' => $auditIncompleteCount,
+                    'empty_emitens' => $auditEmptyCount,
+                    'total_db_records' => (int)DB::table('emiten_financials')->count(),
+                ],
+                'emitens' => $dbAuditPaginated,
             ],
             'sectors_data' => [
                 'stats' => $sectorsStats,
