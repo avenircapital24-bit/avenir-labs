@@ -1048,6 +1048,7 @@ const formatCurrency = (val) => {
                                                 Detail Data
                                             </button>
 
+                                            <!-- Hidden: Sync Lapkeu (Sectors API)
                                             <button 
                                                 v-if="(stock.annual_count + stock.quarterly_count) === 0"
                                                 @click="triggerSingleSync(stock.code)" 
@@ -1057,6 +1058,7 @@ const formatCurrency = (val) => {
                                                 <Zap class="w-3.5 h-3.5" />
                                                 Sync Lapkeu
                                             </button>
+                                            -->
                                         </div>
                                     </td>
                                 </tr>
@@ -1142,8 +1144,8 @@ const formatCurrency = (val) => {
                     </div>
                 </div>
 
-                <!-- API Sync Control Bar -->
-                <div class="bg-[#121614] border border-slate-800 rounded-xl p-6 shadow-sm space-y-4">
+                <!-- Hidden: API Sync Control Bar (100% 1-Direction from Excel Upload)
+                <div v-if="false" class="bg-[#121614] border border-slate-800 rounded-xl p-6 shadow-sm space-y-4">
                     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
                         <div>
                             <h3 class="text-base font-semibold text-white flex items-center gap-2">
@@ -1163,25 +1165,10 @@ const formatCurrency = (val) => {
                                 <Zap class="w-3.5 h-3.5" />
                                 Sync Emiten Belum Diambil (Batch 50)
                             </button>
-
-                            <div class="flex items-center gap-2">
-                                <input
-                                    v-model="singleTickerInput"
-                                    type="text"
-                                    placeholder="Kode Ticker (misal: BBCA)..."
-                                    @keyup.enter="triggerSingleSync()"
-                                    class="bg-[#0a0d0b] border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 uppercase w-48 focus:outline-none focus:border-emerald-500/50"
-                                />
-                                <button
-                                    @click="triggerSingleSync()"
-                                    class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-xs rounded-lg transition-colors cursor-pointer"
-                                >
-                                    Sync Single
-                                </button>
-                            </div>
                         </div>
                     </div>
                 </div>
+                -->
 
                 <!-- Table Section & Search/Filter Controls -->
                 <div class="bg-[#121614] border border-slate-800 rounded-xl overflow-hidden shadow-sm">
@@ -1348,6 +1335,7 @@ const formatCurrency = (val) => {
                                                 Detail Data
                                             </button>
 
+                                            <!-- Hidden: Refresh Sync API
                                             <button 
                                                 @click="triggerSingleSync(stock.code)" 
                                                 title="Sync API Sectors"
@@ -1355,6 +1343,7 @@ const formatCurrency = (val) => {
                                             >
                                                 <RefreshCw class="w-3.5 h-3.5" />
                                             </button>
+                                            -->
                                         </div>
                                     </td>
                                 </tr>
@@ -1651,8 +1640,8 @@ const formatCurrency = (val) => {
                     </div>
                 </div>
 
-                <!-- API Sync Control Bar -->
-                <div class="bg-[#121614] border border-slate-800 rounded-xl p-6 shadow-sm space-y-4">
+                <!-- Hidden: API Sync Control Bar 2
+                <div v-if="false" class="bg-[#121614] border border-slate-800 rounded-xl p-6 shadow-sm space-y-4">
                     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
                         <div>
                             <h3 class="text-base font-semibold text-white flex items-center gap-2">
@@ -1672,25 +1661,10 @@ const formatCurrency = (val) => {
                                 <Zap class="w-3.5 h-3.5" />
                                 Sync Emiten Belum Diambil (Batch 50)
                             </button>
-
-                            <div class="flex items-center gap-2">
-                                <input
-                                    v-model="singleTickerInput"
-                                    type="text"
-                                    placeholder="Kode Ticker (misal: BBCA)..."
-                                    @keyup.enter="triggerSingleSync()"
-                                    class="bg-[#0a0d0b] border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 uppercase w-48 focus:outline-none focus:border-emerald-500/50"
-                                />
-                                <button
-                                    @click="triggerSingleSync()"
-                                    class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-xs rounded-lg transition-colors cursor-pointer"
-                                >
-                                    Sync Single
-                                </button>
-                            </div>
                         </div>
                     </div>
                 </div>
+                -->
 
                 <!-- Table Section & Search/Filter Controls -->
                 <div class="bg-[#121614] border border-slate-800 rounded-xl overflow-hidden shadow-sm">
@@ -1867,6 +1841,7 @@ const formatCurrency = (val) => {
                                                 Detail Data
                                             </button>
 
+                                            <!-- Hidden: Refresh Sync API
                                             <button 
                                                 @click="triggerSingleSync(stock.code)" 
                                                 title="Sync API Sectors"
@@ -1874,6 +1849,7 @@ const formatCurrency = (val) => {
                                             >
                                                 <RefreshCw class="w-3.5 h-3.5" />
                                             </button>
+                                            -->
                                         </div>
                                     </td>
                                 </tr>

@@ -939,8 +939,8 @@ const formatDate = (dateString) => {
             </p>
           </div>
 
-          <div class="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
-            <!-- Single Sync Input -->
+          <!-- Hidden: Sectors API Sync (Data 100% 1-Direction from Excel Upload)
+          <div v-if="false" class="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
             <div class="flex items-center gap-2 w-full sm:w-auto">
               <input
                 v-model="singleTickerInput"
@@ -956,10 +956,7 @@ const formatDate = (dateString) => {
                 Sync Single
               </button>
             </div>
-
             <div class="h-6 w-px bg-slate-800 hidden sm:block"></div>
-
-            <!-- Batch Sync Button -->
             <button
               @click="triggerBatchSyncMissing()"
               class="w-full sm:w-auto px-4 py-2 bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-emerald-500/30 font-medium text-xs rounded-lg transition-colors flex items-center justify-center gap-2 cursor-pointer"
@@ -968,6 +965,7 @@ const formatDate = (dateString) => {
               Batch Sync (50 Missing Emiten)
             </button>
           </div>
+          -->
         </div>
 
         <!-- Table Data Emiten Sectors -->
@@ -1088,6 +1086,7 @@ const formatDate = (dateString) => {
 
                   <td class="px-4 py-3 text-right">
                     <div class="flex items-center justify-end gap-1.5">
+                      <!-- Hidden: Zap Sync Single Emiten
                       <button
                         @click="triggerSingleSync(item.code)"
                         class="p-1.5 text-emerald-400 hover:bg-emerald-500/10 rounded transition-colors cursor-pointer"
@@ -1095,6 +1094,7 @@ const formatDate = (dateString) => {
                       >
                         <Zap class="w-4 h-4" />
                       </button>
+                      -->
 
                       <button
                         @click="openDetailModal(item.code)"

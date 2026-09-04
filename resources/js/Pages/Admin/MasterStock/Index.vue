@@ -254,11 +254,13 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
                         <RefreshCw :class="['w-4 h-4', syncingLogos && 'animate-spin']" />
                         Sync Logo IDX
                     </button>
+                    <!-- Hidden: Sync Sectors API (100% 1-Direction from Excel Upload)
                     <button @click="syncFinancials()" :disabled="syncingFinancials"
                         class="btn flex items-center gap-2 text-sm bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-600/50">
                         <RefreshCw :class="['w-4 h-4', syncingFinancials && 'animate-spin']" />
                         Sync Keuangan (Sectors API)
                     </button>
+                    -->
                 </div>
             </div>
 
@@ -477,9 +479,11 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
                                         <button @click="openDetailModal(stock)" class="miniBtn flex items-center gap-1 bg-cyan-950/40 text-cyan-300 border-cyan-800/50 hover:bg-cyan-900/60" title="Buka Detail LK 5-Tahun untuk pencocokan data">
                                             <FileText class="w-3 h-3" /> Detail LK
                                         </button>
+                                        <!-- Hidden: Sync FS (Sectors API)
                                         <button @click="syncFinancials(stock.code)" class="miniBtn flex items-center gap-1 bg-emerald-950/40 text-emerald-300 border-emerald-800/50 hover:bg-emerald-900/60" title="Sync data keuangan 5 tahun dari Sectors API">
                                             <RefreshCw class="w-3 h-3" /> Sync FS
                                         </button>
+                                        -->
                                         <button @click="openEdit(stock)" class="miniBtn flex items-center gap-1">
                                             <Pencil class="w-3 h-3" /> Edit
                                         </button>
