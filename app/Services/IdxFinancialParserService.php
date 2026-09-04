@@ -74,6 +74,36 @@ class IdxFinancialParserService
             ]);
         }
 
+        // Check if parser returned all null values (sheet prefix mismatch or unreadable format)
+        if ($data['revenue'] === null && $data['total_assets'] === null && $data['total_equity'] === null && $data['net_profit'] === null) {
+            return [
+                'status' => 'error',
+                'message' => "Gagal membaca data keuangan XBRL untuk emiten {$ticker} ({$year} {$quarter}): Tidak ada angka nominal yang berhasil terbaca dari sheet laporan."
+            ];
+        }
+
+        $currencyRaw = strtolower((string)($data['currency'] ?? 'IDR'));
+        $isUsd = str_contains($currencyRaw, 'usd') || str_contains($currencyRaw, 'dollar');
+        $getUsdRate = function ($year) {
+            $y = (int)$year;
+            if ($y >= 2025) return 16000.0;
+            if ($y === 2024) return 15800.0;
+            if ($y === 2023) return 15400.0;
+            if ($y === 2022) return 15000.0;
+            return 14500.0;
+        };
+        $rate = $isUsd ? $getUsdRate($year) : 1.0;
+
+        $toFullIdr = function ($val) use ($isUsd, $rate) {
+            if ($val === null) return null;
+            $f = (float)$val;
+            if ($f == 0) return 0;
+            if ($isUsd) {
+                return round($f * $rate);
+            }
+            return round($f);
+        };
+
         $now = now();
         $recordData = [
             'kode' => $ticker,
@@ -81,20 +111,21 @@ class IdxFinancialParserService
             'period' => $periodDate,
             'year' => $year,
             'quarter' => $quarter,
-            'currency' => $data['currency'] ?? 'IDR',
+            'currency' => 'IDR',
             'unit' => 'full',
-            'revenue' => $data['revenue'],
-            'gross_profit' => $data['gross_profit'],
-            'operating_profit' => $data['operating_profit'],
-            'profit_before_tax' => $data['operating_profit'],
-            'net_profit' => $data['net_profit'],
-            'net_profit_parent' => $data['net_profit_parent'],
-            'total_assets' => $data['total_assets'],
-            'total_liabilities' => $data['total_liabilities'],
-            'total_equity' => $data['total_equity'],
-            'operating_cash_flow' => $data['operating_cash_flow'],
-            'investing_cash_flow' => $data['investing_cash_flow'],
-            'financing_cash_flow' => $data['financing_cash_flow'],
+            'revenue' => $toFullIdr($data['revenue']),
+            'gross_profit' => $toFullIdr($data['gross_profit']),
+            'operating_profit' => $toFullIdr($data['operating_profit']),
+            'profit_before_tax' => $toFullIdr($data['operating_profit']),
+            'net_profit' => $toFullIdr($data['net_profit']),
+            'net_profit_parent' => $toFullIdr($data['net_profit_parent']),
+            'total_assets' => $toFullIdr($data['total_assets']),
+            'total_liabilities' => $toFullIdr($data['total_liabilities']),
+            'total_equity' => $toFullIdr($data['total_equity']),
+            'operating_cash_flow' => $toFullIdr($data['operating_cash_flow']),
+            'investing_cash_flow' => $toFullIdr($data['investing_cash_flow']),
+            'financing_cash_flow' => $toFullIdr($data['financing_cash_flow']),
+            'validation_status' => 'Validated',
             'updated_at' => $now,
         ];
 

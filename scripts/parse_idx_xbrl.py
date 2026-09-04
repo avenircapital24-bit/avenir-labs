@@ -99,9 +99,13 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
                         items[lbl_id] = {'curr': val_curr, 'prior': val_prior, 'en': lbl_en}
         return items
 
-    bs_items = extract_sheet_items(['1210000'])
-    is_items = extract_sheet_items(['1311', '1312', '1321', '1322'])
-    cf_items = extract_sheet_items(['1510000', '1520000'])
+    bs_prefixes = [f'{i}21' for i in range(1, 10)] + [f'{i}22' for i in range(1, 10)]
+    is_prefixes = [f'{i}31' for i in range(1, 10)] + [f'{i}32' for i in range(1, 10)]
+    cf_prefixes = [f'{i}51' for i in range(1, 10)] + [f'{i}52' for i in range(1, 10)]
+
+    bs_items = extract_sheet_items(bs_prefixes)
+    is_items = extract_sheet_items(is_prefixes)
+    cf_items = extract_sheet_items(cf_prefixes)
     
     def get_val_exact(items_dict, exact_list, is_curr=True):
         for k in exact_list:
@@ -118,20 +122,20 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
                         return float(v) * unit_multiplier
         return None
 
-    revenue = get_val_exact(is_items, ['Penjualan dan pendapatan usaha', 'Pendapatan usaha', 'Pendapatan operasional'])
+    revenue = get_val_exact(is_items, ['Penjualan dan pendapatan usaha', 'Pendapatan usaha', 'Pendapatan operasional', 'Penjualan'])
     gross_profit = get_val_exact(is_items, ['Jumlah laba bruto', 'Laba bruto'])
-    op_profit = get_val_exact(is_items, ['Jumlah laba (rugi) sebelum pajak penghasilan', 'Laba (rugi) sebelum pajak penghasilan', 'Jumlah laba (rugi) dari operasi yang dilanjutkan'])
-    net_profit = get_val_exact(is_items, ['Jumlah laba (rugi) periode berjalan', 'Jumlah laba (rugi)'])
-    net_profit_parent = get_val_exact(is_items, ['Laba (rugi) yang dapat diatribusikan ke entitas induk', 'Laba (rugi) yang dapat diatribusikan kepada pemilik entitas induk']) or net_profit
+    op_profit = get_val_exact(is_items, ['Jumlah laba (rugi) sebelum pajak penghasilan', 'Laba (rugi) sebelum pajak penghasilan', 'Jumlah laba (rugi) dari operasi yang dilanjutkan', 'Jumlah laba (rugi) usaha', 'Laba (rugi) usaha'])
+    net_profit = get_val_exact(is_items, ['Jumlah laba (rugi) periode berjalan', 'Jumlah laba (rugi)', 'Laba (rugi) periode berjalan'])
+    net_profit_parent = get_val_exact(is_items, ['Laba (rugi) yang dapat diatribusikan ke entitas induk', 'Laba (rugi) yang dapat diatribusikan kepada pemilik entitas induk', 'Jumlah laba yang diatribusikan kepada entitas induk']) or net_profit
     
-    total_assets = get_val_exact(bs_items, ['Jumlah aset'])
-    total_liab = get_val_exact(bs_items, ['Jumlah liabilitas'])
-    total_eq = get_val_exact(bs_items, ['Jumlah ekuitas'])
-    total_eq_parent = get_val_exact(bs_items, ['Jumlah ekuitas yang diatribusikan kepada pemilik entitas induk']) or total_eq
+    total_assets = get_val_exact(bs_items, ['Jumlah aset', 'Total aset'])
+    total_liab = get_val_exact(bs_items, ['Jumlah liabilitas', 'Total liabilitas'])
+    total_eq = get_val_exact(bs_items, ['Jumlah ekuitas', 'Total ekuitas'])
+    total_eq_parent = get_val_exact(bs_items, ['Jumlah ekuitas yang diatribusikan kepada pemilik entitas induk', 'Ekuitas yang diatribusikan kepada pemilik entitas induk']) or total_eq
     
-    cfo = get_val_exact(cf_items, ['Jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas operasi'])
-    cfi = get_val_exact(cf_items, ['Jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas investasi'])
-    cff = get_val_exact(cf_items, ['Jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas pendanaan'])
+    cfo = get_val_exact(cf_items, ['Jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas operasi', 'Jumlah arus kas bersih dari (untuk) aktivitas operasi', 'Kas diperoleh dari (digunakan untuk) operasi'])
+    cfi = get_val_exact(cf_items, ['Jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas investasi', 'Jumlah arus kas bersih dari (untuk) aktivitas investasi'])
+    cff = get_val_exact(cf_items, ['Jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas pendanaan', 'Jumlah arus kas bersih dari (untuk) aktivitas pendanaan'])
     
     return {
         'ticker': str(ticker).upper() if ticker else None,
