@@ -9853,7 +9853,7 @@ function drawIndustry(code) {
     }
   }
   const series = [
-    { type: 'bar', data: IN[m], color: 'rgba(77,208,225,.75)' },
+    { type: 'line', data: IN[m], color: '#4dd0e1' },
     { type: 'line', data: SEC ? SEC[m] : [], color: '#b794f6' },
   ];
   if (mk) series.push({ type: 'line', data: mk, color: '#7a808c' });
@@ -9866,14 +9866,14 @@ function drawIndustry(code) {
     if (k < 0) { hd.innerHTML = '<span class="ft-val">—</span>'; return; }
     const u = (m === 'eps' || m === 'bv') ? ' IDR' : '×';
     hd.innerHTML = `<span class="ft-val">${_nf(IN[m][k], 2)}${u}</span>` +
-      `<span class="ft-yoy" style="color:#4dd0e1">${IN.n}</span>` +
+      `<span class="ft-yoy" style="color:#4dd0e1">${IN.n} ${_nf(IN[m][k], 2)}</span>` +
       (SEC ? `<span class="ft-yoy" style="color:#b794f6">${SEC.n} ${_nf(SEC[m][k], 2)}</span>` : '') +
       (mk && mk[k] != null ? `<span class="ft-yoy" style="color:#7a808c">Pasar ${_nf(mk[k], 2)}</span>` : '') +
       (own[k] != null ? `<span class="ft-yoy" style="color:#e0a940">${code} ${_nf(own[k], 2)}</span>` : '') +
       `<span class="ft-lbl">${L[k]}</span>`;
   };
   FCH._ix(null);
-  if (nt) nt.innerHTML = `Batang biru = sub-sektor <b>${F.ss || 'Sub-sektor'} ${IN.n}</b>, garis ungu = sektor` +
+  if (nt) nt.innerHTML = `Garis biru = sub-sektor <b>${F.ss || 'Sub-sektor'} ${IN.n}</b>, garis ungu = sektor` +
     (SEC ? ` <b>${SEC.n}</b>` : '') + (mk ? ', garis abu = <b>Pasar IDX</b>' : '') +
     (own.some(x => x != null) ? `, garis kuning = <b>${code}</b>` : '') +
     ` &middot; sumber Summary Financial Ratio by Industry, ${INDDATA.periods[0]} – ${INDDATA.periods[INDDATA.periods.length - 1]}` +

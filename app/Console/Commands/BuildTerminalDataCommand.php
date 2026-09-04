@@ -993,20 +993,22 @@ class BuildTerminalDataCommand extends Command
                     $shCount = round((abs($netProfitTTM) * 1e9) / (float)$stock->eps);
                 }
 
+                $epsTTMVal = null;
                 if ($shCount > 0 && $netProfitTTM !== null) {
-                    $calculatedEpsTTM = round(($netProfitTTM * 1e9) / $shCount, 2);
-                    if ($calculatedEpsTTM != 0 && (empty($epsArr[$k]) || $epsArr[$k] > 10000)) {
-                        $epsArr[$k] = $calculatedEpsTTM;
-                    }
+                    $epsTTMVal = round(($netProfitTTM * 1e9) / $shCount, 2);
                 }
+
                 if (isset($eq[$k]) && $eq[$k] > 0 && $netProfitTTM !== null) {
                     $roeArr[$k] = round(($netProfitTTM / $eq[$k]) * 100, 2);
                 }
                 if (isset($as[$k]) && $as[$k] > 0 && $netProfitTTM !== null) {
                     $roaArr[$k] = round(($netProfitTTM / $as[$k]) * 100, 2);
                 }
-                if (isset($pxArr[$k]) && $pxArr[$k] > 0 && isset($epsArr[$k]) && $epsArr[$k] > 0) {
-                    $perArr[$k] = round($pxArr[$k] / $epsArr[$k], 2);
+                // P/E Ratio WAJIB TTM (Harga / EPS TTM) sesuai standar Stockbit (mencegah pembengkakan PE)
+                if (isset($pxArr[$k]) && $pxArr[$k] > 0 && $epsTTMVal !== null && $epsTTMVal > 0) {
+                    $perArr[$k] = round($pxArr[$k] / $epsTTMVal, 2);
+                } else {
+                    $perArr[$k] = null;
                 }
                 if (isset($pxArr[$k]) && $pxArr[$k] > 0 && $shCount > 0 && isset($eq[$k]) && $eq[$k] > 0) {
                     $pbvArr[$k] = round($pxArr[$k] / (($eq[$k] * 1e9) / $shCount), 2);
