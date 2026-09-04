@@ -126,6 +126,7 @@ class IdxFinancialParserService
             'investing_cash_flow' => $toFullIdr($data['investing_cash_flow']),
             'financing_cash_flow' => $toFullIdr($data['financing_cash_flow']),
             'validation_status' => 'Validated',
+            'data_source'       => 'excel',
             'updated_at' => $now,
         ];
 

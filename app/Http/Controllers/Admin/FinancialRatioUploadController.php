@@ -452,6 +452,7 @@ class FinancialRatioUploadController extends Controller
                                     'bvps'              => $r['bvps'],
                                     'payout_ratio'      => null,
                                     'validation_status' => 'Validated',
+                                    'data_source'       => 'excel',
                                     'updated_at'        => $now,
                                 ]
                             );

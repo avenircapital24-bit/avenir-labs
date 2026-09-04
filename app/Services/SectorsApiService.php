@@ -546,6 +546,7 @@ class SectorsApiService
                         'free_cash_flow'       => $row['free_cash_flow'] ?? null,
                         'shares_outstanding'   => $row['outstanding_shares'] ?? null,
                         'validation_status'    => 'Validated',
+                        'data_source'          => 'api',
                         'updated_at'           => now(),
                     ]
                 );
@@ -649,6 +650,7 @@ class SectorsApiService
                         'free_cash_flow'       => $qRow['free_cash_flow'] ?? null,
                         'shares_outstanding'   => $shares,
                         'validation_status'    => 'Validated',
+                        'data_source'          => 'api',
                         'updated_at'           => now(),
                     ]
                 );
