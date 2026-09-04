@@ -661,7 +661,7 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
 
                         <div v-if="!financialRecords.length" class="py-12 text-center">
                             <p class="text-amber-400 font-semibold">Belum ada rekaman laporan keuangan di database.</p>
-                            <p class="text-xs text-[var(--muted)] mt-1">Klik tombol <b class="text-emerald-400">Sync FS</b> di tabel untuk menarik 5 tahun data keuangan dari Sectors API.</p>
+                            <p class="text-xs text-[var(--muted)] mt-1">Unggah file Excel Laporan Keuangan di menu <b class="text-emerald-400">Upload Excel Rasio Keuangan</b> (/admin/financial-ratios) untuk mengisikan data emiten ini.</p>
                         </div>
 
                         <div v-else class="space-y-4">

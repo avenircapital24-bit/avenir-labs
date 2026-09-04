@@ -352,7 +352,7 @@ const formatDate = (dateString) => {
             Financial Ratios &amp; Sectors CMS
           </h1>
           <p class="text-slate-400 text-sm mt-1">
-            Unggah file Excel rasio keuangan &amp; sinkronisasi data keuangan emiten (5-Year Financials) dari Sectors API.
+            Unggah file Excel rasio &amp; laporan keuangan emiten (Q1 2022 - Q2 2026) sebagai acuan utama kelengkapan database.
           </p>
         </div>
       </div>
