@@ -596,7 +596,7 @@ class BuildTerminalDataCommand extends Command
                     $v4Raw = isset($qDict[4]->$fld) && $qDict[4]->$fld !== null ? (float)$qDict[4]->$fld : null;
                     $annVal = isset($annRec->$fld) && $annRec->$fld !== null ? (float)$annRec->$fld : null;
 
-                    // Q1 Standalone
+                    // Data di emiten_financials bersifat discrete per-kuartal
                     $s1 = $v1Raw;
                     if ($fld === 'revenue' && $s1 !== null && $s1 < 0) {
                         $s1 = 0;
@@ -605,73 +605,31 @@ class BuildTerminalDataCommand extends Command
                         $standaloneMap[$year][1][$fld] = round($s1, 2);
                     }
 
-                    // Q2 Standalone (Detect if v2Raw is cumulative or standalone)
-                    $s2 = null;
-                    if ($v2Raw !== null) {
-                        if ($s1 !== null) {
-                            if ($fld === 'revenue') {
-                                $s2 = ($v2Raw >= $s1) ? ($v2Raw - $s1) : max(0, $v2Raw);
-                            } else {
-                                $sub = $v2Raw - $s1;
-                                $s2 = (abs($sub) < abs($v2Raw) || $v2Raw > $s1) ? $sub : $v2Raw;
-                            }
-                        } else {
-                            $s2 = ($fld === 'revenue') ? max(0, $v2Raw) : $v2Raw;
-                        }
+                    $s2 = $v2Raw;
+                    if ($fld === 'revenue' && $s2 !== null && $s2 < 0) {
+                        $s2 = 0;
+                    }
+                    if ($s2 !== null) {
                         $standaloneMap[$year][2][$fld] = round($s2, 2);
                     }
 
-                    $cum12 = ($s1 ?? 0) + ($s2 ?? 0);
-                    $hasCum12 = ($s1 !== null || $s2 !== null);
-
-                    // Q3 Standalone (Detect if v3Raw is cumulative YTD or standalone Q3)
-                    $s3 = null;
-                    if ($v3Raw !== null) {
-                        if ($fld === 'revenue') {
-                            if ($v2Raw !== null && $v3Raw >= $v2Raw) {
-                                $s3 = $v3Raw - $v2Raw;
-                            } elseif ($hasCum12 && $v3Raw >= $cum12) {
-                                $s3 = $v3Raw - $cum12;
-                            } else {
-                                $s3 = max(0, $v3Raw);
-                            }
-                        } else {
-                            if ($v2Raw !== null && abs($v3Raw - $v2Raw) < abs($v3Raw)) {
-                                $s3 = $v3Raw - $v2Raw;
-                            } elseif ($hasCum12 && abs($v3Raw - $cum12) < abs($v3Raw)) {
-                                $s3 = $v3Raw - $cum12;
-                            } else {
-                                $s3 = $v3Raw;
-                            }
-                        }
+                    $s3 = $v3Raw;
+                    if ($fld === 'revenue' && $s3 !== null && $s3 < 0) {
+                        $s3 = 0;
+                    }
+                    if ($s3 !== null) {
                         $standaloneMap[$year][3][$fld] = round($s3, 2);
                     }
 
-                    $cum123 = ($s1 ?? 0) + ($s2 ?? 0) + ($s3 ?? 0);
-                    $hasCum123 = ($s1 !== null || $s2 !== null || $s3 !== null);
-
-                    // Q4 Standalone: Q4 = FullYear (or Q4 cumulative) - (Q1 + Q2 + Q3)
-                    $fullYearTotal = $v4Raw ?? $annVal;
-                    $s4 = null;
-                    if ($fullYearTotal !== null) {
-                        if ($fld === 'revenue') {
-                            if ($hasCum123 && $fullYearTotal >= $cum123) {
-                                $s4 = $fullYearTotal - $cum123;
-                            } elseif ($v3Raw !== null && $fullYearTotal >= $v3Raw) {
-                                $s4 = $fullYearTotal - $v3Raw;
-                            } else {
-                                $s4 = max(0, $fullYearTotal);
-                            }
-                        } else {
-                            if ($hasCum123 && abs($fullYearTotal - $cum123) < abs($fullYearTotal)) {
-                                $s4 = $fullYearTotal - $cum123;
-                            } else {
-                                $s4 = $fullYearTotal;
-                            }
-                        }
-                        $standaloneMap[$year][4][$fld] = round($s4, 2);
-                    } elseif ($v4Raw !== null) {
-                        $s4 = ($fld === 'revenue') ? max(0, $v4Raw) : $v4Raw;
+                    // Q4 Standalone: Jika Q4 tidak ada tapi Laporan Tahunan (Annual) ada, maka Q4 = FY - (Q1 + Q2 + Q3)
+                    $s4 = $v4Raw;
+                    if ($s4 === null && $annVal !== null && $s1 !== null && $s2 !== null && $s3 !== null) {
+                        $s4 = $annVal - ($s1 + $s2 + $s3);
+                    }
+                    if ($fld === 'revenue' && $s4 !== null && $s4 < 0) {
+                        $s4 = 0;
+                    }
+                    if ($s4 !== null) {
                         $standaloneMap[$year][4][$fld] = round($s4, 2);
                     }
                 }
