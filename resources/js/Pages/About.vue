@@ -1,13 +1,13 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import NewFooter from '@/Components/NewFooter.vue';
+import NewNavbar from '@/Components/NewNavbar.vue';
 
 const page = usePage();
-const menuOpen = ref(false);
 const user = computed(() => page.props.auth?.user);
 
 const openLogin = () => {
-  menuOpen.value = false;
   router.visit('/login');
 };
 </script>
@@ -38,57 +38,17 @@ const openLogin = () => {
   </Head>
 
   <div class="about-home">
-    <header class="site-header">
-      <div class="masthead shell">
-        <Link href="/" class="wordmark" aria-label="Avenir Research, halaman utama">
-          <span>AVENIR</span><small>RESEARCH</small>
-        </Link>
-
-        <nav class="corporate-nav" aria-label="Navigasi perusahaan">
-          <Link href="/tentang" aria-current="page">Tentang Kami</Link>
-          <Link href="/langganan">Paket Langganan</Link>
-          <Link href="/mitra">Contributor</Link>
-        </nav>
-
-        <div class="header-actions">
-          <button v-if="!user" class="login-link" type="button" @click="openLogin">Masuk</button>
-          <Link v-else href="/dashboard" class="login-link">Akun</Link>
-          <Link href="/langganan" class="subscribe-button">SUBSCRIBE</Link>
-          <button class="menu-toggle" type="button" :aria-expanded="menuOpen" aria-controls="mobile-menu" @click="menuOpen = !menuOpen">
-            {{ menuOpen ? 'TUTUP' : 'MENU' }}
-          </button>
-        </div>
-      </div>
-
-      <div class="section-nav-wrap">
-        <nav class="section-nav shell" aria-label="Navigasi utama">
-          <div class="primary-links">
-            <Link href="/artikel">Artikel</Link>
-            <Link href="/news">Berita</Link>
-            <Link href="/katalog">Research Desk</Link>
-          </div>
-          <div class="tool-links">
-            <span>TOOLS</span>
-            <Link href="/desk-brief">Desk Brief</Link>
-            <Link href="/avenir-terminal">Terminal</Link>
-          </div>
-        </nav>
-      </div>
-
-      <nav v-if="menuOpen" id="mobile-menu" class="mobile-menu" aria-label="Menu mobile">
-        <Link href="/artikel" @click="menuOpen = false">Artikel</Link>
-        <Link href="/news" @click="menuOpen = false">Berita</Link>
-        <Link href="/katalog" @click="menuOpen = false">Research Desk</Link>
-        <Link href="/desk-brief" @click="menuOpen = false">Desk Brief</Link>
-        <Link href="/avenir-terminal" @click="menuOpen = false">Terminal</Link>
-        <Link href="/tentang" aria-current="page" @click="menuOpen = false">Tentang Kami</Link>
-        <Link href="/langganan" @click="menuOpen = false">Paket Langganan</Link>
-        <Link href="/mitra" @click="menuOpen = false">Contributor</Link>
-        <button v-if="!user" type="button" @click="openLogin">Masuk</button>
-      </nav>
-    </header>
+    <NewNavbar :user="user" active="about" @auth-request="openLogin" />
 
     <main>
+      <section class="briefing-strip" aria-label="Informasi Avenir Research">
+        <div class="shell briefing-inner">
+          <strong>AVENIR RESEARCH DESK</strong>
+          <span>Riset independen berbasis dokumen primer, data pasar, dan metodologi yang dapat ditelusuri.</span>
+          <a href="#identity-title">Lihat prinsip →</a>
+        </div>
+      </section>
+
       <section class="hero shell">
         <div class="hero-copy">
           <p class="eyebrow">TENTANG AVENIR</p>
@@ -196,21 +156,7 @@ const openLogin = () => {
       </section>
     </main>
 
-    <footer class="site-footer">
-      <div class="shell footer-grid">
-        <div>
-          <div class="footer-wordmark">AVENIR RESEARCH</div>
-          <p>Riset dan intelijen pasar modal Indonesia.</p>
-        </div>
-        <nav aria-label="Navigasi footer">
-          <Link href="/tentang">Tentang Kami</Link>
-          <Link href="/mitra">Contributor</Link>
-          <Link href="/privacy-policy">Kebijakan Privasi</Link>
-          <Link href="/syarat-penggunaan">Syarat Penggunaan</Link>
-        </nav>
-        <p class="copyright">© 2026 Avenir Research</p>
-      </div>
-    </footer>
+    <NewFooter />
   </div>
 </template>
 
@@ -236,31 +182,33 @@ const openLogin = () => {
 .about-home a:focus-visible, .about-home button:focus-visible { outline: 3px solid var(--emerald); outline-offset: 3px; }
 .shell { width: min(100% - 48px, 1440px); margin-inline: auto; }
 
-.site-header { position: relative; z-index: 20; background: var(--paper); border-bottom: 1px solid var(--ink); }
-.masthead { min-height: 72px; display: grid; grid-template-columns: 240px minmax(0, 1fr) auto; align-items: center; gap: 32px; }
-.wordmark { display: inline-flex; align-items: baseline; gap: 9px; width: fit-content; text-decoration: none; letter-spacing: -.05em; }
-.wordmark span { font-size: 27px; font-weight: 900; line-height: 1; }
-.wordmark small { color: var(--emerald); font-size: 9px; font-weight: 800; letter-spacing: .14em; }
-.corporate-nav, .header-actions, .section-nav, .primary-links, .tool-links { display: flex; align-items: center; }
-.corporate-nav { gap: clamp(18px, 2vw, 34px); }
-.corporate-nav a, .login-link { border: 0; background: transparent; font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; }
-.corporate-nav a:hover, .login-link:hover, .section-nav a:hover, .site-footer a:hover { color: var(--emerald); text-decoration: underline; text-underline-offset: 4px; }
-.corporate-nav a[aria-current="page"] { color: var(--emerald); text-decoration: underline; text-underline-offset: 5px; }
-.header-actions { gap: 18px; }
-.subscribe-button {
-  display: inline-flex; min-height: 40px; align-items: center; justify-content: center; padding: 0 18px;
-  background: var(--emerald); color: var(--paper) !important; font-size: 12px; font-weight: 900;
-  letter-spacing: .08em; text-decoration: none; transition: background-color 160ms ease, transform 160ms ease;
+.primary-button:active, .cta-section > a:active { transform: translateY(1px); }
+
+.briefing-strip {
+  background: var(--ink);
+  color: var(--paper);
 }
-.subscribe-button:hover { background: var(--ink); }
-.subscribe-button:active, .primary-button:active, .cta-section > a:active { transform: translateY(1px); }
-.menu-toggle { display: none; border: 0; background: transparent; font: inherit; font-size: 12px; font-weight: 900; letter-spacing: .08em; }
-.section-nav-wrap { border-top: 1px solid var(--ink); }
-.section-nav { min-height: 46px; justify-content: space-between; }
-.primary-links, .tool-links { gap: 28px; }
-.section-nav a { font-size: 14px; font-weight: 800; text-decoration: none; }
-.tool-links > span { color: var(--emerald); font-size: 10px; font-weight: 900; letter-spacing: .12em; }
-.mobile-menu { display: none; }
+.briefing-inner {
+  min-height: 46px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+  font-size: 12px;
+}
+.briefing-inner > strong {
+  color: var(--emerald);
+  letter-spacing: .1em;
+}
+.briefing-inner a {
+  color: var(--emerald);
+  font-weight: 800;
+  text-decoration: none;
+}
+.briefing-inner a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 
 .hero {
   min-height: calc(100dvh - 119px);
@@ -340,38 +288,15 @@ const openLogin = () => {
 }
 .cta-section > a:hover { background: var(--ink); }
 
-.site-footer { padding: 34px 0; border-top: 1px solid var(--ink); background: var(--paper); }
-.footer-grid { display: grid; grid-template-columns: 1fr auto auto; align-items: end; gap: 48px; }
-.footer-wordmark { font-size: 20px; font-weight: 900; letter-spacing: -.03em; }
-.site-footer p { margin: 6px 0 0; font-size: 12px; }
-.site-footer nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px 24px; }
-.site-footer nav a { font-size: 12px; font-weight: 700; text-decoration: none; }
-.copyright { white-space: nowrap; }
-
 @media (max-width: 1100px) {
-  .masthead { grid-template-columns: 210px minmax(0, 1fr) auto; gap: 18px; }
-  .corporate-nav { gap: 16px; }
-  .corporate-nav a { font-size: 12px; }
   .hero { grid-template-columns: minmax(350px, .85fr) 1.15fr; }
   .hero-copy { padding: 42px; }
   .identity-section { gap: 54px; }
   .method-image { min-height: 560px; }
-  .footer-grid { grid-template-columns: 1fr auto; }
-  .copyright { grid-column: 1 / -1; }
 }
 
 @media (max-width: 820px) {
   .shell { width: min(100% - 32px, 1440px); }
-  .masthead { min-height: 64px; grid-template-columns: 1fr auto; }
-  .corporate-nav, .login-link, .section-nav-wrap { display: none; }
-  .header-actions { gap: 12px; }
-  .menu-toggle { display: inline-block; }
-  .mobile-menu { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--ink); }
-  .mobile-menu a, .mobile-menu button {
-    min-height: 50px; display: flex; align-items: center; padding: 0 16px; border: 0;
-    border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink); background: var(--paper);
-    color: var(--ink); font: inherit; font-size: 13px; font-weight: 800; text-align: left; text-decoration: none;
-  }
   .hero { width: 100%; min-height: 0; grid-template-columns: 1fr; border-inline: 0; }
   .hero-copy { min-height: 520px; border-right: 0; }
   .hero-visual { aspect-ratio: 16 / 10; }
@@ -387,8 +312,7 @@ const openLogin = () => {
 
 @media (max-width: 560px) {
   .shell { width: min(100% - 24px, 1440px); }
-  .wordmark span { font-size: 23px; }
-  .subscribe-button { min-height: 36px; padding-inline: 12px; font-size: 10px; }
+  .briefing-inner { grid-template-columns: 1fr; gap: 6px; padding: 10px 0; }
   .hero-copy { min-height: 500px; padding: 44px 20px; }
   .hero h1 { font-size: clamp(42px, 13vw, 60px); }
   .hero-copy > p:not(.eyebrow) { font-size: 16px; }
@@ -401,9 +325,6 @@ const openLogin = () => {
   .audience-intro h2 { font-size: 44px; }
   .cta-section { width: 100%; gap: 34px; margin-bottom: 56px; padding: 40px 22px; border-inline: 0; }
   .cta-section > a { width: 100%; }
-  .footer-grid { grid-template-columns: 1fr; align-items: start; gap: 26px; }
-  .site-footer nav { display: grid; justify-content: start; }
-  .copyright { grid-column: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {

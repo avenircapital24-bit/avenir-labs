@@ -75,7 +75,7 @@ const requestAuth = (tab = 'login') => {
 .new-wordmark { display:inline-flex; width:fit-content; text-decoration:none; }
 .new-wordmark img { width:150px; height:40px; display:block; object-fit:contain; }
 .new-corporate-nav,.new-header-actions,.new-section-nav,.new-primary-links,.new-tool-links { display:flex; align-items:center; }
-.new-corporate-nav { gap:clamp(18px,2vw,34px); }
+.new-corporate-nav { justify-content:center; width:100%; gap:clamp(18px,2vw,34px); }
 .new-corporate-nav a,.new-login-link { border:0; background:transparent; color:var(--ink); font:inherit; font-size:13px; font-weight:600; text-decoration:none; cursor:pointer; }
 .new-corporate-nav a:hover,.new-login-link:hover,.new-section-nav a:hover { color:var(--emerald); text-decoration:underline; text-underline-offset:4px; }
 .new-corporate-nav a[aria-current='page'],.new-section-nav a[aria-current='page'] { color:var(--emerald); text-decoration:underline; text-underline-offset:5px; }
