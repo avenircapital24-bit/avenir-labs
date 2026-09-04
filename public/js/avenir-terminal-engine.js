@@ -9723,7 +9723,7 @@ function drawBalance(code) {
       if (!hd) return;
       let k = (idx != null && F.as[idx] != null) ? idx : li;
       hd.innerHTML = k < 0 ? '<span class="ft-val">—</span>'
-        : `<span class="ft-val">Aset ${_fmtM(F.as[k])}</span>` +
+        : `<span class="ft-yoy" style="color:#4d9fff">Aset ${_fmtM(F.as[k])}</span>` +
           `<span class="ft-yoy" style="color:#22c98d">Liabilitas ${_fmtM(F.lb[k])}</span>` +
           `<span class="ft-lbl">${F.labels[k]}</span>`;
     };
@@ -9793,14 +9793,17 @@ function drawCashflow(code) {
     if (k < 0) { hd.innerHTML = '<span class="ft-val">\u2014</span>'; return; }
     const v = main[k];
     const fcfVal = fcf[k];
-    hd.innerHTML = `<span class="ft-val">${_fmtM(v)}</span>` +
-      `<span class="ft-yoy" style="color:${v >= 0 ? '#22c98d' : '#ff5c72'}">${nama}${v < 0 ? ' negatif' : ''}</span>` +
-      (FCH.cfM === 'all' && cfi[k] != null
-        ? `<span class="ft-yoy" style="color:#e0a940">Investasi ${_fmtM(cfi[k])}</span>` +
-          `<span class="ft-yoy" style="color:#b794f6">Pendanaan ${_fmtM(cff[k])}</span>` +
-          (fcfVal != null ? `<span class="ft-yoy" style="color:#4d9fff">FCF ${_fmtM(fcfVal)}</span>` : '')
-        : '') +
-      `<span class="ft-lbl">${L[k]}</span>`;
+    if (FCH.cfM === 'all') {
+      hd.innerHTML = `<span class="ft-yoy" style="color:${v >= 0 ? '#22c98d' : '#ff5c72'}">Arus kas operasi ${_fmtM(v)}</span>` +
+        (cfi[k] != null ? `<span class="ft-yoy" style="color:#e0a940">Investasi ${_fmtM(cfi[k])}</span>` : '') +
+        (cff[k] != null ? `<span class="ft-yoy" style="color:#b794f6">Pendanaan ${_fmtM(cff[k])}</span>` : '') +
+        (fcfVal != null ? `<span class="ft-yoy" style="color:#4d9fff">FCF ${_fmtM(fcfVal)}</span>` : '') +
+        `<span class="ft-lbl">${L[k]}</span>`;
+    } else {
+      hd.innerHTML = `<span class="ft-val">${_fmtM(v)}</span>` +
+        `<span class="ft-yoy" style="color:${v >= 0 ? '#22c98d' : '#ff5c72'}">${nama}${v < 0 ? ' negatif' : ''}</span>` +
+        `<span class="ft-lbl">${L[k]}</span>`;
+    }
   };
   FCH._cf(null);
   if (nt) nt.innerHTML = (cfTTM ? 'Basis <b>TTM</b> (jumlah 4 kuartal) &middot; ' : 'Basis <b>per kuartal</b> &middot; ') +
