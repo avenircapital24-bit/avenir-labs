@@ -48,11 +48,12 @@ trait HasSeoMeta
      */
     public function getResolvedCanonicalUrlAttribute(): string
     {
-        if (!empty($this->canonical_url)) {
-            return $this->canonical_url;
+        $url = !empty($this->canonical_url) ? $this->canonical_url : url()->current();
+        if (str_starts_with($url, 'http://researchavenir.com')) {
+            $url = str_replace('http://researchavenir.com', 'https://researchavenir.com', $url);
         }
-
-        return url()->current();
+        $url = rtrim($url, '/');
+        return ($url === 'https://researchavenir.com') ? 'https://researchavenir.com/' : $url;
     }
 
     /**

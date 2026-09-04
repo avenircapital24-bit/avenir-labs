@@ -21,7 +21,16 @@
             $seoTitle = (!empty($meta['title']) && $meta['title'] !== 'My Premium CMS') ? $meta['title'] : $defaultSiteName;
             $seoDesc = !empty($meta['description']) ? $meta['description'] : $defaultDescription;
             $seoKeywords = $meta['keywords'] ?? null;
-            $canonicalUrl = !empty($meta['canonical']) ? $meta['canonical'] : request()->url();
+
+            $rawCanonical = !empty($meta['canonical']) ? $meta['canonical'] : request()->url();
+            if (str_starts_with($rawCanonical, 'http://researchavenir.com')) {
+                $rawCanonical = str_replace('http://researchavenir.com', 'https://researchavenir.com', $rawCanonical);
+            }
+            $canonicalUrl = rtrim($rawCanonical, '/');
+            if ($canonicalUrl === 'https://researchavenir.com') {
+                $canonicalUrl = 'https://researchavenir.com/';
+            }
+
             $ogTitle = !empty($meta['og_title']) ? $meta['og_title'] : $seoTitle;
             $ogDesc = !empty($meta['og_description']) ? $meta['og_description'] : $seoDesc;
             
@@ -30,12 +39,21 @@
             $seoType = $meta['type'] ?? 'article';
             $seoTwitter = $meta['twitter_card'] ?? 'summary_large_image';
             $jsonLd = $meta['json_ld'] ?? null;
+
+            // Robots directive resolution
+            $isPrivatePath = request()->is('admin*') || request()->is('dashboard') || request()->is('profile*') || request()->is('watchlist*') || request()->is('mitra/dashboard*');
+            $robotsContent = !empty($meta['robots']) 
+                ? $meta['robots'] 
+                : ($isPrivatePath ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1');
         @endphp
 
         <title inertia>{{ $seoTitle }}</title>
         
         <!-- Canonical URL -->
         <link rel="canonical" href="{{ $canonicalUrl }}">
+
+        <!-- Robots Meta Tag -->
+        <meta name="robots" content="{{ $robotsContent }}">
 
         <!-- Primary Meta Tags -->
         <meta name="title" content="{{ $seoTitle }}">

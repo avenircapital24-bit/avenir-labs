@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Article;
+use App\Models\News;
+use App\Models\Page;
 use App\Models\Research;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -10,19 +12,25 @@ use Illuminate\Http\Response;
 class SitemapController extends Controller
 {
     /**
-     * Generate XML Sitemap for SEO and Google AdSense compliance.
+     * Generate XML Sitemap for SEO and Google Search Console / AdSense compliance.
      */
     public function index(): Response
     {
-        $baseUrl = config('app.url', 'https://researchavenir.com');
+        $rawUrl = config('app.url', 'https://researchavenir.com');
+        if (empty($rawUrl) || str_contains($rawUrl, 'localhost') || str_starts_with($rawUrl, 'http://')) {
+            $baseUrl = 'https://researchavenir.com';
+        } else {
+            $baseUrl = rtrim($rawUrl, '/');
+        }
 
-        // Static pages
+        // Static public pages
         $staticPages = [
             ['loc' => $baseUrl . '/',                 'changefreq' => 'daily',   'priority' => '1.0'],
             ['loc' => $baseUrl . '/artikel',           'changefreq' => 'daily',   'priority' => '0.9'],
             ['loc' => $baseUrl . '/news',              'changefreq' => 'daily',   'priority' => '0.8'],
             ['loc' => $baseUrl . '/katalog',           'changefreq' => 'weekly',  'priority' => '0.8'],
             ['loc' => $baseUrl . '/tentang',           'changefreq' => 'monthly', 'priority' => '0.6'],
+            ['loc' => $baseUrl . '/mitra',             'changefreq' => 'monthly', 'priority' => '0.6'],
             ['loc' => $baseUrl . '/langganan',         'changefreq' => 'monthly', 'priority' => '0.7'],
             ['loc' => $baseUrl . '/privacy-policy',    'changefreq' => 'monthly', 'priority' => '0.4'],
             ['loc' => $baseUrl . '/syarat-penggunaan', 'changefreq' => 'monthly', 'priority' => '0.4'],
@@ -31,23 +39,43 @@ class SitemapController extends Controller
         // Published articles
         $articles = Article::select(['slug', 'updated_at', 'published_at'])
             ->where('status', 'published')
+            ->whereNotNull('slug')
+            ->where('slug', '!=', '')
             ->latest('published_at')
             ->get();
 
         // Published researches (katalog)
         $researches = Research::select(['slug', 'updated_at', 'date'])
+            ->whereNotNull('slug')
+            ->where('slug', '!=', '')
             ->latest('date')
             ->get();
 
-        $xml = $this->buildXml($baseUrl, $staticPages, $articles, $researches);
+        // Published news
+        $newsItems = News::select(['slug', 'updated_at', 'published_at'])
+            ->where('status', 'published')
+            ->whereNotNull('slug')
+            ->where('slug', '!=', '')
+            ->latest('published_at')
+            ->get();
+
+        // Active CMS pages (/p/{slug})
+        $cmsPages = Page::select(['slug', 'updated_at'])
+            ->where('is_active', true)
+            ->whereNotNull('slug')
+            ->where('slug', '!=', '')
+            ->latest('updated_at')
+            ->get();
+
+        $xml = $this->buildXml($baseUrl, $staticPages, $articles, $researches, $newsItems, $cmsPages);
 
         return response($xml, 200, [
             'Content-Type' => 'application/xml; charset=utf-8',
-            'X-Robots-Tag' => 'noindex',
+            'Cache-Control' => 'public, max-age=3600, s-maxage=3600',
         ]);
     }
 
-    private function buildXml(string $baseUrl, array $staticPages, $articles, $researches): string
+    private function buildXml(string $baseUrl, array $staticPages, $articles, $researches, $newsItems, $cmsPages): string
     {
         $xml  = '<?xml version="1.0" encoding="UTF-8"?>' . PHP_EOL;
         $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . PHP_EOL;
@@ -64,9 +92,10 @@ class SitemapController extends Controller
 
         // Articles
         foreach ($articles as $article) {
+            if (empty($article->slug)) continue;
             $lastmod = $article->updated_at
                 ? $article->updated_at->toAtomString()
-                : now()->toAtomString();
+                : ($article->published_at ? $article->published_at->toAtomString() : now()->toAtomString());
             $xml .= $this->urlEntry(
                 $baseUrl . '/artikel/' . $article->slug,
                 $lastmod,
@@ -89,6 +118,34 @@ class SitemapController extends Controller
             );
         }
 
+        // News
+        foreach ($newsItems as $news) {
+            if (empty($news->slug)) continue;
+            $lastmod = $news->updated_at
+                ? $news->updated_at->toAtomString()
+                : ($news->published_at ? $news->published_at->toAtomString() : now()->toAtomString());
+            $xml .= $this->urlEntry(
+                $baseUrl . '/news/' . $news->slug,
+                $lastmod,
+                'daily',
+                '0.8'
+            );
+        }
+
+        // Custom CMS Pages
+        foreach ($cmsPages as $cmsPage) {
+            if (empty($cmsPage->slug)) continue;
+            $lastmod = $cmsPage->updated_at
+                ? $cmsPage->updated_at->toAtomString()
+                : now()->toAtomString();
+            $xml .= $this->urlEntry(
+                $baseUrl . '/p/' . $cmsPage->slug,
+                $lastmod,
+                'monthly',
+                '0.5'
+            );
+        }
+
         $xml .= '</urlset>';
 
         return $xml;
@@ -104,3 +161,4 @@ class SitemapController extends Controller
                "  </url>\n";
     }
 }
+

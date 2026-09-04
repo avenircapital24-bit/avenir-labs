@@ -39,7 +39,9 @@ const icon = computed(() => {
 </script>
 
 <template>
-  <Head :title="title" />
+  <Head :title="title">
+    <meta name="robots" content="noindex, nofollow" />
+  </Head>
   
   <div class="min-h-screen bg-[#090b0a] text-slate-100 flex items-center justify-center relative overflow-hidden p-4">
     <!-- Abstract Background Effects -->

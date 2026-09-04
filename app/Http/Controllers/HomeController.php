@@ -737,7 +737,19 @@ class HomeController extends Controller
     {
         $news = News::with('author')->where('slug', $slug)
             ->where('status', 'published')
-            ->firstOrFail();
+            ->first();
+
+        // Fallback: jika slug tidak ketemu, coba cari by ID (untuk URL lama)
+        if (!$news && is_numeric($slug)) {
+            $news = News::with('author')->find((int) $slug);
+            if ($news && $news->slug && $news->status === 'published') {
+                return redirect()->route('news.detail', ['slug' => $news->slug], 301);
+            }
+        }
+
+        if (!$news) {
+            abort(404);
+        }
 
         $isLoggedIn = auth()->check();
         $isSubscriber = false;
