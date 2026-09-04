@@ -580,8 +580,8 @@ const handleCloseModal = () => {
 </template>
 
 <style scoped>
-:global(html), :global(body) { background: #ffffff !important; }
-:global(body) { margin: 0; }
+:global(html) { scroll-behavior: smooth; scroll-padding-top: 96px; background: #ffffff !important; }
+:global(body) { margin: 0; background: #ffffff !important; }
 
 .subscription-home {
   --emerald: #008f5a;

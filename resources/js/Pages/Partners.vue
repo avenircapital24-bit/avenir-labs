@@ -415,11 +415,14 @@ const openAuth = (tab = 'login') => {
 </template>
 
 <style scoped>
-:global(html), :global(body) {
+:global(html) {
+  scroll-behavior: smooth;
+  scroll-padding-top: 96px;
   background: #ffffff !important;
 }
 :global(body) {
   margin: 0;
+  background: #ffffff !important;
 }
 
 .contributor-home {

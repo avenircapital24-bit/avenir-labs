@@ -400,6 +400,7 @@ const trendingTickers = computed(() => {
 </template>
 
 <style scoped>
+:global(html) { scroll-behavior: smooth; scroll-padding-top: 96px; background: #fff; }
 :global(body) { margin: 0; background: #fff; }
 .news-page { --ink: #111713; --paper: #fff; --muted: #657068; --emerald: #008f5a; min-height: 100dvh; overflow-x: clip; background: var(--paper); color: var(--ink); font-family: 'Roboto', Arial, sans-serif; font-size: 16px; line-height: 1.55; }
 .news-page *, .news-page *::before, .news-page *::after { box-sizing: border-box; border-radius: 0 !important; }

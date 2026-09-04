@@ -33,8 +33,18 @@ const requestAuth = (tab = 'login') => {
         <button v-if="!user" class="new-login-link" type="button" @click="requestAuth('login')">Masuk</button>
         <Link v-else href="/dashboard" class="new-login-link">Akun</Link>
         <Link href="/langganan" class="new-subscribe-button">SUBSCRIBE</Link>
-        <button class="new-menu-toggle" type="button" :aria-expanded="menuOpen" aria-controls="new-mobile-menu" @click="menuOpen = !menuOpen">
-          {{ menuOpen ? 'TUTUP' : 'MENU' }}
+        <button
+          class="new-menu-toggle"
+          :class="{ 'is-open': menuOpen }"
+          type="button"
+          :aria-expanded="menuOpen"
+          :aria-label="menuOpen ? 'Tutup menu' : 'Buka menu'"
+          aria-controls="new-mobile-menu"
+          @click="menuOpen = !menuOpen"
+        >
+          <span></span>
+          <span></span>
+          <span></span>
         </button>
       </div>
     </div>
@@ -83,7 +93,11 @@ const requestAuth = (tab = 'login') => {
 .new-subscribe-button { min-height:40px; display:inline-flex; align-items:center; justify-content:center; padding:0 18px; background:var(--emerald); color:var(--paper); font-size:12px; font-weight:900; letter-spacing:.08em; text-decoration:none; transition:background-color 160ms ease,transform 160ms ease; }
 .new-subscribe-button:hover { background:var(--ink); }
 .new-subscribe-button:active { transform:translateY(1px); }
-.new-menu-toggle { display:none; border:0; background:transparent; color:var(--ink); font:inherit; font-size:12px; font-weight:900; letter-spacing:.08em; cursor:pointer; }
+.new-menu-toggle { width:40px; height:40px; display:none; flex-direction:column; align-items:center; justify-content:center; gap:5px; padding:0; border:0; background:transparent; color:var(--ink); cursor:pointer; }
+.new-menu-toggle span { width:22px; height:2px; display:block; background:currentColor; transition:transform 160ms ease, opacity 160ms ease; }
+.new-menu-toggle.is-open span:nth-child(1) { transform:translateY(7px) rotate(45deg); }
+.new-menu-toggle.is-open span:nth-child(2) { opacity:0; }
+.new-menu-toggle.is-open span:nth-child(3) { transform:translateY(-7px) rotate(-45deg); }
 .new-section-nav-wrap { border-top:1px solid var(--ink); }
 .new-section-nav { min-height:46px; justify-content:space-between; }
 .new-primary-links,.new-tool-links { gap:28px; }
@@ -92,7 +106,7 @@ const requestAuth = (tab = 'login') => {
 .new-mobile-menu { display:none; }
 .new-site-header a:focus-visible,.new-site-header button:focus-visible { outline:3px solid var(--emerald); outline-offset:3px; }
 @media (max-width:1100px) { .new-masthead { grid-template-columns:210px minmax(0,1fr) auto; gap:18px; } .new-corporate-nav { gap:16px; } .new-corporate-nav a { font-size:12px; } }
-@media (max-width:820px) { .new-shell { width:min(100% - 32px,1440px); } .new-masthead { min-height:64px; grid-template-columns:1fr auto; } .new-corporate-nav,.new-login-link,.new-section-nav-wrap { display:none; } .new-header-actions { gap:12px; } .new-menu-toggle { display:inline-block; } .new-mobile-menu { display:grid; grid-template-columns:1fr 1fr; border-top:1px solid var(--ink); } .new-mobile-menu a,.new-mobile-menu button { min-height:50px; display:flex; align-items:center; padding:0 16px; border:0; border-right:1px solid var(--ink); border-bottom:1px solid var(--ink); background:var(--paper); color:var(--ink); font:inherit; font-size:13px; font-weight:800; text-align:left; text-decoration:none; } .new-mobile-menu a[aria-current='page'] { color:var(--emerald); } }
+@media (max-width:820px) { .new-shell { width:min(100% - 32px,1440px); } .new-masthead { min-height:64px; grid-template-columns:1fr auto; } .new-corporate-nav,.new-login-link,.new-section-nav-wrap { display:none; } .new-header-actions { gap:12px; } .new-menu-toggle { display:flex; } .new-mobile-menu { display:grid; grid-template-columns:1fr; border-top:1px solid var(--ink); } .new-mobile-menu a,.new-mobile-menu button { min-height:50px; display:flex; align-items:center; padding:0 16px; border:0; border-bottom:1px solid var(--ink); background:var(--paper); color:var(--ink); font:inherit; font-size:13px; font-weight:800; text-align:left; text-decoration:none; } .new-mobile-menu a[aria-current='page'] { color:var(--emerald); } }
 @media (max-width:560px) { .new-shell { width:min(100% - 24px,1440px); } .new-wordmark img { width:132px; height:auto; } .new-subscribe-button { min-height:36px; padding-inline:12px; font-size:10px; } }
 @media (prefers-reduced-motion:reduce) { .new-site-header * { transition-duration:.01ms!important; } }
 </style>

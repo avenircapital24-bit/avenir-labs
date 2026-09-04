@@ -921,8 +921,8 @@ const getReadTime = (article) => article.read_time || Math.floor(Math.random() *
 }
 
 /* Editorial surface and shared public navigation. */
-:global(html), :global(body) { background: #fff !important; }
-:global(body) { margin: 0; }
+:global(html) { scroll-behavior: smooth; scroll-padding-top: 96px; background: #fff !important; }
+:global(body) { margin: 0; background: #fff !important; }
 .artikel-page { --ink: #111713; --paper: #fff; --muted: #667069; --emerald: #008f5a; min-height: 100dvh; overflow-x: clip; background: var(--paper); color: var(--ink); font-family: 'Roboto', Arial, sans-serif; font-size: 16px; line-height: 1.6; }
 .artikel-page *, .artikel-page *::before, .artikel-page *::after { box-sizing: border-box; border-radius: 0 !important; }
 .artikel-page a { color: inherit; }.artikel-page button, .artikel-page input, .artikel-page select { font: inherit; }
