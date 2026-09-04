@@ -9617,66 +9617,46 @@ function getOrBuildFinData(code) {
     return cached;
   }
   let i = (typeof byCode !== 'undefined' && byCode.get) ? byCode.get(code) : null;
-  if (!i) {
-    i = { c: code, n: code + ' Tbk', s: 'Energy', si: 'General', sl: 10000, pf: 1500, npm: 15, roe: 16, roa: 10, eps: 120, der: 0.45, px: 2000, per: 8.5, pbv: 1.2, as: 30000, lb: 10000, eq: 20000, fd: '03/31/2026' };
-  }
-  const Q = (typeof buildQuarters === 'function') ? buildQuarters(i, 8) : {
-    labels: ['Q1 24', 'Q2 24', 'Q3 24', 'Q4 24', 'Q1 25', 'Q2 25', 'Q3 25', 'Q4 25'],
-    rev: [1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700],
-    op: [300, 320, 340, 360, 380, 400, 420, 440],
-    ni: [200, 220, 240, 260, 280, 300, 320, 340],
-    as: [25000, 26000, 27000, 28000, 29000, 30000, 31000, 32000],
-    lb: [10000, 10500, 11000, 11500, 12000, 12500, 13000, 13500],
-    eq: [15000, 15500, 16000, 16500, 17000, 17500, 18000, 18500],
-    der: [0.67, 0.68, 0.69, 0.70, 0.71, 0.71, 0.72, 0.73],
-    cfo: [250, 270, 290, 310, 330, 350, 370, 390],
-    cfi: [-100, -110, -120, -130, -140, -150, -160, -170],
-    cff: [-50, -60, -70, -80, -90, -100, -110, -120],
-    eps: [20, 22, 24, 26, 28, 30, 32, 34],
-    roe: [14, 14.5, 15, 15.5, 16, 16.5, 17, 17.5],
-    roa: [8, 8.5, 9, 9.5, 10, 10.5, 11, 11.5],
-    npm: [15, 15.2, 15.5, 15.8, 16, 16.2, 16.5, 16.8],
-    per: [8, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7],
-    pbv: [1.1, 1.12, 1.15, 1.18, 1.2, 1.22, 1.25, 1.28]
-  };
-  const secName = i ? (i.s || 'Energy') : 'Energy';
+  const secName = i ? (i.s || 'General') : 'General';
   const subName = i ? (i.si || 'General') : 'General';
   const subCode = (i && i.ss) ? i.ss : getSubIndCode(secName, subName);
 
-  const fd = {
-    labels: Q.labels,
-    rev_q: Q.rev,
-    ebt_q: Q.op,
-    ni_q: Q.ni,
-    po_q: Q.ni,
-    rev_yoy: Q.rev_yoy,
-    ni_yoy: Q.ni_yoy,
-    rev_ttm_yoy: Q.rev_ttm_yoy,
-    ni_ttm_yoy: Q.ni_ttm_yoy,
-    as: Q.as,
-    lb: Q.lb,
-    eq: Q.eq,
-    der: Q.der ? Q.der.map(v => v != null ? v : (i.der || 0.45)) : Array(Q.labels.length).fill(i.der || 0.45),
-    cfo: Q.cfo,
-    cfi: Q.cfi,
-    cff: Q.cff,
-    eps: Q.eps,
-    roe: Q.roe,
-    roa: Q.roa,
-    npm: Q.npm,
-    per: Q.per,
-    pbv: Q.pbv,
+  const emptyFd = {
+    empty: true,
+    no_data: true,
+    labels: [],
+    rev_q: [],
+    ebt_q: [],
+    ni_q: [],
+    po_q: [],
+    rev_yoy: [],
+    ni_yoy: [],
+    rev_ttm_yoy: [],
+    ni_ttm_yoy: [],
+    as: [],
+    lb: [],
+    eq: [],
+    der: [],
+    cfo: [],
+    cfi: [],
+    cff: [],
+    eps: [],
+    roe: [],
+    roa: [],
+    npm: [],
+    per: [],
+    pbv: [],
     sec: secName,
     ss: subCode,
-    asof: (i && i.fd) ? i.fd : (Q.labels && Q.labels.length ? Q.labels[Q.labels.length - 1] : '-'),
+    asof: '-',
     name: i ? i.n : code
   };
+
   if (typeof window !== 'undefined') {
     if (!window.FINDATA) window.FINDATA = { fin: {} };
-    if (!window.FINDATA.fin) window.FINDATA.fin = {};
-    window.FINDATA.fin[code] = fd;
+    window.FINDATA.fin[code] = emptyFd;
   }
-  return fd;
+  return emptyFd;
 }
 
 function drawIncome(code) {
