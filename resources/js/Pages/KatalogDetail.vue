@@ -68,20 +68,23 @@ const wrapTablesInScrollContainer = () => {
 
         const tables = container.querySelectorAll('table');
         tables.forEach(table => {
-            const parent = table.parentElement;
-            if (
+            let parent = table.parentElement;
+            const pClass = parent ? (parent.getAttribute('class') || '') : '';
+            
+            if (parent && (
                 parent.classList.contains('table-responsive-wrapper') ||
                 parent.classList.contains('art-table-wrap') ||
-                parent.classList.contains('ss-tblwrap') ||
-                parent.classList.contains('bf-tblwrap') ||
-                (parent.getAttribute('class') && parent.getAttribute('class').includes('tblwrap'))
-            ) {
+                pClass.includes('tblwrap')
+            )) {
+                parent.style.cssText = 'width: 100% !important; max-width: 100% !important; min-width: 0px !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch !important; display: block !important; margin: 1.5rem 0 !important;';
+                table.style.minWidth = '650px';
                 return;
             }
 
             const wrapper = document.createElement('div');
             wrapper.className = 'table-responsive-wrapper';
-            wrapper.style.cssText = 'width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 1.5rem 0; border-radius: 8px; border: 1px solid rgba(255,255,255,0.08); background: #090b0a;';
+            wrapper.style.cssText = 'width: 100% !important; max-width: 100% !important; min-width: 0px !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch !important; margin: 1.5rem 0 !important; border-radius: 8px; border: 1px solid rgba(255,255,255,0.08); background: #090b0a; display: block !important;';
+            table.style.minWidth = '650px';
             table.parentNode.insertBefore(wrapper, table);
             wrapper.appendChild(table);
         });

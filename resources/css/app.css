@@ -139,7 +139,64 @@ html, body {
 [class*="-take"] { margin: 48px 0 30px; padding: 28px 30px; border: 1px solid rgba(240, 199, 101, 0.22); background: linear-gradient(135deg, rgba(240, 199, 101, 0.08), rgba(255, 255, 255, 0.015)); }
 [class*="-take-label"] { margin-bottom: 14px; color: #f0c765; font-size: 11px; font-weight: 850; letter-spacing: 0.14em; text-transform: uppercase; }
 [class*="-src"] { margin-top: 40px; padding-top: 22px; border-top: 1px solid rgba(255, 255, 255, 0.08); color: #96a49c; font-size: 12.5px; line-height: 1.78; text-align: left; }
-[class*="-tblwrap"] { position: relative; width: 100%; max-width: 900px; margin: 0 auto 38px; overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 3px; }
-[class*="-tbl"] { width: 100%; min-width: 700px; margin: 0; border-collapse: collapse; font-size: 14.5px; }
-[class*="-tbl"] th { text-align: left; padding: 11px 13px; color: #f0c765; font-size: 11.5px; font-weight: 850; letter-spacing: 0.07em; text-transform: uppercase; border-bottom: 1px solid rgba(240, 199, 101, 0.22); vertical-align: bottom; white-space: nowrap; }
-[class*="-tbl"] td { padding: 11px 13px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); color: #d8e1db; vertical-align: top; line-height: 1.62; }
+/* Table Wrapper Elements (Divs containing tables) */
+div[class*="-tblwrap"],
+div[class*="tblwrap"],
+.table-responsive-wrapper,
+.art-table-wrap,
+.ss-tblwrap,
+.bf-tblwrap {
+  position: relative !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  margin: 0 auto 38px !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 6px;
+  display: block !important;
+}
+
+/* Table Elements Specifically */
+table[class*="-tbl"],
+table.md-tbl,
+table.ss-tbl,
+table.bf-tbl,
+.table-responsive-wrapper > table {
+  width: 100% !important;
+  min-width: 650px !important;
+  margin: 0 !important;
+  border-collapse: collapse !important;
+  font-size: 14.5px;
+  display: table !important;
+}
+
+table[class*="-tbl"] th,
+table.md-tbl th,
+table.ss-tbl th,
+table.bf-tbl th,
+.table-responsive-wrapper th {
+  text-align: left;
+  padding: 11px 13px;
+  color: #f0c765;
+  font-size: 11.5px;
+  font-weight: 850;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  border-bottom: 1px solid rgba(240, 199, 101, 0.22);
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
+table[class*="-tbl"] td,
+table.md-tbl td,
+table.ss-tbl td,
+table.bf-tbl td,
+.table-responsive-wrapper td {
+  padding: 11px 13px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  color: #d8e1db;
+  vertical-align: top;
+  line-height: 1.62;
+}
