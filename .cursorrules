@@ -30,6 +30,8 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
 - **`docs/PRD/310826/PRD-Avenir-Kinerja.pdf`**: Baca ini WAJIB jika Anda mengerjakan atau mengubah fitur **Watchlist (Simulasi Portofolio & Kartu Kinerja Konsensus)** (Versi 29 Agustus 2026).
 
 
+- **`docs/22-Avenir-Terminal-Data-Mapping.md`**: Baca ini WAJIB jika Anda mengerjakan atau memverifikasi fitur **Avenir Terminal** (`/desk-brief/terminal`). Dokumen ini berisi pemetaan lengkap 1-arah setiap modul/komponen Avenir Terminal terhadap tabel database MySQL (`emiten_financials`, `stock_prices`, `foreign_flow_daily`, `master_stocks`) dan asal halaman/file upload Excel di Panel Admin (`/admin/master-stock`, `/admin/financial-ratios`, `/admin/eod-uploads`).
+
 ---
 
 ### 📌 Ringkasan Aturan Khusus 4 Menu Utama Platform (Desk Brief, Ownership, Terminal, Watchlist):
@@ -118,9 +120,13 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
      - DILARANG KERAS membiarkan Panel 4b & 4c me-render nilai fallback hardcoded dummy (Skor F&G 43 Fear atau Z-Score Makro -1,26 Bear) pada lingkungan live.
      - Datanya WAJIB dihitung dan di-pass secara dinamis dari database (`MarketStanceDaily`, `MarketSnapshot`, `StockPrice`, `MasterStock`) via `DeskBriefController.php` dan `macro_fear_greed_engine.py`.
 
-10. **Aturan Utama Sumber Data Laporan Keuangan & EOD Stock Prices (MURNI DATABASE EXCEL UPLOAD)**:
-    - **SUMBER DATA MURNI DARI DATABASE EXCEL**: Seluruh data Laporan Keuangan (`emiten_financials`) dan Harga EOD Saham (`stock_prices`) WAJIB MURNI (100%) dimuat dari database lokal hasil koleksi upload Excel/Financial PDF di Panel Admin (`/admin/eod-uploads` & `/admin/master-stock`).
-    - **NONAKTIFKAN CRONJOB SECTORS API & YFINANCE UNTUK FINANCIALS/PRICES**: DILARANG KERAS menjalankan cronjob atau skrip otomatis yang menarik/menimpa data keuangan (`sectors:sync-financials`, `sectors:sync`) maupun harga saham (`yfinance:sync-missing`, `market:fetch`) dari API eksternal. Cronjob otomatis di server (`routes/console.php`) HANYA diizinkan untuk penarikan **Berita RSS (`news:fetch-rss`)** dan **Import Excel EOD lokal (`eod:import-stored-files`)** serta **Rebuild Data Terminal (`terminal:build-data`)**.
-a
+11. **Aturan Pemetaan Data Komponen Avenir Terminal (`/desk-brief/terminal`)**:
+    - **Header & Profile Emiten**: Dimuat dari tabel `master_stocks` (Diisi via Upload Excel / Form CMS di **`/admin/master-stock`**).
+    - **Tab Fundamental (`FA`) & Finansial Mentahan (`FS`)**: Dimuat dari tabel `emiten_financials` (Diisi via Upload Excel Financial Statement di **`/admin/financial-ratios`**).
+    - **Tab Technical & Risk (`TA`), Transaksi (`TX`), & Pola (`PT`)**: Dimuat dari tabel `stock_prices` (Diisi via Upload Excel Stock Summary Harian IDX di **`/admin/eod-uploads`**).
+    - **Tab Flow (`FL`)**: Dimuat dari tabel `foreign_flow_daily` & `stock_prices` (Diisi via Upload Excel Stock Summary Harian IDX di **`/admin/eod-uploads`**).
+    - **Tab Algo (`AL`) & Quant (`QT`)**: Dimuat dari kombinasi `stock_prices` & `emiten_financials` (Diisi via Upload Excel EOD di **`/admin/eod-uploads`** & Excel Keuangan di **`/admin/financial-ratios`**).
+    - Referensi detail pemetaan lengkap dapat dibaca di **`docs/22-Avenir-Terminal-Data-Mapping.md`**.
+
 **PENTING**: Jika instruksi dari pengguna kurang jelas atau Anda ragu mengenai struktur data, selesaikan dengan bertanya terlebih dahulu. Selalu berikan jawaban megenai analisa yang singkat, padat, dan langsung ke inti.
 
