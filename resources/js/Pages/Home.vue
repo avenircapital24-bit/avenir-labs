@@ -160,20 +160,71 @@ const handleActivateTrial = () => {
       </section>
 
       <section class="tools-section shell" aria-labelledby="tools-title">
-        <div class="section-heading tools-heading"><h2 id="tools-title">Tools untuk keputusan yang lebih tajam</h2></div>
-        <div class="tools-grid">
-          <article class="tool-feature">
-            <div>
+        <div class="section-heading tools-heading">
+          <div>
+            <p class="content-label">MARKET INTELLIGENCE</p>
+            <h2 id="tools-title">Satu ruang untuk membaca pasar lebih utuh.</h2>
+          </div>
+          <Link :href="user ? '/dashboard' : '/langganan'">{{ user ? 'Buka workspace' : 'Lihat akses' }}</Link>
+        </div>
+        <div class="intelligence-grid">
+          <article class="intelligence-feature brief-feature">
+            <div class="feature-index">01 / DAILY VIEW</div>
+            <div class="feature-copy">
               <h3>Desk Brief</h3>
-              <p>Ringkasan pasar harian, perubahan penting, ownership intelligence, dan sinyal yang perlu diperhatikan.</p>
-              <Link href="/desk-brief">Buka Desk Brief</Link>
+              <p>Ringkasan harian untuk melihat regime pasar, arus dana, rotasi sektor, dan risiko utama tanpa membuka banyak sumber.</p>
+              <Link href="/desk-brief">Baca briefing terbaru →</Link>
+            </div>
+            <dl class="brief-preview" aria-label="Cakupan Desk Brief">
+              <div><dt>Market regime</dt><dd>Konteks harian</dd></div>
+              <div><dt>Foreign flow</dt><dd>Arah pergerakan</dd></div>
+              <div><dt>Risk monitor</dt><dd>Prioritas risiko</dd></div>
+            </dl>
+          </article>
+
+          <article class="intelligence-feature watchlist-feature">
+            <div class="feature-index">02 / DAILY SCREEN</div>
+            <div class="feature-copy">
+              <h3>Watchlist BEI</h3>
+              <p>Screener harian berbasis konfirmasi teknikal dan fundamental.</p>
+            </div>
+            <div class="ticker-preview" aria-label="Contoh emiten dalam Watchlist BEI">
+              <div v-for="research in researches.slice(0, 3)" :key="`tool-${research.ticker}`">
+                <strong>{{ research.ticker.replace(' IJ', '') }}</strong>
+                <span>{{ research.rating }}</span>
+              </div>
+            </div>
+            <Link href="/desk-brief/watchlist">Jelajahi screener →</Link>
+          </article>
+
+          <article class="intelligence-feature ownership-feature">
+            <div class="feature-index">03 / OWNERSHIP MAP</div>
+            <div class="ownership-preview" aria-hidden="true">
+              <span class="ownership-node node-main">AR</span>
+              <span class="ownership-node node-one">01</span>
+              <span class="ownership-node node-two">02</span>
+              <span class="ownership-node node-three">03</span>
+            </div>
+            <div class="feature-copy">
+              <h3>Ownership Intelligence</h3>
+              <p>Telusuri jaringan pemegang saham, grup usaha, investor institusi, dan perubahan kepemilikan emiten.</p>
+              <Link href="/desk-brief/ownership-intelligence">Buka ownership map →</Link>
             </div>
           </article>
-          <article class="tool-feature emerald-feature">
-            <div>
+
+          <article class="intelligence-feature terminal-feature">
+            <div class="feature-index">04 / COMPANY WORKSPACE</div>
+            <div class="terminal-ticker">
+              <strong>{{ researches[0]?.ticker?.replace(' IJ', '') || 'BBCA' }}</strong>
+              <span>{{ researches[0]?.name || 'Bank Central Asia Tbk' }}</span>
+            </div>
+            <div class="terminal-metrics">
+              <span>Fundamental</span><span>Technical risk</span><span>Flow</span><span>Ownership</span>
+            </div>
+            <div class="feature-copy">
               <h3>Avenir Terminal</h3>
-              <p>Eksplorasi emiten, data fundamental, dan pergerakan pasar melalui satu ruang kerja yang terstruktur.</p>
-              <Link href="/avenir-terminal">Buka Terminal</Link>
+              <p>Analisis satu emiten dari laporan keuangan hingga perilaku transaksi dalam satu workspace.</p>
+              <Link href="/avenir-terminal">Analisis emiten →</Link>
             </div>
           </article>
         </div>
@@ -293,15 +344,46 @@ const handleActivateTrial = () => {
 .research-data:hover .rating-cell, .research-data:hover .upside-cell { color: var(--paper); }
 
 .tools-section { padding-top: 80px; padding-bottom: 86px; }
-.tools-heading { max-width: 720px; }
-.tools-grid { display: grid; grid-template-columns: 1fr 1fr; margin-top: 30px; border: 1px solid var(--ink); }
-.tool-feature { min-height: 330px; padding: clamp(28px, 4vw, 58px); border-right: 1px solid var(--ink); }
-.tool-feature:last-child { border-right: 0; }
-.emerald-feature { background: var(--emerald); color: var(--paper); }
-.tool-feature h3 { margin: 0; font-size: clamp(32px, 4vw, 56px); font-weight: 900; letter-spacing: -.045em; line-height: 1; }
-.tool-feature p { max-width: 48ch; margin: 28px 0 38px; font-size: 17px; line-height: 1.6; }
-.tool-feature a { display: inline-block; border-bottom: 2px solid currentColor; font-size: 13px; font-weight: 900; text-decoration: none; }
-.tool-feature a:hover { border-bottom-width: 5px; }
+.tools-heading { max-width: 920px; }
+.tools-heading .content-label { margin-bottom: 12px; }
+.tools-heading h2 { max-width: 17ch; }
+.intelligence-grid { display: grid; grid-template-columns: 1.25fr .75fr; margin-top: 30px; border: 1px solid var(--ink); }
+.intelligence-feature { min-width: 0; min-height: 360px; display: flex; flex-direction: column; padding: clamp(26px, 3.5vw, 48px); border-bottom: 1px solid var(--ink); }
+.intelligence-feature:nth-child(odd) { border-right: 1px solid var(--ink); }
+.intelligence-feature:nth-last-child(-n + 2) { border-bottom: 0; }
+.feature-index { margin-bottom: 48px; color: var(--emerald); font-size: 10px; font-weight: 900; letter-spacing: .1em; }
+.feature-copy { margin-top: auto; }
+.feature-copy h3 { margin: 0; font-size: clamp(30px, 3.5vw, 52px); font-weight: 900; letter-spacing: -.045em; line-height: 1; }
+.feature-copy p { max-width: 52ch; margin: 18px 0 26px; font-size: 15px; line-height: 1.6; }
+.feature-copy a, .intelligence-feature > a { width: fit-content; display: inline-block; border-bottom: 2px solid currentColor; font-size: 12px; font-weight: 900; text-decoration: none; }
+.feature-copy a:hover, .intelligence-feature > a:hover { color: var(--emerald); border-bottom-width: 4px; }
+.brief-feature { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, .55fr); gap: 34px; background: var(--ink); color: var(--paper); }
+.brief-feature .feature-index { grid-column: 1 / -1; }
+.brief-preview { align-self: end; margin: 0; border-top: 1px solid var(--paper); }
+.brief-preview div { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-bottom: 1px solid rgba(255,255,255,.35); font-size: 11px; }
+.brief-preview dt { font-weight: 900; }
+.brief-preview dd { margin: 0; text-align: right; }
+.ticker-preview { margin: auto 0 28px; border-top: 2px solid var(--ink); }
+.ticker-preview div { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--ink); font-size: 12px; }
+.ticker-preview strong { font-weight: 900; }
+.ticker-preview span { color: var(--emerald); font-weight: 900; }
+.ownership-feature { background: var(--emerald); color: var(--paper); }
+.ownership-feature .feature-index { color: var(--paper); }
+.ownership-preview { position: relative; min-height: 130px; margin: -12px 0 36px; }
+.ownership-preview::before, .ownership-preview::after { content: ''; position: absolute; left: 23%; top: 50%; width: 55%; height: 1px; background: var(--paper); transform-origin: left; }
+.ownership-preview::before { transform: rotate(-18deg); }
+.ownership-preview::after { transform: rotate(20deg); }
+.ownership-node { position: absolute; z-index: 1; width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid var(--paper); background: var(--emerald); font-size: 10px; font-weight: 900; }
+.node-main { left: 14%; top: 43%; width: 54px; height: 54px; }
+.node-one { right: 12%; top: 2%; }
+.node-two { right: 2%; top: 48%; }
+.node-three { right: 27%; bottom: 0; }
+.ownership-feature .feature-copy a:hover { color: var(--paper); }
+.terminal-ticker { display: flex; align-items: baseline; gap: 12px; margin-bottom: 18px; }
+.terminal-ticker strong { font-size: clamp(32px, 4vw, 52px); font-weight: 900; letter-spacing: -.04em; }
+.terminal-ticker span { font-size: 11px; }
+.terminal-metrics { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 38px; border-top: 1px solid var(--ink); border-left: 1px solid var(--ink); }
+.terminal-metrics span { padding: 10px; border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink); font-size: 10px; font-weight: 800; text-transform: uppercase; }
 
 .subscription-section {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 60px;
@@ -340,9 +422,9 @@ const handleActivateTrial = () => {
   .research-table { overflow-x: auto; }
   .research-row { min-width: 830px; }
   .research-row > span:last-child { display: block; }
-  .tools-grid, .subscription-section { grid-template-columns: 1fr; }
-  .tool-feature { min-height: 280px; border-right: 0; border-bottom: 1px solid var(--ink); }
-  .tool-feature:last-child { border-bottom: 0; }
+  .intelligence-grid, .subscription-section { grid-template-columns: 1fr; }
+  .intelligence-feature, .intelligence-feature:nth-child(odd), .intelligence-feature:nth-last-child(-n + 2) { border-right: 0; border-bottom: 1px solid var(--ink); }
+  .intelligence-feature:last-child { border-bottom: 0; }
   .subscription-actions { width: 100%; }
 }
 
@@ -361,9 +443,12 @@ const handleActivateTrial = () => {
   .research-section { padding-block: 58px 64px; }
   .research-heading { display: block; }
   .research-heading > div + a { display: inline-block; margin-top: 22px; }
-  .tool-feature { min-height: 0; padding: 28px 22px 34px; }
-  .tool-feature h3 { font-size: 38px; }
-  .tool-feature p { margin: 20px 0 28px; font-size: 16px; }
+  .intelligence-feature { min-height: 0; padding: 28px 22px 34px; }
+  .feature-index { margin-bottom: 38px; }
+  .feature-copy h3 { font-size: 38px; }
+  .feature-copy p { margin: 20px 0 28px; font-size: 16px; }
+  .brief-feature { grid-template-columns: 1fr; }
+  .brief-feature .feature-index { grid-column: 1; }
   .subscription-section { width: 100%; gap: 38px; margin-bottom: 54px; padding: 42px 22px; }
   .subscription-copy h2 { font-size: 40px; }
 }

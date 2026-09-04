@@ -31,8 +31,9 @@ const requestAuth = (tab = 'login') => {
 
       <div class="new-header-actions">
         <button v-if="!user" class="new-login-link" type="button" @click="requestAuth('login')">Masuk</button>
-        <Link v-else href="/dashboard" class="new-login-link">Akun</Link>
-        <Link href="/langganan" class="new-subscribe-button">SUBSCRIBE</Link>
+        <Link v-else href="/profile" class="new-login-link">Profil</Link>
+        <Link v-if="user" href="/dashboard" class="new-workspace-button">WORKSPACE</Link>
+        <Link v-else href="/langganan" class="new-subscribe-button">SUBSCRIBE</Link>
         <button
           class="new-menu-toggle"
           :class="{ 'is-open': menuOpen }"
@@ -57,8 +58,10 @@ const requestAuth = (tab = 'login') => {
           <Link href="/katalog" :aria-current="active === 'research' ? 'page' : undefined">Research Desk</Link>
         </div>
         <div class="new-tool-links">
-          <span>TOOLS</span>
+          <span>MARKET INTELLIGENCE</span>
           <Link href="/desk-brief" :aria-current="active === 'desk-brief' ? 'page' : undefined">Desk Brief</Link>
+          <Link href="/desk-brief/watchlist" :aria-current="active === 'watchlist' ? 'page' : undefined">Watchlist BEI</Link>
+          <Link href="/desk-brief/ownership-intelligence" :aria-current="active === 'ownership' ? 'page' : undefined">Ownership</Link>
           <Link href="/avenir-terminal" :aria-current="active === 'terminal' ? 'page' : undefined">Terminal</Link>
         </div>
       </nav>
@@ -68,12 +71,18 @@ const requestAuth = (tab = 'login') => {
       <Link href="/artikel" :aria-current="active === 'articles' ? 'page' : undefined" @click="menuOpen = false">Artikel</Link>
       <Link href="/news" :aria-current="active === 'news' ? 'page' : undefined" @click="menuOpen = false">Berita</Link>
       <Link href="/katalog" :aria-current="active === 'research' ? 'page' : undefined" @click="menuOpen = false">Research Desk</Link>
+      <div class="new-mobile-label">MARKET INTELLIGENCE</div>
       <Link href="/desk-brief" :aria-current="active === 'desk-brief' ? 'page' : undefined" @click="menuOpen = false">Desk Brief</Link>
+      <Link href="/desk-brief/watchlist" :aria-current="active === 'watchlist' ? 'page' : undefined" @click="menuOpen = false">Watchlist BEI</Link>
+      <Link href="/desk-brief/ownership-intelligence" :aria-current="active === 'ownership' ? 'page' : undefined" @click="menuOpen = false">Ownership Intelligence</Link>
       <Link href="/avenir-terminal" :aria-current="active === 'terminal' ? 'page' : undefined" @click="menuOpen = false">Terminal</Link>
+      <div class="new-mobile-label">PERUSAHAAN</div>
       <Link href="/tentang" :aria-current="active === 'about' ? 'page' : undefined" @click="menuOpen = false">Tentang Kami</Link>
       <Link href="/langganan" :aria-current="active === 'subscription' ? 'page' : undefined" @click="menuOpen = false">Paket Langganan</Link>
       <Link href="/mitra" :aria-current="active === 'contributor' ? 'page' : undefined" @click="menuOpen = false">Contributor</Link>
       <button v-if="!user" type="button" @click="requestAuth('login')">Masuk</button>
+      <Link v-else href="/profile" @click="menuOpen = false">Kelola Profil</Link>
+      <Link v-if="user" href="/dashboard" class="new-mobile-workspace" @click="menuOpen = false">Buka Workspace</Link>
     </nav>
   </header>
 </template>
@@ -90,9 +99,9 @@ const requestAuth = (tab = 'login') => {
 .new-corporate-nav a:hover,.new-login-link:hover,.new-section-nav a:hover { color:var(--emerald); text-decoration:underline; text-underline-offset:4px; }
 .new-corporate-nav a[aria-current='page'],.new-section-nav a[aria-current='page'] { color:var(--emerald); text-decoration:underline; text-underline-offset:5px; }
 .new-header-actions { gap:18px; }
-.new-subscribe-button { min-height:40px; display:inline-flex; align-items:center; justify-content:center; padding:0 18px; background:var(--emerald); color:var(--paper); font-size:12px; font-weight:900; letter-spacing:.08em; text-decoration:none; transition:background-color 160ms ease,transform 160ms ease; }
-.new-subscribe-button:hover { background:var(--ink); }
-.new-subscribe-button:active { transform:translateY(1px); }
+.new-subscribe-button,.new-workspace-button { min-height:40px; display:inline-flex; align-items:center; justify-content:center; padding:0 18px; border:1px solid var(--emerald); background:var(--emerald); color:var(--paper)!important; font-size:11px; font-weight:900; letter-spacing:.08em; text-decoration:none; transition:background-color 160ms ease,border-color 160ms ease,transform 160ms ease; }
+.new-subscribe-button:hover,.new-workspace-button:hover { border-color:var(--ink); background:var(--ink); }
+.new-subscribe-button:active,.new-workspace-button:active { transform:translateY(1px); }
 .new-menu-toggle { width:40px; height:40px; display:none; flex-direction:column; align-items:center; justify-content:center; gap:5px; padding:0; border:0; background:transparent; color:var(--ink); cursor:pointer; }
 .new-menu-toggle span { width:22px; height:2px; display:block; background:currentColor; transition:transform 160ms ease, opacity 160ms ease; }
 .new-menu-toggle.is-open span:nth-child(1) { transform:translateY(7px) rotate(45deg); }
@@ -100,13 +109,15 @@ const requestAuth = (tab = 'login') => {
 .new-menu-toggle.is-open span:nth-child(3) { transform:translateY(-7px) rotate(-45deg); }
 .new-section-nav-wrap { border-top:1px solid var(--ink); }
 .new-section-nav { min-height:46px; justify-content:space-between; }
-.new-primary-links,.new-tool-links { gap:28px; }
+.new-primary-links { gap:28px; }
+.new-tool-links { gap:clamp(16px,1.8vw,28px); }
 .new-section-nav a { color:var(--ink); font-size:14px; font-weight:800; text-decoration:none; }
-.new-tool-links>span { color:var(--emerald); font-size:10px; font-weight:900; letter-spacing:.12em; }
+.new-tool-links>span { padding-right:18px; border-right:1px solid var(--ink); color:var(--emerald); font-size:9px; font-weight:900; letter-spacing:.1em; }
 .new-mobile-menu { display:none; }
+.new-mobile-label { min-height:34px; display:flex; align-items:end; padding:0 16px 8px; border-bottom:1px solid var(--ink); background:var(--ink); color:var(--emerald); font-size:9px; font-weight:900; letter-spacing:.12em; }
 .new-site-header a:focus-visible,.new-site-header button:focus-visible { outline:3px solid var(--emerald); outline-offset:3px; }
-@media (max-width:1100px) { .new-masthead { grid-template-columns:210px minmax(0,1fr) auto; gap:18px; } .new-corporate-nav { gap:16px; } .new-corporate-nav a { font-size:12px; } }
-@media (max-width:820px) { .new-shell { width:min(100% - 32px,1440px); } .new-masthead { min-height:64px; grid-template-columns:1fr auto; } .new-corporate-nav,.new-login-link,.new-section-nav-wrap { display:none; } .new-header-actions { gap:12px; } .new-menu-toggle { display:flex; } .new-mobile-menu { display:grid; grid-template-columns:1fr; border-top:1px solid var(--ink); } .new-mobile-menu a,.new-mobile-menu button { min-height:50px; display:flex; align-items:center; padding:0 16px; border:0; border-bottom:1px solid var(--ink); background:var(--paper); color:var(--ink); font:inherit; font-size:13px; font-weight:800; text-align:left; text-decoration:none; } .new-mobile-menu a[aria-current='page'] { color:var(--emerald); } }
-@media (max-width:560px) { .new-shell { width:min(100% - 24px,1440px); } .new-wordmark img { width:132px; height:auto; } .new-subscribe-button { min-height:36px; padding-inline:12px; font-size:10px; } }
+@media (max-width:1180px) { .new-masthead { grid-template-columns:210px minmax(0,1fr) auto; gap:18px; } .new-corporate-nav { gap:16px; } .new-corporate-nav a { font-size:12px; } .new-section-nav a { font-size:12px; } .new-tool-links>span { padding-right:12px; } }
+@media (max-width:900px) { .new-shell { width:min(100% - 32px,1440px); } .new-masthead { min-height:64px; grid-template-columns:1fr auto; } .new-corporate-nav,.new-login-link,.new-section-nav-wrap { display:none; } .new-header-actions { gap:12px; } .new-menu-toggle { display:flex; } .new-mobile-menu { display:grid; grid-template-columns:1fr; border-top:1px solid var(--ink); } .new-mobile-menu a,.new-mobile-menu button { min-height:50px; display:flex; align-items:center; padding:0 16px; border:0; border-bottom:1px solid var(--ink); background:var(--paper); color:var(--ink); font:inherit; font-size:13px; font-weight:800; text-align:left; text-decoration:none; } .new-mobile-menu a[aria-current='page'] { color:var(--emerald); } .new-mobile-menu .new-mobile-workspace { background:var(--emerald); color:var(--paper); } }
+@media (max-width:560px) { .new-shell { width:min(100% - 24px,1440px); } .new-wordmark img { width:132px; height:auto; } .new-subscribe-button,.new-workspace-button { min-height:36px; padding-inline:12px; font-size:9px; } }
 @media (prefers-reduced-motion:reduce) { .new-site-header * { transition-duration:.01ms!important; } }
 </style>
