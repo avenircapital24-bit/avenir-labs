@@ -80,18 +80,13 @@ const hasCustomHtml = computed(() => {
     const content = props.research.content;
     return (
         content.includes('art-page') || 
-        content.includes('av-bf') ||
-        content.includes('bf-facts') ||
-        content.includes('bf-fact') ||
-        content.includes('bf-deck') ||
-        content.includes('bf-eyebrow') ||
-        content.includes('av-ss') ||
-        content.includes('ss-facts') ||
-        content.includes('ss-fact') ||
-        content.includes('ss-deck') ||
-        content.includes('ss-eyebrow') ||
-        content.includes('ss-cap') ||
-        content.includes('ss-fig') ||
+        content.includes('av-') ||
+        content.includes('-facts') ||
+        content.includes('-fact') ||
+        content.includes('-deck') ||
+        content.includes('-eyebrow') ||
+        content.includes('-cap') ||
+        content.includes('-fig') ||
         content.includes('av-ai-institutional') ||
         content.includes('dcf-box') ||
         content.includes('<style') ||
