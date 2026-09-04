@@ -205,7 +205,7 @@ function showFullSummaryModal() {
       </div>
       <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
         <span class="ch-grp ft-tabs" id="isTabs"><button data-m="rev_q" class="on">Pendapatan</button><button data-m="ebt_q">Laba sebelum pajak</button><button data-m="ni_q">Laba bersih</button><button data-m="po_q">Laba pemilik induk</button></span>
-        <span class="ch-grp ft-tabs" id="isBasis"><button data-b="ttm" class="on">TTM</button><button data-b="q">Per kuartal</button></span>
+        <span class="ch-grp ft-tabs" id="isBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Per kuartal</button></span>
       </div>
       <div class="ft-head" id="isHead"></div>
       <div class="rsk-cw h300"><canvas id="isChart"></canvas></div>
@@ -244,7 +244,7 @@ function showFullSummaryModal() {
       </div>
       <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
         <span class="ch-grp ft-tabs" id="cfTabs"><button data-m="all" class="on">Operasi / Investasi / Pendanaan</button><button data-m="cfo">Arus kas operasi</button><button data-m="fcf">Free Cash Flow (FCF)</button></span>
-        <span class="ch-grp ft-tabs" id="cfBasis"><button data-b="ttm" class="on">TTM</button><button data-b="q">Per kuartal</button></span>
+        <span class="ch-grp ft-tabs" id="cfBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Per kuartal</button></span>
       </div>
       <div class="ft-head" id="cfHead"></div>
       <div class="rsk-cw h300"><canvas id="cfChart"></canvas></div>

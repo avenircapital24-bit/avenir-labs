@@ -9437,7 +9437,7 @@ function AvMini(canvas, opt) {
 
 
 /* ---------- kartu Income Statement & Balance Sheet berbasis IDX ---------- */
-const FCH = { is: null, bs: null, ft: null, cf: null, isM: 'rev_q', bsM: 'comp', cfM: 'all', isB: 'ttm', cfB: 'ttm', ixM: 'pe', ix: null };
+const FCH = { is: null, bs: null, ft: null, cf: null, isM: 'rev_q', bsM: 'comp', cfM: 'all', isB: 'q', cfB: 'q', ixM: 'pe', ix: null };
 /* Nilai datang dalam MILIAR rupiah. 1.000 miliar = 1 triliun.
    Versi sebelumnya membagi 1e6 lalu menulis "jt", sehingga 2.135.371 miliar
    (2.135 triliun) tampil sebagai "2,0jt" — salah tiga tingkat satuan. */
