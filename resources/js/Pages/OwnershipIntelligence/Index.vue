@@ -2,6 +2,7 @@
 import { ref, watch, onMounted, onUnmounted, nextTick } from 'vue';
 import { Head } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import AppLoader from '@/Components/AppLoader.vue';
 
 import { loadOwnershipData, dataLoaded, loadError, dataEmpty, activeTab, activeMode } from '../../Composables/useOwnershipLogic';
 
@@ -22,6 +23,8 @@ import MethodologyPane from './Components/MethodologyPane.vue';
 
 const currentMode = ref('detail');
 const currentTab = ref('networkPane');
+const loadProgress = ref(15);
+let progressInterval = null;
 
 const TAB_MODES = {
   networkPane: 'detail',
@@ -82,7 +85,20 @@ watch(activeTab, (newTab) => {
     }
 });
 
+watch(dataLoaded, (isLoaded) => {
+    if (isLoaded) {
+        loadProgress.value = 100;
+        if (progressInterval) clearInterval(progressInterval);
+    }
+});
+
 onMounted(() => {
+    progressInterval = setInterval(() => {
+        if (loadProgress.value < 90) {
+            loadProgress.value += Math.min(15, (90 - loadProgress.value) * 0.35);
+        }
+    }, 150);
+
     const link = document.createElement('link');
     link.rel = 'stylesheet';
     link.href = '/css/ownership-intelligence.css';
@@ -94,6 +110,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+    if (progressInterval) clearInterval(progressInterval);
     const link = document.getElementById('ownership-css');
     if (link) document.head.removeChild(link);
 });
@@ -109,23 +126,23 @@ onUnmounted(() => {
   </Head>
 
   <AppLayout>
-    <div v-if="!dataLoaded" style="display:flex; justify-content:center; align-items:center; min-height:80vh;">
-      <h3 style="color:var(--text); font-weight:600;">Memuat data Ownership Intelligence...</h3>
-    </div>
+    <!-- Professional Full-Screen App Loader -->
+    <AppLoader 
+      :show="!dataLoaded" 
+      title="Memuat Ownership Intelligence..."
+      subtitle="Menghubungkan visualisasi jaringan kepemilikan KSEI & pemetaan grup"
+      :progress="loadProgress"
+      :error="loadError"
+      @retry="loadOwnershipData('/desk-brief/ownership-intelligence/data', true)"
+    />
 
-    <div v-else-if="loadError" style="display:flex; flex-direction:column; justify-content:center; align-items:center; min-height:80vh; gap:12px;">
-      <h3 style="color:#ff5c67; font-weight:600;">⚠ Gagal memuat data</h3>
-      <p style="color:var(--text-muted); font-size:0.9rem;">{{ loadError }}</p>
-      <p style="color:var(--text-muted); font-size:0.85rem;">Silakan coba refresh halaman atau hubungi administrator.</p>
-    </div>
-
-    <div v-else-if="dataEmpty" style="display:flex; flex-direction:column; justify-content:center; align-items:center; min-height:80vh; gap:12px;">
+    <div v-if="dataEmpty" style="display:flex; flex-direction:column; justify-content:center; align-items:center; min-height:80vh; gap:12px;">
       <h3 style="color:#f6c247; font-weight:600;">⏳ Data sedang diproses</h3>
       <p style="color:var(--text-muted); font-size:0.9rem;">Sistem sedang membangun jaringan kepemilikan dari file Excel yang baru diunggah.</p>
       <p style="color:var(--text-muted); font-size:0.85rem;">Silakan refresh halaman dalam beberapa menit. Pastikan <code>php artisan queue:work</code> berjalan di server.</p>
     </div>
 
-    <div v-else>
+    <div v-else-if="dataLoaded">
       <!-- PAGE HEADER (selaras Desk Brief) -->
       <div class="phead">
         <div>
@@ -160,7 +177,6 @@ onUnmounted(() => {
             <button :class="{ on: currentTab === 'auditPane' }" data-tab="auditPane" data-mode="detail" v-show="currentMode === 'detail'" @click="vSwitchTab('auditPane')">Profil Emiten</button>
             
             <button :class="{ on: currentTab === 'groupPane' }" data-tab="groupPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('groupPane')">Grup Konglomerat</button>
-            <!-- <button :class="{ on: currentTab === 'govPane' }" data-tab="govPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('govPane')">Kepemilikan Negara</button> -->
             <button :class="{ on: currentTab === 'instPane' }" data-tab="instPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('instPane')">Investor Institusi</button>
             <button :class="{ on: currentTab === 'shadowPane' }" data-tab="shadowPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('shadowPane')">Jaringan Tersembunyi</button>
             <button :class="{ on: currentTab === 'insiderPane' }" data-tab="insiderPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('insiderPane')">Pergerakan ≥5%</button>

@@ -1,5 +1,5 @@
 <script setup>
-// Profile Tab partial component
+// Profile Tab partial component matching PRD Avenir-Terminal-20.html
 </script>
 
 <template>
@@ -29,8 +29,40 @@
       </div>
 
       <div class="card">
-        <div class="chd"><div class="t">Struktur Pemegang Saham &amp; Manajemen</div><div class="h">rekap data emiten</div></div>
-        <div id="pfInfo"></div>
+        <div class="chd"><div class="t">Tren Fundamental Kuartalan</div><div class="h">8 kuartal terakhir &middot; data riil</div></div>
+        <div class="rsk-cw h300"><canvas id="pfQChart"></canvas></div>
+      </div>
+
+      <!-- PROFIL PERUSAHAAN -->
+      <div class="card">
+        <div class="chd"><div class="t">Profil Perusahaan</div><div class="h" id="pfCoMeta">&mdash;</div></div>
+        <div id="pfCoDesc"></div>
+      </div>
+
+      <!-- UBO & FILE UPLOAD DARIPANEL ADMIN -->
+      <div class="card" id="pfUboCard" style="display:none">
+        <div class="chd">
+          <div class="t">Pemilik Manfaat Akhir (UBO) &amp; Struktur Pengendali</div>
+          <div class="h" id="pfUboMeta">Keterbukaan Informasi &amp; Admin Input</div>
+        </div>
+        <div id="pfUboContent"></div>
+      </div>
+
+      <!-- STUKTUR PEMEGANG SAHAM (KSEI REAL DATA) -->
+      <div class="card">
+        <div class="chd"><div class="t">Struktur Pemegang Saham</div><div class="h" id="pfOwnAsof">&mdash;</div></div>
+        <div class="own-toggle" id="pfOwnToggle">
+          <button data-mode="1" class="on">&gt; 1%</button><button data-mode="100">100%</button>
+        </div>
+        <div class="own-bar" id="pfOwnBar"></div>
+        <div class="own-legend" id="pfOwnLegend"></div>
+        <table class="own-table" id="pfOwnTable"></table>
+        <div class="srcline" id="pfOwnSrc"></div>
+      </div>
+
+      <div class="rsk-grid2">
+        <div class="card"><div class="chd"><div class="t">Peer Sub-Industri</div><div class="h">urut skor komposit</div></div><div class="peerlist" id="pfPeers"></div></div>
+        <div class="card"><div class="chd"><div class="t">Posisi di Universe</div></div><table class="rsk-stat" id="pfRank"></table></div>
       </div>
 
     </div>

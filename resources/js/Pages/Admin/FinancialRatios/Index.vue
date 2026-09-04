@@ -848,7 +848,7 @@ const formatDate = (dateString) => {
               @click="modalSubTab = 'logs'"
               :class="['px-4 py-2.5 text-xs font-semibold border-b-2 transition-all cursor-pointer', modalSubTab === 'logs' ? 'border-emerald-500 text-emerald-400' : 'border-transparent text-slate-400 hover:text-slate-200']"
             >
-              Log Penarikan API Sectors ({{ selectedDetailData?.logs?.length || 0 }})
+              Log Penarikan API ({{ selectedDetailData?.logs?.length || 0 }})
             </button>
           </div>
 
@@ -992,25 +992,35 @@ const formatDate = (dateString) => {
                   <table class="w-full text-left text-xs text-slate-300">
                     <thead class="bg-[#18221f] text-slate-400 uppercase font-semibold">
                       <tr>
-                        <th class="px-4 py-2.5">Endpoint API</th>
+                        <th class="px-4 py-2.5">Provider API</th>
+                        <th class="px-4 py-2.5">Endpoint / Symbol</th>
                         <th class="px-4 py-2.5 text-center">Status</th>
-                        <th class="px-4 py-2.5 text-center">Credits Used</th>
+                        <th class="px-4 py-2.5 text-center">Credits</th>
+                        <th class="px-4 py-2.5">Detail Catatan / Status Log</th>
                         <th class="px-4 py-2.5">Waktu Exec</th>
                       </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-800 font-mono">
                       <tr v-if="!selectedDetailData.logs || selectedDetailData.logs.length === 0">
-                        <td colspan="4" class="px-4 py-6 text-center text-slate-500 font-sans">Belum ada log penarikan API Sectors untuk emiten ini.</td>
+                        <td colspan="6" class="px-4 py-6 text-center text-slate-500 font-sans">Belum ada log penarikan API untuk emiten ini.</td>
                       </tr>
                       <tr v-for="log in selectedDetailData.logs" :key="log.id" class="hover:bg-slate-800/30">
-                        <td class="px-4 py-2.5 text-slate-200">{{ log.endpoint }}</td>
+                        <td class="px-4 py-2.5 font-bold">
+                          <span :class="['px-2 py-0.5 rounded text-[10px] uppercase font-mono tracking-wider', log.provider === 'sectors_app' ? 'bg-emerald-950 text-emerald-300 border border-emerald-800/60' : 'bg-cyan-950 text-cyan-300 border border-cyan-800/60']">
+                            {{ log.provider || 'SECTORS_APP' }}
+                          </span>
+                        </td>
+                        <td class="px-4 py-2.5 text-slate-200 font-mono max-w-[200px] truncate" :title="log.endpoint">{{ log.endpoint }}</td>
                         <td class="px-4 py-2.5 text-center">
-                          <span :class="['px-2 py-0.5 rounded-full text-xxs font-semibold', log.status === 'success' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400']">
+                          <span :class="['px-2 py-0.5 rounded-full text-xxs font-semibold', log.status === 'success' ? 'bg-emerald-500/10 text-emerald-400' : log.status === 'warning' ? 'bg-amber-500/10 text-amber-400' : 'bg-red-500/10 text-red-400']">
                             {{ log.status }}
                           </span>
                         </td>
-                        <td class="px-4 py-2.5 text-center font-bold text-purple-400">{{ log.credits_used }}</td>
-                        <td class="px-4 py-2.5 text-slate-400 font-sans text-xxs">{{ formatDate(log.created_at) }}</td>
+                        <td class="px-4 py-2.5 text-center font-bold text-purple-400">{{ log.credits_used || 0 }}</td>
+                        <td class="px-4 py-2.5 font-sans text-xs text-slate-300">
+                          {{ log.error_message || (log.status === 'success' ? 'Berhasil menarik data' : '-') }}
+                        </td>
+                        <td class="px-4 py-2.5 text-slate-400 font-sans text-xxs whitespace-nowrap">{{ formatDate(log.created_at || log.started_at) }}</td>
                       </tr>
                     </tbody>
                   </table>

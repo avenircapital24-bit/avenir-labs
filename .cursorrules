@@ -24,7 +24,10 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
 - **`docs/PRD/rules-panel-5-6-7-sync.md`**: Baca ini WAJIB jika mengerjakan atau merubah fitur **Desk Brief Intelligence (Panel 5, 6 & 7 RRG)**. Berisi standarisasi parameter RRG, optimasi Fast-Path JSON, aturan import data EOD, dan sinkronisasi tanggal.
 - **`docs/PRD/ownership/rules-ownership-intelligence.md`**: Baca ini WAJIB jika mengerjakan atau merubah fitur **Ownership Intelligence & Jaringan Kepemilikan (`NetworkPane.vue`)**. Berisi spesifikasi UI/UX acuan `Avenir-OwnershipIntelligence-35-deskbrief-ui.html`, data mapping `Ownership_Mapping-3.xlsx`, integrasi icon master sektor `/admin/master-stock`, serta baseline database `db_avenir_live_backup_2026-07-30.sql`.
 - **`docs/20-Avenir-Terminal-Specification.md`**: Baca ini WAJIB jika Anda mengerjakan atau mengubah fitur **Avenir Terminal** (`/desk-brief/terminal` atau `/avenir-terminal`). Dokumen ini berisi arsitektur 8 modul per-emiten, prinsip P1–P7, pemetaan skema database, serta aturan integrasi API dan frontend.
+- **`docs/21-SEO-Optimization-Specification.md`**: Baca ini WAJIB jika Anda mengerjakan atau mengubah fitur **Artikel, News, & Katalog Riset**. Dokumen ini berisi spesifikasi 10 kolom SEO CMS, smart fallback trait `HasSeoMeta`, komponen `SeoFormAccordion.vue`, serta standar JSON-LD Structured Data Google Search Console.
 - **`docs/PRD/watchlist/PRD-Avenir-Watchlist.pdf` & `docs/PRD/watchlist/Avenir-Watchlist-4.html`**: Baca ini WAJIB jika Anda mengerjakan atau mengubah fitur **Watchlist** (`/watchlist`). Dokumen ini berisi arsitektur 29 screener otomatis, struktur data 4 menu platform, spesifikasi UI/UX, dan evaluasi rekam jejak.
+- **`docs/PRD/310826/PRD-Avenir-Makro.pdf`**: Baca ini WAJIB jika Anda mengerjakan atau mengubah fitur **Desk Brief (Seksi 4b Siklus Makro, Seksi 4c Fear & Greed Speedometer Gauge, dan Panel 7 RRG Sector Rotation)** (Versi 31 Agustus 2026).
+- **`docs/PRD/310826/PRD-Avenir-Kinerja.pdf`**: Baca ini WAJIB jika Anda mengerjakan atau mengubah fitur **Watchlist (Simulasi Portofolio & Kartu Kinerja Konsensus)** (Versi 29 Agustus 2026).
 
 
 ---
@@ -47,13 +50,19 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
    - **Fast-Path Caching (< 50ms)**: Data screener harian disimpan di `storage/app/watchlist_latest.json` untuk pembacaan langsung tanpa overhead database query.
    - **Otomasi Backend Screener Engine & DB Sync**: Perintah `php artisan watchlist:calculate` (Python Engine) selain memperbarui `watchlist_latest.json`, WAJIB secara otomatis meng-insert/upsert data evaluasi rekam jejak sinyal ke dalam tabel database MySQL `screener_outcome` dan `market_outcome` (horizon 1, 3, 5 hari bursa). DILARANG membuat CMS CRUD manual per-screener di admin panel.
 
-### 📌 Ringkasan Aturan Khusus Desk Brief & RRG (Panel 5, 6 & 7):
+### 📌 Ringkasan Aturan Khusus Desk Brief, Makro, Fear/Greed & RRG (Panel 4b, 4c, 5, 6 & 7):
 
-1. **Parameter Standar RRG (Panel 7 - Sector Rotation)**:
-   - **Parameter Matematis**: `RS-Ratio EMA-8`, `Momentum Lag 8 Sesi` (`span=8, lag=8`), dan `Window 25 Sesi Perdagangan Harian` (`days=25`). DILARANG KERAS mengubah `span/lag` ke nilai acak (seperti 3 atau 5) atau merusak rentang 25 sesi.
-   - **Winsorization Z-Score**: Z-score RRG WAJIB di-clip pada `[-3.0, +3.0]` di `rrg_jdk.py` untuk mencegah saham receh/gorengan merusak skala visual chart.
-   - **Fast-Path Performance (< 50ms)**: Di `DeskBriefController.php`, selalu baca cache JSON RRG (`rrg_sector.json` & `rrg_stocks.json`) langsung jika file ada. DILARANG mengekspor 150.000 baris CSV di setiap HTTP request saat cache JSON sudah tersedia.
-   - **Pembersihan Cache**: Jalankan `php artisan python:clear-cache` setiap kali mengunggah atau meng-import data EOD baru.
+1. **Perbaikan Total RRG (Panel 7 - Sector Rotation)**:
+   - **Normalisasi Rasio (DILARANG MENGGUNAKAN SKOR-Z)**: Normalisasi RRG WAJIB menggunakan **Rasio terhadap Rata-rata Bergerak (Moving Average Ratio)** `RS-Ratio(s,t) = 100 * RS(s,t) / MA(RS(s), t, W)` dengan `W = 100 sesi` (dihitung bila jendela terisi ≥ 60%). Normalisasi skor-z DILARANG KERAS karena menyebabkan sebaran RRG menyempit nyaris nol (~1.87) dan 10 sektor berimpit di garis $x=100.0$.
+   - **EMA Perataan & Jeda Momentum 10 Sesi**: `R(s,t) = EMA(RS-Ratio(s), 8)`, `RS-Mom(s,t) = 100 + [ R(s,t) - R(s, t-L) ]` dengan `L = 10 sesi` (**Gunakan SELISIH R, BUKAN RASIO** agar kedua sumbu bersatuan sebanding dan kuadran simetris).
+   - **Kuadran & Syarat Rotasi Sah**: Kuadran dipotong pada $(100, 100)$ (`Leading`, `Weakening`, `Lagging`, `Improving`). Titik kuadran baru **WAJIB bertahan ≥ 3 sesi berturut-turut** untuk menyaring getaran semu di sekitar garis 100.
+   - **Benchmark Acak/Official**: Acuan RRG WAJIB menggunakan **IHSG Resmi**, BUKAN rata-rata sektor.
+   - **Visual & Penghindaran Tabrakan Label**: Sumbu simetris terhadap 100 (bentang = maks simpangan $\times 1.18$, minimal $\pm 2$). Label sektor menempel di titik terkini **tanpa kotak latar**, garis penunjuk menyiku, mengarah keluar dari pusat (titik di kanan 100 label ke kanan, titik di kiri 100 label ke kiri) agar tidak menutupi titik. Ekor memekat menuju titik terkini (5–20 sesi).
+
+2. **Spesifikasi Kartu Dual Makro (Seksi 4b & 4c)**:
+   - **Seksi 4b - Siklus Makro**: Menjawab posisi pasar dalam siklus panjang. Menggunakan **Skor-Z 6 Komponen** (`K1` Keluasan MA200, `K2` Posisi Indeks Rata-rata Rasio harga/sesi dasar non-IHSG, `K3` Jarak Puncak `idx/max(idx)`, `K4` Net Foreign/Vol, `K5` Order Book `(BV-OV)/(BV+OV)` weighted transactions, `K6` Partisipasi `median{F/MA(F,20)}`). 5 Fase Persentil: Extreme Bear (<q10), Bear (q10–q35), Early Bull (q35–q55), Bull (q55–q85), Overheated Bull (≥q85).
+   - **Seksi 4c - Fear & Greed**: Menjawab tingkat ketakutan/kepanasan pasar harian. Menggunakan **Speedometer Gauge 180°** (0 di 180°/kiri, 100 di 0°/kanan, 1,8°/poin). **Rata-rata Persentil 5 Komponen** (F1 Kekuatan Harga 20-sesi 2% tolerance, F2 Keluasan Volume Transaksi, F3 Volatilitas Dibalik `-median{sd}`, F4 Foreign Flow K4, F5 Order Book K5). 5 Pita Batas Tetap: Extreme Fear (<25), Fear (25–45), Neutral (45–55), Greed (55–75), Extreme Greed (≥75).
+   - **Responsive Layout**: Layar $\ge 900\text{px}$ berdampingan (Siklus 8 kolom, Gauge 4 kolom). Layar $< 900\text{px}$ **bertumpuk dengan Gauge 4c di ATAS dan Siklus Makro 4b di BAWAH** (karena gauge 4c lebih cepat dibaca dalam satu pandangan).
 
 2. **Otomasi Import Data EOD (Stock Summary)**:
    - Gunakan `php artisan eod:import-stored-files` untuk memindai dan meng-import semua file Excel fisik di `storage/app/private/` ke tabel `stock_prices` dan `foreign_flow_daily`.
@@ -81,12 +90,32 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
    - **Pemisahan Menu CMS Admin**:
      - **`/admin/master-stock`** (`MasterStockController`): Tempat pengelolaan data master emiten (`master_stocks`), profil, sektor, rasio keuangan, serta penarikan/sinkronisasi laporan keuangan emiten 5 tahun ke tabel `emiten_financials`.
      - **`/admin/eod-uploads`** (`EodUploadController`): Khusus mengunggah dan memproses file Excel harian *Stock Summary IDX* ke tabel `stock_prices` dan `foreign_flow_daily`. DILARANG mencampur logika sync API emiten ke menu ini.
+
 6. **Aturan Pengembangan Avenir Terminal (`/desk-brief/terminal` atau `/avenir-terminal`)**:
+   - **9 Modul Analisis**: Fundamental (`FA`), Finansial Mentahan (`FS` — disebelah kanan Fundamental), Technical & Risk (`TA`), Transaksi (`TX`), Pola (`PT`), Algo (`AL`), Quant (`QT`), Flow (`FL`), Profile (`PF`).
    - **Prinsip P1–P7**: P1 No Data Fabrication (`null` jika tidak ada, bukan 0/forward-fill), P2 Mandatory Dummy Labeling (`is_dummy: true` & badge demo), P3 Python Single Source of Truth, P4 Anomali Ditandai (EPS negatif & P/E laba rugi `null`), P5 Random Benchmark Gate (sinyal live wajib lolos benchmark acak), P6 Regular Market Foreign Flow (pasar reguler saja, dilarang mencampur pasar negosiasi), P7 Ownership Labeling Boundaries (scripless KSEI ≥5% berstatus `partial: true` dilarang melabeli sisa persentase sebagai "masyarakat").
    - **Arsitektur API**: Domain `api.avenir.internal/v1` pada PRD client adalah placeholder konseptual. Aplikasi berbasis Monolitik Laravel 13 + Vue 3 (Inertia v2), sehingga seluruh endpoint dilayani via relative path Laravel internal (`/api/emiten/{symbol}/*` di `routes/web.php`).
    - **Ukuran Assets**: Footprint HTML/JS < 500 KB, data dilayani via internal API endpoints.
    - **Parser CSV**: Mendukung eksplisit format Indonesia (`DD/MM/YYYY`, desimal koma) dan Inggris (`MM/DD/YYYY`, desimal titik). DILARANG MENEBAK format agar harga dan tanggal tidak terdistorsi.
+   - **Konversi Wajib USD ke IDR (Rupiah)**: Seluruh data laporan keuangan yang ber-denominasi USD (seperti emiten AADI, ADRO, dsb.) WAJIB dikonversi ke Rupiah (IDR) menggunakan kurs USD/IDR (~16.000 IDR/USD atau kurs periode terkait) pada pipeline backend/parser/command agar seluruh grafik dan tabel di Avenir Terminal konsisten dalam satuan Miliar IDR (Rp).
+   - **Modul Nilai Intrinsik (Tab Fundamental `FA`)**: Kartu Nilai Intrinsik WAJIB dimuat langsung dari data riil laporan keuangan (`emiten_financials` & `QREAL`), DILARANG KERAS menggunakan data dummy/hardcoded. Perhitungan DCF (Arus Kas Diskonto), Pembanding Industri (Relative Valuation), dan Diskonto Dividen (DDM) harus secara dinamis mengambil basis FCF, CFO, CFI, Utang Bersih, EPS, BVPS, dan DPS dari database riil yang dibangun via `php artisan terminal:build-data`.
+   - **Integrasi Yahoo Finance Real-time (RapidAPI)**: Penarikan candlestick intraday (`1m`, `5m`, `15m`, `1d`) untuk saham IDX (`SYMBOL.JK`) dan IHSG (`^JKSE`) dilayani via endpoint `/api/terminal/realtime-chart/{symbol}` berbasis RapidAPI Yahoo Finance (`yahoo-finance166.p.rapidapi.com`) dengan caching `60-180s` untuk efisiensi kuota dan sinkronisasi harga jam bursa.
+   - **Jaminan Distribusi Dataset Extended (Zero Data Hole)**: Perintah `php artisan terminal:build-data` WAJIB menyimpan file `avenir-terminal-data-extended.js` secara ganda ke `public/js/` DAN `storage/app/terminal/`. Route `/js/avenir-terminal-data-extended.js` wajib memiliki *resilient fallback* agar 100% emiten di 9 modul analisis dapat dimuat secara konsisten tanpa ada area/kartu yang berlubang atau kosong.
+
 7. **Penggunaan SweetAlert2 (`Swal.fire`) untuk Notifikasi & Dialog Konfirmasi**:
    - Selalu gunakan SweetAlert2 (`Swal.fire`) untuk semua dialog konfirmasi (seperti konfirmasi hapus data) dan alert pesan sukses/error di seluruh komponen Admin Panel maupun Frontend. DILARANG MENGGUNAKAN `window.confirm()` atau `window.alert()` bawaan browser.
+
+8. **Aturan Standar Optimasi SEO CMS (Artikel, News, & Katalog Riset)**:
+   - **10 Kolom Wajib SEO**: Setiap pembacaan dan pengolahan data konten (`articles`, `news`, `research`) WAJIB mendukung 10 parameter SEO: `title` (Headline), `seo_title`, `meta_description`, `seo_keywords`, `slug`, `canonical_url`, `og_title`, `og_description`, `og_image`, `schema_type` (`Article`/`NewsArticle`/`Report`), dan `structured_data` (JSON-LD).
+   - **Prinsip Smart Fallback**: DILARANG KERAS membiarkan tag meta kosong jika kolom SEO opsional di database dikosongkan. Gunakan Trait `App\Traits\HasSeoMeta` untuk secara otomatis menurunkan nilai fallback dari `title`, `excerpt/subtitle`, `cover_image/image`, dan URL publik halaman.
+   - **Form CMS & JSON-LD**: Setiap perubahan form Admin (`CreateEdit.vue`) wajib menyertakan komponen `SeoFormAccordion.vue` yang menampilkan live preview Google Search, kartu Open Graph, indikator jumlah karakter (60 & 160 huruf), dan pratinjau JSON-LD Schema.org.
+
+9. **Aturan Khusus Desk Brief Panel 4 (4a Regime & Flow, 4b Siklus Makro, 4c Fear & Greed)**:
+   - **4a Filter Tanggal per Tipe Grafik**:
+     - Tipe **`Regime Score`**: WAJIB dibatasi mulai tanggal **1 Juli 2026** (`2026-07-01`) agar garis datar awal 50 sebelum Juli 2026 tidak muncul di grafik.
+     - Tipe **`Market Stress Engine`** & **`Foreign Flow Momentum`**: DILARANG KERAS dipotong dari bulan Juli 2026. Keduanya WAJIB menampilkan riwayat historis real sejak **1 Januari 2025** (`2025-01-01`), sekaligus membuang garis datar dummy 50 periode 2020-2024.
+   - **4b (Siklus Makro) & 4c (Fear & Greed) Data Real**:
+     - DILARANG KERAS membiarkan Panel 4b & 4c me-render nilai fallback hardcoded dummy (Skor F&G 43 Fear atau Z-Score Makro -1,26 Bear) pada lingkungan live.
+     - Datanya WAJIB dihitung dan di-pass secara dinamis dari database (`MarketStanceDaily`, `MarketSnapshot`, `StockPrice`, `MasterStock`) via `DeskBriefController.php` dan `macro_fear_greed_engine.py`.
 
 **PENTING**: Jika instruksi dari pengguna kurang jelas atau Anda ragu mengenai struktur data, selesaikan dengan bertanya terlebih dahulu. Selalu berikan jawaban megenai analisa yang singkat, padat, dan langsung ke inti.

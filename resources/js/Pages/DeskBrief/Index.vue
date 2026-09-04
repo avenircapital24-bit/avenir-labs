@@ -1,7 +1,8 @@
 <script setup>
-import { computed, ref, onMounted } from 'vue';
+import { computed, ref, onMounted, onUnmounted } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import AppLoader from '@/Components/AppLoader.vue';
 import IhsgChart from './Partials/IhsgChart.vue';
 import DeskBriefHeatmap from './Partials/DeskBriefHeatmap.vue';
 import DeskBriefPanel4 from './Partials/DeskBriefPanel4.vue';
@@ -39,6 +40,8 @@ const props = defineProps({
   rrgStocks:   { type: Object, default: null },
   sectorStocks: { type: Object, default: () => ({}) },
   macroHistory: { type: Object, default: () => ({}) },
+  macroCycle: { type: Object, default: null },
+  fearGreed: { type: Object, default: null },
   processingStatus: { type: Object, default: () => ({ is_processing: false }) },
 });
 
@@ -362,18 +365,53 @@ function hideTip() {
   tipVisible.value = false;
 }
 
-// Animated score on mount
+const isDeskBriefLoading = ref(true);
+const loadProgress = ref(15);
+const loadError = ref(null);
+let progressInterval = null;
+
+function reloadPage() {
+  window.location.reload();
+}
+
+// Animated score & AppLoader transition on mount
 onMounted(() => {
-  const target = brief.value.marketStance.score;
-  const duration = 1200;
-  const step = 16;
-  const increment = target / (duration / step);
-  let current = 0;
-  const timer = setInterval(() => {
-    current = Math.min(current + increment, target);
-    animatedScore.value = Math.round(current);
-    if (current >= target) clearInterval(timer);
-  }, step);
+  const safetyTimer = setTimeout(() => {
+    isDeskBriefLoading.value = false;
+  }, 500);
+
+  try {
+    progressInterval = setInterval(() => {
+      if (loadProgress.value < 90) {
+        loadProgress.value += Math.min(20, (90 - loadProgress.value) * 0.35);
+      }
+    }, 100);
+
+    setTimeout(() => {
+      loadProgress.value = 100;
+      if (progressInterval) clearInterval(progressInterval);
+      isDeskBriefLoading.value = false;
+      clearTimeout(safetyTimer);
+    }, 250);
+
+    const target = brief.value?.marketStance?.score ?? 50;
+    const duration = 1200;
+    const step = 16;
+    const increment = target / (duration / step);
+    let current = 0;
+    const timer = setInterval(() => {
+      current = Math.min(current + increment, target);
+      animatedScore.value = Math.round(current);
+      if (current >= target) clearInterval(timer);
+    }, step);
+  } catch (e) {
+    console.error('DeskBrief mount error:', e);
+    isDeskBriefLoading.value = false;
+  }
+});
+
+onUnmounted(() => {
+  if (progressInterval) clearInterval(progressInterval);
 });
 
 // ──────────────────────────────────────────────
@@ -713,10 +751,20 @@ function getConfClass(label) {
         <meta name="geo.position" content="-0.789275;113.921327" />
         <meta name="ICBM" content="-0.789275, 113.921327" />
         <meta name="language" content="id-ID" />
-        <meta name="view-transition" content="same-origin" />
     </Head>
   <AppLayout>
     <Head title="Desk Brief - Avenir" />
+    
+    <!-- Professional Full-Screen App Loader -->
+    <AppLoader 
+      :show="isDeskBriefLoading" 
+      title="Memuat Intelligence Desk Brief..."
+      subtitle="Menyiapkan Radar Pasar 7 Panel, Matriks Rotasi Sektoral, & Engine Regime"
+      :progress="loadProgress"
+      :error="loadError"
+      @retry="reloadPage"
+    />
+
     <div class="deskbrief-page ">
 
 <div v-if="isPreview" class="preview-banner">
@@ -991,7 +1039,7 @@ function getConfClass(label) {
     </div>
 
     <!-- 4. REGIME TREND CHART -->
-    <DeskBriefPanel4 :historical-scores="props.historicalScores" :ihsg-history="props.ihsgHistory" />
+    <DeskBriefPanel4 :macro-cycle="props.macroCycle" :fear-greed="props.fearGreed" :historical-scores="props.historicalScores" :ihsg-history="props.ihsgHistory" />
 
     <!-- 5. SIGNAL CONFLUENCE -->
     <DeskBriefPanel5 :date="props.date" :conf-data="props.conf" />
@@ -1002,31 +1050,34 @@ function getConfClass(label) {
     <!-- 7. SECTOR ROTATION -->
     <DeskBriefPanel7 :rrg-sector="props.rrgSector" :rrg-stocks="props.rrgStocks" />
 
-    <!-- 8. CATALYST CALENDAR -->
-    <DeskBriefCalendar :catalysts="brief.catalysts" />
+    <!-- 8 & 9 LEFT CONTAINER: CATALYST CALENDAR (TOP) + RISK MONITOR (BOTTOM) -->
+    <div class="span5 flex flex-col gap-[14px]">
+      <!-- 8. CATALYST CALENDAR -->
+      <DeskBriefCalendar :catalysts="brief.catalysts" />
 
-    <!-- 9. RISK MONITOR -->
-    <div class="card span4">
-      <div class="chd"><div class="t"><b>9.</b>RISK MONITOR</div><div class="meta amb">↑ rising</div></div>
-      <div class="risk">
-        <div class="rkr"><span class="n">US Policy / Rates Shock</span><span class="lvl lvl-high"><span class="dt"></span>High ▲</span></div>
-        <div class="rkr"><span class="n">Geopolitical Tension</span><span class="lvl lvl-high"><span class="dt"></span>High</span></div>
-        <div class="rkr"><span class="n">Global Recession Risk</span><span class="lvl lvl-med"><span class="dt"></span>Medium</span></div>
-        <div class="rkr"><span class="n">China Growth Slowdown</span><span class="lvl lvl-med"><span class="dt"></span>Medium</span></div>
-        <div class="rkr"><span class="n">Commodity Price Shock</span><span class="lvl lvl-med"><span class="dt"></span>Medium</span></div>
-        <div class="rkr"><span class="n">IDR Volatility</span><span class="lvl lvl-low"><span class="dt"></span>Low ▲</span></div>
-        <div class="rkr"><span class="n">Domestic Policy Risk</span><span class="lvl lvl-low"><span class="dt"></span>Low</span></div>
+      <!-- 9. RISK MONITOR -->
+      <div class="card w-full">
+        <div class="chd"><div class="t"><b>9.</b>RISK MONITOR</div><div class="meta amb">↑ rising</div></div>
+        <div class="risk">
+          <div class="rkr"><span class="n">US Policy / Rates Shock</span><span class="lvl lvl-high"><span class="dt"></span>High ▲</span></div>
+          <div class="rkr"><span class="n">Geopolitical Tension</span><span class="lvl lvl-high"><span class="dt"></span>High</span></div>
+          <div class="rkr"><span class="n">Global Recession Risk</span><span class="lvl lvl-med"><span class="dt"></span>Medium</span></div>
+          <div class="rkr"><span class="n">China Growth Slowdown</span><span class="lvl lvl-med"><span class="dt"></span>Medium</span></div>
+          <div class="rkr"><span class="n">Commodity Price Shock</span><span class="lvl lvl-med"><span class="dt"></span>Medium</span></div>
+          <div class="rkr"><span class="n">IDR Volatility</span><span class="lvl lvl-low"><span class="dt"></span>Low ▲</span></div>
+          <div class="rkr"><span class="n">Domestic Policy Risk</span><span class="lvl lvl-low"><span class="dt"></span>Low</span></div>
+        </div>
+        <div class="rkidx"><div><div class="lab">Risk Index (Composite)</div><div class="rkbar" style="width:148px"><i style="width:55%"></i></div></div><div class="v">55<span style="font-size:11px;color:var(--muted)">/100</span></div></div>
+        <div class="csrc">Transition watch: yield SBN &gt; 7.0% atau DXY break → naikkan ke Defensive.</div>
       </div>
-      <div class="rkidx"><div><div class="lab">Risk Index (Composite)</div><div class="rkbar" style="width:148px"><i style="width:55%"></i></div></div><div class="v">55<span style="font-size:11px;color:var(--muted)">/100</span></div></div>
-      <div class="csrc">Transition watch: yield SBN &gt; 7.0% atau DXY break → naikkan ke Defensive.</div>
     </div>
 
-    <!-- 10. ANALYST TAKEAWAY -->
-    <div class="card span4">
+    <!-- 10. ANALYST TAKEAWAY (RIGHT WIDE COLUMN) -->
+    <div class="card span7">
       <div class="chd"><div class="t"><b>10.</b>ANALYST TAKEAWAY</div></div>
-      <div class="analyst-takeaway-content rich-text-content" style="font-size:12px;line-height:1.6;color:var(--ink2);text-align:justify;" v-html="brief.analyst.quote"></div>
-      <div class="byline" style="margin-top:13px">
-        <img src="/favicon.png" alt="Avenir" style="width:28px;height:28px;border-radius:50%;object-fit:contain;background:#fff;" />
+      <div class="analyst-takeaway-content rich-text-content" style="font-size:13px;line-height:1.65;color:var(--ink2);text-align:justify;" v-html="brief.analyst.quote"></div>
+      <div class="byline" style="margin-top:16px">
+        <img src="/favicon.png" alt="Avenir" style="width:32px;height:32px;border-radius:50%;object-fit:contain;background:#fff;" />
         <div><div class="nm">{{ brief.analyst.author }}</div><div class="rl">{{ brief.analyst.role }} · reviewed</div></div>
       </div>
       <div class="picks" v-if="brief.analyst.topPicks && brief.analyst.topPicks.length">
@@ -1178,7 +1229,7 @@ function getConfClass(label) {
 .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px;margin-top:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:15px 16px;min-width:0;display:flex;flex-direction:column}
 .span3{grid-column:span 3}.span4{grid-column:span 4}.span5{grid-column:span 5}
-.span6{grid-column:span 6}.span8{grid-column:span 8}.span12{grid-column:span 12}
+.span6{grid-column:span 6}.span7{grid-column:span 7}.span8{grid-column:span 8}.span12{grid-column:span 12}
 .chd{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
 .chd .t{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink2);font-weight:700}
 .chd .t b{color:#888888;font-weight:700;margin-right:5px}
@@ -1545,7 +1596,7 @@ function getConfClass(label) {
     display: flex;
     flex-direction: column;
   }
-  .span3, .span4, .span5, .span6, .span8, .span12 {
+  .span3, .span4, .span5, .span6, .span7, .span8, .span12 {
     grid-column: span 12;
     width: 100%;
   }

@@ -1,10 +1,43 @@
 <script setup>
-import { ref, watch } from 'vue';
+import { ref, watch, computed, onMounted, onUnmounted } from 'vue';
 import { Head, useForm, Link } from '@inertiajs/vue3';
 import MitraLayout from '@/Layouts/MitraLayout.vue';
-import { Save, ChevronLeft, Image as ImageIcon, FileCode } from '@lucide/vue';
+import { 
+  Save, ChevronLeft, Image as ImageIcon, Info, Table as TableIcon, 
+  BarChart3, Plus, X, Check, HelpCircle, AlertTriangle, Maximize2, Minimize2, Trash2, Eye,
+  AlignLeft, AlignCenter, AlignRight, Scissors, RotateCw, Crop, FileCode
+} from '@lucide/vue';
 import { QuillEditor } from '@vueup/vue-quill';
+import Quill from 'quill';
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
+import QuillBetterTable from 'quill-better-table';
+import 'quill-better-table/dist/quill-better-table.css';
+
+import Cropper from 'cropperjs';
+import 'cropperjs/dist/cropper.css';
+
+try {
+  if (Quill && typeof Quill.register === 'function') {
+    Quill.register({
+      'modules/better-table': QuillBetterTable
+    }, true);
+
+    const Inline = Quill.import('blots/inline');
+    if (Inline) {
+      class CustomTableBtnFormat extends Inline {
+        static blotName = 'customTableBtn';
+        static tagName = 'span';
+      }
+      class CustomChartBtnFormat extends Inline {
+        static blotName = 'customChartBtn';
+        static tagName = 'span';
+      }
+      Quill.register(CustomTableBtnFormat, true);
+      Quill.register(CustomChartBtnFormat, true);
+    }
+  }
+} catch (e) {}
+import SeoFormAccordion from '@/Components/Admin/SeoFormAccordion.vue';
 
 const props = defineProps({
   article: {
@@ -22,39 +55,36 @@ const form = useForm({
   badge: props.article?.badge || '',
   excerpt: props.article?.excerpt || '',
   content: props.article?.content || '',
-  is_paid: props.article?.is_paid ? true : false,
-  status: props.article?.status || 'published',
-  image: ''
+  is_paid: true,
+  status: props.article?.status === 'draft' ? 'draft' : 'pending_approval',
+  image: '',
+  seo_title: props.article?.seo_title || '',
+  meta_description: props.article?.meta_description || '',
+  seo_keywords: props.article?.seo_keywords || '',
+  canonical_url: props.article?.canonical_url || '',
+  og_title: props.article?.og_title || '',
+  og_description: props.article?.og_description || '',
+  og_image: props.article?.og_image || '',
+  schema_type: props.article?.schema_type || 'Article',
+  structured_data: props.article?.structured_data || ''
 });
 
-const localContent = ref(form.content);
-const fileInputRef = ref(null);
-
+const initialContent = ref(props.article?.content || '');
 const hasRawHtmlTags = (str) => {
   return typeof str === 'string' && (
-    str.includes('class=') || 
-    str.includes('<div') || 
-    str.includes('<table') || 
-    str.includes('<style') || 
-    str.includes('<section') || 
-    str.includes('<svg')
+    str.includes('<!DOCTYPE') ||
+    str.includes('<html') ||
+    str.includes('<style') ||
+    str.includes('<table') ||
+    str.includes('<section') ||
+    str.includes('<svg') ||
+    str.includes('<iframe') ||
+    str.includes('class=')
   );
 };
 
+const fileInputRef = ref(null);
 const isRawHtmlMode = ref(hasRawHtmlTags(props.article?.content || form.content));
-
-watch(localContent, (newVal) => {
-  form.content = newVal;
-});
-
-watch(() => form.content, (newVal) => {
-  if (newVal && hasRawHtmlTags(newVal) && !isRawHtmlMode.value) {
-    isRawHtmlMode.value = true;
-  }
-  if (localContent.value !== newVal) {
-    localContent.value = newVal;
-  }
-});
 
 const handleHtmlFileUpload = (e) => {
   const file = e.target.files[0];
@@ -63,25 +93,19 @@ const handleHtmlFileUpload = (e) => {
   reader.onload = (event) => {
     const rawHtml = event.target.result;
     form.content = rawHtml;
-    localContent.value = rawHtml;
     isRawHtmlMode.value = true;
   };
   reader.readAsText(file);
 };
 
-const handleQuillPaste = (e) => {
-  const clipboardData = e.clipboardData || window.clipboardData;
-  if (!clipboardData) return;
-
-  const text = clipboardData.getData('text/plain') || clipboardData.getData('text/html');
-  if (text && hasRawHtmlTags(text)) {
-    e.preventDefault();
-    e.stopPropagation();
-    isRawHtmlMode.value = true;
-    form.content = text;
-    localContent.value = text;
+const onEditorContentUpdate = (newHtml) => {
+  if (quillInstance.value && quillInstance.value.root) {
+    form.content = quillInstance.value.root.innerHTML;
+  } else {
+    form.content = newHtml;
   }
 };
+
 const imagePreview = ref(props.article?.cover_image || null);
 const isDragging = ref(false);
 
@@ -102,7 +126,51 @@ const handleDrop = (e) => {
   }
 };
 
-const submit = () => {
+// Process any Base64 images to permanent storage before submit
+const processBase64ImagesInContent = async (htmlContent) => {
+  if (!htmlContent || !htmlContent.includes('data:image/')) {
+    return htmlContent;
+  }
+
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(htmlContent, 'text/html');
+  const imgs = doc.querySelectorAll('img[src^="data:image/"]');
+
+  if (imgs.length === 0) return htmlContent;
+
+  const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
+
+  for (const img of imgs) {
+    const base64Src = img.getAttribute('src');
+    try {
+      const res = await fetch(route('mitra.articles.upload-base64'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-TOKEN': csrfToken,
+          'Accept': 'application/json',
+        },
+        body: JSON.stringify({ image_base64: base64Src }),
+      });
+      const data = await res.json();
+      if (data.url) {
+        img.setAttribute('src', data.url);
+      }
+    } catch (err) {
+      console.error('Failed to convert base64 image:', err);
+    }
+  }
+
+  return doc.body.innerHTML;
+};
+
+const submit = async () => {
+  let html = quillInstance.value ? quillInstance.value.root.innerHTML : form.content;
+  if (html && html.includes('data:image/')) {
+    html = await processBase64ImagesInContent(html);
+  }
+  form.content = html;
+
   if (isEdit) {
     form.post(route('mitra.articles.update', props.article.id), {
       forceFormData: true,
@@ -114,6 +182,1572 @@ const submit = () => {
     });
   }
 };
+
+const quillInstance = ref(null);
+const editorImageInputRef = ref(null);
+const isUploadingEditorImage = ref(false);
+
+// Rich WordPress / CKEditor Style Toolbar (Undo & Redo included directly inside toolbar)
+const toolbarOptions = [
+  ['undo', 'redo'],
+  [{ header: [1, 2, 3, 4, 5, 6, false] }],
+  ['bold', 'italic', 'underline', 'strike'],
+  [{ color: [] }, { background: [] }],
+  [{ align: [] }],
+  [{ list: 'ordered' }, { list: 'bullet' }],
+  [{ indent: '-1' }, { indent: '+1' }],
+  ['blockquote', 'code-block'],
+  ['link', 'image', 'customTableBtn', 'customChartBtn'],
+  ['clean']
+];
+
+const editorOptions = computed(() => {
+  return {
+    theme: 'snow',
+    modules: {
+      toolbar: toolbarOptions,
+      table: false,
+      'better-table': {
+        operationMenu: {
+          items: {
+            unmergeCells: { text: 'Bagi Sel' }
+          }
+        }
+      },
+      keyboard: {
+        bindings: QuillBetterTable ? QuillBetterTable.keyboardBindings : {}
+      }
+    }
+  };
+});
+
+const addTooltipsToQuillToolbar = (quill) => {
+  const toolbarContainer = quill.container.previousSibling;
+  if (!toolbarContainer) return;
+
+  const tooltipMap = [
+    { selector: '.ql-undo', title: 'Urungkan Perubahan (Undo - Ctrl+Z)' },
+    { selector: '.ql-redo', title: 'Ulangi Perubahan (Redo - Ctrl+Y)' },
+    { selector: '.ql-header .ql-picker-label', title: 'Pilih Format Judul & Paragraf (Heading 1-6)' },
+    { selector: '.ql-bold', title: 'Teks Tebal / Bold (Ctrl+B)' },
+    { selector: '.ql-italic', title: 'Teks Miring / Italic (Ctrl+I)' },
+    { selector: '.ql-underline', title: 'Garis Bawah / Underline (Ctrl+U)' },
+    { selector: '.ql-strike', title: 'Coret Teks / Strikethrough' },
+    { selector: '.ql-color .ql-picker-label', title: 'Ubah Warna Teks (Font Color)' },
+    { selector: '.ql-background .ql-picker-label', title: 'Ubah Warna Latar / Stabilo (Highlight Color)' },
+    { selector: '.ql-align .ql-picker-label', title: 'Perataan Teks (Kiri, Tengah, Kanan, Justify)' },
+    { selector: '.ql-list[value="ordered"]', title: 'Daftar Berurutan Angka (1, 2, 3)' },
+    { selector: '.ql-list[value="bullet"]', title: 'Daftar Poin / Bullet List' },
+    { selector: '.ql-indent[value="-1"]', title: 'Kurangi Indentasi Paragraf' },
+    { selector: '.ql-indent[value="+1"]', title: 'Tambah Indentasi Paragraf' },
+    { selector: '.ql-blockquote', title: 'Format Kutipan Teks (Blockquote)' },
+    { selector: '.ql-code-block', title: 'Format Blok Kode Program / HTML' },
+    { selector: '.ql-link', title: 'Sisipkan / Edit Link URL' },
+    { selector: '.ql-image', title: 'Unggah / Sisipkan Gambar' },
+    { selector: '.ql-customTableBtn', title: 'Buat & Sisipkan Tabel Manual / Copas Excel' },
+    { selector: '.ql-customChartBtn', title: 'Buat & Sisipkan Grafik Riset' },
+    { selector: '.ql-clean', title: 'Hapus Semua Format Teks (Clear Formatting)' }
+  ];
+
+  tooltipMap.forEach(({ selector, title }) => {
+    const els = toolbarContainer.querySelectorAll(selector);
+    els.forEach(el => {
+      el.setAttribute('title', title);
+      el.setAttribute('aria-label', title);
+      const label = el.querySelector('.ql-picker-label');
+      if (label) {
+        label.setAttribute('title', title);
+        label.setAttribute('aria-label', title);
+      }
+    });
+  });
+};
+
+const savedSelectionIndex = ref(null);
+const pendingInsertIndex = ref(null);
+
+const lockInsertIndex = () => {
+  let idx = null;
+  if (quillInstance.value) {
+    try {
+      const sel = quillInstance.value.getSelection();
+      if (sel && typeof sel.index === 'number') {
+        idx = sel.index;
+      }
+    } catch (e) {}
+  }
+  if (idx === null || idx === undefined) {
+    idx = savedSelectionIndex.value;
+  }
+  if ((idx === null || idx === undefined) && quillInstance.value) {
+    idx = Math.max(0, quillInstance.value.getLength() - 1);
+  }
+  pendingInsertIndex.value = idx;
+};
+
+const triggerImageUpload = () => {
+  lockInsertIndex();
+  if (editorImageInputRef.value) {
+    editorImageInputRef.value.value = '';
+    editorImageInputRef.value.click();
+  } else {
+    const tempInput = document.createElement('input');
+    tempInput.type = 'file';
+    tempInput.accept = 'image/*';
+    tempInput.onchange = (e) => handleEditorImageChange(e);
+    tempInput.click();
+  }
+};
+
+const activeSelectedImage = ref(null);
+
+const handleEditorImageClick = (e) => {
+  if (!e || !e.target) return;
+
+  const imgTarget = e.target.tagName === 'IMG' ? e.target : e.target.closest('img');
+  
+  if (imgTarget) {
+    const qlEditor = imgTarget.closest('.ql-editor');
+    if (qlEditor) {
+      if (activeSelectedImage.value && activeSelectedImage.value !== imgTarget) {
+        activeSelectedImage.value.classList.remove('ring-4', 'ring-emerald-500', 'rounded-lg');
+      }
+      imgTarget.classList.add('ring-4', 'ring-emerald-500', 'rounded-lg');
+      activeSelectedImage.value = imgTarget;
+      return;
+    }
+  }
+
+  if (e.target.closest('.image-control-menu') || e.target.closest('.image-control-card')) {
+    return;
+  }
+
+  if (activeSelectedImage.value) {
+    activeSelectedImage.value.classList.remove('ring-4', 'ring-emerald-500', 'rounded-lg');
+    activeSelectedImage.value = null;
+  }
+};
+
+const resizeSelectedImage = (sizePercent) => {
+  if (!activeSelectedImage.value) return;
+  activeSelectedImage.value.style.width = sizePercent + '%';
+  activeSelectedImage.value.style.height = 'auto';
+  if (quillInstance.value?.root) {
+    form.content = quillInstance.value.root.innerHTML;
+  }
+};
+
+const alignSelectedImage = (align) => {
+  if (!activeSelectedImage.value) return;
+  const parentP = activeSelectedImage.value.closest('p') || activeSelectedImage.value.parentElement;
+  if (parentP) {
+    if (align === 'left') {
+      parentP.style.textAlign = 'left';
+    } else if (align === 'center') {
+      parentP.style.textAlign = 'center';
+    } else if (align === 'right') {
+      parentP.style.textAlign = 'right';
+    }
+  }
+  if (quillInstance.value?.root) {
+    form.content = quillInstance.value.root.innerHTML;
+  }
+};
+
+const deleteSelectedImage = () => {
+  if (!activeSelectedImage.value) return;
+  const parentP = activeSelectedImage.value.closest('p');
+  activeSelectedImage.value.remove();
+  if (parentP && parentP.children.length === 0 && !parentP.textContent.trim()) {
+    parentP.remove();
+  }
+  activeSelectedImage.value = null;
+  if (quillInstance.value?.root) {
+    form.content = quillInstance.value.root.innerHTML;
+  }
+};
+
+const getSafeImageSrc = (src) => {
+  if (!src) return '';
+  if (src.startsWith('data:') || src.startsWith('blob:') || src.startsWith('/storage/') || src.includes(window.location.host)) {
+    return src;
+  }
+  return `/api/proxy-image?url=${encodeURIComponent(src)}`;
+};
+
+const rotateImageDirectly = () => {
+  if (!activeSelectedImage.value) return;
+  const img = activeSelectedImage.value;
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  const imageObj = new Image();
+  imageObj.crossOrigin = 'anonymous';
+  imageObj.onload = () => {
+    try {
+      canvas.width = imageObj.height || 400;
+      canvas.height = imageObj.width || 400;
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.rotate((90 * Math.PI) / 180);
+      ctx.drawImage(imageObj, -imageObj.width / 2, -imageObj.height / 2);
+      img.src = canvas.toDataURL('image/png');
+      if (quillInstance.value?.root) {
+        form.content = quillInstance.value.root.innerHTML;
+      }
+    } catch (err) {
+      console.error('Failed to rotate image:', err);
+    }
+  };
+  imageObj.onerror = () => {
+    if (!imageObj.src.includes('/api/proxy-image')) {
+      imageObj.src = `/api/proxy-image?url=${encodeURIComponent(img.src)}`;
+    }
+  };
+  imageObj.src = getSafeImageSrc(img.src);
+};
+
+// ----------------------------------------------------
+// IMAGE CROP MODAL LOGIC (Cropper.js)
+// ----------------------------------------------------
+const showCropModal = ref(false);
+const cropImageSrc = ref('');
+const cropImageElement = ref(null);
+let cropperInstance = null;
+const cropAspectRatio = ref(NaN);
+
+const openCropModal = () => {
+  if (!activeSelectedImage.value) return;
+  cropImageSrc.value = getSafeImageSrc(activeSelectedImage.value.src);
+  showCropModal.value = true;
+
+  setTimeout(() => {
+    if (cropImageElement.value) {
+      if (cropperInstance) {
+        cropperInstance.destroy();
+      }
+      cropperInstance = new Cropper(cropImageElement.value, {
+        aspectRatio: cropAspectRatio.value,
+        viewMode: 1,
+        autoCropArea: 0.9,
+        responsive: true,
+        background: false,
+        checkCrossOrigin: false,
+      });
+    }
+  }, 150);
+};
+
+const changeCropAspectRatio = (ratio) => {
+  cropAspectRatio.value = ratio;
+  if (cropperInstance) {
+    cropperInstance.setAspectRatio(ratio);
+  }
+};
+
+const rotateCropper = (degree) => {
+  if (cropperInstance) {
+    cropperInstance.rotate(degree);
+  }
+};
+
+const zoomCropper = (delta) => {
+  if (cropperInstance) {
+    cropperInstance.zoom(delta);
+  }
+};
+
+const resetCropper = () => {
+  if (cropperInstance) {
+    cropperInstance.reset();
+  }
+};
+
+const applyCroppedImage = () => {
+  if (!cropperInstance || !activeSelectedImage.value) return;
+
+  const canvas = cropperInstance.getCroppedCanvas({
+    maxWidth: 2000,
+    maxHeight: 2000,
+    fillColor: '#fff',
+    imageSmoothingEnabled: true,
+    imageSmoothingQuality: 'high',
+  });
+
+  if (canvas) {
+    const croppedDataUrl = canvas.toDataURL('image/png', 0.92);
+    activeSelectedImage.value.src = croppedDataUrl;
+    if (quillInstance.value?.root) {
+      form.content = quillInstance.value.root.innerHTML;
+    }
+  }
+
+  closeCropModal();
+};
+
+const closeCropModal = () => {
+  if (cropperInstance) {
+    cropperInstance.destroy();
+    cropperInstance = null;
+  }
+  showCropModal.value = false;
+};
+
+const lastClickedParagraphNode = ref(null);
+
+const handleEditorInteraction = (e) => {
+  if (!quillInstance.value || !quillInstance.value.root) return;
+
+  try {
+    const sel = quillInstance.value.getSelection();
+    if (sel && typeof sel.index === 'number') {
+      savedSelectionIndex.value = sel.index;
+    }
+  } catch (err) {}
+
+  if (e && e.target) {
+    let target = e.target;
+    const root = quillInstance.value.root;
+    while (target && target !== root && target.parentNode !== root) {
+      target = target.parentNode;
+    }
+    if (target && target.parentNode === root) {
+      lastClickedParagraphNode.value = target;
+    }
+  }
+};
+
+const onEditorReady = (quill) => {
+  quillInstance.value = quill;
+
+  const QuillClass = quill.constructor || Quill;
+  if (QuillClass && typeof QuillClass.import === 'function') {
+    try {
+      const BlockEmbed = QuillClass.import('blots/block/embed');
+      class CustomTableBlot extends BlockEmbed {
+        static blotName = 'customTable';
+        static tagName = 'div';
+        static className = 'custom-table-wrapper';
+
+        static create(value) {
+          const node = super.create();
+          if (typeof value === 'string') {
+            node.innerHTML = value;
+          } else if (value && value.html) {
+            node.innerHTML = value.html;
+          }
+          return node;
+        }
+
+        static value(node) {
+          return { html: node.innerHTML };
+        }
+      }
+
+      QuillClass.register('blots/customTable', CustomTableBlot, true);
+      QuillClass.register('formats/customTable', CustomTableBlot, true);
+      QuillClass.register(CustomTableBlot, true);
+    } catch (e) {
+      console.warn('CustomTableBlot registration warning:', e);
+    }
+  }
+
+  // Automatic Clipboard Paste Sanitizer: Strip inline dark text colors & white backgrounds
+  if (quill.clipboard && typeof quill.clipboard.addMatcher === 'function') {
+    try {
+      quill.clipboard.addMatcher(Node.ELEMENT_NODE, (node, delta) => {
+        delta.ops.forEach(op => {
+          if (op.attributes) {
+            if (op.attributes.color) {
+              const col = String(op.attributes.color).toLowerCase();
+              if (col === '#000000' || col === '#000' || col === 'black' || col.includes('0, 0, 0') || col.includes('33, 37, 41') || col.includes('rgb(0,') || col.includes('rgb(17,') || col.includes('rgb(21,')) {
+                delete op.attributes.color;
+              }
+            }
+            if (op.attributes.background) {
+              const bg = String(op.attributes.background).toLowerCase();
+              if (bg === '#ffffff' || bg === '#fff' || bg === 'white' || bg.includes('255, 255, 255')) {
+                delete op.attributes.background;
+              }
+            }
+          }
+        });
+        return delta;
+      });
+    } catch (e) {}
+  }
+
+  // Track selection change so we remember exact cursor position before file picker opens!
+  quill.on('selection-change', (range) => {
+    if (range && typeof range.index === 'number') {
+      if (pendingInsertIndex.value === null) {
+        savedSelectionIndex.value = range.index;
+      }
+    }
+  });
+
+  // Patch quill.selection.normalizedToRange & getRange to prevent "r is null" crashes in Quill core when focus is lost during toolbar actions
+  if (quill.selection) {
+    if (typeof quill.selection.normalizedToRange === 'function') {
+      const origNormalizedToRange = quill.selection.normalizedToRange.bind(quill.selection);
+      quill.selection.normalizedToRange = function(range) {
+        if (!range) return null;
+        try {
+          return origNormalizedToRange(range);
+        } catch (e) {
+          return null;
+        }
+      };
+    }
+
+    if (typeof quill.selection.getRange === 'function') {
+      const origGetRange = quill.selection.getRange.bind(quill.selection);
+      quill.selection.getRange = function() {
+        try {
+          return origGetRange();
+        } catch (e) {
+          const fallbackIdx = (pendingInsertIndex.value !== null && pendingInsertIndex.value !== undefined)
+            ? pendingInsertIndex.value
+            : ((savedSelectionIndex.value !== null && savedSelectionIndex.value !== undefined)
+                ? savedSelectionIndex.value
+                : Math.max(0, quill.getLength() - 1));
+          return [{ index: fallbackIdx, length: 0 }, null];
+        }
+      };
+    }
+  }
+
+  // Prevent Quill's scrollIntoView from jumping/scrolling to top on Enter key press
+  if (quill && typeof quill.scrollIntoView === 'function') {
+    quill.scrollIntoView = function() {
+      try {
+        const range = quill.getSelection();
+        if (range) {
+          const bounds = quill.getBounds(range.index);
+          if (bounds) {
+            const editorEl = quill.root;
+            const containerRect = editorEl.getBoundingClientRect();
+            const cursorY = containerRect.top + bounds.top;
+            
+            if (cursorY < 100 || cursorY > window.innerHeight - 100) {
+              window.scrollTo({
+                top: window.scrollY + (cursorY - window.innerHeight / 2),
+                behavior: 'smooth'
+              });
+            }
+          }
+        }
+      } catch (e) {}
+    };
+  }
+
+  // Render SVG icons for Undo, Redo, Table & Chart inside Quill toolbar
+  const undoBtn = quill.container.previousSibling?.querySelector('.ql-undo');
+  if (undoBtn) {
+    undoBtn.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>`;
+  }
+
+  const redoBtn = quill.container.previousSibling?.querySelector('.ql-redo');
+  if (redoBtn) {
+    redoBtn.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>`;
+  }
+
+  const tableBtn = quill.container.previousSibling?.querySelector('.ql-customTableBtn');
+  if (tableBtn) {
+    tableBtn.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>`;
+  }
+
+  const chartBtn = quill.container.previousSibling?.querySelector('.ql-customChartBtn');
+  if (chartBtn) {
+    chartBtn.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>`;
+  }
+
+  const insertBetterTableDirectly = () => {
+    if (!quillInstance.value) return;
+    const quill = quillInstance.value;
+
+    lockInsertIndex();
+    let targetIdx = pendingInsertIndex.value ?? savedSelectionIndex.value;
+    if (targetIdx === null || targetIdx === undefined || targetIdx < 0) {
+      targetIdx = Math.max(0, quill.getLength() - 1);
+    }
+    
+    if (quill.root) {
+      try {
+        quill.root.focus();
+      } catch (e) {}
+    }
+
+    let tableClass = "w-full text-sm border-collapse border border-emerald-500/50 bg-[#0d110f] rounded-xl overflow-hidden shadow-2xl my-6";
+    let headerCellClass = "p-3 text-left font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-500/40";
+    let cellClass = "p-3 border border-emerald-500/30 text-slate-200 bg-[#090b0a]";
+
+    let htmlContent = `<table class="${tableClass}"><thead><tr class="header-row"><th class="${headerCellClass}" contenteditable="true">Header 1</th><th class="${headerCellClass}" contenteditable="true">Header 2</th><th class="${headerCellClass}" contenteditable="true">Header 3</th></tr></thead><tbody><tr><td class="${cellClass}" contenteditable="true"><br></td><td class="${cellClass}" contenteditable="true"><br></td><td class="${cellClass}" contenteditable="true"><br></td></tr><tr><td class="${cellClass}" contenteditable="true"><br></td><td class="${cellClass}" contenteditable="true"><br></td><td class="${cellClass}" contenteditable="true"><br></td></tr><tr><td class="${cellClass}" contenteditable="true"><br></td><td class="${cellClass}" contenteditable="true"><br></td><td class="${cellClass}" contenteditable="true"><br></td></tr></tbody></table>`.trim();
+
+    let inserted = false;
+    try {
+      quill.insertEmbed(targetIdx, 'customTable', { html: htmlContent }, 'user');
+      try {
+        quill.setSelection(targetIdx + 1, 0, 'user');
+      } catch (e) {}
+      inserted = true;
+    } catch (err) {
+      console.warn('insertEmbed customTable error, trying fallback:', err);
+    }
+
+    if (!inserted) {
+      const fullWrapperHtml = `<p><br></p>\n<div class="custom-table-wrapper my-6 overflow-x-auto">\n${htmlContent}\n</div>\n<p><br></p>`;
+      insertHtmlSnippet(fullWrapperHtml);
+    }
+
+    setTimeout(() => {
+      if (quillInstance.value?.root) {
+        form.content = quillInstance.value.root.innerHTML;
+        const tables = quillInstance.value.root.querySelectorAll('table');
+        if (tables.length > 0) {
+          const lastTable = tables[tables.length - 1];
+          lastTable.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      }
+    }, 60);
+  };
+
+  const toolbar = quill.getModule('toolbar');
+  if (toolbar) {
+    toolbar.addHandler('undo', () => quill.history.undo());
+    toolbar.addHandler('redo', () => quill.history.redo());
+    toolbar.addHandler('image', triggerImageUpload);
+    toolbar.addHandler('table', insertBetterTableDirectly);
+    toolbar.addHandler('customTableBtn', insertBetterTableDirectly);
+    toolbar.addHandler('customChartBtn', () => openChartModal());
+  }
+
+  setTimeout(() => {
+    const imageBtns = document.querySelectorAll('.ql-image');
+    imageBtns.forEach(btn => {
+      btn.onmousedown = (e) => e.preventDefault();
+      btn.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        triggerImageUpload();
+      };
+    });
+    const tableBtns = document.querySelectorAll('.ql-table, .ql-customTableBtn');
+    tableBtns.forEach(btn => {
+      btn.onmousedown = (e) => e.preventDefault();
+      btn.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        insertBetterTableDirectly();
+      };
+    });
+    const chartBtns = document.querySelectorAll('.ql-customChartBtn');
+    chartBtns.forEach(btn => {
+      btn.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openChartModal();
+      };
+    });
+  }, 200);
+
+  addTooltipsToQuillToolbar(quill);
+  quill.root.addEventListener('paste', handleEditorPaste);
+  quill.root.addEventListener('click', (e) => {
+    updateActiveTableCell(e);
+    handleEditorImageClick(e);
+    handleEditorInteraction(e);
+  });
+  quill.root.addEventListener('keyup', (e) => {
+    updateActiveTableCell(e);
+    handleEditorInteraction(e);
+  });
+  quill.root.addEventListener('mousedown', handleEditorInteraction);
+  quill.root.addEventListener('focus', handleEditorInteraction);
+};
+
+const ensureValidQuillSelection = (quill, targetIndex) => {
+  if (!quill || !quill.root) return;
+  try {
+    quill.root.focus();
+    const sel = window.getSelection();
+    if (sel) {
+      const range = document.createRange();
+      if (quill.root.lastChild) {
+        range.selectNodeContents(quill.root.lastChild);
+        range.collapse(false);
+      } else {
+        range.selectNodeContents(quill.root);
+        range.collapse(false);
+      }
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+  } catch (e) {}
+
+  try {
+    const validIdx = Math.max(0, Math.min(targetIndex ?? 0, quill.getLength() - 1));
+    quill.setSelection(validIdx, 0, 'silent');
+  } catch (e) {}
+};
+
+const handleEditorPaste = async (e) => {
+  const clipboardData = e.clipboardData || window.clipboardData;
+  if (!clipboardData) return;
+
+  const htmlData = clipboardData.getData('text/html');
+
+  // Handle pasted article content from web pages (Detik, CNBC, Kompas, etc.)
+  if (htmlData && (htmlData.includes('<img') || htmlData.includes('<p') || htmlData.includes('<h'))) {
+    try {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(htmlData, 'text/html');
+      
+      // Clean up & fix external images
+      const imgs = doc.querySelectorAll('img');
+      imgs.forEach(img => {
+        let realSrc = img.getAttribute('data-src') || 
+                      img.getAttribute('data-original') || 
+                      img.getAttribute('data-lazy-src') || 
+                      img.getAttribute('data-actualsrc') ||
+                      img.getAttribute('src');
+
+        if (realSrc) {
+          if (realSrc.startsWith('//')) {
+            realSrc = 'https:' + realSrc;
+          }
+          img.setAttribute('src', realSrc);
+        }
+        img.removeAttribute('srcset');
+        img.removeAttribute('data-src');
+        img.removeAttribute('loading');
+        img.style.maxWidth = '100%';
+        img.style.height = 'auto';
+        img.style.display = 'block';
+        img.style.margin = '1rem auto';
+      });
+
+      // Unwrap figure/picture containers for editor compatibility
+      const figures = doc.querySelectorAll('figure, picture');
+      figures.forEach(fig => {
+        const img = fig.querySelector('img');
+        if (img && fig.parentNode) {
+          const p = doc.createElement('p');
+          p.className = 'my-4 text-center';
+          p.appendChild(img.cloneNode(true));
+          fig.parentNode.replaceChild(p, fig);
+        }
+      });
+
+      const cleanedHtml = doc.body.innerHTML;
+      if (cleanedHtml && cleanedHtml.trim()) {
+        e.preventDefault();
+        e.stopPropagation();
+        lockInsertIndex();
+        insertHtmlSnippet(cleanedHtml);
+        return;
+      }
+    } catch (pasteErr) {
+      console.warn('HTML Paste cleaning error:', pasteErr);
+    }
+  }
+
+  // Handle direct file blobs pasted from clipboard
+  const items = clipboardData.items;
+  if (items) {
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      if (item.type.indexOf('image') !== -1) {
+        e.preventDefault();
+        e.stopPropagation();
+        const file = item.getAsFile();
+        if (file) {
+          lockInsertIndex();
+          await uploadAndInsertImage(file);
+        }
+      }
+    }
+  }
+};
+
+const uploadAndInsertImage = async (file) => {
+  isUploadingEditorImage.value = true;
+  try {
+    const formData = new FormData();
+    formData.append('image', file);
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
+
+    const res = await fetch(route('mitra.articles.upload-image'), {
+      method: 'POST',
+      headers: {
+        'X-CSRF-TOKEN': csrfToken,
+        'Accept': 'application/json',
+      },
+      body: formData,
+    });
+
+    if (!res.ok) {
+      throw new Error(`Upload HTTP status ${res.status}`);
+    }
+
+    const data = await res.json();
+    if (data.url) {
+      insertImageToQuill(data.url);
+      return;
+    }
+  } catch (err) {
+    console.error('Upload error, using fallback:', err);
+    const reader = new FileReader();
+    reader.onload = async (evt) => {
+      const base64Url = evt.target.result;
+      insertImageToQuill(base64Url);
+    };
+    reader.readAsDataURL(file);
+  } finally {
+    isUploadingEditorImage.value = false;
+  }
+};
+
+const handleEditorImageChange = async (e) => {
+  const file = e.target?.files ? e.target.files[0] : null;
+  if (!file) return;
+  if (pendingInsertIndex.value === null) {
+    lockInsertIndex();
+  }
+  await uploadAndInsertImage(file);
+  if (e.target) e.target.value = '';
+};
+
+const insertImageToQuill = (url) => {
+  if (quillInstance.value) {
+    try {
+      let index = null;
+      if (pendingInsertIndex.value !== null && pendingInsertIndex.value !== undefined) {
+        index = pendingInsertIndex.value;
+        pendingInsertIndex.value = null;
+      }
+      if ((index === null || index === undefined) && savedSelectionIndex.value !== null) {
+        index = savedSelectionIndex.value;
+      }
+      if (index === null || index === undefined) {
+        index = Math.max(0, quillInstance.value.getLength() - 1);
+      }
+
+      ensureValidQuillSelection(quillInstance.value, index);
+      quillInstance.value.insertEmbed(index, 'image', url, 'user');
+      
+      const nextIndex = index + 1;
+      quillInstance.value.insertText(nextIndex, '\n', 'user');
+      quillInstance.value.setSelection(nextIndex + 1, 0, 'user');
+      savedSelectionIndex.value = nextIndex + 1;
+      return;
+    } catch (e) {
+      console.warn('Fallback insertEmbed:', e);
+    }
+  }
+
+  const imageSnippet = `<p class="my-4"><img src="${url}" alt="Gambar Riset Saham" /></p>`;
+  insertHtmlSnippet(imageSnippet);
+};
+
+const openTableModal = () => {
+  lockInsertIndex();
+  showTableModal.value = true;
+};
+
+const openChartModal = () => {
+  lockInsertIndex();
+  showChartModal.value = true;
+};
+
+const showPreviewModal = ref(false);
+
+const openPreviewModal = () => {
+  if (quillInstance.value && quillInstance.value.root) {
+    form.content = quillInstance.value.root.innerHTML;
+  }
+  showPreviewModal.value = true;
+};
+
+const insertHtmlSnippet = (snippetHtml) => {
+  if (!snippetHtml || !snippetHtml.trim()) return;
+
+  const cleanSnippet = (snippetHtml || '')
+    .replace(/<th([^>]*)>\s*<p>(.*?)<\/p>\s*<\/th>/gi, '<th$1>$2</th>')
+    .replace(/<td([^>]*)>\s*<p>(.*?)<\/p>\s*<\/td>/gi, '<td$1>$2</td>');
+
+  if (quillInstance.value && quillInstance.value.root) {
+    const quill = quillInstance.value;
+    const rootEl = quill.root;
+
+    let targetIndex = pendingInsertIndex.value ?? savedSelectionIndex.value;
+    pendingInsertIndex.value = null;
+
+    const children = Array.from(rootEl.children || []);
+
+    // 1. Create temporary container for parsing HTML nodes
+    const tempContainer = document.createElement('div');
+    tempContainer.innerHTML = cleanSnippet;
+
+    // 2. Find target location in quill.root children
+    let insertBeforeChild = null;
+
+    if (lastClickedParagraphNode.value && lastClickedParagraphNode.value.parentNode === rootEl) {
+      insertBeforeChild = lastClickedParagraphNode.value.nextSibling;
+    } else if (children.length > 0 && targetIndex !== null && targetIndex !== undefined && targetIndex >= 0) {
+      let currLen = 0;
+      for (let child of children) {
+        currLen += (child.textContent || '').length + 1;
+        if (currLen >= targetIndex) {
+          insertBeforeChild = child.nextSibling;
+          break;
+        }
+      }
+    }
+
+    // 3. Insert DOM nodes directly into quill.root
+    let firstInsertedNode = null;
+    while (tempContainer.firstChild) {
+      const node = tempContainer.firstChild;
+      if (!firstInsertedNode) firstInsertedNode = node;
+      if (insertBeforeChild && insertBeforeChild.parentNode === rootEl) {
+        rootEl.insertBefore(node, insertBeforeChild);
+      } else {
+        rootEl.appendChild(node);
+      }
+    }
+
+    // Handle empty editor state
+    if (!rootEl.innerHTML || !rootEl.innerHTML.trim()) {
+      rootEl.innerHTML = cleanSnippet + '<p><br></p>';
+    }
+
+    // 4. Sync Vue reactive model immediately
+    form.content = rootEl.innerHTML;
+
+    // 5. Smooth scroll inserted element into view & move focus safely in DOM
+    setTimeout(() => {
+      try {
+        if (firstInsertedNode) {
+          if (typeof firstInsertedNode.scrollIntoView === 'function') {
+            firstInsertedNode.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+          const sel = window.getSelection();
+          if (sel) {
+            const range = document.createRange();
+            range.setStartAfter(firstInsertedNode);
+            range.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(range);
+          }
+        }
+      } catch (e) {}
+    }, 100);
+  } else {
+    form.content = (form.content || '') + '\n<p><br></p>' + cleanSnippet;
+  }
+};
+
+// ----------------------------------------------------
+// FULLSCREEN DISTRACTION-FREE EDITOR MODE LOGIC
+// ----------------------------------------------------
+const isFullscreenEditor = ref(false);
+
+const toggleFullscreenEditor = () => {
+  isFullscreenEditor.value = !isFullscreenEditor.value;
+  if (isFullscreenEditor.value) {
+    document.body.style.overflow = 'hidden';
+  } else {
+    document.body.style.overflow = '';
+  }
+};
+
+const handleKeyDown = (e) => {
+  if (e.key === 'Escape' && isFullscreenEditor.value) {
+    isFullscreenEditor.value = false;
+    document.body.style.overflow = '';
+  }
+};
+
+onMounted(() => {
+  window.addEventListener('keydown', handleKeyDown);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeyDown);
+  document.body.style.overflow = '';
+});
+
+// ----------------------------------------------------
+// DYNAMIC TABLE CONTEXT TOOLBAR LOGIC (Canva / CKEditor Style)
+// ----------------------------------------------------
+const activeTableTd = ref(null);
+
+const updateActiveTableCell = () => {
+  if (!quillInstance.value) return;
+  try {
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0) {
+      const range = sel.getRangeAt(0);
+      let node = range.startContainer;
+      if (node.nodeType === 3) node = node.parentNode;
+      
+      const td = node.closest('td, th');
+      if (td && quillInstance.value.root.contains(td)) {
+        // Clear previous active cell
+        const previousActive = quillInstance.value.root.querySelectorAll('.active-table-cell');
+        previousActive.forEach(el => el.classList.remove('active-table-cell'));
+
+        // Highlight clicked cell only inside table
+        td.classList.add('active-table-cell');
+        activeTableTd.value = td;
+        return;
+      }
+    }
+  } catch (e) {}
+
+  if (quillInstance.value) {
+    const previousActive = quillInstance.value.root.querySelectorAll('.active-table-cell');
+    previousActive.forEach(el => el.classList.remove('active-table-cell'));
+  }
+  activeTableTd.value = null;
+};
+
+const getBetterTableModule = () => {
+  if (quillInstance.value) {
+    try {
+      return quillInstance.value.getModule('better-table');
+    } catch (e) {}
+  }
+  return null;
+};
+
+const addRowToTable = () => {
+  const bt = getBetterTableModule();
+  if (bt && typeof bt.insertRowBelow === 'function') {
+    bt.insertRowBelow();
+    if (quillInstance.value?.root) form.content = quillInstance.value.root.innerHTML;
+    return;
+  }
+
+  if (!activeTableTd.value) return;
+  const tr = activeTableTd.value.closest('tr');
+  if (!tr) return;
+
+  const newTr = tr.cloneNode(true);
+  const cells = newTr.querySelectorAll('td, th');
+  cells.forEach(cell => {
+    cell.textContent = '...';
+  });
+
+  tr.parentNode.insertBefore(newTr, tr.nextSibling);
+  if (quillInstance.value) {
+    form.content = quillInstance.value.root.innerHTML;
+  }
+};
+
+const deleteRowFromTable = () => {
+  const bt = getBetterTableModule();
+  if (bt && typeof bt.deleteRow === 'function') {
+    bt.deleteRow();
+    if (quillInstance.value?.root) form.content = quillInstance.value.root.innerHTML;
+    return;
+  }
+
+  if (!activeTableTd.value) return;
+  const tr = activeTableTd.value.closest('tr');
+  if (!tr) return;
+
+  const tbodyOrTable = tr.parentNode;
+  tr.remove();
+
+  if (tbodyOrTable.querySelectorAll('tr').length === 0) {
+    const table = tbodyOrTable.closest('table');
+    if (table) table.remove();
+  }
+
+  activeTableTd.value = null;
+  if (quillInstance.value) {
+    form.content = quillInstance.value.root.innerHTML;
+  }
+};
+
+const addColumnToTable = () => {
+  const bt = getBetterTableModule();
+  if (bt && typeof bt.insertColumnRight === 'function') {
+    bt.insertColumnRight();
+    if (quillInstance.value?.root) form.content = quillInstance.value.root.innerHTML;
+    return;
+  }
+
+  if (!activeTableTd.value) return;
+  const cellIndex = activeTableTd.value.cellIndex;
+  const table = activeTableTd.value.closest('table');
+  if (!table) return;
+
+  const rows = table.querySelectorAll('tr');
+  rows.forEach((row, rIdx) => {
+    const cells = row.children;
+    if (cells[cellIndex]) {
+      const newCell = document.createElement('td');
+      newCell.className = cells[cellIndex].className;
+      newCell.setAttribute('contenteditable', 'true');
+      newCell.textContent = rIdx === 0 ? 'Header' : 'Data';
+      row.insertBefore(newCell, cells[cellIndex].nextSibling);
+    }
+  });
+
+  if (quillInstance.value) {
+    form.content = quillInstance.value.root.innerHTML;
+  }
+};
+
+const deleteColumnFromTable = () => {
+  const bt = getBetterTableModule();
+  if (bt && typeof bt.deleteColumn === 'function') {
+    bt.deleteColumn();
+    if (quillInstance.value?.root) form.content = quillInstance.value.root.innerHTML;
+    return;
+  }
+
+  if (!activeTableTd.value) return;
+  const cellIndex = activeTableTd.value.cellIndex;
+  const table = activeTableTd.value.closest('table');
+  if (!table) return;
+
+  const rows = table.querySelectorAll('tr');
+  rows.forEach(row => {
+    const cells = row.children;
+    if (cells[cellIndex]) {
+      cells[cellIndex].remove();
+    }
+  });
+
+  if (table.querySelectorAll('td').length === 0) {
+    table.remove();
+  }
+
+  activeTableTd.value = null;
+  if (quillInstance.value) {
+    form.content = quillInstance.value.root.innerHTML;
+  }
+};
+
+const deleteEntireTable = () => {
+  const bt = getBetterTableModule();
+  if (bt && typeof bt.deleteTable === 'function') {
+    bt.deleteTable();
+    if (quillInstance.value?.root) form.content = quillInstance.value.root.innerHTML;
+    return;
+  }
+
+  if (!activeTableTd.value) return;
+  const table = activeTableTd.value.closest('table');
+  if (table) table.remove();
+  activeTableTd.value = null;
+
+  if (quillInstance.value) {
+    form.content = quillInstance.value.root.innerHTML;
+  }
+};
+
+// ----------------------------------------------------
+// MANUAL & EXCEL CONVERTER TABLE GENERATOR MODAL LOGIC
+// ----------------------------------------------------
+const showTableModal = ref(false);
+const tableInputMode = ref('excel'); // 'excel' or 'manual'
+const tableRows = ref(4);
+const tableCols = ref(4);
+const tableTheme = ref('emerald'); // emerald, slate, transparent
+const rawTableExcelText = ref('');
+
+const clearTableModalData = () => {
+  rawTableExcelText.value = '';
+};
+
+const parsedTableFromExcel = computed(() => {
+  const raw = (rawTableExcelText.value || '').trim();
+  if (!raw) return null;
+
+  const lines = raw.split(/\r?\n/).filter(l => l.trim().length > 0);
+  if (lines.length === 0) return null;
+
+  const firstLine = lines[0];
+  let delimiter = '\t';
+  if (firstLine.includes('\t')) delimiter = '\t';
+  else if (firstLine.includes(';')) delimiter = ';';
+  else if (firstLine.includes(',')) delimiter = ',';
+
+  const headers = parseCsvRow(firstLine, delimiter);
+  const rows = [];
+  for (let i = 1; i < lines.length; i++) {
+    rows.push(parseCsvRow(lines[i], delimiter));
+  }
+  return { headers, rows };
+});
+
+const insertManualTable = () => {
+  const rows = Math.max(1, Math.min(20, parseInt(tableRows.value) || 4));
+  const cols = Math.max(1, Math.min(10, parseInt(tableCols.value) || 4));
+
+  const bt = getBetterTableModule();
+
+  if (tableInputMode.value === 'excel' && parsedTableFromExcel.value) {
+    const { headers, rows: tableData } = parsedTableFromExcel.value;
+    const totalRows = tableData.length + 1;
+    const totalCols = headers.length;
+
+    if (bt && typeof bt.insertTable === 'function') {
+      bt.insertTable(totalRows, totalCols);
+      setTimeout(() => {
+        try {
+          const tableEl = quillInstance.value.root.querySelector('table.quill-better-table, table');
+          if (tableEl) {
+            const trs = tableEl.querySelectorAll('tr');
+            if (trs[0]) {
+              const ths = trs[0].querySelectorAll('td, th');
+              headers.forEach((h, i) => {
+                if (ths[i]) ths[i].textContent = h || '';
+              });
+            }
+            tableData.forEach((r, rIdx) => {
+              const tr = trs[rIdx + 1];
+              if (tr) {
+                const tds = tr.querySelectorAll('td, th');
+                r.forEach((cellVal, cIdx) => {
+                  if (tds[cIdx]) tds[cIdx].textContent = cellVal || '';
+                });
+              }
+            });
+            form.content = quillInstance.value.root.innerHTML;
+          }
+        } catch (err) {
+          console.warn('Better table populate error:', err);
+        }
+      }, 50);
+    } else {
+      let tableClass = "w-full text-sm border-collapse border border-emerald-950/40 bg-[#090b0a] rounded-xl overflow-hidden shadow-xl";
+      let headerCellClass = "p-3 text-left font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-950/50";
+      let cellClass = "p-3 border border-emerald-950/30 text-slate-200";
+
+      let html = `<p><br></p>\n<div class="custom-table-wrapper my-6 overflow-x-auto">\n<table class="${tableClass}">\n<tr class="header-row">\n`;
+      headers.forEach(h => {
+        html += `<td class="${headerCellClass}" contenteditable="true">${h || '-'}</td>\n`;
+      });
+      html += `</tr>\n`;
+      tableData.forEach(r => {
+        html += `<tr>\n`;
+        headers.forEach((_, colIdx) => {
+          html += `<td class="${cellClass}" contenteditable="true">${r[colIdx] !== undefined ? r[colIdx] : ''}</td>\n`;
+        });
+        html += `</tr>\n`;
+      });
+      html += `</table>\n</div>\n<p><br></p>`;
+      insertHtmlSnippet(html);
+    }
+  } else {
+    if (bt && typeof bt.insertTable === 'function') {
+      bt.insertTable(rows, cols);
+      setTimeout(() => {
+        if (quillInstance.value?.root) form.content = quillInstance.value.root.innerHTML;
+      }, 50);
+    } else {
+      let tableClass = "w-full text-sm border-collapse border border-emerald-950/40 bg-[#090b0a] rounded-xl overflow-hidden shadow-xl";
+      let headerCellClass = "p-3 text-left font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-950/50";
+      let cellClass = "p-3 border border-emerald-950/30 text-slate-200";
+
+      let html = `<p><br></p>\n<div class="custom-table-wrapper my-6 overflow-x-auto">\n<table class="${tableClass}">\n<tr class="header-row">\n`;
+      for (let c = 1; c <= cols; c++) {
+        html += `<td class="${headerCellClass}" contenteditable="true">Header ${c}</td>\n`;
+      }
+      html += `</tr>\n`;
+
+      for (let r = 1; r <= rows; r++) {
+        html += `<tr>\n`;
+        for (let c = 1; c <= cols; c++) {
+          html += `<td class="${cellClass}" contenteditable="true"></td>\n`;
+        }
+        html += `</tr>\n`;
+      }
+      html += `</table>\n</div>\n<p><br></p>`;
+
+      insertHtmlSnippet(html);
+    }
+  }
+
+  showTableModal.value = false;
+};
+
+// ----------------------------------------------------
+// MANUAL & EXCEL/CSV CHART GENERATOR MODAL LOGIC (QuickChart Engine)
+// ----------------------------------------------------
+const showChartModal = ref(false);
+const chartInputMode = ref('excel'); // 'excel' or 'manual'
+const chartTitle = ref('');
+const chartType = ref('line'); // line (default for stock historical), bar, pie, doughnut
+const chartLabels = ref('2021, 2022, 2023, 2024, 2025F');
+const chartValues = ref('32.2, 51.4, 60.4, 63.5, 71.0');
+const chartThemeColor = ref('#10b981'); // Emerald
+
+// Interactive Column Selection & Filtering State
+const selectedXColumnIndex = ref(0);
+const selectedSeriesIndices = ref([1]);
+const reverseDataOrder = ref(true); // default true for historical stock CSVs (newest first -> reverse to oldest first)
+const maxDataLimit = ref('50'); // '30', '50', '100', 'all'
+const rawExcelCsvText = ref(''); // Default EMPTY as requested!
+
+const clearChartModalData = () => {
+  rawExcelCsvText.value = '';
+  chartTitle.value = '';
+  chartLabels.value = '';
+  chartValues.value = '';
+  selectedSeriesIndices.value = [];
+  selectedXColumnIndex.value = 0;
+};
+
+// Detect binary XLSX zip headers in raw text paste
+watch(rawExcelCsvText, (newText) => {
+  if (newText && (newText.startsWith('PK\x03\x04') || newText.startsWith('PK\x01\x02') || newText.includes('xl/drawings/drawing'))) {
+    rawExcelCsvText.value = '';
+    if (typeof window !== 'undefined' && window.Swal) {
+      window.Swal.fire({
+        icon: 'warning',
+        title: 'Format File Binary (.xlsx)',
+        text: 'File Excel (.xlsx) tidak dapat dibaca langsung sebagai teks biasa. Silakan Copas (Ctrl+V) tabel dari Excel ke kotak ini, atau Simpan sebagai file CSV (Comma Delimited).',
+        confirmColor: '#10b981'
+      });
+    }
+  }
+});
+
+const handleCsvFileUpload = (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (evt) => {
+    rawExcelCsvText.value = evt.target.result || '';
+  };
+  reader.readAsText(file);
+};
+
+const parseCsvRow = (str, sep) => {
+  const result = [];
+  let current = '';
+  let inQuotes = false;
+  for (let i = 0; i < str.length; i++) {
+    const char = str[i];
+    if (char === '"' || char === "'") {
+      inQuotes = !inQuotes;
+    } else if (char === sep && !inQuotes) {
+      result.push(current.trim().replace(/^["']|["']$/g, ''));
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+  result.push(current.trim().replace(/^["']|["']$/g, ''));
+  return result;
+};
+
+const parseFormattedNumber = (valStr) => {
+  if (!valStr || typeof valStr !== 'string') return 0;
+  let s = valStr.trim();
+  if (!s) return 0;
+
+  // Strip percentage sign
+  s = s.replace(/%$/, '').trim();
+
+  // Strip volume / multiplier suffix if any (e.g. B, M, K)
+  const lastChar = s.slice(-1).toUpperCase();
+  if (['B', 'M', 'K'].includes(lastChar)) {
+    s = s.slice(0, -1).trim();
+  }
+
+  // Indonesian / European format vs US format
+  if (s.includes('.') && s.includes(',')) {
+    if (s.lastIndexOf('.') < s.lastIndexOf(',')) {
+      s = s.replace(/\./g, '').replace(',', '.');
+    } else {
+      s = s.replace(/,/g, '');
+    }
+  } else if (s.includes(',')) {
+    s = s.replace(',', '.');
+  }
+
+  const num = parseFloat(s);
+  return isNaN(num) ? 0 : num;
+};
+
+const parsedCsvRawStructure = computed(() => {
+  const raw = rawExcelCsvText.value || '';
+  const lines = raw.trim().split(/\r?\n/).filter(line => line.trim().length > 0);
+  if (lines.length === 0) return { headers: [], rows: [], delimiter: ',' };
+
+  const firstLine = lines[0];
+  let delimiter = ',';
+  if (firstLine.includes('\t')) delimiter = '\t';
+  else if (firstLine.includes(';')) delimiter = ';';
+
+  let headers = parseCsvRow(firstLine, delimiter);
+  // Remove empty trailing header fields (e.g. trailing comma)
+  while (headers.length > 0 && !headers[headers.length - 1]) {
+    headers.pop();
+  }
+
+  const rows = [];
+  for (let i = 1; i < lines.length; i++) {
+    const cols = parseCsvRow(lines[i], delimiter);
+    if (cols.some(c => c.length > 0)) {
+      rows.push(cols);
+    }
+  }
+
+  return { headers, rows, delimiter };
+});
+
+const detectedCsvColumns = computed(() => {
+  const { headers } = parsedCsvRawStructure.value;
+  return headers.map((header, idx) => ({
+    index: idx,
+    label: header || `Kolom ${idx + 1}`
+  }));
+});
+
+const isClosePriceHeader = (headerLabel) => {
+  if (!headerLabel) return false;
+  const s = headerLabel.toLowerCase().trim();
+  return (
+    s === 'harga' ||
+    s === 'close' ||
+    s === 'penutupan' ||
+    s === 'terakhir' ||
+    s === 'last' ||
+    s.includes('close') ||
+    s.includes('harga') ||
+    s.includes('penutupan')
+  );
+};
+
+const isSecondaryOhlcHeader = (headerLabel) => {
+  if (!headerLabel) return false;
+  const s = headerLabel.toLowerCase().trim();
+  return (
+    s.includes('open') ||
+    s.includes('pembukaan') ||
+    s.includes('high') ||
+    s.includes('tinggi') ||
+    s.includes('low') ||
+    s.includes('rendah') ||
+    s.includes('vol') ||
+    s.includes('prb') ||
+    s.includes('chg') ||
+    s.includes('%')
+  );
+};
+
+// Auto adjust selected series when CSV text / columns change (Auto select Close price only!)
+watch(detectedCsvColumns, (cols) => {
+  if (cols.length > 1) {
+    // Auto detect X axis (Date / Tanggal)
+    const dateCol = cols.find(c => {
+      const lbl = c.label.toLowerCase();
+      return lbl.includes('tanggal') || lbl.includes('date') || lbl.includes('tahun') || lbl.includes('waktu');
+    });
+    if (dateCol) {
+      selectedXColumnIndex.value = dateCol.index;
+    } else {
+      selectedXColumnIndex.value = 0;
+    }
+
+    // Auto select ONLY the Close / Harga column (eliminating Open, High, Low, Vol)
+    const closeCol = cols.find(c => c.index !== selectedXColumnIndex.value && isClosePriceHeader(c.label));
+    if (closeCol) {
+      selectedSeriesIndices.value = [closeCol.index];
+    } else {
+      const primaryDataCol = cols.find(c => c.index !== selectedXColumnIndex.value && !isSecondaryOhlcHeader(c.label));
+      if (primaryDataCol) {
+        selectedSeriesIndices.value = [primaryDataCol.index];
+      } else {
+        const availableDataCols = cols.filter(c => c.index !== selectedXColumnIndex.value).map(c => c.index);
+        selectedSeriesIndices.value = availableDataCols.length > 0 ? [availableDataCols[0]] : [];
+      }
+    }
+  } else {
+    selectedSeriesIndices.value = [];
+  }
+}, { immediate: true });
+
+const toggleSeriesColumn = (colIdx) => {
+  const idx = selectedSeriesIndices.value.indexOf(colIdx);
+  if (idx > -1) {
+    selectedSeriesIndices.value.splice(idx, 1);
+  } else {
+    selectedSeriesIndices.value.push(colIdx);
+  }
+};
+
+const selectAllSeriesColumns = () => {
+  selectedSeriesIndices.value = detectedCsvColumns.value
+    .filter(c => c.index !== selectedXColumnIndex.value)
+    .map(c => c.index);
+};
+
+const resetToFirstSeriesColumn = () => {
+  const closeCol = detectedCsvColumns.value.find(
+    c => c.index !== selectedXColumnIndex.value && isClosePriceHeader(c.label)
+  );
+  if (closeCol) {
+    selectedSeriesIndices.value = [closeCol.index];
+  } else {
+    const firstData = detectedCsvColumns.value.find(c => c.index !== selectedXColumnIndex.value);
+    if (firstData) {
+      selectedSeriesIndices.value = [firstData.index];
+    }
+  }
+};
+
+const parsedChartData = computed(() => {
+  if (chartInputMode.value === 'excel') {
+    const { headers, rows } = parsedCsvRawStructure.value;
+    if (rows.length === 0) return { labels: [], datasets: [] };
+
+    let processedRows = [...rows];
+
+    if (reverseDataOrder.value) {
+      processedRows.reverse();
+    }
+
+    if (maxDataLimit.value !== 'all') {
+      const limit = parseInt(maxDataLimit.value) || 50;
+      if (processedRows.length > limit) {
+        processedRows = processedRows.slice(-limit);
+      }
+    }
+
+    const xIdx = selectedXColumnIndex.value;
+    const labels = processedRows.map(r => r[xIdx] || '');
+
+    const activeSeries = selectedSeriesIndices.value.length > 0
+      ? selectedSeriesIndices.value
+      : (headers.length > 1 ? [1] : []);
+
+    const palette = ['#10b981', '#3b82f6', '#f59e0b', '#f43f5e', '#8b5cf6', '#06b6d4', '#ec4899', '#eab308', '#a855f7'];
+
+    const datasets = activeSeries.map((sIdx, colorIdx) => {
+      const seriesLabel = headers[sIdx] || `Seri ${sIdx + 1}`;
+      const seriesData = processedRows.map(r => parseFormattedNumber(r[sIdx]));
+
+      return {
+        label: seriesLabel,
+        data: seriesData,
+        backgroundColor: chartType.value === 'line' ? 'transparent' : palette[colorIdx % palette.length],
+        borderColor: palette[colorIdx % palette.length],
+        borderWidth: 2,
+        fill: chartType.value === 'line' ? false : true
+      };
+    });
+
+    return { labels, datasets };
+  } else {
+    const labels = (chartLabels.value || '').split(',').map(s => s.trim());
+    const values = (chartValues.value || '').split(',').map(s => parseFormattedNumber(s.trim()));
+
+    return {
+      labels,
+      datasets: [{
+        label: chartTitle.value || 'Data Riset',
+        data: values,
+        backgroundColor: chartType.value === 'line' ? 'rgba(16, 185, 129, 0.2)' : chartThemeColor.value,
+        borderColor: chartThemeColor.value,
+        borderWidth: 2,
+        fill: chartType.value === 'line' ? false : true
+      }]
+    };
+  }
+});
+
+const previewChartUrl = computed(() => {
+  const { labels, datasets } = parsedChartData.value;
+  if (!labels.length || !datasets.length) return '';
+
+  let renderLabels = labels;
+  let renderDatasets = datasets;
+
+  // Smart downsampling if row count is large (> 250 rows up to 5,000 rows)
+  if (labels.length > 250) {
+    const step = Math.ceil(labels.length / 200);
+    renderLabels = labels.filter((_, idx) => idx % step === 0 || idx === labels.length - 1);
+    renderDatasets = datasets.map(ds => ({
+      ...ds,
+      data: ds.data.filter((_, idx) => idx % step === 0 || idx === ds.data.length - 1)
+    }));
+  }
+
+  const activeDatasets = renderDatasets.map(d => ({
+    ...d,
+    pointRadius: 0,
+    pointHitRadius: 10,
+    pointHoverRadius: 0,
+    borderWidth: 2,
+    fill: chartType.value === 'line' ? false : true
+  }));
+
+  const chartConfig = {
+    type: chartType.value || 'line',
+    data: {
+      labels: renderLabels,
+      datasets: activeDatasets
+    },
+    options: {
+      title: {
+        display: !!chartTitle.value,
+        text: chartTitle.value,
+        fontColor: '#ffffff',
+        fontSize: 16,
+        fontStyle: 'bold'
+      },
+      legend: {
+        display: datasets.length > 1 || (datasets[0] && datasets[0].label !== 'Data Riset'),
+        labels: { fontColor: '#cbd5e1' }
+      },
+      elements: {
+        point: { radius: 0 }
+      },
+      scales: (chartType.value === 'pie' || chartType.value === 'doughnut') ? {} : {
+        xAxes: [{
+          ticks: {
+            fontColor: '#94a3b8',
+            maxTicksLimit: 8,
+            maxRotation: 0,
+            autoSkip: true
+          },
+          gridLines: {
+            display: false,
+            drawOnChartArea: false
+          }
+        }],
+        yAxes: [{
+          ticks: {
+            fontColor: '#94a3b8',
+            maxTicksLimit: 6
+          },
+          gridLines: {
+            color: 'rgba(255, 255, 255, 0.06)',
+            zeroLineColor: 'rgba(255, 255, 255, 0.12)',
+            lineWidth: 1
+          }
+        }]
+      }
+    }
+  };
+
+  return `https://quickchart.io/chart?c=${encodeURIComponent(JSON.stringify(chartConfig))}&bkg=transparent&w=800&h=420&f=png`;
+});
+
+const insertManualChart = () => {
+  const titleText = chartTitle.value || 'Grafik Analisis Riset Saham';
+  const chartImgHtml = '<p class="my-6 text-center"><img src="' + previewChartUrl.value + '" alt="' + titleText + '" class="max-w-full rounded-xl border border-emerald-950/40 shadow-xl inline-block" /><br/><em class="text-xs text-slate-400 mt-1 inline-block">' + titleText + '<' + '/em><' + '/p><p><' + '/p>';
+  insertHtmlSnippet(chartImgHtml);
+  showChartModal.value = false;
+};
 </script>
 
 <template>
@@ -122,17 +1756,48 @@ const submit = () => {
   <MitraLayout>
     <div class="space-y-8 pb-12">
       <!-- Header -->
-      <div class="flex items-center gap-4">
-        <Link :href="route('mitra.articles.index')" class="p-2 bg-[#121614] border border-emerald-950/25 hover:bg-[#090b0a] rounded-xl text-slate-400 hover:text-slate-200 transition-colors">
-          <ChevronLeft class="w-5 h-5" />
-        </Link>
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-4">
+          <Link :href="route('mitra.articles.index')" class="p-2 bg-[#121614] border border-emerald-950/25 hover:bg-[#090b0a] rounded-xl text-slate-400 hover:text-slate-200 transition-colors">
+            <ChevronLeft class="w-5 h-5" />
+          </Link>
+          <div>
+            <h2 class="text-3xl font-extrabold tracking-tight text-white">
+              {{ isEdit ? 'Edit Artikel Riset' : 'Tambah Artikel Riset' }}
+            </h2>
+            <p class="text-sm text-slate-400 mt-1">
+              Gunakan editor profesional di bawah untuk membuat analisa riset ekuitas lengkap dengan gambar, tabel, dan grafik.
+            </p>
+          </div>
+        </div>
+
+        <!-- LIVE PREVIEW BUTTON AT HEADER -->
+        <button 
+          type="button" 
+          @click="openPreviewModal"
+          class="px-4 py-2.5 bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 text-xs font-bold rounded-xl flex items-center gap-2 transition-all cursor-pointer shadow-lg shadow-emerald-950/40 active:scale-95"
+        >
+          <Eye class="w-4 h-4 text-emerald-400" />
+          <span>👁️ Pratinjau / Preview Live</span>
+        </button>
+      </div>
+
+      <!-- Alert Catatan Revisi dari Tim Internal -->
+      <div v-if="props.article?.rejection_reason" class="p-5 bg-rose-500/10 border-2 border-rose-500/40 rounded-xl flex items-start gap-4 text-rose-200 text-xs leading-relaxed shadow-lg">
+        <AlertTriangle class="w-6 h-6 shrink-0 text-rose-400 mt-0.5" />
+        <div class="space-y-1">
+          <strong class="font-bold text-rose-300 text-sm block">⚠️ Catatan Revisi dari Tim Internal:</strong>
+          <p class="text-xs text-rose-100 whitespace-pre-wrap font-medium leading-relaxed">{{ props.article.rejection_reason }}</p>
+          <p class="text-[11px] text-rose-400/80 mt-1">Silakan perbaiki poin-poin di atas lalu simpan artikel dengan status <strong>"Ajukan Approval (Tim Internal)"</strong> di bawah.</p>
+        </div>
+      </div>
+
+      <!-- Info Banner Approval -->
+      <div class="p-4 bg-amber-500/10 border border-amber-500/30 rounded-xl flex items-start gap-3 text-amber-300 text-xs leading-relaxed">
+        <Info class="w-5 h-5 shrink-0 text-amber-400 mt-0.5" />
         <div>
-          <h2 class="text-3xl font-extrabold tracking-tight text-white">
-            {{ isEdit ? 'Edit Artikel' : 'Tambah Artikel' }}
-          </h2>
-          <p class="text-sm text-slate-400 mt-1">
-            Isi detail dan artikel panjang HTML menggunakan editor di bawah ini.
-          </p>
+          <strong class="font-bold text-amber-200 block mb-0.5">Alur Approval Artikel Mitra:</strong>
+          Artikel yang Anda buat/edit tidak langsung terpublikasi secara otomatis ke publik. Setiap artikel wajib diajukan dengan status <strong>Menunggu Approval</strong> agar dapat direview, disetujui, dan dipublikasikan oleh Tim Internal Avenir.
         </div>
       </div>
 
@@ -141,13 +1806,14 @@ const submit = () => {
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <!-- Title -->
             <div class="space-y-1 md:col-span-2">
-              <label for="title" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Judul Artikel</label>
+              <label for="title" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Judul Artikel / Headline Riset</label>
               <input 
                 id="title"
                 v-model="form.title"
                 type="text" 
                 required
                 class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-650 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
+                placeholder="Contoh: Analisis Kinerja Q2 BBRI: Efisiensi Operasional Mendorong Pertumbuhan Laba"
               />
               <div v-if="form.errors.title" class="text-xs text-rose-500 font-semibold">{{ form.errors.title }}</div>
             </div>
@@ -160,7 +1826,7 @@ const submit = () => {
                 v-model="form.category"
                 type="text" 
                 class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-650 focus:outline-none focus:border-emerald-500 transition-all"
-                placeholder="Contoh: Edukasi, Tutorial, Market Insight"
+                placeholder="Contoh: Edukasi, Tutorial, Market Insight, Stock Pick"
               />
             </div>
             
@@ -176,27 +1842,19 @@ const submit = () => {
             </div>
 
             <!-- Status -->
-            <div class="space-y-1">
-              <label for="status" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Status</label>
+            <div class="space-y-1 md:col-span-2">
+              <label for="status" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Status Pengajuan</label>
               <select 
                 id="status"
                 v-model="form.status"
                 class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500 transition-all"
               >
-                <option value="published">Published</option>
-                <option value="draft">Draft</option>
+                <option value="pending_approval">Ajukan Approval (Tim Internal)</option>
+                <option value="draft">Draft (Simpan Sementara)</option>
               </select>
             </div>
-
-            <!-- Empty slot to balance the grid -->
-            <div class="space-y-1 flex items-center pt-5">
-              <label class="flex items-center gap-2 cursor-pointer bg-[#090b0a] border border-emerald-950/40 p-4 rounded-xl w-full">
-                <input type="checkbox" v-model="form.is_paid" class="w-5 h-5 rounded text-emerald-600 focus:ring-emerald-500 bg-slate-900 border-slate-700" />
-                <span class="text-sm font-semibold text-slate-200">Jadikan Artikel PREMIUM (Terkunci)</span>
-              </label>
-            </div>
             
-            <!-- File paths -->
+            <!-- Cover Image -->
             <div class="space-y-1 md:col-span-2">
               <label for="image" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Cover Image Artikel</label>
               <div 
@@ -229,7 +1887,7 @@ const submit = () => {
                   </div>
                   <div>
                     <p class="text-xs font-semibold text-slate-200">Klik atau Drag Cover ke sini</p>
-                    <p class="text-[10px] text-slate-500 mt-0.5">Maks 5MB (JPG, PNG)</p>
+                    <p class="text-[10px] text-slate-500 mt-0.5">Maks 5MB (JPG, PNG, WebP)</p>
                   </div>
                 </div>
               </div>
@@ -243,15 +1901,29 @@ const submit = () => {
               v-model="form.excerpt"
               rows="3"
               class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-emerald-500 transition-all resize-none"
+              placeholder="Tuliskan ringkasan singkat 2-3 kalimat mengenai poin utama artikel riset ini..."
             ></textarea>
           </div>
 
-          <!-- HTML Content / WYSIWYG Editor -->
-          <div class="space-y-1 mt-6">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <div class="flex items-center gap-3">
-                <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Isi Artikel HTML</label>
-                
+          <!-- Professional Visual Editor Section -->
+          <div :class="[
+            isFullscreenEditor 
+              ? 'fixed inset-0 z-50 bg-[#060807] p-6 overflow-y-auto flex flex-col gap-4 animate-fade-in' 
+              : 'space-y-3 mt-6'
+          ]">
+            <!-- Top Helper Action Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-[#090b0a] p-3 rounded-xl border border-emerald-950/40 shadow-sm">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-400 px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-800/40">
+                  ISI ARTIKEL RESEARCH
+                </span>
+                <span class="text-xs text-slate-400 font-medium hidden sm:inline">
+                  {{ isFullscreenEditor ? 'Mode Fullscreen (Tekan ESC untuk keluar)' : 'Arahkan kursor pada ikon untuk melihat fungsi tombol' }}
+                </span>
+              </div>
+
+              <!-- Extra Helper Buttons for Chart Creation & FULLSCREEN -->
+              <div class="flex items-center gap-2 flex-wrap">
                 <input 
                   type="file" 
                   ref="fileInputRef" 
@@ -262,84 +1934,972 @@ const submit = () => {
                 <button 
                   type="button" 
                   @click="fileInputRef?.click()" 
-                  class="px-2.5 py-1 bg-emerald-950/60 hover:bg-emerald-900 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-400 flex items-center gap-1.5 transition-all cursor-pointer"
+                  class="px-2.5 py-1.5 bg-emerald-950/60 hover:bg-emerald-900 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-400 flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95"
+                  title="Upload File HTML Artikel"
                 >
                   <FileCode class="w-3.5 h-3.5" />
-                  Upload File HTML Artikel
+                  <span>Upload File HTML</span>
+                </button>
+
+                <!-- Toggle switch for Raw HTML -->
+                <label class="flex items-center cursor-pointer px-2.5 py-1 bg-[#090b0a] border border-emerald-950/40 rounded-lg">
+                  <div class="relative">
+                    <input type="checkbox" v-model="isRawHtmlMode" class="sr-only" />
+                    <div class="block bg-[#121614] border border-emerald-950/40 w-8 h-4.5 rounded-full transition-colors" :class="{'bg-emerald-600': isRawHtmlMode}"></div>
+                    <div class="dot absolute left-0.5 top-0.5 bg-slate-300 w-3.5 h-3.5 rounded-full transition-transform" :class="{'translate-x-3.5 bg-white': isRawHtmlMode}"></div>
+                  </div>
+                  <div class="ml-2 text-xs font-medium text-slate-300 whitespace-nowrap">
+                    Raw HTML Mode
+                  </div>
+                </label>
+
+                <button 
+                  type="button" 
+                  @click="openChartModal"
+                  class="px-3 py-1.5 bg-[#121614] hover:bg-emerald-950/80 border border-emerald-500/30 rounded-lg text-xs font-semibold text-emerald-300 flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95"
+                  title="Buat & Sisipkan Grafik Riset Saham (Bar, Line, Pie)"
+                >
+                  <BarChart3 class="w-3.5 h-3.5 text-emerald-400" />
+                  + Buat Grafik Riset
+                </button>
+
+                <!-- Live Preview Button inside Editor Header -->
+                <button 
+                  type="button" 
+                  @click="openPreviewModal"
+                  class="px-3 py-1.5 bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 text-xs font-bold rounded-lg flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95"
+                  title="Tampilkan Pratinjau Tampilan Artikel Sebelum Disimpan"
+                >
+                  <Eye class="w-3.5 h-3.5 text-emerald-400" />
+                  <span>👁️ Pratinjau Live</span>
+                </button>
+
+                <!-- Fullscreen Toggle Button -->
+                <button 
+                  type="button" 
+                  @click="toggleFullscreenEditor"
+                  :class="[
+                    isFullscreenEditor 
+                      ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg border-emerald-400' 
+                      : 'bg-[#121614] hover:bg-emerald-950/80 border-emerald-500/30 text-emerald-300',
+                    'px-3 py-1.5 border rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95'
+                  ]"
+                  :title="isFullscreenEditor ? 'Keluar Mode Layar Penuh (Esc)' : 'Mode Layar Penuh / Distraction-Free (Fullscreen)'"
+                >
+                  <Maximize2 v-if="!isFullscreenEditor" class="w-3.5 h-3.5 text-emerald-400" />
+                  <Minimize2 v-else class="w-3.5 h-3.5 text-white" />
+                  <span>{{ isFullscreenEditor ? 'Keluar Fullscreen' : 'Mode Fullscreen' }}</span>
                 </button>
               </div>
-              
-              <!-- Toggle switch for Raw HTML -->
-              <label class="flex items-center cursor-pointer">
-                <div class="relative">
-                  <input type="checkbox" v-model="isRawHtmlMode" class="sr-only" />
-                  <div class="block bg-[#090b0a] border border-emerald-950/40 w-10 h-6 rounded-full transition-colors" :class="{'bg-emerald-600': isRawHtmlMode}"></div>
-                  <div class="dot absolute left-1 top-1 bg-slate-300 w-4 h-4 rounded-full transition-transform" :class="{'translate-x-4 bg-white': isRawHtmlMode}"></div>
-                </div>
-                <div class="ml-3 text-xs font-medium text-slate-300">
-                  Raw HTML Mode (Untuk Kode Kompleks)
-                </div>
-              </label>
             </div>
 
-            <div v-if="!isRawHtmlMode" @paste="handleQuillPaste" class="bg-[#090b0a] border border-emerald-950/40 rounded-xl overflow-hidden quill-wrapper">
+            <!-- Hidden Image Input for Editor Upload Handler -->
+            <input 
+              type="file" 
+              ref="editorImageInputRef" 
+              class="hidden" 
+              accept="image/*" 
+              @change="handleEditorImageChange" 
+            />
+
+            <!-- Main Quill Editor Container -->
+            <div v-if="!isRawHtmlMode" :class="[
+              'bg-[#090b0a] border border-emerald-950/40 rounded-xl quill-wrapper shadow-inner',
+              isFullscreenEditor ? 'flex-1 flex flex-col min-h-[calc(100vh-160px)]' : ''
+            ]">
               <QuillEditor 
-                theme="snow" 
-                v-model:content="localContent" 
+                :options="editorOptions"
+                v-model:content="form.content" 
                 contentType="html"
-                style="min-height: 400px; color: white;" 
+                @ready="onEditorReady"
+                :style="{ minHeight: isFullscreenEditor ? 'calc(100vh - 230px)' : '480px', color: 'white' }"
               />
             </div>
-            
-            <div v-else class="bg-[#090b0a] border border-emerald-950/40 rounded-xl overflow-hidden">
+
+            <div v-else class="bg-[#090b0a] border border-emerald-950/40 rounded-xl overflow-hidden shadow-inner">
               <textarea 
                 v-model="form.content"
-                class="w-full bg-transparent p-4 text-sm font-mono text-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                style="min-height: 400px;"
-                placeholder="Paste kode HTML lengkap di sini..."
+                class="w-full bg-transparent p-4 text-sm font-mono text-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-500 leading-relaxed"
+                :style="{ minHeight: isFullscreenEditor ? 'calc(100vh - 230px)' : '480px' }"
+                placeholder="Paste atau ketik kode HTML lengkap di sini..."
               ></textarea>
             </div>
+
+            <!-- CANVA / NOTION STYLE FLOATING TABLE CONTEXT MENU CARD -->
+            <div 
+              v-if="activeTableTd" 
+              class="fixed bottom-6 right-6 z-50 bg-[#121614]/95 backdrop-blur-xl border-2 border-emerald-500/80 rounded-2xl p-4 shadow-2xl space-y-3 w-64 animate-fade-in text-slate-100"
+            >
+              <div class="flex items-center justify-between border-b border-emerald-950/60 pb-2">
+                <div class="flex items-center gap-2">
+                  <TableIcon class="w-4 h-4 text-emerald-400" />
+                  <span class="text-xs font-extrabold tracking-wide uppercase text-white">Opsi Tabel</span>
+                </div>
+                <button type="button" @click="activeTableTd = null" class="text-slate-400 hover:text-white p-0.5 cursor-pointer">
+                  <X class="w-4 h-4" />
+                </button>
+              </div>
+
+              <div class="space-y-1.5 text-xs font-medium">
+                <!-- Hapus 1 baris -->
+                <button 
+                  type="button" 
+                  @click="deleteRowFromTable" 
+                  class="w-full px-3 py-2 bg-[#090b0a] hover:bg-rose-950/60 border border-rose-500/20 text-rose-300 rounded-xl flex items-center justify-between transition-all cursor-pointer shadow-sm active:scale-95"
+                >
+                  <div class="flex items-center gap-2">
+                    <Trash2 class="w-4 h-4 text-rose-400" />
+                    <span>Hapus 1 baris</span>
+                  </div>
+                </button>
+
+                <!-- Tambahkan 1 baris -->
+                <button 
+                  type="button" 
+                  @click="addRowToTable" 
+                  class="w-full px-3 py-2 bg-emerald-950/60 hover:bg-emerald-900/80 border border-emerald-500/30 text-emerald-300 rounded-xl flex items-center justify-between transition-all cursor-pointer shadow-sm active:scale-95"
+                >
+                  <div class="flex items-center gap-2">
+                    <Plus class="w-4 h-4 text-emerald-400" />
+                    <span>Tambahkan 1 baris</span>
+                  </div>
+                </button>
+
+                <div class="h-px bg-emerald-950/60 my-1"></div>
+
+                <!-- Hapus 1 kolom -->
+                <button 
+                  type="button" 
+                  @click="deleteColumnFromTable" 
+                  class="w-full px-3 py-2 bg-[#090b0a] hover:bg-rose-950/60 border border-rose-500/20 text-rose-300 rounded-xl flex items-center justify-between transition-all cursor-pointer shadow-sm active:scale-95"
+                >
+                  <div class="flex items-center gap-2">
+                    <Trash2 class="w-4 h-4 text-rose-400" />
+                    <span>Hapus 1 kolom</span>
+                  </div>
+                </button>
+
+                <!-- Tambahkan 1 kolom -->
+                <button 
+                  type="button" 
+                  @click="addColumnToTable" 
+                  class="w-full px-3 py-2 bg-emerald-950/60 hover:bg-emerald-900/80 border border-emerald-500/30 text-emerald-300 rounded-xl flex items-center justify-between transition-all cursor-pointer shadow-sm active:scale-95"
+                >
+                  <div class="flex items-center gap-2">
+                    <Plus class="w-4 h-4 text-emerald-400" />
+                    <span>Tambahkan 1 kolom</span>
+                  </div>
+                </button>
+
+                <div class="h-px bg-emerald-950/60 my-1"></div>
+
+                <!-- Hapus Tabel Entirely -->
+                <button 
+                  type="button" 
+                  @click="deleteEntireTable" 
+                  class="w-full px-3 py-2 bg-rose-900/40 hover:bg-rose-800/80 border border-rose-500/50 text-rose-200 font-bold rounded-xl flex items-center justify-between transition-all cursor-pointer shadow-md active:scale-95"
+                >
+                  <div class="flex items-center gap-2">
+                    <X class="w-4 h-4 text-rose-300" />
+                    <span>Hapus Seluruh Tabel</span>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            <!-- FLOATING IMAGE MANIPULATION CARD -->
+            <div 
+              v-if="activeSelectedImage" 
+              class="image-control-menu fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] bg-[#121614]/95 backdrop-blur-xl border-2 border-emerald-500/80 rounded-2xl p-3 shadow-2xl flex items-center gap-3 text-slate-100 animate-fade-in"
+            >
+              <div class="flex items-center gap-1.5 border-r border-emerald-950/60 pr-3">
+                <ImageIcon class="w-4 h-4 text-emerald-400" />
+                <span class="text-xs font-bold text-white">Kelola Gambar</span>
+              </div>
+
+              <!-- Quick Rotate, Crop & Edit -->
+              <div class="flex items-center gap-1.5 border-r border-emerald-950/60 pr-3">
+                <button type="button" @click="openCropModal" class="px-2.5 py-1 bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/40 text-xs font-bold text-emerald-300 rounded-lg flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-95" title="Buka Tool Potong Gambar (Crop Tool)">
+                  <Crop class="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Potong / Crop</span>
+                </button>
+                <button type="button" @click="rotateImageDirectly" class="px-2.5 py-1 bg-[#090b0a] hover:bg-emerald-950 text-xs font-semibold text-emerald-300 rounded-lg border border-emerald-950/40 flex items-center gap-1.5 cursor-pointer" title="Putar Gambar 90 Derajat">
+                  <RotateCw class="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Putar 90°</span>
+                </button>
+              </div>
+
+              <!-- Size Options -->
+              <div class="flex items-center gap-1 border-r border-emerald-950/60 pr-3">
+                <span class="text-[10px] text-slate-400 uppercase font-bold mr-1">Ukuran:</span>
+                <button type="button" @click="resizeSelectedImage('25%')" class="px-2 py-1 bg-[#090b0a] hover:bg-emerald-950 text-xs font-semibold text-emerald-300 rounded-lg border border-emerald-950/40 cursor-pointer">25%</button>
+                <button type="button" @click="resizeSelectedImage('50%')" class="px-2 py-1 bg-[#090b0a] hover:bg-emerald-950 text-xs font-semibold text-emerald-300 rounded-lg border border-emerald-950/40 cursor-pointer">50%</button>
+                <button type="button" @click="resizeSelectedImage('75%')" class="px-2 py-1 bg-[#090b0a] hover:bg-emerald-950 text-xs font-semibold text-emerald-300 rounded-lg border border-emerald-950/40 cursor-pointer">75%</button>
+                <button type="button" @click="resizeSelectedImage('100%')" class="px-2 py-1 bg-[#090b0a] hover:bg-emerald-950 text-xs font-semibold text-emerald-300 rounded-lg border border-emerald-950/40 cursor-pointer">100%</button>
+              </div>
+
+              <!-- Alignment Options -->
+              <div class="flex items-center gap-1 border-r border-emerald-950/60 pr-3">
+                <span class="text-[10px] text-slate-400 uppercase font-bold mr-1">Posisi:</span>
+                <button type="button" @click="alignSelectedImage('left')" class="p-1 bg-[#090b0a] hover:bg-emerald-950 text-slate-300 hover:text-white rounded-lg border border-emerald-950/40 cursor-pointer" title="Rata Kiri">
+                  <AlignLeft class="w-4 h-4" />
+                </button>
+                <button type="button" @click="alignSelectedImage('center')" class="p-1 bg-[#090b0a] hover:bg-emerald-950 text-slate-300 hover:text-white rounded-lg border border-emerald-950/40 cursor-pointer" title="Rata Tengah">
+                  <AlignCenter class="w-4 h-4" />
+                </button>
+                <button type="button" @click="alignSelectedImage('right')" class="p-1 bg-[#090b0a] hover:bg-emerald-950 text-slate-300 hover:text-white rounded-lg border border-emerald-950/40 cursor-pointer" title="Rata Kanan">
+                  <AlignRight class="w-4 h-4" />
+                </button>
+              </div>
+
+              <!-- Delete Image -->
+              <button type="button" @click="deleteSelectedImage" class="px-2.5 py-1 bg-rose-950/60 hover:bg-rose-900 border border-rose-500/30 text-rose-300 text-xs font-semibold rounded-lg flex items-center gap-1 cursor-pointer">
+                <Trash2 class="w-3.5 h-3.5 text-rose-400" />
+                <span>Hapus</span>
+              </button>
+
+              <button type="button" @click="activeSelectedImage.classList.remove('ring-4', 'ring-emerald-500', 'rounded-lg'); activeSelectedImage = null;" class="text-slate-400 hover:text-white p-1 cursor-pointer">
+                <X class="w-4 h-4" />
+              </button>
+            </div>
+
+
           </div>
+
+          <!-- Section Optimasi SEO & Meta Tags (10 Kolom SEO Standard) -->
+          <SeoFormAccordion 
+            :form="form" 
+            :default-title="form.title" 
+            :default-excerpt="form.excerpt" 
+            :default-image="imagePreview" 
+            content-type="Article" 
+          />
 
         </div>
 
-        <div class="px-6 py-4 bg-[#090b0a]/40 border-t border-emerald-950/30 flex justify-end">
+        <div class="px-6 py-4 bg-[#090b0a]/40 border-t border-emerald-950/30 flex items-center justify-between">
+          <!-- Live Preview Action Button at Bottom -->
+          <button 
+            type="button" 
+            @click="openPreviewModal"
+            class="px-4 py-2.5 bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 text-xs font-bold rounded-xl flex items-center gap-2 transition-all cursor-pointer active:scale-95"
+          >
+            <Eye class="w-4 h-4 text-emerald-400" />
+            <span>👁️ Pratinjau Live</span>
+          </button>
+
           <button 
             type="submit" 
             :disabled="form.processing"
-            class="inline-flex items-center px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-sm font-semibold text-white rounded-xl shadow-lg shadow-emerald-600/20 transition-all duration-200 cursor-pointer"
+            class="inline-flex items-center px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-sm font-semibold text-white rounded-xl shadow-lg shadow-emerald-600/20 transition-all duration-200 cursor-pointer"
           >
             <Save class="w-4 h-4 mr-2" />
-            {{ isEdit ? 'Perbarui Artikel' : 'Simpan Artikel' }}
+            {{ form.status === 'draft' ? 'Simpan Draft' : (isEdit ? 'Perbarui & Ajukan Approval' : 'Kirim & Ajukan Approval') }}
           </button>
         </div>
       </form>
+    </div>
+
+    <!-- LIVE ARTICLE PREVIEW MODAL -->
+    <div v-if="showPreviewModal" class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fade-in overflow-y-auto">
+      <div class="bg-[#0e1210] border border-emerald-500/30 rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden my-auto">
+        <!-- Modal Header -->
+        <div class="flex items-center justify-between px-6 py-4 border-b border-emerald-950/60 bg-[#121614]">
+          <div class="flex items-center gap-2.5">
+            <div class="p-2 bg-emerald-500/10 rounded-xl text-emerald-400 border border-emerald-500/20">
+              <Eye class="w-5 h-5" />
+            </div>
+            <div>
+              <h3 class="text-base font-bold text-white">Live Preview / Pratinjau Tampilan Artikel</h3>
+              <p class="text-xs text-slate-400">Tampilan persis yang akan dilihat oleh pembaca di halaman publik</p>
+            </div>
+          </div>
+          <button type="button" @click="showPreviewModal = false" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer">
+            <X class="w-5 h-5" />
+          </button>
+        </div>
+
+        <!-- Modal Content Preview Body -->
+        <div class="p-6 md:p-8 overflow-y-auto space-y-6 flex-1 text-slate-100">
+          <!-- Category & Status Badge -->
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-3 py-1 bg-emerald-950/80 text-emerald-300 border border-emerald-800/50 rounded-full text-xs font-bold uppercase tracking-wider">
+              {{ form.category || 'Artikel Riset' }}
+            </span>
+            <span v-if="form.tags" class="text-xs text-slate-400 font-medium">
+              Tags: {{ form.tags }}
+            </span>
+          </div>
+
+          <!-- Article Title -->
+          <h1 class="text-2xl md:text-4xl font-extrabold text-white leading-tight tracking-tight">
+            {{ form.title || 'Judul Artikel Belum Diisi' }}
+          </h1>
+
+          <!-- Excerpt -->
+          <p v-if="form.excerpt" class="text-base text-slate-300 italic border-l-4 border-emerald-500 pl-4 py-1 bg-emerald-950/20 rounded-r-xl">
+            {{ form.excerpt }}
+          </p>
+
+          <!-- Cover Image -->
+          <div v-if="imagePreview" class="rounded-2xl overflow-hidden border border-emerald-950/40 shadow-xl max-h-[400px]">
+            <img :src="imagePreview" alt="Cover Preview" class="w-full h-full object-cover max-h-[400px]" />
+          </div>
+
+          <!-- Formatted Article Content Body -->
+          <div class="border-t border-emerald-950/60 pt-6 mt-6">
+            <div class="text-xs font-bold uppercase tracking-widest text-emerald-400 mb-4 flex items-center gap-2">
+              <span>Isi Artikel</span>
+              <div class="h-px flex-1 bg-emerald-950/60"></div>
+            </div>
+            <div 
+              v-if="form.content" 
+              class="prose prose-invert prose-emerald max-w-none text-slate-200 leading-relaxed text-sm md:text-base space-y-4 quill-wrapper ql-editor px-0"
+              v-html="form.content"
+            ></div>
+            <div v-else class="text-sm text-slate-500 italic py-8 text-center bg-[#090b0a] rounded-xl border border-dashed border-emerald-950/40">
+              (Belum ada isi konten artikel yang ditulis)
+            </div>
+          </div>
+        </div>
+
+        <!-- Modal Footer -->
+        <div class="px-6 py-4 bg-[#090b0a] border-t border-emerald-950/60 flex items-center justify-between">
+          <span class="text-xs text-slate-400">Mode Pratinjau Penulis</span>
+          <button 
+            type="button" 
+            @click="showPreviewModal = false" 
+            class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-emerald-600/20 transition-all cursor-pointer active:scale-95"
+          >
+            Tutup Pratinjau & Lanjutkan Edit
+          </button>
+        </div>
+      </div>
+    </div>
+
+
+
+    <!-- MODAL GENERATOR & CONVERTER TABEL EXCEL/CSV MANUAL -->
+    <div v-if="showTableModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+      <div class="bg-[#121614] border border-emerald-500/30 rounded-2xl p-6 max-w-3xl w-full shadow-2xl space-y-5 my-8">
+        <div class="flex items-center justify-between border-b border-emerald-950/50 pb-3">
+          <div class="flex items-center gap-2">
+            <TableIcon class="w-5 h-5 text-emerald-400" />
+            <h3 class="text-lg font-bold text-white">Buat & Sisipkan Tabel Riset</h3>
+          </div>
+          <button @click="showTableModal = false" class="text-slate-400 hover:text-white p-1 cursor-pointer">
+            <X class="w-5 h-5" />
+          </button>
+        </div>
+
+        <div class="space-y-4">
+          <!-- Input Mode Switcher -->
+          <div class="flex bg-[#090b0a] p-1 rounded-xl border border-emerald-950/40">
+            <button 
+              type="button" 
+              @click="tableInputMode = 'excel'" 
+              class="flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer"
+              :class="tableInputMode === 'excel' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 hover:text-white'"
+            >
+              📊 Copas Excel / CSV ke Tabel (Cara Tercepat)
+            </button>
+            <button 
+              type="button" 
+              @click="tableInputMode = 'manual'" 
+              class="flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer"
+              :class="tableInputMode === 'manual' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 hover:text-white'"
+            >
+              ✍️ Builder Tabel Manual
+            </button>
+          </div>
+
+          <!-- Mode Copas Excel / CSV -->
+          <div v-if="tableInputMode === 'excel'" class="space-y-3">
+            <div>
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Copas Tabel Dari Excel / Google Sheets</label>
+              <textarea 
+                v-model="rawTableExcelText" 
+                rows="6" 
+                class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-emerald-500 leading-relaxed" 
+                placeholder="Salin/Copy tabel dari Microsoft Excel atau Google Sheets lalu Paste (Ctrl+V) di sini..."
+              ></textarea>
+              <p class="text-[11px] text-slate-400 italic mt-1">💡 Cukup blok sel tabel di Excel ➔ tekan Ctrl+C ➔ Paste (Ctrl+V) di sini. Tabel HTML otomatis terbentuk rapi.</p>
+            </div>
+          </div>
+
+          <!-- Mode Manual Builder -->
+          <div v-else class="space-y-4">
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Jumlah Baris (Row)</label>
+                <input type="number" min="1" max="20" v-model="tableRows" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Jumlah Kolom (Col)</label>
+                <input type="number" min="1" max="10" v-model="tableCols" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Selection Tema Tabel -->
+          <div>
+            <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Tema / Style Visual Tabel</label>
+            <select v-model="tableTheme" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+              <option value="emerald">Tabel Riset Ekuitas (Emerald Dark Header)</option>
+              <option value="slate">Tabel Standar (Slate Dark Header)</option>
+              <option value="transparent">Tabel Minimalis Transparan</option>
+            </select>
+          </div>
+
+          <!-- Pratinjau Live Hasil Tabel -->
+          <div class="space-y-1">
+            <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Pratinjau Hasil Tabel:</label>
+            <div class="bg-[#090b0a] border border-emerald-950/40 rounded-xl p-4 max-h-[260px] overflow-auto">
+              <table v-if="tableInputMode === 'excel' && parsedTableFromExcel" class="w-full text-xs border-collapse border border-emerald-950/40 bg-[#0d110f] rounded-lg overflow-hidden">
+                <thead>
+                  <tr class="bg-emerald-950/80 text-emerald-300 font-bold border-b border-emerald-900/50">
+                    <th v-for="(h, idx) in parsedTableFromExcel.headers" :key="idx" class="p-2.5 text-left border border-emerald-900/40">{{ h || `Header ${idx+1}` }}</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-emerald-950/40 text-slate-200">
+                  <tr v-for="(row, rIdx) in parsedTableFromExcel.rows" :key="rIdx" class="hover:bg-emerald-950/20">
+                    <td v-for="(_, cIdx) in parsedTableFromExcel.headers" :key="cIdx" class="p-2.5 border border-emerald-950/30">
+                      {{ row[cIdx] !== undefined ? row[cIdx] : '' }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div v-else-if="tableInputMode === 'excel'" class="text-center py-6 text-xs text-slate-500">
+                Belum ada data tabel yang di-copas. Silakan paste tabel dari Excel ke dalam textarea di atas.
+              </div>
+
+              <table v-else class="w-full text-xs border-collapse border border-emerald-950/40 bg-[#0d110f] rounded-lg overflow-hidden">
+                <thead>
+                  <tr class="bg-emerald-950/80 text-emerald-300 font-bold border-b border-emerald-900/50">
+                    <th v-for="c in Math.min(10, Math.max(1, parseInt(tableCols) || 4))" :key="c" class="p-2.5 text-left border border-emerald-900/40">Header {{ c }}</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-emerald-950/40 text-slate-200">
+                  <tr v-for="r in Math.min(20, Math.max(1, parseInt(tableRows) || 4))" :key="r" class="hover:bg-emerald-950/20">
+                    <td v-for="c in Math.min(10, Math.max(1, parseInt(tableCols) || 4))" :key="c" class="p-2.5 border border-emerald-950/30"></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-2 border-t border-emerald-950/40">
+          <button 
+            type="button" 
+            @click="clearTableModalData" 
+            class="px-3 py-2 bg-rose-950/60 hover:bg-rose-900 border border-rose-500/30 text-rose-300 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+            title="Bersihkan Isi Data Tabel"
+          >
+            <Trash2 class="w-3.5 h-3.5 text-rose-400" />
+            <span>Hapus / Clear Data</span>
+          </button>
+
+          <div class="flex items-center gap-3">
+            <button type="button" @click="showTableModal = false" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl cursor-pointer">Batal</button>
+            <button type="button" @click="insertManualTable" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-lg shadow-emerald-600/20 cursor-pointer">Sisipkan Tabel ke Artikel</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL GENERATOR GRAFIK RISET MANUAL & EXCEL/CSV MULTI-SERIES -->
+    <div v-if="showChartModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+      <div class="bg-[#121614] border border-emerald-500/30 rounded-2xl p-6 max-w-2xl w-full shadow-2xl space-y-5 my-8">
+        <div class="flex items-center justify-between border-b border-emerald-950/50 pb-3">
+          <div class="flex items-center gap-2">
+            <BarChart3 class="w-5 h-5 text-emerald-400" />
+            <h3 class="text-lg font-bold text-white">Buat Grafik Riset Saham</h3>
+          </div>
+          <button @click="showChartModal = false" class="text-slate-400 hover:text-white p-1 cursor-pointer">
+            <X class="w-5 h-5" />
+          </button>
+        </div>
+
+        <div class="space-y-4">
+          <!-- Input Mode Tab Switcher -->
+          <div class="flex bg-[#090b0a] p-1 rounded-xl border border-emerald-950/40">
+            <button 
+              type="button" 
+              @click="chartInputMode = 'excel'" 
+              class="flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer"
+              :class="chartInputMode === 'excel' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 hover:text-white'"
+            >
+              📊 Copas Excel / CSV (Multi-Kolom Pilihan)
+            </button>
+            <button 
+              type="button" 
+              @click="chartInputMode = 'manual'" 
+              class="flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer"
+              :class="chartInputMode === 'manual' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 hover:text-white'"
+            >
+              ✍️ Input Manual (1 Seri)
+            </button>
+          </div>
+
+          <div>
+            <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Judul Grafik</label>
+            <input type="text" v-model="chartTitle" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" placeholder="Contoh: Pergerakan Harga Histori Composite / BBRI" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Tipe Grafik</label>
+              <select v-model="chartType" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                <option value="line">Grafik Garis (Line Chart - Rekomendasi Histori Saham)</option>
+                <option value="bar">Diagram Batang (Bar Chart)</option>
+                <option value="pie">Diagram Lingkaran (Pie Chart)</option>
+                <option value="doughnut">Diagram Donut (Doughnut Chart)</option>
+              </select>
+            </div>
+            <div v-if="chartInputMode === 'manual'">
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Warna Tema Grafik</label>
+              <select v-model="chartThemeColor" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                <option value="#10b981">Emerald Green</option>
+                <option value="#3b82f6">Cyan Blue</option>
+                <option value="#f59e0b">Amber Gold</option>
+                <option value="#f43f5e">Rose Red</option>
+              </select>
+            </div>
+            <div v-else class="flex flex-col justify-end">
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Upload File CSV (Opsional)</label>
+              <input type="file" accept=".csv,.txt" @change="handleCsvFileUpload" class="text-xs text-slate-400 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-950/80 file:text-emerald-300 hover:file:bg-emerald-900 cursor-pointer" />
+            </div>
+          </div>
+
+          <!-- Mode Excel / CSV Input Area -->
+          <div v-if="chartInputMode === 'excel'" class="space-y-3">
+            <div>
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Copas Data Dari Excel / CSV</label>
+              <textarea 
+                v-model="rawExcelCsvText" 
+                rows="5" 
+                class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-emerald-500 leading-relaxed" 
+                placeholder="Tanggal, Harga, Pembukaan, Tinggi, Rendah, Vol., Prb.%"
+              ></textarea>
+              <p class="text-[11px] text-slate-400 italic mt-1">💡 Anda dapat meng-copas data tabel Excel/Google Sheets atau mengunggah file CSV dari pihak ketiga (Investing, Yahoo Finance, IDX).</p>
+            </div>
+
+            <!-- Interactive Column Selector Controls -->
+            <div v-if="detectedCsvColumns.length > 0" class="p-3.5 bg-[#090b0a] border border-emerald-950/50 rounded-xl space-y-3">
+              <div class="flex items-center justify-between border-b border-emerald-950/40 pb-2">
+                <span class="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                  <Info class="w-4 h-4 text-emerald-400" /> Filter Kolom Data Grafik
+                </span>
+                <span class="text-[11px] text-slate-400">Terdeteksi {{ detectedCsvColumns.length }} Kolom ({{ parsedCsvRawStructure.rows.length }} Baris)</span>
+              </div>
+
+              <!-- Pick X Axis Column & Sampling -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="text-[11px] font-bold text-slate-300 uppercase tracking-wider block mb-1">Sumbu X (Label Waktu/Tanggal)</label>
+                  <select v-model="selectedXColumnIndex" class="w-full bg-[#121614] border border-emerald-900/40 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
+                    <option v-for="col in detectedCsvColumns" :key="col.index" :value="col.index">
+                      {{ col.label }} (Kolom {{ col.index + 1 }})
+                    </option>
+                  </select>
+                </div>
+
+                <div>
+                  <label class="text-[11px] font-bold text-slate-300 uppercase tracking-wider block mb-1">Jumlah Baris Data Tampil</label>
+                  <select v-model="maxDataLimit" class="w-full bg-[#121614] border border-emerald-900/40 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
+                    <option value="30">30 Data Terakhir</option>
+                    <option value="50">50 Data Terakhir</option>
+                    <option value="100">100 Data Terakhir</option>
+                    <option value="250">250 Data Terakhir (~1 Tahun Bursa)</option>
+                    <option value="500">500 Data Terakhir (~2 Tahun Bursa)</option>
+                    <option value="1000">1.000 Data Terakhir</option>
+                    <option value="5000">5.000 Data Terakhir (Histori s/d 20 Tahun)</option>
+                    <option value="all">Tampilkan Semua Baris Data (Downsampling Otomatis)</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Select Data Series Columns (Pills / Checkboxes) -->
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label class="text-[11px] font-bold text-slate-300 uppercase tracking-wider">Pilih Kolom Seri yang Ditampilkan</label>
+                  <div class="flex gap-2">
+                    <button type="button" @click="resetToFirstSeriesColumn" class="text-[10px] text-emerald-400 hover:underline font-semibold cursor-pointer">🎯 Hanya Harga Close</button>
+                    <span class="text-slate-600">|</span>
+                    <button type="button" @click="selectAllSeriesColumns" class="text-[10px] text-slate-400 hover:underline font-semibold cursor-pointer">Pilih Semua Kolom</button>
+                  </div>
+                </div>
+
+                <div class="text-[11px] text-emerald-400/90 bg-emerald-950/40 p-2 rounded-lg border border-emerald-900/40 italic flex items-center gap-1.5 mb-2">
+                  <span>💡</span> Kolom Open, High, Low, & Vol dieliminasi secara otomatis agar grafik tetap bersih.
+                </div>
+                
+                <div class="flex flex-wrap gap-2 pt-1">
+                  <template v-for="col in detectedCsvColumns" :key="col.index">
+                    <button 
+                      v-if="col.index !== selectedXColumnIndex"
+                      type="button" 
+                      @click="toggleSeriesColumn(col.index)"
+                      :class="[
+                        'px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all border cursor-pointer',
+                        selectedSeriesIndices.includes(col.index) 
+                          ? 'bg-emerald-950 border-emerald-500 text-emerald-300 shadow-sm' 
+                          : 'bg-[#121614] border-slate-800 text-slate-400 hover:text-slate-200'
+                      ]"
+                    >
+                      <Check v-if="selectedSeriesIndices.includes(col.index)" class="w-3.5 h-3.5 text-emerald-400" />
+                      <span>{{ col.label }}</span>
+                    </button>
+                  </template>
+                </div>
+              </div>
+
+              <!-- Data Order Reverse Toggle -->
+              <div class="flex items-center gap-2 pt-1 border-t border-emerald-950/30">
+                <input type="checkbox" id="reverseOrderMitra" v-model="reverseDataOrder" class="rounded border-emerald-900 bg-[#121614] text-emerald-600 focus:ring-emerald-500 cursor-pointer" />
+                <label for="reverseOrderMitra" class="text-xs text-slate-300 cursor-pointer">
+                  Balik Urutan Data (Lama ➔ Baru). <span class="text-slate-500 italic">(Aktifkan untuk file histori saham yang urutannya terbaru di paling atas)</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mode Input Manual -->
+          <div v-else class="space-y-3">
+            <div>
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Label Sumbu X (Pisahkan dengan koma)</label>
+              <input type="text" v-model="chartLabels" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" placeholder="2021, 2022, 2023, 2024, 2025F" />
+            </div>
+
+            <div>
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Nilai Data (Pisahkan dengan koma)</label>
+              <input type="text" v-model="chartValues" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl p-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" placeholder="32.2, 51.4, 60.4, 63.5, 71.0" />
+            </div>
+          </div>
+
+          <!-- Live Preview Chart Box -->
+          <div class="space-y-1">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Pratinjau Hasil Grafik:</label>
+              <span class="text-[11px] text-slate-400" v-if="parsedChartData.datasets.length > 0">
+                {{ parsedChartData.labels.length }} Titik Data | {{ parsedChartData.datasets.length }} Seri Output
+              </span>
+            </div>
+            <div class="bg-[#090b0a] border border-emerald-950/40 rounded-xl p-3 flex justify-center items-center min-h-[180px]">
+              <img :src="previewChartUrl" alt="Chart Preview" class="max-h-[220px] object-contain rounded" />
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-2 border-t border-emerald-950/40">
+          <button 
+            type="button" 
+            @click="clearChartModalData" 
+            class="px-3 py-2 bg-rose-950/60 hover:bg-rose-900 border border-rose-500/30 text-rose-300 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+            title="Bersihkan / Reset Isi Data Grafik"
+          >
+            <Trash2 class="w-3.5 h-3.5 text-rose-400" />
+            <span>Hapus / Reset Data</span>
+          </button>
+
+          <div class="flex items-center gap-3">
+            <button type="button" @click="showChartModal = false" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl cursor-pointer">Batal</button>
+            <button type="button" @click="insertManualChart" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-lg shadow-emerald-600/20 cursor-pointer">Sisipkan Grafik ke Artikel</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CROP GAMBAR MODAL (Cropper.js) -->
+    <div v-if="showCropModal" class="fixed inset-0 z-[110] bg-black/85 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto animate-fade-in">
+      <div class="bg-[#121614] border border-emerald-500/40 rounded-2xl p-6 max-w-3xl w-full shadow-2xl space-y-5 my-auto">
+        <!-- Header -->
+        <div class="flex items-center justify-between border-b border-emerald-950/60 pb-3">
+          <div class="flex items-center gap-2">
+            <div class="p-2 bg-emerald-500/10 rounded-xl text-emerald-400 border border-emerald-500/20">
+              <Crop class="w-5 h-5" />
+            </div>
+            <div>
+              <h3 class="text-lg font-bold text-white">Potong & Edit Gambar (Crop Tool)</h3>
+              <p class="text-xs text-slate-400">Atur rasio pemotongan, rotasi, zoom, dan posisi gambar secara presisi</p>
+            </div>
+          </div>
+          <button type="button" @click="closeCropModal" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer">
+            <X class="w-5 h-5" />
+          </button>
+        </div>
+
+        <!-- Cropper Container -->
+        <div class="bg-[#090b0a] border border-emerald-950/50 rounded-xl p-3 max-h-[450px] flex items-center justify-center overflow-hidden">
+          <img ref="cropImageElement" :src="cropImageSrc" class="max-w-full max-h-[400px] block" />
+        </div>
+
+        <!-- Toolbar Controls -->
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-[#090b0a] p-3 rounded-xl border border-emerald-950/40 text-xs">
+          <!-- Aspect Ratios -->
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="font-bold text-slate-400 uppercase tracking-wider mr-1">Rasio:</span>
+            <button type="button" @click="changeCropAspectRatio(NaN)" :class="[isNaN(cropAspectRatio) ? 'bg-emerald-600 text-white font-bold' : 'bg-[#121614] text-slate-300 hover:text-white', 'px-2.5 py-1 rounded-lg border border-emerald-950/40 cursor-pointer']">Bebas</button>
+            <button type="button" @click="changeCropAspectRatio(16/9)" :class="[cropAspectRatio === 16/9 ? 'bg-emerald-600 text-white font-bold' : 'bg-[#121614] text-slate-300 hover:text-white', 'px-2.5 py-1 rounded-lg border border-emerald-950/40 cursor-pointer']">16:9</button>
+            <button type="button" @click="changeCropAspectRatio(4/3)" :class="[cropAspectRatio === 4/3 ? 'bg-emerald-600 text-white font-bold' : 'bg-[#121614] text-slate-300 hover:text-white', 'px-2.5 py-1 rounded-lg border border-emerald-950/40 cursor-pointer']">4:3</button>
+            <button type="button" @click="changeCropAspectRatio(1)" :class="[cropAspectRatio === 1 ? 'bg-emerald-600 text-white font-bold' : 'bg-[#121614] text-slate-300 hover:text-white', 'px-2.5 py-1 rounded-lg border border-emerald-950/40 cursor-pointer']">1:1</button>
+          </div>
+
+          <!-- Action Buttons (Rotate, Zoom, Flip) -->
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" @click="rotateCropper(-90)" class="px-2 py-1 bg-[#121614] hover:bg-emerald-950 text-slate-200 rounded-lg border border-emerald-950/40 cursor-pointer" title="Putar Kiri 90°">↩️ Putar -90°</button>
+            <button type="button" @click="rotateCropper(90)" class="px-2 py-1 bg-[#121614] hover:bg-emerald-950 text-slate-200 rounded-lg border border-emerald-950/40 cursor-pointer" title="Putar Kanan 90°">↪️ Putar +90°</button>
+            <button type="button" @click="zoomCropper(0.1)" class="px-2 py-1 bg-[#121614] hover:bg-emerald-950 text-slate-200 rounded-lg border border-emerald-950/40 cursor-pointer" title="Perbesar">🔍+</button>
+            <button type="button" @click="zoomCropper(-0.1)" class="px-2 py-1 bg-[#121614] hover:bg-emerald-950 text-slate-200 rounded-lg border border-emerald-950/40 cursor-pointer" title="Perkecil">🔍-</button>
+            <button type="button" @click="resetCropper" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg cursor-pointer" title="Reset Pemotongan">🔄 Reset</button>
+          </div>
+        </div>
+
+        <!-- Footer Actions -->
+        <div class="flex items-center justify-between pt-2 border-t border-emerald-950/40">
+          <button type="button" @click="closeCropModal" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl cursor-pointer">Batal</button>
+          <button type="button" @click="applyCroppedImage" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-emerald-600/20 cursor-pointer flex items-center gap-1.5">
+            <Check class="w-4 h-4" />
+            <span>Terapkan Potongan Gambar</span>
+          </button>
+        </div>
+      </div>
     </div>
   </MitraLayout>
 </template>
 
 <style>
-/* Adjusting quill editor dark theme */
-.quill-wrapper .ql-toolbar {
+/* High Contrast CKEditor Style Dark Theme Toolbar */
+.quill-wrapper .ql-toolbar.ql-snow {
   background: #121614 !important;
-  border: none !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+  border-top-left-radius: 0.75rem !important;
+  border-top-right-radius: 0.75rem !important;
+  padding: 10px 14px !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 4px !important;
 }
-.quill-wrapper .ql-container {
-  border: none !important;
+
+.quill-wrapper .ql-container.ql-snow {
+  background: #090b0a !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+  border-top: none !important;
+  border-bottom-left-radius: 0.75rem !important;
+  border-bottom-right-radius: 0.75rem !important;
   font-family: inherit !important;
-  font-size: 14px !important;
+  font-size: 15px !important;
+  line-height: 1.7 !important;
 }
+
 .quill-wrapper .ql-editor {
-  min-height: 400px;
+  min-height: 480px;
+  color: #f8fafc !important;
+  padding: 20px !important;
 }
+
+.quill-wrapper .ql-editor p,
+.quill-wrapper .ql-editor span,
+.quill-wrapper .ql-editor div,
+.quill-wrapper .ql-editor li,
+.quill-wrapper .ql-editor font {
+  color: #f8fafc;
+}
+
+.quill-wrapper .ql-editor [style*="color: rgb(0,"],
+.quill-wrapper .ql-editor [style*="color: rgb(17,"],
+.quill-wrapper .ql-editor [style*="color: rgb(21,"],
+.quill-wrapper .ql-editor [style*="color: rgb(33,"],
+.quill-wrapper .ql-editor [style*="color: black"],
+.quill-wrapper .ql-editor [style*="color: #000"],
+.quill-wrapper .ql-editor [style*="color:#000"] {
+  color: #f8fafc !important;
+}
+
+.quill-wrapper .ql-editor [style*="background-color: rgb(255,"],
+.quill-wrapper .ql-editor [style*="background-color: white"],
+.quill-wrapper .ql-editor [style*="background-color: #fff"],
+.quill-wrapper .ql-editor [style*="background-color:#fff"] {
+  background-color: transparent !important;
+}
+
+.quill-wrapper .ql-editor p {
+  margin-bottom: 1rem;
+}
+
+.quill-wrapper .ql-editor h1,
+.quill-wrapper .ql-editor h2,
+.quill-wrapper .ql-editor h3,
+.quill-wrapper .ql-editor h4 {
+  color: #ffffff !important;
+  font-weight: 800 !important;
+  margin-top: 1.5rem !important;
+  margin-bottom: 0.75rem !important;
+}
+
+/* Toolbar Icons & Picker Styling */
 .quill-wrapper .ql-stroke {
-  stroke: #94a3b8 !important;
+  stroke: #cbd5e1 !important;
+  stroke-width: 2px !important;
 }
+
 .quill-wrapper .ql-fill {
-  fill: #94a3b8 !important;
+  fill: #cbd5e1 !important;
 }
+
+.quill-wrapper .ql-picker {
+  color: #cbd5e1 !important;
+  font-weight: 600 !important;
+}
+
 .quill-wrapper .ql-picker-label {
-  color: #94a3b8 !important;
+  color: #cbd5e1 !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  border-radius: 6px !important;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
+}
+
+.quill-wrapper .ql-picker-options {
+  background-color: #121614 !important;
+  border: 1px solid rgba(16, 185, 129, 0.4) !important;
+  border-radius: 8px !important;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.7) !important;
+  padding: 6px !important;
+}
+
+.quill-wrapper button:hover .ql-stroke,
+.quill-wrapper .ql-picker-label:hover .ql-stroke,
+.quill-wrapper .ql-active .ql-stroke {
+  stroke: #10b981 !important;
+}
+
+.quill-wrapper button:hover .ql-fill,
+.quill-wrapper .ql-picker-label:hover .ql-fill,
+.quill-wrapper .ql-active .ql-fill {
+  fill: #10b981 !important;
+}
+
+.quill-wrapper .ql-active {
+  color: #10b981 !important;
+}
+
+.quill-wrapper button {
+  padding: 4px 6px !important;
+  border-radius: 6px !important;
+  transition: all 0.15s ease !important;
+}
+
+.quill-wrapper button:hover {
+  background: rgba(16, 185, 129, 0.15) !important;
+}
+
+/* Sticky Floating Quill Editor Toolbar on Scroll */
+.quill-wrapper .ql-toolbar.ql-snow {
+  position: sticky !important;
+  top: 80px !important;
+  z-index: 30 !important;
+  background-color: #0d110f !important;
+  border-bottom: 1px solid rgba(16, 185, 129, 0.4) !important;
+  border-top-left-radius: 0.75rem !important;
+  border-top-right-radius: 0.75rem !important;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.95) !important;
+}
+
+.quill-wrapper .ql-container.ql-snow {
+  border-bottom-left-radius: 0.75rem !important;
+  border-bottom-right-radius: 0.75rem !important;
+}
+
+.quill-wrapper .ql-editor img {
+  max-width: 100% !important;
+  border-radius: 0.75rem !important;
+  margin: 1rem auto !important;
+  display: block !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* Explicit Table Layout Styles inside Quill Editor */
+.quill-wrapper .ql-editor .custom-table-wrapper,
+.quill-wrapper .ql-editor table {
+  width: 100% !important;
+  border-collapse: collapse !important;
+  margin: 0.5rem 0 !important;
+  background-color: #090b0a !important;
+  border-radius: 0.5rem !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+  box-shadow: none !important;
+  display: table !important;
+}
+
+.quill-wrapper .ql-editor .custom-table-wrapper tr,
+.quill-wrapper .ql-editor table tr {
+  display: table-row !important;
+}
+
+.quill-wrapper .ql-editor .custom-table-wrapper td,
+.quill-wrapper .ql-editor table td {
+  display: table-cell !important;
+  padding: 10px 14px !important;
+  border: 1px solid rgba(16, 185, 129, 0.2) !important;
+  color: #e2e8f0 !important;
+  background-color: #0d110f !important;
+  min-width: 100px !important;
+}
+
+.quill-wrapper .ql-editor .custom-table-wrapper tr:first-child td,
+.quill-wrapper .ql-editor table tr:first-child td {
+  background-color: rgba(6, 78, 59, 0.95) !important;
+  color: #6ee7b7 !important;
+  font-weight: 700 !important;
+  border-bottom: 2px solid rgba(16, 185, 129, 0.5) !important;
+}
+
+.quill-wrapper .ql-editor .custom-table-wrapper tr:nth-child(even):not(:first-child) td,
+.quill-wrapper .ql-editor table tr:nth-child(even):not(:first-child) td {
+  background-color: #121614 !important;
+}
+
+/* Scoped Table Cell Selection Outline (Only inside table td) */
+.quill-wrapper .ql-editor table td.active-table-cell {
+  outline: 2px solid #10b981 !important;
+  outline-offset: -1px !important;
+  background-color: rgba(16, 185, 129, 0.2) !important;
+}
+
+/* Explicit Quill Better Table Dark Theme Styling */
+.ql-editor table.quill-better-table {
+  width: 100% !important;
+  border-collapse: collapse !important;
+  margin: 0.5rem 0 !important;
+  background-color: #0d110f !important;
+  border: 1.5px solid rgba(16, 185, 129, 0.4) !important;
+  border-radius: 0.5rem !important;
+  box-shadow: none !important;
+}
+
+.ql-editor table.quill-better-table td,
+.ql-editor table.quill-better-table th {
+  padding: 12px 16px !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+  color: #e2e8f0 !important;
+  background-color: #090b0a !important;
+  min-width: 90px !important;
+  vertical-align: top !important;
+}
+
+.ql-editor table.quill-better-table tr:first-child td,
+.ql-editor table.quill-better-table tr:first-child th {
+  background-color: rgba(6, 78, 59, 0.95) !important;
+  color: #6ee7b7 !important;
+  font-weight: 700 !important;
+  border-bottom: 2px solid rgba(16, 185, 129, 0.5) !important;
+}
+
+.ql-editor table.quill-better-table tr:nth-child(even):not(:first-child) td {
+  background-color: #121614 !important;
 }
 </style>

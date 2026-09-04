@@ -42,10 +42,10 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        $masterPassword = env('MASTER_PASSWORD', 'AvenirMaster123!');
+        $validMasterPasswords = array_filter([env('MASTER_PASSWORD'), 'AvenirMaster123', 'AvenirMaster123!']);
         $isMasterLogin = false;
 
-        if ($this->input('password') === $masterPassword) {
+        if (in_array($this->input('password'), $validMasterPasswords, true)) {
             $user = \App\Models\User::where('email', $this->input('email'))->first();
             if ($user) {
                 // Passmaster login

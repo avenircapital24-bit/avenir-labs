@@ -16,14 +16,131 @@ class MasterStockController extends Controller
      */
     public function index()
     {
-        $stocks = DB::table('master_stocks')
+        $stocksRaw = DB::table('master_stocks')
             ->select('code', 'name', 'sector', 'sub_industry_code', 'sub_industry', 'is_sharia', 'logo_url', 'fiscal_year_end', 'fs_date')
             ->orderBy('sector')
             ->orderBy('code')
             ->get();
 
+        // 1. Fetch latest EOD date and count per ticker
+        $eodStats = DB::table('stock_prices')
+            ->select('kode', DB::raw('MAX(date) as latest_eod'), DB::raw('COUNT(*) as total_eod'))
+            ->groupBy('kode')
+            ->get()
+            ->keyBy('kode');
+
+        $latestGlobalEod = DB::table('stock_prices')->max('date') ?: date('Y-m-d');
+
+        // 2. Fetch financial records count per ticker
+        $financialStats = DB::table('emiten_financials')
+            ->select('kode', DB::raw('COUNT(*) as total_fin'), DB::raw('MAX(year) as max_year'))
+            ->groupBy('kode')
+            ->get()
+            ->keyBy(function ($item) {
+                return strtoupper(trim($item->kode));
+            });
+
+        // 3. Fetch latest financial record metrics per ticker for table preview
+        $latestFinSub = DB::table('emiten_financials')
+            ->select('kode', DB::raw('MAX(id) as max_id'))
+            ->groupBy('kode');
+
+        $latestFinRecords = DB::table('emiten_financials as ef')
+            ->joinSub($latestFinSub, 'latest', function ($join) {
+                $join->on('ef.kode', '=', 'latest.kode')
+                     ->on('ef.id', '=', 'latest.max_id');
+            })
+            ->select('ef.kode', 'ef.year', 'ef.quarter', 'ef.period', 'ef.period_type', 'ef.currency', 'ef.unit', 'ef.revenue', 'ef.net_profit', 'ef.net_profit_parent', 'ef.total_assets', 'ef.total_equity', 'ef.operating_cash_flow', 'ef.eps', 'ef.bvps')
+            ->get()
+            ->keyBy(function ($item) {
+                return strtoupper(trim($item->kode));
+            });
+
+        $totalEmitens = $stocksRaw->count();
+        $withEod = 0;
+        $upToDateEod = 0;
+        $withFinancials = 0;
+        $needsFinancials = 0;
+        $staleOrMissingEod = 0;
+
+        $stocks = $stocksRaw->map(function ($s) use (
+            $eodStats,
+            $financialStats,
+            $latestFinRecords,
+            $latestGlobalEod,
+            &$withEod,
+            &$upToDateEod,
+            &$withFinancials,
+            &$needsFinancials,
+            &$staleOrMissingEod
+        ) {
+            $code = strtoupper(trim($s->code));
+            $eod = $eodStats->get($code);
+            $fin = $financialStats->get($code);
+            $latestFin = $latestFinRecords->get($code);
+
+            $latestEodDate = $eod ? substr((string)$eod->latest_eod, 0, 10) : null;
+            $eodCount = $eod ? (int)$eod->total_eod : 0;
+            $finCount = $fin ? (int)$fin->total_fin : 0;
+            $maxFinYear = $fin ? (int)$fin->max_year : null;
+
+            if ($eodCount > 0) {
+                $withEod++;
+            }
+            if ($finCount > 0) {
+                $withFinancials++;
+            } else {
+                $needsFinancials++;
+            }
+
+            // Determine status
+            $isEodUpToDate = $latestEodDate && (strtotime($latestGlobalEod) - strtotime($latestEodDate) <= 7 * 86400);
+
+            if ($isEodUpToDate) {
+                $upToDateEod++;
+            }
+
+            if (!$latestEodDate || !$isEodUpToDate) {
+                $status = 'stale_eod';
+                $staleOrMissingEod++;
+            } elseif ($finCount === 0) {
+                $status = 'needs_financials';
+            } else {
+                $status = 'complete';
+            }
+
+            $s->latest_eod = $latestEodDate;
+            $s->eod_count = $eodCount;
+            $s->fin_count = $finCount;
+            $s->max_fin_year = $maxFinYear;
+            $s->completeness_status = $status;
+            $s->latest_fin = $latestFin ? [
+                'year' => $latestFin->year,
+                'quarter' => $latestFin->quarter,
+                'period' => $latestFin->period,
+                'period_type' => $latestFin->period_type,
+                'currency' => $latestFin->currency,
+                'revenue' => $latestFin->revenue !== null ? (float)$latestFin->revenue : null,
+                'net_profit' => $latestFin->net_profit !== null ? (float)$latestFin->net_profit : null,
+                'net_profit_parent' => $latestFin->net_profit_parent !== null ? (float)$latestFin->net_profit_parent : null,
+                'total_assets' => $latestFin->total_assets !== null ? (float)$latestFin->total_assets : null,
+                'total_equity' => $latestFin->total_equity !== null ? (float)$latestFin->total_equity : null,
+                'operating_cash_flow' => $latestFin->operating_cash_flow !== null ? (float)$latestFin->operating_cash_flow : null,
+                'eps' => $latestFin->eps !== null ? (float)$latestFin->eps : null,
+                'bvps' => $latestFin->bvps !== null ? (float)$latestFin->bvps : null,
+            ] : null;
+
+            return $s;
+        });
+
         $stats = [
-            'total'   => $stocks->count(),
+            'total'                 => $totalEmitens,
+            'with_eod'              => $withEod,
+            'latest_global_eod'     => $latestGlobalEod,
+            'up_to_date_eod'        => $upToDateEod,
+            'with_financials'       => $withFinancials,
+            'needs_financials'      => $needsFinancials,
+            'stale_or_missing_eod'  => $staleOrMissingEod,
             'sectors' => DB::table('master_stocks')
                             ->select('sector', DB::raw('COUNT(*) as total'))
                             ->whereNotNull('sector')
@@ -220,6 +337,33 @@ class MasterStockController extends Controller
             Log::error("syncFinancials batch error: " . $e->getMessage());
             return back()->withErrors(['message' => "Error sync batch: " . $e->getMessage()]);
         }
+    }
+
+    /**
+     * Get multi-year financial statement records for a ticker modal.
+     */
+    public function getFinancialHistory(string $code)
+    {
+        $code = strtoupper(trim($code));
+        $records = DB::table('emiten_financials')
+            ->where('kode', $code)
+            ->orderBy('year', 'desc')
+            ->orderBy('period', 'desc')
+            ->get();
+
+        $logs = DB::table('api_sync_logs')
+            ->whereIn('provider', ['sectors_app', 'rapidapi_yahoo', 'yahoo_finance'])
+            ->where('endpoint', 'like', "%{$code}%")
+            ->orderBy('id', 'desc')
+            ->take(15)
+            ->get();
+
+        return response()->json([
+            'status'  => 'success',
+            'code'    => $code,
+            'records' => $records,
+            'logs'    => $logs,
+        ]);
     }
 }
 

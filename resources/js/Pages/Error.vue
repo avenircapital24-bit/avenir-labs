@@ -1,7 +1,8 @@
 <script setup>
 import { computed } from 'vue'
-import { Head, Link } from '@inertiajs/vue3'
-import { AlertCircle, ShieldAlert, FileQuestion, Wrench, ArrowLeft, Home } from '@lucide/vue'
+import { Head, router, usePage } from '@inertiajs/vue3'
+import NewNavbar from '@/Components/NewNavbar.vue'
+import NewFooter from '@/Components/NewFooter.vue'
 
 const props = defineProps({
   status: {
@@ -9,6 +10,9 @@ const props = defineProps({
     required: true,
   },
 })
+
+const page = usePage()
+const user = computed(() => page.props.auth?.user)
 
 const title = computed(() => {
   return {
@@ -28,115 +32,61 @@ const description = computed(() => {
   }[props.status] || 'Terjadi kesalahan yang tidak terduga pada sistem.'
 })
 
-const icon = computed(() => {
-  return {
-    503: Wrench,
-    500: AlertCircle,
-    404: FileQuestion,
-    403: ShieldAlert,
-  }[props.status] || AlertCircle
-})
+const openAuth = (tab = 'login') => {
+  router.visit(tab === 'register' ? '/register' : '/login')
+}
+
 </script>
 
 <template>
   <Head :title="title" />
-  
-  <div class="min-h-screen bg-[#090b0a] text-slate-100 flex items-center justify-center relative overflow-hidden p-4">
-    <!-- Abstract Background Effects -->
-    <div class="absolute inset-0 z-0">
-      <div class="absolute top-1/4 left-1/4 w-96 h-96 bg-emerald-900/20 rounded-full mix-blend-screen filter blur-[100px] opacity-70 animate-pulse"></div>
-      <div class="absolute bottom-1/4 right-1/4 w-[500px] h-[500px] bg-[#090b0a]/80 rounded-full mix-blend-multiply filter blur-[150px]"></div>
-    </div>
 
-    <!-- Main Content -->
-    <div class="relative z-10 w-full max-w-2xl text-center">
-      <!-- Logo -->
-      <div class="mb-10 animate-fade-in-down">
-        <Link href="/" class="inline-block">
-          <img src="/images/logo.png" alt="Avenir Logo" class="h-10 md:h-12 w-auto mx-auto object-contain transition-transform duration-300 hover:scale-105" />
-        </Link>
-      </div>
+  <div class="error-page">
+    <NewNavbar :user="user" @auth-request="openAuth" />
 
-      <!-- Glassmorphic Card -->
-      <div class="bg-[#121614]/80 backdrop-blur-xl border border-emerald-950/40 rounded-3xl p-8 md:p-12 shadow-2xl shadow-emerald-900/10 animate-fade-in-up">
-        
-        <!-- Icon Container -->
-        <div class="relative mx-auto w-24 h-24 mb-8">
-          <div class="absolute inset-0 bg-emerald-500/20 rounded-full animate-ping opacity-75"></div>
-          <div class="relative flex items-center justify-center w-full h-full bg-[#090b0a] border border-emerald-500/30 rounded-full shadow-lg shadow-emerald-500/20">
-            <component :is="icon" class="w-10 h-10 text-emerald-450" />
+    <main class="error-main">
+      <section class="error-shell" aria-labelledby="error-title">
+        <div class="error-grid">
+          <div class="error-code" aria-hidden="true">{{ status }}</div>
+          <div class="error-copy">
+            <h1 id="error-title">{{ title }}</h1>
+            <p class="error-description">{{ description }}</p>
           </div>
         </div>
+      </section>
+    </main>
 
-        <!-- Error Info -->
-        <h1 class="text-6xl md:text-8xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-200 mb-4 tracking-tighter drop-shadow-sm">
-          {{ status }}
-        </h1>
-        <h2 class="text-xl md:text-2xl font-bold text-white mb-3 tracking-wide">
-          {{ title }}
-        </h2>
-        <p class="text-sm md:text-base text-slate-400 max-w-md mx-auto mb-10 leading-relaxed">
-          {{ description }}
-        </p>
-
-        <!-- Actions -->
-        <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
-          <button 
-            @click="() => window.history.back()"
-            class="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#090b0a] text-slate-300 font-semibold text-sm border border-emerald-950/40 hover:bg-[#1a1f1c] hover:text-white hover:border-emerald-800 transition-all duration-300 flex items-center justify-center gap-2"
-          >
-            <ArrowLeft class="w-4 h-4" />
-            Kembali
-          </button>
-          
-          <Link 
-            href="/"
-            class="w-full sm:w-auto px-6 py-3 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-500 shadow-lg shadow-emerald-600/20 hover:shadow-emerald-500/40 hover:-translate-y-0.5 transition-all duration-300 flex items-center justify-center gap-2"
-          >
-            <Home class="w-4 h-4" />
-            Beranda Utama
-          </Link>
-        </div>
-
-      </div>
-
-      <!-- Footer / Contact Info -->
-      <div class="mt-12 text-xs font-medium text-slate-500 animate-fade-in-up" style="animation-delay: 200ms;">
-        <p v-if="status === 503">
-          Butuh bantuan mendesak? Hubungi tim support kami.
-        </p>
-        <p class="mt-4">
-          &copy; {{ new Date().getFullYear() }} Avenir. All rights reserved.
-        </p>
-      </div>
-    </div>
+    <NewFooter />
   </div>
 </template>
 
 <style scoped>
-.animate-fade-in-up {
-  animation: fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  opacity: 0;
-  transform: translateY(20px);
+:global(html) { scroll-behavior: smooth; background: #fff; }
+:global(body) { margin: 0; background: #fff; }
+.error-page { --emerald: #008f5a; --ink: #111713; --paper: #fff; min-height: 100dvh; background: var(--paper); color: var(--ink); font-family: 'Roboto', Arial, sans-serif; }
+.error-page *, .error-page *::before, .error-page *::after { box-sizing: border-box; border-radius: 0 !important; }
+.error-page a, .error-page button { color: inherit; }
+.error-page a:focus-visible, .error-page button:focus-visible { outline: 3px solid var(--emerald); outline-offset: 3px; }
+.error-main { padding: clamp(44px, 7vw, 96px) 24px clamp(72px, 10vw, 140px); }
+.error-shell { width: min(100%, 1440px); margin-inline: auto; }
+.error-grid { display: grid; grid-template-columns: minmax(260px, .8fr) minmax(0, 1.2fr); align-items: center; min-height: 450px; }
+.error-code { display: flex; align-items: center; justify-content: center; padding: 32px clamp(24px, 6vw, 92px); color: var(--emerald); font-size: clamp(110px, 17vw, 250px); font-weight: 900; letter-spacing: -.1em; line-height: .8; }
+.error-copy { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: clamp(36px, 6vw, 88px); }
+.eyebrow { margin: 0 0 14px; color: var(--emerald); font-size: 11px; font-weight: 900; letter-spacing: .13em; }
+.error-copy h1 { max-width: 14ch; margin: 0 0 18px; font-size: clamp(36px, 5vw, 70px); font-weight: 900; letter-spacing: -.06em; line-height: .98; text-wrap: balance; }
+.error-description { max-width: 48ch; margin: 0; color: #465049; font-size: 17px; line-height: 1.65; }
+@media (max-width: 820px) {
+  .error-main { padding-inline: 16px; }
+  .error-grid { grid-template-columns: 1fr; }
+  .error-code { min-height: 180px; font-size: clamp(100px, 28vw, 180px); }
 }
-
-.animate-fade-in-down {
-  animation: fadeInDown 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  opacity: 0;
-  transform: translateY(-20px);
+@media (max-width: 560px) {
+  .error-main { padding: 32px 12px 64px; }
+  .error-copy { padding: 34px 20px 40px; }
+  .error-copy h1 { font-size: clamp(36px, 11vw, 52px); }
+  .error-description { font-size: 16px; }
 }
-
-@keyframes fadeInUp {
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes fadeInDown {
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+@media (prefers-reduced-motion: reduce) {
+  .error-page *, .error-page *::before, .error-page *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
 </style>

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch, onMounted } from 'vue';
+import { ref, watch, onMounted, computed } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import Swal from 'sweetalert2';
 import { 
@@ -68,6 +68,30 @@ watch(() => page.props.flash, (flash) => {
 const isSidebarOpen = ref(false);
 const isSidebarCollapsed = ref(false);
 const isUserMenuOpen = ref(false);
+
+const avatarLoadFailed = ref(false);
+
+const userAvatarUrl = computed(() => {
+    if (!user) return null;
+    if (user.profile_photo_url && !user.profile_photo_url.includes('favicon.png')) {
+        return user.profile_photo_url;
+    }
+    if (user.profile_photo_path) {
+        if (user.profile_photo_path.startsWith('http://') || user.profile_photo_path.startsWith('https://')) {
+            return user.profile_photo_path;
+        }
+        return '/storage/' + user.profile_photo_path.replace(/^\/+/, '');
+    }
+    return null;
+});
+
+const hasCustomAvatar = computed(() => {
+    return !avatarLoadFailed.value && !!userAvatarUrl.value;
+});
+
+const userInitial = computed(() => {
+    return user?.name ? user.name.trim().charAt(0).toUpperCase() : 'U';
+});
 
 const navigationGroups = [
   {
@@ -235,8 +259,8 @@ const logout = () => {
 
         <div :class="[isSidebarCollapsed ? 'lg:px-0 lg:justify-center' : 'px-2 gap-3', 'flex items-center pt-3 border-t border-emerald-950/20']">
           <div class="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center font-bold text-emerald-450 border border-slate-700 shrink-0 overflow-hidden">
-            <img v-if="user.profile_photo_path" :src="user.profile_photo_url" :alt="user.name" class="w-full h-full object-cover" />
-            <span v-else>{{ user.name.charAt(0).toUpperCase() }}</span>
+            <img v-if="hasCustomAvatar" :src="userAvatarUrl" :alt="user.name" class="w-full h-full object-cover" @error="avatarLoadFailed = true" />
+            <span v-else>{{ userInitial }}</span>
           </div>
           <div :class="[isSidebarCollapsed ? 'lg:hidden' : 'block', 'flex-1 min-w-0 transition-opacity duration-300']">
             <p class="text-sm font-semibold text-slate-200 truncate">{{ user.name }}</p>
@@ -302,8 +326,8 @@ const logout = () => {
               class="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#121614] border border-transparent hover:border-emerald-950/20 transition-all text-slate-200"
             >
               <div class="w-7 h-7 rounded-lg bg-emerald-600/10 border border-emerald-500/20 text-emerald-450 font-bold flex items-center justify-center text-xs overflow-hidden">
-                <img v-if="user.profile_photo_path" :src="user.profile_photo_url" :alt="user.name" class="w-full h-full object-cover" />
-                <span v-else>{{ user.name.charAt(0).toUpperCase() }}</span>
+                <img v-if="hasCustomAvatar" :src="userAvatarUrl" :alt="user.name" class="w-full h-full object-cover" @error="avatarLoadFailed = true" />
+                <span v-else>{{ userInitial }}</span>
               </div>
               <span class="text-xs font-semibold hidden md:inline-block">{{ user.name }}</span>
               <ChevronDown class="w-4 h-4 text-slate-500 transition-transform duration-200" :class="{ 'rotate-180': isUserMenuOpen }" />

@@ -19,9 +19,12 @@ export default defineConfig({
             },
         }),
     ],
+    build: {
+        copyPublicDir: false,
+    },
     server: {
         watch: {
-            ignored: ['**/storage/framework/views/**'],
+            ignored: ['**/storage/framework/views/**', '**/public/js/avenir-terminal-data*.js'],
         },
     },
 });

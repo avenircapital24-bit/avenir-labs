@@ -19,7 +19,7 @@ const headers = [
   { text: 'Penulis', value: 'author' },
   { text: 'Ticker', value: 'ticker' },
   { text: 'Rekomendasi', value: 'recommendation' },
-  { text: 'Tipe', value: 'report_type' },
+  { text: 'Status', value: 'status' },
   { text: 'Tanggal', value: 'created_at', type: 'date' }
 ];
 
@@ -123,6 +123,20 @@ const handleBulkDelete = async () => {
           >
             <template #cell(author)="{ item }">
               {{ typeof item.author === 'object' && item.author !== null ? item.author.name : item.author }}
+            </template>
+            <template #cell(status)="{ item }">
+              <span v-if="item.status === 'published' || item.status === 'approved'" class="px-2.5 py-1 text-[11px] font-bold rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                Published
+              </span>
+              <span v-else-if="item.status === 'draft'" class="px-2.5 py-1 text-[11px] font-bold rounded-full bg-slate-500/10 text-slate-400 border border-slate-500/20">
+                Draft
+              </span>
+              <span v-else-if="item.status === 'rejected'" class="px-2.5 py-1 text-[11px] font-bold rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/20" :title="item.rejection_reason || 'Butuh Revisi'">
+                Butuh Revisi
+              </span>
+              <span v-else class="px-2.5 py-1 text-[11px] font-bold rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                Menunggu Approval
+              </span>
             </template>
           </DataTable>
         </div>

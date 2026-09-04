@@ -1,0 +1,855 @@
+<script setup>
+import { ref, onMounted, watch, computed, nextTick } from 'vue';
+
+const subTab = ref('income'); // 'income' | 'balance' | 'cashflow'
+const periodType = ref('Annual'); // 'Annual' | 'Quarterly'
+const mode = ref('currency'); // 'currency' | 'percent'
+const viewMode = ref('table'); // 'table' | 'chart'
+const loading = ref(false);
+const rawData = ref(null);
+const currentTicker = ref('—');
+
+// Chart instance reference
+let chartInstance = null;
+
+
+// Collapsible section states
+const expandedSections = ref({
+  operating_exp: true,
+  attributable: true,
+  current_assets: true,
+  non_current_assets: true,
+  current_liab: true,
+  non_current_liab: true,
+  equity_breakdown: true,
+  cfo_breakdown: true,
+  cfi_breakdown: true,
+  cff_breakdown: true,
+});
+
+function toggleSection(key) {
+  expandedSections.value[key] = !expandedSections.value[key];
+}
+
+// Fetch financial statement data
+async function loadFinancialData(ticker) {
+  if (!ticker) return;
+  currentTicker.value = ticker.toUpperCase();
+  loading.value = true;
+
+  try {
+    const res = await fetch(`/api/emiten/${currentTicker.value}/financials`);
+    if (res.ok) {
+      const json = await res.json();
+      if (json && (json.annual?.length || json.quarterly?.length)) {
+        rawData.value = json;
+        loading.value = false;
+        renderChartIfNeeded();
+        return;
+      }
+    }
+  } catch (err) {
+    console.warn('API Financials fetch error, fallback to __TERMINAL_DB:', err);
+  }
+
+  // Fallback to window.__TERMINAL_DB.QREAL or synthesized buildQuarters if API response is empty/failed
+  const qData = (window.__TERMINAL_DB && window.__TERMINAL_DB.QREAL && window.__TERMINAL_DB.QREAL[currentTicker.value])
+    ? window.__TERMINAL_DB.QREAL[currentTicker.value]
+    : ((typeof window !== 'undefined' && window.QREAL && window.QREAL[currentTicker.value]) ? window.QREAL[currentTicker.value] : null);
+
+  if (qData && qData.labels && qData.labels.length > 0) {
+    rawData.value = formatQrealFallback(qData);
+  } else {
+    const i = (typeof byCode !== 'undefined' && byCode.get) ? byCode.get(currentTicker.value) : { c: currentTicker.value };
+    const synthesized = (typeof buildQuarters === 'function') ? buildQuarters(i, 8) : null;
+    rawData.value = formatQrealFallback(synthesized);
+  }
+  loading.value = false;
+  renderChartIfNeeded();
+}
+
+function formatQrealFallback(qData) {
+  if (!qData) return null;
+  const quarterly = (qData.labels || []).map((lbl, idx) => ({
+    year: lbl.split(' ')[0] ? (lbl.split(' ')[0].length === 4 ? parseInt(lbl.split(' ')[0]) : 2000 + parseInt(lbl.split(' ')[0])) : 2025,
+    period: lbl.split(' ')[1] || 'Q1',
+    period_type: 'Quarterly',
+    revenue: qData.rev?.[idx] ?? qData.rev_q?.[idx],
+    gross_profit: qData.gp?.[idx],
+    operating_profit: qData.op?.[idx] ?? qData.ebt_q?.[idx],
+    profit_before_tax: qData.ebt?.[idx] ?? qData.ebt_q?.[idx],
+    net_profit: qData.ni?.[idx] ?? qData.ni_q?.[idx],
+    net_profit_parent: qData.po?.[idx] ?? qData.po_q?.[idx] ?? qData.ni?.[idx],
+    total_assets: qData.as?.[idx],
+    cash_and_equivalents: qData.cash?.[idx],
+    receivables: qData.rec?.[idx],
+    inventory: qData.inv?.[idx],
+    current_assets: qData.curr_assets?.[idx],
+    non_current_assets: qData.non_curr_assets?.[idx],
+    total_liabilities: qData.lb?.[idx],
+    short_term_liabilities: qData.short_term_liab?.[idx],
+    long_term_liabilities: qData.long_term_liab?.[idx],
+    total_equity: qData.eq?.[idx],
+    operating_cash_flow: qData.cfo?.[idx],
+    investing_cash_flow: qData.cfi?.[idx],
+    financing_cash_flow: qData.cff?.[idx],
+    capex: qData.capex?.[idx],
+    free_cash_flow: qData.fcf?.[idx],
+    eps: qData.eps?.[idx],
+    bvps: qData.bvps?.[idx],
+  })).reverse();
+
+  const annualLabels = qData.annual?.labels || ['2025', '2024', '2023', '2022'];
+  const annual = annualLabels.map((lbl, idx) => ({
+    year: parseInt(String(lbl).replace('12M ', '')) || (2025 - idx),
+    period: 'FY',
+    period_type: 'Annual',
+    revenue: qData.annual?.rev?.[idx] ?? (qData.rev?.[idx] ? qData.rev[idx] * 4 : null),
+    gross_profit: qData.annual?.gp?.[idx],
+    operating_profit: qData.annual?.op?.[idx] ?? (qData.op?.[idx] ? qData.op[idx] * 4 : null),
+    profit_before_tax: qData.annual?.ebt?.[idx],
+    net_profit: qData.annual?.ni?.[idx] ?? (qData.ni?.[idx] ? qData.ni[idx] * 4 : null),
+    net_profit_parent: qData.annual?.po?.[idx],
+    total_assets: qData.annual?.as?.[idx] ?? qData.as?.[idx],
+    cash_and_equivalents: qData.annual?.cash?.[idx],
+    receivables: qData.annual?.rec?.[idx],
+    inventory: qData.annual?.inv?.[idx],
+    current_assets: qData.annual?.curr_assets?.[idx],
+    non_current_assets: qData.annual?.non_curr_assets?.[idx],
+    total_liabilities: qData.annual?.lb?.[idx] ?? qData.lb?.[idx],
+    short_term_liabilities: qData.annual?.short_term_liab?.[idx],
+    long_term_liabilities: qData.annual?.long_term_liab?.[idx],
+    total_equity: qData.annual?.eq?.[idx] ?? qData.eq?.[idx],
+    operating_cash_flow: qData.annual?.cfo?.[idx] ?? qData.cfo?.[idx],
+    investing_cash_flow: qData.annual?.cfi?.[idx] ?? qData.cfi?.[idx],
+    financing_cash_flow: qData.annual?.cff?.[idx] ?? qData.cff?.[idx],
+    capex: qData.annual?.capex?.[idx],
+    eps: qData.annual?.eps?.[idx] ?? qData.eps?.[idx],
+    bvps: qData.annual?.bvps?.[idx] ?? qData.bvps?.[idx],
+  })).reverse();
+
+  return { symbol: currentTicker.value, annual, quarterly };
+}
+
+// Helper to check if a row field has a valid non-null numeric value across any displayed column
+function hasValue(field) {
+  if (!columns.value || columns.value.length === 0) return false;
+  return columns.value.some(c => {
+    let val;
+    if (typeof field === 'function') {
+      val = field(c);
+    } else {
+      val = c[field];
+    }
+    return val !== null && val !== undefined && val !== '' && !isNaN(parseFloat(val));
+  });
+}
+
+// Periods to display in table columns
+const columns = computed(() => {
+  if (!rawData.value) return [];
+  const list = periodType.value === 'Annual' ? (rawData.value.annual || []) : (rawData.value.quarterly || []);
+  return list.slice(0, 5); // display up to 5 latest periods
+});
+
+// Format numeric values
+function fmtVal(val, isPercentMode = false, baseRev = null) {
+  if (val === null || val === undefined) return '-';
+  const num = parseFloat(val);
+  if (isNaN(num)) return '-';
+
+  if (isPercentMode && baseRev && parseFloat(baseRev) !== 0) {
+    const pct = (num / parseFloat(baseRev)) * 100;
+    return (pct >= 0 ? '+' : '') + pct.toFixed(1) + '%';
+  }
+
+  // Format currency with parentheses for negative numbers e.g. (24,023 B)
+  const absFormatted = Math.abs(num).toLocaleString('id-ID', { maximumFractionDigits: 0 });
+  if (num < 0) {
+    return `(${absFormatted} B)`;
+  }
+  return `${absFormatted} B`;
+}
+
+// Chart rendering using Chart.js
+function renderChartIfNeeded() {
+  if (viewMode.value !== 'chart') return;
+
+  nextTick(() => {
+    const canvas = document.getElementById('fsChartCanvas');
+    if (!canvas) return;
+
+    if (chartInstance) {
+      chartInstance.destroy();
+      chartInstance = null;
+    }
+
+    if (!window.Chart || !columns.value || columns.value.length === 0) return;
+
+    const labels = columns.value.map(c => periodType.value === 'Annual' ? `12M ${c.year}` : `${c.period || 'Q'} ${c.year}`).reverse();
+    const colsReversed = [...columns.value].reverse();
+
+    let datasets = [];
+
+    if (subTab.value === 'income') {
+      datasets = [
+        {
+          type: 'bar',
+          label: 'Revenue',
+          data: colsReversed.map(c => c.revenue || 0),
+          backgroundColor: 'rgba(167, 139, 250, 0.85)',
+          borderColor: '#A78BFA',
+          borderWidth: 1,
+          yAxisID: 'y',
+        },
+        {
+          type: 'bar',
+          label: 'Net Income',
+          data: colsReversed.map(c => c.net_profit || 0),
+          backgroundColor: 'rgba(77, 166, 255, 0.85)',
+          borderColor: '#4DA6FF',
+          borderWidth: 1,
+          yAxisID: 'y',
+        },
+        {
+          type: 'line',
+          label: 'Net Margin (%)',
+          data: colsReversed.map(c => (c.revenue && c.net_profit) ? parseFloat(((c.net_profit / c.revenue) * 100).toFixed(1)) : 0),
+          borderColor: '#4DD0E1',
+          backgroundColor: '#4DD0E1',
+          borderWidth: 2,
+          pointRadius: 4,
+          tension: 0.2,
+          yAxisID: 'y1',
+        }
+      ];
+    } else if (subTab.value === 'balance') {
+      datasets = [
+        {
+          type: 'bar',
+          label: 'Total Assets',
+          data: colsReversed.map(c => c.total_assets || 0),
+          backgroundColor: 'rgba(77, 166, 255, 0.85)',
+          borderColor: '#4DA6FF',
+          borderWidth: 1,
+          yAxisID: 'y',
+        },
+        {
+          type: 'bar',
+          label: 'Total Liabilities',
+          data: colsReversed.map(c => c.total_liabilities || 0),
+          backgroundColor: 'rgba(45, 212, 191, 0.85)',
+          borderColor: '#2DD4BF',
+          borderWidth: 1,
+          yAxisID: 'y',
+        },
+        {
+          type: 'line',
+          label: 'Total Equity',
+          data: colsReversed.map(c => c.total_equity || 0),
+          borderColor: '#00C878',
+          backgroundColor: '#00C878',
+          borderWidth: 2,
+          pointRadius: 4,
+          tension: 0.2,
+          yAxisID: 'y',
+        }
+      ];
+    } else { // cashflow
+      datasets = [
+        {
+          type: 'bar',
+          label: 'Operating Cash Flow (CFO)',
+          data: colsReversed.map(c => c.operating_cash_flow || 0),
+          backgroundColor: 'rgba(77, 208, 225, 0.85)',
+          borderColor: '#4DD0E1',
+          borderWidth: 1,
+          yAxisID: 'y',
+        },
+        {
+          type: 'bar',
+          label: 'Investing Cash Flow (CFI)',
+          data: colsReversed.map(c => c.investing_cash_flow || 0),
+          backgroundColor: 'rgba(240, 169, 75, 0.85)',
+          borderColor: '#F0A94B',
+          borderWidth: 1,
+          yAxisID: 'y',
+        },
+        {
+          type: 'bar',
+          label: 'Financing Cash Flow (CFF)',
+          data: colsReversed.map(c => c.financing_cash_flow || 0),
+          backgroundColor: 'rgba(167, 139, 250, 0.85)',
+          borderColor: '#A78BFA',
+          borderWidth: 1,
+          yAxisID: 'y',
+        }
+      ];
+    }
+
+    const ctx = canvas.getContext('2d');
+    chartInstance = new window.Chart(ctx, {
+      type: 'bar',
+      data: { labels, datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { labels: { color: '#9aa0a6', font: { family: 'ui-monospace, monospace', size: 11 } } },
+          tooltip: {
+            backgroundColor: '#181e29',
+            borderColor: '#2e3646',
+            borderWidth: 1,
+            titleColor: '#e8eaed',
+            bodyColor: '#e8eaed',
+          }
+        },
+        scales: {
+          x: { ticks: { color: '#9aa0a6' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+          y: {
+            type: 'linear', display: true, position: 'left',
+            ticks: { color: '#9aa0a6', callback: v => v + ' B' },
+            grid: { color: 'rgba(255,255,255,0.05)' }
+          },
+          y1: subTab.value === 'income' ? {
+            type: 'linear', display: true, position: 'right',
+            ticks: { color: '#4DD0E1', callback: v => v + '%' },
+            grid: { drawOnChartArea: false }
+          } : undefined
+        }
+      }
+    });
+  });
+}
+
+function scrollFsTable(direction) {
+  const el = document.querySelector('.fs-table-wrapper');
+  if (el) {
+    el.scrollBy({ left: direction === 'left' ? -260 : 260, behavior: 'smooth' });
+  }
+}
+
+watch([subTab, periodType, viewMode], () => {
+  renderChartIfNeeded();
+});
+
+onMounted(() => {
+  // Global window handler for tab switching engine
+  window.renderFs = function() {
+    const activeTk = document.getElementById('tlTicker')?.innerText || (typeof window !== 'undefined' ? window.active : null) || '—';
+    if (activeTk && activeTk !== '—') loadFinancialData(activeTk);
+  };
+
+  // Initial load
+  const activeTk = document.getElementById('tlTicker')?.innerText || (typeof window !== 'undefined' ? window.active : null) || '—';
+  if (activeTk && activeTk !== '—') loadFinancialData(activeTk);
+
+  // Observer for ticker changes in header
+  const tickerEl = document.getElementById('tlTicker');
+  if (tickerEl) {
+    const observer = new MutationObserver(() => {
+      const newTk = tickerEl.innerText.trim();
+      if (newTk && newTk !== currentTicker.value) {
+        loadFinancialData(newTk);
+      }
+    });
+    observer.observe(tickerEl, { childList: true, characterData: true, subtree: true });
+  }
+});
+</script>
+
+<template>
+  <div class="view" id="v-fs" style="display:none">
+    <!-- Header Controls Bar -->
+    <div class="card fs-control-card">
+      <div class="fs-controls">
+        <!-- Sub-tab Pills -->
+        <div class="fs-pills">
+          <button class="fs-pill" :class="{ active: subTab === 'income' }" @click="subTab = 'income'">
+            Laba Rugi
+          </button>
+          <button class="fs-pill" :class="{ active: subTab === 'balance' }" @click="subTab = 'balance'">
+            Neraca
+          </button>
+          <button class="fs-pill" :class="{ active: subTab === 'cashflow' }" @click="subTab = 'cashflow'">
+            Arus Kas
+          </button>
+        </div>
+
+        <!-- Right Controls (Period, Currency/%, Table/Chart View) -->
+        <div class="fs-options">
+          <select v-model="periodType" class="fs-select">
+            <option value="Annual">Annual</option>
+            <option value="Quarterly">Quarterly</option>
+          </select>
+
+          <div class="fs-toggle-grp">
+            <button class="fs-btn" :class="{ active: mode === 'currency' }" @click="mode = 'currency'" title="Nominal IDR Miliar">$</button>
+            <button class="fs-btn" :class="{ active: mode === 'percent' }" @click="mode = 'percent'" title="Persentase YoY / Margin">%</button>
+          </div>
+
+          <div class="fs-toggle-grp">
+            <button class="fs-btn" :class="{ active: viewMode === 'table' }" @click="viewMode = 'table'" title="Tampilan Tabel">📋</button>
+            <button class="fs-btn" :class="{ active: viewMode === 'chart' }" @click="viewMode = 'chart'" title="Tampilan Grafik">📊</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Data Content Card -->
+    <div class="card fs-content-card">
+      <div class="chd" style="margin-bottom:14px">
+        <div class="chd-left">
+          <div class="t">Laporan Keuangan {{ currentTicker }}</div>
+          <div class="h">{{ subTab.toUpperCase() }} &middot; {{ periodType }} &middot; {{ mode === 'currency' ? 'Miliar IDR' : 'Persentase' }}</div>
+        </div>
+        <div class="chd-scroll-arrows" v-if="viewMode === 'table'">
+          <button @click="scrollFsTable('left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
+          <button @click="scrollFsTable('right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
+        </div>
+      </div>
+
+      <div v-if="loading" class="fs-loading">
+        <div class="fs-spinner"></div>
+        <span>Memuat Laporan Keuangan {{ currentTicker }}...</span>
+      </div>
+
+      <div v-else-if="!columns || columns.length === 0" class="nodata">
+        Data laporan keuangan {{ currentTicker }} tidak tersedia
+        <span>Emiten di luar universe ter-cover atau belum memiliki laporan {{ periodType }}</span>
+      </div>
+
+      <div v-else>
+        <!-- Table View -->
+        <div v-if="viewMode === 'table'" class="fs-table-wrapper">
+          <table class="fs-table">
+            <thead>
+              <tr>
+                <th class="col-item">Komponen (Miliar IDR)</th>
+                <th v-for="c in columns" :key="c.id || c.year + c.period" class="col-val">
+                  {{ periodType === 'Annual' ? `12M ${c.year}` : `${c.period || 'Q'} ${c.year}` }}
+                </th>
+              </tr>
+            </thead>
+
+            <!-- INCOME STATEMENT / LABA RUGI -->
+            <tbody v-if="subTab === 'income'">
+              <tr v-if="hasValue('revenue')" class="row-bold">
+                <td>Pendapatan</td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.revenue < 0 }">
+                  {{ fmtVal(c.revenue, mode === 'percent', c.revenue) }}
+                </td>
+              </tr>
+              <tr v-if="hasValue(c => c.gross_profit && c.revenue ? c.gross_profit - c.revenue : null)">
+                <td class="indent-1">Beban Pokok Penjualan</td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: (c.gross_profit - c.revenue) < 0 }">
+                  {{ fmtVal(c.gross_profit && c.revenue ? (c.gross_profit - c.revenue) : null, mode === 'percent', c.revenue) }}
+                </td>
+              </tr>
+              <tr v-if="hasValue('gross_profit')" class="row-highlight">
+                <td>Laba Kotor</td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.gross_profit < 0 }">
+                  {{ fmtVal(c.gross_profit, mode === 'percent', c.revenue) }}
+                </td>
+              </tr>
+
+              <tr v-if="hasValue(c => c.operating_profit && c.gross_profit ? c.operating_profit - c.gross_profit : null)">
+                <td class="indent-1">Beban Usaha</td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: (c.operating_profit - c.gross_profit) < 0 }">
+                  {{ fmtVal(c.operating_profit && c.gross_profit ? (c.operating_profit - c.gross_profit) : null, mode === 'percent', c.revenue) }}
+                </td>
+              </tr>
+
+              <tr v-if="hasValue('operating_profit')" class="row-highlight">
+                <td>Laba Usaha</td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.operating_profit < 0 }">
+                  {{ fmtVal(c.operating_profit, mode === 'percent', c.revenue) }}
+                </td>
+              </tr>
+
+              <tr v-if="hasValue(c => c.profit_before_tax && c.operating_profit ? c.profit_before_tax - c.operating_profit : null)">
+                <td class="indent-1">Penghasilan/Beban Lain-Lain</td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: (c.profit_before_tax - c.operating_profit) < 0 }">
+                  {{ fmtVal(c.profit_before_tax && c.operating_profit ? (c.profit_before_tax - c.operating_profit) : null, mode === 'percent', c.revenue) }}
+                </td>
+              </tr>
+
+              <tr v-if="hasValue('profit_before_tax')" class="row-bold">
+                <td>Laba Sebelum Pajak</td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.profit_before_tax < 0 }">
+                  {{ fmtVal(c.profit_before_tax, mode === 'percent', c.revenue) }}
+                </td>
+              </tr>
+
+              <tr v-if="hasValue(c => c.net_profit && c.profit_before_tax ? c.net_profit - c.profit_before_tax : null)">
+                <td class="indent-1">Beban Pajak Penghasilan</td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period">
+                  {{ fmtVal(c.net_profit && c.profit_before_tax ? (c.net_profit - c.profit_before_tax) : null, mode === 'percent', c.revenue) }}
+                </td>
+              </tr>
+
+              <tr v-if="hasValue('net_profit')" class="row-highlight">
+                <td>Laba Bersih</td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.net_profit < 0 }">
+                  {{ fmtVal(c.net_profit, mode === 'percent', c.revenue) }}
+                </td>
+              </tr>
+
+              <tr v-if="hasValue(c => c.net_profit_parent ?? c.net_profit)" class="row-bold">
+                <td class="indent-1">Pemilik Entitas Induk</td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: (c.net_profit_parent || c.net_profit) < 0 }">
+                  {{ fmtVal(c.net_profit_parent || c.net_profit, mode === 'percent', c.revenue) }}
+                </td>
+              </tr>
+            </tbody>
+
+            <!-- BALANCE SHEET / NERACA -->
+            <tbody v-else-if="subTab === 'balance'">
+              <tr v-if="hasValue('cash_and_equivalents')" class="row-bold">
+                <td>Kas &amp; Setara Kas</td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period">
+                  {{ fmtVal(c.cash_and_equivalents, mode === 'percent', c.total_assets) }}
+                </td>
+              </tr>
+
+              <!-- Piutang Usaha (SEPARATE INDEPENDENT ROW!) -->
+              <tr v-if="hasValue(c => c.receivables ?? c.rec)">
+                <td class="indent-1">Piutang Usaha</td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period">
+                  {{ fmtVal(c.receivables ?? c.rec, mode === 'percent', c.total_assets) }}
+                </td>
+              </tr>
+
+              <!-- Persediaan Lancar (SEPARATE INDEPENDENT ROW!) -->
+              <tr v-if="hasValue('inventory')">
+                <td class="indent-1">Persediaan Lancar</td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period">
+                  {{ fmtVal(c.inventory, mode === 'percent', c.total_assets) }}
+                </td>
+              </tr>
+
+              <!-- Total Aset Lancar -->
+              <tr v-if="hasValue(c => c.current_assets ?? c.curr_assets)" class="row-highlight">
+                <td>Total Aset Lancar</td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period">
+                  {{ fmtVal(c.current_assets ?? c.curr_assets, mode === 'percent', c.total_assets) }}
+                </td>
+              </tr>
+
+              <!-- Aset Tetap & Tidak Lancar -->
+              <tr v-if="hasValue(c => c.non_current_assets ?? c.non_curr_assets)">
+                <td class="indent-1">Aset Tetap &amp; Tidak Lancar</td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period">
+                  {{ fmtVal(c.non_current_assets ?? c.non_curr_assets, mode === 'percent', c.total_assets) }}
+                </td>
+              </tr>
+
+              <!-- Total Aset -->
+              <tr v-if="hasValue('total_assets')" class="row-bold row-primary">
+                <td>Total Aset</td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period">
+                  {{ fmtVal(c.total_assets, mode === 'percent', c.total_assets) }}
+                </td>
+              </tr>
+
+              <!-- Liabilitas Jangka Pendek -->
+              <tr v-if="hasValue(c => c.short_term_liabilities ?? c.short_term_liab)" class="row-bold" style="margin-top:10px">
+                <td>Liabilitas Jangka Pendek</td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period">
+                  {{ fmtVal(c.short_term_liabilities ?? c.short_term_liab, mode === 'percent', c.total_assets) }}
+                </td>
+              </tr>
+
+              <!-- Liabilitas Jangka Panjang -->
+              <tr v-if="hasValue(c => c.long_term_liabilities ?? c.long_term_liab)">
+                <td class="indent-1">Liabilitas Jangka Panjang</td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period">
+                  {{ fmtVal(c.long_term_liabilities ?? c.long_term_liab, mode === 'percent', c.total_assets) }}
+                </td>
+              </tr>
+
+              <!-- Total Liabilitas -->
+              <tr v-if="hasValue('total_liabilities')" class="row-highlight">
+                <td>Total Liabilitas</td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period">
+                  {{ fmtVal(c.total_liabilities, mode === 'percent', c.total_assets) }}
+                </td>
+              </tr>
+
+              <!-- Ekuitas Pemilik Induk -->
+              <tr v-if="hasValue(c => c.total_equity_parent ?? c.total_equity)" class="row-bold">
+                <td>Ekuitas Pemilik Induk</td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period">
+                  {{ fmtVal(c.total_equity_parent ?? c.total_equity, mode === 'percent', c.total_assets) }}
+                </td>
+              </tr>
+
+              <!-- Total Liabilitas & Ekuitas -->
+              <tr v-if="hasValue(c => c.total_assets ?? (c.total_liabilities && c.total_equity ? c.total_liabilities + c.total_equity : null))" class="row-bold row-primary">
+                <td>Total Liabilitas &amp; Ekuitas</td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period">
+                  {{ fmtVal(c.total_assets ?? ((c.total_liabilities && c.total_equity) ? (c.total_liabilities + c.total_equity) : null), mode === 'percent', c.total_assets) }}
+                </td>
+              </tr>
+            </tbody>
+
+            <!-- CASH FLOW / ARUS KAS -->
+            <tbody v-else>
+              <tr v-if="hasValue('operating_cash_flow')" class="row-bold row-highlight">
+                <td>Arus Kas dari Aktivitas Operasi (CFO)</td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.operating_cash_flow < 0 }">
+                  {{ fmtVal(c.operating_cash_flow, mode === 'percent', c.operating_cash_flow) }}
+                </td>
+              </tr>
+
+              <tr v-if="hasValue('investing_cash_flow')" class="row-bold row-highlight">
+                <td>Arus Kas dari Aktivitas Investasi (CFI)</td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.investing_cash_flow < 0 }">
+                  {{ fmtVal(c.investing_cash_flow, mode === 'percent', c.operating_cash_flow) }}
+                </td>
+              </tr>
+
+              <tr v-if="hasValue('capex')">
+                <td class="indent-1">Perolehan Aset Tetap (Capex)</td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period" class="neg">
+                  {{ fmtVal(c.capex ? (-Math.abs(c.capex)) : null, mode === 'percent', c.operating_cash_flow) }}
+                </td>
+              </tr>
+
+              <tr v-if="hasValue('financing_cash_flow')" class="row-bold row-highlight">
+                <td>Arus Kas dari Aktivitas Pendanaan (CFF)</td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.financing_cash_flow < 0 }">
+                  {{ fmtVal(c.financing_cash_flow, mode === 'percent', c.operating_cash_flow) }}
+                </td>
+              </tr>
+
+              <tr v-if="hasValue(c => c.free_cash_flow || (c.operating_cash_flow && c.capex ? c.operating_cash_flow - Math.abs(c.capex) : null))" class="row-bold row-primary">
+                <td>Free Cash Flow (FCF)</td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.free_cash_flow < 0 }">
+                  {{ fmtVal(c.free_cash_flow || (c.operating_cash_flow && c.capex ? c.operating_cash_flow - Math.abs(c.capex) : null), mode === 'percent', c.operating_cash_flow) }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Chart View -->
+        <div v-else class="fs-chart-wrapper">
+          <div class="rsk-cw h300">
+            <canvas id="fsChartCanvas"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.fs-control-card {
+  padding: 12px 16px;
+  margin-bottom: 14px;
+}
+.fs-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.fs-pills {
+  display: inline-flex;
+  gap: 3px;
+  background: #09100e;
+  border: 1px solid #23322d;
+  border-radius: 9999px;
+  padding: 3px;
+}
+.fs-pill {
+  background: transparent;
+  border: none;
+  color: var(--text-dim, #8fa09a);
+  border-radius: 9999px;
+  padding: 5px 14px;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.fs-pill:hover {
+  color: #e7efe9;
+  background: rgba(53, 208, 111, 0.12);
+}
+.fs-pill.active {
+  background: var(--green, #35d06f);
+  color: #001b0b;
+  font-weight: 700;
+  box-shadow: 0 2px 10px rgba(53, 208, 111, 0.35);
+}
+.fs-options {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.fs-select {
+  background: #09100e;
+  border: 1px solid #23322d;
+  color: #e8eaed;
+  border-radius: 9999px;
+  padding: 4px 12px;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.fs-toggle-grp {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: #09100e;
+  border: 1px solid #23322d;
+  border-radius: 9999px;
+  padding: 3px;
+}
+.fs-btn {
+  background: transparent;
+  border: none;
+  color: #8fa09a;
+  padding: 4px 11px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.fs-btn:hover {
+  color: #fff;
+  background: rgba(53, 208, 111, 0.12);
+}
+.fs-btn.active {
+  background: var(--green, #35d06f);
+  color: #001b0b;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(53, 208, 111, 0.3);
+}
+.fs-content-card {
+  padding: 16px;
+}
+.fs-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #9aa0a6;
+  padding: 30px 0;
+  justify-content: center;
+}
+.fs-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(0, 200, 120, 0.2);
+  border-top-color: #00c878;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Stockbit Table Styling */
+.fs-table-wrapper {
+  overflow-x: auto;
+  width: 100%;
+}
+.fs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  color: #e8eaed;
+  font-family: var(--mono, monospace);
+}
+.fs-table th, .fs-table td {
+  padding: 9px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  white-space: nowrap;
+}
+.fs-table th {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #9aa0a6;
+  background: rgba(0, 0, 0, 0.2);
+}
+.fs-table .col-item {
+  text-align: left;
+  min-width: 260px;
+  position: sticky;
+  left: 0;
+  background: #0c1311;
+  z-index: 1;
+}
+@media (max-width: 767px) {
+  .fs-table .col-item, .fs-table th {
+    position: static !important;
+    left: auto !important;
+    top: auto !important;
+    min-width: 150px !important;
+    background: transparent !important;
+  }
+}
+.fs-table .col-val {
+  text-align: right;
+  min-width: 110px;
+}
+.fs-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.02);
+}
+.fs-table td {
+  text-align: right;
+}
+.fs-table td:first-child {
+  text-align: left;
+}
+.row-bold {
+  font-weight: 600;
+}
+.row-highlight {
+  font-weight: 700;
+  background: rgba(0, 200, 120, 0.04);
+}
+.row-primary {
+  font-weight: 700;
+  color: #00c878;
+  border-bottom: 2px solid rgba(0, 200, 120, 0.3) !important;
+}
+.row-parent {
+  font-weight: 600;
+  cursor: pointer;
+  color: #4da6ff;
+}
+.row-parent:hover {
+  background: rgba(77, 166, 255, 0.08) !important;
+}
+.chevron {
+  display: inline-block;
+  width: 12px;
+  font-size: 10px;
+}
+.indent-1 {
+  padding-left: 24px !important;
+  color: #bdc1c6;
+}
+.indent-2 {
+  padding-left: 36px !important;
+  color: #9aa0a6;
+}
+.sub-row td {
+  font-size: 11.5px;
+  background: rgba(0, 0, 0, 0.15);
+}
+.neg {
+  color: #ff5252;
+}
+.h300 {
+  height: 320px;
+}
+</style>

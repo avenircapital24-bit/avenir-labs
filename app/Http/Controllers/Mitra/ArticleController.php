@@ -45,7 +45,16 @@ class ArticleController extends Controller
             'content' => 'nullable|string',
             'is_paid' => 'boolean',
             'status' => 'required|string',
-            'image' => 'nullable|image|max:5120'
+            'image' => 'nullable|image|max:5120',
+            'seo_title' => 'nullable|string|max:255',
+            'meta_description' => 'nullable|string',
+            'seo_keywords' => 'nullable|string|max:255',
+            'canonical_url' => 'nullable|string|max:500',
+            'og_title' => 'nullable|string|max:255',
+            'og_description' => 'nullable|string',
+            'og_image' => 'nullable|string|max:500',
+            'schema_type' => 'nullable|string|max:50',
+            'structured_data' => 'nullable|string',
         ]);
 
         $data['slug'] = Str::slug($data['title']);
@@ -62,13 +71,23 @@ class ArticleController extends Controller
 
         $data['user_id'] = auth()->id();
         $data['author'] = auth()->user()->name;
-        if ($data['status'] === 'published') {
-            $data['published_at'] = now();
+        $data['is_paid'] = true;
+
+        // Mitra artikel tidak langsung published, melainkan pending_approval kecuali disimpan sebagai draft
+        if ($data['status'] !== 'draft') {
+            $data['status'] = 'pending_approval';
+        }
+        $data['published_at'] = null;
+
+        $article = Article::create($data);
+
+        // Jika diajukan untuk approval (pending_approval), kirim notifikasi email ke tim internal
+        if ($article->status === 'pending_approval') {
+            $this->sendApprovalNotificationToInternalTeam($article);
+            return redirect()->route('mitra.articles.index')->with('success', 'Artikel berhasil diajukan dan menunggu approval dari Tim Internal.');
         }
 
-        Article::create($data);
-
-        return redirect()->route('mitra.articles.index')->with('success', 'Artikel berhasil ditambahkan');
+        return redirect()->route('mitra.articles.index')->with('success', 'Artikel berhasil disimpan sebagai Draft.');
     }
 
     public function edit(Article $article)
@@ -96,7 +115,16 @@ class ArticleController extends Controller
             'content' => 'nullable|string',
             'is_paid' => 'boolean',
             'status' => 'required|string',
-            'image' => 'nullable|image|max:5120'
+            'image' => 'nullable|image|max:5120',
+            'seo_title' => 'nullable|string|max:255',
+            'meta_description' => 'nullable|string',
+            'seo_keywords' => 'nullable|string|max:255',
+            'canonical_url' => 'nullable|string|max:500',
+            'og_title' => 'nullable|string|max:255',
+            'og_description' => 'nullable|string',
+            'og_image' => 'nullable|string|max:500',
+            'schema_type' => 'nullable|string|max:50',
+            'structured_data' => 'nullable|string',
         ]);
 
         if ($data['title'] !== $article->title) {
@@ -119,16 +147,60 @@ class ArticleController extends Controller
         }
         unset($data['image']);
 
-        if ($data['status'] === 'published' && !$article->published_at) {
-            $data['published_at'] = now();
+        $previousStatus = $article->status;
+
+        // Mitra artikel tidak boleh langsung publish sendiri, wajib lewat approval kecuali draft
+        if ($data['status'] !== 'draft') {
+            $data['status'] = 'pending_approval';
         }
 
         $data['user_id'] = auth()->id();
         $data['author'] = auth()->user()->name;
+        $data['is_paid'] = true;
 
         $article->update($data);
 
-        return redirect()->route('mitra.articles.index')->with('success', 'Artikel berhasil diperbarui');
+        // Kirim email jika status berubah atau diajukan kembali untuk approval
+        if ($article->status === 'pending_approval' && $previousStatus !== 'pending_approval') {
+            $this->sendApprovalNotificationToInternalTeam($article);
+            return redirect()->route('mitra.articles.index')->with('success', 'Artikel berhasil diperbarui dan diajukan ke Tim Internal untuk approval.');
+        }
+
+        return redirect()->route('mitra.articles.index')->with('success', 'Artikel berhasil diperbarui.');
+    }
+
+    /**
+     * Kirim email notifikasi ke Tim Internal ketika ada artikel mitra yang butuh diapprove.
+     */
+    protected function sendApprovalNotificationToInternalTeam(Article $article): void
+    {
+        try {
+            $recipients = \App\Models\User::role(['admin', 'tim_internal'])->pluck('email')->filter()->unique()->toArray();
+            
+            if (empty($recipients)) {
+                $fallback = env('ADMIN_NOTIFICATION_EMAIL', config('mail.from.address', 'admin@researchavenir.com'));
+                if (!empty($fallback)) {
+                    $recipients = [$fallback];
+                }
+            }
+
+            if (!empty($recipients)) {
+                $user = auth()->user();
+                $mailable = new \App\Mail\MitraArticleApprovalNotification(
+                    articleTitle: $article->title,
+                    mitraName: $user ? $user->name : ($article->author ?? 'Mitra Avenir'),
+                    mitraEmail: $user ? $user->email : '-',
+                    category: $article->category ?? 'Edukasi',
+                    excerpt: $article->excerpt ?? '',
+                    submittedAt: now()->format('d M Y, H:i') . ' WIB',
+                    reviewUrl: route('admin.articles.edit', $article->id)
+                );
+
+                \Illuminate\Support\Facades\Mail::to($recipients)->send($mailable);
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Gagal mengirim email notifikasi approval artikel mitra: ' . $e->getMessage());
+        }
     }
 
     public function destroy(Article $article)
@@ -185,5 +257,52 @@ class ArticleController extends Controller
         }
         
         return redirect()->back()->with('success', $message);
+    }
+
+    public function uploadEditorImage(Request $request)
+    {
+        $request->validate([
+            'image' => 'required|image|mimes:jpeg,jpg,png,gif,webp|max:10240',
+        ]);
+
+        if ($request->hasFile('image')) {
+            $path = $request->file('image')->store('editor-images', 'public');
+            return response()->json([
+                'url' => '/storage/' . $path,
+                'success' => true
+            ]);
+        }
+
+        return response()->json(['error' => 'Gagal mengunggah gambar'], 400);
+    }
+
+    public function uploadBase64Image(Request $request)
+    {
+        $request->validate([
+            'image_base64' => 'required|string',
+        ]);
+
+        $imageBase64 = $request->input('image_base64');
+        if (preg_match('/^data:image\/(\w+);base64,/', $imageBase64, $type)) {
+            $data = substr($imageBase64, strpos($imageBase64, ',') + 1);
+            $type = strtolower($type[1]);
+            if (!in_array($type, ['jpg', 'jpeg', 'gif', 'png', 'webp'])) {
+                $type = 'png';
+            }
+            $data = base64_decode($data);
+            if ($data === false) {
+                return response()->json(['error' => 'Base64 decode failed'], 400);
+            }
+        } else {
+            return response()->json(['error' => 'Invalid base64 string'], 400);
+        }
+
+        $fileName = 'editor-images/' . Str::random(40) . '.' . $type;
+        Storage::disk('public')->put($fileName, $data);
+
+        return response()->json([
+            'url' => '/storage/' . $fileName,
+            'success' => true
+        ]);
     }
 }

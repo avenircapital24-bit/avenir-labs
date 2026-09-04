@@ -18,6 +18,7 @@ class UserController extends Controller
                 'users.id', 
                 'users.name', 
                 'users.email', 
+                'users.email_verified_at',
                 'users.created_at',
                 'user_profiles.is_subscriber',
                 'user_profiles.phone_number',
@@ -60,6 +61,15 @@ class UserController extends Controller
             }
         }
 
+        if ($request->filled('activation') && $request->activation !== 'all') {
+            $activation = $request->activation;
+            if ($activation === 'verified') {
+                $query->whereNotNull('users.email_verified_at');
+            } elseif ($activation === 'unverified') {
+                $query->whereNull('users.email_verified_at');
+            }
+        }
+
         return $query;
     }
 
@@ -77,7 +87,7 @@ class UserController extends Controller
 
         return Inertia::render('Admin/Users/Index', [
             'users' => $paginated,
-            'filters' => $request->only('search', 'role', 'status'),
+            'filters' => $request->only('search', 'role', 'status', 'activation'),
             'availableRoles' => \Spatie\Permission\Models\Role::pluck('name')
         ]);
     }
@@ -122,6 +132,21 @@ class UserController extends Controller
         );
 
         return redirect()->back()->with('success', 'Jabatan / Posisi user berhasil diperbarui.');
+    }
+
+    public function toggleActivation(Request $request, $id)
+    {
+        $user = \App\Models\User::findOrFail($id);
+
+        if ($user->email_verified_at) {
+            $user->email_verified_at = null;
+            $user->save();
+            return redirect()->back()->with('success', "Status aktivasi user \"{$user->name}\" diubah menjadi Belum Aktif.");
+        } else {
+            $user->email_verified_at = now();
+            $user->save();
+            return redirect()->back()->with('success', "Akun user \"{$user->name}\" berhasil diaktifkan.");
+        }
     }
 
     public function destroy(\App\Models\User $user)

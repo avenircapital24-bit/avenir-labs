@@ -178,25 +178,110 @@ const submitComment = () => {
         onSuccess: () => commentForm.reset('content'),
     });
 };
+
+const pageTitle = computed(() => {
+    const baseTitle = props.article?.seo_title || props.article?.title || '';
+    return `${baseTitle} | Avenir Research`;
+});
+
+const seoDescription = computed(() => {
+    if (props.article?.meta_description) return props.article.meta_description;
+    if (props.article?.excerpt) {
+        return props.article.excerpt.replace(/<[^>]*>/g, '').trim().slice(0, 160);
+    }
+    if (props.article?.content) {
+        return props.article.content.replace(/<[^>]*>/g, '').trim().slice(0, 160);
+    }
+    return 'Artikel riset mendalam dari Avenir Research.';
+});
+
+const seoKeywords = computed(() => {
+    return props.article?.seo_keywords || props.article?.category || null;
+});
+
+const ogTitle = computed(() => {
+    const baseTitle = props.article?.og_title || props.article?.seo_title || props.article?.title || '';
+    return `${baseTitle} | Avenir Research`;
+});
+
+const ogDescription = computed(() => {
+    return props.article?.og_description || seoDescription.value;
+});
+
+const seoImage = computed(() => {
+    const img = props.article?.og_image || props.article?.cover_image;
+    if (img) {
+        if (img.startsWith('http')) return img;
+        const cleanImg = img.replace(/^\//, '');
+        if (!cleanImg.startsWith('storage/') && !cleanImg.startsWith('images/') && !cleanImg.startsWith('assets/')) {
+            return `https://researchavenir.com/storage/${cleanImg}`;
+        }
+        return `https://researchavenir.com/${cleanImg}`;
+    }
+    return 'https://researchavenir.com/images/hero_laptop.png';
+});
+
+const pageUrl = computed(() => {
+    return props.article?.canonical_url || `https://researchavenir.com/artikel/${props.article?.slug || ''}`;
+});
+
+const schemaType = computed(() => props.article?.schema_type || 'Article');
+
+const jsonLdSchema = computed(() => {
+    if (props.article?.structured_data) {
+        try {
+            return typeof props.article.structured_data === 'string' ? JSON.parse(props.article.structured_data) : props.article.structured_data;
+        } catch (e) {
+            // Fallback
+        }
+    }
+
+    return {
+        '@context': 'https://schema.org',
+        '@type': schemaType.value,
+        'headline': props.article?.seo_title || props.article?.title || '',
+        'description': seoDescription.value,
+        'image': [seoImage.value],
+        'datePublished': props.article?.created_at || '',
+        'dateModified': props.article?.updated_at || props.article?.created_at || '',
+        'author': {
+            '@type': 'Person',
+            'name': props.article?.author?.name || 'Tim Avenir Research'
+        },
+        'publisher': {
+            '@type': 'Organization',
+            'name': 'Avenir Research',
+            'logo': {
+                '@type': 'ImageObject',
+                'url': 'https://researchavenir.com/favicon.png'
+            }
+        },
+        'mainEntityOfPage': {
+            '@type': 'WebPage',
+            '@id': pageUrl.value
+        }
+    };
+});
 </script>
 
 <template>
     <Head>
-        <title>{{ article.title }} | Avenir</title>
-        <meta name="description" :content="article.excerpt || 'Artikel riset mendalam dari Avenir Research.'" />
+        <title>{{ pageTitle }}</title>
+        <meta name="description" :content="seoDescription" />
+        <meta v-if="seoKeywords" name="keywords" :content="seoKeywords" />
         <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
-        <link rel="canonical" :href="`https://researchavenir.com/artikel/${article.slug}`" />
+        <link rel="canonical" :href="pageUrl" />
         
-        <meta property="og:title" :content="article.title" />
-        <meta property="og:description" :content="article.excerpt || 'Artikel riset mendalam dari Avenir Research.'" />
+        <meta property="og:title" :content="ogTitle" />
+        <meta property="og:description" :content="ogDescription" />
         <meta property="og:type" content="article" />
-        <meta property="og:url" :content="`https://researchavenir.com/artikel/${article.slug}`" />
-        <meta property="og:image" :content="article.cover_image || 'https://researchavenir.com/favicon.png'" />
+        <meta property="og:url" :content="pageUrl" />
+        <meta property="og:image" :content="seoImage" />
         
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" :content="article.title" />
-        <meta name="twitter:description" :content="article.excerpt || 'Artikel riset mendalam dari Avenir Research.'" />
-        <meta name="twitter:image" :content="article.cover_image || 'https://researchavenir.com/favicon.png'" />
+        <meta name="twitter:title" :content="ogTitle" />
+        <meta name="twitter:description" :content="ogDescription" />
+        <meta name="twitter:image" :content="seoImage" />
         
         <!-- GEO Tags -->
         <meta name="geo.region" content="ID" />
@@ -204,34 +289,10 @@ const submitComment = () => {
         <meta name="geo.position" content="-0.789275;113.921327" />
         <meta name="ICBM" content="-0.789275, 113.921327" />
         <meta name="language" content="id-ID" />
-        <meta name="view-transition" content="same-origin" />
         
         <!-- JSON-LD Article Schema -->
         <component :is="'script'" type="application/ld+json">
-        {
-          "@context": "https://schema.org",
-          "@type": "Article",
-          "headline": "{{ article.title.replace(/"/g, '\\"') }}",
-          "image": [
-            "{{ article.cover_image || 'https://researchavenir.com/favicon.png' }}"
-          ],
-          "datePublished": "{{ article.created_at }}",
-          "dateModified": "{{ article.updated_at || article.created_at }}",
-          "author": [{
-              "@type": "Person",
-              "name": "{{ article.author?.name || 'Tim Avenir Research' }}"
-          }],
-          "publisher": {
-            "@type": "Organization",
-            "name": "Avenir Research",
-            "logo": {
-              "@type": "ImageObject",
-              "url": "https://researchavenir.com/favicon.png"
-            }
-          },
-          "description": "{{ (article.excerpt || '').replace(/"/g, '\\"') }}",
-          "isAccessibleForFree": "{{ !article.is_paid ? 'True' : 'False' }}"
-        }
+            {{ JSON.stringify(jsonLdSchema) }}
         </component>
     </Head>
 
@@ -364,7 +425,7 @@ const submitComment = () => {
         <!-- Lock Overlay Gate -->
         <Paywall 
           v-if="isLocked"
-          :price="'Setelah trial: mulai <strong>Rp 149.000 / bulan</strong>'"
+          :price="'Setelah trial: mulai <strong>' + ($page.props.starting_subscription_price || 'Rp 99.000 / bulan') + '</strong>'"
         />
       </div>
 
@@ -771,6 +832,16 @@ const submitComment = () => {
   margin: 0 0 24px !important;
 }
 
+.article-detail-page .guest-lock-content img,
+.article-detail-page .db-content img {
+  max-width: 100% !important;
+  height: auto !important;
+  border-radius: 12px !important;
+  margin: 24px auto !important;
+  display: block !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4) !important;
+}
+
 .article-detail-page .guest-lock-content h2,
 .article-detail-page .db-content h2 {
   font-family: 'Roboto', sans-serif !important;
@@ -1098,6 +1169,48 @@ const submitComment = () => {
   font-size: 16px !important;
   line-height: 1.85 !important;
   margin-bottom: 8px !important;
+}
+
+/* Responsive Scrollable Table Container for Readers */
+.article-detail-page table {
+  width: 100% !important;
+  min-width: 600px !important;
+  border-collapse: collapse !important;
+  margin: 2rem 0 !important;
+  background-color: #090b0a !important;
+  border-radius: 0.75rem !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4) !important;
+  display: table !important;
+}
+
+.article-detail-page tr {
+  display: table-row !important;
+}
+
+.article-detail-page th {
+  display: table-cell !important;
+  background-color: rgba(6, 78, 59, 0.8) !important;
+  color: #6ee7b7 !important;
+  font-weight: 700 !important;
+  padding: 12px 16px !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+  text-align: left !important;
+  min-width: 120px !important;
+  white-space: nowrap !important;
+}
+
+.article-detail-page td {
+  display: table-cell !important;
+  padding: 12px 16px !important;
+  border: 1px solid rgba(16, 185, 129, 0.2) !important;
+  color: #e2e8f0 !important;
+  background-color: #0d110f !important;
+  min-width: 120px !important;
+}
+
+.article-detail-page tr:nth-child(even) td {
+  background-color: #121614 !important;
 }
 
 @media (max-width: 600px) {
