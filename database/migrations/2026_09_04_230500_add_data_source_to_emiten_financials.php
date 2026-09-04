@@ -17,19 +17,43 @@ return new class extends Migration
             // Backfill data_source: first set all to 'api'
             DB::table('emiten_financials')->update(['data_source' => 'api']);
 
-            // Set 'excel' for tickers that exist in financial_ratio_uploads
-            $ratioFiles = DB::table('financial_ratio_uploads')->pluck('filename')->toArray();
-            $uploadedTickers = [];
-            foreach ($ratioFiles as $fn) {
-                if (preg_match("/FinancialStatement-[\d]+-[IVX]+-([A-Z0-9]+)\.xlsx/i", $fn, $m)) {
-                    $uploadedTickers[strtoupper($m[1])] = true;
+            $uploads = DB::table('financial_ratio_uploads')->get();
+            $quarterMap = [
+                'I' => 'Q1',
+                'II' => 'Q2',
+                'III' => 'Q3',
+                'IV' => 'Q4',
+                'TAHUNAN' => 'Q4',
+            ];
+
+            $exactExcelKeys = [];
+            foreach ($uploads as $u) {
+                $fn = $u->filename;
+                if (preg_match("/FinancialStatement-(\d{4})-([A-Z]+)-([A-Z0-9]+)\.xlsx/i", $fn, $m)) {
+                    $yr = (int)$m[1];
+                    $qStr = strtoupper($m[2]);
+                    $tk = strtoupper($m[3]);
+                    $q = $quarterMap[$qStr] ?? $qStr;
+                    $exactExcelKeys["{$tk}_{$yr}_{$q}"] = true;
+                    if ($q === 'Q4') {
+                        $exactExcelKeys["{$tk}_{$yr}_FY"] = true;
+                    }
                 }
             }
 
-            if (!empty($uploadedTickers)) {
-                DB::table('emiten_financials')
-                    ->whereIn('kode', array_keys($uploadedTickers))
-                    ->update(['data_source' => 'excel']);
+            $rows = DB::table('emiten_financials')->get(['id', 'kode', 'year', 'quarter', 'period']);
+            $excelIds = [];
+
+            foreach ($rows as $r) {
+                $q = $r->quarter ?: $r->period;
+                $key = "{$r->kode}_{$r->year}_{$q}";
+                if (isset($exactExcelKeys[$key]) && $r->year >= 2022) {
+                    $excelIds[] = $r->id;
+                }
+            }
+
+            if (!empty($excelIds)) {
+                DB::table('emiten_financials')->whereIn('id', $excelIds)->update(['data_source' => 'excel']);
             }
         }
     }
