@@ -199,7 +199,7 @@ onMounted(() => {
                 'https://unpkg.com/select2@4.0.13/dist/js/select2.min.js'
             ], 'select2-js').catch(() => {}),
             loadScriptWithFallback([
-                '/js/chart.umd.min.js',
+                '/js/chart.umd.min.js?v=20260905',
                 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js',
                 'https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.min.js',
                 'https://unpkg.com/chart.js@4.5.0/dist/chart.umd.js'

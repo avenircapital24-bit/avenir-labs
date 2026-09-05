@@ -428,3 +428,24 @@ Route::get('/mitra-pool-simulator', function () {
 
     return $html;
 });
+
+// Helper route to completely clear cache on both server and browser
+Route::get('/clear-cache', function () {
+    \Illuminate\Support\Facades\Artisan::call('cache:clear');
+    \Illuminate\Support\Facades\Artisan::call('view:clear');
+    \Illuminate\Support\Facades\Artisan::call('config:clear');
+    \Illuminate\Support\Facades\Artisan::call('route:clear');
+
+    return response(
+        '<html><head><title>Cache Cleared</title></head><body>' .
+        '<script>' .
+        'localStorage.clear();' .
+        'sessionStorage.clear();' .
+        'alert("Sistem: Cache Laravel & Browser HTTP Cache berhasil dibersihkan!");' .
+        'window.location.href = "/desk-brief/terminal";' .
+        '</script>' .
+        '</body></html>'
+    )->withHeaders([
+        'Clear-Site-Data' => '"cache"'
+    ]);
+});
