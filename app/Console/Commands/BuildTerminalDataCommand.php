@@ -596,7 +596,7 @@ class BuildTerminalDataCommand extends Command
                     $v4Raw = isset($qDict[4]->$fld) && $qDict[4]->$fld !== null ? (float)$qDict[4]->$fld : null;
                     $annVal = isset($annRec->$fld) && $annRec->$fld !== null ? (float)$annRec->$fld : null;
 
-                    // Data di emiten_financials bersifat discrete per-kuartal
+                    // Data di emiten_financials bersifat kumulatif, kita konversi menjadi discrete per-kuartal
                     $s1 = $v1Raw;
                     if ($fld === 'revenue' && $s1 !== null && $s1 < 0) {
                         $s1 = 0;
@@ -606,6 +606,9 @@ class BuildTerminalDataCommand extends Command
                     }
 
                     $s2 = $v2Raw;
+                    if ($s2 !== null && $v1Raw !== null) {
+                        $s2 = $s2 - $v1Raw; // Q2_discrete = Q2_cum - Q1
+                    }
                     if ($fld === 'revenue' && $s2 !== null && $s2 < 0) {
                         $s2 = 0;
                     }
@@ -614,6 +617,9 @@ class BuildTerminalDataCommand extends Command
                     }
 
                     $s3 = $v3Raw;
+                    if ($s3 !== null && $v2Raw !== null) {
+                        $s3 = $s3 - $v2Raw; // Q3_discrete = Q3_cum - Q2_cum
+                    }
                     if ($fld === 'revenue' && $s3 !== null && $s3 < 0) {
                         $s3 = 0;
                     }
@@ -621,9 +627,16 @@ class BuildTerminalDataCommand extends Command
                         $standaloneMap[$year][3][$fld] = round($s3, 2);
                     }
 
-                    // Q4 Standalone: Jika Q4 tidak ada tapi Laporan Tahunan (Annual) ada, maka Q4 = FY - (Q1 + Q2 + Q3)
+                    // Q4 Standalone: Jika Q4 tidak ada tapi Laporan Tahunan (Annual) ada, maka Q4 = FY - Q3_cum
                     $s4 = $v4Raw;
-                    if ($s4 === null && $annVal !== null && $s1 !== null && $s2 !== null && $s3 !== null) {
+                    if ($s4 !== null && $v3Raw !== null) {
+                        $s4 = $s4 - $v3Raw; // Q4_discrete = Q4_cum - Q3_cum
+                    }
+                    if ($s4 === null && $annVal !== null && $v3Raw !== null) {
+                        $s4 = $annVal - $v3Raw; // Q4_discrete = FY - Q3_cum
+                    }
+                    // Jika v3Raw null, hitung manual Q3_cum dari (s1+s2+s3)
+                    if ($s4 === null && $annVal !== null && $s1 !== null && $s2 !== null && $s3 !== null && $v3Raw === null) {
                         $s4 = $annVal - ($s1 + $s2 + $s3);
                     }
                     if ($fld === 'revenue' && $s4 !== null && $s4 < 0) {
