@@ -570,8 +570,17 @@ function updateTreemapLayout() {
     if (w < 115) title = entry.short;
     if (w < 60) title = entry.micro;
 
-    const titleFontSize = Math.min(13, Math.max(8.5, w / 4.2));
-    const subFontSize = Math.min(11, Math.max(7.5, w / 5.2));
+    let titleFontSize = Math.min(13, Math.max(8, w / 4.2));
+    let subFontSize = Math.min(11, Math.max(7, w / 5.2));
+    
+    // Prevent vertical overflow (padding is ~6px, line-height 1.15)
+    const requiredH = (titleFontSize * 1.15) + (subFontSize * 1.15) + 6;
+    if (requiredH > h) {
+      const scale = Math.max(0.4, h / requiredH);
+      titleFontSize = titleFontSize * scale;
+      subFontSize = subFontSize * scale;
+    }
+
     const logoSize = Math.min(26, Math.max(14, Math.min(w / 3.5, h / 3.5)));
 
     return {
@@ -690,7 +699,7 @@ watch(() => [props.sectors, props.sectorStocks, sortMode.value, currentZoom.valu
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 4px;
+  padding: 2px;
 }
 .stmap-tile:hover {
   transform: scale(1.012);
