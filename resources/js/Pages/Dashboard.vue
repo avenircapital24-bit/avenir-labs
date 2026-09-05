@@ -8,6 +8,7 @@ import ResearchCard from '@/Components/ResearchCard.vue';
 import { authStore } from '@/Stores/authStore';
 import Multiselect from '@vueform/multiselect';
 import '@vueform/multiselect/themes/default.css';
+import NewFooter from '@/Components/NewFooter.vue';
 
 const props = defineProps({
     researches: {
@@ -209,7 +210,7 @@ const topSectors = computed(() => {
               <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
               <input type="text" v-model="searchQuery" placeholder="Cari ticker, perusahaan, atau topik..." class="search-input" />
             </div>
-            
+
             <div class="filters-row">
               <div class="filter-group">
                 <label>Sektor</label>
@@ -266,7 +267,7 @@ const topSectors = computed(() => {
         <div class="research-layout">
           <!-- ==================== LEFT COLUMN ==================== -->
           <section class="main-column" aria-labelledby="reports-title">
-          
+
           <!-- Featured Report -->
           <div v-if="featuredReport && currentPage === 1" class="featured-section">
             <ResearchCard :data="featuredReport" :isFeatured="true" />
@@ -299,10 +300,10 @@ const topSectors = computed(() => {
 
           <!-- Reports Grid -->
           <div v-if="paginatedReports.length > 0" :class="['reports-grid', viewMode === 'grid' ? 'is-grid' : 'is-list']">
-            <ResearchCard 
-              v-for="report in paginatedReports" 
-              :key="report.id" 
-              :data="report" 
+            <ResearchCard
+              v-for="report in paginatedReports"
+              :key="report.id"
+              :data="report"
             />
           </div>
           <div v-else class="empty-state">
@@ -318,11 +319,11 @@ const topSectors = computed(() => {
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
               Sebelumnya
             </button>
-            
+
             <div class="page-numbers">
-              <button 
-                v-for="p in totalPages" 
-                :key="p" 
+              <button
+                v-for="p in totalPages"
+                :key="p"
                 :class="['page-num', p === currentPage ? 'active' : '']"
                 @click="changePage(p)"
               >
@@ -335,7 +336,7 @@ const topSectors = computed(() => {
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
             </button>
           </div>
-          
+
           <div class="disclaimer mt-8 flex items-start gap-2 text-slate-500 text-xs border-t border-white/5 pt-4">
             <svg class="mt-0.5 shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
             <p>Laporan ini disusun untuk tujuan informasi dan bukan merupakan rekomendasi jual atau beli saham. Seluruh data bersumber dari pihak terpercaya dan telah melalui proses verifikasi.</p>
@@ -345,7 +346,7 @@ const topSectors = computed(() => {
 
         <!-- ==================== RIGHT COLUMN (SIDEBAR) ==================== -->
         <aside class="sidebar-column" aria-label="Ringkasan Research Desk">
-          
+
           <!-- Stat Box 1 -->
           <div class="sidebar-box flex items-center gap-4">
             <div class="stat-icon-wrap text-emerald-400 bg-emerald-500/10">
@@ -433,7 +434,7 @@ const topSectors = computed(() => {
         </div>
       </div>
     </main>
-    <footer class="site-footer"><div class="shell footer-grid"><div><div class="footer-wordmark">AVENIR RESEARCH</div><p>Riset dan intelijen pasar modal Indonesia.</p></div><nav aria-label="Navigasi footer"><Link href="/tentang">Tentang Kami</Link><Link href="/mitra">Contributor</Link><Link href="/privacy-policy">Privasi</Link><Link href="/syarat-penggunaan">Ketentuan</Link></nav><p class="copyright">© 2026 Avenir Research.</p></div></footer>
+    <NewFooter />
     <AuthModal />
   </div>
 </template>

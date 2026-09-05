@@ -6,6 +6,7 @@ import '@vueform/multiselect/themes/default.css';
 import LazyImage from '@/Components/LazyImage.vue';
 import NewNavbar from '@/Components/NewNavbar.vue';
 import NewMarketStrip from '@/Components/NewMarketStrip.vue';
+import NewFooter from '@/Components/NewFooter.vue';
 
 
 const props = defineProps({
@@ -405,17 +406,8 @@ const trendingTickers = computed(() => {
         </div>
       </main>
 
-      <footer class="site-footer">
-        <div class="shell footer-grid">
-          <div><div class="footer-wordmark">AVENIR RESEARCH</div><p>Riset dan intelijen pasar modal Indonesia.</p></div>
-          <nav aria-label="Navigasi footer">
-            <Link href="/tentang">Tentang Kami</Link><Link href="/mitra">Contributor</Link>
-            <Link href="/privacy-policy">Privasi</Link><Link href="/syarat-penggunaan">Ketentuan</Link>
-          </nav>
-          <p class="copyright">© 2026 Avenir Research.</p>
-        </div>
-      </footer>
-  </div>
+      <NewFooter />
+    </div>
 </template>
 
 <style scoped>
@@ -496,7 +488,7 @@ const trendingTickers = computed(() => {
 @media (prefers-reduced-motion: reduce) { .news-page * { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
 :global(html[data-theme='dark']) { background:#111613; }
 :global(html[data-theme='dark'] body) { background:#111613 !important; }
-:global(html[data-theme='dark']) .news-page { --ink:#e8eee9; --paper:#111613; --muted:#a6b2aa; --emerald:#25a873; }
+:global(html[data-theme='dark']) .news-page { --ink:#e8eee9; --paper:#111613; --muted:#a6b2aa; --emerald:#25a873; color-scheme:dark; -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; }
 :global(html[data-theme='dark']) .story-image,
 :global(html[data-theme='dark']) .feed-image { background:#1b2520; }
 :global(html[data-theme='dark']) .feed-item { border-bottom-color:rgba(232,238,233,.22); }
@@ -504,4 +496,23 @@ const trendingTickers = computed(() => {
 :global(html[data-theme='dark']) .watch-list a { border-bottom-color:rgba(232,238,233,.2); }
 :global(html[data-theme='dark']) .filter-group,
 :global(html[data-theme='dark']) .year-field { --ms-bg:#111613; --ms-border-color:#e8eee9; --ms-dropdown-bg:#111613; --ms-dropdown-border-color:#e8eee9; --ms-option-color-pointed:#e8eee9; --ms-option-bg-pointed:#1b2520; --ms-option-color-selected:#111613; }
+:global(html[data-theme='dark']) .news-page .search-field input,
+:global(html[data-theme='dark']) .news-page .sort-field select,
+:global(html[data-theme='dark']) .news-page .year-field :deep(.multiselect) {
+  background:#18211d;
+  color:var(--ink);
+}
+:global(html[data-theme='dark']) .news-page .search-field input::placeholder {
+  color:#8f9d94;
+}
+:global(html[data-theme='dark']) .news-page .year-field :deep(.multiselect__single),
+:global(html[data-theme='dark']) .news-page .year-field :deep(.multiselect__input),
+:global(html[data-theme='dark']) .news-page .year-field :deep(.multiselect__content-wrapper) {
+  background:#18211d;
+  color:var(--ink);
+}
+:global(html[data-theme='dark']) .news-page .year-field :deep(.multiselect__option--highlight) {
+  background:#23352b;
+  color:var(--ink);
+}
 </style>

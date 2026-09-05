@@ -4,6 +4,8 @@ import { ref, computed } from 'vue';
 import LazyImage from '@/Components/LazyImage.vue';
 import NewNavbar from '@/Components/NewNavbar.vue';
 import NewMarketStrip from '@/Components/NewMarketStrip.vue';
+import NewFooter from '@/Components/NewFooter.vue';
+
 
 
 const props = defineProps({
@@ -340,7 +342,7 @@ const getReadTime = (article) => article.read_time || Math.floor(Math.random() *
             </div>
 
             <!-- Newsletter -->
-            <div class="sidebar-box">
+            <div class="sidebar-box newsletter-box">
               <h3 class="text-[15px] font-bold text-white flex items-center gap-2 mb-3">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
                 Newsletter Avenir
@@ -358,7 +360,7 @@ const getReadTime = (article) => article.read_time || Math.floor(Math.random() *
         </div>
       </div>
     </main>
-    <footer class="site-footer"><div class="shell footer-grid"><div><div class="footer-wordmark">AVENIR RESEARCH</div><p>Riset dan intelijen pasar modal Indonesia.</p></div><nav aria-label="Navigasi footer"><Link href="/tentang">Tentang Kami</Link><Link href="/mitra">Contributor</Link><Link href="/privacy-policy">Privasi</Link><Link href="/syarat-penggunaan">Ketentuan</Link></nav><p class="copyright">© 2026 Avenir Research.</p></div></footer>
+    <NewFooter />
   </div>
 </template>
 
@@ -921,8 +923,12 @@ const getReadTime = (article) => article.read_time || Math.floor(Math.random() *
 }
 
 /* Editorial surface and shared public navigation. */
-:global(html) { scroll-behavior: smooth; scroll-padding-top: 96px; background: #fff !important; }
-:global(body) { margin: 0; background: #fff !important; }
+:global(html) { scroll-behavior: smooth; scroll-padding-top: 96px; }
+:global(html[data-theme='light']) { background: #fff !important; }
+:global(html[data-theme='dark']) { background: #111613 !important; color-scheme: dark; }
+:global(body) { margin: 0; }
+:global(html[data-theme='light'] body) { background: #fff !important; }
+:global(html[data-theme='dark'] body) { background: #111613 !important; }
 .artikel-page { --ink: #111713; --paper: #fff; --muted: #667069; --emerald: #008f5a; min-height: 100dvh; overflow-x: clip; background: var(--paper); color: var(--ink); font-family: 'Roboto', Arial, sans-serif; font-size: 16px; line-height: 1.6; }
 .artikel-page *, .artikel-page *::before, .artikel-page *::after { box-sizing: border-box; border-radius: 0 !important; }
 .artikel-page a { color: inherit; }.artikel-page button, .artikel-page input, .artikel-page select { font: inherit; }
@@ -952,50 +958,72 @@ const getReadTime = (article) => article.read_time || Math.floor(Math.random() *
 @media (max-width: 680px) { .article-hero { width: 100%; grid-template-columns: 1fr; gap: 30px; padding: 58px 16px 66px; border-inline: 0; }.article-hero h1 { font-size: clamp(42px, 13vw, 60px); }.categories-row { margin-bottom: 58px; overflow-x: auto; flex-wrap: nowrap; }.category-pill { flex: none; } }
 @media (max-width: 560px) { .shell { width: min(100% - 24px, 1440px); }.wordmark span { font-size: 23px; }.subscribe-button { min-height: 36px; padding-inline: 12px; font-size: 10px; }.artikel-dashboard { padding-inline: 12px; }.featured-image { min-height: 260px; }.recent-grid { grid-template-columns: 1fr; }.editor-picks-grid { grid-template-columns: 1fr; } }
 
-:global(html[data-theme='dark']) .artikel-page {
+:global(html[data-theme='dark'] .artikel-page) {
   --ink: #e8eee9;
   --paper: #111613;
   --muted: #a6b2aa;
   --emerald: #25a873;
+  color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
-:global(html[data-theme='dark']) .artikel-dashboard,
-:global(html[data-theme='dark']) .featured-inner,
-:global(html[data-theme='dark']) .recent-card,
-:global(html[data-theme='dark']) .editor-picks-wrapper,
-:global(html[data-theme='dark']) .editor-pick-card,
-:global(html[data-theme='dark']) .sidebar-box {
+:global(html[data-theme='dark'] .artikel-dashboard),
+:global(html[data-theme='dark'] .featured-inner),
+:global(html[data-theme='dark'] .recent-card),
+:global(html[data-theme='dark'] .editor-picks-wrapper),
+:global(html[data-theme='dark'] .editor-pick-card),
+:global(html[data-theme='dark'] .sidebar-box) {
   background: var(--paper);
 }
-:global(html[data-theme='dark']) .placeholder-img,
-:global(html[data-theme='dark']) .featured-image {
+:global(html[data-theme='dark'] .placeholder-img),
+:global(html[data-theme='dark'] .featured-image) {
   background: #1b2520;
 }
-:global(html[data-theme='dark']) .recent-card:hover {
+:global(html[data-theme='dark'] .recent-card:hover) {
   background: #18211d;
 }
-:global(html[data-theme='dark']) .trending-item {
+:global(html[data-theme='dark'] .trending-item) {
   border-bottom-color: rgba(232, 238, 233, .2);
 }
-:global(html[data-theme='dark']) .search-input,
-:global(html[data-theme='dark']) .sidebar-box input[type='email'] {
+:global(html[data-theme='dark'] .search-input),
+:global(html[data-theme='dark'] .sidebar-box input[type='email']) {
   background: #18211d;
   color: var(--ink) !important;
 }
-:global(html[data-theme='dark']) .artikel-page .sidebar-box .text-white {
+:global(html[data-theme='dark'] .artikel-page .sidebar-box .text-white) {
   color: var(--ink) !important;
 }
-:global(html[data-theme='dark']) .artikel-page .sidebar-box .text-slate-400 {
+:global(html[data-theme='dark'] .artikel-page .sidebar-box .text-slate-400) {
   color: var(--muted) !important;
 }
-:global(html[data-theme='dark']) .artikel-page .sidebar-box .text-slate-500 {
+:global(html[data-theme='dark'] .artikel-page .sidebar-box .text-slate-500) {
   color: #8f9d94 !important;
 }
-:global(html[data-theme='dark']) .search-input::placeholder,
-:global(html[data-theme='dark']) .sidebar-box input[type='email']::placeholder {
+:global(html[data-theme='dark'] .search-input::placeholder),
+:global(html[data-theme='dark'] .sidebar-box input[type='email']::placeholder) {
   color: #8f9d94;
 }
-:global(html[data-theme='dark']) .topic-pill {
+:global(html[data-theme='dark'] .topic-pill) {
   background: #18211d;
+}
+:global(html[data-theme='dark'] .artikel-page .newsletter-box),
+:global(html[data-theme='dark'] .artikel-page .newsletter-box input) {
+  background: #18211d !important;
+  color: var(--ink) !important;
+  border-color: rgba(232, 238, 233, .28) !important;
+}
+:global(html[data-theme='dark'] .artikel-page .newsletter-box input::placeholder) {
+  color: #8f9d94 !important;
+}
+:global(html[data-theme='dark'] .artikel-page .newsletter-box button) {
+  background: var(--emerald) !important;
+  color: #0f1712 !important;
+}
+:global(html[data-theme='dark'] .artikel-page .featured-title),
+:global(html[data-theme='dark'] .artikel-page .recent-title),
+:global(html[data-theme='dark'] .artikel-page .editor-pick-title),
+:global(html[data-theme='dark'] .artikel-page .trending-content h4) {
+  color: var(--ink);
 }
 
 </style>
