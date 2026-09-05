@@ -9173,17 +9173,39 @@ function drawFinTTM(code) {
   }
   const yoyArr = calcYoYSeries(a);
 
-  if ($('ftHead')) $('ftHead').innerHTML =
-    `<span class="ft-val">${nf(last, m.d)}${m.u}</span>` +
-    (yoy == null ? '<span class="ft-yoy" style="color:var(--text-dimmer)">YoY tidak tersedia</span>'
-      : `<span class="ft-yoy" style="color:${yoy >= 0 ? C.grn : C.red}">${yoy > 0 ? '+' : ''}${yoy.toFixed(1)}% YoY${yoyAt ? ' <em style="font-style:normal;color:var(--text-dimmer);font-size:10px">' + yoyAt + '</em>' : ''}</span>`);
   if ($('ftChart')) {
-    if (!FCH.ft) FCH.ft = AvMini($('ftChart'), { minBar: 54, fmt: v => _nf(v, Math.abs(v) < 10 ? 2 : 0), fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%' });
+    if (!FCH.ft) FCH.ft = AvMini($('ftChart'), {
+      minBar: 54,
+      fmt: v => _nf(v, Math.abs(v) < 10 ? 2 : 0),
+      fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%',
+      onInfo: i => { if (FCH._ft) FCH._ft(i); }
+    });
     FCH.ft.set(F.labels, [
       { type: 'bar', data: a, color: 'rgba(77,208,225,.8)', name: m.n },
       { type: 'line', data: yoyArr, color: '#e0a940', axis: 'y1', name: 'YoY' },
     ]);
   }
+
+  FCH._ft = (idx) => {
+    if (!$('ftHead')) return;
+    let k = idx;
+    if (k == null || a[k] == null) { k = li; }
+    if (k < 0) { $('ftHead').innerHTML = '<span class="ft-val">—</span>'; return; }
+    const valK = a[k];
+    const yoyK = (k >= 4 && a[k] != null && a[k - 4]) ? (a[k] / Math.abs(a[k - 4]) - 1) * 100 : null;
+    let yoyAtK = null;
+    if (yoyK == null && k === li) {
+      for (let x = k - 1; x >= 4; x--) {
+        if (a[x] != null && a[x - 4]) { yoyAtK = F.labels[x]; break; }
+      }
+    }
+    $('ftHead').innerHTML =
+      `<span class="ft-val">${nf(valK, m.d)}${m.u}</span>` +
+      (yoyK == null ? '<span class="ft-yoy" style="color:var(--text-dimmer)">YoY tidak tersedia</span>'
+        : `<span class="ft-yoy" style="color:${yoyK >= 0 ? C.grn : C.red}">${yoyK > 0 ? '+' : ''}${yoyK.toFixed(1)}% YoY${yoyAtK ? ' <em style="font-style:normal;color:var(--text-dimmer);font-size:10px">' + yoyAtK + '</em>' : ''}</span>`) +
+      `<span class="ft-lbl">${F.labels[k]}</span>`;
+  };
+  FCH._ft(null);
   if ($('ftNote')) $('ftNote').innerHTML =
     `Basis TTM dari berkas IDX · ${F.labels[0]} – ${F.labels[F.labels.length - 1]}` +
     (VAL.fmMetric === 'npm_ttm'
