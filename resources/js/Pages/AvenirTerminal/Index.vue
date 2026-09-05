@@ -6,9 +6,11 @@ const props = defineProps({
   symbol: { type: String, default: '' }
 });
 
-if (props.symbol) {
-  if (typeof window !== 'undefined') {
+if (typeof window !== 'undefined') {
+  if (props.symbol) {
     window.__INITIAL_SYMBOL__ = props.symbol.toUpperCase().trim();
+  } else {
+    window.__INITIAL_SYMBOL__ = null;
   }
 }
 import AppLayout from '@/Layouts/AppLayout.vue';
