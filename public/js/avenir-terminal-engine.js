@@ -1022,23 +1022,39 @@ function renderFinancial(){
     const logoUrl = i.logo_url || 'https://assets.stockbit.com/logos/companies/' + i.c + '.png';
     const backupUrl = 'https://sectors.app/logo/' + i.c + '.png';
     fb.innerHTML=`
-    <div class="card" style="display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap">
-      <div style="flex:1;min-width:230px;display:flex;align-items:center;gap:12px">
-        <img src="${logoUrl}" onerror="if(this.src!=='${backupUrl}'){this.src='${backupUrl}';}else{this.style.display='none';}" style="width:42px;height:42px;border-radius:50%;background:#1a1d24;object-fit:contain;padding:2px;border:1px solid rgba(255,255,255,0.12);flex-shrink:0" alt="${i.c}" />
+    <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:14px;min-width:280px;flex:1">
+        <img src="${logoUrl}" onerror="if(this.src!=='${backupUrl}'){this.src='${backupUrl}';}else{this.style.display='none';}" style="width:48px;height:48px;border-radius:50%;background:#1a1d24;object-fit:contain;padding:2px;border:1px solid rgba(255,255,255,0.12);flex-shrink:0" alt="${i.c}" />
         <div>
-          <h2 style="font-size:22px;font-weight:800;letter-spacing:-.02em;display:flex;align-items:center;gap:8px;line-height:1.2">${i.c} <span class="mut" style="font-size:12px;font-weight:600">Financials · IDR · Quarterly</span></h2>
-          <div class="dn2" style="color:var(--muted);font-size:12.5px;margin-top:2px">${i.n}</div>
-          <div class="tags" style="margin-top:8px">
+          <h2 style="font-size:20px;font-weight:800;letter-spacing:-.02em;display:flex;align-items:center;gap:8px;line-height:1.2;margin:0">${i.c} <span class="mut" style="font-size:12px;font-weight:600;color:var(--text-dimmer)">Financials · IDR · Quarterly</span></h2>
+          <div class="dn2" style="color:var(--text-dimmer);font-size:13px;margin-top:3px">${i.n}</div>
+          <div class="tags" style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
             <span class="tg" style="color:${scol(i.s)};border-color:${scol(i.s)}44">${i.s}</span>
             <span class="tg">${i.si}</span><span class="tg">FS ${i.fd||'-'}</span>
           </div>
         </div>
       </div>
-      <div style="display:flex;gap:16px;flex-wrap:wrap">
-        <div><div class="fink">EPS</div><div class="finbig num ${finLast(Q.eps)>0?'up':'dn'}">${fmt(finLast(Q.eps),2)}</div><div class="fins">kuartal terakhir</div></div>
-        <div><div class="fink">ROE</div><div class="finbig num">${fmt(finLast(Q.roe),1)}<span class="finu">%</span></div><div class="fins">kuartalan</div></div>
-        <div><div class="fink">Net Margin</div><div class="finbig num">${fmt(finLast(Q.npm),1)}<span class="finu">%</span></div><div class="fins">kuartalan</div></div>
-        <div><div class="fink">D/E</div><div class="finbig num">${fmt(i.der,2)}<span class="finu">×</span></div><div class="fins">MRQ</div></div>
+      <div style="display:grid;grid-template-columns:repeat(4, minmax(75px, 1fr));gap:10px;width:100%;max-width:440px">
+        <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:8px 10px;text-align:center">
+          <div class="fink" style="font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-dimmer)">EPS</div>
+          <div class="finbig num ${finLast(Q.eps)>0?'up':'dn'}" style="font-size:16px;font-weight:700;margin:2px 0">${fmt(finLast(Q.eps),2)}</div>
+          <div class="fins" style="font-size:10px;color:var(--text-dimmer)">kuartal terakhir</div>
+        </div>
+        <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:8px 10px;text-align:center">
+          <div class="fink" style="font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-dimmer)">ROE</div>
+          <div class="finbig num" style="font-size:16px;font-weight:700;margin:2px 0">${fmt(finLast(Q.roe),1)}<span class="finu" style="font-size:11px">%</span></div>
+          <div class="fins" style="font-size:10px;color:var(--text-dimmer)">kuartalan</div>
+        </div>
+        <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:8px 10px;text-align:center">
+          <div class="fink" style="font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-dimmer)">NET MARGIN</div>
+          <div class="finbig num" style="font-size:16px;font-weight:700;margin:2px 0">${fmt(finLast(Q.npm),1)}<span class="finu" style="font-size:11px">%</span></div>
+          <div class="fins" style="font-size:10px;color:var(--text-dimmer)">kuartalan</div>
+        </div>
+        <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:8px 10px;text-align:center">
+          <div class="fink" style="font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-dimmer)">D/E</div>
+          <div class="finbig num" style="font-size:16px;font-weight:700;margin:2px 0">${fmt(i.der,2)}<span class="finu" style="font-size:11px">×</span></div>
+          <div class="fins" style="font-size:10px;color:var(--text-dimmer)">MRQ</div>
+        </div>
       </div>
     </div>`;
   }
