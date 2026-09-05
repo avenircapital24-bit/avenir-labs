@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\RebuildTerminalDataJob;
 use Illuminate\Http\Request;
 use App\Models\FinancialRatioUpload;
 use App\Services\SectorsApiService;
@@ -294,6 +295,11 @@ class FinancialRatioUploadController extends Controller
 
     public function store(Request $request)
     {
+        // Pastikan proses parsing XBRL/Python tidak kena timeout PHP
+        if (function_exists('set_time_limit')) {
+            set_time_limit(300);
+        }
+
         $request->validate([
             'files'       => 'required|array',
             'files.*'     => [
@@ -479,13 +485,9 @@ class FinancialRatioUploadController extends Controller
             }
         }
 
-        // Rebuild Avenir Terminal dataset automatically if uploads succeeded
+        // Rebuild Avenir Terminal dataset di background queue (hindari HTTP timeout)
         if ($processedCount > 0) {
-            try {
-                \Illuminate\Support\Facades\Artisan::call('terminal:build-data');
-            } catch (\Exception $ex) {
-                Log::warning("Failed to automatically rebuild terminal data: " . $ex->getMessage());
-            }
+            RebuildTerminalDataJob::dispatch('financial_ratio_upload');
         }
 
         if (count($failedFiles) > 0) {
@@ -731,11 +733,7 @@ class FinancialRatioUploadController extends Controller
             try {
                 $count = $sectorsService->syncCompanyFinancials($code);
                 if ($count > 0) {
-                    try {
-                        Artisan::call('terminal:build-data');
-                    } catch (\Throwable $t) {
-                        Log::error("Failed to build terminal data after sync {$code}: " . $t->getMessage());
-                    }
+                    RebuildTerminalDataJob::dispatch("sectors_sync_{$code}");
                     if ($request->wantsJson() || $request->ajax()) {
                         $detailRes = $this->sectorsEmitenDetail($code);
                         return response()->json([
@@ -766,9 +764,7 @@ class FinancialRatioUploadController extends Controller
                     '--only-missing' => true,
                     '--limit' => $limit,
                 ]);
-                try {
-                    Artisan::call('terminal:build-data');
-                } catch (\Throwable $t) {}
+                RebuildTerminalDataJob::dispatch('sectors_sync_batch');
                 $output = Artisan::output();
                 return back()->with('success', "Proses Batch Sync Hemat Token selesai & dataset Avenir Terminal diperbarui! Output: " . trim($output));
             } catch (\Throwable $e) {
