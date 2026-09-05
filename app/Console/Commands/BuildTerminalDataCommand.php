@@ -1026,6 +1026,7 @@ class BuildTerminalDataCommand extends Command
                 $epsTTMVal = null;
                 if ($shCount > 0 && $netProfitTTM !== null) {
                     $epsTTMVal = round(($netProfitTTM * 1e9) / $shCount, 2);
+                    $epsArr[$k] = $epsTTMVal; // Replace EPS with EPS TTM so it's unified
                 }
 
                 if (isset($eq[$k]) && $eq[$k] > 0 && $netProfitTTM !== null) {
