@@ -358,6 +358,27 @@ function showFullSummaryModal() {
         <div class="vl-kpis" id="vlGrowth"></div>
         <div class="rsk-cw h280"><canvas id="vlGrowthChart"></canvas></div>
       </div>
+
+      <!-- Sankey Diagram Laba Rugi -->
+      <div class="card" id="sankeyCard">
+        <div class="chd">
+          <div class="chd-left">
+            <div class="t">
+              Alur Laba Rugi (Sankey Diagram)
+              <button class="info-btn" @click="openCardInfo('Alur Laba Rugi', 'Visualisasi diagram Sankey yang menampilkan alur Pendapatan (Revenue) hingga menjadi Laba Bersih (Net Profit) setelah dikurangi Beban Pokok (COGS), Beban Usaha, dan Pajak.')" title="Klik untuk penjelasan">ⓘ</button>
+            </div>
+            <div class="h">alur pendapatan hingga laba bersih &middot; struktur biaya perusahaan</div>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
+          <span class="ch-grp ft-tabs" id="snkBasis"><button data-b="ttm" class="on">TTM</button><button data-b="q">Per kuartal</button></span>
+        </div>
+        <div id="snkHead" class="vl-kpis"></div>
+        <div id="sankeyChartContainer" class="w-full min-h-[340px] overflow-x-auto">
+          <div id="sankeyChart" class="w-full h-[340px]"></div>
+        </div>
+        <div class="srcline" id="snkNote"></div>
+      </div>
     </div>
 
     <!-- Analisis Fundamental -->

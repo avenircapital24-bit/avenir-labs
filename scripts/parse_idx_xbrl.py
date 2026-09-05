@@ -137,6 +137,20 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
     cfi = get_val_exact(cf_items, ['Jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas investasi', 'Jumlah arus kas bersih dari (untuk) aktivitas investasi'])
     cff = get_val_exact(cf_items, ['Jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas pendanaan', 'Jumlah arus kas bersih dari (untuk) aktivitas pendanaan'])
     
+    rev_segments = []
+    for sname in wb.sheetnames:
+        if any(p in sname for p in ['1617', '1618', '1619']) or ('revenue' in sname.lower() and 'breakdown' in sname.lower()):
+            ws = wb[sname]
+            for r in range(1, ws.max_row+1):
+                name_val = ws.cell(r, 2).value
+                amt_val = ws.cell(r, 3).value
+                if name_val and isinstance(amt_val, (int, float)) and amt_val > 0:
+                    name_str = str(name_val).strip()
+                    if name_str.lower() not in ['service or product name', 'nama produk atau jasa', 'party name', 'nama pihak', 'type of revenue', 'catatan untuk tipe pendapatan']:
+                        rev_segments.append({'name': name_str, 'value': float(amt_val) * unit_multiplier})
+            if rev_segments:
+                break
+
     return {
         'ticker': str(ticker).upper() if ticker else None,
         'year': year,
@@ -155,6 +169,7 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
         'operating_cash_flow': cfo,
         'investing_cash_flow': cfi,
         'financing_cash_flow': cff,
+        'rev_segments': rev_segments,
     }
 
 if __name__ == '__main__':
