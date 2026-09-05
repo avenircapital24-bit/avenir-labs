@@ -9090,12 +9090,29 @@ function drawValuation(code) {
     };
 
     const D = (typeof RISKDATA !== 'undefined' && RISKDATA) ? RISKDATA[code] : null;
-    const pts = [];
+    const sItem = (typeof byCode !== 'undefined' && byCode.get) ? byCode.get(code) : null;
     const lagDays = (typeof PUB_LAG_DAYS !== 'undefined' && PUB_LAG_DAYS) ? PUB_LAG_DAYS : 45;
 
-    if (Array.isArray(F.periods) && Array.isArray(F.eps)) {
+    // Sanitize and compute TTM EPS series
+    let cleanEpsSeries = (F.eps || []).slice();
+    if (F.ni_q && Array.isArray(F.ni_q)) {
+      const stockPx = sItem ? (sItem.px || 1000) : 1000;
+      let rawShares = null;
+      if (sItem && sItem.pf && sItem.eps && sItem.eps > 0) {
+        rawShares = (sItem.pf * 1e9) / sItem.eps;
+      }
+      if (cleanEpsSeries.some(v => v != null && Math.abs(v) > Math.max(2500, stockPx * 0.8))) {
+        if (rawShares && rawShares > 0) {
+          cleanEpsSeries = F.ni_q.map(ni => ni != null ? Math.round(((ni * 1e9) / rawShares) * 100) / 100 : null);
+        }
+      }
+    }
+    const epsTtmSeries = (typeof ttmSum === 'function') ? ttmSum(cleanEpsSeries) : cleanEpsSeries;
+
+    const periodPoints = [];
+    if (Array.isArray(F.periods) && epsTtmSeries.length) {
       F.periods.forEach((p, i) => {
-        if (F.eps[i] == null) return;
+        if (epsTtmSeries[i] == null) return;
         let px = (F.px && F.px[i] > 0) ? F.px[i] : null;
         let pTs = parsePeriodTs(p);
         if (px == null && D && D.dates && !isNaN(pTs)) {
@@ -9107,18 +9124,25 @@ function drawValuation(code) {
           if (px == null && D.close && D.close.length) px = D.close[D.close.length - 1];
         }
         if (px != null) {
-          pts.push({ lbl: F.labels ? F.labels[i] : p, eps: F.eps[i], px });
+          periodPoints.push({
+            lbl: F.labels ? F.labels[i] : p,
+            eps: epsTtmSeries[i],
+            px,
+            ts: pTs
+          });
         }
       });
     }
-    if (pts.length < 3) { $('vlGrowth').innerHTML = '<div class="empty">Butuh minimal 3 periode laba untuk membandingkan.</div>'; }
-    else {
-      const baseObj = pts.find(x => x.eps != null && x.eps > 0 && x.px > 0) || pts[0];
+
+    if (periodPoints.length < 2) {
+      $('vlGrowth').innerHTML = '<div class="empty">Butuh minimal 2 periode laba untuk membandingkan.</div>';
+    } else {
+      const baseObj = periodPoints.find(x => x.eps != null && x.eps > 0 && x.px > 0) || periodPoints[0];
       const e0 = (baseObj && baseObj.eps > 0) ? baseObj.eps : 1;
       const p0 = (baseObj && baseObj.px > 0) ? baseObj.px : 1;
-      const lastPt = pts[pts.length - 1];
+      const lastPt = periodPoints[periodPoints.length - 1];
       const eMul = lastPt.eps / e0, pMul = lastPt.px / p0;
-      
+
       const tsStart = parsePeriodTs(F.periods[0]);
       const tsEnd = parsePeriodTs(F.periods[F.periods.length - 1]);
       const yrsVal = (!isNaN(tsStart) && !isNaN(tsEnd) && tsEnd > tsStart) ? (tsEnd - tsStart) / (365.25 * 864e5) : 4.0;
@@ -9132,20 +9156,99 @@ function drawValuation(code) {
           : pMul > eMul * 1.05
             ? 'Harga naik lebih cepat daripada laba — kenaikannya berasal dari perluasan valuasi, bukan dari laba.'
             : 'Harga dan laba bergerak seiring; valuasi relatif tidak berubah.'}</p>`;
+
       if (has && $('vlGrowthChart')) {
+        let chartLabels = [];
+        let epsData = [];
+        let pxData = [];
+
+        if (D && D.dates && D.dates.length && D.close && D.close.length) {
+          chartLabels = D.dates;
+          pxData = D.close;
+
+          let kPeriod = 0;
+          const availPeriods = (F.periods || []).map((p, idx) => ({
+            ts: parsePeriodTs(p) + lagDays * 864e5,
+            eps: epsTtmSeries[idx]
+          })).filter(x => !isNaN(x.ts) && x.eps != null);
+
+          epsData = D.dates.map(dateStr => {
+            const dTs = Date.parse(dateStr);
+            if (isNaN(dTs) || !availPeriods.length) return null;
+            while (kPeriod + 1 < availPeriods.length && availPeriods[kPeriod + 1].ts <= dTs) {
+              kPeriod++;
+            }
+            return availPeriods[kPeriod] ? availPeriods[kPeriod].eps : availPeriods[0].eps;
+          });
+        } else {
+          chartLabels = periodPoints.map(x => x.lbl);
+          epsData = periodPoints.map(x => x.eps);
+          pxData = periodPoints.map(x => x.px);
+        }
+
         VAL.charts.push(new Chart($('vlGrowthChart'), {
           type: 'line',
           data: {
-            labels: pts.map(x => x.lbl),
+            labels: chartLabels,
             datasets: [
-              { label: 'EPS TTM', data: pts.map(x => x.eps / e0), borderColor: C.blu, borderWidth: 2, pointRadius: 2, tension: .15 },
-              { label: 'Harga', data: pts.map(x => x.px / p0), borderColor: C.amb, borderWidth: 2, pointRadius: 2, tension: .15 },
+              {
+                label: 'EPS TTM (IDR)',
+                data: epsData,
+                borderColor: C.blu,
+                borderWidth: 2,
+                pointRadius: 0,
+                tension: .1,
+                yAxisID: 'y'
+              },
+              {
+                label: 'Harga (IDR)',
+                data: pxData,
+                borderColor: C.amb,
+                borderWidth: 1.5,
+                pointRadius: 0,
+                tension: .1,
+                yAxisID: 'y1'
+              },
             ]
           },
           options: {
-            responsive: true, maintainAspectRatio: false, animation: false,
-            plugins: { legend: { display: true, labels: { color: C.mut, boxWidth: 10 } } },
-            scales: { x: { ...grid }, y: { ...grid, ticks: { color: C.mut, callback: v => nf(v, 2) + '×' } } }
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            plugins: {
+              legend: {
+                display: true,
+                labels: { color: C.mut, boxWidth: 10 }
+              }
+            },
+            scales: {
+              x: {
+                ...grid,
+                ticks: { color: C.mut, maxTicksLimit: 7 }
+              },
+              y: {
+                type: 'linear',
+                display: true,
+                position: 'left',
+                ...grid,
+                title: { display: true, text: 'EPS TTM (IDR)', color: C.blu, font: { size: 10, family: '"IBM Plex Mono",monospace' } },
+                ticks: {
+                  color: C.blu,
+                  callback: v => _nf(v, Math.abs(v) < 10 ? 2 : 0) + ' IDR'
+                }
+              },
+              y1: {
+                type: 'linear',
+                display: true,
+                position: 'right',
+                grid: { drawOnChartArea: false },
+                title: { display: true, text: 'Harga (IDR)', color: C.amb, font: { size: 10, family: '"IBM Plex Mono",monospace' } },
+                ticks: {
+                  color: C.amb,
+                  callback: v => _nf(v, 0)
+                }
+              }
+            }
           }
         }));
       }
