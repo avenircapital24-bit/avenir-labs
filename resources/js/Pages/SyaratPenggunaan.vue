@@ -1,13 +1,19 @@
 <script setup>
-import { Head } from '@inertiajs/vue3';
-import AppLayout from '@/Layouts/AppLayout.vue';
-import { Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import NewFooter from '@/Components/NewFooter.vue';
+import NewNavbar from '@/Components/NewNavbar.vue';
 
 const props = defineProps({
     meta: { type: Object, default: () => ({}) }
 });
 
 const lastUpdated = '16 Juli 2026';
+const page = usePage();
+const user = computed(() => page.props.auth?.user);
+const openAuth = (tab = 'login') => {
+    router.visit(tab === 'register' ? '/register' : '/login');
+};
 </script>
 
 <template>
@@ -22,20 +28,19 @@ const lastUpdated = '16 Juli 2026';
         <meta name="language" content="id-ID" />
     </Head>
 
-    <AppLayout>
-        <div class="legal-page-wrapper">
-            <div class="radial-glow glow-top-right"></div>
-            <div class="radial-glow glow-bottom-left"></div>
+    <div class="terms-page">
+        <NewNavbar :user="user" @auth-request="openAuth" />
+        <section class="terms-briefing" aria-label="Dokumen hukum Avenir Research">
+            <div class="terms-shell terms-briefing-inner">
+                <strong>DOKUMEN HUKUM</strong>
+                <span>Syarat penggunaan layanan Avenir Research.</span>
+                <Link href="/privacy-policy">Kebijakan privasi</Link>
+            </div>
+        </section>
 
-            <div class="legal-container">
-                <div class="legal-breadcrumb">
-                    <Link href="/">Beranda</Link>
-                    <span class="sep">›</span>
-                    <span>Syarat & Ketentuan</span>
-                </div>
-
+        <main class="terms-shell terms-container">
                 <div class="legal-header">
-                    <div class="legal-badge">📄 KETENTUAN LAYANAN</div>
+                    <p class="legal-eyebrow">KETENTUAN LAYANAN</p>
                     <h1>Syarat & Ketentuan</h1>
                     <p class="legal-subtitle">
                         Terakhir diperbarui: <strong>{{ lastUpdated }}</strong>
@@ -47,9 +52,22 @@ const lastUpdated = '16 Juli 2026';
                     </p>
                 </div>
 
-                <div class="legal-content">
+                <div class="legal-layout">
+                    <aside class="legal-index" aria-label="Daftar isi">
+                        <p>DALAM DOKUMEN INI</p>
+                        <a href="#sifat-layanan">Sifat layanan</a>
+                        <a href="#peringatan-risiko">Peringatan risiko</a>
+                        <a href="#akses-akun">Akses dan akun</a>
+                        <a href="#hak-cipta">Hak kekayaan intelektual</a>
+                        <a href="#langganan">Langganan dan pengembalian</a>
+                        <a href="#iklan">Iklan dan afiliasi</a>
+                        <a href="#perilaku">Perilaku pengguna</a>
+                        <a href="#yurisdiksi">Yurisdiksi</a>
+                    </aside>
 
-                    <section class="legal-section">
+                    <div class="legal-content">
+
+                    <section id="sifat-layanan" class="legal-section">
                         <h2>1. Sifat Layanan</h2>
                         <p>
                             Avenir Research menyediakan laporan riset independen, analisis pasar, dan data historis terkait pasar modal Indonesia. 
@@ -62,7 +80,7 @@ const lastUpdated = '16 Juli 2026';
                         </ul>
                     </section>
 
-                    <section class="legal-section">
+                    <section id="peringatan-risiko" class="legal-section">
                         <h2>2. Peringatan Risiko (Disclaimer)</h2>
                         <p>
                             Berinvestasi di pasar modal (termasuk saham) mengandung risiko tinggi, termasuk potensi hilangnya seluruh modal yang diinvestasikan. 
@@ -73,7 +91,7 @@ const lastUpdated = '16 Juli 2026';
                         </p>
                     </section>
 
-                    <section class="legal-section">
+                    <section id="akses-akun" class="legal-section">
                         <h2>3. Akses dan Akun Pengguna</h2>
                         <ul>
                             <li>Anda bertanggung jawab menjaga kerahasiaan kata sandi dan akun Anda.</li>
@@ -82,7 +100,7 @@ const lastUpdated = '16 Juli 2026';
                         </ul>
                     </section>
 
-                    <section class="legal-section">
+                    <section id="hak-cipta" class="legal-section">
                         <h2>4. Hak Kekayaan Intelektual (Hak Cipta)</h2>
                         <p>
                             Seluruh konten, laporan riset, desain, grafik, logo, dan format penyajian di <strong>researchavenir.com</strong> adalah properti intelektual milik PT Avenir Fortuna Corporindo dan dilindungi oleh Undang-Undang Hak Cipta Republik Indonesia serta ketentuan hukum internasional.
@@ -93,7 +111,7 @@ const lastUpdated = '16 Juli 2026';
                         </ul>
                     </section>
 
-                    <section class="legal-section">
+                    <section id="langganan" class="legal-section">
                         <h2>5. Langganan dan Kebijakan Pengembalian Dana</h2>
                         <ul>
                             <li>Layanan premium Avenir ditawarkan dengan sistem berlangganan bulanan atau tahunan.</li>
@@ -102,14 +120,14 @@ const lastUpdated = '16 Juli 2026';
                         </ul>
                     </section>
 
-                    <section class="legal-section">
+                    <section id="iklan" class="legal-section">
                         <h2>6. Iklan Google AdSense dan Afiliasi</h2>
                         <p>
                             Sebagai upaya mempertahankan sebagian konten gratis, website kami dapat menampilkan iklan yang dilayani oleh pihak ketiga (termasuk Google AdSense). Avenir Research tidak memiliki kontrol langsung atas konten iklan pihak ketiga tersebut. Kami tidak mendukung produk atau layanan tertentu yang diiklankan melalui jaringan pihak ketiga.
                         </p>
                     </section>
 
-                    <section class="legal-section">
+                    <section id="perilaku" class="legal-section">
                         <h2>7. Perilaku Pengguna</h2>
                         <p>Saat menggunakan website kami (termasuk fitur komentar), Anda setuju untuk tidak:</p>
                         <ul>
@@ -120,231 +138,57 @@ const lastUpdated = '16 Juli 2026';
                         <p>Kami berhak penuh untuk menghapus komentar dan/atau memblokir akun pengguna yang melanggar ketentuan ini tanpa kompensasi apa pun.</p>
                     </section>
 
-                    <section class="legal-section">
+                    <section id="yurisdiksi" class="legal-section">
                         <h2>8. Yurisdiksi dan Penyelesaian Sengketa</h2>
                         <p>
                             Syarat dan Ketentuan ini tunduk pada dan ditafsirkan berdasarkan hukum Republik Indonesia. Setiap sengketa yang timbul dari atau terkait dengan penggunaan platform ini akan diselesaikan secara musyawarah mufakat. Jika musyawarah gagal, sengketa akan diselesaikan di bawah yurisdiksi pengadilan di wilayah hukum Republik Indonesia.
                         </p>
                     </section>
 
+                    </div>
                 </div>
 
-                <div class="legal-footer-nav">
-                    <Link href="/privacy-policy" class="legal-nav-link">← Kebijakan Privasi</Link>
-                    <Link href="/" class="legal-nav-link">Kembali ke Beranda →</Link>
-                </div>
-            </div>
-        </div>
-    </AppLayout>
+        </main>
+        <NewFooter />
+    </div>
 </template>
 
 <style scoped>
-.legal-page-wrapper {
-    background-color: #090b0a;
-    color: #cbd5e1;
-    min-height: calc(100vh - 52px);
-    padding: 60px 0 100px;
-    position: relative;
-    overflow: hidden;
-}
-
-.legal-page-wrapper .radial-glow {
-    position: absolute;
-    border-radius: 50%;
-    filter: blur(140px);
-    pointer-events: none;
-    z-index: 1;
-    opacity: 0.08;
-}
-
-.legal-page-wrapper .glow-top-right {
-    top: -10%;
-    right: -5%;
-    width: 500px;
-    height: 500px;
-    background: radial-gradient(circle, #10B981 0%, transparent 70%);
-}
-
-.legal-page-wrapper .glow-bottom-left {
-    bottom: 5%;
-    left: -10%;
-    width: 600px;
-    height: 600px;
-    background: radial-gradient(circle, rgba(16, 185, 129, 0.6) 0%, transparent 70%);
-}
-
-.legal-container {
-    max-width: 860px;
-    margin: 0 auto;
-    padding: 0 24px;
-    position: relative;
-    z-index: 2;
-}
-
-.legal-breadcrumb {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 13px;
-    color: #64748b;
-    margin-bottom: 32px;
-}
-
-.legal-breadcrumb a {
-    color: #10b981;
-    text-decoration: none;
-    transition: color 0.2s;
-}
-
-.legal-breadcrumb a:hover {
-    color: #34d399;
-}
-
-.legal-breadcrumb .sep {
-    color: #374151;
-}
-
-.legal-header {
-    margin-bottom: 48px;
-    padding-bottom: 32px;
-    border-bottom: 1px solid rgba(16, 185, 129, 0.12);
-}
-
-.legal-badge {
-    display: inline-block;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
-    color: #10b981;
-    background: rgba(16, 185, 129, 0.08);
-    border: 1px solid rgba(16, 185, 129, 0.2);
-    padding: 4px 12px;
-    border-radius: 20px;
-    margin-bottom: 16px;
-}
-
-.legal-header h1 {
-    font-size: 36px;
-    font-weight: 800;
-    color: #f1f5f9;
-    margin: 0 0 8px;
-    line-height: 1.2;
-}
-
-.legal-subtitle {
-    font-size: 14px;
-    color: #64748b;
-    margin: 0 0 20px;
-}
-
-.legal-intro {
-    font-size: 15px;
-    line-height: 1.8;
-    color: #94a3b8;
-    background: rgba(16, 185, 129, 0.04);
-    border-left: 3px solid rgba(16, 185, 129, 0.4);
-    padding: 16px 20px;
-    border-radius: 0 8px 8px 0;
-}
-
-.legal-content {
-    display: flex;
-    flex-direction: column;
-    gap: 40px;
-}
-
-.legal-section {
-    padding: 28px 32px;
-    background: rgba(255, 255, 255, 0.02);
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    border-radius: 12px;
-    transition: border-color 0.2s;
-}
-
-.legal-section:hover {
-    border-color: rgba(16, 185, 129, 0.15);
-}
-
-.legal-section h2 {
-    font-size: 18px;
-    font-weight: 700;
-    color: #10b981;
-    margin: 0 0 16px;
-    padding-bottom: 12px;
-    border-bottom: 1px solid rgba(16, 185, 129, 0.1);
-}
-
-.legal-section p {
-    font-size: 14px;
-    line-height: 1.8;
-    color: #94a3b8;
-    margin: 0 0 12px;
-}
-
-.legal-section p:last-child {
-    margin-bottom: 0;
-}
-
-.legal-section ul {
-    padding-left: 20px;
-    margin: 8px 0 12px;
-}
-
-.legal-section li {
-    font-size: 14px;
-    line-height: 1.8;
-    color: #94a3b8;
-    margin-bottom: 6px;
-}
-
-.legal-section strong {
-    color: #cbd5e1;
-    font-weight: 600;
-}
-
-.legal-section a {
-    color: #10b981;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-    transition: color 0.2s;
-}
-
-.legal-section a:hover {
-    color: #34d399;
-}
-
-.legal-footer-nav {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-top: 48px;
-    padding-top: 24px;
-    border-top: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-.legal-nav-link {
-    color: #10b981;
-    text-decoration: none;
-    font-size: 14px;
-    font-weight: 600;
-    transition: color 0.2s;
-}
-
-.legal-nav-link:hover {
-    color: #34d399;
-}
-
-@media (max-width: 640px) {
-    .legal-header h1 {
-        font-size: 26px;
-    }
-    .legal-section {
-        padding: 20px 18px;
-    }
-    .legal-footer-nav {
-        flex-direction: column;
-        gap: 16px;
-        text-align: center;
-    }
-}
+:global(html) { scroll-behavior: smooth; scroll-padding-top: 96px; background: #fff; }
+:global(body) { margin: 0; background: #fff; }
+.terms-page { --emerald: #008f5a; --ink: #111713; --paper: #fff; min-height: 100dvh; background: var(--paper); color: var(--ink); font-family: 'Roboto', Arial, sans-serif; font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+.terms-page *, .terms-page *::before, .terms-page *::after { box-sizing: border-box; border-radius: 0 !important; }
+.terms-page a { color: inherit; }
+.terms-page a:focus-visible { outline: 3px solid var(--emerald); outline-offset: 3px; }
+.terms-shell { width: min(100% - 48px, 1440px); margin-inline: auto; }
+.terms-briefing { background: var(--ink); color: var(--paper); }
+.terms-briefing-inner { min-height: 46px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 20px; font-size: 12px; }
+.terms-briefing strong, .legal-eyebrow, .legal-index p { color: var(--emerald); font-size: 10px; font-weight: 900; letter-spacing: .12em; }
+.terms-briefing a { color: var(--emerald); font-weight: 800; text-decoration: none; }
+.terms-briefing a:hover, .legal-breadcrumb a:hover, .legal-index a:hover, .legal-nav-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.terms-container { padding-block: clamp(58px, 8vw, 104px) 96px; }
+.legal-header { padding-bottom: 38px; border-bottom: 4px solid var(--ink); }
+.legal-eyebrow { margin: 0 0 20px; }
+.legal-header h1 { max-width: 12ch; margin: 0 0 14px; font-size: clamp(46px, 6vw, 84px); font-weight: 900; letter-spacing: -.06em; line-height: .94; text-wrap: balance; }
+.legal-subtitle { margin: 0 0 28px; color: #657068; font-size: 13px; }
+.legal-intro { max-width: 72ch; margin: 0; padding-left: 20px; border-left: 3px solid var(--emerald); color: #39423c; font-size: 17px; line-height: 1.65; }
+.legal-layout { display: grid; grid-template-columns: minmax(190px, 240px) minmax(0, 1fr); gap: clamp(44px, 7vw, 112px); padding-top: 60px; }
+.legal-index { align-self: start; position: sticky; top: 112px; display: grid; gap: 12px; }
+.legal-index p { margin: 0 0 8px; }
+.legal-index a { color: #657068; font-size: 12px; font-weight: 700; text-decoration: none; }
+.legal-index a:hover { color: var(--emerald); }
+.legal-content { min-width: 0; display: grid; gap: 52px; }
+.legal-section { scroll-margin-top: 112px; padding-bottom: 42px; border-bottom: 1px solid rgba(17, 23, 19, .28); }
+.legal-section:last-child { padding-bottom: 0; border-bottom: 0; }
+.legal-section h2 { margin: 0 0 20px; color: var(--ink); font-size: clamp(22px, 2.2vw, 30px); font-weight: 900; letter-spacing: -.035em; line-height: 1.05; }
+.legal-section p { max-width: none; margin: 0 0 16px; color: #39423c; font-size: 15px; line-height: 1.8; }
+.legal-section p:last-child { margin-bottom: 0; }
+.legal-section ul { max-width: none; margin: 14px 0 0; padding-left: 24px; list-style: disc; }
+.legal-section li { margin-bottom: 9px; padding-left: 6px; color: #39423c; font-size: 15px; line-height: 1.75; }
+.legal-section li:last-child { margin-bottom: 0; }
+.legal-section strong { color: var(--ink); font-weight: 800; }
+.legal-section a { color: var(--emerald); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 820px) { .terms-shell { width: min(100% - 32px, 1440px); }.legal-layout { grid-template-columns: 1fr; gap: 42px; }.legal-index { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 22px; padding-bottom: 24px; border-bottom: 1px solid var(--ink); }.legal-index p { grid-column: 1 / -1; } }
+@media (max-width: 560px) { .terms-shell { width: min(100% - 24px, 1440px); }.terms-briefing-inner { grid-template-columns: 1fr; gap: 6px; padding-block: 10px; }.terms-container { padding-block: 44px 68px; }.legal-header h1 { font-size: clamp(42px, 13vw, 60px); }.legal-intro { padding-left: 14px; font-size: 16px; }.legal-layout { padding-top: 42px; }.legal-index { grid-template-columns: 1fr; }.legal-section { padding-bottom: 34px; }.legal-section p, .legal-section li { font-size: 14px; } }
+@media (prefers-reduced-motion: reduce) { .terms-page * { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
 </style>

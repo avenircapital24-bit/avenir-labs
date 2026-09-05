@@ -1,13 +1,19 @@
 <script setup>
-import { Head } from '@inertiajs/vue3';
-import AppLayout from '@/Layouts/AppLayout.vue';
-import { Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import NewFooter from '@/Components/NewFooter.vue';
+import NewNavbar from '@/Components/NewNavbar.vue';
 
 const props = defineProps({
     meta: { type: Object, default: () => ({}) }
 });
 
 const lastUpdated = '16 Juli 2026';
+const page = usePage();
+const user = computed(() => page.props.auth?.user);
+const openAuth = (tab = 'login') => {
+    router.visit(tab === 'register' ? '/register' : '/login');
+};
 </script>
 
 <template>
@@ -22,20 +28,19 @@ const lastUpdated = '16 Juli 2026';
         <meta name="language" content="id-ID" />
     </Head>
 
-    <AppLayout>
-        <div class="legal-page-wrapper">
-            <div class="radial-glow glow-top-right"></div>
-            <div class="radial-glow glow-bottom-left"></div>
+    <div class="privacy-page">
+        <NewNavbar :user="user" @auth-request="openAuth" />
+        <section class="privacy-briefing" aria-label="Dokumen hukum Avenir Research">
+            <div class="privacy-shell privacy-briefing-inner">
+                <strong>DOKUMEN HUKUM</strong>
+                <span>Perlindungan data dan privasi pengguna Avenir Research.</span>
+                <Link href="/syarat-penggunaan">Syarat penggunaan</Link>
+            </div>
+        </section>
 
-            <div class="legal-container">
-                <div class="legal-breadcrumb">
-                    <Link href="/">Beranda</Link>
-                    <span class="sep">›</span>
-                    <span>Kebijakan Privasi</span>
-                </div>
-
+        <main class="privacy-shell privacy-container">
                 <div class="legal-header">
-                    <div class="legal-badge">⚖️ DOKUMEN HUKUM</div>
+                    <p class="legal-eyebrow">KEBIJAKAN PRIVASI</p>
                     <h1>Kebijakan Privasi</h1>
                     <p class="legal-subtitle">
                         Terakhir diperbarui: <strong>{{ lastUpdated }}</strong>
@@ -48,9 +53,24 @@ const lastUpdated = '16 Juli 2026';
                     </p>
                 </div>
 
-                <div class="legal-content">
+                <div class="legal-layout">
+                    <aside class="legal-index" aria-label="Daftar isi">
+                        <p>DALAM DOKUMEN INI</p>
+                        <a href="#informasi">Informasi yang dikumpulkan</a>
+                        <a href="#cookies">Penggunaan cookies</a>
+                        <a href="#iklan">Iklan pihak ketiga</a>
+                        <a href="#penggunaan">Penggunaan informasi</a>
+                        <a href="#berbagi">Berbagi data</a>
+                        <a href="#keamanan">Keamanan data</a>
+                        <a href="#hak">Hak pengguna</a>
+                        <a href="#penyimpanan">Penyimpanan data</a>
+                        <a href="#pihak-ketiga">Layanan pihak ketiga</a>
+                        <a href="#perubahan">Perubahan kebijakan</a>
+                        <a href="#hubungi">Hubungi kami</a>
+                    </aside>
+                    <div class="legal-content">
 
-                    <section class="legal-section">
+                    <section id="informasi" class="legal-section">
                         <h2>1. Informasi yang Kami Kumpulkan</h2>
                         <p>Kami mengumpulkan beberapa jenis informasi untuk menyediakan dan meningkatkan layanan kami:</p>
 
@@ -69,7 +89,7 @@ const lastUpdated = '16 Juli 2026';
                         </ul>
                     </section>
 
-                    <section class="legal-section">
+                    <section id="cookies" class="legal-section">
                         <h2>2. Penggunaan Cookies</h2>
                         <p>Kami menggunakan cookies untuk keperluan berikut:</p>
                         <ul>
@@ -80,7 +100,7 @@ const lastUpdated = '16 Juli 2026';
                         <p>Anda dapat menonaktifkan cookies melalui pengaturan browser Anda, namun ini dapat mempengaruhi fungsi website.</p>
                     </section>
 
-                    <section class="legal-section">
+                    <section id="iklan" class="legal-section">
                         <h2>3. Google AdSense dan Iklan Pihak Ketiga</h2>
                         <p>
                             Website ini menggunakan <strong>Google AdSense</strong> untuk menampilkan iklan. Google AdSense menggunakan cookies DART untuk menampilkan iklan kepada pengunjung berdasarkan minat dan kunjungan sebelumnya.
@@ -93,7 +113,7 @@ const lastUpdated = '16 Juli 2026';
                         </p>
                     </section>
 
-                    <section class="legal-section">
+                    <section id="penggunaan" class="legal-section">
                         <h2>4. Bagaimana Kami Menggunakan Informasi Anda</h2>
                         <p>Informasi yang kami kumpulkan digunakan untuk:</p>
                         <ul>
@@ -106,7 +126,7 @@ const lastUpdated = '16 Juli 2026';
                         <p>Kami <strong>tidak menjual</strong> data pribadi Anda kepada pihak ketiga.</p>
                     </section>
 
-                    <section class="legal-section">
+                    <section id="berbagi" class="legal-section">
                         <h2>5. Berbagi Data dengan Pihak Ketiga</h2>
                         <p>Kami dapat membagikan informasi Anda kepada pihak ketiga terpercaya hanya dalam kondisi berikut:</p>
                         <ul>
@@ -116,7 +136,7 @@ const lastUpdated = '16 Juli 2026';
                         </ul>
                     </section>
 
-                    <section class="legal-section">
+                    <section id="keamanan" class="legal-section">
                         <h2>6. Keamanan Data</h2>
                         <p>
                             Kami menerapkan langkah-langkah keamanan teknis dan organisasional yang wajar untuk melindungi data pribadi Anda dari akses tidak sah, penggunaan yang salah, atau pengungkapan. Ini mencakup enkripsi HTTPS untuk semua transmisi data, penyimpanan kata sandi yang dienkripsi (hashed), dan akses database yang dibatasi.
@@ -126,7 +146,7 @@ const lastUpdated = '16 Juli 2026';
                         </p>
                     </section>
 
-                    <section class="legal-section">
+                    <section id="hak" class="legal-section">
                         <h2>7. Hak-Hak Anda</h2>
                         <p>Sebagai pengguna layanan kami, Anda memiliki hak untuk:</p>
                         <ul>
@@ -138,19 +158,19 @@ const lastUpdated = '16 Juli 2026';
                         <p>Untuk menggunakan hak-hak ini, hubungi kami melalui email di bawah.</p>
                     </section>
 
-                    <section class="legal-section">
+                    <section id="penyimpanan" class="legal-section">
                         <h2>8. Penyimpanan Data</h2>
                         <p>
                             Kami menyimpan data pribadi Anda selama akun Anda aktif atau selama diperlukan untuk menyediakan layanan. Jika Anda menghapus akun, kami akan menghapus atau menganonimkan data Anda dalam waktu 30 hari, kecuali jika penyimpanan lebih lama diwajibkan oleh hukum.
                         </p>
                     </section>
 
-                    <section class="legal-section">
+                    <section id="pihak-ketiga" class="legal-section">
                         <h2>9. Layanan Pihak Ketiga</h2>
                         <p>Platform kami dapat berisi tautan ke website pihak ketiga. Kami tidak bertanggung jawab atas praktik privasi website tersebut. Kami mendorong Anda untuk membaca kebijakan privasi setiap website yang Anda kunjungi.</p>
                     </section>
 
-                    <section class="legal-section">
+                    <section id="perubahan" class="legal-section">
                         <h2>10. Perubahan Kebijakan Privasi</h2>
                         <p>
                             Kami dapat memperbarui Kebijakan Privasi ini dari waktu ke waktu. Perubahan signifikan akan diinformasikan melalui pemberitahuan di website atau email. Tanggal pembaruan terakhir selalu tercantum di bagian atas halaman ini.
@@ -158,26 +178,22 @@ const lastUpdated = '16 Juli 2026';
                         <p>Dengan terus menggunakan layanan kami setelah perubahan diterbitkan, Anda menyetujui kebijakan yang telah diperbarui.</p>
                     </section>
 
-                    <section class="legal-section">
+                    <section id="hubungi" class="legal-section">
                         <h2>11. Hubungi Kami</h2>
                         <p>Jika Anda memiliki pertanyaan, kekhawatiran, atau permintaan terkait privasi Anda, silakan hubungi kami:</p>
                         <div class="contact-box">
                             <p><strong>PT Avenir Fortuna Corporindo</strong></p>
                             <p>Email: <a href="mailto:info@researchavenir.com">info@researchavenir.com</a></p>
                             <p>Website: <a href="https://researchavenir.com">researchavenir.com</a></p>
-                            <p>Negara: Indonesia</p>
+                            <p>Instagram: <a href="https://www.instagram.com/avenir_research/">avenir_research</a></p>
                         </div>
                     </section>
 
+                    </div>
                 </div>
-
-                <div class="legal-footer-nav">
-                    <Link href="/" class="legal-nav-link">← Kembali ke Beranda</Link>
-                    <Link href="/syarat-penggunaan" class="legal-nav-link">Syarat & Ketentuan →</Link>
-                </div>
-            </div>
-        </div>
-    </AppLayout>
+        </main>
+        <NewFooter />
+    </div>
 </template>
 
 <style scoped>
@@ -410,4 +426,45 @@ const lastUpdated = '16 Juli 2026';
         text-align: center;
     }
 }
+
+:global(html) { scroll-behavior: smooth; scroll-padding-top: 96px; background: #fff; }
+:global(body) { margin: 0; background: #fff; }
+.privacy-page { --emerald: #008f5a; --ink: #111713; --paper: #fff; min-height: 100dvh; background: var(--paper); color: var(--ink); font-family: 'Roboto', Arial, sans-serif; font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+.privacy-page *, .privacy-page *::before, .privacy-page *::after { box-sizing: border-box; border-radius: 0 !important; }
+.privacy-page a { color: inherit; }
+.privacy-page a:focus-visible { outline: 3px solid var(--emerald); outline-offset: 3px; }
+.privacy-shell { width: min(100% - 48px, 1440px); margin-inline: auto; }
+.privacy-briefing { background: var(--ink); color: var(--paper); }
+.privacy-briefing-inner { min-height: 46px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 20px; font-size: 12px; }
+.privacy-briefing strong, .privacy-page .legal-eyebrow, .privacy-page .legal-index p { color: var(--emerald); font-size: 10px; font-weight: 900; letter-spacing: .12em; }
+.privacy-briefing a { color: var(--emerald); font-weight: 800; text-decoration: none; }
+.privacy-briefing a:hover, .privacy-page .legal-index a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.privacy-container { padding-block: clamp(58px, 8vw, 104px) 96px; }
+.privacy-page .legal-header { margin-bottom: 0; padding-bottom: 38px; border-bottom: 4px solid var(--ink); }
+.privacy-page .legal-eyebrow { margin: 0 0 20px; }
+.privacy-page .legal-header h1 { max-width: 12ch; margin: 0 0 14px; color: var(--ink); font-size: clamp(46px, 6vw, 84px); font-weight: 900; letter-spacing: -.06em; line-height: .94; text-wrap: balance; }
+.privacy-page .legal-subtitle { margin: 0 0 28px; color: #657068; font-size: 13px; }
+.privacy-page .legal-intro { max-width: none; margin: 0; padding: 0 0 0 20px; border-left: 3px solid var(--emerald); background: transparent; color: #39423c; font-size: 17px; line-height: 1.65; }
+.privacy-page .legal-layout { display: grid; grid-template-columns: minmax(190px, 240px) minmax(0, 1fr); gap: clamp(44px, 7vw, 112px); padding-top: 60px; }
+.privacy-page .legal-index { align-self: start; position: sticky; top: 112px; display: grid; gap: 12px; }
+.privacy-page .legal-index p { margin: 0 0 8px; }
+.privacy-page .legal-index a { color: #657068; font-size: 12px; font-weight: 700; text-decoration: none; }
+.privacy-page .legal-index a:hover { color: var(--emerald); }
+.privacy-page .legal-content { min-width: 0; display: grid; gap: 52px; }
+.privacy-page .legal-section { scroll-margin-top: 112px; padding: 0 0 42px; background: transparent; border: 0; border-bottom: 1px solid rgba(17, 23, 19, .28); }
+.privacy-page .legal-section:last-child { padding-bottom: 0; border-bottom: 0; }
+.privacy-page .legal-section h2 { margin: 0 0 20px; padding: 0; border: 0; color: var(--ink); font-size: clamp(22px, 2.2vw, 30px); font-weight: 900; letter-spacing: -.035em; line-height: 1.05; }
+.privacy-page .legal-section h3 { margin: 24px 0 10px; color: var(--ink); font-size: 15px; font-weight: 900; letter-spacing: 0; text-transform: none; }
+.privacy-page .legal-section p { max-width: none; margin: 0 0 16px; color: #39423c; font-size: 15px; line-height: 1.8; }
+.privacy-page .legal-section p:last-child { margin-bottom: 0; }
+.privacy-page .legal-section ul { max-width: none; margin: 14px 0 0; padding-left: 24px; list-style: disc; }
+.privacy-page .legal-section li { margin-bottom: 9px; padding-left: 6px; color: #39423c; font-size: 15px; line-height: 1.75; }
+.privacy-page .legal-section li:last-child { margin-bottom: 0; }
+.privacy-page .legal-section strong { color: var(--ink); font-weight: 800; }
+.privacy-page .legal-section a { color: var(--emerald); text-decoration: underline; text-underline-offset: 3px; }
+.privacy-page .contact-box { margin-top: 18px; padding: 20px 24px; border: 1px solid var(--ink); background: #f0f8f4; }
+.privacy-page .contact-box p { margin-bottom: 6px !important; }
+@media (max-width: 820px) { .privacy-shell { width: min(100% - 32px, 1440px); }.privacy-page .legal-layout { grid-template-columns: 1fr; gap: 42px; }.privacy-page .legal-index { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 22px; padding-bottom: 24px; border-bottom: 1px solid var(--ink); }.privacy-page .legal-index p { grid-column: 1 / -1; } }
+@media (max-width: 560px) { .privacy-shell { width: min(100% - 24px, 1440px); }.privacy-briefing-inner { grid-template-columns: 1fr; gap: 6px; padding-block: 10px; }.privacy-container { padding-block: 44px 68px; }.privacy-page .legal-header h1 { font-size: clamp(42px, 13vw, 60px); }.privacy-page .legal-intro { padding-left: 14px; font-size: 16px; }.privacy-page .legal-layout { padding-top: 42px; }.privacy-page .legal-index { grid-template-columns: 1fr; }.privacy-page .legal-section { padding-bottom: 34px; }.privacy-page .legal-section p, .privacy-page .legal-section li { font-size: 14px; } }
+@media (prefers-reduced-motion: reduce) { .privacy-page * { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
 </style>
