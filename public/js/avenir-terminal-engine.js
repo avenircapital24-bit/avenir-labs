@@ -3191,6 +3191,8 @@ function heroFor(code){
   }
 }
 
+window.__LOADED_TICKERS = window.__LOADED_TICKERS || {};
+
 function setEmiten(code){
   if(!EMLIST.some(e=>e.c===code)) return;
   active=code;
@@ -3200,7 +3202,7 @@ function setEmiten(code){
     window.dispatchEvent(new CustomEvent('terminal-tab-switching', { detail: { view: view } }));
   }
   ['emSel', 'emSelMobile'].forEach(id => {
-    const sel = document.getElementById(id); 
+    const sel = document.getElementById(id);
     if(sel) {
       sel.value = code;
       if (typeof window !== 'undefined' && window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
@@ -3213,32 +3215,67 @@ function setEmiten(code){
       }
     }
   });
-  RSK.active=null; TRX.active=null;
-  heroFor(code);
-  loadChart(code);
-  if(typeof fetchRealFinancialsFor==='function') {
-    fetchRealFinancialsFor(code);
-  }
-  if(typeof fetchRealProfileOwnershipFor==='function') {
-    fetchRealProfileOwnershipFor(code);
-  }
 
-  setTimeout(() => {
-    if(view==='financial')renderFinancial();
-    else if(view==='fs')if(typeof window.renderFs==='function')window.renderFs();
-    else if(view==='risk')renderRisk();
-    else if(view==='trx')renderTrx();
-    else if(view==='pola')renderPola();
-    else if(view==='algo')renderAlgo();
-    else if(view==='quant')renderQuant();
-    else if(view==='flow')renderFlow();
-    else if(view==='profile')renderProfile();
-
-    if(typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('emiten-switched', { detail: { code: code } }));
-      window.dispatchEvent(new CustomEvent('terminal-tab-switched', { detail: { view: view } }));
+  const runAfterLoad = () => {
+    RSK.active=null; TRX.active=null;
+    heroFor(code);
+    loadChart(code);
+    if(typeof fetchRealFinancialsFor==='function') {
+      fetchRealFinancialsFor(code);
     }
-  }, 100);
+    if(typeof fetchRealProfileOwnershipFor==='function') {
+      fetchRealProfileOwnershipFor(code);
+    }
+
+    setTimeout(() => {
+      if(view==='financial')renderFinancial();
+      else if(view==='fs')if(typeof window.renderFs==='function')window.renderFs();
+      else if(view==='risk')renderRisk();
+      else if(view==='trx')renderTrx();
+      else if(view==='pola')renderPola();
+      else if(view==='algo')renderAlgo();
+      else if(view==='quant')renderQuant();
+      else if(view==='flow')renderFlow();
+      else if(view==='profile')renderProfile();
+
+      if(typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('emiten-switched', { detail: { code: code } }));
+        window.dispatchEvent(new CustomEvent('terminal-tab-switched', { detail: { view: view } }));
+      }
+    }, 100);
+  };
+
+  if (window.__LOADED_TICKERS[code]) {
+      runAfterLoad();
+  } else {
+      fetch(`/js/terminal-data/${code}.json?v=` + Math.floor(Date.now() / 60000))
+          .then(res => {
+             if (!res.ok) throw new Error('Network response was not ok');
+             return res.json();
+          })
+          .then(data => {
+              if (typeof window.__TERMINAL_DB === 'undefined') window.__TERMINAL_DB = {};
+              ['QREAL', 'RISKDATA', 'FLOWDATA', 'SMIDATA'].forEach(key => {
+                  if (!window.__TERMINAL_DB[key]) window.__TERMINAL_DB[key] = {};
+                  if (data[key]) window.__TERMINAL_DB[key][code] = data[key];
+                  
+                  // Also inject directly into global variables if they exist
+                  if (typeof window[key] !== 'undefined') {
+                      if (!window[key]) window[key] = {};
+                      if (data[key]) window[key][code] = data[key];
+                  }
+              });
+              
+              if(window.FINDATA && typeof window.FINDATA.sync === 'function') window.FINDATA.sync();
+              
+              window.__LOADED_TICKERS[code] = true;
+              runAfterLoad();
+          })
+          .catch(e => {
+              console.error('Failed to load ticker data:', e);
+              runAfterLoad(); // Run anyway to show empty states or use cached data
+          });
+  }
 }
 
 function updateByCode() {

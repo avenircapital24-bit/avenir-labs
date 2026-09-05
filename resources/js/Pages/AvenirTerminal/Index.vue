@@ -252,7 +252,6 @@ function initTerminalApp(loadScriptFn) {
 
         const vCache = '3.4.0_' + Math.floor(Date.now() / 60000);
         fetchScript(`/js/avenir-terminal-data.js?v=${vCache}`, 'avenir-terminal-data-script')
-            .then(() => fetchScript(`/js/avenir-terminal-data-extended.js?v=${vCache}`, 'avenir-terminal-data-ext-script').catch(() => {}))
             .then(() => fetchScript(`/js/avenir-terminal-engine.js?v=${vCache}`, 'avenir-terminal-engine-script'))
             .then(() => {
                 if (typeof window.bootTerminal === 'function') {

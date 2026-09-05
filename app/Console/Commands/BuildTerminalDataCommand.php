@@ -1333,35 +1333,51 @@ class BuildTerminalDataCommand extends Command
             'updated_at' => date('Y-m-d H:i:s'),
         ];
 
-        $extendedPayload = [
-            'QREAL' => count($qrealData) > 0 ? $qrealData : (object)[],
-            'RISKDATA' => count($riskDataMap) > 0 ? $riskDataMap : (object)[],
-            'FLOWDATA' => count($flowDataMap) > 0 ? $flowDataMap : (object)[],
-            'SMIDATA' => count($smiDataMap) > 0 ? $smiDataMap : (object)[],
-        ];
-
+        // Write the core data file (350KB)
         $coreJsContent = "window.__TERMINAL_DB = " . json_encode($corePayload, JSON_UNESCAPED_SLASHES) . ";\n";
         file_put_contents(public_path('js/avenir-terminal-data.js'), $coreJsContent);
         unset($coreJsContent);
+
+        // Process individual extended data per ticker
+        $tickerDataDir = public_path('js/terminal-data');
+        if (!file_exists($tickerDataDir)) {
+            @mkdir($tickerDataDir, 0755, true);
+        }
 
         $extStorageDir = storage_path('app/terminal');
         if (!file_exists($extStorageDir)) {
             @mkdir($extStorageDir, 0755, true);
         }
 
-        $extFilePath = public_path('js/avenir-terminal-data-extended.js');
-        $extStoragePath = $extStorageDir . '/avenir-terminal-data-extended.js';
-
-        $fp = fopen($extFilePath, 'w');
-        if ($fp) {
-            fwrite($fp, "(function(){ var ext = ");
-            fwrite($fp, json_encode($extendedPayload, JSON_UNESCAPED_SLASHES));
-            fwrite($fp, "; window.__TERMINAL_DB = Object.assign(window.__TERMINAL_DB || {}, ext); if(window.FINDATA && typeof window.FINDATA.sync === 'function') window.FINDATA.sync(); if(typeof window.syncTerminalData === 'function') window.syncTerminalData(); })();\n");
-            fclose($fp);
-            copy($extFilePath, $extStoragePath);
+        foreach ($issList as $iss) {
+            $code = $iss['c'];
+            $tickerPayload = [
+                'QREAL' => isset($qrealData[$code]) ? $qrealData[$code] : null,
+                'RISKDATA' => isset($riskDataMap[$code]) ? $riskDataMap[$code] : null,
+                'FLOWDATA' => isset($flowDataMap[$code]) ? $flowDataMap[$code] : null,
+                'SMIDATA' => isset($smiDataMap[$code]) ? $smiDataMap[$code] : null,
+            ];
+            $tickerJson = json_encode($tickerPayload, JSON_UNESCAPED_SLASHES);
+            
+            // Write to public/js/terminal-data/CODE.json
+            $filePath = $tickerDataDir . '/' . $code . '.json';
+            file_put_contents($filePath, $tickerJson);
+            
+            // Also mirror to storage/app/terminal/CODE.json
+            copy($filePath, $extStorageDir . '/' . $code . '.json');
         }
 
-        $this->info('Berhasil menyinkronkan data core (350KB) dan extended ke public/js/ dan storage/app/terminal/!');
+        // Clean up the massive extended script from legacy operations
+        $extFilePath = public_path('js/avenir-terminal-data-extended.js');
+        if (file_exists($extFilePath)) {
+            @unlink($extFilePath);
+        }
+        $extStoragePath = $extStorageDir . '/avenir-terminal-data-extended.js';
+        if (file_exists($extStoragePath)) {
+            @unlink($extStoragePath);
+        }
+
+        $this->info('Berhasil menyinkronkan data core (350KB) ke public/js/ dan membuat ' . count($issList) . ' file JSON emiten ke public/js/terminal-data/!');
 
         return 0;
     }
