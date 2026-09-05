@@ -9773,17 +9773,17 @@ function drawIncome(code) {
   if (!FCH.is) FCH.is = AvMini(cv, { minBar: 54, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%',
     onInfo: i => { if (FCH._is) FCH._is(i); } });
   const M = {
-    rev_q: ['Pendapatan', F.rev_q || F.rev],
-    ebt_q: ['Laba sebelum pajak', F.ebt_q || F.ebt || F.pbt || F.op || F.ni_q || F.ni],
-    ni_q: ['Laba bersih', F.ni_q || F.ni || F.po_q || F.po],
-    po_q: ['Laba pemilik induk', F.po_q || F.po || F.ni_q || F.ni]
-  }[FCH.isM];
+    rev_q: ['Revenue', F.rev_q || F.rev],
+    gp_q: ['Gross Profit', F.gp_q || F.gp],
+    ni_q: ['Net Profit', F.ni_q || F.ni || F.po_q || F.po],
+    ebitda_q: ['EBITDA', F.ebitda_q || F.ebitda || F.ebt_q || F.ebt || F.op]
+  }[FCH.isM] || ['Revenue', F.rev_q || F.rev];
 
   let rawBase = (M && Array.isArray(M[1])) ? M[1] : null;
   let base = rawBase ? [...rawBase] : null;
   if (base && base.length) {
     for (let i = 0; i < base.length; i++) {
-      if (FCH.isM === 'rev_q' && base[i] !== null && base[i] < 0) {
+      if ((FCH.isM === 'rev_q' || FCH.isM === 'gp_q') && base[i] !== null && base[i] < 0) {
         base[i] = 0;
       }
       if (base[i] === null || base[i] === undefined) {
@@ -9798,9 +9798,9 @@ function drawIncome(code) {
   }
 
   const isTTM = FCH.isB !== 'q';
-  const preTTM = isTTM ? { rev_q: F.rev_ttm, ni_q: F.ni_ttm, ebt_q: F.ebt_ttm, po_q: F.po_ttm }[FCH.isM] : null;
+  const preTTM = isTTM ? { rev_q: F.rev_ttm, gp_q: F.gp_ttm, ni_q: F.ni_ttm, ebitda_q: F.ebitda_ttm }[FCH.isM] : null;
   let a = base ? (isTTM ? ((preTTM && Array.isArray(preTTM) && preTTM.length === base.length && !preTTM.includes(null)) ? preTTM : ttmSum(base)) : base) : null;
-  if (a && FCH.isM === 'rev_q') {
+  if (a && (FCH.isM === 'rev_q' || FCH.isM === 'gp_q')) {
     a = a.map(v => (v !== null && v < 0) ? 0 : v);
   }
   if (!a) {                                  // deret tidak ada di berkas

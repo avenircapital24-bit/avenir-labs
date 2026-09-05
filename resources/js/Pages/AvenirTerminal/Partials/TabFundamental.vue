@@ -204,7 +204,7 @@ function showFullSummaryModal() {
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
-        <span class="ch-grp ft-tabs" id="isTabs"><button data-m="rev_q" class="on">Pendapatan</button><button data-m="ebt_q">Laba sebelum pajak</button><button data-m="ni_q">Laba bersih</button><button data-m="po_q">Laba pemilik induk</button></span>
+        <span class="ch-grp ft-tabs" id="isTabs"><button data-m="rev_q" class="on">Revenue</button><button data-m="gp_q">Gross Profit</button><button data-m="ni_q">Net Profit</button><button data-m="ebitda_q">EBITDA</button></span>
         <span class="ch-grp ft-tabs" id="isBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Per kuartal</button></span>
       </div>
       <div class="ft-head" id="isHead"></div>
