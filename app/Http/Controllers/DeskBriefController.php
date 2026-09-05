@@ -33,7 +33,7 @@ class DeskBriefController extends Controller
         $dataUrl = null;
         $historyUrl = null;
         if ($latestSnapshot && $latestSnapshot->file_path) {
-            $dataUrl = \Illuminate\Support\Facades\Storage::url($latestSnapshot->file_path);
+            $dataUrl = '/storage/' . $latestSnapshot->file_path;
             $historyUrl = str_replace('ownership_data_', 'ownership_history_', $dataUrl);
         }
 
@@ -43,7 +43,7 @@ class DeskBriefController extends Controller
             $jsonFiles = array_values(array_filter($files, fn($f) => str_ends_with($f, '.json') && !str_ends_with($f, '.bak') && !str_contains($f, 'ownership_history_')));
             rsort($jsonFiles);
             if (!empty($jsonFiles)) {
-                $dataUrl = \Illuminate\Support\Facades\Storage::url($jsonFiles[0]);
+                $dataUrl = '/storage/' . $jsonFiles[0];
                 $historyUrl = str_replace('ownership_data_', 'ownership_history_', $dataUrl);
             }
         }
