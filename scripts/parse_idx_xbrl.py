@@ -16,7 +16,7 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
         return {"error": f"File Excel corrupt / terpotong (ukuran file hanya {file_size} bytes). Silakan download ulang file resmi dari website IDX."}
         
     filename_to_match = original_filename or os.path.basename(filepath)
-    match = re.search(r'FinancialStatement-(\d{4})-([I|II|III|IV|1|2|3|4]+)-([A-Z0-9]+)\.xlsx', filename_to_match, re.IGNORECASE)
+    match = re.search(r'FinancialStatement-(\d{4})-(III|IV|II|I|1|2|3|4|TAHUNAN|FY)-([A-Z0-9]+)\.xlsx', filename_to_match, re.IGNORECASE)
     
     year_from_fn = int(match.group(1)) if match else None
     q_raw_fn = match.group(2).upper() if match else None
@@ -64,12 +64,12 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
     # Quarter from Periode penyampaian laporan keuangan or quarter_from_fn
     period_str = str(info_map.get('Periode penyampaian laporan keuangan') or '').lower()
     quarter = quarter_from_fn or 'Q1'
-    if 'kuartal ii' in period_str or 'second quarter' in period_str:
-        quarter = 'Q2'
-    elif 'kuartal iii' in period_str or 'third quarter' in period_str:
+    if 'kuartal iii' in period_str or 'third quarter' in period_str:
         quarter = 'Q3'
     elif 'tahunan' in period_str or 'kuartal iv' in period_str or 'fourth quarter' in period_str:
         quarter = 'Q4'
+    elif 'kuartal ii' in period_str or 'second quarter' in period_str:
+        quarter = 'Q2'
     elif 'kuartal i' in period_str or 'first quarter' in period_str:
         quarter = 'Q1'
 
