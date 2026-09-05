@@ -436,13 +436,15 @@ Route::get('/clear-cache', function () {
     \Illuminate\Support\Facades\Artisan::call('config:clear');
     \Illuminate\Support\Facades\Artisan::call('route:clear');
 
+    $redirectUrl = url()->previous() !== url('/clear-cache') ? url()->previous() : '/';
+
     return response(
         '<html><head><title>Cache Cleared</title></head><body>' .
         '<script>' .
         'localStorage.clear();' .
         'sessionStorage.clear();' .
         'alert("Sistem: Cache Laravel & Browser HTTP Cache berhasil dibersihkan!");' .
-        'window.location.href = "/desk-brief/terminal";' .
+        'window.location.href = "' . $redirectUrl . '";' .
         '</script>' .
         '</body></html>'
     )->withHeaders([
