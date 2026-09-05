@@ -321,4 +321,37 @@ class OwnershipController extends Controller
             'Cache-Control' => 'public, max-age=3600, stale-while-revalidate=86400',
         ]);
     }
+
+    public function getOwnershipHistoryData()
+    {
+        $snapshots = DB::table('ownership_snapshots')
+                        ->whereNotNull('file_path')
+                        ->orderBy('period_date', 'desc')
+                        ->orderBy('id', 'desc')
+                        ->get();
+
+        $latestSnapshot = null;
+        foreach ($snapshots as $snap) {
+            $histPath = str_replace('ownership_data_', 'ownership_history_', $snap->file_path);
+            if ($histPath && Storage::disk('public')->exists($histPath)) {
+                $latestSnapshot = $snap;
+                break;
+            }
+        }
+
+        if (!$latestSnapshot) {
+            return response()->json([
+                'insiderData' => ['snapshots' => []],
+                'monthlyData' => ['satu' => [], 'klas' => [], 'tipe' => []],
+            ]);
+        }
+
+        $filePath = Storage::disk('public')->path(str_replace('ownership_data_', 'ownership_history_', $latestSnapshot->file_path));
+
+        return response()->file($filePath, [
+            'Content-Type' => 'application/json; charset=utf-8',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'public, max-age=3600, stale-while-revalidate=86400',
+        ]);
+    }
 }

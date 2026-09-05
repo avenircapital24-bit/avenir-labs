@@ -123,9 +123,24 @@ class ProcessOwnershipCsvJob implements ShouldQueue
             return;
         }
 
-        // Save JSON file
+        // Split JSON into Core and History
+        $historyData = [
+            'insiderData' => $result['insiderData'] ?? null,
+            'monthlyData' => $result['monthlyData'] ?? null,
+        ];
+        
+        unset($result['insiderData']);
+        unset($result['monthlyData']);
+
+        $coreJson = json_encode($result);
+        $historyJson = json_encode($historyData);
+
+        // Save JSON files
         $jsonFileName = 'ownership_data_' . $snapshot->id . '.json';
-        Storage::disk('public')->put('ownership_data/' . $jsonFileName, $output);
+        $historyFileName = 'ownership_history_' . $snapshot->id . '.json';
+        
+        Storage::disk('public')->put('ownership_data/' . $jsonFileName, $coreJson);
+        Storage::disk('public')->put('ownership_data/' . $historyFileName, $historyJson);
         
         // Update snapshot to point to this JSON
         DB::table('ownership_snapshots')

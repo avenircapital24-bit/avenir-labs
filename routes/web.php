@@ -74,6 +74,7 @@ Route::get('/api/watchlist/stock/{symbol}', [\App\Http\Controllers\WatchlistCont
 
 // Public API: Ownership Intelligence data (membaca JSON file langsung, tanpa auth admin)
 Route::get('/desk-brief/ownership-intelligence/data', [\App\Http\Controllers\Admin\OwnershipController::class, 'getOwnershipData'])->name('desk-brief.ownership.public-data');
+Route::get('/desk-brief/ownership-intelligence/history', [\App\Http\Controllers\Admin\OwnershipController::class, 'getOwnershipHistoryData'])->name('desk-brief.ownership.history-data');
 
 Route::get('/js/avenir-terminal-data.js', function () {
     $path = public_path('js/avenir-terminal-data.js');

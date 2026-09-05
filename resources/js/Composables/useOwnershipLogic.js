@@ -154,7 +154,7 @@ export function setOwnershipData(DATA) {
 }
 
 // Async Load Data
-export async function loadOwnershipData(url = '/desk-brief/ownership-intelligence/data', force = false) {
+export async function loadOwnershipData(url = '/desk-brief/ownership-intelligence/data', historyUrl = null, force = false) {
     if (dataLoaded.value && !force) return;
     loadError.value = null;
     // Reset if force-loading (e.g. mockup vs production)
@@ -199,6 +199,20 @@ export async function loadOwnershipData(url = '/desk-brief/ownership-intelligenc
         }
 
         setOwnershipData(DATA);
+
+        // Fetch history data asynchronously if available
+        if (historyUrl) {
+            fetch(historyUrl).then(hRes => {
+                if (hRes.ok) return hRes.json();
+                throw new Error('History fetch failed');
+            }).then(histData => {
+                if (window.injectOwnershipHistory) {
+                    window.injectOwnershipHistory(histData);
+                }
+            }).catch(err => {
+                console.warn('Failed to load ownership history data:', err);
+            });
+        }
     } catch (err) {
         console.error('Failed to load ownership data:', err);
         loadError.value = err.message || 'Gagal memuat data.';

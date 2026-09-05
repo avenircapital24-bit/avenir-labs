@@ -93,6 +93,8 @@ watch(dataLoaded, (isLoaded) => {
 });
 
 onMounted(() => {
+    loadOwnershipData(props.dataUrl, props.historyUrl);
+
     progressInterval = setInterval(() => {
         if (loadProgress.value < 90) {
             loadProgress.value += Math.min(15, (90 - loadProgress.value) * 0.35);

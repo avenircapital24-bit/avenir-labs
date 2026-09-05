@@ -3713,5 +3713,25 @@ window.setSelected=setSelected; window.switchTab=switchTab; window.switchMode=sw
     renderAll();
     initControls();
     initSearch();
+
+    // Async History Injection Hook
+    window.injectOwnershipHistory = function(histData) {
+        if (histData && histData.insiderData) {
+            insiderData = histData.insiderData;
+            _isServerDataLoaded = true;
+            // Recompute insider stats
+            if (typeof computeInsiderData === 'function') computeInsiderData();
+            if (activeTab.value === 'insiderPane' && typeof renderInsider === 'function') renderInsider();
+        }
+        if (histData && histData.monthlyData) {
+            monthlyData = histData.monthlyData;
+            // Recompute monthly logic
+            if (typeof validateMonthlyData === 'function') validateMonthlyData();
+            if (activeTab.value === 'komposisiPane' && typeof renderKomposisi === 'function') renderKomposisi();
+            if (activeTab.value === 'klasifikasiPane' && typeof renderKlasifikasi === 'function') renderKlasifikasi();
+            if (activeTab.value === 'tipePane' && typeof renderTipe === 'function') renderTipe();
+        }
+        console.log("Ownership History data injected asynchronously.");
+    };
 }
 
