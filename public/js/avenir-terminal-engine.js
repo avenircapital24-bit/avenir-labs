@@ -10064,7 +10064,7 @@ function drawSankey(code) {
   }
 
   const isTTM = (FCH.snkB || 'ttm') !== 'q';
-  
+
   const getLatestVal = (arr, ttmArr) => {
     let series = (isTTM && ttmArr && ttmArr.length) ? ttmArr : (isTTM ? ttmSum(arr) : arr);
     if (!series || !series.length) return 0;
@@ -10075,150 +10075,209 @@ function drawSankey(code) {
   };
 
   const rev = Math.max(0, getLatestVal(F.rev_q || F.rev, F.rev_ttm));
-  const gp = Math.max(0, getLatestVal(F.gp_q || F.gp, F.gp_ttm));
-  const op = Math.max(0, getLatestVal(F.op_q || F.op || F.ebt_q || F.ebt, F.op_ttm));
-  const ebt = Math.max(0, getLatestVal(F.ebt_q || F.ebt, F.ebt_ttm));
-  const ni = Math.max(0, getLatestVal(F.ni_q || F.ni, F.ni_ttm));
+  const gp  = Math.max(0, getLatestVal(F.gp_q  || F.gp,  F.gp_ttm));
+  const op  = Math.max(0, getLatestVal(F.op_q  || F.op,  null));
+  const ebt = Math.max(0, getLatestVal(F.ebt_q || F.ebt, null));
+  const ni  = Math.max(0, getLatestVal(F.ni_q  || F.ni,  F.ni_ttm));
 
-  const cogs = Math.max(0, rev - gp);
-  const opex = Math.max(0, gp - op);
-  const finOther = Math.max(0, op - ebt);
-  const tax = Math.max(0, ebt - ni);
+  const cogs   = Math.max(0, rev - gp);
+  const opex   = Math.max(0, gp - op);
+  const finAdj = op - ebt;
+  const tax    = Math.max(0, ebt - ni);
 
   const basisLabel = isTTM ? 'TTM (4 Kuartal Terakhir)' : 'Kuartal Terakhir';
   if (hd) {
     hd.innerHTML =
       `<span class="ft-yoy" style="color:#22c98d">Revenue ${_fmtM(rev)}</span>` +
       `<span class="ft-yoy" style="color:#4dd0e1">Laba Bruto ${_fmtM(gp)}</span>` +
+      `<span class="ft-yoy" style="color:#22c98d">Laba Usaha ${_fmtM(op)}</span>` +
       `<span class="ft-yoy" style="color:#4d9fff">Laba Bersih ${_fmtM(ni)}</span>` +
       `<span class="ft-lbl">${basisLabel}</span>`;
   }
   if (nt) {
-    nt.innerHTML = `Basis <b>${basisLabel}</b> &middot; Merah = Beban / Pengeluaran, Hijau/Biru = Hasil / Laba &middot; sumber IDX Financial Data`;
+    nt.innerHTML = `Basis <b>${basisLabel}</b> &middot; Merah = Beban / Pengeluaran, Hijau = Laba / Aliran Positif &middot; sumber IDX Financial Data`;
   }
 
+  // Revenue segments - filter, sort by value
   let rawSegments = (F.rev_segments || []);
   let revSegments = [];
   if (rawSegments.length > 0 && rev > 0) {
     let segSum = rawSegments.reduce((sum, s) => sum + (s.value || 0), 0);
     if (segSum > 0) {
-      revSegments = rawSegments.map(s => ({
-        name: s.name,
-        val: Math.round((s.value / segSum) * rev * 100) / 100
-      }));
+      revSegments = rawSegments
+        .filter(s => (s.value || 0) > 0)
+        .map(s => ({ name: s.name, val: Math.round((s.value / segSum) * rev * 100) / 100 }))
+        .sort((a, b) => b.val - a.val);
     }
   }
 
-  const width = Math.max(760, container.clientWidth || 760);
-  const height = 340;
-  const padding = { top: 24, right: 160, bottom: 24, left: 140 };
-
   const hasSeg = revSegments.length > 1;
-  const stagesCount = hasSeg ? 5 : 4;
-  const colWidth = (width - padding.left - padding.right) / (stagesCount - 1);
 
-  const maxVal = Math.max(rev, cogs + gp, opex + op, ebt, ni, 1);
-  const scale = (height - padding.top - padding.bottom - 36) / maxVal;
+  // Canvas dimensions
+  const width  = Math.max(820, container.clientWidth || 820);
+  const height = 400;
+  const padL   = hasSeg ? 165 : 20;
+  const padR   = 175;
+  const padT   = 32;
+  const padB   = 32;
+  const drawW  = width - padL - padR;
 
-  let svgHtml = `<svg width="100%" height="100%" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet" style="font-family:'IBM Plex Mono',monospace; background: transparent;">`;
-  svgHtml += `<defs>
-    <linearGradient id="flowGrn" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#22c98d" stop-opacity="0.5"/>
-      <stop offset="100%" stop-color="#4dd0e1" stop-opacity="0.5"/>
-    </linearGradient>
-    <linearGradient id="flowRed" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#ff5c72" stop-opacity="0.5"/>
-      <stop offset="100%" stop-color="#e05263" stop-opacity="0.5"/>
-    </linearGradient>
-  </defs>`;
+  // 4 main stages: Rev | GP/COGS | Op/OpEx | EBT/FinAdj | NI/Tax
+  // If segments: extra left column
+  const stages   = hasSeg ? 5 : 4;
+  const colWidth = drawW / (stages - 1);
+  const colX     = (c) => padL + c * colWidth;
 
-  const drawLink = (x0, y0, x1, y1, h, isCost = false, titleStr = '') => {
+  // Scale: max value fills 82% of canvas height
+  const drawH  = height - padT - padB;
+  const maxVal = Math.max(rev, 1);
+  const scale  = (drawH * 0.82) / maxVal;
+
+  // --- Drawing helpers ---
+  const drawLink = (x0, y0, x1, y1, h, isCost, title) => {
     if (h < 2) h = 2;
-    const dx = (x1 - x0) * 0.45;
-    const color = isCost ? 'url(#flowRed)' : 'url(#flowGrn)';
-    return `<path d="M ${x0} ${y0} C ${x0 + dx} ${y0}, ${x1 - dx} ${y1}, ${x1} ${y1} L ${x1} ${y1 + h} C ${x1 - dx} ${y1 + h}, ${x0 + dx} ${y0 + h}, ${x0} ${y0 + h} Z" fill="${color}" style="transition: opacity 0.2s; cursor: pointer;" onmouseover="this.style.opacity=0.85" onmouseout="this.style.opacity=0.5"><title>${titleStr}: ${_fmtM(h / scale)}</title></path>`;
+    const dx  = (x1 - x0) * 0.42;
+    const col = isCost ? 'url(#snkRed)' : 'url(#snkGrn)';
+    const ao  = isCost ? '0.55' : '0.60';
+    return `<path d="M ${x0} ${y0} C ${x0+dx} ${y0}, ${x1-dx} ${y1}, ${x1} ${y1} ` +
+           `L ${x1} ${y1+h} C ${x1-dx} ${y1+h}, ${x0+dx} ${y0+h}, ${x0} ${y0+h} Z" ` +
+           `fill="${col}" opacity="${ao}" style="cursor:pointer;transition:opacity .2s" ` +
+           `onmouseover="this.style.opacity=0.85" onmouseout="this.style.opacity='${ao}'">` +
+           `<title>${title}: ${_fmtM(h / scale)}</title></path>`;
   };
 
-  const drawNode = (x, y, h, label, val, color = '#22c98d', align = 'right') => {
-    const minH = Math.max(14, h);
-    const rect = `<rect x="${x}" y="${y}" width="12" height="${minH}" rx="3" fill="${color}"/>`;
-    const labelX = align === 'right' ? x + 18 : x - 8;
-    const textAnchor = align === 'right' ? 'start' : 'end';
-    const text = `<text x="${labelX}" y="${y + minH / 2 - 3}" fill="#e8eaed" font-size="11px" font-weight="bold" text-anchor="${textAnchor}">${label}</text>` +
-                 `<text x="${labelX}" y="${y + minH / 2 + 10}" fill="#7a808c" font-size="10px" text-anchor="${textAnchor}">${_fmtM(val)}</text>`;
-    return rect + text;
+  const drawNode = (x, y, h, label, val, color, align) => {
+    const mh  = Math.max(16, h);
+    const lx  = align === 'left' ? x - 6 : x + 18;
+    const ta  = align === 'left' ? 'end' : 'start';
+    const my  = y + mh / 2;
+    return `<rect x="${x}" y="${y}" width="12" height="${mh}" rx="3" fill="${color}"/>` +
+      `<text x="${lx}" y="${my - 4}"  fill="#e8eaed" font-size="10.5" font-weight="600" text-anchor="${ta}">${label}</text>` +
+      `<text x="${lx}" y="${my + 9}"  fill="#8a9099" font-size="9.5"  text-anchor="${ta}">${_fmtM(val)}</text>`;
   };
 
-  let startX = padding.left;
+  // --- SVG ---
+  let svg = `<svg width="100%" height="100%" viewBox="0 0 ${width} ${height}" ` +
+    `preserveAspectRatio="xMidYMid meet" style="font-family:'IBM Plex Mono',monospace;background:transparent;">` +
+    `<defs>
+      <linearGradient id="snkGrn" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#22c98d" stop-opacity="0.7"/>
+        <stop offset="100%" stop-color="#4dd0e1" stop-opacity="0.7"/>
+      </linearGradient>
+      <linearGradient id="snkRed" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#ff5c72" stop-opacity="0.7"/>
+        <stop offset="100%" stop-color="#e05263" stop-opacity="0.7"/>
+      </linearGradient>
+    </defs>`;
 
+  let colIdx = hasSeg ? 1 : 0;
+
+  // ── Col 0 (optional): Revenue Segments ──────────────────────────────
   if (hasSeg) {
-    let ySeg = padding.top;
-    revSegments.forEach((seg) => {
-      let hSeg = seg.val * scale;
-      svgHtml += drawNode(padding.left - 12, ySeg, hSeg, seg.name, seg.val, '#4dd0e1', 'left');
-      svgHtml += drawLink(padding.left, ySeg, padding.left + colWidth - 12, padding.top + (ySeg - padding.top), hSeg, false, seg.name);
-      ySeg += hSeg + 8;
+    let ySeg = padT + 8;
+    revSegments.forEach((seg, si) => {
+      const hSeg = Math.max(4, seg.val * scale);
+      svg += drawNode(colX(0), ySeg, hSeg, seg.name, seg.val, '#4dd0e1', 'left');
+      ySeg += hSeg + (si < revSegments.length - 1 ? 10 : 0);
     });
-    startX += colWidth;
+    // Flows: segments → Revenue node
+    let ySrc = padT + 8;
+    revSegments.forEach(seg => {
+      const hSeg = Math.max(4, seg.val * scale);
+      const yDst = padT + 8 + (ySrc - (padT + 8));
+      svg += drawLink(colX(0) + 12, ySrc, colX(1), yDst, hSeg, false, seg.name);
+      ySrc += hSeg + 10;
+    });
   }
 
-  // Stage 1: Revenue -> COGS & Gross Profit
-  let xRev = startX;
-  let yRev = padding.top + 10;
-  let hRev = rev * scale;
-  svgHtml += drawNode(xRev, yRev, hRev, 'Revenue', rev, '#22c98d', hasSeg ? 'right' : 'left');
+  // ── Col colIdx: Revenue Node ────────────────────────────────────────
+  const xRev = colX(colIdx);
+  const yRevTop = padT + 8;
+  const hRev = Math.max(4, rev * scale);
+  svg += drawNode(xRev, yRevTop, hRev, 'Revenue', rev, '#22c98d', hasSeg ? 'right' : 'left');
 
-  let xGp = xRev + colWidth;
-  let yCogs = yRev;
-  let hCogs = cogs * scale;
-  let yGp = yCogs + hCogs + 16;
-  let hGp = gp * scale;
+  // ── Col colIdx+1: COGS (top) + Gross Profit (bottom) ────────────────
+  const xGp   = colX(colIdx + 1);
+  const hCogs = Math.max(4, cogs * scale);
+  const hGp   = Math.max(4, gp * scale);
+  const yCogs = yRevTop;
+  const yGp   = yCogs + hCogs + 14;
 
   if (cogs > 0) {
-    svgHtml += drawLink(xRev + 12, yCogs, xGp, yCogs, hCogs, true, 'COGS / Beban Pokok');
-    svgHtml += drawNode(xGp, yCogs, hCogs, 'COGS / Beban Pokok', cogs, '#ff5c72', 'right');
+    svg += drawLink(xRev + 12, yCogs, xGp, yCogs, hCogs, true, 'COGS / Beban Pokok');
+    svg += drawNode(xGp, yCogs, hCogs, 'COGS / Beban Pokok', cogs, '#ff5c72', 'right');
   }
-
   if (gp > 0) {
-    svgHtml += drawLink(xRev + 12, yRev + hCogs, xGp, yGp, hGp, false, 'Laba Bruto');
-    svgHtml += drawNode(xGp, yGp, hGp, 'Laba Bruto', gp, '#22c98d', 'right');
+    svg += drawLink(xRev + 12, yCogs + hCogs, xGp, yGp, hGp, false, 'Laba Bruto');
+    svg += drawNode(xGp, yGp, hGp, 'Laba Bruto', gp, '#22c98d', 'right');
   }
 
-  // Stage 2: Gross Profit -> OpEx & Operating Profit
-  let xOp = xGp + colWidth;
-  let yOpex = yGp;
-  let hOpex = opex * scale;
-  let yOp = yOpex + hOpex + 16;
-  let hOp = op * scale;
+  // ── Col colIdx+2: Beban Usaha (top) + Laba Usaha (bottom) ──────────
+  const xOp   = colX(colIdx + 2);
+  const hOpex = Math.max(4, opex * scale);
+  const hOp   = Math.max(4, op * scale);
+  const yOpex = yGp;
+  const yOp   = yOpex + hOpex + 14;
 
   if (opex > 0) {
-    svgHtml += drawLink(xGp + 12, yGp, xOp, yOpex, hOpex, true, 'Beban Operasional');
-    svgHtml += drawNode(xOp, yOpex, hOpex, 'Beban Operasional', opex, '#ff5c72', 'right');
+    svg += drawLink(xGp + 12, yGp, xOp, yOpex, hOpex, true, 'Beban Usaha');
+    svg += drawNode(xOp, yOpex, hOpex, 'Beban Usaha', opex, '#ff5c72', 'right');
   }
   if (op > 0) {
-    svgHtml += drawLink(xGp + 12, yGp + hOpex, xOp, yOp, hOp, false, 'Laba Usaha');
-    svgHtml += drawNode(xOp, yOp, hOp, 'Laba Usaha', op, '#22c98d', 'right');
+    svg += drawLink(xGp + 12, yGp + hOpex, xOp, yOp, hOp, false, 'Laba Usaha');
+    svg += drawNode(xOp, yOp, hOp, 'Laba Usaha', op, '#22c98d', 'right');
   }
 
-  // Stage 3: Operating Profit -> Tax & Net Profit
-  let xNi = xOp + colWidth;
-  let yTax = yOp;
-  let hTax = tax * scale;
-  let yNi = yTax + hTax + 16;
-  let hNi = ni * scale;
+  // ── Col colIdx+3: EBT + Non-op items ───────────────────────────────
+  // finAdj = op - ebt
+  //   > 0: beban net non-operasional (mengurangi laba)
+  //   < 0: pendapatan net non-operasional (menambah laba)
+  const xEbt       = colX(colIdx + 3);
+  const hEbt       = Math.max(4, ebt * scale);
+  const hasFinAdj  = Math.abs(finAdj) > 0.01 && op > 0;
+  const hFinAdj    = hasFinAdj ? Math.max(3, Math.abs(finAdj) * scale) : 0;
+  const faLabel    = finAdj > 0 ? 'Beban Non-Operasional' : 'Pendapatan Non-Op';
+  const faColor    = finAdj > 0 ? '#ff5c72' : '#4dd0e1';
+  // EBT node Y position: shifted down if there's a cost item above it
+  const yEbt = yOp + (hasFinAdj && finAdj > 0 ? hFinAdj + 10 : 0);
 
-  if (tax > 0) {
-    svgHtml += drawLink(xOp + 12, yOp, xNi, yTax, hTax, true, 'Pajak & Lainnya');
-    svgHtml += drawNode(xNi, yTax, hTax, 'Pajak & Lainnya', tax, '#ff5c72', 'right');
-  }
-  if (ni > 0) {
-    svgHtml += drawLink(xOp + 12, yOp + hTax, xNi, yNi, hNi, false, 'Laba Bersih');
-    svgHtml += drawNode(xNi, yNi, hNi, 'Laba Bersih', ni, '#22c98d', 'right');
+  if (op > 0) {
+    if (hasFinAdj && finAdj > 0) {
+      svg += drawLink(xOp + 12, yOp, xEbt, yOp, hFinAdj, true, faLabel);
+      svg += drawNode(xEbt, yOp, hFinAdj, faLabel, Math.abs(finAdj), faColor, 'right');
+      svg += drawLink(xOp + 12, yOp + hFinAdj, xEbt, yEbt, hEbt, false, 'Laba Sebelum Pajak');
+    } else if (hasFinAdj && finAdj < 0) {
+      svg += drawLink(xOp + 12, yOp, xEbt, yOp, hEbt, false, 'Laba Sebelum Pajak');
+      svg += `<text x="${xEbt-6}" y="${yOp-8}" fill="#4dd0e1" font-size="9" text-anchor="end">${faLabel} ${_fmtM(Math.abs(finAdj))}</text>`;
+    } else {
+      svg += drawLink(xOp + 12, yOp, xEbt, yEbt, hEbt, false, 'Laba Sebelum Pajak');
+    }
+    svg += drawNode(xEbt, yEbt, hEbt, 'Laba Sebelum Pajak', ebt, '#22c98d', 'right');
   }
 
-  svgHtml += `</svg>`;
-  container.innerHTML = svgHtml;
+  // ── Col colIdx+4: Pajak (top) + Laba Bersih (bottom) ───────────────
+  const xNi  = colX(colIdx + 4);
+  const hTax = Math.max(4, tax * scale);
+  const hNi  = Math.max(4, ni * scale);
+  const yTax = yEbt;
+  const yNi  = yTax + hTax + 14;
+
+  if (ebt > 0) {
+    if (tax > 0) {
+      svg += drawLink(xEbt + 12, yEbt, xNi, yTax, hTax, true, 'Pajak Penghasilan');
+      svg += drawNode(xNi, yTax, hTax, 'Pajak Penghasilan', tax, '#ff5c72', 'right');
+    }
+    if (ni > 0) {
+      svg += drawLink(xEbt + 12, yEbt + hTax, xNi, yNi, hNi, false, 'Laba Bersih');
+      svg += drawNode(xNi, yNi, hNi, 'Laba Bersih', ni, '#22c98d', 'right');
+    }
+  }
+
+  svg += `</svg>`;
+  container.innerHTML = svg;
 }
+
+
 
 function wireFinCards() {
   const bind = (id, key, fn) => {
@@ -10505,24 +10564,37 @@ function getFin(code) {
 
     const rev_ttm = [];
     const ni_ttm = [];
+    const gp_ttm = [];
+    const ebitda_ttm = [];
     const nRev = (q.rev || []).length;
     for (let i = 0; i < nRev; i++) {
       if (i < 3) {
-        let rSum = 0, nSum = 0;
+        let rSum = 0, nSum = 0, gpSum = 0, ebSum = 0;
+        let gpHasData = false, ebHasData = false;
         for (let j = 0; j <= i; j++) {
-          rSum += (q.rev[j] || 0);
-          nSum += (q.ni[j] || 0);
+          rSum  += (q.rev[j] || 0);
+          nSum  += (q.ni[j] || 0);
+          if (q.gp && q.gp[j] != null)  { gpSum += q.gp[j]; gpHasData = true; }
+          if (q.ebitda && q.ebitda[j] != null) { ebSum += q.ebitda[j]; ebHasData = true; }
         }
+        const factor = 4 / (i + 1);
         rev_ttm.push(rSum * (4 / (i + 1)));
         ni_ttm.push(nSum * (4 / (i + 1)));
+        gp_ttm.push(gpHasData ? gpSum * factor : null);
+        ebitda_ttm.push(ebHasData ? ebSum * factor : null);
       } else {
-        let rSum = 0, nSum = 0;
+        let rSum = 0, nSum = 0, gpSum = 0, ebSum = 0;
+        let gpHasData = false, ebHasData = false;
         for (let j = i - 3; j <= i; j++) {
-          rSum += (q.rev[j] || 0);
-          nSum += (q.ni[j] || 0);
+          rSum  += (q.rev[j] || 0);
+          nSum  += (q.ni[j] || 0);
+          if (q.gp && q.gp[j] != null)  { gpSum += q.gp[j]; gpHasData = true; }
+          if (q.ebitda && q.ebitda[j] != null) { ebSum += q.ebitda[j]; ebHasData = true; }
         }
         rev_ttm.push(rSum);
         ni_ttm.push(nSum);
+        gp_ttm.push(gpHasData ? gpSum : null);
+        ebitda_ttm.push(ebHasData ? ebSum : null);
       }
     }
 
@@ -10592,6 +10664,8 @@ function getFin(code) {
       yield_q: q.yield || [],
       rev_ttm: rev_ttm,
       ni_ttm: ni_ttm,
+      gp_ttm: gp_ttm,
+      ebitda_ttm: ebitda_ttm,
       sh: q.sh || sh,
       qreal: true
     };
@@ -10669,6 +10743,15 @@ window.FINDATA = {
   }),
   sync: function() {
     _finCache = {};
+    // Reset chart instances agar re-render dengan data baru (mencegah grafik "goyang"
+    // akibat instance AvMini lama masih terikat ke cache yang sudah dikosongkan)
+    if (typeof FCH !== 'undefined') {
+      FCH.is = null;
+      FCH.bs = null;
+      FCH.cf = null;
+      FCH.ix = null;
+      FCH.ft = null;
+    }
     if(typeof window !== 'undefined' && window.__TERMINAL_DB){
       if(window.__TERMINAL_DB.iss && typeof DB !== 'undefined'){
         DB.iss = window.__TERMINAL_DB.iss;
@@ -10682,6 +10765,11 @@ window.FINDATA = {
         Object.assign(window.RISKDATA, window.__TERMINAL_DB.RISKDATA);
       }
       refreshSelect2Options();
+    }
+    // Jika tab financial sedang aktif, re-render langsung
+    const fbody = document.getElementById('fbody');
+    if (fbody && fbody.offsetParent !== null && typeof renderFinancial === 'function') {
+      try { renderFinancial(); } catch(e) { console.warn('sync re-render:', e); }
     }
   }
 };

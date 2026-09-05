@@ -933,9 +933,11 @@ class BuildTerminalDataCommand extends Command
                 }
             }
 
-            // Hitung TTM (Trailing Twelve Months) untuk Revenue, Net Profit, & NPM dari seluruh riwayat kuartal
+            // Hitung TTM (Trailing Twelve Months) untuk Revenue, Net Profit, GP, EBITDA & NPM dari seluruh riwayat kuartal
             $revTTM = [];
             $niTTM = [];
+            $gpTTM = [];
+            $ebitdaTTM = [];
             $npmTTM = [];
             $cfoTTM = [];
             $cfiTTM = [];
@@ -944,15 +946,22 @@ class BuildTerminalDataCommand extends Command
 
             for ($k = 0; $k < count($rev); $k++) {
                 if ($k < 3) {
-                    // Jika kuartal < 3 tapi ada data kuartal awal, hitung annualized / sum dari kuartal yang tersedia
-                    $rSlice = array_slice($rev, 0, $k + 1);
-                    $nSlice = array_slice($ni, 0, $k + 1);
-                    $rSum = array_sum(array_filter($rSlice, fn($v) => $v !== null));
-                    $nSum = array_sum(array_filter($nSlice, fn($v) => $v !== null));
-                    $factor = 4 / ($k + 1);
-                    $revTTM[] = $rSum > 0 ? round($rSum * $factor, 2) : null;
-                    $niTTM[] = round($nSum * $factor, 2);
-                    $npmTTM[] = ($rSum > 0 && $nSum !== null) ? round(($nSum / $rSum) * 100, 2) : null;
+                    $rSlice  = array_slice($rev,    0, $k + 1);
+                    $nSlice  = array_slice($ni,     0, $k + 1);
+                    $gpSlice = array_slice($gp,     0, $k + 1);
+                    $ebSlice = array_slice($ebitda, 0, $k + 1);
+                    $factor  = 4 / ($k + 1);
+
+                    $rSum  = array_sum(array_filter($rSlice,  fn($v) => $v !== null));
+                    $nSum  = array_sum(array_filter($nSlice,  fn($v) => $v !== null));
+                    $gpSum = array_sum(array_filter($gpSlice, fn($v) => $v !== null));
+                    $ebSum = array_sum(array_filter($ebSlice, fn($v) => $v !== null));
+
+                    $revTTM[]    = $rSum > 0 ? round($rSum * $factor, 2) : null;
+                    $niTTM[]     = round($nSum * $factor, 2);
+                    $gpTTM[]     = count(array_filter($gpSlice, fn($v) => $v !== null)) > 0 ? round($gpSum * $factor, 2) : null;
+                    $ebitdaTTM[] = count(array_filter($ebSlice, fn($v) => $v !== null)) > 0 ? round($ebSum * $factor, 2) : null;
+                    $npmTTM[]    = ($rSum > 0 && $nSum !== null) ? round(($nSum / $rSum) * 100, 2) : null;
 
                     $cfoS = array_slice($cfo, 0, $k + 1);
                     $cfiS = array_slice($cfi, 0, $k + 1);
@@ -963,13 +972,21 @@ class BuildTerminalDataCommand extends Command
                     $cffTTM[] = round(array_sum(array_filter($cffS, fn($v) => $v !== null)) * $factor, 2);
                     $fcfTTM[] = round(array_sum(array_filter($fcfS, fn($v) => $v !== null)) * $factor, 2);
                 } else {
-                    $rSlice = array_slice($rev, $k - 3, 4);
-                    $nSlice = array_slice($ni, $k - 3, 4);
-                    $rSum = array_sum(array_filter($rSlice, fn($v) => $v !== null));
-                    $nSum = array_sum(array_filter($nSlice, fn($v) => $v !== null));
-                    $revTTM[] = $rSum > 0 ? round($rSum, 2) : null;
-                    $niTTM[] = round($nSum, 2);
-                    $npmTTM[] = ($rSum > 0 && $nSum !== null) ? round(($nSum / $rSum) * 100, 2) : null;
+                    $rSlice  = array_slice($rev,    $k - 3, 4);
+                    $nSlice  = array_slice($ni,     $k - 3, 4);
+                    $gpSlice = array_slice($gp,     $k - 3, 4);
+                    $ebSlice = array_slice($ebitda, $k - 3, 4);
+
+                    $rSum  = array_sum(array_filter($rSlice,  fn($v) => $v !== null));
+                    $nSum  = array_sum(array_filter($nSlice,  fn($v) => $v !== null));
+                    $gpSum = array_sum(array_filter($gpSlice, fn($v) => $v !== null));
+                    $ebSum = array_sum(array_filter($ebSlice, fn($v) => $v !== null));
+
+                    $revTTM[]    = $rSum > 0 ? round($rSum, 2) : null;
+                    $niTTM[]     = round($nSum, 2);
+                    $gpTTM[]     = count(array_filter($gpSlice, fn($v) => $v !== null)) > 0 ? round($gpSum, 2) : null;
+                    $ebitdaTTM[] = count(array_filter($ebSlice, fn($v) => $v !== null)) > 0 ? round($ebSum, 2) : null;
+                    $npmTTM[]    = ($rSum > 0 && $nSum !== null) ? round(($nSum / $rSum) * 100, 2) : null;
 
                     $cfoS = array_slice($cfo, $k - 3, 4);
                     $cfiS = array_slice($cfi, $k - 3, 4);
@@ -1162,9 +1179,11 @@ class BuildTerminalDataCommand extends Command
                 'ni_q' => array_values($ni),
                 'po' => array_values($po),
                 'po_q' => array_values($po),
-                'rev_ttm' => array_values($revTTM),
-                'ni_ttm' => array_values($niTTM),
-                'npm_ttm' => array_values($npmTTM),
+                'rev_ttm'    => array_values($revTTM),
+                'ni_ttm'     => array_values($niTTM),
+                'gp_ttm'     => array_values($gpTTM),
+                'ebitda_ttm' => array_values($ebitdaTTM),
+                'npm_ttm'    => array_values($npmTTM),
                 'rev_yoy' => array_values($revYoY),
                 'ni_yoy' => array_values($niYoY),
                 'rev_ttm_yoy' => array_values($revTtmYoY),
