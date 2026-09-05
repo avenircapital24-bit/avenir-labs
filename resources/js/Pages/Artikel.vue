@@ -952,4 +952,50 @@ const getReadTime = (article) => article.read_time || Math.floor(Math.random() *
 @media (max-width: 680px) { .article-hero { width: 100%; grid-template-columns: 1fr; gap: 30px; padding: 58px 16px 66px; border-inline: 0; }.article-hero h1 { font-size: clamp(42px, 13vw, 60px); }.categories-row { margin-bottom: 58px; overflow-x: auto; flex-wrap: nowrap; }.category-pill { flex: none; } }
 @media (max-width: 560px) { .shell { width: min(100% - 24px, 1440px); }.wordmark span { font-size: 23px; }.subscribe-button { min-height: 36px; padding-inline: 12px; font-size: 10px; }.artikel-dashboard { padding-inline: 12px; }.featured-image { min-height: 260px; }.recent-grid { grid-template-columns: 1fr; }.editor-picks-grid { grid-template-columns: 1fr; } }
 
+:global(html[data-theme='dark']) .artikel-page {
+  --ink: #e8eee9;
+  --paper: #111613;
+  --muted: #a6b2aa;
+  --emerald: #25a873;
+}
+:global(html[data-theme='dark']) .artikel-dashboard,
+:global(html[data-theme='dark']) .featured-inner,
+:global(html[data-theme='dark']) .recent-card,
+:global(html[data-theme='dark']) .editor-picks-wrapper,
+:global(html[data-theme='dark']) .editor-pick-card,
+:global(html[data-theme='dark']) .sidebar-box {
+  background: var(--paper);
+}
+:global(html[data-theme='dark']) .placeholder-img,
+:global(html[data-theme='dark']) .featured-image {
+  background: #1b2520;
+}
+:global(html[data-theme='dark']) .recent-card:hover {
+  background: #18211d;
+}
+:global(html[data-theme='dark']) .trending-item {
+  border-bottom-color: rgba(232, 238, 233, .2);
+}
+:global(html[data-theme='dark']) .search-input,
+:global(html[data-theme='dark']) .sidebar-box input[type='email'] {
+  background: #18211d;
+  color: var(--ink) !important;
+}
+:global(html[data-theme='dark']) .artikel-page .sidebar-box .text-white {
+  color: var(--ink) !important;
+}
+:global(html[data-theme='dark']) .artikel-page .sidebar-box .text-slate-400 {
+  color: var(--muted) !important;
+}
+:global(html[data-theme='dark']) .artikel-page .sidebar-box .text-slate-500 {
+  color: #8f9d94 !important;
+}
+:global(html[data-theme='dark']) .search-input::placeholder,
+:global(html[data-theme='dark']) .sidebar-box input[type='email']::placeholder {
+  color: #8f9d94;
+}
+:global(html[data-theme='dark']) .topic-pill {
+  background: #18211d;
+}
+
 </style>

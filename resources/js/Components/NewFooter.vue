@@ -33,4 +33,5 @@ import { Link } from '@inertiajs/vue3';
 .new-copyright { white-space:nowrap; }
 @media (max-width:1100px) { .new-footer-grid { grid-template-columns:1fr auto; } .new-copyright { grid-column:1 / -1; } }
 @media (max-width:560px) { .new-footer-shell { width:min(100% - 24px,1440px); } .new-footer-grid { grid-template-columns:1fr; align-items:start; gap:26px; } .new-site-footer nav { display:grid; justify-content:start; } .new-copyright { grid-column:auto; } }
+:global(html[data-theme='dark']) .new-site-footer { --ink:#e8eee9; --paper:#111613; --emerald:#25a873; }
 </style>

@@ -28,6 +28,183 @@ html, body {
   color: #cbd5e1;
 }
 
+/* Editorial theme tokens used by the public newsroom surfaces. */
+html[data-theme='light'],
+html[data-theme='light'] body {
+  background-color: #ffffff !important;
+  color-scheme: light;
+}
+
+html[data-theme='dark'],
+html[data-theme='dark'] body {
+  background-color: #111613 !important;
+  color-scheme: dark;
+}
+
+html[data-theme='dark'] .newsroom-home,
+html[data-theme='dark'] .news-page {
+  --ink: #e8eee9;
+  --paper: #111613;
+  --muted: #a6b2aa;
+  --emerald: #25a873;
+}
+
+html[data-theme='dark'] .new-site-header,
+html[data-theme='dark'] .new-site-footer {
+  --ink: #e8eee9;
+  --paper: #111613;
+  --emerald: #25a873;
+}
+
+/* Keep the public, legal, auth, research and partner surfaces on one dark palette. */
+html[data-theme='dark'] .about-home,
+html[data-theme='dark'] .subscription-home,
+html[data-theme='dark'] .contributor-home,
+html[data-theme='dark'] .login-page,
+html[data-theme='dark'] .forgot-page,
+html[data-theme='dark'] .terms-page,
+html[data-theme='dark'] .privacy-page,
+html[data-theme='dark'] .research-desk-page,
+html[data-theme='dark'] .partners-dark-wrapper {
+  --ink: #e8eee9;
+  --paper: #111613;
+  --muted: #a6b2aa;
+  --emerald: #25a873;
+  background: var(--paper) !important;
+  color: var(--ink);
+}
+
+html[data-theme='dark'] .about-home .hero,
+html[data-theme='dark'] .about-home .principles-section,
+html[data-theme='dark'] .about-home .cta-section,
+html[data-theme='dark'] .subscription-home .hero-note,
+html[data-theme='dark'] .subscription-home .comparison-section,
+html[data-theme='dark'] .subscription-home .pricing-card,
+html[data-theme='dark'] .subscription-home .table-wrap,
+html[data-theme='dark'] .contributor-home .lead-preview-col,
+html[data-theme='dark'] .contributor-home .channel-card,
+html[data-theme='dark'] .contributor-home .workflow-step,
+html[data-theme='dark'] .contributor-home .metric-box,
+html[data-theme='dark'] .contributor-home .contributor-card,
+html[data-theme='dark'] .research-desk-page .filter-box,
+html[data-theme='dark'] .research-desk-page .sidebar-box,
+html[data-theme='dark'] .research-desk-page .research-card {
+  background: var(--paper) !important;
+}
+
+html[data-theme='dark'] .about-home .principles-grid article:nth-child(3),
+html[data-theme='dark'] .subscription-home .pricing-card.featured-tier,
+html[data-theme='dark'] .subscription-home .briefing-strip,
+html[data-theme='dark'] .contributor-home .briefing-strip,
+html[data-theme='dark'] .research-desk-page .briefing-strip {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+html[data-theme='dark'] .about-home .principles-grid article:nth-child(3) *,
+html[data-theme='dark'] .subscription-home .pricing-card.featured-tier *,
+html[data-theme='dark'] .subscription-home .briefing-strip *,
+html[data-theme='dark'] .contributor-home .briefing-strip *,
+html[data-theme='dark'] .research-desk-page .briefing-strip * {
+  color: inherit;
+}
+
+html[data-theme='dark'] .about-home .section-title,
+html[data-theme='dark'] .subscription-home .section-heading,
+html[data-theme='dark'] .subscription-home .faq-list,
+html[data-theme='dark'] .contributor-home .section-heading,
+html[data-theme='dark'] .research-desk-page .section-heading,
+html[data-theme='dark'] .research-desk-page .grid-header,
+html[data-theme='dark'] .research-desk-page .research-card {
+  border-color: var(--ink);
+}
+
+html[data-theme='dark'] .login-page input,
+html[data-theme='dark'] .forgot-page input,
+html[data-theme='dark'] .research-desk-page input,
+html[data-theme='dark'] .research-desk-page select,
+html[data-theme='dark'] .subscription-home input,
+html[data-theme='dark'] .subscription-home select {
+  background: #18211d !important;
+  color: var(--ink) !important;
+  border-color: var(--ink) !important;
+}
+
+html[data-theme='dark'] .login-status,
+html[data-theme='dark'] .forgot-status,
+html[data-theme='dark'] .subscription-home .active-banner,
+html[data-theme='dark'] .subscription-home .selected-package,
+html[data-theme='dark'] .subscription-home .account-detail,
+html[data-theme='dark'] .subscription-home .upload-zone,
+html[data-theme='dark'] .subscription-home .success-mark,
+html[data-theme='dark'] .privacy-page .contact-box,
+html[data-theme='dark'] .terms-page .contact-box {
+  background: #18211d !important;
+  color: var(--ink) !important;
+}
+
+html[data-theme='dark'] .legal-intro,
+html[data-theme='dark'] .legal-section p,
+html[data-theme='dark'] .legal-section li,
+html[data-theme='dark'] .login-notes span,
+html[data-theme='dark'] .forgot-notes span,
+html[data-theme='dark'] .login-page label,
+html[data-theme='dark'] .forgot-page label {
+  color: var(--muted) !important;
+}
+
+html[data-theme='dark'] .partners-dark-wrapper {
+  background: var(--paper) !important;
+}
+
+html[data-theme='dark'] .register-page {
+  --ink: #e8eee9;
+  --paper: #111613;
+  --muted: #a6b2aa;
+  background: var(--paper) !important;
+  color: var(--ink) !important;
+}
+
+html[data-theme='dark'] .register-form-box,
+html[data-theme='dark'] .register-page .form-input,
+html[data-theme='dark'] .register-page textarea,
+html[data-theme='dark'] .register-page select {
+  background: #18211d !important;
+  color: var(--ink) !important;
+  border-color: rgba(232, 238, 233, .3) !important;
+}
+
+html[data-theme='dark'] .register-page .hint,
+html[data-theme='dark'] .register-page label span,
+html[data-theme='dark'] .register-page .form-group small {
+  color: var(--muted) !important;
+}
+
+html[data-theme='dark'] .privacy-page .legal-page-wrapper,
+html[data-theme='dark'] .privacy-page .legal-container,
+html[data-theme='dark'] .terms-page .terms-container,
+html[data-theme='dark'] .research-desk-page .katalog-dashboard {
+  background: var(--paper) !important;
+  color: var(--ink);
+}
+
+html[data-theme='dark'] .privacy-page .legal-section,
+html[data-theme='dark'] .terms-page .legal-section,
+html[data-theme='dark'] .research-desk-page .disclaimer {
+  border-color: rgba(232, 238, 233, .24) !important;
+}
+
+html[data-theme='dark'] .privacy-page .legal-badge,
+html[data-theme='dark'] .privacy-page .legal-intro,
+html[data-theme='dark'] .terms-page .legal-intro {
+  background: #18211d !important;
+  color: var(--muted) !important;
+}
+
+html[data-theme='dark'] .research-desk-page .progress-bg {
+  background: #2a352f;
+}
+
 /* Disable browser native view transition flickering */
 ::view-transition-old(root),
 ::view-transition-new(root),

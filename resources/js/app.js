@@ -8,6 +8,10 @@ import { ZiggyVue } from '../../vendor/tightenco/ziggy';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
+const savedTheme = localStorage.getItem('avenir-theme');
+const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+document.documentElement.dataset.theme = savedTheme || (prefersDark ? 'dark' : 'light');
+
 createInertiaApp({
     title: (title) => `${title} - ${appName}`,
     resolve: (name) =>
