@@ -21,6 +21,11 @@ import TipePane from './Components/TipePane.vue';
 import ProxyExplorerPane from './Components/ProxyExplorerPane.vue';
 import MethodologyPane from './Components/MethodologyPane.vue';
 
+const props = defineProps({
+  dataUrl: String,
+  historyUrl: String,
+});
+
 const currentMode = ref('detail');
 const currentTab = ref('networkPane');
 const loadProgress = ref(15);
@@ -107,8 +112,7 @@ onMounted(() => {
     link.id = 'ownership-css';
     document.head.appendChild(link);
 
-    // Load real data
-    loadOwnershipData();
+    // Data loading is triggered above with props
 });
 
 onUnmounted(() => {
