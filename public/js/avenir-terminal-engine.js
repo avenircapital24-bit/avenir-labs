@@ -3272,7 +3272,7 @@ function setEmiten(code){
               runAfterLoad();
           })
           .catch(e => {
-              console.error('Failed to load ticker data:', e);
+              console.error('Failed to load ticker data for ' + code + ':', e);
               runAfterLoad(); // Run anyway to show empty states or use cached data
           });
   }
