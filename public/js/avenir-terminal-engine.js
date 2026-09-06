@@ -8784,7 +8784,7 @@ function _valClear() { VAL.charts.forEach(c => { try { c.destroy() } catch (e) {
 
 /* jeda publikasi: laporan periode T baru tersedia ~75 hari sesudahnya.
    Tanpa jeda ini, rasio historis memakai angka yang belum terbit.          */
-const PUB_LAG_DAYS = 75;
+const PUB_LAG_DAYS = 30;
 
 
 /* Deret tangga rasio industri pada sumbu tanggal harian.
@@ -8914,8 +8914,11 @@ function valSeries(code) {
     epsTtmSeries = (F.eps || []).slice();
   }
 
+  const totalP = (F.periods || F.labels || []).length;
   const avail = (F.periods || F.labels || []).map((p, i) => {
-    const t = parsePeriodDate(p) + PUB_LAG_DAYS * 864e5;
+    const isLast = (i === totalP - 1);
+    const lagDays = isLast ? 15 : 30;
+    const t = parsePeriodDate(p) + lagDays * 864e5;
     let eps = null;
     if (epsTtmSeries && epsTtmSeries[i] != null && epsTtmSeries[i] > 0) {
       eps = epsTtmSeries[i];
