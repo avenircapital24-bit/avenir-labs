@@ -8901,30 +8901,28 @@ function valSeries(code) {
   }
 
   // Calculate clean EPS TTM series for valuation ratio calculation
-  let cleanEpsSeries = (F.eps || []).slice();
-  if (F.ni_q && Array.isArray(F.ni_q)) {
-    const stockPx = s ? (s.px || 1000) : 1000;
-    let rawShares = null;
-    if (s && s.pf && s.eps && s.eps > 0) {
-      rawShares = (s.pf * 1e9) / s.eps;
-    }
-    if (cleanEpsSeries.some(v => v != null && Math.abs(v) > Math.max(2500, stockPx * 0.8))) {
-      if (rawShares && rawShares > 0) {
-        cleanEpsSeries = F.ni_q.map(ni => ni != null ? Math.round(((ni * 1e9) / rawShares) * 100) / 100 : null);
+  let epsTtmSeries = [];
+  if (F.ni_ttm && Array.isArray(F.ni_ttm) && F.sh && Array.isArray(F.sh)) {
+    epsTtmSeries = F.ni_ttm.map((ni, idx) => {
+      const sh = F.sh[idx] || (s ? (s.pf * 1e9) / (s.eps || 1) : null);
+      if (ni != null && sh && sh > 0) {
+        return Math.round(((ni * 1e9) / sh) * 100) / 100;
       }
-    }
+      return F.eps ? F.eps[idx] : null;
+    });
+  } else {
+    epsTtmSeries = (F.eps || []).slice();
   }
-  const epsTtmSeries = (typeof ttmSum === 'function') ? ttmSum(cleanEpsSeries) : cleanEpsSeries;
 
   const avail = (F.periods || F.labels || []).map((p, i) => {
     const t = parsePeriodDate(p) + PUB_LAG_DAYS * 864e5;
     let eps = null;
     if (epsTtmSeries && epsTtmSeries[i] != null && epsTtmSeries[i] > 0) {
       eps = epsTtmSeries[i];
+    } else if (F.eps && F.eps[i] != null && F.eps[i] > 0) {
+      eps = F.eps[i];
     } else if (F.pe && F.pe[i] > 0 && F.px && F.px[i] > 0) {
       eps = F.px[i] / F.pe[i];
-    } else if (cleanEpsSeries && cleanEpsSeries[i] != null && cleanEpsSeries[i] > 0) {
-      eps = cleanEpsSeries[i] * 4;
     } else if (s && s.eps > 0) {
       eps = s.eps;
     } else if (s && s.per > 0 && px > 0) {
