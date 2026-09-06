@@ -8919,11 +8919,11 @@ function valSeries(code) {
   const avail = (F.periods || F.labels || []).map((p, i) => {
     const t = parsePeriodDate(p) + PUB_LAG_DAYS * 864e5;
     let eps = null;
-    if (F.pe && F.pe[i] > 0 && F.px && F.px[i] > 0) {
-      eps = F.px[i] / F.pe[i];
-    } else if (epsTtmSeries[i] != null && epsTtmSeries[i] > 0) {
+    if (epsTtmSeries && epsTtmSeries[i] != null && epsTtmSeries[i] > 0) {
       eps = epsTtmSeries[i];
-    } else if (cleanEpsSeries[i] != null && cleanEpsSeries[i] > 0) {
+    } else if (F.pe && F.pe[i] > 0 && F.px && F.px[i] > 0) {
+      eps = F.px[i] / F.pe[i];
+    } else if (cleanEpsSeries && cleanEpsSeries[i] != null && cleanEpsSeries[i] > 0) {
       eps = cleanEpsSeries[i] * 4;
     } else if (s && s.eps > 0) {
       eps = s.eps;
@@ -9063,8 +9063,8 @@ function drawValuation(code) {
     return false;
   }).map(x => {
     const px = x.px || 0;
-    const peVal = x.per != null ? x.per : (x.eps > 0 && px ? px / x.eps : null);
-    const pbvVal = x.pbv != null ? x.pbv : (x.bv > 0 && px ? px / x.bv : null);
+    const peVal = (x.eps > 0 && px > 0) ? (px / x.eps) : (x.per != null ? x.per : null);
+    const pbvVal = (x.bv > 0 && px > 0) ? (px / x.bv) : (x.pbv != null ? x.pbv : null);
     const psVal = x.ps != null ? x.ps : (x.sl > 0 && x.mc ? (x.mc / x.sl) : null);
     const mcVal = x.mc != null ? x.mc : (px > 0 && x.bv > 0 && x.eq > 0 ? Math.round((px / x.bv) * x.eq) : 1000);
     return {

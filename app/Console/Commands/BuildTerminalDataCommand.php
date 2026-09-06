@@ -1252,8 +1252,8 @@ class BuildTerminalDataCommand extends Command
             $eps = $hasRealFin ? ($q['eps'][count($q['eps'] ?? []) - 1] ?? ($s->eps !== null ? (float)$s->eps : null)) : null;
             $bv = $hasRealFin ? ($q['bvps'][count($q['bvps'] ?? []) - 1] ?? ($s->book_value !== null ? (float)$s->book_value : null)) : null;
             $roe = $hasRealFin ? ($q['roe'][count($q['roe'] ?? []) - 1] ?? ($s->roe !== null ? (float)$s->roe : null)) : null;
-            $per = $hasRealFin ? ($q['per'][count($q['per'] ?? []) - 1] ?? ($eps > 0 && $px > 0 ? round($px / $eps, 2) : null)) : null;
-            $pbv = $hasRealFin ? ($q['pbv'][count($q['pbv'] ?? []) - 1] ?? ($bv > 0 && $px > 0 ? round($px / $bv, 2) : null)) : null;
+            $per = ($px > 0 && $eps > 0) ? round($px / $eps, 2) : ($hasRealFin ? ($q['per'][count($q['per'] ?? []) - 1] ?? null) : null);
+            $pbv = ($px > 0 && $bv > 0) ? round($px / $bv, 2) : ($hasRealFin ? ($q['pbv'][count($q['pbv'] ?? []) - 1] ?? null) : null);
             $der = $hasRealFin ? ($q['der'][count($q['der'] ?? []) - 1] ?? null) : null;
             $roa = $hasRealFin ? ($q['roa'][count($q['roa'] ?? []) - 1] ?? null) : null;
             $npm = $hasRealFin ? ($q['npm_ttm'][count($q['npm_ttm'] ?? []) - 1] ?? ($s->npm !== null ? (float)$s->npm : null)) : null;
