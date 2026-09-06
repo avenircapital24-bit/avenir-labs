@@ -34,44 +34,42 @@ def safe_float(v):
     except (ValueError, TypeError):
         return None
 
+def safe_col(row, idx):
+    return row.iloc[idx] if idx < len(row) else None
+
 def parse_financial_data(excel_path):
     df = pd.read_excel(excel_path, header=None, skiprows=5)
 
-    # Column Mapping (Row 5 header reference):
-    # 0=empty, 1=No., 2=Sector, 3=SubIndustryCode, 4=SubIndustry, 5=Code, 6=StockName, 7=Sharia, 8=FSDate, 9=FiscalYearEnd
-    # 12=Assets, 13=Liabilities, 14=Equity, 15=Sales, 16=EBT, 17=ProfitForPeriod, 18=NetProfitParent
-    # 19=EPS, 20=BookValue, 21=PER, 22=PBV, 23=DER, 24=ROA, 25=ROE, 26=NPM
-
     records = []
     for _, row in df.iterrows():
-        ticker = safe_str(row.iloc[5])
+        ticker = safe_str(safe_col(row, 5))
         if not ticker or not re.match(r'^[A-Z0-9]{3,6}$', ticker):
             continue
 
         record = {
             'code':               ticker,
-            'name':               safe_str(row.iloc[6]),
-            'sector':             safe_str(row.iloc[2]),
-            'sub_industry_code':  safe_str(row.iloc[3]),
-            'sub_industry':       safe_str(row.iloc[4]),
-            'is_sharia':          1 if safe_str(row.iloc[7]) == 'S' else 0,
-            'fs_date':            safe_str(row.iloc[8]),
-            'fiscal_year_end':    safe_str(row.iloc[9]),
-            'total_assets':       safe_float(row.iloc[12]),
-            'total_liabilities':  safe_float(row.iloc[13]),
-            'total_equity':       safe_float(row.iloc[14]),
-            'revenue':            safe_float(row.iloc[15]),
-            'ebt':                safe_float(row.iloc[16]),
-            'net_profit':         safe_float(row.iloc[17]) if len(row) > 17 else None,
-            'net_profit_parent':  safe_float(row.iloc[18]) if len(row) > 18 else None,
-            'eps':                safe_float(row.iloc[19]) if len(row) > 19 else None,
-            'bvps':               safe_float(row.iloc[20]) if len(row) > 20 else None,
-            'per':                safe_float(row.iloc[21]) if len(row) > 21 else None,
-            'pbv':                safe_float(row.iloc[22]) if len(row) > 22 else None,
-            'der':                safe_float(row.iloc[23]) if len(row) > 23 else None,
-            'roa':                safe_float(row.iloc[24]) if len(row) > 24 else None,
-            'roe':                safe_float(row.iloc[25]) if len(row) > 25 else None,
-            'npm':                safe_float(row.iloc[26]) if len(row) > 26 else None,
+            'name':               safe_str(safe_col(row, 6)),
+            'sector':             safe_str(safe_col(row, 2)),
+            'sub_industry_code':  safe_str(safe_col(row, 3)),
+            'sub_industry':       safe_str(safe_col(row, 4)),
+            'is_sharia':          1 if safe_str(safe_col(row, 7)) == 'S' else 0,
+            'fs_date':            safe_str(safe_col(row, 8)),
+            'fiscal_year_end':    safe_str(safe_col(row, 9)),
+            'total_assets':       safe_float(safe_col(row, 12)),
+            'total_liabilities':  safe_float(safe_col(row, 13)),
+            'total_equity':       safe_float(safe_col(row, 14)),
+            'sales':              safe_float(safe_col(row, 15)),
+            'ebt':                safe_float(safe_col(row, 16)),
+            'profit_for_period':  safe_float(safe_col(row, 17)),
+            'net_profit_parent':  safe_float(safe_col(row, 18)),
+            'eps':                safe_float(safe_col(row, 19)),
+            'bvps':               safe_float(safe_col(row, 20)),
+            'per':                safe_float(safe_col(row, 21)),
+            'pbv':                safe_float(safe_col(row, 22)),
+            'der':                safe_float(safe_col(row, 23)),
+            'roa':                safe_float(safe_col(row, 24)),
+            'roe':                safe_float(safe_col(row, 25)),
+            'npm':                safe_float(safe_col(row, 26)),
         }
         records.append(record)
 
@@ -80,22 +78,19 @@ def parse_financial_data(excel_path):
 def parse_industry_summary(excel_path):
     df = pd.read_excel(excel_path, header=None, skiprows=4)
 
-    # Columns:
-    # 0=empty, 1=Sector/Sub Sector, 2=EPS, 3=Book Value, 4=P/E Ratio, 5=Price to BV, 6=D/E Ratio
-
     records = []
     for _, row in df.iterrows():
-        sector_name = safe_str(row.iloc[1])
+        sector_name = safe_str(safe_col(row, 1))
         if not sector_name:
             continue
 
         record = {
             'sector':       sector_name,
-            'avg_eps':      safe_float(row.iloc[2]),
-            'avg_bvps':     safe_float(row.iloc[3]),
-            'avg_per':      safe_float(row.iloc[4]),
-            'avg_pbv':      safe_float(row.iloc[5]),
-            'avg_der':      safe_float(row.iloc[6]),
+            'avg_eps':      safe_float(safe_col(row, 2)),
+            'avg_bvps':     safe_float(safe_col(row, 3)),
+            'avg_per':      safe_float(safe_col(row, 4)),
+            'avg_pbv':      safe_float(safe_col(row, 5)),
+            'avg_der':      safe_float(safe_col(row, 6)),
         }
         records.append(record)
 
