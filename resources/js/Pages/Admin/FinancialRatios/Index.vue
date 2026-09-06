@@ -21,7 +21,9 @@ import {
     CheckCircle2,
     XCircle,
     X,
-    ExternalLink
+    ExternalLink,
+    Copy,
+    Check
 } from 'lucide-vue-next';
 import Swal from 'sweetalert2';
 
@@ -105,6 +107,25 @@ const singleTickerInput = ref('');
 
 const isAuditModalOpen = ref(false);
 const selectedAuditEmiten = ref(null);
+
+const isLogModalOpen = ref(false);
+const selectedLogItem = ref(null);
+const copiedLog = ref(false);
+
+const openLogModal = (item) => {
+    selectedLogItem.value = item;
+    isLogModalOpen.value = true;
+    copiedLog.value = false;
+};
+
+const copyLogText = () => {
+    if (!selectedLogItem.value?.log_message) return;
+    navigator.clipboard.writeText(selectedLogItem.value.log_message);
+    copiedLog.value = true;
+    setTimeout(() => {
+        copiedLog.value = false;
+    }, 2000);
+};
 
 const openAuditModal = (emiten) => {
     selectedAuditEmiten.value = emiten;
@@ -600,8 +621,17 @@ const formatDate = (dateString) => {
                       {{ item.status }}
                     </span>
                   </td>
-                  <td class="px-4 py-3 text-slate-400 max-w-xs truncate" :title="item.log_message">
-                    {{ item.log_message || '-' }}
+                  <td class="px-4 py-3 text-slate-400 max-w-xs">
+                    <div 
+                      v-if="item.log_message"
+                      @click="openLogModal(item)"
+                      class="flex items-center gap-1.5 cursor-pointer group hover:text-emerald-400 transition-colors"
+                      title="Klik untuk lihat detail pesan/log"
+                    >
+                      <span class="truncate max-w-[220px] inline-block font-mono text-[11px]">{{ item.log_message }}</span>
+                      <Eye class="w-3.5 h-3.5 text-slate-500 group-hover:text-emerald-400 shrink-0 transition-colors" />
+                    </div>
+                    <span v-else class="text-slate-600">-</span>
                   </td>
                   <td class="px-4 py-3 text-slate-400 whitespace-nowrap">
                     {{ formatDate(item.created_at) }}
@@ -1455,6 +1485,102 @@ const formatDate = (dateString) => {
                 Tutup
               </button>
             </div>
+          </div>
+        </div>
+      </div>
+    </Teleport>
+
+    <!-- =================================================== -->
+    <!-- MODAL DETAIL LOG PESAN UPLOAD -->
+    <!-- =================================================== -->
+    <Teleport to="body">
+      <div 
+        v-if="isLogModalOpen && selectedLogItem" 
+        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm transition-opacity"
+        @click.self="isLogModalOpen = false"
+      >
+        <div class="bg-[#121614] border border-slate-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-150">
+          <!-- Header -->
+          <div class="flex items-start justify-between border-b border-slate-800 pb-4">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <FileText class="w-5 h-5 text-emerald-500" />
+                <h3 class="text-base font-bold text-white truncate max-w-md" :title="selectedLogItem.filename">
+                  {{ selectedLogItem.filename }}
+                </h3>
+              </div>
+              <p class="text-xs text-slate-400">Detail Log & Status Upload File</p>
+            </div>
+            <button 
+              @click="isLogModalOpen = false"
+              class="p-1 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+            >
+              <X class="w-5 h-5" />
+            </button>
+          </div>
+
+          <!-- Metadata info cards -->
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+            <div class="p-3 bg-slate-900/60 border border-slate-800 rounded-xl space-y-0.5">
+              <span class="text-slate-500 text-[10px] uppercase font-semibold">Status</span>
+              <div>
+                <span :class="['px-2 py-0.5 text-xxs font-semibold rounded-full border capitalize inline-block', getStatusBadgeClass(selectedLogItem.status)]">
+                  {{ selectedLogItem.status }}
+                </span>
+              </div>
+            </div>
+            <div class="p-3 bg-slate-900/60 border border-slate-800 rounded-xl space-y-0.5">
+              <span class="text-slate-500 text-[10px] uppercase font-semibold">Tipe Upload</span>
+              <div class="text-slate-200 font-medium truncate">
+                {{ selectedLogItem.upload_type }}
+              </div>
+            </div>
+            <div class="p-3 bg-slate-900/60 border border-slate-800 rounded-xl space-y-0.5">
+              <span class="text-slate-500 text-[10px] uppercase font-semibold">Total Records</span>
+              <div class="text-emerald-400 font-mono font-bold">
+                {{ selectedLogItem.total_records || 0 }}
+              </div>
+            </div>
+            <div class="p-3 bg-slate-900/60 border border-slate-800 rounded-xl space-y-0.5">
+              <span class="text-slate-500 text-[10px] uppercase font-semibold">Waktu Upload</span>
+              <div class="text-slate-300 font-mono text-[11px] truncate">
+                {{ formatDate(selectedLogItem.created_at) }}
+              </div>
+            </div>
+          </div>
+
+          <!-- Log Content Box -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+                <AlertCircle class="w-4 h-4" :class="selectedLogItem.status === 'failed' ? 'text-rose-400' : 'text-emerald-400'" />
+                Log Detail & Pesan Error:
+              </span>
+              <button
+                @click="copyLogText"
+                class="px-2.5 py-1 text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg border border-slate-700 flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Check v-if="copiedLog" class="w-3.5 h-3.5 text-emerald-400" />
+                <Copy v-else class="w-3.5 h-3.5 text-slate-400" />
+                <span>{{ copiedLog ? 'Tersalin!' : 'Salin Log' }}</span>
+              </button>
+            </div>
+            <div 
+              class="p-4 bg-black/60 border rounded-xl font-mono text-xs leading-relaxed max-h-60 overflow-y-auto whitespace-pre-wrap select-all" 
+              :class="selectedLogItem.status === 'failed' ? 'text-rose-300 border-rose-900/40' : 'text-emerald-300 border-emerald-900/40'"
+            >
+              {{ selectedLogItem.log_message || 'Tidak ada pesan log tambahan.' }}
+            </div>
+          </div>
+
+          <!-- Footer -->
+          <div class="flex justify-end pt-2 border-t border-slate-800">
+            <button
+              @click="isLogModalOpen = false"
+              class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs rounded-lg font-medium transition-colors cursor-pointer"
+            >
+              Tutup
+            </button>
           </div>
         </div>
       </div>
