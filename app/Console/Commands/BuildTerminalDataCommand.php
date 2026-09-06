@@ -192,10 +192,12 @@ class BuildTerminalDataCommand extends Command
             }
         }
 
+        $latestSharesMap = [];
+
         // Processing emiten by emiten to keep PHP memory usage < 40MB
         foreach ($tickers as $code) {
             $prices = DB::table('stock_prices')
-                ->select('kode', 'date', 'close', 'open', 'high', 'low', 'volume', 'value', 'frequency', 'last_price')
+                ->select('kode', 'date', 'close', 'open', 'high', 'low', 'volume', 'value', 'frequency', 'last_price', 'listed_shares')
                 ->where('kode', $code)
                 ->whereNotNull('close')
                 ->where('date', '>=', '2021-01-01')
@@ -212,6 +214,9 @@ class BuildTerminalDataCommand extends Command
             $vol = [];
 
             foreach ($prices as $p) {
+                if ($p->listed_shares && (float)$p->listed_shares > 0) {
+                    $latestSharesMap[$code] = (float)$p->listed_shares;
+                }
                 $dStr = substr((string)$p->date, 0, 10);
                 $cVal = (float)$p->close;
                 if ($cVal <= 0) continue;
@@ -499,12 +504,9 @@ class BuildTerminalDataCommand extends Command
             };
 
             // Hitung perkiraan lembar saham (Shares Count) presisi dari stock_prices / emiten_financials / MasterStock
-            $shares = null;
-            if (isset($pricesGrouped[$code]) && count($pricesGrouped[$code]) > 0 && isset($pricesGrouped[$code][0]->listed_shares) && (float)$pricesGrouped[$code][0]->listed_shares > 0) {
-                $shares = (float)$pricesGrouped[$code][0]->listed_shares;
-            }
+            $shares = $latestSharesMap[$code] ?? null;
             if (!$shares) {
-                foreach ($allFinancials as $fCheck) {
+                foreach ($allFinancials->reverse() as $fCheck) {
                     if (isset($fCheck->shares_outstanding) && (float)$fCheck->shares_outstanding > 0) {
                         $shares = (float)$fCheck->shares_outstanding;
                         break;
@@ -515,7 +517,7 @@ class BuildTerminalDataCommand extends Command
                 $shares = (float)$stock->listed_shares;
             }
             if (!$shares && isset($stock->book_value) && (float)$stock->book_value > 0) {
-                foreach ($allFinancials as $fCheck) {
+                foreach ($allFinancials->reverse() as $fCheck) {
                     if ($fCheck->total_equity !== null && (float)$fCheck->total_equity > 0) {
                         $eqValCheck = $toB($fCheck->total_equity, $fCheck->currency ?? 'IDR', $fCheck->year);
                         if ($eqValCheck > 0) {
