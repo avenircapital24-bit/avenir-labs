@@ -9000,11 +9000,12 @@ function drawValuation(code) {
   const pmLabel = (M === 'ps') ? (F.sub || 'industri') : (IN ? IN.n : 'industri');
   const mkt = (typeof INDDATA !== 'undefined' && iLast >= 0)
     ? (M === 'pe' ? INDDATA.market.per[iLast] : M === 'pb' ? INDDATA.market.pbv[iLast] : null) : null;
-  const SECI = (typeof INDDATA !== 'undefined' && F.sec) ? INDDATA.ind[F.sec] : null;
+  const secCode = (F.ss ? F.ss.charAt(0) : (getSecCode(F.sec) || 'A'));
+  const SECI = (typeof INDDATA !== 'undefined' && secCode) ? INDDATA.ind[secCode] : null;
   const iKey = { pe: 'pe', pb: 'pbv' }[M];
   const mKey = { pe: 'per', pb: 'pbv' }[M];
   const subHist = (iKey && F.ss) ? indDailyRatio(S.dates, F.ss, iKey) : null;
-  const secHist = (iKey && F.sec) ? indDailyRatio(S.dates, F.sec, iKey) : null;
+  const secHist = (iKey && secCode) ? indDailyRatio(S.dates, secCode, iKey) : null;
   const mktHist = mKey ? indDailyRatio(S.dates, '__mkt', mKey) : null;
 
   if ($('vlHead')) {
@@ -9015,7 +9016,7 @@ function drawValuation(code) {
       `<span class="s">${pctl == null ? '' : pctl < 30 ? 'murah relatif riwayatnya' : pctl > 70 ? 'mahal relatif riwayatnya' : 'di kisaran wajar'}</span></div>` +
       `<div class="vl-kpi"><span class="k">Rata-rata riwayat</span><span class="v">${nf(mean)}</span></div>` +
       `<div class="vl-kpi"><span class="k">${M === 'ps' ? 'Median ' : 'Sub-sektor '}${pmLabel}</span><span class="v" style="color:${C.cyn}">${nf(pmed)}</span></div>` +
-      (mkt != null ? `<div class="vl-kpi"><span class="k">Pasar (IDX)</span><span class="v" style="color:${C.mut}">${nf(mkt)}</span></div>` : '');
+      (mkt != null ? `<div class="vl-kpi"><span class="k">IHSG</span><span class="v" style="color:${C.mut}">${nf(mkt)}</span></div>` : '');
   }
 
   if (has && $('vlChart')) {
@@ -9031,7 +9032,7 @@ function drawValuation(code) {
           mean != null ? { label: 'Rata-rata riwayat', data: S.dates.map(() => mean), borderColor: C.mut, borderWidth: 1, borderDash: [5, 4], pointRadius: 0 } : null,
           subHist ? { label: 'Sub-sektor ' + (IN ? IN.n : ''), data: subHist, borderColor: C.cyn, borderWidth: 1.4, pointRadius: 0 } : null,
           secHist ? { label: 'Sektor ' + (SECI ? SECI.n : ''), data: secHist, borderColor: '#b794f6', borderWidth: 1.2, pointRadius: 0 } : null,
-          mktHist ? { label: 'Pasar IDX', data: mktHist, borderColor: 'rgba(122,128,140,.9)', borderWidth: 1.2, borderDash: [3, 3], pointRadius: 0 } : null,
+          mktHist ? { label: 'IHSG', data: mktHist, borderColor: 'rgba(122,128,140,.9)', borderWidth: 1.2, borderDash: [3, 3], pointRadius: 0 } : null,
           (M === 'ps' && pmed != null) ? { label: 'Median industri', data: S.dates.map(() => pmed), borderColor: C.cyn, borderWidth: 1, borderDash: [2, 3], pointRadius: 0 } : null,
         ].filter(Boolean)
       },
@@ -10082,7 +10083,7 @@ function drawIndustry(code) {
   };
   FCH._ix(null);
   if (nt) nt.innerHTML = `Garis biru = sub-sektor <b>${F.ss || 'Sub-sektor'} ${IN.n}</b>, garis ungu = sektor` +
-    (SEC ? ` <b>${SEC.n}</b>` : '') + (mk ? ', garis abu = <b>Pasar IDX</b>' : '') +
+    (SEC ? ` <b>${SEC.n}</b>` : '') + (mk ? ', garis abu = <b>IHSG</b>' : '') +
     (own.some(x => x != null) ? `, garis kuning = <b>${code}</b>` : '') +
     ` &middot; sumber Summary Financial Ratio by Industry, ${INDDATA.periods[0]} – ${INDDATA.periods[INDDATA.periods.length - 1]}` +
     (mk ? '' : ' &middot; acuan pasar hanya tersedia untuk P/E dan P/BV');
