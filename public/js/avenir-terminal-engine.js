@@ -9022,13 +9022,7 @@ function drawValuation(code) {
   if (has && $('vlChart')) {
     const container = $('vlChartContainer');
     if (container) {
-      // Perkiraan ~4px per hari bursa, minimal 100% dari lebar layar
-      const reqWidth = Math.max(container.parentElement.clientWidth, S.dates.length * 4);
-      container.style.width = reqWidth + 'px';
-      // Auto-scroll ke kanan (data terbaru)
-      setTimeout(() => {
-        container.parentElement.scrollLeft = container.parentElement.scrollWidth;
-      }, 50);
+      container.style.width = '100%';
     }
     const band = sd != null ? [mean - sd, mean + sd] : null;
     VAL.charts.push(new Chart($('vlChart'), {
@@ -9048,9 +9042,24 @@ function drawValuation(code) {
       },
       options: {
         responsive: true, maintainAspectRatio: false, animation: false,
-        plugins: { legend: { display: true, labels: { color: C.mut, boxWidth: 8, boxHeight: 8, padding: 7,
-            font: { size: 9.5, family: '"IBM Plex Mono",monospace' }, filter: it => it.text !== '_lo' } } },
-        scales: { x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 7 } }, y: { ...grid } }
+        interaction: { mode: 'index', intersect: false },
+        plugins: { 
+            legend: { display: true, labels: { color: C.mut, boxWidth: 8, boxHeight: 8, padding: 7,
+                font: { size: 9.5, family: '"IBM Plex Mono",monospace' }, filter: it => it.text !== '_lo' } },
+            tooltip: {
+                callbacks: {
+                    label: function(context) {
+                        if (context.dataset.label === '_lo') return null;
+                        let val = context.parsed.y;
+                        return context.dataset.label + ': ' + Number(val).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '×';
+                    }
+                }
+            }
+        },
+        scales: { 
+            x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 7, maxRotation: 0 } }, 
+            y: { ...grid, position: 'right' } 
+        }
       }
     }));
   }
