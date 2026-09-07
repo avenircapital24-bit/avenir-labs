@@ -10531,6 +10531,28 @@ function fundRatio(dates, kind) {          // pe / pb dari harga harian
    sudah terinisialisasi sebelum render pertama. */
 function bootTerminal(){
   try {
+    try {
+      if (typeof AVC !== 'undefined' && AVC) { if (AVC.destroy) AVC.destroy(); AVC = null; }
+      const chartObjs = [
+        typeof RSK !== 'undefined' ? RSK : null,
+        typeof TRX !== 'undefined' ? TRX : null,
+        typeof VAL !== 'undefined' ? VAL : null,
+        typeof FLOW !== 'undefined' ? FLOW : null,
+        typeof QL !== 'undefined' ? QL : null,
+        typeof ALG !== 'undefined' ? ALG : null
+      ];
+      chartObjs.forEach(obj => {
+        if (obj && Array.isArray(obj.charts)) {
+          obj.charts.forEach(c => c && c.destroy && c.destroy());
+          obj.charts.length = 0;
+        }
+      });
+      if (typeof moocharts !== 'undefined') {
+        Object.values(moocharts).forEach(c => c && c.destroy && c.destroy());
+        for (let k in moocharts) delete moocharts[k];
+      }
+    } catch(e) { console.warn('Chart cleanup error:', e); }
+
     $$('.nv').forEach(n => n.onclick = () => go(n.dataset.v));
     $$('.fk').forEach(n => n.onclick = () => go(n.dataset.v));
 

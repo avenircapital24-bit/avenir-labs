@@ -13,7 +13,7 @@ let fbodyObserver = null;
 
 function checkFbodyReady() {
   const fbody = document.getElementById('fbody');
-  if (fbody && fbody.children && fbody.children.length > 0 && fbody.innerText.trim().length > 20) {
+  if (fbody && fbody.children && fbody.children.length > 0 && fbody.textContent.trim().length > 20) {
     isTabLoading.value = false;
   }
 }
