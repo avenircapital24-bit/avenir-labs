@@ -8909,15 +8909,15 @@ function valSeries(code) {
     const lagDays = isLast ? 15 : 30;
     const t = parsePeriodDate(p) + lagDays * 864e5;
     let eps = null;
-    if (epsTtmSeries && epsTtmSeries[i] != null && epsTtmSeries[i] > 0) {
+    if (epsTtmSeries && epsTtmSeries[i] != null && epsTtmSeries[i] !== 0) {
       eps = epsTtmSeries[i];
-    } else if (F.eps && F.eps[i] != null && F.eps[i] > 0) {
+    } else if (F.eps && F.eps[i] != null && F.eps[i] !== 0) {
       eps = F.eps[i];
     } else if (F.pe && F.pe[i] > 0 && F.px && F.px[i] > 0) {
       eps = F.px[i] / F.pe[i];
-    } else if (s && s.eps > 0) {
+    } else if (s && s.eps !== 0) {
       eps = s.eps;
-    } else if (s && s.per > 0 && px > 0) {
+    } else if (s && s.per !== 0 && px > 0) {
       eps = px / s.per;
     } else {
       eps = 100;
@@ -8936,9 +8936,9 @@ function valSeries(code) {
     const a = k >= 0 ? avail[k] : avail[0];
     const c = D.close[i] || px;
     out.dates.push(D.dates[i]);
-    const calcPe = (a && a.eps > 0 && c) ? c / a.eps : pe;
-    const calcPb = (a && a.bvps > 0 && c) ? c / a.bvps : pb;
-    const calcPs = (a && a.rev > 0 && a.sh && c) ? (c * (a.sh / 1e9)) / a.rev : ps;
+    const calcPe = (a && a.eps !== 0 && c) ? c / a.eps : pe;
+    const calcPb = (a && a.bvps !== 0 && c) ? c / a.bvps : pb;
+    const calcPs = (a && a.rev !== 0 && a.sh && c) ? (c * (a.sh / 1e9)) / a.rev : ps;
     out.pe.push(Math.round(calcPe * 100) / 100);
     out.pb.push(Math.round(calcPb * 100) / 100);
     out.ps.push(Math.round(calcPs * 100) / 100);
@@ -9023,10 +9023,10 @@ function drawValuation(code) {
           band ? { label: '_lo', data: S.dates.map(() => band[0]), borderColor: 'transparent', pointRadius: 0, fill: false } : null,
           { label: MN + ' TTM', data: arr, borderColor: C.blu, borderWidth: 1.6, pointRadius: 0, tension: .1 },
           mean != null ? { label: 'Rata-rata riwayat', data: S.dates.map(() => mean), borderColor: C.mut, borderWidth: 1, borderDash: [5, 4], pointRadius: 0 } : null,
-          subHist ? { label: 'Sub-sektor ' + (IN ? IN.n : ''), data: subHist, borderColor: C.cyn, borderWidth: 1.4, pointRadius: 0 } : null,
-          secHist ? { label: 'Sektor ' + (SECI ? SECI.n : ''), data: secHist, borderColor: '#b794f6', borderWidth: 1.2, pointRadius: 0 } : null,
-          mktHist ? { label: 'IHSG', data: mktHist, borderColor: 'rgba(122,128,140,.9)', borderWidth: 1.2, borderDash: [3, 3], pointRadius: 0 } : null,
-          (M === 'ps' && pmed != null) ? { label: 'Median industri', data: S.dates.map(() => pmed), borderColor: C.cyn, borderWidth: 1, borderDash: [2, 3], pointRadius: 0 } : null,
+          subHist ? { label: 'Sub-sektor ' + (IN ? IN.n : ''), data: subHist, borderColor: C.cyn, borderWidth: 1.4, pointRadius: 0, yAxisID: 'y1' } : null,
+          secHist ? { label: 'Sektor ' + (SECI ? SECI.n : ''), data: secHist, borderColor: '#b794f6', borderWidth: 1.2, pointRadius: 0, yAxisID: 'y1' } : null,
+          mktHist ? { label: 'IHSG', data: mktHist, borderColor: 'rgba(122,128,140,.9)', borderWidth: 1.2, borderDash: [3, 3], pointRadius: 0, yAxisID: 'y1' } : null,
+          (M === 'ps' && pmed != null) ? { label: 'Median industri', data: S.dates.map(() => pmed), borderColor: C.cyn, borderWidth: 1, borderDash: [2, 3], pointRadius: 0, yAxisID: 'y1' } : null,
         ].filter(Boolean)
       },
       options: {
@@ -9062,7 +9062,8 @@ function drawValuation(code) {
                     }
                 } 
             }, 
-            y: { ...grid, position: 'right' } 
+            y: { ...grid, position: 'left', title: { display: true, text: 'Emiten', color: C.mut, font: { size: 10 } } },
+            y1: { ...grid, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Industri / IHSG', color: C.mut, font: { size: 10 } } }
         }
       }
     }));
