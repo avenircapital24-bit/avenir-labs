@@ -251,7 +251,7 @@ const handleActivateTrial = () => {
 </template>
 
 <style scoped>
-:global(html) { scroll-behavior: smooth; scroll-padding-top: 96px; background: #ffffff !important; }
+:global(html) { scroll-behavior: smooth; scroll-padding-top: 96px; background: #ffffff; }
 :global(body) { margin: 0; background: #ffffff !important; }
 
 .newsroom-home {
@@ -456,4 +456,7 @@ const handleActivateTrial = () => {
 @media (prefers-reduced-motion: reduce) {
   .newsroom-home *, .newsroom-home *::before, .newsroom-home *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+:global(html[data-theme='dark']) { background:#111613; }
+:global(html[data-theme='dark'] body) { background:#111613 !important; }
+:global(html[data-theme='dark']) .newsroom-home { --ink:#e8eee9; --paper:#111613; --emerald:#25a873; }
 </style>

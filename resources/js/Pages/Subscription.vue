@@ -40,6 +40,20 @@ const billingCycle = ref('bulan'); // 'bulan' or 'tahun'
 
 const defaultMonthlyPackages = [
   {
+    id: 'trial',
+    name: 'Free Tier',
+    badge: '7 hari gratis',
+    price: 0,
+    priceStr: '0',
+    active_price: 0,
+    activePriceStr: '0',
+    has_active_discount: false,
+    period: 'akses premium',
+    durationDays: 7,
+    isTrial: true,
+    saveText: 'Coba akses premium selama 7 hari tanpa biaya.',
+  },
+  {
     id: 'pro_bulan',
     name: 'Avenir Pro',
     badge: 'Pro',
@@ -92,6 +106,7 @@ const defaultAnnualPackages = [
     priceStr: '999.000',
     active_price: 599400,
     activePriceStr: '599.400',
+    monthlyPriceStr: '49.950',
     has_active_discount: true,
     discount_percent: 40,
     period: '/ tahun',
@@ -107,6 +122,7 @@ const defaultAnnualPackages = [
     priceStr: '1.422.000',
     active_price: 853200,
     activePriceStr: '853.200',
+    monthlyPriceStr: '71.100',
     has_active_discount: true,
     discount_percent: 40,
     period: '/ tahun',
@@ -122,6 +138,7 @@ const defaultAnnualPackages = [
     priceStr: '2.229.000',
     active_price: 1114500,
     activePriceStr: '1.114.500',
+    monthlyPriceStr: '92.875',
     has_active_discount: true,
     discount_percent: 50,
     period: '/ tahun',
@@ -171,6 +188,7 @@ const annualConfig = {
     priceStr: '999.000',
     active_price: 599400,
     activePriceStr: '599.400',
+    monthlyPriceStr: '49.950',
     has_active_discount: true,
     discount_percent: 40,
     period: '/ tahun',
@@ -183,6 +201,7 @@ const annualConfig = {
     priceStr: '1.422.000',
     active_price: 853200,
     activePriceStr: '853.200',
+    monthlyPriceStr: '71.100',
     has_active_discount: true,
     discount_percent: 40,
     period: '/ tahun',
@@ -195,6 +214,7 @@ const annualConfig = {
     priceStr: '2.229.000',
     active_price: 1114500,
     activePriceStr: '1.114.500',
+    monthlyPriceStr: '92.875',
     has_active_discount: true,
     discount_percent: 50,
     period: '/ tahun',
@@ -212,7 +232,26 @@ const activePackages = computed(() => {
       (p) => p.id === 'trial' || p.id.endsWith('_bulan') || p.period?.toLowerCase().includes('bulan')
     );
     if (filtered.length === 0) return defaultMonthlyPackages;
-    return filtered.map((p) => {
+    const hasTrial = filtered.some((p) => p.id === 'trial');
+    const packages = hasTrial ? filtered : [defaultMonthlyPackages[0], ...filtered];
+    return packages.map((p) => {
+      if (p.id === 'trial') {
+        return {
+          ...defaultMonthlyPackages[0],
+          ...p,
+          id: 'trial',
+          name: p.name || 'Free Tier',
+          badge: p.badge || '7 hari gratis',
+          price: 0,
+          priceStr: '0',
+          active_price: 0,
+          activePriceStr: '0',
+          durationDays: 7,
+          isTrial: true,
+          period: 'akses premium',
+          saveText: p.saveText || 'Coba akses premium selama 7 hari tanpa biaya.',
+        };
+      }
       if (monthlyConfig[p.id]) {
         return {
           ...p,
@@ -234,9 +273,13 @@ const activePackages = computed(() => {
         return {
           ...p,
           ...annualConfig[p.id],
+          monthlyPriceStr: annualConfig[p.id].monthlyPriceStr || new Intl.NumberFormat('id-ID').format(Math.round((annualConfig[p.id].active_price || p.active_price || 0) / 12)),
         };
       }
-      return p;
+      return {
+        ...p,
+        monthlyPriceStr: p.monthlyPriceStr || new Intl.NumberFormat('id-ID').format(Math.round((p.active_price || p.price || 0) / 12)),
+      };
     });
   }
 });
@@ -282,21 +325,19 @@ const handleSelectPackage = (pkg) => {
     form.post('/langganan/trial', {
       onSuccess: () => {
         Swal.fire({
+          ...getAlertTheme(),
           title: 'Trial berhasil diaktifkan',
           text: 'Akses premium Anda aktif selama 7 hari.',
           icon: 'success',
-          background: '#ffffff',
-          color: '#111713',
           confirmButtonColor: '#008f5a'
         });
       },
       onError: (errors) => {
         Swal.fire({
+          ...getAlertTheme(),
           title: 'Trial belum dapat diaktifkan',
           text: errors.error || 'Terjadi kesalahan. Silakan coba lagi.',
           icon: 'error',
-          background: '#ffffff',
-          color: '#111713',
           confirmButtonColor: '#008f5a'
         });
       }
@@ -306,11 +347,10 @@ const handleSelectPackage = (pkg) => {
 
   if (props.status === 'pending') {
     Swal.fire({
+      ...getAlertTheme(),
       title: 'Menunggu Verifikasi',
       text: 'Anda masih memiliki submission yang sedang diverifikasi. Tunggu sampai admin memprosesnya.',
       icon: 'info',
-      background: '#ffffff',
-      color: '#111713',
       confirmButtonColor: '#008f5a'
     });
     return;
@@ -325,6 +365,14 @@ const handleSelectPackage = (pkg) => {
   uploadError.value = null;
   activeStep.value = 1;
   isModalOpen.value = true;
+};
+
+const getAlertTheme = () => {
+  const dark = document.documentElement.dataset.theme === 'dark';
+  return {
+    background: dark ? '#18211d' : '#ffffff',
+    color: dark ? '#e8eee9' : '#111713',
+  };
 };
 
 // Clipboard copying utility
@@ -466,20 +514,28 @@ const handleCloseModal = () => {
             class="pricing-card"
             :class="{
               'featured-tier': pkg.badge?.includes('Populer') || pkg.badge?.includes('All-in-One') || pkg.badge?.includes('Best Value'),
+              'free-tier': pkg.isTrial,
             }"
           >
             <div class="plan-body">
               <span class="plan-label" :class="{ 'plan-label-placeholder': !pkg.badge }">{{ pkg.badge || 'Paket' }}</span>
               <h3>{{ pkg.name }}</h3>
               <div class="original-price" :class="{ 'price-placeholder': !pkg.has_active_discount }">
-                <template v-if="pkg.has_active_discount"><del>Rp {{ pkg.priceStr }}</del><span>DISKON {{ pkg.discount_percent }}%</span></template>
+                <template v-if="pkg.isTrial"><span>AKSES PERKENALAN</span></template>
+                <template v-else-if="pkg.has_active_discount"><del>Rp {{ pkg.priceStr }}</del><span>DISKON {{ pkg.discount_percent }}%</span></template>
                 <span v-else>HARGA REGULER</span>
               </div>
-              <div class="price-row">
-                <span>Rp</span><strong>{{ pkg.has_active_discount ? pkg.activePriceStr : pkg.priceStr }}</strong><small>{{ pkg.period }}</small>
+              <div class="price-row" :class="{ 'is-free': pkg.isTrial }">
+              <template v-if="pkg.isTrial">
+                <strong>Gratis</strong><small>selama 7 hari</small>
+              </template>
+              <template v-else>
+                <span>Rp</span><strong>{{ pkg.durationDays > 31 ? pkg.monthlyPriceStr : (pkg.has_active_discount ? pkg.activePriceStr : pkg.priceStr) }}</strong><small>/ bulan</small>
+              </template>
               </div>
-              <p v-if="pkg.perMonth && pkg.durationDays > 31" class="monthly-note">{{ pkg.perMonth }}</p>
-              <p v-else class="monthly-note">Akses sesuai periode paket</p>
+              <p v-if="pkg.isTrial" class="monthly-note">Tanpa biaya dan tanpa komitmen.</p>
+              <p v-else-if="pkg.durationDays > 31" class="monthly-note">Total {{ pkg.has_active_discount ? pkg.activePriceStr : pkg.priceStr }} per tahun.</p>
+              <p v-else class="monthly-note">Harga transparan per bulan.</p>
               <button type="button" class="plan-button" @click="handleSelectPackage(pkg)">PILIH PAKET</button>
               <small class="save-note">{{ pkg.saveText }}</small>
             </div>
@@ -659,14 +715,14 @@ const handleCloseModal = () => {
 .billing-toggle button:last-child { border-right: 0; }
 .billing-toggle button.active { background: var(--ink); color: var(--paper); }
 .billing-toggle button span { color: var(--emerald); font-size: 9px; font-weight: 900; letter-spacing: .06em; }
-.pricing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); border-left: 1px solid var(--ink); }
-.pricing-card { position: relative; min-width: 0; display: flex; flex-direction: column; border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink); background: var(--paper); transition: transform 180ms ease, background-color 180ms ease; }
+.pricing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); align-items: stretch; border-left: 1px solid var(--ink); }
+.pricing-card { position: relative; min-width: 0; display: flex; flex-direction: column; min-height: 100%; border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink); background: var(--paper); transition: transform 180ms ease, background-color 180ms ease; }
 .pricing-card:hover { transform: translateY(-3px); }
 .pricing-card.featured-tier { background: #f0f8f4; }
 .plan-cover { aspect-ratio: 16 / 8.5; overflow: hidden; border-bottom: 1px solid var(--ink); background: var(--ink); }
 .plan-cover img { width: 100%; height: 100%; display: block; object-fit: cover; filter: grayscale(1) contrast(1.08); transition: transform 400ms ease, filter 250ms ease; }
 .pricing-card:hover .plan-cover img { transform: scale(1.02); filter: grayscale(.35) contrast(1.08); }
-.plan-body { min-height: 390px; display: flex; flex-direction: column; padding: clamp(24px, 3vw, 38px); }
+.plan-body { min-height: 390px; height: 100%; display: flex; flex-direction: column; padding: clamp(24px, 3vw, 38px); }
 .plan-label { width: fit-content; margin-bottom: 18px; padding: 5px 8px; background: var(--emerald); color: var(--paper); font-size: 9px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
 .plan-label-placeholder { visibility: hidden; }
 .plan-body h3 { min-height: 2.1em; margin: 0 0 30px; font-size: clamp(24px, 2.4vw, 36px); font-weight: 900; letter-spacing: -.04em; line-height: 1.05; text-wrap: balance; }
@@ -677,6 +733,9 @@ const handleCloseModal = () => {
 .price-row > span { margin-bottom: 5px; color: var(--emerald); font-size: 14px; font-weight: 900; }
 .price-row strong { font-size: clamp(34px, 3.5vw, 52px); font-weight: 900; letter-spacing: -.055em; line-height: .9; }
 .price-row small { margin-bottom: 4px; color: var(--muted); font-size: 12px; }
+.price-row.is-free strong { color: var(--emerald); font-size: clamp(30px, 3vw, 42px); letter-spacing: -.04em; }
+.free-tier { border-top: 4px solid var(--emerald); }
+.free-tier .plan-label { background: var(--ink); }
 .monthly-note { min-height: 22px; margin: 14px 0 30px; color: var(--muted); font-size: 12px; }
 .plan-button { width: 100%; min-height: 50px; margin-top: auto; border: 1px solid var(--ink); background: var(--ink); color: var(--paper) !important; font-size: 11px; font-weight: 900; letter-spacing: .08em; cursor: pointer; transition: background-color 160ms ease, color 160ms ease, transform 160ms ease; }
 .featured-tier .plan-button { background: var(--emerald); border-color: var(--emerald); }
@@ -815,7 +874,7 @@ const handleCloseModal = () => {
 .featured-tier .plan-label { background: var(--paper); color: var(--ink); }
 .featured-tier .plan-button { border-color: var(--paper); }
 .plan-body { min-height: 370px; }
-.plan-body h3 { min-height: 0; max-width: 13ch; margin-bottom: 42px; }
+.plan-body h3 { min-height: 2.1em; max-width: 13ch; margin-bottom: 42px; }
 .save-note { max-width: 34ch; margin-inline: auto; line-height: 1.45; }
 .comparison-heading > p,
 .faq-intro > p:last-child,
@@ -837,5 +896,95 @@ const handleCloseModal = () => {
 
 @media (prefers-reduced-motion: reduce) {
   .subscription-home *, .subscription-home *::before, .subscription-home *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}
+
+:global(html[data-theme='dark']),
+:global(html[data-theme='dark'] body) {
+  background: #111613 !important;
+}
+
+:global(html[data-theme='dark']) .subscription-home {
+  --ink: #e8eee9;
+  --paper: #111613;
+  --muted: #a6b2aa;
+  --emerald: #25a873;
+  color-scheme: dark;
+  font-family: 'Roboto', Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  text-rendering: optimizeLegibility;
+}
+
+:global(html[data-theme='dark']) .subscription-home .pricing-card {
+  background: #18211d;
+  border-color: rgba(232, 238, 233, .28);
+  color: var(--ink);
+}
+
+:global(html[data-theme='dark']) .subscription-home .pricing-card:hover {
+  background: #1d2a23;
+}
+
+:global(html[data-theme='dark']) .subscription-home .pricing-card.featured-tier {
+  background: #23352b;
+  color: #e8eee9;
+}
+
+:global(html[data-theme='dark']) .subscription-home .pricing-card.free-tier {
+  background: #18211d;
+  border-top-color: var(--emerald);
+}
+
+:global(html[data-theme='dark']) .subscription-home .pricing-card.free-tier .plan-label {
+  background: var(--emerald);
+  color: #0f1712;
+}
+
+:global(html[data-theme='dark']) .subscription-home .pricing-card.featured-tier h3,
+:global(html[data-theme='dark']) .subscription-home .pricing-card.featured-tier .price-row strong {
+  color: #e8eee9;
+}
+
+:global(html[data-theme='dark']) .subscription-home .plan-label,
+:global(html[data-theme='dark']) .subscription-home .pricing-card.featured-tier .plan-label {
+  background: var(--emerald);
+  color: #0f1712;
+}
+
+:global(html[data-theme='dark']) .subscription-home .original-price,
+:global(html[data-theme='dark']) .subscription-home .monthly-note,
+:global(html[data-theme='dark']) .subscription-home .save-note,
+:global(html[data-theme='dark']) .subscription-home .price-row small,
+:global(html[data-theme='dark']) .subscription-home .pricing-card.featured-tier .original-price,
+:global(html[data-theme='dark']) .subscription-home .pricing-card.featured-tier .monthly-note,
+:global(html[data-theme='dark']) .subscription-home .pricing-card.featured-tier .save-note {
+  color: #a6b2aa;
+}
+
+:global(html[data-theme='dark']) .subscription-home .plan-button {
+  background: #e8eee9;
+  border-color: #e8eee9;
+  color: #111613 !important;
+}
+
+:global(html[data-theme='dark']) .subscription-home .plan-button:hover,
+:global(html[data-theme='dark']) .subscription-home .pricing-card.featured-tier .plan-button {
+  background: var(--emerald);
+  border-color: var(--emerald);
+  color: #0f1712 !important;
+}
+
+:global(html[data-theme='dark']) .subscription-home .billing-toggle button {
+  background: #18211d;
+  color: var(--ink);
+}
+
+:global(html[data-theme='dark']) .subscription-home .billing-toggle button.active {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+:global(html[data-theme='dark']) .subscription-home .billing-toggle button span {
+  color: var(--emerald);
 }
 </style>

@@ -1,6 +1,7 @@
 <script setup>
-import { ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
+import { Moon, Sun } from 'lucide-vue-next';
 
 defineProps({
   user: { type: Object, default: null },
@@ -9,6 +10,24 @@ defineProps({
 
 const emit = defineEmits(['auth-request']);
 const menuOpen = ref(false);
+const isDark = ref(false);
+
+const applyTheme = (dark) => {
+  isDark.value = dark;
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+};
+
+const toggleTheme = () => {
+  const nextTheme = !isDark.value;
+  applyTheme(nextTheme);
+  localStorage.setItem('avenir-theme', nextTheme ? 'dark' : 'light');
+};
+
+onMounted(() => {
+  const savedTheme = localStorage.getItem('avenir-theme');
+  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  applyTheme(savedTheme ? savedTheme === 'dark' : prefersDark);
+});
 
 const requestAuth = (tab = 'login') => {
   menuOpen.value = false;
@@ -30,6 +49,16 @@ const requestAuth = (tab = 'login') => {
       </nav>
 
       <div class="new-header-actions">
+        <button
+          class="new-theme-toggle"
+          type="button"
+          :aria-label="isDark ? 'Gunakan mode terang' : 'Gunakan mode gelap'"
+          :title="isDark ? 'Mode terang' : 'Mode gelap'"
+          @click="toggleTheme"
+        >
+          <Sun v-if="isDark" :size="16" :stroke-width="1.8" aria-hidden="true" />
+          <Moon v-else :size="16" :stroke-width="1.8" aria-hidden="true" />
+        </button>
         <button v-if="!user" class="new-login-link" type="button" @click="requestAuth('login')">Masuk</button>
         <Link v-else href="/profile" class="new-login-link">Profil</Link>
         <Link v-if="user" href="/dashboard" class="new-workspace-button">WORKSPACE</Link>
@@ -99,6 +128,8 @@ const requestAuth = (tab = 'login') => {
 .new-corporate-nav a:hover,.new-login-link:hover,.new-section-nav a:hover { color:var(--emerald); text-decoration:underline; text-underline-offset:4px; }
 .new-corporate-nav a[aria-current='page'],.new-section-nav a[aria-current='page'] { color:var(--emerald); text-decoration:underline; text-underline-offset:5px; }
 .new-header-actions { gap:18px; }
+.new-theme-toggle { width:32px; height:32px; display:inline-grid; place-items:center; border:1px solid color-mix(in srgb, var(--ink) 35%, transparent); background:transparent; color:var(--ink); cursor:pointer; transition:background-color 160ms ease,color 160ms ease,border-color 160ms ease; }
+.new-theme-toggle:hover { border-color:var(--emerald); background:var(--emerald); color:var(--paper); }
 .new-subscribe-button,.new-workspace-button { min-height:40px; display:inline-flex; align-items:center; justify-content:center; padding:0 18px; border:1px solid var(--emerald); background:var(--emerald); color:var(--paper)!important; font-size:11px; font-weight:900; letter-spacing:.08em; text-decoration:none; transition:background-color 160ms ease,border-color 160ms ease,transform 160ms ease; }
 .new-subscribe-button:hover,.new-workspace-button:hover { border-color:var(--ink); background:var(--ink); }
 .new-subscribe-button:active,.new-workspace-button:active { transform:translateY(1px); }
@@ -120,4 +151,5 @@ const requestAuth = (tab = 'login') => {
 @media (max-width:900px) { .new-shell { width:min(100% - 32px,1440px); } .new-masthead { min-height:64px; grid-template-columns:1fr auto; } .new-corporate-nav,.new-login-link,.new-section-nav-wrap { display:none; } .new-header-actions { gap:12px; } .new-menu-toggle { display:flex; } .new-mobile-menu { display:grid; grid-template-columns:1fr; border-top:1px solid var(--ink); } .new-mobile-menu a,.new-mobile-menu button { min-height:50px; display:flex; align-items:center; padding:0 16px; border:0; border-bottom:1px solid var(--ink); background:var(--paper); color:var(--ink); font:inherit; font-size:13px; font-weight:800; text-align:left; text-decoration:none; } .new-mobile-menu a[aria-current='page'] { color:var(--emerald); } .new-mobile-menu .new-mobile-workspace { background:var(--emerald); color:var(--paper); } }
 @media (max-width:560px) { .new-shell { width:min(100% - 24px,1440px); } .new-wordmark img { width:132px; height:auto; } .new-subscribe-button,.new-workspace-button { min-height:36px; padding-inline:12px; font-size:9px; } }
 @media (prefers-reduced-motion:reduce) { .new-site-header * { transition-duration:.01ms!important; } }
+:global(html[data-theme='dark']) .new-site-header { --ink:#e8eee9; --paper:#111613; --emerald:#25a873; }
 </style>

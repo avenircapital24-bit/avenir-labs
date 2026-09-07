@@ -6,6 +6,7 @@ import '@vueform/multiselect/themes/default.css';
 import LazyImage from '@/Components/LazyImage.vue';
 import NewNavbar from '@/Components/NewNavbar.vue';
 import NewMarketStrip from '@/Components/NewMarketStrip.vue';
+import NewFooter from '@/Components/NewFooter.vue';
 
 
 const props = defineProps({
@@ -37,12 +38,12 @@ const openAuth = (tab = 'login') => {
 const featuredNews = computed(() => {
     if (!props.newsList || props.newsList.length === 0) return [];
     let feat = props.newsList.filter(n => n.is_featured);
-    if (feat.length < 3) {
+    if (feat.length < 5) {
         const featIds = feat.map(f => f.id);
-        const fillers = props.newsList.filter(n => !featIds.includes(n.id)).slice(0, 3 - feat.length);
+        const fillers = props.newsList.filter(n => !featIds.includes(n.id)).slice(0, 5 - feat.length);
         feat = [...feat, ...fillers];
     }
-    return feat.slice(0, 3);
+    return feat.slice(0, 5);
 });
 
 const selectedCategories = ref([]);
@@ -263,26 +264,45 @@ const trendingTickers = computed(() => {
           </div>
           <div v-if="featuredNews.length" class="featured-grid">
             <component
-              :is="(!news.author && news.source_url) ? 'a' : Link"
-              v-for="(news, index) in featuredNews"
+              :is="(!featuredNews[0].author && featuredNews[0].source_url) ? 'a' : Link"
+              :key="featuredNews[0].id"
+              :href="(!featuredNews[0].author && featuredNews[0].source_url) ? featuredNews[0].source_url : ('/news/' + featuredNews[0].slug)"
+              :target="(!featuredNews[0].author && featuredNews[0].source_url) ? '_blank' : null"
+              :rel="(!featuredNews[0].author && featuredNews[0].source_url) ? 'noopener noreferrer' : null"
+              class="featured-story lead-story"
+            >
+              <div class="story-image">
+                <LazyImage v-if="featuredNews[0].cover_image" :src="featuredNews[0].cover_image" :alt="featuredNews[0].title" />
+                <div v-else class="image-placeholder">{{ featuredNews[0].category || 'MARKET' }}</div>
+              </div>
+              <div class="story-copy">
+                <p class="story-kicker">{{ featuredNews[0].category || 'Pasar' }} <span>{{ featuredNews[0].is_paid ? 'Premium' : 'Terbuka' }}</span></p>
+                <h3>{{ featuredNews[0].title }}</h3>
+                <p class="story-excerpt">{{ featuredNews[0].excerpt }}</p>
+                <small>{{ featuredNews[0].source || featuredNews[0].author?.name || 'Avenir Research' }} · {{ featuredNews[0].created_at || 'Baru saja' }}</small>
+              </div>
+            </component>
+            <div class="featured-side-grid">
+              <component
+                :is="(!news.author && news.source_url) ? 'a' : Link"
+                v-for="news in featuredNews.slice(1)"
               :key="news.id"
               :href="(!news.author && news.source_url) ? news.source_url : ('/news/' + news.slug)"
               :target="(!news.author && news.source_url) ? '_blank' : null"
               :rel="(!news.author && news.source_url) ? 'noopener noreferrer' : null"
               class="featured-story"
-              :class="{ 'lead-story': index === 0 }"
-            >
-              <div class="story-image">
-                <LazyImage v-if="news.cover_image" :src="news.cover_image" :alt="news.title" />
-                <div v-else class="image-placeholder">{{ news.category || 'MARKET' }}</div>
-              </div>
-              <div class="story-copy">
-                <p class="story-kicker">{{ news.category || 'Pasar' }} <span>{{ news.is_paid ? 'Premium' : 'Terbuka' }}</span></p>
-                <h3>{{ news.title }}</h3>
-                <p v-if="index === 0" class="story-excerpt">{{ news.excerpt }}</p>
-                <small>{{ news.source || news.author?.name || 'Avenir Research' }} · {{ news.created_at || 'Baru saja' }}</small>
-              </div>
-            </component>
+              >
+                <div class="story-image">
+                  <LazyImage v-if="news.cover_image" :src="news.cover_image" :alt="news.title" />
+                  <div v-else class="image-placeholder">{{ news.category || 'MARKET' }}</div>
+                </div>
+                <div class="story-copy">
+                  <p class="story-kicker">{{ news.category || 'Pasar' }} <span>{{ news.is_paid ? 'Premium' : 'Terbuka' }}</span></p>
+                  <h3>{{ news.title }}</h3>
+                  <small>{{ news.source || news.author?.name || 'Avenir Research' }} · {{ news.created_at || 'Baru saja' }}</small>
+                </div>
+              </component>
+            </div>
           </div>
           <div v-else class="empty-state">Belum ada berita pilihan.</div>
         </section>
@@ -386,22 +406,13 @@ const trendingTickers = computed(() => {
         </div>
       </main>
 
-      <footer class="site-footer">
-        <div class="shell footer-grid">
-          <div><div class="footer-wordmark">AVENIR RESEARCH</div><p>Riset dan intelijen pasar modal Indonesia.</p></div>
-          <nav aria-label="Navigasi footer">
-            <Link href="/tentang">Tentang Kami</Link><Link href="/mitra">Contributor</Link>
-            <Link href="/privacy-policy">Privasi</Link><Link href="/syarat-penggunaan">Ketentuan</Link>
-          </nav>
-          <p class="copyright">© 2026 Avenir Research.</p>
-        </div>
-      </footer>
-  </div>
+      <NewFooter />
+    </div>
 </template>
 
 <style scoped>
 :global(html) { scroll-behavior: smooth; scroll-padding-top: 96px; background: #fff; }
-:global(body) { margin: 0; background: #fff; }
+:global(body) { margin: 0; background: #fff !important; }
 .news-page { --ink: #111713; --paper: #fff; --muted: #657068; --emerald: #008f5a; min-height: 100dvh; overflow-x: clip; background: var(--paper); color: var(--ink); font-family: 'Roboto', Arial, sans-serif; font-size: 16px; line-height: 1.55; }
 .news-page *, .news-page *::before, .news-page *::after { box-sizing: border-box; border-radius: 0 !important; }
 .news-page a { color: inherit; text-decoration: none; }
@@ -437,10 +448,13 @@ const trendingTickers = computed(() => {
 .news-main { padding-block: clamp(64px, 8vw, 112px); }
 .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 28px; padding-bottom: 16px; border-bottom: 4px solid var(--ink); }
 .section-heading h2 { margin: 0; font-size: clamp(32px, 3.5vw, 52px); font-weight: 900; letter-spacing: -.05em; line-height: 1; }.section-heading > span { color: var(--muted); font-size: 12px; }
-.featured-grid { display: grid; grid-template-columns: 1.5fr .75fr; grid-template-rows: 1fr 1fr; border-bottom: 1px solid var(--ink); }
-.featured-story { min-width: 0; display: grid; grid-template-columns: .9fr 1.1fr; gap: 22px; padding: 0 0 24px 24px; border-bottom: 1px solid var(--ink); transition: color 180ms ease; }
-.featured-story:last-child { padding-top: 24px; border-bottom: 0; }.featured-story:hover { color: var(--emerald); }
-.featured-story.lead-story { grid-row: 1 / 3; display: block; padding: 0 28px 28px 0; border-right: 1px solid var(--ink); border-bottom: 0; }
+.featured-grid { display: grid; grid-template-columns: 1.35fr 2fr; border-bottom: 1px solid var(--ink); }
+.featured-side-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.featured-story { min-width: 0; display: block; padding: 0 20px 24px; border-bottom: 1px solid var(--ink); transition: color 180ms ease; }
+.featured-side-grid .featured-story:nth-child(2n) { border-left: 1px solid var(--ink); }
+.featured-side-grid .featured-story:nth-child(n + 3) { padding-top: 24px; border-bottom: 0; }
+.featured-story:hover { color: var(--emerald); }
+.featured-story.lead-story { display: block; padding: 0 28px 28px 0; border-right: 1px solid var(--ink); border-bottom: 0; }
 .story-image { aspect-ratio: 16 / 10; overflow: hidden; background: #eef2ef; }.story-image :deep(img) { width: 100%; height: 100%; display: block; object-fit: cover; transition: transform 350ms ease; }.featured-story:hover .story-image :deep(img) { transform: scale(1.015); }
 .image-placeholder { width: 100%; height: 100%; display: grid; place-items: center; color: var(--emerald); font-size: 12px; font-weight: 900; letter-spacing: .12em; }
 .story-copy { min-width: 0; }.lead-story .story-copy { padding-top: 24px; }.story-kicker, .feed-copy > p { margin: 0 0 10px; color: var(--emerald); font-size: 11px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }.story-kicker span, .feed-copy > p span { margin-left: 9px; color: var(--muted); }
@@ -468,8 +482,37 @@ const trendingTickers = computed(() => {
 .site-footer nav a { font-size: 12px; font-weight: 700; }
 .copyright { white-space: nowrap; }
 
-@media (max-width: 1100px) { .masthead { grid-template-columns: 210px minmax(0, 1fr) auto; gap: 18px; }.corporate-nav { gap: 16px; }.corporate-nav a { font-size: 12px; }.footer-grid { grid-template-columns: 1fr auto; }.copyright { grid-column: 1 / -1; }.featured-grid { grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; }.featured-story.lead-story { grid-column: 1 / -1; grid-row: auto; border-right: 0; border-bottom: 1px solid var(--ink); padding-right: 0; }.featured-story { display: block; padding: 24px 20px 28px 0; }.featured-story:last-child { padding-left: 20px; border-left: 1px solid var(--ink); }.content-layout { grid-template-columns: 1fr; }.news-sidebar { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }.sidebar-block + .sidebar-block { margin-top: 0; } }
+@media (max-width: 1100px) { .masthead { grid-template-columns: 210px minmax(0, 1fr) auto; gap: 18px; }.corporate-nav { gap: 16px; }.corporate-nav a { font-size: 12px; }.footer-grid { grid-template-columns: 1fr auto; }.copyright { grid-column: 1 / -1; }.featured-grid { grid-template-columns: 1fr; }.featured-story.lead-story { border-right: 0; border-bottom: 1px solid var(--ink); padding-right: 0; }.featured-side-grid .featured-story { padding: 24px 20px 28px 0; }.featured-side-grid .featured-story:nth-child(2n) { border-left: 0; padding-left: 20px; }.featured-side-grid .featured-story:nth-child(n + 3) { border-bottom: 0; }.content-layout { grid-template-columns: 1fr; }.news-sidebar { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }.sidebar-block + .sidebar-block { margin-top: 0; } }
 @media (max-width: 820px) { .shell { width: min(100% - 32px, 1440px); }.masthead { min-height: 64px; grid-template-columns: 1fr auto; }.corporate-nav, .login-link, .section-nav-wrap { display: none; }.header-actions { gap: 12px; }.menu-toggle { display: inline-block; }.mobile-menu { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--ink); }.mobile-menu a, .mobile-menu button { min-height: 50px; display: flex; align-items: center; padding: 0 16px; border: 0; border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink); background: var(--paper); color: var(--ink); font: inherit; font-size: 13px; font-weight: 800; text-align: left; }.mobile-menu a[aria-current='page'] { color: var(--emerald); }.footer-grid { grid-template-columns: 1fr; align-items: start; gap: 26px; }.site-footer nav { justify-content: start; }.copyright { grid-column: auto; } }
-@media (max-width: 680px) { .shell { width: min(100% - 24px, 1440px); }.wordmark span { font-size: 23px; }.subscribe-button { min-height: 36px; padding-inline: 12px; font-size: 10px; }.news-hero { width: 100%; grid-template-columns: 1fr; gap: 30px; padding-block: 58px 66px; border-inline: 0; }.news-hero h1 { font-size: clamp(42px, 13vw, 60px); }.featured-grid { grid-template-columns: 1fr; }.featured-story, .featured-story.lead-story, .featured-story:last-child { grid-column: auto; display: block; padding: 0 0 28px; margin-bottom: 28px; border: 0; border-bottom: 1px solid var(--ink); }.story-copy { padding-top: 18px; }.search-row { grid-template-columns: 1fr; }.reset-button { width: 100%; }.filter-row { grid-template-columns: 1fr; }.feed-heading { align-items: start; flex-direction: column; }.feed-tabs { width: 100%; gap: 18px; overflow-x: auto; }.feed-tabs button { flex: none; font-size: 15px; }.feed-item { grid-template-columns: minmax(0, 1fr) 96px; gap: 16px; }.feed-copy h3 { font-size: 19px; }.news-sidebar { grid-template-columns: 1fr; } }
+@media (max-width: 680px) { .shell { width: min(100% - 24px, 1440px); }.wordmark span { font-size: 23px; }.subscribe-button { min-height: 36px; padding-inline: 12px; font-size: 10px; }.news-hero { width: 100%; grid-template-columns: 1fr; gap: 30px; padding-block: 58px 66px; border-inline: 0; }.news-hero h1 { font-size: clamp(42px, 13vw, 60px); }.featured-grid { grid-template-columns: 1fr; }.featured-side-grid { grid-template-columns: 1fr; }.featured-story, .featured-story.lead-story, .featured-side-grid .featured-story { display: block; padding: 0 0 28px; margin-bottom: 28px; border: 0; border-bottom: 1px solid var(--ink); }.featured-side-grid .featured-story:nth-child(n + 3), .featured-side-grid .featured-story:nth-child(2n) { padding: 0 0 28px; border: 0; border-bottom: 1px solid var(--ink); }.featured-story:last-child { margin-bottom: 0; }.story-copy { padding-top: 18px; }.search-row { grid-template-columns: 1fr; }.reset-button { width: 100%; }.filter-row { grid-template-columns: 1fr; }.feed-heading { align-items: start; flex-direction: column; }.feed-tabs { width: 100%; gap: 18px; overflow-x: auto; }.feed-tabs button { flex: none; font-size: 15px; }.feed-item { grid-template-columns: minmax(0, 1fr) 96px; gap: 16px; }.feed-copy h3 { font-size: 19px; }.news-sidebar { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .news-page * { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+:global(html[data-theme='dark']) { background:#111613; }
+:global(html[data-theme='dark'] body) { background:#111613 !important; }
+:global(html[data-theme='dark']) .news-page { --ink:#e8eee9; --paper:#111613; --muted:#a6b2aa; --emerald:#25a873; color-scheme:dark; -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; }
+:global(html[data-theme='dark']) .story-image,
+:global(html[data-theme='dark']) .feed-image { background:#1b2520; }
+:global(html[data-theme='dark']) .feed-item { border-bottom-color:rgba(232,238,233,.22); }
+:global(html[data-theme='dark']) .ranked-list li,
+:global(html[data-theme='dark']) .watch-list a { border-bottom-color:rgba(232,238,233,.2); }
+:global(html[data-theme='dark']) .filter-group,
+:global(html[data-theme='dark']) .year-field { --ms-bg:#111613; --ms-border-color:#e8eee9; --ms-dropdown-bg:#111613; --ms-dropdown-border-color:#e8eee9; --ms-option-color-pointed:#e8eee9; --ms-option-bg-pointed:#1b2520; --ms-option-color-selected:#111613; }
+:global(html[data-theme='dark']) .news-page .search-field input,
+:global(html[data-theme='dark']) .news-page .sort-field select,
+:global(html[data-theme='dark']) .news-page .year-field :deep(.multiselect) {
+  background:#18211d;
+  color:var(--ink);
+}
+:global(html[data-theme='dark']) .news-page .search-field input::placeholder {
+  color:#8f9d94;
+}
+:global(html[data-theme='dark']) .news-page .year-field :deep(.multiselect__single),
+:global(html[data-theme='dark']) .news-page .year-field :deep(.multiselect__input),
+:global(html[data-theme='dark']) .news-page .year-field :deep(.multiselect__content-wrapper) {
+  background:#18211d;
+  color:var(--ink);
+}
+:global(html[data-theme='dark']) .news-page .year-field :deep(.multiselect__option--highlight) {
+  background:#23352b;
+  color:var(--ink);
+}
 </style>
