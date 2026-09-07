@@ -642,9 +642,7 @@ class FinancialRatioUploadController extends Controller
                     $abs = abs($num);
 
                     if ($isUsd) {
-                        if ($abs < 1e6 && $abs > 50) {
-                            $fullUsd = $num * 1e3;
-                        } elseif ($abs <= 50) {
+                        if ($abs < 1e6) {
                             $fullUsd = $num * 1e6;
                         } else {
                             $fullUsd = $num;
