@@ -323,7 +323,11 @@ function showFullSummaryModal() {
           <span class="ch-grp ft-tabs" id="vlTabs"><button data-m="pe" class="on">P/E</button><button data-m="pb">P/BV</button><button data-m="ps">P/S</button></span>
         </div>
         <div class="vl-kpis" id="vlHead"></div>
-        <div class="rsk-cw h300"><canvas id="vlChart"></canvas></div>
+        <div class="rsk-cw h300 scroll-wrapper" style="overflow-x: auto; overflow-y: hidden;">
+          <div id="vlChartContainer" style="height: 100%; min-width: 100%;">
+            <canvas id="vlChart"></canvas>
+          </div>
+        </div>
         <div class="srcline" id="vlNote"></div>
       </div>
 

@@ -465,30 +465,6 @@ class BuildTerminalDataCommand extends Command
                 $f = (float)$val;
                 $abs = abs($f);
 
-                // 1. Jika nominal Rupiah penuh (abs >= 1e8, contoh 17.749.238.267.520 IDR), WAJIB bagi 1e9 menjadi Miliar IDR
-                if ($abs >= 1e8) {
-                    return round($f / 1e9, 2);
-                }
-                // 2. Jika nominal Jutaan IDR (abs >= 1e4), WAJIB bagi 1e3 menjadi Miliar IDR
-                if ($abs >= 1e4) {
-                    return round($f / 1e3, 2);
-                }
-
-                $isUsd = str_contains(strtolower((string)$curr), 'usd') || str_contains(strtolower((string)$curr), 'dollar');
-                if ($isUsd) {
-                    $rate = $getUsdRate($year);
-                    $usdFull = $f;
-                    if ($abs >= 1e8) {
-                        $usdFull = $f;
-                    } elseif ($abs >= 50) {
-                        $usdFull = $f * 1e3;
-                    } else {
-                        $usdFull = $f * 1e6;
-                    }
-                    $idrFull = $usdFull * $rate;
-                    return round($idrFull / 1e9, 2);
-                }
-
                 $unitLower = strtolower(trim((string)$unit));
                 if (str_contains($unitLower, 'billion') || str_contains($unitLower, 'miliar') || $unitLower === 'b') {
                     return round($f, 2);
@@ -500,6 +476,31 @@ class BuildTerminalDataCommand extends Command
                     return round($f / 1e6, 2);
                 }
 
+                $isUsd = str_contains(strtolower((string)$curr), 'usd') || str_contains(strtolower((string)$curr), 'dollar');
+                if ($isUsd) {
+                    $rate = $getUsdRate($year);
+                    $usdFull = $f;
+                    if ($abs >= 1e6) { // Asumsi USD penuh
+                        $usdFull = $f;
+                    } elseif ($abs >= 50) { // Asumsi ribuan USD (jarang)
+                        $usdFull = $f * 1e3;
+                    } else { // Asumsi Jutaan USD
+                        $usdFull = $f * 1e6;
+                    }
+                    $idrFull = $usdFull * $rate;
+                    return round($idrFull / 1e9, 2);
+                }
+
+                // Heuristik jika unit tidak diset atau tidak terdeteksi (Fallback)
+                if ($abs >= 1e6) {
+                    // >= 1 Juta Rupiah penuh. Jika ini Jutaan IDR, berarti 1.000 Triliun (mustahil untuk non-bank, dan bank besar pun total asetnya ~2000T, jarang pos spesifik segitu besar, jadi sangat aman membagi 1e9)
+                    return round($f / 1e9, 2);
+                }
+                if ($abs >= 1e3) {
+                    // Antara 1.000 s/d 1.000.000. Kemungkinan besar ini Jutaan IDR (1 Miliar s/d 1.000 Miliar)
+                    return round($f / 1e3, 2);
+                }
+                // Di bawah 1.000, kemungkinan sudah dalam Miliar IDR
                 return round($f, 2);
             };
 
@@ -756,10 +757,36 @@ class BuildTerminalDataCommand extends Command
                 }
                 $shArr[] = $rawShares;
 
-                // Hitung / Derive EPS & BVPS jika null di data kuartalan Sectors API
-                $epsVal = $f->eps !== null ? (float)$f->eps : null;
-                if (($epsVal === null || $epsVal > 10000) && $rawShares > 0 && $poVal !== null && $poVal != 0) {
-                    $epsVal = round(($poVal * 1e9) / $rawShares, 2);
+                // Hitung Laba TTM (Laba Bersih Entitas Induk 4 Kuartal Terakhir)
+                $ttmPo = null;
+                $poCount = count($po);
+                if ($poCount >= 4) {
+                    $p1 = $po[$poCount - 1];
+                    $p2 = $po[$poCount - 2];
+                    $p3 = $po[$poCount - 3];
+                    $p4 = $po[$poCount - 4];
+                    if ($p1 !== null && $p2 !== null && $p3 !== null && $p4 !== null) {
+                        $ttmPo = $p1 + $p2 + $p3 + $p4;
+                    }
+                } elseif ($poCount > 0) {
+                    // Jika data < 4 kuartal (misal emiten baru IPO), kita annualize (disetahunkan)
+                    $sum = 0;
+                    $validCount = 0;
+                    for ($i = 0; $i < $poCount; $i++) {
+                        if ($po[$i] !== null) {
+                            $sum += $po[$i];
+                            $validCount++;
+                        }
+                    }
+                    if ($validCount > 0) {
+                        $ttmPo = ($sum / $validCount) * 4;
+                    }
+                }
+
+                // Kalkulasi EPS mutlak menggunakan Laba TTM / Lembar Saham
+                $epsVal = null;
+                if ($ttmPo !== null && $rawShares > 0) {
+                    $epsVal = round(($ttmPo * 1e9) / $rawShares, 2);
                 }
                 if ($epsVal === null && $stock->eps > 0) {
                     $epsVal = (float)$stock->eps;

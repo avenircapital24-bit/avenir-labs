@@ -9020,6 +9020,16 @@ function drawValuation(code) {
   }
 
   if (has && $('vlChart')) {
+    const container = $('vlChartContainer');
+    if (container) {
+      // Perkiraan ~4px per hari bursa, minimal 100% dari lebar layar
+      const reqWidth = Math.max(container.parentElement.clientWidth, S.dates.length * 4);
+      container.style.width = reqWidth + 'px';
+      // Auto-scroll ke kanan (data terbaru)
+      setTimeout(() => {
+        container.parentElement.scrollLeft = container.parentElement.scrollWidth;
+      }, 50);
+    }
     const band = sd != null ? [mean - sd, mean + sd] : null;
     VAL.charts.push(new Chart($('vlChart'), {
       type: 'line',
@@ -10524,7 +10534,7 @@ function fundRatio(dates, kind) {          // pe / pb dari harga harian
   const D = (typeof RISKDATA !== 'undefined' && RISKDATA) ? RISKDATA[active] : null;
   if (!D || !D.dates || !D.close) return dates.map(() => null);
   const px = {}; D.dates.forEach((d, i) => px[d] = D.close[i]);
-  return dates.map((d, i) => (per[i] > 0 && px[d]) ? px[d] / per[i] : null);
+  return dates.map((d, i) => (per[i] != null && per[i] !== 0 && px[d] != null) ? px[d] / per[i] : null);
 }
 
 /* boot dijalankan paling akhir: seluruh const (FINDATA, IND_DEFS, dsb) harus
