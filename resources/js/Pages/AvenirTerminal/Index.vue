@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, onMounted, onUnmounted, nextTick } from 'vue';
 import { Head } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import AppLoader from '@/Components/AppLoader.vue';
@@ -23,15 +23,15 @@ const dataWarning = ref(null);
 const loaderSubtitle = ref('Menyiapkan 9 Modul Analisis, Engine Grafik, & Master Dataset Emiten');
 
 const tabNameMap = {
-  financial: 'Fundamental (FA)',
-  fs: 'Finansial (FS)',
-  risk: 'Technical & Risk (TA)',
-  trx: 'Transaksi (TX)',
-  pola: 'Pola (PT)',
-  algo: 'Algo (AL)',
-  quant: 'Quant (QT)',
-  flow: 'Flow (FL)',
-  profile: 'Profile (PF)'
+  financial: 'Fundamental',
+  fs: 'Finansial',
+  risk: 'Technical & Risk',
+  trx: 'Transaksi',
+  pola: 'Pola',
+  algo: 'Algo',
+  quant: 'Quant',
+  flow: 'Flow',
+  profile: 'Profile'
 };
 
 let progressInterval = null;
@@ -54,6 +54,17 @@ function verifyDataLoaded() {
     );
 }
 
+function triggerTabRender() {
+    setTimeout(() => {
+        if (typeof window.go === 'function') {
+            try { window.go('financial'); } catch(e){}
+        } else {
+            const btn = document.querySelector('.nv[data-v="financial"]') || document.querySelector('.nv');
+            if (btn) btn.click();
+        }
+    }, 60);
+}
+
 function markComplete(timer) {
     if (!verifyDataLoaded()) {
         return;
@@ -65,16 +76,9 @@ function markComplete(timer) {
         isTerminalLoading.value = false;
         dataWarning.value = null;
         nextTick(() => {
-            setTimeout(() => {
-                if (typeof window.go === 'function') {
-                    window.go('financial');
-                } else {
-                    const btn = document.querySelector('.nv[data-v="financial"]') || document.querySelector('.nv');
-                    if (btn) btn.click();
-                }
-            }, 50);
+            triggerTabRender();
         });
-    }, 200);
+    }, 150);
 }
 
 onMounted(() => {
@@ -85,14 +89,7 @@ onMounted(() => {
         loadProgress.value = 100;
         dataWarning.value = null;
         nextTick(() => {
-            setTimeout(() => {
-                if (typeof window.go === 'function') {
-                    window.go('financial');
-                } else {
-                    const btn = document.querySelector('.nv[data-v="financial"]') || document.querySelector('.nv');
-                    if (btn) btn.click();
-                }
-            }, 50);
+            triggerTabRender();
         });
         return;
     }
