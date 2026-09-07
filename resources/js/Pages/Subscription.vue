@@ -101,7 +101,7 @@ const defaultAnnualPackages = [
   {
     id: 'pro_tahun',
     name: 'Avenir Pro',
-    badge: 'Pro - Hemat',
+    badge: 'Pro',
     price: 999000,
     priceStr: '999.000',
     active_price: 599400,
@@ -117,7 +117,7 @@ const defaultAnnualPackages = [
   {
     id: 'plat_tahun',
     name: 'Avenir Platinum',
-    badge: 'Platinum - Best Value',
+    badge: 'Platinum',
     price: 1422000,
     priceStr: '1.422.000',
     active_price: 853200,
@@ -181,6 +181,15 @@ const monthlyConfig = {
   },
 };
 
+const monthlyPackageOrder = ['pro_bulan', 'plat_bulan', 'bundle_bulan'];
+const annualPackageOrder = ['pro_tahun', 'plat_tahun', 'bundle_tahun'];
+
+const sortPackages = (packages, order) => [...packages].sort((a, b) => {
+  const aIndex = order.indexOf(a.id);
+  const bIndex = order.indexOf(b.id);
+  return (aIndex === -1 ? order.length : aIndex) - (bIndex === -1 ? order.length : bIndex);
+});
+
 const annualConfig = {
   pro_tahun: {
     name: 'Avenir Pro',
@@ -223,69 +232,54 @@ const annualConfig = {
   },
 };
 
-const activePackages = computed(() => {
-  if (billingCycle.value === 'bulan') {
-    if (!props.packages || props.packages.length === 0) {
-      return defaultMonthlyPackages;
-    }
-    const filtered = props.packages.filter(
-      (p) => p.id === 'trial' || p.id.endsWith('_bulan') || p.period?.toLowerCase().includes('bulan')
-    );
-    if (filtered.length === 0) return defaultMonthlyPackages;
-    const hasTrial = filtered.some((p) => p.id === 'trial');
-    const packages = hasTrial ? filtered : [defaultMonthlyPackages[0], ...filtered];
-    return packages.map((p) => {
-      if (p.id === 'trial') {
-        return {
-          ...defaultMonthlyPackages[0],
-          ...p,
-          id: 'trial',
-          name: p.name || 'Free Tier',
-          badge: p.badge || '7 hari gratis',
-          price: 0,
-          priceStr: '0',
-          active_price: 0,
-          activePriceStr: '0',
-          durationDays: 7,
-          isTrial: true,
-          period: 'akses premium',
-          saveText: p.saveText || 'Coba akses premium selama 7 hari tanpa biaya.',
-        };
-      }
-      if (monthlyConfig[p.id]) {
-        return {
-          ...p,
-          ...monthlyConfig[p.id],
-        };
-      }
-      return p;
-    });
-  } else {
-    if (!props.packages || props.packages.length === 0) {
-      return defaultAnnualPackages;
-    }
-    const filtered = props.packages.filter(
-      (p) => p.id.endsWith('_tahun') || p.period?.toLowerCase().includes('tahun')
-    );
-    if (filtered.length === 0) return defaultAnnualPackages;
-    return filtered.map((p) => {
-      if (annualConfig[p.id]) {
-        return {
-          ...p,
-          ...annualConfig[p.id],
-          monthlyPriceStr: annualConfig[p.id].monthlyPriceStr || new Intl.NumberFormat('id-ID').format(Math.round((annualConfig[p.id].active_price || p.active_price || 0) / 12)),
-        };
-      }
+const monthlyPackages = computed(() => {
+  if (!props.packages || props.packages.length === 0) {
+    return defaultMonthlyPackages.filter((p) => !p.isTrial);
+  }
+
+  const filtered = props.packages.filter(
+    (p) => p.id.endsWith('_bulan') || p.period?.toLowerCase().includes('bulan')
+  );
+  if (filtered.length === 0) return defaultMonthlyPackages.filter((p) => !p.isTrial);
+
+  return sortPackages(filtered.map((p) => monthlyConfig[p.id] ? {
+    ...p,
+    ...monthlyConfig[p.id],
+  } : p), monthlyPackageOrder);
+});
+
+const annualPackages = computed(() => {
+  if (!props.packages || props.packages.length === 0) {
+    return defaultAnnualPackages;
+  }
+
+  const filtered = props.packages.filter(
+    (p) => p.id.endsWith('_tahun') || p.period?.toLowerCase().includes('tahun')
+  );
+  if (filtered.length === 0) return defaultAnnualPackages;
+
+  return sortPackages(filtered.map((p) => {
+    if (annualConfig[p.id]) {
       return {
         ...p,
-        monthlyPriceStr: p.monthlyPriceStr || new Intl.NumberFormat('id-ID').format(Math.round((p.active_price || p.price || 0) / 12)),
+        ...annualConfig[p.id],
+        monthlyPriceStr: annualConfig[p.id].monthlyPriceStr || new Intl.NumberFormat('id-ID').format(Math.round((annualConfig[p.id].active_price || p.active_price || 0) / 12)),
       };
-    });
-  }
+    }
+    return {
+      ...p,
+      monthlyPriceStr: p.monthlyPriceStr || new Intl.NumberFormat('id-ID').format(Math.round((p.active_price || p.price || 0) / 12)),
+    };
+  }), annualPackageOrder);
 });
+
+const activePackages = computed(() => (
+  billingCycle.value === 'bulan' ? monthlyPackages.value : annualPackages.value
+));
 
 // Payment Modal State
 const isModalOpen = ref(false);
+const isTrialInfoOpen = ref(!props.isSubscriber && !['pending', 'active'].includes(props.status));
 const activeStep = ref(1); // 1: Bank Info, 2: Upload Proof, 3: Success
 const selectedPackage = ref(null);
 const fileInput = ref(null);
@@ -365,6 +359,11 @@ const handleSelectPackage = (pkg) => {
   uploadError.value = null;
   activeStep.value = 1;
   isModalOpen.value = true;
+};
+
+const startTrial = () => {
+  isTrialInfoOpen.value = false;
+  handleSelectPackage(defaultMonthlyPackages[0]);
 };
 
 const getAlertTheme = () => {
@@ -501,13 +500,21 @@ const handleCloseModal = () => {
             <p class="eyebrow">PILIH AKSES</p>
             <h2 id="pricing-title">Pilih akses yang Anda perlukan.</h2>
           </div>
-          <div class="billing-toggle" aria-label="Pilih periode tagihan">
-            <button type="button" :class="{ active: billingCycle === 'bulan' }" :aria-pressed="billingCycle === 'bulan'" @click="billingCycle = 'bulan'">Bulanan</button>
-            <button type="button" :class="{ active: billingCycle === 'tahun' }" :aria-pressed="billingCycle === 'tahun'" @click="billingCycle = 'tahun'">Tahunan <span>HEMAT S/D 50%</span></button>
+          <div class="billing-toggle-wrap">
+            <span class="billing-saving-badge">HEMAT S/D 50%</span>
+            <div class="billing-toggle" aria-label="Pilih periode tagihan">
+              <button type="button" :class="{ active: billingCycle === 'bulan' }" :aria-pressed="billingCycle === 'bulan'" @click="billingCycle = 'bulan'">Bulanan</button>
+              <button type="button" :class="{ active: billingCycle === 'tahun' }" :aria-pressed="billingCycle === 'tahun'" @click="billingCycle = 'tahun'">Tahunan</button>
+            </div>
           </div>
         </div>
 
-        <div v-if="activePackages.length" class="pricing-grid">
+        <div class="pricing-cycle-summary" aria-live="polite">
+          <strong>{{ billingCycle === 'bulan' ? 'Paket Bulanan' : 'Paket Tahunan' }}</strong>
+          <span>{{ billingCycle === 'bulan' ? 'Bayar untuk akses 30 hari.' : 'Bayar sekali untuk akses 1 tahun dengan biaya efektif per bulan yang lebih rendah.' }}</span>
+        </div>
+
+        <div v-if="activePackages.length" :key="billingCycle" class="pricing-grid">
           <article
             v-for="pkg in activePackages"
             :key="pkg.id"
@@ -525,16 +532,11 @@ const handleCloseModal = () => {
                 <template v-else-if="pkg.has_active_discount"><del>Rp {{ pkg.priceStr }}</del><span>DISKON {{ pkg.discount_percent }}%</span></template>
                 <span v-else>HARGA REGULER</span>
               </div>
-              <div class="price-row" :class="{ 'is-free': pkg.isTrial }">
-              <template v-if="pkg.isTrial">
-                <strong>Gratis</strong><small>selama 7 hari</small>
-              </template>
-              <template v-else>
-                <span>Rp</span><strong>{{ pkg.durationDays > 31 ? pkg.monthlyPriceStr : (pkg.has_active_discount ? pkg.activePriceStr : pkg.priceStr) }}</strong><small>/ bulan</small>
-              </template>
+              <div class="price-row">
+                <span>Rp</span><strong>{{ pkg.has_active_discount ? pkg.activePriceStr : pkg.priceStr }}</strong><small>{{ pkg.durationDays > 31 ? '/ tahun' : '/ bulan' }}</small>
               </div>
-              <p v-if="pkg.isTrial" class="monthly-note">Tanpa biaya dan tanpa komitmen.</p>
-              <p v-else-if="pkg.durationDays > 31" class="monthly-note">Total {{ pkg.has_active_discount ? pkg.activePriceStr : pkg.priceStr }} per tahun.</p>
+              <p v-if="pkg.durationDays > 31" class="annual-total"><span>Setara per bulan</span><strong>Rp {{ pkg.monthlyPriceStr }}</strong><small>/ bulan</small></p>
+              <p v-if="pkg.durationDays > 31" class="monthly-note">Dibayar satu kali untuk akses selama 1 tahun.</p>
               <p v-else class="monthly-note">Harga transparan per bulan.</p>
               <button type="button" class="plan-button" @click="handleSelectPackage(pkg)">PILIH PAKET</button>
               <small class="save-note">{{ pkg.saveText }}</small>
@@ -590,6 +592,22 @@ const handleCloseModal = () => {
     </main>
 
     <NewFooter />
+
+    <Transition name="fade">
+      <div v-if="isTrialInfoOpen" class="trial-overlay" role="dialog" aria-modal="true" aria-labelledby="trial-title" @click.self="isTrialInfoOpen = false">
+        <div class="trial-box">
+          <button class="trial-close" type="button" aria-label="Tutup informasi trial" @click="isTrialInfoOpen = false">TUTUP</button>
+          <p class="eyebrow">AKSES PERKENALAN</p>
+          <h2 id="trial-title">Coba akses premium selama 7 hari.</h2>
+          <p>Baca riset dan gunakan perangkat Avenir tanpa biaya selama masa trial. Tidak ada perpanjangan otomatis.</p>
+          <div class="trial-points"><span>7 HARI</span><span>GRATIS</span><span>TANPA KOMITMEN</span></div>
+          <div class="trial-actions">
+            <button type="button" class="primary-action" @click="startTrial">MULAI TRIAL GRATIS</button>
+            <button type="button" class="secondary-action" @click="isTrialInfoOpen = false">LIHAT PAKET</button>
+          </div>
+        </div>
+      </div>
+    </Transition>
 
     <Transition name="fade">
       <div v-if="isModalOpen" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="payment-title" @click.self="handleCloseModal">
@@ -710,12 +728,15 @@ const handleCloseModal = () => {
 .section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 28px; flex-wrap: wrap; margin-bottom: 36px; }
 .section-heading .eyebrow { margin-bottom: 10px; }
 .section-heading h2, .comparison-heading h2, .faq-intro h2 { margin: 0; font-size: clamp(30px, 3.4vw, 50px); font-weight: 900; letter-spacing: -.05em; line-height: 1.02; }
+.billing-toggle-wrap { position: relative; flex: none; padding-top: 22px; }
+.billing-saving-badge { position: absolute; top: 0; right: 0; padding: 3px 7px; background: var(--emerald); color: var(--paper); font-size: 9px; font-weight: 900; letter-spacing: .07em; line-height: 1; }
 .billing-toggle { display: flex; flex: none; border: 1px solid var(--ink); }
 .billing-toggle button { min-height: 46px; display: inline-flex; align-items: center; gap: 10px; padding: 0 18px; border: 0; border-right: 1px solid var(--ink); background: var(--paper); font-size: 12px; font-weight: 800; cursor: pointer; transition: background-color 160ms ease, color 160ms ease; }
 .billing-toggle button:last-child { border-right: 0; }
 .billing-toggle button.active { background: var(--ink); color: var(--paper); }
-.billing-toggle button span { color: var(--emerald); font-size: 9px; font-weight: 900; letter-spacing: .06em; }
-.pricing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); align-items: stretch; border-left: 1px solid var(--ink); }
+.pricing-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; border-left: 1px solid var(--ink); }
+.pricing-cycle-summary { display: flex; align-items: baseline; gap: 10px; margin: 0 0 14px; color: var(--muted); font-size: 12px; }
+.pricing-cycle-summary strong { color: var(--ink); font-size: 12px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; }
 .pricing-card { position: relative; min-width: 0; display: flex; flex-direction: column; min-height: 100%; border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink); background: var(--paper); transition: transform 180ms ease, background-color 180ms ease; }
 .pricing-card:hover { transform: translateY(-3px); }
 .pricing-card.featured-tier { background: #f0f8f4; }
@@ -736,6 +757,10 @@ const handleCloseModal = () => {
 .price-row.is-free strong { color: var(--emerald); font-size: clamp(30px, 3vw, 42px); letter-spacing: -.04em; }
 .free-tier { border-top: 4px solid var(--emerald); }
 .free-tier .plan-label { background: var(--ink); }
+.annual-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 14px 0 0; padding-top: 14px; border-top: 1px solid rgba(17, 23, 19, .18); font-variant-numeric: tabular-nums; }
+.annual-total span { width: 100%; color: var(--muted); font-size: 10px; font-weight: 900; letter-spacing: .07em; text-transform: uppercase; }
+.annual-total strong { font-size: 16px; font-weight: 900; letter-spacing: -.02em; }
+.annual-total small { color: var(--muted); font-size: 11px; }
 .monthly-note { min-height: 22px; margin: 14px 0 30px; color: var(--muted); font-size: 12px; }
 .plan-button { width: 100%; min-height: 50px; margin-top: auto; border: 1px solid var(--ink); background: var(--ink); color: var(--paper) !important; font-size: 11px; font-weight: 900; letter-spacing: .08em; cursor: pointer; transition: background-color 160ms ease, color 160ms ease, transform 160ms ease; }
 .featured-tier .plan-button { background: var(--emerald); border-color: var(--emerald); }
@@ -809,6 +834,16 @@ const handleCloseModal = () => {
 .success-mark { width: 56px; height: 56px; margin: 0 auto 16px; border: 2px solid var(--emerald); background: #f0f8f4; color: var(--emerald); display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 900; }
 .success-step h2, .success-step .modal-subtitle { text-align: center; }
 
+.trial-overlay { position: fixed; inset: 0; z-index: 101; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(17, 23, 19, .72); backdrop-filter: blur(4px); }
+.trial-box { position: relative; width: min(100%, 500px); padding: clamp(30px, 5vw, 52px); border: 2px solid var(--ink); background: var(--paper); box-shadow: 12px 12px 0 var(--emerald); }
+.trial-box .eyebrow { margin-bottom: 14px; }
+.trial-box h2 { max-width: 12ch; margin: 0 0 16px; font-size: clamp(30px, 4vw, 44px); font-weight: 900; letter-spacing: -.05em; line-height: 1; }
+.trial-box > p:not(.eyebrow) { max-width: 42ch; margin: 0; color: var(--muted); font-size: 14px; line-height: 1.65; }
+.trial-close { position: absolute; top: 18px; right: 18px; border: 1px solid var(--ink); background: transparent; padding: 6px 10px; font-size: 10px; font-weight: 900; letter-spacing: .08em; cursor: pointer; }
+.trial-points { display: flex; flex-wrap: wrap; gap: 8px; margin: 28px 0; }
+.trial-points span { padding: 6px 8px; border: 1px solid var(--ink); font-size: 10px; font-weight: 900; letter-spacing: .07em; }
+.trial-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
 .fade-enter-active, .fade-leave-active { transition: opacity 200ms ease; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
 
@@ -825,6 +860,9 @@ const handleCloseModal = () => {
   .status-banner { flex-direction: column; align-items: flex-start; }
   .banner-action { width: 100%; text-align: center; }
   .section-heading { align-items: flex-start; flex-direction: column; }
+  .pricing-cycle-summary { align-items: flex-start; flex-direction: column; gap: 3px; }
+  .pricing-grid { grid-template-columns: 1fr; border-left: 0; }
+  .pricing-card { border-left: 1px solid var(--ink); }
   .comparison-heading, .faq-section { grid-template-columns: 1fr; }
   .faq-section { gap: 54px; }
   .faq-intro { position: static; }
@@ -840,17 +878,17 @@ const handleCloseModal = () => {
   .status-section { width: 100%; padding-top: 0; }
   .status-banner { border-inline: 0; }
   .pricing-section { padding-top: 66px; padding-bottom: 74px; }
+  .billing-toggle-wrap { width: 100%; }
   .billing-toggle { width: 100%; }
   .billing-toggle button { flex: 1; justify-content: center; padding-inline: 10px; }
-  .billing-toggle button span { display: none; }
-  .pricing-grid { grid-template-columns: 1fr; border-left: 0; }
-  .pricing-card { border-left: 1px solid var(--ink); }
   .plan-body { min-height: 360px; }
   .comparison-section { padding-block: 64px 70px; }
   .comparison-heading { gap: 28px; }
   .faq-section { padding-top: 72px; padding-bottom: 78px; }
   .modal-overlay { padding: 12px; }
   .modal-box { max-height: calc(100dvh - 24px); padding: 42px 22px 24px; box-shadow: 8px 8px 0 var(--emerald); }
+  .trial-overlay { padding: 12px; }
+  .trial-box { padding: 44px 22px 26px; box-shadow: 8px 8px 0 var(--emerald); }
   .account-detail, .amount-detail { grid-template-columns: 1fr; }
   .amount-detail strong { grid-column: auto; }
 }
@@ -953,12 +991,18 @@ const handleCloseModal = () => {
 
 :global(html[data-theme='dark']) .subscription-home .original-price,
 :global(html[data-theme='dark']) .subscription-home .monthly-note,
+:global(html[data-theme='dark']) .subscription-home .annual-total span,
+:global(html[data-theme='dark']) .subscription-home .annual-total small,
 :global(html[data-theme='dark']) .subscription-home .save-note,
 :global(html[data-theme='dark']) .subscription-home .price-row small,
 :global(html[data-theme='dark']) .subscription-home .pricing-card.featured-tier .original-price,
 :global(html[data-theme='dark']) .subscription-home .pricing-card.featured-tier .monthly-note,
 :global(html[data-theme='dark']) .subscription-home .pricing-card.featured-tier .save-note {
   color: #a6b2aa;
+}
+
+:global(html[data-theme='dark']) .subscription-home .annual-total {
+  border-top-color: rgba(232, 238, 233, .26);
 }
 
 :global(html[data-theme='dark']) .subscription-home .plan-button {

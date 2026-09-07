@@ -373,7 +373,7 @@ const openAuth = (tab = 'login') => {
         <div v-else class="empty-box">
           <strong>Belum ada Contributor Research terdaftar.</strong>
           <p>Jadilah analis pertama yang mempublikasikan riset ekuitas terkurasi bersama ekosistem Avenir.</p>
-          <Link :href="route('mitra.register')" class="btn-primary" style="display: inline-block; margin-top: 14px;">
+        <Link :href="route('mitra.register')" class="btn-primary empty-box-action">
             DAFTAR SEBAGAI CONTRIBUTOR PERTAMA
           </Link>
         </div>
@@ -741,18 +741,15 @@ const openAuth = (tab = 'login') => {
 .pillars-strip {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  border-inline: 1px solid var(--ink);
-  border-bottom: 1px solid var(--ink);
+  gap: 14px;
+  padding-block: 20px 0;
   background: var(--paper);
 }
 .pillar-item {
   padding: clamp(24px, 3vw, 36px);
-  border-right: 1px solid var(--ink);
+  border: 1px solid var(--ink);
   display: flex;
   flex-direction: column;
-}
-.pillar-item:last-child {
-  border-right: 0;
 }
 .pillar-num {
   color: var(--emerald);
@@ -778,8 +775,6 @@ const openAuth = (tab = 'login') => {
 /* General Content Section & Section Heading (Exact match with Home.vue) */
 .content-section {
   padding-block: clamp(64px, 7vw, 92px);
-  border-inline: 1px solid var(--ink);
-  border-bottom: 1px solid var(--ink);
 }
 .section-heading {
   display: flex;
@@ -818,16 +813,13 @@ const openAuth = (tab = 'login') => {
 .channels-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  border: 1px solid var(--ink);
+  gap: 20px;
 }
 .channel-card {
   padding: clamp(28px, 3.6vw, 44px);
-  border-right: 1px solid var(--ink);
+  border: 1px solid var(--ink);
   display: flex;
   flex-direction: column;
-}
-.channel-card:last-child {
-  border-right: 0;
 }
 .highlight-card {
   background: #f7faf8;
@@ -897,16 +889,13 @@ const openAuth = (tab = 'login') => {
 .workflow-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  border: 1px solid var(--ink);
+  gap: 20px;
 }
 .workflow-step {
   padding: clamp(28px, 3.2vw, 40px);
-  border-right: 1px solid var(--ink);
+  border: 1px solid var(--ink);
   display: flex;
   flex-direction: column;
-}
-.workflow-step:last-child {
-  border-right: 0;
 }
 .step-num {
   font-size: 11px;
@@ -988,20 +977,13 @@ const openAuth = (tab = 'login') => {
 .pool-metrics {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  border: 1px solid var(--ink);
+  gap: 14px;
 }
 .metric-box {
   padding: clamp(20px, 2.5vw, 30px);
-  border-right: 1px solid var(--ink);
-  border-bottom: 1px solid var(--ink);
+  border: 1px solid var(--ink);
   display: flex;
   flex-direction: column;
-}
-.metric-box:nth-child(2n) {
-  border-right: 0;
-}
-.metric-box:nth-child(3), .metric-box:nth-child(4) {
-  border-bottom: 0;
 }
 .box-num {
   font-size: 11px;
@@ -1028,13 +1010,11 @@ const openAuth = (tab = 'login') => {
 .contributors-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
-  border-left: 1px solid var(--ink);
-  border-top: 1px solid var(--ink);
+  gap: 18px;
 }
 .contributor-card {
   padding: 26px;
-  border-right: 1px solid var(--ink);
-  border-bottom: 1px solid var(--ink);
+  border: 1px solid var(--ink);
   background: var(--paper);
   display: flex;
   flex-direction: column;
@@ -1132,6 +1112,7 @@ const openAuth = (tab = 'login') => {
   color: var(--muted);
   font-size: 14px;
 }
+.empty-box-action { margin-top: 14px; }
 
 /* Signature CTA Section (Home.vue style) */
 .subscription-section {
@@ -1213,9 +1194,8 @@ const openAuth = (tab = 'login') => {
 .standards-strip {
   display: flex;
   flex-wrap: wrap;
-  border-inline: 1px solid var(--ink);
-  border-bottom: 1px solid var(--ink);
-  background: #f0f4f1;
+  gap: 10px;
+  padding-bottom: 22px;
 }
 .standard-cell {
   flex: 1 1 200px;
@@ -1224,21 +1204,17 @@ const openAuth = (tab = 'login') => {
   align-items: center;
   justify-content: center;
   padding: 10px 16px;
-  border-right: 1px solid var(--ink);
+  border: 1px solid var(--ink);
+  background: #f0f4f1;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: .04em;
   text-align: center;
 }
-.standard-cell:last-child {
-  border-right: 0;
-}
-
 /* Disclaimer Strip */
 .disclaimer-strip {
   padding: 36px 0;
-  border-inline: 1px solid var(--ink);
-  border-bottom: 1px solid var(--ink);
+  border-top: 1px solid var(--ink);
 }
 .disclaimer-strip p {
   margin: 0;
@@ -1263,12 +1239,6 @@ const openAuth = (tab = 'login') => {
   .pillars-strip {
     grid-template-columns: 1fr 1fr;
   }
-  .pillar-item:nth-child(2) {
-    border-right: 0;
-  }
-  .pillar-item:nth-child(1), .pillar-item:nth-child(2) {
-    border-bottom: 1px solid var(--ink);
-  }
 }
 
 @media (max-width: 820px) {
@@ -1282,21 +1252,13 @@ const openAuth = (tab = 'login') => {
     grid-template-columns: 1fr;
   }
   .channel-card {
-    border-right: 0;
-    border-bottom: 1px solid var(--ink);
-  }
-  .channel-card:last-child {
-    border-bottom: 0;
+    border: 1px solid var(--ink);
   }
   .workflow-grid {
     grid-template-columns: 1fr;
   }
   .workflow-step {
-    border-right: 0;
-    border-bottom: 1px solid var(--ink);
-  }
-  .workflow-step:last-child {
-    border-bottom: 0;
+    border: 1px solid var(--ink);
   }
   .pool-layout {
     grid-template-columns: 1fr;
@@ -1329,21 +1291,13 @@ const openAuth = (tab = 'login') => {
     grid-template-columns: 1fr;
   }
   .pillar-item {
-    border-right: 0;
-    border-bottom: 1px solid var(--ink);
-  }
-  .pillar-item:last-child {
-    border-bottom: 0;
+    border: 1px solid var(--ink);
   }
   .pool-metrics {
     grid-template-columns: 1fr;
   }
   .metric-box {
-    border-right: 0;
-    border-bottom: 1px solid var(--ink);
-  }
-  .metric-box:last-child {
-    border-bottom: 0;
+    border: 1px solid var(--ink);
   }
   .metrics-row {
     grid-template-columns: 1fr 1fr;
