@@ -9057,7 +9057,22 @@ function drawValuation(code) {
             }
         },
         scales: { 
-            x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6, autoSkip: true, maxRotation: 45, minRotation: 0 } }, 
+            x: { 
+                ...grid, 
+                ticks: { 
+                    color: C.mut, 
+                    maxTicksLimit: 5, 
+                    maxRotation: 0,
+                    callback: function(val, index) {
+                        const lbl = this.getLabelForValue(val);
+                        if (!lbl) return '';
+                        const d = new Date(lbl);
+                        if (isNaN(d)) return lbl;
+                        const m = d.toLocaleString('id-ID', { month: 'short' });
+                        return m + ' ' + d.getFullYear().toString().slice(-2);
+                    }
+                } 
+            }, 
             y: { ...grid, position: 'right' } 
         }
       }
