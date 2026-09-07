@@ -23,7 +23,7 @@ if (typeof window !== 'undefined') {
   window.RISKDATA = RISKDATA;
   window.FLOWDATA = FLOWDATA;
 }
-function rdDeriv(raw) {
+function rdQrealDeriv(raw) {
   const d = { ...raw };
   for (const c in d) {
     if (!d[c].labels) {
@@ -433,14 +433,14 @@ function renderFMap(){
     el.addEventListener('click',()=>openDetail(el.dataset.c));
   });
 }
-function renderQuant(full=true){
+function renderQuantScreener(full=true){
   if(full) renderSliders();
   const tot=Object.values(W).reduce((a,b)=>a+b,0); const el=$('#wsum'); if(el)el.textContent=(tot*100).toFixed(0)+'%';
   $('#q-gate').classList.toggle('on',qGate);
   renderQStrip();renderDecile();renderQTbl();renderCorr();renderFMap();
 }
-if($('#w-reset'))$('#w-reset').addEventListener('click',()=>{W={...W0};renderQuant(true);});
-if($('#q-gate'))$('#q-gate').addEventListener('click',()=>{qGate=!qGate;renderQuant(false);});
+if($('#w-reset'))$('#w-reset').addEventListener('click',()=>{W={...W0};renderQuantScreener(true);});
+if($('#q-gate'))$('#q-gate').addEventListener('click',()=>{qGate=!qGate;renderQuantScreener(false);});
 
 
 /* ---------- INCOME ---------- */
@@ -751,18 +751,9 @@ function renderDChart(){
 let finSel={ind:'eps', inc:'rev', bs:'comp', cf:'cfo'};
 let finConf=null;
 
-/* PRNG deterministik per emiten supaya dummy stabil (tidak berubah tiap render) */
-function seedRand(str){let h=2166136261;for(let k=0;k<str.length;k++){h^=str.charCodeAt(k);h=Math.imul(h,16777619);}return()=>{h+=0x6D2B79F5;let t=h;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};}
 
-/* Bangun N kuartal ke belakang dari snapshot emiten. Semua nilai fundamental dalam miliar IDR.
-   Jika emiten punya data kuartalan ASLI di QREAL (dari Sectors API), pakai itu. */
-  if (i.roa != null) out.roa[L]=i.roa;
-  if (i.npm != null) out.npm[L]=i.npm;
-  if (i.per != null) out.per[L]=i.per;
-  if (i.pbv != null) out.pbv[L]=i.pbv;
-  out.px[L]=px0;
-  return out;
-}
+
+
 
 /* YoY (%) kuartalan: kuartal k vs k-4 */
 function yoyQ(vals){return vals.map((v,k)=>{if(v==null||!isFinite(v))return null;const b=vals[k-4];if(b==null||!isFinite(b)||b===0)return null;return (v-b)/Math.abs(b)*100;});}
