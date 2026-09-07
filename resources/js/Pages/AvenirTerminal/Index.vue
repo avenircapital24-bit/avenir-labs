@@ -64,7 +64,17 @@ function markComplete(timer) {
     setTimeout(() => {
         isTerminalLoading.value = false;
         dataWarning.value = null;
-    }, 300);
+        nextTick(() => {
+            setTimeout(() => {
+                if (typeof window.go === 'function') {
+                    window.go('financial');
+                } else {
+                    const btn = document.querySelector('.nv[data-v="financial"]') || document.querySelector('.nv');
+                    if (btn) btn.click();
+                }
+            }, 50);
+        });
+    }, 200);
 }
 
 onMounted(() => {
@@ -74,6 +84,16 @@ onMounted(() => {
         isTerminalLoading.value = false;
         loadProgress.value = 100;
         dataWarning.value = null;
+        nextTick(() => {
+            setTimeout(() => {
+                if (typeof window.go === 'function') {
+                    window.go('financial');
+                } else {
+                    const btn = document.querySelector('.nv[data-v="financial"]') || document.querySelector('.nv');
+                    if (btn) btn.click();
+                }
+            }, 50);
+        });
         return;
     }
 
