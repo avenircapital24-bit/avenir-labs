@@ -256,8 +256,8 @@ function showFullSummaryModal() {
       <div class="chd">
         <div class="chd-left">
           <div class="t">
-            IHSG, Sektor &amp; Sub-Sektor
-            <button class="info-btn" @click="openCardInfo('IHSG, Sektor & Sub-Sektor', 'Perbandingan rasio agregat emiten terhadap rata-rata industri dan IHSG secara keseluruhan.')" title="Klik untuk penjelasan">ⓘ</button>
+            Pasar, Sektor &amp; Sub-Sektor
+            <button class="info-btn" @click="openCardInfo('Pasar, Sektor & Sub-Sektor', 'Perbandingan rasio agregat emiten terhadap rata-rata industri dan pasar secara keseluruhan.')" title="Klik untuk penjelasan">ⓘ</button>
           </div>
           <div class="h">rasio agregat IDX &middot; kuartalan</div>
         </div>
