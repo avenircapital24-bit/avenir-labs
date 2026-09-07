@@ -179,8 +179,10 @@ onUnmounted(() => {
 function initTerminalApp(loadScriptFn) {
     requestAnimationFrame(() => {
         if (typeof window.bootTerminal === 'function' && verifyDataLoaded()) {
-            window.bootTerminal();
-            markComplete(maxTimeoutTimer);
+            setTimeout(() => {
+                window.bootTerminal();
+                markComplete(maxTimeoutTimer);
+            }, 50);
             return;
         }
 
@@ -198,10 +200,12 @@ function initTerminalApp(loadScriptFn) {
         fetchScript('/js/avenir-terminal-data.js?v=3.2.0', 'avenir-terminal-data-script')
             .then(() => fetchScript('/js/avenir-terminal-engine.js?v=3.2.0', 'avenir-terminal-engine-script'))
             .then(() => {
-                if (typeof window.bootTerminal === 'function') {
-                    window.bootTerminal();
-                }
-                markComplete(maxTimeoutTimer);
+                setTimeout(() => {
+                    if (typeof window.bootTerminal === 'function') {
+                        window.bootTerminal();
+                    }
+                    markComplete(maxTimeoutTimer);
+                }, 50);
                 if (!document.getElementById('avenir-terminal-data-ext-script')) {
                     fetchScript('/js/avenir-terminal-data-extended.js?v=3.2.0', 'avenir-terminal-data-ext-script').catch(() => {});
                 }

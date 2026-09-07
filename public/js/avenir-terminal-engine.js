@@ -6722,7 +6722,7 @@ function getSecCode(secName) {
       const li = (() => { for (let i = IN.pe.length - 1; i >= 0; i--) if (IN.pe[i] != null) return i; return -1; })();
       const mk = INDDATA.market;
       const met = [['pe', 'P/E', '×', -1], ['pbv', 'P/BV', '×', -1], ['der', 'D/E', '×', -1], ['eps', 'EPS', ' IDR', 1]];
-      let t = `<tr><th class="lt">Metrik</th><th>${code}</th><th>${IN.n}</th><th>${SEC ? SEC.n : 'Sektor'}</th><th>Pasar</th><th>Posisi</th></tr>`;
+      let t = `<tr><th class="lt">Metrik</th><th>${code}</th><th>${IN.n}</th><th>${SEC ? SEC.n : 'Sektor'}</th><th>IHSG</th><th>Posisi</th></tr>`;
       met.forEach(([k, nama, u, dir]) => {
         const own = fnLast(F[k === 'pbv' ? 'pbv' : k]);
         const me = own ? own.v : null;
@@ -7014,7 +7014,7 @@ function drawValuation(code) {
       `<span class="s">${pctl == null ? '' : pctl < 30 ? 'murah relatif riwayatnya' : pctl > 70 ? 'mahal relatif riwayatnya' : 'di kisaran wajar'}</span></div>` +
       `<div class="vl-kpi"><span class="k">Rata-rata riwayat</span><span class="v">${nf(mean)}</span></div>` +
       `<div class="vl-kpi"><span class="k">${M === 'ps' ? 'Median ' : 'Sub-sektor '}${pmLabel}</span><span class="v" style="color:${C.cyn}">${nf(pmed)}</span></div>` +
-      (mkt != null ? `<div class="vl-kpi"><span class="k">Pasar (IDX)</span><span class="v" style="color:${C.mut}">${nf(mkt)}</span></div>` : '');
+      (mkt != null ? `<div class="vl-kpi"><span class="k">IHSG</span><span class="v" style="color:${C.mut}">${nf(mkt)}</span></div>` : '');
   }
 
   if (has && $('vlChart')) {
@@ -7030,7 +7030,7 @@ function drawValuation(code) {
           mean != null ? { label: 'Rata-rata riwayat', data: S.dates.map(() => mean), borderColor: C.mut, borderWidth: 1, borderDash: [5, 4], pointRadius: 0 } : null,
           subHist ? { label: 'Sub-sektor ' + (IN ? IN.n : ''), data: subHist, borderColor: C.cyn, borderWidth: 1.4, pointRadius: 0 } : null,
           secHist ? { label: 'Sektor ' + (SECI ? SECI.n : ''), data: secHist, borderColor: '#b794f6', borderWidth: 1.2, pointRadius: 0 } : null,
-          mktHist ? { label: 'Pasar IDX', data: mktHist, borderColor: 'rgba(122,128,140,.9)', borderWidth: 1.2, borderDash: [3, 3], pointRadius: 0 } : null,
+          mktHist ? { label: 'IHSG', data: mktHist, borderColor: 'rgba(122,128,140,.9)', borderWidth: 1.2, borderDash: [3, 3], pointRadius: 0 } : null,
           (M === 'ps' && pmed != null) ? { label: 'Median industri', data: S.dates.map(() => pmed), borderColor: C.cyn, borderWidth: 1, borderDash: [2, 3], pointRadius: 0 } : null,
         ].filter(Boolean)
       },
@@ -7435,6 +7435,7 @@ function AvMini(canvas, opt) {
   if (ro) ro.observe(cv);
 
   return {
+    cv,
     set(labels, series) {
       S.labels = labels; S.series = series;
       // bertumpu di kanan: kuartal terbaru yang paling relevan, sisanya digeser
@@ -7594,7 +7595,7 @@ function drawIncome(code) {
   const F = getOrBuildFinData(code), cv = document.getElementById('isChart');
   const hd = document.getElementById('isHead'), nt = document.getElementById('isNote');
   if (!F || !cv) return;
-  if (!FCH.is) FCH.is = AvMini(cv, { minBar: 54, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%',
+  if (!FCH.is || !FCH.is.cv || !FCH.is.cv.isConnected) FCH.is = AvMini(cv, { minBar: 54, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%',
     onInfo: i => { if (FCH._is) FCH._is(i); } });
   const M = { rev_q: ['Pendapatan', F.rev_q], ebt_q: ['Laba sebelum pajak', F.ebt_q],
               ni_q: ['Laba bersih', F.ni_q], po_q: ['Laba pemilik induk', F.po_q] }[FCH.isM];
@@ -7648,7 +7649,7 @@ function drawBalance(code) {
   const F = getOrBuildFinData(code), cv = document.getElementById('bsChart');
   const hd = document.getElementById('bsHead'), nt = document.getElementById('bsNote');
   if (!F || !cv) return;
-  if (!FCH.bs) FCH.bs = AvMini(cv, { minBar: 54, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%',
+  if (!FCH.bs || !FCH.bs.cv || !FCH.bs.cv.isConnected) FCH.bs = AvMini(cv, { minBar: 54, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%',
     onInfo: i => { if (FCH._bs) FCH._bs(i); } });
   let li = -1; for (let i = F.as.length - 1; i >= 0; i--) if (F.as[i] != null) { li = i; break; }
   if (FCH.bsM === 'comp') {
@@ -7705,7 +7706,7 @@ function drawCashflow(code) {
     if (FCH.cf) FCH.cf.set([], []);
     return;
   }
-  if (!FCH.cf) FCH.cf = AvMini(cv, { minBar: 54, fmt: _fmtM, onInfo: i => { if (FCH._cf) FCH._cf(i); } });
+  if (!FCH.cf || !FCH.cf.cv || !FCH.cf.cv.isConnected) FCH.cf = AvMini(cv, { minBar: 54, fmt: _fmtM, onInfo: i => { if (FCH._cf) FCH._cf(i); } });
   const L = Q.labels;
   const cfTTM = FCH.cfB !== 'q';
   const T = x => cfTTM ? ttmSum(x) : x;
@@ -7758,7 +7759,7 @@ function drawIndustry(code) {
     if (nt) nt.textContent = 'Sub-sektor emiten ini tidak ada di berkas rasio industri.';
     if (FCH.ix) FCH.ix.set([], []); return;
   }
-  if (!FCH.ix) FCH.ix = AvMini(cv, { minBar: 50, fmt: v => _nf(v, Math.abs(v) < 10 ? 2 : 0),
+  if (!FCH.ix || !FCH.ix.cv || !FCH.ix.cv.isConnected) FCH.ix = AvMini(cv, { minBar: 50, fmt: v => _nf(v, Math.abs(v) < 10 ? 2 : 0),
     onInfo: i => { if (FCH._ix) FCH._ix(i); } });
   const m = FCH.ixM || 'pe';
   const L = INDDATA.periods.map(p => `${p.slice(2, 4)} Q${(+p.slice(5, 7) + 2) / 3 | 0}`);
@@ -7784,13 +7785,13 @@ function drawIndustry(code) {
     hd.innerHTML = `<span class="ft-val">${_nf(IN[m][k], 2)}${u}</span>` +
       `<span class="ft-yoy" style="color:#4dd0e1">${IN.n}</span>` +
       (SEC ? `<span class="ft-yoy" style="color:#b794f6">${SEC.n} ${_nf(SEC[m][k], 2)}</span>` : '') +
-      (mk && mk[k] != null ? `<span class="ft-yoy" style="color:#7a808c">Pasar ${_nf(mk[k], 2)}</span>` : '') +
+      (mk && mk[k] != null ? `<span class="ft-yoy" style="color:#7a808c">IHSG ${_nf(mk[k], 2)}</span>` : '') +
       (own[k] != null ? `<span class="ft-yoy" style="color:#e0a940">${code} ${_nf(own[k], 2)}</span>` : '') +
       `<span class="ft-lbl">${L[k]}</span>`;
   };
   FCH._ix(null);
   if (nt) nt.innerHTML = `Batang biru = sub-sektor <b>${F.ss} ${IN.n}</b>, garis ungu = sektor` +
-    (SEC ? ` <b>${SEC.n}</b>` : '') + (mk ? ', garis abu = <b>Pasar IDX</b>' : '') +
+    (SEC ? ` <b>${SEC.n}</b>` : '') + (mk ? ', garis abu = <b>IHSG</b>' : '') +
     (own.some(x => x != null) ? `, garis kuning = <b>${code}</b>` : '') +
     ` &middot; sumber Summary Financial Ratio by Industry, ${INDDATA.periods[0]} – ${INDDATA.periods[INDDATA.periods.length - 1]}` +
     (mk ? '' : ' &middot; acuan pasar hanya tersedia untuk P/E dan P/BV');
@@ -8006,6 +8007,14 @@ function fundRatio(dates, kind) {          // pe / pb dari harga harian
 /* boot dijalankan paling akhir: seluruh const (FINDATA, IND_DEFS, dsb) harus
    sudah terinisialisasi sebelum render pertama. */
 function bootTerminal(){
+  FCH.is = null; FCH.bs = null; FCH.ft = null; FCH.cf = null; FCH.ix = null;
+  if (typeof _rc === 'function') _rc();
+  if (typeof _trxClear === 'function') _trxClear();
+  if (typeof _flClear === 'function') _flClear();
+  if (typeof _qlClear === 'function') _qlClear();
+  if (typeof _algClear === 'function') _algClear();
+  if (typeof _valClear === 'function') _valClear();
+
   $$('.nv').forEach(n => n.onclick = () => go(n.dataset.v));
   $$('.fk').forEach(n => n.onclick = () => go(n.dataset.v));
 
@@ -8024,6 +8033,10 @@ function bootTerminal(){
   setEmiten(start);
   if(!active) setEmiten(EMLIST[0].c);        // jaring pengaman
   go(hasFund(active)?'financial':'risk');
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('terminal-booted', { detail: { active: active } }));
+  }
 }
 window.bootTerminal = bootTerminal;
 bootTerminal();
