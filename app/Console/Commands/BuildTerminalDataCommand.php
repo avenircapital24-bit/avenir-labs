@@ -460,7 +460,7 @@ class BuildTerminalDataCommand extends Command
                 return 16000.0;
             };
 
-            $toB = function ($val, $curr = 'IDR', $year = null, $unit = null) use ($getUsdRate) {
+            $toB = function ($val, $curr = 'IDR', $year = null, $unit = null, $record = null) use ($getUsdRate) {
                 if ($val === null) return null;
                 $f = (float)$val;
                 $abs = abs($f);
@@ -504,17 +504,26 @@ class BuildTerminalDataCommand extends Command
                 }
 
                 // Heuristik jika unit tidak diset atau tidak terdeteksi (termasuk unit='full')
-                // Data IDX dari Excel parser disimpan dalam Juta IDR (range jutaan).
-                // Rupiah penuh (full IDR) umumnya bernilai >= 1e10.
-                if ($abs >= 1e10) {
+                // Menentukan skala berdasarkan total_assets atau revenue dari record yang sama
+                // agar semua field (termasuk yang nilainya kecil) menggunakan multiplier yang sama.
+                $refVal = $abs;
+                if ($record) {
+                    if (isset($record->total_assets) && abs((float)$record->total_assets) > 0) {
+                        $refVal = abs((float)$record->total_assets);
+                    } elseif (isset($record->revenue) && abs((float)$record->revenue) > 0) {
+                        $refVal = abs((float)$record->revenue);
+                    }
+                }
+
+                if ($refVal >= 1e10) {
                     // >= 10 Miliar Rupiah penuh → bagi 1e9 ke Miliar
                     return round($f / 1e9, 2);
                 }
-                if ($abs >= 1e6) {
+                if ($refVal >= 1e6) {
                     // 1 Juta s/d 10 Miliar: kemungkinan besar Juta IDR dari laporan IDX → bagi 1e3 ke Miliar
                     return round($f / 1e3, 2);
                 }
-                if ($abs >= 1e3) {
+                if ($refVal >= 1e3) {
                     // Antara 1.000 s/d 1.000.000: kemungkinan Miliar IDR
                     return round($f, 2);
                 }
@@ -538,7 +547,7 @@ class BuildTerminalDataCommand extends Command
             if (!$shares && isset($stock->book_value) && (float)$stock->book_value > 0) {
                 foreach ($allFinancials->reverse() as $fCheck) {
                     if ($fCheck->total_equity !== null && (float)$fCheck->total_equity > 0) {
-                        $eqValCheck = $toB($fCheck->total_equity, $fCheck->currency ?? 'IDR', $fCheck->year);
+                        $eqValCheck = $toB($fCheck->total_equity, $fCheck->currency ?? 'IDR', $fCheck->year, $fCheck->unit ?? null, $fCheck);
                         if ($eqValCheck > 0) {
                             $shares = round(($eqValCheck * 1e9) / (float)$stock->book_value);
                             break;
@@ -564,7 +573,7 @@ class BuildTerminalDataCommand extends Command
                 $cUnit = $fItem->unit ?? 'full';
                 foreach ($allFinFields as $fld) {
                     if (isset($fItem->$fld) && $fItem->$fld !== null) {
-                        $cRec->$fld = $toB($fItem->$fld, $cCurr, $fItem->year, $cUnit);
+                        $cRec->$fld = $toB($fItem->$fld, $cCurr, $fItem->year, $cUnit, $fItem);
                     }
                 }
                 $allFinConverted[] = $cRec;
@@ -593,7 +602,7 @@ class BuildTerminalDataCommand extends Command
                 $aUnit = $aItem->unit ?? 'full';
                 foreach ($allFinFields as $fld) {
                     if (isset($aItem->$fld) && $aItem->$fld !== null) {
-                        $aRec->$fld = $toB($aItem->$fld, $aCurr, $aItem->year, $aUnit);
+                        $aRec->$fld = $toB($aItem->$fld, $aCurr, $aItem->year, $aUnit, $aItem);
                     }
                 }
                 $annByYear[$aItem->year] = $aRec;
@@ -907,7 +916,7 @@ class BuildTerminalDataCommand extends Command
                     ];
 
                     foreach ($recFlows as $annField => &$targetArr) {
-                        $annVal = $toB($annRec->$annField, $annCurr, $y);
+                        $annVal = $toB($annRec->$annField, $annCurr, $y, $annRec->unit ?? null, $annRec);
                         if ($annVal !== null && $annVal != 0) {
                             $knownSum = 0;
                             $nullIdxs = [];
@@ -942,7 +951,7 @@ class BuildTerminalDataCommand extends Command
                     ];
 
                     foreach ($recSnapshots as $annField => &$targetArr) {
-                        $annVal = $toB($annRec->$annField, $annCurr, $y);
+                        $annVal = $toB($annRec->$annField, $annCurr, $y, $annRec->unit ?? null, $annRec);
                         if ($annVal !== null && $annVal != 0) {
                             foreach ($indices as $iIdx) {
                                 if ($targetArr[$iIdx] === null) {
@@ -1178,20 +1187,20 @@ class BuildTerminalDataCommand extends Command
             foreach ($annualItems as $af) {
                 $annCurr = $af->currency ?? 'IDR';
                 $annLabels[] = "12M " . (string)$af->year;
-                $annRev[] = $toB($af->revenue, $annCurr, $af->year);
-                $annGp[] = $toB($af->gross_profit, $annCurr, $af->year);
-                $annOp[] = $toB($af->operating_profit, $annCurr, $af->year);
-                $annEbt[] = $toB($af->profit_before_tax, $annCurr, $af->year);
-                $annNi[] = $toB($af->net_profit, $annCurr, $af->year);
-                $annPo[] = $toB($af->net_profit_parent ?? $af->net_profit, $annCurr, $af->year);
-                $annAs[] = $toB($af->total_assets, $annCurr, $af->year);
-                $annCash[] = $toB($af->cash_and_equivalents, $annCurr, $af->year);
-                $annLb[] = $toB($af->total_liabilities, $annCurr, $af->year);
-                $annEq[] = $toB($af->total_equity, $annCurr, $af->year);
-                $annCfo[] = $toB($af->operating_cash_flow, $annCurr, $af->year);
-                $annCfi[] = $toB($af->investing_cash_flow, $annCurr, $af->year);
-                $annCff[] = $toB($af->financing_cash_flow, $annCurr, $af->year);
-                $annCapex[] = $toB($af->capex, $annCurr, $af->year);
+                $annRev[] = $toB($af->revenue, $annCurr, $af->year, $af->unit ?? null, $af);
+                $annGp[] = $toB($af->gross_profit, $annCurr, $af->year, $af->unit ?? null, $af);
+                $annOp[] = $toB($af->operating_profit, $annCurr, $af->year, $af->unit ?? null, $af);
+                $annEbt[] = $toB($af->profit_before_tax, $annCurr, $af->year, $af->unit ?? null, $af);
+                $annNi[] = $toB($af->net_profit, $annCurr, $af->year, $af->unit ?? null, $af);
+                $annPo[] = $toB($af->net_profit_parent ?? $af->net_profit, $annCurr, $af->year, $af->unit ?? null, $af);
+                $annAs[] = $toB($af->total_assets, $annCurr, $af->year, $af->unit ?? null, $af);
+                $annCash[] = $toB($af->cash_and_equivalents, $annCurr, $af->year, $af->unit ?? null, $af);
+                $annLb[] = $toB($af->total_liabilities, $annCurr, $af->year, $af->unit ?? null, $af);
+                $annEq[] = $toB($af->total_equity, $annCurr, $af->year, $af->unit ?? null, $af);
+                $annCfo[] = $toB($af->operating_cash_flow, $annCurr, $af->year, $af->unit ?? null, $af);
+                $annCfi[] = $toB($af->investing_cash_flow, $annCurr, $af->year, $af->unit ?? null, $af);
+                $annCff[] = $toB($af->financing_cash_flow, $annCurr, $af->year, $af->unit ?? null, $af);
+                $annCapex[] = $toB($af->capex, $annCurr, $af->year, $af->unit ?? null, $af);
                 
                 $isUsdAnn = str_contains(strtolower((string)$annCurr), 'usd') || str_contains(strtolower((string)$annCurr), 'dollar');
                 $annRate = $isUsdAnn ? $getUsdRate($af->year) : 1.0;
