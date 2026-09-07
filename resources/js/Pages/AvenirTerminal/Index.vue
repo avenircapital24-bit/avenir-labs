@@ -55,16 +55,15 @@ function verifyDataLoaded() {
 }
 
 function markComplete(timer) {
+    if (!verifyDataLoaded()) {
+        return;
+    }
     if (timer) clearTimeout(timer);
     loadProgress.value = 100;
     if (progressInterval) clearInterval(progressInterval);
     setTimeout(() => {
         isTerminalLoading.value = false;
-        if (!verifyDataLoaded()) {
-            dataWarning.value = 'Dataset emiten belum fully ready. Silakan klik Muat Ulang jika data belum lengkap.';
-        } else {
-            dataWarning.value = null;
-        }
+        dataWarning.value = null;
     }, 300);
 }
 
@@ -76,7 +75,9 @@ onMounted(() => {
     }, 150);
 
     bootedListener = () => {
-        markComplete(maxTimeoutTimer);
+        if (verifyDataLoaded()) {
+            markComplete(maxTimeoutTimer);
+        }
         if (!document.getElementById('avenir-terminal-data-ext-script')) {
             loadScript('/js/avenir-terminal-data-extended.js?v=3.2.0', 'avenir-terminal-data-ext-script').catch(() => {});
         }

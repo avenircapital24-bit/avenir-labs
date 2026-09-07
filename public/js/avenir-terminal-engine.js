@@ -8022,10 +8022,15 @@ function bootTerminal(){
   const up=par?par.toUpperCase():null;
   let start = (up && EMLIST.some(e=>e.c===up)) ? up : null;
   if(!start){
-    // Emiten awal WAJIB ada di selector.
-    const real = EMLIST.filter(e => e.px && typeof RISKDATA !== 'undefined' && RISKDATA && RISKDATA[e.c] && !RISKDATA[e.c].is_dummy && RISKDATA[e.c].close)
-      .sort((a, b) => ((RISKDATA[b.c] && RISKDATA[b.c].close) ? RISKDATA[b.c].close.length : 0) - ((RISKDATA[a.c] && RISKDATA[a.c].close) ? RISKDATA[a.c].close.length : 0));
-    start = (real[0] || EMLIST[0]).c;
+    // Prioritaskan emiten default AADI jika tersedia di EMLIST
+    const hasAADI = EMLIST.some(e => e.c === 'AADI');
+    if (hasAADI) {
+      start = 'AADI';
+    } else {
+      const real = EMLIST.filter(e => e.px && typeof RISKDATA !== 'undefined' && RISKDATA && RISKDATA[e.c] && !RISKDATA[e.c].is_dummy && RISKDATA[e.c].close)
+        .sort((a, b) => ((RISKDATA[b.c] && RISKDATA[b.c].close) ? RISKDATA[b.c].close.length : 0) - ((RISKDATA[a.c] && RISKDATA[a.c].close) ? RISKDATA[a.c].close.length : 0));
+      start = (real[0] || EMLIST[0]).c;
+    }
   }
   active = start;
 
