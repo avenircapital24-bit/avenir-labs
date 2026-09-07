@@ -134,21 +134,54 @@ onMounted(() => {
     const loadScript = (src, id) => new Promise((resolve, reject) => {
         const existing = document.getElementById(id);
         if (existing) {
-            if (existing.getAttribute('data-loaded') === 'true' || window[id.replace('-script', '')] || (id === 'jquery-script' && window.jQuery) || (id === 'chartjs-script' && window.Chart)) {
+            if (
+                existing.getAttribute('data-loaded') === 'true' ||
+                (id === 'jquery-script' && window.jQuery) ||
+                (id === 'chartjs-script' && window.Chart) ||
+                (id === 'select2-js' && window.jQuery?.fn?.select2) ||
+                (id === 'avenir-terminal-data-script' && (window.EMLIST || window.__TERMINAL_DB || window.ISS)) ||
+                (id === 'avenir-terminal-engine-script' && typeof window.bootTerminal === 'function') ||
+                existing.readyState === 'complete' ||
+                existing.readyState === 'loaded'
+            ) {
                 return resolve();
             }
-            existing.addEventListener('load', resolve, { once: true });
-            existing.addEventListener('error', reject, { once: true });
+            let resolved = false;
+            const timer = setTimeout(() => {
+                if (!resolved) {
+                    resolved = true;
+                    resolve();
+                }
+            }, 300);
+            existing.addEventListener('load', () => {
+                if (!resolved) {
+                    resolved = true;
+                    clearTimeout(timer);
+                    existing.setAttribute('data-loaded', 'true');
+                    resolve();
+                }
+            }, { once: true });
+            existing.addEventListener('error', (err) => {
+                if (!resolved) {
+                    resolved = true;
+                    clearTimeout(timer);
+                    reject(err);
+                }
+            }, { once: true });
             return;
         }
         const s = document.createElement('script');
         s.src = src;
         s.id = id;
+        s.async = false;
         s.onload = () => {
             s.setAttribute('data-loaded', 'true');
             resolve();
         };
-        s.onerror = reject;
+        s.onerror = (err) => {
+            s.setAttribute('data-failed', 'true');
+            reject(err);
+        };
         document.head.appendChild(s);
     });
 
@@ -189,14 +222,7 @@ function initTerminalApp(loadScriptFn) {
 
         loaderSubtitle.value = 'Menyiapkan Master Dataset Emiten BEI & Engine Grafik...';
         
-        const fetchScript = loadScriptFn || ((src, id) => new Promise((resolve, reject) => {
-            const s = document.createElement('script');
-            s.src = src;
-            s.id = id;
-            s.onload = resolve;
-            s.onerror = reject;
-            document.head.appendChild(s);
-        }));
+        const fetchScript = loadScriptFn || loadScript;
 
         fetchScript('/js/avenir-terminal-data.js?v=3.2.0', 'avenir-terminal-data-script')
             .then(() => fetchScript('/js/avenir-terminal-engine.js?v=3.2.0', 'avenir-terminal-engine-script'))
@@ -205,13 +231,21 @@ function initTerminalApp(loadScriptFn) {
                     if (typeof window.bootTerminal === 'function') {
                         window.bootTerminal();
                     }
-                    markComplete(maxTimeoutTimer);
+                    if (verifyDataLoaded()) {
+                        markComplete(maxTimeoutTimer);
+                    } else {
+                        setTimeout(() => {
+                            if (typeof window.bootTerminal === 'function') window.bootTerminal();
+                            markComplete(maxTimeoutTimer);
+                        }, 200);
+                    }
                 }, 50);
                 if (!document.getElementById('avenir-terminal-data-ext-script')) {
                     fetchScript('/js/avenir-terminal-data-extended.js?v=3.2.0', 'avenir-terminal-data-ext-script').catch(() => {});
                 }
             })
-            .catch(() => {
+            .catch((err) => {
+                console.error('Failed to load terminal scripts:', err);
                 loadError.value = 'Gagal mengunduh script Avenir Terminal Engine atau Dataset.';
             });
     });
