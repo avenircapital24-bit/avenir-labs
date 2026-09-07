@@ -466,28 +466,40 @@ class BuildTerminalDataCommand extends Command
                 $abs = abs($f);
 
                 $unitLower = strtolower(trim((string)$unit));
+                $isUsd = str_contains(strtolower((string)$curr), 'usd') || str_contains(strtolower((string)$curr), 'dollar');
+                
+                // --- 1. Tentukan Multiplier berdasarkan Unit ---
+                $multiplier = null; 
                 if (str_contains($unitLower, 'billion') || str_contains($unitLower, 'miliar') || $unitLower === 'b') {
-                    return round($f, 2);
-                }
-                if (str_contains($unitLower, 'million') || str_contains($unitLower, 'juta') || $unitLower === 'm') {
-                    return round($f / 1e3, 2);
-                }
-                if (str_contains($unitLower, 'thousand') || str_contains($unitLower, 'ribu') || $unitLower === 'k') {
-                    return round($f / 1e6, 2);
+                    $multiplier = 1e9;
+                } elseif (str_contains($unitLower, 'million') || str_contains($unitLower, 'juta') || $unitLower === 'm') {
+                    $multiplier = 1e6;
+                } elseif (str_contains($unitLower, 'thousand') || str_contains($unitLower, 'ribu') || $unitLower === 'k') {
+                    $multiplier = 1e3;
                 }
 
-                $isUsd = str_contains(strtolower((string)$curr), 'usd') || str_contains(strtolower((string)$curr), 'dollar');
                 if ($isUsd) {
                     $rate = $getUsdRate($year);
-                    $usdFull = $f;
-                    if ($abs >= 1e6) { // Asumsi USD penuh
-                        $usdFull = $f;
-                    } elseif ($abs >= 50) { // Asumsi ribuan USD (jarang)
-                        $usdFull = $f * 1e3;
-                    } else { // Asumsi Jutaan USD
-                        $usdFull = $f * 1e6;
+                    $usdFull = 0;
+                    if ($multiplier !== null) {
+                        $usdFull = $f * $multiplier;
+                    } else {
+                        // Heuristik untuk USD tanpa unit
+                        if ($abs >= 1e6) { // Asumsi USD penuh
+                            $usdFull = $f;
+                        } elseif ($abs >= 50) { // Asumsi ribuan USD
+                            $usdFull = $f * 1e3;
+                        } else { // Asumsi Jutaan USD
+                            $usdFull = $f * 1e6;
+                        }
                     }
                     $idrFull = $usdFull * $rate;
+                    return round($idrFull / 1e9, 2);
+                }
+
+                // Mata uang IDR
+                if ($multiplier !== null) {
+                    $idrFull = $f * $multiplier;
                     return round($idrFull / 1e9, 2);
                 }
 
@@ -1330,6 +1342,7 @@ class BuildTerminalDataCommand extends Command
                 'n' => $s->name ?: $code,
                 's' => $s->sector ?: 'General',
                 'si' => $s->sub_industry ?: ($s->sector ?: 'General'),
+                'ss' => $s->sub_industry_code ?? null,
                 'sh' => $s->is_sharia ? 'S' : 'N',
                 'logo_url' => $s->logo_url ?: "https://assets.stockbit.com/logos/companies/{$code}.png",
                 'px' => $px,
