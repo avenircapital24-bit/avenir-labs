@@ -503,16 +503,22 @@ class BuildTerminalDataCommand extends Command
                     return round($idrFull / 1e9, 2);
                 }
 
-                // Heuristik jika unit tidak diset atau tidak terdeteksi (Fallback)
-                if ($abs >= 1e6) {
-                    // >= 1 Juta Rupiah penuh. Jika ini Jutaan IDR, berarti 1.000 Triliun (mustahil untuk non-bank, dan bank besar pun total asetnya ~2000T, jarang pos spesifik segitu besar, jadi sangat aman membagi 1e9)
+                // Heuristik jika unit tidak diset atau tidak terdeteksi (termasuk unit='full')
+                // Data IDX dari Excel parser disimpan dalam Juta IDR (range jutaan).
+                // Rupiah penuh (full IDR) umumnya bernilai >= 1e10.
+                if ($abs >= 1e10) {
+                    // >= 10 Miliar Rupiah penuh → bagi 1e9 ke Miliar
                     return round($f / 1e9, 2);
                 }
-                if ($abs >= 1e3) {
-                    // Antara 1.000 s/d 1.000.000. Kemungkinan besar ini Jutaan IDR (1 Miliar s/d 1.000 Miliar)
+                if ($abs >= 1e6) {
+                    // 1 Juta s/d 10 Miliar: kemungkinan besar Juta IDR dari laporan IDX → bagi 1e3 ke Miliar
                     return round($f / 1e3, 2);
                 }
-                // Di bawah 1.000, kemungkinan sudah dalam Miliar IDR
+                if ($abs >= 1e3) {
+                    // Antara 1.000 s/d 1.000.000: kemungkinan Miliar IDR
+                    return round($f, 2);
+                }
+                // Di bawah 1.000, sudah dalam Miliar IDR
                 return round($f, 2);
             };
 
