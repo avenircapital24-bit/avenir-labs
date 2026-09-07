@@ -8900,19 +8900,8 @@ function valSeries(code) {
     return { dates: datesArr, pe: peArr, pb: pbArr, ps: psArr };
   }
 
-  // Calculate clean EPS TTM series for valuation ratio calculation
-  let epsTtmSeries = [];
-  if (F.ni_ttm && Array.isArray(F.ni_ttm) && F.sh && Array.isArray(F.sh)) {
-    epsTtmSeries = F.ni_ttm.map((ni, idx) => {
-      const sh = F.sh[idx] || (s ? (s.pf * 1e9) / (s.eps || 1) : null);
-      if (ni != null && sh && sh > 0) {
-        return Math.round(((ni * 1e9) / sh) * 100) / 100;
-      }
-      return F.eps ? F.eps[idx] : null;
-    });
-  } else {
-    epsTtmSeries = (F.eps || []).slice();
-  }
+  // F.eps is already TTM from the backend BuildTerminalDataCommand
+  let epsTtmSeries = (F.eps || []).slice();
 
   const totalP = (F.periods || F.labels || []).length;
   const avail = (F.periods || F.labels || []).map((p, i) => {
@@ -9182,21 +9171,8 @@ function drawValuation(code) {
     const sItem = (typeof byCode !== 'undefined' && byCode.get) ? byCode.get(code) : null;
     const lagDays = (typeof PUB_LAG_DAYS !== 'undefined' && PUB_LAG_DAYS) ? PUB_LAG_DAYS : 45;
 
-    // Sanitize and compute TTM EPS series
-    let cleanEpsSeries = (F.eps || []).slice();
-    if (F.ni_q && Array.isArray(F.ni_q)) {
-      const stockPx = sItem ? (sItem.px || 1000) : 1000;
-      let rawShares = null;
-      if (sItem && sItem.pf && sItem.eps && sItem.eps > 0) {
-        rawShares = (sItem.pf * 1e9) / sItem.eps;
-      }
-      if (cleanEpsSeries.some(v => v != null && Math.abs(v) > Math.max(2500, stockPx * 0.8))) {
-        if (rawShares && rawShares > 0) {
-          cleanEpsSeries = F.ni_q.map(ni => ni != null ? Math.round(((ni * 1e9) / rawShares) * 100) / 100 : null);
-        }
-      }
-    }
-    const epsTtmSeries = (typeof ttmSum === 'function') ? ttmSum(cleanEpsSeries) : cleanEpsSeries;
+    // F.eps is already TTM from the backend BuildTerminalDataCommand
+    const epsTtmSeries = (F.eps || []).slice();
 
     const periodPoints = [];
     if (Array.isArray(F.periods) && epsTtmSeries.length) {
