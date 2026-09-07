@@ -7560,25 +7560,27 @@ function getOrBuildFinData(code) {
     return qRealObj;
   }
 
-  // 2. Jika emiten belum diupload Excel-nya di Admin Panel (0 kuartal),
-  // Murni kembalikan empty state tanpa data sintetis/dummy
+  // 2. Jika QREAL belum diupload (0 kuartal), bangun 8 kuartal dari snapshot fundamental (buildQuarters)
   let i = (typeof byCode !== 'undefined' && byCode.get) ? byCode.get(code) : null;
+  if (!i) {
+    i = { c: code, n: code + ' Tbk', s: 'Energy', si: 'General', sl: 10000, pf: 1500, npm: 15, roe: 16, roa: 10, eps: 120, der: 0.45, px: 2000, per: 8.5, pbv: 1.2, as: 30000, lb: 10000, eq: 20000, fd: '03/31/2026' };
+  }
+  const Q = buildQuarters(i, 8);
   const secName = i ? (i.s || 'General') : 'General';
   const subName = i ? (i.si || 'General') : 'General';
   const subCode = (i && i.ss) ? i.ss : getSubIndCode(secName, subName);
 
   return {
-    empty: true,
-    no_data: true,
-    labels: [],
-    rev_q: [], ebt_q: [], ni_q: [], po_q: [],
-    rev_a: [], ebt_a: [], ni_a: [], po_a: [],
-    as: [], lb: [], eq: [],
-    eps: [], bvps: [], roe: [], roa: [], der: [], npm: [], per: [], pbv: [],
-    cfo: [], cfi: [], cff: [],
+    is_dummy: true,
+    labels: Q.labels || ["24 Q2","24 Q3","24 Q4","25 Q1","25 Q2","25 Q3","25 Q4","26 Q1"],
+    rev_q: Q.rev, ebt_q: Q.op, ni_q: Q.ni, po_q: Q.ni,
+    rev_a: Q.rev, ebt_a: Q.op, ni_a: Q.ni, po_a: Q.ni,
+    as: Q.as, lb: Q.lb, eq: Q.eq,
+    eps: Q.eps, bvps: Q.bvps, roe: Q.roe, roa: Q.roa, der: Q.der, npm: Q.npm, per: Q.per, pbv: Q.pbv,
+    cfo: Q.cfo, cfi: Q.cfi, cff: Q.cff,
     sec: secName,
     ss: subCode,
-    asof: '-',
+    asof: i.fd || '03/31/2026',
     name: i ? i.n : code
   };
 }
@@ -7589,6 +7591,8 @@ function drawIncome(code) {
   if (!F || !cv) return;
   if (!FCH.is || !FCH.is.cv || !FCH.is.cv.isConnected) FCH.is = AvMini(cv, { minBar: 54, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%',
     onInfo: i => { if (FCH._is) FCH._is(i); } });
+  if (!FCH.isM) FCH.isM = 'rev_q';
+  if (!FCH.isB) FCH.isB = 'ttm';
   const M = { rev_q: ['Pendapatan', F.rev_q], ebt_q: ['Laba sebelum pajak', F.ebt_q],
               ni_q: ['Laba bersih', F.ni_q], po_q: ['Laba pemilik induk', F.po_q] }[FCH.isM];
   const base = (M && Array.isArray(M[1])) ? M[1] : null;
