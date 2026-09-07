@@ -9057,7 +9057,7 @@ function drawValuation(code) {
             }
         },
         scales: { 
-            x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 7, maxRotation: 0 } }, 
+            x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6, autoSkip: true, maxRotation: 45, minRotation: 0 } }, 
             y: { ...grid, position: 'right' } 
         }
       }
