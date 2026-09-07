@@ -1,6 +1,8 @@
 <script setup>
-import { Head, usePage } from '@inertiajs/vue3';
-import AppLayout from '@/Layouts/AppLayout.vue';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import NewNavbar from '@/Components/NewNavbar.vue';
+import NewMarketStrip from '@/Components/NewMarketStrip.vue';
+import NewFooter from '@/Components/NewFooter.vue';
 import Paywall from '@/Components/Paywall.vue';
 import { computed } from 'vue';
 
@@ -8,11 +10,21 @@ const props = defineProps({
     news: {
         type: Object,
         required: true,
-    }
+    },
+    relatedNews: {
+        type: Array,
+        default: () => [],
+    },
 });
 
 const page = usePage();
-const isLoggedIn = computed(() => !!page.props.auth?.user);
+const user = computed(() => page.props.auth?.user);
+const openAuth = (tab = 'login') => router.visit(tab === 'register' ? '/register' : '/login');
+const excerpt = computed(() => (props.news.excerpt || '').replace(/<[^>]*>/g, '').trim());
+const sentimentTone = computed(() => {
+  const sentiment = props.news.sentiment?.toLowerCase();
+  return sentiment === 'positif' ? 'positive' : sentiment === 'negatif' ? 'negative' : 'neutral';
+});
 
 const isLocked = computed(() => {
     return props.news.is_paid && !props.news.is_unlocked;
@@ -134,348 +146,242 @@ const jsonLdSchema = computed(() => {
         </component>
     </Head>
 
-  <AppLayout>
-    <div class="news-detail-page">
-      <!-- Glow Backdrops -->
-      <div class="radial-glow glow-top-right"></div>
-      <div class="radial-glow glow-bottom-left"></div>
+  <div class="news-detail-page">
+    <a class="skip-link" href="#article-content">Langsung ke isi berita</a>
+    <NewNavbar :user="user" active="news" @auth-request="openAuth" />
+    <NewMarketStrip />
 
-      <div class="news-container">
-        <!-- Back Link -->
-        <a href="/news" class="back-link">
-          <span class="arrow">←</span> Kembali ke Market News
-        </a>
-
-        <div class="guest-lock-wrap" :class="{ 'is-guest': isLocked }">
-          <!-- News Header -->
-          <div class="news-header">
-            <div class="flex items-center gap-3 mb-5">
-              <div class="news-cat !mb-0" v-if="news.category">{{ news.category }}</div>
-              
-              <div v-if="news.is_paid" class="px-3 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase bg-amber-500/10 text-amber-400 border border-amber-500/20 flex items-center gap-1">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-                PREMIUM
-              </div>
-              <div v-else class="px-3 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
-                GRATIS
-              </div>
-
-              <div v-if="news.sentiment" :class="[
-                'px-3 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase border',
-                news.sentiment.toLowerCase() === 'positif' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 
-                (news.sentiment.toLowerCase() === 'negatif' ? 'bg-red-500/10 text-red-400 border-red-500/20' : 'bg-slate-500/10 text-slate-400 border-slate-500/20')
-              ]">{{ news.sentiment }}</div>
+    <main class="shell detail-main">
+      <article aria-labelledby="article-title">
+        <header class="article-header">
+          <div class="article-kicker">
+            <span v-if="news.category" class="category">{{ news.category }}</span>
+            <span class="access-label">{{ news.is_paid ? 'Premium' : 'Gratis' }}</span>
+            <span v-if="news.is_featured" class="editor-label">Pilihan editor</span>
+          </div>
+          <h1 id="article-title">{{ news.title }}</h1>
+          <p v-if="excerpt" class="article-excerpt">{{ excerpt }}</p>
+          <div class="article-byline">
+            <div class="byline-copy">
+              <span>Oleh</span>
+              <strong>{{ news.author?.name || 'Tim Avenir Research' }}</strong>
             </div>
-            <h1 class="news-title">{{ news.title }}</h1>
-            <div class="news-meta flex items-center">
-              <span v-if="news.source" class="text-slate-400">Sumber: <span class="text-emerald-400/90 font-medium">{{ news.source }}</span></span>
-              <span v-if="news.source && news.published_at" class="mx-2 text-slate-600">•</span>
-              <span class="date">{{ news.published_at }}</span>
+            <div class="publish-meta">
+              <p v-if="news.published_at">Dipublikasikan {{ news.published_at }}</p>
+              <a v-if="news.source_url" :href="news.source_url" target="_blank" rel="noopener noreferrer">Sumber asli ↗</a>
             </div>
-            
-            <!-- Author Info -->
-            <div class="flex items-center gap-3 mt-6">
-              <div class="w-10 h-10 rounded-full bg-[#1e293b] overflow-hidden border border-white/10 flex items-center justify-center text-slate-500">
-                <img v-if="news.author?.profile_photo_url" :src="news.author.profile_photo_url" alt="Author" class="w-full h-full object-cover">
-                <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          </div>
+        </header>
+
+        <figure v-if="news.cover_image" class="article-cover">
+          <img :src="news.cover_image" :alt="news.title" fetchpriority="high" />
+        </figure>
+
+        <div class="reading-layout">
+          <aside class="article-sidebar" aria-label="Informasi berita">
+            <section v-if="news.source" class="sidebar-section">
+              <h2>Sumber berita</h2>
+              <p v-if="news.source">{{ news.source }}</p>
+            </section>
+            <section v-if="news.sentiment" class="sidebar-section">
+              <h2>Sentimen berita</h2>
+              <p class="sentiment" :class="sentimentTone"><i aria-hidden="true"></i>{{ news.sentiment }}</p>
+            </section>
+            <section v-if="news.tickers?.length" class="sidebar-section">
+              <h2>Emiten terkait</h2>
+              <div class="ticker-list">
+                <Link v-for="ticker in news.tickers" :key="ticker.symbol" :href="`/market?search=${encodeURIComponent(ticker.symbol)}`">
+                  <strong>{{ ticker.symbol }} <span aria-hidden="true">↗</span></strong>
+                  <span v-if="ticker.name">{{ ticker.name }}</span>
+                </Link>
               </div>
-              <div>
-                <div class="text-sm font-bold text-white">{{ news.author ? news.author.name : 'Tim Avenir Research' }}</div>
-                <div class="text-xs text-slate-500">Avenir News Editor</div>
-              </div>
+            </section>
+          </aside>
+
+          <div class="article-reading">
+            <div id="article-content" class="article-content-wrap" tabindex="-1">
+              <div v-if="!isLocked" class="news-content" v-html="news.content" />
+              <Paywall
+                v-else
+                :title="user ? 'Lanjutkan membaca dengan Premium' : 'Baca berita lengkap dengan akses Premium'"
+                subtitle="Ikuti perkembangan emiten dan pasar modal dengan akses berita premium Avenir Research."
+                :price="'Setelah trial: mulai <strong>' + ($page.props.starting_subscription_price || 'Rp 99.000 / bulan') + '</strong>'"
+              />
             </div>
           </div>
 
-          <!-- Cover Image -->
-          <div v-if="news.cover_image" class="w-full mb-10 rounded-2xl overflow-hidden border border-white/5 shadow-2xl">
-            <img :src="news.cover_image" :alt="news.title" class="w-full h-auto max-h-[500px] object-cover" />
-          </div>
-
-          <!-- News Content -->
-          <div 
-            class="guest-lock-content news-content" 
-            v-html="news.content"
-          />
-
-          <!-- Lock Overlay Gate -->
-          <Paywall 
-            v-if="isLocked"
-            :price="'Setelah trial: mulai <strong>' + ($page.props.starting_subscription_price || 'Rp 99.000 / bulan') + '</strong>'"
-          />
+          <aside v-if="relatedNews.length" class="related-sidebar" aria-labelledby="related-title">
+            <div class="related-inner">
+              <div class="related-heading">
+                <h2 id="related-title">Berita terkait</h2>
+                <span>Berikutnya</span>
+              </div>
+              <ol class="related-list">
+                <li v-for="(item, index) in relatedNews" :key="item.id">
+                  <Link :href="`/news/${item.slug}`">
+                    <span class="related-number">{{ String(index + 1).padStart(2, '0') }}</span>
+                    <span class="related-copy">
+                      <small>{{ item.category || 'Market' }}<template v-if="item.is_paid"> · Premium</template></small>
+                      <strong>{{ item.title }}</strong>
+                      <time v-if="item.published_at">{{ item.published_at }}</time>
+                    </span>
+                  </Link>
+                </li>
+              </ol>
+            </div>
+          </aside>
         </div>
-      </div>
-    </div>
-  </AppLayout>
+      </article>
+    </main>
+    <NewFooter />
+  </div>
 </template>
 
 <style scoped>
-/* Content styles */
-.guest-lock-wrap {
-  position: relative;
-  min-height: 400px;
-  z-index: 2;
-}
-
-.guest-lock-content {
-  filter: none;
-  pointer-events: auto;
-  user-select: auto;
-}
-
-/* When news is locked (is_guest status) */
-.guest-lock-wrap.is-guest .guest-lock-content {
-  filter: blur(8px);
-  pointer-events: none;
-  user-select: none;
-  max-height: 650px;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 50%, transparent 100%);
-  mask-image: linear-gradient(180deg, #000 0%, #000 50%, transparent 100%);
-}
-
-.guest-lock-wrap.is-guest :deep(.guest-lock-overlay) {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 60px 24px;
-  text-align: center;
-  background: linear-gradient(180deg, rgba(9, 11, 10, 0) 0%, rgba(9, 11, 10, 0.96) 25%, #090b0a 55%);
-  z-index: 100;
-}
-
-.news-content {
-  filter: none;
-  pointer-events: auto;
-  user-select: auto;
-}
-
 .news-detail-page {
-  background-color: #090b0a;
-  color: #cbd5e1;
-  font-family: 'Roboto', sans-serif;
-  min-height: 100vh;
-  position: relative;
-  overflow-x: hidden;
-  padding-top: 40px;
+  --ink: #111713;
+  --paper: #fff;
+  --muted: #657068;
+  --emerald: #008f5a;
+  --line: #d6ddd8;
+  --surface: #eef2ef;
+  --reading-width: 680px;
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'Roboto', Arial, sans-serif;
+  line-height: 1.55;
+  overflow-x: clip;
 }
-
-/* Glowing Background Vectors */
-.radial-glow {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(140px);
-  pointer-events: none;
-  z-index: 1;
+.shell { width: min(100% - 48px, 1440px); margin-inline: auto; }
+.detail-main { padding-bottom: clamp(64px, 8vw, 112px); }
+.detail-main *, .detail-main *::before, .detail-main *::after { box-sizing: border-box; }
+.detail-main a { color: var(--emerald); text-decoration: none; transition: color 180ms ease; }
+.detail-main a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+.news-detail-page :deep(a:focus-visible), .news-detail-page :deep(button:focus-visible) { outline: 3px solid var(--emerald); outline-offset: 4px; }
+.skip-link { position: absolute; top: 8px; left: 16px; z-index: 50; padding: 12px 18px; background: var(--paper); color: var(--ink); transform: translateY(-160%); }
+.skip-link:focus { transform: translateY(0); }
+.article-header { max-width: 1120px; padding: clamp(48px, 6vw, 88px) 0 0; }
+.article-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 22px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.category { color: var(--emerald); }
+.access-label { border-left: 1px solid var(--line); padding-left: 20px; color: var(--muted); }
+.editor-label { color: var(--muted); }
+h1 { max-width: 18ch; margin: 0; font-size: clamp(42px, 5.3vw, 76px); font-weight: 900; line-height: .98; letter-spacing: -.055em; text-wrap: balance; overflow-wrap: anywhere; }
+.article-excerpt { max-width: 64ch; margin: 28px 0 0; color: #3f4942; font-size: clamp(19px, 1.7vw, 24px); line-height: 1.5; text-wrap: pretty; }
+.article-byline { display: flex; flex-wrap: wrap; align-items: end; gap: 18px 48px; margin-top: 32px; padding-block: 20px 24px; border-top: 1px solid var(--line); }
+.byline-copy { display: flex; align-items: baseline; gap: 6px; font-size: 13px; }
+.byline-copy span, .publish-meta { color: var(--muted); }
+.byline-copy strong { color: var(--ink); font-weight: 700; }
+.publish-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 12px; }
+.publish-meta p { margin: 0; }
+.publish-meta a { font-weight: 700; }
+.article-cover { margin: 8px 0 0; background: var(--surface); }
+.article-cover img { display: block; width: 100%; max-height: 680px; object-fit: cover; }
+.reading-layout { display: grid; grid-template-columns: minmax(170px, 210px) minmax(0, var(--reading-width)) minmax(0, 1fr); gap: clamp(44px, 6vw, 88px); margin: clamp(42px, 6vw, 76px) 0 0; }
+.article-sidebar, .article-reading { min-width: 0; }
+.article-reading { width: 100%; max-width: var(--reading-width); }
+.sidebar-section { padding-block: 20px 24px; border-top: 1px solid var(--line); }
+.sidebar-section:first-child { border-top: 4px solid var(--ink); }
+.sidebar-section h2 { margin: 0 0 14px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.sidebar-section p { margin: 0 0 10px; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.sidebar-section > a { font-size: 12px; font-weight: 700; }
+.sentiment { display: flex; align-items: center; gap: 8px; }
+.sentiment i { width: 7px; height: 7px; background: currentColor; }
+.positive { color: var(--emerald); }.negative { color: #ba4040; }.neutral { color: var(--muted); }
+.ticker-list { display: grid; }
+.ticker-list a { display: grid; gap: 4px; padding-block: 12px; border-bottom: 1px solid var(--line); }
+.ticker-list strong { display: flex; justify-content: space-between; font-size: 13px; }
+.ticker-list a > span { color: var(--muted); font-size: 12px; }
+.related-sidebar { min-width: 0; }
+.related-inner { position: sticky; top: 24px; border-top: 4px solid var(--ink); }
+.related-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 16px 0 14px; border-bottom: 1px solid var(--line); }
+.related-heading h2 { margin: 0; font-size: 18px; font-weight: 900; letter-spacing: -.025em; }
+.related-heading span { color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.related-list { margin: 0; padding: 0; list-style: none; }
+.related-list li { border-bottom: 1px solid var(--line); }
+.related-list a { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; padding: 18px 0 20px; color: var(--ink); }
+.related-list a:hover { color: var(--emerald); text-decoration: none; }
+.related-number { padding-top: 2px; color: var(--emerald); font-size: 10px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.related-copy { display: grid; gap: 7px; min-width: 0; }
+.related-copy small { color: var(--emerald); font-size: 9px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+.related-copy strong { font-size: 15px; font-weight: 800; line-height: 1.3; letter-spacing: -.015em; text-wrap: pretty; }
+.related-copy time { color: var(--muted); font-size: 11px; }
+.news-content { font-size: 18px; line-height: 1.78; overflow-wrap: anywhere; }
+.news-content :deep(div), .news-content :deep(p) { max-width: 100% !important; }
+.news-content :deep(p) { margin: 0 0 24px; }
+.news-content :deep(h2) { margin: 48px 0 18px; padding-top: 20px; border-top: 1px solid var(--line); font-size: clamp(25px, 2.5vw, 32px); font-weight: 800; letter-spacing: -.025em; line-height: 1.2; }
+.news-content :deep(h3) { margin: 30px 0 14px; font-size: 22px; font-weight: 700; line-height: 1.35; }
+.news-content :deep(strong) { color: var(--ink); font-weight: 700; }
+.news-content :deep(a) { color: var(--emerald); text-decoration: underline; text-underline-offset: 3px; }
+.news-content :deep(ul), .news-content :deep(ol) { margin: 0 0 24px; padding-left: 24px; }
+.news-content :deep(ul) { list-style: disc; }.news-content :deep(ol) { list-style: decimal; }
+.news-content :deep(li) { margin-bottom: 8px; }
+.news-content :deep(img), .news-content :deep(video) { max-width: 100%; height: auto; }
+.news-content :deep(iframe) { max-width: 100%; }
+.news-content :deep(figure) { margin: 28px 0; }
+.news-content :deep(figcaption) { color: var(--muted); font-size: 12px; }
+.news-content :deep(table) { display: block; width: 100%; overflow-x: auto; margin: 28px 0; border-collapse: collapse; font-size: 14px; line-height: 1.6; }
+.news-content :deep(th), .news-content :deep(td) { padding: 12px 16px; border: 1px solid var(--line); text-align: left; }
+.news-content :deep(th) { background: var(--surface); font-weight: 700; }
+.news-content :deep(blockquote), .news-content :deep(.art-blockquote) { margin: 32px 0; padding: 12px 0 12px 24px; border-left: 3px solid var(--emerald); font-size: 21px; line-height: 1.65; font-style: italic; }
+.news-content :deep(blockquote p:last-child) { margin-bottom: 0; }
+.news-content :deep(pre) { overflow-x: auto; padding: 16px; background: var(--surface); font-size: 14px; }
+.news-content :deep(.art-timeline) { margin-block: 32px; }
+.news-content :deep(.art-timeline-item) { display: flex; flex-wrap: wrap; gap: 8px 20px; padding-block: 16px; border-bottom: 1px solid var(--line); }
+.news-content :deep(.art-timeline-date) { color: var(--emerald); font-size: 13px; font-weight: 700; }
+.news-content :deep(.art-timeline-desc) { flex: 1 1 240px; font-size: 16px; }
+.article-content-wrap :deep(.paywall-overlay) { position: static; padding: 44px 24px; background: var(--surface); border-top: 4px solid var(--emerald); z-index: auto; }
+.article-content-wrap :deep(.pw-icon) { color: var(--emerald); margin-bottom: 20px; }
+.article-content-wrap :deep(.emerald-glow) { filter: none; width: 32px; height: 32px; }
+.article-content-wrap :deep(.pw-title) { color: var(--ink); font-weight: 900; }
+.article-content-wrap :deep(.pw-sub), .article-content-wrap :deep(.pw-link) { color: var(--muted); }
+.article-content-wrap :deep(.pw-price) { border: 0; border-radius: 0; background: transparent; color: var(--muted); padding: 0; }
+.article-content-wrap :deep(.pw-price strong) { color: var(--ink); }
+.article-content-wrap :deep(.pw-btn-primary), .article-content-wrap :deep(.pw-btn-secondary) { border-radius: 0; box-shadow: none; }
+.article-content-wrap :deep(.pw-btn-primary) { background: var(--emerald); color: #fff; }
+.article-content-wrap :deep(.pw-btn-secondary) { background: var(--paper); border: 1px solid var(--ink); color: var(--ink); }
+.article-content-wrap :deep(.pw-btn-primary:hover), .article-content-wrap :deep(.pw-btn-secondary:hover) { background: var(--ink); color: var(--paper); transform: none; }
+.article-content-wrap :deep(.pw-link a) { color: var(--emerald); }
+:global(html[data-theme='dark']) .news-detail-page { --ink: #e8eee9; --paper: #111613; --muted: #a6b2aa; --emerald: #25a873; --line: #3d4941; --surface: #1b2520; color-scheme: dark; -webkit-font-smoothing: antialiased; }
+:global(html[data-theme='dark']) .article-excerpt { color: var(--muted); }
+:global(html[data-theme='dark']) .negative { color: #ef7777; }
+:global(html[data-theme='dark']) .news-content { color: var(--ink); }
+:global(html[data-theme='dark']) .news-content :deep(p),
+:global(html[data-theme='dark']) .news-content :deep(li),
+:global(html[data-theme='dark']) .news-content :deep(h2),
+:global(html[data-theme='dark']) .news-content :deep(h3),
+:global(html[data-theme='dark']) .news-content :deep(td) { color: var(--ink) !important; }
+:global(html[data-theme='dark']) .news-content :deep(table),
+:global(html[data-theme='dark']) .news-content :deep(th),
+:global(html[data-theme='dark']) .news-content :deep(td),
+:global(html[data-theme='dark']) .news-content :deep(pre) { background-color: var(--surface) !important; border-color: var(--line) !important; }
+@media (max-width: 1180px) and (min-width: 901px) {
+  .reading-layout { grid-template-columns: minmax(170px, 210px) minmax(0, var(--reading-width)); }
+  .related-sidebar { grid-column: 2; }
+  .related-inner { position: static; margin-top: 8px; }
+  .related-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .related-list li + li { border-left: 1px solid var(--line); }
+  .related-list a { grid-template-columns: 24px minmax(0, 1fr); padding: 18px 16px 20px; }
+  .related-list li:first-child a { padding-left: 0; }
 }
-.glow-top-right {
-  top: -10%;
-  right: -10%;
-  width: 500px;
-  height: 500px;
-  background: radial-gradient(circle, rgba(16, 185, 129, 0.08) 0%, rgba(9, 11, 10, 0) 70%);
+@media (max-width: 900px) {
+  .shell { width: min(100% - 32px, 1440px); }
+  .reading-layout { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  .article-reading { grid-row: 1; max-width: var(--reading-width); }
+  .article-sidebar { grid-row: 2; }
+  .related-sidebar { grid-row: 3; }
+  .related-inner { position: static; }
+  .article-sidebar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+  .sidebar-section:first-child { border-top-width: 1px; }
 }
-.glow-bottom-left {
-  bottom: -10%;
-  left: -10%;
-  width: 600px;
-  height: 600px;
-  background: radial-gradient(circle, rgba(52, 211, 153, 0.06) 0%, rgba(9, 11, 10, 0) 70%);
+@media (max-width: 680px) {
+  .article-kicker { gap: 10px 14px; margin-bottom: 20px; }.access-label { padding-left: 14px; }
+  .article-byline { align-items: flex-start; flex-direction: column; gap: 12px; margin-top: 24px; }
+  .news-content { font-size: 17px; line-height: 1.8; }
+  .article-sidebar { grid-template-columns: 1fr; }
+  .article-content-wrap :deep(.paywall-overlay) { padding: 32px 20px; }
+  .article-content-wrap :deep(.pw-actions) { width: 100%; flex-direction: column; }
 }
-
-.news-container {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 40px 24px 100px;
-  position: relative;
-  z-index: 2;
-}
-
-.back-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  color: #10b981;
-  text-decoration: none;
-  margin-bottom: 32px;
-  transition: transform 0.2s, color 0.2s;
-}
-
-.back-link:hover {
-  color: #34d399;
-  transform: translateX(-4px);
-}
-
-.news-header {
-  margin-bottom: 40px;
-}
-
-.news-cat {
-  display: inline-flex;
-  align-items: center;
-  background: rgba(16, 185, 129, 0.1);
-  color: #10b981;
-  border: 1px solid rgba(16, 185, 129, 0.25);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-  padding: 6px 14px;
-  border-radius: 100px;
-}
-
-.news-title {
-  font-family: 'Roboto', sans-serif;
-  font-size: clamp(26px, 4vw, 36px);
-  font-weight: 700;
-  line-height: 1.25;
-  color: #ffffff;
-  margin: 0 0 20px;
-  letter-spacing: -0.01em;
-}
-
-.news-meta {
-  font-size: 12px;
-  color: #64748b;
-  padding-bottom: 24px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.news-meta .date {
-  font-family: 'Roboto', sans-serif;
-}
-
-/* Deep Styles for News Html Content */
-:deep(.art-body),
-:deep(.news-content) {
-  font-size: 16px;
-  line-height: 1.85;
-  color: #cbd5e1;
-}
-
-/* Force inner wrappers from CMS to span full width to match image width */
-:deep(.news-content div),
-:deep(.news-content p),
-:deep(.art-body div),
-:deep(.art-body p) {
-  max-width: 100% !important;
-}
-
-:deep(.art-body p) {
-  margin-bottom: 24px;
-}
-
-:deep(.art-body h2) {
-  font-family: 'Roboto', sans-serif;
-  font-size: 24px;
-  font-weight: 600;
-  color: #ffffff;
-  margin: 40px 0 20px;
-  padding-top: 16px;
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-:deep(.art-body h3) {
-  font-family: 'Roboto', sans-serif;
-  font-size: 18px;
-  font-weight: 600;
-  color: #ffffff;
-  margin: 30px 0 12px;
-}
-
-:deep(.art-body strong) {
-  color: #ffffff;
-}
-
-:deep(.art-body em) {
-  font-style: italic;
-}
-
-:deep(.art-body ul),
-:deep(.art-body ol) {
-  margin: 0 0 24px 24px;
-  color: #cbd5e1;
-}
-
-:deep(.art-body li) {
-  margin-bottom: 8px;
-}
-
-/* Custom styles for tables, blockquotes, etc. inside legacy files */
-:deep(.art-table) {
-  width: 100%;
-  border-collapse: collapse;
-  margin: 24px 0;
-  background: #111413;
-  border-radius: 12px;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-:deep(.art-table th) {
-  background: #090b0a;
-  color: #ffffff;
-  padding: 12px 16px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  text-align: left;
-}
-
-:deep(.art-table td) {
-  padding: 12px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.03);
-  color: #cbd5e1;
-  font-size: 13.5px;
-}
-
-:deep(.art-table tr:last-child td) {
-  border-bottom: none;
-}
-
-:deep(.art-table tr:nth-child(even) td) {
-  background: rgba(255, 255, 255, 0.01);
-}
-
-:deep(.art-blockquote) {
-  margin: 32px 0;
-  padding: 20px 24px;
-  background: rgba(16, 185, 129, 0.04);
-  border-left: 4px solid #10b981;
-  border-radius: 0 12px 12px 0;
-  font-style: italic;
-  color: #e2e8f0;
-}
-
-:deep(.art-timeline) {
-  margin: 32px 0;
-}
-
-:deep(.art-timeline-item) {
-  display: flex;
-  gap: 16px;
-  margin-bottom: 16px;
-}
-
-:deep(.art-timeline-date) {
-  font-family: 'Roboto', sans-serif;
-  font-size: 13px;
-  color: #10b981;
-  font-weight: 700;
-  min-width: 100px;
-}
-
-:deep(.art-timeline-desc) {
-  font-size: 14.5px;
-  color: #cbd5e1;
-}
+@media (max-width: 560px) { .shell { width: min(100% - 24px, 1440px); } }
+@media (prefers-reduced-motion: reduce) { .news-detail-page :deep(*) { transition: none !important; scroll-behavior: auto !important; } }
 </style>

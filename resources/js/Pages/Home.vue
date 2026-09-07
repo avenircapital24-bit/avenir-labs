@@ -344,7 +344,7 @@ const handleActivateTrial = () => {
 .research-data:hover .rating-cell, .research-data:hover .upside-cell { color: var(--paper); }
 
 .tools-section { padding-top: 80px; padding-bottom: 86px; }
-.tools-heading { max-width: 920px; }
+.tools-heading { width: 100%; max-width: none; }
 .tools-heading .content-label { margin-bottom: 12px; }
 .tools-heading h2 { max-width: 17ch; }
 .intelligence-grid { display: grid; grid-template-columns: 1.25fr .75fr; margin-top: 30px; border: 1px solid var(--ink); }

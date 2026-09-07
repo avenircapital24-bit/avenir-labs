@@ -735,7 +735,7 @@ class HomeController extends Controller
      */
     public function newsDetail($slug)
     {
-        $news = News::with('author')->where('slug', $slug)
+        $news = News::with(['author', 'tickers'])->where('slug', $slug)
             ->where('status', 'published')
             ->firstOrFail();
 
@@ -766,20 +766,55 @@ class HomeController extends Controller
 
         $content = $this->cleanHtmlForDarkMode($content);
 
+        $relatedNews = News::query()
+            ->where('status', 'published')
+            ->whereKeyNot($news->getKey())
+            ->when($news->category, fn ($query, $category) => $query
+                ->orderByRaw('CASE WHEN category = ? THEN 0 ELSE 1 END', [$category]))
+            ->orderByDesc('published_at')
+            ->limit(3)
+            ->get(['id', 'title', 'slug', 'category', 'published_at', 'is_paid'])
+            ->map(fn ($item) => [
+                'id' => $item->id,
+                'title' => $item->title,
+                'slug' => $item->slug,
+                'category' => $item->category,
+                'published_at' => $item->published_at?->format('d M Y'),
+                'is_paid' => (bool) $item->is_paid,
+            ]);
+
         return Inertia::render('NewsDetail', [
             'news' => [
                 'title' => $news->title,
                 'slug' => $news->slug,
                 'category' => $news->category,
                 'source' => $news->source,
+                'source_url' => $news->source_url,
+                'excerpt' => $news->excerpt,
                 'sentiment' => $news->sentiment,
                 'published_at' => $news->published_at ? $news->published_at->format('d M Y') : null,
+                'created_at' => $news->created_at ? $news->created_at->format('d M Y H:i') : null,
                 'content' => $content,
                 'cover_image' => $news->cover_image,
                 'author' => $news->author,
                 'is_paid' => $isPaid,
                 'is_unlocked' => $isUnlocked,
-            ]
+                'is_featured' => (bool) $news->is_featured,
+                'tickers' => $news->tickers->map(fn ($ticker) => [
+                    'symbol' => $ticker->symbol,
+                    'name' => $ticker->company_name,
+                ])->values(),
+                'seo_title' => $news->seo_title,
+                'meta_description' => $news->meta_description,
+                'seo_keywords' => $news->seo_keywords,
+                'canonical_url' => $news->canonical_url,
+                'og_title' => $news->og_title,
+                'og_description' => $news->og_description,
+                'og_image' => $news->og_image,
+                'schema_type' => $news->schema_type,
+                'structured_data' => $news->structured_data,
+            ],
+            'relatedNews' => $relatedNews,
         ])->withViewData([
                     'meta' => [
                         'title' => $news->resolved_seo_title . ' | Avenir Research',
