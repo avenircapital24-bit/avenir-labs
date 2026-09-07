@@ -94,11 +94,16 @@ class IdxFinancialParserService
         };
         $rate = $isUsd ? $getUsdRate($year) : 1.0;
 
-        $toFullIdr = function ($val) use ($isUsd, $rate) {
+        $toFullIdr = function ($val, $isAssetsOrRev = false) use ($isUsd, $rate, $data) {
             if ($val === null) return null;
             $f = (float)$val;
             if ($f == 0) return 0;
             if ($isUsd) {
+                // Jika total_assets / revenue USD bernilai < 50.000.000, kemungkinan disajikan dalam Ribuan USD
+                $refAssets = isset($data['total_assets']) ? abs((float)$data['total_assets']) : 0;
+                if ($refAssets > 0 && $refAssets < 50000000) {
+                    $f = $f * 1000.0;
+                }
                 return round($f * $rate);
             }
             return round($f);

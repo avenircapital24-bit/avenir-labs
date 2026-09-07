@@ -8984,8 +8984,8 @@ function drawValuation(code) {
   const iLast = IN ? (() => { for (let i = IN.pe.length - 1; i >= 0; i--) if (IN.pe[i] != null) return i; return -1; })() : -1;
   const pmKey = { pe: 'pe', pb: 'pbv', ps: 'ps' }[M];
   const pmed = (M === 'ps')
-    ? (FINDATA.peer[F.sub] || {}).ps
-    : (IN && iLast >= 0 ? IN[pmKey] [iLast] : null);
+    ? (typeof FINDATA !== 'undefined' && FINDATA && FINDATA.peer && F.sub && FINDATA.peer[F.sub] ? FINDATA.peer[F.sub].ps : null)
+    : (IN && iLast >= 0 && IN[pmKey] ? IN[pmKey][iLast] : null);
   const pmLabel = (M === 'ps') ? (F.sub || 'industri') : (IN ? IN.n : 'industri');
   const mkt = (typeof INDDATA !== 'undefined' && iLast >= 0)
     ? (M === 'pe' ? INDDATA.market.per[iLast] : M === 'pb' ? INDDATA.market.pbv[iLast] : null) : null;
