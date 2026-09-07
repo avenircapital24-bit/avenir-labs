@@ -68,18 +68,24 @@ function markComplete(timer) {
 }
 
 onMounted(() => {
+    // 1. Instant Boot if scripts are already in memory (e.g. Inertia SPA navigation)
+    if (typeof window.bootTerminal === 'function' && verifyDataLoaded()) {
+        try { window.bootTerminal(); } catch(e){}
+        isTerminalLoading.value = false;
+        loadProgress.value = 100;
+        dataWarning.value = null;
+        return;
+    }
+
     progressInterval = setInterval(() => {
         if (loadProgress.value < 90) {
-            loadProgress.value += Math.min(10, (90 - loadProgress.value) * 0.2);
+            loadProgress.value += Math.min(15, (90 - loadProgress.value) * 0.3);
         }
-    }, 150);
+    }, 80);
 
     bootedListener = () => {
         if (verifyDataLoaded()) {
             markComplete(maxTimeoutTimer);
-        }
-        if (!document.getElementById('avenir-terminal-data-ext-script')) {
-            loadScript('/js/avenir-terminal-data-extended.js?v=3.2.0', 'avenir-terminal-data-ext-script').catch(() => {});
         }
     };
     window.addEventListener('terminal-booted', bootedListener, { once: true });
@@ -92,7 +98,7 @@ onMounted(() => {
     tabSwitchedListener = () => {
         setTimeout(() => {
             isTabLoading.value = false;
-        }, 200);
+        }, 150);
     };
     window.addEventListener('terminal-tab-switching', tabSwitchingListener);
     window.addEventListener('terminal-tab-switched', tabSwitchedListener);
@@ -105,9 +111,8 @@ onMounted(() => {
                 loadError.value = 'Proses mengunduh dataset emiten memakan waktu lebih lama dari biasanya. Pastikan koneksi internet Anda stabil.';
             }
         }
-    }, 120000);
+    }, 30000);
 
-    // Force purge stale in-memory datasets when mounting or updating versions
     const CURRENT_VERSION = '3.2.0';
     if (window.__TERMINAL_VERSION !== CURRENT_VERSION) {
         window.__TERMINAL_VERSION = CURRENT_VERSION;
@@ -152,7 +157,7 @@ onMounted(() => {
                     resolved = true;
                     resolve();
                 }
-            }, 300);
+            }, 200);
             existing.addEventListener('load', () => {
                 if (!resolved) {
                     resolved = true;
@@ -185,71 +190,52 @@ onMounted(() => {
         document.head.appendChild(s);
     });
 
-    // Load jQuery first, then load Select2 + Chart.js + TradingView tv.js concurrently in parallel, then data.js and engine.js sequentially
-    loadScript('https://code.jquery.com/jquery-3.7.1.min.js', 'jquery-script')
+    loaderSubtitle.value = 'Menyiapkan Master Dataset Emiten BEI & Engine Grafik...';
+
+    // Parallel load pipeline: jQuery, local Chart.js & dataset concurrently!
+    const pDeps = loadScript('https://code.jquery.com/jquery-3.7.1.min.js', 'jquery-script')
         .then(() => Promise.all([
-            loadScript('https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js', 'select2-js'),
-            loadScript('https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js', 'chartjs-script'),
-            loadScript('https://s3.tradingview.com/tv.js', 'tradingview-tv-js').catch(() => {})
-        ]))
+            loadScript('/js/chart.umd.min.js?v=20260905', 'chartjs-script').catch(() =>
+                loadScript('https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js', 'chartjs-script')
+            ),
+            loadScript('https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js', 'select2-js').catch(() => {})
+        ]));
+
+    const pData = loadScript('/js/avenir-terminal-data.js?v=3.2.0', 'avenir-terminal-data-script');
+
+    Promise.all([pDeps, pData])
+        .then(() => loadScript('/js/avenir-terminal-engine.js?v=3.2.0', 'avenir-terminal-engine-script'))
         .then(() => {
-            initTerminalApp(loadScript);
+            setTimeout(() => {
+                if (typeof window.bootTerminal === 'function') {
+                    try { window.bootTerminal(); } catch(e){}
+                }
+                if (verifyDataLoaded()) {
+                    markComplete(maxTimeoutTimer);
+                } else {
+                    setTimeout(() => {
+                        if (typeof window.bootTerminal === 'function') {
+                            try { window.bootTerminal(); } catch(e){}
+                        }
+                        markComplete(maxTimeoutTimer);
+                    }, 100);
+                }
+            }, 30);
+            // Async non-blocking load of secondary libraries
+            loadScript('https://s3.tradingview.com/tv.js', 'tradingview-tv-js').catch(() => {});
+            if (!document.getElementById('avenir-terminal-data-ext-script')) {
+                loadScript('/js/avenir-terminal-data-extended.js?v=3.2.0', 'avenir-terminal-data-ext-script').catch(() => {});
+            }
         })
         .catch((err) => {
-            loadError.value = 'Gagal mengunduh library dependency Terminal (jQuery/Select2/Chart.js)';
+            console.error('Failed loading terminal scripts:', err);
+            if (verifyDataLoaded()) {
+                markComplete(maxTimeoutTimer);
+            } else {
+                loadError.value = 'Gagal mengunduh script Avenir Terminal. Periksa koneksi internet Anda.';
+            }
         });
 });
-
-onUnmounted(() => {
-    if (progressInterval) clearInterval(progressInterval);
-    if (maxTimeoutTimer) clearTimeout(maxTimeoutTimer);
-    if (bootedListener) window.removeEventListener('terminal-booted', bootedListener);
-    if (tabSwitchingListener) window.removeEventListener('terminal-tab-switching', tabSwitchingListener);
-    if (tabSwitchedListener) window.removeEventListener('terminal-tab-switched', tabSwitchedListener);
-    const cssLink = document.getElementById('avenir-terminal-css');
-    if (cssLink) cssLink.remove();
-});
-
-function initTerminalApp(loadScriptFn) {
-    requestAnimationFrame(() => {
-        if (typeof window.bootTerminal === 'function' && verifyDataLoaded()) {
-            setTimeout(() => {
-                window.bootTerminal();
-                markComplete(maxTimeoutTimer);
-            }, 50);
-            return;
-        }
-
-        loaderSubtitle.value = 'Menyiapkan Master Dataset Emiten BEI & Engine Grafik...';
-        
-        const fetchScript = loadScriptFn || loadScript;
-
-        fetchScript('/js/avenir-terminal-data.js?v=3.2.0', 'avenir-terminal-data-script')
-            .then(() => fetchScript('/js/avenir-terminal-engine.js?v=3.2.0', 'avenir-terminal-engine-script'))
-            .then(() => {
-                setTimeout(() => {
-                    if (typeof window.bootTerminal === 'function') {
-                        window.bootTerminal();
-                    }
-                    if (verifyDataLoaded()) {
-                        markComplete(maxTimeoutTimer);
-                    } else {
-                        setTimeout(() => {
-                            if (typeof window.bootTerminal === 'function') window.bootTerminal();
-                            markComplete(maxTimeoutTimer);
-                        }, 200);
-                    }
-                }, 50);
-                if (!document.getElementById('avenir-terminal-data-ext-script')) {
-                    fetchScript('/js/avenir-terminal-data-extended.js?v=3.2.0', 'avenir-terminal-data-ext-script').catch(() => {});
-                }
-            })
-            .catch((err) => {
-                console.error('Failed to load terminal scripts:', err);
-                loadError.value = 'Gagal mengunduh script Avenir Terminal Engine atau Dataset.';
-            });
-    });
-}
 </script>
 
 <template>
