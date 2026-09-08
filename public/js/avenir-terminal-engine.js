@@ -814,14 +814,41 @@ function fetchRealFinancialsFor(code, callback) {
             window.__TERMINAL_DB.QREAL[code] = realObj;
           }
         }
-        if (typeof _finCache !== 'undefined' && _finCache[code]) delete _finCache[code];
-        if (typeof drawIncome === 'function') drawIncome(code);
-        if (typeof drawBalance === 'function') drawBalance(code);
-        if (typeof renderFinancial === 'function') renderFinancial();
-        if (typeof window.renderFs === 'function') window.renderFs();
-        if (typeof renderProfile === 'function') renderProfile();
-        if (callback) callback(realObj);
+      } else {
+        const emptyObj = {
+          c: code, empty: true, no_data: true, labels: [],
+          rev_q: [], ebt_q: [], ni_q: [], po_q: [],
+          as: [], lb: [], eq: [], cfo: [], cfi: [], cff: [],
+          eps: [], roe: [], roa: [], npm: [], per: [], pbv: [], der: [],
+          qreal: true, real: false, note: 'Belum ada data laporan keuangan dari Excel'
+        };
+        if (typeof window !== 'undefined') {
+          if (!window.QREAL) window.QREAL = {};
+          window.QREAL[code] = emptyObj;
+          if (window.__TERMINAL_DB) {
+            if (!window.__TERMINAL_DB.QREAL) window.__TERMINAL_DB.QREAL = {};
+            window.__TERMINAL_DB.QREAL[code] = emptyObj;
+          }
+        }
       }
+      if (typeof _finCache !== 'undefined' && _finCache[code]) delete _finCache[code];
+      if (typeof FCH !== 'undefined') {
+        FCH.is = null; FCH.bs = null; FCH.cf = null; FCH.ft = null; FCH.ix = null;
+        FCH._is = null; FCH._bs = null; FCH._cf = null; FCH._ft = null; FCH._ix = null;
+      }
+      if (typeof drawIncome === 'function') drawIncome(code);
+      if (typeof drawBalance === 'function') drawBalance(code);
+      if (typeof drawCashflow === 'function') drawCashflow(code);
+      if (typeof drawIndustry === 'function') drawIndustry(code);
+      if (typeof drawFinTTM === 'function') drawFinTTM(code);
+      if (typeof drawSankey === 'function') drawSankey(code);
+      if (typeof drawIntrinsic === 'function') drawIntrinsic(code);
+      if (typeof drawValuation === 'function') drawValuation(code);
+      if (typeof drawFundAnalysis === 'function') drawFundAnalysis(code);
+      if (typeof renderFinancial === 'function') renderFinancial();
+      if (typeof window.renderFs === 'function') window.renderFs();
+      if (typeof renderProfile === 'function') renderProfile();
+      if (callback) callback(window.QREAL[code]);
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('emiten-financials-loaded', { detail: { code } }));
       }
@@ -3194,6 +3221,10 @@ window.__LOADED_TICKERS = window.__LOADED_TICKERS || {};
 function setEmiten(code){
   if(!EMLIST.some(e=>e.c===code)) return;
   active=code;
+  if (typeof FCH !== 'undefined') {
+    FCH.is = null; FCH.bs = null; FCH.cf = null; FCH.ft = null; FCH.ix = null;
+    FCH._is = null; FCH._bs = null; FCH._cf = null; FCH._ft = null; FCH._ix = null;
+  }
   if(typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('emiten-switching', { detail: { code: code } }));
     window.dispatchEvent(new CustomEvent('emiten-financials-loading', { detail: { code: code } }));
@@ -8935,11 +8966,15 @@ function drawValuation(code) {
   const F = getOrBuildFinData(code);
   const box = $('vlBody'), warn = $('vlWarn');
   const has = (typeof Chart !== 'undefined');
-  if (!F) { if (box) box.style.display = 'none'; if (warn) warn.innerHTML = '<div class="nodata">Data valuasi tidak tersedia<span>Emiten tidak ada di berkas IDX</span></div>'; return; }
+  if (!F || F.empty || F.no_data || !F.labels || !F.labels.length) {
+    if (box) box.style.display = 'none';
+    if (warn) warn.innerHTML = '<div class="nodata" style="padding:24px;text-align:center;color:var(--text-dimmer)">Valuasi historis ' + code + ' belum tersedia<span>Data laporan keuangan belum di-upload di sistem untuk emiten ini.</span></div>';
+    return;
+  }
   const S = valSeries(code);
   if (!S) {
     if (box) box.style.display = 'none';
-    if (warn) warn.innerHTML = '<div class="nodata">Valuasi historis butuh harga asli<span>' + code + ' memakai data demo</span></div>';
+    if (warn) warn.innerHTML = '<div class="nodata" style="padding:24px;text-align:center;color:var(--text-dimmer)">Valuasi historis ' + code + ' belum tersedia<span>Data laporan keuangan belum di-upload di sistem untuk emiten ini.</span></div>';
     return;
   }
   if (box) box.style.display = ''; if (warn) warn.innerHTML = '';
@@ -9321,6 +9356,7 @@ function drawFinTTM(code) {
   if (!F || !$('ftChart')) return;
 
   if (F.empty || F.no_data || !F.labels || !F.labels.length) {
+    FCH._ft = null;
     if ($('ftHead')) $('ftHead').innerHTML = '<span class="ft-val">—</span>';
     if ($('ftNote')) $('ftNote').innerHTML = '<span style="color:var(--text-dimmer)">Data rasio keuangan belum di-upload di sistem untuk emiten ini.</span>';
     if (FCH.ft) FCH.ft.set([], []);
@@ -9839,6 +9875,7 @@ function drawIncome(code) {
   const hd = document.getElementById('isHead'), nt = document.getElementById('isNote');
   if (!F || !cv) return;
   if (F.empty || F.no_data || !F.labels || !F.labels.length) {
+    FCH._is = null;
     if (hd) hd.innerHTML = '<span class="ft-val">—</span>';
     if (nt) nt.innerHTML = '<span style="color:var(--text-dimmer)">Data laporan keuangan belum di-upload di sistem untuk emiten ini.</span>';
     if (FCH.is) FCH.is.set([], []);
@@ -9918,6 +9955,7 @@ function drawBalance(code) {
   const hd = document.getElementById('bsHead'), nt = document.getElementById('bsNote');
   if (!F || !cv) return;
   if (F.empty || F.no_data || !F.labels || !F.labels.length) {
+    FCH._bs = null;
     if (hd) hd.innerHTML = '<span class="ft-val">—</span>';
     if (nt) nt.innerHTML = '<span style="color:var(--text-dimmer)">Data neraca belum di-upload di sistem untuk emiten ini.</span>';
     if (FCH.bs) FCH.bs.set([], []);
@@ -9982,6 +10020,7 @@ function drawCashflow(code) {
   const hd = document.getElementById('cfHead'), nt = document.getElementById('cfNote');
   if (!cv) return;
   if (!Q || Q.empty || Q.no_data || !Q.labels || !Q.labels.length || (!Q.cfo && !Q.cfo_q)) {
+    FCH._cf = null;
     if (hd) hd.innerHTML = '<span class="ft-val">—</span>';
     if (nt) nt.innerHTML = '<span style="color:var(--text-dimmer)">Arus kas belum di-upload di sistem untuk emiten ini.</span>';
     if (FCH.cf) FCH.cf.set([], []);
@@ -10045,6 +10084,7 @@ function drawIndustry(code) {
   const hd = document.getElementById('ixHead'), nt = document.getElementById('ixNote');
   if (!cv || typeof INDDATA === 'undefined') return;
   if (!F || F.empty || F.no_data || !F.labels || !F.labels.length) {
+    FCH._ix = null;
     if (hd) hd.innerHTML = '<span class="ft-val">—</span>';
     if (nt) nt.innerHTML = '<span style="color:var(--text-dimmer)">Data rasio industri belum di-upload untuk emiten ini.</span>';
     if (FCH.ix) FCH.ix.set([], []);
@@ -10757,6 +10797,24 @@ function getFin(code) {
           : ((typeof EMLIST !== 'undefined' && Array.isArray(EMLIST) ? EMLIST.find(x => x.c === code) : null) || { c: code, n: code });
   if (s) {
     const bq = buildQuarters(s, 16);
+    if (bq.empty || bq.no_data || !bq.labels || !bq.labels.length) {
+      const emptyObj = {
+        c: code, name: s.n || s.name || code,
+        sec: s.s || s.sector || 'General', sub: s.si || s.sub_industry || '',
+        ss: (s.ss || s.sub_industry_code || '').substring(0, 2),
+        empty: true, no_data: true, labels: [],
+        rev_q: [], op_q: [], ni_q: [], ebt_q: [], po_q: [],
+        cfo_q: [], cfi_q: [], cff_q: [], capex_q: [], fcf_q: [],
+        as: [], cash: [], inv: [], lb: [], debt: [], eq: [],
+        as_q: [], cash_q: [], inv_q: [], lb_q: [], debt_q: [], eq_q: [],
+        eps: [], bvps: [], roe: [], roa: [], npm_ttm: [], npm: [],
+        pe: [], per: [], pbv: [], der: [], sh_q: [], div_q: [], payout_q: [], yield_q: [],
+        rev_ttm: [], ni_ttm: [], gp_ttm: [], ebitda_ttm: [], sh: [],
+        qreal: false
+      };
+      _finCache[code] = emptyObj;
+      return emptyObj;
+    }
     const sharesEst = (s.total_equity && s.book_value && s.book_value > 0) ? (s.total_equity / s.book_value) : (s.sh || null);
     const sh = bq.labels.map(() => sharesEst);
 
@@ -10897,14 +10955,15 @@ function ivFCF(code) {
     ? window.__TERMINAL_DB.QREAL[code]
     : ((typeof QREAL !== 'undefined' && QREAL && QREAL[code]) ? QREAL[code] : F);
 
-  if (!Q && !F) return null;
+  if (!Q || Q.empty || Q.no_data || !Q.labels || !Q.labels.length) return null;
+  if (!F || F.empty || F.no_data || !F.labels || !F.labels.length) return null;
 
   const cfoArr = (Q && Q.cfo && Q.cfo.length) ? Q.cfo : (F ? F.cfo || [] : []);
   const cfiArr = (Q && Q.cfi && Q.cfi.length) ? Q.cfi : (F ? F.cfi || [] : []);
   const fcfArr = (Q && Q.fcf && Q.fcf.length) ? Q.fcf : (F ? F.fcf || [] : []);
 
   let i = ivLast(cfoArr.length ? cfoArr : fcfArr);
-  if (i < 0) i = (Q && Q.labels && Q.labels.length) ? Q.labels.length - 1 : (F && F.labels ? F.labels.length - 1 : 0);
+  if (i < 0) return null;
 
   let cfo = null, cfi = null, fcf = null;
 
@@ -10935,9 +10994,7 @@ function ivFCF(code) {
     fcf = cfo + cfi;
   }
 
-  if (fcf == null || isNaN(fcf)) fcf = 1000;
-  if (cfo == null || isNaN(cfo)) cfo = 1500;
-  if (cfi == null || isNaN(cfi)) cfi = -500;
+  if (fcf == null || isNaN(fcf)) return null;
 
   const labelStr = (Q && Q.labels && Q.labels[i]) ? Q.labels[i] : (F && F.labels ? F.labels[F.labels.length - 1] : 'TTM 2026');
 
@@ -11089,6 +11146,12 @@ function drawIntrinsic(code) {
   const $ = id => document.getElementById(id);
   const body = $('ivBody'), note = $('ivNote');
   if (!body) return;
+  const F = (typeof getOrBuildFinData === 'function') ? getOrBuildFinData(code) : null;
+  if (!F || F.empty || F.no_data || !F.labels || !F.labels.length) {
+    body.innerHTML = '<div class="nodata" style="padding:24px;text-align:center;color:var(--text-dimmer)">Nilai Intrinsik ' + code + ' belum tersedia<span>Data laporan keuangan belum di-upload di sistem untuk emiten ini.</span></div>';
+    if (note) note.textContent = '';
+    return;
+  }
   const meta = (typeof byCode !== 'undefined' && byCode.has(code)) ? byCode.get(code) : (typeof ISS !== 'undefined' ? ISS.find(x => x.c === code) : null);
   const px = meta ? meta.px : null;
   const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', mut: '#7a808c' };
