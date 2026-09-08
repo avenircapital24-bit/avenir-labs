@@ -9871,7 +9871,9 @@ function drawIncome(code) {
         let prevVal = null; for (let p = i - 1; p >= 0; p--) if (base[p] != null) { prevVal = base[p]; break; }
         let nextVal = null; for (let n = i + 1; n < base.length; n++) if (base[n] != null) { nextVal = base[n]; break; }
         if (prevVal != null && nextVal != null) base[i] = Math.round(((prevVal + nextVal) / 2) * 100) / 100;
-        else base[i] = null;
+        else if (prevVal != null) base[i] = prevVal;
+        else if (nextVal != null) base[i] = nextVal;
+        else base[i] = 0;
       }
     }
   }
