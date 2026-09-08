@@ -319,8 +319,9 @@ function showFullSummaryModal() {
             <div class="h">posisi terhadap riwayatnya sendiri &amp; industri</div>
           </div>
         </div>
-        <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3 max-w-full">
           <span class="ch-grp ft-tabs" id="vlTabs"><button data-m="pe" class="on">P/E</button><button data-m="pb">P/BV</button><button data-m="ps">P/S</button></span>
+          <span class="ch-grp ft-tabs" id="vlPeriodTabs"><button data-p="1y">1Y</button><button data-p="3y">3Y</button><button data-p="5y">5Y</button><button data-p="all" class="on">Semua</button></span>
         </div>
         <div class="vl-kpis" id="vlHead"></div>
         <div class="rsk-cw h300 scroll-wrapper" style="overflow-x: auto; overflow-y: hidden;">

@@ -888,10 +888,8 @@ function calcYoYSeries(a) {
     let b = null;
     if (i >= 4 && a[i - 4] != null && isFinite(a[i - 4])) {
       b = a[i - 4];
-    } else if (i > firstIdx && a[firstIdx] != null && isFinite(a[firstIdx])) {
-      b = a[firstIdx];
     } else {
-      return 0.0;
+      return null;
     }
     if (b === 0) return v > 0 ? 100.0 : v < 0 ? -100.0 : 0.0;
     const g = ((v - b) / Math.abs(b)) * 100;
@@ -8779,7 +8777,7 @@ function getSecCode(secName) {
    karena pembilangnya TTM sementara penyebutnya year-to-date (BBCA Q1 2025
    tertulis 221,92%); NPM dihitung ulang sebagai laba TTM / pendapatan TTM.  */
 
-const VAL = { charts: [], metric: 'pe', indMetric: 'pe', fmMetric: 'eps' };
+const VAL = { charts: [], metric: 'pe', indMetric: 'pe', fmMetric: 'eps', vlPeriod: 'all' };
 function _valClear() { VAL.charts.forEach(c => { try { c.destroy() } catch (e) { } }); VAL.charts = []; }
 
 /* jeda publikasi: laporan periode T baru tersedia ~75 hari sesudahnya.
@@ -8846,7 +8844,7 @@ function indDailyRatio(dates, code, key) {
   const av = INDDATA.periods.map((p, i) => {
     const t = new Date(Date.parse(p) + PUB_LAG_DAYS * 864e5).toISOString().slice(0, 10);
     return { t, v: arr[i], base: levelAt(t) };
-  }).filter(x => x.v != null && x.base);
+  }).filter(x => x.v != null && x.v !== 0 && x.base);
   let k = -1, lastL = null;
   return dates.map(d => {
     while (k + 1 < av.length && av[k + 1].t <= d) k++;
@@ -8972,7 +8970,22 @@ function drawValuation(code) {
   const grid = { grid: { color: C.grid }, ticks: { color: C.mut }, border: { color: C.axis } };
   const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
   const M = VAL.metric;
-  const arr = S[M], MN = { pe: 'P/E', pb: 'P/BV', ps: 'P/S' }[M];
+  const MN = { pe: 'P/E', pb: 'P/BV', ps: 'P/S' }[M];
+  const vlPeriod = VAL.vlPeriod || 'all';
+  if (vlPeriod !== 'all' && S.dates.length > 0) {
+    let yrs = vlPeriod === '1y' ? 1 : vlPeriod === '3y' ? 3 : vlPeriod === '5y' ? 5 : 0;
+    if (yrs > 0) {
+      let limit = new Date(S.dates[S.dates.length - 1]).getTime() - yrs * 365 * 864e5;
+      let idx = S.dates.findIndex(d => new Date(d).getTime() >= limit);
+      if (idx > 0) {
+        S.dates = S.dates.slice(idx);
+        S.pe = S.pe.slice(idx);
+        S.pb = S.pb.slice(idx);
+        S.ps = S.ps.slice(idx);
+      }
+    }
+  }
+  const arr = S[M];
   const valid = arr.filter(x => x != null && isFinite(x));
   const cur = (() => { for (let i = arr.length - 1; i >= 0; i--) if (arr[i] != null) return arr[i]; return null; })();
   const mean = valid.length ? valid.reduce((a, b) => a + b, 0) / valid.length : null;
@@ -9025,7 +9038,7 @@ function drawValuation(code) {
           mean != null ? { label: 'Rata-rata riwayat', data: S.dates.map(() => mean), borderColor: C.mut, borderWidth: 1, borderDash: [5, 4], pointRadius: 0 } : null,
           subHist ? { label: 'Sub-sektor ' + (IN ? IN.n : ''), data: subHist, borderColor: C.cyn, borderWidth: 1.4, pointRadius: 0, yAxisID: 'y1' } : null,
           secHist ? { label: 'Sektor ' + (SECI ? SECI.n : ''), data: secHist, borderColor: '#b794f6', borderWidth: 1.2, pointRadius: 0, yAxisID: 'y1' } : null,
-          mktHist ? { label: 'IHSG', data: mktHist, borderColor: 'rgba(122,128,140,.9)', borderWidth: 1.2, borderDash: [3, 3], pointRadius: 0, yAxisID: 'y1' } : null,
+          mktHist ? { label: 'IHSG', data: mktHist, borderColor: C.red, borderWidth: 1.2, pointRadius: 0, yAxisID: 'y1' } : null,
           (M === 'ps' && pmed != null) ? { label: 'Median industri', data: S.dates.map(() => pmed), borderColor: C.cyn, borderWidth: 1, borderDash: [2, 3], pointRadius: 0, yAxisID: 'y1' } : null,
         ].filter(Boolean)
       },
@@ -9424,6 +9437,7 @@ function wireValTabs() {
   };
   bind('ftTabs', 'fmMetric', () => drawFinTTM(active));
   bind('vlTabs', 'metric', () => drawValuation(active));
+  bind('vlPeriodTabs', 'vlPeriod', () => drawValuation(active));
   bind('vlIndTabs', 'indMetric', () => drawValuation(active));
 }
 
@@ -9856,9 +9870,7 @@ function drawIncome(code) {
         let prevVal = null; for (let p = i - 1; p >= 0; p--) if (base[p] != null) { prevVal = base[p]; break; }
         let nextVal = null; for (let n = i + 1; n < base.length; n++) if (base[n] != null) { nextVal = base[n]; break; }
         if (prevVal != null && nextVal != null) base[i] = Math.round(((prevVal + nextVal) / 2) * 100) / 100;
-        else if (prevVal != null) base[i] = prevVal;
-        else if (nextVal != null) base[i] = nextVal;
-        else base[i] = 0;
+        else base[i] = null;
       }
     }
   }
