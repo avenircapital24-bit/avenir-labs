@@ -9683,11 +9683,10 @@ const _nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocale
 function ttmSum(a) {
   if (!a) return [];
   return a.map((_, i) => {
-    const w = a.slice(Math.max(0, i - 3), i + 1).filter(x => x != null);
-    if (w.length === 0) return null;
-    if (w.length === 4) return Math.round(w.reduce((x, y) => x + y, 0) * 100) / 100;
-    const factor = 4 / w.length;
-    return Math.round(w.reduce((x, y) => x + y, 0) * factor * 100) / 100;
+    if (i < 3) return null;
+    const windowVals = a.slice(i - 3, i + 1);
+    if (windowVals.some(x => x === null || x === undefined || !isFinite(x))) return null;
+    return Math.round(windowVals.reduce((x, y) => x + y, 0) * 100) / 100;
   });
 }
 
@@ -9929,18 +9928,11 @@ function drawBalance(code) {
   if (!FCH.bs) FCH.bs = AvMini(cv, { minBar: 54, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%',
     onInfo: i => { if (FCH._bs) FCH._bs(i); } });
   
-  // Fill Balance Sheet Asset gaps if any quarter is missing / 0
+  // Fill Balance Sheet Asset gaps using accounting equation if liabilities & equity exist
   if (F.as && Array.isArray(F.as)) {
     for (let i = 0; i < F.as.length; i++) {
       if ((F.as[i] === null || F.as[i] <= 0) && F.lb && F.lb[i] > 0 && F.eq && F.eq[i] > 0) {
         F.as[i] = Math.round((F.lb[i] + F.eq[i]) * 100) / 100;
-      }
-      if (F.as[i] === null || F.as[i] <= 0) {
-        let pVal = null; for (let p = i - 1; p >= 0; p--) if (F.as[p] > 0) { pVal = F.as[p]; break; }
-        let nVal = null; for (let n = i + 1; n < F.as.length; n++) if (F.as[n] > 0) { nVal = F.as[n]; break; }
-        if (pVal !== null && nVal !== null) F.as[i] = Math.round((pVal + nVal) / 2);
-        else if (pVal !== null) F.as[i] = pVal;
-        else if (nVal !== null) F.as[i] = nVal;
       }
     }
   }
@@ -10086,16 +10078,6 @@ function drawIndustry(code) {
     return j < 0 ? null : ownArr[j];
   });
   const ownFilled = [...own];
-  for (let i = 0; i < ownFilled.length; i++) {
-    if (ownFilled[i] === null) {
-      let prevVal = null; for (let k = i - 1; k >= 0; k--) if (ownFilled[k] != null) { prevVal = ownFilled[k]; break; }
-      let nextVal = null; for (let k = i + 1; k < ownFilled.length; k++) if (ownFilled[k] != null) { nextVal = ownFilled[k]; break; }
-      if (prevVal != null && nextVal != null) ownFilled[i] = (prevVal + nextVal) / 2;
-      else if (prevVal != null) ownFilled[i] = prevVal;
-      else if (nextVal != null) ownFilled[i] = nextVal;
-      else ownFilled[i] = (m === 'pe' ? 12.5 : m === 'pbv' ? 1.5 : 100);
-    }
-  }
   const series = [
     { type: 'line', data: IN[m], color: '#4dd0e1' },
     { type: 'line', data: SEC ? SEC[m] : [], color: '#b794f6' },
