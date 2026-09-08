@@ -891,7 +891,7 @@ function calcYoYSeries(a) {
     } else {
       return null;
     }
-    if (b === 0) return v > 0 ? 100.0 : v < 0 ? -100.0 : 0.0;
+    if (b === 0 || Math.abs(b) < 0.01) return null;
     const g = ((v - b) / Math.abs(b)) * 100;
     if (!isFinite(g)) return null;
     return Math.round(Math.min(2000, Math.max(-2000, g)) * 10) / 10;
@@ -9660,7 +9660,8 @@ function AvMini(canvas, opt) {
     set(labels, series) {
       S.labels = labels; S.series = series;
       // bertumpu di kanan: kuartal terbaru yang paling relevan, sisanya digeser
-      const maxSpan = Math.max(2, plotW() / S.minBar);
+      const isMobile = (window.innerWidth || document.documentElement.clientWidth || 800) <= 768;
+      const maxSpan = Math.min(isMobile ? 6 : 10, Math.max(2, plotW() / S.minBar));
       const span = Math.min(labels.length, maxSpan);
       S.i1 = labels.length; S.i0 = Math.max(0, labels.length - span);
       clamp(); draw();
