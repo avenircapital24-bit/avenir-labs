@@ -498,7 +498,7 @@ class BuildTerminalDataCommand extends Command
                 }
 
                 // Mata uang IDR
-                if ($multiplier !== null) {
+                if ($multiplier !== null && $abs < 1e8) {
                     $idrFull = $f * $multiplier;
                     return round($idrFull / 1e9, 2);
                 }
