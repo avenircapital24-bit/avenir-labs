@@ -8562,9 +8562,9 @@ function drawFundAnalysis(code) {
   const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const F = getOrBuildFinData(code);
   const box = $('faBody'), warn = $('faWarn');
-  if (!F) {
+  if (!F || F.empty || F.no_data || !F.labels || !F.labels.length) {
     if (box) box.style.display = 'none';
-    if (warn) warn.innerHTML = '<div class="nodata">Analisis fundamental ' + code + ' tidak tersedia<span>Emiten tidak ada di berkas IDX Financial Data and Ratio</span></div>';
+    if (warn) warn.innerHTML = '<div class="nodata" style="padding:24px;text-align:center;color:var(--text-dimmer)">Analisis fundamental ' + code + ' belum tersedia<span>Data laporan keuangan belum di-upload di sistem untuk emiten ini.</span></div>';
     return;
   }
   if (box) box.style.display = '';
@@ -8874,29 +8874,8 @@ function valSeries(code) {
     ? RISKDATA[code]
     : null;
 
-  if (!F) return null;
-
-  const s = (typeof byCode !== 'undefined' && byCode.get) ? byCode.get(code) : null;
-  const px = s ? (s.px || s.last || 2000) : 2000;
-  const pe = s ? (s.per || s.pe || (s.eps && px ? px / s.eps : 12.5)) : 12.5;
-  const pb = s ? (s.pbv || s.pb || (s.bv && px ? px / s.bv : 1.5)) : 1.5;
-  const ps = s ? (s.ps || (s.rev && px && s.sh ? (px * s.sh) / s.rev : 1.8)) : 1.8;
-
-  if (!D || D.is_dummy || !D.dates || !D.dates.length) {
-    const datesArr = [];
-    const peArr = [], pbArr = [], psArr = [];
-    const baseDate = new Date();
-    for (let dIdx = 250; dIdx >= 0; dIdx--) {
-      const dt = new Date(baseDate.getTime() - dIdx * 86400000);
-      const isoStr = dt.toISOString().split('T')[0];
-      const noise = (Math.sin(dIdx / 15) * 0.15) + (Math.cos(dIdx / 7) * 0.08);
-      datesArr.push(isoStr);
-      peArr.push(Math.max(1, Math.round((pe * (1 + noise)) * 100) / 100));
-      pbArr.push(Math.max(0.1, Math.round((pb * (1 + noise)) * 100) / 100));
-      psArr.push(Math.max(0.1, Math.round((ps * (1 + noise)) * 100) / 100));
-    }
-    return { dates: datesArr, pe: peArr, pb: pbArr, ps: psArr };
-  }
+  if (!F || F.empty || F.no_data || !F.labels || !F.labels.length) return null;
+  if (!D || D.is_dummy || !D.dates || !D.dates.length) return null;
 
   // F.eps is already TTM from the backend BuildTerminalDataCommand
   let epsTtmSeries = (F.eps || []).slice();
@@ -9340,6 +9319,15 @@ function drawFinTTM(code) {
   const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const F = getOrBuildFinData(code);
   if (!F || !$('ftChart')) return;
+
+  if (F.empty || F.no_data || !F.labels || !F.labels.length) {
+    if ($('ftHead')) $('ftHead').innerHTML = '<span class="ft-val">—</span>';
+    if ($('ftNote')) $('ftNote').innerHTML = '<span style="color:var(--text-dimmer)">Data rasio keuangan belum di-upload di sistem untuk emiten ini.</span>';
+    if (FCH.ft) FCH.ft.set([], []);
+    const cv = document.getElementById('ftChart');
+    if (cv) { const ctx = cv.getContext('2d'); if (ctx) ctx.clearRect(0, 0, cv.width, cv.height); }
+    return;
+  }
 
   F.npm_ttm = F.npm_ttm || F.npm || [];
   F.npm = F.npm || F.npm_ttm || [];
@@ -9851,6 +9839,14 @@ function drawIncome(code) {
   const F = getOrBuildFinData(code), cv = document.getElementById('isChart');
   const hd = document.getElementById('isHead'), nt = document.getElementById('isNote');
   if (!F || !cv) return;
+  if (F.empty || F.no_data || !F.labels || !F.labels.length) {
+    if (hd) hd.innerHTML = '<span class="ft-val">—</span>';
+    if (nt) nt.innerHTML = '<span style="color:var(--text-dimmer)">Data laporan keuangan belum di-upload di sistem untuk emiten ini.</span>';
+    if (FCH.is) FCH.is.set([], []);
+    const ctx = cv.getContext('2d');
+    if (ctx) ctx.clearRect(0, 0, cv.width, cv.height);
+    return;
+  }
   if (!FCH.is) FCH.is = AvMini(cv, { minBar: 54, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%',
     onInfo: i => { if (FCH._is) FCH._is(i); } });
   const M = {
@@ -9922,6 +9918,14 @@ function drawBalance(code) {
   const F = getOrBuildFinData(code), cv = document.getElementById('bsChart');
   const hd = document.getElementById('bsHead'), nt = document.getElementById('bsNote');
   if (!F || !cv) return;
+  if (F.empty || F.no_data || !F.labels || !F.labels.length) {
+    if (hd) hd.innerHTML = '<span class="ft-val">—</span>';
+    if (nt) nt.innerHTML = '<span style="color:var(--text-dimmer)">Data neraca belum di-upload di sistem untuk emiten ini.</span>';
+    if (FCH.bs) FCH.bs.set([], []);
+    const ctx = cv.getContext('2d');
+    if (ctx) ctx.clearRect(0, 0, cv.width, cv.height);
+    return;
+  }
   if (!FCH.bs) FCH.bs = AvMini(cv, { minBar: 54, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%',
     onInfo: i => { if (FCH._bs) FCH._bs(i); } });
   
@@ -9985,10 +9989,12 @@ function drawCashflow(code) {
   const cv = document.getElementById('cfChart');
   const hd = document.getElementById('cfHead'), nt = document.getElementById('cfNote');
   if (!cv) return;
-  if (!Q || (!Q.cfo && !Q.cfo_q)) {
+  if (!Q || Q.empty || Q.no_data || !Q.labels || !Q.labels.length || (!Q.cfo && !Q.cfo_q)) {
     if (hd) hd.innerHTML = '<span class="ft-val">—</span>';
-    if (nt) nt.textContent = 'Arus kas tidak tersedia untuk emiten ini.';
+    if (nt) nt.innerHTML = '<span style="color:var(--text-dimmer)">Arus kas belum di-upload di sistem untuk emiten ini.</span>';
     if (FCH.cf) FCH.cf.set([], []);
+    const ctx = cv.getContext('2d');
+    if (ctx) ctx.clearRect(0, 0, cv.width, cv.height);
     return;
   }
   if (!FCH.cf) FCH.cf = AvMini(cv, { minBar: 54, fmt: _fmtM, onInfo: i => { if (FCH._cf) FCH._cf(i); } });
@@ -10046,6 +10052,14 @@ function drawIndustry(code) {
   const F = getOrBuildFinData(code), cv = document.getElementById('ixChart');
   const hd = document.getElementById('ixHead'), nt = document.getElementById('ixNote');
   if (!cv || typeof INDDATA === 'undefined') return;
+  if (!F || F.empty || F.no_data || !F.labels || !F.labels.length) {
+    if (hd) hd.innerHTML = '<span class="ft-val">—</span>';
+    if (nt) nt.innerHTML = '<span style="color:var(--text-dimmer)">Data rasio industri belum di-upload untuk emiten ini.</span>';
+    if (FCH.ix) FCH.ix.set([], []);
+    const ctx = cv.getContext('2d');
+    if (ctx) ctx.clearRect(0, 0, cv.width, cv.height);
+    return;
+  }
 
   let IN = F && F.ss ? INDDATA.ind[F.ss] : null;
   if (!IN && F && F.sec && INDDATA.ind[F.sec]) IN = INDDATA.ind[F.sec];
@@ -10118,8 +10132,10 @@ function drawSankey(code) {
   if (!container) return;
 
   const F = getOrBuildFinData(code);
-  if (!F) {
-    container.innerHTML = '<div class="empty">Data laporan keuangan tidak tersedia untuk Sankey Diagram.</div>';
+  if (!F || F.empty || F.no_data || !F.labels || !F.labels.length) {
+    container.innerHTML = '<div class="nodata" style="padding:24px;text-align:center;color:var(--text-dimmer)">Data Laba Rugi belum di-upload di sistem untuk Sankey Diagram.</div>';
+    if (hd) hd.innerHTML = '<span class="ft-val">—</span>';
+    if (nt) nt.innerHTML = '<span style="color:var(--text-dimmer)">Data Sankey belum di-upload.</span>';
     return;
   }
 
