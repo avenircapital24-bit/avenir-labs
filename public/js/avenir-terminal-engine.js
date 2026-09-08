@@ -3221,10 +3221,7 @@ window.__LOADED_TICKERS = window.__LOADED_TICKERS || {};
 function setEmiten(code){
   if(!EMLIST.some(e=>e.c===code)) return;
   active=code;
-  if (typeof FCH !== 'undefined') {
-    FCH.is = null; FCH.bs = null; FCH.cf = null; FCH.ft = null; FCH.ix = null;
-    FCH._is = null; FCH._bs = null; FCH._cf = null; FCH._ft = null; FCH._ix = null;
-  }
+  if (typeof _finClearAll === 'function') _finClearAll();
   if(typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('emiten-switching', { detail: { code: code } }));
     window.dispatchEvent(new CustomEvent('emiten-financials-loading', { detail: { code: code } }));
@@ -9359,9 +9356,10 @@ function drawFinTTM(code) {
     FCH._ft = null;
     if ($('ftHead')) $('ftHead').innerHTML = '<span class="ft-val">—</span>';
     if ($('ftNote')) $('ftNote').innerHTML = '<span style="color:var(--text-dimmer)">Data rasio keuangan belum di-upload di sistem untuk emiten ini.</span>';
-    if (FCH.ft) FCH.ft.set([], []);
-    const cv = document.getElementById('ftChart');
-    if (cv) { const ctx = cv.getContext('2d'); if (ctx) ctx.clearRect(0, 0, cv.width, cv.height); }
+    if (!FCH.ft) FCH.ft = AvMini(cv, { minBar: 54, fmt: v => _nf(v, Math.abs(v) < 10 ? 2 : 0), fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%', onInfo: i => { if (FCH._ft) FCH._ft(i); } });
+    FCH.ft.set([], []);
+    const ctx = cv.getContext('2d');
+    if (ctx) ctx.clearRect(0, 0, cv.width, cv.height);
     return;
   }
 
@@ -9697,6 +9695,24 @@ function AvMini(canvas, opt) {
 
 /* ---------- kartu Income Statement & Balance Sheet berbasis IDX ---------- */
 const FCH = { is: null, bs: null, ft: null, cf: null, isM: 'rev_q', bsM: 'comp', cfM: 'all', isB: 'q', cfB: 'q', ixM: 'pe', ix: null };
+
+function _finClearAll() {
+  if (typeof FCH !== 'undefined') {
+    FCH._is = null; FCH._bs = null; FCH._cf = null; FCH._ft = null; FCH._ix = null;
+    if (FCH.is) FCH.is.set([], []);
+    if (FCH.bs) FCH.bs.set([], []);
+    if (FCH.cf) FCH.cf.set([], []);
+    if (FCH.ft) FCH.ft.set([], []);
+    if (FCH.ix) FCH.ix.set([], []);
+  }
+  ['isChart', 'bsChart', 'cfChart', 'ftChart', 'ixChart'].forEach(id => {
+    const cv = document.getElementById(id);
+    if (cv) {
+      const ctx = cv.getContext('2d');
+      if (ctx) ctx.clearRect(0, 0, cv.width, cv.height);
+    }
+  });
+}
 /* Nilai datang dalam MILIAR rupiah. 1.000 miliar = 1 triliun.
    Versi sebelumnya membagi 1e6 lalu menulis "jt", sehingga 2.135.371 miliar
    (2.135 triliun) tampil sebagai "2,0jt" — salah tiga tingkat satuan. */
@@ -9878,7 +9894,8 @@ function drawIncome(code) {
     FCH._is = null;
     if (hd) hd.innerHTML = '<span class="ft-val">—</span>';
     if (nt) nt.innerHTML = '<span style="color:var(--text-dimmer)">Data laporan keuangan belum di-upload di sistem untuk emiten ini.</span>';
-    if (FCH.is) FCH.is.set([], []);
+    if (!FCH.is) FCH.is = AvMini(cv, { minBar: 54, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%', onInfo: i => { if (FCH._is) FCH._is(i); } });
+    FCH.is.set([], []);
     const ctx = cv.getContext('2d');
     if (ctx) ctx.clearRect(0, 0, cv.width, cv.height);
     return;
@@ -9958,7 +9975,8 @@ function drawBalance(code) {
     FCH._bs = null;
     if (hd) hd.innerHTML = '<span class="ft-val">—</span>';
     if (nt) nt.innerHTML = '<span style="color:var(--text-dimmer)">Data neraca belum di-upload di sistem untuk emiten ini.</span>';
-    if (FCH.bs) FCH.bs.set([], []);
+    if (!FCH.bs) FCH.bs = AvMini(cv, { minBar: 54, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%', onInfo: i => { if (FCH._bs) FCH._bs(i); } });
+    FCH.bs.set([], []);
     const ctx = cv.getContext('2d');
     if (ctx) ctx.clearRect(0, 0, cv.width, cv.height);
     return;
@@ -10023,7 +10041,8 @@ function drawCashflow(code) {
     FCH._cf = null;
     if (hd) hd.innerHTML = '<span class="ft-val">—</span>';
     if (nt) nt.innerHTML = '<span style="color:var(--text-dimmer)">Arus kas belum di-upload di sistem untuk emiten ini.</span>';
-    if (FCH.cf) FCH.cf.set([], []);
+    if (!FCH.cf) FCH.cf = AvMini(cv, { minBar: 54, fmt: _fmtM, onInfo: i => { if (FCH._cf) FCH._cf(i); } });
+    FCH.cf.set([], []);
     const ctx = cv.getContext('2d');
     if (ctx) ctx.clearRect(0, 0, cv.width, cv.height);
     return;
@@ -10087,7 +10106,8 @@ function drawIndustry(code) {
     FCH._ix = null;
     if (hd) hd.innerHTML = '<span class="ft-val">—</span>';
     if (nt) nt.innerHTML = '<span style="color:var(--text-dimmer)">Data rasio industri belum di-upload untuk emiten ini.</span>';
-    if (FCH.ix) FCH.ix.set([], []);
+    if (!FCH.ix) FCH.ix = AvMini(cv, { minBar: 50, fmt: v => _nf(v, Math.abs(v) < 10 ? 2 : 0), onInfo: i => { if (FCH._ix) FCH._ix(i); } });
+    FCH.ix.set([], []);
     const ctx = cv.getContext('2d');
     if (ctx) ctx.clearRect(0, 0, cv.width, cv.height);
     return;
@@ -10881,15 +10901,7 @@ window.FINDATA = {
   }),
   sync: function() {
     _finCache = {};
-    // Reset chart instances agar re-render dengan data baru (mencegah grafik "goyang"
-    // akibat instance AvMini lama masih terikat ke cache yang sudah dikosongkan)
-    if (typeof FCH !== 'undefined') {
-      FCH.is = null;
-      FCH.bs = null;
-      FCH.cf = null;
-      FCH.ix = null;
-      FCH.ft = null;
-    }
+    if (typeof _finClearAll === 'function') _finClearAll();
     if(typeof window !== 'undefined' && window.__TERMINAL_DB){
       if(window.__TERMINAL_DB.iss && typeof DB !== 'undefined'){
         DB.iss = window.__TERMINAL_DB.iss;
