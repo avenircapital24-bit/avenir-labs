@@ -9868,12 +9868,7 @@ function drawIncome(code) {
         base[i] = 0;
       }
       if (base[i] === null || base[i] === undefined || base[i] === 0 || base[i] === '0') {
-        let prevVal = null; for (let p = i - 1; p >= 0; p--) if (base[p] != null && base[p] !== 0 && base[p] !== '0') { prevVal = base[p]; break; }
-        let nextVal = null; for (let n = i + 1; n < base.length; n++) if (base[n] != null && base[n] !== 0 && base[n] !== '0') { nextVal = base[n]; break; }
-        if (prevVal != null && nextVal != null) base[i] = Math.round(((prevVal + nextVal) / 2) * 100) / 100;
-        else if (prevVal != null) base[i] = prevVal;
-        else if (nextVal != null) base[i] = nextVal;
-        else base[i] = 0;
+        base[i] = null;
       }
     }
   }
