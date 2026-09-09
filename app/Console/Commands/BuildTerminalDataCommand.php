@@ -478,16 +478,30 @@ class BuildTerminalDataCommand extends Command
                     $multiplier = 1e3;
                 }
 
+                // Tentukan reference value dari total_assets atau revenue agar 1 record punya skala konsisten
+                $refVal = $abs;
+                if ($record) {
+                    if (isset($record->total_assets) && abs((float)$record->total_assets) > 0) {
+                        $refVal = abs((float)$record->total_assets);
+                    } elseif (isset($record->revenue) && abs((float)$record->revenue) > 0) {
+                        $refVal = abs((float)$record->revenue);
+                    }
+                }
+
                 if ($isUsd) {
-                    $rate = $getUsdRate($year);
+                    // Cek jika field rate/exchange_rate sudah ditambahkan di database
+                    $rate = (isset($record->exchange_rate) && (float)$record->exchange_rate > 0) 
+                            ? (float)$record->exchange_rate 
+                            : $getUsdRate($year);
+                    
                     $usdFull = 0;
                     if ($multiplier !== null) {
                         $usdFull = $f * $multiplier;
                     } else {
-                        // Heuristik untuk USD tanpa unit
-                        if ($abs >= 1e6) { // Asumsi USD penuh
+                        // Heuristik untuk USD tanpa unit, gunakan $refVal agar seragam
+                        if ($refVal >= 1e6) { // Asumsi USD penuh
                             $usdFull = $f;
-                        } elseif ($abs >= 50) { // Asumsi ribuan USD
+                        } elseif ($refVal >= 50) { // Asumsi ribuan USD
                             $usdFull = $f * 1e3;
                         } else { // Asumsi Jutaan USD
                             $usdFull = $f * 1e6;
@@ -501,18 +515,6 @@ class BuildTerminalDataCommand extends Command
                 if ($multiplier !== null && $abs < 1e8) {
                     $idrFull = $f * $multiplier;
                     return round($idrFull / 1e9, 2);
-                }
-
-                // Heuristik jika unit tidak diset atau tidak terdeteksi (termasuk unit='full')
-                // Menentukan skala berdasarkan total_assets atau revenue dari record yang sama
-                // agar semua field (termasuk yang nilainya kecil) menggunakan multiplier yang sama.
-                $refVal = $abs;
-                if ($record) {
-                    if (isset($record->total_assets) && abs((float)$record->total_assets) > 0) {
-                        $refVal = abs((float)$record->total_assets);
-                    } elseif (isset($record->revenue) && abs((float)$record->revenue) > 0) {
-                        $refVal = abs((float)$record->revenue);
-                    }
                 }
 
                 if ($refVal >= 1e10) {

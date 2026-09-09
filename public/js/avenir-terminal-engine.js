@@ -9454,7 +9454,7 @@ function wireValTabs() {
     g.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       [...g.children].forEach(x => x.classList.remove('on')); b.classList.add('on');
-      VAL[key] = b.dataset.m; fn();
+      VAL[key] = b.dataset.m || b.dataset.p || b.dataset.b; fn();
     });
   };
   bind('ftTabs', 'fmMetric', () => drawFinTTM(active));

@@ -161,7 +161,7 @@ function handleCloseTvModal() {
         </div>
       </div>
       <div class="hero-right">
-        <div class="hero-em-wrapper">
+        <div class="hero-em-wrapper" v-once>
           <select id="emSel" style="width:100%"></select>
         </div>
       </div>
@@ -206,7 +206,7 @@ function handleCloseTvModal() {
 
     <!-- Mobile Ticker Selector -->
     <div class="mt-3 flex flex-col gap-2">
-      <div class="hero-em-wrapper w-full">
+      <div class="hero-em-wrapper w-full" v-once>
         <select id="emSelMobile" style="width:100%"></select>
       </div>
     </div>
