@@ -1,8 +1,8 @@
 <script setup>
 import { computed } from 'vue'
 import { Head, router, usePage } from '@inertiajs/vue3'
-import NewNavbar from '@/Components/NewNavbar.vue'
-import NewFooter from '@/Components/NewFooter.vue'
+import Navbar from '@/Components/V2/Navbar.vue'
+import Footer from '@/Components/V2/Footer.vue'
 
 const props = defineProps({
   status: {
@@ -42,7 +42,7 @@ const openAuth = (tab = 'login') => {
   <Head :title="title" />
 
   <div class="error-page">
-    <NewNavbar :user="user" @auth-request="openAuth" />
+    <Navbar :user="user" @auth-request="openAuth" />
 
     <main class="error-main">
       <section class="error-shell" aria-labelledby="error-title">
@@ -56,7 +56,7 @@ const openAuth = (tab = 'login') => {
       </section>
     </main>
 
-    <NewFooter />
+    <Footer />
   </div>
 </template>
 

@@ -4,8 +4,8 @@ import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
-import NewFooter from '@/Components/NewFooter.vue';
-import NewNavbar from '@/Components/NewNavbar.vue';
+import Footer from '@/Components/V2/Footer.vue';
+import Navbar from '@/Components/V2/Navbar.vue';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
@@ -42,7 +42,7 @@ const submit = () => {
     <Head title="Masuk | Avenir Research" />
 
     <div class="login-page">
-        <NewNavbar :user="user" @auth-request="openAuth" />
+        <Navbar :user="user" @auth-request="openAuth" />
 
         <section class="login-briefing" aria-label="Avenir Research">
             <div class="login-shell login-briefing-inner">
@@ -114,7 +114,7 @@ const submit = () => {
             </section>
         </main>
 
-        <NewFooter />
+        <Footer />
     </div>
 </template>
 

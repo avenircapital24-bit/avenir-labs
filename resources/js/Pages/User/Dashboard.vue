@@ -1,8 +1,8 @@
 <script setup>
 import { computed } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
-import NewNavbar from '@/Components/NewNavbar.vue';
-import NewFooter from '@/Components/NewFooter.vue';
+import Navbar from '@/Components/V2/Navbar.vue';
+import Footer from '@/Components/V2/Footer.vue';
 
 const props = defineProps({ user: { type: Object, required: true } });
 const firstName = computed(() => props.user?.name?.trim().split(' ')[0] || 'Investor');
@@ -18,7 +18,7 @@ const workspaceLinks = [
 <template>
   <Head><title>Market Intelligence Workspace · Avenir Research</title><meta name="description" content="Workspace personal untuk Desk Brief, Watchlist BEI, Ownership Intelligence, dan Avenir Terminal." /></Head>
   <div class="workspace-page">
-    <NewNavbar :user="user" />
+    <Navbar :user="user" />
     <main>
       <section class="workspace-hero shell" aria-labelledby="workspace-title">
         <div class="hero-label"><span>MARKET INTELLIGENCE</span><span>{{ membershipLabel }}</span></div>
@@ -63,7 +63,7 @@ const workspaceLinks = [
         <div><p class="eyebrow">MEMBER ACCESS</p><h2>Diskusi bersama komunitas.</h2></div><p>Ikuti pembahasan pasar dan sesi tanya jawab bersama tim Avenir Research.</p><a href="https://discord.gg/J2YHTNVm" target="_blank" rel="noopener noreferrer">Buka komunitas →</a>
       </section>
     </main>
-    <NewFooter />
+    <Footer />
   </div>
 </template>
 

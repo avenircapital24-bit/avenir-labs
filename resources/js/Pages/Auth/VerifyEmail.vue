@@ -1,8 +1,8 @@
 <script setup>
 import { computed } from 'vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
-import NewNavbar from '@/Components/NewNavbar.vue';
-import NewFooter from '@/Components/NewFooter.vue';
+import Navbar from '@/Components/V2/Navbar.vue';
+import Footer from '@/Components/V2/Footer.vue';
 
 const props = defineProps({
     status: {
@@ -27,7 +27,7 @@ const verificationLinkSent = computed(
     <Head title="Verifikasi Email" />
 
     <div class="verify-page">
-        <NewNavbar :user="user" />
+        <Navbar :user="user" />
 
         <main class="verify-main">
             <section class="verify-shell" aria-labelledby="verify-title">
@@ -78,7 +78,7 @@ const verificationLinkSent = computed(
             </section>
         </main>
 
-        <NewFooter />
+        <Footer />
     </div>
 </template>
 

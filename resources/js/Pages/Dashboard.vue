@@ -3,12 +3,12 @@ import { Head, usePage, Link } from '@inertiajs/vue3';
 import { ref, computed, watch } from 'vue';
 import AuthModal from '@/Components/AuthModal.vue';
 import NewMarketStrip from '@/Components/NewMarketStrip.vue';
-import NewNavbar from '@/Components/NewNavbar.vue';
+import Navbar from '@/Components/V2/Navbar.vue';
 import ResearchCard from '@/Components/ResearchCard.vue';
 import { authStore } from '@/Stores/authStore';
 import Multiselect from '@vueform/multiselect';
 import '@vueform/multiselect/themes/default.css';
-import NewFooter from '@/Components/NewFooter.vue';
+import Footer from '@/Components/V2/Footer.vue';
 
 const props = defineProps({
     researches: {
@@ -187,7 +187,7 @@ const topSectors = computed(() => {
   </Head>
   <div class="research-desk-page">
     <a class="skip-link" href="#research-content">Lewati ke konten</a>
-    <NewNavbar :user="user" active="research" @auth-request="openAuth" />
+    <Navbar :user="user" active="research" @auth-request="openAuth" />
     <NewMarketStrip />
 
     <main id="research-content" class="katalog-dashboard">
@@ -434,7 +434,7 @@ const topSectors = computed(() => {
         </div>
       </div>
     </main>
-    <NewFooter />
+    <Footer />
     <AuthModal />
   </div>
 </template>

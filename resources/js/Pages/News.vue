@@ -4,9 +4,9 @@ import { ref, computed } from 'vue';
 import Multiselect from '@vueform/multiselect';
 import '@vueform/multiselect/themes/default.css';
 import LazyImage from '@/Components/LazyImage.vue';
-import NewNavbar from '@/Components/NewNavbar.vue';
+import Navbar from '@/Components/V2/Navbar.vue';
 import NewMarketStrip from '@/Components/NewMarketStrip.vue';
-import NewFooter from '@/Components/NewFooter.vue';
+import Footer from '@/Components/V2/Footer.vue';
 
 
 const props = defineProps({
@@ -245,7 +245,7 @@ const trendingTickers = computed(() => {
   </Head>
 
   <div class="news-page">
-    <NewNavbar :user="user" active="news" @auth-request="openAuth" />
+    <Navbar :user="user" active="news" @auth-request="openAuth" />
       <NewMarketStrip />
        <header class="news-hero shell">
         <p class="eyebrow">NEWSROOM</p>
@@ -406,7 +406,7 @@ const trendingTickers = computed(() => {
         </div>
       </main>
 
-      <NewFooter />
+      <Footer />
     </div>
 </template>
 

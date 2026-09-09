@@ -1,8 +1,8 @@
 <script setup>
 import { computed } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import NewFooter from '@/Components/NewFooter.vue';
-import NewNavbar from '@/Components/NewNavbar.vue';
+import Footer from '@/Components/V2/Footer.vue';
+import Navbar from '@/Components/V2/Navbar.vue';
 
 const page = usePage();
 const user = computed(() => page.props.auth?.user);
@@ -38,7 +38,7 @@ const openLogin = () => {
   </Head>
 
   <div class="about-home">
-    <NewNavbar :user="user" active="about" @auth-request="openLogin" />
+    <Navbar :user="user" active="about" @auth-request="openLogin" />
 
     <main>
       <section class="briefing-strip" aria-label="Informasi Avenir Research">
@@ -156,7 +156,7 @@ const openLogin = () => {
       </section>
     </main>
 
-    <NewFooter />
+    <Footer />
   </div>
 </template>
 

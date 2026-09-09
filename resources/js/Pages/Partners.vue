@@ -1,8 +1,8 @@
 <script setup>
 import { Head, Link, usePage, router } from '@inertiajs/vue3';
 import { computed } from 'vue';
-import NewFooter from '@/Components/NewFooter.vue';
-import NewNavbar from '@/Components/NewNavbar.vue';
+import Footer from '@/Components/V2/Footer.vue';
+import Navbar from '@/Components/V2/Navbar.vue';
 
 const props = defineProps({
   contributors: {
@@ -32,7 +32,7 @@ const openAuth = (tab = 'login') => {
   </Head>
 
   <div class="contributor-home">
-    <NewNavbar :user="user" active="contributor" @auth-request="openAuth" />
+    <Navbar :user="user" active="contributor" @auth-request="openAuth" />
 
     <main id="main-content">
       <!-- Briefing Strip -->
@@ -410,7 +410,7 @@ const openAuth = (tab = 'login') => {
       </section>
     </main>
 
-    <NewFooter />
+    <Footer />
   </div>
 </template>
 

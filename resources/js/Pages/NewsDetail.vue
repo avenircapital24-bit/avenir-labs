@@ -1,8 +1,8 @@
 <script setup>
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import NewNavbar from '@/Components/NewNavbar.vue';
+import Navbar from '@/Components/V2/Navbar.vue';
 import NewMarketStrip from '@/Components/NewMarketStrip.vue';
-import NewFooter from '@/Components/NewFooter.vue';
+import Footer from '@/Components/V2/Footer.vue';
 import Paywall from '@/Components/Paywall.vue';
 import { computed } from 'vue';
 
@@ -148,7 +148,7 @@ const jsonLdSchema = computed(() => {
 
   <div class="news-detail-page">
     <a class="skip-link" href="#article-content">Langsung ke isi berita</a>
-    <NewNavbar :user="user" active="news" @auth-request="openAuth" />
+    <Navbar :user="user" active="news" @auth-request="openAuth" />
     <NewMarketStrip />
 
     <main class="shell detail-main">
@@ -233,7 +233,7 @@ const jsonLdSchema = computed(() => {
         </div>
       </article>
     </main>
-    <NewFooter />
+    <Footer />
   </div>
 </template>
 

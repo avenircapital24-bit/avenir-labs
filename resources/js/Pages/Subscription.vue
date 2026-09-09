@@ -2,8 +2,8 @@
 import { Head, Link, useForm, usePage, router } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
 import Swal from 'sweetalert2';
-import NewFooter from '@/Components/NewFooter.vue';
-import NewNavbar from '@/Components/NewNavbar.vue';
+import Footer from '@/Components/V2/Footer.vue';
+import Navbar from '@/Components/V2/Navbar.vue';
 
 const props = defineProps({
   status: {
@@ -451,7 +451,7 @@ const handleCloseModal = () => {
   </Head>
 
   <div class="subscription-home">
-    <NewNavbar :user="user" active="subscription" @auth-request="openAuth" />
+    <Navbar :user="user" active="subscription" @auth-request="openAuth" />
 
     <main id="main-content">
       <section class="briefing-strip" aria-label="Informasi langganan Avenir">
@@ -591,7 +591,7 @@ const handleCloseModal = () => {
       </section>
     </main>
 
-    <NewFooter />
+    <Footer />
 
     <Transition name="fade">
       <div v-if="isTrialInfoOpen" class="trial-overlay" role="dialog" aria-modal="true" aria-labelledby="trial-title" @click.self="isTrialInfoOpen = false">
