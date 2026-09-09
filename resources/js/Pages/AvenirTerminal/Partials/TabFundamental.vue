@@ -339,11 +339,12 @@ function showFullSummaryModal() {
               Distribusi Sektor
               <button class="info-btn" @click="openCardInfo('Distribusi Sektor', 'Sebaran rasio emiten di antara seluruh kompetitor dalam sub-sektor yang sama.')" title="Klik untuk penjelasan">ⓘ</button>
             </div>
-            <div class="h">posisi di sub-sektor</div>
+            <div class="h">posisi kompetitif</div>
           </div>
         </div>
-        <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3 max-w-full overflow-x-auto">
           <span class="ch-grp ft-tabs" id="vlIndTabs"><button data-m="pe" class="on">P/E</button><button data-m="pb">P/BV</button><button data-m="ps">P/S</button></span>
+          <span class="ch-grp ft-tabs" id="vlIndLevelTabs"><button data-lvl="sub" class="on">Sub Sektor</button><button data-lvl="sec">Sektor</button></span>
         </div>
         <div class="vl-kpis" id="vlRank"></div>
         <div class="rsk-cw h300"><canvas id="vlScatter"></canvas></div>

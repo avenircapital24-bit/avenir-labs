@@ -9120,7 +9120,11 @@ function drawValuation(code) {
   const targetSubInd = F.sub || (curIss ? curIss.si : null);
   const targetSubCode = F.ss || (curIss ? curIss.ss : null);
 
+  const level = VAL.indLevel || 'sub';
   const mem = allIss.filter(x => {
+    if (level === 'sec') {
+      return targetSector && x.s === targetSector;
+    }
     if (targetSubCode && x.ss) return x.ss === targetSubCode;
     if (targetSubInd && x.si) return x.si === targetSubInd;
     if (targetSector && x.s) return x.s === targetSector;
@@ -9182,8 +9186,10 @@ function drawValuation(code) {
       }
     }));
   }
+  const levelName = level === 'sec' ? 'sektor' : 'sub-sektor';
+  const targetName = level === 'sec' ? targetSector : (targetSubInd || targetSector);
   if ($('vlScatterNote')) $('vlScatterNote').textContent =
-    `${mem.length} emiten sub-sektor ${targetSubInd || targetSector || '—'} · kapitalisasi pasar dari harga × jumlah saham`;
+    `${mem.length} emiten ${levelName} ${targetName || '—'} · kapitalisasi pasar dari harga × jumlah saham`;
 
   /* ---------- laba vs harga ---------- */
   if ($('vlGrowth')) {
@@ -9489,13 +9495,14 @@ function wireValTabs() {
     g.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       [...g.children].forEach(x => x.classList.remove('on')); b.classList.add('on');
-      VAL[key] = b.dataset.m || b.dataset.p || b.dataset.b; fn();
+      VAL[key] = b.dataset.m || b.dataset.p || b.dataset.b || b.dataset.lvl; fn();
     });
   };
   bind('ftTabs', 'fmMetric', () => drawFinTTM(active));
   bind('vlTabs', 'metric', () => drawValuation(active));
   bind('vlPeriodTabs', 'vlPeriod', () => drawValuation(active));
   bind('vlIndTabs', 'indMetric', () => drawValuation(active));
+  bind('vlIndLevelTabs', 'indLevel', () => drawValuation(active));
   bind('vlGrowthPeriodTabs', 'vlGrowthPeriod', () => drawValuation(active));
 }
 
