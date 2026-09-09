@@ -41,8 +41,8 @@ class SecurityHeaders
 
         $csp = [
             "default-src 'self'",
-            trim("script-src 'self' 'unsafe-inline' 'unsafe-eval' https://pagead2.googlesyndication.com https://partner.googleadservices.com https://tpc.googlesyndication.com https://*.doubleclick.net https://s3.tradingview.com https://charting-library.tradingview.com https://cdnjs.cloudflare.com {$localDevSources}"),
-            trim("style-src 'self' 'unsafe-inline' https://fonts.googleapis.com {$localDevSources}"),
+            trim("script-src 'self' 'unsafe-inline' 'unsafe-eval' https://pagead2.googlesyndication.com https://partner.googleadservices.com https://tpc.googlesyndication.com https://*.doubleclick.net https://s3.tradingview.com https://charting-library.tradingview.com https://cdnjs.cloudflare.com https://code.jquery.com https://cdn.jsdelivr.net {$localDevSources}"),
+            trim("style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net {$localDevSources}"),
             "font-src 'self' https://fonts.gstatic.com data:",
             "img-src 'self' data: blob: https:",
             "connect-src 'self' https: wss: ws:",

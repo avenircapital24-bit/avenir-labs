@@ -1843,3 +1843,4 @@ body.fx-lock{overflow:hidden}
     border-radius: 9999px !important;
   }
 }
+\n.select2-hidden-accessible { display: none !important; }
