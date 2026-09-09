@@ -9125,8 +9125,8 @@ function drawValuation(code) {
     if (level === 'sec') {
       return targetSector && x.s === targetSector;
     }
-    if (targetSubCode && x.ss) return x.ss === targetSubCode;
     if (targetSubInd && x.si) return x.si === targetSubInd;
+    if (targetSubCode && x.ss) return x.ss === targetSubCode;
     if (targetSector && x.s) return x.s === targetSector;
     return false;
   }).map(x => {
@@ -9159,7 +9159,7 @@ function drawValuation(code) {
     const mv = me ? me[key] : null;
     $('vlRank').innerHTML =
       `<div class="vl-kpi"><span class="k">Peringkat termurah</span><span class="v">${rank ? rank.r : '—'}<em>/${rank ? rank.n : '—'}</em></span>` +
-      `<span class="s">${mn} di ${targetSubInd || targetSector || '—'}</span></div>` +
+      `<span class="s">${mn} di ${level === 'sec' ? targetSector : (targetSubInd || targetSector || '—')}</span></div>` +
       `<div class="vl-bars"><div class="vb"><span>${code}</span><i style="width:${mv && md ? Math.min(100, mv / Math.max(mv, md) * 100) : 0}%;background:${C.blu}"></i><b>${nf(mv)}</b></div>` +
       `<div class="vb"><span>Industri</span><i style="width:${mv && md ? Math.min(100, md / Math.max(mv, md) * 100) : 0}%;background:${C.cyn}"></i><b>${nf(md)}</b></div></div>`;
   }
