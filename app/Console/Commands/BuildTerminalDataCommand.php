@@ -1400,9 +1400,85 @@ class BuildTerminalDataCommand extends Command
         }
         unset($item);
 
+        // --- GENERATE DYNAMIC INDDATA ---
+        $allPeriodsSet = [];
+        foreach ($qrealData as $code => $q) {
+            if (!empty($q['periods'])) {
+                foreach ($q['periods'] as $p) {
+                    $allPeriodsSet[$p] = true;
+                }
+            }
+        }
+        $indPeriods = array_keys($allPeriodsSet);
+        sort($indPeriods);
+
+        $rawInd = [];
+        $rawMkt = ['per' => [], 'pbv' => []];
+        $metrics = ['per', 'pbv', 'eps', 'der', 'bvps']; // using bvps to map to bv
+
+        foreach ($issList as $iss) {
+            $code = $iss['c'];
+            $sec = $iss['s'] ?: 'General';
+            $sub = $iss['si'] ?: $sec;
+            $q = $qrealData[$code] ?? null;
+
+            if (!isset($rawInd[$sec])) $rawInd[$sec] = ['n' => $sec, 'lvl' => 1];
+            if (!isset($rawInd[$sub])) $rawInd[$sub] = ['n' => $sub, 'lvl' => 2];
+
+            if (!empty($q) && !empty($q['periods'])) {
+                foreach ($q['periods'] as $idx => $p) {
+                    foreach ($metrics as $m) {
+                        $v = $q[$m][$idx] ?? null;
+                        if ($v !== null && $v !== 0 && $v !== '') {
+                            $mKey = $m === 'bvps' ? 'bv' : $m;
+                            $rawInd[$sec][$mKey][$p][] = (float)$v;
+                            $rawInd[$sub][$mKey][$p][] = (float)$v;
+                            if ($m === 'per' || $m === 'pbv') {
+                                $rawMkt[$m][$p][] = (float)$v;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        $calcMedian = function ($arr) {
+            if (empty($arr)) return null;
+            $count = count($arr);
+            sort($arr);
+            $mid = floor(($count - 1) / 2);
+            if ($count % 2 != 0) return $arr[$mid];
+            return ($arr[$mid] + $arr[$mid + 1]) / 2;
+        };
+
+        $indDataObj = [
+            'periods' => $indPeriods,
+            'ind' => [],
+            'market' => ['per' => [], 'pbv' => []]
+        ];
+
+        foreach ($indPeriods as $p) {
+            $indDataObj['market']['per'][] = $calcMedian($rawMkt['per'][$p] ?? []) ?? 0;
+            $indDataObj['market']['pbv'][] = $calcMedian($rawMkt['pbv'][$p] ?? []) ?? 0;
+        }
+
+        foreach ($rawInd as $key => $data) {
+            $processed = ['n' => $data['n'], 'lvl' => $data['lvl']];
+            $mKeys = ['per', 'pbv', 'eps', 'der', 'bv'];
+            foreach ($mKeys as $mKey) {
+                $processed[$mKey] = [];
+                foreach ($indPeriods as $p) {
+                    $processed[$mKey][] = $calcMedian($data[$mKey][$p] ?? []) ?? 0;
+                }
+            }
+            $indDataObj['ind'][$key] = $processed;
+        }
+        // --- END DYNAMIC INDDATA ---
+
         $corePayload = [
             'iss' => $issList,
             'DATES' => $dates,
+            'INDDATA' => $indDataObj,
             'updated_at' => date('Y-m-d H:i:s'),
         ];
 

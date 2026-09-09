@@ -61,9 +61,7 @@ async function loadFinancialData(ticker) {
   if (qData && qData.labels && qData.labels.length > 0) {
     rawData.value = formatQrealFallback(qData);
   } else {
-    const i = (typeof byCode !== 'undefined' && byCode.get) ? byCode.get(currentTicker.value) : { c: currentTicker.value };
-    const synthesized = (typeof buildQuarters === 'function') ? buildQuarters(i, 8) : null;
-    rawData.value = formatQrealFallback(synthesized);
+    rawData.value = null;
   }
   loading.value = false;
   renderChartIfNeeded();
