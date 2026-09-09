@@ -9183,7 +9183,7 @@ function drawValuation(code) {
     }));
   }
   if ($('vlScatterNote')) $('vlScatterNote').textContent =
-    `${mem.length} emiten sub-industri ${targetSubInd || targetSector || '—'} · kapitalisasi pasar dari harga × jumlah saham`;
+    `${mem.length} emiten sub-sektor ${targetSubInd || targetSector || '—'} · kapitalisasi pasar dari harga × jumlah saham`;
 
   /* ---------- laba vs harga ---------- */
   if ($('vlGrowth')) {

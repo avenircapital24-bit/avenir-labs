@@ -336,10 +336,10 @@ function showFullSummaryModal() {
         <div class="chd">
           <div class="chd-left">
             <div class="t">
-              Distribusi Industri
-              <button class="info-btn" @click="openCardInfo('Distribusi Industri', 'Sebaran rasio emiten di antara seluruh kompetitor dalam sub-industri yang sama.')" title="Klik untuk penjelasan">ⓘ</button>
+              Distribusi Sektor
+              <button class="info-btn" @click="openCardInfo('Distribusi Sektor', 'Sebaran rasio emiten di antara seluruh kompetitor dalam sub-sektor yang sama.')" title="Klik untuk penjelasan">ⓘ</button>
             </div>
-            <div class="h">posisi di sub-industri</div>
+            <div class="h">posisi di sub-sektor</div>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
