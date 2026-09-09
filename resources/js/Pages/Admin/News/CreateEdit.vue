@@ -1007,6 +1007,9 @@ const openPreviewModal = () => {
                 <option value="Commodity">Commodity</option>
                 <option value="Fixed Income">Fixed Income</option>
                 <option value="Emiten">Emiten</option>
+                <option value="Energi">Energi</option>
+                <option value="Green Energy">Green Energy</option>
+                <option value="Teknologi">Teknologi</option>
               </select>
             </div>
             
