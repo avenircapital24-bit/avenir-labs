@@ -9024,9 +9024,18 @@ function drawValuation(code) {
   const IN = (typeof INDDATA !== 'undefined' && tSubInd) ? INDDATA.ind[tSubInd] : null;
   const iLast = IN ? (() => { for (let i = IN.pe.length - 1; i >= 0; i--) if (IN.pe[i] != null) return i; return -1; })() : -1;
   const pmKey = { pe: 'pe', pb: 'pbv', ps: 'ps' }[M];
-  const pmed = (M === 'ps')
-    ? (typeof FINDATA !== 'undefined' && FINDATA && FINDATA.peer && tSubInd && FINDATA.peer[tSubInd] ? FINDATA.peer[tSubInd].ps : null)
-    : (IN && iLast >= 0 && IN[pmKey] ? IN[pmKey][iLast] : null);
+  let pmed = null;
+  if (M === 'ps') {
+    if (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss && tSubInd) {
+      const peers = window.__TERMINAL_DB.iss.filter(x => x.si === tSubInd && typeof x.ps === 'number' && isFinite(x.ps)).map(x => x.ps).sort((a, b) => a - b);
+      if (peers.length > 0) {
+        const mid = Math.floor(peers.length / 2);
+        pmed = peers.length % 2 !== 0 ? peers[mid] : (peers[mid - 1] + peers[mid]) / 2;
+      }
+    }
+  } else {
+    pmed = IN && iLast >= 0 && IN[pmKey] ? IN[pmKey][iLast] : null;
+  }
   const pmLabel = (M === 'ps') ? (tSubInd || 'industri') : (IN ? IN.n : 'industri');
   
   const mktLast = (typeof INDDATA !== 'undefined' && INDDATA.market) ? (() => { for (let i = INDDATA.market.per.length - 1; i >= 0; i--) if (INDDATA.market.per[i] != null) return i; return -1; })() : -1;
