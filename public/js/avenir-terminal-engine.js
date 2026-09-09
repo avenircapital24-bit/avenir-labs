@@ -9018,13 +9018,16 @@ function drawValuation(code) {
   const pctl = pctlOf(arr, cur);
   // pembanding industri memakai agregat resmi IDX per sub-sektor.
   // P/S tidak ada di berkas itu, jadi tetap memakai median emiten sejenis.
-  const IN = (typeof INDDATA !== 'undefined' && targetSubCode) ? INDDATA.ind[targetSubCode] : null;
+  const locIss = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss) ? window.__TERMINAL_DB.iss.find(x => x.c === code) : null;
+  const tSubCode = F.ss || (locIss ? locIss.ss : null);
+  const tSubInd = F.sub || (locIss ? locIss.si : null);
+  const IN = (typeof INDDATA !== 'undefined' && tSubCode) ? INDDATA.ind[tSubCode] : null;
   const iLast = IN ? (() => { for (let i = IN.pe.length - 1; i >= 0; i--) if (IN.pe[i] != null) return i; return -1; })() : -1;
   const pmKey = { pe: 'pe', pb: 'pbv', ps: 'ps' }[M];
   const pmed = (M === 'ps')
-    ? (typeof FINDATA !== 'undefined' && FINDATA && FINDATA.peer && targetSubInd && FINDATA.peer[targetSubInd] ? FINDATA.peer[targetSubInd].ps : null)
+    ? (typeof FINDATA !== 'undefined' && FINDATA && FINDATA.peer && tSubInd && FINDATA.peer[tSubInd] ? FINDATA.peer[tSubInd].ps : null)
     : (IN && iLast >= 0 && IN[pmKey] ? IN[pmKey][iLast] : null);
-  const pmLabel = (M === 'ps') ? (targetSubInd || 'industri') : (IN ? IN.n : 'industri');
+  const pmLabel = (M === 'ps') ? (tSubInd || 'industri') : (IN ? IN.n : 'industri');
   
   const mktLast = (typeof INDDATA !== 'undefined' && INDDATA.market) ? (() => { for (let i = INDDATA.market.per.length - 1; i >= 0; i--) if (INDDATA.market.per[i] != null) return i; return -1; })() : -1;
   const mkt = mktLast >= 0 ? (M === 'pe' ? INDDATA.market.per[mktLast] : M === 'pb' ? INDDATA.market.pbv[mktLast] : null) : null;
