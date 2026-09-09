@@ -1001,6 +1001,18 @@ function moomooChart(svgId, labels, bars, line, o){
 function finChips(sec, items, sel){
   return `<div class="tabs finchips">${items.map(x=>`<span class="tb ${x.k===sel?'on':''}" data-sec="${sec}" data-k="${x.k}">${x.n}</span>`).join('')}</div>`;
 }
+function getSecCode(secName) {
+  if (typeof INDDATA === 'undefined' || !INDDATA || !INDDATA.ind) return secName;
+  if (secName && INDDATA.ind[secName]) return secName;
+  return secName;
+}
+
+function getSubIndCode(secName, subIndName) {
+  if (typeof INDDATA === 'undefined' || !INDDATA || !INDDATA.ind) return subIndName || secName;
+  if (subIndName && INDDATA.ind[subIndName]) return subIndName;
+  if (secName && INDDATA.ind[secName]) return secName;
+  return subIndName || secName;
+}
 
 
 function renderFinancial(){
@@ -8684,12 +8696,6 @@ function drawFundAnalysis(code) {
         : 'Margin dan perputaran memakai basis TTM (4 kuartal terakhir); leverage memakai neraca periode terakhir.';
   }
 
-function getSecCode(secName) {
-  if (typeof INDDATA === 'undefined' || !INDDATA || !INDDATA.ind) return secName;
-  if (secName && INDDATA.ind[secName]) return secName;
-  return secName;
-}
-
   /* ---------- 3. posisi terhadap sub-sektor & pasar ----------
      Memakai Summary Financial Ratio by Industry terbitan IDX, bukan median
      yang dihitung sendiri: angkanya agregat resmi per sub-sektor, tersedia
@@ -9748,13 +9754,6 @@ function ttmSum(a) {
     if (windowVals.some(x => x === null || x === undefined || !isFinite(x))) return null;
     return Math.round(windowVals.reduce((x, y) => x + y, 0) * 100) / 100;
   });
-}
-
-function getSubIndCode(secName, subIndName) {
-  if (typeof INDDATA === 'undefined' || !INDDATA || !INDDATA.ind) return subIndName || secName;
-  if (subIndName && INDDATA.ind[subIndName]) return subIndName;
-  if (secName && INDDATA.ind[secName]) return secName;
-  return subIndName || secName;
 }
 
 function getOrBuildFinData(code) {
