@@ -1466,9 +1466,10 @@ class BuildTerminalDataCommand extends Command
             $processed = ['n' => $data['n'], 'lvl' => $data['lvl']];
             $mKeys = ['per', 'pbv', 'eps', 'der', 'bv'];
             foreach ($mKeys as $mKey) {
-                $processed[$mKey] = [];
+                $outKey = $mKey === 'per' ? 'pe' : $mKey;
+                $processed[$outKey] = [];
                 foreach ($indPeriods as $p) {
-                    $processed[$mKey][] = $calcMedian($data[$mKey][$p] ?? []) ?? 0;
+                    $processed[$outKey][] = $calcMedian($data[$mKey][$p] ?? []) ?? 0;
                 }
             }
             $indDataObj['ind'][$key] = $processed;
