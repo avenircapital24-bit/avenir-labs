@@ -3443,30 +3443,46 @@ function refreshSelect2Options() {
     const sel = document.getElementById(id);
     if (sel) {
       const curActive = active || (EMLIST[0] ? EMLIST[0].c : '');
-      sel.innerHTML = EMLIST.map(e => {
+      
+      const buildHtml = () => EMLIST.map(e => {
         const codeClean = (e.c || '').trim();
         const nameClean = (e.n || '').trim();
         return `<option value="${codeClean}" ${codeClean === curActive ? 'selected="selected"' : ''}>${codeClean} · ${nameClean}</option>`;
       }).join('');
-      sel.value = curActive;
+
       if (typeof window !== 'undefined' && window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
         try {
           const $sel = window.jQuery(sel);
-          if ($sel.data('select2')) {
-            $sel.val(curActive).trigger('change.select2');
-          } else {
-            $sel.select2({
-              width: '100%',
-              placeholder: 'Cari ticker / nama emiten...'
-            }).val(curActive).trigger('change.select2').on('change.terminal', function() {
-              if (this.value && active !== this.value) {
-                setEmiten(this.value);
-              }
-            });
+          
+          if ($sel.hasClass('select2-hidden-accessible')) {
+            $sel.select2('destroy');
           }
+          if (sel.parentElement) {
+            const orphans = sel.parentElement.querySelectorAll('.select2-container');
+            for (let i = 0; i < orphans.length; i++) {
+              orphans[i].remove();
+            }
+          }
+          
+          sel.innerHTML = buildHtml();
+          sel.value = curActive;
+
+          $sel.select2({
+            width: '100%',
+            placeholder: 'Cari ticker / nama emiten...'
+          }).val(curActive).trigger('change.select2').off('change.terminal').on('change.terminal', function() {
+            if (this.value && active !== this.value) {
+              setEmiten(this.value);
+            }
+          });
         } catch (e) {
           console.warn('Select2 initialization warning:', e);
+          sel.innerHTML = buildHtml();
+          sel.value = curActive;
         }
+      } else {
+        sel.innerHTML = buildHtml();
+        sel.value = curActive;
       }
     }
   });
