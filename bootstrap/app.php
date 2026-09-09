@@ -21,6 +21,8 @@ return Application::configure(basePath: dirname(__DIR__))
             \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
             \App\Http\Middleware\CheckMaintenanceMode::class,
             \App\Http\Middleware\TrackWebsiteTraffic::class,
+            \App\Http\Middleware\SecurityHeaders::class,
+
         ]);
 
         $middleware->validateCsrfTokens(except: [
