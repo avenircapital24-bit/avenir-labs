@@ -9021,7 +9021,7 @@ function drawValuation(code) {
   const locIss = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss) ? window.__TERMINAL_DB.iss.find(x => x.c === code) : null;
   const tSubCode = F.ss || (locIss ? locIss.ss : null);
   const tSubInd = F.sub || (locIss ? locIss.si : null);
-  const IN = (typeof INDDATA !== 'undefined' && tSubCode) ? INDDATA.ind[tSubCode] : null;
+  const IN = (typeof INDDATA !== 'undefined' && tSubInd) ? INDDATA.ind[tSubInd] : null;
   const iLast = IN ? (() => { for (let i = IN.pe.length - 1; i >= 0; i--) if (IN.pe[i] != null) return i; return -1; })() : -1;
   const pmKey = { pe: 'pe', pb: 'pbv', ps: 'ps' }[M];
   const pmed = (M === 'ps')
@@ -9035,7 +9035,7 @@ function drawValuation(code) {
   const SECI = (typeof INDDATA !== 'undefined' && secCode) ? INDDATA.ind[secCode] : null;
   const iKey = { pe: 'pe', pb: 'pbv' }[M];
   const mKey = { pe: 'per', pb: 'pbv' }[M];
-  const subHist = (iKey && F.ss) ? indDailyRatio(S.dates, F.ss, iKey) : null;
+  const subHist = (iKey && tSubInd) ? indDailyRatio(S.dates, tSubInd, iKey) : null;
   const secHist = (iKey && secCode) ? indDailyRatio(S.dates, secCode, iKey) : null;
   const mktHist = mKey ? indDailyRatio(S.dates, '__mkt', mKey) : null;
 
