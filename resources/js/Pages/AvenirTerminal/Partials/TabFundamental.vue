@@ -360,6 +360,9 @@ function showFullSummaryModal() {
             <div class="h">apakah kenaikan harga ditopang laba</div>
           </div>
         </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3 max-w-full">
+          <span class="ch-grp ft-tabs" id="vlGrowthPeriodTabs"><button data-p="1y">1Y</button><button data-p="3y">3Y</button><button data-p="5y">5Y</button><button data-p="all" class="on">Semua</button></span>
+        </div>
         <div class="vl-kpis" id="vlGrowth"></div>
         <div class="rsk-cw h280"><canvas id="vlGrowthChart"></canvas></div>
       </div>

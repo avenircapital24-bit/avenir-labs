@@ -8819,7 +8819,7 @@ function drawFundAnalysis(code) {
    karena pembilangnya TTM sementara penyebutnya year-to-date (BBCA Q1 2025
    tertulis 221,92%); NPM dihitung ulang sebagai laba TTM / pendapatan TTM.  */
 
-const VAL = { charts: [], metric: 'pe', indMetric: 'pe', fmMetric: 'eps', vlPeriod: 'all' };
+const VAL = { charts: [], metric: 'pe', indMetric: 'pe', fmMetric: 'eps', vlPeriod: 'all', vlGrowthPeriod: 'all' };
 function _valClear() { VAL.charts.forEach(c => { try { c.destroy() } catch (e) { } }); VAL.charts = []; }
 
 /* jeda publikasi: laporan periode T baru tersedia ~75 hari sesudahnya.
@@ -9290,6 +9290,24 @@ function drawValuation(code) {
           pxData = periodPoints.map(x => x.px);
         }
 
+        const vlGrowthPeriod = VAL.vlGrowthPeriod || 'all';
+        if (vlGrowthPeriod !== 'all' && chartLabels.length > 0) {
+          let yrs = vlGrowthPeriod === '1y' ? 1 : vlGrowthPeriod === '3y' ? 3 : vlGrowthPeriod === '5y' ? 5 : 0;
+          if (yrs > 0) {
+            let lastTs = (D && D.dates && D.dates.length) ? new Date(chartLabels[chartLabels.length - 1]).getTime() : parsePeriodTs(chartLabels[chartLabels.length - 1]);
+            let limit = lastTs - yrs * 365 * 864e5;
+            let idx = chartLabels.findIndex((lbl) => {
+              let t = (D && D.dates && D.dates.length) ? new Date(lbl).getTime() : parsePeriodTs(lbl);
+              return t >= limit;
+            });
+            if (idx > 0) {
+              chartLabels = chartLabels.slice(idx);
+              epsData = epsData.slice(idx);
+              pxData = pxData.slice(idx);
+            }
+          }
+        }
+
         VAL.charts.push(new Chart($('vlGrowthChart'), {
           type: 'line',
           data: {
@@ -9478,6 +9496,7 @@ function wireValTabs() {
   bind('vlTabs', 'metric', () => drawValuation(active));
   bind('vlPeriodTabs', 'vlPeriod', () => drawValuation(active));
   bind('vlIndTabs', 'indMetric', () => drawValuation(active));
+  bind('vlGrowthPeriodTabs', 'vlGrowthPeriod', () => drawValuation(active));
 }
 
 function AvMini(canvas, opt) {
