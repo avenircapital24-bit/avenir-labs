@@ -1405,11 +1405,19 @@ class BuildTerminalDataCommand extends Command
         foreach ($qrealData as $code => $q) {
             if (!empty($q['periods'])) {
                 foreach ($q['periods'] as $p) {
-                    $allPeriodsSet[$p] = true;
+                    if (!isset($allPeriodsSet[$p])) {
+                        $allPeriodsSet[$p] = 0;
+                    }
+                    $allPeriodsSet[$p]++;
                 }
             }
         }
-        $indPeriods = array_keys($allPeriodsSet);
+        $indPeriods = [];
+        foreach ($allPeriodsSet as $p => $count) {
+            if ($count >= 10) {
+                $indPeriods[] = $p;
+            }
+        }
         sort($indPeriods);
 
         $rawInd = [];
