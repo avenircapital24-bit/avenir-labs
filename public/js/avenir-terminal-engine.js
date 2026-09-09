@@ -9370,10 +9370,13 @@ function drawFinTTM(code) {
     FCH._ft = null;
     if ($('ftHead')) $('ftHead').innerHTML = '<span class="ft-val">—</span>';
     if ($('ftNote')) $('ftNote').innerHTML = '<span style="color:var(--text-dimmer)">Data rasio keuangan belum di-upload di sistem untuk emiten ini.</span>';
-    if (!FCH.ft) FCH.ft = AvMini(cv, { minBar: 54, fmt: v => _nf(v, Math.abs(v) < 10 ? 2 : 0), fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%', onInfo: i => { if (FCH._ft) FCH._ft(i); } });
-    FCH.ft.set([], []);
-    const ctx = cv.getContext('2d');
-    if (ctx) ctx.clearRect(0, 0, cv.width, cv.height);
+    const cv = $('ftChart');
+    if (cv) {
+      if (!FCH.ft) FCH.ft = AvMini(cv, { minBar: 54, fmt: v => _nf(v, Math.abs(v) < 10 ? 2 : 0), fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%', onInfo: i => { if (FCH._ft) FCH._ft(i); } });
+      FCH.ft.set([], []);
+      const ctx = cv.getContext('2d');
+      if (ctx) ctx.clearRect(0, 0, cv.width, cv.height);
+    }
     return;
   }
 
