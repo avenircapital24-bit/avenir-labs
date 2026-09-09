@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use Closure;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+class SecurityHeaders
+{
+    /**
+     * Handle an incoming request and apply standard security headers.
+     *
+     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
+     */
+    public function handle(Request $request, Closure $next): Response
+    {
+        /** @var Response $response */
+        $response = $next($request);
+
+        // 1. X-Frame-Options: Prevent clickjacking while allowing same origin framing
+        $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
+
+        // 2. X-Content-Type-Options: Prevent MIME-type sniffing
+        $response->headers->set('X-Content-Type-Options', 'nosniff');
+
+        // 3. Referrer-Policy: Protect privacy while preserving origin for external navigation
+        $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
+
+        // 4. Permissions-Policy: Restrict access to browser features
+        $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+
+        // 5. Strict-Transport-Security: Enforce HTTPS when request is secure or in production
+        if ($request->isSecure() || app()->environment('production')) {
+            $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+        }
+
+        // 6. Content-Security-Policy: Mitigate XSS and data injection attacks
+        $isLocal = app()->environment('local');
+        $localDevSources = $isLocal ? 'http://localhost:* http://127.0.0.1:*' : '';
+
+        $csp = [
+            "default-src 'self'",
+            trim("script-src 'self' 'unsafe-inline' 'unsafe-eval' https://pagead2.googlesyndication.com https://partner.googleadservices.com https://tpc.googlesyndication.com https://*.doubleclick.net https://s3.tradingview.com https://charting-library.tradingview.com https://cdnjs.cloudflare.com {$localDevSources}"),
+            trim("style-src 'self' 'unsafe-inline' https://fonts.googleapis.com {$localDevSources}"),
+            "font-src 'self' https://fonts.gstatic.com data:",
+            "img-src 'self' data: blob: https:",
+            "connect-src 'self' https: wss: ws:",
+            "frame-src 'self' https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://*.tradingview.com",
+            "object-src 'none'",
+            "base-uri 'self'",
+        ];
+
+        $response->headers->set('Content-Security-Policy', implode('; ', array_filter($csp)));
+
+        return $response;
+    }
+}
