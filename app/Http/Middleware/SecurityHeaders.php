@@ -36,16 +36,16 @@ class SecurityHeaders
         }
 
         // Content-Security-Policy: Mitigate XSS and data injection attacks
-        $isLocal = app()->environment('local');
-        $localDevSources = $isLocal ? 'http://localhost:* http://127.0.0.1:*' : '';
+        $isLocal = app()->environment('local', 'testing');
+        $localDevSources = $isLocal ? ' http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*' : '';
 
         $csp = [
             "default-src 'self'",
-            trim("script-src 'self' 'unsafe-inline' 'unsafe-eval' https://pagead2.googlesyndication.com https://partner.googleadservices.com https://tpc.googlesyndication.com https://*.doubleclick.net https://s3.tradingview.com https://charting-library.tradingview.com https://cdnjs.cloudflare.com https://code.jquery.com https://cdn.jsdelivr.net {$localDevSources}"),
-            trim("style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net {$localDevSources}"),
-            "font-src 'self' https://fonts.gstatic.com data:",
-            "img-src 'self' data: blob: https:",
-            "connect-src 'self' https: wss: ws:",
+            "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://pagead2.googlesyndication.com https://partner.googleadservices.com https://tpc.googlesyndication.com https://*.doubleclick.net https://s3.tradingview.com https://charting-library.tradingview.com https://cdnjs.cloudflare.com https://code.jquery.com https://cdn.jsdelivr.net{$localDevSources}",
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net{$localDevSources}",
+            "font-src 'self' https://fonts.gstatic.com data:{$localDevSources}",
+            "img-src 'self' data: blob: https:{$localDevSources}",
+            "connect-src 'self' https: wss: ws:{$localDevSources}",
             "frame-src 'self' https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://*.tradingview.com",
             "object-src 'none'",
             "base-uri 'self'",
