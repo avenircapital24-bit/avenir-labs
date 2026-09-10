@@ -4,6 +4,12 @@
 -->
 <template>
     <div class="ccontainer" v-if="hasConsensus">
+        <!-- Kartu Kinerja Konsensus & Simulasi Portofolio (PRD-Avenir-Kinerja.pdf) -->
+        <WatchlistConsensusCard 
+            v-if="mode === 'trading'" 
+            :kinerjaData="kinerjaData" 
+        />
+
         <div class="sechd">
             <h2>{{ mode === 'trading' ? 'Konsensus Screener' : 'Konsensus Fundamental' }}</h2>
             <div class="s">
@@ -12,6 +18,7 @@
                     : 'emiten yang lolos beberapa kriteria sekaligus' }}
             </div>
         </div>
+
 
         <div class="konsnote">
             <template v-if="mode === 'trading'">
@@ -164,6 +171,7 @@
 
 <script setup>
 import { computed } from 'vue';
+import WatchlistConsensusCard from './WatchlistConsensusCard.vue';
 
 const props = defineProps({
     mode: {
@@ -173,6 +181,10 @@ const props = defineProps({
     consensus: {
         type: Object,
         default: () => ({ active: [], removed: [] }),
+    },
+    kinerjaData: {
+        type: Object,
+        default: null,
     },
     sections: {
         type: Array,

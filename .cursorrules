@@ -131,5 +131,22 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
     - **Ekstraksi Discrete 3-Month Kuartalan**: Laporan Keuangan IDX XBRL yang bersifat kumulatif (Q2 6-bulan, Q3 9-bulan, FY 12-bulan) WAJIB dikonversi menjadi angka **Discrete 3-Bulanan Murni** (`Q2_discrete = Q2_cumulative - Q1`, `Q3_discrete = Q3_cumulative - Q2_cumulative`, `Q4_discrete = FY - Q3_cumulative`) agar tidak terjadi deviasi/anomali angka negatif pada kuartal akhir.
     - **Keseragaman Visual Grafik & Legenda**: Komponen perbandingan Sektor & Sub-Industri di Avenir Terminal WAJIB menggunakan **Line Chart** yang konsisten dengan legenda warna yang terpadu di seluruh modul.
 
+13. **Aturan Pengembangan Watchlist — Kartu Kinerja Konsensus & Simulasi Portofolio (`PRD-Avenir-Kinerja.pdf`)**:
+    - **SUMBER DATA WAJIB DARI EXCEL ADMIN PANEL (NO EXTERNAL API)**: Seluruh data harga saham, IHSG, LQ45, volume, dan data historis untuk kalkulasi Watchlist Screener & Simulasi Portofolio Kinerja Konsensus **WAJIB bersumber 100% dari database lokal MySQL (`stock_prices`, `master_stocks`, `emiten_financials`) yang di-upload via Excel di Panel Admin (`/admin/eod-uploads` & `/admin/financial-ratios`)**. DILARANG KERAS menggunakan API eksternal apapun untuk fitur Watchlist ini.
+    - **Parameter Simulasi Backtest Realistis**:
+      - `KK_MULAI = 25` (sesi awal), `KK_MAKS = 8` (kapasitas slot posisi aktif), `KK_FEEB = 0.0015` (0,15% fee beli), `KK_FEES = 0.0025` (0,25% fee jual + pajak), `KONS_MIN = +4` (skor konsensus minimum), `KONS_RNG = 10%` (rentang batas harian maksimum), Modal Awal = 100.
+      - **Aturan Beli (Entry)**: Saham ber-skor konsensus $\ge +4$, rentang harian $\le 10\%$, belum dimiliki, dan slot tersedia ($\le 8$). Pembelian pada harga `close` sesi sinyal. Kandidat tidak terisi langsung dibuang (tidak diantrekan).
+      - **Aturan Jual (Exit)**: Posisi ditahan minimal $\ge 3$ sesi. Dijual pada harga `close` jika $P < P_{entry}$ (posisi rugi) ATAU skor konsensus $< +4$.
+      - **Pembobotan Proporsional Kas**: $NAV = Kas + \sum Posisi$, $Target = NAV / 8$, $Nilai = \min(Target, Kas) \times 0,98$, $Lembar = Nilai / (P \times 1,0015)$.
+    - **Desain UI Kartu Kinerja Konsensus**:
+      - **Tiga (3) Metrik Utama (Baris Atas, Border 15pt Warna)**: NILAI AKHIR (border hijau jika $>100$, merah jika $<100$), UNGGUL IHSG (border hijau/merah), POSISI CUAN (border netral).
+      - **Enam (6) Metrik Pendukung (Baris Kedua, Grid 2x3, Border 8.5pt Abu-abu)**: BELI-TAHAN, IHSG, LQ45, RATA CUAN, RATA RUGI, BOBOT MAKS.
+      - **DILARANG KERAS MENGGUNAKAN 11 KOTAK SERAGAM**: Layout kartu WAJIB dibedakan secara hirarkis antara 3 metrik utama dan 6 metrik pendukung.
+      - **Grafik SVG Equity Curve 4 Garis**: Line chart SVG dengan 4 garis konsisten: IHSG (biru #3B82F6 1.3px), LQ45 (oranye #F97316 1.3px), Beli-Tahan (abu-abu #6B7280 1.2px), dan Konsensus (hijau #10B981 2.0px di paling atas dengan gradien transparan hijau di bawahnya).
+      - **Penanda Transaksi (Triangle Markers)**: Segitiga hijau menghadap atas ($\Delta$) pada titik beli dan segitiga merah menghadap bawah ($\nabla$) pada titik jual di sepanjang garis Konsensus.
+      - **Posisi Legenda Di Bawah Chart**: Legenda warna 4 garis WAJIB diletakkan horizontal di BAWAH area grafik SVG, DILARANG mengapung di dalam area grafik.
+      - **Ketahanan Rendering & Asinkron**: Render ditunda 60ms dengan guard `_kkSiap` dan pembungkus `try/catch` agar pembacaan array aman (`console.warn('KINERJA:', e)`).
+
 **PENTING**: Jika instruksi dari pengguna kurang jelas atau Anda ragu mengenai struktur data, selesaikan dengan bertanya terlebih dahulu. Selalu berikan jawaban megenai analisa yang singkat, padat, dan langsung ke inti.
+
 

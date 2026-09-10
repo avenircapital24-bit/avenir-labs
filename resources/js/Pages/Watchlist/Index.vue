@@ -45,10 +45,11 @@
                     :fundamental-sections="watchlist?.fundamental_sections || []"
                 />
 
-                <!-- Top Confirmations Consensus Grid -->
+                <!-- Top Confirmations Consensus Grid & Portfolio Simulation Card -->
                 <WatchlistConsensus 
                     :mode="currentMode"
                     :consensus="watchlist?.consensus || { active: [], removed: [] }"
+                    :kinerja-data="watchlist?.kinerja_konsensus"
                     :sections="currentSectionsData"
                     :track-days="watchlist?.track_days || 41"
                     :is-historical="isHistoricalDate"
