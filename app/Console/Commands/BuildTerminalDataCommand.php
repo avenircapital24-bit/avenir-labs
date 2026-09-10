@@ -1421,8 +1421,8 @@ class BuildTerminalDataCommand extends Command
         sort($indPeriods);
 
         $rawInd = [];
-        $rawMkt = ['per' => [], 'pbv' => []];
-        $metrics = ['per', 'pbv', 'eps', 'der', 'bvps']; // using bvps to map to bv
+        $rawMkt = ['pe' => [], 'pbv' => []];
+        $metrics = ['pe', 'pbv', 'eps', 'der', 'bvps']; // using bvps to map to bv
 
         foreach ($issList as $iss) {
             $code = $iss['c'];
@@ -1441,7 +1441,7 @@ class BuildTerminalDataCommand extends Command
                             $mKey = $m === 'bvps' ? 'bv' : $m;
                             $rawInd[$sec][$mKey][$p][] = (float)$v;
                             $rawInd[$sub][$mKey][$p][] = (float)$v;
-                            if ($m === 'per' || $m === 'pbv') {
+                            if ($m === 'pe' || $m === 'pbv') {
                                 $rawMkt[$m][$p][] = (float)$v;
                             }
                         }
@@ -1466,15 +1466,15 @@ class BuildTerminalDataCommand extends Command
         ];
 
         foreach ($indPeriods as $p) {
-            $indDataObj['market']['per'][] = $calcMedian($rawMkt['per'][$p] ?? []);
+            $indDataObj['market']['per'][] = $calcMedian($rawMkt['pe'][$p] ?? []);
             $indDataObj['market']['pbv'][] = $calcMedian($rawMkt['pbv'][$p] ?? []);
         }
 
         foreach ($rawInd as $key => $data) {
             $processed = ['n' => $data['n'], 'lvl' => $data['lvl']];
-            $mKeys = ['per', 'pbv', 'eps', 'der', 'bv'];
+            $mKeys = ['pe', 'pbv', 'eps', 'der', 'bv'];
             foreach ($mKeys as $mKey) {
-                $outKey = $mKey === 'per' ? 'pe' : $mKey;
+                $outKey = $mKey;
                 $processed[$outKey] = [];
                 foreach ($indPeriods as $p) {
                     $processed[$outKey][] = $calcMedian($data[$mKey][$p] ?? []);

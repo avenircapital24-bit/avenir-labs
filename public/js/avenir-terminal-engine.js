@@ -8912,6 +8912,11 @@ function parsePeriodDate(pStr) {
 
 function valSeries(code) {
   const F = getOrBuildFinData(code);
+  const s = (typeof byCode !== 'undefined' && byCode.has && byCode.has(code)) ? byCode.get(code) : null;
+  const px = s ? s.px || 5000 : 5000;
+  const pe = s ? s.per || 15 : 15;
+  const pb = s ? s.pbv || 2 : 2;
+  const ps = s ? s.ps || 1 : 1;
   const D = (typeof RISKDATA !== 'undefined' && RISKDATA[code] && RISKDATA[code].dates && RISKDATA[code].dates.length)
     ? RISKDATA[code]
     : null;
@@ -8953,14 +8958,20 @@ function valSeries(code) {
     const t = Date.parse(D.dates[i]);
     while (k + 1 < avail.length && avail[k + 1].t <= t) k++;
     const a = k >= 0 ? avail[k] : avail[0];
-    const c = D.close[i] || px;
+    const c = D.close[i];
     out.dates.push(D.dates[i]);
-    const calcPe = (a && a.eps !== 0 && c) ? c / a.eps : pe;
-    const calcPb = (a && a.bvps !== 0 && c) ? c / a.bvps : pb;
-    const calcPs = (a && a.rev !== 0 && a.sh && c) ? (c * (a.sh / 1e9)) / a.rev : ps;
-    out.pe.push(Math.round(calcPe * 100) / 100);
-    out.pb.push(Math.round(calcPb * 100) / 100);
-    out.ps.push(Math.round(calcPs * 100) / 100);
+    if (!c) {
+      out.pe.push(null);
+      out.pb.push(null);
+      out.ps.push(null);
+    } else {
+      const calcPe = (a && a.eps !== 0) ? c / a.eps : pe;
+      const calcPb = (a && a.bvps !== 0) ? c / a.bvps : pb;
+      const calcPs = (a && a.rev !== 0 && a.sh) ? (c * (a.sh / 1e9)) / a.rev : ps;
+      out.pe.push(Math.round(calcPe * 100) / 100);
+      out.pb.push(Math.round(calcPb * 100) / 100);
+      out.ps.push(Math.round(calcPs * 100) / 100);
+    }
   }
   return out;
 }
