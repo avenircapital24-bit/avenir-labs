@@ -578,6 +578,10 @@ class BuildTerminalDataCommand extends Command
                         $cRec->$fld = $toB($fItem->$fld, $cCurr, $fItem->year, $cUnit, $fItem);
                     }
                 }
+                // Fallback for Financial / Multifinance / Bank companies where revenue is 0/null but operating_profit > 0
+                if ((!isset($cRec->revenue) || $cRec->revenue === null || (float)$cRec->revenue <= 0) && isset($cRec->operating_profit) && (float)$cRec->operating_profit > 0) {
+                    $cRec->revenue = $cRec->operating_profit;
+                }
                 $allFinConverted[] = $cRec;
             }
 
@@ -1189,7 +1193,8 @@ class BuildTerminalDataCommand extends Command
             foreach ($annualItems as $af) {
                 $annCurr = $af->currency ?? 'IDR';
                 $annLabels[] = "12M " . (string)$af->year;
-                $annRev[] = $toB($af->revenue, $annCurr, $af->year, $af->unit ?? null, $af);
+                $afRevVal = ($af->revenue === null || (float)$af->revenue <= 0) && ($af->operating_profit !== null && (float)$af->operating_profit > 0) ? $af->operating_profit : $af->revenue;
+                $annRev[] = $toB($afRevVal, $annCurr, $af->year, $af->unit ?? null, $af);
                 $annGp[] = $toB($af->gross_profit, $annCurr, $af->year, $af->unit ?? null, $af);
                 $annOp[] = $toB($af->operating_profit, $annCurr, $af->year, $af->unit ?? null, $af);
                 $annEbt[] = $toB($af->profit_before_tax, $annCurr, $af->year, $af->unit ?? null, $af);
@@ -1209,7 +1214,8 @@ class BuildTerminalDataCommand extends Command
                 $annEps[] = $af->eps !== null ? round((float)$af->eps * $annRate, 2) : null;
                 $annBvps[] = $af->bvps !== null ? round((float)$af->bvps * $annRate, 2) : null;
 
-                $r = $af->revenue !== null ? (float)$af->revenue : null;
+                $rVal = ($af->revenue === null || (float)$af->revenue <= 0) && ($af->operating_profit !== null && (float)$af->operating_profit > 0) ? $af->operating_profit : $af->revenue;
+                $r = $rVal !== null ? (float)$rVal : null;
                 $n = $af->net_profit !== null ? (float)$af->net_profit : null;
                 $annNpm[] = ($r && $r > 0 && $n !== null) ? round(($n / $r) * 100, 2) : null;
             }
