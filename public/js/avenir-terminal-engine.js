@@ -8593,7 +8593,26 @@ const IDXDATA=(function(){
     });
     v.vol=v.vol.map(x=>x==null?null:x*1000);
   });
-  return D;
+  return new Proxy(D, {
+    get(target, prop) {
+      if (typeof window !== "undefined" && window.__TERMINAL_DB && window.__TERMINAL_DB.IDXDATA && window.__TERMINAL_DB.IDXDATA[prop] !== undefined) {
+        return window.__TERMINAL_DB.IDXDATA[prop];
+      }
+      return target[prop];
+    },
+    ownKeys(target) {
+      if (typeof window !== "undefined" && window.__TERMINAL_DB && window.__TERMINAL_DB.IDXDATA) {
+        return Reflect.ownKeys(window.__TERMINAL_DB.IDXDATA);
+      }
+      return Reflect.ownKeys(target);
+    },
+    getOwnPropertyDescriptor(target, prop) {
+      if (typeof window !== "undefined" && window.__TERMINAL_DB && window.__TERMINAL_DB.IDXDATA && window.__TERMINAL_DB.IDXDATA[prop] !== undefined) {
+        return Reflect.getOwnPropertyDescriptor(window.__TERMINAL_DB.IDXDATA, prop);
+      }
+      return Reflect.getOwnPropertyDescriptor(target, prop);
+    }
+  });
 })();
 const FINDATA = {'fin':{}};
 /* ==================== ANALISIS FUNDAMENTAL ====================
@@ -8702,7 +8721,8 @@ function drawFundAnalysis(code) {
      kuartalan, dan menyertakan Market PER/PBV sebagai acuan pasar.        */
   if ($('faPeer')) {
     const subCode = getSubIndCode(F.sec, F.ss);
-    const secCode = getSecCode(F.sec);
+    window.__curValSec = F.sec;
+  const secCode = getSecCode(F.sec);
     const ss = subCode;
     const IN = (typeof INDDATA !== 'undefined' && subCode) ? INDDATA.ind[subCode] : null;
     const SEC = (typeof INDDATA !== 'undefined' && secCode) ? INDDATA.ind[secCode] : null;
@@ -8856,10 +8876,11 @@ function indSeriesDaily(dates, code, key) {
 let _MKTIX = null;
 function marketIndexDaily() {
   if (_MKTIX) return _MKTIX;
-  const keys = Object.keys(IDXDATA).filter(k => k !== 'IHSG');
+  const idxData = (typeof window !== "undefined" && window.__TERMINAL_DB && window.__TERMINAL_DB.IDXDATA) ? window.__TERMINAL_DB.IDXDATA : IDXDATA;
+  const keys = Object.keys(idxData).filter(k => k !== 'IHSG');
   const acc = {};
   keys.forEach(k => {
-    const X = IDXDATA[k], base = X.close.find(x => x != null);
+    const X = idxData[k], base = X && X.close ? X.close.find(x => x != null) : null;
     if (!base) return;
     X.dates.forEach((d, i) => { if (X.close[i] != null) (acc[d] = acc[d] || []).push(X.close[i] / base); });
   });
@@ -8869,7 +8890,10 @@ function marketIndexDaily() {
 }
 
 function indDailyRatio(dates, code, key) {
-  if (typeof INDDATA === 'undefined' || typeof IDXDATA === 'undefined') return dates.map(() => null);
+  if (typeof INDDATA === 'undefined') return dates.map(() => null);
+  const idxData = (typeof window !== "undefined" && window.__TERMINAL_DB && window.__TERMINAL_DB.IDXDATA) ? window.__TERMINAL_DB.IDXDATA : (typeof IDXDATA !== 'undefined' ? IDXDATA : null);
+  if (!idxData) return dates.map(() => null);
+
   const isMkt = code === '__mkt';
   const src = isMkt ? INDDATA.market : INDDATA.ind[code];
   if (!src || !src[key]) return dates.map(() => null);
@@ -8877,7 +8901,8 @@ function indDailyRatio(dates, code, key) {
   let lvl;
   if (isMkt) lvl = marketIndexDaily();
   else {
-    const X = IDXDATA[code[0]];
+    const secKey = (window.__curValSec && typeof getSecCode === 'function') ? getSecCode(window.__curValSec) : null;
+    const X = idxData[code] || (secKey ? idxData[secKey] : null) || idxData[code[0]];
     if (!X) return dates.map(() => null);
     lvl = {}; X.dates.forEach((d, i) => { if (X.close[i] != null) lvl[d] = X.close[i]; });
   }
@@ -8887,10 +8912,25 @@ function indDailyRatio(dates, code, key) {
     const t = new Date(Date.parse(p) + PUB_LAG_DAYS * 864e5).toISOString().slice(0, 10);
     return { t, v: arr[i], base: levelAt(t) };
   }).filter(x => x.v != null && x.v !== 0 && x.base);
-  let k = -1, lastL = null;
+
+  const curCode = window.__curValCode;
+  const stockPxMap = {};
+  if (curCode && typeof RISKDATA !== 'undefined' && RISKDATA[curCode] && RISKDATA[curCode].dates && RISKDATA[curCode].close) {
+    RISKDATA[curCode].dates.forEach((d, i) => {
+      if (RISKDATA[curCode].close[i] != null) stockPxMap[d] = RISKDATA[curCode].close[i];
+    });
+  }
+
+  let k = -1, lastL = null, lastPxForL = null;
   return dates.map(d => {
     while (k + 1 < av.length && av[k + 1].t <= d) k++;
-    if (lvl[d] != null) lastL = lvl[d];
+    if (lvl[d] != null) {
+      lastL = lvl[d];
+      if (stockPxMap[d] != null) lastPxForL = stockPxMap[d];
+    } else if (lastL != null && lastPxForL != null && stockPxMap[d] != null) {
+      lastL = lastL * (stockPxMap[d] / lastPxForL);
+      lastPxForL = stockPxMap[d];
+    }
     if (k < 0 || lastL == null) return null;
     return Math.round(av[k].v * (lastL / av[k].base) * 1000) / 1000;
   });
@@ -8984,6 +9024,7 @@ function pctlOf(arr, v) {
 }
 
 function drawValuation(code) {
+  window.__curValCode = code;
   const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const F = getOrBuildFinData(code);
   const box = $('vlBody'), warn = $('vlWarn');

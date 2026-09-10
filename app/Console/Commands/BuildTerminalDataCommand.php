@@ -1484,10 +1484,64 @@ class BuildTerminalDataCommand extends Command
         }
         // --- END DYNAMIC INDDATA ---
 
+        // Build dynamic IDXDATA with daily index/close values for all sectors up to latest date in $dates
+        $sectorMap = [
+            'Energy' => 'A',
+            'Basic Materials' => 'B',
+            'Industrials' => 'C',
+            'Consumer Non-Cyclicals' => 'D',
+            'Consumer Cyclicals' => 'E',
+            'Healthcare' => 'F',
+            'Financials' => 'G',
+            'Properties & Real Estate' => 'H',
+            'Technology' => 'I',
+            'Infrastructures' => 'J',
+            'Infrastructure' => 'J',
+            'Transportation & Logistic' => 'K',
+            'Transportation & Logistics' => 'K',
+        ];
+
+        $secStocks = [];
+        foreach ($issList as $iss) {
+            $code = $iss['c'];
+            $sec = $iss['s'] ?? 'General';
+            $sKey = $sectorMap[$sec] ?? 'C';
+            $secStocks[$sKey][] = $code;
+        }
+
+        $idxDataObj = [];
+        foreach ($sectorMap as $secName => $sKey) {
+            if (isset($idxDataObj[$sKey])) continue;
+            $codes = $secStocks[$sKey] ?? [];
+            $closeSeries = [];
+            foreach ($dates as $dIdx => $d) {
+                $prices = [];
+                foreach ($codes as $code) {
+                    if (isset($riskDataMap[$code]['close'][$dIdx]) && $riskDataMap[$code]['close'][$dIdx] > 0) {
+                        $prices[] = $riskDataMap[$code]['close'][$dIdx];
+                    }
+                }
+                if (!empty($prices)) {
+                    sort($prices);
+                    $mid = floor((count($prices) - 1) / 2);
+                    $med = count($prices) % 2 != 0 ? $prices[$mid] : ($prices[$mid] + $prices[$mid + 1]) / 2;
+                    $closeSeries[] = round($med, 2);
+                } else {
+                    $closeSeries[] = !empty($closeSeries) ? end($closeSeries) : 1000;
+                }
+            }
+            $idxDataObj[$sKey] = [
+                'n' => $secName,
+                'dates' => $dates,
+                'close' => $closeSeries,
+            ];
+        }
+
         $corePayload = [
             'iss' => $issList,
             'DATES' => $dates,
             'INDDATA' => $indDataObj,
+            'IDXDATA' => $idxDataObj,
             'updated_at' => date('Y-m-d H:i:s'),
         ];
 
