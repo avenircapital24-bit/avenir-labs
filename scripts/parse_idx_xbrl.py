@@ -124,10 +124,44 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
 
     revenue = get_val_exact(is_items, ['Penjualan dan pendapatan usaha', 'Pendapatan usaha', 'Pendapatan operasional', 'Penjualan'])
     gross_profit = get_val_exact(is_items, ['Jumlah laba bruto', 'Laba bruto'])
-    op_profit = get_val_exact(is_items, ['Jumlah laba (rugi) sebelum pajak penghasilan', 'Laba (rugi) sebelum pajak penghasilan', 'Jumlah laba (rugi) dari operasi yang dilanjutkan', 'Jumlah laba (rugi) usaha', 'Laba (rugi) usaha'])
+    op_profit = get_val_exact(is_items, ['Jumlah laba (rugi) usaha', 'Laba (rugi) usaha', 'Jumlah laba (rugi) operasional', 'Laba (rugi) operasional', 'Operating profit', 'Operating income'])
+    profit_before_tax = get_val_exact(is_items, ['Jumlah laba (rugi) sebelum pajak penghasilan', 'Laba (rugi) sebelum pajak penghasilan', 'Jumlah laba (rugi) sebelum pajak', 'Laba (rugi) sebelum pajak', 'Profit (loss) before tax'])
+    if profit_before_tax is None and op_profit is not None:
+        profit_before_tax = op_profit
+        
     net_profit = get_val_exact(is_items, ['Jumlah laba (rugi) periode berjalan', 'Jumlah laba (rugi)', 'Laba (rugi) periode berjalan'])
     net_profit_parent = get_val_exact(is_items, ['Laba (rugi) yang dapat diatribusikan ke entitas induk', 'Laba (rugi) yang dapat diatribusikan kepada pemilik entitas induk', 'Jumlah laba yang diatribusikan kepada entitas induk']) or net_profit
     
+    selling_expenses = get_val_exact(is_items, ['Beban penjualan', 'Beban pemasaran', 'Selling expenses', 'Marketing expenses'])
+    general_admin_expenses = get_val_exact(is_items, ['Beban umum dan administrasi', 'General and administrative expenses', 'Administrative expenses'])
+    interest_expense = get_val_exact(is_items, ['Beban bunga dan keuangan', 'Beban bunga', 'Beban keuangan', 'Interest and finance costs', 'Finance costs', 'Beban pendanaan'])
+    
+    # Depreciation & Amortization
+    depreciation = get_val_exact(cf_items, ['Penyusutan dan amortisasi', 'Beban penyusutan', 'Penyusutan aset tetap', 'Depresiasi', 'Depreciation and amortization', 'Depreciation of property, plant and equipment'])
+    if depreciation is None:
+        # Search in Property, Plant, Equipment notes sheet (3611000_BD / Property, Plant / Aset Tetap)
+        for sname in wb.sheetnames:
+            if '3611' in sname or ('property' in sname.lower() and 'equipment' in sname.lower()) or 'aset tetap' in sname.lower():
+                ws = wb[sname]
+                for r in range(ws.max_row, 0, -1):
+                    row_lbl = str(ws.cell(r, 1).value or ws.cell(r, 2).value or '').lower()
+                    if 'akumulasi' in row_lbl or 'penyusutan' in row_lbl or 'depresiasi' in row_lbl or 'dimiliki langsung' in row_lbl:
+                        for c in range(2, 6):
+                            val = ws.cell(r, c).value
+                            if isinstance(val, (int, float)) and val > 0:
+                                depreciation = float(val) * unit_multiplier
+                                break
+                    if depreciation is not None:
+                        break
+            if depreciation is not None:
+                break
+
+    # EBITDA Formula: Profit Before Tax + Interest Expense + Depreciation & Amortization
+    ebt_for_ebitda = profit_before_tax if profit_before_tax is not None else (op_profit or net_profit or 0)
+    ebitda_calc = (ebt_for_ebitda or 0) + abs(interest_expense or 0) + abs(depreciation or 0)
+    parsed_ebitda = get_val_exact(is_items, ['EBITDA', 'Laba sebelum bunga pajak depresiasi'])
+    ebitda = parsed_ebitda if (parsed_ebitda is not None and parsed_ebitda > 0) else ebitda_calc
+
     total_assets = get_val_exact(bs_items, ['Jumlah aset', 'Total aset'])
     total_liab = get_val_exact(bs_items, ['Jumlah liabilitas', 'Total liabilitas'])
     total_eq = get_val_exact(bs_items, ['Jumlah ekuitas', 'Total ekuitas'])
@@ -137,16 +171,24 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
     cfi = get_val_exact(cf_items, ['Jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas investasi', 'Jumlah arus kas bersih dari (untuk) aktivitas investasi'])
     cff = get_val_exact(cf_items, ['Jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas pendanaan', 'Jumlah arus kas bersih dari (untuk) aktivitas pendanaan'])
     
+    # Revenue Breakdown for Sankey Diagram (Sheet 3616000_BD / Revenue by parties / Revenue by product)
     rev_segments = []
+    ignore_labels = [
+        'service or product name', 'nama produk atau jasa', 'party name', 'nama pihak',
+        'type of revenue', 'catatan untuk tipe pendapatan', 'related parties', 'pihak berelasi',
+        'third parties', 'pihak ketiga', 'tipe pihak', 'type of parties', 'sales and revenue',
+        'penjualan dan pendapatan usaha', 'total', 'jumlah', 'lain-lain'
+    ]
     for sname in wb.sheetnames:
-        if any(p in sname for p in ['1617', '1618', '1619']) or ('revenue' in sname.lower() and 'breakdown' in sname.lower()):
+        sname_lower = sname.lower()
+        if any(p in sname for p in ['3615', '3616', '3617', '3618', '3619', '1615', '1616', '1617', '1618', '1619']) or ('revenue' in sname_lower and ('breakdown' in sname_lower or 'party' in sname_lower or 'pihak' in sname_lower or 'notes' in sname_lower)):
             ws = wb[sname]
             for r in range(1, ws.max_row+1):
-                name_val = ws.cell(r, 2).value
-                amt_val = ws.cell(r, 3).value
+                name_val = ws.cell(r, 2).value or ws.cell(r, 1).value
+                amt_val = ws.cell(r, 3).value or ws.cell(r, 2).value
                 if name_val and isinstance(amt_val, (int, float)) and amt_val > 0:
                     name_str = str(name_val).strip()
-                    if name_str.lower() not in ['service or product name', 'nama produk atau jasa', 'party name', 'nama pihak', 'type of revenue', 'catatan untuk tipe pendapatan']:
+                    if name_str.lower() not in ignore_labels and not name_str.lower().startswith('pihak berelasi ') and not name_str.lower().startswith('pihak ketiga '):
                         rev_segments.append({'name': name_str, 'value': float(amt_val) * unit_multiplier})
             if rev_segments:
                 break
@@ -160,8 +202,14 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
         'revenue': revenue,
         'gross_profit': gross_profit,
         'operating_profit': op_profit,
+        'profit_before_tax': profit_before_tax,
+        'interest_expense': interest_expense,
+        'depreciation': depreciation,
+        'ebitda': ebitda,
         'net_profit': net_profit,
         'net_profit_parent': net_profit_parent,
+        'selling_expenses': selling_expenses,
+        'general_admin_expenses': general_admin_expenses,
         'total_assets': total_assets,
         'total_liabilities': total_liab,
         'total_equity': total_eq,

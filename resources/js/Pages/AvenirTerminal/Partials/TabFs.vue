@@ -453,17 +453,38 @@ onMounted(() => {
                 </td>
               </tr>
 
+              <tr v-if="hasValue('selling_expenses')">
+                <td class="indent-2">Beban Penjualan &amp; Pemasaran</td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.selling_expenses < 0 }">
+                  {{ fmtVal(c.selling_expenses, mode === 'percent', c.revenue) }}
+                </td>
+              </tr>
+
+              <tr v-if="hasValue('general_admin_expenses')">
+                <td class="indent-2">Beban Umum &amp; Administrasi</td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.general_admin_expenses < 0 }">
+                  {{ fmtVal(c.general_admin_expenses, mode === 'percent', c.revenue) }}
+                </td>
+              </tr>
+
               <tr v-if="hasValue(c => c.operating_profit && c.gross_profit ? c.operating_profit - c.gross_profit : null)">
-                <td class="indent-1">Beban Usaha</td>
+                <td class="indent-1">Total Beban Usaha (Operasional)</td>
                 <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: (c.operating_profit - c.gross_profit) < 0 }">
                   {{ fmtVal(c.operating_profit && c.gross_profit ? (c.operating_profit - c.gross_profit) : null, mode === 'percent', c.revenue) }}
                 </td>
               </tr>
 
               <tr v-if="hasValue('operating_profit')" class="row-highlight">
-                <td>Laba Usaha</td>
+                <td>Laba Usaha (EBIT)</td>
                 <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.operating_profit < 0 }">
                   {{ fmtVal(c.operating_profit, mode === 'percent', c.revenue) }}
+                </td>
+              </tr>
+
+              <tr v-if="hasValue('ebitda')" class="row-highlight">
+                <td>EBITDA</td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.ebitda < 0 }">
+                  {{ fmtVal(c.ebitda, mode === 'percent', c.revenue) }}
                 </td>
               </tr>
 

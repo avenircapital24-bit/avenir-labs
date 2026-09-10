@@ -726,6 +726,12 @@ class BuildTerminalDataCommand extends Command
                 $niVal = $getStandaloneVal($f, 'net_profit');
                 $ebtValRaw = $getStandaloneVal($f, 'profit_before_tax');
                 $ebtVal = $ebtValRaw !== null ? $ebtValRaw : ($opVal !== null ? $opVal : $niVal);
+                if ($ebitdaVal === null || $ebitdaVal <= 0) {
+                    $interestExpense = abs((float)($getStandaloneVal($f, 'interest_expense') ?? 0));
+                    $depreciationVal = abs((float)($getStandaloneVal($f, 'depreciation') ?? 0));
+                    $baseForEbitda = $ebtVal !== null ? $ebtVal : ($opVal !== null ? $opVal : 0);
+                    $ebitdaVal = round($baseForEbitda + $interestExpense + $depreciationVal, 2);
+                }
                 $poValRaw = $getStandaloneVal($f, 'net_profit_parent');
                 $poVal = $poValRaw !== null ? $poValRaw : $niVal;
 
