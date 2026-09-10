@@ -1466,7 +1466,7 @@ class BuildTerminalDataCommand extends Command
             if (empty($arr)) return null;
             $count = count($arr);
             sort($arr);
-            $mid = floor(($count - 1) / 2);
+            $mid = (int) floor(($count - 1) / 2);
             if ($count % 2 != 0) return $arr[$mid];
             return ($arr[$mid] + $arr[$mid + 1]) / 2;
         };
@@ -1535,7 +1535,7 @@ class BuildTerminalDataCommand extends Command
                 }
                 if (!empty($prices)) {
                     sort($prices);
-                    $mid = floor((count($prices) - 1) / 2);
+                    $mid = (int) floor((count($prices) - 1) / 2);
                     $med = count($prices) % 2 != 0 ? $prices[$mid] : ($prices[$mid] + $prices[$mid + 1]) / 2;
                     $closeSeries[] = round($med, 2);
                 } else {
