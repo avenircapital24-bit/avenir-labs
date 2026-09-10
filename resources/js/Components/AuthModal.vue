@@ -28,6 +28,16 @@ const showRegisterPasswordConfirm = ref(false);
 
 const submitLogin = () => {
     loginError.value = '';
+    
+    if (!loginForm.email || !loginForm.email.trim()) {
+        loginError.value = 'Silakan masukkan alamat email Anda.';
+        return;
+    }
+    if (!loginForm.password) {
+        loginError.value = 'Silakan masukkan password Anda.';
+        return;
+    }
+
     loginForm.post('/login', {
         preserveState: true,
         preserveScroll: true,
@@ -40,13 +50,16 @@ const submitLogin = () => {
             }
         },
         onError: (errors) => {
-            console.error('Login Errors:', errors);
             if (errors.email) {
                 loginError.value = errors.email;
+            } else if (errors.password) {
+                loginError.value = errors.password;
             } else if (errors.message) {
                 loginError.value = errors.message;
+            } else if (errors.error) {
+                loginError.value = errors.error;
             } else {
-                loginError.value = 'Email atau password salah.';
+                loginError.value = Object.values(errors)[0] || 'Email atau password yang Anda masukkan tidak sesuai.';
             }
         }
     });
@@ -55,8 +68,25 @@ const submitLogin = () => {
 const submitRegister = () => {
     registerError.value = '';
     const fullName = `${registerForm.fname || ''} ${registerForm.lname || ''}`.trim();
+    
     if (!registerForm.fname || !registerForm.fname.trim()) {
         registerError.value = 'Nama depan wajib diisi.';
+        return;
+    }
+    if (!registerForm.email || !registerForm.email.trim()) {
+        registerError.value = 'Alamat email wajib diisi.';
+        return;
+    }
+    if (!registerForm.password) {
+        registerError.value = 'Password wajib diisi.';
+        return;
+    }
+    if (registerForm.password.length < 8) {
+        registerError.value = 'Password minimal harus 8 karakter demi keamanan akun Anda.';
+        return;
+    }
+    if (registerForm.password !== registerForm.password_confirmation) {
+        registerError.value = 'Konfirmasi password tidak cocok dengan password yang dimasukkan.';
         return;
     }
 
@@ -77,7 +107,6 @@ const submitRegister = () => {
                 }
             },
             onError: (errors) => {
-                console.error('Registration Errors:', errors);
                 if (errors.name) {
                     registerError.value = errors.name;
                 } else if (errors.fname || errors.lname) {
@@ -86,12 +115,14 @@ const submitRegister = () => {
                     registerError.value = errors.email;
                 } else if (errors.password) {
                     registerError.value = errors.password;
+                } else if (errors.password_confirmation) {
+                    registerError.value = errors.password_confirmation;
                 } else if (errors.error) {
                     registerError.value = errors.error;
                 } else if (errors.message) {
                     registerError.value = errors.message;
                 } else {
-                    registerError.value = 'Terjadi kesalahan saat pendaftaran.';
+                    registerError.value = Object.values(errors)[0] || 'Terjadi kesalahan saat pendaftaran. Silakan periksa kembali data Anda.';
                 }
             }
         });
