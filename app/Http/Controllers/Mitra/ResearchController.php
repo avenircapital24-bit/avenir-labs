@@ -46,7 +46,7 @@ class ResearchController extends Controller
     {
         $authorPosition = DB::table('user_profiles')->where('user_id', auth()->id())->value('position');
         if (!$authorPosition) {
-            $authorPosition = 'Contributor Research';
+            $authorPosition = 'Research Partner';
         }
 
         return Inertia::render('Mitra/Researches/CreateEdit', [
@@ -90,7 +90,7 @@ class ResearchController extends Controller
         $validated['author_id'] = auth()->id();
         if (empty($validated['author_role'])) {
             $profilePos = DB::table('user_profiles')->where('user_id', auth()->id())->value('position');
-            $validated['author_role'] = $profilePos ?: 'Contributor Research';
+            $validated['author_role'] = $profilePos ?: 'Research Partner';
         }
 
         if ($request->hasFile('pdf_path')) {
@@ -133,7 +133,7 @@ class ResearchController extends Controller
             $authorPosition = $research->author_role;
         }
         if (!$authorPosition) {
-            $authorPosition = 'Contributor Research';
+            $authorPosition = 'Research Partner';
         }
 
         return Inertia::render('Mitra/Researches/CreateEdit', [

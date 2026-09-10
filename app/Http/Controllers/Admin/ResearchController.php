@@ -47,7 +47,7 @@ class ResearchController extends Controller
         $canUseHtmlFormat = auth()->user()->hasAnyRole(['admin', 'tim_internal']);
         $authorPosition = \Illuminate\Support\Facades\DB::table('user_profiles')->where('user_id', auth()->id())->value('position');
         if (!$authorPosition) {
-            $authorPosition = auth()->user()->hasRole('mitra') ? 'Contributor Research' : 'Senior Equity Analyst';
+            $authorPosition = auth()->user()->hasRole('mitra') ? 'Research Partner' : 'Senior Equity Analyst';
         }
 
         return Inertia::render('Admin/Research/CreateEdit', [
@@ -101,7 +101,7 @@ class ResearchController extends Controller
 
         if (empty($validated['author_role'])) {
             $profilePos = \Illuminate\Support\Facades\DB::table('user_profiles')->where('user_id', auth()->id())->value('position');
-            $validated['author_role'] = $profilePos ?: (auth()->user()->hasRole('mitra') ? 'Contributor Research' : 'Senior Equity Analyst');
+            $validated['author_role'] = $profilePos ?: (auth()->user()->hasRole('mitra') ? 'Research Partner' : 'Senior Equity Analyst');
         }
 
         if ($request->hasFile('pdf_path')) {
@@ -131,7 +131,7 @@ class ResearchController extends Controller
             $authorPosition = $katalog_riset->author_role;
         }
         if (!$authorPosition) {
-            $authorPosition = ($katalog_riset->author && $katalog_riset->author->hasRole('mitra')) ? 'Contributor Research' : 'Senior Equity Analyst';
+            $authorPosition = ($katalog_riset->author && $katalog_riset->author->hasRole('mitra')) ? 'Research Partner' : 'Senior Equity Analyst';
         }
 
         return Inertia::render('Admin/Research/CreateEdit', [

@@ -54,7 +54,7 @@ class MitraController extends Controller
         if (!$profile || empty($profile->position)) {
             DB::table('user_profiles')->updateOrInsert(
                 ['user_id' => $partner->user_id],
-                ['position' => 'Contributor Research', 'updated_at' => now()]
+                ['position' => 'Research Partner', 'updated_at' => now()]
             );
         }
 

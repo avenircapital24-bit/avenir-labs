@@ -59,7 +59,7 @@ function formatSpecializations(spec) {
 function startEdit(m) {
   editingId.value = m.id;
   editForm.value = {
-    position: m.position || 'Contributor Research',
+    position: m.position || 'Research Partner',
     certification: m.certification || '',
     specializations: formatSpecializations(m.specializations),
     portfolio_link: m.portfolio_link || '',
@@ -209,7 +209,7 @@ async function deleteMitra(id) {
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="md:col-span-2">
               <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Jabatan / Posisi Penulis (Ditentukan Admin)</label>
-              <input v-model="editForm.position" type="text" placeholder="Contoh: Contributor Research / Independent Analyst" class="w-full bg-[#090b0a] border border-emerald-950/50 rounded-xl px-4 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
+              <input v-model="editForm.position" type="text" placeholder="Contoh: Research Partner / Independent Analyst" class="w-full bg-[#090b0a] border border-emerald-950/50 rounded-xl px-4 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Sertifikasi</label>

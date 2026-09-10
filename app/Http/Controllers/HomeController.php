@@ -168,7 +168,7 @@ class HomeController extends Controller
             if ($r->author_id) {
                 $authorProfilePos = \Illuminate\Support\Facades\DB::table('user_profiles')->where('user_id', $r->author_id)->value('position');
             }
-            $r->author_role = $authorProfilePos ?: ($r->author_role ?: ($r->author && $r->author->hasRole('mitra') ? 'Contributor Research' : 'Senior Equity Analyst'));
+            $r->author_role = $authorProfilePos ?: ($r->author_role ?: ($r->author && $r->author->hasRole('mitra') ? 'Research Partner' : 'Senior Equity Analyst'));
 
             return $r;
         });
@@ -302,7 +302,7 @@ class HomeController extends Controller
         if ($research->author_id) {
             $authorProfilePos = \Illuminate\Support\Facades\DB::table('user_profiles')->where('user_id', $research->author_id)->value('position');
         }
-        $authorRole = $authorProfilePos ?: ($research->author_role ?: ($research->author && $research->author->hasRole('mitra') ? 'Contributor Research' : 'Senior Equity Analyst'));
+        $authorRole = $authorProfilePos ?: ($research->author_role ?: ($research->author && $research->author->hasRole('mitra') ? 'Research Partner' : 'Senior Equity Analyst'));
 
         return Inertia::render('KatalogDetail', [
             'research' => [
@@ -862,7 +862,7 @@ class HomeController extends Controller
                 'id' => $user->id,
                 'name' => $user->name,
                 'avatar' => $user->profile_photo_url,
-                'role' => 'Contributor Research',
+                'role' => 'Research Partner',
                 'specializations' => $specializations,
                 'konten_terbit' => $user->articles_count + $user->researches_count,
                 'kanal' => $kanalStr,

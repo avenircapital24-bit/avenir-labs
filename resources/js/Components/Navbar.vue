@@ -280,7 +280,7 @@ const navigationGroups = computed(() => {
             items: [
                 { name: 'Paket Langganan', href: '/langganan', icon: '🎟️' },
                 { name: 'Tentang Avenir', href: '/tentang', icon: '🏢' },
-                { name: 'Contributor Research', href: '/mitra', icon: '🤝' }
+                { name: 'Research Partner', href: '/mitra', icon: '🤝' }
             ]
         }
     ];

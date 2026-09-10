@@ -14,7 +14,7 @@ const props = defineProps({
 </script>
 
 <template>
-  <Head title="Contributor Research | Avenir" />
+  <Head title="Research Partner | Avenir Research Network" />
 
   <AppLayout>
     <div class="contributor-page-wrapper">
@@ -25,14 +25,14 @@ const props = defineProps({
         <!-- Hero Section -->
         <section class="hero-section">
           <div class="hero-content">
-            <div class="hero-eyebrow">AVENIR RESEARCH CONTRIBUTOR NETWORK</div>
-            <h1>Jadi <span class="hl">Contributor Research</span> di Avenir</h1>
+            <div class="hero-eyebrow">AVENIR RESEARCH NETWORK</div>
+            <h1>Jadi <span class="hl">Research Partner</span> di Avenir</h1>
             <p>
-              Terbitkan riset, paper, dan artikel analitis berbasis data melalui ekosistem Avenir Research. Bantu investor memahami pasar lebih dalam dengan insight yang berkualitas dan dapat diandalkan.
+              Terbitkan riset, paper, dan artikel analitis berbasis data melalui ekosistem Avenir Research Network. Bantu investor memahami pasar lebih dalam dengan insight yang berkualitas dan dapat diandalkan.
             </p>
             <div class="hero-actions">
-              <Link :href="route('mitra.register')" class="btn-primary" style="display: inline-block; text-align: center;">Daftar Sebagai Contributor &rarr;</Link>
-              <a href="#registered-contributors" class="btn-outline">Lihat Contributor Terdaftar &darr;</a>
+              <Link :href="route('mitra.register')" class="btn-primary" style="display: inline-block; text-align: center;">Daftar sebagai Research Partner &rarr;</Link>
+              <a href="#registered-contributors" class="btn-outline">Lihat Research Partner Terdaftar &darr;</a>
             </div>
             
             <div class="hero-social-proof">
@@ -42,7 +42,7 @@ const props = defineProps({
                 <img src="/images/avatar-3.jpg" alt="Avatar" class="avatar-sm" onerror="this.src='https://ui-avatars.com/api/?name=C&background=065f46&color=fff'" />
               </div>
               <div class="proof-text">
-                Bergabung bersama analis independen, investment club, dan penulis pasar modal lainnya dalam ekosistem riset premium.
+                Bergabung bersama analis independen, investment club, dan Research Partner lainnya dalam ekosistem riset premium.
               </div>
             </div>
           </div>
@@ -50,7 +50,7 @@ const props = defineProps({
           <div class="hero-visual">
             <div class="dashboard-mockup">
                 <div class="mock-header">
-                    <div class="mock-logo"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg> Contributor Workspace</div>
+                    <div class="mock-logo"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg> Research Partner Workspace</div>
                 </div>
                 <div class="mock-body">
                     <div class="mock-sidebar">
@@ -88,7 +88,7 @@ const props = defineProps({
                                 <div class="mock-profile-header">
                                     <div class="mock-avatar">A</div>
                                     <div>
-                                        <div class="mock-name">Contributor Research</div>
+                                        <div class="mock-name">Research Partner</div>
                                         <div class="mock-badge">✓ Aktif</div>
                                     </div>
                                 </div>
@@ -138,8 +138,8 @@ const props = defineProps({
           <div class="feature-item">
             <div class="feat-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg></div>
             <div class="feat-text">
-              <h4>Contributor Network</h4>
-              <p>Jaringan analis dan penulis yang berkontribusi untuk ekosistem Avenir.</p>
+              <h4>Avenir Research Network</h4>
+              <p>Jaringan analis dan Research Partner yang berkontribusi untuk ekosistem Avenir.</p>
             </div>
           </div>
           <div class="feature-item">
@@ -151,12 +151,12 @@ const props = defineProps({
           </div>
         </section>
 
-        <!-- Apa itu Contributor Research -->
+        <!-- Apa itu Research Partner -->
         <section class="about-contributor">
           <div class="about-text">
-            <h2>Apa itu <br/>Contributor Research?</h2>
+            <h2>Apa itu <br/>Research Partner?</h2>
             <p>
-              Contributor Research adalah program Avenir untuk analis independen, penulis pasar modal, investment club, dan contributor yang ingin menerbitkan konten berkualitas untuk pembaca premium.
+              Research Partner adalah program Avenir Research Network untuk analis independen, penulis pasar modal, investment club, dan partner yang ingin menerbitkan konten berkualitas untuk pembaca premium.
             </p>
             <p>
               Setiap kontribusi membantu memperluas coverage emiten, sektor, dan tema pasar modal di Indonesia.
@@ -194,7 +194,7 @@ const props = defineProps({
 
         <!-- Cara Kerja -->
         <section class="how-it-works">
-          <h2>Cara Kerja Contributor Research?</h2>
+          <h2>Cara Kerja Research Partner?</h2>
           <div class="steps-container">
             <div class="step-line"></div>
             <div class="step-item">
@@ -207,7 +207,7 @@ const props = defineProps({
               <div class="step-circle">2</div>
               <div class="step-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></div>
               <h4>Dapatkan Akses</h4>
-              <p>Akunmu akan diverifikasi dan mendapat akses Contributor Workspace.</p>
+              <p>Akunmu akan diverifikasi dan mendapat akses Research Partner Workspace.</p>
             </div>
             <div class="step-item">
               <div class="step-circle">3</div>
@@ -240,9 +240,9 @@ const props = defineProps({
         <section class="apresiasi-program">
           <div class="apresiasi-header">
             <div class="ap-title-box">
-                <h2>Program Apresiasi Contributor</h2>
+                <h2>Program Apresiasi Research Partner</h2>
                 <p>
-                Avenir memiliki program apresiasi untuk Contributor Research berdasarkan kontribusi konten terhadap ekosistem premium Avenir.
+                Avenir memiliki program apresiasi untuk Research Partner berdasarkan kontribusi konten terhadap ekosistem premium Avenir.
                 </p>
                 <p>
                 Sistem ini tidak berbentuk gaji tetap dan tidak dihitung dari jumlah artikel semata.
@@ -279,7 +279,7 @@ const props = defineProps({
           
           <div class="apresiasi-footer">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 12px; flex-shrink: 0;"><path d="M3 3v18h18"></path><path d="M18.7 8l-5.1 5.2-2.8-2.7L7 14.3"></path></svg>
-            Semakin berguna konten bagi subscriber premium, semakin besar peluang contributor memperoleh apresiasi dari ekosistem Avenir.
+            Semakin berguna konten bagi subscriber premium, semakin besar peluang Research Partner memperoleh apresiasi dari ekosistem Avenir.
           </div>
         </section>
 
@@ -287,10 +287,10 @@ const props = defineProps({
         <section id="registered-contributors" class="contributor-list-section">
           <div class="section-header-flex">
             <div>
-                <h2>Contributor Research Terdaftar</h2>
-                <p class="section-subtitle">Kenali contributor yang sudah bergabung dan berkontribusi di Avenir Research.</p>
+                <h2>Research Partner Terdaftar</h2>
+                <p class="section-subtitle">Kenali Research Partner yang sudah bergabung dan berkontribusi di Avenir Research Network.</p>
             </div>
-            <a href="#" class="view-all-link">Lihat semua contributor &rarr;</a>
+            <a href="#" class="view-all-link">Lihat semua Research Partner &rarr;</a>
           </div>
           
           <div class="contributor-grid" v-if="props.contributors && props.contributors.length > 0">
@@ -300,7 +300,7 @@ const props = defineProps({
                 <div class="profile-info">
                   <h4 class="profile-name">{{ contributor.name }}</h4>
                   <div class="profile-role">
-                    <span class="role-badge">Contributor Research</span>
+                    <span class="role-badge">Research Partner</span>
                   </div>
                   <div class="profile-specs" v-if="Array.isArray(contributor.specializations) && contributor.specializations.length > 0">
                     {{ contributor.specializations.join(' • ') }}
@@ -324,7 +324,7 @@ const props = defineProps({
             </div>
           </div>
           <div v-else class="empty-state">
-             Belum ada Contributor Research yang terverifikasi saat ini.
+             Belum ada Research Partner yang terverifikasi saat ini.
           </div>
         </section>
 
@@ -332,9 +332,9 @@ const props = defineProps({
         <section class="cta-section">
           <div class="cta-content">
             <h2>Siap Menerbitkan Riset di Avenir?</h2>
-            <p>Bangun track record riset, perluas distribusi insight, dan jadi bagian dari ekosistem Avenir Research.</p>
+            <p>Bangun track record riset, perluas distribusi insight, dan jadi bagian dari Avenir Research Network.</p>
             <div class="cta-actions">
-              <Link :href="route('mitra.register')" class="btn-primary" style="display: inline-block; text-align: center;">Daftar Sebagai Contributor</Link>
+              <Link :href="route('mitra.register')" class="btn-primary" style="display: inline-block; text-align: center;">Daftar sebagai Research Partner</Link>
               <a href="/katalog" class="btn-outline-white">Lihat Katalog Riset</a>
             </div>
           </div>
