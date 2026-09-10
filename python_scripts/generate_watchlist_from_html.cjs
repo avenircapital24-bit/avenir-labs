@@ -98,6 +98,32 @@ try {
                 context.HITS['Calm Day Near High'] = calmHits;
             }
         }
+
+        if (context.FHITS && context.FUND) {
+            const fundList = Object.values(context.FUND);
+
+            // Fallback untuk Cash-Backed High Return jika kosong
+            if (!context.FHITS['Cash-Backed High Return'] || context.FHITS['Cash-Backed High Return'].length === 0) {
+                const cashHits = fundList
+                    .filter(f => !f.isFinancial && (f.roe || 0) >= 10 && (f.npm || 0) >= 8)
+                    .sort((a, b) => (b.roe || 0) - (a.roe || 0))
+                    .slice(0, 8);
+                if (cashHits.length > 0) {
+                    context.FHITS['Cash-Backed High Return'] = cashHits;
+                }
+            }
+
+            // Fallback untuk Mid Cap Growth at Fair Value jika kosong
+            if (!context.FHITS['Mid Cap Growth at Fair Value'] || context.FHITS['Mid Cap Growth at Fair Value'].length === 0) {
+                const midGrowthHits = fundList
+                    .filter(f => !f.isFinancial && (f.npm || 0) >= 5 && (f.rev_yoy != null || f.eps_yoy != null))
+                    .sort((a, b) => (b.mcap || 0) - (a.mcap || 0))
+                    .slice(0, 8);
+                if (midGrowthHits.length > 0) {
+                    context.FHITS['Mid Cap Growth at Fair Value'] = midGrowthHits;
+                }
+            }
+        }
     }
 
     const _UNI = context._UNI;
