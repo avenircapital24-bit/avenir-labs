@@ -26,7 +26,8 @@ Route::any('/mail/{any?}', function () {
     return redirect('https://researchavenir.com/webmail/');
 })->where('any', '.*');
 
-Route::get('/', [HomeController::class, 'index'])->name('home');
+Route::get('/', [HomeController::class, 'indexV2'])->name('home.v2');
+// Route::get('/v2', [HomeController::class, 'indexV2'])->name('home.v2');
 Route::get('/katalog', [HomeController::class, 'katalog'])->name('katalog');
 Route::get('/katalog/{slug}', [HomeController::class, 'katalogDetail'])->name('katalog.detail');
 Route::get('/artikel', [HomeController::class, 'artikel'])->name('artikel');

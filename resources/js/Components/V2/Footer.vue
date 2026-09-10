@@ -6,7 +6,7 @@ const year = new Date().getFullYear();
 
 <template>
   <footer class="border-t border-slate-200 bg-white text-slate-600 dark:border-[#17221d] dark:bg-[#090b0a] dark:text-slate-400">
-    <div class="mx-auto max-w-[1360px] px-5 py-12 sm:px-8 lg:px-10 lg:py-14">
+    <div class="mx-auto w-full max-w-[1440px] px-5 py-12 sm:px-8 lg:px-0 lg:py-14">
       <div class="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-[1.5fr_repeat(5,minmax(0,1fr))] lg:gap-10 xl:gap-14">
         <div class="max-w-[280px]">
           <Link
