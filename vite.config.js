@@ -23,6 +23,9 @@ export default defineConfig({
         copyPublicDir: false,
     },
     server: {
+        host: '127.0.0.1',
+        port: 5173,
+        cors: true,
         watch: {
             ignored: ['**/storage/framework/views/**', '**/public/js/avenir-terminal-data*.js'],
         },

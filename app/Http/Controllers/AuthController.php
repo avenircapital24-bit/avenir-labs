@@ -19,15 +19,30 @@ class AuthController extends Controller
     public function register(Request $request)
     {
         try {
+            // Auto-merge fname and lname into name if name is not explicitly passed (e.g. from AuthModal)
+            if (!$request->filled('name') && ($request->filled('fname') || $request->filled('lname'))) {
+                $request->merge([
+                    'name' => trim(($request->fname ?? '') . ' ' . ($request->lname ?? ''))
+                ]);
+            }
+
             $request->validate([
                 'name' => 'required|string|max:255',
                 'email' => 'required|string|email|max:255|unique:users',
                 'password' => 'required|string|min:8|confirmed',
+            ], [
+                'name.required' => 'Nama lengkap / nama depan wajib diisi.',
+                'email.required' => 'Alamat email wajib diisi.',
+                'email.email' => 'Format alamat email tidak valid.',
+                'email.unique' => 'Alamat email ini sudah terdaftar. Silakan masuk.',
+                'password.required' => 'Password wajib diisi.',
+                'password.min' => 'Password minimal harus 8 karakter.',
+                'password.confirmed' => 'Konfirmasi password tidak cocok.',
             ]);
 
             $nameParts = explode(' ', trim($request->name), 2);
-            $fname = $nameParts[0];
-            $lname = isset($nameParts[1]) ? $nameParts[1] : '';
+            $fname = $request->fname ?: $nameParts[0];
+            $lname = $request->lname ?: (isset($nameParts[1]) ? $nameParts[1] : '');
 
             $user = new User();
             $user->name = trim($request->name);
