@@ -10284,23 +10284,36 @@ function drawSankey(code) {
 
   // Canvas dimensions
   const width  = Math.max(820, container.clientWidth || 820);
-  const height = 400;
+  let height = 400;
   const padL   = hasSeg ? 165 : 20;
   const padR   = 175;
   const padT   = 32;
   const padB   = 32;
   const drawW  = width - padL - padR;
 
+  // Scale: max value fills 82% of BASE canvas height (400)
+  const maxVal = Math.max(rev, 1);
+  const scale  = ((400 - padT - padB) * 0.82) / maxVal;
+
+  if (hasSeg) {
+      let neededH = padT + 8;
+      revSegments.forEach(seg => {
+          let drawHSeg = Math.max(4, seg.val * scale);
+          neededH += Math.max(32, drawHSeg + 10);
+      });
+      neededH += padB;
+      if (neededH > height) {
+          height = neededH;
+      }
+  }
+
+  container.style.height = height + 'px';
+
   // 4 main stages: Rev | GP/COGS | Op/OpEx | EBT/FinAdj | NI/Tax
   // If segments: extra left column
   const stages   = hasSeg ? 5 : 4;
   const colWidth = drawW / (stages - 1);
   const colX     = (c) => padL + c * colWidth;
-
-  // Scale: max value fills 82% of canvas height
-  const drawH  = height - padT - padB;
-  const maxVal = Math.max(rev, 1);
-  const scale  = (drawH * 0.82) / maxVal;
 
   // --- Drawing helpers ---
   const drawLink = (x0, y0, x1, y1, h, isCost, title) => {
@@ -10343,19 +10356,18 @@ function drawSankey(code) {
 
   // ── Col 0 (optional): Revenue Segments ──────────────────────────────
   if (hasSeg) {
-    let ySeg = padT + 8;
-    revSegments.forEach((seg, si) => {
-      const hSeg = Math.max(4, seg.val * scale);
-      svg += drawNode(colX(0), ySeg, hSeg, seg.name, seg.val, '#4dd0e1', 'left');
-      ySeg += hSeg + (si < revSegments.length - 1 ? 10 : 0);
-    });
-    // Flows: segments → Revenue node
     let ySrc = padT + 8;
-    revSegments.forEach(seg => {
-      const hSeg = Math.max(4, seg.val * scale);
-      const yDst = padT + 8 + (ySrc - (padT + 8));
+    let yDst = padT + 8;
+    revSegments.forEach((seg, si) => {
+      const hSeg = seg.val * scale;
+      const drawHSeg = Math.max(4, hSeg);
+      const step = Math.max(32, drawHSeg + 10);
+      
+      svg += drawNode(colX(0), ySrc, drawHSeg, seg.name, seg.val, '#4dd0e1', 'left');
       svg += drawLink(colX(0) + 12, ySrc, colX(1), yDst, hSeg, false, seg.name);
-      ySrc += hSeg + 10;
+      
+      ySrc += step;
+      yDst += hSeg;
     });
   }
 
