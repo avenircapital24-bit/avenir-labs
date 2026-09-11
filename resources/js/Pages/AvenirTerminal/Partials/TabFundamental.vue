@@ -383,17 +383,17 @@ function showFullSummaryModal() {
           <span class="ch-grp ft-tabs" id="snkBasis"><button data-b="ttm" class="on">TTM</button><button data-b="q">Per kuartal</button></span>
           
           <div class="flex items-center gap-2">
-            <button class="fl-skbtn" title="Geser Kiri" onclick="document.getElementById('sankeyChartContainer')?.scrollBy({left:-280,behavior:'smooth'})">
+            <button class="fl-skbtn" title="Geser Kiri" onclick="document.getElementById('sankeyChartContainer')?.scrollBy({left:-380,behavior:'smooth'})">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
             </button>
-            <button class="fl-skbtn" title="Geser Kanan" onclick="document.getElementById('sankeyChartContainer')?.scrollBy({left:280,behavior:'smooth'})">
+            <button class="fl-skbtn" title="Geser Kanan" onclick="document.getElementById('sankeyChartContainer')?.scrollBy({left:380,behavior:'smooth'})">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
             </button>
           </div>
         </div>
         <div id="snkHead" class="vl-kpis"></div>
         <div id="sankeyChartContainer" class="w-full min-h-[340px] overflow-x-auto pb-2">
-          <div id="sankeyChart" class="min-w-[980px] w-full min-h-[340px]"></div>
+          <div id="sankeyChart" class="min-w-[1450px] w-full min-h-[340px]"></div>
         </div>
         <div class="srcline" id="snkNote"></div>
       </div>

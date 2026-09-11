@@ -10296,13 +10296,13 @@ function drawSankey(code) {
 
   // Column X Positions
   const xSeg  = 260;
-  const xRev  = hasSeg ? 460 : 50;
-  const xGp   = hasSeg ? 670 : 250;
-  const xOp   = hasSeg ? 870 : 450;
-  const xEbt  = hasSeg ? 1050 : 640;
-  const xNi   = hasSeg ? 1200 : 790;
+  const xRev  = hasSeg ? 460 : 60;
+  const xGp   = hasSeg ? 670 : 270;
+  const xOp   = hasSeg ? 880 : 470;
+  const xEbt  = hasSeg ? 1080 : 660;
+  const xNi   = hasSeg ? 1250 : 820;
 
-  const totalW = xNi + 190;
+  const totalW = xNi + 200;
   let height = 480;
 
   // --- Y Coordinates Cascade (Staircase Flow matching Image 2) ---
@@ -10349,7 +10349,7 @@ function drawSankey(code) {
   const drawNodeCard = (x, y, h, title, val, isRed) => {
     const mh = Math.max(14, h);
     const cy = y + mh / 2;
-    const cardW = 125;
+    const cardW = 130;
     const cardH = 38;
     const cardX = x - cardW / 2 + 8;
     const cardY = cy - cardH / 2;
@@ -10387,7 +10387,8 @@ function drawSankey(code) {
   };
 
   // --- SVG Creation ---
-  let svg = `<svg width="100%" height="100%" viewBox="0 0 ${totalW} ${height}" ` +
+  let svg = `<svg width="${totalW}" height="${height}" viewBox="0 0 ${totalW} ${height}" ` +
+    `preserveAspectRatio="none" style="font-family:'IBM Plex Mono',monospace;background:transparent;min-width:${totalW}px;">` +
     `preserveAspectRatio="xMidYMid meet" style="font-family:'IBM Plex Mono',monospace;background:transparent;">` +
     `<defs>
       <linearGradient id="snkGrnGrad" x1="0%" y1="0%" x2="100%" y2="0%">
