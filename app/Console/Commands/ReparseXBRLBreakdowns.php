@@ -14,7 +14,12 @@ class ReparseXBRLBreakdowns extends Command
      *
      * @var string
      */
-    protected $signature = 'terminal:reparse-xbrl';
+    /**
+     * The name and signature of the console command.
+     *
+     * @var string
+     */
+    protected $signature = 'terminal:reparse-xbrl {--only-empty : Skip emiten/laporan yang rev_segments-nya sudah terisi} {--ticker= : Reparse spesifik ticker tertentu (misal --ticker=ICBP)}';
 
     /**
      * The console command description.
@@ -28,15 +33,22 @@ class ReparseXBRLBreakdowns extends Command
      */
     public function handle()
     {
+        $onlyEmpty = $this->option('only-empty');
+        $targetTicker = strtoupper(trim((string)$this->option('ticker')));
+
         $this->info("Fetching XBRL uploads from database...");
         
-        // Ambil semua upload berstatus completed yang berhubungan dengan laporan keuangan
-        $uploads = FinancialRatioUpload::where('status', 'completed')
-            ->whereIn('upload_type', ['laporan_keuangan', 'auto', 'idx_xbrl'])
-            ->get();
+        $query = FinancialRatioUpload::where('status', 'completed')
+            ->whereIn('upload_type', ['laporan_keuangan', 'auto', 'idx_xbrl']);
+
+        if (!empty($targetTicker)) {
+            $query->where('filename', 'LIKE', "%-{$targetTicker}.xlsx");
+        }
+
+        $uploads = $query->get();
 
         if ($uploads->isEmpty()) {
-            $this->warn("No XBRL files found in database.");
+            $this->warn("No matching XBRL files found in database.");
             return;
         }
 
@@ -47,8 +59,35 @@ class ReparseXBRLBreakdowns extends Command
         
         $successCount = 0;
         $failCount = 0;
+        $skippedCount = 0;
 
         foreach ($uploads as $upload) {
+            if ($onlyEmpty) {
+                // Extract ticker, year, quarter from filename
+                if (preg_match('/FinancialStatement-(\d{4})-(III|IV|II|I|1|2|3|4|TAHUNAN|FY)-([A-Z0-9]+)\.xlsx/i', $upload->filename, $m)) {
+                    $year = (int)$m[1];
+                    $qRaw = strtoupper($m[2]);
+                    $ticker = strtoupper($m[3]);
+                    $qMap = ['I' => 'Q1', '1' => 'Q1', 'II' => 'Q2', '2' => 'Q2', 'III' => 'Q3', '3' => 'Q3', 'IV' => 'Q4', '4' => 'Q4', 'TAHUNAN' => 'Q4', 'FY' => 'Q4'];
+                    $quarter = $qMap[$qRaw] ?? 'Q1';
+
+                    $hasData = \DB::table('emiten_financials')
+                        ->where('kode', $ticker)
+                        ->where('year', $year)
+                        ->where('quarter', $quarter)
+                        ->whereNotNull('rev_segments')
+                        ->where('rev_segments', '!=', '[]')
+                        ->where('rev_segments', '!=', 'null')
+                        ->exists();
+
+                    if ($hasData) {
+                        $skippedCount++;
+                        $bar->advance();
+                        continue;
+                    }
+                }
+            }
+
             $path = $upload->file_path; 
             $fullPath = Storage::disk('local')->path($path);
             
@@ -74,7 +113,7 @@ class ReparseXBRLBreakdowns extends Command
         
         $bar->finish();
         
-        $this->info("\n\nReparsing complete. Success: {$successCount}, Failed: {$failCount}.");
+        $this->info("\n\nReparsing complete. Success: {$successCount}, Skipped: {$skippedCount}, Failed: {$failCount}.");
         $this->info("Now running terminal:build-data to update JSON output...");
         
         $this->call('terminal:build-data');
