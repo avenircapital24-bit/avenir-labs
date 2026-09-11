@@ -64,8 +64,7 @@ watch(() => props.active, () => closeMenu());
 
 onMounted(() => {
   const savedTheme = localStorage.getItem('avenir-theme');
-  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-  applyTheme(savedTheme ? savedTheme === 'dark' : prefersDark);
+  applyTheme(savedTheme ? savedTheme === 'dark' : true);
   window.addEventListener('keydown', handleKeydown);
 });
 
