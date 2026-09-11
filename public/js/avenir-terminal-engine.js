@@ -10387,7 +10387,7 @@ function drawSankey(code) {
   const xOp   = colX(colIdx + 2);
   const hOpex = Math.max(4, opex * scale);
   const hOp   = Math.max(4, op * scale);
-  const yOpex = yGp;
+  let yOpex = yGp;
   const yOp   = yOpex + hOpex + 14;
 
   if (opex > 0) {
