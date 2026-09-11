@@ -10270,13 +10270,23 @@ function drawSankey(code) {
   }
 
   // Revenue segments - filter, sort by value
-  let rawSegments = (F.rev_segments || []);
+  let rawSegments = [];
+  if (F.rev_segments && Array.isArray(F.rev_segments)) {
+      // Find the latest non-null segments array
+      for (let i = F.rev_segments.length - 1; i >= 0; i--) {
+          if (F.rev_segments[i] && Array.isArray(F.rev_segments[i]) && F.rev_segments[i].length > 0) {
+              rawSegments = F.rev_segments[i];
+              break;
+          }
+      }
+  }
+  
   let revSegments = [];
   if (rawSegments.length > 0 && rev > 0) {
-    let segSum = rawSegments.reduce((sum, s) => sum + (s.value || 0), 0);
+    let segSum = rawSegments.reduce((sum, s) => sum + ((s && s.value) ? s.value : 0), 0);
     if (segSum > 0) {
       revSegments = rawSegments
-        .filter(s => (s.value || 0) > 0)
+        .filter(s => s && (s.value || 0) > 0)
         .map(s => ({ name: s.name, val: Math.round((s.value / segSum) * rev * 100) / 100 }))
         .sort((a, b) => b.val - a.val);
     }
