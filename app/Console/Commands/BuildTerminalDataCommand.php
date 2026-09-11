@@ -427,6 +427,11 @@ class BuildTerminalDataCommand extends Command
             $currAssets = [];
             $nonCurrAssets = [];
             $lb = [];
+            $selling_expenses = [];
+            $general_admin_expenses = [];
+            $interest_expense = [];
+            $depreciation = [];
+            $rev_segments = [];
             $shortTermLiab = [];
             $longTermLiab = [];
             $debt = [];
@@ -757,6 +762,11 @@ class BuildTerminalDataCommand extends Command
 
                 $as[] = $asVal;
                 $cash[] = $cashVal;
+                $selling_expenses[] = $getStandaloneVal($f, 'selling_expenses');
+                $general_admin_expenses[] = $getStandaloneVal($f, 'general_admin_expenses');
+                $interest_expense[] = $getStandaloneVal($f, 'interest_expense');
+                $depreciation[] = $getStandaloneVal($f, 'depreciation');
+                $rev_segments[] = isset($f->rev_segments) ? (is_string($f->rev_segments) ? json_decode($f->rev_segments, true) : $f->rev_segments) : null;
                 $rec[] = $f->receivables !== null ? (float)$f->receivables : null;
                 $inv[] = $invVal;
                 $currAssets[] = $f->current_assets !== null ? (float)$f->current_assets : null;
@@ -1258,6 +1268,11 @@ class BuildTerminalDataCommand extends Command
                 'ebitda' => array_values($ebitda),
                 'ebt' => array_values($ebt),
                 'ebt_q' => array_values($ebt),
+                'selling_expenses' => array_values($selling_expenses),
+                'general_admin_expenses' => array_values($general_admin_expenses),
+                'interest_expense' => array_values($interest_expense),
+                'depreciation' => array_values($depreciation),
+                'rev_segments' => array_values($rev_segments),
                 'pbt' => array_values($ebt),
                 'ni' => array_values($ni),
                 'ni_q' => array_values($ni),

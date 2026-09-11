@@ -143,14 +143,34 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
         for sname in wb.sheetnames:
             if '3611' in sname or ('property' in sname.lower() and 'equipment' in sname.lower()) or 'aset tetap' in sname.lower():
                 ws = wb[sname]
+                
+                # Find column index for 'Penambahan' (Additions) or 'Penyusutan'
+                additions_col_idx = None
+                for header_row in range(1, min(15, ws.max_row + 1)):
+                    for c in range(2, 10):
+                        header_val = str(ws.cell(header_row, c).value or '').lower()
+                        if 'penambahan' in header_val or 'penyusutan' in header_val or 'addition' in header_val:
+                            additions_col_idx = c
+                            break
+                    if additions_col_idx:
+                        break
+                
                 for r in range(ws.max_row, 0, -1):
                     row_lbl = str(ws.cell(r, 1).value or ws.cell(r, 2).value or '').lower()
                     if 'akumulasi' in row_lbl or 'penyusutan' in row_lbl or 'depresiasi' in row_lbl or 'dimiliki langsung' in row_lbl:
-                        for c in range(2, 6):
-                            val = ws.cell(r, c).value
+                        if additions_col_idx:
+                            val = ws.cell(r, additions_col_idx).value
                             if isinstance(val, (int, float)) and val > 0:
                                 depreciation = float(val) * unit_multiplier
                                 break
+                        else:
+                            # Fallback if header not found, try columns 2 to 6 but avoid column 2, 3 which might be balance
+                            for c in range(2, 7):
+                                val = ws.cell(r, c).value
+                                if isinstance(val, (int, float)) and val > 0:
+                                    # Very basic heuristic: if it's too large, it might be the balance. We just pick the first we find as before.
+                                    depreciation = float(val) * unit_multiplier
+                                    break
                     if depreciation is not None:
                         break
             if depreciation is not None:

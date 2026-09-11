@@ -10236,6 +10236,26 @@ function drawSankey(code) {
   const finAdj = op - ebt;
   const tax    = Math.max(0, ebt - ni);
 
+  const sellExRaw = Math.abs(getLatestVal(F.selling_expenses || [], null));
+  const gaExRaw   = Math.abs(getLatestVal(F.general_admin_expenses || [], null));
+  
+  let opexRem = opex;
+  let sellEx = 0;
+  let gaEx = 0;
+  
+  if (sellExRaw > 0 || gaExRaw > 0) {
+      if ((sellExRaw + gaExRaw) > opex * 1.1) {
+          // data might be annual vs quarterly mismatch, just scale it
+          let oScale = opex / (sellExRaw + gaExRaw);
+          sellEx = sellExRaw * oScale;
+          gaEx = gaExRaw * oScale;
+      } else {
+          sellEx = sellExRaw;
+          gaEx = gaExRaw;
+      }
+      opexRem = Math.max(0, opex - sellEx - gaEx);
+  }
+
   const basisLabel = isTTM ? 'TTM (4 Kuartal Terakhir)' : 'Kuartal Terakhir';
   if (hd) {
     hd.innerHTML =
@@ -10371,8 +10391,31 @@ function drawSankey(code) {
   const yOp   = yOpex + hOpex + 14;
 
   if (opex > 0) {
-    svg += drawLink(xGp + 12, yGp, xOp, yOpex, hOpex, true, 'Beban Usaha');
-    svg += drawNode(xOp, yOpex, hOpex, 'Beban Usaha', opex, '#ff5c72', 'right');
+    if (sellEx > 0 || gaEx > 0) {
+      let curYOpex = yGp;
+      if (sellEx > 0) {
+        const hSell = Math.max(3, sellEx * scale);
+        svg += drawLink(xGp + 12, curYOpex, xOp, yOpex, hSell, true, 'Beban Penjualan');
+        svg += drawNode(xOp, yOpex, hSell, 'Beban Penjualan', sellEx, '#ff5c72', 'right');
+        curYOpex += hSell;
+        yOpex += hSell + 10;
+      }
+      if (gaEx > 0) {
+        const hGa = Math.max(3, gaEx * scale);
+        svg += drawLink(xGp + 12, curYOpex, xOp, yOpex, hGa, true, 'Beban G&A');
+        svg += drawNode(xOp, yOpex, hGa, 'Beban G&A', gaEx, '#ff5c72', 'right');
+        curYOpex += hGa;
+        yOpex += hGa + 10;
+      }
+      if (opexRem > 0) {
+        const hRem = Math.max(3, opexRem * scale);
+        svg += drawLink(xGp + 12, curYOpex, xOp, yOpex, hRem, true, 'Beban Usaha Lainnya');
+        svg += drawNode(xOp, yOpex, hRem, 'Beban Usaha Lainnya', opexRem, '#ff5c72', 'right');
+      }
+    } else {
+      svg += drawLink(xGp + 12, yGp, xOp, yOpex, hOpex, true, 'Beban Usaha');
+      svg += drawNode(xOp, yOpex, hOpex, 'Beban Usaha', opex, '#ff5c72', 'right');
+    }
   }
   if (op > 0) {
     svg += drawLink(xGp + 12, yGp + hOpex, xOp, yOp, hOp, false, 'Laba Usaha');
