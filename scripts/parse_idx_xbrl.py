@@ -191,27 +191,60 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
     cfi = get_val_exact(cf_items, ['Jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas investasi', 'Jumlah arus kas bersih dari (untuk) aktivitas investasi'])
     cff = get_val_exact(cf_items, ['Jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas pendanaan', 'Jumlah arus kas bersih dari (untuk) aktivitas pendanaan'])
     
-    # Revenue Breakdown for Sankey Diagram (Sheet 3616000_BD / Revenue by parties / Revenue by product)
+    # Revenue Breakdown for Sankey Diagram (Target: Revenue By Type / Product / Segment reporting)
     rev_segments = []
     ignore_labels = [
         'service or product name', 'nama produk atau jasa', 'party name', 'nama pihak',
         'type of revenue', 'catatan untuk tipe pendapatan', 'related parties', 'pihak berelasi',
         'third parties', 'pihak ketiga', 'tipe pihak', 'type of parties', 'sales and revenue',
-        'penjualan dan pendapatan usaha', 'total', 'jumlah', 'lain-lain'
+        'penjualan dan pendapatan usaha', 'total', 'jumlah', 'lain-lain', 'subtotal', 'eliminasi'
     ]
+
+    company_name_patterns = [
+        'pt.', 'pt ', 'inc', 'corp', 'ltd', 'pte', 'sdn. bhd.', 'co.', 'tbk'
+    ]
+
+    target_sheets = []
+    # 1. First pass: look specifically for "Revenue By Type" or "Jenis/Tipe Pendapatan" sheets (e.g. 1617000, 3617000, 1618000, 3618000)
     for sname in wb.sheetnames:
-        sname_lower = sname.lower()
-        if any(p in sname for p in ['3615', '3616', '3617', '3618', '3619', '1615', '1616', '1617', '1618', '1619']) or ('revenue' in sname_lower and ('breakdown' in sname_lower or 'party' in sname_lower or 'pihak' in sname_lower or 'notes' in sname_lower)):
+        ws = wb[sname]
+        title = str(ws.cell(1, 1).value or ws.cell(1, 2).value or '').lower()
+        if 'party' in title or 'parties' in title or 'pihak' in title or '10%' in title:
+            continue
+        if any(p in sname for p in ['1617', '3617', '1618', '3618', '5617', '6617', '7617', '8617']) or 'revenue by type' in title or ('tipe pendapatan' in title and 'pihak' not in title):
+            target_sheets.append(sname)
+
+    # 2. Second pass fallback: general revenue breakdown sheets excluding party sheets
+    if not target_sheets:
+        for sname in wb.sheetnames:
             ws = wb[sname]
-            for r in range(1, ws.max_row+1):
-                name_val = ws.cell(r, 2).value or ws.cell(r, 1).value
-                amt_val = ws.cell(r, 3).value or ws.cell(r, 2).value
-                if name_val and isinstance(amt_val, (int, float)) and amt_val > 0:
-                    name_str = str(name_val).strip()
-                    if name_str.lower() not in ignore_labels and not name_str.lower().startswith('pihak berelasi ') and not name_str.lower().startswith('pihak ketiga '):
-                        rev_segments.append({'name': name_str, 'value': float(amt_val) * unit_multiplier})
-            if rev_segments:
-                break
+            title = str(ws.cell(1, 1).value or ws.cell(1, 2).value or '').lower()
+            if 'party' in title or 'parties' in title or 'pihak' in title or '10%' in title:
+                continue
+            if '1616' in sname or '3616' in sname or '1619' in sname or '3619' in sname:
+                continue
+            if any(p in sname for p in ['1615', '3615', '5615', '6615']) or ('revenue' in sname.lower() and 'breakdown' in sname.lower()):
+                target_sheets.append(sname)
+
+    for sname in target_sheets:
+        ws = wb[sname]
+        for r in range(1, ws.max_row+1):
+            name_val = ws.cell(r, 2).value or ws.cell(r, 1).value
+            amt_val = ws.cell(r, 3).value or ws.cell(r, 2).value
+            if name_val and isinstance(amt_val, (int, float)) and amt_val > 0:
+                name_str = str(name_val).strip()
+                name_lower = name_str.lower()
+                
+                # Exclude header labels, party labels, and company names
+                if name_lower in ignore_labels or name_lower.startswith('pihak ') or name_lower.startswith('party ') or name_lower.startswith('catatan '):
+                    continue
+                if any(cp in name_lower for cp in company_name_patterns) and not ('penjualan' in name_lower or 'pendapatan' in name_lower or 'jasa' in name_lower):
+                    continue
+                    
+                rev_segments.append({'name': name_str, 'value': float(amt_val) * unit_multiplier})
+        if rev_segments:
+            break
+
 
     return {
         'ticker': str(ticker).upper() if ticker else None,
