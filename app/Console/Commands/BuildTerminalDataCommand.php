@@ -1477,9 +1477,10 @@ class BuildTerminalDataCommand extends Command
             }
         }
 
-        $calcMedian = function ($arr) {
+        $calcMedian = function ($arr, $minCount = 1) {
             if (empty($arr)) return null;
             $count = count($arr);
+            if ($count < $minCount) return null;
             sort($arr);
             $mid = (int) floor(($count - 1) / 2);
             if ($count % 2 != 0) return $arr[$mid];
@@ -1493,19 +1494,19 @@ class BuildTerminalDataCommand extends Command
         ];
 
         foreach ($indPeriods as $p) {
-            $indDataObj['market']['per'][] = $calcMedian($rawMkt['pe'][$p] ?? []);
-            $indDataObj['market']['pbv'][] = $calcMedian($rawMkt['pbv'][$p] ?? []);
+            $indDataObj['market']['per'][] = $calcMedian($rawMkt['pe'][$p] ?? [], 50);
+            $indDataObj['market']['pbv'][] = $calcMedian($rawMkt['pbv'][$p] ?? [], 50);
         }
 
         foreach ($rawInd as $key => $data) {
             $processed = ['n' => $data['n'], 'lvl' => $data['lvl']];
             $mKeys = ['pe', 'pbv', 'eps', 'der', 'bv'];
-            foreach ($mKeys as $mKey) {
-                $outKey = $mKey;
-                $processed[$outKey] = [];
-                foreach ($indPeriods as $p) {
-                    $processed[$outKey][] = $calcMedian($data[$mKey][$p] ?? []);
-                }
+            foreach ($indPeriods as $p) {
+                $processed['pe'][] = $calcMedian($data['pe'][$p] ?? [], 3);
+                $processed['pbv'][] = $calcMedian($data['pbv'][$p] ?? [], 3);
+                $processed['eps'][] = $calcMedian($data['eps'][$p] ?? [], 3);
+                $processed['der'][] = $calcMedian($data['der'][$p] ?? [], 3);
+                $processed['bv'][] = $calcMedian($data['bv'][$p] ?? [], 3);
             }
             $indDataObj['ind'][$key] = $processed;
         }
