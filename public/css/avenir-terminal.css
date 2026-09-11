@@ -1419,6 +1419,9 @@ body.fx-lock{overflow:hidden}
 
 #sankeyChartContainer{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
 #sankeyChart{min-width:820px;width:100%}
+.fl-skbtn{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:8px;background:var(--panel-alt,rgba(255,255,255,0.04));border:1px solid var(--border,rgba(255,255,255,0.12));color:var(--text-dim,#9ca3af);cursor:pointer;transition:all .2s ease;outline:none}
+.fl-skbtn:hover{background:rgba(34,201,141,0.12);border-color:#22c98d;color:#22c98d}
+.fl-skbtn:active{transform:scale(0.94)}
 .fl-skwrap{position:relative;width:100%;margin:4px 0 10px}
 .fl-sankey{width:100%;display:block}
 .fl-sklab{position:absolute;transform:translateY(-50%);font-family:var(--mono);font-size:9.5px;
