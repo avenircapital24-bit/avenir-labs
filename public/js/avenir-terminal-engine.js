@@ -10295,14 +10295,14 @@ function drawSankey(code) {
   const hNi   = getH(ni);
 
   // Column X Positions
-  const xSeg  = 30;
-  const xRev  = hasSeg ? 220 : 50;
-  const xGp   = hasSeg ? 430 : 250;
-  const xOp   = hasSeg ? 630 : 450;
-  const xEbt  = hasSeg ? 810 : 640;
-  const xNi   = hasSeg ? 960 : 790;
+  const xSeg  = 260;
+  const xRev  = hasSeg ? 460 : 50;
+  const xGp   = hasSeg ? 670 : 250;
+  const xOp   = hasSeg ? 870 : 450;
+  const xEbt  = hasSeg ? 1050 : 640;
+  const xNi   = hasSeg ? 1200 : 790;
 
-  const totalW = xNi + 180;
+  const totalW = xNi + 190;
   let height = 480;
 
   // --- Y Coordinates Cascade (Staircase Flow matching Image 2) ---
@@ -10365,12 +10365,23 @@ function drawSankey(code) {
            `</g>`;
   };
 
-  // Helper function to draw side text labels
+  // Helper function to draw side text labels with smart wrapping for long titles
   const drawSideText = (x, y, title, val, align = 'left', isRed = false) => {
     const ta = align === 'left' ? 'end' : 'start';
     const tx = align === 'left' ? x - 8 : x + 8;
     const valCol = isRed ? '#f87171' : '#34d399';
     
+    if (align === 'left' && title.length > 35) {
+      let splitIdx = title.lastIndexOf(' ', 32);
+      if (splitIdx > 12) {
+        let t1 = title.substring(0, splitIdx);
+        let t2 = title.substring(splitIdx + 1);
+        return `<text x="${tx}" y="${y - 10}" fill="#f3f4f6" font-size="9.5" font-weight="600" text-anchor="${ta}">${t1}</text>` +
+               `<text x="${tx}" y="${y + 2}" fill="#f3f4f6" font-size="9.5" font-weight="600" text-anchor="${ta}">${t2}</text>` +
+               `<text x="${tx}" y="${y + 15}" fill="${valCol}" font-size="9" font-weight="500" text-anchor="${ta}">${_fmtM(val)}</text>`;
+      }
+    }
+
     return `<text x="${tx}" y="${y - 3}" fill="#f3f4f6" font-size="10" font-weight="600" text-anchor="${ta}">${title}</text>` +
            `<text x="${tx}" y="${y + 10}" fill="${valCol}" font-size="9.5" font-weight="500" text-anchor="${ta}">${_fmtM(val)}</text>`;
   };
