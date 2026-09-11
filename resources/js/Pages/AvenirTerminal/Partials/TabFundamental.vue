@@ -383,8 +383,8 @@ function showFullSummaryModal() {
           <span class="ch-grp ft-tabs" id="snkBasis"><button data-b="ttm" class="on">TTM</button><button data-b="q">Per kuartal</button></span>
         </div>
         <div id="snkHead" class="vl-kpis"></div>
-        <div id="sankeyChartContainer" class="w-full min-h-[340px] overflow-x-auto">
-          <div id="sankeyChart" class="w-full h-[340px]"></div>
+        <div id="sankeyChartContainer" class="w-full min-h-[340px] overflow-x-auto pb-2">
+          <div id="sankeyChart" class="min-w-[820px] w-full min-h-[340px]"></div>
         </div>
         <div class="srcline" id="snkNote"></div>
       </div>

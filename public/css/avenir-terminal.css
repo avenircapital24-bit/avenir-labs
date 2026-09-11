@@ -1417,6 +1417,8 @@ body.fx-lock{overflow:hidden}
 .fl-sum td.sep,.fl-sum th.sep{border-left:1px solid var(--border);padding-left:12px}
 .fl-sum td.up{color:#22c98d}.fl-sum td.dn{color:#ff5c72}
 
+#sankeyChartContainer{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+#sankeyChart{min-width:820px;width:100%}
 .fl-skwrap{position:relative;width:100%;margin:4px 0 10px}
 .fl-sankey{width:100%;display:block}
 .fl-sklab{position:absolute;transform:translateY(-50%);font-family:var(--mono);font-size:9.5px;
