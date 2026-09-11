@@ -6,6 +6,7 @@ use Illuminate\Console\Command;
 use App\Models\FinancialRatioUpload;
 use App\Services\IdxFinancialParserService;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 
 class ReparseXBRLBreakdowns extends Command
 {
@@ -71,7 +72,7 @@ class ReparseXBRLBreakdowns extends Command
                     $qMap = ['I' => 'Q1', '1' => 'Q1', 'II' => 'Q2', '2' => 'Q2', 'III' => 'Q3', '3' => 'Q3', 'IV' => 'Q4', '4' => 'Q4', 'TAHUNAN' => 'Q4', 'FY' => 'Q4'];
                     $quarter = $qMap[$qRaw] ?? 'Q1';
 
-                    $hasData = \DB::table('emiten_financials')
+                    $hasData = DB::table('emiten_financials')
                         ->where('kode', $ticker)
                         ->where('year', $year)
                         ->where('quarter', $quarter)
