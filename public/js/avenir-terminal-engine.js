@@ -8913,23 +8913,11 @@ function indDailyRatio(dates, code, key) {
     return { t, v: arr[i], base: levelAt(t) };
   }).filter(x => x.v != null && x.v !== 0 && x.base);
 
-  const curCode = window.__curValCode;
-  const stockPxMap = {};
-  if (curCode && typeof RISKDATA !== 'undefined' && RISKDATA[curCode] && RISKDATA[curCode].dates && RISKDATA[curCode].close) {
-    RISKDATA[curCode].dates.forEach((d, i) => {
-      if (RISKDATA[curCode].close[i] != null) stockPxMap[d] = RISKDATA[curCode].close[i];
-    });
-  }
-
-  let k = -1, lastL = null, lastPxForL = null;
+  let k = -1, lastL = null;
   return dates.map(d => {
     while (k + 1 < av.length && av[k + 1].t <= d) k++;
     if (lvl[d] != null) {
       lastL = lvl[d];
-      if (stockPxMap[d] != null) lastPxForL = stockPxMap[d];
-    } else if (lastL != null && lastPxForL != null && stockPxMap[d] != null) {
-      lastL = lastL * (stockPxMap[d] / lastPxForL);
-      lastPxForL = stockPxMap[d];
     }
     if (k < 0 || lastL == null) return null;
     return Math.round(av[k].v * (lastL / av[k].base) * 1000) / 1000;
