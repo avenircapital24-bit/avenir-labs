@@ -28,7 +28,8 @@ const openAuth = (tab = 'login') => {
         <meta name="language" content="id-ID" />
     </Head>
 
-    <div class="privacy-page">
+    <div class="avenir-v2 privacy-page">
+        <a href="#public-main" class="public-skip-link">Lewati ke konten utama</a>
         <Navbar :user="user" @auth-request="openAuth" />
         <section class="privacy-briefing" aria-label="Dokumen hukum Avenir Research">
             <div class="privacy-shell privacy-briefing-inner">
@@ -38,7 +39,7 @@ const openAuth = (tab = 'login') => {
             </div>
         </section>
 
-        <main class="privacy-shell privacy-container">
+        <main id="public-main" tabindex="-1" class="privacy-shell privacy-container">
                 <div class="legal-header">
                     <p class="legal-eyebrow">KEBIJAKAN PRIVASI</p>
                     <h1>Kebijakan Privasi</h1>
