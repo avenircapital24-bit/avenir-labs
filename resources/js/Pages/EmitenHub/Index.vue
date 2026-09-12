@@ -18,6 +18,7 @@ const debounce = (fn, delay) => {
 };
 
 const props = defineProps({
+    bare: { type: Boolean, default: false },
     tickers: Object,
     sectors: Array,
     filters: Object,
@@ -145,7 +146,7 @@ const getDummyChange = (id) => {
         <meta name="ICBM" content="-0.789275, 113.921327" />
         <meta name="language" content="id-ID" />
     </Head>
-    <AppLayout>
+    <component :is="bare ? 'div' : AppLayout">
         <div class="min-h-screen bg-[#090b0a] pt-24 pb-12 font-sans text-slate-300">
             <div class="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8">
                 
@@ -565,7 +566,7 @@ const getDummyChange = (id) => {
                 </div>
             </div>
         </div>
-    </AppLayout>
+    </component>
 </template>
 
 <style scoped>

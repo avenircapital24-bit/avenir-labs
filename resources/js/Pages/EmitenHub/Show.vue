@@ -10,6 +10,7 @@ import {
 import Swal from 'sweetalert2';
 
 const props = defineProps({
+    bare: { type: Boolean, default: false },
     ticker: Object,
     articles: Array,
     disclosures: Array,
@@ -78,7 +79,7 @@ const toggleWatchlist = () => {
         <title>{{ ticker.symbol }} - {{ ticker.company_name }} | Avenir Emiten Hub</title>
         <meta name="description" :content="`Analisis, profil perusahaan, laporan keuangan, dan riset saham ${ticker.symbol} - ${ticker.company_name}.`" />
     </Head>
-    <AppLayout>
+    <component :is="bare ? 'div' : AppLayout">
         <div class="min-h-screen bg-[#090b0a] pt-24 pb-12 font-['Inter',sans-serif]">
             <div class="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
                 
@@ -356,5 +357,5 @@ const toggleWatchlist = () => {
 
             </div>
         </div>
-    </AppLayout>
+    </component>
 </template>

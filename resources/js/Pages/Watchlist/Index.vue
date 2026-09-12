@@ -8,7 +8,10 @@
         <meta name="description" content="Screener harian saham Bursa Efek Indonesia (BEI) berbasis 29 strategi teknikal dan fundamental laporan keuangan kuartalan oleh Avenir Research." />
     </Head>
 
-    <AppLayout title="Watchlist Screener Harian BEI · Avenir Research">
+    <component
+        :is="bare ? 'div' : AppLayout"
+        :title="bare ? undefined : 'Watchlist Screener Harian BEI · Avenir Research'"
+    >
         <div class="page-container">
             <!-- Header Section -->
             <WatchlistHeader 
@@ -101,7 +104,7 @@
                 @close="closeStockModal"
             />
         </div>
-    </AppLayout>
+    </component>
 </template>
 
 <script setup>
@@ -118,6 +121,10 @@ import WatchlistFootnote from './Components/WatchlistFootnote.vue';
 import Swal from 'sweetalert2';
 
 const props = defineProps({
+    bare: {
+        type: Boolean,
+        default: false,
+    },
     watchlist: {
         type: Object,
         default: () => ({}),

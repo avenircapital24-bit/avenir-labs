@@ -15,6 +15,7 @@ import DeskBriefTopMovers from './Partials/DeskBriefTopMovers.vue';
 
 
 const props = defineProps({
+  bare:        { type: Boolean, default: false },
   date:        { type: String, default: null },
   isPreview:   { type: Boolean, default: false },
   deskBrief:   { type: Object, default: null },
@@ -752,7 +753,7 @@ function getConfClass(label) {
         <meta name="ICBM" content="-0.789275, 113.921327" />
         <meta name="language" content="id-ID" />
     </Head>
-  <AppLayout>
+  <component :is="bare ? 'div' : AppLayout">
     <Head title="Desk Brief - Avenir" />
     
     <!-- Professional Full-Screen App Loader -->
@@ -1140,7 +1141,7 @@ function getConfClass(label) {
     </div>
   </div>
 
-  </AppLayout>
+  </component>
 </template>
 
 <style scoped>
