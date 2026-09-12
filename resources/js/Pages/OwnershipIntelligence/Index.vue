@@ -21,6 +21,12 @@ import TipePane from './Components/TipePane.vue';
 import ProxyExplorerPane from './Components/ProxyExplorerPane.vue';
 import MethodologyPane from './Components/MethodologyPane.vue';
 
+defineProps({
+  bare: { type: Boolean, default: false },
+  dataUrl: { type: String, default: null },
+  manualInputs: { type: Object, default: () => ({}) },
+});
+
 const currentMode = ref('detail');
 const currentTab = ref('networkPane');
 const loadProgress = ref(15);
@@ -125,7 +131,7 @@ onUnmounted(() => {
     <meta property="og:type" content="website" />
   </Head>
 
-  <AppLayout>
+  <component :is="bare ? 'div' : AppLayout">
     <!-- Professional Full-Screen App Loader -->
     <AppLoader 
       :show="!dataLoaded" 
@@ -159,7 +165,7 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <main class="main">
+      <component :is="bare ? 'div' : 'main'" class="main">
         <section class="modeToggle">
           <button class="modeBtn" :class="{ on: currentMode === 'detail' }" data-mode="detail" @click="vSwitchMode('detail')">🔍 Detail Emiten</button>
           <button class="modeBtn" :class="{ on: currentMode === 'global' }" data-mode="global" @click="vSwitchMode('global')">🌐 Analisis Global</button>
@@ -203,7 +209,7 @@ onUnmounted(() => {
         </section>
 
         <div class="footerNote">Source: KSEI/BEI ownership disclosure data. Avenir calculations are analytical proxies and should be verified against issuer filings and official free-float data before investment use.</div>
-      </main>
+      </component>
     </div>
-  </AppLayout>
+  </component>
 </template>

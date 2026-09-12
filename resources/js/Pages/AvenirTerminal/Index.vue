@@ -14,6 +14,10 @@ import TabQuant from './Partials/TabQuant.vue';
 import TabFlow from './Partials/TabFlow.vue';
 import TabProfile from './Partials/TabProfile.vue';
 
+defineProps({
+  bare: { type: Boolean, default: false },
+});
+
 const isTerminalLoading = ref(true);
 const isTabLoading = ref(false);
 const activeTabName = ref('');
@@ -216,7 +220,7 @@ function initTerminalApp(loadScriptFn) {
 <template>
   <Head title="Avenir Terminal" />
 
-  <AppLayout>
+  <component :is="bare ? 'div' : AppLayout">
     <!-- Professional Full-Screen App Loader -->
     <AppLoader 
       :show="isTerminalLoading" 
@@ -270,7 +274,7 @@ function initTerminalApp(loadScriptFn) {
         </div>
       </div>
     </div>
-  </AppLayout>
+  </component>
 </template>
 
 <style scoped>
