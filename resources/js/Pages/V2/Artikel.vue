@@ -119,10 +119,11 @@ const loadMore = () => { visibleCount.value += 6; };
   </Head>
 
   <div class="avenir-v2 min-h-[100dvh] overflow-x-clip bg-brand-paper text-brand-ink antialiased">
+    <a href="#article-main" class="public-skip-link">Lewati ke konten utama</a>
     <Navbar :user="user" active="articles" @auth-request="openAuth" />
     <NewMarketStrip />
 
-    <main id="article-main" class="mx-auto w-full max-w-[1440px] border-x border-brand-border bg-brand-surface">
+    <main id="article-main" tabindex="-1" class="mx-auto w-full max-w-[1440px] border-x border-brand-border bg-brand-surface">
       <header class="grid gap-8 border-b border-brand-border px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-[minmax(0,1.9fr)_minmax(260px,0.78fr)] lg:items-stretch lg:gap-16 lg:px-12 lg:py-20">
         <div class="lg:col-start-1 lg:row-start-1 lg:self-center">
           <p class="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-brand-emerald">Jurnal Avenir</p>

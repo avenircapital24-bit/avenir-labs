@@ -141,10 +141,11 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
   </Head>
 
   <div class="avenir-v2 v2-news min-h-[100dvh] overflow-x-clip bg-brand-paper text-brand-ink antialiased">
+    <a href="#news-main" class="public-skip-link">Lewati ke konten utama</a>
     <Navbar :user="user" active="news" @auth-request="openAuth" />
     <NewMarketStrip />
 
-    <main id="news-main" class="mx-auto w-full max-w-[1440px] border-x border-brand-border bg-brand-surface">
+    <main id="news-main" tabindex="-1" class="mx-auto w-full max-w-[1440px] border-x border-brand-border bg-brand-surface">
       <header class="grid gap-8 border-b border-brand-border px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-[minmax(260px,0.78fr)_minmax(0,1.9fr)] lg:items-stretch lg:gap-16 lg:px-12 lg:py-20">
         <div class="lg:col-start-2 lg:row-start-1 lg:self-center">
           <p class="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-brand-emerald">Avenir newsroom</p>
