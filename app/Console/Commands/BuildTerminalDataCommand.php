@@ -904,26 +904,9 @@ class BuildTerminalDataCommand extends Command
             $annualItemsForCode = $annualRaw->get($code, collect());
 
             $interpolateNulls = function (&$arr) {
-                $n = count($arr);
-                for ($i = 0; $i < $n; $i++) {
-                    if ($arr[$i] === null) {
-                        $prev = null;
-                        for ($p = $i - 1; $p >= 0; $p = $p - 1) {
-                            if ($arr[$p] !== null) { $prev = $arr[$p]; break; }
-                        }
-                        $next = null;
-                        for ($nx = $i + 1; $nx < $n; $nx = $nx + 1) {
-                            if ($arr[$nx] !== null) { $next = $arr[$nx]; break; }
-                        }
-                        if ($prev !== null && $next !== null) {
-                            $arr[$i] = round(($prev + $next) / 2, 2);
-                        } elseif ($prev !== null) {
-                            $arr[$i] = $prev;
-                        } elseif ($next !== null) {
-                            $arr[$i] = $next;
-                        }
-                    }
-                }
+                // Principle P1: No Data Fabrication (null jika tidak ada, bukan 0/forward-fill)
+                // Kept as no-op to ensure missing financial data remains null.
+                return;
             };
 
             $yearIndices = [];
