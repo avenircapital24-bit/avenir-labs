@@ -629,7 +629,7 @@ class HomeController extends Controller
             ];
         });
 
-        return Inertia::render('ArtikelDetail', [
+        return Inertia::render('V2/ArtikelDetail', [
             'article' => [
                 'id' => $article->id,
                 'title' => $article->title,
@@ -900,7 +900,7 @@ class HomeController extends Controller
                 'is_paid' => (bool) $item->is_paid,
             ]);
 
-        return Inertia::render('NewsDetail', [
+        return Inertia::render('V2/NewsDetail', [
             'news' => [
                 'title' => $news->title,
                 'slug' => $news->slug,

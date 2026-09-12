@@ -51,7 +51,11 @@ class ProfileController extends Controller
             }
         }
 
-        return Inertia::render('Profile/Edit', [
+        $profilePage = $user->hasRole('admin') || $user->hasRole('tim_internal') || $user->hasRole('mitra')
+            ? 'Profile/Edit'
+            : 'V2/Profile';
+
+        return Inertia::render($profilePage, [
             'mustVerifyEmail' => $user instanceof MustVerifyEmail,
             'status' => session('status'),
             'hasActivePremium' => $hasActivePremium,
