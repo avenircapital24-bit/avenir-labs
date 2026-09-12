@@ -32,7 +32,8 @@ const submit = () => {
 <template>
     <Head title="Daftar | Avenir Research" />
 
-    <div class="register-page">
+    <div class="avenir-v2 register-page">
+        <a href="#auth-main" class="public-skip-link">Lewati ke formulir</a>
         <Navbar :user="user" @auth-request="openAuth" />
 
         <section class="register-briefing" aria-label="Avenir Research">
@@ -43,7 +44,7 @@ const submit = () => {
             </div>
         </section>
 
-        <main class="register-shell register-main">
+        <main id="auth-main" tabindex="-1" class="register-shell register-main">
             <section class="register-intro" aria-labelledby="register-title">
                 <p class="register-eyebrow">AKSES PEMBACA</p>
                 <h1 id="register-title">Bangun kebiasaan membaca pasar yang lebih baik.</h1>

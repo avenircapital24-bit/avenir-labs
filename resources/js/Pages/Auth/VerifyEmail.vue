@@ -26,10 +26,11 @@ const verificationLinkSent = computed(
 <template>
     <Head title="Verifikasi Email" />
 
-    <div class="verify-page">
+    <div class="avenir-v2 verify-page">
+        <a href="#auth-main" class="public-skip-link">Lewati ke konten utama</a>
         <Navbar :user="user" />
 
-        <main class="verify-main">
+        <main id="auth-main" tabindex="-1" class="verify-main">
             <section class="verify-shell" aria-labelledby="verify-title">
                 <!-- <div class="verify-kicker">
                     <span>Verifikasi akun</span>

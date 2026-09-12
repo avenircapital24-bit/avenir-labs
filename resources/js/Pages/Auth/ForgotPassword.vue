@@ -33,7 +33,8 @@ const submit = () => {
 <template>
     <Head title="Atur ulang kata sandi | Avenir Research" />
 
-    <div class="forgot-page">
+    <div class="avenir-v2 forgot-page">
+        <a href="#auth-main" class="public-skip-link">Lewati ke formulir</a>
         <Navbar :user="user" @auth-request="openAuth" />
 
         <section class="forgot-briefing" aria-label="Avenir Research">
@@ -44,7 +45,7 @@ const submit = () => {
             </div>
         </section>
 
-        <main class="forgot-shell forgot-main">
+        <main id="auth-main" tabindex="-1" class="forgot-shell forgot-main">
             <section class="forgot-intro" aria-labelledby="forgot-title">
                 <p class="forgot-eyebrow">PEMULIHAN AKUN</p>
                 <h1>Kembali ke ruang kerja Anda.</h1>
