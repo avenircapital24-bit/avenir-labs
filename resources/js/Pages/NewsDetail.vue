@@ -146,7 +146,7 @@ const jsonLdSchema = computed(() => {
         </component>
     </Head>
 
-  <div class="news-detail-page">
+  <div class="avenir-v2 news-detail-page">
     <a class="skip-link" href="#article-content">Langsung ke isi berita</a>
     <Navbar :user="user" active="news" @auth-request="openAuth" />
     <NewMarketStrip />
