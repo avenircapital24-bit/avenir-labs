@@ -10269,10 +10269,22 @@ function drawSankey(code) {
   
   let revSegments = [];
   if (rawSegments.length > 0 && rev > 0) {
-    let segSum = rawSegments.reduce((sum, s) => sum + ((s && s.value) ? s.value : 0), 0);
+    const summaryIgnoreNames = [
+      'tipe pendapatan', 'catatan untuk tipe pendapatan', 'pendapatan dari jasa',
+      'pendapatan dari produk', 'pendapatan jasa', 'pendapatan produk', 'jumlah pendapatan',
+      'total revenue', 'total', 'jumlah', 'subtotal', 'eliminasi'
+    ];
+    let filteredSegments = rawSegments.filter(s => {
+      if (!s || !(s.value > 0)) return false;
+      let nm = String(s.name || '').trim().toLowerCase();
+      if (summaryIgnoreNames.includes(nm)) return false;
+      if (nm.startsWith('total ') || nm.startsWith('jumlah ')) return false;
+      return true;
+    });
+
+    let segSum = filteredSegments.reduce((sum, s) => sum + ((s && s.value) ? s.value : 0), 0);
     if (segSum > 0) {
-      revSegments = rawSegments
-        .filter(s => s && (s.value || 0) > 0)
+      revSegments = filteredSegments
         .map(s => ({ name: s.name, val: Math.round((s.value / segSum) * rev * 100) / 100 }))
         .sort((a, b) => b.val - a.val);
     }

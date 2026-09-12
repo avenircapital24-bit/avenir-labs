@@ -197,7 +197,10 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
         'service or product name', 'nama produk atau jasa', 'party name', 'nama pihak',
         'type of revenue', 'catatan untuk tipe pendapatan', 'related parties', 'pihak berelasi',
         'third parties', 'pihak ketiga', 'tipe pihak', 'type of parties', 'sales and revenue',
-        'penjualan dan pendapatan usaha', 'total', 'jumlah', 'lain-lain', 'subtotal', 'eliminasi'
+        'penjualan dan pendapatan usaha', 'total', 'jumlah', 'subtotal', 'eliminasi',
+        'tipe pendapatan', 'catatan untuk tipe pendapatan', 'pendapatan dari jasa',
+        'pendapatan dari produk', 'pendapatan jasa', 'pendapatan produk', 'jumlah pendapatan',
+        'total revenue', 'jumlah tipe pendapatan', 'total tipe pendapatan'
     ]
 
     company_name_patterns = [
@@ -228,15 +231,34 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
 
     for sname in target_sheets:
         ws = wb[sname]
+        # Detect if table has explicit Column B for itemized product/service names
+        has_col_b_header = False
+        for r_hdr in range(1, min(10, ws.max_row + 1)):
+            c2_str = str(ws.cell(r_hdr, 2).value or '').lower()
+            if 'nama produk' in c2_str or 'service or product' in c2_str or 'produk' in c2_str or 'jasa' in c2_str:
+                has_col_b_header = True
+                break
+
         for r in range(1, ws.max_row+1):
-            name_val = ws.cell(r, 2).value or ws.cell(r, 1).value
-            amt_val = ws.cell(r, 3).value or ws.cell(r, 2).value
+            cell_a = ws.cell(r, 1).value
+            cell_b = ws.cell(r, 2).value
+            cell_c = ws.cell(r, 3).value
+            
+            # Summary rows in XBRL have Column B empty when Column A is category tag
+            if has_col_b_header and not cell_b:
+                continue
+
+            name_val = cell_b if has_col_b_header else (cell_b or cell_a)
+            amt_val = cell_c if has_col_b_header else (cell_c or cell_b)
+            
             if name_val and isinstance(amt_val, (int, float)) and amt_val > 0:
                 name_str = str(name_val).strip()
                 name_lower = name_str.lower()
                 
-                # Exclude header labels, party labels, and company names
+                # Exclude header labels, party labels, company names, and total/summary rows
                 if name_lower in ignore_labels or name_lower.startswith('pihak ') or name_lower.startswith('party ') or name_lower.startswith('catatan '):
+                    continue
+                if name_lower in ['tipe pendapatan', 'pendapatan dari jasa', 'pendapatan dari produk', 'pendapatan jasa', 'pendapatan produk']:
                     continue
                 if any(cp in name_lower for cp in company_name_patterns) and not ('penjualan' in name_lower or 'pendapatan' in name_lower or 'jasa' in name_lower):
                     continue
