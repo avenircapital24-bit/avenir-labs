@@ -135,9 +135,32 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
     selling_expenses = get_val_exact(is_items, ['Beban penjualan', 'Beban pemasaran', 'Selling expenses', 'Marketing expenses'])
     general_admin_expenses = get_val_exact(is_items, ['Beban umum dan administrasi', 'General and administrative expenses', 'Administrative expenses'])
     interest_expense = get_val_exact(is_items, ['Beban bunga dan keuangan', 'Beban bunga', 'Beban keuangan', 'Interest and finance costs', 'Finance costs', 'Beban pendanaan'])
+
+    if op_profit is None and gross_profit is not None:
+        sell_val = abs(selling_expenses or 0)
+        ga_val = abs(general_admin_expenses or 0)
+        if sell_val > 0 or ga_val > 0:
+            op_profit = gross_profit - (sell_val + ga_val)
+
+    if op_profit is None and profit_before_tax is not None:
+        op_profit = profit_before_tax + abs(interest_expense or 0)
     
     # Depreciation & Amortization
     depreciation = get_val_exact(cf_items, ['Penyusutan dan amortisasi', 'Beban penyusutan', 'Penyusutan aset tetap', 'Depresiasi', 'Depreciation and amortization', 'Depreciation of property, plant and equipment'])
+    if depreciation is None and cf_items:
+        # Fallback: sum any operating cash flow item containing depreciation/amortization keywords
+        dep_sum = 0
+        found_dep = False
+        for item_k, item_v in cf_items.items():
+            ik_lower = item_k.lower()
+            if any(kw in ik_lower for kw in ['penyusutan', 'depresiasi', 'depreciation', 'amortisasi', 'amortisation']):
+                v = item_v['curr'] if isinstance(item_v, dict) and 'curr' in item_v else None
+                if isinstance(v, (int, float)) and v != 0:
+                    dep_sum += abs(float(v))
+                    found_dep = True
+        if found_dep:
+            depreciation = dep_sum * unit_multiplier
+
     if depreciation is None:
         # Search in Property, Plant, Equipment notes sheet (3611000_BD / Property, Plant / Aset Tetap)
         for sname in wb.sheetnames:
@@ -176,9 +199,9 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
             if depreciation is not None:
                 break
 
-    # EBITDA Formula: Profit Before Tax + Interest Expense + Depreciation & Amortization
-    ebt_for_ebitda = profit_before_tax if profit_before_tax is not None else (op_profit or net_profit or 0)
-    ebitda_calc = (ebt_for_ebitda or 0) + abs(interest_expense or 0) + abs(depreciation or 0)
+    # EBITDA Formula: Operating Profit (Laba Usaha) + Depreciation & Amortization
+    base_op_for_ebitda = op_profit if op_profit is not None else (profit_before_tax if profit_before_tax is not None else net_profit)
+    ebitda_calc = (base_op_for_ebitda or 0) + abs(depreciation or 0)
     parsed_ebitda = get_val_exact(is_items, ['EBITDA', 'Laba sebelum bunga pajak depresiasi'])
     ebitda = parsed_ebitda if (parsed_ebitda is not None and parsed_ebitda > 0) else ebitda_calc
 

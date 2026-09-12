@@ -727,15 +727,32 @@ class BuildTerminalDataCommand extends Command
 
                 $gpVal = $getStandaloneVal($f, 'gross_profit');
                 $opVal = $getStandaloneVal($f, 'operating_profit');
-                $ebitdaVal = $getStandaloneVal($f, 'ebitda');
                 $niVal = $getStandaloneVal($f, 'net_profit');
                 $ebtValRaw = $getStandaloneVal($f, 'profit_before_tax');
+
+                // Fallback for operating_profit if missing: Gross Profit - Selling & Admin Expenses
+                $sellEx = abs((float)($getStandaloneVal($f, 'selling_expenses') ?? 0));
+                $gaEx = abs((float)($getStandaloneVal($f, 'general_admin_expenses') ?? 0));
+                if ($opVal === null && $gpVal !== null && ($sellEx > 0 || $gaEx > 0)) {
+                    $opVal = round($gpVal - $sellEx - $gaEx, 2);
+                }
+
                 $ebtVal = $ebtValRaw !== null ? $ebtValRaw : ($opVal !== null ? $opVal : $niVal);
-                if ($ebitdaVal === null || $ebitdaVal <= 0) {
-                    $interestExpense = abs((float)($getStandaloneVal($f, 'interest_expense') ?? 0));
-                    $depreciationVal = abs((float)($getStandaloneVal($f, 'depreciation') ?? 0));
-                    $baseForEbitda = $ebtVal !== null ? $ebtVal : ($opVal !== null ? $opVal : 0);
-                    $ebitdaVal = round($baseForEbitda + $interestExpense + $depreciationVal, 2);
+                $interestExpense = abs((float)($getStandaloneVal($f, 'interest_expense') ?? 0));
+                $depreciationVal = abs((float)($getStandaloneVal($f, 'depreciation') ?? 0));
+
+                // Standard EBITDA Formula: Operating Profit (Laba Usaha) + Depreciation & Amortization
+                $baseForEbitda = ($opVal !== null && $opVal != 0) 
+                    ? $opVal 
+                    : (($ebtVal !== null && $ebtVal != 0) ? ($ebtVal + $interestExpense) : ($niVal ?? 0));
+
+                $calculatedEbitda = round($baseForEbitda + $depreciationVal, 2);
+                $ebitdaValStored = $getStandaloneVal($f, 'ebitda');
+
+                if ($calculatedEbitda > 0) {
+                    $ebitdaVal = $calculatedEbitda;
+                } else {
+                    $ebitdaVal = ($ebitdaValStored !== null && $ebitdaValStored > 0) ? $ebitdaValStored : $baseForEbitda;
                 }
                 $poValRaw = $getStandaloneVal($f, 'net_profit_parent');
                 $poVal = $poValRaw !== null ? $poValRaw : $niVal;
