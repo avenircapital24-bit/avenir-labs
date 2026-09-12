@@ -41,7 +41,7 @@ class WatchlistController extends Controller
         $this->ensureConsensusData($data);
         $this->attachLogosToWatchlist($data);
 
-        return Inertia::render('Watchlist/Index', [
+        return Inertia::render('V2/Watchlist', [
             'watchlist' => $data,
         ]);
     }
