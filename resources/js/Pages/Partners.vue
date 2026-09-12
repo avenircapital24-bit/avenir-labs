@@ -31,10 +31,11 @@ const openAuth = (tab = 'login') => {
     <meta name="language" content="id-ID" />
   </Head>
 
-  <div class="contributor-home">
+  <div class="avenir-v2 contributor-home">
+    <a href="#main-content" class="public-skip-link">Lewati ke konten utama</a>
     <Navbar :user="user" active="contributor" @auth-request="openAuth" />
 
-    <main id="main-content">
+    <main id="main-content" tabindex="-1">
       <!-- Briefing Strip -->
       <section class="briefing-strip" aria-label="Informasi contributor">
         <div class="shell briefing-inner">

@@ -450,10 +450,11 @@ const handleCloseModal = () => {
     <meta name="language" content="id-ID" />
   </Head>
 
-  <div class="subscription-home">
+  <div class="avenir-v2 subscription-home">
+    <a href="#main-content" class="public-skip-link">Lewati ke konten utama</a>
     <Navbar :user="user" active="subscription" @auth-request="openAuth" />
 
-    <main id="main-content">
+    <main id="main-content" tabindex="-1">
       <section class="briefing-strip" aria-label="Informasi langganan Avenir">
         <div class="shell briefing-inner">
           <strong>AVENIR ACCESS PLANS</strong>

@@ -37,10 +37,11 @@ const openLogin = () => {
     </component>
   </Head>
 
-  <div class="about-home">
+  <div class="avenir-v2 about-home">
+    <a href="#public-main" class="public-skip-link">Lewati ke konten utama</a>
     <Navbar :user="user" active="about" @auth-request="openLogin" />
 
-    <main>
+    <main id="public-main" tabindex="-1">
       <section class="briefing-strip" aria-label="Informasi Avenir Research">
         <div class="shell briefing-inner">
           <strong>AVENIR RESEARCH DESK</strong>

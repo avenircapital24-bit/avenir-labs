@@ -41,10 +41,11 @@ const openAuth = (tab = 'login') => {
 <template>
   <Head :title="title" />
 
-  <div class="error-page">
+  <div class="avenir-v2 error-page">
+    <a href="#public-main" class="public-skip-link">Lewati ke konten utama</a>
     <Navbar :user="user" @auth-request="openAuth" />
 
-    <main class="error-main">
+    <main id="public-main" tabindex="-1" class="error-main">
       <section class="error-shell" aria-labelledby="error-title">
         <div class="error-grid">
           <div class="error-code" aria-hidden="true">{{ status }}</div>
