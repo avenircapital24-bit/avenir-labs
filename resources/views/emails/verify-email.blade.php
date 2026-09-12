@@ -112,7 +112,9 @@
                 <a href="{{ $url }}" class="btn" target="_blank">Aktivkan Akun Saya</a>
             </div>
 
-            <p style="font-size: 13px; color: #6b7280; text-align: center; margin-bottom: 0;">Link aktivasi ini berlaku selama 60 menit. Jika Anda tidak merasa mendaftar di platform Research Avenir, Anda dapat mengabaikan email ini.</p>
+            <div style="margin-top: 24px; padding: 14px 18px; background-color: #0b0f19; border: 1px solid #1f2937; border-radius: 10px; font-size: 12px; line-height: 1.5; color: #9ca3af;">
+                <strong style="color: #34d399;">💡 Tips:</strong> Jika email ini masuk ke folder <em>Spam</em> atau <em>Promosi</em>, silakan klik <strong>"Laporkan Bukan Spam" (Report Not Spam)</strong> atau pindahkan ke Inbox Utama agar seluruh riset dan notifikasi berikutnya selalu masuk langsung ke Inbox utama Anda.
+            </div>
 
             <div class="divider"></div>
 
