@@ -10,7 +10,7 @@ const year = new Date().getFullYear();
       <div class="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-[1.5fr_repeat(5,minmax(0,1fr))] lg:gap-10 xl:gap-14">
         <div class="max-w-[280px]">
           <Link
-            href="/v2"
+            href="/"
             class="inline-flex rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-4 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#090b0a]"
           >
             <img src="/images/logo.png" class="h-8 w-auto object-contain" alt="Avenir Research Logo" />

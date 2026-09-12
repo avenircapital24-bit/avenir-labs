@@ -1,7 +1,7 @@
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { Link } from '@inertiajs/vue3';
-import { Menu, Moon, Sun, X } from 'lucide-vue-next';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { Link, router } from '@inertiajs/vue3';
+import { ChevronDown, LayoutDashboard, LogOut, Menu, Moon, Sun, UserRound, X } from 'lucide-vue-next';
 
 const props = defineProps({
   user: { type: Object, default: null },
@@ -11,7 +11,20 @@ const props = defineProps({
 const emit = defineEmits(['auth-request']);
 const menuOpen = ref(false);
 const menuButton = ref(null);
+const accountOpen = ref(false);
+const accountMenu = ref(null);
 const isDark = ref(false);
+const userInitials = computed(() => {
+  const name = props.user?.name?.trim();
+  if (!name) return 'A';
+
+  return name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0))
+    .join('')
+    .toUpperCase();
+});
 
 const primaryLinks = [
   { label: 'Berita', href: '/news', key: 'news' },
@@ -47,8 +60,21 @@ const closeMenu = ({ restoreFocus = false } = {}) => {
   if (restoreFocus) nextTick(() => menuButton.value?.focus());
 };
 
+const closeAccount = () => {
+  accountOpen.value = false;
+};
+
 const handleKeydown = (event) => {
-  if (event.key === 'Escape') closeMenu({ restoreFocus: true });
+  if (event.key === 'Escape') {
+    closeMenu({ restoreFocus: true });
+    closeAccount();
+  }
+};
+
+const handlePointerDown = (event) => {
+  if (accountOpen.value && accountMenu.value && !accountMenu.value.contains(event.target)) {
+    closeAccount();
+  }
 };
 
 const requestAuth = (tab = 'login') => {
@@ -56,21 +82,34 @@ const requestAuth = (tab = 'login') => {
   emit('auth-request', tab);
 };
 
+const logout = () => {
+  closeAccount();
+  closeMenu();
+  router.post('/logout');
+};
+
 watch(menuOpen, (open) => {
   document.body.style.overflow = open ? 'hidden' : '';
 });
 
-watch(() => props.active, () => closeMenu());
+watch(() => props.active, () => {
+  closeMenu();
+  closeAccount();
+});
+
+watch(() => props.user, () => closeAccount());
 
 onMounted(() => {
   const savedTheme = localStorage.getItem('avenir-theme');
   applyTheme(savedTheme ? savedTheme === 'dark' : true);
   window.addEventListener('keydown', handleKeydown);
+  document.addEventListener('pointerdown', handlePointerDown);
 });
 
 onBeforeUnmount(() => {
   document.body.style.overflow = '';
   window.removeEventListener('keydown', handleKeydown);
+  document.removeEventListener('pointerdown', handlePointerDown);
 });
 </script>
 
@@ -120,13 +159,46 @@ onBeforeUnmount(() => {
         >
           Masuk
         </button>
-        <Link
-          v-else
-          href="/profile"
-          class="hidden whitespace-nowrap px-1 text-[12px] font-bold text-white/78 transition-colors hover:text-white xl:inline-flex"
-        >
-          Profil
-        </Link>
+        <div v-else ref="accountMenu" class="relative hidden lg:block">
+          <button
+            type="button"
+            class="inline-flex min-h-9 items-center gap-1 border border-white/25 px-1.5 text-white transition-colors hover:border-brand-emerald"
+            :class="accountOpen ? 'border-brand-emerald bg-white/10' : ''"
+            :aria-expanded="accountOpen"
+            :aria-label="`Buka menu akun ${user.name || ''}`.trim()"
+            :title="user.name || 'Menu akun'"
+            aria-haspopup="menu"
+            aria-controls="v2-account-menu"
+            @click="accountOpen = !accountOpen"
+          >
+            <span class="grid size-7 place-items-center bg-brand-emerald text-[10px] font-black uppercase tracking-[0.04em] text-white">
+              {{ userInitials }}
+            </span>
+            <ChevronDown :size="13" :class="accountOpen ? 'rotate-180' : ''" class="transition-transform" aria-hidden="true" />
+            <span class="sr-only">Buka menu akun</span>
+          </button>
+
+          <div
+            v-if="accountOpen"
+            id="v2-account-menu"
+            role="menu"
+            class="absolute right-0 top-[calc(100%+12px)] z-50 w-64 border border-brand-border bg-brand-paper p-2 text-brand-ink shadow-2xl"
+          >
+            <div class="border-b border-brand-border px-3 py-3">
+              <p class="truncate text-[13px] font-black">{{ user.name || 'Pengguna Avenir' }}</p>
+              <p v-if="user.email" class="mt-1 truncate text-[11px] text-brand-muted">{{ user.email }}</p>
+            </div>
+            <Link href="/profile" role="menuitem" class="flex min-h-11 items-center gap-3 px-3 text-[12px] font-bold hover:bg-brand-soft hover:text-brand-emerald" @click="closeAccount">
+              <UserRound :size="16" aria-hidden="true" /> Profil Saya
+            </Link>
+            <Link href="/dashboard" role="menuitem" class="flex min-h-11 items-center gap-3 px-3 text-[12px] font-bold hover:bg-brand-soft hover:text-brand-emerald" @click="closeAccount">
+              <LayoutDashboard :size="16" aria-hidden="true" /> Workspace
+            </Link>
+            <button type="button" role="menuitem" class="flex min-h-11 w-full items-center gap-3 border-t border-brand-border px-3 text-left text-[12px] font-bold text-red-600 hover:bg-red-500/10" @click="logout">
+              <LogOut :size="16" aria-hidden="true" /> Keluar
+            </button>
+          </div>
+        </div>
 
         <!-- Subscribe button visible on both mobile and desktop -->
         <Link
@@ -155,7 +227,7 @@ onBeforeUnmount(() => {
     <nav
       v-if="menuOpen"
       id="v2-mobile-menu"
-      class="absolute inset-x-0 top-[69px] max-h-[calc(100dvh-69px)] overflow-y-auto border-b border-white/15 bg-brand-header px-4 pb-6 text-brand-header-text shadow-2xl sm:px-6 lg:hidden"
+      class="absolute inset-x-0 top-[62px] max-h-[calc(100dvh-62px)] overflow-y-auto border-b border-white/15 bg-brand-header px-4 pb-6 text-brand-header-text shadow-2xl sm:top-[68px] sm:max-h-[calc(100dvh-68px)] sm:px-6 lg:hidden"
       aria-label="Menu mobile"
     >
       <div class="border-b border-white/15 py-3 text-[11px] font-black uppercase tracking-[0.12em] text-brand-emerald">
@@ -212,6 +284,14 @@ onBeforeUnmount(() => {
         >
           {{ user ? 'Workspace' : 'Langganan' }}
         </Link>
+        <button
+          v-if="user"
+          type="button"
+          class="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 border border-red-400/40 px-4 text-[13px] font-bold text-red-300 transition-colors hover:bg-red-500/10 hover:text-red-200"
+          @click="logout"
+        >
+          <LogOut :size="16" aria-hidden="true" /> Keluar dari akun
+        </button>
       </div>
     </nav>
   </header>
