@@ -23,6 +23,10 @@ const hasRole = (roleName) => {
 
 const isAdmin = computed(() => hasRole('admin') || hasRole('tim_internal'));
 const isMitra = computed(() => hasRole('mitra'));
+const isEmailVerified = computed(() => {
+    if (isAdmin.value) return true;
+    return !!(user.value?.email_verified_at || user.value?.has_verified_email);
+});
 
 const dropdownOpen = ref(false);
 const notifOpen = ref(false);
@@ -435,7 +439,15 @@ const navigationGroups = computed(() => {
           <span v-else>{{ userInitial }}</span>
         </div>
         <div :class="[isSidebarCollapsed ? 'lg:hidden' : 'block', 'flex-1 min-w-0 transition-opacity duration-300']">
-          <p class="text-xs font-bold text-slate-200 truncate">{{ user.name }}</p>
+          <div class="flex items-center gap-1.5">
+            <p class="text-xs font-bold text-slate-200 truncate">{{ user.name }}</p>
+            <span v-if="isEmailVerified" title="Akun Terverifikasi" class="text-emerald-400 shrink-0">
+              <svg class="w-3.5 h-3.5 inline" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+            </span>
+            <span v-else title="Email Belum Diaktivasi" class="text-amber-400 shrink-0">
+              <svg class="w-3.5 h-3.5 inline" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+            </span>
+          </div>
           <p class="text-[11px] text-slate-500 truncate">{{ user.email }}</p>
         </div>
         <button 
@@ -560,8 +572,22 @@ const navigationGroups = computed(() => {
           <!-- Profile Dropdown Popup -->
           <div 
             v-if="dropdownOpen" 
-            class="absolute right-0 mt-2 w-52 rounded-2xl bg-[#121614] border border-emerald-950/20 shadow-xl shadow-slate-950/60 py-1.5 z-50 overflow-hidden"
+            class="absolute right-0 mt-2 w-56 rounded-2xl bg-[#121614] border border-emerald-950/20 shadow-xl shadow-slate-950/60 py-1.5 z-50 overflow-hidden"
           >
+            <!-- User Status Header inside Dropdown -->
+            <div class="px-4 py-2.5 border-b border-white/5 bg-slate-950/40">
+              <p class="text-xs font-bold text-slate-200 truncate">{{ user.name }}</p>
+              <div class="flex items-center gap-1 mt-0.5">
+                <span v-if="isEmailVerified" class="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-400">
+                  <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                  Terverifikasi
+                </span>
+                <span v-else class="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-400">
+                  <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 8v4m0 4h.01"/></svg>
+                  Belum Aktivasi
+                </span>
+              </div>
+            </div>
             <a v-if="user?.is_subscriber" href="https://discord.gg/J2YHTNVm" target="_blank" rel="noopener noreferrer" class="block px-4 py-2.5 text-xs font-bold text-indigo-400 hover:bg-slate-900 transition-colors border-b border-white/5" @click="dropdownOpen = false">
               💬 Discord VIP Member
             </a>
