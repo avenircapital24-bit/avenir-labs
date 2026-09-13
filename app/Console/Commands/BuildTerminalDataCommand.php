@@ -524,11 +524,15 @@ class BuildTerminalDataCommand extends Command
                 if ($abs >= 1e9) {
                     return round($f / 1e9, 2);
                 }
-                if ($abs >= 1e5) {
-                    // Jutaan IDR (e.g. 1.480.000 Jutaan IDR = 1.480 Miliar IDR) → bagi 1e3 ke Miliar
+                // If refVal >= 1e7 (e.g. 351,044,831 in Ribuan IDR), divide by 1e6 to get Miliar IDR (e.g. 351.04 Miliar IDR)
+                if ($refVal >= 1e7) {
+                    return round($f / 1e6, 2);
+                }
+                // If refVal >= 1e5 (e.g. 1,480,000 in Jutaan IDR), divide by 1e3 to get Miliar IDR (e.g. 1,480 Miliar IDR)
+                if ($refVal >= 1e5) {
                     return round($f / 1e3, 2);
                 }
-                // Miliaran IDR (e.g. 1.480 Miliar IDR)
+                // Miliaran IDR (e.g. 351.04 Miliar IDR)
                 return round($f, 2);
             };
 
