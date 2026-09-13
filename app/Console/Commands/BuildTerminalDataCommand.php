@@ -1517,7 +1517,7 @@ class BuildTerminalDataCommand extends Command
         }
         // --- END DYNAMIC INDDATA ---
 
-        // Build dynamic IDXDATA with daily index/close values for all sectors up to latest date in $dates
+        // Build dynamic IDXDATA using Market-Cap Weighted Index calculation for all sectors & subsectors
         $sectorMap = [
             'Energy' => 'A',
             'Basic Materials' => 'B',
@@ -1534,38 +1534,71 @@ class BuildTerminalDataCommand extends Command
             'Transportation & Logistics' => 'K',
         ];
 
-        $secStocks = [];
+        // Group stocks by Sector Key ('A'-'K'), Sector Name, and Subsector Name
+        $groupStocks = [];
+        $groupNames = [];
+
         foreach ($issList as $iss) {
             $code = $iss['c'];
             $sec = $iss['s'] ?? 'General';
+            $sub = $iss['si'] ?? $sec;
             $sKey = $sectorMap[$sec] ?? 'C';
-            $secStocks[$sKey][] = $code;
+
+            // Extract total shares for market-cap weighting
+            $mc = $iss['mc'] ?? null;
+            $px = $iss['px'] ?? null;
+            $shares = ($mc !== null && $px !== null && $px > 0) ? ($mc * 1e9 / $px) : 1.0;
+
+            $stockInfo = ['code' => $code, 'shares' => $shares];
+
+            // Add to sector letter key ('A' - 'K')
+            $groupStocks[$sKey][] = $stockInfo;
+            $groupNames[$sKey] = $sec;
+
+            // Add to sector name key (e.g. 'Properties & Real Estate')
+            $groupStocks[$sec][] = $stockInfo;
+            $groupNames[$sec] = $sec;
+
+            // Add to sub-sector name key (e.g. 'Real Estate Development & Management')
+            if ($sub && $sub !== $sec) {
+                $groupStocks[$sub][] = $stockInfo;
+                $groupNames[$sub] = $sub;
+            }
         }
 
         $idxDataObj = [];
-        foreach ($sectorMap as $secName => $sKey) {
-            if (isset($idxDataObj[$sKey])) continue;
-            $codes = $secStocks[$sKey] ?? [];
+        foreach ($groupStocks as $gKey => $stocks) {
             $closeSeries = [];
-            $prevClose = 1000;
+            $lastKnownPrices = [];
+            $baseCap = null;
+
             foreach ($dates as $dIdx => $d) {
-                $prices = [];
-                foreach ($codes as $code) {
+                $totalCap = 0;
+                foreach ($stocks as $st) {
+                    $code = $st['code'];
+                    $sh = $st['shares'];
                     if (isset($riskDataMap[$code]['close'][$dIdx]) && $riskDataMap[$code]['close'][$dIdx] > 0) {
-                        $prices[] = $riskDataMap[$code]['close'][$dIdx];
+                        $lastKnownPrices[$code] = (float)$riskDataMap[$code]['close'][$dIdx];
+                    }
+                    if (isset($lastKnownPrices[$code])) {
+                        $totalCap += $lastKnownPrices[$code] * $sh;
                     }
                 }
-                $minRequired = max(2, (int)(count($codes) * 0.2));
-                if (count($prices) >= $minRequired) {
-                    sort($prices);
-                    $mid = (int) floor((count($prices) - 1) / 2);
-                    $med = count($prices) % 2 != 0 ? $prices[$mid] : ($prices[$mid] + $prices[$mid + 1]) / 2;
-                    $prevClose = round($med, 2);
+
+                if ($baseCap === null && $totalCap > 0) {
+                    $baseCap = $totalCap;
                 }
-                $closeSeries[] = $prevClose;
+
+                if ($baseCap !== null && $baseCap > 0) {
+                    $idxVal = round(1000 * ($totalCap / $baseCap), 2);
+                } else {
+                    $idxVal = 1000.0;
+                }
+                $closeSeries[] = $idxVal;
             }
-            $idxDataObj[$sKey] = [
-                'n' => $secName,
+
+            $idxDataObj[$gKey] = [
+                'n' => $groupNames[$gKey] ?? $gKey,
                 'dates' => $dates,
                 'close' => $closeSeries,
             ];
