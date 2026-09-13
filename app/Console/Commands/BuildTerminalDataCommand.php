@@ -1464,6 +1464,7 @@ class BuildTerminalDataCommand extends Command
             $code = $iss['c'];
             $sec = $iss['s'] ?: 'General';
             $sub = $iss['si'] ?: $sec;
+            $mc = isset($iss['mc']) && (float)$iss['mc'] > 0 ? (float)$iss['mc'] : null;
             $q = $qrealData[$code] ?? null;
 
             if (!isset($rawInd[$sec])) $rawInd[$sec] = ['n' => $sec, 'lvl' => 1];
@@ -1471,6 +1472,29 @@ class BuildTerminalDataCommand extends Command
 
             if (!empty($q) && !empty($q['periods'])) {
                 foreach ($q['periods'] as $idx => $p) {
+                    $peVal = isset($q['per'][$idx]) && (float)$q['per'][$idx] > 0 ? (float)$q['per'][$idx] : null;
+                    $pbvVal = isset($q['pbv'][$idx]) && (float)$q['pbv'][$idx] > 0 ? (float)$q['pbv'][$idx] : null;
+                    $niVal = isset($q['ni_ttm'][$idx]) ? (float)$q['ni_ttm'][$idx] : (isset($q['ni'][$idx]) ? (float)$q['ni'][$idx] : null);
+                    $eqVal = isset($q['eq'][$idx]) ? (float)$q['eq'][$idx] : null;
+                    $derVal = isset($q['der'][$idx]) ? (float)$q['der'][$idx] : null;
+                    $bvVal = isset($q['bvps'][$idx]) ? (float)$q['bvps'][$idx] : null;
+                    $epsVal = isset($q['eps'][$idx]) ? (float)$q['eps'][$idx] : null;
+
+                    $stockMeta = [
+                        'code' => $code,
+                        'mc' => $mc,
+                        'pe' => $peVal,
+                        'pbv' => $pbvVal,
+                        'ni' => $niVal,
+                        'eq' => $eqVal,
+                        'der' => $derVal,
+                        'bv' => $bvVal,
+                        'eps' => $epsVal,
+                    ];
+
+                    $rawInd[$sec]['stocks'][$p][] = $stockMeta;
+                    $rawInd[$sub]['stocks'][$p][] = $stockMeta;
+
                     foreach ($metrics as $m) {
                         $v = $q[$m][$idx] ?? null;
                         if ($v !== null && $v !== 0 && $v !== '') {
@@ -1478,12 +1502,14 @@ class BuildTerminalDataCommand extends Command
                             $mKey = $m === 'bvps' ? 'bv' : $m;
                             $rawInd[$sec][$mKey][$p][] = $vNum;
                             $rawInd[$sub][$mKey][$p][] = $vNum;
-                            if ($m === 'pe' && $vNum > 0.5 && $vNum < 150) {
-                                $rawMkt['pe'][$p][] = $vNum;
-                            } elseif ($m === 'pbv' && $vNum > 0.05 && $vNum < 30) {
-                                $rawMkt['pbv'][$p][] = $vNum;
-                            }
                         }
+                    }
+
+                    if ($peVal !== null && $peVal > 0.5 && $peVal < 150) {
+                        $rawMkt['pe'][$p][] = $stockMeta;
+                    }
+                    if ($pbvVal !== null && $pbvVal > 0.05 && $pbvVal < 30) {
+                        $rawMkt['pbv'][$p][] = $stockMeta;
                     }
                 }
             }
@@ -1501,6 +1527,64 @@ class BuildTerminalDataCommand extends Command
             return round(($vals[$mid] + $vals[$mid + 1]) / 2, 2);
         };
 
+        $calcWeightedPe = function ($stockList) use ($calcMedian) {
+            if (empty($stockList)) return null;
+            $totalMc = 0;
+            $totalNi = 0;
+            foreach ($stockList as $st) {
+                $mc = $st['mc'] ?? 0;
+                $pe = $st['pe'] ?? null;
+                $ni = $st['ni'] ?? null;
+                if ($mc > 0) {
+                    if ($ni !== null && $ni > 0) {
+                        $totalMc += $mc;
+                        $totalNi += $ni;
+                    } elseif ($pe !== null && $pe > 0.5 && $pe < 150) {
+                        $impliedNi = $mc / $pe;
+                        $totalMc += $mc;
+                        $totalNi += $impliedNi;
+                    }
+                }
+            }
+            if ($totalNi > 0 && $totalMc > 0) {
+                $res = $totalMc / $totalNi;
+                if ($res >= 1.0 && $res <= 100.0) {
+                    return round($res, 2);
+                }
+            }
+            $pes = array_filter(array_column($stockList, 'pe'), function($x) { return $x !== null && $x > 0.5 && $x < 150; });
+            return $calcMedian($pes, 1);
+        };
+
+        $calcWeightedPbv = function ($stockList) use ($calcMedian) {
+            if (empty($stockList)) return null;
+            $totalMc = 0;
+            $totalEq = 0;
+            foreach ($stockList as $st) {
+                $mc = $st['mc'] ?? 0;
+                $pbv = $st['pbv'] ?? null;
+                $eq = $st['eq'] ?? null;
+                if ($mc > 0) {
+                    if ($eq !== null && $eq > 0) {
+                        $totalMc += $mc;
+                        $totalEq += $eq;
+                    } elseif ($pbv !== null && $pbv > 0.05 && $pbv < 30) {
+                        $impliedEq = $mc / $pbv;
+                        $totalMc += $mc;
+                        $totalEq += $impliedEq;
+                    }
+                }
+            }
+            if ($totalEq > 0 && $totalMc > 0) {
+                $res = $totalMc / $totalEq;
+                if ($res >= 0.1 && $res <= 30.0) {
+                    return round($res, 2);
+                }
+            }
+            $pbvs = array_filter(array_column($stockList, 'pbv'), function($x) { return $x !== null && $x > 0.05 && $x < 30; });
+            return $calcMedian($pbvs, 1);
+        };
+
         $indDataObj = [
             'periods' => $indPeriods,
             'ind' => [],
@@ -1508,16 +1592,16 @@ class BuildTerminalDataCommand extends Command
         ];
 
         foreach ($indPeriods as $p) {
-            $indDataObj['market']['per'][] = $calcMedian($rawMkt['pe'][$p] ?? [], 1);
-            $indDataObj['market']['pbv'][] = $calcMedian($rawMkt['pbv'][$p] ?? [], 1);
+            $indDataObj['market']['per'][] = $calcWeightedPe($rawMkt['pe'][$p] ?? []);
+            $indDataObj['market']['pbv'][] = $calcWeightedPbv($rawMkt['pbv'][$p] ?? []);
         }
 
         foreach ($rawInd as $key => $data) {
             $processed = ['n' => $data['n'], 'lvl' => $data['lvl']];
-            $mKeys = ['pe', 'pbv', 'eps', 'der', 'bv'];
             foreach ($indPeriods as $p) {
-                $processed['pe'][] = $calcMedian($data['pe'][$p] ?? [], 1);
-                $processed['pbv'][] = $calcMedian($data['pbv'][$p] ?? [], 1);
+                $pStocks = $data['stocks'][$p] ?? [];
+                $processed['pe'][] = $calcWeightedPe($pStocks);
+                $processed['pbv'][] = $calcWeightedPbv($pStocks);
                 $processed['eps'][] = $calcMedian($data['eps'][$p] ?? [], 1);
                 $processed['der'][] = $calcMedian($data['der'][$p] ?? [], 1);
                 $processed['bv'][] = $calcMedian($data['bv'][$p] ?? [], 1);

@@ -8945,7 +8945,7 @@ function indDailyRatio(dates, code, key, secCode) {
 
   if (av.length === 0) return dates.map(() => null);
 
-  let k = -1, lastL = null, lastOut = null;
+  let k = -1, lastL = null;
   return dates.map(d => {
     while (k + 1 < av.length && av[k + 1].t <= d) k++;
     if (lvl[d] != null) {
@@ -8960,16 +8960,7 @@ function indDailyRatio(dates, code, key, secCode) {
     if (ratio > 1.8) ratio = 1.8;
 
     let out = Math.round(av[k].v * ratio * 1000) / 1000;
-    if (lastOut != null) {
-      const maxDelta = Math.max(0.1, lastOut * 0.05);
-      if (out > lastOut + maxDelta) {
-        out = lastOut + maxDelta;
-      } else if (out < lastOut - maxDelta) {
-        out = lastOut - maxDelta;
-      }
-    }
-    lastOut = out;
-    return Math.round(out * 1000) / 1000;
+    return out;
   });
 }
 
