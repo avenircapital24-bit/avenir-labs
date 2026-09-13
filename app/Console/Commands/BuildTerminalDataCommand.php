@@ -1504,8 +1504,8 @@ class BuildTerminalDataCommand extends Command
         ];
 
         foreach ($indPeriods as $p) {
-            $indDataObj['market']['per'][] = $calcMedian($rawMkt['pe'][$p] ?? [], 20);
-            $indDataObj['market']['pbv'][] = $calcMedian($rawMkt['pbv'][$p] ?? [], 20);
+            $indDataObj['market']['per'][] = $calcMedian($rawMkt['pe'][$p] ?? [], 1);
+            $indDataObj['market']['pbv'][] = $calcMedian($rawMkt['pbv'][$p] ?? [], 1);
         }
 
         foreach ($rawInd as $key => $data) {
