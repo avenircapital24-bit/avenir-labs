@@ -1470,12 +1470,14 @@ class BuildTerminalDataCommand extends Command
                     foreach ($metrics as $m) {
                         $v = $q[$m][$idx] ?? null;
                         if ($v !== null && $v !== 0 && $v !== '') {
+                            $vNum = (float)$v;
                             $mKey = $m === 'bvps' ? 'bv' : $m;
-                            $itemObj = ['v' => (float)$v, 'mc' => (float)($iss['mc'] ?? 1.0)];
-                            $rawInd[$sec][$mKey][$p][] = $itemObj;
-                            $rawInd[$sub][$mKey][$p][] = $itemObj;
-                            if ($m === 'pe' || $m === 'pbv') {
-                                $rawMkt[$m][$p][] = $itemObj;
+                            $rawInd[$sec][$mKey][$p][] = $vNum;
+                            $rawInd[$sub][$mKey][$p][] = $vNum;
+                            if ($m === 'pe' && $vNum > 0.5 && $vNum < 150) {
+                                $rawMkt['pe'][$p][] = $vNum;
+                            } elseif ($m === 'pbv' && $vNum > 0.05 && $vNum < 30) {
+                                $rawMkt['pbv'][$p][] = $vNum;
                             }
                         }
                     }
@@ -1486,36 +1488,13 @@ class BuildTerminalDataCommand extends Command
         $calcMedian = function ($arr, $minCount = 1) {
             if (empty($arr)) return null;
             if (count($arr) < $minCount) return null;
-            $vals = array_map(function($x) { return is_array($x) ? $x['v'] : (float)$x; }, $arr);
+            $vals = array_values(array_filter(array_map('floatval', $arr), function($x) { return is_finite($x) && $x > 0; }));
+            if (empty($vals)) return null;
             sort($vals);
             $count = count($vals);
             $mid = (int) floor(($count - 1) / 2);
-            if ($count % 2 != 0) return $vals[$mid];
-            return ($vals[$mid] + $vals[$mid + 1]) / 2;
-        };
-
-        $calcWeightedMedian = function ($arr, $minCount = 1) {
-            if (empty($arr)) return null;
-            if (count($arr) < $minCount) return null;
-            usort($arr, function ($a, $b) {
-                $vA = is_array($a) ? $a['v'] : (float)$a;
-                $vB = is_array($b) ? $b['v'] : (float)$b;
-                return $vA <=> $vB;
-            });
-            $totalMc = 0;
-            foreach ($arr as $it) {
-                $totalMc += (is_array($it) && isset($it['mc']) && $it['mc'] > 0) ? $it['mc'] : 1.0;
-            }
-            $half = $totalMc / 2;
-            $curr = 0;
-            foreach ($arr as $it) {
-                $curr += (is_array($it) && isset($it['mc']) && $it['mc'] > 0) ? $it['mc'] : 1.0;
-                if ($curr >= $half) {
-                    return is_array($it) ? $it['v'] : (float)$it;
-                }
-            }
-            $last = end($arr);
-            return is_array($last) ? $last['v'] : (float)$last;
+            if ($count % 2 != 0) return round($vals[$mid], 2);
+            return round(($vals[$mid] + $vals[$mid + 1]) / 2, 2);
         };
 
         $indDataObj = [
@@ -1525,16 +1504,16 @@ class BuildTerminalDataCommand extends Command
         ];
 
         foreach ($indPeriods as $p) {
-            $indDataObj['market']['per'][] = $calcWeightedMedian($rawMkt['pe'][$p] ?? [], 50);
-            $indDataObj['market']['pbv'][] = $calcWeightedMedian($rawMkt['pbv'][$p] ?? [], 50);
+            $indDataObj['market']['per'][] = $calcMedian($rawMkt['pe'][$p] ?? [], 20);
+            $indDataObj['market']['pbv'][] = $calcMedian($rawMkt['pbv'][$p] ?? [], 20);
         }
 
         foreach ($rawInd as $key => $data) {
             $processed = ['n' => $data['n'], 'lvl' => $data['lvl']];
             $mKeys = ['pe', 'pbv', 'eps', 'der', 'bv'];
             foreach ($indPeriods as $p) {
-                $processed['pe'][] = $calcWeightedMedian($data['pe'][$p] ?? [], 1);
-                $processed['pbv'][] = $calcWeightedMedian($data['pbv'][$p] ?? [], 1);
+                $processed['pe'][] = $calcMedian($data['pe'][$p] ?? [], 1);
+                $processed['pbv'][] = $calcMedian($data['pbv'][$p] ?? [], 1);
                 $processed['eps'][] = $calcMedian($data['eps'][$p] ?? [], 1);
                 $processed['der'][] = $calcMedian($data['der'][$p] ?? [], 1);
                 $processed['bv'][] = $calcMedian($data['bv'][$p] ?? [], 1);
