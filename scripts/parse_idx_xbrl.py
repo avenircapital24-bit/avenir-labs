@@ -167,36 +167,20 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
             depreciation = dep_sum * unit_multiplier
 
     if depreciation is None:
-        # Search in Property, Plant, Equipment notes sheet (3611000_BD / Property, Plant / Aset Tetap)
+        # Search in Property, Plant, Equipment & Cost of Goods Sold notes sheets (167*, 367*, 3611*, 1611*, etc.)
         for sname in wb.sheetnames:
-            if '3611' in sname or ('property' in sname.lower() and 'equipment' in sname.lower()) or 'aset tetap' in sname.lower():
+            if any(p in sname for p in ['167', '367', '3611', '1611']) or any(kw in sname.lower() for kw in ['property', 'equipment', 'aset tetap', 'cost of good', 'pokok']):
                 ws = wb[sname]
-                rows = list(ws.iter_rows(values_only=True))
-                additions_col_idx = None
-                for header_row in range(min(15, len(rows))):
-                    row = rows[header_row]
-                    for c in range(1, min(10, len(row))):
-                        header_val = str(row[c] or '').lower()
-                        if 'penambahan' in header_val or 'penyusutan' in header_val or 'addition' in header_val:
-                            additions_col_idx = c
-                            break
-                    if additions_col_idx:
-                        break
-                
-                for row in reversed(rows):
-                    row_lbl = str((row[0] if len(row) > 0 else '') or (row[1] if len(row) > 1 else '') or '').lower()
-                    if 'akumulasi' in row_lbl or 'penyusutan' in row_lbl or 'depresiasi' in row_lbl or 'dimiliki langsung' in row_lbl:
-                        if additions_col_idx and additions_col_idx < len(row):
-                            val = row[additions_col_idx]
+                for row in ws.iter_rows(values_only=True):
+                    if not row: continue
+                    lbl = str((row[0] if len(row) > 0 else '') or (row[1] if len(row) > 1 else '') or '').strip()
+                    lbl_lower = lbl.lower()
+                    if any(kw in lbl_lower for kw in ['depresiasi', 'penyusutan', 'amortisasi', 'beban penyusutan', 'beban depresiasi', 'depreciation']):
+                        for c in range(1, min(6, len(row))):
+                            val = row[c]
                             if isinstance(val, (int, float)) and val > 0:
                                 depreciation = float(val) * unit_multiplier
                                 break
-                        else:
-                            for c in range(1, min(7, len(row))):
-                                val = row[c]
-                                if isinstance(val, (int, float)) and val > 0:
-                                    depreciation = float(val) * unit_multiplier
-                                    break
                     if depreciation is not None:
                         break
             if depreciation is not None:
