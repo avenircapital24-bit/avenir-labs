@@ -8960,12 +8960,16 @@ function indDailyRatio(dates, code, key) {
     if (ratio > 1.8) ratio = 1.8;
 
     let out = Math.round(av[k].v * ratio * 1000) / 1000;
-    if (lastOut != null && Math.abs(out - lastOut) / lastOut > 0.25) {
-      out = lastOut;
-    } else {
-      lastOut = out;
+    if (lastOut != null) {
+      const maxDelta = Math.max(0.1, lastOut * 0.05);
+      if (out > lastOut + maxDelta) {
+        out = lastOut + maxDelta;
+      } else if (out < lastOut - maxDelta) {
+        out = lastOut - maxDelta;
+      }
     }
-    return out;
+    lastOut = out;
+    return Math.round(out * 1000) / 1000;
   });
 }
 
