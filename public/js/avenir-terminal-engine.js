@@ -8875,17 +8875,45 @@ function indSeriesDaily(dates, code, key) {
    menerbitkan indeks per sub-sektor.                                      */
 let _MKTIX = null;
 function marketIndexDaily() {
-  if (_MKTIX) return _MKTIX;
-  const idxData = (typeof window !== "undefined" && window.__TERMINAL_DB && window.__TERMINAL_DB.IDXDATA) ? window.__TERMINAL_DB.IDXDATA : IDXDATA;
+  if (_MKTIX && Object.keys(_MKTIX).length > 0) return _MKTIX;
+  const idxData = (typeof window !== "undefined" && window.__TERMINAL_DB && window.__TERMINAL_DB.IDXDATA) ? window.__TERMINAL_DB.IDXDATA : (typeof IDXDATA !== 'undefined' ? IDXDATA : null);
+  if (!idxData) return {};
+
+  if (idxData['IHSG'] && idxData['IHSG'].dates && idxData['IHSG'].close) {
+    _MKTIX = {};
+    idxData['IHSG'].dates.forEach((d, i) => { 
+      if (idxData['IHSG'].close[i] != null && isFinite(idxData['IHSG'].close[i])) {
+        _MKTIX[d] = idxData['IHSG'].close[i];
+      } 
+    });
+    if (Object.keys(_MKTIX).length > 0) return _MKTIX;
+  }
+
   const keys = Object.keys(idxData).filter(k => k !== 'IHSG');
   const acc = {};
   keys.forEach(k => {
-    const X = idxData[k], base = X && X.close ? X.close.find(x => x != null) : null;
+    const X = idxData[k];
+    if (!X || !X.close || !X.dates) return;
+    const base = X.close.find(x => x != null && x > 0);
     if (!base) return;
-    X.dates.forEach((d, i) => { if (X.close[i] != null) (acc[d] = acc[d] || []).push(X.close[i] / base); });
+    X.dates.forEach((d, i) => {
+      if (X.close[i] != null && isFinite(X.close[i])) {
+        const ratio = X.close[i] / base;
+        if (ratio >= 0.2 && ratio <= 4.0) {
+          (acc[d] = acc[d] || []).push(ratio);
+        }
+      }
+    });
   });
   _MKTIX = {};
-  Object.keys(acc).forEach(d => { const a = acc[d]; _MKTIX[d] = a.reduce((x, y) => x + y, 0) / a.length; });
+  Object.keys(acc).forEach(d => {
+    const a = acc[d].sort((x, y) => x - y);
+    if (a.length > 0) {
+      const mid = Math.floor(a.length / 2);
+      const med = a.length % 2 !== 0 ? a[mid] : (a[mid - 1] + a[mid]) / 2;
+      _MKTIX[d] = med;
+    }
+  });
   return _MKTIX;
 }
 
@@ -8903,24 +8931,41 @@ function indDailyRatio(dates, code, key) {
   else {
     const secKey = (window.__curValSec && typeof getSecCode === 'function') ? getSecCode(window.__curValSec) : null;
     const X = idxData[code] || (secKey ? idxData[secKey] : null) || idxData[code[0]];
-    if (!X) return dates.map(() => null);
+    if (!X || !X.dates || !X.close) return dates.map(() => null);
     lvl = {}; X.dates.forEach((d, i) => { if (X.close[i] != null) lvl[d] = X.close[i]; });
   }
   const ds = Object.keys(lvl).sort();
+  if (ds.length === 0) return dates.map(() => null);
+
   const levelAt = t => { for (let i = 0; i < ds.length; i++) if (ds[i] >= t) return lvl[ds[i]]; return null; };
   const av = INDDATA.periods.map((p, i) => {
     const t = new Date(Date.parse(p) + PUB_LAG_DAYS * 864e5).toISOString().slice(0, 10);
     return { t, v: arr[i], base: levelAt(t) };
-  }).filter(x => x.v != null && x.v !== 0 && x.base);
+  }).filter(x => x.v != null && x.v !== 0 && x.base && isFinite(x.base) && x.base > 0);
 
-  let k = -1, lastL = null;
+  if (av.length === 0) return dates.map(() => null);
+
+  let k = -1, lastL = null, lastOut = null;
   return dates.map(d => {
     while (k + 1 < av.length && av[k + 1].t <= d) k++;
     if (lvl[d] != null) {
       lastL = lvl[d];
     }
-    if (k < 0 || lastL == null) return null;
-    return Math.round(av[k].v * (lastL / av[k].base) * 1000) / 1000;
+    if (k < 0 || lastL == null || !av[k].base) return null;
+
+    let ratio = lastL / av[k].base;
+    if (!isFinite(ratio) || ratio <= 0) return null;
+
+    if (ratio < 0.5) ratio = 0.5;
+    if (ratio > 1.8) ratio = 1.8;
+
+    let out = Math.round(av[k].v * ratio * 1000) / 1000;
+    if (lastOut != null && Math.abs(out - lastOut) / lastOut > 0.25) {
+      out = lastOut;
+    } else {
+      lastOut = out;
+    }
+    return out;
   });
 }
 

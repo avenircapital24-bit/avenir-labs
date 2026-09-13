@@ -1542,6 +1542,7 @@ class BuildTerminalDataCommand extends Command
             if (isset($idxDataObj[$sKey])) continue;
             $codes = $secStocks[$sKey] ?? [];
             $closeSeries = [];
+            $prevClose = 1000;
             foreach ($dates as $dIdx => $d) {
                 $prices = [];
                 foreach ($codes as $code) {
@@ -1549,14 +1550,14 @@ class BuildTerminalDataCommand extends Command
                         $prices[] = $riskDataMap[$code]['close'][$dIdx];
                     }
                 }
-                if (!empty($prices)) {
+                $minRequired = max(2, (int)(count($codes) * 0.2));
+                if (count($prices) >= $minRequired) {
                     sort($prices);
                     $mid = (int) floor((count($prices) - 1) / 2);
                     $med = count($prices) % 2 != 0 ? $prices[$mid] : ($prices[$mid] + $prices[$mid + 1]) / 2;
-                    $closeSeries[] = round($med, 2);
-                } else {
-                    $closeSeries[] = !empty($closeSeries) ? end($closeSeries) : 1000;
+                    $prevClose = round($med, 2);
                 }
+                $closeSeries[] = $prevClose;
             }
             $idxDataObj[$sKey] = [
                 'n' => $secName,
