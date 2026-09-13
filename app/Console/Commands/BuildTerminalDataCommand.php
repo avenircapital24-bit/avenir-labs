@@ -522,19 +522,19 @@ class BuildTerminalDataCommand extends Command
                     return round($idrFull / 1e9, 2);
                 }
 
-                if ($refVal >= 1e10) {
-                    // >= 10 Miliar Rupiah penuh → bagi 1e9 ke Miliar
+                if ($refVal >= 1e8) {
+                    // >= 100 Juta IDR Penuh (Full IDR e.g. 10.000.000.000) → bagi 1e9 ke Miliar
                     return round($f / 1e9, 2);
                 }
-                if ($refVal >= 1e6) {
-                    // 1 Juta s/d 10 Miliar: kemungkinan besar Juta IDR dari laporan IDX → bagi 1e3 ke Miliar
+                if ($refVal >= 1e5 && $refVal < 1e8) {
+                    // 100 Ribu s/d 100 Juta (Ribuan IDR e.g. 4.799.927 Ribuan IDR) → f * 1e3 / 1e9 = f / 1e6 ke Miliar
+                    return round($f / 1e6, 2);
+                }
+                if ($refVal >= 100 && $refVal < 1e5) {
+                    // 100 s/d 100.000 (Jutaan IDR e.g. 4.799 Jutaan IDR) → f * 1e6 / 1e9 = f / 1e3 ke Miliar
                     return round($f / 1e3, 2);
                 }
-                if ($refVal >= 1e3) {
-                    // Antara 1.000 s/d 1.000.000: kemungkinan Miliar IDR
-                    return round($f, 2);
-                }
-                // Di bawah 1.000, sudah dalam Miliar IDR
+                // Di bawah 100, sudah dalam Miliar IDR
                 return round($f, 2);
             };
 
