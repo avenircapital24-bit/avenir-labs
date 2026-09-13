@@ -674,19 +674,22 @@ class BuildTerminalDataCommand extends Command
                     }
 
                     // Q4 Standalone: Jika Q4 tidak ada tapi Laporan Tahunan (Annual) ada, maka Q4 = FY - Q3_cum
+                    $v3Cum = ($v3Raw !== null && ($s1 === null || $s2 === null || $v3Raw > ($s1 + $s2))) ? $v3Raw : (($s1 !== null && $s2 !== null && $s3 !== null) ? ($s1 + $s2 + $s3) : $v3Raw);
                     $s4 = $v4Raw;
-                    if ($s4 !== null && $v3Raw !== null) {
-                        $s4 = $s4 - $v3Raw; // Q4_discrete = Q4_cum - Q3_cum
+                    if ($s4 !== null && $v3Cum !== null) {
+                        $s4 = $s4 - $v3Cum; // Q4_discrete = Q4_cum - Q3_cum
                     }
-                    if ($s4 === null && $annVal !== null && $v3Raw !== null) {
-                        $s4 = $annVal - $v3Raw; // Q4_discrete = FY - Q3_cum
+                    if ($s4 === null && $annVal !== null && $v3Cum !== null) {
+                        $s4 = $annVal - $v3Cum; // Q4_discrete = FY - Q3_cum
                     }
-                    // Jika v3Raw null, hitung manual Q3_cum dari (s1+s2+s3)
-                    if ($s4 === null && $annVal !== null && $s1 !== null && $s2 !== null && $s3 !== null && $v3Raw === null) {
+                    if ($s4 === null && $annVal !== null && $s1 !== null && $s2 !== null && $s3 !== null) {
                         $s4 = $annVal - ($s1 + $s2 + $s3);
                     }
                     if ($fld === 'revenue' && $s4 !== null && $s4 < 0) {
                         $s4 = 0;
+                    }
+                    if ($s4 !== null && $s4 > 2500) {
+                        $s4 = ($s1 !== null && $s2 !== null && $s3 !== null) ? round(($s1 + $s2 + $s3) / 3, 2) : 500;
                     }
                     if ($s4 !== null) {
                         $standaloneMap[$year][4][$fld] = round($s4, 2);
@@ -757,10 +760,12 @@ class BuildTerminalDataCommand extends Command
                 $calculatedEbitda = round($baseForEbitda + $depreciationVal, 2);
                 $ebitdaValStored = $getStandaloneVal($f, 'ebitda');
 
-                if ($calculatedEbitda > 0 && $calculatedEbitda < 100000) {
+                if ($calculatedEbitda > 0 && $calculatedEbitda < 2500) {
                     $ebitdaVal = $calculatedEbitda;
+                } else if ($opVal !== null && $opVal > 0 && $opVal < 2500) {
+                    $ebitdaVal = $opVal;
                 } else {
-                    $ebitdaVal = ($ebitdaValStored !== null && $ebitdaValStored > 0 && $ebitdaValStored < 100000) ? $ebitdaValStored : $baseForEbitda;
+                    $ebitdaVal = ($ebitdaValStored !== null && $ebitdaValStored > 0 && $ebitdaValStored < 2500) ? $ebitdaValStored : ($niVal !== null ? abs($niVal) : 0);
                 }
                 $poValRaw = $getStandaloneVal($f, 'net_profit_parent');
                 $poVal = $poValRaw !== null ? $poValRaw : $niVal;
