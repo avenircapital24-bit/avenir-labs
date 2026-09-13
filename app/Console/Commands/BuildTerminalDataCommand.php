@@ -494,7 +494,6 @@ class BuildTerminalDataCommand extends Command
                 }
 
                 if ($isUsd) {
-                    // Cek jika field rate/exchange_rate sudah ditambahkan di database
                     $rate = (isset($record->exchange_rate) && (float)$record->exchange_rate > 0) 
                             ? (float)$record->exchange_rate 
                             : $getUsdRate($year);
@@ -503,12 +502,11 @@ class BuildTerminalDataCommand extends Command
                     if ($multiplier !== null) {
                         $usdFull = $f * $multiplier;
                     } else {
-                        // Heuristik untuk USD tanpa unit, gunakan $refVal agar seragam
-                        if ($refVal >= 1e6) { // Asumsi USD penuh
+                        if ($abs >= 1e6) {
                             $usdFull = $f;
-                        } elseif ($refVal >= 50) { // Asumsi ribuan USD
+                        } elseif ($abs >= 50) {
                             $usdFull = $f * 1e3;
-                        } else { // Asumsi Jutaan USD
+                        } else {
                             $usdFull = $f * 1e6;
                         }
                     }
@@ -526,20 +524,11 @@ class BuildTerminalDataCommand extends Command
                 if ($abs >= 1e9) {
                     return round($f / 1e9, 2);
                 }
-
-                if ($refVal >= 1e8) {
-                    // >= 100 Juta IDR Penuh (Full IDR e.g. 10.000.000.000) → bagi 1e9 ke Miliar
-                    return round($f / 1e9, 2);
-                }
-                if ($refVal >= 1e5 && $refVal < 1e8) {
-                    // 100 Ribu s/d 100 Juta (Jutaan IDR e.g. 4.799.927 Jutaan IDR = 4.799 Miliar IDR) → f / 1e3 ke Miliar
+                if ($abs >= 1e5) {
+                    // Jutaan IDR (e.g. 1.480.000 Jutaan IDR = 1.480 Miliar IDR) → bagi 1e3 ke Miliar
                     return round($f / 1e3, 2);
                 }
-                if ($refVal >= 100 && $refVal < 1e5) {
-                    // 100 s/d 100.000 (Miliaran IDR e.g. 4.799 Miliar IDR) → f ke Miliar
-                    return round($f, 2);
-                }
-                // Di bawah 100, sudah dalam Miliar IDR
+                // Miliaran IDR (e.g. 1.480 Miliar IDR)
                 return round($f, 2);
             };
 
