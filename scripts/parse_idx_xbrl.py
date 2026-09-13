@@ -35,7 +35,8 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
         target_path = tmp_file
 
     try:
-        wb = openpyxl.load_workbook(target_path, data_only=True, read_only=False)
+        # Optimized read_only=True & keep_links=False for maximum speed and minimum memory
+        wb = openpyxl.load_workbook(target_path, data_only=True, read_only=True, keep_links=False)
     except Exception as e:
         if tmp_file and os.path.exists(tmp_file):
             os.remove(tmp_file)
@@ -44,9 +45,10 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
     info_map = {}
     if '1000000' in wb.sheetnames:
         ws = wb['1000000']
-        for r in range(1, ws.max_row+1):
-            k = str(ws.cell(r, 1).value or '').strip()
-            v = ws.cell(r, 2).value
+        for row in ws.iter_rows(values_only=True):
+            if not row or not row[0]: continue
+            k = str(row[0]).strip()
+            v = row[1] if len(row) > 1 else None
             if k and v is not None:
                 info_map[k] = v
 
@@ -90,11 +92,12 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
         for sname in wb.sheetnames:
             if any(sname.startswith(p) for p in sheet_prefix_list):
                 ws = wb[sname]
-                for r in range(1, ws.max_row+1):
-                    lbl_id = str(ws.cell(r, 1).value or '').strip()
-                    val_curr = ws.cell(r, 2).value
-                    val_prior = ws.cell(r, 3).value
-                    lbl_en = str(ws.cell(r, 4).value or '').strip()
+                for row in ws.iter_rows(values_only=True):
+                    if not row: continue
+                    lbl_id = str(row[0] or '').strip()
+                    val_curr = row[1] if len(row) > 1 else None
+                    val_prior = row[2] if len(row) > 2 else None
+                    lbl_en = str(row[3] or '').strip() if len(row) > 3 else ''
                     if lbl_id and (isinstance(val_curr, (int, float)) or isinstance(val_prior, (int, float))):
                         items[lbl_id] = {'curr': val_curr, 'prior': val_prior, 'en': lbl_en}
         return items
@@ -166,32 +169,30 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
         for sname in wb.sheetnames:
             if '3611' in sname or ('property' in sname.lower() and 'equipment' in sname.lower()) or 'aset tetap' in sname.lower():
                 ws = wb[sname]
-                
-                # Find column index for 'Penambahan' (Additions) or 'Penyusutan'
+                rows = list(ws.iter_rows(values_only=True))
                 additions_col_idx = None
-                for header_row in range(1, min(15, ws.max_row + 1)):
-                    for c in range(2, 10):
-                        header_val = str(ws.cell(header_row, c).value or '').lower()
+                for header_row in range(min(15, len(rows))):
+                    row = rows[header_row]
+                    for c in range(1, min(10, len(row))):
+                        header_val = str(row[c] or '').lower()
                         if 'penambahan' in header_val or 'penyusutan' in header_val or 'addition' in header_val:
                             additions_col_idx = c
                             break
                     if additions_col_idx:
                         break
                 
-                for r in range(ws.max_row, 0, -1):
-                    row_lbl = str(ws.cell(r, 1).value or ws.cell(r, 2).value or '').lower()
+                for row in reversed(rows):
+                    row_lbl = str((row[0] if len(row) > 0 else '') or (row[1] if len(row) > 1 else '') or '').lower()
                     if 'akumulasi' in row_lbl or 'penyusutan' in row_lbl or 'depresiasi' in row_lbl or 'dimiliki langsung' in row_lbl:
-                        if additions_col_idx:
-                            val = ws.cell(r, additions_col_idx).value
+                        if additions_col_idx and additions_col_idx < len(row):
+                            val = row[additions_col_idx]
                             if isinstance(val, (int, float)) and val > 0:
                                 depreciation = float(val) * unit_multiplier
                                 break
                         else:
-                            # Fallback if header not found, try columns 2 to 6 but avoid column 2, 3 which might be balance
-                            for c in range(2, 7):
-                                val = ws.cell(r, c).value
+                            for c in range(1, min(7, len(row))):
+                                val = row[c]
                                 if isinstance(val, (int, float)) and val > 0:
-                                    # Very basic heuristic: if it's too large, it might be the balance. We just pick the first we find as before.
                                     depreciation = float(val) * unit_multiplier
                                     break
                     if depreciation is not None:
@@ -233,39 +234,37 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
     target_sheets = []
     # 1. First pass: look specifically for "Revenue By Type" or "Jenis/Tipe Pendapatan" sheets (e.g. 1617000, 3617000, 1618000, 3618000)
     for sname in wb.sheetnames:
-        ws = wb[sname]
-        title = str(ws.cell(1, 1).value or ws.cell(1, 2).value or '').lower()
-        if 'party' in title or 'parties' in title or 'pihak' in title or '10%' in title:
+        if 'party' in sname.lower() or 'pihak' in sname.lower() or '10%' in sname.lower():
             continue
-        if any(p in sname for p in ['1617', '3617', '1618', '3618', '5617', '6617', '7617', '8617']) or 'revenue by type' in title or ('tipe pendapatan' in title and 'pihak' not in title):
+        if any(p in sname for p in ['1617', '3617', '1618', '3618', '5617', '6617', '7617', '8617']):
             target_sheets.append(sname)
 
     # 2. Second pass fallback: general revenue breakdown sheets excluding party sheets
     if not target_sheets:
         for sname in wb.sheetnames:
-            ws = wb[sname]
-            title = str(ws.cell(1, 1).value or ws.cell(1, 2).value or '').lower()
-            if 'party' in title or 'parties' in title or 'pihak' in title or '10%' in title:
+            if 'party' in sname.lower() or 'pihak' in sname.lower() or '10%' in sname.lower():
                 continue
             if '1616' in sname or '3616' in sname or '1619' in sname or '3619' in sname:
                 continue
-            if any(p in sname for p in ['1615', '3615', '5615', '6615']) or ('revenue' in sname.lower() and 'breakdown' in sname.lower()):
+            if any(p in sname for p in ['1615', '3615', '5615', '6615']):
                 target_sheets.append(sname)
 
     for sname in target_sheets:
         ws = wb[sname]
+        rows = list(ws.iter_rows(values_only=True))
         # Detect if table has explicit Column B for itemized product/service names
         has_col_b_header = False
-        for r_hdr in range(1, min(10, ws.max_row + 1)):
-            c2_str = str(ws.cell(r_hdr, 2).value or '').lower()
+        for r_hdr in range(min(10, len(rows))):
+            row = rows[r_hdr]
+            c2_str = str(row[1] if len(row) > 1 else '').lower()
             if 'nama produk' in c2_str or 'service or product' in c2_str or 'produk' in c2_str or 'jasa' in c2_str:
                 has_col_b_header = True
                 break
 
-        for r in range(1, ws.max_row+1):
-            cell_a = ws.cell(r, 1).value
-            cell_b = ws.cell(r, 2).value
-            cell_c = ws.cell(r, 3).value
+        for row in rows:
+            cell_a = row[0] if len(row) > 0 else None
+            cell_b = row[1] if len(row) > 1 else None
+            cell_c = row[2] if len(row) > 2 else None
             
             # Summary rows in XBRL have Column B empty when Column A is category tag
             if has_col_b_header and not cell_b:
@@ -290,6 +289,10 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
         if rev_segments:
             break
 
+    try:
+        wb.close()
+    except Exception:
+        pass
 
     return {
         'ticker': str(ticker).upper() if ticker else None,
