@@ -10384,40 +10384,56 @@ function drawSankey(code) {
 
   // --- Dimension & Scaling ---
   const maxVal = Math.max(rev, 1);
-  const getH = (v) => {
-    if (!v || v <= 0) return 0;
-    return Math.max(8, Math.min(80, (v / maxVal) * 110));
-  };
+  const hRevBase = 140;
+  const hScale = hRevBase / maxVal;
 
-  const hRev  = getH(rev);
-  const hCogs = Math.max(4, (cogs / maxVal) * 110);
-  const hGp   = Math.max(4, (gp / maxVal) * 110);
-  const hOp   = Math.max(4, (op / maxVal) * 110);
-  const hEbt  = Math.max(4, (ebt / maxVal) * 110);
-  const hNi   = Math.max(4, (ni / maxVal) * 110);
+  const hRev  = hRevBase;
+  const hCogs = Math.max(4, cogs * hScale);
+  const hGp   = Math.max(4, gp * hScale);
+  const hOp   = Math.max(4, op * hScale);
+  const hEbt  = Math.max(4, ebt * hScale);
+  const hNi   = Math.max(4, ni * hScale);
 
   // Column X Positions
-  const xSeg  = 240;
-  const xRev  = hasSeg ? 470 : 60;
+  const xSeg  = 220;
+  const xRev  = hasSeg ? 460 : 60;
   const xGp   = hasSeg ? 700 : 280;
-  const xOp   = hasSeg ? 930 : 500;
-  const xEbt  = hasSeg ? 1140 : 700;
-  const xNi   = hasSeg ? 1330 : 880;
+  const xOp   = hasSeg ? 940 : 500;
+  const xEbt  = hasSeg ? 1160 : 710;
+  const xNi   = hasSeg ? 1360 : 910;
 
-  const totalW = xNi + 200;
-  let height = 520;
+  const totalW = xNi + 190;
 
-  // Y Coordinates Cascade
+  // --- Y Coordinates Cascade (Unbroken Smooth Flow) ---
   let yRev = 90;
+  
+  // COGS Node at xGp:
   let yCogs = yRev;
-  let yGp = yRev + hCogs + 40;
-  let yOp = yGp + 75;
-  let yEbt = yOp + 55;
-  let yNi = yEbt + Math.max(15, getH(tax)) + 40;
+  
+  // Laba Bruto Node at xGp:
+  let yGp = yCogs + hCogs + 16;
 
-  if (yNi + hNi + 60 > height) {
-    height = yNi + hNi + 60;
-  }
+  // Expenses from Laba Bruto:
+  const opexSum = sellEx + gaEx + (opexRem > 0 && sellEx === 0 && gaEx === 0 ? opexRem : 0);
+  const hOpexTotal = Math.max(0, opexSum * hScale);
+
+  // Laba Usaha Node at xOp:
+  let yOp = yGp + hOpexTotal + 16;
+
+  // Finance Expense from Laba Usaha:
+  const hFinEx = Math.max(0, (finAdj > 0 ? finAdj : 0) * hScale);
+
+  // Laba Sebelum Pajak Node at xEbt:
+  let yEbt = yOp + hFinEx + 16;
+
+  // Tax Expense from Laba Sebelum Pajak:
+  const hTax = Math.max(0, tax * hScale);
+
+  // Laba Bersih Node at xNi:
+  let yNi = yEbt + hTax + 16;
+
+  let height = yNi + hNi + 60;
+  if (height < 500) height = 500;
   container.style.height = height + 'px';
 
   // Helper function to draw curved Sankey paths (Bezier links)
@@ -10426,15 +10442,15 @@ function drawSankey(code) {
     if (h1 < 2) h1 = 2;
     const dx = (x1 - x0) * 0.48;
     const fillCol = isRed ? 'url(#snkRedGrad)' : 'url(#snkGrnGrad)';
-    const opacity = isRed ? '0.70' : '0.75';
+    const opacity = isRed ? '0.72' : '0.78';
     
     return `<path d="M ${x0} ${y0} ` +
            `C ${x0 + dx} ${y0}, ${x1 - dx} ${y1}, ${x1} ${y1} ` +
            `L ${x1} ${y1 + h1} ` +
            `C ${x1 - dx} ${y1 + h1}, ${x0 + dx} ${y0 + h0}, ${x0} ${y0 + h0} Z" ` +
            `fill="${fillCol}" opacity="${opacity}" style="cursor:pointer;transition:opacity .2s" ` +
-           `onmouseover="this.style.opacity=0.92" onmouseout="this.style.opacity='${opacity}'">` +
-           `<title>${title}: ${_fmtM((h0 + h1)/2 / (110/maxVal))}</title></path>`;
+           `onmouseover="this.style.opacity=0.95" onmouseout="this.style.opacity='${opacity}'">` +
+           `<title>${title}: ${_fmtM((h0 + h1)/2 / hScale)}</title></path>`;
   };
 
   // Helper function to draw Node Rect (Vertical bar)
@@ -10490,30 +10506,33 @@ function drawSankey(code) {
     `preserveAspectRatio="xMidYMid meet" style="font-family:'IBM Plex Mono',monospace;background:transparent;min-width:${totalW}px;">` +
     `<defs>
       <linearGradient id="snkGrnGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-        <stop offset="0%" stop-color="#10b981" stop-opacity="0.80"/>
-        <stop offset="100%" stop-color="#059669" stop-opacity="0.80"/>
+        <stop offset="0%" stop-color="#10b981" stop-opacity="0.82"/>
+        <stop offset="100%" stop-color="#059669" stop-opacity="0.82"/>
       </linearGradient>
       <linearGradient id="snkRedGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-        <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.80"/>
-        <stop offset="100%" stop-color="#e11d48" stop-opacity="0.80"/>
+        <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.82"/>
+        <stop offset="100%" stop-color="#e11d48" stop-opacity="0.82"/>
       </linearGradient>
     </defs>`;
 
-  // 1. Draw Revenue Segments (Seamless stacking at Revenue bar)
+  // 1. Draw Revenue Segments (Centered stack on the left, zero gap entry at Revenue bar)
   if (hasSeg) {
-    let ySeg = yRev;
-    let yRevDst = yRev;
     const totalSegVal = revSegments.reduce((s, x) => s + x.val, 0) || rev;
+    let segHeights = revSegments.map(s => Math.max(12, (s.val / totalSegVal) * hRev));
+    let totalSegStackH = segHeights.reduce((a, b) => a + b, 0) + (revSegments.length - 1) * 10;
     
-    revSegments.forEach((seg) => {
-      const hSegDst = Math.max(3, (seg.val / totalSegVal) * hRev);
-      const hSegSrc = Math.max(14, (seg.val / maxVal) * 110);
+    let ySeg = yRev + (hRev - totalSegStackH) / 2;
+    let yRevDst = yRev;
+
+    revSegments.forEach((seg, idx) => {
+      const hSegSrc = segHeights[idx];
+      const hSegDst = (seg.val / totalSegVal) * hRev;
       
       svg += drawNodeBar(xSeg, ySeg, hSegSrc, false);
       svg += drawSideText(xSeg, ySeg + hSegSrc / 2, seg.name, seg.val, 'left', false);
       svg += drawLink(xSeg + 16, ySeg, xRev, yRevDst, hSegSrc, hSegDst, false, seg.name);
       
-      ySeg += hSegSrc + 16;
+      ySeg += hSegSrc + 10;
       yRevDst += hSegDst;
     });
   }
@@ -10532,26 +10551,26 @@ function drawSankey(code) {
 
   if (gp > 0) {
     let yGpSrc = yGp;
-    let yOpexDst = yGp - 25;
+    let yOpexDst = yGp - 20;
     
     if (sellEx > 0) {
-      const hSell = getH(sellEx);
+      const hSell = Math.max(4, sellEx * hScale);
       svg += drawLink(xGp + 16, yGpSrc, xOp, yOpexDst, hSell, hSell, true, 'Beban Sales / SGA');
       svg += drawNodeBar(xOp, yOpexDst, hSell, true);
       svg += drawSideText(xOp + 16, yOpexDst + Math.max(14, hSell)/2, 'Beban Sales / SGA', sellEx, 'right', true);
       yGpSrc += hSell;
-      yOpexDst += hSell + 20;
+      yOpexDst += hSell + 16;
     }
     if (gaEx > 0) {
-      const hGa = getH(gaEx);
+      const hGa = Math.max(4, gaEx * hScale);
       svg += drawLink(xGp + 16, yGpSrc, xOp, yOpexDst, hGa, hGa, true, 'Beban G&A');
       svg += drawNodeBar(xOp, yOpexDst, hGa, true);
       svg += drawSideText(xOp + 16, yOpexDst + Math.max(14, hGa)/2, 'Beban G&A', gaEx, 'right', true);
       yGpSrc += hGa;
-      yOpexDst += hGa + 20;
+      yOpexDst += hGa + 16;
     }
     if (opexRem > 0 && sellEx === 0 && gaEx === 0) {
-      const hOpexR = getH(opexRem);
+      const hOpexR = Math.max(4, opexRem * hScale);
       svg += drawLink(xGp + 16, yGpSrc, xOp, yOpexDst, hOpexR, hOpexR, true, 'Beban Operasional');
       svg += drawNodeBar(xOp, yOpexDst, hOpexR, true);
       svg += drawSideText(xOp + 16, yOpexDst + Math.max(14, hOpexR)/2, 'Beban Operasional', opexRem, 'right', true);
@@ -10568,9 +10587,9 @@ function drawSankey(code) {
 
     // Draw Other Operating Income entering Laba Usaha from bottom left (matching Gambar 1)
     if (otherOpInc > 0) {
-      const hOtherOp = Math.max(4, (otherOpInc / maxVal) * 110);
-      const yOtherOpSrc = yOp + hOp + 35;
-      const xOtherOpSrc = xOp - 150;
+      const hOtherOp = Math.max(4, otherOpInc * hScale);
+      const yOtherOpSrc = yOp + hOp + 30;
+      const xOtherOpSrc = xOp - 140;
       svg += drawNodeBar(xOtherOpSrc, yOtherOpSrc, hOtherOp, false);
       svg += drawSideText(xOtherOpSrc, yOtherOpSrc + Math.max(14, hOtherOp)/2, 'Pendapatan Operasi Lain', otherOpInc, 'left', false);
       svg += drawLink(xOtherOpSrc + 16, yOtherOpSrc, xOp, yOp + hOp, hOtherOp, hOtherOp, false, 'Pendapatan Operasi Lain');
@@ -10582,8 +10601,8 @@ function drawSankey(code) {
     let yOpSrc = yOp;
     
     if (finAdj > 0) {
-      const hFin = getH(finAdj);
-      const yFinDst = yOp - 30;
+      const hFin = Math.max(4, finAdj * hScale);
+      const yFinDst = yOp - 25;
       svg += drawLink(xOp + 16, yOpSrc, xEbt, yFinDst, hFin, hFin, true, 'Beban Keuangan / Non-Op');
       svg += drawNodeBar(xEbt, yFinDst, hFin, true);
       svg += drawSideText(xEbt + 16, yFinDst + Math.max(14, hFin)/2, 'Beban Keuangan', finAdj, 'right', true);
@@ -10591,7 +10610,7 @@ function drawSankey(code) {
     }
 
     // Check for Finance & Non-Operating Income (if ebt > op - finAdj)
-    const calcEbtExpected = op - finAdj;
+    const calcEbtExpected = op - (finAdj > 0 ? finAdj : 0);
     const finInc = ebt > calcEbtExpected + 1 ? (ebt - calcEbtExpected) : 0;
 
     svg += drawLink(xOp + 16, yOpSrc, xEbt, yEbt, hEbt, hEbt, false, 'Laba Sebelum Pajak');
@@ -10600,9 +10619,9 @@ function drawSankey(code) {
 
     // Draw Finance & Non-Operating Income entering Laba Sebelum Pajak from bottom left (matching Gambar 1)
     if (finInc > 0) {
-      const hFinInc = Math.max(4, (finInc / maxVal) * 110);
-      const yFinIncSrc = yEbt + hEbt + 35;
-      const xFinIncSrc = xEbt - 150;
+      const hFinInc = Math.max(4, finInc * hScale);
+      const yFinIncSrc = yEbt + hEbt + 30;
+      const xFinIncSrc = xEbt - 140;
       svg += drawNodeBar(xFinIncSrc, yFinIncSrc, hFinInc, false);
       svg += drawSideText(xFinIncSrc, yFinIncSrc + Math.max(14, hFinInc)/2, 'Pendapatan Keuangan & Non-Op', finInc, 'left', false);
       svg += drawLink(xFinIncSrc + 16, yFinIncSrc, xEbt, yEbt + hEbt, hFinInc, hFinInc, false, 'Pendapatan Keuangan & Non-Op');
@@ -10614,7 +10633,7 @@ function drawSankey(code) {
     let yEbtSrc = yEbt;
 
     if (tax > 0) {
-      const hTax = getH(tax);
+      const hTax = Math.max(4, tax * hScale);
       const yTaxDst = yEbt - 20;
       svg += drawLink(xEbt + 16, yEbtSrc, xNi, yTaxDst, hTax, hTax, true, 'Pajak Penghasilan');
       svg += drawNodeBar(xNi, yTaxDst, hTax, true);
