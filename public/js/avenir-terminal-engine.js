@@ -9100,11 +9100,54 @@ function drawValuation(code) {
     }
   }
   const arr = S[M];
-  const valid = arr.filter(x => x != null && isFinite(x));
+  const valid = arr.filter(x => x != null && isFinite(x) && x > 0);
   const cur = (() => { for (let i = arr.length - 1; i >= 0; i--) if (arr[i] != null) return arr[i]; return null; })();
-  const mean = valid.length ? valid.reduce((a, b) => a + b, 0) / valid.length : null;
-  const sd = valid.length > 1 ? Math.sqrt(valid.reduce((a, b) => a + (b - mean) ** 2, 0) / (valid.length - 1)) : null;
+
+  // Apply institutional valuation methodology (trimmed 20% outliers + log normalization for PE > 70 or < 1)
+  const normVal = (v) => {
+    if (v == null || !isFinite(v)) return null;
+    if (M === 'pe') {
+      if (v > 70) return 70 + Math.log(v - 69);
+      if (v < 1 && v > 0) return 1 - Math.log(2 - Math.max(v, 0.01));
+    }
+    return v;
+  };
+
+  const sortedNorm = valid.map(normVal).filter(x => x != null && isFinite(x)).sort((a, b) => a - b);
+  let trimmed = sortedNorm;
+  if (sortedNorm.length >= 5) {
+    const drop = Math.floor(sortedNorm.length * 0.10);
+    if (drop > 0) {
+      trimmed = sortedNorm.slice(drop, sortedNorm.length - drop);
+    }
+  }
+
+  const mean = trimmed.length ? trimmed.reduce((a, b) => a + b, 0) / trimmed.length : null;
+  const sd = trimmed.length > 1 ? Math.sqrt(trimmed.reduce((a, b) => a + (b - mean) ** 2, 0) / (trimmed.length - 1)) : null;
+  const curNorm = normVal(cur);
   const pctl = pctlOf(arr, cur);
+
+  let valStatus = 'Kisaran Wajar (Fair)';
+  let statusCol = C.amb;
+  if (curNorm != null && mean != null && sd != null) {
+    if (curNorm > mean + 2 * sd) {
+      valStatus = 'Sangat Mahal (Expensive)';
+      statusCol = C.red;
+    } else if (curNorm > mean + sd) {
+      valStatus = 'Mahal (Overvalued)';
+      statusCol = C.red;
+    } else if (curNorm < mean - 2 * sd) {
+      valStatus = 'Sangat Murah (Cheap)';
+      statusCol = C.grn;
+    } else if (curNorm < mean - sd) {
+      valStatus = 'Murah (Undervalued)';
+      statusCol = C.grn;
+    } else {
+      valStatus = 'Kisaran Wajar (Fair)';
+      statusCol = C.amb;
+    }
+  }
+
   // pembanding industri memakai agregat resmi IDX per sub-sektor.
   // P/S tidak ada di berkas itu, jadi tetap memakai median emiten sejenis.
   const locIss = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss) ? window.__TERMINAL_DB.iss.find(x => x.c === code) : null;
@@ -9146,12 +9189,11 @@ function drawValuation(code) {
   const pmLabel = (M === 'ps') ? (tSubInd || 'industri') : (IN ? IN.n : 'industri');
 
   if ($('vlHead')) {
-    const col = pctl == null ? C.mut : pctl < 30 ? C.grn : pctl > 70 ? C.red : C.amb;
     $('vlHead').innerHTML =
       `<div class="vl-kpi"><span class="k">${MN} TTM</span><span class="v">${nf(cur)}</span></div>` +
-      `<div class="vl-kpi"><span class="k">Persentil riwayat</span><span class="v" style="color:${col}">${pctl == null ? '—' : pctl.toFixed(0) + '%'}</span>` +
-      `<span class="s">${pctl == null ? '' : pctl < 30 ? 'murah relatif riwayatnya' : pctl > 70 ? 'mahal relatif riwayatnya' : 'di kisaran wajar'}</span></div>` +
-      `<div class="vl-kpi"><span class="k">Rata-rata riwayat</span><span class="v">${nf(mean)}</span></div>` +
+      `<div class="vl-kpi"><span class="k">Status Valuasi</span><span class="v" style="color:${statusCol}">${valStatus}</span>` +
+      `<span class="s">${pctl == null ? '' : 'Persentil: ' + pctl.toFixed(0) + '%'}</span></div>` +
+      `<div class="vl-kpi"><span class="k">Rata-rata Trimmed (μ)</span><span class="v">${nf(mean)}</span></div>` +
       `<div class="vl-kpi"><span class="k">${M === 'ps' ? 'Median ' : 'Sub-sektor '}${pmLabel}</span><span class="v" style="color:${C.cyn}">${nf(pmed)}</span></div>` +
       (mkt != null ? `<div class="vl-kpi"><span class="k">IHSG</span><span class="v" style="color:${C.mut}">${nf(mkt)}</span></div>` : '');
   }
@@ -9217,8 +9259,8 @@ function drawValuation(code) {
     }));
   }
   if ($('vlNote')) $('vlNote').innerHTML =
-    `${valid.length} hari bursa · rasio memakai laporan terakhir yang sudah terbit (jeda ${PUB_LAG_DAYS} hari sejak akhir periode) · kisaran wajar = rata-rata ± 1 simpangan baku` +
-    (M !== 'ps' && IN ? ` &middot; pembanding industri <b>harian</b>: rasio kuartalan IDX (sub-sektor ${F.ss} ${IN.n}) diskalakan dengan pergerakan indeks sektor &middot; sub-sektor memakai indeks sektor induknya, dan acuan pasar memakai rata-rata setara-bobot 10 indeks sektor karena riwayat IHSG yang tersedia hanya 24 hari` : '') +
+    `${valid.length} observasi · <b>Metodologi:</b> Rata-rata Trimmed (μ) & Simpangan Baku (σ) dihitung dari 80% data (membuang 20% outlier: 10% teratas & 10% terbawah). P/E >70 & <1 dinormalisasi logaritmik.` +
+    (M !== 'ps' && IN ? ` &middot; pembanding industri <b>harian</b>: rasio kuartalan IDX (sub-sektor ${F.ss} ${IN.n}) diskalakan dengan pergerakan indeks sektor.` : '') +
     (M === 'ps' && valid.length < arr.length * 0.5 ? ' · P/S terputus karena pendapatan TTM butuh 4 kuartal berurutan' : '');
 
   /* ---------- distribusi industri ---------- */
