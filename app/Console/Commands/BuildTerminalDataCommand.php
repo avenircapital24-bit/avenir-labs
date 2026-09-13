@@ -619,7 +619,8 @@ class BuildTerminalDataCommand extends Command
 
             $flowFieldsToUnaccumulate = [
                 'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
-                'net_profit', 'net_profit_parent', 'operating_cash_flow', 'investing_cash_flow',
+                'net_profit', 'net_profit_parent', 'selling_expenses', 'general_admin_expenses',
+                'interest_expense', 'depreciation', 'operating_cash_flow', 'investing_cash_flow',
                 'financing_cash_flow', 'capex', 'free_cash_flow'
             ];
 
