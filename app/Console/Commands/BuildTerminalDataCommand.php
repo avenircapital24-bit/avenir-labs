@@ -520,19 +520,19 @@ class BuildTerminalDataCommand extends Command
                     return round($idrFull / 1e9, 2);
                 }
 
-                // If $abs itself is in Full IDR (>= 1 Miliar / 1e9 full), ALWAYS divide by 1e9 to get Miliar IDR
-                if ($abs >= 1e9) {
+                // 1. Full IDR (refVal >= 100 Miliar Full IDR) -> Divide by 1e9
+                if ($refVal >= 1e11 || $abs >= 1e11) {
                     return round($f / 1e9, 2);
                 }
-                // If refVal >= 1e7 (e.g. 351,044,831 in Ribuan IDR), divide by 1e6 to get Miliar IDR (e.g. 351.04 Miliar IDR)
-                if ($refVal >= 1e7) {
+                // 2. Ribuan IDR (refVal between 100 Juta and 100 Miliar Ribuan IDR) -> Divide by 1e6
+                if ($refVal >= 1e8 || $abs >= 1e8) {
                     return round($f / 1e6, 2);
                 }
-                // If refVal >= 1e5 (e.g. 1,480,000 in Jutaan IDR), divide by 1e3 to get Miliar IDR (e.g. 1,480 Miliar IDR)
-                if ($refVal >= 1e5) {
+                // 3. Jutaan IDR (refVal between 10 Ribu and 100 Juta Jutaan IDR) -> Divide by 1e3
+                if ($refVal >= 1e4 || $abs >= 1e4) {
                     return round($f / 1e3, 2);
                 }
-                // Miliaran IDR (e.g. 351.04 Miliar IDR)
+                // 4. Miliaran IDR (refVal < 10,000 Miliar IDR) -> Already in Miliar IDR
                 return round($f, 2);
             };
 
