@@ -522,6 +522,11 @@ class BuildTerminalDataCommand extends Command
                     return round($idrFull / 1e9, 2);
                 }
 
+                // If $abs itself is in Full IDR (>= 1 Miliar / 1e9 full), ALWAYS divide by 1e9 to get Miliar IDR
+                if ($abs >= 1e9) {
+                    return round($f / 1e9, 2);
+                }
+
                 if ($refVal >= 1e8) {
                     // >= 100 Juta IDR Penuh (Full IDR e.g. 10.000.000.000) → bagi 1e9 ke Miliar
                     return round($f / 1e9, 2);
