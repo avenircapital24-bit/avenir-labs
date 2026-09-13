@@ -740,6 +740,9 @@ class BuildTerminalDataCommand extends Command
                 $ebtVal = $ebtValRaw !== null ? $ebtValRaw : ($opVal !== null ? $opVal : $niVal);
                 $interestExpense = abs((float)($getStandaloneVal($f, 'interest_expense') ?? 0));
                 $depreciationVal = abs((float)($getStandaloneVal($f, 'depreciation') ?? 0));
+                if ($depreciationVal > 1000) {
+                    $depreciationVal = round($depreciationVal / 1e6, 2);
+                }
 
                 // Standard EBITDA Formula: Operating Profit (Laba Usaha) + Depreciation & Amortization
                 $baseForEbitda = ($opVal !== null && $opVal != 0) 
@@ -749,10 +752,10 @@ class BuildTerminalDataCommand extends Command
                 $calculatedEbitda = round($baseForEbitda + $depreciationVal, 2);
                 $ebitdaValStored = $getStandaloneVal($f, 'ebitda');
 
-                if ($calculatedEbitda > 0) {
+                if ($calculatedEbitda > 0 && $calculatedEbitda < 100000) {
                     $ebitdaVal = $calculatedEbitda;
                 } else {
-                    $ebitdaVal = ($ebitdaValStored !== null && $ebitdaValStored > 0) ? $ebitdaValStored : $baseForEbitda;
+                    $ebitdaVal = ($ebitdaValStored !== null && $ebitdaValStored > 0 && $ebitdaValStored < 100000) ? $ebitdaValStored : $baseForEbitda;
                 }
                 $poValRaw = $getStandaloneVal($f, 'net_profit_parent');
                 $poVal = $poValRaw !== null ? $poValRaw : $niVal;
