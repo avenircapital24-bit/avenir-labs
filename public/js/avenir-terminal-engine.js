@@ -8917,7 +8917,7 @@ function marketIndexDaily() {
   return _MKTIX;
 }
 
-function indDailyRatio(dates, code, key) {
+function indDailyRatio(dates, code, key, secCode) {
   if (typeof INDDATA === 'undefined') return dates.map(() => null);
   const idxData = (typeof window !== "undefined" && window.__TERMINAL_DB && window.__TERMINAL_DB.IDXDATA) ? window.__TERMINAL_DB.IDXDATA : (typeof IDXDATA !== 'undefined' ? IDXDATA : null);
   if (!idxData) return dates.map(() => null);
@@ -8929,8 +8929,8 @@ function indDailyRatio(dates, code, key) {
   let lvl;
   if (isMkt) lvl = marketIndexDaily();
   else {
-    const secKey = (window.__curValSec && typeof getSecCode === 'function') ? getSecCode(window.__curValSec) : null;
-    const X = idxData[code] || (secKey ? idxData[secKey] : null) || idxData[code[0]];
+    const sKey = secCode || ((window.__curValSec && typeof getSecCode === 'function') ? getSecCode(window.__curValSec) : null);
+    const X = idxData[code] || (sKey ? idxData[sKey] : null) || idxData[code[0]];
     if (!X || !X.dates || !X.close) return dates.map(() => null);
     lvl = {}; X.dates.forEach((d, i) => { if (X.close[i] != null) lvl[d] = X.close[i]; });
   }
@@ -9125,12 +9125,13 @@ function drawValuation(code) {
   } else {
     pmed = IN && iLast >= 0 && IN[pmKey] ? IN[pmKey][iLast] : null;
   }
-  const secCode = getSecCode(F.sec);
+  const secCode = getSecCode(F.sec || (locIss ? locIss.s : null));
+  window.__curValSec = F.sec || (locIss ? locIss.s : null);
   const SECI = (typeof INDDATA !== 'undefined' && secCode) ? INDDATA.ind[secCode] : null;
   const iKey = { pe: 'pe', pb: 'pbv' }[M];
   const mKey = { pe: 'per', pb: 'pbv' }[M];
-  const subHist = (iKey && tSubInd) ? indDailyRatio(S.dates, tSubInd, iKey) : null;
-  const secHist = (iKey && secCode) ? indDailyRatio(S.dates, secCode, iKey) : null;
+  const subHist = (iKey && tSubInd) ? indDailyRatio(S.dates, tSubInd, iKey, secCode) : null;
+  const secHist = (iKey && secCode) ? indDailyRatio(S.dates, secCode, iKey, secCode) : null;
   const mktHist = mKey ? indDailyRatio(S.dates, '__mkt', mKey) : null;
 
   const mktLast = (typeof INDDATA !== 'undefined' && INDDATA.market) ? (() => { for (let i = INDDATA.market.per.length - 1; i >= 0; i--) if (INDDATA.market.per[i] != null) return i; return -1; })() : -1;
