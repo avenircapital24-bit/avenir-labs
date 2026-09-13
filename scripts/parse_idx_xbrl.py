@@ -7,6 +7,8 @@ import shutil
 import tempfile
 import openpyxl
 
+import zipfile
+
 def parse_idx_xbrl_file(filepath, original_filename=None):
     if not os.path.exists(filepath):
         return {"error": f"File not found: {filepath}"}
@@ -25,10 +27,21 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
     q_map = {'I': 'Q1', '1': 'Q1', 'II': 'Q2', '2': 'Q2', 'III': 'Q3', '3': 'Q3', 'IV': 'Q4', '4': 'Q4', 'TAHUNAN': 'Q4', 'FY': 'Q4'}
     quarter_from_fn = q_map.get(q_raw_fn) if q_raw_fn else None
 
-    # Handle openpyxl extension issue by copying to a temp file ending in .xlsx if needed
+    # Handle openpyxl extension & zip file issue
     tmp_file = None
     target_path = filepath
-    if not filepath.lower().endswith('.xlsx'):
+    if zipfile.is_zipfile(filepath):
+        try:
+            tmp_dir = tempfile.gettempdir()
+            with zipfile.ZipFile(filepath, 'r') as z:
+                xlsx_files = [f for f in z.namelist() if f.lower().endswith('.xlsx') and not os.path.basename(f).startswith('._')]
+                if xlsx_files:
+                    extracted = z.extract(xlsx_files[0], tmp_dir)
+                    tmp_file = extracted
+                    target_path = extracted
+        except Exception as e:
+            return {"error": f"Failed to extract zip file: {str(e)}"}
+    elif not filepath.lower().endswith('.xlsx'):
         tmp_dir = tempfile.gettempdir()
         tmp_file = os.path.join(tmp_dir, f"idx_parse_{os.path.basename(filepath)}.xlsx")
         shutil.copyfile(filepath, tmp_file)
