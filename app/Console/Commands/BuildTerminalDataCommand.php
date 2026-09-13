@@ -581,6 +581,10 @@ class BuildTerminalDataCommand extends Command
                 if ((!isset($cRec->revenue) || $cRec->revenue === null || (float)$cRec->revenue <= 0) && isset($cRec->operating_profit) && (float)$cRec->operating_profit > 0) {
                     $cRec->revenue = $cRec->operating_profit;
                 }
+                if (isset($cRec->operating_profit) && (float)$cRec->operating_profit > 0) {
+                    $depVal = isset($cRec->depreciation) ? abs((float)$cRec->depreciation) : 0;
+                    $cRec->ebitda = round((float)$cRec->operating_profit + $depVal, 2);
+                }
                 $allFinConverted[] = $cRec;
             }
 
