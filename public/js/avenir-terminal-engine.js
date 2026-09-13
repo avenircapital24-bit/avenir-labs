@@ -9125,10 +9125,6 @@ function drawValuation(code) {
   } else {
     pmed = IN && iLast >= 0 && IN[pmKey] ? IN[pmKey][iLast] : null;
   }
-  const pmLabel = (M === 'ps') ? (tSubInd || 'industri') : (IN ? IN.n : 'industri');
-  
-  const mktLast = (typeof INDDATA !== 'undefined' && INDDATA.market) ? (() => { for (let i = INDDATA.market.per.length - 1; i >= 0; i--) if (INDDATA.market.per[i] != null) return i; return -1; })() : -1;
-  const mkt = mktLast >= 0 ? (M === 'pe' ? INDDATA.market.per[mktLast] : M === 'pb' ? INDDATA.market.pbv[mktLast] : null) : null;
   const secCode = getSecCode(F.sec);
   const SECI = (typeof INDDATA !== 'undefined' && secCode) ? INDDATA.ind[secCode] : null;
   const iKey = { pe: 'pe', pb: 'pbv' }[M];
@@ -9136,6 +9132,17 @@ function drawValuation(code) {
   const subHist = (iKey && tSubInd) ? indDailyRatio(S.dates, tSubInd, iKey) : null;
   const secHist = (iKey && secCode) ? indDailyRatio(S.dates, secCode, iKey) : null;
   const mktHist = mKey ? indDailyRatio(S.dates, '__mkt', mKey) : null;
+
+  const mktLast = (typeof INDDATA !== 'undefined' && INDDATA.market) ? (() => { for (let i = INDDATA.market.per.length - 1; i >= 0; i--) if (INDDATA.market.per[i] != null) return i; return -1; })() : -1;
+  const mktRaw = mktLast >= 0 ? (M === 'pe' ? INDDATA.market.per[mktLast] : M === 'pb' ? INDDATA.market.pbv[mktLast] : null) : null;
+  const mktLatestVal = (mktHist && mktHist.length > 0) ? (() => { for (let i = mktHist.length - 1; i >= 0; i--) if (mktHist[i] != null) return mktHist[i]; return null; })() : null;
+  const mkt = mktLatestVal !== null ? mktLatestVal : mktRaw;
+
+  const subLatestVal = (subHist && subHist.length > 0) ? (() => { for (let i = subHist.length - 1; i >= 0; i--) if (subHist[i] != null) return subHist[i]; return null; })() : null;
+  if (M !== 'ps' && subLatestVal !== null) {
+    pmed = subLatestVal;
+  }
+  const pmLabel = (M === 'ps') ? (tSubInd || 'industri') : (IN ? IN.n : 'industri');
 
   if ($('vlHead')) {
     const col = pctl == null ? C.mut : pctl < 30 ? C.grn : pctl > 70 ? C.red : C.amb;
