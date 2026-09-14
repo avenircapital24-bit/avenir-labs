@@ -344,9 +344,19 @@ function initTerminalApp(loadScriptFn) {
   opacity: 1;
 }
 .av-app.shell {
-  max-width: 100%;
+  max-width: 1280px;
   margin: 0 auto;
   padding: 0;
+}
+@media (min-width: 1440px) {
+  .av-app.shell {
+    max-width: 1360px;
+  }
+}
+@media (max-width: 1023px) {
+  .av-app.shell {
+    max-width: 100%;
+  }
 }
 @media (max-width: 767px) {
   .terminal-page-wrapper {
