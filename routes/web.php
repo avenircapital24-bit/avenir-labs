@@ -225,6 +225,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         // Katalog Riset
         Route::delete('katalog-riset/bulk-delete', [\App\Http\Controllers\Admin\ResearchController::class, 'bulkDestroy'])->name('katalog-riset.bulk-destroy');
+        Route::post('katalog-riset/{katalog_riset}/approve', [\App\Http\Controllers\Admin\ResearchController::class, 'approve'])->name('katalog-riset.approve');
+        Route::post('katalog-riset/{katalog_riset}/reject', [\App\Http\Controllers\Admin\ResearchController::class, 'reject'])->name('katalog-riset.reject');
         Route::resource('katalog-riset', \App\Http\Controllers\Admin\ResearchController::class);
 
         // News (Berita Pasar)
