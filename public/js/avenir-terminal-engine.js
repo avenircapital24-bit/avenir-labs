@@ -10599,11 +10599,11 @@ function drawSankey(code) {
     svg += drawNodeBar(xGp, yGp, hGp, false);
     svg += drawNodeCard(xGp, yGp, hGp, 'Laba Bruto', gp, false);
 
-    // Draw Other Operating Income entering Laba Usaha from bottom left (matching Gambar 1)
+    // Draw Other Operating Income entering Laba Usaha from bottom left
     if (otherOpInc > 0) {
       const hOtherOp = Math.max(4, otherOpInc * hScale);
       const yOtherOpSrc = yOp + hOp + 30;
-      const xOtherOpSrc = xOp - 140;
+      const xOtherOpSrc = xSeg;
       svg += drawNodeBar(xOtherOpSrc, yOtherOpSrc, hOtherOp, false);
       svg += drawSideText(xOtherOpSrc, yOtherOpSrc + Math.max(14, hOtherOp)/2, 'Pendapatan Operasi Lain', otherOpInc, 'left', false);
       svg += drawLink(xOtherOpSrc + 16, yOtherOpSrc, xOp, yOp + hOp, hOtherOp, hOtherOp, false, 'Pendapatan Operasi Lain');
@@ -10631,11 +10631,11 @@ function drawSankey(code) {
     svg += drawNodeBar(xOp, yOp, hOp, false);
     svg += drawNodeCard(xOp, yOp, hOp, 'Laba Usaha', op, false);
 
-    // Draw Finance & Non-Operating Income entering Laba Sebelum Pajak from bottom left (matching Gambar 1)
+    // Draw Finance & Non-Operating Income entering Laba Sebelum Pajak from bottom left
     if (finInc > 0) {
       const hFinInc = Math.max(4, finInc * hScale);
       const yFinIncSrc = yEbt + hEbt + 30;
-      const xFinIncSrc = xEbt - 140;
+      const xFinIncSrc = xSeg;
       svg += drawNodeBar(xFinIncSrc, yFinIncSrc, hFinInc, false);
       svg += drawSideText(xFinIncSrc, yFinIncSrc + Math.max(14, hFinInc)/2, 'Pendapatan Keuangan & Non-Op', finInc, 'left', false);
       svg += drawLink(xFinIncSrc + 16, yFinIncSrc, xEbt, yEbt + hEbt, hFinInc, hFinInc, false, 'Pendapatan Keuangan & Non-Op');
