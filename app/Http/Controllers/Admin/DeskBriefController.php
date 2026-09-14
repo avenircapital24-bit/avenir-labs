@@ -437,6 +437,7 @@ class DeskBriefController extends Controller
             
             app(\App\Services\MarketIntelligence\ConfluenceService::class)->calculateAndStore($latestDate, is_array($rrgSector) ? $rrgSector : null);
 
+            \Illuminate\Support\Facades\Cache::flush();
             return back()->with('success', 'Masterlist Saham & Data Keuangan (Financial Data and Ratio) berhasil diupdate!');
         } catch (\Exception $e) {
             return back()->withErrors(['excel_file' => 'Gagal mengupload Masterlist: ' . $e->getMessage()]);
@@ -683,6 +684,9 @@ PYTHON;
                 '--force' => true
             ]);
 
+            // Clear all application cache so DeskBrief frontend updates immediately
+            \Illuminate\Support\Facades\Cache::flush();
+
             return back()
                 ->with('market_breadth_summary', $summary)
                 ->with('success', 'File Ringkasan Saham berhasil diproses & Draft otomatis diperbarui.');
@@ -850,6 +854,7 @@ PYTHON;
                 }
             }
 
+            \Illuminate\Support\Facades\Cache::flush();
             return back()->with('success', "Data Makro berhasil di-import ($count record diperbarui).");
         } catch (\Exception $e) {
             return back()->withErrors(['file_makro' => 'Gagal membaca file Excel Makro: ' . $e->getMessage()]);
