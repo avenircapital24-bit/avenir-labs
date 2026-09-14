@@ -252,10 +252,12 @@ function initTerminalApp(loadScriptFn) {
         fetchScript(`/js/avenir-terminal-data.js?v=${vCache}`, 'avenir-terminal-data-script')
             .then(() => fetchScript(`/js/avenir-terminal-engine.js?v=${vCache}`, 'avenir-terminal-engine-script'))
             .then(() => {
-                if (typeof window.bootTerminal === 'function' && !window.__TERMINAL_BOOTED__) {
-                    window.bootTerminal();
-                }
-                markComplete(maxTimeoutTimer);
+                setTimeout(() => {
+                    if (typeof window.bootTerminal === 'function') {
+                        window.bootTerminal();
+                    }
+                    markComplete(maxTimeoutTimer);
+                }, 50);
             })
             .catch(() => {
                 loadError.value = 'Gagal mengunduh script Avenir Terminal Engine atau Dataset.';

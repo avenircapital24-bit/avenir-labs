@@ -10917,6 +10917,11 @@ function fundRatio(dates, kind) {          // pe / pb dari harga harian
    sudah terinisialisasi sebelum render pertama. */
 function bootTerminal(){
   try {
+    const isDomReady = typeof document !== 'undefined' && (document.getElementById('isChart') || document.getElementById('fbody') || document.getElementById('v-financial'));
+    if (!isDomReady) {
+      setTimeout(bootTerminal, 50);
+      return;
+    }
     try {
       if (typeof AVC !== 'undefined' && AVC) { if (AVC.destroy) AVC.destroy(); AVC = null; }
       const chartObjs = [
@@ -10985,9 +10990,6 @@ function bootTerminal(){
   }
 }
 window.bootTerminal = bootTerminal;
-if (typeof window !== 'undefined' && !window.__TERMINAL_BOOTED__) {
-  bootTerminal();
-}
 
 // seedRand defined globally above
 
