@@ -9324,18 +9324,20 @@ function drawValuation(code) {
       type: 'scatter',
       data: {
         datasets: [
-          { label: 'Emiten lain', data: pts.filter(x => x.c !== code).map(x => ({ x: x[key], y: x.mc / 1000, c: x.c })), backgroundColor: 'rgba(77,208,225,.45)', pointRadius: 4 },
-          { label: code, data: pts.filter(x => x.c === code).map(x => ({ x: x[key], y: x.mc / 1000, c: x.c })), backgroundColor: C.blu, pointRadius: 8 },
+          { label: 'Emiten lain', data: pts.filter(x => x.c !== code).map(x => ({ x: x[key], y: x.mc / 1000, c: x.c })), backgroundColor: 'rgba(77,208,225,.45)', pointRadius: 4, clip: false },
+          { label: code, data: pts.filter(x => x.c === code).map(x => ({ x: x[key], y: x.mc / 1000, c: x.c })), backgroundColor: C.blu, pointRadius: 8, clip: false },
         ]
       },
       options: {
         responsive: true, maintainAspectRatio: false, animation: false,
+        clip: false,
+        layout: { padding: { top: 10, right: 15, bottom: 10, left: 10 } },
         plugins: {
           legend: { display: true, labels: { color: C.mut, boxWidth: 10 } },
           tooltip: { callbacks: { label: ctx => `${ctx.raw.c}: ${nf(ctx.raw.x)} · kap ${nf(ctx.raw.y, 1)} T` } }
         },
         scales: {
-          x: { ...grid, title: { display: true, text: { pe: 'P/E', pbv: 'P/BV', ps: 'P/S' }[key], color: C.mut } },
+          x: { ...grid, title: { display: true, text: { pe: 'P/E', pbv: 'P/BV', ps: 'P/S' }[key], color: C.mut }, grace: '5%' },
           y: { ...grid, type: 'logarithmic', title: { display: true, text: 'Kapitalisasi pasar (triliun)', color: C.mut } }
         }
       }
