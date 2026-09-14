@@ -10459,25 +10459,38 @@ function drawSankey(code) {
     return `<rect x="${x}" y="${y}" width="12" height="${mh}" rx="1.5" fill="${col}" opacity="0.95"/>`;
   };
 
-  const drawNodeBlock = (x, y, h, title, val, isRed) => {
+  const drawNodeBlock = (x, y, h, title, val, isRed, edgeType) => {
     const darkCol = isRed ? '#be123c' : '#047857';
     const lightCol = isRed ? '#f43f5e' : '#10b981';
     const mh = Math.max(4, h);
     const edgeW = 12;
     const cx = x + (nodeW / 2);
     const cy = y + mh / 2;
-    const textCol = isRed ? '#fef2f2' : '#ecfdf5';
+
+    const cardW = 110;
+    const cardH = 34;
+    const cardX = cx - (cardW / 2);
+    const cardY = cy - (cardH / 2);
+    const bgCol = 'rgba(15, 23, 42, 0.7)';
+    const borderCol = 'rgba(255, 255, 255, 0.15)';
+    const textCol = isRed ? '#fca5a5' : '#6ee7b7';
     
-    let rects = `<rect x="${x}" y="${y}" width="${nodeW}" height="${mh}" rx="2" fill="${lightCol}" opacity="0.65"/>`;
-    if (isRed) {
-      rects += `<rect x="${x + nodeW - edgeW}" y="${y}" width="${edgeW}" height="${mh}" rx="2" fill="${darkCol}" opacity="0.95"/>`;
-    } else {
-      rects += `<rect x="${x}" y="${y}" width="${edgeW}" height="${mh}" rx="2" fill="${darkCol}" opacity="0.95"/>`;
+    // Translucent block body for huge contrast against solid edges
+    let rects = `<rect x="${x}" y="${y}" width="${nodeW}" height="${mh}" rx="2" fill="${lightCol}" opacity="0.25"/>`;
+    
+    if (edgeType === 'left' || edgeType === 'both') {
+      rects += `<rect x="${x}" y="${y}" width="${edgeW}" height="${mh}" rx="2" fill="${darkCol}" opacity="1"/>`;
+    }
+    if (edgeType === 'right' || edgeType === 'both') {
+      rects += `<rect x="${x + nodeW - edgeW}" y="${y}" width="${edgeW}" height="${mh}" rx="2" fill="${darkCol}" opacity="1"/>`;
     }
 
     return rects +
-           `<text x="${cx}" y="${cy - 4}" fill="#ffffff" font-size="10.5" font-weight="700" text-anchor="middle" filter="drop-shadow(0px 1px 2px rgba(0,0,0,0.8))">${title}</text>` +
-           `<text x="${cx}" y="${cy + 10}" fill="${textCol}" font-size="9.5" font-weight="600" text-anchor="middle" filter="drop-shadow(0px 1px 2px rgba(0,0,0,0.8))">${_fmtM(val)}</text>`;
+           `<g transform="translate(${cardX}, ${cardY})">` +
+           `<rect width="${cardW}" height="${cardH}" rx="6" fill="${bgCol}" stroke="${borderCol}" stroke-width="1" style="backdrop-filter:blur(3px)"/>` +
+           `<text x="${cardW/2}" y="14" fill="#f8fafc" font-size="10.5" font-weight="600" text-anchor="middle">${title}</text>` +
+           `<text x="${cardW/2}" y="26" fill="${textCol}" font-size="9.5" font-weight="700" text-anchor="middle">${_fmtM(val)}</text>` +
+           `</g>`;
   };
 
   // Helper function to draw side text labels
@@ -10553,15 +10566,15 @@ function drawSankey(code) {
   // 2. Draw Revenue Node & Outgoing Links to COGS & Laba Bruto
   svg += drawLink(xRev + nodeW, yRev, xGp, yCogs, hCogs, hCogs, true, 'COGS / Beban Pokok');
   svg += drawLink(xRev + nodeW, yRev + hCogs, xGp, yGp, hGp, hGp, false, 'Laba Bruto');
-  svg += drawNodeBlock(xRev, yRev, hRev, 'Revenue', rev, false);
+  svg += drawNodeBlock(xRev, yRev, hRev, 'Revenue', rev, false, 'left');
 
   // 3. Draw COGS & Laba Bruto Nodes & Expenses / Other Operating Income
   if (cogs > 0) {
-    svg += drawNodeBlock(xGp, yCogs, hCogs, 'COGS', cogs, true);
+    svg += drawNodeBlock(xGp, yCogs, hCogs, 'COGS', cogs, true, 'right');
   }
 
   if (gp > 0) {
-    svg += drawNodeBlock(xGp, yGp, hGp, 'Laba Bruto', gp, false);
+    svg += drawNodeBlock(xGp, yGp, hGp, 'Laba Bruto', gp, false, 'both');
     
     let yGpSrc = yGp;
     let yOpexDst = yOp;
@@ -10609,7 +10622,7 @@ function drawSankey(code) {
 
   // 4. Draw Laba Usaha Node & Financial Expenses / Finance Income
   if (op > 0) {
-    svg += drawNodeBlock(xOp, yOp, hOp, 'Laba Usaha', op, false);
+    svg += drawNodeBlock(xOp, yOp, hOp, 'Laba Usaha', op, false, 'both');
     let yOpSrc = yOp;
     
     if (finAdj > 0) {
@@ -10640,7 +10653,7 @@ function drawSankey(code) {
 
   // 5. Draw Laba Sebelum Pajak Node & Tax Output
   if (ebt > 0) {
-    svg += drawNodeBlock(xEbt, yEbt, hEbt, 'Laba Sebelum Pajak', ebt, false);
+    svg += drawNodeBlock(xEbt, yEbt, hEbt, 'Laba Sebelum Pajak', ebt, false, 'both');
     let yEbtSrc = yEbt;
 
     if (tax > 0) {
@@ -10657,7 +10670,7 @@ function drawSankey(code) {
 
   // 6. Draw Laba Bersih Node & Card at Bottom Right
   if (ni > 0) {
-    svg += drawNodeBlock(xNi, yNi, hNi, 'Laba Bersih', ni, false);
+    svg += drawNodeBlock(xNi, yNi, hNi, 'Laba Bersih', ni, false, 'left');
   }
 
   svg += `</svg>`;
