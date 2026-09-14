@@ -135,8 +135,9 @@
         </noscript>
 
         <script>
-            // Fallback timeout for mobile webviews (Safari, In-App Browsers, Email links)
+            // Fallback timeout for mobile webviews & slow network (Safari, In-App Browsers, Email links)
             setTimeout(function() {
+                if (window.__vue_mounted) return;
                 var appEl = document.getElementById('app');
                 if (appEl && (!appEl.children || appEl.children.length === 0 || (appEl.children.length === 1 && appEl.children[0].id === 'inertia-loader-fallback'))) {
                     appEl.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80vh;padding:24px;text-align:center;color:#e2e8f0;font-family:sans-serif;">' +
@@ -146,7 +147,7 @@
                         '<button onclick="window.location.reload(true)" style="background:#10b981;color:#ffffff;border:none;padding:10px 22px;border-radius:8px;font-weight:600;font-size:14px;cursor:pointer;box-shadow:0 4px 12px rgba(16,185,129,0.3);">Muat Ulang Halaman</button>' +
                         '</div>';
                 }
-            }, 6000);
+            }, 12000);
         </script>
 
         <!-- Google AdSense (defer agar tidak blocking page load) -->
