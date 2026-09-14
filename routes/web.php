@@ -34,7 +34,9 @@ Route::get('/artikel/{slug}', [HomeController::class, 'artikelDetail'])->name('a
 Route::get('/news', [HomeController::class, 'news'])->name('news');
 Route::get('/news/{slug}', [HomeController::class, 'newsDetail'])->name('news.detail');
 Route::get('/api/market-chart/{symbol}', [HomeController::class, 'marketChartApi'])->name('api.market-chart');
-Route::get('/avenir-terminal', [\App\Http\Controllers\DeskBriefController::class, 'terminal'])->name('avenir-terminal');
+Route::get('/avenir-terminal', [\App\Http\Controllers\DeskBriefController::class, 'terminal'])
+    ->middleware(['auth', 'verified', 'premium'])
+    ->name('avenir-terminal');
 
 // Protected Routes (Memerlukan Login)
 Route::middleware(['auth'])->group(function () {
@@ -43,13 +45,16 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/katalog/{id}/comments', [\App\Http\Controllers\CommentController::class, 'store'])->name('comments.store');
     Route::post('/katalog/{id}/bookmark', [\App\Http\Controllers\BookmarkController::class, 'toggle'])->name('katalog.bookmark');
 
-    // Market Intelligence (Desk Brief)
-    Route::get('/desk-brief', [\App\Http\Controllers\DeskBriefController::class, 'index'])->name('desk-brief.index');
-    Route::get('/desk-brief/what-changed', [\App\Http\Controllers\DeskBriefController::class, 'whatChanged'])->name('desk-brief.what-changed');
-    Route::get('/desk-brief/ownership-intelligence', [\App\Http\Controllers\DeskBriefController::class, 'ownership'])->name('desk-brief.ownership');
-    Route::get('/desk-brief/terminal', [\App\Http\Controllers\DeskBriefController::class, 'terminal'])->name('desk-brief.terminal');
-    Route::get('/api/emiten/{symbol}/financials', [\App\Http\Controllers\DeskBriefController::class, 'emitenFinancials'])->name('api.emiten.financials');
-    Route::get('/api/emiten/{symbol}/profile-ownership', [\App\Http\Controllers\DeskBriefController::class, 'emitenProfileOwnership'])->name('api.emiten.profile-ownership');
+    // Market Intelligence is available only to verified, active subscribers.
+    // hasActivePremium() also includes an active seven-day trial.
+    Route::middleware(['verified', 'premium'])->group(function () {
+        Route::get('/desk-brief', [\App\Http\Controllers\DeskBriefController::class, 'index'])->name('desk-brief.index');
+        Route::get('/desk-brief/what-changed', [\App\Http\Controllers\DeskBriefController::class, 'whatChanged'])->name('desk-brief.what-changed');
+        Route::get('/desk-brief/ownership-intelligence', [\App\Http\Controllers\DeskBriefController::class, 'ownership'])->name('desk-brief.ownership');
+        Route::get('/desk-brief/terminal', [\App\Http\Controllers\DeskBriefController::class, 'terminal'])->name('desk-brief.terminal');
+        Route::get('/api/emiten/{symbol}/financials', [\App\Http\Controllers\DeskBriefController::class, 'emitenFinancials'])->name('api.emiten.financials');
+        Route::get('/api/emiten/{symbol}/profile-ownership', [\App\Http\Controllers\DeskBriefController::class, 'emitenProfileOwnership'])->name('api.emiten.profile-ownership');
+    });
 
     // Personal User Watchlist (Saham Favorit Pilihan User)
     Route::get('/watchlist', [\App\Http\Controllers\WatchlistController::class, 'myWatchlist'])->name('watchlist.index');
@@ -65,16 +70,25 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/interaction/{type}/{id}/share', [\App\Http\Controllers\InteractionController::class, 'incrementShare'])->name('interaction.share');
 });
 
-Route::get('/desk-brief-mockup', [\App\Http\Controllers\DeskBriefController::class, 'mockup'])->name('desk-brief.mockup');
-Route::get('/desk-brief/ownership-intelligence-mockup', [\App\Http\Controllers\DeskBriefController::class, 'ownershipMockup'])->name('desk-brief.ownership-mockup');
+Route::get('/desk-brief-mockup', [\App\Http\Controllers\DeskBriefController::class, 'mockup'])
+    ->middleware(['auth', 'verified', 'premium'])
+    ->name('desk-brief.mockup');
+Route::get('/desk-brief/ownership-intelligence-mockup', [\App\Http\Controllers\DeskBriefController::class, 'ownershipMockup'])
+    ->middleware(['auth', 'verified', 'premium'])
+    ->name('desk-brief.ownership-mockup');
 
 // Menu ke-4 Market Intelligence: Watchlist Screener Harian BEI (29 Strategi)
-Route::get('/desk-brief/watchlist', [\App\Http\Controllers\WatchlistController::class, 'index'])->name('desk-brief.watchlist');
-Route::get('/api/watchlist/stock/{symbol}', [\App\Http\Controllers\WatchlistController::class, 'showStock'])->name('watchlist.api.stock');
+Route::get('/desk-brief/watchlist', [\App\Http\Controllers\WatchlistController::class, 'index'])
+    ->middleware(['auth', 'verified', 'premium'])
+    ->name('desk-brief.watchlist');
+Route::get('/api/watchlist/stock/{symbol}', [\App\Http\Controllers\WatchlistController::class, 'showStock'])
+    ->middleware(['auth', 'verified', 'premium'])
+    ->name('watchlist.api.stock');
 
-// Public API: Ownership Intelligence data (membaca JSON file langsung, tanpa auth admin)
-Route::get('/desk-brief/ownership-intelligence/data', [\App\Http\Controllers\Admin\OwnershipController::class, 'getOwnershipData'])->name('desk-brief.ownership.public-data');
-Route::get('/desk-brief/ownership-intelligence/history', [\App\Http\Controllers\Admin\OwnershipController::class, 'getOwnershipHistoryData'])->name('desk-brief.ownership.history-data');
+Route::middleware(['auth', 'verified', 'premium'])->group(function () {
+    Route::get('/desk-brief/ownership-intelligence/data', [\App\Http\Controllers\Admin\OwnershipController::class, 'getOwnershipData'])->name('desk-brief.ownership.public-data');
+    Route::get('/desk-brief/ownership-intelligence/history', [\App\Http\Controllers\Admin\OwnershipController::class, 'getOwnershipHistoryData'])->name('desk-brief.ownership.history-data');
+});
 
 Route::get('/js/avenir-terminal-data.js', function () {
     $path = public_path('js/avenir-terminal-data.js');
@@ -87,7 +101,7 @@ Route::get('/js/avenir-terminal-data.js', function () {
         'Pragma' => 'no-cache',
         'Expires' => '0',
     ]);
-});
+})->middleware(['auth', 'verified', 'premium']);
 
 Route::get('/js/avenir-terminal-engine.js', function () {
     $path = public_path('js/avenir-terminal-engine.js');
@@ -100,7 +114,7 @@ Route::get('/js/avenir-terminal-engine.js', function () {
         'Pragma' => 'no-cache',
         'Expires' => '0',
     ]);
-});
+})->middleware(['auth', 'verified', 'premium']);
 
 Route::get('/js/avenir-terminal-data-extended.js', function () {
     $path = public_path('js/avenir-terminal-data-extended.js');
@@ -116,9 +130,11 @@ Route::get('/js/avenir-terminal-data-extended.js', function () {
         'Pragma' => 'no-cache',
         'Expires' => '0',
     ]);
-});
+})->middleware(['auth', 'verified', 'premium']);
 
-Route::get('/api/terminal/realtime-chart/{symbol}', [\App\Http\Controllers\DeskBriefController::class, 'realtimeChart'])->name('terminal.realtime-chart');
+Route::get('/api/terminal/realtime-chart/{symbol}', [\App\Http\Controllers\DeskBriefController::class, 'realtimeChart'])
+    ->middleware(['auth', 'verified', 'premium'])
+    ->name('terminal.realtime-chart');
 
 // Market Tickers API for News Marquee
 Route::get('/api/market-tickers', [\App\Http\Controllers\EmitenHubController::class, 'tickers'])->name('emiten.tickers');
