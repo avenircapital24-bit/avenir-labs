@@ -586,7 +586,7 @@ class BuildTerminalDataCommand extends Command
                 if ((!isset($cRec->revenue) || $cRec->revenue === null || (float)$cRec->revenue <= 0) && isset($cRec->operating_profit) && (float)$cRec->operating_profit > 0) {
                     $cRec->revenue = $cRec->operating_profit;
                 }
-                if (isset($cRec->operating_profit) && (float)$cRec->operating_profit > 0) {
+                if ((!isset($cRec->ebitda) || $cRec->ebitda === null || (float)$cRec->ebitda == 0) && isset($cRec->operating_profit) && (float)$cRec->operating_profit != 0) {
                     $depVal = isset($cRec->depreciation) ? abs((float)$cRec->depreciation) : 0;
                     $cRec->ebitda = round((float)$cRec->operating_profit + $depVal, 2);
                 }
@@ -753,13 +753,12 @@ class BuildTerminalDataCommand extends Command
                     ? $opVal 
                     : (($ebtVal !== null && $ebtVal != 0) ? ($ebtVal + $interestExpense) : ($niVal ?? 0));
 
-                $calculatedEbitda = round($baseForEbitda + $depreciationVal, 2);
                 $ebitdaValStored = $getStandaloneVal($f, 'ebitda');
 
-                if ($calculatedEbitda !== null && ($opVal !== null || $ebtVal !== null)) {
-                    $ebitdaVal = $calculatedEbitda;
-                } else if ($ebitdaValStored !== null) {
+                if ($ebitdaValStored !== null && $ebitdaValStored != 0) {
                     $ebitdaVal = $ebitdaValStored;
+                } else if ($opVal !== null || $ebtVal !== null) {
+                    $ebitdaVal = round($baseForEbitda + $depreciationVal, 2);
                 } else {
                     $ebitdaVal = $niVal ?? 0;
                 }
