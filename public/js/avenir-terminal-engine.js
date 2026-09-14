@@ -9295,7 +9295,19 @@ function drawValuation(code) {
     const i = validPeers.findIndex(x => x.c === code);
     return i < 0 ? null : { r: i + 1, n: validPeers.length };
   })();
-  const md = validPeers.length ? validPeers[Math.floor(validPeers.length / 2)][key] : null;
+  let md = null;
+  if (validPeers.length) {
+    let tMc = 0, tImpl = 0;
+    validPeers.forEach(x => {
+      // Pengecualian outlier ekstrem sesuai dengan standar cap-weighted backend
+      if (x.mc > 0 && x[key] > 0.5 && (key !== 'pe' || x[key] < 150)) {
+        tMc += x.mc;
+        tImpl += (x.mc / x[key]);
+      }
+    });
+    if (tImpl > 0) md = tMc / tImpl;
+    else md = validPeers[Math.floor(validPeers.length / 2)][key];
+  }
 
   if ($('vlRank')) {
     const mn = { pe: 'P/E', pbv: 'P/BV', ps: 'P/S' }[key];
