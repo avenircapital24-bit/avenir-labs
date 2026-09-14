@@ -575,6 +575,24 @@ const headlinesPasar = computed(() => {
         </div>
       </section>
 
+      <!-- SEO / ABOUT AVENIR SECTION (Crucial for AdSense "Low value content" Fix) -->
+      <section class="max-w-[1360px] mx-auto px-5 pt-12 pb-20">
+        <div class="border border-slate-800/50 rounded-2xl p-8 bg-slate-900/20 backdrop-blur-sm">
+          <h2 class="text-xl font-bold text-white mb-4">Tentang Avenir Research: Platform Riset Pasar Modal Institusi</h2>
+          <div class="prose prose-invert max-w-none text-slate-400 text-sm leading-relaxed space-y-4">
+            <p>
+              <strong>Avenir Research</strong> (researchavenir.com) adalah platform riset ekuitas dan inteligensi pasar modal Indonesia yang didedikasikan untuk memberikan data komprehensif, analisis mendalam, dan proyeksi pasar berstandar institusi kepada para investor dan profesional keuangan. Kami menyajikan berbagai publikasi eksklusif mulai dari <em>Outlook IHSG</em>, analisis sektor industri perbankan, energi, dan konsumen, hingga ringkasan aksi korporasi emiten yang tercatat di Bursa Efek Indonesia (BEI).
+            </p>
+            <p>
+              Dengan misi untuk mendemokratisasi akses terhadap informasi pasar modal berkualitas premium, Avenir menyediakan ekosistem terpadu yang mencakup <strong>Katalog Riset Ekuitas</strong>, <strong>Ownership Intelligence</strong> (analisis kepemilikan institusional), serta <strong>Avenir Terminal</strong> untuk pemantauan data emiten dan indikator makroekonomi secara aktual. Seluruh konten riset dan opini pasar kami disusun oleh tim analis bersertifikasi dengan metodologi yang ketat, memastikan setiap investor – baik ritel maupun institusional – dapat membuat keputusan investasi yang lebih cerdas dan berbasis data objektif.
+            </p>
+            <p>
+              Bagi Anda yang mencari insight pasar terbaru, silahkan eksplorasi kategori <Link href="/news" class="text-emerald-400 hover:underline">Berita Pasar</Link> dan <Link href="/katalog" class="text-emerald-400 hover:underline">Katalog Riset</Link> kami. Kami berkomitmen untuk terus mematuhi standar etika pasar modal yang ketat serta menyajikan konten yang orisinal, bermanfaat, dan memiliki nilai guna yang tinggi bagi perkembangan ekosistem investasi di Indonesia.
+            </p>
+          </div>
+        </div>
+      </section>
+
     </div>
   </AppLayout>
 </template>

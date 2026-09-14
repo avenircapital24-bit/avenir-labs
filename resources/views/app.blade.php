@@ -114,6 +114,26 @@
     <body class="font-sans antialiased bg-[#090b0a] text-slate-100 min-h-screen">
         @inertia
 
+        <!-- SEO / Bot Fallback for AdSense and Search Engines -->
+        <noscript>
+            <div style="padding: 20px; font-family: sans-serif; color: #333; background: #fff;">
+                <h1>Avenir Research</h1>
+                <p>Avenir Research (researchavenir.com) adalah platform riset ekuitas dan inteligensi pasar modal Indonesia yang didedikasikan untuk memberikan data komprehensif, analisis mendalam, dan proyeksi pasar berstandar institusi kepada para investor dan profesional keuangan.</p>
+                <p>Kami menyajikan publikasi eksklusif mulai dari Outlook IHSG, analisis sektor industri perbankan, energi, dan konsumen, hingga ringkasan aksi korporasi emiten yang tercatat di Bursa Efek Indonesia (BEI).</p>
+                <h2>Navigasi Utama</h2>
+                <ul>
+                    <li><a href="/katalog">Katalog Riset Premium</a></li>
+                    <li><a href="/news">Berita Pasar Terbaru</a></li>
+                    <li><a href="/tentang">Tentang Kami</a></li>
+                    <li><a href="/privacy-policy">Kebijakan Privasi</a></li>
+                    <li><a href="/syarat-penggunaan">Syarat &amp; Ketentuan Penggunaan</a></li>
+                    <li><a href="/mitra">Tim Analis Kami</a></li>
+                </ul>
+                <p>Dengan misi untuk mendemokratisasi akses terhadap informasi pasar modal berkualitas premium, Avenir menyediakan ekosistem terpadu yang mencakup Katalog Riset Ekuitas, Ownership Intelligence (analisis kepemilikan institusional), serta Avenir Terminal untuk pemantauan data emiten dan indikator makroekonomi secara aktual.</p>
+                <p>Seluruh konten riset dan opini pasar kami disusun oleh tim analis bersertifikasi dengan metodologi yang ketat, memastikan setiap investor – baik ritel maupun institusional – dapat membuat keputusan investasi yang lebih cerdas dan berbasis data objektif.</p>
+            </div>
+        </noscript>
+
         <script>
             // Fallback timeout for mobile webviews (Safari, In-App Browsers, Email links)
             setTimeout(function() {
