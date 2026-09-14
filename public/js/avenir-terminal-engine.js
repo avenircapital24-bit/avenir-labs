@@ -10325,7 +10325,12 @@ function drawSankey(code) {
 
   const cogs   = Math.max(0, rev - gp);
   const opex   = Math.max(0, gp - op);
-  const finAdj = op - ebt;
+  
+  let finAdj = Math.abs(getLatestVal(F.interest_expense || [], null));
+  if (finAdj === 0 && op > ebt) {
+      finAdj = op - ebt;
+  }
+  
   const tax    = Math.max(0, ebt - ni);
 
   const sellExRaw = Math.abs(getLatestVal(F.selling_expenses || [], null));
@@ -10528,8 +10533,9 @@ function drawSankey(code) {
   };
 
   // --- SVG Creation ---
-  let svg = `<svg width="${totalW}" height="${height}" viewBox="0 0 ${totalW} ${height}" ` +
-    `preserveAspectRatio="xMidYMid meet" style="font-family:'IBM Plex Mono',monospace;background:transparent;min-width:${totalW}px;">` +
+  container.style.height = (height + 120) + 'px';
+  let svg = `<svg width="${totalW}" height="${height + 120}" viewBox="0 -100 ${totalW} ${height + 120}" ` +
+    `preserveAspectRatio="xMidYMid meet" style="font-family:'IBM Plex Mono',monospace;background:transparent;min-width:${totalW}px;margin-top:20px;">` +
     `<defs>
       <linearGradient id="snkGrnGrad" x1="0%" y1="0%" x2="100%" y2="0%">
         <stop offset="0%" stop-color="#10b981" stop-opacity="0.82"/>
