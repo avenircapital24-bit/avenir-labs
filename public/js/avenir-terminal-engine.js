@@ -10979,12 +10979,15 @@ function bootTerminal(){
     console.error('bootTerminal execution warning:', err);
   } finally {
     if (typeof window !== 'undefined') {
+      window.__TERMINAL_BOOTED__ = true;
       window.dispatchEvent(new CustomEvent('terminal-booted', { detail: { active: active } }));
     }
   }
 }
 window.bootTerminal = bootTerminal;
-bootTerminal();
+if (typeof window !== 'undefined' && !window.__TERMINAL_BOOTED__) {
+  bootTerminal();
+}
 
 // seedRand defined globally above
 

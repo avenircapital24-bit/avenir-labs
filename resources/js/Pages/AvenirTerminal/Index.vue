@@ -223,6 +223,9 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+    if (typeof window !== 'undefined') {
+        window.__TERMINAL_BOOTED__ = false;
+    }
     if (progressInterval) clearInterval(progressInterval);
     if (maxTimeoutTimer) clearTimeout(maxTimeoutTimer);
     if (bootedListener) window.removeEventListener('terminal-booted', bootedListener);
@@ -249,7 +252,7 @@ function initTerminalApp(loadScriptFn) {
         fetchScript(`/js/avenir-terminal-data.js?v=${vCache}`, 'avenir-terminal-data-script')
             .then(() => fetchScript(`/js/avenir-terminal-engine.js?v=${vCache}`, 'avenir-terminal-engine-script'))
             .then(() => {
-                if (typeof window.bootTerminal === 'function') {
+                if (typeof window.bootTerminal === 'function' && !window.__TERMINAL_BOOTED__) {
                     window.bootTerminal();
                 }
                 markComplete(maxTimeoutTimer);
