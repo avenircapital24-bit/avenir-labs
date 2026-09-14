@@ -1529,25 +1529,20 @@ class BuildTerminalDataCommand extends Command
 
         $calcWeightedPe = function ($stockList) use ($calcMedian) {
             if (empty($stockList)) return null;
-            $totalMc = 0;
+            $totalHistMc = 0;
             $totalNi = 0;
             foreach ($stockList as $st) {
-                $mc = $st['mc'] ?? 0;
                 $pe = $st['pe'] ?? null;
                 $ni = $st['ni'] ?? null;
-                if ($mc > 0) {
-                    if ($ni !== null && $ni > 0) {
-                        $totalMc += $mc;
-                        $totalNi += $ni;
-                    } elseif ($pe !== null && $pe > 0.5 && $pe < 150) {
-                        $impliedNi = $mc / $pe;
-                        $totalMc += $mc;
-                        $totalNi += $impliedNi;
-                    }
+                // Hanya masukkan emiten dengan laba positif dan PE valid (trimming ekstrem > 150)
+                if ($ni !== null && $ni > 0 && $pe !== null && $pe > 0.5 && $pe < 150) {
+                    $histMc = $pe * $ni; // Rekonstruksi historical Market Cap
+                    $totalHistMc += $histMc;
+                    $totalNi += $ni;
                 }
             }
-            if ($totalNi > 0 && $totalMc > 0) {
-                $res = $totalMc / $totalNi;
+            if ($totalNi > 0 && $totalHistMc > 0) {
+                $res = $totalHistMc / $totalNi;
                 if ($res >= 1.0 && $res <= 100.0) {
                     return round($res, 2);
                 }
@@ -1558,25 +1553,20 @@ class BuildTerminalDataCommand extends Command
 
         $calcWeightedPbv = function ($stockList) use ($calcMedian) {
             if (empty($stockList)) return null;
-            $totalMc = 0;
+            $totalHistMc = 0;
             $totalEq = 0;
             foreach ($stockList as $st) {
-                $mc = $st['mc'] ?? 0;
                 $pbv = $st['pbv'] ?? null;
                 $eq = $st['eq'] ?? null;
-                if ($mc > 0) {
-                    if ($eq !== null && $eq > 0) {
-                        $totalMc += $mc;
-                        $totalEq += $eq;
-                    } elseif ($pbv !== null && $pbv > 0.05 && $pbv < 30) {
-                        $impliedEq = $mc / $pbv;
-                        $totalMc += $mc;
-                        $totalEq += $impliedEq;
-                    }
+                // Hanya masukkan emiten dengan ekuitas positif dan PBV valid
+                if ($eq !== null && $eq > 0 && $pbv !== null && $pbv > 0.05 && $pbv < 30) {
+                    $histMc = $pbv * $eq; // Rekonstruksi historical Market Cap
+                    $totalHistMc += $histMc;
+                    $totalEq += $eq;
                 }
             }
-            if ($totalEq > 0 && $totalMc > 0) {
-                $res = $totalMc / $totalEq;
+            if ($totalEq > 0 && $totalHistMc > 0) {
+                $res = $totalHistMc / $totalEq;
                 if ($res >= 0.1 && $res <= 30.0) {
                     return round($res, 2);
                 }
