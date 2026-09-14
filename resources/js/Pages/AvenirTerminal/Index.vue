@@ -128,14 +128,12 @@ onMounted(() => {
         }
     }, 120000);
 
-    // Force purge stale in-memory datasets when mounting or updating versions
-    const CURRENT_VERSION = '3.2.1';
-    if (window.__TERMINAL_VERSION !== CURRENT_VERSION) {
-        window.__TERMINAL_VERSION = CURRENT_VERSION;
-        try {
-            if (window.__TERMINAL_DB) delete window.__TERMINAL_DB;
-        } catch (e) {}
-    }
+    // Force purge stale in-memory datasets on every mount
+    try {
+        if (window.__TERMINAL_DB) delete window.__TERMINAL_DB;
+        const oldDataScript = document.getElementById('avenir-terminal-data-script');
+        if (oldDataScript) oldDataScript.remove();
+    } catch (e) {}
 
     const cssLink = document.getElementById('avenir-terminal-css') || document.createElement('link');
     if (!cssLink.parentNode) {
@@ -236,12 +234,6 @@ onUnmounted(() => {
 
 function initTerminalApp(loadScriptFn) {
     requestAnimationFrame(() => {
-        if (typeof window.bootTerminal === 'function' && verifyDataLoaded()) {
-            window.bootTerminal();
-            markComplete(maxTimeoutTimer);
-            return;
-        }
-
         loaderSubtitle.value = 'Menyiapkan Master Dataset Emiten BEI & Engine Grafik...';
         
         const fetchScript = loadScriptFn || ((src, id) => new Promise((resolve, reject) => {
@@ -253,7 +245,7 @@ function initTerminalApp(loadScriptFn) {
             document.head.appendChild(s);
         }));
 
-        const vCache = '3.4.0_' + Math.floor(Date.now() / 60000);
+        const vCache = Date.now();
         fetchScript(`/js/avenir-terminal-data.js?v=${vCache}`, 'avenir-terminal-data-script')
             .then(() => fetchScript(`/js/avenir-terminal-engine.js?v=${vCache}`, 'avenir-terminal-engine-script'))
             .then(() => {
