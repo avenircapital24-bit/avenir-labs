@@ -8957,13 +8957,28 @@ function indDailyRatio(dates, code, key, secCode) {
     const effK = Math.max(0, k);
     if (lastL == null || !av[effK] || !av[effK].base) return null;
 
-    let ratio = lastL / av[effK].base;
+    let targetV = av[effK].v;
+    let targetBase = av[effK].base;
+
+    // Smooth linear interpolation between quarterly publication dates
+    if (effK + 1 < av.length && d > av[effK].t) {
+      const t1 = new Date(av[effK].t).getTime();
+      const t2 = new Date(av[effK + 1].t).getTime();
+      const td = new Date(d).getTime();
+      if (t2 > t1) {
+        const factor = Math.min(1, Math.max(0, (td - t1) / (t2 - t1)));
+        targetV = av[effK].v + factor * (av[effK + 1].v - av[effK].v);
+        targetBase = av[effK].base + factor * (av[effK + 1].base - av[effK].base);
+      }
+    }
+
+    let ratio = lastL / targetBase;
     if (!isFinite(ratio) || ratio <= 0) return null;
 
     if (ratio < 0.5) ratio = 0.5;
     if (ratio > 1.8) ratio = 1.8;
 
-    let out = Math.round(av[effK].v * ratio * 1000) / 1000;
+    let out = Math.round(targetV * ratio * 1000) / 1000;
     return out;
   });
 }
