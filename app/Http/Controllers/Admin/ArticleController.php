@@ -16,22 +16,59 @@ class ArticleController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Article::query()->with('author');
+        $query = Article::query()->with(['user.roles', 'author.roles']);
 
-        if (!auth()->user()->hasRole('admin')) {
+        if (!auth()->user()->hasAnyRole(['admin', 'tim_internal'])) {
             $query->where('user_id', auth()->id());
         }
 
-        if ($request->has('search') && $request->search != '') {
-            $query->where('title', 'like', '%' . $request->search . '%')
-                  ->orWhere('category', 'like', '%' . $request->search . '%');
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', '%' . $search . '%')
+                  ->orWhere('category', 'like', '%' . $search . '%')
+                  ->orWhereHas('user', function ($sq) use ($search) {
+                      $sq->where('name', 'like', '%' . $search . '%');
+                  });
+            });
         }
+
+        if ($request->filled('status') && $request->status !== 'all') {
+            $status = $request->status;
+            if (in_array($status, ['pending', 'pending_approval', 'menunggu_approval'])) {
+                $query->whereIn('status', ['pending', 'pending_approval', 'menunggu_approval']);
+            } else {
+                $query->where('status', $status);
+            }
+        }
+
+        if ($request->filled('author_type') && $request->author_type !== 'all') {
+            if ($request->author_type === 'mitra') {
+                $query->whereHas('user.roles', function ($rq) {
+                    $rq->where('name', 'mitra');
+                });
+            } elseif ($request->author_type === 'internal') {
+                $query->whereHas('user.roles', function ($rq) {
+                    $rq->whereIn('name', ['admin', 'tim_internal']);
+                });
+            }
+        }
+
+        $countQuery = clone $query;
+        $statusCounts = [
+            'all' => (clone $countQuery)->count(),
+            'published' => (clone $countQuery)->where('status', 'published')->count(),
+            'pending' => (clone $countQuery)->whereIn('status', ['pending', 'pending_approval', 'menunggu_approval'])->count(),
+            'draft' => (clone $countQuery)->where('status', 'draft')->count(),
+            'rejected' => (clone $countQuery)->where('status', 'rejected')->count(),
+        ];
 
         $articles = $query->orderBy('created_at', 'desc')->paginate(10)->withQueryString();
 
         return Inertia::render('Admin/Articles/Index', [
             'articles' => $articles,
-            'filters' => $request->only('search')
+            'filters' => $request->only(['search', 'status', 'author_type']),
+            'statusCounts' => $statusCounts,
         ]);
     }
 
