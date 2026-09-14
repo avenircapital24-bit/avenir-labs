@@ -75,10 +75,12 @@ class ValidateTerminalDataCommand extends Command
 
             $hasIssue = false;
 
-            // 1. Sanity Check Scaling Unit Valuasi (Mencegah PER > 500x atau PER < -500x jika laba positif)
-            if ($per !== null && $per > 500) {
+            // 1. Sanity Check Scaling Unit Valuasi (Mencegah PER > 2000x akibat kesalahan pembagi unit Scaling IDR)
+            if ($per !== null && $per > 2000) {
                 $errors[] = "[{$code}] P/E TTM terdistorsi ekstrem: {$per}x (Kemungkinan kesalahan pembagi unit Scaling IDR).";
                 $hasIssue = true;
+            } elseif ($per !== null && $per > 500) {
+                $warnings[] = "[{$code}] P/E TTM sangat tinggi: {$per}x (Micro-cap dengan laba bersih kecil).";
             }
 
             // 2. Sanity Check Balance Sheet Equation (|Assets - (Liabilities + Equity)| / Assets > 5%)
