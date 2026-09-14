@@ -83,19 +83,19 @@ class HomeController extends Controller
                 ->get();
         }
 
+        $newsIds = $dbNews->pluck('id');
+        $tickerMap = \Illuminate\Support\Facades\DB::table('article_ticker')
+            ->join('tickers', 'article_ticker.ticker_id', '=', 'tickers.id')
+            ->whereIn('article_ticker.article_id', $newsIds)
+            ->pluck('tickers.symbol', 'article_ticker.article_id');
+
         $headlinesPasar = [];
         foreach ($dbNews as $news) {
             $tickerTag = 'AVENIR';
             if (preg_match('/^[A-Z]{4}/', $news->title, $match)) {
                 $tickerTag = $match[0];
-            } else {
-                $tickerRelation = \Illuminate\Support\Facades\DB::table('article_ticker')
-                    ->join('tickers', 'article_ticker.ticker_id', '=', 'tickers.id')
-                    ->where('article_ticker.article_id', $news->id)
-                    ->first();
-                if ($tickerRelation) {
-                    $tickerTag = $tickerRelation->symbol;
-                }
+            } elseif (isset($tickerMap[$news->id])) {
+                $tickerTag = $tickerMap[$news->id];
             }
 
             $headlinesPasar[] = [
@@ -134,7 +134,7 @@ class HomeController extends Controller
      */
     public function katalog()
     {
-        $researches = Research::with(['author', 'emiten'])->select([
+        $researchCollection = Research::with(['author', 'emiten'])->select([
             'id',
             'title',
             'ticker',
@@ -160,14 +160,18 @@ class HomeController extends Controller
             'created_at',
             'updated_at'
         ])->withCount(['likes', 'polyComments', 'comments', 'shares'])
-        ->orderBy('updated_at', 'desc')->orderBy('created_at', 'desc')->get()->map(function ($r) {
+        ->orderBy('updated_at', 'desc')->orderBy('created_at', 'desc')->get();
+
+        $authorIds = $researchCollection->pluck('author_id')->filter()->unique();
+        $authorPositions = \Illuminate\Support\Facades\DB::table('user_profiles')
+            ->whereIn('user_id', $authorIds)
+            ->pluck('position', 'user_id');
+
+        $researches = $researchCollection->map(function ($r) use ($authorPositions) {
             $r->company_name = $r->emiten ? $r->emiten->company_name : null;
             $r->comments_count = $r->poly_comments_count + $r->comments_count;
             
-            $authorProfilePos = null;
-            if ($r->author_id) {
-                $authorProfilePos = \Illuminate\Support\Facades\DB::table('user_profiles')->where('user_id', $r->author_id)->value('position');
-            }
+            $authorProfilePos = $r->author_id ? ($authorPositions[$r->author_id] ?? null) : null;
             $r->author_role = $authorProfilePos ?: ($r->author_role ?: ($r->author && $r->author->hasRole('mitra') ? 'Research Partner' : 'Senior Equity Analyst'));
 
             return $r;
@@ -669,7 +673,7 @@ class HomeController extends Controller
             ->whereNotNull('author_id')
             ->orderBy('published_at', 'desc')
             ->orderBy('id', 'desc')
-            ->take(200)
+            ->take(50)
             ->get();
 
         $rssNews = News::with('author')
@@ -678,7 +682,7 @@ class HomeController extends Controller
             ->whereNull('author_id')
             ->orderBy('published_at', 'desc')
             ->orderBy('id', 'desc')
-            ->take(200)
+            ->take(50)
             ->get();
 
         $newsList = $inHouseNews->concat($rssNews)
