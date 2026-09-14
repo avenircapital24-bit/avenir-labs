@@ -10545,7 +10545,7 @@ function drawSankey(code) {
   if (hasSeg) {
     const totalSegVal = revSegments.reduce((s, x) => s + x.val, 0) || rev;
     let segHeights = revSegments.map(s => Math.max(12, (s.val / totalSegVal) * hRev));
-    let totalSegStackH = segHeights.reduce((a, b) => a + b, 0) + (revSegments.length - 1) * 10;
+    let totalSegStackH = segHeights.reduce((a, b) => a + b, 0) + (revSegments.length - 1) * 35;
     
     let ySeg = yRev + (hRev - totalSegStackH) / 2;
     let yRevDst = yRev;
@@ -10558,7 +10558,7 @@ function drawSankey(code) {
       svg += drawLink(xSeg, ySeg, xRev, yRevDst, hSegSrc, hSegDst, false, seg.name);
       svg += drawNodeEdge(xSeg, ySeg, hSegSrc, false);
       
-      ySeg += hSegSrc + 10;
+      ySeg += hSegSrc + 35;
       yRevDst += hSegDst;
     });
   }
@@ -10577,7 +10577,7 @@ function drawSankey(code) {
     svg += drawNodeBlock(xGp, yGp, hGp, 'Laba Bruto', gp, false, 'both');
     
     let yGpSrc = yGp;
-    let yOpexDst = yOp;
+    let yOpexDst = yGp - hOpexTotal - 50;
     
     if (sellEx > 0) {
       const hSell = Math.max(4, sellEx * hScale);
@@ -10585,7 +10585,7 @@ function drawSankey(code) {
       svg += drawNodeEdge(xOp - 12, yOpexDst, hSell, true);
       svg += drawSideText(xOp, yOpexDst + Math.max(4, hSell)/2, 'Beban Sales / SGA', sellEx, 'right', true, true);
       yGpSrc += hSell;
-      yOpexDst += hSell + 16;
+      yOpexDst += hSell + 20;
     }
     if (gaEx > 0) {
       const hGa = Math.max(4, gaEx * hScale);
@@ -10593,7 +10593,7 @@ function drawSankey(code) {
       svg += drawNodeEdge(xOp - 12, yOpexDst, hGa, true);
       svg += drawSideText(xOp, yOpexDst + Math.max(4, hGa)/2, 'Beban G&A', gaEx, 'right', true, true);
       yGpSrc += hGa;
-      yOpexDst += hGa + 16;
+      yOpexDst += hGa + 20;
     }
     if (opexRem > 0 && sellEx === 0 && gaEx === 0) {
       const hOpexR = Math.max(4, opexRem * hScale);
@@ -10607,7 +10607,7 @@ function drawSankey(code) {
     const calcOpExpected = gp - sellEx - gaEx;
     const otherOpInc = op > calcOpExpected + 1 ? (op - calcOpExpected) : 0;
     
-    svg += drawLink(xGp + nodeW, yGpSrc, xOp, yOp + hOpexTotal, hOp, hOp, false, 'Laba Usaha');
+    svg += drawLink(xGp + nodeW, yGpSrc, xOp, yOp, hOp, hOp, false, 'Laba Usaha');
 
     // Draw Other Operating Income entering Laba Usaha from bottom left
     if (otherOpInc > 0) {
@@ -10627,7 +10627,7 @@ function drawSankey(code) {
     
     if (finAdj > 0) {
       const hFin = Math.max(4, finAdj * hScale);
-      const yFinDst = yOp - 25;
+      const yFinDst = yOp - hFin - 40;
       svg += drawLink(xOp + nodeW, yOpSrc, xEbt, yFinDst, hFin, hFin, true, 'Beban Keuangan / Non-Op');
       svg += drawNodeEdge(xEbt - 12, yFinDst, hFin, true);
       svg += drawSideText(xEbt, yFinDst + Math.max(4, hFin)/2, 'Beban Keuangan', finAdj, 'right', true, true);
@@ -10658,7 +10658,7 @@ function drawSankey(code) {
 
     if (tax > 0) {
       const hTax = Math.max(4, tax * hScale);
-      const yTaxDst = yEbt - 20;
+      const yTaxDst = yEbt - hTax - 40;
       svg += drawLink(xEbt + nodeW, yEbtSrc, xNi, yTaxDst, hTax, hTax, true, 'Pajak Penghasilan');
       svg += drawNodeEdge(xNi - 12, yTaxDst, hTax, true);
       svg += drawSideText(xNi, yTaxDst + Math.max(4, hTax)/2, 'Pajak Penghasilan', tax, 'right', true, true);
