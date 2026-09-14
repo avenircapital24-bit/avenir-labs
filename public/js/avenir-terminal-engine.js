@@ -8937,7 +8937,10 @@ function indDailyRatio(dates, code, key, secCode) {
   const ds = Object.keys(lvl).sort();
   if (ds.length === 0) return dates.map(() => null);
 
-  const levelAt = t => { for (let i = 0; i < ds.length; i++) if (ds[i] >= t) return lvl[ds[i]]; return null; };
+  const levelAt = t => {
+    for (let i = 0; i < ds.length; i++) if (ds[i] >= t) return lvl[ds[i]];
+    return ds.length > 0 ? lvl[ds[ds.length - 1]] : null;
+  };
   const av = INDDATA.periods.map((p, i) => {
     const t = new Date(Date.parse(p) + PUB_LAG_DAYS * 864e5).toISOString().slice(0, 10);
     return { t, v: arr[i], base: levelAt(t) };
@@ -8945,21 +8948,22 @@ function indDailyRatio(dates, code, key, secCode) {
 
   if (av.length === 0) return dates.map(() => null);
 
-  let k = -1, lastL = null;
+  let k = 0, lastL = null;
   return dates.map(d => {
     while (k + 1 < av.length && av[k + 1].t <= d) k++;
     if (lvl[d] != null) {
       lastL = lvl[d];
     }
-    if (k < 0 || lastL == null || !av[k].base) return null;
+    const effK = Math.max(0, k);
+    if (lastL == null || !av[effK] || !av[effK].base) return null;
 
-    let ratio = lastL / av[k].base;
+    let ratio = lastL / av[effK].base;
     if (!isFinite(ratio) || ratio <= 0) return null;
 
     if (ratio < 0.5) ratio = 0.5;
     if (ratio > 1.8) ratio = 1.8;
 
-    let out = Math.round(av[k].v * ratio * 1000) / 1000;
+    let out = Math.round(av[effK].v * ratio * 1000) / 1000;
     return out;
   });
 }
