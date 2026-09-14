@@ -124,7 +124,7 @@ class AuthController extends Controller
                 return redirect()->route('verification.notice');
             }
 
-            return redirect()->back();
+            return redirect()->intended(route('dashboard'));
         } else {
             if (Auth::attempt($request->only('email', 'password'), true)) {
                 $request->session()->regenerate();
@@ -142,7 +142,7 @@ class AuthController extends Controller
                     return redirect()->route('verification.notice');
                 }
 
-                return redirect()->back();
+                return redirect()->intended(route('dashboard'));
             }
         }
 

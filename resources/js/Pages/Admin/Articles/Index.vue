@@ -6,7 +6,7 @@ import DataTable from '@/Components/DataTable.vue';
 import { 
   Plus, Trash2, LibraryBig, Crown, Star, CheckCircle, 
   Eye, X, Edit2, FileText, Search, Code, Image as ImageIcon, ShieldCheck,
-  XCircle, AlertTriangle
+  XCircle, AlertTriangle, Filter
 } from '@lucide/vue';
 import Swal from 'sweetalert2';
 
@@ -15,7 +15,14 @@ const props = defineProps({
     type: Object,
     required: true
   },
-  filters: Object
+  filters: {
+    type: Object,
+    default: () => ({ search: '', status: 'all', author_type: 'all' })
+  },
+  statusCounts: {
+    type: Object,
+    default: () => ({ all: 0, published: 0, pending: 0, draft: 0, rejected: 0 })
+  }
 });
 
 const headers = [
@@ -30,6 +37,35 @@ const headers = [
 const selectedItems = ref([]);
 const reviewingArticle = ref(null);
 const activeReviewTab = ref('content'); // content, seo, raw
+const activeTab = ref(props.filters?.status || 'all');
+const authorTypeFilter = ref(props.filters?.author_type || 'all');
+const searchInput = ref(props.filters?.search || '');
+
+const isMitra = (item) => {
+  if (!item) return false;
+  const authorObj = typeof item.author === 'object' ? item.author : (item.user || null);
+  if (authorObj && authorObj.roles) {
+    return authorObj.roles.some(r => r.name === 'mitra');
+  }
+  const roleStr = item.author_role || '';
+  return roleStr.toLowerCase().includes('mitra') || roleStr.toLowerCase().includes('partner');
+};
+
+const filterByStatus = (statusKey) => {
+  activeTab.value = statusKey;
+  applyFilters();
+};
+
+const applyFilters = () => {
+  router.get(route('admin.articles.index'), {
+    search: searchInput.value,
+    status: activeTab.value,
+    author_type: authorTypeFilter.value
+  }, {
+    preserveState: true,
+    preserveScroll: true
+  });
+};
 
 const openReviewModal = (item) => {
   reviewingArticle.value = item;
@@ -186,6 +222,67 @@ const handleBulkDelete = async () => {
         </div>
       </div>
 
+      <!-- Filter Controls Row (Tabs Status + Filter Penulis) -->
+      <div class="bg-[#101513] border border-slate-800/80 rounded-2xl p-4 space-y-4 shadow-xl">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800/60 pb-3">
+          <!-- Status Tabs -->
+          <div class="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin scrollbar-thumb-slate-700">
+            <button 
+              @click="filterByStatus('all')" 
+              :class="['px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer', activeTab === 'all' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-sm' : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200']"
+            >
+              <span>Semua</span>
+              <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-800 text-slate-300 font-mono">{{ statusCounts?.all || 0 }}</span>
+            </button>
+            <button 
+              @click="filterByStatus('pending')" 
+              :class="['px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer', activeTab === 'pending' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm' : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200']"
+            >
+              <span>Menunggu Approval</span>
+              <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-500/30 text-amber-200 font-mono">{{ statusCounts?.pending || 0 }}</span>
+            </button>
+            <button 
+              @click="filterByStatus('published')" 
+              :class="['px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer', activeTab === 'published' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-sm' : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200']"
+            >
+              <span>Published</span>
+              <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-emerald-500/30 text-emerald-200 font-mono">{{ statusCounts?.published || 0 }}</span>
+            </button>
+            <button 
+              @click="filterByStatus('rejected')" 
+              :class="['px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer', activeTab === 'rejected' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40 shadow-sm' : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200']"
+            >
+              <span>Perlu Revisi</span>
+              <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-rose-500/30 text-rose-200 font-mono">{{ statusCounts?.rejected || 0 }}</span>
+            </button>
+            <button 
+              @click="filterByStatus('draft')" 
+              :class="['px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer', activeTab === 'draft' ? 'bg-slate-700/50 text-slate-200 border border-slate-600/40 shadow-sm' : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200']"
+            >
+              <span>Draft</span>
+              <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-700 text-slate-300 font-mono">{{ statusCounts?.draft || 0 }}</span>
+            </button>
+          </div>
+
+          <!-- Author Filter Select -->
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-xs font-medium text-slate-400 flex items-center gap-1">
+              <Filter class="w-3.5 h-3.5 text-slate-400" />
+              Penulis:
+            </span>
+            <select 
+              v-model="authorTypeFilter" 
+              @change="applyFilters"
+              class="bg-[#161c19] text-xs font-semibold text-slate-200 border border-slate-700 rounded-xl px-3 py-1.5 focus:border-emerald-500 focus:outline-none cursor-pointer"
+            >
+              <option value="all">Semua Penulis</option>
+              <option value="mitra">Khusus Mitra / Research Partner</option>
+              <option value="internal">Khusus Tim Internal / Admin</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
       <div class="grid grid-cols-1 gap-8 items-start">
         <!-- Articles List -->
         <div>
@@ -195,15 +292,21 @@ const handleBulkDelete = async () => {
             :pagination="articles.links"
             selectable
             v-model:selectedItems="selectedItems"
-            search-placeholder="Cari judul artikel atau kategori..."
+            search-placeholder="Cari judul artikel, kategori, atau nama penulis..."
             search-key="title"
             @edit="handleEdit"
             @delete="handleDelete"
           >
             <template #cell(author)="{ item }">
-              <span class="font-medium text-slate-200">
-                {{ typeof item.author === 'object' && item.author !== null ? item.author.name : item.author }}
-              </span>
+              <div class="flex items-center gap-2">
+                <span class="font-medium text-slate-200">
+                  {{ typeof item.author === 'object' && item.author !== null ? item.author.name : item.author }}
+                </span>
+                <span v-if="isMitra(item)" class="inline-flex items-center gap-1 px-2 py-0.5 bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 rounded-md text-[10px] font-bold">
+                  <ShieldCheck class="w-3 h-3 text-cyan-400" />
+                  Mitra
+                </span>
+              </div>
             </template>
 
             <template #cell(status)="{ item }">

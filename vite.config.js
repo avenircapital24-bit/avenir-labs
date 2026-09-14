@@ -21,6 +21,7 @@ export default defineConfig({
     ],
     build: {
         copyPublicDir: false,
+        emptyOutDir: false,
     },
     server: {
         host: '127.0.0.1',

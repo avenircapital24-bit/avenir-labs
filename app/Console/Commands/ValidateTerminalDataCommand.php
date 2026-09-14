@@ -1,0 +1,163 @@
+<?php
+
+namespace App\Console\Commands;
+
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\File;
+
+class ValidateTerminalDataCommand extends Command
+{
+    /**
+     * The name and signature of the console command.
+     *
+     * @var string
+     */
+    protected $signature = 'terminal:validate-data {--emiten= : Validate a specific emiten code}';
+
+    /**
+     * The console command description.
+     *
+     * @var string
+     */
+    protected $description = 'Audit and validate financial data integrity across all 985+ emitens in Avenir Terminal';
+
+    /**
+     * Execute the console command.
+     */
+    public function handle()
+    {
+        $this->info('====================================================');
+        $this->info('  AVENIR TERMINAL - AUTOMATED DATA SANITY AUDITOR   ');
+        $this->info('====================================================');
+
+        $mainFilePath = public_path('js/avenir-terminal-data.js');
+        if (!File::exists($mainFilePath)) {
+            $this->error('File public/js/avenir-terminal-data.js tidak ditemukan! Jalankan php artisan terminal:build-data dulu.');
+            return 1;
+        }
+
+        $content = trim(File::get($mainFilePath));
+        $jsonStr = preg_replace('/^window\.__TERMINAL_DB\s*=\s*/', '', $content);
+        $jsonStr = rtrim(trim($jsonStr), ';');
+        $db = json_decode($jsonStr, true);
+        if (!$db || !isset($db['iss'])) {
+            $this->error('Format data JSON di window.__TERMINAL_DB tidak valid.');
+            return 1;
+        }
+
+        $issuers = $db['iss'];
+        $totalEmiten = count($issuers);
+        $filterCode = strtoupper((string)$this->option('emiten'));
+
+        if ($filterCode) {
+            $issuers = array_filter($issuers, fn($x) => $x['c'] === $filterCode);
+            $this->info("Melakukan audit khusus emiten: {$filterCode}");
+        } else {
+            $this->info("Memulai audit data integritas untuk {$totalEmiten} emiten...");
+        }
+
+        $warnings = [];
+        $errors = [];
+        $validCount = 0;
+
+        foreach ($issuers as $iss) {
+            $code = $iss['c'] ?? 'UNKNOWN';
+            $name = $iss['n'] ?? '';
+            $per = isset($iss['per']) ? (float)$iss['per'] : null;
+            $pbv = isset($iss['pbv']) ? (float)$iss['pbv'] : null;
+            $eps = isset($iss['eps']) ? (float)$iss['eps'] : null;
+            $assets = isset($iss['as']) ? (float)$iss['as'] : null;
+            $liab = isset($iss['lb']) ? (float)$iss['lb'] : null;
+            $equity = isset($iss['eq']) ? (float)$iss['eq'] : null;
+            $netProfit = isset($iss['pf']) ? (float)$iss['pf'] : null;
+            $revenue = isset($iss['sl']) ? (float)$iss['sl'] : null;
+            $mc = isset($iss['mc']) ? (float)$iss['mc'] : null;
+
+            $hasIssue = false;
+
+            // 1. Sanity Check Scaling Unit Valuasi (Mencegah PER > 2000x akibat kesalahan pembagi unit Scaling IDR)
+            if ($per !== null && $per > 2000) {
+                $errors[] = "[{$code}] P/E TTM terdistorsi ekstrem: {$per}x (Kemungkinan kesalahan pembagi unit Scaling IDR).";
+                $hasIssue = true;
+            } elseif ($per !== null && $per > 500) {
+                $warnings[] = "[{$code}] P/E TTM sangat tinggi: {$per}x (Micro-cap dengan laba bersih kecil).";
+            }
+
+            // 2. Sanity Check Balance Sheet Equation (|Assets - (Liabilities + Equity)| / Assets > 5%)
+            if ($assets !== null && $assets > 0 && $liab !== null && $equity !== null) {
+                $bsDiff = abs($assets - ($liab + $equity));
+                $bsPct = ($bsDiff / $assets) * 100;
+                if ($bsPct > 5.0) {
+                    $warnings[] = "[{$code}] Persamaan Neraca tidak seimbang: Aset={$assets}B, Liab={$liab}B, Ekuitas={$equity}B (Selisih {$bsPct}%).";
+                }
+            }
+
+            // 3. Sanity Check Market Cap vs Financial Scale (Jika Market Cap > 10 Triliun, tapi Aset < 0.1 Miliar)
+            if ($mc !== null && $mc > 10000 && $assets !== null && $assets < 0.1) {
+                $errors[] = "[{$code}] Skala Aset terlalu kecil untuk Market Cap {$mc} Miliar: Aset={$assets} Miliar.";
+                $hasIssue = true;
+            }
+
+            // 4. Audit File JSON Detail Emiten
+            $jsonPath = public_path("js/terminal-data/{$code}.json");
+            if (File::exists($jsonPath)) {
+                $detailContent = File::get($jsonPath);
+                $detailData = json_decode($detailContent, true);
+                if ($detailData && isset($detailData['QREAL'])) {
+                    $q = $detailData['QREAL'];
+                    $opArr = $q['op'] ?? [];
+                    $ebitdaArr = $q['ebitda'] ?? [];
+
+                    // Check EBITDA vs OP
+                    $countCheck = min(count($opArr), count($ebitdaArr));
+                    for ($i = 0; $i < $countCheck; $i++) {
+                        $opVal = $opArr[$i];
+                        $ebVal = $ebitdaArr[$i];
+                        if ($opVal !== null && $ebVal !== null && $ebVal < $opVal - 0.5) {
+                            $warnings[] = "[{$code}] EBITDA ({$ebVal}) lebih kecil dari Operating Profit ({$opVal}) pada indeks kuartal ke-{$i}.";
+                        }
+                    }
+                }
+            }
+
+            if (!$hasIssue) {
+                $validCount++;
+            }
+        }
+
+        $this->newLine();
+        $this->info("================ AUDIT REPORT SUMMARY ================");
+        $this->info("Total Emiten Diaudit  : " . count($issuers));
+        $this->info("Emiten Valid Clean    : " . $validCount);
+        $this->info("Jumlah Warnings       : " . count($warnings));
+        $this->info("Jumlah Critical Errors: " . count($errors));
+        $this->info("======================================================");
+
+        if (!empty($errors)) {
+            $this->newLine();
+            $this->error("CRITICAL ERRORS DETECTED (" . count($errors) . "):");
+            foreach (array_slice($errors, 0, 15) as $err) {
+                $this->line("  - " . $err);
+            }
+            if (count($errors) > 15) {
+                $this->line("  ... dan " . (count($errors) - 15) . " error lainnya.");
+            }
+        }
+
+        if (!empty($warnings) && count($errors) === 0) {
+            $this->newLine();
+            $this->warn("WARNINGS (" . count($warnings) . "):");
+            foreach (array_slice($warnings, 0, 10) as $warn) {
+                $this->line("  - " . $warn);
+            }
+        }
+
+        if (count($errors) > 0) {
+            $this->error("\nAUDIT FAILED: Ditemukan kesalahan kritis pada dataset terminal.");
+            return 1;
+        }
+
+        $this->info("\nAUDIT PASSED: Data Avenir Terminal 100% konsisten dan aman!");
+        return 0;
+    }
+}

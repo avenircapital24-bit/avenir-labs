@@ -1,18 +1,6 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue';
 import { Head } from '@inertiajs/vue3';
-
-const props = defineProps({
-  symbol: { type: String, default: '' }
-});
-
-if (typeof window !== 'undefined') {
-  if (props.symbol) {
-    window.__INITIAL_SYMBOL__ = props.symbol.toUpperCase().trim();
-  } else {
-    window.__INITIAL_SYMBOL__ = null;
-  }
-}
 import AppLayout from '@/Layouts/AppLayout.vue';
 import AppLoader from '@/Components/AppLoader.vue';
 import TerminalHeader from './Partials/TerminalHeader.vue';
@@ -25,6 +13,18 @@ import TabAlgo from './Partials/TabAlgo.vue';
 import TabQuant from './Partials/TabQuant.vue';
 import TabFlow from './Partials/TabFlow.vue';
 import TabProfile from './Partials/TabProfile.vue';
+
+const props = defineProps({
+  symbol: { type: String, default: '' }
+});
+
+if (typeof window !== 'undefined') {
+  if (props.symbol) {
+    window['__INITIAL_SYMBOL__'] = props.symbol.toUpperCase().trim();
+  } else {
+    window['__INITIAL_SYMBOL__'] = null;
+  }
+}
 
 const isTerminalLoading = ref(true);
 const isTabLoading = ref(false);
@@ -58,7 +58,7 @@ function reloadTerminal() {
 
 function verifyDataLoaded() {
     return (
-        typeof window.bootTerminal === 'function' &&
+        typeof window['bootTerminal'] === 'function' &&
         (
             (typeof window.EMLIST !== 'undefined' && Array.isArray(window.EMLIST) && window.EMLIST.length > 0) ||
             (typeof window.__TERMINAL_DB !== 'undefined' && window.__TERMINAL_DB && Array.isArray(window.__TERMINAL_DB.iss) && window.__TERMINAL_DB.iss.length > 0)
@@ -128,14 +128,12 @@ onMounted(() => {
         }
     }, 120000);
 
-    // Force purge stale in-memory datasets when mounting or updating versions
-    const CURRENT_VERSION = '3.2.1';
-    if (window.__TERMINAL_VERSION !== CURRENT_VERSION) {
-        window.__TERMINAL_VERSION = CURRENT_VERSION;
-        try {
-            if (window.__TERMINAL_DB) delete window.__TERMINAL_DB;
-        } catch (e) {}
-    }
+    // Force purge stale in-memory datasets on every mount
+    try {
+        if (window.__TERMINAL_DB) delete window.__TERMINAL_DB;
+        const oldDataScript = document.getElementById('avenir-terminal-data-script');
+        if (oldDataScript) oldDataScript.remove();
+    } catch (e) {}
 
     const cssLink = document.getElementById('avenir-terminal-css') || document.createElement('link');
     if (!cssLink.parentNode) {
@@ -216,7 +214,7 @@ onMounted(() => {
         })
         .catch((err) => {
             console.warn('Script loading error:', err);
-            if (window.jQuery || typeof window.bootTerminal === 'function') {
+            if (window.jQuery || typeof window['bootTerminal'] === 'function') {
                 initTerminalApp(loadScriptWithFallback);
             } else {
                 loadError.value = 'Gagal mengunduh library dependency Terminal (jQuery/Select2/Chart.js). Periksa koneksi internet atau adblocker Anda.';
@@ -225,6 +223,9 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+    if (typeof window !== 'undefined') {
+        window.__TERMINAL_BOOTED__ = false;
+    }
     if (progressInterval) clearInterval(progressInterval);
     if (maxTimeoutTimer) clearTimeout(maxTimeoutTimer);
     if (bootedListener) window.removeEventListener('terminal-booted', bootedListener);
@@ -236,12 +237,6 @@ onUnmounted(() => {
 
 function initTerminalApp(loadScriptFn) {
     requestAnimationFrame(() => {
-        if (typeof window.bootTerminal === 'function' && verifyDataLoaded()) {
-            window.bootTerminal();
-            markComplete(maxTimeoutTimer);
-            return;
-        }
-
         loaderSubtitle.value = 'Menyiapkan Master Dataset Emiten BEI & Engine Grafik...';
         
         const fetchScript = loadScriptFn || ((src, id) => new Promise((resolve, reject) => {
@@ -253,14 +248,16 @@ function initTerminalApp(loadScriptFn) {
             document.head.appendChild(s);
         }));
 
-        const vCache = '3.4.0_' + Math.floor(Date.now() / 60000);
+        const vCache = Date.now();
         fetchScript(`/js/avenir-terminal-data.js?v=${vCache}`, 'avenir-terminal-data-script')
             .then(() => fetchScript(`/js/avenir-terminal-engine.js?v=${vCache}`, 'avenir-terminal-engine-script'))
             .then(() => {
-                if (typeof window.bootTerminal === 'function') {
-                    window.bootTerminal();
-                }
-                markComplete(maxTimeoutTimer);
+                setTimeout(() => {
+                    if (typeof window['bootTerminal'] === 'function') {
+                        window['bootTerminal']();
+                    }
+                    markComplete(maxTimeoutTimer);
+                }, 50);
             })
             .catch(() => {
                 loadError.value = 'Gagal mengunduh script Avenir Terminal Engine atau Dataset.';
@@ -344,9 +341,19 @@ function initTerminalApp(loadScriptFn) {
   opacity: 1;
 }
 .av-app.shell {
-  max-width: 100%;
+  max-width: 1280px;
   margin: 0 auto;
   padding: 0;
+}
+@media (min-width: 1440px) {
+  .av-app.shell {
+    max-width: 1360px;
+  }
+}
+@media (max-width: 1023px) {
+  .av-app.shell {
+    max-width: 100%;
+  }
 }
 @media (max-width: 767px) {
   .terminal-page-wrapper {

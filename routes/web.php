@@ -177,6 +177,12 @@ Route::get('/disclosure-radar', [\App\Http\Controllers\DisclosureController::cla
 Route::get('/p/{slug}', [\App\Http\Controllers\PageController::class, 'show'])->name('page.show');
 Route::get('/tentang', [HomeController::class, 'tentang'])->name('tentang');
 Route::get('/mitra', [HomeController::class, 'mitra'])->name('mitra');
+Route::get('/mitra/contributor', function () {
+    if (auth()->check() && auth()->user()->hasRole('mitra')) {
+        return redirect()->route('mitra.dashboard');
+    }
+    return redirect()->route('mitra');
+})->name('mitra.contributor');
 Route::get('/langganan', [HomeController::class, 'langganan'])->name('langganan');
 
 
@@ -239,6 +245,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         // Katalog Riset
         Route::delete('katalog-riset/bulk-delete', [\App\Http\Controllers\Admin\ResearchController::class, 'bulkDestroy'])->name('katalog-riset.bulk-destroy');
+        Route::post('katalog-riset/{katalog_riset}/approve', [\App\Http\Controllers\Admin\ResearchController::class, 'approve'])->name('katalog-riset.approve');
+        Route::post('katalog-riset/{katalog_riset}/reject', [\App\Http\Controllers\Admin\ResearchController::class, 'reject'])->name('katalog-riset.reject');
         Route::resource('katalog-riset', \App\Http\Controllers\Admin\ResearchController::class);
 
         // News (Berita Pasar)

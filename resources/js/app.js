@@ -1,12 +1,30 @@
 import '../css/app.css';
 import './bootstrap';
 
-import { createInertiaApp } from '@inertiajs/vue3';
+import { createInertiaApp, router } from '@inertiajs/vue3';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createApp, h } from 'vue';
 import { ZiggyVue } from '../../vendor/tightenco/ziggy';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+
+// Auto reload page if dynamic Vite chunk fails to load after deployment
+window.addEventListener('error', (e) => {
+    if (e.message && (
+        e.message.includes('Failed to fetch dynamically imported module') || 
+        e.message.includes('Importing a module script failed') ||
+        e.message.includes('Loading chunk')
+    )) {
+        console.warn('Chunk load error detected, reloading page to get fresh assets...');
+        window.location.reload();
+    }
+}, true);
+
+router.on('exception', (event) => {
+    if (event.detail.error?.message?.includes('dynamically imported module')) {
+        window.location.reload();
+    }
+});
 
 createInertiaApp({
     title: (title) => `${title} - ${appName}`,
@@ -16,6 +34,7 @@ createInertiaApp({
             import.meta.glob('./Pages/**/*.vue'),
         ),
     setup({ el, App, props, plugin }) {
+<<<<<<< HEAD
         // A verification link is commonly opened in a separate mail tab. Share
         // its successful activation with any tab still showing the prompt.
         if (new URLSearchParams(window.location.search).get('verified') === '1') {
@@ -35,6 +54,9 @@ createInertiaApp({
             window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
         }
 
+=======
+        window.__vue_mounted = true;
+>>>>>>> origin/live
         return createApp({ render: () => h(App, props) })
             .use(plugin)
             .use(ZiggyVue)

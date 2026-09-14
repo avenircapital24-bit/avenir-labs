@@ -49,8 +49,10 @@ jobs:
             # 5. Jalankan migrasi database & command terkait
             php artisan migrate --force || true
             php artisan db:seed --class=RoleAndPermissionSeeder --force || true
-            php artisan optimize:clear || true
-            php artisan view:clear || true
+            php artisan config:cache || true
+            php artisan route:cache || true
+            php artisan event:cache || true
+            php artisan view:cache || true
             php artisan queue:restart || true
 
             # Command berat di-comment agar CI/CD deployment cepat (< 1 menit). Dipindah ke Cronjob / Scheduler:
