@@ -10412,14 +10412,14 @@ function drawSankey(code) {
   const gap = 160;
 
   // Column X Positions
-  const xSeg  = 160;
-  const xRev  = hasSeg ? xSeg + gap : 60;
+  const xSeg  = 280;
+  const xRev  = hasSeg ? xSeg + gap : 80;
   const xGp   = xRev + nodeW + gap;
   const xOp   = xGp + nodeW + gap;
   const xEbt  = xOp + nodeW + gap;
   const xNi   = xEbt + nodeW + gap;
 
-  const totalW = xNi + 240;
+  const totalW = xNi + 350;
 
   let yRev = 90;
   let yCogs = yRev;
@@ -10464,13 +10464,9 @@ function drawSankey(code) {
     const lightCol = isRed ? '#f43f5e' : '#10b981';
     const mh = Math.max(4, h);
     const edgeW = 12;
-    const cardW = 110;
-    const cardH = 34;
-    const cardX = x + (nodeW / 2) - (cardW / 2);
-    const cardY = y + mh / 2 - (cardH / 2);
-    const bgCol = 'rgba(15, 23, 42, 0.6)';
-    const borderCol = 'rgba(255, 255, 255, 0.1)';
-    const textCol = isRed ? '#fca5a5' : '#6ee7b7';
+    const cx = x + (nodeW / 2);
+    const cy = y + mh / 2;
+    const textCol = isRed ? '#fef2f2' : '#ecfdf5';
     
     let rects = `<rect x="${x}" y="${y}" width="${nodeW}" height="${mh}" rx="2" fill="${lightCol}" opacity="0.65"/>`;
     if (isRed) {
@@ -10480,11 +10476,8 @@ function drawSankey(code) {
     }
 
     return rects +
-           `<g transform="translate(${cardX}, ${cardY})">` +
-           `<rect width="${cardW}" height="${cardH}" rx="6" fill="${bgCol}" stroke="${borderCol}" stroke-width="1" style="backdrop-filter:blur(2px)"/>` +
-           `<text x="${cardW/2}" y="14" fill="#f8fafc" font-size="10.5" font-weight="600" text-anchor="middle">${title}</text>` +
-           `<text x="${cardW/2}" y="26" fill="${textCol}" font-size="9.5" font-weight="700" text-anchor="middle">${_fmtM(val)}</text>` +
-           `</g>`;
+           `<text x="${cx}" y="${cy - 4}" fill="#ffffff" font-size="10.5" font-weight="700" text-anchor="middle" filter="drop-shadow(0px 1px 2px rgba(0,0,0,0.8))">${title}</text>` +
+           `<text x="${cx}" y="${cy + 10}" fill="${textCol}" font-size="9.5" font-weight="600" text-anchor="middle" filter="drop-shadow(0px 1px 2px rgba(0,0,0,0.8))">${_fmtM(val)}</text>`;
   };
 
   // Helper function to draw side text labels
