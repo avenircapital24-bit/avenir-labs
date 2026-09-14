@@ -673,6 +673,15 @@ class HomeController extends Controller
             ->whereNotNull('author_id')
             ->orderBy('published_at', 'desc')
             ->orderBy('id', 'desc')
+            ->take(100)
+            ->get();
+
+        $paidNews = News::with('author')
+            ->select($selectCols)
+            ->where('status', 'published')
+            ->where('is_paid', 1)
+            ->orderBy('published_at', 'desc')
+            ->orderBy('id', 'desc')
             ->take(50)
             ->get();
 
@@ -682,10 +691,10 @@ class HomeController extends Controller
             ->whereNull('author_id')
             ->orderBy('published_at', 'desc')
             ->orderBy('id', 'desc')
-            ->take(50)
+            ->take(100)
             ->get();
 
-        $newsList = $inHouseNews->concat($rssNews)
+        $newsList = $inHouseNews->concat($paidNews)->concat($rssNews)
             ->unique('id')
             ->sortByDesc(function ($n) {
                 return $n->published_at ? $n->published_at->timestamp : 0;
