@@ -2,7 +2,7 @@
 import { Head, Link, useForm, usePage, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { authStore } from '@/Stores/authStore';
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import Swal from 'sweetalert2';
 
 const props = defineProps({
@@ -13,6 +13,10 @@ const props = defineProps({
   isSubscriber: {
     type: Boolean,
     default: false
+  },
+  activeSubscriptionKey: {
+    type: String,
+    default: null
   },
   pendingSubmission: {
     type: Object,
@@ -44,6 +48,7 @@ const activePackages = computed(() => {
 
 // Payment Modal State
 const isModalOpen = ref(false);
+const isPrivateGroupModalOpen = ref(false);
 const activeStep = ref(1); // 1: Bank Info, 2: Upload Proof, 3: Success
 const selectedPackage = ref(null);
 const fileInput = ref(null);
@@ -190,6 +195,39 @@ const handleCloseModal = () => {
   selectedPackage.value = null;
   form.reset();
 };
+
+const privateGroupInviteKey = computed(() => {
+  const userId = page.props.auth?.user?.id;
+  return userId && props.activeSubscriptionKey
+    ? `avenir:private-group-invite:${userId}:${props.activeSubscriptionKey}`
+    : null;
+});
+
+const showPrivateGroupInvite = () => {
+  if (props.status !== 'active' || !privateGroupInviteKey.value) {
+    return;
+  }
+
+  if (localStorage.getItem(privateGroupInviteKey.value)) {
+    return;
+  }
+
+  isPrivateGroupModalOpen.value = true;
+};
+
+const closePrivateGroupInvite = () => {
+  if (privateGroupInviteKey.value) {
+    localStorage.setItem(privateGroupInviteKey.value, 'shown');
+  }
+
+  isPrivateGroupModalOpen.value = false;
+};
+
+watch(
+  () => [props.status, props.activeSubscriptionKey],
+  showPrivateGroupInvite,
+  { immediate: true },
+);
 </script>
 
 <template>
@@ -569,6 +607,33 @@ const handleCloseModal = () => {
         </div>
       </div>
     </Transition>
+
+    <!-- ════ PRIVATE GROUP INVITATION ════ -->
+    <Transition name="fade">
+      <div v-if="isPrivateGroupModalOpen" class="modal-overlay" @click.self="closePrivateGroupInvite">
+        <div class="modal-box private-group-modal" role="dialog" aria-modal="true" aria-labelledby="private-group-title">
+          <button class="modal-close-btn" aria-label="Tutup" @click="closePrivateGroupInvite">✕</button>
+
+          <div class="private-group-icon">✦</div>
+          <p class="private-group-kicker">AKSES MEMBER AKTIF</p>
+          <h2 id="private-group-title">Bergabung ke Grup Privat</h2>
+          <p class="modal-subtitle private-group-copy">
+            Langganan Anda sudah aktif. Masuk ke Discord VIP untuk berdiskusi bersama member Avenir dan menerima pembaruan eksklusif.
+          </p>
+
+          <a
+            href="https://discord.gg/J2YHTNVm"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="modal-primary-btn private-group-cta"
+            @click="closePrivateGroupInvite"
+          >
+            GABUNG DISCORD VIP →
+          </a>
+          <button class="modal-secondary-btn private-group-dismiss" @click="closePrivateGroupInvite">Nanti Saja</button>
+        </div>
+      </div>
+    </Transition>
   </AppLayout>
 </template>
 
@@ -614,6 +679,58 @@ const handleCloseModal = () => {
   padding: 40px 24px 100px;
   position: relative;
   z-index: 2;
+}
+
+.private-group-modal {
+  max-width: 430px;
+  text-align: center;
+  padding: 42px 34px 32px;
+}
+
+.private-group-icon {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 16px;
+  border-radius: 18px;
+  background: rgba(88, 101, 242, 0.18);
+  border: 1px solid rgba(129, 140, 248, 0.45);
+  color: #c7d2fe;
+  font-size: 28px;
+  box-shadow: 0 12px 32px rgba(88, 101, 242, 0.18);
+}
+
+.private-group-kicker {
+  margin: 0 0 8px;
+  color: #a5b4fc;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+
+.private-group-copy {
+  margin: 12px auto 24px;
+  max-width: 340px;
+}
+
+.private-group-cta {
+  display: flex;
+  width: 100%;
+  justify-content: center;
+  text-decoration: none;
+  background: #5865f2;
+  box-shadow: 0 10px 22px rgba(88, 101, 242, 0.28);
+}
+
+.private-group-cta:hover {
+  background: #4752c4;
+}
+
+.private-group-dismiss {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
 }
 
 .sub-header {

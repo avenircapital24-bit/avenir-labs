@@ -887,6 +887,7 @@ class HomeController extends Controller
         $status = 'free'; // default
         $pendingSubmission = null;
         $isSubscriber = false;
+        $activeSubscriptionKey = null;
 
         $isEligibleForTrial = true;
         if (auth()->check()) {
@@ -901,9 +902,16 @@ class HomeController extends Controller
                 $isEligibleForTrial = false;
             }
 
-            if (auth()->user()->hasActivePremium() || auth()->user()->hasRole("admin")) {
+            $hasActiveSubscription = $user->hasActivePremium();
+
+            if ($hasActiveSubscription || $user->hasRole("admin")) {
                 $isSubscriber = true;
                 $status = 'active';
+                if ($hasActiveSubscription) {
+                    $activeSubscriptionKey = $profile?->subscription_ends_at
+                        ? \Carbon\Carbon::parse($profile->subscription_ends_at)->toIso8601String()
+                        : 'permanent';
+                }
             }
 
             // Check if there is a pending payment submission
@@ -966,6 +974,7 @@ class HomeController extends Controller
         return Inertia::render('Subscription', [
             'status' => $status,
             'isSubscriber' => $isSubscriber,
+            'activeSubscriptionKey' => $activeSubscriptionKey,
             'packages' => $packages,
             'bankAccountInfo' => \App\Models\Setting::getValue('bank_account_info', 'Marta Fikri 3370748356 bank BCA'),
             'pendingSubmission' => $pendingSubmission ? [
