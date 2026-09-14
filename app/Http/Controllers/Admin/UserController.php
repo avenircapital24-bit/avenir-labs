@@ -9,11 +9,63 @@ use Illuminate\Support\Facades\DB;
 
 class UserController extends Controller
 {
+    private function applyTabFilter($query, ?string $tab)
+    {
+        $now = now();
+
+        switch ($tab) {
+            case 'subscriber_active':
+                // Pelanggan berbayar yang aksesnya masih berlaku. Akses tanpa tanggal
+                // akhir tetap diperlakukan sebagai akses aktif (legacy/lifetime).
+                $query->where('user_profiles.is_subscriber', 1)
+                    ->where(function ($q) {
+                        $q->whereNull('user_profiles.subscription_package_id')
+                          ->orWhere('user_profiles.subscription_package_id', '!=', 'trial');
+                    })
+                    ->where(function ($q) use ($now) {
+                        $q->whereNull('user_profiles.subscription_ends_at')
+                          ->orWhere('user_profiles.subscription_ends_at', '>=', $now);
+                    });
+                break;
+
+            case 'free':
+                // Akun gratis belum pernah memulai trial atau memiliki riwayat akses premium.
+                $query->where(function ($q) {
+                    $q->whereNull('user_profiles.is_subscriber')
+                      ->orWhere('user_profiles.is_subscriber', 0);
+                })->whereNull('user_profiles.subscription_ends_at')
+                  ->whereNull('trial_email_history.first_trial_at');
+                break;
+
+            case 'trial_active':
+                $query->where('user_profiles.subscription_package_id', 'trial')
+                    ->where('user_profiles.subscription_ends_at', '>=', $now);
+                break;
+
+            case 'non_active':
+                // Riwayat trial/premium yang sudah berakhir, termasuk data lama yang
+                // belum memiliki subscription_package_id.
+                $query->where(function ($q) use ($now) {
+                    $q->where('user_profiles.subscription_ends_at', '<', $now)
+                      ->orWhere(function ($q) {
+                          $q->where(function ($q) {
+                              $q->whereNull('user_profiles.is_subscriber')
+                                ->orWhere('user_profiles.is_subscriber', 0);
+                          })->whereNotNull('trial_email_history.first_trial_at');
+                      });
+                });
+                break;
+        }
+
+        return $query;
+    }
+
     private function buildFilteredQuery(Request $request)
     {
         $query = DB::table('users')
             ->leftJoin('user_profiles', 'users.id', '=', 'user_profiles.user_id')
             ->leftJoin('trial_email_history', 'users.email', '=', 'trial_email_history.email_lower')
+            ->leftJoin('subscription_packages', 'user_profiles.subscription_package_id', '=', 'subscription_packages.id')
             ->select(
                 'users.id', 
                 'users.name', 
@@ -22,11 +74,13 @@ class UserController extends Controller
                 'users.created_at',
                 'user_profiles.is_subscriber',
                 'user_profiles.phone_number',
-                'user_profiles.position',
+                'user_profiles.subscription_package_id',
                 'user_profiles.subscription_ends_at',
-                'trial_email_history.created_at as trial_started_at'
-            )
-            ->orderBy('users.created_at', 'desc');
+                'trial_email_history.first_trial_at as trial_started_at',
+                'subscription_packages.name as subscription_package_name',
+                'subscription_packages.period_text as subscription_period_text',
+                'subscription_packages.duration_days as subscription_duration_days'
+            );
 
         if ($request->filled('search')) {
             $search = $request->search;
@@ -35,6 +89,25 @@ class UserController extends Controller
                   ->orWhere('users.email', 'like', '%' . $search . '%')
                   ->orWhere('user_profiles.phone_number', 'like', '%' . $search . '%');
             });
+        }
+
+        $this->applyTabFilter($query, $request->input('tab', 'subscriber_active'));
+
+        if ($request->filled('package_tier') && $request->package_tier !== 'all') {
+            $tier = $request->package_tier;
+
+            if (in_array($tier, ['pro', 'premium', 'bundle'], true)) {
+                $packagePrefix = $tier === 'premium' ? 'plat_' : $tier . '_';
+                $query->where('user_profiles.subscription_package_id', 'like', $packagePrefix . '%');
+            }
+        }
+
+        if ($request->filled('period') && $request->period !== 'all') {
+            if ($request->period === 'monthly') {
+                $query->where('subscription_packages.duration_days', '<=', 31);
+            } elseif ($request->period === 'yearly') {
+                $query->where('subscription_packages.duration_days', '>=', 300);
+            }
         }
 
         if ($request->filled('role') && $request->role !== 'all') {
@@ -70,6 +143,17 @@ class UserController extends Controller
             }
         }
 
+        $sort = $request->input('sort', 'newest');
+        if ($sort === 'package') {
+            $query->orderBy('subscription_packages.name')->orderBy('users.name');
+        } elseif ($sort === 'period') {
+            $query->orderBy('subscription_packages.duration_days')->orderBy('users.name');
+        } elseif ($sort === 'expiry') {
+            $query->orderBy('user_profiles.subscription_ends_at')->orderBy('users.name');
+        } else {
+            $query->orderBy('users.created_at', 'desc');
+        }
+
         return $query;
     }
 
@@ -87,9 +171,26 @@ class UserController extends Controller
 
         return Inertia::render('Admin/Users/Index', [
             'users' => $paginated,
-            'filters' => $request->only('search', 'role', 'status', 'activation'),
-            'availableRoles' => \Spatie\Permission\Models\Role::pluck('name')
+            'filters' => $request->only('search', 'role', 'status', 'activation', 'tab', 'package_tier', 'period', 'sort'),
+            'availableRoles' => \Spatie\Permission\Models\Role::pluck('name'),
+            'tabCounts' => $this->tabCounts(),
         ]);
+    }
+
+    private function tabCounts(): array
+    {
+        $baseQuery = fn () => DB::table('users')
+            ->leftJoin('user_profiles', 'users.id', '=', 'user_profiles.user_id')
+            ->leftJoin('trial_email_history', 'users.email', '=', 'trial_email_history.email_lower');
+
+        return collect(['subscriber_active', 'free', 'trial_active', 'non_active'])
+            ->mapWithKeys(function ($tab) use ($baseQuery) {
+                $query = $baseQuery();
+                $this->applyTabFilter($query, $tab);
+
+                return [$tab => $query->count('users.id')];
+            })
+            ->all();
     }
 
     public function export(Request $request)
@@ -114,7 +215,6 @@ class UserController extends Controller
 
         $user = \App\Models\User::findOrFail($id);
         
-        // Remove all current roles and assign the new one
         $user->syncRoles([$request->role]);
 
         return redirect()->back()->with('success', 'User role updated successfully.');

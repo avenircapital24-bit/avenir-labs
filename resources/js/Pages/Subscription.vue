@@ -4,6 +4,7 @@ import AppLayout from '@/Layouts/AppLayout.vue';
 import { authStore } from '@/Stores/authStore';
 import { ref, computed, watch } from 'vue';
 import Swal from 'sweetalert2';
+import { MessageCircle } from 'lucide-vue-next';
 
 const props = defineProps({
   status: {
@@ -218,22 +219,22 @@ const handleCloseModal = () => {
 };
 
 const waGroupLink = 'https://chat.whatsapp.com/FIlXOsCcXkc6DTMSKU3wmT';
-
 const waGroupQR = ref(`https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(waGroupLink)}`);
-const isWAGroupModalOpen = ref(false);
+const qrLoadFailed = ref(false);
 
-const openWAGroupModal = () => {
-  isWAGroupModalOpen.value = true;
+const openPrivateGroupInvite = () => {
+  qrLoadFailed.value = false;
+  isPrivateGroupModalOpen.value = true;
 };
 
-const closeWAGroupModal = () => {
-  isWAGroupModalOpen.value = false;
+const postponePrivateGroupInvite = () => {
+  isPrivateGroupModalOpen.value = false;
 };
 
 const privateGroupInviteKey = computed(() => {
   const userId = page.props.auth?.user?.id;
   return userId && props.activeSubscriptionKey
-    ? `avenir:private-group-invite:${userId}:${props.activeSubscriptionKey}`
+    ? `avenir:private-whatsapp-invite:v1:${userId}:${props.activeSubscriptionKey}`
     : null;
 });
 
@@ -246,15 +247,19 @@ const showPrivateGroupInvite = () => {
     return;
   }
 
-  isPrivateGroupModalOpen.value = true;
+  openPrivateGroupInvite();
 };
 
-const closePrivateGroupInvite = () => {
+const confirmPrivateGroupJoin = () => {
   if (privateGroupInviteKey.value) {
-    localStorage.setItem(privateGroupInviteKey.value, 'shown');
+    localStorage.setItem(privateGroupInviteKey.value, 'joined');
   }
 
   isPrivateGroupModalOpen.value = false;
+};
+
+const handleQRLoadError = () => {
+  qrLoadFailed.value = true;
 };
 
 watch(
@@ -322,26 +327,19 @@ watch(
           </div>
 
           <!-- Active status -->
-          <div v-else-if="status === 'active'" class="status-banner lg-active" style="flex-direction:column; align-items:flex-start; gap:12px;">
-            <div style="display:flex; justify-content:space-between; width:100%; align-items:center; flex-wrap:wrap; gap:12px;">
+          <div v-else-if="status === 'active'" class="status-banner lg-active active-subscription-banner">
+            <div class="active-subscription-content">
               <div>
                 <div class="banner-lbl">✓ LANGGANAN AKTIF</div>
-                <div class="banner-msg" style="margin-top:4px;">
+                <div class="banner-msg active-subscription-message">
                   <template v-if="activePackageName">Paket aktif Anda: <strong>{{ activePackageName }}</strong>.</template>
-                  Anda memiliki akses ke fitur yang termasuk dalam paket serta Komunitas VIP Discord.
+                  Anda memiliki akses ke fitur yang termasuk dalam paket serta grup diskusi privat WhatsApp.
                 </div>
               </div>
-              <a 
-                href="https://discord.gg/J2YHTNVm" 
-                target="_blank" 
-                rel="noopener noreferrer" 
-                style="background: #5865F2; color: #fff; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 700; font-size: 13px; padding: 10px 18px; border-radius: 8px; box-shadow: 0 4px 14px rgba(88,101,242,0.4); transition: all 0.2s;"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>
-                </svg>
-                Gabung Server Discord VIP →
-              </a>
+              <button type="button" class="private-group-banner-button" @click="openPrivateGroupInvite">
+                <MessageCircle :size="17" aria-hidden="true" />
+                Buka Grup WhatsApp VIP
+              </button>
             </div>
           </div>
         </div>
@@ -640,7 +638,7 @@ watch(
               <button @click="handleCloseModal" class="modal-primary-btn px-10">TUTUP</button>
             </div>
 
-            <div class="wa-group-invite-card" @click="openWAGroupModal">
+            <div v-if="status === 'active'" class="wa-group-invite-card" @click="openPrivateGroupInvite">
               <span class="wa-label">💬 Gabung Grup WhatsApp Komunitas</span>
               <span class="wa-sub">Diskusi & update eksklusif</span>
             </div>
@@ -650,64 +648,48 @@ watch(
       </div>
     </Transition>
 
-    <!-- ════ PRIVATE GROUP INVITATION ════ -->
+    <!-- ════ PRIVATE WHATSAPP GROUP INVITATION ════ -->
     <Transition name="fade">
-      <div v-if="isPrivateGroupModalOpen" class="modal-overlay" @click.self="closePrivateGroupInvite">
-        <div class="modal-box private-group-modal" role="dialog" aria-modal="true" aria-labelledby="private-group-title">
-          <button class="modal-close-btn" aria-label="Tutup" @click="closePrivateGroupInvite">✕</button>
-
-          <div class="private-group-icon">✦</div>
-          <p class="private-group-kicker">AKSES MEMBER AKTIF</p>
-          <h2 id="private-group-title">Bergabung ke Grup Privat</h2>
-          <p class="modal-subtitle private-group-copy">
-            Langganan Anda sudah aktif. Masuk ke Discord VIP untuk berdiskusi bersama member Avenir dan menerima pembaruan eksklusif.
-          </p>
-
-          <a
-            href="https://discord.gg/J2YHTNVm"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="modal-primary-btn private-group-cta"
-            @click="closePrivateGroupInvite"
-          >
-            GABUNG DISCORD VIP →
-          </a>
-          <button class="modal-secondary-btn private-group-dismiss" @click="closePrivateGroupInvite">Nanti Saja</button>
-        </div>
-      </div>
-    </Transition>
-
-    <!-- ════ WHATSAPP GROUP MODAL ════ -->
-    <Transition name="fade">
-      <div v-if="isWAGroupModalOpen" class="modal-overlay" @click.self="closeWAGroupModal">
-        <div class="modal-box wa-group-modal" role="dialog" aria-modal="true">
-          <button class="modal-close-btn" aria-label="Tutup" @click="closeWAGroupModal">✕</button>
-
-          <div class="wa-group-icon">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
-              <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" fill="#25D366"/>
-            </svg>
-          </div>
-          <p class="wa-group-kicker">KOMUNITAS EKSKLUSIF</p>
-          <h2>Gabung Grup WhatsApp</h2>
-          <p class="modal-subtitle wa-group-copy">
-            Dapatkan diskusi pasar modal, update riset terbaru, dan interaksi langsung dengan member Avenir lainnya.
-          </p>
-
-          <div class="wa-qr-container">
-            <img :src="waGroupQR" alt="QR Code Grup WhatsApp" class="wa-qr-img" />
-          </div>
+      <div v-if="isPrivateGroupModalOpen" class="modal-overlay" @click.self="postponePrivateGroupInvite">
+        <div class="modal-box private-group-modal" role="dialog" aria-modal="true" aria-labelledby="private-group-title" aria-describedby="private-group-description">
+          <header class="private-group-header">
+            <h2 id="private-group-title">Gabung Grup Diskusi Private</h2>
+            <p id="private-group-description">Otomatis keluar bila masa berlangganan berakhir</p>
+          </header>
 
           <a
             :href="waGroupLink"
             target="_blank"
             rel="noopener noreferrer"
-            class="modal-primary-btn wa-group-cta"
-            @click="closeWAGroupModal"
+            class="private-group-qr-card"
+            aria-label="Buka grup WhatsApp Avenir VIP"
           >
-            GABUNG GRUP WA →
+            <div class="private-group-brand">
+              <img src="/favicon.png" alt="" />
+            </div>
+            <div class="private-group-qr-panel">
+              <strong>Avenir VIP</strong>
+              <span>WhatsApp group</span>
+
+              <img
+                v-if="!qrLoadFailed"
+                :src="waGroupQR"
+                alt="QR code untuk bergabung ke grup WhatsApp Avenir VIP"
+                class="private-group-qr"
+                @error="handleQRLoadError"
+              />
+              <div v-else class="private-group-qr-fallback">
+                QR tidak dapat dimuat.<br />Ketuk kartu ini untuk membuka WhatsApp.
+              </div>
+            </div>
           </a>
-          <button class="modal-secondary-btn wa-group-dismiss" @click="closeWAGroupModal">Nanti Saja</button>
+
+          <div class="private-group-actions">
+            <button type="button" class="private-group-button private-group-later" @click="postponePrivateGroupInvite">Belum</button>
+            <button type="button" class="private-group-button private-group-done" @click="confirmPrivateGroupJoin">Sudah</button>
+          </div>
+
+          <p class="private-group-help">Scan QR untuk bergabung grup</p>
         </div>
       </div>
     </Transition>
@@ -759,55 +741,162 @@ watch(
 }
 
 .private-group-modal {
-  max-width: 430px;
+  max-width: 390px;
   text-align: center;
-  padding: 42px 34px 32px;
+  padding: 28px 20px 20px;
+  border-color: rgba(255, 255, 255, 0.1);
+  border-radius: 22px;
+  background: #1a1b1a;
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.72);
 }
 
-.private-group-icon {
-  width: 56px;
-  height: 56px;
+.private-group-header h2 {
+  margin: 0;
+  color: #f8fafc;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.private-group-header p {
+  margin: 7px 0 18px;
+  color: #85898f;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.private-group-qr-card {
+  display: block;
+  width: min(250px, 100%);
+  margin: 0 auto;
+  padding: 28px 11px 12px;
+  position: relative;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 17px;
+  background: #030403;
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 180ms ease, transform 180ms ease;
+}
+
+.private-group-qr-card:hover {
+  border-color: rgba(65, 105, 225, 0.65);
+  transform: translateY(-2px);
+}
+
+.private-group-brand {
+  width: 39px;
+  height: 39px;
+  padding: 4px;
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  z-index: 1;
+  transform: translateX(-50%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 50%;
+  background: #080a09;
+}
+
+.private-group-brand img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 50%;
+}
+
+.private-group-qr-panel {
+  min-height: 218px;
+  padding: 27px 18px 17px;
+  border-radius: 7px;
+  background: #12151a;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.private-group-qr-panel strong {
+  color: #e5e7eb;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.private-group-qr-panel span {
+  margin: 2px 0 10px;
+  color: #676b72;
+  font-size: 8px;
+}
+
+.private-group-qr {
+  width: 154px;
+  height: 154px;
+  padding: 7px;
+  border-radius: 9px;
+  background: #ffffff;
+  object-fit: contain;
+}
+
+.private-group-qr-fallback {
+  width: 154px;
+  min-height: 154px;
+  padding: 16px;
+  border-radius: 9px;
+  background: #f8fafc;
+  color: #353941;
+  font-size: 11px;
+  line-height: 1.6;
   display: grid;
   place-items: center;
-  margin: 0 auto 16px;
-  border-radius: 18px;
-  background: rgba(88, 101, 242, 0.18);
-  border: 1px solid rgba(129, 140, 248, 0.45);
-  color: #c7d2fe;
-  font-size: 28px;
-  box-shadow: 0 12px 32px rgba(88, 101, 242, 0.18);
 }
 
-.private-group-kicker {
-  margin: 0 0 8px;
-  color: #a5b4fc;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
+.private-group-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 18px;
 }
 
-.private-group-copy {
-  margin: 12px auto 24px;
-  max-width: 340px;
+.private-group-button {
+  min-height: 43px;
+  border-radius: 11px;
+  font-family: 'Roboto', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
 }
 
-.private-group-cta {
-  display: flex;
-  width: 100%;
-  justify-content: center;
-  text-decoration: none;
-  background: #5865f2;
-  box-shadow: 0 10px 22px rgba(88, 101, 242, 0.28);
+.private-group-button:active {
+  transform: translateY(1px);
 }
 
-.private-group-cta:hover {
-  background: #4752c4;
+.private-group-later {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: #333533;
+  color: #d7d9dd;
 }
 
-.private-group-dismiss {
-  display: block;
-  width: 100%;
-  margin-top: 10px;
+.private-group-later:hover {
+  background: #3c3e3c;
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.private-group-done {
+  border: 1px solid #4169e1;
+  background: #4169e1;
+  color: #ffffff;
+}
+
+.private-group-done:hover {
+  background: #5278e7;
+  border-color: #5278e7;
+}
+
+.private-group-help {
+  margin: 14px 0 0;
+  color: #61656b;
+  font-size: 9px;
 }
 
 .sub-header {
@@ -893,6 +982,52 @@ watch(
 
 .lg-active .banner-lbl {
   color: #10b981;
+}
+
+.active-subscription-banner {
+  align-items: flex-start;
+}
+
+.active-subscription-content {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.active-subscription-message {
+  margin-top: 4px;
+}
+
+.private-group-banner-button {
+  min-height: 42px;
+  padding: 10px 17px;
+  border: 1px solid rgba(37, 211, 102, 0.38);
+  border-radius: 9px;
+  background: #25d366;
+  color: #06170d;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: 'Roboto', sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(37, 211, 102, 0.18);
+  transition: background-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+
+.private-group-banner-button:hover {
+  background: #3be078;
+  box-shadow: 0 10px 24px rgba(37, 211, 102, 0.25);
+  transform: translateY(-1px);
+}
+
+.private-group-banner-button:active {
+  transform: translateY(0);
 }
 
 .banner-lbl {
@@ -1576,72 +1711,6 @@ watch(
 }
 .fade-enter-from, .fade-leave-to {
   opacity: 0;
-}
-
-/* ════ WHATSAPP GROUP MODAL ════ */
-.wa-group-modal {
-  max-width: 430px;
-  text-align: center;
-  padding: 42px 34px 32px;
-}
-
-.wa-group-icon {
-  width: 56px;
-  height: 56px;
-  display: grid;
-  place-items: center;
-  margin: 0 auto 16px;
-  border-radius: 18px;
-  background: rgba(37, 211, 102, 0.12);
-  border: 1px solid rgba(37, 211, 102, 0.35);
-  box-shadow: 0 12px 32px rgba(37, 211, 102, 0.12);
-}
-
-.wa-group-kicker {
-  margin: 0 0 8px;
-  color: #4ade80;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-}
-
-.wa-group-copy {
-  margin: 12px auto 24px;
-  max-width: 340px;
-}
-
-.wa-qr-container {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 24px;
-}
-
-.wa-qr-img {
-  width: 200px;
-  height: 200px;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: #ffffff;
-  padding: 8px;
-}
-
-.wa-group-cta {
-  display: flex;
-  width: 100%;
-  justify-content: center;
-  text-decoration: none;
-  background: #25D366;
-  box-shadow: 0 10px 22px rgba(37, 211, 102, 0.28);
-}
-
-.wa-group-cta:hover {
-  background: #1ebe5a;
-}
-
-.wa-group-dismiss {
-  display: block;
-  width: 100%;
-  margin-top: 10px;
 }
 
 /* WA Invite Card in Step 3 */

@@ -158,6 +158,12 @@ class User extends Authenticatable implements MustVerifyEmail
 
         $packageId = $this->activeSubscriptionPackageId();
 
+        // Legacy packages are intentionally left unchanged in the database,
+        // but they must not regain access through the new package rules.
+        if (in_array($packageId, ['1bulan', '3bulan'], true)) {
+            return false;
+        }
+
         // Retain access only for legacy accounts whose package cannot be
         // recovered from either the profile or verified payment history.
         if (blank($packageId) || $packageId === 'trial' || str_starts_with($packageId, 'bundle_')) {
