@@ -2430,8 +2430,14 @@ function get1DIntradaySeries(base) {
   const idx = base.close.length - 1;
   const c = base.close[idx];
   const o = (base.open && base.open[idx] != null && base.open[idx] > 0) ? base.open[idx] : (idx > 0 ? base.close[idx - 1] : c);
-  const h = (base.high && base.high[idx] != null && base.high[idx] > 0) ? base.high[idx] : Math.max(o, c);
-  const l = (base.low && base.low[idx] != null && base.low[idx] > 0) ? base.low[idx] : Math.min(o, c);
+  let h = (base.high && base.high[idx] != null && base.high[idx] > 0) ? base.high[idx] : Math.max(o, c);
+  let l = (base.low && base.low[idx] != null && base.low[idx] > 0) ? base.low[idx] : Math.min(o, c);
+
+  if (h <= l || h === l) {
+    const pad = (c * 0.005) || 1;
+    h = Math.max(o, c) + pad;
+    l = Math.max(1, Math.min(o, c) - pad);
+  }
   const v = (base.vol && base.vol[idx] != null) ? base.vol[idx] : 0;
 
   // Prepend historical daily buffer bars so Moving Average (MA 20, MA 50, etc) indicators are fully continuous from 09:00
@@ -7702,16 +7708,18 @@ function AvChart(canvas, opts) {
         ctx.strokeStyle = up ? CLR.up : CLR.dn; ctx.fillStyle = up ? CLR.upFill : CLR.dnFill;
 
         const cxInt = Math.round(x) + 0.5;
+        const wickY1 = Math.round(yAt(h));
+        const wickY2 = Math.round(yAt(l));
         ctx.beginPath();
-        ctx.moveTo(cxInt, Math.round(yAt(h)));
-        ctx.lineTo(cxInt, Math.round(yAt(l)));
+        ctx.moveTo(cxInt, wickY1);
+        ctx.lineTo(cxInt, wickY1 === wickY2 ? wickY1 + 1 : wickY2);
         ctx.stroke();
 
         const y1 = Math.round(yAt(Math.max(o, c)));
         const y2 = Math.round(yAt(Math.min(o, c)));
-        const bodyH = Math.max(1, y2 - y1);
+        const bodyH = Math.max(2, Math.abs(y2 - y1));
         const bxInt = Math.round(x - body / 2);
-        const bwInt = Math.max(1, Math.round(body));
+        const bwInt = Math.max(2, Math.round(body));
 
         ctx.fillRect(bxInt, y1, bwInt, bodyH);
       }
