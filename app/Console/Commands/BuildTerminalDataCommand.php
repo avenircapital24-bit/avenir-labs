@@ -520,15 +520,19 @@ class BuildTerminalDataCommand extends Command
                     return round($idrFull / 1e9, 2);
                 }
 
-                // 1. Full IDR (refVal >= 5 Miliar Full IDR, e.g. 5,000,000,000+) -> Divide by 1e9
-                if ($refVal >= 5e9) {
+                // 1. Full IDR (refVal >= 100 Miliar Full IDR, e.g. 100,000,000,000+) -> Divide by 1e9
+                if ($refVal >= 1e11) {
                     return round($f / 1e9, 2);
                 }
-                // 2. Jutaan IDR (refVal >= 1,000 Jutaan IDR) -> Divide by 1e3
+                // 2. Ribuan IDR (refVal between 5 Miliar and 100 Miliar Ribuan IDR, e.g. 5,000,000,000+) -> Divide by 1e6
+                if ($refVal >= 5e9) {
+                    return round($f / 1e6, 2);
+                }
+                // 3. Jutaan IDR (refVal >= 1,000 Jutaan IDR) -> Divide by 1e3
                 if ($refVal >= 1e3) {
                     return round($f / 1e3, 2);
                 }
-                // 3. Miliaran IDR -> Already in Miliar IDR
+                // 4. Miliaran IDR -> Already in Miliar IDR
                 return round($f, 2);
             };
 
