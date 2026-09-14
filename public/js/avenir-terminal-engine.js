@@ -10245,7 +10245,7 @@ function drawIndustry(code) {
     IN = INDDATA.ind[secCodeFallback] || null;
   }
   let SEC = F && F.sec ? INDDATA.ind[F.sec] : null;
-  if (!SEC && IN) SEC = IN;
+  if (SEC && IN && SEC.n === IN.n) SEC = null;
 
   if (!FCH.ix) FCH.ix = AvMini(cv, { minBar: 50, fmt: v => _nf(v, Math.abs(v) < 10 ? 2 : 0),
     onInfo: i => { if (FCH._ix) FCH._ix(i); } });
@@ -10265,8 +10265,8 @@ function drawIndustry(code) {
   const ownFilled = [...own];
   const series = [
     { type: 'line', data: IN[m], color: '#4dd0e1' },
-    { type: 'line', data: SEC ? SEC[m] : [], color: '#b794f6' },
   ];
+  if (SEC) series.push({ type: 'line', data: SEC[m], color: '#b794f6' });
   if (mk) series.push({ type: 'line', data: mk, color: '#7a808c' });
   if (ownFilled.some(x => x != null)) series.push({ type: 'line', data: ownFilled, color: '#e0a940' });
   FCH.ix.set(L, series);
@@ -10284,8 +10284,8 @@ function drawIndustry(code) {
       `<span class="ft-lbl">${L[k]}</span>`;
   };
   FCH._ix(null);
-  if (nt) nt.innerHTML = `Garis biru = sub-sektor <b>${F.ss || 'Sub-sektor'} ${IN.n}</b>, garis ungu = sektor` +
-    (SEC ? ` <b>${SEC.n}</b>` : '') + (mk ? ', garis abu = <b>IHSG</b>' : '') +
+  if (nt) nt.innerHTML = `Garis biru = sub-sektor <b>${F.ss || 'Sub-sektor'} ${IN.n}</b>` +
+    (SEC ? `, garis ungu = sektor <b>${SEC.n}</b>` : '') + (mk ? ', garis abu = <b>IHSG</b>' : '') +
     (own.some(x => x != null) ? `, garis kuning = <b>${code}</b>` : '') +
     ` &middot; sumber Summary Financial Ratio by Industry, ${INDDATA.periods[0]} – ${INDDATA.periods[INDDATA.periods.length - 1]}` +
     (mk ? '' : ' &middot; acuan pasar hanya tersedia untuk P/E dan P/BV');
