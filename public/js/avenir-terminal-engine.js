@@ -10471,7 +10471,7 @@ function drawSankey(code) {
   const drawNodeBar = (x, y, h, isRed) => {
     const col = isRed ? '#ef4444' : '#10b981';
     const mh = Math.max(14, h);
-    return `<rect x="${x}" y="${y}" width="16" height="${mh}" rx="3" fill="${col}" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>`;
+    return `<rect x="${x}" y="${y}" width="16" height="${mh}" rx="0" fill="${col}" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>`;
   };
 
   // Helper function to draw Floating Pill Card Overlay for main nodes
@@ -10542,9 +10542,8 @@ function drawSankey(code) {
       const hSegSrc = segHeights[idx];
       const hSegDst = (seg.val / totalSegVal) * hRev;
       
-      svg += drawNodeBar(xSeg, ySeg, hSegSrc, false);
       svg += drawSideText(xSeg, ySeg + hSegSrc / 2, seg.name, seg.val, 'left', false);
-      svg += drawLink(xSeg + 16, ySeg, xRev, yRevDst, hSegSrc, hSegDst, false, seg.name);
+      svg += drawLink(xSeg, ySeg, xRev, yRevDst, hSegSrc, hSegDst, false, seg.name);
       
       ySeg += hSegSrc + 10;
       yRevDst += hSegDst;
