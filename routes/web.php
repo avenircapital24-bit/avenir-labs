@@ -157,6 +157,12 @@ Route::get('/disclosure-radar', [\App\Http\Controllers\DisclosureController::cla
 Route::get('/p/{slug}', [\App\Http\Controllers\PageController::class, 'show'])->name('page.show');
 Route::get('/tentang', [HomeController::class, 'tentang'])->name('tentang');
 Route::get('/mitra', [HomeController::class, 'mitra'])->name('mitra');
+Route::get('/mitra/contributor', function () {
+    if (auth()->check() && auth()->user()->hasRole('mitra')) {
+        return redirect()->route('mitra.dashboard');
+    }
+    return redirect()->route('mitra');
+})->name('mitra.contributor');
 Route::get('/langganan', [HomeController::class, 'langganan'])->name('langganan');
 
 
