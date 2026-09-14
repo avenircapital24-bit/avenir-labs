@@ -515,24 +515,20 @@ class BuildTerminalDataCommand extends Command
                 }
 
                 // Mata uang IDR
-                if ($multiplier !== null && $abs < 1e8) {
+                if ($multiplier !== null) {
                     $idrFull = $f * $multiplier;
                     return round($idrFull / 1e9, 2);
                 }
 
-                // 1. Full IDR (refVal >= 100 Miliar Full IDR) -> Divide by 1e9
-                if ($refVal >= 1e11 || $abs >= 1e11) {
+                // 1. Full IDR (refVal >= 5 Miliar Full IDR, e.g. 5,000,000,000+) -> Divide by 1e9
+                if ($refVal >= 5e9) {
                     return round($f / 1e9, 2);
                 }
-                // 2. Ribuan IDR (refVal between 100 Juta and 100 Miliar Ribuan IDR) -> Divide by 1e6
-                if ($refVal >= 1e8 || $abs >= 1e8) {
-                    return round($f / 1e6, 2);
-                }
-                // 3. Jutaan IDR (refVal between 10 Ribu and 100 Juta Jutaan IDR) -> Divide by 1e3
-                if ($refVal >= 1e4 || $abs >= 1e4) {
+                // 2. Jutaan IDR (refVal >= 1,000 Jutaan IDR) -> Divide by 1e3
+                if ($refVal >= 1e3) {
                     return round($f / 1e3, 2);
                 }
-                // 4. Miliaran IDR (refVal < 10,000 Miliar IDR) -> Already in Miliar IDR
+                // 3. Miliaran IDR -> Already in Miliar IDR
                 return round($f, 2);
             };
 
