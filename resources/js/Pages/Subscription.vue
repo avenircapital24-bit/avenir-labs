@@ -18,6 +18,10 @@ const props = defineProps({
     type: String,
     default: null
   },
+  activeSubscriptionPackageId: {
+    type: String,
+    default: null
+  },
   pendingSubmission: {
     type: Object,
     default: null
@@ -35,16 +39,29 @@ const props = defineProps({
 const page = usePage();
 const isLoggedIn = computed(() => !!page.props.auth?.user);
 
-const billingCycle = ref('bulan'); // 'bulan' or 'tahun'
+const billingCycle = ref(
+  props.activeSubscriptionPackageId?.endsWith('_tahun') ? 'tahun' : 'bulan',
+); // 'bulan' or 'tahun'
 
 const activePackages = computed(() => {
   if (!props.packages || props.packages.length === 0) return [];
   if (billingCycle.value === 'bulan') {
-    return props.packages.filter(p => p.id.endsWith('_bulan') || p.period?.includes('bulan'));
+    return props.packages.filter(p => p.id === 'trial' || p.id.endsWith('_bulan') || p.period?.includes('bulan'));
   } else {
     return props.packages.filter(p => p.id.endsWith('_tahun') || p.period?.includes('tahun'));
   }
 });
+
+const isActivePackage = (pkg) => pkg.id === props.activeSubscriptionPackageId;
+
+const activePackageName = computed(() => {
+  return props.packages.find((pkg) => isActivePackage(pkg))?.name ?? null;
+});
+
+const packageButtonLabel = (pkg) => {
+  if (isActivePackage(pkg)) return 'PAKET AKTIF';
+  return props.activeSubscriptionPackageId ? 'GANTI / PERPANJANG PAKET' : 'PILIH PAKET INI';
+};
 
 // Payment Modal State
 const isModalOpen = ref(false);
@@ -81,6 +98,10 @@ const getPaketLabel = (key) => {
 const handleSelectPackage = (pkg) => {
   if (!isLoggedIn.value) {
     authStore.open('login');
+    return;
+  }
+
+  if (isActivePackage(pkg)) {
     return;
   }
 
@@ -196,6 +217,19 @@ const handleCloseModal = () => {
   form.reset();
 };
 
+const waGroupLink = 'https://chat.whatsapp.com/FIlXOsCcXkc6DTMSKU3wmT';
+
+const waGroupQR = ref(`https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(waGroupLink)}`);
+const isWAGroupModalOpen = ref(false);
+
+const openWAGroupModal = () => {
+  isWAGroupModalOpen.value = true;
+};
+
+const closeWAGroupModal = () => {
+  isWAGroupModalOpen.value = false;
+};
+
 const privateGroupInviteKey = computed(() => {
   const userId = page.props.auth?.user?.id;
   return userId && props.activeSubscriptionKey
@@ -293,7 +327,8 @@ watch(
               <div>
                 <div class="banner-lbl">✓ LANGGANAN AKTIF</div>
                 <div class="banner-msg" style="margin-top:4px;">
-                  Langganan Anda aktif! Anda memiliki akses penuh ke seluruh konten riset premium Avenir &amp; Komunitas VIP Discord.
+                  <template v-if="activePackageName">Paket aktif Anda: <strong>{{ activePackageName }}</strong>.</template>
+                  Anda memiliki akses ke fitur yang termasuk dalam paket serta Komunitas VIP Discord.
                 </div>
               </div>
               <a 
@@ -338,6 +373,7 @@ watch(
             :key="pkg.id" 
             class="pricing-card"
             :class="{ 
+              'active-package-tier': isActivePackage(pkg),
               'popular-tier': pkg.badge?.includes('Populer') || pkg.badge?.includes('All-in-One'), 
               'best-value-tier': pkg.badge?.includes('Best Value'),
               'most-saving-tier': pkg.badge?.includes('Hemat')
@@ -377,6 +413,7 @@ watch(
               <!-- Action Button -->
               <button 
                 @click="handleSelectPackage(pkg)" 
+                :disabled="isActivePackage(pkg)"
                 class="plan-btn"
                 :class="{ 
                   'btn-solid': pkg.badge?.includes('Populer') || pkg.badge?.includes('All-in-One'),
@@ -384,7 +421,7 @@ watch(
                   'btn-outline': !pkg.badge || pkg.badge?.includes('Hemat') || pkg.badge === 'Pro' || pkg.badge === 'Platinum'
                 }"
               >
-                PILIH PAKET INI
+                {{ packageButtonLabel(pkg) }}
               </button>
 
               <div class="card-save-text">
@@ -602,6 +639,11 @@ watch(
             <div class="modal-actions justify-center mt-6">
               <button @click="handleCloseModal" class="modal-primary-btn px-10">TUTUP</button>
             </div>
+
+            <div class="wa-group-invite-card" @click="openWAGroupModal">
+              <span class="wa-label">💬 Gabung Grup WhatsApp Komunitas</span>
+              <span class="wa-sub">Diskusi & update eksklusif</span>
+            </div>
           </div>
 
         </div>
@@ -631,6 +673,41 @@ watch(
             GABUNG DISCORD VIP →
           </a>
           <button class="modal-secondary-btn private-group-dismiss" @click="closePrivateGroupInvite">Nanti Saja</button>
+        </div>
+      </div>
+    </Transition>
+
+    <!-- ════ WHATSAPP GROUP MODAL ════ -->
+    <Transition name="fade">
+      <div v-if="isWAGroupModalOpen" class="modal-overlay" @click.self="closeWAGroupModal">
+        <div class="modal-box wa-group-modal" role="dialog" aria-modal="true">
+          <button class="modal-close-btn" aria-label="Tutup" @click="closeWAGroupModal">✕</button>
+
+          <div class="wa-group-icon">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
+              <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" fill="#25D366"/>
+            </svg>
+          </div>
+          <p class="wa-group-kicker">KOMUNITAS EKSKLUSIF</p>
+          <h2>Gabung Grup WhatsApp</h2>
+          <p class="modal-subtitle wa-group-copy">
+            Dapatkan diskusi pasar modal, update riset terbaru, dan interaksi langsung dengan member Avenir lainnya.
+          </p>
+
+          <div class="wa-qr-container">
+            <img :src="waGroupQR" alt="QR Code Grup WhatsApp" class="wa-qr-img" />
+          </div>
+
+          <a
+            :href="waGroupLink"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="modal-primary-btn wa-group-cta"
+            @click="closeWAGroupModal"
+          >
+            GABUNG GRUP WA →
+          </a>
+          <button class="modal-secondary-btn wa-group-dismiss" @click="closeWAGroupModal">Nanti Saja</button>
         </div>
       </div>
     </Transition>
@@ -871,6 +948,26 @@ watch(
   flex-direction: column;
   transition: all 0.25s ease;
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+}
+
+.pricing-card.active-package-tier {
+  border-color: rgba(16, 185, 129, 0.9);
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.18), 0 16px 35px rgba(16, 185, 129, 0.12);
+}
+
+.pricing-card.active-package-tier::after {
+  content: 'PAKET ANDA SAAT INI';
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  border-radius: 999px;
+  background: #10b981;
+  color: #052e24;
+  padding: 5px 9px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
 }
 
 /* Plan Card Cover Image */
@@ -1479,6 +1576,103 @@ watch(
 }
 .fade-enter-from, .fade-leave-to {
   opacity: 0;
+}
+
+/* ════ WHATSAPP GROUP MODAL ════ */
+.wa-group-modal {
+  max-width: 430px;
+  text-align: center;
+  padding: 42px 34px 32px;
+}
+
+.wa-group-icon {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 16px;
+  border-radius: 18px;
+  background: rgba(37, 211, 102, 0.12);
+  border: 1px solid rgba(37, 211, 102, 0.35);
+  box-shadow: 0 12px 32px rgba(37, 211, 102, 0.12);
+}
+
+.wa-group-kicker {
+  margin: 0 0 8px;
+  color: #4ade80;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+
+.wa-group-copy {
+  margin: 12px auto 24px;
+  max-width: 340px;
+}
+
+.wa-qr-container {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 24px;
+}
+
+.wa-qr-img {
+  width: 200px;
+  height: 200px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #ffffff;
+  padding: 8px;
+}
+
+.wa-group-cta {
+  display: flex;
+  width: 100%;
+  justify-content: center;
+  text-decoration: none;
+  background: #25D366;
+  box-shadow: 0 10px 22px rgba(37, 211, 102, 0.28);
+}
+
+.wa-group-cta:hover {
+  background: #1ebe5a;
+}
+
+.wa-group-dismiss {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+}
+
+/* WA Invite Card in Step 3 */
+.wa-group-invite-card {
+  margin-top: 20px;
+  padding: 14px 18px;
+  background: rgba(37, 211, 102, 0.06);
+  border: 1px solid rgba(37, 211, 102, 0.2);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.wa-group-invite-card:hover {
+  background: rgba(37, 211, 102, 0.1);
+  border-color: rgba(37, 211, 102, 0.4);
+}
+
+.wa-group-invite-card .wa-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #4ade80;
+}
+
+.wa-group-invite-card .wa-sub {
+  font-size: 11px;
+  color: #6b7280;
 }
 
 /* BILLING CYCLE TOGGLE */
