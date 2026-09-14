@@ -36,13 +36,10 @@ class ValidateTerminalDataCommand extends Command
             return 1;
         }
 
-        $content = File::get($mainFilePath);
-        if (!preg_match('/window\.__TERMINAL_DB\s*=\s*(\{[\s\S]*?\});/', $content, $matches)) {
-            $this->error('Gagal membaca data window.__TERMINAL_DB dari file JS.');
-            return 1;
-        }
-
-        $db = json_decode($matches[1], true);
+        $content = trim(File::get($mainFilePath));
+        $jsonStr = preg_replace('/^window\.__TERMINAL_DB\s*=\s*/', '', $content);
+        $jsonStr = rtrim(trim($jsonStr), ';');
+        $db = json_decode($jsonStr, true);
         if (!$db || !isset($db['iss'])) {
             $this->error('Format data JSON di window.__TERMINAL_DB tidak valid.');
             return 1;
