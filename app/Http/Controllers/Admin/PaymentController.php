@@ -57,7 +57,8 @@ class PaymentController extends Controller
                 ->where('user_id', $user->id)
                 ->update([
                     'is_subscriber' => true,
-                    'subscription_ends_at' => $newEndsAt
+                    'subscription_package_id' => $payment->paket,
+                    'subscription_ends_at' => $newEndsAt,
                 ]);
         }
 

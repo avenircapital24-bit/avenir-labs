@@ -226,7 +226,7 @@ class HomeController extends Controller
             $profile = \Illuminate\Support\Facades\DB::table('user_profiles')
                 ->where('user_id', auth()->id())
                 ->first();
-            if (auth()->user()->hasActivePremium() || auth()->user()->hasRole("admin")) {
+            if (auth()->user()->hasAccessTo('research_desk')) {
                 $isSubscriber = true;
                 $isUnlocked = true;
             }
@@ -451,7 +451,7 @@ class HomeController extends Controller
         $isUnlocked = false;
 
         if ($isLoggedIn) {
-            $isSubscriber = auth()->user()->hasActivePremium() || auth()->user()->hasRole('admin');
+            $isSubscriber = auth()->user()->hasAccessTo('articles');
             $isUnlocked = $isSubscriber;
         }
 
@@ -756,7 +756,7 @@ class HomeController extends Controller
         $isUnlocked = false;
 
         if ($isLoggedIn) {
-            $isSubscriber = auth()->user()->hasActivePremium() || auth()->user()->hasRole('admin');
+            $isSubscriber = auth()->user()->hasAccessTo('market_news');
         }
 
         $content = $news->content;
@@ -888,6 +888,7 @@ class HomeController extends Controller
         $pendingSubmission = null;
         $isSubscriber = false;
         $activeSubscriptionKey = null;
+        $activeSubscriptionPackageId = null;
 
         $isEligibleForTrial = true;
         if (auth()->check()) {
@@ -908,6 +909,7 @@ class HomeController extends Controller
                 $isSubscriber = true;
                 $status = 'active';
                 if ($hasActiveSubscription) {
+                    $activeSubscriptionPackageId = $user->activeSubscriptionPackageId();
                     $activeSubscriptionKey = $profile?->subscription_ends_at
                         ? \Carbon\Carbon::parse($profile->subscription_ends_at)->toIso8601String()
                         : 'permanent';
@@ -975,6 +977,7 @@ class HomeController extends Controller
             'status' => $status,
             'isSubscriber' => $isSubscriber,
             'activeSubscriptionKey' => $activeSubscriptionKey,
+            'activeSubscriptionPackageId' => $activeSubscriptionPackageId,
             'packages' => $packages,
             'bankAccountInfo' => \App\Models\Setting::getValue('bank_account_info', 'Marta Fikri 3370748356 bank BCA'),
             'pendingSubmission' => $pendingSubmission ? [
@@ -1009,6 +1012,7 @@ class HomeController extends Controller
             ['user_id' => $user->id],
             [
                 'is_subscriber' => true,
+                'subscription_package_id' => 'trial',
                 'subscription_ends_at' => now()->addDays(7),
                 'updated_at' => now(),
             ]
@@ -1188,7 +1192,7 @@ class HomeController extends Controller
         $isUnlocked = false;
 
         if (auth()->check()) {
-            if (auth()->user()->hasActivePremium() || auth()->user()->hasRole("admin")) {
+            if (auth()->user()->hasAccessTo('research_desk')) {
                 $isSubscriber = true;
                 $isUnlocked = true;
             }
