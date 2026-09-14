@@ -1,18 +1,6 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue';
 import { Head } from '@inertiajs/vue3';
-
-const props = defineProps({
-  symbol: { type: String, default: '' }
-});
-
-if (typeof window !== 'undefined') {
-  if (props.symbol) {
-    window.__INITIAL_SYMBOL__ = props.symbol.toUpperCase().trim();
-  } else {
-    window.__INITIAL_SYMBOL__ = null;
-  }
-}
 import AppLayout from '@/Layouts/AppLayout.vue';
 import AppLoader from '@/Components/AppLoader.vue';
 import TerminalHeader from './Partials/TerminalHeader.vue';
@@ -25,6 +13,18 @@ import TabAlgo from './Partials/TabAlgo.vue';
 import TabQuant from './Partials/TabQuant.vue';
 import TabFlow from './Partials/TabFlow.vue';
 import TabProfile from './Partials/TabProfile.vue';
+
+const props = defineProps({
+  symbol: { type: String, default: '' }
+});
+
+if (typeof window !== 'undefined') {
+  if (props.symbol) {
+    window['__INITIAL_SYMBOL__'] = props.symbol.toUpperCase().trim();
+  } else {
+    window['__INITIAL_SYMBOL__'] = null;
+  }
+}
 
 const isTerminalLoading = ref(true);
 const isTabLoading = ref(false);
@@ -58,7 +58,7 @@ function reloadTerminal() {
 
 function verifyDataLoaded() {
     return (
-        typeof window.bootTerminal === 'function' &&
+        typeof window['bootTerminal'] === 'function' &&
         (
             (typeof window.EMLIST !== 'undefined' && Array.isArray(window.EMLIST) && window.EMLIST.length > 0) ||
             (typeof window.__TERMINAL_DB !== 'undefined' && window.__TERMINAL_DB && Array.isArray(window.__TERMINAL_DB.iss) && window.__TERMINAL_DB.iss.length > 0)
@@ -214,7 +214,7 @@ onMounted(() => {
         })
         .catch((err) => {
             console.warn('Script loading error:', err);
-            if (window.jQuery || typeof window.bootTerminal === 'function') {
+            if (window.jQuery || typeof window['bootTerminal'] === 'function') {
                 initTerminalApp(loadScriptWithFallback);
             } else {
                 loadError.value = 'Gagal mengunduh library dependency Terminal (jQuery/Select2/Chart.js). Periksa koneksi internet atau adblocker Anda.';
@@ -253,8 +253,8 @@ function initTerminalApp(loadScriptFn) {
             .then(() => fetchScript(`/js/avenir-terminal-engine.js?v=${vCache}`, 'avenir-terminal-engine-script'))
             .then(() => {
                 setTimeout(() => {
-                    if (typeof window.bootTerminal === 'function') {
-                        window.bootTerminal();
+                    if (typeof window['bootTerminal'] === 'function') {
+                        window['bootTerminal']();
                     }
                     markComplete(maxTimeoutTimer);
                 }, 50);
