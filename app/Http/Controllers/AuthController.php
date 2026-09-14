@@ -64,10 +64,13 @@ class AuthController extends Controller
                 'updated_at' => now(),
             ]);
 
-            // Log in user (Tanpa otomatis kirim email aktivasi, user harus klik kirim aktivasi)
+            // Login user
             Auth::login($user);
 
-            return redirect()->route('verification.notice')->with('success', 'Pendaftaran akun berhasil! Silakan kirim email aktivasi untuk memverifikasi akun Anda.');
+            // Kirim email verifikasi otomatis
+            $user->sendEmailVerificationNotification();
+
+            return redirect()->route('verification.notice', ['status' => 'verification-link-sent'])->with('success', 'Pendaftaran akun berhasil! Email aktivasi telah dikirim ke ' . $user->email . '. Silakan cek inbox atau folder spam.');
         } catch (\Illuminate\Validation\ValidationException $e) {
             return redirect()->back()->withErrors($e->validator)->withInput();
         } catch (\Exception $e) {

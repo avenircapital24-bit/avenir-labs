@@ -73,7 +73,10 @@ class GoogleAuthController extends Controller
 
                 Auth::login($user, true);
 
-                return redirect()->route('verification.notice')->with('success', 'Pendaftaran via Google berhasil! Silakan kirim email aktivasi untuk memverifikasi akun Anda.');
+                // Kirim email verifikasi otomatis
+                $user->sendEmailVerificationNotification();
+
+                return redirect()->route('verification.notice', ['status' => 'verification-link-sent'])->with('success', 'Pendaftaran via Google berhasil! Email aktivasi telah dikirim ke ' . $user->email . '. Silakan cek inbox atau folder spam.');
             }
 
         } catch (\Exception $e) {
