@@ -16,7 +16,7 @@ class BuildTerminalDataCommand extends Command
      *
      * @var string
      */
-    protected $signature = 'terminal:build-data';
+    protected $signature = 'terminal:build-data {--ticker= : Filter ticker emiten spesifik (misal: ACES)}';
 
     /**
      * The console command description.
@@ -84,9 +84,13 @@ class BuildTerminalDataCommand extends Command
             }
         }
 
-        $masterStocks = MasterStock::whereNotNull('code')
-            ->orderBy('code')
-            ->get();
+        $targetTicker = strtoupper(trim($this->option('ticker') ?? ''));
+
+        $masterStocksQuery = MasterStock::whereNotNull('code');
+        if (!empty($targetTicker)) {
+            $masterStocksQuery->where('code', $targetTicker);
+        }
+        $masterStocks = $masterStocksQuery->orderBy('code')->get();
 
         if ($masterStocks->isEmpty()) {
             $defaultEmitens = [
@@ -367,25 +371,21 @@ class BuildTerminalDataCommand extends Command
 
         $this->info("Tanggal EOD terbaru di stock_prices: {$maxDate} (Total emiten ber-harga: " . count($riskDataMap) . ")");
 
-        // 3. Query data keuangan dari emiten_financials
-        $financialsRaw = EmitenFinancial::whereIn('kode', $tickers)
-            ->where('period_type', 'Quarterly')
-            ->orderBy('year', 'asc')
-            ->orderBy('quarter', 'asc')
-            ->get()
-            ->groupBy('kode');
-
-        $annualRaw = EmitenFinancial::whereIn('kode', $tickers)
-            ->where('period_type', 'Annual')
-            ->orderBy('year', 'asc')
-            ->get()
-            ->groupBy('kode');
-
         $qrealData = [];
 
         foreach ($masterStocks as $stock) {
             $code = $stock->code;
-            $items = $financialsRaw->get($code, collect());
+
+            $items = EmitenFinancial::where('kode', $code)
+                ->where('period_type', 'Quarterly')
+                ->orderBy('year', 'asc')
+                ->orderBy('quarter', 'asc')
+                ->get();
+
+            $annualItemsForCode = EmitenFinancial::where('kode', $code)
+                ->where('period_type', 'Annual')
+                ->orderBy('year', 'asc')
+                ->get();
 
             // Deduplicate per year & quarter, preferring standalone Q1/Q2/Q3/Q4 rows
             $deduped = [];
@@ -605,7 +605,7 @@ class BuildTerminalDataCommand extends Command
             }
 
             $annByYear = [];
-            $annForCode = $annualRaw->get($code, collect());
+            $annForCode = $annualItemsForCode;
             foreach ($annForCode as $aItem) {
                 $aRec = clone $aItem;
                 $aCurr = $aItem->currency ?? 'IDR';
@@ -927,8 +927,7 @@ class BuildTerminalDataCommand extends Command
                 $pxArr[] = $quarterPrice;
             }
 
-            // Rekonsiliasi & Imputasi Otomatis Kuartal dari Laporan Tahunan Audited ($annualRaw) jika ada kuartal kosong
-            $annualItemsForCode = $annualRaw->get($code, collect());
+            // Rekonsiliasi & Imputasi Otomatis Kuartal dari Laporan Tahunan Audited jika ada kuartal kosong
 
             $interpolateNulls = function (&$arr) {
                 // Principle P1: No Data Fabrication (null jika tidak ada, bukan 0/forward-fill)
@@ -1215,7 +1214,7 @@ class BuildTerminalDataCommand extends Command
             };
 
             // Process Annual Financials Data
-            $annualItems = $annualRaw->get($code, collect())->sortBy('year')->values();
+            $annualItems = $annualItemsForCode->sortBy('year')->values();
             $annLabels = [];
             $annRev = [];
             $annGp = [];
@@ -1713,9 +1712,37 @@ class BuildTerminalDataCommand extends Command
             'updated_at' => date('Y-m-d H:i:s'),
         ];
 
-        // Write the core data file (350KB)
-        $coreJsContent = "window.__TERMINAL_DB = " . json_encode($corePayload, JSON_UNESCAPED_SLASHES) . ";\n";
-        file_put_contents(public_path('js/avenir-terminal-data.js'), $coreJsContent);
+        // Write the core data file
+        if (!empty($targetTicker) && file_exists(public_path('js/avenir-terminal-data.js'))) {
+            $existingJs = file_get_contents(public_path('js/avenir-terminal-data.js'));
+            $jsonStr = trim(preg_replace('/^window\.__TERMINAL_DB\s*=\s*/', '', rtrim($existingJs, ";\n\r ")));
+            $existingDb = json_decode($jsonStr, true);
+            if (is_array($existingDb) && isset($existingDb['iss'])) {
+                $newIss = $issList[0] ?? null;
+                if ($newIss) {
+                    $found = false;
+                    foreach ($existingDb['iss'] as $idx => $item) {
+                        if (isset($item['c']) && $item['c'] === $targetTicker) {
+                            $existingDb['iss'][$idx] = $newIss;
+                            $found = true;
+                            break;
+                        }
+                    }
+                    if (!$found) {
+                        $existingDb['iss'][] = $newIss;
+                    }
+                }
+                $existingDb['updated_at'] = date('Y-m-d H:i:s');
+                $coreJsContent = "window.__TERMINAL_DB = " . json_encode($existingDb, JSON_UNESCAPED_SLASHES) . ";\n";
+                file_put_contents(public_path('js/avenir-terminal-data.js'), $coreJsContent);
+            } else {
+                $coreJsContent = "window.__TERMINAL_DB = " . json_encode($corePayload, JSON_UNESCAPED_SLASHES) . ";\n";
+                file_put_contents(public_path('js/avenir-terminal-data.js'), $coreJsContent);
+            }
+        } else {
+            $coreJsContent = "window.__TERMINAL_DB = " . json_encode($corePayload, JSON_UNESCAPED_SLASHES) . ";\n";
+            file_put_contents(public_path('js/avenir-terminal-data.js'), $coreJsContent);
+        }
         unset($coreJsContent);
 
         // Process individual extended data per ticker

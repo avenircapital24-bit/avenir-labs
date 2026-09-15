@@ -75,7 +75,12 @@ class ReprocessFinancialRatiosCommand extends Command
 
         $this->info("Completed reprocessing {$successCount} files.");
         $this->info("Rebuilding terminal data...");
-        \Illuminate\Support\Facades\Artisan::call('terminal:build-data');
+        $buildParams = [];
+        $tickerOpt = strtoupper(trim($this->option('ticker') ?? ''));
+        if (!empty($tickerOpt)) {
+            $buildParams['--ticker'] = $tickerOpt;
+        }
+        \Illuminate\Support\Facades\Artisan::call('terminal:build-data', $buildParams);
         $this->info("Done!");
         
         return self::SUCCESS;
