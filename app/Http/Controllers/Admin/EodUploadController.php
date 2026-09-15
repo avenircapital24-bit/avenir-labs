@@ -212,16 +212,31 @@ class EodUploadController extends Controller
             ->sort()
             ->values();
 
-        $brokerSummariesQuery = \App\Models\BrokerSummary::query()->orderBy('date', 'desc')->orderBy('kode', 'asc');
+        $brokerSummariesQuery = DB::table('broker_summaries')
+            ->leftJoin('master_stocks', 'broker_summaries.kode', '=', 'master_stocks.code')
+            ->select(
+                'broker_summaries.kode',
+                'broker_summaries.date',
+                'master_stocks.name as stock_name',
+                'master_stocks.sector as stock_sector',
+                DB::raw('COUNT(DISTINCT broker_summaries.broker_code) as total_brokers'),
+                DB::raw('SUM(broker_summaries.buy_value) as total_buy_val'),
+                DB::raw('SUM(broker_summaries.sell_value) as total_sell_val'),
+                DB::raw('MAX(broker_summaries.updated_at) as last_updated')
+            )
+            ->groupBy('broker_summaries.kode', 'broker_summaries.date', 'master_stocks.name', 'master_stocks.sector')
+            ->orderBy('broker_summaries.date', 'desc')
+            ->orderBy('broker_summaries.kode', 'asc');
+
         if ($activeTab === 'broker' && $request->filled('search')) {
             $bSearch = $request->search;
             $brokerSummariesQuery->where(function($q) use ($bSearch) {
-                $q->where('kode', 'like', "%{$bSearch}%")
-                  ->orWhere('broker_code', 'like', "%{$bSearch}%")
-                  ->orWhere('date', 'like', "%{$bSearch}%");
+                $q->where('broker_summaries.kode', 'like', "%{$bSearch}%")
+                  ->orWhere('master_stocks.name', 'like', "%{$bSearch}%")
+                  ->orWhere('broker_summaries.date', 'like', "%{$bSearch}%");
             });
         }
-        $brokerSummaries = $brokerSummariesQuery->paginate(20, ['*'], 'broker_page')->withQueryString();
+        $brokerEmitens = $brokerSummariesQuery->paginate(15, ['*'], 'broker_page')->withQueryString();
 
         return inertia('Admin/EodUpload/Index', [
             'uploads' => $uploads,
@@ -238,7 +253,7 @@ class EodUploadController extends Controller
                 'emitens' => $sectorsEmitens,
                 'sector_list' => $sectorList,
             ],
-            'broker_data' => $brokerSummaries,
+            'broker_data' => $brokerEmitens,
         ]);
     }
 
@@ -824,6 +839,92 @@ class EodUploadController extends Controller
             Log::error("uploadBrokerSummary error: " . $e->getMessage());
             return back()->with('error', 'Gagal mengimpor file Broker Summary: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Get detail broker summary records for a ticker & date (for Modal View)
+     */
+    public function brokerSummaryDetail(string $code, string $date)
+    {
+        $cleanSymbol = strtoupper(trim($code));
+        $cleanDate = substr(trim($date), 0, 10);
+
+        $stock = DB::table('master_stocks')->where('code', $cleanSymbol)->first();
+
+        $records = DB::table('broker_summaries')
+            ->where('kode', $cleanSymbol)
+            ->where('date', $cleanDate)
+            ->orderBy('buy_value', 'desc')
+            ->orderBy('sell_value', 'desc')
+            ->get();
+
+        $buyers = [];
+        $sellers = [];
+
+        foreach ($records as $r) {
+            $bVal = (float)$r->buy_value;
+            $sVal = (float)$r->sell_value;
+            $bLot = (float)$r->buy_lot;
+            $sLot = (float)$r->sell_lot;
+
+            if ($bVal > 0 || $bLot > 0) {
+                $buyers[] = [
+                    'code' => $r->broker_code,
+                    'val' => $bVal,
+                    'lot' => $bLot,
+                    'freq' => (int)$r->buy_freq,
+                    'avg' => $r->buy_avg ? (float)$r->buy_avg : ($bLot > 0 ? $bVal / ($bLot * 100) : null),
+                ];
+            }
+
+            if ($sVal > 0 || $sLot > 0) {
+                $sellers[] = [
+                    'code' => $r->broker_code,
+                    'val' => $sVal,
+                    'lot' => $sLot,
+                    'freq' => (int)$r->sell_freq,
+                    'avg' => $r->sell_avg ? (float)$r->sell_avg : ($sLot > 0 ? $sVal / ($sLot * 100) : null),
+                ];
+            }
+        }
+
+        usort($buyers, fn($a, $b) => $b['val'] <=> $a['val']);
+        usort($sellers, fn($a, $b) => $b['val'] <=> $a['val']);
+
+        return response()->json([
+            'kode' => $cleanSymbol,
+            'name' => $stock->name ?? $cleanSymbol,
+            'sector' => $stock->sector ?? 'Umum',
+            'date' => $cleanDate,
+            'buyers' => $buyers,
+            'sellers' => $sellers,
+            'raw_records' => $records,
+        ]);
+    }
+
+    /**
+     * Delete all broker summary records for a ticker & date
+     */
+    public function brokerSummaryDelete(Request $request)
+    {
+        $request->validate([
+            'kode' => 'required|string',
+            'date' => 'required|date',
+        ]);
+
+        $cleanSymbol = strtoupper(trim($request->kode));
+        $cleanDate = substr(trim($request->date), 0, 10);
+
+        DB::table('broker_summaries')
+            ->where('kode', $cleanSymbol)
+            ->where('date', $cleanDate)
+            ->delete();
+
+        try {
+            Artisan::call('terminal:build-data');
+        } catch (\Throwable $e) {}
+
+        return back()->with('success', "Data Broker Summary $cleanSymbol tanggal $cleanDate berhasil dihapus.");
     }
 }
 

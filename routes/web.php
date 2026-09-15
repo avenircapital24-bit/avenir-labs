@@ -308,6 +308,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/eod-uploads/rebuild-terminal', [\App\Http\Controllers\Admin\EodUploadController::class, 'rebuildTerminalDataset'])->name('eod-uploads.rebuild-terminal');
         Route::post('/eod-uploads/sectors-sync', [\App\Http\Controllers\Admin\EodUploadController::class, 'syncSectorsEmiten'])->name('eod-uploads.sectors-sync');
         Route::get('/eod-uploads/sectors/{code}/detail', [\App\Http\Controllers\Admin\EodUploadController::class, 'sectorsEmitenDetail'])->name('eod-uploads.sectors-detail');
+        Route::get('/eod-uploads/broker-detail/{code}/{date}', [\App\Http\Controllers\Admin\EodUploadController::class, 'brokerSummaryDetail'])->name('eod-uploads.broker-detail');
+        Route::delete('/eod-uploads/broker-delete', [\App\Http\Controllers\Admin\EodUploadController::class, 'brokerSummaryDelete'])->name('eod-uploads.broker-delete');
 
         // Financial Ratios Uploads & Sectors API Sync
         Route::get('/financial-ratios', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'index'])->name('financial-ratios.index');

@@ -1215,93 +1215,106 @@ const formatCurrency = (val) => {
                         </form>
                     </div>
 
-                    <!-- Petunjuk & Format Kolom Broker Summary Card -->
-                    <div class="bg-[#121614] border border-slate-800 rounded-xl p-6 shadow-sm">
-                        <div class="flex items-center gap-2 mb-4 text-emerald-400 font-bold text-sm">
-                            <CheckCircle class="w-4 h-4" />
-                            Format & Nama Kolom Header Excel Broker Summary Yang Didukung
-                        </div>
-                        <p class="text-xs text-slate-400 mb-4">Sistem mendukung berbagai nama variabel header kolom di bawah ini secara otomatis (case-insensitive):</p>
+                    <!-- Petunjuk & Format Kolom Broker Summary Card (Toggleable) -->
+                    <div class="bg-[#121614] border border-slate-800 rounded-xl overflow-hidden shadow-sm">
+                        <button 
+                            @click="isGuideOpen = !isGuideOpen"
+                            class="w-full flex items-center justify-between p-4 bg-[#151a17] hover:bg-[#191f1b] transition-colors text-left"
+                        >
+                            <div class="flex items-center gap-2 text-emerald-400 font-bold text-sm">
+                                <CheckCircle class="w-4 h-4" />
+                                Format & Nama Kolom Header Excel Broker Summary Yang Didukung
+                            </div>
+                            <div class="flex items-center gap-2 text-xs text-slate-400 font-medium">
+                                <span>{{ isGuideOpen ? 'Tutup Petunjuk' : 'Lihat Petunjuk Format Kolom' }}</span>
+                                <ChevronDown v-if="!isGuideOpen" class="w-4 h-4 text-slate-400" />
+                                <ChevronUp v-else class="w-4 h-4 text-emerald-400" />
+                            </div>
+                        </button>
                         
-                        <div class="overflow-x-auto">
-                            <table class="w-full text-left text-xs border-collapse">
-                                <thead>
-                                    <tr class="bg-[#181d1a] border-b border-slate-800 text-slate-300">
-                                        <th class="p-3 font-semibold">Nama Kolom (Database)</th>
-                                        <th class="p-3 font-semibold">Variabel Header Kolom Excel Yang Diterima</th>
-                                        <th class="p-3 font-semibold">Deskripsi / Contoh Isi</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-slate-800/60 text-slate-300">
-                                    <tr>
-                                        <td class="p-3 font-mono font-bold text-cyan-400">kode</td>
-                                        <td class="p-3 font-mono text-slate-400">kode, stock_code, kode_saham, ticker, emiten</td>
-                                        <td class="p-3">Kode ticker emiten (contoh: <code class="text-amber-300">ACES</code>)</td>
-                                    </tr>
-                                    <tr>
-                                        <td class="p-3 font-mono font-bold text-cyan-400">date</td>
-                                        <td class="p-3 font-mono text-slate-400">date, tanggal, tanggal_perdagangan, last_trading_date</td>
-                                        <td class="p-3">Tanggal perdagangan (contoh: <code class="text-amber-300">2026-09-15</code>)</td>
-                                    </tr>
-                                    <tr>
-                                        <td class="p-3 font-mono font-bold text-cyan-400">broker_code</td>
-                                        <td class="p-3 font-mono text-slate-400">broker_code, broker, kode_broker, by, sl</td>
-                                        <td class="p-3">Kode 2 huruf Broker (contoh: <code class="text-amber-300">KZ, BR, BK, BB</code>)</td>
-                                    </tr>
-                                    <tr>
-                                        <td class="p-3 font-mono font-bold text-emerald-400">buy_value</td>
-                                        <td class="p-3 font-mono text-slate-400">buy_value, b_val, bval, buy_val, nilai_beli</td>
-                                        <td class="p-3">Nilai beli broker dalam Rupiah (contoh: <code class="text-amber-300">1500000000</code>)</td>
-                                    </tr>
-                                    <tr>
-                                        <td class="p-3 font-mono font-bold text-emerald-400">buy_lot</td>
-                                        <td class="p-3 font-mono text-slate-400">buy_lot, b_lot, blot, lot_beli</td>
-                                        <td class="p-3">Volume lot beli broker (contoh: <code class="text-amber-300">43800</code>)</td>
-                                    </tr>
-                                    <tr>
-                                        <td class="p-3 font-mono font-bold text-emerald-400">buy_freq</td>
-                                        <td class="p-3 font-mono text-slate-400">buy_freq, b_freq, bfreq, frekuensi_beli</td>
-                                        <td class="p-3">Frekuensi transaksi beli (contoh: <code class="text-amber-300">365</code>)</td>
-                                    </tr>
-                                    <tr>
-                                        <td class="p-3 font-mono font-bold text-emerald-400">buy_avg</td>
-                                        <td class="p-3 font-mono text-slate-400">buy_avg, b_avg, bavg, harga_beli</td>
-                                        <td class="p-3">Harga rata-rata beli (contoh: <code class="text-amber-300">353</code>)</td>
-                                    </tr>
-                                    <tr>
-                                        <td class="p-3 font-mono font-bold text-rose-400">sell_value</td>
-                                        <td class="p-3 font-mono text-slate-400">sell_value, s_val, sval, sell_val, nilai_jual</td>
-                                        <td class="p-3">Nilai jual broker dalam Rupiah (contoh: <code class="text-amber-300">2200000000</code>)</td>
-                                    </tr>
-                                    <tr>
-                                        <td class="p-3 font-mono font-bold text-rose-400">sell_lot</td>
-                                        <td class="p-3 font-mono text-slate-400">sell_lot, s_lot, slot, lot_jual</td>
-                                        <td class="p-3">Volume lot jual broker (contoh: <code class="text-amber-300">62000</code>)</td>
-                                    </tr>
-                                    <tr>
-                                        <td class="p-3 font-mono font-bold text-rose-400">sell_freq</td>
-                                        <td class="p-3 font-mono text-slate-400">sell_freq, s_freq, sfreq, frekuensi_jual</td>
-                                        <td class="p-3">Frekuensi transaksi jual (contoh: <code class="text-amber-300">300</code>)</td>
-                                    </tr>
-                                    <tr>
-                                        <td class="p-3 font-mono font-bold text-rose-400">sell_avg</td>
-                                        <td class="p-3 font-mono text-slate-400">sell_avg, s_avg, savg, harga_jual</td>
-                                        <td class="p-3">Harga rata-rata jual (contoh: <code class="text-amber-300">355</code>)</td>
-                                    </tr>
-                                </tbody>
-                            </table>
+                        <div v-if="isGuideOpen" class="p-6 border-t border-slate-800/80 bg-[#121614]">
+                            <p class="text-xs text-slate-400 mb-4">Sistem mendukung berbagai nama variabel header kolom di bawah ini secara otomatis (case-insensitive):</p>
+                            
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left text-xs border-collapse">
+                                    <thead>
+                                        <tr class="bg-[#181d1a] border-b border-slate-800 text-slate-300">
+                                            <th class="p-3 font-semibold">Nama Kolom (Database)</th>
+                                            <th class="p-3 font-semibold">Variabel Header Kolom Excel Yang Diterima</th>
+                                            <th class="p-3 font-semibold">Deskripsi / Contoh Isi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-800/60 text-slate-300">
+                                        <tr>
+                                            <td class="p-3 font-mono font-bold text-cyan-400">kode</td>
+                                            <td class="p-3 font-mono text-slate-400">kode, stock_code, kode_saham, ticker, emiten</td>
+                                            <td class="p-3">Kode ticker emiten (contoh: <code class="text-amber-300">ACES</code>)</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="p-3 font-mono font-bold text-cyan-400">date</td>
+                                            <td class="p-3 font-mono text-slate-400">date, tanggal, tanggal_perdagangan, last_trading_date</td>
+                                            <td class="p-3">Tanggal perdagangan (contoh: <code class="text-amber-300">2026-09-15</code>)</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="p-3 font-mono font-bold text-cyan-400">broker_code</td>
+                                            <td class="p-3 font-mono text-slate-400">broker_code, broker, kode_broker, by, sl, buy, sell</td>
+                                            <td class="p-3">Kode 2 huruf Broker (contoh: <code class="text-amber-300">KZ, BR, BK, BB</code>)</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="p-3 font-mono font-bold text-emerald-400">buy_value</td>
+                                            <td class="p-3 font-mono text-slate-400">buy_value, b_val, bval, buy_val, nilai_beli</td>
+                                            <td class="p-3">Nilai beli broker dalam Rupiah / format Stockbit (<code class="text-amber-300">1.5B</code> / <code class="text-amber-300">585.5M</code>)</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="p-3 font-mono font-bold text-emerald-400">buy_lot</td>
+                                            <td class="p-3 font-mono text-slate-400">buy_lot, b_lot, blot, lot_beli</td>
+                                            <td class="p-3">Volume lot beli broker / format Stockbit (<code class="text-amber-300">43.8K</code> / <code class="text-amber-300">16.6K</code>)</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="p-3 font-mono font-bold text-emerald-400">buy_freq</td>
+                                            <td class="p-3 font-mono text-slate-400">buy_freq, b_freq, bfreq, frekuensi_beli</td>
+                                            <td class="p-3">Frekuensi transaksi beli (contoh: <code class="text-amber-300">365</code>)</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="p-3 font-mono font-bold text-emerald-400">buy_avg</td>
+                                            <td class="p-3 font-mono text-slate-400">buy_avg, b_avg, bavg, harga_beli</td>
+                                            <td class="p-3">Harga rata-rata beli (contoh: <code class="text-amber-300">353</code>)</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="p-3 font-mono font-bold text-rose-400">sell_value</td>
+                                            <td class="p-3 font-mono text-slate-400">sell_value, s_val, sval, sell_val, nilai_jual</td>
+                                            <td class="p-3">Nilai jual broker dalam Rupiah / format Stockbit (<code class="text-amber-300">2.2B</code> / <code class="text-amber-300">477.6M</code>)</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="p-3 font-mono font-bold text-rose-400">sell_lot</td>
+                                            <td class="p-3 font-mono text-slate-400">sell_lot, s_lot, slot, lot_jual</td>
+                                            <td class="p-3">Volume lot jual broker / format Stockbit (<code class="text-amber-300">62K</code> / <code class="text-amber-300">13.4K</code>)</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="p-3 font-mono font-bold text-rose-400">sell_freq</td>
+                                            <td class="p-3 font-mono text-slate-400">sell_freq, s_freq, sfreq, frekuensi_jual</td>
+                                            <td class="p-3">Frekuensi transaksi jual (contoh: <code class="text-amber-300">300</code>)</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="p-3 font-mono font-bold text-rose-400">sell_avg</td>
+                                            <td class="p-3 font-mono text-slate-400">sell_avg, s_avg, savg, harga_jual</td>
+                                            <td class="p-3">Harga rata-rata jual (contoh: <code class="text-amber-300">355</code>)</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
 
-                    <!-- Data Table Preview Hasil Upload Broker Summary Card -->
+                    <!-- Data Table Preview Hasil Upload Broker Summary (Per Emiten) Card -->
                     <div class="bg-[#121614] border border-slate-800 rounded-xl p-6 shadow-sm">
                         <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4 pb-4 border-b border-slate-800/80">
                             <div>
                                 <h4 class="text-sm font-bold text-white flex items-center gap-2">
                                     <Database class="w-4 h-4 text-cyan-400" />
-                                    Daftar Transaksi Broker Summary Terdaftar (Database)
+                                    Daftar Ringkasan Broker Summary Per Emiten (Database)
                                 </h4>
-                                <p class="text-xs text-slate-400">Total {{ broker_data?.total || 0 }} baris data transaksi broker tersimpan di database.</p>
+                                <p class="text-xs text-slate-400">Menampilkan daftar emiten & tanggal yang memiliki data transaksi Broker Summary.</p>
                             </div>
                             
                             <div class="flex items-center gap-2 w-full sm:w-auto">
@@ -1311,7 +1324,7 @@ const formatCurrency = (val) => {
                                         type="text" 
                                         v-model="brokerSearch" 
                                         @keyup.enter="applyBrokerSearch"
-                                        placeholder="Cari Ticker / Kode Broker / Tanggal..." 
+                                        placeholder="Cari Ticker / Tanggal..." 
                                         class="w-full bg-[#181d1a] border border-slate-700/80 rounded-lg pl-9 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500"
                                     />
                                 </div>
@@ -1328,31 +1341,53 @@ const formatCurrency = (val) => {
                             <table class="w-full text-left text-xs border-collapse">
                                 <thead>
                                     <tr class="bg-[#181d1a] border-b border-slate-800 text-slate-400 font-mono uppercase text-[11px]">
+                                        <th class="p-3 w-10">#</th>
                                         <th class="p-3">Tanggal</th>
-                                        <th class="p-3">Ticker</th>
-                                        <th class="p-3">Kode Broker</th>
-                                        <th class="p-3 text-right text-emerald-400">Nilai Beli (B.Val)</th>
-                                        <th class="p-3 text-right text-emerald-400">Lot Beli (B.Lot)</th>
-                                        <th class="p-3 text-right text-emerald-400">Avg Beli</th>
-                                        <th class="p-3 text-right text-rose-400">Nilai Jual (S.Val)</th>
-                                        <th class="p-3 text-right text-rose-400">Lot Jual (S.Lot)</th>
-                                        <th class="p-3 text-right text-rose-400">Avg Jual</th>
+                                        <th class="p-3">Ticker Saham</th>
+                                        <th class="p-3">Nama Emiten / Sektor</th>
+                                        <th class="p-3 text-center">Jumlah Broker</th>
+                                        <th class="p-3 text-right text-emerald-400">Total Nilai Beli</th>
+                                        <th class="p-3 text-right text-rose-400">Total Nilai Jual</th>
+                                        <th class="p-3 text-center">Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-800/60 font-mono text-slate-300">
-                                    <tr v-for="b in (broker_data?.data || [])" :key="b.id" class="hover:bg-slate-800/30">
-                                        <td class="p-3 text-slate-400 whitespace-nowrap">{{ b.date ? String(b.date).substring(0, 10) : '—' }}</td>
-                                        <td class="p-3 font-bold text-amber-300 whitespace-nowrap">{{ b.kode }}</td>
-                                        <td class="p-3 font-bold text-cyan-400 whitespace-nowrap">{{ b.broker_code }}</td>
-                                        <td class="p-3 text-right text-emerald-400 font-semibold">{{ fmtVal(b.buy_value) }}</td>
-                                        <td class="p-3 text-right text-emerald-300/80">{{ fmtVal(b.buy_lot) }}</td>
-                                        <td class="p-3 text-right text-emerald-300/80">{{ b.buy_avg ? Number(b.buy_avg).toFixed(0) : '—' }}</td>
-                                        <td class="p-3 text-right text-rose-400 font-semibold">{{ fmtVal(b.sell_value) }}</td>
-                                        <td class="p-3 text-right text-rose-300/80">{{ fmtVal(b.sell_lot) }}</td>
-                                        <td class="p-3 text-right text-rose-300/80">{{ b.sell_avg ? Number(b.sell_avg).toFixed(0) : '—' }}</td>
+                                    <tr v-for="(b, idx) in (broker_data?.data || [])" :key="b.kode + '_' + b.date" class="hover:bg-slate-800/30">
+                                        <td class="p-3 text-slate-500 text-center">{{ ((broker_data?.current_page || 1) - 1) * (broker_data?.per_page || 15) + idx + 1 }}</td>
+                                        <td class="p-3 text-slate-300 whitespace-nowrap font-bold">{{ b.date ? String(b.date).substring(0, 10) : '—' }}</td>
+                                        <td class="p-3 font-bold text-amber-300 text-sm whitespace-nowrap">{{ b.kode }}</td>
+                                        <td class="p-3 font-sans">
+                                            <div class="font-semibold text-slate-200">{{ b.stock_name || b.kode }}</div>
+                                            <div class="text-[11px] text-slate-400">{{ b.stock_sector || 'General' }}</div>
+                                        </td>
+                                        <td class="p-3 text-center">
+                                            <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-400 font-bold">
+                                                {{ b.total_brokers }} Broker
+                                            </span>
+                                        </td>
+                                        <td class="p-3 text-right text-emerald-400 font-bold">{{ fmtVal(b.total_buy_val) }}</td>
+                                        <td class="p-3 text-right text-rose-400 font-bold">{{ fmtVal(b.total_sell_val) }}</td>
+                                        <td class="p-3 text-center whitespace-nowrap">
+                                            <div class="flex items-center justify-center gap-2">
+                                                <button 
+                                                    @click="openBrokerModal(b.kode, b.date)"
+                                                    class="px-3 py-1.5 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-400 text-xs font-bold rounded-lg transition-colors flex items-center gap-1.5 border border-cyan-500/30"
+                                                >
+                                                    <Eye class="w-3.5 h-3.5" />
+                                                    Lihat Detail
+                                                </button>
+                                                <button 
+                                                    @click="confirmDeleteBrokerSummary(b.kode, b.date)"
+                                                    class="p-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-lg transition-colors border border-red-500/20"
+                                                    title="Hapus Data Tanggal Ini"
+                                                >
+                                                    <Trash2 class="w-3.5 h-3.5" />
+                                                </button>
+                                            </div>
+                                        </td>
                                     </tr>
                                     <tr v-if="!broker_data?.data || broker_data.data.length === 0">
-                                        <td colspan="9" class="p-8 text-center text-slate-500 italic">Belum ada data Broker Summary yang tersimpan. Silakan unggah file Excel/CSV di atas.</td>
+                                        <td colspan="8" class="p-8 text-center text-slate-500 italic">Belum ada data Broker Summary yang tersimpan. Silakan unggah file Excel/CSV di atas.</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -1374,6 +1409,145 @@ const formatCurrency = (val) => {
                                     class="px-3 py-1 rounded text-xs text-slate-600"
                                 ></span>
                             </template>
+                        </div>
+                    </div>
+
+                    <!-- MODAL DETAIL BROKER SUMMARY -->
+                    <div v-if="isBrokerModalOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
+                        <div class="bg-[#121614] border border-slate-800 rounded-2xl w-full max-w-5xl overflow-hidden shadow-2xl my-8">
+                            <!-- Modal Header -->
+                            <div class="p-6 border-b border-slate-800/80 bg-[#161b18] flex items-center justify-between">
+                                <div class="flex items-center gap-3">
+                                    <div class="p-2.5 rounded-xl bg-cyan-500/10 text-cyan-400">
+                                        <Layers class="w-6 h-6" />
+                                    </div>
+                                    <div>
+                                        <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                                            Broker Summary {{ selectedBrokerDetail?.kode || '...' }}
+                                            <span class="text-xs px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400 font-mono font-bold">
+                                                {{ selectedBrokerDetail?.date || '...' }}
+                                            </span>
+                                        </h3>
+                                        <p class="text-xs text-slate-400">{{ selectedBrokerDetail?.name || '' }} · {{ selectedBrokerDetail?.sector || '' }}</p>
+                                    </div>
+                                </div>
+
+                                <button 
+                                    @click="closeBrokerModal"
+                                    class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors"
+                                >
+                                    <X class="w-5 h-5" />
+                                </button>
+                            </div>
+
+                            <!-- Modal Body -->
+                            <div class="p-6 max-h-[75vh] overflow-y-auto">
+                                <div v-if="isLoadingBrokerDetail" class="py-12 text-center text-slate-400 flex flex-col items-center justify-center gap-3">
+                                    <RefreshCw class="w-8 h-8 animate-spin text-cyan-400" />
+                                    <p class="text-sm font-semibold">Memuat rincian transaksi broker...</p>
+                                </div>
+
+                                <div v-else-if="selectedBrokerDetail" class="space-y-6">
+                                    <!-- Side-by-side Broker Summary Table -->
+                                    <div class="border border-slate-800 rounded-xl overflow-hidden bg-[#181d1a]">
+                                        <div class="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-800">
+                                            <!-- Left Side: Top Buyers -->
+                                            <div class="p-4">
+                                                <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-800/80">
+                                                    <span class="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                                                        <TrendingUp class="w-4 h-4" />
+                                                        TOP BUYERS (PEMBELIAN BROKER)
+                                                    </span>
+                                                    <span class="text-xs font-mono text-slate-400">{{ selectedBrokerDetail.buyers?.length || 0 }} Broker</span>
+                                                </div>
+
+                                                <table class="w-full text-xs font-mono">
+                                                    <thead>
+                                                        <tr class="text-slate-500 text-[11px] border-b border-slate-800">
+                                                            <th class="py-1.5 text-left">#</th>
+                                                            <th class="py-1.5 text-left text-emerald-400">BROKER</th>
+                                                            <th class="py-1.5 text-right">VALUE</th>
+                                                            <th class="py-1.5 text-right">LOT</th>
+                                                            <th class="py-1.5 text-right">FREQ</th>
+                                                            <th class="py-1.5 text-right">AVG</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody class="divide-y divide-slate-800/50 text-slate-300">
+                                                        <tr v-for="(b, i) in (selectedBrokerDetail.buyers || [])" :key="'buy_'+i" class="hover:bg-slate-800/40">
+                                                            <td class="py-2 text-slate-500">{{ i + 1 }}</td>
+                                                            <td class="py-2 font-bold text-emerald-400">{{ b.code }}</td>
+                                                            <td class="py-2 text-right font-bold text-white">{{ fmtVal(b.val) }}</td>
+                                                            <td class="py-2 text-right text-slate-300">{{ fmtVal(b.lot) }}</td>
+                                                            <td class="py-2 text-right text-slate-400">{{ b.freq || '—' }}</td>
+                                                            <td class="py-2 text-right text-emerald-300 font-semibold">{{ b.avg ? Number(b.avg).toFixed(0) : '—' }}</td>
+                                                        </tr>
+                                                        <tr v-if="!selectedBrokerDetail.buyers || selectedBrokerDetail.buyers.length === 0">
+                                                            <td colspan="6" class="py-4 text-center text-slate-500 italic">Tidak ada data buyer</td>
+                                                        </tr>
+                                                    </tbody>
+                                                </table>
+                                            </div>
+
+                                            <!-- Right Side: Top Sellers -->
+                                            <div class="p-4">
+                                                <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-800/80">
+                                                    <span class="text-xs font-bold text-rose-400 uppercase tracking-wider flex items-center gap-1.5">
+                                                        <TrendingUp class="w-4 h-4 rotate-180" />
+                                                        TOP SELLERS (PENJUALAN BROKER)
+                                                    </span>
+                                                    <span class="text-xs font-mono text-slate-400">{{ selectedBrokerDetail.sellers?.length || 0 }} Broker</span>
+                                                </div>
+
+                                                <table class="w-full text-xs font-mono">
+                                                    <thead>
+                                                        <tr class="text-slate-500 text-[11px] border-b border-slate-800">
+                                                            <th class="py-1.5 text-left">#</th>
+                                                            <th class="py-1.5 text-left text-rose-400">BROKER</th>
+                                                            <th class="py-1.5 text-right">VALUE</th>
+                                                            <th class="py-1.5 text-right">LOT</th>
+                                                            <th class="py-1.5 text-right">FREQ</th>
+                                                            <th class="py-1.5 text-right">AVG</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody class="divide-y divide-slate-800/50 text-slate-300">
+                                                        <tr v-for="(s, i) in (selectedBrokerDetail.sellers || [])" :key="'sell_'+i" class="hover:bg-slate-800/40">
+                                                            <td class="py-2 text-slate-500">{{ i + 1 }}</td>
+                                                            <td class="py-2 font-bold text-rose-400">{{ s.code }}</td>
+                                                            <td class="py-2 text-right font-bold text-white">{{ fmtVal(s.val) }}</td>
+                                                            <td class="py-2 text-right text-slate-300">{{ fmtVal(s.lot) }}</td>
+                                                            <td class="py-2 text-right text-slate-400">{{ s.freq || '—' }}</td>
+                                                            <td class="py-2 text-right text-rose-300 font-semibold">{{ s.avg ? Number(s.avg).toFixed(0) : '—' }}</td>
+                                                        </tr>
+                                                        <tr v-if="!selectedBrokerDetail.sellers || selectedBrokerDetail.sellers.length === 0">
+                                                            <td colspan="6" class="py-4 text-center text-slate-500 italic">Tidak ada data seller</td>
+                                                        </tr>
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Modal Footer -->
+                            <div class="p-4 border-t border-slate-800 bg-[#161b18] flex items-center justify-between">
+                                <button 
+                                    v-if="selectedBrokerDetail"
+                                    @click="confirmDeleteBrokerSummary(selectedBrokerDetail.kode, selectedBrokerDetail.date)"
+                                    class="px-4 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 font-semibold text-xs rounded-lg transition-colors flex items-center gap-1.5 border border-red-500/20"
+                                >
+                                    <Trash2 class="w-3.5 h-3.5" />
+                                    Hapus Data Tanggal Ini
+                                </button>
+                                <div v-else></div>
+
+                                <button 
+                                    @click="closeBrokerModal"
+                                    class="px-5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs rounded-lg transition-colors"
+                                >
+                                    Tutup Modal
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
