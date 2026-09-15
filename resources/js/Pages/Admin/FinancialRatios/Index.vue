@@ -1176,15 +1176,6 @@ const formatDate = (dateString) => {
             <div v-else class="text-white font-bold">Memuat Detail Emiten...</div>
 
             <div class="flex items-center gap-2">
-              <button
-                v-if="selectedDetailData?.stock"
-                @click="syncSingleEmiten(selectedDetailData.stock.code)"
-                :disabled="isSyncingSingle"
-                class="px-3 py-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
-              >
-                <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': isSyncingSingle }" />
-                {{ isSyncingSingle ? 'Syncing...' : 'Sync API Financials' }}
-              </button>
               <button @click="closeDetailModal" class="p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer">
                 <X class="w-5 h-5" />
               </button>
