@@ -439,11 +439,11 @@ Route::get('/mitra-pool-simulator', function () {
 
 // Helper route to completely clear cache on both server and browser
 Route::get('/clear-cache', function () {
+    @set_time_limit(60);
     \Illuminate\Support\Facades\Artisan::call('cache:clear');
     \Illuminate\Support\Facades\Artisan::call('view:clear');
     \Illuminate\Support\Facades\Artisan::call('config:clear');
     \Illuminate\Support\Facades\Artisan::call('route:clear');
-    \Illuminate\Support\Facades\Artisan::call('terminal:build-data');
 
     $redirectUrl = url()->previous() !== url('/clear-cache') ? url()->previous() : '/';
 
