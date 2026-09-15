@@ -23,7 +23,9 @@ import {
     Check,
     AlertTriangle,
     TrendingUp,
-    BarChart3
+    BarChart3,
+    ChevronDown,
+    ChevronUp
 } from 'lucide-vue-next';
 import Swal from 'sweetalert2';
 import axios from 'axios';
@@ -496,6 +498,72 @@ const openDetailModal = async (code) => {
 const closeDetailModal = () => {
     isDetailModalOpen.value = false;
     selectedDetailData.value = null;
+};
+
+// Broker Summary Format Guide Toggle & Detail Modal Logic
+const isGuideOpen = ref(false);
+const isBrokerModalOpen = ref(false);
+const isLoadingBrokerDetail = ref(false);
+const selectedBrokerDetail = ref(null);
+
+const openBrokerModal = async (code, date) => {
+    isBrokerModalOpen.value = true;
+    isLoadingBrokerDetail.value = true;
+    selectedBrokerDetail.value = null;
+
+    try {
+        const response = await axios.get(route('admin.eod-uploads.broker-detail', { code, date }));
+        selectedBrokerDetail.value = response.data;
+    } catch (err) {
+        console.error('Error fetching broker summary detail:', err);
+        Swal.fire({
+            title: 'Gagal Memuat Detail',
+            text: 'Terjadi kesalahan saat mengambil detail Broker Summary.',
+            icon: 'error',
+            background: '#121c19',
+            color: '#ffffff',
+        });
+        isBrokerModalOpen.value = false;
+    } finally {
+        isLoadingBrokerDetail.value = false;
+    }
+};
+
+const closeBrokerModal = () => {
+    isBrokerModalOpen.value = false;
+    selectedBrokerDetail.value = null;
+};
+
+const confirmDeleteBrokerSummary = (code, date) => {
+    Swal.fire({
+        title: `Hapus Broker Summary ${code}?`,
+        text: `Semua data transaksi broker ${code} pada tanggal ${date} akan dihapus dari database.`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#ef4444',
+        cancelButtonColor: '#374151',
+        confirmButtonText: 'Ya, Hapus Data',
+        cancelButtonText: 'Batal',
+        background: '#121c19',
+        color: '#ffffff',
+    }).then((result) => {
+        if (result.isConfirmed) {
+            router.delete(route('admin.eod-uploads.broker-delete'), {
+                data: { code, date },
+                preserveScroll: true,
+                onSuccess: () => {
+                    closeBrokerModal();
+                    Swal.fire({
+                        title: 'Terhapus!',
+                        text: `Data Broker Summary ${code} (${date}) berhasil dihapus.`,
+                        icon: 'success',
+                        background: '#121c19',
+                        color: '#ffffff',
+                    });
+                }
+            });
+        }
+    });
 };
 
 // Helper Currency/Number Format
