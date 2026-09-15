@@ -1,0 +1,1 @@
+import{I as e,N as t,U as n,x as r}from"./app-LDW3q7ZY.js";import{n as i}from"./useOwnershipLogic-BR77kQeo.js";var a={class:`panelBody`,id:`adminBody`},o={__name:`AdminPane`,setup(o){return t(()=>{window.renderAdmin&&window.renderAdmin()}),n(i,e=>{e===`adminPane`&&window.renderAdmin&&setTimeout(()=>window.renderAdmin(),50)}),(t,n)=>(e(),r(`div`,a))}};export{o as default};
