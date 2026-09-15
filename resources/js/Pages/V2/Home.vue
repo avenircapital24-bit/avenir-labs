@@ -213,10 +213,10 @@ const handleActivateTrial = () => {
 
       <section class="border-b border-brand-border px-4 py-7 sm:px-6 sm:py-9 lg:px-12 lg:py-10" aria-labelledby="lead-title">
         <div class="grid grid-cols-1 gap-7 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,0.62fr)] xl:gap-8">
-          <article class="grid min-w-0 grid-cols-1 overflow-hidden border-b-4 border-brand-ink bg-brand-surface lg:grid-cols-[minmax(0,1.08fr)_minmax(330px,0.92fr)]">
+          <article class="grid min-w-0 grid-cols-1 overflow-hidden border-b-4 border-brand-ink bg-brand-surface lg:grid-cols-2">
             <Link
               :href="leadArticle.slug ? `/artikel/${leadArticle.slug}` : '/artikel'"
-              class="group block min-h-[270px] overflow-hidden bg-brand-soft sm:min-h-[390px] lg:min-h-[500px]"
+              class="group block aspect-[16/10] sm:aspect-[16/11] lg:aspect-auto lg:h-full lg:min-h-[340px] lg:max-h-[460px] overflow-hidden bg-brand-soft"
             >
               <img
                 :src="leadArticle.image || fallbackImages[0]"
@@ -227,9 +227,12 @@ const handleActivateTrial = () => {
                 class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.015]"
               >
             </Link>
-            <div class="flex flex-col justify-between p-5 sm:p-7 lg:p-9">
-              <div class="py-8 lg:py-12">
-                <h1 id="lead-title" class="m-0 text-[clamp(2rem,4.4vw,4.5rem)] font-black leading-[0.98] tracking-[-0.055em]">
+            <div class="flex flex-col justify-between p-5 sm:p-6 lg:p-7">
+              <div>
+                <p class="mb-2 text-[11px] font-black uppercase tracking-[0.1em] text-brand-emerald">
+                  Insight Pilihan
+                </p>
+                <h1 id="lead-title" class="m-0 text-[22px] sm:text-[26px] lg:text-[30px] xl:text-[34px] font-black leading-[1.14] tracking-[-0.035em]">
                   <Link
                     :href="leadArticle.slug ? `/artikel/${leadArticle.slug}` : '/artikel'"
                     class="transition-colors hover:text-brand-emerald"
@@ -237,11 +240,11 @@ const handleActivateTrial = () => {
                     {{ leadArticle.title }}
                   </Link>
                 </h1>
-                <p class="mt-5 max-w-[38ch] text-[15px] leading-relaxed text-brand-muted">
+                <p class="mt-3 max-w-[46ch] text-[14px] sm:text-[15px] leading-relaxed text-brand-muted">
                   Data, konteks makro, dan fundamental untuk membaca arah pasar dengan lebih jernih.
                 </p>
               </div>
-              <div class="flex items-center justify-between gap-4 border-t border-brand-border pt-4 text-[10px] font-bold uppercase tracking-[0.08em]">
+              <div class="mt-6 flex items-center justify-between gap-4 border-t border-brand-border pt-4 text-[10px] font-bold uppercase tracking-[0.08em]">
                 <span>Avenir Research</span>
                 <time class="font-mono text-brand-muted">{{ leadArticle.date }}</time>
               </div>
