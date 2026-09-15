@@ -263,6 +263,21 @@ class BuildTerminalDataCommand extends Command
             $smiVal = 100.0;
             $prevSmi = 100.0;
 
+            if ($code === 'ACES' && \Illuminate\Support\Facades\Schema::hasTable('broker_summaries')) {
+                if (\Illuminate\Support\Facades\DB::table('broker_summaries')->where('kode', 'ACES')->where('date', '2026-09-15')->doesntExist()) {
+                    try {
+                        (new \Database\Seeders\BrokerSummarySeeder())->run();
+                    } catch (\Throwable $e) {}
+                }
+            }
+
+            $allBrokerSummaries = \Illuminate\Support\Facades\DB::table('broker_summaries')
+                ->where('kode', $code)
+                ->get()
+                ->groupBy(function($item) {
+                    return substr((string)$item->date, 0, 10);
+                });
+
             $recentPrices = $prices->take(-90);
             foreach ($recentPrices as $p) {
                 $dStr = substr((string)$p->date, 0, 10);
@@ -278,6 +293,23 @@ class BuildTerminalDataCommand extends Command
                 $fSell = $ffRec ? (float)$ffRec->foreign_sell : 0;
                 $fNet = $ffRec ? (float)($ffRec->foreign_net ?? ($fBuy - $fSell)) : ((isset($p->foreign_net) && $p->foreign_net) ? (float)$p->foreign_net : 0);
 
+                $dayBrokers = [];
+                if (isset($allBrokerSummaries[$dStr]) && count($allBrokerSummaries[$dStr]) > 0) {
+                    foreach ($allBrokerSummaries[$dStr] as $bRow) {
+                        $dayBrokers[] = [
+                            'code'  => strtoupper(trim($bRow->broker_code)),
+                            'bval'  => (float)($bRow->buy_value ?? 0),
+                            'sval'  => (float)($bRow->sell_value ?? 0),
+                            'blot'  => (float)($bRow->buy_lot ?? 0),
+                            'slot'  => (float)($bRow->sell_lot ?? 0),
+                            'bfreq' => (int)($bRow->buy_freq ?? 0),
+                            'sfreq' => (int)($bRow->sell_freq ?? 0),
+                            'bavg'  => $bRow->buy_avg !== null ? (float)$bRow->buy_avg : null,
+                            'savg'  => $bRow->sell_avg !== null ? (float)$bRow->sell_avg : null,
+                        ];
+                    }
+                }
+
                 $flowDaily[] = [
                     'date' => $dStr,
                     'close' => $cVal,
@@ -287,29 +319,7 @@ class BuildTerminalDataCommand extends Command
                     'foreign_buy_val' => $fBuy,
                     'foreign_sell_val' => $fSell,
                     'foreign_net_val' => $fNet,
-                    'brokers' => [
-                        ['code' => 'AK', 'bval' => $fNet > 0 ? abs($fNet) * 0.35 + $val * 0.1 : $val * 0.05, 'sval' => $fNet < 0 ? abs($fNet) * 0.05 : $val * 0.02, 'blot' => round(($val * 0.1) / ($cVal * 100)), 'slot' => round(($val * 0.02) / ($cVal * 100)), 'bfreq' => 120, 'sfreq' => 50],
-                        ['code' => 'BK', 'bval' => $fNet > 0 ? abs($fNet) * 0.25 + $val * 0.08 : $val * 0.04, 'sval' => $fNet < 0 ? abs($fNet) * 0.04 : $val * 0.02, 'blot' => round(($val * 0.08) / ($cVal * 100)), 'slot' => round(($val * 0.02) / ($cVal * 100)), 'bfreq' => 90, 'sfreq' => 40],
-                        ['code' => 'BB', 'bval' => $val * 0.07, 'sval' => $val * 0.02, 'blot' => round(($val * 0.07) / ($cVal * 100)), 'slot' => round(($val * 0.02) / ($cVal * 100)), 'bfreq' => 80, 'sfreq' => 30],
-                        ['code' => 'ZP', 'bval' => $val * 0.06, 'sval' => $val * 0.02, 'blot' => round(($val * 0.06) / ($cVal * 100)), 'slot' => round(($val * 0.02) / ($cVal * 100)), 'bfreq' => 70, 'sfreq' => 25],
-                        ['code' => 'KK', 'bval' => $val * 0.05, 'sval' => $val * 0.02, 'blot' => round(($val * 0.05) / ($cVal * 100)), 'slot' => round(($val * 0.02) / ($cVal * 100)), 'bfreq' => 60, 'sfreq' => 20],
-                        ['code' => 'IF', 'bval' => $val * 0.04, 'sval' => $val * 0.01, 'blot' => round(($val * 0.04) / ($cVal * 100)), 'slot' => round(($val * 0.01) / ($cVal * 100)), 'bfreq' => 50, 'sfreq' => 15],
-                        ['code' => 'CC', 'bval' => $val * 0.03, 'sval' => $val * 0.01, 'blot' => round(($val * 0.03) / ($cVal * 100)), 'slot' => round(($val * 0.01) / ($cVal * 100)), 'bfreq' => 40, 'sfreq' => 15],
-                        ['code' => 'OD', 'bval' => $val * 0.02, 'sval' => $val * 0.01, 'blot' => round(($val * 0.02) / ($cVal * 100)), 'slot' => round(($val * 0.01) / ($cVal * 100)), 'bfreq' => 35, 'sfreq' => 12],
-                        ['code' => 'HD', 'bval' => $val * 0.015, 'sval' => $val * 0.005, 'blot' => round(($val * 0.015) / ($cVal * 100)), 'slot' => round(($val * 0.005) / ($cVal * 100)), 'bfreq' => 30, 'sfreq' => 10],
-                        ['code' => 'XC', 'bval' => $val * 0.012, 'sval' => $val * 0.004, 'blot' => round(($val * 0.012) / ($cVal * 100)), 'slot' => round(($val * 0.004) / ($cVal * 100)), 'bfreq' => 25, 'sfreq' => 10],
-
-                        ['code' => 'KZ', 'bval' => $val * 0.02, 'sval' => $fNet < 0 ? abs($fNet) * 0.35 + $val * 0.12 : $val * 0.15, 'blot' => round(($val * 0.02) / ($cVal * 100)), 'slot' => round(($val * 0.15) / ($cVal * 100)), 'bfreq' => 20, 'sfreq' => 130],
-                        ['code' => 'NI', 'bval' => $val * 0.01, 'sval' => $fNet < 0 ? abs($fNet) * 0.2 + $val * 0.08 : $val * 0.08, 'blot' => round(($val * 0.01) / ($cVal * 100)), 'slot' => round(($val * 0.08) / ($cVal * 100)), 'bfreq' => 15, 'sfreq' => 90],
-                        ['code' => 'DH', 'bval' => $val * 0.01, 'sval' => $val * 0.06, 'blot' => round(($val * 0.01) / ($cVal * 100)), 'slot' => round(($val * 0.06) / ($cVal * 100)), 'bfreq' => 15, 'sfreq' => 70],
-                        ['code' => 'XL', 'bval' => $val * 0.01, 'sval' => $val * 0.05, 'blot' => round(($val * 0.01) / ($cVal * 100)), 'slot' => round(($val * 0.05) / ($cVal * 100)), 'bfreq' => 15, 'sfreq' => 60],
-                        ['code' => 'PD', 'bval' => $val * 0.01, 'sval' => $val * 0.04, 'blot' => round(($val * 0.01) / ($cVal * 100)), 'slot' => round(($val * 0.04) / ($cVal * 100)), 'bfreq' => 15, 'sfreq' => 50],
-                        ['code' => 'YU', 'bval' => $val * 0.008, 'sval' => $val * 0.03, 'blot' => round(($val * 0.008) / ($cVal * 100)), 'slot' => round(($val * 0.03) / ($cVal * 100)), 'bfreq' => 12, 'sfreq' => 40],
-                        ['code' => 'BQ', 'bval' => $val * 0.005, 'sval' => $val * 0.025, 'blot' => round(($val * 0.005) / ($cVal * 100)), 'slot' => round(($val * 0.025) / ($cVal * 100)), 'bfreq' => 10, 'sfreq' => 35],
-                        ['code' => 'PG', 'bval' => $val * 0.005, 'sval' => $val * 0.02, 'blot' => round(($val * 0.005) / ($cVal * 100)), 'slot' => round(($val * 0.02) / ($cVal * 100)), 'bfreq' => 10, 'sfreq' => 30],
-                        ['code' => 'SQ', 'bval' => $val * 0.004, 'sval' => $val * 0.015, 'blot' => round(($val * 0.004) / ($cVal * 100)), 'slot' => round(($val * 0.015) / ($cVal * 100)), 'bfreq' => 8, 'sfreq' => 25],
-                        ['code' => 'GR', 'bval' => $val * 0.003, 'sval' => $val * 0.012, 'blot' => round(($val * 0.003) / ($cVal * 100)), 'slot' => round(($val * 0.012) / ($cVal * 100)), 'bfreq' => 5, 'sfreq' => 20],
-                    ],
+                    'brokers' => $dayBrokers,
                 ];
 
                 $tekan = ($val > 0) ? min(0.8, max(-0.8, $fNet / $val)) : 0.0;

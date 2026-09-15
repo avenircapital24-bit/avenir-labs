@@ -3752,7 +3752,7 @@ function flowSummaryDay(day, reg, net) {
       if (nv === 0 && nl === 0) return;
       const rec = { code: x.code, val: Math.abs(nv), lot: Math.abs(nl),
         freq: (x.bfreq || 0) + (x.sfreq || 0),
-        avg: nl ? Math.abs(nv) / (Math.abs(nl) * 100) : null };
+        avg: (nv >= 0 ? (x.bavg || null) : (x.savg || null)) || (nl ? Math.abs(nv) / (Math.abs(nl) * 100) : null) };
       (nv >= 0 ? nb : ns).push(rec);
     });
     topB = nb.sort((a, b) => b.val - a.val).slice(0, 12);

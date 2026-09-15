@@ -62,6 +62,9 @@ class DatabaseSeeder extends Seeder
             DmasSeeder::class,
             BBRITickerSeeder::class,
 
+            // === Seeder Broker Summary ===
+            BrokerSummarySeeder::class,
+
             // === Sinkronisasi Data Vercel HTML ===
             VercelHtmlSeeder::class,
         ]);
