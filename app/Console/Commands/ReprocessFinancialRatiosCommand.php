@@ -12,14 +12,19 @@ use App\Models\EmitenFinancial;
 
 class ReprocessFinancialRatiosCommand extends Command
 {
-    protected $signature = 'financial:reprocess-stored-files';
+    protected $signature = 'financial:reprocess-stored-files {--ticker= : Opsional, hanya proses file yang mengandung kode emiten ini di nama filenya}';
     protected $description = 'Reprocess all stored financial ratio excel files to apply new column mappings (like depreciation, ebitda).';
 
     public function handle()
     {
         $this->info("Starting reprocessing of stored financial ratio files...");
 
-        $files = FinancialRatioUpload::whereNotNull('file_path')->get();
+        $ticker = $this->option('ticker');
+        $query = FinancialRatioUpload::whereNotNull('file_path');
+        if ($ticker) {
+            $query->where('filename', 'like', "%{$ticker}%");
+        }
+        $files = $query->get();
         
         if ($files->isEmpty()) {
             $this->warn("No stored financial ratio files found in database.");
