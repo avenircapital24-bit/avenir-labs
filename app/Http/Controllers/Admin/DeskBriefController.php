@@ -188,6 +188,8 @@ class DeskBriefController extends Controller
 
     public function uploadPdf(Request $request)
     {
+        @set_time_limit(300);
+        @ini_set('memory_limit', '512M');
         $request->validate([
             'pdf_file' => 'required|file|mimes:pdf|max:10240'
         ]);
@@ -308,6 +310,8 @@ class DeskBriefController extends Controller
 
     public function uploadIhsgCsv(Request $request)
     {
+        @set_time_limit(300);
+        @ini_set('memory_limit', '512M');
         $request->validate([
             'csv_file' => 'required|file|mimes:csv,txt|max:10240'
         ]);
@@ -406,6 +410,8 @@ class DeskBriefController extends Controller
 
     public function uploadMasterlist(Request $request)
     {
+        @set_time_limit(300);
+        @ini_set('memory_limit', '512M');
         $request->validate([
             'excel_file' => 'required|file|max:51200'
         ]);
@@ -475,6 +481,8 @@ PYTHON;
 
     public function uploadForeignFlow(Request $request)
     {
+        @set_time_limit(300);
+        @ini_set('memory_limit', '512M');
         $request->validate([
             // Memperlonggar validasi mimes karena terkadang file .xlsx dari OS/Browser tertentu 
             // dibaca sebagai application/zip atau application/octet-stream oleh server.
@@ -572,14 +580,6 @@ PYTHON;
                 }
             }
 
-            // Recalculate Watchlist & Terminal dataset
-            try {
-                \Illuminate\Support\Facades\Artisan::call('watchlist:calculate');
-                \Illuminate\Support\Facades\Artisan::call('terminal:build-data');
-            } catch (\Exception $e) {
-                \Illuminate\Support\Facades\Log::warning('Watchlist/Terminal rebuild warning: ' . $e->getMessage());
-            }
-
             // Generate Draft automatically
             \Illuminate\Support\Facades\Artisan::call('deskbrief:draft', [
                 'date' => $date,
@@ -588,7 +588,21 @@ PYTHON;
 
             \Illuminate\Support\Facades\Cache::flush();
 
-            return back()->with('success', 'Data Foreign Flow berhasil diupload & Draft otomatis diperbarui.');
+            $response = back()->with('success', 'Data Foreign Flow berhasil diupload & Draft otomatis diperbarui.');
+            if (function_exists('fastcgi_finish_request')) {
+                $response->send();
+                fastcgi_finish_request();
+            }
+
+            // Recalculate Watchlist & Terminal dataset in background after HTTP response sent
+            try {
+                \Illuminate\Support\Facades\Artisan::call('watchlist:calculate');
+                \Illuminate\Support\Facades\Artisan::call('terminal:build-data');
+            } catch (\Exception $e) {
+                \Illuminate\Support\Facades\Log::warning('Watchlist/Terminal rebuild warning: ' . $e->getMessage());
+            }
+
+            return $response;
         } catch (\Exception $e) {
             \Illuminate\Support\Facades\Log::error($e);
             return back()->withErrors(['foreign_flow' => 'Terjadi kesalahan: ' . $e->getMessage()]);
@@ -597,6 +611,8 @@ PYTHON;
 
     public function uploadRingkasanSaham(Request $request)
     {
+        @set_time_limit(300);
+        @ini_set('memory_limit', '512M');
         $request->validate([
             'ringkasan_saham' => 'required|file|mimes:xlsx,xls,csv|max:51200',
             'index_summary'   => 'required|file|mimes:xlsx,xls,csv|max:51200',
@@ -670,14 +686,6 @@ PYTHON;
                 \Illuminate\Support\Facades\Log::warning('Rebuild Foreign Flow warning: ' . $e->getMessage());
             }
 
-            // Recalculate Watchlist & Terminal dataset
-            try {
-                \Illuminate\Support\Facades\Artisan::call('watchlist:calculate');
-                \Illuminate\Support\Facades\Artisan::call('terminal:build-data');
-            } catch (\Exception $e) {
-                \Illuminate\Support\Facades\Log::warning('Watchlist/Terminal rebuild warning: ' . $e->getMessage());
-            }
-
             // Generate Draft automatically
             \Illuminate\Support\Facades\Artisan::call('deskbrief:draft', [
                 'date' => $date,
@@ -687,9 +695,24 @@ PYTHON;
             // Clear all application cache so DeskBrief frontend updates immediately
             \Illuminate\Support\Facades\Cache::flush();
 
-            return back()
+            $response = back()
                 ->with('market_breadth_summary', $summary)
                 ->with('success', 'File Ringkasan Saham berhasil diproses & Draft otomatis diperbarui.');
+
+            if (function_exists('fastcgi_finish_request')) {
+                $response->send();
+                fastcgi_finish_request();
+            }
+
+            // Recalculate Watchlist & Terminal dataset in background after HTTP response sent
+            try {
+                \Illuminate\Support\Facades\Artisan::call('watchlist:calculate');
+                \Illuminate\Support\Facades\Artisan::call('terminal:build-data');
+            } catch (\Exception $e) {
+                \Illuminate\Support\Facades\Log::warning('Watchlist/Terminal rebuild warning: ' . $e->getMessage());
+            }
+
+            return $response;
 
         } catch (\Exception $e) {
             return back()->withErrors(['ringkasan_saham' => 'Terjadi kesalahan sistem: ' . $e->getMessage()]);
@@ -698,6 +721,8 @@ PYTHON;
 
     public function uploadDataMakro(Request $request)
     {
+        @set_time_limit(300);
+        @ini_set('memory_limit', '512M');
         $request->validate([
             'file_makro' => 'required|file|mimes:xlsx,xls,csv|max:20480',
         ]);
