@@ -805,7 +805,10 @@ class BuildTerminalDataCommand extends Command
                 $selling_expenses[] = $getStandaloneVal($f, 'selling_expenses');
                 $general_admin_expenses[] = $getStandaloneVal($f, 'general_admin_expenses');
                 $interest_expense[] = $getStandaloneVal($f, 'interest_expense');
-                $depreciation[] = $getStandaloneVal($f, 'depreciation');
+                $currDeprPush = ($ebitdaVal !== null && $opVal !== null && $ebitdaVal > $opVal) 
+                    ? round($ebitdaVal - $opVal, 2) 
+                    : ($depreciationVal > 0 ? $depreciationVal : $getStandaloneVal($f, 'depreciation'));
+                $depreciation[] = $currDeprPush;
                 $rev_segments[] = isset($f->rev_segments) ? (is_string($f->rev_segments) ? json_decode($f->rev_segments, true) : $f->rev_segments) : null;
                 $rec[] = $f->receivables !== null ? (float)$f->receivables : null;
                 $inv[] = $invVal;
