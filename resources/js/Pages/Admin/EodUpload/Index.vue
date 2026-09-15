@@ -36,6 +36,7 @@ const props = defineProps({
     },
     filters: Object,
     sectors_data: Object,
+    broker_data: Object,
 });
 
 // Tab Management
@@ -115,6 +116,26 @@ const submitBrokerUpload = () => {
             console.error(err);
             brokerUploadError.value = "Gagal mengunggah file Broker Summary.";
         }
+    });
+};
+
+const fmtVal = (val) => {
+    if (!val || val === 0) return '—';
+    const n = Number(val);
+    if (Math.abs(n) >= 1e9) return (n / 1e9).toFixed(2) + ' B';
+    if (Math.abs(n) >= 1e6) return (n / 1e6).toFixed(2) + ' M';
+    if (Math.abs(n) >= 1e3) return (n / 1e3).toFixed(2) + ' K';
+    return n.toLocaleString('id-ID');
+};
+
+const brokerSearch = ref('');
+const applyBrokerSearch = () => {
+    router.get(route('admin.eod-uploads.index'), {
+        active_tab: 'broker',
+        search: brokerSearch.value,
+    }, {
+        preserveState: true,
+        replace: true,
     });
 };
 
@@ -1269,6 +1290,90 @@ const formatCurrency = (val) => {
                                     </tr>
                                 </tbody>
                             </table>
+                        </div>
+                    </div>
+
+                    <!-- Data Table Preview Hasil Upload Broker Summary Card -->
+                    <div class="bg-[#121614] border border-slate-800 rounded-xl p-6 shadow-sm">
+                        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4 pb-4 border-b border-slate-800/80">
+                            <div>
+                                <h4 class="text-sm font-bold text-white flex items-center gap-2">
+                                    <Database class="w-4 h-4 text-cyan-400" />
+                                    Daftar Transaksi Broker Summary Terdaftar (Database)
+                                </h4>
+                                <p class="text-xs text-slate-400">Total {{ broker_data?.total || 0 }} baris data transaksi broker tersimpan di database.</p>
+                            </div>
+                            
+                            <div class="flex items-center gap-2 w-full sm:w-auto">
+                                <div class="relative flex-1 sm:w-64">
+                                    <Search class="w-4 h-4 absolute left-3 top-2.5 text-slate-500" />
+                                    <input 
+                                        type="text" 
+                                        v-model="brokerSearch" 
+                                        @keyup.enter="applyBrokerSearch"
+                                        placeholder="Cari Ticker / Kode Broker / Tanggal..." 
+                                        class="w-full bg-[#181d1a] border border-slate-700/80 rounded-lg pl-9 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500"
+                                    />
+                                </div>
+                                <button 
+                                    @click="applyBrokerSearch"
+                                    class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1"
+                                >
+                                    Cari
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs border-collapse">
+                                <thead>
+                                    <tr class="bg-[#181d1a] border-b border-slate-800 text-slate-400 font-mono uppercase text-[11px]">
+                                        <th class="p-3">Tanggal</th>
+                                        <th class="p-3">Ticker</th>
+                                        <th class="p-3">Kode Broker</th>
+                                        <th class="p-3 text-right text-emerald-400">Nilai Beli (B.Val)</th>
+                                        <th class="p-3 text-right text-emerald-400">Lot Beli (B.Lot)</th>
+                                        <th class="p-3 text-right text-emerald-400">Avg Beli</th>
+                                        <th class="p-3 text-right text-rose-400">Nilai Jual (S.Val)</th>
+                                        <th class="p-3 text-right text-rose-400">Lot Jual (S.Lot)</th>
+                                        <th class="p-3 text-right text-rose-400">Avg Jual</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-800/60 font-mono text-slate-300">
+                                    <tr v-for="b in (broker_data?.data || [])" :key="b.id" class="hover:bg-slate-800/30">
+                                        <td class="p-3 text-slate-400 whitespace-nowrap">{{ b.date ? String(b.date).substring(0, 10) : '—' }}</td>
+                                        <td class="p-3 font-bold text-amber-300 whitespace-nowrap">{{ b.kode }}</td>
+                                        <td class="p-3 font-bold text-cyan-400 whitespace-nowrap">{{ b.broker_code }}</td>
+                                        <td class="p-3 text-right text-emerald-400 font-semibold">{{ fmtVal(b.buy_value) }}</td>
+                                        <td class="p-3 text-right text-emerald-300/80">{{ fmtVal(b.buy_lot) }}</td>
+                                        <td class="p-3 text-right text-emerald-300/80">{{ b.buy_avg ? Number(b.buy_avg).toFixed(0) : '—' }}</td>
+                                        <td class="p-3 text-right text-rose-400 font-semibold">{{ fmtVal(b.sell_value) }}</td>
+                                        <td class="p-3 text-right text-rose-300/80">{{ fmtVal(b.sell_lot) }}</td>
+                                        <td class="p-3 text-right text-rose-300/80">{{ b.sell_avg ? Number(b.sell_avg).toFixed(0) : '—' }}</td>
+                                    </tr>
+                                    <tr v-if="!broker_data?.data || broker_data.data.length === 0">
+                                        <td colspan="9" class="p-8 text-center text-slate-500 italic">Belum ada data Broker Summary yang tersimpan. Silakan unggah file Excel/CSV di atas.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Pagination Links -->
+                        <div class="mt-4 pt-4 border-t border-slate-800 flex items-center justify-center gap-1" v-if="broker_data?.links && broker_data.links.length > 3">
+                            <template v-for="(link, idx) in broker_data.links" :key="idx">
+                                <Link 
+                                    v-if="link.url"
+                                    :href="link.url" 
+                                    v-html="link.label"
+                                    class="px-3 py-1 rounded text-xs transition-colors"
+                                    :class="link.active ? 'bg-cyan-500/20 text-cyan-400 font-medium' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'"
+                                />
+                                <span 
+                                    v-else 
+                                    v-html="link.label"
+                                    class="px-3 py-1 rounded text-xs text-slate-600"
+                                ></span>
+                            </template>
                         </div>
                     </div>
                 </div>

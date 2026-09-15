@@ -212,6 +212,17 @@ class EodUploadController extends Controller
             ->sort()
             ->values();
 
+        $brokerSummariesQuery = \App\Models\BrokerSummary::query()->orderBy('date', 'desc')->orderBy('kode', 'asc');
+        if ($activeTab === 'broker' && $request->filled('search')) {
+            $bSearch = $request->search;
+            $brokerSummariesQuery->where(function($q) use ($bSearch) {
+                $q->where('kode', 'like', "%{$bSearch}%")
+                  ->orWhere('broker_code', 'like', "%{$bSearch}%")
+                  ->orWhere('date', 'like', "%{$bSearch}%");
+            });
+        }
+        $brokerSummaries = $brokerSummariesQuery->paginate(20, ['*'], 'broker_page')->withQueryString();
+
         return inertia('Admin/EodUpload/Index', [
             'uploads' => $uploads,
             'active_tab' => $activeTab,
@@ -227,6 +238,7 @@ class EodUploadController extends Controller
                 'emitens' => $sectorsEmitens,
                 'sector_list' => $sectorList,
             ],
+            'broker_data' => $brokerSummaries,
         ]);
     }
 
