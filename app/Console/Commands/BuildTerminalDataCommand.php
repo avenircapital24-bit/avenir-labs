@@ -766,7 +766,6 @@ class BuildTerminalDataCommand extends Command
                     }
                 }
 
-                // Standard EBITDA Formula: Operating Profit (Laba Usaha) + Depreciation & Amortization
                 $baseForEbitda = ($opVal !== null && $opVal != 0) 
                     ? $opVal 
                     : (($ebtVal !== null && $ebtVal != 0) ? ($ebtVal + $interestExpense) : ($niVal ?? 0));
@@ -774,13 +773,8 @@ class BuildTerminalDataCommand extends Command
                 $ebitdaValStored = $getStandaloneVal($f, 'ebitda');
                 $ebitdaValCalculated = round($baseForEbitda + $depreciationVal, 2);
 
-                if ($ebitdaValCalculated > 0 && ($ebitdaValStored === null || $ebitdaValCalculated > $ebitdaValStored)) {
-                    $ebitdaVal = $ebitdaValCalculated;
-                } else if ($ebitdaValStored !== null && $ebitdaValStored > 0) {
-                    $ebitdaVal = $ebitdaValStored;
-                } else if ($opVal !== null || $ebtVal !== null) {
-                    $ebitdaVal = $ebitdaValCalculated;
-                } else {
+                $ebitdaVal = max($ebitdaValCalculated, $ebitdaValStored ?? 0);
+                if ($ebitdaVal <= 0) {
                     $ebitdaVal = $niVal ?? 0;
                 }
                 $poValRaw = $getStandaloneVal($f, 'net_profit_parent');
@@ -1116,6 +1110,14 @@ class BuildTerminalDataCommand extends Command
                     $cffTTM[] = round(array_sum(array_filter($cffS, fn($v) => $v !== null)), 2);
                     $fcfTTM[] = round(array_sum(array_filter($fcfS, fn($v) => $v !== null)), 2);
                 }
+            }
+
+            if (!empty($targetTicker) && $code === $targetTicker) {
+                $lastEbitda = end($ebitda);
+                $lastEbitdaTTM = end($ebitdaTTM);
+                $lastOp = end($op);
+                $lastDepr = end($depreciation);
+                $this->info("--> [{$code}] Discrete OP: {$lastOp} B, Depr: {$lastDepr} B | Discrete EBITDA: {$lastEbitda} B | EBITDA TTM: {$lastEbitdaTTM} B");
             }
 
             // Hitung Indikator Finansial TTM Dinamis (EPS TTM, ROE TTM, ROA TTM, PER TTM)
