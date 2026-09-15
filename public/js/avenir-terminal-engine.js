@@ -3764,8 +3764,8 @@ function flowSummaryDay(day, reg, net) {
       .map(x => ({ code: x.code, val: x.sval, lot: x.slot, freq: x.sfreq, avg: x.savg }));
   }
 
-  let t = `<thead><tr><th style="text-align:center;width:24px">#</th><th style="text-align:left;color:#22c98d">TOP NET BUYERS</th><th style="text-align:right">TOTAL VALUE</th><th style="text-align:right">LOT</th><th style="text-align:right">AVG</th>` +
-    `<th class="sep" style="text-align:center;width:24px">#</th><th style="text-align:left;color:#ff5c72">TOP NET SELLERS</th><th style="text-align:right">TOTAL VALUE</th><th style="text-align:right">LOT</th><th style="text-align:right">AVG</th></tr></thead><tbody>`;
+  let t = `<thead><tr><th style="text-align:center;width:24px">#</th><th style="text-align:left;color:#22c98d">${net ? 'TOP NET BUYERS' : 'TOP BUYERS (GROSS)'}</th><th style="text-align:right">TOTAL VALUE</th><th style="text-align:right">LOT</th><th style="text-align:right">AVG</th>` +
+    `<th class="sep" style="text-align:center;width:24px">#</th><th style="text-align:left;color:#ff5c72">${net ? 'TOP NET SELLERS' : 'TOP SELLERS (GROSS)'}</th><th style="text-align:right">TOTAL VALUE</th><th style="text-align:right">LOT</th><th style="text-align:right">AVG</th></tr></thead><tbody>`;
   const kosong = sep => `<td class="v${sep ? ' sep' : ''}">—</td><td class="l">—</td><td class="v">—</td>` +
     `<td class="v">—</td><td class="v">—</td>`;
   const isi = (rank, r, sisi, sep) =>
@@ -4249,9 +4249,13 @@ function drawFlow(tk) {
         : '');
     wireRngChip(kunci, tk);
   });
-  if ($('flNetSw') && !$('flNetSw').dataset.wired) {
-    $('flNetSw').dataset.wired = '1';
-    $('flNetSw').addEventListener('click', () => { FLOW.sumNet = !FLOW.sumNet; drawFlow(FLOW.active); });
+  if ($('flNetSw')) {
+    $('flNetSw').onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      FLOW.sumNet = !FLOW.sumNet;
+      drawFlow(FLOW.active);
+    };
   }
 
   if ($('flowRange')) $('flowRange').innerHTML = (_wAksi.length > 1 ? _label(_wAksi) : '');
@@ -4261,17 +4265,41 @@ function drawFlow(tk) {
   const totBuy = buyers.reduce((s, r) => s + r.net, 0);
   const totSell = Math.abs(sellers.reduce((s, r) => s + r.net, 0));
 
+  // Multi-rank Net difference (Top 1, Top 3, Top 5) matching Stockbit Bandarmologi logic
+  const t1b = buyers[0] ? buyers[0].net : 0;
+  const t1s = sellers[0] ? Math.abs(sellers[0].net) : 0;
+  const t3b = buyers.slice(0, 3).reduce((s, r) => s + r.net, 0);
+  const t3s = Math.abs(sellers.slice(0, 3).reduce((s, r) => s + r.net, 0));
   const t5b = buyers.slice(0, 5).reduce((s, r) => s + r.net, 0);
   const t5s = Math.abs(sellers.slice(0, 5).reduce((s, r) => s + r.net, 0));
-  const denom = (t5b + t5s) || 1;
-  const skew = (t5b - t5s) / denom;
-  const pos = Math.max(0, Math.min(100, (skew + 1) / 2 * 100));
-  if ($('flGaugeMark')) $('flGaugeMark').style.left = pos + '%';
-  const label = skew > 0.35 ? 'BIG ACCUMULATION' : skew > 0.12 ? 'Akumulasi' : skew < -0.35 ? 'BIG DISTRIBUTION' : skew < -0.12 ? 'Distribusi' : 'Netral';
-  const lcol = skew > 0.12 ? C.grn : (skew < -0.12 ? C.red : C.amb);
+
+  const skew1 = (t1b + t1s) ? (t1b - t1s) / (t1b + t1s) : 0;
+  const skew3 = (t3b + t3s) ? (t3b - t3s) / (t3b + t3s) : 0;
+  const skew5 = (t5b + t5s) ? (t5b - t5s) / (t5b + t5s) : 0;
+
+  // Weighted skew prioritizing Top 3 and Top 1
+  const skew = (skew1 * 0.35) + (skew3 * 0.45) + (skew5 * 0.20);
+
+  // Gauge pointer position (0% = Big Dist, 50% = Neutral, 100% = Big Acc)
+  let pos = 50;
+  if (skew < -0.12) {
+    pos = Math.max(10, Math.min(25, 25 + skew * 60));
+  } else if (skew < -0.03) {
+    pos = Math.max(26, Math.min(42, 38 + skew * 100));
+  } else if (skew > 0.12) {
+    pos = Math.min(90, Math.max(75, 75 + skew * 60));
+  } else if (skew > 0.03) {
+    pos = Math.min(74, Math.max(58, 62 + skew * 100));
+  } else {
+    pos = 50 + (skew * 100);
+  }
+
+  if ($('flGaugeMark')) $('flGaugeMark').style.left = pos.toFixed(1) + '%';
+  const label = skew > 0.12 ? 'BIG ACCUMULATION' : skew > 0.03 ? 'Akumulasi' : skew < -0.12 ? 'BIG DISTRIBUTION' : skew < -0.03 ? 'Distribusi' : 'Netral';
+  const lcol = skew > 0.03 ? C.grn : (skew < -0.03 ? C.red : C.amb);
   if ($('flVerdict')) $('flVerdict').innerHTML =
-    `<b style="color:${lcol}">${label}</b> · condong <b>${(skew * 100).toFixed(0)}%</b> ke sisi itu ` +
-    `(5 pembeli terbesar ${B(t5b)} lawan 5 penjual terbesar ${B(t5s)})`;
+    `<b style="color:${lcol}">${label}</b> · condong <b>${(Math.abs(skew) * 100).toFixed(0)}%</b> ke sisi ${skew >= 0 ? 'akumulasi' : 'distribusi'} ` +
+    `(Top 3 Pembeli ${B(t3b)} vs Top 3 Penjual ${B(t3s)})`;
 
   const _tglSet = new Set(_wAksi.map(x => x.date));
   const foreignNet = (D.foreign || []).reduce((s, f) => s + (_tglSet.has(f.date) ? (f.net || 0) : 0), 0);
