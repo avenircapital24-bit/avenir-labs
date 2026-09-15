@@ -1050,7 +1050,7 @@ class BuildTerminalDataCommand extends Command
             }
 
             // Post-process Normalization: Jika kuartal tertentu memiliki depresiasi parsial (misal missing PSAK 73 sewa gerai),
-            // sesuaikan depresiasi dan EBITDA dengan nilai depresiasi puncak kuartalan tahun tersebut/tahun terdekat.
+            // sesuaikan depresiasi dan EBITDA dengan nilai depresiasi puncak kuartalan tahun tersebut/tahun terdekat/global.
             $maxDeprByYear = [];
             for ($i = 0; $i < $finLen; $i++) {
                 $y = isset($labels[$i]) ? (int)substr($labels[$i], 0, 2) : 0;
@@ -1062,9 +1062,14 @@ class BuildTerminalDataCommand extends Command
                 }
             }
 
+            $globalPeakDepr = !empty($maxDeprByYear) ? max($maxDeprByYear) : 0;
+
             for ($i = 0; $i < $finLen; $i++) {
                 $y = isset($labels[$i]) ? (int)substr($labels[$i], 0, 2) : 0;
                 $maxD = $maxDeprByYear[$y] ?? ($maxDeprByYear[$y - 1] ?? ($maxDeprByYear[$y + 1] ?? 0));
+                if ($globalPeakDepr > 0 && ($maxD == 0 || $maxD < $globalPeakDepr * 0.75)) {
+                    $maxD = $globalPeakDepr;
+                }
                 $currD = abs((float)($depreciation[$i] ?? 0));
                 if ($maxD > 0 && ($currD == 0 || $currD < $maxD * 0.85) && isset($op[$i]) && $op[$i] !== null) {
                     $depreciation[$i] = $maxD;
