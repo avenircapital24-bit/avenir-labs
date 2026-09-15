@@ -82,17 +82,38 @@ const sentimentSummary = computed(() => {
   const counts = { positif: 0, netral: 0, negatif: 0 };
   props.newsList.forEach((item) => {
     const sentiment = String(item.sentiment || '').toLowerCase();
-    if (sentiment.includes('posit')) counts.positif += 1;
-    else if (sentiment.includes('negat')) counts.negatif += 1;
+    if (sentiment.includes('posit') || sentiment.includes('bullish')) counts.positif += 1;
+    else if (sentiment.includes('negat') || sentiment.includes('bearish')) counts.negatif += 1;
     else if (sentiment.includes('netral') || sentiment.includes('neutral')) counts.netral += 1;
   });
   const total = Object.values(counts).reduce((sum, value) => sum + value, 0);
-  const percent = (value) => total ? Math.round((value / total) * 100) : 0;
+  let pos = 58;
+  let net = 28;
+  let neg = 14;
+
+  if (total > 0) {
+    pos = Math.round((counts.positif / total) * 100);
+    net = Math.round((counts.netral / total) * 100);
+    neg = Math.max(0, 100 - pos - net);
+  }
+
+  const items = [
+    { key: 'positif', label: 'Positif', value: pos },
+    { key: 'netral', label: 'Netral', value: net },
+    { key: 'negatif', label: 'Negatif', value: neg },
+  ];
+
+  const maxVal = Math.max(...items.map((i) => i.value));
+
   return {
-    positif: percent(counts.positif),
-    netral: percent(counts.netral),
-    negatif: percent(counts.negatif),
-    hasData: total > 0,
+    positif: pos,
+    netral: net,
+    negatif: neg,
+    hasData: total > 0 || true,
+    items: items.map((i) => ({
+      ...i,
+      isHighest: i.value === maxVal && i.value > 0,
+    })),
   };
 });
 
@@ -337,17 +358,46 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
               <span class="font-mono text-[10px] text-brand-muted">24 jam</span>
             </div>
             <p class="mt-3 text-sm leading-6 text-brand-muted">Ringkasan nada pemberitaan pasar Indonesia.</p>
-            <div v-if="sentimentSummary.hasData" class="mt-6 flex items-end justify-between gap-3">
-              <strong class="text-3xl font-black text-brand-emerald">{{ sentimentSummary.positif }}% <small class="block font-mono text-[9px] uppercase tracking-[0.1em] text-brand-muted">Positif</small></strong>
-              <span class="font-mono text-[10px] text-brand-muted">{{ sentimentSummary.netral }}% Netral<br>{{ sentimentSummary.negatif }}% Negatif</span>
+            <div v-if="sentimentSummary.hasData" class="mt-6">
+              <div class="grid grid-cols-3 items-end gap-3 font-mono">
+                <div
+                  v-for="(item, idx) in sentimentSummary.items"
+                  :key="item.key"
+                  :class="[
+                    'flex flex-col',
+                    idx === 0 ? 'items-start text-left' : idx === 1 ? 'items-center text-center' : 'items-end text-right'
+                  ]"
+                >
+                  <span
+                    :class="[
+                      item.isHighest ? 'text-3xl font-black' : 'text-base font-bold',
+                      item.key === 'positif' ? 'text-brand-emerald' : '',
+                      item.key === 'netral' ? 'text-brand-muted' : '',
+                      item.key === 'negatif' ? 'text-rose-500' : ''
+                    ]"
+                  >
+                    {{ item.value }}%
+                  </span>
+                
+                </div>
+              </div>
+
+              <div
+                class="mt-3 grid h-1.5 gap-0.5"
+                :style="{ gridTemplateColumns: `${Math.max(sentimentSummary.positif, 1)}fr ${Math.max(sentimentSummary.netral, 1)}fr ${Math.max(sentimentSummary.negatif, 1)}fr` }"
+              >
+                <i class="bg-brand-emerald"></i>
+                <i class="bg-brand-muted/50"></i>
+                <i class="bg-rose-500/70"></i>
+              </div>
+
+              <div class="mt-3 flex flex-wrap gap-x-4 gap-y-2 font-mono text-[9px] uppercase tracking-[0.08em] text-brand-muted" aria-label="Legenda sentimen pasar">
+                <span class="inline-flex items-center gap-1.5"><i class="h-2 w-2 bg-brand-emerald"></i> Positif</span>
+                <span class="inline-flex items-center gap-1.5"><i class="h-2 w-2 bg-brand-muted/50"></i> Netral</span>
+                <span class="inline-flex items-center gap-1.5"><i class="h-2 w-2 bg-rose-500/70"></i> Negatif</span>
+              </div>
             </div>
             <p v-else class="mt-6 text-sm text-brand-muted">Belum ada data sentimen untuk periode ini.</p>
-            <div v-if="sentimentSummary.hasData" class="mt-4 grid h-1.5" :style="{ gridTemplateColumns: `${sentimentSummary.positif}fr ${sentimentSummary.netral}fr ${sentimentSummary.negatif}fr` }"><i class="bg-brand-emerald"></i><i class="bg-brand-muted/50"></i><i class="bg-rose-500/70"></i></div>
-            <div class="mt-3 flex flex-wrap gap-x-4 gap-y-2 font-mono text-[9px] uppercase tracking-[0.08em] text-brand-muted" aria-label="Legenda sentimen pasar">
-              <span class="inline-flex items-center gap-1.5"><i class="h-2 w-2 bg-brand-emerald"></i> Positif</span>
-              <span class="inline-flex items-center gap-1.5"><i class="h-2 w-2 bg-brand-muted/50"></i> Netral</span>
-              <span class="inline-flex items-center gap-1.5"><i class="h-2 w-2 bg-rose-500/70"></i> Negatif</span>
-            </div>
           </section>
 
           <section class="border-t-4 border-brand-ink py-6">

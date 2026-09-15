@@ -159,7 +159,16 @@ onBeforeUnmount(() => {
         >
           Masuk
         </button>
-        <div v-else ref="accountMenu" class="relative hidden lg:block">
+
+        <!-- Subscribe button visible on both mobile and desktop -->
+        <Link
+          href="/langganan"
+          class="inline-flex min-h-8 sm:min-h-9 items-center justify-center whitespace-nowrap bg-brand-emerald px-2.5 sm:px-4 text-[11px] sm:text-[11px] font-black text-white transition-colors hover:bg-white hover:text-brand-header"
+        >
+          <span>Langganan</span>
+        </Link>
+
+        <div v-if="user" ref="accountMenu" class="relative hidden lg:block">
           <button
             type="button"
             class="inline-flex min-h-9 items-center gap-1 border border-white/25 px-1.5 text-white transition-colors hover:border-brand-emerald"
@@ -199,15 +208,6 @@ onBeforeUnmount(() => {
             </button>
           </div>
         </div>
-
-        <!-- Subscribe button visible on both mobile and desktop -->
-        <Link
-          :href="user ? '/dashboard' : '/langganan'"
-          class="inline-flex min-h-8 sm:min-h-9 items-center justify-center whitespace-nowrap bg-brand-emerald px-2.5 sm:px-4 text-[11px] sm:text-[11px] font-black text-white transition-colors hover:bg-white hover:text-brand-header"
-        >
-          <span class="sm:hidden">{{ user ? 'Workspace' : 'Langganan' }}</span>
-          <span class="hidden sm:inline">{{ user ? 'Buka Workspace' : 'Langganan' }}</span>
-        </Link>
 
         <button
           ref="menuButton"
@@ -278,11 +278,11 @@ onBeforeUnmount(() => {
           Profil
         </Link>
         <Link
-          :href="user ? '/dashboard' : '/langganan'"
+          href="/langganan"
           class="inline-flex min-h-11 items-center justify-center bg-brand-emerald px-4 text-[13px] font-black text-white"
           @click="closeMenu()"
         >
-          {{ user ? 'Workspace' : 'Langganan' }}
+          Langganan
         </Link>
         <button
           v-if="user"
