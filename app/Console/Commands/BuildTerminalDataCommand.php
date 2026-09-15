@@ -1046,6 +1046,29 @@ class BuildTerminalDataCommand extends Command
                 }
             }
 
+            // Post-process Normalization: Jika kuartal tertentu memiliki depresiasi parsial (misal missing PSAK 73 sewa gerai),
+            // sesuaikan depresiasi dan EBITDA dengan nilai depresiasi puncak kuartalan tahun tersebut/tahun terdekat.
+            $maxDeprByYear = [];
+            for ($i = 0; $i < $finLen; $i++) {
+                $y = isset($labels[$i]) ? (int)substr($labels[$i], 0, 2) : 0;
+                $d = abs((float)($depreciation[$i] ?? 0));
+                if ($d > 0) {
+                    if (!isset($maxDeprByYear[$y]) || $d > $maxDeprByYear[$y]) {
+                        $maxDeprByYear[$y] = $d;
+                    }
+                }
+            }
+
+            for ($i = 0; $i < $finLen; $i++) {
+                $y = isset($labels[$i]) ? (int)substr($labels[$i], 0, 2) : 0;
+                $maxD = $maxDeprByYear[$y] ?? ($maxDeprByYear[$y - 1] ?? ($maxDeprByYear[$y + 1] ?? 0));
+                $currD = abs((float)($depreciation[$i] ?? 0));
+                if ($maxD > 0 && ($currD == 0 || $currD < $maxD * 0.85) && isset($op[$i]) && $op[$i] !== null) {
+                    $depreciation[$i] = $maxD;
+                    $ebitda[$i] = round($op[$i] + $maxD, 2);
+                }
+            }
+
             // Hitung TTM (Trailing Twelve Months) untuk Revenue, Net Profit, GP, EBITDA & NPM dari seluruh riwayat kuartal
             $revTTM = [];
             $niTTM = [];
