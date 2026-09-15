@@ -1,6 +1,6 @@
 <script setup>
 import { Head, usePage, Link, useForm, router } from '@inertiajs/vue3';
-import AppLayout from '@/Layouts/AppLayout.vue';
+import PublicLayout from '@/Layouts/PublicLayout.vue';
 import Paywall from '@/Components/Paywall.vue';
 import { computed, ref, onMounted, watch, nextTick } from 'vue';
 
@@ -357,7 +357,7 @@ const jsonLdSchema = computed(() => {
         </component>
     </Head>
 
-  <AppLayout>
+  <PublicLayout active="research">
     <div :id="'page-' + research.slug" class="kdp-page" :class="{ 'has-custom-content': isHtmlFormat || hasCustomHtml || hasCustomHero }">
       <!-- Background glows -->
       <div class="kdp-glow kdp-glow-tr hidden md:block"></div>
@@ -645,7 +645,7 @@ const jsonLdSchema = computed(() => {
       </div>
 
     </div>
-  </AppLayout>
+  </PublicLayout>
 </template>
 
 <style>

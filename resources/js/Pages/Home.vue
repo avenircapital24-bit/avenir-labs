@@ -1,8 +1,8 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import NewNavbar from '@/Components/NewNavbar.vue';
-import NewFooter from '@/Components/NewFooter.vue';
+import Navbar from '@/Components/V2/Navbar.vue';
+import Footer from '@/Components/V2/Footer.vue';
 
 const page = usePage();
 const activatingTrial = ref(false);
@@ -26,6 +26,8 @@ const defaultInsight = [
   { title: 'Outlook IHSG: Menguji Resistance 7.400, Apa Sinyalnya?', date: '15 Mei 2026', image: '/images/articles/outlook_ihsg.png', slug: 'outlook-ihsg' },
   { title: 'BI Tahan Suku Bunga, Stabilitas Rupiah Jadi Kunci', date: '14 Mei 2026', image: '/images/articles/rupiah_chart.png', slug: 'bi-tahan-suku-bunga' },
   { title: 'Banking Sector: Kredit Tumbuh, NIM Masih Terjaga', date: '13 Mei 2026', image: '/images/articles/banking_sector.png', slug: 'banking-sector-kredit' },
+  { title: 'Konsumsi Domestik Menguat, Peluang Sektor Ritel Terbuka', date: '11 Mei 2026', image: '/images/articles/outlook_ihsg.png', slug: 'konsumsi-domestik-retail' },
+  { title: 'Transisi Energi & Nikel: Menakar Margin Smelter 2026', date: '10 Mei 2026', image: '/images/articles/rupiah_chart.png', slug: 'transisi-energi-nikel' },
 ];
 
 const defaultHeadlines = [
@@ -37,7 +39,7 @@ const defaultHeadlines = [
 ];
 
 const researches = computed(() => props.risetUnggulan?.length ? props.risetUnggulan.slice(0, 5) : defaultRiset);
-const articles = computed(() => props.insightTerbaru?.length ? props.insightTerbaru.slice(0, 3) : defaultInsight);
+const articles = computed(() => props.insightTerbaru?.length ? props.insightTerbaru.slice(0, 4) : defaultInsight.slice(0, 4));
 const headlines = computed(() => props.headlinesPasar?.length ? props.headlinesPasar.slice(0, 5) : defaultHeadlines);
 const leadArticle = computed(() => articles.value[0] ?? defaultInsight[0]);
 const user = computed(() => page.props.auth?.user);
@@ -75,7 +77,7 @@ const handleActivateTrial = () => {
   </Head>
 
   <div class="newsroom-home">
-    <NewNavbar :user="user" @auth-request="openAuth" />
+    <Navbar :user="user" @auth-request="openAuth" />
 
     <main>
       <section class="briefing-strip" aria-label="Briefing pasar terbaru">
@@ -87,7 +89,7 @@ const handleActivateTrial = () => {
           <time v-if="headlines[0]">{{ headlines[0].time }} WIB</time>
         </div>
       </section>
-
+<!--
       <section class="lead-section shell">
         <article class="lead-story">
           <Link :href="leadArticle.slug ? `/artikel/${leadArticle.slug}` : '/artikel'" class="lead-image-link">
@@ -113,7 +115,74 @@ const handleActivateTrial = () => {
             </article>
           </div>
         </aside>
+      </section> -->
+
+      <section class="border-b border-brand-border px-4 py-7 sm:px-6 sm:py-9 lg:px-12 lg:py-10" aria-labelledby="lead-title">
+        <div class="grid grid-cols-1 gap-7 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,0.62fr)] xl:gap-8">
+          <article class="grid min-w-0 grid-cols-1 overflow-hidden border-b-4 border-brand-ink bg-brand-surface lg:grid-cols-[minmax(0,1.08fr)_minmax(330px,0.92fr)]">
+            <Link
+              :href="leadArticle.slug ? `/artikel/${leadArticle.slug}` : '/artikel'"
+              class="group block min-h-[270px] overflow-hidden bg-brand-soft sm:min-h-[390px] lg:min-h-[500px]"
+            >
+              <img
+                :src="leadArticle.image || fallbackImages[0]"
+                width="1600"
+                height="901"
+                alt="Pemandangan kawasan bisnis Jakarta"
+                fetchpriority="high"
+                class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.015]"
+              >
+            </Link>
+            <div class="flex flex-col justify-between p-5 sm:p-7 lg:p-9">
+              <div class="py-8 lg:py-12">
+                <h1 id="lead-title" class="m-0 text-[clamp(2rem,4.4vw,4.5rem)] font-black leading-[0.98] tracking-[-0.055em]">
+                  <Link
+                    :href="leadArticle.slug ? `/artikel/${leadArticle.slug}` : '/artikel'"
+                    class="transition-colors hover:text-brand-emerald"
+                  >
+                    {{ leadArticle.title }}
+                  </Link>
+                </h1>
+                <p class="mt-5 max-w-[38ch] text-[15px] leading-relaxed text-brand-muted">
+                  Data, konteks makro, dan fundamental untuk membaca arah pasar dengan lebih jernih.
+                </p>
+              </div>
+              <div class="flex items-center justify-between gap-4 border-t border-brand-border pt-4 text-[10px] font-bold uppercase tracking-[0.08em]">
+                <span>Avenir Research</span>
+                <time class="font-mono text-brand-muted">{{ leadArticle.date }}</time>
+              </div>
+            </div>
+          </article>
+
+          <aside class="min-w-0 border-t-4 border-brand-ink" aria-labelledby="latest-title">
+            <div class="flex items-center justify-between border-b border-brand-border py-4">
+              <h2 id="latest-title" class="m-0 text-[24px] font-black tracking-[-0.035em]">Berita Terbaru</h2>
+              <Link href="/news" class="inline-flex items-center gap-1 text-[12px] font-black text-brand-emerald hover:underline">
+                Semua
+                <ChevronRight :size="15" :stroke-width="2.2" aria-hidden="true" />
+              </Link>
+            </div>
+            <div>
+              <article
+                v-for="(headline, index) in headlines"
+                :key="`${headline.slug}-${index}`"
+                class="group border-b border-brand-border py-4"
+              >
+                <div class="mb-2 flex items-center justify-between gap-3 text-[10px] font-black uppercase tracking-[0.08em]">
+                  <span class="text-brand-emerald">{{ headline.ticker }}</span>
+                  <time class="font-mono font-medium text-brand-muted">{{ headline.time }} WIB</time>
+                </div>
+                <h3 class="m-0 text-[16px] font-bold leading-snug tracking-[-0.015em]">
+                  <Link :href="headline.slug ? `/news/${headline.slug}` : '/news'" class="transition-colors group-hover:text-brand-emerald">
+                    {{ headline.text }}
+                  </Link>
+                </h3>
+              </article>
+            </div>
+          </aside>
+        </div>
       </section>
+
 
       <section class="articles-section shell" aria-labelledby="articles-title">
         <div class="section-heading">
@@ -245,7 +314,7 @@ const handleActivateTrial = () => {
       </section>
     </main>
 
-    <NewFooter />
+    <Footer />
 
   </div>
 </template>
@@ -312,15 +381,15 @@ const handleActivateTrial = () => {
 .headline-item h3 { margin: 0; font-size: 16px; font-weight: 800; line-height: 1.28; }
 
 .articles-section { padding-top: 76px; padding-bottom: 84px; }
-.article-grid { display: grid; grid-template-columns: 1.45fr 1fr 1fr; }
-.article-card { position: relative; min-width: 0; padding: 22px; border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
+.article-grid { display: grid; grid-template-columns: repeat(4, 1fr); }
+.article-card { position: relative; min-width: 0; padding: 20px; border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
 .article-card:first-child { padding-left: 0; }
 .article-card:last-child { padding-right: 0; border-right: 0; }
 .article-image-link { display: block; aspect-ratio: 16 / 10; overflow: hidden; background: var(--ink); }
-.article-image-link img { filter: grayscale(1) contrast(1.08); }
-.article-image-link:hover img { filter: grayscale(1) contrast(1.18); }
-.article-card h3 { max-width: 25ch; margin: 18px 0 16px; font-size: clamp(20px, 2vw, 29px); font-weight: 900; letter-spacing: -.025em; line-height: 1.12; text-wrap: balance; }
-.article-card time { font-size: 12px; font-weight: 500; }
+.article-image-link img { transition: transform 0.4s ease; }
+.article-image-link:hover img { transform: scale(1.02); }
+.article-card h3 { margin: 16px 0 12px; font-size: clamp(16px, 1.35vw, 20px); font-weight: 900; letter-spacing: -.025em; line-height: 1.2; text-wrap: balance; }
+.article-card time { font-size: 11px; font-weight: 500; color: var(--muted); }
 
 .research-section { padding: 74px 0 86px; background: var(--ink); color: var(--paper); }
 .research-heading { align-items: end; border-bottom-color: var(--paper); }

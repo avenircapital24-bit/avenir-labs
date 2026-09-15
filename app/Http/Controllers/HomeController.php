@@ -19,7 +19,7 @@ class HomeController extends Controller
         $dbResearches = \App\Models\Research::with('emiten')
             ->orderBy('date', 'desc')
             ->orderBy('created_at', 'desc')
-            ->take(9)
+            ->take(15)
             ->get();
 
         $risetUnggulan = [];
@@ -34,12 +34,14 @@ class HomeController extends Controller
             $risetUnggulan[] = [
                 'ticker' => $r->ticker ?? 'N/A',
                 'name' => $r->emiten ? $r->emiten->company_name : $r->title,
-                'sector' => $r->sector ?? 'Financials',
+                'headline' => $r->title ?? ($r->emiten ? $r->emiten->company_name : 'Analisis Fundamental & Valuasi Saham'),
+                'sector' => $r->sector ?? 'Perbankan',
                 'targetPrice' => 'Rp ' . number_format((float) $r->target_price, 0, ',', '.'),
                 'upside' => ($upsideVal >= 0 ? '+' : '') . number_format($upsideVal, 1) . '%',
                 'rating' => $rating,
                 'date' => $r->date ? \Carbon\Carbon::parse($r->date)->format('d M Y') : ($r->created_at ? $r->created_at->format('d M Y') : now()->format('d M Y')),
-                'slug' => $r->slug
+                'slug' => $r->slug,
+                'image' => $r->cover_image ?? null,
             ];
         }
 
@@ -48,7 +50,7 @@ class HomeController extends Controller
             ->where('category', '!=', 'news')
             ->where('status', 'published')
             ->latest()
-            ->take(3)
+            ->take(5)
             ->get();
         $insightTerbaru = [];
         $gradients = [
@@ -130,6 +132,121 @@ class HomeController extends Controller
     }
 
     /**
+     * Render V2 landing page (Tailwind CSS refactored).
+     */
+    public function indexV2()
+    {
+        $dbResearches = \App\Models\Research::with('emiten')
+            ->orderBy('date', 'desc')
+            ->orderBy('created_at', 'desc')
+            ->take(9)
+            ->get();
+
+        $risetUnggulan = [];
+        foreach ($dbResearches as $r) {
+            $rating = strtoupper($r->recommendation);
+            if (empty($rating)) {
+                $rating = 'BUY';
+            }
+
+            $upsideVal = floatval($r->upside);
+
+            $risetUnggulan[] = [
+                'ticker' => $r->ticker ?? 'N/A',
+                'name' => $r->emiten ? $r->emiten->company_name : $r->title,
+                'sector' => $r->sector ?? 'Financials',
+                'targetPrice' => 'Rp ' . number_format((float) $r->target_price, 0, ',', '.'),
+                'upside' => ($upsideVal >= 0 ? '+' : '') . number_format($upsideVal, 1) . '%',
+                'rating' => $rating,
+                'date' => $r->date ? \Carbon\Carbon::parse($r->date)->format('d M Y') : ($r->created_at ? $r->created_at->format('d M Y') : now()->format('d M Y')),
+                'slug' => $r->slug
+            ];
+        }
+
+        $dbArticles = \App\Models\Article::select(['id', 'title', 'slug', 'cover_image', 'published_at', 'created_at'])
+            ->where('category', '!=', 'news')
+            ->where('status', 'published')
+            ->latest()
+            ->take(5)
+            ->get();
+        $insightTerbaru = [];
+        $gradients = [
+            'from-blue-950/60 to-emerald-950/60',
+            'from-cyan-950/60 to-blue-950/60',
+            'from-teal-950/60 to-emerald-950/60'
+        ];
+        foreach ($dbArticles as $index => $art) {
+            $insightTerbaru[] = [
+                'title' => $art->title,
+                'slug' => $art->slug,
+                'date' => $art->published_at ? $art->published_at->format('d M Y') : $art->created_at->format('d M Y'),
+                'gradient' => $gradients[$index % count($gradients)],
+                'image' => $art->cover_image,
+            ];
+        }
+
+        $dbNews = \App\Models\News::select(['id', 'title', 'slug', 'published_at', 'created_at', 'cover_image'])
+            ->where('status', 'published')
+            ->whereNull('source_url')
+            ->latest()
+            ->take(5)
+            ->get();
+
+        if ($dbNews->isEmpty()) {
+            $dbNews = \App\Models\Article::select(['id', 'title', 'slug', 'published_at', 'created_at', 'cover_image'])
+                ->where('status', 'published')
+                ->latest()
+                ->take(5)
+                ->get();
+        }
+
+        $headlinesPasar = [];
+        foreach ($dbNews as $news) {
+            $tickerTag = 'AVENIR';
+            if (preg_match('/^[A-Z]{4}/', $news->title, $match)) {
+                $tickerTag = $match[0];
+            } else {
+                $tickerRelation = \Illuminate\Support\Facades\DB::table('article_ticker')
+                    ->join('tickers', 'article_ticker.ticker_id', '=', 'tickers.id')
+                    ->where('article_ticker.article_id', $news->id)
+                    ->first();
+                if ($tickerRelation) {
+                    $tickerTag = $tickerRelation->symbol;
+                }
+            }
+
+            $headlinesPasar[] = [
+                'ticker' => $tickerTag,
+                'text' => $news->title,
+                'slug' => $news->slug,
+                'time' => $news->published_at ? $news->published_at->format('H:i') : $news->created_at->format('H:i'),
+                'cover_image' => $news->cover_image
+            ];
+        }
+
+        $user = auth()->user();
+        $isEligibleForTrial = false;
+        if ($user) {
+            $profile = \Illuminate\Support\Facades\DB::table('user_profiles')->where('user_id', $user->id)->first();
+            if (!$profile || $profile->subscription_ends_at === null) {
+                $isEligibleForTrial = true;
+            }
+        }
+
+        return Inertia::render('V2/Home', [
+            'risetUnggulan' => $risetUnggulan,
+            'insightTerbaru' => $insightTerbaru,
+            'headlinesPasar' => $headlinesPasar,
+            'isEligibleForTrial' => $isEligibleForTrial
+        ])->withViewData([
+            'meta' => [
+                'title' => 'Avenir Research | Platform Riset Ekuitas Indonesia',
+                'description' => 'Akses laporan riset mendalam untuk keputusan investasi yang lebih cerdas. Disusun oleh tim analis berpengalaman.',
+            ]
+        ]);
+    }
+
+    /**
      * Render research catalog.
      */
     public function katalog()
@@ -179,7 +296,7 @@ class HomeController extends Controller
                 ->toArray()
             : [];
 
-        return Inertia::render('Dashboard', [
+        return Inertia::render('V2/Dashboard', [
             'researches' => $researches,
             'unlockedTickers' => $unlockedTickers
         ])->withViewData([
@@ -404,7 +521,7 @@ class HomeController extends Controller
             ->take(10)
             ->get();
 
-        return Inertia::render('Artikel', [
+        return Inertia::render('V2/Artikel', [
             'articles' => $articles,
             'editorPicks' => $editorPicks,
             'trendingArticles' => $trendingArticles,
@@ -512,7 +629,7 @@ class HomeController extends Controller
             ];
         });
 
-        return Inertia::render('ArtikelDetail', [
+        return Inertia::render('V2/ArtikelDetail', [
             'article' => [
                 'id' => $article->id,
                 'title' => $article->title,
@@ -714,7 +831,7 @@ class HomeController extends Controller
         $watchlistStr = $settings['market_watchlist_tickers'] ?? 'BBRI.JK, TLKM.JK, ASII.JK, MDKA.JK';
         $trendingStr = $settings['market_trending_tickers'] ?? 'BBRI.JK, TLKM.JK, ASII.JK, MDKA.JK, AMMN.JK, GOTO.JK';
 
-        return Inertia::render('News', [
+        return Inertia::render('V2/News', [
             'newsList' => $newsList,
             'marketData' => $marketData,
             'marketConfig' => [
@@ -783,7 +900,7 @@ class HomeController extends Controller
                 'is_paid' => (bool) $item->is_paid,
             ]);
 
-        return Inertia::render('NewsDetail', [
+        return Inertia::render('V2/NewsDetail', [
             'news' => [
                 'title' => $news->title,
                 'slug' => $news->slug,

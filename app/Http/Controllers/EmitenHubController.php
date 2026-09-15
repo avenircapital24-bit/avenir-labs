@@ -31,7 +31,7 @@ class EmitenHubController extends Controller
         // Get unique sectors for the dropdown
         $sectors = Ticker::whereNotNull('sector')->distinct()->pluck('sector');
 
-        return Inertia::render('EmitenHub/Index', [
+        return Inertia::render('V2/EmitenHub/Index', [
             'tickers' => $tickers,
             'sectors' => $sectors,
             'filters' => $request->only([
@@ -61,7 +61,7 @@ class EmitenHubController extends Controller
                 ->exists();
         }
 
-        return Inertia::render('EmitenHub/Show', [
+        return Inertia::render('V2/EmitenHub/Show', [
             'ticker' => $ticker,
             'articles' => $articles,
             'disclosures' => $disclosures,

@@ -3,8 +3,8 @@ import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
-import NewFooter from '@/Components/NewFooter.vue';
-import NewNavbar from '@/Components/NewNavbar.vue';
+import Footer from '@/Components/V2/Footer.vue';
+import Navbar from '@/Components/V2/Navbar.vue';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
@@ -33,8 +33,9 @@ const submit = () => {
 <template>
     <Head title="Atur ulang kata sandi | Avenir Research" />
 
-    <div class="forgot-page">
-        <NewNavbar :user="user" @auth-request="openAuth" />
+    <div class="avenir-v2 forgot-page">
+        <a href="#auth-main" class="public-skip-link">Lewati ke formulir</a>
+        <Navbar :user="user" @auth-request="openAuth" />
 
         <section class="forgot-briefing" aria-label="Avenir Research">
             <div class="forgot-shell forgot-briefing-inner">
@@ -44,7 +45,7 @@ const submit = () => {
             </div>
         </section>
 
-        <main class="forgot-shell forgot-main">
+        <main id="auth-main" tabindex="-1" class="forgot-shell forgot-main">
             <section class="forgot-intro" aria-labelledby="forgot-title">
                 <p class="forgot-eyebrow">PEMULIHAN AKUN</p>
                 <h1>Kembali ke ruang kerja Anda.</h1>
@@ -83,7 +84,7 @@ const submit = () => {
             </section>
         </main>
 
-        <NewFooter />
+        <Footer />
     </div>
 </template>
 

@@ -2,9 +2,9 @@
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
 import LazyImage from '@/Components/LazyImage.vue';
-import NewNavbar from '@/Components/NewNavbar.vue';
+import Navbar from '@/Components/V2/Navbar.vue';
 import NewMarketStrip from '@/Components/NewMarketStrip.vue';
-import NewFooter from '@/Components/NewFooter.vue';
+import Footer from '@/Components/V2/Footer.vue';
 
 
 
@@ -97,7 +97,7 @@ const getReadTime = (article) => article.read_time || Math.floor(Math.random() *
   </Head>
 
   <div class="artikel-page">
-    <NewNavbar :user="user" active="articles" @auth-request="openAuth" />
+    <Navbar :user="user" active="articles" @auth-request="openAuth" />
     <NewMarketStrip />
 
     <main class="artikel-dashboard">
@@ -360,7 +360,7 @@ const getReadTime = (article) => article.read_time || Math.floor(Math.random() *
         </div>
       </div>
     </main>
-    <NewFooter />
+    <Footer />
   </div>
 </template>
 

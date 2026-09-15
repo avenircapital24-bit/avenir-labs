@@ -4,8 +4,8 @@ import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
-import NewFooter from '@/Components/NewFooter.vue';
-import NewNavbar from '@/Components/NewNavbar.vue';
+import Footer from '@/Components/V2/Footer.vue';
+import Navbar from '@/Components/V2/Navbar.vue';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
@@ -41,8 +41,9 @@ const submit = () => {
 <template>
     <Head title="Masuk | Avenir Research" />
 
-    <div class="login-page">
-        <NewNavbar :user="user" @auth-request="openAuth" />
+    <div class="avenir-v2 login-page">
+        <a href="#auth-main" class="public-skip-link">Lewati ke formulir</a>
+        <Navbar :user="user" @auth-request="openAuth" />
 
         <section class="login-briefing" aria-label="Avenir Research">
             <div class="login-shell login-briefing-inner">
@@ -52,7 +53,7 @@ const submit = () => {
             </div>
         </section>
 
-        <main class="login-shell login-main">
+        <main id="auth-main" tabindex="-1" class="login-shell login-main">
             <section class="login-intro" aria-labelledby="login-title">
                 <p class="login-eyebrow">AKSES PEMBACA</p>
                 <h1 id="login-title">Baca pasar dengan konteks yang lebih utuh.</h1>
@@ -114,7 +115,7 @@ const submit = () => {
             </section>
         </main>
 
-        <NewFooter />
+        <Footer />
     </div>
 </template>
 

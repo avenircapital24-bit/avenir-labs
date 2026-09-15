@@ -1,8 +1,8 @@
 <script setup>
 import { computed } from 'vue'
 import { Head, router, usePage } from '@inertiajs/vue3'
-import NewNavbar from '@/Components/NewNavbar.vue'
-import NewFooter from '@/Components/NewFooter.vue'
+import Navbar from '@/Components/V2/Navbar.vue'
+import Footer from '@/Components/V2/Footer.vue'
 
 const props = defineProps({
   status: {
@@ -41,10 +41,11 @@ const openAuth = (tab = 'login') => {
 <template>
   <Head :title="title" />
 
-  <div class="error-page">
-    <NewNavbar :user="user" @auth-request="openAuth" />
+  <div class="avenir-v2 error-page">
+    <a href="#public-main" class="public-skip-link">Lewati ke konten utama</a>
+    <Navbar :user="user" @auth-request="openAuth" />
 
-    <main class="error-main">
+    <main id="public-main" tabindex="-1" class="error-main">
       <section class="error-shell" aria-labelledby="error-title">
         <div class="error-grid">
           <div class="error-code" aria-hidden="true">{{ status }}</div>
@@ -56,7 +57,7 @@ const openAuth = (tab = 'login') => {
       </section>
     </main>
 
-    <NewFooter />
+    <Footer />
   </div>
 </template>
 

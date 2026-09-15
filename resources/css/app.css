@@ -1,7 +1,44 @@
 @import url('https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=Roboto:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *, .dark, .dark *));
+
+:root,
+html[data-theme='light'] {
+  --brand-ink: #101411;
+  --brand-paper: #ffffff;
+  --brand-emerald: #007a4d;
+  --brand-muted: #5c6660;
+  --brand-border: #cbd3cd;
+  --brand-surface: #ffffff;
+  --brand-soft: #f4f6f4;
+  --brand-header: #101411;
+  --brand-header-text: #f4f6f2;
+}
+
+html[data-theme='dark'] {
+  --brand-ink: #f0f4f1;
+  --brand-paper: #090b0a;
+  --brand-emerald: #22c55e;
+  --brand-muted: #9ca3af;
+  --brand-border: #2a342d;
+  --brand-surface: #121614;
+  --brand-soft: #18201b;
+  --brand-header: #090b0a;
+  --brand-header-text: #f4f6f2;
+}
+
 @theme {
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-paper: var(--brand-paper);
+  --color-brand-emerald: var(--brand-emerald);
+  --color-brand-muted: var(--brand-muted);
+  --color-brand-border: var(--brand-border);
+  --color-brand-surface: var(--brand-surface);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-header: var(--brand-header);
+  --color-brand-header-text: var(--brand-header-text);
+
   --color-avenir-bg: #090b0a;
   --color-avenir-surface: #121614;
   --color-avenir-surface-hover: rgba(255, 255, 255, 0.04);
@@ -14,9 +51,40 @@
   --font-sans: 'Roboto', sans-serif;
   --font-heading: 'Sora', 'Roboto', sans-serif;
   --font-mono: 'IBM Plex Mono', monospace;
+  --font-editorial: 'Arial Nova', 'Helvetica Neue', Arial, sans-serif;
   
   --shadow-neon: 0 0 15px rgba(34, 197, 94, 0.2);
   --shadow-neon-hover: 0 0 25px rgba(34, 197, 94, 0.4);
+}
+
+.avenir-v2 {
+  font-family: 'Arial Nova', 'Helvetica Neue', Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.avenir-v2 :where(h1, h2, h3) {
+  text-wrap: balance;
+}
+
+.avenir-v2 :where(p) {
+  text-wrap: pretty;
+}
+
+.avenir-v2 :where(a, button):focus-visible {
+  outline: 3px solid var(--brand-emerald);
+  outline-offset: 3px;
+}
+
+html[data-theme='dark'] .avenir-v2 .v2-cta-button {
+  color: #000000 !important;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Global font baseline — corporate clean */
@@ -264,3 +332,249 @@ html[data-theme='dark'] .research-desk-page .progress-bg {
 .guest-lock-content h2, .db-content h2, .art-page h2 { font-size: 19px !important; line-height: 1.35 !important; font-weight: 700 !important; }
 .guest-lock-content h3, .db-content h3, .art-page h3 { font-size: 17px !important; line-height: 1.4 !important; font-weight: 700 !important; }
 .guest-lock-content h4, .db-content h4, .art-page h4 { font-size: 15px !important; line-height: 1.4 !important; font-weight: 700 !important; }
+
+/* Public V2 foundation */
+.public-shell,
+.auth-flow {
+  --public-content-width: 1440px;
+  --public-reading-width: 760px;
+  font-family: var(--font-editorial);
+  font-variant-numeric: tabular-nums;
+}
+
+.public-skip-link {
+  position: fixed;
+  top: .75rem;
+  left: .75rem;
+  z-index: 60;
+  transform: translateY(-6rem);
+  background: var(--brand-emerald);
+  color: #fff;
+  padding: .75rem 1rem;
+  font-size: .8125rem;
+  font-weight: 800;
+  transition: transform 180ms ease;
+}
+
+.public-skip-link:focus { transform: translateY(0); }
+
+.public-shell :where(button, input, textarea, select),
+.auth-flow :where(button, input, textarea, select) {
+  font: inherit;
+}
+
+.public-shell :where(button, [role='button']):active,
+.auth-flow :where(button, [role='button']):active {
+  transform: translateY(1px);
+}
+
+/* Shared account shell used by reset, confirmation, and 2FA screens. */
+.auth-flow-main {
+  width: min(100% - 48px, var(--public-content-width));
+  margin-inline: auto;
+  padding-block: clamp(48px, 7vw, 96px);
+}
+
+.auth-flow-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(340px, .85fr);
+  border-block: 1px solid var(--brand-border);
+}
+
+.auth-flow-intro,
+.auth-flow-panel { padding: clamp(32px, 5vw, 72px); }
+
+.auth-flow-intro {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 580px;
+  border-right: 1px solid var(--brand-border);
+  background: var(--brand-soft);
+}
+
+.auth-flow-eyebrow,
+.auth-flow-panel-label {
+  margin: 0 0 28px;
+  color: var(--brand-emerald);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .14em;
+}
+
+.auth-flow-intro h1 {
+  max-width: 13ch;
+  margin: auto 0 24px;
+  font-size: clamp(42px, 5vw, 72px);
+  font-weight: 900;
+  letter-spacing: -.06em;
+  line-height: .96;
+}
+
+.auth-flow-intro > p:not(.auth-flow-eyebrow) {
+  max-width: 48ch;
+  margin: 0 0 42px;
+  color: var(--brand-muted);
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.auth-flow-intro dl { margin: 0; border-top: 1px solid var(--brand-border); }
+.auth-flow-intro dl div { display: grid; grid-template-columns: 42px 1fr; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--brand-border); }
+.auth-flow-intro dt { color: var(--brand-emerald); font-family: var(--font-mono); font-size: 10px; font-weight: 700; }
+.auth-flow-intro dd { margin: 0; font-size: 13px; font-weight: 700; }
+.auth-flow-panel { align-self: center; width: 100%; max-width: 560px; margin-inline: auto; }
+.auth-flow-panel :where(h1, h2, h3) { color: var(--brand-ink) !important; font-weight: 900 !important; letter-spacing: -.035em; }
+.auth-flow-panel :where(p, .text-gray-600, .text-gray-400, .text-slate-400, .text-slate-500) { color: var(--brand-muted) !important; }
+.auth-flow-panel label { color: var(--brand-muted) !important; }
+.auth-flow-panel input {
+  min-height: 46px;
+  border: 1px solid var(--brand-border) !important;
+  border-radius: 0 !important;
+  background: var(--brand-surface) !important;
+  color: var(--brand-ink) !important;
+  box-shadow: none !important;
+}
+.auth-flow-panel input:focus { border-color: var(--brand-emerald) !important; outline: 2px solid color-mix(in srgb, var(--brand-emerald) 28%, transparent) !important; outline-offset: 1px; }
+.auth-flow-panel button { border-radius: 0 !important; box-shadow: none !important; }
+.auth-flow-panel button[type='submit'] { min-height: 44px; background: var(--brand-emerald) !important; color: #fff !important; }
+.auth-flow-panel code,
+.auth-flow-panel .bg-\[\#121614\] { border-radius: 0 !important; border-color: var(--brand-border) !important; background: var(--brand-soft) !important; color: var(--brand-ink) !important; }
+
+/* Legacy public content now inherits the V2 palette and editorial geometry. */
+.public-shell .article-detail-page,
+.public-shell .kdp-page,
+.public-shell .page-dark-wrapper {
+  background: var(--brand-paper) !important;
+  color: var(--brand-ink) !important;
+  font-family: var(--font-editorial);
+}
+
+.public-shell .article-detail-page { padding-top: 0; }
+.public-shell .article-detail-page .radial-glow,
+.public-shell .kdp-page .kdp-glow { display: none !important; }
+.public-shell .article-container,
+.public-shell .kdp-container { width: min(100% - 48px, 1200px); }
+.public-shell .article-container { padding-top: clamp(42px, 6vw, 76px); }
+.public-shell .back-link,
+.public-shell .kdp-custom-breadcrumb a { color: var(--brand-emerald); font-family: var(--font-mono); font-size: 11px; font-weight: 700; letter-spacing: .06em; }
+.public-shell .db-article-title { color: var(--brand-ink) !important; font-size: clamp(42px, 6vw, 72px) !important; font-weight: 900 !important; letter-spacing: -.055em !important; line-height: .98 !important; }
+.public-shell .db-article-meta,
+.public-shell .db-article-meta :where(span, strong) { color: var(--brand-muted) !important; }
+.public-shell .db-article-header { border-color: var(--brand-border) !important; }
+.public-shell .db-article-hero { border-radius: 0 !important; }
+.public-shell .guest-lock-content,
+.public-shell .db-content { color: var(--brand-muted) !important; }
+.public-shell .guest-lock-content :where(h1, h2, h3, h4, strong),
+.public-shell .db-content :where(h1, h2, h3, h4, strong) { color: var(--brand-ink) !important; }
+.public-shell .guest-lock-content :where(a),
+.public-shell .db-content :where(a) { color: var(--brand-emerald); }
+.public-shell .comments-card,
+.public-shell .summary-card,
+.public-shell .action-card,
+.public-shell .kdp-stats-bar-wrapper {
+  border-color: var(--brand-border) !important;
+  border-radius: 0 !important;
+  background: var(--brand-surface) !important;
+  box-shadow: none !important;
+}
+.public-shell .comments-card :where(input, textarea) {
+  border-color: var(--brand-border) !important;
+  border-radius: 0 !important;
+  background: var(--brand-soft) !important;
+  color: var(--brand-ink) !important;
+}
+.public-shell .comments-card button[type='submit'],
+.public-shell .ac-btn-download { border-radius: 0 !important; background: var(--brand-emerald) !important; color: #fff !important; box-shadow: none !important; }
+.public-shell .kdp-stats-bar,
+.public-shell .kdp-stat-item,
+.public-shell .kdp-stat-item strong,
+.public-shell .ac-metric-val,
+.public-shell .ac-info-val,
+.public-shell .comments-title,
+.public-shell .comment-item p { color: var(--brand-ink) !important; }
+.public-shell .kdp-stat-item svg,
+.public-shell .ac-metric-lbl,
+.public-shell .ac-info-lbl { color: var(--brand-muted) !important; }
+.public-shell .kdp-stat-sep { background: var(--brand-border) !important; }
+
+html :where(
+  .about-home,
+  .subscription-home,
+  .contributor-home,
+  .login-page,
+  .forgot-page,
+  .register-page,
+  .verify-page,
+  .terms-page,
+  .privacy-page,
+  .news-detail-page,
+  .error-page
+) {
+  --ink: var(--brand-ink) !important;
+  --paper: var(--brand-paper) !important;
+  --muted: var(--brand-muted) !important;
+  --emerald: var(--brand-emerald) !important;
+  --line: var(--brand-border) !important;
+  background: var(--brand-paper) !important;
+  color: var(--brand-ink) !important;
+  font-family: var(--font-editorial) !important;
+}
+
+.public-shell .profile-dark-wrapper,
+.public-shell .profile-page {
+  background: var(--brand-paper) !important;
+  color: var(--brand-ink) !important;
+  font-family: var(--font-editorial) !important;
+}
+.public-shell .profile-dark-wrapper { padding-top: 0; }
+.public-shell .profile-dark-wrapper .radial-glow { display: none; }
+.public-shell .profile-hero { border-color: var(--brand-border) !important; }
+.public-shell .profile-hero h1,
+.public-shell .profile-card :where(h2, h3, strong),
+.public-shell .profile-card label { color: var(--brand-ink) !important; }
+.public-shell .profile-hero p,
+.public-shell .profile-card :where(p, span) { color: var(--brand-muted); }
+.public-shell .profile-card,
+.public-shell .mitra-status-box {
+  border-color: var(--brand-border) !important;
+  border-radius: 0 !important;
+  background: var(--brand-surface) !important;
+  box-shadow: none !important;
+}
+.public-shell .profile-card :where(input, textarea, select) {
+  border-color: var(--brand-border) !important;
+  border-radius: 0 !important;
+  background: var(--brand-soft) !important;
+  color: var(--brand-ink) !important;
+  box-shadow: none !important;
+}
+.public-shell .profile-card button { border-radius: 0 !important; box-shadow: none !important; }
+
+@media (max-width: 820px) {
+  .auth-flow-main { width: min(100% - 32px, var(--public-content-width)); }
+  .auth-flow-grid { grid-template-columns: 1fr; }
+  .auth-flow-intro { min-height: auto; border-right: 0; border-bottom: 1px solid var(--brand-border); }
+  .auth-flow-intro h1 { margin-top: 48px; }
+}
+
+@media (max-width: 560px) {
+  .auth-flow-main { width: 100%; padding-block: 0; }
+  .auth-flow-grid { border-top: 0; }
+  .auth-flow-intro { padding: 36px 20px 40px; }
+  .auth-flow-intro dl { display: none; }
+  .auth-flow-panel { padding: 38px 20px 56px; }
+  .public-shell .article-container,
+  .public-shell .kdp-container { width: min(100% - 24px, 1200px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .public-shell *, .public-shell *::before, .public-shell *::after,
+  .auth-flow *, .auth-flow *::before, .auth-flow *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

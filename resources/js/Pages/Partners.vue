@@ -1,8 +1,8 @@
 <script setup>
 import { Head, Link, usePage, router } from '@inertiajs/vue3';
 import { computed } from 'vue';
-import NewFooter from '@/Components/NewFooter.vue';
-import NewNavbar from '@/Components/NewNavbar.vue';
+import Footer from '@/Components/V2/Footer.vue';
+import Navbar from '@/Components/V2/Navbar.vue';
 
 const props = defineProps({
   contributors: {
@@ -31,10 +31,11 @@ const openAuth = (tab = 'login') => {
     <meta name="language" content="id-ID" />
   </Head>
 
-  <div class="contributor-home">
-    <NewNavbar :user="user" active="contributor" @auth-request="openAuth" />
+  <div class="avenir-v2 contributor-home">
+    <a href="#main-content" class="public-skip-link">Lewati ke konten utama</a>
+    <Navbar :user="user" active="contributor" @auth-request="openAuth" />
 
-    <main id="main-content">
+    <main id="main-content" tabindex="-1">
       <!-- Briefing Strip -->
       <section class="briefing-strip" aria-label="Informasi contributor">
         <div class="shell briefing-inner">
@@ -410,7 +411,7 @@ const openAuth = (tab = 'login') => {
       </section>
     </main>
 
-    <NewFooter />
+    <Footer />
   </div>
 </template>
 

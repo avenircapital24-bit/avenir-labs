@@ -1,8 +1,8 @@
 <script setup>
 import { computed } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import NewFooter from '@/Components/NewFooter.vue';
-import NewNavbar from '@/Components/NewNavbar.vue';
+import Footer from '@/Components/V2/Footer.vue';
+import Navbar from '@/Components/V2/Navbar.vue';
 
 const props = defineProps({
     meta: { type: Object, default: () => ({}) }
@@ -28,8 +28,9 @@ const openAuth = (tab = 'login') => {
         <meta name="language" content="id-ID" />
     </Head>
 
-    <div class="terms-page">
-        <NewNavbar :user="user" @auth-request="openAuth" />
+    <div class="avenir-v2 terms-page">
+        <a href="#public-main" class="public-skip-link">Lewati ke konten utama</a>
+        <Navbar :user="user" @auth-request="openAuth" />
         <section class="terms-briefing" aria-label="Dokumen hukum Avenir Research">
             <div class="terms-shell terms-briefing-inner">
                 <strong>DOKUMEN HUKUM</strong>
@@ -38,7 +39,7 @@ const openAuth = (tab = 'login') => {
             </div>
         </section>
 
-        <main class="terms-shell terms-container">
+        <main id="public-main" tabindex="-1" class="terms-shell terms-container">
                 <div class="legal-header">
                     <p class="legal-eyebrow">KETENTUAN LAYANAN</p>
                     <h1>Syarat & Ketentuan</h1>
@@ -149,7 +150,7 @@ const openAuth = (tab = 'login') => {
                 </div>
 
         </main>
-        <NewFooter />
+        <Footer />
     </div>
 </template>
 
