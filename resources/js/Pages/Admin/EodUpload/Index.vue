@@ -2168,7 +2168,8 @@ const formatCurrency = (val) => {
                                             <th class="px-4 py-3 font-semibold text-right">Revenue</th>
                                             <th class="px-4 py-3 font-semibold text-right">Gross Profit</th>
                                             <th class="px-4 py-3 font-semibold text-right">Operating PnL</th>
-                                            <th class="px-4 py-3 font-semibold text-right">EBITDA</th>
+                                            <th class="px-4 py-3 font-semibold text-right bg-emerald-950/60 text-emerald-400 font-bold border-b border-emerald-500/30">EBITDA</th>
+                                            <th class="px-4 py-3 font-semibold text-right bg-cyan-950/60 text-cyan-400 font-bold border-b border-cyan-500/30">Depresiasi (D&A)</th>
                                             <th class="px-4 py-3 font-semibold text-right">Laba Sblm Pajak</th>
                                             <th class="px-4 py-3 font-semibold text-right">Net Profit</th>
                                             <th class="px-4 py-3 font-semibold text-right">Laba Induk</th>
@@ -2194,7 +2195,14 @@ const formatCurrency = (val) => {
                                             <td class="px-4 py-3 text-right">{{ formatCurrency(fin.revenue) }}</td>
                                             <td class="px-4 py-3 text-right">{{ formatCurrency(fin.gross_profit) }}</td>
                                             <td class="px-4 py-3 text-right">{{ formatCurrency(fin.operating_profit) }}</td>
-                                            <td class="px-4 py-3 text-right">{{ formatCurrency(fin.ebitda) }}</td>
+                                            <td class="px-4 py-3 text-right font-bold bg-emerald-950/20" :class="fin.ebitda !== null && Number(fin.ebitda) !== 0 ? 'text-emerald-400' : 'text-amber-400/80'">
+                                                <span v-if="fin.ebitda !== null && Number(fin.ebitda) !== 0">{{ formatCurrency(fin.ebitda) }}</span>
+                                                <span v-else class="text-xs px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30">Belum Terisi</span>
+                                            </td>
+                                            <td class="px-4 py-3 text-right font-bold bg-cyan-950/20" :class="fin.depreciation !== null && Number(fin.depreciation) !== 0 ? 'text-cyan-400' : 'text-amber-400/80'">
+                                                <span v-if="fin.depreciation !== null && Number(fin.depreciation) !== 0">{{ formatCurrency(fin.depreciation) }}</span>
+                                                <span v-else class="text-xs px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30">Belum Terisi</span>
+                                            </td>
                                             <td class="px-4 py-3 text-right">{{ formatCurrency(fin.profit_before_tax) }}</td>
                                             <td class="px-4 py-3 text-right font-semibold" :class="Number(fin.net_profit) >= 0 ? 'text-emerald-400' : 'text-red-400'">
                                                 {{ formatCurrency(fin.net_profit) }}
@@ -2233,7 +2241,8 @@ const formatCurrency = (val) => {
                                             <th class="px-4 py-3 font-semibold text-right">Revenue</th>
                                             <th class="px-4 py-3 font-semibold text-right">Gross Profit</th>
                                             <th class="px-4 py-3 font-semibold text-right">Operating PnL</th>
-                                            <th class="px-4 py-3 font-semibold text-right">EBITDA</th>
+                                            <th class="px-4 py-3 font-semibold text-right bg-emerald-950/60 text-emerald-400 font-bold border-b border-emerald-500/30">EBITDA</th>
+                                            <th class="px-4 py-3 font-semibold text-right bg-cyan-950/60 text-cyan-400 font-bold border-b border-cyan-500/30">Depresiasi (D&A)</th>
                                             <th class="px-4 py-3 font-semibold text-right">Laba Sblm Pajak</th>
                                             <th class="px-4 py-3 font-semibold text-right">Net Profit</th>
                                             <th class="px-4 py-3 font-semibold text-right">Laba Induk</th>
@@ -2259,7 +2268,14 @@ const formatCurrency = (val) => {
                                             <td class="px-4 py-3 text-right">{{ formatCurrency(qFin.revenue) }}</td>
                                             <td class="px-4 py-3 text-right">{{ formatCurrency(qFin.gross_profit) }}</td>
                                             <td class="px-4 py-3 text-right">{{ formatCurrency(qFin.operating_profit) }}</td>
-                                            <td class="px-4 py-3 text-right">{{ formatCurrency(qFin.ebitda) }}</td>
+                                            <td class="px-4 py-3 text-right font-bold bg-emerald-950/20" :class="qFin.ebitda !== null && Number(qFin.ebitda) !== 0 ? 'text-emerald-400' : 'text-amber-400/80'">
+                                                <span v-if="qFin.ebitda !== null && Number(qFin.ebitda) !== 0">{{ formatCurrency(qFin.ebitda) }}</span>
+                                                <span v-else class="text-xs px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30">Belum Terisi</span>
+                                            </td>
+                                            <td class="px-4 py-3 text-right font-bold bg-cyan-950/20" :class="qFin.depreciation !== null && Number(qFin.depreciation) !== 0 ? 'text-cyan-400' : 'text-amber-400/80'">
+                                                <span v-if="qFin.depreciation !== null && Number(qFin.depreciation) !== 0">{{ formatCurrency(qFin.depreciation) }}</span>
+                                                <span v-else class="text-xs px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30">Belum Terisi</span>
+                                            </td>
                                             <td class="px-4 py-3 text-right">{{ formatCurrency(qFin.profit_before_tax) }}</td>
                                             <td class="px-4 py-3 text-right font-semibold" :class="Number(qFin.net_profit) >= 0 ? 'text-emerald-400' : 'text-red-400'">
                                                 {{ formatCurrency(qFin.net_profit) }}
