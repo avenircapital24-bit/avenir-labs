@@ -351,6 +351,43 @@ class BuildTerminalDataCommand extends Command
                 $prevSmi = $smiVal;
             }
 
+            // Ensure any dates in broker_summaries that were not in stock_prices are appended to flowDaily
+            $existingFlowDates = array_column($flowDaily, 'date');
+            foreach ($allBrokerSummaries as $bsDate => $bsRows) {
+                if (!in_array($bsDate, $existingFlowDates)) {
+                    $dayBrokers = [];
+                    foreach ($bsRows as $bRow) {
+                        $dayBrokers[] = [
+                            'code'  => strtoupper(trim($bRow->broker_code)),
+                            'bval'  => (float)($bRow->buy_value ?? 0),
+                            'sval'  => (float)($bRow->sell_value ?? 0),
+                            'blot'  => (float)($bRow->buy_lot ?? 0),
+                            'slot'  => (float)($bRow->sell_lot ?? 0),
+                            'bfreq' => (int)($bRow->buy_freq ?? 0),
+                            'sfreq' => (int)($bRow->sell_freq ?? 0),
+                            'bavg'  => $bRow->buy_avg !== null ? (float)$bRow->buy_avg : null,
+                            'savg'  => $bRow->sell_avg !== null ? (float)$bRow->sell_avg : null,
+                        ];
+                    }
+                    $lastClose = count($close) > 0 ? end($close) : 350;
+                    $flowDaily[] = [
+                        'date' => $bsDate,
+                        'close' => $lastClose,
+                        'volume' => 0,
+                        'value' => 0,
+                        'freq' => 0,
+                        'foreign_buy_val' => 0,
+                        'foreign_sell_val' => 0,
+                        'foreign_net_val' => 0,
+                        'brokers' => $dayBrokers,
+                    ];
+                }
+            }
+
+            usort($flowDaily, function($a, $b) {
+                return strcmp($a['date'], $b['date']);
+            });
+
             if (count($flowDaily) > 0) {
                 $fDates = array_column($flowDaily, 'date');
                 $flowDataMap[$code] = [
