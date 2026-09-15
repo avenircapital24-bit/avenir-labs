@@ -1,0 +1,101 @@
+
+   Symfony\Component\ErrorHandler\Error\FatalError 
+
+  Uncaught PDOException: SQLSTATE[HY000] [1045] Access denied for user 'user_avenir'@'localhost' (using password: YES) in /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connectors/Connector.php:66
+Stack trace:
+#0 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connectors/Connector.php(66): PDO->__construct()
+#1 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connectors/Connector.php(85): Illuminate\Database\Connectors\Connector->createPdoConnection()
+#2 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connectors/Connector.php(48): Illuminate\Database\Connectors\Connector->tryAgainIfCausedByLostConnection()
+#3 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connectors/MySqlConnector.php(24): Illuminate\Database\Connectors\Connector->createConnection()
+#4 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connectors/ConnectionFactory.php(220): Illuminate\Database\Connectors\MySqlConnector->connect()
+#5 [internal function]: Illuminate\Database\Connectors\ConnectionFactory->Illuminate\Database\Connectors\{closure}()
+#6 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connection.php(1297): call_user_func()
+#7 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connection.php(1335): Illuminate\Database\Connection->getPdo()
+#8 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connection.php(542): Illuminate\Database\Connection->getReadPdo()
+#9 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connection.php(435): Illuminate\Database\Connection->getPdoForSelect()
+#10 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connection.php(846): Illuminate\Database\Connection->Illuminate\Database\{closure}()
+#11 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connection.php(1037): Illuminate\Database\Connection->runQueryCallback()
+#12 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connection.php(1016): Illuminate\Database\Connection->tryAgainIfCausedByLostConnection()
+#13 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connection.php(815): Illuminate\Database\Connection->handleQueryException()
+#14 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connection.php(426): Illuminate\Database\Connection->run()
+#15 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Query/Builder.php(3573): Illuminate\Database\Connection->select()
+#16 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Query/Builder.php(3557): Illuminate\Database\Query\Builder->runSelect()
+#17 Command line code(1): Illuminate\Database\Query\Builder->get()
+#18 {main}
+
+Next Illuminate\Database\QueryException: SQLSTATE[HY000] [1045] Access denied for user 'user_avenir'@'localhost' (using password: YES) (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: db_avenir_live, SQL: select * from `emiten_financials` where `kode` = ACES and `period_type` = Quarterly order by `year` desc, `quarter` desc limit 4) in /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connection.php:857
+Stack trace:
+#0 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connection.php(1037): Illuminate\Database\Connection->runQueryCallback()
+#1 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connection.php(1016): Illuminate\Database\Connection->tryAgainIfCausedByLostConnection()
+#2 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connection.php(815): Illuminate\Database\Connection->handleQueryException()
+#3 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connection.php(426): Illuminate\Database\Connection->run()
+#4 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Query/Builder.php(3573): Illuminate\Database\Connection->select()
+#5 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Query/Builder.php(3557): Illuminate\Database\Query\Builder->runSelect()
+#6 Command line code(1): Illuminate\Database\Query\Builder->get()
+#7 {main}
+  thrown
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:857
+    853▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    854▕                 ? UniqueConstraintViolationException::class
+    855▕                 : QueryException::class;
+    856▕ 
+  ➜ 857▕             $exception = new $exceptionType(
+    858▕                 $this->getNameWithReadWriteType(),
+    859▕                 $query,
+    860▕                 $this->prepareBindings($bindings),
+    861▕                 $e,
+
+
+   Whoops\Exception\ErrorException 
+
+  Uncaught PDOException: SQLSTATE[HY000] [1045] Access denied for user 'user_avenir'@'localhost' (using password: YES) in /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connectors/Connector.php:66
+Stack trace:
+#0 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connectors/Connector.php(66): PDO->__construct()
+#1 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connectors/Connector.php(85): Illuminate\Database\Connectors\Connector->createPdoConnection()
+#2 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connectors/Connector.php(48): Illuminate\Database\Connectors\Connector->tryAgainIfCausedByLostConnection()
+#3 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connectors/MySqlConnector.php(24): Illuminate\Database\Connectors\Connector->createConnection()
+#4 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connectors/ConnectionFactory.php(220): Illuminate\Database\Connectors\MySqlConnector->connect()
+#5 [internal function]: Illuminate\Database\Connectors\ConnectionFactory->Illuminate\Database\Connectors\{closure}()
+#6 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connection.php(1297): call_user_func()
+#7 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connection.php(1335): Illuminate\Database\Connection->getPdo()
+#8 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connection.php(542): Illuminate\Database\Connection->getReadPdo()
+#9 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connection.php(435): Illuminate\Database\Connection->getPdoForSelect()
+#10 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connection.php(846): Illuminate\Database\Connection->Illuminate\Database\{closure}()
+#11 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connection.php(1037): Illuminate\Database\Connection->runQueryCallback()
+#12 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connection.php(1016): Illuminate\Database\Connection->tryAgainIfCausedByLostConnection()
+#13 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connection.php(815): Illuminate\Database\Connection->handleQueryException()
+#14 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connection.php(426): Illuminate\Database\Connection->run()
+#15 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Query/Builder.php(3573): Illuminate\Database\Connection->select()
+#16 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Query/Builder.php(3557): Illuminate\Database\Query\Builder->runSelect()
+#17 Command line code(1): Illuminate\Database\Query\Builder->get()
+#18 {main}
+
+Next Illuminate\Database\QueryException: SQLSTATE[HY000] [1045] Access denied for user 'user_avenir'@'localhost' (using password: YES) (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: db_avenir_live, SQL: select * from `emiten_financials` where `kode` = ACES and `period_type` = Quarterly order by `year` desc, `quarter` desc limit 4) in /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connection.php:857
+Stack trace:
+#0 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connection.php(1037): Illuminate\Database\Connection->runQueryCallback()
+#1 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connection.php(1016): Illuminate\Database\Connection->tryAgainIfCausedByLostConnection()
+#2 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connection.php(815): Illuminate\Database\Connection->handleQueryException()
+#3 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Connection.php(426): Illuminate\Database\Connection->run()
+#4 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Query/Builder.php(3573): Illuminate\Database\Connection->select()
+#5 /home/hasan/Documents/hasanarofid/avenir/default-avenir/vendor/laravel/framework/src/Illuminate/Database/Query/Builder.php(3557): Illuminate\Database\Query\Builder->runSelect()
+#6 Command line code(1): Illuminate\Database\Query\Builder->get()
+#7 {main}
+  thrown
+
+  at vendor/laravel/framework/src/Illuminate/Database/Connection.php:857
+    853▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    854▕                 ? UniqueConstraintViolationException::class
+    855▕                 : QueryException::class;
+    856▕ 
+  ➜ 857▕             $exception = new $exceptionType(
+    858▕                 $this->getNameWithReadWriteType(),
+    859▕                 $query,
+    860▕                 $this->prepareBindings($bindings),
+    861▕                 $e,
+
+      [2m+1 vendor frames [22m
+
+  2   [internal]:0
+      Whoops\Run::handleShutdown()
+
