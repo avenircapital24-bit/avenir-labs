@@ -85,6 +85,39 @@ const submitUpload = () => {
     });
 };
 
+// --- TAB BROKER SUMMARY LOGIC ---
+const brokerForm = useForm({
+    file: null,
+    date: '',
+});
+const brokerUploadError = ref(null);
+
+const handleBrokerFileChange = (e) => {
+    brokerForm.file = e.target.files[0] || null;
+};
+
+const submitBrokerUpload = () => {
+    brokerUploadError.value = null;
+    if (!brokerForm.file) {
+        brokerUploadError.value = "Pilih file Excel / CSV Broker Summary terlebih dahulu.";
+        return;
+    }
+
+    brokerForm.post(route('admin.eod-uploads.upload-broker-summary'), {
+        preserveScroll: true,
+        onSuccess: () => {
+            brokerForm.reset();
+            const input = document.getElementById('broker-file-upload');
+            if (input) input.value = '';
+            Swal.fire('Berhasil', 'File Broker Summary berhasil diunggah & diproses ke Avenir Terminal!', 'success');
+        },
+        onError: (err) => {
+            console.error(err);
+            brokerUploadError.value = "Gagal mengunggah file Broker Summary.";
+        }
+    });
+};
+
 // Search & Filtering Tab 1
 const search = ref(props.filters?.search || '');
 const statusFilter = ref(props.filters?.status || 'all');
@@ -536,6 +569,22 @@ const formatCurrency = (val) => {
                 </button>
 
                 <button
+                    @click="switchTab('broker')"
+                    :class="[
+                        'flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap',
+                        activeTab === 'broker'
+                            ? 'border-emerald-500 text-emerald-400 bg-emerald-500/5 rounded-t-lg'
+                            : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
+                    ]"
+                >
+                    <Layers class="w-4 h-4 text-cyan-400" />
+                    3. Upload Broker Summary (Tab FLOW)
+                    <span class="ml-1 px-2 py-0.5 text-xs rounded-full bg-cyan-500/20 text-cyan-400 font-mono font-bold">
+                        Baru
+                    </span>
+                </button>
+
+                <button
                     @click="switchTab('api')"
                     :class="[
                         'flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap',
@@ -545,7 +594,7 @@ const formatCurrency = (val) => {
                     ]"
                 >
                     <Zap class="w-4 h-4 text-amber-400" />
-                    3. Sync Data Emiten (API Sectors)
+                    4. Sync Data Emiten (API Sectors)
                     <span class="ml-1 px-2 py-0.5 text-xs rounded-full bg-amber-500/20 text-amber-400 font-mono">
                         {{ sectors_data?.stats?.synced_stocks || 0 }} / {{ sectors_data?.stats?.total_stocks || 0 }} Ter-sync
                     </span>
@@ -1094,7 +1143,139 @@ const formatCurrency = (val) => {
             </template>
 
             <!-- =================================================== -->
-            <!-- TAB 3: SYNC DATA EMITEN (API SECTORS)              -->
+            <!-- TAB 3: UPLOAD BROKER SUMMARY (TAB FLOW DATA)       -->
+            <!-- =================================================== -->
+            <template v-else-if="activeTab === 'broker'">
+                <div class="space-y-6">
+                    <!-- Upload Form Card -->
+                    <div class="bg-[#121614] border border-slate-800 rounded-xl p-6 shadow-sm">
+                        <div class="flex items-center gap-3 mb-4 pb-4 border-b border-slate-800/80">
+                            <div class="p-2.5 rounded-lg bg-cyan-500/10 text-cyan-400">
+                                <Layers class="w-5 h-5" />
+                            </div>
+                            <div>
+                                <h3 class="text-base font-bold text-white">Unggah File Broker Summary (Avenir Terminal - Tab FLOW)</h3>
+                                <p class="text-xs text-slate-400">Unggah file Excel (.xlsx) atau CSV yang berisi data transaksi broker per emiten per tanggal.</p>
+                            </div>
+                        </div>
+
+                        <div v-if="brokerUploadError" class="mb-4 bg-red-500/10 border border-red-500/20 text-red-500 px-4 py-3 rounded-lg text-sm flex items-center gap-2">
+                            <AlertCircle class="w-5 h-5 shrink-0" />
+                            {{ brokerUploadError }}
+                        </div>
+
+                        <form @submit.prevent="submitBrokerUpload" class="flex flex-col md:flex-row gap-4 items-end">
+                            <div class="w-full md:w-1/3">
+                                <label class="block text-xs font-semibold text-slate-300 mb-2">Tanggal Default (Opsional jika di Excel sudah ada kolom tanggal)</label>
+                                <input 
+                                    type="date" 
+                                    v-model="brokerForm.date" 
+                                    class="w-full bg-[#181d1a] border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500"
+                                />
+                            </div>
+                            <div class="w-full md:flex-1">
+                                <label class="block text-xs font-semibold text-slate-300 mb-2">File Excel / CSV Broker Summary (.xlsx, .csv)</label>
+                                <input 
+                                    type="file" 
+                                    id="broker-file-upload" 
+                                    @change="handleBrokerFileChange" 
+                                    accept=".xlsx,.xls,.csv" 
+                                    class="w-full bg-[#181d1a] border border-slate-700/80 rounded-lg px-3 py-1.5 text-sm text-slate-300 file:mr-4 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-cyan-500/20 file:text-cyan-400 hover:file:bg-cyan-500/30 cursor-pointer"
+                                />
+                            </div>
+                            <button 
+                                type="submit" 
+                                :disabled="brokerForm.processing"
+                                class="w-full md:w-auto px-6 py-2.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-lg transition-colors flex items-center justify-center gap-2 disabled:opacity-50 text-sm shadow-md"
+                            >
+                                <Upload class="w-4 h-4" />
+                                {{ brokerForm.processing ? 'Mengunggah & Memproses...' : 'Proses Upload Broker' }}
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Petunjuk & Format Kolom Broker Summary Card -->
+                    <div class="bg-[#121614] border border-slate-800 rounded-xl p-6 shadow-sm">
+                        <div class="flex items-center gap-2 mb-4 text-emerald-400 font-bold text-sm">
+                            <CheckCircle class="w-4 h-4" />
+                            Format & Nama Kolom Header Excel Broker Summary Yang Didukung
+                        </div>
+                        <p class="text-xs text-slate-400 mb-4">Sistem mendukung berbagai nama variabel header kolom di bawah ini secara otomatis (case-insensitive):</p>
+                        
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs border-collapse">
+                                <thead>
+                                    <tr class="bg-[#181d1a] border-b border-slate-800 text-slate-300">
+                                        <th class="p-3 font-semibold">Nama Kolom (Database)</th>
+                                        <th class="p-3 font-semibold">Variabel Header Kolom Excel Yang Diterima</th>
+                                        <th class="p-3 font-semibold">Deskripsi / Contoh Isi</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-800/60 text-slate-300">
+                                    <tr>
+                                        <td class="p-3 font-mono font-bold text-cyan-400">kode</td>
+                                        <td class="p-3 font-mono text-slate-400">kode, stock_code, kode_saham, ticker, emiten</td>
+                                        <td class="p-3">Kode ticker emiten (contoh: <code class="text-amber-300">ACES</code>)</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="p-3 font-mono font-bold text-cyan-400">date</td>
+                                        <td class="p-3 font-mono text-slate-400">date, tanggal, tanggal_perdagangan, last_trading_date</td>
+                                        <td class="p-3">Tanggal perdagangan (contoh: <code class="text-amber-300">2026-09-15</code>)</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="p-3 font-mono font-bold text-cyan-400">broker_code</td>
+                                        <td class="p-3 font-mono text-slate-400">broker_code, broker, kode_broker, by, sl</td>
+                                        <td class="p-3">Kode 2 huruf Broker (contoh: <code class="text-amber-300">KZ, BR, BK, BB</code>)</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="p-3 font-mono font-bold text-emerald-400">buy_value</td>
+                                        <td class="p-3 font-mono text-slate-400">buy_value, b_val, bval, buy_val, nilai_beli</td>
+                                        <td class="p-3">Nilai beli broker dalam Rupiah (contoh: <code class="text-amber-300">1500000000</code>)</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="p-3 font-mono font-bold text-emerald-400">buy_lot</td>
+                                        <td class="p-3 font-mono text-slate-400">buy_lot, b_lot, blot, lot_beli</td>
+                                        <td class="p-3">Volume lot beli broker (contoh: <code class="text-amber-300">43800</code>)</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="p-3 font-mono font-bold text-emerald-400">buy_freq</td>
+                                        <td class="p-3 font-mono text-slate-400">buy_freq, b_freq, bfreq, frekuensi_beli</td>
+                                        <td class="p-3">Frekuensi transaksi beli (contoh: <code class="text-amber-300">365</code>)</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="p-3 font-mono font-bold text-emerald-400">buy_avg</td>
+                                        <td class="p-3 font-mono text-slate-400">buy_avg, b_avg, bavg, harga_beli</td>
+                                        <td class="p-3">Harga rata-rata beli (contoh: <code class="text-amber-300">353</code>)</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="p-3 font-mono font-bold text-rose-400">sell_value</td>
+                                        <td class="p-3 font-mono text-slate-400">sell_value, s_val, sval, sell_val, nilai_jual</td>
+                                        <td class="p-3">Nilai jual broker dalam Rupiah (contoh: <code class="text-amber-300">2200000000</code>)</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="p-3 font-mono font-bold text-rose-400">sell_lot</td>
+                                        <td class="p-3 font-mono text-slate-400">sell_lot, s_lot, slot, lot_jual</td>
+                                        <td class="p-3">Volume lot jual broker (contoh: <code class="text-amber-300">62000</code>)</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="p-3 font-mono font-bold text-rose-400">sell_freq</td>
+                                        <td class="p-3 font-mono text-slate-400">sell_freq, s_freq, sfreq, frekuensi_jual</td>
+                                        <td class="p-3">Frekuensi transaksi jual (contoh: <code class="text-amber-300">300</code>)</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="p-3 font-mono font-bold text-rose-400">sell_avg</td>
+                                        <td class="p-3 font-mono text-slate-400">sell_avg, s_avg, savg, harga_jual</td>
+                                        <td class="p-3">Harga rata-rata jual (contoh: <code class="text-amber-300">355</code>)</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </template>
+
+            <!-- =================================================== -->
+            <!-- TAB 4: SYNC DATA EMITEN (API SECTORS)              -->
             <!-- =================================================== -->
             <template v-else-if="activeTab === 'api' || activeTab === 'sectors'">
                 <!-- API Stats Cards -->

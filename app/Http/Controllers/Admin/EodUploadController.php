@@ -784,5 +784,34 @@ class EodUploadController extends Controller
             return back()->with('error', 'Gagal membangun ulang dataset Terminal: ' . $e->getMessage());
         }
     }
+
+    /**
+     * Upload File Excel Broker Summary (Tab FLOW)
+     */
+    public function uploadBrokerSummary(Request $request)
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:xlsx,xls,csv|max:51200',
+            'date' => 'nullable|date',
+        ]);
+
+        try {
+            $file = $request->file('file');
+            $defaultDate = $request->input('date');
+
+            \Maatwebsite\Excel\Facades\Excel::import(new \App\Imports\BrokerSummaryImport($defaultDate), $file);
+
+            try {
+                Artisan::call('terminal:build-data');
+            } catch (\Throwable $tErr) {
+                Log::warning("Rebuild Terminal Dataset error after broker summary upload: " . $tErr->getMessage());
+            }
+
+            return back()->with('success', 'File Broker Summary berhasil di-import & dataset terminal diperbarui!');
+        } catch (\Throwable $e) {
+            Log::error("uploadBrokerSummary error: " . $e->getMessage());
+            return back()->with('error', 'Gagal mengimpor file Broker Summary: ' . $e->getMessage());
+        }
+    }
 }
 
