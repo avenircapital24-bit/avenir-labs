@@ -1148,15 +1148,7 @@ class BuildTerminalDataCommand extends Command
                 $lastEbitdaTTM = end($ebitdaTTM);
                 $lastOp = end($op);
                 $lastDepr = end($depreciation);
-                $recentLabels = array_slice($labels, -4);
-                $recentOp = array_slice($op, -4);
-                $recentDepr = array_slice($depreciation, -4);
-                $recentEbitda = array_slice($ebitda, -4);
                 $this->info("--> [{$code}] Discrete OP: {$lastOp} B, Depr: {$lastDepr} B | Discrete EBITDA: {$lastEbitda} B | EBITDA TTM: {$lastEbitdaTTM} B");
-                $this->info("--> [{$code}] Recent 4Q Labels: " . json_encode($recentLabels));
-                $this->info("--> [{$code}] Recent 4Q OP: " . json_encode($recentOp));
-                $this->info("--> [{$code}] Recent 4Q Depr: " . json_encode($recentDepr));
-                $this->info("--> [{$code}] Recent 4Q EBITDA: " . json_encode($recentEbitda));
             }
 
             // Hitung Indikator Finansial TTM Dinamis (EPS TTM, ROE TTM, ROA TTM, PER TTM)
