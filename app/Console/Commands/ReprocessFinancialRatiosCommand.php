@@ -17,15 +17,21 @@ class ReprocessFinancialRatiosCommand extends Command
 
     public function handle()
     {
+        ini_set('memory_limit', '-1');
         $this->info("Starting reprocessing of stored financial ratio files...");
 
-        $ticker = $this->option('ticker');
+        $ticker = strtoupper(trim((string)$this->option('ticker')));
         $query = FinancialRatioUpload::whereNotNull('file_path');
         if ($ticker) {
             $query->where('filename', 'like', "%{$ticker}%");
         }
         $files = $query->get();
         
+        if ($files->isEmpty() && $ticker) {
+            $this->warn("No stored financial ratio files matching filename '%{$ticker}%'. Processing all stored files for {$ticker}...");
+            $files = FinancialRatioUpload::whereNotNull('file_path')->get();
+        }
+
         if ($files->isEmpty()) {
             $this->warn("No stored financial ratio files found in database.");
             return self::SUCCESS;
@@ -33,11 +39,6 @@ class ReprocessFinancialRatiosCommand extends Command
 
         $this->info("Found " . $files->count() . " stored files. Reprocessing...");
 
-        // Fake request to re-use controller logic, but it's too complex to mock Request file.
-        // Let's just instantiate the controller and call a refactored method... wait, the logic is in store().
-        // Instead of duplicating 300 lines of complex controller logic, we can just simulate a Request upload!
-        
-        // Actually, simulating an UploadedFile is easy in Laravel.
         $successCount = 0;
         foreach ($files as $dbUpload) {
             $fullPath = Storage::disk('local')->path($dbUpload->file_path);
@@ -46,7 +47,6 @@ class ReprocessFinancialRatiosCommand extends Command
                 continue;
             }
             
-            // To avoid rewriting 300 lines of complex import logic, we simulate a Request.
             $file = new \Illuminate\Http\UploadedFile(
                 $fullPath,
                 $dbUpload->filename,
@@ -66,6 +66,10 @@ class ReprocessFinancialRatiosCommand extends Command
                 $successCount++;
             } catch (\Exception $e) {
                 $this->error("Failed processing " . $dbUpload->filename . ": " . $e->getMessage());
+            }
+
+            if (function_exists('gc_collect_cycles')) {
+                gc_collect_cycles();
             }
         }
 

@@ -754,11 +754,12 @@ class BuildTerminalDataCommand extends Command
                     : (($ebtVal !== null && $ebtVal != 0) ? ($ebtVal + $interestExpense) : ($niVal ?? 0));
 
                 $ebitdaValStored = $getStandaloneVal($f, 'ebitda');
+                $ebitdaValCalculated = round($baseForEbitda + $depreciationVal, 2);
 
-                if ($ebitdaValStored !== null && $ebitdaValStored != 0) {
+                if ($ebitdaValStored !== null && $ebitdaValStored > ($baseForEbitda + 1.0)) {
                     $ebitdaVal = $ebitdaValStored;
                 } else if ($opVal !== null || $ebtVal !== null) {
-                    $ebitdaVal = round($baseForEbitda + $depreciationVal, 2);
+                    $ebitdaVal = $ebitdaValCalculated;
                 } else {
                     $ebitdaVal = $niVal ?? 0;
                 }
