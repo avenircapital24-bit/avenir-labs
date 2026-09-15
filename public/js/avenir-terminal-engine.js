@@ -2555,8 +2555,9 @@ function loadChart(sym){
     if (!window.__FETCHING_PRICE) window.__FETCHING_PRICE = {};
     if (!window.__FETCHING_PRICE[sym]) {
       window.__FETCHING_PRICE[sym] = true;
+      if (typeof AVC !== 'undefined' && AVC) { if (AVC.destroy) { try { AVC.destroy(); } catch(e){} } AVC = null; }
       wrap.innerHTML='<canvas id="avChart" style="display:none"></canvas><div class="empty" style="padding:60px 20px;text-align:center;color:#4ade80;font-family:var(--mono);font-size:13px"><span class="inline-block animate-spin mr-2">⏳</span> Memuat deret harga harian '+sym+' dari server...</div>';
-      
+
       fetch('/api/terminal/realtime-chart/' + encodeURIComponent(sym) + '?range=1Y')
         .then(r => r.json())
         .then(res => {
@@ -2582,16 +2583,18 @@ function loadChart(sym){
             heroFor(sym);
             loadChart(sym);
           } else {
+            if (typeof AVC !== 'undefined' && AVC) { if (AVC.destroy) { try { AVC.destroy(); } catch(e){} } AVC = null; }
             wrap.innerHTML='<canvas id="avChart" style="display:none"></canvas><div class="empty" style="padding:60px 20px;text-align:center;color:var(--text-dimmer);font-family:var(--mono);font-size:13px">Data harga '+sym+' tidak tersedia.</div>';
           }
         })
         .catch(() => {
+          if (typeof AVC !== 'undefined' && AVC) { if (AVC.destroy) { try { AVC.destroy(); } catch(e){} } AVC = null; }
           wrap.innerHTML='<canvas id="avChart" style="display:none"></canvas><div class="empty" style="padding:60px 20px;text-align:center;color:var(--text-dimmer);font-family:var(--mono);font-size:13px">Data harga '+sym+' tidak tersedia.</div>';
         });
       return;
     }
+    if (typeof AVC !== 'undefined' && AVC) { if (AVC.destroy) { try { AVC.destroy(); } catch(e){} } AVC = null; }
     wrap.innerHTML='<canvas id="avChart" style="display:none"></canvas><div class="empty" style="padding:60px 20px;text-align:center;color:var(--text-dimmer);font-family:var(--mono);font-size:13px">Data harga '+sym+' tidak tersedia.</div>';
-    AVC=null;
     return;
   }
 
@@ -10998,6 +11001,15 @@ function bootTerminal(){
   }
 }
 window.bootTerminal = bootTerminal;
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('emiten-financials-loaded', function(e) {
+    if (e.detail && e.detail.code === active) {
+      if (view === 'financial') renderFinancial();
+      else if (view === 'fs' && typeof window.renderFs === 'function') window.renderFs();
+    }
+  });
+}
 
 // seedRand defined globally above
 
