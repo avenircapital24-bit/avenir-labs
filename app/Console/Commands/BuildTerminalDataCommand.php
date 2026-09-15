@@ -748,6 +748,28 @@ class BuildTerminalDataCommand extends Command
                 $interestExpense = abs((float)($getStandaloneVal($f, 'interest_expense') ?? 0));
                 $depreciationVal = abs((float)($getStandaloneVal($f, 'depreciation') ?? 0));
 
+                // Fallback: Jika depresiasi kuartalan 0/null, cari depresiasi dari Laporan Tahunan (Annual)
+                if ($depreciationVal == 0 && isset($annByYear[$f->year])) {
+                    $annRec = $annByYear[$f->year];
+                    $annDepr = isset($annRec->depreciation) ? abs((float)$annRec->depreciation) : 0;
+                    if ($annDepr == 0 && isset($annRec->ebitda) && isset($annRec->operating_profit) && (float)$annRec->ebitda > (float)$annRec->operating_profit) {
+                        $annDepr = (float)$annRec->ebitda - (float)$annRec->operating_profit;
+                    }
+                    if ($annDepr > 0) {
+                        $depreciationVal = round($annDepr / 4, 2);
+                    }
+                }
+                if ($depreciationVal == 0 && isset($annByYear[$f->year - 1])) {
+                    $annRec = $annByYear[$f->year - 1];
+                    $annDepr = isset($annRec->depreciation) ? abs((float)$annRec->depreciation) : 0;
+                    if ($annDepr == 0 && isset($annRec->ebitda) && isset($annRec->operating_profit) && (float)$annRec->ebitda > (float)$annRec->operating_profit) {
+                        $annDepr = (float)$annRec->ebitda - (float)$annRec->operating_profit;
+                    }
+                    if ($annDepr > 0) {
+                        $depreciationVal = round($annDepr / 4, 2);
+                    }
+                }
+
                 // Standard EBITDA Formula: Operating Profit (Laba Usaha) + Depreciation & Amortization
                 $baseForEbitda = ($opVal !== null && $opVal != 0) 
                     ? $opVal 
