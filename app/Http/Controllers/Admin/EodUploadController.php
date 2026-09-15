@@ -238,6 +238,10 @@ class EodUploadController extends Controller
         }
         $brokerEmitens = $brokerSummariesQuery->paginate(15, ['*'], 'broker_page')->withQueryString();
 
+        if ($activeTab === 'broker' && $brokerEmitens->currentPage() > $brokerEmitens->lastPage() && $brokerEmitens->lastPage() > 0) {
+            return redirect()->route('admin.eod-uploads.index', array_merge($request->query(), ['broker_page' => 1]));
+        }
+
         return inertia('Admin/EodUpload/Index', [
             'uploads' => $uploads,
             'active_tab' => $activeTab,
