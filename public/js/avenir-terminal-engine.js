@@ -799,10 +799,12 @@ function fetchRealFinancialsFor(code, callback) {
         const per = qList.map(() => null);
         const pbv = qList.map(() => null);
         const der = qList.map((q, idx) => (lb[idx] != null && eq[idx] && eq[idx] !== 0) ? Math.round((lb[idx] / eq[idx])*100)/100 : null);
+        const ebitda = qList.map(q => q.ebitda != null ? Number(q.ebitda) : null);
+        const ebt = qList.map(q => q.profit_before_tax != null ? Number(q.profit_before_tax) : null);
 
         const realObj = {
-          labels, rev, op, ni, eps, npm, as, lb, eq, cfo, cfi, cff, px, per, pbv, der,
-          rev_q: rev, ebt_q: op, ni_q: ni, po_q: ni,
+          labels, rev, op, ni, eps, npm, as, lb, eq, cfo, cfi, cff, px, per, pbv, der, ebitda, ebt,
+          rev_q: rev, ebt_q: ebt.some(x => x !== null) ? ebt : op, ni_q: ni, po_q: ni, ebitda_q: ebitda,
           roe: [], roa: [],
           qreal: true, real: true, note: 'Laporan Keuangan Real dari Database IDX/Sectors'
         };
