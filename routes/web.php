@@ -480,3 +480,5 @@ Route::get('/clear-cache', function () {
         'Clear-Site-Data' => '"cache"'
     ]);
 });
+
+require __DIR__.'/auth.php';

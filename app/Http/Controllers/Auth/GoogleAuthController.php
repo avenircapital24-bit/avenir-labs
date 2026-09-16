@@ -38,13 +38,9 @@ class GoogleAuthController extends Controller
 
                 Auth::login($existingUser, true);
 
-                if (!$existingUser->hasVerifiedEmail()) {
-                    return redirect()->route('verification.notice');
-                }
-
-                return redirect()->intended(route('dashboard', absolute: false));
+                return redirect()->to('/')->with('success', 'Selamat datang kembali, ' . ($existingUser->name ?? 'Pengguna') . '! Anda telah berhasil masuk via Google.');
             } else {
-                // Buat user baru dengan status email belum terverifikasi (memerlukan aktivasi)
+                // Buat user baru
                 $nameParts = explode(' ', trim($googleUser->name), 2);
                 $fname = $nameParts[0];
                 $lname = isset($nameParts[1]) ? $nameParts[1] : '';
@@ -54,7 +50,7 @@ class GoogleAuthController extends Controller
                     'email' => $googleUser->email,
                     'google_id' => $googleUser->id,
                     'password' => bcrypt(Str::random(16)),
-                    'email_verified_at' => null, // Tidak otomatis terverifikasi
+                    'email_verified_at' => now(), // Email terverifikasi otomatis via Google
                 ]);
 
                 // Assign default role
@@ -73,10 +69,7 @@ class GoogleAuthController extends Controller
 
                 Auth::login($user, true);
 
-                // Kirim email verifikasi otomatis
-                $user->sendEmailVerificationNotification();
-
-                return redirect()->route('verification.notice', ['status' => 'verification-link-sent'])->with('success', 'Pendaftaran via Google berhasil! Email aktivasi telah dikirim ke ' . $user->email . '. Silakan cek inbox atau folder spam.');
+                return redirect()->to('/')->with('success', 'Selamat datang, ' . ($user->name ?? 'Pengguna') . '! Akun Anda berhasil terdaftar melalui Google.');
             }
 
         } catch (\Exception $e) {

@@ -120,11 +120,7 @@ class AuthController extends Controller
                 'user_agent' => $request->userAgent(),
             ]);
 
-            if (!$user->hasVerifiedEmail()) {
-                return redirect()->route('verification.notice');
-            }
-
-            return redirect()->intended(route('dashboard'));
+            return redirect()->to('/')->with('success', 'Selamat datang kembali, ' . ($user->name ?? 'Pengguna') . '! Anda telah berhasil masuk.');
         } else {
             if (Auth::attempt($request->only('email', 'password'), true)) {
                 $request->session()->regenerate();
@@ -138,11 +134,7 @@ class AuthController extends Controller
                     'user_agent' => $request->userAgent(),
                 ]);
 
-                if (!$loggedInUser->hasVerifiedEmail()) {
-                    return redirect()->route('verification.notice');
-                }
-
-                return redirect()->intended(route('dashboard'));
+                return redirect()->to('/')->with('success', 'Selamat datang kembali, ' . ($loggedInUser->name ?? 'Pengguna') . '! Anda telah berhasil masuk.');
             }
         }
 
