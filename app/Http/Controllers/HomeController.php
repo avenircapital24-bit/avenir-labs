@@ -308,7 +308,37 @@ class HomeController extends Controller
         }
         $authorRole = $authorProfilePos ?: ($research->author_role ?: ($research->author && $research->author->hasRole('mitra') ? 'Research Partner' : 'Senior Equity Analyst'));
 
-        return Inertia::render('KatalogDetail', [
+        $content = $research->content;
+        if (!$isUnlocked && $research->is_premium) {
+            $content = $this->truncateForGuest($content);
+        }
+        $content = $this->cleanHtmlForDarkMode($content);
+
+        $relatedResearches = Research::where('id', '!=', $research->id)
+            ->when($research->sector, function ($q) use ($research) {
+                $q->orderByRaw('CASE WHEN sector = ? THEN 0 ELSE 1 END', [$research->sector]);
+            })
+            ->latest('date')
+            ->latest('id')
+            ->take(3)
+            ->get(['id', 'title', 'slug', 'ticker', 'recommendation', 'target_price', 'upside', 'sector', 'date', 'image', 'is_premium'])
+            ->map(function ($r) {
+                return [
+                    'id' => $r->id,
+                    'title' => $r->title,
+                    'slug' => $r->slug,
+                    'ticker' => $r->ticker,
+                    'recommendation' => $r->recommendation,
+                    'target_price' => $r->target_price,
+                    'upside' => $r->upside,
+                    'sector' => $r->sector,
+                    'date' => $r->date ? \Carbon\Carbon::parse($r->date)->translatedFormat('d M Y') : null,
+                    'image' => $r->image,
+                    'is_premium' => (bool) $r->is_premium,
+                ];
+            });
+
+        return Inertia::render('V2/KatalogDetail', [
             'research' => [
                 'id' => $research->id,
                 'title' => $research->title,
@@ -322,19 +352,19 @@ class HomeController extends Controller
                 'patmi' => $research->patmi,
                 'sales' => $research->sales,
                 'price' => $research->price,
-                'date' => $research->date,
+                'date' => $research->date ? \Carbon\Carbon::parse($research->date)->translatedFormat('d F Y') : ($research->created_at ? $research->created_at->translatedFormat('d F Y') : null),
                 'image' => $research->image,
                 'recommendation' => $research->recommendation,
                 'target_price' => $research->target_price,
                 'upside' => $research->upside,
                 'report_type' => $research->report_type,
-                'is_premium' => $research->is_premium,
+                'is_premium' => (bool) $research->is_premium,
                 'pdf_path' => $isUnlocked ? $research->pdf_path : null,
-                'content' => $research->content,
+                'content' => $content,
                 'author' => $research->author,
                 'author_role' => $authorRole,
-                'created_at' => $research->created_at,
-                'is_paid' => $research->is_premium,
+                'created_at' => $research->created_at ? $research->created_at->translatedFormat('d F Y') : null,
+                'is_paid' => (bool) $research->is_premium,
                 'is_unlocked' => $isUnlocked,
                 'comments' => $comments,
                 // Stats realtime
@@ -345,6 +375,7 @@ class HomeController extends Controller
                 'is_liked' => $isLiked,
                 'is_bookmarked' => $isBookmarked,
             ],
+            'relatedResearches' => $relatedResearches,
         ])->withViewData([
                     'meta' => [
                         'title' => $research->resolved_seo_title . ' | Avenir Research',
@@ -524,6 +555,7 @@ class HomeController extends Controller
                 'status' => $article->status,
                 'category' => $article->category,
                 'badge' => $article->badge,
+                'sentiment' => $article->sentiment,
                 'excerpt' => $article->excerpt,
                 'cover_image' => $article->cover_image,
                 'author' => $article->getRelation('author'),
@@ -598,26 +630,33 @@ class HomeController extends Controller
             return $content;
         }
 
+        // Premium previews deliberately contain only the first readable block.
+        // Keeping this on the server prevents the remaining article from being
+        // shipped to a browser before the reader has the required access.
+        $firstBlockEnd = function ($html) {
+            $endings = [];
+            foreach (['</p>', '</li>'] as $closingTag) {
+                $position = stripos($html, $closingTag);
+                if ($position !== false) {
+                    $endings[] = $position + strlen($closingTag);
+                }
+            }
+
+            if (empty($endings)) {
+                return null;
+            }
+
+            return min($endings);
+        };
+
         $bodyToken = '<div class="art-body">';
         $pos = strpos($content, $bodyToken);
         if ($pos !== false) {
             $afterBody = substr($content, $pos + strlen($bodyToken));
-
-            // Find the second paragraph closing tag </p>
-            $pPos = -1;
-            for ($i = 0; $i < 2; $i++) {
-                $nextP = strpos($afterBody, '</p>', $pPos + 1);
-                if ($nextP !== false) {
-                    $pPos = $nextP;
-                } else {
-                    break;
-                }
-            }
-            if ($pPos !== false && $pPos > 0) {
-                $truncatedBody = substr($afterBody, 0, $pPos + 4);
+            $blockEnd = $firstBlockEnd($afterBody);
+            if ($blockEnd !== null) {
+                $truncatedBody = substr($afterBody, 0, $blockEnd);
                 $beforeBody = substr($content, 0, $pos + strlen($bodyToken));
-
-                // Add a nice fade gradient and close the art-body div
                 return $beforeBody . $truncatedBody . '</div>';
             }
         }
@@ -628,24 +667,12 @@ class HomeController extends Controller
             $contentOffset = strlen($matches[0]);
         }
 
-        $minLen = $contentOffset + 1500;
-        if (strlen($content) <= $minLen) {
-            return $content;
+        $cutPos = $firstBlockEnd(substr($content, $contentOffset));
+        if ($cutPos !== null) {
+            $cutPos += $contentOffset;
         }
 
-        $pPos = strpos($content, '</p>', $minLen);
-        $divPos = strpos($content, '</div>', $minLen);
-        
-        $cutPos = false;
-        if ($pPos !== false && $divPos !== false) {
-            $cutPos = min($pPos + 4, $divPos + 6);
-        } elseif ($pPos !== false) {
-            $cutPos = $pPos + 4;
-        } elseif ($divPos !== false) {
-            $cutPos = $divPos + 6;
-        }
-
-        if ($cutPos !== false) {
+        if ($cutPos !== null) {
             $truncated = substr($content, 0, $cutPos);
             // Ensure main container wrapper is closed if opened
             $openDivs = substr_count($truncated, '<div');
@@ -657,7 +684,7 @@ class HomeController extends Controller
         }
 
         // Fallback to strip_tags if no safe HTML boundary is found
-        return '<p>' . \Illuminate\Support\Str::limit(strip_tags($content), 2000) . '</p>';
+        return '<p>' . \Illuminate\Support\Str::limit(strip_tags($content), 500) . '</p>';
     }
 
     /**
