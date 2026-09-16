@@ -136,10 +136,10 @@ onMounted(() => {
     } catch (e) {}
 
     const cssLink = document.getElementById('avenir-terminal-css') || document.createElement('link');
+    cssLink.rel = 'stylesheet';
+    cssLink.href = '/css/avenir-terminal.css?v=' + Date.now();
+    cssLink.id = 'avenir-terminal-css';
     if (!cssLink.parentNode) {
-        cssLink.rel = 'stylesheet';
-        cssLink.href = '/css/avenir-terminal.css?v=3.2.1';
-        cssLink.id = 'avenir-terminal-css';
         document.head.appendChild(cssLink);
     }
     if (!document.getElementById('select2-css')) {

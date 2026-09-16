@@ -3763,7 +3763,7 @@ function rngChip(kunci, tk) {
     `<path d="M6 9l6 6 6-6"/></svg></button>`;
 }
 
-function dpOpen(dates, currentDate, onSelect, currentAgg, onAggChange) {
+function dpOpen(dates, currentDate, onDone, currentAgg) {
   document.querySelectorAll('.av-dp-overlay, .rng-pop').forEach(x => x.remove());
   if (!dates || !dates.length) return;
 
@@ -3902,8 +3902,7 @@ function dpOpen(dates, currentDate, onSelect, currentAgg, onAggChange) {
         const selDate = btn.dataset.date;
         activeDate = selDate;
         close();
-        if (onSelect) onSelect(selDate);
-        if (onAggChange) onAggChange(activeAgg);
+        if (onDone) onDone(activeDate, activeAgg);
       };
     });
 
@@ -3951,8 +3950,7 @@ function dpOpen(dates, currentDate, onSelect, currentAgg, onAggChange) {
         }
 
         close();
-        if (onSelect) onSelect(activeDate);
-        if (onAggChange) onAggChange(activeAgg);
+        if (onDone) onDone(activeDate, activeAgg);
       };
     });
   }
@@ -3981,22 +3979,18 @@ function rngPop(chip, kunci, tk, sesudah) {
   const curDate = ds[flowIdx(tk)];
   const currentAgg = +(FLOW.agg[kunci] || 0);
 
-  dpOpen(ds, curDate, (selDate) => {
+  dpOpen(ds, curDate, (selDate, newAgg) => {
     FLOW.date = selDate;
-    if (typeof triggerFlowLoading === 'function') {
-      triggerFlowLoading(() => renderFlow());
-    } else {
-      renderFlow();
+    if (newAgg != null) {
+      FLOW.agg[kunci] = +newAgg;
     }
-  }, currentAgg, (newAgg) => {
-    FLOW.agg[kunci] = +newAgg;
     if (typeof sesudah === 'function') sesudah();
     else if (typeof triggerFlowLoading === 'function') {
       triggerFlowLoading(() => renderFlow());
     } else {
       renderFlow();
     }
-  });
+  }, currentAgg);
 }
 
 function wireRngChip(kunci, tk, sesudah) {
