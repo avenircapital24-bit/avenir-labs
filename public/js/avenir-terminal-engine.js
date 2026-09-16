@@ -3578,8 +3578,20 @@ function flowDates(tk) {
 function flowIdx(tk) {
   const ds = flowDates(tk);
   if (!ds.length) return -1;
-  const i = ds.indexOf(FLOW.date);
-  return i < 0 ? ds.length - 1 : i;
+  if (FLOW.date) {
+    const i = ds.indexOf(FLOW.date);
+    if (i >= 0) return i;
+  }
+  const D = (typeof FLOWDATA !== 'undefined' && FLOWDATA[tk]) ? FLOWDATA[tk] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.FLOWDATA) ? window.__TERMINAL_DB.FLOWDATA[tk] : null);
+  if (D && D.daily && D.daily.length) {
+    for (let k = D.daily.length - 1; k >= 0; k--) {
+      if (D.daily[k].brokers && D.daily[k].brokers.length > 0) {
+        const idx = ds.indexOf(D.daily[k].date);
+        if (idx >= 0) return idx;
+      }
+    }
+  }
+  return ds.length - 1;
 }
 
 function triggerFlowLoading(callback) {
@@ -3743,9 +3755,9 @@ function alignTables(root) {
 
 const RNGLABEL = { 0: 'Harian', 5: '5H', 10: '10H', 20: '1B', 60: '3B' };
 
-function rngChip(kunci, tk) {
+function rngChip(kunci, tk, activeDayDate) {
   const ds = flowDates(tk);
-  const tgl = ds.length ? ds[flowIdx(tk)] : null;
+  const tgl = activeDayDate || (ds.length ? ds[flowIdx(tk)] : null);
   const n = +(FLOW.agg[kunci] || 0);
   const BL = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   let tampil = '—';
@@ -4277,11 +4289,32 @@ function drawFlow(tk) {
   FLOW.active = tk;
   const D0 = (typeof FLOWDATA !== 'undefined' && FLOWDATA[tk]) ? FLOWDATA[tk] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.FLOWDATA) ? window.__TERMINAL_DB.FLOWDATA[tk] : null);
   const _i = flowIdx(tk);
+
+  let activeDay = (D0 && D0.daily && _i >= 0) ? D0.daily[_i] : null;
+  if (activeDay && (!activeDay.brokers || activeDay.brokers.length === 0)) {
+    for (let k = _i - 1; k >= 0; k--) {
+      if (D0.daily[k] && D0.daily[k].brokers && D0.daily[k].brokers.length > 0) {
+        activeDay = D0.daily[k];
+        break;
+      }
+    }
+    if (!activeDay || !activeDay.brokers || activeDay.brokers.length === 0) {
+      if (D0 && D0.daily) {
+        for (let k = _i + 1; k < D0.daily.length; k++) {
+          if (D0.daily[k] && D0.daily[k].brokers && D0.daily[k].brokers.length > 0) {
+            activeDay = D0.daily[k];
+            break;
+          }
+        }
+      }
+    }
+  }
+
   const D = (!D0 || _i < 0) ? D0 : Object.assign({}, D0, {
     daily: D0.daily.slice(0, _i + 1),
     foreign: (D0.foreign || []).slice(0, _i + 1),
-    day: D0.daily[_i],
-    range: { start: D0.daily[0].date, end: D0.daily[_i].date, sessions: _i + 1 },
+    day: activeDay || D0.daily[_i],
+    range: { start: D0.daily[0].date, end: (activeDay ? activeDay.date : D0.daily[_i].date), sessions: _i + 1 },
   });
   if (!D || !D.daily || !D.daily.length) return;
 
@@ -4311,7 +4344,7 @@ function drawFlow(tk) {
       bavg: a.blot ? a.bval / (a.blot * 100) : null, savg: a.slot ? a.sval / (a.slot * 100) : null }));
   };
 
-  const _win = n => (n > 0 ? D.daily.slice(-n) : (D.day ? [D.day] : []));
+  const _win = n => (n > 0 ? D.daily.filter(x => x.brokers && x.brokers.length > 0).slice(-n) : (activeDay && activeDay.brokers && activeDay.brokers.length > 0 ? [activeDay] : (D.day ? [D.day] : [])));
   const _label = w => (!w || !w.length) ? '' :
     (w.length === 1 ? w[0].date + ' · sesi tunggal'
       : w.length + ' sesi (' + w[0].date + ' → ' + w[w.length - 1].date + ')');
@@ -4340,7 +4373,7 @@ function drawFlow(tk) {
 
   [['flSumTF','ringkas'],['flDistTF','sebar']].forEach(([id,kunci]) => {
     const el = $(id); if (!el) return;
-    el.innerHTML = rngChip(kunci, tk) +
+    el.innerHTML = rngChip(kunci, tk, activeDay ? activeDay.date : null) +
       (kunci === 'ringkas'
         ? `<button class="net-sw${FLOW.sumNet ? ' on' : ''}" id="flNetSw" ` +
           `title="tampilkan nilai bersih tiap broker">Net<i></i></button>`
