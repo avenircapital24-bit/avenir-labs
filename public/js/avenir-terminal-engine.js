@@ -3582,6 +3582,96 @@ function flowIdx(tk) {
   return i < 0 ? ds.length - 1 : i;
 }
 
+function triggerFlowLoading(callback) {
+  const container = document.getElementById('flowBody') || document.getElementById('v-flow');
+  if (!container) {
+    if (callback) callback();
+    return;
+  }
+
+  if (!document.getElementById('flLoaderStyles')) {
+    const style = document.createElement('style');
+    style.id = 'flLoaderStyles';
+    style.textContent = `
+      .fl-loader-overlay {
+        position: absolute;
+        top: 0; left: 0; right: 0; bottom: 0;
+        min-height: 250px;
+        background: rgba(13, 17, 23, 0.75);
+        backdrop-filter: blur(5px);
+        -webkit-backdrop-filter: blur(5px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 1000;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.18s ease-in-out;
+        border-radius: 12px;
+      }
+      .fl-loader-overlay.active {
+        opacity: 1;
+        pointer-events: auto;
+      }
+      .fl-loader-box {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        background: rgba(22, 27, 34, 0.95);
+        border: 1px solid rgba(34, 201, 141, 0.3);
+        padding: 22px 30px;
+        border-radius: 14px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.6), 0 0 20px rgba(34, 201, 141, 0.2);
+      }
+      .fl-spinner {
+        width: 32px;
+        height: 32px;
+        border: 3px solid rgba(34, 201, 141, 0.2);
+        border-top-color: #22c98d;
+        border-radius: 50%;
+        animation: flSpin 0.65s linear infinite;
+      }
+      @keyframes flSpin {
+        to { transform: rotate(360deg); }
+      }
+      .fl-loader-text {
+        color: #e6edf3;
+        font-size: 0.88rem;
+        font-weight: 500;
+        letter-spacing: 0.3px;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  let loader = document.getElementById('flLoaderOverlay');
+  if (!loader) {
+    loader = document.createElement('div');
+    loader.id = 'flLoaderOverlay';
+    loader.className = 'fl-loader-overlay';
+    loader.innerHTML = `
+      <div class="fl-loader-box">
+        <div class="fl-spinner"></div>
+        <div class="fl-loader-text">Memuat data aliran broker...</div>
+      </div>
+    `;
+    if (getComputedStyle(container).position === 'static') {
+      container.style.position = 'relative';
+    }
+    container.appendChild(loader);
+  }
+
+  loader.classList.add('active');
+
+  setTimeout(() => {
+    if (callback) callback();
+    setTimeout(() => {
+      loader.classList.remove('active');
+    }, 150);
+  }, 180);
+}
+
 function drawFlowNav(tk) {
   const el = document.getElementById('flDateNav');
   if (!el) return;
@@ -3602,12 +3692,16 @@ function drawFlowNav(tk) {
   el.querySelectorAll('.fl-nb').forEach(b => b.addEventListener('click', () => {
     const j = flowIdx(tk) + (+b.dataset.step);
     if (j < 0 || j >= ds.length) return;
-    FLOW.date = ds[j]; renderFlow();
+    FLOW.date = ds[j];
+    triggerFlowLoading(() => renderFlow());
   }));
   const dbtn = document.getElementById('flDBtn');
   if (dbtn) {
     dbtn.addEventListener('click', () => {
-      if (typeof dpOpen === 'function') dpOpen(ds, ds[flowIdx(tk)], k => { FLOW.date = k; renderFlow(); });
+      if (typeof dpOpen === 'function') dpOpen(ds, ds[flowIdx(tk)], k => {
+        FLOW.date = k;
+        triggerFlowLoading(() => renderFlow());
+      });
     });
   }
 }
