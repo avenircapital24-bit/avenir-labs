@@ -22,6 +22,7 @@ import {
 } from 'lucide-vue-next';
 import Navbar from '@/Components/V2/Navbar.vue';
 import Footer from '@/Components/V2/Footer.vue';
+import { useToast } from '@/Composables/useToast';
 
 const props = defineProps({
   research: { type: Object, required: true },
@@ -88,14 +89,25 @@ const isHtmlFormat = computed(() => {
 const openAuth = (tab = 'login') => router.visit(tab === 'register' ? '/register' : '/login');
 const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content ?? '';
 
+const toast = useToast();
+
 const updateScrollTop = () => {
   showScrollTop.value = window.scrollY > 480;
 };
 const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
 
-const showFeedback = (message) => {
+const showFeedback = (message, type = 'success') => {
   feedback.value = message;
   window.setTimeout(() => { feedback.value = ''; }, 2600);
+  if (type === 'success') {
+    toast.success(message);
+  } else if (type === 'error') {
+    toast.error(message);
+  } else if (type === 'warning') {
+    toast.warning(message);
+  } else {
+    toast.info(message);
+  }
 };
 
 // ── Table responsive wrapper & script execution for Chart.js ──
@@ -163,7 +175,10 @@ const toggleLike = async () => {
 };
 
 const toggleBookmark = async () => {
-  if (!isLoggedIn.value) return router.visit('/login');
+  if (!isLoggedIn.value) {
+    toast.error('Silakan masuk ke akun Anda terlebih dahulu untuk menyimpan bookmark riset.', { title: 'Akses Masuk Diperlukan' });
+    return router.visit('/login');
+  }
   if (isBookmarkLoading.value) return;
   isBookmarkLoading.value = true;
   try {
@@ -175,7 +190,7 @@ const toggleBookmark = async () => {
     isBookmarked.value = data.is_bookmarked;
     showFeedback(data.is_bookmarked ? 'Laporan disimpan ke bookmark.' : 'Laporan dihapus dari bookmark.');
   } catch {
-    showFeedback('Gagal memperbarui bookmark.');
+    showFeedback('Gagal memperbarui bookmark.', 'error');
   } finally {
     isBookmarkLoading.value = false;
   }

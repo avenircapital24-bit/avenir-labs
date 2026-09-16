@@ -16,10 +16,15 @@ class EnsureUserIsPremium
     public function handle(Request $request, Closure $next, ?string $feature = null): Response
     {
         if (!auth()->check()) {
-            return redirect()->route('login');
+            return redirect()->guest(route('login'))->with('error', 'Silakan masuk ke akun Anda terlebih dahulu untuk mengakses fitur ini.');
         }
 
         $user = $request->user();
+
+        if (! $user->hasVerifiedEmail()) {
+            return redirect()->route('verification.notice')->with('warning', 'Silakan verifikasi alamat email Anda terlebih dahulu untuk membuka akses penuh.');
+        }
+
         $hasAccess = $feature
             ? $user->hasAccessTo($feature)
             : ($user->hasActivePremium() || $user->hasAnyRole(['admin', 'tim_internal']));

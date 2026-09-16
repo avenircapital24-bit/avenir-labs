@@ -147,16 +147,32 @@ const handleFlashMessage = (flash) => {
   if (!flash) return;
   if (flash.success && flash.success !== lastSeenFlash) {
     lastSeenFlash = flash.success;
+    const isWelcome = flash.success.toLowerCase().includes('selamat datang') || flash.success.toLowerCase().includes('berhasil masuk');
     success({
-      title: 'Selamat Datang!',
+      title: isWelcome ? 'Selamat Datang!' : 'Berhasil',
       message: flash.success,
       duration: 4500,
     });
   } else if (flash.error && flash.error !== lastSeenFlash) {
     lastSeenFlash = flash.error;
+    const isAuth = flash.error.toLowerCase().includes('masuk') || flash.error.toLowerCase().includes('login');
     error({
-      title: 'Pemberitahuan',
+      title: isAuth ? 'Akses Masuk Diperlukan' : 'Pemberitahuan',
       message: flash.error,
+      duration: 5000,
+    });
+  } else if (flash.warning && flash.warning !== lastSeenFlash) {
+    lastSeenFlash = flash.warning;
+    warning({
+      title: 'Verifikasi Diperlukan',
+      message: flash.warning,
+      duration: 5500,
+    });
+  } else if (flash.info && flash.info !== lastSeenFlash) {
+    lastSeenFlash = flash.info;
+    info({
+      title: 'Informasi',
+      message: flash.info,
       duration: 5000,
     });
   }

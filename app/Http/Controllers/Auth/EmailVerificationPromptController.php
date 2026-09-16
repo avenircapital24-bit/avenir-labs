@@ -15,8 +15,14 @@ class EmailVerificationPromptController extends Controller
      */
     public function __invoke(Request $request): RedirectResponse|Response
     {
-        return $request->user()->hasVerifiedEmail()
-                    ? redirect()->intended(route('langganan', absolute: false))
-                    : Inertia::render('V2/Auth/VerifyEmail', ['status' => $request->query('status', session('status'))]);
+        if ($request->user()->hasVerifiedEmail()) {
+            return redirect()->intended(route('langganan', absolute: false));
+        }
+
+        if (!session()->has('status') && !session()->has('success') && !session()->has('warning') && !session()->has('error')) {
+            session()->flash('warning', 'Silakan verifikasi alamat email Anda terlebih dahulu untuk membuka seluruh akses fitur.');
+        }
+
+        return Inertia::render('V2/Auth/VerifyEmail', ['status' => $request->query('status', session('status'))]);
     }
 }

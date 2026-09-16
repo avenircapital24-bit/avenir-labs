@@ -80,6 +80,9 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'success' => $request->session()->get('success'),
                 'error' => $request->session()->get('error'),
+                'warning' => $request->session()->get('warning'),
+                'info' => $request->session()->get('info'),
+                'status' => $request->session()->get('status'),
                 'generated_news' => $request->session()->get('generated_news'),
                 'preview_slug' => $request->session()->get('preview_slug'),
             ],
