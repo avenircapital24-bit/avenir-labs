@@ -3698,16 +3698,10 @@ function drawFlowNav(tk) {
   const dbtn = document.getElementById('flDBtn');
   if (dbtn) {
     dbtn.addEventListener('click', () => {
-      const currentAgg = +(FLOW.agg['sum'] || 0);
-      if (typeof dpOpen === 'function') {
-        dpOpen(ds, ds[flowIdx(tk)], k => {
-          FLOW.date = k;
-          triggerFlowLoading(() => renderFlow());
-        }, currentAgg, (newAgg) => {
-          FLOW.agg['sum'] = +newAgg;
-          triggerFlowLoading(() => renderFlow());
-        });
-      }
+      if (typeof dpOpen === 'function') dpOpen(ds, ds[flowIdx(tk)], k => {
+        FLOW.date = k;
+        triggerFlowLoading(() => renderFlow());
+      });
     });
   }
 }
@@ -3747,7 +3741,7 @@ function alignTables(root) {
   });
 }
 
-const RNGLABEL = { 0: 'Harian', 1: 'Harian', 5: 'Last 7D', 10: '10H', 20: 'Last 1M', 60: 'Last 3M', 120: 'Last 6M', 240: 'Last 1Y' };
+const RNGLABEL = { 0: 'Harian', 5: '5H', 10: '10H', 20: '1B', 60: '3B' };
 
 function rngChip(kunci, tk) {
   const ds = flowDates(tk);
@@ -3758,274 +3752,55 @@ function rngChip(kunci, tk) {
   if (tgl) { const [, m, d] = tgl.split('-').map(Number); tampil = d + ' ' + BL[m - 1]; }
   return `<button class="rng-chip" data-rng="${kunci}">` +
     `<span class="tg">${tampil}</span><span class="sp">·</span>` +
-    `<span class="rg">${RNGLABEL[n] || (n ? n + ' sesi' : 'Harian')}</span>` +
+    `<span class="rg">${RNGLABEL[n] || n + ' sesi'}</span>` +
     `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4">` +
     `<path d="M6 9l6 6 6-6"/></svg></button>`;
 }
 
-function dpOpen(dates, currentDate, onDone, currentAgg) {
-  document.querySelectorAll('.av-dp-overlay, .rng-pop').forEach(x => x.remove());
-  if (!dates || !dates.length) return;
-
-  const curDate = (currentDate && dates.includes(currentDate)) ? currentDate : dates[dates.length - 1];
-  const [yInit, mInit] = curDate.split('-').map(Number);
-
-  let viewYear = yInit;
-  let viewMonth = mInit - 1; // 0-indexed (0 = Jan, 8 = Sep)
-  let activeDate = curDate;
-  let activeAgg = currentAgg != null ? +currentAgg : 0;
-
-  const overlay = document.createElement('div');
-  overlay.className = 'av-dp-overlay';
-  overlay.style.cssText = 'position:fixed !important;top:0 !important;left:0 !important;right:0 !important;bottom:0 !important;width:100vw !important;height:100vh !important;background:rgba(0,0,0,0.65) !important;backdrop-filter:blur(3px) !important;-webkit-backdrop-filter:blur(3px) !important;z-index:999999 !important;display:flex !important;align-items:center !important;justify-content:center !important;padding:16px !important;box-sizing:border-box !important;';
-
-  const pop = document.createElement('div');
-  pop.className = 'av-dp-pop';
-  pop.style.cssText = 'background:#ffffff !important;color:#1e293b !important;width:100% !important;max-width:580px !important;border-radius:14px !important;box-shadow:0 24px 64px rgba(0,0,0,0.4),0 0 0 1px rgba(0,0,0,0.06) !important;padding:20px 22px !important;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif !important;box-sizing:border-box !important;position:relative !important;';
-
-  const MONTH_NAMES = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-  const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
-
-  function getRangeDates(targetDate, aggN) {
-    if (!aggN || aggN <= 0) return { start: targetDate, end: targetDate, inRangeSet: new Set([targetDate]) };
-    const idx = dates.indexOf(targetDate);
-    if (idx === -1) return { start: targetDate, end: targetDate, inRangeSet: new Set([targetDate]) };
-    const startIdx = Math.max(0, idx - aggN + 1);
-    const startDate = dates[startIdx];
-    const inRange = new Set(dates.slice(startIdx, idx + 1));
-    return { start: startDate, end: targetDate, inRangeSet: inRange };
-  }
-
-  function renderMonth(y, m, rangeInfo) {
-    const firstDay = new Date(y, m, 1).getDay(); // 0 = Sun
-    const daysInMonth = new Date(y, m + 1, 0).getDate();
-    const mName = MONTH_NAMES[m];
-
-    let html = '<div style="display:flex !important;flex-direction:column !important;">';
-    html += `<div style="font-size:13px !important;font-weight:700 !important;color:#0f172a !important;text-align:center !important;margin-bottom:10px !important;">${mName} ${y}</div>`;
-    html += '<div style="display:grid !important;grid-template-columns:repeat(7,1fr) !important;text-align:center !important;font-size:11px !important;font-weight:600 !important;color:#94a3b8 !important;margin-bottom:6px !important;">' +
-      WEEKDAYS.map(w => `<span style="display:block !important;text-align:center !important;padding:2px 0 !important;">${w}</span>`).join('') +
-      '</div>';
-    html += '<div style="display:grid !important;grid-template-columns:repeat(7,1fr) !important;row-gap:3px !important;">';
-
-    for (let i = 0; i < firstDay; i++) {
-      html += '<div style="height:30px !important;"></div>';
-    }
-
-    for (let d = 1; d <= daysInMonth; d++) {
-      const dStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      const isTradingDay = dates.includes(dStr);
-      const isSelected = dStr === activeDate;
-      const isInRange = rangeInfo.inRangeSet.has(dStr);
-      const isStart = dStr === rangeInfo.start && rangeInfo.start !== rangeInfo.end;
-      const isEnd = dStr === rangeInfo.end && rangeInfo.start !== rangeInfo.end;
-
-      let cellStyle = 'height:30px !important;display:flex !important;align-items:center !important;justify-content:center !important;position:relative !important;';
-      if (isStart) cellStyle += 'background:#e6f7f0 !important;border-top-left-radius:50% !important;border-bottom-left-radius:50% !important;';
-      else if (isEnd) cellStyle += 'background:#e6f7f0 !important;border-top-right-radius:50% !important;border-bottom-right-radius:50% !important;';
-      else if (isInRange && rangeInfo.start !== rangeInfo.end) cellStyle += 'background:#e6f7f0 !important;';
-
-      let btnStyle = 'width:28px !important;height:28px !important;min-width:28px !important;max-width:28px !important;min-height:28px !important;max-height:28px !important;border-radius:50% !important;border:none !important;background:transparent !important;color:#1e293b !important;font-size:12px !important;font-weight:500 !important;display:flex !important;align-items:center !important;justify-content:center !important;cursor:pointer !important;padding:0 !important;margin:0 auto !important;box-sizing:border-box !important;transition:all 0.12s ease !important;';
-
-      if (isSelected || (isInRange && (dStr === rangeInfo.start || dStr === rangeInfo.end))) {
-        btnStyle += 'background:#00aa5b !important;color:#ffffff !important;font-weight:700 !important;box-shadow:0 2px 8px rgba(0,170,91,0.45) !important;';
-      } else if (!isTradingDay) {
-        btnStyle += 'color:#cbd5e1 !important;cursor:default !important;opacity:0.4 !important;';
-      }
-
-      html += `<div style="${cellStyle}">` +
-        `<button class="av-dp-day-btn" style="${btnStyle}" data-date="${dStr}"${!isTradingDay ? ' disabled' : ''}>${d}</button>` +
-        `</div>`;
-    }
-
-    html += '</div></div>';
-    return html;
-  }
-
-  function render() {
-    const nextMonth = (viewMonth + 1) % 12;
-    const nextYear = viewMonth === 11 ? viewYear + 1 : viewYear;
-    const rangeInfo = getRangeDates(activeDate, activeAgg);
-
-    const m1Name = `${MONTH_NAMES[viewMonth]} ${viewYear}`;
-    const m2Name = `${MONTH_NAMES[nextMonth]} ${nextYear}`;
-
-    const presets = [
-      { id: 'latest', label: 'Latest', match: (activeDate === dates[dates.length - 1] && activeAgg === 0) },
-      { id: 'prev_day', label: 'Prev Day', match: false },
-      { id: 'last_7d', label: 'Last 7D', match: (activeAgg === 5) },
-      { id: 'this_month', label: 'This Month', match: false },
-      { id: 'prev_month', label: 'Prev Month', match: false },
-      { id: 'last_1m', label: 'Last 1M', match: (activeAgg === 20) },
-      { id: 'last_3m', label: 'Last 3M', match: (activeAgg === 60) },
-      { id: 'last_6m', label: 'Last 6M', match: (activeAgg === 120) },
-      { id: 'ytd', label: 'Year to Date', match: false },
-      { id: 'last_1y', label: 'Last 1Y', match: (activeAgg === 240) }
-    ];
-
-    pop.innerHTML = `
-      <div style="display:flex !important;align-items:center !important;justify-content:space-between !important;margin-bottom:14px !important;padding:0 2px !important;">
-        <div style="display:flex !important;gap:4px !important;">
-          <button data-act="prev-yr" title="1 Tahun Sebelumnya" style="width:28px !important;height:28px !important;border:1px solid #e2e8f0 !important;background:#f8fafc !important;border-radius:6px !important;cursor:pointer !important;font-size:11px !important;font-weight:700 !important;color:#64748b !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;">&laquo;</button>
-          <button data-act="prev-mo" title="1 Bulan Sebelumnya" style="width:28px !important;height:28px !important;border:1px solid #e2e8f0 !important;background:#f8fafc !important;border-radius:6px !important;cursor:pointer !important;font-size:13px !important;font-weight:700 !important;color:#64748b !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;">&lsaquo;</button>
-        </div>
-        <div style="display:flex !important;flex:1 !important;justify-content:space-around !important;font-size:13.5px !important;font-weight:700 !important;color:#0f172a !important;">
-          <span>${m1Name}</span>
-          <span class="av-dp-m2-title">${m2Name}</span>
-        </div>
-        <div style="display:flex !important;gap:4px !important;">
-          <button data-act="next-mo" title="1 Bulan Berikutnya" style="width:28px !important;height:28px !important;border:1px solid #e2e8f0 !important;background:#f8fafc !important;border-radius:6px !important;cursor:pointer !important;font-size:13px !important;font-weight:700 !important;color:#64748b !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;">&rsaquo;</button>
-          <button data-act="next-yr" title="1 Tahun Berikutnya" style="width:28px !important;height:28px !important;border:1px solid #e2e8f0 !important;background:#f8fafc !important;border-radius:6px !important;cursor:pointer !important;font-size:11px !important;font-weight:700 !important;color:#64748b !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;">&raquo;</button>
-        </div>
-      </div>
-
-      <div style="display:grid !important;grid-template-columns:1fr 1fr !important;gap:20px !important;">
-        ${renderMonth(viewYear, viewMonth, rangeInfo)}
-        ${renderMonth(nextYear, nextMonth, rangeInfo)}
-      </div>
-
-      <div style="margin-top:16px !important;padding-top:14px !important;border-top:1px solid #f1f5f9 !important;display:grid !important;grid-template-columns:repeat(5,1fr) !important;gap:6px !important;">
-        ${presets.map(p => {
-          const pStyle = p.match
-            ? 'padding:6px 0 !important;text-align:center !important;border-radius:9999px !important;border:1.5px solid #00aa5b !important;background:#f0fdf4 !important;color:#00aa5b !important;font-size:11.5px !important;font-weight:700 !important;cursor:pointer !important;box-sizing:border-box !important;transition:all 0.15s ease !important;'
-            : 'padding:6px 0 !important;text-align:center !important;border-radius:9999px !important;border:1px solid #e2e8f0 !important;background:#ffffff !important;color:#475569 !important;font-size:11.5px !important;font-weight:500 !important;cursor:pointer !important;box-sizing:border-box !important;transition:all 0.15s ease !important;';
-          return `<button class="av-dp-pill" style="${pStyle}" data-preset="${p.id}">${p.label}</button>`;
-        }).join('')}
-      </div>
-    `;
-
-    pop.querySelector('[data-act="prev-yr"]').onclick = (e) => { e.stopPropagation(); viewYear--; render(); };
-    pop.querySelector('[data-act="prev-mo"]').onclick = (e) => {
-      e.stopPropagation();
-      viewMonth--;
-      if (viewMonth < 0) { viewMonth = 11; viewYear--; }
-      render();
-    };
-    pop.querySelector('[data-act="next-mo"]').onclick = (e) => {
-      e.stopPropagation();
-      viewMonth++;
-      if (viewMonth > 11) { viewMonth = 0; viewYear++; }
-      render();
-    };
-    pop.querySelector('[data-act="next-yr"]').onclick = (e) => { e.stopPropagation(); viewYear++; render(); };
-
-    pop.querySelectorAll('.av-dp-day-btn:not(:disabled)').forEach(btn => {
-      btn.onmouseenter = () => {
-        if (!btn.classList.contains('selected') && !btn.style.background.includes('00aa5b')) {
-          btn.style.background = '#f1f5f9';
-        }
-      };
-      btn.onmouseleave = () => {
-        if (!btn.classList.contains('selected') && !btn.style.background.includes('00aa5b')) {
-          btn.style.background = 'transparent';
-        }
-      };
-      btn.onclick = (e) => {
-        e.stopPropagation();
-        const selDate = btn.dataset.date;
-        activeDate = selDate;
-        close();
-        if (onDone) onDone(activeDate, activeAgg);
-      };
-    });
-
-    pop.querySelectorAll('.av-dp-pill').forEach(btn => {
-      btn.onmouseenter = () => {
-        if (!btn.style.border.includes('00aa5b')) {
-          btn.style.borderColor = '#94a3b8';
-          btn.style.background = '#f8fafc';
-        }
-      };
-      btn.onmouseleave = () => {
-        if (!btn.style.border.includes('00aa5b')) {
-          btn.style.borderColor = '#e2e8f0';
-          btn.style.background = '#ffffff';
-        }
-      };
-      btn.onclick = (e) => {
-        e.stopPropagation();
-        const pId = btn.dataset.preset;
-        const curIdx = dates.indexOf(activeDate);
-        const validIdx = curIdx >= 0 ? curIdx : dates.length - 1;
-
-        if (pId === 'latest') {
-          activeDate = dates[dates.length - 1];
-          activeAgg = 0;
-        } else if (pId === 'prev_day') {
-          activeDate = dates[Math.max(0, validIdx - 1)];
-          activeAgg = 0;
-        } else if (pId === 'last_7d') {
-          activeAgg = 5;
-        } else if (pId === 'this_month') {
-          const mPrefix = activeDate.slice(0, 7);
-          const monthDays = dates.filter(d => d.startsWith(mPrefix) && d <= activeDate);
-          activeAgg = Math.max(1, monthDays.length);
-        } else if (pId === 'prev_month') {
-          const curD = new Date(activeDate + 'T00:00:00');
-          curD.setDate(1);
-          curD.setMonth(curD.getMonth() - 1);
-          const prevMPrefix = curD.toISOString().slice(0, 7);
-          const prevDays = dates.filter(d => d.startsWith(prevMPrefix));
-          if (prevDays.length) {
-            activeDate = prevDays[prevDays.length - 1];
-            activeAgg = prevDays.length;
-          }
-        } else if (pId === 'last_1m') {
-          activeAgg = 20;
-        } else if (pId === 'last_3m') {
-          activeAgg = 60;
-        } else if (pId === 'last_6m') {
-          activeAgg = 120;
-        } else if (pId === 'ytd') {
-          const yPrefix = activeDate.slice(0, 4);
-          const ytdDays = dates.filter(d => d.startsWith(yPrefix) && d <= activeDate);
-          activeAgg = Math.max(1, ytdDays.length);
-        } else if (pId === 'last_1y') {
-          activeAgg = 240;
-        }
-
-        close();
-        if (onDone) onDone(activeDate, activeAgg);
-      };
-    });
-  }
-
-  function close() {
-    overlay.remove();
-    document.removeEventListener('keydown', onKeyDown);
-  }
-
-  function onKeyDown(e) {
-    if (e.key === 'Escape') close();
-  }
-
-  overlay.onclick = (e) => {
-    if (e.target === overlay) close();
-  };
-  document.addEventListener('keydown', onKeyDown);
-
-  overlay.appendChild(pop);
-  document.body.appendChild(overlay);
-  render();
-}
-
 function rngPop(chip, kunci, tk, sesudah) {
+  document.querySelectorAll('.rng-pop').forEach(x => x.remove());
   const ds = flowDates(tk); if (!ds.length) return;
-  const curDate = ds[flowIdx(tk)];
-  const currentAgg = +(FLOW.agg[kunci] || 0);
+  const i = flowIdx(tk);
+  const pop = document.createElement('div');
+  pop.className = 'rng-pop';
+  pop.innerHTML =
+    `<div class="rp-sec">Tanggal</div>` +
+    `<div class="rp-nav">` +
+      `<button class="rp-nb" data-step="-1"${i === 0 ? ' disabled' : ''}>&lsaquo;</button>` +
+      `<button class="rp-date">${ds[i]}</button>` +
+      `<button class="rp-nb" data-step="1"${i === ds.length - 1 ? ' disabled' : ''}>&rsaquo;</button>` +
+    `</div>` +
+    `<div class="rp-info">sesi ke-${i + 1} dari ${ds.length}</div>` +
+    `<div class="rp-sec">Rentang</div>` +
+    `<div class="rp-rng">` +
+      [0, 5, 10, 20, 60].map(n =>
+        `<button data-a="${n}"${+(FLOW.agg[kunci] || 0) === n ? ' class="on"' : ''}>${RNGLABEL[n]}</button>`).join('') +
+    `</div>`;
+  document.body.appendChild(pop);
+  const r = chip.getBoundingClientRect();
+  const lb = pop.offsetWidth, tb = pop.offsetHeight;
+  let kiri = r.left + window.scrollX + r.width - lb;
+  kiri = Math.max(8 + window.scrollX, Math.min(kiri, window.scrollX + window.innerWidth - lb - 8));
+  const bawah = r.bottom + 6 + tb < window.innerHeight;
+  pop.style.left = kiri + 'px';
+  pop.style.top = (bawah ? r.bottom + window.scrollY + 6 : r.top + window.scrollY - tb - 6) + 'px';
 
-  dpOpen(ds, curDate, (selDate, newAgg) => {
-    FLOW.date = selDate;
-    if (newAgg != null) {
-      FLOW.agg[kunci] = +newAgg;
-    }
-    if (typeof sesudah === 'function') sesudah();
-    else if (typeof triggerFlowLoading === 'function') {
-      triggerFlowLoading(() => renderFlow());
-    } else {
-      renderFlow();
-    }
-  }, currentAgg);
+  const tutup = () => { pop.remove(); document.removeEventListener('click', luar, true); };
+  const luar = ev => { if (!pop.contains(ev.target) && !chip.contains(ev.target)) tutup(); };
+  setTimeout(() => document.addEventListener('click', luar, true), 0);
+
+  pop.querySelectorAll('.rp-nb').forEach(b => b.addEventListener('click', () => {
+    const j = flowIdx(tk) + (+b.dataset.step);
+    if (j < 0 || j >= ds.length) return;
+    FLOW.date = ds[j]; tutup(); renderFlow();
+  }));
+  pop.querySelector('.rp-date').addEventListener('click', () => {
+    tutup();
+    if (typeof dpOpen === 'function') dpOpen(ds, ds[flowIdx(tk)], t => { FLOW.date = t; renderFlow(); });
+  });
+  pop.querySelectorAll('.rp-rng button').forEach(b => b.addEventListener('click', () => {
+    FLOW.agg[kunci] = +b.dataset.a; tutup(); (sesudah || renderFlow)();
+  }));
 }
 
 function wireRngChip(kunci, tk, sesudah) {
@@ -4035,7 +3810,6 @@ function wireRngChip(kunci, tk, sesudah) {
     c.addEventListener('click', e => { e.stopPropagation(); rngPop(c, kunci, tk, sesudah); });
   });
 }
-
 
 const FLB = {
   B: v => {
