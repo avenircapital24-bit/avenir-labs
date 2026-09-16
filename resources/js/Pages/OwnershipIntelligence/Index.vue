@@ -24,6 +24,7 @@ import MethodologyPane from './Components/MethodologyPane.vue';
 const props = defineProps({
   dataUrl: String,
   historyUrl: String,
+  bare: { type: Boolean, default: false },
 });
 
 const currentMode = ref('detail');
@@ -131,7 +132,7 @@ onUnmounted(() => {
     <meta property="og:type" content="website" />
   </Head>
 
-  <AppLayout>
+  <component :is="bare ? 'div' : AppLayout">
     <!-- Professional Full-Screen App Loader -->
     <AppLoader 
       :show="!dataLoaded" 
@@ -149,7 +150,6 @@ onUnmounted(() => {
     </div>
 
     <div v-else-if="dataLoaded">
-      <!-- PAGE HEADER (selaras Desk Brief) -->
       <div class="phead">
         <div>
           <div class="crumb">Desk Brief › <b>Ownership Intelligence</b></div>
@@ -165,35 +165,31 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <main class="main">
+      <component :is="bare ? 'div' : 'main'" class="main">
         <section class="modeToggle">
           <button class="modeBtn" :class="{ on: currentMode === 'detail' }" data-mode="detail" @click="vSwitchMode('detail')">🔍 Detail Emiten</button>
           <button class="modeBtn" :class="{ on: currentMode === 'global' }" data-mode="global" @click="vSwitchMode('global')">🌐 Analisis Global</button>
           <span class="modeHint" id="modeHint">{{ currentMode === 'detail' ? '— fokus pada satu emiten terpilih' : '— analisis lintas seluruh emiten' }}</span>
         </section>
 
-        <!-- SelectorPanel & KpiGrid -->
         <SelectorPanel v-show="currentMode === 'detail'" />
         <KpiGrid v-show="currentMode === 'detail'" />
 
         <section class="panel">
-          <!-- Tabbar — 13 tab buttons -->
           <div class="tabbar">
             <button :class="{ on: currentTab === 'networkPane' }" data-tab="networkPane" data-mode="detail" v-show="currentMode === 'detail'" @click="vSwitchTab('networkPane')">Jaringan Kepemilikan</button>
             <button :class="{ on: currentTab === 'auditPane' }" data-tab="auditPane" data-mode="detail" v-show="currentMode === 'detail'" @click="vSwitchTab('auditPane')">Profil Emiten</button>
-            
             <button :class="{ on: currentTab === 'groupPane' }" data-tab="groupPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('groupPane')">Grup Konglomerat</button>
             <button :class="{ on: currentTab === 'instPane' }" data-tab="instPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('instPane')">Investor Institusi</button>
             <button :class="{ on: currentTab === 'shadowPane' }" data-tab="shadowPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('shadowPane')">Jaringan Tersembunyi</button>
             <button :class="{ on: currentTab === 'insiderPane' }" data-tab="insiderPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('insiderPane')">Pergerakan ≥5%</button>
-            <button :class="{ on: currentTab === 'komposisiPane' }" data-tab="komposisiPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('komposisiPane')">Pergerakan ≥1%</button>
+            <button :class="{ on: currentTab === 'komposisiPane' }" data-tab="komposisiPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('komposisiPane')">Komposisi Pemegang</button>
             <button :class="{ on: currentTab === 'klasifikasiPane' }" data-tab="klasifikasiPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('klasifikasiPane')">Klasifikasi Investor</button>
             <button :class="{ on: currentTab === 'tipePane' }" data-tab="tipePane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('tipePane')">Domestik vs Asing</button>
             <button :class="{ on: currentTab === 'proxyPane' }" data-tab="proxyPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('proxyPane')">Penelusuran Proxy</button>
             <button :class="{ on: currentTab === 'methodPane' }" data-tab="methodPane" data-mode="global" v-show="currentMode === 'global'" @click="vSwitchTab('methodPane')">Metodologi</button>
           </div>
 
-          <!-- Tab Panes -->
           <div class="tabpane" :class="{ on: currentTab === 'networkPane' }" id="networkPane" v-show="currentTab === 'networkPane'"><NetworkPane /></div>
           <div class="tabpane" :class="{ on: currentTab === 'auditPane' }" id="auditPane" v-show="currentTab === 'auditPane'"><IssuerAuditPane /></div>
           <div class="tabpane" :class="{ on: currentTab === 'groupPane' }" id="groupPane" v-show="currentTab === 'groupPane'"><GroupPane /></div>
@@ -209,7 +205,7 @@ onUnmounted(() => {
         </section>
 
         <div class="footerNote">Source: KSEI/BEI ownership disclosure data. Avenir calculations are analytical proxies and should be verified against issuer filings and official free-float data before investment use.</div>
-      </main>
+      </component>
     </div>
-  </AppLayout>
+  </component>
 </template>

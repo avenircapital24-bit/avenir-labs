@@ -15,7 +15,8 @@ import TabFlow from './Partials/TabFlow.vue';
 import TabProfile from './Partials/TabProfile.vue';
 
 const props = defineProps({
-  symbol: { type: String, default: '' }
+  symbol: { type: String, default: '' },
+  bare: { type: Boolean, default: false },
 });
 
 if (typeof window !== 'undefined') {
@@ -269,7 +270,7 @@ function initTerminalApp(loadScriptFn) {
 <template>
   <Head title="Avenir Terminal" />
 
-  <AppLayout>
+  <component :is="bare ? 'div' : AppLayout">
     <!-- Professional Full-Screen App Loader -->
     <AppLoader 
       :show="isTerminalLoading" 
@@ -323,7 +324,7 @@ function initTerminalApp(loadScriptFn) {
         </div>
       </div>
     </div>
-  </AppLayout>
+  </component>
 </template>
 
 <style scoped>
@@ -341,19 +342,9 @@ function initTerminalApp(loadScriptFn) {
   opacity: 1;
 }
 .av-app.shell {
-  max-width: 1280px;
+  max-width: 100%;
   margin: 0 auto;
   padding: 0;
-}
-@media (min-width: 1440px) {
-  .av-app.shell {
-    max-width: 1360px;
-  }
-}
-@media (max-width: 1023px) {
-  .av-app.shell {
-    max-width: 100%;
-  }
 }
 @media (max-width: 767px) {
   .terminal-page-wrapper {

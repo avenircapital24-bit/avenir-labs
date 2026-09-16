@@ -1126,7 +1126,7 @@ class DeskBriefController extends Controller
             $delta['flow_flipped'] = false;
         }
 
-        return Inertia::render('DeskBrief/WhatChanged', [
+        return Inertia::render('V2/WhatChanged', [
             'delta' => $delta,
             'todayStance' => $todayStance,
             'yesterdayStance' => $yesterdayStance,
