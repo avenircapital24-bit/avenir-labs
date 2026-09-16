@@ -3868,9 +3868,13 @@ function flowSummaryDay(day, reg, net) {
     `<td class="v ${sisi}">${FLB.B(r.val)}</td><td class="v">${FLB.B(r.lot * 100)}</td>` +
     `<td class="v">${r.avg ? FLB.n(r.avg, 0) : '—'}</td>`;
   const N = Math.max(topB.length, topS.length);
-  for (let k = 0; k < N; k++) {
-    t += '<tr>' + (topB[k] ? isi(k + 1, topB[k], 'up', false) : kosong(false)) +
-      (topS[k] ? isi(k + 1, topS[k], 'dn', true) : kosong(true)) + '</tr>';
+  if (N === 0) {
+    t += `<tr><td colspan="10" style="text-align:center;padding:24px 12px;color:#7a808c;font-size:0.85rem">Belum ada rincian data Broker Summary untuk tanggal ini. Pilih tanggal lain (tombol &lsaquo; / &rsaquo;) yang memiliki data transaksi broker.</td></tr>`;
+  } else {
+    for (let k = 0; k < N; k++) {
+      t += '<tr>' + (topB[k] ? isi(k + 1, topB[k], 'up', false) : kosong(false)) +
+        (topS[k] ? isi(k + 1, topS[k], 'dn', true) : kosong(true)) + '</tr>';
+    }
   }
   t += '</tbody>';
   return t;
