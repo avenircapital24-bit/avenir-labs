@@ -22,9 +22,9 @@ class ProfileController extends Controller
         $hasActivePremium = $user->hasActivePremium() || $user->hasRole('admin');
         $subscriptionEndsAt = null;
         $activePackage = null;
+        $profile = \Illuminate\Support\Facades\DB::table('user_profiles')->where('user_id', $user->id)->first();
 
         if ($hasActivePremium) {
-            $profile = \Illuminate\Support\Facades\DB::table('user_profiles')->where('user_id', $user->id)->first();
             $subscriptionEndsAt = $profile ? $profile->subscription_ends_at : null;
             
             $latestPayment = \Illuminate\Support\Facades\DB::table('payment_submissions')
@@ -41,7 +41,11 @@ class ProfileController extends Controller
                 elseif ($activePackage === '6bulan') $activePackage = 'Langganan 6 Bulan';
                 elseif ($activePackage === '12bulan') $activePackage = 'Langganan 1 Tahun';
             } else {
-                $activePackage = $user->hasRole('admin') ? 'Akses Administrator' : 'Akses Premium Khusus';
+                if ($profile && $profile->subscription_package_id === 'trial') {
+                    $activePackage = 'Masa Percobaan (Trial 7 Hari)';
+                } else {
+                    $activePackage = $user->hasRole('admin') ? 'Akses Administrator' : 'Akses Premium Khusus';
+                }
             }
             
             if ($subscriptionEndsAt) {
@@ -51,12 +55,18 @@ class ProfileController extends Controller
             }
         }
 
+        $canActivateTrial = !$hasActivePremium && (!$profile || $profile->subscription_ends_at === null);
+        $isTrial = ($profile && $profile->subscription_package_id === 'trial') || ($activePackage === 'Masa Percobaan (Trial 7 Hari)');
+        $isPaidSubscriber = $user->hasAnyRole(['admin', 'tim_internal', 'mitra', 'kontributor']) || ($hasActivePremium && !$isTrial);
+
         return Inertia::render('V2/Profile', [
             'mustVerifyEmail' => $user instanceof MustVerifyEmail,
             'status' => session('status'),
             'hasActivePremium' => $hasActivePremium,
+            'isPaidSubscriber' => $isPaidSubscriber,
             'subscriptionEndsAt' => $subscriptionEndsAt,
             'activePackage' => $activePackage,
+            'canActivateTrial' => $canActivateTrial,
         ]);
     }
 
