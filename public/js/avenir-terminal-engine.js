@@ -3865,7 +3865,7 @@ function flowSummaryDay(day, reg, net) {
   const isi = (rank, r, sisi, sep) =>
     `<td class="v${sep ? ' sep' : ''}" style="color:var(--faint);text-align:center;font-size:11px">${rank}</td>` +
     `<td class="l" style="color:${FLB.col(reg, r.code)};font-weight:700">${r.code}</td>` +
-    `<td class="v ${sisi}">${FLB.B(r.val)}</td><td class="v">${FLB.B(r.lot * 100)}</td>` +
+    `<td class="v ${sisi}">${FLB.B(r.val)}</td><td class="v">${FLB.B(r.lot)}</td>` +
     `<td class="v">${r.avg ? FLB.n(r.avg, 0) : '—'}</td>`;
   const N = Math.max(topB.length, topS.length);
   if (N === 0) {
