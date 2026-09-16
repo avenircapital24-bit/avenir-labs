@@ -310,6 +310,17 @@ class BuildTerminalDataCommand extends Command
                     }
                 }
 
+                $foreignBrokerCodes = ['AI', 'AK', 'BK', 'KZ', 'LG', 'OD', 'RX', 'YU', 'ZP', 'CG', 'CS', 'DB', 'DP', 'GW', 'IP', 'KA', 'KB', 'ML', 'MS', 'PF', 'RB', 'UB'];
+                if ($fBuy == 0 && $fSell == 0 && $fNet == 0 && !empty($dayBrokers)) {
+                    foreach ($dayBrokers as $dB) {
+                        if (in_array($dB['code'], $foreignBrokerCodes)) {
+                            $fBuy += $dB['bval'];
+                            $fSell += $dB['sval'];
+                        }
+                    }
+                    $fNet = $fBuy - $fSell;
+                }
+
                 $flowDaily[] = [
                     'date' => $dStr,
                     'close' => $cVal,
@@ -322,7 +333,20 @@ class BuildTerminalDataCommand extends Command
                     'brokers' => $dayBrokers,
                 ];
 
-                $tekan = ($val > 0) ? min(0.8, max(-0.8, $fNet / $val)) : 0.0;
+                $effectiveNet = $fNet;
+                if ($effectiveNet == 0 && !empty($dayBrokers)) {
+                    $bSortedBuy = $dayBrokers;
+                    usort($bSortedBuy, fn($a, $b) => $b['bval'] <=> $a['bval']);
+                    $top3Buy = array_sum(array_column(array_slice($bSortedBuy, 0, 3), 'bval'));
+
+                    $bSortedSell = $dayBrokers;
+                    usort($bSortedSell, fn($a, $b) => $b['sval'] <=> $a['sval']);
+                    $top3Sell = array_sum(array_column(array_slice($bSortedSell, 0, 3), 'sval'));
+
+                    $effectiveNet = $top3Buy - $top3Sell;
+                }
+
+                $tekan = ($val > 0) ? min(0.8, max(-0.8, $effectiveNet / $val)) : 0.0;
                 $delta = round($tekan * 2.0, 3);
                 $smiVal = round($prevSmi + $delta, 2);
 
@@ -334,10 +358,10 @@ class BuildTerminalDataCommand extends Command
                     'tiket' => $freq > 0 ? round($val / $freq) : 1000000,
                     'beli' => round(max(5, (0.5 + $tekan / 2) * 100), 1),
                     'jual' => round(max(5, (0.5 - $tekan / 2) * 100), 1),
-                    'nBeli' => 15,
-                    'nJual' => 18,
+                    'nBeli' => count(array_filter($dayBrokers, fn($b) => $b['bval'] > 0)),
+                    'nJual' => count(array_filter($dayBrokers, fn($b) => $b['sval'] > 0)),
                     'nilai' => $val,
-                    'nBroker' => 45,
+                    'nBroker' => count($dayBrokers),
                     'vwap' => $cVal,
                     'rb' => [
                         ['c' => 'AK', 'v' => round(abs($fNet) * 0.4), 'xb' => 1.5, 'xs' => 0.8, 'k' => 8.5],
@@ -370,15 +394,25 @@ class BuildTerminalDataCommand extends Command
                         ];
                     }
                     $lastClose = count($close) > 0 ? end($close) : 350;
+                    $foreignBrokerCodes = ['AI', 'AK', 'BK', 'KZ', 'LG', 'OD', 'RX', 'YU', 'ZP', 'CG', 'CS', 'DB', 'DP', 'GW', 'IP', 'KA', 'KB', 'ML', 'MS', 'PF', 'RB', 'UB'];
+                    $fBuyExt = 0; $fSellExt = 0;
+                    foreach ($dayBrokers as $dB) {
+                        if (in_array($dB['code'], $foreignBrokerCodes)) {
+                            $fBuyExt += $dB['bval'];
+                            $fSellExt += $dB['sval'];
+                        }
+                    }
+                    $fNetExt = $fBuyExt - $fSellExt;
+
                     $flowDaily[] = [
                         'date' => $bsDate,
                         'close' => $lastClose,
                         'volume' => 0,
                         'value' => 0,
                         'freq' => 0,
-                        'foreign_buy_val' => 0,
-                        'foreign_sell_val' => 0,
-                        'foreign_net_val' => 0,
+                        'foreign_buy_val' => $fBuyExt,
+                        'foreign_sell_val' => $fSellExt,
+                        'foreign_net_val' => $fNetExt,
                         'brokers' => $dayBrokers,
                     ];
                 }
