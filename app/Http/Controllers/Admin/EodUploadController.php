@@ -930,5 +930,77 @@ class EodUploadController extends Controller
 
         return back()->with('success', "Data Broker Summary $cleanSymbol tanggal $cleanDate berhasil dihapus.");
     }
+
+    /**
+     * Sync Broker Summary dari Sectors API (trigger via Admin Panel Tab 3).
+     * Menjalankan broker:sync-from-sectors Artisan command secara synchronous
+     * untuk ticker spesifik, atau queue background untuk semua emiten.
+     */
+    public function syncBrokerFromApi(Request $request)
+    {
+        $request->validate([
+            'ticker' => 'nullable|string|max:10',
+            'date'   => 'nullable|date',
+            'start'  => 'nullable|date',
+            'end'    => 'nullable|date',
+            'fresh'  => 'nullable|boolean',
+        ]);
+
+        $ticker = strtoupper(trim($request->input('ticker', '')));
+        $date   = $request->input('date');
+        $start  = $request->input('start');
+        $end    = $request->input('end');
+        $fresh  = (bool) $request->input('fresh', false);
+
+        // Tentukan date range
+        if ($date) {
+            $start = $date;
+            $end   = $date;
+        } elseif (!$start) {
+            $start = \Carbon\Carbon::yesterday()->toDateString();
+            $end   = \Carbon\Carbon::yesterday()->toDateString();
+        } elseif (!$end) {
+            $end = \Carbon\Carbon::today()->toDateString();
+        }
+
+        // Untuk single ticker → jalankan langsung (sync, cepat)
+        if ($ticker) {
+            try {
+                $args = ['--ticker' => $ticker, '--start' => $start, '--end' => $end];
+                if ($fresh) $args['--fresh'] = true;
+
+                Artisan::call('broker:sync-from-sectors', $args);
+                $output = Artisan::output();
+
+                return back()->with('success', "✅ Sync broker summary {$ticker} ({$start} → {$end}) selesai.\n\n" . $output);
+            } catch (\Throwable $e) {
+                Log::error("syncBrokerFromApi [{$ticker}] error: " . $e->getMessage());
+                return back()->with('error', "Gagal sync broker {$ticker}: " . $e->getMessage());
+            }
+        }
+
+        // Untuk semua emiten → queue di background (tidak timeout)
+        try {
+            $args = ['--start' => $start, '--end' => $end];
+            if ($fresh) $args['--fresh'] = true;
+
+            // Jalankan via queue agar tidak timeout HTTP
+            \Illuminate\Support\Facades\Bus::dispatchNow(
+                new \Illuminate\Foundation\Bus\PendingClosureDispatch(
+                    \Illuminate\Support\Facades\Queue::push('artisan broker:sync-from-sectors')
+                )
+            );
+        } catch (\Throwable $ignored) {}
+
+        // Trigger via nohup agar tidak tergantung response HTTP
+        $freshFlag = $fresh ? ' --fresh' : '';
+        $artisanPath = base_path('artisan');
+        $logPath     = storage_path('logs/broker-sync.log');
+        $cmd = "nohup php {$artisanPath} broker:sync-from-sectors --start={$start} --end={$end}{$freshFlag} >> {$logPath} 2>&1 &";
+        exec($cmd);
+
+        return back()->with('success', "🚀 Sync broker summary untuk SEMUA emiten ({$start} → {$end}) berjalan di background. Cek log di storage/logs/broker-sync.log.");
+    }
 }
+
 

@@ -141,6 +141,35 @@ const applyBrokerSearch = () => {
     });
 };
 
+// --- BROKER SYNC via SECTORS API ---
+const apiSyncForm = useForm({
+    ticker: '',
+    start: '',
+    end: '',
+    fresh: false,
+});
+const apiSyncLoading = ref(false);
+const isExcelFallbackOpen = ref(false);
+
+const submitApiSync = () => {
+    apiSyncLoading.value = true;
+    apiSyncForm.post(route('admin.eod-uploads.sync-broker-api'), {
+        preserveScroll: true,
+        onSuccess: () => {
+            apiSyncLoading.value = false;
+            const msg = apiSyncForm.ticker
+                ? `Sync broker summary ${apiSyncForm.ticker} selesai!`
+                : 'Sync broker summary semua emiten berjalan di background.';
+            Swal.fire('✅ Berhasil', msg, 'success');
+        },
+        onError: (err) => {
+            apiSyncLoading.value = false;
+            Swal.fire('Gagal', 'Terjadi error saat sync dari Sectors API. Cek log Laravel.', 'error');
+            console.error('API Sync error:', err);
+        },
+    });
+};
+
 // Search & Filtering Tab 1
 const search = ref(props.filters?.search || '');
 const statusFilter = ref(props.filters?.status || 'all');
@@ -1236,56 +1265,183 @@ const formatCurrency = (val) => {
             <!-- =================================================== -->
             <template v-else-if="activeTab === 'broker'">
                 <div class="space-y-6">
-                    <!-- Upload Form Card -->
-                    <div class="bg-[#121614] border border-slate-800 rounded-xl p-6 shadow-sm">
-                        <div class="flex items-center gap-3 mb-4 pb-4 border-b border-slate-800/80">
-                            <div class="p-2.5 rounded-lg bg-cyan-500/10 text-cyan-400">
-                                <Layers class="w-5 h-5" />
+
+                    <!-- ═══════════════════════════════════════════════════════════════ -->
+                    <!-- PRIMARY: Sectors API Sync Card -->
+                    <!-- ═══════════════════════════════════════════════════════════════ -->
+                    <div class="bg-[#121614] border border-emerald-600/30 rounded-xl p-6 shadow-sm ring-1 ring-emerald-500/10">
+                        <div class="flex items-center gap-3 mb-5 pb-4 border-b border-slate-800/80">
+                            <div class="p-2.5 rounded-lg bg-emerald-500/15 text-emerald-400">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
                             </div>
-                            <div>
-                                <h3 class="text-base font-bold text-white">Unggah File Broker Summary (Avenir Terminal - Tab FLOW)</h3>
-                                <p class="text-xs text-slate-400">Unggah file Excel (.xlsx) atau CSV yang berisi data transaksi broker per emiten per tanggal.</p>
+                            <div class="flex-1">
+                                <div class="flex items-center gap-2">
+                                    <h3 class="text-base font-bold text-white">Sync Broker Summary — Sectors API</h3>
+                                    <span class="px-2 py-0.5 text-xs font-bold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">FLOW UTAMA</span>
+                                </div>
+                                <p class="text-xs text-slate-400 mt-0.5">Ambil data broker summary otomatis dari <span class="text-emerald-400 font-medium">api.sectors.app/v2/broker-summary/</span> untuk semua ~900 emiten atau per-ticker. Scheduler harian aktif jam 18:30 WIB.</p>
                             </div>
                         </div>
 
-                        <div v-if="brokerUploadError" class="mb-4 bg-red-500/10 border border-red-500/20 text-red-500 px-4 py-3 rounded-lg text-sm flex items-center gap-2">
-                            <AlertCircle class="w-5 h-5 shrink-0" />
-                            {{ brokerUploadError }}
+                        <!-- Info bar -->
+                        <div class="flex flex-wrap gap-3 mb-5">
+                            <div class="flex items-center gap-2 text-xs bg-slate-800/60 rounded-lg px-3 py-2 border border-slate-700/50">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                <span class="text-slate-300">3 API key rotation aktif</span>
+                            </div>
+                            <div class="flex items-center gap-2 text-xs bg-slate-800/60 rounded-lg px-3 py-2 border border-slate-700/50">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                                <span class="text-slate-300">Max 14 hari per request (auto-chunked)</span>
+                            </div>
+                            <div class="flex items-center gap-2 text-xs bg-slate-800/60 rounded-lg px-3 py-2 border border-slate-700/50">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-violet-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                <span class="text-slate-300">Scheduler otomatis 18:30 WIB (hari kerja)</span>
+                            </div>
+                            <div class="flex items-center gap-2 text-xs bg-slate-800/60 rounded-lg px-3 py-2 border border-slate-700/50">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+                                <span class="text-slate-300">Histori 1 tahun tersedia via backfill</span>
+                            </div>
                         </div>
 
-                        <form @submit.prevent="submitBrokerUpload" class="flex flex-col md:flex-row gap-4 items-end">
-                            <div class="w-full md:w-1/3">
-                                <label class="block text-xs font-semibold text-slate-300 mb-2">Tanggal Default (Opsional jika di Excel sudah ada kolom tanggal)</label>
-                                <input 
-                                    type="date" 
-                                    v-model="brokerForm.date" 
-                                    class="w-full bg-[#181d1a] border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500"
-                                />
+                        <form @submit.prevent="submitApiSync" class="space-y-4">
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">
+                                        Ticker Spesifik
+                                        <span class="text-slate-500 font-normal ml-1">(kosong = semua emiten)</span>
+                                    </label>
+                                    <input
+                                        type="text"
+                                        id="api-sync-ticker"
+                                        v-model="apiSyncForm.ticker"
+                                        placeholder="Contoh: ACES"
+                                        maxlength="10"
+                                        class="w-full bg-[#181d1a] border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-600 uppercase focus:outline-none focus:border-emerald-500 transition-colors"
+                                    />
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Tanggal Mulai</label>
+                                    <input
+                                        type="date"
+                                        id="api-sync-start"
+                                        v-model="apiSyncForm.start"
+                                        class="w-full bg-[#181d1a] border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 transition-colors"
+                                    />
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Tanggal Akhir</label>
+                                    <input
+                                        type="date"
+                                        id="api-sync-end"
+                                        v-model="apiSyncForm.end"
+                                        class="w-full bg-[#181d1a] border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 transition-colors"
+                                    />
+                                </div>
                             </div>
-                            <div class="w-full md:flex-1">
-                                <label class="block text-xs font-semibold text-slate-300 mb-2">File Excel / CSV Broker Summary (.xlsx, .csv)</label>
-                                <input 
-                                    type="file" 
-                                    id="broker-file-upload" 
-                                    @change="handleBrokerFileChange" 
-                                    accept=".xlsx,.xls,.csv" 
-                                    class="w-full bg-[#181d1a] border border-slate-700/80 rounded-lg px-3 py-1.5 text-sm text-slate-300 file:mr-4 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-cyan-500/20 file:text-cyan-400 hover:file:bg-cyan-500/30 cursor-pointer"
-                                />
+
+                            <div class="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
+                                <label class="flex items-center gap-2.5 cursor-pointer select-none">
+                                    <input
+                                        type="checkbox"
+                                        id="api-sync-fresh"
+                                        v-model="apiSyncForm.fresh"
+                                        class="w-4 h-4 rounded border-slate-600 bg-slate-800 text-emerald-500 focus:ring-emerald-500 focus:ring-offset-slate-900"
+                                    />
+                                    <span class="text-xs text-slate-300"><span class="text-amber-400 font-semibold">--fresh</span>: Hapus data lama untuk range yang dipilih sebelum re-fetch (untuk re-sync/koreksi data)</span>
+                                </label>
+
+                                <div class="flex gap-2 sm:ml-auto">
+                                    <button
+                                        type="button"
+                                        @click="apiSyncForm.ticker = ''; apiSyncForm.start = ''; apiSyncForm.end = ''; apiSyncForm.fresh = false;"
+                                        class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium rounded-lg transition-colors flex items-center gap-2 text-sm"
+                                    >
+                                        Reset
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        :disabled="apiSyncForm.processing || apiSyncLoading"
+                                        id="btn-api-sync-broker"
+                                        class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50 text-sm shadow-md"
+                                    >
+                                        <svg v-if="apiSyncForm.processing || apiSyncLoading" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                                        <svg v-else xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                                        {{ (apiSyncForm.processing || apiSyncLoading) ? 'Proses Sync...' : (apiSyncForm.ticker ? `Sync ${apiSyncForm.ticker || 'Ticker'}` : 'Sync Semua Emiten (Background)') }}
+                                    </button>
+                                </div>
                             </div>
-                            <button 
-                                type="submit" 
-                                :disabled="brokerForm.processing"
-                                class="w-full md:w-auto px-6 py-2.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-lg transition-colors flex items-center justify-center gap-2 disabled:opacity-50 text-sm shadow-md"
-                            >
-                                <Upload class="w-4 h-4" />
-                                {{ brokerForm.processing ? 'Mengunggah & Memproses...' : 'Proses Upload Broker' }}
-                            </button>
+
+                            <!-- Backfill Hint -->
+                            <div class="mt-2 p-3 rounded-lg bg-violet-500/10 border border-violet-500/20 text-xs text-violet-300">
+                                <span class="font-semibold text-violet-200">💡 Backfill 1 Tahun:</span>
+                                Set Start = <code class="bg-slate-800 px-1.5 py-0.5 rounded text-violet-200">2025-09-16</code> dan End = <code class="bg-slate-800 px-1.5 py-0.5 rounded text-violet-200">hari ini</code>, Ticker kosong → klik Sync.
+                                Proses berjalan di background (progress di <code class="bg-slate-800 px-1.5 py-0.5 rounded">storage/logs/broker-sync.log</code>).
+                                Atau jalankan via SSH: <code class="bg-slate-800 px-1.5 py-0.5 rounded text-violet-200">php artisan broker:sync-from-sectors --start=2025-09-16 --end=2026-09-16</code>
+                            </div>
                         </form>
+                    </div>
+
+                    <!-- Fallback: Upload Excel Manual (Collapsible) -->
+                    <div class="bg-[#121614] border border-slate-700/50 rounded-xl overflow-hidden shadow-sm">
+                        <button
+                            @click="isExcelFallbackOpen = !isExcelFallbackOpen"
+                            class="w-full flex items-center justify-between p-4 bg-[#151a17] hover:bg-[#191f1b] transition-colors text-left"
+                        >
+                            <div class="flex items-center gap-2 text-slate-400 font-medium text-sm">
+                                <Upload class="w-4 h-4" />
+                                Upload Excel Manual (Fallback — Stockbit Format)
+                                <span class="px-2 py-0.5 text-xs font-semibold rounded-full bg-slate-700/60 text-slate-400 border border-slate-600/40">FALLBACK</span>
+                            </div>
+                            <div class="flex items-center gap-1 text-xs text-slate-500">
+                                <span>{{ isExcelFallbackOpen ? 'Tutup' : 'Tampilkan' }}</span>
+                                <ChevronDown v-if="!isExcelFallbackOpen" class="w-4 h-4" />
+                                <ChevronUp v-else class="w-4 h-4" />
+                            </div>
+                        </button>
+
+                        <div v-if="isExcelFallbackOpen" class="p-6 border-t border-slate-800/80">
+                            <p class="text-xs text-slate-500 mb-4">Gunakan ini hanya jika Sectors API down atau data tidak tersedia. File Excel format Stockbit (.xlsx, .csv) per-emiten per-tanggal.</p>
+
+                            <div v-if="brokerUploadError" class="mb-4 bg-red-500/10 border border-red-500/20 text-red-500 px-4 py-3 rounded-lg text-sm flex items-center gap-2">
+                                <AlertCircle class="w-5 h-5 shrink-0" />
+                                {{ brokerUploadError }}
+                            </div>
+
+                            <form @submit.prevent="submitBrokerUpload" class="flex flex-col md:flex-row gap-4 items-end">
+                                <div class="w-full md:w-1/3">
+                                    <label class="block text-xs font-semibold text-slate-300 mb-2">Tanggal Default (Opsional)</label>
+                                    <input
+                                        type="date"
+                                        v-model="brokerForm.date"
+                                        class="w-full bg-[#181d1a] border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500"
+                                    />
+                                </div>
+                                <div class="w-full md:flex-1">
+                                    <label class="block text-xs font-semibold text-slate-300 mb-2">File Excel / CSV Broker Summary</label>
+                                    <input
+                                        type="file"
+                                        id="broker-file-upload"
+                                        @change="handleBrokerFileChange"
+                                        accept=".xlsx,.xls,.csv"
+                                        class="w-full bg-[#181d1a] border border-slate-700/80 rounded-lg px-3 py-1.5 text-sm text-slate-300 file:mr-4 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-cyan-500/20 file:text-cyan-400 hover:file:bg-cyan-500/30 cursor-pointer"
+                                    />
+                                </div>
+                                <button
+                                    type="submit"
+                                    :disabled="brokerForm.processing"
+                                    class="w-full md:w-auto px-6 py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded-lg transition-colors flex items-center justify-center gap-2 disabled:opacity-50 text-sm shadow-md"
+                                >
+                                    <Upload class="w-4 h-4" />
+                                    {{ brokerForm.processing ? 'Mengunggah...' : 'Upload Excel' }}
+                                </button>
+                            </form>
+                        </div>
                     </div>
 
                     <!-- Petunjuk & Format Kolom Broker Summary Card (Toggleable) -->
                     <div class="bg-[#121614] border border-slate-800 rounded-xl overflow-hidden shadow-sm">
-                        <button 
+                        <button
+
                             @click="isGuideOpen = !isGuideOpen"
                             class="w-full flex items-center justify-between p-4 bg-[#151a17] hover:bg-[#191f1b] transition-colors text-left"
                         >

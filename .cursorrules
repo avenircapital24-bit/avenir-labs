@@ -125,7 +125,7 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
     - **Header & Profile Emiten**: Dimuat dari tabel `master_stocks` (Diisi via Upload Excel / Form CMS di **`/admin/master-stock`**).
     - **Tab Fundamental (`FA`) & Finansial Mentahan (`FS`)**: Dimuat dari tabel `emiten_financials` (Diisi via Upload Excel Financial Statement di **`/admin/financial-ratios`**).
     - **Tab Technical & Risk (`TA`), Transaksi (`TX`), & Pola (`PT`)**: Dimuat dari tabel `stock_prices` (Diisi via Upload Excel Stock Summary Harian IDX di **`/admin/eod-uploads`**).
-    - **Tab Flow (`FL`)**: Dimuat dari tabel `foreign_flow_daily` & `stock_prices` (Diisi via Upload Excel Stock Summary Harian IDX di **`/admin/eod-uploads`**).
+    - **Tab Flow (`FL`) — Broker Summary**: Dimuat dari tabel `broker_summaries` (Diisi via **Sectors API otomatis** `GET /v2/broker-summary/{symbol}/` menggunakan command `broker:sync-from-sectors`, **BUKAN upload Excel manual**) serta `foreign_flow_daily` & `stock_prices` (Upload Excel Stock Summary di **`/admin/eod-uploads`**).
     - **Tab Algo (`AL`) & Quant (`QT`)**: Dimuat dari kombinasi `stock_prices` & `emiten_financials` (Diisi via Upload Excel EOD di **`/admin/eod-uploads`** & Excel Keuangan di **`/admin/financial-ratios`**).
 12. **Aturan Perhitungan Standar Rasio Keuangan & Konversi Kuartalan (Standard Financial Ratio & Discrete Quarter Rules - Stockbit Baseline)**:
     - **P/E Ratio (TTM Baseline)**: P/E Ratio WAJIB dihitung dari `Harga_Saham / EPS_TTM` (Jumlah EPS 4 Kuartal Terakhir). DILARANG MEMBAGI HARGA DENGAN EPS KUARTAL TUNGGAL (yang menyebabkan P/E melonjak 4x lipat seperti ACES 38.91 padahal acuan Stockbit adalah 8.00).
@@ -147,6 +147,19 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
       - **Penanda Transaksi (Triangle Markers)**: Segitiga hijau menghadap atas ($\Delta$) pada titik beli dan segitiga merah menghadap bawah ($\nabla$) pada titik jual di sepanjang garis Konsensus.
       - **Posisi Legenda Di Bawah Chart**: Legenda warna 4 garis WAJIB diletakkan horizontal di BAWAH area grafik SVG, DILARANG mengapung di dalam area grafik.
       - **Ketahanan Rendering & Asinkron**: Render ditunda 60ms dengan guard `_kkSiap` dan pembungkus `try/catch` agar pembacaan array aman (`console.warn('KINERJA:', e)`).
+
+14. **Aturan Data Broker Summary (Tab FL — Avenir Terminal) — Sectors API sebagai Sumber Utama**:
+    - **FLOW UTAMA — Sectors API**: Data Broker Summary di tabel `broker_summaries` WAJIB diambil otomatis dari Sectors API menggunakan endpoint `GET https://api.sectors.app/v2/broker-summary/{symbol}.JK/?start=YYYY-MM-DD&end=YYYY-MM-DD`. DILARANG KERAS kembali ke metode upload Excel manual per-emiten sebagai flow utama.
+    - **Command Wajib**: `php artisan broker:sync-from-sectors`. Options: `--ticker=ACES` (single emiten), `--date=YYYY-MM-DD` (1 hari), `--start` & `--end` (range, otomatis di-chunk per 14 hari), `--fresh` (hapus data lama sebelum re-fetch). Command ini sudah di-register di `app/Console/Commands/SyncBrokerSummaryFromSectorsCommand.php`.
+    - **SectorsApiService Wajib Digunakan**: Semua panggilan ke `/v2/broker-summary/` WAJIB melalui method `SectorsApiService::fetchBrokerSummaryBySymbol(string $symbol, string $start, string $end)` yang sudah menangani rotasi 3 API key otomatis dan auto-chunking 14-hari.
+    - **Field Mapping Sectors API → broker_summaries**:
+      - `broker_code` → `broker_code`, `bval` → `buy_value`, `blot` → `buy_lot`, `bfreq` → `buy_freq`, `bavg_per_share` → `buy_avg`
+      - `sval` → `sell_value`, `slot` → `sell_lot`, `sfreq` → `sell_freq`, `savg_per_share` → `sell_avg`
+      - Symbol dari path (strip `.JK`) → `kode`, `date` → `date`
+    - **Scheduler Harian (Otomatis)**: `broker:sync-from-sectors` dijadwalkan setiap hari kerja jam 18:30 WIB via Laravel Scheduler di `routes/console.php`. Berjalan di background dengan `withoutOverlapping()`.
+    - **Backfill 1 Tahun**: Untuk mengisi data historis 1 tahun ke belakang, jalankan: `php artisan broker:sync-from-sectors --start=2025-09-16 --end=2026-09-16`. Proses berjalan di background via `nohup`, log di `storage/logs/broker-sync.log`.
+    - **Excel Upload sebagai Fallback**: Form upload Excel Stockbit di Tab 3 Admin EOD Upload (`/admin/eod-uploads`) DIPERTAHANKAN sebagai fallback opsional (section collapsible bertanda "FALLBACK") untuk situasi Sectors API down atau data tidak tersedia.
+    - **Controller Route**: `POST /admin/eod-uploads/sync-broker-api` → `EodUploadController::syncBrokerFromApi()` — untuk trigger sync single ticker langsung (sync) atau semua emiten via background nohup.
 
 **PENTING**: Jika instruksi dari pengguna kurang jelas atau Anda ragu mengenai struktur data, selesaikan dengan bertanya terlebih dahulu. Selalu berikan jawaban megenai analisa yang singkat, padat, dan langsung ke inti.
 

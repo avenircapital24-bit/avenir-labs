@@ -764,6 +764,97 @@ class SectorsApiService
     }
 
     /**
+     * Fetch broker summary for a specific stock/emiten from Sectors API.
+     *
+     * Endpoint: GET /v2/broker-summary/{symbol}/?start=YYYY-MM-DD&end=YYYY-MM-DD
+     * Max window per request: 14 days (API constraint).
+     * Auto-chunks date range if > 14 days.
+     *
+     * @param  string $symbol  Kode emiten (e.g. "ACES"), WITHOUT ".JK" suffix
+     * @param  string $start   Start date (YYYY-MM-DD)
+     * @param  string $end     End date (YYYY-MM-DD)
+     * @return array  Flat array of rows ready for broker_summaries upsert:
+     *                [['kode'=>'ACES','date'=>'...','broker_code'=>'YP','buy_value'=>..., ...], ...]
+     */
+    public function fetchBrokerSummaryBySymbol(string $symbol, string $start, string $end): array
+    {
+        $symbol = strtoupper(trim($symbol));
+        $startCarbon = Carbon::parse($start);
+        $endCarbon   = Carbon::parse($end);
+
+        // API accepts max 14-day windows — chunk the range
+        $chunks = [];
+        $cursor = $startCarbon->copy();
+        while ($cursor->lte($endCarbon)) {
+            $chunkEnd = $cursor->copy()->addDays(13); // 14-day window inclusive
+            if ($chunkEnd->gt($endCarbon)) {
+                $chunkEnd = $endCarbon->copy();
+            }
+            $chunks[] = [$cursor->toDateString(), $chunkEnd->toDateString()];
+            $cursor->addDays(14);
+        }
+
+        $allRows = [];
+
+        foreach ($chunks as [$chunkStart, $chunkEnd]) {
+            $apiSymbol = "{$symbol}.JK";
+            $startedAt = now();
+
+            try {
+                $response = $this->executeWithRotation(function () use ($apiSymbol, $chunkStart, $chunkEnd) {
+                    return Http::withHeaders($this->headers())
+                        ->timeout(15)
+                        ->get("{$this->baseUrl}/broker-summary/{$apiSymbol}/", [
+                            'start' => $chunkStart,
+                            'end'   => $chunkEnd,
+                        ]);
+                });
+
+                if (!$response || !$response->successful()) {
+                    $errBody = $response ? $response->body() : 'no response';
+                    Log::warning("fetchBrokerSummaryBySymbol [{$symbol}] {$chunkStart}→{$chunkEnd}: HTTP error — {$errBody}");
+                    $this->logSync("broker-summary/{$symbol}", 'error', 1, $startedAt, $errBody);
+                    continue;
+                }
+
+                $body = $response->json();
+                // Response shape: { "symbol": "ACES.JK", "start": "...", "end": "...", "data": [ { "date": "...", "summary": [...] } ] }
+                $dataByDate = $body['data'] ?? [];
+
+                foreach ($dataByDate as $dayEntry) {
+                    $date    = $dayEntry['date'] ?? null;
+                    $summary = $dayEntry['summary'] ?? [];
+                    if (!$date || !is_array($summary)) continue;
+
+                    foreach ($summary as $broker) {
+                        $allRows[] = [
+                            'kode'       => $symbol,
+                            'date'       => $date,
+                            'broker_code'=> $broker['broker_code'] ?? '',
+                            'buy_value'  => $broker['bval']  ?? 0,
+                            'buy_lot'    => $broker['blot']  ?? 0,
+                            'buy_freq'   => $broker['bfreq'] ?? 0,
+                            'buy_avg'    => $broker['bavg_per_share'] ?? null,
+                            'sell_value' => $broker['sval']  ?? 0,
+                            'sell_lot'   => $broker['slot']  ?? 0,
+                            'sell_freq'  => $broker['sfreq'] ?? 0,
+                            'sell_avg'   => $broker['savg_per_share'] ?? null,
+                        ];
+                    }
+                }
+
+                $this->logSync("broker-summary/{$symbol}", 'success', 1, $startedAt);
+
+            } catch (\Throwable $e) {
+                Log::error("fetchBrokerSummaryBySymbol [{$symbol}] exception: " . $e->getMessage());
+                $this->logSync("broker-summary/{$symbol}", 'error', 0, $startedAt, $e->getMessage());
+            }
+        }
+
+        return $allRows;
+    }
+
+    /**
      * Log API call to api_sync_logs table.
      */
     protected function logSync(

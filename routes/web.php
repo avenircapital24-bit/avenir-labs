@@ -310,6 +310,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/eod-uploads/sectors/{code}/detail', [\App\Http\Controllers\Admin\EodUploadController::class, 'sectorsEmitenDetail'])->name('eod-uploads.sectors-detail');
         Route::get('/eod-uploads/broker-detail/{code}/{date}', [\App\Http\Controllers\Admin\EodUploadController::class, 'brokerSummaryDetail'])->name('eod-uploads.broker-detail');
         Route::delete('/eod-uploads/broker-delete', [\App\Http\Controllers\Admin\EodUploadController::class, 'brokerSummaryDelete'])->name('eod-uploads.broker-delete');
+        Route::post('/eod-uploads/sync-broker-api', [\App\Http\Controllers\Admin\EodUploadController::class, 'syncBrokerFromApi'])->name('eod-uploads.sync-broker-api');
 
         // Financial Ratios Uploads & Sectors API Sync
         Route::get('/financial-ratios', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'index'])->name('financial-ratios.index');
