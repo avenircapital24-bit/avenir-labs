@@ -1,9 +1,10 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { ArrowRight, BookOpen, Clock3, Search, SlidersHorizontal } from 'lucide-vue-next';
+import { ArrowRight, ArrowUpRight, BookOpen, Clock3, Search, Sparkles, TrendingUp } from 'lucide-vue-next';
 import Navbar from '@/Components/V2/Navbar.vue';
 import Footer from '@/Components/V2/Footer.vue';
+import HeaderTrialBanner from '@/Components/V2/HeaderTrialBanner.vue';
 import NewMarketStrip from '@/Components/NewMarketStrip.vue';
 
 const props = defineProps({
@@ -135,30 +136,11 @@ const loadMore = () => { visibleCount.value += 6; };
           </p>
         </div>
 
-        <aside class="relative isolate overflow-hidden bg-[#101713] p-6 text-white sm:p-7 lg:col-start-2 lg:row-start-1 lg:flex lg:min-h-[360px] lg:flex-col lg:justify-between" aria-label="Penawaran trial Avenir Research">
-          <img src="/images/market-chart.webp" alt="Grafik candlestick pergerakan pasar" class="absolute inset-0 -z-20 h-full w-full object-cover opacity-35" loading="eager">
-          <span class="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(8,18,12,0.38)_0%,rgba(8,18,12,0.94)_72%)]" aria-hidden="true"></span>
-          <span class="pointer-events-none absolute -right-2 -top-8 select-none font-mono text-[8.5rem] font-bold leading-none tracking-[-0.12em] text-white/[0.08] sm:text-[10rem]" aria-hidden="true">07</span>
-          <div class="relative">
-            <p class="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-400">Akses premium / 7 hari</p>
-            <h2 class="mt-5 max-w-[11ch] text-[clamp(1.75rem,2.5vw,2.5rem)] font-black leading-[0.98] tracking-[-0.045em] text-white">
-              Baca yang premium selama 7 hari.
-            </h2>
-            <p class="mt-4 max-w-[34ch] text-[13px] leading-6 text-white/65">
-              Akses seluruh artikel premium, Research Desk, Desk Brief, dan Avenir Terminal tanpa biaya selama masa trial.
-            </p>
-          </div>
-          <div class="relative mt-8">
-            <div class="mb-5 flex flex-wrap gap-x-4 gap-y-2 border-t border-white/15 pt-4 font-mono text-[9px] font-semibold uppercase tracking-[0.1em] text-white/55">
-              <span>Tanpa kartu kredit</span>
-              <span>Tidak diperpanjang otomatis</span>
-            </div>
-            <Link :href="user ? '/langganan' : '/register'" class="v2-cta-button group inline-flex min-h-11 w-full items-center justify-between bg-emerald-400 px-4 text-[12px] font-black text-[#07110b] transition duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:bg-white active:translate-y-px">
-              <span>{{ user ? 'Mulai trial gratis' : 'Daftar & Mulai Trial' }}</span>
-              <ArrowRight :size="15" :stroke-width="2" class="transition-transform duration-300 group-hover:translate-x-1" aria-hidden="true" />
-            </Link>
-          </div>
-        </aside>
+        <HeaderTrialBanner
+          default-title="Baca yang premium selama 7 hari."
+          default-description="Akses seluruh artikel premium, Research Desk, Desk Brief, dan Avenir Terminal tanpa biaya selama masa trial."
+          class="lg:col-start-2 lg:row-start-1"
+        />
       </header>
 
       <section class="px-4 py-10 sm:px-6 sm:py-14 lg:px-12 lg:py-20" aria-labelledby="featured-title">

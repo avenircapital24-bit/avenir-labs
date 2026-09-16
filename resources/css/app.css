@@ -161,7 +161,6 @@ html[data-theme='dark'] .research-desk-page .research-card {
 }
 
 html[data-theme='dark'] .about-home .principles-grid article:nth-child(3),
-html[data-theme='dark'] .subscription-home .pricing-card.featured-tier,
 html[data-theme='dark'] .subscription-home .briefing-strip,
 html[data-theme='dark'] .contributor-home .briefing-strip,
 html[data-theme='dark'] .research-desk-page .briefing-strip {
@@ -170,11 +169,82 @@ html[data-theme='dark'] .research-desk-page .briefing-strip {
 }
 
 html[data-theme='dark'] .about-home .principles-grid article:nth-child(3) *,
-html[data-theme='dark'] .subscription-home .pricing-card.featured-tier *,
 html[data-theme='dark'] .subscription-home .briefing-strip *,
 html[data-theme='dark'] .contributor-home .briefing-strip *,
 html[data-theme='dark'] .research-desk-page .briefing-strip * {
   color: inherit;
+}
+
+/* Subscription cards use explicit foreground tokens because individual card
+   variants can be dark even when the page itself changes theme. */
+html[data-theme='dark'] .subscription-home .pricing-card {
+  background: #18211d !important;
+  color: #e8eee9 !important;
+}
+
+html[data-theme='dark'] .subscription-home .pricing-card.featured-tier,
+html[data-theme='dark'] .subscription-home .pricing-card.is-current {
+  background: #203426 !important;
+  color: #f3f7f4 !important;
+}
+
+html[data-theme='dark'] .subscription-home .pricing-card h3,
+html[data-theme='dark'] .subscription-home .pricing-card .price-row strong {
+  color: #f3f7f4 !important;
+}
+
+html[data-theme='dark'] .subscription-home .pricing-card .plan-period,
+html[data-theme='dark'] .subscription-home .pricing-card .plan-features li,
+html[data-theme='dark'] .subscription-home .pricing-card .price-row small,
+html[data-theme='dark'] .subscription-home .pricing-card .original-price {
+  color: #c5d0c8 !important;
+}
+
+html[data-theme='dark'] .subscription-home .pricing-card .plan-features li::before,
+html[data-theme='dark'] .subscription-home .pricing-card .price-row > span {
+  color: #6ee7a1 !important;
+}
+
+html[data-theme='dark'] .subscription-home .pricing-card .plan-button:disabled {
+  background: #152019 !important;
+  border-color: #718078 !important;
+  color: #c5d0c8 !important;
+}
+
+/* Access coverage uses a table, so its heading and every cell need their own
+   foreground colors instead of inheriting the page's light-mode values. */
+html[data-theme='dark'] .subscription-home .comparison-section,
+html[data-theme='dark'] .subscription-home .table-wrap {
+  background: #18211d !important;
+  color: #e8eee9 !important;
+  border-color: rgba(232, 238, 233, .28) !important;
+}
+
+html[data-theme='dark'] .subscription-home .comparison-heading h2,
+html[data-theme='dark'] .subscription-home .comparison-table th,
+html[data-theme='dark'] .subscription-home .comparison-table tbody th {
+  color: #f3f7f4 !important;
+}
+
+html[data-theme='dark'] .subscription-home .comparison-heading > p,
+html[data-theme='dark'] .subscription-home .comparison-table td {
+  color: #c5d0c8 !important;
+}
+
+html[data-theme='dark'] .subscription-home .comparison-table thead th {
+  background: #223028 !important;
+  color: #f3f7f4 !important;
+}
+
+html[data-theme='dark'] .subscription-home .comparison-table th,
+html[data-theme='dark'] .subscription-home .comparison-table td {
+  border-color: rgba(232, 238, 233, .28) !important;
+}
+
+html[data-theme='dark'] .subscription-home .comparison-table td:nth-child(4),
+html[data-theme='dark'] .subscription-home .comparison-table thead th:nth-child(4) {
+  background: rgba(37, 168, 115, .16) !important;
+  color: #76e3ac !important;
 }
 
 html[data-theme='dark'] .about-home .section-title,
@@ -701,3 +771,40 @@ table.bf-tbl td,
   line-height: 1.62;
 }
 
+/* Public detail content: normalize editor and legacy HTML to the public design tokens. */
+.avenir-v2 .public-rich-content { color: var(--brand-ink); font-size: clamp(1rem, 1.2vw, 1.125rem); line-height: 1.85; }
+.avenir-v2 .public-rich-content :where(p, li) { color: var(--brand-ink) !important; }
+.avenir-v2 .public-rich-content :where(strong) { color: var(--brand-ink) !important; font-weight: 800; }
+.avenir-v2 .public-rich-content :where(em) { color: var(--brand-muted); }
+.avenir-v2 .public-rich-content :where(ul, ol) { margin: 0 0 1.8rem; padding-left: 1.35rem; }
+.avenir-v2 .public-rich-content :where(li) { margin: .45rem 0; padding-left: .2rem; }
+.avenir-v2 .public-rich-content :where(li)::marker { color: var(--brand-emerald); font-weight: 800; }
+.avenir-v2 .public-rich-content :where(blockquote) { margin: 2.25rem 0; border-left: 3px solid var(--brand-emerald); background: var(--brand-soft); padding: 1.25rem 1.35rem; color: var(--brand-ink); font-size: 1.05em; font-weight: 650; line-height: 1.65; }
+.avenir-v2 .public-rich-content :where(blockquote p) { margin: 0; }
+.avenir-v2 .public-rich-content :where(pre) { margin: 2rem 0; overflow-x: auto; border: 1px solid var(--brand-border); background: var(--brand-header); padding: 1rem; color: var(--brand-header-text); font: .8rem/1.65 var(--font-mono); }
+.avenir-v2 .public-rich-content :where(code) { border: 1px solid var(--brand-border); background: var(--brand-soft); padding: .12em .35em; color: var(--brand-ink); font: .82em var(--font-mono); }
+.avenir-v2 .public-rich-content :where(pre code) { border: 0; background: transparent; padding: 0; color: inherit; }
+.avenir-v2 .public-rich-content :where(hr) { margin: 3rem 0; border: 0; border-top: 1px solid var(--brand-border); }
+.avenir-v2 .public-rich-content :where(figure) { margin: 2rem 0; }
+.avenir-v2 .public-rich-content :where(figcaption) { margin-top: .6rem; color: var(--brand-muted); font-size: .75rem; font-style: italic; line-height: 1.5; text-align: center; }
+
+/* Legacy research exports carry their own style tag. These rules retain the data widgets,
+   while aligning their typography, spacing and surfaces with the public detail page. */
+.avenir-v2 .public-rich-content .art-page { max-width: none !important; margin: 0 !important; padding: 0 !important; color: var(--brand-ink) !important; }
+.avenir-v2 .public-rich-content .art-title,
+.avenir-v2 .public-rich-content .art-label,
+.avenir-v2 .public-rich-content .art-meta { display: none !important; }
+.avenir-v2 .public-rich-content .art-deck { margin: 0 0 2rem !important; border-left: 3px solid var(--brand-emerald) !important; background: var(--brand-soft) !important; padding: 1rem 1.15rem !important; color: var(--brand-ink) !important; font-size: 1rem !important; line-height: 1.75 !important; }
+.avenir-v2 .public-rich-content .art-body { color: var(--brand-ink) !important; font-size: inherit !important; line-height: inherit !important; }
+.avenir-v2 .public-rich-content .art-body h2 { margin: 3.5rem 0 1.15rem !important; border-top: 1px solid var(--brand-border) !important; padding-top: 1.2rem !important; color: var(--brand-ink) !important; font-family: inherit !important; font-size: clamp(1.65rem, 3vw, 2.45rem) !important; font-weight: 900 !important; letter-spacing: -.045em !important; line-height: 1 !important; }
+.avenir-v2 .public-rich-content .art-body h3 { margin: 2.25rem 0 .9rem !important; color: var(--brand-ink) !important; font-size: 1.3rem !important; font-weight: 800 !important; line-height: 1.15 !important; }
+.avenir-v2 .public-rich-content .art-callout { margin: 1.75rem 0 !important; border-left: 3px solid var(--brand-emerald) !important; border-radius: 0 !important; background: var(--brand-soft) !important; padding: 1rem 1.15rem !important; color: var(--brand-ink) !important; font-size: .95rem !important; }
+.avenir-v2 .public-rich-content .art-callout-amber { border-left-color: #d97706 !important; }.avenir-v2 .public-rich-content .art-callout-blue { border-left-color: #2563eb !important; }
+.avenir-v2 .public-rich-content .art-toc { margin: 2rem 0 !important; border: 1px solid var(--brand-border) !important; border-radius: 0 !important; background: var(--brand-soft) !important; padding: 1.1rem 1.2rem !important; }
+.avenir-v2 .public-rich-content .art-toc :where(h4, ol, li) { color: var(--brand-ink) !important; }.avenir-v2 .public-rich-content .art-toc a { color: var(--brand-emerald) !important; }
+.avenir-v2 .public-rich-content .art-stats { gap: .75rem !important; margin: 2rem 0 !important; }.avenir-v2 .public-rich-content .art-stat { border-radius: 0 !important; background: var(--brand-header) !important; padding: 1rem !important; }.avenir-v2 .public-rich-content .art-stat .sv { color: #86efac !important; }.avenir-v2 .public-rich-content .art-stat .sl { color: #cbd5d0 !important; }
+.avenir-v2 .public-rich-content .art-poin { margin: .8rem 0 !important; border: 1px solid var(--brand-border) !important; border-radius: 0 !important; background: var(--brand-soft) !important; padding: 1rem !important; }.avenir-v2 .public-rich-content .art-poin-body { color: var(--brand-ink) !important; }.avenir-v2 .public-rich-content .art-poin-num { border-radius: 0 !important; background: var(--brand-header) !important; color: #86efac !important; }
+.avenir-v2 .public-rich-content .art-table-wrap { margin: 2rem 0 !important; border: 1px solid var(--brand-border) !important; border-radius: 0 !important; background: var(--brand-surface) !important; }.avenir-v2 .public-rich-content .art-table { min-width: 38rem !important; border: 0 !important; color: var(--brand-ink) !important; }.avenir-v2 .public-rich-content .art-table th { background: var(--brand-header) !important; color: var(--brand-header-text) !important; border-color: var(--brand-border) !important; }.avenir-v2 .public-rich-content .art-table td { background: var(--brand-surface) !important; color: var(--brand-ink) !important; border-color: var(--brand-border) !important; }.avenir-v2 .public-rich-content .art-table tr:nth-child(even) td { background: var(--brand-soft) !important; }.avenir-v2 .public-rich-content .art-table tr.art-hl td { background: color-mix(in srgb, var(--brand-emerald) 10%, var(--brand-surface)) !important; color: var(--brand-ink) !important; }
+.avenir-v2 .public-rich-content .art-sources { margin-top: 3rem !important; border-top: 1px solid var(--brand-border) !important; padding-top: 1.25rem !important; color: var(--brand-muted) !important; font-size: .78rem !important; }.avenir-v2 .public-rich-content .art-sources strong { color: var(--brand-ink) !important; }
+
+@media (max-width: 640px) { .avenir-v2 .public-rich-content .art-table { min-width: 32rem !important; }.avenir-v2 .public-rich-content .art-stats { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }

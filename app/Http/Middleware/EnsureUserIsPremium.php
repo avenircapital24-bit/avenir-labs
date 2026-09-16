@@ -25,7 +25,7 @@ class EnsureUserIsPremium
             : ($user->hasActivePremium() || $user->hasAnyRole(['admin', 'tim_internal']));
 
         if (! $hasAccess) {
-            return redirect()->route('langganan')->with('error', 'Paket langganan Anda belum mencakup fitur ini. Silakan pilih paket yang sesuai.');
+            return redirect()->route('langganan')->with('error', 'Maaf, paket langganan Anda belum mencakup fitur ini. Silakan pilih paket yang sesuai.');
         }
 
         return $next($request);

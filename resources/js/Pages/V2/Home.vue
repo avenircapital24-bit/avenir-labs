@@ -150,7 +150,11 @@ const headlines = computed(() => {
 });
 const leadArticle = computed(() => articles.value[0] ?? defaultInsight[0]);
 const supportingArticles = computed(() => articles.value.slice(1, 5));
-const user = computed(() => page.props.auth?.user ?? null);
+const auth = computed(() => page.props.auth ?? {});
+const user = computed(() => auth.value.user ?? null);
+const isPaidSubscriber = computed(() => Boolean(auth.value.isPaidSubscriber));
+const isTrial = computed(() => Boolean(auth.value.isTrial));
+const hasActivePremium = computed(() => Boolean(auth.value.hasActivePremium));
 
 const openAuth = (tab) => {
   router.visit(tab === 'register' ? '/register' : '/login');
@@ -502,10 +506,10 @@ const handleActivateTrial = () => {
 
           <div class="flex items-center gap-3">
             <Link
-              href="/langganan"
+              :href="isPaidSubscriber ? '/profile' : '/langganan'"
               class="inline-flex items-center justify-center gap-2 bg-brand-ink dark:bg-white text-white dark:text-black px-5 py-2.5 text-[12px] font-mono font-black uppercase tracking-wider hover:bg-brand-emerald dark:hover:bg-brand-emerald dark:hover:text-white transition-colors"
             >
-              <span>Langganan</span>
+              <span>{{ isPaidSubscriber ? 'Akses Premium Aktif' : (isTrial ? 'Upgrade Langganan' : 'Langganan') }}</span>
               <ArrowRight :size="13" />
             </Link>
           </div>

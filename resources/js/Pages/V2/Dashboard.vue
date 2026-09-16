@@ -21,7 +21,12 @@ const props = defineProps({
 });
 
 const page = usePage();
-const user = computed(() => page.props.auth?.user ?? null);
+const auth = computed(() => page.props.auth ?? {});
+const user = computed(() => auth.value.user ?? null);
+const hasActivePremium = computed(() => Boolean(auth.value.hasActivePremium));
+const isTrial = computed(() => Boolean(auth.value.isTrial));
+const isPaidSubscriber = computed(() => Boolean(auth.value.isPaidSubscriber));
+
 const openAuth = (tab = 'login') => router.visit(tab === 'register' ? '/register' : '/login');
 
 const searchQuery = ref('');
@@ -131,6 +136,31 @@ const changePage = (nextPage) => {
   document.querySelector('#research-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
 
+const featuredCta = computed(() => {
+  if (isPaidSubscriber.value) {
+    return {
+      label: 'Baca Riset Lengkap',
+      href: reportHref(featuredReport.value),
+    };
+  }
+  if (isTrial.value) {
+    return {
+      label: 'Upgrade ke Paket Penuh',
+      href: '/langganan',
+    };
+  }
+  if (user.value) {
+    return {
+      label: 'Mulai Trial 7 Hari',
+      href: '/langganan',
+    };
+  }
+  return {
+    label: 'Daftar & Mulai Trial',
+    href: '/register',
+  };
+});
+
 watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, selectedYear, sortOrder], () => {
   currentPage.value = 1;
 });
@@ -184,8 +214,8 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
                   <span><b class="block text-white">{{ featuredReport.upside || '-' }}</b>Upside</span>
                 </div>
               </Link>
-              <Link :href="user ? '/langganan' : '/register'" class="v2-cta-button mt-7 inline-flex min-h-11 items-center justify-between bg-emerald-400 px-4 text-xs font-black text-[#07110b] transition hover:bg-white active:translate-y-px">
-                {{ user ? 'Mulai trial 7 hari' : 'Daftar & Mulai Trial' }}
+              <Link :href="featuredCta.href" class="v2-cta-button mt-7 inline-flex min-h-11 items-center justify-between bg-emerald-400 px-4 text-xs font-black text-[#07110b] transition hover:bg-white active:translate-y-px">
+                {{ featuredCta.label }}
                 <ArrowRight :size="15" :stroke-width="2" aria-hidden="true" />
               </Link>
             </div>
@@ -358,10 +388,14 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
               <img src="/images/news/financial-analysis.webp" alt="Analis menelaah data finansial" class="absolute inset-0 h-full w-full object-cover opacity-20" loading="lazy">
               <span class="absolute inset-0 bg-[#101713]/80" aria-hidden="true"></span>
               <div class="relative">
-                <h3 class="max-w-[12ch] text-2xl font-black leading-[0.98] tracking-[-0.04em]">Pilih akses yang sesuai.</h3>
-                <p class="mt-3 text-[13px] leading-6 text-white/65">Lihat perbedaan durasi dan akses pada setiap paket Avenir.</p>
-                <Link href="/langganan" class="v2-cta-button mt-5 inline-flex min-h-10 w-full items-center justify-between bg-emerald-400 px-4 text-xs font-black text-[#07110b] transition hover:bg-white active:translate-y-px">
-                  Bandingkan paket
+                <h3 class="max-w-[14ch] text-2xl font-black leading-[0.98] tracking-[-0.04em]">
+                  {{ isPaidSubscriber ? 'Kelola langganan Anda.' : (isTrial ? 'Tingkatkan paket Anda.' : 'Pilih akses yang sesuai.') }}
+                </h3>
+                <p class="mt-3 text-[13px] leading-6 text-white/65">
+                  {{ isPaidSubscriber ? 'Periksa status masa aktif dan detail fasilitas paket Anda.' : (isTrial ? 'Upgrade ke langganan berbayar untuk membuka akses WhatsApp VIP dan model Excel.' : 'Lihat perbedaan durasi dan akses pada setiap paket Avenir.') }}
+                </p>
+                <Link :href="isPaidSubscriber ? '/profile' : '/langganan'" class="v2-cta-button mt-5 inline-flex min-h-10 w-full items-center justify-between bg-emerald-400 px-4 text-xs font-black text-[#07110b] transition hover:bg-white active:translate-y-px">
+                  {{ isPaidSubscriber ? 'Pengaturan Profil & Paket' : (isTrial ? 'Upgrade Langganan Sekarang' : 'Bandingkan Paket') }}
                   <ArrowRight :size="14" aria-hidden="true" />
                 </Link>
               </div>
