@@ -212,31 +212,97 @@ class EodUploadController extends Controller
             ->sort()
             ->values();
 
-        $brokerSummariesQuery = DB::table('broker_summaries')
-            ->leftJoin('master_stocks', 'broker_summaries.kode', '=', 'master_stocks.code')
+        // ----------------------------------------------------
+        // TAB 3: BROKER SUMMARY (EMITEN-BASED AGGREGATION)
+        // ----------------------------------------------------
+        $totalMasterStocks = DB::table('master_stocks')->count();
+        $brokerDaysSub = DB::table('broker_summaries')
+            ->select('kode', DB::raw('COUNT(DISTINCT date) as days'))
+            ->groupBy('kode');
+
+        $brokerStatsRaw = DB::table('master_stocks')
+            ->leftJoinSub($brokerDaysSub, 'b_days', function($join) {
+                $join->on('master_stocks.code', '=', 'b_days.kode');
+            })
+            ->selectRaw('
+                COUNT(*) as total_stocks,
+                COUNT(CASE WHEN b_days.days >= 200 THEN 1 END) as complete_stocks,
+                COUNT(CASE WHEN b_days.days > 0 AND b_days.days < 200 THEN 1 END) as partial_stocks,
+                COUNT(CASE WHEN b_days.days IS NULL OR b_days.days = 0 THEN 1 END) as empty_stocks
+            ')
+            ->first();
+
+        $brokerStats = [
+            'total_stocks' => (int)($brokerStatsRaw->total_stocks ?? $totalMasterStocks),
+            'complete_stocks' => (int)($brokerStatsRaw->complete_stocks ?? 0),
+            'partial_stocks' => (int)($brokerStatsRaw->partial_stocks ?? 0),
+            'empty_stocks' => (int)($brokerStatsRaw->empty_stocks ?? 0),
+            'total_rows' => (int)DB::table('broker_summaries')->count(),
+        ];
+
+        $brokerAggSub = DB::table('broker_summaries')
             ->select(
-                'broker_summaries.kode',
-                'broker_summaries.date',
+                'kode',
+                DB::raw('COUNT(DISTINCT date) as trading_days'),
+                DB::raw('COUNT(*) as total_rows'),
+                DB::raw('MIN(date) as min_date'),
+                DB::raw('MAX(date) as max_date'),
+                DB::raw('SUM(buy_value) as total_buy_val'),
+                DB::raw('SUM(sell_value) as total_sell_val'),
+                DB::raw('MAX(updated_at) as last_updated')
+            )
+            ->groupBy('kode');
+
+        $brokerQuery = DB::table('master_stocks')
+            ->leftJoinSub($brokerAggSub, 'bs', function($join) {
+                $join->on('master_stocks.code', '=', 'bs.kode');
+            })
+            ->select(
+                'master_stocks.code',
                 'master_stocks.name as stock_name',
                 'master_stocks.sector as stock_sector',
-                DB::raw('COUNT(DISTINCT broker_summaries.broker_code) as total_brokers'),
-                DB::raw('SUM(broker_summaries.buy_value) as total_buy_val'),
-                DB::raw('SUM(broker_summaries.sell_value) as total_sell_val'),
-                DB::raw('MAX(broker_summaries.updated_at) as last_updated')
-            )
-            ->groupBy('broker_summaries.kode', 'broker_summaries.date', 'master_stocks.name', 'master_stocks.sector')
-            ->orderBy('broker_summaries.date', 'desc')
-            ->orderBy('broker_summaries.kode', 'asc');
+                'master_stocks.sub_industry',
+                'master_stocks.logo_url',
+                DB::raw('COALESCE(bs.trading_days, 0) as trading_days'),
+                DB::raw('COALESCE(bs.total_rows, 0) as total_rows'),
+                'bs.min_date',
+                'bs.max_date',
+                DB::raw('COALESCE(bs.total_buy_val, 0) as total_buy_val'),
+                DB::raw('COALESCE(bs.total_sell_val, 0) as total_sell_val'),
+                'bs.last_updated',
+                DB::raw("CASE 
+                    WHEN COALESCE(bs.trading_days, 0) >= 200 THEN 'complete'
+                    WHEN COALESCE(bs.trading_days, 0) > 0 THEN 'partial'
+                    ELSE 'empty'
+                END as status_kelengkapan")
+            );
 
-        if ($activeTab === 'broker' && $request->filled('search')) {
-            $bSearch = $request->search;
-            $brokerSummariesQuery->where(function($q) use ($bSearch) {
-                $q->where('broker_summaries.kode', 'like', "%{$bSearch}%")
-                  ->orWhere('master_stocks.name', 'like', "%{$bSearch}%")
-                  ->orWhere('broker_summaries.date', 'like', "%{$bSearch}%");
-            });
+        if ($activeTab === 'broker') {
+            if ($request->filled('search')) {
+                $bSearch = $request->search;
+                $brokerQuery->where(function($q) use ($bSearch) {
+                    $q->where('master_stocks.code', 'like', "%{$bSearch}%")
+                      ->orWhere('master_stocks.name', 'like', "%{$bSearch}%");
+                });
+            }
+
+            if ($request->filled('sector') && $request->sector !== 'all') {
+                $brokerQuery->where('master_stocks.sector', $request->sector);
+            }
+
+            if ($request->filled('broker_status') && $request->broker_status !== 'all') {
+                if ($request->broker_status === 'complete') {
+                    $brokerQuery->whereRaw('COALESCE(bs.trading_days, 0) >= 200');
+                } elseif ($request->broker_status === 'partial') {
+                    $brokerQuery->whereRaw('COALESCE(bs.trading_days, 0) > 0 AND COALESCE(bs.trading_days, 0) < 200');
+                } elseif ($request->broker_status === 'empty') {
+                    $brokerQuery->whereRaw('COALESCE(bs.trading_days, 0) = 0');
+                }
+            }
         }
-        $brokerEmitens = $brokerSummariesQuery->paginate(15, ['*'], 'broker_page')->withQueryString();
+
+        $brokerQuery->orderByDesc('trading_days')->orderBy('master_stocks.code', 'asc');
+        $brokerEmitens = $brokerQuery->paginate(15, ['*'], 'broker_page')->withQueryString();
 
         if ($activeTab === 'broker' && $brokerEmitens->currentPage() > $brokerEmitens->lastPage() && $brokerEmitens->lastPage() > 0) {
             return redirect()->route('admin.eod-uploads.index', array_merge($request->query(), ['broker_page' => 1]));
@@ -251,6 +317,7 @@ class EodUploadController extends Controller
                 'sector' => $request->sector ?? 'all',
                 'sync_status' => $request->sync_status ?? 'all',
                 'data_status' => $request->data_status ?? 'all',
+                'broker_status' => $request->broker_status ?? 'all',
             ],
             'sectors_data' => [
                 'stats' => $sectorsStats,
@@ -258,6 +325,7 @@ class EodUploadController extends Controller
                 'sector_list' => $sectorList,
             ],
             'broker_data' => $brokerEmitens,
+            'broker_stats' => $brokerStats,
         ]);
     }
 
@@ -907,28 +975,87 @@ class EodUploadController extends Controller
     }
 
     /**
-     * Delete all broker summary records for a ticker & date
+     * Get detail broker summary aggregation & trading date history for an emiten (for Modal View)
+     */
+    public function brokerEmitenDetail(string $code)
+    {
+        $cleanSymbol = strtoupper(trim($code));
+        $stock = DB::table('master_stocks')->where('code', $cleanSymbol)->first();
+
+        if (!$stock) {
+            return response()->json(['error' => 'Emiten tidak ditemukan'], 404);
+        }
+
+        $history = DB::table('broker_summaries')
+            ->where('kode', $cleanSymbol)
+            ->select(
+                'date',
+                DB::raw('COUNT(DISTINCT broker_code) as total_brokers'),
+                DB::raw('SUM(buy_value) as total_buy_val'),
+                DB::raw('SUM(sell_value) as total_sell_val'),
+                DB::raw('SUM(buy_lot) as total_buy_lot'),
+                DB::raw('SUM(sell_lot) as total_sell_lot'),
+                DB::raw('MAX(updated_at) as last_updated')
+            )
+            ->groupBy('date')
+            ->orderBy('date', 'desc')
+            ->get();
+
+        $stats = [
+            'trading_days' => count($history),
+            'total_rows' => (int)DB::table('broker_summaries')->where('kode', $cleanSymbol)->count(),
+            'min_date' => $history->min('date'),
+            'max_date' => $history->max('date'),
+            'total_buy_val' => (float)$history->sum('total_buy_val'),
+            'total_sell_val' => (float)$history->sum('total_sell_val'),
+            'status_kelengkapan' => count($history) >= 200 ? 'complete' : (count($history) > 0 ? 'partial' : 'empty'),
+        ];
+
+        return response()->json([
+            'emiten' => [
+                'code' => $stock->code,
+                'name' => $stock->name ?? $stock->code,
+                'sector' => $stock->sector ?? 'General',
+                'sub_industry' => $stock->sub_industry ?? 'General',
+                'logo_url' => $stock->logo_url ?? null,
+            ],
+            'stats' => $stats,
+            'history' => $history,
+        ]);
+    }
+
+    /**
+     * Delete broker summary records for a ticker & date (or all dates)
      */
     public function brokerSummaryDelete(Request $request)
     {
         $request->validate([
             'kode' => 'required|string',
-            'date' => 'required|date',
+            'date' => 'required|string',
         ]);
 
         $cleanSymbol = strtoupper(trim($request->kode));
-        $cleanDate = substr(trim($request->date), 0, 10);
+        $dateParam = trim($request->date);
 
-        DB::table('broker_summaries')
-            ->where('kode', $cleanSymbol)
-            ->where('date', $cleanDate)
-            ->delete();
+        if ($dateParam === 'all') {
+            DB::table('broker_summaries')
+                ->where('kode', $cleanSymbol)
+                ->delete();
+            $msg = "Seluruh data Broker Summary {$cleanSymbol} berhasil dihapus.";
+        } else {
+            $cleanDate = substr($dateParam, 0, 10);
+            DB::table('broker_summaries')
+                ->where('kode', $cleanSymbol)
+                ->where('date', $cleanDate)
+                ->delete();
+            $msg = "Data Broker Summary {$cleanSymbol} tanggal {$cleanDate} berhasil dihapus.";
+        }
 
         try {
-            Artisan::call('terminal:build-data');
+            Artisan::call('terminal:build-data', ['--ticker' => $cleanSymbol]);
         } catch (\Throwable $e) {}
 
-        return back()->with('success', "Data Broker Summary $cleanSymbol tanggal $cleanDate berhasil dihapus.");
+        return back()->with('success', $msg);
     }
 
     /**
