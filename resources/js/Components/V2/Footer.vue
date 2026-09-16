@@ -1,0 +1,135 @@
+<script setup>
+import { Link } from '@inertiajs/vue3';
+
+const year = new Date().getFullYear();
+</script>
+
+<template>
+  <footer class="border-t border-slate-200 bg-white text-slate-600 dark:border-[#17221d] dark:bg-[#090b0a] dark:text-slate-400">
+    <div class="mx-auto w-full max-w-[1440px] px-5 py-12 sm:px-8 lg:px-0 lg:py-14">
+      <div class="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-[1.5fr_repeat(5,minmax(0,1fr))] lg:gap-10 xl:gap-14">
+        <div class="max-w-[280px]">
+          <Link
+            href="/"
+            class="inline-flex rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-4 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#090b0a]"
+          >
+            <img src="/images/logo.png" class="h-8 w-auto object-contain" alt="Avenir Research Logo" />
+          </Link>
+
+          <p class="mt-6 text-[13px] leading-5 text-slate-600 dark:text-slate-400">
+            Riset ekuitas independen dengan standar institusi untuk investor yang lebih terinformasi.
+          </p>
+
+          <div class="mt-7 flex items-center gap-3">
+            <a href="https://www.linkedin.com/company/avenir-fortuna-corporindo/" target="_blank" rel="noopener noreferrer" class="flex h-8 w-8 items-center justify-center rounded-none border border-slate-300 text-slate-500 transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:border-emerald-500 hover:text-emerald-600 dark:border-slate-700 dark:text-slate-400 dark:hover:text-emerald-400" aria-label="LinkedIn">
+              <svg viewBox="0 0 24 24" class="h-[15px] w-[15px]" aria-hidden="true"><path d="M6.5 8.5v9M6.5 5.7v.1M10.5 17.5v-5.2c0-2.1 1.2-3.8 3.5-3.8s3.5 1.7 3.5 3.8v5.2M10.5 12.1c0-2.2 1.2-3.6 3.5-3.6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" /></svg>
+              <span class="sr-only">LinkedIn</span>
+            </a>
+            <a href="https://thread.com" target="_blank" rel="noopener noreferrer" class="flex h-8 w-8 items-center justify-center rounded-none border border-slate-300 text-slate-500 transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:border-emerald-500 hover:text-emerald-600 dark:border-slate-700 dark:text-slate-400 dark:hover:text-emerald-400" aria-label="Threads">
+              <svg viewBox="0 0 16 16" class="h-[15px] w-[15px]" aria-hidden="true"><path d="M6.321 6.016c-.27-.18-1.166-.802-1.166-.802.756-1.081 1.753-1.502 3.132-1.502.975 0 1.803.327 2.394.948s.928 1.509 1.005 2.644q.492.207.905.484c1.109.745 1.719 1.86 1.719 3.137 0 2.716-2.226 5.075-6.256 5.075C4.594 16 1 13.987 1 7.994 1 2.034 4.482 0 8.044 0 9.69 0 13.55.243 15 5.036l-1.36.353C12.516 1.974 10.163 1.43 8.006 1.43c-3.565 0-5.582 2.171-5.582 6.79 0 4.143 2.254 6.343 5.63 6.343 2.777 0 4.847-1.443 4.847-3.556 0-1.438-1.208-2.127-1.27-2.127-.236 1.234-.868 3.31-3.644 3.31-1.618 0-3.013-1.118-3.013-2.582 0-2.09 1.984-2.847 3.55-2.847.586 0 1.294.04 1.663.114 0-.637-.54-1.728-1.9-1.728-1.25 0-1.566.405-1.967.868ZM8.716 8.19c-2.04 0-2.304.87-2.304 1.416 0 .878 1.043 1.168 1.6 1.168 1.02 0 2.067-.282 2.232-2.423a6.2 6.2 0 0 0-1.528-.161" fill="currentColor" /></svg>
+              <span class="sr-only">Threads</span>
+            </a>
+            <a href="https://youtube.com" target="_blank" rel="noopener noreferrer" class="flex h-8 w-8 items-center justify-center rounded-none border border-slate-300 text-slate-500 transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:border-emerald-500 hover:text-emerald-600 dark:border-slate-700 dark:text-slate-400 dark:hover:text-emerald-400" aria-label="YouTube">
+              <svg viewBox="0 0 24 24" class="h-[15px] w-[15px]" aria-hidden="true"><path d="M21.7 8.037a2.74 2.74 0 0 0-1.928-1.937C18.07 5.667 12 5.667 12 5.667s-6.07 0-7.772.433A2.74 2.74 0 0 0 2.3 8.037 28.64 28.64 0 0 0 1.867 12a28.64 28.64 0 0 0 .433 3.963 2.74 2.74 0 0 0 1.928 1.937c1.702.433 7.772.433 7.772.433s6.07 0 7.772-.433a2.74 2.74 0 0 0 1.928-1.937c.29-1.305.433-2.63.433-3.963 0-1.333-.143-2.658-.433-3.963zM9.75 15.02V8.98l5.85 3.02-5.85 3.02z" fill="currentColor" /></svg>
+              <span class="sr-only">YouTube</span>
+            </a>
+            <a href="https://www.instagram.com/avenir_research/" target="_blank" rel="noopener noreferrer" class="flex h-8 w-8 items-center justify-center rounded-none border border-slate-300 text-slate-500 transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:border-emerald-500 hover:text-emerald-600 dark:border-slate-700 dark:text-slate-400 dark:hover:text-emerald-400" aria-label="Instagram">
+              <svg viewBox="0 0 24 24" class="h-[15px] w-[15px]" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="1.8" /><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8" /><circle cx="17.5" cy="6.5" r="1" class="fill-current stroke-0" /></svg>
+              <span class="sr-only">Instagram</span>
+            </a>
+          </div>
+        </div>
+
+        <div>
+          <p class="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-slate-900 dark:text-slate-200">Produk</p>
+          <ul class="mt-5 space-y-3 text-[13px] leading-5">
+            <li>
+                <Link href="/disclosure-radar" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Disclosure Radar</Link>
+            </li>
+            <li>
+                <Link href="/katalog" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Riset Premium</Link>
+            </li>
+            <li>
+                <Link href="/katalog" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Katalog Riset</Link>
+            </li>
+            <li>
+                <Link href="/emiten" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Emiten Hub</Link>
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <p class="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-slate-900 dark:text-slate-200">Market</p>
+          <ul class="mt-5 space-y-3 text-[13px] leading-5">
+            <li>
+                <Link href="/desk-brief/ownership-intelligence" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Ownership Intel</Link>
+            </li>
+            <li>
+                <Link href="/avenir-terminal" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Avenir Terminal</Link>
+            </li>
+            <li>
+                <Link href="/desk-brief" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Desk Brief</Link>
+            </li>
+            <li>
+                <Link href="/desk-brief/watchlist" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Watchlist</Link>
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <p class="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-slate-900 dark:text-slate-200">Perusahaan</p>
+          <ul class="mt-5 space-y-3 text-[13px] leading-5">
+            <li>
+                <Link href="/tentang" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Tentang Kami</Link>
+            </li>
+            <li>
+                <Link href="/mitra" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Kontributor</Link>
+            </li>
+            <li>
+                <Link href="/langganan" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Langganan</Link>
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <p class="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-slate-900 dark:text-slate-200">Legal</p>
+          <ul class="mt-5 space-y-3 text-[13px] leading-5">
+            <li>
+                <Link href="/syarat-penggunaan" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Syarat & Ketentuan</Link>
+            </li>
+            <li>
+                <Link href="/privacy-policy" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Kebijakan Privasi</Link>
+            </li>
+            <li>
+                <Link href="/langganan" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Kode Etik Analis</Link>
+            </li>
+            <li>
+                <Link href="/syarat-penggunaan" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Disclaimer</Link>
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <p class="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-slate-900 dark:text-slate-200">Kontak</p>
+          <address class="mt-5 not-italic space-y-3 text-[13px] leading-5">
+            <a href="mailto:info@avenir.co.id" class="block break-words transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">info@avenir.co.id</a>
+            <a href="tel:+622130001234" class="block transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">+62 21 3000 1234</a>
+            <span class="block text-slate-500 dark:text-slate-500">Jakarta, Indonesia</span>
+          </address>
+        </div>
+      </div>
+
+      <div class="mt-12 flex flex-col gap-6 border-t border-slate-200 pt-8 sm:flex-row sm:items-center sm:justify-between dark:border-[#17221d]">
+        <p class="text-xs text-slate-500 dark:text-slate-500">
+          © {{ year }} <a href="https://avenir.co.id" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Avenir Research. </a>All rights reserved.
+        </p>
+
+        <div class="flex items-center">
+            <p class="text-xs text-slate-500 dark:text-slate-500">
+              Terdaftar dan diawasi <b>OJK</b>
+            </p>
+        </div>
+      </div>
+    </div>
+  </footer>
+</template>
