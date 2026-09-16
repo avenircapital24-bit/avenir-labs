@@ -1,7 +1,9 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { Link, router } from '@inertiajs/vue3';
-import { ChevronDown, LayoutDashboard, LogOut, Menu, Moon, Sun, UserRound, X } from 'lucide-vue-next';
+import { Link, router, usePage } from '@inertiajs/vue3';
+import { AlertCircle, BadgeCheck, ChevronDown, LayoutDashboard, LogOut, Menu, Moon, Sun, UserRound, X } from 'lucide-vue-next';
+import ToastContainer from '@/Components/V2/ToastContainer.vue';
+import { useToast } from '@/Composables/useToast';
 
 const props = defineProps({
   user: { type: Object, default: null },
@@ -24,6 +26,44 @@ const userInitials = computed(() => {
     .map((part) => part.charAt(0))
     .join('')
     .toUpperCase();
+});
+
+const isEmailVerified = computed(() => {
+  const u = props.user;
+  if (!u) return false;
+  if (u.roles?.some((r) => r.name === 'admin' || r.name === 'tim_internal')) return true;
+  return Boolean(u.email_verified_at || u.has_verified_email);
+});
+
+const canAccessWorkspace = computed(() => {
+  const roles = props.user?.roles || [];
+  return roles.some((r) => ['admin', 'tim_internal', 'mitra', 'kontributor'].includes(r.name));
+});
+
+const auth = computed(() => usePage().props.auth ?? {});
+const isPaidSubscriber = computed(() => Boolean(auth.value.isPaidSubscriber));
+const isTrial = computed(() => Boolean(auth.value.isTrial));
+
+const subscribeButtonConfig = computed(() => {
+  if (isPaidSubscriber.value) {
+    return {
+      label: 'Member Premium',
+      href: '/profile',
+      class: 'border border-brand-emerald/50 bg-brand-emerald/15 text-brand-emerald hover:bg-brand-emerald hover:text-white',
+    };
+  }
+  if (isTrial.value) {
+    return {
+      label: 'Upgrade Langganan',
+      href: '/langganan',
+      class: 'bg-amber-400 text-[#07110b] hover:bg-white',
+    };
+  }
+  return {
+    label: 'Langganan',
+    href: '/langganan',
+    class: 'bg-brand-emerald text-white hover:bg-white hover:text-brand-header',
+  };
 });
 
 const primaryLinks = [
@@ -98,8 +138,36 @@ watch(() => props.active, () => {
 });
 
 watch(() => props.user, () => closeAccount());
+ 
+const page = usePage();
+const { success, error, info, warning } = useToast();
+
+let lastSeenFlash = null;
+const handleFlashMessage = (flash) => {
+  if (!flash) return;
+  if (flash.success && flash.success !== lastSeenFlash) {
+    lastSeenFlash = flash.success;
+    success({
+      title: 'Selamat Datang!',
+      message: flash.success,
+      duration: 4500,
+    });
+  } else if (flash.error && flash.error !== lastSeenFlash) {
+    lastSeenFlash = flash.error;
+    error({
+      title: 'Pemberitahuan',
+      message: flash.error,
+      duration: 5000,
+    });
+  }
+};
+
+watch(() => page.props.flash, (newFlash) => {
+  handleFlashMessage(newFlash);
+}, { deep: true });
 
 onMounted(() => {
+  handleFlashMessage(page.props.flash);
   const savedTheme = localStorage.getItem('avenir-theme');
   applyTheme(savedTheme ? savedTheme === 'dark' : true);
   window.addEventListener('keydown', handleKeydown);
@@ -160,12 +228,13 @@ onBeforeUnmount(() => {
           Masuk
         </button>
 
-        <!-- Subscribe button visible on both mobile and desktop -->
+        <!-- Dynamic Subscribe/Upgrade/Member button visible on both mobile and desktop -->
         <Link
-          href="/langganan"
-          class="inline-flex min-h-8 sm:min-h-9 items-center justify-center whitespace-nowrap bg-brand-emerald px-2.5 sm:px-4 text-[11px] sm:text-[11px] font-black text-white transition-colors hover:bg-white hover:text-brand-header"
+          :href="subscribeButtonConfig.href"
+          class="inline-flex min-h-8 sm:min-h-9 items-center justify-center whitespace-nowrap px-2.5 sm:px-4 text-[11px] font-black transition-colors"
+          :class="subscribeButtonConfig.class"
         >
-          <span>Langganan</span>
+          <span>{{ subscribeButtonConfig.label }}</span>
         </Link>
 
         <div v-if="user" ref="accountMenu" class="relative hidden lg:block">
@@ -194,13 +263,39 @@ onBeforeUnmount(() => {
             class="absolute right-0 top-[calc(100%+12px)] z-50 w-64 border border-brand-border bg-brand-paper p-2 text-brand-ink shadow-2xl"
           >
             <div class="border-b border-brand-border px-3 py-3">
-              <p class="truncate text-[13px] font-black">{{ user.name || 'Pengguna Avenir' }}</p>
+              <div class="flex items-center justify-between gap-2">
+                <p class="truncate text-[13px] font-black text-brand-ink">{{ user.name || 'Pengguna Avenir' }}</p>
+                <span
+                  v-if="isEmailVerified"
+                  class="inline-flex shrink-0 items-center gap-1 rounded bg-brand-emerald/10 px-1.5 py-0.5 text-[10px] font-bold text-brand-emerald border border-brand-emerald/25"
+                  title="Akun telah terverifikasi"
+                >
+                  <BadgeCheck :size="12" :stroke-width="2.2" aria-hidden="true" />
+                  Terverifikasi
+                </span>
+                <Link
+                  v-else
+                  href="/verify-email"
+                  class="inline-flex shrink-0 items-center gap-1 rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400 border border-amber-500/25 transition-colors hover:bg-amber-500/20"
+                  title="Klik untuk verifikasi email"
+                  @click="closeAccount"
+                >
+                  <AlertCircle :size="12" :stroke-width="2.2" aria-hidden="true" />
+                  Belum Verifikasi
+                </Link>
+              </div>
               <p v-if="user.email" class="mt-1 truncate text-[11px] text-brand-muted">{{ user.email }}</p>
             </div>
             <Link href="/profile" role="menuitem" class="flex min-h-11 items-center gap-3 px-3 text-[12px] font-bold hover:bg-brand-soft hover:text-brand-emerald" @click="closeAccount">
               <UserRound :size="16" aria-hidden="true" /> Profil Saya
             </Link>
-            <Link href="/dashboard" role="menuitem" class="flex min-h-11 items-center gap-3 px-3 text-[12px] font-bold hover:bg-brand-soft hover:text-brand-emerald" @click="closeAccount">
+            <Link
+              v-if="canAccessWorkspace"
+              href="/dashboard"
+              role="menuitem"
+              class="flex min-h-11 items-center gap-3 px-3 text-[12px] font-bold hover:bg-brand-soft hover:text-brand-emerald"
+              @click="closeAccount"
+            >
               <LayoutDashboard :size="16" aria-hidden="true" /> Workspace
             </Link>
             <button type="button" role="menuitem" class="flex min-h-11 w-full items-center gap-3 border-t border-brand-border px-3 text-left text-[12px] font-bold text-red-600 hover:bg-red-500/10" @click="logout">
@@ -260,7 +355,30 @@ onBeforeUnmount(() => {
         {{ item.label }}
       </Link>
 
-      <div class="grid grid-cols-2 gap-3 pt-5">
+      <div v-if="user" class="my-4 rounded border border-white/15 bg-white/5 p-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="truncate text-[13px] font-bold text-white">{{ user.name || 'Pengguna' }}</p>
+            <p v-if="user.email" class="truncate text-[11px] text-white/60">{{ user.email }}</p>
+          </div>
+          <span
+            v-if="isEmailVerified"
+            class="inline-flex shrink-0 items-center gap-1 rounded bg-brand-emerald/20 px-2 py-0.5 text-[10px] font-bold text-brand-emerald border border-brand-emerald/40"
+          >
+            <BadgeCheck :size="12" aria-hidden="true" /> Terverifikasi
+          </span>
+          <Link
+            v-else
+            href="/verify-email"
+            class="inline-flex shrink-0 items-center gap-1 rounded bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-300 border border-amber-500/40"
+            @click="closeMenu()"
+          >
+            <AlertCircle :size="12" aria-hidden="true" /> Belum Verifikasi
+          </Link>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 pt-2">
         <button
           v-if="!user"
           type="button"
@@ -278,11 +396,12 @@ onBeforeUnmount(() => {
           Profil
         </Link>
         <Link
-          href="/langganan"
-          class="inline-flex min-h-11 items-center justify-center bg-brand-emerald px-4 text-[13px] font-black text-white"
+          :href="subscribeButtonConfig.href"
+          class="inline-flex min-h-11 items-center justify-center px-4 text-[13px] font-black"
+          :class="subscribeButtonConfig.class"
           @click="closeMenu()"
         >
-          Langganan
+          {{ subscribeButtonConfig.label }}
         </Link>
         <button
           v-if="user"
@@ -294,5 +413,6 @@ onBeforeUnmount(() => {
         </button>
       </div>
     </nav>
+    <ToastContainer />
   </header>
 </template>
