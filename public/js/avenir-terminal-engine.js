@@ -3578,8 +3578,20 @@ function flowDates(tk) {
 function flowIdx(tk) {
   const ds = flowDates(tk);
   if (!ds.length) return -1;
-  const i = ds.indexOf(FLOW.date);
-  return i < 0 ? ds.length - 1 : i;
+  if (FLOW.date) {
+    const i = ds.indexOf(FLOW.date);
+    if (i >= 0) return i;
+  }
+  const D = (typeof FLOWDATA !== 'undefined' && FLOWDATA[tk]) ? FLOWDATA[tk] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.FLOWDATA) ? window.__TERMINAL_DB.FLOWDATA[tk] : null);
+  if (D && D.daily && D.daily.length) {
+    for (let k = D.daily.length - 1; k >= 0; k--) {
+      if (D.daily[k].brokers && D.daily[k].brokers.length > 0) {
+        const idx = ds.indexOf(D.daily[k].date);
+        if (idx >= 0) return idx;
+      }
+    }
+  }
+  return ds.length - 1;
 }
 
 function drawFlowNav(tk) {
