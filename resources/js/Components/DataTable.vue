@@ -43,6 +43,10 @@ const props = defineProps({
   selectedItems: {
     type: Array,
     default: () => []
+  },
+  mobileCard: {
+    type: Boolean,
+    default: false
   }
 });
 
@@ -99,7 +103,7 @@ const filteredItems = computed(() => {
 <template>
   <div class="bg-[#121614] border border-emerald-950/30 rounded-2xl overflow-hidden shadow-xl shadow-slate-950/20">
     <!-- Header Controls -->
-    <div class="p-6 border-b border-emerald-950/30 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div class="p-4 sm:p-6 border-b border-emerald-950/30 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
       <div class="relative max-w-md w-full">
         <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
           <Search class="w-5 h-5" />
@@ -111,14 +115,14 @@ const filteredItems = computed(() => {
           class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl pl-10 pr-4 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-colors"
         />
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex w-full flex-wrap items-center gap-2 lg:w-auto lg:justify-end">
         <slot name="actions-header" />
       </div>
     </div>
 
     <!-- Table Container -->
-    <div class="overflow-x-auto">
-      <table class="w-full text-left border-collapse">
+    <div :class="mobileCard ? 'overflow-visible md:overflow-x-auto' : 'overflow-x-auto'">
+      <table :class="[mobileCard ? 'mobile-card-table min-w-full md:min-w-[760px] md:w-full' : 'w-full', 'text-left border-collapse']">
         <thead>
           <tr class="border-b border-emerald-950/30 bg-[#090b0a]/40">
             <th v-if="selectable" class="px-6 py-4 w-12 text-center">
@@ -148,7 +152,7 @@ const filteredItems = computed(() => {
             :key="item.id || index"
             class="hover:bg-[#090b0a]/30 transition-colors"
           >
-            <td v-if="selectable" class="px-6 py-4 w-12 text-center">
+            <td v-if="selectable" data-label="" class="mobile-select-cell px-6 py-4 w-12 text-center">
               <input 
                 type="checkbox" 
                 :checked="(selectedItems || []).includes(item.id)"
@@ -159,6 +163,7 @@ const filteredItems = computed(() => {
             <td 
               v-for="header in headers" 
               :key="header.value" 
+              :data-label="header.text"
               class="px-6 py-4.5 text-sm text-slate-300"
             >
               <!-- Slot override for custom formatting -->
@@ -194,7 +199,7 @@ const filteredItems = computed(() => {
             </td>
             
             <!-- Actions -->
-            <td v-if="showActions" class="px-6 py-4.5 text-sm text-right whitespace-nowrap">
+            <td v-if="showActions" data-label="Aksi" class="mobile-action-cell px-6 py-4.5 text-sm text-right whitespace-nowrap">
               <slot name="actions" :item="item">
                 <div class="flex items-center justify-end gap-2">
                   <button 
@@ -218,7 +223,7 @@ const filteredItems = computed(() => {
           
           <!-- Empty State -->
           <tr v-if="filteredItems.length === 0">
-            <td :colspan="headers.length + (showActions ? 1 : 0)" class="px-6 py-12 text-center text-slate-500 text-sm">
+            <td :colspan="headers.length + (showActions ? 1 : 0)" class="mobile-empty-cell px-6 py-12 text-center text-slate-500 text-sm">
               Tidak ada data yang ditemukan.
             </td>
           </tr>
@@ -249,3 +254,80 @@ const filteredItems = computed(() => {
     </div>
   </div>
 </template>
+
+<style scoped>
+@media (max-width: 767px) {
+  .mobile-card-table,
+  .mobile-card-table tbody,
+  .mobile-card-table tr,
+  .mobile-card-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .mobile-card-table thead {
+    display: none;
+  }
+
+  .mobile-card-table tbody {
+    padding: 0.75rem;
+  }
+
+  .mobile-card-table tbody tr {
+    overflow: hidden;
+    margin-bottom: 0.75rem;
+    border: 1px solid rgba(6, 78, 59, 0.35);
+    border-radius: 0.75rem;
+    background: rgba(9, 11, 10, 0.35);
+  }
+
+  .mobile-card-table tbody tr:last-child {
+    margin-bottom: 0;
+  }
+
+  .mobile-card-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid rgba(6, 78, 59, 0.2);
+    text-align: right;
+  }
+
+  .mobile-card-table td::before {
+    flex: 0 0 6.75rem;
+    color: #94a3b8;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-align: left;
+    text-transform: uppercase;
+    content: attr(data-label);
+  }
+
+  .mobile-card-table .mobile-select-cell {
+    justify-content: center;
+    padding: 0.625rem;
+  }
+
+  .mobile-card-table .mobile-select-cell::before {
+    display: none;
+  }
+
+  .mobile-card-table .mobile-action-cell > * {
+    margin-left: auto;
+  }
+
+  .mobile-card-table .mobile-empty-cell {
+    display: block;
+    padding: 2.5rem 1rem;
+    border: 0;
+    text-align: center;
+  }
+
+  .mobile-card-table .mobile-empty-cell::before {
+    display: none;
+  }
+}
+</style>

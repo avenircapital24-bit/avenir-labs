@@ -263,15 +263,6 @@ const navigationGroups = computed(() => {
             ]
         },
         {
-            title: 'MARKET INTELLIGENCE',
-            items: [
-                { name: 'Desk Brief', href: '/desk-brief', icon: '⚡' },
-                { name: 'Ownership Intel', href: '/desk-brief/ownership-intelligence', icon: '🕸️' },
-                { name: 'Avenir Terminal', href: '/desk-brief/terminal', icon: '💻' },
-                { name: 'Watchlist (BEI)', href: '/desk-brief/watchlist', icon: '🔍' }
-            ]
-        },
-        {
             title: 'RESEARCH & BERITA',
             items: [
                 { name: 'Katalog Riset', href: '/katalog', icon: '📑' },

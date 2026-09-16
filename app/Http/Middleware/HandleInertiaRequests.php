@@ -31,8 +31,18 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $user = $request->user();
+        $hasActivePremium = false;
+        $isTrial = false;
+        $isPaidSubscriber = false;
+
         if ($user) {
             $user->load(['partner', 'roles']);
+            $hasActivePremium = $user->hasActivePremium() || $user->hasRole('admin');
+            $profile = DB::table('user_profiles')->where('user_id', $user->id)->first();
+            if ($hasActivePremium) {
+                $isTrial = ($profile && $profile->subscription_package_id === 'trial');
+                $isPaidSubscriber = $user->hasAnyRole(['admin', 'tim_internal', 'mitra', 'kontributor']) || (!$isTrial && $hasActivePremium);
+            }
         }
         
         $startingSubscriptionPrice = 'Rp 99.000 / bulan';
@@ -50,6 +60,9 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'auth' => [
                 'user' => $user,
+                'hasActivePremium' => $hasActivePremium,
+                'isTrial' => $isTrial,
+                'isPaidSubscriber' => $isPaidSubscriber,
             ],
             'starting_subscription_price' => $startingSubscriptionPrice,
             'notifications' => DB::table('notifications')
@@ -67,6 +80,9 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'success' => $request->session()->get('success'),
                 'error' => $request->session()->get('error'),
+                'warning' => $request->session()->get('warning'),
+                'info' => $request->session()->get('info'),
+                'status' => $request->session()->get('status'),
                 'generated_news' => $request->session()->get('generated_news'),
                 'preview_slug' => $request->session()->get('preview_slug'),
             ],

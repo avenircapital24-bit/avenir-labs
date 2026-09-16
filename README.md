@@ -85,10 +85,10 @@ Buka dua jendela terminal terpisah:
 npm run dev
 
 # Terminal 2: PHP Local Web Server
-php artisan serve
+php artisan serve --port=8001
 ```
 
-Akses aplikasi melalui peramban web di `http://127.0.0.1:8000`.
+Akses aplikasi melalui web browser di `http://127.0.0.1:8001`.
 
 ---
 

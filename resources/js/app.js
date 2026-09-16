@@ -8,10 +8,14 @@ import { ZiggyVue } from '../../vendor/tightenco/ziggy';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
+const savedTheme = localStorage.getItem('avenir-theme');
+const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+document.documentElement.dataset.theme = savedTheme || (prefersDark ? 'dark' : 'light');
+
 // Auto reload page if dynamic Vite chunk fails to load after deployment
 window.addEventListener('error', (e) => {
     if (e.message && (
-        e.message.includes('Failed to fetch dynamically imported module') || 
+        e.message.includes('Failed to fetch dynamically imported module') ||
         e.message.includes('Importing a module script failed') ||
         e.message.includes('Loading chunk')
     )) {
@@ -34,6 +38,25 @@ createInertiaApp({
             import.meta.glob('./Pages/**/*.vue'),
         ),
     setup({ el, App, props, plugin }) {
+        // A verification link is commonly opened in a separate mail tab. Share
+        // its successful activation with any tab still showing the prompt.
+        if (new URLSearchParams(window.location.search).get('verified') === '1') {
+            const signal = {
+                userId: props.initialPage?.props?.auth?.user?.id ?? null,
+                verifiedAt: Date.now(),
+            };
+
+            localStorage.setItem('avenir:email-verified', JSON.stringify(signal));
+
+            if ('BroadcastChannel' in window) {
+                const channel = new BroadcastChannel('avenir:email-verified');
+                channel.postMessage(signal);
+                channel.close();
+            }
+
+            window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
+        }
+
         window.__vue_mounted = true;
         return createApp({ render: () => h(App, props) })
             .use(plugin)

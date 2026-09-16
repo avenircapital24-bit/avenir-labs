@@ -9,6 +9,7 @@ use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Auth\VerifyEmailController;
+use App\Http\Controllers\Auth\Verify2FAController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -34,6 +35,23 @@ Route::middleware('guest')->group(function () {
     Route::post('reset-password', [NewPasswordController::class, 'store'])
         ->name('password.store');
 });
+
+// The password-authentication flow stores the pending user in the session and
+// completes the login only after a TOTP or recovery-code check. These routes
+// intentionally remain available to that pending session rather than the
+// `auth` middleware.
+Route::get('two-factor/setup', [Verify2FAController::class, 'setup'])->name('2fa.setup');
+Route::post('two-factor/setup', [Verify2FAController::class, 'confirmSetup'])
+    ->middleware('throttle:6,1')
+    ->name('2fa.confirm-setup');
+Route::get('two-factor/challenge', [Verify2FAController::class, 'challenge'])->name('2fa.challenge');
+Route::post('two-factor/challenge', [Verify2FAController::class, 'confirmChallenge'])
+    ->middleware('throttle:6,1')
+    ->name('2fa.confirm-challenge');
+Route::get('two-factor/password-reset', [Verify2FAController::class, 'verify'])->name('2fa.verify');
+Route::post('two-factor/password-reset', [Verify2FAController::class, 'confirmVerify'])
+    ->middleware('throttle:6,1')
+    ->name('2fa.confirm-verify');
 
 
 Route::get('verify-email/{id}/{hash}', VerifyEmailController::class)

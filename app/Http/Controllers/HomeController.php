@@ -116,7 +116,7 @@ class HomeController extends Controller
             }
         }
 
-        return Inertia::render('Home', [
+        return Inertia::render('V2/Home', [
             'risetUnggulan' => $risetUnggulan,
             'insightTerbaru' => $insightTerbaru,
             'headlinesPasar' => $headlinesPasar,
@@ -183,7 +183,7 @@ class HomeController extends Controller
                 ->toArray()
             : [];
 
-        return Inertia::render('Dashboard', [
+        return Inertia::render('V2/Dashboard', [
             'researches' => $researches,
             'unlockedTickers' => $unlockedTickers
         ])->withViewData([
@@ -230,7 +230,7 @@ class HomeController extends Controller
             $profile = \Illuminate\Support\Facades\DB::table('user_profiles')
                 ->where('user_id', auth()->id())
                 ->first();
-            if (auth()->user()->hasActivePremium() || auth()->user()->hasRole("admin")) {
+            if (auth()->user()->hasAccessTo('research_desk')) {
                 $isSubscriber = true;
                 $isUnlocked = true;
             }
@@ -308,7 +308,37 @@ class HomeController extends Controller
         }
         $authorRole = $authorProfilePos ?: ($research->author_role ?: ($research->author && $research->author->hasRole('mitra') ? 'Research Partner' : 'Senior Equity Analyst'));
 
-        return Inertia::render('KatalogDetail', [
+        $content = $research->content;
+        if (!$isUnlocked && $research->is_premium) {
+            $content = $this->truncateForGuest($content);
+        }
+        $content = $this->cleanHtmlForDarkMode($content);
+
+        $relatedResearches = Research::where('id', '!=', $research->id)
+            ->when($research->sector, function ($q) use ($research) {
+                $q->orderByRaw('CASE WHEN sector = ? THEN 0 ELSE 1 END', [$research->sector]);
+            })
+            ->latest('date')
+            ->latest('id')
+            ->take(3)
+            ->get(['id', 'title', 'slug', 'ticker', 'recommendation', 'target_price', 'upside', 'sector', 'date', 'image', 'is_premium'])
+            ->map(function ($r) {
+                return [
+                    'id' => $r->id,
+                    'title' => $r->title,
+                    'slug' => $r->slug,
+                    'ticker' => $r->ticker,
+                    'recommendation' => $r->recommendation,
+                    'target_price' => $r->target_price,
+                    'upside' => $r->upside,
+                    'sector' => $r->sector,
+                    'date' => $r->date ? \Carbon\Carbon::parse($r->date)->translatedFormat('d M Y') : null,
+                    'image' => $r->image,
+                    'is_premium' => (bool) $r->is_premium,
+                ];
+            });
+
+        return Inertia::render('V2/KatalogDetail', [
             'research' => [
                 'id' => $research->id,
                 'title' => $research->title,
@@ -322,19 +352,19 @@ class HomeController extends Controller
                 'patmi' => $research->patmi,
                 'sales' => $research->sales,
                 'price' => $research->price,
-                'date' => $research->date,
+                'date' => $research->date ? \Carbon\Carbon::parse($research->date)->translatedFormat('d F Y') : ($research->created_at ? $research->created_at->translatedFormat('d F Y') : null),
                 'image' => $research->image,
                 'recommendation' => $research->recommendation,
                 'target_price' => $research->target_price,
                 'upside' => $research->upside,
                 'report_type' => $research->report_type,
-                'is_premium' => $research->is_premium,
+                'is_premium' => (bool) $research->is_premium,
                 'pdf_path' => $isUnlocked ? $research->pdf_path : null,
-                'content' => $research->content,
+                'content' => $content,
                 'author' => $research->author,
                 'author_role' => $authorRole,
-                'created_at' => $research->created_at,
-                'is_paid' => $research->is_premium,
+                'created_at' => $research->created_at ? $research->created_at->translatedFormat('d F Y') : null,
+                'is_paid' => (bool) $research->is_premium,
                 'is_unlocked' => $isUnlocked,
                 'comments' => $comments,
                 // Stats realtime
@@ -345,6 +375,7 @@ class HomeController extends Controller
                 'is_liked' => $isLiked,
                 'is_bookmarked' => $isBookmarked,
             ],
+            'relatedResearches' => $relatedResearches,
         ])->withViewData([
                     'meta' => [
                         'title' => $research->resolved_seo_title . ' | Avenir Research',
@@ -408,7 +439,7 @@ class HomeController extends Controller
             ->take(10)
             ->get();
 
-        return Inertia::render('Artikel', [
+        return Inertia::render('V2/Artikel', [
             'articles' => $articles,
             'editorPicks' => $editorPicks,
             'trendingArticles' => $trendingArticles,
@@ -455,7 +486,7 @@ class HomeController extends Controller
         $isUnlocked = false;
 
         if ($isLoggedIn) {
-            $isSubscriber = auth()->user()->hasActivePremium() || auth()->user()->hasRole('admin');
+            $isSubscriber = auth()->user()->hasAccessTo('articles');
             $isUnlocked = $isSubscriber;
         }
 
@@ -516,7 +547,7 @@ class HomeController extends Controller
             ];
         });
 
-        return Inertia::render('ArtikelDetail', [
+        return Inertia::render('V2/ArtikelDetail', [
             'article' => [
                 'id' => $article->id,
                 'title' => $article->title,
@@ -524,6 +555,7 @@ class HomeController extends Controller
                 'status' => $article->status,
                 'category' => $article->category,
                 'badge' => $article->badge,
+                'sentiment' => $article->sentiment,
                 'excerpt' => $article->excerpt,
                 'cover_image' => $article->cover_image,
                 'author' => $article->getRelation('author'),
@@ -598,26 +630,33 @@ class HomeController extends Controller
             return $content;
         }
 
+        // Premium previews deliberately contain only the first readable block.
+        // Keeping this on the server prevents the remaining article from being
+        // shipped to a browser before the reader has the required access.
+        $firstBlockEnd = function ($html) {
+            $endings = [];
+            foreach (['</p>', '</li>'] as $closingTag) {
+                $position = stripos($html, $closingTag);
+                if ($position !== false) {
+                    $endings[] = $position + strlen($closingTag);
+                }
+            }
+
+            if (empty($endings)) {
+                return null;
+            }
+
+            return min($endings);
+        };
+
         $bodyToken = '<div class="art-body">';
         $pos = strpos($content, $bodyToken);
         if ($pos !== false) {
             $afterBody = substr($content, $pos + strlen($bodyToken));
-
-            // Find the second paragraph closing tag </p>
-            $pPos = -1;
-            for ($i = 0; $i < 2; $i++) {
-                $nextP = strpos($afterBody, '</p>', $pPos + 1);
-                if ($nextP !== false) {
-                    $pPos = $nextP;
-                } else {
-                    break;
-                }
-            }
-            if ($pPos !== false && $pPos > 0) {
-                $truncatedBody = substr($afterBody, 0, $pPos + 4);
+            $blockEnd = $firstBlockEnd($afterBody);
+            if ($blockEnd !== null) {
+                $truncatedBody = substr($afterBody, 0, $blockEnd);
                 $beforeBody = substr($content, 0, $pos + strlen($bodyToken));
-
-                // Add a nice fade gradient and close the art-body div
                 return $beforeBody . $truncatedBody . '</div>';
             }
         }
@@ -628,24 +667,12 @@ class HomeController extends Controller
             $contentOffset = strlen($matches[0]);
         }
 
-        $minLen = $contentOffset + 1500;
-        if (strlen($content) <= $minLen) {
-            return $content;
+        $cutPos = $firstBlockEnd(substr($content, $contentOffset));
+        if ($cutPos !== null) {
+            $cutPos += $contentOffset;
         }
 
-        $pPos = strpos($content, '</p>', $minLen);
-        $divPos = strpos($content, '</div>', $minLen);
-        
-        $cutPos = false;
-        if ($pPos !== false && $divPos !== false) {
-            $cutPos = min($pPos + 4, $divPos + 6);
-        } elseif ($pPos !== false) {
-            $cutPos = $pPos + 4;
-        } elseif ($divPos !== false) {
-            $cutPos = $divPos + 6;
-        }
-
-        if ($cutPos !== false) {
+        if ($cutPos !== null) {
             $truncated = substr($content, 0, $cutPos);
             // Ensure main container wrapper is closed if opened
             $openDivs = substr_count($truncated, '<div');
@@ -657,7 +684,7 @@ class HomeController extends Controller
         }
 
         // Fallback to strip_tags if no safe HTML boundary is found
-        return '<p>' . \Illuminate\Support\Str::limit(strip_tags($content), 2000) . '</p>';
+        return '<p>' . \Illuminate\Support\Str::limit(strip_tags($content), 500) . '</p>';
     }
 
     /**
@@ -727,7 +754,7 @@ class HomeController extends Controller
         $watchlistStr = $settings['market_watchlist_tickers'] ?? 'BBRI.JK, TLKM.JK, ASII.JK, MDKA.JK';
         $trendingStr = $settings['market_trending_tickers'] ?? 'BBRI.JK, TLKM.JK, ASII.JK, MDKA.JK, AMMN.JK, GOTO.JK';
 
-        return Inertia::render('News', [
+        return Inertia::render('V2/News', [
             'newsList' => $newsList,
             'marketData' => $marketData,
             'marketConfig' => [
@@ -769,7 +796,7 @@ class HomeController extends Controller
         $isUnlocked = false;
 
         if ($isLoggedIn) {
-            $isSubscriber = auth()->user()->hasActivePremium() || auth()->user()->hasRole('admin');
+            $isSubscriber = auth()->user()->hasAccessTo('market_news');
         }
 
         $content = $news->content;
@@ -791,7 +818,24 @@ class HomeController extends Controller
 
         $content = $this->cleanHtmlForDarkMode($content);
 
-        return Inertia::render('NewsDetail', [
+        $relatedNews = News::query()
+            ->where('status', 'published')
+            ->whereKeyNot($news->getKey())
+            ->when($news->category, fn ($query, $category) => $query
+                ->orderByRaw('CASE WHEN category = ? THEN 0 ELSE 1 END', [$category]))
+            ->orderByDesc('published_at')
+            ->limit(3)
+            ->get(['id', 'title', 'slug', 'category', 'published_at', 'is_paid'])
+            ->map(fn ($item) => [
+                'id' => $item->id,
+                'title' => $item->title,
+                'slug' => $item->slug,
+                'category' => $item->category,
+                'published_at' => $item->published_at?->format('d M Y'),
+                'is_paid' => (bool) $item->is_paid,
+            ]);
+
+        return Inertia::render('V2/NewsDetail', [
             'news' => [
                 'title' => $news->title,
                 'slug' => $news->slug,
@@ -804,7 +848,8 @@ class HomeController extends Controller
                 'author' => $news->author,
                 'is_paid' => $isPaid,
                 'is_unlocked' => $isUnlocked,
-            ]
+            ],
+            'relatedNews' => $relatedNews,
         ])->withViewData([
                     'meta' => [
                         'title' => $news->resolved_seo_title . ' | Avenir Research',
@@ -836,7 +881,7 @@ class HomeController extends Controller
      */
     public function tentang()
     {
-        return Inertia::render('About')->withViewData([
+        return Inertia::render('V2/About')->withViewData([
             'meta' => [
                 'title' => 'Tentang Kami | Avenir Research',
                 'description' => 'Pelajari lebih lanjut tentang visi, misi, dan tim profesional di balik Avenir Research.',
@@ -882,7 +927,7 @@ class HomeController extends Controller
             ];
         });
 
-        return Inertia::render('Partners', [
+        return Inertia::render('V2/Partners', [
             'contributors' => $contributors
         ])->withViewData([
             'meta' => [
@@ -900,6 +945,8 @@ class HomeController extends Controller
         $status = 'free'; // default
         $pendingSubmission = null;
         $isSubscriber = false;
+        $activeSubscriptionKey = null;
+        $activeSubscriptionPackageId = null;
 
         $isEligibleForTrial = true;
         if (auth()->check()) {
@@ -914,9 +961,17 @@ class HomeController extends Controller
                 $isEligibleForTrial = false;
             }
 
-            if (auth()->user()->hasActivePremium() || auth()->user()->hasRole("admin")) {
+            $hasActiveSubscription = $user->hasActivePremium();
+
+            if ($hasActiveSubscription || $user->hasRole("admin")) {
                 $isSubscriber = true;
                 $status = 'active';
+                if ($hasActiveSubscription) {
+                    $activeSubscriptionPackageId = $user->activeSubscriptionPackageId();
+                    $activeSubscriptionKey = $profile?->subscription_ends_at
+                        ? \Carbon\Carbon::parse($profile->subscription_ends_at)->toIso8601String()
+                        : 'permanent';
+                }
             }
 
             // Check if there is a pending payment submission
@@ -976,9 +1031,11 @@ class HomeController extends Controller
             ]);
         }
 
-        return Inertia::render('Subscription', [
+        return Inertia::render('V2/Subscription', [
             'status' => $status,
             'isSubscriber' => $isSubscriber,
+            'activeSubscriptionKey' => $activeSubscriptionKey,
+            'activeSubscriptionPackageId' => $activeSubscriptionPackageId,
             'packages' => $packages,
             'bankAccountInfo' => \App\Models\Setting::getValue('bank_account_info', 'Marta Fikri 3370748356 bank BCA'),
             'pendingSubmission' => $pendingSubmission ? [
@@ -1013,6 +1070,7 @@ class HomeController extends Controller
             ['user_id' => $user->id],
             [
                 'is_subscriber' => true,
+                'subscription_package_id' => 'trial',
                 'subscription_ends_at' => now()->addDays(7),
                 'updated_at' => now(),
             ]
@@ -1192,7 +1250,7 @@ class HomeController extends Controller
         $isUnlocked = false;
 
         if (auth()->check()) {
-            if (auth()->user()->hasActivePremium() || auth()->user()->hasRole("admin")) {
+            if (auth()->user()->hasAccessTo('research_desk')) {
                 $isSubscriber = true;
                 $isUnlocked = true;
             }
@@ -1275,7 +1333,7 @@ class HomeController extends Controller
             'type'        => 'website',
         ];
 
-        return \Inertia\Inertia::render('PrivacyPolicy', compact('meta'));
+        return \Inertia\Inertia::render('V2/PrivacyPolicy', compact('meta'));
     }
 
     /**
@@ -1289,6 +1347,6 @@ class HomeController extends Controller
             'type'        => 'website',
         ];
 
-        return \Inertia\Inertia::render('SyaratPenggunaan', compact('meta'));
+        return \Inertia\Inertia::render('V2/SyaratPenggunaan', compact('meta'));
     }
 }

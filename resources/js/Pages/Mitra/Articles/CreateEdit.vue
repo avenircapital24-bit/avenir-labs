@@ -53,6 +53,7 @@ const form = useForm({
   title: props.article?.title || '',
   category: props.article?.category || 'Edukasi',
   badge: props.article?.badge || '',
+  sentiment: props.article?.sentiment || '',
   excerpt: props.article?.excerpt || '',
   content: props.article?.content || '',
   is_paid: true,
@@ -1844,6 +1845,16 @@ const insertManualChart = () => {
                 class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-650 focus:outline-none focus:border-emerald-500 transition-all"
                 placeholder="Contoh: Hot, Trending, Info"
               />
+            </div>
+
+            <div class="space-y-1">
+              <label for="sentiment" class="text-xs font-bold text-slate-400 uppercase tracking-wider">Sentimen</label>
+              <select id="sentiment" v-model="form.sentiment" class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500 transition-all">
+                <option value="">Tidak ditampilkan</option>
+                <option value="positive">Positif</option>
+                <option value="neutral">Netral</option>
+                <option value="negative">Negatif</option>
+              </select>
             </div>
 
             <!-- Status -->

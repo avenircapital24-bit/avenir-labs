@@ -3,12 +3,15 @@
   Halaman Utama Fitur Watchlist Screener 1:1 Avenir-Watchlist-8.html
 -->
 <template>
-    <Head>
+    <Head v-if="!bare">
         <title>Watchlist Screener Harian BEI · Avenir Research</title>
         <meta name="description" content="Screener harian saham Bursa Efek Indonesia (BEI) berbasis 29 strategi teknikal dan fundamental laporan keuangan kuartalan oleh Avenir Research." />
     </Head>
 
-    <AppLayout title="Watchlist Screener Harian BEI · Avenir Research">
+    <component
+        :is="bare ? 'div' : AppLayout"
+        :title="bare ? undefined : 'Watchlist Screener Harian BEI · Avenir Research'"
+    >
         <div class="page-container">
             <!-- Header Section -->
             <WatchlistHeader 
@@ -102,7 +105,7 @@
                 @close="closeStockModal"
             />
         </div>
-    </AppLayout>
+    </component>
 </template>
 
 <script setup>
@@ -123,6 +126,7 @@ const props = defineProps({
         type: Object,
         default: () => ({}),
     },
+    bare: { type: Boolean, default: false },
 });
 
 const currentMode = ref('trading');

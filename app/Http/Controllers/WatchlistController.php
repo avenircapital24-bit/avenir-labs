@@ -42,7 +42,7 @@ class WatchlistController extends Controller
         $this->ensureKinerjaKonsensusData($data);
         $this->attachLogosToWatchlist($data);
 
-        return Inertia::render('Watchlist/Index', [
+        return Inertia::render('V2/Watchlist', [
             'watchlist' => $data,
         ]);
     }
@@ -56,7 +56,7 @@ class WatchlistController extends Controller
         $user = auth()->user();
         $watchlists = $user ? $user->watchlists()->with('ticker')->latest()->get() : [];
 
-        return Inertia::render('Watchlist/Personal', [
+        return Inertia::render('V2/PersonalWatchlist', [
             'watchlists' => $watchlists,
         ]);
     }

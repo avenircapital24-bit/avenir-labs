@@ -44,6 +44,7 @@ const props = defineProps({
   macroCycle: { type: Object, default: null },
   fearGreed: { type: Object, default: null },
   processingStatus: { type: Object, default: () => ({ is_processing: false }) },
+  bare: { type: Boolean, default: false },
 });
 
 // ──────────────────────────────────────────────
@@ -753,7 +754,7 @@ function getConfClass(label) {
         <meta name="ICBM" content="-0.789275, 113.921327" />
         <meta name="language" content="id-ID" />
     </Head>
-  <AppLayout>
+  <component :is="bare ? 'div' : AppLayout">
     <Head title="Desk Brief - Avenir" />
     
     <!-- Professional Full-Screen App Loader -->
@@ -1127,8 +1128,7 @@ function getConfClass(label) {
       </div>
     </div>
   </div>
-
-  </AppLayout>
+  </component>
 </template>
 
 <style scoped>
@@ -1175,7 +1175,7 @@ function getConfClass(label) {
 .bell{width:18px;height:18px;border:1.6px solid var(--muted);border-radius:6px 6px 0 0}
 
 /* ---------------- page header ---------------- */
-.phead{max-width:1200px;margin:0 auto;padding:20px 26px 16px;display:flex;align-items:flex-start;justify-content:space-between;border-bottom:1px solid var(--line)}
+.phead{max-width:1440px;margin:0 auto;padding:20px 24px 16px;display:flex;align-items:flex-start;justify-content:space-between;border-bottom:1px solid var(--line)}
 .crumb{font-size:11px;color:var(--muted);margin-bottom:7px}
 .crumb b{color:var(--green)}
 .ptitle{font-size:26px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
@@ -1191,7 +1191,7 @@ function getConfClass(label) {
 .btn.dots{background:#161616;border:1px solid var(--line2);color:var(--muted);padding:8px 11px}
 
 /* ---------------- hero band ---------------- */
-.wrap{max-width:1200px;margin:0 auto;padding:18px 26px 30px}
+.wrap{max-width:1440px;margin:0 auto;padding:18px 24px 30px}
 .hero{background:linear-gradient(180deg,#141414,#111);border:1px solid var(--line2);border-radius:12px;padding:20px 24px;display:grid;grid-template-columns:248px 1fr 396px;gap:26px;position:relative;overflow:hidden}
 .hero::after{content:"";position:absolute;right:-60px;top:-60px;width:260px;height:260px;border:1px solid rgba(70,196,110,.10);border-radius:50%}
 .vlab-verdict .lab{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:600}
