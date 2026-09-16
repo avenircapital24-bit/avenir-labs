@@ -51,7 +51,7 @@ class ProfileController extends Controller
             }
         }
 
-        return Inertia::render('Profile/Edit', [
+        return Inertia::render('V2/Profile', [
             'mustVerifyEmail' => $user instanceof MustVerifyEmail,
             'status' => session('status'),
             'hasActivePremium' => $hasActivePremium,

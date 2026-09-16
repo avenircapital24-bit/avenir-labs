@@ -167,8 +167,8 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
     <NewMarketStrip />
 
     <main id="news-main" tabindex="-1" class="mx-auto w-full max-w-[1440px] border-x border-brand-border bg-brand-surface">
-      <header class="grid gap-8 border-b border-brand-border px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-[minmax(260px,0.78fr)_minmax(0,1.9fr)] lg:items-stretch lg:gap-16 lg:px-12 lg:py-20">
-        <div class="lg:col-start-2 lg:row-start-1 lg:self-center">
+      <header class="grid gap-8 border-b border-brand-border px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-[minmax(0,1.9fr)_minmax(260px,0.78fr)] lg:items-stretch lg:gap-16 lg:px-12 lg:py-20">
+        <div class="lg:col-start-1 lg:row-start-1 lg:self-center">
           <p class="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-brand-emerald">Avenir newsroom</p>
           <h1 class="max-w-[12ch] text-[clamp(2.8rem,7vw,6.8rem)] font-black leading-[0.9] tracking-[-0.065em] text-brand-ink">
             Berita pasar, tanpa kebisingan.
@@ -178,7 +178,7 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
           </p>
         </div>
 
-        <aside class="relative overflow-hidden bg-[#101713] p-6 text-white sm:p-7 lg:col-start-1 lg:row-start-1 lg:flex lg:min-h-[360px] lg:flex-col lg:justify-between" aria-label="Penawaran trial Avenir Research">
+        <aside class="relative overflow-hidden bg-[#101713] p-6 text-white sm:p-7 lg:col-start-2 lg:row-start-1 lg:flex lg:min-h-[360px] lg:flex-col lg:justify-between" aria-label="Penawaran trial Avenir Research">
           <span class="pointer-events-none absolute -right-2 -top-8 select-none font-mono text-[8.5rem] font-bold leading-none tracking-[-0.12em] text-white/[0.055] sm:text-[10rem]" aria-hidden="true">07</span>
 
           <div class="relative">
@@ -197,10 +197,10 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
               <span>Tidak diperpanjang otomatis</span>
             </div>
             <Link
-              href="/langganan"
+              :href="user ? '/langganan' : '/register'"
               class="v2-cta-button group inline-flex min-h-11 w-full items-center justify-between bg-emerald-400 px-4 text-[12px] font-black text-[#07110b] transition duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:bg-white active:translate-y-px"
             >
-              <span>Mulai trial gratis</span>
+              <span>{{ user ? 'Mulai trial gratis' : 'Daftar & Mulai Trial' }}</span>
               <ArrowRight :size="15" :stroke-width="2" class="transition-transform duration-300 group-hover:translate-x-1" aria-hidden="true" />
             </Link>
           </div>

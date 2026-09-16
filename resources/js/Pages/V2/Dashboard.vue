@@ -184,8 +184,8 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
                   <span><b class="block text-white">{{ featuredReport.upside || '-' }}</b>Upside</span>
                 </div>
               </Link>
-              <Link href="/langganan" class="v2-cta-button mt-7 inline-flex min-h-11 items-center justify-between bg-emerald-400 px-4 text-xs font-black text-[#07110b] transition hover:bg-white active:translate-y-px">
-                Mulai trial 7 hari
+              <Link :href="user ? '/langganan' : '/register'" class="v2-cta-button mt-7 inline-flex min-h-11 items-center justify-between bg-emerald-400 px-4 text-xs font-black text-[#07110b] transition hover:bg-white active:translate-y-px">
+                {{ user ? 'Mulai trial 7 hari' : 'Daftar & Mulai Trial' }}
                 <ArrowRight :size="15" :stroke-width="2" aria-hidden="true" />
               </Link>
             </div>

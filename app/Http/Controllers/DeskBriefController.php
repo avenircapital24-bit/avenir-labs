@@ -50,7 +50,7 @@ class DeskBriefController extends Controller
 
         $manualInputs = \App\Models\OwnershipManualInput::all()->keyBy('ticker');
 
-        return Inertia::render('OwnershipIntelligence/Index', [
+        return Inertia::render('V2/OwnershipIntelligence', [
             'dataUrl' => $dataUrl,
             'historyUrl' => $historyUrl,
             'manualInputs' => $manualInputs
@@ -65,7 +65,7 @@ class DeskBriefController extends Controller
     public function terminal(\Illuminate\Http\Request $request)
     {
         $symbol = strtoupper(trim($request->query('symbol', $request->query('s', ''))));
-        return Inertia::render('AvenirTerminal/Index', [
+        return Inertia::render('V2/Terminal', [
             'symbol' => $symbol
         ]);
     }
@@ -1039,7 +1039,7 @@ class DeskBriefController extends Controller
 
             $macroFg = $this->getMacroAndFearGreed($date);
 
-            return Inertia::render('DeskBrief/Index', [
+            return Inertia::render('V2/DeskBrief', [
             'date' => $date,
             'isPreview' => $previewId && $latestBrief && $latestBrief->status !== 'published',
             'deskBrief' => $latestBrief,

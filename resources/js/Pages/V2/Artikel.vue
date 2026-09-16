@@ -136,7 +136,7 @@ const loadMore = () => { visibleCount.value += 6; };
         </div>
 
         <aside class="relative isolate overflow-hidden bg-[#101713] p-6 text-white sm:p-7 lg:col-start-2 lg:row-start-1 lg:flex lg:min-h-[360px] lg:flex-col lg:justify-between" aria-label="Penawaran trial Avenir Research">
-          <img src="/images/news/market-chart.webp" alt="Grafik candlestick pergerakan pasar" class="absolute inset-0 -z-20 h-full w-full object-cover opacity-35" loading="eager">
+          <img src="/images/market-chart.webp" alt="Grafik candlestick pergerakan pasar" class="absolute inset-0 -z-20 h-full w-full object-cover opacity-35" loading="eager">
           <span class="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(8,18,12,0.38)_0%,rgba(8,18,12,0.94)_72%)]" aria-hidden="true"></span>
           <span class="pointer-events-none absolute -right-2 -top-8 select-none font-mono text-[8.5rem] font-bold leading-none tracking-[-0.12em] text-white/[0.08] sm:text-[10rem]" aria-hidden="true">07</span>
           <div class="relative">
@@ -153,8 +153,8 @@ const loadMore = () => { visibleCount.value += 6; };
               <span>Tanpa kartu kredit</span>
               <span>Tidak diperpanjang otomatis</span>
             </div>
-            <Link href="/langganan" class="v2-cta-button group inline-flex min-h-11 w-full items-center justify-between bg-emerald-400 px-4 text-[12px] font-black text-[#07110b] transition duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:bg-white active:translate-y-px">
-              <span>Mulai trial gratis</span>
+            <Link :href="user ? '/langganan' : '/register'" class="v2-cta-button group inline-flex min-h-11 w-full items-center justify-between bg-emerald-400 px-4 text-[12px] font-black text-[#07110b] transition duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:bg-white active:translate-y-px">
+              <span>{{ user ? 'Mulai trial gratis' : 'Daftar & Mulai Trial' }}</span>
               <ArrowRight :size="15" :stroke-width="2" class="transition-transform duration-300 group-hover:translate-x-1" aria-hidden="true" />
             </Link>
           </div>

@@ -116,7 +116,7 @@ class HomeController extends Controller
             }
         }
 
-        return Inertia::render('Home', [
+        return Inertia::render('V2/Home', [
             'risetUnggulan' => $risetUnggulan,
             'insightTerbaru' => $insightTerbaru,
             'headlinesPasar' => $headlinesPasar,
@@ -183,7 +183,7 @@ class HomeController extends Controller
                 ->toArray()
             : [];
 
-        return Inertia::render('Dashboard', [
+        return Inertia::render('V2/Dashboard', [
             'researches' => $researches,
             'unlockedTickers' => $unlockedTickers
         ])->withViewData([
@@ -408,7 +408,7 @@ class HomeController extends Controller
             ->take(10)
             ->get();
 
-        return Inertia::render('Artikel', [
+        return Inertia::render('V2/Artikel', [
             'articles' => $articles,
             'editorPicks' => $editorPicks,
             'trendingArticles' => $trendingArticles,
@@ -516,7 +516,7 @@ class HomeController extends Controller
             ];
         });
 
-        return Inertia::render('ArtikelDetail', [
+        return Inertia::render('V2/ArtikelDetail', [
             'article' => [
                 'id' => $article->id,
                 'title' => $article->title,
@@ -727,7 +727,7 @@ class HomeController extends Controller
         $watchlistStr = $settings['market_watchlist_tickers'] ?? 'BBRI.JK, TLKM.JK, ASII.JK, MDKA.JK';
         $trendingStr = $settings['market_trending_tickers'] ?? 'BBRI.JK, TLKM.JK, ASII.JK, MDKA.JK, AMMN.JK, GOTO.JK';
 
-        return Inertia::render('News', [
+        return Inertia::render('V2/News', [
             'newsList' => $newsList,
             'marketData' => $marketData,
             'marketConfig' => [
@@ -791,7 +791,24 @@ class HomeController extends Controller
 
         $content = $this->cleanHtmlForDarkMode($content);
 
-        return Inertia::render('NewsDetail', [
+        $relatedNews = News::query()
+            ->where('status', 'published')
+            ->whereKeyNot($news->getKey())
+            ->when($news->category, fn ($query, $category) => $query
+                ->orderByRaw('CASE WHEN category = ? THEN 0 ELSE 1 END', [$category]))
+            ->orderByDesc('published_at')
+            ->limit(3)
+            ->get(['id', 'title', 'slug', 'category', 'published_at', 'is_paid'])
+            ->map(fn ($item) => [
+                'id' => $item->id,
+                'title' => $item->title,
+                'slug' => $item->slug,
+                'category' => $item->category,
+                'published_at' => $item->published_at?->format('d M Y'),
+                'is_paid' => (bool) $item->is_paid,
+            ]);
+
+        return Inertia::render('V2/NewsDetail', [
             'news' => [
                 'title' => $news->title,
                 'slug' => $news->slug,
@@ -804,7 +821,8 @@ class HomeController extends Controller
                 'author' => $news->author,
                 'is_paid' => $isPaid,
                 'is_unlocked' => $isUnlocked,
-            ]
+            ],
+            'relatedNews' => $relatedNews,
         ])->withViewData([
                     'meta' => [
                         'title' => $news->resolved_seo_title . ' | Avenir Research',
@@ -836,7 +854,7 @@ class HomeController extends Controller
      */
     public function tentang()
     {
-        return Inertia::render('About')->withViewData([
+        return Inertia::render('V2/About')->withViewData([
             'meta' => [
                 'title' => 'Tentang Kami | Avenir Research',
                 'description' => 'Pelajari lebih lanjut tentang visi, misi, dan tim profesional di balik Avenir Research.',
@@ -882,7 +900,7 @@ class HomeController extends Controller
             ];
         });
 
-        return Inertia::render('Partners', [
+        return Inertia::render('V2/Partners', [
             'contributors' => $contributors
         ])->withViewData([
             'meta' => [
@@ -986,7 +1004,7 @@ class HomeController extends Controller
             ]);
         }
 
-        return Inertia::render('Subscription', [
+        return Inertia::render('V2/Subscription', [
             'status' => $status,
             'isSubscriber' => $isSubscriber,
             'activeSubscriptionKey' => $activeSubscriptionKey,
@@ -1288,7 +1306,7 @@ class HomeController extends Controller
             'type'        => 'website',
         ];
 
-        return \Inertia\Inertia::render('PrivacyPolicy', compact('meta'));
+        return \Inertia\Inertia::render('V2/PrivacyPolicy', compact('meta'));
     }
 
     /**
@@ -1302,6 +1320,6 @@ class HomeController extends Controller
             'type'        => 'website',
         ];
 
-        return \Inertia\Inertia::render('SyaratPenggunaan', compact('meta'));
+        return \Inertia\Inertia::render('V2/SyaratPenggunaan', compact('meta'));
     }
 }
