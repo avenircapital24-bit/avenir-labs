@@ -3767,109 +3767,6 @@ function dpOpen(dates, currentDate, onDone, currentAgg) {
   document.querySelectorAll('.av-dp-overlay, .rng-pop').forEach(x => x.remove());
   if (!dates || !dates.length) return;
 
-  if (!document.getElementById('av-dp-styles')) {
-    const st = document.createElement('style');
-    st.id = 'av-dp-styles';
-    st.textContent = `
-      .av-dp-overlay {
-        position: fixed !important; inset: 0 !important; top: 0 !important; left: 0 !important;
-        width: 100vw !important; height: 100vh !important;
-        background: rgba(0, 0, 0, 0.75) !important;
-        backdrop-filter: blur(4px) !important;
-        -webkit-backdrop-filter: blur(4px) !important;
-        z-index: 999999 !important;
-        display: flex !important; align-items: center !important; justify-content: center !important;
-        padding: 16px !important; box-sizing: border-box !important;
-      }
-      .av-dp-pop {
-        background: #111816 !important; border: 1px solid #243530 !important;
-        border-radius: 16px !important; box-shadow: 0 25px 70px rgba(0,0,0,0.9), 0 0 0 1px rgba(255,255,255,0.06) !important;
-        color: #e7efe9 !important; width: 100% !important; max-width: 600px !important;
-        padding: 22px 24px !important; box-sizing: border-box !important; position: relative !important;
-        font-family: Arial, Helvetica, sans-serif !important;
-      }
-      .av-dp-header {
-        display: flex !important; align-items: center !important; justify-content: space-between !important;
-        margin-bottom: 18px !important; width: 100% !important;
-      }
-      .av-dp-nav-group { display: flex !important; align-items: center !important; gap: 4px !important; }
-      .av-dp-nav-btn {
-        width: 30px !important; height: 30px !important; border-radius: 8px !important;
-        border: 1px solid #283934 !important; background: #16221f !important; color: #cdd8d4 !important;
-        display: inline-flex !important; align-items: center !important; justify-content: center !important;
-        cursor: pointer !important; font-size: 13px !important; font-weight: 700 !important; transition: all 0.15s !important;
-      }
-      .av-dp-nav-btn:hover { background: #233530 !important; color: #35d06f !important; border-color: #35d06f !important; }
-      .av-dp-month-titles {
-        display: flex !important; flex: 1 !important; justify-content: space-around !important;
-        font-size: 14px !important; font-weight: 700 !important; color: #e7efe9 !important; letter-spacing: -0.01em !important;
-      }
-      .av-dp-calendars-grid {
-        display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 24px !important; width: 100% !important;
-      }
-      @media (max-width: 580px) {
-        .av-dp-calendars-grid { grid-template-columns: 1fr !important; gap: 16px !important; }
-        .av-dp-calendars-grid .av-dp-month:last-child { display: none !important; }
-        .av-dp-month-titles .av-dp-mtitle:last-child { display: none !important; }
-        .av-dp-presets { grid-template-columns: repeat(2, 1fr) !important; }
-      }
-      .av-dp-month { display: flex !important; flex-direction: column !important; }
-      .av-dp-month-name {
-        font-size: 13.5px !important; font-weight: 700 !important; color: #e7efe9 !important;
-        text-align: center !important; margin-bottom: 12px !important;
-      }
-      .av-dp-weekdays {
-        display: grid !important; grid-template-columns: repeat(7, 1fr) !important;
-        text-align: center !important; font-size: 11px !important; font-weight: 600 !important;
-        color: #8fa09a !important; margin-bottom: 8px !important;
-      }
-      .av-dp-days {
-        display: grid !important; grid-template-columns: repeat(7, 1fr) !important;
-        row-gap: 4px !important; width: 100% !important;
-      }
-      .av-dp-day-cell {
-        height: 32px !important; display: flex !important; align-items: center !important; justify-content: center !important; position: relative !important;
-      }
-      .av-dp-day-cell.in-range { background: rgba(53, 208, 111, 0.12) !important; }
-      .av-dp-day-cell.range-start {
-        border-top-left-radius: 50% !important; border-bottom-left-radius: 50% !important; background: rgba(53, 208, 111, 0.12) !important;
-      }
-      .av-dp-day-cell.range-end {
-        border-top-right-radius: 50% !important; border-bottom-right-radius: 50% !important; background: rgba(53, 208, 111, 0.12) !important;
-      }
-      .av-dp-day-btn {
-        width: 30px !important; height: 30px !important; border-radius: 50% !important; border: none !important;
-        background: transparent !important; color: #e7efe9 !important; font-size: 12px !important;
-        display: flex !important; align-items: center !important; justify-content: center !important;
-        cursor: pointer !important; transition: all 0.12s ease !important; position: relative !important; z-index: 2 !important;
-      }
-      .av-dp-day-btn:hover:not(:disabled) { background: #23322d !important; color: #35d06f !important; }
-      .av-dp-day-btn.selected {
-        background: #35d06f !important; color: #070b0a !important; font-weight: 800 !important;
-        box-shadow: 0 0 10px rgba(53, 208, 111, 0.45) !important;
-      }
-      .av-dp-day-btn:disabled, .av-dp-day-btn.disabled {
-        color: #43544f !important; cursor: not-allowed !important; opacity: 0.35 !important;
-      }
-      .av-dp-presets {
-        margin-top: 18px !important; padding-top: 14px !important; border-top: 1px solid #23322d !important;
-        display: grid !important; grid-template-columns: repeat(5, 1fr) !important; gap: 7px !important; width: 100% !important;
-      }
-      .av-dp-pill {
-        padding: 6px 0 !important; text-align: center !important; border-radius: 9999px !important;
-        border: 1px solid #283934 !important; background: #16221f !important; color: #cdd8d4 !important;
-        font-size: 11px !important; font-weight: 600 !important; cursor: pointer !important;
-        transition: all 0.15s ease !important; white-space: nowrap !important; box-sizing: border-box !important;
-      }
-      .av-dp-pill:hover { border-color: #35d06f !important; color: #35d06f !important; background: rgba(53, 208, 111, 0.12) !important; }
-      .av-dp-pill.active {
-        border-color: #35d06f !important; color: #35d06f !important; background: rgba(53, 208, 111, 0.14) !important;
-        font-weight: 700 !important; box-shadow: 0 0 10px rgba(53, 208, 111, 0.2) !important;
-      }
-    `;
-    document.head.appendChild(st);
-  }
-
   const curDate = (currentDate && dates.includes(currentDate)) ? currentDate : dates[dates.length - 1];
   const [yInit, mInit] = curDate.split('-').map(Number);
 
@@ -3880,9 +3777,237 @@ function dpOpen(dates, currentDate, onDone, currentAgg) {
 
   const overlay = document.createElement('div');
   overlay.className = 'av-dp-overlay';
+  overlay.style.cssText = 'position:fixed !important;top:0 !important;left:0 !important;right:0 !important;bottom:0 !important;width:100vw !important;height:100vh !important;background:rgba(0,0,0,0.65) !important;backdrop-filter:blur(3px) !important;-webkit-backdrop-filter:blur(3px) !important;z-index:999999 !important;display:flex !important;align-items:center !important;justify-content:center !important;padding:16px !important;box-sizing:border-box !important;';
 
   const pop = document.createElement('div');
   pop.className = 'av-dp-pop';
+  pop.style.cssText = 'background:#ffffff !important;color:#1e293b !important;width:100% !important;max-width:580px !important;border-radius:14px !important;box-shadow:0 24px 64px rgba(0,0,0,0.4),0 0 0 1px rgba(0,0,0,0.06) !important;padding:20px 22px !important;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif !important;box-sizing:border-box !important;position:relative !important;';
+
+  const MONTH_NAMES = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+
+  function getRangeDates(targetDate, aggN) {
+    if (!aggN || aggN <= 0) return { start: targetDate, end: targetDate, inRangeSet: new Set([targetDate]) };
+    const idx = dates.indexOf(targetDate);
+    if (idx === -1) return { start: targetDate, end: targetDate, inRangeSet: new Set([targetDate]) };
+    const startIdx = Math.max(0, idx - aggN + 1);
+    const startDate = dates[startIdx];
+    const inRange = new Set(dates.slice(startIdx, idx + 1));
+    return { start: startDate, end: targetDate, inRangeSet: inRange };
+  }
+
+  function renderMonth(y, m, rangeInfo) {
+    const firstDay = new Date(y, m, 1).getDay(); // 0 = Sun
+    const daysInMonth = new Date(y, m + 1, 0).getDate();
+    const mName = MONTH_NAMES[m];
+
+    let html = '<div style="display:flex !important;flex-direction:column !important;">';
+    html += `<div style="font-size:13px !important;font-weight:700 !important;color:#0f172a !important;text-align:center !important;margin-bottom:10px !important;">${mName} ${y}</div>`;
+    html += '<div style="display:grid !important;grid-template-columns:repeat(7,1fr) !important;text-align:center !important;font-size:11px !important;font-weight:600 !important;color:#94a3b8 !important;margin-bottom:6px !important;">' +
+      WEEKDAYS.map(w => `<span style="display:block !important;text-align:center !important;padding:2px 0 !important;">${w}</span>`).join('') +
+      '</div>';
+    html += '<div style="display:grid !important;grid-template-columns:repeat(7,1fr) !important;row-gap:3px !important;">';
+
+    for (let i = 0; i < firstDay; i++) {
+      html += '<div style="height:30px !important;"></div>';
+    }
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const isTradingDay = dates.includes(dStr);
+      const isSelected = dStr === activeDate;
+      const isInRange = rangeInfo.inRangeSet.has(dStr);
+      const isStart = dStr === rangeInfo.start && rangeInfo.start !== rangeInfo.end;
+      const isEnd = dStr === rangeInfo.end && rangeInfo.start !== rangeInfo.end;
+
+      let cellStyle = 'height:30px !important;display:flex !important;align-items:center !important;justify-content:center !important;position:relative !important;';
+      if (isStart) cellStyle += 'background:#e6f7f0 !important;border-top-left-radius:50% !important;border-bottom-left-radius:50% !important;';
+      else if (isEnd) cellStyle += 'background:#e6f7f0 !important;border-top-right-radius:50% !important;border-bottom-right-radius:50% !important;';
+      else if (isInRange && rangeInfo.start !== rangeInfo.end) cellStyle += 'background:#e6f7f0 !important;';
+
+      let btnStyle = 'width:28px !important;height:28px !important;min-width:28px !important;max-width:28px !important;min-height:28px !important;max-height:28px !important;border-radius:50% !important;border:none !important;background:transparent !important;color:#1e293b !important;font-size:12px !important;font-weight:500 !important;display:flex !important;align-items:center !important;justify-content:center !important;cursor:pointer !important;padding:0 !important;margin:0 auto !important;box-sizing:border-box !important;transition:all 0.12s ease !important;';
+
+      if (isSelected || (isInRange && (dStr === rangeInfo.start || dStr === rangeInfo.end))) {
+        btnStyle += 'background:#00aa5b !important;color:#ffffff !important;font-weight:700 !important;box-shadow:0 2px 8px rgba(0,170,91,0.45) !important;';
+      } else if (!isTradingDay) {
+        btnStyle += 'color:#cbd5e1 !important;cursor:default !important;opacity:0.4 !important;';
+      }
+
+      html += `<div style="${cellStyle}">` +
+        `<button class="av-dp-day-btn" style="${btnStyle}" data-date="${dStr}"${!isTradingDay ? ' disabled' : ''}>${d}</button>` +
+        `</div>`;
+    }
+
+    html += '</div></div>';
+    return html;
+  }
+
+  function render() {
+    const nextMonth = (viewMonth + 1) % 12;
+    const nextYear = viewMonth === 11 ? viewYear + 1 : viewYear;
+    const rangeInfo = getRangeDates(activeDate, activeAgg);
+
+    const m1Name = `${MONTH_NAMES[viewMonth]} ${viewYear}`;
+    const m2Name = `${MONTH_NAMES[nextMonth]} ${nextYear}`;
+
+    const presets = [
+      { id: 'latest', label: 'Latest', match: (activeDate === dates[dates.length - 1] && activeAgg === 0) },
+      { id: 'prev_day', label: 'Prev Day', match: false },
+      { id: 'last_7d', label: 'Last 7D', match: (activeAgg === 5) },
+      { id: 'this_month', label: 'This Month', match: false },
+      { id: 'prev_month', label: 'Prev Month', match: false },
+      { id: 'last_1m', label: 'Last 1M', match: (activeAgg === 20) },
+      { id: 'last_3m', label: 'Last 3M', match: (activeAgg === 60) },
+      { id: 'last_6m', label: 'Last 6M', match: (activeAgg === 120) },
+      { id: 'ytd', label: 'Year to Date', match: false },
+      { id: 'last_1y', label: 'Last 1Y', match: (activeAgg === 240) }
+    ];
+
+    pop.innerHTML = `
+      <div style="display:flex !important;align-items:center !important;justify-content:space-between !important;margin-bottom:14px !important;padding:0 2px !important;">
+        <div style="display:flex !important;gap:4px !important;">
+          <button data-act="prev-yr" title="1 Tahun Sebelumnya" style="width:28px !important;height:28px !important;border:1px solid #e2e8f0 !important;background:#f8fafc !important;border-radius:6px !important;cursor:pointer !important;font-size:11px !important;font-weight:700 !important;color:#64748b !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;">&laquo;</button>
+          <button data-act="prev-mo" title="1 Bulan Sebelumnya" style="width:28px !important;height:28px !important;border:1px solid #e2e8f0 !important;background:#f8fafc !important;border-radius:6px !important;cursor:pointer !important;font-size:13px !important;font-weight:700 !important;color:#64748b !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;">&lsaquo;</button>
+        </div>
+        <div style="display:flex !important;flex:1 !important;justify-content:space-around !important;font-size:13.5px !important;font-weight:700 !important;color:#0f172a !important;">
+          <span>${m1Name}</span>
+          <span class="av-dp-m2-title">${m2Name}</span>
+        </div>
+        <div style="display:flex !important;gap:4px !important;">
+          <button data-act="next-mo" title="1 Bulan Berikutnya" style="width:28px !important;height:28px !important;border:1px solid #e2e8f0 !important;background:#f8fafc !important;border-radius:6px !important;cursor:pointer !important;font-size:13px !important;font-weight:700 !important;color:#64748b !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;">&rsaquo;</button>
+          <button data-act="next-yr" title="1 Tahun Berikutnya" style="width:28px !important;height:28px !important;border:1px solid #e2e8f0 !important;background:#f8fafc !important;border-radius:6px !important;cursor:pointer !important;font-size:11px !important;font-weight:700 !important;color:#64748b !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;">&raquo;</button>
+        </div>
+      </div>
+
+      <div style="display:grid !important;grid-template-columns:1fr 1fr !important;gap:20px !important;">
+        ${renderMonth(viewYear, viewMonth, rangeInfo)}
+        ${renderMonth(nextYear, nextMonth, rangeInfo)}
+      </div>
+
+      <div style="margin-top:16px !important;padding-top:14px !important;border-top:1px solid #f1f5f9 !important;display:grid !important;grid-template-columns:repeat(5,1fr) !important;gap:6px !important;">
+        ${presets.map(p => {
+          const pStyle = p.match
+            ? 'padding:6px 0 !important;text-align:center !important;border-radius:9999px !important;border:1.5px solid #00aa5b !important;background:#f0fdf4 !important;color:#00aa5b !important;font-size:11.5px !important;font-weight:700 !important;cursor:pointer !important;box-sizing:border-box !important;transition:all 0.15s ease !important;'
+            : 'padding:6px 0 !important;text-align:center !important;border-radius:9999px !important;border:1px solid #e2e8f0 !important;background:#ffffff !important;color:#475569 !important;font-size:11.5px !important;font-weight:500 !important;cursor:pointer !important;box-sizing:border-box !important;transition:all 0.15s ease !important;';
+          return `<button class="av-dp-pill" style="${pStyle}" data-preset="${p.id}">${p.label}</button>`;
+        }).join('')}
+      </div>
+    `;
+
+    pop.querySelector('[data-act="prev-yr"]').onclick = (e) => { e.stopPropagation(); viewYear--; render(); };
+    pop.querySelector('[data-act="prev-mo"]').onclick = (e) => {
+      e.stopPropagation();
+      viewMonth--;
+      if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+      render();
+    };
+    pop.querySelector('[data-act="next-mo"]').onclick = (e) => {
+      e.stopPropagation();
+      viewMonth++;
+      if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+      render();
+    };
+    pop.querySelector('[data-act="next-yr"]').onclick = (e) => { e.stopPropagation(); viewYear++; render(); };
+
+    pop.querySelectorAll('.av-dp-day-btn:not(:disabled)').forEach(btn => {
+      btn.onmouseenter = () => {
+        if (!btn.classList.contains('selected') && !btn.style.background.includes('00aa5b')) {
+          btn.style.background = '#f1f5f9';
+        }
+      };
+      btn.onmouseleave = () => {
+        if (!btn.classList.contains('selected') && !btn.style.background.includes('00aa5b')) {
+          btn.style.background = 'transparent';
+        }
+      };
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const selDate = btn.dataset.date;
+        activeDate = selDate;
+        close();
+        if (onDone) onDone(activeDate, activeAgg);
+      };
+    });
+
+    pop.querySelectorAll('.av-dp-pill').forEach(btn => {
+      btn.onmouseenter = () => {
+        if (!btn.style.border.includes('00aa5b')) {
+          btn.style.borderColor = '#94a3b8';
+          btn.style.background = '#f8fafc';
+        }
+      };
+      btn.onmouseleave = () => {
+        if (!btn.style.border.includes('00aa5b')) {
+          btn.style.borderColor = '#e2e8f0';
+          btn.style.background = '#ffffff';
+        }
+      };
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const pId = btn.dataset.preset;
+        const curIdx = dates.indexOf(activeDate);
+        const validIdx = curIdx >= 0 ? curIdx : dates.length - 1;
+
+        if (pId === 'latest') {
+          activeDate = dates[dates.length - 1];
+          activeAgg = 0;
+        } else if (pId === 'prev_day') {
+          activeDate = dates[Math.max(0, validIdx - 1)];
+          activeAgg = 0;
+        } else if (pId === 'last_7d') {
+          activeAgg = 5;
+        } else if (pId === 'this_month') {
+          const mPrefix = activeDate.slice(0, 7);
+          const monthDays = dates.filter(d => d.startsWith(mPrefix) && d <= activeDate);
+          activeAgg = Math.max(1, monthDays.length);
+        } else if (pId === 'prev_month') {
+          const curD = new Date(activeDate + 'T00:00:00');
+          curD.setDate(1);
+          curD.setMonth(curD.getMonth() - 1);
+          const prevMPrefix = curD.toISOString().slice(0, 7);
+          const prevDays = dates.filter(d => d.startsWith(prevMPrefix));
+          if (prevDays.length) {
+            activeDate = prevDays[prevDays.length - 1];
+            activeAgg = prevDays.length;
+          }
+        } else if (pId === 'last_1m') {
+          activeAgg = 20;
+        } else if (pId === 'last_3m') {
+          activeAgg = 60;
+        } else if (pId === 'last_6m') {
+          activeAgg = 120;
+        } else if (pId === 'ytd') {
+          const yPrefix = activeDate.slice(0, 4);
+          const ytdDays = dates.filter(d => d.startsWith(yPrefix) && d <= activeDate);
+          activeAgg = Math.max(1, ytdDays.length);
+        } else if (pId === 'last_1y') {
+          activeAgg = 240;
+        }
+
+        close();
+        if (onDone) onDone(activeDate, activeAgg);
+      };
+    });
+  }
+
+  function close() {
+    overlay.remove();
+    document.removeEventListener('keydown', onKeyDown);
+  }
+
+  function onKeyDown(e) {
+    if (e.key === 'Escape') close();
+  }
+
+  overlay.onclick = (e) => {
+    if (e.target === overlay) close();
+  };
+  document.addEventListener('keydown', onKeyDown);
+
+  overlay.appendChild(pop);
+  document.body.appendChild(overlay);
+  render();
+}
 
   const MONTH_NAMES = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
