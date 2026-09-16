@@ -78,29 +78,7 @@ const submit = () => {
                     <p class="login-subtitle">
                         Masuk untuk membuka artikel premium, riset ekuitas terstruktur, dan workstation Avenir Research.
                     </p>
-                    <div class="login-notes" aria-label="Fitur Avenir">
-                        <div class="login-note-item">
-                            <span class="note-num">01</span>
-                            <div>
-                                <strong>Research Desk</strong>
-                                <p>Riset ekuitas, konsensus, dan target harga yang tersusun rapi.</p>
-                            </div>
-                        </div>
-                        <div class="login-note-item">
-                            <span class="note-num">02</span>
-                            <div>
-                                <strong>Desk Brief</strong>
-                                <p>Ringkasan regime, aliran likuiditas, dan risiko pasar mingguan.</p>
-                            </div>
-                        </div>
-                        <div class="login-note-item">
-                            <span class="note-num">03</span>
-                            <div>
-                                <strong>Workspace & Watchlist</strong>
-                                <p>Satu ruang terintegrasi untuk memantau emiten pilihan Anda.</p>
-                            </div>
-                        </div>
-                    </div>
+                    
                 </div>
 
                 <!-- Sisi Kanan: Form Compact -->

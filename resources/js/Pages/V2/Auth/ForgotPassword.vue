@@ -69,29 +69,7 @@ const submit = () => {
                     <p class="forgot-subtitle">
                         Kami akan mengirimkan tautan untuk membuat kata sandi baru dan melanjutkan riset Anda.
                     </p>
-                    <div class="forgot-notes" aria-label="Langkah pemulihan">
-                        <div class="forgot-note-item">
-                            <span class="note-num">01</span>
-                            <div>
-                                <strong>Masukkan Email Terdaftar</strong>
-                                <p>Gunakan alamat email yang terhubung dengan akun Avenir Anda.</p>
-                            </div>
-                        </div>
-                        <div class="forgot-note-item">
-                            <span class="note-num">02</span>
-                            <div>
-                                <strong>Buka Tautan Reset</strong>
-                                <p>Periksa inbox serta folder spam atau promosi email Anda.</p>
-                            </div>
-                        </div>
-                        <div class="forgot-note-item">
-                            <span class="note-num">03</span>
-                            <div>
-                                <strong>Tetapkan Kata Sandi Baru</strong>
-                                <p>Pilih kata sandi baru yang aman untuk akun Anda.</p>
-                            </div>
-                        </div>
-                    </div>
+   
                 </div>
 
                 <!-- Sisi Kanan: Form Compact -->

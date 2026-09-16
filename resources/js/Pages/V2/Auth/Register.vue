@@ -89,29 +89,7 @@ const submit = () => {
                         Buat akun gratis untuk mengikuti artikel, menyimpan konteks riset, dan mengakses workstation data Avenir.
                     </p>
 
-                    <div class="register-notes" aria-label="Keuntungan akun">
-                        <div class="register-note-item">
-                            <span class="note-num">01</span>
-                            <div>
-                                <strong>Akun Pembaca Terverifikasi</strong>
-                                <p>Akses ke berita pasar, ringkasan emiten, dan rilis artikel reguler.</p>
-                            </div>
-                        </div>
-                        <div class="register-note-item">
-                            <span class="note-num">02</span>
-                            <div>
-                                <strong>Riset Terstruktur & Objektif</strong>
-                                <p>Telusuri tesis investasi, konsensus, dan valuasi fundamental bebas noise.</p>
-                            </div>
-                        </div>
-                        <div class="register-note-item">
-                            <span class="note-num">03</span>
-                            <div>
-                                <strong>Trial 7 Hari Fleksibel</strong>
-                                <p>Aktifkan akses premium kapan saja saat Anda siap menguji seluruh fiturnya.</p>
-                            </div>
-                        </div>
-                    </div>
+  
                 </div>
 
                 <!-- Sisi Kanan: Form Compact -->
