@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Arimo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Roboto:wght@300;400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Arimo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *, .dark, .dark *));
@@ -48,8 +48,8 @@ html[data-theme='dark'] {
   --color-avenir-text-muted: #9ca3af;
   
   /* Updated font system — corporate grade like think.id */
-  --font-sans: 'Roboto', sans-serif;
-  --font-heading: 'Roboto', sans-serif;
+  --font-sans: Arial, Arimo, sans-serif;
+  --font-heading: Arial, Arimo, sans-serif;
   --font-mono: 'IBM Plex Mono', monospace;
   --font-editorial: Arial, Arimo, sans-serif;
   
@@ -110,7 +110,7 @@ html.windows-dpi-scaled {
 
 /* Global font baseline — corporate clean */
 html, body {
-  font-family: 'Roboto', sans-serif;
+  font-family: Arial, Arimo, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   background-color: #090b0a !important;

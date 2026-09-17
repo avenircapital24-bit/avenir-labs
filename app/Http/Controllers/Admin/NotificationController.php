@@ -329,7 +329,7 @@ class NotificationController extends Controller
             <meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
             <style>
-                body { font-family: -apple-system, BlinkMacSystemFont, "Georgia", "Segoe UI", Roboto, Arial, sans-serif; background-color: #0b0f0e; color: #e2e8f0; margin: 0; padding: 24px 12px; }
+                body { font-family: -apple-system, BlinkMacSystemFont, "Georgia", "Segoe UI", Arial, sans-serif; background-color: #0b0f0e; color: #e2e8f0; margin: 0; padding: 24px 12px; }
                 .container { max-width: 580px; margin: 0 auto; background-color: #121715; border: 1px solid rgba(255,255,255,0.08); border-radius: 20px; overflow: hidden; padding: 32px 24px; box-shadow: 0 20px 40px rgba(0,0,0,0.6); }
                 .header-brand { text-align: center; padding-bottom: 20px; margin-bottom: 24px; }
                 .brand-title { color: #00c878; font-family: "Georgia", serif; font-size: 26px; font-weight: 700; letter-spacing: 0.5px; margin: 0; }

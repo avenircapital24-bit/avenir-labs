@@ -9,7 +9,7 @@
             margin: 0;
             padding: 0;
             background-color: #0b0f19;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
             color: #e2e8f0;
             -webkit-font-smoothing: antialiased;
         }
