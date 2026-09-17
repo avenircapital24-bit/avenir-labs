@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  ChevronDown,
   Grid2X2,
   List,
   LockKeyhole,
@@ -38,7 +39,7 @@ const selectedYear = ref('Semua');
 const sortOrder = ref('Terbaru');
 const viewMode = ref('grid');
 const currentPage = ref(1);
-const itemsPerPage = 9;
+const itemsPerPage = 10;
 
 const cleanValues = (values) => ['Semua', ...new Set(values.filter(Boolean).map((value) => String(value).trim()))];
 const uniqueSectors = computed(() => cleanValues(props.researches.map((item) => item.sector)));
@@ -102,6 +103,11 @@ const topSectors = computed(() => {
 
 const reportHref = (item) => item?.slug ? `/katalog/${item.slug}` : `/katalog/${item?.id}`;
 const reportImage = (item) => item?.image || '/images/avenir-editorial-desk.webp';
+const displayTicker = (item) => {
+  const ticker = String(item?.ticker ?? '').trim();
+  if (ticker && ticker.toUpperCase() !== 'N/A') return ticker;
+  return item?.company_name || item?.title || '—';
+};
 const formatPrice = (value) => {
   if (value === null || value === undefined || value === '') return '-';
   if (Number.isNaN(Number(value))) return value;
@@ -209,7 +215,7 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
                   {{ featuredReport.title }}
                 </h2>
                 <div class="mt-5 grid grid-cols-2 gap-4 border-t border-white/20 pt-4 font-mono text-[10px] text-white/65 sm:grid-cols-3">
-                  <span><b class="block text-white">{{ featuredReport.ticker || 'N/A' }}</b>Ticker</span>
+                  <span><b class="block text-white">{{ displayTicker(featuredReport) }}</b>Ticker</span>
                   <span><b class="block text-white">{{ featuredReport.recommendation || '-' }}</b>Rekomendasi</span>
                   <span><b class="block text-white">{{ featuredReport.upside || '-' }}</b>Upside</span>
                 </div>
@@ -256,35 +262,50 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
                 <input v-model="searchQuery" type="search" placeholder="Ticker, perusahaan, atau topik" class="h-11 w-full border border-brand-border bg-brand-paper pl-9 pr-3 text-sm text-brand-ink outline-none placeholder:text-brand-muted focus:border-brand-emerald">
               </span>
             </label>
-            <label class="grid gap-2">
+            <label class="grid min-w-0 gap-2">
               <span class="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-brand-muted">Sektor</span>
-              <select v-model="selectedSector" class="h-11 border border-brand-border bg-brand-paper px-3 text-sm text-brand-ink outline-none focus:border-brand-emerald">
-                <option v-for="option in uniqueSectors" :key="option">{{ option }}</option>
-              </select>
+              <span class="relative block min-w-0">
+                <select v-model="selectedSector" class="h-11 w-full min-w-0 appearance-none border border-brand-border bg-brand-paper px-3 pr-10 text-sm text-brand-ink outline-none transition-colors focus:border-brand-emerald focus:ring-2 focus:ring-brand-emerald/20">
+                  <option v-for="option in uniqueSectors" :key="option">{{ option }}</option>
+                </select>
+                <ChevronDown :size="16" stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-muted" aria-hidden="true" />
+              </span>
             </label>
-            <label class="grid gap-2">
+            <label class="grid min-w-0 gap-2">
               <span class="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-brand-muted">Rekomendasi</span>
-              <select v-model="selectedRec" class="h-11 border border-brand-border bg-brand-paper px-3 text-sm text-brand-ink outline-none focus:border-brand-emerald">
-                <option v-for="option in uniqueRecs" :key="option">{{ option }}</option>
-              </select>
+              <span class="relative block min-w-0">
+                <select v-model="selectedRec" class="h-11 w-full min-w-0 appearance-none border border-brand-border bg-brand-paper px-3 pr-10 text-sm text-brand-ink outline-none transition-colors focus:border-brand-emerald focus:ring-2 focus:ring-brand-emerald/20">
+                  <option v-for="option in uniqueRecs" :key="option">{{ option }}</option>
+                </select>
+                <ChevronDown :size="16" stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-muted" aria-hidden="true" />
+              </span>
             </label>
-            <label class="grid gap-2">
+            <label class="grid min-w-0 gap-2">
               <span class="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-brand-muted">Jenis laporan</span>
-              <select v-model="selectedType" class="h-11 border border-brand-border bg-brand-paper px-3 text-sm text-brand-ink outline-none focus:border-brand-emerald">
-                <option v-for="option in uniqueTypes" :key="option">{{ option }}</option>
-              </select>
+              <span class="relative block min-w-0">
+                <select v-model="selectedType" class="h-11 w-full min-w-0 appearance-none border border-brand-border bg-brand-paper px-3 pr-10 text-sm text-brand-ink outline-none transition-colors focus:border-brand-emerald focus:ring-2 focus:ring-brand-emerald/20">
+                  <option v-for="option in uniqueTypes" :key="option">{{ option }}</option>
+                </select>
+                <ChevronDown :size="16" stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-muted" aria-hidden="true" />
+              </span>
             </label>
-            <label class="grid gap-2">
+            <label class="grid min-w-0 gap-2">
               <span class="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-brand-muted">Analis</span>
-              <select v-model="selectedAnalyst" class="h-11 border border-brand-border bg-brand-paper px-3 text-sm text-brand-ink outline-none focus:border-brand-emerald">
-                <option v-for="option in uniqueAnalysts" :key="option">{{ option }}</option>
-              </select>
+              <span class="relative block min-w-0">
+                <select v-model="selectedAnalyst" class="h-11 w-full min-w-0 appearance-none border border-brand-border bg-brand-paper px-3 pr-10 text-sm text-brand-ink outline-none transition-colors focus:border-brand-emerald focus:ring-2 focus:ring-brand-emerald/20">
+                  <option v-for="option in uniqueAnalysts" :key="option">{{ option }}</option>
+                </select>
+                <ChevronDown :size="16" stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-muted" aria-hidden="true" />
+              </span>
             </label>
-            <label class="grid gap-2">
+            <label class="grid min-w-0 gap-2">
               <span class="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-brand-muted">Tahun</span>
-              <select v-model="selectedYear" class="h-11 border border-brand-border bg-brand-paper px-3 text-sm text-brand-ink outline-none focus:border-brand-emerald">
-                <option v-for="option in uniqueYears" :key="option">{{ option }}</option>
-              </select>
+              <span class="relative block min-w-0">
+                <select v-model="selectedYear" class="h-11 w-full min-w-0 appearance-none border border-brand-border bg-brand-paper px-3 pr-10 text-sm text-brand-ink outline-none transition-colors focus:border-brand-emerald focus:ring-2 focus:ring-brand-emerald/20">
+                  <option v-for="option in uniqueYears" :key="option">{{ option }}</option>
+                </select>
+                <ChevronDown :size="16" stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-muted" aria-hidden="true" />
+              </span>
             </label>
             <button type="button" class="mt-auto inline-flex h-11 items-center justify-center gap-2 border border-brand-ink bg-brand-ink px-4 text-xs font-bold text-brand-paper transition hover:bg-brand-emerald hover:text-white active:translate-y-px" @click="resetFilters">
               <SlidersHorizontal :size="14" aria-hidden="true" />
@@ -295,16 +316,20 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
 
         <div class="mt-12 grid gap-12 lg:grid-cols-[minmax(0,1fr)_270px] lg:gap-14">
           <div id="research-results" class="min-w-0 scroll-mt-36">
-            <div class="flex flex-wrap items-end justify-between gap-4 border-b-2 border-brand-ink pb-4">
+            <div class="grid gap-4 border-b-2 border-brand-ink pb-4 sm:flex sm:items-end sm:justify-between">
               <div>
                 <h3 class="text-[clamp(1.5rem,3vw,2.5rem)] font-black leading-none tracking-[-0.045em]">Semua laporan</h3>
                 <p class="mt-2 font-mono text-[10px] text-brand-muted">{{ filteredResearches.length }} hasil ditemukan</p>
               </div>
-              <div class="flex items-center gap-3">
-                <select v-model="sortOrder" aria-label="Urutkan laporan" class="h-9 border border-brand-border bg-brand-paper px-3 text-xs font-bold text-brand-ink outline-none focus:border-brand-emerald">
-                  <option>Terbaru</option>
-                  <option>Terlama</option>
-                </select>
+              <div class="flex min-w-0 items-center justify-between gap-3 sm:justify-end">
+                <label class="relative block min-w-0 flex-1 sm:flex-none sm:min-w-[140px]">
+                  <span class="sr-only">Urutkan laporan</span>
+                  <select v-model="sortOrder" aria-label="Urutkan laporan" class="h-10 w-full appearance-none border border-brand-border bg-brand-paper px-3 pr-9 text-xs font-bold text-brand-ink outline-none transition-colors focus:border-brand-emerald focus:ring-2 focus:ring-brand-emerald/20">
+                    <option>Terbaru</option>
+                    <option>Terlama</option>
+                  </select>
+                  <ChevronDown :size="15" stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-muted" aria-hidden="true" />
+                </label>
                 <div class="flex border border-brand-border" aria-label="Mode tampilan">
                   <button type="button" class="grid size-9 place-items-center transition-colors" :class="viewMode === 'grid' ? 'bg-brand-ink text-brand-paper' : 'text-brand-muted hover:text-brand-ink'" aria-label="Tampilan grid" :aria-pressed="viewMode === 'grid'" @click="viewMode = 'grid'">
                     <Grid2X2 :size="14" aria-hidden="true" />
@@ -320,7 +345,7 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
               <Link v-for="report in paginatedReports" :key="report.id" :href="reportHref(report)" class="group flex min-h-[270px] flex-col bg-brand-surface p-5 transition-colors hover:bg-brand-soft sm:p-6" :class="viewMode === 'list' ? 'sm:min-h-0 sm:flex-row sm:items-center sm:gap-7' : ''">
                 <div class="flex items-start justify-between gap-4" :class="viewMode === 'list' ? 'sm:w-[28%] sm:shrink-0' : ''">
                   <div>
-                    <p class="font-mono text-[11px] font-black text-brand-emerald">{{ report.ticker || 'N/A' }}</p>
+                    <p class="font-mono text-[11px] font-black text-brand-emerald">{{ displayTicker(report) }}</p>
                     <p class="mt-1 line-clamp-1 text-[11px] text-brand-muted">{{ report.company_name || report.sector || 'Emiten Indonesia' }}</p>
                   </div>
                   <span class="border px-2 py-1 font-mono text-[9px] font-bold uppercase" :class="report.recommendation?.toUpperCase() === 'SELL' ? 'border-rose-500/50 text-rose-500' : 'border-brand-border text-brand-ink'">{{ report.recommendation || 'Riset' }}</span>
@@ -385,7 +410,7 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
             </section>
 
             <section class="relative overflow-hidden bg-[#101713] p-5 text-white">
-              <img src="/images/news/financial-analysis.webp" alt="Analis menelaah data finansial" class="absolute inset-0 h-full w-full object-cover opacity-20" loading="lazy">
+              <img src="/images/avenir-editorial-desk.webp" alt="Analis menelaah data finansial" class="absolute inset-0 h-full w-full object-cover opacity-20" loading="lazy">
               <span class="absolute inset-0 bg-[#101713]/80" aria-hidden="true"></span>
               <div class="relative">
                 <h3 class="max-w-[14ch] text-2xl font-black leading-[0.98] tracking-[-0.04em]">

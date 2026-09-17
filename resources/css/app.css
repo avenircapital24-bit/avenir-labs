@@ -79,6 +79,16 @@ html[data-theme='dark'] .avenir-v2 .v2-cta-button {
   color: #000000 !important;
 }
 
+/*
+ * Windows display scaling changes the physical size of every CSS pixel. The
+ * app uses rem-based spacing and typography, so reducing the root size keeps
+ * its visual density aligned with a 100% Linux desktop. This is deliberately
+ * scoped to Windows high-DPI environments and does not alter browser zoom.
+ */
+html.windows-dpi-scaled {
+  font-size: 80%;
+}
+
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;

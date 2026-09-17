@@ -120,6 +120,11 @@ class AuthController extends Controller
                 'user_agent' => $request->userAgent(),
             ]);
 
+            if ($user->hasAnyRole(['admin', 'tim_internal'])) {
+                return redirect()->route('admin.dashboard')
+                    ->with('success', 'Selamat datang kembali, ' . ($user->name ?? 'Pengguna') . '!');
+            }
+
             return redirect()->to('/')->with('success', 'Selamat datang kembali, ' . ($user->name ?? 'Pengguna') . '! Anda telah berhasil masuk.');
         } else {
             if (Auth::attempt($request->only('email', 'password'), true)) {
@@ -133,6 +138,11 @@ class AuthController extends Controller
                     'ip_address' => $request->ip(),
                     'user_agent' => $request->userAgent(),
                 ]);
+
+                if ($loggedInUser->hasAnyRole(['admin', 'tim_internal'])) {
+                    return redirect()->route('admin.dashboard')
+                        ->with('success', 'Selamat datang kembali, ' . ($loggedInUser->name ?? 'Pengguna') . '!');
+                }
 
                 return redirect()->to('/')->with('success', 'Selamat datang kembali, ' . ($loggedInUser->name ?? 'Pengguna') . '! Anda telah berhasil masuk.');
             }

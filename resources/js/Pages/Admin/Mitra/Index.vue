@@ -2,7 +2,7 @@
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import DataTable from '@/Components/DataTable.vue';
 import { Head, router } from '@inertiajs/vue3';
-import { UserCheck, Edit, Trash2, Check, X } from '@lucide/vue';
+import { UserCheck, Edit, Trash2, Check, X, ShieldOff } from '@lucide/vue';
 import { ref, computed } from 'vue';
 import Swal from 'sweetalert2';
 
@@ -86,18 +86,36 @@ function saveEdit() {
 async function approveMitra(id) {
   const result = await Swal.fire({
     title: 'Konfirmasi Verifikasi',
-    text: 'Yakin ingin verifikasi mitra ini?',
+    text: 'Yakin ingin verifikasi mitra ini dan mengaktifkan akses premium Pro?',
     icon: 'question',
     showCancelButton: true,
     confirmButtonColor: '#10b981',
     cancelButtonColor: '#ef4444',
-    confirmButtonText: 'Ya, Verifikasi',
+    confirmButtonText: 'Ya, Verifikasi & Aktifkan',
     cancelButtonText: 'Batal',
     background: '#121614',
     color: '#cbd5e1'
   });
   if (result.isConfirmed) {
     router.post(route('admin.mitra.approve', id), {}, { preserveScroll: true });
+  }
+}
+
+async function revokeMitra(id) {
+  const result = await Swal.fire({
+    title: 'Konfirmasi Cabut Akses',
+    text: 'Yakin ingin mencabut akses premium Pro dari mitra ini?',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#ef4444',
+    cancelButtonColor: '#64748b',
+    confirmButtonText: 'Ya, Cabut Akses',
+    cancelButtonText: 'Batal',
+    background: '#121614',
+    color: '#cbd5e1'
+  });
+  if (result.isConfirmed) {
+    router.post(route('admin.mitra.revoke', id), {}, { preserveScroll: true });
   }
 }
 
@@ -132,7 +150,7 @@ async function deleteMitra(id) {
             <UserCheck class="w-6 h-6 text-amber-500" />
             Mitra Analis
           </h2>
-          <p class="text-sm text-slate-400 mt-1">Kelola permohonan dan status keanggotaan Mitra Analis Avenir.</p>
+          <p class="text-sm text-slate-400 mt-1">Kelola permohonan, verifikasi, dan hak akses premium Mitra Analis Avenir.</p>
         </div>
         <div class="px-3 py-1 bg-amber-500/10 border border-amber-500/20 text-amber-400 font-mono font-bold text-xs rounded-full">
           {{ pendingCount }} PENDING / {{ activeCount }} AKTIF
@@ -161,19 +179,27 @@ async function deleteMitra(id) {
         </template>
         
         <template #cell(is_verified)="{ item }">
-          <span v-if="item.is_verified" class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">✅ Mitra Aktif</span>
-          <span v-else class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-amber-500/20 text-amber-400 border border-amber-500/30">⏳ Pending</span>
+          <span v-if="item.is_verified" class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">✅ Mitra Aktif (Akses Pro)</span>
+          <span v-else class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-amber-500/20 text-amber-400 border border-amber-500/30">⏳ Dicabut / Pending</span>
         </template>
 
         <template #actions="{ item }">
           <div class="flex items-center justify-end gap-2">
-            <button 
+            <button
               v-if="!item.is_verified" 
               @click="approveMitra(item.id)" 
               class="p-2 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500 hover:text-white rounded-lg transition-all"
-              title="Approve"
+              title="Verifikasi & Aktifkan Akses Premium"
             >
               <Check class="w-4 h-4" />
+            </button>
+            <button
+              v-else
+              @click="revokeMitra(item.id)"
+              class="p-2 bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500/20 hover:border-rose-500/50 hover:text-rose-400 rounded-lg transition-all"
+              title="Cabut Akses Premium"
+            >
+              <ShieldOff class="w-4 h-4" />
             </button>
             <button 
               @click="startEdit(item)"

@@ -17,6 +17,8 @@ class HomeController extends Controller
     {
         // 1. Fetch Research as Research Desk
         $dbResearches = \App\Models\Research::with('emiten')
+            ->whereNotNull('ticker')
+            ->where('ticker', '!=', '')
             ->orderBy('date', 'desc')
             ->orderBy('created_at', 'desc')
             ->take(9)
@@ -24,7 +26,7 @@ class HomeController extends Controller
 
         $risetUnggulan = [];
         foreach ($dbResearches as $r) {
-            $rating = strtoupper($r->recommendation);
+            $rating = strtoupper($r->recommendation ?? '');
             if (empty($rating)) {
                 $rating = 'BUY';
             }
@@ -32,7 +34,7 @@ class HomeController extends Controller
             $upsideVal = floatval($r->upside);
 
             $risetUnggulan[] = [
-                'ticker' => $r->ticker ?? 'N/A',
+                'ticker' => $r->ticker,
                 'name' => $r->emiten ? $r->emiten->company_name : $r->title,
                 'sector' => $r->sector ?? 'Financials',
                 'targetPrice' => 'Rp ' . number_format((float) $r->target_price, 0, ',', '.'),
@@ -48,7 +50,7 @@ class HomeController extends Controller
             ->where('category', '!=', 'news')
             ->where('status', 'published')
             ->latest()
-            ->take(3)
+            ->take(5)
             ->get();
         $insightTerbaru = [];
         $gradients = [
@@ -547,6 +549,22 @@ class HomeController extends Controller
             ];
         });
 
+        $relatedArticles = Article::query()
+            ->where('status', 'published')
+            ->whereKeyNot($article->getKey())
+            ->when($article->category, fn ($query, $category) => $query
+                ->orderByRaw('CASE WHEN category = ? THEN 0 ELSE 1 END', [$category]))
+            ->orderByDesc('published_at')
+            ->limit(3)
+            ->get(['id', 'title', 'slug', 'category', 'published_at'])
+            ->map(fn ($item) => [
+                'id' => $item->id,
+                'title' => $item->title,
+                'slug' => $item->slug,
+                'category' => $item->category,
+                'published_at' => $item->published_at?->format('d M Y'),
+            ]);
+
         return Inertia::render('V2/ArtikelDetail', [
             'article' => [
                 'id' => $article->id,
@@ -571,7 +589,8 @@ class HomeController extends Controller
                 'likes_count' => $likesCount,
                 'shares_count' => $sharesCount,
                 'is_liked' => $isLiked,
-            ]
+            ],
+            'relatedArticles' => $relatedArticles,
         ])->withViewData([
                     'meta' => [
                         'title' => $article->resolved_seo_title . ' | Avenir Research',
@@ -818,6 +837,47 @@ class HomeController extends Controller
 
         $content = $this->cleanHtmlForDarkMode($content);
 
+        $ip = request()->ip();
+        $userId = auth()->id();
+        $alreadyViewed = \App\Models\NewsViewLog::where('news_id', $news->id)
+            ->where(function ($query) use ($userId, $ip) {
+                if ($userId) {
+                    $query->where('user_id', $userId);
+                } else {
+                    $query->where('ip_address', $ip)->whereNull('user_id');
+                }
+            })
+            ->where('created_at', '>=', now()->subHours(24))
+            ->exists();
+
+        if (! $alreadyViewed) {
+            \App\Models\NewsViewLog::create([
+                'news_id' => $news->id,
+                'user_id' => $userId,
+                'ip_address' => $userId ? null : $ip,
+            ]);
+        }
+
+        $commentsCount = $news->comments()->count();
+        $comments = $news->comments()->latest()->get()->map(function ($comment) {
+            return [
+                'id' => $comment->id,
+                'author_name' => $comment->guest_name ?: 'Guest',
+                'content' => $comment->content,
+                'date' => $comment->created_at->diffForHumans(),
+            ];
+        });
+        $viewsCount = \App\Models\NewsViewLog::where('news_id', $news->id)->count();
+        $likesCount = $news->likes()->count();
+        $sharesCount = $news->shares()->count();
+        $isLiked = $news->likes()->where(function ($query) use ($userId, $ip) {
+            if ($userId) {
+                $query->where('user_id', $userId);
+            } else {
+                $query->where('guest_ip', $ip)->whereNull('user_id');
+            }
+        })->exists();
+
         $relatedNews = News::query()
             ->where('status', 'published')
             ->whereKeyNot($news->getKey())
@@ -837,6 +897,7 @@ class HomeController extends Controller
 
         return Inertia::render('V2/NewsDetail', [
             'news' => [
+                'id' => $news->id,
                 'title' => $news->title,
                 'slug' => $news->slug,
                 'category' => $news->category,
@@ -848,6 +909,12 @@ class HomeController extends Controller
                 'author' => $news->author,
                 'is_paid' => $isPaid,
                 'is_unlocked' => $isUnlocked,
+                'comments' => $comments,
+                'comments_count' => $commentsCount,
+                'views_count' => $viewsCount,
+                'likes_count' => $likesCount,
+                'shares_count' => $sharesCount,
+                'is_liked' => $isLiked,
             ],
             'relatedNews' => $relatedNews,
         ])->withViewData([
@@ -894,38 +961,48 @@ class HomeController extends Controller
      */
     public function mitra()
     {
-        $contributors = \App\Models\Partner::with(['user' => function($q) {
-            $q->withCount([
-                'articles as articles_count' => function ($query) {
-                    $query->where('status', 'published');
-                },
-                'researches as researches_count'
-            ]);
-        }])->where('is_verified', true)->get()->map(function ($partner) {
-            $user = $partner->user;
-            $kanal = [];
-            if ($user->researches_count > 0) {
-                $kanal[] = 'Katalog';
-            }
-            if ($user->articles_count > 0) {
-                $kanal[] = 'Artikel';
-            }
-            $kanalStr = empty($kanal) ? '-' : implode(' & ', $kanal);
-            
-            $specializations = is_array($partner->specializations) 
-                                ? $partner->specializations 
-                                : (json_decode($partner->specializations, true) ?? []);
-                                
-            return [
-                'id' => $user->id,
-                'name' => $user->name,
-                'avatar' => $user->profile_photo_url,
-                'role' => 'Research Partner',
-                'specializations' => $specializations,
-                'konten_terbit' => $user->articles_count + $user->researches_count,
-                'kanal' => $kanalStr,
-            ];
-        });
+        $contributors = \App\Models\Partner::whereHas('user')
+            ->with(['user' => function($q) {
+                $q->withCount([
+                    'articles as articles_count' => function ($query) {
+                        $query->where('status', 'published');
+                    },
+                    'researches as researches_count'
+                ]);
+            }])
+            ->where('is_verified', true)
+            ->get()
+            ->filter(fn ($partner) => $partner->user !== null)
+            ->map(function ($partner) {
+                $user = $partner->user;
+                $kanal = [];
+                $researchesCount = $user->researches_count ?? 0;
+                $articlesCount = $user->articles_count ?? 0;
+
+                if ($researchesCount > 0) {
+                    $kanal[] = 'Katalog';
+                }
+                if ($articlesCount > 0) {
+                    $kanal[] = 'Artikel';
+                }
+                $kanalStr = empty($kanal) ? '-' : implode(' & ', $kanal);
+                
+                $specializations = is_array($partner->specializations) 
+                                    ? $partner->specializations 
+                                    : (json_decode($partner->specializations, true) ?? []);
+                                    
+                return [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'avatar' => $user->profile_photo_url,
+                    'profile_url' => route('mitra.profile.public', $user->id),
+                    'role' => 'Research Partner',
+                    'specializations' => $specializations,
+                    'konten_terbit' => $articlesCount + $researchesCount,
+                    'kanal' => $kanalStr,
+                ];
+            })
+            ->values();
 
         return Inertia::render('V2/Partners', [
             'contributors' => $contributors
@@ -934,6 +1011,54 @@ class HomeController extends Controller
                 'title' => 'Mitra Analis Avenir Research - Bangun Reputasi Riset dan Monetisasi Insight Pasar Modal',
                 'description' => 'Bergabung sebagai Mitra Analis Avenir Research. Terbitkan riset pasar modal, bangun reputasi analis, dan berpartisipasi dalam sistem insentif berbasis kualitas riset serta kontribusi ke paid member.',
             ]
+        ]);
+    }
+
+    /**
+     * Render a verified contributor's public profile and published work.
+     */
+    public function mitraProfile(string $contributor)
+    {
+        $user = \App\Models\User::with(['partner' => function ($query) {
+                $query->where('is_verified', true);
+            }])
+            ->findOrFail($contributor);
+
+        abort_unless($user->partner && $user->hasAnyRole(['mitra', 'kontributor']), 404);
+
+        $researches = Research::query()
+            ->where('author_id', $user->id)
+            ->orderByDesc('date')
+            ->orderByDesc('created_at')
+            ->get(['id', 'title', 'slug', 'ticker', 'sector', 'recommendation', 'date', 'created_at', 'image']);
+
+        $articles = Article::query()
+            ->where('user_id', $user->id)
+            ->where('status', 'published')
+            ->orderByDesc('published_at')
+            ->orderByDesc('created_at')
+            ->get(['id', 'title', 'slug', 'excerpt', 'cover_image', 'published_at', 'created_at']);
+
+        $position = \Illuminate\Support\Facades\DB::table('user_profiles')
+            ->where('user_id', $user->id)
+            ->value('position');
+
+        return Inertia::render('V2/PartnerProfile', [
+            'contributor' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'avatar' => $user->profile_photo_url,
+                'role' => $position ?: 'Research Partner',
+                'certification' => $user->partner->certification,
+                'specializations' => $user->partner->specializations ?? [],
+            ],
+            'researches' => $researches,
+            'articles' => $articles,
+        ])->withViewData([
+            'meta' => [
+                'title' => $user->name . ' | Kontributor Avenir Research',
+                'description' => 'Profil dan publikasi riset ' . $user->name . ' di Avenir Research.',
+            ],
         ]);
     }
 

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { ArrowRight, Search, SlidersHorizontal } from 'lucide-vue-next';
+import { ArrowRight, ChevronDown, Search, SlidersHorizontal } from 'lucide-vue-next';
 import Navbar from '@/Components/V2/Navbar.vue';
 import Footer from '@/Components/V2/Footer.vue';
 import NewMarketStrip from '@/Components/NewMarketStrip.vue';
@@ -29,9 +29,9 @@ const activeTab = ref('all');
 const sortOrder = ref('Terbaru');
 const visibleCount = ref(10);
 const editorialImages = [
-  '/images/news/market-chart.webp',
-  '/images/news/corporate-boardroom.webp',
-  '/images/news/financial-analysis.webp',
+  '/images/market-chart.webp',
+  '/images/avenir-editorial-desk.webp',
+  '/images/home/jakarta-business.webp',
 ];
 
 const uniqueCategories = computed(() => [...new Set(props.newsList.map((item) => item.category).filter(Boolean))]);
@@ -258,13 +258,16 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
                   <input v-model="searchQuery" type="search" placeholder="Emiten, sektor, atau topik" class="h-11 w-full border border-brand-border bg-brand-paper pl-9 pr-3 text-sm text-brand-ink outline-none placeholder:text-brand-muted focus:border-brand-emerald">
                 </span>
               </label>
-              <label class="grid gap-2">
+              <label class="grid min-w-0 gap-2">
                 <span class="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-brand-muted">Tahun</span>
-                <select v-model="selectedYear" class="h-11 border border-brand-border bg-brand-paper px-3 text-sm text-brand-ink outline-none focus:border-brand-emerald">
-                  <option v-for="year in years" :key="year" :value="year">{{ year }}</option>
-                </select>
+                <span class="relative block min-w-0">
+                  <select v-model="selectedYear" class="h-11 w-full min-w-0 appearance-none border border-brand-border bg-brand-paper px-3 pr-10 text-sm text-brand-ink outline-none transition-colors focus:border-brand-emerald focus:ring-2 focus:ring-brand-emerald/20">
+                    <option v-for="year in years" :key="year" :value="year">{{ year }}</option>
+                  </select>
+                  <ChevronDown :size="16" stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-muted" aria-hidden="true" />
+                </span>
               </label>
-              <button type="button" class="inline-flex h-11 items-center justify-center gap-2 border border-brand-ink bg-brand-ink px-4 text-xs font-bold text-brand-paper transition hover:bg-brand-emerald hover:text-white active:translate-y-px" @click="resetFilters">
+              <button type="button" class="inline-flex h-11 min-w-0 items-center justify-center gap-2 border border-brand-ink bg-brand-ink px-4 text-xs font-bold text-brand-paper transition hover:bg-brand-emerald hover:text-white active:translate-y-px" @click="resetFilters">
                 <SlidersHorizontal :size="14" aria-hidden="true" />
                 Atur ulang
               </button>
@@ -287,18 +290,21 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
             </div>
           </div>
 
-          <div class="flex flex-wrap items-end justify-between gap-4 border-b-2 border-brand-ink pb-4">
-            <div class="flex gap-5">
+          <div class="grid gap-4 border-b-2 border-brand-ink pb-4 sm:flex sm:items-end sm:justify-between">
+            <div class="flex min-w-0 gap-5 overflow-x-auto">
               <button v-for="tab in [{ key: 'all', label: 'Semua' }, { key: 'free', label: 'Terbuka' }, { key: 'premium', label: 'Premium' }]" :key="tab.key" type="button" class="border-b-2 pb-1 text-sm font-bold" :class="activeTab === tab.key ? 'border-brand-emerald text-brand-ink' : 'border-transparent text-brand-muted'" @click="setTab(tab.key)">
                 {{ tab.label }}
               </button>
             </div>
-            <label class="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.08em] text-brand-muted">
-              Urutkan
-              <select v-model="sortOrder" class="bg-transparent font-sans text-xs font-bold normal-case tracking-normal text-brand-ink outline-none">
-                <option>Terbaru</option>
-                <option>Terpopuler</option>
-              </select>
+            <label class="grid min-w-0 gap-2 font-mono text-[10px] uppercase tracking-[0.08em] text-brand-muted sm:flex sm:items-center">
+              <span>Urutkan</span>
+              <span class="relative block min-w-0 sm:min-w-[150px]">
+                <select v-model="sortOrder" class="h-10 w-full appearance-none border border-brand-border bg-brand-paper px-3 pr-9 font-sans text-xs font-bold normal-case tracking-normal text-brand-ink outline-none transition-colors focus:border-brand-emerald focus:ring-2 focus:ring-brand-emerald/20">
+                  <option>Terbaru</option>
+                  <option>Terpopuler</option>
+                </select>
+                <ChevronDown :size="15" stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-muted" aria-hidden="true" />
+              </span>
             </label>
           </div>
 

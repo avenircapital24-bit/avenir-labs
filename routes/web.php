@@ -34,6 +34,7 @@ Route::get('/artikel/{slug}', [HomeController::class, 'artikelDetail'])->name('a
 Route::get('/news', [HomeController::class, 'news'])->name('news');
 Route::get('/news/{slug}', [HomeController::class, 'newsDetail'])->name('news.detail');
 Route::get('/api/market-chart/{symbol}', [HomeController::class, 'marketChartApi'])->name('api.market-chart');
+Route::post('/interaction/{type}/{id}/share', [\App\Http\Controllers\InteractionController::class, 'incrementShare'])->name('interaction.share');
 Route::get('/avenir-terminal', [\App\Http\Controllers\DeskBriefController::class, 'terminal'])
     ->middleware(['auth', 'verified', 'premium:terminal'])
     ->name('avenir-terminal');
@@ -71,7 +72,6 @@ Route::middleware(['auth'])->group(function () {
     // Interactions
     Route::post('/interaction/{type}/{id}/like', [\App\Http\Controllers\InteractionController::class, 'toggleLike'])->name('interaction.like');
     Route::post('/interaction/{type}/{id}/comment', [\App\Http\Controllers\InteractionController::class, 'addComment'])->name('interaction.comment');
-    Route::post('/interaction/{type}/{id}/share', [\App\Http\Controllers\InteractionController::class, 'incrementShare'])->name('interaction.share');
 });
 
 Route::get('/desk-brief-mockup', [\App\Http\Controllers\DeskBriefController::class, 'mockup'])
@@ -177,6 +177,7 @@ Route::get('/disclosure-radar', [\App\Http\Controllers\DisclosureController::cla
 Route::get('/p/{slug}', [\App\Http\Controllers\PageController::class, 'show'])->name('page.show');
 Route::get('/tentang', [HomeController::class, 'tentang'])->name('tentang');
 Route::get('/mitra', [HomeController::class, 'mitra'])->name('mitra');
+Route::get('/mitra/profil/{contributor}', [HomeController::class, 'mitraProfile'])->name('mitra.profile.public');
 Route::get('/mitra/contributor', function () {
     if (auth()->check() && auth()->user()->hasRole('mitra')) {
         return redirect()->route('mitra.dashboard');
@@ -368,6 +369,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // Mitra Analis
         Route::get('/mitra', [\App\Http\Controllers\Admin\MitraController::class, 'index'])->name('mitra.index');
         Route::post('/mitra/{id}/approve', [\App\Http\Controllers\Admin\MitraController::class, 'approve'])->name('mitra.approve');
+        Route::post('/mitra/{id}/revoke', [\App\Http\Controllers\Admin\MitraController::class, 'revoke'])->name('mitra.revoke');
         Route::put('/mitra/{id}', [\App\Http\Controllers\Admin\MitraController::class, 'update'])->name('mitra.update');
         Route::delete('/mitra/{id}', [\App\Http\Controllers\Admin\MitraController::class, 'destroy'])->name('mitra.destroy');
 

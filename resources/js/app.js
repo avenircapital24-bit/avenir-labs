@@ -12,6 +12,13 @@ const savedTheme = localStorage.getItem('avenir-theme');
 const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 document.documentElement.dataset.theme = savedTheme || (prefersDark ? 'dark' : 'light');
 
+// Windows commonly renders CSS pixels at a larger physical size when display
+// scaling is enabled. Keep the app's rem-based density comparable with the
+// default 100% Linux desktop without changing browser zoom or viewport width.
+const isWindows = /Windows/i.test(window.navigator.userAgent);
+const hasWindowsDisplayScaling = isWindows && window.devicePixelRatio > 1.1;
+document.documentElement.classList.toggle('windows-dpi-scaled', hasWindowsDisplayScaling);
+
 // Auto reload page if dynamic Vite chunk fails to load after deployment
 window.addEventListener('error', (e) => {
     if (e.message && (

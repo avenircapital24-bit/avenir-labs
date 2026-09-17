@@ -395,6 +395,14 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="grid grid-cols-2 gap-3 pt-2">
+        <Link
+          v-if="canAccessWorkspace"
+          href="/dashboard"
+          class="col-span-2 inline-flex min-h-12 items-center justify-center gap-2 bg-brand-emerald px-4 text-[13px] font-black text-white transition-colors hover:bg-white hover:text-brand-header"
+          @click="closeMenu()"
+        >
+          <LayoutDashboard :size="17" aria-hidden="true" /> Buka Workspace
+        </Link>
         <button
           v-if="!user"
           type="button"

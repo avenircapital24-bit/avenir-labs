@@ -12,7 +12,8 @@ import {
   ChevronDown,
   Search,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  ExternalLink
 } from '@lucide/vue';
 
 const page = usePage();
@@ -147,8 +148,9 @@ const logout = () => {
         <!-- Template Owner & Collapse Toggle Row -->
         <div :class="[isSidebarCollapsed ? 'lg:px-0 lg:justify-center' : 'px-2 justify-between', 'mb-4 flex items-center text-xxs text-slate-500 font-bold uppercase tracking-wider transition-opacity duration-300']">
           <div v-if="!isSidebarCollapsed" class="flex items-center gap-1">
-            <Link href="/" target="_blank" class="text-emerald-400 hover:text-emerald-300 transition-colors normal-case">
-              Halaman Depan
+            <Link href="/" class="inline-flex items-center gap-1.5 text-emerald-400 hover:text-emerald-300 transition-colors normal-case">
+              <ExternalLink class="h-3.5 w-3.5" />
+              Lihat Situs
             </Link>
           </div>
           <!-- Collapse Toggle for Desktop -->
@@ -218,7 +220,16 @@ const logout = () => {
         </div>
 
         <!-- Right Header Elements -->
-        <div class="flex items-center gap-6">
+        <div class="flex items-center gap-2 sm:gap-4 lg:gap-6">
+          <Link
+            href="/"
+            class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-600/10 px-3 text-xs font-bold text-emerald-400 transition-colors hover:border-emerald-400/50 hover:bg-emerald-600/20 hover:text-emerald-300"
+            aria-label="Lihat situs utama Avenir"
+          >
+            <ExternalLink class="h-4 w-4" />
+            <span class="hidden sm:inline">Lihat Situs</span>
+          </Link>
+
           <!-- Profile dropdown -->
           <div class="relative">
             <button 

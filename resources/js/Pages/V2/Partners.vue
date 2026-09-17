@@ -365,7 +365,7 @@ const openAuth = (tab = 'login') => {
               </div>
             </div>
 
-            <Link :href="route('mitra.register')" class="btn-card">
+            <Link :href="contributor.profile_url" class="btn-card">
               LIHAT PROFIL & RISET →
             </Link>
           </article>
@@ -419,18 +419,24 @@ const openAuth = (tab = 'login') => {
 :global(html) {
   scroll-behavior: smooth;
   scroll-padding-top: 96px;
-  background: #ffffff !important;
+  background: var(--brand-paper) !important;
 }
 :global(body) {
   margin: 0;
-  background: #ffffff !important;
+  background: var(--brand-paper) !important;
 }
 
 .contributor-home {
-  --emerald: #008f5a;
-  --ink: #111713;
-  --paper: #ffffff;
-  --muted: #667069;
+  --emerald: var(--brand-emerald);
+  --ink: var(--brand-ink);
+  --paper: var(--brand-paper);
+  --muted: var(--brand-muted);
+  --border: var(--brand-border);
+  --surface: var(--brand-surface);
+  --soft: var(--brand-soft);
+  --header: var(--brand-header);
+  --header-text: var(--brand-header-text);
+  --subtle-line: color-mix(in srgb, var(--ink) 18%, transparent);
   min-height: 100dvh;
   overflow-x: clip;
   background: var(--paper);
@@ -465,8 +471,8 @@ const openAuth = (tab = 'login') => {
 
 /* Briefing Strip */
 .briefing-strip {
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--header);
+  color: var(--header-text);
 }
 .briefing-inner {
   min-height: 42px;
@@ -524,7 +530,7 @@ const openAuth = (tab = 'login') => {
   margin: 0 0 32px;
   font-size: 17px;
   line-height: 1.6;
-  color: #2b352e;
+  color: var(--muted);
 }
 .hero-cta-group {
   display: flex;
@@ -571,7 +577,7 @@ const openAuth = (tab = 'login') => {
   transition: background-color 160ms ease;
 }
 .btn-outline:hover {
-  background: #f0f4f1;
+  background: var(--soft);
 }
 
 .hero-cred-bar {
@@ -579,7 +585,7 @@ const openAuth = (tab = 'login') => {
   flex-direction: column;
   gap: 6px;
   padding-top: 20px;
-  border-top: 1px solid rgba(17, 23, 19, 0.15);
+  border-top: 1px solid var(--subtle-line);
   font-size: 12px;
   font-weight: 700;
   color: var(--muted);
@@ -591,7 +597,7 @@ const openAuth = (tab = 'login') => {
 /* Lead Preview Column */
 .lead-preview-col {
   padding: clamp(28px, 3.5vw, 48px);
-  background: #f7faf8;
+  background: var(--soft);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -608,7 +614,7 @@ const openAuth = (tab = 'login') => {
   align-items: center;
   padding: 14px 18px;
   border-bottom: 1px solid var(--ink);
-  background: #f0f4f1;
+  background: var(--soft);
   font-size: 10px;
   font-weight: 900;
   letter-spacing: .08em;
@@ -659,7 +665,7 @@ const openAuth = (tab = 'login') => {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   border-bottom: 1px solid var(--ink);
-  background: #ffffff;
+  background: var(--surface);
 }
 .metric-item {
   padding: 10px 14px;
@@ -697,7 +703,7 @@ const openAuth = (tab = 'login') => {
   margin: 0;
   font-size: 13px;
   line-height: 1.6;
-  color: #333d36;
+  color: var(--muted);
 }
 .preview-byline {
   padding: 14px 20px;
@@ -705,7 +711,7 @@ const openAuth = (tab = 'login') => {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  background: #fafbfa;
+  background: var(--soft);
 }
 .byline-avatar {
   width: 32px;
@@ -823,7 +829,7 @@ const openAuth = (tab = 'login') => {
   flex-direction: column;
 }
 .highlight-card {
-  background: #f7faf8;
+  background: var(--soft);
 }
 .format-badge {
   display: inline-block;
@@ -859,7 +865,7 @@ const openAuth = (tab = 'login') => {
 }
 .specs-table th, .specs-table td {
   padding: 12px 14px;
-  border-bottom: 1px solid rgba(17, 23, 19, 0.15);
+  border-bottom: 1px solid var(--subtle-line);
   text-align: left;
 }
 .specs-table th {
@@ -927,7 +933,7 @@ const openAuth = (tab = 'login') => {
   font-size: 13px;
   font-weight: 600;
   color: var(--ink);
-  border-top: 1px solid rgba(17, 23, 19, 0.15);
+  border-top: 1px solid var(--subtle-line);
   padding-top: 16px;
 }
 .step-points li::before {
@@ -953,11 +959,11 @@ const openAuth = (tab = 'login') => {
   margin: 0 0 20px;
   font-size: 15px;
   line-height: 1.65;
-  color: #333d36;
+  color: var(--muted);
 }
 .callout-box {
   padding: 16px 20px;
-  background: #f7faf8;
+  background: var(--soft);
   border-left: 3px solid var(--emerald);
   border-block: 1px solid var(--ink);
   border-right: 1px solid var(--ink);
@@ -1060,7 +1066,7 @@ const openAuth = (tab = 'login') => {
   gap: 8px;
   padding-block: 12px;
   margin-bottom: 20px;
-  border-block: 1px solid rgba(17, 23, 19, 0.15);
+  border-block: 1px solid var(--subtle-line);
 }
 .contributor-stats small {
   display: block;
@@ -1100,7 +1106,7 @@ const openAuth = (tab = 'login') => {
   padding: 48px 24px;
   text-align: center;
   border: 1px solid var(--ink);
-  background: #f7faf8;
+  background: var(--soft);
 }
 .empty-box strong {
   display: block;
@@ -1123,8 +1129,8 @@ const openAuth = (tab = 'login') => {
   gap: 60px;
   margin-bottom: 80px;
   padding: clamp(32px, 5vw, 72px);
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--header);
+  color: var(--header-text);
 }
 .subscription-copy h2 {
   max-width: 16ch;
@@ -1155,7 +1161,7 @@ const openAuth = (tab = 'login') => {
   align-items: center;
   justify-content: center;
   padding: 0 25px;
-  border: 1px solid var(--paper);
+  border: 1px solid var(--header-text);
   background: var(--emerald);
   color: var(--paper) !important;
   font: inherit;
@@ -1167,19 +1173,20 @@ const openAuth = (tab = 'login') => {
   transition: background-color 160ms ease, color 160ms ease;
 }
 .subscription-actions > a:hover {
-  background: var(--paper);
-  color: var(--ink) !important;
+  background: var(--header-text);
+  color: var(--header) !important;
 }
 .subscription-actions > a:active {
   transform: translateY(1px);
 }
 .btn-sub-outline {
   background: transparent !important;
-  border: 1px solid var(--paper) !important;
+  border: 1px solid var(--header-text) !important;
+  color: var(--header-text) !important;
 }
 .btn-sub-outline:hover {
-  background: var(--paper) !important;
-  color: var(--ink) !important;
+  background: var(--header-text) !important;
+  color: var(--header) !important;
 }
 .subscription-actions small {
   font-size: 11px;
@@ -1187,7 +1194,7 @@ const openAuth = (tab = 'login') => {
   color: #9aa59e;
 }
 .subscription-actions small a {
-  color: var(--paper);
+  color: var(--header-text);
   text-decoration: underline;
 }
 
@@ -1206,7 +1213,7 @@ const openAuth = (tab = 'login') => {
   justify-content: center;
   padding: 10px 16px;
   border: 1px solid var(--ink);
-  background: #f0f4f1;
+  background: var(--soft);
   font-size: 11px;
   font-weight: 800;
   letter-spacing: .04em;
@@ -1321,9 +1328,9 @@ const openAuth = (tab = 'login') => {
 .lead-copy-col h1 { max-width: 12ch; font-size: clamp(46px, 5.5vw, 78px); line-height: .96; text-wrap: balance; }
 .hero-desc { max-width: 51ch; font-size: clamp(16px, 1.25vw, 18px); line-height: 1.65; }
 .hero-cta-group { margin-top: 34px; }
-.hero-cred-bar { gap: 10px 24px; padding-top: 24px; border-top: 1px solid rgba(17, 23, 19, .18); }
+.hero-cred-bar { gap: 10px 24px; padding-top: 24px; border-top: 1px solid var(--subtle-line); }
 .hero-cred-bar span { font-size: 12px; font-weight: 600; }
-.lead-preview-col { padding: clamp(28px, 4vw, 58px); background: #f7faf8; }
+.lead-preview-col { padding: clamp(28px, 4vw, 58px); background: var(--soft); }
 .preview-card { box-shadow: none; }
 .pillars-strip { margin-top: 0; border-top: 0; }
 .pillar-item { min-height: 190px; padding: 28px; }
