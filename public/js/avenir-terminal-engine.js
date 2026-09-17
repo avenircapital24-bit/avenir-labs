@@ -4448,7 +4448,7 @@ function drawFlow(tk) {
 
   drawBrokerCal(tk, D0);
 
-  const BF_PAL = ['#4d9fff', '#22c98d', '#e0a940', '#b794f6', '#ff5c72', '#2ee6d6', '#ff9f45', '#7bd88f', '#f472b6', '#a3a3ff'];
+  const BF_PAL = ['#38bdf8', '#34d399', '#a78bfa', '#fb7185', '#2dd4bf', '#ff9f45', '#7bd88f', '#f472b6', '#a3a3ff', '#60a5fa'];
   const bfCol = i => BF_PAL[i % BF_PAL.length];
 
   if (!FLOW.pick || FLOW.pickOf !== tk) {
@@ -4596,7 +4596,7 @@ function drawFlow(tk) {
             }
           } } },
         scales: {
-          x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6, maxRotation: 0, autoSkip: true } },
+          x: { ...grid, offset: true, ticks: { color: C.mut, maxTicksLimit: 6, maxRotation: 0, autoSkip: true } },
           y: { ...grid, position: 'left', ticks: { color: C.mut, callback: v => v + ' ' + unit } },
           ...(showPrice ? {
             yPrice: {
