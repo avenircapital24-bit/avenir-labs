@@ -4530,10 +4530,12 @@ function drawFlow(tk) {
       if (!count) return;
 
       const meta = chart.getDatasetMeta(0);
-      if (!meta || !meta.data) return;
+      if (!meta || !meta.data || !meta.data.length) return;
 
-      const availableWidth = xScale.width / count;
-      const candleWidth = Math.max(3, Math.min(14, availableWidth * 0.62));
+      const stepWidth = (count > 1 && meta.data[1] && meta.data[0])
+        ? Math.abs(meta.data[1].x - meta.data[0].x)
+        : (xScale.width / Math.max(1, count));
+      const candleWidth = Math.max(2, Math.min(28, stepWidth * 0.72));
 
       ctx.save();
       ohlcData.forEach((bar, i) => {
@@ -4553,7 +4555,7 @@ function drawFlow(tk) {
         // 1. Sumbu (High-Low Wick)
         ctx.beginPath();
         ctx.strokeStyle = color;
-        ctx.lineWidth = 1.3;
+        ctx.lineWidth = candleWidth > 8 ? 1.5 : 1;
         ctx.moveTo(x, yH);
         ctx.lineTo(x, yL);
         ctx.stroke();
