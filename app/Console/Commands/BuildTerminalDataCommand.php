@@ -278,7 +278,7 @@ class BuildTerminalDataCommand extends Command
                     return substr((string)$item->date, 0, 10);
                 });
 
-            $recentPrices = $prices->take(-90);
+            $recentPrices = $prices->take(-260);
             foreach ($recentPrices as $p) {
                 $dStr = substr((string)$p->date, 0, 10);
                 $cVal = (float)$p->close;

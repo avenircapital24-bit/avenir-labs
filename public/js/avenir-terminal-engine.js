@@ -4464,25 +4464,25 @@ function drawFlow(tk) {
   const dates = win.map(d => d.date);
   const unit = metric === 'val' ? 'M' : 'rb lot';
   const showPrice = FLOW.showPrice !== false;
-  const D_tech = (typeof DATA !== 'undefined' && DATA[tk]) ? DATA[tk] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.DATA) ? window.__TERMINAL_DB.DATA[tk] : null);
+  const R_tech = (typeof RISKDATA !== 'undefined' && RISKDATA[tk]) ? RISKDATA[tk] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.RISKDATA) ? window.__TERMINAL_DB.RISKDATA[tk] : null);
   const techMap = {};
-  if (D_tech && D_tech.dates) {
-    D_tech.dates.forEach((d, i) => {
+  if (R_tech && R_tech.dates) {
+    R_tech.dates.forEach((d, i) => {
       techMap[d] = {
-        open: (D_tech.open && D_tech.open[i]) || D_tech.close[i],
-        high: (D_tech.high && D_tech.high[i]) || D_tech.close[i],
-        low: (D_tech.low && D_tech.low[i]) || D_tech.close[i],
-        close: D_tech.close[i]
+        open: (R_tech.open && R_tech.open[i] != null && R_tech.open[i] > 0) ? R_tech.open[i] : R_tech.close[i],
+        high: (R_tech.high && R_tech.high[i] != null && R_tech.high[i] > 0) ? R_tech.high[i] : R_tech.close[i],
+        low: (R_tech.low && R_tech.low[i] != null && R_tech.low[i] > 0) ? R_tech.low[i] : R_tech.close[i],
+        close: R_tech.close[i]
       };
     });
   }
 
   const ohlcData = win.map(day => {
     const tRec = techMap[day.date];
-    const c = (day.close != null && day.close > 0) ? day.close : (tRec ? tRec.close : null);
-    const o = (day.open != null && day.open > 0) ? day.open : (tRec ? tRec.open : c);
-    const h = (day.high != null && day.high > 0) ? day.high : (tRec ? tRec.high : (o != null && c != null ? Math.max(o, c) : c));
-    const l = (day.low != null && day.low > 0) ? day.low : (tRec ? tRec.low : (o != null && c != null ? Math.min(o, c) : c));
+    const c = (tRec && tRec.close != null && tRec.close > 0) ? tRec.close : (day.close != null && day.close > 0 ? day.close : null);
+    const o = (tRec && tRec.open != null && tRec.open > 0) ? tRec.open : (day.open != null && day.open > 0 ? day.open : c);
+    const h = (tRec && tRec.high != null && tRec.high > 0) ? tRec.high : (day.high != null && day.high > 0 ? day.high : (o != null && c != null ? Math.max(o, c) : c));
+    const l = (tRec && tRec.low != null && tRec.low > 0) ? tRec.low : (day.low != null && day.low > 0 ? day.low : (o != null && c != null ? Math.min(o, c) : c));
     return { open: o, high: h, low: l, close: c };
   });
 
