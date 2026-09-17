@@ -316,7 +316,7 @@ const handleSelectPackage = (pkg) => {
   selectedPackage.value = pkg;
   form.paket = pkg.id;
   form.durasi_hari = pkg.durationDays;
-  form.nominal = pkg.active_price; // use active price
+  form.nominal = (pkg.has_active_discount && pkg.active_price) ? pkg.active_price : (pkg.price ?? pkg.active_price ?? 0);
   form.bukti_transfer = null;
   filePreview.value = null;
   uploadError.value = null;
@@ -586,7 +586,7 @@ const handleCloseModal = () => {
             <div class="selected-package"><span>PAKET DIPILIH</span><strong>{{ selectedPackage?.name }}</strong></div>
             <div class="bank-details">
               <div class="account-detail"><span>REKENING TUJUAN</span><strong>{{ bankAccountInfo }}</strong><button type="button" :class="{ copied: copyBtnText.rek.includes('✓') }" @click="handleCopy(bankAccountInfo, 'rek')">{{ copyBtnText.rek.includes('✓') ? 'TERSALIN' : 'SALIN REKENING' }}</button></div>
-              <div class="amount-detail"><span>NOMINAL TRANSFER</span><strong>Rp {{ (selectedPackage?.active_price || selectedPackage?.price || 0).toLocaleString('id-ID') }}</strong><button type="button" :class="{ copied: copyBtnText.nominal.includes('✓') }" @click="handleCopy(String(selectedPackage?.active_price || selectedPackage?.price), 'nominal')">{{ copyBtnText.nominal }}</button></div>
+              <div class="amount-detail"><span>NOMINAL TRANSFER</span><strong>Rp {{ (form.nominal || 0).toLocaleString('id-ID') }}</strong><button type="button" :class="{ copied: copyBtnText.nominal.includes('✓') }" @click="handleCopy(String(form.nominal || 0), 'nominal')">{{ copyBtnText.nominal }}</button></div>
             </div>
             <p class="info-note"><strong>Catatan:</strong> Simpan struk atau tangkapan layar pembayaran untuk langkah berikutnya.</p>
             <div class="modal-actions"><button type="button" class="primary-action" @click="activeStep = 2">SAYA SUDAH TRANSFER</button><button type="button" class="secondary-action" @click="handleCloseModal">Batal</button></div>
