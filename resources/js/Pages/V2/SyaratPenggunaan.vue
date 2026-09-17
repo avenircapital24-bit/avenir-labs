@@ -157,7 +157,7 @@ const openAuth = (tab = 'login') => {
 <style scoped>
 :global(html) { scroll-behavior: smooth; scroll-padding-top: 96px; background: #fff; }
 :global(body) { margin: 0; background: #fff; }
-.terms-page { --emerald: #008f5a; --ink: #111713; --paper: #fff; min-height: 100dvh; background: var(--paper); color: var(--ink); font-family: 'Roboto', Arial, sans-serif; font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+.terms-page { --emerald: #008f5a; --ink: #111713; --paper: #fff; min-height: 100dvh; background: var(--paper); color: var(--ink); font-family: Arial, Arimo, sans-serif; font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
 .terms-page *, .terms-page *::before, .terms-page *::after { box-sizing: border-box; border-radius: 0 !important; }
 .terms-page a { color: inherit; }
 .terms-page a:focus-visible { outline: 3px solid var(--emerald); outline-offset: 3px; }

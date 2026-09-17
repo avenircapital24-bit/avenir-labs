@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=Roboto:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=Roboto:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Arimo:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *, .dark, .dark *));
@@ -58,8 +58,19 @@ html[data-theme='dark'] {
 }
 
 .avenir-v2 {
-  font-family: 'Arial Nova', 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: Arial, Arimo, sans-serif;
+  --font-heading: Arial, Arimo, sans-serif;
+  --font-mono: Arial, Arimo, sans-serif;
+  --font-editorial: Arial, Arimo, sans-serif;
+  --font-serif: Arial, Arimo, sans-serif;
+  --sans: Arial, Arimo, sans-serif;
+  --mono: Arial, Arimo, sans-serif;
+  font-family: Arial, Arimo, sans-serif;
   font-variant-numeric: tabular-nums;
+}
+
+.avenir-v2 :where(*, *::before, *::after) {
+  font-family: Arial, Arimo, sans-serif !important;
 }
 
 .avenir-v2 :where(h1, h2, h3) {
