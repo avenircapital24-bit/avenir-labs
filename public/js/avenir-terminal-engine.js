@@ -3844,22 +3844,29 @@ function flowSummaryDay(day, reg, net) {
       const nv = (x.bval || 0) - (x.sval || 0);
       const nl = (x.blot || 0) - (x.slot || 0);
       if (nv === 0 && nl === 0) return;
-      const rec = { code: x.code, val: Math.abs(nv), lot: Math.abs(nl),
+      const absVal = Math.abs(nv);
+      const absLot = Math.abs(nl);
+      const calcAvg = absLot > 0 ? (absVal / (absLot * 100)) : null;
+      const rec = { 
+        code: x.code, 
+        val: absVal, 
+        lot: absLot,
         freq: (x.bfreq || 0) + (x.sfreq || 0),
-        avg: (nv >= 0 ? (x.bavg || null) : (x.savg || null)) || (nl ? Math.abs(nv) / (Math.abs(nl) * 100) : null) };
+        avg: calcAvg 
+      };
       (nv >= 0 ? nb : ns).push(rec);
     });
     topB = nb.sort((a, b) => b.val - a.val).slice(0, 12);
     topS = ns.sort((a, b) => b.val - a.val).slice(0, 12);
   } else {
     topB = bs.filter(x => x.bval > 0).sort((a, b) => b.bval - a.bval).slice(0, 12)
-      .map(x => ({ code: x.code, val: x.bval, lot: x.blot, freq: x.bfreq, avg: x.bavg }));
+      .map(x => ({ code: x.code, val: x.bval, lot: x.blot, freq: x.bfreq, avg: x.blot > 0 ? (x.bval / (x.blot * 100)) : x.bavg }));
     topS = bs.filter(x => x.sval > 0).sort((a, b) => b.sval - a.sval).slice(0, 12)
-      .map(x => ({ code: x.code, val: x.sval, lot: x.slot, freq: x.sfreq, avg: x.savg }));
+      .map(x => ({ code: x.code, val: x.sval, lot: x.slot, freq: x.sfreq, avg: x.slot > 0 ? (x.sval / (x.slot * 100)) : x.savg }));
   }
 
-  let t = `<thead><tr><th style="text-align:center;width:24px">#</th><th style="text-align:left;color:#22c98d">${net ? 'TOP NET BUYERS' : 'TOP BUYERS (GROSS)'}</th><th style="text-align:right">TOTAL VALUE</th><th style="text-align:right">LOT</th><th style="text-align:right">AVG</th>` +
-    `<th class="sep" style="text-align:center;width:24px">#</th><th style="text-align:left;color:#ff5c72">${net ? 'TOP NET SELLERS' : 'TOP SELLERS (GROSS)'}</th><th style="text-align:right">TOTAL VALUE</th><th style="text-align:right">LOT</th><th style="text-align:right">AVG</th></tr></thead><tbody>`;
+  let t = `<thead><tr><th style="text-align:center;width:20px">#</th><th style="text-align:left;color:#22c98d">${net ? 'BUYERS (NET)' : 'BUYERS (GROSS)'}</th><th style="text-align:right">VALUE</th><th style="text-align:right">LOT</th><th style="text-align:right">AVG</th>` +
+    `<th class="sep" style="text-align:center;width:20px">#</th><th style="text-align:left;color:#ff5c72">${net ? 'SELLERS (NET)' : 'SELLERS (GROSS)'}</th><th style="text-align:right">VALUE</th><th style="text-align:right">LOT</th><th style="text-align:right">AVG</th></tr></thead><tbody>`;
   const kosong = sep => `<td class="v${sep ? ' sep' : ''}">—</td><td class="l">—</td><td class="v">—</td>` +
     `<td class="v">—</td><td class="v">—</td>`;
   const isi = (rank, r, sisi, sep) =>
