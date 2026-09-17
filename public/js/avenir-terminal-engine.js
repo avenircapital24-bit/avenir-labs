@@ -4604,7 +4604,7 @@ function drawFlow(tk) {
               grid: { drawOnChartArea: false },
               suggestedMin: Math.max(0, minPrice - padPrice),
               suggestedMax: maxPrice + padPrice,
-              ticks: { color: '#e0a940', callback: v => 'Rp ' + Number(v).toLocaleString('id-ID') }
+              ticks: { color: '#e0a940', callback: v => Number(v).toLocaleString('id-ID') }
             }
           } : {})
         } } }));
