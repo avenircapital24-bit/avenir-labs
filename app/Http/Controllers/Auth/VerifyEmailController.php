@@ -13,6 +13,10 @@ class VerifyEmailController extends Controller
 {
     private function verifiedRedirect(): RedirectResponse
     {
+        if (Auth::user()?->hasAnyRole(['admin', 'tim_internal'])) {
+            return redirect()->route('admin.dashboard');
+        }
+
         // Preserve an existing intended URL (for example, a premium page the
         // reader tried to open), otherwise continue to the next conversion step.
         return redirect()->intended(route('langganan', absolute: false).'?verified=1');

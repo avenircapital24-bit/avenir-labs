@@ -70,6 +70,10 @@ class Verify2FAController extends Controller
                 }
             }
             Auth::login($user);
+            $request->session()->regenerate();
+            if ($user->hasAnyRole(['admin', 'tim_internal'])) {
+                return redirect()->route('admin.dashboard');
+            }
             return redirect()->intended('/');
         }
 
@@ -145,6 +149,9 @@ class Verify2FAController extends Controller
             $request->session()->forget(['2fa:login:id', '2fa:login:remember']);
             Auth::login($user, $remember);
             $request->session()->regenerate();
+            if ($user->hasAnyRole(['admin', 'tim_internal'])) {
+                return redirect()->route('admin.dashboard');
+            }
             return redirect()->intended(route('dashboard', absolute: false));
         }
 
@@ -185,6 +192,9 @@ class Verify2FAController extends Controller
             $request->session()->forget(['2fa:login:id', '2fa:login:remember']);
             Auth::login($user, $remember);
             $request->session()->regenerate();
+            if ($user->hasAnyRole(['admin', 'tim_internal'])) {
+                return redirect()->route('admin.dashboard');
+            }
             return redirect()->intended(route('dashboard', absolute: false));
         }
 

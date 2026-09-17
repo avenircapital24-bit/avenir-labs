@@ -76,17 +76,25 @@ class MitraController extends Controller
     {
         /** @var \App\Models\User $user */
         $user = Auth::user();
+        if ($user->hasAnyRole(['admin', 'tim_internal'])) {
+            return redirect()->route('admin.dashboard');
+        }
+
         if ($user->partner) {
             if ($user->partner->is_verified) {
                 return redirect()->route('mitra.dashboard');
             }
             return redirect('/profile')->with('info', 'Anda sudah melakukan pengajuan pendaftaran mitra.');
         }
-        return Inertia::render('Mitra/Register');
+        return Inertia::render('V2/Mitra/Register');
     }
 
     public function store(Request $request)
     {
+        if (Auth::user()->hasAnyRole(['admin', 'tim_internal'])) {
+            return redirect()->route('admin.dashboard');
+        }
+
         if (Auth::user()->partner) {
             return redirect('/profile')->with('info', 'Anda sudah melakukan pengajuan pendaftaran mitra.');
         }

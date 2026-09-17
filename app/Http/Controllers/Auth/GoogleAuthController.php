@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Socialite\Facades\Socialite;
 use Illuminate\Support\Str;
@@ -21,7 +23,7 @@ class GoogleAuthController extends Controller
     /**
      * Obtain the user information from Google.
      */
-    public function callback()
+    public function callback(Request $request): RedirectResponse
     {
         try {
             $googleUser = Socialite::driver('google')->user();
@@ -37,8 +39,15 @@ class GoogleAuthController extends Controller
                 }
 
                 Auth::login($existingUser, true);
+                $request->session()->regenerate();
 
-                return redirect()->to('/')->with('success', 'Selamat datang kembali, ' . ($existingUser->name ?? 'Pengguna') . '! Anda telah berhasil masuk via Google.');
+                if ($existingUser->hasAnyRole(['admin', 'tim_internal'])) {
+                    return redirect()->route('admin.dashboard')
+                        ->with('success', 'Selamat datang kembali, ' . ($existingUser->name ?? 'Pengguna') . '!');
+                }
+
+                return redirect()->intended('/')
+                    ->with('success', 'Selamat datang kembali, ' . ($existingUser->name ?? 'Pengguna') . '! Anda telah berhasil masuk via Google.');
             } else {
                 // Buat user baru
                 $nameParts = explode(' ', trim($googleUser->name), 2);
@@ -68,8 +77,15 @@ class GoogleAuthController extends Controller
                 ]);
 
                 Auth::login($user, true);
+                $request->session()->regenerate();
 
-                return redirect()->to('/')->with('success', 'Selamat datang, ' . ($user->name ?? 'Pengguna') . '! Akun Anda berhasil terdaftar melalui Google.');
+                if ($user->hasAnyRole(['admin', 'tim_internal'])) {
+                    return redirect()->route('admin.dashboard')
+                        ->with('success', 'Selamat datang, ' . ($user->name ?? 'Pengguna') . '!');
+                }
+
+                return redirect()->intended('/')
+                    ->with('success', 'Selamat datang, ' . ($user->name ?? 'Pengguna') . '! Akun Anda berhasil terdaftar melalui Google.');
             }
 
         } catch (\Exception $e) {

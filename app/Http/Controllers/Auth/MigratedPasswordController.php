@@ -47,6 +47,11 @@ class MigratedPasswordController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
+        if ($user->hasAnyRole(['admin', 'tim_internal'])) {
+            return redirect()->route('admin.dashboard')
+                ->with('success', 'Berhasil! Password baru Anda telah kami amankan.');
+        }
+
         return redirect('/')->with('success', 'Berhasil! Password baru Anda telah kami amankan.');
     }
 }
