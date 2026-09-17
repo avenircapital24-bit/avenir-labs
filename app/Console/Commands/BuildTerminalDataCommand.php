@@ -323,6 +323,9 @@ class BuildTerminalDataCommand extends Command
 
                 $flowDaily[] = [
                     'date' => $dStr,
+                    'open' => (float)($p->open ?? $cVal),
+                    'high' => (float)($p->high ?? $cVal),
+                    'low' => (float)($p->low ?? $cVal),
                     'close' => $cVal,
                     'volume' => $vol,
                     'value' => $val,

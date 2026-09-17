@@ -4463,8 +4463,34 @@ function drawFlow(tk) {
   const win = tf > 0 ? D.daily.slice(-tf) : D.daily;
   const dates = win.map(d => d.date);
   const unit = metric === 'val' ? 'M' : 'rb lot';
-  const showPrice = FLOW.showPrice !== false;
-  const priceData = win.map(day => day.close || null);
+  const D_tech = (typeof DATA !== 'undefined' && DATA[tk]) ? DATA[tk] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.DATA) ? window.__TERMINAL_DB.DATA[tk] : null);
+  const techMap = {};
+  if (D_tech && D_tech.dates) {
+    D_tech.dates.forEach((d, i) => {
+      techMap[d] = {
+        open: (D_tech.open && D_tech.open[i]) || D_tech.close[i],
+        high: (D_tech.high && D_tech.high[i]) || D_tech.close[i],
+        low: (D_tech.low && D_tech.low[i]) || D_tech.close[i],
+        close: D_tech.close[i]
+      };
+    });
+  }
+
+  const ohlcData = win.map(day => {
+    const tRec = techMap[day.date];
+    const c = (day.close != null && day.close > 0) ? day.close : (tRec ? tRec.close : null);
+    const o = (day.open != null && day.open > 0) ? day.open : (tRec ? tRec.open : c);
+    const h = (day.high != null && day.high > 0) ? day.high : (tRec ? tRec.high : (o != null && c != null ? Math.max(o, c) : c));
+    const l = (day.low != null && day.low > 0) ? day.low : (tRec ? tRec.low : (o != null && c != null ? Math.min(o, c) : c));
+    return { open: o, high: h, low: l, close: c };
+  });
+
+  const priceCloseData = ohlcData.map(x => x.close);
+  const validLows = ohlcData.map(x => x.low).filter(x => x != null && isFinite(x) && x > 0);
+  const validHighs = ohlcData.map(x => x.high).filter(x => x != null && isFinite(x) && x > 0);
+  const minPrice = validLows.length ? Math.min(...validLows) : 0;
+  const maxPrice = validHighs.length ? Math.max(...validHighs) : 100;
+  const padPrice = Math.max(2, (maxPrice - minPrice) * 0.08);
 
   const series = focus.map((code, idx) => {
     let cum = 0;
@@ -4479,29 +4505,93 @@ function drawFlow(tk) {
   const chartDatasets = [];
   if (showPrice) {
     chartDatasets.push({
-      label: 'Price',
-      data: priceData,
-      borderColor: '#e0a940',
-      backgroundColor: 'rgba(224, 169, 64, 0.08)',
-      borderWidth: 2.5,
+      label: 'Candlestick',
+      data: priceCloseData,
+      borderColor: 'transparent',
+      backgroundColor: 'transparent',
+      borderWidth: 0,
       pointRadius: 0,
-      tension: .18,
+      pointHoverRadius: 0,
       yAxisID: 'yPrice'
     });
   }
   chartDatasets.push(...series);
 
+  const flowCandlestickPlugin = {
+    id: 'flowCandlestickPlugin',
+    beforeDatasetsDraw(chart) {
+      if (!showPrice) return;
+      const yScale = chart.scales.yPrice;
+      const xScale = chart.scales.x;
+      if (!yScale || !xScale) return;
+      const ctx = chart.ctx;
+      const count = dates.length;
+      if (!count) return;
+
+      const meta = chart.getDatasetMeta(0);
+      if (!meta || !meta.data) return;
+
+      const availableWidth = xScale.width / count;
+      const candleWidth = Math.max(3, Math.min(14, availableWidth * 0.62));
+
+      ctx.save();
+      ohlcData.forEach((bar, i) => {
+        if (!bar || bar.close == null || bar.open == null) return;
+        const pt = meta.data[i];
+        if (!pt) return;
+        const x = pt.x;
+
+        const yO = yScale.getPixelForValue(bar.open);
+        const yC = yScale.getPixelForValue(bar.close);
+        const yH = yScale.getPixelForValue(bar.high != null ? bar.high : Math.max(bar.open, bar.close));
+        const yL = yScale.getPixelForValue(bar.low != null ? bar.low : Math.min(bar.open, bar.close));
+
+        const isUp = bar.close >= bar.open;
+        const color = isUp ? '#22c98d' : '#ff5c72';
+
+        // 1. Sumbu (High-Low Wick)
+        ctx.beginPath();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.3;
+        ctx.moveTo(x, yH);
+        ctx.lineTo(x, yL);
+        ctx.stroke();
+
+        // 2. Badan Candle (Body)
+        const top = Math.min(yO, yC);
+        const h = Math.max(2, Math.abs(yO - yC));
+        ctx.fillStyle = color;
+        ctx.fillRect(x - candleWidth / 2, top, candleWidth, h);
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x - candleWidth / 2, top, candleWidth, h);
+      });
+      ctx.restore();
+    }
+  };
+
   if ($('flowBFHd')) $('flowBFHd').textContent =
-    (showPrice ? 'grafik harga & ' : '') + (metric === 'val' ? 'akumulasi nilai net' : 'akumulasi lot net') + ' per broker · ' +
+    (showPrice ? 'candlestick harga & ' : '') + (metric === 'val' ? 'akumulasi nilai net' : 'akumulasi lot net') + ' per broker · ' +
     dates.length + ' sesi' + (dates.length ? ' (' + dates[0] + ' → ' + dates[dates.length - 1] + ')' : '');
 
   if (has && $('flowBrokerChart')) {
     FLOW.charts.push(new Chart($('flowBrokerChart'), { type: 'line',
       data: { labels: dates, datasets: chartDatasets },
+      plugins: [flowCandlestickPlugin],
       options: { responsive: true, maintainAspectRatio: false, animation: false,
         interaction: { mode: 'index', intersect: false },
         plugins: { legend: { display: false },
-          tooltip: { callbacks: { label: c => c.dataset.label === 'Price' ? 'Price: Rp ' + (c.raw ? Number(c.raw).toLocaleString('id-ID') : '—') : c.dataset.label + '  ' + c.formattedValue + ' ' + unit } } },
+          tooltip: { callbacks: {
+            label: c => {
+              if (c.dataset.label === 'Candlestick') {
+                const bar = ohlcData[c.dataIndex];
+                if (!bar || bar.close == null) return '';
+                return `Price: O ${bar.open != null ? bar.open : '—'} | H ${bar.high != null ? bar.high : '—'} | L ${bar.low != null ? bar.low : '—'} | C ${bar.close != null ? bar.close : '—'}`;
+              }
+              return c.dataset.label + '  ' + c.formattedValue + ' ' + unit;
+            }
+          } } },
         scales: {
           x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6, maxRotation: 0, autoSkip: true } },
           y: { ...grid, position: 'left', ticks: { color: C.mut, callback: v => v + ' ' + unit } },
@@ -4509,6 +4599,8 @@ function drawFlow(tk) {
             yPrice: {
               position: 'right',
               grid: { drawOnChartArea: false },
+              suggestedMin: Math.max(0, minPrice - padPrice),
+              suggestedMax: maxPrice + padPrice,
               ticks: { color: '#e0a940', callback: v => 'Rp ' + Number(v).toLocaleString('id-ID') }
             }
           } : {})
@@ -4518,7 +4610,7 @@ function drawFlow(tk) {
   if ($('flowChips')) {
     const semua = rowsAll.slice().sort((a, b) => (b.bval + b.sval) - (a.bval + a.sval));
     const priceChip = `<span class="fl-chip${showPrice ? ' on' : ''}" data-price="1" style="border-color:#e0a940;color:#e0a940;cursor:pointer">` +
-      `<i style="background:#e0a940"></i>Price${showPrice ? '<b class="x">×</b>' : ''}</span>`;
+      `<i style="background:#e0a940"></i>Candle${showPrice ? '<b class="x">×</b>' : ''}</span>`;
     $('flowChips').innerHTML =
       priceChip +
       focus.map((c, i) => `<span class="fl-chip" data-c="${c}" style="border-color:${bfCol(i)};color:${bfCol(i)}">` +
