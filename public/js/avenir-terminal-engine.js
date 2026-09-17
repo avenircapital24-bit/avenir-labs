@@ -4463,6 +4463,7 @@ function drawFlow(tk) {
   const win = tf > 0 ? D.daily.slice(-tf) : D.daily;
   const dates = win.map(d => d.date);
   const unit = metric === 'val' ? 'M' : 'rb lot';
+  const showPrice = FLOW.showPrice !== false;
   const D_tech = (typeof DATA !== 'undefined' && DATA[tk]) ? DATA[tk] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.DATA) ? window.__TERMINAL_DB.DATA[tk] : null);
   const techMap = {};
   if (D_tech && D_tech.dates) {
