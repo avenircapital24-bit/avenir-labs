@@ -4579,19 +4579,25 @@ function drawFlow(tk) {
     dates.length + ' sesi' + (dates.length ? ' (' + dates[0] + ' → ' + dates[dates.length - 1] + ')' : '');
 
   if (has && $('flowBrokerChart')) {
-    FLOW.charts.push(new Chart($('flowBrokerChart'), { type: 'line',
+    FLOW.charts.push(new Chart($('flowBrokerChart'), {
+      type: 'line',
       data: { labels: dates, datasets: chartDatasets },
       plugins: [flowCandlestickPlugin],
-      options: { responsive: true, maintainAspectRatio: false, animation: false,
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
         interaction: { mode: 'index', intersect: false },
-        plugins: { legend: { display: false },
+        plugins: {
+          legend: { display: false },
           tooltip: {
             itemSort: (a, b) => (Number(b.raw) || 0) - (Number(a.raw) || 0),
             filter: item => item.dataset.label !== 'Candlestick',
             callbacks: {
               label: c => c.dataset.label + '  ' + (c.raw > 0 ? '+' : '') + c.formattedValue + ' ' + unit
             }
-          } } },
+          }
+        },
         scales: {
           x: { ...grid, offset: true, ticks: { color: C.mut, maxTicksLimit: 6, maxRotation: 0, autoSkip: true } },
           y: { ...grid, position: 'left', ticks: { color: C.mut, callback: v => v + ' ' + unit } },
@@ -4604,7 +4610,9 @@ function drawFlow(tk) {
               ticks: { color: '#e0a940', callback: v => Number(v).toLocaleString('id-ID') }
             }
           } : {})
-        } } }));
+        }
+      }
+    }));
   }
 
   if ($('flowChips')) {
