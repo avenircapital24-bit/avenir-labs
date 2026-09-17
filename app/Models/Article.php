@@ -13,7 +13,7 @@ class Article extends Model
     protected $guarded = [];
 
     protected $casts = [
-        'published_at' => 'date:d M Y',
+        'published_at' => 'datetime',
         'is_paid' => 'boolean',
     ];
 
