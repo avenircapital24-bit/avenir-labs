@@ -150,12 +150,10 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
     if op_profit is None and profit_before_tax is not None:
         op_profit = profit_before_tax + abs(interest_expense or 0)
     
-    # Depreciation & Amortization
-    depreciation = get_val_exact(cf_items, ['Penyusutan dan amortisasi', 'Beban penyusutan', 'Penyusutan aset tetap', 'Depresiasi', 'Depreciation and amortization', 'Depreciation of property, plant and equipment'])
-    if depreciation is None and cf_items:
-        # Fallback: sum any operating cash flow item containing depreciation/amortization keywords
-        dep_sum = 0
-        found_dep = False
+    # Depreciation & Amortization: Sum all depreciation & amortization line items in Cash Flow (Aset Tetap + Aset Hak-Guna PSAK 73)
+    dep_sum = 0
+    found_dep = False
+    if cf_items:
         for item_k, item_v in cf_items.items():
             ik_lower = item_k.lower()
             if any(kw in ik_lower for kw in ['penyusutan', 'depresiasi', 'depreciation', 'amortisasi', 'amortisation']):
@@ -163,8 +161,11 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
                 if isinstance(v, (int, float)) and v != 0:
                     dep_sum += abs(float(v))
                     found_dep = True
-        if found_dep:
-            depreciation = dep_sum * unit_multiplier
+
+    if found_dep and dep_sum > 0:
+        depreciation = dep_sum * unit_multiplier
+    else:
+        depreciation = get_val_exact(cf_items, ['Penyusutan dan amortisasi', 'Beban penyusutan', 'Penyusutan aset tetap', 'Depresiasi', 'Depreciation and amortization', 'Depreciation of property, plant and equipment'])
 
     if depreciation is None:
         # Search in Property, Plant, Equipment & Cost of Goods Sold notes sheets (167*, 367*, 3611*, 1611*, etc.)

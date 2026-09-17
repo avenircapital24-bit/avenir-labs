@@ -221,6 +221,27 @@ class DeskBriefController extends Controller
                 $copy->original_currency = $r->currency;
                 $copy->currency = 'IDR';
 
+                // Ensure EBITDA is populated if missing/null by falling back to Op Profit + Depreciation
+                $ebitdaValStored = isset($copy->ebitda) ? (float)$copy->ebitda : null;
+                $opVal = isset($copy->operating_profit) ? (float)$copy->operating_profit : null;
+                $ebtValRaw = isset($copy->profit_before_tax) ? (float)$copy->profit_before_tax : null;
+                $niVal = isset($copy->net_profit) ? (float)$copy->net_profit : null;
+                $ebtVal = $ebtValRaw !== null ? $ebtValRaw : ($opVal !== null ? $opVal : $niVal);
+                $interestExpense = isset($copy->interest_expense) ? abs((float)$copy->interest_expense) : 0;
+                $depreciationVal = isset($copy->depreciation) ? abs((float)$copy->depreciation) : 0;
+
+                $baseForEbitda = ($opVal !== null && $opVal != 0)
+                    ? $opVal
+                    : (($ebtVal !== null && $ebtVal != 0) ? ($ebtVal + $interestExpense) : ($niVal ?? 0));
+                
+                if ($ebitdaValStored !== null && $ebitdaValStored != 0) {
+                    $copy->ebitda = $ebitdaValStored;
+                } else if ($opVal !== null || $ebtVal !== null) {
+                    $copy->ebitda = round($baseForEbitda + $depreciationVal, 2);
+                } else {
+                    $copy->ebitda = $niVal ?? 0;
+                }
+
                 foreach ($fields as $f) {
                     if (isset($copy->$f) && $copy->$f !== null) {
                         $val = (float)$copy->$f;

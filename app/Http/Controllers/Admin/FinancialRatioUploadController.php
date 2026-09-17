@@ -574,7 +574,8 @@ class FinancialRatioUploadController extends Controller
             'receivables', 'inventory', 'current_assets', 'non_current_assets',
             'total_liabilities', 'short_term_liabilities', 'long_term_liabilities',
             'interest_bearing_debt', 'total_equity', 'operating_cash_flow',
-            'investing_cash_flow', 'financing_cash_flow', 'capex', 'free_cash_flow'
+            'investing_cash_flow', 'financing_cash_flow', 'capex', 'free_cash_flow',
+            'depreciation', 'interest_expense'
         ];
 
         $grouped = [];

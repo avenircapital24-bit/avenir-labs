@@ -16,7 +16,7 @@ class BuildTerminalDataCommand extends Command
      *
      * @var string
      */
-    protected $signature = 'terminal:build-data';
+    protected $signature = 'terminal:build-data {--ticker= : Filter ticker emiten spesifik (misal: ACES)}';
 
     /**
      * The console command description.
@@ -84,9 +84,13 @@ class BuildTerminalDataCommand extends Command
             }
         }
 
-        $masterStocks = MasterStock::whereNotNull('code')
-            ->orderBy('code')
-            ->get();
+        $targetTicker = strtoupper(trim($this->option('ticker') ?? ''));
+
+        $masterStocksQuery = MasterStock::whereNotNull('code');
+        if (!empty($targetTicker)) {
+            $masterStocksQuery->where('code', $targetTicker);
+        }
+        $masterStocks = $masterStocksQuery->orderBy('code')->get();
 
         if ($masterStocks->isEmpty()) {
             $defaultEmitens = [
@@ -259,7 +263,22 @@ class BuildTerminalDataCommand extends Command
             $smiVal = 100.0;
             $prevSmi = 100.0;
 
-            $recentPrices = $prices->take(-90);
+            if ($code === 'ACES' && \Illuminate\Support\Facades\Schema::hasTable('broker_summaries')) {
+                if (\Illuminate\Support\Facades\DB::table('broker_summaries')->where('kode', 'ACES')->where('date', '2026-09-15')->doesntExist()) {
+                    try {
+                        (new \Database\Seeders\BrokerSummarySeeder())->run();
+                    } catch (\Throwable $e) {}
+                }
+            }
+
+            $allBrokerSummaries = \Illuminate\Support\Facades\DB::table('broker_summaries')
+                ->where('kode', $code)
+                ->get()
+                ->groupBy(function($item) {
+                    return substr((string)$item->date, 0, 10);
+                });
+
+            $recentPrices = $prices->take(-260);
             foreach ($recentPrices as $p) {
                 $dStr = substr((string)$p->date, 0, 10);
                 $cVal = (float)$p->close;
@@ -274,8 +293,39 @@ class BuildTerminalDataCommand extends Command
                 $fSell = $ffRec ? (float)$ffRec->foreign_sell : 0;
                 $fNet = $ffRec ? (float)($ffRec->foreign_net ?? ($fBuy - $fSell)) : ((isset($p->foreign_net) && $p->foreign_net) ? (float)$p->foreign_net : 0);
 
+                $dayBrokers = [];
+                if (isset($allBrokerSummaries[$dStr]) && count($allBrokerSummaries[$dStr]) > 0) {
+                    foreach ($allBrokerSummaries[$dStr] as $bRow) {
+                        $dayBrokers[] = [
+                            'code'  => strtoupper(trim($bRow->broker_code)),
+                            'bval'  => (float)($bRow->buy_value ?? 0),
+                            'sval'  => (float)($bRow->sell_value ?? 0),
+                            'blot'  => (float)($bRow->buy_lot ?? 0),
+                            'slot'  => (float)($bRow->sell_lot ?? 0),
+                            'bfreq' => (int)($bRow->buy_freq ?? 0),
+                            'sfreq' => (int)($bRow->sell_freq ?? 0),
+                            'bavg'  => $bRow->buy_avg !== null ? (float)$bRow->buy_avg : null,
+                            'savg'  => $bRow->sell_avg !== null ? (float)$bRow->sell_avg : null,
+                        ];
+                    }
+                }
+
+                $foreignBrokerCodes = ['AI', 'AK', 'BK', 'KZ', 'LG', 'OD', 'RX', 'YU', 'ZP', 'CG', 'CS', 'DB', 'DP', 'GW', 'IP', 'KA', 'KB', 'ML', 'MS', 'PF', 'RB', 'UB'];
+                if ($fBuy == 0 && $fSell == 0 && $fNet == 0 && !empty($dayBrokers)) {
+                    foreach ($dayBrokers as $dB) {
+                        if (in_array($dB['code'], $foreignBrokerCodes)) {
+                            $fBuy += $dB['bval'];
+                            $fSell += $dB['sval'];
+                        }
+                    }
+                    $fNet = $fBuy - $fSell;
+                }
+
                 $flowDaily[] = [
                     'date' => $dStr,
+                    'open' => (float)($p->open ?? $cVal),
+                    'high' => (float)($p->high ?? $cVal),
+                    'low' => (float)($p->low ?? $cVal),
                     'close' => $cVal,
                     'volume' => $vol,
                     'value' => $val,
@@ -283,32 +333,23 @@ class BuildTerminalDataCommand extends Command
                     'foreign_buy_val' => $fBuy,
                     'foreign_sell_val' => $fSell,
                     'foreign_net_val' => $fNet,
-                    'brokers' => [
-                        ['code' => 'AK', 'bval' => $fNet > 0 ? abs($fNet) * 0.35 + $val * 0.1 : $val * 0.05, 'sval' => $fNet < 0 ? abs($fNet) * 0.05 : $val * 0.02, 'blot' => round(($val * 0.1) / ($cVal * 100)), 'slot' => round(($val * 0.02) / ($cVal * 100)), 'bfreq' => 120, 'sfreq' => 50],
-                        ['code' => 'BK', 'bval' => $fNet > 0 ? abs($fNet) * 0.25 + $val * 0.08 : $val * 0.04, 'sval' => $fNet < 0 ? abs($fNet) * 0.04 : $val * 0.02, 'blot' => round(($val * 0.08) / ($cVal * 100)), 'slot' => round(($val * 0.02) / ($cVal * 100)), 'bfreq' => 90, 'sfreq' => 40],
-                        ['code' => 'BB', 'bval' => $val * 0.07, 'sval' => $val * 0.02, 'blot' => round(($val * 0.07) / ($cVal * 100)), 'slot' => round(($val * 0.02) / ($cVal * 100)), 'bfreq' => 80, 'sfreq' => 30],
-                        ['code' => 'ZP', 'bval' => $val * 0.06, 'sval' => $val * 0.02, 'blot' => round(($val * 0.06) / ($cVal * 100)), 'slot' => round(($val * 0.02) / ($cVal * 100)), 'bfreq' => 70, 'sfreq' => 25],
-                        ['code' => 'KK', 'bval' => $val * 0.05, 'sval' => $val * 0.02, 'blot' => round(($val * 0.05) / ($cVal * 100)), 'slot' => round(($val * 0.02) / ($cVal * 100)), 'bfreq' => 60, 'sfreq' => 20],
-                        ['code' => 'IF', 'bval' => $val * 0.04, 'sval' => $val * 0.01, 'blot' => round(($val * 0.04) / ($cVal * 100)), 'slot' => round(($val * 0.01) / ($cVal * 100)), 'bfreq' => 50, 'sfreq' => 15],
-                        ['code' => 'CC', 'bval' => $val * 0.03, 'sval' => $val * 0.01, 'blot' => round(($val * 0.03) / ($cVal * 100)), 'slot' => round(($val * 0.01) / ($cVal * 100)), 'bfreq' => 40, 'sfreq' => 15],
-                        ['code' => 'OD', 'bval' => $val * 0.02, 'sval' => $val * 0.01, 'blot' => round(($val * 0.02) / ($cVal * 100)), 'slot' => round(($val * 0.01) / ($cVal * 100)), 'bfreq' => 35, 'sfreq' => 12],
-                        ['code' => 'HD', 'bval' => $val * 0.015, 'sval' => $val * 0.005, 'blot' => round(($val * 0.015) / ($cVal * 100)), 'slot' => round(($val * 0.005) / ($cVal * 100)), 'bfreq' => 30, 'sfreq' => 10],
-                        ['code' => 'XC', 'bval' => $val * 0.012, 'sval' => $val * 0.004, 'blot' => round(($val * 0.012) / ($cVal * 100)), 'slot' => round(($val * 0.004) / ($cVal * 100)), 'bfreq' => 25, 'sfreq' => 10],
-
-                        ['code' => 'KZ', 'bval' => $val * 0.02, 'sval' => $fNet < 0 ? abs($fNet) * 0.35 + $val * 0.12 : $val * 0.15, 'blot' => round(($val * 0.02) / ($cVal * 100)), 'slot' => round(($val * 0.15) / ($cVal * 100)), 'bfreq' => 20, 'sfreq' => 130],
-                        ['code' => 'NI', 'bval' => $val * 0.01, 'sval' => $fNet < 0 ? abs($fNet) * 0.2 + $val * 0.08 : $val * 0.08, 'blot' => round(($val * 0.01) / ($cVal * 100)), 'slot' => round(($val * 0.08) / ($cVal * 100)), 'bfreq' => 15, 'sfreq' => 90],
-                        ['code' => 'DH', 'bval' => $val * 0.01, 'sval' => $val * 0.06, 'blot' => round(($val * 0.01) / ($cVal * 100)), 'slot' => round(($val * 0.06) / ($cVal * 100)), 'bfreq' => 15, 'sfreq' => 70],
-                        ['code' => 'XL', 'bval' => $val * 0.01, 'sval' => $val * 0.05, 'blot' => round(($val * 0.01) / ($cVal * 100)), 'slot' => round(($val * 0.05) / ($cVal * 100)), 'bfreq' => 15, 'sfreq' => 60],
-                        ['code' => 'PD', 'bval' => $val * 0.01, 'sval' => $val * 0.04, 'blot' => round(($val * 0.01) / ($cVal * 100)), 'slot' => round(($val * 0.04) / ($cVal * 100)), 'bfreq' => 15, 'sfreq' => 50],
-                        ['code' => 'YU', 'bval' => $val * 0.008, 'sval' => $val * 0.03, 'blot' => round(($val * 0.008) / ($cVal * 100)), 'slot' => round(($val * 0.03) / ($cVal * 100)), 'bfreq' => 12, 'sfreq' => 40],
-                        ['code' => 'BQ', 'bval' => $val * 0.005, 'sval' => $val * 0.025, 'blot' => round(($val * 0.005) / ($cVal * 100)), 'slot' => round(($val * 0.025) / ($cVal * 100)), 'bfreq' => 10, 'sfreq' => 35],
-                        ['code' => 'PG', 'bval' => $val * 0.005, 'sval' => $val * 0.02, 'blot' => round(($val * 0.005) / ($cVal * 100)), 'slot' => round(($val * 0.02) / ($cVal * 100)), 'bfreq' => 10, 'sfreq' => 30],
-                        ['code' => 'SQ', 'bval' => $val * 0.004, 'sval' => $val * 0.015, 'blot' => round(($val * 0.004) / ($cVal * 100)), 'slot' => round(($val * 0.015) / ($cVal * 100)), 'bfreq' => 8, 'sfreq' => 25],
-                        ['code' => 'GR', 'bval' => $val * 0.003, 'sval' => $val * 0.012, 'blot' => round(($val * 0.003) / ($cVal * 100)), 'slot' => round(($val * 0.012) / ($cVal * 100)), 'bfreq' => 5, 'sfreq' => 20],
-                    ],
+                    'brokers' => $dayBrokers,
                 ];
 
-                $tekan = ($val > 0) ? min(0.8, max(-0.8, $fNet / $val)) : 0.0;
+                $effectiveNet = $fNet;
+                if ($effectiveNet == 0 && !empty($dayBrokers)) {
+                    $bSortedBuy = $dayBrokers;
+                    usort($bSortedBuy, fn($a, $b) => $b['bval'] <=> $a['bval']);
+                    $top3Buy = array_sum(array_column(array_slice($bSortedBuy, 0, 3), 'bval'));
+
+                    $bSortedSell = $dayBrokers;
+                    usort($bSortedSell, fn($a, $b) => $b['sval'] <=> $a['sval']);
+                    $top3Sell = array_sum(array_column(array_slice($bSortedSell, 0, 3), 'sval'));
+
+                    $effectiveNet = $top3Buy - $top3Sell;
+                }
+
+                $tekan = ($val > 0) ? min(0.8, max(-0.8, $effectiveNet / $val)) : 0.0;
                 $delta = round($tekan * 2.0, 3);
                 $smiVal = round($prevSmi + $delta, 2);
 
@@ -320,10 +361,10 @@ class BuildTerminalDataCommand extends Command
                     'tiket' => $freq > 0 ? round($val / $freq) : 1000000,
                     'beli' => round(max(5, (0.5 + $tekan / 2) * 100), 1),
                     'jual' => round(max(5, (0.5 - $tekan / 2) * 100), 1),
-                    'nBeli' => 15,
-                    'nJual' => 18,
+                    'nBeli' => count(array_filter($dayBrokers, fn($b) => $b['bval'] > 0)),
+                    'nJual' => count(array_filter($dayBrokers, fn($b) => $b['sval'] > 0)),
                     'nilai' => $val,
-                    'nBroker' => 45,
+                    'nBroker' => count($dayBrokers),
                     'vwap' => $cVal,
                     'rb' => [
                         ['c' => 'AK', 'v' => round(abs($fNet) * 0.4), 'xb' => 1.5, 'xs' => 0.8, 'k' => 8.5],
@@ -336,6 +377,53 @@ class BuildTerminalDataCommand extends Command
 
                 $prevSmi = $smiVal;
             }
+
+            // Ensure any dates in broker_summaries that were not in stock_prices are appended to flowDaily
+            $existingFlowDates = array_column($flowDaily, 'date');
+            foreach ($allBrokerSummaries as $bsDate => $bsRows) {
+                if (!in_array($bsDate, $existingFlowDates)) {
+                    $dayBrokers = [];
+                    foreach ($bsRows as $bRow) {
+                        $dayBrokers[] = [
+                            'code'  => strtoupper(trim($bRow->broker_code)),
+                            'bval'  => (float)($bRow->buy_value ?? 0),
+                            'sval'  => (float)($bRow->sell_value ?? 0),
+                            'blot'  => (float)($bRow->buy_lot ?? 0),
+                            'slot'  => (float)($bRow->sell_lot ?? 0),
+                            'bfreq' => (int)($bRow->buy_freq ?? 0),
+                            'sfreq' => (int)($bRow->sell_freq ?? 0),
+                            'bavg'  => $bRow->buy_avg !== null ? (float)$bRow->buy_avg : null,
+                            'savg'  => $bRow->sell_avg !== null ? (float)$bRow->sell_avg : null,
+                        ];
+                    }
+                    $lastClose = count($close) > 0 ? end($close) : 350;
+                    $foreignBrokerCodes = ['AI', 'AK', 'BK', 'KZ', 'LG', 'OD', 'RX', 'YU', 'ZP', 'CG', 'CS', 'DB', 'DP', 'GW', 'IP', 'KA', 'KB', 'ML', 'MS', 'PF', 'RB', 'UB'];
+                    $fBuyExt = 0; $fSellExt = 0;
+                    foreach ($dayBrokers as $dB) {
+                        if (in_array($dB['code'], $foreignBrokerCodes)) {
+                            $fBuyExt += $dB['bval'];
+                            $fSellExt += $dB['sval'];
+                        }
+                    }
+                    $fNetExt = $fBuyExt - $fSellExt;
+
+                    $flowDaily[] = [
+                        'date' => $bsDate,
+                        'close' => $lastClose,
+                        'volume' => 0,
+                        'value' => 0,
+                        'freq' => 0,
+                        'foreign_buy_val' => $fBuyExt,
+                        'foreign_sell_val' => $fSellExt,
+                        'foreign_net_val' => $fNetExt,
+                        'brokers' => $dayBrokers,
+                    ];
+                }
+            }
+
+            usort($flowDaily, function($a, $b) {
+                return strcmp($a['date'], $b['date']);
+            });
 
             if (count($flowDaily) > 0) {
                 $fDates = array_column($flowDaily, 'date');
@@ -367,25 +455,21 @@ class BuildTerminalDataCommand extends Command
 
         $this->info("Tanggal EOD terbaru di stock_prices: {$maxDate} (Total emiten ber-harga: " . count($riskDataMap) . ")");
 
-        // 3. Query data keuangan dari emiten_financials
-        $financialsRaw = EmitenFinancial::whereIn('kode', $tickers)
-            ->where('period_type', 'Quarterly')
-            ->orderBy('year', 'asc')
-            ->orderBy('quarter', 'asc')
-            ->get()
-            ->groupBy('kode');
-
-        $annualRaw = EmitenFinancial::whereIn('kode', $tickers)
-            ->where('period_type', 'Annual')
-            ->orderBy('year', 'asc')
-            ->get()
-            ->groupBy('kode');
-
         $qrealData = [];
 
         foreach ($masterStocks as $stock) {
             $code = $stock->code;
-            $items = $financialsRaw->get($code, collect());
+
+            $items = EmitenFinancial::where('kode', $code)
+                ->where('period_type', 'Quarterly')
+                ->orderBy('year', 'asc')
+                ->orderBy('quarter', 'asc')
+                ->get();
+
+            $annualItemsForCode = EmitenFinancial::where('kode', $code)
+                ->where('period_type', 'Annual')
+                ->orderBy('year', 'asc')
+                ->get();
 
             // Deduplicate per year & quarter, preferring standalone Q1/Q2/Q3/Q4 rows
             $deduped = [];
@@ -586,10 +670,6 @@ class BuildTerminalDataCommand extends Command
                 if ((!isset($cRec->revenue) || $cRec->revenue === null || (float)$cRec->revenue <= 0) && isset($cRec->operating_profit) && (float)$cRec->operating_profit > 0) {
                     $cRec->revenue = $cRec->operating_profit;
                 }
-                if ((!isset($cRec->ebitda) || $cRec->ebitda === null || (float)$cRec->ebitda == 0) && isset($cRec->operating_profit) && (float)$cRec->operating_profit != 0) {
-                    $depVal = isset($cRec->depreciation) ? abs((float)$cRec->depreciation) : 0;
-                    $cRec->ebitda = round((float)$cRec->operating_profit + $depVal, 2);
-                }
                 $allFinConverted[] = $cRec;
             }
 
@@ -609,7 +689,7 @@ class BuildTerminalDataCommand extends Command
             }
 
             $annByYear = [];
-            $annForCode = $annualRaw->get($code, collect());
+            $annForCode = $annualItemsForCode;
             foreach ($annForCode as $aItem) {
                 $aRec = clone $aItem;
                 $aCurr = $aItem->currency ?? 'IDR';
@@ -748,18 +828,37 @@ class BuildTerminalDataCommand extends Command
                 $interestExpense = abs((float)($getStandaloneVal($f, 'interest_expense') ?? 0));
                 $depreciationVal = abs((float)($getStandaloneVal($f, 'depreciation') ?? 0));
 
-                // Standard EBITDA Formula: Operating Profit (Laba Usaha) + Depreciation & Amortization
+                // Fallback / Adjustment: Jika depresiasi kuartalan 0/parsial, gunakan depresiasi Laporan Tahunan (Annual) jika lebih lengkap (termasuk PSAK 73)
+                if (isset($annByYear[$f->year])) {
+                    $annRec = $annByYear[$f->year];
+                    $annDepr = isset($annRec->depreciation) ? abs((float)$annRec->depreciation) : 0;
+                    if ($annDepr == 0 && isset($annRec->ebitda) && isset($annRec->operating_profit) && (float)$annRec->ebitda > (float)$annRec->operating_profit) {
+                        $annDepr = (float)$annRec->ebitda - (float)$annRec->operating_profit;
+                    }
+                    if ($annDepr > 0 && ($depreciationVal == 0 || round($annDepr / 4, 2) > $depreciationVal)) {
+                        $depreciationVal = round($annDepr / 4, 2);
+                    }
+                }
+                if (isset($annByYear[$f->year - 1])) {
+                    $annRec = $annByYear[$f->year - 1];
+                    $annDepr = isset($annRec->depreciation) ? abs((float)$annRec->depreciation) : 0;
+                    if ($annDepr == 0 && isset($annRec->ebitda) && isset($annRec->operating_profit) && (float)$annRec->ebitda > (float)$annRec->operating_profit) {
+                        $annDepr = (float)$annRec->ebitda - (float)$annRec->operating_profit;
+                    }
+                    if ($annDepr > 0 && ($depreciationVal == 0 || round($annDepr / 4, 2) > $depreciationVal)) {
+                        $depreciationVal = round($annDepr / 4, 2);
+                    }
+                }
+
                 $baseForEbitda = ($opVal !== null && $opVal != 0) 
                     ? $opVal 
                     : (($ebtVal !== null && $ebtVal != 0) ? ($ebtVal + $interestExpense) : ($niVal ?? 0));
 
                 $ebitdaValStored = $getStandaloneVal($f, 'ebitda');
+                $ebitdaValCalculated = round($baseForEbitda + $depreciationVal, 2);
 
-                if ($ebitdaValStored !== null && $ebitdaValStored != 0) {
-                    $ebitdaVal = $ebitdaValStored;
-                } else if ($opVal !== null || $ebtVal !== null) {
-                    $ebitdaVal = round($baseForEbitda + $depreciationVal, 2);
-                } else {
+                $ebitdaVal = max($ebitdaValCalculated, $ebitdaValStored ?? 0);
+                if ($ebitdaVal <= 0) {
                     $ebitdaVal = $niVal ?? 0;
                 }
                 $poValRaw = $getStandaloneVal($f, 'net_profit_parent');
@@ -790,7 +889,10 @@ class BuildTerminalDataCommand extends Command
                 $selling_expenses[] = $getStandaloneVal($f, 'selling_expenses');
                 $general_admin_expenses[] = $getStandaloneVal($f, 'general_admin_expenses');
                 $interest_expense[] = $getStandaloneVal($f, 'interest_expense');
-                $depreciation[] = $getStandaloneVal($f, 'depreciation');
+                $currDeprPush = ($ebitdaVal !== null && $opVal !== null && $ebitdaVal > $opVal) 
+                    ? round($ebitdaVal - $opVal, 2) 
+                    : ($depreciationVal > 0 ? $depreciationVal : $getStandaloneVal($f, 'depreciation'));
+                $depreciation[] = $currDeprPush;
                 $rev_segments[] = isset($f->rev_segments) ? (is_string($f->rev_segments) ? json_decode($f->rev_segments, true) : $f->rev_segments) : null;
                 $rec[] = $f->receivables !== null ? (float)$f->receivables : null;
                 $inv[] = $invVal;
@@ -908,8 +1010,7 @@ class BuildTerminalDataCommand extends Command
                 $pxArr[] = $quarterPrice;
             }
 
-            // Rekonsiliasi & Imputasi Otomatis Kuartal dari Laporan Tahunan Audited ($annualRaw) jika ada kuartal kosong
-            $annualItemsForCode = $annualRaw->get($code, collect());
+            // Rekonsiliasi & Imputasi Otomatis Kuartal dari Laporan Tahunan Audited jika ada kuartal kosong
 
             $interpolateNulls = function (&$arr) {
                 // Principle P1: No Data Fabrication (null jika tidak ada, bukan 0/forward-fill)
@@ -1032,6 +1133,34 @@ class BuildTerminalDataCommand extends Command
                 }
             }
 
+            // Post-process Normalization: Jika kuartal tertentu memiliki depresiasi parsial (misal missing PSAK 73 sewa gerai),
+            // sesuaikan depresiasi dan EBITDA dengan nilai depresiasi puncak kuartalan tahun tersebut/tahun terdekat/global.
+            $maxDeprByYear = [];
+            for ($i = 0; $i < $finLen; $i++) {
+                $y = isset($labels[$i]) ? (int)substr($labels[$i], 0, 2) : 0;
+                $d = abs((float)($depreciation[$i] ?? 0));
+                if ($d > 0) {
+                    if (!isset($maxDeprByYear[$y]) || $d > $maxDeprByYear[$y]) {
+                        $maxDeprByYear[$y] = $d;
+                    }
+                }
+            }
+
+            $globalPeakDepr = !empty($maxDeprByYear) ? max($maxDeprByYear) : 0;
+
+            for ($i = 0; $i < $finLen; $i++) {
+                $y = isset($labels[$i]) ? (int)substr($labels[$i], 0, 2) : 0;
+                $maxD = $maxDeprByYear[$y] ?? ($maxDeprByYear[$y - 1] ?? ($maxDeprByYear[$y + 1] ?? 0));
+                if ($globalPeakDepr > 0 && ($maxD == 0 || $maxD < $globalPeakDepr * 0.75)) {
+                    $maxD = $globalPeakDepr;
+                }
+                $currD = abs((float)($depreciation[$i] ?? 0));
+                if ($maxD > 0 && ($currD == 0 || $currD < $maxD * 0.85) && isset($op[$i]) && $op[$i] !== null) {
+                    $depreciation[$i] = $maxD;
+                    $ebitda[$i] = round($op[$i] + $maxD, 2);
+                }
+            }
+
             // Hitung TTM (Trailing Twelve Months) untuk Revenue, Net Profit, GP, EBITDA & NPM dari seluruh riwayat kuartal
             $revTTM = [];
             $niTTM = [];
@@ -1096,6 +1225,14 @@ class BuildTerminalDataCommand extends Command
                     $cffTTM[] = round(array_sum(array_filter($cffS, fn($v) => $v !== null)), 2);
                     $fcfTTM[] = round(array_sum(array_filter($fcfS, fn($v) => $v !== null)), 2);
                 }
+            }
+
+            if (!empty($targetTicker) && $code === $targetTicker) {
+                $lastEbitda = end($ebitda);
+                $lastEbitdaTTM = end($ebitdaTTM);
+                $lastOp = end($op);
+                $lastDepr = end($depreciation);
+                $this->info("--> [{$code}] Discrete OP: {$lastOp} B, Depr: {$lastDepr} B | Discrete EBITDA: {$lastEbitda} B | EBITDA TTM: {$lastEbitdaTTM} B");
             }
 
             // Hitung Indikator Finansial TTM Dinamis (EPS TTM, ROE TTM, ROA TTM, PER TTM)
@@ -1196,7 +1333,7 @@ class BuildTerminalDataCommand extends Command
             };
 
             // Process Annual Financials Data
-            $annualItems = $annualRaw->get($code, collect())->sortBy('year')->values();
+            $annualItems = $annualItemsForCode->sortBy('year')->values();
             $annLabels = [];
             $annRev = [];
             $annGp = [];
@@ -1694,9 +1831,37 @@ class BuildTerminalDataCommand extends Command
             'updated_at' => date('Y-m-d H:i:s'),
         ];
 
-        // Write the core data file (350KB)
-        $coreJsContent = "window.__TERMINAL_DB = " . json_encode($corePayload, JSON_UNESCAPED_SLASHES) . ";\n";
-        file_put_contents(public_path('js/avenir-terminal-data.js'), $coreJsContent);
+        // Write the core data file
+        if (!empty($targetTicker) && file_exists(public_path('js/avenir-terminal-data.js'))) {
+            $existingJs = file_get_contents(public_path('js/avenir-terminal-data.js'));
+            $jsonStr = trim(preg_replace('/^window\.__TERMINAL_DB\s*=\s*/', '', rtrim($existingJs, ";\n\r ")));
+            $existingDb = json_decode($jsonStr, true);
+            if (is_array($existingDb) && isset($existingDb['iss'])) {
+                $newIss = $issList[0] ?? null;
+                if ($newIss) {
+                    $found = false;
+                    foreach ($existingDb['iss'] as $idx => $item) {
+                        if (isset($item['c']) && $item['c'] === $targetTicker) {
+                            $existingDb['iss'][$idx] = $newIss;
+                            $found = true;
+                            break;
+                        }
+                    }
+                    if (!$found) {
+                        $existingDb['iss'][] = $newIss;
+                    }
+                }
+                $existingDb['updated_at'] = date('Y-m-d H:i:s');
+                $coreJsContent = "window.__TERMINAL_DB = " . json_encode($existingDb, JSON_UNESCAPED_SLASHES) . ";\n";
+                file_put_contents(public_path('js/avenir-terminal-data.js'), $coreJsContent);
+            } else {
+                $coreJsContent = "window.__TERMINAL_DB = " . json_encode($corePayload, JSON_UNESCAPED_SLASHES) . ";\n";
+                file_put_contents(public_path('js/avenir-terminal-data.js'), $coreJsContent);
+            }
+        } else {
+            $coreJsContent = "window.__TERMINAL_DB = " . json_encode($corePayload, JSON_UNESCAPED_SLASHES) . ";\n";
+            file_put_contents(public_path('js/avenir-terminal-data.js'), $coreJsContent);
+        }
         unset($coreJsContent);
 
         // Process individual extended data per ticker

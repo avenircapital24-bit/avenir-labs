@@ -1,0 +1,14 @@
+
+   Error 
+
+  Call to undefined method App\Services\SectorsApiService::getFinancials()
+
+  at test_api.php:6
+      2▕ require 'vendor/autoload.php';
+      3▕ $app = require_once 'bootstrap/app.php';
+      4▕ $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+      5▕ $service = $app->make(\App\Services\SectorsApiService::class);
+  ➜   6▕ $data = $service->getFinancials('ACES');
+      7▕ echo json_encode($data);
+      8▕
+

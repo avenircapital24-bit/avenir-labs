@@ -212,6 +212,102 @@ class EodUploadController extends Controller
             ->sort()
             ->values();
 
+        // ----------------------------------------------------
+        // TAB 3: BROKER SUMMARY (EMITEN-BASED AGGREGATION)
+        // ----------------------------------------------------
+        $totalMasterStocks = DB::table('master_stocks')->count();
+        $brokerDaysSub = DB::table('broker_summaries')
+            ->select('kode', DB::raw('COUNT(DISTINCT date) as days'))
+            ->groupBy('kode');
+
+        $brokerStatsRaw = DB::table('master_stocks')
+            ->leftJoinSub($brokerDaysSub, 'b_days', function($join) {
+                $join->on('master_stocks.code', '=', 'b_days.kode');
+            })
+            ->selectRaw('
+                COUNT(*) as total_stocks,
+                COUNT(CASE WHEN b_days.days >= 200 THEN 1 END) as complete_stocks,
+                COUNT(CASE WHEN b_days.days > 0 AND b_days.days < 200 THEN 1 END) as partial_stocks,
+                COUNT(CASE WHEN b_days.days IS NULL OR b_days.days = 0 THEN 1 END) as empty_stocks
+            ')
+            ->first();
+
+        $brokerStats = [
+            'total_stocks' => (int)($brokerStatsRaw->total_stocks ?? $totalMasterStocks),
+            'complete_stocks' => (int)($brokerStatsRaw->complete_stocks ?? 0),
+            'partial_stocks' => (int)($brokerStatsRaw->partial_stocks ?? 0),
+            'empty_stocks' => (int)($brokerStatsRaw->empty_stocks ?? 0),
+            'total_rows' => (int)DB::table('broker_summaries')->count(),
+        ];
+
+        $brokerAggSub = DB::table('broker_summaries')
+            ->select(
+                'kode',
+                DB::raw('COUNT(DISTINCT date) as trading_days'),
+                DB::raw('COUNT(*) as total_rows'),
+                DB::raw('MIN(date) as min_date'),
+                DB::raw('MAX(date) as max_date'),
+                DB::raw('SUM(buy_value) as total_buy_val'),
+                DB::raw('SUM(sell_value) as total_sell_val'),
+                DB::raw('MAX(updated_at) as last_updated')
+            )
+            ->groupBy('kode');
+
+        $brokerQuery = DB::table('master_stocks')
+            ->leftJoinSub($brokerAggSub, 'bs', function($join) {
+                $join->on('master_stocks.code', '=', 'bs.kode');
+            })
+            ->select(
+                'master_stocks.code',
+                'master_stocks.name as stock_name',
+                'master_stocks.sector as stock_sector',
+                'master_stocks.sub_industry',
+                'master_stocks.logo_url',
+                DB::raw('COALESCE(bs.trading_days, 0) as trading_days'),
+                DB::raw('COALESCE(bs.total_rows, 0) as total_rows'),
+                'bs.min_date',
+                'bs.max_date',
+                DB::raw('COALESCE(bs.total_buy_val, 0) as total_buy_val'),
+                DB::raw('COALESCE(bs.total_sell_val, 0) as total_sell_val'),
+                'bs.last_updated',
+                DB::raw("CASE 
+                    WHEN COALESCE(bs.trading_days, 0) >= 200 THEN 'complete'
+                    WHEN COALESCE(bs.trading_days, 0) > 0 THEN 'partial'
+                    ELSE 'empty'
+                END as status_kelengkapan")
+            );
+
+        if ($activeTab === 'broker') {
+            if ($request->filled('search')) {
+                $bSearch = $request->search;
+                $brokerQuery->where(function($q) use ($bSearch) {
+                    $q->where('master_stocks.code', 'like', "%{$bSearch}%")
+                      ->orWhere('master_stocks.name', 'like', "%{$bSearch}%");
+                });
+            }
+
+            if ($request->filled('sector') && $request->sector !== 'all') {
+                $brokerQuery->where('master_stocks.sector', $request->sector);
+            }
+
+            if ($request->filled('broker_status') && $request->broker_status !== 'all') {
+                if ($request->broker_status === 'complete') {
+                    $brokerQuery->whereRaw('COALESCE(bs.trading_days, 0) >= 200');
+                } elseif ($request->broker_status === 'partial') {
+                    $brokerQuery->whereRaw('COALESCE(bs.trading_days, 0) > 0 AND COALESCE(bs.trading_days, 0) < 200');
+                } elseif ($request->broker_status === 'empty') {
+                    $brokerQuery->whereRaw('COALESCE(bs.trading_days, 0) = 0');
+                }
+            }
+        }
+
+        $brokerQuery->orderByDesc('trading_days')->orderBy('master_stocks.code', 'asc');
+        $brokerEmitens = $brokerQuery->paginate(15, ['*'], 'broker_page')->withQueryString();
+
+        if ($activeTab === 'broker' && $brokerEmitens->currentPage() > $brokerEmitens->lastPage() && $brokerEmitens->lastPage() > 0) {
+            return redirect()->route('admin.eod-uploads.index', array_merge($request->query(), ['broker_page' => 1]));
+        }
+
         return inertia('Admin/EodUpload/Index', [
             'uploads' => $uploads,
             'active_tab' => $activeTab,
@@ -221,12 +317,15 @@ class EodUploadController extends Controller
                 'sector' => $request->sector ?? 'all',
                 'sync_status' => $request->sync_status ?? 'all',
                 'data_status' => $request->data_status ?? 'all',
+                'broker_status' => $request->broker_status ?? 'all',
             ],
             'sectors_data' => [
                 'stats' => $sectorsStats,
                 'emitens' => $sectorsEmitens,
                 'sector_list' => $sectorList,
             ],
+            'broker_data' => $brokerEmitens,
+            'broker_stats' => $brokerStats,
         ]);
     }
 
@@ -784,5 +883,251 @@ class EodUploadController extends Controller
             return back()->with('error', 'Gagal membangun ulang dataset Terminal: ' . $e->getMessage());
         }
     }
+
+    /**
+     * Upload File Excel Broker Summary (Tab FLOW)
+     */
+    public function uploadBrokerSummary(Request $request)
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:xlsx,xls,csv|max:51200',
+            'date' => 'nullable|date',
+        ]);
+
+        try {
+            $file = $request->file('file');
+            $defaultDate = $request->input('date');
+
+            \Maatwebsite\Excel\Facades\Excel::import(new \App\Imports\BrokerSummaryImport($defaultDate), $file);
+
+            try {
+                Artisan::call('terminal:build-data');
+            } catch (\Throwable $tErr) {
+                Log::warning("Rebuild Terminal Dataset error after broker summary upload: " . $tErr->getMessage());
+            }
+
+            return back()->with('success', 'File Broker Summary berhasil di-import & dataset terminal diperbarui!');
+        } catch (\Throwable $e) {
+            Log::error("uploadBrokerSummary error: " . $e->getMessage());
+            return back()->with('error', 'Gagal mengimpor file Broker Summary: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Get detail broker summary records for a ticker & date (for Modal View)
+     */
+    public function brokerSummaryDetail(string $code, string $date)
+    {
+        $cleanSymbol = strtoupper(trim($code));
+        $cleanDate = substr(trim($date), 0, 10);
+
+        $stock = DB::table('master_stocks')->where('code', $cleanSymbol)->first();
+
+        $records = DB::table('broker_summaries')
+            ->where('kode', $cleanSymbol)
+            ->where('date', $cleanDate)
+            ->orderBy('buy_value', 'desc')
+            ->orderBy('sell_value', 'desc')
+            ->get();
+
+        $buyers = [];
+        $sellers = [];
+
+        foreach ($records as $r) {
+            $bVal = (float)$r->buy_value;
+            $sVal = (float)$r->sell_value;
+            $bLot = (float)$r->buy_lot;
+            $sLot = (float)$r->sell_lot;
+
+            if ($bVal > 0 || $bLot > 0) {
+                $buyers[] = [
+                    'code' => $r->broker_code,
+                    'val' => $bVal,
+                    'lot' => $bLot,
+                    'freq' => (int)$r->buy_freq,
+                    'avg' => $r->buy_avg ? (float)$r->buy_avg : ($bLot > 0 ? $bVal / ($bLot * 100) : null),
+                ];
+            }
+
+            if ($sVal > 0 || $sLot > 0) {
+                $sellers[] = [
+                    'code' => $r->broker_code,
+                    'val' => $sVal,
+                    'lot' => $sLot,
+                    'freq' => (int)$r->sell_freq,
+                    'avg' => $r->sell_avg ? (float)$r->sell_avg : ($sLot > 0 ? $sVal / ($sLot * 100) : null),
+                ];
+            }
+        }
+
+        usort($buyers, fn($a, $b) => $b['val'] <=> $a['val']);
+        usort($sellers, fn($a, $b) => $b['val'] <=> $a['val']);
+
+        return response()->json([
+            'kode' => $cleanSymbol,
+            'name' => $stock->name ?? $cleanSymbol,
+            'sector' => $stock->sector ?? 'Umum',
+            'date' => $cleanDate,
+            'buyers' => $buyers,
+            'sellers' => $sellers,
+            'raw_records' => $records,
+        ]);
+    }
+
+    /**
+     * Get detail broker summary aggregation & trading date history for an emiten (for Modal View)
+     */
+    public function brokerEmitenDetail(string $code)
+    {
+        $cleanSymbol = strtoupper(trim($code));
+        $stock = DB::table('master_stocks')->where('code', $cleanSymbol)->first();
+
+        if (!$stock) {
+            return response()->json(['error' => 'Emiten tidak ditemukan'], 404);
+        }
+
+        $history = DB::table('broker_summaries')
+            ->where('kode', $cleanSymbol)
+            ->select(
+                'date',
+                DB::raw('COUNT(DISTINCT broker_code) as total_brokers'),
+                DB::raw('SUM(buy_value) as total_buy_val'),
+                DB::raw('SUM(sell_value) as total_sell_val'),
+                DB::raw('SUM(buy_lot) as total_buy_lot'),
+                DB::raw('SUM(sell_lot) as total_sell_lot'),
+                DB::raw('MAX(updated_at) as last_updated')
+            )
+            ->groupBy('date')
+            ->orderBy('date', 'desc')
+            ->get();
+
+        $stats = [
+            'trading_days' => count($history),
+            'total_rows' => (int)DB::table('broker_summaries')->where('kode', $cleanSymbol)->count(),
+            'min_date' => $history->min('date'),
+            'max_date' => $history->max('date'),
+            'total_buy_val' => (float)$history->sum('total_buy_val'),
+            'total_sell_val' => (float)$history->sum('total_sell_val'),
+            'status_kelengkapan' => count($history) >= 200 ? 'complete' : (count($history) > 0 ? 'partial' : 'empty'),
+        ];
+
+        return response()->json([
+            'emiten' => [
+                'code' => $stock->code,
+                'name' => $stock->name ?? $stock->code,
+                'sector' => $stock->sector ?? 'General',
+                'sub_industry' => $stock->sub_industry ?? 'General',
+                'logo_url' => $stock->logo_url ?? null,
+            ],
+            'stats' => $stats,
+            'history' => $history,
+        ]);
+    }
+
+    /**
+     * Delete broker summary records for a ticker & date (or all dates)
+     */
+    public function brokerSummaryDelete(Request $request)
+    {
+        $request->validate([
+            'kode' => 'required|string',
+            'date' => 'required|string',
+        ]);
+
+        $cleanSymbol = strtoupper(trim($request->kode));
+        $dateParam = trim($request->date);
+
+        if ($dateParam === 'all') {
+            DB::table('broker_summaries')
+                ->where('kode', $cleanSymbol)
+                ->delete();
+            $msg = "Seluruh data Broker Summary {$cleanSymbol} berhasil dihapus.";
+        } else {
+            $cleanDate = substr($dateParam, 0, 10);
+            DB::table('broker_summaries')
+                ->where('kode', $cleanSymbol)
+                ->where('date', $cleanDate)
+                ->delete();
+            $msg = "Data Broker Summary {$cleanSymbol} tanggal {$cleanDate} berhasil dihapus.";
+        }
+
+        try {
+            Artisan::call('terminal:build-data', ['--ticker' => $cleanSymbol]);
+        } catch (\Throwable $e) {}
+
+        return back()->with('success', $msg);
+    }
+
+    /**
+     * Sync Broker Summary dari Sectors API (trigger via Admin Panel Tab 3).
+     * Menjalankan broker:sync-from-sectors Artisan command secara synchronous
+     * untuk ticker spesifik, atau queue background untuk semua emiten.
+     */
+    public function syncBrokerFromApi(Request $request)
+    {
+        $request->validate([
+            'ticker' => 'nullable|string|max:10',
+            'date'   => 'nullable|date',
+            'start'  => 'nullable|date',
+            'end'    => 'nullable|date',
+            'fresh'  => 'nullable|boolean',
+        ]);
+
+        $ticker = strtoupper(trim($request->input('ticker', '')));
+        $date   = $request->input('date');
+        $start  = $request->input('start');
+        $end    = $request->input('end');
+        $fresh  = (bool) $request->input('fresh', false);
+
+        // Tentukan date range
+        if ($date) {
+            $start = $date;
+            $end   = $date;
+        } elseif (!$start) {
+            $start = \Carbon\Carbon::yesterday()->toDateString();
+            $end   = \Carbon\Carbon::yesterday()->toDateString();
+        } elseif (!$end) {
+            $end = \Carbon\Carbon::today()->toDateString();
+        }
+
+        // Untuk single ticker → jalankan langsung (sync, cepat)
+        if ($ticker) {
+            try {
+                $args = ['--ticker' => $ticker, '--start' => $start, '--end' => $end];
+                if ($fresh) $args['--fresh'] = true;
+
+                Artisan::call('broker:sync-from-sectors', $args);
+                $output = Artisan::output();
+
+                return back()->with('success', "✅ Sync broker summary {$ticker} ({$start} → {$end}) selesai.\n\n" . $output);
+            } catch (\Throwable $e) {
+                Log::error("syncBrokerFromApi [{$ticker}] error: " . $e->getMessage());
+                return back()->with('error', "Gagal sync broker {$ticker}: " . $e->getMessage());
+            }
+        }
+
+        // Untuk semua emiten → queue di background (tidak timeout)
+        try {
+            $args = ['--start' => $start, '--end' => $end];
+            if ($fresh) $args['--fresh'] = true;
+
+            // Jalankan via queue agar tidak timeout HTTP
+            \Illuminate\Support\Facades\Bus::dispatchNow(
+                new \Illuminate\Foundation\Bus\PendingClosureDispatch(
+                    \Illuminate\Support\Facades\Queue::push('artisan broker:sync-from-sectors')
+                )
+            );
+        } catch (\Throwable $ignored) {}
+
+        // Trigger via nohup agar tidak tergantung response HTTP
+        $freshFlag = $fresh ? ' --fresh' : '';
+        $artisanPath = base_path('artisan');
+        $logPath     = storage_path('logs/broker-sync.log');
+        $cmd = "nohup php {$artisanPath} broker:sync-from-sectors --start={$start} --end={$end}{$freshFlag} >> {$logPath} 2>&1 &";
+        exec($cmd);
+
+        return back()->with('success', "🚀 Sync broker summary untuk SEMUA emiten ({$start} → {$end}) berjalan di background. Cek log di storage/logs/broker-sync.log.");
+    }
 }
+
 

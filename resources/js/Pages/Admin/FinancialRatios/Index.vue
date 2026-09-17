@@ -1176,15 +1176,6 @@ const formatDate = (dateString) => {
             <div v-else class="text-white font-bold">Memuat Detail Emiten...</div>
 
             <div class="flex items-center gap-2">
-              <button
-                v-if="selectedDetailData?.stock"
-                @click="syncSingleEmiten(selectedDetailData.stock.code)"
-                :disabled="isSyncingSingle"
-                class="px-3 py-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
-              >
-                <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': isSyncingSingle }" />
-                {{ isSyncingSingle ? 'Syncing...' : 'Sync API Financials' }}
-              </button>
               <button @click="closeDetailModal" class="p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer">
                 <X class="w-5 h-5" />
               </button>
@@ -1244,7 +1235,8 @@ const formatDate = (dateString) => {
                         <th class="px-4 py-2.5 text-right">Revenue</th>
                         <th class="px-4 py-2.5 text-right">Gross Profit</th>
                         <th class="px-4 py-2.5 text-right">Operating PnL</th>
-                        <th class="px-4 py-2.5 text-right">EBITDA</th>
+                        <th class="px-4 py-2.5 text-right bg-emerald-950/60 text-emerald-400 font-bold border-b border-emerald-500/30">EBITDA</th>
+                        <th class="px-4 py-2.5 text-right bg-cyan-950/60 text-cyan-400 font-bold border-b border-cyan-500/30">Depresiasi (D&A)</th>
                         <th class="px-4 py-2.5 text-right">Laba Sblm Pajak</th>
                         <th class="px-4 py-2.5 text-right">Net Profit</th>
                         <th class="px-4 py-2.5 text-right">Laba Induk</th>
@@ -1266,14 +1258,21 @@ const formatDate = (dateString) => {
                     </thead>
                     <tbody class="divide-y divide-slate-800 font-mono">
                       <tr v-if="!selectedDetailData.annual_financials || selectedDetailData.annual_financials.length === 0">
-                        <td colspan="22" class="px-4 py-6 text-center text-slate-500 font-sans">Belum ada data laporan keuangan annual untuk emiten ini.</td>
+                        <td colspan="23" class="px-4 py-6 text-center text-slate-500 font-sans">Belum ada data laporan keuangan annual untuk emiten ini.</td>
                       </tr>
                       <tr v-for="row in selectedDetailData.annual_financials" :key="row.id" class="hover:bg-slate-800/30">
                         <td class="px-4 py-2.5 font-bold text-emerald-400 sticky left-0 bg-[#121614]">{{ row.year }} (FY)</td>
                         <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.revenue) }}</td>
                         <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.gross_profit) }}</td>
                         <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.operating_profit) }}</td>
-                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.ebitda) }}</td>
+                        <td class="px-4 py-2.5 text-right font-bold bg-emerald-950/20" :class="row.ebitda !== null && Number(row.ebitda) !== 0 ? 'text-emerald-400' : 'text-amber-400/80'">
+                          <span v-if="row.ebitda !== null && Number(row.ebitda) !== 0">{{ formatCurrency(row.ebitda) }}</span>
+                          <span v-else class="text-xxs px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30">Belum Terisi</span>
+                        </td>
+                        <td class="px-4 py-2.5 text-right font-bold bg-cyan-950/20" :class="row.depreciation !== null && Number(row.depreciation) !== 0 ? 'text-cyan-400' : 'text-amber-400/80'">
+                          <span v-if="row.depreciation !== null && Number(row.depreciation) !== 0">{{ formatCurrency(row.depreciation) }}</span>
+                          <span v-else class="text-xxs px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30">Belum Terisi</span>
+                        </td>
                         <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.profit_before_tax) }}</td>
                         <td class="px-4 py-2.5 text-right font-bold text-emerald-400">{{ formatCurrency(row.net_profit) }}</td>
                         <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.net_profit_parent) }}</td>
@@ -1307,7 +1306,8 @@ const formatDate = (dateString) => {
                         <th class="px-4 py-2.5 text-right">Revenue</th>
                         <th class="px-4 py-2.5 text-right">Gross Profit</th>
                         <th class="px-4 py-2.5 text-right">Operating PnL</th>
-                        <th class="px-4 py-2.5 text-right">EBITDA</th>
+                        <th class="px-4 py-2.5 text-right bg-emerald-950/60 text-emerald-400 font-bold border-b border-emerald-500/30">EBITDA</th>
+                        <th class="px-4 py-2.5 text-right bg-cyan-950/60 text-cyan-400 font-bold border-b border-cyan-500/30">Depresiasi (D&A)</th>
                         <th class="px-4 py-2.5 text-right">Laba Sblm Pajak</th>
                         <th class="px-4 py-2.5 text-right">Net Profit</th>
                         <th class="px-4 py-2.5 text-right">Laba Induk</th>
@@ -1329,14 +1329,21 @@ const formatDate = (dateString) => {
                     </thead>
                     <tbody class="divide-y divide-slate-800 font-mono">
                       <tr v-if="!selectedDetailData.quarterly_financials || selectedDetailData.quarterly_financials.length === 0">
-                        <td colspan="22" class="px-4 py-6 text-center text-slate-500 font-sans">Belum ada data laporan keuangan kuartalan untuk emiten ini.</td>
+                        <td colspan="23" class="px-4 py-6 text-center text-slate-500 font-sans">Belum ada data laporan keuangan kuartalan untuk emiten ini.</td>
                       </tr>
                       <tr v-for="row in selectedDetailData.quarterly_financials" :key="row.id" class="hover:bg-slate-800/30">
                         <td class="px-4 py-2.5 font-bold text-emerald-400 sticky left-0 bg-[#121614]">{{ row.year }} {{ row.period || row.quarter }}</td>
                         <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.revenue) }}</td>
                         <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.gross_profit) }}</td>
                         <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.operating_profit) }}</td>
-                        <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.ebitda) }}</td>
+                        <td class="px-4 py-2.5 text-right font-bold bg-emerald-950/20" :class="row.ebitda !== null && Number(row.ebitda) !== 0 ? 'text-emerald-400' : 'text-amber-400/80'">
+                          <span v-if="row.ebitda !== null && Number(row.ebitda) !== 0">{{ formatCurrency(row.ebitda) }}</span>
+                          <span v-else class="text-xxs px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30">Belum Terisi</span>
+                        </td>
+                        <td class="px-4 py-2.5 text-right font-bold bg-cyan-950/20" :class="row.depreciation !== null && Number(row.depreciation) !== 0 ? 'text-cyan-400' : 'text-amber-400/80'">
+                          <span v-if="row.depreciation !== null && Number(row.depreciation) !== 0">{{ formatCurrency(row.depreciation) }}</span>
+                          <span v-else class="text-xxs px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30">Belum Terisi</span>
+                        </td>
                         <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.profit_before_tax) }}</td>
                         <td class="px-4 py-2.5 text-right font-bold text-emerald-400">{{ formatCurrency(row.net_profit) }}</td>
                         <td class="px-4 py-2.5 text-right">{{ formatCurrency(row.net_profit_parent) }}</td>

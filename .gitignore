@@ -36,3 +36,6 @@ database_backup/
 
 prd-testing/
 /public/js/avenir-terminal-data.js
+/public/js/avenir-terminal-data-extended.js
+/public/js/terminal-data/
+/storage/app/terminal/

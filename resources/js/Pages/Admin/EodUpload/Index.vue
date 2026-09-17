@@ -23,7 +23,9 @@ import {
     Check,
     AlertTriangle,
     TrendingUp,
-    BarChart3
+    BarChart3,
+    ChevronDown,
+    ChevronUp
 } from 'lucide-vue-next';
 import Swal from 'sweetalert2';
 import axios from 'axios';
@@ -36,6 +38,8 @@ const props = defineProps({
     },
     filters: Object,
     sectors_data: Object,
+    broker_data: Object,
+    broker_stats: Object,
 });
 
 // Tab Management
@@ -43,6 +47,8 @@ const activeTab = ref(props.active_tab || 'eod');
 
 const switchTab = (tab) => {
     isDetailModalOpen.value = false;
+    isBrokerEmitenModalOpen.value = false;
+    isBrokerModalOpen.value = false;
     activeTab.value = tab;
     router.get(route('admin.eod-uploads.index'), {
         active_tab: tab,
@@ -82,6 +88,77 @@ const submitUpload = () => {
                 uploadError.value = "Gagal mengunggah file. Ukuran file terlalu besar atau melebihi batas server.";
             }
         }
+    });
+};
+
+// --- TAB BROKER SUMMARY LOGIC ---
+const brokerForm = useForm({
+    file: null,
+    date: '',
+});
+const brokerUploadError = ref(null);
+
+const handleBrokerFileChange = (e) => {
+    brokerForm.file = e.target.files[0] || null;
+};
+
+const submitBrokerUpload = () => {
+    brokerUploadError.value = null;
+    if (!brokerForm.file) {
+        brokerUploadError.value = "Pilih file Excel / CSV Broker Summary terlebih dahulu.";
+        return;
+    }
+
+    brokerForm.post(route('admin.eod-uploads.upload-broker-summary'), {
+        preserveScroll: true,
+        onSuccess: () => {
+            brokerForm.reset();
+            const input = document.getElementById('broker-file-upload');
+            if (input) input.value = '';
+            Swal.fire('Berhasil', 'File Broker Summary berhasil diunggah & diproses ke Avenir Terminal!', 'success');
+        },
+        onError: (err) => {
+            console.error(err);
+            brokerUploadError.value = "Gagal mengunggah file Broker Summary.";
+        }
+    });
+};
+
+const fmtVal = (val) => {
+    if (!val || val === 0) return '—';
+    const n = Number(val);
+    if (Math.abs(n) >= 1e9) return (n / 1e9).toFixed(2) + ' B';
+    if (Math.abs(n) >= 1e6) return (n / 1e6).toFixed(2) + ' M';
+    if (Math.abs(n) >= 1e3) return (n / 1e3).toFixed(2) + ' K';
+    return n.toLocaleString('id-ID');
+};
+
+// --- BROKER SYNC via SECTORS API ---
+const apiSyncForm = useForm({
+    ticker: '',
+    start: '',
+    end: '',
+    fresh: false,
+});
+const apiSyncLoading = ref(false);
+const isExcelFallbackOpen = ref(false);
+
+const submitApiSync = () => {
+    apiSyncLoading.value = true;
+    apiSyncForm.post(route('admin.eod-uploads.sync-broker-api'), {
+        preserveScroll: true,
+        onSuccess: () => {
+            apiSyncLoading.value = false;
+            const msg = apiSyncForm.ticker
+                ? `Sync broker summary ${apiSyncForm.ticker} selesai!`
+                : 'Sync broker summary semua emiten berjalan di background.';
+            Swal.fire('✅ Berhasil', msg, 'success');
+        },
+        onError: (err) => {
+            apiSyncLoading.value = false;
+            Swal.fire('Gagal', 'Terjadi error saat sync dari Sectors API. Cek log Laravel.', 'error');
+            console.error('API Sync error:', err);
+        },
     });
 };
 
@@ -444,6 +521,165 @@ const closeDetailModal = () => {
     selectedDetailData.value = null;
 };
 
+// Broker Summary Filters & Detail Modal Logic
+const isGuideOpen = ref(false);
+const brokerSearch = ref(props.filters?.search || '');
+const brokerStatusFilter = ref(props.filters?.broker_status || 'all');
+const brokerSectorFilter = ref(props.filters?.sector || 'all');
+
+const applyBrokerFilter = () => {
+    router.get(route('admin.eod-uploads.index'), {
+        active_tab: 'broker',
+        search: brokerSearch.value,
+        broker_status: brokerStatusFilter.value,
+        sector: brokerSectorFilter.value,
+    }, {
+        preserveState: true,
+        replace: true,
+    });
+};
+
+const resetBrokerFilter = () => {
+    brokerSearch.value = '';
+    brokerStatusFilter.value = 'all';
+    brokerSectorFilter.value = 'all';
+    applyBrokerFilter();
+};
+
+// Modal Detail Emiten (Base Emiten View)
+const isBrokerEmitenModalOpen = ref(false);
+const isLoadingBrokerEmiten = ref(false);
+const selectedBrokerEmiten = ref(null);
+
+const openBrokerEmitenModal = async (code) => {
+    isBrokerEmitenModalOpen.value = true;
+    isLoadingBrokerEmiten.value = true;
+    selectedBrokerEmiten.value = null;
+
+    try {
+        const response = await axios.get(route('admin.eod-uploads.broker-emiten-detail', { code }));
+        selectedBrokerEmiten.value = response.data;
+    } catch (err) {
+        console.error('Error fetching broker emiten detail:', err);
+        Swal.fire({
+            title: 'Gagal Memuat Detail',
+            text: 'Terjadi kesalahan saat mengambil detail Broker Summary emiten.',
+            icon: 'error',
+            background: '#121c19',
+            color: '#ffffff',
+        });
+        isBrokerEmitenModalOpen.value = false;
+    } finally {
+        isLoadingBrokerEmiten.value = false;
+    }
+};
+
+const closeBrokerEmitenModal = () => {
+    isBrokerEmitenModalOpen.value = false;
+    selectedBrokerEmiten.value = null;
+};
+
+// Modal Detail Transaksi Harian (Sub-modal)
+const isBrokerModalOpen = ref(false);
+const isLoadingBrokerDetail = ref(false);
+const selectedBrokerDetail = ref(null);
+
+const openBrokerModal = async (code, date) => {
+    isBrokerModalOpen.value = true;
+    isLoadingBrokerDetail.value = true;
+    selectedBrokerDetail.value = null;
+
+    try {
+        const response = await axios.get(route('admin.eod-uploads.broker-detail', { code, date }));
+        selectedBrokerDetail.value = response.data;
+    } catch (err) {
+        console.error('Error fetching broker summary detail:', err);
+        Swal.fire({
+            title: 'Gagal Memuat Detail Harian',
+            text: 'Terjadi kesalahan saat mengambil data broker tanggal tersebut.',
+            icon: 'error',
+            background: '#121c19',
+            color: '#ffffff',
+        });
+        isBrokerModalOpen.value = false;
+    } finally {
+        isLoadingBrokerDetail.value = false;
+    }
+};
+
+const closeBrokerModal = () => {
+    isBrokerModalOpen.value = false;
+    selectedBrokerDetail.value = null;
+};
+
+const confirmDeleteBrokerSummary = (code, date) => {
+    Swal.fire({
+        title: `Hapus Broker Summary ${code}?`,
+        text: `Data transaksi broker ${code} pada tanggal ${date} akan dihapus dari database.`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#ef4444',
+        cancelButtonColor: '#374151',
+        confirmButtonText: 'Ya, Hapus',
+        cancelButtonText: 'Batal',
+        background: '#121c19',
+        color: '#ffffff',
+    }).then((result) => {
+        if (result.isConfirmed) {
+            router.delete(route('admin.eod-uploads.broker-delete'), {
+                data: { kode: code, date: date },
+                preserveScroll: true,
+                onSuccess: () => {
+                    if (isBrokerEmitenModalOpen.value && selectedBrokerEmiten.value?.emiten?.code === code) {
+                        openBrokerEmitenModal(code);
+                    }
+                    closeBrokerModal();
+                    Swal.fire({
+                        title: 'Terhapus!',
+                        text: `Data Broker Summary ${code} (${date}) berhasil dihapus.`,
+                        icon: 'success',
+                        background: '#121c19',
+                        color: '#ffffff',
+                    });
+                }
+            });
+        }
+    });
+};
+
+const confirmDeleteAllBrokerSummary = (code) => {
+    Swal.fire({
+        title: `Hapus SEMUA Data Broker ${code}?`,
+        text: `Seluruh riwayat Broker Summary untuk emiten ${code} akan dihapus dari database.`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#ef4444',
+        cancelButtonColor: '#374151',
+        confirmButtonText: 'Ya, Hapus Semua',
+        cancelButtonText: 'Batal',
+        background: '#121c19',
+        color: '#ffffff',
+    }).then((result) => {
+        if (result.isConfirmed) {
+            router.delete(route('admin.eod-uploads.broker-delete'), {
+                data: { kode: code, date: 'all' },
+                preserveScroll: true,
+                onSuccess: () => {
+                    closeBrokerEmitenModal();
+                    closeBrokerModal();
+                    Swal.fire({
+                        title: 'Terhapus!',
+                        text: `Seluruh data Broker Summary ${code} berhasil dihapus.`,
+                        icon: 'success',
+                        background: '#121c19',
+                        color: '#ffffff',
+                    });
+                }
+            });
+        }
+    });
+};
+
 // Helper Currency/Number Format
 const formatCurrency = (val) => {
     if (val === null || val === undefined || isNaN(val)) return '-';
@@ -536,6 +772,22 @@ const formatCurrency = (val) => {
                 </button>
 
                 <button
+                    @click="switchTab('broker')"
+                    :class="[
+                        'flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap',
+                        activeTab === 'broker'
+                            ? 'border-emerald-500 text-emerald-400 bg-emerald-500/5 rounded-t-lg'
+                            : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
+                    ]"
+                >
+                    <Layers class="w-4 h-4 text-cyan-400" />
+                    3. Upload Broker Summary (Tab FLOW)
+                    <span class="ml-1 px-2 py-0.5 text-xs rounded-full bg-cyan-500/20 text-cyan-400 font-mono font-bold">
+                        Baru
+                    </span>
+                </button>
+
+                <button
                     @click="switchTab('api')"
                     :class="[
                         'flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap',
@@ -545,7 +797,7 @@ const formatCurrency = (val) => {
                     ]"
                 >
                     <Zap class="w-4 h-4 text-amber-400" />
-                    3. Sync Data Emiten (API Sectors)
+                    4. Sync Data Emiten (API Sectors)
                     <span class="ml-1 px-2 py-0.5 text-xs rounded-full bg-amber-500/20 text-amber-400 font-mono">
                         {{ sectors_data?.stats?.synced_stocks || 0 }} / {{ sectors_data?.stats?.total_stocks || 0 }} Ter-sync
                     </span>
@@ -1094,7 +1346,810 @@ const formatCurrency = (val) => {
             </template>
 
             <!-- =================================================== -->
-            <!-- TAB 3: SYNC DATA EMITEN (API SECTORS)              -->
+            <!-- TAB 3: UPLOAD BROKER SUMMARY (TAB FLOW DATA)       -->
+            <!-- =================================================== -->
+            <template v-else-if="activeTab === 'broker'">
+                <div class="space-y-6">
+
+                    <!-- ═══════════════════════════════════════════════════════════════ -->
+                    <!-- PRIMARY: Sectors API Sync Card -->
+                    <!-- ═══════════════════════════════════════════════════════════════ -->
+                    <div class="bg-[#121614] border border-emerald-600/30 rounded-xl p-6 shadow-sm ring-1 ring-emerald-500/10">
+                        <div class="flex items-center gap-3 mb-5 pb-4 border-b border-slate-800/80">
+                            <div class="p-2.5 rounded-lg bg-emerald-500/15 text-emerald-400">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                            </div>
+                            <div class="flex-1">
+                                <div class="flex items-center gap-2">
+                                    <h3 class="text-base font-bold text-white">Sync Broker Summary — Sectors API</h3>
+                                    <span class="px-2 py-0.5 text-xs font-bold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">FLOW UTAMA</span>
+                                </div>
+                                <p class="text-xs text-slate-400 mt-0.5">Ambil data broker summary otomatis dari <span class="text-emerald-400 font-medium">api.sectors.app/v2/broker-summary/</span> untuk semua ~900 emiten atau per-ticker. Scheduler harian aktif jam 18:30 WIB.</p>
+                            </div>
+                        </div>
+
+                        <!-- Info bar -->
+                        <div class="flex flex-wrap gap-3 mb-5">
+                            <div class="flex items-center gap-2 text-xs bg-slate-800/60 rounded-lg px-3 py-2 border border-slate-700/50">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                <span class="text-slate-300">3 API key rotation aktif</span>
+                            </div>
+                            <div class="flex items-center gap-2 text-xs bg-slate-800/60 rounded-lg px-3 py-2 border border-slate-700/50">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                                <span class="text-slate-300">Max 14 hari per request (auto-chunked)</span>
+                            </div>
+                            <div class="flex items-center gap-2 text-xs bg-slate-800/60 rounded-lg px-3 py-2 border border-slate-700/50">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-violet-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                <span class="text-slate-300">Scheduler otomatis 18:30 WIB (hari kerja)</span>
+                            </div>
+                            <div class="flex items-center gap-2 text-xs bg-slate-800/60 rounded-lg px-3 py-2 border border-slate-700/50">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+                                <span class="text-slate-300">Histori 1 tahun tersedia via backfill</span>
+                            </div>
+                        </div>
+
+                        <form @submit.prevent="submitApiSync" class="space-y-4">
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">
+                                        Ticker Spesifik
+                                        <span class="text-slate-500 font-normal ml-1">(kosong = semua emiten)</span>
+                                    </label>
+                                    <input
+                                        type="text"
+                                        id="api-sync-ticker"
+                                        v-model="apiSyncForm.ticker"
+                                        placeholder="Contoh: ACES"
+                                        maxlength="10"
+                                        class="w-full bg-[#181d1a] border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-600 uppercase focus:outline-none focus:border-emerald-500 transition-colors"
+                                    />
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Tanggal Mulai</label>
+                                    <input
+                                        type="date"
+                                        id="api-sync-start"
+                                        v-model="apiSyncForm.start"
+                                        class="w-full bg-[#181d1a] border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 transition-colors"
+                                    />
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Tanggal Akhir</label>
+                                    <input
+                                        type="date"
+                                        id="api-sync-end"
+                                        v-model="apiSyncForm.end"
+                                        class="w-full bg-[#181d1a] border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 transition-colors"
+                                    />
+                                </div>
+                            </div>
+
+                            <div class="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
+                                <label class="flex items-center gap-2.5 cursor-pointer select-none">
+                                    <input
+                                        type="checkbox"
+                                        id="api-sync-fresh"
+                                        v-model="apiSyncForm.fresh"
+                                        class="w-4 h-4 rounded border-slate-600 bg-slate-800 text-emerald-500 focus:ring-emerald-500 focus:ring-offset-slate-900"
+                                    />
+                                    <span class="text-xs text-slate-300"><span class="text-amber-400 font-semibold">--fresh</span>: Hapus data lama untuk range yang dipilih sebelum re-fetch (untuk re-sync/koreksi data)</span>
+                                </label>
+
+                                <div class="flex gap-2 sm:ml-auto">
+                                    <button
+                                        type="button"
+                                        @click="apiSyncForm.ticker = ''; apiSyncForm.start = ''; apiSyncForm.end = ''; apiSyncForm.fresh = false;"
+                                        class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium rounded-lg transition-colors flex items-center gap-2 text-sm"
+                                    >
+                                        Reset
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        :disabled="apiSyncForm.processing || apiSyncLoading"
+                                        id="btn-api-sync-broker"
+                                        class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50 text-sm shadow-md"
+                                    >
+                                        <svg v-if="apiSyncForm.processing || apiSyncLoading" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                                        <svg v-else xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                                        {{ (apiSyncForm.processing || apiSyncLoading) ? 'Proses Sync...' : (apiSyncForm.ticker ? `Sync ${apiSyncForm.ticker || 'Ticker'}` : 'Sync Semua Emiten (Background)') }}
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Backfill Hint -->
+                            <div class="mt-2 p-3 rounded-lg bg-violet-500/10 border border-violet-500/20 text-xs text-violet-300">
+                                <span class="font-semibold text-violet-200">💡 Backfill 1 Tahun:</span>
+                                Set Start = <code class="bg-slate-800 px-1.5 py-0.5 rounded text-violet-200">2025-09-16</code> dan End = <code class="bg-slate-800 px-1.5 py-0.5 rounded text-violet-200">hari ini</code>, Ticker kosong → klik Sync.
+                                Proses berjalan di background (progress di <code class="bg-slate-800 px-1.5 py-0.5 rounded">storage/logs/broker-sync.log</code>).
+                                Atau jalankan via SSH: <code class="bg-slate-800 px-1.5 py-0.5 rounded text-violet-200">php artisan broker:sync-from-sectors --start=2025-09-16 --end=2026-09-16</code>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Fallback: Upload Excel Manual (Collapsible) -->
+                    <div class="bg-[#121614] border border-slate-700/50 rounded-xl overflow-hidden shadow-sm">
+                        <button
+                            @click="isExcelFallbackOpen = !isExcelFallbackOpen"
+                            class="w-full flex items-center justify-between p-4 bg-[#151a17] hover:bg-[#191f1b] transition-colors text-left"
+                        >
+                            <div class="flex items-center gap-2 text-slate-400 font-medium text-sm">
+                                <Upload class="w-4 h-4" />
+                                Upload Excel Manual (Fallback — Stockbit Format)
+                                <span class="px-2 py-0.5 text-xs font-semibold rounded-full bg-slate-700/60 text-slate-400 border border-slate-600/40">FALLBACK</span>
+                            </div>
+                            <div class="flex items-center gap-1 text-xs text-slate-500">
+                                <span>{{ isExcelFallbackOpen ? 'Tutup' : 'Tampilkan' }}</span>
+                                <ChevronDown v-if="!isExcelFallbackOpen" class="w-4 h-4" />
+                                <ChevronUp v-else class="w-4 h-4" />
+                            </div>
+                        </button>
+
+                        <div v-if="isExcelFallbackOpen" class="p-6 border-t border-slate-800/80">
+                            <p class="text-xs text-slate-500 mb-4">Gunakan ini hanya jika Sectors API down atau data tidak tersedia. File Excel format Stockbit (.xlsx, .csv) per-emiten per-tanggal.</p>
+
+                            <div v-if="brokerUploadError" class="mb-4 bg-red-500/10 border border-red-500/20 text-red-500 px-4 py-3 rounded-lg text-sm flex items-center gap-2">
+                                <AlertCircle class="w-5 h-5 shrink-0" />
+                                {{ brokerUploadError }}
+                            </div>
+
+                            <form @submit.prevent="submitBrokerUpload" class="flex flex-col md:flex-row gap-4 items-end">
+                                <div class="w-full md:w-1/3">
+                                    <label class="block text-xs font-semibold text-slate-300 mb-2">Tanggal Default (Opsional)</label>
+                                    <input
+                                        type="date"
+                                        v-model="brokerForm.date"
+                                        class="w-full bg-[#181d1a] border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500"
+                                    />
+                                </div>
+                                <div class="w-full md:flex-1">
+                                    <label class="block text-xs font-semibold text-slate-300 mb-2">File Excel / CSV Broker Summary</label>
+                                    <input
+                                        type="file"
+                                        id="broker-file-upload"
+                                        @change="handleBrokerFileChange"
+                                        accept=".xlsx,.xls,.csv"
+                                        class="w-full bg-[#181d1a] border border-slate-700/80 rounded-lg px-3 py-1.5 text-sm text-slate-300 file:mr-4 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-cyan-500/20 file:text-cyan-400 hover:file:bg-cyan-500/30 cursor-pointer"
+                                    />
+                                </div>
+                                <button
+                                    type="submit"
+                                    :disabled="brokerForm.processing"
+                                    class="w-full md:w-auto px-6 py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded-lg transition-colors flex items-center justify-center gap-2 disabled:opacity-50 text-sm shadow-md"
+                                >
+                                    <Upload class="w-4 h-4" />
+                                    {{ brokerForm.processing ? 'Mengunggah...' : 'Upload Excel' }}
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Petunjuk & Format Kolom Broker Summary Card (Toggleable) -->
+                    <div class="bg-[#121614] border border-slate-800 rounded-xl overflow-hidden shadow-sm">
+                        <button
+
+                            @click="isGuideOpen = !isGuideOpen"
+                            class="w-full flex items-center justify-between p-4 bg-[#151a17] hover:bg-[#191f1b] transition-colors text-left"
+                        >
+                            <div class="flex items-center gap-2 text-emerald-400 font-bold text-sm">
+                                <CheckCircle class="w-4 h-4" />
+                                Format & Nama Kolom Header Excel Broker Summary Yang Didukung
+                            </div>
+                            <div class="flex items-center gap-2 text-xs text-slate-400 font-medium">
+                                <span>{{ isGuideOpen ? 'Tutup Petunjuk' : 'Lihat Petunjuk Format Kolom' }}</span>
+                                <ChevronDown v-if="!isGuideOpen" class="w-4 h-4 text-slate-400" />
+                                <ChevronUp v-else class="w-4 h-4 text-emerald-400" />
+                            </div>
+                        </button>
+                        
+                        <div v-if="isGuideOpen" class="p-6 border-t border-slate-800/80 bg-[#121614]">
+                            <p class="text-xs text-slate-400 mb-4">Sistem mendukung berbagai nama variabel header kolom di bawah ini secara otomatis (case-insensitive):</p>
+                            
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left text-xs border-collapse">
+                                    <thead>
+                                        <tr class="bg-[#181d1a] border-b border-slate-800 text-slate-300">
+                                            <th class="p-3 font-semibold">Nama Kolom (Database)</th>
+                                            <th class="p-3 font-semibold">Variabel Header Kolom Excel Yang Diterima</th>
+                                            <th class="p-3 font-semibold">Deskripsi / Contoh Isi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-800/60 text-slate-300">
+                                        <tr>
+                                            <td class="p-3 font-mono font-bold text-cyan-400">kode</td>
+                                            <td class="p-3 font-mono text-slate-400">kode, stock_code, kode_saham, ticker, emiten</td>
+                                            <td class="p-3">Kode ticker emiten (contoh: <code class="text-amber-300">ACES</code>)</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="p-3 font-mono font-bold text-cyan-400">date</td>
+                                            <td class="p-3 font-mono text-slate-400">date, tanggal, tanggal_perdagangan, last_trading_date</td>
+                                            <td class="p-3">Tanggal perdagangan (contoh: <code class="text-amber-300">2026-09-15</code>)</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="p-3 font-mono font-bold text-cyan-400">broker_code</td>
+                                            <td class="p-3 font-mono text-slate-400">broker_code, broker, kode_broker, by, sl, buy, sell</td>
+                                            <td class="p-3">Kode 2 huruf Broker (contoh: <code class="text-amber-300">KZ, BR, BK, BB</code>)</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="p-3 font-mono font-bold text-emerald-400">buy_value</td>
+                                            <td class="p-3 font-mono text-slate-400">buy_value, b_val, bval, buy_val, nilai_beli</td>
+                                            <td class="p-3">Nilai beli broker dalam Rupiah / format Stockbit (<code class="text-amber-300">1.5B</code> / <code class="text-amber-300">585.5M</code>)</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="p-3 font-mono font-bold text-emerald-400">buy_lot</td>
+                                            <td class="p-3 font-mono text-slate-400">buy_lot, b_lot, blot, lot_beli</td>
+                                            <td class="p-3">Volume lot beli broker / format Stockbit (<code class="text-amber-300">43.8K</code> / <code class="text-amber-300">16.6K</code>)</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="p-3 font-mono font-bold text-emerald-400">buy_freq</td>
+                                            <td class="p-3 font-mono text-slate-400">buy_freq, b_freq, bfreq, frekuensi_beli</td>
+                                            <td class="p-3">Frekuensi transaksi beli (contoh: <code class="text-amber-300">365</code>)</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="p-3 font-mono font-bold text-emerald-400">buy_avg</td>
+                                            <td class="p-3 font-mono text-slate-400">buy_avg, b_avg, bavg, harga_beli</td>
+                                            <td class="p-3">Harga rata-rata beli (contoh: <code class="text-amber-300">353</code>)</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="p-3 font-mono font-bold text-rose-400">sell_value</td>
+                                            <td class="p-3 font-mono text-slate-400">sell_value, s_val, sval, sell_val, nilai_jual</td>
+                                            <td class="p-3">Nilai jual broker dalam Rupiah / format Stockbit (<code class="text-amber-300">2.2B</code> / <code class="text-amber-300">477.6M</code>)</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="p-3 font-mono font-bold text-rose-400">sell_lot</td>
+                                            <td class="p-3 font-mono text-slate-400">sell_lot, s_lot, slot, lot_jual</td>
+                                            <td class="p-3">Volume lot jual broker / format Stockbit (<code class="text-amber-300">62K</code> / <code class="text-amber-300">13.4K</code>)</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="p-3 font-mono font-bold text-rose-400">sell_freq</td>
+                                            <td class="p-3 font-mono text-slate-400">sell_freq, s_freq, sfreq, frekuensi_jual</td>
+                                            <td class="p-3">Frekuensi transaksi jual (contoh: <code class="text-amber-300">300</code>)</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="p-3 font-mono font-bold text-rose-400">sell_avg</td>
+                                            <td class="p-3 font-mono text-slate-400">sell_avg, s_avg, savg, harga_jual</td>
+                                            <td class="p-3">Harga rata-rata jual (contoh: <code class="text-amber-300">355</code>)</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- KPI Stats Cards for Broker Summary -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div class="bg-[#121614] border border-slate-800 rounded-xl p-5 shadow-sm flex items-center gap-4">
+                            <div class="p-3 bg-blue-500/10 rounded-lg text-blue-400">
+                                <Database class="w-6 h-6" />
+                            </div>
+                            <div>
+                                <p class="text-xs text-slate-400 font-medium">Total Master Emiten</p>
+                                <h3 class="text-xl font-bold text-white mt-0.5 font-mono">{{ broker_stats?.total_stocks || 0 }}</h3>
+                                <p class="text-[11px] text-slate-500 mt-0.5">Seluruh emiten terdaftar</p>
+                            </div>
+                        </div>
+
+                        <div class="bg-[#121614] border border-slate-800 rounded-xl p-5 shadow-sm flex items-center gap-4">
+                            <div class="p-3 bg-emerald-500/10 rounded-lg text-emerald-400">
+                                <CheckCircle class="w-6 h-6" />
+                            </div>
+                            <div>
+                                <p class="text-xs text-slate-400 font-medium">Lengkap 1 Tahun (≥200 Hari)</p>
+                                <h3 class="text-xl font-bold text-emerald-400 mt-0.5 font-mono">{{ broker_stats?.complete_stocks || 0 }}</h3>
+                                <p class="text-[11px] text-emerald-500/80 mt-0.5">Siap diuji & sinkron</p>
+                            </div>
+                        </div>
+
+                        <div class="bg-[#121614] border border-slate-800 rounded-xl p-5 shadow-sm flex items-center gap-4">
+                            <div class="p-3 bg-amber-500/10 rounded-lg text-amber-400">
+                                <Clock class="w-6 h-6" />
+                            </div>
+                            <div>
+                                <p class="text-xs text-slate-400 font-medium">Parsial (1 - 199 Hari)</p>
+                                <h3 class="text-xl font-bold text-amber-400 mt-0.5 font-mono">{{ broker_stats?.partial_stocks || 0 }}</h3>
+                                <p class="text-[11px] text-amber-500/80 mt-0.5">Perlu backfill lanjutan</p>
+                            </div>
+                        </div>
+
+                        <div class="bg-[#121614] border border-slate-800 rounded-xl p-5 shadow-sm flex items-center gap-4">
+                            <div class="p-3 bg-rose-500/10 rounded-lg text-rose-400">
+                                <AlertTriangle class="w-6 h-6" />
+                            </div>
+                            <div>
+                                <p class="text-xs text-slate-400 font-medium">Belum Ada Data (0 Hari)</p>
+                                <h3 class="text-xl font-bold text-rose-400 mt-0.5 font-mono">{{ broker_stats?.empty_stocks || 0 }}</h3>
+                                <p class="text-[11px] text-rose-500/80 mt-0.5">Menunggu penarikan API</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Data Table Preview Hasil Upload Broker Summary (Base Emiten) Card -->
+                    <div class="bg-[#121614] border border-slate-800 rounded-xl p-6 shadow-sm space-y-4">
+                        <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-4 border-b border-slate-800/80">
+                            <div>
+                                <h4 class="text-sm font-bold text-white flex items-center gap-2">
+                                    <Database class="w-4 h-4 text-cyan-400" />
+                                    Daftar Kelengkapan Broker Summary Per Emiten
+                                </h4>
+                                <p class="text-xs text-slate-400">Status kelengkapan riwayat transaksi Broker Summary per-emiten di database.</p>
+                            </div>
+                            
+                            <!-- Search & Filters Bar -->
+                            <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
+                                <div class="relative flex-1 sm:w-56">
+                                    <Search class="w-4 h-4 absolute left-3 top-2.5 text-slate-500" />
+                                    <input 
+                                        type="text" 
+                                        v-model="brokerSearch" 
+                                        @keyup.enter="applyBrokerFilter"
+                                        placeholder="Cari Ticker / Nama..." 
+                                        class="w-full bg-[#181d1a] border border-slate-700/80 rounded-lg pl-9 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500"
+                                    />
+                                </div>
+
+                                <select
+                                    v-model="brokerStatusFilter"
+                                    @change="applyBrokerFilter"
+                                    class="bg-[#181d1a] border border-slate-700/80 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 focus:outline-none focus:border-cyan-500"
+                                >
+                                    <option value="all">Semua Status</option>
+                                    <option value="complete">Lengkap 1 Tahun (≥200 Hari)</option>
+                                    <option value="partial">Parsial (1 - 199 Hari)</option>
+                                    <option value="empty">Belum Ada Data (0 Hari)</option>
+                                </select>
+
+                                <select
+                                    v-model="brokerSectorFilter"
+                                    @change="applyBrokerFilter"
+                                    class="bg-[#181d1a] border border-slate-700/80 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 focus:outline-none focus:border-cyan-500 max-w-[140px]"
+                                >
+                                    <option value="all">Semua Sektor</option>
+                                    <option v-for="sec in (sectors_data?.sector_list || [])" :key="sec" :value="sec">{{ sec }}</option>
+                                </select>
+
+                                <button 
+                                    @click="applyBrokerFilter"
+                                    class="px-3 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold rounded-lg transition-colors flex items-center gap-1"
+                                >
+                                    Filter
+                                </button>
+                                <button 
+                                    @click="resetBrokerFilter"
+                                    class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white text-xs rounded-lg transition-colors"
+                                    title="Reset Filter"
+                                >
+                                    Reset
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Table Base Emiten -->
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs border-collapse">
+                                <thead>
+                                    <tr class="bg-[#181d1a] border-b border-slate-800 text-slate-400 font-mono uppercase text-[11px]">
+                                        <th class="p-3 w-10 text-center">#</th>
+                                        <th class="p-3">Emiten</th>
+                                        <th class="p-3">Sektor</th>
+                                        <th class="p-3 text-center">Status Kelengkapan</th>
+                                        <th class="p-3 text-center">Rentang Tanggal Data</th>
+                                        <th class="p-3 text-center">Hari Bursa</th>
+                                        <th class="p-3 text-right">Total Baris Broker</th>
+                                        <th class="p-3 text-center">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-800/60 font-mono text-slate-300">
+                                    <tr v-for="(b, idx) in (broker_data?.data || [])" :key="b.code" class="hover:bg-slate-800/30 transition-colors">
+                                        <td class="p-3 text-slate-500 text-center">{{ ((broker_data?.current_page || 1) - 1) * (broker_data?.per_page || 15) + idx + 1 }}</td>
+                                        <td class="p-3 font-sans">
+                                            <div class="flex items-center gap-2.5">
+                                                <div class="w-7 h-7 rounded-lg bg-[#1a211d] border border-slate-700/50 flex items-center justify-center overflow-hidden shrink-0">
+                                                    <img v-if="b.logo_url" :src="b.logo_url" :alt="b.code" class="w-full h-full object-contain p-0.5" @error="$event.target.style.display='none'" />
+                                                    <span v-else class="text-[10px] font-bold text-slate-400 font-mono">{{ b.code ? b.code.substring(0, 2) : '??' }}</span>
+                                                </div>
+                                                <div>
+                                                    <div class="font-bold font-mono text-amber-300 text-sm flex items-center gap-1.5">
+                                                        {{ b.code }}
+                                                    </div>
+                                                    <div class="text-xs text-slate-200 font-medium line-clamp-1">{{ b.stock_name || b.code }}</div>
+                                                    <div class="text-[10px] text-slate-400">{{ b.sub_industry || '—' }}</div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td class="p-3 font-sans">
+                                            <span class="px-2 py-0.5 rounded text-[11px] bg-slate-800/80 text-slate-300 border border-slate-700/50">
+                                                {{ b.stock_sector || 'General' }}
+                                            </span>
+                                        </td>
+                                        <td class="p-3 text-center">
+                                            <span 
+                                                v-if="b.status_kelengkapan === 'complete'" 
+                                                class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 inline-flex items-center gap-1"
+                                            >
+                                                <CheckCircle class="w-3 h-3" />
+                                                Lengkap 1 Tahun
+                                            </span>
+                                            <span 
+                                                v-else-if="b.status_kelengkapan === 'partial'" 
+                                                class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30 inline-flex items-center gap-1"
+                                            >
+                                                <Clock class="w-3 h-3" />
+                                                Parsial ({{ b.trading_days }} Hari)
+                                            </span>
+                                            <span 
+                                                v-else 
+                                                class="px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-800 text-slate-500 border border-slate-700/50 inline-flex items-center gap-1"
+                                            >
+                                                <AlertCircle class="w-3 h-3" />
+                                                Belum Ada Data
+                                            </span>
+                                        </td>
+                                        <td class="p-3 text-center whitespace-nowrap">
+                                            <span v-if="b.min_date && b.max_date" class="text-slate-300 text-xs font-mono">
+                                                {{ String(b.min_date).substring(0, 10) }} <span class="text-slate-500">→</span> {{ String(b.max_date).substring(0, 10) }}
+                                            </span>
+                                            <span v-else class="text-slate-600">—</span>
+                                        </td>
+                                        <td class="p-3 text-center">
+                                            <span :class="b.trading_days > 0 ? 'text-white font-bold' : 'text-slate-600'">
+                                                {{ b.trading_days ? b.trading_days + ' Hari' : '0' }}
+                                            </span>
+                                        </td>
+                                        <td class="p-3 text-right">
+                                            <span :class="b.total_rows > 0 ? 'text-cyan-300 font-bold' : 'text-slate-600'">
+                                                {{ b.total_rows ? Number(b.total_rows).toLocaleString('id-ID') + ' baris' : '—' }}
+                                            </span>
+                                        </td>
+                                        <td class="p-3 text-center whitespace-nowrap">
+                                            <div class="flex items-center justify-center gap-2">
+                                                <button 
+                                                    @click="openBrokerEmitenModal(b.code)"
+                                                    class="px-3 py-1.5 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-400 text-xs font-bold rounded-lg transition-colors flex items-center gap-1.5 border border-cyan-500/30 shadow-sm"
+                                                    title="Lihat Rincian Riwayat Transaksi Broker Emiten Ini"
+                                                >
+                                                    <Eye class="w-3.5 h-3.5" />
+                                                    Rincian Data
+                                                </button>
+                                                <button 
+                                                    v-if="b.total_rows > 0"
+                                                    @click="confirmDeleteAllBrokerSummary(b.code)"
+                                                    class="p-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-lg transition-colors border border-red-500/20"
+                                                    title="Hapus Seluruh Data Broker Emiten Ini"
+                                                >
+                                                    <Trash2 class="w-3.5 h-3.5" />
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    <tr v-if="!broker_data?.data || broker_data.data.length === 0">
+                                        <td colspan="8" class="p-8 text-center text-slate-500 italic">Tidak ada data emiten yang cocok dengan filter.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Pagination Links -->
+                        <div class="mt-4 pt-4 border-t border-slate-800 flex items-center justify-center gap-1" v-if="broker_data?.links && broker_data.links.length > 3">
+                            <template v-for="(link, idx) in broker_data.links" :key="idx">
+                                <Link 
+                                    v-if="link.url"
+                                    :href="link.url" 
+                                    v-html="link.label"
+                                    class="px-3 py-1 rounded text-xs transition-colors"
+                                    :class="link.active ? 'bg-cyan-500/20 text-cyan-400 font-medium' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'"
+                                />
+                                <span 
+                                    v-else 
+                                    v-html="link.label"
+                                    class="px-3 py-1 rounded text-xs text-slate-600"
+                                ></span>
+                            </template>
+                        </div>
+                    </div>
+
+                    <!-- =================================================== -->
+                    <!-- MODAL DETAIL EMITEN BROKER SUMMARY (BASE EMITEN)    -->
+                    <!-- =================================================== -->
+                    <div v-if="isBrokerEmitenModalOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
+                        <div class="bg-[#121614] border border-slate-800 rounded-2xl w-full max-w-5xl overflow-hidden shadow-2xl my-8">
+                            <!-- Modal Header -->
+                            <div class="p-6 border-b border-slate-800/80 bg-[#161b18] flex items-center justify-between">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 font-mono font-bold text-base">
+                                        {{ selectedBrokerEmiten?.emiten?.code || '...' }}
+                                    </div>
+                                    <div>
+                                        <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                                            Rincian Broker Summary: {{ selectedBrokerEmiten?.emiten?.code }}
+                                            <span 
+                                                v-if="selectedBrokerEmiten?.stats?.status_kelengkapan === 'complete'" 
+                                                class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-sans font-bold"
+                                            >
+                                                Lengkap 1 Tahun
+                                            </span>
+                                            <span 
+                                                v-else-if="selectedBrokerEmiten?.stats?.status_kelengkapan === 'partial'" 
+                                                class="text-xs px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-sans font-bold"
+                                            >
+                                                Parsial ({{ selectedBrokerEmiten?.stats?.trading_days }} Hari)
+                                            </span>
+                                            <span 
+                                                v-else 
+                                                class="text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-500 font-sans font-medium"
+                                            >
+                                                Belum Ada Data
+                                            </span>
+                                        </h3>
+                                        <p class="text-xs text-slate-400">{{ selectedBrokerEmiten?.emiten?.name }} · {{ selectedBrokerEmiten?.emiten?.sector }} ({{ selectedBrokerEmiten?.emiten?.sub_industry }})</p>
+                                    </div>
+                                </div>
+
+                                <button 
+                                    @click="closeBrokerEmitenModal"
+                                    class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors"
+                                >
+                                    <X class="w-5 h-5" />
+                                </button>
+                            </div>
+
+                            <!-- Modal Body -->
+                            <div class="p-6 max-h-[75vh] overflow-y-auto space-y-6">
+                                <div v-if="isLoadingBrokerEmiten" class="py-12 text-center text-slate-400 flex flex-col items-center justify-center gap-3">
+                                    <RefreshCw class="w-8 h-8 animate-spin text-cyan-400" />
+                                    <p class="text-sm font-semibold">Memuat rincian data emiten...</p>
+                                </div>
+
+                                <div v-else-if="selectedBrokerEmiten" class="space-y-6">
+                                    <!-- Stats Overview Grid in Modal -->
+                                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono">
+                                        <div class="bg-[#181d1a] border border-slate-800 rounded-xl p-3.5">
+                                            <p class="text-[11px] text-slate-400 font-sans">Total Hari Bursa</p>
+                                            <p class="text-lg font-bold text-white mt-1">{{ selectedBrokerEmiten.stats?.trading_days || 0 }} Hari</p>
+                                        </div>
+                                        <div class="bg-[#181d1a] border border-slate-800 rounded-xl p-3.5">
+                                            <p class="text-[11px] text-slate-400 font-sans">Total Baris Data</p>
+                                            <p class="text-lg font-bold text-cyan-400 mt-1">{{ Number(selectedBrokerEmiten.stats?.total_rows || 0).toLocaleString('id-ID') }}</p>
+                                        </div>
+                                        <div class="bg-[#181d1a] border border-slate-800 rounded-xl p-3.5">
+                                            <p class="text-[11px] text-slate-400 font-sans">Rentang Tanggal</p>
+                                            <p class="text-xs font-bold text-amber-300 mt-1.5 truncate">
+                                                {{ selectedBrokerEmiten.stats?.min_date ? String(selectedBrokerEmiten.stats.min_date).substring(0, 10) : '—' }} → {{ selectedBrokerEmiten.stats?.max_date ? String(selectedBrokerEmiten.stats.max_date).substring(0, 10) : '—' }}
+                                            </p>
+                                        </div>
+                                        <div class="bg-[#181d1a] border border-slate-800 rounded-xl p-3.5">
+                                            <p class="text-[11px] text-slate-400 font-sans">Total Nilai Akumulasi</p>
+                                            <p class="text-sm font-bold text-emerald-400 mt-1.5">{{ fmtVal(selectedBrokerEmiten.stats?.total_buy_val) }}</p>
+                                        </div>
+                                    </div>
+
+                                    <!-- Riwayat Tanggal Transaksi Table -->
+                                    <div class="border border-slate-800 rounded-xl overflow-hidden bg-[#181d1a]">
+                                        <div class="p-3.5 border-b border-slate-800 bg-[#151a17] flex items-center justify-between">
+                                            <span class="text-xs font-bold text-slate-300 flex items-center gap-2">
+                                                <Layers class="w-4 h-4 text-cyan-400" />
+                                                Riwayat Sesi Bursa ({{ selectedBrokerEmiten.history?.length || 0 }} Tanggal)
+                                            </span>
+                                            <span class="text-[11px] text-slate-500">Klik "Lihat Detail" untuk memeriksa Top Buyer / Seller</span>
+                                        </div>
+
+                                        <div class="max-h-[350px] overflow-y-auto">
+                                            <table class="w-full text-xs font-mono text-left">
+                                                <thead class="sticky top-0 bg-[#161b18] border-b border-slate-800 text-slate-400 uppercase text-[10px]">
+                                                    <tr>
+                                                        <th class="p-2.5">Tanggal</th>
+                                                        <th class="p-2.5 text-center">Broker Aktif</th>
+                                                        <th class="p-2.5 text-right text-emerald-400">Total Beli</th>
+                                                        <th class="p-2.5 text-right text-rose-400">Total Jual</th>
+                                                        <th class="p-2.5 text-right text-slate-300">Volume Lot Beli</th>
+                                                        <th class="p-2.5 text-center">Aksi</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody class="divide-y divide-slate-800/60 text-slate-300">
+                                                    <tr v-for="h in (selectedBrokerEmiten.history || [])" :key="h.date" class="hover:bg-slate-800/40">
+                                                        <td class="p-2.5 font-bold text-white">{{ String(h.date).substring(0, 10) }}</td>
+                                                        <td class="p-2.5 text-center">
+                                                            <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-400 font-bold text-[11px]">
+                                                                {{ h.total_brokers }} Broker
+                                                            </span>
+                                                        </td>
+                                                        <td class="p-2.5 text-right text-emerald-400 font-bold">{{ fmtVal(h.total_buy_val) }}</td>
+                                                        <td class="p-2.5 text-right text-rose-400 font-bold">{{ fmtVal(h.total_sell_val) }}</td>
+                                                        <td class="p-2.5 text-right text-slate-400">{{ fmtVal(h.total_buy_lot) }} Lot</td>
+                                                        <td class="p-2.5 text-center whitespace-nowrap">
+                                                            <div class="flex items-center justify-center gap-1.5">
+                                                                <button 
+                                                                    @click="openBrokerModal(selectedBrokerEmiten.emiten.code, h.date)"
+                                                                    class="px-2.5 py-1 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-400 rounded text-[11px] font-bold transition-colors flex items-center gap-1"
+                                                                >
+                                                                    <Eye class="w-3 h-3" />
+                                                                    Top Broker
+                                                                </button>
+                                                                <button 
+                                                                    @click="confirmDeleteBrokerSummary(selectedBrokerEmiten.emiten.code, h.date)"
+                                                                    class="p-1 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded transition-colors"
+                                                                    title="Hapus Tanggal Ini"
+                                                                >
+                                                                    <Trash2 class="w-3 h-3" />
+                                                                </button>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                    <tr v-if="!selectedBrokerEmiten.history || selectedBrokerEmiten.history.length === 0">
+                                                        <td colspan="6" class="p-6 text-center text-slate-500 italic">Belum ada riwayat transaksi broker untuk emiten ini.</td>
+                                                    </tr>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Modal Footer -->
+                            <div class="p-4 border-t border-slate-800 bg-[#161b18] flex items-center justify-between">
+                                <button 
+                                    v-if="selectedBrokerEmiten?.stats?.total_rows > 0"
+                                    @click="confirmDeleteAllBrokerSummary(selectedBrokerEmiten.emiten.code)"
+                                    class="px-4 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 font-semibold text-xs rounded-lg transition-colors flex items-center gap-1.5 border border-red-500/20"
+                                >
+                                    <Trash2 class="w-3.5 h-3.5" />
+                                    Hapus Semua Riwayat {{ selectedBrokerEmiten.emiten.code }}
+                                </button>
+                                <div v-else></div>
+
+                                <button 
+                                    @click="closeBrokerEmitenModal"
+                                    class="px-5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs rounded-lg transition-colors"
+                                >
+                                    Tutup
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- =================================================== -->
+                    <!-- SUB-MODAL DETAIL TOP BUYERS & SELLERS HARIAN        -->
+                    <!-- =================================================== -->
+                    <div v-if="isBrokerModalOpen" class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md overflow-y-auto">
+                        <div class="bg-[#121614] border border-cyan-500/30 rounded-2xl w-full max-w-4xl overflow-hidden shadow-2xl my-8">
+                            <!-- Modal Header -->
+                            <div class="p-5 border-b border-slate-800/80 bg-[#161b18] flex items-center justify-between">
+                                <div class="flex items-center gap-3">
+                                    <div class="p-2 rounded-xl bg-cyan-500/10 text-cyan-400">
+                                        <Layers class="w-5 h-5" />
+                                    </div>
+                                    <div>
+                                        <h3 class="text-base font-bold text-white flex items-center gap-2">
+                                            Top Broker {{ selectedBrokerDetail?.kode || '...' }}
+                                            <span class="text-xs px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400 font-mono font-bold">
+                                                {{ selectedBrokerDetail?.date || '...' }}
+                                            </span>
+                                        </h3>
+                                        <p class="text-xs text-slate-400">{{ selectedBrokerDetail?.name || '' }} · {{ selectedBrokerDetail?.sector || '' }}</p>
+                                    </div>
+                                </div>
+
+                                <button 
+                                    @click="closeBrokerModal"
+                                    class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors"
+                                >
+                                    <X class="w-5 h-5" />
+                                </button>
+                            </div>
+
+                            <!-- Modal Body -->
+                            <div class="p-5 max-h-[70vh] overflow-y-auto">
+                                <div v-if="isLoadingBrokerDetail" class="py-12 text-center text-slate-400 flex flex-col items-center justify-center gap-3">
+                                    <RefreshCw class="w-8 h-8 animate-spin text-cyan-400" />
+                                    <p class="text-sm font-semibold">Memuat rincian transaksi broker...</p>
+                                </div>
+
+                                <div v-else-if="selectedBrokerDetail" class="space-y-4">
+                                    <!-- Side-by-side Broker Summary Table -->
+                                    <div class="border border-slate-800 rounded-xl overflow-hidden bg-[#181d1a]">
+                                        <div class="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-800">
+                                            <!-- Left Side: Top Buyers -->
+                                            <div class="p-4">
+                                                <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-800/80">
+                                                    <span class="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                                                        <TrendingUp class="w-4 h-4" />
+                                                        TOP BUYERS (PEMBELIAN)
+                                                    </span>
+                                                    <span class="text-xs font-mono text-slate-400">{{ selectedBrokerDetail.buyers?.length || 0 }} Broker</span>
+                                                </div>
+
+                                                <table class="w-full text-xs font-mono">
+                                                    <thead>
+                                                        <tr class="text-slate-500 text-[11px] border-b border-slate-800">
+                                                            <th class="py-1.5 text-left">#</th>
+                                                            <th class="py-1.5 text-left text-emerald-400">BROKER</th>
+                                                            <th class="py-1.5 text-right">VALUE</th>
+                                                            <th class="py-1.5 text-right">LOT</th>
+                                                            <th class="py-1.5 text-right">FREQ</th>
+                                                            <th class="py-1.5 text-right">AVG</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody class="divide-y divide-slate-800/50 text-slate-300">
+                                                        <tr v-for="(b, i) in (selectedBrokerDetail.buyers || [])" :key="'buy_'+i" class="hover:bg-slate-800/40">
+                                                            <td class="py-2 text-slate-500">{{ i + 1 }}</td>
+                                                            <td class="py-2 font-bold text-emerald-400">{{ b.code }}</td>
+                                                            <td class="py-2 text-right font-bold text-white">{{ fmtVal(b.val) }}</td>
+                                                            <td class="py-2 text-right text-slate-300">{{ fmtVal(b.lot) }}</td>
+                                                            <td class="py-2 text-right text-slate-400">{{ b.freq || '—' }}</td>
+                                                            <td class="py-2 text-right text-emerald-300 font-semibold">{{ b.avg ? Number(b.avg).toFixed(0) : '—' }}</td>
+                                                        </tr>
+                                                        <tr v-if="!selectedBrokerDetail.buyers || selectedBrokerDetail.buyers.length === 0">
+                                                            <td colspan="6" class="py-4 text-center text-slate-500 italic">Tidak ada data buyer</td>
+                                                        </tr>
+                                                    </tbody>
+                                                </table>
+                                            </div>
+
+                                            <!-- Right Side: Top Sellers -->
+                                            <div class="p-4">
+                                                <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-800/80">
+                                                    <span class="text-xs font-bold text-rose-400 uppercase tracking-wider flex items-center gap-1.5">
+                                                        <TrendingUp class="w-4 h-4 rotate-180" />
+                                                        TOP SELLERS (PENJUALAN)
+                                                    </span>
+                                                    <span class="text-xs font-mono text-slate-400">{{ selectedBrokerDetail.sellers?.length || 0 }} Broker</span>
+                                                </div>
+
+                                                <table class="w-full text-xs font-mono">
+                                                    <thead>
+                                                        <tr class="text-slate-500 text-[11px] border-b border-slate-800">
+                                                            <th class="py-1.5 text-left">#</th>
+                                                            <th class="py-1.5 text-left text-rose-400">BROKER</th>
+                                                            <th class="py-1.5 text-right">VALUE</th>
+                                                            <th class="py-1.5 text-right">LOT</th>
+                                                            <th class="py-1.5 text-right">FREQ</th>
+                                                            <th class="py-1.5 text-right">AVG</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody class="divide-y divide-slate-800/50 text-slate-300">
+                                                        <tr v-for="(s, i) in (selectedBrokerDetail.sellers || [])" :key="'sell_'+i" class="hover:bg-slate-800/40">
+                                                            <td class="py-2 text-slate-500">{{ i + 1 }}</td>
+                                                            <td class="py-2 font-bold text-rose-400">{{ s.code }}</td>
+                                                            <td class="py-2 text-right font-bold text-white">{{ fmtVal(s.val) }}</td>
+                                                            <td class="py-2 text-right text-slate-300">{{ fmtVal(s.lot) }}</td>
+                                                            <td class="py-2 text-right text-slate-400">{{ s.freq || '—' }}</td>
+                                                            <td class="py-2 text-right text-rose-300 font-semibold">{{ s.avg ? Number(s.avg).toFixed(0) : '—' }}</td>
+                                                        </tr>
+                                                        <tr v-if="!selectedBrokerDetail.sellers || selectedBrokerDetail.sellers.length === 0">
+                                                            <td colspan="6" class="py-4 text-center text-slate-500 italic">Tidak ada data seller</td>
+                                                        </tr>
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Modal Footer -->
+                            <div class="p-4 border-t border-slate-800 bg-[#161b18] flex items-center justify-between">
+                                <button 
+                                    v-if="selectedBrokerDetail"
+                                    @click="confirmDeleteBrokerSummary(selectedBrokerDetail.kode, selectedBrokerDetail.date)"
+                                    class="px-4 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 font-semibold text-xs rounded-lg transition-colors flex items-center gap-1.5 border border-red-500/20"
+                                >
+                                    <Trash2 class="w-3.5 h-3.5" />
+                                    Hapus Tanggal Ini
+                                </button>
+                                <div v-else></div>
+
+                                <button 
+                                    @click="closeBrokerModal"
+                                    class="px-5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs rounded-lg transition-colors"
+                                >
+                                    Kembali
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </template>
+
+            <!-- =================================================== -->
+            <!-- TAB 4: SYNC DATA EMITEN (API SECTORS)              -->
             <!-- =================================================== -->
             <template v-else-if="activeTab === 'api' || activeTab === 'sectors'">
                 <!-- API Stats Cards -->
@@ -2168,7 +3223,8 @@ const formatCurrency = (val) => {
                                             <th class="px-4 py-3 font-semibold text-right">Revenue</th>
                                             <th class="px-4 py-3 font-semibold text-right">Gross Profit</th>
                                             <th class="px-4 py-3 font-semibold text-right">Operating PnL</th>
-                                            <th class="px-4 py-3 font-semibold text-right">EBITDA</th>
+                                            <th class="px-4 py-3 font-semibold text-right bg-emerald-950/60 text-emerald-400 font-bold border-b border-emerald-500/30">EBITDA</th>
+                                            <th class="px-4 py-3 font-semibold text-right bg-cyan-950/60 text-cyan-400 font-bold border-b border-cyan-500/30">Depresiasi (D&A)</th>
                                             <th class="px-4 py-3 font-semibold text-right">Laba Sblm Pajak</th>
                                             <th class="px-4 py-3 font-semibold text-right">Net Profit</th>
                                             <th class="px-4 py-3 font-semibold text-right">Laba Induk</th>
@@ -2194,7 +3250,14 @@ const formatCurrency = (val) => {
                                             <td class="px-4 py-3 text-right">{{ formatCurrency(fin.revenue) }}</td>
                                             <td class="px-4 py-3 text-right">{{ formatCurrency(fin.gross_profit) }}</td>
                                             <td class="px-4 py-3 text-right">{{ formatCurrency(fin.operating_profit) }}</td>
-                                            <td class="px-4 py-3 text-right">{{ formatCurrency(fin.ebitda) }}</td>
+                                            <td class="px-4 py-3 text-right font-bold bg-emerald-950/20" :class="fin.ebitda !== null && Number(fin.ebitda) !== 0 ? 'text-emerald-400' : 'text-amber-400/80'">
+                                                <span v-if="fin.ebitda !== null && Number(fin.ebitda) !== 0">{{ formatCurrency(fin.ebitda) }}</span>
+                                                <span v-else class="text-xs px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30">Belum Terisi</span>
+                                            </td>
+                                            <td class="px-4 py-3 text-right font-bold bg-cyan-950/20" :class="fin.depreciation !== null && Number(fin.depreciation) !== 0 ? 'text-cyan-400' : 'text-amber-400/80'">
+                                                <span v-if="fin.depreciation !== null && Number(fin.depreciation) !== 0">{{ formatCurrency(fin.depreciation) }}</span>
+                                                <span v-else class="text-xs px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30">Belum Terisi</span>
+                                            </td>
                                             <td class="px-4 py-3 text-right">{{ formatCurrency(fin.profit_before_tax) }}</td>
                                             <td class="px-4 py-3 text-right font-semibold" :class="Number(fin.net_profit) >= 0 ? 'text-emerald-400' : 'text-red-400'">
                                                 {{ formatCurrency(fin.net_profit) }}
@@ -2233,7 +3296,8 @@ const formatCurrency = (val) => {
                                             <th class="px-4 py-3 font-semibold text-right">Revenue</th>
                                             <th class="px-4 py-3 font-semibold text-right">Gross Profit</th>
                                             <th class="px-4 py-3 font-semibold text-right">Operating PnL</th>
-                                            <th class="px-4 py-3 font-semibold text-right">EBITDA</th>
+                                            <th class="px-4 py-3 font-semibold text-right bg-emerald-950/60 text-emerald-400 font-bold border-b border-emerald-500/30">EBITDA</th>
+                                            <th class="px-4 py-3 font-semibold text-right bg-cyan-950/60 text-cyan-400 font-bold border-b border-cyan-500/30">Depresiasi (D&A)</th>
                                             <th class="px-4 py-3 font-semibold text-right">Laba Sblm Pajak</th>
                                             <th class="px-4 py-3 font-semibold text-right">Net Profit</th>
                                             <th class="px-4 py-3 font-semibold text-right">Laba Induk</th>
@@ -2259,7 +3323,14 @@ const formatCurrency = (val) => {
                                             <td class="px-4 py-3 text-right">{{ formatCurrency(qFin.revenue) }}</td>
                                             <td class="px-4 py-3 text-right">{{ formatCurrency(qFin.gross_profit) }}</td>
                                             <td class="px-4 py-3 text-right">{{ formatCurrency(qFin.operating_profit) }}</td>
-                                            <td class="px-4 py-3 text-right">{{ formatCurrency(qFin.ebitda) }}</td>
+                                            <td class="px-4 py-3 text-right font-bold bg-emerald-950/20" :class="qFin.ebitda !== null && Number(qFin.ebitda) !== 0 ? 'text-emerald-400' : 'text-amber-400/80'">
+                                                <span v-if="qFin.ebitda !== null && Number(qFin.ebitda) !== 0">{{ formatCurrency(qFin.ebitda) }}</span>
+                                                <span v-else class="text-xs px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30">Belum Terisi</span>
+                                            </td>
+                                            <td class="px-4 py-3 text-right font-bold bg-cyan-950/20" :class="qFin.depreciation !== null && Number(qFin.depreciation) !== 0 ? 'text-cyan-400' : 'text-amber-400/80'">
+                                                <span v-if="qFin.depreciation !== null && Number(qFin.depreciation) !== 0">{{ formatCurrency(qFin.depreciation) }}</span>
+                                                <span v-else class="text-xs px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30">Belum Terisi</span>
+                                            </td>
                                             <td class="px-4 py-3 text-right">{{ formatCurrency(qFin.profit_before_tax) }}</td>
                                             <td class="px-4 py-3 text-right font-semibold" :class="Number(qFin.net_profit) >= 0 ? 'text-emerald-400' : 'text-red-400'">
                                                 {{ formatCurrency(qFin.net_profit) }}

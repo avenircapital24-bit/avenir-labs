@@ -67,10 +67,10 @@ const defaultMonthlyPackages = [
     badge: 'Pro',
     price: 99000,
     priceStr: '99.000',
-    active_price: 59400,
-    activePriceStr: '59.400',
-    has_active_discount: true,
-    discount_percent: 40,
+    active_price: 99000,
+    activePriceStr: '99.000',
+    has_active_discount: false,
+    discount_percent: 0,
     period: '/ bulan',
     durationDays: 30,
     saveText: 'Akses Research Desk, Artikel, & Market News',
@@ -81,10 +81,10 @@ const defaultMonthlyPackages = [
     badge: 'Platinum',
     price: 149000,
     priceStr: '149.000',
-    active_price: 89400,
-    activePriceStr: '89.400',
-    has_active_discount: true,
-    discount_percent: 40,
+    active_price: 149000,
+    activePriceStr: '149.000',
+    has_active_discount: false,
+    discount_percent: 0,
     period: '/ bulan',
     durationDays: 30,
     saveText: 'Akses Desk Brief, Ownership, & Terminal',
@@ -95,10 +95,10 @@ const defaultMonthlyPackages = [
     badge: 'All-in-One',
     price: 249000,
     priceStr: '249.000',
-    active_price: 124500,
-    activePriceStr: '124.500',
-    has_active_discount: true,
-    discount_percent: 50,
+    active_price: 249000,
+    activePriceStr: '249.000',
+    has_active_discount: false,
+    discount_percent: 0,
     period: '/ bulan',
     durationDays: 30,
     saveText: 'Akses Penuh Seluruh Fitur Avenir',
@@ -112,15 +112,15 @@ const defaultAnnualPackages = [
     badge: 'Pro',
     price: 999000,
     priceStr: '999.000',
-    active_price: 599400,
-    activePriceStr: '599.400',
-    monthlyPriceStr: '49.950',
-    has_active_discount: true,
-    discount_percent: 40,
+    active_price: 999000,
+    activePriceStr: '999.000',
+    monthlyPriceStr: '83.250',
+    has_active_discount: false,
+    discount_percent: 0,
     period: '/ tahun',
-    perMonth: '≈ Rp 49.950 / bulan',
+    perMonth: '≈ Rp 83.250 / bulan',
     durationDays: 365,
-    saveText: 'Hemat 40% untuk langganan 1 tahun',
+    saveText: 'Akses penuh 1 tahun',
   },
   {
     id: 'plat_tahun',
@@ -128,15 +128,15 @@ const defaultAnnualPackages = [
     badge: 'Platinum',
     price: 1422000,
     priceStr: '1.422.000',
-    active_price: 853200,
-    activePriceStr: '853.200',
-    monthlyPriceStr: '71.100',
-    has_active_discount: true,
-    discount_percent: 40,
+    active_price: 1422000,
+    activePriceStr: '1.422.000',
+    monthlyPriceStr: '118.500',
+    has_active_discount: false,
+    discount_percent: 0,
     period: '/ tahun',
-    perMonth: '≈ Rp 71.100 / bulan',
+    perMonth: '≈ Rp 118.500 / bulan',
     durationDays: 365,
-    saveText: 'Hemat 40% untuk langganan 1 tahun',
+    saveText: 'Akses penuh 1 tahun',
   },
   {
     id: 'bundle_tahun',
@@ -144,49 +144,26 @@ const defaultAnnualPackages = [
     badge: 'Paling Populer',
     price: 2229000,
     priceStr: '2.229.000',
-    active_price: 1114500,
-    activePriceStr: '1.114.500',
-    monthlyPriceStr: '92.875',
-    has_active_discount: true,
-    discount_percent: 50,
+    active_price: 2229000,
+    activePriceStr: '2.229.000',
+    monthlyPriceStr: '185.750',
+    has_active_discount: false,
+    discount_percent: 0,
     period: '/ tahun',
-    perMonth: '≈ Rp 92.875 / bulan',
+    perMonth: '≈ Rp 185.750 / bulan',
     durationDays: 365,
-    saveText: 'Hemat 50% untuk akses penuh seluruh fitur',
+    saveText: 'Akses penuh seluruh fitur 1 tahun',
   },
 ];
 
-const monthlyConfig = {
-  pro_bulan: {
-    name: 'Avenir Pro',
-    price: 99000,
-    priceStr: '99.000',
-    active_price: 59400,
-    activePriceStr: '59.400',
-    has_active_discount: true,
-    discount_percent: 40,
-    period: '/ bulan',
-  },
-  plat_bulan: {
-    name: 'Avenir Platinum',
-    price: 149000,
-    priceStr: '149.000',
-    active_price: 89400,
-    activePriceStr: '89.400',
-    has_active_discount: true,
-    discount_percent: 40,
-    period: '/ bulan',
-  },
-  bundle_bulan: {
-    name: 'Avenir Pro + Platinum',
-    price: 249000,
-    priceStr: '249.000',
-    active_price: 124500,
-    activePriceStr: '124.500',
-    has_active_discount: true,
-    discount_percent: 50,
-    period: '/ bulan',
-  },
+const packageMeta = {
+  trial: { badge: 'Coba Gratis', saveText: 'Coba akses premium selama 7 hari tanpa biaya.' },
+  pro_bulan: { badge: 'Pro', saveText: 'Akses Research Desk, Artikel, & Market News' },
+  plat_bulan: { badge: 'Platinum', saveText: 'Akses Desk Brief, Ownership, & Terminal' },
+  bundle_bulan: { badge: 'All-in-One', saveText: 'Akses Penuh Seluruh Fitur Avenir' },
+  pro_tahun: { badge: 'Pro', saveText: 'Akses penuh 1 tahun' },
+  plat_tahun: { badge: 'Platinum', saveText: 'Akses penuh 1 tahun' },
+  bundle_tahun: { badge: 'Paling Populer', saveText: 'Akses penuh seluruh fitur 1 tahun' },
 };
 
 const monthlyPackageOrder = ['pro_bulan', 'plat_bulan', 'bundle_bulan'];
@@ -198,48 +175,6 @@ const sortPackages = (packages, order) => [...packages].sort((a, b) => {
   return (aIndex === -1 ? order.length : aIndex) - (bIndex === -1 ? order.length : bIndex);
 });
 
-const annualConfig = {
-  pro_tahun: {
-    name: 'Avenir Pro',
-    price: 999000,
-    priceStr: '999.000',
-    active_price: 599400,
-    activePriceStr: '599.400',
-    monthlyPriceStr: '49.950',
-    has_active_discount: true,
-    discount_percent: 40,
-    period: '/ tahun',
-    perMonth: '≈ Rp 49.950 / bulan',
-    durationDays: 365,
-  },
-  plat_tahun: {
-    name: 'Avenir Platinum',
-    price: 1422000,
-    priceStr: '1.422.000',
-    active_price: 853200,
-    activePriceStr: '853.200',
-    monthlyPriceStr: '71.100',
-    has_active_discount: true,
-    discount_percent: 40,
-    period: '/ tahun',
-    perMonth: '≈ Rp 71.100 / bulan',
-    durationDays: 365,
-  },
-  bundle_tahun: {
-    name: 'Avenir Pro + Platinum',
-    price: 2229000,
-    priceStr: '2.229.000',
-    active_price: 1114500,
-    activePriceStr: '1.114.500',
-    monthlyPriceStr: '92.875',
-    has_active_discount: true,
-    discount_percent: 50,
-    period: '/ tahun',
-    perMonth: '≈ Rp 92.875 / bulan',
-    durationDays: 365,
-  },
-};
-
 const monthlyPackages = computed(() => {
   if (!props.packages || props.packages.length === 0) {
     return defaultMonthlyPackages.filter((p) => !p.isTrial);
@@ -250,10 +185,11 @@ const monthlyPackages = computed(() => {
   );
   if (filtered.length === 0) return defaultMonthlyPackages.filter((p) => !p.isTrial);
 
-  return sortPackages(filtered.map((p) => monthlyConfig[p.id] ? {
+  return sortPackages(filtered.map((p) => ({
     ...p,
-    ...monthlyConfig[p.id],
-  } : p), monthlyPackageOrder);
+    badge: p.badge || packageMeta[p.id]?.badge,
+    saveText: p.saveText || packageMeta[p.id]?.saveText,
+  })), monthlyPackageOrder);
 });
 
 const annualPackages = computed(() => {
@@ -267,16 +203,14 @@ const annualPackages = computed(() => {
   if (filtered.length === 0) return defaultAnnualPackages;
 
   return sortPackages(filtered.map((p) => {
-    if (annualConfig[p.id]) {
-      return {
-        ...p,
-        ...annualConfig[p.id],
-        monthlyPriceStr: annualConfig[p.id].monthlyPriceStr || new Intl.NumberFormat('id-ID').format(Math.round((annualConfig[p.id].active_price || p.active_price || 0) / 12)),
-      };
-    }
+    const activePrice = p.has_active_discount && p.active_price ? p.active_price : (p.price || 0);
+    const monthlyPrice = Math.round(activePrice / 12);
     return {
       ...p,
-      monthlyPriceStr: p.monthlyPriceStr || new Intl.NumberFormat('id-ID').format(Math.round((p.active_price || p.price || 0) / 12)),
+      badge: p.badge || packageMeta[p.id]?.badge,
+      saveText: p.saveText || packageMeta[p.id]?.saveText,
+      monthlyPriceStr: p.monthlyPriceStr || new Intl.NumberFormat('id-ID').format(monthlyPrice),
+      perMonth: p.perMonth || `≈ Rp ${new Intl.NumberFormat('id-ID').format(monthlyPrice)} / bulan`,
     };
   }), annualPackageOrder);
 });
@@ -382,7 +316,7 @@ const handleSelectPackage = (pkg) => {
   selectedPackage.value = pkg;
   form.paket = pkg.id;
   form.durasi_hari = pkg.durationDays;
-  form.nominal = pkg.active_price; // use active price
+  form.nominal = (pkg.has_active_discount && pkg.active_price) ? pkg.active_price : (pkg.price ?? pkg.active_price ?? 0);
   form.bukti_transfer = null;
   filePreview.value = null;
   uploadError.value = null;
@@ -652,7 +586,7 @@ const handleCloseModal = () => {
             <div class="selected-package"><span>PAKET DIPILIH</span><strong>{{ selectedPackage?.name }}</strong></div>
             <div class="bank-details">
               <div class="account-detail"><span>REKENING TUJUAN</span><strong>{{ bankAccountInfo }}</strong><button type="button" :class="{ copied: copyBtnText.rek.includes('✓') }" @click="handleCopy(bankAccountInfo, 'rek')">{{ copyBtnText.rek.includes('✓') ? 'TERSALIN' : 'SALIN REKENING' }}</button></div>
-              <div class="amount-detail"><span>NOMINAL TRANSFER</span><strong>Rp {{ (selectedPackage?.active_price || selectedPackage?.price || 0).toLocaleString('id-ID') }}</strong><button type="button" :class="{ copied: copyBtnText.nominal.includes('✓') }" @click="handleCopy(String(selectedPackage?.active_price || selectedPackage?.price), 'nominal')">{{ copyBtnText.nominal }}</button></div>
+              <div class="amount-detail"><span>NOMINAL TRANSFER</span><strong>Rp {{ (form.nominal || 0).toLocaleString('id-ID') }}</strong><button type="button" :class="{ copied: copyBtnText.nominal.includes('✓') }" @click="handleCopy(String(form.nominal || 0), 'nominal')">{{ copyBtnText.nominal }}</button></div>
             </div>
             <p class="info-note"><strong>Catatan:</strong> Simpan struk atau tangkapan layar pembayaran untuk langkah berikutnya.</p>
             <div class="modal-actions"><button type="button" class="primary-action" @click="activeStep = 2">SAYA SUDAH TRANSFER</button><button type="button" class="secondary-action" @click="handleCloseModal">Batal</button></div>

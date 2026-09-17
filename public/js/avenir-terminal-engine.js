@@ -799,10 +799,12 @@ function fetchRealFinancialsFor(code, callback) {
         const per = qList.map(() => null);
         const pbv = qList.map(() => null);
         const der = qList.map((q, idx) => (lb[idx] != null && eq[idx] && eq[idx] !== 0) ? Math.round((lb[idx] / eq[idx])*100)/100 : null);
+        const ebitda = qList.map(q => q.ebitda != null ? Number(q.ebitda) : null);
+        const ebt = qList.map(q => q.profit_before_tax != null ? Number(q.profit_before_tax) : null);
 
         const realObj = {
-          labels, rev, op, ni, eps, npm, as, lb, eq, cfo, cfi, cff, px, per, pbv, der,
-          rev_q: rev, ebt_q: op, ni_q: ni, po_q: ni,
+          labels, rev, op, ni, eps, npm, as, lb, eq, cfo, cfi, cff, px, per, pbv, der, ebitda, ebt,
+          rev_q: rev, ebt_q: ebt.some(x => x !== null) ? ebt : op, ni_q: ni, po_q: ni, ebitda_q: ebitda,
           roe: [], roa: [],
           qreal: true, real: true, note: 'Laporan Keuangan Real dari Database IDX/Sectors'
         };
@@ -2555,8 +2557,9 @@ function loadChart(sym){
     if (!window.__FETCHING_PRICE) window.__FETCHING_PRICE = {};
     if (!window.__FETCHING_PRICE[sym]) {
       window.__FETCHING_PRICE[sym] = true;
+      if (typeof AVC !== 'undefined' && AVC) { if (AVC.destroy) { try { AVC.destroy(); } catch(e){} } AVC = null; }
       wrap.innerHTML='<canvas id="avChart" style="display:none"></canvas><div class="empty" style="padding:60px 20px;text-align:center;color:#4ade80;font-family:var(--mono);font-size:13px"><span class="inline-block animate-spin mr-2">⏳</span> Memuat deret harga harian '+sym+' dari server...</div>';
-      
+
       fetch('/api/terminal/realtime-chart/' + encodeURIComponent(sym) + '?range=1Y')
         .then(r => r.json())
         .then(res => {
@@ -2582,16 +2585,18 @@ function loadChart(sym){
             heroFor(sym);
             loadChart(sym);
           } else {
+            if (typeof AVC !== 'undefined' && AVC) { if (AVC.destroy) { try { AVC.destroy(); } catch(e){} } AVC = null; }
             wrap.innerHTML='<canvas id="avChart" style="display:none"></canvas><div class="empty" style="padding:60px 20px;text-align:center;color:var(--text-dimmer);font-family:var(--mono);font-size:13px">Data harga '+sym+' tidak tersedia.</div>';
           }
         })
         .catch(() => {
+          if (typeof AVC !== 'undefined' && AVC) { if (AVC.destroy) { try { AVC.destroy(); } catch(e){} } AVC = null; }
           wrap.innerHTML='<canvas id="avChart" style="display:none"></canvas><div class="empty" style="padding:60px 20px;text-align:center;color:var(--text-dimmer);font-family:var(--mono);font-size:13px">Data harga '+sym+' tidak tersedia.</div>';
         });
       return;
     }
+    if (typeof AVC !== 'undefined' && AVC) { if (AVC.destroy) { try { AVC.destroy(); } catch(e){} } AVC = null; }
     wrap.innerHTML='<canvas id="avChart" style="display:none"></canvas><div class="empty" style="padding:60px 20px;text-align:center;color:var(--text-dimmer);font-family:var(--mono);font-size:13px">Data harga '+sym+' tidak tersedia.</div>';
-    AVC=null;
     return;
   }
 
@@ -3577,6 +3582,96 @@ function flowIdx(tk) {
   return i < 0 ? ds.length - 1 : i;
 }
 
+function triggerFlowLoading(callback) {
+  const container = document.getElementById('flowBody') || document.getElementById('v-flow');
+  if (!container) {
+    if (callback) callback();
+    return;
+  }
+
+  if (!document.getElementById('flLoaderStyles')) {
+    const style = document.createElement('style');
+    style.id = 'flLoaderStyles';
+    style.textContent = `
+      .fl-loader-overlay {
+        position: absolute;
+        top: 0; left: 0; right: 0; bottom: 0;
+        min-height: 250px;
+        background: rgba(13, 17, 23, 0.75);
+        backdrop-filter: blur(5px);
+        -webkit-backdrop-filter: blur(5px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 1000;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.18s ease-in-out;
+        border-radius: 12px;
+      }
+      .fl-loader-overlay.active {
+        opacity: 1;
+        pointer-events: auto;
+      }
+      .fl-loader-box {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        background: rgba(22, 27, 34, 0.95);
+        border: 1px solid rgba(34, 201, 141, 0.3);
+        padding: 22px 30px;
+        border-radius: 14px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.6), 0 0 20px rgba(34, 201, 141, 0.2);
+      }
+      .fl-spinner {
+        width: 32px;
+        height: 32px;
+        border: 3px solid rgba(34, 201, 141, 0.2);
+        border-top-color: #22c98d;
+        border-radius: 50%;
+        animation: flSpin 0.65s linear infinite;
+      }
+      @keyframes flSpin {
+        to { transform: rotate(360deg); }
+      }
+      .fl-loader-text {
+        color: #e6edf3;
+        font-size: 0.88rem;
+        font-weight: 500;
+        letter-spacing: 0.3px;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  let loader = document.getElementById('flLoaderOverlay');
+  if (!loader) {
+    loader = document.createElement('div');
+    loader.id = 'flLoaderOverlay';
+    loader.className = 'fl-loader-overlay';
+    loader.innerHTML = `
+      <div class="fl-loader-box">
+        <div class="fl-spinner"></div>
+        <div class="fl-loader-text">Memuat data aliran broker...</div>
+      </div>
+    `;
+    if (getComputedStyle(container).position === 'static') {
+      container.style.position = 'relative';
+    }
+    container.appendChild(loader);
+  }
+
+  loader.classList.add('active');
+
+  setTimeout(() => {
+    if (callback) callback();
+    setTimeout(() => {
+      loader.classList.remove('active');
+    }, 150);
+  }, 180);
+}
+
 function drawFlowNav(tk) {
   const el = document.getElementById('flDateNav');
   if (!el) return;
@@ -3597,12 +3692,16 @@ function drawFlowNav(tk) {
   el.querySelectorAll('.fl-nb').forEach(b => b.addEventListener('click', () => {
     const j = flowIdx(tk) + (+b.dataset.step);
     if (j < 0 || j >= ds.length) return;
-    FLOW.date = ds[j]; renderFlow();
+    FLOW.date = ds[j];
+    triggerFlowLoading(() => renderFlow());
   }));
   const dbtn = document.getElementById('flDBtn');
   if (dbtn) {
     dbtn.addEventListener('click', () => {
-      if (typeof dpOpen === 'function') dpOpen(ds, ds[flowIdx(tk)], k => { FLOW.date = k; renderFlow(); });
+      if (typeof dpOpen === 'function') dpOpen(ds, ds[flowIdx(tk)], k => {
+        FLOW.date = k;
+        triggerFlowLoading(() => renderFlow());
+      });
     });
   }
 }
@@ -3745,33 +3844,51 @@ function flowSummaryDay(day, reg, net) {
       const nv = (x.bval || 0) - (x.sval || 0);
       const nl = (x.blot || 0) - (x.slot || 0);
       if (nv === 0 && nl === 0) return;
-      const rec = { code: x.code, val: Math.abs(nv), lot: Math.abs(nl),
-        freq: (x.bfreq || 0) + (x.sfreq || 0),
-        avg: nl ? Math.abs(nv) / (Math.abs(nl) * 100) : null };
-      (nv >= 0 ? nb : ns).push(rec);
+
+      if (nv > 0) {
+        nb.push({
+          code: x.code,
+          val: nv,
+          lot: nl,
+          freq: (x.bfreq || 0) + (x.sfreq || 0),
+          avg: nl > 0 ? (nv / (nl * 100)) : null
+        });
+      } else if (nv < 0) {
+        ns.push({
+          code: x.code,
+          val: Math.abs(nv),
+          lot: Math.abs(nl),
+          freq: (x.bfreq || 0) + (x.sfreq || 0),
+          avg: Math.abs(nl) > 0 ? (Math.abs(nv) / (Math.abs(nl) * 100)) : null
+        });
+      }
     });
     topB = nb.sort((a, b) => b.val - a.val).slice(0, 12);
     topS = ns.sort((a, b) => b.val - a.val).slice(0, 12);
   } else {
     topB = bs.filter(x => x.bval > 0).sort((a, b) => b.bval - a.bval).slice(0, 12)
-      .map(x => ({ code: x.code, val: x.bval, lot: x.blot, freq: x.bfreq, avg: x.bavg }));
+      .map(x => ({ code: x.code, val: x.bval, lot: x.blot, freq: x.bfreq, avg: x.blot > 0 ? (x.bval / (x.blot * 100)) : x.bavg }));
     topS = bs.filter(x => x.sval > 0).sort((a, b) => b.sval - a.sval).slice(0, 12)
-      .map(x => ({ code: x.code, val: x.sval, lot: x.slot, freq: x.sfreq, avg: x.savg }));
+      .map(x => ({ code: x.code, val: x.sval, lot: x.slot, freq: x.sfreq, avg: x.slot > 0 ? (x.sval / (x.slot * 100)) : x.savg }));
   }
 
-  let t = `<thead><tr><th style="text-align:center;width:24px">#</th><th style="text-align:left;color:#22c98d">TOP NET BUYERS</th><th style="text-align:right">TOTAL VALUE</th><th style="text-align:right">LOT</th><th style="text-align:right">AVG</th>` +
-    `<th class="sep" style="text-align:center;width:24px">#</th><th style="text-align:left;color:#ff5c72">TOP NET SELLERS</th><th style="text-align:right">TOTAL VALUE</th><th style="text-align:right">LOT</th><th style="text-align:right">AVG</th></tr></thead><tbody>`;
+  let t = `<thead><tr><th style="text-align:center;width:20px">#</th><th style="text-align:left;color:#22c98d">${net ? 'BUYERS (NET)' : 'BUYERS (GROSS)'}</th><th style="text-align:right">VALUE</th><th style="text-align:right">LOT</th><th style="text-align:right">AVG</th>` +
+    `<th class="sep" style="text-align:center;width:20px">#</th><th style="text-align:left;color:#ff5c72">${net ? 'SELLERS (NET)' : 'SELLERS (GROSS)'}</th><th style="text-align:right">VALUE</th><th style="text-align:right">LOT</th><th style="text-align:right">AVG</th></tr></thead><tbody>`;
   const kosong = sep => `<td class="v${sep ? ' sep' : ''}">—</td><td class="l">—</td><td class="v">—</td>` +
     `<td class="v">—</td><td class="v">—</td>`;
   const isi = (rank, r, sisi, sep) =>
     `<td class="v${sep ? ' sep' : ''}" style="color:var(--faint);text-align:center;font-size:11px">${rank}</td>` +
     `<td class="l" style="color:${FLB.col(reg, r.code)};font-weight:700">${r.code}</td>` +
-    `<td class="v ${sisi}">${FLB.B(r.val)}</td><td class="v">${FLB.B(r.lot * 100)}</td>` +
+    `<td class="v ${sisi}">${FLB.B(r.val)}</td><td class="v">${FLB.B(r.lot)}</td>` +
     `<td class="v">${r.avg ? FLB.n(r.avg, 0) : '—'}</td>`;
   const N = Math.max(topB.length, topS.length);
-  for (let k = 0; k < N; k++) {
-    t += '<tr>' + (topB[k] ? isi(k + 1, topB[k], 'up', false) : kosong(false)) +
-      (topS[k] ? isi(k + 1, topS[k], 'dn', true) : kosong(true)) + '</tr>';
+  if (N === 0) {
+    t += `<tr><td colspan="10" style="text-align:center;padding:24px 12px;color:#7a808c;font-size:0.85rem">Belum ada rincian data Broker Summary untuk tanggal ini. Pilih tanggal lain (tombol &lsaquo; / &rsaquo;) yang memiliki data transaksi broker.</td></tr>`;
+  } else {
+    for (let k = 0; k < N; k++) {
+      t += '<tr>' + (topB[k] ? isi(k + 1, topB[k], 'up', false) : kosong(false)) +
+        (topS[k] ? isi(k + 1, topS[k], 'dn', true) : kosong(true)) + '</tr>';
+    }
   }
   t += '</tbody>';
   return t;
@@ -4174,11 +4291,14 @@ function drawFlow(tk) {
   FLOW.active = tk;
   const D0 = (typeof FLOWDATA !== 'undefined' && FLOWDATA[tk]) ? FLOWDATA[tk] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.FLOWDATA) ? window.__TERMINAL_DB.FLOWDATA[tk] : null);
   const _i = flowIdx(tk);
+
+  let activeDay = (D0 && D0.daily && _i >= 0) ? D0.daily[_i] : null;
+
   const D = (!D0 || _i < 0) ? D0 : Object.assign({}, D0, {
     daily: D0.daily.slice(0, _i + 1),
     foreign: (D0.foreign || []).slice(0, _i + 1),
-    day: D0.daily[_i],
-    range: { start: D0.daily[0].date, end: D0.daily[_i].date, sessions: _i + 1 },
+    day: activeDay,
+    range: { start: D0.daily[0].date, end: (activeDay ? activeDay.date : D0.daily[_i].date), sessions: _i + 1 },
   });
   if (!D || !D.daily || !D.daily.length) return;
 
@@ -4208,15 +4328,18 @@ function drawFlow(tk) {
       bavg: a.blot ? a.bval / (a.blot * 100) : null, savg: a.slot ? a.sval / (a.slot * 100) : null }));
   };
 
-  const _win = n => (n > 0 ? D.daily.slice(-n) : (D.day ? [D.day] : []));
+  const _win = n => (n > 0 ? D.daily.filter(x => x.brokers && x.brokers.length > 0).slice(-n) : (D.day ? [D.day] : []));
   const _label = w => (!w || !w.length) ? '' :
     (w.length === 1 ? w[0].date + ' · sesi tunggal'
       : w.length + ' sesi (' + w[0].date + ' → ' + w[w.length - 1].date + ')');
   const _gab = w => {
-    if (!w || w.length <= 1) return (w && w[0]) || D.day;
+    if (!w || !w.length) return D.day;
+    if (w.length === 1) return w[0];
     const m = new Map();
     w.forEach(hari => (hari.brokers || []).forEach(b => {
-      const a = m.get(b.code) || { code: b.code, bval: 0, sval: 0, blot: 0, slot: 0, bfreq: 0, sfreq: 0 };
+      const a = m.get(b.code) || { 
+        code: b.code, bval: 0, sval: 0, blot: 0, slot: 0, bfreq: 0, sfreq: 0
+      };
       a.bval += b.bval || 0; a.sval += b.sval || 0;
       a.blot += b.blot || 0; a.slot += b.slot || 0;
       a.bfreq += b.bfreq || 0; a.sfreq += b.sfreq || 0;
@@ -4244,9 +4367,13 @@ function drawFlow(tk) {
         : '');
     wireRngChip(kunci, tk);
   });
-  if ($('flNetSw') && !$('flNetSw').dataset.wired) {
-    $('flNetSw').dataset.wired = '1';
-    $('flNetSw').addEventListener('click', () => { FLOW.sumNet = !FLOW.sumNet; drawFlow(FLOW.active); });
+  if ($('flNetSw')) {
+    $('flNetSw').onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      FLOW.sumNet = !FLOW.sumNet;
+      drawFlow(FLOW.active);
+    };
   }
 
   if ($('flowRange')) $('flowRange').innerHTML = (_wAksi.length > 1 ? _label(_wAksi) : '');
@@ -4256,17 +4383,41 @@ function drawFlow(tk) {
   const totBuy = buyers.reduce((s, r) => s + r.net, 0);
   const totSell = Math.abs(sellers.reduce((s, r) => s + r.net, 0));
 
+  // Multi-rank Net difference (Top 1, Top 3, Top 5) matching Stockbit Bandarmologi logic
+  const t1b = buyers[0] ? buyers[0].net : 0;
+  const t1s = sellers[0] ? Math.abs(sellers[0].net) : 0;
+  const t3b = buyers.slice(0, 3).reduce((s, r) => s + r.net, 0);
+  const t3s = Math.abs(sellers.slice(0, 3).reduce((s, r) => s + r.net, 0));
   const t5b = buyers.slice(0, 5).reduce((s, r) => s + r.net, 0);
   const t5s = Math.abs(sellers.slice(0, 5).reduce((s, r) => s + r.net, 0));
-  const denom = (t5b + t5s) || 1;
-  const skew = (t5b - t5s) / denom;
-  const pos = Math.max(0, Math.min(100, (skew + 1) / 2 * 100));
-  if ($('flGaugeMark')) $('flGaugeMark').style.left = pos + '%';
-  const label = skew > 0.35 ? 'BIG ACCUMULATION' : skew > 0.12 ? 'Akumulasi' : skew < -0.35 ? 'BIG DISTRIBUTION' : skew < -0.12 ? 'Distribusi' : 'Netral';
-  const lcol = skew > 0.12 ? C.grn : (skew < -0.12 ? C.red : C.amb);
+
+  const skew1 = (t1b + t1s) ? (t1b - t1s) / (t1b + t1s) : 0;
+  const skew3 = (t3b + t3s) ? (t3b - t3s) / (t3b + t3s) : 0;
+  const skew5 = (t5b + t5s) ? (t5b - t5s) / (t5b + t5s) : 0;
+
+  // Weighted skew prioritizing Top 3 and Top 1
+  const skew = (skew1 * 0.35) + (skew3 * 0.45) + (skew5 * 0.20);
+
+  // Gauge pointer position (0% = Big Dist, 50% = Neutral, 100% = Big Acc)
+  let pos = 50;
+  if (skew < -0.12) {
+    pos = Math.max(10, Math.min(25, 25 + skew * 60));
+  } else if (skew < -0.03) {
+    pos = Math.max(26, Math.min(42, 38 + skew * 100));
+  } else if (skew > 0.12) {
+    pos = Math.min(90, Math.max(75, 75 + skew * 60));
+  } else if (skew > 0.03) {
+    pos = Math.min(74, Math.max(58, 62 + skew * 100));
+  } else {
+    pos = 50 + (skew * 100);
+  }
+
+  if ($('flGaugeMark')) $('flGaugeMark').style.left = pos.toFixed(1) + '%';
+  const label = skew > 0.12 ? 'BIG ACCUMULATION' : skew > 0.03 ? 'Akumulasi' : skew < -0.12 ? 'BIG DISTRIBUTION' : skew < -0.03 ? 'Distribusi' : 'Netral';
+  const lcol = skew > 0.03 ? C.grn : (skew < -0.03 ? C.red : C.amb);
   if ($('flVerdict')) $('flVerdict').innerHTML =
-    `<b style="color:${lcol}">${label}</b> · condong <b>${(skew * 100).toFixed(0)}%</b> ke sisi itu ` +
-    `(5 pembeli terbesar ${B(t5b)} lawan 5 penjual terbesar ${B(t5s)})`;
+    `<b style="color:${lcol}">${label}</b> · condong <b>${(Math.abs(skew) * 100).toFixed(0)}%</b> ke sisi ${skew >= 0 ? 'akumulasi' : 'distribusi'} ` +
+    `(Top 3 Pembeli ${B(t3b)} vs Top 3 Penjual ${B(t3s)})`;
 
   const _tglSet = new Set(_wAksi.map(x => x.date));
   const foreignNet = (D.foreign || []).reduce((s, f) => s + (_tglSet.has(f.date) ? (f.net || 0) : 0), 0);
@@ -4297,7 +4448,7 @@ function drawFlow(tk) {
 
   drawBrokerCal(tk, D0);
 
-  const BF_PAL = ['#4d9fff', '#22c98d', '#e0a940', '#b794f6', '#ff5c72', '#2ee6d6', '#ff9f45', '#7bd88f', '#f472b6', '#a3a3ff'];
+  const BF_PAL = ['#38bdf8', '#34d399', '#a78bfa', '#fb7185', '#2dd4bf', '#ff9f45', '#7bd88f', '#f472b6', '#a3a3ff', '#60a5fa'];
   const bfCol = i => BF_PAL[i % BF_PAL.length];
 
   if (!FLOW.pick || FLOW.pickOf !== tk) {
@@ -4312,6 +4463,36 @@ function drawFlow(tk) {
   const win = tf > 0 ? D.daily.slice(-tf) : D.daily;
   const dates = win.map(d => d.date);
   const unit = metric === 'val' ? 'M' : 'rb lot';
+  const showPrice = FLOW.showPrice !== false;
+  const R_tech = (typeof RISKDATA !== 'undefined' && RISKDATA[tk]) ? RISKDATA[tk] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.RISKDATA) ? window.__TERMINAL_DB.RISKDATA[tk] : null);
+  const techMap = {};
+  if (R_tech && R_tech.dates) {
+    R_tech.dates.forEach((d, i) => {
+      techMap[d] = {
+        open: (R_tech.open && R_tech.open[i] != null && R_tech.open[i] > 0) ? R_tech.open[i] : R_tech.close[i],
+        high: (R_tech.high && R_tech.high[i] != null && R_tech.high[i] > 0) ? R_tech.high[i] : R_tech.close[i],
+        low: (R_tech.low && R_tech.low[i] != null && R_tech.low[i] > 0) ? R_tech.low[i] : R_tech.close[i],
+        close: R_tech.close[i]
+      };
+    });
+  }
+
+  const ohlcData = win.map(day => {
+    const tRec = techMap[day.date];
+    const c = (tRec && tRec.close != null && tRec.close > 0) ? tRec.close : (day.close != null && day.close > 0 ? day.close : null);
+    const o = (tRec && tRec.open != null && tRec.open > 0) ? tRec.open : (day.open != null && day.open > 0 ? day.open : c);
+    const h = (tRec && tRec.high != null && tRec.high > 0) ? tRec.high : (day.high != null && day.high > 0 ? day.high : (o != null && c != null ? Math.max(o, c) : c));
+    const l = (tRec && tRec.low != null && tRec.low > 0) ? tRec.low : (day.low != null && day.low > 0 ? day.low : (o != null && c != null ? Math.min(o, c) : c));
+    return { open: o, high: h, low: l, close: c };
+  });
+
+  const priceCloseData = ohlcData.map(x => x.close);
+  const validLows = ohlcData.map(x => x.low).filter(x => x != null && isFinite(x) && x > 0);
+  const validHighs = ohlcData.map(x => x.high).filter(x => x != null && isFinite(x) && x > 0);
+  const minPrice = validLows.length ? Math.min(...validLows) : 0;
+  const maxPrice = validHighs.length ? Math.max(...validHighs) : 100;
+  const padPrice = Math.max(2, (maxPrice - minPrice) * 0.08);
+
   const series = focus.map((code, idx) => {
     let cum = 0;
     const data = win.map(day => {
@@ -4319,26 +4500,127 @@ function drawFlow(tk) {
       if (b) cum += metric === 'val' ? ((b.bval || 0) - (b.sval || 0)) : ((b.blot || 0) - (b.slot || 0));
       return metric === 'val' ? Math.round(cum / 1e9 * 100) / 100 : Math.round(cum / 1e3 * 10) / 10;
     });
-    return { label: code, data, borderColor: bfCol(idx), backgroundColor: bfCol(idx), borderWidth: 2, pointRadius: 0, tension: .18 };
+    return { label: code, data, borderColor: bfCol(idx), backgroundColor: bfCol(idx), borderWidth: 2, pointRadius: 0, tension: .18, yAxisID: 'y' };
   });
+
+  const chartDatasets = [];
+  if (showPrice) {
+    chartDatasets.push({
+      label: 'Candlestick',
+      data: priceCloseData,
+      borderColor: 'transparent',
+      backgroundColor: 'transparent',
+      borderWidth: 0,
+      pointRadius: 0,
+      pointHoverRadius: 0,
+      yAxisID: 'yPrice'
+    });
+  }
+  chartDatasets.push(...series);
+
+  const flowCandlestickPlugin = {
+    id: 'flowCandlestickPlugin',
+    beforeDatasetsDraw(chart) {
+      if (!showPrice) return;
+      const yScale = chart.scales.yPrice;
+      const xScale = chart.scales.x;
+      if (!yScale || !xScale) return;
+      const ctx = chart.ctx;
+      const count = dates.length;
+      if (!count) return;
+
+      const meta = chart.getDatasetMeta(0);
+      if (!meta || !meta.data || !meta.data.length) return;
+
+      const stepWidth = (count > 1 && meta.data[1] && meta.data[0])
+        ? Math.abs(meta.data[1].x - meta.data[0].x)
+        : (xScale.width / Math.max(1, count));
+      const candleWidth = Math.max(2, Math.min(28, stepWidth * 0.72));
+
+      ctx.save();
+      ohlcData.forEach((bar, i) => {
+        if (!bar || bar.close == null || bar.open == null) return;
+        const pt = meta.data[i];
+        if (!pt) return;
+        const x = pt.x;
+
+        const yO = yScale.getPixelForValue(bar.open);
+        const yC = yScale.getPixelForValue(bar.close);
+        const yH = yScale.getPixelForValue(bar.high != null ? bar.high : Math.max(bar.open, bar.close));
+        const yL = yScale.getPixelForValue(bar.low != null ? bar.low : Math.min(bar.open, bar.close));
+
+        const isUp = bar.close >= bar.open;
+        const color = isUp ? '#22c98d' : '#ff5c72';
+
+        // 1. Sumbu (High-Low Wick)
+        ctx.beginPath();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = candleWidth > 8 ? 1.5 : 1;
+        ctx.moveTo(x, yH);
+        ctx.lineTo(x, yL);
+        ctx.stroke();
+
+        // 2. Badan Candle (Body)
+        const top = Math.min(yO, yC);
+        const h = Math.max(2, Math.abs(yO - yC));
+        ctx.fillStyle = color;
+        ctx.fillRect(x - candleWidth / 2, top, candleWidth, h);
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x - candleWidth / 2, top, candleWidth, h);
+      });
+      ctx.restore();
+    }
+  };
+
   if ($('flowBFHd')) $('flowBFHd').textContent =
-    (metric === 'val' ? 'akumulasi nilai net' : 'akumulasi lot net') + ' per broker · ' +
+    (showPrice ? 'candlestick harga & ' : '') + (metric === 'val' ? 'akumulasi nilai net' : 'akumulasi lot net') + ' per broker · ' +
     dates.length + ' sesi' + (dates.length ? ' (' + dates[0] + ' → ' + dates[dates.length - 1] + ')' : '');
 
   if (has && $('flowBrokerChart')) {
-    FLOW.charts.push(new Chart($('flowBrokerChart'), { type: 'line',
-      data: { labels: dates, datasets: series },
-      options: { responsive: true, maintainAspectRatio: false, animation: false,
+    FLOW.charts.push(new Chart($('flowBrokerChart'), {
+      type: 'line',
+      data: { labels: dates, datasets: chartDatasets },
+      plugins: [flowCandlestickPlugin],
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
         interaction: { mode: 'index', intersect: false },
-        plugins: { legend: { display: false },
-          tooltip: { callbacks: { label: c => c.dataset.label + '  ' + c.formattedValue + ' ' + unit } } },
-        scales: { x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6, maxRotation: 0, autoSkip: true } },
-          y: { ...grid, ticks: { color: C.mut, callback: v => v + ' ' + unit } } } } }));
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            itemSort: (a, b) => (Number(b.raw) || 0) - (Number(a.raw) || 0),
+            filter: item => item.dataset.label !== 'Candlestick',
+            callbacks: {
+              label: c => c.dataset.label + '  ' + (c.raw > 0 ? '+' : '') + c.formattedValue + ' ' + unit
+            }
+          }
+        },
+        scales: {
+          x: { ...grid, offset: true, ticks: { color: C.mut, maxTicksLimit: 6, maxRotation: 0, autoSkip: true } },
+          y: { ...grid, position: 'left', ticks: { color: C.mut, callback: v => v + ' ' + unit } },
+          ...(showPrice ? {
+            yPrice: {
+              position: 'right',
+              grid: { drawOnChartArea: false },
+              suggestedMin: Math.max(0, minPrice - padPrice),
+              suggestedMax: maxPrice + padPrice,
+              ticks: { color: '#e0a940', callback: v => Number(v).toLocaleString('id-ID') }
+            }
+          } : {})
+        }
+      }
+    }));
   }
 
   if ($('flowChips')) {
     const semua = rowsAll.slice().sort((a, b) => (b.bval + b.sval) - (a.bval + a.sval));
+    const priceChip = `<span class="fl-chip${showPrice ? ' on' : ''}" data-price="1" style="border-color:#e0a940;color:#e0a940;cursor:pointer">` +
+      `<i style="background:#e0a940"></i>Price${showPrice ? '<b class="x">×</b>' : ''}</span>`;
     $('flowChips').innerHTML =
+      priceChip +
       focus.map((c, i) => `<span class="fl-chip" data-c="${c}" style="border-color:${bfCol(i)};color:${bfCol(i)}">` +
         `<i style="background:${bfCol(i)}"></i>${c}<b class="x">×</b></span>`).join('') +
       `<button class="fl-add" id="flAdd">+</button>` +
@@ -4370,6 +4652,12 @@ function drawFlow(tk) {
   if ($('flowChips') && !$('flowChips').dataset.wired) {
     $('flowChips').dataset.wired = '1';
     $('flowChips').addEventListener('click', e => {
+      const priceBtn = e.target.closest('[data-price]');
+      if (priceBtn) {
+        FLOW.showPrice = FLOW.showPrice === false ? true : false;
+        drawFlow(FLOW.active);
+        return;
+      }
       const add = e.target.closest('[data-add]');
       if (add) { FLOW.pick = [...FLOW.pick, add.dataset.add]; drawFlow(FLOW.active); return; }
       if (e.target.closest('#flAdd')) {
@@ -10998,6 +11286,15 @@ function bootTerminal(){
   }
 }
 window.bootTerminal = bootTerminal;
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('emiten-financials-loaded', function(e) {
+    if (e.detail && e.detail.code === active) {
+      if (view === 'financial') renderFinancial();
+      else if (view === 'fs' && typeof window.renderFs === 'function') window.renderFs();
+    }
+  });
+}
 
 // seedRand defined globally above
 

@@ -5,6 +5,11 @@ on:
     branches:
       - live
 
+# Mencegah antrean build bertumpuk jika ada multiple push cepat (cancel build lama secara otomatis)
+concurrency:
+  group: deploy-live-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   deploy:
     runs-on: ubuntu-latest

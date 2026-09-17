@@ -1,0 +1,1 @@
+import{I as e,x as t}from"./app-DmKf1oNg.js";var n={class:`gridKpi`,id:`kpiGrid`},r={__name:`KpiGrid`,setup(r){return(r,i)=>(e(),t(`section`,n))}};export{r as default};

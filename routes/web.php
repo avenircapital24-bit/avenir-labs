@@ -322,12 +322,17 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/eod-uploads', [\App\Http\Controllers\Admin\EodUploadController::class, 'store'])->name('eod-uploads.store');
         Route::put('/eod-uploads/{id}', [\App\Http\Controllers\Admin\EodUploadController::class, 'update'])->name('eod-uploads.update');
         Route::post('/eod-uploads/upload-ksei', [\App\Http\Controllers\Admin\EodUploadController::class, 'uploadKseiFile'])->name('eod-uploads.upload-ksei');
+        Route::post('/eod-uploads/upload-broker-summary', [\App\Http\Controllers\Admin\EodUploadController::class, 'uploadBrokerSummary'])->name('eod-uploads.upload-broker-summary');
         Route::delete('/eod-uploads/{id}', [\App\Http\Controllers\Admin\EodUploadController::class, 'destroy'])->name('eod-uploads.destroy');
         Route::post('/eod-uploads/{id}/reprocess', [\App\Http\Controllers\Admin\EodUploadController::class, 'reprocess'])->name('eod-uploads.reprocess');
         Route::post('/eod-uploads/recalculate-watchlist', [\App\Http\Controllers\Admin\EodUploadController::class, 'recalculateWatchlist'])->name('eod-uploads.recalculate-watchlist');
         Route::post('/eod-uploads/rebuild-terminal', [\App\Http\Controllers\Admin\EodUploadController::class, 'rebuildTerminalDataset'])->name('eod-uploads.rebuild-terminal');
         Route::post('/eod-uploads/sectors-sync', [\App\Http\Controllers\Admin\EodUploadController::class, 'syncSectorsEmiten'])->name('eod-uploads.sectors-sync');
         Route::get('/eod-uploads/sectors/{code}/detail', [\App\Http\Controllers\Admin\EodUploadController::class, 'sectorsEmitenDetail'])->name('eod-uploads.sectors-detail');
+        Route::get('/eod-uploads/broker-detail/{code}/{date}', [\App\Http\Controllers\Admin\EodUploadController::class, 'brokerSummaryDetail'])->name('eod-uploads.broker-detail');
+        Route::get('/eod-uploads/broker-emiten-detail/{code}', [\App\Http\Controllers\Admin\EodUploadController::class, 'brokerEmitenDetail'])->name('eod-uploads.broker-emiten-detail');
+        Route::delete('/eod-uploads/broker-delete', [\App\Http\Controllers\Admin\EodUploadController::class, 'brokerSummaryDelete'])->name('eod-uploads.broker-delete');
+        Route::post('/eod-uploads/sync-broker-api', [\App\Http\Controllers\Admin\EodUploadController::class, 'syncBrokerFromApi'])->name('eod-uploads.sync-broker-api');
 
         // Financial Ratios Uploads & Sectors API Sync
         Route::get('/financial-ratios', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'index'])->name('financial-ratios.index');
@@ -461,11 +466,11 @@ Route::get('/mitra-pool-simulator', function () {
 
 // Helper route to completely clear cache on both server and browser
 Route::get('/clear-cache', function () {
+    @set_time_limit(60);
     \Illuminate\Support\Facades\Artisan::call('cache:clear');
     \Illuminate\Support\Facades\Artisan::call('view:clear');
     \Illuminate\Support\Facades\Artisan::call('config:clear');
     \Illuminate\Support\Facades\Artisan::call('route:clear');
-    \Illuminate\Support\Facades\Artisan::call('terminal:build-data');
 
     $redirectUrl = url()->previous() !== url('/clear-cache') ? url()->previous() : '/';
 

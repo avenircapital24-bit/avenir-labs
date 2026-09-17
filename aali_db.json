@@ -1,0 +1,1 @@
+ Illuminate\Database\QueryException SQLSTATE[HY000] [1045] Access denied for user 'user_avenir'@'localhost' (using password: YES) (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: db_avenir_live, SQL: select * from `emiten_financials` where `kode` = AALI and `period_type` = Quarterly order by `year` desc, `quarter` desc limit 4).
