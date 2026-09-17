@@ -4611,7 +4611,7 @@ function drawFlow(tk) {
   if ($('flowChips')) {
     const semua = rowsAll.slice().sort((a, b) => (b.bval + b.sval) - (a.bval + a.sval));
     const priceChip = `<span class="fl-chip${showPrice ? ' on' : ''}" data-price="1" style="border-color:#e0a940;color:#e0a940;cursor:pointer">` +
-      `<i style="background:#e0a940"></i>Candle${showPrice ? '<b class="x">×</b>' : ''}</span>`;
+      `<i style="background:#e0a940"></i>Price${showPrice ? '<b class="x">×</b>' : ''}</span>`;
     $('flowChips').innerHTML =
       priceChip +
       focus.map((c, i) => `<span class="fl-chip" data-c="${c}" style="border-color:${bfCol(i)};color:${bfCol(i)}">` +
