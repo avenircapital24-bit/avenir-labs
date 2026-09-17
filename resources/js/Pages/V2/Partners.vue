@@ -365,7 +365,7 @@ const openAuth = (tab = 'login') => {
               </div>
             </div>
 
-            <Link :href="route('mitra.register')" class="btn-card">
+            <Link :href="contributor.profile_url" class="btn-card">
               LIHAT PROFIL & RISET →
             </Link>
           </article>

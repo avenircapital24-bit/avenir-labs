@@ -995,6 +995,7 @@ class HomeController extends Controller
                     'id' => $user->id,
                     'name' => $user->name,
                     'avatar' => $user->profile_photo_url,
+                    'profile_url' => route('mitra.profile.public', $user->id),
                     'role' => 'Research Partner',
                     'specializations' => $specializations,
                     'konten_terbit' => $articlesCount + $researchesCount,
@@ -1010,6 +1011,54 @@ class HomeController extends Controller
                 'title' => 'Mitra Analis Avenir Research - Bangun Reputasi Riset dan Monetisasi Insight Pasar Modal',
                 'description' => 'Bergabung sebagai Mitra Analis Avenir Research. Terbitkan riset pasar modal, bangun reputasi analis, dan berpartisipasi dalam sistem insentif berbasis kualitas riset serta kontribusi ke paid member.',
             ]
+        ]);
+    }
+
+    /**
+     * Render a verified contributor's public profile and published work.
+     */
+    public function mitraProfile(string $contributor)
+    {
+        $user = \App\Models\User::with(['partner' => function ($query) {
+                $query->where('is_verified', true);
+            }])
+            ->findOrFail($contributor);
+
+        abort_unless($user->partner && $user->hasAnyRole(['mitra', 'kontributor']), 404);
+
+        $researches = Research::query()
+            ->where('author_id', $user->id)
+            ->orderByDesc('date')
+            ->orderByDesc('created_at')
+            ->get(['id', 'title', 'slug', 'ticker', 'sector', 'recommendation', 'date', 'created_at', 'image']);
+
+        $articles = Article::query()
+            ->where('user_id', $user->id)
+            ->where('status', 'published')
+            ->orderByDesc('published_at')
+            ->orderByDesc('created_at')
+            ->get(['id', 'title', 'slug', 'excerpt', 'cover_image', 'published_at', 'created_at']);
+
+        $position = \Illuminate\Support\Facades\DB::table('user_profiles')
+            ->where('user_id', $user->id)
+            ->value('position');
+
+        return Inertia::render('V2/PartnerProfile', [
+            'contributor' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'avatar' => $user->profile_photo_url,
+                'role' => $position ?: 'Research Partner',
+                'certification' => $user->partner->certification,
+                'specializations' => $user->partner->specializations ?? [],
+            ],
+            'researches' => $researches,
+            'articles' => $articles,
+        ])->withViewData([
+            'meta' => [
+                'title' => $user->name . ' | Kontributor Avenir Research',
+                'description' => 'Profil dan publikasi riset ' . $user->name . ' di Avenir Research.',
+            ],
         ]);
     }
 

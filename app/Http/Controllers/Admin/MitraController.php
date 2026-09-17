@@ -48,17 +48,29 @@ class MitraController extends Controller
         $partner->update(['is_verified' => true]);
         
         // Assign role 'mitra' ke user & set default position jika belum ada
-        $partner->user->assignRole('mitra');
+        if ($partner->user && !$partner->user->hasRole('mitra')) {
+            $partner->user->assignRole('mitra');
+        }
         
-        $profile = DB::table('user_profiles')->where('user_id', $partner->user_id)->first();
-        if (!$profile || empty($profile->position)) {
-            DB::table('user_profiles')->updateOrInsert(
-                ['user_id' => $partner->user_id],
-                ['position' => 'Research Partner', 'updated_at' => now()]
-            );
+        if ($partner->user_id) {
+            $profile = DB::table('user_profiles')->where('user_id', $partner->user_id)->first();
+            if (!$profile || empty($profile->position)) {
+                DB::table('user_profiles')->updateOrInsert(
+                    ['user_id' => $partner->user_id],
+                    ['position' => 'Research Partner', 'updated_at' => now()]
+                );
+            }
         }
 
-        return redirect()->back()->with('success', 'Mitra berhasil diverifikasi!');
+        return redirect()->back()->with('success', 'Mitra berhasil diverifikasi & akses premium Pro diaktifkan!');
+    }
+
+    public function revoke($id)
+    {
+        $partner = Partner::findOrFail($id);
+        $partner->update(['is_verified' => false]);
+
+        return redirect()->back()->with('success', 'Akses premium Mitra berhasil dicabut!');
     }
 
     public function update(Request $request, $id)

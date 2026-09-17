@@ -177,6 +177,7 @@ Route::get('/disclosure-radar', [\App\Http\Controllers\DisclosureController::cla
 Route::get('/p/{slug}', [\App\Http\Controllers\PageController::class, 'show'])->name('page.show');
 Route::get('/tentang', [HomeController::class, 'tentang'])->name('tentang');
 Route::get('/mitra', [HomeController::class, 'mitra'])->name('mitra');
+Route::get('/mitra/profil/{contributor}', [HomeController::class, 'mitraProfile'])->name('mitra.profile.public');
 Route::get('/mitra/contributor', function () {
     if (auth()->check() && auth()->user()->hasRole('mitra')) {
         return redirect()->route('mitra.dashboard');
@@ -363,6 +364,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // Mitra Analis
         Route::get('/mitra', [\App\Http\Controllers\Admin\MitraController::class, 'index'])->name('mitra.index');
         Route::post('/mitra/{id}/approve', [\App\Http\Controllers\Admin\MitraController::class, 'approve'])->name('mitra.approve');
+        Route::post('/mitra/{id}/revoke', [\App\Http\Controllers\Admin\MitraController::class, 'revoke'])->name('mitra.revoke');
         Route::put('/mitra/{id}', [\App\Http\Controllers\Admin\MitraController::class, 'update'])->name('mitra.update');
         Route::delete('/mitra/{id}', [\App\Http\Controllers\Admin\MitraController::class, 'destroy'])->name('mitra.destroy');
 

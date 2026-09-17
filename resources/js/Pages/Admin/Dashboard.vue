@@ -213,26 +213,26 @@ const getHeatmapClass = (day, hour) => {
   <Head title="Admin Dashboard" />
 
   <AdminLayout>
-    <div class="space-y-6 pb-12">
+    <div class="-mx-3 space-y-4 pb-12 sm:mx-0 sm:space-y-6">
       <!-- Title Page -->
       <div class="flex items-center justify-between">
         <div>
-          <h2 class="text-3xl font-extrabold tracking-tight text-white flex items-center gap-2">
-            Halo, Avenir <span class="text-2xl">👋</span>
+          <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white flex items-center gap-2">
+            Halo, Avenir <span class="text-xl sm:text-2xl">👋</span>
           </h2>
-          <p class="text-sm text-slate-400 mt-1">Sistem pemantauan dan analitik Avenir Research.</p>
+          <p class="text-xs sm:text-sm text-slate-400 mt-1">Sistem pemantauan dan analitik Avenir Research.</p>
         </div>
       </div>
 
       <!-- Filter Tabs -->
-      <div class="flex flex-wrap items-center gap-2 border-b border-emerald-950/30 pb-4">
-        <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mr-2">Views Filter:</div>
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 border-b border-emerald-950/30 pb-4">
+        <div class="text-[9px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-widest mr-1 sm:mr-2">Views Filter:</div>
         <button 
           v-for="filter in filters" 
           :key="filter"
           @click="activeFilter = filter"
           :class="[
-            'px-4 py-1.5 rounded-full text-xs transition-all',
+            'px-3 sm:px-4 py-1 sm:py-1.5 rounded-full text-[10px] sm:text-xs transition-all',
             activeFilter === filter 
               ? 'border border-emerald-500 bg-emerald-500 text-white font-bold'
               : 'border border-emerald-950/50 bg-[#121614] text-slate-300 hover:border-emerald-700 font-semibold'
@@ -243,88 +243,88 @@ const getHeatmapClass = (day, hour) => {
       </div>
 
       <!-- Stats Grid (6 cards) -->
-      <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-        <div class="bg-[#0f3823] border border-[#0f3823] rounded-2xl p-5 relative overflow-hidden shadow-xl flex flex-col justify-between">
-          <div class="text-[10px] font-bold text-emerald-300 uppercase tracking-widest mb-3 flex items-center gap-1.5">
+      <div class="grid grid-cols-2 gap-2 sm:gap-4 md:grid-cols-3 lg:grid-cols-6">
+        <div class="min-h-[92px] bg-[#0f3823] border border-[#0f3823] rounded-xl sm:rounded-2xl p-3.5 sm:p-5 relative overflow-hidden shadow-xl flex flex-col justify-between">
+          <div class="text-[8px] sm:text-[10px] font-bold text-emerald-300 uppercase tracking-wider sm:tracking-widest mb-1.5 sm:mb-3 flex items-center gap-1 sm:gap-1.5">
             <span>⚡</span> Total Akun
           </div>
           <div>
-            <h3 class="text-3xl font-black text-white font-mono">{{ totalAccounts }}</h3>
-            <p class="text-xs text-emerald-400 mt-1">{{ newUsersThisMonth }} baru bulan ini</p>
+            <h3 class="text-2xl sm:text-3xl font-black leading-none text-white font-mono">{{ totalAccounts }}</h3>
+            <p class="text-[9px] sm:text-xs text-emerald-400 mt-0.5 sm:mt-1">{{ newUsersThisMonth }} baru bulan ini</p>
           </div>
         </div>
 
-        <div class="bg-[#121614] border border-emerald-950/30 rounded-2xl p-5 relative overflow-hidden shadow-xl flex flex-col justify-between">
-          <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3 flex items-center gap-1.5">
+        <div class="min-h-[92px] bg-[#121614] border border-emerald-950/30 rounded-xl sm:rounded-2xl p-3.5 sm:p-5 relative overflow-hidden shadow-xl flex flex-col justify-between">
+          <div class="text-[8px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-wider sm:tracking-widest mb-1.5 sm:mb-3 flex items-center gap-1 sm:gap-1.5">
             <Users class="w-3.5 h-3.5" /> Subscriber
           </div>
           <div>
-            <h3 class="text-3xl font-black text-emerald-500 font-mono">{{ activeSubscribers }}</h3>
-            <p class="text-[10px] text-slate-500 mt-1">Berbayar / Aktif</p>
+            <h3 class="text-2xl sm:text-3xl font-black leading-none text-emerald-500 font-mono">{{ activeSubscribers }}</h3>
+            <p class="text-[9px] sm:text-[10px] text-slate-500 mt-0.5 sm:mt-1">Berbayar / Aktif</p>
           </div>
         </div>
 
-        <div class="bg-[#121614] border border-emerald-950/30 rounded-2xl p-5 relative overflow-hidden shadow-xl flex flex-col justify-between">
-          <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3 flex items-center gap-1.5">
+        <div class="min-h-[92px] bg-[#121614] border border-emerald-950/30 rounded-xl sm:rounded-2xl p-3.5 sm:p-5 relative overflow-hidden shadow-xl flex flex-col justify-between">
+          <div class="text-[8px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-wider sm:tracking-widest mb-1.5 sm:mb-3 flex items-center gap-1 sm:gap-1.5">
             <Activity class="w-3.5 h-3.5 text-emerald-400" /> Total Traffic
           </div>
           <div>
-            <h3 class="text-3xl font-black text-white font-mono">{{ totalViews.toLocaleString('id-ID') }}</h3>
-            <p class="text-[10px] text-emerald-400 mt-1">Pageviews Keseluruhan</p>
+            <h3 class="text-2xl sm:text-3xl font-black leading-none text-white font-mono">{{ totalViews.toLocaleString('id-ID') }}</h3>
+            <p class="text-[9px] sm:text-[10px] text-emerald-400 mt-0.5 sm:mt-1">Pageviews Keseluruhan</p>
           </div>
         </div>
 
-        <div class="bg-[#121614] border border-emerald-950/30 rounded-2xl p-5 relative overflow-hidden shadow-xl flex flex-col justify-between">
-          <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3 flex items-center gap-1.5">
+        <div class="min-h-[92px] bg-[#121614] border border-emerald-950/30 rounded-xl sm:rounded-2xl p-3.5 sm:p-5 relative overflow-hidden shadow-xl flex flex-col justify-between">
+          <div class="text-[8px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-wider sm:tracking-widest mb-1.5 sm:mb-3 flex items-center gap-1 sm:gap-1.5">
             <UserCheck class="w-3.5 h-3.5 text-blue-400" /> Pengunjung Unik
           </div>
           <div>
-            <h3 class="text-3xl font-black text-blue-400 font-mono">{{ uniqueVisitorsCount.toLocaleString('id-ID') }}</h3>
-            <p class="text-[10px] text-slate-500 mt-1">IP Sesi Unik</p>
+            <h3 class="text-2xl sm:text-3xl font-black leading-none text-blue-400 font-mono">{{ uniqueVisitorsCount.toLocaleString('id-ID') }}</h3>
+            <p class="text-[9px] sm:text-[10px] text-slate-500 mt-0.5 sm:mt-1">IP Sesi Unik</p>
           </div>
         </div>
 
-        <div class="bg-[#121614] border border-emerald-950/30 rounded-2xl p-5 relative overflow-hidden shadow-xl flex flex-col justify-between">
-          <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3 flex items-center gap-1.5">
+        <div class="min-h-[92px] bg-[#121614] border border-emerald-950/30 rounded-xl sm:rounded-2xl p-3.5 sm:p-5 relative overflow-hidden shadow-xl flex flex-col justify-between">
+          <div class="text-[8px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-wider sm:tracking-widest mb-1.5 sm:mb-3 flex items-center gap-1 sm:gap-1.5">
             <TrendingUp class="w-3.5 h-3.5 text-amber-400" /> Traffic Hari Ini
           </div>
           <div>
-            <h3 class="text-3xl font-black text-amber-400 font-mono">{{ websiteViewsToday.toLocaleString('id-ID') }}</h3>
-            <p class="text-[10px] text-slate-500 mt-1">Hari Ini</p>
+            <h3 class="text-2xl sm:text-3xl font-black leading-none text-amber-400 font-mono">{{ websiteViewsToday.toLocaleString('id-ID') }}</h3>
+            <p class="text-[9px] sm:text-[10px] text-slate-500 mt-0.5 sm:mt-1">Hari Ini</p>
           </div>
         </div>
 
-        <div class="bg-[#121614] border border-emerald-950/30 rounded-2xl p-5 relative overflow-hidden shadow-xl flex flex-col justify-between">
-          <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3 flex items-center gap-1.5">
+        <div class="min-h-[92px] bg-[#121614] border border-emerald-950/30 rounded-xl sm:rounded-2xl p-3.5 sm:p-5 relative overflow-hidden shadow-xl flex flex-col justify-between">
+          <div class="text-[8px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-wider sm:tracking-widest mb-1.5 sm:mb-3 flex items-center gap-1 sm:gap-1.5">
             <Search class="w-3.5 h-3.5 text-slate-400" /> Traffic Bulan Ini
           </div>
           <div>
-            <h3 class="text-3xl font-black text-slate-200 font-mono">{{ websiteViewsMonth.toLocaleString('id-ID') }}</h3>
-            <p class="text-[10px] text-slate-500 mt-1">Bulan Ini</p>
+            <h3 class="text-2xl sm:text-3xl font-black leading-none text-slate-200 font-mono">{{ websiteViewsMonth.toLocaleString('id-ID') }}</h3>
+            <p class="text-[9px] sm:text-[10px] text-slate-500 mt-0.5 sm:mt-1">Bulan Ini</p>
           </div>
         </div>
       </div>
 
       <!-- Cumulative Trend Chart (Grafik Akumulasi Per Periode) -->
-      <div class="bg-[#121614] border border-emerald-950/30 rounded-2xl p-6 shadow-xl space-y-6">
+      <div class="bg-[#121614] border border-emerald-950/30 rounded-xl sm:rounded-2xl p-4 sm:p-6 shadow-xl space-y-4 sm:space-y-6">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h3 class="text-lg font-bold text-white flex items-center gap-2">
-              <TrendingUp class="w-5 h-5 text-emerald-400" />
+            <h3 class="text-sm sm:text-lg font-bold text-white flex items-start sm:items-center gap-2 leading-snug">
+              <TrendingUp class="w-4 h-4 sm:w-5 sm:h-5 mt-0.5 sm:mt-0 shrink-0 text-emerald-400" />
               Grafik Akumulasi Traffic Website (30 Hari Terakhir)
             </h3>
-            <p class="text-xs text-slate-500 mt-0.5">
+            <p class="text-[9px] sm:text-xs text-slate-500 mt-1">
               Akumulasi pertumbuhan kunjungan website per periode secara bertahap.
             </p>
           </div>
           
-          <div class="flex items-center gap-3">
-            <div class="bg-[#090b0a] border border-emerald-950/60 p-1 rounded-xl flex items-center gap-1">
+          <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+            <div class="bg-[#090b0a] border border-emerald-950/60 p-1 rounded-lg sm:rounded-xl flex items-center gap-1">
               <button 
                 type="button"
                 @click="chartViewMode = 'cumulative'"
                 :class="[
-                  'px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer',
+                  'px-2 sm:px-3 py-1 sm:py-1.5 text-[9px] sm:text-xs font-bold rounded-md sm:rounded-lg transition-all cursor-pointer',
                   chartViewMode === 'cumulative'
                     ? 'bg-emerald-600 text-white shadow-md'
                     : 'text-slate-400 hover:text-slate-200'
@@ -336,7 +336,7 @@ const getHeatmapClass = (day, hour) => {
                 type="button"
                 @click="chartViewMode = 'daily'"
                 :class="[
-                  'px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer',
+                  'px-2 sm:px-3 py-1 sm:py-1.5 text-[9px] sm:text-xs font-bold rounded-md sm:rounded-lg transition-all cursor-pointer',
                   chartViewMode === 'daily'
                     ? 'bg-emerald-600 text-white shadow-md'
                     : 'text-slate-400 hover:text-slate-200'
@@ -346,14 +346,14 @@ const getHeatmapClass = (day, hour) => {
               </button>
             </div>
 
-            <div class="px-3 py-1.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-mono font-bold text-xs rounded-xl">
+            <div class="px-2 sm:px-3 py-1 sm:py-1.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-mono font-bold text-[9px] sm:text-xs rounded-lg sm:rounded-xl">
               {{ totalViews.toLocaleString('id-ID') }} TOTAL VIEWS
             </div>
           </div>
         </div>
         
-        <div class="relative w-full h-[260px] mt-4">
-          <VueApexCharts type="area" height="260" :options="chartOptions" :series="chartSeries" />
+        <div class="relative w-full h-[220px] sm:h-[260px] mt-2 sm:mt-4">
+          <VueApexCharts type="area" height="100%" :options="chartOptions" :series="chartSeries" />
         </div>
       </div>
 

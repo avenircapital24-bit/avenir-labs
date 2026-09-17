@@ -43,6 +43,8 @@ class ProfileController extends Controller
             } else {
                 if ($profile && $profile->subscription_package_id === 'trial') {
                     $activePackage = 'Masa Percobaan (Trial 7 Hari)';
+                } else if ($user->hasRole('mitra') && $user->partner && $user->partner->is_verified) {
+                    $activePackage = 'Akses Mitra Analis (Pro)';
                 } else {
                     $activePackage = $user->hasRole('admin') ? 'Akses Administrator' : 'Akses Premium Khusus';
                 }
@@ -50,6 +52,8 @@ class ProfileController extends Controller
             
             if ($subscriptionEndsAt) {
                 $subscriptionEndsAt = \Carbon\Carbon::parse($subscriptionEndsAt)->translatedFormat('d F Y');
+            } else if ($user->hasRole('mitra') && $user->partner && $user->partner->is_verified) {
+                $subscriptionEndsAt = 'Akses Mitra Aktif';
             } else if (!$user->hasRole('admin')) {
                 $subscriptionEndsAt = 'Akses Seumur Hidup';
             }
