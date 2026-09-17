@@ -4585,14 +4585,11 @@ function drawFlow(tk) {
       options: { responsive: true, maintainAspectRatio: false, animation: false,
         interaction: { mode: 'index', intersect: false },
         plugins: { legend: { display: false },
-          tooltip: { callbacks: {
-            label: c => {
-              if (c.dataset.label === 'Candlestick') {
-                const bar = ohlcData[c.dataIndex];
-                if (!bar || bar.close == null) return '';
-                return `Price: O ${bar.open != null ? bar.open : '—'} | H ${bar.high != null ? bar.high : '—'} | L ${bar.low != null ? bar.low : '—'} | C ${bar.close != null ? bar.close : '—'}`;
-              }
-              return c.dataset.label + '  ' + c.formattedValue + ' ' + unit;
+          tooltip: {
+            itemSort: (a, b) => (Number(b.raw) || 0) - (Number(a.raw) || 0),
+            filter: item => item.dataset.label !== 'Candlestick',
+            callbacks: {
+              label: c => c.dataset.label + '  ' + (c.raw > 0 ? '+' : '') + c.formattedValue + ' ' + unit
             }
           } } },
         scales: {
