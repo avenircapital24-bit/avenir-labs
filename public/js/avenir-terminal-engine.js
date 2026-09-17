@@ -3844,20 +3844,28 @@ function flowSummaryDay(day, reg, net) {
       const nv = (x.bval || 0) - (x.sval || 0);
       const nl = (x.blot || 0) - (x.slot || 0);
       if (nv === 0 && nl === 0) return;
-      const absVal = Math.abs(nv);
-      const absLot = Math.abs(nl);
-      const calcAvg = absLot > 0 ? (absVal / (absLot * 100)) : null;
-      const rec = { 
-        code: x.code, 
-        val: absVal, 
-        lot: absLot,
-        freq: (x.bfreq || 0) + (x.sfreq || 0),
-        avg: calcAvg 
-      };
-      (nv >= 0 ? nb : ns).push(rec);
+      if (nv > 0) {
+        nb.push({
+          code: x.code,
+          netVal: nv,
+          val: x.bval,
+          lot: x.blot,
+          freq: x.bfreq,
+          avg: x.blot > 0 ? (x.bval / (x.blot * 100)) : x.bavg
+        });
+      } else if (nv < 0) {
+        ns.push({
+          code: x.code,
+          netVal: Math.abs(nv),
+          val: x.sval,
+          lot: x.slot,
+          freq: x.sfreq,
+          avg: x.slot > 0 ? (x.sval / (x.slot * 100)) : x.savg
+        });
+      }
     });
-    topB = nb.sort((a, b) => b.val - a.val).slice(0, 12);
-    topS = ns.sort((a, b) => b.val - a.val).slice(0, 12);
+    topB = nb.sort((a, b) => b.netVal - a.netVal).slice(0, 12);
+    topS = ns.sort((a, b) => b.netVal - a.netVal).slice(0, 12);
   } else {
     topB = bs.filter(x => x.bval > 0).sort((a, b) => b.bval - a.bval).slice(0, 12)
       .map(x => ({ code: x.code, val: x.bval, lot: x.blot, freq: x.bfreq, avg: x.blot > 0 ? (x.bval / (x.blot * 100)) : x.bavg }));
