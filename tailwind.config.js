@@ -54,7 +54,7 @@ export default {
                 },
             },
             fontFamily: {
-                sans: ['Inter', ...defaultTheme.fontFamily.sans],
+                sans: ['Roboto', ...defaultTheme.fontFamily.sans],
                 roboto: ['Roboto', 'sans-serif'],
             },
         },

@@ -610,7 +610,7 @@ const headlinesPasar = computed(() => {
 
 /* Typography styles */
 h1, h2, h3, h4 {
-  font-family: 'Sora', 'Roboto', sans-serif;
+  font-family: Arial, Arimo, sans-serif;
   color: #ffffff;
 }
 
@@ -871,7 +871,7 @@ h1, h2, h3, h4 {
   font-size: 20px;
   font-weight: 700;
   color: #ffffff;
-  font-family: 'Sora', sans-serif;
+  font-family: Arial, Arimo, sans-serif;
   letter-spacing: -0.01em;
 }
 .stat-num-lbl {

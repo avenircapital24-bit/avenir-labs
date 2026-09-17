@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=Roboto:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Arimo:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Arimo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Roboto:wght@300;400;500;600;700;800&display=swap');
 @import "tailwindcss";
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *, .dark, .dark *));
@@ -49,9 +49,9 @@ html[data-theme='dark'] {
   
   /* Updated font system — corporate grade like think.id */
   --font-sans: 'Roboto', sans-serif;
-  --font-heading: 'Sora', 'Roboto', sans-serif;
+  --font-heading: 'Roboto', sans-serif;
   --font-mono: 'IBM Plex Mono', monospace;
-  --font-editorial: 'Arial Nova', 'Helvetica Neue', Arial, sans-serif;
+  --font-editorial: Arial, Arimo, sans-serif;
   
   --shadow-neon: 0 0 15px rgba(34, 197, 94, 0.2);
   --shadow-neon-hover: 0 0 25px rgba(34, 197, 94, 0.4);
@@ -695,7 +695,7 @@ html :where(
   padding: 30px 28px 70px;
   background: var(--bg);
   color: var(--text);
-  font-family: Avenir, Inter, Arial, sans-serif;
+  font-family: Arial, Arimo, sans-serif;
   font-size: 17.5px;
   line-height: 1.95;
   border-radius: 12px;
@@ -720,7 +720,7 @@ html :where(
 [class*="-pov"] { margin: 36px 0; padding: 22px 26px; border-left: 2px solid rgba(240, 199, 101, 0.22); background: rgba(255, 255, 255, 0.022); color: #e6efe9; font-size: 17.5px; line-height: 1.88; text-align: left; }
 [class*="-pov"] p { margin: 0; text-align: left; }
 [class*="-quote"] { position: relative; margin: 46px auto; padding: 34px 34px 30px 62px; max-width: 900px; border: 1px solid rgba(240, 199, 101, 0.22); border-left: 4px solid #f0c765; border-radius: 3px; background: linear-gradient(135deg, rgba(240, 199, 101, 0.10), rgba(255, 255, 255, 0.02)); }
-[class*="-quote"]::before { content: "\201C"; position: absolute; left: 16px; top: -2px; color: #f0c765; opacity: 0.55; font-size: 74px; line-height: 1; font-family: Georgia, serif; }
+[class*="-quote"]::before { content: "\201C"; position: absolute; left: 16px; top: -2px; color: #f0c765; opacity: 0.55; font-size: 74px; line-height: 1; font-family: Arial, Arimo, sans-serif; }
 [class*="-quote"] p { margin: 0; color: #fff; font-size: 20px; line-height: 1.6; font-weight: 640; letter-spacing: -0.01em; font-style: italic; text-align: left; }
 [class*="-quote"] cite { display: block; margin-top: 16px; color: #f0c765; font-size: 12px; font-style: normal; font-weight: 850; letter-spacing: 0.12em; text-transform: uppercase; }
 [class*="-fig"] { margin: 44px auto 46px; max-width: 940px; }
@@ -829,3 +829,26 @@ table.bf-tbl td,
 .avenir-v2 .public-rich-content .art-sources { margin-top: 3rem !important; border-top: 1px solid var(--brand-border) !important; padding-top: 1.25rem !important; color: var(--brand-muted) !important; font-size: .78rem !important; }.avenir-v2 .public-rich-content .art-sources strong { color: var(--brand-ink) !important; }
 
 @media (max-width: 640px) { .avenir-v2 .public-rich-content .art-table { min-width: 32rem !important; }.avenir-v2 .public-rich-content .art-stats { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+
+/*
+ * Route-aware font standardization.
+ * app.js adds this class to every Inertia page outside the Admin/* and Mitra/*
+ * dashboard areas. Keeping this rule last also normalizes legacy inline styles,
+ * embedded article markup, utility classes, and component-scoped font rules.
+ */
+html.avenir-standard-font,
+html.avenir-standard-font body,
+html.avenir-standard-font #app {
+  --font-sans: Arial, Arimo, sans-serif;
+  --font-heading: Arial, Arimo, sans-serif;
+  --font-mono: Arial, Arimo, sans-serif;
+  --font-editorial: Arial, Arimo, sans-serif;
+  --font-serif: Arial, Arimo, sans-serif;
+  --sans: Arial, Arimo, sans-serif;
+  --mono: Arial, Arimo, sans-serif;
+  font-family: Arial, Arimo, sans-serif;
+}
+
+html.avenir-standard-font #app :where(*, *::before, *::after) {
+  font-family: Arial, Arimo, sans-serif !important;
+}

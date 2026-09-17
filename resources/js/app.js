@@ -8,6 +8,13 @@ import { ZiggyVue } from '../../vendor/tightenco/ziggy';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
+const dashboardPagePrefixes = ['Admin/', 'Mitra/'];
+
+const applyPageFontScope = (pageName) => {
+    const isDashboardPage = dashboardPagePrefixes.some((prefix) => pageName.startsWith(prefix));
+    document.documentElement.classList.toggle('avenir-standard-font', !isDashboardPage);
+};
+
 const savedTheme = localStorage.getItem('avenir-theme');
 const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 document.documentElement.dataset.theme = savedTheme || (prefersDark ? 'dark' : 'light');
@@ -39,11 +46,14 @@ router.on('exception', (event) => {
 
 createInertiaApp({
     title: (title) => `${title} - ${appName}`,
-    resolve: (name) =>
-        resolvePageComponent(
+    resolve: (name) => {
+        applyPageFontScope(name);
+
+        return resolvePageComponent(
             `./Pages/${name}.vue`,
             import.meta.glob('./Pages/**/*.vue'),
-        ),
+        );
+    },
     setup({ el, App, props, plugin }) {
         // A verification link is commonly opened in a separate mail tab. Share
         // its successful activation with any tab still showing the prompt.
