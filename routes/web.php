@@ -34,6 +34,7 @@ Route::get('/artikel/{slug}', [HomeController::class, 'artikelDetail'])->name('a
 Route::get('/news', [HomeController::class, 'news'])->name('news');
 Route::get('/news/{slug}', [HomeController::class, 'newsDetail'])->name('news.detail');
 Route::get('/api/market-chart/{symbol}', [HomeController::class, 'marketChartApi'])->name('api.market-chart');
+Route::post('/interaction/{type}/{id}/share', [\App\Http\Controllers\InteractionController::class, 'incrementShare'])->name('interaction.share');
 Route::get('/avenir-terminal', [\App\Http\Controllers\DeskBriefController::class, 'terminal'])
     ->middleware(['auth', 'verified', 'premium:terminal'])
     ->name('avenir-terminal');
@@ -71,7 +72,6 @@ Route::middleware(['auth'])->group(function () {
     // Interactions
     Route::post('/interaction/{type}/{id}/like', [\App\Http\Controllers\InteractionController::class, 'toggleLike'])->name('interaction.like');
     Route::post('/interaction/{type}/{id}/comment', [\App\Http\Controllers\InteractionController::class, 'addComment'])->name('interaction.comment');
-    Route::post('/interaction/{type}/{id}/share', [\App\Http\Controllers\InteractionController::class, 'incrementShare'])->name('interaction.share');
 });
 
 Route::get('/desk-brief-mockup', [\App\Http\Controllers\DeskBriefController::class, 'mockup'])

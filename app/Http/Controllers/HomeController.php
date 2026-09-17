@@ -17,6 +17,8 @@ class HomeController extends Controller
     {
         // 1. Fetch Research as Research Desk
         $dbResearches = \App\Models\Research::with('emiten')
+            ->whereNotNull('ticker')
+            ->where('ticker', '!=', '')
             ->orderBy('date', 'desc')
             ->orderBy('created_at', 'desc')
             ->take(9)
@@ -24,7 +26,7 @@ class HomeController extends Controller
 
         $risetUnggulan = [];
         foreach ($dbResearches as $r) {
-            $rating = strtoupper($r->recommendation);
+            $rating = strtoupper($r->recommendation ?? '');
             if (empty($rating)) {
                 $rating = 'BUY';
             }
@@ -32,7 +34,7 @@ class HomeController extends Controller
             $upsideVal = floatval($r->upside);
 
             $risetUnggulan[] = [
-                'ticker' => $r->ticker ?? 'N/A',
+                'ticker' => $r->ticker,
                 'name' => $r->emiten ? $r->emiten->company_name : $r->title,
                 'sector' => $r->sector ?? 'Financials',
                 'targetPrice' => 'Rp ' . number_format((float) $r->target_price, 0, ',', '.'),
@@ -48,7 +50,7 @@ class HomeController extends Controller
             ->where('category', '!=', 'news')
             ->where('status', 'published')
             ->latest()
-            ->take(3)
+            ->take(5)
             ->get();
         $insightTerbaru = [];
         $gradients = [
@@ -818,6 +820,47 @@ class HomeController extends Controller
 
         $content = $this->cleanHtmlForDarkMode($content);
 
+        $ip = request()->ip();
+        $userId = auth()->id();
+        $alreadyViewed = \App\Models\NewsViewLog::where('news_id', $news->id)
+            ->where(function ($query) use ($userId, $ip) {
+                if ($userId) {
+                    $query->where('user_id', $userId);
+                } else {
+                    $query->where('ip_address', $ip)->whereNull('user_id');
+                }
+            })
+            ->where('created_at', '>=', now()->subHours(24))
+            ->exists();
+
+        if (! $alreadyViewed) {
+            \App\Models\NewsViewLog::create([
+                'news_id' => $news->id,
+                'user_id' => $userId,
+                'ip_address' => $userId ? null : $ip,
+            ]);
+        }
+
+        $commentsCount = $news->comments()->count();
+        $comments = $news->comments()->latest()->get()->map(function ($comment) {
+            return [
+                'id' => $comment->id,
+                'author_name' => $comment->guest_name ?: 'Guest',
+                'content' => $comment->content,
+                'date' => $comment->created_at->diffForHumans(),
+            ];
+        });
+        $viewsCount = \App\Models\NewsViewLog::where('news_id', $news->id)->count();
+        $likesCount = $news->likes()->count();
+        $sharesCount = $news->shares()->count();
+        $isLiked = $news->likes()->where(function ($query) use ($userId, $ip) {
+            if ($userId) {
+                $query->where('user_id', $userId);
+            } else {
+                $query->where('guest_ip', $ip)->whereNull('user_id');
+            }
+        })->exists();
+
         $relatedNews = News::query()
             ->where('status', 'published')
             ->whereKeyNot($news->getKey())
@@ -837,6 +880,7 @@ class HomeController extends Controller
 
         return Inertia::render('V2/NewsDetail', [
             'news' => [
+                'id' => $news->id,
                 'title' => $news->title,
                 'slug' => $news->slug,
                 'category' => $news->category,
@@ -848,6 +892,12 @@ class HomeController extends Controller
                 'author' => $news->author,
                 'is_paid' => $isPaid,
                 'is_unlocked' => $isUnlocked,
+                'comments' => $comments,
+                'comments_count' => $commentsCount,
+                'views_count' => $viewsCount,
+                'likes_count' => $likesCount,
+                'shares_count' => $sharesCount,
+                'is_liked' => $isLiked,
             ],
             'relatedNews' => $relatedNews,
         ])->withViewData([

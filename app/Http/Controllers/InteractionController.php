@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Article;
+use App\Models\News;
 use App\Models\Research;
 
 class InteractionController extends Controller
@@ -12,6 +13,8 @@ class InteractionController extends Controller
     {
         if ($type === 'article') {
             return Article::findOrFail($id);
+        } elseif ($type === 'news') {
+            return News::findOrFail($id);
         } elseif ($type === 'research') {
             return Research::findOrFail($id);
         }
