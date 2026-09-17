@@ -26,7 +26,6 @@ const getTheme = (type) => {
         border: 'border-brand-emerald/40',
         bg: 'bg-brand-emerald/10',
         iconColor: 'text-brand-emerald',
-        badge: 'text-brand-emerald border-brand-emerald/30 bg-brand-emerald/10',
         progressBar: 'bg-brand-emerald',
       };
     case 'error':
@@ -34,7 +33,6 @@ const getTheme = (type) => {
         border: 'border-rose-500/40',
         bg: 'bg-rose-500/10',
         iconColor: 'text-rose-400',
-        badge: 'text-rose-400 border-rose-500/30 bg-rose-500/10',
         progressBar: 'bg-rose-500',
       };
     case 'warning':
@@ -42,7 +40,6 @@ const getTheme = (type) => {
         border: 'border-amber-500/40',
         bg: 'bg-amber-500/10',
         iconColor: 'text-amber-400',
-        badge: 'text-amber-300 border-amber-500/30 bg-amber-500/10',
         progressBar: 'bg-amber-400',
       };
     case 'info':
@@ -51,7 +48,6 @@ const getTheme = (type) => {
         border: 'border-sky-500/40',
         bg: 'bg-sky-500/10',
         iconColor: 'text-sky-400',
-        badge: 'text-sky-300 border-sky-500/30 bg-sky-500/10',
         progressBar: 'bg-sky-400',
       };
   }
@@ -95,12 +91,6 @@ const getTheme = (type) => {
           <!-- Text content -->
           <div class="min-w-0 flex-1 pt-0.5">
             <div class="flex items-center gap-2">
-              <span
-                class="inline-block border px-1.5 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-[0.14em]"
-                :class="getTheme(toast.type).badge"
-              >
-                {{ toast.type }}
-              </span>
               <h4 class="truncate text-[13px] font-black tracking-[-0.01em] text-white">
                 {{ toast.title }}
               </h4>

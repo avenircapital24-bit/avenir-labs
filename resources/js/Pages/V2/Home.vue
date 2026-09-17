@@ -86,12 +86,17 @@ const cleanCopy = (value) => typeof value === 'string' ? value.replace(/[—–]
 
 const researches = computed(() => {
   const source = props.risetUnggulan?.length ? props.risetUnggulan : defaultRiset;
-  return source.map((research, index) => ({
-    ...research,
-    name: cleanCopy(research.name),
-    headline: cleanCopy(research.headline || research.name),
-    image: research.image || fallbackImages[index % fallbackImages.length],
-  }));
+  return source
+    .map((research, index) => ({
+      ...research,
+      name: cleanCopy(research.name),
+      headline: cleanCopy(research.headline || research.name),
+      image: research.image || fallbackImages[index % fallbackImages.length],
+    }))
+    .filter((research) => {
+      const ticker = String(research.ticker ?? '').trim().toUpperCase();
+      return ticker !== '' && ticker !== 'N/A';
+    });
 });
 
 const filteredResearches = computed(() => {
@@ -137,8 +142,19 @@ const getRatingBadgeClass = (rating) => {
 };
 
 const articles = computed(() => {
-  const source = props.insightTerbaru?.length ? props.insightTerbaru.slice(0, 5) : defaultInsight;
-  return source.map((article, index) => ({
+  let source = props.insightTerbaru?.length ? [...props.insightTerbaru] : [];
+  if (source.length > 0 && source.length < 5) {
+    const existingSlugs = new Set(source.map((a) => a.slug));
+    for (const item of defaultInsight) {
+      if (!existingSlugs.has(item.slug)) {
+        source.push(item);
+      }
+      if (source.length >= 5) break;
+    }
+  } else if (!source.length) {
+    source = defaultInsight;
+  }
+  return source.slice(0, 5).map((article, index) => ({
     ...article,
     title: cleanCopy(article.title),
     image: article.image && !article.image.toLowerCase().endsWith('.svg') ? article.image : fallbackImages[index % fallbackImages.length],
@@ -391,11 +407,11 @@ const handleActivateTrial = () => {
               </div>
 
               <div class="mt-4 flex items-baseline justify-between gap-3">
-                <div class="flex items-center gap-2.5">
-                  <span class="font-mono text-[24px] lg:text-[28px] font-black tracking-tight text-brand-ink dark:text-white">
+                <div class="flex min-w-0 items-center gap-2.5">
+                  <span class="shrink-0 font-mono text-[24px] lg:text-[28px] font-black tracking-tight text-brand-ink dark:text-white">
                     {{ featuredResearch.ticker }}
                   </span>
-                  <span class="font-mono text-[10px] font-black px-2 py-0.5" :class="getRatingBadgeClass(featuredResearch.rating)">
+                  <span class="max-w-[130px] truncate font-mono text-[10px] font-black px-2 py-0.5" :class="getRatingBadgeClass(featuredResearch.rating)" :title="featuredResearch.rating">
                     {{ featuredResearch.rating }}
                   </span>
                 </div>
@@ -449,9 +465,9 @@ const handleActivateTrial = () => {
 
             <!-- Table Column Labels -->
             <div class="hidden grid-cols-[115px_1fr_125px] items-center border-b border-brand-border bg-brand-soft/50 px-6 py-3 font-mono text-[10px] uppercase tracking-wider text-brand-muted dark:border-[#202723] dark:bg-[#161d19] dark:text-[#8e9893] sm:grid">
-              <div>Emiten / Rating</div>
+              <div>Emiten</div>
               <div>Thesis & Headline Riset</div>
-              <div class="text-right">Target / Upside</div>
+              <div class="text-right">Target</div>
             </div>
 
             <!-- Feed Rows -->
@@ -463,15 +479,15 @@ const handleActivateTrial = () => {
                 class="group flex flex-col sm:grid sm:grid-cols-[115px_1fr_125px] items-start sm:items-center gap-2 sm:gap-4 px-5 sm:px-6 py-3.5 lg:py-3 transition-colors hover:bg-brand-soft dark:hover:bg-[#161d19]"
               >
                 <!-- Col 1: Ticker & Rating -->
-                <div class="flex sm:flex-col items-center sm:items-start gap-2 sm:gap-1 shrink-0">
-                  <strong class="font-mono text-[13px] font-black text-brand-ink dark:text-white group-hover:text-brand-emerald transition-colors">
+                <div class="flex min-w-0 max-w-full sm:flex-col items-center sm:items-start gap-2 sm:gap-1 shrink-0">
+                  <strong class="font-mono text-[13px] font-black text-brand-ink dark:text-white group-hover:text-brand-emerald transition-colors whitespace-nowrap">
                     {{ item.ticker }}
                   </strong>
-                  <div class="flex items-center gap-1.5">
-                    <span class="font-mono text-[9px] font-bold px-1.5 py-px" :class="getRatingBadgeClass(item.rating)">
+                  <div class="flex min-w-0 max-w-full items-center gap-1.5">
+                    <span class="min-w-0 max-w-full truncate font-mono text-[9px] font-bold px-1.5 py-px" :class="getRatingBadgeClass(item.rating)" :title="item.rating">
                       {{ item.rating }}
                     </span>
-                    <span class="font-mono text-[10px] text-brand-muted hidden sm:inline truncate max-w-[70px]">{{ item.sector }}</span>
+
                   </div>
                 </div>
 

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { ArrowRight, ArrowUpRight, BookOpen, Clock3, Search, Sparkles, TrendingUp } from 'lucide-vue-next';
+import { ArrowRight, ArrowUpRight, BookOpen, ChevronDown, Clock3, Search, SlidersHorizontal, Sparkles, TrendingUp } from 'lucide-vue-next';
 import Navbar from '@/Components/V2/Navbar.vue';
 import Footer from '@/Components/V2/Footer.vue';
 import HeaderTrialBanner from '@/Components/V2/HeaderTrialBanner.vue';
@@ -22,9 +22,9 @@ const searchQuery = ref('');
 const sortOrder = ref('Terbaru');
 const visibleCount = ref(8);
 const editorialImages = [
-  '/images/news/financial-analysis.webp',
-  '/images/news/market-chart.webp',
-  '/images/news/corporate-boardroom.webp',
+  '/images/market-chart.webp',
+  '/images/avenir-editorial-desk.webp',
+  '/images/home/jakarta-business.webp',
 ];
 
 const splitTopics = (value) => String(value || '')
@@ -204,14 +204,17 @@ const loadMore = () => { visibleCount.value += 6; };
                   <input v-model="searchQuery" type="search" placeholder="Topik, emiten, atau konsep" class="h-11 w-full border border-brand-border bg-brand-paper pl-9 pr-3 text-sm text-brand-ink outline-none placeholder:text-brand-muted focus:border-brand-emerald">
                 </span>
               </label>
-              <label class="grid gap-2">
+              <label class="grid min-w-0 gap-2">
                 <span class="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-brand-muted">Urutkan</span>
-                <select v-model="sortOrder" class="h-11 border border-brand-border bg-brand-paper px-3 text-sm text-brand-ink outline-none focus:border-brand-emerald">
-                  <option>Terbaru</option>
-                  <option>Terlama</option>
-                </select>
+                <span class="relative block min-w-0">
+                  <select v-model="sortOrder" class="h-11 w-full min-w-0 appearance-none border border-brand-border bg-brand-paper px-3 pr-10 text-sm text-brand-ink outline-none transition-colors focus:border-brand-emerald focus:ring-2 focus:ring-brand-emerald/20">
+                    <option>Terbaru</option>
+                    <option>Terlama</option>
+                  </select>
+                  <ChevronDown :size="16" stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-muted" aria-hidden="true" />
+                </span>
               </label>
-              <button type="button" class="inline-flex h-11 items-center justify-center gap-2 border border-brand-ink bg-brand-ink px-4 text-xs font-bold text-brand-paper transition hover:bg-brand-emerald hover:text-white active:translate-y-px" @click="resetFilters">
+              <button type="button" class="inline-flex h-11 min-w-0 items-center justify-center gap-2 border border-brand-ink bg-brand-ink px-4 text-xs font-bold text-brand-paper transition hover:bg-brand-emerald hover:text-white active:translate-y-px" @click="resetFilters">
                 <SlidersHorizontal :size="14" aria-hidden="true" />
                 Atur ulang
               </button>
