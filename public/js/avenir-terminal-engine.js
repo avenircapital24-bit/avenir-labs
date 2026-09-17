@@ -3844,29 +3844,36 @@ function flowSummaryDay(day, reg, net) {
       const nv = (x.bval || 0) - (x.sval || 0);
       const nl = (x.blot || 0) - (x.slot || 0);
       if (nv === 0 && nl === 0) return;
-      const absVal = Math.abs(nv);
-      const absLot = Math.abs(nl);
-      const calcAvg = absLot > 0 ? (absVal / (absLot * 100)) : null;
-      if (nv > 0) {
+
+      const displayBuyVal = (x.netBuyVal !== undefined && x.netBuyVal > 0) ? x.netBuyVal : (nv > 0 ? nv : 0);
+      const displayBuyLot = (x.netBuyLot !== undefined && x.netBuyLot > 0) ? x.netBuyLot : (nl > 0 ? nl : 0);
+      const displaySellVal = (x.netSellVal !== undefined && x.netSellVal > 0) ? x.netSellVal : (nv < 0 ? Math.abs(nv) : 0);
+      const displaySellLot = (x.netSellLot !== undefined && x.netSellLot > 0) ? x.netSellLot : (nl < 0 ? Math.abs(nl) : 0);
+
+      const netAcc = nv;
+
+      if (netAcc > 0) {
         nb.push({
           code: x.code,
-          val: absVal,
-          lot: absLot,
+          netVal: netAcc,
+          val: displayBuyVal,
+          lot: displayBuyLot,
           freq: (x.bfreq || 0) + (x.sfreq || 0),
-          avg: calcAvg
+          avg: displayBuyLot > 0 ? (displayBuyVal / (displayBuyLot * 100)) : null
         });
-      } else if (nv < 0) {
+      } else if (netAcc < 0) {
         ns.push({
           code: x.code,
-          val: absVal,
-          lot: absLot,
+          netVal: Math.abs(netAcc),
+          val: displaySellVal,
+          lot: displaySellLot,
           freq: (x.bfreq || 0) + (x.sfreq || 0),
-          avg: calcAvg
+          avg: displaySellLot > 0 ? (displaySellVal / (displaySellLot * 100)) : null
         });
       }
     });
-    topB = nb.sort((a, b) => b.val - a.val).slice(0, 12);
-    topS = ns.sort((a, b) => b.val - a.val).slice(0, 12);
+    topB = nb.sort((a, b) => b.netVal - a.netVal).slice(0, 12);
+    topS = ns.sort((a, b) => b.netVal - a.netVal).slice(0, 12);
   } else {
     topB = bs.filter(x => x.bval > 0).sort((a, b) => b.bval - a.bval).slice(0, 12)
       .map(x => ({ code: x.code, val: x.bval, lot: x.blot, freq: x.bfreq, avg: x.blot > 0 ? (x.bval / (x.blot * 100)) : x.bavg }));
@@ -4338,7 +4345,19 @@ function drawFlow(tk) {
     if (!w || w.length <= 1) return (w && w[0]) || D.day;
     const m = new Map();
     w.forEach(hari => (hari.brokers || []).forEach(b => {
-      const a = m.get(b.code) || { code: b.code, bval: 0, sval: 0, blot: 0, slot: 0, bfreq: 0, sfreq: 0 };
+      const a = m.get(b.code) || { 
+        code: b.code, bval: 0, sval: 0, blot: 0, slot: 0, bfreq: 0, sfreq: 0,
+        netBuyVal: 0, netBuyLot: 0, netSellVal: 0, netSellLot: 0
+      };
+      const dv = (b.bval || 0) - (b.sval || 0);
+      const dl = (b.blot || 0) - (b.slot || 0);
+      if (dv > 0) {
+        a.netBuyVal += dv;
+        a.netBuyLot += dl;
+      } else if (dv < 0) {
+        a.netSellVal += Math.abs(dv);
+        a.netSellLot += Math.abs(dl);
+      }
       a.bval += b.bval || 0; a.sval += b.sval || 0;
       a.blot += b.blot || 0; a.slot += b.slot || 0;
       a.bfreq += b.bfreq || 0; a.sfreq += b.sfreq || 0;
