@@ -10,11 +10,9 @@ import {
   Clock3,
   Download,
   Eye,
-  Facebook,
   FileText,
   Heart,
   LockKeyhole,
-  Linkedin,
   Link2,
   MessageCircle,
   Share2,
@@ -46,14 +44,12 @@ const isBookmarked = ref(props.research.is_bookmarked ?? false);
 const isBookmarkLoading = ref(false);
 
 const sharesCount = ref(props.research.shares_count ?? 0);
-const commentsOpen = ref(false);
 const shareOpen = ref(false);
 const feedback = ref('');
 const showScrollTop = ref(false);
 
 const form = useForm({
   content: '',
-  guest_name: '',
 });
 
 const author = computed(() => props.research.author?.name || (typeof props.research.author === 'string' ? props.research.author : 'Tim Avenir Research'));
@@ -217,11 +213,22 @@ const share = async () => {
   }
   shareOpen.value = !shareOpen.value;
 };
+const shareInstagram = async () => {
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: props.research.title, text: shareText(), url: shareUrl() });
+      recordShare(); shareOpen.value = false;
+      return;
+    } catch { return; }
+  }
+  copyLink();
+};
 const copyLink = async () => {
   try { await navigator.clipboard.writeText(shareUrl()); showFeedback('Tautan riset disalin ke clipboard.'); recordShare(); shareOpen.value = false; } catch { showFeedback('Tautan tidak dapat disalin.', 'error'); }
 };
 
 const submitComment = () => {
+  if (!isLoggedIn.value) return router.visit('/login');
   form.post(`/interaction/research/${props.research.id}/comment`, {
     preserveScroll: true,
     onSuccess: () => {
@@ -366,21 +373,19 @@ watch(() => props.research.content, enhanceContent);
 
         <!-- Cover Image (If present) -->
         <figure v-if="research.image" class="border-b border-brand-border bg-brand-soft">
-          <img :src="research.image" :alt="research.title" class="mx-auto aspect-[16/8] max-h-[680px] w-full object-cover" />
+          <img :src="research.image" :alt="research.title" class="h-[clamp(240px,52vw,620px)] w-full object-cover" />
         </figure>
 
         <!-- Realtime Action Bar & Stats Bar -->
-        <div class="article-actions mx-auto max-w-[1180px] px-3 sm:px-6 lg:px-0">
-          <button type="button" class="article-action" :class="isLiked ? 'text-brand-emerald' : ''" @click="toggleLike">
+        <div class="article-actions mx-auto max-w-[1180px] px-3 sm:px-6 lg:px-0" aria-label="Interaksi riset">
+          <button type="button" class="article-action" :class="isLiked ? 'text-brand-emerald' : ''" :disabled="isLikeLoading" :aria-pressed="isLiked" @click="toggleLike">
             <Heart :size="15" :fill="isLiked ? 'currentColor' : 'none'" /> {{ likesCount }} suka
           </button>
-          <button type="button" class="article-action" @click="commentsOpen = !commentsOpen">
-            <MessageCircle :size="15" /> {{ research.comments_count ?? 0 }} komentar
-          </button>
+
           <span class="article-stat">
             <Eye :size="15" /> {{ research.views_count ?? 0 }} tayangan
           </span>
-          <button type="button" class="article-action" :class="isBookmarked ? 'text-brand-emerald' : ''" @click="toggleBookmark">
+          <button type="button" class="article-action" :class="isBookmarked ? 'text-brand-emerald' : ''" :disabled="isBookmarkLoading" :aria-pressed="isBookmarked" @click="toggleBookmark">
             <Bookmark :size="15" :fill="isBookmarked ? 'currentColor' : 'none'" /> {{ isBookmarked ? 'Tersimpan' : 'Simpan' }}
           </button>
           <div class="relative">
@@ -388,11 +393,12 @@ watch(() => props.research.content, enhanceContent);
               <Share2 :size="15" /> {{ sharesCount }} bagikan
             </button>
             <div v-if="shareOpen" id="research-share-menu" class="share-menu" role="menu" aria-label="Bagikan riset">
-              <a class="share-menu-link" :href="`https://wa.me/?text=${encodeURIComponent(`${shareText()} ${shareUrl()}`)}`" target="_blank" rel="noopener" aria-label="Bagikan ke WhatsApp" title="WhatsApp" @click="recordShare"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.198-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg></a>
-              <a class="share-menu-link" :href="`https://x.com/intent/tweet?text=${encodeURIComponent(shareText())}&url=${encodeURIComponent(shareUrl())}`" target="_blank" rel="noopener" aria-label="Bagikan di X" title="X" @click="recordShare"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231z"/></svg></a>
-              <a class="share-menu-link" :href="`https://www.threads.net/intent/post?text=${encodeURIComponent(`${shareText()} ${shareUrl()}`)}`" target="_blank" rel="noopener" aria-label="Bagikan di Threads" title="Threads" @click="recordShare"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.263 11.097c-.03-3.486-1.92-5.586-5.111-5.586-2.13 0-3.922.963-4.863 2.499l2.062 1.438c.535-.843 1.272-1.543 2.628-1.543 1.528 0 2.318.85 2.544 2.431a15 15 0 0 0-2.236-.173c-4.125 0-6.068 1.867-6.068 4.336s1.943 3.99 4.804 3.99c3.139 0 5.013-2.115 5.781-4.735.798.361 1.348 1.204 1.348 2.47 0 3.387-3.907 5.232-7.22 5.232-4.885 0-8.077-3.207-8.077-8.424 0-6.392 4.223-10.487 9.9-10.487 3.808 0 5.69 1.671 6.97 3.914l2.108-1.475C21.44 2.078 18.331 0 13.663 0 6.227 0 1.168 5.277 1.168 12.934c0 7 4.953 11.066 10.856 11.066 4.878 0 9.809-2.846 9.809-7.716 0-2.545-1.46-4.231-3.569-5.187m-6.33 4.855c-1.077 0-2.026-.512-2.026-1.453 0-1.483 1.822-1.934 3.606-1.934.678 0 1.34.045 1.927.173-.422 1.927-1.671 3.215-3.508 3.214Z"/></svg></a>
-              <a class="share-menu-link" :href="`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl())}`" target="_blank" rel="noopener" aria-label="Bagikan di LinkedIn" title="LinkedIn" @click="recordShare"><Linkedin :size="16" /></a>
-              <a class="share-menu-link" :href="`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl())}`" target="_blank" rel="noopener" aria-label="Bagikan di Facebook" title="Facebook" @click="recordShare"><Facebook :size="16" /></a>
+              <a class="share-menu-link" :href="`https://wa.me/?text=${encodeURIComponent(`${shareText()} ${shareUrl()}`)}`" target="_blank" rel="noopener" aria-label="Bagikan ke WhatsApp" title="WhatsApp" @click="recordShare"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.198-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg></a>
+              <a class="share-menu-link" :href="`https://x.com/intent/tweet?text=${encodeURIComponent(shareText())}&url=${encodeURIComponent(shareUrl())}`" target="_blank" rel="noopener" aria-label="Bagikan di X" title="X" @click="recordShare"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231z"/></svg></a>
+              <a class="share-menu-link" :href="`https://www.threads.net/intent/post?text=${encodeURIComponent(`${shareText()} ${shareUrl()}`)}`" target="_blank" rel="noopener" aria-label="Bagikan di Threads" title="Threads" @click="recordShare"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.263 11.097c-.03-3.486-1.92-5.586-5.111-5.586-2.13 0-3.922.963-4.863 2.499l2.062 1.438c.535-.843 1.272-1.543 2.628-1.543 1.528 0 2.318.85 2.544 2.431a15 15 0 0 0-2.236-.173c-4.125 0-6.068 1.867-6.068 4.336s1.943 3.99 4.804 3.99c3.139 0 5.013-2.115 5.781-4.735.798.361 1.348 1.204 1.348 2.47 0 3.387-3.907 5.232-7.22 5.232-4.885 0-8.077-3.207-8.077-8.424 0-6.392 4.223-10.487 9.9-10.487 3.808 0 5.69 1.671 6.97 3.914l2.108-1.475C21.44 2.078 18.331 0 13.663 0 6.227 0 1.168 5.277 1.168 12.934c0 7 4.953 11.066 10.856 11.066 4.878 0 9.809-2.846 9.809-7.716 0-2.545-1.46-4.231-3.569-5.187m-6.33 4.855c-1.077 0-2.026-.512-2.026-1.453 0-1.483 1.822-1.934 3.606-1.934.678 0 1.34.045 1.927.173-.422 1.927-1.671 3.215-3.508 3.214Z"/></svg></a>
+              <a class="share-menu-link" :href="`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl())}`" target="_blank" rel="noopener" aria-label="Bagikan di LinkedIn" title="LinkedIn" @click="recordShare"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg></a>
+              <a class="share-menu-link" :href="`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl())}`" target="_blank" rel="noopener" aria-label="Bagikan di Facebook" title="Facebook" @click="recordShare"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg></a>
+              <button type="button" class="share-menu-link" aria-label="Bagikan di Instagram" title="Instagram" @click="shareInstagram"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 1 0 0 12.324 6.162 6.162 0 0 0 0-12.324zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.406-11.845a1.44 1.44 0 1 0 0 2.881 1.44 1.44 0 0 0 0-2.881z"/></svg></button>
               <button type="button" class="share-menu-link" aria-label="Salin tautan" title="Salin tautan" @click="copyLink"><Link2 :size="16" /></button>
             </div>
           </div>
@@ -403,7 +409,7 @@ watch(() => props.research.content, enhanceContent);
             :href="`/katalog/${research.id}/download`"
             target="_blank"
             download
-            class="article-action ml-auto bg-brand-emerald/10 text-brand-emerald hover:bg-brand-emerald hover:text-white"
+            class="pdf-quick-action article-action ml-auto bg-brand-emerald/10 text-brand-emerald hover:bg-brand-emerald hover:text-white"
           >
             <Download :size="15" /> Unduh PDF
           </a>
@@ -413,8 +419,8 @@ watch(() => props.research.content, enhanceContent);
         <div class="news-detail-layout mx-auto mt-10 max-w-[1180px] px-3 sm:mt-14 sm:px-6 lg:grid lg:grid-cols-[minmax(0,780px)_minmax(240px,1fr)] lg:gap-14 lg:px-0">
           <!-- Left Column: Rich Content / PDF Summary -->
           <section class="min-w-0">
-            <!-- PDF Download Box (for PDF format) -->
-            <div v-if="!isHtmlFormat" class="mb-10 border border-brand-border bg-brand-soft p-6 sm:p-8">
+            <!-- PDF Download Box -->
+            <div class="mb-10 border border-brand-border bg-brand-soft p-6 sm:p-8">
               <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
                 <div class="flex items-start gap-4">
                   <div class="grid size-12 shrink-0 place-items-center border border-brand-border bg-brand-paper text-brand-emerald">
@@ -456,51 +462,6 @@ watch(() => props.research.content, enhanceContent);
               </div>
             </div>
 
-            <!-- Comments Section -->
-            <section v-if="commentsOpen" class="mb-10 border border-brand-border bg-brand-surface p-6 sm:p-8" aria-labelledby="comments-title">
-              <div class="max-w-[780px]">
-                <h2 id="comments-title" class="text-2xl font-black tracking-[-.04em]">Komentar & Diskusi Analisis</h2>
-                <form class="mt-5" @submit.prevent="submitComment">
-                  <div v-if="!isLoggedIn" class="mb-3">
-                    <label class="block">
-                      <span class="font-mono text-[10px] font-bold uppercase tracking-[.1em] text-brand-muted">Nama Anda (Tamu)</span>
-                      <input
-                        v-model="form.guest_name"
-                        type="text"
-                        placeholder="Nama Lengkap"
-                        class="mt-1 block h-10 w-full border border-brand-border bg-brand-paper px-3 text-xs text-brand-ink outline-none focus:border-brand-emerald"
-                      />
-                    </label>
-                  </div>
-                  <label class="grid gap-2">
-                    <span class="font-mono text-[10px] font-bold uppercase tracking-[.1em] text-brand-muted">Tanggapan Anda</span>
-                    <textarea
-                      v-model="form.content"
-                      rows="4"
-                      required
-                      class="w-full border border-brand-border bg-brand-paper p-3 text-sm outline-none placeholder:text-brand-muted focus:border-brand-emerald"
-                      placeholder="Tulis pertanyaan seputar valuasi, proyeksi pendapatan, atau tesis investasi emiten ini."
-                    ></textarea>
-                  </label>
-                  <p v-if="form.errors.content" class="mt-2 text-xs text-red-600">{{ form.errors.content }}</p>
-                  <button class="mt-3 min-h-11 bg-brand-ink px-5 text-xs font-bold text-brand-paper transition hover:bg-brand-emerald" :disabled="form.processing">
-                    {{ form.processing ? 'Mengirim...' : 'Kirim Komentar' }}
-                  </button>
-                </form>
-
-                <ol v-if="research.comments?.length" class="mt-8 divide-y divide-brand-border border-t border-brand-border">
-                  <li v-for="comment in research.comments" :key="comment.id" class="py-5">
-                    <div class="flex flex-wrap justify-between gap-2 font-mono text-[10px]">
-                      <strong class="text-brand-ink">{{ comment.author_name }}</strong>
-                      <time class="text-brand-muted">{{ comment.date }}</time>
-                    </div>
-                    <p class="mt-2 whitespace-pre-wrap text-sm leading-6 text-brand-muted">{{ comment.content }}</p>
-                  </li>
-                </ol>
-                <p v-else class="mt-6 font-mono text-xs text-brand-muted">Belum ada diskusi untuk laporan ini. Jadilah yang pertama berkomentar.</p>
-              </div>
-            </section>
-
             <!-- Rich Body Content -->
             <div ref="researchRef" class="article-rich-content public-rich-content">
               <div v-if="research.content" v-html="research.content" />
@@ -538,6 +499,24 @@ watch(() => props.research.content, enhanceContent);
                 </Link>
               </div>
             </div>
+
+            <!-- Comments Section -->
+            <section id="research-comments" class="comments-section" aria-labelledby="comments-title">
+              <div class="comments-heading">
+                <div><p class="font-mono text-[10px] font-bold uppercase tracking-[.12em] text-brand-emerald">Diskusi pembaca</p><h2 id="comments-title" class="mt-2 text-[clamp(1.6rem,6vw,2.25rem)] font-black leading-none tracking-[-.05em]">Komentar</h2></div>
+                <div class="comments-count" :aria-label="`${research.comments_count ?? 0} komentar`"><MessageCircle :size="16" /><strong>{{ research.comments_count ?? 0 }}</strong><span>komentar</span></div>
+              </div>
+              <form v-if="isLoggedIn" class="comment-form" @submit.prevent="submitComment">
+                <label class="grid gap-2"><span class="font-mono text-[10px] font-bold uppercase tracking-[.1em] text-brand-muted">Tanggapan Anda</span><textarea v-model="form.content" rows="4" required class="comment-input" placeholder="Bagikan pandangan atau pertanyaan Anda."></textarea></label>
+                <p v-if="form.errors.content" class="mt-2 text-xs text-red-600">{{ form.errors.content }}</p>
+                <button type="submit" class="comment-submit" :disabled="form.processing">{{ form.processing ? 'Mengirim…' : 'Kirim komentar' }}</button>
+              </form>
+              <p v-else class="comment-login">Masuk untuk ikut berdiskusi. <Link href="/login">Masuk</Link></p>
+              <ol v-if="research.comments?.length" class="comments-list" aria-label="Daftar komentar">
+                <li v-for="comment in research.comments" :key="comment.id" class="comment-item"><div class="comment-avatar" aria-hidden="true">{{ comment.author_name?.charAt(0) }}</div><div class="min-w-0 flex-1"><div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"><strong class="text-sm text-brand-ink">{{ comment.author_name }}</strong><time class="font-mono text-[10px] text-brand-muted">{{ comment.date }}</time></div><p class="mt-2 whitespace-pre-wrap text-sm leading-6 text-brand-muted">{{ comment.content }}</p></div></li>
+              </ol>
+              <p v-else class="comments-empty">Belum ada komentar. Mulai diskusinya.</p>
+            </section>
           </section>
 
           <!-- Right Column: Sidebar (Summary & Related Reports) -->
@@ -665,7 +644,6 @@ watch(() => props.research.content, enhanceContent);
   color: var(--brand-ink);
   border-radius: 4px;
 }
-.share-menu-link svg { width: 16px; height: 16px; fill: currentColor; }
 .share-menu-link:hover { background: var(--brand-soft); color: var(--brand-emerald); }
 .share-menu-link::after { content: attr(title); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); white-space: nowrap; background: var(--brand-ink); color: var(--brand-paper); font-family: var(--font-mono); font-size: 9px; padding: 3px 7px; border-radius: 3px; opacity: 0; pointer-events: none; }
 .share-menu-link:hover::after { opacity: 1; }
@@ -816,6 +794,16 @@ watch(() => props.research.content, enhanceContent);
     align-items: end;
   }
 }
+.comments-section { margin-top:clamp(3rem,8vw,6rem); padding-top:1.5rem; border-top:2px solid var(--brand-ink); }
+.comments-heading { display:flex; align-items:end; justify-content:space-between; gap:1rem; padding-bottom:1.25rem; border-bottom:1px solid var(--brand-border); }
+.comments-count { display:inline-flex; flex:none; align-items:center; gap:.4rem; color:var(--brand-emerald); font-family:var(--font-mono); font-size:.68rem; text-transform:uppercase; letter-spacing:.08em; }
+.comments-count strong { font-size:1.05rem; letter-spacing:0; }
+.comment-form { margin-top:1.5rem; }
+.comment-input { width:100%; resize:vertical; border:1px solid var(--brand-border); background:var(--brand-paper); padding:.85rem 1rem; color:var(--brand-ink); font-size:.9rem; line-height:1.55; outline:none; }
+.comment-input::placeholder { color:var(--brand-muted); }.comment-input:focus { border-color:var(--brand-emerald); box-shadow:0 0 0 2px color-mix(in srgb, var(--brand-emerald) 18%, transparent); }
+.comment-submit { min-height:2.75rem; margin-top:.75rem; background:var(--brand-ink); padding:.65rem 1rem; color:var(--brand-paper); font-size:.75rem; font-weight:700; transition:background-color .18s ease, transform .18s ease; }.comment-submit:hover { background:var(--brand-emerald); color:#07110b; }.comment-submit:active { transform:translateY(1px); }.comment-submit:disabled { cursor:wait; opacity:.65; }
+.comment-login { margin-top:1.5rem; color:var(--brand-muted); font-size:.9rem; line-height:1.6; }.comment-login :deep(a) { color:var(--brand-emerald); font-weight:700; text-decoration:underline; text-underline-offset:.18em; }
+.comments-list { margin-top:1.5rem; border-top:1px solid var(--brand-border); }.comment-item { display:flex; gap:.75rem; padding:1.25rem 0; border-bottom:1px solid var(--brand-border); }.comment-avatar { display:grid; flex:none; place-items:center; width:2rem; height:2rem; background:var(--brand-soft); color:var(--brand-emerald); font-family:var(--font-mono); font-size:.75rem; font-weight:800; }.comments-empty { margin-top:1.5rem; color:var(--brand-muted); font-size:.9rem; }
 @media (max-width: 1023px) {
   .news-detail-layout { display: block; }
 }
@@ -823,18 +811,30 @@ watch(() => props.research.content, enhanceContent);
   header { padding: 2rem 1rem; }
   header h1 { overflow-wrap: anywhere; font-size: clamp(2rem, 9vw, 2.75rem); line-height: .96; letter-spacing: -.06em; }
   header h1 + p { margin-top: 1.5rem; }
-  figure img { aspect-ratio: 16 / 8; }
-  .article-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; padding: 0; }
-  .article-action, .article-stat { width: 100%; min-width: 0; justify-content: center; gap: .35rem; padding: .7rem .35rem; font-size: .58rem; letter-spacing: .04em; }
-  .article-actions > .relative { min-width: 0; }
-  .article-actions > .relative > .article-action { width: 100%; }
-  .article-actions > a { grid-column: 1 / -1; justify-content: center; margin: 0; }
+
+  .article-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; padding: 0; border-top: 1px solid var(--brand-border); }
+  .article-action, .article-stat { width: 100%; min-width: 0; min-height: 3rem; justify-content: flex-start; gap: .5rem; border-right: 1px solid var(--brand-border); border-bottom: 1px solid var(--brand-border); padding: .75rem; font-size: .6rem; letter-spacing: .04em; white-space: nowrap; }
+  .article-actions > .article-action:nth-child(even), .article-actions > .article-stat:nth-child(even), .article-actions > .relative:nth-child(even) .article-action { border-right: 0; }
+  .article-action svg, .article-stat svg { flex: none; }
+  .article-action:disabled { cursor: wait; opacity: .55; }
+  .article-actions > .relative { width: 100%; min-width: 0; }
+  .article-actions > .relative > .article-action { width: 100%; border-right: 0; }
+  .article-actions > .pdf-quick-action { grid-column: 1 / -1; min-height: 3.25rem; justify-content: center; margin: 0; border-right: 0; border-bottom: 0; background: color-mix(in srgb, var(--brand-emerald) 12%, transparent); font-size: .65rem; }
   .share-menu { position: fixed; right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom)); top: auto; left: 1rem; gap: .75rem; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
   .share-menu::-webkit-scrollbar { display: none; }
   .share-menu-link { width: 3rem; height: 3rem; }
   .news-detail-layout { margin-top: 2.5rem; }
   .article-rich-content :deep(p), .article-rich-content :deep(li) { font-size: 1rem; line-height: 1.78; }
   .article-rich-content :deep(h2) { margin-top: 2.75rem; font-size: clamp(1.55rem, 7vw, 2rem); }
+  .comments-section { margin-top: 3.5rem; padding-top: 1.25rem; }
+  .comments-heading { align-items: center; }
+  .comments-count { width: 2.5rem; height: 2.5rem; justify-content: center; border: 1px solid var(--brand-border); }
+  .comments-count span, .comments-count svg { display: none; }
+  .comment-form { margin-top: 1.25rem; }
+  .comment-input { padding: .9rem; }
+  .comment-input:not(input) { min-height: 7.5rem; }
+  .comment-submit { width: 100%; }
+  .comment-item { gap: .65rem; padding-block: 1.1rem; }
 }
 
 .scroll-top-button {

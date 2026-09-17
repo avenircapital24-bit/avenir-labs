@@ -549,6 +549,22 @@ class HomeController extends Controller
             ];
         });
 
+        $relatedArticles = Article::query()
+            ->where('status', 'published')
+            ->whereKeyNot($article->getKey())
+            ->when($article->category, fn ($query, $category) => $query
+                ->orderByRaw('CASE WHEN category = ? THEN 0 ELSE 1 END', [$category]))
+            ->orderByDesc('published_at')
+            ->limit(3)
+            ->get(['id', 'title', 'slug', 'category', 'published_at'])
+            ->map(fn ($item) => [
+                'id' => $item->id,
+                'title' => $item->title,
+                'slug' => $item->slug,
+                'category' => $item->category,
+                'published_at' => $item->published_at?->format('d M Y'),
+            ]);
+
         return Inertia::render('V2/ArtikelDetail', [
             'article' => [
                 'id' => $article->id,
@@ -573,7 +589,8 @@ class HomeController extends Controller
                 'likes_count' => $likesCount,
                 'shares_count' => $sharesCount,
                 'is_liked' => $isLiked,
-            ]
+            ],
+            'relatedArticles' => $relatedArticles,
         ])->withViewData([
                     'meta' => [
                         'title' => $article->resolved_seo_title . ' | Avenir Research',
