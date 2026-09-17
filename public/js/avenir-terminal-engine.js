@@ -4463,6 +4463,9 @@ function drawFlow(tk) {
   const win = tf > 0 ? D.daily.slice(-tf) : D.daily;
   const dates = win.map(d => d.date);
   const unit = metric === 'val' ? 'M' : 'rb lot';
+  const showPrice = FLOW.showPrice !== false;
+  const priceData = win.map(day => day.close || null);
+
   const series = focus.map((code, idx) => {
     let cum = 0;
     const data = win.map(day => {
@@ -4470,26 +4473,54 @@ function drawFlow(tk) {
       if (b) cum += metric === 'val' ? ((b.bval || 0) - (b.sval || 0)) : ((b.blot || 0) - (b.slot || 0));
       return metric === 'val' ? Math.round(cum / 1e9 * 100) / 100 : Math.round(cum / 1e3 * 10) / 10;
     });
-    return { label: code, data, borderColor: bfCol(idx), backgroundColor: bfCol(idx), borderWidth: 2, pointRadius: 0, tension: .18 };
+    return { label: code, data, borderColor: bfCol(idx), backgroundColor: bfCol(idx), borderWidth: 2, pointRadius: 0, tension: .18, yAxisID: 'y' };
   });
+
+  const chartDatasets = [];
+  if (showPrice) {
+    chartDatasets.push({
+      label: 'Price',
+      data: priceData,
+      borderColor: '#e0a940',
+      backgroundColor: 'rgba(224, 169, 64, 0.08)',
+      borderWidth: 2.5,
+      pointRadius: 0,
+      tension: .18,
+      yAxisID: 'yPrice'
+    });
+  }
+  chartDatasets.push(...series);
+
   if ($('flowBFHd')) $('flowBFHd').textContent =
-    (metric === 'val' ? 'akumulasi nilai net' : 'akumulasi lot net') + ' per broker · ' +
+    (showPrice ? 'grafik harga & ' : '') + (metric === 'val' ? 'akumulasi nilai net' : 'akumulasi lot net') + ' per broker · ' +
     dates.length + ' sesi' + (dates.length ? ' (' + dates[0] + ' → ' + dates[dates.length - 1] + ')' : '');
 
   if (has && $('flowBrokerChart')) {
     FLOW.charts.push(new Chart($('flowBrokerChart'), { type: 'line',
-      data: { labels: dates, datasets: series },
+      data: { labels: dates, datasets: chartDatasets },
       options: { responsive: true, maintainAspectRatio: false, animation: false,
         interaction: { mode: 'index', intersect: false },
         plugins: { legend: { display: false },
-          tooltip: { callbacks: { label: c => c.dataset.label + '  ' + c.formattedValue + ' ' + unit } } },
-        scales: { x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6, maxRotation: 0, autoSkip: true } },
-          y: { ...grid, ticks: { color: C.mut, callback: v => v + ' ' + unit } } } } }));
+          tooltip: { callbacks: { label: c => c.dataset.label === 'Price' ? 'Price: Rp ' + (c.raw ? Number(c.raw).toLocaleString('id-ID') : '—') : c.dataset.label + '  ' + c.formattedValue + ' ' + unit } } },
+        scales: {
+          x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6, maxRotation: 0, autoSkip: true } },
+          y: { ...grid, position: 'left', ticks: { color: C.mut, callback: v => v + ' ' + unit } },
+          ...(showPrice ? {
+            yPrice: {
+              position: 'right',
+              grid: { drawOnChartArea: false },
+              ticks: { color: '#e0a940', callback: v => 'Rp ' + Number(v).toLocaleString('id-ID') }
+            }
+          } : {})
+        } } }));
   }
 
   if ($('flowChips')) {
     const semua = rowsAll.slice().sort((a, b) => (b.bval + b.sval) - (a.bval + a.sval));
+    const priceChip = `<span class="fl-chip${showPrice ? ' on' : ''}" data-price="1" style="border-color:#e0a940;color:#e0a940;cursor:pointer">` +
+      `<i style="background:#e0a940"></i>Price${showPrice ? '<b class="x">×</b>' : ''}</span>`;
     $('flowChips').innerHTML =
+      priceChip +
       focus.map((c, i) => `<span class="fl-chip" data-c="${c}" style="border-color:${bfCol(i)};color:${bfCol(i)}">` +
         `<i style="background:${bfCol(i)}"></i>${c}<b class="x">×</b></span>`).join('') +
       `<button class="fl-add" id="flAdd">+</button>` +
@@ -4521,6 +4552,12 @@ function drawFlow(tk) {
   if ($('flowChips') && !$('flowChips').dataset.wired) {
     $('flowChips').dataset.wired = '1';
     $('flowChips').addEventListener('click', e => {
+      const priceBtn = e.target.closest('[data-price]');
+      if (priceBtn) {
+        FLOW.showPrice = FLOW.showPrice === false ? true : false;
+        drawFlow(FLOW.active);
+        return;
+      }
       const add = e.target.closest('[data-add]');
       if (add) { FLOW.pick = [...FLOW.pick, add.dataset.add]; drawFlow(FLOW.active); return; }
       if (e.target.closest('#flAdd')) {
