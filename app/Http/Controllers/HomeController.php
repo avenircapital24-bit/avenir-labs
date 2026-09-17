@@ -961,38 +961,47 @@ class HomeController extends Controller
      */
     public function mitra()
     {
-        $contributors = \App\Models\Partner::with(['user' => function($q) {
-            $q->withCount([
-                'articles as articles_count' => function ($query) {
-                    $query->where('status', 'published');
-                },
-                'researches as researches_count'
-            ]);
-        }])->where('is_verified', true)->get()->map(function ($partner) {
-            $user = $partner->user;
-            $kanal = [];
-            if ($user->researches_count > 0) {
-                $kanal[] = 'Katalog';
-            }
-            if ($user->articles_count > 0) {
-                $kanal[] = 'Artikel';
-            }
-            $kanalStr = empty($kanal) ? '-' : implode(' & ', $kanal);
-            
-            $specializations = is_array($partner->specializations) 
-                                ? $partner->specializations 
-                                : (json_decode($partner->specializations, true) ?? []);
-                                
-            return [
-                'id' => $user->id,
-                'name' => $user->name,
-                'avatar' => $user->profile_photo_url,
-                'role' => 'Research Partner',
-                'specializations' => $specializations,
-                'konten_terbit' => $user->articles_count + $user->researches_count,
-                'kanal' => $kanalStr,
-            ];
-        });
+        $contributors = \App\Models\Partner::whereHas('user')
+            ->with(['user' => function($q) {
+                $q->withCount([
+                    'articles as articles_count' => function ($query) {
+                        $query->where('status', 'published');
+                    },
+                    'researches as researches_count'
+                ]);
+            }])
+            ->where('is_verified', true)
+            ->get()
+            ->filter(fn ($partner) => $partner->user !== null)
+            ->map(function ($partner) {
+                $user = $partner->user;
+                $kanal = [];
+                $researchesCount = $user->researches_count ?? 0;
+                $articlesCount = $user->articles_count ?? 0;
+
+                if ($researchesCount > 0) {
+                    $kanal[] = 'Katalog';
+                }
+                if ($articlesCount > 0) {
+                    $kanal[] = 'Artikel';
+                }
+                $kanalStr = empty($kanal) ? '-' : implode(' & ', $kanal);
+                
+                $specializations = is_array($partner->specializations) 
+                                    ? $partner->specializations 
+                                    : (json_decode($partner->specializations, true) ?? []);
+                                    
+                return [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'avatar' => $user->profile_photo_url,
+                    'role' => 'Research Partner',
+                    'specializations' => $specializations,
+                    'konten_terbit' => $articlesCount + $researchesCount,
+                    'kanal' => $kanalStr,
+                ];
+            })
+            ->values();
 
         return Inertia::render('V2/Partners', [
             'contributors' => $contributors
