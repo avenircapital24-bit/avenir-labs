@@ -506,57 +506,57 @@ const getHeatmapClass = (day, hour) => {
       <!-- Top 10 Lists -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <!-- Top 10 Research -->
-        <div class="bg-[#121614] border border-emerald-950/30 rounded-2xl p-6 shadow-xl flex flex-col">
+        <div class="bg-[#121614] border border-emerald-950/30 rounded-2xl p-4 sm:p-6 shadow-xl flex flex-col">
           <div>
-            <h3 class="text-lg font-bold text-white">Top 10 Riset Paling Banyak Dilihat</h3>
+            <h3 class="text-base sm:text-lg font-bold text-white">Top 10 Riset Paling Banyak Dilihat</h3>
             <p class="text-xs text-slate-500">RANKING · Berdasarkan unique views · Excluded Tim Avenir</p>
           </div>
           
-          <div class="mt-6 space-y-4 flex-1">
+          <div class="mt-6 space-y-3.5 sm:space-y-4 flex-1">
             <div v-if="filteredResearch.length === 0" class="text-sm text-slate-500">Belum ada data views.</div>
-            <div v-for="(item, i) in filteredResearch" :key="item.id" class="flex items-center gap-4">
-              <div class="w-6 h-6 rounded bg-[#090b0a] border border-emerald-950/50 flex items-center justify-center text-xs font-bold text-slate-400">{{ i + 1 }}</div>
-              <div class="flex-1">
-                <div class="flex items-center justify-between mb-1.5">
-                  <div class="flex items-center gap-2">
-                    <span class="text-sm font-bold text-white truncate max-w-[200px]" :title="item.title">{{ item.title || item.ticker }}</span>
-                    <span v-if="item.author_type" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">{{ item.author_type }}</span>
+            <div v-for="(item, i) in filteredResearch" :key="item.id" class="flex items-center gap-3 sm:gap-4">
+              <div class="w-6 h-6 rounded bg-[#090b0a] border border-emerald-950/50 flex items-center justify-center text-xs font-bold text-slate-400 shrink-0">{{ i + 1 }}</div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between mb-1.5 gap-2">
+                  <div class="flex items-center gap-2 min-w-0 flex-1">
+                    <span class="text-xs sm:text-sm font-bold text-white truncate" :title="item.title">{{ item.title || item.ticker }}</span>
+                    <span v-if="item.author_type" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0 truncate max-w-[110px]">{{ item.author_type }}</span>
                   </div>
-                  <div class="text-sm font-bold font-mono text-white">{{ item.views_count.toLocaleString('id-ID') }}</div>
+                  <div class="text-xs sm:text-sm font-bold font-mono text-white shrink-0">{{ item.views_count.toLocaleString('id-ID') }} <span class="text-[10px] text-slate-500 font-normal sm:hidden">views</span></div>
                 </div>
                 <div class="w-full bg-[#090b0a] h-1.5 rounded overflow-hidden">
                   <div class="bg-emerald-500 h-full rounded transition-all duration-500" :style="{ width: ((item.views_count / maxResearchViews) * 100) + '%' }"></div>
                 </div>
               </div>
-              <div class="w-16 text-right text-[10px] text-slate-500 font-semibold">{{ item.views_count.toLocaleString('id-ID') }} views</div>
+              <div class="hidden sm:block w-16 text-right text-[10px] text-slate-500 font-semibold shrink-0">{{ item.views_count.toLocaleString('id-ID') }} views</div>
             </div>
           </div>
         </div>
 
         <!-- Top 10 Articles -->
-        <div class="bg-[#121614] border border-emerald-950/30 rounded-2xl p-6 shadow-xl flex flex-col">
+        <div class="bg-[#121614] border border-emerald-950/30 rounded-2xl p-4 sm:p-6 shadow-xl flex flex-col">
           <div>
-            <h3 class="text-lg font-bold text-white">Top 10 Artikel Paling Banyak Dilihat</h3>
+            <h3 class="text-base sm:text-lg font-bold text-white">Top 10 Artikel Paling Banyak Dilihat</h3>
             <p class="text-xs text-slate-500">RANKING · Berdasarkan unique views · Excluded Tim Avenir</p>
           </div>
           
-          <div class="mt-6 space-y-4 flex-1">
+          <div class="mt-6 space-y-3.5 sm:space-y-4 flex-1">
             <div v-if="topArticles.length === 0" class="text-sm text-slate-500">Belum ada data views.</div>
-            <div v-for="(item, i) in topArticles" :key="item.id" class="flex items-center gap-4">
-              <div class="w-6 h-6 rounded bg-[#090b0a] border border-emerald-950/50 flex items-center justify-center text-xs font-bold text-slate-400">{{ i + 1 }}</div>
-              <div class="flex-1">
-                <div class="flex items-center justify-between mb-1.5">
-                  <div class="flex items-center gap-2">
-                    <span class="text-sm font-bold text-white truncate max-w-[200px]" :title="item.title">{{ item.title || item.ticker }}</span>
-                    <span v-if="item.author_type" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">{{ item.author_type }}</span>
+            <div v-for="(item, i) in topArticles" :key="item.id" class="flex items-center gap-3 sm:gap-4">
+              <div class="w-6 h-6 rounded bg-[#090b0a] border border-emerald-950/50 flex items-center justify-center text-xs font-bold text-slate-400 shrink-0">{{ i + 1 }}</div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between mb-1.5 gap-2">
+                  <div class="flex items-center gap-2 min-w-0 flex-1">
+                    <span class="text-xs sm:text-sm font-bold text-white truncate" :title="item.title">{{ item.title || item.ticker }}</span>
+                    <span v-if="item.author_type" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0 truncate max-w-[110px]">{{ item.author_type }}</span>
                   </div>
-                  <div class="text-sm font-bold font-mono text-white">{{ item.views_count.toLocaleString('id-ID') }}</div>
+                  <div class="text-xs sm:text-sm font-bold font-mono text-white shrink-0">{{ item.views_count.toLocaleString('id-ID') }} <span class="text-[10px] text-slate-500 font-normal sm:hidden">views</span></div>
                 </div>
                 <div class="w-full bg-[#090b0a] h-1.5 rounded overflow-hidden">
                   <div class="bg-emerald-500 h-full rounded transition-all duration-500" :style="{ width: ((item.views_count / maxArticleViews) * 100) + '%' }"></div>
                 </div>
               </div>
-              <div class="w-16 text-right text-[10px] text-slate-500 font-semibold">{{ item.views_count.toLocaleString('id-ID') }} views</div>
+              <div class="hidden sm:block w-16 text-right text-[10px] text-slate-500 font-semibold shrink-0">{{ item.views_count.toLocaleString('id-ID') }} views</div>
             </div>
           </div>
         </div>
