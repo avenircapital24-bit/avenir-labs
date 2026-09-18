@@ -194,8 +194,29 @@ watch(() => props.article.content, enhanceContent);
 .sentiment-badge { @apply inline-flex items-center border border-current px-2 py-[.3rem] font-extrabold; }
 .scroll-top-button { @apply fixed bottom-4 right-4 z-40 grid size-11 place-items-center border border-brand-border bg-brand-ink text-brand-paper shadow-[0_10px_24px_rgba(0,0,0,.2)] transition duration-200 hover:-translate-y-0.5 hover:bg-brand-emerald hover:text-[#07110b]; }
 .article-feedback { @apply fixed bottom-4 left-1/2 z-60 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 border border-brand-border bg-brand-surface px-4 py-3 text-[.8rem] text-brand-ink shadow-[0_10px_30px_rgba(0,0,0,.15)]; }.feedback-enter-active,.feedback-leave-active { @apply transition duration-200; }.feedback-enter-from,.feedback-leave-to { @apply translate-y-2 opacity-0; }
+.article-rich-content :deep([style*="background"]),
+.article-rich-content :deep([style*="background-color"]),
+.article-rich-content :deep(.bg-dark),
+.article-rich-content :deep(.dark-card),
+.article-rich-content :deep(.panel) {
+  color: #e6edf3 !important;
+}
+.article-rich-content :deep([style*="background"]) *,
+.article-rich-content :deep([style*="background-color"]) *,
+.article-rich-content :deep(.bg-dark) *,
+.article-rich-content :deep(.dark-card) *,
+.article-rich-content :deep(.panel) * {
+  color: inherit !important;
+}
 @media (max-width:1023px) { .article-detail-layout { @apply block; } }
 @media (max-width:639px) {
+  header h1 {
+    font-size: clamp(1.35rem, 5.5vw, 1.75rem) !important;
+    line-height: 1.15 !important;
+    letter-spacing: -0.03em !important;
+    font-weight: 800 !important;
+    margin-top: 0.75rem !important;
+  }
   .article-rich-content :deep(div),
   .article-rich-content :deep(section),
   .article-rich-content :deep(blockquote),

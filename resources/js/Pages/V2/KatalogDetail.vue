@@ -823,7 +823,27 @@ watch(() => props.research.content, enhanceContent);
   .share-menu { position: fixed; right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom)); top: auto; left: 1rem; gap: .75rem; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
   .share-menu::-webkit-scrollbar { display: none; }
   .share-menu-link { width: 3rem; height: 3rem; }
-  .news-detail-layout { margin-top: 2.5rem; }
+.article-rich-content :deep([style*="background"]),
+.article-rich-content :deep([style*="background-color"]),
+.article-rich-content :deep(.bg-dark),
+.article-rich-content :deep(.dark-card),
+.article-rich-content :deep(.panel) {
+  color: #e6edf3 !important;
+}
+.article-rich-content :deep([style*="background"]) *,
+.article-rich-content :deep([style*="background-color"]) *,
+.article-rich-content :deep(.bg-dark) *,
+.article-rich-content :deep(.dark-card) *,
+.article-rich-content :deep(.panel) * {
+  color: inherit !important;
+}
+@media (max-width: 639px) {
+  header h1, .research-header h1 {
+    font-size: clamp(1.35rem, 5.5vw, 1.75rem) !important;
+    line-height: 1.15 !important;
+    letter-spacing: -0.03em !important;
+    font-weight: 800 !important;
+  }
   .article-rich-content :deep(div),
   .article-rich-content :deep(section),
   .article-rich-content :deep(blockquote),
