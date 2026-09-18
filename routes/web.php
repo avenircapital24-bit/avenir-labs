@@ -203,8 +203,8 @@ Route::get('/dashboard', function () {
     } elseif ($user->hasRole('mitra')) {
         return redirect()->route('mitra.dashboard');
     }
-    // Fallback for standard users without specific dashboard
-    return Inertia::render('User/Dashboard', ['user' => $user]);
+    // Redirect standard verified user to home (/)
+    return redirect('/');
 })->middleware(['auth', 'verified'])->name('dashboard');
 
 Route::middleware('auth')->group(function () {
