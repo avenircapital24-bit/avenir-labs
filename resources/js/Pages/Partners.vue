@@ -377,7 +377,7 @@ const props = defineProps({
 .contributor-page-wrapper {
   background-color: #050907;
   color: #cbd5e1;
-  font-family: 'Inter', 'Roboto', sans-serif;
+  font-family: Arial, Arimo, sans-serif;
   min-height: 100vh;
   position: relative;
   overflow-x: hidden;

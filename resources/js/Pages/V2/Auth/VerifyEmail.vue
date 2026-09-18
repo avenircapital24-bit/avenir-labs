@@ -86,7 +86,7 @@ const verificationLinkSent = computed(
 <style scoped>
 :global(html) { scroll-behavior: smooth; background: #ffffff !important; }
 :global(body) { margin: 0; background: #ffffff !important; }
-.verify-page { --emerald: #008f5a; --ink: #111713; --paper: #ffffff; --muted: #667069; min-height: 100dvh; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); font-family: 'Roboto', Arial, sans-serif; font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+.verify-page { --emerald: #008f5a; --ink: #111713; --paper: #ffffff; --muted: #667069; min-height: 100dvh; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); font-family: Arial, Arimo, sans-serif; font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
 .verify-page *, .verify-page *::before, .verify-page *::after { box-sizing: border-box; border-radius: 0 !important; }
 .verify-page a, .verify-page button { color: inherit; }
 .verify-page a:focus-visible, .verify-page button:focus-visible { outline: 3px solid var(--emerald); outline-offset: 3px; }
@@ -110,7 +110,7 @@ const verificationLinkSent = computed(
 .logout-link:hover { color: var(--emerald); border-color: var(--emerald); }
 .verify-note { padding: 0 0 4px; }
 .mail-illustration { position: relative; aspect-ratio: 1.48; width: min(100%, 320px); margin: 0 0 28px auto; overflow: hidden; border: 1px solid var(--ink); background: var(--paper); }
-.mail-stamp { position: absolute; top: 20px; right: 20px; display: grid; place-items: center; width: 42px; height: 50px; border: 1px solid var(--emerald); color: var(--emerald); font-family: Georgia, serif; font-size: 13px; }
+.mail-stamp { position: absolute; top: 20px; right: 20px; display: grid; place-items: center; width: 42px; height: 50px; border: 1px solid var(--emerald); color: var(--emerald); font-family: Arial, Arimo, sans-serif; font-size: 13px; }
 .mail-line { position: absolute; left: 24px; top: 52px; width: 34%; height: 1px; background: var(--ink); }
 .mail-line-long { top: 34px; width: 45%; }
 .mail-fold { position: absolute; inset: 42% -15% -54%; border: 1px solid var(--ink); background: var(--paper); transform: rotate(45deg); }

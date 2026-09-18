@@ -88,10 +88,6 @@
         </script>
         @endif
 
-        <!-- Fonts -->
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
-
         <!-- Favicon -->
         <link rel="shortcut icon" href="/favicon.ico?v=2" type="image/x-icon">
         <link rel="icon" href="/favicon.png?v=2" type="image/png" sizes="64x64">
@@ -116,7 +112,7 @@
 
         <!-- SEO / Bot Fallback for AdSense and Search Engines -->
         <noscript>
-            <div style="padding: 20px; font-family: sans-serif; color: #333; background: #fff;">
+            <div style="padding: 20px; font-family: Arial, Arimo, sans-serif; color: #333; background: #fff;">
                 <h1>Avenir Research</h1>
                 <p>Avenir Research (researchavenir.com) adalah platform riset ekuitas dan inteligensi pasar modal Indonesia yang didedikasikan untuk memberikan data komprehensif, analisis mendalam, dan proyeksi pasar berstandar institusi kepada para investor dan profesional keuangan.</p>
                 <p>Kami menyajikan publikasi eksklusif mulai dari Outlook IHSG, analisis sektor industri perbankan, energi, dan konsumen, hingga ringkasan aksi korporasi emiten yang tercatat di Bursa Efek Indonesia (BEI).</p>
@@ -140,7 +136,7 @@
                 if (window.__vue_mounted) return;
                 var appEl = document.getElementById('app');
                 if (appEl && (!appEl.children || appEl.children.length === 0 || (appEl.children.length === 1 && appEl.children[0].id === 'inertia-loader-fallback'))) {
-                    appEl.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80vh;padding:24px;text-align:center;color:#e2e8f0;font-family:sans-serif;">' +
+                    appEl.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80vh;padding:24px;text-align:center;color:#e2e8f0;font-family:Arial,Arimo,sans-serif;">' +
                         '<div style="width:44px;height:44px;border:3px solid rgba(16,185,129,0.2);border-top-color:#10b981;border-radius:50%;animation:spin 0.8s linear infinite;margin-bottom:16px;"></div>' +
                         '<div style="font-size:16px;font-weight:600;margin-bottom:6px;">Avenir Research</div>' +
                         '<div style="font-size:13px;color:#94a3b8;margin-bottom:20px;">Memuat aplikasi pada peramban seluler...</div>' +

@@ -631,7 +631,7 @@ const handleCloseModal = () => {
   overflow-x: clip;
   background: var(--paper);
   color: var(--ink);
-  font-family: 'Roboto', Arial, sans-serif;
+  font-family: Arial, Arimo, sans-serif;
   font-size: 16px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -937,7 +937,7 @@ const handleCloseModal = () => {
   --muted: #a6b2aa;
   --emerald: #25a873;
   color-scheme: dark;
-  font-family: 'Roboto', Arial, sans-serif;
+  font-family: Arial, Arimo, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   text-rendering: optimizeLegibility;

@@ -97,7 +97,7 @@ onBeforeUnmount(() => window.removeEventListener('scroll', updateScrollTop));
     <main id="news-detail-main" tabindex="-1" class="mx-auto w-full max-w-[1440px] border-x border-brand-border bg-brand-surface">
       <article class="pb-14 sm:pb-20">
         <nav class="flex min-h-12 items-center gap-2 border-b border-brand-border px-3 font-mono text-[10px] font-bold uppercase tracking-[.1em] text-brand-muted sm:px-6" aria-label="Breadcrumb"><Link href="/" class="transition hover:text-brand-emerald">Beranda</Link><span aria-hidden="true">/</span><Link href="/news" class="transition hover:text-brand-emerald">Market News</Link><span aria-hidden="true">/</span><span class="truncate text-brand-ink" aria-current="page">{{ news.category || 'Berita' }}</span></nav>
-        <header class="border-b-2 border-brand-ink px-3 py-10 sm:px-6 sm:py-14">
+        <header class="news-detail-hero border-b-2 border-brand-ink px-3 py-10 sm:px-6 sm:py-14">
           <div class="max-w-full sm:max-w-[1050px]"><div class="flex flex-wrap items-center gap-x-3 gap-y-2 font-mono text-[10px] font-bold uppercase tracking-[.12em]"><span v-if="news.category" class="text-brand-emerald">{{ news.category }}</span><span v-if="news.is_paid" class="inline-flex items-center gap-1.5 border border-brand-emerald/45 px-2 py-1 text-brand-emerald"><LockKeyhole :size="11" /> Premium</span><span v-if="news.sentiment" class="sentiment-badge" :class="sentimentTone">{{ sentimentLabel }}</span></div><h1 class="mt-5 max-w-full text-[clamp(2rem,4.5vw,4.5rem)] font-black leading-[.96] tracking-[-.06em] text-brand-ink sm:max-w-[22ch]">{{ news.title }}</h1><div class="mt-8 flex flex-wrap gap-x-3 gap-y-2 font-mono text-[10px] leading-5 text-brand-muted"><span>Oleh {{ author }}</span><span aria-hidden="true">/</span><time>{{ news.published_at || 'Terbaru' }}</time><span v-if="news.source" aria-hidden="true">/</span><span v-if="news.source">{{ news.source }}</span></div></div>
         </header>
         <figure v-if="news.cover_image" class="border-b border-brand-border bg-brand-soft">
@@ -172,9 +172,9 @@ onBeforeUnmount(() => window.removeEventListener('scroll', updateScrollTop));
 @media (min-width:640px) { .premium-gate { grid-template-columns:minmax(0,1fr) minmax(13rem,.52fr); align-items:end; } }
 @media (max-width:639px) {
   main { border-inline:0; }
-  header { padding:2rem 1rem; }
-  header h1 { overflow-wrap:anywhere; font-size:clamp(2rem,9vw,2.75rem); line-height:.96; letter-spacing:-.06em; }
-  header h1 + div { margin-top:1.5rem; }
+  .news-detail-hero { padding:2rem 1rem; }
+  .news-detail-hero h1 { overflow-wrap:anywhere; font-size:clamp(2rem,9vw,2.75rem); line-height:.96; letter-spacing:-.06em; }
+  .news-detail-hero h1 + div { margin-top:1.5rem; }
   .news-actions { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); width:100%; margin:0; padding:0; }
   .news-actions > .relative { min-width:0; }
   .news-action,.news-stat { width:100%; min-width:0; justify-content:center; gap:.35rem; padding:.7rem .35rem; font-size:.58rem; letter-spacing:.04em; }
