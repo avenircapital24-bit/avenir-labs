@@ -201,12 +201,28 @@ watch(() => props.article.content, enhanceContent);
 .article-rich-content :deep(.panel) {
   color: #e6edf3 !important;
 }
-.article-rich-content :deep([style*="background"]) *,
-.article-rich-content :deep([style*="background-color"]) *,
+.article-rich-content :deep([style*="background"]) p,
+.article-rich-content :deep([style*="background"]) li,
+.article-rich-content :deep([style*="background"]) span,
+.article-rich-content :deep([style*="background"]) div,
+.article-rich-content :deep([style*="background"]) strong,
+.article-rich-content :deep([style*="background"]) h1,
+.article-rich-content :deep([style*="background"]) h2,
+.article-rich-content :deep([style*="background"]) h3,
+.article-rich-content :deep([style*="background"]) h4,
+.article-rich-content :deep([style*="background-color"]) p,
+.article-rich-content :deep([style*="background-color"]) li,
+.article-rich-content :deep([style*="background-color"]) span,
+.article-rich-content :deep([style*="background-color"]) div,
+.article-rich-content :deep([style*="background-color"]) strong,
+.article-rich-content :deep([style*="background-color"]) h1,
+.article-rich-content :deep([style*="background-color"]) h2,
+.article-rich-content :deep([style*="background-color"]) h3,
+.article-rich-content :deep([style*="background-color"]) h4,
 .article-rich-content :deep(.bg-dark) *,
 .article-rich-content :deep(.dark-card) *,
 .article-rich-content :deep(.panel) * {
-  color: inherit !important;
+  color: #e6edf3 !important;
 }
 @media (max-width:1023px) { .article-detail-layout { @apply block; } }
 @media (max-width:639px) {
@@ -217,14 +233,19 @@ watch(() => props.article.content, enhanceContent);
     font-weight: 800 !important;
     margin-top: 0.75rem !important;
   }
+  .article-rich-content :deep([style*="background"]),
+  .article-rich-content :deep([style*="background-color"]),
+  .article-rich-content :deep([style*="padding"]),
   .article-rich-content :deep(div),
   .article-rich-content :deep(section),
   .article-rich-content :deep(blockquote),
   .article-rich-content :deep(.card),
   .article-rich-content :deep(.box),
   .article-rich-content :deep(.panel) {
-    padding-left: 0.85rem !important;
-    padding-right: 0.85rem !important;
+    padding-left: 0.75rem !important;
+    padding-right: 0.75rem !important;
+    padding-top: 1rem !important;
+    padding-bottom: 1rem !important;
     margin-left: 0 !important;
     margin-right: 0 !important;
     width: 100% !important;
