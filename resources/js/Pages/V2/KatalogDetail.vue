@@ -125,6 +125,13 @@ const enhanceContent = async () => {
     }
   });
 
+  container.querySelectorAll('p, div').forEach((el) => {
+    const text = el.textContent.trim();
+    if (/^(sumber|source|catatan|ket\.|keterangan|data:)/i.test(text)) {
+      el.classList.add('article-caption-source');
+    }
+  });
+
   const scripts = Array.from(container.querySelectorAll('script'));
   for (const oldScript of scripts) {
     const srcAttr = oldScript.getAttribute('src');

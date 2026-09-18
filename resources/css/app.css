@@ -728,13 +728,39 @@ html :where(
 .public-rich-content [class*="-quote"] cite { display: block; margin-top: 12px; color: #d97706 !important; font-size: 11px; font-style: normal; font-weight: 850; letter-spacing: 0.12em; text-transform: uppercase; }
 .public-rich-content [class*="-fig"] { margin: 36px auto 38px; max-width: 940px; }
 .public-rich-content [class*="-fig"] img { display: block; width: 100%; height: auto; border: 1px solid var(--brand-border); border-radius: 3px; }
-.public-rich-content [class*="-cap"] { margin: 10px 0 0; color: var(--brand-muted) !important; font-size: 12px; line-height: 1.6; text-align: left; }
-.public-rich-content [class*="-cap"] b { color: var(--brand-ink) !important; font-weight: 700; }
+.public-rich-content [class*="-cap"],
+.public-rich-content [class*="-src"],
+.public-rich-content [class*="-disc"],
+.public-rich-content figcaption,
+.public-rich-content .article-caption-source,
+.public-rich-content .art-sources,
+.public-rich-content .art-source,
+.public-rich-content .ss-src {
+  margin: 8px 0 24px;
+  color: var(--brand-muted) !important;
+  font-size: 13px !important;
+  line-height: 1.55 !important;
+  font-style: italic !important;
+  text-align: left;
+  display: block;
+}
+.public-rich-content [class*="-cap"] *,
+.public-rich-content [class*="-src"] *,
+.public-rich-content [class*="-disc"] *,
+.public-rich-content figcaption *,
+.public-rich-content .article-caption-source *,
+.public-rich-content .art-sources *,
+.public-rich-content .art-source *,
+.public-rich-content .ss-src * {
+  font-size: inherit !important;
+  line-height: inherit !important;
+  color: inherit !important;
+  font-style: inherit !important;
+}
+.public-rich-content [class*="-cap"] b,
+.public-rich-content .article-caption-source b { color: var(--brand-ink) !important; font-weight: 700; }
 .public-rich-content [class*="-take"] { margin: 36px 0 26px; padding: 22px 26px; border: 1px solid var(--brand-border); background: var(--brand-soft); }
 .public-rich-content [class*="-take-label"] { margin-bottom: 12px; color: #d97706 !important; font-size: 11px; font-weight: 850; letter-spacing: 0.14em; text-transform: uppercase; }
-.public-rich-content [class*="-src"] { margin-top: 32px; padding-top: 18px; border-top: 1px solid var(--brand-border); color: var(--brand-muted) !important; font-size: 12px; line-height: 1.75; text-align: left; }
-.public-rich-content [class*="-src"] ol, .public-rich-content [class*="-src"] li { color: var(--brand-muted) !important; }
-.public-rich-content [class*="-disc"] { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--brand-border); color: var(--brand-muted) !important; font-size: 11.5px; line-height: 1.65; text-align: left; }
 
 /* Dark mode accents for rich content */
 html[data-theme='dark'] .public-rich-content [class*="-eyebrow"],

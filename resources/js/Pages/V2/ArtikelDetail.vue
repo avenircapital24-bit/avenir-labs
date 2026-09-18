@@ -50,6 +50,12 @@ const enhanceContent = async () => {
       wrapper.appendChild(table);
     }
   });
+  container.querySelectorAll('p, div').forEach((el) => {
+    const text = el.textContent.trim();
+    if (/^(sumber|source|catatan|ket\.|keterangan|data:)/i.test(text)) {
+      el.classList.add('article-caption-source');
+    }
+  });
   for (const oldScript of Array.from(container.querySelectorAll('script'))) {
     if (oldScript.src && document.querySelector(`script[src="${oldScript.src}"]`)) { oldScript.remove(); continue; }
     const script = document.createElement('script');
@@ -360,8 +366,33 @@ watch(() => props.article.content, enhanceContent);
 }
 .article-rich-content :deep([class*="-cap"]),
 .article-rich-content :deep([class*="-src"]),
-.article-rich-content :deep([class*="-disc"]) {
+.article-rich-content :deep([class*="-disc"]),
+.article-rich-content :deep(figcaption),
+.article-rich-content :deep(.article-caption-source),
+.article-rich-content :deep(.art-sources),
+.article-rich-content :deep(.art-source),
+.article-rich-content :deep(.ss-src) {
+  font-size: 0.8125rem !important;
+  line-height: 1.55 !important;
   color: var(--brand-muted) !important;
+  margin-top: 0.5rem !important;
+  margin-bottom: 2rem !important;
+  font-style: italic !important;
+  display: block !important;
+  text-align: left !important;
+}
+.article-rich-content :deep([class*="-cap"]) *,
+.article-rich-content :deep([class*="-src"]) *,
+.article-rich-content :deep([class*="-disc"]) *,
+.article-rich-content :deep(figcaption) *,
+.article-rich-content :deep(.article-caption-source) *,
+.article-rich-content :deep(.art-sources) *,
+.article-rich-content :deep(.art-source) *,
+.article-rich-content :deep(.ss-src) * {
+  font-size: inherit !important;
+  line-height: inherit !important;
+  color: inherit !important;
+  font-style: inherit !important;
 }
 .article-rich-content :deep([class*="-take-label"]) {
   color: #d97706 !important;
