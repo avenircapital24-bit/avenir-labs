@@ -68,7 +68,7 @@ header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex
 .sg .it b{font-size:12px;color:var(--text)}
 .sg .it span{color:var(--text-dimmer);font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-/* ===== STICKY TABNAV WRAPPER ===== */
+/* ===== STICKY TABNAV WRAPPER & MOBILE ARROWS ===== */
 .tabnav-wrapper {
   position: sticky;
   top: 80px;
@@ -78,7 +78,49 @@ header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex
   -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--border);
   margin-bottom: 20px;
-  padding: 0 4px;
+  padding: 0 30px;
+  position: relative;
+}
+
+.tabnav-arrow-btn {
+  display: flex;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 10;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  background: #0d1613;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: all 0.18s ease;
+  padding: 0;
+  flex-shrink: 0;
+}
+.tabnav-arrow-btn:hover,
+.tabnav-arrow-btn:active {
+  background: var(--green);
+  color: #001b0b;
+  border-color: var(--green);
+}
+.tabnav-arrow-btn.left-arrow {
+  left: 3px;
+}
+.tabnav-arrow-btn.right-arrow {
+  right: 3px;
+}
+
+@media (min-width: 1200px) {
+  .tabnav-wrapper {
+    padding: 0 4px;
+  }
+  .tabnav-arrow-btn {
+    display: none;
+  }
 }
 
 .tabnav {
@@ -89,7 +131,7 @@ header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex
   overflow-x: auto;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
-  padding: 6px 12px 8px;
+  padding: 6px 8px 8px;
 }
 .tabnav::-webkit-scrollbar { display: none; }
 .fk {

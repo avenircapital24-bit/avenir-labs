@@ -96,6 +96,13 @@ onUnmounted(() => {
   if (observer) observer.disconnect();
 });
 
+function scrollTabNav(direction) {
+  const el = tabnavRef.value || document.getElementById('mainTabs');
+  if (el) {
+    el.scrollBy({ left: direction === 'left' ? -180 : 180, behavior: 'smooth' });
+  }
+}
+
 function handleOpenTvModal() {
   const code = (currentTicker.value && currentTicker.value !== '—') 
     ? currentTicker.value 
@@ -349,6 +356,18 @@ function handleCloseTvModal() {
 
   <!-- Sticky Subnav Bar -->
   <div class="tabnav-wrapper">
+    <button 
+      type="button" 
+      @click="scrollTabNav('left')" 
+      class="tabnav-arrow-btn left-arrow" 
+      title="Geser Tab Kiri" 
+      aria-label="Geser Tab Kiri"
+    >
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+      </svg>
+    </button>
+
     <div ref="tabnavRef" class="tabnav view-tabs" id="mainTabs">
       <button class="fk on" data-v="financial">Fundamental</button>
       <button class="fk" data-v="fs">Finansial</button>
@@ -360,6 +379,18 @@ function handleCloseTvModal() {
       <button class="fk" data-v="flow">Flow</button>
       <button class="fk" data-v="profile">Profile</button>
     </div>
+
+    <button 
+      type="button" 
+      @click="scrollTabNav('right')" 
+      class="tabnav-arrow-btn right-arrow" 
+      title="Geser Tab Kanan" 
+      aria-label="Geser Tab Kanan"
+    >
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+      </svg>
+    </button>
   </div>
   
   <div class="nav" style="display:none">
