@@ -38,6 +38,7 @@ class HandleInertiaRequests extends Middleware
         $activePackageId = null;
 
         if ($user) {
+            \App\Services\Subscription\CheckSubscriptionExpiration::check($user);
             $user->load(['partner', 'roles']);
             $hasActivePremium = $user->hasActivePremium() || $user->hasRole('admin');
             $profile = DB::table('user_profiles')->where('user_id', $user->id)->first();
@@ -83,18 +84,25 @@ class HandleInertiaRequests extends Middleware
                 'tierName' => $tierName,
             ],
             'starting_subscription_price' => $startingSubscriptionPrice,
-            'notifications' => DB::table('notifications')
-                ->orderBy('created_at', 'desc')
-                ->limit(10)
-                ->get()
-                ->map(fn($n) => [
-                    'id'           => $n->id,
-                    'title'        => $n->title,
-                    'category'     => $n->category ?? 'General',
-                    'url'          => $n->url ?? null,
-                    'is_new'       => $n->is_new ?? true,
-                    'published_at' => $n->published_at ?? $n->created_at,
-                ]),
+            'notifications' => (function () {
+                try {
+                    if (\Illuminate\Support\Facades\Schema::hasTable('notifications')) {
+                        return DB::table('notifications')
+                            ->orderBy('created_at', 'desc')
+                            ->limit(10)
+                            ->get()
+                            ->map(fn($n) => [
+                                'id'           => $n->id,
+                                'title'        => $n->title,
+                                'category'     => $n->category ?? 'General',
+                                'url'          => $n->url ?? null,
+                                'is_new'       => $n->is_new ?? true,
+                                'published_at' => $n->published_at ?? $n->created_at,
+                            ])->toArray();
+                    }
+                } catch (\Throwable $e) {}
+                return [];
+            })(),
             'flash' => [
                 'success' => $request->session()->get('success'),
                 'error' => $request->session()->get('error'),

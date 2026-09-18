@@ -46,6 +46,14 @@ class VerifyEmailController extends Controller
 
         if ($user->markEmailAsVerified()) {
             event(new Verified($user));
+
+            try {
+                \Illuminate\Support\Facades\Mail::to($user->email)->send(
+                    new \App\Mail\EmailVerifiedSuccessNotification($user->name, $user->email)
+                );
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::error("Gagal mengirim email verifikasi sukses ke {$user->email}: " . $e->getMessage());
+            }
         }
 
         if (! Auth::check()) {

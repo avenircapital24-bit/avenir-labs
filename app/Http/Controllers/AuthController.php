@@ -144,7 +144,12 @@ class AuthController extends Controller
                         ->with('success', 'Selamat datang kembali, ' . ($loggedInUser->name ?? 'Pengguna') . '!');
                 }
 
-                return redirect()->to('/')->with('success', 'Selamat datang kembali, ' . ($loggedInUser->name ?? 'Pengguna') . '! Anda telah berhasil masuk.');
+                if (! $loggedInUser->hasVerifiedEmail()) {
+                    return redirect()->route('verification.notice')
+                        ->with('warning', 'Alamat email Anda belum diverifikasi. Silakan periksa inbox atau folder spam untuk mengaktifkan akun.');
+                }
+
+                return redirect()->intended('/')->with('success', 'Selamat datang kembali, ' . ($loggedInUser->name ?? 'Pengguna') . '! Anda telah berhasil masuk.');
             }
         }
 

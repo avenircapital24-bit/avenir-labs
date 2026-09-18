@@ -46,6 +46,18 @@ class GoogleAuthController extends Controller
                         ->with('success', 'Selamat datang kembali, ' . ($existingUser->name ?? 'Pengguna') . '!');
                 }
 
+                // Cek apakah email user sudah diverifikasi
+                if (! $existingUser->hasVerifiedEmail()) {
+                    try {
+                        $existingUser->sendEmailVerificationNotification();
+                    } catch (\Throwable $e) {
+                        \Illuminate\Support\Facades\Log::error('Gagal mengirim email verifikasi Google: ' . $e->getMessage());
+                    }
+
+                    return redirect()->route('verification.notice', ['status' => 'verification-link-sent'])
+                        ->with('warning', 'Alamat email Anda belum diverifikasi. Silakan periksa inbox atau folder spam untuk mengaktifkan akun.');
+                }
+
                 return redirect()->intended('/')
                     ->with('success', 'Selamat datang kembali, ' . ($existingUser->name ?? 'Pengguna') . '! Anda telah berhasil masuk via Google.');
             } else {
@@ -59,7 +71,7 @@ class GoogleAuthController extends Controller
                     'email' => $googleUser->email,
                     'google_id' => $googleUser->id,
                     'password' => bcrypt(Str::random(16)),
-                    'email_verified_at' => now(), // Email terverifikasi otomatis via Google
+                    'email_verified_at' => null, // Wajib verifikasi email
                 ]);
 
                 // Assign default role
@@ -79,13 +91,15 @@ class GoogleAuthController extends Controller
                 Auth::login($user, true);
                 $request->session()->regenerate();
 
-                if ($user->hasAnyRole(['admin', 'tim_internal'])) {
-                    return redirect()->route('admin.dashboard')
-                        ->with('success', 'Selamat datang, ' . ($user->name ?? 'Pengguna') . '!');
+                // Kirim email verifikasi otomatis
+                try {
+                    $user->sendEmailVerificationNotification();
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::error('Google Auth verification email error: ' . $e->getMessage());
                 }
 
-                return redirect()->intended('/')
-                    ->with('success', 'Selamat datang, ' . ($user->name ?? 'Pengguna') . '! Akun Anda berhasil terdaftar melalui Google.');
+                return redirect()->route('verification.notice', ['status' => 'verification-link-sent'])
+                    ->with('success', 'Pendaftaran akun via Google berhasil! Email aktivasi telah dikirim ke ' . $user->email . '. Silakan verifikasi akun Anda.');
             }
 
         } catch (\Exception $e) {
