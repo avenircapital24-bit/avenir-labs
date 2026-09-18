@@ -284,12 +284,12 @@ function initTerminalApp(loadScriptFn) {
     <div class="terminal-page-wrapper" :class="{ 'is-ready': !isTerminalLoading }">
       <div id="app" class="av-app shell">
         <!-- Incomplete Data Warning Banner if dataset didn't fully finish -->
-        <div v-if="dataWarning" class="p-3 mb-4 bg-amber-500/10 border border-amber-500/30 rounded-xl flex items-center justify-between text-xs text-amber-300 shadow-lg">
+        <div v-if="dataWarning" class="p-3 mb-4 bg-amber-500/10 border border-amber-500/30 rounded-none flex items-center justify-between text-xs text-amber-300 shadow-lg">
           <div class="flex items-center gap-2">
             <span class="text-base">⚠️</span>
             <span>{{ dataWarning }}</span>
           </div>
-          <button @click="reloadTerminal" class="px-3.5 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 rounded-lg text-xs font-bold transition-all cursor-pointer">
+          <button @click="reloadTerminal" class="px-3.5 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 rounded-none text-xs font-bold transition-all cursor-pointer">
             🔄 Muat Ulang Data
           </button>
         </div>
@@ -301,8 +301,8 @@ function initTerminalApp(loadScriptFn) {
         <div class="page relative min-h-[400px]">
           <!-- Inline Tab Loading Spinner Overlay -->
           <Transition name="fade">
-            <div v-if="isTabLoading" class="absolute inset-0 z-30 flex items-start justify-center pt-20 bg-[#070b0a]/80 backdrop-blur-md rounded-2xl">
-              <div class="flex items-center gap-3 px-6 py-3.5 bg-[#101816] border border-emerald-500/40 rounded-full shadow-2xl">
+            <div v-if="isTabLoading" class="absolute inset-0 z-30 flex items-start justify-center pt-20 bg-[#070b0a]/80 backdrop-blur-md rounded-none">
+              <div class="flex items-center gap-3 px-6 py-3.5 bg-[#101816] border border-emerald-500/40 rounded-none shadow-2xl">
                 <svg class="animate-spin w-5 h-5 text-emerald-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                   <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                   <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>

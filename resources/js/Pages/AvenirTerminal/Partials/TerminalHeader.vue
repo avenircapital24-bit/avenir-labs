@@ -142,9 +142,9 @@ function handleCloseTvModal() {
 
     <header class="hero" style="margin-bottom:16px">
       <div class="hero-left flex items-center gap-3.5">
-        <div class="w-12 h-12 rounded-full bg-emerald-950/80 border border-emerald-500/30 overflow-hidden flex items-center justify-center shrink-0 shadow-md p-1 relative" id="heroLogoWrap">
-          <img id="heroLogo" src="" alt="" class="w-full h-full object-contain rounded-full" />
-          <div id="heroLogoFallback" class="w-full h-full rounded-full bg-emerald-900/80 text-emerald-300 font-bold text-sm items-center justify-center font-mono uppercase hidden">
+        <div class="w-12 h-12 rounded-none bg-emerald-950/80 border border-emerald-500/30 overflow-hidden flex items-center justify-center shrink-0 shadow-md p-1 relative" id="heroLogoWrap">
+          <img id="heroLogo" src="" alt="" class="w-full h-full object-contain rounded-none" />
+          <div id="heroLogoFallback" class="w-full h-full rounded-none bg-emerald-900/80 text-emerald-300 font-bold text-sm items-center justify-center font-mono uppercase hidden">
             {{ currentTicker !== '—' ? currentTicker.substring(0, 2) : 'EM' }}
           </div>
         </div>
@@ -173,18 +173,18 @@ function handleCloseTvModal() {
         <div class="flex items-center gap-2 flex-wrap">
           <h1 class="text-2xl font-black text-white font-mono tracking-tight" id="mHeroTk">{{ currentTicker }}</h1>
           <span id="mHeroTkBadge"></span>
-          <span class="px-1.5 py-0.5 text-[10px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 rounded font-mono font-bold">4x</span>
-          <span class="px-1.5 py-0.5 text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded font-mono font-bold">TL</span>
-          <span class="p-1 rounded-full bg-emerald-500/20 text-emerald-400">
+          <span class="px-1.5 py-0.5 text-[10px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 rounded-none font-mono font-bold">4x</span>
+          <span class="px-1.5 py-0.5 text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded-none font-mono font-bold">TL</span>
+          <span class="p-1 rounded-none bg-emerald-500/20 text-emerald-400">
             <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"/></svg>
           </span>
         </div>
         <p class="text-xs text-gray-400 mt-0.5" id="mHeroName">—</p>
       </div>
 
-      <div class="w-11 h-11 rounded-full bg-emerald-950/80 border border-emerald-500/30 overflow-hidden flex items-center justify-center shrink-0 shadow-md p-1 relative" id="mHeroLogoWrap">
-        <img id="mHeroLogo" src="" alt="" class="w-full h-full object-contain rounded-full" />
-        <div id="mHeroLogoFallback" class="w-full h-full rounded-full bg-emerald-900/80 text-emerald-300 font-bold text-xs items-center justify-center font-mono uppercase hidden">
+      <div class="w-11 h-11 rounded-none bg-emerald-950/80 border border-emerald-500/30 overflow-hidden flex items-center justify-center shrink-0 shadow-md p-1 relative" id="mHeroLogoWrap">
+        <img id="mHeroLogo" src="" alt="" class="w-full h-full object-contain rounded-none" />
+        <div id="mHeroLogoFallback" class="w-full h-full rounded-none bg-emerald-900/80 text-emerald-300 font-bold text-xs items-center justify-center font-mono uppercase hidden">
           {{ currentTicker !== '—' ? currentTicker.substring(0, 2) : 'EM' }}
         </div>
       </div>
@@ -218,7 +218,7 @@ function handleCloseTvModal() {
       <div class="ch-tools" id="chTools"></div>
       <canvas id="avChart"></canvas>
       <!-- Subtle hover overlay hint on desktop -->
-      <div class="hidden md:flex absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity bg-black/70 backdrop-blur text-emerald-400 text-[10px] font-mono font-bold px-2.5 py-1 rounded-lg border border-emerald-500/30 pointer-events-none items-center gap-1.5 shadow-lg">
+      <div class="hidden md:flex absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity bg-black/70 backdrop-blur text-emerald-400 text-[10px] font-mono font-bold px-2.5 py-1 rounded-none border border-emerald-500/30 pointer-events-none items-center gap-1.5 shadow-lg">
         <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
           <path d="M4 4h6v2H6v4H4V4zm16 0h-6v2h4v4h2V4zM4 20h6v-2H6v-4H4v6zm16 0h-6v-2h4v-4h2v6z"/>
         </svg>
@@ -250,7 +250,7 @@ function handleCloseTvModal() {
 
       <div class="flex items-center gap-2 ml-auto shrink-0">
         <!-- Stockbit-Style TradingView Fullscreen Action Icon Button -->
-        <button type="button" id="btnFullTv" @click="handleOpenTvModal" title="TradingView Interactive Fullscreen Chart" class="tv-fullscreen-btn flex items-center justify-center p-2 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 rounded-lg transition-all cursor-pointer shadow-sm">
+        <button type="button" id="btnFullTv" @click="handleOpenTvModal" title="TradingView Interactive Fullscreen Chart" class="tv-fullscreen-btn flex items-center justify-center p-2 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 rounded-none transition-all cursor-pointer shadow-sm">
           <svg class="w-4 h-4 text-emerald-400" viewBox="0 0 24 24" fill="currentColor">
             <path d="M4 4h6v2H6v4H4V4zm16 0h-6v2h4v4h2V4zM4 20h6v-2H6v-4H4v6zm16 0h-6v-2h4v-4h2v6z"/>
           </svg>
@@ -279,13 +279,13 @@ function handleCloseTvModal() {
 
       <div class="flex items-center gap-1.5 shrink-0 ml-auto">
         <!-- Floating Pill Chart Mode Toggle (Stockbit 1:1) -->
-        <span class="flex items-center p-0.5 bg-gray-900 border border-gray-700/80 rounded-full" id="chTypeMobile">
-          <button type="button" data-t="candle" title="Candlestick Mode" class="p-1.5 rounded-full text-gray-400 hover:text-emerald-400 transition-all active:scale-95">
+        <span class="flex items-center p-0.5 bg-gray-900 border border-gray-700/80 rounded-none" id="chTypeMobile">
+          <button type="button" data-t="candle" title="Candlestick Mode" class="p-1.5 rounded-none text-gray-400 hover:text-emerald-400 transition-all active:scale-95">
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
               <path d="M9 4h2v2h2v10h-2v4H9v-4H7V6h2V4zm-1 4v6h4V8H8zm8-6h2v4h2v6h-2v8h-2v-8h-2V6h2V2zm-1 6v2h4V8h-4z"/>
             </svg>
           </button>
-          <button type="button" data-t="area" title="Line Mode" class="p-1.5 rounded-full text-emerald-400 bg-emerald-500/20 transition-all active:scale-95">
+          <button type="button" data-t="area" title="Line Mode" class="p-1.5 rounded-none text-emerald-400 bg-emerald-500/20 transition-all active:scale-95">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8"/>
             </svg>
@@ -293,7 +293,7 @@ function handleCloseTvModal() {
         </span>
 
         <!-- Stockbit Fullscreen Icon Button -->
-        <button type="button" @click="handleOpenTvModal" title="TradingView Fullscreen" class="p-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 border border-emerald-500/40 rounded-xl cursor-pointer transition-all active:scale-95 shadow-md">
+        <button type="button" @click="handleOpenTvModal" title="TradingView Fullscreen" class="p-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 border border-emerald-500/40 rounded-none cursor-pointer transition-all active:scale-95 shadow-md">
           <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
             <path d="M4 4h6v2H6v4H4V4zm16 0h-6v2h4v4h2V4zM4 20h6v-2H6v-4H4v6zm16 0h-6v-2h4v-4h2v6z"/>
           </svg>
@@ -304,14 +304,14 @@ function handleCloseTvModal() {
 
   <!-- Stockbit 1:1 Notasi Khusus Popover Modal -->
   <div id="notasiModalOverlay" class="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 transition-all duration-200" style="display:none">
-    <div class="bg-[#121824] border border-amber-500/40 rounded-2xl p-5 max-w-md w-full shadow-2xl relative">
-      <button onclick="document.getElementById('notasiModalOverlay').style.display='none'" class="absolute top-4 right-4 text-gray-400 hover:text-white p-1 rounded-lg transition-colors" title="Tutup">
+    <div class="bg-[#121824] border border-amber-500/40 rounded-none p-5 max-w-md w-full shadow-2xl relative">
+      <button onclick="document.getElementById('notasiModalOverlay').style.display='none'" class="absolute top-4 right-4 text-gray-400 hover:text-white p-1 rounded-none transition-colors" title="Tutup">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
       </button>
 
       <div class="flex items-center gap-2 mb-1">
         <h3 class="text-xl font-mono font-black text-white" id="notasiModalTicker">—</h3>
-        <span class="px-2 py-0.5 text-xs bg-amber-500/20 text-amber-300 border border-amber-500/40 rounded-full font-mono font-bold">⚠️ Notasi Khusus</span>
+        <span class="px-2 py-0.5 text-xs bg-amber-500/20 text-amber-300 border border-amber-500/40 rounded-none font-mono font-bold">⚠️ Notasi Khusus</span>
       </div>
       <p class="text-xs text-gray-400 mb-4" id="notasiModalName">—</p>
 
@@ -322,7 +322,7 @@ function handleCloseTvModal() {
       </div>
 
       <div class="mt-5 pt-3 border-t border-gray-800 flex justify-end">
-        <button onclick="document.getElementById('notasiModalOverlay').style.display='none'" class="px-4 py-2 text-xs font-bold bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 border border-amber-500/40 rounded-xl transition-all cursor-pointer">
+        <button onclick="document.getElementById('notasiModalOverlay').style.display='none'" class="px-4 py-2 text-xs font-bold bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 border border-amber-500/40 rounded-none transition-all cursor-pointer">
           Tutup
         </button>
       </div>

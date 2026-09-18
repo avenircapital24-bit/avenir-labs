@@ -125,43 +125,43 @@ function showFullSummaryModal() {
   <div class="view relative min-h-[400px]" id="v-financial">
     <!-- Fundamental Tab Skeleton Loader (Document Ready & Tab Load Overlay) -->
     <Transition name="fade">
-      <div v-if="isTabLoading" class="fa-loader-wrapper absolute inset-0 z-30 p-5 space-y-5 bg-[#08120e]/95 border border-emerald-500/30 rounded-2xl backdrop-blur-lg shadow-2xl overflow-hidden min-h-[500px]">
+      <div v-if="isTabLoading" class="fa-loader-wrapper absolute inset-0 z-30 p-5 space-y-5 bg-[#08120e]/95 border border-emerald-500/30 rounded-none backdrop-blur-lg shadow-2xl overflow-hidden min-h-[500px]">
         <!-- Top Banner Skeleton -->
-        <div class="p-6 bg-[#0e1c16] border border-emerald-500/20 rounded-xl animate-pulse space-y-4">
+        <div class="p-6 bg-[#0e1c16] border border-emerald-500/20 rounded-none animate-pulse space-y-4">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-3">
-              <div class="h-7 w-7 rounded-lg bg-emerald-500/30"></div>
-              <div class="h-6 w-60 bg-emerald-500/20 rounded-lg"></div>
+              <div class="h-7 w-7 rounded-none bg-emerald-500/30"></div>
+              <div class="h-6 w-60 bg-emerald-500/20 rounded-none"></div>
             </div>
-            <div class="h-5 w-28 bg-emerald-500/10 rounded-md"></div>
+            <div class="h-5 w-28 bg-emerald-500/10 rounded-none"></div>
           </div>
           <div class="grid grid-cols-2 md:grid-cols-4 gap-3 pt-2">
-            <div class="h-20 bg-[#152720] rounded-xl border border-emerald-500/10 p-3 flex flex-col justify-between">
-              <div class="h-3 w-16 bg-emerald-500/20 rounded"></div>
-              <div class="h-6 w-24 bg-emerald-500/30 rounded"></div>
+            <div class="h-20 bg-[#152720] rounded-none border border-emerald-500/10 p-3 flex flex-col justify-between">
+              <div class="h-3 w-16 bg-emerald-500/20 rounded-none"></div>
+              <div class="h-6 w-24 bg-emerald-500/30 rounded-none"></div>
             </div>
-            <div class="h-20 bg-[#152720] rounded-xl border border-emerald-500/10 p-3 flex flex-col justify-between">
-              <div class="h-3 w-16 bg-emerald-500/20 rounded"></div>
-              <div class="h-6 w-24 bg-emerald-500/30 rounded"></div>
+            <div class="h-20 bg-[#152720] rounded-none border border-emerald-500/10 p-3 flex flex-col justify-between">
+              <div class="h-3 w-16 bg-emerald-500/20 rounded-none"></div>
+              <div class="h-6 w-24 bg-emerald-500/30 rounded-none"></div>
             </div>
-            <div class="h-20 bg-[#152720] rounded-xl border border-emerald-500/10 p-3 flex flex-col justify-between">
-              <div class="h-3 w-16 bg-emerald-500/20 rounded"></div>
-              <div class="h-6 w-24 bg-emerald-500/30 rounded"></div>
+            <div class="h-20 bg-[#152720] rounded-none border border-emerald-500/10 p-3 flex flex-col justify-between">
+              <div class="h-3 w-16 bg-emerald-500/20 rounded-none"></div>
+              <div class="h-6 w-24 bg-emerald-500/30 rounded-none"></div>
             </div>
-            <div class="h-20 bg-[#152720] rounded-xl border border-emerald-500/10 p-3 flex flex-col justify-between">
-              <div class="h-3 w-16 bg-emerald-500/20 rounded"></div>
-              <div class="h-6 w-24 bg-emerald-500/30 rounded"></div>
+            <div class="h-20 bg-[#152720] rounded-none border border-emerald-500/10 p-3 flex flex-col justify-between">
+              <div class="h-3 w-16 bg-emerald-500/20 rounded-none"></div>
+              <div class="h-6 w-24 bg-emerald-500/30 rounded-none"></div>
             </div>
           </div>
         </div>
         <!-- Cards Grid Skeleton -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div class="h-64 bg-[#0e1c16] border border-slate-800/80 rounded-xl p-5 animate-pulse flex flex-col justify-between">
+          <div class="h-64 bg-[#0e1c16] border border-slate-800/80 rounded-none p-5 animate-pulse flex flex-col justify-between">
             <div class="flex items-center justify-between">
-              <div class="h-5 w-44 bg-slate-800 rounded"></div>
-              <div class="h-4 w-20 bg-slate-800/60 rounded"></div>
+              <div class="h-5 w-44 bg-slate-800 rounded-none"></div>
+              <div class="h-4 w-20 bg-slate-800/60 rounded-none"></div>
             </div>
-            <div class="h-44 bg-slate-800/30 rounded-lg flex items-center justify-center border border-slate-800/40">
+            <div class="h-44 bg-slate-800/30 rounded-none flex items-center justify-center border border-slate-800/40">
               <div class="flex items-center gap-2">
                 <svg class="animate-spin w-4 h-4 text-emerald-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                   <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -171,12 +171,12 @@ function showFullSummaryModal() {
               </div>
             </div>
           </div>
-          <div class="h-64 bg-[#0e1c16] border border-slate-800/80 rounded-xl p-5 animate-pulse flex flex-col justify-between">
+          <div class="h-64 bg-[#0e1c16] border border-slate-800/80 rounded-none p-5 animate-pulse flex flex-col justify-between">
             <div class="flex items-center justify-between">
-              <div class="h-5 w-44 bg-slate-800 rounded"></div>
-              <div class="h-4 w-20 bg-slate-800/60 rounded"></div>
+              <div class="h-5 w-44 bg-slate-800 rounded-none"></div>
+              <div class="h-4 w-20 bg-slate-800/60 rounded-none"></div>
             </div>
-            <div class="h-44 bg-slate-800/30 rounded-lg flex items-center justify-center border border-slate-800/40">
+            <div class="h-44 bg-slate-800/30 rounded-none flex items-center justify-center border border-slate-800/40">
               <div class="flex items-center gap-2">
                 <svg class="animate-spin w-4 h-4 text-emerald-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                   <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
