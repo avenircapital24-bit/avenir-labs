@@ -68,18 +68,15 @@ header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex
 .sg .it b{font-size:12px;color:var(--text)}
 .sg .it span{color:var(--text-dimmer);font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-/* ===== STICKY TABNAV WRAPPER & MOBILE ARROWS ===== */
+/* ===== TABNAV WRAPPER (NON-FIXED & CLEAN SPACING) ===== */
 .tabnav-wrapper {
-  position: sticky;
-  top: 80px;
-  z-index: 45;
-  background: rgba(9, 14, 13, 0.94);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 20px;
-  padding: 0 30px;
   position: relative;
+  z-index: 10;
+  background: transparent;
+  border-bottom: 1px solid var(--border);
+  margin-top: 6px;
+  margin-bottom: 24px;
+  padding: 0 4px;
 }
 
 .tabnav-arrow-btn {
@@ -131,7 +128,7 @@ header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex
   overflow-x: auto;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
-  padding: 6px 8px 8px;
+  padding: 4px 2px 10px;
 }
 .tabnav::-webkit-scrollbar { display: none; }
 .fk {
@@ -139,25 +136,26 @@ header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex
   border: none;
   color: var(--text-dim);
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: 12.5px;
   letter-spacing: .06em;
   text-transform: uppercase;
-  padding: 8px 12px;
+  padding: 8px 14px;
   cursor: pointer;
   position: relative;
   font-weight: 500;
   white-space: nowrap;
   user-select: none;
-  transition: color .15s ease;
+  transition: all .15s ease;
 }
 .fk::after {
   content: '';
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
+  left: 10px;
+  right: 10px;
+  bottom: -11px;
   height: 2.5px;
   background: transparent;
+  border-radius: 2px;
   transition: background .2s ease;
 }
 .fk:hover { color: var(--text); }
