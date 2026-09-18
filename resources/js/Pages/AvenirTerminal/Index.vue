@@ -36,15 +36,15 @@ const dataWarning = ref(null);
 const loaderSubtitle = ref('Menyiapkan 9 Modul Analisis, Engine Grafik, & Master Dataset Emiten');
 
 const tabNameMap = {
-  financial: 'Fundamental (FA)',
-  fs: 'Finansial (FS)',
-  risk: 'Technical & Risk (TA)',
-  trx: 'Transaksi (TX)',
-  pola: 'Pola (PT)',
-  algo: 'Algo (AL)',
-  quant: 'Quant (QT)',
-  flow: 'Flow (FL)',
-  profile: 'Profile (PF)'
+  financial: 'Fundamental',
+  fs: 'Finansial',
+  risk: 'Technical & Risk',
+  trx: 'Transaksi',
+  pola: 'Pola',
+  algo: 'Algo',
+  quant: 'Quant',
+  flow: 'Flow',
+  profile: 'Profile'
 };
 
 let progressInterval = null;

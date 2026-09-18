@@ -8,20 +8,10 @@ import { ZiggyVue } from '../../vendor/tightenco/ziggy';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
-const dashboardPagePrefixes = ['Admin/', 'Mitra/'];
-
-const applyPageFontScope = (pageName) => {
-    const isDashboardPage = dashboardPagePrefixes.some((prefix) => pageName.startsWith(prefix));
-    document.documentElement.classList.toggle('avenir-standard-font', !isDashboardPage);
-};
-
 const savedTheme = localStorage.getItem('avenir-theme');
 const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 document.documentElement.dataset.theme = savedTheme || (prefersDark ? 'dark' : 'light');
 
-// Windows commonly renders CSS pixels at a larger physical size when display
-// scaling is enabled. Keep the app's rem-based density comparable with the
-// default 100% Linux desktop without changing browser zoom or viewport width.
 const isWindows = /Windows/i.test(window.navigator.userAgent);
 const hasWindowsDisplayScaling = isWindows && window.devicePixelRatio > 1.1;
 document.documentElement.classList.toggle('windows-dpi-scaled', hasWindowsDisplayScaling);
@@ -46,14 +36,10 @@ router.on('exception', (event) => {
 
 createInertiaApp({
     title: (title) => `${title} - ${appName}`,
-    resolve: (name) => {
-        applyPageFontScope(name);
-
-        return resolvePageComponent(
-            `./Pages/${name}.vue`,
-            import.meta.glob('./Pages/**/*.vue'),
-        );
-    },
+    resolve: (name) => resolvePageComponent(
+        `./Pages/${name}.vue`,
+        import.meta.glob('./Pages/**/*.vue'),
+    ),
     setup({ el, App, props, plugin }) {
         // A verification link is commonly opened in a separate mail tab. Share
         // its successful activation with any tab still showing the prompt.
