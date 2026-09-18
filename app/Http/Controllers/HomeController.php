@@ -1210,6 +1210,23 @@ class HomeController extends Controller
             'user_agent' => $request->userAgent(),
         ]);
 
+        $startDateFormatted = now()->translatedFormat('d F Y');
+        $endDateFormatted = now()->addDays(7)->translatedFormat('d F Y');
+
+        try {
+            \Illuminate\Support\Facades\Mail::to($user->email)->send(
+                new \App\Mail\TrialActivatedNotification(
+                    $user->name,
+                    $user->email,
+                    $startDateFormatted,
+                    $endDateFormatted,
+                    7
+                )
+            );
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error("Gagal mengirim email aktivasi trial ke {$user->email}: " . $e->getMessage());
+        }
+
         return redirect()->back()->with('success', 'Trial 7 hari berhasil diaktifkan. Selamat menikmati akses premium!');
     }
 
@@ -1275,8 +1292,8 @@ class HomeController extends Controller
         ]);
 
         // Send notification email to admin for verification
-        $adminEmail = env('ADMIN_NOTIFICATION_EMAIL', 'admin@avenirresearch.app');
-        $ccEmail = env('ADMIN_CC_EMAIL', 'avenircapital24@gmail.com');
+        $adminEmail = env('ADMIN_NOTIFICATION_EMAIL');
+        $ccEmail = env('ADMIN_CC_EMAIL'); // default null (disabled for development unless explicitly configured in .env)
 
         if (!empty($adminEmail)) {
             try {
