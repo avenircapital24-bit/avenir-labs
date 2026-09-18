@@ -125,9 +125,21 @@ watch(() => props.article.content, enhanceContent);
         <header class="border-b-2 border-brand-ink px-3 py-10 sm:px-6 sm:py-14"><div class="max-w-[1050px]"><div class="flex flex-wrap items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[.14em]"><span class="text-brand-emerald">{{ article.category || 'Jurnal Avenir' }}</span><span v-if="article.sentiment" class="sentiment-badge" :class="sentimentTone">{{ sentimentLabel }}</span></div><h1 class="mt-5 max-w-full text-[clamp(2rem,4.5vw,4.5rem)] font-black leading-[.96] tracking-[-.06em] sm:max-w-[22ch]">{{ article.title }}</h1><p v-if="article.excerpt" class="mt-7 max-w-[62ch] text-[15px] leading-7 text-brand-muted">{{ article.excerpt }}</p><div class="mt-8 flex flex-wrap gap-x-3 gap-y-2 font-mono text-[10px] leading-5 text-brand-muted"><span>Oleh {{ author }}</span><span aria-hidden="true">/</span><time>{{ article.published_at || 'Terbaru' }}</time><span v-if="article.read_time" aria-hidden="true">/</span><span v-if="article.read_time">{{ article.read_time }} menit baca</span></div></div></header>
         <figure v-if="article.cover_image" class="border-b border-brand-border bg-brand-soft"><div class="w-full"><img :src="article.cover_image" :alt="article.title" class="h-[clamp(240px,52vw,620px)] w-full object-cover" /></div></figure>
         <div class="article-actions mx-auto max-w-[1180px] px-4 sm:px-6 lg:px-0"><button type="button" class="article-action" :class="isLiked ? 'text-brand-emerald' : ''" @click="toggleLike"><Heart :size="15" :fill="isLiked ? 'currentColor' : 'none'" /> {{ likesCount }} suka</button><span class="article-stat"><Eye :size="15" /> {{ article.views_count ?? 0 }} tayangan</span><div class="relative"><button type="button" class="article-action" :aria-expanded="shareOpen" aria-controls="article-share-menu" @click="share"><Share2 :size="15" /> {{ sharesCount }} bagikan</button><div v-if="shareOpen" id="article-share-menu" class="share-menu" role="menu" aria-label="Bagikan artikel"><a class="share-menu-link" :href="`https://wa.me/?text=${encodeURIComponent(`${shareText()} ${shareUrl()}`)}`" target="_blank" rel="noopener" aria-label="Bagikan ke WhatsApp" title="WhatsApp" @click="recordShare"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg></a><a class="share-menu-link" :href="`https://x.com/intent/tweet?text=${encodeURIComponent(shareText())}&url=${encodeURIComponent(shareUrl())}`" target="_blank" rel="noopener" aria-label="Bagikan di X" title="X" @click="recordShare"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a><a class="share-menu-link" :href="`https://www.threads.net/intent/post?text=${encodeURIComponent(`${shareText()} ${shareUrl()}`)}`" target="_blank" rel="noopener" aria-label="Bagikan di Threads" title="Threads" @click="recordShare"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.263 11.097c-.03-3.486-1.92-5.586-5.111-5.586-2.13 0-3.922.963-4.863 2.499l2.062 1.438c.535-.843 1.272-1.543 2.628-1.543 1.528 0 2.318.85 2.544 2.431a15 15 0 0 0-2.236-.173c-4.125 0-6.068 1.867-6.068 4.336s1.943 3.99 4.804 3.99c3.139 0 5.013-2.115 5.781-4.735.798.361 1.348 1.204 1.348 2.47 0 3.387-3.907 5.232-7.22 5.232-4.885 0-8.077-3.207-8.077-8.424 0-6.392 4.223-10.487 9.9-10.487 3.808 0 5.69 1.671 6.97 3.914l2.108-1.475C21.44 2.078 18.331 0 13.663 0 6.227 0 1.168 5.277 1.168 12.934c0 7 4.953 11.066 10.856 11.066 4.878 0 9.809-2.846 9.809-7.716 0-2.545-1.46-4.231-3.569-5.187m-6.33 4.855c-1.077 0-2.026-.512-2.026-1.453 0-1.483 1.822-1.934 3.606-1.934.678 0 1.34.045 1.927.173-.422 1.927-1.671 3.215-3.508 3.214Z"/></svg></a><a class="share-menu-link" :href="`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl())}`" target="_blank" rel="noopener" aria-label="Bagikan di LinkedIn" title="LinkedIn" @click="recordShare"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg></a><a class="share-menu-link" :href="`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl())}`" target="_blank" rel="noopener" aria-label="Bagikan di Facebook" title="Facebook" @click="recordShare"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg></a><button type="button" class="share-menu-link" aria-label="Bagikan di Instagram" title="Instagram" @click="shareInstagram"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 1 0 0 12.324 6.162 6.162 0 0 0 0-12.324zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.406-11.845a1.44 1.44 0 1 0 0 2.881 1.44 1.44 0 0 0 0-2.881z"/></svg></button><button type="button" class="share-menu-link" aria-label="Salin tautan" title="Salin tautan" @click="copyLink"><Link2 :size="16" /></button></div></div></div>
-        <div class="article-detail-layout mx-auto mt-10 max-w-[1180px] px-4 sm:mt-14 sm:px-6 lg:grid lg:grid-cols-[minmax(0,780px)_minmax(240px,1fr)] lg:gap-14 lg:px-0">
+        <div class="article-detail-layout mx-auto mt-6 max-w-[1240px] px-3 sm:mt-10 sm:px-4 lg:grid lg:grid-cols-[minmax(0,780px)_minmax(240px,1fr)] lg:gap-10 lg:px-0">
           <section class="min-w-0">
-        <section class="relative mx-auto mt-10 max-w-[780px] px-3 sm:mt-14 sm:px-6"><div ref="articleRef" class="article-rich-content public-rich-content" v-html="article.content" /><div v-if="isLocked" class="premium-gate mt-12"><div><p class="font-mono text-[10px] font-bold uppercase tracking-[.14em] text-emerald-300">Akses premium</p><h2 class="mt-4 max-w-[15ch] text-[clamp(2rem,4vw,3.6rem)] font-black leading-[.94] tracking-[-.055em]">Buka riset lengkap dan konteksnya.</h2><p class="mt-5 max-w-[50ch] text-sm leading-6 text-white/70">Akun gratis memberi Anda jalur ke trial. Paket Pro membuka Research Desk, artikel premium, dan Market News.</p></div><div class="premium-gate-actions"><Link :href="user ? '/langganan' : '/register'" class="inline-flex min-h-11 items-center justify-between bg-emerald-300 px-4 text-xs font-black text-[#07110b] transition hover:bg-white">{{ user ? 'Pilih akses' : 'Buat akun gratis' }} <ArrowRight :size="15" /></Link><Link href="/langganan" class="inline-flex min-h-11 items-center justify-center border border-white/30 px-4 text-xs font-bold text-white transition hover:border-emerald-300 hover:text-emerald-200">Bandingkan paket</Link></div></div></section>
+            <div ref="articleRef" class="article-rich-content public-rich-content" v-html="article.content" />
+            <div v-if="isLocked" class="premium-gate mt-12">
+              <div>
+                <p class="font-mono text-[10px] font-bold uppercase tracking-[.14em] text-emerald-300">Akses premium</p>
+                <h2 class="mt-4 max-w-[15ch] text-[clamp(2rem,4vw,3.6rem)] font-black leading-[.94] tracking-[-.055em]">Buka riset lengkap dan konteksnya.</h2>
+                <p class="mt-5 max-w-[50ch] text-sm leading-6 text-white/70">Akun gratis memberi Anda jalur ke trial. Paket Pro membuka Research Desk, artikel premium, dan Market News.</p>
+              </div>
+              <div class="premium-gate-actions">
+                <Link :href="user ? '/langganan' : '/register'" class="inline-flex min-h-11 items-center justify-between bg-emerald-300 px-4 text-xs font-black text-[#07110b] transition hover:bg-white">{{ user ? 'Pilih akses' : 'Buat akun gratis' }} <ArrowRight :size="15" /></Link>
+                <Link href="/langganan" class="inline-flex min-h-11 items-center justify-center border border-white/30 px-4 text-xs font-bold text-white transition hover:border-emerald-300 hover:text-emerald-200">Bandingkan paket</Link>
+              </div>
+            </div>
+          </section>
           <section id="article-comments" class="comments-section" aria-labelledby="comments-title">
             <div class="comments-heading">
               <div><p class="font-mono text-[10px] font-bold uppercase tracking-[.12em] text-brand-emerald">Diskusi pembaca</p><h2 id="comments-title" class="mt-2 text-[clamp(1.6rem,6vw,2.25rem)] font-black leading-none tracking-[-.05em]">Komentar</h2></div>
@@ -143,7 +155,6 @@ watch(() => props.article.content, enhanceContent);
               <li v-for="comment in article.comments" :key="comment.id" class="comment-item"><div class="comment-avatar" aria-hidden="true">{{ comment.author_name?.charAt(0) }}</div><div class="min-w-0 flex-1"><div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"><strong class="text-sm text-brand-ink">{{ comment.author_name }}</strong><time class="font-mono text-[10px] text-brand-muted">{{ comment.date }}</time></div><p class="mt-2 whitespace-pre-wrap text-sm leading-6 text-brand-muted">{{ comment.content }}</p></div></li>
             </ol>
             <p v-else class="comments-empty">Belum ada komentar. Mulai diskusinya.</p>
-          </section>
           </section>
           <aside v-if="relatedArticles.length" class="mt-12 border-t border-brand-border pt-8 lg:sticky lg:top-24 lg:mt-0 lg:self-start lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0" aria-labelledby="related-articles-title">
             <div class="flex items-end justify-between gap-4 border-b-2 border-brand-ink pb-4">
@@ -195,66 +206,187 @@ watch(() => props.article.content, enhanceContent);
 .scroll-top-button { @apply fixed bottom-4 right-4 z-40 grid size-11 place-items-center border border-brand-border bg-brand-ink text-brand-paper shadow-[0_10px_24px_rgba(0,0,0,.2)] transition duration-200 hover:-translate-y-0.5 hover:bg-brand-emerald hover:text-[#07110b]; }
 .article-feedback { @apply fixed bottom-4 left-1/2 z-60 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 border border-brand-border bg-brand-surface px-4 py-3 text-[.8rem] text-brand-ink shadow-[0_10px_30px_rgba(0,0,0,.15)]; }.feedback-enter-active,.feedback-leave-active { @apply transition duration-200; }.feedback-enter-from,.feedback-leave-to { @apply translate-y-2 opacity-0; }
 .article-rich-content :deep([class^="av-"]),
-.article-rich-content :deep([class*="av-"]),
-.article-rich-content :deep([style*="background"]),
-.article-rich-content :deep([style*="background-color"]),
-.article-rich-content :deep(.bg-dark),
-.article-rich-content :deep(.dark-card),
-.article-rich-content :deep(.panel),
-.article-rich-content :deep(.hero),
-.article-rich-content :deep(.card),
-.article-rich-content :deep(.box) {
-  --brand-ink: #e8f0eb !important;
-  --brand-muted: #9aa8a0 !important;
-  color: #e8f0eb !important;
+.article-rich-content :deep([class*="av-"]) {
+  padding: 0 !important;
+  margin: 0 !important;
+  max-width: 100% !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
 }
 .article-rich-content :deep([class^="av-"]) *,
-.article-rich-content :deep([class*="av-"]) *,
-.article-rich-content :deep([style*="background"]) *,
-.article-rich-content :deep([style*="background-color"]) *,
-.article-rich-content :deep(.bg-dark) *,
-.article-rich-content :deep(.dark-card) *,
-.article-rich-content :deep(.panel) *,
-.article-rich-content :deep(.hero) *,
-.article-rich-content :deep(.card) *,
-.article-rich-content :deep(.box) * {
-  --brand-ink: #e8f0eb !important;
-  --brand-muted: #9aa8a0 !important;
-  color: #e8f0eb !important;
+.article-rich-content :deep([class*="av-"]) * {
+  box-sizing: border-box;
 }
 .article-rich-content :deep([class^="av-"]) p,
 .article-rich-content :deep([class*="av-"]) p,
 .article-rich-content :deep([class^="av-"]) li,
 .article-rich-content :deep([class*="av-"]) li {
-  color: #e8f0eb !important;
+  color: var(--brand-ink) !important;
+  font-size: inherit;
+  line-height: 1.85;
+  margin-bottom: 1.6rem;
+  text-align: left;
 }
 .article-rich-content :deep([class^="av-"]) strong,
 .article-rich-content :deep([class*="av-"]) strong,
 .article-rich-content :deep([class^="av-"]) b,
 .article-rich-content :deep([class*="av-"]) b {
-  color: #ffffff !important;
+  color: var(--brand-ink) !important;
+  font-weight: 750;
 }
-.article-rich-content :deep([class*="-eyebrow"]),
+.article-rich-content :deep([class^="av-"]) em,
+.article-rich-content :deep([class*="av-"]) em {
+  color: var(--brand-muted) !important;
+  font-style: italic;
+}
 .article-rich-content :deep([class^="av-"]) h2,
-.article-rich-content :deep([class*="av-"]) h2,
-.article-rich-content :deep([class*="-take-label"]),
+.article-rich-content :deep([class*="av-"]) h2 {
+  color: var(--brand-ink) !important;
+  font-size: clamp(1.4rem, 2.5vw, 1.85rem);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  font-weight: 800;
+  margin: 2.5rem 0 1rem;
+}
+.article-rich-content :deep([class*="-eyebrow"]) {
+  color: #d97706 !important;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  margin-bottom: 0.8rem;
+}
+.article-rich-content :deep([class*="-deck"]) {
+  margin: 0 0 2rem;
+  padding: 1.25rem 1.5rem;
+  border-top: 1px solid rgba(240, 199, 101, 0.35);
+  border-bottom: 1px solid rgba(240, 199, 101, 0.35);
+  background: var(--brand-soft);
+  color: var(--brand-ink) !important;
+  font-size: 1.05rem;
+  line-height: 1.75;
+  text-align: left;
+}
+.article-rich-content :deep([class*="-facts"]) {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 0 2rem;
+  border-bottom: 1px solid var(--brand-border);
+}
+.article-rich-content :deep([class*="-fact"]) {
+  flex: 1 1 140px;
+  padding: 0.8rem 1rem 1rem 0;
+  margin-right: 1rem;
+}
+.article-rich-content :deep([class*="-fact"]:not(:last-child)) {
+  border-right: 1px solid var(--brand-border);
+}
+.article-rich-content :deep([class*="-fact"] small) {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--brand-muted) !important;
+  font-size: 0.65rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+.article-rich-content :deep([class*="-fact"] b) {
+  display: block;
+  color: var(--brand-ink) !important;
+  font-size: 1.25rem;
+  line-height: 1.2;
+  font-weight: 800;
+}
+.article-rich-content :deep([class*="-note"]) {
+  margin: 2rem 0;
+  padding: 1.15rem 1.35rem;
+  border-left: 3px solid #d97706;
+  background: var(--brand-soft);
+  color: var(--brand-ink) !important;
+  text-align: left;
+}
+.article-rich-content :deep([class*="-note"] p) {
+  margin: 0;
+  color: var(--brand-ink) !important;
+}
+.article-rich-content :deep([class*="-warn"]) {
+  margin: 2rem 0;
+  padding: 1.15rem 1.35rem;
+  border-left: 3px solid #ef4444;
+  background: var(--brand-soft);
+  color: var(--brand-ink) !important;
+  text-align: left;
+}
+.article-rich-content :deep([class*="-warn"] p) {
+  margin: 0;
+  color: var(--brand-ink) !important;
+}
+.article-rich-content :deep([class*="-quote"]) {
+  position: relative;
+  margin: 2.5rem auto;
+  padding: 1.75rem 1.75rem 1.5rem 3rem;
+  border-left: 4px solid #d97706;
+  background: var(--brand-soft);
+}
+.article-rich-content :deep([class*="-quote"]::before) {
+  content: "\201C";
+  position: absolute;
+  left: 0.8rem;
+  top: 0.2rem;
+  color: #d97706;
+  opacity: 0.6;
+  font-size: 3rem;
+  line-height: 1;
+}
+.article-rich-content :deep([class*="-quote"] p) {
+  margin: 0;
+  color: var(--brand-ink) !important;
+  font-size: 1.05rem;
+  line-height: 1.6;
+  font-weight: 600;
+  font-style: italic;
+  text-align: left;
+}
 .article-rich-content :deep([class*="-quote"] cite) {
-  color: #f0c765 !important;
+  display: block;
+  margin-top: 0.8rem;
+  color: #d97706 !important;
+  font-size: 0.75rem;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 .article-rich-content :deep([class*="-cap"]),
-.article-rich-content :deep([class*="-fact"] small),
 .article-rich-content :deep([class*="-src"]),
 .article-rich-content :deep([class*="-disc"]) {
-  color: #9aa8a0 !important;
+  color: var(--brand-muted) !important;
 }
-.article-rich-content :deep([style*="background"]) a,
-.article-rich-content :deep([style*="background-color"]) a,
-.article-rich-content :deep(.bg-dark) a,
-.article-rich-content :deep(.dark-card) a,
-.article-rich-content :deep(.panel) a,
-.article-rich-content :deep(.card) a {
-  color: #34d399 !important;
+.article-rich-content :deep([class*="-take-label"]) {
+  color: #d97706 !important;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
+
+/* Dark Mode Overrides for Rich Content Accents */
+:global(html[data-theme='dark']) .article-rich-content :deep([class*="-eyebrow"]),
+:global(html[data-theme='dark']) .article-rich-content :deep([class*="-take-label"]),
+:global(html[data-theme='dark']) .article-rich-content :deep([class*="-quote"] cite) {
+  color: #f0c765 !important;
+}
+:global(html[data-theme='dark']) .article-rich-content :deep([class*="-note"]) {
+  border-left-color: #f0c765;
+}
+:global(html[data-theme='dark']) .article-rich-content :deep([class*="-quote"]) {
+  border-left-color: #f0c765;
+}
+:global(html[data-theme='dark']) .article-rich-content :deep([class*="-quote"]::before) {
+  color: #f0c765;
+}
+
 @media (max-width:1023px) { .article-detail-layout { @apply block; } }
 @media (max-width:639px) {
   header h1 {
@@ -263,12 +395,6 @@ watch(() => props.article.content, enhanceContent);
     letter-spacing: -0.03em !important;
     font-weight: 800 !important;
     margin-top: 0.75rem !important;
-  }
-  .article-rich-content :deep([class^="av-"]),
-  .article-rich-content :deep([class*="av-"]) {
-    padding: 16px 12px 36px !important;
-    font-size: 0.9375rem !important;
-    line-height: 1.65 !important;
   }
   .article-rich-content :deep(p),
   .article-rich-content :deep(li),
@@ -285,28 +411,28 @@ watch(() => props.article.content, enhanceContent);
   .article-rich-content :deep([class*="av-"]) li {
     font-size: 0.9375rem !important;
     line-height: 1.65 !important;
-    margin-bottom: 16px !important;
+    margin-bottom: 14px !important;
     text-align: left !important;
   }
   .article-rich-content :deep([class*="-deck"]) {
-    padding: 16px 14px !important;
+    padding: 14px 14px !important;
     font-size: 0.95rem !important;
     line-height: 1.6 !important;
-    margin-bottom: 20px !important;
+    margin-bottom: 18px !important;
   }
   .article-rich-content :deep([class*="-quote"] p) {
-    font-size: 1rem !important;
+    font-size: 0.95rem !important;
     line-height: 1.5 !important;
   }
   .article-rich-content :deep([class*="-facts"]) {
-    margin-bottom: 20px !important;
+    margin-bottom: 18px !important;
   }
   .article-rich-content :deep([class*="-fact"]) {
     flex: 1 1 120px !important;
     padding: 8px 8px 10px 0 !important;
     margin-right: 8px !important;
   }
-  .article-rich-content :deep([class*="-fact"]) b {
+  .article-rich-content :deep([class*="-fact"] b) {
     font-size: 16px !important;
   }
   .article-rich-content :deep(h1) {
@@ -343,25 +469,6 @@ watch(() => props.article.content, enhanceContent);
   .article-rich-content :deep([style*="font-size"]) {
     font-size: 0.9375rem !important;
     line-height: 1.65 !important;
-  }
-  .article-rich-content :deep([style*="background"]),
-  .article-rich-content :deep([style*="background-color"]),
-  .article-rich-content :deep([style*="padding"]),
-  .article-rich-content :deep(div:not([class^="av-"]):not([class*="av-"])),
-  .article-rich-content :deep(section),
-  .article-rich-content :deep(blockquote),
-  .article-rich-content :deep(.card),
-  .article-rich-content :deep(.box),
-  .article-rich-content :deep(.panel) {
-    padding-left: 0.75rem !important;
-    padding-right: 0.75rem !important;
-    padding-top: 1rem !important;
-    padding-bottom: 1rem !important;
-    margin-left: 0 !important;
-    margin-right: 0 !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    box-sizing: border-box !important;
   }
   .article-actions { @apply grid w-full grid-cols-3 p-0; } .article-action,.article-stat { @apply w-full min-w-0 justify-center gap-[.35rem] px-[.35rem] py-[.7rem] text-[.58rem] tracking-[.04em]; } .article-actions > .relative { @apply min-w-0; } .article-actions > .relative > .article-action { @apply w-full; } .share-menu { @apply fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] top-auto gap-3 overflow-x-auto; scrollbar-width:none; } .share-menu::-webkit-scrollbar { @apply hidden; } .share-menu-link { @apply size-12; } .comments-section { @apply mt-14 pt-5; } .comments-heading { @apply items-center; } .comments-count { @apply size-10 justify-center border border-brand-border; } .comments-count span,.comments-count svg { @apply hidden; } .comment-form { @apply mt-5; } .comment-input { @apply min-h-30 p-[.9rem]; } .comment-submit { @apply w-full; } .comment-item { @apply gap-[.65rem] py-[1.1rem]; }
 }
