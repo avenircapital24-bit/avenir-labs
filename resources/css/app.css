@@ -794,8 +794,8 @@ table.bf-tbl td,
 
 /* Public detail content: normalize editor and legacy HTML to the public design tokens. */
 .avenir-v2 .public-rich-content { color: var(--brand-ink); font-size: clamp(1rem, 1.2vw, 1.125rem); line-height: 1.85; }
-.avenir-v2 .public-rich-content :where(p, li) { color: var(--brand-ink) !important; }
-.avenir-v2 .public-rich-content :where(strong) { color: var(--brand-ink) !important; font-weight: 800; }
+.avenir-v2 .public-rich-content :where(p, li) { color: var(--brand-ink); }
+.avenir-v2 .public-rich-content :where(strong) { color: var(--brand-ink); font-weight: 800; }
 .avenir-v2 .public-rich-content :where(em) { color: var(--brand-muted); }
 .avenir-v2 .public-rich-content :where(ul, ol) { margin: 0 0 1.8rem; padding-left: 1.35rem; }
 .avenir-v2 .public-rich-content :where(li) { margin: .45rem 0; padding-left: .2rem; }
@@ -808,6 +808,46 @@ table.bf-tbl td,
 .avenir-v2 .public-rich-content :where(hr) { margin: 3rem 0; border: 0; border-top: 1px solid var(--brand-border); }
 .avenir-v2 .public-rich-content :where(figure) { margin: 2rem 0; }
 .avenir-v2 .public-rich-content :where(figcaption) { margin-top: .6rem; color: var(--brand-muted); font-size: .75rem; font-style: italic; line-height: 1.5; text-align: center; }
+
+/* Enforce light text contrast inside dark background cards/blocks in Light Mode */
+.avenir-v2 .public-rich-content [style*="background"],
+.avenir-v2 .public-rich-content [style*="background-color"],
+.avenir-v2 .public-rich-content .bg-dark,
+.avenir-v2 .public-rich-content .dark-card,
+.avenir-v2 .public-rich-content .panel,
+.avenir-v2 .public-rich-content .hero,
+.avenir-v2 .public-rich-content .card,
+.avenir-v2 .public-rich-content .hs,
+.avenir-v2 .public-rich-content .inset,
+.avenir-v2 .public-rich-content .box {
+  --brand-ink: #f4f8f5 !important;
+  --brand-muted: #9ca3af !important;
+  color: #f4f8f5 !important;
+}
+
+.avenir-v2 .public-rich-content [style*="background"] *,
+.avenir-v2 .public-rich-content [style*="background-color"] *,
+.avenir-v2 .public-rich-content .bg-dark *,
+.avenir-v2 .public-rich-content .dark-card *,
+.avenir-v2 .public-rich-content .panel *,
+.avenir-v2 .public-rich-content .hero *,
+.avenir-v2 .public-rich-content .card *,
+.avenir-v2 .public-rich-content .hs *,
+.avenir-v2 .public-rich-content .inset *,
+.avenir-v2 .public-rich-content .box * {
+  --brand-ink: #f4f8f5 !important;
+  --brand-muted: #9ca3af !important;
+  color: #f4f8f5 !important;
+}
+
+.avenir-v2 .public-rich-content [style*="background"] a,
+.avenir-v2 .public-rich-content [style*="background-color"] a,
+.avenir-v2 .public-rich-content .bg-dark a,
+.avenir-v2 .public-rich-content .dark-card a,
+.avenir-v2 .public-rich-content .panel a,
+.avenir-v2 .public-rich-content .card a {
+  color: #34d399 !important;
+}
 
 /* Legacy research exports carry their own style tag. These rules retain the data widgets,
    while aligning their typography, spacing and surfaces with the public detail page. */
@@ -828,7 +868,47 @@ table.bf-tbl td,
 .avenir-v2 .public-rich-content .art-table-wrap { margin: 2rem 0 !important; border: 1px solid var(--brand-border) !important; border-radius: 0 !important; background: var(--brand-surface) !important; }.avenir-v2 .public-rich-content .art-table { min-width: 38rem !important; border: 0 !important; color: var(--brand-ink) !important; }.avenir-v2 .public-rich-content .art-table th { background: var(--brand-header) !important; color: var(--brand-header-text) !important; border-color: var(--brand-border) !important; }.avenir-v2 .public-rich-content .art-table td { background: var(--brand-surface) !important; color: var(--brand-ink) !important; border-color: var(--brand-border) !important; }.avenir-v2 .public-rich-content .art-table tr:nth-child(even) td { background: var(--brand-soft) !important; }.avenir-v2 .public-rich-content .art-table tr.art-hl td { background: color-mix(in srgb, var(--brand-emerald) 10%, var(--brand-surface)) !important; color: var(--brand-ink) !important; }
 .avenir-v2 .public-rich-content .art-sources { margin-top: 3rem !important; border-top: 1px solid var(--brand-border) !important; padding-top: 1.25rem !important; color: var(--brand-muted) !important; font-size: .78rem !important; }.avenir-v2 .public-rich-content .art-sources strong { color: var(--brand-ink) !important; }
 
-@media (max-width: 640px) { .avenir-v2 .public-rich-content .art-table { min-width: 32rem !important; }.avenir-v2 .public-rich-content .art-stats { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+@media (max-width: 639px) {
+  .avenir-v2 .public-rich-content {
+    font-size: 0.9375rem !important;
+    line-height: 1.65 !important;
+  }
+  .avenir-v2 .public-rich-content :where(p, li, span, div, figcaption, blockquote) {
+    font-size: 0.9375rem !important;
+    line-height: 1.65 !important;
+  }
+  .avenir-v2 .public-rich-content :where(h1) {
+    font-size: 1.35rem !important;
+    line-height: 1.25 !important;
+    margin-top: 1.5rem !important;
+    margin-bottom: 0.75rem !important;
+  }
+  .avenir-v2 .public-rich-content :where(h2) {
+    font-size: 1.2rem !important;
+    line-height: 1.3 !important;
+    margin-top: 1.35rem !important;
+    margin-bottom: 0.65rem !important;
+    padding-top: 0.75rem !important;
+  }
+  .avenir-v2 .public-rich-content :where(h3) {
+    font-size: 1.05rem !important;
+    line-height: 1.35 !important;
+    margin-top: 1.15rem !important;
+    margin-bottom: 0.5rem !important;
+  }
+  .avenir-v2 .public-rich-content :where(h4, h5, h6) {
+    font-size: 0.95rem !important;
+    line-height: 1.4 !important;
+    margin-top: 1rem !important;
+    margin-bottom: 0.5rem !important;
+  }
+  .avenir-v2 .public-rich-content [style*="font-size"] {
+    font-size: 0.9375rem !important;
+    line-height: 1.65 !important;
+  }
+  .avenir-v2 .public-rich-content .art-table { min-width: 32rem !important; }
+  .avenir-v2 .public-rich-content .art-stats { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
 
 /*
  * Route-aware font standardization.

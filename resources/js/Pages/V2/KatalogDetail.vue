@@ -811,15 +811,33 @@ watch(() => props.research.content, enhanceContent);
 .article-rich-content :deep([style*="background-color"]),
 .article-rich-content :deep(.bg-dark),
 .article-rich-content :deep(.dark-card),
-.article-rich-content :deep(.panel) {
-  color: #e6edf3 !important;
+.article-rich-content :deep(.panel),
+.article-rich-content :deep(.hero),
+.article-rich-content :deep(.card),
+.article-rich-content :deep(.box) {
+  --brand-ink: #f4f8f5 !important;
+  --brand-muted: #9ca3af !important;
+  color: #f4f8f5 !important;
 }
 .article-rich-content :deep([style*="background"]) *,
 .article-rich-content :deep([style*="background-color"]) *,
 .article-rich-content :deep(.bg-dark) *,
 .article-rich-content :deep(.dark-card) *,
-.article-rich-content :deep(.panel) * {
-  color: inherit !important;
+.article-rich-content :deep(.panel) *,
+.article-rich-content :deep(.hero) *,
+.article-rich-content :deep(.card) *,
+.article-rich-content :deep(.box) * {
+  --brand-ink: #f4f8f5 !important;
+  --brand-muted: #9ca3af !important;
+  color: #f4f8f5 !important;
+}
+.article-rich-content :deep([style*="background"]) a,
+.article-rich-content :deep([style*="background-color"]) a,
+.article-rich-content :deep(.bg-dark) a,
+.article-rich-content :deep(.dark-card) a,
+.article-rich-content :deep(.panel) a,
+.article-rich-content :deep(.card) a {
+  color: #34d399 !important;
 }
 
 @media (max-width: 639px) {
@@ -844,6 +862,33 @@ watch(() => props.research.content, enhanceContent);
   .share-menu::-webkit-scrollbar { display: none; }
   .share-menu-link { width: 3rem; height: 3rem; }
   .news-detail-layout { margin-top: 2.5rem; }
+  .article-rich-content :deep(p),
+  .article-rich-content :deep(li),
+  .article-rich-content :deep(span),
+  .article-rich-content :deep(div),
+  .article-rich-content :deep(figcaption),
+  .article-rich-content :deep(blockquote) {
+    font-size: 0.9375rem !important;
+    line-height: 1.65 !important;
+  }
+  .article-rich-content :deep(h1) {
+    font-size: 1.35rem !important;
+    line-height: 1.25 !important;
+    font-weight: 800 !important;
+  }
+  .article-rich-content :deep(h2) {
+    font-size: 1.2rem !important;
+    line-height: 1.3 !important;
+    margin-top: 1.35rem !important;
+  }
+  .article-rich-content :deep(h3) {
+    font-size: 1.05rem !important;
+    line-height: 1.35 !important;
+  }
+  .article-rich-content :deep([style*="font-size"]) {
+    font-size: 0.9375rem !important;
+    line-height: 1.65 !important;
+  }
   .article-rich-content :deep(div),
   .article-rich-content :deep(section),
   .article-rich-content :deep(blockquote),
