@@ -56,6 +56,12 @@ const enhanceContent = async () => {
       el.classList.add('article-caption-source');
     }
   });
+  container.querySelectorAll('div, section, blockquote, aside').forEach((box) => {
+    const text = box.textContent.slice(0, 80);
+    if (/avenir view/i.test(text) || /takeaway/i.test(text)) {
+      box.classList.add('avenir-view-dark-box');
+    }
+  });
   for (const oldScript of Array.from(container.querySelectorAll('script'))) {
     if (oldScript.src && document.querySelector(`script[src="${oldScript.src}"]`)) { oldScript.remove(); continue; }
     const script = document.createElement('script');
@@ -394,12 +400,55 @@ watch(() => props.article.content, enhanceContent);
   color: inherit !important;
   font-style: inherit !important;
 }
+.article-rich-content :deep(.avenir-view-dark-box),
+.article-rich-content :deep([class*="avenir-view"]),
+.article-rich-content :deep([class*="-take"]),
+.article-rich-content :deep([style*="background:#0"]),
+.article-rich-content :deep([style*="background:#1"]),
+.article-rich-content :deep([style*="background: #0"]),
+.article-rich-content :deep([style*="background: #1"]),
+.article-rich-content :deep([style*="background-color:#0"]),
+.article-rich-content :deep([style*="background-color:#1"]),
+.article-rich-content :deep([style*="background-color: #0"]),
+.article-rich-content :deep([style*="background-color: #1"]),
+.article-rich-content :deep([style*="rgb(6,"]),
+.article-rich-content :deep([style*="rgb(11,"]),
+.article-rich-content :deep([style*="rgb(16,"]),
+.article-rich-content :deep([style*="rgb(17,"]) {
+  color: #e8f0eb !important;
+}
+.article-rich-content :deep(.avenir-view-dark-box) p,
+.article-rich-content :deep([class*="avenir-view"]) p,
+.article-rich-content :deep([class*="-take"] p),
+.article-rich-content :deep([style*="background:#0"] p),
+.article-rich-content :deep([style*="background:#1"] p),
+.article-rich-content :deep([style*="background: #0"] p),
+.article-rich-content :deep([style*="background: #1"] p),
+.article-rich-content :deep([style*="background-color:#0"] p),
+.article-rich-content :deep([style*="background-color:#1"] p),
+.article-rich-content :deep([style*="background-color: #0"] p),
+.article-rich-content :deep([style*="background-color: #1"] p),
+.article-rich-content :deep([style*="rgb(6,"] p),
+.article-rich-content :deep([style*="rgb(11,"] p),
+.article-rich-content :deep([style*="rgb(16,"] p),
+.article-rich-content :deep([style*="rgb(17,"] p) {
+  color: #e8f0eb !important;
+}
+.article-rich-content :deep(.avenir-view-dark-box) strong,
+.article-rich-content :deep(.avenir-view-dark-box) b,
+.article-rich-content :deep([class*="avenir-view"]) strong,
+.article-rich-content :deep([class*="avenir-view"]) b,
+.article-rich-content :deep([class*="-take"]) strong,
+.article-rich-content :deep([class*="-take"]) b {
+  color: #ffffff !important;
+  font-weight: 750;
+}
+.article-rich-content :deep(.avenir-view-dark-box) [class*="label"],
+.article-rich-content :deep(.avenir-view-dark-box) > div:first-child,
 .article-rich-content :deep([class*="-take-label"]) {
-  color: #d97706 !important;
-  font-size: 0.75rem;
+  color: #34d399 !important;
   font-weight: 800;
   letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
 
 /* Dark Mode Overrides for Rich Content Accents */

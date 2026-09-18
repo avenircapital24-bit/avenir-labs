@@ -132,6 +132,13 @@ const enhanceContent = async () => {
     }
   });
 
+  container.querySelectorAll('div, section, blockquote, aside').forEach((box) => {
+    const text = box.textContent.slice(0, 80);
+    if (/avenir view/i.test(text) || /takeaway/i.test(text)) {
+      box.classList.add('avenir-view-dark-box');
+    }
+  });
+
   const scripts = Array.from(container.querySelectorAll('script'));
   for (const oldScript of scripts) {
     const srcAttr = oldScript.getAttribute('src');
