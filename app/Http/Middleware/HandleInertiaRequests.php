@@ -33,7 +33,8 @@ class HandleInertiaRequests extends Middleware
         $user = $request->user();
         $hasActivePremium = false;
         $isTrial = false;
-        $isPaidSubscriber = false;
+        $tierName = null;
+        $activePackageId = null;
 
         if ($user) {
             $user->load(['partner', 'roles']);
@@ -42,6 +43,20 @@ class HandleInertiaRequests extends Middleware
             if ($hasActivePremium) {
                 $isTrial = ($profile && $profile->subscription_package_id === 'trial');
                 $isPaidSubscriber = $user->hasAnyRole(['admin', 'tim_internal', 'mitra', 'kontributor']) || (!$isTrial && $hasActivePremium);
+            }
+            $activePackageId = $user->activeSubscriptionPackageId();
+            if ($isPaidSubscriber) {
+                if ($user->hasRole('admin')) {
+                    $tierName = 'Platinum';
+                } elseif ($activePackageId && str_starts_with($activePackageId, 'pro_')) {
+                    $tierName = 'Basic';
+                } elseif ($activePackageId && str_starts_with($activePackageId, 'plat_')) {
+                    $tierName = 'Pro';
+                } elseif ($activePackageId && (str_starts_with($activePackageId, 'bundle_') || $activePackageId === 'permanent')) {
+                    $tierName = 'Platinum';
+                } else {
+                    $tierName = 'Platinum';
+                }
             }
         }
         
@@ -63,6 +78,8 @@ class HandleInertiaRequests extends Middleware
                 'hasActivePremium' => $hasActivePremium,
                 'isTrial' => $isTrial,
                 'isPaidSubscriber' => $isPaidSubscriber,
+                'activePackageId' => $activePackageId,
+                'tierName' => $tierName,
             ],
             'starting_subscription_price' => $startingSubscriptionPrice,
             'notifications' => DB::table('notifications')

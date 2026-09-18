@@ -46,17 +46,25 @@ const isTrial = computed(() => Boolean(auth.value.isTrial));
 
 const subscribeButtonConfig = computed(() => {
   if (isPaidSubscriber.value) {
+    let tier = auth.value.tierName;
+    if (!tier) {
+      const pkgId = auth.value.activePackageId || '';
+      if (pkgId.startsWith('pro_')) tier = 'Basic';
+      else if (pkgId.startsWith('plat_')) tier = 'Pro';
+      else if (pkgId.startsWith('bundle_')) tier = 'Platinum';
+      else tier = 'Platinum';
+    }
     return {
-      label: 'Member Premium',
+      label: tier,
       href: '/profile',
-      class: 'border border-brand-emerald/50 bg-brand-emerald/15 text-brand-emerald hover:bg-brand-emerald hover:text-white',
+      class: 'border border-brand-emerald/50 bg-brand-emerald/15 text-brand-emerald hover:bg-brand-emerald hover:text-white font-bold',
     };
   }
   if (isTrial.value) {
     return {
-      label: 'Upgrade Langganan',
+      label: 'Trial 7 Hari',
       href: '/langganan',
-      class: 'bg-amber-400 text-[#07110b] hover:bg-white',
+      class: 'bg-amber-400 text-[#07110b] hover:bg-white font-bold',
     };
   }
   return {

@@ -63,8 +63,8 @@ const defaultMonthlyPackages = [
   },
   {
     id: 'pro_bulan',
-    name: 'Avenir Pro',
-    badge: 'Pro',
+    name: 'Avenir Basic',
+    badge: 'Basic',
     price: 99000,
     priceStr: '99.000',
     active_price: 99000,
@@ -77,8 +77,8 @@ const defaultMonthlyPackages = [
   },
   {
     id: 'plat_bulan',
-    name: 'Avenir Platinum',
-    badge: 'Platinum',
+    name: 'Avenir Pro',
+    badge: 'Pro',
     price: 149000,
     priceStr: '149.000',
     active_price: 149000,
@@ -91,8 +91,8 @@ const defaultMonthlyPackages = [
   },
   {
     id: 'bundle_bulan',
-    name: 'Avenir Pro + Platinum',
-    badge: 'All-in-One',
+    name: 'Avenir Platinum',
+    badge: 'Platinum (Bundle)',
     price: 249000,
     priceStr: '249.000',
     active_price: 249000,
@@ -101,15 +101,15 @@ const defaultMonthlyPackages = [
     discount_percent: 0,
     period: '/ bulan',
     durationDays: 30,
-    saveText: 'Akses Penuh Seluruh Fitur Avenir',
+    saveText: 'Akses Penuh Seluruh Fitur + WA Group VIP & Monthly Webinar',
   },
 ];
 
 const defaultAnnualPackages = [
   {
     id: 'pro_tahun',
-    name: 'Avenir Pro',
-    badge: 'Pro',
+    name: 'Avenir Basic',
+    badge: 'Basic - Hemat',
     price: 999000,
     priceStr: '999.000',
     active_price: 999000,
@@ -124,8 +124,8 @@ const defaultAnnualPackages = [
   },
   {
     id: 'plat_tahun',
-    name: 'Avenir Platinum',
-    badge: 'Platinum',
+    name: 'Avenir Pro',
+    badge: 'Pro - Best Value',
     price: 1422000,
     priceStr: '1.422.000',
     active_price: 1422000,
@@ -140,8 +140,8 @@ const defaultAnnualPackages = [
   },
   {
     id: 'bundle_tahun',
-    name: 'Avenir Pro + Platinum',
-    badge: 'Paling Populer',
+    name: 'Avenir Platinum',
+    badge: 'Platinum - Paling Populer',
     price: 2229000,
     priceStr: '2.229.000',
     active_price: 2229000,
@@ -152,18 +152,18 @@ const defaultAnnualPackages = [
     period: '/ tahun',
     perMonth: '≈ Rp 185.750 / bulan',
     durationDays: 365,
-    saveText: 'Akses penuh seluruh fitur 1 tahun',
+    saveText: 'Akses penuh seluruh fitur 1 tahun + WA Group VIP & Monthly Webinar',
   },
 ];
 
 const packageMeta = {
   trial: { badge: 'Coba Gratis', saveText: 'Coba akses premium selama 7 hari tanpa biaya.' },
-  pro_bulan: { badge: 'Pro', saveText: 'Akses Research Desk, Artikel, & Market News' },
-  plat_bulan: { badge: 'Platinum', saveText: 'Akses Desk Brief, Ownership, & Terminal' },
-  bundle_bulan: { badge: 'All-in-One', saveText: 'Akses Penuh Seluruh Fitur Avenir' },
-  pro_tahun: { badge: 'Pro', saveText: 'Akses penuh 1 tahun' },
-  plat_tahun: { badge: 'Platinum', saveText: 'Akses penuh 1 tahun' },
-  bundle_tahun: { badge: 'Paling Populer', saveText: 'Akses penuh seluruh fitur 1 tahun' },
+  pro_bulan: { badge: 'Basic', saveText: 'Akses Research Desk, Artikel, & Market News' },
+  plat_bulan: { badge: 'Pro', saveText: 'Akses Desk Brief, Ownership, & Terminal' },
+  bundle_bulan: { badge: 'Platinum (Bundle)', saveText: 'Akses Penuh Seluruh Fitur + WA Group VIP & Monthly Webinar' },
+  pro_tahun: { badge: 'Basic - Hemat', saveText: 'Akses penuh 1 tahun' },
+  plat_tahun: { badge: 'Pro - Best Value', saveText: 'Akses penuh 1 tahun' },
+  bundle_tahun: { badge: 'Platinum - Paling Populer', saveText: 'Akses penuh seluruh fitur 1 tahun + WA Group VIP & Monthly Webinar' },
 };
 
 const monthlyPackageOrder = ['pro_bulan', 'plat_bulan', 'bundle_bulan'];
@@ -224,15 +224,31 @@ const allPackages = computed(() => [...monthlyPackages.value, ...annualPackages.
 const currentPackage = computed(() => allPackages.value.find((pkg) => pkg.id === activePackageId.value) || (activePackageId.value === 'trial' ? { id: 'trial', name: 'Trial 7 Hari' } : null));
 const activeAccess = computed(() => {
   const id = activePackageId.value;
-  if (id === 'trial' || id.startsWith('bundle_')) return ['Research Desk', 'Artikel & Market News', 'Desk Brief', 'Ownership Intelligence', 'Terminal & Watchlist'];
+  if (id === 'trial' || id.startsWith('bundle_')) return ['Research Desk', 'Artikel & Market News', 'Desk Brief', 'Ownership Intelligence', 'Terminal & Watchlist', 'WhatsApp Group Premium Avenir', 'Monthly Webinar'];
   if (id.startsWith('pro_')) return ['Research Desk', 'Artikel premium', 'Market News premium'];
   if (id.startsWith('plat_')) return ['Desk Brief', 'Ownership Intelligence', 'Avenir Terminal', 'Watchlist'];
   return ['Konten premium sesuai masa akses Anda'];
 });
 const packageFeatures = (pkg) => {
-  if (pkg.id.startsWith('bundle_')) return ['Research Desk & artikel', 'Market News', 'Desk Brief', 'Ownership, Terminal & Watchlist'];
-  if (pkg.id.startsWith('plat_')) return ['Desk Brief', 'Ownership Intelligence', 'Avenir Terminal & Watchlist'];
-  return ['Research Desk', 'Artikel premium', 'Market News premium'];
+  if (pkg.id.startsWith('bundle_')) return [
+    'Research Desk & Artikel',
+    'Market News',
+    'Desk Brief & Ownership',
+    'Avenir Terminal & Watchlist',
+    'WhatsApp Group Premium Avenir',
+    'Monthly Exclusive Webinar'
+  ];
+  if (pkg.id.startsWith('plat_')) return [
+    'Desk Brief',
+    'Ownership Intelligence',
+    'Avenir Terminal',
+    'Watchlist'
+  ];
+  return [
+    'Research Desk',
+    'Artikel Premium',
+    'Market News Premium'
+  ];
 };
 const currentAccessEndsAt = computed(() => {
   if (!props.activeSubscriptionKey || props.activeSubscriptionKey === 'permanent') return null;
@@ -267,12 +283,12 @@ const form = useForm({
 
 const getPaketLabel = (key) => {
   const map = {
-    'pro_bulan': 'Avenir Pro (Bulanan)',
-    'pro_tahun': 'Avenir Pro (Tahunan)',
-    'plat_bulan': 'Avenir Platinum (Bulanan)',
-    'plat_tahun': 'Avenir Platinum (Tahunan)',
-    'bundle_bulan': 'Avenir Pro + Platinum (Bulanan)',
-    'bundle_tahun': 'Avenir Pro + Platinum (Tahunan)',
+    'pro_bulan': 'Avenir Basic (Bulanan)',
+    'pro_tahun': 'Avenir Basic (Tahunan)',
+    'plat_bulan': 'Avenir Pro (Bulanan)',
+    'plat_tahun': 'Avenir Pro (Tahunan)',
+    'bundle_bulan': 'Avenir Platinum (Bulanan)',
+    'bundle_tahun': 'Avenir Platinum (Tahunan)',
     '1bulan': 'Bulanan',
     '3bulan': '3 Bulan',
     '6bulan': '6 Bulan',
@@ -457,9 +473,9 @@ const handleCloseModal = () => {
         </div>
         <div class="access-guide-grid">
           <article><strong>Akun gratis</strong><p>Baca halaman publik dan preview konten. Research Desk, artikel premium, serta perangkat analisis tetap terkunci.</p></article>
-          <article><strong>Avenir Pro</strong><p>Buka Research Desk, artikel premium, dan Market News premium untuk mendalami emiten dan konteks pasar.</p></article>
-          <article><strong>Avenir Platinum</strong><p>Buka Desk Brief, Ownership Intelligence, Avenir Terminal, dan Watchlist untuk pemantauan pasar.</p></article>
-          <article><strong>Pro + Platinum</strong><p>Gabungkan seluruh akses bacaan premium dan perangkat analisis dalam satu paket.</p></article>
+          <article><strong>Avenir Basic</strong><p>Buka Research Desk, artikel premium, dan Market News premium untuk mendalami emiten dan konteks pasar.</p></article>
+          <article><strong>Avenir Pro</strong><p>Buka Desk Brief, Ownership Intelligence, Avenir Terminal, dan Watchlist untuk pemantauan pasar real-time.</p></article>
+          <article><strong>Avenir Platinum</strong><p>Gabungkan seluruh fitur riset & analisis, plus benefit eksklusif WhatsApp Group Premium Avenir dan Monthly Webinar.</p></article>
         </div>
       </section>
 
@@ -489,7 +505,7 @@ const handleCloseModal = () => {
             :key="pkg.id"
             class="pricing-card"
             :class="{
-              'featured-tier': pkg.badge?.includes('Populer') || pkg.badge?.includes('All-in-One') || pkg.badge?.includes('Best Value'),
+              'featured-tier': pkg.badge?.includes('Populer') || pkg.badge?.includes('Bundle') || pkg.badge?.includes('All-in-One') || pkg.badge?.includes('Best Value'),
               'free-tier': pkg.isTrial,
               'is-current': isCurrentPackage(pkg),
               'is-disabled': isPackageDisabled(pkg),
@@ -521,19 +537,22 @@ const handleCloseModal = () => {
               <p class="eyebrow">CAKUPAN AKSES</p>
               <h2 id="comparison-title">Cakupan setiap paket.</h2>
             </div>
-            <p>Pro berfokus pada bacaan riset. Platinum membuka perangkat pemantauan. Paket gabungan mencakup keduanya.</p>
+            <p>Basic untuk riset ekuitas. Pro untuk terminal dan pemantauan pasar. Platinum menggabungkan seluruh fitur + benefit VIP.</p>
           </div>
           <div class="table-wrap">
             <table class="comparison-table">
-              <thead><tr><th>Fitur</th><th>Avenir Pro</th><th>Avenir Platinum</th><th>Pro + Platinum</th></tr></thead>
+              <thead><tr><th>Fitur &amp; Benefit</th><th>Avenir Basic</th><th>Avenir Pro</th><th>Avenir Platinum</th></tr></thead>
               <tbody>
-                <tr><th scope="row">Beranda</th><td>✓</td><td>✓</td><td>✓</td></tr>
-                <tr><th scope="row">Desk Brief</th><td>—</td><td>✓</td><td>✓</td></tr>
+                <tr><th scope="row">Beranda &amp; Preview Publik</th><td>✓</td><td>✓</td><td>✓</td></tr>
+                <tr><th scope="row">Research Desk (Laporan Emiten)</th><td>✓</td><td>—</td><td>✓</td></tr>
+                <tr><th scope="row">Artikel Premium</th><td>✓</td><td>—</td><td>✓</td></tr>
+                <tr><th scope="row">Market News Premium</th><td>✓</td><td>—</td><td>✓</td></tr>
+                <tr><th scope="row">Desk Brief (Market Insights)</th><td>—</td><td>✓</td><td>✓</td></tr>
                 <tr><th scope="row">Ownership Intelligence</th><td>—</td><td>✓</td><td>✓</td></tr>
                 <tr><th scope="row">Avenir Terminal</th><td>—</td><td>✓</td><td>✓</td></tr>
-                <tr><th scope="row">Research Desk</th><td>✓</td><td>—</td><td>✓</td></tr>
-                <tr><th scope="row">Artikel</th><td>✓</td><td>—</td><td>✓</td></tr>
-                <tr><th scope="row">Market News</th><td>✓</td><td>—</td><td>✓</td></tr>
+                <tr><th scope="row">Watchlist Saham</th><td>—</td><td>✓</td><td>✓</td></tr>
+                <tr><th scope="row">WhatsApp Group Premium Avenir</th><td>—</td><td>—</td><td>✓</td></tr>
+                <tr><th scope="row">Monthly Exclusive Webinar</th><td>—</td><td>—</td><td>✓</td></tr>
               </tbody>
             </table>
           </div>

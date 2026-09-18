@@ -1259,12 +1259,11 @@ body.fx-lock{overflow:hidden}
     gap: 4px 8px;
   }
   .tabnav {
-    margin-bottom: 14px;
+    margin-bottom: 0;
   }
   .fk {
-    font-size: 11px;
-    padding: 8px 2px;
-    margin-right: 14px;
+    font-size: 11.5px;
+    padding: 8px 6px;
   }
 }
 
@@ -1667,7 +1666,42 @@ body.fx-lock{overflow:hidden}
     background: transparent !important;
   }
   .tabnav-wrapper {
-    padding: 4px 36px 2px !important;
+    position: sticky !important;
+    top: 68px !important;
+    z-index: 45 !important;
+    padding: 6px 38px 6px !important;
+    margin: 16px 0 20px !important;
+    background: rgba(13, 20, 18, 0.96) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 12px !important;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4) !important;
+  }
+  .tabnav {
+    gap: 10px !important;
+    padding: 4px 6px !important;
+    margin: 0 !important;
+  }
+  .tabnav-arrow-btn {
+    width: 26px !important;
+    height: 26px !important;
+    border-radius: 6px !important;
+  }
+  .tabnav-arrow-btn.left-arrow {
+    left: 6px !important;
+  }
+  .tabnav-arrow-btn.right-arrow {
+    right: 6px !important;
+  }
+  .fk {
+    font-size: 11.5px !important;
+    padding: 8px 10px !important;
+    margin-right: 0 !important;
+    letter-spacing: .06em !important;
+  }
+  #fbody .card {
+    margin-top: 4px !important;
+    margin-bottom: 16px !important;
+    padding: 16px 14px !important;
   }
   .stat-table td, .rsk-stat td, .own-table td {
     padding: 7px 6px !important;

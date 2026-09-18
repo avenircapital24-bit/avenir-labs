@@ -82,12 +82,12 @@ const form = useForm({
 
 const getPaketLabel = (key) => {
   const map = {
-    'pro_bulan': 'Avenir Pro (Bulanan)',
-    'pro_tahun': 'Avenir Pro (Tahunan)',
-    'plat_bulan': 'Avenir Platinum (Bulanan)',
-    'plat_tahun': 'Avenir Platinum (Tahunan)',
-    'bundle_bulan': 'Avenir Pro + Platinum (Bulanan)',
-    'bundle_tahun': 'Avenir Pro + Platinum (Tahunan)',
+    'pro_bulan': 'Avenir Basic (Bulanan)',
+    'pro_tahun': 'Avenir Basic (Tahunan)',
+    'plat_bulan': 'Avenir Pro (Bulanan)',
+    'plat_tahun': 'Avenir Pro (Tahunan)',
+    'bundle_bulan': 'Avenir Platinum (Bulanan)',
+    'bundle_tahun': 'Avenir Platinum (Tahunan)',
     '1bulan': 'Bulanan',
     '3bulan': '3 Bulan',
     '6bulan': '6 Bulan',
@@ -438,21 +438,39 @@ watch(
             <table class="matrix-table w-full text-left border-collapse">
               <thead>
                 <tr>
-                  <th class="p-4 bg-slate-900/60 text-slate-300 font-semibold border-b border-slate-800">Fitur</th>
-                  <th class="p-4 bg-slate-900/80 text-emerald-400 font-bold border-b border-slate-800 text-center">Avenir Pro</th>
-                  <th class="p-4 bg-slate-900/80 text-cyan-400 font-bold border-b border-slate-800 text-center">Avenir Platinum</th>
-                  <th class="p-4 bg-gradient-to-r from-emerald-950/80 to-teal-950/80 text-amber-300 font-bold border-b border-slate-800 text-center">Avenir Pro + Platinum</th>
+                  <th class="p-4 bg-slate-900/60 text-slate-300 font-semibold border-b border-slate-800">Fitur &amp; Benefit</th>
+                  <th class="p-4 bg-slate-900/80 text-emerald-400 font-bold border-b border-slate-800 text-center">Avenir Basic</th>
+                  <th class="p-4 bg-slate-900/80 text-cyan-400 font-bold border-b border-slate-800 text-center">Avenir Pro</th>
+                  <th class="p-4 bg-gradient-to-r from-emerald-950/80 to-teal-950/80 text-amber-300 font-bold border-b border-slate-800 text-center">Avenir Platinum</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-800/60">
                 <tr>
-                  <td class="p-4 text-slate-200 font-medium">Beranda</td>
+                  <td class="p-4 text-slate-200 font-medium">Beranda &amp; Preview Publik</td>
                   <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
                   <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
                   <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
                 </tr>
                 <tr>
-                  <td class="p-4 text-slate-200 font-medium">Desk Brief</td>
+                  <td class="p-4 text-slate-200 font-medium">Research Desk (Laporan Emiten)</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                  <td class="p-4 text-center text-slate-500 font-bold">—</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                </tr>
+                <tr>
+                  <td class="p-4 text-slate-200 font-medium">Artikel Premium</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                  <td class="p-4 text-center text-slate-500 font-bold">—</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                </tr>
+                <tr>
+                  <td class="p-4 text-slate-200 font-medium">Market News Premium</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                  <td class="p-4 text-center text-slate-500 font-bold">—</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                </tr>
+                <tr>
+                  <td class="p-4 text-slate-200 font-medium">Desk Brief (Market Insights)</td>
                   <td class="p-4 text-center text-slate-500 font-bold">—</td>
                   <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
                   <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
@@ -470,20 +488,20 @@ watch(
                   <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
                 </tr>
                 <tr>
-                  <td class="p-4 text-slate-200 font-medium">Research Desk</td>
+                  <td class="p-4 text-slate-200 font-medium">Watchlist Saham</td>
+                  <td class="p-4 text-center text-slate-500 font-bold">—</td>
                   <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                </tr>
+                <tr>
+                  <td class="p-4 text-slate-200 font-medium">WhatsApp Group Premium Avenir</td>
+                  <td class="p-4 text-center text-slate-500 font-bold">—</td>
                   <td class="p-4 text-center text-slate-500 font-bold">—</td>
                   <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
                 </tr>
                 <tr>
-                  <td class="p-4 text-slate-200 font-medium">Artikel</td>
-                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
+                  <td class="p-4 text-slate-200 font-medium">Monthly Exclusive Webinar</td>
                   <td class="p-4 text-center text-slate-500 font-bold">—</td>
-                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
-                </tr>
-                <tr>
-                  <td class="p-4 text-slate-200 font-medium">Market News</td>
-                  <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
                   <td class="p-4 text-center text-slate-500 font-bold">—</td>
                   <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
                 </tr>
