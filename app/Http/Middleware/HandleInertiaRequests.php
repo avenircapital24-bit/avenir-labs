@@ -33,6 +33,7 @@ class HandleInertiaRequests extends Middleware
         $user = $request->user();
         $hasActivePremium = false;
         $isTrial = false;
+        $isPaidSubscriber = false;
         $tierName = null;
         $activePackageId = null;
 
