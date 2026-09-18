@@ -194,6 +194,8 @@ watch(() => props.article.content, enhanceContent);
 .sentiment-badge { @apply inline-flex items-center border border-current px-2 py-[.3rem] font-extrabold; }
 .scroll-top-button { @apply fixed bottom-4 right-4 z-40 grid size-11 place-items-center border border-brand-border bg-brand-ink text-brand-paper shadow-[0_10px_24px_rgba(0,0,0,.2)] transition duration-200 hover:-translate-y-0.5 hover:bg-brand-emerald hover:text-[#07110b]; }
 .article-feedback { @apply fixed bottom-4 left-1/2 z-60 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 border border-brand-border bg-brand-surface px-4 py-3 text-[.8rem] text-brand-ink shadow-[0_10px_30px_rgba(0,0,0,.15)]; }.feedback-enter-active,.feedback-leave-active { @apply transition duration-200; }.feedback-enter-from,.feedback-leave-to { @apply translate-y-2 opacity-0; }
+.article-rich-content :deep([class^="av-"]),
+.article-rich-content :deep([class*="av-"]),
 .article-rich-content :deep([style*="background"]),
 .article-rich-content :deep([style*="background-color"]),
 .article-rich-content :deep(.bg-dark),
@@ -202,10 +204,12 @@ watch(() => props.article.content, enhanceContent);
 .article-rich-content :deep(.hero),
 .article-rich-content :deep(.card),
 .article-rich-content :deep(.box) {
-  --brand-ink: #f4f8f5 !important;
-  --brand-muted: #9ca3af !important;
-  color: #f4f8f5 !important;
+  --brand-ink: #e8f0eb !important;
+  --brand-muted: #9aa8a0 !important;
+  color: #e8f0eb !important;
 }
+.article-rich-content :deep([class^="av-"]) *,
+.article-rich-content :deep([class*="av-"]) *,
 .article-rich-content :deep([style*="background"]) *,
 .article-rich-content :deep([style*="background-color"]) *,
 .article-rich-content :deep(.bg-dark) *,
@@ -214,9 +218,34 @@ watch(() => props.article.content, enhanceContent);
 .article-rich-content :deep(.hero) *,
 .article-rich-content :deep(.card) *,
 .article-rich-content :deep(.box) * {
-  --brand-ink: #f4f8f5 !important;
-  --brand-muted: #9ca3af !important;
-  color: #f4f8f5 !important;
+  --brand-ink: #e8f0eb !important;
+  --brand-muted: #9aa8a0 !important;
+  color: #e8f0eb !important;
+}
+.article-rich-content :deep([class^="av-"]) p,
+.article-rich-content :deep([class*="av-"]) p,
+.article-rich-content :deep([class^="av-"]) li,
+.article-rich-content :deep([class*="av-"]) li {
+  color: #e8f0eb !important;
+}
+.article-rich-content :deep([class^="av-"]) strong,
+.article-rich-content :deep([class*="av-"]) strong,
+.article-rich-content :deep([class^="av-"]) b,
+.article-rich-content :deep([class*="av-"]) b {
+  color: #ffffff !important;
+}
+.article-rich-content :deep([class*="-eyebrow"]),
+.article-rich-content :deep([class^="av-"]) h2,
+.article-rich-content :deep([class*="av-"]) h2,
+.article-rich-content :deep([class*="-take-label"]),
+.article-rich-content :deep([class*="-quote"] cite) {
+  color: #f0c765 !important;
+}
+.article-rich-content :deep([class*="-cap"]),
+.article-rich-content :deep([class*="-fact"] small),
+.article-rich-content :deep([class*="-src"]),
+.article-rich-content :deep([class*="-disc"]) {
+  color: #9aa8a0 !important;
 }
 .article-rich-content :deep([style*="background"]) a,
 .article-rich-content :deep([style*="background-color"]) a,
@@ -235,6 +264,12 @@ watch(() => props.article.content, enhanceContent);
     font-weight: 800 !important;
     margin-top: 0.75rem !important;
   }
+  .article-rich-content :deep([class^="av-"]),
+  .article-rich-content :deep([class*="av-"]) {
+    padding: 16px 12px 36px !important;
+    font-size: 0.9375rem !important;
+    line-height: 1.65 !important;
+  }
   .article-rich-content :deep(p),
   .article-rich-content :deep(li),
   .article-rich-content :deep(span),
@@ -243,6 +278,36 @@ watch(() => props.article.content, enhanceContent);
   .article-rich-content :deep(blockquote) {
     font-size: 0.9375rem !important;
     line-height: 1.65 !important;
+  }
+  .article-rich-content :deep([class^="av-"]) p,
+  .article-rich-content :deep([class*="av-"]) p,
+  .article-rich-content :deep([class^="av-"]) li,
+  .article-rich-content :deep([class*="av-"]) li {
+    font-size: 0.9375rem !important;
+    line-height: 1.65 !important;
+    margin-bottom: 16px !important;
+    text-align: left !important;
+  }
+  .article-rich-content :deep([class*="-deck"]) {
+    padding: 16px 14px !important;
+    font-size: 0.95rem !important;
+    line-height: 1.6 !important;
+    margin-bottom: 20px !important;
+  }
+  .article-rich-content :deep([class*="-quote"] p) {
+    font-size: 1rem !important;
+    line-height: 1.5 !important;
+  }
+  .article-rich-content :deep([class*="-facts"]) {
+    margin-bottom: 20px !important;
+  }
+  .article-rich-content :deep([class*="-fact"]) {
+    flex: 1 1 120px !important;
+    padding: 8px 8px 10px 0 !important;
+    margin-right: 8px !important;
+  }
+  .article-rich-content :deep([class*="-fact"]) b {
+    font-size: 16px !important;
   }
   .article-rich-content :deep(h1) {
     font-size: 1.35rem !important;
@@ -282,7 +347,7 @@ watch(() => props.article.content, enhanceContent);
   .article-rich-content :deep([style*="background"]),
   .article-rich-content :deep([style*="background-color"]),
   .article-rich-content :deep([style*="padding"]),
-  .article-rich-content :deep(div),
+  .article-rich-content :deep(div:not([class^="av-"]):not([class*="av-"])),
   .article-rich-content :deep(section),
   .article-rich-content :deep(blockquote),
   .article-rich-content :deep(.card),
