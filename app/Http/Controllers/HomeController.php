@@ -524,8 +524,6 @@ class HomeController extends Controller
             ]);
         }
 
-        $content = $this->cleanHtmlForDarkMode($content);
-
         // ── Stats: hitung views, comments, likes, shares ──────────────────────────
         $viewsCount = \App\Models\ArticleViewLog::where('article_id', $article->id)->count();
         $commentsCount = $article->comments()->count();
@@ -1321,64 +1319,11 @@ class HomeController extends Controller
     }
 
     /**
-     * Cleans up dark inline text colors from statically exported HTML
-     * if they are not inside a light-colored background box.
+     * Preserves raw HTML and SVG graphics content intact for rich rendering.
      */
     private function cleanHtmlForDarkMode($html)
     {
-        if (empty($html))
-            return $html;
-
-        // Bypass DOM manipulation if content contains custom styles/HTML structure
-        if (
-            str_contains($html, '<style') ||
-            str_contains($html, 'av-ss') ||
-            str_contains($html, 'av-bf') ||
-            str_contains($html, 'art-page') ||
-            str_contains($html, 'av-ai-institutional') ||
-            str_contains($html, 'dcf-box') ||
-            str_contains($html, '<iframe') ||
-            str_contains($html, '<svg') ||
-            str_contains($html, '<table')
-        ) {
-            return $html;
-        }
-
-        $dom = new \DOMDocument();
-        @$dom->loadHTML('<?xml encoding="UTF-8">' . $html, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
-
-        $xpath = new \DOMXPath($dom);
-        $elements = $xpath->query('//*[@style]');
-
-        foreach ($elements as $el) {
-            $style = $el->getAttribute('style');
-
-            $hasLightBg = false;
-            $current = $el;
-            while ($current !== null && $current->nodeType === XML_ELEMENT_NODE) {
-                if ($current->hasAttribute('style')) {
-                    $currStyle = $current->getAttribute('style');
-                    if (preg_match('/background(-color)?\s*:\s*(#[eEfF][a-zA-Z0-9]{2,5}|rgba?\([^)]+,\s*0\.[0-9]+\s*\))/i', $currStyle)) {
-                        $hasLightBg = true;
-                        break;
-                    }
-                }
-                $current = $current->parentNode;
-            }
-
-            if (!$hasLightBg) {
-                $style = preg_replace('/color\s*:\s*#(1f2937|0f172a|374151|475569|000000|111827|1a1a1a|080D09|4b5563|6b7280|64748b|333333|222222)\s*;?/i', '', $style);
-                if (trim($style) === '' || trim($style) === ';') {
-                    $el->removeAttribute('style');
-                } else {
-                    $el->setAttribute('style', $style);
-                }
-            }
-        }
-
-        $cleaned = $dom->saveHTML();
-        $cleaned = str_replace('<?xml encoding="UTF-8">', '', $cleaned);
-        return trim($cleaned);
+        return $html;
     }
 
     /**

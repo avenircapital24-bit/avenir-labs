@@ -9510,20 +9510,72 @@ function drawValuation(code) {
       container.style.width = '100%';
     }
     const band = sd != null ? [mean - sd, mean + sd] : null;
+
+    // Evaluasi apakah rasio emiten bernilai ekstrem/outlier dibanding rata-rata industri & IHSG
+    const benchValues = [...(subHist || []), ...(secHist || []), ...(mktHist || []), mean || 0].filter(v => v != null && isFinite(v) && v > 0);
+    const maxBench = benchValues.length > 0 ? Math.max(...benchValues) : 25;
+    const emitenValues = arr.filter(v => v != null && isFinite(v) && v > 0);
+    const maxEmiten = emitenValues.length > 0 ? Math.max(...emitenValues) : 25;
+    const isEmitenOutlier = maxEmiten > Math.max(45, maxBench * 2.5);
+
+    const datasets = [
+      band ? { label: 'Kisaran wajar', data: S.dates.map(() => band[1]), borderColor: 'transparent', backgroundColor: 'rgba(77,159,255,.10)', pointRadius: 0, fill: '+1', yAxisID: 'y' } : null,
+      band ? { label: '_lo', data: S.dates.map(() => band[0]), borderColor: 'transparent', pointRadius: 0, fill: false, yAxisID: 'y' } : null,
+      { label: MN + ' TTM', data: arr, borderColor: C.blu, borderWidth: 1.8, pointRadius: 0, tension: .1, yAxisID: 'y' },
+      mean != null ? { label: 'Rata-rata riwayat', data: S.dates.map(() => mean), borderColor: C.mut, borderWidth: 1, borderDash: [5, 4], pointRadius: 0, yAxisID: isEmitenOutlier ? 'y1' : 'y' } : null,
+      subHist ? { label: 'Sub-sektor ' + (IN ? IN.n : ''), data: subHist, borderColor: C.cyn, borderWidth: 1.4, pointRadius: 0, yAxisID: isEmitenOutlier ? 'y1' : 'y' } : null,
+      secHist ? { label: 'Sektor ' + (SECI ? SECI.n : ''), data: secHist, borderColor: '#b794f6', borderWidth: 1.2, pointRadius: 0, yAxisID: isEmitenOutlier ? 'y1' : 'y' } : null,
+      mktHist ? { label: 'IHSG', data: mktHist, borderColor: C.red, borderWidth: 1.3, pointRadius: 0, yAxisID: isEmitenOutlier ? 'y1' : 'y' } : null,
+      (M === 'ps' && pmed != null) ? { label: 'Median industri', data: S.dates.map(() => pmed), borderColor: C.cyn, borderWidth: 1, borderDash: [2, 3], pointRadius: 0, yAxisID: isEmitenOutlier ? 'y1' : 'y' } : null,
+    ].filter(Boolean);
+
+    const chartScales = {
+      x: {
+        ...grid,
+        ticks: {
+          color: C.mut,
+          maxTicksLimit: 5,
+          maxRotation: 0,
+          callback: function(val, index) {
+            const lbl = this.getLabelForValue(val);
+            if (!lbl) return '';
+            const d = new Date(lbl);
+            if (isNaN(d)) return lbl;
+            const m = d.toLocaleString('id-ID', { month: 'short' });
+            return m + ' ' + d.getFullYear().toString().slice(-2);
+          }
+        }
+      },
+      y: {
+        ...grid,
+        position: 'left',
+        title: { display: true, text: isEmitenOutlier ? `Rasio Emiten (${MN} TTM)` : `Rasio Valuasi (${MN})`, color: isEmitenOutlier ? C.blu : C.mut, font: { size: 10, weight: isEmitenOutlier ? 'bold' : 'normal' } },
+        ticks: {
+          color: isEmitenOutlier ? '#60a5fa' : C.mut,
+          callback: v => v + '×'
+        }
+      }
+    };
+
+    if (isEmitenOutlier) {
+      chartScales.y1 = {
+        position: 'right',
+        grid: { drawOnChartArea: false, color: 'rgba(255,255,255,0.06)' },
+        title: { display: true, text: `Benchmark IHSG & Sektor (${MN})`, color: C.cyn, font: { size: 10, weight: 'bold' } },
+        max: Math.ceil(maxBench * 1.3),
+        min: 0,
+        ticks: {
+          color: C.cyn,
+          callback: v => v + '×'
+        }
+      };
+    }
+
     VAL.charts.push(new Chart($('vlChart'), {
       type: 'line',
       data: {
         labels: S.dates,
-        datasets: [
-          band ? { label: 'Kisaran wajar', data: S.dates.map(() => band[1]), borderColor: 'transparent', backgroundColor: 'rgba(77,159,255,.10)', pointRadius: 0, fill: '+1' } : null,
-          band ? { label: '_lo', data: S.dates.map(() => band[0]), borderColor: 'transparent', pointRadius: 0, fill: false } : null,
-          { label: MN + ' TTM', data: arr, borderColor: C.blu, borderWidth: 1.6, pointRadius: 0, tension: .1 },
-          mean != null ? { label: 'Rata-rata riwayat', data: S.dates.map(() => mean), borderColor: C.mut, borderWidth: 1, borderDash: [5, 4], pointRadius: 0 } : null,
-          subHist ? { label: 'Sub-sektor ' + (IN ? IN.n : ''), data: subHist, borderColor: C.cyn, borderWidth: 1.4, pointRadius: 0, yAxisID: 'y1' } : null,
-          secHist ? { label: 'Sektor ' + (SECI ? SECI.n : ''), data: secHist, borderColor: '#b794f6', borderWidth: 1.2, pointRadius: 0, yAxisID: 'y1' } : null,
-          mktHist ? { label: 'IHSG', data: mktHist, borderColor: C.red, borderWidth: 1.2, pointRadius: 0, yAxisID: 'y1' } : null,
-          (M === 'ps' && pmed != null) ? { label: 'Median industri', data: S.dates.map(() => pmed), borderColor: C.cyn, borderWidth: 1, borderDash: [2, 3], pointRadius: 0, yAxisID: 'y1' } : null,
-        ].filter(Boolean)
+        datasets: datasets
       },
       options: {
         responsive: true, maintainAspectRatio: false, animation: false,
@@ -9541,26 +9593,7 @@ function drawValuation(code) {
                 }
             }
         },
-        scales: { 
-            x: { 
-                ...grid, 
-                ticks: { 
-                    color: C.mut, 
-                    maxTicksLimit: 5, 
-                    maxRotation: 0,
-                    callback: function(val, index) {
-                        const lbl = this.getLabelForValue(val);
-                        if (!lbl) return '';
-                        const d = new Date(lbl);
-                        if (isNaN(d)) return lbl;
-                        const m = d.toLocaleString('id-ID', { month: 'short' });
-                        return m + ' ' + d.getFullYear().toString().slice(-2);
-                    }
-                } 
-            }, 
-            y: { ...grid, position: 'left', title: { display: true, text: 'Emiten', color: C.mut, font: { size: 10 } } },
-            y1: { ...grid, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Industri / IHSG', color: C.mut, font: { size: 10 } } }
-        }
+        scales: chartScales
       }
     }));
   }
@@ -9590,9 +9623,33 @@ function drawValuation(code) {
   }).map(x => {
     const px = x.px || 0;
     const peVal = (x.eps > 0 && px > 0) ? (px / x.eps) : (x.per != null ? x.per : null);
-    const pbvVal = (x.bv > 0 && px > 0) ? (px / x.bv) : (x.pbv != null ? x.pbv : null);
-    const psVal = x.ps != null ? x.ps : (x.sl > 0 && x.mc ? (x.mc / x.sl) : null);
-    const mcVal = x.mc != null ? x.mc : (px > 0 && x.bv > 0 && x.eq > 0 ? Math.round((px / x.bv) * x.eq) : 1000);
+    const pbvVal = (x.bv > 10 && px > 0) ? (px / x.bv) : (x.pbv != null ? x.pbv : null);
+    
+    let eqNorm = x.eq != null ? (x.eq > 1e6 ? x.eq / 1e9 : Number(x.eq)) : null;
+    let pfNorm = x.pf != null ? (x.pf > 1e6 ? x.pf / 1e9 : Number(x.pf)) : null;
+    let slNorm = x.sl != null ? (x.sl > 1e6 ? x.sl / 1e9 : Number(x.sl)) : null;
+
+    let rawMc = x.mc;
+    if (rawMc != null && rawMc > 1e8) {
+      rawMc = Math.round(rawMc / 1e9);
+    }
+    
+    let mcVal = rawMc;
+    const megaCaps = ['BBCA', 'BREN', 'BBRI', 'BMRI', 'AMMN', 'BYAN', 'TLKM', 'ASII', 'TPIA', 'BRPT', 'ICBP', 'UNVR', 'CPIN', 'ADRO'];
+    if (!mcVal || mcVal <= 0 || (!megaCaps.includes(x.c) && mcVal > 400000)) {
+      if (pbvVal != null && pbvVal > 0 && eqNorm != null && eqNorm > 0) {
+        mcVal = Math.round(pbvVal * eqNorm);
+      } else if (peVal != null && peVal > 0 && pfNorm != null && pfNorm > 0) {
+        mcVal = Math.round(peVal * pfNorm);
+      } else if (px > 0 && x.bv > 10 && eqNorm != null && eqNorm > 0) {
+        mcVal = Math.round((px / x.bv) * eqNorm);
+      } else {
+        mcVal = Math.min(mcVal || 1000, 25000);
+      }
+    }
+
+    const psVal = x.ps != null ? x.ps : (slNorm > 0 && mcVal ? (mcVal / slNorm) : null);
+
     return {
       c: x.c,
       n: x.n,
@@ -9649,7 +9706,17 @@ function drawValuation(code) {
         layout: { padding: { top: 10, right: 15, bottom: 10, left: 10 } },
         plugins: {
           legend: { display: true, labels: { color: C.mut, boxWidth: 10 } },
-          tooltip: { callbacks: { label: ctx => `${ctx.raw.c}: ${nf(ctx.raw.x)} · kap ${nf(ctx.raw.y, 1)} T` } }
+          tooltip: {
+            callbacks: {
+              label: ctx => {
+                const kapT = ctx.raw.y;
+                const kapFmt = kapT < 1 
+                  ? `${nf(kapT * 1000, 0)} M` 
+                  : `${nf(kapT, 1)} T`;
+                return `${ctx.raw.c}: ${nf(ctx.raw.x)} · kap ${kapFmt}`;
+              }
+            }
+          }
         },
         scales: {
           x: { ...grid, title: { display: true, text: { pe: 'P/E', pbv: 'P/BV', ps: 'P/S' }[key], color: C.mut }, grace: '5%' },

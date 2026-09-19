@@ -68,12 +68,14 @@ header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex
 .sg .it b{font-size:12px;color:var(--text)}
 .sg .it span{color:var(--text-dimmer);font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}/* ===== STICKY TABNAV WRAPPER (SQUARE & CLEAN SPACING) ===== */
 /* ===== INSTITUTIONAL SQUARE PANELS (DESK BRIEF STYLE - NO ROUND / SLOP) ===== */
-.card, .panel, .tvcard, #chWrap, #fbody .card, .tape, .note, .callout, .tw, .tip, .step,
+.card, .panel, .fl-card, .rsk-card, .tvcard, #chWrap, #fbody .card, .tape, .note, .callout, .tw, .tip, .step,
 .sc, .rsk-bdg, .badge, .sg, .btn, .tog, .tog .sw, .tog .sw:after, select, input, button,
-.ch-grp, .ft-tabs, .tabs, .toggle-group, .own-toggle, .fs-btn, .cr, .hb, .flag, .dec,
+.ch-grp, .ft-tabs, .tabs, .toggle-group, .fl-mtabs, .pills, .ft-pills, .own-toggle, .fs-btn, .cr, .cr button, .hb, .flag, .dec,
 .trk, .trk i, .hm-cell, .rsk-stat, .stat-table, .info-tooltip-card, .info-tooltip-guide,
 .tv-modal-content, .tv-modal-close, .tabnav-wrapper, .tabnav-arrow-btn, .pop, .popover,
-.modal-box, .dialog-box, .hero-search input, .hero-em-wrapper select {
+.modal-box, .dialog-box, .hero-search input, .hero-em-wrapper select,
+.ft-head, .ft-val, .ft-yoy, .ft-lbl, .ft-chip, .ft-pill, .badge-sq, .stat-pill, .tag,
+.rsk-toggle, .rsk-toggle button, .presets, .fs-toggle-grp, .chd, #chTypeMobile, #chTypeMobile button {
   border-radius: 0 !important;
 }
 
@@ -148,7 +150,12 @@ header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex
   overflow-x: auto;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
-  padding: 4px 2px 8px;
+  padding: 4px 32px 8px;
+}
+@media (min-width: 1200px) {
+  .tabnav {
+    padding: 4px 4px 8px;
+  }
 }
 .tabnav::-webkit-scrollbar { display: none; }
 .fk {
@@ -313,6 +320,59 @@ header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex
   line-height: 1.4;
   color: #8fa09a;
   border-radius: 0 !important;
+}
+
+/* ===== BADGE STRIP & RISK METRICS (SQUARE GRID PANEL) ===== */
+.strip, .dm, .rsk-badges {
+  display: grid !important;
+  grid-template-columns: repeat(4, 1fr) !important;
+  gap: 10px !important;
+  background: transparent !important;
+  border: none !important;
+  margin-bottom: 16px !important;
+}
+@media (max-width: 900px) {
+  .strip, .dm, .rsk-badges {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+}
+.sc, .rsk-bdg, .badge {
+  background: #0d1513 !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 0 !important;
+  padding: 10px 14px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  transition: all 0.15s ease !important;
+}
+.sc:hover, .rsk-bdg:hover, .badge:hover {
+  border-color: rgba(53, 208, 111, 0.4) !important;
+}
+.sc .k, .rsk-bdg .k, .badge .lbl {
+  font-family: var(--mono) !important;
+  font-size: 10px !important;
+  letter-spacing: .06em !important;
+  color: var(--text-dimmer) !important;
+  text-transform: uppercase !important;
+  margin-bottom: 4px !important;
+  font-weight: 600 !important;
+}
+.sc .k::before, .rsk-bdg .k::before { content: none !important; }
+.sc .v, .rsk-bdg .v, .badge .val {
+  font-family: var(--mono) !important;
+  font-size: 17px !important;
+  font-weight: 700 !important;
+  color: var(--text) !important;
+  text-shadow: none !important;
+  margin-top: 0 !important;
+  line-height: 1.2 !important;
+}
+.sc .s, .rsk-bdg .s, .badge .sub {
+  font-family: var(--mono) !important;
+  font-size: 9.5px !important;
+  color: var(--text-dimmer) !important;
+  margin-top: 4px !important;
 }
 
 /* Base Form Controls & Layout Inputs */
@@ -1488,11 +1548,11 @@ body.fx-lock{overflow:hidden}
     padding-right: 6px !important;
   }
 
-  /* Smooth Rounded Cards with Professional Breathing Room */
+  /* Square Institutional Cards on Mobile (Desk Brief Style) */
   .card, .panel, .fl-card, .rsk-card {
     background: linear-gradient(180deg, rgba(18, 24, 23, 0.96), rgba(11, 16, 15, 0.98)) !important;
     border: 1px solid rgba(255, 255, 255, 0.08) !important;
-    border-radius: 14px !important;
+    border-radius: 0 !important;
     padding: 14px 12px 12px !important;
     margin-bottom: 14px !important;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35) !important;
@@ -1519,18 +1579,32 @@ body.fx-lock{overflow:hidden}
     padding: 7px 13px !important;
   }
 
-  /* Compact Metrics Badge Strip */
+  /* Compact Metrics Badge Strip (2-Column Square Cards on Mobile) */
   .strip, .dm, .rsk-badges {
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)) !important;
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
     gap: 6px !important;
     margin-bottom: 12px !important;
-    border-radius: 8px !important;
+    border-radius: 0 !important;
+    background: transparent !important;
   }
   .sc, .rsk-bdg, .badge {
     padding: 8px 10px !important;
+    background: #0d1513 !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+  }
+  .sc .k, .rsk-bdg .k, .badge .lbl {
+    font-size: 9.5px !important;
+    margin-bottom: 2px !important;
   }
   .sc .v, .rsk-bdg .v, .badge .val {
     font-size: 15px !important;
+    font-weight: 700 !important;
+    line-height: 1.1 !important;
   }
 
   /* Structured Header Metric Values & Pill Chips on Mobile */
@@ -1555,7 +1629,7 @@ body.fx-lock{overflow:hidden}
     font-size: 10.5px !important;
     font-weight: 600 !important;
     padding: 3px 8px !important;
-    border-radius: 6px !important;
+    border-radius: 0 !important;
     background: rgba(255, 255, 255, 0.05) !important;
     border: 1px solid rgba(255, 255, 255, 0.06) !important;
     white-space: nowrap !important;
@@ -1568,7 +1642,7 @@ body.fx-lock{overflow:hidden}
     padding: 3px 8px !important;
     background: rgba(34, 201, 141, 0.12) !important;
     color: #22c98d !important;
-    border-radius: 6px !important;
+    border-radius: 0 !important;
     font-weight: 700 !important;
     letter-spacing: 0.04em !important;
   }
@@ -1657,41 +1731,47 @@ body.fx-lock{overflow:hidden}
   }
   .tabnav-wrapper {
     position: sticky !important;
-    top: 62px !important;
+    top: 56px !important;
     z-index: 35 !important;
-    padding: 6px 4px 4px !important;
-    margin: 8px 0 16px !important;
+    padding: 4px 0 !important;
+    margin: 6px 0 14px !important;
     background: rgba(7, 11, 10, 0.98) !important;
     border-bottom: 1px solid var(--border) !important;
     border-radius: 0 !important;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5) !important;
   }
   .tabnav {
-    gap: 6px !important;
-    padding: 4px 2px !important;
+    gap: 5px !important;
+    padding: 2px 34px !important;
     margin: 0 !important;
+    scrollbar-width: none !important;
+  }
+  .tabnav::-webkit-scrollbar {
+    display: none !important;
   }
   .tabnav-arrow-btn {
     width: 24px !important;
     height: 24px !important;
     border-radius: 0 !important;
+    background: #0d1613 !important;
   }
   .tabnav-arrow-btn.left-arrow {
-    left: 2px !important;
+    left: 4px !important;
   }
   .tabnav-arrow-btn.right-arrow {
-    right: 2px !important;
+    right: 4px !important;
   }
   .fk {
-    font-size: 11.5px !important;
-    padding: 8px 10px !important;
+    font-size: 10.5px !important;
+    padding: 6px 9px !important;
     margin-right: 0 !important;
-    letter-spacing: .06em !important;
+    letter-spacing: .04em !important;
+    white-space: nowrap !important;
   }
   #fbody .card {
+    padding: 12px 10px !important;
     margin-top: 4px !important;
-    margin-bottom: 16px !important;
-    padding: 16px 14px !important;
+    margin-bottom: 12px !important;
     border-radius: 0 !important;
   }
   .stat-table td, .rsk-stat td, .own-table td {
@@ -1868,7 +1948,16 @@ body.fx-lock{overflow:hidden}
   [data-t].on {
     background: rgba(53, 208, 111, 0.25) !important;
     color: #35d06f !important;
-    border-radius: 9999px !important;
+    border-radius: 0 !important;
   }
 }
-\n.select2-hidden-accessible { display: none !important; }
+
+/* Final Universal Square Polish for Mobile & Desktop */
+.card, .panel, .fl-card, .rsk-card, .tvcard, #chWrap, #fbody .card, .tape, .note, .callout, .tw,
+.sc, .rsk-bdg, .badge, .btn, .tog, select, input, button,
+.ch-grp, .ft-tabs, .tabs, .toggle-group, .fl-mtabs, .pills, .ft-pills, .own-toggle, .fs-btn, .cr button,
+.ft-yoy, .ft-lbl, .stat-pill, .tag, .tv-modal-content, .tabnav-wrapper, .tabnav-arrow-btn {
+  border-radius: 0 !important;
+}
+
+.select2-hidden-accessible { display: none !important; }
