@@ -36,10 +36,50 @@ const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
 const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content ?? '';
 const showFeedback = (message) => { feedback.value = message; window.setTimeout(() => { feedback.value = ''; }, 2600); };
 
+const hasCustomHtml = computed(() => {
+  if (!props.news?.content) return false;
+  const content = props.news.content;
+  return (
+    content.includes('av-article') ||
+    content.includes('art-page') ||
+    content.includes('<style') ||
+    content.includes('class="av-') ||
+    content.includes("class='av-")
+  );
+});
+
+const executeEmbeddedScripts = () => {
+  nextTick(() => {
+    const container = newsRef.value;
+    if (!container) return;
+    const scripts = container.querySelectorAll('script');
+    scripts.forEach((oldScript) => {
+      if (oldScript.src) {
+        const newScript = document.createElement('script');
+        Array.from(oldScript.attributes).forEach((attr) => {
+          newScript.setAttribute(attr.name, attr.value);
+        });
+        oldScript.remove();
+        document.head.appendChild(newScript);
+      } else {
+        const inlineScript = document.createElement('script');
+        Array.from(oldScript.attributes).forEach((attr) => {
+          inlineScript.setAttribute(attr.name, attr.value);
+        });
+        inlineScript.textContent = oldScript.textContent;
+        oldScript.remove();
+        document.body.appendChild(inlineScript);
+      }
+    });
+  });
+};
+
 const enhanceContent = async () => {
   await nextTick();
+  executeEmbeddedScripts();
   const container = newsRef.value;
   if (!container) return;
+
   container.querySelectorAll('table').forEach((table) => {
     if (!table.parentElement?.classList.contains('article-table-scroll')) {
       const wrapper = document.createElement('div');
@@ -48,18 +88,21 @@ const enhanceContent = async () => {
       wrapper.appendChild(table);
     }
   });
-  container.querySelectorAll('p, div').forEach((el) => {
-    const text = el.textContent.trim();
-    if (/^(sumber|source|catatan|ket\.|keterangan|data:)/i.test(text)) {
-      el.classList.add('article-caption-source');
-    }
-  });
-  container.querySelectorAll('div, section, blockquote, aside').forEach((box) => {
-    const text = box.textContent.slice(0, 80);
-    if (/avenir view/i.test(text) || /takeaway/i.test(text)) {
-      box.classList.add('avenir-view-dark-box');
-    }
-  });
+
+  if (!hasCustomHtml.value) {
+    container.querySelectorAll('p, div').forEach((el) => {
+      const text = el.textContent.trim();
+      if (/^(sumber|source|catatan|ket\.|keterangan|data:)/i.test(text)) {
+        el.classList.add('article-caption-source');
+      }
+    });
+    container.querySelectorAll('div, section, blockquote, aside').forEach((box) => {
+      const text = box.textContent.slice(0, 80);
+      if (/avenir view/i.test(text) || /takeaway/i.test(text)) {
+        box.classList.add('avenir-view-dark-box');
+      }
+    });
+  }
 };
 
 const toggleLike = async () => {
@@ -138,7 +181,12 @@ watch(() => props.news.content, enhanceContent);
         <div class="news-actions mx-auto max-w-[1180px] px-4 sm:px-6 lg:px-0" aria-label="Interaksi berita"><button type="button" class="news-action" :class="isLiked ? 'text-brand-emerald' : ''" @click="toggleLike"><Heart :size="15" :fill="isLiked ? 'currentColor' : 'none'" /> {{ likesCount }} suka</button><span class="news-stat"><Eye :size="15" /> {{ news.views_count ?? 0 }} dibaca</span><div class="relative"><button type="button" class="news-action" :aria-expanded="shareOpen" aria-controls="news-share-menu" @click="share"><Share2 :size="15" /> {{ sharesCount }} bagikan</button><div v-if="shareOpen" id="news-share-menu" class="share-menu" role="menu" aria-label="Bagikan berita"><a class="share-menu-link" :href="`https://wa.me/?text=${encodeURIComponent(`${shareText()} ${shareUrl()}`)}`" target="_blank" rel="noopener" aria-label="Bagikan ke WhatsApp" title="WhatsApp" @click="recordShare"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg></a><a class="share-menu-link" :href="`https://x.com/intent/tweet?text=${encodeURIComponent(shareText())}&url=${encodeURIComponent(shareUrl())}`" target="_blank" rel="noopener" aria-label="Bagikan di X" title="X" @click="recordShare"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a><a class="share-menu-link" :href="`https://www.threads.net/intent/post?text=${encodeURIComponent(`${shareText()} ${shareUrl()}`)}`" target="_blank" rel="noopener" aria-label="Bagikan di Threads" title="Threads" @click="recordShare"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.263 11.097c-.03-3.486-1.92-5.586-5.111-5.586-2.13 0-3.922.963-4.863 2.499l2.062 1.438c.535-.843 1.272-1.543 2.628-1.543 1.528 0 2.318.85 2.544 2.431a15 15 0 0 0-2.236-.173c-4.125 0-6.068 1.867-6.068 4.336s1.943 3.99 4.804 3.99c3.139 0 5.013-2.115 5.781-4.735.798.361 1.348 1.204 1.348 2.47 0 3.387-3.907 5.232-7.22 5.232-4.885 0-8.077-3.207-8.077-8.424 0-6.392 4.223-10.487 9.9-10.487 3.808 0 5.69 1.671 6.97 3.914l2.108-1.475C21.44 2.078 18.331 0 13.663 0 6.227 0 1.168 5.277 1.168 12.934c0 7 4.953 11.066 10.856 11.066 4.878 0 9.809-2.846 9.809-7.716 0-2.545-1.46-4.231-3.569-5.187m-6.33 4.855c-1.077 0-2.026-.512-2.026-1.453 0-1.483 1.822-1.934 3.606-1.934.678 0 1.34.045 1.927.173-.422 1.927-1.671 3.215-3.508 3.214Z"/></svg></a><a class="share-menu-link" :href="`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl())}`" target="_blank" rel="noopener" aria-label="Bagikan di LinkedIn" title="LinkedIn" @click="recordShare"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg></a><a class="share-menu-link" :href="`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl())}`" target="_blank" rel="noopener" aria-label="Bagikan di Facebook" title="Facebook" @click="recordShare"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg></a><button type="button" class="share-menu-link" aria-label="Bagikan di Instagram" title="Instagram" @click="shareInstagram"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 1 0 0 12.324 6.162 6.162 0 0 0 0-12.324zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.406-11.845a1.44 1.44 0 1 0 0 2.881 1.44 1.44 0 0 0 0-2.881z"/></svg></button><button type="button" class="share-menu-link" aria-label="Salin tautan" title="Salin tautan" @click="copyLink"><Link2 :size="16" /></button></div></div></div>
         <div class="news-detail-layout mx-auto mt-10 max-w-[1180px] px-4 sm:mt-14 sm:px-6 lg:grid lg:grid-cols-[minmax(0,780px)_minmax(240px,1fr)] lg:gap-14 lg:px-0">
         <section class="min-w-0">
-          <div ref="newsRef" class="news-rich-content public-rich-content" v-html="news.content" />
+          <div
+            ref="newsRef"
+            class="news-rich-content"
+            :class="{ 'has-custom-html': hasCustomHtml, 'public-rich-content': !hasCustomHtml }"
+            v-html="news.content"
+          />
           <div v-if="isLocked" class="premium-gate mt-12" role="region" aria-label="Akses premium"><div><p class="font-mono text-[10px] font-bold uppercase tracking-[.14em] text-emerald-300">Akses premium</p><h2 class="mt-4 max-w-[15ch] text-[clamp(2rem,4vw,3.6rem)] font-black leading-[.94] tracking-[-.055em]">Buka analisis pasar secara utuh.</h2><p class="mt-5 max-w-[50ch] text-sm leading-6 text-white/70">Akun gratis memberi Anda jalur ke trial. Paket Pro membuka Research Desk, artikel premium, dan Market News.</p></div><div class="premium-gate-actions"><Link :href="user ? '/langganan' : '/register'" class="inline-flex min-h-11 items-center justify-between bg-emerald-300 px-4 text-xs font-black text-[#07110b] transition hover:bg-white">{{ user ? 'Pilih akses' : 'Buat akun gratis' }} <ArrowRight :size="15" /></Link><Link href="/langganan" class="inline-flex min-h-11 items-center justify-center border border-white/30 px-4 text-xs font-bold text-white transition hover:border-emerald-300 hover:text-emerald-200">Bandingkan paket</Link></div></div>
           <section class="comments-section" aria-labelledby="comments-title">
             <div class="comments-heading">
@@ -168,330 +216,85 @@ watch(() => props.news.content, enhanceContent);
 </template>
 
 <style scoped>
-.news-rich-content :deep(*) { max-width: 100%; }
-.news-rich-content :deep(p), .news-rich-content :deep(li) { max-width: 68ch; color: var(--brand-ink); font-size: clamp(1rem, 1.2vw, 1.125rem); line-height: 1.85; font-weight: 400 !important; }
-.news-rich-content :deep(p) { margin: 0 0 1.6rem; }
-.news-rich-content :deep(h2) { max-width: 24ch; margin: 3.5rem 0 1.15rem; padding-top: 1.2rem; border-top: 1px solid var(--brand-border); font-size: clamp(1.65rem, 3vw, 2.45rem); font-weight: 900; letter-spacing: -.045em; line-height: 1; }
-.news-rich-content :deep(h3) { margin: 2.2rem 0 .9rem; font-size: 1.3rem; font-weight: 800; letter-spacing: -.025em; }
-.news-rich-content :deep(a) { color: var(--brand-emerald); font-weight: 700; text-decoration: underline; text-underline-offset: .18em; }
-.news-rich-content :deep(ul), .news-rich-content :deep(ol) { max-width: 66ch; margin: 0 0 1.8rem; padding-left: 1.3rem; }
-.news-rich-content :deep(img), .news-rich-content :deep(iframe) { display: block; width: 100%; height: auto; margin: 2rem 0; }
-.news-rich-content :deep(iframe) { min-height: 300px; }
-.news-rich-content :deep(.article-table-scroll) { margin: 2rem 0; width: 100%; overflow-x: auto; border: 1px solid var(--brand-border); }
-.news-rich-content :deep(table) { width: max-content; min-width: 100%; border-collapse: collapse; font-size: .82rem; }
-.news-rich-content :deep(th), .news-rich-content :deep(td) { min-width: 8rem; border: 1px solid var(--brand-border); padding: .7rem .85rem; text-align: left; }
-.news-rich-content :deep(th) { background: var(--brand-soft); font-family: var(--font-mono); font-size: .68rem; text-transform: uppercase; }
-
-.news-rich-content :deep(.article-caption-source),
-.news-rich-content :deep(figcaption),
-.news-rich-content :deep([class*="-cap"]),
-.news-rich-content :deep([class*="-src"]),
-.news-rich-content :deep([class*="-disc"]) {
-  font-size: 0.8125rem !important;
-  line-height: 1.55 !important;
-  color: var(--brand-muted) !important;
-  margin-top: 0.5rem !important;
-  margin-bottom: 2rem !important;
-  font-style: italic !important;
-  display: block !important;
-  text-align: left !important;
-}
-.news-rich-content :deep(.article-caption-source) *,
-.news-rich-content :deep(figcaption) *,
-.news-rich-content :deep([class*="-cap"]) *,
-.news-rich-content :deep([class*="-src"]) *,
-.news-rich-content :deep([class*="-disc"]) * {
-  font-size: inherit !important;
-  line-height: inherit !important;
-  color: inherit !important;
-  font-style: inherit !important;
+.news-rich-content {
+  width: 100%;
+  max-width: 100%;
+  overflow-wrap: break-word;
 }
 
-/* ── Normalisasi Custom HTML Template (.av-article dsb) agar selaras dengan sistem editorial ── */
-.news-rich-content :deep([class^="av-"]),
-.news-rich-content :deep([class*="av-"]) {
-  padding: 0 !important;
-  margin: 0 !important;
-  max-width: 100% !important;
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
+/* ── DEFAULT TYPOGRAPHY (Hanya untuk berita standar tanpa custom template HTML) ── */
+.news-rich-content.public-rich-content :deep(*) {
+  max-width: 100%;
 }
-.news-rich-content :deep([class^="av-"]) *,
-.news-rich-content :deep([class*="av-"]) * {
-  box-sizing: border-box;
-}
-.news-rich-content :deep([class^="av-"]) p,
-.news-rich-content :deep([class*="av-"]) p,
-.news-rich-content :deep([class^="av-"]) li,
-.news-rich-content :deep([class*="av-"]) li {
-  color: var(--brand-ink) !important;
-  font-size: inherit;
-  font-weight: 400 !important;
+.news-rich-content.public-rich-content :deep(p),
+.news-rich-content.public-rich-content :deep(li) {
+  max-width: 68ch;
+  color: var(--brand-ink);
+  font-size: clamp(1rem, 1.2vw, 1.125rem);
   line-height: 1.85;
-  margin-bottom: 1.6rem;
-  text-align: left;
+  font-weight: 400;
 }
-.news-rich-content :deep([class^="av-"]) strong,
-.news-rich-content :deep([class*="av-"]) strong,
-.news-rich-content :deep([class^="av-"]) b,
-.news-rich-content :deep([class*="av-"]) b {
-  color: var(--brand-ink) !important;
-  font-weight: 750 !important;
+.news-rich-content.public-rich-content :deep(p) {
+  margin: 0 0 1.6rem;
 }
-.news-rich-content :deep([class^="av-"]) em,
-.news-rich-content :deep([class*="av-"]) em {
-  color: var(--brand-muted) !important;
-  font-style: italic;
-}
-.news-rich-content :deep([class^="av-"]) h2,
-.news-rich-content :deep([class*="av-"]) h2 {
-  color: var(--brand-ink) !important;
-  font-size: clamp(1.4rem, 2.5vw, 1.85rem);
-  line-height: 1.25;
-  letter-spacing: -0.02em;
-  font-weight: 800;
-  margin: 2.5rem 0 1rem;
-}
-.news-rich-content :deep([class*="-eyebrow"]) {
-  color: #d97706 !important;
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  margin-bottom: 0.8rem;
-}
-.news-rich-content :deep([class*="-deck"]) {
-  margin: 0 0 2rem;
-  padding: 1.25rem 1.5rem;
-  border-top: 1px solid rgba(240, 199, 101, 0.35);
-  border-bottom: 1px solid rgba(240, 199, 101, 0.35);
-  background: var(--brand-soft);
-  color: var(--brand-ink) !important;
-  font-size: 1.05rem;
-  line-height: 1.75;
-  text-align: left;
-}
-.news-rich-content :deep([class*="-facts"]) {
-  display: flex;
-  flex-wrap: wrap;
-  margin: 0 0 2rem;
-  border-bottom: 1px solid var(--brand-border);
-}
-.news-rich-content :deep([class*="-fact"]) {
-  flex: 1 1 140px;
-  padding: 0.8rem 1rem 1rem 0;
-  margin-right: 1rem;
-}
-.news-rich-content :deep([class*="-fact"]:not(:last-child)) {
-  border-right: 1px solid var(--brand-border);
-}
-.news-rich-content :deep([class*="-fact"] small) {
-  display: block;
-  margin-bottom: 4px;
-  color: var(--brand-muted) !important;
-  font-size: 0.65rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  font-weight: 700;
-}
-.news-rich-content :deep([class*="-fact"] b) {
-  display: block;
-  color: var(--brand-ink) !important;
-  font-size: 1.25rem;
-  line-height: 1.2;
-  font-weight: 800;
-}
-.news-rich-content :deep([class*="-note"]) {
-  margin: 2rem 0;
-  padding: 1.15rem 1.35rem;
-  border-left: 3px solid #d97706;
-  background: var(--brand-soft);
-  color: var(--brand-ink) !important;
-  text-align: left;
-}
-.news-rich-content :deep([class*="-note"] p) {
-  margin: 0;
-  color: var(--brand-ink) !important;
-  font-weight: 400 !important;
-}
-.news-rich-content :deep([class*="-warn"]) {
-  margin: 2rem 0;
-  padding: 1.15rem 1.35rem;
-  border-left: 3px solid #ef4444;
-  background: var(--brand-soft);
-  color: var(--brand-ink) !important;
-  text-align: left;
-}
-.news-rich-content :deep([class*="-warn"] p) {
-  margin: 0;
-  color: var(--brand-ink) !important;
-  font-weight: 400 !important;
-}
-.news-rich-content :deep([class*="-quote"]) {
-  position: relative;
-  margin: 2.5rem auto;
-  padding: 1.75rem 1.75rem 1.5rem 3rem;
-  border-left: 4px solid #d97706;
-  background: var(--brand-soft);
-}
-.news-rich-content :deep([class*="-quote"]::before) {
-  content: "\201C";
-  position: absolute;
-  left: 0.8rem;
-  top: 0.2rem;
-  color: #d97706;
-  opacity: 0.6;
-  font-size: 3rem;
+.news-rich-content.public-rich-content :deep(h2) {
+  max-width: 24ch;
+  margin: 3.5rem 0 1.15rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--brand-border);
+  font-size: clamp(1.65rem, 3vw, 2.45rem);
+  font-weight: 900;
+  letter-spacing: -.045em;
   line-height: 1;
 }
-.news-rich-content :deep([class*="-quote"] p) {
-  margin: 0;
-  color: var(--brand-ink) !important;
-  font-size: 1.05rem;
-  line-height: 1.6;
-  font-weight: 600;
-  font-style: italic;
-  text-align: left;
+.news-rich-content.public-rich-content :deep(h3) {
+  margin: 2.2rem 0 .9rem;
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: -.025em;
 }
-.news-rich-content :deep([class*="-quote"] cite) {
+.news-rich-content.public-rich-content :deep(a) {
+  color: var(--brand-emerald);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
+.news-rich-content.public-rich-content :deep(ul),
+.news-rich-content.public-rich-content :deep(ol) {
+  max-width: 66ch;
+  margin: 0 0 1.8rem;
+  padding-left: 1.3rem;
+}
+
+/* Media & Embeds */
+.news-rich-content :deep(img),
+.news-rich-content :deep(iframe) {
   display: block;
-  margin-top: 0.8rem;
-  color: #d97706 !important;
-  font-size: 0.75rem;
-  font-style: normal;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  width: 100%;
+  height: auto;
+  margin: 2rem 0;
+}
+.news-rich-content :deep(iframe) {
+  min-height: 300px;
+}
+.news-rich-content :deep(.article-table-scroll) {
+  margin: 2rem 0;
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
-/* ── Callout / Data Card Boxes in News Content (Responsive Light & Dark Mode) ── */
-.news-rich-content :deep(.avenir-view),
-.news-rich-content :deep(.avenir-view-dark-box),
-.news-rich-content :deep([class*="avenir-view"]),
-.news-rich-content :deep([class*="-take"]),
-.news-rich-content :deep([class*="-pov"]),
-.news-rich-content :deep([class*="-card"]),
-.news-rich-content :deep([class*="-box"]),
-.news-rich-content :deep(.numbers) {
-  margin: 28px 0 !important;
-  padding: 20px 24px !important;
-  border-radius: 4px !important;
-  border: 1px solid var(--brand-border) !important;
-  background: var(--brand-soft) !important;
-  color: var(--brand-ink) !important;
-  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
-}
-
-.news-rich-content :deep(.numbers) div {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--brand-border);
-}
-.news-rich-content :deep(.numbers) div:last-child {
-  border-bottom: none;
-}
-.news-rich-content :deep(.numbers) .head {
-  font-weight: 750 !important;
-  color: var(--brand-emerald) !important;
-  border-bottom: 1px solid var(--brand-emerald);
-  padding-bottom: 8px;
-  margin-bottom: 6px;
-}
-.news-rich-content :deep(.pullquote) {
-  margin: 30px 0;
-  padding: 0 0 0 20px;
-  border-left: 3px solid #f0c765;
-  font-size: 1.1rem;
-  line-height: 1.65;
-  color: var(--brand-ink);
+/* ── Caption / Source Standar untuk non-custom article ── */
+.news-rich-content.public-rich-content :deep(.article-caption-source),
+.news-rich-content.public-rich-content :deep(figcaption) {
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--brand-muted);
+  margin-top: 0.5rem;
+  margin-bottom: 2rem;
   font-style: italic;
-}
-
-/* Light Mode: High-Contrast Crisp Text */
-:global(html[data-theme='light']) .news-rich-content :deep(.avenir-view),
-:global(html[data-theme='light']) .news-rich-content :deep(.avenir-view-dark-box),
-:global(html[data-theme='light']) .news-rich-content :deep([class*="avenir-view"]),
-:global(html[data-theme='light']) .news-rich-content :deep([class*="-take"]),
-:global(html[data-theme='light']) .news-rich-content :deep([class*="-pov"]),
-:global(html[data-theme='light']) .news-rich-content :deep([class*="-card"]),
-:global(html[data-theme='light']) .news-rich-content :deep([class*="-box"]),
-:global(html[data-theme='light']) .news-rich-content :deep(.numbers) {
-  background: #f4f8f5 !important;
-  border-color: #cbd3cd !important;
-  color: #1e293b !important;
-}
-:global(html[data-theme='light']) .news-rich-content :deep(.avenir-view) :where(p, span, div, td, th, li),
-:global(html[data-theme='light']) .news-rich-content :deep(.avenir-view-dark-box) :where(p, span, div, td, th, li),
-:global(html[data-theme='light']) .news-rich-content :deep([class*="avenir-view"]) :where(p, span, div, td, th, li),
-:global(html[data-theme='light']) .news-rich-content :deep([class*="-take"]) :where(p, span, div, td, th, li),
-:global(html[data-theme='light']) .news-rich-content :deep([class*="-pov"]) :where(p, span, div, td, th, li),
-:global(html[data-theme='light']) .news-rich-content :deep([class*="-card"]) :where(p, span, div, td, th, li),
-:global(html[data-theme='light']) .news-rich-content :deep([class*="-box"]) :where(p, span, div, td, th, li),
-:global(html[data-theme='light']) .news-rich-content :deep(.numbers) :where(p, span, div, td, th, li) {
-  color: #1e293b !important;
-  font-weight: 400;
-}
-:global(html[data-theme='light']) .news-rich-content :deep(.avenir-view) :where(strong, b),
-:global(html[data-theme='light']) .news-rich-content :deep(.avenir-view-dark-box) :where(strong, b),
-:global(html[data-theme='light']) .news-rich-content :deep([class*="avenir-view"]) :where(strong, b),
-:global(html[data-theme='light']) .news-rich-content :deep([class*="-take"]) :where(strong, b),
-:global(html[data-theme='light']) .news-rich-content :deep([class*="-card"]) :where(strong, b),
-:global(html[data-theme='light']) .news-rich-content :deep([class*="-box"]) :where(strong, b),
-:global(html[data-theme='light']) .news-rich-content :deep(.numbers) .head {
-  color: #090d0b !important;
-  font-weight: 750 !important;
-}
-:global(html[data-theme='light']) .news-rich-content :deep(.avenir-view-dark-box) > div:first-child,
-:global(html[data-theme='light']) .news-rich-content :deep([class*="label"]),
-:global(html[data-theme='light']) .news-rich-content :deep([class*="-take-label"]) {
-  color: #007a4d !important;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-}
-
-/* Dark Mode: Crisp Glowing Text */
-:global(html[data-theme='dark']) .news-rich-content :deep(.avenir-view),
-:global(html[data-theme='dark']) .news-rich-content :deep(.avenir-view-dark-box),
-:global(html[data-theme='dark']) .news-rich-content :deep([class*="avenir-view"]),
-:global(html[data-theme='dark']) .news-rich-content :deep([class*="-take"]),
-:global(html[data-theme='dark']) .news-rich-content :deep([class*="-pov"]),
-:global(html[data-theme='dark']) .news-rich-content :deep([class*="-card"]),
-:global(html[data-theme='dark']) .news-rich-content :deep([class*="-box"]),
-:global(html[data-theme='dark']) .news-rich-content :deep(.numbers) {
-  background: #121614 !important;
-  border-color: #2a342d !important;
-  color: #e8f0eb !important;
-}
-:global(html[data-theme='dark']) .news-rich-content :deep(.avenir-view) :where(p, span, div, td, th, li),
-:global(html[data-theme='dark']) .news-rich-content :deep(.avenir-view-dark-box) :where(p, span, div, td, th, li),
-:global(html[data-theme='dark']) .news-rich-content :deep([class*="avenir-view"]) :where(p, span, div, td, th, li),
-:global(html[data-theme='dark']) .news-rich-content :deep([class*="-take"]) :where(p, span, div, td, th, li),
-:global(html[data-theme='dark']) .news-rich-content :deep([class*="-pov"]) :where(p, span, div, td, th, li),
-:global(html[data-theme='dark']) .news-rich-content :deep([class*="-card"]) :where(p, span, div, td, th, li),
-:global(html[data-theme='dark']) .news-rich-content :deep([class*="-box"]) :where(p, span, div, td, th, li),
-:global(html[data-theme='dark']) .news-rich-content :deep(.numbers) :where(p, span, div, td, th, li) {
-  color: #e8f0eb !important;
-  font-weight: 400;
-}
-:global(html[data-theme='dark']) .news-rich-content :deep(.avenir-view) :where(strong, b),
-:global(html[data-theme='dark']) .news-rich-content :deep(.avenir-view-dark-box) :where(strong, b),
-:global(html[data-theme='dark']) .news-rich-content :deep([class*="avenir-view"]) :where(strong, b),
-:global(html[data-theme='dark']) .news-rich-content :deep([class*="-take"]) :where(strong, b),
-:global(html[data-theme='dark']) .news-rich-content :deep([class*="-card"]) :where(strong, b),
-:global(html[data-theme='dark']) .news-rich-content :deep([class*="-box"]) :where(strong, b),
-:global(html[data-theme='dark']) .news-rich-content :deep(.numbers) .head {
-  color: #ffffff !important;
-  font-weight: 750 !important;
-}
-:global(html[data-theme='dark']) .news-rich-content :deep(.avenir-view-dark-box) > div:first-child,
-:global(html[data-theme='dark']) .news-rich-content :deep([class*="label"]),
-:global(html[data-theme='dark']) .news-rich-content :deep([class*="-take-label"]) {
-  color: #34d399 !important;
-  font-weight: 800;
-  letter-spacing: 0.12em;
+  display: block;
+  text-align: left;
 }
 
 .premium-gate { display:grid; gap:2rem; padding:clamp(1.5rem,4vw,3.25rem); background:#101713; color:#f4f8f5; border:1px solid rgba(110,231,161,.35); box-shadow:10px 10px 0 rgba(37,168,115,.2); }
@@ -526,9 +329,10 @@ watch(() => props.news.content, enhanceContent);
   .news-action,.news-stat { width:100%; min-width:0; justify-content:center; gap:.35rem; padding:.7rem .35rem; font-size:.58rem; letter-spacing:.04em; }
   .news-action svg,.news-stat svg { flex:none; }
   .news-detail-layout { margin-top:2.5rem; }
-  .news-rich-content :deep(p), .news-rich-content :deep(li) { font-size:1rem; line-height:1.78; font-weight:400 !important; }
-  .news-rich-content :deep(h2) { margin-top:2.75rem; font-size:clamp(1.55rem,7vw,2rem); }
-  .news-rich-content :deep(h3) { margin-top:2rem; }
+  .news-rich-content.public-rich-content :deep(p),
+  .news-rich-content.public-rich-content :deep(li) { font-size:1rem; line-height:1.78; font-weight:400; }
+  .news-rich-content.public-rich-content :deep(h2) { margin-top:2.75rem; font-size:clamp(1.55rem,7vw,2rem); }
+  .news-rich-content.public-rich-content :deep(h3) { margin-top:2rem; }
   .news-rich-content :deep(iframe) { min-height:220px; }
   .news-rich-content :deep(th), .news-rich-content :deep(td) { padding:.6rem .7rem; }
   .premium-gate { gap:1.5rem; box-shadow:6px 6px 0 rgba(37,168,115,.2); }
