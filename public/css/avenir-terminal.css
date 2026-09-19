@@ -150,7 +150,12 @@ header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex
   overflow-x: auto;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
-  padding: 4px 2px 8px;
+  padding: 4px 32px 8px;
+}
+@media (min-width: 1200px) {
+  .tabnav {
+    padding: 4px 4px 8px;
+  }
 }
 .tabnav::-webkit-scrollbar { display: none; }
 .fk {
