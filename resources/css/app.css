@@ -676,16 +676,12 @@ html :where(
 }
 
 /* ── Universal Bedah Pubex & Bedah Emiten Styling Scoped to Public Rich Content ── */
-.public-rich-content [class^="av-"]:not(.av-app),
-.public-rich-content [class*="av-"]:not(.av-app),
+.public-rich-content > [class^="av-"]:not(.av-app),
+.public-rich-content > [class*="av-"]:not(.av-app),
 .public-rich-content.art-page {
   max-width: 100% !important;
   margin: 0 !important;
-  padding: 0 !important;
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-  color: var(--brand-ink) !important;
+  color: var(--brand-ink);
   font-family: Arial, Arimo, sans-serif;
   font-size: 17.5px;
   line-height: 1.85;
@@ -693,21 +689,109 @@ html :where(
 .public-rich-content [class^="av-"]:not(.av-app) *,
 .public-rich-content [class*="av-"]:not(.av-app) * { box-sizing: border-box; }
 .public-rich-content [class^="av-"]:not(.av-app) p,
-.public-rich-content [class*="av-"]:not(.av-app) p { margin: 0 0 24px; text-align: left; color: var(--brand-ink) !important; }
-.public-rich-content [class^="av-"]:not(.av-app) li,
-.public-rich-content [class*="av-"]:not(.av-app) li { color: var(--brand-ink) !important; }
-.public-rich-content [class^="av-"]:not(.av-app) div,
-.public-rich-content [class*="av-"]:not(.av-app) div { color: inherit; }
-.public-rich-content [class^="av-"]:not(.av-app) span,
-.public-rich-content [class*="av-"]:not(.av-app) span { color: inherit; }
-.public-rich-content [class^="av-"]:not(.av-app) strong,
-.public-rich-content [class*="av-"]:not(.av-app) strong,
-.public-rich-content [class^="av-"]:not(.av-app) b,
-.public-rich-content [class*="av-"]:not(.av-app) b { color: var(--brand-ink) !important; font-weight: 750; }
-.public-rich-content [class^="av-"]:not(.av-app) em,
-.public-rich-content [class*="av-"]:not(.av-app) em { color: var(--brand-muted) !important; font-style: italic; }
+.public-rich-content [class*="av-"]:not(.av-app) p { margin: 0 0 24px; text-align: left; }
 .public-rich-content [class^="av-"]:not(.av-app) h2,
 .public-rich-content [class*="av-"]:not(.av-app) h2 { margin: 48px 0 20px; color: var(--brand-ink) !important; font-size: 26px; line-height: 1.28; letter-spacing: -0.02em; font-weight: 800; }
+
+/* ── SVG & Custom Graphic Protection (Do not override SVG structure or colors) ── */
+.public-rich-content svg {
+  max-width: 100% !important;
+  height: auto;
+  overflow: visible;
+  display: inline-block;
+  vertical-align: middle;
+}
+.public-rich-content svg text {
+  font-family: inherit;
+}
+.public-rich-content canvas {
+  max-width: 100% !important;
+  height: auto;
+}
+
+/* ── Light-background / Custom Card Support with Responsive High-Contrast Text ── */
+.public-rich-content [style*="background:#f"],
+.public-rich-content [style*="background:#e"],
+.public-rich-content [style*="background:#fff"],
+.public-rich-content [style*="background: #f"],
+.public-rich-content [style*="background: #e"],
+.public-rich-content [style*="background: #fff"],
+.public-rich-content [style*="background: white"],
+.public-rich-content [style*="background:white"],
+.public-rich-content [style*="background-color:#f"],
+.public-rich-content [style*="background-color:#e"],
+.public-rich-content [style*="background-color:#fff"],
+.public-rich-content [style*="background-color: #f"],
+.public-rich-content [style*="background-color: #e"],
+.public-rich-content [style*="background-color: #fff"],
+.public-rich-content [style*="background-color: white"],
+.public-rich-content [style*="background-color:white"],
+.public-rich-content [style*="background: rgb(24"],
+.public-rich-content [style*="background: rgb(25"],
+.public-rich-content [style*="background-color: rgb(24"],
+.public-rich-content [style*="background-color: rgb(25"],
+.public-rich-content .light-card,
+.public-rich-content .bg-light {
+  color: #0f172a !important;
+}
+
+.public-rich-content [style*="background:#f"] :where(p, span, div, h1, h2, h3, h4, h5, h6, li),
+.public-rich-content [style*="background:#e"] :where(p, span, div, h1, h2, h3, h4, h5, h6, li),
+.public-rich-content [style*="background:#fff"] :where(p, span, div, h1, h2, h3, h4, h5, h6, li),
+.public-rich-content [style*="background: #f"] :where(p, span, div, h1, h2, h3, h4, h5, h6, li),
+.public-rich-content [style*="background: #e"] :where(p, span, div, h1, h2, h3, h4, h5, h6, li),
+.public-rich-content [style*="background: #fff"] :where(p, span, div, h1, h2, h3, h4, h5, h6, li),
+.public-rich-content [style*="background-color:#f"] :where(p, span, div, h1, h2, h3, h4, h5, h6, li),
+.public-rich-content [style*="background-color:#e"] :where(p, span, div, h1, h2, h3, h4, h5, h6, li),
+.public-rich-content [style*="background-color:#fff"] :where(p, span, div, h1, h2, h3, h4, h5, h6, li),
+.public-rich-content [style*="background-color: #f"] :where(p, span, div, h1, h2, h3, h4, h5, h6, li),
+.public-rich-content [style*="background-color: #e"] :where(p, span, div, h1, h2, h3, h4, h5, h6, li),
+.public-rich-content [style*="background-color: #fff"] :where(p, span, div, h1, h2, h3, h4, h5, h6, li),
+.public-rich-content [style*="background: white"] :where(p, span, div, h1, h2, h3, h4, h5, h6, li),
+.public-rich-content [style*="background-color: white"] :where(p, span, div, h1, h2, h3, h4, h5, h6, li),
+.public-rich-content .light-card :where(p, span, div, h1, h2, h3, h4, h5, h6, li),
+.public-rich-content .bg-light :where(p, span, div, h1, h2, h3, h4, h5, h6, li) {
+  color: #0f172a !important;
+}
+
+.public-rich-content [style*="background:#f"] :where(strong, b),
+.public-rich-content [style*="background:#e"] :where(strong, b),
+.public-rich-content [style*="background:#fff"] :where(strong, b),
+.public-rich-content [style*="background: #f"] :where(strong, b),
+.public-rich-content [style*="background: #e"] :where(strong, b),
+.public-rich-content [style*="background: #fff"] :where(strong, b),
+.public-rich-content [style*="background-color:#f"] :where(strong, b),
+.public-rich-content [style*="background-color:#e"] :where(strong, b),
+.public-rich-content [style*="background-color:#fff"] :where(strong, b),
+.public-rich-content [style*="background-color: #f"] :where(strong, b),
+.public-rich-content [style*="background-color: #e"] :where(strong, b),
+.public-rich-content [style*="background-color: #fff"] :where(strong, b),
+.public-rich-content [style*="background: white"] :where(strong, b),
+.public-rich-content [style*="background-color: white"] :where(strong, b),
+.public-rich-content .light-card :where(strong, b),
+.public-rich-content .bg-light :where(strong, b) {
+  color: #090d0b !important;
+  font-weight: 750;
+}
+
+.public-rich-content [style*="background:#f"] :where(small, em, [class*="muted"], [class*="sub"]),
+.public-rich-content [style*="background:#e"] :where(small, em, [class*="muted"], [class*="sub"]),
+.public-rich-content [style*="background:#fff"] :where(small, em, [class*="muted"], [class*="sub"]),
+.public-rich-content [style*="background: #f"] :where(small, em, [class*="muted"], [class*="sub"]),
+.public-rich-content [style*="background: #e"] :where(small, em, [class*="muted"], [class*="sub"]),
+.public-rich-content [style*="background: #fff"] :where(small, em, [class*="muted"], [class*="sub"]),
+.public-rich-content [style*="background-color:#f"] :where(small, em, [class*="muted"], [class*="sub"]),
+.public-rich-content [style*="background-color:#e"] :where(small, em, [class*="muted"], [class*="sub"]),
+.public-rich-content [style*="background-color:#fff"] :where(small, em, [class*="muted"], [class*="sub"]),
+.public-rich-content [style*="background-color: #f"] :where(small, em, [class*="muted"], [class*="sub"]),
+.public-rich-content [style*="background-color: #e"] :where(small, em, [class*="muted"], [class*="sub"]),
+.public-rich-content [style*="background-color: #fff"] :where(small, em, [class*="muted"], [class*="sub"]),
+.public-rich-content [style*="background: white"] :where(small, em, [class*="muted"], [class*="sub"]),
+.public-rich-content [style*="background-color: white"] :where(small, em, [class*="muted"], [class*="sub"]),
+.public-rich-content .light-card :where(small, em, [class*="muted"], [class*="sub"]),
+.public-rich-content .bg-light :where(small, em, [class*="muted"], [class*="sub"]) {
+  color: #64748b !important;
+}
 
 .public-rich-content [class*="-eyebrow"] { margin: 0 0 12px; color: #d97706 !important; font-size: 11px; font-weight: 850; letter-spacing: 0.16em; text-transform: uppercase; }
 .public-rich-content [class*="-deck"] { margin: 0 0 28px; padding: 20px 24px; border-top: 1px solid var(--brand-border); border-bottom: 1px solid var(--brand-border); background: var(--brand-soft); color: var(--brand-ink) !important; font-size: 18px; line-height: 1.75; text-align: left; }
