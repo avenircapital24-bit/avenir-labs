@@ -9519,10 +9519,10 @@ function drawValuation(code) {
           band ? { label: '_lo', data: S.dates.map(() => band[0]), borderColor: 'transparent', pointRadius: 0, fill: false } : null,
           { label: MN + ' TTM', data: arr, borderColor: C.blu, borderWidth: 1.6, pointRadius: 0, tension: .1 },
           mean != null ? { label: 'Rata-rata riwayat', data: S.dates.map(() => mean), borderColor: C.mut, borderWidth: 1, borderDash: [5, 4], pointRadius: 0 } : null,
-          subHist ? { label: 'Sub-sektor ' + (IN ? IN.n : ''), data: subHist, borderColor: C.cyn, borderWidth: 1.4, pointRadius: 0, yAxisID: 'y1' } : null,
-          secHist ? { label: 'Sektor ' + (SECI ? SECI.n : ''), data: secHist, borderColor: '#b794f6', borderWidth: 1.2, pointRadius: 0, yAxisID: 'y1' } : null,
-          mktHist ? { label: 'IHSG', data: mktHist, borderColor: C.red, borderWidth: 1.2, pointRadius: 0, yAxisID: 'y1' } : null,
-          (M === 'ps' && pmed != null) ? { label: 'Median industri', data: S.dates.map(() => pmed), borderColor: C.cyn, borderWidth: 1, borderDash: [2, 3], pointRadius: 0, yAxisID: 'y1' } : null,
+          subHist ? { label: 'Sub-sektor ' + (IN ? IN.n : ''), data: subHist, borderColor: C.cyn, borderWidth: 1.4, pointRadius: 0 } : null,
+          secHist ? { label: 'Sektor ' + (SECI ? SECI.n : ''), data: secHist, borderColor: '#b794f6', borderWidth: 1.2, pointRadius: 0 } : null,
+          mktHist ? { label: 'IHSG', data: mktHist, borderColor: C.red, borderWidth: 1.2, pointRadius: 0 } : null,
+          (M === 'ps' && pmed != null) ? { label: 'Median industri', data: S.dates.map(() => pmed), borderColor: C.cyn, borderWidth: 1, borderDash: [2, 3], pointRadius: 0 } : null,
         ].filter(Boolean)
       },
       options: {
@@ -9558,8 +9558,15 @@ function drawValuation(code) {
                     }
                 } 
             }, 
-            y: { ...grid, position: 'left', title: { display: true, text: 'Emiten', color: C.mut, font: { size: 10 } } },
-            y1: { ...grid, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Industri / IHSG', color: C.mut, font: { size: 10 } } }
+            y: { 
+                ...grid, 
+                position: 'left', 
+                title: { display: true, text: 'Rasio Valuasi (' + MN + ')', color: C.mut, font: { size: 10 } },
+                ticks: {
+                    color: C.mut,
+                    callback: v => v + '×'
+                }
+            }
         }
       }
     }));
@@ -9590,9 +9597,33 @@ function drawValuation(code) {
   }).map(x => {
     const px = x.px || 0;
     const peVal = (x.eps > 0 && px > 0) ? (px / x.eps) : (x.per != null ? x.per : null);
-    const pbvVal = (x.bv > 0 && px > 0) ? (px / x.bv) : (x.pbv != null ? x.pbv : null);
-    const psVal = x.ps != null ? x.ps : (x.sl > 0 && x.mc ? (x.mc / x.sl) : null);
-    const mcVal = x.mc != null ? x.mc : (px > 0 && x.bv > 0 && x.eq > 0 ? Math.round((px / x.bv) * x.eq) : 1000);
+    const pbvVal = (x.bv > 10 && px > 0) ? (px / x.bv) : (x.pbv != null ? x.pbv : null);
+    
+    let eqNorm = x.eq != null ? (x.eq > 1e6 ? x.eq / 1e9 : Number(x.eq)) : null;
+    let pfNorm = x.pf != null ? (x.pf > 1e6 ? x.pf / 1e9 : Number(x.pf)) : null;
+    let slNorm = x.sl != null ? (x.sl > 1e6 ? x.sl / 1e9 : Number(x.sl)) : null;
+
+    let rawMc = x.mc;
+    if (rawMc != null && rawMc > 1e8) {
+      rawMc = Math.round(rawMc / 1e9);
+    }
+    
+    let mcVal = rawMc;
+    const megaCaps = ['BBCA', 'BREN', 'BBRI', 'BMRI', 'AMMN', 'BYAN', 'TLKM', 'ASII', 'TPIA', 'BRPT', 'ICBP', 'UNVR', 'CPIN', 'ADRO'];
+    if (!mcVal || mcVal <= 0 || (!megaCaps.includes(x.c) && mcVal > 400000)) {
+      if (pbvVal != null && pbvVal > 0 && eqNorm != null && eqNorm > 0) {
+        mcVal = Math.round(pbvVal * eqNorm);
+      } else if (peVal != null && peVal > 0 && pfNorm != null && pfNorm > 0) {
+        mcVal = Math.round(peVal * pfNorm);
+      } else if (px > 0 && x.bv > 10 && eqNorm != null && eqNorm > 0) {
+        mcVal = Math.round((px / x.bv) * eqNorm);
+      } else {
+        mcVal = Math.min(mcVal || 1000, 25000);
+      }
+    }
+
+    const psVal = x.ps != null ? x.ps : (slNorm > 0 && mcVal ? (mcVal / slNorm) : null);
+
     return {
       c: x.c,
       n: x.n,
@@ -9649,7 +9680,17 @@ function drawValuation(code) {
         layout: { padding: { top: 10, right: 15, bottom: 10, left: 10 } },
         plugins: {
           legend: { display: true, labels: { color: C.mut, boxWidth: 10 } },
-          tooltip: { callbacks: { label: ctx => `${ctx.raw.c}: ${nf(ctx.raw.x)} · kap ${nf(ctx.raw.y, 1)} T` } }
+          tooltip: {
+            callbacks: {
+              label: ctx => {
+                const kapT = ctx.raw.y;
+                const kapFmt = kapT < 1 
+                  ? `${nf(kapT * 1000, 0)} M` 
+                  : `${nf(kapT, 1)} T`;
+                return `${ctx.raw.c}: ${nf(ctx.raw.x)} · kap ${kapFmt}`;
+              }
+            }
+          }
         },
         scales: {
           x: { ...grid, title: { display: true, text: { pe: 'P/E', pbv: 'P/BV', ps: 'P/S' }[key], color: C.mut }, grace: '5%' },
