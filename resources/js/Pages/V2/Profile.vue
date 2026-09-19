@@ -161,6 +161,13 @@ const deleteAccount = () => {
   });
 };
 
+const auth = computed(() => usePage().props.auth ?? {});
+const isPlatinumSubscriber = computed(() => {
+  const roles = auth.value.user?.roles || [];
+  if (roles.some((r) => ['admin', 'tim_internal'].includes(r.name))) return true;
+  return auth.value.tierName === 'Platinum';
+});
+
 const inputClass = 'mt-2 block min-h-12 w-full border border-brand-border bg-brand-surface px-4 text-[14px] text-brand-ink outline-none transition-colors placeholder:text-brand-muted/70 focus:border-brand-emerald focus:ring-2 focus:ring-brand-emerald/20 disabled:cursor-not-allowed disabled:bg-brand-soft disabled:text-brand-muted';
 const labelClass = 'block font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-brand-muted';
 const primaryButtonClass = 'inline-flex min-h-11 items-center justify-center gap-2 bg-brand-emerald px-5 font-mono text-[11px] font-black uppercase tracking-[0.1em] text-white transition-colors hover:bg-brand-ink focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-brand-emerald disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-white dark:hover:text-black';
@@ -451,18 +458,18 @@ const primaryButtonClass = 'inline-flex min-h-11 items-center justify-center gap
                   </div>
                 </div>
 
-                <!-- WhatsApp VIP Group Card (KHUSUS USER BERLANGGANAN BERBAYAR - TRIAL & GRATIS TIDAK TERCAKUP) -->
+                <!-- WhatsApp VIP Card -->
                 <div
                   class="border p-5 transition-colors sm:p-6"
-                  :class="isPaidSubscriber
-                    ? 'border-brand-border bg-brand-surface hover:border-brand-emerald'
+                  :class="isPlatinumSubscriber
+                    ? 'border-brand-emerald/40 bg-brand-emerald/5'
                     : 'border-brand-border/80 bg-brand-soft/60'"
                 >
                   <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div class="flex items-start gap-4">
                       <div
                         class="grid size-11 shrink-0 place-items-center border"
-                        :class="isPaidSubscriber
+                        :class="isPlatinumSubscriber
                           ? 'border-brand-border bg-[#25D366]/10 text-[#25D366]'
                           : 'border-brand-border bg-brand-soft text-brand-muted'"
                       >
@@ -473,27 +480,27 @@ const primaryButtonClass = 'inline-flex min-h-11 items-center justify-center gap
                           <strong class="text-base font-black text-brand-ink">WhatsApp VIP Group</strong>
                           <span
                             class="inline-flex items-center gap-1 border px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider"
-                            :class="isPaidSubscriber
+                            :class="isPlatinumSubscriber
                               ? 'border-brand-emerald/40 bg-brand-emerald/10 text-brand-emerald'
                               : 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400'"
                           >
-                            <Check v-if="isPaidSubscriber" :size="10" />
+                            <Check v-if="isPlatinumSubscriber" :size="10" />
                             <Lock v-else :size="10" />
-                            {{ isPaidSubscriber ? 'Akses Berlangganan Aktif' : 'Khusus Berlangganan' }}
+                            {{ isPlatinumSubscriber ? 'Akses Platinum Aktif' : 'Khusus Member Platinum' }}
                           </span>
                         </div>
                         <p class="mt-1 text-xs leading-5 text-brand-muted">
-                          {{ isPaidSubscriber
-                            ? 'Pemberitahuan kilat rilis artikel, ringkasan sentimen pagi, dan breaking context langsung di aplikasi WhatsApp Anda.'
-                            : 'Eksklusif bagi member dengan paket langganan aktif. Akun gratis dan masa percobaan trial tidak tercakup dalam akses grup ini.'
+                          {{ isPlatinumSubscriber
+                            ? 'Pemberitahuan kilat rilis artikel, ringkasan sentimen pagi, breaking context, dan diskusi privat langsung di aplikasi WhatsApp Anda.'
+                            : 'Eksklusif bagi member dengan paket Platinum aktif. Member paket Basic dan Pro dapat melakukan upgrade untuk membuka akses grup ini.'
                           }}
                         </p>
                       </div>
                     </div>
 
-                    <!-- Button: Link WA jika berbayar, atau tombol Langganan jika gratis/trial -->
+                    <!-- Button: Link WA jika Platinum, atau tombol Upgrade jika bukan Platinum -->
                     <a
-                      v-if="isPaidSubscriber"
+                      v-if="isPlatinumSubscriber"
                       href="https://chat.whatsapp.com/FIlXOsCcXkc6DTMSKU3wmT"
                       target="_blank"
                       rel="noopener noreferrer"
@@ -506,15 +513,15 @@ const primaryButtonClass = 'inline-flex min-h-11 items-center justify-center gap
                       href="/langganan"
                       class="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 border border-amber-500/40 bg-amber-500/10 px-4 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-amber-700 transition-colors hover:bg-amber-500 hover:text-white dark:text-amber-300"
                     >
-                      <Lock :size="12" /> Berlangganan Akses WA →
+                      <Lock :size="12" /> Upgrade ke Platinum →
                     </Link>
                   </div>
                 </div>
 
                 <!-- Guidance note -->
-                <div v-if="!isPaidSubscriber" class="border-l-2 border-brand-emerald bg-brand-soft p-4 text-xs leading-5 text-brand-muted">
+                <div v-if="!isPlatinumSubscriber" class="border-l-2 border-brand-emerald bg-brand-soft p-4 text-xs leading-5 text-brand-muted">
                   <p>
-                    <strong class="text-brand-ink">Ketentuan Komunitas:</strong> Akses grup WhatsApp VIP memerlukan paket langganan berbayar aktif. Pengguna gratis dan akun trial tetap dapat bergabung dalam server diskusi Discord VIP Avenir Research.
+                    <strong class="text-brand-ink">Ketentuan Komunitas:</strong> Akses grup WhatsApp VIP memerlukan paket langganan <strong>Platinum</strong> aktif. Pengguna paket Basic dan Pro dapat meng-upgrade paket melalui halaman Langganan.
                   </p>
                 </div>
               </div>
