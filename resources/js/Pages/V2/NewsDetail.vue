@@ -169,7 +169,7 @@ watch(() => props.news.content, enhanceContent);
 
 <style scoped>
 .news-rich-content :deep(*) { max-width: 100%; }
-.news-rich-content :deep(p), .news-rich-content :deep(li) { max-width: 68ch; color: var(--brand-ink); font-size: clamp(1rem, 1.2vw, 1.125rem); line-height: 1.85; }
+.news-rich-content :deep(p), .news-rich-content :deep(li) { max-width: 68ch; color: var(--brand-ink); font-size: clamp(1rem, 1.2vw, 1.125rem); line-height: 1.85; font-weight: 400 !important; }
 .news-rich-content :deep(p) { margin: 0 0 1.6rem; }
 .news-rich-content :deep(h2) { max-width: 24ch; margin: 3.5rem 0 1.15rem; padding-top: 1.2rem; border-top: 1px solid var(--brand-border); font-size: clamp(1.65rem, 3vw, 2.45rem); font-weight: 900; letter-spacing: -.045em; line-height: 1; }
 .news-rich-content :deep(h3) { margin: 2.2rem 0 .9rem; font-size: 1.3rem; font-weight: 800; letter-spacing: -.025em; }
@@ -177,6 +177,11 @@ watch(() => props.news.content, enhanceContent);
 .news-rich-content :deep(ul), .news-rich-content :deep(ol) { max-width: 66ch; margin: 0 0 1.8rem; padding-left: 1.3rem; }
 .news-rich-content :deep(img), .news-rich-content :deep(iframe) { display: block; width: 100%; height: auto; margin: 2rem 0; }
 .news-rich-content :deep(iframe) { min-height: 300px; }
+.news-rich-content :deep(.article-table-scroll) { margin: 2rem 0; width: 100%; overflow-x: auto; border: 1px solid var(--brand-border); }
+.news-rich-content :deep(table) { width: max-content; min-width: 100%; border-collapse: collapse; font-size: .82rem; }
+.news-rich-content :deep(th), .news-rich-content :deep(td) { min-width: 8rem; border: 1px solid var(--brand-border); padding: .7rem .85rem; text-align: left; }
+.news-rich-content :deep(th) { background: var(--brand-soft); font-family: var(--font-mono); font-size: .68rem; text-transform: uppercase; }
+
 .news-rich-content :deep(.article-caption-source),
 .news-rich-content :deep(figcaption),
 .news-rich-content :deep([class*="-cap"]),
@@ -201,6 +206,165 @@ watch(() => props.news.content, enhanceContent);
   color: inherit !important;
   font-style: inherit !important;
 }
+
+/* ── Normalisasi Custom HTML Template (.av-article dsb) agar selaras dengan sistem editorial ── */
+.news-rich-content :deep([class^="av-"]),
+.news-rich-content :deep([class*="av-"]) {
+  padding: 0 !important;
+  margin: 0 !important;
+  max-width: 100% !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+.news-rich-content :deep([class^="av-"]) *,
+.news-rich-content :deep([class*="av-"]) * {
+  box-sizing: border-box;
+}
+.news-rich-content :deep([class^="av-"]) p,
+.news-rich-content :deep([class*="av-"]) p,
+.news-rich-content :deep([class^="av-"]) li,
+.news-rich-content :deep([class*="av-"]) li {
+  color: var(--brand-ink) !important;
+  font-size: inherit;
+  font-weight: 400 !important;
+  line-height: 1.85;
+  margin-bottom: 1.6rem;
+  text-align: left;
+}
+.news-rich-content :deep([class^="av-"]) strong,
+.news-rich-content :deep([class*="av-"]) strong,
+.news-rich-content :deep([class^="av-"]) b,
+.news-rich-content :deep([class*="av-"]) b {
+  color: var(--brand-ink) !important;
+  font-weight: 750 !important;
+}
+.news-rich-content :deep([class^="av-"]) em,
+.news-rich-content :deep([class*="av-"]) em {
+  color: var(--brand-muted) !important;
+  font-style: italic;
+}
+.news-rich-content :deep([class^="av-"]) h2,
+.news-rich-content :deep([class*="av-"]) h2 {
+  color: var(--brand-ink) !important;
+  font-size: clamp(1.4rem, 2.5vw, 1.85rem);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  font-weight: 800;
+  margin: 2.5rem 0 1rem;
+}
+.news-rich-content :deep([class*="-eyebrow"]) {
+  color: #d97706 !important;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  margin-bottom: 0.8rem;
+}
+.news-rich-content :deep([class*="-deck"]) {
+  margin: 0 0 2rem;
+  padding: 1.25rem 1.5rem;
+  border-top: 1px solid rgba(240, 199, 101, 0.35);
+  border-bottom: 1px solid rgba(240, 199, 101, 0.35);
+  background: var(--brand-soft);
+  color: var(--brand-ink) !important;
+  font-size: 1.05rem;
+  line-height: 1.75;
+  text-align: left;
+}
+.news-rich-content :deep([class*="-facts"]) {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 0 2rem;
+  border-bottom: 1px solid var(--brand-border);
+}
+.news-rich-content :deep([class*="-fact"]) {
+  flex: 1 1 140px;
+  padding: 0.8rem 1rem 1rem 0;
+  margin-right: 1rem;
+}
+.news-rich-content :deep([class*="-fact"]:not(:last-child)) {
+  border-right: 1px solid var(--brand-border);
+}
+.news-rich-content :deep([class*="-fact"] small) {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--brand-muted) !important;
+  font-size: 0.65rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+.news-rich-content :deep([class*="-fact"] b) {
+  display: block;
+  color: var(--brand-ink) !important;
+  font-size: 1.25rem;
+  line-height: 1.2;
+  font-weight: 800;
+}
+.news-rich-content :deep([class*="-note"]) {
+  margin: 2rem 0;
+  padding: 1.15rem 1.35rem;
+  border-left: 3px solid #d97706;
+  background: var(--brand-soft);
+  color: var(--brand-ink) !important;
+  text-align: left;
+}
+.news-rich-content :deep([class*="-note"] p) {
+  margin: 0;
+  color: var(--brand-ink) !important;
+  font-weight: 400 !important;
+}
+.news-rich-content :deep([class*="-warn"]) {
+  margin: 2rem 0;
+  padding: 1.15rem 1.35rem;
+  border-left: 3px solid #ef4444;
+  background: var(--brand-soft);
+  color: var(--brand-ink) !important;
+  text-align: left;
+}
+.news-rich-content :deep([class*="-warn"] p) {
+  margin: 0;
+  color: var(--brand-ink) !important;
+  font-weight: 400 !important;
+}
+.news-rich-content :deep([class*="-quote"]) {
+  position: relative;
+  margin: 2.5rem auto;
+  padding: 1.75rem 1.75rem 1.5rem 3rem;
+  border-left: 4px solid #d97706;
+  background: var(--brand-soft);
+}
+.news-rich-content :deep([class*="-quote"]::before) {
+  content: "\201C";
+  position: absolute;
+  left: 0.8rem;
+  top: 0.2rem;
+  color: #d97706;
+  opacity: 0.6;
+  font-size: 3rem;
+  line-height: 1;
+}
+.news-rich-content :deep([class*="-quote"] p) {
+  margin: 0;
+  color: var(--brand-ink) !important;
+  font-size: 1.05rem;
+  line-height: 1.6;
+  font-weight: 600;
+  font-style: italic;
+  text-align: left;
+}
+.news-rich-content :deep([class*="-quote"] cite) {
+  display: block;
+  margin-top: 0.8rem;
+  color: #d97706 !important;
+  font-size: 0.75rem;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
 /* ── Callout / Data Card Boxes in News Content (Responsive Light & Dark Mode) ── */
 .news-rich-content :deep(.avenir-view),
 .news-rich-content :deep(.avenir-view-dark-box),
@@ -208,7 +372,8 @@ watch(() => props.news.content, enhanceContent);
 .news-rich-content :deep([class*="-take"]),
 .news-rich-content :deep([class*="-pov"]),
 .news-rich-content :deep([class*="-card"]),
-.news-rich-content :deep([class*="-box"]) {
+.news-rich-content :deep([class*="-box"]),
+.news-rich-content :deep(.numbers) {
   margin: 28px 0 !important;
   padding: 20px 24px !important;
   border-radius: 4px !important;
@@ -218,6 +383,33 @@ watch(() => props.news.content, enhanceContent);
   transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
+.news-rich-content :deep(.numbers) div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--brand-border);
+}
+.news-rich-content :deep(.numbers) div:last-child {
+  border-bottom: none;
+}
+.news-rich-content :deep(.numbers) .head {
+  font-weight: 750 !important;
+  color: var(--brand-emerald) !important;
+  border-bottom: 1px solid var(--brand-emerald);
+  padding-bottom: 8px;
+  margin-bottom: 6px;
+}
+.news-rich-content :deep(.pullquote) {
+  margin: 30px 0;
+  padding: 0 0 0 20px;
+  border-left: 3px solid #f0c765;
+  font-size: 1.1rem;
+  line-height: 1.65;
+  color: var(--brand-ink);
+  font-style: italic;
+}
+
 /* Light Mode: High-Contrast Crisp Text */
 :global(html[data-theme='light']) .news-rich-content :deep(.avenir-view),
 :global(html[data-theme='light']) .news-rich-content :deep(.avenir-view-dark-box),
@@ -225,7 +417,8 @@ watch(() => props.news.content, enhanceContent);
 :global(html[data-theme='light']) .news-rich-content :deep([class*="-take"]),
 :global(html[data-theme='light']) .news-rich-content :deep([class*="-pov"]),
 :global(html[data-theme='light']) .news-rich-content :deep([class*="-card"]),
-:global(html[data-theme='light']) .news-rich-content :deep([class*="-box"]) {
+:global(html[data-theme='light']) .news-rich-content :deep([class*="-box"]),
+:global(html[data-theme='light']) .news-rich-content :deep(.numbers) {
   background: #f4f8f5 !important;
   border-color: #cbd3cd !important;
   color: #1e293b !important;
@@ -236,17 +429,20 @@ watch(() => props.news.content, enhanceContent);
 :global(html[data-theme='light']) .news-rich-content :deep([class*="-take"]) :where(p, span, div, td, th, li),
 :global(html[data-theme='light']) .news-rich-content :deep([class*="-pov"]) :where(p, span, div, td, th, li),
 :global(html[data-theme='light']) .news-rich-content :deep([class*="-card"]) :where(p, span, div, td, th, li),
-:global(html[data-theme='light']) .news-rich-content :deep([class*="-box"]) :where(p, span, div, td, th, li) {
+:global(html[data-theme='light']) .news-rich-content :deep([class*="-box"]) :where(p, span, div, td, th, li),
+:global(html[data-theme='light']) .news-rich-content :deep(.numbers) :where(p, span, div, td, th, li) {
   color: #1e293b !important;
+  font-weight: 400;
 }
 :global(html[data-theme='light']) .news-rich-content :deep(.avenir-view) :where(strong, b),
 :global(html[data-theme='light']) .news-rich-content :deep(.avenir-view-dark-box) :where(strong, b),
 :global(html[data-theme='light']) .news-rich-content :deep([class*="avenir-view"]) :where(strong, b),
 :global(html[data-theme='light']) .news-rich-content :deep([class*="-take"]) :where(strong, b),
 :global(html[data-theme='light']) .news-rich-content :deep([class*="-card"]) :where(strong, b),
-:global(html[data-theme='light']) .news-rich-content :deep([class*="-box"]) :where(strong, b) {
+:global(html[data-theme='light']) .news-rich-content :deep([class*="-box"]) :where(strong, b),
+:global(html[data-theme='light']) .news-rich-content :deep(.numbers) .head {
   color: #090d0b !important;
-  font-weight: 750;
+  font-weight: 750 !important;
 }
 :global(html[data-theme='light']) .news-rich-content :deep(.avenir-view-dark-box) > div:first-child,
 :global(html[data-theme='light']) .news-rich-content :deep([class*="label"]),
@@ -263,7 +459,8 @@ watch(() => props.news.content, enhanceContent);
 :global(html[data-theme='dark']) .news-rich-content :deep([class*="-take"]),
 :global(html[data-theme='dark']) .news-rich-content :deep([class*="-pov"]),
 :global(html[data-theme='dark']) .news-rich-content :deep([class*="-card"]),
-:global(html[data-theme='dark']) .news-rich-content :deep([class*="-box"]) {
+:global(html[data-theme='dark']) .news-rich-content :deep([class*="-box"]),
+:global(html[data-theme='dark']) .news-rich-content :deep(.numbers) {
   background: #121614 !important;
   border-color: #2a342d !important;
   color: #e8f0eb !important;
@@ -274,17 +471,20 @@ watch(() => props.news.content, enhanceContent);
 :global(html[data-theme='dark']) .news-rich-content :deep([class*="-take"]) :where(p, span, div, td, th, li),
 :global(html[data-theme='dark']) .news-rich-content :deep([class*="-pov"]) :where(p, span, div, td, th, li),
 :global(html[data-theme='dark']) .news-rich-content :deep([class*="-card"]) :where(p, span, div, td, th, li),
-:global(html[data-theme='dark']) .news-rich-content :deep([class*="-box"]) :where(p, span, div, td, th, li) {
+:global(html[data-theme='dark']) .news-rich-content :deep([class*="-box"]) :where(p, span, div, td, th, li),
+:global(html[data-theme='dark']) .news-rich-content :deep(.numbers) :where(p, span, div, td, th, li) {
   color: #e8f0eb !important;
+  font-weight: 400;
 }
 :global(html[data-theme='dark']) .news-rich-content :deep(.avenir-view) :where(strong, b),
 :global(html[data-theme='dark']) .news-rich-content :deep(.avenir-view-dark-box) :where(strong, b),
 :global(html[data-theme='dark']) .news-rich-content :deep([class*="avenir-view"]) :where(strong, b),
 :global(html[data-theme='dark']) .news-rich-content :deep([class*="-take"]) :where(strong, b),
 :global(html[data-theme='dark']) .news-rich-content :deep([class*="-card"]) :where(strong, b),
-:global(html[data-theme='dark']) .news-rich-content :deep([class*="-box"]) :where(strong, b) {
+:global(html[data-theme='dark']) .news-rich-content :deep([class*="-box"]) :where(strong, b),
+:global(html[data-theme='dark']) .news-rich-content :deep(.numbers) .head {
   color: #ffffff !important;
-  font-weight: 750;
+  font-weight: 750 !important;
 }
 :global(html[data-theme='dark']) .news-rich-content :deep(.avenir-view-dark-box) > div:first-child,
 :global(html[data-theme='dark']) .news-rich-content :deep([class*="label"]),
@@ -294,48 +494,6 @@ watch(() => props.news.content, enhanceContent);
   letter-spacing: 0.12em;
 }
 
-/* Explicit Inline Dark Container Text Protection */
-.news-rich-content :deep([style*="background:#0"]) :where(p, span, div, td, th, li),
-.news-rich-content :deep([style*="background:#1"]) :where(p, span, div, td, th, li),
-.news-rich-content :deep([style*="background: #0"]) :where(p, span, div, td, th, li),
-.news-rich-content :deep([style*="background: #1"]) :where(p, span, div, td, th, li),
-.news-rich-content :deep([style*="background-color:#0"]) :where(p, span, div, td, th, li),
-.news-rich-content :deep([style*="background-color:#1"]) :where(p, span, div, td, th, li),
-.news-rich-content :deep([style*="background-color: #0"]) :where(p, span, div, td, th, li),
-.news-rich-content :deep([style*="background-color: #1"]) :where(p, span, div, td, th, li),
-.news-rich-content :deep([style*="rgb(6,"]) :where(p, span, div, td, th, li),
-.news-rich-content :deep([style*="rgb(8,"]) :where(p, span, div, td, th, li),
-.news-rich-content :deep([style*="rgb(9,"]) :where(p, span, div, td, th, li),
-.news-rich-content :deep([style*="rgb(11,"]) :where(p, span, div, td, th, li),
-.news-rich-content :deep([style*="rgb(16,"]) :where(p, span, div, td, th, li),
-.news-rich-content :deep([style*="rgb(17,"]) :where(p, span, div, td, th, li),
-.news-rich-content :deep([style*="rgb(18,"]) :where(p, span, div, td, th, li),
-.news-rich-content :deep([style*="rgb(20,"]) :where(p, span, div, td, th, li) {
-  color: #e8f0eb !important;
-}
-
-.news-rich-content :deep([style*="background:#0"]) :where(strong, b),
-.news-rich-content :deep([style*="background:#1"]) :where(strong, b),
-.news-rich-content :deep([style*="background: #0"]) :where(strong, b),
-.news-rich-content :deep([style*="background: #1"]) :where(strong, b),
-.news-rich-content :deep([style*="background-color:#0"]) :where(strong, b),
-.news-rich-content :deep([style*="background-color:#1"]) :where(strong, b),
-.news-rich-content :deep([style*="background-color: #0"]) :where(strong, b),
-.news-rich-content :deep([style*="background-color: #1"]) :where(strong, b),
-.news-rich-content :deep([style*="rgb(6,"]) :where(strong, b),
-.news-rich-content :deep([style*="rgb(8,"]) :where(strong, b),
-.news-rich-content :deep([style*="rgb(9,"]) :where(strong, b),
-.news-rich-content :deep([style*="rgb(11,"]) :where(strong, b),
-.news-rich-content :deep([style*="rgb(16,"]) :where(strong, b),
-.news-rich-content :deep([style*="rgb(17,"]) :where(strong, b),
-.news-rich-content :deep([style*="rgb(18,"]) :where(strong, b),
-.news-rich-content :deep([style*="rgb(20,"]) :where(strong, b) {
-  color: #ffffff !important;
-  font-weight: 750;
-}
-.news-rich-content :deep(table) { display: block; width: 100%; overflow-x: auto; border-collapse: collapse; font-size: .82rem; }
-.news-rich-content :deep(th), .news-rich-content :deep(td) { min-width: 8rem; border: 1px solid var(--brand-border); padding: .7rem .85rem; text-align: left; }
-.news-rich-content :deep(th) { background: var(--brand-soft); font-family: var(--font-mono); font-size: .68rem; text-transform: uppercase; }
 .premium-gate { display:grid; gap:2rem; padding:clamp(1.5rem,4vw,3.25rem); background:#101713; color:#f4f8f5; border:1px solid rgba(110,231,161,.35); box-shadow:10px 10px 0 rgba(37,168,115,.2); }
 .premium-gate-actions { display:grid; gap:.75rem; align-content:end; min-width:min(100%,17rem); }
 .sentiment-badge { display:inline-flex; align-items:center; border:1px solid currentColor; padding:.3rem .5rem; font-weight:800; }
@@ -368,7 +526,7 @@ watch(() => props.news.content, enhanceContent);
   .news-action,.news-stat { width:100%; min-width:0; justify-content:center; gap:.35rem; padding:.7rem .35rem; font-size:.58rem; letter-spacing:.04em; }
   .news-action svg,.news-stat svg { flex:none; }
   .news-detail-layout { margin-top:2.5rem; }
-  .news-rich-content :deep(p), .news-rich-content :deep(li) { font-size:1rem; line-height:1.78; }
+  .news-rich-content :deep(p), .news-rich-content :deep(li) { font-size:1rem; line-height:1.78; font-weight:400 !important; }
   .news-rich-content :deep(h2) { margin-top:2.75rem; font-size:clamp(1.55rem,7vw,2rem); }
   .news-rich-content :deep(h3) { margin-top:2rem; }
   .news-rich-content :deep(iframe) { min-height:220px; }

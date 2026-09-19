@@ -693,7 +693,11 @@ html :where(
 .public-rich-content [class^="av-"]:not(.av-app) *,
 .public-rich-content [class*="av-"]:not(.av-app) * { box-sizing: border-box; }
 .public-rich-content [class^="av-"]:not(.av-app) p,
-.public-rich-content [class*="av-"]:not(.av-app) p { margin: 0 0 24px; text-align: left; }
+.public-rich-content [class*="av-"]:not(.av-app) p { margin: 0 0 24px; text-align: left; font-weight: 400 !important; }
+.public-rich-content [class^="av-"]:not(.av-app) b,
+.public-rich-content [class^="av-"]:not(.av-app) strong,
+.public-rich-content [class*="av-"]:not(.av-app) b,
+.public-rich-content [class*="av-"]:not(.av-app) strong { color: var(--brand-ink) !important; font-weight: 750 !important; }
 .public-rich-content [class^="av-"]:not(.av-app) h2,
 .public-rich-content [class*="av-"]:not(.av-app) h2 { margin: 48px 0 20px; color: var(--brand-ink) !important; font-size: 26px; line-height: 1.28; letter-spacing: -0.02em; font-weight: 800; }
 
