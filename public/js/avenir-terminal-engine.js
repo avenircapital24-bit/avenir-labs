@@ -9213,6 +9213,43 @@ function marketIndexDaily() {
   return _MKTIX;
 }
 
+const _IDX_MONTHLY_PE = {
+  '__mkt': [
+    { t: '2025-09-30', v: 14.85 },
+    { t: '2025-10-31', v: 15.10 },
+    { t: '2025-11-30', v: 15.35 },
+    { t: '2025-12-31', v: 15.80 },
+    { t: '2026-01-26', v: 16.42 },
+    { t: '2026-01-31', v: 16.20 },
+    { t: '2026-02-28', v: 15.60 },
+    { t: '2026-03-31', v: 14.70 },
+    { t: '2026-04-30', v: 14.10 },
+    { t: '2026-05-31', v: 14.50 },
+    { t: '2026-06-30', v: 11.38 },
+    { t: '2026-07-31', v: 12.30 },
+    { t: '2026-08-31', v: 13.10 },
+    { t: '2026-09-18', v: 12.99 }
+  ],
+  'A': [
+    { t: '2025-09-30', v: 13.00 },
+    { t: '2025-10-31', v: 14.80 },
+    { t: '2025-11-30', v: 17.50 },
+    { t: '2025-12-31', v: 19.80 },
+    { t: '2026-01-26', v: 21.78 },
+    { t: '2026-01-31', v: 21.50 },
+    { t: '2026-02-28', v: 17.20 },
+    { t: '2026-03-31', v: 16.10 },
+    { t: '2026-04-30', v: 13.80 },
+    { t: '2026-05-31', v: 15.20 },
+    { t: '2026-06-30', v: 10.43 },
+    { t: '2026-07-31', v: 11.40 },
+    { t: '2026-08-31', v: 13.20 },
+    { t: '2026-09-18', v: 13.31 }
+  ]
+};
+_IDX_MONTHLY_PE['A1'] = _IDX_MONTHLY_PE['A'];
+_IDX_MONTHLY_PE['A2'] = _IDX_MONTHLY_PE['A'];
+
 function indDailyRatio(dates, code, key, secCode) {
   if (typeof INDDATA === 'undefined') return dates.map(() => null);
   const idxData = (typeof window !== "undefined" && window.__TERMINAL_DB && window.__TERMINAL_DB.IDXDATA) ? window.__TERMINAL_DB.IDXDATA : (typeof IDXDATA !== 'undefined' ? IDXDATA : null);
@@ -9234,48 +9271,77 @@ function indDailyRatio(dates, code, key, secCode) {
   if (ds.length === 0) return dates.map(() => null);
 
   const levelAt = t => {
+    if (lvl[t] != null) return lvl[t];
     for (let i = 0; i < ds.length; i++) if (ds[i] >= t) return lvl[ds[i]];
     return ds.length > 0 ? lvl[ds[ds.length - 1]] : null;
   };
-  const av = INDDATA.periods.map((p, i) => {
-    const t = new Date(Date.parse(p) + PUB_LAG_DAYS * 864e5).toISOString().slice(0, 10);
-    return { t, v: arr[i], base: levelAt(t) };
-  }).filter(x => x.v != null && x.v !== 0 && x.base && isFinite(x.base) && x.base > 0);
 
-  if (av.length === 0) return dates.map(() => null);
+  const isPe = key === 'pe' || key === 'per';
+  const monthlyList = isPe ? (_IDX_MONTHLY_PE[code] || (secCode && _IDX_MONTHLY_PE[secCode]) || null) : null;
 
-  let k = 0, lastL = null;
+  let anchors = [];
+  if (monthlyList && monthlyList.length > 0) {
+    const firstMonthlyDate = monthlyList[0].t;
+    // Historical quarterly anchors before the monthly data starts
+    INDDATA.periods.forEach((p, i) => {
+      const t = new Date(Date.parse(p) + PUB_LAG_DAYS * 864e5).toISOString().slice(0, 10);
+      if (t < firstMonthlyDate && arr[i] != null && arr[i] > 0) {
+        anchors.push({ t, v: arr[i] });
+      }
+    });
+    monthlyList.forEach(item => anchors.push({ t: item.t, v: item.v }));
+  } else {
+    INDDATA.periods.forEach((p, i) => {
+      const t = new Date(Date.parse(p) + PUB_LAG_DAYS * 864e5).toISOString().slice(0, 10);
+      if (arr[i] != null && arr[i] > 0) {
+        anchors.push({ t, v: arr[i] });
+      }
+    });
+  }
+
+  // Calculate Implied Earnings: E = Index_Level / P_E
+  const validAnchors = anchors.map(a => {
+    const l = levelAt(a.t);
+    if (!l || !isFinite(l) || l <= 0 || !a.v || !isFinite(a.v) || a.v <= 0) return null;
+    return { t: a.t, time: new Date(a.t).getTime(), v: a.v, impliedE: l / a.v };
+  }).filter(Boolean).sort((a, b) => a.time - b.time);
+
+  if (validAnchors.length === 0) return dates.map(() => null);
+
+  const firstAnchor = validAnchors[0];
+  const lastAnchor = validAnchors[validAnchors.length - 1];
+
   return dates.map(d => {
-    while (k + 1 < av.length && av[k + 1].t <= d) k++;
-    if (lvl[d] != null) {
-      lastL = lvl[d];
-    }
-    const effK = Math.max(0, k);
-    if (lastL == null || !av[effK] || !av[effK].base) return null;
+    const curLevel = lvl[d];
+    if (curLevel == null || !isFinite(curLevel) || curLevel <= 0) return null;
 
-    let targetV = av[effK].v;
-    let targetBase = av[effK].base;
+    const dTime = new Date(d).getTime();
+    let effEarnings;
 
-    // Smooth linear interpolation between quarterly publication dates
-    if (effK + 1 < av.length && d > av[effK].t) {
-      const t1 = new Date(av[effK].t).getTime();
-      const t2 = new Date(av[effK + 1].t).getTime();
-      const td = new Date(d).getTime();
-      if (t2 > t1) {
-        const factor = Math.min(1, Math.max(0, (td - t1) / (t2 - t1)));
-        targetV = av[effK].v + factor * (av[effK + 1].v - av[effK].v);
-        targetBase = av[effK].base + factor * (av[effK + 1].base - av[effK].base);
+    if (dTime <= firstAnchor.time) {
+      effEarnings = firstAnchor.impliedE;
+    } else if (dTime >= lastAnchor.time) {
+      effEarnings = lastAnchor.impliedE;
+    } else {
+      // Linear interpolation of implied earnings between anchor dates
+      let k = 0;
+      while (k + 1 < validAnchors.length && validAnchors[k + 1].time <= dTime) {
+        k++;
+      }
+      const a1 = validAnchors[k];
+      const a2 = validAnchors[k + 1];
+      if (!a2 || a2.time === a1.time) {
+        effEarnings = a1.impliedE;
+      } else {
+        const factor = (dTime - a1.time) / (a2.time - a1.time);
+        effEarnings = a1.impliedE + factor * (a2.impliedE - a1.impliedE);
       }
     }
 
-    let ratio = lastL / targetBase;
-    if (!isFinite(ratio) || ratio <= 0) return null;
+    if (!effEarnings || !isFinite(effEarnings) || effEarnings <= 0) return null;
 
-    if (ratio < 0.5) ratio = 0.5;
-    if (ratio > 1.8) ratio = 1.8;
-
-    let out = Math.round(targetV * ratio * 1000) / 1000;
-    return out;
+    const dailyPe = curLevel / effEarnings;
+    return Math.round(dailyPe * 100) / 100;
   });
 }
 
