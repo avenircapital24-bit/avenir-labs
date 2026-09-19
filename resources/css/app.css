@@ -678,9 +678,13 @@ html :where(
 /* ── Universal Bedah Pubex & Bedah Emiten Styling Scoped to Public Rich Content ── */
 .public-rich-content > [class^="av-"]:not(.av-app),
 .public-rich-content > [class*="av-"]:not(.av-app),
+.public-rich-content > [class*="-page"],
+.public-rich-content > [class*="page"],
+.public-rich-content > div:first-child:not([class*="box"]):not([class*="card"]):not([class*="avenir"]):not([class*="table"]),
 .public-rich-content.art-page {
   max-width: 100% !important;
   margin: 0 !important;
+  background: transparent !important;
   color: var(--brand-ink);
   font-family: Arial, Arimo, sans-serif;
   font-size: 17.5px;
