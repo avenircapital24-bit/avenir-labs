@@ -9521,7 +9521,10 @@ function drawValuation(code) {
 
   let valStatus = 'Kisaran Wajar (Fair)';
   let statusCol = C.amb;
-  if (curNorm != null && mean != null && sd != null) {
+  if (cur != null && cur < 0 && M === 'pe') {
+    valStatus = 'Laba Negatif (Rugi)';
+    statusCol = '#f87171';
+  } else if (curNorm != null && mean != null && sd != null) {
     if (curNorm > mean + 2 * sd) {
       valStatus = 'Sangat Mahal (Expensive)';
       statusCol = C.red;
@@ -9584,7 +9587,7 @@ function drawValuation(code) {
     $('vlHead').innerHTML =
       `<div class="vl-kpi"><span class="k">${MN} TTM</span><span class="v">${nf(cur)}</span></div>` +
       `<div class="vl-kpi"><span class="k">Status Valuasi</span><span class="v" style="color:${statusCol}">${valStatus}</span>` +
-      `<span class="s">${pctl == null ? '' : 'Persentil: ' + pctl.toFixed(0) + '%'}</span></div>` +
+      `<span class="s">${(pctl == null || (cur != null && cur < 0 && M === 'pe')) ? '' : 'Persentil: ' + pctl.toFixed(0) + '%'}</span></div>` +
       `<div class="vl-kpi"><span class="k">Rata-rata Trimmed (μ)</span><span class="v">${nf(mean)}</span></div>` +
       `<div class="vl-kpi"><span class="k">${M === 'ps' ? 'Median ' : 'Sub-sektor '}${pmLabel}</span><span class="v" style="color:${C.cyn}">${nf(pmed)}</span></div>` +
       (mkt != null ? `<div class="vl-kpi"><span class="k">IHSG</span><span class="v" style="color:${C.mut}">${nf(mkt)}</span></div>` : '');
