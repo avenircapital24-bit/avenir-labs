@@ -9511,22 +9511,15 @@ function drawValuation(code) {
     }
     const band = sd != null ? [mean - sd, mean + sd] : null;
 
-    // Evaluasi apakah rasio emiten bernilai ekstrem/outlier dibanding rata-rata industri & IHSG
-    const benchValues = [...(subHist || []), ...(secHist || []), ...(mktHist || []), mean || 0].filter(v => v != null && isFinite(v) && v > 0);
-    const maxBench = benchValues.length > 0 ? Math.max(...benchValues) : 25;
-    const emitenValues = arr.filter(v => v != null && isFinite(v) && v > 0);
-    const maxEmiten = emitenValues.length > 0 ? Math.max(...emitenValues) : 25;
-    const isEmitenOutlier = maxEmiten > Math.max(45, maxBench * 2.5);
-
     const datasets = [
       band ? { label: 'Kisaran wajar', data: S.dates.map(() => band[1]), borderColor: 'transparent', backgroundColor: 'rgba(77,159,255,.10)', pointRadius: 0, fill: '+1', yAxisID: 'y' } : null,
       band ? { label: '_lo', data: S.dates.map(() => band[0]), borderColor: 'transparent', pointRadius: 0, fill: false, yAxisID: 'y' } : null,
       { label: MN + ' TTM', data: arr, borderColor: C.blu, borderWidth: 1.8, pointRadius: 0, tension: .1, yAxisID: 'y' },
-      mean != null ? { label: 'Rata-rata riwayat', data: S.dates.map(() => mean), borderColor: C.mut, borderWidth: 1, borderDash: [5, 4], pointRadius: 0, yAxisID: isEmitenOutlier ? 'y1' : 'y' } : null,
-      subHist ? { label: 'Sub-sektor ' + (IN ? IN.n : ''), data: subHist, borderColor: C.cyn, borderWidth: 1.4, pointRadius: 0, yAxisID: isEmitenOutlier ? 'y1' : 'y' } : null,
-      secHist ? { label: 'Sektor ' + (SECI ? SECI.n : ''), data: secHist, borderColor: '#b794f6', borderWidth: 1.2, pointRadius: 0, yAxisID: isEmitenOutlier ? 'y1' : 'y' } : null,
-      mktHist ? { label: 'IHSG', data: mktHist, borderColor: C.red, borderWidth: 1.3, pointRadius: 0, yAxisID: isEmitenOutlier ? 'y1' : 'y' } : null,
-      (M === 'ps' && pmed != null) ? { label: 'Median industri', data: S.dates.map(() => pmed), borderColor: C.cyn, borderWidth: 1, borderDash: [2, 3], pointRadius: 0, yAxisID: isEmitenOutlier ? 'y1' : 'y' } : null,
+      mean != null ? { label: 'Rata-rata riwayat', data: S.dates.map(() => mean), borderColor: C.mut, borderWidth: 1, borderDash: [5, 4], pointRadius: 0, yAxisID: 'y' } : null,
+      subHist ? { label: 'Sub-sektor ' + (IN ? IN.n : ''), data: subHist, borderColor: C.cyn, borderWidth: 1.4, pointRadius: 0, yAxisID: 'y1' } : null,
+      secHist ? { label: 'Sektor ' + (SECI ? SECI.n : ''), data: secHist, borderColor: '#b794f6', borderWidth: 1.2, pointRadius: 0, yAxisID: 'y1' } : null,
+      mktHist ? { label: 'IHSG', data: mktHist, borderColor: C.red, borderWidth: 1.3, pointRadius: 0, yAxisID: 'y1' } : null,
+      (M === 'ps' && pmed != null) ? { label: 'Median industri', data: S.dates.map(() => pmed), borderColor: C.cyn, borderWidth: 1, borderDash: [2, 3], pointRadius: 0, yAxisID: 'y1' } : null,
     ].filter(Boolean);
 
     const chartScales = {
@@ -9549,27 +9542,22 @@ function drawValuation(code) {
       y: {
         ...grid,
         position: 'left',
-        title: { display: true, text: isEmitenOutlier ? `Rasio Emiten (${MN} TTM)` : `Rasio Valuasi (${MN})`, color: isEmitenOutlier ? C.blu : C.mut, font: { size: 10, weight: isEmitenOutlier ? 'bold' : 'normal' } },
+        title: { display: true, text: `Rasio Emiten (${MN} TTM)`, color: '#60a5fa', font: { size: 10, weight: 'bold' } },
         ticks: {
-          color: isEmitenOutlier ? '#60a5fa' : C.mut,
+          color: '#60a5fa',
           callback: v => v + '×'
         }
-      }
-    };
-
-    if (isEmitenOutlier) {
-      chartScales.y1 = {
+      },
+      y1: {
         position: 'right',
         grid: { drawOnChartArea: false, color: 'rgba(255,255,255,0.06)' },
         title: { display: true, text: `Benchmark IHSG & Sektor (${MN})`, color: C.cyn, font: { size: 10, weight: 'bold' } },
-        max: Math.ceil(maxBench * 1.3),
-        min: 0,
         ticks: {
           color: C.cyn,
           callback: v => v + '×'
         }
-      };
-    }
+      }
+    };
 
     VAL.charts.push(new Chart($('vlChart'), {
       type: 'line',
