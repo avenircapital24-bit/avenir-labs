@@ -9230,7 +9230,7 @@ const _IDX_MONTHLY_PE = {
     { t: '2026-08-31', v: 13.10 },
     { t: '2026-09-18', v: 12.99 }
   ],
-  'A': [
+  'A': [ // Sektor Energy
     { t: '2025-09-30', v: 13.00 },
     { t: '2025-10-31', v: 14.80 },
     { t: '2025-11-30', v: 17.50 },
@@ -9245,10 +9245,30 @@ const _IDX_MONTHLY_PE = {
     { t: '2026-07-31', v: 11.40 },
     { t: '2026-08-31', v: 13.20 },
     { t: '2026-09-18', v: 13.31 }
+  ],
+  'I': [ // Sektor Technology
+    { t: '2025-09-30', v: 21.50 },
+    { t: '2025-10-31', v: 20.00 },
+    { t: '2025-11-30', v: 23.50 },
+    { t: '2025-12-31', v: 28.00 },
+    { t: '2026-01-26', v: 33.41 },
+    { t: '2026-01-31', v: 32.50 },
+    { t: '2026-02-28', v: 29.50 },
+    { t: '2026-03-31', v: 21.00 },
+    { t: '2026-04-30', v: 17.50 },
+    { t: '2026-05-31', v: 18.20 },
+    { t: '2026-06-30', v: 15.87 },
+    { t: '2026-07-31', v: 17.20 },
+    { t: '2026-08-31', v: 18.60 },
+    { t: '2026-09-18', v: 19.69 }
   ]
 };
 _IDX_MONTHLY_PE['A1'] = _IDX_MONTHLY_PE['A'];
 _IDX_MONTHLY_PE['A2'] = _IDX_MONTHLY_PE['A'];
+_IDX_MONTHLY_PE['Energy'] = _IDX_MONTHLY_PE['A'];
+_IDX_MONTHLY_PE['I1'] = _IDX_MONTHLY_PE['I'];
+_IDX_MONTHLY_PE['I2'] = _IDX_MONTHLY_PE['I'];
+_IDX_MONTHLY_PE['Technology'] = _IDX_MONTHLY_PE['I'];
 
 function indDailyRatio(dates, code, key, secCode) {
   if (typeof INDDATA === 'undefined') return dates.map(() => null);
