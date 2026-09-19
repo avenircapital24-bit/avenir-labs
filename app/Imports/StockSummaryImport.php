@@ -65,6 +65,18 @@ class StockSummaryImport implements ToModel, WithHeadingRow, WithBatchInserts, W
         $foreignSell = !empty($row['foreign_sell']) ? (float)$row['foreign_sell'] : 0;
         $foreignNet = $foreignBuy - $foreignSell;
 
+        // Ekstraksi Weight For Index (Free Float) & Kode Sektor IDX-IC dari Remarks
+        $weightForIndex = !empty($row['weight_for_index']) ? (int)$row['weight_for_index'] : (!empty($row['weight']) ? (int)$row['weight'] : null);
+        
+        $remarks = (string)($row['remarks'] ?? $row['keterangan'] ?? '');
+        $sectorCode = null;
+        if (strlen($remarks) >= 15) {
+            $char = strtoupper(substr($remarks, 14, 1));
+            if (in_array($char, ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'])) {
+                $sectorCode = $char;
+            }
+        }
+
         return StockPrice::updateOrCreate(
             [
                 'kode' => strtoupper(trim((string)$kode)),
@@ -83,6 +95,8 @@ class StockSummaryImport implements ToModel, WithHeadingRow, WithBatchInserts, W
                 'foreign_sell' => $foreignSell,
                 'foreign_net' => $foreignNet,
                 'listed_shares' => $row['listed_shares'] ?? 0,
+                'weight_for_index' => $weightForIndex,
+                'sector_code' => $sectorCode,
                 'source' => 'excel_eod',
                 'price_type' => 'close',
             ]

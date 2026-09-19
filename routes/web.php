@@ -341,6 +341,10 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/financial-ratios/sectors-sync', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'syncSectorsEmiten'])->name('financial-ratios.sectors-sync');
         Route::get('/financial-ratios/sectors/{code}/detail', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'sectorsEmitenDetail'])->name('financial-ratios.sectors-detail');
 
+        // MCP Connector & Sektor Engine
+        Route::get('/mcp-connector', [\App\Http\Controllers\Admin\McpConnectorController::class, 'index'])->name('mcp-connector.index');
+        Route::post('/mcp-connector/calculate', [\App\Http\Controllers\Admin\McpConnectorController::class, 'calculateSector'])->name('mcp-connector.calculate');
+
         // Internal APIs
         Route::get('/api/stocks/{code}/historical', [\App\Http\Controllers\Api\StockHistoricalController::class, 'show'])->name('api.stocks.historical');
 
