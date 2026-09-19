@@ -88,7 +88,7 @@
                     <tr>
                         <td align="center" style="padding-bottom: 24px;">
                             <a href="{{ config('app.url') }}" target="_blank" style="text-decoration: none; display: inline-block;">
-                                <img src="{{ url('images/logo.png') }}" alt="Research Avenir" width="160" style="height: 36px; max-width: 180px; object-fit: contain; display: block; margin: 0 auto; border: 0;" />
+                                <img src="{{ isset($message) ? $message->embed(public_path('images/logo.png')) : url('images/logo.png') }}" alt="Research Avenir" width="160" style="height: 36px; max-width: 180px; object-fit: contain; display: block; margin: 0 auto; border: 0;" />
                             </a>
                         </td>
                     </tr>

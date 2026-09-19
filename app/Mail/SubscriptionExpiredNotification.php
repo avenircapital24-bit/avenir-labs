@@ -40,15 +40,15 @@ class SubscriptionExpiredNotification extends Mailable
         $this->subscriptionUrl = $subscriptionUrl ?: url('/langganan');
 
         $idLower = strtolower($this->packageId . ' ' . $this->packageName);
-        if (str_contains($idLower, 'bundle') || str_contains($idLower, 'all-in-one') || str_contains($idLower, 'pro + plat')) {
-            $this->tier = 'bundle';
-            $this->tierBadge = 'PRO + PLATINUM';
-        } elseif (str_contains($idLower, 'plat')) {
+        if (str_contains($idLower, 'bundle') || str_contains($idLower, 'all-in-one') || str_contains($idLower, 'pro + plat') || str_contains($idLower, 'permanent') || (str_contains($idLower, 'platinum') && !str_starts_with(strtolower($this->packageId), 'plat_'))) {
             $this->tier = 'platinum';
             $this->tierBadge = 'PLATINUM';
-        } else {
+        } elseif (str_contains($idLower, 'plat')) {
             $this->tier = 'pro';
             $this->tierBadge = 'PRO';
+        } else {
+            $this->tier = 'basic';
+            $this->tierBadge = 'BASIC';
         }
     }
 

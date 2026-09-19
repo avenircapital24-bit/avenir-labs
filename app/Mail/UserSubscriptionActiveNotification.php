@@ -51,41 +51,39 @@ class UserSubscriptionActiveNotification extends Mailable
         $this->durationDays = $durationDays;
 
         $idLower = strtolower($this->packageId . ' ' . $this->packageName);
-        if (str_contains($idLower, 'bundle') || str_contains($idLower, 'all-in-one') || str_contains($idLower, 'pro + plat')) {
-            $this->tier = 'bundle';
-            $this->tierBadge = 'PRO + PLATINUM';
-            $this->highlightText = 'Selamat! Paket All-in-One Pro + Platinum Anda telah aktif. Seluruh fitur riset dan analisis pasar modal kini terbuka penuh.';
+        if (str_contains($idLower, 'bundle') || str_contains($idLower, 'all-in-one') || str_contains($idLower, 'pro + plat') || str_contains($idLower, 'permanent') || (str_contains($idLower, 'platinum') && !str_starts_with(strtolower($this->packageId), 'plat_'))) {
+            $this->tier = 'platinum';
+            $this->tierBadge = 'PLATINUM';
+            $this->highlightText = 'Selamat! Paket Platinum Anda telah aktif. Seluruh fitur riset, desk brief, terminal, dan webinar eksklusif kini terbuka penuh.';
             $this->ctaLabel = 'Mulai Akses Riset Sekarang';
             $this->dashboardUrl = $dashboardUrl ?: url('/watchlist');
             $this->features = [
-                'Research Desk & Artikel' => 'Katalog Riset Ekuitas, Macro Insight, & Artikel Analis',
-                'Desk Brief & Foreign Flow' => 'Ringkasan harian pasar modal & arus dana asing',
-                'Ownership Intelligence & Terminal' => 'Data struktur pemegang saham & visualisasi terminal',
-                'Komunitas VIP' => 'Grup diskusi privat WhatsApp Avenir Research',
+                'Akses Basic & Pro' => 'Katalog Riset Ekuitas, Artikel Premium, Market News, Desk Brief, Ownership Intelligence, Terminal & Watchlist',
+                'WhatsApp Group Premium' => 'Grup diskusi privat eksklusif bersama analis & member VIP',
+                'Monthly Exclusive Webinar' => 'Sesi webinar interaktif bulanan khusus member Platinum',
             ];
         } elseif (str_contains($idLower, 'plat')) {
-            $this->tier = 'platinum';
-            $this->tierBadge = 'PLATINUM';
-            $this->highlightText = 'Selamat! Paket Platinum Anda telah aktif. Anda dapat langsung memantau Desk Brief, Ownership Intelligence, dan Terminal.';
+            $this->tier = 'pro';
+            $this->tierBadge = 'PRO';
+            $this->highlightText = 'Selamat! Paket Pro Anda telah aktif. Anda dapat langsung memantau Desk Brief, Ownership Intelligence, Avenir Terminal, dan Watchlist.';
             $this->ctaLabel = 'Mulai Akses Riset Sekarang';
             $this->dashboardUrl = $dashboardUrl ?: url('/desk-brief');
             $this->features = [
-                'Desk Brief Harian' => 'Ringkasan pasar saham, foreign flow, & sentimen IHSG',
-                'Ownership Intelligence' => 'Analisa pemegang saham & pergerakan institusi',
-                'Avenir Terminal & Watchlist' => 'Terminal pasar modal & pelacakan emiten',
-                'Komunitas VIP' => 'Grup diskusi privat WhatsApp Avenir Research',
+                'Desk Brief' => 'Ringkasan harian pasar modal & analisis arus dana asing (foreign flow)',
+                'Ownership Intelligence' => 'Data struktur pemegang saham & pergerakan institusi',
+                'Avenir Terminal' => 'Visualisasi data & terminal interaktif pasar modal',
+                'Watchlist' => 'Pemantauan emiten pilihan & sinyal teknikal/fundamental',
             ];
         } else {
-            $this->tier = 'pro';
-            $this->tierBadge = 'PRO';
-            $this->highlightText = 'Selamat! Paket Pro Anda telah aktif. Anda dapat langsung mengakses Research Desk, Artikel Analis, dan Market News.';
+            $this->tier = 'basic';
+            $this->tierBadge = 'BASIC';
+            $this->highlightText = 'Selamat! Paket Basic Anda telah aktif. Anda dapat langsung mengakses Research Desk, Artikel Premium, dan Market News Premium.';
             $this->ctaLabel = 'Mulai Akses Riset Sekarang';
             $this->dashboardUrl = $dashboardUrl ?: url('/katalog');
             $this->features = [
                 'Research Desk' => 'Akses penuh seluruh Katalog Riset Ekuitas & Valuasi Saham',
-                'Artikel Eksklusif & News' => 'Ulasan mendalam analis & kurasi berita pasar modal',
-                'Watchlist Saham' => 'Pemantauan emiten pilihan & ringkasan fundamental',
-                'Komunitas VIP' => 'Grup diskusi privat WhatsApp Avenir Research',
+                'Artikel Premium' => 'Edukasi & ulasan strategi pasar modal mendalam',
+                'Market News Premium' => 'Kurasi berita pasar modal & sentimen emiten terkini',
             ];
         }
     }
