@@ -8,216 +8,199 @@
         body {
             margin: 0;
             padding: 0;
-            background-color: #0b0f19;
+            background-color: #090b0a;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
             color: #e2e8f0;
-            -webkit-font-smoothing: antialiased;
+            -webkit-text-size-adjust: 100%;
+            -ms-text-size-adjust: 100%;
         }
         table {
             border-collapse: collapse;
+            mso-table-lspace: 0pt;
+            mso-table-rspace: 0pt;
         }
-        .container {
-            width: 100%;
-            max-width: 540px;
-            margin: 0 auto;
-            padding: 32px 16px;
-            box-sizing: border-box;
+        td {
+            padding: 0;
         }
-        .card {
-            background-color: #111827;
-            border: 1px solid #1f2937;
-            border-radius: 14px;
-            padding: 32px 28px;
-            box-sizing: border-box;
+        img {
+            border: 0;
+            outline: none;
+            text-decoration: none;
+            display: block;
         }
-        .logo-container {
-            text-align: center;
-            margin-bottom: 24px;
+        .main-card {
+            background-color: #121614;
+            border: 1px solid #1e2922;
+            border-radius: 16px;
         }
-        .logo-img {
-            height: 34px;
-            max-width: 150px;
-            width: auto;
+        .btn-cta {
             display: inline-block;
-            vertical-align: middle;
-        }
-        .header-title {
+            background-color: #10b981;
+            color: #090b0a !important;
+            font-weight: 700;
+            font-size: 15px;
+            padding: 14px 28px;
+            border-radius: 10px;
+            text-decoration: none;
             text-align: center;
-            margin-bottom: 20px;
         }
         .badge-pending {
             display: inline-block;
             background-color: rgba(245, 158, 11, 0.15);
-            color: #f59e0b;
+            color: #fbbf24;
+            border: 1px solid rgba(245, 158, 11, 0.35);
+            padding: 4px 14px;
+            border-radius: 20px;
             font-size: 11px;
             font-weight: 800;
-            padding: 5px 12px;
-            border-radius: 20px;
             letter-spacing: 0.6px;
             text-transform: uppercase;
-            border: 1px solid rgba(245, 158, 11, 0.3);
-            margin-bottom: 10px;
-        }
-        h1 {
-            font-size: 20px;
-            font-weight: 700;
-            color: #ffffff;
-            margin: 0;
-            line-height: 1.35;
-        }
-        p {
-            font-size: 14px;
-            line-height: 1.6;
-            color: #9ca3af;
-            margin: 0 0 16px 0;
         }
         .details-table {
             width: 100%;
-            table-layout: fixed;
-            background-color: #1a2234;
-            border-radius: 10px;
-            overflow: hidden;
-            border: 1px solid #283548;
+            background-color: #18201b;
+            border: 1px solid #27382e;
+            border-radius: 12px;
             margin-bottom: 24px;
+            overflow: hidden;
         }
         .details-table td {
-            padding: 10px 14px;
+            padding: 12px 16px;
             font-size: 13px;
-            border-bottom: 1px solid #283548;
-            word-wrap: break-word;
+            border-bottom: 1px solid #222f27;
         }
         .details-table tr:last-child td {
             border-bottom: none;
         }
-        .details-label {
-            color: #9ca3af;
-            font-weight: 500;
-            width: 38%;
-        }
-        .details-val {
-            color: #f3f4f6;
-            font-weight: 600;
-            width: 62%;
-            text-align: right;
-        }
-        .details-val-highlight {
-            color: #10b981;
-            font-weight: 700;
-        }
-        .btn-container {
-            text-align: center;
-            margin: 24px 0 16px 0;
-        }
-        .btn {
-            display: inline-block;
-            background-color: #10b981;
-            color: #ffffff !important;
-            font-weight: 700;
-            font-size: 14px;
-            padding: 12px 28px;
-            border-radius: 8px;
-            text-decoration: none;
-            box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
-            letter-spacing: 0.2px;
-            box-sizing: border-box;
-        }
         .btn-proof {
             display: inline-block;
-            color: #60a5fa !important;
+            color: #38bdf8 !important;
             text-decoration: underline;
             font-weight: 600;
         }
-        .footer {
-            text-align: center;
-            margin-top: 24px;
-            font-size: 11px;
-            color: #4b5563;
-            line-height: 1.5;
-        }
-
-        /* Mobile Responsive Adjustments */
-        @media only screen and (max-width: 480px) {
-            .container {
-                padding: 16px 10px !important;
+        @media only screen and (max-width: 600px) {
+            .wrapper-table {
+                width: 100% !important;
+                padding: 12px !important;
             }
-            .card {
-                padding: 22px 16px !important;
+            .content-padding {
+                padding: 24px 16px !important;
             }
-            h1 {
-                font-size: 18px !important;
-            }
-            .btn {
+            .btn-cta {
                 display: block !important;
                 width: 100% !important;
-                padding: 12px 16px !important;
-                text-align: center !important;
+                box-sizing: border-box !important;
+                padding: 14px 16px !important;
             }
-            .details-table td {
-                padding: 9px 12px !important;
-                font-size: 12px !important;
-            }
-            .details-label {
-                width: 40% !important;
-            }
-            .details-val {
-                width: 60% !important;
+            .header-title {
+                font-size: 20px !important;
+                line-height: 28px !important;
             }
         }
     </style>
 </head>
-<body>
-    <div class="container">
-        <div class="card">
-            <div class="logo-container">
-                <a href="{{ config('app.url') }}" target="_blank" style="text-decoration: none; display: inline-block;">
-                    <img src="{{ url('images/logo.png') }}" alt="Avenir Research" class="logo-img">
-                </a>
-            </div>
+<body style="margin: 0; padding: 0; background-color: #090b0a;">
+    <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #090b0a;">
+        <tr>
+            <td align="center" style="padding: 36px 12px;" class="wrapper-table">
+                <!-- Wrapper 600px -->
+                <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 600px; width: 100%; table-layout: fixed;">
+                    
+                    <!-- Header Logo -->
+                    <tr>
+                        <td align="center" style="padding-bottom: 24px;">
+                            <a href="{{ config('app.url') }}" target="_blank" style="text-decoration: none; display: inline-block;">
+                                <img src="{{ isset($message) ? $message->embed(public_path('images/logo.png')) : url('images/logo.png') }}" alt="Research Avenir" width="160" style="height: 36px; max-width: 180px; object-fit: contain; display: block; margin: 0 auto; border: 0;" />
+                            </a>
+                        </td>
+                    </tr>
 
-            <div class="header-title">
-                <span class="badge-pending">VERIFIKASI DIPERLUKAN</span>
-                <h1>Permintaan Langganan Baru</h1>
-            </div>
+                    <!-- Main Container Card -->
+                    <tr>
+                        <td class="main-card content-padding" style="padding: 32px 28px; background-color: #121614; border: 1px solid #1e2922; border-radius: 16px;">
+                            
+                            <!-- Badge Status -->
+                            <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
+                                <tr>
+                                    <td align="center" style="padding-bottom: 16px;">
+                                        <span class="badge-pending">VERIFIKASI DIPERLUKAN</span>
+                                    </td>
+                                </tr>
+                            </table>
 
-            <p>Halo Admin, terdapat bukti transfer baru yang dikirimkan oleh pengguna di platform <strong>Research Avenir</strong>. Mohon lakukan verifikasi pembayaran berikut:</p>
+                            <!-- Greeting & Title -->
+                            <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
+                                <tr>
+                                    <td align="center" style="padding-bottom: 12px;">
+                                        <h1 class="header-title" style="margin: 0; font-size: 24px; font-weight: 800; color: #ffffff; line-height: 32px;">
+                                            Permintaan Langganan Baru
+                                        </h1>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td align="center" style="padding-bottom: 20px;">
+                                        <p style="margin: 0; font-size: 14px; line-height: 22px; color: #94a3b8;">
+                                            Halo Admin, terdapat bukti transfer baru yang dikirimkan oleh pengguna di platform <strong>Research Avenir</strong>. Mohon lakukan verifikasi pembayaran berikut:
+                                        </p>
+                                    </td>
+                                </tr>
+                            </table>
 
-            <table class="details-table">
-                <tr>
-                    <td class="details-label">Nama Pengguna</td>
-                    <td class="details-val">{{ $userNama }}</td>
-                </tr>
-                <tr>
-                    <td class="details-label">Email</td>
-                    <td class="details-val">{{ $userEmail }}</td>
-                </tr>
-                <tr>
-                    <td class="details-label">Paket</td>
-                    <td class="details-val">{{ $packageName }}</td>
-                </tr>
-                <tr>
-                    <td class="details-label">Nominal Transfer</td>
-                    <td class="details-val details-val-highlight">{{ $nominalFormatted }}</td>
-                </tr>
-                <tr>
-                    <td class="details-label">Waktu Kirim</td>
-                    <td class="details-val">{{ $submittedAt }}</td>
-                </tr>
-                <tr>
-                    <td class="details-label">Bukti Transfer</td>
-                    <td class="details-val">
-                        <a href="{{ $buktiUrl }}" target="_blank" class="btn-proof">Lihat Bukti Transfer &rarr;</a>
-                    </td>
-                </tr>
-            </table>
+                            <!-- Details Table -->
+                            <table role="presentation" class="details-table" border="0" cellspacing="0" cellpadding="0">
+                                <tr>
+                                    <td style="color: #94a3b8; width: 40%;">Nama Pengguna</td>
+                                    <td style="color: #ffffff; font-weight: 700; text-align: right;">{{ $userNama }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="color: #94a3b8;">Email</td>
+                                    <td style="color: #f1f5f9; font-weight: 600; text-align: right;">{{ $userEmail }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="color: #94a3b8;">Paket</td>
+                                    <td style="color: #ffffff; font-weight: 700; text-align: right;">{{ $packageName }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="color: #94a3b8;">Nominal Transfer</td>
+                                    <td style="color: #10b981; font-weight: 700; text-align: right;">{{ $nominalFormatted }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="color: #94a3b8;">Waktu Kirim</td>
+                                    <td style="color: #f1f5f9; font-weight: 600; text-align: right;">{{ $submittedAt }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="color: #94a3b8;">Bukti Transfer</td>
+                                    <td style="text-align: right;">
+                                        <a href="{{ $buktiUrl }}" target="_blank" class="btn-proof">Lihat Bukti Transfer &rarr;</a>
+                                    </td>
+                                </tr>
+                            </table>
 
-            <div class="btn-container">
-                <a href="{{ $verifyUrl }}" target="_blank" class="btn">Proses Verifikasi di Admin Panel &rarr;</a>
-            </div>
-        </div>
+                            <!-- CTA Button -->
+                            <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
+                                <tr>
+                                    <td align="center" style="padding-top: 8px; padding-bottom: 12px;">
+                                        <a href="{{ $verifyUrl }}" target="_blank" class="btn-cta">
+                                            Proses Verifikasi di Admin Panel →
+                                        </a>
+                                    </td>
+                                </tr>
+                            </table>
 
-        <div class="footer">
-            &copy; {{ date('Y') }} Research Avenir. System Notification Email.
-        </div>
-    </div>
+                        </td>
+                    </tr>
+
+                    <!-- Footer -->
+                    <tr>
+                        <td align="center" style="padding-top: 24px; font-size: 12px; color: #64748b; line-height: 18px;">
+                            <p style="margin: 0 0 6px 0;">&copy; {{ date('Y') }} Research Avenir. Platform Riset & Analisis Pasar Modal Indonesia.</p>
+                            <p style="margin: 0;">Email notifikasi sistem internal Research Avenir.</p>
+                        </td>
+                    </tr>
+
+                </table>
+            </td>
+        </tr>
+    </table>
 </body>
 </html>

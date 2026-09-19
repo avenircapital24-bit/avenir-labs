@@ -32,22 +32,38 @@ class ProfileController extends Controller
                 ->where('status', 'verified')
                 ->orderBy('verified_at', 'desc')
                 ->first();
-                
-            if ($latestPayment) {
-                $activePackage = $latestPayment->paket;
-                // Translate package name
-                if ($activePackage === '1bulan') $activePackage = 'Langganan 1 Bulan';
-                elseif ($activePackage === '3bulan') $activePackage = 'Langganan 3 Bulan';
-                elseif ($activePackage === '6bulan') $activePackage = 'Langganan 6 Bulan';
-                elseif ($activePackage === '12bulan') $activePackage = 'Langganan 1 Tahun';
-            } else {
-                if ($profile && $profile->subscription_package_id === 'trial') {
-                    $activePackage = 'Masa Percobaan (Trial 7 Hari)';
-                } else if ($user->hasRole('mitra') && $user->partner && $user->partner->is_verified) {
-                    $activePackage = 'Akses Mitra Analis (Pro)';
+
+            $pkgId = $profile ? $profile->subscription_package_id : null;
+            if (!$pkgId && $latestPayment) {
+                $pkgId = $latestPayment->paket;
+            }
+
+            if ($user->hasRole('admin')) {
+                $activePackage = 'Platinum (Administrator)';
+            } elseif ($user->hasRole('tim_internal')) {
+                $activePackage = 'Platinum (Tim Internal)';
+            } elseif ($profile && $profile->subscription_package_id === 'trial') {
+                $activePackage = 'Trial 7 Hari';
+            } elseif ($user->hasRole('mitra') && $user->partner && $user->partner->is_verified) {
+                $activePackage = 'Mitra Analis (Pro)';
+            } elseif ($pkgId) {
+                $pkgIdLower = strtolower($pkgId);
+                if (str_starts_with($pkgIdLower, 'pro_')) {
+                    $period = str_contains($pkgIdLower, 'tahun') ? ' (Tahunan)' : (str_contains($pkgIdLower, 'bulan') ? ' (Bulanan)' : '');
+                    $activePackage = 'Basic' . $period;
+                } elseif (str_starts_with($pkgIdLower, 'plat_')) {
+                    $period = str_contains($pkgIdLower, 'tahun') ? ' (Tahunan)' : (str_contains($pkgIdLower, 'bulan') ? ' (Bulanan)' : '');
+                    $activePackage = 'Pro' . $period;
+                } elseif (str_starts_with($pkgIdLower, 'bundle_') || $pkgIdLower === 'permanent') {
+                    $period = str_contains($pkgIdLower, 'tahun') ? ' (Tahunan)' : (str_contains($pkgIdLower, 'bulan') ? ' (Bulanan)' : '');
+                    $activePackage = 'Platinum' . $period;
+                } elseif ($pkgId === '1bulan' || $pkgId === '3bulan' || $pkgId === '6bulan' || $pkgId === '12bulan') {
+                    $activePackage = 'Basic (Legacy)';
                 } else {
-                    $activePackage = $user->hasRole('admin') ? 'Akses Administrator' : 'Akses Premium Khusus';
+                    $activePackage = ucfirst($pkgId);
                 }
+            } else {
+                $activePackage = 'Platinum';
             }
             
             if ($subscriptionEndsAt) {

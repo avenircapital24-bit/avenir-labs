@@ -56,20 +56,28 @@ class PaymentController extends Controller
             $profile = DB::table('user_profiles')->where('user_id', $user->id)->first();
             
             // Calculate new expiration date
-            $currentEndsAt = $profile && $profile->subscription_ends_at ? Carbon::parse($profile->subscription_ends_at) : now();
+            $isCurrentlyTrial = $profile && $profile->subscription_package_id === 'trial';
+            
+            // If user is transitioning from trial, remaining trial days are forfeited and duration starts strictly from now().
+            // If renewing an active paid subscription, stack the duration on top of currentEndsAt.
+            $currentEndsAt = ($profile && $profile->subscription_ends_at && !$isCurrentlyTrial)
+                ? Carbon::parse($profile->subscription_ends_at)
+                : now();
+
             if ($currentEndsAt->isPast()) {
                 $currentEndsAt = now();
             }
             $newEndsAt = $currentEndsAt->copy()->addDays($payment->durasi_hari);
 
-            // Juga update user_profiles if needed, tp role yg utama.
-            DB::table('user_profiles')
-                ->where('user_id', $user->id)
-                ->update([
+            DB::table('user_profiles')->updateOrInsert(
+                ['user_id' => $user->id],
+                [
                     'is_subscriber' => true,
                     'subscription_package_id' => $payment->paket,
                     'subscription_ends_at' => $newEndsAt,
-                ]);
+                    'updated_at' => now(),
+                ]
+            );
         }
 
         // Send activation notification email to user
@@ -130,7 +138,8 @@ class PaymentController extends Controller
                     packageName: $packageName,
                     nominal: $payment->nominal,
                     submittedAt: $submittedAtFormatted,
-                    resubmitUrl: url('/langganan')
+                    resubmitUrl: url('/langganan'),
+                    packageId: (string)$payment->paket
                 );
 
                 Mail::to($userEmail)->send($mailable);

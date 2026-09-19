@@ -173,7 +173,7 @@ class User extends Authenticatable implements MustVerifyEmail
 
         // Retain access only for legacy accounts whose package cannot be
         // recovered from either the profile or verified payment history.
-        if (blank($packageId) || $packageId === 'trial' || str_starts_with($packageId, 'bundle_')) {
+        if (blank($packageId) || $packageId === 'trial' || str_starts_with($packageId, 'bundle_') || $packageId === 'permanent') {
             return true;
         }
 
@@ -182,7 +182,7 @@ class User extends Authenticatable implements MustVerifyEmail
                 'research_desk', 'articles', 'market_news',
             ],
             str_starts_with($packageId, 'plat_') => [
-                'research_desk', 'articles', 'market_news', 'desk_brief', 'ownership', 'terminal', 'watchlist',
+                'desk_brief', 'ownership', 'terminal', 'watchlist',
             ],
             default => [],
         };

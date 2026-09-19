@@ -19,6 +19,8 @@ class UserPaymentRejectedNotification extends Mailable
     public string $submittedAt;
     public string $resubmitUrl;
 
+    public ?string $packageId;
+
     /**
      * Create a new message instance.
      */
@@ -28,14 +30,29 @@ class UserPaymentRejectedNotification extends Mailable
         string $packageName,
         float|int $nominal,
         string $submittedAt,
-        ?string $resubmitUrl = null
+        ?string $resubmitUrl = null,
+        ?string $packageId = null
     ) {
         $this->userNama = $userNama;
         $this->userEmail = $userEmail;
-        $this->packageName = $packageName;
+        $this->packageId = $packageId;
         $this->nominalFormatted = 'Rp ' . number_format($nominal, 0, ',', '.');
         $this->submittedAt = $submittedAt;
         $this->resubmitUrl = $resubmitUrl ?: url('/langganan');
+
+        $idLower = strtolower(($packageId ?: '') . ' ' . $packageName);
+        if (str_contains($idLower, 'bundle') || str_contains($idLower, 'all-in-one') || str_contains($idLower, 'pro + plat') || str_contains($idLower, 'permanent') || (str_contains($idLower, 'platinum') && !str_starts_with(strtolower($packageId ?: ''), 'plat_'))) {
+            $isYearly = str_contains($idLower, 'tahun') || str_ends_with($packageId ?: '', '_tahun');
+            $this->packageName = $isYearly ? 'Avenir Platinum (Tahunan)' : 'Avenir Platinum (Bulanan)';
+        } elseif (str_contains($idLower, 'plat')) {
+            $isYearly = str_contains($idLower, 'tahun') || str_ends_with($packageId ?: '', '_tahun');
+            $this->packageName = $isYearly ? 'Avenir Pro (Tahunan)' : 'Avenir Pro (Bulanan)';
+        } elseif (str_contains($idLower, 'pro_') || str_contains($idLower, 'basic') || $packageId === 'pro_bulan' || $packageId === 'pro_tahun') {
+            $isYearly = str_contains($idLower, 'tahun') || str_ends_with($packageId ?: '', '_tahun');
+            $this->packageName = $isYearly ? 'Avenir Basic (Tahunan)' : 'Avenir Basic (Bulanan)';
+        } else {
+            $this->packageName = $packageName;
+        }
     }
 
     /**

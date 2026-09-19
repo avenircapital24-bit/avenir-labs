@@ -39,16 +39,22 @@ class SubscriptionExpiredNotification extends Mailable
         $this->expiredDate = $expiredDate;
         $this->subscriptionUrl = $subscriptionUrl ?: url('/langganan');
 
-        $idLower = strtolower($this->packageId . ' ' . $this->packageName);
-        if (str_contains($idLower, 'bundle') || str_contains($idLower, 'all-in-one') || str_contains($idLower, 'pro + plat')) {
-            $this->tier = 'bundle';
-            $this->tierBadge = 'PRO + PLATINUM';
-        } elseif (str_contains($idLower, 'plat')) {
+        $idLower = strtolower($this->packageId . ' ' . $packageName);
+        if (str_contains($idLower, 'bundle') || str_contains($idLower, 'all-in-one') || str_contains($idLower, 'pro + plat') || str_contains($idLower, 'permanent') || (str_contains($idLower, 'platinum') && !str_starts_with(strtolower($this->packageId), 'plat_'))) {
             $this->tier = 'platinum';
             $this->tierBadge = 'PLATINUM';
-        } else {
+            $isYearly = str_contains($idLower, 'tahun') || str_ends_with($this->packageId, '_tahun');
+            $this->packageName = $isYearly ? 'Avenir Platinum (Tahunan)' : 'Avenir Platinum (Bulanan)';
+        } elseif (str_contains($idLower, 'plat')) {
             $this->tier = 'pro';
             $this->tierBadge = 'PRO';
+            $isYearly = str_contains($idLower, 'tahun') || str_ends_with($this->packageId, '_tahun');
+            $this->packageName = $isYearly ? 'Avenir Pro (Tahunan)' : 'Avenir Pro (Bulanan)';
+        } else {
+            $this->tier = 'basic';
+            $this->tierBadge = 'BASIC';
+            $isYearly = str_contains($idLower, 'tahun') || str_ends_with($this->packageId, '_tahun');
+            $this->packageName = $isYearly ? 'Avenir Basic (Tahunan)' : 'Avenir Basic (Bulanan)';
         }
     }
 
