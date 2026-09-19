@@ -42,6 +42,30 @@ class SubscriptionMailTest extends TestCase
         $this->assertStringContainsString('Email ini dikirim otomatis ke hasan@example.com.', $rendered);
     }
 
+    public function test_user_subscription_active_mail_normalizes_legacy_pro_name_to_basic_monthly(): void
+    {
+        $mail = new UserSubscriptionActiveNotification(
+            userNama: 'Muhammad Adnan',
+            userEmail: 'adnan@example.com',
+            packageName: 'Avenir Pro (Bulanan)', // legacy or un-normalized name passed
+            nominal: 99000,
+            startDate: '19 Sep 2026',
+            endDate: '19 Okt 2026',
+            durationDays: 30,
+            packageId: 'pro_bulan'
+        );
+
+        $this->assertEquals('basic', $mail->tier);
+        $this->assertEquals('BASIC', $mail->tierBadge);
+        $this->assertEquals('Avenir Basic (Bulanan)', $mail->packageName);
+
+        $rendered = $mail->render();
+        $this->assertStringContainsString('Paket', $rendered);
+        $this->assertStringContainsString('Avenir Basic (Bulanan)', $rendered);
+        $this->assertStringNotContainsString('Avenir Pro (Bulanan)', $rendered);
+        $this->assertStringContainsString('PAKET BASIC AKTIF', $rendered);
+    }
+
     public function test_user_subscription_active_mail_pro_tier_from_plat_id(): void
     {
         $mail = new UserSubscriptionActiveNotification(

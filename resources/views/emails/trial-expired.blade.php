@@ -134,17 +134,17 @@
                                         <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
                                             <tr>
                                                 <td style="padding: 6px 0; font-size: 13px; color: #cbd5e1; border-bottom: 1px solid #27382e;">
-                                                    <strong style="color: #10b981;">• Paket Pro:</strong> Full Akses Katalog Riset Ekuitas, Artikel Analis, & Watchlist
+                                                    <strong style="color: #10b981;">• Paket Basic:</strong> Akses penuh Research Desk, Artikel Premium, & Market News Premium
                                                 </td>
                                             </tr>
                                             <tr>
                                                 <td style="padding: 6px 0; font-size: 13px; color: #cbd5e1; border-bottom: 1px solid #27382e;">
-                                                    <strong style="color: #38bdf8;">• Paket Platinum:</strong> Desk Brief Harian, Ownership Intelligence, & Avenir Terminal
+                                                    <strong style="color: #38bdf8;">• Paket Pro:</strong> Desk Brief Harian, Ownership Intelligence, Avenir Terminal, & Watchlist
                                                 </td>
                                             </tr>
                                             <tr>
                                                 <td style="padding: 6px 0; font-size: 13px; color: #cbd5e1;">
-                                                    <strong style="color: #f59e0b;">• Paket All-in-One (Bundle):</strong> Akses seluruh fitur Pro + Platinum + Komunitas VIP
+                                                    <strong style="color: #f59e0b;">• Paket Platinum:</strong> Akses seluruh fitur Basic + Pro + WhatsApp Group VIP & Monthly Webinar
                                                 </td>
                                             </tr>
                                         </table>

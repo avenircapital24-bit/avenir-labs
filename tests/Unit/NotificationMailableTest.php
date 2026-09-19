@@ -79,7 +79,7 @@ class NotificationMailableTest extends TestCase
 
         $this->assertEquals('basic', $mailable->tier);
         $this->assertEquals('BASIC', $mailable->tierBadge);
-        $this->assertStringContainsString('Paket Basic Bulanan Anda Telah Berakhir', $mailable->envelope()->subject);
+        $this->assertStringContainsString('Avenir Basic (Bulanan) Anda Telah Berakhir', $mailable->envelope()->subject);
         $this->assertStringContainsString('Attan', $html);
         $this->assertStringContainsString('18 Oktober 2026', $html);
         $this->assertStringContainsString('Perpanjang Langganan Sekarang', $html);

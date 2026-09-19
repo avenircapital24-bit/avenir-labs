@@ -50,10 +50,12 @@ class UserSubscriptionActiveNotification extends Mailable
         $this->endDate = $endDate;
         $this->durationDays = $durationDays;
 
-        $idLower = strtolower($this->packageId . ' ' . $this->packageName);
+        $idLower = strtolower($this->packageId . ' ' . $packageName);
         if (str_contains($idLower, 'bundle') || str_contains($idLower, 'all-in-one') || str_contains($idLower, 'pro + plat') || str_contains($idLower, 'permanent') || (str_contains($idLower, 'platinum') && !str_starts_with(strtolower($this->packageId), 'plat_'))) {
             $this->tier = 'platinum';
             $this->tierBadge = 'PLATINUM';
+            $isYearly = str_contains($idLower, 'tahun') || $durationDays >= 300 || str_ends_with($this->packageId, '_tahun');
+            $this->packageName = $isYearly ? 'Avenir Platinum (Tahunan)' : 'Avenir Platinum (Bulanan)';
             $this->highlightText = 'Selamat! Paket Platinum Anda telah aktif. Seluruh fitur riset, desk brief, terminal, dan webinar eksklusif kini terbuka penuh.';
             $this->ctaLabel = 'Mulai Akses Riset Sekarang';
             $this->dashboardUrl = $dashboardUrl ?: url('/watchlist');
@@ -65,6 +67,8 @@ class UserSubscriptionActiveNotification extends Mailable
         } elseif (str_contains($idLower, 'plat')) {
             $this->tier = 'pro';
             $this->tierBadge = 'PRO';
+            $isYearly = str_contains($idLower, 'tahun') || $durationDays >= 300 || str_ends_with($this->packageId, '_tahun');
+            $this->packageName = $isYearly ? 'Avenir Pro (Tahunan)' : 'Avenir Pro (Bulanan)';
             $this->highlightText = 'Selamat! Paket Pro Anda telah aktif. Anda dapat langsung memantau Desk Brief, Ownership Intelligence, Avenir Terminal, dan Watchlist.';
             $this->ctaLabel = 'Mulai Akses Riset Sekarang';
             $this->dashboardUrl = $dashboardUrl ?: url('/desk-brief');
@@ -77,6 +81,8 @@ class UserSubscriptionActiveNotification extends Mailable
         } else {
             $this->tier = 'basic';
             $this->tierBadge = 'BASIC';
+            $isYearly = str_contains($idLower, 'tahun') || $durationDays >= 300 || str_ends_with($this->packageId, '_tahun');
+            $this->packageName = $isYearly ? 'Avenir Basic (Tahunan)' : 'Avenir Basic (Bulanan)';
             $this->highlightText = 'Selamat! Paket Basic Anda telah aktif. Anda dapat langsung mengakses Research Desk, Artikel Premium, dan Market News Premium.';
             $this->ctaLabel = 'Mulai Akses Riset Sekarang';
             $this->dashboardUrl = $dashboardUrl ?: url('/katalog');
