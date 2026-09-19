@@ -846,12 +846,113 @@ html :where(
 .public-rich-content [class*="-take"] { margin: 36px 0 26px; padding: 22px 26px; border: 1px solid var(--brand-border); background: var(--brand-soft); }
 .public-rich-content [class*="-take-label"] { margin-bottom: 12px; color: #d97706 !important; font-size: 11px; font-weight: 850; letter-spacing: 0.14em; text-transform: uppercase; }
 
-/* Dark Callouts & Avenir View Blocks (Must ALWAYS have crisp light text regardless of light/dark theme) */
+/* ── Avenir View & Key Takeaway Callout Boxes (Responsive Light & Dark Mode) ── */
 .public-rich-content .avenir-view,
 .public-rich-content .avenir-view-dark-box,
 .public-rich-content [class*="avenir-view"],
 .public-rich-content [class*="-take"],
-.public-rich-content [class*="-pov"],
+.public-rich-content [class*="-pov"] {
+  margin: 32px 0 !important;
+  padding: 24px 28px !important;
+  border-radius: 4px !important;
+  border: 1px solid var(--brand-border) !important;
+  border-left: 4px solid var(--brand-emerald) !important;
+  background: var(--brand-soft) !important;
+  color: var(--brand-ink) !important;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.public-rich-content .avenir-view p,
+.public-rich-content .avenir-view-dark-box p,
+.public-rich-content [class*="avenir-view"] p,
+.public-rich-content [class*="-take"] p,
+.public-rich-content [class*="-pov"] p {
+  color: var(--brand-ink) !important;
+}
+
+.public-rich-content .avenir-view strong,
+.public-rich-content .avenir-view b,
+.public-rich-content .avenir-view-dark-box strong,
+.public-rich-content .avenir-view-dark-box b,
+.public-rich-content [class*="avenir-view"] strong,
+.public-rich-content [class*="avenir-view"] b,
+.public-rich-content [class*="-take"] strong,
+.public-rich-content [class*="-take"] b,
+.public-rich-content [class*="-pov"] strong,
+.public-rich-content [class*="-pov"] b {
+  color: var(--brand-ink) !important;
+  font-weight: 750;
+}
+
+/* Light Mode: High-Contrast Crisp Editorial Text */
+html[data-theme='light'] .public-rich-content .avenir-view,
+html[data-theme='light'] .public-rich-content .avenir-view-dark-box,
+html[data-theme='light'] .public-rich-content [class*="avenir-view"],
+html[data-theme='light'] .public-rich-content [class*="-take"],
+html[data-theme='light'] .public-rich-content [class*="-pov"] {
+  background: #f4f8f5 !important;
+  border-color: #cbd3cd !important;
+  border-left-color: #007a4d !important;
+}
+html[data-theme='light'] .public-rich-content .avenir-view p,
+html[data-theme='light'] .public-rich-content .avenir-view-dark-box p,
+html[data-theme='light'] .public-rich-content [class*="avenir-view"] p,
+html[data-theme='light'] .public-rich-content [class*="-take"] p,
+html[data-theme='light'] .public-rich-content [class*="-pov"] p {
+  color: #1e293b !important;
+}
+html[data-theme='light'] .public-rich-content .avenir-view strong,
+html[data-theme='light'] .public-rich-content .avenir-view b,
+html[data-theme='light'] .public-rich-content .avenir-view-dark-box strong,
+html[data-theme='light'] .public-rich-content .avenir-view-dark-box b,
+html[data-theme='light'] .public-rich-content [class*="avenir-view"] strong,
+html[data-theme='light'] .public-rich-content [class*="avenir-view"] b {
+  color: #090d0b !important;
+  font-weight: 750;
+}
+html[data-theme='light'] .public-rich-content .avenir-view-dark-box > div:first-child,
+html[data-theme='light'] .public-rich-content .avenir-view-dark-box [class*="label"],
+html[data-theme='light'] .public-rich-content [class*="-take-label"] {
+  color: #007a4d !important;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+/* Dark Mode: Crisp Glowing Text & Accents */
+html[data-theme='dark'] .public-rich-content .avenir-view,
+html[data-theme='dark'] .public-rich-content .avenir-view-dark-box,
+html[data-theme='dark'] .public-rich-content [class*="avenir-view"],
+html[data-theme='dark'] .public-rich-content [class*="-take"],
+html[data-theme='dark'] .public-rich-content [class*="-pov"] {
+  background: #121614 !important;
+  border-color: #2a342d !important;
+  border-left-color: #22c55e !important;
+}
+html[data-theme='dark'] .public-rich-content .avenir-view p,
+html[data-theme='dark'] .public-rich-content .avenir-view-dark-box p,
+html[data-theme='dark'] .public-rich-content [class*="avenir-view"] p,
+html[data-theme='dark'] .public-rich-content [class*="-take"] p,
+html[data-theme='dark'] .public-rich-content [class*="-pov"] p {
+  color: #e8f0eb !important;
+}
+html[data-theme='dark'] .public-rich-content .avenir-view strong,
+html[data-theme='dark'] .public-rich-content .avenir-view b,
+html[data-theme='dark'] .public-rich-content .avenir-view-dark-box strong,
+html[data-theme='dark'] .public-rich-content .avenir-view-dark-box b,
+html[data-theme='dark'] .public-rich-content [class*="avenir-view"] strong,
+html[data-theme='dark'] .public-rich-content [class*="avenir-view"] b {
+  color: #ffffff !important;
+  font-weight: 750;
+}
+html[data-theme='dark'] .public-rich-content .avenir-view-dark-box > div:first-child,
+html[data-theme='dark'] .public-rich-content .avenir-view-dark-box [class*="label"],
+html[data-theme='dark'] .public-rich-content [class*="-take-label"] {
+  color: #34d399 !important;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+/* Explicit Inline Dark Boxes (Always light text) */
 .public-rich-content .dark-card,
 .public-rich-content .dark-box,
 .public-rich-content .bg-dark,
@@ -881,11 +982,6 @@ html :where(
   color: #e8f0eb !important;
 }
 
-.public-rich-content .avenir-view p,
-.public-rich-content .avenir-view-dark-box p,
-.public-rich-content [class*="avenir-view"] p,
-.public-rich-content [class*="-take"] p,
-.public-rich-content [class*="-pov"] p,
 .public-rich-content .dark-card p,
 .public-rich-content .dark-box p,
 .public-rich-content .bg-dark p,
@@ -915,14 +1011,10 @@ html :where(
   color: #e8f0eb !important;
 }
 
-.public-rich-content .avenir-view strong,
-.public-rich-content .avenir-view b,
-.public-rich-content .avenir-view-dark-box strong,
-.public-rich-content .avenir-view-dark-box b,
-.public-rich-content [class*="avenir-view"] strong,
-.public-rich-content [class*="avenir-view"] b,
-.public-rich-content [class*="-take"] strong,
-.public-rich-content [class*="-take"] b,
+.public-rich-content .dark-card strong,
+.public-rich-content .dark-card b,
+.public-rich-content .dark-box strong,
+.public-rich-content .dark-box b,
 .public-rich-content [style*="background:#0"] strong,
 .public-rich-content [style*="background:#1"] strong,
 .public-rich-content [style*="background:#2"] strong,
@@ -943,15 +1035,6 @@ html :where(
 .public-rich-content [style*="rgb(20,"] strong {
   color: #ffffff !important;
   font-weight: 750;
-}
-
-.public-rich-content .avenir-view-dark-box [style*="color"],
-.public-rich-content .avenir-view-dark-box [class*="label"],
-.public-rich-content .avenir-view-dark-box > div:first-child,
-.public-rich-content [class*="-take-label"] {
-  color: #34d399 !important;
-  font-weight: 800;
-  letter-spacing: 0.12em;
 }
 
 /* Dark mode accents for rich content */
