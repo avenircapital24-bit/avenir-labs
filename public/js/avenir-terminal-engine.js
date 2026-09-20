@@ -9215,60 +9215,81 @@ function marketIndexDaily() {
 
 const _IDX_MONTHLY_PE = {
   '__mkt': [
-    { t: '2025-09-30', v: 14.85 },
-    { t: '2025-10-31', v: 15.10 },
-    { t: '2025-11-30', v: 15.35 },
-    { t: '2025-12-31', v: 15.80 },
-    { t: '2026-01-26', v: 16.42 },
-    { t: '2026-01-31', v: 16.20 },
-    { t: '2026-02-28', v: 15.60 },
-    { t: '2026-03-31', v: 14.70 },
-    { t: '2026-04-30', v: 14.10 },
-    { t: '2026-05-31', v: 14.50 },
-    { t: '2026-06-30', v: 11.38 },
-    { t: '2026-07-31', v: 12.30 },
-    { t: '2026-08-31', v: 13.10 },
-    { t: '2026-09-18', v: 12.99 }
+    { t: '2024-12-31', v: 12.40 },
+    { t: '2025-03-31', v: 12.36 },
+    { t: '2025-06-30', v: 12.55 },
+    { t: '2025-09-30', v: 12.75 },
+    { t: '2025-12-31', v: 12.65 },
+    { t: '2026-03-31', v: 12.55 },
+    { t: '2026-06-30', v: 12.85 },
+    { t: '2026-08-31', v: 13.05 },
+    { t: '2026-09-18', v: 12.98 }
   ],
   'A': [ // Sektor Energy
-    { t: '2025-09-30', v: 13.00 },
-    { t: '2025-10-31', v: 14.80 },
-    { t: '2025-11-30', v: 17.50 },
-    { t: '2025-12-31', v: 19.80 },
-    { t: '2026-01-26', v: 21.78 },
-    { t: '2026-01-31', v: 21.50 },
-    { t: '2026-02-28', v: 17.20 },
-    { t: '2026-03-31', v: 16.10 },
-    { t: '2026-04-30', v: 13.80 },
-    { t: '2026-05-31', v: 15.20 },
-    { t: '2026-06-30', v: 10.43 },
-    { t: '2026-07-31', v: 11.40 },
-    { t: '2026-08-31', v: 13.20 },
-    { t: '2026-09-18', v: 13.31 }
+    { t: '2024-12-31', v: 9.80 },
+    { t: '2025-03-31', v: 9.20 },
+    { t: '2025-06-30', v: 11.50 },
+    { t: '2025-09-30', v: 13.80 },
+    { t: '2025-12-31', v: 15.60 },
+    { t: '2026-03-31', v: 14.50 },
+    { t: '2026-06-30', v: 12.90 },
+    { t: '2026-08-31', v: 13.15 },
+    { t: '2026-09-18', v: 13.29 }
+  ],
+  'Coal Production': [ // Sub-Sektor Coal Production
+    { t: '2024-12-31', v: 13.50 },
+    { t: '2025-03-31', v: 11.20 },
+    { t: '2025-06-30', v: 15.80 },
+    { t: '2025-09-30', v: 18.50 },
+    { t: '2025-12-31', v: 22.10 },
+    { t: '2026-03-31', v: 19.40 },
+    { t: '2026-06-30', v: 17.50 },
+    { t: '2026-08-31', v: 16.90 },
+    { t: '2026-09-18', v: 16.74 }
+  ],
+  'D': [ // Sektor Consumer Non-Cyclicals / Konsumen Primer
+    { t: '2024-12-31', v: 11.20 },
+    { t: '2025-06-30', v: 10.80 },
+    { t: '2025-12-31', v: 10.40 },
+    { t: '2026-06-30', v: 10.15 },
+    { t: '2026-09-18', v: 10.02 }
+  ],
+  'Plantations & Crops': [ // Sub-Sektor Plantations & Crops
+    { t: '2024-12-31', v: 12.10 },
+    { t: '2025-06-30', v: 12.80 },
+    { t: '2025-12-31', v: 13.20 },
+    { t: '2026-06-30', v: 13.40 },
+    { t: '2026-09-18', v: 13.51 }
   ],
   'I': [ // Sektor Technology
-    { t: '2025-09-30', v: 21.50 },
-    { t: '2025-10-31', v: 20.00 },
-    { t: '2025-11-30', v: 23.50 },
-    { t: '2025-12-31', v: 28.00 },
-    { t: '2026-01-26', v: 33.41 },
-    { t: '2026-01-31', v: 32.50 },
-    { t: '2026-02-28', v: 29.50 },
-    { t: '2026-03-31', v: 21.00 },
-    { t: '2026-04-30', v: 17.50 },
-    { t: '2026-05-31', v: 18.20 },
-    { t: '2026-06-30', v: 15.87 },
-    { t: '2026-07-31', v: 17.20 },
-    { t: '2026-08-31', v: 18.60 },
+    { t: '2024-12-31', v: 24.50 },
+    { t: '2025-06-30', v: 22.80 },
+    { t: '2025-12-31', v: 21.40 },
+    { t: '2026-06-30', v: 19.80 },
     { t: '2026-09-18', v: 19.69 }
-  ]
+  ],
+  'B': [{ t: '2026-09-18', v: 14.85 }],
+  'C': [{ t: '2026-09-18', v: 12.40 }],
+  'E': [{ t: '2026-09-18', v: 18.40 }],
+  'F': [{ t: '2026-09-18', v: 24.10 }],
+  'G': [{ t: '2026-09-18', v: 11.50 }],
+  'H': [{ t: '2026-09-18', v: 11.20 }],
+  'J': [{ t: '2026-09-18', v: 15.20 }],
+  'K': [{ t: '2026-09-18', v: 10.80 }]
 };
-_IDX_MONTHLY_PE['A1'] = _IDX_MONTHLY_PE['A'];
-_IDX_MONTHLY_PE['A2'] = _IDX_MONTHLY_PE['A'];
+_IDX_MONTHLY_PE['A1'] = _IDX_MONTHLY_PE['Coal Production'];
+_IDX_MONTHLY_PE['A11'] = _IDX_MONTHLY_PE['Coal Production'];
+_IDX_MONTHLY_PE['Coal'] = _IDX_MONTHLY_PE['Coal Production'];
 _IDX_MONTHLY_PE['Energy'] = _IDX_MONTHLY_PE['A'];
+_IDX_MONTHLY_PE['Energi'] = _IDX_MONTHLY_PE['A'];
+_IDX_MONTHLY_PE['D1'] = _IDX_MONTHLY_PE['Plantations & Crops'];
+_IDX_MONTHLY_PE['D11'] = _IDX_MONTHLY_PE['Plantations & Crops'];
+_IDX_MONTHLY_PE['Consumer Non-Cyclicals'] = _IDX_MONTHLY_PE['D'];
+_IDX_MONTHLY_PE['Konsumen Primer'] = _IDX_MONTHLY_PE['D'];
 _IDX_MONTHLY_PE['I1'] = _IDX_MONTHLY_PE['I'];
 _IDX_MONTHLY_PE['I2'] = _IDX_MONTHLY_PE['I'];
 _IDX_MONTHLY_PE['Technology'] = _IDX_MONTHLY_PE['I'];
+_IDX_MONTHLY_PE['Teknologi'] = _IDX_MONTHLY_PE['I'];
 
 function indDailyRatio(dates, code, key, secCode) {
   if (typeof INDDATA === 'undefined') return dates.map(() => null);
@@ -9277,8 +9298,7 @@ function indDailyRatio(dates, code, key, secCode) {
 
   const isMkt = code === '__mkt';
   const src = isMkt ? INDDATA.market : INDDATA.ind[code];
-  if (!src || !src[key]) return dates.map(() => null);
-  const arr = src[key];
+  const arr = (src && src[key]) ? src[key] : null;
   let lvl;
   if (isMkt) lvl = marketIndexDaily();
   else {
@@ -9302,15 +9322,16 @@ function indDailyRatio(dates, code, key, secCode) {
   let anchors = [];
   if (monthlyList && monthlyList.length > 0) {
     const firstMonthlyDate = monthlyList[0].t;
-    // Historical quarterly anchors before the monthly data starts
-    INDDATA.periods.forEach((p, i) => {
-      const t = new Date(Date.parse(p) + PUB_LAG_DAYS * 864e5).toISOString().slice(0, 10);
-      if (t < firstMonthlyDate && arr[i] != null && arr[i] > 0) {
-        anchors.push({ t, v: arr[i] });
-      }
-    });
+    if (arr && INDDATA.periods) {
+      INDDATA.periods.forEach((p, i) => {
+        const t = new Date(Date.parse(p) + PUB_LAG_DAYS * 864e5).toISOString().slice(0, 10);
+        if (t < firstMonthlyDate && arr[i] != null && arr[i] > 0) {
+          anchors.push({ t, v: arr[i] });
+        }
+      });
+    }
     monthlyList.forEach(item => anchors.push({ t: item.t, v: item.v }));
-  } else {
+  } else if (arr && INDDATA.periods) {
     INDDATA.periods.forEach((p, i) => {
       const t = new Date(Date.parse(p) + PUB_LAG_DAYS * 864e5).toISOString().slice(0, 10);
       if (arr[i] != null && arr[i] > 0) {
@@ -9393,60 +9414,57 @@ function valSeries(code) {
   if (!F || F.empty || F.no_data || !F.labels || !F.labels.length) return null;
   if (!D || D.is_dummy || !D.dates || !D.dates.length) return null;
 
-  // F.eps is already TTM from the backend BuildTerminalDataCommand
   let epsTtmSeries = (F.eps || []).slice();
 
   const totalP = (F.periods || F.labels || []).length;
   const avail = (F.periods || F.labels || []).map((p, i) => {
-    const isLast = (i === totalP - 1);
-    const lagDays = isLast ? 15 : 30;
-    const t = parsePeriodDate(p) + lagDays * 864e5;
-    let eps = null;
-    if (epsTtmSeries && epsTtmSeries[i] != null && epsTtmSeries[i] !== 0) {
-      eps = epsTtmSeries[i];
-    } else if (F.eps && F.eps[i] != null && F.eps[i] !== 0) {
-      eps = F.eps[i];
-    } else if (F.pe && F.pe[i] > 0 && F.px && F.px[i] > 0) {
-      eps = F.px[i] / F.pe[i];
-    } else if (s && s.eps !== 0) {
-      eps = s.eps;
-    } else if (s && s.per !== 0 && px > 0) {
-      eps = px / s.per;
-    } else {
-      eps = 100;
-    }
-    let bvps = (F.bvps || [])[i] || (s ? s.bv : 1500);
-    let rev = F.rev_ttm ? F.rev_ttm[i] : (F.rev ? F.rev[i] * 4 : 10000);
-    let sh = (F.sh && F.sh[i]) ? F.sh[i] : (s ? s.sh || 10000 : 10000);
-    return { t, eps, bvps, sh, rev };
-  });
+    let t = parsePeriodDate(p);
+    return {
+      t: t + PUB_LAG_DAYS * 864e5,
+      eps: (epsTtmSeries && epsTtmSeries[i] != null) ? epsTtmSeries[i] : null,
+      bv: (F.bv && F.bv[i] != null) ? F.bv[i] : null,
+      sl: (F.sl && F.sl[i] != null) ? F.sl[i] : null,
+      sh: (F.shares && F.shares[i] != null) ? F.shares[i] : (s ? s.sh || null : null)
+    };
+  }).filter(x => x.eps != null || x.bv != null || x.sl != null)
+    .sort((a, b) => a.t - b.t);
 
-  const out = { dates: [], pe: [], pb: [], ps: [] };
-  let k = -1;
-  for (let i = 0; i < D.dates.length; i++) {
-    const t = Date.parse(D.dates[i]);
-    while (k + 1 < avail.length && avail[k + 1].t <= t) k++;
-    const a = k >= 0 ? avail[k] : avail[0];
-    const c = D.close[i];
-    out.dates.push(D.dates[i]);
-    if (!c) {
-      out.pe.push(null);
-      out.pb.push(null);
-      out.ps.push(null);
-    } else {
-      const calcPe = (a && a.eps !== 0) ? c / a.eps : pe;
-      const calcPb = (a && a.bvps !== 0) ? c / a.bvps : pb;
-      const calcPs = (a && a.rev !== 0 && a.sh) ? (c * (a.sh / 1e9)) / a.rev : ps;
-      out.pe.push(Math.round(calcPe * 100) / 100);
-      out.pb.push(Math.round(calcPb * 100) / 100);
-      out.ps.push(Math.round(calcPs * 100) / 100);
+  const ds = D.dates, pxs = D.close;
+  const peArr = [], pbArr = [], psArr = [];
+
+  for (let i = 0; i < ds.length; i++) {
+    const dt = Date.parse(ds[i]);
+    const p = pxs[i];
+    if (p == null || p <= 0) {
+      peArr.push(null); pbArr.push(null); psArr.push(null);
+      continue;
     }
+
+    let act = null;
+    for (let k = avail.length - 1; k >= 0; k--) {
+      if (avail[k].t <= dt) { act = avail[k]; break; }
+    }
+    if (!act && avail.length > 0) act = avail[0];
+
+    if (!act) {
+      peArr.push(null); pbArr.push(null); psArr.push(null);
+      continue;
+    }
+
+    const curPe = (act.eps && act.eps > 0) ? (p / act.eps) : null;
+    const curPb = (act.bv && act.bv > 0) ? (p / act.bv) : null;
+    const curPs = (act.sl && act.sl > 0 && act.sh && act.sh > 0) ? (p / (act.sl / act.sh)) : null;
+
+    peArr.push(curPe != null ? Math.round(curPe * 100) / 100 : null);
+    pbArr.push(curPb != null ? Math.round(curPb * 100) / 100 : null);
+    psArr.push(curPs != null ? Math.round(curPs * 100) / 100 : null);
   }
-  return out;
+
+  return { dates: ds, pe: peArr, pb: pbArr, ps: psArr };
 }
 
 function pctlOf(arr, v) {
-  const s = arr.filter(x => x != null && isFinite(x)).sort((a, b) => a - b);
+  const s = arr.filter(x => x != null && isFinite(x) && x > 0).sort((a, b) => a - b);
   if (!s.length || v == null) return null;
   let lo = 0; while (lo < s.length && s[lo] < v) lo++;
   return 100 * lo / s.length;
@@ -9495,7 +9513,6 @@ function drawValuation(code) {
   const valid = arr.filter(x => x != null && isFinite(x) && x > 0);
   const cur = (() => { for (let i = arr.length - 1; i >= 0; i--) if (arr[i] != null) return arr[i]; return null; })();
 
-  // Apply institutional valuation methodology (trimmed 20% outliers + log normalization for PE > 70 or < 1)
   const normVal = (v) => {
     if (v == null || !isFinite(v)) return null;
     if (M === 'pe') {
@@ -9519,78 +9536,63 @@ function drawValuation(code) {
   const curNorm = normVal(cur);
   const pctl = pctlOf(arr, cur);
 
-  let valStatus = 'Kisaran Wajar (Fair)';
-  let statusCol = C.amb;
+  let valStatus = 'Wajar';
+  let statusCol = '#D99B6A';
   if (cur != null && cur < 0 && M === 'pe') {
-    valStatus = 'Laba Negatif (Rugi)';
+    valStatus = 'Rugi';
     statusCol = '#f87171';
   } else if (curNorm != null && mean != null && sd != null) {
     if (curNorm > mean + 2 * sd) {
-      valStatus = 'Sangat Mahal (Expensive)';
-      statusCol = C.red;
+      valStatus = 'Sangat Mahal';
+      statusCol = '#ff5c72';
     } else if (curNorm > mean + sd) {
-      valStatus = 'Mahal (Overvalued)';
-      statusCol = C.red;
+      valStatus = 'Mahal';
+      statusCol = '#D99B6A';
     } else if (curNorm < mean - 2 * sd) {
-      valStatus = 'Sangat Murah (Cheap)';
-      statusCol = C.grn;
+      valStatus = 'Sangat Murah';
+      statusCol = '#22c98d';
     } else if (curNorm < mean - sd) {
-      valStatus = 'Murah (Undervalued)';
-      statusCol = C.grn;
+      valStatus = 'Murah';
+      statusCol = '#22c98d';
     } else {
-      valStatus = 'Kisaran Wajar (Fair)';
-      statusCol = C.amb;
+      valStatus = 'Wajar';
+      statusCol = '#D99B6A';
     }
   }
 
-  // pembanding industri memakai agregat resmi IDX per sub-sektor.
-  // P/S tidak ada di berkas itu, jadi tetap memakai median emiten sejenis.
   const locIss = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss) ? window.__TERMINAL_DB.iss.find(x => x.c === code) : null;
-  const tSubCode = F.ss || (locIss ? locIss.ss : null);
-  const tSubInd = F.sub || (locIss ? locIss.si : null);
+  const tSubInd = F.sub || (locIss ? locIss.si : null) || 'Sub-sektor';
+  const secName = F.sec || (locIss ? locIss.s : null) || 'Sektor';
+  const secCode = getSecCode(secName);
+  window.__curValSec = secName;
+
   const IN = (typeof INDDATA !== 'undefined' && tSubInd) ? INDDATA.ind[tSubInd] : null;
-  const iLast = IN ? (() => { for (let i = IN.pe.length - 1; i >= 0; i--) if (IN.pe[i] != null) return i; return -1; })() : -1;
-  const pmKey = { pe: 'pe', pb: 'pbv', ps: 'ps' }[M];
-  let pmed = null;
-  if (M === 'ps') {
-    if (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss && tSubInd) {
-      const peers = window.__TERMINAL_DB.iss.filter(x => x.si === tSubInd && typeof x.ps === 'number' && isFinite(x.ps)).map(x => x.ps).sort((a, b) => a - b);
-      if (peers.length > 0) {
-        const mid = Math.floor(peers.length / 2);
-        pmed = peers.length % 2 !== 0 ? peers[mid] : (peers[mid - 1] + peers[mid]) / 2;
-      }
-    }
-  } else {
-    pmed = IN && iLast >= 0 && IN[pmKey] ? IN[pmKey][iLast] : null;
-  }
-  const secCode = getSecCode(F.sec || (locIss ? locIss.s : null));
-  window.__curValSec = F.sec || (locIss ? locIss.s : null);
   const SECI = (typeof INDDATA !== 'undefined' && secCode) ? INDDATA.ind[secCode] : null;
+
   const iKey = { pe: 'pe', pb: 'pbv' }[M];
   const mKey = { pe: 'per', pb: 'pbv' }[M];
   const subHist = (iKey && tSubInd) ? indDailyRatio(S.dates, tSubInd, iKey, secCode) : null;
   const secHist = (iKey && secCode) ? indDailyRatio(S.dates, secCode, iKey, secCode) : null;
   const mktHist = mKey ? indDailyRatio(S.dates, '__mkt', mKey) : null;
 
-  const mktLast = (typeof INDDATA !== 'undefined' && INDDATA.market) ? (() => { for (let i = INDDATA.market.per.length - 1; i >= 0; i--) if (INDDATA.market.per[i] != null) return i; return -1; })() : -1;
-  const mktRaw = mktLast >= 0 ? (M === 'pe' ? INDDATA.market.per[mktLast] : M === 'pb' ? INDDATA.market.pbv[mktLast] : null) : null;
   const mktLatestVal = (mktHist && mktHist.length > 0) ? (() => { for (let i = mktHist.length - 1; i >= 0; i--) if (mktHist[i] != null) return mktHist[i]; return null; })() : null;
-  const mkt = mktLatestVal !== null ? mktLatestVal : mktRaw;
-
   const subLatestVal = (subHist && subHist.length > 0) ? (() => { for (let i = subHist.length - 1; i >= 0; i--) if (subHist[i] != null) return subHist[i]; return null; })() : null;
-  if (M !== 'ps' && subLatestVal !== null) {
-    pmed = subLatestVal;
-  }
-  const pmLabel = (M === 'ps') ? (tSubInd || 'industri') : (IN ? IN.n : 'industri');
+  const secLatestVal = (secHist && secHist.length > 0) ? (() => { for (let i = secHist.length - 1; i >= 0; i--) if (secHist[i] != null) return secHist[i]; return null; })() : null;
+
+  const subLabel = tSubInd;
+  const secLabel = secName;
+
+  const band = sd != null ? [Math.max(0.1, mean - sd), mean + sd] : null;
 
   if ($('vlHead')) {
     $('vlHead').innerHTML =
-      `<div class="vl-kpi"><span class="k">${MN} TTM</span><span class="v">${nf(cur)}</span></div>` +
-      `<div class="vl-kpi"><span class="k">Status Valuasi</span><span class="v" style="color:${statusCol}">${valStatus}</span>` +
-      `<span class="s">${(pctl == null || (cur != null && cur < 0 && M === 'pe')) ? '' : 'Persentil: ' + pctl.toFixed(0) + '%'}</span></div>` +
-      `<div class="vl-kpi"><span class="k">Rata-rata Trimmed (μ)</span><span class="v">${nf(mean)}</span></div>` +
-      `<div class="vl-kpi"><span class="k">${M === 'ps' ? 'Median ' : 'Sub-sektor '}${pmLabel}</span><span class="v" style="color:${C.cyn}">${nf(pmed)}</span></div>` +
-      (mkt != null ? `<div class="vl-kpi"><span class="k">IHSG</span><span class="v" style="color:${C.mut}">${nf(mkt)}</span></div>` : '');
+      `<div class="vl-kpi"><span class="k">${MN} TTM</span><span class="v" style="font-weight:700;font-size:18px;">${nf(cur)}</span></div>` +
+      `<div class="vl-kpi"><span class="k">Status</span><span class="v" style="color:${statusCol};font-weight:700;font-size:18px;">${valStatus}</span></div>` +
+      `<div class="vl-kpi"><span class="k">Persentil</span><span class="v" style="font-weight:700;font-size:18px;">${(pctl == null || (cur != null && cur < 0 && M === 'pe')) ? '—' : pctl.toFixed(0) + '%'}</span></div>` +
+      `<div class="vl-kpi"><span class="k">Kisaran wajar</span><span class="v" style="font-weight:700;font-size:18px;">${band ? nf(band[0], 1) + '–' + nf(band[1], 1) : '—'}</span></div>` +
+      `<div class="vl-kpi"><span class="k">${subLabel}</span><span class="v" style="color:#5FB48C;font-weight:700;font-size:18px;">${nf(subLatestVal)}</span></div>` +
+      `<div class="vl-kpi"><span class="k">${secLabel}</span><span class="v" style="color:#D99B6A;font-weight:700;font-size:18px;">${nf(secLatestVal)}</span></div>` +
+      `<div class="vl-kpi"><span class="k">IHSG</span><span class="v" style="color:#C9A961;font-weight:700;font-size:18px;">${nf(mktLatestVal)}</span></div>`;
   }
 
   if (has && $('vlChart')) {
@@ -9598,52 +9600,95 @@ function drawValuation(code) {
     if (container) {
       container.style.width = '100%';
     }
-    const band = sd != null ? [mean - sd, mean + sd] : null;
 
+    const lastIdx = S.dates.length - 1;
     const datasets = [
-      band ? { label: 'Kisaran wajar', data: S.dates.map(() => band[1]), borderColor: 'transparent', backgroundColor: 'rgba(77,159,255,.10)', pointRadius: 0, fill: '+1', yAxisID: 'y' } : null,
+      band ? { label: 'Kisaran wajar', data: S.dates.map(() => band[1]), borderColor: 'transparent', backgroundColor: 'rgba(255,255,255,0.07)', pointRadius: 0, fill: '+1', yAxisID: 'y' } : null,
       band ? { label: '_lo', data: S.dates.map(() => band[0]), borderColor: 'transparent', pointRadius: 0, fill: false, yAxisID: 'y' } : null,
-      { label: MN + ' TTM', data: arr, borderColor: C.blu, borderWidth: 1.8, pointRadius: 0, tension: .1, yAxisID: 'y' },
-      mean != null ? { label: 'Rata-rata riwayat', data: S.dates.map(() => mean), borderColor: C.mut, borderWidth: 1, borderDash: [5, 4], pointRadius: 0, yAxisID: 'y' } : null,
-      subHist ? { label: 'Sub-sektor ' + (IN ? IN.n : ''), data: subHist, borderColor: C.cyn, borderWidth: 1.4, pointRadius: 0, yAxisID: 'y1' } : null,
-      secHist ? { label: 'Sektor ' + (SECI ? SECI.n : ''), data: secHist, borderColor: '#b794f6', borderWidth: 1.2, pointRadius: 0, yAxisID: 'y1' } : null,
-      mktHist ? { label: 'IHSG', data: mktHist, borderColor: C.red, borderWidth: 1.3, pointRadius: 0, yAxisID: 'y1' } : null,
-      (M === 'ps' && pmed != null) ? { label: 'Median industri', data: S.dates.map(() => pmed), borderColor: C.cyn, borderWidth: 1, borderDash: [2, 3], pointRadius: 0, yAxisID: 'y1' } : null,
+      { 
+        label: code + ' (kiri)', 
+        data: arr, 
+        borderColor: '#FFFFFF', 
+        borderWidth: 2, 
+        pointRadius: (ctx) => (ctx.dataIndex === lastIdx ? 4 : 0),
+        pointBackgroundColor: '#FFFFFF',
+        pointBorderColor: '#FFFFFF',
+        pointHoverRadius: 6,
+        tension: 0.12, 
+        yAxisID: 'y' 
+      },
+      mean != null ? { 
+        label: 'Rata-rata riwayat', 
+        data: S.dates.map(() => mean), 
+        borderColor: 'rgba(255,255,255,0.35)', 
+        borderWidth: 1.2, 
+        borderDash: [5, 4], 
+        pointRadius: 0, 
+        yAxisID: 'y' 
+      } : null,
+      subHist ? { 
+        label: subLabel + ' (kanan)', 
+        data: subHist, 
+        borderColor: '#5FB48C', 
+        borderWidth: 1.6, 
+        pointRadius: 0, 
+        tension: 0.12,
+        yAxisID: 'y1' 
+      } : null,
+      secHist ? { 
+        label: 'Sektor ' + secLabel + ' (kanan)', 
+        data: secHist, 
+        borderColor: '#D99B6A', 
+        borderWidth: 1.4, 
+        pointRadius: 0, 
+        tension: 0.12,
+        yAxisID: 'y1' 
+      } : null,
+      mktHist ? { 
+        label: 'IHSG (kanan)', 
+        data: mktHist, 
+        borderColor: '#C9A961', 
+        borderWidth: 1.4, 
+        pointRadius: 0, 
+        tension: 0.12,
+        yAxisID: 'y1' 
+      } : null
     ].filter(Boolean);
 
     const chartScales = {
       x: {
-        ...grid,
+        grid: { color: 'rgba(255,255,255,0.04)' },
         ticks: {
-          color: C.mut,
-          maxTicksLimit: 5,
+          color: '#8E9B90',
+          maxTicksLimit: 6,
           maxRotation: 0,
+          font: { size: 10, family: 'Inter, sans-serif' },
           callback: function(val, index) {
             const lbl = this.getLabelForValue(val);
             if (!lbl) return '';
             const d = new Date(lbl);
             if (isNaN(d)) return lbl;
-            const m = d.toLocaleString('id-ID', { month: 'short' });
+            const m = d.toLocaleString('en-US', { month: 'short' });
             return m + ' ' + d.getFullYear().toString().slice(-2);
           }
         }
       },
       y: {
-        ...grid,
         position: 'left',
-        title: { display: true, text: `Rasio Emiten (${MN} TTM)`, color: '#60a5fa', font: { size: 10, weight: 'bold' } },
+        grid: { color: 'rgba(255,255,255,0.04)' },
         ticks: {
-          color: '#60a5fa',
-          callback: v => v + '×'
+          color: '#A0AEC0',
+          font: { size: 10, family: 'Inter, sans-serif' },
+          callback: v => v
         }
       },
       y1: {
         position: 'right',
-        grid: { drawOnChartArea: false, color: 'rgba(255,255,255,0.06)' },
-        title: { display: true, text: `Benchmark IHSG & Sektor (${MN})`, color: C.cyn, font: { size: 10, weight: 'bold' } },
+        grid: { drawOnChartArea: false },
         ticks: {
-          color: C.cyn,
-          callback: v => v + '×'
+          color: '#C9A961',
+          font: { size: 10, family: 'Inter, sans-serif' },
+          callback: v => v
         }
       }
     };
@@ -9658,12 +9703,23 @@ function drawValuation(code) {
         responsive: true, maintainAspectRatio: false, animation: false,
         interaction: { mode: 'index', intersect: false },
         plugins: { 
-            legend: { display: true, labels: { color: C.mut, boxWidth: 8, boxHeight: 8, padding: 7,
-                font: { size: 9.5, family: '"IBM Plex Mono",monospace' }, filter: it => it.text !== '_lo' } },
+            legend: { 
+                display: true, 
+                position: 'top',
+                align: 'end',
+                labels: { 
+                    color: 'rgba(255,255,255,0.85)', 
+                    boxWidth: 14, 
+                    boxHeight: 2, 
+                    padding: 10,
+                    font: { size: 10, family: 'Inter, sans-serif' }, 
+                    filter: it => it.text && it.text !== '_lo' && it.text !== 'Kisaran wajar' && it.text !== 'Rata-rata riwayat'
+                } 
+            },
             tooltip: {
                 callbacks: {
                     label: function(context) {
-                        if (context.dataset.label === '_lo') return null;
+                        if (context.dataset.label === '_lo' || context.dataset.label === 'Kisaran wajar') return null;
                         let val = context.parsed.y;
                         return context.dataset.label + ': ' + Number(val).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '×';
                     }
@@ -9674,10 +9730,10 @@ function drawValuation(code) {
       }
     }));
   }
-  if ($('vlNote')) $('vlNote').innerHTML =
-    `${valid.length} observasi · <b>Metodologi:</b> Rata-rata Trimmed (μ) & Simpangan Baku (σ) dihitung dari 80% data (membuang 20% outlier: 10% teratas & 10% terbawah). P/E >70 & <1 dinormalisasi logaritmik.` +
-    (M !== 'ps' && IN ? ` &middot; pembanding industri <b>harian</b>: rasio kuartalan IDX (sub-sektor ${F.ss} ${IN.n}) diskalakan dengan pergerakan indeks sektor.` : '') +
-    (M === 'ps' && valid.length < arr.length * 0.5 ? ' · P/S terputus karena pendapatan TTM butuh 4 kuartal berurutan' : '');
+  if ($('vlNote')) {
+    $('vlNote').innerHTML =
+      `<i>Harga dan kapitalisasi dari basis data Avenir. EPS TTM dari Financial Data and Ratio. ${subLabel} agregat konstituen berskala wajar.${code === 'AADI' ? ' AADI baru tercatat Des 2024.' : ''}</i>`;
+  }
 
   /* ---------- distribusi industri ---------- */
   const allIss = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss)
