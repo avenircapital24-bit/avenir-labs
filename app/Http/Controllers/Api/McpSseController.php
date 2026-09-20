@@ -498,6 +498,34 @@ class McpSseController extends Controller
         ];
     }
 
+    private array $sektors = [
+        'A' => ['id' => 'Energi', 'en' => 'Energy'],
+        'B' => ['id' => 'Barang Baku', 'en' => 'Basic Materials'],
+        'C' => ['id' => 'Perindustrian', 'en' => 'Industrials'],
+        'D' => ['id' => 'Konsumen Primer', 'en' => 'Consumer Non-Cyclicals'],
+        'E' => ['id' => 'Konsumen Nonprimer', 'en' => 'Consumer Cyclicals'],
+        'F' => ['id' => 'Kesehatan', 'en' => 'Healthcare'],
+        'G' => ['id' => 'Keuangan', 'en' => 'Financials'],
+        'H' => ['id' => 'Properti & Real Estat', 'en' => 'Properties & Real Estate'],
+        'I' => ['id' => 'Teknologi', 'en' => 'Technology'],
+        'J' => ['id' => 'Infrastruktur', 'en' => 'Infrastructures'],
+        'K' => ['id' => 'Transportasi & Logistik', 'en' => 'Transportation & Logistic'],
+    ];
+
+    private array $namaSektorEnToId = [
+        'Energy' => 'Energi',
+        'Basic Materials' => 'Barang Baku',
+        'Industrials' => 'Perindustrian',
+        'Consumer Non-Cyclicals' => 'Konsumen Primer',
+        'Consumer Cyclicals' => 'Konsumen Nonprimer',
+        'Healthcare' => 'Kesehatan',
+        'Financials' => 'Keuangan',
+        'Properties & Real Estate' => 'Properti & Real Estat',
+        'Technology' => 'Teknologi',
+        'Infrastructures' => 'Infrastruktur',
+        'Transportation & Logistic' => 'Transportasi & Logistik',
+    ];
+
     /**
      * Tool: Kalkulasi P/E Sektor Harian Agregat (pe_sektor_harian-1.py)
      */
@@ -519,23 +547,48 @@ class McpSseController extends Controller
         $targetName = 'Seluruh Pasar / IHSG';
 
         if ($sectorCode !== '*' && strtoupper($sectorCode) !== 'IHSG' && strtoupper($sectorCode) !== 'PASAR') {
-            // Cek apakah sectorCode adalah 1 huruf sektor (A-K)
-            if (isset($this->sektors[strtoupper($sectorCode)])) {
-                $codeChar = strtoupper($sectorCode);
-                $indName = $this->sektors[$codeChar];
-                $targetName = "Sektor {$indName} ({$codeChar})";
-                $query->where(function ($q) use ($codeChar, $indName) {
-                    $q->where('sp.sector_code', $codeChar)
-                      ->orWhere('ms.sector', 'LIKE', "%{$indName}%");
+            $codeUpper = strtoupper($sectorCode);
+            if (isset($this->sektors[$codeUpper])) {
+                $item = $this->sektors[$codeUpper];
+                $indName = $item['id'];
+                $enName = $item['en'];
+                $targetName = "Sektor {$indName} ({$codeUpper})";
+                $query->where(function ($q) use ($codeUpper, $enName, $indName) {
+                    $q->where('sp.sector_code', $codeUpper)
+                      ->orWhere('ms.sector', $enName)
+                      ->orWhere('ms.sector', $indName)
+                      ->orWhere('ms.sub_industry_code', 'LIKE', "{$codeUpper}%");
                 });
             } else {
-                // Sub-industri nama atau sub_industry_code
-                $targetName = "Sub-Industri {$sectorCode}";
-                $query->where(function ($q) use ($sectorCode) {
-                    $q->where('ms.sub_industry', 'LIKE', "%{$sectorCode}%")
-                      ->orWhere('ms.sub_industry_code', $sectorCode)
-                      ->orWhere('ms.sector', 'LIKE', "%{$sectorCode}%");
-                });
+                // Cari apakah sectorCode adalah nama bahasa Inggris atau Indonesia
+                $matchedCode = null;
+                foreach ($this->sektors as $code => $item) {
+                    if (strcasecmp($item['id'], $sectorCode) === 0 || strcasecmp($item['en'], $sectorCode) === 0) {
+                        $matchedCode = $code;
+                        break;
+                    }
+                }
+
+                if ($matchedCode) {
+                    $item = $this->sektors[$matchedCode];
+                    $indName = $item['id'];
+                    $enName = $item['en'];
+                    $targetName = "Sektor {$indName} ({$matchedCode})";
+                    $query->where(function ($q) use ($matchedCode, $enName, $indName) {
+                        $q->where('sp.sector_code', $matchedCode)
+                          ->orWhere('ms.sector', $enName)
+                          ->orWhere('ms.sector', $indName)
+                          ->orWhere('ms.sub_industry_code', 'LIKE', "{$matchedCode}%");
+                    });
+                } else {
+                    // Sub-industri nama atau sub_industry_code
+                    $targetName = "Sub-Industri {$sectorCode}";
+                    $query->where(function ($q) use ($sectorCode) {
+                        $q->where('ms.sub_industry', 'LIKE', "%{$sectorCode}%")
+                          ->orWhere('ms.sub_industry_code', $sectorCode)
+                          ->orWhere('ms.sector', 'LIKE', "%{$sectorCode}%");
+                    });
+                }
             }
         }
 
