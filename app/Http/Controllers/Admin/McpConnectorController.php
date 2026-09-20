@@ -104,7 +104,7 @@ class McpConnectorController extends Controller
             })
             ->leftJoin('emiten_financials as ef', function ($join) {
                 $join->on('ef.kode', '=', 'ms.code')
-                     ->whereRaw('ef.id = (SELECT id FROM emiten_financials WHERE kode = ms.code ORDER BY tahun DESC, periode DESC LIMIT 1)');
+                     ->whereRaw('ef.id = (SELECT id FROM emiten_financials WHERE kode = ms.code ORDER BY `year` DESC, `period` DESC LIMIT 1)');
             });
 
         if ($level === 'sektor' || empty($subIndustry)) {
@@ -123,7 +123,8 @@ class McpConnectorController extends Controller
             'sp.close',
             DB::raw('COALESCE(sp.listed_shares, 1) as listed_shares'),
             DB::raw('COALESCE(ef.eps, 0) as eps'),
-            'ef.pe_ratio'
+            'ef.year',
+            'ef.period'
         ])->get();
 
         $semua = [];

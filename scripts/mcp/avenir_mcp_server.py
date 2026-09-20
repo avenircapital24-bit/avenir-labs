@@ -158,11 +158,11 @@ def tool_get_sector_pe_distribution(ticker: str = "AADI", level: str = "sub", da
             query = """
                 SELECT ms.code as kode, ms.name as company_name, ms.sector, ms.sub_industry,
                        sp.close, COALESCE(sp.listed_shares, 1) as listed_shares,
-                       ef.eps, ef.pe_ratio, ef.tahun, ef.periode
+                       ef.eps, ef.year, ef.period
                 FROM master_stocks ms
                 LEFT JOIN stock_prices sp ON sp.kode = ms.code AND sp.date = %s
                 LEFT JOIN emiten_financials ef ON ef.kode = ms.code AND ef.id = (
-                    SELECT id FROM emiten_financials WHERE kode = ms.code ORDER BY tahun DESC, periode DESC LIMIT 1
+                    SELECT id FROM emiten_financials WHERE kode = ms.code ORDER BY `year` DESC, `period` DESC LIMIT 1
                 )
                 WHERE """ + ("ms.sector = %s" if level == "sektor" else "ms.sub_industry = %s")
 
@@ -256,7 +256,7 @@ def tool_calculate_sector_pe_ratio(sector_code: str = "*", metode: str = "ff_lab
                 FROM stock_prices sp
                 LEFT JOIN master_stocks ms ON ms.code = sp.kode
                 LEFT JOIN emiten_financials ef ON ef.kode = sp.kode AND ef.id = (
-                    SELECT id FROM emiten_financials WHERE kode = sp.kode ORDER BY tahun DESC, periode DESC LIMIT 1
+                    SELECT id FROM emiten_financials WHERE kode = sp.kode ORDER BY `year` DESC, `period` DESC LIMIT 1
                 )
                 WHERE sp.date = %s AND sp.close > 0
             """
@@ -428,12 +428,12 @@ def tool_query_financials(ticker: str) -> str:
         conn = get_db_connection()
         with conn.cursor() as cursor:
             cursor.execute("""
-                SELECT kode, tahun, periode, revenue, net_income, total_assets, total_liabilities,
-                       total_equity, operating_cash_flow, free_cash_flow, eps, pe_ratio, pbv_ratio,
-                       roe, roa, npm, der, dividend_yield
+                SELECT kode, `year`, `period`, revenue, gross_profit, operating_profit,
+                       net_profit, net_profit_parent, eps, total_assets, total_liabilities,
+                       total_equity, operating_cash_flow, free_cash_flow, market_cap, shares_outstanding
                 FROM emiten_financials
                 WHERE kode = %s
-                ORDER BY tahun DESC, periode DESC
+                ORDER BY `year` DESC, `period` DESC
                 LIMIT 10
             """, [ticker.upper()])
             rows = cursor.fetchall()

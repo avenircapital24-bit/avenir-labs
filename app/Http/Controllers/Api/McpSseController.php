@@ -287,7 +287,7 @@ class McpSseController extends Controller
             })
             ->leftJoin('emiten_financials as ef', function ($join) {
                 $join->on('ef.kode', '=', 'ms.code')
-                     ->whereRaw('ef.id = (SELECT id FROM emiten_financials WHERE kode = ms.code ORDER BY tahun DESC, periode DESC LIMIT 1)');
+                     ->whereRaw('ef.id = (SELECT id FROM emiten_financials WHERE kode = ms.code ORDER BY `year` DESC, `period` DESC LIMIT 1)');
             });
 
         if ($level === 'sektor' || empty($subIndustry)) {
@@ -306,9 +306,8 @@ class McpSseController extends Controller
             'sp.close',
             DB::raw('COALESCE(sp.listed_shares, 1) as listed_shares'),
             DB::raw('COALESCE(ef.eps, 0) as eps'),
-            'ef.pe_ratio',
-            'ef.tahun',
-            'ef.periode'
+            'ef.year',
+            'ef.period'
         ])->get();
 
         $semua = [];
@@ -395,7 +394,7 @@ class McpSseController extends Controller
             ->leftJoin('master_stocks as ms', 'ms.code', '=', 'sp.kode')
             ->leftJoin('emiten_financials as ef', function ($join) {
                 $join->on('ef.kode', '=', 'sp.kode')
-                     ->whereRaw('ef.id = (SELECT id FROM emiten_financials WHERE kode = sp.kode ORDER BY tahun DESC, periode DESC LIMIT 1)');
+                     ->whereRaw('ef.id = (SELECT id FROM emiten_financials WHERE kode = sp.kode ORDER BY `year` DESC, `period` DESC LIMIT 1)');
             })
             ->where('sp.date', $date)
             ->where('sp.close', '>', 0);
@@ -506,8 +505,8 @@ class McpSseController extends Controller
         $ticker = strtoupper(trim($args['ticker'] ?? ''));
         $rows = DB::table('emiten_financials')
             ->where('kode', $ticker)
-            ->orderBy('tahun', 'desc')
-            ->orderBy('periode', 'desc')
+            ->orderBy('year', 'desc')
+            ->orderBy('period', 'desc')
             ->limit(10)
             ->get();
 
