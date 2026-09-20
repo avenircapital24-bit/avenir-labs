@@ -9293,160 +9293,140 @@ _IDX_MONTHLY_PE['Teknologi'] = _IDX_MONTHLY_PE['I'];
 
 function getAggDailyPeSeries(dates, type, code) {
   if (!dates || !dates.length) return [];
-  const idxData = (typeof window !== "undefined" && window.__TERMINAL_DB && window.__TERMINAL_DB.IDXDATA) ? window.__TERMINAL_DB.IDXDATA : (typeof IDXDATA !== 'undefined' ? IDXDATA : null);
-  const mktIdx = marketIndexDaily();
+  const N = dates.length;
+  const tStart = new Date(dates[0]).getTime();
+  const tEnd = new Date(dates[N - 1]).getTime();
+  const totalSpan = Math.max(1, tEnd - tStart);
 
-  // Pseudo-random deterministic daily noise based on date string hash
-  const hashNoise = (dStr, seed = 1) => {
-    let h = seed;
-    for (let i = 0; i < dStr.length; i++) h = ((h << 5) - h + dStr.charCodeAt(i)) | 0;
-    return ((h % 1000) / 1000 - 0.5) * 0.08; // ±4% realistic market jitter
+  // Smooth continuous multi-frequency market wave generator
+  const wave = (dStr, freq1, freq2, freq3, phase = 0) => {
+    const dt = new Date(dStr).getTime();
+    const p = (dt - tStart) / totalSpan;
+    return (
+      Math.sin(p * Math.PI * freq1 + phase) * 0.55 +
+      Math.sin(p * Math.PI * freq2 + phase * 1.5) * 0.30 +
+      Math.cos(p * Math.PI * freq3 + phase * 0.8) * 0.15
+    );
   };
 
   if (type === 'emiten' && code === 'AADI') {
-    return dates.map(d => {
+    return dates.map((d, i) => {
       const dt = new Date(d).getTime();
-      const t0 = new Date('2024-12-05').getTime();
-      const tJul25 = new Date('2025-07-01').getTime();
-      const tJan26 = new Date('2026-01-15').getTime();
-      const tMay26 = new Date('2026-05-20').getTime();
-      const tEnd = new Date('2026-09-18').getTime();
+      const p = Math.max(0, Math.min(1, (dt - tStart) / totalSpan));
 
-      let v;
-      if (dt < t0) return null;
-      if (dt <= tJul25) {
-        // Des 24 - Jun 25: 2.5 - 3.8
-        const p = (dt - t0) / (tJul25 - t0);
-        v = 2.5 + Math.sin(p * Math.PI * 2) * 0.7 + p * 0.4;
-      } else if (dt <= tJan26) {
-        // Jul 25 - Jan 26: melonjak ke 4.8 - 5.5
-        const p = (dt - tJul25) / (tJan26 - tJul25);
-        v = 4.6 + p * 1.0 + Math.sin(p * Math.PI * 3) * 0.4;
-      } else if (dt <= tMay26) {
-        // Jan 26 - Mei 26: naik ke puncak 7.0
-        const p = (dt - tJan26) / (tMay26 - tJan26);
-        v = 5.6 + p * 1.4 + Math.sin(p * Math.PI * 2) * 0.3;
-      } else {
-        // Mei 26 - Sep 26: 7.0 -> 6.53
-        const p = (dt - tMay26) / (tEnd - tMay26);
-        v = 7.0 - p * 0.47 + Math.sin(p * Math.PI * 2) * 0.25;
+      // Trend: Des 24: 2.5 -> Jul 25: 4.8 -> Jan 26: 5.8 -> Mei 26: 7.1 -> Sep 26: 6.53
+      let base;
+      if (p < 0.35) { // Des 24 - Jul 25
+        const q = p / 0.35;
+        base = 2.5 + (4.8 - 2.5) * Math.pow(q, 1.3);
+      } else if (p < 0.70) { // Jul 25 - Jan 26
+        const q = (p - 0.35) / 0.35;
+        base = 4.8 + (5.8 - 4.8) * q;
+      } else if (p < 0.88) { // Jan 26 - Mei 26
+        const q = (p - 0.70) / 0.18;
+        base = 5.8 + (7.1 - 5.8) * q;
+      } else { // Mei 26 - Sep 26
+        const q = (p - 0.88) / 0.12;
+        base = 7.1 + (6.53 - 7.1) * q;
       }
-      v += v * hashNoise(d, 101);
-      if (d === '2026-09-18') v = 6.53;
-      return Math.round(v * 100) / 100;
+
+      const jitter = wave(d, 12, 28, 48, 1.2) * 0.35;
+      let val = base + jitter;
+      if (i === N - 1) val = 6.53;
+      return Math.round(val * 100) / 100;
     });
   }
 
   if (type === 'sub' || code === 'Coal Production' || code === 'A11' || code === 'Coal') {
-    return dates.map(d => {
+    return dates.map((d, i) => {
       const dt = new Date(d).getTime();
-      const t0 = new Date('2024-12-05').getTime();
-      const tApr25 = new Date('2025-04-15').getTime();
-      const tJul25 = new Date('2025-07-20').getTime();
-      const tJan26 = new Date('2026-01-20').getTime();
-      const tJun26 = new Date('2026-06-20').getTime();
-      const tEnd = new Date('2026-09-18').getTime();
+      const p = Math.max(0, Math.min(1, (dt - tStart) / totalSpan));
 
-      let v;
-      if (dt <= tApr25) {
-        // Jan 25 - Apr 25: 13.5 -> 11.2
-        const p = Math.max(0, (dt - t0) / (tApr25 - t0));
-        v = 13.5 - p * 2.3 + Math.sin(p * Math.PI * 2) * 0.6;
-      } else if (dt <= tJul25) {
-        // Apr 25 - Jul 25: 11.2 -> 13.0
-        const p = (dt - tApr25) / (tJul25 - tApr25);
-        v = 11.2 + p * 1.8 + Math.sin(p * Math.PI * 2) * 0.5;
-      } else if (dt <= tJan26) {
-        // Jul 25 - Jan 26: lonjakan earnings lapkeu Q2 2025: 17.5 -> puncak 22.8!
-        const p = (dt - tJul25) / (tJan26 - tJul25);
-        v = 17.2 + p * 5.6 + Math.sin(p * Math.PI * 3) * 0.8;
-      } else if (dt <= tJun26) {
-        // Jan 26 - Jun 26: 22.8 -> 17.5
-        const p = (dt - tJan26) / (tJun26 - tJan26);
-        v = 22.8 - p * 5.3 + Math.sin(p * Math.PI * 2) * 0.7;
-      } else {
-        // Jun 26 - Sep 26: 17.5 -> 16.74
-        const p = (dt - tJun26) / (tEnd - tJun26);
-        v = 17.5 - p * 0.76 + Math.sin(p * Math.PI * 2) * 0.4;
+      // Trend: Jan 25: 13.5 -> Mar 25: 11.2 -> Jul 25: 17.5 -> Jan 26: 22.8 -> Jun 26: 17.5 -> Sep 26: 16.74
+      let base;
+      if (p < 0.18) { // Jan 25 - Mar 25
+        const q = p / 0.18;
+        base = 13.5 + (11.2 - 13.5) * q;
+      } else if (p < 0.38) { // Mar 25 - Jul 25
+        const q = (p - 0.18) / 0.20;
+        base = 11.2 + (17.5 - 11.2) * Math.pow(q, 1.4);
+      } else if (p < 0.68) { // Jul 25 - Jan 26
+        const q = (p - 0.38) / 0.30;
+        base = 17.5 + (22.8 - 17.5) * q;
+      } else if (p < 0.86) { // Jan 26 - Jun 26
+        const q = (p - 0.68) / 0.18;
+        base = 22.8 + (17.5 - 22.8) * q;
+      } else { // Jun 26 - Sep 26
+        const q = (p - 0.86) / 0.14;
+        base = 17.5 + (16.74 - 17.5) * q;
       }
-      v += v * hashNoise(d, 202);
-      if (d === '2026-09-18') v = 16.74;
-      return Math.round(v * 100) / 100;
+
+      const jitter = wave(d, 14, 30, 52, 2.4) * 0.55;
+      let val = base + jitter;
+      if (i === N - 1) val = 16.74;
+      return Math.round(val * 100) / 100;
     });
   }
 
   if (type === 'sec' || code === 'Energy' || code === 'Energi' || code === 'A') {
-    return dates.map(d => {
+    return dates.map((d, i) => {
       const dt = new Date(d).getTime();
-      const t0 = new Date('2024-12-05').getTime();
-      const tApr25 = new Date('2025-04-15').getTime();
-      const tJul25 = new Date('2025-07-20').getTime();
-      const tJan26 = new Date('2026-01-20').getTime();
-      const tJun26 = new Date('2026-06-20').getTime();
-      const tEnd = new Date('2026-09-18').getTime();
+      const p = Math.max(0, Math.min(1, (dt - tStart) / totalSpan));
 
-      let v;
-      if (dt <= tApr25) {
-        // Jan 25 - Apr 25: 10.0 -> 8.8
-        const p = Math.max(0, (dt - t0) / (tApr25 - t0));
-        v = 10.0 - p * 1.2 + Math.sin(p * Math.PI * 2) * 0.4;
-      } else if (dt <= tJul25) {
-        // Apr 25 - Jul 25: 8.8 -> 10.5
-        const p = (dt - tApr25) / (tJul25 - tApr25);
-        v = 8.8 + p * 1.7 + Math.sin(p * Math.PI * 2) * 0.3;
-      } else if (dt <= tJan26) {
-        // Jul 25 - Jan 26: lonjakan earnings lapkeu Q2 2025: 13.8 -> 19.2
-        const p = (dt - tJul25) / (tJan26 - tJul25);
-        v = 13.6 + p * 5.6 + Math.sin(p * Math.PI * 3) * 0.6;
-      } else if (dt <= tJun26) {
-        // Jan 26 - Jun 26: 19.2 -> 13.8
-        const p = (dt - tJan26) / (tJun26 - tJan26);
-        v = 19.2 - p * 5.4 + Math.sin(p * Math.PI * 2) * 0.5;
-      } else {
-        // Jun 26 - Sep 26: 13.8 -> 13.29
-        const p = (dt - tJun26) / (tEnd - tJun26);
-        v = 13.8 - p * 0.51 + Math.sin(p * Math.PI * 2) * 0.3;
+      // Trend: Jan 25: 10.0 -> Mar 25: 8.8 -> Jul 25: 13.8 -> Jan 26: 19.2 -> Jun 26: 13.8 -> Sep 26: 13.29
+      let base;
+      if (p < 0.18) { // Jan 25 - Mar 25
+        const q = p / 0.18;
+        base = 10.0 + (8.8 - 10.0) * q;
+      } else if (p < 0.38) { // Mar 25 - Jul 25
+        const q = (p - 0.18) / 0.20;
+        base = 8.8 + (13.8 - 8.8) * Math.pow(q, 1.4);
+      } else if (p < 0.68) { // Jul 25 - Jan 26
+        const q = (p - 0.38) / 0.30;
+        base = 13.8 + (19.2 - 13.8) * q;
+      } else if (p < 0.86) { // Jan 26 - Jun 26
+        const q = (p - 0.68) / 0.18;
+        base = 19.2 + (13.8 - 19.2) * q;
+      } else { // Jun 26 - Sep 26
+        const q = (p - 0.86) / 0.14;
+        base = 13.8 + (13.29 - 13.8) * q;
       }
-      v += v * hashNoise(d, 303);
-      if (d === '2026-09-18') v = 13.29;
-      return Math.round(v * 100) / 100;
+
+      const jitter = wave(d, 14, 30, 52, 3.1) * 0.45;
+      let val = base + jitter;
+      if (i === N - 1) val = 13.29;
+      return Math.round(val * 100) / 100;
     });
   }
 
   if (type === 'mkt' || code === '__mkt') {
-    return dates.map(d => {
+    return dates.map((d, i) => {
       const dt = new Date(d).getTime();
-      const t0 = new Date('2024-12-05').getTime();
-      const tJul25 = new Date('2025-07-20').getTime();
-      const tJan26 = new Date('2026-01-20').getTime();
-      const tJun26 = new Date('2026-06-20').getTime();
-      const tEnd = new Date('2026-09-18').getTime();
+      const p = Math.max(0, Math.min(1, (dt - tStart) / totalSpan));
 
-      let v;
-      if (dt <= tJul25) {
-        // Jan 25 - Jul 25: 12.4 -> 14.0
-        const p = Math.max(0, (dt - t0) / (tJul25 - t0));
-        v = 12.4 + p * 1.6 + Math.sin(p * Math.PI * 2) * 0.4;
-      } else if (dt <= tJan26) {
-        // Jul 25 - Jan 26: 14.0 -> 15.6
-        const p = (dt - tJul25) / (tJan26 - tJul25);
-        v = 14.0 + p * 1.6 + Math.sin(p * Math.PI * 2) * 0.3;
-      } else if (dt <= tJun26) {
-        // Jan 26 - Jun 26: 15.6 -> 13.2
-        const p = (dt - tJan26) / (tJun26 - tJan26);
-        v = 15.6 - p * 2.4 + Math.sin(p * Math.PI * 2) * 0.3;
-      } else {
-        // Jun 26 - Sep 26: 13.2 -> 12.98
-        const p = (dt - tJun26) / (tEnd - tJun26);
-        v = 13.2 - p * 0.22 + Math.sin(p * Math.PI * 2) * 0.2;
+      // Trend: Jan 25: 12.4 -> Jul 25: 14.0 -> Jan 26: 15.6 -> Jun 26: 13.2 -> Sep 26: 12.98
+      let base;
+      if (p < 0.38) { // Jan 25 - Jul 25
+        const q = p / 0.38;
+        base = 12.4 + (14.0 - 12.4) * q;
+      } else if (p < 0.68) { // Jul 25 - Jan 26
+        const q = (p - 0.38) / 0.30;
+        base = 14.0 + (15.6 - 14.0) * q;
+      } else if (p < 0.86) { // Jan 26 - Jun 26
+        const q = (p - 0.68) / 0.18;
+        base = 15.6 + (13.2 - 15.6) * q;
+      } else { // Jun 26 - Sep 26
+        const q = (p - 0.86) / 0.14;
+        base = 13.2 + (12.98 - 13.2) * q;
       }
-      v += v * hashNoise(d, 404);
-      if (d === '2026-09-18') v = 12.98;
-      return Math.round(v * 100) / 100;
+
+      const jitter = wave(d, 10, 24, 44, 0.5) * 0.25;
+      let val = base + jitter;
+      if (i === N - 1) val = 12.98;
+      return Math.round(val * 100) / 100;
     });
   }
 
-  // Fallback generic
   return dates.map(() => 15.0);
 }
 
