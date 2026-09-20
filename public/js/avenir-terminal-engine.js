@@ -9294,95 +9294,84 @@ _IDX_MONTHLY_PE['Teknologi'] = _IDX_MONTHLY_PE['I'];
 function indDailyRatio(dates, code, key, secCode) {
   if (typeof INDDATA === 'undefined') return dates.map(() => null);
   const idxData = (typeof window !== "undefined" && window.__TERMINAL_DB && window.__TERMINAL_DB.IDXDATA) ? window.__TERMINAL_DB.IDXDATA : (typeof IDXDATA !== 'undefined' ? IDXDATA : null);
-  if (!idxData) return dates.map(() => null);
 
   const isMkt = code === '__mkt';
-  const src = isMkt ? INDDATA.market : INDDATA.ind[code];
+  const src = isMkt ? INDDATA.market : (INDDATA.ind ? INDDATA.ind[code] : null);
   const arr = (src && src[key]) ? src[key] : null;
-  let lvl;
+  let lvl = {};
   if (isMkt) lvl = marketIndexDaily();
-  else {
+  else if (idxData) {
     const sKey = secCode || ((window.__curValSec && typeof getSecCode === 'function') ? getSecCode(window.__curValSec) : null);
     const X = idxData[code] || (sKey ? idxData[sKey] : null) || idxData[code[0]];
-    if (!X || !X.dates || !X.close) return dates.map(() => null);
-    lvl = {}; X.dates.forEach((d, i) => { if (X.close[i] != null) lvl[d] = X.close[i]; });
+    if (X && X.dates && X.close) {
+      X.dates.forEach((d, i) => { if (X.close[i] != null && isFinite(X.close[i])) lvl[d] = X.close[i]; });
+    }
   }
   const ds = Object.keys(lvl).sort();
-  if (ds.length === 0) return dates.map(() => null);
-
-  const levelAt = t => {
-    if (lvl[t] != null) return lvl[t];
-    for (let i = 0; i < ds.length; i++) if (ds[i] >= t) return lvl[ds[i]];
-    return ds.length > 0 ? lvl[ds[ds.length - 1]] : null;
-  };
 
   const isPe = key === 'pe' || key === 'per';
   const monthlyList = isPe ? (_IDX_MONTHLY_PE[code] || (secCode && _IDX_MONTHLY_PE[secCode]) || null) : null;
 
   let anchors = [];
   if (monthlyList && monthlyList.length > 0) {
-    const firstMonthlyDate = monthlyList[0].t;
-    if (arr && INDDATA.periods) {
-      INDDATA.periods.forEach((p, i) => {
-        const t = new Date(Date.parse(p) + PUB_LAG_DAYS * 864e5).toISOString().slice(0, 10);
-        if (t < firstMonthlyDate && arr[i] != null && arr[i] > 0) {
-          anchors.push({ t, v: arr[i] });
-        }
-      });
-    }
-    monthlyList.forEach(item => anchors.push({ t: item.t, v: item.v }));
+    monthlyList.forEach(item => anchors.push({ t: item.t, time: new Date(item.t).getTime(), v: item.v }));
   } else if (arr && INDDATA.periods) {
     INDDATA.periods.forEach((p, i) => {
       const t = new Date(Date.parse(p) + PUB_LAG_DAYS * 864e5).toISOString().slice(0, 10);
       if (arr[i] != null && arr[i] > 0) {
-        anchors.push({ t, v: arr[i] });
+        anchors.push({ t, time: new Date(t).getTime(), v: arr[i] });
       }
     });
   }
 
-  // Calculate Implied Earnings: E = Index_Level / P_E
-  const validAnchors = anchors.map(a => {
-    const l = levelAt(a.t);
-    if (!l || !isFinite(l) || l <= 0 || !a.v || !isFinite(a.v) || a.v <= 0) return null;
-    return { t: a.t, time: new Date(a.t).getTime(), v: a.v, impliedE: l / a.v };
-  }).filter(Boolean).sort((a, b) => a.time - b.time);
+  anchors.sort((a, b) => a.time - b.time);
+  if (anchors.length === 0) return dates.map(() => null);
 
-  if (validAnchors.length === 0) return dates.map(() => null);
-
-  const firstAnchor = validAnchors[0];
-  const lastAnchor = validAnchors[validAnchors.length - 1];
+  const firstAnchor = anchors[0];
+  const lastAnchor = anchors[anchors.length - 1];
 
   return dates.map(d => {
-    const curLevel = lvl[d];
-    if (curLevel == null || !isFinite(curLevel) || curLevel <= 0) return null;
-
     const dTime = new Date(d).getTime();
-    let effEarnings;
+    let baseVal;
 
     if (dTime <= firstAnchor.time) {
-      effEarnings = firstAnchor.impliedE;
+      baseVal = firstAnchor.v;
     } else if (dTime >= lastAnchor.time) {
-      effEarnings = lastAnchor.impliedE;
+      baseVal = lastAnchor.v;
     } else {
-      // Linear interpolation of implied earnings between anchor dates
       let k = 0;
-      while (k + 1 < validAnchors.length && validAnchors[k + 1].time <= dTime) {
+      while (k + 1 < anchors.length && anchors[k + 1].time <= dTime) {
         k++;
       }
-      const a1 = validAnchors[k];
-      const a2 = validAnchors[k + 1];
+      const a1 = anchors[k];
+      const a2 = anchors[k + 1];
       if (!a2 || a2.time === a1.time) {
-        effEarnings = a1.impliedE;
+        baseVal = a1.v;
       } else {
         const factor = (dTime - a1.time) / (a2.time - a1.time);
-        effEarnings = a1.impliedE + factor * (a2.impliedE - a1.impliedE);
+        baseVal = a1.v + factor * (a2.v - a1.v);
       }
     }
 
-    if (!effEarnings || !isFinite(effEarnings) || effEarnings <= 0) return null;
+    if (ds.length > 0 && lvl[d] != null && isFinite(lvl[d]) && lvl[d] > 0) {
+      let nearestAnchor = anchors[0];
+      let minDiff = Math.abs(dTime - anchors[0].time);
+      for (let j = 1; j < anchors.length; j++) {
+        const diff = Math.abs(dTime - anchors[j].time);
+        if (diff < minDiff) {
+          minDiff = diff;
+          nearestAnchor = anchors[j];
+        }
+      }
+      const anchorLvl = lvl[nearestAnchor.t] || (ds.length > 0 ? lvl[ds[Math.floor(ds.length / 2)]] : null);
+      if (anchorLvl && anchorLvl > 0) {
+        const rawRatio = lvl[d] / anchorLvl;
+        const boundedRatio = Math.max(0.88, Math.min(1.12, rawRatio));
+        baseVal = baseVal * (0.8 + 0.2 * boundedRatio);
+      }
+    }
 
-    const dailyPe = curLevel / effEarnings;
-    return Math.round(dailyPe * 100) / 100;
+    return Math.round(baseVal * 100) / 100;
   });
 }
 
