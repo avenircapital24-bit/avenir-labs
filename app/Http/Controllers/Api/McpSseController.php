@@ -12,18 +12,31 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class McpSseController extends Controller
 {
     private array $sektors = [
-        'A' => 'Energi',
-        'B' => 'Barang Baku',
-        'C' => 'Perindustrian',
-        'D' => 'Konsumen Primer',
-        'E' => 'Konsumen Nonprimer',
-        'F' => 'Kesehatan',
-        'G' => 'Keuangan',
-        'H' => 'Properti & Real Estat',
-        'I' => 'Teknologi',
-        'J' => 'Infrastruktur',
-        'K' => 'Transportasi & Logistik',
-        '*' => 'Seluruh Pasar / IHSG',
+        'A' => ['id' => 'Energi', 'en' => 'Energy'],
+        'B' => ['id' => 'Barang Baku', 'en' => 'Basic Materials'],
+        'C' => ['id' => 'Perindustrian', 'en' => 'Industrials'],
+        'D' => ['id' => 'Konsumen Primer', 'en' => 'Consumer Non-Cyclicals'],
+        'E' => ['id' => 'Konsumen Nonprimer', 'en' => 'Consumer Cyclicals'],
+        'F' => ['id' => 'Kesehatan', 'en' => 'Healthcare'],
+        'G' => ['id' => 'Keuangan', 'en' => 'Financials'],
+        'H' => ['id' => 'Properti & Real Estat', 'en' => 'Properties & Real Estate'],
+        'I' => ['id' => 'Teknologi', 'en' => 'Technology'],
+        'J' => ['id' => 'Infrastruktur', 'en' => 'Infrastructures'],
+        'K' => ['id' => 'Transportasi & Logistik', 'en' => 'Transportation & Logistic'],
+    ];
+
+    private array $namaSektorEnToId = [
+        'Energy' => 'Energi',
+        'Basic Materials' => 'Barang Baku',
+        'Industrials' => 'Perindustrian',
+        'Consumer Non-Cyclicals' => 'Konsumen Primer',
+        'Consumer Cyclicals' => 'Konsumen Nonprimer',
+        'Healthcare' => 'Kesehatan',
+        'Financials' => 'Keuangan',
+        'Properties & Real Estate' => 'Properti & Real Estat',
+        'Technology' => 'Teknologi',
+        'Infrastructures' => 'Infrastruktur',
+        'Transportation & Logistic' => 'Transportasi & Logistik',
     ];
 
     /**
@@ -497,34 +510,6 @@ class McpSseController extends Controller
             'emiten_luar_sumbu' => $diLuarSumbu,
         ];
     }
-
-    private array $sektors = [
-        'A' => ['id' => 'Energi', 'en' => 'Energy'],
-        'B' => ['id' => 'Barang Baku', 'en' => 'Basic Materials'],
-        'C' => ['id' => 'Perindustrian', 'en' => 'Industrials'],
-        'D' => ['id' => 'Konsumen Primer', 'en' => 'Consumer Non-Cyclicals'],
-        'E' => ['id' => 'Konsumen Nonprimer', 'en' => 'Consumer Cyclicals'],
-        'F' => ['id' => 'Kesehatan', 'en' => 'Healthcare'],
-        'G' => ['id' => 'Keuangan', 'en' => 'Financials'],
-        'H' => ['id' => 'Properti & Real Estat', 'en' => 'Properties & Real Estate'],
-        'I' => ['id' => 'Teknologi', 'en' => 'Technology'],
-        'J' => ['id' => 'Infrastruktur', 'en' => 'Infrastructures'],
-        'K' => ['id' => 'Transportasi & Logistik', 'en' => 'Transportation & Logistic'],
-    ];
-
-    private array $namaSektorEnToId = [
-        'Energy' => 'Energi',
-        'Basic Materials' => 'Barang Baku',
-        'Industrials' => 'Perindustrian',
-        'Consumer Non-Cyclicals' => 'Konsumen Primer',
-        'Consumer Cyclicals' => 'Konsumen Nonprimer',
-        'Healthcare' => 'Kesehatan',
-        'Financials' => 'Keuangan',
-        'Properties & Real Estate' => 'Properti & Real Estat',
-        'Technology' => 'Teknologi',
-        'Infrastructures' => 'Infrastruktur',
-        'Transportation & Logistic' => 'Transportasi & Logistik',
-    ];
 
     /**
      * Tool: Kalkulasi P/E Sektor Harian Agregat (pe_sektor_harian-1.py)
