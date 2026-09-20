@@ -39,6 +39,11 @@ Route::get('/avenir-terminal', [\App\Http\Controllers\DeskBriefController::class
     ->middleware(['auth', 'verified', 'premium:terminal'])
     ->name('avenir-terminal');
 
+// Remote MCP (Model Context Protocol) Endpoints untuk Claude Connector
+Route::get('/api/mcp/sse', [\App\Http\Controllers\Api\McpSseController::class, 'handleSse'])->name('api.mcp.sse');
+Route::post('/api/mcp/messages', [\App\Http\Controllers\Api\McpSseController::class, 'handleMessage'])->name('api.mcp.messages');
+Route::match(['GET', 'POST'], '/api/mcp', [\App\Http\Controllers\Api\McpSseController::class, 'handleMessage'])->name('api.mcp.root');
+
 // Protected Routes (Memerlukan Login)
 Route::middleware(['auth'])->group(function () {
     // Katalog Riset Detail & Download
@@ -344,6 +349,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // MCP Connector & Sektor Engine
         Route::get('/mcp-connector', [\App\Http\Controllers\Admin\McpConnectorController::class, 'index'])->name('mcp-connector.index');
         Route::post('/mcp-connector/calculate', [\App\Http\Controllers\Admin\McpConnectorController::class, 'calculateSector'])->name('mcp-connector.calculate');
+        Route::post('/mcp-connector/pe-distribution', [\App\Http\Controllers\Admin\McpConnectorController::class, 'peDistribution'])->name('mcp-connector.pe-distribution');
 
         // Internal APIs
         Route::get('/api/stocks/{code}/historical', [\App\Http\Controllers\Api\StockHistoricalController::class, 'show'])->name('api.stocks.historical');

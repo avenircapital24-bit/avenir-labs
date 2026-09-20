@@ -33,6 +33,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->validateCsrfTokens(except: [
             'admin/emitens/generate-ai',
             '/admin/emitens/generate-ai',
+            'api/mcp/*',
+            '/api/mcp/*',
+            'api/mcp',
+            '/api/mcp',
         ]);
 
         $middleware->alias([

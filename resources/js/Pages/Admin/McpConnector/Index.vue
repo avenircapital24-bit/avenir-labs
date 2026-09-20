@@ -18,7 +18,7 @@
                   <span class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-medium">Model Context Protocol</span>
                 </h1>
                 <p class="text-slate-400 text-sm mt-0.5">
-                  Jembatan database Avenir & engine kalkulasi indeks sektoral IDX (Capped Free-Float 9%) untuk Claude Desktop & AI.
+                  Jembatan database Avenir & engine kalkulasi P/E Sub-Industri (Coal Production, dll) serta Indeks Sektoral IDX-IC (Capped Free-Float 9%).
                 </p>
               </div>
             </div>
@@ -26,17 +26,17 @@
           <div class="flex items-center gap-2">
             <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-950/60 border border-emerald-500/30 text-xs font-semibold text-emerald-300">
               <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              FastMCP Server Active
+              Remote SSE & Desktop FastMCP Ready
             </span>
           </div>
         </div>
 
         <!-- Navigation Tabs -->
-        <div class="flex items-center gap-2 mt-6 pt-4 border-t border-slate-800/80">
+        <div class="flex items-center gap-2 mt-6 pt-4 border-t border-slate-800/80 overflow-x-auto">
           <button
             @click="activeTab = 'claude'"
             :class="[
-              'px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer',
+              'px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0',
               activeTab === 'claude'
                 ? 'bg-emerald-500 text-slate-950 shadow-lg shadow-emerald-500/20'
                 : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
@@ -45,12 +45,27 @@
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
             </svg>
-            1. Integrasi Claude Desktop
+            1. Integrasi Claude (Web Connector & Desktop)
+          </button>
+          <button
+            @click="activeTab = 'pe_dist'"
+            :class="[
+              'px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0',
+              activeTab === 'pe_dist'
+                ? 'bg-emerald-500 text-slate-950 shadow-lg shadow-emerald-500/20'
+                : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+            ]"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/>
+            </svg>
+            2. Distribusi P/E Sub-Industri (AADI, dll)
           </button>
           <button
             @click="activeTab = 'simulator'"
             :class="[
-              'px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer',
+              'px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0',
               activeTab === 'simulator'
                 ? 'bg-emerald-500 text-slate-950 shadow-lg shadow-emerald-500/20'
                 : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
@@ -59,12 +74,12 @@
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
             </svg>
-            2. Kalkulator Indeks Sektoral
+            3. Kalkulator Indeks Sektoral (9% Cap)
           </button>
           <button
             @click="activeTab = 'audit'"
             :class="[
-              'px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer',
+              'px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0',
               activeTab === 'audit'
                 ? 'bg-emerald-500 text-slate-950 shadow-lg shadow-emerald-500/20'
                 : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
@@ -73,100 +88,284 @@
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
             </svg>
-            3. Audit Kelengkapan Data Free-Float
+            4. Audit Free-Float & Database
           </button>
         </div>
       </div>
 
-      <!-- TAB 1: INTEGRASI CLAUDE DESKTOP -->
+      <!-- TAB 1: INTEGRASI CLAUDE DESKTOP & WEB CONNECTOR -->
       <div v-if="activeTab === 'claude'" class="space-y-6">
+        <!-- OPSI 1: CLAUDE WEB CONNECTOR (REMOTE SSE) -->
+        <div class="bg-slate-900 border border-emerald-500/40 rounded-2xl p-6 relative overflow-hidden shadow-lg">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-xs font-bold mb-2">
+                OPSI 1: Claude Web Connector (Konektor Kustom di claude.ai / Mobile)
+              </div>
+              <h3 class="text-lg font-bold text-white">URL Konektor MCP Server (Server-Sent Events)</h3>
+              <p class="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
+                Salin URL endpoint di bawah ini, lalu tempelkan pada formulir <b>"Tambah konektor kustom"</b> di aplikasi Claude (seperti gambar yang Anda kirim).
+              </p>
+            </div>
+            <button
+              @click="copySseUrl"
+              class="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs rounded-xl transition-all flex items-center gap-1.5 cursor-pointer shadow-lg shrink-0"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+              </svg>
+              {{ copiedSse ? 'Tersalin!' : 'Salin URL Konektor' }}
+            </button>
+          </div>
+
+          <div class="mt-4 flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl p-3">
+            <span class="text-xs font-bold text-slate-500 px-2 py-1 rounded bg-slate-900">URL Endpoint</span>
+            <input
+              type="text"
+              readonly
+              :value="sseUrl"
+              class="bg-transparent text-emerald-400 font-mono text-xs w-full focus:outline-none select-all"
+            />
+          </div>
+
+          <div class="mt-3 p-3 bg-slate-800/40 rounded-xl border border-slate-700/40 text-[11px] text-slate-300 flex items-center gap-2">
+            <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            <span><b>Catatan:</b> Jangan gunakan URL halaman admin HTML <code>/admin/mcp-connector</code> karena Claude membutuhkan endpoint protokol SSE <code>/api/mcp/sse</code>.</span>
+          </div>
+        </div>
+
+        <!-- OPSI 2: CLAUDE DESKTOP (LOCAL STDIO) -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <!-- Left: Config Box -->
           <div class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-6">
             <div class="flex items-center justify-between mb-4">
               <div>
-                <h3 class="text-base font-bold text-white flex items-center gap-2">
-                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-                  Konfigurasi Claude Desktop (`claude_desktop_config.json`)
-                </h3>
-                <p class="text-xs text-slate-400 mt-1">
-                  Tempelkan konfigurasi di bawah ini ke file config Claude Desktop klien Anda.
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[11px] font-semibold mb-1">
+                  OPSI 2: Claude Desktop App (Lokal)
+                </div>
+                <h3 class="text-base font-bold text-white">Konfigurasi `claude_desktop_config.json`</h3>
+                <p class="text-xs text-slate-400 mt-0.5">
+                  Gunakan jika klien Anda menjalankan Claude Desktop di laptop/komputer lokal.
                 </p>
               </div>
               <button
                 @click="copyConfig"
-                class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold text-xs rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shadow-md"
+                class="px-3.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs rounded-lg transition-all flex items-center gap-1.5 cursor-pointer"
               >
-                <svg v-if="!copied" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
-                </svg>
-                <svg v-else class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
-                </svg>
-                {{ copied ? 'Tersalin!' : 'Salin Konfigurasi' }}
+                {{ copied ? 'Tersalin!' : 'Salin JSON' }}
               </button>
             </div>
 
             <pre class="bg-slate-950 border border-slate-800/80 rounded-xl p-4 text-xs font-mono text-emerald-400 overflow-x-auto select-all leading-relaxed">{{ claudeConfigJson }}</pre>
-
-            <div class="mt-4 p-4 rounded-xl bg-slate-800/40 border border-slate-700/50 text-xs text-slate-300 space-y-2">
-              <p class="font-bold text-white flex items-center gap-1.5">
-                <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                </svg>
-                Lokasi File Konfigurasi Claude Desktop:
-              </p>
-              <ul class="list-disc list-inside space-y-1 text-slate-400 font-mono text-[11px]">
-                <li><b class="text-slate-200">macOS:</b> ~/Library/Application Support/Claude/claude_desktop_config.json</li>
-                <li><b class="text-slate-200">Windows:</b> %APPDATA%\Claude\claude_desktop_config.json</li>
-                <li><b class="text-slate-200">Linux:</b> ~/.config/Claude/claude_desktop_config.json</li>
-              </ul>
-            </div>
           </div>
 
           <!-- Right: Tools Info -->
-          <div class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
-            <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <div class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-3">
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
               <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
               </svg>
-              Daftar MCP Tools yang Disediakan
+              Tools yang Aktif di Claude
             </h3>
 
-            <div class="space-y-3 text-xs">
-              <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+            <div class="space-y-2.5 text-xs">
+              <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+                <div class="font-mono text-emerald-400 font-bold">get_sector_pe_distribution</div>
+                <div class="text-slate-400 text-[11px] mt-0.5">Sebaran P/E sub-industri (contoh: AADI di Coal Production), median, & emiten merugi.</div>
+              </div>
+
+              <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+                <div class="font-mono text-emerald-400 font-bold">calculate_sector_pe_ratio</div>
+                <div class="text-slate-400 text-[11px] mt-0.5">P/E Sektor harian agregat: Sigma(Harga*Saham)/Sigma(EPS*Saham) (metode ff_laba).</div>
+              </div>
+
+              <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
                 <div class="font-mono text-emerald-400 font-bold">calculate_sector_index</div>
-                <div class="text-slate-400 mt-0.5">Menghitung Indeks Sektoral BEI Capped Free-Float 9% dari data harian Excel.</div>
+                <div class="text-slate-400 text-[11px] mt-0.5">Indeks Sektoral BEI Capped Free-Float 9% & Evaluasi Kuartalan.</div>
               </div>
 
-              <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                <div class="font-mono text-emerald-400 font-bold">get_sector_constituents_weights</div>
-                <div class="text-slate-400 mt-0.5">Menampilkan bobot emiten murni vs setelah cap 9% pada tanggal evaluasi.</div>
-              </div>
-
-              <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                <div class="font-mono text-emerald-400 font-bold">get_stock_eod</div>
-                <div class="text-slate-400 mt-0.5">Tarik data harga penutupan, prev, volume, & free-float saham.</div>
-              </div>
-
-              <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+              <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
                 <div class="font-mono text-emerald-400 font-bold">update_terminal_sector_data</div>
-                <div class="text-slate-400 mt-0.5">Mengupdate formula/dataset dan memicu rebuild di Avenir Terminal.</div>
-              </div>
-
-              <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                <div class="font-mono text-emerald-400 font-bold">query_financials & run_safe_select_query</div>
-                <div class="text-slate-400 mt-0.5">Membaca data fundamental emiten & query database aman read-only.</div>
+                <div class="text-slate-400 text-[11px] mt-0.5">Rebuild dataset Avenir Terminal secara real-time via instruksi Claude.</div>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- TAB 2: KALKULATOR INDEKS SEKTORAL -->
-      <div v-if="activeTab === 'simulator'" class="space-y-6">
+      <!-- TAB 2: DISTRIBUSI P/E SUB-INDUSTRI -->
+      <div v-if="activeTab === 'pe_dist'" class="space-y-6">
         <!-- Control Form -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+          <form @submit.prevent="runPeDistribution" class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Pilih Emiten Fokus</label>
+              <select
+                v-model="peDistForm.ticker"
+                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none"
+              >
+                <option v-for="stk in stocks" :key="stk.code" :value="stk.code">
+                  {{ stk.code }} - {{ stk.name }} ({{ stk.sub_industry || stk.sector }})
+                </option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Level Perbandingan</label>
+              <select
+                v-model="peDistForm.level"
+                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none"
+              >
+                <option value="sub">Sub-Industri (misal: Coal Production)</option>
+                <option value="sektor">Sektor Utama (misal: Energi)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Tanggal Data</label>
+              <input
+                type="date"
+                v-model="peDistForm.date"
+                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none"
+              />
+            </div>
+
+            <div>
+              <button
+                type="submit"
+                :disabled="loadingPeDist"
+                class="w-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-slate-950 font-bold px-4 py-2.5 rounded-xl text-xs transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg"
+              >
+                <svg v-if="loadingPeDist" class="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+                </svg>
+                <span>{{ loadingPeDist ? 'Memproses...' : 'Tampilkan Distribusi' }}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Result Section -->
+        <div v-if="peDistResult" class="space-y-6">
+          <!-- Summary Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+              <span class="text-xs text-slate-400">P/E {{ peDistResult.emiten_fokus }}</span>
+              <div class="text-2xl font-black text-amber-300 mt-1">{{ peDistResult.pe_fokus ? peDistResult.pe_fokus + 'x' : 'N/A' }}</div>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+              <span class="text-xs text-slate-400">Median Industri</span>
+              <div class="text-2xl font-black text-orange-400 mt-1">{{ peDistResult.median_industri }}x</div>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+              <span class="text-xs text-slate-400">Peringkat Termurah</span>
+              <div class="text-base font-bold text-emerald-400 mt-2">{{ peDistResult.peringkat_termurah }}</div>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+              <span class="text-xs text-slate-400">Emiten Berlaba</span>
+              <div class="text-2xl font-bold text-emerald-400 mt-1">{{ peDistResult.jumlah_berlaba }} emiten</div>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+              <span class="text-xs text-slate-400">Emiten Merugi</span>
+              <div class="text-2xl font-bold text-rose-400 mt-1">{{ peDistResult.jumlah_merugi }} emiten</div>
+            </div>
+          </div>
+
+          <!-- Comparison Bar Preview -->
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+            <h3 class="text-sm font-bold text-white mb-3 flex items-center justify-between">
+              <span>Distribusi Sektor: {{ peDistResult.emiten_fokus }} di {{ peDistResult.grup }}</span>
+              <span class="text-xs text-slate-400 font-normal">Harga Penutupan vs Trailing EPS</span>
+            </h3>
+
+            <div class="p-4 bg-slate-950 rounded-xl border border-slate-800/80 space-y-4">
+              <!-- Focus Stock Bar -->
+              <div>
+                <div class="flex items-center justify-between text-xs font-bold mb-1">
+                  <span class="text-amber-300">{{ peDistResult.emiten_fokus }}</span>
+                  <span class="text-amber-300">{{ peDistResult.pe_fokus || 0 }}x</span>
+                </div>
+                <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
+                  <div
+                    class="h-full bg-amber-300 rounded-full transition-all duration-500"
+                    :style="{ width: Math.min(100, ((peDistResult.pe_fokus || 0) / Math.max(peDistResult.pe_fokus || 1, peDistResult.median_industri || 1, 1)) * 80) + '%' }"
+                  ></div>
+                </div>
+              </div>
+
+              <!-- Median Industry Bar -->
+              <div>
+                <div class="flex items-center justify-between text-xs font-bold mb-1">
+                  <span class="text-orange-400">Median Industri</span>
+                  <span class="text-orange-400">{{ peDistResult.median_industri }}x</span>
+                </div>
+                <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
+                  <div
+                    class="h-full bg-orange-400 rounded-full transition-all duration-500"
+                    :style="{ width: Math.min(100, ((peDistResult.median_industri || 0) / Math.max(peDistResult.pe_fokus || 1, peDistResult.median_industri || 1, 1)) * 80) + '%' }"
+                  ></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Constituents Table -->
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+            <h3 class="text-sm font-bold text-white mb-4">Daftar Seluruh Emiten di {{ peDistResult.grup }}</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead>
+                  <tr class="border-b border-slate-800 text-slate-400">
+                    <th class="pb-3 font-semibold">Kode</th>
+                    <th class="pb-3 font-semibold">Nama Emiten</th>
+                    <th class="pb-3 font-semibold">Harga</th>
+                    <th class="pb-3 font-semibold">EPS TTM</th>
+                    <th class="pb-3 font-semibold">P/E Ratio</th>
+                    <th class="pb-3 font-semibold">Kapitalisasi Pasar</th>
+                    <th class="pb-3 font-semibold">Status</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/60">
+                  <tr
+                    v-for="e in peDistResult.emiten_berlaba"
+                    :key="e.kode"
+                    :class="['hover:bg-slate-800/40', e.kode === peDistResult.emiten_fokus ? 'bg-emerald-950/40 font-bold' : '']"
+                  >
+                    <td class="py-2.5 font-bold" :class="e.kode === peDistResult.emiten_fokus ? 'text-amber-300' : 'text-white'">
+                      {{ e.kode }}
+                    </td>
+                    <td class="py-2.5 text-slate-300">{{ e.nama }}</td>
+                    <td class="py-2.5 text-slate-300">Rp {{ Number(e.harga).toLocaleString('id-ID') }}</td>
+                    <td class="py-2.5 text-slate-400">{{ Number(e.eps).toLocaleString('id-ID') }}</td>
+                    <td class="py-2.5 font-mono text-emerald-400">{{ e.pe }}x</td>
+                    <td class="py-2.5 text-slate-300">Rp {{ Number(e.market_cap_triliun).toLocaleString('id-ID') }} T</td>
+                    <td class="py-2.5"><span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[10px]">Berlaba</span></td>
+                  </tr>
+
+                  <tr v-for="e in peDistResult.emiten_merugi" :key="e.kode" class="hover:bg-slate-800/40 opacity-70">
+                    <td class="py-2.5 font-bold text-slate-400">{{ e.kode }}</td>
+                    <td class="py-2.5 text-slate-400">{{ e.nama }}</td>
+                    <td class="py-2.5 text-slate-400">Rp {{ Number(e.harga).toLocaleString('id-ID') }}</td>
+                    <td class="py-2.5 text-rose-400">{{ Number(e.eps).toLocaleString('id-ID') }}</td>
+                    <td class="py-2.5 font-mono text-slate-500">-</td>
+                    <td class="py-2.5 text-slate-400">Rp {{ Number(e.market_cap_triliun).toLocaleString('id-ID') }} T</td>
+                    <td class="py-2.5"><span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-400 text-[10px]">Merugi</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: KALKULATOR INDEKS SEKTORAL -->
+      <div v-if="activeTab === 'simulator'" class="space-y-6">
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
           <form @submit.prevent="runCalculation" class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
             <div>
@@ -199,20 +398,12 @@
               />
             </div>
 
-            <div class="flex items-center gap-2">
+            <div>
               <button
                 type="submit"
                 :disabled="calculating"
-                class="flex-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-slate-950 font-bold px-4 py-2.5 rounded-xl text-xs transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-emerald-600/20"
+                class="w-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-slate-950 font-bold px-4 py-2.5 rounded-xl text-xs transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-emerald-600/20"
               >
-                <svg v-if="calculating" class="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
-                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
-                </svg>
-                <svg v-else class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                </svg>
                 {{ calculating ? 'Menghitung...' : 'Hitung Indeks' }}
               </button>
             </div>
@@ -221,7 +412,6 @@
 
         <!-- Result Section -->
         <div v-if="calcResult" class="space-y-6">
-          <!-- Metrik Ringkasan -->
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
               <span class="text-xs text-slate-400">Sektor Terpilih</span>
@@ -234,63 +424,21 @@
             </div>
 
             <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-              <span class="text-xs text-slate-400">Nilai Akhir Indeks (Basis 100)</span>
+              <span class="text-xs text-slate-400">Nilai Akhir Indeks</span>
               <div class="text-lg font-bold text-white mt-1">{{ calcResult.nilai_akhir }}</div>
             </div>
 
             <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-              <span class="text-xs text-slate-400">Total Return Periode</span>
+              <span class="text-xs text-slate-400">Total Return</span>
               <div :class="['text-lg font-bold mt-1', calcResult.total_return_pct >= 0 ? 'text-emerald-400' : 'text-rose-400']">
                 {{ calcResult.total_return_pct >= 0 ? '+' : '' }}{{ calcResult.total_return_pct }}%
               </div>
             </div>
           </div>
-
-          <!-- Top Constituents Breakdown -->
-          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
-            <h3 class="text-sm font-bold text-white mb-4 flex items-center justify-between">
-              <span>Top Konstituen & Capping 9% (Posisi Terakhir)</span>
-              <span class="text-xs text-slate-400 font-normal">Cap Maksimum: 9.00% per emiten</span>
-            </h3>
-
-            <div class="overflow-x-auto">
-              <table class="w-full text-left text-xs">
-                <thead>
-                  <tr class="border-b border-slate-800 text-slate-400">
-                    <th class="pb-3 font-semibold">Kode</th>
-                    <th class="pb-3 font-semibold">Harga Tutup</th>
-                    <th class="pb-3 font-semibold">Free-Float Shares</th>
-                    <th class="pb-3 font-semibold">Adjusted Shares (Adj.Si)</th>
-                    <th class="pb-3 font-semibold">Bobot Murni</th>
-                    <th class="pb-3 font-semibold">Bobot Terkoreksi (9%)</th>
-                    <th class="pb-3 font-semibold">Status Cap</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-800/60">
-                  <tr v-for="c in calcResult.constituents" :key="c.kode" class="hover:bg-slate-800/40">
-                    <td class="py-2.5 font-bold text-white">{{ c.kode }}</td>
-                    <td class="py-2.5 text-slate-300">Rp {{ Number(c.harga).toLocaleString('id-ID') }}</td>
-                    <td class="py-2.5 text-slate-400">{{ Number(c.free_float_shares).toLocaleString('id-ID') }}</td>
-                    <td class="py-2.5 text-slate-300 font-mono">{{ Number(c.adj_shares).toLocaleString('id-ID') }}</td>
-                    <td class="py-2.5 text-slate-400">{{ c.bobot_murni_pct }}%</td>
-                    <td class="py-2.5 font-bold text-emerald-400">{{ c.bobot_terkoreksi_pct }}%</td>
-                    <td class="py-2.5">
-                      <span v-if="c.is_capped" class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 text-[10px] font-bold">
-                        CAPPED 9%
-                      </span>
-                      <span v-else class="px-2 py-0.5 rounded bg-slate-800 text-slate-400 text-[10px]">
-                        NORMAL
-                      </span>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
         </div>
       </div>
 
-      <!-- TAB 3: AUDIT DATA -->
+      <!-- TAB 4: AUDIT DATA -->
       <div v-if="activeTab === 'audit'" class="space-y-6">
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
@@ -308,16 +456,6 @@
             <div class="text-sm font-bold text-slate-200 mt-2">{{ stats.earliest_date || '-' }} s/d {{ stats.latest_date || '-' }}</div>
           </div>
         </div>
-
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
-          <h3 class="text-sm font-bold text-white mb-2">Panduan Import Free-Float Excel</h3>
-          <p class="text-xs text-slate-400 leading-relaxed">
-            Setiap kali file Excel <b>Ringkasan Saham (Stock Summary)</b> di-upload melalui menu 
-            <a href="/admin/eod-uploads" class="text-emerald-400 hover:underline">/admin/eod-uploads</a>, 
-            sistem secara otomatis membaca kolom <code>Weight For Index</code> (kolom 22) dan kode sektor dari kolom <code>Remarks</code> 
-            untuk disimpan ke database Avenir.
-          </p>
-        </div>
       </div>
     </div>
   </AdminLayout>
@@ -332,22 +470,53 @@ import Swal from 'sweetalert2'
 const props = defineProps({
   stats: Object,
   sektors: Object,
+  stocks: Array,
+  sseUrl: String,
   claudeConfigJson: String,
   mcpScriptPath: String,
 })
 
 const activeTab = ref('claude')
 const copied = ref(false)
+const copiedSse = ref(false)
 const calculating = ref(false)
 const calcResult = ref(null)
 
+const loadingPeDist = ref(false)
+const peDistResult = ref(null)
+
+const peDistForm = reactive({
+  ticker: 'AADI',
+  level: 'sub',
+  date: props.stats.latest_date || '',
+})
+
 const calcForm = reactive({
-  sector_code: 'I', // Default: Teknologi atau Energi
+  sector_code: 'A',
   start_date: props.stats.earliest_date || '',
   end_date: props.stats.latest_date || '',
   cap: 0.09,
   base_value: 100.0,
 })
+
+const copySseUrl = async () => {
+  try {
+    await navigator.clipboard.writeText(props.sseUrl)
+    copiedSse.value = true
+    setTimeout(() => { copiedSse.value = false }, 2500)
+    Swal.fire({
+      icon: 'success',
+      title: 'URL Konektor Tersalin!',
+      text: 'Tempelkan URL ini pada input "Tambah konektor kustom" di Claude.',
+      timer: 2000,
+      showConfirmButton: false,
+      background: '#0f172a',
+      color: '#fff'
+    })
+  } catch (err) {
+    console.error('Failed to copy', err)
+  }
+}
 
 const copyConfig = async () => {
   try {
@@ -356,8 +525,8 @@ const copyConfig = async () => {
     setTimeout(() => { copied.value = false }, 2500)
     Swal.fire({
       icon: 'success',
-      title: 'Tersalin!',
-      text: 'Konfigurasi Claude Desktop berhasil disalin ke clipboard.',
+      title: 'JSON Tersalin!',
+      text: 'Konfigurasi Claude Desktop berhasil disalin.',
       timer: 2000,
       showConfirmButton: false,
       background: '#0f172a',
@@ -365,6 +534,26 @@ const copyConfig = async () => {
     })
   } catch (err) {
     console.error('Failed to copy', err)
+  }
+}
+
+const runPeDistribution = async () => {
+  loadingPeDist.value = true
+  try {
+    const res = await axios.post('/admin/mcp-connector/pe-distribution', peDistForm)
+    if (res.data.status === 'success') {
+      peDistResult.value = res.data
+    }
+  } catch (err) {
+    Swal.fire({
+      icon: 'error',
+      title: 'Gagal Memuat Distribusi',
+      text: err.response?.data?.message || 'Terjadi kesalahan.',
+      background: '#0f172a',
+      color: '#fff'
+    })
+  } finally {
+    loadingPeDist.value = false
   }
 }
 

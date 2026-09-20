@@ -1,0 +1,562 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Carbon\Carbon;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class McpSseController extends Controller
+{
+    private array $sektors = [
+        'A' => 'Energi',
+        'B' => 'Barang Baku',
+        'C' => 'Perindustrian',
+        'D' => 'Konsumen Primer',
+        'E' => 'Konsumen Nonprimer',
+        'F' => 'Kesehatan',
+        'G' => 'Keuangan',
+        'H' => 'Properti & Real Estat',
+        'I' => 'Teknologi',
+        'J' => 'Infrastruktur',
+        'K' => 'Transportasi & Logistik',
+        '*' => 'Seluruh Pasar / IHSG',
+    ];
+
+    /**
+     * Endpoint SSE Handshake untuk Claude Web Connector / Remote MCP
+     * URL: GET /api/mcp/sse
+     */
+    public function handleSse(Request $request)
+    {
+        $sessionId = uniqid('avenir_mcp_', true);
+
+        return response()->stream(function () use ($sessionId, $request) {
+            // Send endpoint event to inform Claude where to POST messages
+            $messageUrl = url("/api/mcp/messages?sessionId={$sessionId}");
+            echo "event: endpoint\n";
+            echo "data: " . $messageUrl . "\n\n";
+            ob_flush();
+            flush();
+
+            // Keep SSE stream open with periodic comment heartbeats
+            for ($i = 0; $i < 30; $i++) {
+                if (connection_aborted()) {
+                    break;
+                }
+                echo ": heartbeat\n\n";
+                ob_flush();
+                flush();
+                sleep(2);
+            }
+        }, 200, [
+            'Content-Type' => 'text/event-stream',
+            'Cache-Control' => 'no-cache, no-transform',
+            'Connection' => 'keep-alive',
+            'X-Accel-Buffering' => 'no',
+            'Access-Control-Allow-Origin' => '*',
+        ]);
+    }
+
+    /**
+     * Endpoint HTTP POST Messages JSON-RPC 2.0 untuk Claude Web Connector
+     * URL: POST /api/mcp/messages or POST /api/mcp/sse
+     */
+    public function handleMessage(Request $request)
+    {
+        $payload = $request->json()->all();
+        $method = $payload['method'] ?? null;
+        $id = $payload['id'] ?? null;
+
+        if (!$method) {
+            return response()->json([
+                'jsonrpc' => '2.0',
+                'id' => $id,
+                'error' => ['code' => -32600, 'message' => 'Invalid Request: method is required']
+            ]);
+        }
+
+        switch ($method) {
+            case 'initialize':
+                return response()->json([
+                    'jsonrpc' => '2.0',
+                    'id' => $id,
+                    'result' => [
+                        'protocolVersion' => '2024-11-05',
+                        'capabilities' => [
+                            'tools' => ['listChanged' => true],
+                            'resources' => [],
+                            'prompts' => [],
+                        ],
+                        'serverInfo' => [
+                            'name' => 'Avenir Research MCP Server',
+                            'version' => '1.2.0',
+                        ],
+                    ]
+                ]);
+
+            case 'notifications/initialized':
+                return response()->noContent();
+
+            case 'ping':
+                return response()->json([
+                    'jsonrpc' => '2.0',
+                    'id' => $id,
+                    'result' => (object)[]
+                ]);
+
+            case 'tools/list':
+                return response()->json([
+                    'jsonrpc' => '2.0',
+                    'id' => $id,
+                    'result' => [
+                        'tools' => $this->getToolsSchema()
+                    ]
+                ]);
+
+            case 'tools/call':
+                $toolName = $payload['params']['name'] ?? '';
+                $arguments = $payload['params']['arguments'] ?? [];
+                $result = $this->executeTool($toolName, $arguments);
+
+                return response()->json([
+                    'jsonrpc' => '2.0',
+                    'id' => $id,
+                    'result' => [
+                        'content' => [
+                            [
+                                'type' => 'text',
+                                'text' => json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)
+                            ]
+                        ]
+                    ]
+                ]);
+
+            default:
+                return response()->json([
+                    'jsonrpc' => '2.0',
+                    'id' => $id,
+                    'error' => ['code' => -32601, 'message' => "Method '{$method}' not found"]
+                ]);
+        }
+    }
+
+    /**
+     * Skema Tools MCP yang diekspos ke Claude
+     */
+    private function getToolsSchema(): array
+    {
+        return [
+            [
+                'name' => 'get_sector_pe_distribution',
+                'description' => 'Menganalisis sebaran distribusi P/E emiten dalam satu sub-industri (contoh: AADI di Coal Production), median industri P/E emiten berlaba, daftar emiten merugi, dan rasio P/E vs Kapitalisasi Pasar.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'ticker' => ['type' => 'string', 'description' => 'Kode saham fokus (contoh: AADI, ADRO, BYAN, BBCA)'],
+                        'level' => ['type' => 'string', 'enum' => ['sub', 'sektor'], 'description' => "Level perbandingan: 'sub' (sub-industri) atau 'sektor' (sektor utama). Default: 'sub'"],
+                        'date' => ['type' => 'string', 'description' => 'Format YYYY-MM-DD (opsional, default tanggal terakhir)'],
+                    ],
+                    'required' => ['ticker']
+                ]
+            ],
+            [
+                'name' => 'calculate_sector_pe_ratio',
+                'description' => 'Menghitung rasio P/E Sektor dan Sub-Industri harian secara agregat: Sigma(Harga * Saham) / Sigma(EPS * Saham). Mendukung metode ff_laba (free float), listed_laba, dan median.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'sector_code' => ['type' => 'string', 'description' => "Kode sektor A-K, subkode, atau '*' untuk seluruh pasar"],
+                        'date' => ['type' => 'string', 'description' => 'Tanggal YYYY-MM-DD (opsional, default tanggal terakhir)'],
+                        'metode' => ['type' => 'string', 'enum' => ['ff_laba', 'listed_laba', 'median'], 'description' => "Metode pembobotan: 'ff_laba' (free float tanpa emiten rugi), 'listed_laba', atau 'median'. Default: 'ff_laba'"]
+                    ],
+                ]
+            ],
+            [
+                'name' => 'calculate_sector_index',
+                'description' => 'Menghitung Indeks Sektoral IDX-IC resmi BEI (Capped Free-Float Market Cap 9% Weighted) dari data EOD harian.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'sector_code' => ['type' => 'string', 'description' => "Kode sektor A-K atau '*' untuk seluruh pasar"],
+                        'start_date' => ['type' => 'string', 'description' => 'Tanggal awal YYYY-MM-DD'],
+                        'end_date' => ['type' => 'string', 'description' => 'Tanggal akhir YYYY-MM-DD'],
+                        'cap' => ['type' => 'number', 'description' => 'Batas capping pembobotan (default 0.09 = 9%)'],
+                        'base_value' => ['type' => 'number', 'description' => 'Nilai basis indeks awal (default 100.0)']
+                    ],
+                    'required' => ['sector_code']
+                ]
+            ],
+            [
+                'name' => 'get_stock_eod',
+                'description' => 'Mengambil data EOD ringkasan saham (penutupan, prev, volume, listed shares, free float) dari database Avenir.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'date' => ['type' => 'string', 'description' => 'Tanggal YYYY-MM-DD'],
+                        'ticker' => ['type' => 'string', 'description' => 'Kode saham misal BBCA, AADI'],
+                        'sector_code' => ['type' => 'string', 'description' => 'Kode sektor A-K'],
+                        'limit' => ['type' => 'integer', 'description' => 'Batas baris data (default 50)']
+                    ]
+                ]
+            ],
+            [
+                'name' => 'query_financials',
+                'description' => 'Mengambil data laporan keuangan, laba bersih, revenue, equity, dan rasio TTM emiten.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'ticker' => ['type' => 'string', 'description' => 'Kode saham emiten (misal AADI, BBCA, ASII)']
+                    ],
+                    'required' => ['ticker']
+                ]
+            ],
+            [
+                'name' => 'run_safe_select_query',
+                'description' => 'Menjalankan query SQL SELECT read-only untuk audit integritas data.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'query' => ['type' => 'string', 'description' => 'Query SQL SELECT']
+                    ],
+                    'required' => ['query']
+                ]
+            ]
+        ];
+    }
+
+    /**
+     * Eksekusi tool MCP
+     */
+    private function executeTool(string $toolName, array $args): array
+    {
+        try {
+            switch ($toolName) {
+                case 'get_sector_pe_distribution':
+                    return $this->toolGetSectorPeDistribution($args);
+
+                case 'calculate_sector_pe_ratio':
+                    return $this->toolCalculateSectorPeRatio($args);
+
+                case 'calculate_sector_index':
+                    return $this->toolCalculateSectorIndex($args);
+
+                case 'get_stock_eod':
+                    return $this->toolGetStockEod($args);
+
+                case 'query_financials':
+                    return $this->toolQueryFinancials($args);
+
+                case 'run_safe_select_query':
+                    return $this->toolRunSafeSelectQuery($args);
+
+                default:
+                    return ['status' => 'error', 'message' => "Tool '{$toolName}' tidak dikenal."];
+            }
+        } catch (\Throwable $e) {
+            return ['status' => 'error', 'message' => $e->getMessage()];
+        }
+    }
+
+    /**
+     * Tool: Distribusi Sektor P/E (Sesuai distribusi_sektor.py)
+     */
+    private function toolGetSectorPeDistribution(array $args): array
+    {
+        $ticker = strtoupper(trim($args['ticker'] ?? 'AADI'));
+        $level = $args['level'] ?? 'sub';
+        $date = $args['date'] ?? DB::table('stock_prices')->max('date');
+
+        // Cari data master emiten fokus
+        $focusStock = DB::table('master_stocks')->where('code', $ticker)->first();
+        if (!$focusStock) {
+            return ['status' => 'error', 'message' => "Emiten {$ticker} tidak ditemukan di master stock."];
+        }
+
+        $subIndustry = $focusStock->sub_industry ?: $focusStock->sector;
+        $sectorName = $focusStock->sector;
+
+        // Ambil semua emiten dalam sub-industri atau sektor yang sama
+        $query = DB::table('master_stocks as ms')
+            ->leftJoin('stock_prices as sp', function ($join) use ($date) {
+                $join->on('sp.kode', '=', 'ms.code')
+                     ->where('sp.date', '=', $date);
+            })
+            ->leftJoin('emiten_financials as ef', function ($join) {
+                $join->on('ef.kode', '=', 'ms.code')
+                     ->whereRaw('ef.id = (SELECT id FROM emiten_financials WHERE kode = ms.code ORDER BY tahun DESC, periode DESC LIMIT 1)');
+            });
+
+        if ($level === 'sektor' || empty($subIndustry)) {
+            $query->where('ms.sector', $sectorName);
+            $groupName = "Sektor {$sectorName}";
+        } else {
+            $query->where('ms.sub_industry', $subIndustry);
+            $groupName = "Sub-Industri {$subIndustry}";
+        }
+
+        $rows = $query->select([
+            'ms.code as kode',
+            'ms.name as company_name',
+            'ms.sector',
+            'ms.sub_industry',
+            'sp.close',
+            DB::raw('COALESCE(sp.listed_shares, ms.listed_shares, 1) as listed_shares'),
+            DB::raw('COALESCE(ef.eps, 0) as eps'),
+            'ef.pe_ratio',
+            'ef.tahun',
+            'ef.periode'
+        ])->get();
+
+        $semua = [];
+        $berlaba = [];
+        $rugi = [];
+
+        foreach ($rows as $r) {
+            $close = (float) ($r->close > 0 ? $r->close : 0);
+            $eps = (float) ($r->eps != 0 ? $r->eps : 0);
+            $listed = (float) ($r->listed_shares > 0 ? $r->listed_shares : 1);
+            $mcTriliun = ($close * $listed) / 1e12;
+
+            if ($close > 0 && $eps > 0) {
+                $pe = $close / $eps;
+                $item = [
+                    'kode' => $r->kode,
+                    'nama' => $r->company_name,
+                    'harga' => $close,
+                    'eps' => $eps,
+                    'pe' => round($pe, 2),
+                    'market_cap_triliun' => round($mcTriliun, 2),
+                    'status' => 'Berlaba'
+                ];
+                $berlaba[] = $item;
+                $semua[] = $item;
+            } else {
+                $item = [
+                    'kode' => $r->kode,
+                    'nama' => $r->company_name,
+                    'harga' => $close,
+                    'eps' => $eps,
+                    'pe' => null,
+                    'market_cap_triliun' => round($mcTriliun, 2),
+                    'status' => 'Merugi / Data EPS Kosong'
+                ];
+                $rugi[] = $item;
+                $semua[] = $item;
+            }
+        }
+
+        // Urutkan emiten berlaba dari P/E terkecil ke terbesar
+        usort($berlaba, fn($a, $b) => $a['pe'] <=> $b['pe']);
+
+        $peList = array_column($berlaba, 'pe');
+        $medianIndustri = count($peList) > 0 ? $this->calculateMedian($peList) : null;
+
+        // Cari peringkat emiten fokus
+        $peFokus = null;
+        $peringkat = null;
+        foreach ($berlaba as $idx => $b) {
+            if ($b['kode'] === $ticker) {
+                $peFokus = $b['pe'];
+                $peringkat = $idx + 1;
+                break;
+            }
+        }
+
+        return [
+            'status' => 'success',
+            'emiten_fokus' => $ticker,
+            'grup' => $groupName,
+            'tanggal' => $date,
+            'pe_fokus' => $peFokus,
+            'median_industri' => round($medianIndustri, 2),
+            'peringkat_termurah' => $peringkat ? "{$peringkat} dari " . count($berlaba) . " emiten berlaba" : "Merugi/Tidak memiliki P/E positif",
+            'total_emiten' => count($semua),
+            'jumlah_berlaba' => count($berlaba),
+            'jumlah_merugi' => count($rugi),
+            'emiten_berlaba' => $berlaba,
+            'emiten_merugi' => $rugi
+        ];
+    }
+
+    /**
+     * Tool: Kalkulasi P/E Sektor Harian Agregat (pe_sektor_harian.py)
+     */
+    private function toolCalculateSectorPeRatio(array $args): array
+    {
+        $sectorCode = $args['sector_code'] ?? '*';
+        $metode = $args['metode'] ?? 'ff_laba';
+        $date = $args['date'] ?? DB::table('stock_prices')->max('date');
+
+        $query = DB::table('stock_prices as sp')
+            ->leftJoin('master_stocks as ms', 'ms.code', '=', 'sp.kode')
+            ->leftJoin('emiten_financials as ef', function ($join) {
+                $join->on('ef.kode', '=', 'sp.kode')
+                     ->whereRaw('ef.id = (SELECT id FROM emiten_financials WHERE kode = sp.kode ORDER BY tahun DESC, periode DESC LIMIT 1)');
+            })
+            ->where('sp.date', $date)
+            ->where('sp.close', '>', 0);
+
+        if ($sectorCode !== '*') {
+            $query->where(function ($q) use ($sectorCode) {
+                $q->where('sp.sector_code', strtoupper($sectorCode))
+                  ->orWhere('ms.sector', 'LIKE', '%' . ($this->sektors[$sectorCode] ?? $sectorCode) . '%');
+            });
+        }
+
+        $rows = $query->select([
+            'sp.kode',
+            'sp.close',
+            DB::raw('COALESCE(sp.weight_for_index, sp.listed_shares, 1) as ff'),
+            DB::raw('COALESCE(sp.listed_shares, 1) as listed'),
+            DB::raw('COALESCE(ef.eps, 0) as eps')
+        ])->get();
+
+        $totalKap = 0.0;
+        $totalLaba = 0.0;
+        $peRatios = [];
+        $validCount = 0;
+
+        foreach ($rows as $r) {
+            $close = (float) $r->close;
+            $eps = (float) $r->eps;
+            $shares = ($metode === 'ff_laba') ? (float) $r->ff : (float) $r->listed;
+
+            // Buang emiten rugi jika metode ff_laba atau listed_laba
+            if ($eps <= 0 || $shares <= 0) {
+                continue;
+            }
+
+            $totalKap += ($close * $shares);
+            $totalLaba += ($eps * $shares);
+            $peRatios[] = $close / $eps;
+            $validCount++;
+        }
+
+        if ($metode === 'median') {
+            $peSektor = !empty($peRatios) ? $this->calculateMedian($peRatios) : null;
+        } else {
+            $peSektor = ($totalLaba > 0) ? ($totalKap / $totalLaba) : null;
+        }
+
+        return [
+            'status' => 'success',
+            'sektor' => $this->sektors[$sectorCode] ?? $sectorCode,
+            'tanggal' => $date,
+            'metode' => $metode,
+            'pe_sektor' => $peSektor ? round($peSektor, 2) : null,
+            'total_kapitalisasi_miliar' => round($totalKap / 1e9, 2),
+            'total_laba_miliar' => round($totalLaba / 1e9, 2),
+            'jumlah_emiten_dihitung' => $validCount,
+            'total_emiten_tercatat' => count($rows)
+        ];
+    }
+
+    /**
+     * Tool: Indeks Sektoral IDX Capped Free Float 9%
+     */
+    private function toolCalculateSectorIndex(array $args): array
+    {
+        $mcpController = new McpConnectorController();
+        $fakeRequest = new Request($args);
+        $res = $mcpController->calculateSector($fakeRequest);
+        return json_decode($res->getContent(), true) ?: ['status' => 'error'];
+    }
+
+    /**
+     * Tool: Get Stock EOD
+     */
+    private function toolGetStockEod(array $args): array
+    {
+        $date = $args['date'] ?? DB::table('stock_prices')->max('date');
+        $ticker = $args['ticker'] ?? null;
+        $limit = (int) ($args['limit'] ?? 50);
+
+        $query = DB::table('stock_prices as sp')
+            ->leftJoin('master_stocks as ms', 'ms.code', '=', 'sp.kode')
+            ->where('sp.date', $date);
+
+        if ($ticker) {
+            $query->where('sp.kode', strtoupper(trim($ticker)));
+        }
+
+        $rows = $query->select([
+            'sp.date', 'sp.kode', 'sp.close', 'sp.last_price as prev',
+            'sp.open', 'sp.high', 'sp.low', 'sp.volume', 'sp.value',
+            'sp.listed_shares', 'sp.weight_for_index', 'sp.sector_code',
+            'ms.name as company_name', 'ms.sector', 'ms.sub_industry'
+        ])->orderBy('sp.value', 'desc')->limit($limit)->get();
+
+        return [
+            'status' => 'success',
+            'date' => $date,
+            'count' => count($rows),
+            'data' => $rows
+        ];
+    }
+
+    /**
+     * Tool: Query Financials
+     */
+    private function toolQueryFinancials(array $args): array
+    {
+        $ticker = strtoupper(trim($args['ticker'] ?? ''));
+        $rows = DB::table('emiten_financials')
+            ->where('kode', $ticker)
+            ->orderBy('tahun', 'desc')
+            ->orderBy('periode', 'desc')
+            ->limit(10)
+            ->get();
+
+        return [
+            'status' => 'success',
+            'ticker' => $ticker,
+            'count' => count($rows),
+            'financials' => $rows
+        ];
+    }
+
+    /**
+     * Tool: Safe Select Query
+     */
+    private function toolRunSafeSelectQuery(array $args): array
+    {
+        $query = trim($args['query'] ?? '');
+        if (!str_starts_with(strtoupper($query), 'SELECT')) {
+            return ['status' => 'error', 'message' => 'Hanya query SELECT yang diizinkan.'];
+        }
+
+        $forbidden = ['DROP', 'DELETE', 'UPDATE', 'INSERT', 'ALTER', 'TRUNCATE', 'REPLACE'];
+        foreach ($forbidden as $f) {
+            if (in_array($f, explode(' ', strtoupper($query)))) {
+                return ['status' => 'error', 'message' => "Klausa {$f} dilarang."];
+            }
+        }
+
+        if (!str_contains(strtoupper($query), 'LIMIT')) {
+            $query .= ' LIMIT 50';
+        }
+
+        $rows = DB::select($query);
+        return [
+            'status' => 'success',
+            'count' => count($rows),
+            'data' => $rows
+        ];
+    }
+
+    private function calculateMedian(array $arr): float
+    {
+        sort($arr);
+        $count = count($arr);
+        if ($count === 0) return 0.0;
+        $mid = (int) floor($count / 2);
+        if ($count % 2 === 0) {
+            return ($arr[$mid - 1] + $arr[$mid]) / 2.0;
+        }
+        return (float) $arr[$mid];
+    }
+}

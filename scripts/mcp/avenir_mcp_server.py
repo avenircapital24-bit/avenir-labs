@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """
-Avenir Terminal MCP Server
-==========================
-Model Context Protocol (MCP) Server untuk Avenir Research Platform.
-Menyediakan integrasi langsung antara Claude AI (Desktop/Remote) dengan Database Avenir (MySQL).
+Avenir Terminal MCP Server (Model Context Protocol)
+===================================================
+Menyediakan integrasi langsung antara Claude AI (Desktop & Remote Connector) dengan Database Avenir (MySQL).
 
-Fitur Utama:
-1. Akses data EOD Stock Summary IDX hasil upload Excel di Admin Panel.
-2. Perhitungan Indeks Sektoral IDX-IC resmi: Capped Free-Float Adjusted Market Cap (Cap 9%).
-3. Verifikasi & Analisis pembobotan konstituen sektor.
-4. Update formula / data langsung ke Avenir Terminal.
-5. Safe Read-Only Database Queries untuk audit.
+Fitur Sesuai Spesifikasi Klien:
+1. `calculate_sector_index`: Indeks Sektoral IDX-IC resmi (Capped Free-Float 9% Market Cap Weighted).
+2. `get_sector_pe_distribution`: Distribusi P/E Sub-Industri (contoh: AADI di Coal Production), median industri, status emiten berlaba vs rugi.
+3. `calculate_sector_pe_ratio`: P/E Sektor & Sub-Industri harian agregat (metode ff_laba, listed_laba, median).
+4. `get_stock_eod`: Data harga penutupan, prev, volume, listed shares, dan free-float shares.
+5. `query_financials`: Data laporan keuangan & rasio fundamental emiten.
+6. `update_terminal_sector_data`: Rebuild dataset terminal Avenir.
+7. `run_safe_select_query`: Query read-only database Avenir.
 """
 
 import sys
@@ -18,6 +19,7 @@ import os
 import json
 import datetime
 import collections
+import statistics as st
 from pathlib import Path
 from typing import Optional, List, Dict, Any
 
@@ -37,7 +39,6 @@ try:
 except ImportError:
     pymysql = None
 
-# Sektor IDX-IC Resmi BEI
 SEKTOR_MAP = {
     "A": "Energi",
     "B": "Barang Baku",
@@ -58,7 +59,7 @@ CAP_DEFAULT = 0.09
 def get_db_connection():
     """Membuka koneksi ke MySQL Database Avenir."""
     if not pymysql:
-        raise RuntimeError("Library 'pymysql' belum terinstall. Jalankan: pip install pymysql")
+        raise RuntimeError("Library 'pymysql' belum terinstall.")
     
     host = os.getenv("DB_HOST", "127.0.0.1")
     port = int(os.getenv("DB_PORT", "3306"))
@@ -77,16 +78,11 @@ def get_db_connection():
     )
 
 def is_eval_month(year: int, month: int) -> bool:
-    """Jadwal evaluasi mayor IDX:
-    - Sejak Mei 2024: Feb, Mei, Agu, Nov
-    - Sebelum Mei 2024: Feb, Agu
-    """
     if (year, month) >= (2024, 5):
         return month in (2, 5, 8, 11)
     return month in (2, 8)
 
 def calculate_adj_shares(constituents: List[Dict[str, Any]], price_map: Dict[str, float], cap: float = CAP_DEFAULT) -> Dict[str, int]:
-    """Menghitung Adjusted Shares (Adj.Si) dengan capping berulang hingga tidak ada emiten > cap."""
     mc = {}
     for item in constituents:
         code = item["kode"]
@@ -124,9 +120,7 @@ def calculate_adj_shares(constituents: List[Dict[str, Any]], price_map: Dict[str
     return {k: max(1, round(mc[k] / price_map[k])) for k in mc}
 
 
-# =========================================================================
-# MCP Server Definition (menggunakan FastMCP jika tersedia)
-# =========================================================================
+# FastMCP Server Setup
 try:
     from mcp.server.fastmcp import FastMCP
     mcp = FastMCP("Avenir Terminal MCP Server")
@@ -139,78 +133,135 @@ def tool_list_sectors() -> str:
     data = [{"kode": k, "nama": v} for k, v in SEKTOR_MAP.items()]
     return json.dumps({"status": "success", "sectors": data}, indent=2)
 
-def tool_get_stock_eod(date: Optional[str] = None, ticker: Optional[str] = None, sector_code: Optional[str] = None, limit: int = 50) -> str:
-    """Mengambil data EOD ringkasan saham dari database Avenir.
-    Parameter:
-    - date: Format YYYY-MM-DD (opsional, default: tanggal perdagangan terakhir)
-    - ticker: Kode saham misal 'BBCA', 'ASII' (opsional)
-    - sector_code: Kode sektor A-K (opsional)
-    - limit: Batas jumlah baris (default 50)
+def tool_get_sector_pe_distribution(ticker: str = "AADI", level: str = "sub", date: Optional[str] = None) -> str:
+    """Menganalisis sebaran distribusi P/E emiten dalam satu sub-industri (contoh: AADI di Coal Production),
+    median industri P/E emiten berlaba, perbandingan kapitalisasi pasar, dan daftar emiten merugi.
     """
     try:
         conn = get_db_connection()
         with conn.cursor() as cursor:
-            # Cari tanggal terakhir jika date kosong
             if not date:
                 cursor.execute("SELECT MAX(date) as latest_date FROM stock_prices")
-                row = cursor.fetchone()
-                date = str(row["latest_date"]) if row and row["latest_date"] else datetime.date.today().isoformat()
+                r = cursor.fetchone()
+                date = str(r["latest_date"]) if r and r["latest_date"] else datetime.date.today().isoformat()
+
+            # Cari emiten fokus
+            cursor.execute("SELECT code, name, sector, sub_industry, listed_shares FROM master_stocks WHERE code = %s", [ticker.upper()])
+            focus = cursor.fetchone()
+            if not focus:
+                conn.close()
+                return json.dumps({"status": "error", "message": f"Emiten {ticker} tidak ditemukan di master stock."})
+
+            sub_ind = focus.get("sub_industry") or focus.get("sector")
+            sec_name = focus.get("sector")
 
             query = """
-                SELECT sp.date, sp.kode, sp.close, sp.last_price as prev, sp.open, sp.high, sp.low,
-                       sp.volume, sp.value, sp.listed_shares, sp.weight_for_index, sp.sector_code,
-                       ms.name as company_name, ms.sector
-                FROM stock_prices sp
-                LEFT JOIN master_stocks ms ON ms.code = sp.kode
-                WHERE sp.date = %s
-            """
-            params = [date]
+                SELECT ms.code as kode, ms.name as company_name, ms.sector, ms.sub_industry,
+                       sp.close, COALESCE(sp.listed_shares, ms.listed_shares, 1) as listed_shares,
+                       ef.eps, ef.pe_ratio, ef.tahun, ef.periode
+                FROM master_stocks ms
+                LEFT JOIN stock_prices sp ON sp.kode = ms.code AND sp.date = %s
+                LEFT JOIN emiten_financials ef ON ef.kode = ms.code AND ef.id = (
+                    SELECT id FROM emiten_financials WHERE kode = ms.code ORDER BY tahun DESC, periode DESC LIMIT 1
+                )
+                WHERE """ + ("ms.sector = %s" if level == "sektor" else "ms.sub_industry = %s")
 
-            if ticker:
-                query += " AND sp.kode = %s"
-                params.append(ticker.upper())
-
-            if sector_code and sector_code != "*":
-                query += " AND (sp.sector_code = %s OR ms.sector LIKE %s)"
-                params.append(sector_code.upper())
-                params.append(f"%{SEKTOR_MAP.get(sector_code, '')}%")
-
-            query += " ORDER BY sp.value DESC LIMIT %s"
-            params.append(limit)
-
-            cursor.execute(query, params)
+            target_group = sec_name if level == "sektor" else sub_ind
+            cursor.execute(query, [date, target_group])
             rows = cursor.fetchall()
-
         conn.close()
+
+        semua, berlaba, rugi = [], [], []
+        for r in rows:
+            close = float(r["close"] or 0)
+            eps = float(r["eps"] or 0)
+            listed = float(r["listed_shares"] or 1)
+            mc_triliun = (close * listed) / 1e12
+
+            if close > 0 and eps > 0:
+                pe = close / eps
+                item = {
+                    "kode": r["kode"],
+                    "nama": r["company_name"],
+                    "harga": close,
+                    "eps": eps,
+                    "pe": round(pe, 2),
+                    "market_cap_triliun": round(mc_triliun, 2),
+                    "status": "Berlaba"
+                }
+                berlaba.append(item)
+                semua.append(item)
+            else:
+                item = {
+                    "kode": r["kode"],
+                    "nama": r["company_name"],
+                    "harga": close,
+                    "eps": eps,
+                    "pe": None,
+                    "market_cap_triliun": round(mc_triliun, 2),
+                    "status": "Merugi / EPS Kosong"
+                }
+                rugi.append(item)
+                semua.append(item)
+
+        berlaba.sort(key=lambda x: x["pe"])
+        pe_list = [b["pe"] for b in berlaba]
+        med = round(st.median(pe_list), 2) if pe_list else None
+
+        pe_fokus = None
+        peringkat = None
+        for idx, b in enumerate(berlaba):
+            if b["kode"] == ticker.upper():
+                pe_fokus = b["pe"]
+                peringkat = idx + 1
+                break
+
         return json.dumps({
             "status": "success",
-            "date": date,
-            "count": len(rows),
-            "data": rows
-        }, default=str, indent=2)
+            "emiten_fokus": ticker.upper(),
+            "grup": f"Sektor {sec_name}" if level == "sektor" else f"Sub-Industri {sub_ind}",
+            "tanggal": date,
+            "pe_fokus": pe_fokus,
+            "median_industri": med,
+            "peringkat_termurah": f"{peringkat} dari {len(berlaba)} emiten berlaba" if peringkat else "Merugi / Tidak ada PE positif",
+            "total_emiten": len(semua),
+            "jumlah_berlaba": len(berlaba),
+            "jumlah_merugi": len(rugi),
+            "emiten_berlaba": berlaba,
+            "emiten_merugi": rugi
+        }, indent=2)
     except Exception as e:
         return json.dumps({"status": "error", "message": str(e)})
 
-def tool_get_sector_constituents_weights(date: str, sector_code: str, cap: float = CAP_DEFAULT) -> str:
-    """Menghitung bobot konstituen saham dalam satu sektor pada tanggal tertentu sebelum dan sesudah capping 9%.
-    Parameter:
-    - date: Format YYYY-MM-DD
-    - sector_code: Kode sektor IDX-IC (A sampai K, atau '*' untuk seluruh pasar)
-    - cap: Batas capping bobot (default 0.09 atau 9%)
+def tool_calculate_sector_pe_ratio(sector_code: str = "*", metode: str = "ff_laba", date: Optional[str] = None) -> str:
+    """Menghitung rasio P/E Sektor dan Sub-Industri harian secara agregat: Sigma(Harga * Saham) / Sigma(EPS * Saham).
+    Metode:
+    - 'ff_laba': Bobot Free Float, emiten rugi dibuang.
+    - 'listed_laba': Bobot Listed Shares, emiten rugi dibuang.
+    - 'median': Median P/E emiten berlaba.
     """
     try:
         conn = get_db_connection()
         with conn.cursor() as cursor:
+            if not date:
+                cursor.execute("SELECT MAX(date) as latest_date FROM stock_prices")
+                r = cursor.fetchone()
+                date = str(r["latest_date"]) if r and r["latest_date"] else datetime.date.today().isoformat()
+
             query = """
-                SELECT sp.kode, sp.close, sp.last_price as prev,
-                       COALESCE(sp.weight_for_index, sp.listed_shares) as ff,
-                       ms.name as company_name
+                SELECT sp.kode, sp.close,
+                       COALESCE(sp.weight_for_index, sp.listed_shares, 1) as ff,
+                       COALESCE(sp.listed_shares, 1) as listed,
+                       COALESCE(ef.eps, 0) as eps
                 FROM stock_prices sp
                 LEFT JOIN master_stocks ms ON ms.code = sp.kode
+                LEFT JOIN emiten_financials ef ON ef.kode = sp.kode AND ef.id = (
+                    SELECT id FROM emiten_financials WHERE kode = sp.kode ORDER BY tahun DESC, periode DESC LIMIT 1
+                )
                 WHERE sp.date = %s AND sp.close > 0
             """
             params = [date]
-            if sector_code and sector_code != "*":
+            if sector_code != "*":
                 query += " AND (sp.sector_code = %s OR ms.sector LIKE %s)"
                 params.append(sector_code.upper())
                 params.append(f"%{SEKTOR_MAP.get(sector_code, '')}%")
@@ -219,57 +270,38 @@ def tool_get_sector_constituents_weights(date: str, sector_code: str, cap: float
             rows = cursor.fetchall()
         conn.close()
 
-        if not rows:
-            return json.dumps({"status": "error", "message": f"Tidak ada data saham untuk sektor {sector_code} pada tanggal {date}"})
-
-        price_map = {r["kode"]: float(r["close"]) for r in rows}
-        raw_mc = {r["kode"]: float(r["close"]) * float(r["ff"] or 1) for r in rows}
-        tot_raw_mc = sum(raw_mc.values()) or 1.0
-
-        adj_shares = calculate_adj_shares(rows, price_map, cap=cap)
-        adj_mc = {k: adj_shares[k] * price_map[k] for k in adj_shares}
-        tot_adj_mc = sum(adj_mc.values()) or 1.0
-
-        results = []
+        total_kap, total_laba, pe_ratios = 0.0, 0.0, []
         for r in rows:
-            k = r["kode"]
-            raw_w = (raw_mc.get(k, 0.0) / tot_raw_mc) * 100
-            adj_w = (adj_mc.get(k, 0.0) / tot_adj_mc) * 100
-            is_capped = adj_w < raw_w and raw_w > (cap * 100 - 0.5)
+            close = float(r["close"])
+            eps = float(r["eps"])
+            shares = float(r["ff"]) if metode == "ff_laba" else float(r["listed"])
+            if eps <= 0 or shares <= 0:
+                continue
+            total_kap += (close * shares)
+            total_laba += (eps * shares)
+            pe_ratios.append(close / eps)
 
-            results.append({
-                "kode": k,
-                "nama": r["company_name"],
-                "harga": price_map[k],
-                "free_float_shares": int(r["ff"] or 0),
-                "adj_shares": adj_shares.get(k, 0),
-                "bobot_murni_pct": round(raw_w, 3),
-                "bobot_terkoreksi_pct": round(adj_w, 3),
-                "status_capping": "CAPPED (9%)" if is_capped else "NORMAL"
-            })
-
-        results.sort(key=lambda x: x["bobot_terkoreksi_pct"], reverse=True)
+        if metode == "median":
+            pe_sektor = round(st.median(pe_ratios), 2) if pe_ratios else None
+        else:
+            pe_sektor = round(total_kap / total_laba, 2) if total_laba > 0 else None
 
         return json.dumps({
             "status": "success",
             "sektor": SEKTOR_MAP.get(sector_code, sector_code),
             "tanggal": date,
-            "jumlah_emiten": len(results),
-            "cap_limit_pct": cap * 100,
-            "konstituen": results
+            "metode": metode,
+            "pe_sektor": pe_sektor,
+            "total_kapitalisasi_miliar": round(total_kap / 1e9, 2),
+            "total_laba_miliar": round(total_laba / 1e9, 2),
+            "jumlah_emiten_dihitung": len(pe_ratios),
+            "total_emiten_tercatat": len(rows)
         }, indent=2)
     except Exception as e:
         return json.dumps({"status": "error", "message": str(e)})
 
 def tool_calculate_sector_index(start_date: str, end_date: str, sector_code: str = "*", base_value: float = 100.0, cap: float = CAP_DEFAULT) -> str:
-    """Menghitung Indeks Sektoral IDX-IC resmi (Capped Free-Float Market Cap 9% Weighted) dari rentang tanggal.
-    Parameter:
-    - start_date: YYYY-MM-DD
-    - end_date: YYYY-MM-DD
-    - sector_code: Kode sektor A-K, atau '*' untuk seluruh pasar/IHSG
-    - base_value: Nilai awal indeks pada hari pertama (default 100.0)
-    - cap: Batas pangkas bobot per emiten (default 0.09)
-    """
+    """Menghitung Indeks Sektoral IDX-IC resmi (Capped Free-Float Market Cap 9% Weighted) dari rentang tanggal."""
     try:
         conn = get_db_connection()
         with conn.cursor() as cursor:
@@ -290,7 +322,6 @@ def tool_calculate_sector_index(start_date: str, end_date: str, sector_code: str
         if not all_rows:
             return json.dumps({"status": "error", "message": f"Tidak ada data antara {start_date} dan {end_date}"})
 
-        # Kelompokkan per tanggal
         days_map = collections.defaultdict(list)
         for r in all_rows:
             tgl = str(r["date"])
@@ -314,18 +345,13 @@ def tool_calculate_sector_index(start_date: str, end_date: str, sector_code: str
             cons = days_map[tgl_str]
             harga_lalu = {k["kode"]: k["lalu"] for k in cons}
 
-            # Evaluasi mayor (Feb, Mei, Agu, Nov)
             needs_eval = (adj is None or (is_eval_month(tgl.year, tgl.month) and (tgl.year, tgl.month) != current_period))
             if needs_eval:
                 adj = calculate_adj_shares(cons, harga_lalu, cap)
                 current_period = (tgl.year, tgl.month)
 
             eligible = [k for k in cons if k["kode"] in yesterday_stocks] if yesterday_stocks else cons
-
-            if sector_code != "*":
-                eligible_sec = [k for k in eligible if k["sektor"] == sector_code.upper()]
-            else:
-                eligible_sec = eligible
+            eligible_sec = [k for k in eligible if k["sektor"] == sector_code.upper()] if sector_code != "*" else eligible
 
             if eligible_sec:
                 sum_kini = sum(adj.get(x["kode"], x["ff"]) * x["tutup"] for x in eligible_sec)
@@ -335,14 +361,12 @@ def tool_calculate_sector_index(start_date: str, end_date: str, sector_code: str
                 r_daily = 0.0
 
             current_index_level *= (1.0 + r_daily)
-
             index_series.append({
                 "tanggal": tgl_str,
                 "jumlah_emiten": len(eligible_sec),
                 "return_harian_pct": round(r_daily * 100, 4),
                 "nilai_indeks": round(current_index_level, 4)
             })
-
             yesterday_stocks = {k["kode"] for k in cons}
 
         return json.dumps({
@@ -358,8 +382,48 @@ def tool_calculate_sector_index(start_date: str, end_date: str, sector_code: str
     except Exception as e:
         return json.dumps({"status": "error", "message": str(e)})
 
+def tool_get_stock_eod(date: Optional[str] = None, ticker: Optional[str] = None, sector_code: Optional[str] = None, limit: int = 50) -> str:
+    try:
+        conn = get_db_connection()
+        with conn.cursor() as cursor:
+            if not date:
+                cursor.execute("SELECT MAX(date) as latest_date FROM stock_prices")
+                row = cursor.fetchone()
+                date = str(row["latest_date"]) if row and row["latest_date"] else datetime.date.today().isoformat()
+
+            query = """
+                SELECT sp.date, sp.kode, sp.close, sp.last_price as prev, sp.open, sp.high, sp.low,
+                       sp.volume, sp.value, sp.listed_shares, sp.weight_for_index, sp.sector_code,
+                       ms.name as company_name, ms.sector, ms.sub_industry
+                FROM stock_prices sp
+                LEFT JOIN master_stocks ms ON ms.code = sp.kode
+                WHERE sp.date = %s
+            """
+            params = [date]
+            if ticker:
+                query += " AND sp.kode = %s"
+                params.append(ticker.upper())
+            if sector_code and sector_code != "*":
+                query += " AND (sp.sector_code = %s OR ms.sector LIKE %s)"
+                params.append(sector_code.upper())
+                params.append(f"%{SEKTOR_MAP.get(sector_code, '')}%")
+
+            query += " ORDER BY sp.value DESC LIMIT %s"
+            params.append(limit)
+            cursor.execute(query, params)
+            rows = cursor.fetchall()
+        conn.close()
+
+        return json.dumps({
+            "status": "success",
+            "date": date,
+            "count": len(rows),
+            "data": rows
+        }, default=str, indent=2)
+    except Exception as e:
+        return json.dumps({"status": "error", "message": str(e)})
+
 def tool_query_financials(ticker: str) -> str:
-    """Mengambil ringkasan laporan keuangan dan rasio fundamental emiten dari database Avenir."""
     try:
         conn = get_db_connection()
         with conn.cursor() as cursor:
@@ -384,14 +448,11 @@ def tool_query_financials(ticker: str) -> str:
     except Exception as e:
         return json.dumps({"status": "error", "message": str(e)})
 
-def tool_update_terminal_sector_data(sector_code: str, note: str = "") -> str:
-    """Menginstruksikan Avenir Terminal untuk memperbarui data indeks sektor dan memicu rebuild dataset terminal."""
+def tool_update_terminal_sector_data(sector_code: str = "*", note: str = "") -> str:
     try:
-        # Panggil artisan terminal:build-data
         artisan_path = Path(__file__).resolve().parent.parent.parent / "artisan"
         cmd = f"php {artisan_path} terminal:build-data"
         exit_code = os.system(cmd)
-
         return json.dumps({
             "status": "success",
             "message": f"Dataset Avenir Terminal berhasil di-rebuild untuk sektor {SEKTOR_MAP.get(sector_code, sector_code)}",
@@ -403,42 +464,34 @@ def tool_update_terminal_sector_data(sector_code: str, note: str = "") -> str:
         return json.dumps({"status": "error", "message": str(e)})
 
 def tool_run_safe_select_query(query: str) -> str:
-    """Menjalankan query SELECT read-only untuk verifikasi data (DILARANG query DROP/DELETE/UPDATE/INSERT)."""
     clean_q = query.strip()
     if not clean_q.upper().startswith("SELECT"):
-        return json.dumps({"status": "error", "message": "Hanya query SELECT yang diperbolehkan demi keamanan."})
+        return json.dumps({"status": "error", "message": "Hanya query SELECT yang diizinkan."})
     
-    # Blokir potensi manipulasi berbahaya
-    forbidden = ["DROP", "DELETE", "UPDATE", "INSERT", "ALTER", "TRUNCATE", "REPLACE", "GRANT", "REVOKE"]
+    forbidden = ["DROP", "DELETE", "UPDATE", "INSERT", "ALTER", "TRUNCATE", "REPLACE"]
     for f in forbidden:
         if f in clean_q.upper().split():
-            return json.dumps({"status": "error", "message": f"Klausa '{f}' dilarang dalam mode read-only."})
+            return json.dumps({"status": "error", "message": f"Klausa '{f}' dilarang."})
 
     try:
         conn = get_db_connection()
         with conn.cursor() as cursor:
-            # Pastikan ada limit
             if "LIMIT" not in clean_q.upper():
-                clean_q += " LIMIT 100"
+                clean_q += " LIMIT 50"
             cursor.execute(clean_q)
             rows = cursor.fetchall()
         conn.close()
-
-        return json.dumps({
-            "status": "success",
-            "row_count": len(rows),
-            "data": rows
-        }, default=str, indent=2)
+        return json.dumps({"status": "success", "count": len(rows), "data": rows}, default=str, indent=2)
     except Exception as e:
         return json.dumps({"status": "error", "message": str(e)})
 
 
-# Daftarkan ke FastMCP jika ada
 if mcp:
     mcp.tool()(tool_list_sectors)
-    mcp.tool()(tool_get_stock_eod)
-    mcp.tool()(tool_get_sector_constituents_weights)
+    mcp.tool()(tool_get_sector_pe_distribution)
+    mcp.tool()(tool_calculate_sector_pe_ratio)
     mcp.tool()(tool_calculate_sector_index)
+    mcp.tool()(tool_get_stock_eod)
     mcp.tool()(tool_query_financials)
     mcp.tool()(tool_update_terminal_sector_data)
     mcp.tool()(tool_run_safe_select_query)
@@ -447,13 +500,10 @@ if mcp:
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "test":
         print("=== Avenir MCP Server Test Mode ===")
-        print("Sectors list:")
         print(tool_list_sectors())
-        print("\nGet EOD:")
-        print(tool_get_stock_eod(limit=2))
         sys.exit(0)
     
     if mcp:
         mcp.run()
     else:
-        print("Avenir MCP Server Ready. Jalankan dengan FastMCP runner atau tambahkan 'test' argumen.")
+        print("Avenir MCP Server Ready.")
