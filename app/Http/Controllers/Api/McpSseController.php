@@ -43,6 +43,19 @@ class McpSseController extends Controller
         $sessionId = uniqid('avenir_mcp_', true);
 
         return response()->stream(function () use ($sessionId, $request) {
+            // Disable output compression and send initial buffer padding for proxy/Apache
+            if (function_exists('apache_setenv')) {
+                @apache_setenv('no-gzip', '1');
+            }
+            @ini_set('zlib.output_compression', '0');
+            @ini_set('implicit_flush', '1');
+
+            echo ":" . str_repeat(" ", 4096) . "\n\n";
+            if (ob_get_level() > 0) {
+                @ob_flush();
+            }
+            flush();
+
             // Send endpoint event to inform Claude where to POST messages
             $messageUrl = url("/api/mcp/messages?sessionId={$sessionId}");
             echo "event: endpoint\n";
