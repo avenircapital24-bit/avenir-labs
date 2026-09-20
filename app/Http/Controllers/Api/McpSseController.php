@@ -348,20 +348,6 @@ class McpSseController extends Controller
         }
     }
 
-    private array $namaSektorEnToId = [
-        'Energy' => 'Energi',
-        'Basic Materials' => 'Barang Baku',
-        'Industrials' => 'Perindustrian',
-        'Consumer Non-Cyclicals' => 'Konsumen Primer',
-        'Consumer Cyclicals' => 'Konsumen Nonprimer',
-        'Healthcare' => 'Kesehatan',
-        'Financials' => 'Keuangan',
-        'Properties & Real Estate' => 'Properti & Real Estat',
-        'Technology' => 'Teknologi',
-        'Infrastructures' => 'Infrastruktur',
-        'Transportation & Logistic' => 'Transportasi & Logistik',
-    ];
-
     /**
      * Tool: Distribusi Sektor P/E (Sesuai distribusi_sektor-1.py)
      */
