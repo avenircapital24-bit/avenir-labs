@@ -40,9 +40,10 @@ Route::get('/avenir-terminal', [\App\Http\Controllers\DeskBriefController::class
     ->name('avenir-terminal');
 
 // Remote MCP (Model Context Protocol) Endpoints untuk Claude Connector
-Route::get('/api/mcp/sse', [\App\Http\Controllers\Api\McpSseController::class, 'handleSse'])->name('api.mcp.sse');
-Route::post('/api/mcp/messages', [\App\Http\Controllers\Api\McpSseController::class, 'handleMessage'])->name('api.mcp.messages');
-Route::match(['GET', 'POST'], '/api/mcp', [\App\Http\Controllers\Api\McpSseController::class, 'handleMessage'])->name('api.mcp.root');
+Route::match(['GET', 'HEAD'], '/api/mcp/sse', [\App\Http\Controllers\Api\McpSseController::class, 'handleSse'])->name('api.mcp.sse');
+Route::match(['POST', 'OPTIONS'], '/api/mcp/sse', [\App\Http\Controllers\Api\McpSseController::class, 'handleMessage']);
+Route::match(['POST', 'GET', 'OPTIONS', 'HEAD'], '/api/mcp/messages', [\App\Http\Controllers\Api\McpSseController::class, 'handleMessage'])->name('api.mcp.messages');
+Route::match(['GET', 'POST', 'OPTIONS', 'HEAD'], '/api/mcp', [\App\Http\Controllers\Api\McpSseController::class, 'handleMessage'])->name('api.mcp.root');
 
 // Protected Routes (Memerlukan Login)
 Route::middleware(['auth'])->group(function () {

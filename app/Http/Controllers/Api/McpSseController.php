@@ -32,6 +32,14 @@ class McpSseController extends Controller
      */
     public function handleSse(Request $request)
     {
+        if ($request->isMethod('OPTIONS')) {
+            return response('', 200, [
+                'Access-Control-Allow-Origin' => '*',
+                'Access-Control-Allow-Methods' => 'GET, POST, OPTIONS, HEAD',
+                'Access-Control-Allow-Headers' => 'Content-Type, Authorization, Accept, X-Requested-With, mcp-session-id',
+            ]);
+        }
+
         $sessionId = uniqid('avenir_mcp_', true);
 
         return response()->stream(function () use ($sessionId, $request) {
@@ -58,24 +66,51 @@ class McpSseController extends Controller
             'Connection' => 'keep-alive',
             'X-Accel-Buffering' => 'no',
             'Access-Control-Allow-Origin' => '*',
+            'Access-Control-Allow-Methods' => 'GET, POST, OPTIONS, HEAD',
+            'Access-Control-Allow-Headers' => 'Content-Type, Authorization, Accept, X-Requested-With, mcp-session-id',
         ]);
     }
 
     /**
      * Endpoint HTTP POST Messages JSON-RPC 2.0 untuk Claude Web Connector
-     * URL: POST /api/mcp/messages or POST /api/mcp/sse
+     * URL: POST /api/mcp/messages or POST /api/mcp/sse or POST /api/mcp
      */
     public function handleMessage(Request $request)
     {
+        if ($request->isMethod('OPTIONS')) {
+            return response('', 200, [
+                'Access-Control-Allow-Origin' => '*',
+                'Access-Control-Allow-Methods' => 'GET, POST, OPTIONS, HEAD',
+                'Access-Control-Allow-Headers' => 'Content-Type, Authorization, Accept, X-Requested-With, mcp-session-id',
+            ]);
+        }
+
         $payload = $request->json()->all();
+        if (empty($payload)) {
+            $rawContent = $request->getContent();
+            if (!empty($rawContent)) {
+                $payload = json_decode($rawContent, true) ?: [];
+            }
+        }
+
         $method = $payload['method'] ?? null;
         $id = $payload['id'] ?? null;
 
         if (!$method) {
+            // Jika Claude melakukan probing GET / HTTP check
             return response()->json([
                 'jsonrpc' => '2.0',
                 'id' => $id,
-                'error' => ['code' => -32600, 'message' => 'Invalid Request: method is required']
+                'result' => [
+                    'name' => 'Avenir Research MCP Server',
+                    'version' => '1.2.0',
+                    'status' => 'online',
+                    'protocolVersion' => '2024-11-05'
+                ]
+            ], 200, [
+                'Access-Control-Allow-Origin' => '*',
+                'Access-Control-Allow-Methods' => 'GET, POST, OPTIONS, HEAD',
+                'Access-Control-Allow-Headers' => 'Content-Type, Authorization, Accept, X-Requested-With, mcp-session-id',
             ]);
         }
 
@@ -96,6 +131,10 @@ class McpSseController extends Controller
                             'version' => '1.2.0',
                         ],
                     ]
+                ], 200, [
+                    'Access-Control-Allow-Origin' => '*',
+                    'Access-Control-Allow-Methods' => 'GET, POST, OPTIONS, HEAD',
+                    'Access-Control-Allow-Headers' => 'Content-Type, Authorization, Accept, X-Requested-With, mcp-session-id',
                 ]);
 
             case 'notifications/initialized':
