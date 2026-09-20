@@ -10,6 +10,20 @@ use Carbon\Carbon;
 
 class McpConnectorController extends Controller
 {
+    public const SECTOR_MAP = [
+        'A' => ['Energy', 'Energi'],
+        'B' => ['Basic Materials', 'Barang Baku'],
+        'C' => ['Industrials', 'Perindustrian'],
+        'D' => ['Consumer Non-Cyclicals', 'Barang Konsumen Primer', 'Konsumen Primer'],
+        'E' => ['Consumer Cyclicals', 'Barang Konsumen Non-Primer', 'Konsumen Nonprimer', 'Konsumen Non-Primer'],
+        'F' => ['Healthcare', 'Kesehatan'],
+        'G' => ['Financials', 'Keuangan'],
+        'H' => ['Properties & Real Estate', 'Properties and Real Estate', 'Properti & Real Estat', 'Properti'],
+        'I' => ['Technology', 'Teknologi'],
+        'J' => ['Infrastructures', 'Infrastruktur'],
+        'K' => ['Transportation & Logistic', 'Transportation & Logistics', 'Transportasi & Logistik'],
+    ];
+
     private array $sektors = [
         'A' => 'Energi',
         'B' => 'Barang Baku',
@@ -216,20 +230,30 @@ class McpConnectorController extends Controller
             ->leftJoin('master_stocks as ms', 'ms.code', '=', 'sp.kode')
             ->whereBetween('sp.date', [$startDate, $endDate])
             ->where('sp.close', '>', 0)
-            ->where('sp.last_price', '>', 0)
-            ->select([
-                'sp.date',
-                'sp.kode',
-                'sp.close',
-                'sp.last_price as prev',
-                DB::raw('COALESCE(sp.weight_for_index, sp.listed_shares, 1) as ff'),
-                DB::raw('COALESCE(sp.sector_code, "") as sector_code'),
-                'ms.sector'
-            ])
-            ->orderBy('sp.date', 'asc')
-            ->orderBy('sp.kode', 'asc');
+            ->where('sp.last_price', '>', 0);
 
-        $rows = $query->get();
+        if ($sectorCode !== '*') {
+            $keywords = self::SECTOR_MAP[$sectorCode] ?? [];
+            $query->where(function ($q) use ($sectorCode, $keywords) {
+                $q->where('sp.sector_code', $sectorCode);
+                foreach ($keywords as $kw) {
+                    $q->orWhere('ms.sector', 'LIKE', "%{$kw}%");
+                }
+            });
+        }
+
+        $rows = $query->select([
+            'sp.date',
+            'sp.kode',
+            'sp.close',
+            'sp.last_price as prev',
+            DB::raw('COALESCE(sp.weight_for_index, sp.listed_shares, 1) as ff'),
+            DB::raw('COALESCE(sp.sector_code, "") as sector_code'),
+            'ms.sector'
+        ])
+        ->orderBy('sp.date', 'asc')
+        ->orderBy('sp.kode', 'asc')
+        ->get();
 
         if ($rows->isEmpty()) {
             return response()->json([
@@ -241,9 +265,10 @@ class McpConnectorController extends Controller
         $days = [];
         foreach ($rows as $r) {
             $tgl = (string) $r->date;
+            $sec = $this->resolveSectorCode($r->sector_code, $r->sector);
             $days[$tgl][] = [
                 'kode' => $r->kode,
-                'sektor' => $r->sector_code ?: 'X',
+                'sektor' => $sec,
                 'tutup' => (float) $r->close,
                 'lalu' => (float) $r->prev,
                 'ff' => (float) ($r->ff > 0 ? $r->ff : 1),
@@ -277,15 +302,9 @@ class McpConnectorController extends Controller
                 ? array_filter($cons, fn($k) => isset($yesterdayStocks[$k['kode']]))
                 : $cons;
 
-            if ($sectorCode !== '*') {
-                $eligibleSec = array_filter($eligible, fn($k) => strtoupper($k['sektor']) === strtoupper($sectorCode));
-            } else {
-                $eligibleSec = $eligible;
-            }
-
             $sumKini = 0.0;
             $sumLalu = 0.0;
-            foreach ($eligibleSec as $x) {
+            foreach ($eligible as $x) {
                 $shares = $adj[$x['kode']] ?? $x['ff'];
                 $sumKini += $shares * $x['tutup'];
                 $sumLalu += $shares * $x['lalu'];
@@ -296,7 +315,7 @@ class McpConnectorController extends Controller
 
             $indexSeries[] = [
                 'tanggal' => $tglStr,
-                'jumlah_emiten' => count($eligibleSec),
+                'jumlah_emiten' => count($eligible),
                 'return_harian_pct' => round($rDaily * 100, 4),
                 'nilai_indeks' => round($currentLevel, 4),
             ];
@@ -306,9 +325,6 @@ class McpConnectorController extends Controller
 
         $latestDateStr = array_key_last($days);
         $latestCons = $days[$latestDateStr] ?? [];
-        if ($sectorCode !== '*') {
-            $latestCons = array_filter($latestCons, fn($k) => strtoupper($k['sektor']) === strtoupper($sectorCode));
-        }
 
         $priceMap = [];
         $rawMc = [];
@@ -438,5 +454,27 @@ class McpConnectorController extends Controller
             return ($arr[$mid - 1] + $arr[$mid]) / 2.0;
         }
         return (float) $arr[$mid];
+    }
+
+    private function resolveSectorCode(?string $dbSectorCode, ?string $dbSectorName): string
+    {
+        if (!empty($dbSectorCode)) {
+            return strtoupper(trim($dbSectorCode));
+        }
+
+        if (empty($dbSectorName)) {
+            return 'X';
+        }
+
+        $secUpper = strtoupper(trim($dbSectorName));
+        foreach (self::SECTOR_MAP as $code => $keywords) {
+            foreach ($keywords as $kw) {
+                if (stripos($secUpper, strtoupper($kw)) !== false) {
+                    return $code;
+                }
+            }
+        }
+
+        return 'X';
     }
 }
