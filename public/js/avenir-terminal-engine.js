@@ -9757,17 +9757,12 @@ function drawValuation(code) {
 
   if ($('vlRank')) {
     const mn = { pe: 'P/E', pbv: 'P/BV', ps: 'P/S' }[key];
-    const mv = me ? me[key] : null;
     const rugiCount = mem.length - validPeers.length;
     const groupText = level === 'sec' ? targetSector : (targetSubInd || targetSector || '—');
 
     $('vlRank').innerHTML =
       `<div class="vl-kpi"><span class="k">Peringkat termurah</span><span class="v">${rank ? rank.r : '—'}<em> / ${validPeers.length}</em></span>` +
-      `<span class="s">${rank ? `Peringkat termurah ${rank.r} dari ${validPeers.length} emiten berlaba. ${rugiCount > 0 ? `${rugiCount} lainnya merugi.` : ''}` : `${mn} di ${groupText}`}</span></div>` +
-      `<div class="vl-bars">` +
-      `<div class="vb"><span>${code}</span><i style="width:${mv && md ? Math.min(100, Math.max(8, mv / Math.max(mv, md) * 100)) : 0}%;background:#F0EAD9"></i><b style="color:#F0EAD9">${mv ? nf(mv) + '×' : '—'}</b></div>` +
-      `<div class="vb"><span>Industri</span><i style="width:${mv && md ? Math.min(100, Math.max(8, md / Math.max(mv, md) * 100)) : 0}%;background:#E09A63"></i><b style="color:#E09A63">${md ? nf(md) + '×' : '—'}</b></div>` +
-      `</div>`;
+      `<span class="s">${rank ? `Peringkat termurah ${rank.r} dari ${validPeers.length} emiten berlaba. ${rugiCount > 0 ? `${rugiCount} lainnya merugi.` : ''}` : `${mn} di ${groupText}`}</span></div>`;
   }
 
   if (has && $('vlScatter')) {
