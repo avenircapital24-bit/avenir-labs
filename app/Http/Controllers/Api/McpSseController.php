@@ -54,7 +54,8 @@ class McpSseController extends Controller
             @ini_set('zlib.output_compression', '0');
             @ini_set('implicit_flush', '1');
 
-            // Send initial endpoint event
+            // Send 8KB padding to immediately bypass proxy and Apache output buffers
+            echo ":" . str_repeat(" ", 8192) . "\n\n";
             $messageUrl = url("/api/mcp/messages?sessionId={$sessionId}");
             echo "event: endpoint\n";
             echo "data: " . $messageUrl . "\n\n";
