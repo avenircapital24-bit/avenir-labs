@@ -335,13 +335,27 @@ class McpSseController extends Controller
         }
     }
 
+    private array $namaSektorEnToId = [
+        'Energy' => 'Energi',
+        'Basic Materials' => 'Barang Baku',
+        'Industrials' => 'Perindustrian',
+        'Consumer Non-Cyclicals' => 'Konsumen Primer',
+        'Consumer Cyclicals' => 'Konsumen Nonprimer',
+        'Healthcare' => 'Kesehatan',
+        'Financials' => 'Keuangan',
+        'Properties & Real Estate' => 'Properti & Real Estat',
+        'Technology' => 'Teknologi',
+        'Infrastructures' => 'Infrastruktur',
+        'Transportation & Logistic' => 'Transportasi & Logistik',
+    ];
+
     /**
-     * Tool: Distribusi Sektor P/E (Sesuai distribusi_sektor.py)
+     * Tool: Distribusi Sektor P/E (Sesuai distribusi_sektor-1.py)
      */
     private function toolGetSectorPeDistribution(array $args): array
     {
         $ticker = strtoupper(trim($args['ticker'] ?? 'AADI'));
-        $level = $args['level'] ?? 'sub';
+        $level = strtolower(trim($args['level'] ?? 'sub'));
         $date = $args['date'] ?? DB::table('stock_prices')->max('date');
 
         // Cari data master emiten fokus
@@ -350,8 +364,10 @@ class McpSseController extends Controller
             return ['status' => 'error', 'message' => "Emiten {$ticker} tidak ditemukan di master stock."];
         }
 
-        $subIndustry = $focusStock->sub_industry ?: $focusStock->sector;
-        $sectorName = $focusStock->sector;
+        $sectorRaw = $focusStock->sector ?: '';
+        $sectorIdName = $this->namaSektorEnToId[$sectorRaw] ?? $sectorRaw;
+        $subIndustry = $focusStock->sub_industry ?: $sectorRaw;
+        $subIndustryCode = $focusStock->sub_industry_code ?: '';
 
         // Ambil semua emiten dalam sub-industri atau sektor yang sama
         $query = DB::table('master_stocks as ms')
@@ -365,10 +381,18 @@ class McpSseController extends Controller
             });
 
         if ($level === 'sektor' || empty($subIndustry)) {
-            $query->where('ms.sector', $sectorName);
-            $groupName = "Sektor {$sectorName}";
+            $query->where(function ($q) use ($sectorRaw, $sectorIdName) {
+                $q->where('ms.sector', $sectorRaw)
+                  ->orWhere('ms.sector', $sectorIdName);
+            });
+            $groupName = "Sektor {$sectorIdName}";
         } else {
-            $query->where('ms.sub_industry', $subIndustry);
+            $query->where(function ($q) use ($subIndustry, $subIndustryCode) {
+                $q->where('ms.sub_industry', $subIndustry);
+                if (!empty($subIndustryCode)) {
+                    $q->orWhere('ms.sub_industry_code', $subIndustryCode);
+                }
+            });
             $groupName = "Sub-Industri {$subIndustry}";
         }
 
@@ -387,6 +411,8 @@ class McpSseController extends Controller
         $semua = [];
         $berlaba = [];
         $rugi = [];
+        $diLuarSumbu = []; // P/E > 70
+        $xMaks = 70.0;
 
         foreach ($rows as $r) {
             $close = (float) ($r->close > 0 ? $r->close : 0);
@@ -407,6 +433,9 @@ class McpSseController extends Controller
                 ];
                 $berlaba[] = $item;
                 $semua[] = $item;
+                if ($pe > $xMaks) {
+                    $diLuarSumbu[] = $item;
+                }
             } else {
                 $item = [
                     'kode' => $r->kode,
@@ -439,28 +468,42 @@ class McpSseController extends Controller
             }
         }
 
+        $totalBerlaba = count($berlaba);
+        $posisi = 'Tengah';
+        if ($peringkat !== null && $totalBerlaba > 0) {
+            if ($peringkat <= $totalBerlaba / 3) {
+                $posisi = 'Termurah (Undervalued)';
+            } elseif ($peringkat > (2 * $totalBerlaba) / 3) {
+                $posisi = 'Termahal (Overvalued)';
+            }
+        }
+
         return [
             'status' => 'success',
             'emiten_fokus' => $ticker,
             'grup' => $groupName,
+            'level' => $level,
             'tanggal' => $date,
-            'pe_fokus' => $peFokus,
-            'median_industri' => round($medianIndustri, 2),
-            'peringkat_termurah' => $peringkat ? "{$peringkat} dari " . count($berlaba) . " emiten berlaba" : "Merugi/Tidak memiliki P/E positif",
+            'pe_ttm' => $peFokus,
+            'peringkat_termurah' => $peringkat ? "{$peringkat} / {$totalBerlaba}" : "Merugi/Tidak memiliki P/E positif",
+            'posisi_valuasi' => $posisi,
+            'median_industri' => $medianIndustri ? round($medianIndustri, 2) : null,
+            'emiten_merugi_count' => count($rugi),
+            'emiten_luar_sumbu_count' => count($diLuarSumbu),
             'total_emiten' => count($semua),
-            'jumlah_berlaba' => count($berlaba),
-            'jumlah_merugi' => count($rugi),
+            'jumlah_berlaba' => $totalBerlaba,
             'emiten_berlaba' => $berlaba,
-            'emiten_merugi' => $rugi
+            'emiten_merugi' => $rugi,
+            'emiten_luar_sumbu' => $diLuarSumbu,
         ];
     }
 
     /**
-     * Tool: Kalkulasi P/E Sektor Harian Agregat (pe_sektor_harian.py)
+     * Tool: Kalkulasi P/E Sektor Harian Agregat (pe_sektor_harian-1.py)
      */
     private function toolCalculateSectorPeRatio(array $args): array
     {
-        $sectorCode = $args['sector_code'] ?? '*';
+        $sectorCode = trim($args['sector_code'] ?? '*');
         $metode = $args['metode'] ?? 'ff_laba';
         $date = $args['date'] ?? DB::table('stock_prices')->max('date');
 
@@ -473,11 +516,27 @@ class McpSseController extends Controller
             ->where('sp.date', $date)
             ->where('sp.close', '>', 0);
 
-        if ($sectorCode !== '*') {
-            $query->where(function ($q) use ($sectorCode) {
-                $q->where('sp.sector_code', strtoupper($sectorCode))
-                  ->orWhere('ms.sector', 'LIKE', '%' . ($this->sektors[$sectorCode] ?? $sectorCode) . '%');
-            });
+        $targetName = 'Seluruh Pasar / IHSG';
+
+        if ($sectorCode !== '*' && strtoupper($sectorCode) !== 'IHSG' && strtoupper($sectorCode) !== 'PASAR') {
+            // Cek apakah sectorCode adalah 1 huruf sektor (A-K)
+            if (isset($this->sektors[strtoupper($sectorCode)])) {
+                $codeChar = strtoupper($sectorCode);
+                $indName = $this->sektors[$codeChar];
+                $targetName = "Sektor {$indName} ({$codeChar})";
+                $query->where(function ($q) use ($codeChar, $indName) {
+                    $q->where('sp.sector_code', $codeChar)
+                      ->orWhere('ms.sector', 'LIKE', "%{$indName}%");
+                });
+            } else {
+                // Sub-industri nama atau sub_industry_code
+                $targetName = "Sub-Industri {$sectorCode}";
+                $query->where(function ($q) use ($sectorCode) {
+                    $q->where('ms.sub_industry', 'LIKE', "%{$sectorCode}%")
+                      ->orWhere('ms.sub_industry_code', $sectorCode)
+                      ->orWhere('ms.sector', 'LIKE', "%{$sectorCode}%");
+                });
+            }
         }
 
         $rows = $query->select([
@@ -517,13 +576,13 @@ class McpSseController extends Controller
 
         return [
             'status' => 'success',
-            'sektor' => $this->sektors[$sectorCode] ?? $sectorCode,
+            'kelompok' => $targetName,
             'tanggal' => $date,
             'metode' => $metode,
-            'pe_sektor' => $peSektor ? round($peSektor, 2) : null,
+            'pe_agregat' => $peSektor ? round($peSektor, 2) : null,
             'total_kapitalisasi_miliar' => round($totalKap / 1e9, 2),
             'total_laba_miliar' => round($totalLaba / 1e9, 2),
-            'jumlah_emiten_dihitung' => $validCount,
+            'jumlah_emiten_berlaba_dihitung' => $validCount,
             'total_emiten_tercatat' => count($rows)
         ];
     }
