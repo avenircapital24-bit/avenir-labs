@@ -402,7 +402,7 @@ class McpSseController extends Controller
             'ms.sub_industry',
             'sp.close',
             DB::raw('COALESCE(sp.listed_shares, 1) as listed_shares'),
-            DB::raw('COALESCE(ef.eps, 0) as eps'),
+            DB::raw('COALESCE(ef.eps, ms.eps, 0) as eps'),
             'ef.year',
             'ef.period'
         ])->get();
@@ -410,6 +410,7 @@ class McpSseController extends Controller
         $semua = [];
         $berlaba = [];
         $rugi = [];
+        $kosong = [];
         $diLuarSumbu = []; // P/E > 70
         $xMaks = 70.0;
 
@@ -435,7 +436,7 @@ class McpSseController extends Controller
                 if ($pe > $xMaks) {
                     $diLuarSumbu[] = $item;
                 }
-            } else {
+            } elseif ($close > 0 && $eps < 0) {
                 $item = [
                     'kode' => $r->kode,
                     'nama' => $r->company_name,
@@ -443,9 +444,21 @@ class McpSseController extends Controller
                     'eps' => $eps,
                     'pe' => null,
                     'market_cap_triliun' => round($mcTriliun, 2),
-                    'status' => 'Merugi / Data EPS Kosong'
+                    'status' => 'Merugi'
                 ];
                 $rugi[] = $item;
+                $semua[] = $item;
+            } else {
+                $item = [
+                    'kode' => $r->kode,
+                    'nama' => $r->company_name,
+                    'harga' => $close,
+                    'eps' => 0,
+                    'pe' => null,
+                    'market_cap_triliun' => round($mcTriliun, 2),
+                    'status' => 'Data Laporan Keuangan Belum Tersedia'
+                ];
+                $kosong[] = $item;
                 $semua[] = $item;
             }
         }
@@ -484,15 +497,17 @@ class McpSseController extends Controller
             'level' => $level,
             'tanggal' => $date,
             'pe_ttm' => $peFokus,
-            'peringkat_termurah' => $peringkat ? "{$peringkat} / {$totalBerlaba}" : "Merugi/Tidak memiliki P/E positif",
+            'peringkat_termurah' => $peringkat ? "{$peringkat} / {$totalBerlaba}" : "Merugi/Data Kosong",
             'posisi_valuasi' => $posisi,
             'median_industri' => $medianIndustri ? round($medianIndustri, 2) : null,
             'emiten_merugi_count' => count($rugi),
+            'emiten_data_kosong_count' => count($kosong),
             'emiten_luar_sumbu_count' => count($diLuarSumbu),
             'total_emiten' => count($semua),
             'jumlah_berlaba' => $totalBerlaba,
             'emiten_berlaba' => $berlaba,
             'emiten_merugi' => $rugi,
+            'emiten_data_kosong' => $kosong,
             'emiten_luar_sumbu' => $diLuarSumbu,
         ];
     }
@@ -568,7 +583,7 @@ class McpSseController extends Controller
             'sp.close',
             DB::raw('COALESCE(sp.weight_for_index, sp.listed_shares, 1) as ff'),
             DB::raw('COALESCE(sp.listed_shares, 1) as listed'),
-            DB::raw('COALESCE(ef.eps, 0) as eps')
+            DB::raw('COALESCE(ef.eps, ms.eps, 0) as eps')
         ])->get();
 
         $totalKap = 0.0;
@@ -666,6 +681,23 @@ class McpSseController extends Controller
             ->orderBy('period', 'desc')
             ->limit(10)
             ->get();
+
+        if ($rows->isEmpty()) {
+            $master = DB::table('master_stocks')->where('code', $ticker)->first();
+            if ($master && $master->eps !== null) {
+                $rows = collect([
+                    [
+                        'kode' => $master->code,
+                        'year' => date('Y', strtotime($master->fs_date ?: 'now')),
+                        'period' => 'TTM (Master Stock)',
+                        'eps' => (float) $master->eps,
+                        'book_value' => (float) $master->book_value,
+                        'roe' => (float) $master->roe,
+                        'fs_date' => $master->fs_date
+                    ]
+                ]);
+            }
+        }
 
         return [
             'status' => 'success',
