@@ -87,12 +87,16 @@ class McpSseController extends Controller
      */
     public function handleMessage(Request $request)
     {
+        $headers = [
+            'Access-Control-Allow-Origin' => '*',
+            'Access-Control-Allow-Methods' => 'GET, POST, DELETE, OPTIONS, HEAD',
+            'Access-Control-Allow-Headers' => 'Content-Type, Accept, Authorization, mcp-session-id, MCP-Protocol-Version, Mcp-Method, Mcp-Name',
+            'Access-Control-Expose-Headers' => 'mcp-session-id',
+            'Access-Control-Max-Age' => '86400',
+        ];
+
         if ($request->isMethod('OPTIONS')) {
-            return response('', 200, [
-                'Access-Control-Allow-Origin' => '*',
-                'Access-Control-Allow-Methods' => 'GET, POST, OPTIONS, HEAD',
-                'Access-Control-Allow-Headers' => 'Content-Type, Authorization, Accept, X-Requested-With, mcp-session-id',
-            ]);
+            return response('', 200, $headers);
         }
 
         $payload = $request->json()->all();
@@ -106,9 +110,9 @@ class McpSseController extends Controller
         $method = $payload['method'] ?? null;
         $id = $payload['id'] ?? null;
 
+        // Probing tanpa method
         if (!$method) {
-            // Jika Claude melakukan probing GET / HTTP check
-            return response()->json([
+            $responseData = [
                 'jsonrpc' => '2.0',
                 'id' => $id,
                 'result' => [
@@ -117,61 +121,62 @@ class McpSseController extends Controller
                     'status' => 'online',
                     'protocolVersion' => '2024-11-05'
                 ]
-            ], 200, [
-                'Access-Control-Allow-Origin' => '*',
-                'Access-Control-Allow-Methods' => 'GET, POST, OPTIONS, HEAD',
-                'Access-Control-Allow-Headers' => 'Content-Type, Authorization, Accept, X-Requested-With, mcp-session-id',
-            ]);
+            ];
+            return $this->formatMcpResponse($request, $responseData, 200, $headers);
         }
 
         switch ($method) {
             case 'initialize':
-                return response()->json([
+                $responseData = [
                     'jsonrpc' => '2.0',
                     'id' => $id,
                     'result' => [
                         'protocolVersion' => '2024-11-05',
                         'capabilities' => [
                             'tools' => ['listChanged' => true],
-                            'resources' => [],
-                            'prompts' => [],
+                            'resources' => (object)[],
+                            'prompts' => (object)[],
                         ],
                         'serverInfo' => [
-                            'name' => 'Avenir Research MCP Server',
+                            'name' => 'avenir-mcp',
                             'version' => '1.2.0',
                         ],
                     ]
-                ], 200, [
-                    'Access-Control-Allow-Origin' => '*',
-                    'Access-Control-Allow-Methods' => 'GET, POST, OPTIONS, HEAD',
-                    'Access-Control-Allow-Headers' => 'Content-Type, Authorization, Accept, X-Requested-With, mcp-session-id',
-                ]);
+                ];
+                return $this->formatMcpResponse($request, $responseData, 200, $headers);
 
             case 'notifications/initialized':
-                return response()->noContent();
+                if (str_contains($request->header('Accept', ''), 'text/event-stream')) {
+                    $headers['Content-Type'] = 'text/event-stream';
+                    $headers['Cache-Control'] = 'no-cache, no-transform';
+                    return response("event: message\ndata: {}\n\n", 200, $headers);
+                }
+                return response()->noContent(204, $headers);
 
             case 'ping':
-                return response()->json([
+                $responseData = [
                     'jsonrpc' => '2.0',
                     'id' => $id,
                     'result' => (object)[]
-                ]);
+                ];
+                return $this->formatMcpResponse($request, $responseData, 200, $headers);
 
             case 'tools/list':
-                return response()->json([
+                $responseData = [
                     'jsonrpc' => '2.0',
                     'id' => $id,
                     'result' => [
                         'tools' => $this->getToolsSchema()
                     ]
-                ]);
+                ];
+                return $this->formatMcpResponse($request, $responseData, 200, $headers);
 
             case 'tools/call':
                 $toolName = $payload['params']['name'] ?? '';
                 $arguments = $payload['params']['arguments'] ?? [];
                 $result = $this->executeTool($toolName, $arguments);
 
-                return response()->json([
+                $responseData = [
                     'jsonrpc' => '2.0',
                     'id' => $id,
                     'result' => [
@@ -182,15 +187,35 @@ class McpSseController extends Controller
                             ]
                         ]
                     ]
-                ]);
+                ];
+                return $this->formatMcpResponse($request, $responseData, 200, $headers);
 
             default:
-                return response()->json([
+                $responseData = [
                     'jsonrpc' => '2.0',
                     'id' => $id,
                     'error' => ['code' => -32601, 'message' => "Method '{$method}' not found"]
-                ]);
+                ];
+                return $this->formatMcpResponse($request, $responseData, 200, $headers);
         }
+    }
+
+    /**
+     * Format response sesuai ekspektasi Claude (SSE Streamed Event atau JSON)
+     */
+    private function formatMcpResponse(Request $request, array $data, int $status = 200, array $headers = [])
+    {
+        $accept = $request->header('Accept', '');
+        
+        // Claude Connector mengirim "Accept: application/json, text/event-stream"
+        if (str_contains($accept, 'text/event-stream')) {
+            $headers['Content-Type'] = 'text/event-stream';
+            $headers['Cache-Control'] = 'no-cache, no-transform';
+            $body = "event: message\ndata: " . json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n\n";
+            return response($body, $status, $headers);
+        }
+
+        return response()->json($data, $status, $headers);
     }
 
     /**
