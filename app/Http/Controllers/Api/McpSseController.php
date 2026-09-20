@@ -43,27 +43,22 @@ class McpSseController extends Controller
         $sessionId = uniqid('avenir_mcp_', true);
 
         return response()->stream(function () use ($sessionId, $request) {
-            // Disable output compression and send initial buffer padding for proxy/Apache
+            // Disable all PHP output buffering so data streams immediately
+            while (ob_get_level() > 0) {
+                @ob_end_flush();
+            }
+
             if (function_exists('apache_setenv')) {
                 @apache_setenv('no-gzip', '1');
             }
             @ini_set('zlib.output_compression', '0');
             @ini_set('implicit_flush', '1');
 
-            echo ":" . str_repeat(" ", 4096) . "\n\n";
-            if (ob_get_level() > 0) {
-                @ob_flush();
-            }
-            flush();
-
-            // Send endpoint event to inform Claude where to POST messages
+            // Send initial endpoint event
             $messageUrl = url("/api/mcp/messages?sessionId={$sessionId}");
             echo "event: endpoint\n";
             echo "data: " . $messageUrl . "\n\n";
-            if (ob_get_level() > 0) {
-                @ob_flush();
-            }
-            flush();
+            @flush();
 
             // Keep SSE stream open with periodic comment heartbeats
             for ($i = 0; $i < 30; $i++) {
@@ -71,15 +66,12 @@ class McpSseController extends Controller
                     break;
                 }
                 echo ": heartbeat\n\n";
-                if (ob_get_level() > 0) {
-                    @ob_flush();
-                }
-                flush();
+                @flush();
                 sleep(2);
             }
         }, 200, [
-            'Content-Type' => 'text/event-stream',
-            'Cache-Control' => 'no-cache, no-transform',
+            'Content-Type' => 'text/event-stream; charset=utf-8',
+            'Cache-Control' => 'no-cache, no-transform, private',
             'Connection' => 'keep-alive',
             'X-Accel-Buffering' => 'no',
             'Access-Control-Allow-Origin' => '*',
