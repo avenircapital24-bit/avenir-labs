@@ -47,7 +47,9 @@ class McpSseController extends Controller
             $messageUrl = url("/api/mcp/messages?sessionId={$sessionId}");
             echo "event: endpoint\n";
             echo "data: " . $messageUrl . "\n\n";
-            ob_flush();
+            if (ob_get_level() > 0) {
+                @ob_flush();
+            }
             flush();
 
             // Keep SSE stream open with periodic comment heartbeats
@@ -56,7 +58,9 @@ class McpSseController extends Controller
                     break;
                 }
                 echo ": heartbeat\n\n";
-                ob_flush();
+                if (ob_get_level() > 0) {
+                    @ob_flush();
+                }
                 flush();
                 sleep(2);
             }
