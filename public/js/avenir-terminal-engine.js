@@ -9744,45 +9744,130 @@ function drawValuation(code) {
     const i = validPeers.findIndex(x => x.c === code);
     return i < 0 ? null : { r: i + 1, n: validPeers.length };
   })();
+
+  // Hitung MEDIAN murni industri (sesuai distribusi_sektor-1.py)
   let md = null;
   if (validPeers.length) {
-    let tMc = 0, tImpl = 0;
-    validPeers.forEach(x => {
-      // Pengecualian outlier ekstrem sesuai dengan standar cap-weighted backend
-      if (x.mc > 0 && x[key] > 0.5 && (key !== 'pe' || x[key] < 150)) {
-        tMc += x.mc;
-        tImpl += (x.mc / x[key]);
-      }
-    });
-    if (tImpl > 0) md = tMc / tImpl;
-    else md = validPeers[Math.floor(validPeers.length / 2)][key];
+    const sortedVals = validPeers.map(x => x[key]).filter(v => v != null && v > 0).sort((a, b) => a - b);
+    if (sortedVals.length > 0) {
+      const mid = Math.floor(sortedVals.length / 2);
+      md = sortedVals.length % 2 !== 0 ? sortedVals[mid] : (sortedVals[mid - 1] + sortedVals[mid]) / 2;
+    }
   }
 
   if ($('vlRank')) {
     const mn = { pe: 'P/E', pbv: 'P/BV', ps: 'P/S' }[key];
     const mv = me ? me[key] : null;
+    const rugiCount = mem.length - validPeers.length;
+    const groupText = level === 'sec' ? targetSector : (targetSubInd || targetSector || '—');
+
     $('vlRank').innerHTML =
-      `<div class="vl-kpi"><span class="k">Peringkat termurah</span><span class="v">${rank ? rank.r : '—'}<em>/${rank ? rank.n : '—'}</em></span>` +
-      `<span class="s">${mn} di ${level === 'sec' ? targetSector : (targetSubInd || targetSector || '—')}</span></div>` +
-      `<div class="vl-bars"><div class="vb"><span>${code}</span><i style="width:${mv && md ? Math.min(100, mv / Math.max(mv, md) * 100) : 0}%;background:${C.blu}"></i><b>${nf(mv)}</b></div>` +
-      `<div class="vb"><span>Industri</span><i style="width:${mv && md ? Math.min(100, md / Math.max(mv, md) * 100) : 0}%;background:${C.cyn}"></i><b>${nf(md)}</b></div></div>`;
+      `<div class="vl-kpi"><span class="k">Peringkat termurah</span><span class="v">${rank ? rank.r : '—'}<em> / ${validPeers.length}</em></span>` +
+      `<span class="s">${rank ? `Peringkat termurah ${rank.r} dari ${validPeers.length} emiten berlaba. ${rugiCount > 0 ? `${rugiCount} lainnya merugi.` : ''}` : `${mn} di ${groupText}`}</span></div>` +
+      `<div class="vl-bars">` +
+      `<div class="vb"><span>${code}</span><i style="width:${mv && md ? Math.min(100, Math.max(8, mv / Math.max(mv, md) * 100)) : 0}%;background:#F0EAD9"></i><b style="color:#F0EAD9">${mv ? nf(mv) + '×' : '—'}</b></div>` +
+      `<div class="vb"><span>Industri</span><i style="width:${mv && md ? Math.min(100, Math.max(8, md / Math.max(mv, md) * 100)) : 0}%;background:#E09A63"></i><b style="color:#E09A63">${md ? nf(md) + '×' : '—'}</b></div>` +
+      `</div>`;
   }
+
   if (has && $('vlScatter')) {
-    const pts = mem.filter(x => x[key] != null && x[key] > 0 && x[key] < 200 && x.mc > 0);
+    const pts = mem.filter(x => x[key] != null && x[key] > 0 && x[key] <= 70 && x.mc > 0);
+    const focusPoint = pts.find(x => x.c === code);
+    const otherPoints = pts.filter(x => x.c !== code);
+
+    // Custom Plugin untuk Garis Median Oranye & Label Ticker
+    const medianAndLabelPlugin = {
+      id: 'medianAndLabels',
+      afterDraw: (chart) => {
+        const ctx = chart.ctx;
+        if (!ctx || !chart.scales.x || !chart.scales.y) return;
+
+        // 1. Gambar Garis Vertikal Putus-Putus Median Industri
+        if (md != null && isFinite(md)) {
+          const xPixel = chart.scales.x.getPixelForValue(md);
+          if (!isNaN(xPixel) && xPixel >= chart.chartArea.left && xPixel <= chart.chartArea.right) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.setLineDash([5, 4]);
+            ctx.strokeStyle = '#E09A63';
+            ctx.lineWidth = 1.3;
+            ctx.moveTo(xPixel, chart.chartArea.top);
+            ctx.lineTo(xPixel, chart.chartArea.bottom);
+            ctx.stroke();
+
+            ctx.fillStyle = '#E09A63';
+            ctx.font = '10.5px "IBM Plex Mono", monospace';
+            ctx.textAlign = 'left';
+            ctx.fillText(`median industri ${nf(md)}`, xPixel + 5, chart.chartArea.top + 14);
+            ctx.restore();
+          }
+        }
+
+        // 2. Gambar Label Nama Emiten
+        ctx.save();
+        ctx.font = '9.5px "IBM Plex Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+
+        chart.data.datasets.forEach((dataset, i) => {
+          const meta = chart.getDatasetMeta(i);
+          if (!meta || !meta.data) return;
+
+          meta.data.forEach((element, idx) => {
+            const pt = dataset.data[idx];
+            if (!pt || !pt.c) return;
+            const isFocus = (pt.c === code);
+            // Tampilkan label untuk emiten fokus atau emiten berkapitalisasi > 10T atau jika jumlah titik sedikit
+            if (isFocus || pt.y >= 5 || pts.length <= 20) {
+              ctx.fillStyle = isFocus ? '#F0EAD9' : '#DCE7DA';
+              ctx.font = isFocus ? 'bold 11px "IBM Plex Mono", monospace' : '9px "IBM Plex Mono", monospace';
+              ctx.fillText(pt.c, element.x, element.y - 4);
+            }
+          });
+        });
+        ctx.restore();
+      }
+    };
+
     VAL.charts.push(new Chart($('vlScatter'), {
       type: 'scatter',
       data: {
         datasets: [
-          { label: 'Emiten lain', data: pts.filter(x => x.c !== code).map(x => ({ x: x[key], y: x.mc / 1000, c: x.c })), backgroundColor: 'rgba(77,208,225,.45)', pointRadius: 4, clip: false },
-          { label: code, data: pts.filter(x => x.c === code).map(x => ({ x: x[key], y: x.mc / 1000, c: x.c })), backgroundColor: C.blu, pointRadius: 8, clip: false },
+          {
+            label: 'Emiten lain',
+            data: otherPoints.map(x => ({ x: x[key], y: x.mc / 1000, c: x.c })),
+            backgroundColor: '#5FB48C',
+            borderColor: '#A9DCC2',
+            borderWidth: 1.2,
+            pointRadius: 4.5,
+            clip: false
+          },
+          {
+            label: code,
+            data: focusPoint ? [{ x: focusPoint[key], y: focusPoint.mc / 1000, c: focusPoint.c }] : [],
+            backgroundColor: '#F0EAD9',
+            borderColor: '#131F19',
+            borderWidth: 1.6,
+            pointRadius: 8.5,
+            clip: false
+          },
         ]
       },
       options: {
-        responsive: true, maintainAspectRatio: false, animation: false,
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
         clip: false,
-        layout: { padding: { top: 10, right: 15, bottom: 10, left: 10 } },
+        layout: { padding: { top: 18, right: 20, bottom: 10, left: 10 } },
         plugins: {
-          legend: { display: true, labels: { color: C.mut, boxWidth: 10 } },
+          legend: {
+            display: true,
+            labels: {
+              color: '#DCE7DA',
+              boxWidth: 10,
+              font: { size: 10, family: '"IBM Plex Mono",monospace' }
+            }
+          },
           tooltip: {
             callbacks: {
               label: ctx => {
@@ -9790,22 +9875,43 @@ function drawValuation(code) {
                 const kapFmt = kapT < 1 
                   ? `${nf(kapT * 1000, 0)} M` 
                   : `${nf(kapT, 1)} T`;
-                return `${ctx.raw.c}: ${nf(ctx.raw.x)} · kap ${kapFmt}`;
+                return `${ctx.raw.c}: ${nf(ctx.raw.x)}× · kap ${kapFmt}`;
               }
             }
           }
         },
         scales: {
-          x: { ...grid, title: { display: true, text: { pe: 'P/E', pbv: 'P/BV', ps: 'P/S' }[key], color: C.mut }, grace: '5%' },
-          y: { ...grid, type: 'logarithmic', title: { display: true, text: 'Kapitalisasi pasar (triliun)', color: C.mut } }
+          x: {
+            ...grid,
+            min: 0,
+            max: 70,
+            title: {
+              display: true,
+              text: { pe: 'P/E', pbv: 'P/BV', ps: 'P/S' }[key] || 'P/E',
+              color: '#8FA191',
+              font: { size: 11, family: '"IBM Plex Mono",monospace' }
+            }
+          },
+          y: {
+            ...grid,
+            type: 'logarithmic',
+            title: {
+              display: true,
+              text: 'Kapitalisasi pasar, triliun rupiah',
+              color: '#8FA191',
+              font: { size: 11, family: '"IBM Plex Mono",monospace' }
+            }
+          }
         }
-      }
+      },
+      plugins: [medianAndLabelPlugin]
     }));
   }
+
   const levelName = level === 'sec' ? 'sektor' : 'sub-sektor';
   const targetName = level === 'sec' ? targetSector : (targetSubInd || targetSector);
   if ($('vlScatterNote')) $('vlScatterNote').textContent =
-    `${mem.length} emiten ${levelName} ${targetName || '—'} · kapitalisasi pasar dari harga × jumlah saham`;
+    `${mem.length} emiten ${levelName} ${targetName || '—'} · kapitalisasi pasar dari harga × jumlah saham. Emiten dengan P/E > 70x atau merugi tidak ditampilkan di dalam sumbu grafik.`;
 
   /* ---------- laba vs harga ---------- */
   if ($('vlGrowth')) {
