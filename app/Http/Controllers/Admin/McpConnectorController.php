@@ -121,7 +121,7 @@ class McpConnectorController extends Controller
             'ms.sector',
             'ms.sub_industry',
             'sp.close',
-            DB::raw('COALESCE(sp.listed_shares, ms.listed_shares, 1) as listed_shares'),
+            DB::raw('COALESCE(sp.listed_shares, 1) as listed_shares'),
             DB::raw('COALESCE(ef.eps, 0) as eps'),
             'ef.pe_ratio'
         ])->get();

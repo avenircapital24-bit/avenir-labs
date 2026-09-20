@@ -146,7 +146,7 @@ def tool_get_sector_pe_distribution(ticker: str = "AADI", level: str = "sub", da
                 date = str(r["latest_date"]) if r and r["latest_date"] else datetime.date.today().isoformat()
 
             # Cari emiten fokus
-            cursor.execute("SELECT code, name, sector, sub_industry, listed_shares FROM master_stocks WHERE code = %s", [ticker.upper()])
+            cursor.execute("SELECT code, name, sector, sub_industry FROM master_stocks WHERE code = %s", [ticker.upper()])
             focus = cursor.fetchone()
             if not focus:
                 conn.close()
@@ -157,7 +157,7 @@ def tool_get_sector_pe_distribution(ticker: str = "AADI", level: str = "sub", da
 
             query = """
                 SELECT ms.code as kode, ms.name as company_name, ms.sector, ms.sub_industry,
-                       sp.close, COALESCE(sp.listed_shares, ms.listed_shares, 1) as listed_shares,
+                       sp.close, COALESCE(sp.listed_shares, 1) as listed_shares,
                        ef.eps, ef.pe_ratio, ef.tahun, ef.periode
                 FROM master_stocks ms
                 LEFT JOIN stock_prices sp ON sp.kode = ms.code AND sp.date = %s
