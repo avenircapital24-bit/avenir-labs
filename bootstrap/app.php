@@ -38,6 +38,10 @@ return Application::configure(basePath: dirname(__DIR__))
             '/api/mcp/*',
             'api/mcp',
             '/api/mcp',
+            'oauth/*',
+            '/oauth/*',
+            '.well-known/*',
+            '/.well-known/*',
         ]);
 
         $middleware->alias([

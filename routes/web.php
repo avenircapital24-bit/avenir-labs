@@ -26,10 +26,14 @@ Route::any('/mail/{any?}', function () {
     return redirect('https://researchavenir.com/webmail/');
 })->where('any', '.*');
 
-// Well-Known JSON Endpoints (Prevent HTML error page returning to OAuth probing bots)
-Route::any('/.well-known/{any?}', function () {
-    return response()->json(['error' => 'not_found', 'message' => 'No OAuth required for this server'], 404);
-})->where('any', '.*');
+// Claude & MCP OAuth Metadata & Handshake Endpoints
+Route::get('/.well-known/oauth-protected-resource', [\App\Http\Controllers\Api\McpOAuthController::class, 'protectedResource']);
+Route::get('/.well-known/oauth-authorization-server', [\App\Http\Controllers\Api\McpOAuthController::class, 'authorizationServer']);
+Route::get('/.well-known/openid-configuration', [\App\Http\Controllers\Api\McpOAuthController::class, 'authorizationServer']);
+
+Route::match(['POST', 'OPTIONS'], '/oauth/register', [\App\Http\Controllers\Api\McpOAuthController::class, 'register']);
+Route::match(['GET', 'OPTIONS'], '/oauth/authorize', [\App\Http\Controllers\Api\McpOAuthController::class, 'authorizeClaude']);
+Route::match(['POST', 'OPTIONS'], '/oauth/token', [\App\Http\Controllers\Api\McpOAuthController::class, 'token']);
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/katalog', [HomeController::class, 'katalog'])->name('katalog');
