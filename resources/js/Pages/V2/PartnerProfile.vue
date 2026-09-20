@@ -51,14 +51,18 @@ const formatDate = (value) => {
               </span>
             </div>
           </div>
-          <div class="grid grid-cols-2 border border-brand-border lg:min-w-64">
+          <div class="grid grid-cols-3 border border-brand-border lg:min-w-72">
             <div class="border-r border-brand-border p-4">
               <strong class="block text-3xl font-black tabular-nums">{{ totalWorks }}</strong>
               <span class="font-mono text-[9px] uppercase tracking-wider text-brand-muted">Total karya</span>
             </div>
-            <div class="p-4">
+            <div class="border-r border-brand-border p-4">
               <strong class="block text-3xl font-black tabular-nums">{{ researches.length }}</strong>
               <span class="font-mono text-[9px] uppercase tracking-wider text-brand-muted">Riset</span>
+            </div>
+            <div class="p-4">
+              <strong class="block text-3xl font-black tabular-nums">{{ articles.length }}</strong>
+              <span class="font-mono text-[9px] uppercase tracking-wider text-brand-muted">Artikel</span>
             </div>
           </div>
         </div>
