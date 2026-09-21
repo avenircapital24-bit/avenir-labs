@@ -401,8 +401,8 @@ class McpSseController extends Controller
             'ms.sector',
             'ms.sub_industry',
             'sp.close',
-            DB::raw('COALESCE(sp.listed_shares, 1) as listed_shares'),
-            DB::raw('COALESCE(ef.eps, ms.eps, 0) as eps'),
+            DB::raw('COALESCE(NULLIF(sp.listed_shares, 0), 1) as listed_shares'),
+            DB::raw('COALESCE(NULLIF(ef.eps, 0), NULLIF(ms.eps, 0), NULLIF(ms.avg_eps, 0), 0) as eps'),
             'ef.year',
             'ef.period'
         ])->get();
@@ -581,9 +581,9 @@ class McpSseController extends Controller
         $rows = $query->select([
             'sp.kode',
             'sp.close',
-            DB::raw('COALESCE(sp.weight_for_index, sp.listed_shares, 1) as ff'),
-            DB::raw('COALESCE(sp.listed_shares, 1) as listed'),
-            DB::raw('COALESCE(ef.eps, ms.eps, 0) as eps')
+            DB::raw('COALESCE(NULLIF(sp.weight_for_index, 0), NULLIF(sp.listed_shares, 0), 1) as ff'),
+            DB::raw('COALESCE(NULLIF(sp.listed_shares, 0), 1) as listed'),
+            DB::raw('COALESCE(NULLIF(ef.eps, 0), NULLIF(ms.eps, 0), NULLIF(ms.avg_eps, 0), 0) as eps')
         ])->get();
 
         $totalKap = 0.0;
@@ -679,31 +679,75 @@ class McpSseController extends Controller
             ->where('kode', $ticker)
             ->orderBy('year', 'desc')
             ->orderBy('period', 'desc')
-            ->limit(10)
+            ->limit(12)
             ->get();
 
-        if ($rows->isEmpty()) {
-            $master = DB::table('master_stocks')->where('code', $ticker)->first();
-            if ($master && $master->eps !== null) {
-                $rows = collect([
-                    [
-                        'kode' => $master->code,
-                        'year' => date('Y', strtotime($master->fs_date ?: 'now')),
-                        'period' => 'TTM (Master Stock)',
-                        'eps' => (float) $master->eps,
-                        'book_value' => (float) $master->book_value,
-                        'roe' => (float) $master->roe,
-                        'fs_date' => $master->fs_date
-                    ]
-                ]);
+        $master = DB::table('master_stocks')->where('code', $ticker)->first();
+
+        $indRatios = null;
+        if ($master && !empty($master->sub_industry)) {
+            $indRatios = DB::table('industry_financial_ratios')
+                ->where('sector', 'LIKE', "%{$master->sub_industry}%")
+                ->orWhere('sector', 'LIKE', "%{$master->sector}%")
+                ->first();
+        }
+
+        $enrichedRows = $rows->map(function ($r) use ($master) {
+            $rowArr = (array) $r;
+            $epsVal = (float)($rowArr['eps'] ?? 0);
+            if ($epsVal == 0 && $master && (float)$master->eps != 0) {
+                $rowArr['eps'] = (float)$master->eps;
+            } else {
+                $rowArr['eps'] = $epsVal != 0 ? $epsVal : null;
             }
+
+            $bvpsVal = (float)($rowArr['bvps'] ?? 0);
+            if ($bvpsVal == 0 && $master && (float)$master->book_value != 0) {
+                $rowArr['bvps'] = (float)$master->book_value;
+            } else {
+                $rowArr['bvps'] = $bvpsVal != 0 ? $bvpsVal : null;
+            }
+
+            return $rowArr;
+        });
+
+        if ($enrichedRows->isEmpty() && $master) {
+            $enrichedRows = collect([
+                [
+                    'kode' => $master->code,
+                    'year' => date('Y', strtotime($master->fs_date ?: 'now')),
+                    'period' => 'TTM (Master Stock)',
+                    'eps' => (float) $master->eps,
+                    'book_value' => (float) $master->book_value,
+                    'bvps' => (float) $master->book_value,
+                    'roe' => (float) $master->roe,
+                    'fs_date' => $master->fs_date
+                ]
+            ]);
         }
 
         return [
             'status' => 'success',
             'ticker' => $ticker,
-            'count' => count($rows),
-            'financials' => $rows
+            'company_name' => $master->name ?? null,
+            'sector' => $master->sector ?? null,
+            'sub_industry' => $master->sub_industry ?? null,
+            'master_ratios' => $master ? [
+                'eps_ttm' => (float) $master->eps,
+                'book_value' => (float) $master->book_value,
+                'roe' => (float) $master->roe,
+                'fs_date' => $master->fs_date,
+            ] : null,
+            'industry_benchmark' => $indRatios ? [
+                'sector' => $indRatios->sector,
+                'avg_eps' => (float) $indRatios->avg_eps,
+                'avg_bvps' => (float) $indRatios->avg_bvps,
+                'avg_per' => (float) $indRatios->avg_per,
+                'avg_pbv' => (float) $indRatios->avg_pbv,
+                'avg_der' => (float) $indRatios->avg_der,
+            ] : null,
+            'count' => count($enrichedRows),
+            'financials' => $enrichedRows
         ];
     }
 
