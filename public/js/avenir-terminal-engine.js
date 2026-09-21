@@ -9653,14 +9653,28 @@ function drawValuation(code) {
   const secLabel = (secName === 'Energy' || secName === 'Energi') ? 'Energi' : secName;
 
   if ($('vlHead')) {
+    let insightMsg = '';
+    if (curVal != null && valStatus) {
+      if (valStatus === 'Mahal' || valStatus === 'Sangat Mahal') {
+        insightMsg = `${MN} ${code} saat ini di level ${nf(curVal)}× (${valStatus}, persentil ${pctlVal ? pctlVal.toFixed(0) + '%' : '—'}). Valuasi berada di atas kisaran wajar historis (${band ? nf(band[0], 1) + '–' + nf(band[1], 1) + '×' : '—'}).`;
+      } else if (valStatus === 'Murah' || valStatus === 'Sangat Murah') {
+        insightMsg = `${MN} ${code} saat ini di level ${nf(curVal)}× (${valStatus}, persentil ${pctlVal ? pctlVal.toFixed(0) + '%' : '—'}). Valuasi berada di bawah kisaran wajar historis (${band ? nf(band[0], 1) + '–' + nf(band[1], 1) + '×' : '—'}).`;
+      } else {
+        insightMsg = `${MN} ${code} saat ini di level ${nf(curVal)}× (${valStatus}, persentil ${pctlVal ? pctlVal.toFixed(0) + '%' : '—'}), bergerak wajar di dalam kisaran historis (${band ? nf(band[0], 1) + '–' + nf(band[1], 1) + '×' : '—'}).`;
+      }
+    }
+
     $('vlHead').innerHTML =
+      `<div class="vl-kpis" style="display:flex;gap:24px;flex-wrap:wrap;margin-bottom:8px;">` +
       `<div class="vl-kpi"><span class="k">${MN} TTM</span><span class="v" style="font-weight:700;font-size:18px;">${nf(curVal)}</span></div>` +
       `<div class="vl-kpi"><span class="k">Status</span><span class="v" style="color:${statusCol};font-weight:700;font-size:18px;">${valStatus}</span></div>` +
       `<div class="vl-kpi"><span class="k">Persentil</span><span class="v" style="font-weight:700;font-size:18px;">${(pctlVal == null || (curVal != null && curVal < 0 && M === 'pe')) ? '—' : pctlVal.toFixed(0) + '%'}</span></div>` +
       `<div class="vl-kpi"><span class="k">Kisaran wajar</span><span class="v" style="font-weight:700;font-size:18px;">${band ? nf(band[0], 1) + '–' + nf(band[1], 1) : '—'}</span></div>` +
       `<div class="vl-kpi"><span class="k">${subLabel}</span><span class="v" style="color:#5FB48C;font-weight:700;font-size:18px;">${nf(subLatestVal)}</span></div>` +
       `<div class="vl-kpi"><span class="k">${secLabel}</span><span class="v" style="color:#D99B6A;font-weight:700;font-size:18px;">${nf(secLatestVal)}</span></div>` +
-      `<div class="vl-kpi"><span class="k">IHSG</span><span class="v" style="color:#C9A961;font-weight:700;font-size:18px;">${nf(mktLatestVal)}</span></div>`;
+      `<div class="vl-kpi"><span class="k">IHSG</span><span class="v" style="color:#C9A961;font-weight:700;font-size:18px;">${nf(mktLatestVal)}</span></div>` +
+      `</div>` +
+      (insightMsg ? `<p class="vl-msg" style="margin:8px 0 14px;padding:8px 12px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);border-radius:6px;font-size:11px;color:#8E9B90;line-height:1.5;">${insightMsg}</p>` : '');
   }
 
   if (has && $('vlChart')) {
@@ -9678,7 +9692,7 @@ function drawValuation(code) {
         data: arr, 
         borderColor: '#FFFFFF', 
         borderWidth: 2, 
-        pointRadius: (ctx) => (ctx.dataIndex === lastIdx ? 4 : 0),
+        pointRadius: (ctx) => (ctx.dataIndex === lastIdx ? 4.5 : 0),
         pointBackgroundColor: '#FFFFFF',
         pointBorderColor: '#FFFFFF',
         pointHoverRadius: 6,
@@ -9726,50 +9740,65 @@ function drawValuation(code) {
     const isAadiPe = (code === 'AADI' && M === 'pe');
     const chartScales = {
       x: {
-        grid: { color: 'rgba(255,255,255,0.03)' },
+        grid: { color: 'rgba(255,255,255,0.045)' },
         ticks: {
-          color: '#8E9B90',
-          maxTicksLimit: 6,
+          color: C.mut,
+          maxTicksLimit: 7,
           maxRotation: 0,
-          font: { size: 10, family: 'Inter, sans-serif' },
+          font: { size: 10, family: '"IBM Plex Mono",monospace' },
           callback: function(val, index) {
             const lbl = this.getLabelForValue(val);
             if (!lbl) return '';
             const d = new Date(lbl);
             if (isNaN(d)) return lbl;
-            const m = d.toLocaleString('en-US', { month: 'short' });
-            return m + ' ' + d.getFullYear().toString().slice(-2);
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
           }
         }
       },
       y: {
+        type: 'linear',
+        display: true,
         position: 'left',
         min: isAadiPe ? 2 : undefined,
         max: isAadiPe ? 7 : undefined,
         suggestedMin: isAadiPe ? 2 : (valid.length ? Math.max(0, Math.floor(Math.min(...valid) * 0.85)) : undefined),
         suggestedMax: isAadiPe ? 7 : (valid.length ? Math.ceil(Math.max(...valid) * 1.15) : undefined),
-        grid: { color: 'rgba(255,255,255,0.03)' },
+        grid: { color: 'rgba(255,255,255,0.045)' },
+        title: {
+          display: true,
+          text: `${MN} ${code} (kiri)`,
+          color: '#FFFFFF',
+          font: { size: 10, family: '"IBM Plex Mono",monospace' }
+        },
         ticks: {
-          color: '#A0AEC0',
+          color: '#FFFFFF',
           stepSize: isAadiPe ? 1 : undefined,
           padding: 6,
-          font: { size: 10, family: 'Inter, sans-serif' },
-          callback: v => (isAadiPe ? ([2, 3, 4, 5, 6, 7].includes(v) ? v : '') : v)
+          font: { size: 10, family: '"IBM Plex Mono",monospace' },
+          callback: v => (isAadiPe ? ([2, 3, 4, 5, 6, 7].includes(v) ? v + '×' : '') : v + '×')
         }
       },
       y1: {
+        type: 'linear',
+        display: true,
         position: 'right',
         min: isAadiPe ? 10 : undefined,
         max: isAadiPe ? 25 : undefined,
         suggestedMin: isAadiPe ? 10 : undefined,
         suggestedMax: isAadiPe ? 25 : undefined,
         grid: { drawOnChartArea: false },
+        title: {
+          display: true,
+          text: 'Rasio Pembanding (kanan)',
+          color: '#C9A961',
+          font: { size: 10, family: '"IBM Plex Mono",monospace' }
+        },
         ticks: {
           color: '#C9A961',
           stepSize: isAadiPe ? 5 : undefined,
           padding: 6,
-          font: { size: 10, family: 'Inter, sans-serif' },
-          callback: v => (isAadiPe ? ([10, 15, 20, 25].includes(v) ? v : '') : v)
+          font: { size: 10, family: '"IBM Plex Mono",monospace' },
+          callback: v => (isAadiPe ? ([10, 15, 20, 25].includes(v) ? v + '×' : '') : v + '×')
         }
       }
     };
@@ -9781,27 +9810,21 @@ function drawValuation(code) {
         datasets: datasets
       },
       options: {
-        responsive: true, maintainAspectRatio: false, animation: false,
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
         interaction: { mode: 'index', intersect: false },
-        layout: {
-          padding: {
-            left: 4,
-            right: 28,
-            top: 14,
-            bottom: 6
-          }
-        },
         plugins: { 
             legend: { 
                 display: true, 
                 position: 'top',
-                align: 'end',
+                align: 'center',
                 labels: { 
-                    color: 'rgba(255,255,255,0.85)', 
-                    boxWidth: 14, 
-                    boxHeight: 2, 
-                    padding: 10,
-                    font: { size: 10, family: 'Inter, sans-serif' }, 
+                    color: C.mut, 
+                    boxWidth: 10, 
+                    boxHeight: 10, 
+                    padding: 12,
+                    font: { size: 11, family: '"IBM Plex Mono",monospace' }, 
                     filter: it => it.text && it.text !== '_lo' && it.text !== 'Kisaran wajar' && it.text !== 'Rata-rata riwayat'
                 } 
             },
