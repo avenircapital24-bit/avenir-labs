@@ -133,9 +133,30 @@ const enhanceContent = async () => {
   });
 
   container.querySelectorAll('div, section, blockquote, aside').forEach((box) => {
-    const text = box.textContent.slice(0, 80);
-    if (/avenir view/i.test(text) || /takeaway/i.test(text)) {
+    const text = box.textContent.slice(0, 100);
+    if (/avenir view/i.test(text) || /takeaway/i.test(text) || /kesimpulan/i.test(text)) {
       box.classList.add('avenir-view-dark-box');
+    }
+  });
+
+  // Normalize inline text colors that cause low contrast
+  container.querySelectorAll('span, p, b, strong, em, div').forEach((el) => {
+    const inlineColor = el.style.color ? el.style.color.toLowerCase().trim() : '';
+    if (
+      inlineColor === '#fff' ||
+      inlineColor === '#ffffff' ||
+      inlineColor === 'white' ||
+      inlineColor.startsWith('rgb(255') ||
+      inlineColor.startsWith('rgb(254') ||
+      inlineColor.startsWith('rgb(24')
+    ) {
+      const parentDark = el.closest('.dark-card, .dark-box, .bg-dark, [style*="background:#0"], [style*="background:#1"], [style*="background:#2"], [style*="background-color:#0"], [style*="background-color:#1"], [style*="background-color:#2"]');
+      if (!parentDark) {
+        el.style.color = 'var(--brand-ink)';
+        if (el.tagName === 'B' || el.tagName === 'STRONG' || el.style.fontWeight === 'bold') {
+          el.style.fontWeight = '750';
+        }
+      }
     }
   });
 

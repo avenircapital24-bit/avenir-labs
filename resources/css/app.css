@@ -801,6 +801,43 @@ html :where(
   color: #64748b !important;
 }
 
+/* ── Universal Contrast Correction: Light Mode ── */
+/* Ensure white/bright inline-styled text is rendered with high contrast when page is in Light Mode */
+html[data-theme='light'] .public-rich-content span[style*="color:#fff"]:not(.dark-card *):not(.dark-box *):not(.bg-dark *):not([style*="background:#0"] *):not([style*="background:#1"] *):not([style*="background:#2"] *),
+html[data-theme='light'] .public-rich-content span[style*="color: #fff"]:not(.dark-card *):not(.dark-box *):not(.bg-dark *):not([style*="background:#0"] *):not([style*="background:#1"] *):not([style*="background:#2"] *),
+html[data-theme='light'] .public-rich-content span[style*="color:white"]:not(.dark-card *):not(.dark-box *):not(.bg-dark *):not([style*="background:#0"] *):not([style*="background:#1"] *):not([style*="background:#2"] *),
+html[data-theme='light'] .public-rich-content span[style*="color: white"]:not(.dark-card *):not(.dark-box *):not(.bg-dark *):not([style*="background:#0"] *):not([style*="background:#1"] *):not([style*="background:#2"] *),
+html[data-theme='light'] .public-rich-content span[style*="color: rgb(255"]:not(.dark-card *):not(.dark-box *):not(.bg-dark *):not([style*="background:#0"] *):not([style*="background:#1"] *):not([style*="background:#2"] *),
+html[data-theme='light'] .public-rich-content span[style*="color: rgb(254"]:not(.dark-card *):not(.dark-box *):not(.bg-dark *):not([style*="background:#0"] *):not([style*="background:#1"] *):not([style*="background:#2"] *),
+html[data-theme='light'] .public-rich-content span[style*="color: rgb(24"]:not(.dark-card *):not(.dark-box *):not(.bg-dark *):not([style*="background:#0"] *):not([style*="background:#1"] *):not([style*="background:#2"] *),
+html[data-theme='light'] .public-rich-content span[style*="color: rgba(255"]:not(.dark-card *):not(.dark-box *):not(.bg-dark *):not([style*="background:#0"] *):not([style*="background:#1"] *):not([style*="background:#2"] *),
+html[data-theme='light'] .public-rich-content p[style*="color:#fff"]:not(.dark-card *):not(.dark-box *):not(.bg-dark *):not([style*="background:#0"] *):not([style*="background:#1"] *):not([style*="background:#2"] *),
+html[data-theme='light'] .public-rich-content p[style*="color: #fff"]:not(.dark-card *):not(.dark-box *):not(.bg-dark *):not([style*="background:#0"] *):not([style*="background:#1"] *):not([style*="background:#2"] *),
+html[data-theme='light'] .public-rich-content p[style*="color:white"]:not(.dark-card *):not(.dark-box *):not(.bg-dark *):not([style*="background:#0"] *):not([style*="background:#1"] *):not([style*="background:#2"] *),
+html[data-theme='light'] .public-rich-content p[style*="color: white"]:not(.dark-card *):not(.dark-box *):not(.bg-dark *):not([style*="background:#0"] *):not([style*="background:#1"] *):not([style*="background:#2"] *),
+html[data-theme='light'] .public-rich-content b[style*="color:#fff"]:not(.dark-card *):not(.dark-box *):not(.bg-dark *):not([style*="background:#0"] *):not([style*="background:#1"] *):not([style*="background:#2"] *),
+html[data-theme='light'] .public-rich-content strong[style*="color:#fff"]:not(.dark-card *):not(.dark-box *):not(.bg-dark *):not([style*="background:#0"] *):not([style*="background:#1"] *):not([style*="background:#2"] *) {
+  color: #0f172a !important;
+  font-weight: 750 !important;
+}
+
+/* ── Universal Contrast Correction: Dark Mode ── */
+/* Ensure dark inline-styled text is rendered with crisp contrast when page is in Dark Mode */
+html[data-theme='dark'] .public-rich-content span[style*="color:#000"]:not(.light-card *):not(.bg-light *):not([style*="background:#f"] *):not([style*="background:#fff"] *):not([style*="background:white"] *),
+html[data-theme='dark'] .public-rich-content span[style*="color: #000"]:not(.light-card *):not(.bg-light *):not([style*="background:#f"] *):not([style*="background:#fff"] *):not([style*="background:white"] *),
+html[data-theme='dark'] .public-rich-content span[style*="color:black"]:not(.light-card *):not(.bg-light *):not([style*="background:#f"] *):not([style*="background:#fff"] *):not([style*="background:white"] *),
+html[data-theme='dark'] .public-rich-content span[style*="color: black"]:not(.light-card *):not(.bg-light *):not([style*="background:#f"] *):not([style*="background:#fff"] *):not([style*="background:white"] *),
+html[data-theme='dark'] .public-rich-content span[style*="color: rgb(0"]:not(.light-card *):not(.bg-light *):not([style*="background:#f"] *):not([style*="background:#fff"] *):not([style*="background:white"] *),
+html[data-theme='dark'] .public-rich-content span[style*="color: rgb(15, 23, 42)"]:not(.light-card *):not(.bg-light *):not([style*="background:#f"] *):not([style*="background:#fff"] *):not([style*="background:white"] *),
+html[data-theme='dark'] .public-rich-content p[style*="color:#000"]:not(.light-card *):not(.bg-light *):not([style*="background:#f"] *):not([style*="background:#fff"] *):not([style*="background:white"] *),
+html[data-theme='dark'] .public-rich-content p[style*="color: #000"]:not(.light-card *):not(.bg-light *):not([style*="background:#f"] *):not([style*="background:#fff"] *):not([style*="background:white"] *),
+html[data-theme='dark'] .public-rich-content p[style*="color:black"]:not(.light-card *):not(.bg-light *):not([style*="background:#f"] *):not([style*="background:#fff"] *):not([style*="background:white"] *),
+html[data-theme='dark'] .public-rich-content b[style*="color:#000"]:not(.light-card *):not(.bg-light *):not([style*="background:#f"] *):not([style*="background:#fff"] *):not([style*="background:white"] *),
+html[data-theme='dark'] .public-rich-content strong[style*="color:#000"]:not(.light-card *):not(.bg-light *):not([style*="background:#f"] *):not([style*="background:#fff"] *):not([style*="background:white"] *) {
+  color: #f1f5f9 !important;
+  font-weight: 750 !important;
+}
+
 .public-rich-content [class*="-eyebrow"] { margin: 0 0 12px; color: #d97706 !important; font-size: 11px; font-weight: 850; letter-spacing: 0.16em; text-transform: uppercase; }
 .public-rich-content [class*="-deck"] { margin: 0 0 28px; padding: 20px 24px; border-top: 1px solid var(--brand-border); border-bottom: 1px solid var(--brand-border); background: var(--brand-soft); color: var(--brand-ink) !important; font-size: 18px; line-height: 1.75; text-align: left; }
 .public-rich-content [class*="-facts"] { display: flex; flex-wrap: wrap; margin: 0 0 32px; border-bottom: 1px solid var(--brand-border); }
@@ -859,7 +896,8 @@ html :where(
 .public-rich-content .avenir-view-dark-box,
 .public-rich-content [class*="avenir-view"],
 .public-rich-content [class*="-take"],
-.public-rich-content [class*="-pov"] {
+.public-rich-content [class*="-pov"],
+.public-rich-content .kesimpulan-box {
   margin: 32px 0 !important;
   padding: 24px 28px !important;
   border-radius: 4px !important;
@@ -874,7 +912,8 @@ html :where(
 .public-rich-content .avenir-view-dark-box p,
 .public-rich-content [class*="avenir-view"] p,
 .public-rich-content [class*="-take"] p,
-.public-rich-content [class*="-pov"] p {
+.public-rich-content [class*="-pov"] p,
+.public-rich-content .kesimpulan-box p {
   color: var(--brand-ink) !important;
 }
 
@@ -887,7 +926,9 @@ html :where(
 .public-rich-content [class*="-take"] strong,
 .public-rich-content [class*="-take"] b,
 .public-rich-content [class*="-pov"] strong,
-.public-rich-content [class*="-pov"] b {
+.public-rich-content [class*="-pov"] b,
+.public-rich-content .kesimpulan-box strong,
+.public-rich-content .kesimpulan-box b {
   color: var(--brand-ink) !important;
   font-weight: 750;
 }
@@ -897,7 +938,8 @@ html[data-theme='light'] .public-rich-content .avenir-view,
 html[data-theme='light'] .public-rich-content .avenir-view-dark-box,
 html[data-theme='light'] .public-rich-content [class*="avenir-view"],
 html[data-theme='light'] .public-rich-content [class*="-take"],
-html[data-theme='light'] .public-rich-content [class*="-pov"] {
+html[data-theme='light'] .public-rich-content [class*="-pov"],
+html[data-theme='light'] .public-rich-content .kesimpulan-box {
   background: #f4f8f5 !important;
   border-color: #cbd3cd !important;
   border-left-color: #007a4d !important;
@@ -906,7 +948,8 @@ html[data-theme='light'] .public-rich-content .avenir-view p,
 html[data-theme='light'] .public-rich-content .avenir-view-dark-box p,
 html[data-theme='light'] .public-rich-content [class*="avenir-view"] p,
 html[data-theme='light'] .public-rich-content [class*="-take"] p,
-html[data-theme='light'] .public-rich-content [class*="-pov"] p {
+html[data-theme='light'] .public-rich-content [class*="-pov"] p,
+html[data-theme='light'] .public-rich-content .kesimpulan-box p {
   color: #1e293b !important;
 }
 html[data-theme='light'] .public-rich-content .avenir-view strong,
@@ -914,13 +957,18 @@ html[data-theme='light'] .public-rich-content .avenir-view b,
 html[data-theme='light'] .public-rich-content .avenir-view-dark-box strong,
 html[data-theme='light'] .public-rich-content .avenir-view-dark-box b,
 html[data-theme='light'] .public-rich-content [class*="avenir-view"] strong,
-html[data-theme='light'] .public-rich-content [class*="avenir-view"] b {
+html[data-theme='light'] .public-rich-content [class*="avenir-view"] b,
+html[data-theme='light'] .public-rich-content .kesimpulan-box strong,
+html[data-theme='light'] .public-rich-content .kesimpulan-box b {
   color: #090d0b !important;
   font-weight: 750;
 }
 html[data-theme='light'] .public-rich-content .avenir-view-dark-box > div:first-child,
 html[data-theme='light'] .public-rich-content .avenir-view-dark-box [class*="label"],
-html[data-theme='light'] .public-rich-content [class*="-take-label"] {
+html[data-theme='light'] .public-rich-content [class*="-take-label"],
+html[data-theme='light'] .public-rich-content .kesimpulan-box h3,
+html[data-theme='light'] .public-rich-content .kesimpulan-box h4,
+html[data-theme='light'] .public-rich-content .kesimpulan-box strong:first-child {
   color: #007a4d !important;
   font-weight: 800;
   letter-spacing: 0.12em;
@@ -931,7 +979,8 @@ html[data-theme='dark'] .public-rich-content .avenir-view,
 html[data-theme='dark'] .public-rich-content .avenir-view-dark-box,
 html[data-theme='dark'] .public-rich-content [class*="avenir-view"],
 html[data-theme='dark'] .public-rich-content [class*="-take"],
-html[data-theme='dark'] .public-rich-content [class*="-pov"] {
+html[data-theme='dark'] .public-rich-content [class*="-pov"],
+html[data-theme='dark'] .public-rich-content .kesimpulan-box {
   background: #121614 !important;
   border-color: #2a342d !important;
   border-left-color: #22c55e !important;
@@ -940,7 +989,8 @@ html[data-theme='dark'] .public-rich-content .avenir-view p,
 html[data-theme='dark'] .public-rich-content .avenir-view-dark-box p,
 html[data-theme='dark'] .public-rich-content [class*="avenir-view"] p,
 html[data-theme='dark'] .public-rich-content [class*="-take"] p,
-html[data-theme='dark'] .public-rich-content [class*="-pov"] p {
+html[data-theme='dark'] .public-rich-content [class*="-pov"] p,
+html[data-theme='dark'] .public-rich-content .kesimpulan-box p {
   color: #e8f0eb !important;
 }
 html[data-theme='dark'] .public-rich-content .avenir-view strong,
@@ -948,13 +998,18 @@ html[data-theme='dark'] .public-rich-content .avenir-view b,
 html[data-theme='dark'] .public-rich-content .avenir-view-dark-box strong,
 html[data-theme='dark'] .public-rich-content .avenir-view-dark-box b,
 html[data-theme='dark'] .public-rich-content [class*="avenir-view"] strong,
-html[data-theme='dark'] .public-rich-content [class*="avenir-view"] b {
+html[data-theme='dark'] .public-rich-content [class*="avenir-view"] b,
+html[data-theme='dark'] .public-rich-content .kesimpulan-box strong,
+html[data-theme='dark'] .public-rich-content .kesimpulan-box b {
   color: #ffffff !important;
   font-weight: 750;
 }
 html[data-theme='dark'] .public-rich-content .avenir-view-dark-box > div:first-child,
 html[data-theme='dark'] .public-rich-content .avenir-view-dark-box [class*="label"],
-html[data-theme='dark'] .public-rich-content [class*="-take-label"] {
+html[data-theme='dark'] .public-rich-content [class*="-take-label"],
+html[data-theme='dark'] .public-rich-content .kesimpulan-box h3,
+html[data-theme='dark'] .public-rich-content .kesimpulan-box h4,
+html[data-theme='dark'] .public-rich-content .kesimpulan-box strong:first-child {
   color: #34d399 !important;
   font-weight: 800;
   letter-spacing: 0.12em;
