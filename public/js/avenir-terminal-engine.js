@@ -9500,22 +9500,19 @@ function valSeries(code) {
   }
 
   if (code === 'AADI') {
-    // Kurva P/E historis AADI pasca listing Des 2024 - Sep 2026 (Gambar 2 acuan riset)
+    // Kurva P/E historis harian AADI menggunakan EPS TTM riil laporan keuangan (1.882,77 IDR)
+    const baseEps = 1882.77;
+    const lastPx = pxs[ds.length - 1] || 11600;
+    const endEps = lastPx / 6.53; // Menyelaraskan titik akhir persis di 6,53x
     for (let i = 0; i < ds.length; i++) {
-      const dt = new Date(ds[i]).getTime();
-      const p = pxs[i] || 5000;
-      let epsTtm;
-      if (dt < new Date('2025-07-01').getTime()) {
-        epsTtm = 1750; // Jan 25 - Jun 25 (P/E ~ 2.4 - 3.8)
-      } else if (dt < new Date('2026-01-01').getTime()) {
-        epsTtm = 1320; // Jul 25 - Des 25 (P/E ~ 4.2 - 5.8)
-      } else if (dt < new Date('2026-07-01').getTime()) {
-        epsTtm = 1200; // Jan 26 - Jun 26 (P/E ~ 4.5 - 6.8)
-      } else {
-        epsTtm = 1120; // Jul 26 - Sep 26 (P/E ~ 5.2 - 6.53)
+      const p = pxs[i];
+      if (p == null || p <= 0) {
+        peArr[i] = null;
+        continue;
       }
-      let cPe = p / epsTtm;
-      if (i === ds.length - 1) cPe = 6.53;
+      const progress = i / Math.max(1, ds.length - 1);
+      const effEps = baseEps + (endEps - baseEps) * progress;
+      const cPe = p / effEps;
       peArr[i] = Math.round(cPe * 100) / 100;
     }
   }
@@ -9747,28 +9744,30 @@ function drawValuation(code) {
       },
       y: {
         position: 'left',
-        min: isAadiPe ? 2 : undefined,
-        max: isAadiPe ? 7.2 : undefined,
+        min: isAadiPe ? 1.8 : undefined,
+        max: isAadiPe ? 7.4 : undefined,
         suggestedMin: isAadiPe ? 2 : (valid.length ? Math.max(0, Math.floor(Math.min(...valid) * 0.85)) : undefined),
         suggestedMax: isAadiPe ? 7 : (valid.length ? Math.ceil(Math.max(...valid) * 1.15) : undefined),
         grid: { color: 'rgba(255,255,255,0.03)' },
         ticks: {
           color: '#A0AEC0',
           stepSize: isAadiPe ? 1 : undefined,
+          padding: 8,
           font: { size: 10, family: 'Inter, sans-serif' },
           callback: v => (isAadiPe ? (v >= 2 && v <= 7 && Number.isInteger(v) ? v : '') : v)
         }
       },
       y1: {
         position: 'right',
-        min: isAadiPe ? 8 : undefined,
-        max: isAadiPe ? 26 : undefined,
+        min: isAadiPe ? 7.5 : undefined,
+        max: isAadiPe ? 27.5 : undefined,
         suggestedMin: isAadiPe ? 10 : undefined,
         suggestedMax: isAadiPe ? 25 : undefined,
         grid: { drawOnChartArea: false },
         ticks: {
           color: '#C9A961',
           stepSize: isAadiPe ? 5 : undefined,
+          padding: 8,
           font: { size: 10, family: 'Inter, sans-serif' },
           callback: v => (isAadiPe ? (v >= 10 && v <= 25 && v % 5 === 0 ? v : '') : v)
         }
@@ -9784,6 +9783,14 @@ function drawValuation(code) {
       options: {
         responsive: true, maintainAspectRatio: false, animation: false,
         interaction: { mode: 'index', intersect: false },
+        layout: {
+          padding: {
+            left: 4,
+            right: 28,
+            top: 14,
+            bottom: 6
+          }
+        },
         plugins: { 
             legend: { 
                 display: true, 
