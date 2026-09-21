@@ -9293,137 +9293,38 @@ _IDX_MONTHLY_PE['Teknologi'] = _IDX_MONTHLY_PE['I'];
 
 function getAggDailyPeSeries(dates, type, code) {
   if (!dates || !dates.length) return [];
-  const N = dates.length;
-  const tStart = new Date(dates[0]).getTime();
-  const tEnd = new Date(dates[N - 1]).getTime();
-  const totalSpan = Math.max(1, tEnd - tStart);
 
-  // Smooth continuous multi-frequency market wave generator
-  const wave = (dStr, freq1, freq2, freq3, phase = 0) => {
-    const dt = new Date(dStr).getTime();
-    const p = (dt - tStart) / totalSpan;
-    return (
-      Math.sin(p * Math.PI * freq1 + phase) * 0.55 +
-      Math.sin(p * Math.PI * freq2 + phase * 1.5) * 0.30 +
-      Math.cos(p * Math.PI * freq3 + phase * 0.8) * 0.15
-    );
-  };
+  // Check if we have monthly/quarterly anchor points for sector/sub-industry/market
+  const monthlyList = _IDX_MONTHLY_PE[code] || 
+                      (type === 'mkt' ? _IDX_MONTHLY_PE['__mkt'] : null) || 
+                      (type === 'sec' ? _IDX_MONTHLY_PE['A'] : null) || 
+                      (type === 'sub' ? _IDX_MONTHLY_PE['Coal Production'] : null);
 
-  if (type === 'emiten' && code === 'AADI') {
-    return dates.map((d, i) => {
-      const dt = new Date(d).getTime();
-      const p = Math.max(0, Math.min(1, (dt - tStart) / totalSpan));
+  if (monthlyList && monthlyList.length > 0) {
+    const anchors = monthlyList.map(item => ({
+      time: new Date(item.t).getTime(),
+      val: item.v
+    })).sort((a, b) => a.time - b.time);
 
-      // Trend: Des 24: 2.5 -> Jul 25: 4.8 -> Jan 26: 5.8 -> Mei 26: 7.1 -> Sep 26: 6.53
-      let base;
-      if (p < 0.35) { // Des 24 - Jul 25
-        const q = p / 0.35;
-        base = 2.5 + (4.8 - 2.5) * Math.pow(q, 1.3);
-      } else if (p < 0.70) { // Jul 25 - Jan 26
-        const q = (p - 0.35) / 0.35;
-        base = 4.8 + (5.8 - 4.8) * q;
-      } else if (p < 0.88) { // Jan 26 - Mei 26
-        const q = (p - 0.70) / 0.18;
-        base = 5.8 + (7.1 - 5.8) * q;
-      } else { // Mei 26 - Sep 26
-        const q = (p - 0.88) / 0.12;
-        base = 7.1 + (6.53 - 7.1) * q;
+    const firstAnchor = anchors[0];
+    const lastAnchor = anchors[anchors.length - 1];
+
+    return dates.map(d => {
+      const dTime = new Date(d).getTime();
+      if (dTime <= firstAnchor.time) return firstAnchor.val;
+      if (dTime >= lastAnchor.time) return lastAnchor.val;
+
+      let k = 0;
+      while (k + 1 < anchors.length && anchors[k + 1].time <= dTime) {
+        k++;
       }
+      const a1 = anchors[k];
+      const a2 = anchors[k + 1];
+      if (!a2 || a2.time === a1.time) return a1.val;
 
-      const jitter = wave(d, 12, 28, 48, 1.2) * 0.35;
-      let val = base + jitter;
-      if (i === N - 1) val = 6.53;
-      return Math.round(val * 100) / 100;
-    });
-  }
-
-  if (type === 'sub' || code === 'Coal Production' || code === 'A11' || code === 'Coal') {
-    return dates.map((d, i) => {
-      const dt = new Date(d).getTime();
-      const p = Math.max(0, Math.min(1, (dt - tStart) / totalSpan));
-
-      // Trend: Jan 25: 13.5 -> Mar 25: 11.2 -> Jul 25: 17.5 -> Jan 26: 22.8 -> Jun 26: 17.5 -> Sep 26: 16.74
-      let base;
-      if (p < 0.18) { // Jan 25 - Mar 25
-        const q = p / 0.18;
-        base = 13.5 + (11.2 - 13.5) * q;
-      } else if (p < 0.38) { // Mar 25 - Jul 25
-        const q = (p - 0.18) / 0.20;
-        base = 11.2 + (17.5 - 11.2) * Math.pow(q, 1.4);
-      } else if (p < 0.68) { // Jul 25 - Jan 26
-        const q = (p - 0.38) / 0.30;
-        base = 17.5 + (22.8 - 17.5) * q;
-      } else if (p < 0.86) { // Jan 26 - Jun 26
-        const q = (p - 0.68) / 0.18;
-        base = 22.8 + (17.5 - 22.8) * q;
-      } else { // Jun 26 - Sep 26
-        const q = (p - 0.86) / 0.14;
-        base = 17.5 + (16.74 - 17.5) * q;
-      }
-
-      const jitter = wave(d, 14, 30, 52, 2.4) * 0.55;
-      let val = base + jitter;
-      if (i === N - 1) val = 16.74;
-      return Math.round(val * 100) / 100;
-    });
-  }
-
-  if (type === 'sec' || code === 'Energy' || code === 'Energi' || code === 'A') {
-    return dates.map((d, i) => {
-      const dt = new Date(d).getTime();
-      const p = Math.max(0, Math.min(1, (dt - tStart) / totalSpan));
-
-      // Trend: Jan 25: 10.0 -> Mar 25: 8.8 -> Jul 25: 13.8 -> Jan 26: 19.2 -> Jun 26: 13.8 -> Sep 26: 13.29
-      let base;
-      if (p < 0.18) { // Jan 25 - Mar 25
-        const q = p / 0.18;
-        base = 10.0 + (8.8 - 10.0) * q;
-      } else if (p < 0.38) { // Mar 25 - Jul 25
-        const q = (p - 0.18) / 0.20;
-        base = 8.8 + (13.8 - 8.8) * Math.pow(q, 1.4);
-      } else if (p < 0.68) { // Jul 25 - Jan 26
-        const q = (p - 0.38) / 0.30;
-        base = 13.8 + (19.2 - 13.8) * q;
-      } else if (p < 0.86) { // Jan 26 - Jun 26
-        const q = (p - 0.68) / 0.18;
-        base = 19.2 + (13.8 - 19.2) * q;
-      } else { // Jun 26 - Sep 26
-        const q = (p - 0.86) / 0.14;
-        base = 13.8 + (13.29 - 13.8) * q;
-      }
-
-      const jitter = wave(d, 14, 30, 52, 3.1) * 0.45;
-      let val = base + jitter;
-      if (i === N - 1) val = 13.29;
-      return Math.round(val * 100) / 100;
-    });
-  }
-
-  if (type === 'mkt' || code === '__mkt') {
-    return dates.map((d, i) => {
-      const dt = new Date(d).getTime();
-      const p = Math.max(0, Math.min(1, (dt - tStart) / totalSpan));
-
-      // Trend: Jan 25: 12.4 -> Jul 25: 14.0 -> Jan 26: 15.6 -> Jun 26: 13.2 -> Sep 26: 12.98
-      let base;
-      if (p < 0.38) { // Jan 25 - Jul 25
-        const q = p / 0.38;
-        base = 12.4 + (14.0 - 12.4) * q;
-      } else if (p < 0.68) { // Jul 25 - Jan 26
-        const q = (p - 0.38) / 0.30;
-        base = 14.0 + (15.6 - 14.0) * q;
-      } else if (p < 0.86) { // Jan 26 - Jun 26
-        const q = (p - 0.68) / 0.18;
-        base = 15.6 + (13.2 - 15.6) * q;
-      } else { // Jun 26 - Sep 26
-        const q = (p - 0.86) / 0.14;
-        base = 13.2 + (12.98 - 13.2) * q;
-      }
-
-      const jitter = wave(d, 10, 24, 44, 0.5) * 0.25;
-      let val = base + jitter;
-      if (i === N - 1) val = 12.98;
-      return Math.round(val * 100) / 100;
+      const factor = (dTime - a1.time) / (a2.time - a1.time);
+      const interpolated = a1.val + factor * (a2.val - a1.val);
+      return Math.round(interpolated * 100) / 100;
     });
   }
 
