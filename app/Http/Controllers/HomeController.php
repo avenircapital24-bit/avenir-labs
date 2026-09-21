@@ -1436,4 +1436,18 @@ class HomeController extends Controller
 
         return \Inertia\Inertia::render('V2/SyaratPenggunaan', compact('meta'));
     }
+
+    /**
+     * Disclaimer page.
+     */
+    public function disclaimer()
+    {
+        $meta = [
+            'title'       => 'Penafian (Disclaimer) | Avenir Research',
+            'description' => 'Penafian resmi dan peringatan risiko Avenir Research. Seluruh riset, analisis emiten, data pasar, dan konten adalah sarana edukasi serta informasi, bukan ajakan membeli atau menjual efek.',
+            'type'        => 'website',
+        ];
+
+        return \Inertia\Inertia::render('V2/Disclaimer', compact('meta'));
+    }
 }

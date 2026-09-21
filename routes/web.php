@@ -19,6 +19,7 @@ Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap')
 Route::get('/og-thumb', [\App\Http\Controllers\OgImageController::class, 'show'])->name('og.thumb');
 Route::get('/privacy-policy', [HomeController::class, 'privacyPolicy'])->name('privacy-policy');
 Route::get('/syarat-penggunaan', [HomeController::class, 'syaratPenggunaan'])->name('syarat-penggunaan');
+Route::get('/disclaimer', [HomeController::class, 'disclaimer'])->name('disclaimer');
 Route::get('/webmail', function () {
     return redirect('https://researchavenir.com/webmail/');
 })->name('webmail');

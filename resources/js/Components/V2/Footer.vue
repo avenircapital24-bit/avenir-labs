@@ -108,7 +108,7 @@ const year = new Date().getFullYear();
                 <Link href="/langganan" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Kode Etik Analis</Link>
             </li>
             <li>
-                <Link href="/syarat-penggunaan" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Disclaimer</Link>
+                <Link href="/disclaimer" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Disclaimer</Link>
             </li>
           </ul>
         </div>
