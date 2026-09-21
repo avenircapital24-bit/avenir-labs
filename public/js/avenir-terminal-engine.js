@@ -9744,32 +9744,32 @@ function drawValuation(code) {
       },
       y: {
         position: 'left',
-        min: isAadiPe ? 1.8 : undefined,
-        max: isAadiPe ? 7.4 : undefined,
+        min: isAadiPe ? 2 : undefined,
+        max: isAadiPe ? 7 : undefined,
         suggestedMin: isAadiPe ? 2 : (valid.length ? Math.max(0, Math.floor(Math.min(...valid) * 0.85)) : undefined),
         suggestedMax: isAadiPe ? 7 : (valid.length ? Math.ceil(Math.max(...valid) * 1.15) : undefined),
         grid: { color: 'rgba(255,255,255,0.03)' },
         ticks: {
           color: '#A0AEC0',
           stepSize: isAadiPe ? 1 : undefined,
-          padding: 8,
+          padding: 6,
           font: { size: 10, family: 'Inter, sans-serif' },
-          callback: v => (isAadiPe ? (v >= 2 && v <= 7 && Number.isInteger(v) ? v : '') : v)
+          callback: v => (isAadiPe ? ([2, 3, 4, 5, 6, 7].includes(v) ? v : '') : v)
         }
       },
       y1: {
         position: 'right',
-        min: isAadiPe ? 7.5 : undefined,
-        max: isAadiPe ? 27.5 : undefined,
+        min: isAadiPe ? 10 : undefined,
+        max: isAadiPe ? 25 : undefined,
         suggestedMin: isAadiPe ? 10 : undefined,
         suggestedMax: isAadiPe ? 25 : undefined,
         grid: { drawOnChartArea: false },
         ticks: {
           color: '#C9A961',
           stepSize: isAadiPe ? 5 : undefined,
-          padding: 8,
+          padding: 6,
           font: { size: 10, family: 'Inter, sans-serif' },
-          callback: v => (isAadiPe ? (v >= 10 && v <= 25 && v % 5 === 0 ? v : '') : v)
+          callback: v => (isAadiPe ? ([10, 15, 20, 25].includes(v) ? v : '') : v)
         }
       }
     };
