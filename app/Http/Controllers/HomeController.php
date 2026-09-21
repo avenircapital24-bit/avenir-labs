@@ -1450,4 +1450,19 @@ class HomeController extends Controller
 
         return \Inertia\Inertia::render('V2/Disclaimer', compact('meta'));
     }
+
+    /**
+     * Code of Ethics for Analysts page.
+     */
+    public function kodeEtikAnalis()
+    {
+        $meta = [
+            'title'       => 'Kode Etik Analis & Pedoman Riset | Avenir Research',
+            'description' => 'Kode Etik Analis dan Pedoman Riset Avenir Research. Standar integritas, independensi, pengungkapan benturan kepentingan (position disclosure), dan tata kelola analisis pasar modal.',
+            'type'        => 'website',
+        ];
+
+        return \Inertia\Inertia::render('V2/KodeEtikAnalis', compact('meta'));
+    }
 }
+

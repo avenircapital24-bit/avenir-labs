@@ -20,6 +20,7 @@ Route::get('/og-thumb', [\App\Http\Controllers\OgImageController::class, 'show']
 Route::get('/privacy-policy', [HomeController::class, 'privacyPolicy'])->name('privacy-policy');
 Route::get('/syarat-penggunaan', [HomeController::class, 'syaratPenggunaan'])->name('syarat-penggunaan');
 Route::get('/disclaimer', [HomeController::class, 'disclaimer'])->name('disclaimer');
+Route::get('/kode-etik-analis', [HomeController::class, 'kodeEtikAnalis'])->name('kode-etik-analis');
 Route::get('/webmail', function () {
     return redirect('https://researchavenir.com/webmail/');
 })->name('webmail');

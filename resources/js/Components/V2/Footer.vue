@@ -48,13 +48,13 @@ const year = new Date().getFullYear();
           <p class="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-slate-900 dark:text-slate-200">Produk</p>
           <ul class="mt-5 space-y-3 text-[13px] leading-5">
             <li>
-                <Link href="/artikel" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Artikel</Link>
+                <Link href="/artikel" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Artikel Analisis</Link>
             </li>
             <li>
-                <Link href="/katalog" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Katalog</Link>
+                <Link href="/katalog" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Katalog Riset</Link>
             </li>
             <li>
-                <Link href="/news" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">News</Link>
+                <Link href="/news" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Berita Pasar</Link>
             </li>
           </ul>
         </div>
@@ -102,7 +102,7 @@ const year = new Date().getFullYear();
                 <Link href="/privacy-policy" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Kebijakan Privasi</Link>
             </li>
             <li>
-                <Link href="/langganan" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Kode Etik Analis</Link>
+                <Link href="/kode-etik-analis" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Kode Etik Analis</Link>
             </li>
             <li>
                 <Link href="/disclaimer" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Disclaimer</Link>
