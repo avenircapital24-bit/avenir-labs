@@ -9499,9 +9499,7 @@ function valSeries(code) {
     psArr.push(curPs != null ? Math.round(curPs * 100) / 100 : null);
   }
 
-  const finalPe = (code === 'AADI') ? getAggDailyPeSeries(ds, 'emiten', 'AADI') : peArr;
-
-  return { dates: ds, pe: finalPe, pb: pbArr, ps: psArr };
+  return { dates: ds, pe: peArr, pb: pbArr, ps: psArr };
 }
 
 function pctlOf(arr, v) {
