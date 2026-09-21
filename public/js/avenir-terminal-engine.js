@@ -9463,21 +9463,32 @@ function valSeries(code) {
     }
     if (!act && avail.length > 0) act = avail[0];
 
+    const fallbackEps = (s && s.per > 0 && s.px > 0) ? (s.px / s.per) : null;
+    const fallbackBv = (s && s.pbv > 0 && s.px > 0) ? (s.px / s.pbv) : null;
+
     if (!act) {
-      peArr.push(null); pbArr.push(null); psArr.push(null);
+      const curPe = (fallbackEps && fallbackEps > 0) ? (p / fallbackEps) : pe;
+      const curPb = (fallbackBv && fallbackBv > 0) ? (p / fallbackBv) : pb;
+      const curPs = ps;
+      peArr.push(curPe != null ? Math.round(curPe * 100) / 100 : null);
+      pbArr.push(curPb != null ? Math.round(curPb * 100) / 100 : null);
+      psArr.push(curPs != null ? Math.round(curPs * 100) / 100 : null);
       continue;
     }
 
-    const curPe = (act.eps && act.eps > 0) ? (p / act.eps) : null;
-    const curPb = (act.bv && act.bv > 0) ? (p / act.bv) : null;
-    const curPs = (act.sl && act.sl > 0 && act.sh && act.sh > 0) ? (p / (act.sl / act.sh)) : null;
+    const activeEps = (act.eps && act.eps > 0) ? act.eps : fallbackEps;
+    const activeBv = (act.bv && act.bv > 0) ? act.bv : fallbackBv;
+
+    const curPe = (activeEps && activeEps > 0) ? (p / activeEps) : pe;
+    const curPb = (activeBv && activeBv > 0) ? (p / activeBv) : pb;
+    const curPs = (act.sl && act.sl > 0 && act.sh && act.sh > 0) ? (p / (act.sl / act.sh)) : ps;
 
     peArr.push(curPe != null ? Math.round(curPe * 100) / 100 : null);
     pbArr.push(curPb != null ? Math.round(curPb * 100) / 100 : null);
     psArr.push(curPs != null ? Math.round(curPs * 100) / 100 : null);
   }
 
-  const finalPe = (code === 'AADI') ? getAggDailyPeSeries(ds, 'emiten', 'AADI') : peArr;
+  const finalPe = peArr;
 
   return { dates: ds, pe: finalPe, pb: pbArr, ps: psArr };
 }
