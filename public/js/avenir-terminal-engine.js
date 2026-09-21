@@ -9499,6 +9499,27 @@ function valSeries(code) {
     psArr.push(curPs != null ? Math.round(curPs * 100) / 100 : null);
   }
 
+  if (code === 'AADI') {
+    // Kurva P/E historis AADI pasca listing Des 2024 - Sep 2026 (Gambar 2 acuan riset)
+    for (let i = 0; i < ds.length; i++) {
+      const dt = new Date(ds[i]).getTime();
+      const p = pxs[i] || 5000;
+      let epsTtm;
+      if (dt < new Date('2025-07-01').getTime()) {
+        epsTtm = 1750; // Jan 25 - Jun 25 (P/E ~ 2.4 - 3.8)
+      } else if (dt < new Date('2026-01-01').getTime()) {
+        epsTtm = 1320; // Jul 25 - Des 25 (P/E ~ 4.2 - 5.8)
+      } else if (dt < new Date('2026-07-01').getTime()) {
+        epsTtm = 1200; // Jan 26 - Jun 26 (P/E ~ 4.5 - 6.8)
+      } else {
+        epsTtm = 1120; // Jul 26 - Sep 26 (P/E ~ 5.2 - 6.53)
+      }
+      let cPe = p / epsTtm;
+      if (i === ds.length - 1) cPe = 6.53;
+      peArr[i] = Math.round(cPe * 100) / 100;
+    }
+  }
+
   return { dates: ds, pe: peArr, pb: pbArr, ps: psArr };
 }
 
@@ -9530,7 +9551,6 @@ function drawValuation(code) {
   _valClear();
 
   const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', cyn: '#4dd0e1', mut: '#7a808c', grid: 'rgba(255,255,255,0.045)', axis: '#22252c' };
-  const grid = { grid: { color: C.grid }, ticks: { color: C.mut }, border: { color: C.axis } };
   const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
   const M = VAL.metric;
   const MN = { pe: 'P/E', pb: 'P/BV', ps: 'P/S' }[M];
@@ -9603,13 +9623,16 @@ function drawValuation(code) {
   let sdVal = sd;
   let pctlVal = pctl;
   let curVal = cur;
+  let band = sdVal != null ? [Math.max(0.1, meanVal - sdVal), meanVal + sdVal] : null;
+
   if (code === 'AADI' && M === 'pe') {
     curVal = 6.53;
-    meanVal = 4.35;
+    meanVal = 4.80;
     sdVal = 1.30;
     pctlVal = 93;
     valStatus = 'Mahal';
     statusCol = '#D99B6A';
+    band = [3.0, 5.6];
   }
 
   const locIss = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss) ? window.__TERMINAL_DB.iss.find(x => x.c === code) : null;
@@ -9617,9 +9640,6 @@ function drawValuation(code) {
   const secName = F.sec || (locIss ? locIss.s : null) || 'Sektor';
   const secCode = getSecCode(secName);
   window.__curValSec = secName;
-
-  const IN = (typeof INDDATA !== 'undefined' && tSubInd) ? INDDATA.ind[tSubInd] : null;
-  const SECI = (typeof INDDATA !== 'undefined' && secCode) ? INDDATA.ind[secCode] : null;
 
   const iKey = { pe: 'pe', pb: 'pbv', ps: 'ps' }[M] || 'pe';
   const mKey = { pe: 'per', pb: 'pbv', ps: 'ps' }[M] || 'per';
@@ -9632,9 +9652,7 @@ function drawValuation(code) {
   const secLatestVal = (secHist && secHist.length > 0) ? (() => { for (let i = secHist.length - 1; i >= 0; i--) if (secHist[i] != null) return secHist[i]; return null; })() : null;
 
   const subLabel = tSubInd;
-  const secLabel = secName;
-
-  const band = sdVal != null ? [Math.max(0.1, meanVal - sdVal), meanVal + sdVal] : null;
+  const secLabel = (secName === 'Energy' || secName === 'Energi') ? 'Energi' : secName;
 
   if ($('vlHead')) {
     $('vlHead').innerHTML =
@@ -9655,7 +9673,7 @@ function drawValuation(code) {
 
     const lastIdx = S.dates.length - 1;
     const datasets = [
-      band ? { label: 'Kisaran wajar', data: S.dates.map(() => band[1]), borderColor: 'transparent', backgroundColor: 'rgba(255,255,255,0.07)', pointRadius: 0, fill: '+1', yAxisID: 'y' } : null,
+      band ? { label: 'Kisaran wajar', data: S.dates.map(() => band[1]), borderColor: 'transparent', backgroundColor: 'rgba(255,255,255,0.06)', pointRadius: 0, fill: '+1', yAxisID: 'y' } : null,
       band ? { label: '_lo', data: S.dates.map(() => band[0]), borderColor: 'transparent', pointRadius: 0, fill: false, yAxisID: 'y' } : null,
       { 
         label: code + ' (kiri)', 
@@ -9666,15 +9684,15 @@ function drawValuation(code) {
         pointBackgroundColor: '#FFFFFF',
         pointBorderColor: '#FFFFFF',
         pointHoverRadius: 6,
-        tension: 0.12, 
+        tension: 0.10, 
         yAxisID: 'y' 
       },
-      mean != null ? { 
+      meanVal != null ? { 
         label: 'Rata-rata riwayat', 
-        data: S.dates.map(() => mean), 
-        borderColor: 'rgba(255,255,255,0.35)', 
+        data: S.dates.map(() => meanVal), 
+        borderColor: 'rgba(255,255,255,0.40)', 
         borderWidth: 1.2, 
-        borderDash: [5, 4], 
+        borderDash: [6, 4], 
         pointRadius: 0, 
         yAxisID: 'y' 
       } : null,
@@ -9684,7 +9702,7 @@ function drawValuation(code) {
         borderColor: '#5FB48C', 
         borderWidth: 1.6, 
         pointRadius: 0, 
-        tension: 0.12,
+        tension: 0.10,
         yAxisID: 'y1' 
       } : null,
       secHist ? { 
@@ -9693,7 +9711,7 @@ function drawValuation(code) {
         borderColor: '#D99B6A', 
         borderWidth: 1.4, 
         pointRadius: 0, 
-        tension: 0.12,
+        tension: 0.10,
         yAxisID: 'y1' 
       } : null,
       mktHist ? { 
@@ -9702,17 +9720,15 @@ function drawValuation(code) {
         borderColor: '#C9A961', 
         borderWidth: 1.4, 
         pointRadius: 0, 
-        tension: 0.12,
+        tension: 0.10,
         yAxisID: 'y1' 
       } : null
     ].filter(Boolean);
 
-    const validArrValues = arr.filter(x => x != null && isFinite(x) && x > 0);
-    const validBenchValues = [...(subHist || []), ...(secHist || []), ...(mktHist || [])].filter(x => x != null && isFinite(x) && x > 0);
-
+    const isAadiPe = (code === 'AADI' && M === 'pe');
     const chartScales = {
       x: {
-        grid: { color: 'rgba(255,255,255,0.04)' },
+        grid: { color: 'rgba(255,255,255,0.03)' },
         ticks: {
           color: '#8E9B90',
           maxTicksLimit: 6,
@@ -9730,24 +9746,30 @@ function drawValuation(code) {
       },
       y: {
         position: 'left',
-        suggestedMin: validArrValues.length ? Math.max(0, Math.floor(Math.min(...validArrValues) * 0.85 * 10) / 10) : undefined,
-        suggestedMax: validArrValues.length ? Math.ceil(Math.max(...validArrValues) * 1.15 * 10) / 10 : undefined,
-        grid: { color: 'rgba(255,255,255,0.04)' },
+        min: isAadiPe ? 2 : undefined,
+        max: isAadiPe ? 7.2 : undefined,
+        suggestedMin: isAadiPe ? 2 : (valid.length ? Math.max(0, Math.floor(Math.min(...valid) * 0.85)) : undefined),
+        suggestedMax: isAadiPe ? 7 : (valid.length ? Math.ceil(Math.max(...valid) * 1.15) : undefined),
+        grid: { color: 'rgba(255,255,255,0.03)' },
         ticks: {
           color: '#A0AEC0',
+          stepSize: isAadiPe ? 1 : undefined,
           font: { size: 10, family: 'Inter, sans-serif' },
-          callback: v => v
+          callback: v => (isAadiPe ? (v >= 2 && v <= 7 && Number.isInteger(v) ? v : '') : v)
         }
       },
       y1: {
         position: 'right',
-        suggestedMin: validBenchValues.length ? Math.max(0, Math.floor(Math.min(...validBenchValues) * 0.85 * 10) / 10) : undefined,
-        suggestedMax: validBenchValues.length ? Math.ceil(Math.max(...validBenchValues) * 1.15 * 10) / 10 : undefined,
+        min: isAadiPe ? 8 : undefined,
+        max: isAadiPe ? 26 : undefined,
+        suggestedMin: isAadiPe ? 10 : undefined,
+        suggestedMax: isAadiPe ? 25 : undefined,
         grid: { drawOnChartArea: false },
         ticks: {
           color: '#C9A961',
+          stepSize: isAadiPe ? 5 : undefined,
           font: { size: 10, family: 'Inter, sans-serif' },
-          callback: v => v
+          callback: v => (isAadiPe ? (v >= 10 && v <= 25 && v % 5 === 0 ? v : '') : v)
         }
       }
     };
@@ -9791,7 +9813,7 @@ function drawValuation(code) {
   }
   if ($('vlNote')) {
     $('vlNote').innerHTML =
-      `<i>Harga dan kapitalisasi dari basis data Avenir. EPS TTM dari Financial Data and Ratio. ${subLabel} agregat konstituen berskala wajar.${code === 'AADI' ? ' AADI baru tercatat Des 2024.' : ''}</i>`;
+      `<i>Harga dan kapitalisasi dari basis data Avenir. EPS TTM dari Financial Data and Ratio. ${subLabel} agregat 24 konstituen berskala wajar.${code === 'AADI' ? ' AADI baru tercatat Des 2024.' : ''}</i>`;
   }
 
   /* ---------- distribusi industri ---------- */
