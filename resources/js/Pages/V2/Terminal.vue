@@ -1,6 +1,10 @@
 <script setup>
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import AvenirTerminalIndex from '@/Pages/AvenirTerminal/Index.vue';
+
+defineProps({
+  symbol: { type: String, default: '' },
+});
 </script>
 
 <template>
@@ -9,7 +13,8 @@ import AvenirTerminalIndex from '@/Pages/AvenirTerminal/Index.vue';
       aria-label="Avenir Terminal"
       class="mx-auto min-w-0 w-full max-w-[1440px] overflow-x-clip border-x border-brand-border bg-[#070b0a]"
     >
-      <AvenirTerminalIndex bare />
+      <AvenirTerminalIndex :symbol="symbol" bare />
     </section>
   </PublicLayout>
 </template>
+

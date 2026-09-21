@@ -11608,9 +11608,11 @@ function bootTerminal(){
     const searchParams = new URLSearchParams(location.search);
     const rawParam = (typeof window !== 'undefined' && window.__INITIAL_SYMBOL__)
       || searchParams.get('symbol')
+      || searchParams.get('search')
       || searchParams.get('s')
       || searchParams.get('ticker')
-      || searchParams.get('code');
+      || searchParams.get('code')
+      || searchParams.get('q');
     const up = rawParam ? rawParam.toUpperCase().trim() : null;
     let start = null;
     if (up) {

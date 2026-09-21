@@ -64,7 +64,7 @@ class DeskBriefController extends Controller
 
     public function terminal(\Illuminate\Http\Request $request)
     {
-        $symbol = strtoupper(trim($request->query('symbol', $request->query('s', ''))));
+        $symbol = strtoupper(trim($request->query('symbol', $request->query('s', $request->query('search', $request->query('ticker', $request->query('code', $request->query('q', ''))))))));
         return Inertia::render('V2/Terminal', [
             'symbol' => $symbol
         ]);

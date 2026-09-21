@@ -43,7 +43,25 @@ Route::get('/artikel/{slug}', [HomeController::class, 'artikelDetail'])->name('a
 Route::get('/news', [HomeController::class, 'news'])->name('news');
 Route::get('/news/{slug}', [HomeController::class, 'newsDetail'])->name('news.detail');
 Route::get('/api/market-chart/{symbol}', [HomeController::class, 'marketChartApi'])->name('api.market-chart');
-Route::post('/interaction/{type}/{id}/share', [\App\Http\Controllers\InteractionController::class, 'incrementShare'])->name('interaction.share');
+// Legacy /market URL 301 Redirect to Avenir Terminal
+Route::get('/market', function (\Illuminate\Http\Request $request) {
+    $sym = $request->query('search', $request->query('symbol', $request->query('s', $request->query('ticker', $request->query('code', $request->query('q', ''))))));
+    $sym = strtoupper(trim((string)$sym));
+    if (!empty($sym)) {
+        return redirect()->to('/desk-brief/terminal?symbol=' . urlencode($sym), 301);
+    }
+    return redirect()->to('/desk-brief/terminal', 301);
+})->name('market.redirect');
+
+Route::get('/market/{symbol}', function (\Illuminate\Http\Request $request, $symbol) {
+    $sym = $symbol ?: $request->query('search', $request->query('symbol', $request->query('s', $request->query('ticker', $request->query('code', $request->query('q', ''))))));
+    $sym = strtoupper(trim((string)$sym));
+    if (!empty($sym)) {
+        return redirect()->to('/desk-brief/terminal?symbol=' . urlencode($sym), 301);
+    }
+    return redirect()->to('/desk-brief/terminal', 301);
+})->name('market.symbol.redirect');
+
 Route::get('/avenir-terminal', [\App\Http\Controllers\DeskBriefController::class, 'terminal'])
     ->middleware(['auth', 'verified', 'premium:terminal'])
     ->name('avenir-terminal');
