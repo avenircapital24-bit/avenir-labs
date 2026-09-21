@@ -752,32 +752,64 @@ class McpSseController extends Controller
     }
 
     /**
-     * Tool: Safe Select Query
+     * Tool: Safe Select Query (Strict Read-Only & SQL Injection Guarded)
      */
     private function toolRunSafeSelectQuery(array $args): array
     {
-        $query = trim($args['query'] ?? '');
-        if (!str_starts_with(strtoupper($query), 'SELECT')) {
-            return ['status' => 'error', 'message' => 'Hanya query SELECT yang diizinkan.'];
+        $rawQuery = trim($args['query'] ?? '');
+        if (empty($rawQuery)) {
+            return ['status' => 'error', 'message' => 'Query SQL tidak boleh kosong.'];
         }
 
-        $forbidden = ['DROP', 'DELETE', 'UPDATE', 'INSERT', 'ALTER', 'TRUNCATE', 'REPLACE'];
-        foreach ($forbidden as $f) {
-            if (in_array($f, explode(' ', strtoupper($query)))) {
-                return ['status' => 'error', 'message' => "Klausa {$f} dilarang."];
+        // 1. Remove SQL comments (/* ... */, -- ..., # ...)
+        $cleanQuery = preg_replace('/\/\*.*?\*\//s', '', $rawQuery);
+        $cleanQuery = preg_replace('/--.*$/m', '', $cleanQuery);
+        $cleanQuery = preg_replace('/#.*$/m', '', $cleanQuery);
+        $cleanQuery = trim($cleanQuery);
+
+        // 2. Reject multi-statement queries (separated by ';')
+        $queryNoTrailingSemi = rtrim($cleanQuery, ';');
+        if (str_contains($queryNoTrailingSemi, ';')) {
+            return ['status' => 'error', 'message' => 'Multi-statement SQL (penggunaan titik koma ganda) dilarang demi keamanan database.'];
+        }
+
+        // 3. Strict prefix check: Must start with SELECT or WITH
+        $upperQuery = strtoupper(trim($queryNoTrailingSemi));
+        if (!str_starts_with($upperQuery, 'SELECT') && !str_starts_with($upperQuery, 'WITH')) {
+            return ['status' => 'error', 'message' => 'Akses ditolak. MCP hanya diizinkan menjalankan query SELECT read-only. Operasi modifikasi atau penghapusan data dilarang keras.'];
+        }
+
+        // 4. Forbidden DDL/DML keywords regex check (word boundaries)
+        $forbiddenRegex = '/\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|CREATE|REPLACE|GRANT|REVOKE|EXEC|EXECUTE|CALL|LOCK|INTO|SET|LOAD_FILE|OUTFILE|DUMPFILE)\b/i';
+        if (preg_match($forbiddenRegex, $queryNoTrailingSemi, $matches)) {
+            $matchedKeyword = strtoupper($matches[1]);
+            return ['status' => 'error', 'message' => "Klausa '{$matchedKeyword}' dilarang. Seluruh operasi MCP bersifat Read-Only."];
+        }
+
+        // 5. Ensure safe LIMIT (default 50 if missing)
+        if (!preg_match('/\bLIMIT\s+\d+/i', $queryNoTrailingSemi)) {
+            $queryNoTrailingSemi .= ' LIMIT 50';
+        }
+
+        try {
+            $rows = DB::select($queryNoTrailingSemi);
+            $count = count($rows);
+
+            if ($count > 100) {
+                $rows = array_slice($rows, 0, 100);
             }
-        }
 
-        if (!str_contains(strtoupper($query), 'LIMIT')) {
-            $query .= ' LIMIT 50';
+            return [
+                'status' => 'success',
+                'count' => $count,
+                'data' => $rows
+            ];
+        } catch (\Throwable $e) {
+            return [
+                'status' => 'error',
+                'message' => 'Gagal mengeksekusi query SQL: ' . $e->getMessage()
+            ];
         }
-
-        $rows = DB::select($query);
-        return [
-            'status' => 'success',
-            'count' => count($rows),
-            'data' => $rows
-        ];
     }
 
     private function calculateMedian(array $arr): float
