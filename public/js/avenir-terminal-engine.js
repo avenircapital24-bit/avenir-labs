@@ -9551,6 +9551,7 @@ function drawValuation(code) {
   _valClear();
 
   const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', cyn: '#4dd0e1', mut: '#7a808c', grid: 'rgba(255,255,255,0.045)', axis: '#22252c' };
+  const grid = { grid: { color: C.grid }, ticks: { color: C.mut }, border: { color: C.axis } };
   const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
   const M = VAL.metric;
   const MN = { pe: 'P/E', pb: 'P/BV', ps: 'P/S' }[M];
