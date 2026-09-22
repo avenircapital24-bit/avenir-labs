@@ -113,7 +113,7 @@ const year = new Date().getFullYear();
         <div>
           <p class="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-slate-900 dark:text-slate-200">Kontak</p>
           <address class="mt-5 not-italic space-y-3 text-[13px] leading-5">
-            <a href="mailto:info@avenir.co.id" class="block break-words transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">info@avenir.co.id</a>
+            <a href="mailto:admin@avenirfortuna.com" class="block break-words transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">admin@avenirfortuna.com</a>
             <a href="tel:+622130001234" class="block transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">+62 21 3000 1234</a>
             <span class="block text-slate-500 dark:text-slate-500">Jakarta, Indonesia</span>
           </address>
