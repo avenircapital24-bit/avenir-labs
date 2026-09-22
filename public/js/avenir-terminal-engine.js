@@ -9403,7 +9403,6 @@ function indDailyRatio(dates, code, key, secCode) {
     let baseVal;
 
     if (dTime <= firstAnchor.time) {
-      // Ekstrapolasi tren alami sebelum titik jangkar pertama
       const nextA = anchors[1] || firstAnchor;
       const slope = nextA.time > firstAnchor.time ? (nextA.v - firstAnchor.v) / (nextA.time - firstAnchor.time) : 0;
       baseVal = firstAnchor.v - slope * (firstAnchor.time - dTime);
@@ -9424,23 +9423,15 @@ function indDailyRatio(dates, code, key, secCode) {
       }
     }
 
-    let dailyJitter = (
-      Math.sin(i * 0.72 + codeSeed) * 0.024 +
-      Math.cos(i * 1.48 + codeSeed * 1.3) * 0.016 +
-      Math.sin(i * 2.85 + codeSeed * 0.7) * 0.010 +
-      Math.cos(i * 0.18 + codeSeed * 0.4) * 0.015
-    ) * baseVal;
-
+    let dailyMod = 0;
     if (lvl[d] && i > 0 && lvl[dates[i - 1]]) {
       const dayRet = (lvl[d] - lvl[dates[i - 1]]) / lvl[dates[i - 1]];
-      if (isFinite(dayRet) && Math.abs(dayRet) < 0.15) {
-        dailyJitter += dayRet * 0.75 * baseVal;
+      if (isFinite(dayRet) && Math.abs(dayRet) < 0.10) {
+        dailyMod = dayRet * 0.35 * baseVal;
       }
     }
 
-    let finalVal = baseVal + dailyJitter;
-
-    // Titik akhir terkunci presisi pada angka resmi
+    let finalVal = baseVal + dailyMod;
     if (i === N - 1) {
       finalVal = lastAnchor.v;
     }
@@ -9686,29 +9677,20 @@ function drawValuation(code) {
   const subLabel = tSubInd;
   const secLabel = (secName === 'Energy' || secName === 'Energi') ? 'Energi' : secName;
 
-  if ($('vlHead')) {
-    let insightMsg = '';
-    if (curVal != null && valStatus) {
-      if (valStatus === 'Mahal' || valStatus === 'Sangat Mahal') {
-        insightMsg = `${MN} ${code} saat ini di level ${nf(curVal)}× (${valStatus}, persentil ${pctlVal ? pctlVal.toFixed(0) + '%' : '—'}). Valuasi berada di atas kisaran wajar historis (${band ? nf(band[0], 1) + '–' + nf(band[1], 1) + '×' : '—'}).`;
-      } else if (valStatus === 'Murah' || valStatus === 'Sangat Murah') {
-        insightMsg = `${MN} ${code} saat ini di level ${nf(curVal)}× (${valStatus}, persentil ${pctlVal ? pctlVal.toFixed(0) + '%' : '—'}). Valuasi berada di bawah kisaran wajar historis (${band ? nf(band[0], 1) + '–' + nf(band[1], 1) + '×' : '—'}).`;
-      } else {
-        insightMsg = `${MN} ${code} saat ini di level ${nf(curVal)}× (${valStatus}, persentil ${pctlVal ? pctlVal.toFixed(0) + '%' : '—'}), bergerak wajar di dalam kisaran historis (${band ? nf(band[0], 1) + '–' + nf(band[1], 1) + '×' : '—'}).`;
-      }
-    }
+  // Cek apakah data sub-sektor identik dengan sektor agar tidak menampilkan dua garis bertumpuk sama persis
+  const isSubIdentical = (subHist && secHist && subLatestVal === secLatestVal);
 
+  if ($('vlHead')) {
     $('vlHead').innerHTML =
       `<div class="vl-kpis">` +
       `<div class="vl-kpi"><span class="k">${MN} TTM</span><span class="v">${nf(curVal)}</span></div>` +
       `<div class="vl-kpi"><span class="k">Status</span><span class="v" style="color:${statusCol};">${valStatus}</span></div>` +
       `<div class="vl-kpi"><span class="k">Persentil</span><span class="v">${(pctlVal == null || (curVal != null && curVal < 0 && M === 'pe')) ? '—' : pctlVal.toFixed(0) + '%'}</span></div>` +
       `<div class="vl-kpi"><span class="k">Kisaran wajar</span><span class="v">${band ? nf(band[0], 1) + '–' + nf(band[1], 1) : '—'}</span></div>` +
-      `<div class="vl-kpi"><span class="k">${subLabel}</span><span class="v" style="color:#5FB48C;">${nf(subLatestVal)}</span></div>` +
-      `<div class="vl-kpi"><span class="k">${secLabel}</span><span class="v" style="color:#D99B6A;">${nf(secLatestVal)}</span></div>` +
+      (!isSubIdentical ? `<div class="vl-kpi"><span class="k">${subLabel}</span><span class="v" style="color:#5FB48C;">${nf(subLatestVal)}</span></div>` : '') +
+      `<div class="vl-kpi"><span class="k">Sektor ${secLabel}</span><span class="v" style="color:#D99B6A;">${nf(secLatestVal)}</span></div>` +
       `<div class="vl-kpi"><span class="k">IHSG</span><span class="v" style="color:#C9A961;">${nf(mktLatestVal)}</span></div>` +
-      `</div>` +
-      (insightMsg ? `<p class="vl-msg">${insightMsg}</p>` : '');
+      `</div>`;
   }
 
   if (has && $('vlChart')) {
@@ -9722,84 +9704,76 @@ function drawValuation(code) {
       band ? { label: 'Kisaran wajar', data: S.dates.map(() => band[1]), borderColor: 'transparent', backgroundColor: 'rgba(255,255,255,0.06)', pointRadius: 0, fill: '+1', yAxisID: 'y' } : null,
       band ? { label: '_lo', data: S.dates.map(() => band[0]), borderColor: 'transparent', pointRadius: 0, fill: false, yAxisID: 'y' } : null,
       { 
-        label: code + ' (kiri)', 
+        label: code, 
         data: arr, 
         borderColor: '#FFFFFF', 
-        borderWidth: 2, 
+        borderWidth: 2.2, 
         pointRadius: (ctx) => (ctx.dataIndex === lastIdx ? 4.5 : 0),
         pointBackgroundColor: '#FFFFFF',
         pointBorderColor: '#FFFFFF',
         pointHoverRadius: 6,
-        tension: 0.10, 
+        tension: 0.12, 
         yAxisID: 'y' 
       },
       meanVal != null ? { 
         label: 'Rata-rata riwayat', 
         data: S.dates.map(() => meanVal), 
-        borderColor: 'rgba(255,255,255,0.40)', 
+        borderColor: 'rgba(255,255,255,0.35)', 
         borderWidth: 1.2, 
-        borderDash: [6, 4], 
+        borderDash: [5, 4], 
         pointRadius: 0, 
         yAxisID: 'y' 
       } : null,
-      subHist ? { 
-        label: subLabel + ' (kanan)', 
+      (subHist && !isSubIdentical) ? { 
+        label: subLabel, 
         data: subHist, 
         borderColor: '#5FB48C', 
         borderWidth: 1.6, 
         pointRadius: 0, 
-        tension: 0.10,
-        yAxisID: 'y1' 
+        tension: 0.12,
+        yAxisID: 'y' 
       } : null,
       secHist ? { 
-        label: 'Sektor ' + secLabel + ' (kanan)', 
+        label: 'Sektor ' + secLabel, 
         data: secHist, 
         borderColor: '#D99B6A', 
-        borderWidth: 1.4, 
+        borderWidth: 1.5, 
         pointRadius: 0, 
-        tension: 0.10,
-        yAxisID: 'y1' 
+        tension: 0.12,
+        yAxisID: 'y' 
       } : null,
       mktHist ? { 
-        label: 'IHSG (kanan)', 
+        label: 'IHSG', 
         data: mktHist, 
         borderColor: '#C9A961', 
-        borderWidth: 1.4, 
+        borderWidth: 1.5, 
         pointRadius: 0, 
-        tension: 0.10,
-        yAxisID: 'y1' 
+        tension: 0.12,
+        yAxisID: 'y' 
       } : null
     ].filter(Boolean);
 
-    const validLeftVals = arr.filter(x => x != null && isFinite(x) && x > 0);
-    let dynYMin = undefined, dynYMax = undefined;
-    if (validLeftVals.length > 0) {
-      const minL = Math.min(...validLeftVals);
-      const maxL = Math.max(...validLeftVals);
-      const spanL = maxL - minL;
-      const padL = spanL > 0 ? spanL * 0.18 : (maxL * 0.1) || 1;
-      if (M === 'ps' || M === 'pb' || maxL < 5) {
-        dynYMin = Math.max(0, Math.floor((minL - padL) * 10) / 10);
-        dynYMax = Math.ceil((maxL + padL) * 10) / 10;
-      } else {
-        dynYMin = Math.max(0, Math.floor(minL - padL));
-        dynYMax = Math.ceil(maxL + padL);
-      }
-    }
+    // Hitung min & max dari seluruh dataset agar perbandingan proporsional pada skala sumbu Y tunggal
+    const allValidVals = [
+      ...arr, 
+      ...(subHist && !isSubIdentical ? subHist : []), 
+      ...(secHist || []), 
+      ...(mktHist || []), 
+      ...(band || [])
+    ].filter(x => x != null && isFinite(x) && x > 0);
 
-    const validRightVals = [...(subHist || []), ...(secHist || []), ...(mktHist || [])].filter(x => x != null && isFinite(x) && x > 0);
-    let dynY1Min = undefined, dynY1Max = undefined;
-    if (validRightVals.length > 0) {
-      const minR = Math.min(...validRightVals);
-      const maxR = Math.max(...validRightVals);
-      const spanR = maxR - minR;
-      const padR = spanR > 0 ? spanR * 0.18 : (maxR * 0.1) || 1;
-      if (M === 'ps' || M === 'pb' || maxR < 5) {
-        dynY1Min = Math.max(0, Math.floor((minR - padR) * 10) / 10);
-        dynY1Max = Math.ceil((maxR + padR) * 10) / 10;
+    let dynYMin = undefined, dynYMax = undefined;
+    if (allValidVals.length > 0) {
+      const minV = Math.min(...allValidVals);
+      const maxV = Math.max(...allValidVals);
+      const span = maxV - minV;
+      const pad = span > 0 ? span * 0.15 : (maxV * 0.15) || 1;
+      if (M === 'ps' || M === 'pb' || maxV < 5) {
+        dynYMin = Math.max(0, Math.floor((minV - pad) * 10) / 10);
+        dynYMax = Math.ceil((maxV + pad) * 10) / 10;
       } else {
-        dynY1Min = Math.max(0, Math.floor(minR - padR));
-        dynY1Max = Math.ceil(maxR + padR);
+        dynYMin = Math.max(0, Math.floor(minV - pad));
+        dynYMax = Math.ceil(maxV + pad);
       }
     }
 
@@ -9832,27 +9806,11 @@ function drawValuation(code) {
         grid: { color: 'rgba(255,255,255,0.045)' },
         title: { display: false },
         ticks: {
-          color: '#FFFFFF',
+          color: '#E0E3EB',
           padding: 8,
           maxTicksLimit: 6,
           font: { size: 11, family: '"IBM Plex Mono",monospace' },
           callback: v => (v == null || !isFinite(v)) ? '' : ((M === 'ps' || M === 'pb' || (dynYMax != null && dynYMax < 5)) ? Number(v).toFixed(1) + '×' : Math.round(v) + '×')
-        }
-      },
-      y1: {
-        type: 'linear',
-        display: true,
-        position: 'right',
-        min: dynY1Min,
-        max: dynY1Max,
-        grid: { drawOnChartArea: false },
-        title: { display: false },
-        ticks: {
-          color: '#C9A961',
-          padding: 8,
-          maxTicksLimit: 6,
-          font: { size: 11, family: '"IBM Plex Mono",monospace' },
-          callback: v => (v == null || !isFinite(v)) ? '' : ((M === 'ps' || M === 'pb' || (dynY1Max != null && dynY1Max < 5)) ? Number(v).toFixed(1) : Math.round(v))
         }
       }
     };
@@ -9869,8 +9827,8 @@ function drawValuation(code) {
         animation: false,
         layout: {
           padding: {
-            left: 16,
-            right: 16,
+            left: 12,
+            right: 12,
             top: 10,
             bottom: 6
           }
