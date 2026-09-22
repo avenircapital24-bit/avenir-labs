@@ -9247,13 +9247,13 @@ const _IDX_MONTHLY_PE = {
     { t: '2025-06-30', v: 10.80 }, { t: '2025-12-31', v: 10.40 },
     { t: '2026-06-30', v: 10.15 }, { t: '2026-09-18', v: 10.02 }
   ],
-  'Plantations & Crops': [ // Sub-Sektor Plantations & Crops
-    { t: '2020-12-31', v: 13.20 }, { t: '2021-06-30', v: 11.50 }, { t: '2021-12-31', v: 10.20 },
-    { t: '2022-06-30', v: 8.20 }, { t: '2022-12-31', v: 7.80 },
-    { t: '2023-06-30', v: 9.50 }, { t: '2023-12-31', v: 10.80 },
-    { t: '2024-06-30', v: 11.80 }, { t: '2024-12-31', v: 12.10 },
-    { t: '2025-06-30', v: 12.80 }, { t: '2025-12-31', v: 13.20 },
-    { t: '2026-06-30', v: 13.40 }, { t: '2026-09-18', v: 13.51 }
+  'Plantations & Crops': [ // Sub-Sektor Plantations & Crops (seperti sampel client)
+    { t: '2020-12-31', v: 9.80 }, { t: '2021-06-30', v: 8.50 }, { t: '2021-12-31', v: 7.20 },
+    { t: '2022-06-30', v: 6.80 }, { t: '2022-12-31', v: 7.10 },
+    { t: '2023-06-30', v: 7.50 }, { t: '2023-09-30', v: 7.60 }, { t: '2024-03-31', v: 12.20 },
+    { t: '2024-06-30', v: 11.50 }, { t: '2024-12-31', v: 9.80 },
+    { t: '2025-06-30', v: 11.20 }, { t: '2025-12-31', v: 8.40 },
+    { t: '2026-06-30', v: 8.90 }, { t: '2026-09-18', v: 9.35 }
   ],
   'G': [ // Sektor Financials / Keuangan
     { t: '2020-12-31', v: 16.50 }, { t: '2021-12-31', v: 15.20 }, { t: '2022-12-31', v: 14.10 },
@@ -9330,10 +9330,14 @@ function indDailyRatio(dates, code, key, secCode) {
     lvl = marketIndexDaily();
   } else if (idxData) {
     const sKey = secCode || ((window.__curValSec && typeof getSecCode === 'function') ? getSecCode(window.__curValSec) : null);
-    const X = idxData[code] || (sKey ? idxData[sKey] : null) || idxData[code[0]];
+    const X = idxData[code] || (sKey ? idxData[sKey] : null) || (code ? idxData[code[0]] : null);
     if (X && X.dates && X.close) {
       X.dates.forEach((d, i) => { if (X.close[i] != null && isFinite(X.close[i])) lvl[d] = X.close[i]; });
     }
+  }
+
+  if (!lvl || Object.keys(lvl).length === 0) {
+    lvl = marketIndexDaily();
   }
 
   const monthlyList = isPe ? (_IDX_MONTHLY_PE[code] || (secCode && _IDX_MONTHLY_PE[secCode]) || null) : null;
@@ -9358,6 +9362,8 @@ function indDailyRatio(dates, code, key, secCode) {
   anchors.sort((a, b) => a.time - b.time);
   const firstAnchor = anchors[0];
   const lastAnchor = anchors[anchors.length - 1];
+
+  const endLvl = (dates.length && lvl[dates[dates.length - 1]]) ? lvl[dates[dates.length - 1]] : null;
 
   return dates.map((d, i) => {
     const dTime = new Date(d).getTime();
@@ -9386,6 +9392,12 @@ function indDailyRatio(dates, code, key, secCode) {
     }
 
     let finalVal = baseVal;
+    if (lvl[d] && endLvl && endLvl > 0) {
+      const idxRatio = lvl[d] / endLvl;
+      if (idxRatio > 0.3 && idxRatio < 3.0) {
+        finalVal = baseVal * idxRatio;
+      }
+    }
 
     // Titik akhir terkunci presisi pada angka resmi
     if (i === N - 1) {
