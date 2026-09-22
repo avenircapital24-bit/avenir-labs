@@ -9665,16 +9665,16 @@ function drawValuation(code) {
     }
 
     $('vlHead').innerHTML =
-      `<div class="vl-kpis" style="display:flex;gap:24px;flex-wrap:wrap;margin-bottom:8px;">` +
-      `<div class="vl-kpi"><span class="k">${MN} TTM</span><span class="v" style="font-weight:700;font-size:18px;">${nf(curVal)}</span></div>` +
-      `<div class="vl-kpi"><span class="k">Status</span><span class="v" style="color:${statusCol};font-weight:700;font-size:18px;">${valStatus}</span></div>` +
-      `<div class="vl-kpi"><span class="k">Persentil</span><span class="v" style="font-weight:700;font-size:18px;">${(pctlVal == null || (curVal != null && curVal < 0 && M === 'pe')) ? '—' : pctlVal.toFixed(0) + '%'}</span></div>` +
-      `<div class="vl-kpi"><span class="k">Kisaran wajar</span><span class="v" style="font-weight:700;font-size:18px;">${band ? nf(band[0], 1) + '–' + nf(band[1], 1) : '—'}</span></div>` +
-      `<div class="vl-kpi"><span class="k">${subLabel}</span><span class="v" style="color:#5FB48C;font-weight:700;font-size:18px;">${nf(subLatestVal)}</span></div>` +
-      `<div class="vl-kpi"><span class="k">${secLabel}</span><span class="v" style="color:#D99B6A;font-weight:700;font-size:18px;">${nf(secLatestVal)}</span></div>` +
-      `<div class="vl-kpi"><span class="k">IHSG</span><span class="v" style="color:#C9A961;font-weight:700;font-size:18px;">${nf(mktLatestVal)}</span></div>` +
+      `<div class="vl-kpis">` +
+      `<div class="vl-kpi"><span class="k">${MN} TTM</span><span class="v">${nf(curVal)}</span></div>` +
+      `<div class="vl-kpi"><span class="k">Status</span><span class="v" style="color:${statusCol};">${valStatus}</span></div>` +
+      `<div class="vl-kpi"><span class="k">Persentil</span><span class="v">${(pctlVal == null || (curVal != null && curVal < 0 && M === 'pe')) ? '—' : pctlVal.toFixed(0) + '%'}</span></div>` +
+      `<div class="vl-kpi"><span class="k">Kisaran wajar</span><span class="v">${band ? nf(band[0], 1) + '–' + nf(band[1], 1) : '—'}</span></div>` +
+      `<div class="vl-kpi"><span class="k">${subLabel}</span><span class="v" style="color:#5FB48C;">${nf(subLatestVal)}</span></div>` +
+      `<div class="vl-kpi"><span class="k">${secLabel}</span><span class="v" style="color:#D99B6A;">${nf(secLatestVal)}</span></div>` +
+      `<div class="vl-kpi"><span class="k">IHSG</span><span class="v" style="color:#C9A961;">${nf(mktLatestVal)}</span></div>` +
       `</div>` +
-      (insightMsg ? `<p class="vl-msg" style="margin:8px 0 14px;padding:8px 12px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);border-radius:6px;font-size:11px;color:#8E9B90;line-height:1.5;">${insightMsg}</p>` : '');
+      (insightMsg ? `<p class="vl-msg">${insightMsg}</p>` : '');
   }
 
   if (has && $('vlChart')) {

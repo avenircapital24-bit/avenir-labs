@@ -444,8 +444,8 @@ select:focus,input.rng:focus{border-color:var(--amber)}
   border-radius: 0 !important;
 }
 
-/* Accent basis toggles (TTM / Kuartal / Range) */
-#isBasis button.on, #cfBasis button.on, #chRange button.on {
+/* Accent basis toggles (TTM / Kuartal / Range / Periods / Levels) */
+#isBasis button.on, #cfBasis button.on, #chRange button.on, #vlPeriodTabs button.on, #vlGrowthPeriodTabs button.on, #vlIndLevelTabs button.on, #snkBasis button.on {
   background: var(--amber, #f6c247) !important;
   color: #001b0b !important;
   font-weight: 700 !important;

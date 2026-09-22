@@ -289,7 +289,8 @@ function showFullSummaryModal() {
       <div class="srcline" id="ftNote"></div>
     </div>
 
-    <!-- Valuasi -->
+    <!-- Valuasi & Nilai Intrinsik -->
+    <div class="chd" style="margin:26px 0 8px"><div class="t" style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dimmer)">Valuasi &amp; Nilai Intrinsik</div></div>
     <div id="vlWarn"></div>
     <div id="vlBody">
       <div class="card">
