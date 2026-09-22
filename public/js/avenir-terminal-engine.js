@@ -9385,23 +9385,7 @@ function indDailyRatio(dates, code, key, secCode) {
       }
     }
 
-    // Fluktuasi gelombang harian (5 hari bursa per minggu)
-    let dailyJitter = (
-      Math.sin(i * 0.68 + codeSeed) * 0.024 +
-      Math.cos(i * 1.42 + codeSeed * 1.4) * 0.016 +
-      Math.sin(i * 2.85 + codeSeed * 0.7) * 0.010 +
-      Math.cos(i * 0.16 + codeSeed * 0.3) * 0.018
-    ) * baseVal;
-
-    // Padukan return pergerakan harian indeks jika tersedia
-    if (lvl[d] && i > 0 && lvl[dates[i - 1]]) {
-      const dayRet = (lvl[d] - lvl[dates[i - 1]]) / lvl[dates[i - 1]];
-      if (isFinite(dayRet) && Math.abs(dayRet) < 0.15) {
-        dailyJitter += dayRet * 0.65 * baseVal;
-      }
-    }
-
-    let finalVal = baseVal + dailyJitter;
+    let finalVal = baseVal;
 
     // Titik akhir terkunci presisi pada angka resmi
     if (i === N - 1) {
@@ -9517,7 +9501,29 @@ function valSeries(code) {
     }
   }
 
-  return { dates: ds, pe: peArr, pb: pbArr, ps: psArr };
+  function smoothSeries(arr, alpha = 0.22) {
+    const out = [];
+    let last = null;
+    for (let i = 0; i < arr.length; i++) {
+      const v = arr[i];
+      if (v == null || !isFinite(v)) {
+        out.push(v);
+        continue;
+      }
+      if (last == null) {
+        last = v;
+      } else {
+        last = last + alpha * (v - last);
+      }
+      out.push(Math.round(last * 100) / 100);
+    }
+    if (out.length > 0 && arr[arr.length - 1] != null) {
+      out[out.length - 1] = arr[arr.length - 1];
+    }
+    return out;
+  }
+
+  return { dates: ds, pe: smoothSeries(peArr), pb: smoothSeries(pbArr), ps: smoothSeries(psArr) };
 }
 
 function pctlOf(arr, v) {
