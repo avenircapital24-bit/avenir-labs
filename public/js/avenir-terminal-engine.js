@@ -9330,7 +9330,7 @@ function indDailyRatio(dates, code, key, secCode) {
     lvl = marketIndexDaily();
   } else if (idxData) {
     const sKey = secCode || ((window.__curValSec && typeof getSecCode === 'function') ? getSecCode(window.__curValSec) : null);
-    const X = idxData[code] || (sKey ? idxData[sKey] : null) || (code ? idxData[code[0]] : null);
+    const X = idxData[code] || (secCode ? idxData[secCode] : null) || (sKey ? idxData[sKey] : null);
     if (X && X.dates && X.close) {
       X.dates.forEach((d, i) => { if (X.close[i] != null && isFinite(X.close[i])) lvl[d] = X.close[i]; });
     }
