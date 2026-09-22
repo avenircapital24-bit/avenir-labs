@@ -45,4 +45,9 @@ class News extends Model
     {
         return $this->hasMany(NewsViewLog::class);
     }
+
+    public function bookmarks()
+    {
+        return $this->hasMany(NewsBookmark::class);
+    }
 }

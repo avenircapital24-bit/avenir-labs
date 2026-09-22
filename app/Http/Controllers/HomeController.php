@@ -538,6 +538,10 @@ class HomeController extends Controller
             }
         })->exists();
 
+        $isBookmarked = $userId
+            ? \App\Models\ArticleBookmark::where('article_id', $article->id)->where('user_id', $userId)->exists()
+            : false;
+
         $comments = $article->comments()->with('user:id,name')->latest()->get()->map(function ($comment) {
             return [
                 'id' => $comment->id,
@@ -587,6 +591,7 @@ class HomeController extends Controller
                 'likes_count' => $likesCount,
                 'shares_count' => $sharesCount,
                 'is_liked' => $isLiked,
+                'is_bookmarked' => $isBookmarked,
             ],
             'relatedArticles' => $relatedArticles,
         ])->withViewData([
@@ -876,6 +881,10 @@ class HomeController extends Controller
             }
         })->exists();
 
+        $isBookmarked = $userId
+            ? \App\Models\NewsBookmark::where('news_id', $news->id)->where('user_id', $userId)->exists()
+            : false;
+
         $relatedNews = News::query()
             ->where('status', 'published')
             ->whereKeyNot($news->getKey())
@@ -913,6 +922,7 @@ class HomeController extends Controller
                 'likes_count' => $likesCount,
                 'shares_count' => $sharesCount,
                 'is_liked' => $isLiked,
+                'is_bookmarked' => $isBookmarked,
             ],
             'relatedNews' => $relatedNews,
         ])->withViewData([
