@@ -234,7 +234,7 @@ onBeforeUnmount(() => {
       <div class="flex items-center justify-end gap-1.5 sm:gap-3">
         <button
           type="button"
-          class="inline-grid size-8 sm:size-9 place-items-center border border-white/25 text-white/85 transition-colors hover:border-brand-emerald hover:text-brand-emerald"
+          class="inline-grid size-8 sm:size-9 place-items-center border border-white/25 text-white/85 transition-colors hover:border-brand-emerald hover:text-brand-emerald cursor-pointer"
           :aria-label="isDark ? 'Gunakan mode terang' : 'Gunakan mode gelap'"
           :title="isDark ? 'Mode terang' : 'Mode gelap'"
           @click="toggleTheme"
@@ -246,7 +246,7 @@ onBeforeUnmount(() => {
         <button
           v-if="!user"
           type="button"
-          class="hidden whitespace-nowrap px-1 text-[12px] font-bold text-white/78 transition-colors hover:text-white xl:inline-flex"
+          class="hidden whitespace-nowrap px-1 text-[12px] font-bold text-white/78 transition-colors hover:text-white cursor-pointer xl:inline-flex"
           @click="requestAuth('login')"
         >
           Masuk
@@ -264,7 +264,7 @@ onBeforeUnmount(() => {
         <div v-if="user" ref="accountMenu" class="relative hidden lg:block">
           <button
             type="button"
-            class="inline-flex min-h-9 items-center gap-1 border border-white/25 px-1.5 text-white transition-colors hover:border-brand-emerald"
+            class="inline-flex min-h-9 items-center gap-1 border border-white/25 px-1.5 text-white transition-colors hover:border-brand-emerald cursor-pointer"
             :class="accountOpen ? 'border-brand-emerald bg-white/10' : ''"
             :aria-expanded="accountOpen"
             :aria-label="`Buka menu akun ${user.name || ''}`.trim()"
@@ -331,7 +331,7 @@ onBeforeUnmount(() => {
         <button
           ref="menuButton"
           type="button"
-          class="inline-grid size-8 sm:size-10 place-items-center text-white lg:hidden"
+          class="inline-grid size-8 sm:size-10 place-items-center text-white lg:hidden cursor-pointer"
           :aria-expanded="menuOpen"
           :aria-label="menuOpen ? 'Tutup menu' : 'Buka menu'"
           aria-controls="v2-mobile-menu"
@@ -414,7 +414,7 @@ onBeforeUnmount(() => {
         <button
           v-if="!user"
           type="button"
-          class="min-h-11 border border-white/30 px-4 text-[13px] font-bold text-white"
+          class="min-h-11 border border-white/30 px-4 text-[13px] font-bold text-white cursor-pointer"
           @click="requestAuth('login')"
         >
           Masuk
@@ -438,7 +438,7 @@ onBeforeUnmount(() => {
         <button
           v-if="user"
           type="button"
-          class="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 border border-red-400/40 px-4 text-[13px] font-bold text-red-300 transition-colors hover:bg-red-500/10 hover:text-red-200"
+          class="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 border border-red-400/40 px-4 text-[13px] font-bold text-red-300 transition-colors hover:bg-red-500/10 hover:text-red-200 cursor-pointer"
           @click="logout"
         >
           <LogOut :size="16" aria-hidden="true" /> Keluar dari akun

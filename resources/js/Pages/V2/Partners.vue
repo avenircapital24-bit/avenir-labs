@@ -1163,7 +1163,7 @@ const openAuth = (tab = 'login') => {
   padding: 0 25px;
   border: 1px solid var(--header-text);
   background: var(--emerald);
-  color: var(--paper) !important;
+  color: #ffffff !important;
   font: inherit;
   font-size: 12px;
   font-weight: 900;
@@ -1181,12 +1181,23 @@ const openAuth = (tab = 'login') => {
 }
 .btn-sub-outline {
   background: transparent !important;
-  border: 1px solid var(--header-text) !important;
-  color: var(--header-text) !important;
+  border: 1px solid #ffffff !important;
+  color: #ffffff !important;
 }
 .btn-sub-outline:hover {
-  background: var(--header-text) !important;
-  color: var(--header) !important;
+  background: #ffffff !important;
+  color: #111713 !important;
+}
+:global(html[data-theme='dark']) .btn-sub-outline,
+:global(.dark) .btn-sub-outline {
+  background: transparent !important;
+  border: 1px solid #ffffff !important;
+  color: #ffffff !important;
+}
+:global(html[data-theme='dark']) .btn-sub-outline:hover,
+:global(.dark) .btn-sub-outline:hover {
+  background: #ffffff !important;
+  color: #090b0a !important;
 }
 .subscription-actions small {
   font-size: 11px;

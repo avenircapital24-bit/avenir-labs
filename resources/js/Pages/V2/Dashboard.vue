@@ -330,11 +330,11 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
                   </select>
                   <ChevronDown :size="15" stroke-width="1.8" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-muted" aria-hidden="true" />
                 </label>
-                <div class="flex border border-brand-border" aria-label="Mode tampilan">
-                  <button type="button" class="grid size-9 place-items-center transition-colors" :class="viewMode === 'grid' ? 'bg-brand-ink text-brand-paper' : 'text-brand-muted hover:text-brand-ink'" aria-label="Tampilan grid" :aria-pressed="viewMode === 'grid'" @click="viewMode = 'grid'">
+                <div class="hidden sm:flex border border-brand-border" aria-label="Mode tampilan">
+                  <button type="button" class="grid size-9 place-items-center transition-colors cursor-pointer" :class="viewMode === 'grid' ? 'bg-brand-ink text-brand-paper' : 'text-brand-muted hover:text-brand-ink'" aria-label="Tampilan grid" :aria-pressed="viewMode === 'grid'" @click="viewMode = 'grid'">
                     <Grid2X2 :size="14" aria-hidden="true" />
                   </button>
-                  <button type="button" class="grid size-9 place-items-center border-l border-brand-border transition-colors" :class="viewMode === 'list' ? 'bg-brand-ink text-brand-paper' : 'text-brand-muted hover:text-brand-ink'" aria-label="Tampilan daftar" :aria-pressed="viewMode === 'list'" @click="viewMode = 'list'">
+                  <button type="button" class="grid size-9 place-items-center border-l border-brand-border transition-colors cursor-pointer" :class="viewMode === 'list' ? 'bg-brand-ink text-brand-paper' : 'text-brand-muted hover:text-brand-ink'" aria-label="Tampilan daftar" :aria-pressed="viewMode === 'list'" @click="viewMode = 'list'">
                     <List :size="15" aria-hidden="true" />
                   </button>
                 </div>
