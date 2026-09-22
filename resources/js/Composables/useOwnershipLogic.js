@@ -201,8 +201,9 @@ export async function loadOwnershipData(url = '/desk-brief/ownership-intelligenc
         setOwnershipData(DATA);
 
         // Fetch history data asynchronously if available
-        if (historyUrl) {
-            fetch(historyUrl).then(hRes => {
+        const effectiveHistoryUrl = historyUrl || (url && url.includes('ownership_data_') ? url.replace('ownership_data_', 'ownership_history_') : '/desk-brief/ownership-intelligence/history');
+        if (effectiveHistoryUrl) {
+            fetch(effectiveHistoryUrl).then(hRes => {
                 if (hRes.ok) return hRes.json();
                 throw new Error('History fetch failed');
             }).then(histData => {
