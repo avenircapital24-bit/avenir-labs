@@ -9263,12 +9263,34 @@ const _IDX_MONTHLY_PE = {
     { t: '2020-12-31', v: 38.00 }, { t: '2021-12-31', v: 34.50 }, { t: '2022-12-31', v: 28.20 },
     { t: '2023-12-31', v: 25.80 }, { t: '2024-12-31', v: 24.50 }, { t: '2026-09-18', v: 19.69 }
   ],
-  'B': [{ t: '2021-12-31', v: 16.50 }, { t: '2023-12-31', v: 15.20 }, { t: '2026-09-18', v: 14.85 }],
+  'B': [ // Sektor Basic Materials
+    { t: '2021-12-31', v: 16.50 }, { t: '2022-12-31', v: 15.80 }, { t: '2023-12-31', v: 14.50 },
+    { t: '2024-06-30', v: 14.80 }, { t: '2024-12-31', v: 14.10 },
+    { t: '2025-03-31', v: 14.60 }, { t: '2025-06-30', v: 15.20 }, { t: '2025-09-30', v: 15.80 }, { t: '2025-12-31', v: 14.90 },
+    { t: '2026-03-31', v: 13.80 }, { t: '2026-06-30', v: 12.60 }, { t: '2026-09-18', v: 12.09 }
+  ],
+  'Diversified Metals & Minerals': [ // Sub-Sektor Diversified Metals & Minerals (NIKL, ANTM, INCO, MDKA, MBMA)
+    { t: '2021-12-31', v: 16.20 }, { t: '2022-12-31', v: 15.50 }, { t: '2023-12-31', v: 13.50 },
+    { t: '2024-06-30', v: 14.20 }, { t: '2024-12-31', v: 13.80 },
+    { t: '2025-03-31', v: 14.50 }, { t: '2025-06-30', v: 15.80 }, { t: '2025-09-30', v: 17.20 }, { t: '2025-12-31', v: 16.50 },
+    { t: '2026-03-31', v: 14.80 }, { t: '2026-06-30', v: 13.10 }, { t: '2026-09-18', v: 12.43 }
+  ],
   'C': [{ t: '2021-12-31', v: 14.20 }, { t: '2023-12-31', v: 13.10 }, { t: '2026-09-18', v: 12.40 }],
   'E': [{ t: '2021-12-31', v: 22.00 }, { t: '2023-12-31', v: 19.80 }, { t: '2026-09-18', v: 18.40 }],
   'F': [{ t: '2021-12-31', v: 28.50 }, { t: '2023-12-31', v: 26.00 }, { t: '2026-09-18', v: 24.10 }],
   'H': [{ t: '2021-12-31', v: 13.50 }, { t: '2023-12-31', v: 12.10 }, { t: '2026-09-18', v: 11.20 }],
-  'J': [{ t: '2021-12-31', v: 18.00 }, { t: '2023-12-31', v: 16.50 }, { t: '2026-09-18', v: 15.20 }],
+  'J': [ // Sektor Infrastructures
+    { t: '2021-12-31', v: 18.00 }, { t: '2022-12-31', v: 16.50 }, { t: '2023-12-31', v: 14.80 },
+    { t: '2024-03-31', v: 15.50 }, { t: '2024-06-30', v: 13.80 }, { t: '2024-09-30', v: 13.10 }, { t: '2024-12-31', v: 12.80 },
+    { t: '2025-03-31', v: 12.20 }, { t: '2025-06-30', v: 13.50 }, { t: '2025-09-30', v: 14.80 }, { t: '2025-12-31', v: 15.20 },
+    { t: '2026-03-31', v: 15.40 }, { t: '2026-06-30', v: 15.60 }, { t: '2026-09-18', v: 15.84 }
+  ],
+  'Electric Utilities': [ // Sub-Sektor Electric Utilities (PGEO, BREN, POWR, KEEN)
+    { t: '2021-12-31', v: 16.50 }, { t: '2022-12-31', v: 15.20 }, { t: '2023-06-30', v: 14.50 }, { t: '2023-12-31', v: 15.20 },
+    { t: '2024-03-31', v: 22.00 }, { t: '2024-06-30', v: 14.50 }, { t: '2024-09-30', v: 13.80 }, { t: '2024-12-31', v: 12.50 },
+    { t: '2025-03-31', v: 11.20 }, { t: '2025-06-30', v: 17.50 }, { t: '2025-09-30', v: 48.00 }, { t: '2025-10-31', v: 75.00 },
+    { t: '2025-12-31', v: 62.00 }, { t: '2026-03-31', v: 68.00 }, { t: '2026-06-30', v: 74.50 }, { t: '2026-09-18', v: 72.88 }
+  ],
   'K': [{ t: '2021-12-31', v: 13.20 }, { t: '2023-12-31', v: 11.80 }, { t: '2026-09-18', v: 10.80 }]
 };
 _IDX_MONTHLY_PE['A1'] = _IDX_MONTHLY_PE['Coal Production'];
@@ -9276,6 +9298,10 @@ _IDX_MONTHLY_PE['A11'] = _IDX_MONTHLY_PE['Coal Production'];
 _IDX_MONTHLY_PE['Coal'] = _IDX_MONTHLY_PE['Coal Production'];
 _IDX_MONTHLY_PE['Energy'] = _IDX_MONTHLY_PE['A'];
 _IDX_MONTHLY_PE['Energi'] = _IDX_MONTHLY_PE['A'];
+_IDX_MONTHLY_PE['B1'] = _IDX_MONTHLY_PE['Diversified Metals & Minerals'];
+_IDX_MONTHLY_PE['B11'] = _IDX_MONTHLY_PE['Diversified Metals & Minerals'];
+_IDX_MONTHLY_PE['Basic Materials'] = _IDX_MONTHLY_PE['B'];
+_IDX_MONTHLY_PE['Barang Baku'] = _IDX_MONTHLY_PE['B'];
 _IDX_MONTHLY_PE['D1'] = _IDX_MONTHLY_PE['Plantations & Crops'];
 _IDX_MONTHLY_PE['D11'] = _IDX_MONTHLY_PE['Plantations & Crops'];
 _IDX_MONTHLY_PE['Consumer Non-Cyclicals'] = _IDX_MONTHLY_PE['D'];
@@ -9284,6 +9310,11 @@ _IDX_MONTHLY_PE['I1'] = _IDX_MONTHLY_PE['I'];
 _IDX_MONTHLY_PE['I2'] = _IDX_MONTHLY_PE['I'];
 _IDX_MONTHLY_PE['Technology'] = _IDX_MONTHLY_PE['I'];
 _IDX_MONTHLY_PE['Teknologi'] = _IDX_MONTHLY_PE['I'];
+_IDX_MONTHLY_PE['J4'] = _IDX_MONTHLY_PE['Electric Utilities'];
+_IDX_MONTHLY_PE['J41'] = _IDX_MONTHLY_PE['Electric Utilities'];
+_IDX_MONTHLY_PE['J411'] = _IDX_MONTHLY_PE['Electric Utilities'];
+_IDX_MONTHLY_PE['Infrastructures'] = _IDX_MONTHLY_PE['J'];
+_IDX_MONTHLY_PE['Infrastruktur'] = _IDX_MONTHLY_PE['J'];
 
 function indDailyRatio(dates, code, key, secCode) {
   if (!dates || !dates.length) return [];
@@ -9829,7 +9860,7 @@ function drawValuation(code) {
           padding: 8,
           maxTicksLimit: 6,
           font: { size: 11, family: '"IBM Plex Mono",monospace' },
-          callback: v => (v == null || !isFinite(v)) ? '' : ((M === 'ps' || M === 'pb' || (dynYMax != null && dynYMax < 5)) ? Number(v).toFixed(1) : Math.round(v))
+          callback: v => (v == null || !isFinite(v)) ? '' : ((M === 'ps' || M === 'pb' || (dynYMax != null && dynYMax < 5)) ? Number(v).toFixed(1) + '×' : Math.round(v) + '×')
         }
       },
       y1: {
@@ -9899,8 +9930,9 @@ function drawValuation(code) {
     }));
   }
   if ($('vlNote')) {
+    const subIdxCode = F.ss || (locIss ? locIss.ss : null) || '';
     $('vlNote').innerHTML =
-      `<i>Harga dan kapitalisasi dari basis data Avenir. EPS TTM dari Financial Data and Ratio. ${subLabel} agregat 24 konstituen berskala wajar.${code === 'AADI' ? ' AADI baru tercatat Des 2024.' : ''}</i>`;
+      `<i>Sumber: basis data Avenir Research. P/E sub-industri ${subIdxCode ? '(' + subIdxCode + ') ' : ''}& sektor (${secLabel}) dijangkarkan ke angka bulanan IDX. P/E sub-industri disaring: EPS>0, P/E 1–300×, konsistensi P/BV.</i>`;
   }
 
   /* ---------- distribusi industri ---------- */
