@@ -9860,28 +9860,6 @@ function drawValuation(code) {
         scales: chartScales
       }
     }));
-                labels: { 
-                    color: C.mut, 
-                    boxWidth: 10, 
-                    boxHeight: 10, 
-                    padding: 12,
-                    font: { size: 11, family: '"IBM Plex Mono",monospace' }, 
-                    filter: it => it.text && it.text !== '_lo' && it.text !== 'Kisaran wajar' && it.text !== 'Rata-rata riwayat'
-                } 
-            },
-            tooltip: {
-                callbacks: {
-                    label: function(context) {
-                        if (context.dataset.label === '_lo' || context.dataset.label === 'Kisaran wajar') return null;
-                        let val = context.parsed.y;
-                        return context.dataset.label + ': ' + Number(val).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '×';
-                    }
-                }
-            }
-        },
-        scales: chartScales
-      }
-    }));
   }
   if ($('vlNote')) {
     $('vlNote').innerHTML =
