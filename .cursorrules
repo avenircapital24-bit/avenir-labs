@@ -162,6 +162,13 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
     - **Excel Upload sebagai Fallback**: Form upload Excel Stockbit di Tab 3 Admin EOD Upload (`/admin/eod-uploads`) DIPERTAHANKAN sebagai fallback opsional (section collapsible bertanda "FALLBACK") untuk situasi Sectors API down atau data tidak tersedia.
     - **Controller Route**: `POST /admin/eod-uploads/sync-broker-api` → `EodUploadController::syncBrokerFromApi()` — untuk trigger sync single ticker langsung (sync) atau semua emiten via background nohup.
 
+15. **Aturan Baru Fitur Ownership Intelligence (`/desk-brief/ownership-intelligence`) — Arsitektur 3 Tab Utama**:
+    - **Penyederhanaan Tampilan (Tanpa Toggle Analisis Global/Detail)**: Tombol toggle mode `[Detail Emiten | Analisis Global]` DIHAPUS TOTAL. Navigasi Ownership Intelligence kini hanya terdiri dari **3 Tab Utama**:
+      1. **`Investor Networking`** (`networkPane`): Visualisasi graf jaringan kepemilikan entitas, 6 kartu KPI konsentrasi kepemilikan, dan filter pencarian (*Selected entity*, *Network depth*, *Minimum stake*). Dropdown *Direction* dan *Quick Chips* DIHAPUS.
+      2. **`Insider`** (`insiderPane`): Menggabungkan seluruh data pergerakan kepemilikan $\ge 5\%$ harian dan kepemilikan $1\%$ bulanan dari KSEI serta format keterbukaan informasi transaksi pemegang saham besar / direksi / komisaris (POJK 4/2024).
+      3. **`Grup Konglomerasi`** (`groupPane`): Pemetaan afiliasi kepemilikan emiten dalam kelompok konglomerat besar.
+    - **Tab Nonaktif yang Dihapus**: Tab *Profil Emiten*, *Investor Institusi*, *Jaringan Tersembunyi*, *Klasifikasi Investor*, *Domestik vs Asing*, *Penelusuran Proxy*, dan *Metodologi* telah dihilangkan dari antarmuka pengguna demi efisiensi dan fokus analisis.
+
 **PENTING**: Jika instruksi dari pengguna kurang jelas atau Anda ragu mengenai struktur data, selesaikan dengan bertanya terlebih dahulu. Selalu berikan jawaban megenai analisa yang singkat, padat, dan langsung ke inti.
 
 

@@ -644,25 +644,26 @@ function switchMode(mode, keepTab){
   switchTab(target);
 }
 function switchTab(tab){
-  // ensure the correct mode is active for this tab
-  const m=TAB_MODE[tab]||'global';
-  if(m!==currentMode){ switchMode(m, tab); return; }
   if (window.onVanillaSwitchTab) window.onVanillaSwitchTab(tab);
   document.querySelectorAll('.tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
   document.querySelectorAll('.tabpane').forEach(p=>p.classList.toggle('on',p.id===tab));
-  document.querySelectorAll('.subnav a').forEach(a=>a.classList.toggle('active',a.dataset.nav===tab));
+  
+  const selP=document.getElementById('selectorPanel'), kpiG=document.getElementById('kpiGrid');
+  if(selP) selP.style.display = (tab==='networkPane')?'':'none';
+  if(kpiG) kpiG.style.display = (tab==='networkPane')?'':'none';
+
   if(tab==='networkPane') {
     renderKpis();
     renderNetwork(true);
     renderInsightCards();
     renderTables();
   }
-  else if(tab==='auditPane') renderAudit();
   else if(tab==='groupPane') renderGroups();
+  else if(tab==='insiderPane') renderInsider();
+  else if(tab==='auditPane') renderAudit();
   else if(tab==='govPane') renderGov();
   else if(tab==='instPane') renderInstitutions();
   else if(tab==='shadowPane') renderShadow();
-  else if(tab==='insiderPane') renderInsider();
   else if(tab==='komposisiPane') renderKomposisi();
   else if(tab==='klasifikasiPane') renderKlasifikasi();
   else if(tab==='tipePane') renderTipe();
