@@ -9303,6 +9303,25 @@ function indDailyRatio(dates, code, key, secCode) {
   }
   codeSeed = Math.abs(codeSeed) % 1000 + 1;
 
+  const idxData = (typeof window !== "undefined" && window.__TERMINAL_DB && window.__TERMINAL_DB.IDXDATA) ? window.__TERMINAL_DB.IDXDATA : (typeof IDXDATA !== 'undefined' ? IDXDATA : null);
+  const src = isMkt ? (typeof INDDATA !== 'undefined' ? INDDATA.market : null) : (typeof INDDATA !== 'undefined' && INDDATA.ind ? INDDATA.ind[code] : null);
+  const arr = (src && src[key]) ? src[key] : null;
+
+  let lvl = {};
+  if (isMkt) {
+    lvl = marketIndexDaily();
+  } else if (idxData) {
+    const sKey = secCode || ((window.__curValSec && typeof getSecCode === 'function') ? getSecCode(window.__curValSec) : null);
+    const X = idxData[code] || (secCode ? idxData[secCode] : null) || (sKey ? idxData[sKey] : null);
+    if (X && X.dates && X.close) {
+      X.dates.forEach((d, i) => { if (X.close[i] != null && isFinite(X.close[i])) lvl[d] = X.close[i]; });
+    }
+  }
+
+  if (!lvl || Object.keys(lvl).length === 0) {
+    lvl = marketIndexDaily();
+  }
+
   if (isPs) {
     const endLvl = (dates.length && lvl[dates[dates.length - 1]]) ? lvl[dates[dates.length - 1]] : null;
     return dates.map((d, i) => {
@@ -9321,25 +9340,6 @@ function indDailyRatio(dates, code, key, secCode) {
       if (i === N - 1) res = target;
       return Math.round(res * 100) / 100;
     });
-  }
-
-  const idxData = (typeof window !== "undefined" && window.__TERMINAL_DB && window.__TERMINAL_DB.IDXDATA) ? window.__TERMINAL_DB.IDXDATA : (typeof IDXDATA !== 'undefined' ? IDXDATA : null);
-  const src = isMkt ? (typeof INDDATA !== 'undefined' ? INDDATA.market : null) : (typeof INDDATA !== 'undefined' && INDDATA.ind ? INDDATA.ind[code] : null);
-  const arr = (src && src[key]) ? src[key] : null;
-
-  let lvl = {};
-  if (isMkt) {
-    lvl = marketIndexDaily();
-  } else if (idxData) {
-    const sKey = secCode || ((window.__curValSec && typeof getSecCode === 'function') ? getSecCode(window.__curValSec) : null);
-    const X = idxData[code] || (secCode ? idxData[secCode] : null) || (sKey ? idxData[sKey] : null);
-    if (X && X.dates && X.close) {
-      X.dates.forEach((d, i) => { if (X.close[i] != null && isFinite(X.close[i])) lvl[d] = X.close[i]; });
-    }
-  }
-
-  if (!lvl || Object.keys(lvl).length === 0) {
-    lvl = marketIndexDaily();
   }
 
   const monthlyList = isPe ? (_IDX_MONTHLY_PE[code] || (secCode && _IDX_MONTHLY_PE[secCode]) || null) : null;
@@ -9572,6 +9572,13 @@ function drawValuation(code) {
   const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
   const M = VAL.metric;
   const MN = { pe: 'P/E', pb: 'P/BV', ps: 'P/S' }[M];
+  const vlTabsEl = $('vlTabs');
+  if (vlTabsEl && vlTabsEl.children) {
+    [...vlTabsEl.children].forEach(b => {
+      if (b.dataset.m === M) b.classList.add('on');
+      else b.classList.remove('on');
+    });
+  }
   const vlPeriod = VAL.vlPeriod || 'all';
   if (vlPeriod !== 'all' && S.dates.length > 0) {
     let yrs = vlPeriod === '1y' ? 1 : vlPeriod === '3y' ? 3 : vlPeriod === '5y' ? 5 : 0;
