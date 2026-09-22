@@ -626,7 +626,7 @@ function switchMode(mode, keepTab){
   if (window.onVanillaSwitchMode) window.onVanillaSwitchMode(mode);
   document.querySelectorAll('.modeBtn').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));
   // show/hide tab buttons & nav links per mode
-  document.querySelectorAll('.tabbar button').forEach(b=>{ b.style.display = (b.dataset.mode===mode)?'':'none'; });
+  document.querySelectorAll('.tabbar button').forEach(b=>{ b.style.display = ''; });
   document.querySelectorAll('.subnav a[data-nav], .nav a[data-nav]').forEach(a=>{ a.style.display = (a.dataset.mode===mode)?'':'none'; });
   document.querySelectorAll('.subnav .grp.gGlobal, .subnav .sep, .navSep').forEach(s=>{ s.style.display = (mode==='global')?'':'none'; });
   document.querySelectorAll('.subnav .grp.gDetail').forEach(s=>{ s.style.display = (mode==='detail')?'':'none'; });
