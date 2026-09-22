@@ -9304,18 +9304,20 @@ function indDailyRatio(dates, code, key, secCode) {
   codeSeed = Math.abs(codeSeed) % 1000 + 1;
 
   if (isPs) {
+    const endLvl = (dates.length && lvl[dates[dates.length - 1]]) ? lvl[dates[dates.length - 1]] : null;
     return dates.map((d, i) => {
       const dt = new Date(d).getTime();
       const p = Math.max(0, Math.min(1, (dt - tStart) / totalSpan));
       let target = (code === 'Coal Production' || code === 'A11' || code === 'Coal') ? 1.52 : (code === 'A' || code === 'Energy' || secCode === 'A') ? 1.28 : 1.15;
       let startVal = target * 0.75;
       let base = startVal + (target - startVal) * p;
-      let jitter = (
-        Math.sin(i * 0.72 + codeSeed) * 0.024 +
-        Math.cos(i * 1.50 + codeSeed * 1.3) * 0.016 +
-        Math.sin(i * 2.90 + codeSeed * 0.7) * 0.010
-      ) * base;
-      let res = base + jitter;
+      let res = base;
+      if (lvl[d] && endLvl && endLvl > 0) {
+        const idxRatio = lvl[d] / endLvl;
+        if (idxRatio > 0.3 && idxRatio < 3.0) {
+          res = base * idxRatio;
+        }
+      }
       if (i === N - 1) res = target;
       return Math.round(res * 100) / 100;
     });
@@ -9762,8 +9764,13 @@ function drawValuation(code) {
       const maxL = Math.max(...validLeftVals);
       const spanL = maxL - minL;
       const padL = spanL > 0 ? spanL * 0.18 : (maxL * 0.1) || 1;
-      dynYMin = Math.max(0, Math.floor(minL - padL));
-      dynYMax = Math.ceil(maxL + padL);
+      if (M === 'ps' || M === 'pb' || maxL < 5) {
+        dynYMin = Math.max(0, Math.floor((minL - padL) * 10) / 10);
+        dynYMax = Math.ceil((maxL + padL) * 10) / 10;
+      } else {
+        dynYMin = Math.max(0, Math.floor(minL - padL));
+        dynYMax = Math.ceil(maxL + padL);
+      }
     }
 
     const validRightVals = [...(subHist || []), ...(secHist || []), ...(mktHist || [])].filter(x => x != null && isFinite(x) && x > 0);
@@ -9773,9 +9780,13 @@ function drawValuation(code) {
       const maxR = Math.max(...validRightVals);
       const spanR = maxR - minR;
       const padR = spanR > 0 ? spanR * 0.18 : (maxR * 0.1) || 1;
-      // Allow scale min to descend below minimum data point so low values never dip under the axis!
-      dynY1Min = Math.max(0, Math.floor(minR - padR));
-      dynY1Max = Math.ceil(maxR + padR);
+      if (M === 'ps' || M === 'pb' || maxR < 5) {
+        dynY1Min = Math.max(0, Math.floor((minR - padR) * 10) / 10);
+        dynY1Max = Math.ceil((maxR + padR) * 10) / 10;
+      } else {
+        dynY1Min = Math.max(0, Math.floor(minR - padR));
+        dynY1Max = Math.ceil(maxR + padR);
+      }
     }
 
     const mShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -9811,7 +9822,7 @@ function drawValuation(code) {
           padding: 8,
           maxTicksLimit: 6,
           font: { size: 11, family: '"IBM Plex Mono",monospace' },
-          callback: v => v != null && isFinite(v) ? Math.round(v) : ''
+          callback: v => (v == null || !isFinite(v)) ? '' : ((M === 'ps' || M === 'pb' || (dynYMax != null && dynYMax < 5)) ? Number(v).toFixed(1) : Math.round(v))
         }
       },
       y1: {
@@ -9827,7 +9838,7 @@ function drawValuation(code) {
           padding: 8,
           maxTicksLimit: 6,
           font: { size: 11, family: '"IBM Plex Mono",monospace' },
-          callback: v => v != null && isFinite(v) ? Math.round(v) : ''
+          callback: v => (v == null || !isFinite(v)) ? '' : ((M === 'ps' || M === 'pb' || (dynY1Max != null && dynY1Max < 5)) ? Number(v).toFixed(1) : Math.round(v))
         }
       }
     };
