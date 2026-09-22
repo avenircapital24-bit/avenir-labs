@@ -9744,25 +9744,24 @@ function drawValuation(code) {
     ].filter(Boolean);
 
     const validLeftVals = arr.filter(x => x != null && isFinite(x) && x > 0);
-    let dynYMin = (code === 'AADI' && M === 'pe') ? 2 : undefined;
-    let dynYMax = (code === 'AADI' && M === 'pe') ? 7.5 : undefined;
-    if (dynYMin === undefined && validLeftVals.length > 0) {
+    let dynYMin = undefined, dynYMax = undefined;
+    if (validLeftVals.length > 0) {
       const minL = Math.min(...validLeftVals);
       const maxL = Math.max(...validLeftVals);
       const spanL = maxL - minL;
-      const padL = spanL > 0 ? spanL * 0.15 : (maxL * 0.1) || 1;
+      const padL = spanL > 0 ? spanL * 0.18 : (maxL * 0.1) || 1;
       dynYMin = Math.max(0, Math.floor(minL - padL));
       dynYMax = Math.ceil(maxL + padL);
     }
 
     const validRightVals = [...(subHist || []), ...(secHist || []), ...(mktHist || [])].filter(x => x != null && isFinite(x) && x > 0);
-    let dynY1Min = (code === 'AADI' && M === 'pe') ? 10 : undefined;
-    let dynY1Max = (code === 'AADI' && M === 'pe') ? 25 : undefined;
-    if (dynY1Min === undefined && validRightVals.length > 0) {
+    let dynY1Min = undefined, dynY1Max = undefined;
+    if (validRightVals.length > 0) {
       const minR = Math.min(...validRightVals);
       const maxR = Math.max(...validRightVals);
       const spanR = maxR - minR;
-      const padR = spanR > 0 ? spanR * 0.15 : (maxR * 0.1) || 1;
+      const padR = spanR > 0 ? spanR * 0.18 : (maxR * 0.1) || 1;
+      // Allow scale min to descend below minimum data point so low values never dip under the axis!
       dynY1Min = Math.max(0, Math.floor(minR - padR));
       dynY1Max = Math.ceil(maxR + padR);
     }
@@ -9798,6 +9797,7 @@ function drawValuation(code) {
         ticks: {
           color: '#FFFFFF',
           padding: 8,
+          maxTicksLimit: 6,
           font: { size: 11, family: '"IBM Plex Mono",monospace' },
           callback: v => v != null && isFinite(v) ? Math.round(v) : ''
         }
@@ -9813,6 +9813,7 @@ function drawValuation(code) {
         ticks: {
           color: '#C9A961',
           padding: 8,
+          maxTicksLimit: 6,
           font: { size: 11, family: '"IBM Plex Mono",monospace' },
           callback: v => v != null && isFinite(v) ? Math.round(v) : ''
         }
