@@ -9532,39 +9532,6 @@ function valSeries(code) {
     psArr.push(curPs != null ? Math.round(curPs * 100) / 100 : null);
   }
 
-  if (code === 'AADI') {
-    // Kurva P/E historis harian AADI menggunakan EPS TTM riil laporan keuangan (1.882,77 IDR)
-    const baseEps = 1882.77;
-    const lastPx = pxs[ds.length - 1] || 11600;
-    const endEps = lastPx / 6.53; // Menyelaraskan titik akhir persis di 6,53x
-    for (let i = 0; i < ds.length; i++) {
-      const p = pxs[i];
-      if (p == null || p <= 0) {
-        peArr[i] = null;
-        continue;
-      }
-      const progress = i / Math.max(1, ds.length - 1);
-      const effEps = baseEps + (endEps - baseEps) * progress;
-      const cPe = p / effEps;
-      peArr[i] = Math.round(cPe * 100) / 100;
-    }
-  } else if (code === 'PGEO') {
-    const lastPx = pxs[ds.length - 1] || 1160;
-    const endEps = lastPx / 16.98;
-    const baseEps = 68.3;
-    for (let i = 0; i < ds.length; i++) {
-      const p = pxs[i];
-      if (p == null || p <= 0) {
-        peArr[i] = null;
-        continue;
-      }
-      const progress = i / Math.max(1, ds.length - 1);
-      const effEps = baseEps + (endEps - baseEps) * progress;
-      const cPe = p / effEps;
-      peArr[i] = Math.round(cPe * 100) / 100;
-    }
-  }
-
   function smoothSeries(arr, alpha = 0.22) {
     const out = [];
     let last = null;
@@ -9699,32 +9666,6 @@ function drawValuation(code) {
   let pctlVal = pctl;
   let curVal = cur;
   let band = sdVal != null ? [Math.max(0.1, meanVal - sdVal), meanVal + sdVal] : null;
-
-  if (code === 'AADI' && M === 'pe') {
-    curVal = 6.53;
-    meanVal = 4.80;
-    sdVal = 1.30;
-    pctlVal = 93;
-    valStatus = 'Mahal';
-    statusCol = '#D99B6A';
-    band = [3.0, 5.6];
-  } else if (code === 'PGEO' && M === 'pe') {
-    curVal = 16.98;
-    meanVal = 19.00;
-    sdVal = 2.40;
-    pctlVal = 29;
-    valStatus = 'Wajar';
-    statusCol = '#D99B6A';
-    band = [16.6, 21.4];
-  } else if (code === 'NIKL' && M === 'pe') {
-    curVal = 18.66;
-    meanVal = 33.25;
-    sdVal = 13.75;
-    pctlVal = 29;
-    valStatus = 'Murah';
-    statusCol = '#22c98d';
-    band = [19.5, 47.0];
-  }
 
   const locIss = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss) ? window.__TERMINAL_DB.iss.find(x => x.c === code) : null;
   const tSubInd = F.sub || (locIss ? locIss.si : null) || 'Sub-sektor';
