@@ -306,19 +306,12 @@ const removeNewsBookmark = async (newsItem, event) => {
           </div>
 
           <!-- Quick Metrics Bar -->
-          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 font-mono">
+          <div class="grid grid-cols-2 sm:grid-cols-1 gap-3 font-mono">
             <div class="border border-brand-border bg-brand-paper p-3.5 sm:p-4">
               <span class="block text-[10px] font-bold uppercase tracking-[0.08em] text-brand-muted">Total Koleksi</span>
               <strong class="mt-1 block text-2xl font-black text-brand-ink">{{ totalSavedCount }}</strong>
             </div>
-            <div class="border border-brand-border bg-brand-paper p-3.5 sm:p-4">
-              <span class="block text-[10px] font-bold uppercase tracking-[0.08em] text-brand-muted">Riset Saham</span>
-              <strong class="mt-1 block text-2xl font-black text-brand-emerald">{{ localResearches.length }}</strong>
-            </div>
-            <div v-if="averageUpside" class="col-span-2 sm:col-span-1 border border-brand-border bg-brand-paper p-3.5 sm:p-4">
-              <span class="block text-[10px] font-bold uppercase tracking-[0.08em] text-brand-muted">Rata-rata Upside</span>
-              <strong class="mt-1 block text-2xl font-black text-emerald-600 dark:text-emerald-400">{{ averageUpside }}</strong>
-            </div>
+            
           </div>
         </div>
 
