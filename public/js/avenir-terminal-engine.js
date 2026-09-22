@@ -9738,42 +9738,46 @@ function drawValuation(code) {
     ].filter(Boolean);
 
     const validLeftVals = arr.filter(x => x != null && isFinite(x) && x > 0);
-    let dynYMin = undefined, dynYMax = undefined;
-    if (validLeftVals.length > 0) {
+    let dynYMin = (code === 'AADI' && M === 'pe') ? 2 : undefined;
+    let dynYMax = (code === 'AADI' && M === 'pe') ? 7.5 : undefined;
+    if (dynYMin === undefined && validLeftVals.length > 0) {
       const minL = Math.min(...validLeftVals);
       const maxL = Math.max(...validLeftVals);
       const spanL = maxL - minL;
-      const padL = spanL > 0 ? spanL * 0.18 : (maxL * 0.1) || 1;
+      const padL = spanL > 0 ? spanL * 0.15 : (maxL * 0.1) || 1;
       dynYMin = Math.max(0, Math.floor(minL - padL));
       dynYMax = Math.ceil(maxL + padL);
     }
 
     const validRightVals = [...(subHist || []), ...(secHist || []), ...(mktHist || [])].filter(x => x != null && isFinite(x) && x > 0);
-    let dynY1Min = undefined, dynY1Max = undefined;
-    if (validRightVals.length > 0) {
+    let dynY1Min = (code === 'AADI' && M === 'pe') ? 10 : undefined;
+    let dynY1Max = (code === 'AADI' && M === 'pe') ? 25 : undefined;
+    if (dynY1Min === undefined && validRightVals.length > 0) {
       const minR = Math.min(...validRightVals);
       const maxR = Math.max(...validRightVals);
       const spanR = maxR - minR;
-      const padR = spanR > 0 ? spanR * 0.18 : (maxR * 0.1) || 1;
+      const padR = spanR > 0 ? spanR * 0.15 : (maxR * 0.1) || 1;
       dynY1Min = Math.max(0, Math.floor(minR - padR));
       dynY1Max = Math.ceil(maxR + padR);
     }
+
+    const mShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
     const chartScales = {
       x: {
         grid: { color: 'rgba(255,255,255,0.045)' },
         ticks: {
           color: C.mut,
-          maxTicksLimit: 7,
+          maxTicksLimit: 6,
           maxRotation: 0,
-          padding: 6,
-          font: { size: 10, family: '"IBM Plex Mono",monospace' },
+          padding: 8,
+          font: { size: 10.5, family: '"IBM Plex Mono",monospace' },
           callback: function(val, index) {
             const lbl = this.getLabelForValue(val);
             if (!lbl) return '';
             const d = new Date(lbl);
             if (isNaN(d)) return lbl;
-            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+            return mShort[d.getMonth()] + ' ' + String(d.getFullYear()).slice(-2);
           }
         }
       },
@@ -9784,17 +9788,12 @@ function drawValuation(code) {
         min: dynYMin,
         max: dynYMax,
         grid: { color: 'rgba(255,255,255,0.045)' },
-        title: {
-          display: true,
-          text: `${MN} ${code} (kiri)`,
-          color: '#FFFFFF',
-          font: { size: 10, family: '"IBM Plex Mono",monospace' }
-        },
+        title: { display: false },
         ticks: {
           color: '#FFFFFF',
           padding: 8,
-          font: { size: 10, family: '"IBM Plex Mono",monospace' },
-          callback: v => v != null && isFinite(v) ? Number(v).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + '×' : ''
+          font: { size: 11, family: '"IBM Plex Mono",monospace' },
+          callback: v => v != null && isFinite(v) ? Math.round(v) : ''
         }
       },
       y1: {
@@ -9804,17 +9803,12 @@ function drawValuation(code) {
         min: dynY1Min,
         max: dynY1Max,
         grid: { drawOnChartArea: false },
-        title: {
-          display: true,
-          text: 'Rasio Pembanding (kanan)',
-          color: '#C9A961',
-          font: { size: 10, family: '"IBM Plex Mono",monospace' }
-        },
+        title: { display: false },
         ticks: {
           color: '#C9A961',
           padding: 8,
-          font: { size: 10, family: '"IBM Plex Mono",monospace' },
-          callback: v => v != null && isFinite(v) ? Number(v).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + '×' : ''
+          font: { size: 11, family: '"IBM Plex Mono",monospace' },
+          callback: v => v != null && isFinite(v) ? Math.round(v) : ''
         }
       }
     };
@@ -9831,10 +9825,10 @@ function drawValuation(code) {
         animation: false,
         layout: {
           padding: {
-            left: 24,
-            right: 24,
-            top: 12,
-            bottom: 8
+            left: 16,
+            right: 16,
+            top: 10,
+            bottom: 6
           }
         },
         interaction: { mode: 'index', intersect: false },
@@ -9842,7 +9836,30 @@ function drawValuation(code) {
             legend: { 
                 display: true, 
                 position: 'top',
-                align: 'center',
+                align: 'end',
+                labels: { 
+                    color: C.mut, 
+                    usePointStyle: true,
+                    pointStyle: 'line',
+                    boxWidth: 18, 
+                    padding: 14,
+                    font: { size: 11, family: '"IBM Plex Mono",monospace' }, 
+                    filter: it => it.text && it.text !== '_lo' && it.text !== 'Kisaran wajar' && it.text !== 'Rata-rata riwayat'
+                } 
+            },
+            tooltip: {
+                callbacks: {
+                    label: function(context) {
+                        if (context.dataset.label === '_lo' || context.dataset.label === 'Kisaran wajar') return null;
+                        let val = context.parsed.y;
+                        return context.dataset.label + ': ' + Number(val).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '×';
+                    }
+                }
+            }
+        },
+        scales: chartScales
+      }
+    }));
                 labels: { 
                     color: C.mut, 
                     boxWidth: 10, 
