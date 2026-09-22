@@ -9737,7 +9737,28 @@ function drawValuation(code) {
       } : null
     ].filter(Boolean);
 
-    const isAadiPe = (code === 'AADI' && M === 'pe');
+    const validLeftVals = arr.filter(x => x != null && isFinite(x) && x > 0);
+    let dynYMin = undefined, dynYMax = undefined;
+    if (validLeftVals.length > 0) {
+      const minL = Math.min(...validLeftVals);
+      const maxL = Math.max(...validLeftVals);
+      const spanL = maxL - minL;
+      const padL = spanL > 0 ? spanL * 0.18 : (maxL * 0.1) || 1;
+      dynYMin = Math.max(0, Math.floor(minL - padL));
+      dynYMax = Math.ceil(maxL + padL);
+    }
+
+    const validRightVals = [...(subHist || []), ...(secHist || []), ...(mktHist || [])].filter(x => x != null && isFinite(x) && x > 0);
+    let dynY1Min = undefined, dynY1Max = undefined;
+    if (validRightVals.length > 0) {
+      const minR = Math.min(...validRightVals);
+      const maxR = Math.max(...validRightVals);
+      const spanR = maxR - minR;
+      const padR = spanR > 0 ? spanR * 0.18 : (maxR * 0.1) || 1;
+      dynY1Min = Math.max(0, Math.floor(minR - padR));
+      dynY1Max = Math.ceil(maxR + padR);
+    }
+
     const chartScales = {
       x: {
         grid: { color: 'rgba(255,255,255,0.045)' },
@@ -9745,6 +9766,7 @@ function drawValuation(code) {
           color: C.mut,
           maxTicksLimit: 7,
           maxRotation: 0,
+          padding: 6,
           font: { size: 10, family: '"IBM Plex Mono",monospace' },
           callback: function(val, index) {
             const lbl = this.getLabelForValue(val);
@@ -9759,10 +9781,8 @@ function drawValuation(code) {
         type: 'linear',
         display: true,
         position: 'left',
-        min: isAadiPe ? 2 : undefined,
-        max: isAadiPe ? 7 : undefined,
-        suggestedMin: isAadiPe ? 2 : (valid.length ? Math.max(0, Math.floor(Math.min(...valid) * 0.85)) : undefined),
-        suggestedMax: isAadiPe ? 7 : (valid.length ? Math.ceil(Math.max(...valid) * 1.15) : undefined),
+        min: dynYMin,
+        max: dynYMax,
         grid: { color: 'rgba(255,255,255,0.045)' },
         title: {
           display: true,
@@ -9772,20 +9792,17 @@ function drawValuation(code) {
         },
         ticks: {
           color: '#FFFFFF',
-          stepSize: isAadiPe ? 1 : undefined,
-          padding: 6,
+          padding: 8,
           font: { size: 10, family: '"IBM Plex Mono",monospace' },
-          callback: v => (isAadiPe ? ([2, 3, 4, 5, 6, 7].includes(v) ? v + '×' : '') : v + '×')
+          callback: v => v != null && isFinite(v) ? Number(v).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + '×' : ''
         }
       },
       y1: {
         type: 'linear',
         display: true,
         position: 'right',
-        min: isAadiPe ? 10 : undefined,
-        max: isAadiPe ? 25 : undefined,
-        suggestedMin: isAadiPe ? 10 : undefined,
-        suggestedMax: isAadiPe ? 25 : undefined,
+        min: dynY1Min,
+        max: dynY1Max,
         grid: { drawOnChartArea: false },
         title: {
           display: true,
@@ -9795,10 +9812,9 @@ function drawValuation(code) {
         },
         ticks: {
           color: '#C9A961',
-          stepSize: isAadiPe ? 5 : undefined,
-          padding: 6,
+          padding: 8,
           font: { size: 10, family: '"IBM Plex Mono",monospace' },
-          callback: v => (isAadiPe ? ([10, 15, 20, 25].includes(v) ? v + '×' : '') : v + '×')
+          callback: v => v != null && isFinite(v) ? Number(v).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + '×' : ''
         }
       }
     };
@@ -9813,6 +9829,14 @@ function drawValuation(code) {
         responsive: true,
         maintainAspectRatio: false,
         animation: false,
+        layout: {
+          padding: {
+            left: 24,
+            right: 24,
+            top: 12,
+            bottom: 8
+          }
+        },
         interaction: { mode: 'index', intersect: false },
         plugins: { 
             legend: { 
