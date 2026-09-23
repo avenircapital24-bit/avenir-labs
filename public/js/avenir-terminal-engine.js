@@ -9519,35 +9519,19 @@ function valSeries(code) {
 
     if (avail.length > 0) {
       if (dt <= avail[0].t) {
-        activeEps = (avail[0].eps && avail[0].eps > 0) ? avail[0].eps : fallbackEps;
-        activeBv = (avail[0].bv && avail[0].bv > 0) ? avail[0].bv : fallbackBv;
-        activePs = (avail[0].sl && avail[0].sl > 0 && avail[0].sh && avail[0].sh > 0) ? (avail[0].sl / avail[0].sh) : fallbackPs;
-      } else if (dt >= avail[avail.length - 1].t) {
-        const lastA = avail[avail.length - 1];
-        activeEps = (lastA.eps && lastA.eps > 0) ? lastA.eps : fallbackEps;
-        activeBv = (lastA.bv && lastA.bv > 0) ? lastA.bv : fallbackBv;
-        activePs = (lastA.sl && lastA.sl > 0 && lastA.sh && lastA.sh > 0) ? (lastA.sl / lastA.sh) : fallbackPs;
+        const a0 = avail[0];
+        activeEps = (a0.eps && a0.eps > 0) ? a0.eps : fallbackEps;
+        activeBv = (a0.bv && a0.bv > 0) ? a0.bv : fallbackBv;
+        activePs = (a0.sl && a0.sl > 0 && a0.sh && a0.sh > 0) ? (a0.sl / a0.sh) : fallbackPs;
       } else {
-        let k = 0;
-        while (k + 1 < avail.length && avail[k + 1].t <= dt) {
-          k++;
+        let k = avail.length - 1;
+        while (k >= 0 && avail[k].t > dt) {
+          k--;
         }
-        const a1 = avail[k];
-        const a2 = avail[k + 1] || a1;
-        const span = a2.t - a1.t;
-        const factor = span > 0 ? (dt - a1.t) / span : 0;
-
-        const eps1 = (a1.eps && a1.eps > 0) ? a1.eps : fallbackEps;
-        const eps2 = (a2.eps && a2.eps > 0) ? a2.eps : fallbackEps;
-        activeEps = (eps1 != null && eps2 != null) ? (eps1 + factor * (eps2 - eps1)) : (eps1 || eps2);
-
-        const bv1 = (a1.bv && a1.bv > 0) ? a1.bv : fallbackBv;
-        const bv2 = (a2.bv && a2.bv > 0) ? a2.bv : fallbackBv;
-        activeBv = (bv1 != null && bv2 != null) ? (bv1 + factor * (bv2 - bv1)) : (bv1 || bv2);
-
-        const ps1 = (a1.sl && a1.sl > 0 && a1.sh && a1.sh > 0) ? (a1.sl / a1.sh) : fallbackPs;
-        const ps2 = (a2.sl && a2.sl > 0 && a2.sh && a2.sh > 0) ? (a2.sl / a2.sh) : fallbackPs;
-        activePs = (ps1 != null && ps2 != null) ? (ps1 + factor * (ps2 - ps1)) : (ps1 || ps2);
+        const a = k >= 0 ? avail[k] : avail[0];
+        activeEps = (a && a.eps && a.eps > 0) ? a.eps : fallbackEps;
+        activeBv = (a && a.bv && a.bv > 0) ? a.bv : fallbackBv;
+        activePs = (a && a.sl && a.sl > 0 && a.sh && a.sh > 0) ? (a.sl / a.sh) : fallbackPs;
       }
     }
 
@@ -9698,15 +9682,13 @@ function drawValuation(code) {
 
   if ($('vlHead')) {
     $('vlHead').innerHTML =
-      `<div class="vl-kpis">` +
       `<div class="vl-kpi"><span class="k">${MN} TTM</span><span class="v">${nf(curVal)}</span></div>` +
       `<div class="vl-kpi"><span class="k">Status</span><span class="v" style="color:${statusCol};">${valStatus}</span></div>` +
       `<div class="vl-kpi"><span class="k">Persentil</span><span class="v">${(pctlVal == null || (curVal != null && curVal < 0 && M === 'pe')) ? '—' : pctlVal.toFixed(0) + '%'}</span></div>` +
       `<div class="vl-kpi"><span class="k">Kisaran wajar</span><span class="v">${band ? nf(band[0], 1) + '–' + nf(band[1], 1) : '—'}</span></div>` +
       (!isSubIdentical ? `<div class="vl-kpi"><span class="k">${subLabel}</span><span class="v" style="color:#5FB48C;">${nf(subLatestVal)}</span></div>` : '') +
       `<div class="vl-kpi"><span class="k">Sektor ${secLabel}</span><span class="v" style="color:#D99B6A;">${nf(secLatestVal)}</span></div>` +
-      `<div class="vl-kpi"><span class="k">IHSG</span><span class="v" style="color:#C9A961;">${nf(mktLatestVal)}</span></div>` +
-      `</div>`;
+      `<div class="vl-kpi"><span class="k">IHSG</span><span class="v" style="color:#C9A961;">${nf(mktLatestVal)}</span></div>`;
   }
 
   if (has && $('vlChart')) {
@@ -9715,12 +9697,13 @@ function drawValuation(code) {
       container.style.width = '100%';
     }
 
+    const isMobile = (typeof window !== 'undefined' && window.innerWidth <= 768);
     const lastIdx = S.dates.length - 1;
     const datasets = [
       band ? { label: 'Kisaran wajar', data: S.dates.map(() => band[1]), borderColor: 'transparent', backgroundColor: 'rgba(255,255,255,0.06)', pointRadius: 0, fill: '+1', yAxisID: 'y' } : null,
       band ? { label: '_lo', data: S.dates.map(() => band[0]), borderColor: 'transparent', pointRadius: 0, fill: false, yAxisID: 'y' } : null,
       { 
-        label: code + ' (kiri)', 
+        label: code, 
         data: arr, 
         borderColor: '#FFFFFF', 
         borderWidth: 2.2, 
@@ -9741,7 +9724,7 @@ function drawValuation(code) {
         yAxisID: 'y' 
       } : null,
       (subHist && !isSubIdentical) ? { 
-        label: subLabel + ' (kanan)', 
+        label: subLabel, 
         data: subHist, 
         borderColor: '#5FB48C', 
         borderWidth: 1.6, 
@@ -9750,7 +9733,7 @@ function drawValuation(code) {
         yAxisID: 'y1' 
       } : null,
       secHist ? { 
-        label: 'Sektor ' + secLabel + ' (kanan)', 
+        label: (isMobile ? secLabel : 'Sektor ' + secLabel), 
         data: secHist, 
         borderColor: '#D99B6A', 
         borderWidth: 1.5, 
@@ -9759,7 +9742,7 @@ function drawValuation(code) {
         yAxisID: 'y1' 
       } : null,
       mktHist ? { 
-        label: 'IHSG (kanan)', 
+        label: 'IHSG', 
         data: mktHist, 
         borderColor: '#C9A961', 
         borderWidth: 1.5, 
@@ -9817,10 +9800,10 @@ function drawValuation(code) {
         grid: { color: 'rgba(255,255,255,0.045)' },
         ticks: {
           color: C.mut,
-          maxTicksLimit: 6,
+          maxTicksLimit: isMobile ? 3 : 6,
           maxRotation: 0,
-          padding: 8,
-          font: { size: 10.5, family: '"IBM Plex Mono",monospace' },
+          padding: isMobile ? 3 : 8,
+          font: { size: isMobile ? 8.5 : 10.5, family: '"IBM Plex Mono",monospace' },
           callback: function(val, index) {
             const lbl = this.getLabelForValue(val);
             if (!lbl) return '';
@@ -9840,9 +9823,9 @@ function drawValuation(code) {
         title: { display: false },
         ticks: {
           color: '#E0E3EB',
-          padding: 8,
-          maxTicksLimit: 6,
-          font: { size: 11, family: '"IBM Plex Mono",monospace' },
+          padding: isMobile ? 2 : 8,
+          maxTicksLimit: isMobile ? 5 : 6,
+          font: { size: isMobile ? 9 : 11, family: '"IBM Plex Mono",monospace' },
           callback: v => (v == null || !isFinite(v)) ? '' : ((M === 'ps' || M === 'pb' || (dynYMax != null && dynYMax < 5)) ? Number(v).toFixed(1) + '×' : Math.round(v) + '×')
         }
       },
@@ -9856,9 +9839,9 @@ function drawValuation(code) {
         title: { display: false },
         ticks: {
           color: '#C9A961',
-          padding: 8,
-          maxTicksLimit: 6,
-          font: { size: 11, family: '"IBM Plex Mono",monospace' },
+          padding: isMobile ? 2 : 8,
+          maxTicksLimit: isMobile ? 5 : 6,
+          font: { size: isMobile ? 9 : 11, family: '"IBM Plex Mono",monospace' },
           callback: v => (v == null || !isFinite(v)) ? '' : Math.round(v)
         }
       }
@@ -9875,7 +9858,12 @@ function drawValuation(code) {
         maintainAspectRatio: false,
         animation: false,
         layout: {
-          padding: {
+          padding: isMobile ? {
+            left: 2,
+            right: 2,
+            top: 2,
+            bottom: 2
+          } : {
             left: 12,
             right: 12,
             top: 10,
@@ -9887,14 +9875,14 @@ function drawValuation(code) {
             legend: { 
                 display: true, 
                 position: 'top',
-                align: 'end',
+                align: isMobile ? 'start' : 'end',
                 labels: { 
                     color: C.mut, 
                     usePointStyle: true,
                     pointStyle: 'line',
-                    boxWidth: 18, 
-                    padding: 14,
-                    font: { size: 11, family: '"IBM Plex Mono",monospace' }, 
+                    boxWidth: isMobile ? 8 : 16, 
+                    padding: isMobile ? 6 : 14,
+                    font: { size: isMobile ? 8.5 : 11, family: '"IBM Plex Mono",monospace' }, 
                     filter: it => it.text && it.text !== '_lo' && it.text !== 'Kisaran wajar' && it.text !== 'Rata-rata riwayat'
                 } 
             },

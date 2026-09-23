@@ -1694,13 +1694,47 @@ body.fx-lock{overflow:hidden}
     height: 300px !important;
   }
   .chart-wrap.h300, .rsk-cw.h300, .chart-wrap.h280, .rsk-cw.h280 {
-    height: 265px !important;
+    height: 310px !important;
   }
   .chart-wrap.h260, .rsk-cw.h260 {
     height: 240px !important;
   }
   .chart-wrap.h160, .rsk-cw.h160, .rsk-cw.h150 {
     height: 150px !important;
+  }
+
+  /* Valuation KPIs Grid on Mobile */
+  .vl-kpis {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px 12px !important;
+    margin-bottom: 12px !important;
+  }
+  .vl-kpi {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 2px !important;
+    min-width: 0 !important;
+  }
+  .vl-kpi .k {
+    font-size: 8.5px !important;
+    letter-spacing: .05em !important;
+    text-transform: uppercase !important;
+    color: var(--text-dimmer, #7f8fa4) !important;
+    white-space: normal !important;
+    line-height: 1.25 !important;
+  }
+  .vl-kpi .v {
+    font-size: 16px !important;
+    font-weight: 700 !important;
+    line-height: 1.15 !important;
+  }
+  .vl-kpi .v em {
+    font-size: 11px !important;
+  }
+  .vl-kpi .s {
+    font-size: 9px !important;
+    line-height: 1.3 !important;
   }
 
   .chw canvas, .chw svg {
