@@ -9542,29 +9542,7 @@ function valSeries(code) {
     psArr.push(curPs != null ? Math.round(curPs * 100) / 100 : null);
   }
 
-  function smoothSeries(arr, alpha = 0.22) {
-    const out = [];
-    let last = null;
-    for (let i = 0; i < arr.length; i++) {
-      const v = arr[i];
-      if (v == null || !isFinite(v)) {
-        out.push(v);
-        continue;
-      }
-      if (last == null) {
-        last = v;
-      } else {
-        last = last + alpha * (v - last);
-      }
-      out.push(Math.round(last * 100) / 100);
-    }
-    if (out.length > 0 && arr[arr.length - 1] != null) {
-      out[out.length - 1] = arr[arr.length - 1];
-    }
-    return out;
-  }
-
-  return { dates: ds, px: pxs, pe: smoothSeries(peArr), pb: smoothSeries(pbArr), ps: smoothSeries(psArr) };
+  return { dates: ds, px: pxs, pe: peArr, pb: pbArr, ps: psArr };
 }
 
 function pctlOf(arr, v) {
