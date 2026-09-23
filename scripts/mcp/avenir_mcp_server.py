@@ -17,6 +17,7 @@ Fitur Sesuai Spesifikasi Klien:
 import sys
 import os
 import json
+import math
 import datetime
 import collections
 import statistics as st
@@ -435,11 +436,16 @@ def tool_calculate_stock_pe_valuation(ticker: str = "PGEO", period: str = "3y") 
         conn = get_db_connection()
         with conn.cursor() as cursor:
             # Ambil profil master
-            cursor.execute("SELECT code, name, sector, sub_industry, listed_shares, eps FROM master_stocks WHERE code = %s", [ticker.upper()])
+            cursor.execute("SELECT code, name, sector, sub_industry, eps FROM master_stocks WHERE code = %s", [ticker.upper()])
             stock = cursor.fetchone()
             if not stock:
                 conn.close()
                 return json.dumps({"status": "error", "message": f"Emiten {ticker} tidak ditemukan."})
+
+            # Ambil listed shares terbaru dari stock_prices
+            cursor.execute("SELECT listed_shares FROM stock_prices WHERE kode = %s AND listed_shares > 0 ORDER BY `date` DESC LIMIT 1", [ticker.upper()])
+            sp_row = cursor.fetchone()
+            default_shares = float(sp_row["listed_shares"]) if sp_row and sp_row["listed_shares"] else None
 
             # Ambil seluruh laporan keuangan
             cursor.execute("""
@@ -493,7 +499,7 @@ def tool_calculate_stock_pe_valuation(ticker: str = "PGEO", period: str = "3y") 
         for r in fin_rows:
             y = int(r["year"])
             q = get_q_num(r["period"])
-            sh = float(r["shares_outstanding"] or stock["listed_shares"] or 1)
+            sh = float(r.get("shares_outstanding") or default_shares or 1)
             if sh < 1e6: sh *= 1e9
 
             # 1. Formula Gap-Resilient: TTM(y, q) = FY(y-1) + YTD(y, q) - YTD(y-1, q)
@@ -504,10 +510,15 @@ def tool_calculate_stock_pe_valuation(ticker: str = "PGEO", period: str = "3y") 
             ttm_po = None
             if po_curr is not None and po_prev is not None and po_fy_prev is not None:
                 ttm_po = float(po_fy_prev) + float(po_curr) - float(po_prev)
+            elif q == 4 and po_curr is not None:
+                ttm_po = float(po_curr)
             
             eps_val = None
             if ttm_po is not None and sh > 0:
-                eps_val = round((ttm_po * 1e9) / sh, 2)
+                if abs(ttm_po) >= 1e11:
+                    eps_val = round(ttm_po / sh, 2)
+                else:
+                    eps_val = round((ttm_po * 1e9) / sh, 2)
             elif r.get("eps") and float(r["eps"]) > 0:
                 eps_val = float(r["eps"])
 

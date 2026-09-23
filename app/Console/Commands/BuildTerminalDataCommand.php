@@ -787,8 +787,15 @@ class BuildTerminalDataCommand extends Command
                     return $val;
                 }
 
-                if ($field === 'revenue' && $currVal < 0) return 0;
-                return $currVal;
+                // Untuk Q1, YTD adalah discrete Q1
+                if ($qNum === 1) {
+                    if ($field === 'revenue' && $currVal < 0) return 0;
+                    return $currVal;
+                }
+
+                // Untuk Q2, Q3, Q4: jika unaccumulated tidak bisa dihitung karena kuartal sebelumnya bolong,
+                // kembalikan null (DILARANG mengembalikan angka kumulatif YTD sebagai angka diskrit kuartalan)
+                return null;
             };
 
             foreach ($allFinConverted as $f) {
@@ -938,18 +945,26 @@ class BuildTerminalDataCommand extends Command
                     if ($p1 !== null && $p2 !== null && $p3 !== null && $p4 !== null) {
                         $ttmPo = $p1 + $p2 + $p3 + $p4;
                     }
-                } elseif ($poCount > 0) {
-                    // Jika data < 4 kuartal (misal emiten baru IPO), kita annualize (disetahunkan)
-                    $sum = 0;
-                    $validCount = 0;
-                    for ($i = 0; $i < $poCount; $i++) {
-                        if ($po[$i] !== null) {
-                            $sum += $po[$i];
-                            $validCount++;
-                        }
-                    }
-                    if ($validCount > 0) {
-                        $ttmPo = ($sum / $validCount) * 4;
+                }
+
+                // Gap-resilient TTM fallback: TTM(y, q) = FY(y-1) + YTD(y, q) - YTD(y-1, q)
+                if ($ttmPo === null) {
+                    $yCurr = (int)$f->year;
+                    $qCurr = $getQuarterNum($f);
+                    $ytdCurr = isset($qByYear[$yCurr][$qCurr]->net_profit_parent) && $qByYear[$yCurr][$qCurr]->net_profit_parent !== null
+                        ? (float)$qByYear[$yCurr][$qCurr]->net_profit_parent
+                        : (isset($qByYear[$yCurr][$qCurr]->net_profit) ? (float)$qByYear[$yCurr][$qCurr]->net_profit : null);
+                        
+                    $ytdPrevQ = isset($qByYear[$yCurr - 1][$qCurr]->net_profit_parent) && $qByYear[$yCurr - 1][$qCurr]->net_profit_parent !== null
+                        ? (float)$qByYear[$yCurr - 1][$qCurr]->net_profit_parent
+                        : (isset($qByYear[$yCurr - 1][$qCurr]->net_profit) ? (float)$qByYear[$yCurr - 1][$qCurr]->net_profit : null);
+                        
+                    $fyPrev = isset($qByYear[$yCurr - 1][4]->net_profit_parent) && $qByYear[$yCurr - 1][4]->net_profit_parent !== null
+                        ? (float)$qByYear[$yCurr - 1][4]->net_profit_parent
+                        : (isset($annByYear[$yCurr - 1]->net_profit_parent) ? (float)$annByYear[$yCurr - 1]->net_profit_parent : (isset($qByYear[$yCurr - 1][4]->net_profit) ? (float)$qByYear[$yCurr - 1][4]->net_profit : null));
+
+                    if ($ytdCurr !== null && $ytdPrevQ !== null && $fyPrev !== null) {
+                        $ttmPo = round($fyPrev + $ytdCurr - $ytdPrevQ, 2);
                     }
                 }
 
@@ -958,8 +973,8 @@ class BuildTerminalDataCommand extends Command
                 if ($ttmPo !== null && $rawShares > 0) {
                     $epsVal = round(($ttmPo * 1e9) / $rawShares, 2);
                 }
-                if ($epsVal === null && $stock->eps > 0) {
-                    $epsVal = (float)$stock->eps;
+                if ($epsVal === null && isset($f->eps) && (float)$f->eps > 0) {
+                    $epsVal = (float)$f->eps;
                 }
 
                 $bvpsVal = $f->bvps !== null ? (float)$f->bvps : null;
@@ -1359,6 +1374,7 @@ class BuildTerminalDataCommand extends Command
             $annCapex = [];
             $annEps = [];
             $annBvps = [];
+            $annNpm = [];
             foreach ($annualItems as $af) {
                 $annCurr = $af->currency ?? 'IDR';
                 $annLabels[] = "12M " . (string)$af->year;
