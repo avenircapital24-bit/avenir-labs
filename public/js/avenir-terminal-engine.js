@@ -9558,7 +9558,7 @@ function valSeries(code) {
     return out;
   }
 
-  return { dates: ds, pe: smoothSeries(peArr), pb: smoothSeries(pbArr), ps: smoothSeries(psArr) };
+  return { dates: ds, px: pxs, pe: smoothSeries(peArr), pb: smoothSeries(pbArr), ps: smoothSeries(psArr) };
 }
 
 function pctlOf(arr, v) {
