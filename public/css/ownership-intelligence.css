@@ -300,10 +300,13 @@ body{margin:0;
   border:1px solid #28332c;border-radius:999px;padding:3px 10px}
 
 /* UBO chain visual */
-.uboChain{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;margin-top:12px}
-.uboStep{display:flex;align-items:center;gap:0}
+.uboChain{display:block;margin-top:12px;overflow-x:auto;-webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;scrollbar-color:#2a3a33 transparent}
+.uboChain::-webkit-scrollbar{height:4px}
+.uboChain::-webkit-scrollbar-thumb{background:#2a3a33;border-radius:2px}
+.uboStep{display:inline-flex;align-items:center;gap:0;min-width:max-content;padding-bottom:4px}
 .uboBox{background:#0c1512;border:1px solid #2a3a33;border-radius:10px;padding:8px 12px;
-  cursor:pointer;transition:border-color .12s,background .12s;min-width:0}
+  cursor:pointer;transition:border-color .12s,background .12s;min-width:0;flex-shrink:0}
 .uboBox:hover{border-color:var(--green2);background:#10201a}
 .uboBox .un{font-size:12.5px;font-weight:700;color:var(--text);white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis}
 .uboBox .up{font-size:11px;color:var(--green);font-weight:700}
@@ -319,7 +322,7 @@ body{margin:0;
 .affRow{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12.5px;
   padding:7px 10px;background:#161c1a;border:1px solid #283029;border-radius:8px}
 .affVia{font-size:11px;color:var(--amber);font-weight:700;white-space:nowrap;cursor:help}
-.uboArrow{color:var(--muted);font-size:16px;padding:0 8px;font-weight:700;align-self:center}
+.uboArrow{color:var(--muted);font-size:16px;padding:0 8px;font-weight:700;align-self:center;flex-shrink:0}
 .uboFinal{margin-top:9px;font-size:12.5px;color:var(--text2)}
 .uboFinal b{color:var(--amber)}
 
@@ -726,12 +729,26 @@ body{margin:0;
   .title{font-size:24px}
   .networkWrap{height:480px;touch-action:pan-y}
   .nethint{display:none}
+  /* ctrl card mobile */
+  .ctrlCard{padding:12px}
+  .ctrlPct{font-size:22px}
+  .ctrlName{font-size:15px}
+  .uboBox .un{max-width:120px}
 }
 @media (max-width:480px){
   .title{font-size:21px}
   .kpi .num{font-size:19px}
   .networkWrap{height:400px}
   .netlegend{font-size:10px;gap:8px;max-width:76%}
+  /* ctrl card small mobile */
+  .ctrlCard{padding:10px}
+  .ctrlPct{font-size:20px}
+  .ctrlName{font-size:14px}
+  .uboBox{padding:7px 10px}
+  .uboBox .un{font-size:11.5px;max-width:100px}
+  .uboBox .up{font-size:10px}
+  .uboArrow{font-size:13px;padding:0 5px}
+  .uboFinal,.uboWarn{font-size:11.5px}
 }
 
 /* ---------------- PAGE HEADER & SUBNAV ---------------- */
