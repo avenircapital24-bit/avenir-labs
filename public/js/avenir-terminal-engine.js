@@ -9422,9 +9422,7 @@ function indDailyRatio(dates, code, key, secCode) {
     let E_val;
 
     if (dTime <= firstAnchor.time) {
-      const nextA = anchors[1] || firstAnchor;
-      const slope = nextA.time > firstAnchor.time ? (nextA.E - firstAnchor.E) / (nextA.time - firstAnchor.time) : 0;
-      E_val = firstAnchor.E - slope * (firstAnchor.time - dTime);
+      E_val = firstAnchor.E;
     } else if (dTime >= lastAnchor.time) {
       E_val = lastAnchor.E;
     } else {
@@ -9432,14 +9430,7 @@ function indDailyRatio(dates, code, key, secCode) {
       while (k + 1 < anchors.length && anchors[k + 1].time <= dTime) {
         k++;
       }
-      const a1 = anchors[k];
-      const a2 = anchors[k + 1];
-      if (!a2 || a2.time === a1.time) {
-        E_val = a1.E;
-      } else {
-        const factor = (dTime - a1.time) / (a2.time - a1.time);
-        E_val = a1.E + factor * (a2.E - a1.E);
-      }
+      E_val = anchors[k].E; // Step function: retain the anchor's implied earnings until the next anchor
     }
 
     if (E_val === 0 || !isFinite(E_val)) E_val = 1;
