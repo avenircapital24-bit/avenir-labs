@@ -9498,6 +9498,10 @@ function valSeries(code) {
   }).filter(x => x.eps != null || x.bv != null || x.sl != null)
     .sort((a, b) => a.t - b.t);
 
+  const fallbackEps = (s && s.per > 0 && s.px > 0) ? (s.px / s.per) : null;
+  const fallbackBv = (s && s.pbv > 0 && s.px > 0) ? (s.px / s.pbv) : null;
+  const fallbackPs = (s && s.ps > 0 && s.px > 0) ? (s.px / s.ps) : null;
+
   const ds = D.dates, pxs = D.close;
   const peArr = [], pbArr = [], psArr = [];
 
