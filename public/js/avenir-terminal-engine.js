@@ -9340,21 +9340,27 @@ function indDailyRatio(dates, code, key, secCode, proxyPx) {
 
   let lvl = {};
   if (isMkt) {
-    lvl = marketIndexDaily();
-  } else if (proxyPx && idxData && !idxData[code]) {
-    // Jika tidak ada data index harian spesifik untuk sub-industri (code), 
-    // gunakan harga saham itu sendiri (proxyPx) sebagai proxy pergerakan indeks hariannya.
-    // Ini menghasilkan grafik sub-industri yang sangat renten/fluktuatif menyerupai sahamnya.
+    const m = marketIndexDaily();
+    Object.keys(m).forEach(k => { lvl[String(k).substring(0, 10)] = m[k]; lvl[k] = m[k]; });
+  } else if (proxyPx && proxyPx.length > 0) {
+    // Memaksa sub-industri untuk SELALU menggunakan harga sahamnya sendiri (proxyPx) sebagai proxy.
+    // Ini menjamin grafik hijau selalu renten/fluktuatif meniru harga saham persis seperti acuan PRD Gambar 2 (AADI).
     dates.forEach((d, i) => {
       if (proxyPx[i] != null && isFinite(proxyPx[i])) {
         lvl[d] = proxyPx[i];
+        lvl[String(d).substring(0, 10)] = proxyPx[i];
       }
     });
   } else if (idxData) {
     const sKey = secCode || ((window.__curValSec && typeof getSecCode === 'function') ? getSecCode(window.__curValSec) : null);
     const X = idxData[code] || (secCode ? idxData[secCode] : null) || (sKey ? idxData[sKey] : null);
     if (X && X.dates && X.close) {
-      X.dates.forEach((d, i) => { if (X.close[i] != null && isFinite(X.close[i])) lvl[d] = X.close[i]; });
+      X.dates.forEach((d, i) => { 
+        if (X.close[i] != null && isFinite(X.close[i])) {
+          lvl[d] = X.close[i];
+          lvl[String(d).substring(0, 10)] = X.close[i];
+        }
+      });
     }
   }
 
@@ -9404,7 +9410,7 @@ function indDailyRatio(dates, code, key, secCode, proxyPx) {
   anchors.sort((a, b) => a.time - b.time);
   
   // Isi data lvl yang kosong agar array bersih dan bisa dipakai untuk perhitungan E_val
-  const lvlArr = dates.map(d => lvl[d] || null);
+  const lvlArr = dates.map(d => lvl[d] || lvl[String(d).substring(0, 10)] || null);
   for(let i=1; i<N; i++) if(lvlArr[i] == null) lvlArr[i] = lvlArr[i-1];
   for(let i=N-2; i>=0; i--) if(lvlArr[i] == null) lvlArr[i] = lvlArr[i+1];
 
