@@ -379,9 +379,19 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/mcp-connector/calculate', [\App\Http\Controllers\Admin\McpConnectorController::class, 'calculateSector'])->name('mcp-connector.calculate');
         Route::post('/mcp-connector/pe-distribution', [\App\Http\Controllers\Admin\McpConnectorController::class, 'peDistribution'])->name('mcp-connector.pe-distribution');
 
+
         // Internal APIs
         Route::get('/api/stocks/{code}/historical', [\App\Http\Controllers\Api\StockHistoricalController::class, 'show'])->name('api.stocks.historical');
 
+        // Email Marketing & Broadcasts (Brevo Integration)
+        Route::get('/email-blasts/api/brevo-ping', [\App\Http\Controllers\Admin\EmailBlastController::class, 'brevoPing'])->name('email-blasts.brevo-ping');
+        Route::post('/email-blasts/upload-image', [\App\Http\Controllers\Admin\EmailBlastController::class, 'uploadImage'])->name('email-blasts.upload-image');
+        Route::post('/email-blasts/upload-attachment', [\App\Http\Controllers\Admin\EmailBlastController::class, 'uploadAttachment'])->name('email-blasts.upload-attachment');
+        Route::post('/email-blasts/send-quick-test', [\App\Http\Controllers\Admin\EmailBlastController::class, 'sendQuickTest'])->name('email-blasts.send-quick-test');
+        Route::post('/email-blasts/{email_blast}/send-test', [\App\Http\Controllers\Admin\EmailBlastController::class, 'sendTest'])->name('email-blasts.send-test');
+        Route::post('/email-blasts/{email_blast}/dispatch', [\App\Http\Controllers\Admin\EmailBlastController::class, 'dispatchBlast'])->name('email-blasts.dispatch');
+        Route::post('/email-blasts/{email_blast}/cancel', [\App\Http\Controllers\Admin\EmailBlastController::class, 'cancel'])->name('email-blasts.cancel');
+        Route::resource('email-blasts', \App\Http\Controllers\Admin\EmailBlastController::class);
 
     });
 
@@ -433,6 +443,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/notifications/{id}/blast', [\App\Http\Controllers\Admin\NotificationController::class, 'blast'])->name('notifications.blast');
         Route::put('/notifications/{id}', [\App\Http\Controllers\Admin\NotificationController::class, 'update'])->name('notifications.update');
         Route::delete('/notifications/{id}', [\App\Http\Controllers\Admin\NotificationController::class, 'destroy'])->name('notifications.destroy');
+
         // Settings
         Route::get('/settings', [SettingController::class, 'index'])->name('settings.index');
         Route::post('/settings', [SettingController::class, 'update'])->name('settings.update');
