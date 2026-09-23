@@ -7,7 +7,6 @@ import AppLoader from '@/Components/AppLoader.vue';
 import { loadOwnershipData, dataLoaded, loadError, dataEmpty, activeTab, activeMode } from '../../Composables/useOwnershipLogic';
 
 import SelectorPanel from './Components/SelectorPanel.vue';
-import KpiGrid from './Components/KpiGrid.vue';
 import NetworkPane from './Components/NetworkPane.vue';
 import GroupPane from './Components/GroupPane.vue';
 import InsiderPane from './Components/InsiderPane.vue';
@@ -119,7 +118,6 @@ onUnmounted(() => {
         </div>
 
         <SelectorPanel v-show="currentTab === 'networkPane'" />
-        <KpiGrid v-show="currentTab === 'networkPane'" />
 
         <section class="panel" style="background: transparent; border: none; padding: 0; box-shadow: none;">
           <div class="tabpane" :class="{ on: currentTab === 'networkPane' }" id="networkPane" v-show="currentTab === 'networkPane'"><NetworkPane /></div>
