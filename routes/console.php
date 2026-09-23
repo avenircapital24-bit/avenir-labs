@@ -50,3 +50,7 @@ Schedule::command('broker:sync-from-sectors', ['--date' => now()->timezone('Asia
     ->withoutOverlapping()
     ->runInBackground();
 
+// Check and dispatch scheduled Brevo email blasts (Setiap Menit)
+Schedule::command('email-blast:process-scheduled')
+    ->everyMinute()
+    ->withoutOverlapping();
