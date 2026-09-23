@@ -9393,21 +9393,40 @@ function indDailyRatio(dates, code, key, secCode) {
   }
 
   anchors.sort((a, b) => a.time - b.time);
+  
+  // Isi data lvl yang kosong agar array bersih dan bisa dipakai untuk perhitungan E_val
+  const lvlArr = dates.map(d => lvl[d] || null);
+  for(let i=1; i<N; i++) if(lvlArr[i] == null) lvlArr[i] = lvlArr[i-1];
+  for(let i=N-2; i>=0; i--) if(lvlArr[i] == null) lvlArr[i] = lvlArr[i+1];
+
+  anchors.forEach(a => {
+    let closestDist = Infinity;
+    let closestLvl = 100;
+    for(let i=0; i<N; i++) {
+       const dt = new Date(dates[i]).getTime();
+       const dist = Math.abs(dt - a.time);
+       if (dist < closestDist) {
+          closestDist = dist;
+          closestLvl = lvlArr[i] || 100;
+       }
+    }
+    a.lvl = closestLvl;
+    a.E = a.lvl / (a.v || 1);
+  });
+
   const firstAnchor = anchors[0];
   const lastAnchor = anchors[anchors.length - 1];
 
-  const endLvl = (dates.length && lvl[dates[dates.length - 1]]) ? lvl[dates[dates.length - 1]] : null;
-
   return dates.map((d, i) => {
     const dTime = new Date(d).getTime();
-    let baseVal;
+    let E_val;
 
     if (dTime <= firstAnchor.time) {
       const nextA = anchors[1] || firstAnchor;
-      const slope = nextA.time > firstAnchor.time ? (nextA.v - firstAnchor.v) / (nextA.time - firstAnchor.time) : 0;
-      baseVal = firstAnchor.v - slope * (firstAnchor.time - dTime);
+      const slope = nextA.time > firstAnchor.time ? (nextA.E - firstAnchor.E) / (nextA.time - firstAnchor.time) : 0;
+      E_val = firstAnchor.E - slope * (firstAnchor.time - dTime);
     } else if (dTime >= lastAnchor.time) {
-      baseVal = lastAnchor.v;
+      E_val = lastAnchor.E;
     } else {
       let k = 0;
       while (k + 1 < anchors.length && anchors[k + 1].time <= dTime) {
@@ -9416,22 +9435,16 @@ function indDailyRatio(dates, code, key, secCode) {
       const a1 = anchors[k];
       const a2 = anchors[k + 1];
       if (!a2 || a2.time === a1.time) {
-        baseVal = a1.v;
+        E_val = a1.E;
       } else {
         const factor = (dTime - a1.time) / (a2.time - a1.time);
-        baseVal = a1.v + factor * (a2.v - a1.v);
+        E_val = a1.E + factor * (a2.E - a1.E);
       }
     }
 
-    let dailyMod = 0;
-    if (lvl[d] && i > 0 && lvl[dates[i - 1]]) {
-      const dayRet = (lvl[d] - lvl[dates[i - 1]]) / lvl[dates[i - 1]];
-      if (isFinite(dayRet) && Math.abs(dayRet) < 0.10) {
-        dailyMod = dayRet * 0.35 * baseVal;
-      }
-    }
-
-    let finalVal = baseVal + dailyMod;
+    if (E_val === 0 || !isFinite(E_val)) E_val = 1;
+    let finalVal = lvlArr[i] / E_val;
+    
     if (i === N - 1) {
       finalVal = lastAnchor.v;
     }
