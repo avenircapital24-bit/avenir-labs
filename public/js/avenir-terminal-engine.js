@@ -9704,7 +9704,7 @@ function drawValuation(code) {
       band ? { label: 'Kisaran wajar', data: S.dates.map(() => band[1]), borderColor: 'transparent', backgroundColor: 'rgba(255,255,255,0.06)', pointRadius: 0, fill: '+1', yAxisID: 'y' } : null,
       band ? { label: '_lo', data: S.dates.map(() => band[0]), borderColor: 'transparent', pointRadius: 0, fill: false, yAxisID: 'y' } : null,
       { 
-        label: code, 
+        label: code + ' (kiri)', 
         data: arr, 
         borderColor: '#FFFFFF', 
         borderWidth: 2.2, 
@@ -9725,47 +9725,43 @@ function drawValuation(code) {
         yAxisID: 'y' 
       } : null,
       (subHist && !isSubIdentical) ? { 
-        label: subLabel, 
+        label: subLabel + ' (kanan)', 
         data: subHist, 
         borderColor: '#5FB48C', 
         borderWidth: 1.6, 
         pointRadius: 0, 
         tension: 0.12,
-        yAxisID: 'y' 
+        yAxisID: 'y1' 
       } : null,
       secHist ? { 
-        label: 'Sektor ' + secLabel, 
+        label: 'Sektor ' + secLabel + ' (kanan)', 
         data: secHist, 
         borderColor: '#D99B6A', 
         borderWidth: 1.5, 
         pointRadius: 0, 
         tension: 0.12,
-        yAxisID: 'y' 
+        yAxisID: 'y1' 
       } : null,
       mktHist ? { 
-        label: 'IHSG', 
+        label: 'IHSG (kanan)', 
         data: mktHist, 
         borderColor: '#C9A961', 
         borderWidth: 1.5, 
         pointRadius: 0, 
         tension: 0.12,
-        yAxisID: 'y' 
+        yAxisID: 'y1' 
       } : null
     ].filter(Boolean);
 
-    // Hitung min & max dari seluruh dataset agar perbandingan proporsional pada skala sumbu Y tunggal
-    const allValidVals = [
+    const yVals = [
       ...arr, 
-      ...(subHist && !isSubIdentical ? subHist : []), 
-      ...(secHist || []), 
-      ...(mktHist || []), 
       ...(band || [])
     ].filter(x => x != null && isFinite(x) && x > 0);
 
     let dynYMin = undefined, dynYMax = undefined;
-    if (allValidVals.length > 0) {
-      const minV = Math.min(...allValidVals);
-      const maxV = Math.max(...allValidVals);
+    if (yVals.length > 0) {
+      const minV = Math.min(...yVals);
+      const maxV = Math.max(...yVals);
       const span = maxV - minV;
       const pad = span > 0 ? span * 0.15 : (maxV * 0.15) || 1;
       if (M === 'ps' || M === 'pb' || maxV < 5) {
@@ -9774,6 +9770,27 @@ function drawValuation(code) {
       } else {
         dynYMin = Math.max(0, Math.floor(minV - pad));
         dynYMax = Math.ceil(maxV + pad);
+      }
+    }
+
+    const y1Vals = [
+      ...(subHist && !isSubIdentical ? subHist : []), 
+      ...(secHist || []), 
+      ...(mktHist || [])
+    ].filter(x => x != null && isFinite(x) && x > 0);
+
+    let dynY1Min = undefined, dynY1Max = undefined;
+    if (y1Vals.length > 0) {
+      const minV = Math.min(...y1Vals);
+      const maxV = Math.max(...y1Vals);
+      const span = maxV - minV;
+      const pad = span > 0 ? span * 0.15 : (maxV * 0.15) || 1;
+      if (M === 'ps' || M === 'pb' || maxV < 5) {
+        dynY1Min = Math.max(0, Math.floor((minV - pad) * 10) / 10);
+        dynY1Max = Math.ceil((maxV + pad) * 10) / 10;
+      } else {
+        dynY1Min = Math.max(0, Math.floor(minV - pad));
+        dynY1Max = Math.ceil(maxV + pad);
       }
     }
 
@@ -9811,6 +9828,22 @@ function drawValuation(code) {
           maxTicksLimit: 6,
           font: { size: 11, family: '"IBM Plex Mono",monospace' },
           callback: v => (v == null || !isFinite(v)) ? '' : ((M === 'ps' || M === 'pb' || (dynYMax != null && dynYMax < 5)) ? Number(v).toFixed(1) + '×' : Math.round(v) + '×')
+        }
+      },
+      y1: {
+        type: 'linear',
+        display: true,
+        position: 'right',
+        min: dynY1Min,
+        max: dynY1Max,
+        grid: { drawOnChartArea: false },
+        title: { display: false },
+        ticks: {
+          color: '#C9A961',
+          padding: 8,
+          maxTicksLimit: 6,
+          font: { size: 11, family: '"IBM Plex Mono",monospace' },
+          callback: v => (v == null || !isFinite(v)) ? '' : Math.round(v)
         }
       }
     };
