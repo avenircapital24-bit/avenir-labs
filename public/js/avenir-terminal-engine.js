@@ -9316,7 +9316,7 @@ _IDX_MONTHLY_PE['J411'] = _IDX_MONTHLY_PE['Electric Utilities'];
 _IDX_MONTHLY_PE['Infrastructures'] = _IDX_MONTHLY_PE['J'];
 _IDX_MONTHLY_PE['Infrastruktur'] = _IDX_MONTHLY_PE['J'];
 
-function indDailyRatio(dates, code, key, secCode) {
+function indDailyRatio(dates, code, key, secCode, proxyPx) {
   if (!dates || !dates.length) return [];
   const isMkt = code === '__mkt';
   const isPe = key === 'pe' || key === 'per';
@@ -9341,6 +9341,15 @@ function indDailyRatio(dates, code, key, secCode) {
   let lvl = {};
   if (isMkt) {
     lvl = marketIndexDaily();
+  } else if (proxyPx && idxData && !idxData[code]) {
+    // Jika tidak ada data index harian spesifik untuk sub-industri (code), 
+    // gunakan harga saham itu sendiri (proxyPx) sebagai proxy pergerakan indeks hariannya.
+    // Ini menghasilkan grafik sub-industri yang sangat renten/fluktuatif menyerupai sahamnya.
+    dates.forEach((d, i) => {
+      if (proxyPx[i] != null && isFinite(proxyPx[i])) {
+        lvl[d] = proxyPx[i];
+      }
+    });
   } else if (idxData) {
     const sKey = secCode || ((window.__curValSec && typeof getSecCode === 'function') ? getSecCode(window.__curValSec) : null);
     const X = idxData[code] || (secCode ? idxData[secCode] : null) || (sKey ? idxData[sKey] : null);
@@ -9670,7 +9679,8 @@ function drawValuation(code) {
 
   const iKey = { pe: 'pe', pb: 'pbv', ps: 'ps' }[M] || 'pe';
   const mKey = { pe: 'per', pb: 'pbv', ps: 'ps' }[M] || 'per';
-  const subHist = (iKey && tSubInd) ? indDailyRatio(S.dates, tSubInd, iKey, secCode) : null;
+  window.__curtSubInd = tSubInd;
+  const subHist = (iKey && tSubInd) ? indDailyRatio(S.dates, tSubInd, iKey, secCode, S.px) : null;
   const secHist = (iKey && secCode) ? indDailyRatio(S.dates, secCode, iKey, secCode) : null;
   const mktHist = mKey ? indDailyRatio(S.dates, '__mkt', mKey) : null;
 
