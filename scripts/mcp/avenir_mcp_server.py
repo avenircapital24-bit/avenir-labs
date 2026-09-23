@@ -423,6 +423,205 @@ def tool_get_stock_eod(date: Optional[str] = None, ticker: Optional[str] = None,
     except Exception as e:
         return json.dumps({"status": "error", "message": str(e)})
 
+def tool_calculate_stock_pe_valuation(ticker: str = "PGEO", period: str = "3y") -> str:
+    """Menghitung valuasi historis P/E emiten dengan metodologi Avenir:
+    - Point-in-time filing lag OJK (Q1 +30d, Q2 +60d, Q3 +30d, FY +90d)
+    - Filter P/E > 0 (menyingkirkan periode rugi & data tidak valid)
+    - 10% Trimmed mean & deviasi standar terkoreksi (sigma_trim / 0.70)
+    - Persentil midpoint: (count(< x) + 0.5 * count(= x)) / N * 100
+    - Kisaran wajar (mean +- 1 sigma) dan status valuasi
+    """
+    try:
+        conn = get_db_connection()
+        with conn.cursor() as cursor:
+            # Ambil profil master
+            cursor.execute("SELECT code, name, sector, sub_industry, listed_shares, eps FROM master_stocks WHERE code = %s", [ticker.upper()])
+            stock = cursor.fetchone()
+            if not stock:
+                conn.close()
+                return json.dumps({"status": "error", "message": f"Emiten {ticker} tidak ditemukan."})
+
+            # Ambil seluruh laporan keuangan
+            cursor.execute("""
+                SELECT `year`, `period`, net_profit, net_profit_parent, eps, shares_outstanding
+                FROM emiten_financials
+                WHERE kode = %s
+                ORDER BY `year` ASC, `period` ASC
+            """, [ticker.upper()])
+            fin_rows = cursor.fetchall()
+
+            # Ambil data harga harian EOD
+            cursor.execute("""
+                SELECT `date`, `close`
+                FROM stock_prices
+                WHERE kode = %s
+                ORDER BY `date` ASC
+            """, [ticker.upper()])
+            price_rows = cursor.fetchall()
+
+        conn.close()
+
+        if not price_rows or not fin_rows:
+            return json.dumps({"status": "error", "message": f"Data harga atau laporan keuangan {ticker} belum lengkap."})
+
+        # Susun laporan keuangan per tahun dan kuartal
+        def get_q_num(p_str):
+            p = str(p_str).upper()
+            if "Q1" in p or "-03-" in p: return 1
+            if "Q2" in p or "-06-" in p: return 2
+            if "Q3" in p or "-09-" in p: return 3
+            if "Q4" in p or "-12-" in p or "FY" in p: return 4
+            return 1
+
+        # Point-in-time filing release date
+        def get_filing_date(yr, q):
+            if q == 1: return f"{yr}-04-30"
+            if q == 2: return f"{yr}-08-31"
+            if q == 3: return f"{yr}-10-31"
+            if q == 4: return f"{yr + 1}-03-31"
+            return f"{yr}-04-30"
+
+        # Simpan laporan kuartalan kumulatif YTD
+        q_by_year = {}
+        for r in fin_rows:
+            y = int(r["year"])
+            q = get_q_num(r["period"])
+            q_by_year.setdefault(y, {})[q] = r
+
+        # Bangun deret EPS TTM per kuartal
+        filings = []
+        for r in fin_rows:
+            y = int(r["year"])
+            q = get_q_num(r["period"])
+            sh = float(r["shares_outstanding"] or stock["listed_shares"] or 1)
+            if sh < 1e6: sh *= 1e9
+
+            # 1. Formula Gap-Resilient: TTM(y, q) = FY(y-1) + YTD(y, q) - YTD(y-1, q)
+            po_curr = r.get("net_profit_parent") or r.get("net_profit")
+            po_prev = q_by_year.get(y - 1, {}).get(q, {}).get("net_profit_parent") or q_by_year.get(y - 1, {}).get(q, {}).get("net_profit")
+            po_fy_prev = q_by_year.get(y - 1, {}).get(4, {}).get("net_profit_parent") or q_by_year.get(y - 1, {}).get(4, {}).get("net_profit")
+
+            ttm_po = None
+            if po_curr is not None and po_prev is not None and po_fy_prev is not None:
+                ttm_po = float(po_fy_prev) + float(po_curr) - float(po_prev)
+            
+            eps_val = None
+            if ttm_po is not None and sh > 0:
+                eps_val = round((ttm_po * 1e9) / sh, 2)
+            elif r.get("eps") and float(r["eps"]) > 0:
+                eps_val = float(r["eps"])
+
+            if eps_val is not None and eps_val > 0:
+                f_date = get_filing_date(y, q)
+                filings.append({"date": f_date, "eps": eps_val, "period": f"{y} Q{q}"})
+
+        filings.sort(key=lambda x: x["date"])
+
+        # Pasangkan EPS TTM ke harga harian EOD secara point-in-time
+        daily_pe = []
+        for p in price_rows:
+            d_str = str(p["date"])
+            close_px = float(p["close"] or 0)
+            if close_px <= 0:
+                continue
+
+            active_eps = None
+            for f in reversed(filings):
+                if f["date"] <= d_str:
+                    active_eps = f["eps"]
+                    break
+
+            if active_eps is not None and active_eps > 0:
+                pe_val = round(close_px / active_eps, 2)
+                daily_pe.append({"date": d_str, "close": close_px, "eps_ttm": active_eps, "pe": pe_val})
+
+        if not daily_pe:
+            return json.dumps({"status": "error", "message": "Tidak ada data P/E harian yang valid."})
+
+        # Filter Jendela Periode (1y, 3y, 5y, all)
+        last_date = datetime.date.fromisoformat(daily_pe[-1]["date"])
+        yrs_map = {"1y": 1, "3y": 3, "5y": 5}
+        if period in yrs_map:
+            limit_d = last_date - datetime.timedelta(days=yrs_map[period] * 365)
+            filtered_series = [x for x in daily_pe if datetime.date.fromisoformat(x["date"]) >= limit_d]
+        else:
+            filtered_series = daily_pe
+
+        valid_pes = [x["pe"] for x in filtered_series if x["pe"] is not None and x["pe"] > 0]
+        if not valid_pes:
+            return json.dumps({"status": "error", "message": "Deret P/E valid tidak mencukupi untuk analisis statistik."})
+
+        # Log-compression outlier untuk P/E > 70
+        def norm_pe(v):
+            if v > 70:
+                return 70 + math.log(v - 69)
+            return v
+
+        norm_series = [norm_pe(v) for v in valid_pes]
+        sorted_norm = sorted(norm_series)
+
+        # 10% Trimming di kedua sisi
+        drop = math.floor(len(sorted_norm) * 0.10) if len(sorted_norm) >= 10 else 0
+        trimmed = sorted_norm[drop:len(sorted_norm) - drop] if drop > 0 else sorted_norm
+
+        mean_val = round(sum(trimmed) / len(trimmed), 2)
+        variance = sum((x - mean_val) ** 2 for x in trimmed) / (len(trimmed) - 1) if len(trimmed) > 1 else 0
+        sd_trim = math.sqrt(variance)
+        # Koreksi deviasi standar sample 10% trimmed normal distribution (faktor 0.70)
+        sd_val = round(sd_trim / 0.70, 2)
+
+        cur_pe = daily_pe[-1]["pe"]
+        cur_norm = norm_pe(cur_pe)
+
+        # Persentil midpoint
+        count_less = sum(1 for x in valid_pes if x < cur_pe)
+        count_equal = sum(1 for x in valid_pes if x == cur_pe)
+        pctl_val = round(((count_less + 0.5 * count_equal) / len(valid_pes)) * 100, 1)
+
+        # Penentuan Status Valuasi
+        if cur_pe <= 0:
+            status = "Rugi"
+        elif cur_norm > mean_val + 2 * sd_val:
+            status = "Sangat Mahal"
+        elif cur_norm > mean_val + sd_val:
+            status = "Mahal"
+        elif cur_norm < mean_val - 2 * sd_val:
+            status = "Sangat Murah"
+        elif cur_norm < mean_val - sd_val:
+            status = "Murah"
+        else:
+            status = "Wajar"
+
+        band_low = max(0.1, round(mean_val - sd_val, 2))
+        band_high = round(mean_val + sd_val, 2)
+
+        return json.dumps({
+            "status": "success",
+            "ticker": ticker.upper(),
+            "nama": stock["name"],
+            "sektor": stock["sector"],
+            "sub_industri": stock["sub_industry"],
+            "periode_jendela": period,
+            "tanggal_terkini": daily_pe[-1]["date"],
+            "harga_terakhir": daily_pe[-1]["close"],
+            "eps_ttm_terkini": daily_pe[-1]["eps_ttm"],
+            "pe_terkini": cur_pe,
+            "status_valuasi": status,
+            "mean_pe": mean_val,
+            "standar_deviasi": sd_val,
+            "kisaran_wajar": f"{band_low} – {band_high}",
+            "persentil": f"{pctl_val}%",
+            "pita_deviasi_standar": {
+                "-2sd": max(0.1, round(mean_val - 2 * sd_val, 2)),
+                "-1sd": band_low,
+                "mean": mean_val,
+                "+1sd": band_high,
+                "+2sd": round(mean_val + 2 * sd_val, 2)
+            }
+        }, indent=2)
+    except Exception as e:
+        return json.dumps({"status": "error", "message": str(e)})
+
 def tool_query_financials(ticker: str) -> str:
     try:
         conn = get_db_connection()
@@ -490,6 +689,7 @@ if mcp:
     mcp.tool()(tool_list_sectors)
     mcp.tool()(tool_get_sector_pe_distribution)
     mcp.tool()(tool_calculate_sector_pe_ratio)
+    mcp.tool()(tool_calculate_stock_pe_valuation)
     mcp.tool()(tool_calculate_sector_index)
     mcp.tool()(tool_get_stock_eod)
     mcp.tool()(tool_query_financials)

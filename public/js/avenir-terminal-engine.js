@@ -9459,16 +9459,31 @@ function indDailyRatio(dates, code, key, secCode, proxyPx) {
   });
 }
 
-function parsePeriodDate(pStr) {
+function getFilingReleaseDate(pStr) {
   if (!pStr) return Date.now();
-  let d = Date.parse(pStr);
-  if (!isNaN(d)) return d;
   const match = String(pStr).match(/(?:20)?(\d{2})\s*Q([1-4])/i);
   if (match) {
-    const yr = '20' + match[1];
-    const q = match[2];
-    const m = { '1': '03-31', '2': '06-30', '3': '09-30', '4': '12-31' }[q];
-    return Date.parse(`${yr}-${m}`);
+    const yr = parseInt('20' + match[1], 10);
+    const q = parseInt(match[2], 10);
+    // Standar batas pelaporan OJK (Point-in-Time tanpa look-ahead bias):
+    // Q1 (31 Mar) -> 30 Apr (+1 bulan)
+    // Q2 (30 Jun) -> 31 Agu (+2 bulan untuk Lap. Keu Semester I)
+    // Q3 (30 Sep) -> 31 Okt (+1 bulan)
+    // Q4/FY (31 Des) -> 31 Mar tahun berikutnya (+3 bulan)
+    if (q === 1) return Date.parse(`${yr}-04-30`);
+    if (q === 2) return Date.parse(`${yr}-08-31`);
+    if (q === 3) return Date.parse(`${yr}-10-31`);
+    if (q === 4) return Date.parse(`${yr + 1}-03-31`);
+  }
+  let d = Date.parse(pStr);
+  if (!isNaN(d)) {
+    let dtObj = new Date(d);
+    let m = dtObj.getMonth() + 1;
+    let y = dtObj.getFullYear();
+    if (m <= 3) return Date.parse(`${y}-04-30`);
+    if (m <= 6) return Date.parse(`${y}-08-31`);
+    if (m <= 9) return Date.parse(`${y}-10-31`);
+    return Date.parse(`${y + 1}-03-31`);
   }
   return Date.now();
 }
@@ -9484,23 +9499,19 @@ function valSeries(code) {
   const D = (typeof RISKDATA !== 'undefined' && RISKDATA) ? RISKDATA[code] : null;
   if (!F || !D || !D.dates || !D.close || !D.dates.length) return null;
 
-  const periods = (F.periods || []).map(p => parsePeriodDate(p));
+  const periods = (F.periods || []);
   let epsTtmSeries = (F.eps || []).slice();
 
-  const avail = periods.map((t, i) => {
+  const avail = periods.map((pStr, i) => {
     return {
-      t: t,
-      eps: (epsTtmSeries && epsTtmSeries[i] != null) ? epsTtmSeries[i] : null,
-      bv: (F.bv && F.bv[i] != null) ? F.bv[i] : null,
-      sl: (F.sl && F.sl[i] != null) ? F.sl[i] : null,
+      t: getFilingReleaseDate(pStr),
+      eps: (epsTtmSeries && epsTtmSeries[i] != null && isFinite(epsTtmSeries[i])) ? epsTtmSeries[i] : null,
+      bv: (F.bv && F.bv[i] != null && isFinite(F.bv[i])) ? F.bv[i] : null,
+      sl: (F.sl && F.sl[i] != null && isFinite(F.sl[i])) ? F.sl[i] : null,
       sh: (F.shares && F.shares[i] != null) ? F.shares[i] : (s ? s.sh || null : null)
     };
   }).filter(x => x.eps != null || x.bv != null || x.sl != null)
     .sort((a, b) => a.t - b.t);
-
-  const fallbackEps = (s && s.per > 0 && s.px > 0) ? (s.px / s.per) : null;
-  const fallbackBv = (s && s.pbv > 0 && s.px > 0) ? (s.px / s.pbv) : null;
-  const fallbackPs = (s && s.ps > 0 && s.px > 0) ? (s.px / s.ps) : null;
 
   const ds = D.dates, pxs = D.close;
   const peArr = [], pbArr = [], psArr = [];
@@ -9513,31 +9524,27 @@ function valSeries(code) {
       continue;
     }
 
-    let activeEps = fallbackEps;
-    let activeBv = fallbackBv;
-    let activePs = fallbackPs;
+    let activeEps = null;
+    let activeBv = null;
+    let activePs = null;
 
     if (avail.length > 0) {
-      if (dt <= avail[0].t) {
-        const a0 = avail[0];
-        activeEps = (a0.eps && a0.eps > 0) ? a0.eps : fallbackEps;
-        activeBv = (a0.bv && a0.bv > 0) ? a0.bv : fallbackBv;
-        activePs = (a0.sl && a0.sl > 0 && a0.sh && a0.sh > 0) ? (a0.sl / a0.sh) : fallbackPs;
-      } else {
-        let k = avail.length - 1;
-        while (k >= 0 && avail[k].t > dt) {
-          k--;
-        }
-        const a = k >= 0 ? avail[k] : avail[0];
-        activeEps = (a && a.eps && a.eps > 0) ? a.eps : fallbackEps;
-        activeBv = (a && a.bv && a.bv > 0) ? a.bv : fallbackBv;
-        activePs = (a && a.sl && a.sl > 0 && a.sh && a.sh > 0) ? (a.sl / a.sh) : fallbackPs;
+      // Point-in-time: Cari laporan keuangan terakhir yang sudah dirilis pada tanggal harga dt
+      let k = avail.length - 1;
+      while (k >= 0 && avail[k].t > dt) {
+        k--;
+      }
+      if (k >= 0) {
+        const a = avail[k];
+        activeEps = (a && a.eps != null && a.eps > 0) ? a.eps : null;
+        activeBv = (a && a.bv != null && a.bv > 0) ? a.bv : null;
+        activePs = (a && a.sl != null && a.sl > 0 && a.sh != null && a.sh > 0) ? (a.sl / a.sh) : null;
       }
     }
 
-    const curPe = (activeEps && activeEps > 0) ? (p / activeEps) : pe;
-    const curPb = (activeBv && activeBv > 0) ? (p / activeBv) : pb;
-    const curPs = (activePs && activePs > 0) ? (p / activePs) : ps;
+    const curPe = (activeEps && activeEps > 0) ? (p / activeEps) : null;
+    const curPb = (activeBv && activeBv > 0) ? (p / activeBv) : null;
+    const curPs = (activePs && activePs > 0) ? (p / activePs) : null;
 
     peArr.push(curPe != null ? Math.round(curPe * 100) / 100 : null);
     pbArr.push(curPb != null ? Math.round(curPb * 100) / 100 : null);
@@ -9548,10 +9555,15 @@ function valSeries(code) {
 }
 
 function pctlOf(arr, v) {
-  const s = arr.filter(x => x != null && isFinite(x) && x > 0).sort((a, b) => a - b);
-  if (!s.length || v == null) return null;
-  let lo = 0; while (lo < s.length && s[lo] < v) lo++;
-  return 100 * lo / s.length;
+  const s = arr.filter(x => x != null && isFinite(x) && x > 0);
+  if (!s.length || v == null || v <= 0) return null;
+  let countLess = 0, countEqual = 0;
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] < v) countLess++;
+    else if (s[i] === v) countEqual++;
+  }
+  // Formula midpoint persentil: (count(< v) + 0.5 * count(= v)) / N * 100
+  return (countLess + 0.5 * countEqual) / s.length * 100;
 }
 
 function drawValuation(code) {
@@ -9601,21 +9613,21 @@ function drawValuation(code) {
     }
   }
   const arr = S[M];
+  // Buang nilai null, tidak berhingga, dan <= 0 (periode rugi) sebelum statistik & trimming
   const valid = arr.filter(x => x != null && isFinite(x) && x > 0);
   const cur = (() => { for (let i = arr.length - 1; i >= 0; i--) if (arr[i] != null) return arr[i]; return null; })();
 
   const normVal = (v) => {
-    if (v == null || !isFinite(v)) return null;
-    if (M === 'pe') {
-      if (v > 70) return 70 + Math.log(v - 69);
-      if (v < 1 && v > 0) return 1 - Math.log(2 - Math.max(v, 0.01));
+    if (v == null || !isFinite(v) || v <= 0) return null;
+    if (M === 'pe' && v > 70) {
+      return 70 + Math.log(v - 69);
     }
     return v;
   };
 
   const sortedNorm = valid.map(normVal).filter(x => x != null && isFinite(x)).sort((a, b) => a - b);
   let trimmed = sortedNorm;
-  if (sortedNorm.length >= 5) {
+  if (sortedNorm.length >= 10) {
     const drop = Math.floor(sortedNorm.length * 0.10);
     if (drop > 0) {
       trimmed = sortedNorm.slice(drop, sortedNorm.length - drop);
@@ -9623,13 +9635,15 @@ function drawValuation(code) {
   }
 
   const mean = trimmed.length ? trimmed.reduce((a, b) => a + b, 0) / trimmed.length : null;
-  const sd = trimmed.length > 1 ? Math.sqrt(trimmed.reduce((a, b) => a + (b - mean) ** 2, 0) / (trimmed.length - 1)) : null;
+  const sdTrim = trimmed.length > 1 ? Math.sqrt(trimmed.reduce((a, b) => a + (b - mean) ** 2, 0) / (trimmed.length - 1)) : null;
+  // Koreksi deviasi standar sample 10% trimmed normal distribution (faktor pembagi ~0.70)
+  const sd = sdTrim != null ? (sdTrim / 0.70) : null;
   const curNorm = normVal(cur);
-  const pctl = pctlOf(arr, cur);
+  const pctl = pctlOf(valid, cur);
 
   let valStatus = 'Wajar';
   let statusCol = '#D99B6A';
-  if (cur != null && cur < 0 && M === 'pe') {
+  if (cur != null && cur <= 0 && M === 'pe') {
     valStatus = 'Rugi';
     statusCol = '#f87171';
   } else if (curNorm != null && mean != null && sd != null) {
@@ -9655,7 +9669,7 @@ function drawValuation(code) {
   let sdVal = sd;
   let pctlVal = pctl;
   let curVal = cur;
-  let band = sdVal != null ? [Math.max(0.1, meanVal - sdVal), meanVal + sdVal] : null;
+  let band = (meanVal != null && sdVal != null) ? [Math.max(0.1, meanVal - sdVal), meanVal + sdVal] : null;
 
   const locIss = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss) ? window.__TERMINAL_DB.iss.find(x => x.c === code) : null;
   const tSubInd = F.sub || (locIss ? locIss.si : null) || 'Sub-sektor';

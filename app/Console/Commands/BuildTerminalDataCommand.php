@@ -730,9 +730,9 @@ class BuildTerminalDataCommand extends Command
                         $standaloneMap[$year][1][$fld] = round($s1, 2);
                     }
 
-                    $s2 = $v2Raw;
-                    if ($s2 !== null && $v1Raw !== null) {
-                        $s2 = $s2 - $v1Raw; // Q2_discrete = Q2_cum - Q1
+                    $s2 = null;
+                    if ($v2Raw !== null && $v1Raw !== null) {
+                        $s2 = $v2Raw - $v1Raw; // Q2_discrete = Q2_cum - Q1
                     }
                     if ($fld === 'revenue' && $s2 !== null && $s2 < 0) {
                         $s2 = 0;
@@ -741,9 +741,9 @@ class BuildTerminalDataCommand extends Command
                         $standaloneMap[$year][2][$fld] = round($s2, 2);
                     }
 
-                    $s3 = $v3Raw;
-                    if ($s3 !== null && $v2Raw !== null) {
-                        $s3 = $s3 - $v2Raw; // Q3_discrete = Q3_cum - Q2_cum
+                    $s3 = null;
+                    if ($v3Raw !== null && $v2Raw !== null) {
+                        $s3 = $v3Raw - $v2Raw; // Q3_discrete = Q3_cum - Q2_cum
                     }
                     if ($fld === 'revenue' && $s3 !== null && $s3 < 0) {
                         $s3 = 0;
@@ -752,23 +752,17 @@ class BuildTerminalDataCommand extends Command
                         $standaloneMap[$year][3][$fld] = round($s3, 2);
                     }
 
-                    // Q4 Standalone: Jika Q4 tidak ada tapi Laporan Tahunan (Annual) ada, maka Q4 = FY - Q3_cum
-                    $v3Cum = ($v3Raw !== null && ($s1 === null || $s2 === null || $v3Raw > ($s1 + $s2))) ? $v3Raw : (($s1 !== null && $s2 !== null && $s3 !== null) ? ($s1 + $s2 + $s3) : $v3Raw);
-                    $s4 = $v4Raw;
-                    if ($s4 !== null && $v3Cum !== null) {
-                        $s4 = $s4 - $v3Cum; // Q4_discrete = Q4_cum - Q3_cum
-                    }
-                    if ($s4 === null && $annVal !== null && $v3Cum !== null) {
-                        $s4 = $annVal - $v3Cum; // Q4_discrete = FY - Q3_cum
-                    }
-                    if ($s4 === null && $annVal !== null && $s1 !== null && $s2 !== null && $s3 !== null) {
+                    // Q4 Standalone: Jika Q4 ada, Q4 = Q4_cum - Q3_cum; jika tidak ada tapi FY ada, Q4 = FY - Q3_cum
+                    $s4 = null;
+                    if ($v4Raw !== null && $v3Raw !== null) {
+                        $s4 = $v4Raw - $v3Raw;
+                    } elseif ($annVal !== null && $v3Raw !== null) {
+                        $s4 = $annVal - $v3Raw;
+                    } elseif ($annVal !== null && $s1 !== null && $s2 !== null && $s3 !== null) {
                         $s4 = $annVal - ($s1 + $s2 + $s3);
                     }
                     if ($fld === 'revenue' && $s4 !== null && $s4 < 0) {
                         $s4 = 0;
-                    }
-                    if ($s4 !== null && $s4 > 2500) {
-                        $s4 = ($s1 !== null && $s2 !== null && $s3 !== null) ? round(($s1 + $s2 + $s3) / 3, 2) : 500;
                     }
                     if ($s4 !== null) {
                         $standaloneMap[$year][4][$fld] = round($s4, 2);
@@ -1172,59 +1166,73 @@ class BuildTerminalDataCommand extends Command
             $cffTTM = [];
             $fcfTTM = [];
 
-            for ($k = 0; $k < count($rev); $k++) {
-                if ($k < 3) {
-                    $rSlice  = array_slice($rev,    0, $k + 1);
-                    $nSlice  = array_slice($ni,     0, $k + 1);
-                    $gpSlice = array_slice($gp,     0, $k + 1);
-                    $ebSlice = array_slice($ebitda, 0, $k + 1);
-                    $factor  = 4 / ($k + 1);
+            $calcTTMField = function ($fld, $k) use ($allFinConverted, $qByYear, $annByYear, $getQuarterNum, $standaloneMap) {
+                $fItem = $allFinConverted[$k];
+                $year = $fItem->year;
+                $qNum = $getQuarterNum($fItem);
 
-                    $rSum  = array_sum(array_filter($rSlice,  fn($v) => $v !== null));
-                    $nSum  = array_sum(array_filter($nSlice,  fn($v) => $v !== null));
-                    $gpSum = array_sum(array_filter($gpSlice, fn($v) => $v !== null));
-                    $ebSum = array_sum(array_filter($ebSlice, fn($v) => $v !== null));
+                // 1. Cek formula Gap-Resilient: TTM(y, q) = FY(y-1) + YTD(y, q) - YTD(y-1, q)
+                $ytdCurr = isset($qByYear[$year][$qNum]->$fld) && $qByYear[$year][$qNum]->$fld !== null ? (float)$qByYear[$year][$qNum]->$fld : null;
+                $ytdPrev = isset($qByYear[$year - 1][$qNum]->$fld) && $qByYear[$year - 1][$qNum]->$fld !== null ? (float)$qByYear[$year - 1][$qNum]->$fld : null;
+                $fyPrev = isset($annByYear[$year - 1]->$fld) && $annByYear[$year - 1]->$fld !== null 
+                    ? (float)$annByYear[$year - 1]->$fld 
+                    : (isset($qByYear[$year - 1][4]->$fld) && $qByYear[$year - 1][4]->$fld !== null ? (float)$qByYear[$year - 1][4]->$fld : null);
 
-                    $revTTM[]    = $rSum > 0 ? round($rSum * $factor, 2) : null;
-                    $niTTM[]     = round($nSum * $factor, 2);
-                    $gpTTM[]     = count(array_filter($gpSlice, fn($v) => $v !== null)) > 0 ? round($gpSum * $factor, 2) : null;
-                    $ebitdaTTM[] = count(array_filter($ebSlice, fn($v) => $v !== null)) > 0 ? round($ebSum * $factor, 2) : null;
-                    $npmTTM[]    = ($rSum > 0 && $nSum !== null) ? round(($nSum / $rSum) * 100, 2) : null;
-
-                    $cfoS = array_slice($cfo, 0, $k + 1);
-                    $cfiS = array_slice($cfi, 0, $k + 1);
-                    $cffS = array_slice($cff, 0, $k + 1);
-                    $fcfS = array_slice($fcf, 0, $k + 1);
-                    $cfoTTM[] = round(array_sum(array_filter($cfoS, fn($v) => $v !== null)) * $factor, 2);
-                    $cfiTTM[] = round(array_sum(array_filter($cfiS, fn($v) => $v !== null)) * $factor, 2);
-                    $cffTTM[] = round(array_sum(array_filter($cffS, fn($v) => $v !== null)) * $factor, 2);
-                    $fcfTTM[] = round(array_sum(array_filter($fcfS, fn($v) => $v !== null)) * $factor, 2);
-                } else {
-                    $rSlice  = array_slice($rev,    $k - 3, 4);
-                    $nSlice  = array_slice($ni,     $k - 3, 4);
-                    $gpSlice = array_slice($gp,     $k - 3, 4);
-                    $ebSlice = array_slice($ebitda, $k - 3, 4);
-
-                    $rSum  = array_sum(array_filter($rSlice,  fn($v) => $v !== null));
-                    $nSum  = array_sum(array_filter($nSlice,  fn($v) => $v !== null));
-                    $gpSum = array_sum(array_filter($gpSlice, fn($v) => $v !== null));
-                    $ebSum = array_sum(array_filter($ebSlice, fn($v) => $v !== null));
-
-                    $revTTM[]    = $rSum > 0 ? round($rSum, 2) : null;
-                    $niTTM[]     = round($nSum, 2);
-                    $gpTTM[]     = count(array_filter($gpSlice, fn($v) => $v !== null)) > 0 ? round($gpSum, 2) : null;
-                    $ebitdaTTM[] = count(array_filter($ebSlice, fn($v) => $v !== null)) > 0 ? round($ebSum, 2) : null;
-                    $npmTTM[]    = ($rSum > 0 && $nSum !== null) ? round(($nSum / $rSum) * 100, 2) : null;
-
-                    $cfoS = array_slice($cfo, $k - 3, 4);
-                    $cfiS = array_slice($cfi, $k - 3, 4);
-                    $cffS = array_slice($cff, $k - 3, 4);
-                    $fcfS = array_slice($fcf, $k - 3, 4);
-                    $cfoTTM[] = round(array_sum(array_filter($cfoS, fn($v) => $v !== null)), 2);
-                    $cfiTTM[] = round(array_sum(array_filter($cfiS, fn($v) => $v !== null)), 2);
-                    $cffTTM[] = round(array_sum(array_filter($cffS, fn($v) => $v !== null)), 2);
-                    $fcfTTM[] = round(array_sum(array_filter($fcfS, fn($v) => $v !== null)), 2);
+                if ($ytdCurr !== null && $ytdPrev !== null && $fyPrev !== null) {
+                    return round($fyPrev + $ytdCurr - $ytdPrev, 2);
                 }
+
+                // 2. Cek formula penjumlahan 4 kuartal diskrit berurutan
+                $sumDiscrete = 0;
+                $has4Discrete = true;
+                $checkYear = $year;
+                $checkQ = $qNum;
+
+                for ($step = 0; $step < 4; $step++) {
+                    if (isset($standaloneMap[$checkYear][$checkQ][$fld]) && $standaloneMap[$checkYear][$checkQ][$fld] !== null) {
+                        $sumDiscrete += $standaloneMap[$checkYear][$checkQ][$fld];
+                    } else {
+                        $has4Discrete = false;
+                        break;
+                    }
+                    $checkQ--;
+                    if ($checkQ < 1) {
+                        $checkQ = 4;
+                        $checkYear--;
+                    }
+                }
+
+                if ($has4Discrete) {
+                    return round($sumDiscrete, 2);
+                }
+
+                // 3. Jika data < 4 kuartal (misal emiten baru IPO di tahun pertama), annualize data yang ada
+                if ($k < 3 && $ytdCurr !== null && $qNum > 0) {
+                    return round(($ytdCurr / $qNum) * 4, 2);
+                }
+
+                return null;
+            };
+
+            for ($k = 0; $k < count($rev); $k++) {
+                $rT = $calcTTMField('revenue', $k);
+                $nT = $calcTTMField('net_profit', $k);
+                $gpT = $calcTTMField('gross_profit', $k);
+                $ebT = $calcTTMField('ebitda', $k);
+                $cfoT = $calcTTMField('operating_cash_flow', $k);
+                $cfiT = $calcTTMField('investing_cash_flow', $k);
+                $cffT = $calcTTMField('financing_cash_flow', $k);
+                $fcfT = $calcTTMField('free_cash_flow', $k);
+
+                $revTTM[]    = ($rT !== null && $rT > 0) ? $rT : null;
+                $niTTM[]     = $nT;
+                $gpTTM[]     = $gpT;
+                $ebitdaTTM[] = $ebT;
+                $npmTTM[]    = ($rT !== null && $rT > 0 && $nT !== null) ? round(($nT / $rT) * 100, 2) : null;
+                $cfoTTM[]    = $cfoT;
+                $cfiTTM[]    = $cfiT;
+                $cffTTM[]    = $cffT;
+                $fcfTTM[]    = $fcfT;
             }
 
             if (!empty($targetTicker) && $code === $targetTicker) {
