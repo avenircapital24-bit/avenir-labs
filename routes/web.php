@@ -74,6 +74,10 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/katalog/{id}/download', [HomeController::class, 'downloadKatalogPdf'])->name('katalog.download');
     Route::post('/katalog/{id}/comments', [\App\Http\Controllers\CommentController::class, 'store'])->name('comments.store');
     Route::post('/katalog/{id}/bookmark', [\App\Http\Controllers\BookmarkController::class, 'toggle'])->name('katalog.bookmark');
+    Route::post('/artikel/{id}/bookmark', [\App\Http\Controllers\BookmarkController::class, 'toggleArticle'])->name('artikel.bookmark');
+    Route::post('/news/{id}/bookmark', [\App\Http\Controllers\BookmarkController::class, 'toggleNews'])->name('news.bookmark');
+    Route::get('/bookmarks', [\App\Http\Controllers\BookmarkController::class, 'index'])->name('bookmarks.index');
+    Route::get('/tersimpan', fn() => redirect()->route('bookmarks.index'))->name('bookmarks.alias');
 
     // Market Intelligence is available only to verified, active subscribers.
     // hasActivePremium() also includes an active seven-day trial.

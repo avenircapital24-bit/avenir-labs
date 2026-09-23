@@ -62,4 +62,9 @@ class Article extends Model
     {
         return $this->morphMany(AppShare::class, 'shareable');
     }
+
+    public function bookmarks()
+    {
+        return $this->hasMany(ArticleBookmark::class);
+    }
 }

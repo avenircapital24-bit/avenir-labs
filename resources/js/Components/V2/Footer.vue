@@ -113,23 +113,17 @@ const year = new Date().getFullYear();
         <div>
           <p class="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-slate-900 dark:text-slate-200">Kontak</p>
           <address class="mt-5 not-italic space-y-3 text-[13px] leading-5">
-            <a href="mailto:info@avenir.co.id" class="block break-words transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">info@avenir.co.id</a>
+            <a href="mailto:admin@avenirfortuna.com" class="block break-words transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">admin@avenirfortuna.com</a>
             <a href="tel:+622130001234" class="block transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">+62 21 3000 1234</a>
             <span class="block text-slate-500 dark:text-slate-500">Jakarta, Indonesia</span>
           </address>
         </div>
       </div>
 
-      <div class="mt-12 flex flex-col gap-6 border-t border-slate-200 pt-8 sm:flex-row sm:items-center sm:justify-between dark:border-[#17221d]">
+      <div class="mt-12 flex items-center justify-center border-t border-slate-200 pt-8 text-center dark:border-[#17221d]">
         <p class="text-xs text-slate-500 dark:text-slate-500">
-          © {{ year }} <a href="https://avenir.co.id" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Avenir Research. </a>All rights reserved.
+          © {{ year }} <a href="https://avenir.co.id" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Avenir Research.</a> All rights reserved.
         </p>
-
-        <div class="flex items-center">
-            <p class="text-xs text-slate-500 dark:text-slate-500">
-              Terdaftar dan diawasi <a href="https://www.ojk.go.id/id/Default.aspx"><b>OJK</b></a>
-            </p>
-        </div>
       </div>
     </div>
   </footer>

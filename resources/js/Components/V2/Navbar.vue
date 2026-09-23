@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { AlertCircle, BadgeCheck, ChevronDown, LayoutDashboard, LogOut, Menu, Moon, Sun, UserRound, X } from 'lucide-vue-next';
+import { AlertCircle, BadgeCheck, Bookmark, ChevronDown, LayoutDashboard, LogOut, Menu, Moon, Sun, UserRound, X } from 'lucide-vue-next';
 import ToastContainer from '@/Components/V2/ToastContainer.vue';
 import { useToast } from '@/Composables/useToast';
 
@@ -313,6 +313,9 @@ onBeforeUnmount(() => {
             <Link href="/profile" role="menuitem" class="flex min-h-11 items-center gap-3 px-3 text-[12px] font-bold hover:bg-brand-soft hover:text-brand-emerald" @click="closeAccount">
               <UserRound :size="16" aria-hidden="true" /> Profil Saya
             </Link>
+            <Link href="/bookmarks" role="menuitem" class="flex min-h-11 items-center gap-3 px-3 text-[12px] font-bold hover:bg-brand-soft hover:text-brand-emerald" @click="closeAccount">
+              <Bookmark :size="16" aria-hidden="true" /> Koleksi Tersimpan
+            </Link>
             <Link
               v-if="canAccessWorkspace"
               href="/dashboard"
@@ -410,6 +413,15 @@ onBeforeUnmount(() => {
           @click="closeMenu()"
         >
           <LayoutDashboard :size="17" aria-hidden="true" /> Buka Workspace
+        </Link>
+        <Link
+          v-if="user"
+          href="/bookmarks"
+          class="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 border border-white/30 px-4 text-[13px] font-bold text-white transition-colors hover:border-brand-emerald hover:text-brand-emerald"
+          :class="props.active === 'bookmarks' ? 'border-brand-emerald text-brand-emerald bg-white/10' : ''"
+          @click="closeMenu()"
+        >
+          <Bookmark :size="15" aria-hidden="true" /> Koleksi Tersimpan
         </Link>
         <button
           v-if="!user"

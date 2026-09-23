@@ -303,7 +303,7 @@ watch(() => props.research.content, enhanceContent);
     <main id="research-detail-main" tabindex="-1" class="mx-auto w-full max-w-[1440px] border-x border-brand-border bg-brand-surface">
       <article class="pb-14 sm:pb-20">
         <!-- Breadcrumb Nav -->
-        <nav class="flex min-h-12 items-center gap-2 border-b border-brand-border px-3 font-mono text-[10px] font-bold uppercase tracking-[.1em] text-brand-muted sm:px-6 lg:px-12" aria-label="Breadcrumb">
+        <nav class="flex min-h-12 items-center gap-2 border-b border-brand-border px-3 font-mono text-[10px] font-bold uppercase tracking-[.1em] text-brand-muted sm:px-6 lg:px-0" aria-label="Breadcrumb">
           <Link href="/" class="transition hover:text-brand-emerald">Beranda</Link>
           <span aria-hidden="true">/</span>
           <Link href="/katalog" class="transition hover:text-brand-emerald">Katalog Riset</Link>
@@ -312,7 +312,7 @@ watch(() => props.research.content, enhanceContent);
         </nav>
 
         <!-- Editorial Header -->
-        <header class="border-b-2 border-brand-ink px-3 py-10 sm:px-6 sm:py-14">
+        <header class="katalog-detail-hero border-b-2 border-brand-ink px-3 py-10 sm:px-6 sm:py-14">
           <div class="max-w-full sm:max-w-[1050px]">
             <!-- Eyebrows Badges -->
             <div class="flex flex-wrap items-center gap-2.5 font-mono text-[10px] font-bold uppercase tracking-[.12em]">
@@ -412,19 +412,19 @@ watch(() => props.research.content, enhanceContent);
         </figure>
 
         <!-- Realtime Action Bar & Stats Bar -->
-        <div class="article-actions mx-auto max-w-[1180px] px-3 sm:px-6 lg:px-0" aria-label="Interaksi riset">
-          <button type="button" class="article-action" :class="isLiked ? 'text-brand-emerald' : ''" :disabled="isLikeLoading" :aria-pressed="isLiked" @click="toggleLike">
+        <div class="article-actions mx-auto max-w-[1180px] px-0 sm:px-6 lg:px-0" aria-label="Interaksi riset">
+          <button type="button" class="article-action" :class="isLiked ? 'text-brand-emerald font-bold' : ''" :disabled="isLikeLoading" :aria-pressed="isLiked" @click="toggleLike">
             <Heart :size="15" :fill="isLiked ? 'currentColor' : 'none'" /> {{ likesCount }} suka
           </button>
 
           <span class="article-stat">
             <Eye :size="15" /> {{ research.views_count ?? 0 }} tayangan
           </span>
-          <button type="button" class="article-action" :class="isBookmarked ? 'text-brand-emerald' : ''" :disabled="isBookmarkLoading" :aria-pressed="isBookmarked" @click="toggleBookmark">
+          <button type="button" class="article-action" :class="isBookmarked ? 'text-brand-emerald font-bold' : ''" :disabled="isBookmarkLoading" :aria-pressed="isBookmarked" @click="toggleBookmark">
             <Bookmark :size="15" :fill="isBookmarked ? 'currentColor' : 'none'" /> {{ isBookmarked ? 'Tersimpan' : 'Simpan' }}
           </button>
           <div class="relative">
-            <button type="button" class="article-action" :aria-expanded="shareOpen" aria-controls="research-share-menu" @click="share">
+            <button type="button" class="article-action w-full" :aria-expanded="shareOpen" aria-controls="research-share-menu" @click="share">
               <Share2 :size="15" /> {{ sharesCount }} bagikan
             </button>
             <div v-if="shareOpen" id="research-share-menu" class="share-menu" role="menu" aria-label="Bagikan riset">
@@ -876,26 +876,97 @@ watch(() => props.research.content, enhanceContent);
 }
 
 @media (max-width: 639px) {
-  header { padding: 2rem 1rem; }
-  header h1, .research-header h1 {
+  .katalog-detail-hero { padding: 2rem 1rem; }
+  .katalog-detail-hero h1, .research-header h1 {
     font-size: clamp(1.35rem, 5.5vw, 1.75rem) !important;
     line-height: 1.15 !important;
     letter-spacing: -0.03em !important;
     font-weight: 800 !important;
   }
-  header h1 + p { margin-top: 1.5rem; }
+  .katalog-detail-hero h1 + p { margin-top: 1.5rem; }
 
-  .article-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; padding: 0; border-top: 1px solid var(--brand-border); }
-  .article-action, .article-stat { width: 100%; min-width: 0; min-height: 3rem; justify-content: flex-start; gap: .5rem; border-right: 1px solid var(--brand-border); border-bottom: 1px solid var(--brand-border); padding: .75rem; font-size: .6rem; letter-spacing: .04em; white-space: nowrap; }
-  .article-actions > .article-action:nth-child(even), .article-actions > .article-stat:nth-child(even), .article-actions > .relative:nth-child(even) .article-action { border-right: 0; }
-  .article-action svg, .article-stat svg { flex: none; }
-  .article-action:disabled { cursor: wait; opacity: .55; }
-  .article-actions > .relative { width: 100%; min-width: 0; }
-  .article-actions > .relative > .article-action { width: 100%; border-right: 0; }
-  .article-actions > .pdf-quick-action { grid-column: 1 / -1; min-height: 3.25rem; justify-content: center; margin: 0; border-right: 0; border-bottom: 0; background: color-mix(in srgb, var(--brand-emerald) 12%, transparent); font-size: .65rem; }
-  .share-menu { position: fixed; right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom)); top: auto; left: 1rem; gap: .75rem; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
-  .share-menu::-webkit-scrollbar { display: none; }
-  .share-menu-link { width: 3rem; height: 3rem; }
+  .article-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border-bottom: 1px solid var(--brand-border);
+  }
+  .article-actions > *:nth-child(1) {
+    border-right: 1px solid var(--brand-border);
+    border-bottom: 1px solid var(--brand-border);
+  }
+  .article-actions > *:nth-child(2) {
+    border-bottom: 1px solid var(--brand-border);
+    border-right: none;
+  }
+  .article-actions > *:nth-child(3) {
+    border-right: 1px solid var(--brand-border);
+    border-bottom: none;
+  }
+  .article-actions > *:nth-child(4),
+  .article-actions > *:nth-child(4) > .article-action {
+    border-right: none;
+    border-bottom: none;
+  }
+  .article-actions > .relative {
+    width: 100%;
+    min-width: 0;
+  }
+  .article-actions > .relative > .article-action {
+    width: 100%;
+  }
+  .article-action,
+  .article-stat {
+    width: 100%;
+    min-width: 0;
+    min-height: 2.85rem;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.75rem 0.35rem;
+    font-size: 0.62rem;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  .article-action svg,
+  .article-stat svg {
+    flex: none;
+  }
+  .article-action:disabled {
+    cursor: wait;
+    opacity: 0.55;
+  }
+  .article-actions > .pdf-quick-action {
+    grid-column: 1 / -1;
+    min-height: 2.85rem;
+    justify-content: center;
+    margin: 0;
+    border-top: 1px solid var(--brand-border);
+    border-right: none;
+    border-bottom: none;
+    background: color-mix(in srgb, var(--brand-emerald) 12%, transparent);
+    font-size: 0.65rem;
+    font-weight: 800;
+  }
+  .share-menu {
+    position: fixed;
+    right: 1rem;
+    bottom: calc(1rem + env(safe-area-inset-bottom));
+    top: auto;
+    left: 1rem;
+    gap: 0.75rem;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .share-menu::-webkit-scrollbar {
+    display: none;
+  }
+  .share-menu-link {
+    width: 3rem;
+    height: 3rem;
+  }
   .news-detail-layout { margin-top: 2.5rem; }
   .article-rich-content :deep(p),
   .article-rich-content :deep(li),
