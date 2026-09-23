@@ -9489,7 +9489,7 @@ function valSeries(code) {
 
   const avail = periods.map((t, i) => {
     return {
-      t: t + PUB_LAG_DAYS * 864e5,
+      t: t,
       eps: (epsTtmSeries && epsTtmSeries[i] != null) ? epsTtmSeries[i] : null,
       bv: (F.bv && F.bv[i] != null) ? F.bv[i] : null,
       sl: (F.sl && F.sl[i] != null) ? F.sl[i] : null,
