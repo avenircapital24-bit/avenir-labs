@@ -9509,29 +9509,43 @@ function valSeries(code) {
       continue;
     }
 
-    let act = null;
-    for (let k = avail.length - 1; k >= 0; k--) {
-      if (avail[k].t <= dt) { act = avail[k]; break; }
+    let activeEps = fallbackEps;
+    let activeBv = fallbackBv;
+    let activePs = fallbackPs;
+
+    if (avail.length > 0) {
+      if (dt <= avail[0].t) {
+        activeEps = (avail[0].eps && avail[0].eps > 0) ? avail[0].eps : fallbackEps;
+        activeBv = (avail[0].bv && avail[0].bv > 0) ? avail[0].bv : fallbackBv;
+        activePs = (avail[0].sl && avail[0].sl > 0 && avail[0].sh && avail[0].sh > 0) ? (avail[0].sl / avail[0].sh) : fallbackPs;
+      } else if (dt >= avail[avail.length - 1].t) {
+        const lastA = avail[avail.length - 1];
+        activeEps = (lastA.eps && lastA.eps > 0) ? lastA.eps : fallbackEps;
+        activeBv = (lastA.bv && lastA.bv > 0) ? lastA.bv : fallbackBv;
+        activePs = (lastA.sl && lastA.sl > 0 && lastA.sh && lastA.sh > 0) ? (lastA.sl / lastA.sh) : fallbackPs;
+      } else {
+        let k = 0;
+        while (k + 1 < avail.length && avail[k + 1].t <= dt) {
+          k++;
+        }
+        const a1 = avail[k];
+        const a2 = avail[k + 1] || a1;
+        const span = a2.t - a1.t;
+        const factor = span > 0 ? (dt - a1.t) / span : 0;
+
+        const eps1 = (a1.eps && a1.eps > 0) ? a1.eps : fallbackEps;
+        const eps2 = (a2.eps && a2.eps > 0) ? a2.eps : fallbackEps;
+        activeEps = (eps1 != null && eps2 != null) ? (eps1 + factor * (eps2 - eps1)) : (eps1 || eps2);
+
+        const bv1 = (a1.bv && a1.bv > 0) ? a1.bv : fallbackBv;
+        const bv2 = (a2.bv && a2.bv > 0) ? a2.bv : fallbackBv;
+        activeBv = (bv1 != null && bv2 != null) ? (bv1 + factor * (bv2 - bv1)) : (bv1 || bv2);
+
+        const ps1 = (a1.sl && a1.sl > 0 && a1.sh && a1.sh > 0) ? (a1.sl / a1.sh) : fallbackPs;
+        const ps2 = (a2.sl && a2.sl > 0 && a2.sh && a2.sh > 0) ? (a2.sl / a2.sh) : fallbackPs;
+        activePs = (ps1 != null && ps2 != null) ? (ps1 + factor * (ps2 - ps1)) : (ps1 || ps2);
+      }
     }
-    if (!act && avail.length > 0) act = avail[0];
-
-    const fallbackEps = (s && s.per > 0 && s.px > 0) ? (s.px / s.per) : null;
-    const fallbackBv = (s && s.pbv > 0 && s.px > 0) ? (s.px / s.pbv) : null;
-    const fallbackPs = (s && s.ps > 0 && s.px > 0) ? (s.px / s.ps) : null;
-
-    if (!act) {
-      const curPe = (fallbackEps && fallbackEps > 0) ? (p / fallbackEps) : pe;
-      const curPb = (fallbackBv && fallbackBv > 0) ? (p / fallbackBv) : pb;
-      const curPs = (fallbackPs && fallbackPs > 0) ? (p / fallbackPs) : ps;
-      peArr.push(curPe != null ? Math.round(curPe * 100) / 100 : null);
-      pbArr.push(curPb != null ? Math.round(curPb * 100) / 100 : null);
-      psArr.push(curPs != null ? Math.round(curPs * 100) / 100 : null);
-      continue;
-    }
-
-    const activeEps = (act.eps && act.eps > 0) ? act.eps : fallbackEps;
-    const activeBv = (act.bv && act.bv > 0) ? act.bv : fallbackBv;
-    const activePs = (act.sl && act.sl > 0 && act.sh && act.sh > 0) ? (act.sl / act.sh) : fallbackPs;
 
     const curPe = (activeEps && activeEps > 0) ? (p / activeEps) : pe;
     const curPb = (activeBv && activeBv > 0) ? (p / activeBv) : pb;
