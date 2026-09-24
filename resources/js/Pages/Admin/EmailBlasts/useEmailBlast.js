@@ -151,7 +151,13 @@ export function useEmailBlast({ props, form, isEdit = false }) {
     }
     if (form.target_type === 'role') {
       const selected = form.target_criteria?.roles || [];
-      return (props.userList || []).filter(u => selected.includes(u.role)).length;
+      if (selected.length === 0) return 0;
+      return (props.userList || []).filter(u => {
+        if (Array.isArray(u.roles)) {
+          return u.roles.some(r => selected.includes(r));
+        }
+        return selected.includes(u.role);
+      }).length;
     }
     if (form.target_type === 'manual_list') {
       const selected = form.target_criteria?.selected_emails || [];

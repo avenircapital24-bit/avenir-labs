@@ -48,6 +48,10 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
+  availableRoles: {
+    type: Array,
+    default: () => [],
+  },
 });
 
 const form = useForm({
@@ -64,7 +68,7 @@ const form = useForm({
   target_type: props.emailBlast.target_type || 'all_users',
   target_criteria: props.emailBlast.target_criteria || {
     statuses: ['active', 'trial'],
-    roles: ['user', 'mitra'],
+    roles: ['user', 'subscriber', 'mitra'],
     selected_emails: [],
     raw_emails: '',
   },
@@ -204,6 +208,7 @@ const submitForm = (actionType) => {
         :categoryPublishedItems="categoryPublishedItems"
         :userList="userList"
         :subscriberList="subscriberList"
+        :availableRoles="availableRoles"
         :estimatedAudienceCount="estimatedAudienceCount"
         @selectCategory="selectCategory"
         @selectPublication="(item) => { selectPublication(item); currentStep = 2; }"

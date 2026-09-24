@@ -62,15 +62,39 @@ class EmailBlastController extends Controller
      */
     protected function getFormContextData(array $extra = []): array
     {
+        $availableRoles = [
+            ['id' => 'user', 'label' => 'User Biasa (Member)', 'description' => 'Pengguna umum terdaftar di platform'],
+            ['id' => 'subscriber', 'label' => 'Subscriber (Berbayar)', 'description' => 'Member aktif paket langganan riset'],
+            ['id' => 'mitra', 'label' => 'Mitra Analis', 'description' => 'Mitra analis riset pasar modal'],
+            ['id' => 'tim_internal', 'label' => 'Tim Internal', 'description' => 'Staff internal dan analis Avenir'],
+            ['id' => 'editor', 'label' => 'Editor Konten', 'description' => 'Tim kurasi artikel dan berita'],
+            ['id' => 'client', 'label' => 'Client', 'description' => 'Klien enterprise atau institusi'],
+            ['id' => 'admin', 'label' => 'Administrator', 'description' => 'Superadmin pengelola platform'],
+        ];
+
         $users = collect([]);
         try {
-            $users = \Illuminate\Support\Facades\DB::table('users')
-                ->select('id', 'name', 'email')
+            $users = \App\Models\User::with('roles:id,name')
                 ->whereNotNull('email')
                 ->where('email', '!=', '')
                 ->orderBy('name', 'asc')
-                ->get();
-        } catch (\Throwable $e) {}
+                ->get(['id', 'name', 'email'])
+                ->map(fn($u) => [
+                    'id' => $u->id,
+                    'name' => $u->name,
+                    'email' => $u->email,
+                    'roles' => $u->roles->pluck('name')->toArray(),
+                ]);
+        } catch (\Throwable $e) {
+            try {
+                $users = \Illuminate\Support\Facades\DB::table('users')
+                    ->select('id', 'name', 'email')
+                    ->whereNotNull('email')
+                    ->where('email', '!=', '')
+                    ->orderBy('name', 'asc')
+                    ->get();
+            } catch (\Throwable $e2) {}
+        }
 
         $subscribers = collect([]);
         try {
@@ -134,6 +158,7 @@ class EmailBlastController extends Controller
 
         return array_merge([
             'userList' => $users,
+            'availableRoles' => $availableRoles,
             'subscriberList' => $subscribers,
             'publishedArticles' => $publishedArticles,
             'publishedNews' => $publishedNews,

@@ -59,7 +59,34 @@ const props = defineProps({
   estimatedAudienceCount: {
     type: Number,
     default: 0
+  },
+  availableRoles: {
+    type: Array,
+    default: () => []
   }
+});
+
+const defaultDbRoles = [
+  { id: 'user', label: 'User Biasa (Member)', description: 'Pengguna umum terdaftar di platform' },
+  { id: 'subscriber', label: 'Subscriber (Berbayar)', description: 'Member aktif paket langganan riset' },
+  { id: 'mitra', label: 'Mitra Analis', description: 'Mitra analis riset pasar modal' },
+  { id: 'tim_internal', label: 'Tim Internal', description: 'Staff internal dan analis Avenir' },
+  { id: 'editor', label: 'Editor Konten', description: 'Tim kurasi artikel dan berita' },
+  { id: 'client', label: 'Client', description: 'Klien enterprise atau institusi' },
+  { id: 'admin', label: 'Administrator', description: 'Superadmin pengelola platform' },
+];
+
+const computedRoles = computed(() => {
+  if (props.availableRoles && props.availableRoles.length > 0) {
+    return props.availableRoles.map(r => {
+      if (typeof r === 'string') {
+        const found = defaultDbRoles.find(dr => dr.id === r);
+        return found || { id: r, label: r, description: `Role: ${r}` };
+      }
+      return r;
+    });
+  }
+  return defaultDbRoles;
 });
 
 const emit = defineEmits([
@@ -469,12 +496,41 @@ const clearAllManualEmails = () => {
         </div>
       </div>
 
-      <div v-if="form.target_type === 'role'" class="p-4 bg-[#090d0b] rounded-xl border border-[#1f2e26] space-y-2">
-        <span class="text-xs font-semibold text-gray-300 block">Pilih Role Pengguna:</span>
-        <div class="flex flex-wrap gap-4">
-          <label v-for="role in ['admin', 'analyst', 'user', 'mitra']" :key="role" class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
-            <input type="checkbox" :value="role" v-model="form.target_criteria.roles" class="accent-emerald-500 rounded" />
-            <span class="capitalize">{{ role }}</span>
+      <!-- Role Selection Filter (Database Roles) -->
+      <div v-if="form.target_type === 'role'" class="p-4 sm:p-5 bg-[#090d0b] rounded-xl border border-[#1f2e26] space-y-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold text-gray-200">Pilih Role Pengguna di Database:</span>
+            <span class="px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[11px] font-mono">
+              {{ form.target_criteria.roles.length }} Role Dipilih
+            </span>
+          </div>
+          <span class="text-[11px] text-gray-400 hidden sm:inline">Pilih satu atau lebih role sasaran</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <label 
+            v-for="role in computedRoles" 
+            :key="role.id" 
+            :class="[
+              'p-3 rounded-xl border cursor-pointer transition flex items-start gap-3 select-none',
+              form.target_criteria.roles.includes(role.id) 
+                ? 'bg-emerald-500/10 border-emerald-500/40 text-white shadow-sm' 
+                : 'bg-[#121815] border-[#1f2e26] text-gray-400 hover:text-white hover:border-[#2f4438]'
+            ]"
+          >
+            <input 
+              type="checkbox" 
+              :value="role.id" 
+              v-model="form.target_criteria.roles" 
+              class="accent-emerald-500 rounded mt-0.5 w-4 h-4 cursor-pointer" 
+            />
+            <div class="flex flex-col min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-xs font-bold font-mono text-emerald-400">{{ role.id }}</span>
+                <span class="text-xs font-semibold text-gray-200">({{ role.label }})</span>
+              </div>
+              <span class="text-[11px] text-gray-400 mt-0.5 leading-tight line-clamp-2">{{ role.description }}</span>
+            </div>
           </label>
         </div>
       </div>
