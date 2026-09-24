@@ -1910,6 +1910,12 @@ class BuildTerminalDataCommand extends Command
                     }
                 }
                 $existingDb['updated_at'] = date('Y-m-d H:i:s');
+                if (empty($existingDb['INDDATA'])) {
+                    $existingDb['INDDATA'] = $indDataObj;
+                }
+                if (empty($existingDb['IDXDATA'])) {
+                    $existingDb['IDXDATA'] = $idxDataObj;
+                }
                 $coreJsContent = "window.__TERMINAL_DB = " . json_encode($existingDb, JSON_UNESCAPED_SLASHES) . ";\n";
                 file_put_contents(public_path('js/avenir-terminal-data.js'), $coreJsContent);
             } else {

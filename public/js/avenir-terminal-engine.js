@@ -9436,7 +9436,11 @@ function indDailyRatio(dates, code, key, secCode) {
       while (k + 1 < anchors.length && anchors[k + 1].time <= dTime) {
         k++;
       }
-      E_val = anchors[k].E; // Step function: retain the anchor's implied earnings until the next anchor
+      const a0 = anchors[k];
+      const a1 = anchors[k + 1];
+      const span = Math.max(1, a1.time - a0.time);
+      const frac = Math.max(0, Math.min(1, (dTime - a0.time) / span));
+      E_val = a0.E + (a1.E - a0.E) * frac; // Smooth continuous fundamental progression between reporting anchors
     }
 
     if (E_val === 0 || !isFinite(E_val)) E_val = 1;
