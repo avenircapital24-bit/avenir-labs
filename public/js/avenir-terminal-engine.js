@@ -9544,7 +9544,7 @@ function valSeries(code) {
 
         let pIdx = k;
         while (pIdx >= 0 && (avail[pIdx].sl == null || avail[pIdx].sl <= 0 || avail[pIdx].sh == null || avail[pIdx].sh <= 0)) {
-          psIdx--;
+          pIdx--;
         }
         if (pIdx >= 0) activePs = (avail[pIdx].sl / avail[pIdx].sh);
       }
