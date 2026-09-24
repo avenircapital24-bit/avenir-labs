@@ -16,7 +16,11 @@ import {
   Calendar,
   Gift,
   Info,
-  BarChart3
+  BarChart3,
+  Plus,
+  X,
+  Trash2,
+  Mail
 } from '@lucide/vue';
 
 const props = defineProps({
@@ -79,6 +83,88 @@ const filteredPublishedItems = computed(() => {
 const onCategoryClick = (cat) => {
   emit('update:selectedCategory', cat.id);
   emit('selectCategory', cat);
+};
+
+// --- Manual Email List (UX Friendly Chips + Type & Add) ---
+const newEmailInput = ref('');
+const emailInputError = ref('');
+
+// Initialize selected_emails from raw_emails if needed (e.g. edit mode)
+if (!props.form.target_criteria.selected_emails) {
+  props.form.target_criteria.selected_emails = [];
+}
+if (props.form.target_criteria.raw_emails && props.form.target_criteria.selected_emails.length === 0) {
+  const parsed = String(props.form.target_criteria.raw_emails)
+    .split(/[\r\n,;\s]+/)
+    .map(e => e.trim().toLowerCase())
+    .filter(e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+  props.form.target_criteria.selected_emails = Array.from(new Set(parsed));
+}
+
+const syncRawEmails = () => {
+  props.form.target_criteria.raw_emails = props.form.target_criteria.selected_emails.join(', ');
+};
+
+const validateEmail = (email) => {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+};
+
+const addManualEmails = (text) => {
+  emailInputError.value = '';
+  if (!text) return;
+
+  const items = text
+    .split(/[\r\n,;\s]+/)
+    .map(s => s.trim().toLowerCase())
+    .filter(Boolean);
+
+  let addedCount = 0;
+  let invalidCount = 0;
+
+  items.forEach(email => {
+    if (validateEmail(email)) {
+      if (!props.form.target_criteria.selected_emails.includes(email)) {
+        props.form.target_criteria.selected_emails.push(email);
+        addedCount++;
+      }
+    } else {
+      invalidCount++;
+    }
+  });
+
+  if (invalidCount > 0 && addedCount === 0) {
+    emailInputError.value = 'Format email tidak valid (contoh: user@domain.com)';
+  } else {
+    newEmailInput.value = '';
+    syncRawEmails();
+  }
+};
+
+const handleEmailKeydown = (e) => {
+  if (e.key === 'Enter' || e.key === ',') {
+    e.preventDefault();
+    addManualEmails(newEmailInput.value);
+  }
+};
+
+const handleEmailPaste = (e) => {
+  const pastedText = e.clipboardData?.getData('text') || '';
+  if (pastedText && (pastedText.includes(',') || pastedText.includes('\n') || pastedText.includes(' '))) {
+    e.preventDefault();
+    addManualEmails(pastedText);
+  }
+};
+
+const removeManualEmail = (index) => {
+  props.form.target_criteria.selected_emails.splice(index, 1);
+  syncRawEmails();
+};
+
+const clearAllManualEmails = () => {
+  props.form.target_criteria.selected_emails = [];
+  props.form.target_criteria.raw_emails = '';
+  newEmailInput.value = '';
+  emailInputError.value = '';
 };
 </script>
 
@@ -393,14 +479,82 @@ const onCategoryClick = (cat) => {
         </div>
       </div>
 
-      <div v-if="form.target_type === 'manual_list'" class="p-4 bg-[#090d0b] rounded-xl border border-[#1f2e26] space-y-2">
-        <span class="text-xs font-semibold text-gray-300 block">Masukkan Alamat Email (Pisahkan dengan koma atau baris baru):</span>
-        <textarea 
-          v-model="form.target_criteria.raw_emails" 
-          rows="3" 
-          placeholder="investor1@example.com, member2@example.com"
-          class="w-full bg-[#121815] border border-[#1f2e26] rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-emerald-500 resize-none font-mono"
-        ></textarea>
+      <!-- Manual List Input (Chips + Type & Add) -->
+      <div v-if="form.target_type === 'manual_list'" class="p-4 sm:p-5 bg-[#090d0b] rounded-xl border border-[#1f2e26] space-y-4">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold text-gray-200">Daftar Email Penerima Manual</span>
+            <span class="px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[11px] font-mono font-medium">
+              {{ (form.target_criteria.selected_emails || []).length }} Email
+            </span>
+          </div>
+          <button 
+            v-if="(form.target_criteria.selected_emails || []).length > 0"
+            type="button" 
+            @click="clearAllManualEmails"
+            class="text-[11px] text-rose-400 hover:text-rose-300 flex items-center gap-1 transition cursor-pointer"
+          >
+            <Trash2 class="w-3 h-3" />
+            <span>Hapus Semua</span>
+          </button>
+        </div>
+
+        <!-- Input Bar with Add Button -->
+        <div class="space-y-1.5">
+          <div class="flex items-center gap-2">
+            <div class="relative flex-1">
+              <Mail class="w-4 h-4 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input 
+                v-model="newEmailInput"
+                type="email"
+                placeholder="Ketik email lalu tekan Enter (contoh: investor@domain.com)..."
+                @keydown="handleEmailKeydown"
+                @paste="handleEmailPaste"
+                class="w-full bg-[#121815] border border-[#1f2e26] rounded-xl pl-9 pr-3.5 py-2.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-emerald-500 transition shadow-inner font-mono"
+              />
+            </div>
+            <button 
+              type="button"
+              @click="addManualEmails(newEmailInput)"
+              class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition shadow-md active:scale-95 shrink-0 cursor-pointer"
+            >
+              <Plus class="w-3.5 h-3.5" />
+              <span>Tambah</span>
+            </button>
+          </div>
+          <p v-if="emailInputError" class="text-[11px] text-rose-400 font-medium">{{ emailInputError }}</p>
+          <p class="text-[11px] text-gray-400">
+            💡 <strong>Tips:</strong> Anda bisa mem-paste langsung puluhan email sekaligus yang dipisahkan oleh koma, spasi, atau baris baru.
+          </p>
+        </div>
+
+        <!-- Tags / Chips List -->
+        <div 
+          v-if="(form.target_criteria.selected_emails || []).length > 0" 
+          class="max-h-56 overflow-y-auto pr-1 flex flex-wrap gap-2 p-3 bg-[#121815] border border-[#1f2e26] rounded-xl"
+        >
+          <div 
+            v-for="(email, idx) in form.target_criteria.selected_emails" 
+            :key="email + idx"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs font-mono group hover:border-emerald-500/40 transition"
+          >
+            <span>{{ email }}</span>
+            <button 
+              type="button"
+              @click="removeManualEmail(idx)"
+              class="w-4 h-4 rounded-full hover:bg-rose-500/20 hover:text-rose-400 flex items-center justify-center text-gray-400 transition ml-0.5 cursor-pointer"
+              title="Hapus email"
+            >
+              <X class="w-3 h-3" />
+            </button>
+          </div>
+        </div>
+
+        <div v-else class="py-6 text-center border border-dashed border-[#1f2e26] rounded-xl bg-[#121815]/50">
+          <Mail class="w-7 h-7 text-gray-600 mx-auto mb-2" />
+          <p class="text-xs text-gray-400 font-medium">Belum ada email yang ditambahkan</p>
+          <p class="text-[11px] text-gray-400">Ketik satu per satu atau paste langsung daftar email target Anda di atas.</p>
+        </div>
       </div>
     </div>
   </div>

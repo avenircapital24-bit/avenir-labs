@@ -154,9 +154,13 @@ export function useEmailBlast({ props, form, isEdit = false }) {
       return (props.userList || []).filter(u => selected.includes(u.role)).length;
     }
     if (form.target_type === 'manual_list') {
+      const selected = form.target_criteria?.selected_emails || [];
       const raw = form.target_criteria?.raw_emails || '';
-      const emails = raw.split(/[\n,;]+/).map(e => e.trim()).filter(Boolean);
-      return emails.length;
+      const rawList = typeof raw === 'string'
+        ? raw.split(/[\r\n,;\s]+/).map(e => e.trim().toLowerCase()).filter(Boolean)
+        : (Array.isArray(raw) ? raw : []);
+      const combined = Array.from(new Set([...selected, ...rawList]));
+      return combined.length;
     }
     return 0;
   });
