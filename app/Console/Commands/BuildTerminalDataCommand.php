@@ -188,6 +188,7 @@ class BuildTerminalDataCommand extends Command
         $maxDate = end($dates) ?: '2026-08-10';
 
         $latestSharesMap = [];
+        $datePriceMap = [];
 
         // Processing emiten by emiten to keep PHP memory usage < 40MB
         foreach ($tickers as $code) {
@@ -215,6 +216,8 @@ class BuildTerminalDataCommand extends Command
                 $dStr = substr((string)$p->date, 0, 10);
                 $cVal = (float)$p->close;
                 if ($cVal <= 0) continue;
+
+                $datePriceMap[$code][$dStr] = $cVal;
 
                 $prevVal = $p->last_price ? (float)$p->last_price : 0;
                 $oVal = (float)$p->open;
@@ -1861,8 +1864,8 @@ class BuildTerminalDataCommand extends Command
                 if ($dIdx === 0) {
                     foreach ($stocks as $st) {
                         $code = $st['code'];
-                        if (isset($riskDataMap[$code]['close'][0]) && $riskDataMap[$code]['close'][0] > 0) {
-                            $prevPrices[$code] = (float)$riskDataMap[$code]['close'][0];
+                        if (isset($datePriceMap[$code][$d]) && $datePriceMap[$code][$d] > 0) {
+                            $prevPrices[$code] = $datePriceMap[$code][$d];
                         }
                     }
                     $closeSeries[] = round($currentIndex, 2);
@@ -1876,8 +1879,8 @@ class BuildTerminalDataCommand extends Command
                 foreach ($stocks as $st) {
                     $code = $st['code'];
                     $sh = $st['shares'];
-                    if (isset($riskDataMap[$code]['close'][$dIdx]) && $riskDataMap[$code]['close'][$dIdx] > 0) {
-                        $currentPrices[$code] = (float)$riskDataMap[$code]['close'][$dIdx];
+                    if (isset($datePriceMap[$code][$d]) && $datePriceMap[$code][$d] > 0) {
+                        $currentPrices[$code] = $datePriceMap[$code][$d];
                     }
 
                     if (isset($currentPrices[$code]) && isset($prevPrices[$code]) && $prevPrices[$code] > 0) {

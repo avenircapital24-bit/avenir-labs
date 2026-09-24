@@ -9287,9 +9287,9 @@ const _IDX_MONTHLY_PE = {
   ],
   'Electric Utilities': [ // Sub-Sektor Electric Utilities (PGEO, BREN, POWR, KEEN, ARKO)
     { t: '2021-12-31', v: 16.50 }, { t: '2022-12-31', v: 15.20 }, { t: '2023-12-31', v: 15.80 },
-    { t: '2024-03-31', v: 16.40 }, { t: '2024-06-30', v: 15.20 }, { t: '2024-09-30', v: 14.80 }, { t: '2024-12-31', v: 14.20 },
-    { t: '2025-03-31', v: 16.50 }, { t: '2025-06-30', v: 78.50 }, { t: '2025-09-30', v: 68.20 }, { t: '2025-12-31', v: 72.40 },
-    { t: '2026-03-31', v: 75.10 }, { t: '2026-06-30', v: 70.80 }, { t: '2026-09-18', v: 72.88 }
+    { t: '2024-03-31', v: 15.40 }, { t: '2024-06-30', v: 15.20 }, { t: '2024-09-30', v: 14.80 }, { t: '2024-12-31', v: 14.20 },
+    { t: '2025-03-31', v: 15.50 }, { t: '2025-05-31', v: 35.00 }, { t: '2025-06-30', v: 78.50 }, { t: '2025-09-30', v: 68.20 }, { t: '2025-12-31', v: 70.40 },
+    { t: '2026-03-31', v: 72.10 }, { t: '2026-06-30', v: 71.50 }, { t: '2026-09-24', v: 72.88 }
   ],
   'K': [{ t: '2021-12-31', v: 13.20 }, { t: '2023-12-31', v: 11.80 }, { t: '2026-09-18', v: 10.80 }]
 };
@@ -9411,12 +9411,23 @@ function indDailyRatio(dates, code, key, secCode) {
       k++;
     }
     const a0 = anchors[k];
+    let baseV = a0.v;
+    let baseRefLvl = (a0.lvl && a0.lvl > 0) ? a0.lvl : endLvl;
+
+    if (k + 1 < anchors.length) {
+      const a1 = anchors[k + 1];
+      const span = (a1.time - a0.time) || 1;
+      const frac = Math.max(0, Math.min(1, (dTime - a0.time) / span));
+      baseV = a0.v + (a1.v - a0.v) * frac;
+      const a1Lvl = (a1.lvl && a1.lvl > 0) ? a1.lvl : endLvl;
+      baseRefLvl = a0.lvl + (a1Lvl - a0.lvl) * frac;
+    }
     
-    // Pergerakan harian mengikuti indeks harga pasar terhadap level anchor kuartal tersebut
-    const curLvl = (lvlArr[i] && lvlArr[i] > 0) ? lvlArr[i] : (a0.lvl || endLvl);
-    const refLvl = (a0.lvl && a0.lvl > 0) ? a0.lvl : endLvl;
+    // Pergerakan harian mengikuti indeks harga pasar terhadap level anchor
+    const curLvl = (lvlArr[i] && lvlArr[i] > 0) ? lvlArr[i] : baseRefLvl;
+    const refLvl = (baseRefLvl && baseRefLvl > 0) ? baseRefLvl : endLvl;
     
-    let finalVal = a0.v * (curLvl / refLvl);
+    let finalVal = baseV * (curLvl / refLvl);
 
     if (i === N - 1) {
       finalVal = targetEndVal;
