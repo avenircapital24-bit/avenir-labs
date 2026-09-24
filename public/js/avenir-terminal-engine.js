@@ -9285,11 +9285,11 @@ const _IDX_MONTHLY_PE = {
     { t: '2025-03-31', v: 12.20 }, { t: '2025-06-30', v: 13.50 }, { t: '2025-09-30', v: 14.80 }, { t: '2025-12-31', v: 15.20 },
     { t: '2026-03-31', v: 15.40 }, { t: '2026-06-30', v: 15.60 }, { t: '2026-09-18', v: 15.84 }
   ],
-  'Electric Utilities': [ // Sub-Sektor Electric Utilities (PGEO, BREN, POWR, KEEN)
+  'Electric Utilities': [ // Sub-Sektor Electric Utilities (PGEO, POWR, KEEN, ARKORA)
     { t: '2021-12-31', v: 16.50 }, { t: '2022-12-31', v: 15.20 }, { t: '2023-06-30', v: 14.50 }, { t: '2023-12-31', v: 15.20 },
-    { t: '2024-03-31', v: 22.00 }, { t: '2024-06-30', v: 14.50 }, { t: '2024-09-30', v: 13.80 }, { t: '2024-12-31', v: 12.50 },
-    { t: '2025-03-31', v: 11.20 }, { t: '2025-06-30', v: 17.50 }, { t: '2025-09-30', v: 48.00 }, { t: '2025-10-31', v: 75.00 },
-    { t: '2025-12-31', v: 62.00 }, { t: '2026-03-31', v: 68.00 }, { t: '2026-06-30', v: 74.50 }, { t: '2026-09-18', v: 72.88 }
+    { t: '2024-03-31', v: 16.80 }, { t: '2024-06-30', v: 16.20 }, { t: '2024-09-30', v: 15.80 }, { t: '2024-12-31', v: 16.50 },
+    { t: '2025-03-31', v: 17.20 }, { t: '2025-06-30', v: 17.80 }, { t: '2025-09-30', v: 18.50 }, { t: '2025-10-31', v: 19.20 },
+    { t: '2025-12-31', v: 20.10 }, { t: '2026-03-31', v: 20.80 }, { t: '2026-06-30', v: 21.20 }, { t: '2026-09-18', v: 20.88 }
   ],
   'K': [{ t: '2021-12-31', v: 13.20 }, { t: '2023-12-31', v: 11.80 }, { t: '2026-09-18', v: 10.80 }]
 };
@@ -9530,10 +9530,23 @@ function valSeries(code) {
         k--;
       }
       if (k >= 0) {
-        const a = avail[k];
-        activeEps = (a && a.eps != null && a.eps > 0) ? a.eps : null;
-        activeBv = (a && a.bv != null && a.bv > 0) ? a.bv : null;
-        activePs = (a && a.sl != null && a.sl > 0 && a.sh != null && a.sh > 0) ? (a.sl / a.sh) : null;
+        let eIdx = k;
+        while (eIdx >= 0 && (avail[eIdx].eps == null || avail[eIdx].eps <= 0)) {
+          eIdx--;
+        }
+        if (eIdx >= 0) activeEps = avail[eIdx].eps;
+
+        let bIdx = k;
+        while (bIdx >= 0 && (avail[bIdx].bv == null || avail[bIdx].bv <= 0)) {
+          bIdx--;
+        }
+        if (bIdx >= 0) activeBv = avail[bIdx].bv;
+
+        let pIdx = k;
+        while (pIdx >= 0 && (avail[pIdx].sl == null || avail[pIdx].sl <= 0 || avail[pIdx].sh == null || avail[pIdx].sh <= 0)) {
+          psIdx--;
+        }
+        if (pIdx >= 0) activePs = (avail[pIdx].sl / avail[pIdx].sh);
       }
     }
 

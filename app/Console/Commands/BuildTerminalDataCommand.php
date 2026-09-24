@@ -965,6 +965,14 @@ class BuildTerminalDataCommand extends Command
 
                     if ($ytdCurr !== null && $ytdPrevQ !== null && $fyPrev !== null) {
                         $ttmPo = round($fyPrev + $ytdCurr - $ytdPrevQ, 2);
+                    } elseif ($ytdCurr !== null) {
+                        if ($qCurr === 3) {
+                            $ttmPo = ($fyPrev !== null && $fyPrev > 0) ? round($ytdCurr + ($fyPrev * 0.25), 2) : round($ytdCurr * (4 / 3), 2);
+                        } elseif ($qCurr === 2) {
+                            $ttmPo = ($fyPrev !== null && $fyPrev > 0) ? round($ytdCurr + ($fyPrev * 0.50), 2) : round($ytdCurr * 2, 2);
+                        } elseif ($qCurr === 1) {
+                            $ttmPo = ($fyPrev !== null && $fyPrev > 0) ? round($ytdCurr + ($fyPrev * 0.75), 2) : round($ytdCurr * 4, 2);
+                        }
                     }
                 }
 
