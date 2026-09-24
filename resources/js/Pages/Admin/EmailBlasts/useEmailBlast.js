@@ -180,6 +180,7 @@ export function useEmailBlast({ props, form, isEdit = false }) {
     }
 
     return body
+      .replace(/\{\{\s*name\s*\}\}/g, 'Budi Santoso')
       .replace(/\{\{\s*email\s*\}\}/g, 'investor@example.com');
   });
 

@@ -144,7 +144,7 @@ class BrevoEmailService
         $senderName = $blastData['sender_name'] ?? $this->senderName;
         $templateId = $blastData['templateId'] ?? null;
         $rawSubject = $blastData['subject'] ?? 'Avenir Broadcast';
-        $rawHtml = $blastData['htmlContent'] ?? '';
+        $rawHtml = self::wrapCleanEmailHtml($blastData['htmlContent'] ?? '', $rawSubject, $senderName ?? 'Avenir Research');
         $attachments = $blastData['attachments'] ?? [];
 
         // Prepare formatted attachments
@@ -330,5 +330,70 @@ class BrevoEmailService
         } catch (\Throwable $e) {
             return false;
         }
+    }
+
+    /**
+     * Wrap clean rich text / plain email content in a standard corporate responsive HTML shell
+     */
+    public static function wrapCleanEmailHtml(string $content, string $subject = 'Siaran Avenir', string $senderName = 'Avenir Research'): string
+    {
+        $trimmed = trim($content);
+        if (empty($trimmed)) {
+            return '<p></p>';
+        }
+
+        if (str_contains($content, '<html') || str_contains($content, '<!DOCTYPE') || str_contains($content, '<table role="presentation"')) {
+            return $content;
+        }
+
+        $safeSubject = htmlspecialchars($subject, ENT_QUOTES, 'UTF-8');
+        $safeSenderName = htmlspecialchars($senderName, ENT_QUOTES, 'UTF-8');
+
+        return '<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>' . $safeSubject . '</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #060a08; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; color: #e2e8f0;">
+  <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="background-color: #060a08; min-height: 100vh; padding: 32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="max-width: 600px; background-color: #0c120f; border: 1px solid #1f2e26; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+          <!-- Header -->
+          <tr>
+            <td style="padding: 24px 32px; background-color: #121815; border-bottom: 1px solid #1f2e26;">
+              <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0">
+                <tr>
+                  <td align="left">
+                    <span style="font-size: 18px; font-weight: 800; letter-spacing: 0.05em; color: #10b981; text-transform: uppercase;">AVENIR<span style="color: #ffffff;"> RESEARCH</span></span>
+                  </td>
+                  <td align="right">
+                    <span style="font-size: 11px; font-weight: 600; color: #64748b; text-transform: uppercase;">' . $safeSenderName . '</span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <!-- Body Content -->
+          <tr>
+            <td style="padding: 32px; font-size: 15px; line-height: 1.7; color: #cbd5e1;">
+              ' . $content . '
+            </td>
+          </tr>
+          <!-- Footer -->
+          <tr>
+            <td style="padding: 24px 32px; background-color: #090d0b; border-top: 1px solid #1f2e26; text-align: center; font-size: 12px; color: #64748b; line-height: 1.6;">
+              <p style="margin: 0 0 8px 0; color: #94a3b8; font-weight: 600;">PT Avenir Riset Ekosistem</p>
+              <p style="margin: 0;">Email ini dikirimkan secara resmi kepada Anda sebagai member atau mitra terdaftar Avenir.</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>';
     }
 }
