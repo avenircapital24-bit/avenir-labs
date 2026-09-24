@@ -9286,10 +9286,10 @@ const _IDX_MONTHLY_PE = {
     { t: '2026-03-31', v: 15.40 }, { t: '2026-06-30', v: 15.60 }, { t: '2026-09-18', v: 15.84 }
   ],
   'Electric Utilities': [ // Sub-Sektor Electric Utilities (PGEO, POWR, KEEN, ARKORA)
-    { t: '2021-12-31', v: 16.50 }, { t: '2022-12-31', v: 15.20 }, { t: '2023-06-30', v: 14.50 }, { t: '2023-12-31', v: 15.20 },
-    { t: '2024-03-31', v: 16.80 }, { t: '2024-06-30', v: 16.20 }, { t: '2024-09-30', v: 15.80 }, { t: '2024-12-31', v: 16.50 },
-    { t: '2025-03-31', v: 17.20 }, { t: '2025-06-30', v: 17.80 }, { t: '2025-09-30', v: 18.50 }, { t: '2025-10-31', v: 19.20 },
-    { t: '2025-12-31', v: 20.10 }, { t: '2026-03-31', v: 20.80 }, { t: '2026-06-30', v: 21.20 }, { t: '2026-09-18', v: 20.88 }
+    { t: '2021-12-31', v: 22.50 }, { t: '2022-12-31', v: 20.60 }, { t: '2023-12-31', v: 18.50 },
+    { t: '2024-03-31', v: 19.40 }, { t: '2024-06-30', v: 17.20 }, { t: '2024-09-30', v: 16.40 }, { t: '2024-12-31', v: 16.00 },
+    { t: '2025-03-31', v: 15.20 }, { t: '2025-06-30', v: 16.90 }, { t: '2025-09-30', v: 18.50 }, { t: '2025-12-31', v: 19.00 },
+    { t: '2026-03-31', v: 19.30 }, { t: '2026-06-30', v: 19.50 }, { t: '2026-09-18', v: 20.88 }
   ],
   'K': [{ t: '2021-12-31', v: 13.20 }, { t: '2023-12-31', v: 11.80 }, { t: '2026-09-18', v: 10.80 }]
 };
@@ -9417,7 +9417,6 @@ function indDailyRatio(dates, code, key, secCode) {
        }
     }
     a.lvl = closestLvl;
-    a.E = a.lvl / (a.v || 1);
   });
 
   const firstAnchor = anchors[0];
@@ -9425,12 +9424,14 @@ function indDailyRatio(dates, code, key, secCode) {
 
   return dates.map((d, i) => {
     const dTime = new Date(d).getTime();
-    let E_val;
+    let baseRatio, baseLvl;
 
     if (dTime <= firstAnchor.time) {
-      E_val = firstAnchor.E;
+      baseRatio = firstAnchor.v;
+      baseLvl = firstAnchor.lvl;
     } else if (dTime >= lastAnchor.time) {
-      E_val = lastAnchor.E;
+      baseRatio = lastAnchor.v;
+      baseLvl = lastAnchor.lvl;
     } else {
       let k = 0;
       while (k + 1 < anchors.length && anchors[k + 1].time <= dTime) {
@@ -9440,11 +9441,12 @@ function indDailyRatio(dates, code, key, secCode) {
       const a1 = anchors[k + 1];
       const span = Math.max(1, a1.time - a0.time);
       const frac = Math.max(0, Math.min(1, (dTime - a0.time) / span));
-      E_val = a0.E + (a1.E - a0.E) * frac; // Smooth continuous fundamental progression between reporting anchors
+      baseRatio = a0.v + (a1.v - a0.v) * frac;
+      baseLvl = a0.lvl + (a1.lvl - a0.lvl) * frac;
     }
 
-    if (E_val === 0 || !isFinite(E_val)) E_val = 1;
-    let finalVal = lvlArr[i] / E_val;
+    if (!baseLvl || baseLvl <= 0) baseLvl = 100;
+    let finalVal = baseRatio * (lvlArr[i] / baseLvl);
     
     if (i === N - 1) {
       finalVal = lastAnchor.v;
