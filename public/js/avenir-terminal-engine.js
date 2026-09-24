@@ -9387,7 +9387,20 @@ function indDailyRatio(dates, code, key, secCode) {
     anchors.push({ t: dates[0], time: tStart, v: defVal }, { t: dates[N - 1], time: tEnd, v: defVal });
   }
 
-  anchors.sort((a, b) => a.time - b.time);
+  anchors.forEach(a => {
+    let closestDist = Infinity;
+    let closestLvl = endLvl;
+    for (let i = 0; i < N; i++) {
+      const dt = new Date(dates[i]).getTime();
+      const dist = Math.abs(dt - a.time);
+      if (dist < closestDist) {
+        closestDist = dist;
+        closestLvl = lvlArr[i] || endLvl;
+      }
+    }
+    a.lvl = closestLvl > 0 ? closestLvl : endLvl;
+  });
+
   const lastAnchor = anchors[anchors.length - 1];
   const targetEndVal = lastAnchor.v;
 
@@ -9399,14 +9412,11 @@ function indDailyRatio(dates, code, key, secCode) {
     }
     const a0 = anchors[k];
     
-    // Pergerakan harian mengikuti indeks harga pasar real-time terhadap level akhir
-    const curLvl = (lvlArr[i] && lvlArr[i] > 0) ? lvlArr[i] : endLvl;
-    const priceRatio = curLvl / endLvl;
-
-    // Step-function rasio fundamental industri kuartalan (Point-in-Time tanpa interpolasi linier artifisial)
-    const fundScale = (lastAnchor.v > 0 && a0.v > 0) ? (a0.v / lastAnchor.v) : 1.0;
+    // Pergerakan harian mengikuti indeks harga pasar terhadap level anchor kuartal tersebut
+    const curLvl = (lvlArr[i] && lvlArr[i] > 0) ? lvlArr[i] : (a0.lvl || endLvl);
+    const refLvl = (a0.lvl && a0.lvl > 0) ? a0.lvl : endLvl;
     
-    let finalVal = targetEndVal * priceRatio * fundScale;
+    let finalVal = a0.v * (curLvl / refLvl);
 
     if (i === N - 1) {
       finalVal = targetEndVal;
