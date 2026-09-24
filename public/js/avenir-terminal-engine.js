@@ -9316,7 +9316,7 @@ _IDX_MONTHLY_PE['J411'] = _IDX_MONTHLY_PE['Electric Utilities'];
 _IDX_MONTHLY_PE['Infrastructures'] = _IDX_MONTHLY_PE['J'];
 _IDX_MONTHLY_PE['Infrastruktur'] = _IDX_MONTHLY_PE['J'];
 
-function indDailyRatio(dates, code, key, secCode, proxyPx) {
+function indDailyRatio(dates, code, key, secCode) {
   if (!dates || !dates.length) return [];
   const isMkt = code === '__mkt';
   const isPe = key === 'pe' || key === 'per';
@@ -9342,15 +9342,6 @@ function indDailyRatio(dates, code, key, secCode, proxyPx) {
   if (isMkt) {
     const m = marketIndexDaily();
     Object.keys(m).forEach(k => { lvl[String(k).substring(0, 10)] = m[k]; lvl[k] = m[k]; });
-  } else if (proxyPx && proxyPx.length > 0) {
-    // Memaksa sub-industri untuk SELALU menggunakan harga sahamnya sendiri (proxyPx) sebagai proxy.
-    // Ini menjamin grafik hijau selalu renten/fluktuatif meniru harga saham persis seperti acuan PRD Gambar 2 (AADI).
-    dates.forEach((d, i) => {
-      if (proxyPx[i] != null && isFinite(proxyPx[i])) {
-        lvl[d] = proxyPx[i];
-        lvl[String(d).substring(0, 10)] = proxyPx[i];
-      }
-    });
   } else if (idxData) {
     const sKey = secCode || ((window.__curValSec && typeof getSecCode === 'function') ? getSecCode(window.__curValSec) : null);
     const X = idxData[code] || (secCode ? idxData[secCode] : null) || (sKey ? idxData[sKey] : null);
@@ -9598,6 +9589,22 @@ function drawValuation(code) {
       else b.classList.remove('on');
     });
   }
+  const locIss = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss) ? window.__TERMINAL_DB.iss.find(x => x.c === code) : null;
+  const tSubInd = F.sub || (locIss ? locIss.si : null) || 'Sub-sektor';
+  const secName = F.sec || (locIss ? locIss.s : null) || 'Sektor';
+  const secCode = getSecCode(secName);
+  window.__curValSec = secName;
+
+  const iKey = { pe: 'pe', pb: 'pbv', ps: 'ps' }[M] || 'pe';
+  const mKey = { pe: 'per', pb: 'pbv', ps: 'ps' }[M] || 'per';
+  window.__curtSubInd = tSubInd;
+
+  // 1. Hitung deret rasio industri/sektor/IHSG pada timeline LENGKAP terlebih dahulu agar nilai per-tanggalnya konsisten mutlak
+  let subHist = (iKey && tSubInd) ? indDailyRatio(S.dates, tSubInd, iKey, secCode) : null;
+  let secHist = (iKey && secCode) ? indDailyRatio(S.dates, secCode, iKey, secCode) : null;
+  let mktHist = mKey ? indDailyRatio(S.dates, '__mkt', mKey) : null;
+
+  // 2. Filter jendela periode (1y, 3y, 5y, all) secara serentak memotong S.dates dan seluruh deret
   const vlPeriod = VAL.vlPeriod || 'all';
   if (vlPeriod !== 'all' && S.dates.length > 0) {
     let yrs = vlPeriod === '1y' ? 1 : vlPeriod === '3y' ? 3 : vlPeriod === '5y' ? 5 : 0;
@@ -9609,9 +9616,13 @@ function drawValuation(code) {
         S.pe = S.pe.slice(idx);
         S.pb = S.pb.slice(idx);
         S.ps = S.ps.slice(idx);
+        if (subHist) subHist = subHist.slice(idx);
+        if (secHist) secHist = secHist.slice(idx);
+        if (mktHist) mktHist = mktHist.slice(idx);
       }
     }
   }
+
   const arr = S[M];
   // Buang nilai null, tidak berhingga, dan <= 0 (periode rugi) sebelum statistik & trimming
   const valid = arr.filter(x => x != null && isFinite(x) && x > 0);
@@ -9670,19 +9681,6 @@ function drawValuation(code) {
   let pctlVal = pctl;
   let curVal = cur;
   let band = (meanVal != null && sdVal != null) ? [Math.max(0.1, meanVal - sdVal), meanVal + sdVal] : null;
-
-  const locIss = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss) ? window.__TERMINAL_DB.iss.find(x => x.c === code) : null;
-  const tSubInd = F.sub || (locIss ? locIss.si : null) || 'Sub-sektor';
-  const secName = F.sec || (locIss ? locIss.s : null) || 'Sektor';
-  const secCode = getSecCode(secName);
-  window.__curValSec = secName;
-
-  const iKey = { pe: 'pe', pb: 'pbv', ps: 'ps' }[M] || 'pe';
-  const mKey = { pe: 'per', pb: 'pbv', ps: 'ps' }[M] || 'per';
-  window.__curtSubInd = tSubInd;
-  const subHist = (iKey && tSubInd) ? indDailyRatio(S.dates, tSubInd, iKey, secCode, S.px) : null;
-  const secHist = (iKey && secCode) ? indDailyRatio(S.dates, secCode, iKey, secCode) : null;
-  const mktHist = mKey ? indDailyRatio(S.dates, '__mkt', mKey) : null;
 
   const mktLatestVal = (mktHist && mktHist.length > 0) ? (() => { for (let i = mktHist.length - 1; i >= 0; i--) if (mktHist[i] != null) return mktHist[i]; return null; })() : null;
   const subLatestVal = (subHist && subHist.length > 0) ? (() => { for (let i = subHist.length - 1; i >= 0; i--) if (subHist[i] != null) return subHist[i]; return null; })() : null;
