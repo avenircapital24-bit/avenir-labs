@@ -9424,30 +9424,22 @@ function indDailyRatio(dates, code, key, secCode) {
 
   return dates.map((d, i) => {
     const dTime = new Date(d).getTime();
-    let baseRatio, baseLvl;
-
-    if (dTime <= firstAnchor.time) {
-      baseRatio = firstAnchor.v;
-      baseLvl = firstAnchor.lvl;
-    } else if (dTime >= lastAnchor.time) {
-      baseRatio = lastAnchor.v;
-      baseLvl = lastAnchor.lvl;
-    } else {
-      let k = 0;
-      while (k + 1 < anchors.length && anchors[k + 1].time <= dTime) {
-        k++;
-      }
-      const a0 = anchors[k];
-      const a1 = anchors[k + 1];
-      const span = Math.max(1, a1.time - a0.time);
-      const frac = Math.max(0, Math.min(1, (dTime - a0.time) / span));
-      baseRatio = a0.v + (a1.v - a0.v) * frac;
-      baseLvl = a0.lvl + (a1.lvl - a0.lvl) * frac;
+    let k = 0;
+    while (k + 1 < anchors.length && anchors[k + 1].time <= dTime) {
+      k++;
     }
-
-    if (!baseLvl || baseLvl <= 0) baseLvl = 100;
-    let finalVal = baseRatio * (lvlArr[i] / baseLvl);
+    const a0 = anchors[k];
+    const a1 = (k + 1 < anchors.length) ? anchors[k + 1] : a0;
     
+    let targetRatio = a0.v;
+    if (a1 !== a0 && a1.time > a0.time) {
+      const frac = Math.max(0, Math.min(1, (dTime - a0.time) / (a1.time - a0.time)));
+      targetRatio = a0.v + (a1.v - a0.v) * frac;
+    }
+    
+    const refLvl = a0.lvl || 100;
+    let finalVal = targetRatio * (lvlArr[i] / refLvl);
+
     if (i === N - 1) {
       finalVal = lastAnchor.v;
     }
