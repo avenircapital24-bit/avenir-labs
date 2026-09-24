@@ -187,15 +187,6 @@ class BuildTerminalDataCommand extends Command
         sort($dates);
         $maxDate = end($dates) ?: '2026-08-10';
 
-        // Memory efficient cursor for foreign flow
-        $allForeignFlows = [];
-        if (Schema::hasTable('foreign_flow_daily')) {
-            foreach (DB::table('foreign_flow_daily')->select('kode', 'date', 'foreign_buy', 'foreign_sell', 'foreign_net')->cursor() as $r) {
-                $dStrKey = substr((string)$r->date, 0, 10);
-                $allForeignFlows[$r->kode][$dStrKey] = $r;
-            }
-        }
-
         $latestSharesMap = [];
 
         // Processing emiten by emiten to keep PHP memory usage < 40MB
@@ -256,7 +247,16 @@ class BuildTerminalDataCommand extends Command
                 ];
             }
 
-            $ffItems = $allForeignFlows[$code] ?? [];
+            $ffItems = [];
+            if (Schema::hasTable('foreign_flow_daily')) {
+                $ffRows = DB::table('foreign_flow_daily')
+                    ->select('date', 'foreign_buy', 'foreign_sell', 'foreign_net')
+                    ->where('kode', $code)
+                    ->get();
+                foreach ($ffRows as $r) {
+                    $ffItems[substr((string)$r->date, 0, 10)] = $r;
+                }
+            }
             $flowDaily = [];
             $smiDaily = [];
 
