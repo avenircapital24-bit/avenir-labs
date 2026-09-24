@@ -260,34 +260,49 @@ const onCategoryClick = (cat) => {
 
     <!-- Sender Information -->
     <div class="bg-[#121815] border border-[#1f2e26] rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
-      <div class="flex items-center justify-between">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
           <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Identitas Pengirim</span>
           <h3 class="text-base font-bold text-white">Profil & Domain Pengirim</h3>
         </div>
-        <span class="text-xs text-gray-400 font-mono">Domain: @researchavenir.com</span>
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-mono">
+            <Check class="w-3.5 h-3.5" />
+            @avenirresearch.web.id
+          </span>
+        </div>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label class="block text-xs font-semibold text-gray-300 mb-1.5">Nama Pengirim (Sender Name)</label>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="block text-xs font-semibold text-gray-300">Nama Pengirim (Sender Name)</label>
+            <span class="text-[10px] text-gray-400">Dapat diedit bebas</span>
+          </div>
           <input 
             v-model="form.sender_name" 
             type="text" 
-            placeholder="Avenir Research" 
-            class="w-full bg-[#090d0b] border border-[#1f2e26] rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500"
+            placeholder="Tim Avenir Research" 
+            class="w-full bg-[#090d0b] border border-[#1f2e26] rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500 transition shadow-inner"
           />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-gray-300 mb-1.5">Email Pengirim (Sender Email)</label>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="block text-xs font-semibold text-gray-300">Email Pengirim (Sender Email)</label>
+            <span class="text-[10px] text-emerald-400 font-medium">✓ Terpilih Otomatis (Brevo)</span>
+          </div>
           <input 
-            v-model="form.sender_email" 
+            :value="form.sender_email" 
             type="email" 
-            placeholder="noreply@avenir.co.id" 
-            class="w-full bg-[#090d0b] border border-[#1f2e26] rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500"
+            readonly
+            tabindex="-1"
+            class="w-full bg-[#070b09] border border-[#1f2e26] text-gray-300 font-mono rounded-xl px-3.5 py-2.5 text-xs cursor-not-allowed select-all shadow-inner opacity-90"
           />
         </div>
       </div>
+      <p class="text-[11px] text-gray-400 leading-relaxed">
+        * Alamat email pengirim otomatis terkunci ke email resmi yang telah diverifikasi di Brevo sesuai kategori siaran. Anda dapat menyesuaikan <strong>Nama Pengirim</strong> di atas sesuai kebutuhan.
+      </p>
     </div>
 
     <!-- Audience Selection -->

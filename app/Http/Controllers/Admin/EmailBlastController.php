@@ -138,8 +138,8 @@ class EmailBlastController extends Controller
             'publishedArticles' => $publishedArticles,
             'publishedNews' => $publishedNews,
             'publishedResearch' => $publishedResearch,
-            'defaultSenderEmail' => config('services.brevo.sender_email', 'noreply@avenir.co.id'),
-            'defaultSenderName' => config('services.brevo.sender_name', 'Avenir'),
+            'defaultSenderEmail' => config('services.brevo.sender_email', 'marketing@avenirresearch.web.id'),
+            'defaultSenderName' => config('services.brevo.sender_name', 'Tim Avenir Research'),
         ], $extra);
     }
 

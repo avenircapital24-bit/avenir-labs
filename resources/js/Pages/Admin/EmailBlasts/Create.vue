@@ -54,8 +54,8 @@ const form = useForm({
   brevo_template_id: null,
   template_params: {},
   attachments: [],
-  sender_name: props.defaultSenderName || 'Avenir',
-  sender_email: props.defaultSenderEmail || 'noreply@avenir.co.id',
+  sender_name: props.defaultSenderName || 'Avenir Newsletter',
+  sender_email: props.defaultSenderEmail || 'newsletter@avenirresearch.web.id',
   target_type: 'all_users',
   target_criteria: {
     statuses: ['active', 'trial'],

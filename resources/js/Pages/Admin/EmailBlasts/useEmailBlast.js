@@ -27,6 +27,8 @@ export const EMAIL_CATEGORIES = [
     description: 'Format komprehensif analisis emiten per saham dengan target harga, poin katalis, dan tautan platform riset.',
     recommendedTemplateId: 'research_report',
     defaultTitlePrefix: '[Riset Emiten]',
+    defaultSenderEmail: 'newsletter@avenirresearch.web.id',
+    defaultSenderName: 'Avenir Newsletter',
   },
   {
     id: 'news',
@@ -38,6 +40,8 @@ export const EMAIL_CATEGORIES = [
     description: 'Format kilas cepat kabar bursa, sentimen ekonomi global, aksi korporasi emiten, dan update regulasi pasar modal.',
     recommendedTemplateId: 'news_update',
     defaultTitlePrefix: '[Berita Pasar]',
+    defaultSenderEmail: 'newsletter@avenirresearch.web.id',
+    defaultSenderName: 'Avenir Newsletter',
   },
   {
     id: 'article',
@@ -49,6 +53,8 @@ export const EMAIL_CATEGORIES = [
     description: 'Format artikel edukatif berorientasi nilai jangka panjang mengenai metodologi analisa fundamental dan manajemen risiko.',
     recommendedTemplateId: 'education_article',
     defaultTitlePrefix: '[Edukasi Saham]',
+    defaultSenderEmail: 'newsletter@avenirresearch.web.id',
+    defaultSenderName: 'Avenir Newsletter',
   },
   {
     id: 'promo',
@@ -60,6 +66,8 @@ export const EMAIL_CATEGORIES = [
     description: 'Format penawaran akses eksklusif ke fitur terminal riset tingkat lanjut dan keanggotaan institusi/retail.',
     recommendedTemplateId: 'special_offer',
     defaultTitlePrefix: '[Penawaran Khusus]',
+    defaultSenderEmail: 'marketing@avenirresearch.web.id',
+    defaultSenderName: 'Tim Avenir Research',
   },
   {
     id: 'webinar',
@@ -71,6 +79,8 @@ export const EMAIL_CATEGORIES = [
     description: 'Format undangan acara diskusi langsung dengan tim analis seputar proyeksi pasar dan strategi investasi.',
     recommendedTemplateId: 'webinar_invitation',
     defaultTitlePrefix: '[Undangan Webinar]',
+    defaultSenderEmail: 'events@avenirresearch.web.id',
+    defaultSenderName: 'Avenir Events',
   },
   {
     id: 'announcement',
@@ -82,6 +92,8 @@ export const EMAIL_CATEGORIES = [
     description: 'Format surat resmi korporat untuk pembaharuan fitur, pemeliharaan sistem, atau perubahan regulasi platform.',
     recommendedTemplateId: 'formal_letter',
     defaultTitlePrefix: '[Pengumuman Resmi]',
+    defaultSenderEmail: 'info@avenirresearch.web.id',
+    defaultSenderName: 'Avenir Info',
   },
 ];
 
@@ -164,6 +176,12 @@ export function useEmailBlast({ props, form, isEdit = false }) {
   // Category selection handler
   const selectCategory = (cat) => {
     selectedCategory.value = cat.id;
+    if (cat.defaultSenderEmail) {
+      form.sender_email = cat.defaultSenderEmail;
+    }
+    if (!isEdit && cat.defaultSenderName) {
+      form.sender_name = cat.defaultSenderName;
+    }
     if (!isEdit || !form.title) {
       form.title = `${cat.defaultTitlePrefix} ${new Date().toLocaleDateString('id-ID', { month: 'short', year: 'numeric' })}`;
     }
@@ -213,11 +231,19 @@ export function useEmailBlast({ props, form, isEdit = false }) {
   };
 
   // Initialize defaults on create
-  if (!isEdit && !form.body_content) {
-    const defaultTemplate = EMAIL_PRESET_TEMPLATES.find(t => t.id === 'research_report') || EMAIL_PRESET_TEMPLATES[0];
-    form.body_content = defaultTemplate.htmlContent;
-    form.subject = defaultTemplate.defaultSubject;
-    form.title = '[Riset Emiten] ' + new Date().toLocaleDateString('id-ID', { month: 'short', year: 'numeric' });
+  if (!isEdit) {
+    if (!form.sender_email) {
+      form.sender_email = 'newsletter@avenirresearch.web.id';
+    }
+    if (!form.sender_name) {
+      form.sender_name = 'Avenir Newsletter';
+    }
+    if (!form.body_content) {
+      const defaultTemplate = EMAIL_PRESET_TEMPLATES.find(t => t.id === 'research_report') || EMAIL_PRESET_TEMPLATES[0];
+      form.body_content = defaultTemplate.htmlContent;
+      form.subject = defaultTemplate.defaultSubject;
+      form.title = '[Riset Emiten] ' + new Date().toLocaleDateString('id-ID', { month: 'short', year: 'numeric' });
+    }
   }
 
   return {

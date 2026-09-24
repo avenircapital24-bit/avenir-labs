@@ -59,8 +59,8 @@ const form = useForm({
   brevo_template_id: props.emailBlast.brevo_template_id || null,
   template_params: props.emailBlast.template_params || {},
   attachments: props.emailBlast.attachments || [],
-  sender_name: props.emailBlast.sender_name || props.defaultSenderName || 'Avenir',
-  sender_email: props.emailBlast.sender_email || props.defaultSenderEmail || 'noreply@avenir.co.id',
+  sender_name: props.emailBlast.sender_name || props.defaultSenderName || 'Avenir Newsletter',
+  sender_email: props.emailBlast.sender_email || props.defaultSenderEmail || 'newsletter@avenirresearch.web.id',
   target_type: props.emailBlast.target_type || 'all_users',
   target_criteria: props.emailBlast.target_criteria || {
     statuses: ['active', 'trial'],

@@ -9,15 +9,15 @@ use Illuminate\Support\Facades\Log;
 class BrevoEmailService
 {
     protected ?string $apiKey;
-    protected string $senderEmail;
-    protected string $senderName;
+    protected ?string $senderEmail;
+    protected ?string $senderName;
     protected string $baseUrl = 'https://api.brevo.com/v3';
 
     public function __construct(?string $apiKey = null, ?string $senderEmail = null, ?string $senderName = null)
     {
         $this->apiKey = $apiKey ?? Config::get('services.brevo.api_key');
-        $this->senderEmail = $senderEmail ?? Config::get('services.brevo.sender_email');
-        $this->senderName = $senderName ?? Config::get('services.brevo.sender_name');
+        $this->senderEmail = $senderEmail ?? Config::get('services.brevo.sender_email') ?? 'marketing@avenirresearch.web.id';
+        $this->senderName = $senderName ?? Config::get('services.brevo.sender_name') ?? 'Tim Avenir Research';
     }
 
     /**
