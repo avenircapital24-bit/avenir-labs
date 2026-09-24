@@ -238,6 +238,18 @@ class McpSseController extends Controller
     {
         return [
             [
+                'name' => 'calculate_stock_pe_valuation',
+                'description' => 'Menghitung analisis valuasi P/E historis emiten dengan metodologi Avenir: Point-in-time filing lag OJK, Filter P/E > 0, 10% Trimmed mean & deviasi standar terkoreksi (sigma_trim / 0.70), Persentil midpoint, dan Kisaran Wajar (mean +- 1 sigma).',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'ticker' => ['type' => 'string', 'description' => 'Kode saham emiten (misal AADI, PGEO, BBCA, ASII)'],
+                        'period' => ['type' => 'string', 'enum' => ['1y', '3y', '5y', 'all'], 'description' => "Jendela periode historis: '1y', '3y', '5y', atau 'all'. Default: '3y'"]
+                    ],
+                    'required' => ['ticker']
+                ]
+            ],
+            [
                 'name' => 'get_sector_pe_distribution',
                 'description' => 'Menganalisis sebaran distribusi P/E emiten dalam satu sub-industri (contoh: AADI di Coal Production), median industri P/E emiten berlaba, daftar emiten merugi, dan rasio P/E vs Kapitalisasi Pasar.',
                 'inputSchema' => [
@@ -322,6 +334,9 @@ class McpSseController extends Controller
     {
         try {
             switch ($toolName) {
+                case 'calculate_stock_pe_valuation':
+                    return $this->toolCalculateStockPeValuation($args);
+
                 case 'get_sector_pe_distribution':
                     return $this->toolGetSectorPeDistribution($args);
 
@@ -810,6 +825,223 @@ class McpSseController extends Controller
                 'message' => 'Gagal mengeksekusi query SQL: ' . $e->getMessage()
             ];
         }
+    }
+
+    /**
+     * Tool: Analisis Valuasi P/E Historis Emiten (Metodologi Avenir)
+     */
+    private function toolCalculateStockPeValuation(array $args): array
+    {
+        $ticker = strtoupper(trim($args['ticker'] ?? 'AADI'));
+        $period = strtolower(trim($args['period'] ?? '3y'));
+
+        $stock = DB::table('master_stocks')->where('code', $ticker)->first();
+        if (!$stock) {
+            return ['status' => 'error', 'message' => "Emiten {$ticker} tidak ditemukan."];
+        }
+
+        $spLatest = DB::table('stock_prices')->where('kode', $ticker)->where('listed_shares', '>', 0)->orderBy('date', 'desc')->first();
+        $defaultShares = $spLatest ? (float)$spLatest->listed_shares : null;
+
+        $finRows = DB::table('emiten_financials')
+            ->where('kode', $ticker)
+            ->orderBy('year', 'asc')
+            ->orderBy('period', 'asc')
+            ->get();
+
+        $priceRows = DB::table('stock_prices')
+            ->where('kode', $ticker)
+            ->where('close', '>', 0)
+            ->orderBy('date', 'asc')
+            ->get(['date', 'close']);
+
+        if ($finRows->isEmpty() || $priceRows->isEmpty()) {
+            return ['status' => 'error', 'message' => "Data harga atau laporan keuangan {$ticker} belum lengkap."];
+        }
+
+        $getQNum = function ($pStr) {
+            $p = strtoupper((string)$pStr);
+            if (str_contains($p, 'Q1') || str_contains($p, '-03-')) return 1;
+            if (str_contains($p, 'Q2') || str_contains($p, '-06-')) return 2;
+            if (str_contains($p, 'Q3') || str_contains($p, '-09-')) return 3;
+            if (str_contains($p, 'Q4') || str_contains($p, '-12-') || str_contains($p, 'FY')) return 4;
+            return 1;
+        };
+
+        $getFilingDate = function ($yr, $q) {
+            if ($q === 1) return "{$yr}-04-30";
+            if ($q === 2) return "{$yr}-08-31";
+            if ($q === 3) return "{$yr}-10-31";
+            if ($q === 4) return ($yr + 1) . "-03-31";
+            return "{$yr}-04-30";
+        };
+
+        $qByYear = [];
+        foreach ($finRows as $r) {
+            $y = (int)$r->year;
+            $q = $getQNum($r->period ?? $r->quarter);
+            $qByYear[$y][$q] = $r;
+        }
+
+        $filings = [];
+        foreach ($finRows as $r) {
+            $y = (int)$r->year;
+            $q = $getQNum($r->period ?? $r->quarter);
+            $sh = (float)($r->shares_outstanding ?: ($defaultShares ?: 1));
+            if ($sh < 1e6) $sh *= 1e9;
+
+            $poCurr = $r->net_profit_parent ?: $r->net_profit;
+            $poPrev = isset($qByYear[$y - 1][$q]) ? ($qByYear[$y - 1][$q]->net_profit_parent ?: $qByYear[$y - 1][$q]->net_profit) : null;
+            $poFyPrev = isset($qByYear[$y - 1][4]) ? ($qByYear[$y - 1][4]->net_profit_parent ?: $qByYear[$y - 1][4]->net_profit) : null;
+
+            $ttmPo = null;
+            if ($poCurr !== null && $poPrev !== null && $poFyPrev !== null) {
+                $ttmPo = (float)$poFyPrev + (float)$poCurr - (float)$poPrev;
+            } elseif ($q === 4 && $poCurr !== null) {
+                $ttmPo = (float)$poCurr;
+            }
+
+            $epsVal = null;
+            if ($ttmPo !== null && $sh > 0) {
+                if (abs($ttmPo) >= 1e11) {
+                    $epsVal = round($ttmPo / $sh, 2);
+                } else {
+                    $epsVal = round(($ttmPo * 1e9) / $sh, 2);
+                }
+            } elseif ($r->eps && (float)$r->eps > 0) {
+                $epsVal = (float)$r->eps;
+            }
+
+            if ($epsVal !== null && $epsVal > 0) {
+                $fDate = $getFilingDate($y, $q);
+                $filings[] = ['date' => $fDate, 'eps' => $epsVal, 'period' => "{$y} Q{$q}"];
+            }
+        }
+
+        usort($filings, fn($a, $b) => strcmp($a['date'], $b['date']));
+
+        $dailyPe = [];
+        foreach ($priceRows as $p) {
+            $dStr = substr((string)$p->date, 0, 10);
+            $closePx = (float)$p->close;
+            if ($closePx <= 0) continue;
+
+            $activeEps = null;
+            for ($k = count($filings) - 1; $k >= 0; $k--) {
+                if ($filings[$k]['date'] <= $dStr) {
+                    $activeEps = $filings[$k]['eps'];
+                    break;
+                }
+            }
+
+            if ($activeEps !== null && $activeEps > 0) {
+                $peVal = round($closePx / $activeEps, 2);
+                $dailyPe[] = [
+                    'date' => $dStr,
+                    'close' => $closePx,
+                    'eps_ttm' => $activeEps,
+                    'pe' => $peVal,
+                ];
+            }
+        }
+
+        if (empty($dailyPe)) {
+            return ['status' => 'error', 'message' => 'Tidak ada deret data P/E valid.'];
+        }
+
+        // Filter periode
+        $lastDate = Carbon::parse(end($dailyPe)['date']);
+        $yrsMap = ['1y' => 1, '3y' => 3, '5y' => 5];
+        if (isset($yrsMap[$period])) {
+            $limitDate = $lastDate->copy()->subYears($yrsMap[$period])->toDateString();
+            $filteredSeries = array_values(array_filter($dailyPe, fn($x) => $x['date'] >= $limitDate));
+        } else {
+            $filteredSeries = $dailyPe;
+        }
+
+        $validPes = array_values(array_filter(array_column($filteredSeries, 'pe'), fn($x) => $x !== null && $x > 0));
+        if (empty($validPes)) {
+            return ['status' => 'error', 'message' => 'Deret P/E valid tidak mencukupi.'];
+        }
+
+        $normPe = function ($v) {
+            if ($v > 70) {
+                return 70 + log($v - 69);
+            }
+            return $v;
+        };
+
+        $normSeries = array_map($normPe, $validPes);
+        sort($normSeries);
+
+        $len = count($normSeries);
+        $drop = ($len >= 10) ? (int)floor($len * 0.10) : 0;
+        $trimmed = ($drop > 0) ? array_slice($normSeries, $drop, $len - 2 * $drop) : $normSeries;
+
+        $meanVal = round(array_sum($trimmed) / count($trimmed), 2);
+        $tLen = count($trimmed);
+        $variance = 0;
+        if ($tLen > 1) {
+            foreach ($trimmed as $tv) {
+                $variance += ($tv - $meanVal) ** 2;
+            }
+            $variance /= ($tLen - 1);
+        }
+        $sdTrim = sqrt($variance);
+        $sdVal = round($sdTrim / 0.70, 2);
+
+        $curPe = end($dailyPe)['pe'];
+        $curNorm = $normPe($curPe);
+
+        $countLess = 0;
+        $countEqual = 0;
+        foreach ($validPes as $pv) {
+            if ($pv < $curPe) $countLess++;
+            elseif ($pv == $curPe) $countEqual++;
+        }
+        $pctlVal = round((($countLess + 0.5 * $countEqual) / count($validPes)) * 100, 1);
+
+        if ($curPe <= 0) {
+            $status = 'Rugi';
+        } elseif ($curNorm > $meanVal + 2 * $sdVal) {
+            $status = 'Sangat Mahal';
+        } elseif ($curNorm > $meanVal + $sdVal) {
+            $status = 'Mahal';
+        } elseif ($curNorm < $meanVal - 2 * $sdVal) {
+            $status = 'Sangat Murah';
+        } elseif ($curNorm < $meanVal - $sdVal) {
+            $status = 'Murah';
+        } else {
+            $status = 'Wajar';
+        }
+
+        $bandLow = max(0.1, round($meanVal - $sdVal, 2));
+        $bandHigh = round($meanVal + $sdVal, 2);
+
+        return [
+            'status' => 'success',
+            'ticker' => $ticker,
+            'nama' => $stock->name,
+            'sektor' => $stock->sector,
+            'sub_industri' => $stock->sub_industry,
+            'periode_jendela' => $period,
+            'tanggal_terkini' => end($dailyPe)['date'],
+            'harga_terakhir' => end($dailyPe)['close'],
+            'eps_ttm_terkini' => end($dailyPe)['eps_ttm'],
+            'pe_terkini' => $curPe,
+            'status_valuasi' => $status,
+            'mean_pe' => $meanVal,
+            'standar_deviasi' => $sdVal,
+            'kisaran_wajar' => "{$bandLow} – {$bandHigh}",
+            'persentil' => "{$pctlVal}%",
+            'pita_deviasi_standar' => [
+                '-2sd' => max(0.1, round($meanVal - 2 * $sdVal, 2)),
+                '-1sd' => $bandLow,
+                'mean' => $meanVal,
+                '+1sd' => $bandHigh,
+                '+2sd' => round($meanVal + 2 * $sdVal, 2),
+            ]
+        ];
     }
 
     private function calculateMedian(array $arr): float
