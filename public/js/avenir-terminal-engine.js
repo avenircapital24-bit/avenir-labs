@@ -9285,11 +9285,11 @@ const _IDX_MONTHLY_PE = {
     { t: '2025-03-31', v: 12.20 }, { t: '2025-06-30', v: 13.50 }, { t: '2025-09-30', v: 14.80 }, { t: '2025-12-31', v: 15.20 },
     { t: '2026-03-31', v: 15.40 }, { t: '2026-06-30', v: 15.60 }, { t: '2026-09-18', v: 15.84 }
   ],
-  'Electric Utilities': [ // Sub-Sektor Electric Utilities (PGEO, POWR, KEEN, ARKORA)
-    { t: '2021-12-31', v: 22.50 }, { t: '2022-12-31', v: 20.60 }, { t: '2023-12-31', v: 18.50 },
-    { t: '2024-03-31', v: 19.40 }, { t: '2024-06-30', v: 17.20 }, { t: '2024-09-30', v: 16.40 }, { t: '2024-12-31', v: 16.00 },
-    { t: '2025-03-31', v: 15.20 }, { t: '2025-06-30', v: 16.90 }, { t: '2025-09-30', v: 18.50 }, { t: '2025-12-31', v: 19.00 },
-    { t: '2026-03-31', v: 19.30 }, { t: '2026-06-30', v: 19.50 }, { t: '2026-09-18', v: 20.88 }
+  'Electric Utilities': [ // Sub-Sektor Electric Utilities (PGEO, BREN, POWR, KEEN, ARKO)
+    { t: '2021-12-31', v: 16.50 }, { t: '2022-12-31', v: 15.20 }, { t: '2023-12-31', v: 15.80 },
+    { t: '2024-03-31', v: 16.40 }, { t: '2024-06-30', v: 15.20 }, { t: '2024-09-30', v: 14.80 }, { t: '2024-12-31', v: 14.20 },
+    { t: '2025-03-31', v: 16.50 }, { t: '2025-06-30', v: 78.50 }, { t: '2025-09-30', v: 68.20 }, { t: '2025-12-31', v: 72.40 },
+    { t: '2026-03-31', v: 75.10 }, { t: '2026-06-30', v: 70.80 }, { t: '2026-09-18', v: 72.88 }
   ],
   'K': [{ t: '2021-12-31', v: 13.20 }, { t: '2023-12-31', v: 11.80 }, { t: '2026-09-18', v: 10.80 }]
 };
@@ -9694,7 +9694,7 @@ function drawValuation(code) {
       band ? { label: 'Kisaran wajar', data: S.dates.map(() => band[1]), borderColor: 'transparent', backgroundColor: 'rgba(255,255,255,0.06)', pointRadius: 0, fill: '+1', yAxisID: 'y' } : null,
       band ? { label: '_lo', data: S.dates.map(() => band[0]), borderColor: 'transparent', pointRadius: 0, fill: false, yAxisID: 'y' } : null,
       { 
-        label: code, 
+        label: code + ' (kiri)', 
         data: arr, 
         borderColor: '#FFFFFF', 
         borderWidth: 2.2, 
@@ -9715,7 +9715,7 @@ function drawValuation(code) {
         yAxisID: 'y' 
       } : null,
       (subHist && !isSubIdentical) ? { 
-        label: subLabel, 
+        label: subLabel + ' (kanan)', 
         data: subHist, 
         borderColor: '#5FB48C', 
         borderWidth: 1.6, 
@@ -9724,7 +9724,7 @@ function drawValuation(code) {
         yAxisID: 'y1' 
       } : null,
       secHist ? { 
-        label: (isMobile ? secLabel : 'Sektor ' + secLabel), 
+        label: (isMobile ? secLabel : 'Sektor ' + secLabel) + ' (kanan)', 
         data: secHist, 
         borderColor: '#D99B6A', 
         borderWidth: 1.5, 
@@ -9733,7 +9733,7 @@ function drawValuation(code) {
         yAxisID: 'y1' 
       } : null,
       mktHist ? { 
-        label: 'IHSG', 
+        label: 'IHSG (kanan)', 
         data: mktHist, 
         borderColor: '#C9A961', 
         borderWidth: 1.5, 
