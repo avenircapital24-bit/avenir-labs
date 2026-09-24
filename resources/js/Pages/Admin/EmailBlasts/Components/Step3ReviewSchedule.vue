@@ -12,6 +12,7 @@ import {
   AlertCircle, 
   AlertTriangle 
 } from '@lucide/vue';
+import EmailBlastDatePicker from './EmailBlastDatePicker.vue';
 
 const props = defineProps({
   form: {
@@ -44,10 +45,23 @@ const emit = defineEmits(['submitForm']);
 
 const sendMode = ref(props.form.scheduled_at ? 'schedule' : 'now');
 
-const onSendModeChange = (mode) => {
+const initScheduledDate = () => {
+  if (!props.form.scheduled_at) {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const yyyy = tomorrow.getFullYear();
+    const mm = String(tomorrow.getMonth() + 1).padStart(2, '0');
+    const dd = String(tomorrow.getDate()).padStart(2, '0');
+    props.form.scheduled_at = `${yyyy}-${mm}-${dd}T09:00`;
+  }
+};
+
+const setSendMode = (mode) => {
   sendMode.value = mode;
   if (mode === 'now') {
     props.form.scheduled_at = '';
+  } else if (mode === 'schedule') {
+    initScheduledDate();
   }
 };
 </script>
@@ -91,6 +105,16 @@ const onSendModeChange = (mode) => {
             </div>
 
             <div class="flex items-center justify-between p-3 rounded-xl bg-[#090d0b] border border-[#1f2e26]">
+              <span class="text-gray-400">Waktu Eksekusi:</span>
+              <span v-if="sendMode === 'now'" class="font-bold text-emerald-400 flex items-center gap-1">
+                <Send class="w-3.5 h-3.5" /> Langsung Sekarang
+              </span>
+              <span v-else class="font-bold text-sky-400 flex items-center gap-1 truncate max-w-[220px]">
+                <Clock class="w-3.5 h-3.5 shrink-0" /> {{ form.scheduled_at ? form.scheduled_at.replace('T', ' ') + ' WIB' : 'Pilih Waktu' }}
+              </span>
+            </div>
+
+            <div class="flex items-center justify-between p-3 rounded-xl bg-[#090d0b] border border-[#1f2e26]">
               <span class="text-gray-400">Deliverability Score:</span>
               <div :class="['px-2 py-0.5 rounded-full text-[11px] font-bold border', spamReport.levelColor]">
                 {{ spamReport.score }} / 100 ({{ spamReport.levelLabel }})
@@ -110,43 +134,59 @@ const onSendModeChange = (mode) => {
           </div>
 
           <div class="space-y-3">
+            <!-- Option 1: Kirim Langsung -->
             <label 
-              @click="onSendModeChange('now')"
               :class="[
-                'p-3.5 rounded-xl border cursor-pointer transition flex items-start gap-3',
-                sendMode === 'now' ? 'bg-emerald-500/10 border-emerald-500/40 text-white' : 'bg-[#090d0b] border-[#1f2e26] text-gray-400 hover:text-white'
+                'p-3.5 rounded-xl border cursor-pointer transition flex items-start gap-3 block',
+                sendMode === 'now' ? 'bg-emerald-500/10 border-emerald-500/40 text-white ring-1 ring-emerald-500/30' : 'bg-[#090d0b] border-[#1f2e26] text-gray-400 hover:text-white'
               ]"
             >
-              <input type="radio" name="send_mode" :checked="sendMode === 'now'" class="mt-0.5 accent-emerald-500" />
-              <div>
-                <span class="text-xs font-bold block">Kirim Langsung Sekarang</span>
+              <input 
+                type="radio" 
+                name="send_mode" 
+                value="now" 
+                v-model="sendMode" 
+                @change="setSendMode('now')" 
+                class="mt-0.5 accent-emerald-500 cursor-pointer" 
+              />
+              <div class="flex-1">
+                <span class="text-xs font-bold block text-gray-100">Kirim Langsung Sekarang</span>
                 <p class="text-[11px] text-gray-400 mt-0.5">Email akan segera diproses dan dikirim via Brevo API secara realtime.</p>
               </div>
             </label>
 
-            <label 
-              @click="onSendModeChange('schedule')"
+            <!-- Option 2: Jadwalkan Waktu Tertentu -->
+            <div 
               :class="[
-                'p-3.5 rounded-xl border cursor-pointer transition flex items-start gap-3',
-                sendMode === 'schedule' ? 'bg-emerald-500/10 border-emerald-500/40 text-white' : 'bg-[#090d0b] border-[#1f2e26] text-gray-400 hover:text-white'
+                'p-3.5 rounded-xl border transition',
+                sendMode === 'schedule' ? 'bg-[#090d0b] border-emerald-500/50 ring-1 ring-emerald-500/30 text-white' : 'bg-[#090d0b] border-[#1f2e26] text-gray-400 hover:text-white'
               ]"
             >
-              <input type="radio" name="send_mode" :checked="sendMode === 'schedule'" class="mt-0.5 accent-emerald-500" />
-              <div>
-                <span class="text-xs font-bold block">Jadwalkan Waktu Tertentu</span>
-                <p class="text-[11px] text-gray-400 mt-0.5">Simpan jadwal dan sistem akan otomatis mengirimkannya sesuai waktu yang ditentukan.</p>
-              </div>
-            </label>
-          </div>
+              <label class="flex items-start gap-3 cursor-pointer">
+                <input 
+                  type="radio" 
+                  name="send_mode" 
+                  value="schedule" 
+                  v-model="sendMode" 
+                  @change="setSendMode('schedule')" 
+                  class="mt-0.5 accent-emerald-500 cursor-pointer" 
+                />
+                <div class="flex-1">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold block text-gray-100">Jadwalkan Waktu Tertentu</span>
+                    <span v-if="sendMode === 'schedule'" class="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20">
+                      Aktif
+                    </span>
+                  </div>
+                  <p class="text-[11px] text-gray-400 mt-0.5">Tentukan tanggal dan jam pengiriman email otomatis.</p>
+                </div>
+              </label>
 
-          <!-- Date Time Picker for Scheduling -->
-          <div v-if="sendMode === 'schedule'" class="p-3.5 bg-[#090d0b] rounded-xl border border-[#1f2e26] space-y-2">
-            <label class="block text-xs font-semibold text-gray-300">Tentukan Tanggal & Jam Pengiriman:</label>
-            <input 
-              v-model="form.scheduled_at" 
-              type="datetime-local" 
-              class="w-full bg-[#121815] border border-[#1f2e26] rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500"
-            />
+              <!-- Date & Time Picker Component -->
+              <div v-if="sendMode === 'schedule'" class="mt-2">
+                <EmailBlastDatePicker v-model="form.scheduled_at" />
+              </div>
+            </div>
           </div>
 
           <!-- Action Buttons -->
