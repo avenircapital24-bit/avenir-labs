@@ -1854,32 +1854,50 @@ class BuildTerminalDataCommand extends Command
         $idxDataObj = [];
         foreach ($groupStocks as $gKey => $stocks) {
             $closeSeries = [];
-            $lastKnownPrices = [];
-            $baseCap = null;
+            $currentIndex = 1000.0;
+            $prevPrices = [];
 
             foreach ($dates as $dIdx => $d) {
-                $totalCap = 0;
+                if ($dIdx === 0) {
+                    foreach ($stocks as $st) {
+                        $code = $st['code'];
+                        if (isset($riskDataMap[$code]['close'][0]) && $riskDataMap[$code]['close'][0] > 0) {
+                            $prevPrices[$code] = (float)$riskDataMap[$code]['close'][0];
+                        }
+                    }
+                    $closeSeries[] = round($currentIndex, 2);
+                    continue;
+                }
+
+                $capToday = 0;
+                $capYesterday = 0;
+                $currentPrices = [];
+
                 foreach ($stocks as $st) {
                     $code = $st['code'];
                     $sh = $st['shares'];
                     if (isset($riskDataMap[$code]['close'][$dIdx]) && $riskDataMap[$code]['close'][$dIdx] > 0) {
-                        $lastKnownPrices[$code] = (float)$riskDataMap[$code]['close'][$dIdx];
+                        $currentPrices[$code] = (float)$riskDataMap[$code]['close'][$dIdx];
                     }
-                    if (isset($lastKnownPrices[$code])) {
-                        $totalCap += $lastKnownPrices[$code] * $sh;
+
+                    if (isset($currentPrices[$code]) && isset($prevPrices[$code]) && $prevPrices[$code] > 0) {
+                        $capToday += $currentPrices[$code] * $sh;
+                        $capYesterday += $prevPrices[$code] * $sh;
                     }
                 }
 
-                if ($baseCap === null && $totalCap > 0) {
-                    $baseCap = $totalCap;
+                if ($capYesterday > 0 && $capToday > 0) {
+                    $dailyReturn = $capToday / $capYesterday;
+                    if ($dailyReturn > 0.5 && $dailyReturn < 2.0) {
+                        $currentIndex *= $dailyReturn;
+                    }
                 }
 
-                if ($baseCap !== null && $baseCap > 0) {
-                    $idxVal = round(1000 * ($totalCap / $baseCap), 2);
-                } else {
-                    $idxVal = 1000.0;
+                $closeSeries[] = round($currentIndex, 2);
+
+                foreach ($currentPrices as $c => $px) {
+                    $prevPrices[$c] = $px;
                 }
-                $closeSeries[] = $idxVal;
             }
 
             $idxDataObj[$gKey] = [

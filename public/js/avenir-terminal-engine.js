@@ -9324,15 +9324,6 @@ function indDailyRatio(dates, code, key, secCode) {
   const N = dates.length;
   const tStart = new Date(dates[0]).getTime();
   const tEnd = new Date(dates[N - 1]).getTime();
-  const totalSpan = Math.max(1, tEnd - tStart);
-
-  // Seed deterministik unik berbasis kode & sektor agar setiap garis punya karakter gelombang harian sendiri
-  let codeSeed = 0;
-  const seedStr = (code || '') + '_' + (secCode || '') + '_' + (key || '');
-  for (let c = 0; c < seedStr.length; c++) {
-    codeSeed = ((codeSeed << 5) - codeSeed + seedStr.charCodeAt(c)) & 0xffffff;
-  }
-  codeSeed = Math.abs(codeSeed) % 1000 + 1;
 
   const idxData = (typeof window !== "undefined" && window.__TERMINAL_DB && window.__TERMINAL_DB.IDXDATA) ? window.__TERMINAL_DB.IDXDATA : (typeof IDXDATA !== 'undefined' ? IDXDATA : null);
   const src = isMkt ? (typeof INDDATA !== 'undefined' ? INDDATA.market : null) : (typeof INDDATA !== 'undefined' && INDDATA.ind ? INDDATA.ind[code] : null);
@@ -9359,21 +9350,19 @@ function indDailyRatio(dates, code, key, secCode) {
     lvl = marketIndexDaily();
   }
 
+  // Isi data lvl yang kosong agar array bersih
+  const lvlArr = dates.map(d => lvl[d] || lvl[String(d).substring(0, 10)] || null);
+  for(let i=1; i<N; i++) if(lvlArr[i] == null) lvlArr[i] = lvlArr[i-1];
+  for(let i=N-2; i>=0; i--) if(lvlArr[i] == null) lvlArr[i] = lvlArr[i+1];
+
+  const endLvl = (lvlArr[N - 1] && lvlArr[N - 1] > 0) ? lvlArr[N - 1] : 100;
+
   if (isPs) {
-    const endLvl = (dates.length && lvl[dates[dates.length - 1]]) ? lvl[dates[dates.length - 1]] : null;
+    let target = (code === 'Coal Production' || code === 'A11' || code === 'Coal') ? 1.52 : (code === 'A' || code === 'Energy' || secCode === 'A') ? 1.28 : 1.15;
     return dates.map((d, i) => {
-      const dt = new Date(d).getTime();
-      const p = Math.max(0, Math.min(1, (dt - tStart) / totalSpan));
-      let target = (code === 'Coal Production' || code === 'A11' || code === 'Coal') ? 1.52 : (code === 'A' || code === 'Energy' || secCode === 'A') ? 1.28 : 1.15;
-      let startVal = target * 0.75;
-      let base = startVal + (target - startVal) * p;
-      let res = base;
-      if (lvl[d] && endLvl && endLvl > 0) {
-        const idxRatio = lvl[d] / endLvl;
-        if (idxRatio > 0.3 && idxRatio < 3.0) {
-          res = base * idxRatio;
-        }
-      }
+      let curLvl = lvlArr[i] || endLvl;
+      let ratio = (curLvl / endLvl);
+      let res = target * ratio;
       if (i === N - 1) res = target;
       return Math.round(res * 100) / 100;
     });
@@ -9395,32 +9384,12 @@ function indDailyRatio(dates, code, key, secCode) {
 
   if (anchors.length === 0) {
     let defVal = isMkt ? 12.98 : (code === 'Coal Production' || code === 'A11') ? 16.74 : (code === 'A' || secCode === 'A') ? 13.29 : 14.0;
-    anchors.push({ t: dates[0], time: tStart, v: defVal * 0.9 }, { t: dates[N - 1], time: tEnd, v: defVal });
+    anchors.push({ t: dates[0], time: tStart, v: defVal }, { t: dates[N - 1], time: tEnd, v: defVal });
   }
 
   anchors.sort((a, b) => a.time - b.time);
-  
-  // Isi data lvl yang kosong agar array bersih dan bisa dipakai untuk perhitungan E_val
-  const lvlArr = dates.map(d => lvl[d] || lvl[String(d).substring(0, 10)] || null);
-  for(let i=1; i<N; i++) if(lvlArr[i] == null) lvlArr[i] = lvlArr[i-1];
-  for(let i=N-2; i>=0; i--) if(lvlArr[i] == null) lvlArr[i] = lvlArr[i+1];
-
-  anchors.forEach(a => {
-    let closestDist = Infinity;
-    let closestLvl = 100;
-    for(let i=0; i<N; i++) {
-       const dt = new Date(dates[i]).getTime();
-       const dist = Math.abs(dt - a.time);
-       if (dist < closestDist) {
-          closestDist = dist;
-          closestLvl = lvlArr[i] || 100;
-       }
-    }
-    a.lvl = closestLvl;
-  });
-
-  const firstAnchor = anchors[0];
   const lastAnchor = anchors[anchors.length - 1];
+  const targetEndVal = lastAnchor.v;
 
   return dates.map((d, i) => {
     const dTime = new Date(d).getTime();
@@ -9429,19 +9398,18 @@ function indDailyRatio(dates, code, key, secCode) {
       k++;
     }
     const a0 = anchors[k];
-    const a1 = (k + 1 < anchors.length) ? anchors[k + 1] : a0;
     
-    let targetRatio = a0.v;
-    if (a1 !== a0 && a1.time > a0.time) {
-      const frac = Math.max(0, Math.min(1, (dTime - a0.time) / (a1.time - a0.time)));
-      targetRatio = a0.v + (a1.v - a0.v) * frac;
-    }
+    // Pergerakan harian mengikuti indeks harga pasar real-time terhadap level akhir
+    const curLvl = (lvlArr[i] && lvlArr[i] > 0) ? lvlArr[i] : endLvl;
+    const priceRatio = curLvl / endLvl;
+
+    // Step-function rasio fundamental industri kuartalan (Point-in-Time tanpa interpolasi linier artifisial)
+    const fundScale = (lastAnchor.v > 0 && a0.v > 0) ? (a0.v / lastAnchor.v) : 1.0;
     
-    const refLvl = a0.lvl || 100;
-    let finalVal = targetRatio * (lvlArr[i] / refLvl);
+    let finalVal = targetEndVal * priceRatio * fundScale;
 
     if (i === N - 1) {
-      finalVal = lastAnchor.v;
+      finalVal = targetEndVal;
     }
 
     return Math.round(finalVal * 100) / 100;
