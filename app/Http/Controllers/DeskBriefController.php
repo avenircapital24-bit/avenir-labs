@@ -273,6 +273,19 @@ class DeskBriefController extends Controller
                     $copy->bvps = round((float)$copy->bvps * ($isUsd ? $rate : 1.0), 2);
                 }
 
+                // Revenue adjustment for Banking/Financial sector where only Non-Interest Income was saved into revenue
+                $opValConv = isset($copy->operating_profit) ? (float)$copy->operating_profit : null;
+                $niValConv = isset($copy->net_profit) ? (float)$copy->net_profit : null;
+                $revValConv = isset($copy->revenue) ? (float)$copy->revenue : null;
+
+                if ($opValConv !== null && $opValConv > 0) {
+                    if ($revValConv === null || $revValConv <= 0) {
+                        $copy->revenue = $opValConv;
+                    } elseif ($revValConv < $opValConv || ($niValConv !== null && $revValConv < $niValConv)) {
+                        $copy->revenue = round($opValConv + $revValConv, 2);
+                    }
+                }
+
                 return $copy;
             };
 

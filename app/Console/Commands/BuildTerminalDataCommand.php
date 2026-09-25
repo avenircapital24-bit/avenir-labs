@@ -691,9 +691,16 @@ class BuildTerminalDataCommand extends Command
                         $cRec->$fld = $toB($fItem->$fld, $cCurr, $fItem->year, $cUnit, $fItem);
                     }
                 }
-                // Fallback for Financial / Multifinance / Bank companies where revenue is 0/null but operating_profit > 0
-                if ((!isset($cRec->revenue) || $cRec->revenue === null || (float)$cRec->revenue <= 0) && isset($cRec->operating_profit) && (float)$cRec->operating_profit > 0) {
-                    $cRec->revenue = $cRec->operating_profit;
+                // Fallback & adjustment for Financial / Multifinance / Bank companies where revenue is 0/null or less than operating/net profit
+                $opVal = isset($cRec->operating_profit) ? (float)$cRec->operating_profit : null;
+                $niVal = isset($cRec->net_profit) ? (float)$cRec->net_profit : null;
+                $revVal = isset($cRec->revenue) ? (float)$cRec->revenue : null;
+                if ($opVal !== null && $opVal > 0) {
+                    if ($revVal === null || $revVal <= 0) {
+                        $cRec->revenue = $opVal;
+                    } elseif ($revVal < $opVal || ($niVal !== null && $revVal < $niVal)) {
+                        $cRec->revenue = round($opVal + $revVal, 2);
+                    }
                 }
                 $allFinConverted[] = $cRec;
             }
@@ -722,6 +729,16 @@ class BuildTerminalDataCommand extends Command
                 foreach ($allFinFields as $fld) {
                     if (isset($aItem->$fld) && $aItem->$fld !== null) {
                         $aRec->$fld = $toB($aItem->$fld, $aCurr, $aItem->year, $aUnit, $aItem);
+                    }
+                }
+                $opAnn = isset($aRec->operating_profit) ? (float)$aRec->operating_profit : null;
+                $niAnn = isset($aRec->net_profit) ? (float)$aRec->net_profit : null;
+                $revAnn = isset($aRec->revenue) ? (float)$aRec->revenue : null;
+                if ($opAnn !== null && $opAnn > 0) {
+                    if ($revAnn === null || $revAnn <= 0) {
+                        $aRec->revenue = $opAnn;
+                    } elseif ($revAnn < $opAnn || ($niAnn !== null && $revAnn < $niAnn)) {
+                        $aRec->revenue = round($opAnn + $revAnn, 2);
                     }
                 }
                 $annByYear[$aItem->year] = $aRec;

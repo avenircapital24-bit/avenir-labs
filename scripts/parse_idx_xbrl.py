@@ -127,7 +127,11 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
                         return float(v) * unit_multiplier
         return None
 
-    revenue = get_val_exact(is_items, ['Penjualan dan pendapatan usaha', 'Pendapatan usaha', 'Pendapatan operasional', 'Penjualan'])
+    revenue = get_val_exact(is_items, [
+        'Jumlah pendapatan operasional', 'Jumlah pendapatan',
+        'Penjualan dan pendapatan usaha', 'Pendapatan usaha', 'Pendapatan operasional',
+        'Total operating income', 'Total revenue', 'Operating income', 'Penjualan'
+    ])
     gross_profit = get_val_exact(is_items, ['Jumlah laba bruto', 'Laba bruto'])
     op_profit = get_val_exact(is_items, ['Jumlah laba (rugi) usaha', 'Laba (rugi) usaha', 'Jumlah laba (rugi) operasional', 'Laba (rugi) operasional', 'Operating profit', 'Operating income'])
     profit_before_tax = get_val_exact(is_items, ['Jumlah laba (rugi) sebelum pajak penghasilan', 'Laba (rugi) sebelum pajak penghasilan', 'Jumlah laba (rugi) sebelum pajak', 'Laba (rugi) sebelum pajak', 'Profit (loss) before tax'])
@@ -136,6 +140,13 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
         
     net_profit = get_val_exact(is_items, ['Jumlah laba (rugi) periode berjalan', 'Jumlah laba (rugi)', 'Laba (rugi) periode berjalan'])
     net_profit_parent = get_val_exact(is_items, ['Laba (rugi) yang dapat diatribusikan ke entitas induk', 'Laba (rugi) yang dapat diatribusikan kepada pemilik entitas induk', 'Jumlah laba yang diatribusikan kepada entitas induk']) or net_profit
+    
+    # Financial / Banking sector adjustment: if revenue is missing or less than operating/net profit
+    if op_profit is not None and op_profit > 0:
+        if revenue is None or revenue <= 0:
+            revenue = op_profit
+        elif revenue < op_profit or (net_profit is not None and revenue < net_profit):
+            revenue = op_profit + revenue
     
     selling_expenses = get_val_exact(is_items, ['Beban penjualan', 'Beban pemasaran', 'Selling expenses', 'Marketing expenses'])
     general_admin_expenses = get_val_exact(is_items, ['Beban umum dan administrasi', 'General and administrative expenses', 'Administrative expenses'])
