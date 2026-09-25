@@ -9513,11 +9513,12 @@ function valSeries(code) {
         k--;
       }
       if (k >= 0) {
+        // P4: EPS null (data hilang) → cari mundur; EPS negatif (rugi) → ambil apa adanya → P/E = null
         let eIdx = k;
-        while (eIdx >= 0 && (avail[eIdx].eps == null || avail[eIdx].eps <= 0)) {
+        while (eIdx >= 0 && avail[eIdx].eps == null) {
           eIdx--;
         }
-        if (eIdx >= 0) activeEps = avail[eIdx].eps;
+        if (eIdx >= 0) activeEps = avail[eIdx].eps; // bisa negatif → curPe akan null
 
         let bIdx = k;
         while (bIdx >= 0 && (avail[bIdx].bv == null || avail[bIdx].bv <= 0)) {
