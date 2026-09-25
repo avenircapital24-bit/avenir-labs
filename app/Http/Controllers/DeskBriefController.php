@@ -279,6 +279,29 @@ class DeskBriefController extends Controller
             $annual = $annualRaw->map($convertRecord);
             $quarterlyConverted = $quarterlyRaw->map($convertRecord);
 
+            // Resilient fallback: If $annual is missing entries for certain years, synthesize from Q4 (cumulative 12M) records
+            $existingAnnualYears = $annual->pluck('year')->map(fn($y) => (int)$y)->toArray();
+            $q4Records = $quarterlyRaw->filter(function ($r) {
+                $qStr = strtoupper(trim((string)($r->quarter ?? $r->period ?? '')));
+                return str_contains($qStr, 'Q4') || str_contains($qStr, '-12-') || str_contains($qStr, 'FY');
+            });
+
+            $synthesizedAnnual = collect();
+            foreach ($q4Records as $q4) {
+                $y = (int)$q4->year;
+                if (!in_array($y, $existingAnnualYears)) {
+                    $cloned = clone $q4;
+                    $cloned->period_type = 'Annual';
+                    $cloned->quarter = 'FY';
+                    $synthesizedAnnual->push($cloned);
+                    $existingAnnualYears[] = $y;
+                }
+            }
+
+            if ($synthesizedAnnual->count() > 0) {
+                $annual = $annual->concat($synthesizedAnnual->map($convertRecord))->sortByDesc('year')->values();
+            }
+
             $getQuarterNum = function ($rec) {
                 $qStr = strtoupper(trim((string)($rec->quarter ?? $rec->period ?? '')));
                 if (str_contains($qStr, 'Q1') || str_contains($qStr, '-03-')) return 1;
