@@ -1,4 +1,4 @@
-import { EMAIL_FONT_FAMILY } from './constants';
+import { EMAIL_FONT_FAMILY, getThemeConfig, getStandardEmailHeader, getStandardEmailFooter } from './constants';
 
 export const BLOCK_TYPES = [
   {
@@ -85,9 +85,9 @@ export function createDefaultBlock(type) {
         id,
         type: 'title',
         props: {
-          text: 'Some title here',
-          align: 'left', // 'left' | 'center' | 'right'
-          size: '24px',
+          text: 'Judul Publikasi Riset',
+          align: 'left',
+          size: '22px',
           color: '#ffffff',
           badge: ''
         }
@@ -98,7 +98,7 @@ export function createDefaultBlock(type) {
         id,
         type: 'text',
         props: {
-          content: 'Dear Customer,\n\nBerikut adalah informasi penting mengenai pembaruan riset pasar modal terkini dari tim analis Avenir.\n\nBest regards,\nYour Company'
+          content: 'Halo {{name}},\n\nBerikut adalah informasi penting mengenai pembaruan riset pasar modal terkini dari tim analis Avenir.\n\nSalam,\nTim Avenir Research'
         }
       };
 
@@ -107,11 +107,11 @@ export function createDefaultBlock(type) {
         id,
         type: 'button',
         props: {
-          label: 'Call to action',
+          label: 'Baca Riset di Platform',
           url: 'https://researchavenir.com',
-          align: 'center', // 'center' | 'left' | 'right'
-          backgroundColor: '#0284c7', // Sky-blue as in Brevo screenshot or Emerald #10b981
-          textColor: '#ffffff',
+          align: 'center',
+          backgroundColor: '#10b981',
+          textColor: '#06120d',
           borderRadius: '4px',
           fullWidth: true
         }
@@ -123,7 +123,7 @@ export function createDefaultBlock(type) {
         type: 'image',
         props: {
           url: 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=800&q=80',
-          alt: 'Image description',
+          alt: 'Grafik Riset Saham',
           caption: '',
           linkUrl: 'https://researchavenir.com'
         }
@@ -146,9 +146,9 @@ export function createDefaultBlock(type) {
         id,
         type: 'dynamic',
         props: {
-          title: 'Catatan Riset & Valuasi:',
-          content: 'PBV 1.4x dengan estimasi target harga konsensus Rp 11.500 (+18% upside).',
-          variant: 'emerald' // 'emerald' | 'sky' | 'amber' | 'dark'
+          title: 'Catatan Analis:',
+          content: 'PBV 1.4x dengan estimasi target harga konsensus Rp 11.500 (+18% potensi pertumbuhan).',
+          variant: 'emerald'
         }
       };
 
@@ -218,7 +218,7 @@ export function createDefaultBlock(type) {
         id,
         type: 'spacer',
         props: {
-          height: '24px'
+          height: '20px'
         }
       };
 
@@ -242,8 +242,14 @@ export function createDefaultBlock(type) {
   }
 }
 
+/**
+ * Mendapatkan susunan visual blocks untuk setiap template preset (18 variasi)
+ */
 export function getBlocksForPresetTemplate(templateId = 'research_report') {
   switch (templateId) {
+    // -------------------------------------------------------------
+    // RISET EMITEN (research)
+    // -------------------------------------------------------------
     case 'research_report':
       return [
         {
@@ -288,54 +294,108 @@ export function getBlocksForPresetTemplate(templateId = 'research_report') {
             align: 'center',
             backgroundColor: '#10b981',
             textColor: '#06120d',
-            borderRadius: '6px',
+            borderRadius: '4px',
             fullWidth: true
           }
         },
         createDefaultBlock('social')
       ];
 
-    case 'market_newsletter':
+    case 'research_light':
       return [
         {
           ...createDefaultBlock('title'),
           props: {
-            text: 'Tinjauan Sentimen Pasar Saham & Arah Arus Modal',
+            text: 'Tinjauan Fundamental & Estimasi Nilai Wajar Saham',
             align: 'left',
             size: '24px',
-            color: '#ffffff',
-            badge: 'WEEKLY MARKET OUTLOOK'
+            color: '#0f172a',
+            badge: 'LAPORAN RISET SAHAM'
           }
         },
         {
           ...createDefaultBlock('text'),
           props: {
-            content: 'Halo {{name}},\n\nMemasuki pekan perdagangan baru, berikut kami rangkum evaluasi pergerakan indeks acuan, dinamika transaksi investor institusi, serta rilis data makroekonomi domestik.'
+            content: 'Halo {{name}},\n\nBerikut rangkuman riset fundamental emiten pilihan yang telah diperbarui oleh tim analis Avenir Research untuk memandu pertimbangan investasi Anda.'
+          }
+        },
+        {
+          ...createDefaultBlock('product'),
+          props: {
+            ticker: 'BMRI',
+            companyName: 'PT Bank Mandiri (Persero) Tbk',
+            targetPrice: 'Rp 7.400',
+            recommendation: 'BUY ON WEAKNESS',
+            description: 'Pertumbuhan kredit korporasi dua digit dengan kualitas aset terjaga kuat.'
           }
         },
         {
           ...createDefaultBlock('dynamic'),
           props: {
-            title: 'Indikator Utama Pasar:',
-            content: 'Net foreign buy tercatat menguat pada sektor perbankan dan infrastruktur telekomunikasi.',
+            title: 'Sorotan Valuasi:',
+            content: 'P/E Band berada pada rentang -1 standar deviasi historis 5 tahun, memberikan margin of safety menarik.',
             variant: 'sky'
           }
         },
         {
           ...createDefaultBlock('button'),
           props: {
-            label: 'Baca Rangkuman Pasar Lengkap',
+            label: 'Pelajari Laporan Riset Saham',
             url: 'https://researchavenir.com/katalog',
             align: 'center',
-            backgroundColor: '#0284c7',
+            backgroundColor: '#059669',
             textColor: '#ffffff',
-            borderRadius: '6px',
+            borderRadius: '4px',
             fullWidth: true
           }
         },
         createDefaultBlock('social')
       ];
 
+    case 'research_formal':
+      return [
+        {
+          ...createDefaultBlock('title'),
+          props: {
+            text: 'Tinjauan Komparasi Sektoral & Analisis Sensitivitas Valuasi',
+            align: 'left',
+            size: '22px',
+            color: '#0f172a',
+            badge: 'EXECUTIVE RESEARCH NOTE'
+          }
+        },
+        {
+          ...createDefaultBlock('text'),
+          props: {
+            content: 'Kepada Yth. {{name}},\n\nBersama ini kami sampaikan ringkasan eksekutif publikasi riset pasar modal berkala dari divisi Research Intelligence Avenir Fortuna Corporindo mengenai implikasi makro terhadap valuasi emiten berkapitalisasi besar.'
+          }
+        },
+        {
+          ...createDefaultBlock('dynamic'),
+          props: {
+            title: 'Metodologi Institusional:',
+            content: 'Model valuasi memperhitungkan perubahan asumsi WACC dan estimasi pertumbuhan arus kas bebas jangka panjang.',
+            variant: 'dark'
+          }
+        },
+        {
+          ...createDefaultBlock('button'),
+          props: {
+            label: 'Akses Dokumen Riset Eksekutif',
+            url: 'https://researchavenir.com/desk-brief',
+            align: 'center',
+            backgroundColor: '#0f172a',
+            textColor: '#ffffff',
+            borderRadius: '4px',
+            fullWidth: true
+          }
+        },
+        createDefaultBlock('social')
+      ];
+
+    // -------------------------------------------------------------
+    // BERITA PASAR (news)
+    // -------------------------------------------------------------
     case 'news_update':
       return [
         {
@@ -355,20 +415,105 @@ export function getBlocksForPresetTemplate(templateId = 'research_report') {
           }
         },
         {
+          ...createDefaultBlock('dynamic'),
+          props: {
+            title: 'Kilas Aksi Korporasi:',
+            content: 'Emiten perbankan dan energi mengumumkan agenda RUPS dan jadwal pembagian dividen interim.',
+            variant: 'sky'
+          }
+        },
+        {
           ...createDefaultBlock('button'),
           props: {
             label: 'Baca Berita Lengkap',
             url: 'https://researchavenir.com/news',
             align: 'center',
-            backgroundColor: '#0284c7',
-            textColor: '#ffffff',
-            borderRadius: '6px',
+            backgroundColor: '#10b981',
+            textColor: '#06120d',
+            borderRadius: '4px',
             fullWidth: true
           }
         },
         createDefaultBlock('social')
       ];
 
+    case 'news_light':
+      return [
+        {
+          ...createDefaultBlock('title'),
+          props: {
+            text: 'Rangkuman Sentimen Global & Agenda Perdagangan Hari Ini',
+            align: 'left',
+            size: '22px',
+            color: '#0f172a',
+            badge: 'MORNING MARKET BRIEF'
+          }
+        },
+        {
+          ...createDefaultBlock('text'),
+          props: {
+            content: 'Selamat Pagi {{name}},\n\nSebelum memulai aktivitas perdagangan hari ini, simak rangkuman sentimen bursa global, pergerakan harga komoditas utama, serta agenda aksi korporasi emiten domestik.'
+          }
+        },
+        {
+          ...createDefaultBlock('dynamic'),
+          props: {
+            title: 'Katalis Perdagangan:',
+            content: 'Penguatan harga komoditas energi dan stabilitas nilai tukar Rupiah berpotensi menopang sentimen IHSG.',
+            variant: 'emerald'
+          }
+        },
+        {
+          ...createDefaultBlock('button'),
+          props: {
+            label: 'Lihat Update Berita Real-Time',
+            url: 'https://researchavenir.com/news',
+            align: 'center',
+            backgroundColor: '#059669',
+            textColor: '#ffffff',
+            borderRadius: '4px',
+            fullWidth: true
+          }
+        },
+        createDefaultBlock('social')
+      ];
+
+    case 'news_formal':
+      return [
+        {
+          ...createDefaultBlock('title'),
+          props: {
+            text: 'Pemberitahuan Keterbukaan Informasi Emiten & Dinamika Regulasi',
+            align: 'left',
+            size: '22px',
+            color: '#0f172a',
+            badge: 'WARTA RESMI PASAR MODAL'
+          }
+        },
+        {
+          ...createDefaultBlock('text'),
+          props: {
+            content: 'Yth. Rekan Investor {{name}},\n\nDivisi Pemberitaan Avenir menyampaikan rekapitulasi keterbukaan informasi resmi emiten dan pengumuman bursa sebagai referensi tata kelola portofolio Anda.'
+          }
+        },
+        {
+          ...createDefaultBlock('button'),
+          props: {
+            label: 'Buka Arsip Berita Resmi',
+            url: 'https://researchavenir.com/news',
+            align: 'center',
+            backgroundColor: '#0f172a',
+            textColor: '#ffffff',
+            borderRadius: '4px',
+            fullWidth: true
+          }
+        },
+        createDefaultBlock('social')
+      ];
+
+    // -------------------------------------------------------------
+    // ARTIKEL EDUKASI (article)
+    // -------------------------------------------------------------
     case 'education_article':
       return [
         {
@@ -378,20 +523,20 @@ export function getBlocksForPresetTemplate(templateId = 'research_report') {
             align: 'left',
             size: '24px',
             color: '#ffffff',
-            badge: 'EDUKASI & STRATEGI'
+            badge: 'EDUKASI & STRATEGI INVESTASI'
           }
         },
         {
           ...createDefaultBlock('text'),
           props: {
-            content: 'Halo {{name}},\n\nDalam berinvestasi saham berbasis fundamental, kemampuan membaca laporan arus kas sering kali memberikan sinyal lebih objektif dibandingkan sekadar laba akrual.'
+            content: 'Halo {{name}},\n\nDalam berinvestasi saham berbasis fundamental, kemampuan membaca laporan arus kas sering kali memberikan sinyal lebih objektif dibandingkan sekadar melihat laba bersih akrual.'
           }
         },
         {
           ...createDefaultBlock('dynamic'),
           props: {
-            title: 'Prinsip Dasar:',
-            content: 'Pertumbuhan pendapatan yang sehat selalu diiringi oleh konversi kas operasional positif dan rasio utang terkontrol.',
+            title: 'Prinsip Kunci:',
+            content: 'Pertumbuhan laba yang sehat selalu diiringi konversi piutang yang lancar dan kas operasional positif.',
             variant: 'emerald'
           }
         },
@@ -403,13 +548,90 @@ export function getBlocksForPresetTemplate(templateId = 'research_report') {
             align: 'center',
             backgroundColor: '#10b981',
             textColor: '#06120d',
-            borderRadius: '6px',
+            borderRadius: '4px',
             fullWidth: true
           }
         },
         createDefaultBlock('social')
       ];
 
+    case 'article_light':
+      return [
+        {
+          ...createDefaultBlock('title'),
+          props: {
+            text: 'Membangun Alokasi Aset Defensif di Tengah Volatilitas Pasar',
+            align: 'left',
+            size: '22px',
+            color: '#0f172a',
+            badge: 'STRATEGI & MANAJEMEN RISIKO'
+          }
+        },
+        {
+          ...createDefaultBlock('text'),
+          props: {
+            content: 'Halo {{name}},\n\nMenghadapi dinamika siklus ekonomi, strategi alokasi aset yang terdisiplin menjadi kunci utama dalam melindungi nilai modal dan menjaga imbal hasil jangka panjang.'
+          }
+        },
+        {
+          ...createDefaultBlock('dynamic'),
+          props: {
+            title: 'Tips Strategis:',
+            content: 'Kombinasikan emiten dengan dividend yield konsisten dan posisi neraca kas bersih (net cash).',
+            variant: 'sky'
+          }
+        },
+        {
+          ...createDefaultBlock('button'),
+          props: {
+            label: 'Baca Panduan Portofolio',
+            url: 'https://researchavenir.com/artikel',
+            align: 'center',
+            backgroundColor: '#059669',
+            textColor: '#ffffff',
+            borderRadius: '4px',
+            fullWidth: true
+          }
+        },
+        createDefaultBlock('social')
+      ];
+
+    case 'article_formal':
+      return [
+        {
+          ...createDefaultBlock('title'),
+          props: {
+            text: 'Evaluasi Tata Kelola Perusahaan (GCG) & Integritas Kualitas Laba',
+            align: 'left',
+            size: '22px',
+            color: '#0f172a',
+            badge: 'KAJIAN TATA KELOLA & ANALISIS'
+          }
+        },
+        {
+          ...createDefaultBlock('text'),
+          props: {
+            content: 'Kepada Rekan Member {{name}},\n\nKami mempersembahkan modul kajian mendalam mengenai kerangka evaluasi tata kelola perusahaan publik dan kehati-hatian dalam menganalisis laba akrual.'
+          }
+        },
+        {
+          ...createDefaultBlock('button'),
+          props: {
+            label: 'Buka Modul Kajian Lengkap',
+            url: 'https://researchavenir.com/artikel',
+            align: 'center',
+            backgroundColor: '#0f172a',
+            textColor: '#ffffff',
+            borderRadius: '4px',
+            fullWidth: true
+          }
+        },
+        createDefaultBlock('social')
+      ];
+
+    // -------------------------------------------------------------
+    // PENAWARAN (promo)
+    // -------------------------------------------------------------
     case 'special_offer':
       return [
         {
@@ -425,14 +647,14 @@ export function getBlocksForPresetTemplate(templateId = 'research_report') {
         {
           ...createDefaultBlock('text'),
           props: {
-            content: 'Halo {{name}},\n\nDapatkan akses tanpa batas ke seluruh direktori analisis independen dan kalkulator valuasi fundamental melalui Membership Pro Avenir Research.'
+            content: 'Halo {{name}},\n\nDapatkan akses tanpa batas ke seluruh direktori analisis independen dan alat bantu evaluasi fundamental pasar modal melalui program Keanggotaan Pro Avenir Research.'
           }
         },
         {
           ...createDefaultBlock('dynamic'),
           props: {
-            title: 'Penawaran Terbatas:',
-            content: 'Gunakan kode promo AVENIRPRO untuk mendapatkan diskon khusus paket tahunan.',
+            title: 'Keuntungan Akses Pro:',
+            content: 'Laporan riset emiten mendalam, kalkulator valuasi terintegrasi, dan direktori data historis 10 tahun.',
             variant: 'amber'
           }
         },
@@ -444,13 +666,82 @@ export function getBlocksForPresetTemplate(templateId = 'research_report') {
             align: 'center',
             backgroundColor: '#10b981',
             textColor: '#06120d',
-            borderRadius: '6px',
+            borderRadius: '4px',
             fullWidth: true
           }
         },
         createDefaultBlock('social')
       ];
 
+    case 'promo_light':
+      return [
+        {
+          ...createDefaultBlock('title'),
+          props: {
+            text: 'Solusi Lengkap Analisis Saham Fundamental untuk Keputusan Investasi',
+            align: 'left',
+            size: '22px',
+            color: '#0f172a',
+            badge: 'UPGRADE KEANGGOTAAN'
+          }
+        },
+        {
+          ...createDefaultBlock('text'),
+          props: {
+            content: 'Halo {{name}},\n\nMaksimalkan proses analisa fundamental saham Anda dengan alat riset terpadu yang dirancang khusus untuk mempermudah identifikasi emiten berkualitas.'
+          }
+        },
+        {
+          ...createDefaultBlock('button'),
+          props: {
+            label: 'Aktivasi Akses Pro Sekarang',
+            url: 'https://researchavenir.com/subscription',
+            align: 'center',
+            backgroundColor: '#059669',
+            textColor: '#ffffff',
+            borderRadius: '4px',
+            fullWidth: true
+          }
+        },
+        createDefaultBlock('social')
+      ];
+
+    case 'promo_formal':
+      return [
+        {
+          ...createDefaultBlock('title'),
+          props: {
+            text: 'Layanan Terminal Riset & Integrasi Data Keuangan Institusional',
+            align: 'left',
+            size: '22px',
+            color: '#0f172a',
+            badge: 'SOLUSI INSTITUSI & ENTERPRISE'
+          }
+        },
+        {
+          ...createDefaultBlock('text'),
+          props: {
+            content: 'Kepada Yth. Manajemen & Tim Pengelola Dana,\n\nAvenir Fortuna Corporindo menyediakan paket layanan enterprise yang dirancang khusus untuk memenuhi kebutuhan data riset dan model valuasi bagi pelaku industri pasar modal.'
+          }
+        },
+        {
+          ...createDefaultBlock('button'),
+          props: {
+            label: 'Jadwalkan Konsultasi Institusi',
+            url: 'https://researchavenir.com/subscription',
+            align: 'center',
+            backgroundColor: '#0f172a',
+            textColor: '#ffffff',
+            borderRadius: '4px',
+            fullWidth: true
+          }
+        },
+        createDefaultBlock('social')
+      ];
+
+    // -------------------------------------------------------------
+    // WEBINAR (webinar)
+    // -------------------------------------------------------------
     case 'webinar_invitation':
       return [
         {
@@ -466,7 +757,15 @@ export function getBlocksForPresetTemplate(templateId = 'research_report') {
         {
           ...createDefaultBlock('text'),
           props: {
-            content: 'Halo {{name}},\n\nKami mengundang Anda menghadiri sesi diskusi daring interaktif bersama tim riset Avenir guna membahas perkembangan pasar terkini secara objektif.'
+            content: 'Halo {{name}},\n\nKami mengundang Anda untuk menghadiri sesi diskusi daring interaktif bersama tim riset Avenir guna membahas perkembangan pasar terkini secara objektif.'
+          }
+        },
+        {
+          ...createDefaultBlock('video'),
+          props: {
+            title: 'Sesi Diskusi Prospek Saham 2026',
+            videoUrl: 'https://researchavenir.com',
+            thumbnailUrl: 'https://images.unsplash.com/photo-1590283603385-17ffb3a7f29f?auto=format&fit=crop&w=800&q=80'
           }
         },
         {
@@ -477,13 +776,90 @@ export function getBlocksForPresetTemplate(templateId = 'research_report') {
             align: 'center',
             backgroundColor: '#10b981',
             textColor: '#06120d',
-            borderRadius: '6px',
+            borderRadius: '4px',
             fullWidth: true
           }
         },
         createDefaultBlock('social')
       ];
 
+    case 'webinar_light':
+      return [
+        {
+          ...createDefaultBlock('title'),
+          props: {
+            text: 'Workshop Praktis: Membedah Laporan Keuangan Saham',
+            align: 'left',
+            size: '22px',
+            color: '#0f172a',
+            badge: 'WORKSHOP EDUKASI ONLINE'
+          }
+        },
+        {
+          ...createDefaultBlock('text'),
+          props: {
+            content: 'Halo {{name}},\n\nTingkatkan literasi analisis fundamental Anda melalui sesi workshop daring terstruktur bersama tim analis riset Avenir.'
+          }
+        },
+        {
+          ...createDefaultBlock('dynamic'),
+          props: {
+            title: 'Jadwal Acara:',
+            content: 'Sabtu, 10.00 - 12.00 WIB (Live via Zoom). Termasuk lembar kerja spreadsheet dan rekaman sesi.',
+            variant: 'sky'
+          }
+        },
+        {
+          ...createDefaultBlock('button'),
+          props: {
+            label: 'Amankan Kursi Workshop',
+            url: 'https://researchavenir.com',
+            align: 'center',
+            backgroundColor: '#059669',
+            textColor: '#ffffff',
+            borderRadius: '4px',
+            fullWidth: true
+          }
+        },
+        createDefaultBlock('social')
+      ];
+
+    case 'webinar_formal':
+      return [
+        {
+          ...createDefaultBlock('title'),
+          props: {
+            text: 'Undangan Menghadiri Forum Tahunan Prospek Pasar Modal',
+            align: 'left',
+            size: '22px',
+            color: '#0f172a',
+            badge: 'SURAT UNDANGAN RESMI'
+          }
+        },
+        {
+          ...createDefaultBlock('text'),
+          props: {
+            content: 'Kepada Yth. Rekan Investor & Profesional {{name}},\n\nDengan hormat, kami mengundang Bapak/Ibu untuk hadir sebagai peserta dalam forum diskusi berkala yang diselenggarakan oleh Avenir Research.'
+          }
+        },
+        {
+          ...createDefaultBlock('button'),
+          props: {
+            label: 'Konfirmasi Kehadiran Peserta',
+            url: 'https://researchavenir.com',
+            align: 'center',
+            backgroundColor: '#0f172a',
+            textColor: '#ffffff',
+            borderRadius: '4px',
+            fullWidth: true
+          }
+        },
+        createDefaultBlock('social')
+      ];
+
+    // -------------------------------------------------------------
+    // PENGUMUMAN (announcement)
+    // -------------------------------------------------------------
     case 'formal_letter':
       return [
         {
@@ -499,7 +875,7 @@ export function getBlocksForPresetTemplate(templateId = 'research_report') {
         {
           ...createDefaultBlock('text'),
           props: {
-            content: 'Halo {{name}},\n\nDalam rangka meningkatkan kecepatan pemrosesan data dan stabilitas akses direktori riset, kami menyampaikan informasi pembaruan sistem platform Avenir.'
+            content: 'Halo {{name}},\n\nDalam rangka meningkatkan kecepatan pemrosesan data dan stabilitas akses direktori riset, kami menyampaikan informasi pembaruan sistem pada platform Avenir Research.'
           }
         },
         {
@@ -508,9 +884,75 @@ export function getBlocksForPresetTemplate(templateId = 'research_report') {
             label: 'Kunjungi Platform Avenir',
             url: 'https://researchavenir.com',
             align: 'center',
-            backgroundColor: '#0284c7',
+            backgroundColor: '#10b981',
+            textColor: '#06120d',
+            borderRadius: '4px',
+            fullWidth: true
+          }
+        },
+        createDefaultBlock('social')
+      ];
+
+    case 'announcement_light':
+      return [
+        {
+          ...createDefaultBlock('title'),
+          props: {
+            text: 'Informasi Pemeliharaan Rutin & Optimalisasi Server',
+            align: 'left',
+            size: '22px',
+            color: '#0f172a',
+            badge: 'PEMELIHARAAN SISTEM'
+          }
+        },
+        {
+          ...createDefaultBlock('text'),
+          props: {
+            content: 'Halo {{name}},\n\nKami menginformasikan bahwa tim teknis akan melakukan pemeliharaan server terjadwal guna memperkuat ketahanan infrastruktur platform.'
+          }
+        },
+        {
+          ...createDefaultBlock('button'),
+          props: {
+            label: 'Cek Status Layanan',
+            url: 'https://researchavenir.com',
+            align: 'center',
+            backgroundColor: '#059669',
             textColor: '#ffffff',
-            borderRadius: '6px',
+            borderRadius: '4px',
+            fullWidth: true
+          }
+        },
+        createDefaultBlock('social')
+      ];
+
+    case 'announcement_formal':
+      return [
+        {
+          ...createDefaultBlock('title'),
+          props: {
+            text: 'Surat Edaran Penyesuaian Ketentuan Layanan & Tata Kelola Data',
+            align: 'left',
+            size: '22px',
+            color: '#0f172a',
+            badge: 'SURAT EDARAN RESMI MANAJEMEN'
+          }
+        },
+        {
+          ...createDefaultBlock('text'),
+          props: {
+            content: 'Kepada Seluruh Pengguna Layanan Avenir {{name}},\n\nMelalui surat edaran resmi ini, manajemen PT Avenir Fortuna Corporindo menyampaikan penyesuaian pada dokumen Ketentuan Layanan dan Kebijakan Privasi Platform.'
+          }
+        },
+        {
+          ...createDefaultBlock('button'),
+          props: {
+            label: 'Pelajari Dokumen Ketentuan Resmi',
+            url: 'https://researchavenir.com/privacy-policy',
+            align: 'center',
+            backgroundColor: '#0f172a',
+            textColor: '#ffffff',
+            borderRadius: '4px',
             fullWidth: true
           }
         },
@@ -518,7 +960,7 @@ export function getBlocksForPresetTemplate(templateId = 'research_report') {
       ];
 
     default:
-      return getDefaultBlocksForCategory('research');
+      return getBlocksForPresetTemplate('research_report');
   }
 }
 
@@ -532,50 +974,75 @@ export function getDefaultBlocksForCategory(categoryId = 'research') {
   return getBlocksForPresetTemplate('research_report');
 }
 
-
 /**
  * Compile visual blocks array into HTML email template with Fixed Header & Footer
+ * Supports theme ('dark' | 'light' | 'formal')
  */
 export function blocksToEmailHtml(blocks = [], options = {}) {
+  const themeKey = options.theme || 'dark';
+  const theme = getThemeConfig(themeKey);
   const preheader = options.preheader || 'Informasi terbaru dari Avenir Research.';
   const subject = options.subject || 'Siaran Avenir Research';
-  const compiledBodyHtml = blocks.map(block => compileSingleBlock(block)).join('\n');
+  const compiledBodyHtml = blocks.map(block => compileSingleBlock(block, themeKey)).join('\n');
 
-  // FIXED HEADER (Permanent Avenir Branding)
-  const fixedHeaderHtml = `
-    <div style="margin: 0 0 24px 0; padding-bottom: 16px; border-bottom: 1px solid #1f2e26;">
+  // Dynamic Editable Header & Footer
+  const headerCfg = options.header || {};
+  const footerCfg = options.footer || {};
+
+  const showHeader = headerCfg.showHeader !== false;
+  const brandName = headerCfg.brandName || 'AVENIR';
+  const brandSuffix = headerCfg.brandSuffix || 'RESEARCH';
+  const logoType = headerCfg.logoType || 'text';
+  const logoImageUrl = headerCfg.logoImageUrl || '';
+  const rightLinkText = headerCfg.rightLinkText !== undefined ? headerCfg.rightLinkText : 'researchavenir.com &rarr;';
+  const rightLinkUrl = headerCfg.rightLinkUrl || 'https://researchavenir.com';
+
+  const logoContent = (logoType === 'image' && logoImageUrl)
+    ? `<img src="${logoImageUrl}" alt="${brandName}" style="max-height: 28px; height: 28px; width: auto; display: block; border: 0;" />`
+    : `<span style="font-family: ${EMAIL_FONT_FAMILY}; font-size: 16px; font-weight: 800; letter-spacing: 0.5px; color: ${theme.titleColor};">${brandName} <span style="color: ${theme.accentColor};">${brandSuffix}</span></span>`;
+
+  const fixedHeaderHtml = showHeader ? `
+    <div style="margin: 0 0 24px 0; padding-bottom: 16px; border-bottom: 1px solid ${theme.border};">
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%;">
         <tr>
           <td align="left">
-            <span style="font-family: ${EMAIL_FONT_FAMILY}; font-size: 16px; font-weight: 800; letter-spacing: 0.5px; color: #10b981;">
-              AVENIR <span style="color: #ffffff;">RESEARCH</span>
-            </span>
+            ${logoContent}
           </td>
           <td align="right">
-            <a href="https://researchavenir.com" target="_blank" style="font-family: ${EMAIL_FONT_FAMILY}; font-size: 11px; font-weight: 600; color: #64748b; text-decoration: none;">
-              researchavenir.com &rarr;
-            </a>
+            ${rightLinkText ? `<a href="${rightLinkUrl}" target="_blank" style="font-family: ${EMAIL_FONT_FAMILY}; font-size: 11px; font-weight: 600; color: ${theme.mutedColor}; text-decoration: none;">${rightLinkText}</a>` : ''}
           </td>
         </tr>
       </table>
     </div>
-  `;
+  ` : '';
 
-  // FIXED FOOTER (Permanent Legal Disclaimer & Unsubscribe)
-  const fixedFooterHtml = `
-    <div style="margin-top: 32px; padding-top: 20px; border-top: 1px solid #1f2e26; font-family: ${EMAIL_FONT_FAMILY}; font-size: 11px; line-height: 1.6; color: #64748b; text-align: center;">
-      <p style="margin: 0 0 6px 0; color: #475569;">
-        PT Avenir Riset Indonesia &bull; Financial Intelligence & Market Insights &bull; Jakarta, Indonesia
-      </p>
-      <p style="margin: 0 0 10px 0; color: #475569; font-size: 10px;">
-        Disclaimer: Informasi yang disajikan bersifat edukasi dan analisis independen, bukan anjuran mutlak transaksi.
-      </p>
-      <p style="margin: 0;">
-        Email ini dikirim ke <span style="color: #94a3b8;">{{email}}</span> &bull; 
-        <a href="https://researchavenir.com/profile" target="_blank" style="color: #10b981; text-decoration: underline;">Kelola Preferensi / Unsubscribe</a>
-      </p>
+  const showFooter = footerCfg.showFooter !== false;
+  const companyName = footerCfg.companyName !== undefined ? footerCfg.companyName : 'PT Avenir Fortuna Corporindo';
+  const address = footerCfg.address !== undefined ? footerCfg.address : 'Financial Intelligence & Market Insights &bull; Jakarta, Indonesia';
+  const disclaimer = footerCfg.disclaimer !== undefined ? footerCfg.disclaimer : 'Disclaimer: Informasi yang disajikan bersifat edukasi dan analisis independen, bukan anjuran mutlak transaksi.';
+  const unsubscribeText = footerCfg.unsubscribeText !== undefined ? footerCfg.unsubscribeText : 'Email ini dikirim ke {{email}} &bull; Kelola Preferensi / Unsubscribe';
+  const unsubscribeUrl = footerCfg.unsubscribeUrl || 'https://researchavenir.com/profile';
+
+  let formattedUnsubscribe = unsubscribeText;
+  if (formattedUnsubscribe.includes('Kelola Preferensi / Unsubscribe')) {
+    formattedUnsubscribe = formattedUnsubscribe.replace(
+      'Kelola Preferensi / Unsubscribe',
+      `<a href="${unsubscribeUrl}" target="_blank" style="color: ${theme.accentColor}; text-decoration: underline;">Kelola Preferensi / Unsubscribe</a>`
+    );
+  } else if (formattedUnsubscribe.includes('Unsubscribe')) {
+    formattedUnsubscribe = formattedUnsubscribe.replace(
+      'Unsubscribe',
+      `<a href="${unsubscribeUrl}" target="_blank" style="color: ${theme.accentColor}; text-decoration: underline;">Unsubscribe</a>`
+    );
+  }
+
+  const fixedFooterHtml = showFooter ? `
+    <div style="margin-top: 32px; padding-top: 20px; border-top: 1px solid ${theme.border}; font-family: ${EMAIL_FONT_FAMILY}; font-size: 11px; line-height: 1.6; color: ${theme.subtleColor}; text-align: center;">
+      ${(companyName || address) ? `<p style="margin: 0 0 6px 0; color: ${theme.mutedColor};">${companyName ? `<strong>${companyName}</strong>` : ''}${companyName && address ? ' &bull; ' : ''}${address}</p>` : ''}
+      ${disclaimer ? `<p style="margin: 0 0 10px 0; color: ${theme.subtleColor}; font-size: 10px;">${disclaimer}</p>` : ''}
+      ${formattedUnsubscribe ? `<p style="margin: 0;">${formattedUnsubscribe}</p>` : ''}
     </div>
-  `;
+  ` : '';
 
   return `<!DOCTYPE html>
 <html lang="id">
@@ -586,16 +1053,16 @@ export function blocksToEmailHtml(blocks = [], options = {}) {
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <title>${subject} - Avenir Research</title>
 </head>
-<body style="margin: 0; padding: 0; background-color: #0b0f0d; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; font-family: ${EMAIL_FONT_FAMILY}; color: #cbd5e1;">
+<body style="margin: 0; padding: 0; background-color: ${theme.bodyBg}; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; font-family: ${EMAIL_FONT_FAMILY}; color: ${theme.textColor};">
   <!-- Preheader -->
-  <div style="display: none; font-size: 1px; color: #0b0f0d; line-height: 1px; max-height: 0; max-width: 0; opacity: 0; overflow: hidden;">
+  <div style="display: none; font-size: 1px; color: ${theme.bodyBg}; line-height: 1px; max-height: 0; max-width: 0; opacity: 0; overflow: hidden;">
     ${preheader}
   </div>
 
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; margin: 0; padding: 0; background-color: #0b0f0d; font-family: ${EMAIL_FONT_FAMILY};">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; margin: 0; padding: 0; background-color: ${theme.bodyBg}; font-family: ${EMAIL_FONT_FAMILY};">
     <tr>
       <td align="center" style="padding: 32px 16px;">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; max-width: 600px; margin: 0 auto; background-color: #121815; border: 1px solid #1f2e26; border-collapse: collapse; border-radius: 12px; overflow: hidden;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; max-width: 600px; margin: 0 auto; background-color: ${theme.cardBg}; border: 1px solid ${theme.border}; border-collapse: collapse; border-radius: 8px; overflow: hidden;">
           <tr>
             <td style="padding: 32px;">
               ${fixedHeaderHtml}
@@ -611,41 +1078,97 @@ export function blocksToEmailHtml(blocks = [], options = {}) {
 </html>`;
 }
 
-function compileSingleBlock(block) {
+/**
+ * Konversi publikasi (Riset, Berita, Artikel) menjadi Visual Blocks terstruktur
+ */
+export function getBlocksForPublication(item) {
+  const categoryName = item.category || item.typeBadge || 'RISET';
+  const title = item.title || 'Publikasi Terbaru Avenir Research';
+  const excerpt = item.excerpt || 'Laporan riset dan tinjauan komprehensif dari tim analis independen Avenir Research.';
+  const url = item.url || 'https://researchavenir.com';
+  const dateStr = item.date || 'Terbit Terbaru';
+  const badge = item.typeBadge ? `PUBLIKASI ${item.typeBadge.toUpperCase()}` : 'PUBLIKASI RESMI';
+
+  return [
+    {
+      ...createDefaultBlock('title'),
+      props: {
+        text: title,
+        align: 'left',
+        size: '24px',
+        color: '#ffffff',
+        badge: badge
+      }
+    },
+    {
+      ...createDefaultBlock('text'),
+      props: {
+        content: `Halo {{name}},\n\nKami menginformasikan bahwa materi publikasi analitis terbaru telah resmi dirilis di platform Avenir Research pada ${dateStr}.\n\n${excerpt}`
+      }
+    },
+    {
+      ...createDefaultBlock('dynamic'),
+      props: {
+        title: 'Ringkasan & Poin Kunci:',
+        content: excerpt,
+        variant: 'emerald'
+      }
+    },
+    {
+      ...createDefaultBlock('button'),
+      props: {
+        label: `Buka ${categoryName} di Platform`,
+        url: url,
+        align: 'center',
+        backgroundColor: '#10b981',
+        textColor: '#06120d',
+        borderRadius: '4px',
+        fullWidth: true
+      }
+    },
+    createDefaultBlock('social')
+  ];
+}
+
+function compileSingleBlock(block, themeKey = 'dark') {
+  const theme = getThemeConfig(themeKey);
   const { type, props = {} } = block;
 
   switch (type) {
     case 'title':
     case 'header': {
       const align = props.align || 'left';
-      const size = props.size || '24px';
-      const color = props.color || '#ffffff';
-      const badge = props.badge ? `<p style="margin: 0 0 6px 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 11px; font-weight: 700; color: #10b981; letter-spacing: 1px; text-transform: uppercase;">${props.badge}</p>` : '';
+      const size = props.size || '22px';
+      const isLightOrFormal = themeKey === 'light' || themeKey === 'formal';
+      const color = isLightOrFormal && (!props.color || props.color === '#ffffff')
+        ? theme.titleColor
+        : (props.color || theme.titleColor);
+      const badge = props.badge ? `<p style="margin: 0 0 6px 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 11px; font-weight: 700; color: ${theme.accentColor}; letter-spacing: 1px; text-transform: uppercase;">${props.badge}</p>` : '';
       return `
         <div style="margin: 16px 0; text-align: ${align};">
           ${badge}
           <h2 style="margin: 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: ${size}; font-weight: 700; color: ${color}; line-height: 1.3;">
-            ${props.text || 'Some title here'}
+            ${props.text || 'Judul Publikasi Riset'}
           </h2>
         </div>`;
     }
 
     case 'text': {
       const formatted = (props.content || '')
-        .replace(/\n\n/g, '</p><p style="margin: 0 0 14px 0; font-family: ' + EMAIL_FONT_FAMILY + '; font-size: 14px; line-height: 1.65; color: #cbd5e1;">')
+        .replace(/\n\n/g, `</p><p style="margin: 0 0 14px 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 14px; line-height: 1.65; color: ${theme.textColor};">`)
         .replace(/\n/g, '<br/>');
       return `
-        <div style="margin: 14px 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 14px; line-height: 1.65; color: #cbd5e1;">
+        <div style="margin: 14px 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 14px; line-height: 1.65; color: ${theme.textColor};">
           <p style="margin: 0 0 14px 0;">${formatted}</p>
         </div>`;
     }
 
     case 'button': {
       const align = props.align || 'center';
-      const label = props.label || 'Call to action';
+      const label = props.label || 'Baca Riset di Platform';
       const url = props.url || 'https://researchavenir.com';
-      const bg = props.backgroundColor || '#0284c7';
-      const textCol = props.textColor || '#ffffff';
+      const bg = props.backgroundColor || theme.buttonBg;
+      const textCol = props.textColor || theme.buttonText;
       const radius = props.borderRadius || '4px';
       const isFull = props.fullWidth ? 'width: 100%;' : '';
 
@@ -670,9 +1193,9 @@ function compileSingleBlock(block) {
     case 'image': {
       const url = props.url || '';
       if (!url) return '';
-      const alt = props.alt || 'Image';
-      const caption = props.caption ? `<p style="margin: 6px 0 0 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 11px; color: #64748b; text-align: center;">${props.caption}</p>` : '';
-      const imgTag = `<img src="${url}" alt="${alt}" border="0" style="width: 100%; max-width: 100%; height: auto; border-radius: 6px; display: block; border: 1px solid #1f2e26;" />`;
+      const alt = props.alt || 'Gambar';
+      const caption = props.caption ? `<p style="margin: 6px 0 0 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 11px; color: ${theme.subtleColor}; text-align: center;">${props.caption}</p>` : '';
+      const imgTag = `<img src="${url}" alt="${alt}" border="0" style="width: 100%; max-width: 100%; height: auto; border-radius: 6px; display: block; border: 1px solid ${theme.border};" />`;
       const linked = props.linkUrl ? `<a href="${props.linkUrl}" target="_blank" style="text-decoration: none; display: block;">${imgTag}</a>` : imgTag;
 
       return `
@@ -690,8 +1213,8 @@ function compileSingleBlock(block) {
       return `
         <div style="margin: 20px 0; position: relative; text-align: center;">
           <a href="${vUrl}" target="_blank" style="display: block; text-decoration: none; position: relative;">
-            <img src="${thumb}" alt="${vTitle}" border="0" style="width: 100%; max-width: 100%; height: auto; border-radius: 8px; display: block; border: 1px solid #1f2e26;" />
-            <div style="margin-top: 8px; font-family: ${EMAIL_FONT_FAMILY}; font-size: 13px; font-weight: 600; color: #38bdf8;">
+            <img src="${thumb}" alt="${vTitle}" border="0" style="width: 100%; max-width: 100%; height: auto; border-radius: 6px; display: block; border: 1px solid ${theme.border};" />
+            <div style="margin-top: 8px; font-family: ${EMAIL_FONT_FAMILY}; font-size: 13px; font-weight: 600; color: ${theme.accentColor};">
               &#9658; Putar: ${vTitle}
             </div>
           </a>
@@ -700,20 +1223,12 @@ function compileSingleBlock(block) {
 
     case 'dynamic':
     case 'callout': {
-      const variantStyles = {
-        emerald: 'background-color: rgba(16, 185, 129, 0.08); border-left: 4px solid #10b981; color: #a7f3d0;',
-        sky: 'background-color: rgba(14, 165, 233, 0.08); border-left: 4px solid #38bdf8; color: #bae6fd;',
-        amber: 'background-color: rgba(245, 158, 11, 0.08); border-left: 4px solid #f59e0b; color: #fde68a;',
-        dark: 'background-color: #0c120f; border-left: 4px solid #334155; color: #cbd5e1;'
-      };
-      const style = variantStyles[props.variant] || variantStyles.emerald;
-
       return `
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; margin: 18px 0; border-collapse: collapse;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; margin: 18px 0; background-color: ${theme.cardInnerBg}; border-left: 4px solid ${theme.accentColor}; border: 1px solid ${theme.cardInnerBorder}; border-left-width: 4px; border-left-color: ${theme.accentColor}; border-collapse: collapse; border-radius: 4px;">
           <tr>
-            <td style="padding: 14px 18px; border-radius: 6px; ${style}">
-              ${props.title ? `<p style="margin: 0 0 4px 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 13px; font-weight: 700; color: #ffffff;">${props.title}</p>` : ''}
-              <p style="margin: 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 13px; line-height: 1.6;">${props.content || ''}</p>
+            <td style="padding: 14px 18px;">
+              ${props.title ? `<p style="margin: 0 0 4px 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 13px; font-weight: 700; color: ${theme.titleColor};">${props.title}</p>` : ''}
+              <p style="margin: 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 13px; line-height: 1.6; color: ${theme.textColor};">${props.content || ''}</p>
             </td>
           </tr>
         </table>`;
@@ -721,16 +1236,16 @@ function compileSingleBlock(block) {
 
     case 'logo': {
       return `
-        <div style="margin: 0 0 20px 0; padding-bottom: 14px; border-bottom: 1px solid #1f2e26;">
+        <div style="margin: 0 0 20px 0; padding-bottom: 14px; border-bottom: 1px solid ${theme.border};">
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%;">
             <tr>
               <td align="left">
-                <span style="font-family: ${EMAIL_FONT_FAMILY}; font-size: 16px; font-weight: 800; letter-spacing: 0.5px; color: #10b981;">
-                  AVENIR <span style="color: #ffffff;">RESEARCH</span>
+                <span style="font-family: ${EMAIL_FONT_FAMILY}; font-size: 16px; font-weight: 800; letter-spacing: 0.5px; color: ${theme.titleColor};">
+                  AVENIR <span style="color: ${theme.accentColor};">RESEARCH</span>
                 </span>
               </td>
               <td align="right">
-                <a href="${props.url || 'https://researchavenir.com'}" target="_blank" style="font-family: ${EMAIL_FONT_FAMILY}; font-size: 11px; font-weight: 600; color: #64748b; text-decoration: none;">
+                <a href="${props.url || 'https://researchavenir.com'}" target="_blank" style="font-family: ${EMAIL_FONT_FAMILY}; font-size: 11px; font-weight: 600; color: ${theme.mutedColor}; text-decoration: none;">
                   researchavenir.com &rarr;
                 </a>
               </td>
@@ -741,37 +1256,37 @@ function compileSingleBlock(block) {
 
     case 'social': {
       return `
-        <div style="margin: 20px 0; text-align: center; font-family: ${EMAIL_FONT_FAMILY}; font-size: 12px; color: #64748b;">
-          <a href="${props.website || 'https://researchavenir.com'}" style="color: #10b981; text-decoration: none; margin: 0 8px;">Website</a> &bull;
-          <a href="${props.linkedin || 'https://linkedin.com'}" style="color: #38bdf8; text-decoration: none; margin: 0 8px;">LinkedIn</a> &bull;
-          <a href="${props.twitter || 'https://twitter.com'}" style="color: #94a3b8; text-decoration: none; margin: 0 8px;">Twitter/X</a> &bull;
-          <a href="${props.telegram || 'https://telegram.org'}" style="color: #2dd4bf; text-decoration: none; margin: 0 8px;">Telegram</a>
+        <div style="margin: 20px 0; text-align: center; font-family: ${EMAIL_FONT_FAMILY}; font-size: 12px; color: ${theme.subtleColor};">
+          <a href="${props.website || 'https://researchavenir.com'}" style="color: ${theme.accentColor}; text-decoration: none; margin: 0 8px;">Website</a> &bull;
+          <a href="${props.linkedin || 'https://linkedin.com'}" style="color: ${theme.mutedColor}; text-decoration: none; margin: 0 8px;">LinkedIn</a> &bull;
+          <a href="${props.twitter || 'https://twitter.com'}" style="color: ${theme.mutedColor}; text-decoration: none; margin: 0 8px;">Twitter/X</a> &bull;
+          <a href="${props.telegram || 'https://telegram.org'}" style="color: ${theme.mutedColor}; text-decoration: none; margin: 0 8px;">Telegram</a>
         </div>`;
     }
 
     case 'product': {
       return `
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; margin: 18px 0; background-color: #0c120f; border: 1px solid #1f2e26; border-radius: 8px; border-collapse: collapse;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; margin: 18px 0; background-color: ${theme.cardInnerBg}; border: 1px solid ${theme.cardInnerBorder}; border-radius: 6px; border-collapse: collapse;">
           <tr>
             <td style="padding: 16px;">
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                 <tr>
                   <td>
-                    <span style="display: inline-block; padding: 2px 8px; background-color: rgba(16, 185, 129, 0.15); color: #10b981; font-family: ${EMAIL_FONT_FAMILY}; font-size: 11px; font-weight: 700; border-radius: 4px; font-mono;">
+                    <span style="display: inline-block; padding: 2px 8px; background-color: ${theme.cardBg}; color: ${theme.accentColor}; font-family: ${EMAIL_FONT_FAMILY}; font-size: 11px; font-weight: 700; border-radius: 4px; border: 1px solid ${theme.border}; font-mono;">
                       ${props.ticker || 'EMITEN'}
                     </span>
-                    <span style="font-family: ${EMAIL_FONT_FAMILY}; font-size: 13px; font-weight: 600; color: #ffffff; margin-left: 6px;">
+                    <span style="font-family: ${EMAIL_FONT_FAMILY}; font-size: 13px; font-weight: 600; color: ${theme.titleColor}; margin-left: 6px;">
                       ${props.companyName || ''}
                     </span>
                   </td>
                   <td align="right">
-                    <span style="font-family: ${EMAIL_FONT_FAMILY}; font-size: 14px; font-weight: 800; color: #10b981;">
+                    <span style="font-family: ${EMAIL_FONT_FAMILY}; font-size: 13px; font-weight: 800; color: ${theme.accentColor};">
                       TP: ${props.targetPrice || 'Rp 0'}
                     </span>
                   </td>
                 </tr>
               </table>
-              <p style="margin: 10px 0 0 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 12px; line-height: 1.5; color: #94a3b8;">
+              <p style="margin: 8px 0 0 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 12px; line-height: 1.5; color: ${theme.textColor};">
                 ${props.description || ''}
               </p>
             </td>
@@ -781,13 +1296,13 @@ function compileSingleBlock(block) {
 
     case 'navigation': {
       const linksHtml = (props.links || []).map(l => `
-        <a href="${l.url}" target="_blank" style="color: #94a3b8; text-decoration: none; font-weight: 600; margin: 0 10px; font-size: 12px;">
+        <a href="${l.url}" target="_blank" style="color: ${theme.mutedColor}; text-decoration: none; font-weight: 600; margin: 0 10px; font-size: 12px;">
           ${l.label}
         </a>
       `).join('');
 
       return `
-        <div style="margin: 12px 0 18px 0; text-align: center; font-family: ${EMAIL_FONT_FAMILY}; border-bottom: 1px solid #1f2e26; padding-bottom: 10px;">
+        <div style="margin: 12px 0 18px 0; text-align: center; font-family: ${EMAIL_FONT_FAMILY}; border-bottom: 1px solid ${theme.border}; padding-bottom: 10px;">
           ${linksHtml}
         </div>`;
     }
@@ -796,7 +1311,7 @@ function compileSingleBlock(block) {
       return `
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; margin: 18px 0; border-collapse: collapse;">
           <tr>
-            <td style="border-top: 1px solid ${props.color || '#1f2e26'}; font-size: 1px; line-height: 1px;">&nbsp;</td>
+            <td style="border-top: 1px solid ${props.color || theme.border}; font-size: 1px; line-height: 1px;">&nbsp;</td>
           </tr>
         </table>`;
     }
