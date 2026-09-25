@@ -474,6 +474,28 @@ class BuildTerminalDataCommand extends Command
                 ->orderBy('year', 'asc')
                 ->get();
 
+            // Resilient fallback: If annual items are missing, synthesize from Q4 (cumulative 12M) quarterly records
+            $existingAnnYears = $annualItemsForCode->pluck('year')->map(fn($y) => (int)$y)->toArray();
+            $q4Items = $items->filter(function ($fItem) {
+                $qStr = strtoupper(trim((string)($fItem->quarter ?? $fItem->period ?? '')));
+                return str_contains($qStr, 'Q4') || str_contains($qStr, '12-31') || str_contains($qStr, 'FY');
+            });
+
+            $synthAnn = collect();
+            foreach ($q4Items as $q4) {
+                $y = (int)$q4->year;
+                if (!in_array($y, $existingAnnYears)) {
+                    $cloned = clone $q4;
+                    $cloned->period_type = 'Annual';
+                    $cloned->quarter = 'FY';
+                    $synthAnn->push($cloned);
+                    $existingAnnYears[] = $y;
+                }
+            }
+            if ($synthAnn->count() > 0) {
+                $annualItemsForCode = $annualItemsForCode->concat($synthAnn)->sortBy('year')->values();
+            }
+
             // Deduplicate per year & quarter, preferring standalone Q1/Q2/Q3/Q4 rows
             $deduped = [];
             foreach ($items as $fItem) {

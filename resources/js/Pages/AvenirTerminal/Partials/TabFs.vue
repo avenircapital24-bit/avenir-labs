@@ -147,7 +147,20 @@ function hasValue(field) {
 // Periods to display in table columns
 const columns = computed(() => {
   if (!rawData.value) return [];
-  const list = periodType.value === 'Annual' ? (rawData.value.annual || []) : (rawData.value.quarterly || []);
+  let list = periodType.value === 'Annual' ? (rawData.value.annual || []) : (rawData.value.quarterly || []);
+  if (periodType.value === 'Annual' && list.length === 0 && rawData.value.quarterly?.length > 0) {
+    const q4Items = rawData.value.quarterly.filter(q => {
+      const p = String(q.period || q.quarter || '').toUpperCase();
+      return p.includes('Q4') || p.includes('12-31') || p.includes('FY');
+    });
+    if (q4Items.length > 0) {
+      list = q4Items.map(q => ({
+        ...q,
+        period: 'FY',
+        period_type: 'Annual',
+      }));
+    }
+  }
   return list.slice(0, 5); // display up to 5 latest periods
 });
 
