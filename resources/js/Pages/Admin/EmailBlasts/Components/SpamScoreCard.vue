@@ -1,5 +1,5 @@
 <script setup>
-import { ShieldCheck, AlertCircle, AlertTriangle, CheckCircle2, Info, ExternalLink } from '@lucide/vue';
+import { ShieldCheck, AlertCircle, AlertTriangle, CheckCircle2, Info, ExternalLink, Lightbulb, Sparkles } from '@lucide/vue';
 
 const props = defineProps({
   spamReport: {
@@ -30,21 +30,47 @@ const props = defineProps({
           class="h-full transition-all duration-500 rounded-full"
           :class="{
             'bg-emerald-500': spamReport.score >= 80,
-            'bg-amber-500': spamReport.score >= 50 && spamReport.score < 80,
-            'bg-rose-500': spamReport.score < 50,
+            'bg-amber-500': spamReport.score >= 55 && spamReport.score < 80,
+            'bg-rose-500': spamReport.score < 55,
           }"
           :style="{ width: `${spamReport.score}%` }"
         ></div>
       </div>
       <div class="flex items-center justify-between text-[11px] text-gray-400">
         <span>Status: <strong class="text-white">{{ spamReport.levelLabel }}</strong></span>
-        <span>Target: &ge; 85 Poin</span>
+        <span>Target: &ge; 80 Poin (Aman Inbox)</span>
+      </div>
+    </div>
+
+    <!-- Smart Word Suggestions (Kata Pengganti) -->
+    <div v-if="spamReport.suggestions && spamReport.suggestions.length > 0" class="space-y-2 pt-2 border-t border-[#1f2e26]">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+          <Lightbulb class="w-3.5 h-3.5" />
+          <span>Saran Kata Pengganti Aman:</span>
+        </span>
+        <span class="text-[10px] text-gray-500 font-mono">{{ spamReport.suggestions.length }} saran</span>
+      </div>
+
+      <div class="space-y-1.5">
+        <div 
+          v-for="(sug, idx) in spamReport.suggestions" 
+          :key="idx"
+          class="p-2 rounded-xl bg-[#0a120e] border border-emerald-500/20 text-xs space-y-1"
+        >
+          <div class="flex items-center justify-between flex-wrap gap-1">
+            <span class="text-rose-400 font-mono line-through font-semibold text-[11px]">"{{ sug.word }}"</span>
+            <span class="text-gray-500 text-[10px]">&rarr; ganti jadi:</span>
+            <span class="text-emerald-400 font-semibold font-mono text-[11px]">"{{ sug.replacement }}"</span>
+          </div>
+          <p class="text-[10px] text-gray-400">{{ sug.reason }} (Ditemukan di: {{ sug.location }})</p>
+        </div>
       </div>
     </div>
 
     <!-- Issues List -->
     <div v-if="spamReport.issues.length > 0" class="space-y-2 pt-2 border-t border-[#1f2e26]">
-      <span class="text-xs font-bold text-gray-300 block">Rekomendasi Perbaikan:</span>
+      <span class="text-xs font-bold text-gray-300 block">Catatan & Peringatan ESP:</span>
       <div 
         v-for="(issue, idx) in spamReport.issues" 
         :key="idx"

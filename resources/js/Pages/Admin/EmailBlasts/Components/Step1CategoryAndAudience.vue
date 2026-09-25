@@ -36,6 +36,10 @@ const props = defineProps({
     type: String,
     required: true
   },
+  selectedTemplateId: {
+    type: String,
+    default: 'research_report'
+  },
   currentCategoryObject: {
     type: Object,
     required: true
@@ -43,6 +47,10 @@ const props = defineProps({
   currentCategoryTemplate: {
     type: Object,
     required: true
+  },
+  templatesForSelectedCategory: {
+    type: Array,
+    default: () => []
   },
   categoryPublishedItems: {
     type: Array,
@@ -92,20 +100,8 @@ const computedRoles = computed(() => {
 const emit = defineEmits([
   'update:selectedCategory', 
   'selectCategory', 
-  'selectPublication', 
   'nextStep'
 ]);
-
-const publishedSearchQuery = ref('');
-
-const filteredPublishedItems = computed(() => {
-  if (!publishedSearchQuery.value) return props.categoryPublishedItems;
-  const q = publishedSearchQuery.value.toLowerCase();
-  return props.categoryPublishedItems.filter(item => 
-    (item.title && item.title.toLowerCase().includes(q)) || 
-    (item.excerpt && item.excerpt.toLowerCase().includes(q))
-  );
-});
 
 const onCategoryClick = (cat) => {
   emit('update:selectedCategory', cat.id);
@@ -255,121 +251,7 @@ const clearAllManualEmails = () => {
       </div>
     </div>
 
-    <!-- Category Detail & Dynamic Publication List -->
-    <div class="bg-[#121815] border border-emerald-500/20 rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#1f2e26]">
-        <div class="flex items-center gap-3">
-          <div class="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-            <component :is="currentCategoryObject.icon" class="w-5 h-5" />
-          </div>
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400">Format Rekomendasi</span>
-              <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 font-mono">{{ currentCategoryObject.title }}</span>
-            </div>
-            <h4 class="text-sm font-bold text-white">{{ currentCategoryTemplate.name }}</h4>
-          </div>
-        </div>
 
-        <button 
-          type="button" 
-          @click="emit('nextStep')"
-          class="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-[#06120d] font-bold text-xs rounded-xl shadow-lg shadow-emerald-500/10 transition cursor-pointer"
-        >
-          <span>Lanjut ke Konten & Editor</span>
-          <ArrowRight class="w-4 h-4" />
-        </button>
-      </div>
-
-      <!-- Two column details for category -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <!-- Left: Template Preview Card (5 cols) -->
-        <div class="lg:col-span-5 bg-[#090d0b] border border-[#1f2e26] rounded-xl p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-gray-300 flex items-center gap-1.5">
-              <FileText class="w-3.5 h-3.5 text-emerald-400" />
-              Pratinjau Template Baku
-            </span>
-            <span class="text-[10px] text-gray-400 font-mono">Deliverability Safe</span>
-          </div>
-
-          <p class="text-xs text-gray-400 leading-relaxed">
-            {{ currentCategoryTemplate.description }}
-          </p>
-
-          <div class="bg-[#121815] border border-[#1f2e26] rounded-lg p-3 space-y-2">
-            <div class="text-[11px] text-gray-400">
-              <span class="font-semibold text-gray-300">Contoh Subjek:</span>
-              <div class="text-emerald-400 font-medium font-mono text-[11px] mt-0.5 truncate">
-                {{ currentCategoryTemplate.defaultSubject }}
-              </div>
-            </div>
-          </div>
-
-          <div class="pt-1 flex items-center justify-between text-[11px] text-gray-400">
-            <span>Struktur: Header &bull; Hero h1 &bull; Poin 01-03 &bull; CTA &bull; Footer Legal</span>
-          </div>
-        </div>
-
-        <!-- Right: Recent Published Items List (7 cols) -->
-        <div class="lg:col-span-7 bg-[#090d0b] border border-[#1f2e26] rounded-xl p-4 space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-bold text-gray-300 flex items-center gap-1.5">
-              <Layers class="w-3.5 h-3.5 text-emerald-400" />
-              Gunakan Data Publikasi Terbit (Opsional)
-            </span>
-            <span v-if="categoryPublishedItems.length > 0" class="text-[10px] px-2 py-0.5 rounded-full bg-gray-800 text-gray-300 font-mono">
-              {{ categoryPublishedItems.length }} Tersedia
-            </span>
-          </div>
-
-          <!-- Search Input -->
-          <div v-if="categoryPublishedItems.length > 3" class="relative">
-            <Search class="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input 
-              v-model="publishedSearchQuery" 
-              type="text" 
-              placeholder="Cari judul publikasi..." 
-              class="w-full bg-[#121815] border border-[#1f2e26] rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-emerald-500"
-            />
-          </div>
-
-          <!-- Items list container -->
-          <div v-if="filteredPublishedItems.length > 0" class="space-y-2 max-h-56 overflow-y-auto pr-1 custom-scrollbar">
-            <div 
-              v-for="item in filteredPublishedItems" 
-              :key="item.id || item.title"
-              class="p-2.5 rounded-lg bg-[#121815] border border-[#1f2e26] hover:border-emerald-500/40 transition flex items-center justify-between gap-3 group text-left"
-            >
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-2 mb-0.5">
-                  <span class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono">
-                    {{ item.typeBadge || 'RISET' }}
-                  </span>
-                  <span v-if="item.date" class="text-[10px] text-gray-400">{{ item.date }}</span>
-                </div>
-                <h5 class="text-xs font-semibold text-gray-200 group-hover:text-white truncate">
-                  {{ item.title }}
-                </h5>
-              </div>
-
-              <button 
-                type="button" 
-                @click="emit('selectPublication', item)"
-                class="px-2.5 py-1 bg-emerald-500/10 hover:bg-emerald-500 text-emerald-400 hover:text-[#06120d] border border-emerald-500/20 rounded-lg text-[11px] font-bold transition shrink-0 cursor-pointer"
-              >
-                Gunakan Data Ini
-              </button>
-            </div>
-          </div>
-
-          <div v-else-if="categoryPublishedItems.length === 0" class="p-4 rounded-lg bg-[#121815]/60 border border-dashed border-[#1f2e26] text-center space-y-1">
-            <p class="text-xs text-gray-400">Tidak ada data publikasi terikat langsung untuk format ini.</p>
-            <p class="text-[11px] text-gray-400">Anda dapat langsung menggunakan template baku atau menulis manual di Langkah 2.</p>
-          </div>
-        </div>
-      </div>
-    </div>
 
     <!-- Sender Information -->
     <div class="bg-[#121815] border border-[#1f2e26] rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
@@ -612,6 +494,31 @@ const clearAllManualEmails = () => {
           <p class="text-[11px] text-gray-400">Ketik satu per satu atau paste langsung daftar email target Anda di atas.</p>
         </div>
       </div>
+    </div>
+
+    <!-- Bottom Next Step CTA Bar -->
+    <div class="bg-[#121815] border border-emerald-500/30 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl">
+      <div class="flex items-center gap-3">
+        <div class="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+          <component :is="currentCategoryObject.icon" class="w-5 h-5" />
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400">Klasifikasi Terpilih</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 font-mono">{{ currentCategoryObject.badge }}</span>
+          </div>
+          <h4 class="text-sm font-bold text-white">{{ currentCategoryObject.title }}</h4>
+        </div>
+      </div>
+
+      <button 
+        type="button" 
+        @click="emit('nextStep')"
+        class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-[#06120d] font-bold text-xs rounded-xl shadow-lg shadow-emerald-500/10 transition cursor-pointer"
+      >
+        <span>Lanjut ke Tahap 2: Editor Konten & Gaya Desain</span>
+        <ArrowRight class="w-4 h-4" />
+      </button>
     </div>
   </div>
 </template>

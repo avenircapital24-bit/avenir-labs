@@ -100,6 +100,7 @@ export const EMAIL_CATEGORIES = [
 export function useEmailBlast({ props, form, isEdit = false }) {
   const currentStep = ref(1);
   const selectedCategory = ref(props.emailBlast?.category || 'research');
+  const selectedTemplateId = ref('research_report');
   const isPreviewModalOpen = ref(false);
   const isPromptModalOpen = ref(false);
 
@@ -108,12 +109,16 @@ export function useEmailBlast({ props, form, isEdit = false }) {
     return EMAIL_CATEGORIES.find(c => c.id === selectedCategory.value) || EMAIL_CATEGORIES[0];
   });
 
-  // Determine current category template
+  // Determine current active template
   const currentCategoryTemplate = computed(() => {
-    const cat = currentCategoryObject.value;
-    return EMAIL_PRESET_TEMPLATES.find(t => t.id === cat.recommendedTemplateId) 
-      || EMAIL_PRESET_TEMPLATES.find(t => t.category === cat.id) 
+    return EMAIL_PRESET_TEMPLATES.find(t => t.id === selectedTemplateId.value)
+      || EMAIL_PRESET_TEMPLATES.find(t => t.category === selectedCategory.value) 
       || EMAIL_PRESET_TEMPLATES[0];
+  });
+
+  // Templates list belonging to selected category
+  const templatesForSelectedCategory = computed(() => {
+    return EMAIL_PRESET_TEMPLATES.filter(t => t.category === selectedCategory.value);
   });
 
   // Filter published items for Step 1 & Drawer in Step 2
@@ -187,20 +192,60 @@ export function useEmailBlast({ props, form, isEdit = false }) {
   // Category selection handler
   const selectCategory = (cat) => {
     selectedCategory.value = cat.id;
+    selectedTemplateId.value = cat.recommendedTemplateId;
+
     if (cat.defaultSenderEmail) {
       form.sender_email = cat.defaultSenderEmail;
     }
     if (!isEdit && cat.defaultSenderName) {
       form.sender_name = cat.defaultSenderName;
     }
-    if (!isEdit || !form.title) {
+    if (!isEdit || !form.title || form.title.startsWith('[')) {
       form.title = `${cat.defaultTitlePrefix} ${new Date().toLocaleDateString('id-ID', { month: 'short', year: 'numeric' })}`;
     }
-    if (!isEdit || !form.subject) {
-      const tpl = EMAIL_PRESET_TEMPLATES.find(t => t.id === cat.recommendedTemplateId) || EMAIL_PRESET_TEMPLATES[0];
-      form.subject = tpl.defaultSubject;
-      form.body_content = tpl.htmlContent;
+
+    const tpl = EMAIL_PRESET_TEMPLATES.find(t => t.id === cat.recommendedTemplateId) 
+      || EMAIL_PRESET_TEMPLATES.find(t => t.category === cat.id) 
+      || EMAIL_PRESET_TEMPLATES[0];
+
+    if (tpl) {
+      if (!isEdit || !form.subject || form.subject.startsWith('[')) {
+        form.subject = tpl.defaultSubject;
+      }
+      if (!isEdit || !form.body_content || form.body_content.includes('<!DOCTYPE') || form.body_content.includes('<table role="presentation"')) {
+        form.body_content = tpl.htmlContent;
+      }
     }
+  };
+
+  // Specific Template selection handler (from Step 1 variation grid or Step 2 gallery)
+  const selectTemplate = (tpl) => {
+    selectedTemplateId.value = tpl.id;
+    selectedCategory.value = tpl.category;
+    
+    const cat = EMAIL_CATEGORIES.find(c => c.id === tpl.category);
+    if (cat) {
+      if (cat.defaultSenderEmail) form.sender_email = cat.defaultSenderEmail;
+      if (!isEdit && cat.defaultSenderName) form.sender_name = cat.defaultSenderName;
+      if (!isEdit || !form.title || form.title.startsWith('[')) {
+        form.title = `${cat.defaultTitlePrefix} ${new Date().toLocaleDateString('id-ID', { month: 'short', year: 'numeric' })}`;
+      }
+    }
+
+    form.subject = tpl.defaultSubject;
+    form.body_content = tpl.htmlContent;
+
+    Swal.fire({
+      toast: true,
+      position: 'top-end',
+      icon: 'success',
+      title: `Template "${tpl.name}" Dipilih!`,
+      text: `Style: ${tpl.styleBadge || tpl.styleTheme.toUpperCase()}`,
+      showConfirmButton: false,
+      timer: 2000,
+      background: '#121815',
+      color: '#ffffff'
+    });
   };
 
   // Publication Selection handler (from Step 1 or Step 2 drawer)
@@ -233,7 +278,7 @@ export function useEmailBlast({ props, form, isEdit = false }) {
       position: 'top-end',
       icon: 'success',
       title: 'Template Baku Dimuat',
-      text: `Template baku kategori "${currentCategoryObject.value.title}" berhasil dimuat ke editor.`,
+      text: `Template "${tpl.name}" berhasil dimuat ke editor.`,
       showConfirmButton: false,
       timer: 2500,
       background: '#121815',
@@ -251,6 +296,7 @@ export function useEmailBlast({ props, form, isEdit = false }) {
     }
     if (!form.body_content) {
       const defaultTemplate = EMAIL_PRESET_TEMPLATES.find(t => t.id === 'research_report') || EMAIL_PRESET_TEMPLATES[0];
+      selectedTemplateId.value = defaultTemplate.id;
       form.body_content = defaultTemplate.htmlContent;
       form.subject = defaultTemplate.defaultSubject;
       form.title = '[Riset Emiten] ' + new Date().toLocaleDateString('id-ID', { month: 'short', year: 'numeric' });
@@ -260,8 +306,10 @@ export function useEmailBlast({ props, form, isEdit = false }) {
   return {
     currentStep,
     selectedCategory,
+    selectedTemplateId,
     currentCategoryObject,
     currentCategoryTemplate,
+    templatesForSelectedCategory,
     categoryPublishedItems,
     liveSpamScore,
     estimatedAudienceCount,
@@ -269,6 +317,7 @@ export function useEmailBlast({ props, form, isEdit = false }) {
     isPreviewModalOpen,
     isPromptModalOpen,
     selectCategory,
+    selectTemplate,
     selectPublication,
     reloadCategoryTemplate,
   };

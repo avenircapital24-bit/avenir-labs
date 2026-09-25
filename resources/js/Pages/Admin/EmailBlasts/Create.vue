@@ -74,8 +74,10 @@ const form = useForm({
 const {
   currentStep,
   selectedCategory,
+  selectedTemplateId,
   currentCategoryObject,
   currentCategoryTemplate,
+  templatesForSelectedCategory,
   categoryPublishedItems,
   liveSpamScore,
   estimatedAudienceCount,
@@ -83,6 +85,7 @@ const {
   isPreviewModalOpen,
   isPromptModalOpen,
   selectCategory,
+  selectTemplate,
   selectPublication,
   reloadCategoryTemplate,
 } = useEmailBlast({ props, form, isEdit: false });
@@ -199,14 +202,11 @@ const submitForm = (actionType) => {
         :emailCategories="EMAIL_CATEGORIES"
         v-model:selectedCategory="selectedCategory"
         :currentCategoryObject="currentCategoryObject"
-        :currentCategoryTemplate="currentCategoryTemplate"
-        :categoryPublishedItems="categoryPublishedItems"
         :userList="userList"
         :subscriberList="subscriberList"
         :availableRoles="availableRoles"
         :estimatedAudienceCount="estimatedAudienceCount"
         @selectCategory="selectCategory"
-        @selectPublication="(item) => { selectPublication(item); currentStep = 2; }"
         @nextStep="currentStep = 2"
       />
 
@@ -214,12 +214,15 @@ const submitForm = (actionType) => {
       <Step2ContentEditor 
         v-if="currentStep === 2"
         :form="form"
+        :selectedCategory="selectedCategory"
+        :selectedTemplateId="selectedTemplateId"
         :currentCategoryObject="currentCategoryObject"
         :currentCategoryTemplate="currentCategoryTemplate"
         :categoryPublishedItems="categoryPublishedItems"
         :spamReport="liveSpamScore"
         :renderedPreviewHtml="renderedPreviewHtml"
         @selectPublication="selectPublication"
+        @selectTemplate="selectTemplate"
         @reloadCategoryTemplate="reloadCategoryTemplate"
         @openPromptModal="isPromptModalOpen = true"
         @openPreviewModal="isPreviewModalOpen = true"

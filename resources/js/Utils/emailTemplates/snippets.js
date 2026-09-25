@@ -1,12 +1,14 @@
 import { 
   EMAIL_FONT_FAMILY, 
-  STANDARD_EMAIL_DIVIDER, 
-  STANDARD_EMAIL_DISCLAIMER, 
-  STANDARD_EMAIL_FOOTER 
+  getThemeConfig,
+  getStandardEmailDivider, 
+  getStandardEmailDisclaimer, 
+  getStandardEmailFooter 
 } from './constants';
 
 /**
  * Visual Snippet Generators for Manual Email Builder & Rich Text Injections
+ * Supports 'dark', 'light', and 'formal' themes.
  */
 
 export function generateBenefitListSnippet({
@@ -15,26 +17,29 @@ export function generateBenefitListSnippet({
     'Akses riset dan analisis emiten independen.',
     'Direktori data keuangan terstruktur untuk analisis portofolio.',
     'Kalkulasi estimasi valuasi wajar berbasis model diskonto arus kas.'
-  ]
+  ],
+  theme = 'dark'
 } = {}) {
+  const t = getThemeConfig(theme);
+
   const rows = points.map((p, idx) => {
     const num = String(idx + 1).padStart(2, '0');
     const isLast = idx === points.length - 1;
     return `<tr>
-      <td width="16" valign="top" style="padding: 2px 0 ${isLast ? '0' : '13px'} 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 14px; line-height: 1.6; font-weight: 700; color: #10b981;">
+      <td width="20" valign="top" style="padding: 2px 0 ${isLast ? '0' : '12px'} 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 13px; line-height: 1.6; font-weight: 700; color: ${t.accentColor};">
         ${num}
       </td>
-      <td valign="top" style="padding: 0 0 ${isLast ? '0' : '13px'} 14px; font-family: ${EMAIL_FONT_FAMILY}; font-size: 14px; line-height: 1.65; font-weight: 400; color: #e2e8f0;">
+      <td valign="top" style="padding: 0 0 ${isLast ? '0' : '12px'} 12px; font-family: ${EMAIL_FONT_FAMILY}; font-size: 14px; line-height: 1.65; font-weight: 400; color: ${t.textColor};">
         ${p}
       </td>
     </tr>`;
   }).join('\n');
 
   return `\n<!-- Benefit Card -->
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; margin: 20px 0; background-color: #0e1411; border: 1px solid #1f2e26; border-collapse: collapse;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; margin: 20px 0; background-color: ${t.cardInnerBg}; border: 1px solid ${t.cardInnerBorder}; border-collapse: collapse; border-radius: 6px;">
   <tr>
-    <td style="padding: 24px;">
-      <p style="margin: 0 0 18px 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 16px; line-height: 1.5; font-weight: 700; color: #ffffff;">
+    <td style="padding: 20px 24px;">
+      <p style="margin: 0 0 16px 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 15px; line-height: 1.5; font-weight: 700; color: ${t.titleColor};">
         ${title}
       </p>
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; border-collapse: collapse;">
@@ -46,13 +51,16 @@ export function generateBenefitListSnippet({
 }
 
 export function generateInsightBoxSnippet({
-  text = 'Informasi ini disajikan sebagai referensi analitis independen untuk mendukung evaluasi portofolio secara terstruktur.'
+  text = 'Informasi ini disajikan sebagai referensi analitis independen untuk mendukung evaluasi portofolio secara terstruktur.',
+  theme = 'dark'
 } = {}) {
+  const t = getThemeConfig(theme);
+
   return `\n<!-- Insight Box -->
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; margin: 20px 0; border-collapse: collapse;">
   <tr>
-    <td style="padding: 0 0 0 16px; border-left: 3px solid #10b981;">
-      <p style="margin: 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 14px; line-height: 1.7; font-weight: 400; color: #94a3b8;">
+    <td style="padding: 0 0 0 16px; border-left: 3px solid ${t.accentColor};">
+      <p style="margin: 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 14px; line-height: 1.7; font-weight: 400; color: ${t.mutedColor};">
         ${text}
       </p>
     </td>
@@ -62,16 +70,19 @@ export function generateInsightBoxSnippet({
 
 export function generateCtaWithFallbackSnippet({
   text = 'Baca Riset Lengkap di Platform',
-  url = 'https://researchavenir.com/desk-brief'
+  url = 'https://researchavenir.com/desk-brief',
+  theme = 'dark'
 } = {}) {
+  const t = getThemeConfig(theme);
+
   return `\n<!-- CTA Button & Fallback Link -->
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin: 26px 0 16px 0; border-collapse: collapse;">
   <tr>
-    <td align="center" style="padding-bottom: 14px;">
+    <td align="center" style="padding-bottom: 12px;">
       <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse: collapse;">
         <tr>
-          <td align="center" bgcolor="#10b981" style="background-color: #10b981;">
-            <a href="${url}" target="_blank" style="display: inline-block; padding: 14px 26px; font-family: ${EMAIL_FONT_FAMILY}; font-size: 14px; line-height: 1.2; font-weight: 700; color: #06120d; text-decoration: none; border: 1px solid #10b981;">
+          <td align="center" bgcolor="${t.buttonBg}" style="background-color: ${t.buttonBg}; border-radius: 4px;">
+            <a href="${url}" target="_blank" style="display: inline-block; padding: 14px 26px; font-family: ${EMAIL_FONT_FAMILY}; font-size: 14px; line-height: 1.2; font-weight: 700; color: ${t.buttonText}; text-decoration: none; border: 1px solid ${t.buttonBg}; border-radius: 4px;">
               ${text}
             </a>
           </td>
@@ -81,9 +92,9 @@ export function generateCtaWithFallbackSnippet({
   </tr>
   <tr>
     <td align="center">
-      <p style="margin: 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 11px; line-height: 1.6; font-weight: 400; color: #64748b;">
+      <p style="margin: 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 11px; line-height: 1.6; font-weight: 400; color: ${t.subtleColor};">
         Jika tombol tidak dapat dibuka, akses langsung melalui:<br>
-        <a href="${url}" target="_blank" style="color: #10b981; text-decoration: underline; word-break: break-all;">
+        <a href="${url}" target="_blank" style="color: ${t.accentColor}; text-decoration: underline; word-break: break-all;">
           ${url}
         </a>
       </p>
@@ -92,10 +103,11 @@ export function generateCtaWithFallbackSnippet({
 </table>\n`;
 }
 
-export function generateImageSnippet({ url = '', alt = 'Gambar Email', caption = '', linkUrl = '' }) {
-  const imgTag = `<img src="${url}" alt="${alt}" style="max-width: 100%; height: auto; display: block; border: 1px solid #1f2e26; margin: 0 auto;" />`;
+export function generateImageSnippet({ url = '', alt = 'Gambar Email', caption = '', linkUrl = '', theme = 'dark' }) {
+  const t = getThemeConfig(theme);
+  const imgTag = `<img src="${url}" alt="${alt}" style="max-width: 100%; height: auto; display: block; border: 1px solid ${t.border}; border-radius: 6px; margin: 0 auto;" />`;
   const wrappedImg = linkUrl ? `<a href="${linkUrl}" target="_blank" style="text-decoration: none; display: block;">${imgTag}</a>` : imgTag;
-  const captionTag = caption ? `<p style="margin: 6px 0 0 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 11px; color: #64748b; text-align: center; font-style: italic;">${caption}</p>` : '';
+  const captionTag = caption ? `<p style="margin: 6px 0 0 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 11px; color: ${t.subtleColor}; text-align: center; font-style: italic;">${caption}</p>` : '';
 
   return `\n<!-- Section Gambar -->
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 20px 0;">
@@ -108,30 +120,33 @@ export function generateImageSnippet({ url = '', alt = 'Gambar Email', caption =
 </table>\n`;
 }
 
-export function generateButtonSnippet({ text = 'Baca Riset Lengkap', url = 'https://researchavenir.com' }) {
-  return generateCtaWithFallbackSnippet({ text, url });
+export function generateButtonSnippet({ text = 'Baca Riset Lengkap', url = 'https://researchavenir.com', theme = 'dark' }) {
+  return generateCtaWithFallbackSnippet({ text, url, theme });
 }
 
-export function generateHighlightBoxSnippet({ title = 'Catatan Penting', content = 'Tuliskan informasi sorotan di sini.' }) {
+export function generateHighlightBoxSnippet({ title = 'Catatan Penting', content = 'Tuliskan informasi sorotan di sini.', theme = 'dark' }) {
+  const t = getThemeConfig(theme);
+
   return `\n<!-- Kotak Sorotan -->
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin: 20px 0; background-color: #0e1411; border: 1px solid #1f2e26; border-collapse: collapse;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin: 20px 0; background-color: ${t.cardInnerBg}; border: 1px solid ${t.cardInnerBorder}; border-collapse: collapse; border-radius: 6px;">
   <tr>
-    <td style="padding: 20px;">
-      <h3 style="margin: 0 0 8px 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 15px; font-weight: 700; color: #10b981;">${title}</h3>
-      <p style="margin: 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 13px; color: #cbd5e1; line-height: 1.6;">${content}</p>
+    <td style="padding: 18px 20px;">
+      <h3 style="margin: 0 0 8px 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 14px; font-weight: 700; color: ${t.titleColor};">${title}</h3>
+      <p style="margin: 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 13px; color: ${t.textColor}; line-height: 1.6;">${content}</p>
     </td>
   </tr>
 </table>\n`;
 }
 
-export function generateDataTableSnippet({ headers = ['Saham', 'Sinyal', 'Target'], rows = [['BBCA', 'Akumulasi', '10.500'], ['BMRI', 'Buy on Weakness', '7.200']] }) {
-  const headerHtml = headers.map(h => `<th style="padding: 10px; text-align: left; font-family: ${EMAIL_FONT_FAMILY}; font-size: 12px; font-weight: 700; color: #94a3b8; border-bottom: 1px solid #1f2e26;">${h}</th>`).join('');
-  const rowsHtml = rows.map(r => `<tr>${r.map(col => `<td style="padding: 10px; font-family: ${EMAIL_FONT_FAMILY}; font-size: 12px; color: #f1f5f9; border-bottom: 1px solid #141f19;">${col}</td>`).join('')}</tr>`).join('');
+export function generateDataTableSnippet({ headers = ['Saham', 'Sinyal', 'Target'], rows = [['BBCA', 'Akumulasi', '10.500'], ['BMRI', 'Buy on Weakness', '7.200']], theme = 'dark' }) {
+  const t = getThemeConfig(theme);
+  const headerHtml = headers.map(h => `<th style="padding: 10px 12px; text-align: left; font-family: ${EMAIL_FONT_FAMILY}; font-size: 12px; font-weight: 700; color: ${t.titleColor}; border-bottom: 1px solid ${t.border};">${h}</th>`).join('');
+  const rowsHtml = rows.map(r => `<tr>${r.map(col => `<td style="padding: 10px 12px; font-family: ${EMAIL_FONT_FAMILY}; font-size: 12px; color: ${t.textColor}; border-bottom: 1px solid ${t.border};">${col}</td>`).join('')}</tr>`).join('');
 
   return `\n<!-- Tabel Ringkasan Data -->
-<table width="100%" cellspacing="0" cellpadding="0" style="background-color: #090d0b; border: 1px solid #1f2e26; margin: 20px 0; border-collapse: collapse;">
+<table width="100%" cellspacing="0" cellpadding="0" style="background-color: ${t.cardInnerBg}; border: 1px solid ${t.border}; margin: 20px 0; border-collapse: collapse; border-radius: 6px;">
   <thead>
-    <tr style="background-color: #121815;">
+    <tr style="background-color: ${t.cardBg};">
       ${headerHtml}
     </tr>
   </thead>
@@ -141,14 +156,14 @@ export function generateDataTableSnippet({ headers = ['Saham', 'Sinyal', 'Target
 </table>\n`;
 }
 
-export function generateDividerSnippet() {
-  return `\n${STANDARD_EMAIL_DIVIDER}\n`;
+export function generateDividerSnippet(theme = 'dark') {
+  return `\n${getStandardEmailDivider(theme)}\n`;
 }
 
-export function generateDisclaimerSnippet() {
-  return `\n${STANDARD_EMAIL_DISCLAIMER}\n`;
+export function generateDisclaimerSnippet(theme = 'dark') {
+  return `\n${getStandardEmailDisclaimer(theme)}\n`;
 }
 
-export function generateStandardFooterSnippet() {
-  return `\n${STANDARD_EMAIL_FOOTER}\n`;
+export function generateStandardFooterSnippet(theme = 'dark') {
+  return `\n${getStandardEmailFooter(theme)}\n`;
 }
