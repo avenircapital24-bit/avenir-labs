@@ -29,18 +29,24 @@ import {
   ShieldAlert,
   Coins,
   Building2,
-  Upload
+  Upload,
+  Mail
 } from '@lucide/vue';
 
 const page = usePage();
 const user = page.props.auth.user;
 
 const showToast = (icon, title, text) => {
+    let defaultTitle = 'Berhasil';
+    if (icon === 'error') defaultTitle = 'Error';
+    else if (icon === 'info') defaultTitle = 'Informasi';
+    else if (icon === 'warning') defaultTitle = 'Peringatan';
+
     Swal.mixin({
         toast: true,
         position: 'top-end',
         showConfirmButton: false,
-        timer: 3000,
+        timer: 4000,
         timerProgressBar: true,
         background: '#121614',
         color: '#f1f5f9',
@@ -50,7 +56,7 @@ const showToast = (icon, title, text) => {
         }
     }).fire({
         icon: icon,
-        title: title || (icon === 'success' ? 'Berhasil' : 'Error'),
+        title: title || defaultTitle,
         text: text
     });
 };
@@ -58,11 +64,15 @@ const showToast = (icon, title, text) => {
 onMounted(() => {
     if (page.props.flash?.success) showToast('success', null, page.props.flash.success);
     if (page.props.flash?.error) showToast('error', null, page.props.flash.error);
+    if (page.props.flash?.info) showToast('info', 'Informasi', page.props.flash.info);
+    if (page.props.flash?.warning) showToast('warning', 'Peringatan', page.props.flash.warning);
 });
 
 watch(() => page.props.flash, (flash) => {
     if (flash?.success) showToast('success', null, flash.success);
     if (flash?.error) showToast('error', null, flash.error);
+    if (flash?.info) showToast('info', 'Informasi', flash.info);
+    if (flash?.warning) showToast('warning', 'Peringatan', flash.warning);
 }, { deep: true });
 
 const isSidebarOpen = ref(false);
@@ -132,9 +142,11 @@ const navigationGroups = [
       { name: 'Mitra Analis', href: route('admin.mitra.index'), icon: UserCheck, current: route().current('admin.mitra.*') },
       { name: 'Tim Internal', href: route('admin.tim-internal.index'), icon: Users, current: route().current('admin.tim-internal.*') },
       { name: 'Subscriber', href: route('admin.users.index'), icon: Users, current: route().current('admin.users.*') },
+      { name: 'Email Marketing', href: route('admin.email-blasts.index'), icon: Mail, current: route().current('admin.email-blasts.*'), roles: ['admin', 'tim_internal'] },
       { name: 'Notifikasi & Blast', href: route('admin.notifications.index'), icon: Bell, current: route().current('admin.notifications.*') },
     ]
   },
+
   {
     title: 'SYSTEM & CMS',
     roles: ['admin', 'tim_internal'],
@@ -309,6 +321,8 @@ const logout = () => {
 
         <!-- Right Header Elements -->
         <div class="flex items-center gap-2 sm:gap-3">
+
+
           <!-- Compact return action: icon-only on small screens -->
           <Link
             :href="route('home')"
