@@ -9547,9 +9547,9 @@ function valSeries(code) {
       }
     }
 
-    const curPe = (activeEps && activeEps > 0) ? (p / activeEps) : null;
-    const curPb = (activeBv && activeBv > 0) ? (p / activeBv) : null;
-    const curPs = (activePs && activePs > 0) ? (p / activePs) : null;
+    const curPe = (activeEps != null && activeEps !== 0) ? (p / activeEps) : null;
+    const curPb = (activeBv != null && activeBv !== 0) ? (p / activeBv) : null;
+    const curPs = (activePs != null && activePs !== 0) ? (p / activePs) : null;
 
     peArr.push(curPe != null ? Math.round(curPe * 100) / 100 : null);
     pbArr.push(curPb != null ? Math.round(curPb * 100) / 100 : null);
