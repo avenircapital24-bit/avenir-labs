@@ -1428,7 +1428,17 @@ class BuildTerminalDataCommand extends Command
             foreach ($annualItems as $af) {
                 $annCurr = $af->currency ?? 'IDR';
                 $annLabels[] = "12M " . (string)$af->year;
-                $afRevVal = ($af->revenue === null || (float)$af->revenue <= 0) && ($af->operating_profit !== null && (float)$af->operating_profit > 0) ? $af->operating_profit : $af->revenue;
+                $afOpRaw = $af->operating_profit !== null ? (float)$af->operating_profit : null;
+                $afNiRaw = $af->net_profit !== null ? (float)$af->net_profit : null;
+                $afRevRaw = $af->revenue !== null ? (float)$af->revenue : null;
+                $afRevVal = $afRevRaw;
+                if ($afOpRaw !== null && $afOpRaw > 0) {
+                    if ($afRevRaw === null || $afRevRaw <= 0) {
+                        $afRevVal = $afOpRaw;
+                    } elseif ($afRevRaw < $afOpRaw || ($afNiRaw !== null && $afRevRaw < $afNiRaw)) {
+                        $afRevVal = $afOpRaw + $afRevRaw;
+                    }
+                }
                 $annRev[] = $toB($afRevVal, $annCurr, $af->year, $af->unit ?? null, $af);
                 $annGp[] = $toB($af->gross_profit, $annCurr, $af->year, $af->unit ?? null, $af);
                 $annOp[] = $toB($af->operating_profit, $annCurr, $af->year, $af->unit ?? null, $af);
@@ -1449,10 +1459,9 @@ class BuildTerminalDataCommand extends Command
                 $annEps[] = $af->eps !== null ? round((float)$af->eps * $annRate, 2) : null;
                 $annBvps[] = $af->bvps !== null ? round((float)$af->bvps * $annRate, 2) : null;
 
-                $rVal = ($af->revenue === null || (float)$af->revenue <= 0) && ($af->operating_profit !== null && (float)$af->operating_profit > 0) ? $af->operating_profit : $af->revenue;
-                $r = $rVal !== null ? (float)$rVal : null;
-                $n = $af->net_profit !== null ? (float)$af->net_profit : null;
-                $annNpm[] = ($r && $r > 0 && $n !== null) ? round(($n / $r) * 100, 2) : null;
+                $rB = end($annRev) ?: null;
+                $nB = end($annNi) ?: null;
+                $annNpm[] = ($rB && $rB > 0 && $nB !== null) ? round(($nB / $rB) * 100, 2) : null;
             }
 
             $qrealData[$code] = [
