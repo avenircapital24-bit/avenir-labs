@@ -21,12 +21,21 @@ import {
 } from '@lucide/vue';
 import SpamScoreCard from './SpamScoreCard.vue';
 import VisualBlockBuilder from './VisualBlockBuilder.vue';
+import { EMAIL_PRESET_TEMPLATES } from '@/Utils/emailTemplates';
 import Swal from 'sweetalert2';
 
 const props = defineProps({
   form: {
     type: Object,
     required: true
+  },
+  selectedCategory: {
+    type: String,
+    default: 'research'
+  },
+  selectedTemplateId: {
+    type: String,
+    default: 'research_report'
   },
   currentCategoryObject: {
     type: Object,
@@ -52,10 +61,15 @@ const props = defineProps({
 
 const emit = defineEmits([
   'selectPublication', 
+  'selectTemplate',
   'reloadCategoryTemplate', 
   'openPromptModal', 
   'openPreviewModal'
 ]);
+
+const categoryTemplates = computed(() => {
+  return EMAIL_PRESET_TEMPLATES.filter(t => t.category === props.selectedCategory);
+});
 
 // Content Creation Mode: 'visual_builder' | 'import_html'
 const contentMode = ref('visual_builder');
@@ -142,6 +156,16 @@ const onAttachmentChange = (e) => {
 
 const removeAttachment = (index) => {
   props.form.attachments.splice(index, 1);
+};
+
+// Ref to VisualBlockBuilder component instance
+const visualBuilderRef = ref(null);
+
+const handleSelectPublication = (item) => {
+  emit('selectPublication', item);
+  if (visualBuilderRef.value?.loadPublication) {
+    visualBuilderRef.value.loadPublication(item);
+  }
 };
 </script>
 
@@ -271,7 +295,7 @@ const removeAttachment = (index) => {
             <div 
               v-for="item in filteredDrawerItems" 
               :key="item.id || item.title"
-              @click="emit('selectPublication', item)"
+              @click="handleSelectPublication(item)"
               class="p-2 rounded-lg bg-[#090d0b] border border-[#1f2e26] hover:border-emerald-500 text-left cursor-pointer group transition"
             >
               <span class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono mr-1.5">
@@ -306,8 +330,12 @@ const removeAttachment = (index) => {
       <!-- MAIN EDITOR AREA: Drag & Drop Visual Builder vs Raw HTML -->
       <div v-if="contentMode === 'visual_builder'">
         <VisualBlockBuilder 
+          ref="visualBuilderRef"
           :form="form" 
+          :selectedCategory="selectedCategory"
+          :selectedTemplateId="selectedTemplateId"
           :currentCategoryObject="currentCategoryObject" 
+          @selectTemplate="(tpl) => emit('selectTemplate', tpl)"
           @openPreview="emit('openPreviewModal')"
         />
       </div>
