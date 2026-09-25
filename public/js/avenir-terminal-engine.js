@@ -9479,14 +9479,27 @@ function valSeries(code) {
 
   const periods = (F.periods || []);
   let epsTtmSeries = (F.eps || []).slice();
+  // Key fallback: QREAL memakai 'rev'/'rev_ttm' untuk revenue dan 'sh' untuk shares outstanding
+  // Prioritas: F.sl (legacy) → F.rev (QREAL per-quarter) sebagai revenue kuartalan
+  // P/S dihitung dari rev_ttm (revenue 12-bulan trailing) / shares / price
+  const revArr  = F.sl  || F.rev  || [];   // revenue per kuartal (Miliar IDR)
+  const revTtm  = F.rev_ttm || [];          // revenue TTM per kuartal
+  const shArr   = F.shares || F.sh || [];   // shares outstanding per kuartal
 
   const avail = periods.map((pStr, i) => {
+    // Gunakan rev_ttm bila tersedia untuk P/S agar konsisten TTM; fallback ke rev
+    const revVal = (revTtm[i] != null && isFinite(revTtm[i]) && revTtm[i] > 0) ? revTtm[i]
+                 : (revArr[i] != null && isFinite(revArr[i]) && revArr[i] > 0) ? revArr[i] : null;
+    const shVal  = (shArr[i] != null && isFinite(shArr[i]) && shArr[i] > 0) ? shArr[i]
+                 : (s && s.mc && s.px > 0 ? null : null);
     return {
-      t: getFilingReleaseDate(pStr),
+      t:   getFilingReleaseDate(pStr),
       eps: (epsTtmSeries && epsTtmSeries[i] != null && isFinite(epsTtmSeries[i])) ? epsTtmSeries[i] : null,
-      bv: (F.bv && F.bv[i] != null && isFinite(F.bv[i])) ? F.bv[i] : null,
-      sl: (F.sl && F.sl[i] != null && isFinite(F.sl[i])) ? F.sl[i] : null,
-      sh: (F.shares && F.shares[i] != null) ? F.shares[i] : (s ? s.sh || null : null)
+      bv:  (F.bv && F.bv[i] != null && isFinite(F.bv[i])) ? F.bv[i] : null,
+      // sl = revenue per share TTM (dalam Miliar IDR / jumlah saham dalam unit lembar → perlu konversi)
+      // rev_ttm dalam Miliar IDR, sh dalam unit lembar → rev per share = rev_ttm*1e9 / sh (IDR/lembar)
+      sl:  (revVal != null && shVal != null && shVal > 0) ? (revVal * 1e9 / shVal) : null,
+      sh:  shVal
     };
   }).filter(x => x.eps != null || x.bv != null || x.sl != null)
     .sort((a, b) => a.t - b.t);
