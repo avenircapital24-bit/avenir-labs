@@ -112,45 +112,75 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
     is_items = extract_sheet_items(is_prefixes)
     cf_items = extract_sheet_items(cf_prefixes)
     
-    def get_val_exact(items_dict, exact_list, is_curr=True):
+    def get_val_raw(items_dict, exact_list, is_curr=True):
         for k in exact_list:
             if k in items_dict:
                 v = items_dict[k]['curr'] if is_curr else items_dict[k]['prior']
                 if isinstance(v, (int, float)):
-                    return float(v) * unit_multiplier
+                    return float(v)
         # Fallback substring search
         for k in exact_list:
             for item_k, item_v in items_dict.items():
                 if k.lower() in item_k.lower():
                     v = item_v['curr'] if is_curr else item_v['prior']
                     if isinstance(v, (int, float)):
-                        return float(v) * unit_multiplier
+                        return float(v)
         return None
 
-    revenue = get_val_exact(is_items, [
-        'Jumlah pendapatan operasional', 'Jumlah pendapatan',
-        'Penjualan dan pendapatan usaha', 'Pendapatan usaha', 'Pendapatan operasional',
-        'Total operating income', 'Total revenue', 'Operating income', 'Penjualan'
+    def get_val_exact(items_dict, exact_list, is_curr=True):
+        raw = get_val_raw(items_dict, exact_list, is_curr)
+        return (raw * unit_multiplier) if raw is not None else None
+
+    # Banking / Financial specific extraction (Interest Income & Net Interest Income)
+    interest_income = get_val_exact(is_items, [
+        'Jumlah pendapatan bunga dan syariah', 'Jumlah pendapatan bunga',
+        'Pendapatan bunga dan syariah', 'Pendapatan bunga',
+        'Interest and sharia income', 'Interest income'
     ])
-    gross_profit = get_val_exact(is_items, ['Jumlah laba bruto', 'Laba bruto'])
-    op_profit = get_val_exact(is_items, ['Jumlah laba (rugi) usaha', 'Laba (rugi) usaha', 'Jumlah laba (rugi) operasional', 'Laba (rugi) operasional', 'Operating profit', 'Operating income'])
+    interest_expense = get_val_exact(is_items, [
+        'Jumlah beban bunga dan syariah', 'Jumlah beban bunga',
+        'Beban bunga dan syariah', 'Beban bunga',
+        'Interest and sharia expense', 'Interest expense', 'Beban bunga dan keuangan'
+    ])
+
+    if interest_income is not None and interest_income > 0:
+        revenue = interest_income
+        gross_profit = interest_income - abs(interest_expense or 0)
+    else:
+        revenue = get_val_exact(is_items, [
+            'Jumlah pendapatan operasional', 'Jumlah pendapatan',
+            'Penjualan dan pendapatan usaha', 'Pendapatan usaha', 'Pendapatan operasional',
+            'Total operating income', 'Total revenue', 'Operating income', 'Penjualan'
+        ])
+        gross_profit = get_val_exact(is_items, ['Jumlah laba bruto', 'Laba bruto'])
+
+    op_profit = get_val_exact(is_items, [
+        'Jumlah laba operasional', 'Jumlah laba (rugi) operasional', 'Jumlah laba (rugi) usaha',
+        'Laba (rugi) usaha', 'Laba (rugi) operasional', 'Laba operasional', 'Operating profit', 'Operating income'
+    ])
     profit_before_tax = get_val_exact(is_items, ['Jumlah laba (rugi) sebelum pajak penghasilan', 'Laba (rugi) sebelum pajak penghasilan', 'Jumlah laba (rugi) sebelum pajak', 'Laba (rugi) sebelum pajak', 'Profit (loss) before tax'])
     if profit_before_tax is None and op_profit is not None:
         profit_before_tax = op_profit
         
-    net_profit = get_val_exact(is_items, ['Jumlah laba (rugi) periode berjalan', 'Jumlah laba (rugi)', 'Laba (rugi) periode berjalan'])
+    net_profit = get_val_exact(is_items, ['Jumlah laba (rugi) periode berjalan', 'Jumlah laba (rugi)', 'Laba (rugi) periode berjalan', 'Jumlah laba (rugi) dari operasi yang dilanjutkan'])
     net_profit_parent = get_val_exact(is_items, ['Laba (rugi) yang dapat diatribusikan ke entitas induk', 'Laba (rugi) yang dapat diatribusikan kepada pemilik entitas induk', 'Jumlah laba yang diatribusikan kepada entitas induk']) or net_profit
     
-    # Financial / Banking sector adjustment: if revenue is missing or less than operating/net profit
-    if op_profit is not None and op_profit > 0:
-        if revenue is None or revenue <= 0:
-            revenue = op_profit
-        elif revenue < op_profit or (net_profit is not None and revenue < net_profit):
-            revenue = op_profit + revenue
+    # Financial / Banking sector adjustment fallback
+    if op_profit is not None and op_profit > 0 and (revenue is None or revenue <= 0):
+        revenue = op_profit
+
+    # EPS: Read raw per-share amount without unit_multiplier (supports positive & negative values)
+    eps = get_val_raw(is_items, [
+        'Laba (rugi) per saham dasar dari operasi yang dilanjutkan',
+        'Laba (rugi) per saham dasar',
+        'Laba per saham dasar diatribusikan kepada pemilik entitas induk',
+        'Laba (rugi) per saham', 'Earnings per share', 'Basic earnings per share'
+    ])
     
     selling_expenses = get_val_exact(is_items, ['Beban penjualan', 'Beban pemasaran', 'Selling expenses', 'Marketing expenses'])
     general_admin_expenses = get_val_exact(is_items, ['Beban umum dan administrasi', 'General and administrative expenses', 'Administrative expenses'])
-    interest_expense = get_val_exact(is_items, ['Beban bunga dan keuangan', 'Beban bunga', 'Beban keuangan', 'Interest and finance costs', 'Finance costs', 'Beban pendanaan'])
+    if interest_expense is None:
+        interest_expense = get_val_exact(is_items, ['Beban bunga dan keuangan', 'Beban bunga', 'Beban keuangan', 'Interest and finance costs', 'Finance costs', 'Beban pendanaan'])
 
     if op_profit is None and gross_profit is not None:
         sell_val = abs(selling_expenses or 0)

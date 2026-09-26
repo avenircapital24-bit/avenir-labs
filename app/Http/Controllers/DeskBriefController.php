@@ -210,7 +210,8 @@ class DeskBriefController extends Controller
                 $rate = $getUsdRate($r->year ?? 2026);
                 $fields = [
                     'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
-                    'net_profit', 'net_profit_parent', 'total_assets', 'cash_and_equivalents',
+                    'net_profit', 'net_profit_parent', 'selling_expenses', 'general_admin_expenses',
+                    'interest_expense', 'depreciation', 'total_assets', 'cash_and_equivalents',
                     'receivables', 'inventory', 'current_assets', 'non_current_assets',
                     'total_liabilities', 'short_term_liabilities', 'long_term_liabilities',
                     'interest_bearing_debt', 'total_equity', 'operating_cash_flow',

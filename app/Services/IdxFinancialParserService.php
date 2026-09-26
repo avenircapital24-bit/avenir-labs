@@ -129,6 +129,7 @@ class IdxFinancialParserService
             'profit_before_tax' => $toFullIdr($data['profit_before_tax'] ?? $data['operating_profit']),
             'net_profit' => $toFullIdr($data['net_profit']),
             'net_profit_parent' => $toFullIdr($data['net_profit_parent']),
+            'eps' => isset($data['eps']) && $data['eps'] !== null ? round((float)$data['eps'] * ($isUsd ? $rate : 1.0), 2) : null,
             'total_assets' => $toFullIdr($data['total_assets']),
             'total_liabilities' => $toFullIdr($data['total_liabilities']),
             'total_equity' => $toFullIdr($data['total_equity']),

@@ -1023,7 +1023,7 @@ class BuildTerminalDataCommand extends Command
                 if ($ttmPo !== null && $rawShares > 0) {
                     $epsVal = round(($ttmPo * 1e9) / $rawShares, 2);
                 }
-                if ($epsVal === null && isset($f->eps) && (float)$f->eps > 0) {
+                if ($epsVal === null && isset($f->eps) && $f->eps !== null) {
                     $epsVal = (float)$f->eps;
                 }
 
