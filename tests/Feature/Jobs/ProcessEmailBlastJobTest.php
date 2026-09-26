@@ -17,6 +17,11 @@ class ProcessEmailBlastJobTest extends TestCase
     public function test_it_resolves_recipients_and_sends_direct_broadcast_successfully(): void
     {
         \Illuminate\Support\Facades\Http::fake([
+            'https://api.brevo.com/v3/account' => \Illuminate\Support\Facades\Http::response([
+                'plan' => [
+                    ['type' => 'free', 'creditsType' => 'sendLimit', 'credits' => 100],
+                ],
+            ], 200),
             'https://api.brevo.com/v3/smtp/email' => \Illuminate\Support\Facades\Http::response([
                 'messageIds' => ['<m1>', '<m2>'],
             ], 201),

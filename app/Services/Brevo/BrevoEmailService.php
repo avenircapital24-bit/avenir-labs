@@ -140,6 +140,8 @@ class BrevoEmailService
             return ['success_count' => 0, 'failed_count' => 0, 'results' => []];
         }
 
+        $this->assertEmailQuotaAvailable();
+
         $senderEmail = $blastData['sender_email'] ?? $this->senderEmail;
         $senderName = $blastData['sender_name'] ?? $this->senderName;
         $templateId = $blastData['templateId'] ?? null;
@@ -317,6 +319,74 @@ class BrevoEmailService
         }
 
         return $response->json();
+    }
+
+    /**
+     * Return the remaining email send quota from the Brevo account payload.
+     * A null value means the account response did not expose a recognizable
+     * email quota, while -1 represents an unlimited allocation.
+     */
+    public function getEmailCredits(?array $account = null): ?int
+    {
+        $account ??= $this->getAccountInfo();
+        $plans = $account['plan'] ?? [];
+
+        foreach ($plans as $plan) {
+            $planType = strtolower((string) ($plan['type'] ?? ''));
+            $creditsType = strtolower((string) ($plan['creditsType'] ?? ''));
+
+            if (
+                array_key_exists('credits', $plan)
+                && $creditsType === 'sendlimit'
+                && !in_array($planType, ['sms', 'whatsapp'], true)
+            ) {
+                return (int) $plan['credits'];
+            }
+        }
+
+        // Backward-compatible fallback for older Brevo account responses
+        // which do not include creditsType.
+        foreach ($plans as $plan) {
+            $planType = strtolower((string) ($plan['type'] ?? ''));
+            if (
+                array_key_exists('credits', $plan)
+                && !in_array($planType, ['sms', 'whatsapp'], true)
+            ) {
+                return (int) $plan['credits'];
+            }
+        }
+
+        foreach (($account['planVerticals'] ?? []) as $vertical) {
+            if (
+                strtolower((string) ($vertical['planCategory'] ?? '')) === 'marketing'
+                && array_key_exists('credits', $vertical)
+            ) {
+                return (int) $vertical['credits'];
+            }
+        }
+
+        return null;
+    }
+
+    public function getEmailQuotaStatus(?array $account = null): array
+    {
+        $credits = $this->getEmailCredits($account);
+
+        return [
+            'credits' => $credits,
+            'available' => $credits === null ? null : ($credits === -1 || $credits > 0),
+        ];
+    }
+
+    public function assertEmailQuotaAvailable(): void
+    {
+        $credits = $this->getEmailCredits();
+
+        if ($credits !== null && $credits !== -1 && $credits <= 0) {
+            throw new BrevoApiException(
+                'Kuota pengiriman email Brevo sudah habis. Tambah kuota atau tunggu kuota diperbarui sebelum mengirim email.'
+            );
+        }
     }
 
     /**
