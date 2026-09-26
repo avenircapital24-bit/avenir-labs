@@ -608,22 +608,35 @@ onMounted(() => {
                 </td>
               </tr>
               <template v-if="expandedSections.operating_exp">
-                <tr v-if="hasValue(c => c.general_admin_expenses ? -Math.abs(c.general_admin_expenses) : (c.operating_profit && c.gross_profit ? c.operating_profit - c.gross_profit : null))" class="sub-row">
-                  <td class="indent-2">Beban Umum &amp; Administrasi</td>
-                  <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: (c.general_admin_expenses || (c.operating_profit - c.gross_profit)) < 0 }">
-                    {{ fmtVal(c.general_admin_expenses ? -Math.abs(c.general_admin_expenses) : (c.operating_profit && c.gross_profit ? c.operating_profit - c.gross_profit : null), mode === 'percent', c.revenue) }}
-                  </td>
-                </tr>
+                <!-- Beban Penjualan (Hanya muncul jika emiten memiliki pos Beban Penjualan) -->
                 <tr v-if="!isBanking && hasValue('selling_expenses')" class="sub-row">
-                  <td class="indent-2">Beban Penjualan &amp; Pemasaran</td>
+                  <td class="indent-2">Beban Penjualan</td>
                   <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.selling_expenses < 0 }">
                     {{ fmtVal(c.selling_expenses ? -Math.abs(c.selling_expenses) : null, mode === 'percent', c.revenue) }}
                   </td>
                 </tr>
+
+                <!-- Beban Umum & Administrasi (Hanya muncul jika emiten memiliki pos G&A) -->
+                <tr v-if="hasValue('general_admin_expenses')" class="sub-row">
+                  <td class="indent-2">Beban Umum &amp; Administrasi</td>
+                  <td v-for="c in columns" :key="c.id || c.year + c.period" class="neg">
+                    {{ fmtVal(c.general_admin_expenses ? -Math.abs(c.general_admin_expenses) : null, mode === 'percent', c.revenue) }}
+                  </td>
+                </tr>
+
+                <!-- Penyusutan & Amortisasi (Hanya muncul jika pos terpisah dilaporkan) -->
                 <tr v-if="hasValue('depreciation')" class="sub-row">
                   <td class="indent-2">Penyusutan &amp; Amortisasi</td>
                   <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.depreciation < 0 }">
                     {{ fmtVal(c.depreciation ? -Math.abs(c.depreciation) : null, mode === 'percent', c.revenue) }}
+                  </td>
+                </tr>
+
+                <!-- Beban Usaha Lainnya jika belum di-breakdown ke penjualan/administrasi -->
+                <tr v-if="!hasValue('general_admin_expenses') && !hasValue('selling_expenses') && hasValue(c => c.operating_profit && c.gross_profit ? c.operating_profit - c.gross_profit : null)" class="sub-row">
+                  <td class="indent-2">Beban Usaha Lain-Lain</td>
+                  <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: (c.operating_profit - c.gross_profit) < 0 }">
+                    {{ fmtVal(c.operating_profit && c.gross_profit ? (c.operating_profit - c.gross_profit) : null, mode === 'percent', c.revenue) }}
                   </td>
                 </tr>
               </template>
