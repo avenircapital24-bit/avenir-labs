@@ -79,12 +79,13 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/bookmarks', [\App\Http\Controllers\BookmarkController::class, 'index'])->name('bookmarks.index');
     Route::get('/tersimpan', fn() => redirect()->route('bookmarks.index'))->name('bookmarks.alias');
 
+    Route::get('/api/emiten/{symbol}/financials', [\App\Http\Controllers\DeskBriefController::class, 'emitenFinancials'])->name('api.emiten.financials');
+
     // Market Intelligence is available only to verified, active subscribers.
     // hasActivePremium() also includes an active seven-day trial.
     Route::middleware(['verified', 'premium:desk_brief'])->group(function () {
         Route::get('/desk-brief', [\App\Http\Controllers\DeskBriefController::class, 'index'])->name('desk-brief.index');
         Route::get('/desk-brief/what-changed', [\App\Http\Controllers\DeskBriefController::class, 'whatChanged'])->name('desk-brief.what-changed');
-        Route::get('/api/emiten/{symbol}/financials', [\App\Http\Controllers\DeskBriefController::class, 'emitenFinancials'])->name('api.emiten.financials');
     });
     Route::middleware(['verified', 'premium:ownership'])->group(function () {
         Route::get('/desk-brief/ownership-intelligence', [\App\Http\Controllers\DeskBriefController::class, 'ownership'])->name('desk-brief.ownership');

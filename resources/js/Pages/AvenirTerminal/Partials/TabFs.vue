@@ -81,77 +81,97 @@ async function loadFinancialData(ticker) {
 
 function formatQrealFallback(qData) {
   if (!qData) return null;
-  const quarterly = (qData.labels || []).map((lbl, idx) => ({
-    year: lbl.split(' ')[0] ? (lbl.split(' ')[0].length === 4 ? parseInt(lbl.split(' ')[0]) : 2000 + parseInt(lbl.split(' ')[0])) : 2025,
-    period: lbl.split(' ')[1] || 'Q1',
-    period_type: 'Quarterly',
-    revenue: qData.rev?.[idx] ?? qData.rev_q?.[idx],
-    interest_income: qData.int_inc?.[idx],
-    sharia_income: qData.sharia_inc?.[idx],
-    gross_profit: qData.gp?.[idx],
-    interest_expense: qData.int_exp?.[idx],
-    sharia_expense: qData.sharia_exp?.[idx],
-    selling_expenses: qData.s_exp?.[idx],
-    general_admin_expenses: qData.ga_exp?.[idx],
-    operating_profit: qData.op?.[idx] ?? qData.ebt_q?.[idx],
-    ebitda: qData.ebitda?.[idx],
-    profit_before_tax: qData.ebt?.[idx] ?? qData.ebt_q?.[idx],
-    net_profit: qData.ni?.[idx] ?? qData.ni_q?.[idx],
-    net_profit_parent: qData.po?.[idx] ?? qData.po_q?.[idx] ?? qData.ni?.[idx],
-    total_assets: qData.as?.[idx],
-    cash_and_equivalents: qData.cash?.[idx],
-    receivables: qData.rec?.[idx],
-    inventory: qData.inv?.[idx],
-    current_assets: qData.curr_assets?.[idx],
-    non_current_assets: qData.non_curr_assets?.[idx],
-    total_liabilities: qData.lb?.[idx],
-    short_term_liabilities: qData.short_term_liab?.[idx],
-    long_term_liabilities: qData.long_term_liab?.[idx],
-    total_equity: qData.eq?.[idx],
-    operating_cash_flow: qData.cfo?.[idx],
-    investing_cash_flow: qData.cfi?.[idx],
-    financing_cash_flow: qData.cff?.[idx],
-    capex: qData.capex?.[idx],
-    free_cash_flow: qData.fcf?.[idx],
-    eps: qData.eps?.[idx],
-    bvps: qData.bvps?.[idx],
-  })).reverse();
+  const quarterly = (qData.labels || []).map((lbl, idx) => {
+    const rev = qData.rev?.[idx] ?? qData.rev_q?.[idx];
+    const gp = qData.gp?.[idx];
+    const op = qData.op?.[idx] ?? qData.ebt_q?.[idx];
+    const ni = qData.ni?.[idx] ?? qData.ni_q?.[idx];
+    const po = qData.po?.[idx] ?? qData.po_q?.[idx] ?? ni;
+    const cogsCalc = (gp !== undefined && gp !== null && rev !== undefined && rev !== null) ? (gp - rev) : null;
+    const opexCalc = (op !== undefined && op !== null && gp !== undefined && gp !== null) ? (op - gp) : null;
+
+    return {
+      year: lbl.split(' ')[0] ? (lbl.split(' ')[0].length === 4 ? parseInt(lbl.split(' ')[0]) : 2000 + parseInt(lbl.split(' ')[0])) : 2025,
+      period: lbl.split(' ')[1] || 'Q1',
+      period_type: 'Quarterly',
+      revenue: rev,
+      interest_income: qData.int_inc?.[idx] ?? rev,
+      sharia_income: qData.sharia_inc?.[idx] ?? null,
+      gross_profit: gp,
+      interest_expense: qData.int_exp?.[idx] ?? (cogsCalc ? Math.abs(cogsCalc) : null),
+      sharia_expense: qData.sharia_exp?.[idx] ?? null,
+      selling_expenses: qData.s_exp?.[idx] ?? null,
+      general_admin_expenses: qData.ga_exp?.[idx] ?? (opexCalc ? Math.abs(opexCalc) : null),
+      operating_profit: op,
+      ebitda: qData.ebitda?.[idx] ?? op,
+      profit_before_tax: qData.ebt?.[idx] ?? qData.ebt_q?.[idx] ?? op,
+      net_profit: ni,
+      net_profit_parent: po,
+      total_assets: qData.as?.[idx],
+      cash_and_equivalents: qData.cash?.[idx] ?? null,
+      receivables: qData.rec?.[idx] ?? null,
+      inventory: qData.inv?.[idx] ?? null,
+      current_assets: qData.curr_assets?.[idx] ?? null,
+      non_current_assets: qData.non_curr_assets?.[idx] ?? null,
+      total_liabilities: qData.lb?.[idx],
+      short_term_liabilities: qData.short_term_liab?.[idx] ?? null,
+      long_term_liabilities: qData.long_term_liab?.[idx] ?? null,
+      total_equity: qData.eq?.[idx],
+      operating_cash_flow: qData.cfo?.[idx],
+      investing_cash_flow: qData.cfi?.[idx],
+      financing_cash_flow: qData.cff?.[idx],
+      capex: qData.capex?.[idx] ?? null,
+      free_cash_flow: qData.fcf?.[idx] ?? null,
+      eps: qData.eps?.[idx] ?? null,
+      bvps: qData.bvps?.[idx] ?? null,
+    };
+  }).reverse();
 
   const annualLabels = qData.annual?.labels || ['2025', '2024', '2023', '2022'];
-  const annual = annualLabels.map((lbl, idx) => ({
-    year: parseInt(String(lbl).replace('12M ', '')) || (2025 - idx),
-    period: 'FY',
-    period_type: 'Annual',
-    revenue: qData.annual?.rev?.[idx] ?? (qData.rev?.[idx] ? qData.rev[idx] * 4 : null),
-    interest_income: qData.annual?.int_inc?.[idx],
-    sharia_income: qData.annual?.sharia_inc?.[idx],
-    gross_profit: qData.annual?.gp?.[idx],
-    interest_expense: qData.annual?.int_exp?.[idx],
-    sharia_expense: qData.annual?.sharia_exp?.[idx],
-    selling_expenses: qData.annual?.s_exp?.[idx],
-    general_admin_expenses: qData.annual?.ga_exp?.[idx],
-    operating_profit: qData.annual?.op?.[idx] ?? (qData.op?.[idx] ? qData.op[idx] * 4 : null),
-    ebitda: qData.annual?.ebitda?.[idx],
-    profit_before_tax: qData.annual?.ebt?.[idx],
-    net_profit: qData.annual?.ni?.[idx] ?? (qData.ni?.[idx] ? qData.ni[idx] * 4 : null),
-    net_profit_parent: qData.annual?.po?.[idx],
-    total_assets: qData.annual?.as?.[idx] ?? qData.as?.[idx],
-    cash_and_equivalents: qData.annual?.cash?.[idx],
-    receivables: qData.annual?.rec?.[idx],
-    inventory: qData.annual?.inv?.[idx],
-    current_assets: qData.annual?.curr_assets?.[idx],
-    non_current_assets: qData.annual?.non_curr_assets?.[idx],
-    total_liabilities: qData.annual?.lb?.[idx] ?? qData.lb?.[idx],
-    short_term_liabilities: qData.annual?.short_term_liab?.[idx],
-    long_term_liabilities: qData.annual?.long_term_liab?.[idx],
-    total_equity: qData.annual?.eq?.[idx] ?? qData.eq?.[idx],
-    operating_cash_flow: qData.annual?.cfo?.[idx] ?? qData.cfo?.[idx],
-    investing_cash_flow: qData.annual?.cfi?.[idx] ?? qData.cfi?.[idx],
-    financing_cash_flow: qData.annual?.cff?.[idx] ?? qData.cff?.[idx],
-    capex: qData.annual?.capex?.[idx],
-    eps: qData.annual?.eps?.[idx] ?? qData.eps?.[idx],
-    bvps: qData.annual?.bvps?.[idx] ?? qData.bvps?.[idx],
-  })).reverse();
+  const annual = annualLabels.map((lbl, idx) => {
+    const rev = qData.annual?.rev?.[idx] ?? (qData.rev?.[idx] ? qData.rev[idx] * 4 : null);
+    const gp = qData.annual?.gp?.[idx];
+    const op = qData.annual?.op?.[idx] ?? (qData.op?.[idx] ? qData.op[idx] * 4 : null);
+    const ni = qData.annual?.ni?.[idx] ?? (qData.ni?.[idx] ? qData.ni[idx] * 4 : null);
+    const po = qData.annual?.po?.[idx] ?? ni;
+    const cogsCalc = (gp !== undefined && gp !== null && rev !== undefined && rev !== null) ? (gp - rev) : null;
+    const opexCalc = (op !== undefined && op !== null && gp !== undefined && gp !== null) ? (op - gp) : null;
+
+    return {
+      year: parseInt(String(lbl).replace('12M ', '')) || (2025 - idx),
+      period: 'FY',
+      period_type: 'Annual',
+      revenue: rev,
+      interest_income: qData.annual?.int_inc?.[idx] ?? rev,
+      sharia_income: qData.annual?.sharia_inc?.[idx] ?? null,
+      gross_profit: gp,
+      interest_expense: qData.annual?.int_exp?.[idx] ?? (cogsCalc ? Math.abs(cogsCalc) : null),
+      sharia_expense: qData.annual?.sharia_exp?.[idx] ?? null,
+      selling_expenses: qData.annual?.s_exp?.[idx] ?? null,
+      general_admin_expenses: qData.annual?.ga_exp?.[idx] ?? (opexCalc ? Math.abs(opexCalc) : null),
+      operating_profit: op,
+      ebitda: qData.annual?.ebitda?.[idx] ?? op,
+      profit_before_tax: qData.annual?.ebt?.[idx] ?? op,
+      net_profit: ni,
+      net_profit_parent: po,
+      total_assets: qData.annual?.as?.[idx] ?? qData.as?.[idx],
+      cash_and_equivalents: qData.annual?.cash?.[idx] ?? null,
+      receivables: qData.annual?.rec?.[idx] ?? null,
+      inventory: qData.annual?.inv?.[idx] ?? null,
+      current_assets: qData.annual?.curr_assets?.[idx] ?? null,
+      non_current_assets: qData.annual?.non_curr_assets?.[idx] ?? null,
+      total_liabilities: qData.annual?.lb?.[idx] ?? qData.lb?.[idx],
+      short_term_liabilities: qData.annual?.short_term_liab?.[idx] ?? null,
+      long_term_liabilities: qData.annual?.long_term_liab?.[idx] ?? null,
+      total_equity: qData.annual?.eq?.[idx] ?? qData.eq?.[idx],
+      operating_cash_flow: qData.annual?.cfo?.[idx] ?? qData.cfo?.[idx],
+      investing_cash_flow: qData.annual?.cfi?.[idx] ?? qData.cfi?.[idx],
+      financing_cash_flow: qData.annual?.cff?.[idx] ?? qData.cff?.[idx],
+      capex: qData.annual?.capex?.[idx] ?? null,
+      eps: qData.annual?.eps?.[idx] ?? qData.eps?.[idx],
+      bvps: qData.annual?.bvps?.[idx] ?? qData.bvps?.[idx],
+    };
+  }).reverse();
 
   return { symbol: currentTicker.value, annual, quarterly };
 }
@@ -489,10 +509,10 @@ onMounted(() => {
                 </td>
               </tr>
               <template v-if="expandedSections.revenue">
-                <tr v-if="hasValue('interest_income')" class="sub-row">
-                  <td class="indent-1">Pendapatan Bunga</td>
-                  <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.interest_income < 0 }">
-                    {{ fmtVal(c.interest_income, mode === 'percent', c.revenue) }}
+                <tr v-if="hasValue(c => c.interest_income ?? c.revenue)" class="sub-row">
+                  <td class="indent-1">Pendapatan Bunga &amp; Penjualan Bersih</td>
+                  <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: (c.interest_income ?? c.revenue) < 0 }">
+                    {{ fmtVal(c.interest_income ?? c.revenue, mode === 'percent', c.revenue) }}
                   </td>
                 </tr>
                 <tr v-if="hasValue('sharia_income')" class="sub-row">
@@ -501,29 +521,29 @@ onMounted(() => {
                     {{ fmtVal(c.sharia_income, mode === 'percent', c.revenue) }}
                   </td>
                 </tr>
-                <tr v-if="hasValue(c => (c.revenue && c.interest_income) ? (c.revenue - (c.interest_income || 0) - (c.sharia_income || 0)) : null) && hasValue('interest_income')" class="sub-row">
+                <tr v-if="hasValue(c => (c.revenue && c.interest_income && Math.abs(c.revenue - (c.interest_income || 0) - (c.sharia_income || 0)) > 1) ? (c.revenue - (c.interest_income || 0) - (c.sharia_income || 0)) : null)" class="sub-row">
                   <td class="indent-1">Provisi, Komisi &amp; Pendapatan Lainnya</td>
                   <td v-for="c in columns" :key="c.id || c.year + c.period">
-                    {{ fmtVal(c.revenue && c.interest_income ? (c.revenue - (c.interest_income || 0) - (c.sharia_income || 0)) : null, mode === 'percent', c.revenue) }}
+                    {{ fmtVal(c.revenue - (c.interest_income || 0) - (c.sharia_income || 0), mode === 'percent', c.revenue) }}
                   </td>
                 </tr>
               </template>
 
               <!-- BEBAN POKOK PENJUALAN (EXPANDABLE) -->
-              <tr v-if="hasValue(c => c.gross_profit && c.revenue ? c.gross_profit - c.revenue : null)" class="row-parent" @click="toggleSection('cogs')">
+              <tr v-if="hasValue(c => c.gross_profit && c.revenue ? c.gross_profit - c.revenue : (c.interest_expense ? -Math.abs(c.interest_expense) : null))" class="row-parent" @click="toggleSection('cogs')">
                 <td class="indent-1">
                   <span class="chevron">{{ expandedSections.cogs ? '▼' : '▶' }}</span>
                   Beban Pokok Penjualan
                 </td>
-                <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: (c.gross_profit - c.revenue) < 0 }">
-                  {{ fmtVal(c.gross_profit && c.revenue ? (c.gross_profit - c.revenue) : null, mode === 'percent', c.revenue) }}
+                <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: (c.gross_profit && c.revenue ? (c.gross_profit - c.revenue) : (c.interest_expense ? -Math.abs(c.interest_expense) : null)) < 0 }">
+                  {{ fmtVal(c.gross_profit && c.revenue ? (c.gross_profit - c.revenue) : (c.interest_expense ? -Math.abs(c.interest_expense) : null), mode === 'percent', c.revenue) }}
                 </td>
               </tr>
               <template v-if="expandedSections.cogs">
-                <tr v-if="hasValue('interest_expense')" class="sub-row">
-                  <td class="indent-2">Beban Bunga</td>
+                <tr v-if="hasValue(c => c.interest_expense ? -Math.abs(c.interest_expense) : (c.gross_profit && c.revenue ? c.gross_profit - c.revenue : null))" class="sub-row">
+                  <td class="indent-2">Beban Bunga / Beban Pokok Pendapatan</td>
                   <td v-for="c in columns" :key="c.id || c.year + c.period" class="neg">
-                    {{ fmtVal(c.interest_expense ? -Math.abs(c.interest_expense) : null, mode === 'percent', c.revenue) }}
+                    {{ fmtVal(c.interest_expense ? -Math.abs(c.interest_expense) : (c.gross_profit && c.revenue ? c.gross_profit - c.revenue : null), mode === 'percent', c.revenue) }}
                   </td>
                 </tr>
                 <tr v-if="hasValue('sharia_expense')" class="sub-row">
@@ -543,32 +563,32 @@ onMounted(() => {
               </tr>
 
               <!-- BEBAN USAHA (OPERASIONAL) (EXPANDABLE) -->
-              <tr v-if="hasValue(c => c.operating_profit && c.gross_profit ? c.operating_profit - c.gross_profit : (c.selling_expenses || c.general_admin_expenses))" class="row-parent" @click="toggleSection('operating_exp')">
+              <tr v-if="hasValue(c => c.operating_profit && c.gross_profit ? c.operating_profit - c.gross_profit : (c.general_admin_expenses ? -Math.abs(c.general_admin_expenses) : null))" class="row-parent" @click="toggleSection('operating_exp')">
                 <td class="indent-1">
                   <span class="chevron">{{ expandedSections.operating_exp ? '▼' : '▶' }}</span>
                   Total Beban Usaha (Operasional)
                 </td>
-                <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: (c.operating_profit - c.gross_profit) < 0 }">
-                  {{ fmtVal(c.operating_profit && c.gross_profit ? (c.operating_profit - c.gross_profit) : null, mode === 'percent', c.revenue) }}
+                <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: (c.operating_profit && c.gross_profit ? (c.operating_profit - c.gross_profit) : (c.general_admin_expenses ? -Math.abs(c.general_admin_expenses) : null)) < 0 }">
+                  {{ fmtVal(c.operating_profit && c.gross_profit ? (c.operating_profit - c.gross_profit) : (c.general_admin_expenses ? -Math.abs(c.general_admin_expenses) : null), mode === 'percent', c.revenue) }}
                 </td>
               </tr>
               <template v-if="expandedSections.operating_exp">
+                <tr v-if="hasValue(c => c.general_admin_expenses ? -Math.abs(c.general_admin_expenses) : (c.operating_profit && c.gross_profit ? c.operating_profit - c.gross_profit : null))" class="sub-row">
+                  <td class="indent-2">Beban Umum &amp; Administrasi</td>
+                  <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: (c.general_admin_expenses || (c.operating_profit - c.gross_profit)) < 0 }">
+                    {{ fmtVal(c.general_admin_expenses ? -Math.abs(c.general_admin_expenses) : (c.operating_profit && c.gross_profit ? c.operating_profit - c.gross_profit : null), mode === 'percent', c.revenue) }}
+                  </td>
+                </tr>
                 <tr v-if="hasValue('selling_expenses')" class="sub-row">
                   <td class="indent-2">Beban Penjualan &amp; Pemasaran</td>
                   <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.selling_expenses < 0 }">
-                    {{ fmtVal(c.selling_expenses, mode === 'percent', c.revenue) }}
-                  </td>
-                </tr>
-                <tr v-if="hasValue('general_admin_expenses')" class="sub-row">
-                  <td class="indent-2">Beban Umum &amp; Administrasi</td>
-                  <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.general_admin_expenses < 0 }">
-                    {{ fmtVal(c.general_admin_expenses, mode === 'percent', c.revenue) }}
+                    {{ fmtVal(c.selling_expenses ? -Math.abs(c.selling_expenses) : null, mode === 'percent', c.revenue) }}
                   </td>
                 </tr>
                 <tr v-if="hasValue('depreciation')" class="sub-row">
                   <td class="indent-2">Penyusutan &amp; Amortisasi</td>
                   <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.depreciation < 0 }">
-                    {{ fmtVal(c.depreciation, mode === 'percent', c.revenue) }}
+                    {{ fmtVal(c.depreciation ? -Math.abs(c.depreciation) : null, mode === 'percent', c.revenue) }}
                   </td>
                 </tr>
               </template>
