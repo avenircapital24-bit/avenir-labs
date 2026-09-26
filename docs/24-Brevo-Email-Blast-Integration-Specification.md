@@ -2,6 +2,8 @@
 
 Dokumen ini mendefinisikan arsitektur teknis, alur data (*data flow*), strategi segmentasi audiens, mekanisme *batch broadcast*, penanganan lampiran, antarmuka pengguna, serta panduan operasional untuk modul **Email Blast & Marketing (Integrasi Brevo API v3)** pada platform Avenir Research.
 
+> **Status per 27 September 2026:** implementasi aktif menggunakan Laravel + Brevo. Perubahan terakhir mencakup perbaikan drag-and-drop dan upload gambar (`db7bc98f`) serta guard kuota kosong (`eae26e1f`). Untuk ringkasan operasional, batasan, dan pekerjaan lanjutan, baca [`25-Email-Blast-Handover.md`](./25-Email-Blast-Handover.md).
+
 ---
 
 ## 1. Latar Belakang & Gambaran Umum
@@ -273,6 +275,12 @@ Service ini membungkus HTTP Client Laravel untuk berkomunikasi langsung dengan R
 #### 4. `ping(): bool` & `getAccountInfo(): array`
 - Memeriksa konektivitas dan keabsahan API Key dengan melakukan query ke `https://api.brevo.com/v3/account`.
 
+#### 5. `getEmailCredits()`, `getEmailQuotaStatus()` & `assertEmailQuotaAvailable()`
+- Memilih kuota **email** dari payload akun dan mengabaikan plan SMS/WhatsApp.
+- Nilai `0` memblokir pengiriman langsung, pengiriman email tes, dispatch ulang, dan batch job.
+- Nilai `-1` diperlakukan sebagai kuota tidak terbatas; `null` menunjukkan bahwa format kuota tidak dikenali.
+- Pemeriksaan dilakukan lagi di `sendBatchBroadcast()` agar request langsung atau job terjadwal tidak dapat melewati guard pada UI.
+
 ---
 
 ## 7. Penanganan Lampiran (*Attachments*) & Media
@@ -283,7 +291,10 @@ Sistem mendukung 2 jenis aset pada email blast:
 - Endpoint: `POST /admin/email-blasts/upload-image`
 - File disimpan pada storage publik: `storage/app/public/email-images/`
 - Batas ukuran: Maksimal **5 MB** (Mimes: `jpg, jpeg, png, webp, gif`).
-- URL gambar publik langsung disematkan ke dalam tag `<img>` pada template email.
+- URL absolut dari host request langsung disematkan ke dalam tag `<img>` pada template email.
+- Gambar bukan attachment MIME/CID. Mail client mengambil gambar dari URL server ketika pesan dibuka.
+- Server produksi wajib memakai HTTPS, menjalankan `php artisan storage:link`, dan membuka `/storage/email-images/...` tanpa autentikasi.
+- File harus tetap tersedia setelah deployment. URL lokal, private, atau file pada storage sementara akan menyebabkan gambar rusak di inbox.
 
 ### B. Lampiran Dokumen Resmi (*Attachments*)
 - Endpoint: `POST /admin/email-blasts/upload-attachment`
@@ -417,6 +428,8 @@ php artisan test --filter=EmailBlast
 php artisan test --filter=BrevoEmailServiceTest
 ```
 
+Catatan handover: unit test service terakhir lulus **9 test / 22 assertion** dan build Vite produksi lulus. Feature test penuh saat ini terhalang oleh migrasi lama yang menjalankan sintaks MySQL `SHOW INDEXES` ketika test memakai SQLite. Lihat dokumen handover untuk detail file migrasi.
+
 ---
 
 ## 13. Panduan Pemecahan Masalah (*Troubleshooting*)
@@ -447,3 +460,26 @@ php artisan test --filter=BrevoEmailServiceTest
   ```bash
   php artisan queue:work --tries=3
   ```
+
+### 5. Gambar Tampil di Editor tetapi Rusak di Inbox
+- **Penyebab umum**: URL gambar memakai localhost/HTTP, `/storage` belum ditautkan, file hilang setelah deployment, atau URL membutuhkan login.
+- **Solusi**: buka URL `<img src>` melalui browser incognito. Pastikan URL memakai HTTPS publik dan jalankan `php artisan storage:link`.
+
+### 6. Pengiriman Ditolak karena Kuota Habis
+- Buka halaman daftar email blast dan periksa status koneksi serta kuota Brevo.
+- Draft dan penjadwalan masih dapat disimpan, tetapi job akan tetap menolak pengiriman jika kuota masih kosong saat dieksekusi.
+- Tambah kuota/tunggu reset Brevo, lalu dispatch kembali campaign yang gagal atau masih berupa draft/scheduled.
+
+---
+
+## 14. Batasan Kepatuhan Email Marketing
+
+Modul belum memiliki subscribe/unsubscribe dan suppression list yang benar-benar berfungsi. Tautan footer default masih menuju halaman profil. `user_profiles.is_subscriber` adalah status paket berbayar dan bukan bukti consent marketing.
+
+Sebelum penggunaan blast berskala besar, implementasi berikut disarankan:
+
+1. suppression list lokal yang berlaku pada semua tipe target, termasuk CSV/manual;
+2. signed unsubscribe URL yang dapat digunakan tanpa login;
+3. sinkronisasi webhook unsubscribe, bounce, dan complaint dari Brevo;
+4. header one-click unsubscribe; dan
+5. audit waktu serta sumber consent.
