@@ -9547,9 +9547,9 @@ function valSeries(code) {
       }
     }
 
-    const curPe = (activeEps != null && activeEps !== 0) ? (p / activeEps) : null;
-    const curPb = (activeBv != null && activeBv !== 0) ? (p / activeBv) : null;
-    const curPs = (activePs != null && activePs !== 0) ? (p / activePs) : null;
+    const curPe = (activeEps != null && activeEps > 0) ? (p / activeEps) : null;
+    const curPb = (activeBv != null && activeBv > 0) ? (p / activeBv) : null;
+    const curPs = (activePs != null && activePs > 0) ? (p / activePs) : null;
 
     peArr.push(curPe != null ? Math.round(curPe * 100) / 100 : null);
     pbArr.push(curPb != null ? Math.round(curPb * 100) / 100 : null);
@@ -9640,7 +9640,15 @@ function drawValuation(code) {
   const arr = S[M];
   // Buang nilai null, tidak berhingga, dan <= 0 (periode rugi) sebelum statistik & trimming
   const valid = arr.filter(x => x != null && isFinite(x) && x > 0);
-  const cur = (() => { for (let i = arr.length - 1; i >= 0; i--) if (arr[i] != null) return arr[i]; return null; })();
+  const cur = (() => {
+    // Ambil nilai pada tanggal harga terbaru (maks mundur 5 hari jika libur bursa)
+    for (let i = arr.length - 1; i >= Math.max(0, arr.length - 5); i--) {
+      if (arr[i] != null && isFinite(arr[i])) return arr[i];
+    }
+    return null;
+  })();
+
+  const isLoss = (M === 'pe' && (cur == null || cur <= 0));
 
   const normVal = (v) => {
     if (v == null || !isFinite(v) || v <= 0) return null;
@@ -9650,7 +9658,11 @@ function drawValuation(code) {
     return v;
   };
 
-  const sortedNorm = valid.map(normVal).filter(x => x != null && isFinite(x)).sort((a, b) => a - b);
+  // Filter outlier ekstrem (> 100x saat turnaround awal) dari perhitungan pita wajar
+  const cleanValid = (M === 'pe') ? valid.filter(x => x <= 100) : valid;
+  const effectiveValid = cleanValid.length >= 10 ? cleanValid : valid;
+
+  const sortedNorm = effectiveValid.map(normVal).filter(x => x != null && isFinite(x)).sort((a, b) => a - b);
   let trimmed = sortedNorm;
   if (sortedNorm.length >= 10) {
     const drop = Math.floor(sortedNorm.length * 0.10);
@@ -9664,13 +9676,17 @@ function drawValuation(code) {
   // Koreksi deviasi standar sample 10% trimmed normal distribution (faktor pembagi ~0.70)
   const sd = sdTrim != null ? (sdTrim / 0.70) : null;
   const curNorm = normVal(cur);
-  const pctl = pctlOf(valid, cur);
+  const pctl = (!isLoss && valid.length >= 15) ? pctlOf(valid, cur) : null;
 
   let valStatus = 'Wajar';
   let statusCol = '#D99B6A';
-  if (cur != null && cur <= 0 && M === 'pe') {
+
+  if (isLoss) {
     valStatus = 'Rugi';
-    statusCol = '#f87171';
+    statusCol = '#ff5c72';
+  } else if (valid.length < 15) {
+    valStatus = (cur != null && cur > 0) ? 'Turnaround' : 'Rugi';
+    statusCol = '#4dd0e1';
   } else if (curNorm != null && mean != null && sd != null) {
     if (curNorm > mean + 2 * sd) {
       valStatus = 'Sangat Mahal';
@@ -9690,10 +9706,10 @@ function drawValuation(code) {
     }
   }
 
-  let meanVal = mean;
-  let sdVal = sd;
+  let meanVal = (!isLoss && valid.length >= 15) ? mean : null;
+  let sdVal = (!isLoss && valid.length >= 15) ? sd : null;
   let pctlVal = pctl;
-  let curVal = cur;
+  let curVal = isLoss ? null : cur;
   let band = (meanVal != null && sdVal != null) ? [Math.max(0.1, meanVal - sdVal), meanVal + sdVal] : null;
 
   const mktLatestVal = (mktHist && mktHist.length > 0) ? (() => { for (let i = mktHist.length - 1; i >= 0; i--) if (mktHist[i] != null) return mktHist[i]; return null; })() : null;
@@ -9707,10 +9723,11 @@ function drawValuation(code) {
   const isSubIdentical = (subHist && secHist && subLatestVal === secLatestVal);
 
   if ($('vlHead')) {
+    const curDisplay = isLoss ? '<span style="color:#ff5c72;">N/A (Rugi)</span>' : nf(curVal);
     $('vlHead').innerHTML =
-      `<div class="vl-kpi"><span class="k">${MN} TTM</span><span class="v">${nf(curVal)}</span></div>` +
+      `<div class="vl-kpi"><span class="k">${MN} TTM</span><span class="v">${curDisplay}</span></div>` +
       `<div class="vl-kpi"><span class="k">Status</span><span class="v" style="color:${statusCol};">${valStatus}</span></div>` +
-      `<div class="vl-kpi"><span class="k">Persentil</span><span class="v">${(pctlVal == null || (curVal != null && curVal < 0 && M === 'pe')) ? '—' : pctlVal.toFixed(0) + '%'}</span></div>` +
+      `<div class="vl-kpi"><span class="k">Persentil</span><span class="v">${pctlVal == null ? '—' : pctlVal.toFixed(0) + '%'}</span></div>` +
       `<div class="vl-kpi"><span class="k">Kisaran wajar</span><span class="v">${band ? nf(band[0], 1) + '–' + nf(band[1], 1) : '—'}</span></div>` +
       (!isSubIdentical ? `<div class="vl-kpi"><span class="k">${subLabel}</span><span class="v" style="color:#5FB48C;">${nf(subLatestVal)}</span></div>` : '') +
       `<div class="vl-kpi"><span class="k">Sektor ${secLabel}</span><span class="v" style="color:#D99B6A;">${nf(secLatestVal)}</span></div>` +
