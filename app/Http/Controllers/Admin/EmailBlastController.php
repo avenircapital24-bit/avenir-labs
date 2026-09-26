@@ -163,8 +163,10 @@ class EmailBlastController extends Controller
             'publishedArticles' => $publishedArticles,
             'publishedNews' => $publishedNews,
             'publishedResearch' => $publishedResearch,
-            'defaultSenderEmail' => config('services.brevo.sender_email', 'marketing@avenirresearch.web.id'),
-            'defaultSenderName' => config('services.brevo.sender_name', 'Tim Avenir Research'),
+            // Nilai dari .env (BREVO_SENDER_EMAIL / BREVO_SENDER_NAME).
+            // Bila kosong, frontend memakai default per kategori yang sudah ada.
+            'defaultSenderEmail' => config('services.brevo.sender_email'),
+            'defaultSenderName' => config('services.brevo.sender_name'),
         ], $extra);
     }
 
@@ -352,7 +354,13 @@ class EmailBlastController extends Controller
             $file = $request->file('image');
             $filename = 'email_img_' . time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
             $path = $file->storeAs('email-images', $filename, 'public');
-            $url = asset('storage/' . $path);
+            if (!$path) {
+                throw new \RuntimeException('File gambar tidak dapat disimpan ke storage publik.');
+            }
+
+            // Simpan URL absolut dari host request. URL ini akan dipakai langsung
+            // oleh <img> di email, sehingga harus dapat diakses oleh mail client.
+            $url = rtrim($request->getSchemeAndHttpHost(), '/') . '/storage/' . ltrim($path, '/');
 
             return response()->json([
                 'success' => true,
@@ -360,6 +368,7 @@ class EmailBlastController extends Controller
                 'path' => $path,
                 'name' => $file->getClientOriginalName(),
                 'size' => $file->getSize(),
+                'mime' => $file->getMimeType(),
             ]);
         } catch (\Throwable $e) {
             return response()->json([
