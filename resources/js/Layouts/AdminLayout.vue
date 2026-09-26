@@ -30,11 +30,34 @@ import {
   Coins,
   Building2,
   Upload,
+  FileSpreadsheet,
+  Download,
   Mail
 } from '@lucide/vue';
+import axios from 'axios';
 
 const page = usePage();
 const user = page.props.auth.user;
+const unreadIdxReportsCount = computed(() => page.props.admin_unread_idx_reports_count || 0);
+
+const isNotificationsOpen = ref(false);
+const recentIdxReports = ref([]);
+
+const fetchRecentUnread = async () => {
+  try {
+    const res = await axios.get(route('admin.idx-financial-reports.recent-unread'));
+    recentIdxReports.value = res.data.reports || [];
+  } catch (e) {
+    console.error(e);
+  }
+};
+
+const toggleNotifications = () => {
+  isNotificationsOpen.value = !isNotificationsOpen.value;
+  if (isNotificationsOpen.value) {
+    fetchRecentUnread();
+  }
+};
 
 const showToast = (icon, title, text) => {
     let defaultTitle = 'Berhasil';
@@ -143,10 +166,16 @@ const navigationGroups = [
       { name: 'Tim Internal', href: route('admin.tim-internal.index'), icon: Users, current: route().current('admin.tim-internal.*') },
       { name: 'Subscriber', href: route('admin.users.index'), icon: Users, current: route().current('admin.users.*') },
       { name: 'Email Marketing', href: route('admin.email-blasts.index'), icon: Mail, current: route().current('admin.email-blasts.*'), roles: ['admin', 'tim_internal'] },
-      { name: 'Notifikasi & Blast', href: route('admin.notifications.index'), icon: Bell, current: route().current('admin.notifications.*') },
+      // { name: 'Notifikasi & Blast', href: route('admin.notifications.index'), icon: Bell, current: route().current('admin.notifications.*') },
     ]
   },
-
+    {
+    title: 'IDX MONITORING',
+    roles: ['admin', 'tim_internal'],
+    items: [
+      { name: 'Lapkeu IDX', href: route('admin.idx-financial-reports.index'), icon: FileSpreadsheet, current: route().current('admin.idx-financial-reports.*') },
+    ]
+  },
   {
     title: 'SYSTEM & CMS',
     roles: ['admin', 'tim_internal'],
@@ -321,7 +350,90 @@ const logout = () => {
 
         <!-- Right Header Elements -->
         <div class="flex items-center gap-2 sm:gap-3">
+          <!-- IDX Financial Reports Notification Bell Dropdown -->
+          <div class="relative">
+            <button
+              @click="toggleNotifications"
+              class="relative p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
+              title="Notifikasi Laporan Keuangan IDX"
+              aria-label="Notifikasi Laporan Keuangan IDX"
+            >
+              <Bell class="w-5 h-5" />
+              <span
+                v-if="unreadIdxReportsCount > 0"
+                class="absolute top-1.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-black text-slate-950 animate-pulse"
+              >
+                {{ unreadIdxReportsCount > 99 ? '99+' : unreadIdxReportsCount }}
+              </span>
+            </button>
 
+            <!-- Dropdown Backdrop -->
+            <div
+              v-if="isNotificationsOpen"
+              @click="isNotificationsOpen = false"
+              class="fixed inset-0 z-40"
+            ></div>
+
+            <!-- Dropdown Popover -->
+            <div
+              v-if="isNotificationsOpen"
+              class="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-[#121614] border border-emerald-950/50 shadow-2xl shadow-slate-950/90 p-3 z-50 overflow-hidden transform origin-top-right transition-all"
+            >
+              <div class="flex items-center justify-between border-b border-emerald-950/30 pb-2.5 px-2">
+                <div class="flex items-center gap-2">
+                  <FileSpreadsheet class="w-4 h-4 text-emerald-400" />
+                  <h4 class="text-xs font-bold text-white uppercase tracking-wider">Lapkeu IDX Terbaru</h4>
+                </div>
+                <span v-if="unreadIdxReportsCount > 0" class="text-[10px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-md">
+                  {{ unreadIdxReportsCount }} Baru
+                </span>
+              </div>
+
+              <div class="py-2 max-h-72 overflow-y-auto space-y-1.5 custom-scrollbar">
+                <div
+                  v-for="rep in recentIdxReports"
+                  :key="rep.id"
+                  class="p-2.5 rounded-xl bg-[#090b0a] border border-emerald-950/20 hover:border-emerald-500/30 transition-colors flex items-start justify-between gap-2.5"
+                >
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <span class="font-mono text-[10px] font-black text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">
+                        {{ rep.ticker }}
+                      </span>
+                      <span class="text-[10px] font-semibold text-slate-400">
+                        {{ rep.period }} {{ rep.year }}
+                      </span>
+                    </div>
+                    <p class="text-xs font-bold text-slate-200 truncate mt-1">{{ rep.emiten_name }}</p>
+                  </div>
+                  <a
+                    v-if="rep.xlsx_file_url"
+                    :href="rep.xlsx_file_url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="shrink-0 p-1.5 bg-emerald-500/10 hover:bg-emerald-500 hover:text-white border border-emerald-500/25 rounded-lg text-emerald-400 text-[10px] font-bold inline-flex items-center gap-1 transition-colors"
+                    title="Download XLSX"
+                  >
+                    <Download class="w-3 h-3" /> XLSX
+                  </a>
+                </div>
+
+                <div v-if="recentIdxReports.length === 0" class="text-center py-6 text-slate-500 text-xs">
+                  <p>Tidak ada laporan baru yang belum dibaca.</p>
+                </div>
+              </div>
+
+              <div class="border-t border-emerald-950/30 pt-2 px-1">
+                <Link
+                  :href="route('admin.idx-financial-reports.index')"
+                  @click="isNotificationsOpen = false"
+                  class="w-full inline-flex items-center justify-center py-2 text-xs font-bold text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10 rounded-xl transition-colors"
+                >
+                  Buka Monitoring Lapkeu IDX →
+                </Link>
+              </div>
+            </div>
+          </div>
 
           <!-- Compact return action: icon-only on small screens -->
           <Link

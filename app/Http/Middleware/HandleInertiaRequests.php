@@ -83,6 +83,14 @@ class HandleInertiaRequests extends Middleware
                 'activePackageId' => $activePackageId,
                 'tierName' => $tierName,
             ],
+            'admin_unread_idx_reports_count' => ($user && $user->hasAnyRole(['admin', 'tim_internal'])) ? (function () {
+                try {
+                    if (\Illuminate\Support\Facades\Schema::hasTable('idx_financial_reports')) {
+                        return \App\Models\IdxFinancialReport::unread()->count();
+                    }
+                } catch (\Throwable $e) {}
+                return 0;
+            })() : 0,
             'starting_subscription_price' => $startingSubscriptionPrice,
             'notifications' => (function () {
                 try {
