@@ -44,6 +44,19 @@ function toggleAllSections() {
   }
 }
 
+// Check whether current emiten is banking/financials
+const isBanking = computed(() => {
+  const s = (rawData.value?.sector || '').toLowerCase();
+  const sub = (rawData.value?.sub_industry || '').toLowerCase();
+  const bankTickers = [
+    'BBCA','BBRI','BMRI','BBNI','BBTN','BRIS','BTPS','BDMN','BNGA','NISP','MEGA',
+    'BNII','PNBS','AGRO','BBYB','ARTO','BBHI','BABP','BSIM','BCIC','BJBR','BJTM',
+    'BGTG','BTPN','BNLI','BVIC','NOBU','BINA','DNAR','MASB','AMAR','BEKS','BACA',
+    'BBKP','BNBA','BABP','BKSW'
+  ];
+  return s.includes('bank') || s.includes('financial') || s.includes('keuangan') || sub.includes('bank') || bankTickers.includes(currentTicker.value);
+});
+
 // Fetch financial statement data
 async function loadFinancialData(ticker) {
   if (!ticker) return;
@@ -502,61 +515,83 @@ onMounted(() => {
               <tr v-if="hasValue('revenue')" class="row-bold row-parent" @click="toggleSection('revenue')">
                 <td>
                   <span class="chevron">{{ expandedSections.revenue ? '▼' : '▶' }}</span>
-                  Pendapatan
+                  {{ isBanking ? 'Pendapatan Bunga & Syariah' : 'Penjualan dan Pendapatan Usaha' }}
                 </td>
                 <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.revenue < 0 }">
                   {{ fmtVal(c.revenue, mode === 'percent', c.revenue) }}
                 </td>
               </tr>
               <template v-if="expandedSections.revenue">
-                <tr v-if="hasValue(c => c.interest_income ?? c.revenue)" class="sub-row">
-                  <td class="indent-1">Pendapatan Bunga &amp; Penjualan Bersih</td>
-                  <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: (c.interest_income ?? c.revenue) < 0 }">
-                    {{ fmtVal(c.interest_income ?? c.revenue, mode === 'percent', c.revenue) }}
-                  </td>
-                </tr>
-                <tr v-if="hasValue('sharia_income')" class="sub-row">
-                  <td class="indent-1">Pendapatan Syariah</td>
-                  <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.sharia_income < 0 }">
-                    {{ fmtVal(c.sharia_income, mode === 'percent', c.revenue) }}
-                  </td>
-                </tr>
-                <tr v-if="hasValue(c => (c.revenue && c.interest_income && Math.abs(c.revenue - (c.interest_income || 0) - (c.sharia_income || 0)) > 1) ? (c.revenue - (c.interest_income || 0) - (c.sharia_income || 0)) : null)" class="sub-row">
-                  <td class="indent-1">Provisi, Komisi &amp; Pendapatan Lainnya</td>
-                  <td v-for="c in columns" :key="c.id || c.year + c.period">
-                    {{ fmtVal(c.revenue - (c.interest_income || 0) - (c.sharia_income || 0), mode === 'percent', c.revenue) }}
-                  </td>
-                </tr>
+                <!-- If Banking: Display Pendapatan Bunga, Pendapatan Syariah, etc. -->
+                <template v-if="isBanking">
+                  <tr v-if="hasValue(c => c.interest_income ?? c.revenue)" class="sub-row">
+                    <td class="indent-1">Pendapatan Bunga</td>
+                    <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: (c.interest_income ?? c.revenue) < 0 }">
+                      {{ fmtVal(c.interest_income ?? c.revenue, mode === 'percent', c.revenue) }}
+                    </td>
+                  </tr>
+                  <tr v-if="hasValue('sharia_income')" class="sub-row">
+                    <td class="indent-1">Pendapatan Syariah</td>
+                    <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.sharia_income < 0 }">
+                      {{ fmtVal(c.sharia_income, mode === 'percent', c.revenue) }}
+                    </td>
+                  </tr>
+                  <tr v-if="hasValue(c => (c.revenue && c.interest_income && Math.abs(c.revenue - (c.interest_income || 0) - (c.sharia_income || 0)) > 1) ? (c.revenue - (c.interest_income || 0) - (c.sharia_income || 0)) : null)" class="sub-row">
+                    <td class="indent-1">Provisi, Komisi &amp; Pendapatan Operasional Lainnya</td>
+                    <td v-for="c in columns" :key="c.id || c.year + c.period">
+                      {{ fmtVal(c.revenue - (c.interest_income || 0) - (c.sharia_income || 0), mode === 'percent', c.revenue) }}
+                    </td>
+                  </tr>
+                </template>
+                <!-- If General Industry (Sawit, Mining, Consumer, etc.) -->
+                <template v-else>
+                  <tr class="sub-row">
+                    <td class="indent-1">Penjualan dan Pendapatan Usaha Bersih</td>
+                    <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.revenue < 0 }">
+                      {{ fmtVal(c.revenue, mode === 'percent', c.revenue) }}
+                    </td>
+                  </tr>
+                </template>
               </template>
 
               <!-- BEBAN POKOK PENJUALAN (EXPANDABLE) -->
               <tr v-if="hasValue(c => c.gross_profit && c.revenue ? c.gross_profit - c.revenue : (c.interest_expense ? -Math.abs(c.interest_expense) : null))" class="row-parent" @click="toggleSection('cogs')">
                 <td class="indent-1">
                   <span class="chevron">{{ expandedSections.cogs ? '▼' : '▶' }}</span>
-                  Beban Pokok Penjualan
+                  {{ isBanking ? 'Beban Bunga & Bagi Hasil Syariah' : 'Beban Pokok Penjualan dan Pendapatan' }}
                 </td>
                 <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: (c.gross_profit && c.revenue ? (c.gross_profit - c.revenue) : (c.interest_expense ? -Math.abs(c.interest_expense) : null)) < 0 }">
                   {{ fmtVal(c.gross_profit && c.revenue ? (c.gross_profit - c.revenue) : (c.interest_expense ? -Math.abs(c.interest_expense) : null), mode === 'percent', c.revenue) }}
                 </td>
               </tr>
               <template v-if="expandedSections.cogs">
-                <tr v-if="hasValue(c => c.interest_expense ? -Math.abs(c.interest_expense) : (c.gross_profit && c.revenue ? c.gross_profit - c.revenue : null))" class="sub-row">
-                  <td class="indent-2">Beban Bunga / Beban Pokok Pendapatan</td>
-                  <td v-for="c in columns" :key="c.id || c.year + c.period" class="neg">
-                    {{ fmtVal(c.interest_expense ? -Math.abs(c.interest_expense) : (c.gross_profit && c.revenue ? c.gross_profit - c.revenue : null), mode === 'percent', c.revenue) }}
-                  </td>
-                </tr>
-                <tr v-if="hasValue('sharia_expense')" class="sub-row">
-                  <td class="indent-2">Beban Bagi Hasil Syariah</td>
-                  <td v-for="c in columns" :key="c.id || c.year + c.period" class="neg">
-                    {{ fmtVal(c.sharia_expense ? -Math.abs(c.sharia_expense) : null, mode === 'percent', c.revenue) }}
-                  </td>
-                </tr>
+                <template v-if="isBanking">
+                  <tr v-if="hasValue(c => c.interest_expense ? -Math.abs(c.interest_expense) : (c.gross_profit && c.revenue ? c.gross_profit - c.revenue : null))" class="sub-row">
+                    <td class="indent-2">Beban Bunga</td>
+                    <td v-for="c in columns" :key="c.id || c.year + c.period" class="neg">
+                      {{ fmtVal(c.interest_expense ? -Math.abs(c.interest_expense) : (c.gross_profit && c.revenue ? c.gross_profit - c.revenue : null), mode === 'percent', c.revenue) }}
+                    </td>
+                  </tr>
+                  <tr v-if="hasValue('sharia_expense')" class="sub-row">
+                    <td class="indent-2">Beban Hak Pihak Ketiga atas Bagi Hasil Syariah</td>
+                    <td v-for="c in columns" :key="c.id || c.year + c.period" class="neg">
+                      {{ fmtVal(c.sharia_expense ? -Math.abs(c.sharia_expense) : null, mode === 'percent', c.revenue) }}
+                    </td>
+                  </tr>
+                </template>
+                <template v-else>
+                  <tr class="sub-row">
+                    <td class="indent-2">Beban Pokok Penjualan dan Pendapatan</td>
+                    <td v-for="c in columns" :key="c.id || c.year + c.period" class="neg">
+                      {{ fmtVal(c.gross_profit && c.revenue ? c.gross_profit - c.revenue : (c.interest_expense ? -Math.abs(c.interest_expense) : null), mode === 'percent', c.revenue) }}
+                    </td>
+                  </tr>
+                </template>
               </template>
 
               <!-- LABA KOTOR -->
               <tr v-if="hasValue('gross_profit')" class="row-highlight">
-                <td>Laba Kotor</td>
+                <td>{{ isBanking ? 'Pendapatan Bunga Bersih (NII)' : 'Jumlah Laba Bruto' }}</td>
                 <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.gross_profit < 0 }">
                   {{ fmtVal(c.gross_profit, mode === 'percent', c.revenue) }}
                 </td>
@@ -566,7 +601,7 @@ onMounted(() => {
               <tr v-if="hasValue(c => c.operating_profit && c.gross_profit ? c.operating_profit - c.gross_profit : (c.general_admin_expenses ? -Math.abs(c.general_admin_expenses) : null))" class="row-parent" @click="toggleSection('operating_exp')">
                 <td class="indent-1">
                   <span class="chevron">{{ expandedSections.operating_exp ? '▼' : '▶' }}</span>
-                  Total Beban Usaha (Operasional)
+                  {{ isBanking ? 'Total Beban Operasional Lainnya' : 'Total Beban Usaha (Operasional)' }}
                 </td>
                 <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: (c.operating_profit && c.gross_profit ? (c.operating_profit - c.gross_profit) : (c.general_admin_expenses ? -Math.abs(c.general_admin_expenses) : null)) < 0 }">
                   {{ fmtVal(c.operating_profit && c.gross_profit ? (c.operating_profit - c.gross_profit) : (c.general_admin_expenses ? -Math.abs(c.general_admin_expenses) : null), mode === 'percent', c.revenue) }}
@@ -579,7 +614,7 @@ onMounted(() => {
                     {{ fmtVal(c.general_admin_expenses ? -Math.abs(c.general_admin_expenses) : (c.operating_profit && c.gross_profit ? c.operating_profit - c.gross_profit : null), mode === 'percent', c.revenue) }}
                   </td>
                 </tr>
-                <tr v-if="hasValue('selling_expenses')" class="sub-row">
+                <tr v-if="!isBanking && hasValue('selling_expenses')" class="sub-row">
                   <td class="indent-2">Beban Penjualan &amp; Pemasaran</td>
                   <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.selling_expenses < 0 }">
                     {{ fmtVal(c.selling_expenses ? -Math.abs(c.selling_expenses) : null, mode === 'percent', c.revenue) }}
@@ -595,7 +630,7 @@ onMounted(() => {
 
               <!-- LABA USAHA (EBIT) -->
               <tr v-if="hasValue('operating_profit')" class="row-highlight">
-                <td>Laba Usaha (EBIT)</td>
+                <td>{{ isBanking ? 'Laba Operasional' : 'Laba Usaha (EBIT)' }}</td>
                 <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.operating_profit < 0 }">
                   {{ fmtVal(c.operating_profit, mode === 'percent', c.revenue) }}
                 </td>
@@ -611,7 +646,7 @@ onMounted(() => {
 
               <!-- LABA SEBELUM PAJAK -->
               <tr v-if="hasValue('profit_before_tax')" class="row-bold">
-                <td>Laba Sebelum Pajak</td>
+                <td>Jumlah Laba Sebelum Pajak Penghasilan</td>
                 <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.profit_before_tax < 0 }">
                   {{ fmtVal(c.profit_before_tax, mode === 'percent', c.revenue) }}
                 </td>
@@ -619,7 +654,7 @@ onMounted(() => {
 
               <!-- BEBAN PAJAK PENGHASILAN -->
               <tr v-if="hasValue(c => c.net_profit && c.profit_before_tax ? c.net_profit - c.profit_before_tax : null)">
-                <td class="indent-1">Beban Pajak Penghasilan</td>
+                <td class="indent-1">Beban (Pendapatan) Pajak Penghasilan</td>
                 <td v-for="c in columns" :key="c.id || c.year + c.period">
                   {{ fmtVal(c.net_profit && c.profit_before_tax ? (c.net_profit - c.profit_before_tax) : null, mode === 'percent', c.revenue) }}
                 </td>
@@ -627,7 +662,7 @@ onMounted(() => {
 
               <!-- LABA BERSIH -->
               <tr v-if="hasValue('net_profit')" class="row-highlight">
-                <td>Laba Bersih</td>
+                <td>Jumlah Laba Bersih Periode Berjalan</td>
                 <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.net_profit < 0 }">
                   {{ fmtVal(c.net_profit, mode === 'percent', c.revenue) }}
                 </td>
@@ -723,7 +758,7 @@ onMounted(() => {
               <tr v-if="hasValue(c => c.short_term_liabilities ?? c.short_term_liab)" class="row-parent" @click="toggleSection('current_liab')">
                 <td>
                   <span class="chevron">{{ expandedSections.current_liab ? '▼' : '▶' }}</span>
-                  Liabilitas Jangka Pendek
+                  {{ isBanking ? 'Liabilitas Segera & Simpanan' : 'Liabilitas Jangka Pendek' }}
                 </td>
                 <td v-for="c in columns" :key="c.id || c.year + c.period">
                   {{ fmtVal(c.short_term_liabilities ?? c.short_term_liab, mode === 'percent', c.total_assets) }}
@@ -731,7 +766,7 @@ onMounted(() => {
               </tr>
               <template v-if="expandedSections.current_liab">
                 <tr v-if="hasValue(c => c.short_term_liabilities ?? c.short_term_liab)" class="sub-row">
-                  <td class="indent-1">Utang Jangka Pendek / Simpanan Nasabah</td>
+                  <td class="indent-1">{{ isBanking ? 'Simpanan Nasabah & Simpanan Bank Lain' : 'Utang Usaha & Beban Akrual' }}</td>
                   <td v-for="c in columns" :key="c.id || c.year + c.period">
                     {{ fmtVal(c.short_term_liabilities ?? c.short_term_liab, mode === 'percent', c.total_assets) }}
                   </td>
@@ -742,7 +777,7 @@ onMounted(() => {
               <tr v-if="hasValue(c => c.long_term_liabilities ?? c.long_term_liab)" class="row-parent" @click="toggleSection('non_current_liab')">
                 <td>
                   <span class="chevron">{{ expandedSections.non_current_liab ? '▼' : '▶' }}</span>
-                  Liabilitas Jangka Panjang
+                  {{ isBanking ? 'Pinjaman & Efek yang Diterbitkan' : 'Liabilitas Jangka Panjang' }}
                 </td>
                 <td v-for="c in columns" :key="c.id || c.year + c.period">
                   {{ fmtVal(c.long_term_liabilities ?? c.long_term_liab, mode === 'percent', c.total_assets) }}
@@ -750,7 +785,7 @@ onMounted(() => {
               </tr>
               <template v-if="expandedSections.non_current_liab">
                 <tr v-if="hasValue(c => c.long_term_liabilities ?? c.long_term_liab)" class="sub-row">
-                  <td class="indent-1">Utang Jangka Panjang / Obligasi</td>
+                  <td class="indent-1">{{ isBanking ? 'Pinjaman Diterima & Surat Berharga Diterbitkan' : 'Utang Bank & Liabilitas Jangka Panjang Lainnya' }}</td>
                   <td v-for="c in columns" :key="c.id || c.year + c.period">
                     {{ fmtVal(c.long_term_liabilities ?? c.long_term_liab, mode === 'percent', c.total_assets) }}
                   </td>
