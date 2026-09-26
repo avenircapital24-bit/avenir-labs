@@ -131,21 +131,40 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
         raw = get_val_raw(items_dict, exact_list, is_curr)
         return (raw * unit_multiplier) if raw is not None else None
 
-    # Banking / Financial specific extraction (Interest Income & Net Interest Income)
+    # Banking / Financial specific extraction (Interest Income, Sharia Income, and Net Interest & Sharia Income)
     interest_income = get_val_exact(is_items, [
         'Jumlah pendapatan bunga dan syariah', 'Jumlah pendapatan bunga',
         'Pendapatan bunga dan syariah', 'Pendapatan bunga',
         'Interest and sharia income', 'Interest income'
+    ])
+    sharia_income = get_val_exact(is_items, [
+        'Pendapatan pengelolaan dana oleh bank sebagai mudharib',
+        'Pendapatan pengelolaan dana sebagai mudharib',
+        'Pendapatan bagi hasil', 'Pendapatan usaha syariah',
+        'Pendapatan pembiayaan syariah', 'Pendapatan syariah',
+        'Income from fund management as mudharib', 'Sharia income'
     ])
     interest_expense = get_val_exact(is_items, [
         'Jumlah beban bunga dan syariah', 'Jumlah beban bunga',
         'Beban bunga dan syariah', 'Beban bunga',
         'Interest and sharia expense', 'Interest expense', 'Beban bunga dan keuangan'
     ])
+    sharia_expense = get_val_exact(is_items, [
+        'Hak pihak ketiga atas bagi hasil dana syirkah temporer',
+        'Hak pihak ketiga atas bagi hasil',
+        'Beban bagi hasil dana syirkah temporer',
+        'Beban bagi hasil syariah', 'Beban syariah',
+        'Third party share of temporary syirkah funds return'
+    ])
 
-    if interest_income is not None and interest_income > 0:
-        revenue = interest_income
-        gross_profit = interest_income - abs(interest_expense or 0)
+    total_bank_income = (interest_income or 0) + (sharia_income or 0)
+    total_bank_expense = abs(interest_expense or 0) + abs(sharia_expense or 0)
+
+    if total_bank_income > 0:
+        revenue = total_bank_income
+        gross_profit = total_bank_income - total_bank_expense
+        if interest_expense is None and total_bank_expense > 0:
+            interest_expense = total_bank_expense
     else:
         revenue = get_val_exact(is_items, [
             'Jumlah pendapatan operasional', 'Jumlah pendapatan',
