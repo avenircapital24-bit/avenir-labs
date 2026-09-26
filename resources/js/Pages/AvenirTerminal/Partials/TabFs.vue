@@ -601,14 +601,6 @@ onMounted(() => {
                 </td>
               </tr>
 
-              <!-- EBITDA -->
-              <tr v-if="hasValue('ebitda')" class="row-highlight">
-                <td>EBITDA</td>
-                <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.ebitda < 0 }">
-                  {{ fmtVal(c.ebitda, mode === 'percent', c.revenue) }}
-                </td>
-              </tr>
-
               <!-- PENGHASILAN / BEBAN LAIN-LAIN -->
               <tr v-if="hasValue(c => c.profit_before_tax && c.operating_profit ? c.profit_before_tax - c.operating_profit : null)">
                 <td class="indent-1">Penghasilan / (Beban) Non-Operasional Lainnya</td>
