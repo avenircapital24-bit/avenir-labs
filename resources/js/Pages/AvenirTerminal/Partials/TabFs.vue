@@ -710,13 +710,13 @@ onMounted(() => {
             <!-- BALANCE SHEET / NERACA -->
             <tbody v-else-if="subTab === 'balance'">
               <!-- TOTAL ASET LANCAR (EXPANDABLE) -->
-              <tr v-if="hasValue(c => c.current_assets ?? c.curr_assets ?? c.cash_and_equivalents)" class="row-highlight row-parent" @click="toggleSection('current_assets')">
+              <tr v-if="hasValue(c => c.current_assets ?? c.curr_assets ?? (c.cash_and_equivalents ? (c.cash_and_equivalents + (c.receivables || 0) + (c.inventory || 0)) : null))" class="row-highlight row-parent" @click="toggleSection('current_assets')">
                 <td>
                   <span class="chevron">{{ expandedSections.current_assets ? '▼' : '▶' }}</span>
                   Total Aset Lancar
                 </td>
                 <td v-for="c in columns" :key="c.id || c.year + c.period">
-                  {{ fmtVal(c.current_assets ?? c.curr_assets, mode === 'percent', c.total_assets) }}
+                  {{ fmtVal(c.current_assets ?? c.curr_assets ?? (c.cash_and_equivalents ? (c.cash_and_equivalents + (c.receivables || 0) + (c.inventory || 0)) : null), mode === 'percent', c.total_assets) }}
                 </td>
               </tr>
               <template v-if="expandedSections.current_assets">
@@ -741,20 +741,20 @@ onMounted(() => {
               </template>
 
               <!-- ASET TIDAK LANCAR (EXPANDABLE) -->
-              <tr v-if="hasValue(c => c.non_current_assets ?? c.non_curr_assets)" class="row-parent" @click="toggleSection('non_current_assets')">
+              <tr v-if="hasValue(c => c.non_current_assets ?? c.non_curr_assets ?? (c.total_assets && (c.current_assets ?? c.curr_assets) ? c.total_assets - (c.current_assets ?? c.curr_assets) : null))" class="row-parent" @click="toggleSection('non_current_assets')">
                 <td>
                   <span class="chevron">{{ expandedSections.non_current_assets ? '▼' : '▶' }}</span>
                   Aset Tidak Lancar &amp; Tetap
                 </td>
                 <td v-for="c in columns" :key="c.id || c.year + c.period">
-                  {{ fmtVal(c.non_current_assets ?? c.non_curr_assets, mode === 'percent', c.total_assets) }}
+                  {{ fmtVal(c.non_current_assets ?? c.non_curr_assets ?? (c.total_assets && (c.current_assets ?? c.curr_assets) ? c.total_assets - (c.current_assets ?? c.curr_assets) : null), mode === 'percent', c.total_assets) }}
                 </td>
               </tr>
               <template v-if="expandedSections.non_current_assets">
-                <tr v-if="hasValue(c => c.non_current_assets ?? c.non_curr_assets)" class="sub-row">
+                <tr v-if="hasValue(c => c.non_current_assets ?? c.non_curr_assets ?? (c.total_assets && (c.current_assets ?? c.curr_assets) ? c.total_assets - (c.current_assets ?? c.curr_assets) : null))" class="sub-row">
                   <td class="indent-1">Aset Tetap &amp; Lain-Lain</td>
                   <td v-for="c in columns" :key="c.id || c.year + c.period">
-                    {{ fmtVal(c.non_current_assets ?? c.non_curr_assets, mode === 'percent', c.total_assets) }}
+                    {{ fmtVal(c.non_current_assets ?? c.non_curr_assets ?? (c.total_assets && (c.current_assets ?? c.curr_assets) ? c.total_assets - (c.current_assets ?? c.curr_assets) : null), mode === 'percent', c.total_assets) }}
                   </td>
                 </tr>
               </template>
@@ -768,39 +768,39 @@ onMounted(() => {
               </tr>
 
               <!-- LIABILITAS JANGKA PENDEK (EXPANDABLE) -->
-              <tr v-if="hasValue(c => c.short_term_liabilities ?? c.short_term_liab)" class="row-parent" @click="toggleSection('current_liab')">
+              <tr v-if="hasValue(c => c.short_term_liabilities ?? c.short_term_liab ?? (c.total_liabilities && (c.long_term_liabilities ?? c.long_term_liab) ? c.total_liabilities - (c.long_term_liabilities ?? c.long_term_liab) : null))" class="row-parent" @click="toggleSection('current_liab')">
                 <td>
                   <span class="chevron">{{ expandedSections.current_liab ? '▼' : '▶' }}</span>
                   {{ isBanking ? 'Liabilitas Segera & Simpanan' : 'Liabilitas Jangka Pendek' }}
                 </td>
                 <td v-for="c in columns" :key="c.id || c.year + c.period">
-                  {{ fmtVal(c.short_term_liabilities ?? c.short_term_liab, mode === 'percent', c.total_assets) }}
+                  {{ fmtVal(c.short_term_liabilities ?? c.short_term_liab ?? (c.total_liabilities && (c.long_term_liabilities ?? c.long_term_liab) ? c.total_liabilities - (c.long_term_liabilities ?? c.long_term_liab) : null), mode === 'percent', c.total_assets) }}
                 </td>
               </tr>
               <template v-if="expandedSections.current_liab">
-                <tr v-if="hasValue(c => c.short_term_liabilities ?? c.short_term_liab)" class="sub-row">
+                <tr v-if="hasValue(c => c.short_term_liabilities ?? c.short_term_liab ?? (c.total_liabilities && (c.long_term_liabilities ?? c.long_term_liab) ? c.total_liabilities - (c.long_term_liabilities ?? c.long_term_liab) : null))" class="sub-row">
                   <td class="indent-1">{{ isBanking ? 'Simpanan Nasabah & Simpanan Bank Lain' : 'Utang Usaha & Beban Akrual' }}</td>
                   <td v-for="c in columns" :key="c.id || c.year + c.period">
-                    {{ fmtVal(c.short_term_liabilities ?? c.short_term_liab, mode === 'percent', c.total_assets) }}
+                    {{ fmtVal(c.short_term_liabilities ?? c.short_term_liab ?? (c.total_liabilities && (c.long_term_liabilities ?? c.long_term_liab) ? c.total_liabilities - (c.long_term_liabilities ?? c.long_term_liab) : null), mode === 'percent', c.total_assets) }}
                   </td>
                 </tr>
               </template>
 
               <!-- LIABILITAS JANGKA PANJANG (EXPANDABLE) -->
-              <tr v-if="hasValue(c => c.long_term_liabilities ?? c.long_term_liab)" class="row-parent" @click="toggleSection('non_current_liab')">
+              <tr v-if="hasValue(c => c.long_term_liabilities ?? c.long_term_liab ?? (c.total_liabilities && (c.short_term_liabilities ?? c.short_term_liab) ? c.total_liabilities - (c.short_term_liabilities ?? c.short_term_liab) : null))" class="row-parent" @click="toggleSection('non_current_liab')">
                 <td>
                   <span class="chevron">{{ expandedSections.non_current_liab ? '▼' : '▶' }}</span>
                   {{ isBanking ? 'Pinjaman & Efek yang Diterbitkan' : 'Liabilitas Jangka Panjang' }}
                 </td>
                 <td v-for="c in columns" :key="c.id || c.year + c.period">
-                  {{ fmtVal(c.long_term_liabilities ?? c.long_term_liab, mode === 'percent', c.total_assets) }}
+                  {{ fmtVal(c.long_term_liabilities ?? c.long_term_liab ?? (c.total_liabilities && (c.short_term_liabilities ?? c.short_term_liab) ? c.total_liabilities - (c.short_term_liabilities ?? c.short_term_liab) : null), mode === 'percent', c.total_assets) }}
                 </td>
               </tr>
               <template v-if="expandedSections.non_current_liab">
-                <tr v-if="hasValue(c => c.long_term_liabilities ?? c.long_term_liab)" class="sub-row">
+                <tr v-if="hasValue(c => c.long_term_liabilities ?? c.long_term_liab ?? (c.total_liabilities && (c.short_term_liabilities ?? c.short_term_liab) ? c.total_liabilities - (c.short_term_liabilities ?? c.short_term_liab) : null))" class="sub-row">
                   <td class="indent-1">{{ isBanking ? 'Pinjaman Diterima & Surat Berharga Diterbitkan' : 'Utang Bank & Liabilitas Jangka Panjang Lainnya' }}</td>
                   <td v-for="c in columns" :key="c.id || c.year + c.period">
-                    {{ fmtVal(c.long_term_liabilities ?? c.long_term_liab, mode === 'percent', c.total_assets) }}
+                    {{ fmtVal(c.long_term_liabilities ?? c.long_term_liab ?? (c.total_liabilities && (c.short_term_liabilities ?? c.short_term_liab) ? c.total_liabilities - (c.short_term_liabilities ?? c.short_term_liab) : null), mode === 'percent', c.total_assets) }}
                   </td>
                 </tr>
               </template>
