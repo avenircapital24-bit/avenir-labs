@@ -45,6 +45,7 @@ Route::get('/artikel/{slug}', [HomeController::class, 'artikelDetail'])->name('a
 Route::get('/news', [HomeController::class, 'news'])->name('news');
 Route::get('/news/{slug}', [HomeController::class, 'newsDetail'])->name('news.detail');
 Route::get('/api/market-chart/{symbol}', [HomeController::class, 'marketChartApi'])->name('api.market-chart');
+Route::get('/api/emiten/{symbol}/financials', [\App\Http\Controllers\DeskBriefController::class, 'emitenFinancials'])->name('api.emiten.financials');
 // Legacy /market URL 301 Redirect to Avenir Terminal
 Route::get('/market', function (\Illuminate\Http\Request $request) {
     $sym = $request->query('search', $request->query('symbol', $request->query('s', $request->query('ticker', $request->query('code', $request->query('q', ''))))));
@@ -78,8 +79,6 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/news/{id}/bookmark', [\App\Http\Controllers\BookmarkController::class, 'toggleNews'])->name('news.bookmark');
     Route::get('/bookmarks', [\App\Http\Controllers\BookmarkController::class, 'index'])->name('bookmarks.index');
     Route::get('/tersimpan', fn() => redirect()->route('bookmarks.index'))->name('bookmarks.alias');
-
-    Route::get('/api/emiten/{symbol}/financials', [\App\Http\Controllers\DeskBriefController::class, 'emitenFinancials'])->name('api.emiten.financials');
 
     // Market Intelligence is available only to verified, active subscribers.
     // hasActivePremium() also includes an active seven-day trial.
