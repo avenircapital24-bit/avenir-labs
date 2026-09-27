@@ -1,0 +1,110 @@
+<?php
+
+namespace App\Services;
+
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Carbon\Carbon;
+
+class InvezgoApiService
+{
+    protected string $apiKey;
+    protected string $baseUrl;
+
+    public function __construct()
+    {
+        $this->apiKey  = (string)config('services.invezgo.api_key', env('INVEZGO_API_KEY', ''));
+        $this->baseUrl = rtrim((string)config('services.invezgo.base_url', env('INVEZGO_BASE_URL', 'https://api.invezgo.com')), '/');
+    }
+
+    /**
+     * Ambil data broker summary untuk single emiten pada tanggal tertentu atau rentang tanggal.
+     *
+     * Endpoint: GET /analysis/summary/stock/{code}?from=YYYY-MM-DD&to=YYYY-MM-DD&investor=all&market=RG
+     *
+     * @param string $symbol Kode emiten (e.g. BBCA, BMSR)
+     * @param string $fromDate Format YYYY-MM-DD
+     * @param string $toDate Format YYYY-MM-DD (jika sama dengan $fromDate berarti 1 hari)
+     * @param string $investor Filter investor: all, f, d (default: all)
+     * @param string $market Jenis pasar: RG, NG, TN (default: RG)
+     * @return array Array of normalized rows ready for broker_summaries table
+     */
+    public function fetchBrokerSummary(
+        string $symbol,
+        string $fromDate,
+        string $toDate,
+        string $investor = 'all',
+        string $market = 'RG'
+    ): array {
+        $cleanSymbol = strtoupper(trim(str_replace(['.JK', '.jk'], '', $symbol)));
+        if (empty($cleanSymbol) || empty($this->apiKey)) {
+            return [];
+        }
+
+        $url = "{$this->baseUrl}/analysis/summary/stock/{$cleanSymbol}";
+
+        try {
+            $response = Http::withToken($this->apiKey)
+                ->timeout(20)
+                ->retry(2, 500)
+                ->get($url, [
+                    'from'     => $fromDate,
+                    'to'       => $toDate,
+                    'investor' => $investor,
+                    'market'   => $market,
+                ]);
+
+            if ($response->status() === 204) {
+                // Hari libur / weekend / no trading data
+                return [];
+            }
+
+            if ($response->successful()) {
+                $data = $response->json();
+                if (!is_array($data)) {
+                    return [];
+                }
+
+                $rows = [];
+                foreach ($data as $item) {
+                    $brokerCode = strtoupper(trim($item['code'] ?? ''));
+                    if (empty($brokerCode)) {
+                        continue;
+                    }
+
+                    // Invezgo buy_volume & sell_volume dalam satuan lembar saham -> konversi ke lot (/ 100)
+                    $buyVolLembar  = (float)($item['buy_volume'] ?? 0);
+                    $sellVolLembar = (float)($item['sell_volume'] ?? 0);
+
+                    $rows[] = [
+                        'kode'        => $cleanSymbol,
+                        'date'        => $fromDate,
+                        'broker_code' => $brokerCode,
+                        'buy_value'   => (float)($item['buy_value'] ?? 0),
+                        'buy_lot'     => round($buyVolLembar / 100, 2),
+                        'buy_freq'    => (int)($item['buy_freq'] ?? 0),
+                        'buy_avg'     => isset($item['buy_avg']) && $item['buy_avg'] !== null && $item['buy_avg'] !== '' ? round((float)$item['buy_avg'], 2) : null,
+                        'sell_value'  => (float)($item['sell_value'] ?? 0),
+                        'sell_lot'    => round($sellVolLembar / 100, 2),
+                        'sell_freq'   => (int)($item['sell_freq'] ?? 0),
+                        'sell_avg'    => isset($item['sell_avg']) && $item['sell_avg'] !== null && $item['sell_avg'] !== '' ? round((float)$item['sell_avg'], 2) : null,
+                    ];
+                }
+
+                return $rows;
+            }
+
+            if ($response->status() === 429) {
+                Log::warning("InvezgoApiService: Quota / Rate limit exceeded (429) for {$cleanSymbol}");
+            } else {
+                Log::error("InvezgoApiService error [{$response->status()}] for {$cleanSymbol}: " . $response->body());
+            }
+
+            return [];
+
+        } catch (\Throwable $e) {
+            Log::error("InvezgoApiService exception for {$cleanSymbol}: " . $e->getMessage());
+            return [];
+        }
+    }
+}

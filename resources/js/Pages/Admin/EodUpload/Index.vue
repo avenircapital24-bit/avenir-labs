@@ -1361,10 +1361,10 @@ const formatCurrency = (val) => {
                             </div>
                             <div class="flex-1">
                                 <div class="flex items-center gap-2">
-                                    <h3 class="text-base font-bold text-white">Sync Broker Summary — Sectors API</h3>
+                                    <h3 class="text-base font-bold text-white">Sync Broker Summary — Invezgo API</h3>
                                     <span class="px-2 py-0.5 text-xs font-bold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">FLOW UTAMA</span>
                                 </div>
-                                <p class="text-xs text-slate-400 mt-0.5">Ambil data broker summary otomatis dari <span class="text-emerald-400 font-medium">api.sectors.app/v2/broker-summary/</span> untuk semua ~900 emiten atau per-ticker. Scheduler harian aktif jam 18:30 WIB.</p>
+                                <p class="text-xs text-slate-400 mt-0.5">Ambil data broker summary otomatis dari <span class="text-emerald-400 font-medium">api.invezgo.com/analysis/summary/stock/</span> untuk semua ~900 emiten atau per-ticker. Scheduler harian aktif jam 18:30 WIB.</p>
                             </div>
                         </div>
 
@@ -1372,11 +1372,11 @@ const formatCurrency = (val) => {
                         <div class="flex flex-wrap gap-3 mb-5">
                             <div class="flex items-center gap-2 text-xs bg-slate-800/60 rounded-lg px-3 py-2 border border-slate-700/50">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                                <span class="text-slate-300">3 API key rotation aktif</span>
+                                <span class="text-slate-300">Invezgo API Key Aktif</span>
                             </div>
                             <div class="flex items-center gap-2 text-xs bg-slate-800/60 rounded-lg px-3 py-2 border border-slate-700/50">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-                                <span class="text-slate-300">Max 14 hari per request (auto-chunked)</span>
+                                <span class="text-slate-300">30.000 Kuota Bulanan</span>
                             </div>
                             <div class="flex items-center gap-2 text-xs bg-slate-800/60 rounded-lg px-3 py-2 border border-slate-700/50">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-violet-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>

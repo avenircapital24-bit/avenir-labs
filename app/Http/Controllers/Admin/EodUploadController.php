@@ -1096,7 +1096,7 @@ class EodUploadController extends Controller
                 $args = ['--ticker' => $ticker, '--start' => $start, '--end' => $end];
                 if ($fresh) $args['--fresh'] = true;
 
-                Artisan::call('broker:sync-from-sectors', $args);
+                Artisan::call('broker:sync-from-invezgo', $args);
                 $output = Artisan::output();
 
                 return back()->with('success', "✅ Sync broker summary {$ticker} ({$start} → {$end}) selesai.\n\n" . $output);
@@ -1106,27 +1106,14 @@ class EodUploadController extends Controller
             }
         }
 
-        // Untuk semua emiten → queue di background (tidak timeout)
-        try {
-            $args = ['--start' => $start, '--end' => $end];
-            if ($fresh) $args['--fresh'] = true;
-
-            // Jalankan via queue agar tidak timeout HTTP
-            \Illuminate\Support\Facades\Bus::dispatchNow(
-                new \Illuminate\Foundation\Bus\PendingClosureDispatch(
-                    \Illuminate\Support\Facades\Queue::push('artisan broker:sync-from-sectors')
-                )
-            );
-        } catch (\Throwable $ignored) {}
-
-        // Trigger via nohup agar tidak tergantung response HTTP
+        // Untuk semua emiten → trigger via nohup di background
         $freshFlag = $fresh ? ' --fresh' : '';
         $artisanPath = base_path('artisan');
         $logPath     = storage_path('logs/broker-sync.log');
-        $cmd = "nohup php {$artisanPath} broker:sync-from-sectors --start={$start} --end={$end}{$freshFlag} >> {$logPath} 2>&1 &";
+        $cmd = "nohup php {$artisanPath} broker:sync-from-invezgo --start={$start} --end={$end}{$freshFlag} >> {$logPath} 2>&1 &";
         exec($cmd);
 
-        return back()->with('success', "🚀 Sync broker summary untuk SEMUA emiten ({$start} → {$end}) berjalan di background. Cek log di storage/logs/broker-sync.log.");
+        return back()->with('success', "🚀 Sync broker summary untuk SEMUA emiten ({$start} → {$end}) via Invezgo API berjalan di background. Cek log di storage/logs/broker-sync.log.");
     }
 }
 
