@@ -420,7 +420,8 @@ class DeskBriefController extends Controller
 
                 if ($annRec) {
                     $fieldsToRec = [
-                        'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
+                        'revenue', 'interest_income', 'sharia_income', 'gross_profit', 'interest_expense', 'sharia_expense',
+                        'selling_expenses', 'general_admin_expenses', 'operating_profit', 'ebitda', 'profit_before_tax',
                         'net_profit', 'net_profit_parent', 'operating_cash_flow', 'investing_cash_flow',
                         'financing_cash_flow', 'capex', 'free_cash_flow'
                     ];

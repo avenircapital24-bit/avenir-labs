@@ -18,6 +18,7 @@ const expandedSections = ref({
   revenue: true,
   cogs: true,
   operating_exp: true,
+  non_operating: true,
   attributable: true,
   current_assets: true,
   non_current_assets: true,
@@ -649,13 +650,50 @@ onMounted(() => {
                 </td>
               </tr>
 
-              <!-- PENGHASILAN / BEBAN LAIN-LAIN -->
-              <tr v-if="hasValue(c => c.profit_before_tax && c.operating_profit ? c.profit_before_tax - c.operating_profit : null)">
-                <td class="indent-1">Penghasilan / (Beban) Non-Operasional Lainnya</td>
-                <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: (c.profit_before_tax - c.operating_profit) < 0 }">
+              <!-- PENGHASILAN / (BEBAN) NON-OPERASIONAL (EXPANDABLE) -->
+              <tr v-if="hasValue(c => c.profit_before_tax && c.operating_profit ? c.profit_before_tax - c.operating_profit : (c.interest_expense || c.interest_income ? true : null))" class="row-parent" @click="toggleSection('non_operating')">
+                <td class="indent-1">
+                  <span class="chevron">{{ expandedSections.non_operating ? '▼' : '▶' }}</span>
+                  Penghasilan / (Beban) Non-Operasional
+                </td>
+                <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: (c.profit_before_tax && c.operating_profit ? (c.profit_before_tax - c.operating_profit) : null) < 0 }">
                   {{ fmtVal(c.profit_before_tax && c.operating_profit ? (c.profit_before_tax - c.operating_profit) : null, mode === 'percent', c.revenue) }}
                 </td>
               </tr>
+              <template v-if="expandedSections.non_operating">
+                <!-- Pendapatan Keuangan & Bunga (Non-Banking) -->
+                <tr v-if="!isBanking && hasValue('interest_income')" class="sub-row">
+                  <td class="indent-2">Pendapatan Keuangan &amp; Bunga</td>
+                  <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: c.interest_income < 0 }">
+                    {{ fmtVal(c.interest_income, mode === 'percent', c.revenue) }}
+                  </td>
+                </tr>
+
+                <!-- Beban Keuangan & Bunga (Non-Banking) -->
+                <tr v-if="!isBanking && hasValue('interest_expense')" class="sub-row">
+                  <td class="indent-2">Beban Keuangan &amp; Bunga</td>
+                  <td v-for="c in columns" :key="c.id || c.year + c.period" class="neg">
+                    {{ fmtVal(c.interest_expense ? -Math.abs(c.interest_expense) : null, mode === 'percent', c.revenue) }}
+                  </td>
+                </tr>
+
+                <!-- Pos Non-Operasional Lain-Lain Bersih -->
+                <tr v-if="hasValue(c => {
+                  const totalNonOp = (c.profit_before_tax && c.operating_profit) ? (c.profit_before_tax - c.operating_profit) : null;
+                  const intInc = !isBanking && c.interest_income ? parseFloat(c.interest_income) : 0;
+                  const intExp = !isBanking && c.interest_expense ? -Math.abs(parseFloat(c.interest_expense)) : 0;
+                  const known = intInc + intExp;
+                  if (totalNonOp !== null && (intInc !== 0 || intExp !== 0) && Math.abs(totalNonOp - known) > 1) {
+                    return totalNonOp - known;
+                  }
+                  return (!intInc && !intExp) ? totalNonOp : null;
+                })" class="sub-row">
+                  <td class="indent-2">Penghasilan / (Beban) Lain-Lain Bersih</td>
+                  <td v-for="c in columns" :key="c.id || c.year + c.period" :class="{ neg: ((c.profit_before_tax && c.operating_profit ? (c.profit_before_tax - c.operating_profit) : 0) - ((!isBanking && c.interest_income ? parseFloat(c.interest_income) : 0) - (!isBanking && c.interest_expense ? Math.abs(parseFloat(c.interest_expense)) : 0))) < 0 }">
+                    {{ fmtVal((c.profit_before_tax && c.operating_profit ? (c.profit_before_tax - c.operating_profit) : 0) - ((!isBanking && c.interest_income ? parseFloat(c.interest_income) : 0) - (!isBanking && c.interest_expense ? Math.abs(parseFloat(c.interest_expense)) : 0)), mode === 'percent', c.revenue) }}
+                  </td>
+                </tr>
+              </template>
 
               <!-- LABA SEBELUM PAJAK -->
               <tr v-if="hasValue('profit_before_tax')" class="row-bold">
