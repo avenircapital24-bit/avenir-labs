@@ -143,3 +143,39 @@ flowchart TD
     ImportPayments --> FixFKConstraints["Jalankan Foreign Key Safety Checks & Orphan Cleanup"]
     FixFKConstraints --> Finish["Migrasi Selesai Tanpa Data Loss"]
 ```
+
+---
+
+## 6. Alur Email Marketing & Broadcast (Integrasi Brevo API)
+
+Platform Avenir Research terintegrasi dengan Brevo API v3 untuk mendistribusikan email pengumuman, pembaruan riset, promosi langganan, dan siaran massal dengan segmentasi audiens dinamis.
+
+Spesifikasi teknis lengkap dapat dibaca pada [24-Brevo-Email-Blast-Integration-Specification.md](../24-Brevo-Email-Blast-Integration-Specification.md).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Admin as Tim Admin Marketing
+    participant Web as Admin Panel (Vue 3 / Inertia)
+    participant Ctrl as EmailBlastController
+    participant Resolver as AudienceResolverService
+    participant Queue as Background Queue / Job
+    participant Brevo as Brevo API v3 Cloud
+    actor Recipient as Member / Mitra Recipient
+
+    Admin->>Web: Buat Kampanye Email (Visual Builder / Template Brevo)
+    Admin->>Web: Pilih Target Audiens (Subscriber, Mitra, Roles, CSV)
+    Admin->>Ctrl: Submit (Simpan / Jadwalkan / Kirim Sekarang)
+    
+    alt Kirim Sekarang / Trigger Penjadwalan Cron
+        Ctrl->>Queue: Dispatch ProcessEmailBlastJob
+        Queue->>Resolver: Resolusi Daftar Penerima Valid
+        Resolver-->>Queue: Kembalikan Array Penerima (Unik & Tervalidasi)
+        Queue->>Queue: Bulk Insert ke tabel email_blast_recipients
+        Queue->>Brevo: POST /v3/smtp/email (Batch Chunks of 50 via messageVersions)
+        Brevo-->>Recipient: Kirimkan Email dengan Personalisasi & Lampiran
+        Brevo-->>Queue: Response Message IDs
+        Queue->>Queue: Update Status Penerima & Rekapitulasi Selesai
+    end
+```
+

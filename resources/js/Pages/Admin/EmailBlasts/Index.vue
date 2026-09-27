@@ -76,7 +76,7 @@ const checkBrevoConnection = async () => {
     if (res.data.success && res.data.connected) {
       brevoStatus.value.connected = true;
       brevoStatus.value.email = res.data.account?.email || 'Connected';
-      const credits = res.data.account?.plan?.[0]?.credits;
+      const credits = res.data.emailQuota?.credits;
       brevoStatus.value.credits = credits !== undefined ? credits : null;
       brevoStatus.value.error = null;
     } else {
@@ -104,6 +104,18 @@ const handleSearch = () => {
 };
 
 const dispatchBlast = (blast) => {
+  if (brevoStatus.value.credits === 0) {
+    Swal.fire({
+      title: 'Kuota Email Habis',
+      text: 'Campaign tidak dapat dikirim karena kuota pengiriman email Brevo sudah habis.',
+      icon: 'error',
+      confirmButtonColor: '#10b981',
+      background: '#121614',
+      color: '#f1f5f9',
+    });
+    return;
+  }
+
   Swal.fire({
     title: 'Kirim Email Campaign Sekarang?',
     text: `Campaign "${blast.title}" akan segera dimasukkan ke antrean pengiriman email.`,
@@ -397,8 +409,9 @@ const formatTargetType = (type) => {
                     <button
                       v-if="['draft', 'scheduled'].includes(blast.status)"
                       @click="dispatchBlast(blast)"
-                      class="p-1.5 text-slate-400 hover:text-blue-400 hover:bg-blue-950/40 rounded-lg transition-colors cursor-pointer"
-                      title="Kirim Sekarang"
+                      :disabled="brevoStatus.credits === 0"
+                      class="p-1.5 text-slate-400 hover:text-blue-400 hover:bg-blue-950/40 rounded-lg transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-30"
+                      :title="brevoStatus.credits === 0 ? 'Kuota email Brevo habis' : 'Kirim Sekarang'"
                     >
                       <CheckCircle class="w-4 h-4" />
                     </button>

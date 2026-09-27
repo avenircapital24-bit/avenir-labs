@@ -1,5 +1,8 @@
 # Avenir Research — Email Blast Setup Guide
 
+> **LEGACY / TIDAK DIGUNAKAN OLEH MODUL LARAVEL AKTIF**
+> Dokumen ini menjelaskan prototipe lama berbasis Resend dan Supabase Edge Function. Modul Email Blast pada admin Laravel saat ini menggunakan Brevo. Gunakan [`docs/24-Brevo-Email-Blast-Integration-Specification.md`](../../../docs/24-Brevo-Email-Blast-Integration-Specification.md) dan [`docs/25-Email-Blast-Handover.md`](../../../docs/25-Email-Blast-Handover.md) untuk setup serta handover terbaru.
+
 Panduan setup fitur "Blast Email" dari admin dashboard. Total waktu: ~30 menit.
 
 ---

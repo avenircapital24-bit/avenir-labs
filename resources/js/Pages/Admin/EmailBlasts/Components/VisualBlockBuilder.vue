@@ -31,7 +31,6 @@ import {
   Maximize2,
   Settings,
   X,
-  Sparkles,
   Pencil,
   PanelTop,
   PanelBottom,
@@ -41,10 +40,8 @@ import {
 import { 
   BLOCK_TYPES, 
   createDefaultBlock, 
-  getDefaultBlocksForCategory, 
-  getBlocksForPresetTemplate,
+  getPlainBlocks,
   getBlocksForPublication,
-  EMAIL_PRESET_TEMPLATES,
   blocksToEmailHtml 
 } from '@/Utils/emailTemplates';
 import Swal from 'sweetalert2';
@@ -58,27 +55,22 @@ const props = defineProps({
     type: String,
     default: 'research'
   },
-  selectedTemplateId: {
-    type: String,
-    default: 'research_report'
-  },
   currentCategoryObject: {
     type: Object,
     required: true
   }
 });
 
-const emit = defineEmits(['update:content', 'openPreview', 'selectTemplate']);
+const emit = defineEmits(['update:content', 'openPreview']);
 
 // Layout states
 const sidebarTab = ref('content'); // 'content' | 'style'
-const contentSubTab = ref('blocks'); // 'blocks' | 'templates' | 'sections'
+const contentSubTab = ref('blocks'); // 'blocks' | 'sections'
 const previewDevice = ref('desktop'); // 'desktop' | 'mobile'
 const selectedBlockId = ref(null);
-const selectedTemplateId = ref(props.selectedTemplateId || 'research_report');
-const activeTheme = ref('dark');
-const templateCategoryFilter = ref(props.selectedCategory || props.currentCategoryObject?.id || 'all');
+const activeTheme = ref('light');
 const isDirty = ref(false);
+const isUploadingImage = ref(false);
 
 // Header & Footer Editable Configuration
 const defaultHeaderConfig = {
@@ -94,8 +86,7 @@ const defaultHeaderConfig = {
 const defaultFooterConfig = {
   showFooter: true,
   companyName: 'PT Avenir Fortuna Corporindo',
-  address: 'Financial Intelligence & Market Insights • Jakarta, Indonesia',
-  disclaimer: 'Disclaimer: Informasi yang disajikan bersifat edukasi dan analisis independen, bukan anjuran mutlak transaksi.',
+  address: 'Jakarta, Indonesia',
   unsubscribeText: 'Email ini dikirim ke {{email}} • Kelola Preferensi / Unsubscribe',
   unsubscribeUrl: 'https://researchavenir.com/profile'
 };
@@ -131,47 +122,9 @@ const historyIndex = ref(-1);
 const blocks = ref([]);
 const draggedIndex = ref(null);
 const dragOverIndex = ref(null);
-
-// Filtered preset templates by category
-const filteredTemplates = computed(() => {
-  if (templateCategoryFilter.value === 'all') {
-    return EMAIL_PRESET_TEMPLATES;
-  }
-  return EMAIL_PRESET_TEMPLATES.filter(t => t.category === templateCategoryFilter.value);
-});
-
-// Sync active theme and template from initial prop
-const initialTpl = EMAIL_PRESET_TEMPLATES.find(t => t.id === selectedTemplateId.value);
-if (initialTpl) {
-  activeTheme.value = initialTpl.styleTheme || 'dark';
-}
-
-// Watch selected category changes from parent
-watch(
-  () => props.selectedCategory,
-  (newCat) => {
-    if (newCat) {
-      templateCategoryFilter.value = newCat;
-    }
-  },
-  { immediate: true }
-);
-
-// Watch selected template ID changes from parent
-watch(
-  () => props.selectedTemplateId,
-  (newTplId) => {
-    if (newTplId && newTplId !== selectedTemplateId.value) {
-      const tpl = EMAIL_PRESET_TEMPLATES.find(t => t.id === newTplId);
-      if (tpl) {
-        selectedTemplateId.value = tpl.id;
-        activeTheme.value = tpl.styleTheme || 'dark';
-        blocks.value = JSON.parse(JSON.stringify(getBlocksForPresetTemplate(tpl.id)));
-        compileAndSync();
-      }
-    }
-  }
-);
+const dragOverPosition = ref(null);
+// Tipe blok dari palet yang sedang diseret (lebih andal daripada dataTransfer custom MIME)
+const draggedPaletteType = ref(null);
 
 // Switch global theme with automatic typography contrast adaptation
 const setTheme = (themeName) => {
@@ -191,44 +144,6 @@ const setTheme = (themeName) => {
   }
   recordHistory();
   compileAndSync();
-};
-
-// Apply a preset template into visual blocks
-const applyTemplateToCanvas = (tpl) => {
-  selectedTemplateId.value = tpl.id;
-  activeTheme.value = tpl.styleTheme || 'dark';
-  const newBlocks = getBlocksForPresetTemplate(tpl.id);
-  
-  // Ensure title color contrast matches theme
-  if (tpl.styleTheme === 'light' || tpl.styleTheme === 'formal') {
-    newBlocks.forEach(b => {
-      if (b.type === 'title' && (b.props.color === '#ffffff' || !b.props.color)) {
-        b.props.color = '#0f172a';
-      }
-    });
-  }
-  
-  blocks.value = JSON.parse(JSON.stringify(newBlocks));
-  if (tpl.defaultSubject) {
-    props.form.subject = tpl.defaultSubject;
-  }
-  selectedBlockId.value = null;
-  recordHistory();
-  compileAndSync();
-
-  emit('selectTemplate', tpl);
-
-  Swal.fire({
-    toast: true,
-    position: 'top-end',
-    icon: 'success',
-    title: 'Template Diterapkan!',
-    text: `Template "${tpl.name}" (${tpl.styleBadge || tpl.styleTheme.toUpperCase()}) berhasil dimuat ke kanvas.`,
-    showConfirmButton: false,
-    timer: 2500,
-    background: '#121815',
-    color: '#ffffff'
-  });
 };
 
 // Load publication into visual blocks
@@ -269,7 +184,6 @@ const loadPublication = (item) => {
 
 defineExpose({
   loadPublication,
-  applyTemplateToCanvas,
   setTheme,
   selectHeader,
   selectFooter,
@@ -310,8 +224,8 @@ const iconMap = {
   spacer: Maximize2
 };
 
-// Initialize with blocks for selectedTemplateId
-blocks.value = getBlocksForPresetTemplate(selectedTemplateId.value);
+// Initialize with plain starter blocks
+blocks.value = getPlainBlocks();
 recordHistory();
 compileAndSync();
 
@@ -413,10 +327,11 @@ const selectBlock = (id) => {
 };
 
 // Add block
-const addBlock = (type, targetIndex = null) => {
+const addBlock = (type, insertIndex = null) => {
   const newBlock = createDefaultBlock(type);
-  if (targetIndex !== null && targetIndex >= 0) {
-    blocks.value.splice(targetIndex + 1, 0, newBlock);
+  if (insertIndex !== null) {
+    const safeIndex = Math.max(0, Math.min(insertIndex, blocks.value.length));
+    blocks.value.splice(safeIndex, 0, newBlock);
   } else {
     blocks.value.push(newBlock);
   }
@@ -471,47 +386,237 @@ const moveBlock = (index, direction, e) => {
   compileAndSync();
 };
 
+// Image file upload (drag & drop / file picker) into image blocks
+const uploadImageFile = async (file) => {
+  if (!file || !file.type?.startsWith('image/')) return null;
+
+  if (file.size > 5 * 1024 * 1024) {
+    Swal.fire({
+      icon: 'error',
+      title: 'Ukuran Gambar Terlalu Besar',
+      text: 'Maksimal 5MB per gambar.',
+      background: '#121815',
+      color: '#ffffff',
+      confirmButtonColor: '#10b981'
+    });
+    return null;
+  }
+
+  isUploadingImage.value = true;
+  const formData = new FormData();
+  formData.append('image', file);
+
+  try {
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
+    const res = await fetch(route('admin.email-blasts.upload-image'), {
+      method: 'POST',
+      headers: {
+        'X-CSRF-TOKEN': csrfToken,
+        'Accept': 'application/json',
+      },
+      body: formData,
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const validationMessage = Object.values(data.errors || {}).flat()[0];
+      throw new Error(validationMessage || data.message || `Upload HTTP status ${res.status}`);
+    }
+
+    if (data.success && data.url) return data;
+    throw new Error(data.message || 'Upload gagal');
+  } catch (err) {
+    console.error('Image upload error:', err);
+    Swal.fire({
+      icon: 'error',
+      title: 'Gagal Mengunggah Gambar',
+      text: err.message || 'Terjadi kesalahan saat mengunggah gambar.',
+      background: '#121815',
+      color: '#ffffff',
+      confirmButtonColor: '#10b981'
+    });
+    return null;
+  } finally {
+    isUploadingImage.value = false;
+  }
+};
+
+const applyImageToBlock = (block, file, uploadedImage) => {
+  block.props.url = uploadedImage.url;
+  block.props.storagePath = uploadedImage.path || '';
+  block.props.mime = uploadedImage.mime || file.type || '';
+  if (!block.props.alt) block.props.alt = file.name;
+  recordHistory();
+  compileAndSync();
+};
+
+const onImageDrop = async (e, block) => {
+  e.preventDefault();
+  e.stopPropagation();
+  const file = Array.from(e.dataTransfer?.files || []).find(f => f.type.startsWith('image/'));
+  if (!file) return;
+  const uploadedImage = await uploadImageFile(file);
+  if (uploadedImage) applyImageToBlock(block, file, uploadedImage);
+};
+
+const onImageFileInput = async (e, block) => {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+  const uploadedImage = await uploadImageFile(file);
+  if (uploadedImage) applyImageToBlock(block, file, uploadedImage);
+};
+
 // HTML5 Drag & Drop handlers
+const getDraggedPaletteType = (e) => {
+  return draggedPaletteType.value
+    || e?.dataTransfer?.getData('application/avenir-block-type')
+    || null;
+};
+
+const resetDragState = () => {
+  draggedIndex.value = null;
+  draggedPaletteType.value = null;
+  dragOverIndex.value = null;
+  dragOverPosition.value = null;
+};
+
 const onPaletteDragStart = (e, type) => {
+  draggedPaletteType.value = type;
   e.dataTransfer.effectAllowed = 'copy';
+  // Sertakan text/plain sebagai fallback (Safari hanya mendukung tipe standar)
   e.dataTransfer.setData('application/avenir-block-type', type);
+  e.dataTransfer.setData('text/plain', type);
+};
+
+const onPaletteDragEnd = () => {
+  resetDragState();
 };
 
 const onCanvasBlockDragStart = (e, index) => {
   draggedIndex.value = index;
+  draggedPaletteType.value = null;
   e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('application/avenir-block-index', index.toString());
   e.dataTransfer.setData('text/plain', index.toString());
 };
 
-const onCanvasBlockDragOver = (e, index) => {
-  e.preventDefault();
-  dragOverIndex.value = index;
+const onCanvasBlockDragEnd = () => {
+  resetDragState();
 };
 
-const onCanvasBlockDragLeave = () => {
-  dragOverIndex.value = null;
+const onCanvasBlockDragOver = (e, index) => {
+  // Saat menyeret berkas gambar dari OS, jangan tampilkan indikator urutan blok
+  if (Array.from(e.dataTransfer?.types || []).includes('Files')) {
+    dragOverIndex.value = null;
+    dragOverPosition.value = null;
+    return;
+  }
+
+  const paletteType = getDraggedPaletteType(e);
+  if (!paletteType && draggedIndex.value === null) {
+    dragOverIndex.value = null;
+    dragOverPosition.value = null;
+    return;
+  }
+
+  e.preventDefault();
+  e.dataTransfer.dropEffect = paletteType ? 'copy' : 'move';
+  dragOverIndex.value = index;
+  const bounds = e.currentTarget.getBoundingClientRect();
+  dragOverPosition.value = e.clientY < bounds.top + (bounds.height / 2) ? 'before' : 'after';
 };
 
 const onCanvasBlockDrop = (e, dropIndex) => {
-  e.preventDefault();
-  const paletteType = e.dataTransfer.getData('application/avenir-block-type');
-  if (paletteType) {
-    addBlock(paletteType, dropIndex);
-  } else if (draggedIndex.value !== null && draggedIndex.value !== dropIndex) {
-    const item = blocks.value.splice(draggedIndex.value, 1)[0];
-    blocks.value.splice(dropIndex, 0, item);
-    recordHistory();
-    compileAndSync();
+  // Biarkan file dari OS diteruskan ke canvas root agar dibuat sebagai image block.
+  if (Array.from(e.dataTransfer?.types || []).includes('Files')) {
+    dragOverIndex.value = null;
+    dragOverPosition.value = null;
+    return;
   }
-  draggedIndex.value = null;
-  dragOverIndex.value = null;
+
+  const paletteType = getDraggedPaletteType(e);
+  const isPaletteType = paletteType && BLOCK_TYPES.some(b => b.type === paletteType);
+  if (!isPaletteType && draggedIndex.value === null) return;
+
+  e.preventDefault();
+  e.stopPropagation(); // hindari handler root ikut menambah blok (double add)
+  const insertIndex = dropIndex + (dragOverPosition.value === 'after' ? 1 : 0);
+
+  if (isPaletteType) {
+    addBlock(paletteType, insertIndex);
+  } else if (draggedIndex.value !== null) {
+    const sourceIndex = draggedIndex.value;
+    const adjustedInsertIndex = sourceIndex < insertIndex ? insertIndex - 1 : insertIndex;
+
+    if (adjustedInsertIndex !== sourceIndex) {
+      const item = blocks.value.splice(sourceIndex, 1)[0];
+      blocks.value.splice(adjustedInsertIndex, 0, item);
+      selectedBlockId.value = item.id;
+      recordHistory();
+      compileAndSync();
+    }
+  }
+  resetDragState();
 };
 
-const onCanvasRootDrop = (e) => {
-  const paletteType = e.dataTransfer.getData('application/avenir-block-type');
-  if (paletteType) {
+const onCanvasRootDragOver = (e) => {
+  const types = Array.from(e.dataTransfer?.types || []);
+  if (types.includes('Files') || draggedPaletteType.value) {
+    e.dataTransfer.dropEffect = 'copy';
+  } else {
+    e.dataTransfer.dropEffect = 'move';
+  }
+};
+
+const onCanvasRootDragLeave = (e) => {
+  if (!e.currentTarget.contains(e.relatedTarget)) {
+    dragOverIndex.value = null;
+    dragOverPosition.value = null;
+  }
+};
+
+const onCanvasRootDrop = async (e) => {
+  const paletteType = getDraggedPaletteType(e);
+  const isPaletteType = paletteType && BLOCK_TYPES.some(b => b.type === paletteType);
+  if (isPaletteType) {
     e.preventDefault();
     addBlock(paletteType);
+    resetDragState();
+    return;
+  }
+
+  const file = Array.from(e.dataTransfer?.files || []).find(f => f.type.startsWith('image/'));
+  if (file) {
+    e.preventDefault();
+    const uploadedImage = await uploadImageFile(file);
+    if (uploadedImage) {
+      const newBlock = createDefaultBlock('image');
+      newBlock.props.url = uploadedImage.url;
+      newBlock.props.storagePath = uploadedImage.path || '';
+      newBlock.props.mime = uploadedImage.mime || file.type || '';
+      newBlock.props.alt = file.name;
+      blocks.value.push(newBlock);
+      selectedBlockId.value = newBlock.id;
+      recordHistory();
+      compileAndSync();
+    }
+    resetDragState();
+    return;
+  }
+
+  // Menjatuhkan blok pada area kosong canvas memindahkannya ke urutan terakhir.
+  if (draggedIndex.value !== null) {
+    e.preventDefault();
+    const sourceIndex = draggedIndex.value;
+    if (sourceIndex !== blocks.value.length - 1) {
+      const item = blocks.value.splice(sourceIndex, 1)[0];
+      blocks.value.push(item);
+      selectedBlockId.value = item.id;
+      recordHistory();
+      compileAndSync();
+    }
+    resetDragState();
   }
 };
 </script>
@@ -770,9 +875,33 @@ const onCanvasRootDrop = (e) => {
 
           <!-- 4. IMAGE PROPS -->
           <div v-else-if="selectedBlock.type === 'image'" class="space-y-3">
+            <label
+              :class="[
+                'flex items-center justify-center gap-2 rounded-xl border border-dashed px-3 py-3 text-xs font-bold transition',
+                isUploadingImage
+                  ? 'pointer-events-none border-emerald-500/30 bg-emerald-500/5 text-emerald-500/60'
+                  : 'cursor-pointer border-emerald-500/40 bg-emerald-500/10 text-emerald-400 hover:border-emerald-400 hover:bg-emerald-500/20'
+              ]"
+            >
+              <ImageIcon class="w-4 h-4" />
+              <span>{{ isUploadingImage ? 'Mengunggah gambar…' : (selectedBlock.props.url ? 'Ganti Gambar dari Komputer' : 'Upload Gambar dari Komputer') }}</span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                class="hidden"
+                @change="onImageFileInput($event, selectedBlock)"
+              />
+            </label>
+            <p class="text-[10px] leading-relaxed text-gray-500">
+              JPG, PNG, WebP, atau GIF, maksimal 5 MB. Gambar diunggah ke server dan URL publiknya dimasukkan ke badan email.
+            </p>
             <div>
               <label class="block text-[10px] font-bold uppercase text-gray-400 mb-1">URL Gambar</label>
               <input v-model="selectedBlock.props.url" type="text" class="w-full bg-[#090d0b] border border-[#1f2e26] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500 font-mono" />
+            </div>
+            <div v-if="selectedBlock.props.mime" class="flex items-center justify-between gap-2 rounded-lg border border-[#1f2e26] bg-[#090d0b] px-2.5 py-1.5 text-[10px]">
+              <span class="text-gray-500">MIME</span>
+              <span class="truncate font-mono text-emerald-400">{{ selectedBlock.props.mime }}</span>
             </div>
             <div>
               <label class="block text-[10px] font-bold uppercase text-gray-400 mb-1">Teks Alt (Aksesibilitas)</label>
@@ -1186,23 +1315,13 @@ const onCanvasRootDrop = (e) => {
             </div>
 
             <div>
-              <label class="block text-[10px] font-bold uppercase text-gray-400 mb-1">Informasi Domisili / Tagline</label>
+              <label class="block text-[10px] font-bold uppercase text-gray-400 mb-1">Lokasi</label>
               <input 
                 v-model="footerConfig.address" 
                 type="text" 
-                placeholder="Financial Intelligence & Market Insights • Jakarta, Indonesia"
+                placeholder="Jakarta, Indonesia"
                 class="w-full bg-[#090d0b] border border-[#1f2e26] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500"
               />
-            </div>
-
-            <div>
-              <label class="block text-[10px] font-bold uppercase text-gray-400 mb-1">Kalimat Disclaimer / Regulasi</label>
-              <textarea 
-                v-model="footerConfig.disclaimer" 
-                rows="3" 
-                placeholder="Disclaimer: Informasi yang disajikan bersifat edukasi..."
-                class="w-full bg-[#090d0b] border border-[#1f2e26] rounded-xl p-2.5 text-xs text-gray-300 leading-relaxed focus:outline-none focus:border-emerald-500 font-sans"
-              ></textarea>
             </div>
 
             <div class="space-y-2 pt-2 border-t border-[#1f2e26]">
@@ -1354,7 +1473,7 @@ const onCanvasRootDrop = (e) => {
           </div>
         </div>
 
-        <!-- View C: Brevo Blocks Grid & Templates Panel -->
+        <!-- View C: Brevo Blocks Grid Panel -->
         <div v-else class="space-y-4">
           <!-- Standard Email Frame: Header & Footer Shortcut Bar -->
           <div class="p-3 rounded-xl bg-[#121815] border border-[#1f2e26] space-y-2 select-none">
@@ -1395,7 +1514,7 @@ const onCanvasRootDrop = (e) => {
             </div>
           </div>
 
-          <!-- Secondary Tabs: Blocks | Templates | Sections -->
+          <!-- Secondary Tabs: Blocks | Sections -->
           <div class="flex items-center gap-4 border-b border-[#1f2e26] pb-2 text-xs font-semibold select-none">
             <button
               type="button"
@@ -1406,17 +1525,6 @@ const onCanvasRootDrop = (e) => {
               ]"
             >
               Blocks
-            </button>
-            <button
-              type="button"
-              @click="contentSubTab = 'templates'"
-              :class="[
-                'pb-1.5 border-b-2 transition cursor-pointer flex items-center gap-1',
-                contentSubTab === 'templates' ? 'border-emerald-400 text-emerald-400 font-bold' : 'border-transparent text-gray-400 hover:text-white'
-              ]"
-            >
-              <Sparkles class="w-3.5 h-3.5" />
-              <span>Templates</span>
             </button>
             <button
               type="button"
@@ -1437,6 +1545,7 @@ const onCanvasRootDrop = (e) => {
               :key="bType.type"
               draggable="true"
               @dragstart="onPaletteDragStart($event, bType.type)"
+              @dragend="onPaletteDragEnd"
               @click="addBlock(bType.type)"
               class="h-20 p-2 rounded-xl bg-[#121815] border border-[#1f2e26] hover:border-emerald-500/60 hover:bg-[#16241e] transition flex flex-col items-center justify-between text-center cursor-grab active:cursor-grabbing group select-none shadow-sm"
               :title="bType.description"
@@ -1459,116 +1568,7 @@ const onCanvasRootDrop = (e) => {
             </div>
           </div>
 
-          <!-- TAB 2: Templates Gallery (Select template to load & edit on canvas) -->
-          <div v-else-if="contentSubTab === 'templates'" class="space-y-3">
-            <!-- Active Category Header Card -->
-            <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-1.5">
-              <div class="flex items-center justify-between">
-                <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
-                  <Sparkles class="w-3.5 h-3.5" />
-                  Kategori: {{ currentCategoryObject?.title || selectedCategory }}
-                </span>
-                <span class="text-[9px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono font-bold">
-                  {{ currentCategoryObject?.badge || selectedCategory.toUpperCase() }}
-                </span>
-              </div>
-              <p class="text-[11px] text-gray-300 leading-snug">
-                Pilih gaya desain (Dark / Terang / Formal) untuk langsung dimuat ke kanvas:
-              </p>
-            </div>
-
-            <!-- Category Filter Chips -->
-            <div class="flex items-center gap-1.5 overflow-x-auto pb-1 custom-scrollbar select-none text-[10px]">
-              <!-- Primary Chip: Selected Category from Step 1 -->
-              <button 
-                type="button" 
-                @click="templateCategoryFilter = selectedCategory"
-                :class="[
-                  'px-2.5 py-1 rounded-lg border transition font-bold shrink-0 cursor-pointer flex items-center gap-1', 
-                  templateCategoryFilter === selectedCategory 
-                    ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/50 ring-1 ring-emerald-500/30' 
-                    : 'bg-[#121815] text-gray-300 border-[#1f2e26] hover:text-white hover:border-emerald-500/30'
-                ]"
-              >
-                <span>★ {{ currentCategoryObject?.badge || 'Kategori Terpilih' }}</span>
-                <span class="text-[9px] px-1 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-mono">3</span>
-              </button>
-
-              <button 
-                type="button" 
-                @click="templateCategoryFilter = 'all'"
-                :class="[
-                  'px-2.5 py-1 rounded-lg border transition font-semibold shrink-0 cursor-pointer', 
-                  templateCategoryFilter === 'all' 
-                    ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/50 ring-1 ring-emerald-500/30' 
-                    : 'bg-[#121815] text-gray-400 border-[#1f2e26] hover:text-white'
-                ]"
-              >
-                Semua (18)
-              </button>
-
-              <button 
-                v-for="cat in [
-                  { id: 'research', label: 'Riset' },
-                  { id: 'news', label: 'Berita' },
-                  { id: 'article', label: 'Artikel' },
-                  { id: 'promo', label: 'Promo' },
-                  { id: 'webinar', label: 'Webinar' },
-                  { id: 'announcement', label: 'Pengumuman' }
-                ].filter(c => c.id !== selectedCategory)"
-                :key="cat.id"
-                type="button" 
-                @click="templateCategoryFilter = cat.id"
-                :class="[
-                  'px-2.5 py-1 rounded-lg border transition font-semibold shrink-0 cursor-pointer', 
-                  templateCategoryFilter === cat.id 
-                    ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/50 ring-1 ring-emerald-500/30' 
-                    : 'bg-[#121815] text-gray-400 border-[#1f2e26] hover:text-white'
-                ]"
-              >
-                {{ cat.label }}
-              </button>
-            </div>
-
-            <!-- List of Filtered Templates -->
-            <div class="space-y-2.5 max-h-[500px] overflow-y-auto pr-1 custom-scrollbar">
-              <div 
-                v-for="tpl in filteredTemplates" 
-                :key="tpl.id"
-                @click="applyTemplateToCanvas(tpl)"
-                :class="[
-                  'p-3.5 rounded-xl border text-left cursor-pointer transition flex flex-col justify-between group shadow-sm',
-                  selectedTemplateId === tpl.id 
-                    ? 'bg-emerald-500/10 border-emerald-500/50 ring-1 ring-emerald-500/40' 
-                    : 'bg-[#121815] border-[#1f2e26] hover:border-emerald-500/40 hover:bg-[#16241e]'
-                ]"
-              >
-                <div>
-                  <div class="flex items-center justify-between gap-1 mb-1.5">
-                    <span :class="['text-[9px] font-bold px-1.5 py-0.5 rounded border uppercase tracking-wider font-mono', tpl.styleBadgeClass || 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20']">
-                      {{ tpl.styleBadge || tpl.styleTheme.toUpperCase() }}
-                    </span>
-                    <span v-if="selectedTemplateId === tpl.id" class="text-[10px] text-emerald-400 font-bold flex items-center gap-1">
-                      <Check class="w-3.5 h-3.5 stroke-[3]" /> Aktif di Kanvas
-                    </span>
-                  </div>
-                  <h5 class="text-xs font-bold text-gray-100 group-hover:text-white">
-                    {{ tpl.name }}
-                  </h5>
-                  <p class="text-[10px] text-gray-400 line-clamp-2 mt-1 leading-relaxed">{{ tpl.description }}</p>
-                </div>
-                
-                <div class="mt-3 pt-2 border-t border-[#1f2e26] flex items-center justify-between text-[10px]">
-                  <span :class="selectedTemplateId === tpl.id ? 'text-emerald-400 font-bold' : 'text-gray-400 group-hover:text-emerald-400'">
-                    {{ selectedTemplateId === tpl.id ? '✓ Digunakan di Editor' : 'Klik untuk Memuat →' }}
-                  </span>
-                  <span class="text-gray-500 font-mono">{{ tpl.category }}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- TAB 3: Ready-to-use Section Packs -->
+          <!-- TAB 2: Ready-to-use Section Packs -->
           <div v-else-if="contentSubTab === 'sections'" class="space-y-2">
             <p class="text-[10px] text-gray-400 leading-snug">
               Sisipkan paket bagian siap pakai ke bagian bawah email:
@@ -1606,7 +1606,9 @@ const onCanvasRootDrop = (e) => {
       <div 
         class="md:col-span-7 bg-[#060a08] p-4 sm:p-8 flex justify-center items-start overflow-y-auto max-h-[750px] custom-scrollbar"
         style="background-image: radial-gradient(#1f2e26 1.5px, transparent 1.5px); background-size: 16px 16px;"
-        @dragover.prevent
+        @dragover.prevent="onCanvasRootDragOver"
+        @dragenter.prevent
+        @dragleave="onCanvasRootDragLeave"
         @drop="onCanvasRootDrop"
       >
         <!-- Email Paper Container -->
@@ -1690,10 +1692,7 @@ const onCanvasRootDrop = (e) => {
             <div 
               v-for="(block, index) in blocks"
               :key="block.id"
-              draggable="true"
-              @dragstart="onCanvasBlockDragStart($event, index)"
               @dragover="onCanvasBlockDragOver($event, index)"
-              @dragleave="onCanvasBlockDragLeave"
               @drop="onCanvasBlockDrop($event, index)"
               @click="selectBlock(block.id)"
               :class="[
@@ -1701,7 +1700,8 @@ const onCanvasRootDrop = (e) => {
                 selectedBlockId === block.id 
                   ? 'border-emerald-500 ring-2 ring-emerald-500/20 bg-[#16221c]/40' 
                   : 'border-transparent hover:border-emerald-500/40 hover:bg-[#16221c]/20',
-                dragOverIndex === index ? 'border-t-4 border-t-emerald-400' : ''
+                dragOverIndex === index && dragOverPosition === 'before' ? 'border-t-4 border-t-emerald-400' : '',
+                dragOverIndex === index && dragOverPosition === 'after' ? 'border-b-4 border-b-emerald-400' : ''
               ]"
             >
               <!-- Floating Hover / Selected Actions Toolbar -->
@@ -1709,7 +1709,13 @@ const onCanvasRootDrop = (e) => {
                 class="absolute -top-3.5 right-2 opacity-0 group-hover:opacity-100 transition flex items-center gap-1 bg-[#090d0b] border border-[#1f2e26] px-1.5 py-0.5 rounded-lg shadow-lg z-20"
                 :class="{ '!opacity-100': selectedBlockId === block.id }"
               >
-                <div class="cursor-grab active:cursor-grabbing p-1 text-gray-400 hover:text-emerald-400" title="Tarik untuk memindahkan urutan">
+                <div
+                  draggable="true"
+                  @dragstart.stop="onCanvasBlockDragStart($event, index)"
+                  @dragend="onCanvasBlockDragEnd"
+                  class="cursor-grab active:cursor-grabbing p-1 text-gray-400 hover:text-emerald-400"
+                  title="Tarik untuk memindahkan urutan"
+                >
                   <GripVertical class="w-3.5 h-3.5" />
                 </div>
                 <button 
@@ -1797,9 +1803,48 @@ const onCanvasRootDrop = (e) => {
               </div>
 
               <!-- IMAGE -->
-              <div v-else-if="block.type === 'image'" class="my-2 text-center">
-                <img :src="block.props.url" :alt="block.props.alt" :class="['rounded-lg max-w-full h-auto mx-auto border', (activeTheme === 'light' || activeTheme === 'formal') ? 'border-slate-200 shadow-sm' : 'border-[#1f2e26]']" />
+              <div
+                v-else-if="block.type === 'image'"
+                class="my-2 text-center rounded-lg transition"
+                @dragover.prevent
+                @drop="onImageDrop($event, block)"
+              >
+                <template v-if="block.props.url">
+                  <img :src="block.props.url" :alt="block.props.alt" :class="['rounded-lg max-w-full h-auto mx-auto border', (activeTheme === 'light' || activeTheme === 'formal') ? 'border-slate-200 shadow-sm' : 'border-[#1f2e26]']" />
+                  <label
+                    @click.stop
+                    :class="[
+                      'mt-2 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[10px] font-bold transition',
+                      isUploadingImage ? 'pointer-events-none opacity-60' : 'cursor-pointer',
+                      (activeTheme === 'light' || activeTheme === 'formal')
+                        ? 'border-slate-300 bg-white text-slate-600 hover:border-emerald-500 hover:text-emerald-700'
+                        : 'border-[#1f2e26] bg-[#090d0b] text-gray-400 hover:border-emerald-500/50 hover:text-emerald-400'
+                    ]"
+                  >
+                    <ImageIcon class="w-3.5 h-3.5" />
+                    <span>{{ isUploadingImage ? 'Mengunggah…' : 'Ganti gambar' }}</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      class="hidden"
+                      @change="onImageFileInput($event, block)"
+                    />
+                  </label>
+                </template>
+                <label
+                  v-else
+                  :class="['flex flex-col items-center justify-center gap-1.5 py-8 px-4 border-2 border-dashed rounded-lg cursor-pointer transition', isUploadingImage ? 'opacity-60 pointer-events-none' : '', (activeTheme === 'light' || activeTheme === 'formal') ? 'border-slate-300 hover:border-emerald-500 bg-slate-50' : 'border-[#1f2e26] hover:border-emerald-500/50 bg-[#090d0b]']"
+                >
+                  <ImageIcon class="w-6 h-6 text-emerald-500" />
+                  <span :class="['text-[11px] font-semibold', (activeTheme === 'light' || activeTheme === 'formal') ? 'text-slate-600' : 'text-gray-400']">
+                    {{ isUploadingImage ? 'Mengunggah gambar…' : 'Tarik & lepas gambar di sini, atau klik untuk memilih' }}
+                  </span>
+                  <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" @change="onImageFileInput($event, block)" />
+                </label>
                 <p v-if="block.props.caption" :class="['text-[11px] mt-1', (activeTheme === 'light' || activeTheme === 'formal') ? 'text-slate-500' : 'text-gray-500']">{{ block.props.caption }}</p>
+                <p v-if="block.props.url" :class="['text-[10px] mt-1', (activeTheme === 'light' || activeTheme === 'formal') ? 'text-slate-400' : 'text-gray-600']">
+                  Tersimpan sebagai {{ block.props.mime || 'gambar' }} dan dikirim melalui URL publik
+                </p>
               </div>
 
               <!-- VIDEO -->
@@ -1906,13 +1951,16 @@ const onCanvasRootDrop = (e) => {
             <!-- Footer Content if enabled -->
             <div v-if="footerConfig.showFooter" class="space-y-1">
               <p :class="[(activeTheme === 'light' || activeTheme === 'formal') ? 'text-slate-700 font-medium' : 'text-gray-400 font-medium']">
-                <strong>{{ footerConfig.companyName }}</strong> &bull; {{ footerConfig.address }}
+                <strong>{{ footerConfig.companyName }}</strong>
               </p>
               <p :class="[(activeTheme === 'light' || activeTheme === 'formal') ? 'text-slate-500' : 'text-gray-500']">
-                {{ footerConfig.disclaimer }}
+                {{ footerConfig.address }}
               </p>
               <p :class="[(activeTheme === 'light' || activeTheme === 'formal') ? 'text-emerald-700' : 'text-emerald-400/80']">
                 {{ footerConfig.unsubscribeText }}
+              </p>
+              <p :class="[(activeTheme === 'light' || activeTheme === 'formal') ? 'text-slate-400' : 'text-gray-600']">
+                &copy; {{ new Date().getFullYear() }} Avenir Research. All rights reserved.
               </p>
             </div>
 

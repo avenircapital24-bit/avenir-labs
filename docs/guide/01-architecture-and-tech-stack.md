@@ -19,6 +19,7 @@ Platform Avenir Research dibangun menggunakan perpaduan teknologi modern untuk m
 | **Calculation Engine** | **Python 3 / Node.js** | Menjalankan algoritma kuantitatif pasar harian (Regime Scoring, Watchlist Screener, Market Breadth). |
 | **Database** | **MySQL 8.0 / MariaDB** | Database relasional tempat penyimpanan data transaksi, riset, indikator emiten, dan snapshot pasar. |
 | **Object Storage** | **Cloudflare R2 / S3 Storage** | Penyimpanan file laporan riset (PDF), thumbnail, serta dokumen publikasi. |
+| **Email & Broadcast** | **Brevo API v3 (REST)** | Layanan pengiriman email transaksional dan siaran email pemasaran massal (batch broadcasting). |
 | **State Management** | **Pinia / Vue Reactive Stores** | Manajemen state lokal frontend untuk terminal instan dan preferensi analisis pengguna. |
 
 ---
