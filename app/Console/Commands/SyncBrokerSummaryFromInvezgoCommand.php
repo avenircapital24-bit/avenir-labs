@@ -138,9 +138,9 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
                     Log::error("broker:sync-from-invezgo [{$code} - {$dStr}] error: " . $e->getMessage());
                 }
 
-                // Throttle halus 150ms per request jika sync massal
+                // Throttle 120ms per request (aman untuk batas Prime 500 req/menit = ~450 req/menit)
                 if ($totalRequests > 5) {
-                    usleep(150_000);
+                    usleep(120_000);
                 }
             }
         }
