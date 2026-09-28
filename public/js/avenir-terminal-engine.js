@@ -7202,6 +7202,167 @@ const QuantEngine = (function(){
   return{computeAll,_uji:{gammaP,chi2SF,tCDF,tQuantile,ljungBox,varianceRatio,evtGPD,musiman,normCDF}};
 })();
 
+/* ================= TAB QUANT — model stokastik & validasi =================
+   Memakai QuantEngine (GARCH MLE Nelder-Mead, block bootstrap, Kupiec POF).
+   Perhitungan berat, jadi dijalankan sekali per emiten lalu di-cache.        */
+
+const QL = { cache: {}, charts: [], busy: false };
+function _qlClear() { QL.charts.forEach(c => { try { c.destroy(); } catch (e) { } }); QL.charts = []; }
+
+const QLD = { data: {}, sumber: {}, galat: {}, ringkas: {} };
+const QL_US = { NVDA: 'NVIDIA', AAPL: 'Apple', GOOGL: 'Alphabet (kelas A)', MSFT: 'Microsoft', AMZN: 'Amazon' };
+function qlMataUang(code) { return QL_US[code] ? 'USD' : 'IDR'; }
+function _qlUraiCSV(teks) {
+  const t = String(teks || '').trim();
+  if (!/^timestamp,open,high,low,close,volume/i.test(t)) throw { code: 'format', message: t.slice(0, 160) };
+  return t.split(/\r?\n/).slice(1).map(l => { const a = l.split(','); return { d: a[0], o: +a[1], h: +a[2], l: +a[3], c: +a[4], v: +a[5] > 0 }; }).filter(b => /^\d{4}-\d{2}-\d{2}$/.test(b.d) && b.c > 0);
+}
+async function qlMuatUS(code) {
+  if (QLD.data[code]) return QLD.data[code];
+  const kunci = 'avenir-quant-us-v1:' + code, hari = new Date().toLocaleDateString('sv-SE');
+  try { const x = JSON.parse(localStorage.getItem(kunci) || 'null'); if (x && x.hari === hari && x.D) { QLD.data[code] = x.D; QLD.sumber[code] = 'alphavantage'; QLD.ringkas[code] = !!x.ringkas; return x.D; } } catch (e) { }
+  const mcp = (typeof window !== 'undefined' && window.claude && window.claude.use) ? await window.claude.use('mcp').catch(() => null) : null;
+  if (!mcp) throw { code: 'no_mcp' };
+  const tarik = async ukuran => { const res = await mcp.callTool('Alpha Vantage MCP Server', 'TIME_SERIES_DAILY', { symbol: code, outputsize: ukuran, datatype: 'csv' }, { cache: { staleTime: 3600000, gcTime: 21600000 } });
+    return _qlUraiCSV(typeof res.payload === 'string' ? res.payload : (res.content && res.content[0] && res.content[0].text)); };
+  let baris, ringkas = false;
+  try { baris = await tarik('full'); if (baris.length < 300) throw { code: 'pendek' }; }
+  catch (e) { if (e && ['no_mcp', 'server_not_connected', 'needs_reauth', 'not_in_manifest', 'consent_required', 'blocked_by_policy'].includes(e.code)) throw e; baris = await tarik('compact'); ringkas = true; }
+  const B = _qlBersihkan(baris);
+  if (B.rows.length < 60) throw { code: 'pendek', message: B.rows.length + ' sesi' };
+  const D = { dates: B.rows.map(b => b.d), open: B.rows.map(b => b.o), high: B.rows.map(b => b.h), low: B.rows.map(b => b.l), close: B.rows.map(b => b.c), sesuai: B.sesuai };
+  QLD.data[code] = D; QLD.sumber[code] = 'alphavantage'; QLD.ringkas[code] = ringkas;
+  try { localStorage.setItem(kunci, JSON.stringify({ hari, D, ringkas })); } catch (e) { }
+  return D;
+}
+function qlPilihPasar(q) {
+  QL.us = q && QL_US[q] ? q : null;
+  const g = document.getElementById('qlPasar'); if (g) [...g.children].forEach(b => { const on = (b.dataset.q || '') === (QL.us || ''); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  renderQuant();
+}
+function _qlKueri(k, bagian) {
+  const batas = bagian === 0 ? "date<'2023-07-01'" : "date>='2023-07-01'";
+  return "SELECT DATE_FORMAT(date,'%Y-%m') blk, GROUP_CONCAT(CONCAT(DATE_FORMAT(date,'%y%m%d'),':',ROUND(IFNULL(open,close)),':',ROUND(IFNULL(high,close)),':',ROUND(IFNULL(low,close)),':',ROUND(close),':',IF(volume>0,1,0)) ORDER BY date SEPARATOR ',') s FROM stock_prices WHERE kode='" + k + "' AND close>0 AND DAYOFWEEK(date) BETWEEN 2 AND 6 AND " + batas + " GROUP BY blk ORDER BY blk";
+}
+function _qlUrai(payload) {
+  let p = payload;
+  if (typeof p === 'string') { try { p = JSON.parse(p); } catch (e) { throw { code: 'format', message: p.slice(0, 160) }; } }
+  if (!p || p.status !== 'success' || !Array.isArray(p.data)) throw { code: 'db', message: (p && p.message) ? String(p.message).slice(0, 200) : 'jawaban basis data tidak dikenali' };
+  if (p.data.length >= 50) throw { code: 'db', message: 'jawaban terpotong di batas 50 baris' };
+  const out = [];
+  p.data.forEach(r => { const str = String(r.s || ''); if (str.length >= 1020) throw { code: 'db', message: 'bulan ' + r.blk + ' terpotong oleh basis data' };
+    str.split(',').forEach(x => { const a = x.split(':'); if (a.length < 6) return; const t = a[0];
+      out.push({ d: '20' + t.slice(0, 2) + '-' + t.slice(2, 4) + '-' + t.slice(4, 6), o: +a[1], h: +a[2], l: +a[3], c: +a[4], v: a[5] === '1' }); }); });
+  return out;
+}
+function _qlBersihkan(baris) {
+  baris.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
+  const a1 = [];
+  baris.forEach(b => { const prev = a1[a1.length - 1]; if (!(b.c > 0)) return; if (prev && prev.d === b.d) return; if (prev && !b.v && b.c === prev.c) return; a1.push(b); });
+  const a2 = [];
+  for (let i = 0; i < a1.length; i++) {
+    const a = a2[a2.length - 1], b = a1[i], c = a1[i + 1];
+    if (a && c) { const r1 = b.c / a.c - 1, r2 = c.c / b.c - 1, r3 = c.c / a.c - 1;
+      if (Math.abs(r1) > .36 && Math.abs(r2) > .36 && Math.sign(r1) !== Math.sign(r2) && Math.abs(r3) <= .36) continue; }
+    a2.push(b);
+  }
+  const RASIO = [2, 3, 4, 5, 8, 10, 20, 25, 40, 50, 100];
+  const faktor = f => { for (const q of RASIO) { if (Math.abs(f * q - 1) < .15) return 1 / q; if (Math.abs(f / q - 1) < .15) return q; } return f; };
+  const sesuai = [];
+  for (let i = a2.length - 1; i > 0; i--) {
+    const f0 = a2[i].c / a2[i - 1].c;
+    if (Math.abs(f0 - 1) > .36) { const f = faktor(f0); for (let j = 0; j < i; j++) { const b = a2[j]; b.o *= f; b.h *= f; b.l *= f; b.c *= f; } sesuai.push(a2[i].d); }
+  }
+  let mulai = 0;
+  for (let i = 1; i < a2.length; i++) if ((new Date(a2[i].d) - new Date(a2[i - 1].d)) / 864e5 > 14) mulai = i;
+  let seg = a2.slice(mulai);
+  if (seg.length) { const akhir = seg[seg.length - 1].d, batas = (+akhir.slice(0, 4) - 5) + akhir.slice(4); seg = seg.filter(b => b.d > batas); }
+  return { rows: seg, sesuai };
+}
+async function qlMuatOHLC(code) {
+  if (QLD.data[code]) return QLD.data[code];
+  const kunci = 'avenir-quant-ohlc-v1:' + code, hari = new Date().toLocaleDateString('sv-SE');
+  try { const x = JSON.parse(localStorage.getItem(kunci) || 'null'); if (x && x.hari === hari && x.D) { QLD.data[code] = x.D; QLD.sumber[code] = 'avenir'; return x.D; } } catch (e) { }
+  const mcp = (typeof window !== 'undefined' && window.claude && window.claude.use) ? await window.claude.use('mcp').catch(() => null) : null;
+  if (mcp) {
+    try {
+      const satu = async b => {
+        const jalan = () => mcp.callTool('avenir', 'run_safe_select_query', { query: _qlKueri(code, b) }, { cache: { staleTime: 300000, gcTime: 3600000 } });
+        let res; try { res = await jalan(); } catch (e) { if (e && e.retryable) { await new Promise(r => setTimeout(r, (e.retryAfterMs || 1200) + Math.random() * 800)); res = await jalan(); } else throw e; }
+        return _qlUrai(res.payload !== undefined ? res.payload : (res.content && res.content[0] && res.content[0].text));
+      };
+      const [x0, x1] = await Promise.all([satu(0), satu(1)]);
+      const B = _qlBersihkan(x0.concat(x1));
+      if (B.rows.length >= 60) {
+        const D = { dates: B.rows.map(b => b.d), open: B.rows.map(b => b.o), high: B.rows.map(b => b.h), low: B.rows.map(b => b.l), close: B.rows.map(b => b.c), sesuai: B.sesuai };
+        QLD.data[code] = D; QLD.sumber[code] = 'avenir';
+        try { localStorage.setItem(kunci, JSON.stringify({ hari, D })); } catch (e) { }
+        return D;
+      }
+    } catch (e) {
+      console.warn('MCP query failed, fallback to embedded:', e);
+    }
+  }
+  let cad = _qlCadangan(code);
+  if (cad) return cad;
+
+  try {
+    const res = await fetch(`/js/terminal-data/${code}.json?v=` + Math.floor(Date.now() / 60000));
+    if (res.ok) {
+      const json = await res.json();
+      if (typeof window !== 'undefined') {
+        if (!window.__TERMINAL_DB) window.__TERMINAL_DB = {};
+        if (!window.__TERMINAL_DB.RISKDATA) window.__TERMINAL_DB.RISKDATA = {};
+        if (json.RISKDATA) window.__TERMINAL_DB.RISKDATA[code] = json.RISKDATA;
+        if (typeof window.RISKDATA !== 'undefined') {
+          if (!window.RISKDATA) window.RISKDATA = {};
+          if (json.RISKDATA) window.RISKDATA[code] = json.RISKDATA;
+        }
+      }
+      cad = _qlCadangan(code);
+      if (cad) return cad;
+    }
+  } catch (err) { }
+
+  return null;
+}
+function _qlCadangan(code, e) {
+  const R0 = (typeof RISKDATA !== 'undefined' && RISKDATA && RISKDATA[code]) ? RISKDATA[code] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.RISKDATA) ? window.__TERMINAL_DB.RISKDATA[code] : null);
+  if (!R0 || !R0.close || R0.close.length < 60 || R0.is_dummy) return null;
+  QLD.sumber[code] = 'tertanam'; if (e) QLD.galat[code] = e;
+  const O = [], Hh = [], L = [];
+  R0.close.forEach((c, i) => { let o = (R0.open || [])[i], h = (R0.high || [])[i], l = (R0.low || [])[i];
+    const rusak = !(o > 0 && h > 0 && l > 0) || h < Math.max(o, c) - 1e-9 || l > Math.min(o, c) + 1e-9 || Math.abs(o / c - 1) > .36 || Math.abs(h / c - 1) > .36 || Math.abs(l / c - 1) > .36;
+    if (rusak) { o = h = l = c; } O.push(o); Hh.push(h); L.push(l); });
+  return { dates: R0.dates, open: O, high: Hh, low: L, close: R0.close, sesuai: [] };
+}
+
+if (!window.__qlHrSiap) {
+  window.__qlHrSiap = true;
+  document.addEventListener('click', e => {
+    const hb = e.target.closest('.hr button');
+    if (hb) {
+      const g = hb.closest('.hr');
+      if (g) {
+        if (g.id === 'qmcModel') {
+          [...g.children].forEach(x => { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); });
+          hb.classList.add('on');
+          hb.setAttribute('aria-pressed', 'true');
+          try { qmcSetModel(hb.dataset.m); } catch (err) { console.warn('QMC:', err); }
+          return;
+        }
+        if (g.id === 'qlPasar') {
+          [...g.children].forEach(x => { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); });
+          hb.classList.add('on');
+          hb.setAttribute('aria-pressed', 'true');
+          try { qlPilihPasar(hb.dataset.q); } catch (err) { console.warn('QPASAR:', err); }
+          return;
+        }
+      }
+    }
+  });
+}
+
 function renderQuant() {
   const body = document.getElementById('qlBody'), warn = document.getElementById('qlWarn');
   const code = QL.us || active;
