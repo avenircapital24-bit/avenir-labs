@@ -4078,62 +4078,203 @@ const RNGLABEL = { 0: 'Harian', 5: '5H', 10: '10H', 20: '1B', 60: '3B' };
 
 function rngChip(kunci, tk) {
   const ds = flowDates(tk);
-  const tgl = ds.length ? ds[flowIdx(tk)] : null;
+  const i = flowIdx(tk);
   const n = +(FLOW.agg[kunci] || 0);
   const BL = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-  let tampil = '—';
-  if (tgl) { const [, m, d] = tgl.split('-').map(Number); tampil = d + ' ' + BL[m - 1]; }
-  return `<button class="rng-chip" data-rng="${kunci}">` +
-    `<span class="tg">${tampil}</span><span class="sp">·</span>` +
-    `<span class="rg">${RNGLABEL[n] || n + ' sesi'}</span>` +
-    `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4">` +
-    `<path d="M6 9l6 6 6-6"/></svg></button>`;
+  const fmtD = d => {
+    if (!d) return '—';
+    const [y, m, day] = d.split('-').map(Number);
+    const yr = String(y).slice(2);
+    return `${day} ${BL[m - 1]} ${yr}`;
+  };
+
+  let labelText = '—';
+  if (ds.length && i >= 0 && i < ds.length) {
+    const endD = ds[i];
+    if (n > 0) {
+      const startIdx = Math.max(0, i - n + 1);
+      const startD = ds[startIdx];
+      labelText = `${fmtD(startD)} - ${fmtD(endD)}`;
+    } else {
+      labelText = fmtD(endD);
+    }
+  }
+
+  return `<button class="rng-chip" data-rng="${kunci}" title="Pilih periode & tanggal">` +
+    `<span class="rg">${labelText}</span>` +
+    `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" style="color:#22c98d;margin-left:4px;flex-shrink:0">` +
+    `<rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg></button>`;
 }
 
 function rngPop(chip, kunci, tk, sesudah) {
-  document.querySelectorAll('.rng-pop').forEach(x => x.remove());
-  const ds = flowDates(tk); if (!ds.length) return;
-  const i = flowIdx(tk);
-  const pop = document.createElement('div');
-  pop.className = 'rng-pop';
-  pop.innerHTML =
-    `<div class="rp-sec">Tanggal</div>` +
-    `<div class="rp-nav">` +
-      `<button class="rp-nb" data-step="-1"${i === 0 ? ' disabled' : ''}>&lsaquo;</button>` +
-      `<button class="rp-date">${ds[i]}</button>` +
-      `<button class="rp-nb" data-step="1"${i === ds.length - 1 ? ' disabled' : ''}>&rsaquo;</button>` +
-    `</div>` +
-    `<div class="rp-info">sesi ke-${i + 1} dari ${ds.length}</div>` +
-    `<div class="rp-sec">Rentang</div>` +
-    `<div class="rp-rng">` +
-      [0, 5, 10, 20, 60].map(n =>
-        `<button data-a="${n}"${+(FLOW.agg[kunci] || 0) === n ? ' class="on"' : ''}>${RNGLABEL[n]}</button>`).join('') +
-    `</div>`;
-  document.body.appendChild(pop);
-  const r = chip.getBoundingClientRect();
-  const lb = pop.offsetWidth, tb = pop.offsetHeight;
-  let kiri = r.left + window.scrollX + r.width - lb;
-  kiri = Math.max(8 + window.scrollX, Math.min(kiri, window.scrollX + window.innerWidth - lb - 8));
-  const bawah = r.bottom + 6 + tb < window.innerHeight;
-  pop.style.left = kiri + 'px';
-  pop.style.top = (bawah ? r.bottom + window.scrollY + 6 : r.top + window.scrollY - tb - 6) + 'px';
+  const ds = flowDates(tk);
+  if (!ds.length) return;
+  const currentEndIdx = flowIdx(tk);
+  const nAgg = +(FLOW.agg[kunci] || 0);
+  let activeEndIdx = currentEndIdx;
+  let activeStartIdx = nAgg > 0 ? Math.max(0, currentEndIdx - nAgg + 1) : Math.max(0, currentEndIdx - 59); // default 3B if 0
 
-  const tutup = () => { pop.remove(); document.removeEventListener('click', luar, true); };
-  const luar = ev => { if (!pop.contains(ev.target) && !chip.contains(ev.target)) tutup(); };
-  setTimeout(() => document.addEventListener('click', luar, true), 0);
+  const BL = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const fmtD = d => {
+    if (!d) return '—';
+    const [y, m, day] = d.split('-').map(Number);
+    const yr = String(y).slice(2);
+    return `${day} ${BL[m - 1]} ${yr}`;
+  };
 
-  pop.querySelectorAll('.rp-nb').forEach(b => b.addEventListener('click', () => {
-    const j = flowIdx(tk) + (+b.dataset.step);
-    if (j < 0 || j >= ds.length) return;
-    FLOW.date = ds[j]; tutup(); renderFlow();
-  }));
-  pop.querySelector('.rp-date').addEventListener('click', () => {
-    tutup();
-    if (typeof dpOpen === 'function') dpOpen(ds, ds[flowIdx(tk)], t => { FLOW.date = t; renderFlow(); });
-  });
-  pop.querySelectorAll('.rp-rng button').forEach(b => b.addEventListener('click', () => {
-    FLOW.agg[kunci] = +b.dataset.a; tutup(); (sesudah || renderFlow)();
-  }));
+  const presets = [
+    { id: 'last_7d', label: 'Last 7 Days', calc: (d, ei) => ({ s: Math.max(0, ei - 4), e: ei }) },
+    { id: 'this_month', label: 'This Month', calc: (d, ei) => {
+      const ym = d[ei].slice(0, 7);
+      let s = ei;
+      while (s > 0 && d[s - 1].slice(0, 7) === ym) s--;
+      return { s, e: ei };
+    }},
+    { id: 'prev_month', label: 'Previous Month', calc: (d, ei) => {
+      const curYm = d[ei].slice(0, 7);
+      let e = ei;
+      while (e >= 0 && d[e].slice(0, 7) === curYm) e--;
+      if (e < 0) e = 0;
+      const prevYm = d[e].slice(0, 7);
+      let s = e;
+      while (s > 0 && d[s - 1].slice(0, 7) === prevYm) s--;
+      return { s, e };
+    }},
+    { id: 'last_1m', label: 'Last 1 Month', calc: (d, ei) => ({ s: Math.max(0, ei - 19), e: ei }) },
+    { id: 'last_3m', label: 'Last 3 Months', calc: (d, ei) => ({ s: Math.max(0, ei - 59), e: ei }) },
+    { id: 'last_6m', label: 'Last 6 Months', calc: (d, ei) => ({ s: Math.max(0, ei - 119), e: ei }) },
+    { id: 'ytd', label: 'Year to Date', calc: (d, ei) => {
+      const yr = d[ei].slice(0, 4);
+      let s = ei;
+      while (s > 0 && d[s - 1].slice(0, 4) === yr) s--;
+      return { s, e: ei };
+    }},
+    { id: 'last_1y', label: 'Last 1 Year', calc: (d, ei) => ({ s: Math.max(0, ei - 249), e: ei }) },
+  ];
+
+  let wrap = document.getElementById('flPeriodModalWrap');
+  if (!wrap) {
+    wrap = document.createElement('div');
+    wrap.id = 'flPeriodModalWrap';
+    wrap.className = 'fl-modal-wrap';
+    wrap.innerHTML =
+      `<div class="fl-modal-backdrop" id="flPeriodBackdrop"></div>` +
+      `<div class="fl-period-modal-sheet" id="flPeriodSheet">` +
+        `<div class="fl-modal-handle"></div>` +
+        `<div class="fl-modal-header">` +
+          `<div class="fl-modal-title">Start Date</div>` +
+          `<button type="button" class="fl-modal-close" id="flPeriodClose">✕</button>` +
+        `</div>` +
+        `<div class="fl-period-list" id="flPeriodList"></div>` +
+        `<div class="fl-period-bottom">` +
+          `<div class="fl-period-range-grid">` +
+            `<div>` +
+              `<div class="fl-period-col-title">Start</div>` +
+              `<div class="fl-period-date-box">` +
+                `<button type="button" class="fl-period-arrow" id="flStartPrev">&lsaquo;</button>` +
+                `<span class="fl-period-date-val" id="flStartVal">—</span>` +
+                `<button type="button" class="fl-period-arrow" id="flStartNext">&rsaquo;</button>` +
+              `</div>` +
+            `</div>` +
+            `<div>` +
+              `<div class="fl-period-col-title">End</div>` +
+              `<div class="fl-period-date-box">` +
+                `<button type="button" class="fl-period-arrow" id="flEndPrev">&lsaquo;</button>` +
+                `<span class="fl-period-date-val" id="flEndVal">—</span>` +
+                `<button type="button" class="fl-period-arrow" id="flEndNext">&rsaquo;</button>` +
+              `</div>` +
+            `</div>` +
+          `</div>` +
+          `<button type="button" class="fl-period-apply-btn" id="flPeriodApply">Apply</button>` +
+        `</div>` +
+      `</div>`;
+    document.body.appendChild(wrap);
+  }
+
+  const listEl = wrap.querySelector('#flPeriodList');
+  const startValEl = wrap.querySelector('#flStartVal');
+  const endValEl = wrap.querySelector('#flEndVal');
+  const startPrev = wrap.querySelector('#flStartPrev');
+  const startNext = wrap.querySelector('#flStartNext');
+  const endPrev = wrap.querySelector('#flEndPrev');
+  const endNext = wrap.querySelector('#flEndNext');
+  const applyBtn = wrap.querySelector('#flPeriodApply');
+
+  const checkSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0f1115" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+
+  const updateDisplay = () => {
+    startValEl.textContent = fmtD(ds[activeStartIdx]);
+    endValEl.textContent = fmtD(ds[activeEndIdx]);
+    startPrev.disabled = activeStartIdx <= 0;
+    startNext.disabled = activeStartIdx >= activeEndIdx;
+    endPrev.disabled = activeEndIdx <= activeStartIdx;
+    endNext.disabled = activeEndIdx >= ds.length - 1;
+
+    // Detect matched preset
+    listEl.querySelectorAll('.fl-period-item').forEach(btn => {
+      const p = presets.find(x => x.id === btn.dataset.id);
+      if (!p) return;
+      const r = p.calc(ds, activeEndIdx);
+      const isMatch = (r.s === activeStartIdx && r.e === activeEndIdx);
+      btn.classList.toggle('selected', isMatch);
+      const rad = btn.querySelector('.fl-period-radio');
+      if (rad) rad.innerHTML = isMatch ? checkSvg : '';
+    });
+  };
+
+  listEl.innerHTML = presets.map(p => {
+    return `<button type="button" class="fl-period-item" data-id="${p.id}">` +
+      `<span>${p.label}</span>` +
+      `<span class="fl-period-radio"></span>` +
+    `</button>`;
+  }).join('');
+
+  listEl.onclick = e => {
+    const btn = e.target.closest('.fl-period-item');
+    if (!btn) return;
+    const p = presets.find(x => x.id === btn.dataset.id);
+    if (!p) return;
+    const res = p.calc(ds, activeEndIdx);
+    activeStartIdx = res.s;
+    activeEndIdx = res.e;
+    updateDisplay();
+  };
+
+  startPrev.onclick = () => { if (activeStartIdx > 0) { activeStartIdx--; updateDisplay(); } };
+  startNext.onclick = () => { if (activeStartIdx < activeEndIdx) { activeStartIdx++; updateDisplay(); } };
+  endPrev.onclick = () => { if (activeEndIdx > activeStartIdx) { activeEndIdx--; updateDisplay(); } };
+  endNext.onclick = () => { if (activeEndIdx < ds.length - 1) { activeEndIdx++; updateDisplay(); } };
+
+  startValEl.onclick = () => {
+    if (typeof dpOpen === 'function') {
+      dpOpen(ds, ds[activeStartIdx], t => {
+        const idx = ds.indexOf(t);
+        if (idx >= 0 && idx <= activeEndIdx) { activeStartIdx = idx; updateDisplay(); }
+      });
+    }
+  };
+  endValEl.onclick = () => {
+    if (typeof dpOpen === 'function') {
+      dpOpen(ds, ds[activeEndIdx], t => {
+        const idx = ds.indexOf(t);
+        if (idx >= 0 && idx >= activeStartIdx) { activeEndIdx = idx; updateDisplay(); }
+      });
+    }
+  };
+
+  const close = () => { wrap.classList.remove('open'); };
+  wrap.querySelector('#flPeriodBackdrop').onclick = close;
+  wrap.querySelector('#flPeriodClose').onclick = close;
+
+  applyBtn.onclick = () => {
+    FLOW.date = ds[activeEndIdx];
+    FLOW.agg[kunci] = activeEndIdx === activeStartIdx ? 0 : (activeEndIdx - activeStartIdx + 1);
+    close();
+    (sesudah || renderFlow)();
+  };
+
+  updateDisplay();
+  wrap.classList.add('open');
 }
 
 function wireRngChip(kunci, tk, sesudah) {
