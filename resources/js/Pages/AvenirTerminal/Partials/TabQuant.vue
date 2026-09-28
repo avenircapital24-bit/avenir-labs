@@ -4,7 +4,6 @@
 
 <template>
 <div class="view" id="v-quant">
-  <div class="qpasar"><span class="hr" id="qlPasar" role="group" aria-label="Pilih emiten tab Quant"><button type="button" data-q="" class="on" id="qlPasarBEI">BEI</button><button type="button" data-q="NVDA">NVDA</button><button type="button" data-q="AAPL">AAPL</button><button type="button" data-q="GOOGL">GOOGL</button><button type="button" data-q="MSFT">MSFT</button><button type="button" data-q="AMZN">AMZN</button></span><span class="qpasar-n" id="qlPasarNama"></span></div>
   <div id="qlWarn"></div>
   <div id="qlBody">
     <div class="srcline" style="border-top:none;padding-top:0;margin-top:0;margin-bottom:14px">GARCH(1,1) &amp; GJR-GARCH via maximum likelihood · proyeksi Monte Carlo · validasi Kupiec</div>
