@@ -1,4 +1,190 @@
-var BASE_EMITEN_NAMES = {
+
+const ADR = (function() {
+  const HARI_BURSA_SETAHUN = 252;
+  const BATAS_HARIAN = 36; // % ; batas harian bursa paling lebar 35%
+  const JEDA_MAKS_HARI = 14; // hari kalender; lebih dari ini = data bolong
+  const MIN_HARI = 20; // return minimum agar statistik ditampilkan
+  const RASIO_PECAH = [2, 3, 4, 5, 8, 10, 20, 25, 40, 50, 100];
+  const TOLERANSI_RASIO = 0.15;
+  const PERIODE = [
+  { kode: '3B', bulan: 3 }, { kode: '6B', bulan: 6 }, { kode: '1T', bulan: 12 },
+  { kode: '3T', bulan: 36 }, { kode: '5T', bulan: 60 }, { kode: 'Semua', bulan: null },
+  ];
+  const hariKe = (t) => Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10)) / 864e5;
+  const hariPekan = (t) => new Date(hariKe(t) * 864e5).getUTCDay();
+
+  function bersihkan(baris) {
+    const urut = [...baris].filter((b) => b && b.c > 0).sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
+    const tahap = [];
+    for (const b of urut) {
+      const h = hariPekan(b.t);
+      if (h === 0 || h === 6) continue;
+      const prev = tahap[tahap.length - 1];
+      if (prev && prev.t === b.t) continue;
+      if (prev && !b.v && b.c === prev.c) continue;
+      tahap.push(b);
+    }
+    const out = [];
+    for (let i = 0; i < tahap.length; i++) {
+      const a = out[out.length - 1], b = tahap[i], c = tahap[i + 1];
+      if (a && c) {
+        const r1 = (b.c / a.c - 1) * 100, r2 = (c.c / b.c - 1) * 100, r3 = (c.c / a.c - 1) * 100;
+        if (Math.abs(r1) > BATAS_HARIAN && Math.abs(r2) > BATAS_HARIAN &&
+            Math.sign(r1) !== Math.sign(r2) && Math.abs(r3) <= BATAS_HARIAN) continue;
+      }
+      out.push(b);
+    }
+    return out;
+  }
+
+  function rasioAksiKorporasi(f) {
+    for (const q of RASIO_PECAH) {
+      if (Math.abs(f * q - 1) < TOLERANSI_RASIO) return 1 / q;
+      if (Math.abs(f / q - 1) < TOLERANSI_RASIO) return q;
+    }
+    return null;
+  }
+
+  function returnHarian(baris, dividen = {}) {
+    const r = [], t = [];
+    const catatan = { jeda: [], aksiKorporasi: [], dikeluarkan: [], dividen: [] };
+    for (let i = 1; i < baris.length; i++) {
+      const a = baris[i - 1], b = baris[i];
+      if (hariKe(b.t) - hariKe(a.t) > JEDA_MAKS_HARI) { catatan.jeda.push({ dari: a.t, sampai: b.t }); continue; }
+      const f = b.c / a.c;
+      if (Math.abs(f - 1) * 100 > BATAS_HARIAN) {
+        const k = rasioAksiKorporasi(f);
+        if (k == null) { catatan.dikeluarkan.push(b.t); continue; }
+        r.push((f / k - 1) * 100); t.push(b.t);
+        catatan.aksiKorporasi.push({ t: b.t, rasio: k < 1 ? `1:${Math.round(1 / k)}` : `${k}:1` });
+        continue;
+      }
+      const d = dividen[b.t] || 0;
+      if (d) catatan.dividen.push({ t: b.t, rupiah: d });
+      r.push(((b.c + d) / a.c - 1) * 100); t.push(b.t);
+    }
+    return { r, t, catatan };
+  }
+
+  function potongPeriode({ r, t }, bulan) {
+    if (!t.length) return { r: [], t: [], penuh: true, mulai: null };
+    if (!bulan) return { r, t, penuh: true, mulai: t[0] };
+    const akhir = t[t.length - 1];
+    const d = new Date(Date.UTC(+akhir.slice(0, 4), +akhir.slice(5, 7) - 1 - bulan, +akhir.slice(8, 10)));
+    const mulai = d.toISOString().slice(0, 10);
+    const rr = [], tt = [];
+    t.forEach((x, i) => { if (x > mulai) { rr.push(r[i]); tt.push(x); } });
+    return { r: rr, t: tt, penuh: mulai < t[0], mulai };
+  }
+
+  function persentil(urut, p) {
+    const h = (urut.length - 1) * p, lo = Math.floor(h), hi = Math.min(lo + 1, urut.length - 1);
+    return urut[lo] + (urut[hi] - urut[lo]) * (h - lo);
+  }
+
+  function statistik(r, t) {
+    const n = r.length;
+    if (n < MIN_HARI) return null;
+    const mu = r.reduce((a, b) => a + b, 0) / n;
+    let m2 = 0, m3 = 0, m4 = 0, naik = 0, turun = 0, iMax = 0, iMin = 0;
+    r.forEach((x, i) => {
+      const e = x - mu; m2 += e * e; m3 += e ** 3; m4 += e ** 4;
+      if (x > 0) naik++; else if (x < 0) turun++;
+      if (x > r[iMax]) iMax = i;
+      if (x < r[iMin]) iMin = i;
+    });
+    m2 /= n; m3 /= n; m4 /= n;
+    const s = Math.sqrt((m2 * n) / (n - 1));
+    const g1 = m2 > 0 ? m3 / m2 ** 1.5 : 0, g2 = m2 > 0 ? m4 / (m2 * m2) - 3 : 0;
+    const urut = [...r].sort((a, b) => a - b);
+    return {
+      n, mu, s, volTahun: s * Math.sqrt(HARI_BURSA_SETAHUN),
+      kemiringan: (g1 * Math.sqrt(n * (n - 1))) / (n - 2),
+      kurtosis: (((n + 1) * g2 + 6) * (n - 1)) / ((n - 2) * (n - 3)),
+      var95: persentil(urut, 0.05),
+      naik: (100 * naik) / n, turun: (100 * turun) / n, datar: (100 * (n - naik - turun)) / n,
+      terbaik: { r: r[iMax], t: t ? t[iMax] : null },
+      terburuk: { r: r[iMin], t: t ? t[iMin] : null },
+      awal: t ? t[0] : null, akhir: t ? t[n - 1] : null,
+    };
+  }
+
+  function histogram(r, { gabungEkor = true } = {}) {
+    const urut = [...r].sort((a, b) => a - b), n = r.length;
+    const iqr = persentil(urut, 0.75) - persentil(urut, 0.25);
+    const wFD = Math.max(1e-9, 2 * iqr * Math.cbrt(1 / n));
+    const w = [0.25, 0.5, 1, 2].reduce((a, x) => (Math.abs(Math.log(x / wFD)) < Math.abs(Math.log(a / wFD)) ? x : a));
+    let kiri = Math.floor(urut[0] / w) * w, kanan = Math.ceil(urut[n - 1] / w) * w;
+    if (gabungEkor) {
+      kiri = Math.max(kiri, Math.floor(persentil(urut, 0.005) / w) * w);
+      kanan = Math.min(kanan, Math.ceil(persentil(urut, 0.995) / w) * w);
+    }
+    if (kanan <= 0) kanan = w;
+    if (kiri >= 0) kiri = -w;
+    const jumlah = Math.round((kanan - kiri) / w);
+    const batang = Array.from({ length: jumlah }, (_, i) => {
+      const dari = kiri + i * w, sampai = dari + w;
+      return { dari, sampai, gerak: 0, nol: 0, warna: sampai <= 0 ? 'turun' : 'naik',
+               ekorKiri: gabungEkor && i === 0 && urut[0] < kiri, ekorKanan: gabungEkor && i === jumlah - 1 && urut[n - 1] > kanan };
+    });
+    for (const x of r) {
+      const i = Math.max(0, Math.min(jumlah - 1, Math.floor((x - kiri) / w + 1e-9)));
+      if (x === 0) batang[i].nol++; else batang[i].gerak++;
+    }
+    return { w, kiri, kanan, batang };
+  }
+
+  function kurvaNormal({ n, mu, s }, w, kiri, kanan, titik = 200) {
+    const out = [];
+    for (let k = 0; k <= titik; k++) {
+      const x = kiri + ((kanan - kiri) * k) / titik, z = (x - mu) / s;
+      out.push({ x, y: (n * w * Math.exp(-0.5 * z * z)) / (s * Math.sqrt(2 * Math.PI)) });
+    }
+    return out;
+  }
+
+  function tickSumbuX(kiri, kanan, lebarPx, pxPerLabel = 64) {
+    const maks = Math.max(3, Math.floor(lebarPx / pxPerLabel));
+    const langkah = [0.5, 1, 2, 3, 5, 10, 20].find((k) => (kanan - kiri) / k <= maks) ?? 20;
+    const out = [];
+    for (let x = Math.ceil(kiri / langkah - 1e-9) * langkah; x <= kanan + 1e-9; x += langkah) out.push(Math.round(x * 10) / 10);
+    return out;
+  }
+
+  function tickSumbuY(yMaks) {
+    const kasar = yMaks / 5, e = Math.pow(10, Math.floor(Math.log10(Math.max(kasar, 1e-9)))), m = kasar / e;
+    const langkah = Math.max(1, (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * e);
+    const out = [];
+    for (let y = 0; y <= yMaks + 1e-9; y += langkah) out.push(y);
+    return out;
+  }
+
+  function hitungDistribusi(barisMentah, { bulan = 12, dividen = {} } = {}) {
+    const baris = bersihkan(barisMentah);
+    const R = returnHarian(baris, dividen);
+    if (!R.r.length) return { status: 'kosong', catatan: R.catatan };
+    const P = potongPeriode(R, bulan);
+    const S = statistik(P.r, P.t);
+    const dalamPeriode = (x) => !P.mulai || x > P.mulai;
+    const catatan = {
+      jeda: R.catatan.jeda.filter((j) => dalamPeriode(j.sampai)),
+      aksiKorporasi: R.catatan.aksiKorporasi.filter((a) => dalamPeriode(a.t)),
+      dikeluarkan: R.catatan.dikeluarkan.filter(dalamPeriode),
+      dividen: R.catatan.dividen.filter((d) => dalamPeriode(d.t)),
+    };
+    const dasar = { bulan, penuh: P.penuh, awalData: baris[0] && baris[0].t, catatan, pakaiDividen: Object.keys(dividen).length > 0 };
+    if (!S) return { status: 'pendek', n: P.r.length, ...dasar };
+    const H = histogram(P.r);
+    return { status: 'ok', ...dasar, statistik: S, histogram: H, normal: kurvaNormal(S, H.w, H.kiri, H.kanan), r: P.r, t: P.t };
+  }
+
+  return {
+    HARI_BURSA_SETAHUN, BATAS_HARIAN, JEDA_MAKS_HARI, MIN_HARI, RASIO_PECAH, TOLERANSI_RASIO, PERIODE,
+    bersihkan, rasioAksiKorporasi, returnHarian, potongPeriode, persentil, statistik, histogram,
+    kurvaNormal, tickSumbuX, tickSumbuY, hitungDistribusi
+  };
+})();
+\nvar BASE_EMITEN_NAMES = {
   "BBCA": "Bank Central Asia", "TLKM": "Telkom Indonesia", "ASII": "Astra International", "ADRO": "Alamtri Resources Indonesia",
   "ANTM": "Aneka Tambang", "ICBP": "Indofood CBP Sukses Makmur", "KLBF": "Kalbe Farma", "GOTO": "GoTo Gojek Tokopedia",
   "AADI": "PT Adaro Andalan Indonesia", "ADMR": "PT Alamtri Minerals Indonesia", "AKRA": "PT AKR Corporindo",
@@ -1650,14 +1836,158 @@ function drawRisk(tk){
     options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
       scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:6}},y:{...grid,ticks:{color:C.mut,callback:v=>v+'%'}}}}});
 
-  // histogram
-  if($('histNote')) $('histNote').textContent=`Skew ${(S && S.skew != null ? S.skew : 0).toFixed(2)} · Excess Kurt ${(S && S.kurt != null ? S.kurt : 0).toFixed(2)} · n=${S ? S.n : 0}`;
-  const hl=D.hist_edges.slice(0,-1).map((e,i)=>((e+D.hist_edges[i+1])/2).toFixed(1)+'%');
-  const hc=D.hist_edges.slice(0,-1).map(e=>e<0?'rgba(255,92,114,.6)':'rgba(34,201,141,.6)');
-  hasChart && makeChart('histChart',{type:'bar',
-    data:{labels:hl,datasets:[{data:D.hist_counts,backgroundColor:hc,barPercentage:1,categoryPercentage:.95}]},
-    options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
-      scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:10}},y:{...grid}}}});
+  // histogram - mengikuti PRD Distribusi Return Harian
+  const _fAng = (v, d) => (v < 0 ? '\u2212' : '') + Math.abs(v).toFixed(d).replace('.', ',');
+  const _fPct = (v, d, tanda) => (tanda && v > 0 ? '+' : '') + _fAng(v, d) + '%';
+  const _fBatas = v => { const d = Math.abs(v * 4 - Math.round(v * 4)) < 1e-9 && Math.abs(v * 2 - Math.round(v * 2)) > 1e-9 ? 2 : (Math.abs(v - Math.round(v)) < 1e-9 ? 0 : 1); return _fAng(v, d); };
+  const _BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const _fTgl = t => (+t.slice(8, 10)) + ' ' + _BLN[+t.slice(5, 7) - 1] + ' ' + t.slice(0, 4);
+  const _css = n => getComputedStyle($('histCard')).getPropertyValue('--adh-' + n).trim();
+  
+  // D.dates & D.close are expected. Map them to {t, c, v} as required by hitungDistribusi
+  RSK._histBaris = (D.dates || []).map((t, i) => ({ t, c: (D.close || [])[i], v: (((D.vol || [])[i]) || 0) > 0 })).filter(b => b.c > 0);
+  RSK._histH = null; RSK._histS = null;
+  const _lapis = {
+    id: 'adhLapis',
+    afterDatasetsDraw(ch) {
+      const B = RSK._histH, S = RSK._histS; if (!B || !S) return;
+      const x = ch.scales.x, y = ch.scales.y, ctx = ch.ctx, area = ch.chartArea;
+      ctx.save();
+      // garis nol
+      ctx.strokeStyle = 'rgba(122,128,140,.7)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x.getPixelForValue(0), area.top); ctx.lineTo(x.getPixelForValue(0), area.bottom);
+      ctx.stroke();
+      // garis VaR 95%
+      const vx = x.getPixelForValue(S.var95);
+      ctx.strokeStyle = _css('var'); ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.moveTo(vx, area.top); ctx.lineTo(vx, area.bottom); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = _css('var'); ctx.font = "600 10.5px 'IBM Plex Mono', monospace";
+      const kanan = vx - area.left < 120;
+      ctx.textAlign = kanan ? 'left' : 'right'; ctx.textBaseline = 'alphabetic';
+      ctx.fillText('VaR 95% ' + _fPct(S.var95, 2), kanan ? vx + 6 : vx - 6, area.top - 6);
+      // label batang ekor, di atas batang tertinggi yang dilewati teksnya
+      ctx.fillStyle = C.mut; ctx.font = "10px 'IBM Plex Mono', monospace"; ctx.textAlign = 'center';
+      const lebar = x.getPixelForValue(B.kiri + B.w) - x.getPixelForValue(B.kiri);
+      B.batang.forEach(b => {
+        if (!b.ekorKiri && !b.ekorKanan) return;
+        const cx = x.getPixelForValue(b.dari + B.w / 2);
+        const tinggi = Math.max(...B.batang.map(o => Math.abs(x.getPixelForValue(o.dari + B.w / 2) - cx) <= 26 + lebar / 2 ? o.gerak + o.nol : 0));
+        ctx.fillText(b.ekorKiri ? '\u2264 ' + _fBatas(b.sampai) + '%' : '\u2265 +' + _fBatas(b.dari) + '%',
+                     Math.min(Math.max(cx, area.left + 22), area.right - 22), y.getPixelForValue(tinggi) - 7);
+      });
+      ctx.restore();
+    }
+  };
+  
+  RSK.charts=RSK.charts.filter(c=>{if(c.canvas.id==='histChart'){try{c.destroy();}catch(e){}return false;}return true;});
+  const _hist = hasChart && makeChart('histChart', {
+    type: 'bar',
+    data: { datasets: [
+      { label: 'datar', data: [], backgroundColor: _css('datar'), barPercentage: 1, categoryPercentage: .94, stack: 'b', order: 2 },
+      { label: 'gerak', data: [], backgroundColor: [], barPercentage: 1, categoryPercentage: .94, stack: 'b', order: 2 },
+      { type: 'line', label: 'normal', data: [], borderColor: _css('normal'), borderWidth: 2, pointRadius: 0,
+        pointHoverRadius: 0, pointHitRadius: 0, tension: 0, stack: 'n', order: 1 } ] },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      layout: { padding: { top: 18, right: 6 } },
+      interaction: { mode: 'index', intersect: true },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          filter: it => it.datasetIndex === 1 || (it.datasetIndex === 0 && it.raw.y > 0),
+          callbacks: {
+            title: items => { const b = items[0].raw.b;
+              return b.ekorKiri ? _fBatas(b.sampai) + '% atau kurang' : b.ekorKanan ? '+' + _fBatas(b.dari) + '% atau lebih'
+                   : (b.dari > 1e-9 ? '+' : '') + _fBatas(Math.abs(b.dari) < 1e-9 ? 0 : b.dari) + '% sampai ' + (b.sampai > 0 ? '+' : '') + _fBatas(b.sampai) + '%'; },
+            label: it => { const b = it.raw.b;
+              return it.datasetIndex === 1 ? b.tot + ' hari, ' + _fAng(100 * b.tot / b.n, 1) + '% periode' : it.raw.y + ' hari harga tidak berubah'; }
+          }
+        }
+      },
+      scales: {
+        x: { type: 'linear', stacked: true, ...grid, grid: { display: false }, offset: false,
+             ticks: { color: C.mut, maxRotation: 0, minRotation: 0, autoSkip: false, callback: v => (v > 0 ? '+' : '') + _fBatas(v) + '%' },
+             afterBuildTicks: ax => { const H = RSK._histH; if (!H) return;
+               const lb = ax.width || ax.chart.width; ax.ticks = ADR.tickSumbuX(H.kiri, H.kanan, lb, lb < 420 ? 50 : 64).filter(v => v >= H.kiri - 1e-9 && v <= H.kanan + 1e-9).map(v => ({ value: v })); } },
+        y: { stacked: true, ...grid, beginAtZero: true, ticks: { color: C.mut, precision: 0, maxTicksLimit: 6 } }
+      }
+    },
+    plugins: [_lapis]
+  });
+  if (_hist) { RSK._histChart = _hist; }
+  
+  RSK.histDraw = function (bars) {
+    const bulan = ({ 63: 3, 126: 6, 252: 12, 756: 36, 1260: 60 })[bars] || null;
+    const kode = RSK.active || '';
+    const H = ADR.hitungDistribusi(RSK._histBaris || [], { bulan });
+    const ch = RSK._histChart;
+    [...($('histRange') || { children: [] }).children].forEach(b => b.setAttribute('aria-pressed', String(b.classList.contains('on'))));
+    const kosong = pesan => {
+      $('histCard').classList.add('adh-kosong');
+      $('histNote').textContent = pesan; $('histKotak').innerHTML = '';
+      $('histInfo').innerHTML = '<p>' + pesan + '</p>';
+      RSK._histH = null; RSK._histS = null;
+      if (ch) { ch.data.datasets.forEach(d => { d.data = []; }); try { ch.update('none'); } catch (e) { } }
+    };
+    if (H.status === 'kosong') return kosong('Harga harian ' + kode + ' belum tersedia.');
+    if (H.status === 'pendek') return kosong((H.penuh || !bulan)
+      ? 'Riwayat ' + kode + ' baru memuat ' + H.n + ' return harian. Distribusi butuh minimal ' + ADR.MIN_HARI + '.'
+      : 'Periode ini baru memuat ' + H.n + ' return harian ' + kode + '. Distribusi butuh minimal ' + ADR.MIN_HARI + '; pilih periode yang lebih panjang.');
+    const S = H.statistik, B = H.histogram;
+    $('histCard').classList.remove('adh-kosong');
+    RSK._histH = B; RSK._histS = S;
+    const cat = [];
+    if (H.penuh && bulan) cat.push('Data ' + kode + ' baru ada sejak ' + _fTgl(H.awalData) + ', jadi periode ini memakai seluruh data.');
+    if (H.catatan.aksiKorporasi.length) cat.push('Pemecahan saham disesuaikan: ' + H.catatan.aksiKorporasi.map(a => a.rasio + ' (' + _fTgl(a.t) + ')').join(', ') + '.');
+    if (H.catatan.dikeluarkan.length) cat.push(H.catatan.dikeluarkan.length + ' hari aksi korporasi lain dikeluarkan.');
+    if (H.catatan.jeda.length) cat.push('Data bolong ' + H.catatan.jeda.map(j => _fTgl(j.dari) + ' sampai ' + _fTgl(j.sampai)).join(', ') + ' tidak dihitung.');
+    $('histNote').textContent = '';
+    $('histKotak').innerHTML = [
+      ['Volatilitas tahunan', _fPct(S.volTahun, 1)], ['Rata-rata harian', _fPct(S.mu, 2, true)], ['VaR 95%', _fPct(S.var95, 2), 'var'],
+      ['Naik / turun / datar', Math.round(S.naik) + ' / ' + Math.round(S.turun) + ' / ' + Math.round(S.datar)],
+      ['Kemiringan', _fAng(S.kemiringan, 2), 'normal'], ['Kurtosis berlebih', _fAng(S.kurtosis, 2), 'normal']
+    ].map(([k, v, w]) => '<div><dt>' + k + '</dt><dd' + (w ? ' style="color:var(--adh-' + w + ')"' : '') + '>' + v + '</dd></div>').join('');
+    $('histInfo').innerHTML =
+      '<p><b>' + kode + '</b>, ' + S.n.toLocaleString('id-ID') + ' hari bursa sampai ' + _fTgl(S.akhir) + '.</p>' +
+      '<p>Kenaikan terbesar <b>' + _fPct(S.terbaik.r, 1, true) + '</b> (' + _fTgl(S.terbaik.t) + '), penurunan terbesar <b>' + _fPct(S.terburuk.r, 1) + '</b> (' + _fTgl(S.terburuk.t) + '). ' +
+      'Dalam 1 dari 20 hari, ' + kode + ' turun lebih dari ' + _fPct(Math.abs(S.var95), 2) + '.</p>' +
+      cat.map(c => '<p>' + c + '</p>').join('') +
+      '<p class="kecil">' + (H.catatan.dividen.length ? 'Return total, termasuk dividen di tanggal ex-dividen.' : 'Return harga penutupan, belum memasukkan dividen.') +
+      ' Arahkan kursor atau ketuk batang untuk melihat rentang dan jumlah harinya.</p>';
+    if (!ch) return;
+    const info = B.batang.map(b => ({ dari: b.dari, sampai: b.sampai, tot: b.gerak + b.nol, n: S.n, ekorKiri: b.ekorKiri, ekorKanan: b.ekorKanan }));
+    ch.data.datasets[0].data = B.batang.map((b, i) => ({ x: b.dari + B.w / 2, y: b.nol, b: info[i] }));
+    ch.data.datasets[1].data = B.batang.map((b, i) => ({ x: b.dari + B.w / 2, y: b.gerak, b: info[i] }));
+    ch.data.datasets[1].backgroundColor = B.batang.map(b => b.warna === 'turun' ? _css('turun') : _css('naik'));
+    ch.data.datasets[2].data = H.normal.map(p => ({ x: p.x, y: p.y }));
+    ch.options.scales.x.min = B.kiri; ch.options.scales.x.max = B.kanan;
+    try { ch.update('none'); } catch (e) { try { ch.update(); } catch (_) { } }
+  };
+
+  (function () {
+    const g = $('histRange');
+    const b = g && g.querySelector('button.on');
+    try { RSK.histDraw(b ? +b.dataset.b : 0); } catch (e) { console.warn('HIST:', e); }
+    if (!window.__adhPop) {
+      window.__adhPop = true;
+      const tutup = () => { const p = document.getElementById('histInfo'), t = document.getElementById('histInfoBtn'); if (p && !p.hidden) { p.hidden = true; if (t) { t.setAttribute('aria-expanded', 'false'); t.classList.remove('on'); } } };
+      document.addEventListener('click', e => {
+        const t = e.target.closest('#histInfoBtn');
+        if (t) { const p = document.getElementById('histInfo'); const buka = p.hidden; p.hidden = !buka; t.setAttribute('aria-expanded', String(buka)); t.classList.toggle('on', buka); return; }
+        if (!e.target.closest('#histInfo')) tutup();
+      });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') tutup(); });
+      if (g) {
+        g.addEventListener('click', e => {
+          if (e.target.tagName !== 'BUTTON') return;
+          const btns = g.querySelectorAll('button');
+          btns.forEach(btn => btn.classList.remove('on'));
+          e.target.classList.add('on');
+          try { RSK.histDraw(+e.target.dataset.b); } catch (err) { console.warn('HIST:', err); }
+        });
+      }
+    }
+  })();
 
   // rolling vol 20d
   hasChart && makeChart('volRollChart',{type:'line',
