@@ -1974,19 +1974,21 @@ function drawRisk(tk){
       const tutup = () => { const p = document.getElementById('histInfo'), t = document.getElementById('histInfoBtn'); if (p && !p.hidden) { p.hidden = true; if (t) { t.setAttribute('aria-expanded', 'false'); t.classList.remove('on'); } } };
       document.addEventListener('click', e => {
         const t = e.target.closest('#histInfoBtn');
-        if (t) { const p = document.getElementById('histInfo'); const buka = p.hidden; p.hidden = !buka; t.setAttribute('aria-expanded', String(buka)); t.classList.toggle('on', buka); return; }
+        if (t) { const p = document.getElementById('histInfo'); if (p) { const buka = p.hidden; p.hidden = !buka; t.setAttribute('aria-expanded', String(buka)); t.classList.toggle('on', buka); return; } }
         if (!e.target.closest('#histInfo')) tutup();
+
+        const hb = e.target.closest('#histRange button');
+        if (hb) {
+          const g = hb.closest('#histRange');
+          if (g) {
+            [...g.children].forEach(btn => { btn.classList.remove('on'); btn.setAttribute('aria-pressed', 'false'); });
+            hb.classList.add('on');
+            hb.setAttribute('aria-pressed', 'true');
+            try { RSK.histDraw(+hb.dataset.b); } catch (err) { console.warn('HIST:', err); }
+          }
+        }
       });
       document.addEventListener('keydown', e => { if (e.key === 'Escape') tutup(); });
-      if (g) {
-        g.addEventListener('click', e => {
-          if (e.target.tagName !== 'BUTTON') return;
-          const btns = g.querySelectorAll('button');
-          btns.forEach(btn => btn.classList.remove('on'));
-          e.target.classList.add('on');
-          try { RSK.histDraw(+e.target.dataset.b); } catch (err) { console.warn('HIST:', err); }
-        });
-      }
     }
   })();
 

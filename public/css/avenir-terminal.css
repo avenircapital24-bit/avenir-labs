@@ -453,6 +453,69 @@ select:focus,input.rng:focus{border-color:var(--amber)}
   border-radius: 0 !important;
 }
 
+/* ===== HR & VL-INFO CONTROLS (QUANT & DISTRIBUTION CARDS) ===== */
+.vl-info {
+  background: transparent !important;
+  border: none !important;
+  color: var(--text-dimmer, #7a808c) !important;
+  font-family: var(--mono, monospace) !important;
+  font-size: 11px !important;
+  cursor: pointer !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  padding: 3px 6px !important;
+  line-height: 1 !important;
+  transition: color 0.15s ease !important;
+  user-select: none !important;
+}
+.vl-info:hover, .vl-info.on {
+  color: var(--text, #e7efe9) !important;
+}
+
+.hr {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+  margin-left: auto;
+  user-select: none !important;
+}
+.hr button {
+  background: #09100e !important;
+  border: 1px solid var(--border, #23322d) !important;
+  color: var(--text-dim, #8fa09a) !important;
+  border-radius: 4px !important;
+  padding: 3px 8px !important;
+  font-size: 10.5px !important;
+  font-family: var(--mono, monospace) !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  line-height: 1 !important;
+  height: 24px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  transition: all 0.15s ease !important;
+  white-space: nowrap !important;
+}
+.hr button:hover {
+  color: var(--text, #e7efe9) !important;
+  border-color: rgba(53, 208, 111, 0.4) !important;
+  background: rgba(53, 208, 111, 0.08) !important;
+}
+.hr button.on {
+  background: rgba(53, 208, 111, 0.16) !important;
+  border-color: var(--green, #35d06f) !important;
+  color: var(--green, #35d06f) !important;
+  font-weight: 700 !important;
+}
+@media(max-width:640px) {
+  .hr button {
+    padding: 2px 6px !important;
+    font-size: 9.5px !important;
+  }
+}
+
 .lgd,.legend-row{display:flex;gap:16px;flex-wrap:wrap;font-family:var(--mono);font-size:10px;color:var(--text-dim);margin-top:10px}
 .lg{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10px;font-weight:500;color:var(--text-dim);
   cursor:pointer;padding:3px 7px;border-radius:5px;user-select:none}
