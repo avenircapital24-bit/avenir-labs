@@ -339,21 +339,33 @@ class BuildTerminalDataCommand extends Command
                     'brokers' => $dayBrokers,
                 ];
 
-                $effectiveNet = $fNet;
-                if ($effectiveNet == 0 && !empty($dayBrokers)) {
-                    $bSortedBuy = $dayBrokers;
-                    usort($bSortedBuy, fn($a, $b) => $b['bval'] <=> $a['bval']);
-                    $top3Buy = array_sum(array_column(array_slice($bSortedBuy, 0, 3), 'bval'));
+                $tiketPasar = ($freq > 0) ? ($val / $freq) : 0;
+                $pem = 0;
+                $peny = 0;
 
-                    $bSortedSell = $dayBrokers;
-                    usort($bSortedSell, fn($a, $b) => $b['sval'] <=> $a['sval']);
-                    $top3Sell = array_sum(array_column(array_slice($bSortedSell, 0, 3), 'sval'));
+                if ($tiketPasar > 0 && !empty($dayBrokers)) {
+                    foreach ($dayBrokers as $b) {
+                        $bval = $b['bval'] ?? 0;
+                        $bfreq = $b['bfreq'] ?? 0;
+                        $sval = $b['sval'] ?? 0;
+                        $sfreq = $b['sfreq'] ?? 0;
 
-                    $effectiveNet = $top3Buy - $top3Sell;
+                        if ($bfreq > 0 && $bval > 0) {
+                            $bobot = ($bval / $bfreq) / $tiketPasar;
+                            $pem += 1 * $bval * $bobot;
+                            $peny += $bval * $bobot;
+                        }
+                        if ($sfreq > 0 && $sval > 0) {
+                            $bobot = ($sval / $sfreq) / $tiketPasar;
+                            $pem += -1 * $sval * $bobot;
+                            $peny += $sval * $bobot;
+                        }
+                    }
                 }
 
-                $tekan = ($val > 0) ? min(0.8, max(-0.8, $effectiveNet / $val)) : 0.0;
-                $delta = round($tekan * 2.0, 3);
+                $tekan = ($peny > 0) ? ($pem / $peny) : 0;
+                $tekan = max(-1.0, min(1.0, $tekan)); 
+                $delta = round($tekan * 6.0, 3);
                 $smiVal = round($prevSmi + $delta, 2);
 
                 $smiDaily[] = [
