@@ -72,24 +72,5 @@
   </div>
 </div>
 
-<!-- ===== FLOW ANALYSIS ===== -->
-<section class="view" id="v-sektor">
-  <div id="skWarn"></div>
-  <div id="skBody">
-    <div class="card"><div class="chd"><div class="t">Kinerja Sektor</div>
-      <div class="h" id="skKinSub"></div></div><div class="rsk-cw h300"><canvas id="skKinChart"></canvas></div></div>
-    <div class="card"><div class="chd"><div class="t">Peta Rotasi Sektor</div>
-      <div class="h">return tiap sektor per periode &middot; hijau memimpin, merah tertinggal</div></div>
-      <div class="skscroll"><table class="tb" id="skRot"></table></div></div>
-    <div class="card"><div class="chd"><div class="t">Korelasi Antar Sektor</div>
-      <div class="h">seberapa searah gerak hariannya &middot; angka mendekati 1 berarti bergerak bersama</div></div>
-      <div class="skscroll"><table class="tb" id="skKor"></table></div></div>
-    <div class="card"><div class="chd"><div class="t">Posisi Emiten terhadap Sektornya</div>
-      <div class="h" id="skRelSub"></div></div><div class="rsk-cw h300"><canvas id="skRelChart"></canvas></div></div>
-    <div class="card"><div class="chd"><div class="t">Beta &amp; Korelasi terhadap Sektor</div>
-      <div class="h">seberapa besar gerak emiten dijelaskan sektornya</div></div>
-      <table class="tb" id="skBeta"></table></div>
-    <div class="card"><div class="chd"><div class="t">Ringkasan Sektor</div></div>
-      <div class="note" id="skNote"></div></div>
-  </div>
+
 </template>
