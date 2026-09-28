@@ -5397,18 +5397,23 @@ function drawAdvancedTA(D, C, grid, noLeg, push) {
 function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
   const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const has = (typeof Chart !== 'undefined');
-  const reg = D.registry || {};
+  const reg = D.registry || (typeof BROKER_REG !== 'undefined' ? BROKER_REG : {});
   const B = v => v == null ? '—' : (Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + ' T'
     : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2) + ' B'
       : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + ' M' : Math.abs(v) >= 1e3 ? (v / 1e3).toFixed(1) + ' K' : Math.round(v).toLocaleString('en-US'));
   const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID',
     { minimumFractionDigits: d, maximumFractionDigits: d });
   const originOf = c => {
-    const r = reg[c]; if (!r) return 'unknown';
+    const r = reg[c] || (typeof BROKER_REG !== 'undefined' ? BROKER_REG[c] : null);
+    if (!r) return 'unknown';
     if (r.cohort && String(r.cohort).toLowerCase() === 'bumn') return 'bumn';
     return (r.origin || 'unknown').toLowerCase();
   };
-  const cohortOf = c => (reg[c] && reg[c].cohort ? String(reg[c].cohort).toLowerCase() : 'unknown');
+  const cohortOf = c => {
+    const r = reg[c] || (typeof BROKER_REG !== 'undefined' ? BROKER_REG[c] : null);
+    if (!r) return 'mixed';
+    return (r.cohort || 'mixed').toLowerCase();
+  };
   const colOf = c => { const o = originOf(c); return o === 'foreign' ? C.red : o === 'bumn' ? C.grn : o === 'domestic' ? C.pur : C.mut; };
 
   const dates = D.daily.map(d => d.date);
@@ -5671,11 +5676,12 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
   const byCohort = groupNet(cohortOf);
   const byOrigin = groupNet(originOf);
   if (has && $('flCohortChart')) {
+    const cohortLabelMap = { institutional: 'INSTITUSI', retail: 'RITEL', mixed: 'CAMPURAN', bumn: 'BUMN' };
     const labels = Object.keys(byCohort);
     const vals = labels.map(k => Math.round(byCohort[k] / 1e9 * 100) / 100);
     push(new Chart($('flCohortChart'), {
       type: 'bar',
-      data: { labels: labels.map(l => l.toUpperCase()), datasets: [{ data: vals, backgroundColor: vals.map(v => v >= 0 ? 'rgba(34,201,141,.65)' : 'rgba(255,92,114,.65)') }] },
+      data: { labels: labels.map(l => cohortLabelMap[l.toLowerCase()] || l.toUpperCase()), datasets: [{ data: vals, backgroundColor: vals.map(v => v >= 0 ? 'rgba(34,201,141,.65)' : 'rgba(255,92,114,.65)') }] },
       options: {
         responsive: true, maintainAspectRatio: false, animation: false, plugins: noLeg,
         scales: { x: { ...grid }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' B' } } }
