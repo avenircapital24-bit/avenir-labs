@@ -35,20 +35,16 @@ function scrollCard(targetId, direction) {
       <div class="card adh" id="histCard">
         <div class="chd">
           <div class="t">Distribusi Return Harian</div>
-          <span class="adh-alat">
-            <button type="button" class="vl-info adh-info" id="histInfoBtn" aria-expanded="false" aria-controls="histInfo">&#9432; keterangan</button>
-            <span class="hr" id="histRange" role="group" aria-label="Periode">
-              <button type="button" data-b="63">3B</button>
-              <button type="button" data-b="126">6B</button>
-              <button type="button" data-b="252">1T</button>
-              <button type="button" data-b="756">3T</button>
-              <button type="button" data-b="1260">5T</button>
-              <button type="button" data-b="0" class="on">Semua</button>
-            </span>
+          <span class="hr" id="histRange" role="group" aria-label="Periode">
+            <button type="button" data-b="63">3B</button>
+            <button type="button" data-b="126">6B</button>
+            <button type="button" data-b="252">1T</button>
+            <button type="button" data-b="756">3T</button>
+            <button type="button" data-b="1260">5T</button>
+            <button type="button" data-b="0" class="on">ALL</button>
           </span>
-          <div class="adh-pop" id="histInfo" role="dialog" aria-label="Keterangan distribusi return harian" hidden></div>
+          <div class="h" id="histNote"></div>
         </div>
-        <p class="adh-catatan" id="histNote"></p>
         <dl class="adh-kotak" id="histKotak"></dl>
         <div class="rsk-cw h260 adh-grafik"><canvas id="histChart"></canvas></div>
         <ul class="adh-legenda"><li><i style="background:var(--adh-naik)"></i>Hari naik</li><li><i style="background:var(--adh-turun)"></i>Hari turun</li><li><i style="background:var(--adh-datar)"></i>Harga tidak berubah</li><li><i class="garis" style="background:var(--adh-normal)"></i>Distribusi normal</li><li><i class="garis" style="background:var(--adh-var)"></i>VaR 95%</li></ul>

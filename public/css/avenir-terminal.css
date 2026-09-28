@@ -476,42 +476,51 @@ select:focus,input.rng:focus{border-color:var(--amber)}
 .hr {
   display: inline-flex !important;
   align-items: center !important;
-  gap: 3px !important;
-  margin-left: auto;
+  gap: 1px !important;
+  padding: 2px !important;
+  background: #09100e !important;
+  border: 1px solid #23322d !important;
+  border-radius: 0 !important;
+  margin-left: 10px !important;
+  margin-bottom: 0 !important;
   user-select: none !important;
+  vertical-align: middle !important;
 }
 .hr button {
-  background: #09100e !important;
-  border: 1px solid var(--border, #23322d) !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
   color: var(--text-dim, #8fa09a) !important;
-  border-radius: 4px !important;
-  padding: 3px 8px !important;
-  font-size: 10.5px !important;
-  font-family: var(--mono, monospace) !important;
+  font-family: var(--mono) !important;
+  font-size: 11px !important;
   font-weight: 500 !important;
+  padding: 4px 10px !important;
   cursor: pointer !important;
-  line-height: 1 !important;
-  height: 24px !important;
+  white-space: nowrap !important;
+  transition: all 0.15s ease !important;
+  outline: none !important;
+  user-select: none !important;
+  flex-shrink: 0 !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  transition: all 0.15s ease !important;
-  white-space: nowrap !important;
+  height: 24px !important;
+  line-height: 1 !important;
 }
-.hr button:hover {
+.hr button:hover:not(.on) {
   color: var(--text, #e7efe9) !important;
-  border-color: rgba(53, 208, 111, 0.4) !important;
-  background: rgba(53, 208, 111, 0.08) !important;
+  background: rgba(53, 208, 111, 0.12) !important;
 }
 .hr button.on {
-  background: rgba(53, 208, 111, 0.16) !important;
-  border-color: var(--green, #35d06f) !important;
-  color: var(--green, #35d06f) !important;
+  background: var(--green, #35d06f) !important;
+  color: #001b0b !important;
   font-weight: 700 !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
 }
 @media(max-width:640px) {
   .hr button {
-    padding: 2px 6px !important;
+    padding: 3px 6px !important;
     font-size: 9.5px !important;
   }
 }
