@@ -110,7 +110,7 @@ function scrollCard(targetId, direction) {
           <button class="note-btn" data-fold="flPLNote" aria-label="penjelasan">&#9432;</button>
         </div>
         <div class="fl-plexp note-fold" id="flPLNote"></div>
-        <div class="fl-sumwrap table-scroll-wrapper"><table class="rsk-stat fl-sum" id="flPL"></table></div>
+        <div class="fl-sumwrap table-scroll-wrapper"><table class="rsk-stat fl-sum fl-pl1" id="flPL"></table></div>
       </div>
 
       <div class="rsk-grid2">

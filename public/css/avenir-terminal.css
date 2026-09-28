@@ -1502,6 +1502,39 @@ body.fx-lock{overflow:hidden}
 .fl-plexp.shown{display:block}
 .fl-plexp b{color:var(--text-dim)}
 
+.fl-sum td.bts,.fl-sum th.bts{border-left:1px solid var(--border);padding-left:16px;width:1px}
+@media(max-width:560px){ .fl-sum td.bts,.fl-sum th.bts{padding-left:11px} }
+
+.fl-plnote{margin-top:10px;color:var(--text-dimmer);font-family:var(--mono);
+  font-size:10.5px;line-height:1.7}
+@media(max-width:560px){ .fl-plnote{font-size:9.5px} }
+
+/* tabel Posisi & P/L broker: sel dua baris, kolom broker menempel */
+table.rsk-stat.fl-sum.fl-pl{min-width:0;width:100%}
+.fl-pl td,.fl-pl th{padding:7px 10px;vertical-align:top;white-space:nowrap}
+.fl-pl td:nth-child(5),.fl-pl th:nth-child(5){border-right:0}
+.fl-pl th .fl-h2{display:block;font-size:9px;letter-spacing:.04em;text-transform:none;color:var(--text-dimmer);margin-top:2px}
+.fl-pl .fl-v1{display:block;font-family:var(--mono)}
+.fl-pl .fl-v2{display:block;font-family:var(--mono);font-size:10px;color:var(--text-dim);margin-top:2px}
+.fl-pl .fl-v3{display:block;font-family:var(--mono);font-size:9.5px;color:var(--text-dimmer);margin-top:2px}
+.fl-pl td:first-child,.fl-pl th:first-child{width:12%}
+@media(min-width:561px){.fl-pl td:not(:first-child),.fl-pl th:not(:first-child){width:29%}}
+@media(max-width:560px){.fl-pl td,.fl-pl th{padding:7px 5px;font-size:10.5px}.fl-pl th{letter-spacing:.02em;font-size:9.5px}.fl-pl th .fl-h2{white-space:normal;max-width:78px}.fl-pl td:first-child,.fl-pl th:first-child{width:auto}.fl-pl .fl-v2{font-size:9.5px}.fl-pl .fl-v3{font-size:9px}}
+.fl-pl td:first-child,.fl-pl th:first-child{position:sticky;left:0;z-index:1;background:var(--panel)}
+
+.fl-plfoot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;margin:8px 2px 0;font-family:var(--mono);font-size:10px;color:var(--text-dimmer)}
+.fl-plsemua{font-family:var(--mono);font-size:10px;color:var(--text-dim);background:transparent;border:1px solid var(--border);border-radius:6px;padding:4px 10px;cursor:pointer}
+.fl-plsemua:hover{color:var(--text);border-color:var(--text-dimmer)}
+
+/* tabel Posisi & P/L broker gaya satu baris: kolom broker menempel saat digeser */
+.fl-pl1 td:first-child,.fl-pl1 th:first-child{position:sticky;left:0;z-index:1;background:var(--panel)}
+.fl-pl1 td{white-space:nowrap}
+.fl-pl1 sup.fl-lama{color:var(--text-dimmer);font-size:9px;margin-left:1px;line-height:0;vertical-align:.5em}
+
+.fl-plref{font-family:var(--mono);font-size:10.5px;color:var(--text-dim);margin:2px 2px 8px}
+.fl-plref b{color:var(--text);font-weight:600}
+.fl-plwarn{color:#e0a940}
+
 .smi-attr tr.smi-sec td{font-weight:700;letter-spacing:.02em;padding:16px 0 6px;
   border-bottom:none;font-size:11.5px}
 .smi-attr tr.smi-sec:first-child td{padding-top:4px}

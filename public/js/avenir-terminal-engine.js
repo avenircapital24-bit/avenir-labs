@@ -5021,255 +5021,28 @@ function drawFlow(tk) {
         fill: true, backgroundColor: 'rgba(77,159,255,.08)' }] },
       options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: noLeg,
         scales: { x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6 } }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' M' } } } } }));
-  }
-
-  /* ---- Posisi & P/L Broker ---- */
-  const mode = FLOW.plmode || 'all';
-  const _wPL = _win(+(FLOW.agg.pl || 0));
-  if ($('flPLHd')) $('flPLHd').textContent = (_wPL.length > 1 ? _label(_wPL) + ' · ' : (_wPL.length === 1 ? _wPL[0].date + ' · sesi tunggal · ' : '')) + 'estimasi laba/rugi posisi dari rentang ini';
-
-  if ($('flPL')) {
-    const rentangPL = _wPL;
-    const seen = new Set();
-    const hitungPL = arr => {
-      const bw = {};
-      arr.forEach(day => (day.brokers || []).forEach(b => {
-        const a = bw[b.code] || { code: b.code, bval: 0, sval: 0, blot: 0, slot: 0 };
-        a.bval += b.bval || 0; a.sval += b.sval || 0;
-        a.blot += b.blot || 0; a.slot += b.slot || 0;
-        bw[b.code] = a;
-      }));
-
-      const R_ticker = (typeof RISKDATA !== 'undefined') ? RISKDATA[tk] : null;
-      let pxTutup = (R_ticker && R_ticker.close) ? R_ticker.close[R_ticker.close.length - 1] : null;
-      if (!pxTutup && D.daily.length) {
-        const dLast = D.daily[D.daily.length - 1];
-        const bLast = (dLast.brokers || []).find(b => b.bval && b.blot);
-        if (bLast) pxTutup = bLast.bval / (bLast.blot * 100);
-      }
-
-      let nLepas = 0, lotLepas = 0;
-      const res = Object.values(bw).map(b => {
-        const netLot = b.blot - b.slot;
-        const avgBeli = b.blot ? b.bval / (b.blot * 100) : null;
-        const avgJual = b.slot ? b.sval / (b.slot * 100) : null;
-        const lotReal = Math.min(b.blot, b.slot);
-        const real = lotReal ? (avgJual - avgBeli) * lotReal * 100 : 0;
-        const unreal = (netLot > 0 && pxTutup && avgBeli) ? (pxTutup - avgBeli) * netLot * 100 : 0;
-        const estPL = real + unreal;
-
-        let avgPokok = null;
-        if (b.blot > 0) avgPokok = avgBeli;
-        else if (b.slot > 0) avgPokok = avgJual;
-
-        if (netLot < 0) { nLepas++; lotLepas += Math.abs(netLot); }
-        return { code: b.code, netLot, blot: b.blot, slot: b.slot, bval: b.bval, sval: b.sval,
-          avgPokok, terjual: lotReal, real, unreal, estPL };
-      }).sort((a, b) => Math.abs(b.estPL) - Math.abs(a.estPL));
-
-      return { res, nLepas, lotLepas };
-    };
-
-    const { res: plRes, nLepas, lotLepas } = hitungPL(rentangPL);
-    let top = plRes;
-    if (mode === 'real') top = plRes.filter(r => Math.abs(r.real) > 1e4).sort((a, b) => Math.abs(b.real) - Math.abs(a.real));
-    else if (mode === 'unreal') top = plRes.filter(r => r.netLot > 0 && Math.abs(r.unreal) > 1e4).sort((a, b) => Math.abs(b.unreal) - Math.abs(a.unreal));
-
-    const warna = v => v > 0 ? C.grn : (v < 0 ? C.red : C.mut);
-    const tulis = v => Math.abs(v) < 1 ? '—' : (v > 0 ? '+' : '') + B(v);
-
-    let t = '';
-    let catatanPL = '';
-    if (!top.length) {
-      t = '<tr><td class="lt" colspan="7">Tidak ada broker pada kategori ini.</td></tr>';
-      catatanPL = nLepas
-        ? `${nLepas} broker melepas ${nf(lotLepas, 0)} lot melebihi persediaan yang dibangunnya di rentang ini.`
-        : '';
-    } else {
-      t = '<tr><th class="lt">Broker</th><th>Sisa Lot</th><th>Avg Buy</th><th>Lot Terjual</th>' +
-        '<th class="bts">Realized</th><th>Unrealized</th><th>Total</th></tr>';
-      top.forEach(r => {
-        if (seen.has(r.code)) return; seen.add(r.code);
-        const adaPosisi = r.netLot > 0;
-        t += `<tr><td class="lt" style="color:${colOf(r.code)};font-weight:600">${r.code}</td>` +
-          `<td class="v" style="color:${r.netLot > 0 ? C.grn : C.mut}">${r.netLot > 0 ? nf(r.netLot, 0) : '—'}</td>` +
-          `<td class="v">${r.avgPokok ? nf(r.avgPokok, 0) : '—'}</td>` +
-          `<td class="v">${r.terjual ? nf(r.terjual, 0) : '—'}</td>` +
-          `<td class="v bts" style="color:${warna(r.real)}">${tulis(r.real)}</td>` +
-          `<td class="v" style="color:${adaPosisi ? warna(r.unreal) : C.mut}">` +
-          `${adaPosisi ? tulis(r.unreal) : '—'}</td>` +
-          `<td class="v" style="color:${warna(r.estPL)};font-weight:700">${tulis(r.estPL)}</td></tr>`;
-      });
-    }
-    $('flPL').innerHTML = t;
-  }
-
-  if ($('flPLMode') && !$('flPLMode').dataset.wired) {
-    $('flPLMode').dataset.wired = '1';
-    $('flPLMode').addEventListener('click', e => {
-      const b = e.target.closest('button'); if (!b) return;
-      FLOW.plmode = b.dataset.m; drawFlow(FLOW.active);
+  } else if ($('flowForeignChart')) {
+    ['flowForeignChart', 'flowForeignCum'].forEach(id => {
+      const cv = $(id);
+      if (cv && cv.parentElement) cv.parentElement.innerHTML = '<div class="empty">Data aliran dana asing belum tersedia untuk saham ini.</div>';
     });
   }
-  if ($('flPLMode')) $('flPLMode').querySelectorAll('button').forEach(b =>
-    b.classList.toggle('on', b.dataset.m === mode));
 
-  if ($('flPLTF')) { $('flPLTF').innerHTML = rngChip('pl', D.ticker || FLOW.active); wireRngChip('pl', D.ticker || FLOW.active); }
-
-  /* ---- Split kohort & asal ---- */
-  const groupNet = keyFn => {
-    const m = {};
-    rows.forEach(r => { const k = keyFn(r.code); m[k] = (m[k] || 0) + r.net; });
-    return m;
-  };
-  const byCohort = groupNet(cohortOf);
-  if (has && $('flCohortChart')) {
-    const labels = Object.keys(byCohort);
-    const vals = labels.map(k => Math.round(byCohort[k] / 1e9 * 100) / 100);
-    FLOW.charts.push(new Chart($('flCohortChart'), {
-      type: 'bar',
-      data: { labels: labels.map(l => l.toUpperCase()), datasets: [{ data: vals, backgroundColor: vals.map(v => v >= 0 ? 'rgba(34,201,141,.65)' : 'rgba(255,92,114,.65)') }] },
-      options: {
-        responsive: true, maintainAspectRatio: false, animation: false, plugins: noLeg,
-        scales: { x: { ...grid }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' M' } } }
-      }
-    }));
-  }
-
-  /* ---- Asing vs domestik kumulatif ---- */
-  if (has && $('flOriginChart')) {
-    const mk = pred => {
-      let cum = 0;
-      return D.daily.map(day => {
-        (day.brokers || []).forEach(b => { if (pred(b.code)) cum += (b.bval || 0) - (b.sval || 0); });
-        return Math.round(cum / 1e9 * 100) / 100;
-      });
-    };
-    FLOW.charts.push(new Chart($('flOriginChart'), {
-      type: 'line',
-      data: {
-        labels: dates, datasets: [
-          { label: 'Asing', data: mk(c => originOf(c) === 'foreign'), borderColor: C.red, borderWidth: 1.8, pointRadius: 0, tension: .15 },
-          { label: 'Domestik', data: mk(c => originOf(c) !== 'foreign'), borderColor: C.pur, borderWidth: 1.8, pointRadius: 0, tension: .15 },
-        ]
-      },
-      options: {
-        responsive: true, maintainAspectRatio: false, animation: false,
-        plugins: { legend: { display: true, labels: { color: C.mut, boxWidth: 10 } } },
-        scales: { x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6 } }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' M' } } }
-      }
-    }));
-  }
-
-  /* ---- Net flow harian vs harga ---- */
-  const _asing = kode => originOf(kode) === 'foreign';
-  const dailyNet = D.daily.map(day =>
-    (day.brokers || []).reduce((s, b) =>
-      s + (_asing(b.code) ? ((b.bval || 0) - (b.sval || 0)) : 0), 0));
-  let priceSeries = null, leadlag = null;
-
-  const R_ctx = (typeof RISKDATA !== 'undefined') ? RISKDATA[tk] : null;
-  if (R_ctx && R_ctx.close && R_ctx.dates) {
-    const pMap = {};
-    R_ctx.dates.forEach((dt, idx) => { pMap[dt] = R_ctx.close[idx]; });
-    priceSeries = dates.map(d => pMap[d] ?? null);
-    const retSeries = dates.map((d, i) => (i === 0 || !priceSeries[i] || !priceSeries[i - 1]) ? null
-      : (priceSeries[i] / priceSeries[i - 1] - 1) * 100);
-    const corr = (x, y) => {
-      const pairs = x.map((v, i) => [v, y[i]]).filter(([a, c]) => a != null && c != null && isFinite(a) && isFinite(c));
-      if (pairs.length < 4) return null;
-      const mx = pairs.reduce((s, p) => s + p[0], 0) / pairs.length;
-      const my = pairs.reduce((s, p) => s + p[1], 0) / pairs.length;
-      const num = pairs.reduce((s, p) => s + (p[0] - mx) * (p[1] - my), 0);
-      const dx = Math.sqrt(pairs.reduce((s, p) => s + (p[0] - mx) ** 2, 0));
-      const dy = Math.sqrt(pairs.reduce((s, p) => s + (p[1] - my) ** 2, 0));
-      return (dx && dy) ? num / (dx * dy) : null;
-    };
-    leadlag = {
-      same: corr(dailyNet, retSeries),
-      lead: corr(dailyNet.slice(0, -1), retSeries.slice(1)),
-    };
-  }
-
-  if (has && $('flNetPriceChart')) {
-    const ds = [{
-      type: 'bar', label: 'Net broker asing', yAxisID: 'y',
-      data: dailyNet.map(v => Math.round(v / 1e9 * 100) / 100),
-      backgroundColor: dailyNet.map(v => v >= 0 ? 'rgba(34,201,141,.55)' : 'rgba(255,92,114,.55)')
-    }];
-    if (priceSeries && priceSeries.some(v => v != null))
-      ds.push({ type: 'line', label: 'Harga', data: priceSeries, borderColor: C.cyn, borderWidth: 1.8, pointRadius: 0, yAxisID: 'y1', tension: .15 });
-    FLOW.charts.push(new Chart($('flNetPriceChart'), {
-      type: 'bar', data: { labels: dates, datasets: ds },
-      options: {
-        responsive: true, maintainAspectRatio: false, animation: false,
-        plugins: { legend: { display: true, labels: { color: C.mut, boxWidth: 10 } } },
-        scales: {
-          x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6 } },
-          y: { ...grid, position: 'left', ticks: { color: C.mut, callback: v => v + ' M' } },
-          y1: { ...grid, position: 'right', grid: { drawOnChartArea: false }, ticks: { color: C.mut } }
-        }
-      }
-    }));
-  }
-
-  /* ---- Konsentrasi, momentum, rotasi ---- */
-  const grossNet = rows.reduce((s, r) => s + Math.abs(r.net), 0) || 1;
-  const hhi = rows.reduce((s, r) => s + (Math.abs(r.net) / grossNet) ** 2, 0) * 10000;
-  const nDays = D.daily.length;
-  const sumLast = k => dailyNet.slice(-k).reduce((s, v) => s + v, 0);
-  const mom3 = sumLast(Math.min(3, nDays)), mom10 = sumLast(Math.min(10, nDays));
-  const accDays = dailyNet.filter(v => v > 0).length;
-  const distDays = dailyNet.filter(v => v < 0).length;
-
-  const half = Math.floor(nDays / 2);
-  const halfNet = (from, to) => {
-    const m = {};
-    D.daily.slice(from, to).forEach(day => (day.brokers || []).forEach(b => {
-      m[b.code] = (m[b.code] || 0) + ((b.bval || 0) - (b.sval || 0));
-    }));
-    return m;
-  };
-  const h1 = halfNet(0, half), h2 = halfNet(half, nDays);
-  const flips = Object.keys(h2).filter(c => h1[c] != null && Math.sign(h1[c]) !== Math.sign(h2[c]))
-    .map(c => ({ code: c, from: h1[c], to: h2[c] }))
-    .sort((a, b) => Math.abs(b.to - b.from) - Math.abs(a.to - a.from)).slice(0, 5);
-
-  if ($('flMicro')) {
-    const row = (l, v, c, note) =>
-      `<tr><td class="l">${l}</td><td class="v"${c ? ` style="color:${c}"` : ''}>${v}</td>` +
-      `<td class="v" style="color:${C.mut};font-weight:400">${note}</td></tr>`;
-    const hhiNote = hhi > 2500 ? 'sangat terkonsentrasi' : hhi > 1500 ? 'terkonsentrasi sedang' : 'tersebar';
-    $('flMicro').innerHTML =
-      '<tr><th>Metrik</th><th>Nilai</th><th>Interpretasi</th></tr>' +
-      row('HHI konsentrasi net', Math.round(hhi), hhi > 2500 ? C.red : hhi > 1500 ? C.amb : C.grn, hhiNote) +
-      row('Hari akumulasi : distribusi', accDays + ' : ' + distDays,
-        accDays >= distDays ? C.grn : C.red, 'dari ' + nDays + ' sesi') +
-      row('Net aliran 3 sesi', B(mom3), mom3 >= 0 ? C.grn : C.red, 'momentum jangka pendek') +
-      row('Net aliran 10 sesi', B(mom10), mom10 >= 0 ? C.grn : C.red, 'momentum jangka menengah') +
-      row('Arah momentum', (mom3 >= 0) === (mom10 >= 0) ? 'Selaras' : 'Berbalik',
-        (mom3 >= 0) === (mom10 >= 0) ? C.grn : C.amb,
-        (mom3 >= 0) === (mom10 >= 0) ? 'tren aliran konsisten' : 'aliran jangka pendek melawan tren') +
-      (leadlag ? row('Korelasi aliran vs return (t)', leadlag.same == null ? '—' : leadlag.same.toFixed(2),
-        C.amb, 'searah harga hari yang sama') : '') +
-      (leadlag ? row('Korelasi aliran vs return (t+1)', leadlag.lead == null ? '—' : leadlag.lead.toFixed(2),
-        leadlag.lead != null && Math.abs(leadlag.lead) > 0.3 ? C.grn : C.mut,
-        leadlag.lead != null && Math.abs(leadlag.lead) > 0.3 ? 'aliran mendahului harga' : 'tidak ada efek pendahulu jelas') : '');
-  }
-
-  if ($('flRotasi')) {
-    if (!flips.length) $('flRotasi').innerHTML = '<div class="empty">Tidak ada broker yang berbalik arah signifikan.</div>';
-    else {
-      let t = '<tr><th>Broker</th><th>Paruh awal</th><th>Paruh akhir</th><th>Perubahan</th></tr>';
-      flips.forEach(f => {
-        t += `<tr><td class="l" style="color:${colOf(f.code)};font-weight:600">${f.code}</td>` +
-          `<td class="v" style="color:${f.from >= 0 ? C.grn : C.red}">${(f.from >= 0 ? '+' : '−') + B(Math.abs(f.from))}</td>` +
-          `<td class="v" style="color:${f.to >= 0 ? C.grn : C.red}">${(f.to >= 0 ? '+' : '−') + B(Math.abs(f.to))}</td>` +
-          `<td class="v" style="color:${C.amb}">${f.to > f.from ? 'jual → beli' : 'beli → jual'}</td></tr>`;
-      });
-      $('flRotasi').innerHTML = t;
+  /* ---- panel lanjutan ---- */
+  let ADV = null;
+  try {
+    const R = (typeof RISKDATA !== 'undefined') ? RISKDATA[tk] : null;
+    const pbd = {}; let lastPx = null, lastD = null;
+    const PXA = (typeof FLAV !== 'undefined') ? FLAV.px[tk] : null;
+    if (PXA) { Object.assign(pbd, PXA.priceByDate); lastPx = PXA.lastPrice; lastD = PXA.lastDate; }
+    else if (R) {
+      (R.dates || []).forEach((d, ix) => { pbd[d] = R.close[ix]; });
+      lastPx = (R.close && R.close.length) ? R.close[R.close.length - 1] : null;
+      lastD = (R.dates && R.dates.length) ? R.dates[R.dates.length - 1] : null;
     }
-  }
+    ADV = drawAdvancedFlow(D, rows, C, grid, noLeg, c => FLOW.charts.push(c),
+      { priceByDate: pbd, lastPrice: lastPx, lastDate: lastD });
+  } catch (e) { console.warn('FLOW adv:', e); }
 
   let a = `<p>Berdasarkan <b>${D.daily.length} sesi terakhir</b> (${D.range ? D.range.start + ' sampai ' + D.range.end : ''}), ` +
     `terjadi akumulasi net sebesar <b>${B(totBuy)}</b> oleh ${buyers.length} broker dan distribusi <b>${B(totSell)}</b> oleh ${sellers.length} broker.</p>`;
@@ -5621,14 +5394,13 @@ function drawAdvancedTA(D, C, grid, noLeg, push) {
 
 
 /* ==================== FLOW ANALYSIS LANJUTAN ==================== */
-function drawAdvancedFlow(D, rows, agg, C, grid, noLeg, push, ctx) {
+function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
   const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const has = (typeof Chart !== 'undefined');
   const reg = D.registry || {};
-  const B = v => v == null ? '—' : (Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + 'T'
-    : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2) + 'B'
-      : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + 'M'
-        : Math.abs(v) >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : Math.round(v).toLocaleString('en-US'));
+  const B = v => v == null ? '—' : (Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2).replace('.',',') + ' T'
+    : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2).replace('.',',') + ' M'
+      : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1).replace('.',',') + ' jt' : Math.round(v).toLocaleString('id-ID'));
   const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID',
     { minimumFractionDigits: d, maximumFractionDigits: d });
   const originOf = c => {
@@ -5642,33 +5414,255 @@ function drawAdvancedFlow(D, rows, agg, C, grid, noLeg, push, ctx) {
   const dates = D.daily.map(d => d.date);
   const lastPx = ctx && ctx.lastPrice ? ctx.lastPrice : null;
 
-  /* ---------- 1. Unrealized P/L per broker (avg cost vs harga terakhir) ---------- */
-  // lot IDX = 100 lembar
-  const pl = rows.map(r => {
+  /* ---------- 1. Posisi & P/L broker, kumulatif dengan pilihan rentang ----------
+     Sebelumnya kartu ini hanya memakai satu sesi, sehingga "posisi" broker
+     berarti transaksi hari itu saja. Sekarang nilai dan lot dijumlahkan
+     sepanjang rentang yang dipilih, sehingga terbaca posisi bersih broker
+     selama 1 minggu sampai 3 bulan ke belakang beserta harga rata-ratanya. */
+  const _tfPL = +(FLOW.agg.pl || 0);
+  const mode = FLOW.plmode || 'all';
+  /* Nol berarti satu sesi, bukan seluruh riwayat.
+     Kartu ini dulu punya tombolnya sendiri dengan "Semua" bernilai 0. Saat
+     saklarnya diganti chip bersama, nilai 0 di chip berarti "Harian", tetapi
+     penentu jendela di sini masih membaca 0 sebagai seluruh sesi. Akibatnya
+     chip menulis Harian sementara angkanya kumulatif sejak awal riwayat, dan
+     berganti tanggal hampir tidak mengubah apa pun karena yang bergeser hanya
+     ujung rentangnya. */
+  const _win = _tfPL > 0 ? D.daily.slice(-_tfPL) : (D.day ? [D.day] : D.daily.slice(-1));
+
+  // harga acuan: penutupan pada sesi terakhir rentang, atau VWAP sesi itu
+  const _akhir = _win.length ? _win[_win.length - 1] : null;
+  const _vwapOf = day => {
+    const v = (day.brokers || []).reduce((a, b) => a + (b.bval || 0) + (b.sval || 0), 0);
+    const l = (day.brokers || []).reduce((a, b) => a + (b.blot || 0) + (b.slot || 0), 0);
+    return l ? v / (l * 100) : null;
+  };
+  /* Harga penilaian.
+     Sebelumnya dipakai penutupan pada sesi terakhir data broker. Data broker
+     tertinggal beberapa hari di belakang data harga, sehingga posisi yang
+     masih dipegang dinilai memakai harga lama; pada ANTM selisihnya 3.030
+     lawan 3.140, sekitar 3,6%. Posisi itu masih dipegang hari ini, jadi yang
+     benar adalah penutupan terbaru. Bila pengguna memilih tanggal tertentu
+     lewat pemilih tanggal, seluruh tab bercerita tentang hari itu sehingga
+     penutupan hari itulah yang dipakai.                                    */
+  const _tglNilai = FLOW.date ? FLOW.date
+    : ((ctx && ctx.lastDate) || (_akhir && _akhir.date) || null);
+  const pxRef = (ctx && ctx.priceByDate && ctx.priceByDate[_tglNilai])
+    || (FLOW.date ? null : (ctx && ctx.lastPrice))
+    || (_akhir && _vwapOf(_akhir)) || null;
+
+  // kisaran harga wajar diambil dari rentang itu sendiri
+  let _lo = Infinity, _hi = 0;
+  _win.forEach(day => { const w = _vwapOf(day); if (w) { _lo = Math.min(_lo, w); _hi = Math.max(_hi, w); } });
+  if (!isFinite(_lo)) { _lo = pxRef || 0; _hi = pxRef || 0; }
+
+  /* Persediaan berjalan per broker.
+     Sebelumnya seluruh pembelian dan penjualan sepanjang rentang dilebur jadi
+     satu rata-rata, lalu lot bersih dihitung sebagai beli dikurangi jual. Dua
+     hal jadi salah. Pertama, penjualan yang sebenarnya berasal dari simpanan
+     sebelum rentang ikut mengurangi posisi yang dibangun di dalam rentang.
+     Kedua, harga pokok sisa posisi tidak mencerminkan urutan waktu.
+     Di sini tiap sesi diproses berurutan: pembelian menambah persediaan
+     beserta pokoknya, penjualan mengurangi persediaan pada pokok rata-rata
+     berjalan. Penjualan yang melampaui persediaan saat itu dicatat terpisah
+     sebagai pelepasan simpanan lama, yang harga perolehannya di luar data.
+     Pada data BMRI perbedaannya besar: laba terealisasi AK bergeser dari
+     -9,66 M menjadi +29,25 M setelah 2,24 juta lot dikenali berasal dari
+     simpanan lama. Dalam satu sesi pembelian diproses lebih dulu, karena data
+     harian tidak menyimpan urutan transaksi di dalam hari itu.            */
+  const _jln = new Map();
+  _win.forEach(day => (day.brokers || []).forEach(b => {
+    let a = _jln.get(b.code);
+    if (!a) { a = { code: b.code, pos: 0, pokok: 0, terjual: 0, nilaiJual: 0,
+      pokokTerpakai: 0, dariLama: 0, blot: 0, slot: 0, bval: 0, sval: 0 }; _jln.set(b.code, a); }
+    const bl = b.blot || 0, sl = b.slot || 0;
+    a.blot += bl; a.slot += sl; a.bval += b.bval || 0; a.sval += b.sval || 0;
+    if (bl > 0) { a.pos += bl; a.pokok += b.bval || 0; }
+    if (sl > 0) {
+      const hJual = (b.sval || 0) / (sl * 100);
+      const pakai = Math.min(sl, a.pos);
+      if (pakai > 0) {
+        const avg = a.pokok / (a.pos * 100);
+        const pokokKeluar = pakai * 100 * avg;
+        a.terjual += pakai;
+        a.nilaiJual += pakai * 100 * hJual;
+        a.pokokTerpakai += pokokKeluar;
+        a.pokok -= pokokKeluar;
+        a.pos -= pakai;
+      }
+      if (sl - pakai > 0) a.dariLama += sl - pakai;
+    }
+  }));
+
+  const pl = [..._jln.values()].map(r => {
+    const avgPokok = r.pos > 0 ? r.pokok / (r.pos * 100) : null;
+    const avgJualTerpakai = r.terjual > 0 ? r.nilaiJual / (r.terjual * 100) : null;
+    const avgPokokTerpakai = r.terjual > 0 ? r.pokokTerpakai / (r.terjual * 100) : null;
+    const real = r.nilaiJual - r.pokokTerpakai;
+    const unreal = (r.pos > 0 && avgPokok && pxRef) ? (pxRef - avgPokok) * r.pos * 100 : 0;
+    const estPL = real + unreal;
     const bavg = r.blot ? r.bval / (r.blot * 100) : null;
     const savg = r.slot ? r.sval / (r.slot * 100) : null;
-    const netLot = r.blot - r.slot;
-    const plPct = (bavg && lastPx) ? (lastPx / bavg - 1) * 100 : null;
-    const plVal = (bavg && lastPx && netLot > 0) ? (lastPx - bavg) * netLot * 100 : null;
-    return { ...r, bavg, savg, netLot, plPct, plVal };
-  }).filter(r => r.bavg);
+    const modalPutar = r.pokokTerpakai;
+    const modalPosisi = r.pos > 0 ? r.pokok : 0;
+    const modal = mode === 'real' ? modalPutar : mode === 'unreal' ? modalPosisi : (modalPutar + modalPosisi);
+    const plPct = modal ? (mode === 'real' ? real : mode === 'unreal' ? unreal : estPL) / modal * 100 : null;
+    return { ...r, netLot: r.pos, avgPokok, avgJualTerpakai, avgPokokTerpakai,
+      bavg, savg, real, unreal, estPL, plPct, lepasLama: r.dariLama };
+  }).filter(r => r.blot || r.slot);
+
+  if ($('flPLHd')) $('flPLHd').textContent = '';
+  if ($('flPLNote')) {
+    /* Penjelasan dipindah ke balik tombol info supaya kepala kartu bersih.
+       Sebelumnya baris ini memuat rentang, harga acuan, dan cara pengurutan
+       sekaligus, memenuhi tiga baris pada layar sempit padahal semuanya sudah
+       terbaca dari chip dan kolom di bawahnya.                              */
+    $('flPLNote').innerHTML =
+      `<b>Cara baca.</b> Posisi tiap broker dilacak berurutan per sesi. Pembelian menambah persediaan beserta harga pokoknya; ` +
+      `penjualan mengurangi persediaan pada harga pokok rata-rata saat itu.<br><br>` +
+      `<b>Realized</b> \u2014 laba yang sudah terkunci dari lot yang dibeli sekaligus dijual di rentang ini. ` +
+      `Avg Buy pada mode ini adalah harga pokok lot yang terjual, bukan seluruh pembelian.<br>` +
+      `<b>Unrealized</b> \u2014 sisa lot yang masih dipegang, dinilai terhadap penutupan ` +
+      `${_tglNilai || ''}${pxRef ? ' (' + nf(pxRef, 0) + ')' : ''}. Hanya broker yang masih memegang barang yang tampil di sini.<br>` +
+      `Tabel memuat 15 broker dengan nilai transaksi (beli + jual) terbesar di rentang ini, diurutkan menurut P/L; tombol di bawah tabel membuka seluruh broker.<br><br>` +
+      `<b>Total</b> \u2014 keduanya dijumlah. Avg Buy adalah harga pokok rata-rata sisa lot; Avg Sell adalah harga jual rata-rata lot terjual.<br><br>` +
+      `Broker yang menjual lebih banyak daripada yang dibelinya di rentang ini melepas dari simpanan sebelum rentang; di kolom lot terjual ditandai bintang (*). ` +
+      `Harga perolehannya di luar data, jadi labanya tidak dapat dihitung dan tidak ditampilkan.` +
+      (_win.length ? `<br><br>Rentang: ${_win.length} sesi (${_win[0].date} \u2192 ${_akhir.date}).` : '') +
+      `<br>Sumber: broker summary ${D.src === 'Avenir' ? 'basis data Avenir' : 'tertanam di terminal'}.`;
+  }
 
   if ($('flPL')) {
-    const top = pl.slice().sort((a, b) => b.net - a.net).slice(0, 8)
-      .concat(pl.slice().sort((a, b) => a.net - b.net).slice(0, 4));
+    const warna = v => v >= 0 ? C.grn : C.red;
+    const tulis = v => (v > 0 ? '+' : '') + B(v);
+    const nilai = r => mode === 'real' ? r.real : mode === 'unreal' ? r.unreal : r.estPL;
+    /* Baris dipilih menurut aktivitas (nilai beli + jual), bukan menurut besar
+       P/L: sebelumnya 8 P/L tertinggi dan 5 terendah, sehingga broker penggerak
+       utama yang P/L-nya biasa saja tidak tampil. Sekarang 15 broker teraktif di
+       rentang ini diurutkan menurut P/L; tombol di bawah tabel membuka semuanya. */
+    const aktif = r => (r.bval || 0) + (r.sval || 0);
+    const N_TAMPIL = 15;
+    const pilih = dasar => { const u = dasar.slice().sort((a, b) => aktif(b) - aktif(a));
+      return { n: u.length, rows: (FLOW.plSemua ? u : u.slice(0, N_TAMPIL)).sort((a, b) => nilai(b) - nilai(a)) }; };
+    const P_ = pilih(mode === 'unreal' ? pl.filter(r => r.netLot > 0) : mode === 'real' ? pl.filter(r => r.terjual > 0) : pl);
+    const top = P_.rows, nSemua = P_.n;
     const seen = new Set();
-    let t = '<tr><th>Broker</th><th>Avg Beli</th><th>Avg Jual</th><th>Net Lot</th><th>P/L vs Harga</th><th>Est. P/L</th></tr>';
-    top.forEach(r => {
-      if (seen.has(r.code)) return; seen.add(r.code);
-      const c = r.plPct == null ? C.mut : (r.plPct >= 0 ? C.grn : C.red);
-      t += `<tr><td class="l" style="color:${colOf(r.code)};font-weight:600">${r.code}</td>` +
-        `<td class="v">${nf(r.bavg, 0)}</td><td class="v">${r.savg ? nf(r.savg, 0) : '—'}</td>` +
-        `<td class="v" style="color:${r.netLot >= 0 ? C.grn : C.red}">${nf(r.netLot, 0)}</td>` +
-        `<td class="v" style="color:${c}">${r.plPct == null ? '—' : (r.plPct > 0 ? '+' : '') + r.plPct.toFixed(2) + '%'}</td>` +
-        `<td class="v" style="color:${c}">${r.plVal == null ? '—' : (r.plVal > 0 ? '+' : '') + B(r.plVal)}</td></tr>`;
-    });
+    let t, catatanPL = '';
+    const brkTd = r => `<td class="lt" style="color:${colOf(r.code)};font-weight:600">${r.code}</td>`;
+
+    if (mode === 'real') {
+      t = '<tr><th class="lt">Broker</th><th>Lot</th><th class="bts">Avg Buy</th>' +
+        '<th>Avg Sell</th><th>Selisih</th><th class="bts">Realized</th><th>Return</th></tr>';
+      top.forEach(r => {
+        if (seen.has(r.code)) return; seen.add(r.code);
+        const sel = (r.avgPokokTerpakai && r.avgJualTerpakai) ? r.avgJualTerpakai - r.avgPokokTerpakai : null;
+        const ret = (sel != null && r.avgPokokTerpakai) ? sel / r.avgPokokTerpakai * 100 : null;
+        const c = warna(r.real);
+        t += `<tr><td class="lt" style="color:${colOf(r.code)};font-weight:600">${r.code}</td>` +
+          `<td class="v">${nf(r.terjual, 0)}</td>` +
+          `<td class="v bts">${r.avgPokokTerpakai ? nf(r.avgPokokTerpakai, 0) : '—'}</td>` +
+          `<td class="v">${r.avgJualTerpakai ? nf(r.avgJualTerpakai, 0) : '—'}</td>` +
+          `<td class="v" style="color:${sel == null ? C.mut : warna(sel)}">${sel == null ? '—' : (sel > 0 ? '+' : '') + nf(sel, 0)}</td>` +
+          `<td class="v bts" style="color:${c};font-weight:600">${tulis(r.real)}</td>` +
+          `<td class="v" style="color:${c}">${ret == null ? '—' : (ret > 0 ? '+' : '') + ret.toFixed(2).replace('.',',')+'%'}</td></tr>`;
+      });
+    } else if (mode === 'unreal') {
+      /* Hanya yang masih memegang barang yang punya nilai berjalan. Yang sudah
+         melepas seluruhnya tidak ditampilkan di sini karena tidak ada posisi
+         terbuka untuk dinilai; jumlahnya disebut di catatan bawah agar tidak
+         terkesan hilang begitu saja.                                        */
+      const dipilih = top;
+      const nLepas = pl.filter(r => r.lepasLama > 0).length;
+      const lotLepas = pl.reduce((a, r) => a + r.lepasLama, 0);
+      t = '<tr><th class="lt">Broker</th><th>Lot</th><th class="bts">Avg Buy</th>' +
+        '<th>Last Price</th><th>Selisih</th><th class="bts">Unrealized</th><th>Return</th></tr>';
+      dipilih.forEach(r => {
+        if (seen.has(r.code)) return; seen.add(r.code);
+        const sel = (r.avgPokok && pxRef) ? pxRef - r.avgPokok : null;
+        const ret = (sel != null && r.avgPokok) ? sel / r.avgPokok * 100 : null;
+        const c = warna(r.unreal);
+        t += `<tr><td class="lt" style="color:${colOf(r.code)};font-weight:600">${r.code}</td>` +
+          `<td class="v">${nf(r.netLot, 0)}</td>` +
+          `<td class="v bts">${r.avgPokok ? nf(r.avgPokok, 0) : '—'}</td>` +
+          `<td class="v">${pxRef ? nf(pxRef, 0) : '—'}</td>` +
+          `<td class="v" style="color:${sel == null ? C.mut : warna(sel)}">${sel == null ? '—' : (sel > 0 ? '+' : '') + nf(sel, 0)}</td>` +
+          `<td class="v bts" style="color:${c};font-weight:600">${tulis(r.unreal)}</td>` +
+          `<td class="v" style="color:${c}">${ret == null ? '—' : (ret > 0 ? '+' : '') + ret.toFixed(2).replace('.',',')+'%'}</td></tr>`;
+      });
+      /* Catatan ditaruh di luar tabel. Sebagai sel dengan colspan panjang ia
+         memaksa lebar tabel jauh melebihi isinya, sehingga seluruh kolom
+         terdorong keluar layar dan hanya kolom broker yang tersisa terlihat. */
+      catatanPL = nLepas
+        ? `${nLepas} broker melepas ${nf(lotLepas, 0)} lot melebihi persediaan yang dibangunnya di rentang ini. ` +
+          `Lot itu berasal dari simpanan sebelum rentang, sehingga harga perolehannya di luar data dan labanya tidak dapat dihitung. ` +
+          `Mereka tidak memegang posisi dari rentang ini, jadi tidak ada nilai berjalan untuk ditampilkan.`
+        : '';
+    } else {
+      t = '<tr><th class="lt">Broker</th><th>Sisa Lot</th><th>Avg Buy</th><th>Lot Terjual</th><th>Avg Sell</th>' +
+        '<th class="bts">Realized</th><th>Unrealized</th><th>Total</th></tr>';
+      let adaLama = false;
+      top.forEach(r => {
+        if (seen.has(r.code)) return; seen.add(r.code);
+        // penjual bersih tidak memegang apa pun, jadi kolom berjalan kosong
+        const adaPosisi = r.netLot > 0, adaJual = r.terjual > 0;
+        const lama = r.lepasLama > 0; if (lama) adaLama = true;
+        const tipLama = lama ? ` title="${nf(r.lepasLama, 0)} lot lain dijual dari simpanan sebelum rentang${r.savg ? ' (avg jual seluruh penjualan ' + nf(r.savg, 0) + ')' : ''}; harga perolehannya di luar data"` : '';
+        t += `<tr>${brkTd(r)}` +
+          `<td class="v" style="color:${adaPosisi ? C.grn : C.mut}">${adaPosisi ? nf(r.netLot, 0) : '\u2014'}</td>` +
+          `<td class="v">${adaPosisi && r.avgPokok ? nf(r.avgPokok, 0) : '\u2014'}</td>` +
+          `<td class="v"${tipLama}>${adaJual ? nf(r.terjual, 0) : '\u2014'}${lama ? '<sup class="fl-lama">*</sup>' : ''}</td>` +
+          `<td class="v">${adaJual && r.avgJualTerpakai ? nf(r.avgJualTerpakai, 0) : '\u2014'}</td>` +
+          `<td class="v bts" style="color:${adaJual ? warna(r.real) : C.mut}">${adaJual ? tulis(r.real) : '\u2014'}</td>` +
+          `<td class="v" style="color:${adaPosisi ? warna(r.unreal) : C.mut}" ` +
+          `${adaPosisi ? '' : 'title="tidak memegang posisi dari rentang ini"'}>` +
+          `${adaPosisi ? tulis(r.unreal) : '\u2014'}</td>` +
+          `<td class="v" style="color:${warna(r.estPL)};font-weight:700">${tulis(r.estPL)}</td></tr>`;
+      });
+      if (adaLama) catatanPL = '* Sebagian lot broker ini dijual dari simpanan sebelum rentang; harga perolehannya di luar data, jadi hanya lot yang dibeli dan dijual di rentang ini yang dihitung P/L-nya. Sentuh angkanya untuk rinciannya.';
+    }
     $('flPL').innerHTML = t;
+    const wadah = $('flPL').closest('.fl-sumwrap');
+    /* Harga penilaian ditulis terang-terangan. Tanpa ini, hari yang ditutup di
+       harga terendahnya membuat semua unrealized minus dan tampak seperti galat,
+       padahal memang semua pembeli hari itu membeli di atas harga penutupan.   */
+    let ref = wadah && wadah.parentElement.querySelector('.fl-plref');
+    if (!ref && wadah) { ref = document.createElement('div'); ref.className = 'fl-plref'; wadah.before(ref); }
+    if (ref) {
+      const BLR = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+      const tglR = d => d ? (+d.slice(8, 10)) + ' ' + BLR[+d.slice(5, 7) - 1] : '';
+      const akhirB = _akhir && _akhir.date;
+      const tertanam = D.src !== 'Avenir';
+      ref.innerHTML = mode === 'real' ? '' :
+        (pxRef ? `Unrealized dinilai pada penutupan ${tglR(_tglNilai)}: <b>${nf(pxRef, 0)}</b>` : 'Harga penutupan untuk menilai posisi tidak tersedia') +
+        (tertanam ? ` <span class="fl-plwarn">\u00b7 data broker tertanam sampai ${tglR(D.range && D.range.end)}; basis data Avenir tidak tersambung</span>`
+          : (akhirB && _tglNilai && akhirB !== _tglNilai ? ` \u00b7 data broker sampai ${tglR(akhirB)}` : ''));
+      ref.style.display = mode === 'real' ? 'none' : '';
+    }
+    let kaki = wadah && wadah.parentElement.querySelector('.fl-plfoot');
+    if (nSemua > N_TAMPIL) {
+      if (!kaki) { kaki = document.createElement('div'); kaki.className = 'fl-plfoot'; wadah.after(kaki); }
+      kaki.innerHTML = `<span>${FLOW.plSemua ? 'Semua ' + nSemua + ' broker' : N_TAMPIL + ' broker teraktif dari ' + nSemua}, diurutkan menurut P/L</span>` +
+        `<button type="button" class="fl-plsemua">${FLOW.plSemua ? 'Tampilkan ' + N_TAMPIL + ' teraktif' : 'Tampilkan semua broker'}</button>`;
+      kaki.querySelector('button').onclick = () => { FLOW.plSemua = !FLOW.plSemua; drawFlow(FLOW.active); };
+    } else if (kaki) kaki.remove();
+    let ct = wadah && wadah.parentElement.querySelector('.fl-plnote');
+    if (catatanPL) {
+      if (!ct) { ct = document.createElement('div'); ct.className = 'fl-plnote'; (kaki || wadah).after(ct); }
+      ct.textContent = catatanPL;
+    } else if (ct) ct.remove();
   }
+
+  if ($('flPLMode') && !$('flPLMode').dataset.wired) {
+    $('flPLMode').dataset.wired = '1';
+    $('flPLMode').addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      FLOW.plmode = b.dataset.m; drawFlow(FLOW.active);
+    });
+  }
+  if ($('flPLMode')) $('flPLMode').querySelectorAll('button').forEach(b =>
+    b.classList.toggle('on', b.dataset.m === mode));
+
+  if ($('flPLTF')) { $('flPLTF').innerHTML = rngChip('pl', D.ticker || FLOW.active); wireRngChip('pl', D.ticker || FLOW.active); }
 
   /* ---------- 2. Split kohort & asal ---------- */
   const groupNet = keyFn => {
@@ -5717,8 +5711,13 @@ function drawAdvancedFlow(D, rows, agg, C, grid, noLeg, push, ctx) {
   }
 
   /* ---------- 4. Net flow harian vs harga (dual axis) + lead-lag ---------- */
+  const _asing = kode => {
+    const g = (typeof BROKER_REG !== 'undefined') ? BROKER_REG[kode] : (reg[kode] || null);
+    return g && g.origin === 'foreign';
+  };
   const dailyNet = D.daily.map(day =>
-    (day.brokers || []).reduce((s, b) => s + ((b.bval || 0) - (b.sval || 0)), 0));
+    (day.brokers || []).reduce((s, b) =>
+      s + (_asing(b.code) ? ((b.bval || 0) - (b.sval || 0)) : 0), 0));
   let priceSeries = null, leadlag = null;
   if (ctx && ctx.priceByDate) {
     priceSeries = dates.map(d => ctx.priceByDate[d] ?? null);
@@ -5741,7 +5740,7 @@ function drawAdvancedFlow(D, rows, agg, C, grid, noLeg, push, ctx) {
   }
   if (has && $('flNetPriceChart')) {
     const ds = [{
-      type: 'bar', label: 'Net flow broker', yAxisID: 'y',
+      type: 'bar', label: 'Net broker asing', yAxisID: 'y',
       data: dailyNet.map(v => Math.round(v / 1e9 * 100) / 100),
       backgroundColor: dailyNet.map(v => v >= 0 ? 'rgba(34,201,141,.55)' : 'rgba(255,92,114,.55)')
     }];
@@ -5765,8 +5764,8 @@ function drawAdvancedFlow(D, rows, agg, C, grid, noLeg, push, ctx) {
   const grossNet = rows.reduce((s, r) => s + Math.abs(r.net), 0) || 1;
   const hhi = rows.reduce((s, r) => s + (Math.abs(r.net) / grossNet) ** 2, 0) * 10000;
   const nDays = D.daily.length;
-  const sumLast = k => D.daily.slice(-k).reduce((s, day) =>
-    s + (day.brokers || []).reduce((t, b) => t + ((b.bval || 0) - (b.sval || 0)), 0), 0);
+  // memakai deret yang sama dengan grafik; menjumlah seluruh broker selalu nol
+  const sumLast = k => dailyNet.slice(-k).reduce((s, v) => s + v, 0);
   const mom3 = sumLast(Math.min(3, nDays)), mom10 = sumLast(Math.min(10, nDays));
   const accDays = dailyNet.filter(v => v > 0).length;
   const distDays = dailyNet.filter(v => v < 0).length;
@@ -5795,14 +5794,14 @@ function drawAdvancedFlow(D, rows, agg, C, grid, noLeg, push, ctx) {
       row('HHI konsentrasi net', Math.round(hhi), hhi > 2500 ? C.red : hhi > 1500 ? C.amb : C.grn, hhiNote) +
       row('Hari akumulasi : distribusi', accDays + ' : ' + distDays,
         accDays >= distDays ? C.grn : C.red, 'dari ' + nDays + ' sesi') +
-      row('Net flow 3 sesi', B(mom3), mom3 >= 0 ? C.grn : C.red, 'momentum jangka pendek') +
-      row('Net flow 10 sesi', B(mom10), mom10 >= 0 ? C.grn : C.red, 'momentum jangka menengah') +
+      row('Net aliran 3 sesi', B(mom3), mom3 >= 0 ? C.grn : C.red, 'momentum jangka pendek') +
+      row('Net aliran 10 sesi', B(mom10), mom10 >= 0 ? C.grn : C.red, 'momentum jangka menengah') +
       row('Arah momentum', (mom3 >= 0) === (mom10 >= 0) ? 'Selaras' : 'Berbalik',
         (mom3 >= 0) === (mom10 >= 0) ? C.grn : C.amb,
         (mom3 >= 0) === (mom10 >= 0) ? 'tren aliran konsisten' : 'aliran jangka pendek melawan tren') +
-      (leadlag ? row('Korelasi flow vs return (t)', leadlag.same == null ? '—' : leadlag.same.toFixed(2),
+      (leadlag ? row('Korelasi aliran vs return (t)', leadlag.same == null ? '—' : leadlag.same.toFixed(2).replace('.',','),
         C.amb, 'searah harga hari yang sama') : '') +
-      (leadlag ? row('Korelasi flow vs return (t+1)', leadlag.lead == null ? '—' : leadlag.lead.toFixed(2),
+      (leadlag ? row('Korelasi aliran vs return (t+1)', leadlag.lead == null ? '—' : leadlag.lead.toFixed(2).replace('.',','),
         leadlag.lead != null && Math.abs(leadlag.lead) > 0.3 ? C.grn : C.mut,
         leadlag.lead != null && Math.abs(leadlag.lead) > 0.3 ? 'aliran mendahului harga' : 'tidak ada efek pendahulu jelas') : '');
   }
