@@ -4642,7 +4642,7 @@ function drawFlow(tk) {
   const noLeg = { legend: { display: false } };
   _flClear();
 
-  const B = v => v == null ? '—' : (Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + 'T' : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : Math.abs(v) >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : Math.round(v).toLocaleString('en-US'));
+  const B = v => v == null ? '—' : (Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + ' T' : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2) + ' B' : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + ' M' : Math.abs(v) >= 1e3 ? (v / 1e3).toFixed(1) + ' K' : Math.round(v).toLocaleString('en-US'));
   const nf = (v, d = 0) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
   const reg = D.registry || (typeof BROKER_REG !== 'undefined' ? BROKER_REG : {});
   const originOf = c => { const r = reg[c] || (typeof BROKER_REG !== 'undefined' ? BROKER_REG[c] : null); if (!r) return 'unknown'; return (r.origin || 'unknown').toLowerCase(); };
@@ -4795,7 +4795,7 @@ function drawFlow(tk) {
   const tf = +(FLOW.tf || 0);
   const win = tf > 0 ? D.daily.slice(-tf) : D.daily;
   const dates = win.map(d => d.date);
-  const unit = metric === 'val' ? 'M' : 'rb lot';
+  const unit = metric === 'val' ? 'B' : 'rb lot';
   const showPrice = FLOW.showPrice !== false;
   const R_tech = (typeof RISKDATA !== 'undefined' && RISKDATA[tk]) ? RISKDATA[tk] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.RISKDATA) ? window.__TERMINAL_DB.RISKDATA[tk] : null);
   const techMap = {};
@@ -5014,13 +5014,13 @@ function drawFlow(tk) {
       data: { labels: F.map(x => x.date), datasets: [{ data: fd,
         backgroundColor: fd.map(v => v >= 0 ? 'rgba(34,201,141,.6)' : 'rgba(255,92,114,.6)') }] },
       options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: noLeg,
-        scales: { x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6 } }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' M' } } } } }));
+        scales: { x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6 } }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' B' } } } } }));
     let cum = 0; const fc = fd.map(v => { cum += v; return Math.round(cum * 100) / 100; });
     FLOW.charts.push(new Chart($('flowForeignCum'), { type: 'line',
       data: { labels: F.map(x => x.date), datasets: [{ data: fc, borderColor: C.blu, borderWidth: 1.8, pointRadius: 0, tension: .15,
         fill: true, backgroundColor: 'rgba(77,159,255,.08)' }] },
       options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: noLeg,
-        scales: { x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6 } }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' M' } } } } }));
+        scales: { x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6 } }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' B' } } } } }));
   } else if ($('flowForeignChart')) {
     ['flowForeignChart', 'flowForeignCum'].forEach(id => {
       const cv = $(id);
@@ -5398,9 +5398,9 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
   const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const has = (typeof Chart !== 'undefined');
   const reg = D.registry || {};
-  const B = v => v == null ? '—' : (Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2).replace('.',',') + ' T'
-    : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2).replace('.',',') + ' M'
-      : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1).replace('.',',') + ' jt' : Math.round(v).toLocaleString('id-ID'));
+  const B = v => v == null ? '—' : (Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + ' T'
+    : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2) + ' B'
+      : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + ' M' : Math.abs(v) >= 1e3 ? (v / 1e3).toFixed(1) + ' K' : Math.round(v).toLocaleString('en-US'));
   const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID',
     { minimumFractionDigits: d, maximumFractionDigits: d });
   const originOf = c => {
@@ -5474,7 +5474,7 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
   _win.forEach(day => (day.brokers || []).forEach(b => {
     let a = _jln.get(b.code);
     if (!a) { a = { code: b.code, pos: 0, pokok: 0, terjual: 0, nilaiJual: 0,
-      pokokTerpakai: 0, dariLama: 0, blot: 0, slot: 0, bval: 0, sval: 0 }; _jln.set(b.code, a); }
+      pokokTerpakai: 0, dariLama: 0, blot: 0, slot: 0, bfreq: 0, sfreq: 0 }; _jln.set(b.code, a); }
     const bl = b.blot || 0, sl = b.slot || 0;
     a.blot += bl; a.slot += sl; a.bval += b.bval || 0; a.sval += b.sval || 0;
     if (bl > 0) { a.pos += bl; a.pokok += b.bval || 0; }
@@ -5513,23 +5513,36 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
 
   if ($('flPLHd')) $('flPLHd').textContent = '';
   if ($('flPLNote')) {
-    /* Penjelasan dipindah ke balik tombol info supaya kepala kartu bersih.
-       Sebelumnya baris ini memuat rentang, harga acuan, dan cara pengurutan
-       sekaligus, memenuhi tiga baris pada layar sempit padahal semuanya sudah
-       terbaca dari chip dan kolom di bawahnya.                              */
+    let catatanAsterisk = '';
+    if (mode === 'unreal') {
+      const nLepas = pl.filter(r => r.lepasLama > 0).length;
+      const lotLepas = pl.reduce((a, r) => a + r.lepasLama, 0);
+      if (nLepas) {
+        catatanAsterisk = `<div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--border-soft);color:var(--amb)">` +
+          `<b>Catatan Simpanan:</b> ${nLepas} broker melepas ${nf(lotLepas, 0)} lot melebihi persediaan yang dibangunnya di rentang ini. ` +
+          `Lot itu berasal dari simpanan sebelum rentang, sehingga harga perolehannya di luar data dan labanya tidak dapat dihitung. ` +
+          `Mereka tidak memegang posisi dari rentang ini, jadi tidak ada nilai berjalan untuk ditampilkan.</div>`;
+      }
+    } else {
+      catatanAsterisk = `<div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--border-soft);color:var(--amb)">` +
+        `<b>* Tanda Bintang (*):</b> Sebagian lot broker ini dijual dari simpanan sebelum rentang; harga perolehannya di luar data, jadi hanya lot yang dibeli dan dijual di rentang ini yang dihitung P/L-nya. Sentuh angkanya untuk rincian rincian harga pokok &amp; penjualan.</div>`;
+    }
+
     $('flPLNote').innerHTML =
-      `<b>Cara baca.</b> Posisi tiap broker dilacak berurutan per sesi. Pembelian menambah persediaan beserta harga pokoknya; ` +
-      `penjualan mengurangi persediaan pada harga pokok rata-rata saat itu.<br><br>` +
-      `<b>Realized</b> \u2014 laba yang sudah terkunci dari lot yang dibeli sekaligus dijual di rentang ini. ` +
+      `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">` +
+        `<b style="color:var(--text-bright);font-size:12px">Penjelasan &amp; Cara Baca P/L Broker</b>` +
+        `<button type="button" class="fl-note-close" onclick="document.getElementById('flPLNote').classList.remove('shown');const b=document.querySelector('[data-fold=flPLNote]');if(b)b.classList.remove('on');" style="background:transparent;border:none;color:var(--text-dimmer);cursor:pointer;font-size:14px;padding:2px 6px">✕</button>` +
+      `</div>` +
+      `<b>Metodologi:</b> Posisi tiap broker dilacak berurutan per sesi transaksi. Pembelian menambah persediaan beserta harga pokoknya; ` +
+      `penjualan mengurangi persediaan pada harga pokok rata-rata berjalan saat itu.<br><br>` +
+      `<b>Mode Realized:</b> Laba yang sudah terkunci dari lot yang dibeli sekaligus dijual di rentang ini. ` +
       `Avg Buy pada mode ini adalah harga pokok lot yang terjual, bukan seluruh pembelian.<br>` +
-      `<b>Unrealized</b> \u2014 sisa lot yang masih dipegang, dinilai terhadap penutupan ` +
+      `<b>Mode Unrealized:</b> Sisa lot yang masih dipegang, dinilai terhadap penutupan ` +
       `${_tglNilai || ''}${pxRef ? ' (' + nf(pxRef, 0) + ')' : ''}. Hanya broker yang masih memegang barang yang tampil di sini.<br>` +
-      `Tabel memuat 15 broker dengan nilai transaksi (beli + jual) terbesar di rentang ini, diurutkan menurut P/L; tombol di bawah tabel membuka seluruh broker.<br><br>` +
-      `<b>Total</b> \u2014 keduanya dijumlah. Avg Buy adalah harga pokok rata-rata sisa lot; Avg Sell adalah harga jual rata-rata lot terjual.<br><br>` +
-      `Broker yang menjual lebih banyak daripada yang dibelinya di rentang ini melepas dari simpanan sebelum rentang; di kolom lot terjual ditandai bintang (*). ` +
-      `Harga perolehannya di luar data, jadi labanya tidak dapat dihitung dan tidak ditampilkan.` +
-      (_win.length ? `<br><br>Rentang: ${_win.length} sesi (${_win[0].date} \u2192 ${_akhir.date}).` : '') +
-      `<br>Sumber: broker summary ${D.src === 'Avenir' ? 'basis data Avenir' : 'tertanam di terminal'}.`;
+      `<b>Mode Total:</b> Realized + Unrealized dijumlahkan. Avg Buy adalah harga pokok rata-rata sisa lot; Avg Sell adalah harga jual rata-rata lot terjual.<br><br>` +
+      `Tabel memuat 15 broker teraktif di rentang ini, diurutkan menurut P/L. Tombol di bawah tabel membuka seluruh broker.` +
+      catatanAsterisk +
+      (_win.length ? `<div style="margin-top:10px;color:var(--text-dimmer);font-size:10px">Rentang: ${_win.length} sesi (${_win[0].date} \u2192 ${_akhir.date}) \u00b7 Sumber: broker summary ${D.src === 'Avenir' ? 'basis data Avenir' : 'tertanam di terminal'}.</div>` : '');
   }
 
   if ($('flPL')) {
@@ -5547,7 +5560,7 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
     const P_ = pilih(mode === 'unreal' ? pl.filter(r => r.netLot > 0) : mode === 'real' ? pl.filter(r => r.terjual > 0) : pl);
     const top = P_.rows, nSemua = P_.n;
     const seen = new Set();
-    let t, catatanPL = '';
+    let t;
     const brkTd = r => `<td class="lt" style="color:${colOf(r.code)};font-weight:600">${r.code}</td>`;
 
     if (mode === 'real') {
@@ -5572,8 +5585,6 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
          terbuka untuk dinilai; jumlahnya disebut di catatan bawah agar tidak
          terkesan hilang begitu saja.                                        */
       const dipilih = top;
-      const nLepas = pl.filter(r => r.lepasLama > 0).length;
-      const lotLepas = pl.reduce((a, r) => a + r.lepasLama, 0);
       t = '<tr><th class="lt">Broker</th><th>Lot</th><th class="bts">Avg Buy</th>' +
         '<th>Last Price</th><th>Selisih</th><th class="bts">Unrealized</th><th>Return</th></tr>';
       dipilih.forEach(r => {
@@ -5589,14 +5600,6 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
           `<td class="v bts" style="color:${c};font-weight:600">${tulis(r.unreal)}</td>` +
           `<td class="v" style="color:${c}">${ret == null ? '—' : (ret > 0 ? '+' : '') + ret.toFixed(2).replace('.',',')+'%'}</td></tr>`;
       });
-      /* Catatan ditaruh di luar tabel. Sebagai sel dengan colspan panjang ia
-         memaksa lebar tabel jauh melebihi isinya, sehingga seluruh kolom
-         terdorong keluar layar dan hanya kolom broker yang tersisa terlihat. */
-      catatanPL = nLepas
-        ? `${nLepas} broker melepas ${nf(lotLepas, 0)} lot melebihi persediaan yang dibangunnya di rentang ini. ` +
-          `Lot itu berasal dari simpanan sebelum rentang, sehingga harga perolehannya di luar data dan labanya tidak dapat dihitung. ` +
-          `Mereka tidak memegang posisi dari rentang ini, jadi tidak ada nilai berjalan untuk ditampilkan.`
-        : '';
     } else {
       t = '<tr><th class="lt">Broker</th><th>Sisa Lot</th><th>Avg Buy</th><th>Lot Terjual</th><th>Avg Sell</th>' +
         '<th class="bts">Realized</th><th>Unrealized</th><th>Total</th></tr>';
@@ -5618,7 +5621,6 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
           `${adaPosisi ? tulis(r.unreal) : '\u2014'}</td>` +
           `<td class="v" style="color:${warna(r.estPL)};font-weight:700">${tulis(r.estPL)}</td></tr>`;
       });
-      if (adaLama) catatanPL = '* Sebagian lot broker ini dijual dari simpanan sebelum rentang; harga perolehannya di luar data, jadi hanya lot yang dibeli dan dijual di rentang ini yang dihitung P/L-nya. Sentuh angkanya untuk rinciannya.';
     }
     $('flPL').innerHTML = t;
     const wadah = $('flPL').closest('.fl-sumwrap');
@@ -5646,10 +5648,7 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
       kaki.querySelector('button').onclick = () => { FLOW.plSemua = !FLOW.plSemua; drawFlow(FLOW.active); };
     } else if (kaki) kaki.remove();
     let ct = wadah && wadah.parentElement.querySelector('.fl-plnote');
-    if (catatanPL) {
-      if (!ct) { ct = document.createElement('div'); ct.className = 'fl-plnote'; (kaki || wadah).after(ct); }
-      ct.textContent = catatanPL;
-    } else if (ct) ct.remove();
+    if (ct) ct.remove();
   }
 
   if ($('flPLMode') && !$('flPLMode').dataset.wired) {
@@ -5680,7 +5679,7 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
       data: { labels: labels.map(l => l.toUpperCase()), datasets: [{ data: vals, backgroundColor: vals.map(v => v >= 0 ? 'rgba(34,201,141,.65)' : 'rgba(255,92,114,.65)') }] },
       options: {
         responsive: true, maintainAspectRatio: false, animation: false, plugins: noLeg,
-        scales: { x: { ...grid }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' M' } } }
+        scales: { x: { ...grid }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' B' } } }
       }
     }));
   }
@@ -5705,7 +5704,7 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
       options: {
         responsive: true, maintainAspectRatio: false, animation: false,
         plugins: { legend: { display: true, labels: { color: C.mut, boxWidth: 10 } } },
-        scales: { x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6 } }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' M' } } }
+        scales: { x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6 } }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' B' } } }
       }
     }));
   }
@@ -5753,7 +5752,7 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
         plugins: { legend: { display: true, labels: { color: C.mut, boxWidth: 10 } } },
         scales: {
           x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6 } },
-          y: { ...grid, position: 'left', ticks: { color: C.mut, callback: v => v + ' M' } },
+          y: { ...grid, position: 'left', ticks: { color: C.mut, callback: v => v + ' B' } },
           y1: { ...grid, position: 'right', grid: { drawOnChartArea: false }, ticks: { color: C.mut } }
         }
       }
@@ -13367,4 +13366,15 @@ if (typeof window !== 'undefined') {
       target.scrollBy({ left: 220, behavior: 'smooth' });
     }
   };
+
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.note-btn');
+    if (!b) return;
+    const foldId = b.dataset.fold;
+    if (!foldId) return;
+    const target = document.getElementById(foldId);
+    if (!target) return;
+    const isShown = target.classList.toggle('shown');
+    b.classList.toggle('on', isShown);
+  });
 }

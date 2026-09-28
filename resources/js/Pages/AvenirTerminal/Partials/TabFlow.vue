@@ -85,7 +85,7 @@ function scrollCard(targetId, direction) {
       </div>
 
       <div class="rsk-grid2">
-        <div class="card"><div class="chd"><div class="t">Foreign Flow Harian</div><div class="h">net beli asing &middot; miliar IDR</div></div><div class="rsk-cw h260"><canvas id="flowForeignChart"></canvas></div></div>
+        <div class="card"><div class="chd"><div class="t">Foreign Flow Harian</div><div class="h">net beli asing &middot; Billion IDR</div></div><div class="rsk-cw h260"><canvas id="flowForeignChart"></canvas></div></div>
         <div class="card"><div class="chd"><div class="t">Foreign Flow Kumulatif</div><div class="h">akumulasi net asing</div></div><div class="rsk-cw h260"><canvas id="flowForeignCum"></canvas></div></div>
       </div>
 
