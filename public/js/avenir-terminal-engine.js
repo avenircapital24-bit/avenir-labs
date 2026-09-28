@@ -4949,18 +4949,13 @@ function drawFlow(tk) {
   }
 
   if ($('flowChips')) {
-    const semua = rowsAll.slice().sort((a, b) => (b.bval + b.sval) - (a.bval + a.sval));
     const priceChip = `<span class="fl-chip${showPrice ? ' on' : ''}" data-price="1" style="border-color:#e0a940;color:#e0a940;cursor:pointer">` +
       `<i style="background:#e0a940"></i>Price${showPrice ? '<b class="x">×</b>' : ''}</span>`;
     $('flowChips').innerHTML =
       priceChip +
       focus.map((c, i) => `<span class="fl-chip" data-c="${c}" style="border-color:${bfCol(i)};color:${bfCol(i)}">` +
         `<i style="background:${bfCol(i)}"></i>${c}<b class="x">×</b></span>`).join('') +
-      `<button class="fl-add" id="flAdd">+</button>` +
-      `<div class="fl-pop" id="flPop" hidden>` +
-        semua.filter(r => !focus.includes(r.code)).slice(0, 40).map(r =>
-          `<button data-add="${r.code}"><b>${r.code}</b><span>${(reg[r.code] && reg[r.code].name) || ''}</span></button>`).join('') +
-      `</div>`;
+      `<button class="fl-add" id="flAdd" title="Pilih broker">+</button>`;
   }
 
   if ($('flowMetric') && !$('flowMetric').dataset.wired) {
@@ -4982,6 +4977,76 @@ function drawFlow(tk) {
   if ($('flowTF')) $('flowTF').querySelectorAll('button').forEach(b =>
     b.classList.toggle('on', +b.dataset.t === tf));
 
+  if (!window._flBrokerModalWired) {
+    window._flBrokerModalWired = true;
+    window._openBrokerModal = function(focusList, onToggle) {
+      let wrap = document.getElementById('flBrokerModalWrap');
+      if (!wrap) {
+        wrap = document.createElement('div');
+        wrap.id = 'flBrokerModalWrap';
+        wrap.className = 'fl-modal-wrap';
+        wrap.innerHTML =
+          `<div class="fl-modal-backdrop" id="flModalBackdrop"></div>` +
+          `<div class="fl-modal-sheet" id="flModalSheet">` +
+            `<div class="fl-modal-handle"></div>` +
+            `<div class="fl-modal-header">` +
+              `<div class="fl-modal-title">Select Broker</div>` +
+              `<button type="button" class="fl-modal-close" id="flModalClose">✕</button>` +
+            `</div>` +
+            `<div class="fl-modal-search">` +
+              `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>` +
+              `<input type="text" id="flBrokerSearch" placeholder="Search..." autocomplete="off">` +
+            `</div>` +
+            `<div class="fl-broker-list" id="flBrokerList"></div>` +
+          `</div>`;
+        document.body.appendChild(wrap);
+
+        wrap.querySelector('#flModalBackdrop').onclick = () => wrap.classList.remove('open');
+        wrap.querySelector('#flModalClose').onclick = () => wrap.classList.remove('open');
+
+        const searchInp = wrap.querySelector('#flBrokerSearch');
+        searchInp.oninput = () => {
+          const q = searchInp.value.trim().toLowerCase();
+          wrap.querySelectorAll('.fl-broker-item').forEach(el => {
+            const c = el.dataset.code.toLowerCase();
+            const n = (el.dataset.name || '').toLowerCase();
+            el.style.display = (!q || c.includes(q) || n.includes(q)) ? 'flex' : 'none';
+          });
+        };
+      }
+
+      const brokerRegistry = (typeof BROKER_REG !== 'undefined' ? BROKER_REG : {});
+      const codes = Object.keys(brokerRegistry).sort();
+      const listEl = wrap.querySelector('#flBrokerList');
+      const searchInp = wrap.querySelector('#flBrokerSearch');
+      searchInp.value = '';
+
+      const checkSvg = `<span class="fl-bi-check"><svg width="18" height="18" viewBox="0 0 24 24" fill="#22c98d"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 6-6" stroke="#0f1115" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
+
+      listEl.innerHTML = codes.map(code => {
+        const b = brokerRegistry[code] || {};
+        const isSel = focusList.includes(code);
+        const o = (b.origin || '').toLowerCase();
+        const col = o === 'foreign' ? '#f87171' : (b.cohort === 'bumn' ? '#4ade80' : '#c084fc');
+        return `<button type="button" class="fl-broker-item${isSel ? ' selected' : ''}" data-code="${code}" data-name="${b.name || ''}">` +
+          `<span class="fl-bi-code" style="color:${col}">${code}</span>` +
+          `<span class="fl-bi-name">${b.name || code}</span>` +
+          (isSel ? checkSvg : '') +
+        `</button>`;
+      }).join('');
+
+      listEl.onclick = e => {
+        const item = e.target.closest('.fl-broker-item');
+        if (!item) return;
+        const code = item.dataset.code;
+        onToggle(code);
+      };
+
+      wrap.classList.add('open');
+      setTimeout(() => searchInp.focus(), 80);
+    };
+  }
+
   if ($('flowChips') && !$('flowChips').dataset.wired) {
     $('flowChips').dataset.wired = '1';
     $('flowChips').addEventListener('click', e => {
@@ -4991,19 +5056,40 @@ function drawFlow(tk) {
         drawFlow(FLOW.active);
         return;
       }
-      const add = e.target.closest('[data-add]');
-      if (add) { FLOW.pick = [...FLOW.pick, add.dataset.add]; drawFlow(FLOW.active); return; }
       if (e.target.closest('#flAdd')) {
-        const pop = document.getElementById('flPop');
-        if (pop) pop.hidden = !pop.hidden;
+        const curFocus = FLOW.pick ? [...FLOW.pick] : [...focus];
+        window._openBrokerModal(curFocus, code => {
+          let cur = FLOW.pick ? [...FLOW.pick] : [...focus];
+          if (cur.includes(code)) {
+            cur = cur.filter(x => x !== code);
+          } else {
+            cur.push(code);
+          }
+          FLOW.pick = cur;
+          drawFlow(FLOW.active);
+
+          const wrap = document.getElementById('flBrokerModalWrap');
+          if (wrap) {
+            wrap.querySelectorAll('.fl-broker-item').forEach(el => {
+              const isSel = cur.includes(el.dataset.code);
+              el.classList.toggle('selected', isSel);
+              const chk = el.querySelector('.fl-bi-check');
+              if (isSel && !chk) {
+                el.insertAdjacentHTML('beforeend', `<span class="fl-bi-check"><svg width="18" height="18" viewBox="0 0 24 24" fill="#22c98d"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 6-6" stroke="#0f1115" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`);
+              } else if (!isSel && chk) {
+                chk.remove();
+              }
+            });
+          }
+        });
         return;
       }
       const ch = e.target.closest('.fl-chip');
-      if (ch) { FLOW.pick = FLOW.pick.filter(x => x !== ch.dataset.c); drawFlow(FLOW.active); }
-    });
-    document.addEventListener('click', e => {
-      const pop = document.getElementById('flPop');
-      if (pop && !pop.hidden && !e.target.closest('#flPop') && !e.target.closest('#flAdd')) pop.hidden = true;
+      if (ch) {
+        const cur = (FLOW.pick ? [...FLOW.pick] : [...focus]).filter(x => x !== ch.dataset.c);
+        FLOW.pick = cur;
+        drawFlow(FLOW.active);
+      }
     });
   }
 
