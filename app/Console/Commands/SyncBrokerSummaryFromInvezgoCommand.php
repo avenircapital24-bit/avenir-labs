@@ -46,35 +46,75 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
             $endDate   = $this->option('end')   ?: ($this->option('start') ? Carbon::today()->toDateString() : Carbon::yesterday()->toDateString());
         }
 
-        // Generate list tanggal
+        // ── Tentukan list tanggal bursa ──────────────────────────────────────────
         $period = CarbonPeriod::create($startDate, $endDate);
-        $dates = [];
+        $rawDates = [];
         foreach ($period as $dt) {
-            // Lewati weekend
             if (!$dt->isWeekend()) {
-                $dates[] = $dt->toDateString();
+                $rawDates[] = $dt->toDateString();
             }
         }
-
-        if (empty($dates)) {
-            // Jika rentang hanya weekend, masukkan startDate as fallback
-            $dates = [$startDate];
+        if (empty($rawDates)) {
+            $rawDates = [$startDate];
         }
+
+        // ── Filter hari bursa aktif (lewati libur pasar jika tidak ada transaksi) ───────
+        $validDates = [];
+        foreach ($rawDates as $dStr) {
+            $hasTrading = DB::table('stock_prices')
+                ->where('date', $dStr)
+                ->where('volume', '>', 0)
+                ->exists();
+
+            // Tanggal yang sudah berlalu tapi tidak ada catatan transaksi di stock_prices adalah libur bursa
+            if (!$hasTrading && Carbon::parse($dStr)->isPast() && $dStr !== Carbon::today()->toDateString()) {
+                $this->warn("Hari bursa libur / tidak ada transaksi pada {$dStr} (Skip date).");
+                continue;
+            }
+            $validDates[] = $dStr;
+        }
+
+        if (empty($validDates)) {
+            $this->warn("Semua tanggal yang dipilih merupakan hari libur bursa. Tidak ada request API dikirim.");
+            return self::SUCCESS;
+        }
+        $dates = $validDates;
 
         $this->info("=== Broker Summary Sync dari Invezgo API ===");
         $this->info("Dates  : " . implode(', ', $dates));
 
-        // ── Ambil daftar emiten ─────────────────────────────────────────────────
-        $query = DB::table('master_stocks')->select('code')->whereNotNull('code')->where('code', '!=', '');
+        // ── Ambil daftar emiten (Prioritas: Emiten Aktif Saham, Bukan Waran/Indeks) ──────
         if (!empty($tickerInput)) {
             $tickers = array_filter(array_map('strtoupper', array_map('trim', explode(',', $tickerInput))));
-            $query->whereIn('code', $tickers);
-        }
-        $emitens = $query->pluck('code')->toArray();
+            $emitens = DB::table('master_stocks')
+                ->select('code')
+                ->whereIn('code', $tickers)
+                ->pluck('code')
+                ->toArray();
+            if (empty($emitens)) {
+                $emitens = $tickers;
+            }
+        } else {
+            // Ambil emiten aktif saham dari stock_prices 90 hari terakhir (menghindari waran/indeks/delisted)
+            $activeTickers = DB::table('stock_prices')
+                ->where('date', '>=', Carbon::now()->subDays(90)->toDateString())
+                ->where('volume', '>', 0)
+                ->distinct()
+                ->pluck('kode')
+                ->toArray();
 
-        // Jika ticker tidak ada di master_stocks tetapi user eksplisit memberikan ticker
-        if (empty($emitens) && !empty($tickerInput)) {
-            $emitens = array_filter(array_map('strtoupper', array_map('trim', explode(',', $tickerInput))));
+            if (!empty($activeTickers)) {
+                $emitens = $activeTickers;
+            } else {
+                $emitens = DB::table('master_stocks')
+                    ->whereNotNull('code')
+                    ->where('code', '!=', '')
+                    ->where('code', 'NOT LIKE', '%-W%')
+                    ->where('code', 'NOT LIKE', '%.WS%')
+                    ->whereNotIn('code', ['IHSG', 'COMPOSITE', 'NQ100'])
+                    ->pluck('code')
+                    ->toArray();
+            }
         }
 
         if (empty($emitens)) {
@@ -83,11 +123,12 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
         }
 
         $totalEmitens = count($emitens);
-        $this->info("Emiten : " . (count($emitens) <= 10 ? implode(', ', $emitens) : "{$totalEmitens} emiten"));
+        $this->info("Emiten : " . (count($emitens) <= 10 ? implode(', ', $emitens) : "{$totalEmitens} emiten aktif"));
 
         $totalRequests = count($emitens) * count($dates);
         $success  = 0;
         $skipped  = 0;
+        $skippedExisting = 0;
         $errors   = 0;
         $inserted = 0;
 
@@ -105,6 +146,21 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
 
             foreach ($dates as $dStr) {
                 $bar->setMessage("{$code} ({$dStr})");
+
+                // Pre-check data lokal: Jika data lokal sudah ada dan tidak --fresh, skip request API hemat kuota
+                if (!$fresh) {
+                    $alreadyExists = DB::table('broker_summaries')
+                        ->where('kode', $code)
+                        ->where('date', $dStr)
+                        ->exists();
+
+                    if ($alreadyExists) {
+                        $skippedExisting++;
+                        $bar->advance();
+                        continue;
+                    }
+                }
+
                 $bar->advance();
 
                 try {
@@ -151,11 +207,12 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
         $this->table(
             ['Metric', 'Value'],
             [
-                ['Total Permintaan',       $totalRequests],
-                ['Sukses (Ada Data)',      $success],
-                ['Kosong / Libur (Skip)',  $skipped],
-                ['Error',                  $errors],
-                ['Total Baris Di-upsert',  number_format($inserted)],
+                ['Total Permintaan',           $totalRequests],
+                ['Sukses (Ada Data)',          $success],
+                ['Sudah Ada Lokal (Skipped)',  $skippedExisting],
+                ['Kosong / Libur (Skip)',      $skipped],
+                ['Error',                      $errors],
+                ['Total Baris Di-upsert',      number_format($inserted)],
             ]
         );
 
