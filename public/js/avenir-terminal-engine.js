@@ -5513,6 +5513,12 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
 
   if ($('flPLHd')) $('flPLHd').textContent = '';
   if ($('flPLNote')) {
+    const BLR = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    const tglR = d => d ? (+d.slice(8, 10)) + ' ' + BLR[+d.slice(5, 7) - 1] : '';
+    const akhirB = _akhir && _akhir.date;
+    const tertanam = D.src !== 'Avenir';
+    const statusDb = tertanam ? `data broker tertanam sampai ${tglR(D.range && D.range.end)} (basis data Avenir tidak tersambung)` : (akhirB ? `data broker sampai ${tglR(akhirB)}` : 'basis data Avenir');
+
     let catatanAsterisk = '';
     if (mode === 'unreal') {
       const nLepas = pl.filter(r => r.lepasLama > 0).length;
@@ -5525,7 +5531,7 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
       }
     } else {
       catatanAsterisk = `<div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--border-soft);color:var(--amb)">` +
-        `<b>* Tanda Bintang (*):</b> Sebagian lot broker ini dijual dari simpanan sebelum rentang; harga perolehannya di luar data, jadi hanya lot yang dibeli dan dijual di rentang ini yang dihitung P/L-nya. Sentuh angkanya untuk rincian rincian harga pokok &amp; penjualan.</div>`;
+        `<b>* Tanda Bintang (*):</b> Sebagian lot broker ini dijual dari simpanan sebelum rentang; harga perolehannya di luar data, jadi hanya lot yang dibeli dan dijual di rentang ini yang dihitung P/L-nya. Sentuh angkanya untuk rincian harga pokok &amp; penjualan.</div>`;
     }
 
     $('flPLNote').innerHTML =
@@ -5542,7 +5548,7 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
       `<b>Mode Total:</b> Realized + Unrealized dijumlahkan. Avg Buy adalah harga pokok rata-rata sisa lot; Avg Sell adalah harga jual rata-rata lot terjual.<br><br>` +
       `Tabel memuat 15 broker teraktif di rentang ini, diurutkan menurut P/L. Tombol di bawah tabel membuka seluruh broker.` +
       catatanAsterisk +
-      (_win.length ? `<div style="margin-top:10px;color:var(--text-dimmer);font-size:10px">Rentang: ${_win.length} sesi (${_win[0].date} \u2192 ${_akhir.date}) \u00b7 Sumber: broker summary ${D.src === 'Avenir' ? 'basis data Avenir' : 'tertanam di terminal'}.</div>` : '');
+      (_win.length ? `<div style="margin-top:10px;padding-top:6px;border-top:1px solid var(--border-soft);color:var(--text-dimmer);font-size:10px">Rentang: ${_win.length} sesi (${_win[0].date} \u2192 ${_akhir.date}) \u00b7 Sumber: ${statusDb}</div>` : '');
   }
 
   if ($('flPL')) {
@@ -5603,12 +5609,11 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
     } else {
       t = '<tr><th class="lt">Broker</th><th>Sisa Lot</th><th>Avg Buy</th><th>Lot Terjual</th><th>Avg Sell</th>' +
         '<th class="bts">Realized</th><th>Unrealized</th><th>Total</th></tr>';
-      let adaLama = false;
       top.forEach(r => {
         if (seen.has(r.code)) return; seen.add(r.code);
         // penjual bersih tidak memegang apa pun, jadi kolom berjalan kosong
         const adaPosisi = r.netLot > 0, adaJual = r.terjual > 0;
-        const lama = r.lepasLama > 0; if (lama) adaLama = true;
+        const lama = r.lepasLama > 0;
         const tipLama = lama ? ` title="${nf(r.lepasLama, 0)} lot lain dijual dari simpanan sebelum rentang${r.savg ? ' (avg jual seluruh penjualan ' + nf(r.savg, 0) + ')' : ''}; harga perolehannya di luar data"` : '';
         t += `<tr>${brkTd(r)}` +
           `<td class="v" style="color:${adaPosisi ? C.grn : C.mut}">${adaPosisi ? nf(r.netLot, 0) : '\u2014'}</td>` +
@@ -5624,21 +5629,15 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
     }
     $('flPL').innerHTML = t;
     const wadah = $('flPL').closest('.fl-sumwrap');
-    /* Harga penilaian ditulis terang-terangan. Tanpa ini, hari yang ditutup di
-       harga terendahnya membuat semua unrealized minus dan tampak seperti galat,
-       padahal memang semua pembeli hari itu membeli di atas harga penutupan.   */
+    /* Harga penilaian ditulis terang-terangan & clean. */
     let ref = wadah && wadah.parentElement.querySelector('.fl-plref');
     if (!ref && wadah) { ref = document.createElement('div'); ref.className = 'fl-plref'; wadah.before(ref); }
     if (ref) {
       const BLR = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
       const tglR = d => d ? (+d.slice(8, 10)) + ' ' + BLR[+d.slice(5, 7) - 1] : '';
-      const akhirB = _akhir && _akhir.date;
-      const tertanam = D.src !== 'Avenir';
-      ref.innerHTML = mode === 'real' ? '' :
-        (pxRef ? `Unrealized dinilai pada penutupan ${tglR(_tglNilai)}: <b>${nf(pxRef, 0)}</b>` : 'Harga penutupan untuk menilai posisi tidak tersedia') +
-        (tertanam ? ` <span class="fl-plwarn">\u00b7 data broker tertanam sampai ${tglR(D.range && D.range.end)}; basis data Avenir tidak tersambung</span>`
-          : (akhirB && _tglNilai && akhirB !== _tglNilai ? ` \u00b7 data broker sampai ${tglR(akhirB)}` : ''));
-      ref.style.display = mode === 'real' ? 'none' : '';
+      ref.innerHTML = (mode === 'real' || !pxRef) ? '' :
+        `Unrealized dinilai pada penutupan ${tglR(_tglNilai)}: <b>${nf(pxRef, 0)}</b>`;
+      ref.style.display = (mode === 'real' || !pxRef) ? 'none' : '';
     }
     let kaki = wadah && wadah.parentElement.querySelector('.fl-plfoot');
     if (nSemua > N_TAMPIL) {
