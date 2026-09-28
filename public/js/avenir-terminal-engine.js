@@ -5025,11 +5025,11 @@ function drawFlow(tk) {
 
   /* ---- Posisi & P/L Broker ---- */
   const mode = FLOW.plmode || 'all';
-  if ($('flPLHd')) $('flPLHd').textContent = (_wAksi.length > 1 ? _label(_wAksi) + ' · ' : '') + 'estimasi laba/rugi posisi dari rentang ini';
+  const _wPL = _win(+(FLOW.agg.pl || 0));
+  if ($('flPLHd')) $('flPLHd').textContent = (_wPL.length > 1 ? _label(_wPL) + ' · ' : (_wPL.length === 1 ? _wPL[0].date + ' · sesi tunggal · ' : '')) + 'estimasi laba/rugi posisi dari rentang ini';
 
   if ($('flPL')) {
-    const n = +(FLOW.agg.pl || 0);
-    const rentangPL = n > 0 ? D.daily.slice(-n) : D.daily;
+    const rentangPL = _wPL;
     const seen = new Set();
     const hitungPL = arr => {
       const bw = {};
