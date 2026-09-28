@@ -83,121 +83,119 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
         $this->info("=== Broker Summary Sync dari Invezgo API ===");
         $this->info("Dates  : " . implode(', ', $dates));
 
-        // ── Ambil daftar emiten (Prioritas: Emiten Aktif Saham, Bukan Waran/Indeks) ──────
+        $userTickers = [];
         if (!empty($tickerInput)) {
-            $tickers = array_filter(array_map('strtoupper', array_map('trim', explode(',', $tickerInput))));
-            $emitens = DB::table('master_stocks')
-                ->select('code')
-                ->whereIn('code', $tickers)
-                ->pluck('code')
-                ->toArray();
-            if (empty($emitens)) {
-                $emitens = $tickers;
-            }
-        } else {
-            // Ambil emiten aktif saham dari stock_prices 90 hari terakhir (menghindari waran/indeks/delisted)
-            $activeTickers = DB::table('stock_prices')
-                ->where('date', '>=', Carbon::now()->subDays(90)->toDateString())
-                ->where('volume', '>', 0)
-                ->distinct()
-                ->pluck('kode')
-                ->toArray();
-
-            if (!empty($activeTickers)) {
-                $emitens = $activeTickers;
-            } else {
-                $emitens = DB::table('master_stocks')
-                    ->whereNotNull('code')
-                    ->where('code', '!=', '')
-                    ->where('code', 'NOT LIKE', '%-W%')
-                    ->where('code', 'NOT LIKE', '%.WS%')
-                    ->whereNotIn('code', ['IHSG', 'COMPOSITE', 'NQ100'])
-                    ->pluck('code')
-                    ->toArray();
-            }
+            $userTickers = array_filter(array_map('strtoupper', array_map('trim', explode(',', $tickerInput))));
         }
 
-        if (empty($emitens)) {
-            $this->error("Tidak ada emiten ditemukan.");
-            return self::FAILURE;
-        }
-
-        $totalEmitens = count($emitens);
-        $this->info("Emiten : " . (count($emitens) <= 10 ? implode(', ', $emitens) : "{$totalEmitens} emiten aktif"));
-
-        $totalRequests = count($emitens) * count($dates);
-        $success  = 0;
-        $skipped  = 0;
+        $success         = 0;
+        $skipped         = 0;
         $skippedExisting = 0;
-        $errors   = 0;
-        $inserted = 0;
+        $skippedSuspended= 0;
+        $errors          = 0;
+        $inserted        = 0;
+        $totalRequests   = 0;
 
-        $bar = $this->output->createProgressBar($totalRequests);
+        // Build list of tasks per (code, dStr) strictly for traded stocks (volume > 0, not suspended)
+        $tasks = [];
+        foreach ($dates as $dStr) {
+            $tradedQuery = DB::table('stock_prices')
+                ->where('date', $dStr)
+                ->where('volume', '>', 0);
+
+            if (!empty($userTickers)) {
+                $tradedQuery->whereIn('kode', $userTickers);
+            }
+
+            $tradedTickersOnDate = $tradedQuery->distinct()->pluck('kode')->toArray();
+
+            // Fallback for explicitly requested tickers if stock_prices table lacks date records
+            if (empty($tradedTickersOnDate) && !empty($userTickers)) {
+                $tradedTickersOnDate = $userTickers;
+            }
+
+            foreach ($tradedTickersOnDate as $code) {
+                // Filter waran dan indeks
+                if (str_contains($code, '-W') || str_contains($code, '.WS') || in_array($code, ['IHSG', 'COMPOSITE', 'NQ100'])) {
+                    continue;
+                }
+                $tasks[] = ['code' => $code, 'date' => $dStr];
+            }
+        }
+
+        $totalTasks = count($tasks);
+        if ($totalTasks === 0) {
+            $this->warn("Tidak ada transaksi saham aktif ditemukan pada rentang tanggal yang dipilih.");
+            return self::SUCCESS;
+        }
+
+        $this->info("Total Target Item Transaksi Aktif (Bebas Suspensi): {$totalTasks}");
+
+        $bar = $this->output->createProgressBar($totalTasks);
         $bar->setFormat(' %current%/%max% [%bar%] %percent:3s%% • %message%');
         $bar->start();
 
-        foreach ($emitens as $code) {
+        foreach ($tasks as $task) {
+            $code = $task['code'];
+            $dStr = $task['date'];
+            $bar->setMessage("{$code} ({$dStr})");
+
             if ($fresh) {
                 DB::table('broker_summaries')
                     ->where('kode', $code)
-                    ->whereBetween('date', [$startDate, $endDate])
+                    ->where('date', $dStr)
                     ->delete();
+            } else {
+                // Pre-check data lokal: Jika data broker summary tanggal tersebut sudah ada, skip request API
+                $alreadyExists = DB::table('broker_summaries')
+                    ->where('kode', $code)
+                    ->where('date', $dStr)
+                    ->exists();
+
+                if ($alreadyExists) {
+                    $skippedExisting++;
+                    $bar->advance();
+                    continue;
+                }
             }
 
-            foreach ($dates as $dStr) {
-                $bar->setMessage("{$code} ({$dStr})");
+            $totalRequests++;
+            $bar->advance();
 
-                // Pre-check data lokal: Jika data lokal sudah ada dan tidak --fresh, skip request API hemat kuota
-                if (!$fresh) {
-                    $alreadyExists = DB::table('broker_summaries')
-                        ->where('kode', $code)
-                        ->where('date', $dStr)
-                        ->exists();
+            try {
+                $rows = $invezgoApi->fetchBrokerSummary($code, $dStr, $dStr);
 
-                    if ($alreadyExists) {
-                        $skippedExisting++;
-                        $bar->advance();
-                        continue;
-                    }
+                if (empty($rows)) {
+                    $skipped++;
+                    continue;
                 }
 
-                $bar->advance();
-
-                try {
-                    $rows = $invezgoApi->fetchBrokerSummary($code, $dStr, $dStr);
-
-                    if (empty($rows)) {
-                        $skipped++;
-                        continue;
-                    }
-
-                    // Upsert ke database
-                    $now = now()->toDateTimeString();
-                    foreach (array_chunk($rows, 200) as $batch) {
-                        DB::table('broker_summaries')->upsert(
-                            array_map(fn($r) => array_merge($r, [
-                                'created_at' => $now,
-                                'updated_at' => $now,
-                            ]), $batch),
-                            ['kode', 'date', 'broker_code'],
-                            ['buy_value', 'buy_lot', 'buy_freq', 'buy_avg',
-                             'sell_value', 'sell_lot', 'sell_freq', 'sell_avg',
-                             'updated_at']
-                        );
-                    }
-
-                    $inserted += count($rows);
-                    $success++;
-
-                } catch (\Throwable $e) {
-                    $errors++;
-                    Log::error("broker:sync-from-invezgo [{$code} - {$dStr}] error: " . $e->getMessage());
+                // Upsert ke database
+                $now = now()->toDateTimeString();
+                foreach (array_chunk($rows, 200) as $batch) {
+                    DB::table('broker_summaries')->upsert(
+                        array_map(fn($r) => array_merge($r, [
+                            'created_at' => $now,
+                            'updated_at' => $now,
+                        ]), $batch),
+                        ['kode', 'date', 'broker_code'],
+                        ['buy_value', 'buy_lot', 'buy_freq', 'buy_avg',
+                         'sell_value', 'sell_lot', 'sell_freq', 'sell_avg',
+                         'updated_at']
+                    );
                 }
 
-                // Throttle 120ms per request (aman untuk batas Prime 500 req/menit = ~450 req/menit)
-                if ($totalRequests > 5) {
-                    usleep(120_000);
-                }
+                $inserted += count($rows);
+                $success++;
+
+            } catch (\Throwable $e) {
+                $errors++;
+                Log::error("broker:sync-from-invezgo [{$code} - {$dStr}] error: " . $e->getMessage());
+            }
+
+            // Throttle 120ms per request API (aman untuk batas Prime 500 req/menit)
+            if ($totalTasks > 5) {
+                usleep(120_000);
             }
         }
 
@@ -207,20 +205,22 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
         $this->table(
             ['Metric', 'Value'],
             [
-                ['Total Permintaan',           $totalRequests],
-                ['Sukses (Ada Data)',          $success],
-                ['Sudah Ada Lokal (Skipped)',  $skippedExisting],
-                ['Kosong / Libur (Skip)',      $skipped],
-                ['Error',                      $errors],
-                ['Total Baris Di-upsert',      number_format($inserted)],
+                ['Total Target Transaksi Aktif', $totalTasks],
+                ['Total Request API Dikirim',    $totalRequests],
+                ['Sukses (Ada Data)',            $success],
+                ['Sudah Ada Lokal (Skipped)',    $skippedExisting],
+                ['Emiten Suspensi/Kosong (Skip)',$skipped],
+                ['Error',                        $errors],
+                ['Total Baris Di-upsert',        number_format($inserted)],
             ]
         );
 
         $this->info("✅ Sync Broker Summary Invezgo Selesai.");
 
         // ── Rebuild terminal dataset jika single ticker / beberapa emiten ───────
-        if (count($emitens) <= 5 && $inserted > 0) {
-            foreach ($emitens as $code) {
+        $uniqueCodes = array_unique(array_column($tasks, 'code'));
+        if (count($uniqueCodes) <= 5 && $inserted > 0) {
+            foreach ($uniqueCodes as $code) {
                 $this->info("Rebuilding terminal dataset untuk {$code}...");
                 try {
                     \Illuminate\Support\Facades\Artisan::call('terminal:build-data', ['--ticker' => $code], $this->output);
