@@ -525,6 +525,22 @@ select:focus,input.rng:focus{border-color:var(--amber)}
   }
 }
 
+.qpasar {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 8px 12px !important;
+  margin: 0 0 14px !important;
+}
+.qpasar .hr {
+  margin-left: 0 !important;
+}
+.qpasar-n {
+  font-family: var(--mono) !important;
+  font-size: 11px !important;
+  color: var(--text-dim) !important;
+}
+
 .lgd,.legend-row{display:flex;gap:16px;flex-wrap:wrap;font-family:var(--mono);font-size:10px;color:var(--text-dim);margin-top:10px}
 .lg{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10px;font-weight:500;color:var(--text-dim);
   cursor:pointer;padding:3px 7px;border-radius:5px;user-select:none}
