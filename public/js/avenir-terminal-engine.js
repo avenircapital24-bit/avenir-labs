@@ -184,7 +184,8 @@ const ADR = (function() {
     kurvaNormal, tickSumbuX, tickSumbuY, hitungDistribusi
   };
 })();
-\nvar BASE_EMITEN_NAMES = {
+
+var BASE_EMITEN_NAMES = {
   "BBCA": "Bank Central Asia", "TLKM": "Telkom Indonesia", "ASII": "Astra International", "ADRO": "Alamtri Resources Indonesia",
   "ANTM": "Aneka Tambang", "ICBP": "Indofood CBP Sukses Makmur", "KLBF": "Kalbe Farma", "GOTO": "GoTo Gojek Tokopedia",
   "AADI": "PT Adaro Andalan Indonesia", "ADMR": "PT Alamtri Minerals Indonesia", "AKRA": "PT AKR Corporindo",
