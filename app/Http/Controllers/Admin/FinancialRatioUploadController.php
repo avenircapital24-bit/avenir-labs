@@ -379,164 +379,29 @@ class FinancialRatioUploadController extends Controller
             ]);
 
             try {
-                // Try XBRL parser if upload_type is auto, laporan_keuangan, or filename indicates Financial Statement
-                if ($uploadTypeInput === 'laporan_keuangan' || $uploadTypeInput === 'auto' || stripos($filename, 'FinancialStatement') !== false || stripos($filename, 'Financial') !== false) {
-                    $idxParser = new \App\Services\IdxFinancialParserService();
-                    $parseResult = $idxParser->parseAndStore($fullPath, $filename);
-                    if ($parseResult['status'] === 'success') {
-                        $upload->update([
-                            'status'        => 'completed',
-                            'upload_type'   => 'laporan_keuangan',
-                            'total_records' => 1,
-                            'log_message'   => "Berhasil memproses Laporan Keuangan XBRL IDX emiten {$parseResult['ticker']} ({$parseResult['year']} {$parseResult['quarter']}).",
-                        ]);
-                        $processedCount++;
-                        continue;
-                    } else {
-                        Log::warning("IdxFinancialParserService fallback to standard import for {$filename}: " . ($parseResult['message'] ?? 'Unknown error'));
-                        if ($uploadTypeInput === 'laporan_keuangan') {
-                            throw new \Exception("Gagal membaca Laporan Keuangan XBRL: " . ($parseResult['message'] ?? 'Format file tidak sesuai'));
-                        }
-                    }
-                }
-
-                $scriptPath = base_path('scripts/import_financial_ratios.py');
-                $pyTypeParam = ($uploadTypeInput === 'summary_financial_ratio' || $uploadTypeInput === 'industry_ratios') ? 'industry_ratios' : 'financial_ratios';
-                $cmd = "python3 -W ignore " . escapeshellarg($scriptPath) . " " . escapeshellarg($fullPath) . " " . escapeshellarg($pyTypeParam);
-                $output = shell_exec($cmd . ' 2>&1');
-
-                if (!$output) {
-                    throw new \Exception('Python script returned empty output.');
-                }
-
-                $jsonStart = strpos($output, '{');
-                $jsonEnd = strrpos($output, '}');
-                if ($jsonStart !== false && $jsonEnd !== false && $jsonEnd >= $jsonStart) {
-                    $cleanJson = substr($output, $jsonStart, $jsonEnd - $jsonStart + 1);
-                    $res = json_decode($cleanJson, true);
-                } else {
-                    $res = json_decode($output, true);
-                }
-
-                if (!$res || ($res['status'] ?? '') !== 'success') {
-                    throw new \Exception('Parse error: ' . ($res['message'] ?? substr($output, 0, 300)));
-                }
-
-                $records = $res['records'] ?? [];
-                $actualType = $res['upload_type'] ?? $uploadTypeInput;
-                $now = now();
-                $upserted = 0;
-
-                if ($actualType === 'industry_ratios') {
-                    foreach ($records as $r) {
-                        if (!empty($r['sector'])) {
-                            DB::table('industry_financial_ratios')->updateOrInsert(
-                                ['sector' => $r['sector']],
-                                [
-                                    'avg_eps'    => $r['avg_eps'],
-                                    'avg_bvps'   => $r['avg_bvps'],
-                                    'avg_per'    => $r['avg_per'],
-                                    'avg_pbv'    => $r['avg_pbv'],
-                                    'avg_der'    => $r['avg_der'],
-                                    'updated_at' => $now,
-                                ]
-                            );
-                            DB::table('master_stocks')
-                                ->where('sector', $r['sector'])
-                                ->orWhere('sub_industry', $r['sector'])
-                                ->update([
-                                    'avg_eps'    => $r['avg_eps'],
-                                    'avg_bvps'   => $r['avg_bvps'],
-                                    'avg_per'    => $r['avg_per'],
-                                    'avg_pbv'    => $r['avg_pbv'],
-                                    'avg_der'    => $r['avg_der'],
-                                    'updated_at' => $now,
-                                ]);
-                            $upserted++;
-                        }
-                    }
-                } else {
-                    $chunks = array_chunk($records, 150);
-                    foreach ($chunks as $chunk) {
-                        foreach ($chunk as $r) {
-                            // 1. Update master_stocks
-                            $masterUpdate = [
-                                'name'              => $r['name'],
-                                'sector'            => $r['sector'],
-                                'sub_industry_code' => $r['sub_industry_code'],
-                                'sub_industry'      => $r['sub_industry'],
-                                'is_sharia'         => $r['is_sharia'],
-                                'fs_date'           => $r['fs_date'],
-                                'fiscal_year_end'   => $r['fiscal_year_end'],
-                                'updated_at'        => $now,
-                            ];
-                            if (isset($r['eps']) && $r['eps'] !== null) $masterUpdate['eps'] = $r['eps'];
-                            if (isset($r['bvps']) && $r['bvps'] !== null) $masterUpdate['book_value'] = $r['bvps'];
-                            if (isset($r['roe']) && $r['roe'] !== null) $masterUpdate['roe'] = $r['roe'];
-
-                            DB::table('master_stocks')->updateOrInsert(
-                                ['code' => $r['code']],
-                                $masterUpdate
-                            );
-
-                            // 2. Upsert into emiten_financials
-                            DB::table('emiten_financials')->updateOrInsert(
-                                [
-                                    'kode'        => $r['code'],
-                                    'year'        => 2026,
-                                    'period_type' => 'Quarterly',
-                                    'period'      => 'Q1',
-                                ],
-                                [
-                                    'quarter'           => 'Q1',
-                                    'total_assets'      => $r['total_assets'],
-                                    'total_liabilities' => $r['total_liabilities'],
-                                    'total_equity'      => $r['total_equity'],
-                                    'revenue'           => $r['revenue'],
-                                    'operating_profit'  => $r['ebt'] ?? null,
-                                    'net_profit'        => $r['net_profit'],
-                                    'net_profit_parent' => $r['net_profit_parent'],
-                                    'eps'               => $r['eps'],
-                                    'bvps'              => $r['bvps'],
-                                    'payout_ratio'      => null,
-                                    'validation_status' => 'Validated',
-                                    'data_source'       => 'excel',
-                                    'updated_at'        => $now,
-                                ]
-                            );
-                            $upserted++;
-                        }
-                    }
-                }
-
-                $upload->update([
-                    'status'        => 'completed',
-                    'upload_type'   => $actualType,
-                    'total_records' => $upserted,
-                    'log_message'   => "Berhasil memproses {$upserted} record data rasio keuangan.",
-                ]);
-
+                // Dispatch job for background processing
+                \App\Jobs\ProcessFinancialRatioUploadJob::dispatch(
+                    $upload->id, 
+                    $fullPath, 
+                    $filename, 
+                    $uploadTypeInput
+                );
                 $processedCount++;
             } catch (\Exception $e) {
-                Log::error("Financial ratios upload error for {$filename}: " . $e->getMessage());
+                Log::error("Financial ratios dispatch error for {$filename}: " . $e->getMessage());
                 $upload->update([
                     'status'      => 'failed',
-                    'log_message' => $e->getMessage(),
+                    'log_message' => "Gagal dispatch job: " . $e->getMessage(),
                 ]);
-                $failedFiles[] = $filename . ' (' . $e->getMessage() . ')';
+                $failedFiles[] = $filename . ' (Dispatch error)';
             }
-        }
-
-        // Rebuild Avenir Terminal dataset di background queue (hindari HTTP timeout)
-        if ($processedCount > 0) {
-            RebuildTerminalDataJob::dispatch('financial_ratio_upload');
         }
 
         if (count($failedFiles) > 0) {
             return back()->with('success', "{$processedCount} file berhasil diproses. " . count($failedFiles) . " file gagal: " . implode('; ', $failedFiles));
         }
 
-        return back()->with('success', "{$processedCount} file rasio keuangan berhasil diunggah dan di-import ke database.");
+        return back()->with('success', "{$processedCount} file rasio keuangan berhasil diunggah dan sedang diproses di background. Silakan refresh halaman ini beberapa saat lagi untuk melihat hasilnya.");
     }
 
     public function destroy($id)

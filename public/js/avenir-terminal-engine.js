@@ -5610,10 +5610,10 @@ function drawFlow(tk) {
   if (R_tech && R_tech.dates) {
     R_tech.dates.forEach((d, i) => {
       techMap[d] = {
-        open: (R_tech.open && R_tech.open[i] != null && R_tech.open[i] > 0) ? R_tech.open[i] : R_tech.close[i],
-        high: (R_tech.high && R_tech.high[i] != null && R_tech.high[i] > 0) ? R_tech.high[i] : R_tech.close[i],
-        low: (R_tech.low && R_tech.low[i] != null && R_tech.low[i] > 0) ? R_tech.low[i] : R_tech.close[i],
-        close: R_tech.close[i]
+        open: (R_tech.open && R_tech.open[i] != null && R_tech.open[i] > 0) ? R_tech.open[i] : (R_tech.close && R_tech.close[i] != null ? R_tech.close[i] : null),
+        high: (R_tech.high && R_tech.high[i] != null && R_tech.high[i] > 0) ? R_tech.high[i] : (R_tech.close && R_tech.close[i] != null ? R_tech.close[i] : null),
+        low: (R_tech.low && R_tech.low[i] != null && R_tech.low[i] > 0) ? R_tech.low[i] : (R_tech.close && R_tech.close[i] != null ? R_tech.close[i] : null),
+        close: (R_tech.close && R_tech.close[i] != null ? R_tech.close[i] : null)
       };
     });
   }
