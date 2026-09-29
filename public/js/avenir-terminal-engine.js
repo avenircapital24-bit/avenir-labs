@@ -5660,7 +5660,7 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
      chip menulis Harian sementara angkanya kumulatif sejak awal riwayat, dan
      berganti tanggal hampir tidak mengubah apa pun karena yang bergeser hanya
      ujung rentangnya. */
-  const _win = _tfPL > 0 ? D.daily.slice(-_tfPL) : (D.day ? [D.day] : D.daily.slice(-1));
+  const _win = _tfPL > 0 ? D.daily.filter(x => x.brokers && x.brokers.length > 0).slice(-_tfPL) : (D.day ? [D.day] : D.daily.slice(-1));
 
   // harga acuan: penutupan pada sesi terakhir rentang, atau VWAP sesi itu
   const _akhir = _win.length ? _win[_win.length - 1] : null;
@@ -5669,14 +5669,7 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
     const l = (day.brokers || []).reduce((a, b) => a + (b.blot || 0) + (b.slot || 0), 0);
     return l ? v / (l * 100) : null;
   };
-  /* Harga penilaian.
-     Sebelumnya dipakai penutupan pada sesi terakhir data broker. Data broker
-     tertinggal beberapa hari di belakang data harga, sehingga posisi yang
-     masih dipegang dinilai memakai harga lama; pada ANTM selisihnya 3.030
-     lawan 3.140, sekitar 3,6%. Posisi itu masih dipegang hari ini, jadi yang
-     benar adalah penutupan terbaru. Bila pengguna memilih tanggal tertentu
-     lewat pemilih tanggal, seluruh tab bercerita tentang hari itu sehingga
-     penutupan hari itulah yang dipakai.                                    */
+  /* Harga penilaian: penutupan sesi yang dipilih atau penutupan terbaru */
   const _tglNilai = FLOW.date ? FLOW.date
     : ((ctx && ctx.lastDate) || (_akhir && _akhir.date) || null);
   const pxRef = (ctx && ctx.priceByDate && ctx.priceByDate[_tglNilai])
@@ -5688,59 +5681,58 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
   _win.forEach(day => { const w = _vwapOf(day); if (w) { _lo = Math.min(_lo, w); _hi = Math.max(_hi, w); } });
   if (!isFinite(_lo)) { _lo = pxRef || 0; _hi = pxRef || 0; }
 
-  /* Persediaan berjalan per broker.
-     Sebelumnya seluruh pembelian dan penjualan sepanjang rentang dilebur jadi
-     satu rata-rata, lalu lot bersih dihitung sebagai beli dikurangi jual. Dua
-     hal jadi salah. Pertama, penjualan yang sebenarnya berasal dari simpanan
-     sebelum rentang ikut mengurangi posisi yang dibangun di dalam rentang.
-     Kedua, harga pokok sisa posisi tidak mencerminkan urutan waktu.
-     Di sini tiap sesi diproses berurutan: pembelian menambah persediaan
-     beserta pokoknya, penjualan mengurangi persediaan pada pokok rata-rata
-     berjalan. Penjualan yang melampaui persediaan saat itu dicatat terpisah
-     sebagai pelepasan simpanan lama, yang harga perolehannya di luar data.
-     Pada data BMRI perbedaannya besar: laba terealisasi AK bergeser dari
-     -9,66 M menjadi +29,25 M setelah 2,24 juta lot dikenali berasal dari
-     simpanan lama. Dalam satu sesi pembelian diproses lebih dulu, karena data
-     harian tidak menyimpan urutan transaksi di dalam hari itu.            */
-  const _jln = new Map();
+  /* Agregasi transaksi per broker selaras dengan data Broker Summary */
+  const _m = new Map();
   _win.forEach(day => (day.brokers || []).forEach(b => {
-    let a = _jln.get(b.code);
-    if (!a) { a = { code: b.code, pos: 0, pokok: 0, terjual: 0, nilaiJual: 0,
-      pokokTerpakai: 0, dariLama: 0, blot: 0, slot: 0, bfreq: 0, sfreq: 0 }; _jln.set(b.code, a); }
-    const bl = b.blot || 0, sl = b.slot || 0;
-    a.blot += bl; a.slot += sl; a.bval += b.bval || 0; a.sval += b.sval || 0;
-    if (bl > 0) { a.pos += bl; a.pokok += b.bval || 0; }
-    if (sl > 0) {
-      const hJual = (b.sval || 0) / (sl * 100);
-      const pakai = Math.min(sl, a.pos);
-      if (pakai > 0) {
-        const avg = a.pokok / (a.pos * 100);
-        const pokokKeluar = pakai * 100 * avg;
-        a.terjual += pakai;
-        a.nilaiJual += pakai * 100 * hJual;
-        a.pokokTerpakai += pokokKeluar;
-        a.pokok -= pokokKeluar;
-        a.pos -= pakai;
-      }
-      if (sl - pakai > 0) a.dariLama += sl - pakai;
+    let a = _m.get(b.code);
+    if (!a) {
+      a = { code: b.code, bval: 0, sval: 0, blot: 0, slot: 0, bfreq: 0, sfreq: 0 };
+      _m.set(b.code, a);
     }
+    a.bval += (b.bval || 0);
+    a.sval += (b.sval || 0);
+    a.blot += (b.blot || 0);
+    a.slot += (b.slot || 0);
+    a.bfreq += (b.bfreq || 0);
+    a.sfreq += (b.sfreq || 0);
   }));
 
-  const pl = [..._jln.values()].map(r => {
-    const avgPokok = r.pos > 0 ? r.pokok / (r.pos * 100) : null;
-    const avgJualTerpakai = r.terjual > 0 ? r.nilaiJual / (r.terjual * 100) : null;
-    const avgPokokTerpakai = r.terjual > 0 ? r.pokokTerpakai / (r.terjual * 100) : null;
-    const real = r.nilaiJual - r.pokokTerpakai;
-    const unreal = (r.pos > 0 && avgPokok && pxRef) ? (pxRef - avgPokok) * r.pos * 100 : 0;
+  const pl = [..._m.values()].map(r => {
+    const netLot = (r.blot || 0) - (r.slot || 0);
+    const netVal = (r.bval || 0) - (r.sval || 0);
+    const bavg = r.blot > 0 ? r.bval / (r.blot * 100) : null;
+    const savg = r.slot > 0 ? r.sval / (r.slot * 100) : null;
+    const pos = Math.max(0, netLot);
+    const avgPokok = (pos > 0 && netVal > 0) ? (netVal / (pos * 100)) : bavg;
+    const terjual = Math.min(r.blot || 0, r.slot || 0);
+    const lepasLama = Math.max(0, (r.slot || 0) - (r.blot || 0));
+
+    const real = (terjual > 0 && bavg != null && savg != null) ? (savg - bavg) * terjual * 100 : 0;
+    const unreal = (pos > 0 && avgPokok && pxRef) ? (pxRef - avgPokok) * pos * 100 : 0;
     const estPL = real + unreal;
-    const bavg = r.blot ? r.bval / (r.blot * 100) : null;
-    const savg = r.slot ? r.sval / (r.slot * 100) : null;
-    const modalPutar = r.pokokTerpakai;
-    const modalPosisi = r.pos > 0 ? r.pokok : 0;
+
+    const avgJualTerpakai = savg;
+    const avgPokokTerpakai = bavg;
+    const modalPutar = terjual > 0 && bavg ? terjual * 100 * bavg : 0;
+    const modalPosisi = pos > 0 && avgPokok ? pos * 100 * avgPokok : 0;
     const modal = mode === 'real' ? modalPutar : mode === 'unreal' ? modalPosisi : (modalPutar + modalPosisi);
     const plPct = modal ? (mode === 'real' ? real : mode === 'unreal' ? unreal : estPL) / modal * 100 : null;
-    return { ...r, netLot: r.pos, avgPokok, avgJualTerpakai, avgPokokTerpakai,
-      bavg, savg, real, unreal, estPL, plPct, lepasLama: r.dariLama };
+
+    return {
+      ...r,
+      netLot: pos,
+      avgPokok,
+      avgJualTerpakai,
+      avgPokokTerpakai,
+      bavg,
+      savg,
+      real,
+      unreal,
+      estPL,
+      plPct,
+      lepasLama,
+      terjual
+    };
   }).filter(r => r.blot || r.slot);
 
   if ($('flPLHd')) $('flPLHd').textContent = '';
@@ -5757,13 +5749,12 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
       const lotLepas = pl.reduce((a, r) => a + r.lepasLama, 0);
       if (nLepas) {
         catatanAsterisk = `<div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--border-soft);color:var(--amb)">` +
-          `<b>Catatan Simpanan:</b> ${nLepas} broker melepas ${nf(lotLepas, 0)} lot melebihi persediaan yang dibangunnya di rentang ini. ` +
-          `Lot itu berasal dari simpanan sebelum rentang, sehingga harga perolehannya di luar data dan labanya tidak dapat dihitung. ` +
-          `Mereka tidak memegang posisi dari rentang ini, jadi tidak ada nilai berjalan untuk ditampilkan.</div>`;
+          `<b>Catatan Simpanan:</b> ${nLepas} broker melepas ${nf(lotLepas, 0)} lot melebihi volume beli di rentang ini (net seller). ` +
+          `Lot tersebut berasal dari simpanan sebelum rentang dan tidak memiliki sisa posisi hold untuk dinilai.</div>`;
       }
     } else {
       catatanAsterisk = `<div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--border-soft);color:var(--amb)">` +
-        `<b>* Tanda Bintang (*):</b> Sebagian lot broker ini dijual dari simpanan sebelum rentang; harga perolehannya di luar data, jadi hanya lot yang dibeli dan dijual di rentang ini yang dihitung P/L-nya. Sentuh angkanya untuk rincian harga pokok &amp; penjualan.</div>`;
+        `<b>* Tanda Bintang (*):</b> Sebagian lot broker ini dijual melebihi volume beli di rentang ini; P/L terealisasi dihitung dari pasangan beli &amp; jual di dalam rentang.</div>`;
     }
 
     $('flPLNote').innerHTML =
@@ -5771,13 +5762,11 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
         `<b style="color:var(--text-bright);font-size:12px">Penjelasan &amp; Cara Baca P/L Broker</b>` +
         `<button type="button" class="fl-note-close" onclick="document.getElementById('flPLNote').classList.remove('shown');const b=document.querySelector('[data-fold=flPLNote]');if(b)b.classList.remove('on');" style="background:transparent;border:none;color:var(--text-dimmer);cursor:pointer;font-size:14px;padding:2px 6px">✕</button>` +
       `</div>` +
-      `<b>Metodologi:</b> Posisi tiap broker dilacak berurutan per sesi transaksi. Pembelian menambah persediaan beserta harga pokoknya; ` +
-      `penjualan mengurangi persediaan pada harga pokok rata-rata berjalan saat itu.<br><br>` +
-      `<b>Mode Realized:</b> Laba yang sudah terkunci dari lot yang dibeli sekaligus dijual di rentang ini. ` +
-      `Avg Buy pada mode ini adalah harga pokok lot yang terjual, bukan seluruh pembelian.<br>` +
-      `<b>Mode Unrealized:</b> Sisa lot yang masih dipegang, dinilai terhadap penutupan ` +
-      `${_tglNilai || ''}${pxRef ? ' (' + nf(pxRef, 0) + ')' : ''}. Hanya broker yang masih memegang barang yang tampil di sini.<br>` +
-      `<b>Mode Total:</b> Realized + Unrealized dijumlahkan. Avg Buy adalah harga pokok rata-rata sisa lot; Avg Sell adalah harga jual rata-rata lot terjual.<br><br>` +
+      `<b>Metodologi:</b> Perhitungan P/L broker diagregasikan langsung dari transaksi beli dan jual sepanjang rentang waktu yang dipilih, selaras dengan tabel Broker Summary.<br><br>` +
+      `<b>Mode Realized:</b> Laba/rugi yang sudah terealisasi dari transaksi jual-beli di rentang ini ((Avg Sell − Avg Buy) × Lot Terjual).<br>` +
+      `<b>Mode Unrealized:</b> Posisi lot bersih yang masih dipegang (Hold) beserta harga rata-rata beli neto, dinilai terhadap harga penutupan ` +
+      `${_tglNilai || ''}${pxRef ? ' (' + nf(pxRef, 0) + ')' : ''}.<br>` +
+      `<b>Mode Total:</b> Realized + Unrealized dijumlahkan.<br><br>` +
       `Tabel memuat 15 broker teraktif di rentang ini, diurutkan menurut P/L. Tombol di bawah tabel membuka seluruh broker.` +
       catatanAsterisk +
       (_win.length ? `<div style="margin-top:10px;padding-top:6px;border-top:1px solid var(--border-soft);color:var(--text-dimmer);font-size:10px">Rentang: ${_win.length} sesi (${_win[0].date} \u2192 ${_akhir.date}) \u00b7 Sumber: ${statusDb}</div>` : '');
