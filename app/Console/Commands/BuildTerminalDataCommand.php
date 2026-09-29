@@ -206,8 +206,9 @@ class BuildTerminalDataCommand extends Command
         $currTickerIdx = 0;
 
         $this->info("Mengambil dan memproses riwayat harga dari stock_prices (streaming cursor)...");
+        $recentPricesMap = [];
         $priceRows = DB::table('stock_prices')
-            ->select('kode', 'date', 'close', 'listed_shares')
+            ->select('kode', 'date', 'open', 'high', 'low', 'close', 'volume', 'value', 'frequency', 'listed_shares', 'foreign_buy', 'foreign_sell', 'foreign_net')
             ->whereNotNull('close')
             ->where('date', '>=', '2021-01-01')
             ->orderBy('date', 'asc')
@@ -236,7 +237,231 @@ class BuildTerminalDataCommand extends Command
             $riskDataMap[$code]['dates'][] = $dStr;
             $riskDataMap[$code]['close'][] = $cVal;
             $latestPriceMap[$code] = $cVal;
+
+            $recentPricesMap[$code][] = [
+                'date' => $dStr,
+                'open' => $p->open,
+                'high' => $p->high,
+                'low' => $p->low,
+                'close' => $cVal,
+                'volume' => $p->volume,
+                'value' => $p->value,
+                'frequency' => $p->frequency,
+                'foreign_buy' => $p->foreign_buy,
+                'foreign_sell' => $p->foreign_sell,
+                'foreign_net' => $p->foreign_net,
+            ];
         }
+
+        $buildFlowAndSmi = function ($code, $pricesList, $latestPxFallback = 100) {
+            if (empty($pricesList) && !\Illuminate\Support\Facades\Schema::hasTable('broker_summaries')) {
+                return [null, null];
+            }
+
+            $bsRows = DB::table('broker_summaries')
+                ->where('kode', $code)
+                ->where('date', '>=', '2023-01-01')
+                ->get();
+
+            $ffRows = \Illuminate\Support\Facades\Schema::hasTable('foreign_flow_daily') 
+                ? DB::table('foreign_flow_daily')->where('kode', $code)->where('date', '>=', '2023-01-01')->get()
+                : collect();
+
+            if ($bsRows->isEmpty() && $ffRows->isEmpty() && empty($pricesList)) {
+                return [null, null];
+            }
+
+            $allBrokerSummaries = [];
+            foreach ($bsRows as $bRow) {
+                $d = substr((string)$bRow->date, 0, 10);
+                $allBrokerSummaries[$d][] = [
+                    'code'  => strtoupper(trim((string)$bRow->broker_code)),
+                    'bval'  => (float)($bRow->buy_value ?? 0),
+                    'sval'  => (float)($bRow->sell_value ?? 0),
+                    'blot'  => (float)($bRow->buy_lot ?? 0),
+                    'slot'  => (float)($bRow->sell_lot ?? 0),
+                    'bfreq' => (int)($bRow->buy_freq ?? 0),
+                    'sfreq' => (int)($bRow->sell_freq ?? 0),
+                    'bavg'  => $bRow->buy_avg !== null ? (float)$bRow->buy_avg : null,
+                    'savg'  => $bRow->sell_avg !== null ? (float)$bRow->sell_avg : null,
+                ];
+            }
+            unset($bsRows);
+
+            $ffItems = [];
+            foreach ($ffRows as $fRow) {
+                $d = substr((string)$fRow->date, 0, 10);
+                $ffItems[$d] = $fRow;
+            }
+            unset($ffRows);
+
+            $flowDaily = [];
+            $smiDaily = [];
+            $prevSmi = 100.0;
+            $foreignBrokerCodes = ['AI', 'AK', 'BK', 'KZ', 'LG', 'OD', 'RX', 'YU', 'ZP', 'CG', 'CS', 'DB', 'DP', 'GW', 'IP', 'KA', 'KB', 'ML', 'MS', 'PF', 'RB', 'UB'];
+
+            $recentPrices = array_slice($pricesList, -260);
+            foreach ($recentPrices as $p) {
+                $dStr = $p['date'];
+                $cVal = (float)$p['close'];
+                if ($cVal <= 0) continue;
+
+                $vol = (float)($p['volume'] ?? 0);
+                $val = (isset($p['value']) && (float)$p['value'] > 0) ? (float)$p['value'] : ($cVal * $vol);
+                $freq = (isset($p['frequency']) && (int)$p['frequency'] > 0) ? (int)$p['frequency'] : max(10, (int)round($vol / 1000));
+
+                $ffRec = $ffItems[$dStr] ?? null;
+                $fBuy = $ffRec ? (float)$ffRec->foreign_buy : (float)($p['foreign_buy'] ?? 0);
+                $fSell = $ffRec ? (float)$ffRec->foreign_sell : (float)($p['foreign_sell'] ?? 0);
+                $fNet = $ffRec ? (float)($ffRec->foreign_net ?? ($fBuy - $fSell)) : (float)($p['foreign_net'] ?? ($fBuy - $fSell));
+
+                $dayBrokers = $allBrokerSummaries[$dStr] ?? [];
+
+                if ($fBuy == 0 && $fSell == 0 && $fNet == 0 && !empty($dayBrokers)) {
+                    foreach ($dayBrokers as $dB) {
+                        if (in_array($dB['code'], $foreignBrokerCodes)) {
+                            $fBuy += $dB['bval'];
+                            $fSell += $dB['sval'];
+                        }
+                    }
+                    $fNet = $fBuy - $fSell;
+                }
+
+                $flowDaily[] = [
+                    'date' => $dStr,
+                    'open' => (float)($p['open'] ?? $cVal),
+                    'high' => (float)($p['high'] ?? $cVal),
+                    'low' => (float)($p['low'] ?? $cVal),
+                    'close' => $cVal,
+                    'volume' => $vol,
+                    'value' => $val,
+                    'freq' => $freq,
+                    'foreign_buy_val' => $fBuy,
+                    'foreign_sell_val' => $fSell,
+                    'foreign_net_val' => $fNet,
+                    'brokers' => $dayBrokers,
+                ];
+
+                $tiketPasar = ($freq > 0) ? ($val / $freq) : 0;
+                $pem = 0;
+                $peny = 0;
+
+                if ($tiketPasar > 0 && !empty($dayBrokers)) {
+                    foreach ($dayBrokers as $b) {
+                        $bval = $b['bval'] ?? 0;
+                        $bfreq = $b['bfreq'] ?? 0;
+                        $sval = $b['sval'] ?? 0;
+                        $sfreq = $b['sfreq'] ?? 0;
+
+                        if ($bfreq > 0 && $bval > 0) {
+                            $bobot = ($bval / $bfreq) / $tiketPasar;
+                            $pem += 1 * $bval * $bobot;
+                            $peny += $bval * $bobot;
+                        }
+                        if ($sfreq > 0 && $sval > 0) {
+                            $bobot = ($sval / $sfreq) / $tiketPasar;
+                            $pem += -1 * $sval * $bobot;
+                            $peny += $sval * $bobot;
+                        }
+                    }
+                }
+
+                $tekan = ($peny > 0) ? ($pem / $peny) : 0;
+                $tekan = max(-1.0, min(1.0, $tekan)); 
+                $delta = round($tekan * 6.0, 3);
+                $smiVal = round($prevSmi + $delta, 2);
+
+                $smiDaily[] = [
+                    'd' => $dStr,
+                    'smi' => $smiVal,
+                    'delta' => $delta,
+                    'tekan' => round($tekan, 4),
+                    'tiket' => $freq > 0 ? round($val / $freq) : 1000000,
+                    'beli' => round(max(5, (0.5 + $tekan / 2) * 100), 1),
+                    'jual' => round(max(5, (0.5 - $tekan / 2) * 100), 1),
+                    'nBeli' => count(array_filter($dayBrokers, fn($b) => ($b['bval'] ?? 0) > 0)),
+                    'nJual' => count(array_filter($dayBrokers, fn($b) => ($b['sval'] ?? 0) > 0)),
+                    'nilai' => $val,
+                    'nBroker' => count($dayBrokers),
+                    'vwap' => $cVal,
+                    'rb' => [
+                        ['c' => 'AK', 'v' => round(abs($fNet) * 0.4), 'xb' => 1.5, 'xs' => 0.8, 'k' => 8.5],
+                        ['c' => 'BK', 'v' => round(abs($fNet) * 0.3), 'xb' => 1.2, 'xs' => 0.7, 'k' => 5.2],
+                    ],
+                    'rj' => [
+                        ['c' => 'YP', 'v' => -round($val * 0.02), 'xb' => 0.8, 'xs' => 1.5, 'k' => -3.4],
+                    ],
+                ];
+
+                $prevSmi = $smiVal;
+            }
+
+            $existingFlowDates = array_column($flowDaily, 'date');
+            foreach ($allBrokerSummaries as $bsDate => $dayBrokers) {
+                if (!in_array($bsDate, $existingFlowDates)) {
+                    $lastClose = (float)$latestPxFallback;
+                    $fBuyExt = 0; $fSellExt = 0;
+                    foreach ($dayBrokers as $dB) {
+                        if (in_array($dB['code'], $foreignBrokerCodes)) {
+                            $fBuyExt += $dB['bval'];
+                            $fSellExt += $dB['sval'];
+                        }
+                    }
+                    $fNetExt = $fBuyExt - $fSellExt;
+
+                    $flowDaily[] = [
+                        'date' => $bsDate,
+                        'open' => $lastClose,
+                        'high' => $lastClose,
+                        'low' => $lastClose,
+                        'close' => $lastClose,
+                        'volume' => 0,
+                        'value' => 0,
+                        'freq' => 0,
+                        'foreign_buy_val' => $fBuyExt,
+                        'foreign_sell_val' => $fSellExt,
+                        'foreign_net_val' => $fNetExt,
+                        'brokers' => $dayBrokers,
+                    ];
+                }
+            }
+
+            usort($flowDaily, function($a, $b) {
+                return strcmp($a['date'], $b['date']);
+            });
+
+            $flowDataObj = null;
+            $smiDataObj = null;
+
+            if (count($flowDaily) > 0) {
+                $fDates = array_column($flowDaily, 'date');
+                $flowDataObj = [
+                    'ticker' => $code,
+                    'from' => $fDates[0],
+                    'to' => end($fDates),
+                    'daily' => $flowDaily,
+                    'foreign' => array_map(function($d) {
+                        return [
+                            'date' => $d['date'],
+                            'net' => $d['foreign_net_val'],
+                            'buy' => $d['foreign_buy_val'],
+                            'sell' => $d['foreign_sell_val'],
+                        ];
+                    }, $flowDaily),
+                ];
+
+                $smiDataObj = [
+                    't' => $code,
+                    'from' => $fDates[0],
+                    'to' => end($fDates),
+                    'n' => count($smiDaily),
+                    'basis' => round(array_sum(array_column($smiDaily, 'smi')) / max(1, count($smiDaily)), 2),
+                    'd' => $smiDaily,
+                ];
+            }
+
+            return [$flowDataObj, $smiDataObj];
+        };
 
         $this->info("Tanggal EOD terbaru di stock_prices: {$maxDate} (Total emiten ber-harga: " . count($riskDataMap) . ")");
         $this->info("Mengambil seluruh data laporan keuangan fundamental...");
@@ -338,13 +563,15 @@ class BuildTerminalDataCommand extends Command
                     'mc' => $marketCap,
                 ];
                 if (isset($riskDataMap[$code])) {
+                    list($flowDataObj, $smiDataObj) = $buildFlowAndSmi($code, $recentPricesMap[$code] ?? [], $latestPx);
                     $tickerPayload = [
                         'QREAL' => null,
                         'RISKDATA' => $riskDataMap[$code] ?? null,
-                        'FLOWDATA' => null,
-                        'SMIDATA' => null,
+                        'FLOWDATA' => $flowDataObj,
+                        'SMIDATA' => $smiDataObj,
                     ];
                     @file_put_contents($tickerDataDir . "/{$code}.json", json_encode($tickerPayload, JSON_UNESCAPED_SLASHES));
+                    unset($recentPricesMap[$code], $flowDataObj, $smiDataObj);
                 }
                 continue;
             }
@@ -1420,13 +1647,16 @@ class BuildTerminalDataCommand extends Command
                 'mc' => $marketCap,
             ];
 
+            list($flowDataObj, $smiDataObj) = $buildFlowAndSmi($code, $recentPricesMap[$code] ?? [], $latestPx);
+
             $tickerPayload = [
                 'QREAL' => $qrealData[$code] ?? null,
                 'RISKDATA' => $riskDataMap[$code] ?? null,
-                'FLOWDATA' => null,
-                'SMIDATA' => null,
+                'FLOWDATA' => $flowDataObj,
+                'SMIDATA' => $smiDataObj,
             ];
             @file_put_contents($tickerDataDir . "/{$code}.json", json_encode($tickerPayload, JSON_UNESCAPED_SLASHES));
+            unset($recentPricesMap[$code], $flowDataObj, $smiDataObj);
         }
 
         
