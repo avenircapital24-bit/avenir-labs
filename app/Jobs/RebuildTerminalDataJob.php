@@ -39,6 +39,7 @@ class RebuildTerminalDataJob implements ShouldQueue
                 set_time_limit(0);
             }
 
+            Artisan::call('watchlist:calculate');
             Artisan::call('terminal:build-data');
 
             Log::info('RebuildTerminalDataJob: selesai sukses.');

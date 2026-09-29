@@ -588,21 +588,14 @@ PYTHON;
 
             \Illuminate\Support\Facades\Cache::flush();
 
-            $response = back()->with('success', 'Data Foreign Flow berhasil diupload & Draft otomatis diperbarui.');
-            if (function_exists('fastcgi_finish_request')) {
-                $response->send();
-                fastcgi_finish_request();
-            }
-
-            // Recalculate Watchlist & Terminal dataset in background after HTTP response sent
+            // Dispatch background queue job to rebuild watchlist & terminal dataset asynchronously
             try {
-                \Illuminate\Support\Facades\Artisan::call('watchlist:calculate');
-                \Illuminate\Support\Facades\Artisan::call('terminal:build-data');
+                \App\Jobs\RebuildTerminalDataJob::dispatch('foreign_flow_upload');
             } catch (\Exception $e) {
-                \Illuminate\Support\Facades\Log::warning('Watchlist/Terminal rebuild warning: ' . $e->getMessage());
+                \Illuminate\Support\Facades\Log::warning('Terminal rebuild queue warning: ' . $e->getMessage());
             }
 
-            return $response;
+            return back()->with('success', 'Data Foreign Flow berhasil diupload & Draft otomatis diperbarui.');
         } catch (\Exception $e) {
             \Illuminate\Support\Facades\Log::error($e);
             return back()->withErrors(['foreign_flow' => 'Terjadi kesalahan: ' . $e->getMessage()]);
@@ -695,24 +688,16 @@ PYTHON;
             // Clear all application cache so DeskBrief frontend updates immediately
             \Illuminate\Support\Facades\Cache::flush();
 
-            $response = back()
+            // Dispatch background queue job to rebuild watchlist & terminal dataset asynchronously
+            try {
+                \App\Jobs\RebuildTerminalDataJob::dispatch('ringkasan_saham_upload');
+            } catch (\Exception $e) {
+                \Illuminate\Support\Facades\Log::warning('Terminal rebuild queue warning: ' . $e->getMessage());
+            }
+
+            return back()
                 ->with('market_breadth_summary', $summary)
                 ->with('success', 'File Ringkasan Saham berhasil diproses & Draft otomatis diperbarui.');
-
-            if (function_exists('fastcgi_finish_request')) {
-                $response->send();
-                fastcgi_finish_request();
-            }
-
-            // Recalculate Watchlist & Terminal dataset in background after HTTP response sent
-            try {
-                \Illuminate\Support\Facades\Artisan::call('watchlist:calculate');
-                \Illuminate\Support\Facades\Artisan::call('terminal:build-data');
-            } catch (\Exception $e) {
-                \Illuminate\Support\Facades\Log::warning('Watchlist/Terminal rebuild warning: ' . $e->getMessage());
-            }
-
-            return $response;
 
         } catch (\Exception $e) {
             return back()->withErrors(['ringkasan_saham' => 'Terjadi kesalahan sistem: ' . $e->getMessage()]);
