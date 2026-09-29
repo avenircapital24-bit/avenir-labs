@@ -5566,8 +5566,8 @@ function drawFlow(tk) {
   const nBroker = rows.length;
   const conc = totBuy ? (buyers.slice(0, 3).reduce((s, r) => s + r.net, 0) / totBuy * 100) : null;
   const bd = [
-    ['NET PEMBELI TERBESAR', buyers[0] ? buyers[0].code : '—', C.grn, buyers[0] ? B(buyers[0].net) : ''],
-    ['NET PENJUAL TERBESAR', sellers[0] ? sellers[0].code : '—', C.red, sellers[0] ? B(Math.abs(sellers[0].net)) : ''],
+    ['NET PEMBELI TERBESAR', buyers[0] ? buyers[0].code : '—', buyers[0] ? colOf(buyers[0].code) : '', buyers[0] ? `<span style="color:${C.grn}">${B(buyers[0].net)}</span>` : ''],
+    ['NET PENJUAL TERBESAR', sellers[0] ? sellers[0].code : '—', sellers[0] ? colOf(sellers[0].code) : '', sellers[0] ? `<span style="color:${C.red}">${B(Math.abs(sellers[0].net))}</span>` : ''],
     ['TOTAL NET BELI', B(totBuy), C.grn, buyers.length + ' broker'],
     ['TOTAL NET JUAL', B(totSell), C.red, sellers.length + ' broker'],
     ['KONSENTRASI TOP-3', conc == null ? '—' : conc.toFixed(0) + '%', C.amb, 'dari total net beli'],
