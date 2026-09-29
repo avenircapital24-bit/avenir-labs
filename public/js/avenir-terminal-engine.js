@@ -5406,46 +5406,6 @@ function wireIntrinsic() {
   }
 }
 
-/* boot dijalankan paling akhir: seluruh const (FINDATA, IND_DEFS, dsb) harus
-   sudah terinisialisasi sebelum render pertama. */
-(function bootTerminal(){
-  const sel=document.getElementById('emSel');
-  if(sel){
-    sel.innerHTML=EMLIST.map(e=>{
-      const tagd=[e.fund?'FA':null, e.px?'TA':null].filter(Boolean).join('+');
-      return `<option value="${e.c}">${e.c} · ${e.n} [${tagd}]</option>`;
-    }).join('');
-    sel.addEventListener('change',ev=>setEmiten(ev.target.value));
-  }
-  const par=new URLSearchParams(location.search).get('s');
-  const up=par?par.toUpperCase():null;
-  let start = (up && EMLIST.some(e=>e.c===up)) ? up : null;
-  if(!start){
-    // Emiten awal WAJIB ada di selector. Sebelumnya diambil dari kunci pertama
-    // RISKDATA, yang bisa berupa emiten di luar universe (ELSA/NCKL) sehingga
-    // setEmiten berhenti dan halaman tampil kosong.
-    // pilih yang riwayatnya paling panjang supaya tampilan awal terisi penuh
-    const real = EMLIST.filter(e => e.px && RISKDATA[e.c] && !RISKDATA[e.c].is_dummy)
-      .sort((a, b) => RISKDATA[b.c].close.length - RISKDATA[a.c].close.length);
-    start = (real[0] || EMLIST[0]).c;
-  }
-  setEmiten(start);
-  if(!active) setEmiten(EMLIST[0].c);        // jaring pengaman
-  go(hasFund(active)?'financial':'risk');
-})();
-
-try{ startAlignWatcher(); }catch(e){}
-
-/* Penjelasan panjang disembunyikan di balik tombol info. Kalimat vonis
-   Broker Action memenuhi tiga baris pada layar sempit padahal yang dibaca
-   sehari-hari hanya posisi jarumnya; teksnya tetap tersedia sekali sentuh. */
-document.addEventListener('click', e => {
-  const b = e.target.closest('.note-btn'); if (!b) return;
-  const t = document.getElementById(b.dataset.fold); if (!t) return;
-  const buka = t.classList.toggle('shown');
-  b.classList.toggle('on', buka);
-});
-
 function renderFlow() {
   if (FLOW.active !== active) FLOW.date = null;
   const warn = document.getElementById('flowWarn'), body = document.getElementById('flowBody');
