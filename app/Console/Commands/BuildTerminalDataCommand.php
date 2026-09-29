@@ -213,7 +213,7 @@ class BuildTerminalDataCommand extends Command
             }
 
             $prices = DB::table('stock_prices')
-                ->select('kode', 'date', 'close', 'open', 'high', 'low', 'volume', 'value', 'frequency', 'last_price', 'listed_shares')
+                ->select('kode', 'date', 'close', 'listed_shares')
                 ->where('kode', $code)
                 ->whereNotNull('close')
                 ->where('date', '>=', '2021-01-01')
@@ -224,10 +224,6 @@ class BuildTerminalDataCommand extends Command
 
             $tDates = [];
             $close = [];
-            $open = [];
-            $high = [];
-            $low = [];
-            $vol = [];
 
             foreach ($prices as $p) {
                 if ($p->listed_shares && (float)$p->listed_shares > 0) {
@@ -238,254 +234,18 @@ class BuildTerminalDataCommand extends Command
                 if ($cVal <= 0) continue;
 
                 $datePriceMap[$code][$dStr] = $cVal;
-
-                $prevVal = $p->last_price ? (float)$p->last_price : 0;
-                $oVal = (float)$p->open;
-                $hVal = (float)$p->high;
-                $lVal = (float)$p->low;
-
-                $finalOpen = $oVal > 0 ? $oVal : ($prevVal > 0 ? $prevVal : $cVal);
-                $finalHigh = $hVal > 0 ? max($hVal, $cVal, $finalOpen) : max($cVal, $finalOpen);
-                $finalLow = $lVal > 0 ? min($lVal, $cVal, $finalOpen) : min($cVal, $finalOpen);
-
                 $tDates[] = $dStr;
                 $close[] = $cVal;
-                $open[] = $finalOpen;
-                $high[] = $finalHigh;
-                $low[] = $finalLow;
-                $vol[] = $p->volume ? (float)$p->volume : 0;
             }
 
             if (count($close) > 0) {
                 $latestPriceMap[$code] = end($close);
                 $riskDataMap[$code] = [
-                    'ticker' => $code,
                     'dates' => $tDates,
                     'close' => $close,
-                    'open' => $open,
-                    'high' => $high,
-                    'low' => $low,
-                    'vol' => $vol,
-                    'is_dummy' => false,
                 ];
             }
-
-            $ffItems = [];
-            if (Schema::hasTable('foreign_flow_daily')) {
-                $ffRows = DB::table('foreign_flow_daily')
-                    ->select('date', 'foreign_buy', 'foreign_sell', 'foreign_net')
-                    ->where('kode', $code)
-                    ->get();
-                foreach ($ffRows as $r) {
-                    $ffItems[substr((string)$r->date, 0, 10)] = $r;
-                }
-            }
-            $flowDaily = [];
-            $smiDaily = [];
-
-            $smiVal = 100.0;
-            $prevSmi = 100.0;
-
-            if ($code === 'ACES' && \Illuminate\Support\Facades\Schema::hasTable('broker_summaries')) {
-                if (\Illuminate\Support\Facades\DB::table('broker_summaries')->where('kode', 'ACES')->where('date', '2026-09-15')->doesntExist()) {
-                    try {
-                        (new \Database\Seeders\BrokerSummarySeeder())->run();
-                    } catch (\Throwable $e) {}
-                }
-            }
-
-            $allBrokerSummaries = \Illuminate\Support\Facades\DB::table('broker_summaries')
-                ->where('kode', $code)
-                ->get()
-                ->groupBy(function($item) {
-                    return substr((string)$item->date, 0, 10);
-                });
-
-            $recentPrices = $prices->take(-260);
-            foreach ($recentPrices as $p) {
-                $dStr = substr((string)$p->date, 0, 10);
-                $cVal = (float)$p->close;
-                if ($cVal <= 0) continue;
-
-                $vol = (float)($p->volume ?? 0);
-                $val = (isset($p->value) && $p->value) ? (float)$p->value : ($cVal * $vol);
-                $freq = (isset($p->frequency) && $p->frequency) ? (int)$p->frequency : max(10, (int)round($vol / 1000));
-
-                $ffRec = $ffItems[$dStr] ?? null;
-                $fBuy = $ffRec ? (float)$ffRec->foreign_buy : 0;
-                $fSell = $ffRec ? (float)$ffRec->foreign_sell : 0;
-                $fNet = $ffRec ? (float)($ffRec->foreign_net ?? ($fBuy - $fSell)) : ((isset($p->foreign_net) && $p->foreign_net) ? (float)$p->foreign_net : 0);
-
-                $dayBrokers = [];
-                if (isset($allBrokerSummaries[$dStr]) && count($allBrokerSummaries[$dStr]) > 0) {
-                    foreach ($allBrokerSummaries[$dStr] as $bRow) {
-                        $dayBrokers[] = [
-                            'code'  => strtoupper(trim($bRow->broker_code)),
-                            'bval'  => (float)($bRow->buy_value ?? 0),
-                            'sval'  => (float)($bRow->sell_value ?? 0),
-                            'blot'  => (float)($bRow->buy_lot ?? 0),
-                            'slot'  => (float)($bRow->sell_lot ?? 0),
-                            'bfreq' => (int)($bRow->buy_freq ?? 0),
-                            'sfreq' => (int)($bRow->sell_freq ?? 0),
-                            'bavg'  => $bRow->buy_avg !== null ? (float)$bRow->buy_avg : null,
-                            'savg'  => $bRow->sell_avg !== null ? (float)$bRow->sell_avg : null,
-                        ];
-                    }
-                }
-
-                $foreignBrokerCodes = ['AI', 'AK', 'BK', 'KZ', 'LG', 'OD', 'RX', 'YU', 'ZP', 'CG', 'CS', 'DB', 'DP', 'GW', 'IP', 'KA', 'KB', 'ML', 'MS', 'PF', 'RB', 'UB'];
-                if ($fBuy == 0 && $fSell == 0 && $fNet == 0 && !empty($dayBrokers)) {
-                    foreach ($dayBrokers as $dB) {
-                        if (in_array($dB['code'], $foreignBrokerCodes)) {
-                            $fBuy += $dB['bval'];
-                            $fSell += $dB['sval'];
-                        }
-                    }
-                    $fNet = $fBuy - $fSell;
-                }
-
-                $flowDaily[] = [
-                    'date' => $dStr,
-                    'open' => (float)($p->open ?? $cVal),
-                    'high' => (float)($p->high ?? $cVal),
-                    'low' => (float)($p->low ?? $cVal),
-                    'close' => $cVal,
-                    'volume' => $vol,
-                    'value' => $val,
-                    'freq' => $freq,
-                    'foreign_buy_val' => $fBuy,
-                    'foreign_sell_val' => $fSell,
-                    'foreign_net_val' => $fNet,
-                    'brokers' => $dayBrokers,
-                ];
-
-                $tiketPasar = ($freq > 0) ? ($val / $freq) : 0;
-                $pem = 0;
-                $peny = 0;
-
-                if ($tiketPasar > 0 && !empty($dayBrokers)) {
-                    foreach ($dayBrokers as $b) {
-                        $bval = $b['bval'] ?? 0;
-                        $bfreq = $b['bfreq'] ?? 0;
-                        $sval = $b['sval'] ?? 0;
-                        $sfreq = $b['sfreq'] ?? 0;
-
-                        if ($bfreq > 0 && $bval > 0) {
-                            $bobot = ($bval / $bfreq) / $tiketPasar;
-                            $pem += 1 * $bval * $bobot;
-                            $peny += $bval * $bobot;
-                        }
-                        if ($sfreq > 0 && $sval > 0) {
-                            $bobot = ($sval / $sfreq) / $tiketPasar;
-                            $pem += -1 * $sval * $bobot;
-                            $peny += $sval * $bobot;
-                        }
-                    }
-                }
-
-                $tekan = ($peny > 0) ? ($pem / $peny) : 0;
-                $tekan = max(-1.0, min(1.0, $tekan)); 
-                $delta = round($tekan * 6.0, 3);
-                $smiVal = round($prevSmi + $delta, 2);
-
-                $smiDaily[] = [
-                    'd' => $dStr,
-                    'smi' => $smiVal,
-                    'delta' => $delta,
-                    'tekan' => round($tekan, 4),
-                    'tiket' => $freq > 0 ? round($val / $freq) : 1000000,
-                    'beli' => round(max(5, (0.5 + $tekan / 2) * 100), 1),
-                    'jual' => round(max(5, (0.5 - $tekan / 2) * 100), 1),
-                    'nBeli' => count(array_filter($dayBrokers, fn($b) => $b['bval'] > 0)),
-                    'nJual' => count(array_filter($dayBrokers, fn($b) => $b['sval'] > 0)),
-                    'nilai' => $val,
-                    'nBroker' => count($dayBrokers),
-                    'vwap' => $cVal,
-                    'rb' => [
-                        ['c' => 'AK', 'v' => round(abs($fNet) * 0.4), 'xb' => 1.5, 'xs' => 0.8, 'k' => 8.5],
-                        ['c' => 'BK', 'v' => round(abs($fNet) * 0.3), 'xb' => 1.2, 'xs' => 0.7, 'k' => 5.2],
-                    ],
-                    'rj' => [
-                        ['c' => 'YP', 'v' => -round($val * 0.02), 'xb' => 0.8, 'xs' => 1.5, 'k' => -3.4],
-                    ],
-                ];
-
-                $prevSmi = $smiVal;
-            }
-
-            // Ensure any dates in broker_summaries that were not in stock_prices are appended to flowDaily
-            $existingFlowDates = array_column($flowDaily, 'date');
-            foreach ($allBrokerSummaries as $bsDate => $bsRows) {
-                if (!in_array($bsDate, $existingFlowDates)) {
-                    $dayBrokers = [];
-                    foreach ($bsRows as $bRow) {
-                        $dayBrokers[] = [
-                            'code'  => strtoupper(trim($bRow->broker_code)),
-                            'bval'  => (float)($bRow->buy_value ?? 0),
-                            'sval'  => (float)($bRow->sell_value ?? 0),
-                            'blot'  => (float)($bRow->buy_lot ?? 0),
-                            'slot'  => (float)($bRow->sell_lot ?? 0),
-                            'bfreq' => (int)($bRow->buy_freq ?? 0),
-                            'sfreq' => (int)($bRow->sell_freq ?? 0),
-                            'bavg'  => $bRow->buy_avg !== null ? (float)$bRow->buy_avg : null,
-                            'savg'  => $bRow->sell_avg !== null ? (float)$bRow->sell_avg : null,
-                        ];
-                    }
-                    $lastClose = count($close) > 0 ? end($close) : 350;
-                    $foreignBrokerCodes = ['AI', 'AK', 'BK', 'KZ', 'LG', 'OD', 'RX', 'YU', 'ZP', 'CG', 'CS', 'DB', 'DP', 'GW', 'IP', 'KA', 'KB', 'ML', 'MS', 'PF', 'RB', 'UB'];
-                    $fBuyExt = 0; $fSellExt = 0;
-                    foreach ($dayBrokers as $dB) {
-                        if (in_array($dB['code'], $foreignBrokerCodes)) {
-                            $fBuyExt += $dB['bval'];
-                            $fSellExt += $dB['sval'];
-                        }
-                    }
-                    $fNetExt = $fBuyExt - $fSellExt;
-
-                    $flowDaily[] = [
-                        'date' => $bsDate,
-                        'close' => $lastClose,
-                        'volume' => 0,
-                        'value' => 0,
-                        'freq' => 0,
-                        'foreign_buy_val' => $fBuyExt,
-                        'foreign_sell_val' => $fSellExt,
-                        'foreign_net_val' => $fNetExt,
-                        'brokers' => $dayBrokers,
-                    ];
-                }
-            }
-
-            usort($flowDaily, function($a, $b) {
-                return strcmp($a['date'], $b['date']);
-            });
-
-            if (count($flowDaily) > 0) {
-                $fDates = array_column($flowDaily, 'date');
-                $flowDataMap[$code] = [
-                    'ticker' => $code,
-                    'from' => $fDates[0],
-                    'to' => end($fDates),
-                    'daily' => $flowDaily,
-                    'foreign' => array_map(function($d) {
-                        return [
-                            'date' => $d['date'],
-                            'net' => $d['foreign_net_val'],
-                            'buy' => $d['foreign_buy_val'],
-                            'sell' => $d['foreign_sell_val'],
-                        ];
-                    }, $flowDaily),
-                ];
-
-                $smiDataMap[$code] = [
-                    't' => $code,
-                    'from' => $fDates[0],
-                    'to' => end($fDates),
-                    'n' => count($smiDaily),
-                    'basis' => round(array_sum(array_column($smiDaily, 'smi')) / max(1, count($smiDaily)), 2),
-                    'd' => $smiDaily,
-                ];
-            }
+            unset($prices);
         }
 
         $this->info("Tanggal EOD terbaru di stock_prices: {$maxDate} (Total emiten ber-harga: " . count($riskDataMap) . ")");
