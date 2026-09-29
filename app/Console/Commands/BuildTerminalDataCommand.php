@@ -567,14 +567,21 @@ class BuildTerminalDataCommand extends Command
             $npmArr = [];
             $roeArr = [];
             $roaArr = [];
-            $derArr = [];
-            $perArr = [];
-            $pbvArr = [];
-            $pxArr = [];
-            $shArr = [];
-            $divArr = [];
-            $payoutArr = [];
-            $yieldArr = [];
+            // Hitung perkiraan lembar saham & Book Value presisi untuk acuan skala finansial emiten
+            $shares = $latestSharesMap[$code] ?? null;
+            if (!$shares) {
+                foreach ($allFinancials->reverse() as $fCheck) {
+                    if (isset($fCheck->shares_outstanding) && (float)$fCheck->shares_outstanding > 0) {
+                        $shares = (float)$fCheck->shares_outstanding;
+                        break;
+                    }
+                }
+            }
+            if (!$shares && isset($stock->listed_shares) && (float)$stock->listed_shares > 0) {
+                $shares = (float)$stock->listed_shares;
+            }
+            $stockBv = isset($stock->book_value) && (float)$stock->book_value > 0 ? (float)$stock->book_value : 0;
+            $targetEquity = ($stockBv > 0 && $shares > 0) ? ($stockBv * $shares) : 0;
 
             $getUsdRate = function ($year = null) {
                 $y = (int)$year;
@@ -586,15 +593,16 @@ class BuildTerminalDataCommand extends Command
                 return 16000.0;
             };
 
-            $toB = function ($val, $curr = 'IDR', $year = null, $unit = null, $record = null) use ($getUsdRate) {
+            $toB = function ($val, $curr = 'IDR', $year = null, $unit = null, $record = null) use ($getUsdRate, $shares, $stockBv, $targetEquity) {
                 if ($val === null) return null;
                 $f = (float)$val;
                 $abs = abs($f);
+                if ($abs == 0) return 0.0;
 
                 $unitLower = strtolower(trim((string)$unit));
                 $isUsd = str_contains(strtolower((string)$curr), 'usd') || str_contains(strtolower((string)$curr), 'dollar');
-                
-                // --- 1. Tentukan Multiplier berdasarkan Unit ---
+
+                // --- 1. Multiplier Eksplisit jika unit sudah tertera ---
                 $multiplier = null; 
                 if (str_contains($unitLower, 'billion') || str_contains($unitLower, 'miliar') || $unitLower === 'b') {
                     $multiplier = 1e9;
@@ -602,16 +610,6 @@ class BuildTerminalDataCommand extends Command
                     $multiplier = 1e6;
                 } elseif (str_contains($unitLower, 'thousand') || str_contains($unitLower, 'ribu') || $unitLower === 'k') {
                     $multiplier = 1e3;
-                }
-
-                // Tentukan reference value dari total_assets atau revenue agar 1 record punya skala konsisten
-                $refVal = $abs;
-                if ($record) {
-                    if (isset($record->total_assets) && abs((float)$record->total_assets) > 0) {
-                        $refVal = abs((float)$record->total_assets);
-                    } elseif (isset($record->revenue) && abs((float)$record->revenue) > 0) {
-                        $refVal = abs((float)$record->revenue);
-                    }
                 }
 
                 if ($isUsd) {
@@ -635,52 +633,58 @@ class BuildTerminalDataCommand extends Command
                     return round($idrFull / 1e9, 2);
                 }
 
-                // Mata uang IDR
+                // --- 2. Mata Uang IDR ---
                 if ($multiplier !== null) {
                     $idrFull = $f * $multiplier;
                     return round($idrFull / 1e9, 2);
                 }
 
-                // 1. Full IDR (refVal >= 100 Miliar Full IDR, e.g. 100,000,000,000+) -> Divide by 1e9
-                if ($refVal >= 1e11) {
-                    return round($f / 1e9, 2);
-                }
-                // 2. Ribuan IDR (refVal between 5 Miliar and 100 Miliar Ribuan IDR, e.g. 5,000,000,000+) -> Divide by 1e6
-                if ($refVal >= 5e9) {
-                    return round($f / 1e6, 2);
-                }
-                // 3. Jutaan IDR (refVal >= 1,000 Jutaan IDR) -> Divide by 1e3
-                if ($refVal >= 1e3) {
-                    return round($f / 1e3, 2);
-                }
-                // 4. Miliaran IDR -> Already in Miliar IDR
-                return round($f, 2);
-            };
+                // Hitung target equity spesifik untuk record ini (jika ada BVPS & shares pada record)
+                $recBv = isset($record->bvps) && (float)$record->bvps > 0 ? (float)$record->bvps : $stockBv;
+                $recShares = isset($record->shares_outstanding) && (float)$record->shares_outstanding > 0 ? (float)$record->shares_outstanding : $shares;
+                $recTargetEq = ($recBv > 0 && $recShares > 0) ? ($recBv * $recShares) : $targetEquity;
 
-            // Hitung perkiraan lembar saham (Shares Count) presisi dari stock_prices / emiten_financials / MasterStock
-            $shares = $latestSharesMap[$code] ?? null;
-            if (!$shares) {
-                foreach ($allFinancials->reverse() as $fCheck) {
-                    if (isset($fCheck->shares_outstanding) && (float)$fCheck->shares_outstanding > 0) {
-                        $shares = (float)$fCheck->shares_outstanding;
-                        break;
+                // Tentukan reference scale value dari total_equity, total_assets, atau revenue
+                $refEq = 0;
+                if ($record) {
+                    if (isset($record->total_equity) && abs((float)$record->total_equity) > 0) {
+                        $refEq = abs((float)$record->total_equity);
+                    } elseif (isset($record->total_assets) && abs((float)$record->total_assets) > 0) {
+                        $refEq = abs((float)$record->total_assets);
+                    } elseif (isset($record->revenue) && abs((float)$record->revenue) > 0) {
+                        $refEq = abs((float)$record->revenue);
                     }
                 }
-            }
-            if (!$shares && isset($stock->listed_shares) && (float)$stock->listed_shares > 0) {
-                $shares = (float)$stock->listed_shares;
-            }
-            if (!$shares && isset($stock->book_value) && (float)$stock->book_value > 0) {
-                foreach ($allFinancials->reverse() as $fCheck) {
-                    if ($fCheck->total_equity !== null && (float)$fCheck->total_equity > 0) {
-                        $eqValCheck = $toB($fCheck->total_equity, $fCheck->currency ?? 'IDR', $fCheck->year, $fCheck->unit ?? null, $fCheck);
-                        if ($eqValCheck > 0) {
-                            $shares = round(($eqValCheck * 1e9) / (float)$stock->book_value);
-                            break;
-                        }
+                if ($refEq == 0) $refEq = $abs;
+
+                // Jika target equity diketahui, bandingkan rasio untuk deteksi skala unit
+                if ($recTargetEq > 0 && $refEq > 0) {
+                    $r = $refEq / $recTargetEq;
+                    if ($r >= 0.05) {
+                        // Full IDR -> Dibagi 1 Miliar
+                        return round($f / 1e9, 2);
+                    } elseif ($r >= 5e-5) {
+                        // Ribuan IDR (Thousand) -> Dibagi 1 Juta
+                        return round($f / 1e6, 2);
+                    } elseif ($r >= 5e-8) {
+                        // Jutaan IDR (Million) -> Dibagi 1 Ribu
+                        return round($f / 1e3, 2);
+                    } else {
+                        // Miliaran IDR (Billion) -> Sudah dalam Miliar
+                        return round($f, 2);
                     }
                 }
-            }
+
+                // Fallback heuristik absolut jika target equity tidak tersedia
+                if ($refEq >= 1e11) {
+                    return round($f / 1e9, 2); // Full IDR
+                } elseif ($refEq >= 5e8) {
+                    return round($f / 1e6, 2); // Ribuan IDR
+                } elseif ($refEq >= 1e5) {
+                    return round($f / 1e3, 2); // Jutaan IDR
+                }
+                return round($f, 2); // Miliaran IDR
+            };
 
             // 1. Pre-convert all quarterly & annual items into normalized IDR Miliar
             $allFinFields = [
