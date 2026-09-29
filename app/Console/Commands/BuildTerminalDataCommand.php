@@ -205,47 +205,37 @@ class BuildTerminalDataCommand extends Command
         $totalTickers = count($tickers);
         $currTickerIdx = 0;
 
-        // Processing emiten by emiten to keep PHP memory usage < 40MB
-        foreach ($tickers as $code) {
-            $currTickerIdx++;
-            if ($currTickerIdx % 100 === 0 || $currTickerIdx === $totalTickers) {
-                $this->info("Memproses riwayat harga & flow [{$currTickerIdx}/{$totalTickers}] ({$code})...");
+        $this->info("Mengambil dan memproses riwayat harga dari stock_prices (streaming cursor)...");
+        $priceRows = DB::table('stock_prices')
+            ->select('kode', 'date', 'close', 'listed_shares')
+            ->whereNotNull('close')
+            ->where('date', '>=', '2021-01-01')
+            ->orderBy('date', 'asc')
+            ->cursor();
+
+        foreach ($priceRows as $p) {
+            $code = strtoupper(trim((string)($p->kode ?? '')));
+            if (!$code) continue;
+
+            if ($p->listed_shares && (float)$p->listed_shares > 0) {
+                $latestSharesMap[$code] = (float)$p->listed_shares;
             }
 
-            $prices = DB::table('stock_prices')
-                ->select('kode', 'date', 'close', 'listed_shares')
-                ->where('kode', $code)
-                ->whereNotNull('close')
-                ->where('date', '>=', '2021-01-01')
-                ->orderBy('date', 'asc')
-                ->get();
+            $cVal = (float)$p->close;
+            if ($cVal <= 0) continue;
 
-            if ($prices->isEmpty()) continue;
+            $dStr = substr((string)$p->date, 0, 10);
+            $datePriceMap[$code][$dStr] = $cVal;
 
-            $tDates = [];
-            $close = [];
-
-            foreach ($prices as $p) {
-                if ($p->listed_shares && (float)$p->listed_shares > 0) {
-                    $latestSharesMap[$code] = (float)$p->listed_shares;
-                }
-                $dStr = substr((string)$p->date, 0, 10);
-                $cVal = (float)$p->close;
-                if ($cVal <= 0) continue;
-
-                $datePriceMap[$code][$dStr] = $cVal;
-                $tDates[] = $dStr;
-                $close[] = $cVal;
-            }
-
-            if (count($close) > 0) {
-                $latestPriceMap[$code] = end($close);
+            if (!isset($riskDataMap[$code])) {
                 $riskDataMap[$code] = [
-                    'dates' => $tDates,
-                    'close' => $close,
+                    'dates' => [],
+                    'close' => [],
                 ];
             }
-            unset($prices);
+            $riskDataMap[$code]['dates'][] = $dStr;
+            $riskDataMap[$code]['close'][] = $cVal;
+            $latestPriceMap[$code] = $cVal;
         }
 
         $this->info("Tanggal EOD terbaru di stock_prices: {$maxDate} (Total emiten ber-harga: " . count($riskDataMap) . ")");
@@ -324,8 +314,38 @@ class BuildTerminalDataCommand extends Command
             }
             ksort($deduped);
             $allFinancials = collect(array_values($deduped));
-
             if ($allFinancials->count() === 0) {
+                $latestPx = $latestPriceMap[$code] ?? (float)($stock->price ?? 0);
+                $stockShares = $shares ?: ($latestSharesMap[$code] ?? null);
+                $marketCap = ($latestPx && $stockShares) ? round(($latestPx * $stockShares) / 1e9, 2) : 0;
+                $issList[] = [
+                    'c' => $code,
+                    'n' => $stock->name ?: $code,
+                    's' => $stock->sector ?: 'General',
+                    'si' => $stock->sub_industry ?: ($stock->sector ?: 'General'),
+                    'px' => $latestPx,
+                    'eps' => null,
+                    'bv' => $stock->book_value ? (float)$stock->book_value : null,
+                    'roe' => null,
+                    'der' => null,
+                    'per' => null,
+                    'pbv' => null,
+                    'as' => null,
+                    'lb' => null,
+                    'eq' => null,
+                    'sl' => null,
+                    'pf' => null,
+                    'mc' => $marketCap,
+                ];
+                if (isset($riskDataMap[$code])) {
+                    $tickerPayload = [
+                        'QREAL' => null,
+                        'RISKDATA' => $riskDataMap[$code] ?? null,
+                        'FLOWDATA' => null,
+                        'SMIDATA' => null,
+                    ];
+                    @file_put_contents($tickerDataDir . "/{$code}.json", json_encode($tickerPayload, JSON_UNESCAPED_SLASHES));
+                }
                 continue;
             }
 
@@ -1364,6 +1384,49 @@ class BuildTerminalDataCommand extends Command
                 'payout' => array_values($payoutArr),
                 'yield' => array_values($yieldArr),
             ];
+
+            $latestPx = $latestPriceMap[$code] ?? (end($pxArr) ?: (float)($stock->price ?? 0));
+            $latestEps = end($epsArr) ?: null;
+            $latestBv = end($bvpsArr) ?: ($stock->book_value ? (float)$stock->book_value : null);
+            $latestRoe = end($roeArr) ?: null;
+            $latestDer = end($derArr) ?: null;
+            $latestPer = ($latestPx && $latestEps && $latestEps > 0) ? round($latestPx / $latestEps, 2) : (end($perArr) ?: null);
+            $latestPbv = ($latestPx && $latestBv && $latestBv > 0) ? round($latestPx / $latestBv, 2) : (end($pbvArr) ?: null);
+            $latestAs = end($as) ?: null;
+            $latestLb = end($lb) ?: null;
+            $latestEq = end($eq) ?: null;
+            $latestRev = end($revTTM) ?: (end($rev) ?: null);
+            $latestNi = end($niTTM) ?: (end($ni) ?: null);
+            $stockShares = $shares ?: ($latestSharesMap[$code] ?? null);
+            $marketCap = ($latestPx && $stockShares) ? round(($latestPx * $stockShares) / 1e9, 2) : 0;
+
+            $issList[] = [
+                'c' => $code,
+                'n' => $stock->name ?: $code,
+                's' => $stock->sector ?: 'General',
+                'si' => $stock->sub_industry ?: ($stock->sector ?: 'General'),
+                'px' => $latestPx,
+                'eps' => $latestEps,
+                'bv' => $latestBv,
+                'roe' => $latestRoe,
+                'der' => $latestDer,
+                'per' => $latestPer,
+                'pbv' => $latestPbv,
+                'as' => $latestAs,
+                'lb' => $latestLb,
+                'eq' => $latestEq,
+                'sl' => $latestRev,
+                'pf' => $latestNi,
+                'mc' => $marketCap,
+            ];
+
+            $tickerPayload = [
+                'QREAL' => $qrealData[$code] ?? null,
+                'RISKDATA' => $riskDataMap[$code] ?? null,
+                'FLOWDATA' => null,
+                'SMIDATA' => null,
+            ];
+            @file_put_contents($tickerDataDir . "/{$code}.json", json_encode($tickerPayload, JSON_UNESCAPED_SLASHES));
         }
 
         
