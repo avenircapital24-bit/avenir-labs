@@ -471,6 +471,12 @@ class BuildTerminalDataCommand extends Command
         $this->info("Tanggal EOD terbaru di stock_prices: {$maxDate} (Total emiten ber-harga: " . count($riskDataMap) . ")");
 
         $qrealData = [];
+        $issList = [];
+        
+        $tickerDataDir = public_path('js/terminal-data');
+        if (!file_exists($tickerDataDir)) @mkdir($tickerDataDir, 0755, true);
+        $extStorageDir = storage_path('app/terminal');
+        if (!file_exists($extStorageDir)) @mkdir($extStorageDir, 0755, true);
 
         foreach ($masterStocks as $stock) {
             $code = $stock->code;
@@ -1569,115 +1575,7 @@ class BuildTerminalDataCommand extends Command
             ];
         }
 
-        // 4. Ekspor seluruh master emiten ke iss dengan atribut profil lengkap dari database
-        $issList = $masterStocks->map(function ($s) use ($latestPriceMap, $qrealData) {
-            $code = $s->code;
-            $q = $qrealData[$code] ?? null;
-            $hasRealFin = !empty($q) && !empty($q['rev']);
-
-            $px = $latestPriceMap[$code] ?? ($q['px'][count($q['px'] ?? []) - 1] ?? null);
-            $eps = $hasRealFin ? ($q['eps'][count($q['eps'] ?? []) - 1] ?? ($s->eps !== null ? (float)$s->eps : null)) : null;
-            $bv = $hasRealFin ? ($q['bvps'][count($q['bvps'] ?? []) - 1] ?? ($s->book_value !== null ? (float)$s->book_value : null)) : null;
-            $roe = $hasRealFin ? ($q['roe'][count($q['roe'] ?? []) - 1] ?? ($s->roe !== null ? (float)$s->roe : null)) : null;
-            $per = ($px > 0 && $eps > 0) ? round($px / $eps, 2) : ($hasRealFin ? ($q['per'][count($q['per'] ?? []) - 1] ?? null) : null);
-            $pbv = ($px > 0 && $bv > 0) ? round($px / $bv, 2) : ($hasRealFin ? ($q['pbv'][count($q['pbv'] ?? []) - 1] ?? null) : null);
-            $der = $hasRealFin ? ($q['der'][count($q['der'] ?? []) - 1] ?? null) : null;
-            $roa = $hasRealFin ? ($q['roa'][count($q['roa'] ?? []) - 1] ?? null) : null;
-            $npm = $hasRealFin ? ($q['npm_ttm'][count($q['npm_ttm'] ?? []) - 1] ?? ($s->npm !== null ? (float)$s->npm : null)) : null;
-            $as = $hasRealFin ? ($q['as'][count($q['as'] ?? []) - 1] ?? ($s->total_assets !== null ? (float)$s->total_assets : null)) : null;
-            $lb = $hasRealFin ? ($q['lb'][count($q['lb'] ?? []) - 1] ?? ($s->total_liabilities !== null ? (float)$s->total_liabilities : null)) : null;
-            $eq = $hasRealFin ? ($q['eq'][count($q['eq'] ?? []) - 1] ?? ($s->total_equity !== null ? (float)$s->total_equity : null)) : null;
-            $sl = $hasRealFin ? ($q['rev_ttm'][count($q['rev_ttm'] ?? []) - 1] ?? ($s->revenue !== null ? (float)$s->revenue : null)) : null;
-            $pf = $hasRealFin ? ($q['ni_ttm'][count($q['ni_ttm'] ?? []) - 1] ?? ($s->net_profit !== null ? (float)$s->net_profit : null)) : null;
-
-            $ps = $hasRealFin && $sl > 0 && $pf > 0 && $eps > 0 && $px > 0 ? round(($px * (($pf * 1e9) / $eps)) / ($sl * 1e9), 2) : null;
-
-            $eqNorm = $eq !== null ? ($eq > 1e6 ? $eq / 1e9 : (float)$eq) : null;
-            $pfNorm = $pf !== null ? ($pf > 1e6 ? $pf / 1e9 : (float)$pf) : null;
-
-            $mc = null;
-            if ($pbv > 0 && $eqNorm !== null && $eqNorm > 0) {
-                $mc = round($pbv * $eqNorm);
-            } elseif ($px > 0 && $bv > 10 && $eqNorm !== null && $eqNorm > 0) {
-                $mc = round(($px / $bv) * $eqNorm);
-            } elseif ($per > 0 && $pfNorm !== null && $pfNorm > 0) {
-                $mc = round($per * $pfNorm);
-            } elseif ($px > 0 && $eps > 0 && $pfNorm !== null && $pfNorm > 0) {
-                $mc = round(($px / $eps) * $pfNorm);
-            }
-
-            // Sanitasi Market Cap: normalisasi jika masih tersimpan dalam Rupiah penuh dan limitasi outlier ekstrem non-megacap
-            if ($mc !== null) {
-                if ($mc > 1e8) {
-                    $mc = round($mc / 1e9);
-                }
-                $megaCaps = ['BBCA', 'BREN', 'BBRI', 'BMRI', 'AMMN', 'BYAN', 'TLKM', 'ASII', 'TPIA', 'BRPT', 'ICBP', 'UNVR', 'CPIN', 'ADRO'];
-                if (!in_array($code, $megaCaps) && $mc > 500000) {
-                    if ($eqNorm !== null && $eqNorm > 0) {
-                        $mc = round(($pbv > 0 ? $pbv : 1.0) * $eqNorm);
-                    } else {
-                        $mc = min(50000, $mc);
-                    }
-                }
-            }
-
-            $rgw = null;
-            $egw = null;
-            if ($hasRealFin && isset($q['rev']) && count($q['rev']) >= 2) {
-                $revArr = $q['rev'];
-                $prev = $revArr[max(0, count($revArr) - 5)] ?? $revArr[0];
-                $lastRev = end($revArr);
-                $rgw = $prev != 0 ? round((($lastRev - $prev) / abs($prev)) * 100, 2) : 0;
-            }
-            if ($hasRealFin && isset($q['ni']) && count($q['ni']) >= 2) {
-                $niArr = $q['ni'];
-                $prev = $niArr[max(0, count($niArr) - 5)] ?? $niArr[0];
-                $lastNi = end($niArr);
-                $egw = $prev != 0 ? round((($lastNi - $prev) / abs($prev)) * 100, 2) : 0;
-            }
-
-            $fd = '-';
-            if ($hasRealFin && isset($q['periods']) && count($q['periods']) > 0) {
-                $pStr = end($q['periods']);
-                $parts = explode('-', $pStr);
-                if (count($parts) === 3) {
-                    $fd = "{$parts[1]}/{$parts[2]}/{$parts[0]}";
-                }
-            } elseif (!empty($s->fs_date)) {
-                $fd = $s->fs_date;
-            }
-
-            return [
-                'c' => $code,
-                'n' => $s->name ?: $code,
-                's' => $s->sector ?: 'General',
-                'si' => $s->sub_industry ?: ($s->sector ?: 'General'),
-                'ss' => $s->sub_industry_code ? substr($s->sub_industry_code, 0, 2) : null,
-                'sh' => $s->is_sharia ? 'S' : 'N',
-                'logo_url' => $s->logo_url ?: "https://assets.stockbit.com/logos/companies/{$code}.png",
-                'px' => $px,
-                'fd' => $fd,
-                'eps' => $eps,
-                'bv' => $bv,
-                'roe' => $roe,
-                'roa' => $roa,
-                'per' => $per,
-                'pbv' => $pbv,
-                'ps' => $ps,
-                'der' => $der,
-                'npm' => $npm,
-                'as' => $as,
-                'lb' => $lb,
-                'eq' => $eq,
-                'sl' => $sl,
-                'pf' => $pf,
-                'mc' => $mc,
-                'rgw' => $rgw,
-                'egw' => $egw,
-                'cs' => $roe !== null ? round(min(99, max(1, $roe * 3.5)), 1) : 50,
-                'rk' => 1,
-            ];
-        })->values()->toArray();
+        
 
         // Hitung peringkat (rank rk) berdasarkan kapitalisasi pasar (mc)
         $rankList = $issList;
@@ -2021,34 +1919,7 @@ class BuildTerminalDataCommand extends Command
         }
         unset($coreJsContent);
 
-        // Process individual extended data per ticker
-        $tickerDataDir = public_path('js/terminal-data');
-        if (!file_exists($tickerDataDir)) {
-            @mkdir($tickerDataDir, 0755, true);
-        }
-
-        $extStorageDir = storage_path('app/terminal');
-        if (!file_exists($extStorageDir)) {
-            @mkdir($extStorageDir, 0755, true);
-        }
-
-        foreach ($issList as $iss) {
-            $code = $iss['c'];
-            $tickerPayload = [
-                'QREAL' => isset($qrealData[$code]) ? $qrealData[$code] : null,
-                'RISKDATA' => isset($riskDataMap[$code]) ? $riskDataMap[$code] : null,
-                'FLOWDATA' => isset($flowDataMap[$code]) ? $flowDataMap[$code] : null,
-                'SMIDATA' => isset($smiDataMap[$code]) ? $smiDataMap[$code] : null,
-            ];
-            $tickerJson = json_encode($tickerPayload, JSON_UNESCAPED_SLASHES);
-            
-            // Write to public/js/terminal-data/CODE.json
-            $filePath = $tickerDataDir . '/' . $code . '.json';
-            file_put_contents($filePath, $tickerJson);
-            
-            // Also mirror to storage/app/terminal/CODE.json
-            copy($filePath, $extStorageDir . '/' . $code . '.json');
-        }
+        
 
         // Clean up the massive extended script from legacy operations
         $extFilePath = public_path('js/avenir-terminal-data-extended.js');
