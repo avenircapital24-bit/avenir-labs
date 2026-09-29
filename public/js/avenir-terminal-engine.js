@@ -4536,6 +4536,7 @@ function smiStatus(smi, d5, basis) {
 }
 
 let SMIPTS = [];
+const SMEL = { data: {}, status: {}, tf: 'all', tampil: (() => { try { const x = JSON.parse(localStorage.getItem('avenir-sme-lapisan-v3') || 'null'); if (x) return Object.assign({ lpm: true, avg: true, int: true, ma: true, dow: true, fase: true }, x); } catch (e) { } return { lpm: true, avg: true, int: true, ma: true, dow: true, fase: true }; })() };
 async function smeMuat(code) {
   const kunci = 'avenir-sme-ohlcv-v1:' + code, hari = new Date().toLocaleDateString('sv-SE');
   try { const x = JSON.parse(localStorage.getItem(kunci) || 'null'); if (x && x.hari === hari && x.D) return x.D; } catch (e) { }
