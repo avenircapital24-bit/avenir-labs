@@ -230,12 +230,27 @@ class BuildTerminalDataCommand extends Command
 
             if (!isset($riskDataMap[$code])) {
                 $riskDataMap[$code] = [
+                    'ticker' => $code,
                     'dates' => [],
+                    'open' => [],
+                    'high' => [],
+                    'low' => [],
                     'close' => [],
+                    'vol' => [],
+                    'is_dummy' => false,
                 ];
             }
+            $oVal = (isset($p->open) && (float)$p->open > 0) ? (float)$p->open : $cVal;
+            $hVal = (isset($p->high) && (float)$p->high > 0) ? (float)$p->high : max($oVal, $cVal);
+            $lVal = (isset($p->low) && (float)$p->low > 0) ? (float)$p->low : min($oVal, $cVal);
+            $vVal = (isset($p->volume) && (float)$p->volume >= 0) ? (float)$p->volume : 0;
+
             $riskDataMap[$code]['dates'][] = $dStr;
+            $riskDataMap[$code]['open'][] = $oVal;
+            $riskDataMap[$code]['high'][] = $hVal;
+            $riskDataMap[$code]['low'][] = $lVal;
             $riskDataMap[$code]['close'][] = $cVal;
+            $riskDataMap[$code]['vol'][] = $vVal;
             $latestPriceMap[$code] = $cVal;
 
             $recentPricesMap[$code][] = [
