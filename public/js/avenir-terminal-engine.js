@@ -5234,27 +5234,6 @@ function drawFlow(tk) {
     });
   }
 
-  const F = D.foreign || [];
-  if (has && F.length && $('flowForeignChart')) {
-    const fd = F.map(x => Math.round((x.net || 0) / 1e9 * 100) / 100);
-    FLOW.charts.push(new Chart($('flowForeignChart'), { type: 'bar',
-      data: { labels: F.map(x => x.date), datasets: [{ data: fd,
-        backgroundColor: fd.map(v => v >= 0 ? 'rgba(34,201,141,.6)' : 'rgba(255,92,114,.6)') }] },
-      options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: noLeg,
-        scales: { x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6 } }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' B' } } } } }));
-    let cum = 0; const fc = fd.map(v => { cum += v; return Math.round(cum * 100) / 100; });
-    FLOW.charts.push(new Chart($('flowForeignCum'), { type: 'line',
-      data: { labels: F.map(x => x.date), datasets: [{ data: fc, borderColor: C.blu, borderWidth: 1.8, pointRadius: 0, tension: .15,
-        fill: true, backgroundColor: 'rgba(77,159,255,.08)' }] },
-      options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: noLeg,
-        scales: { x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6 } }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' B' } } } } }));
-  } else if ($('flowForeignChart')) {
-    ['flowForeignChart', 'flowForeignCum'].forEach(id => {
-      const cv = $(id);
-      if (cv && cv.parentElement) cv.parentElement.innerHTML = '<div class="empty">Data aliran dana asing belum tersedia untuk saham ini.</div>';
-    });
-  }
-
   /* ---- panel lanjutan ---- */
   let ADV = null;
   try {
