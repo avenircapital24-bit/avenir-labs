@@ -4737,10 +4737,10 @@ function _smeGrupDariFlow(code) { // cadangan: klasifikasi yang sama dari broker
   hari.forEach((h, k) => {
     const w = hari.slice(0, k).filter(x => x.t >= h.t - 90 * 864e5); if (w.length < 20) return;
     const acc = {}; let G60 = 0, F60 = 0;
-    w.forEach(x => x.d.brokers.forEach(b => { const a = acc[b.code] = acc[b.code] || { g: 0, f: 0 }; const gb = (b.bval || 0) + (b.sval || 0), fb = (b.bfreq || 0) + (b.sfreq || 0); a.g += gb; a.f += fb; G60 += gb; F60 += fb; }));
+    w.forEach(x => (x.d.brokers || []).forEach(b => { const a = acc[b.code] = acc[b.code] || { g: 0, f: 0 }; const gb = (b.bval || 0) + (b.sval || 0), fb = (b.bfreq || 0) + (b.sfreq || 0); a.g += gb; a.f += fb; G60 += gb; F60 += fb; }));
     const tau = F60 > 0 ? G60 / F60 : null; if (!tau) return;
     let N = 0, NA = 0, nb = 0, np = 0, gk = 0; const kd = [];
-    h.d.brokers.forEach(b => { const a = acc[b.code]; if (!a || !(a.f > 0)) return;
+    (h.d.brokers || []).forEach(b => { const a = acc[b.code]; if (!a || !(a.f > 0)) return;
       if (a.g / a.f >= SME_K * tau && a.g >= SME_PART * G60) { const net = (b.bval || 0) - (b.sval || 0); N += net; NA += (b.blot || 0) - (b.slot || 0); gk += (b.bval || 0) + (b.sval || 0); nb++; if (net > 0) np++; kd.push([Math.abs(net), b.code + (net >= 0 ? '+' : '-')]); } });
     G.d.push(h.d.date); G.N.push(N); G.NA.push(NA); G.nb.push(nb); G.np.push(np); G.gk.push(gk); G.kd.push(kd.sort((x, y) => y[0] - x[0]).map(x => x[1]));
   });
@@ -4894,11 +4894,11 @@ function drawSMI(code) {
   const kos = $('smiKosong');
   if (!SMEL.status[code] || !SMEG.status[code]) {
     if (!SMEL.status[code]) { SMEL.status[code] = 'muat';
-      smeMuat(code).then(D => { SMEL.data[code] = D; SMEL.status[code] = 'ok'; }).catch(e => { const T = _smeTertanam(code); SMEL.data[code] = T; SMEL.status[code] = T ? 'tertanam' : 'gagal'; })
-        .then(() => { if (SMEG.status[code] && SMEG.status[code] !== 'muat' && (FLOW.active === code || active === code)) drawSMI(code); }); }
+      smeMuat(code).then(D => { SMEL.data[code] = D; SMEL.status[code] = 'ok'; }).catch(e => { let T = null; try { T = _smeTertanam(code); } catch(ex) {} SMEL.data[code] = T; SMEL.status[code] = T ? 'tertanam' : 'gagal'; })
+        .finally(() => { if (SMEG.status[code] && SMEG.status[code] !== 'muat' && (FLOW.active === code || active === code)) drawSMI(code); }); }
     if (!SMEG.status[code]) { SMEG.status[code] = 'muat';
-      smeGrupMuat(code).then(G => { SMEG.data[code] = G; SMEG.status[code] = 'ok'; }).catch(e => { console.warn('SME grup:', e); const G = _smeGrupDariFlow(code); SMEG.data[code] = G; SMEG.status[code] = G ? 'cadangan' : 'gagal'; })
-        .then(() => { if (SMEL.status[code] && SMEL.status[code] !== 'muat' && (FLOW.active === code || active === code)) drawSMI(code); }); }
+      smeGrupMuat(code).then(G => { SMEG.data[code] = G; SMEG.status[code] = 'ok'; }).catch(e => { console.warn('SME grup:', e); let G = null; try { G = _smeGrupDariFlow(code); } catch(ex) { console.error('SME fallback err:', ex); } SMEG.data[code] = G; SMEG.status[code] = G ? 'cadangan' : 'gagal'; })
+        .finally(() => { if (SMEL.status[code] && SMEL.status[code] !== 'muat' && (FLOW.active === code || active === code)) drawSMI(code); }); }
   }
   if (SMEL.status[code] === 'muat' || SMEG.status[code] === 'muat') {
     $('smeIsi').style.display = 'none'; kos.hidden = false; kos.innerHTML = '<span class="ql-spin"></span> Menarik broker summary dan harga ' + code + ' dari basis data Avenir\u2026'; return; }
