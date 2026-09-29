@@ -258,13 +258,16 @@ class BuildTerminalDataCommand extends Command
                 return [null, null];
             }
 
+            $cleanCode = strtoupper(trim(str_replace('.JK', '', (string)$code)));
+            $targetCodes = array_values(array_unique([$cleanCode, "{$cleanCode}.JK", (string)$code]));
+
             $bsRows = DB::table('broker_summaries')
-                ->where('kode', $code)
+                ->whereIn('kode', $targetCodes)
                 ->where('date', '>=', '2023-01-01')
                 ->get();
 
             $ffRows = \Illuminate\Support\Facades\Schema::hasTable('foreign_flow_daily') 
-                ? DB::table('foreign_flow_daily')->where('kode', $code)->where('date', '>=', '2023-01-01')->get()
+                ? DB::table('foreign_flow_daily')->whereIn('kode', $targetCodes)->where('date', '>=', '2023-01-01')->get()
                 : collect();
 
             if ($bsRows->isEmpty() && $ffRows->isEmpty() && empty($pricesList)) {
