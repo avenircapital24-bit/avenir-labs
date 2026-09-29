@@ -170,13 +170,21 @@ class BuildTerminalDataCommand extends Command
         $smiDataMap = [];
         $allDates = [];
 
-        // Pre-fetch list tanggal aktif bursa
         $datesRaw = DB::table('stock_prices')
+            ->where('kode', 'BBCA')
             ->whereNotNull('close')
             ->where('date', '>=', '2021-01-01')
-            ->distinct()
             ->orderBy('date', 'asc')
             ->pluck('date');
+
+        if ($datesRaw->isEmpty()) {
+            $datesRaw = DB::table('stock_prices')
+                ->whereNotNull('close')
+                ->where('date', '>=', '2021-01-01')
+                ->distinct()
+                ->orderBy('date', 'asc')
+                ->pluck('date');
+        }
 
         foreach ($datesRaw as $dVal) {
             $dStr = substr((string)$dVal, 0, 10);
@@ -189,9 +197,16 @@ class BuildTerminalDataCommand extends Command
 
         $latestSharesMap = [];
         $datePriceMap = [];
+        $totalTickers = count($tickers);
+        $currTickerIdx = 0;
 
         // Processing emiten by emiten to keep PHP memory usage < 40MB
         foreach ($tickers as $code) {
+            $currTickerIdx++;
+            if ($currTickerIdx % 100 === 0 || $currTickerIdx === $totalTickers) {
+                $this->info("Memproses riwayat harga & flow [{$currTickerIdx}/{$totalTickers}] ({$code})...");
+            }
+
             $prices = DB::table('stock_prices')
                 ->select('kode', 'date', 'close', 'open', 'high', 'low', 'volume', 'value', 'frequency', 'last_price', 'listed_shares')
                 ->where('kode', $code)
@@ -469,6 +484,18 @@ class BuildTerminalDataCommand extends Command
         }
 
         $this->info("Tanggal EOD terbaru di stock_prices: {$maxDate} (Total emiten ber-harga: " . count($riskDataMap) . ")");
+        $this->info("Mengambil seluruh data laporan keuangan fundamental...");
+
+        $allQuarterlyByCode = EmitenFinancial::where('period_type', 'Quarterly')
+            ->orderBy('year', 'asc')
+            ->orderBy('quarter', 'asc')
+            ->get()
+            ->groupBy('kode');
+
+        $allAnnualByCode = EmitenFinancial::where('period_type', 'Annual')
+            ->orderBy('year', 'asc')
+            ->get()
+            ->groupBy('kode');
 
         $qrealData = [];
         $issList = [];
@@ -478,19 +505,18 @@ class BuildTerminalDataCommand extends Command
         $extStorageDir = storage_path('app/terminal');
         if (!file_exists($extStorageDir)) @mkdir($extStorageDir, 0755, true);
 
+        $currStockIdx = 0;
+        $totalStocks = $masterStocks->count();
+
         foreach ($masterStocks as $stock) {
             $code = $stock->code;
+            $currStockIdx++;
+            if ($currStockIdx % 100 === 0 || $currStockIdx === $totalStocks) {
+                $this->info("Menghitung valuasi & normalisasi [{$currStockIdx}/{$totalStocks}] ({$code})...");
+            }
 
-            $items = EmitenFinancial::where('kode', $code)
-                ->where('period_type', 'Quarterly')
-                ->orderBy('year', 'asc')
-                ->orderBy('quarter', 'asc')
-                ->get();
-
-            $annualItemsForCode = EmitenFinancial::where('kode', $code)
-                ->where('period_type', 'Annual')
-                ->orderBy('year', 'asc')
-                ->get();
+            $items = $allQuarterlyByCode->get($code, collect());
+            $annualItemsForCode = $allAnnualByCode->get($code, collect());
 
             // Resilient fallback: If annual items are missing, synthesize from Q4 (cumulative 12M) quarterly records
             $existingAnnYears = $annualItemsForCode->pluck('year')->map(fn($y) => (int)$y)->toArray();
