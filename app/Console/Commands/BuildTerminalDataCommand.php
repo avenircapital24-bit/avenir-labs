@@ -156,13 +156,18 @@ class BuildTerminalDataCommand extends Command
             $masterStocks = MasterStock::whereNotNull('code')->orderBy('code')->get();
         }
 
+        if (ob_get_level() > 0) @ob_end_flush();
+        @ob_implicit_flush(true);
+
         $tickers = $masterStocks->pluck('code')->toArray();
         $this->info('Jumlah master emiten: ' . count($tickers));
+        if (function_exists('flush')) flush();
 
         // 2. Query tanggal EOD & deret harga harian dari stock_prices untuk RISKDATA (dijalankan awal agar $latestPriceMap tersedia)
         // CATATAN: Data 2020 sangat fragmentar (~4 hari per emiten) sehingga menyebabkan gap >398 hari
         // yang merusak rendering chart candlestick. Data dimulai dari 2021-01-01.
         $this->info('Mengambil data harga harian dari stock_prices (mulai 2021-01-01)...');
+        if (function_exists('flush')) flush();
 
         $riskDataMap = [];
         $latestPriceMap = [];
