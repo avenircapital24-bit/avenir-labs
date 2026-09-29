@@ -13593,13 +13593,13 @@ function bootTerminal(){
     }
     if(!start){
       // Default emiten pertama kali load document ready WAJIB AADI
-      const hasAadi = EMLIST.some(e => e.c === 'AADI');
+      const hasAadi = EMLIST.some(e => e && e.c === 'AADI');
       if (hasAadi) {
         start = 'AADI';
       } else {
-        const real = EMLIST.filter(e => e.px && typeof RISKDATA !== 'undefined' && RISKDATA && RISKDATA[e.c] && !RISKDATA[e.c].is_dummy && RISKDATA[e.c].close)
+        const real = EMLIST.filter(e => e && e.px && typeof RISKDATA !== 'undefined' && RISKDATA && RISKDATA[e.c] && !RISKDATA[e.c].is_dummy && RISKDATA[e.c].close)
           .sort((a, b) => ((RISKDATA[b.c] && RISKDATA[b.c].close) ? RISKDATA[b.c].close.length : 0) - ((RISKDATA[a.c] && RISKDATA[a.c].close) ? RISKDATA[a.c].close.length : 0));
-        start = (real[0] || EMLIST[0]).c;
+        start = real[0] ? real[0].c : (EMLIST[0] ? EMLIST[0].c : 'BBCA');
       }
     }
     active = start;
@@ -13610,7 +13610,7 @@ function bootTerminal(){
       console.warn('refreshSelect2Options warning:', e);
     }
     setEmiten(start);
-    if(!active) setEmiten(EMLIST[0].c);        // jaring pengaman
+    if(!active) setEmiten(EMLIST[0] ? EMLIST[0].c : 'BBCA');        // jaring pengaman
     go(hasFund(active)?'financial':'risk');
   } catch (err) {
     console.error('bootTerminal execution warning:', err);
