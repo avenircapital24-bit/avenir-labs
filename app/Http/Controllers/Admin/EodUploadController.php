@@ -232,6 +232,23 @@ class EodUploadController extends Controller
             ')
             ->first();
 
+        $invezgoLogUsed = (int) DB::table('api_sync_logs')
+            ->where('provider', 'invezgo')
+            ->whereMonth('created_at', now()->month)
+            ->whereYear('created_at', now()->year)
+            ->sum('credits_used');
+
+        $invezgoDbDataUsed = (int) DB::table('broker_summaries')
+            ->whereMonth('created_at', now()->month)
+            ->whereYear('created_at', now()->year)
+            ->select('kode', 'date', 'market')
+            ->distinct()
+            ->count();
+
+        $invezgoUsedThisMonth = max($invezgoLogUsed, $invezgoDbDataUsed);
+        $invezgoMonthlyLimit = 30000;
+        $invezgoRemaining    = max(0, $invezgoMonthlyLimit - $invezgoUsedThisMonth);
+
         $brokerStats = [
             'total_stocks' => (int)($brokerStatsRaw->total_stocks ?? $totalMasterStocks),
             'complete_stocks' => (int)($brokerStatsRaw->complete_stocks ?? 0),
@@ -242,6 +259,9 @@ class EodUploadController extends Controller
             'rg_market_rows'  => (int)DB::table('broker_summaries')->where('market', 'RG')->count(),
             'ng_market_rows'  => (int)DB::table('broker_summaries')->where('market', 'NG')->count(),
             'tn_market_rows'  => (int)DB::table('broker_summaries')->where('market', 'TN')->count(),
+            'invezgo_used_this_month' => $invezgoUsedThisMonth,
+            'invezgo_monthly_limit'    => $invezgoMonthlyLimit,
+            'invezgo_remaining'        => $invezgoRemaining,
         ];
 
         $brokerAggSub = DB::table('broker_summaries')

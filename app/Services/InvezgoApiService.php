@@ -55,6 +55,20 @@ class InvezgoApiService
                     'market'   => $marketStr,
                 ]);
 
+            // Log API request to api_sync_logs for quota tracking
+            try {
+                \Illuminate\Support\Facades\DB::table('api_sync_logs')->insert([
+                    'provider'     => 'invezgo',
+                    'endpoint'     => "/analysis/summary/stock/{$cleanSymbol}",
+                    'status'       => $response->successful() ? 'success' : ($response->status() === 204 ? 'no_data' : 'error'),
+                    'credits_used' => 1,
+                    'started_at'   => now(),
+                    'completed_at' => now(),
+                    'created_at'   => now(),
+                    'updated_at'   => now(),
+                ]);
+            } catch (\Throwable $logEx) {}
+
             if ($response->status() === 204) {
                 // Hari libur / weekend / no trading data
                 return [];
