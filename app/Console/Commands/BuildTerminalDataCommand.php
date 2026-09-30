@@ -31,6 +31,9 @@ class BuildTerminalDataCommand extends Command
     public function handle()
     {
         ini_set('memory_limit', '-1');
+        if (function_exists('gc_enable')) gc_enable();
+        DB::connection()->disableQueryLog();
+
         $this->info('Memulai generasi dataset Avenir Terminal dari Database...');
 
         $dataPath = public_path('js/avenir-terminal-data.js');
@@ -546,7 +549,7 @@ class BuildTerminalDataCommand extends Command
             ->get()
             ->groupBy('kode');
 
-        $qrealData = [];
+        $indStockMetrics = [];
         $issList = [];
         
         $tickerDataDir = public_path('js/terminal-data');
@@ -1598,7 +1601,7 @@ class BuildTerminalDataCommand extends Command
                 $annNpm[] = ($rB && $rB > 0 && $nB !== null) ? round(($nB / $rB) * 100, 2) : null;
             }
 
-            $qrealData[$code] = [
+            $qrealCodePayload = [
                 'real' => true,
                 'ticker' => $code,
                 'annual' => [
@@ -1686,6 +1689,18 @@ class BuildTerminalDataCommand extends Command
                 'yield' => array_values($yieldArr),
             ];
 
+            $indStockMetrics[$code] = [
+                'periods' => array_values($periods),
+                'per'     => array_values($perArr),
+                'pbv'     => array_values($pbvArr),
+                'ni_ttm'  => array_values($niTTM),
+                'ni'      => array_values($ni),
+                'eq'      => array_values($eq),
+                'der'     => array_values($derArr),
+                'bvps'    => array_values($bvpsArr),
+                'eps'     => array_values($epsArr),
+            ];
+
             $latestPx = $latestPriceMap[$code] ?? (end($pxArr) ?: (float)($stock->price ?? 0));
             $latestEps = end($epsArr) ?: null;
             $latestBv = end($bvpsArr) ?: ($stock->book_value ? (float)$stock->book_value : null);
@@ -1731,16 +1746,14 @@ class BuildTerminalDataCommand extends Command
             list($flowDataObj, $smiDataObj) = $buildFlowAndSmi($code, $recentPricesMap[$code] ?? [], $latestPx);
 
             $tickerPayload = [
-                'QREAL' => $qrealData[$code] ?? null,
+                'QREAL' => $qrealCodePayload ?? null,
                 'RISKDATA' => $riskDataMap[$code] ?? null,
                 'FLOWDATA' => $flowDataObj,
                 'SMIDATA' => $smiDataObj,
             ];
             @file_put_contents($tickerDataDir . "/{$code}.json", json_encode($tickerPayload, JSON_UNESCAPED_SLASHES));
-            unset($recentPricesMap[$code], $flowDataObj, $smiDataObj);
+            unset($recentPricesMap[$code], $flowDataObj, $smiDataObj, $riskDataMap[$code], $qrealCodePayload);
         }
-
-        
 
         // Hitung peringkat (rank rk) berdasarkan kapitalisasi pasar (mc)
         $rankList = $issList;
@@ -1758,7 +1771,7 @@ class BuildTerminalDataCommand extends Command
 
         // --- GENERATE DYNAMIC INDDATA ---
         $allPeriodsSet = [];
-        foreach ($qrealData as $code => $q) {
+        foreach ($indStockMetrics as $code => $q) {
             if (!empty($q['periods'])) {
                 foreach ($q['periods'] as $p) {
                     if (!isset($allPeriodsSet[$p])) {
@@ -1785,7 +1798,7 @@ class BuildTerminalDataCommand extends Command
             $sec = $iss['s'] ?: 'General';
             $sub = $iss['si'] ?: $sec;
             $mc = isset($iss['mc']) && (float)$iss['mc'] > 0 ? (float)$iss['mc'] : null;
-            $q = $qrealData[$code] ?? null;
+            $q = $indStockMetrics[$code] ?? null;
 
             if (!isset($rawInd[$sec])) $rawInd[$sec] = ['n' => $sec, 'lvl' => 1];
             if (!isset($rawInd[$sub])) $rawInd[$sub] = ['n' => $sub, 'lvl' => 2];
