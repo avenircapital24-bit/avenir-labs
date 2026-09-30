@@ -27,6 +27,7 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
                             {--date=      : Tanggal spesifik (YYYY-MM-DD). Jika diset, --start/--end diabaikan.}
                             {--start=     : Start date range (YYYY-MM-DD).}
                             {--end=       : End date range (YYYY-MM-DD). Default: hari ini / kemarin.}
+                            {--market=ALL : Jenis pasar (ALL, RG, NG, TN). Default: ALL.}
                             {--fresh      : Hapus data lama untuk range yang dipilih sebelum re-fetch.}';
 
     protected $description = 'Sync data Broker Summary dari Invezgo API ke tabel broker_summaries.';
@@ -35,6 +36,7 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
     {
         $tickerInput = trim($this->option('ticker') ?? '');
         $date        = $this->option('date');
+        $market      = strtoupper(trim($this->option('market') ?? 'ALL'));
         $fresh       = $this->option('fresh');
 
         // ── Tentukan date range ─────────────────────────────────────────────────
@@ -82,6 +84,7 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
 
         $this->info("=== Broker Summary Sync dari Invezgo API ===");
         $this->info("Dates  : " . implode(', ', $dates));
+        $this->info("Market : {$market}");
 
         $userTickers = [];
         if (!empty($tickerInput)) {
@@ -144,12 +147,14 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
                 DB::table('broker_summaries')
                     ->where('kode', $code)
                     ->where('date', $dStr)
+                    ->where('market', $market)
                     ->delete();
             } else {
-                // Pre-check data lokal: Jika data broker summary tanggal tersebut sudah ada, skip request API
+                // Pre-check data lokal: Jika data broker summary tanggal & market tersebut sudah ada, skip request API
                 $alreadyExists = DB::table('broker_summaries')
                     ->where('kode', $code)
                     ->where('date', $dStr)
+                    ->where('market', $market)
                     ->exists();
 
                 if ($alreadyExists) {
@@ -163,7 +168,7 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
             $bar->advance();
 
             try {
-                $rows = $invezgoApi->fetchBrokerSummary($code, $dStr, $dStr);
+                $rows = $invezgoApi->fetchBrokerSummary($code, $dStr, $dStr, 'all', $market);
 
                 if (empty($rows)) {
                     $skipped++;
@@ -178,7 +183,7 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
                             'created_at' => $now,
                             'updated_at' => $now,
                         ]), $batch),
-                        ['kode', 'date', 'broker_code'],
+                        ['kode', 'date', 'broker_code', 'market'],
                         ['buy_value', 'buy_lot', 'buy_freq', 'buy_avg',
                          'sell_value', 'sell_lot', 'sell_freq', 'sell_avg',
                          'updated_at']

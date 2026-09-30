@@ -34,13 +34,14 @@ class InvezgoApiService
         string $fromDate,
         string $toDate,
         string $investor = 'all',
-        string $market = 'RG'
+        string $market = 'ALL'
     ): array {
         $cleanSymbol = strtoupper(trim(str_replace(['.JK', '.jk'], '', $symbol)));
         if (empty($cleanSymbol) || empty($this->apiKey)) {
             return [];
         }
 
+        $marketStr = strtoupper(trim($market));
         $url = "{$this->baseUrl}/analysis/summary/stock/{$cleanSymbol}";
 
         try {
@@ -51,7 +52,7 @@ class InvezgoApiService
                     'from'     => $fromDate,
                     'to'       => $toDate,
                     'investor' => $investor,
-                    'market'   => $market,
+                    'market'   => $marketStr,
                 ]);
 
             if ($response->status() === 204) {
@@ -80,6 +81,7 @@ class InvezgoApiService
                         'kode'        => $cleanSymbol,
                         'date'        => $fromDate,
                         'broker_code' => $brokerCode,
+                        'market'      => $marketStr,
                         'buy_value'   => (float)($item['buy_value'] ?? 0),
                         'buy_lot'     => round($buyVolLembar / 100, 2),
                         'buy_freq'    => (int)($item['buy_freq'] ?? 0),

@@ -276,10 +276,33 @@ class BuildTerminalDataCommand extends Command
             $cleanCode = strtoupper(trim(str_replace('.JK', '', (string)$code)));
             $targetCodes = array_values(array_unique([$cleanCode, "{$cleanCode}.JK", (string)$code]));
 
-            $bsRows = DB::table('broker_summaries')
+            $rawBs = DB::table('broker_summaries')
                 ->whereIn('kode', $targetCodes)
                 ->where('date', '>=', '2023-01-01')
                 ->get();
+
+            // Prioritaskan row market 'ALL' per (tanggal, broker) jika tersedia
+            $groupedByDate = [];
+            foreach ($rawBs as $r) {
+                $d = substr((string)$r->date, 0, 10);
+                $bCode = strtoupper(trim((string)$r->broker_code));
+                $m = strtoupper(trim((string)($r->market ?? 'RG')));
+                $groupedByDate[$d][$bCode][$m] = $r;
+            }
+
+            $bsRows = [];
+            foreach ($groupedByDate as $d => $brokers) {
+                foreach ($brokers as $bCode => $markets) {
+                    if (isset($markets['ALL'])) {
+                        $bsRows[] = $markets['ALL'];
+                    } else {
+                        foreach ($markets as $r) {
+                            $bsRows[] = $r;
+                        }
+                    }
+                }
+            }
+            unset($rawBs, $groupedByDate);
 
             $ffRows = \Illuminate\Support\Facades\Schema::hasTable('foreign_flow_daily') 
                 ? DB::table('foreign_flow_daily')->whereIn('kode', $targetCodes)->where('date', '>=', '2023-01-01')->get()

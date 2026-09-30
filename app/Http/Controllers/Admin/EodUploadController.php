@@ -238,6 +238,10 @@ class EodUploadController extends Controller
             'partial_stocks' => (int)($brokerStatsRaw->partial_stocks ?? 0),
             'empty_stocks' => (int)($brokerStatsRaw->empty_stocks ?? 0),
             'total_rows' => (int)DB::table('broker_summaries')->count(),
+            'all_market_rows' => (int)DB::table('broker_summaries')->where('market', 'ALL')->count(),
+            'rg_market_rows'  => (int)DB::table('broker_summaries')->where('market', 'RG')->count(),
+            'ng_market_rows'  => (int)DB::table('broker_summaries')->where('market', 'NG')->count(),
+            'tn_market_rows'  => (int)DB::table('broker_summaries')->where('market', 'TN')->count(),
         ];
 
         $brokerAggSub = DB::table('broker_summaries')
@@ -1070,6 +1074,7 @@ class EodUploadController extends Controller
             'date'   => 'nullable|date',
             'start'  => 'nullable|date',
             'end'    => 'nullable|date',
+            'market' => 'nullable|string|in:ALL,RG,NG,TN',
             'fresh'  => 'nullable|boolean',
         ]);
 
@@ -1077,6 +1082,7 @@ class EodUploadController extends Controller
         $date   = $request->input('date');
         $start  = $request->input('start');
         $end    = $request->input('end');
+        $market = strtoupper(trim($request->input('market', 'ALL')));
         $fresh  = (bool) $request->input('fresh', false);
 
         // Tentukan date range
@@ -1093,13 +1099,13 @@ class EodUploadController extends Controller
         // Untuk single ticker → jalankan langsung (sync, cepat)
         if ($ticker) {
             try {
-                $args = ['--ticker' => $ticker, '--start' => $start, '--end' => $end];
+                $args = ['--ticker' => $ticker, '--start' => $start, '--end' => $end, '--market' => $market];
                 if ($fresh) $args['--fresh'] = true;
 
                 Artisan::call('broker:sync-from-invezgo', $args);
                 $output = Artisan::output();
 
-                return back()->with('success', "✅ Sync broker summary {$ticker} ({$start} → {$end}) selesai.\n\n" . $output);
+                return back()->with('success', "✅ Sync broker summary {$ticker} [Market: {$market}] ({$start} → {$end}) selesai.\n\n" . $output);
             } catch (\Throwable $e) {
                 Log::error("syncBrokerFromApi [{$ticker}] error: " . $e->getMessage());
                 return back()->with('error', "Gagal sync broker {$ticker}: " . $e->getMessage());
@@ -1110,10 +1116,10 @@ class EodUploadController extends Controller
         $freshFlag = $fresh ? ' --fresh' : '';
         $artisanPath = base_path('artisan');
         $logPath     = storage_path('logs/broker-sync.log');
-        $cmd = "nohup php {$artisanPath} broker:sync-from-invezgo --start={$start} --end={$end}{$freshFlag} >> {$logPath} 2>&1 &";
+        $cmd = "nohup php {$artisanPath} broker:sync-from-invezgo --start={$start} --end={$end} --market={$market}{$freshFlag} >> {$logPath} 2>&1 &";
         exec($cmd);
 
-        return back()->with('success', "🚀 Sync broker summary untuk SEMUA emiten ({$start} → {$end}) via Invezgo API berjalan di background. Cek log di storage/logs/broker-sync.log.");
+        return back()->with('success', "🚀 Sync broker summary untuk SEMUA emiten [Market: {$market}] ({$start} → {$end}) via Invezgo API berjalan di background. Cek log di storage/logs/broker-sync.log.");
     }
 }
 

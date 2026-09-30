@@ -138,6 +138,7 @@ const apiSyncForm = useForm({
     ticker: '',
     start: '',
     end: '',
+    market: 'ALL',
     fresh: false,
 });
 const apiSyncLoading = ref(false);
@@ -1384,16 +1385,23 @@ const formatCurrency = (val) => {
                             </div>
                             <div class="flex items-center gap-2 text-xs bg-slate-800/60 rounded-lg px-3 py-2 border border-slate-700/50">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
-                                <span class="text-slate-300">Histori 1 tahun tersedia via backfill</span>
+                                <span class="text-slate-300">Market Collected:</span>
+                                <span class="text-emerald-400 font-bold" title="All Market (RG+NG+TN)">ALL: {{ brokerStats?.all_market_rows ?? 0 }}</span>
+                                <span class="text-slate-600">|</span>
+                                <span class="text-blue-400 font-bold" title="Reguler">RG: {{ brokerStats?.rg_market_rows ?? 0 }}</span>
+                                <span class="text-slate-600">|</span>
+                                <span class="text-amber-400 font-bold" title="Nego">NG: {{ brokerStats?.ng_market_rows ?? 0 }}</span>
+                                <span class="text-slate-600">|</span>
+                                <span class="text-purple-400 font-bold" title="Tunai">TN: {{ brokerStats?.tn_market_rows ?? 0 }}</span>
                             </div>
                         </div>
 
                         <form @submit.prevent="submitApiSync" class="space-y-4">
-                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-300 mb-1.5">
                                         Ticker Spesifik
-                                        <span class="text-slate-500 font-normal ml-1">(kosong = semua emiten)</span>
+                                        <span class="text-slate-500 font-normal ml-1">(kosong = semua)</span>
                                     </label>
                                     <input
                                         type="text"
@@ -1403,6 +1411,19 @@ const formatCurrency = (val) => {
                                         maxlength="10"
                                         class="w-full bg-[#181d1a] border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-600 uppercase focus:outline-none focus:border-emerald-500 transition-colors"
                                     />
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Pasar (Market)</label>
+                                    <select
+                                        id="api-sync-market"
+                                        v-model="apiSyncForm.market"
+                                        class="w-full bg-[#181d1a] border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 transition-colors"
+                                    >
+                                        <option value="ALL">ALL (Reguler + Nego + Tunai)</option>
+                                        <option value="RG">RG (Reguler Only)</option>
+                                        <option value="NG">NG (Nego Only)</option>
+                                        <option value="TN">TN (Tunai Only)</option>
+                                    </select>
                                 </div>
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-300 mb-1.5">Tanggal Mulai</label>
