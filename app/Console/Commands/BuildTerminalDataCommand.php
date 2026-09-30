@@ -266,6 +266,9 @@ class BuildTerminalDataCommand extends Command
                 'foreign_sell' => $p->foreign_sell,
                 'foreign_net' => $p->foreign_net,
             ];
+            if (count($recentPricesMap[$code]) > 260) {
+                array_shift($recentPricesMap[$code]);
+            }
         }
 
         $buildFlowAndSmi = function ($code, $pricesList, $latestPxFallback = 100) {
@@ -530,13 +533,15 @@ class BuildTerminalDataCommand extends Command
         $this->info("Tanggal EOD terbaru di stock_prices: {$maxDate} (Total emiten ber-harga: " . count($riskDataMap) . ")");
         $this->info("Mengambil seluruh data laporan keuangan fundamental...");
 
-        $allQuarterlyByCode = EmitenFinancial::where('period_type', 'Quarterly')
+        $allQuarterlyByCode = DB::table('emiten_financials')
+            ->where('period_type', 'Quarterly')
             ->orderBy('year', 'asc')
             ->orderBy('quarter', 'asc')
             ->get()
             ->groupBy('kode');
 
-        $allAnnualByCode = EmitenFinancial::where('period_type', 'Annual')
+        $allAnnualByCode = DB::table('emiten_financials')
+            ->where('period_type', 'Annual')
             ->orderBy('year', 'asc')
             ->get()
             ->groupBy('kode');
@@ -555,6 +560,9 @@ class BuildTerminalDataCommand extends Command
         foreach ($masterStocks as $stock) {
             $code = $stock->code;
             $currStockIdx++;
+            if ($currStockIdx % 50 === 0) {
+                gc_collect_cycles();
+            }
             if ($currStockIdx % 100 === 0 || $currStockIdx === $totalStocks) {
                 $this->info("Menghitung valuasi & normalisasi [{$currStockIdx}/{$totalStocks}] ({$code})...");
             }
