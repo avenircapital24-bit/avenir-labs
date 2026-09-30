@@ -308,7 +308,7 @@ class BuildTerminalDataCommand extends Command
                 ? DB::table('foreign_flow_daily')->whereIn('kode', $targetCodes)->where('date', '>=', '2023-01-01')->get()
                 : collect();
 
-            if ($bsRows->isEmpty() && $ffRows->isEmpty() && empty($pricesList)) {
+            if (empty($bsRows) && $ffRows->isEmpty() && empty($pricesList)) {
                 return [null, null];
             }
 
