@@ -238,27 +238,18 @@ class EodUploadController extends Controller
             ->whereYear('created_at', now()->year)
             ->sum('credits_used');
 
-        $invezgoDbDataUsed = (int) DB::table('broker_summaries')
-            ->where(function($q) {
-                $q->whereMonth('updated_at', now()->month)->whereYear('updated_at', now()->year)
-                  ->orWhere(function($q2) {
-                      $q2->whereMonth('created_at', now()->month)->whereYear('created_at', now()->year);
-                  });
-            })
-            ->select('kode', 'date')
-            ->distinct()
-            ->count();
+        $invezgoUsedThisMonth = $invezgoLogUsed;
 
-        // Fallback jika timestamp created_at/updated_at DB lama belum terisi: hitung data bursa tanggal (date) bulan berjalan
-        if ($invezgoDbDataUsed === 0 && $invezgoLogUsed === 0) {
-            $invezgoDbDataUsed = (int) DB::table('broker_summaries')
+        // Fallback: hitung data bursa berdasarkan tanggal transaksi (date) di bulan berjalan
+        if ($invezgoUsedThisMonth === 0) {
+            $invezgoUsedThisMonth = (int) DB::table('broker_summaries')
                 ->where('date', '>=', now()->startOfMonth()->toDateString())
+                ->where('date', '<=', now()->endOfMonth()->toDateString())
                 ->select('kode', 'date')
                 ->distinct()
                 ->count();
         }
 
-        $invezgoUsedThisMonth = max($invezgoLogUsed, $invezgoDbDataUsed);
         $invezgoMonthlyLimit = 30000;
         $invezgoRemaining    = max(0, $invezgoMonthlyLimit - $invezgoUsedThisMonth);
 
