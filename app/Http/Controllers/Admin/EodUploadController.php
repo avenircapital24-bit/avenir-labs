@@ -239,9 +239,7 @@ class EodUploadController extends Controller
             ->sum('credits_used');
 
         $invezgoDbDataUsed = (int) DB::table('broker_summaries')
-            ->whereMonth('created_at', now()->month)
-            ->whereYear('created_at', now()->year)
-            ->select('kode', 'date', 'market')
+            ->select('kode', 'date')
             ->distinct()
             ->count();
 
@@ -255,8 +253,8 @@ class EodUploadController extends Controller
             'partial_stocks' => (int)($brokerStatsRaw->partial_stocks ?? 0),
             'empty_stocks' => (int)($brokerStatsRaw->empty_stocks ?? 0),
             'total_rows' => (int)DB::table('broker_summaries')->count(),
-            'all_market_rows' => (int)DB::table('broker_summaries')->where('market', 'ALL')->count(),
-            'rg_market_rows'  => (int)DB::table('broker_summaries')->where('market', 'RG')->count(),
+            'all_market_rows' => (int)DB::table('broker_summaries')->count(),
+            'rg_market_rows'  => (int)DB::table('broker_summaries')->where(function($q) { $q->where('market', 'RG')->orWhereNull('market')->orWhere('market', ''); })->count(),
             'ng_market_rows'  => (int)DB::table('broker_summaries')->where('market', 'NG')->count(),
             'tn_market_rows'  => (int)DB::table('broker_summaries')->where('market', 'TN')->count(),
             'invezgo_used_this_month' => $invezgoUsedThisMonth,
