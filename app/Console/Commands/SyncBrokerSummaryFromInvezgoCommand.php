@@ -60,16 +60,14 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
             $rawDates = [$startDate];
         }
 
-        // ── Filter hari bursa aktif (lewati libur pasar jika tidak ada transaksi) ───────
+        // ── Filter hari bursa aktif ──────────────────────────────────────────────
         $validDates = [];
         foreach ($rawDates as $dStr) {
-            $hasTrading = DB::table('stock_prices')
-                ->where('date', $dStr)
-                ->where('volume', '>', 0)
-                ->exists();
+            $hasEodRecords = DB::table('stock_prices')->where('date', $dStr)->exists();
+            $hasTrading    = DB::table('stock_prices')->where('date', $dStr)->where('volume', '>', 0)->exists();
 
-            // Tanggal yang sudah berlalu tapi tidak ada catatan transaksi di stock_prices adalah libur bursa
-            if (!$hasTrading && Carbon::parse($dStr)->isPast() && $dStr !== Carbon::today()->toDateString()) {
+            // Hanya skip jika stock_prices SUDAH ADA catatannya tetapi volume = 0 (libur bursa terkonfirmasi)
+            if ($hasEodRecords && !$hasTrading && Carbon::parse($dStr)->isPast() && $dStr !== Carbon::today()->toDateString()) {
                 $this->warn("Hari bursa libur / tidak ada transaksi pada {$dStr} (Skip date).");
                 continue;
             }
@@ -77,8 +75,7 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
         }
 
         if (empty($validDates)) {
-            $this->warn("Semua tanggal yang dipilih merupakan hari libur bursa. Tidak ada request API dikirim.");
-            return self::SUCCESS;
+            $validDates = $rawDates;
         }
         $dates = $validDates;
 
@@ -91,6 +88,8 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
             $userTickers = array_filter(array_map('strtoupper', array_map('trim', explode(',', $tickerInput))));
         }
 
+        $allMasterTickers = DB::table('master_stocks')->pluck('code')->toArray();
+
         $success         = 0;
         $skipped         = 0;
         $skippedExisting = 0;
@@ -99,7 +98,7 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
         $inserted        = 0;
         $totalRequests   = 0;
 
-        // Build list of tasks per (code, dStr) strictly for traded stocks (volume > 0, not suspended)
+        // Build list of tasks per (code, dStr)
         $tasks = [];
         foreach ($dates as $dStr) {
             $tradedQuery = DB::table('stock_prices')
@@ -112,9 +111,9 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
 
             $tradedTickersOnDate = $tradedQuery->distinct()->pluck('kode')->toArray();
 
-            // Fallback for explicitly requested tickers if stock_prices table lacks date records
-            if (empty($tradedTickersOnDate) && !empty($userTickers)) {
-                $tradedTickersOnDate = $userTickers;
+            // Fallback ke master_stocks jika stock_prices belum di-upload untuk tanggal tersebut
+            if (empty($tradedTickersOnDate)) {
+                $tradedTickersOnDate = !empty($userTickers) ? $userTickers : $allMasterTickers;
             }
 
             foreach ($tradedTickersOnDate as $code) {
