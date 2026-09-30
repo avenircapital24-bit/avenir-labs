@@ -412,6 +412,34 @@ class BuildTerminalDataCommand extends Command
                 $delta = round($tekan * 6.0, 3);
                 $smiVal = round($prevSmi + $delta, 2);
 
+                $buyers = [];
+                $sellers = [];
+                foreach ($dayBrokers as $b) {
+                    $bCode = $b['code'] ?? '';
+                    $bNet = ($b['bval'] ?? 0) - ($b['sval'] ?? 0);
+                    $tikPasar = max(1, $tiketPasar);
+                    $vTot = max(1, $val);
+                    if ($bNet > 0) {
+                        $buyers[] = [
+                            'c' => $bCode,
+                            'v' => round($bNet),
+                            'xb' => round(($b['bval'] ?? 0) / $tikPasar, 2),
+                            'xs' => round(($b['sval'] ?? 0) / $tikPasar, 2),
+                            'k' => round(($bNet / $vTot) * 100, 1),
+                        ];
+                    } elseif ($bNet < 0) {
+                        $sellers[] = [
+                            'c' => $bCode,
+                            'v' => round($bNet),
+                            'xb' => round(($b['bval'] ?? 0) / $tikPasar, 2),
+                            'xs' => round(($b['sval'] ?? 0) / $tikPasar, 2),
+                            'k' => round(($bNet / $vTot) * 100, 1),
+                        ];
+                    }
+                }
+                usort($buyers, fn($a, $b) => $b['v'] <=> $a['v']);
+                usort($sellers, fn($a, $b) => $a['v'] <=> $b['v']);
+
                 $smiDaily[] = [
                     'd' => $dStr,
                     'smi' => $smiVal,
@@ -425,13 +453,8 @@ class BuildTerminalDataCommand extends Command
                     'nilai' => $val,
                     'nBroker' => count($dayBrokers),
                     'vwap' => $cVal,
-                    'rb' => [
-                        ['c' => 'AK', 'v' => round(abs($fNet) * 0.4), 'xb' => 1.5, 'xs' => 0.8, 'k' => 8.5],
-                        ['c' => 'BK', 'v' => round(abs($fNet) * 0.3), 'xb' => 1.2, 'xs' => 0.7, 'k' => 5.2],
-                    ],
-                    'rj' => [
-                        ['c' => 'YP', 'v' => -round($val * 0.02), 'xb' => 0.8, 'xs' => 1.5, 'k' => -3.4],
-                    ],
+                    'rb' => array_slice($buyers, 0, 3),
+                    'rj' => array_slice($sellers, 0, 3),
                 ];
 
                 $prevSmi = $smiVal;
@@ -1433,8 +1456,10 @@ class BuildTerminalDataCommand extends Command
                     $roaArr[$k] = round(($netProfitTTM / $as[$k]) * 100, 2);
                 }
                 // P/E Ratio WAJIB TTM (Harga / EPS TTM) sesuai standar Stockbit (mencegah pembengkakan PE)
-                if (isset($pxArr[$k]) && $pxArr[$k] > 0 && $epsTTMVal !== null && $epsTTMVal > 0) {
-                    $perArr[$k] = round($pxArr[$k] / $epsTTMVal, 2);
+                // Jika EPS TTM <= 0 atau Net Profit TTM <= 0, P/E adalah null (N/A)
+                if (isset($pxArr[$k]) && $pxArr[$k] > 0 && $epsTTMVal !== null && $epsTTMVal > 0 && ($netProfitTTM === null || $netProfitTTM > 0)) {
+                    $calcPer = round($pxArr[$k] / $epsTTMVal, 2);
+                    $perArr[$k] = ($calcPer <= 500) ? $calcPer : null;
                 } else {
                     $perArr[$k] = null;
                 }
@@ -1658,7 +1683,13 @@ class BuildTerminalDataCommand extends Command
             $latestBv = end($bvpsArr) ?: ($stock->book_value ? (float)$stock->book_value : null);
             $latestRoe = end($roeArr) ?: null;
             $latestDer = end($derArr) ?: null;
-            $latestPer = ($latestPx && $latestEps && $latestEps > 0) ? round($latestPx / $latestEps, 2) : (end($perArr) ?: null);
+            // P/E hanya valid jika EPS positif dan perusahaan tidak merugi
+            $latestPer = ($latestPx > 0 && $latestEps !== null && $latestEps > 0 && ($latestNi === null || $latestNi > 0)) 
+                ? round($latestPx / $latestEps, 2) 
+                : null;
+            if ($latestPer !== null && $latestPer > 500) {
+                $latestPer = null; // Cap extreme micro-profit anomaly to null (N/A)
+            }
             $latestPbv = ($latestPx && $latestBv && $latestBv > 0) ? round($latestPx / $latestBv, 2) : (end($pbvArr) ?: null);
             $latestAs = end($as) ?: null;
             $latestLb = end($lb) ?: null;
