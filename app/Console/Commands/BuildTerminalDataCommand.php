@@ -1683,6 +1683,12 @@ class BuildTerminalDataCommand extends Command
             $latestBv = end($bvpsArr) ?: ($stock->book_value ? (float)$stock->book_value : null);
             $latestRoe = end($roeArr) ?: null;
             $latestDer = end($derArr) ?: null;
+            $latestAs = end($as) ?: null;
+            $latestLb = end($lb) ?: null;
+            $latestEq = end($eq) ?: null;
+            $latestRev = end($revTTM) ?: (end($rev) ?: null);
+            $latestNi = end($niTTM) ?: (end($ni) ?: null);
+
             // P/E hanya valid jika EPS positif dan perusahaan tidak merugi
             $latestPer = ($latestPx > 0 && $latestEps !== null && $latestEps > 0 && ($latestNi === null || $latestNi > 0)) 
                 ? round($latestPx / $latestEps, 2) 
@@ -1691,11 +1697,6 @@ class BuildTerminalDataCommand extends Command
                 $latestPer = null; // Cap extreme micro-profit anomaly to null (N/A)
             }
             $latestPbv = ($latestPx && $latestBv && $latestBv > 0) ? round($latestPx / $latestBv, 2) : (end($pbvArr) ?: null);
-            $latestAs = end($as) ?: null;
-            $latestLb = end($lb) ?: null;
-            $latestEq = end($eq) ?: null;
-            $latestRev = end($revTTM) ?: (end($rev) ?: null);
-            $latestNi = end($niTTM) ?: (end($ni) ?: null);
             $stockShares = $shares ?: ($latestSharesMap[$code] ?? null);
             $marketCap = ($latestPx && $stockShares) ? round(($latestPx * $stockShares) / 1e9, 2) : 0;
 
