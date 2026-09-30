@@ -1190,7 +1190,7 @@ class BuildTerminalDataCommand extends Command
                 }
                 if (!$quarterPrice) {
                     $latestPrice = $latestPriceMap[$code] ?? null;
-                    $quarterPrice = $f->price ? (float)$f->price : ($latestPrice ?? null);
+                    $quarterPrice = (isset($f->price) && $f->price) ? (float)$f->price : ($latestPrice ?? null);
                 }
 
                 $perVal = ($quarterPrice && $epsVal && $epsVal > 0) ? round($quarterPrice / $epsVal, 2) : null;
