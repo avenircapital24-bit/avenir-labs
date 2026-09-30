@@ -42,6 +42,20 @@ class InvezgoApiService
         }
 
         $marketStr = strtoupper(trim($market));
+
+        // Invezgo API backend hanya menerima parameter kode pasar spesifik: 'RG', 'NG', 'TN'.
+        // Jika diset 'ALL', panggil sub-request untuk pasar Reguler ('RG'), Nego ('NG'), dan Tunai ('TN')
+        if ($marketStr === 'ALL') {
+            $allRows = [];
+            foreach (['RG', 'NG', 'TN'] as $m) {
+                $mRows = $this->fetchBrokerSummary($cleanSymbol, $fromDate, $toDate, $investor, $m);
+                if (!empty($mRows)) {
+                    $allRows = array_merge($allRows, $mRows);
+                }
+            }
+            return $allRows;
+        }
+
         $url = "{$this->baseUrl}/analysis/summary/stock/{$cleanSymbol}";
 
         try {
