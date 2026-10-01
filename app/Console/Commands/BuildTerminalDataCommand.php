@@ -218,7 +218,7 @@ class BuildTerminalDataCommand extends Command
             ->cursor();
 
         foreach ($priceRows as $p) {
-            $code = strtoupper(trim((string)($p->kode ?? '')));
+            $code = strtoupper(trim(str_replace('.JK', '', (string)($p->kode ?? ''))));
             if (!$code) continue;
 
             if ($p->listed_shares && (float)$p->listed_shares > 0) {
