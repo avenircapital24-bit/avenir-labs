@@ -4743,8 +4743,18 @@ function _smeKohortDariFlow(code) {
   const K = _smeKohortKode(), KO = { d: [], asing: [], ritel: [] };
   D.daily.forEach(x => {
     KO.d.push(x.date.slice(0, 10)); let as = 0, rt = 0;
-    (x.b || []).forEach(b => { if (K.asing.includes(b.c)) as += b.v; if (K.ritel.includes(b.c)) rt += b.v; });
-    (x.s || []).forEach(b => { if (K.asing.includes(b.c)) as -= b.v; if (K.ritel.includes(b.c)) rt -= b.v; });
+    const brks = x.brokers || (x.d && x.d.brokers) || [];
+    if (brks.length > 0) {
+      brks.forEach(b => {
+        const c = (b.code || b.c || '').toUpperCase();
+        const net = (b.bval != null && b.sval != null) ? ((b.bval || 0) - (b.sval || 0)) : (b.v || 0);
+        if (K.asing.includes(c)) as += net;
+        if (K.ritel.includes(c)) rt += net;
+      });
+    } else {
+      (x.b || []).forEach(b => { if (K.asing.includes(b.c)) as += b.v; if (K.ritel.includes(b.c)) rt += b.v; });
+      (x.s || []).forEach(b => { if (K.asing.includes(b.c)) as -= b.v; if (K.ritel.includes(b.c)) rt -= b.v; });
+    }
     KO.asing.push(as); KO.ritel.push(rt);
   });
   return KO.d.length ? KO : null;
