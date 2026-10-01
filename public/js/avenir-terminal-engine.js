@@ -12162,24 +12162,8 @@ function drawFinTTM(code) {
   const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', cyn: '#4dd0e1', mut: '#7a808c', grid: 'rgba(255,255,255,0.045)', axis: '#22252c' };
   const grid = { grid: { color: C.grid }, ticks: { color: C.mut }, border: { color: C.axis } };
   const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
-  // Sanitize and auto-correct inflated EPS values
-  let cleanEpsSeries = (F.eps || []).slice();
-  if (F.ni_q && Array.isArray(F.ni_q)) {
-    const item = (typeof byCode !== 'undefined' && byCode.get) ? byCode.get(code) : null;
-    const stockPx = item ? (item.px || 1000) : 1000;
-    let rawShares = null;
-    if (item && item.pf && item.eps && item.eps > 0) {
-      rawShares = (item.pf * 1e9) / item.eps;
-    }
-    if (cleanEpsSeries.some(v => v != null && Math.abs(v) > Math.max(2500, stockPx * 0.8))) {
-      if (rawShares && rawShares > 0) {
-        cleanEpsSeries = F.ni_q.map(ni => ni != null ? Math.round(((ni * 1e9) / rawShares) * 100) / 100 : null);
-      }
-    }
-  }
-
   const MET = {
-    eps: { a: cleanEpsSeries, n: 'EPS', u: ' IDR', d: 2 }, roe: { a: F.roe || [], n: 'ROE', u: '%', d: 2 },
+    eps: { a: F.eps || F.eps_ttm || [], n: 'EPS', u: ' IDR', d: 2 }, roe: { a: F.roe || [], n: 'ROE', u: '%', d: 2 },
     roa: { a: F.roa || [], n: 'ROA', u: '%', d: 2 }, npm_ttm: { a: F.npm_ttm || F.npm || [], n: 'Net Margin', u: '%', d: 2 },
     pe: { a: F.pe || F.per || [], n: 'P/E', u: '×', d: 2 }, pbv: { a: F.pbv || [], n: 'P/BV', u: '×', d: 2 },
   };

@@ -1175,7 +1175,7 @@ class BuildTerminalDataCommand extends Command
             'cfi_ttm' => array_values($cfiTTM),
             'cff_ttm' => array_values($cffTTM),
             'fcf_ttm' => array_values($fcfTTM),
-            'eps' => array_values($epsQArr),
+            'eps' => array_values($epsArr),
             'eps_ttm' => array_values($epsArr),
             'eps_q' => array_values($epsQArr),
             'bvps' => array_values($bvpsArr),
