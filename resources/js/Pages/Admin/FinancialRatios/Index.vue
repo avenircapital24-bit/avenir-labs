@@ -23,7 +23,8 @@ import {
     X,
     ExternalLink,
     Copy,
-    Check
+    Check,
+    Download
 } from 'lucide-vue-next';
 import Swal from 'sweetalert2';
 
@@ -832,6 +833,14 @@ const formatDate = (dateString) => {
             >
               <RefreshCw class="w-3.5 h-3.5" /> Reset
             </button>
+            <a
+              href="/admin/financial-ratios/export-missing"
+              target="_blank"
+              class="px-3.5 py-2 bg-emerald-950/80 border border-emerald-700/60 hover:bg-emerald-900 text-emerald-300 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
+              title="Download rekap Excel semua emiten dan kuartal yang belum diunggah"
+            >
+              <Download class="w-3.5 h-3.5" /> Download Rekap Missing (Excel)
+            </a>
           </div>
         </div>
 

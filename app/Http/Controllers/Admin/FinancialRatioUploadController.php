@@ -448,6 +448,108 @@ class FinancialRatioUploadController extends Controller
     }
 
     /**
+     * Export Excel Rekap Data Laporan Keuangan Missing / Belum Lengkap untuk 985 Emiten IDX.
+     */
+    public function exportMissing()
+    {
+        $stocks = DB::table('master_stocks')->select('code', 'name', 'sector', 'sub_industry')->orderBy('code')->get();
+        $financials = DB::table('emiten_financials')
+            ->select('kode', 'year', 'quarter', 'period')
+            ->where('year', '>=', 2022)
+            ->where('year', '<=', 2026)
+            ->get()
+            ->groupBy(function($item) { return strtoupper(trim($item->kode)); });
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+
+        // Sheet 1: Rekap Status Emiten
+        $sheet1 = $spreadsheet->getActiveSheet();
+        $sheet1->setTitle('Rekap Status Emiten');
+        $headers1 = ['No', 'Kode Emiten', 'Nama Emiten', 'Sektor', 'Sub Industri', 'Status Data', 'Kuartal Terisi (dari 18)', 'Kuartal Kurang', 'Detail Kuartal Yang Belum Ada'];
+        $col = 'A';
+        foreach ($headers1 as $h) { $sheet1->setCellValue($col . '1', $h); $col++; }
+
+        // Sheet 2: Checklist File Perlu Upload
+        $sheet2 = $spreadsheet->createSheet();
+        $sheet2->setTitle('Checklist File Perlu Upload');
+        $headers2 = ['No', 'Kode Emiten', 'Nama Emiten', 'Tahun', 'Kuartal', 'Format Periode IDX', 'Rekomendasi Nama File Upload'];
+        $col = 'A';
+        foreach ($headers2 as $h) { $sheet2->setCellValue($col . '1', $h); $col++; }
+
+        $row1 = 2; $row2 = 2; $no1 = 1; $no2 = 1;
+
+        foreach ($stocks as $s) {
+            $code = strtoupper(trim($s->code));
+            $records = $financials->get($code, collect());
+            $existingQuarters = [];
+            foreach ($records as $r) {
+                $y = (int)$r->year;
+                $q = (int)$r->quarter;
+                if ($q < 1 || $q > 4) {
+                    if (preg_match('/Q([1-4])/i', (string)$r->quarter, $m)) $q = (int)$m[1];
+                    elseif (preg_match('/Q([1-4])/i', (string)$r->period, $m)) $q = (int)$m[1];
+                }
+                if ($q >= 1 && $q <= 4) {
+                    $existingQuarters["{$y}-Q{$q}"] = true;
+                }
+            }
+
+            $missingQuarters = [];
+            for ($y = 2022; $y <= 2026; $y++) {
+                $maxQ = ($y === 2026) ? 2 : 4;
+                for ($q = 1; $q <= $maxQ; $q++) {
+                    $key = "{$y}-Q{$q}";
+                    if (!isset($existingQuarters[$key])) {
+                        $roman = ['I', 'II', 'III', 'Tahunan'][$q - 1];
+                        $qLabel = ['Q1', 'Q2', 'Q3', 'Q4 (Tahunan)'][$q - 1];
+                        $filename = "FinancialStatement-{$y}-{$roman}-{$code}.xlsx";
+
+                        $missingQuarters[] = "{$y} Q{$q}";
+
+                        $sheet2->setCellValue('A' . $row2, $no2++);
+                        $sheet2->setCellValue('B' . $row2, $code);
+                        $sheet2->setCellValue('C' . $row2, $s->name);
+                        $sheet2->setCellValue('D' . $row2, $y);
+                        $sheet2->setCellValue('E' . $row2, $qLabel);
+                        $sheet2->setCellValue('F' . $row2, $roman);
+                        $sheet2->setCellValue('G' . $row2, $filename);
+                        $row2++;
+                    }
+                }
+            }
+
+            $filledCount = count($existingQuarters);
+            $missingCount = count($missingQuarters);
+            $status = 'Lengkap (18/18)';
+            if ($filledCount === 0) $status = 'Kosong (0/18)';
+            elseif ($missingCount > 0) $status = "Belum Lengkap ({$filledCount}/18)";
+
+            $sheet1->setCellValue('A' . $row1, $no1++);
+            $sheet1->setCellValue('B' . $row1, $code);
+            $sheet1->setCellValue('C' . $row1, $s->name);
+            $sheet1->setCellValue('D' . $row1, $s->sector ?? '-');
+            $sheet1->setCellValue('E' . $row1, $s->sub_industry ?? '-');
+            $sheet1->setCellValue('F' . $row1, $status);
+            $sheet1->setCellValue('G' . $row1, $filledCount);
+            $sheet1->setCellValue('H' . $row1, $missingCount);
+            $sheet1->setCellValue('I' . $row1, implode(', ', $missingQuarters));
+            $row1++;
+        }
+
+        foreach (range('A', 'I') as $c) $sheet1->getColumnDimension($c)->setAutoSize(true);
+        foreach (range('A', 'G') as $c) $sheet2->getColumnDimension($c)->setAutoSize(true);
+
+        $fileName = 'Audit_Laporan_Keuangan_Missing_Avenir_' . date('Ymd_His') . '.xlsx';
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+        
+        return response()->streamDownload(function() use ($writer) {
+            $writer->save('php://output');
+        }, $fileName, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    /**
      * Return detail data keuangan dan log penarikan API Sectors untuk 1 emiten.
      */
     public function sectorsEmitenDetail(string $code)

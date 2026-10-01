@@ -179,6 +179,18 @@ class ProcessFinancialRatioUploadJob implements ShouldQueue
                 'log_message'   => "Berhasil memproses {$upserted} record data rasio keuangan.",
             ]);
 
+            // Hapus otomatis riwayat failed sebelumnya dengan nama file yang sama saat re-upload berhasil
+            $oldFailed = FinancialRatioUpload::where('filename', $this->filename)
+                ->where('id', '!=', $upload->id)
+                ->where('status', 'failed')
+                ->get();
+            foreach ($oldFailed as $fRecord) {
+                if ($fRecord->file_path && \Illuminate\Support\Facades\Storage::disk('local')->exists($fRecord->file_path)) {
+                    @\Illuminate\Support\Facades\Storage::disk('local')->delete($fRecord->file_path);
+                }
+                $fRecord->delete();
+            }
+
             Log::info("ProcessFinancialRatioUploadJob: Selesai upload ID {$this->uploadId}");
             
             RebuildTerminalDataJob::dispatch('financial_ratio_upload');

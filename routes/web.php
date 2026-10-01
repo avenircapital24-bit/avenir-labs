@@ -369,6 +369,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         // Financial Ratios Uploads & Sectors API Sync
         Route::get('/financial-ratios', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'index'])->name('financial-ratios.index');
+        Route::get('/financial-ratios/export-missing', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'exportMissing'])->name('financial-ratios.export-missing');
         Route::post('/financial-ratios', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'store'])->name('financial-ratios.store');
         Route::delete('/financial-ratios/clear-failed', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'clearFailed'])->name('financial-ratios.clear-failed');
         Route::delete('/financial-ratios/{id}', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'destroy'])->name('financial-ratios.destroy');
