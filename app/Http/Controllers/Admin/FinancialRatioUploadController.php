@@ -53,6 +53,7 @@ class FinancialRatioUploadController extends Controller
             'total_uploads'  => FinancialRatioUpload::count(),
             'total_records'  => FinancialRatioUpload::where('status', 'completed')->sum('total_records'),
             'total_emitens'  => DB::table('emiten_financials')->distinct('kode')->count('kode'),
+            'total_failed'   => FinancialRatioUpload::where('status', 'failed')->count(),
         ];
 
         // ----------------------------------------------------
@@ -365,6 +366,17 @@ class FinancialRatioUploadController extends Controller
 
         foreach ($files as $file) {
             $filename = $file->getClientOriginalName();
+
+            // Auto-cleanup: jika file dengan nama yang sama sudah ada di riwayat (terutama yang failed / duplikat),
+            // hapus file fisik dan record lamanya terlebih dahulu agar riwayat failed tidak menumpuk saat re-upload.
+            $existingUploads = FinancialRatioUpload::where('filename', $filename)->get();
+            foreach ($existingUploads as $old) {
+                if ($old->file_path && Storage::disk('local')->exists($old->file_path)) {
+                    @Storage::disk('local')->delete($old->file_path);
+                }
+                $old->delete();
+            }
+
             $path = $file->store('financial-ratios-uploads', 'local');
             $fullPath = Storage::disk('local')->path($path);
 
@@ -402,6 +414,24 @@ class FinancialRatioUploadController extends Controller
         }
 
         return back()->with('success', "{$processedCount} file rasio keuangan berhasil diunggah dan sedang diproses di background. Silakan refresh halaman ini beberapa saat lagi untuk melihat hasilnya.");
+    }
+
+    /**
+     * Hapus semua riwayat upload yang berstatus failed beserta file fisiknya di storage.
+     */
+    public function clearFailed()
+    {
+        $failedUploads = FinancialRatioUpload::where('status', 'failed')->get();
+        $count = $failedUploads->count();
+
+        foreach ($failedUploads as $upload) {
+            if ($upload->file_path && Storage::disk('local')->exists($upload->file_path)) {
+                @Storage::disk('local')->delete($upload->file_path);
+            }
+            $upload->delete();
+        }
+
+        return back()->with('success', "{$count} riwayat file gagal berhasil dibersihkan.");
     }
 
     public function destroy($id)

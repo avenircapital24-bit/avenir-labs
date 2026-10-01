@@ -189,6 +189,38 @@ const deleteUpload = (id) => {
     });
 };
 
+const clearAllFailed = () => {
+    Swal.fire({
+        title: 'Bersihkan Semua File Gagal?',
+        text: 'Semua riwayat upload berstatus Failed akan dihapus dari riwayat dan file fisiknya akan dibersihkan.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#ef4444',
+        cancelButtonColor: '#374151',
+        confirmButtonText: 'Ya, Bersihkan Semua!',
+        cancelButtonText: 'Batal',
+        background: '#121c19',
+        color: '#ffffff',
+    }).then((result) => {
+        if (result.isConfirmed) {
+            router.delete(route('admin.financial-ratios.clear-failed'), {
+                preserveScroll: true,
+                onSuccess: () => {
+                    Swal.fire({
+                        title: 'Berhasil Dibersihkan!',
+                        text: 'Semua riwayat file berstatus gagal berhasil dihapus.',
+                        icon: 'success',
+                        timer: 2000,
+                        showConfirmButton: false,
+                        background: '#121c19',
+                        color: '#ffffff',
+                    });
+                }
+            });
+        }
+    });
+};
+
 // Trigger Single Ticker Sync
 const triggerSingleSync = (tickerToSync = null) => {
     const targetTicker = (tickerToSync || singleTickerInput.value).toUpperCase().trim();
@@ -434,7 +466,7 @@ const formatDate = (dateString) => {
       <!-- =================================================== -->
       <template v-if="activeTab === 'ratios'">
         <!-- Stats Grid -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
           <div class="bg-[#121614] border border-slate-800 rounded-xl p-5 shadow-sm flex items-center gap-4">
             <div class="p-3 bg-emerald-500/10 rounded-lg text-emerald-500">
               <FileText class="w-6 h-6" />
@@ -451,7 +483,7 @@ const formatDate = (dateString) => {
             </div>
             <div>
               <p class="text-xs text-slate-400 font-medium font-sans">Total Record Ter-import</p>
-              <h3 class="text-xl font-bold text-white mt-0.5 font-mono">{{ stats.total_records.toLocaleString('id-ID') }}</h3>
+              <h3 class="text-xl font-bold text-white mt-0.5 font-mono">{{ (stats.total_records || 0).toLocaleString('id-ID') }}</h3>
             </div>
           </div>
 
@@ -463,6 +495,27 @@ const formatDate = (dateString) => {
               <p class="text-xs text-slate-400 font-medium">Total Emiten Terdaftar</p>
               <h3 class="text-xl font-bold text-white mt-0.5 font-mono">{{ stats.total_emitens }} Emiten</h3>
             </div>
+          </div>
+
+          <div class="bg-[#121614] border border-slate-800 rounded-xl p-5 shadow-sm flex items-center justify-between">
+            <div class="flex items-center gap-4">
+              <div class="p-3 bg-rose-500/10 rounded-lg text-rose-500">
+                <AlertCircle class="w-6 h-6" />
+              </div>
+              <div>
+                <p class="text-xs text-slate-400 font-medium">Upload Gagal (Failed)</p>
+                <h3 class="text-xl font-bold text-rose-400 mt-0.5 font-mono">{{ stats.total_failed || 0 }}</h3>
+              </div>
+            </div>
+            <button
+              v-if="(stats.total_failed || 0) > 0"
+              @click="clearAllFailed"
+              class="px-2.5 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 rounded-lg text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer"
+              title="Bersihkan semua file gagal"
+            >
+              <Trash2 class="w-3.5 h-3.5" />
+              <span>Bersihkan</span>
+            </button>
           </div>
         </div>
 
@@ -574,6 +627,16 @@ const formatDate = (dateString) => {
                 title="Reset Filter"
               >
                 <RefreshCw class="w-3.5 h-3.5" />
+              </button>
+
+              <button
+                v-if="(stats?.total_failed || 0) > 0 || statusFilter === 'failed'"
+                @click="clearAllFailed"
+                class="px-3 py-2 bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/30 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shadow-sm ml-1"
+                title="Hapus semua riwayat file berstatus failed"
+              >
+                <Trash2 class="w-3.5 h-3.5" />
+                <span>Bersihkan Failed {{ stats?.total_failed ? `(${stats.total_failed})` : '' }}</span>
               </button>
             </div>
           </div>
