@@ -949,18 +949,18 @@ class BuildTerminalDataCommand extends Command
             $po[] = $poVal;
             $as[] = $asVal;
             $cash[] = $cashVal;
-            $rec[] = $f->accounts_receivable !== null ? (float)$f->accounts_receivable : null;
+            $rec[] = (isset($f->accounts_receivable) && $f->accounts_receivable !== null) ? (float)$f->accounts_receivable : ((isset($f->receivables) && $f->receivables !== null) ? (float)$f->receivables : null);
             $inv[] = $invVal;
-            $currAssets[] = $f->current_assets !== null ? (float)$f->current_assets : null;
-            $nonCurrAssets[] = $f->non_current_assets !== null ? (float)$f->non_current_assets : null;
+            $currAssets[] = (isset($f->current_assets) && $f->current_assets !== null) ? (float)$f->current_assets : null;
+            $nonCurrAssets[] = (isset($f->non_current_assets) && $f->non_current_assets !== null) ? (float)$f->non_current_assets : null;
             $lb[] = $lbVal;
             $selling_expenses[] = $sellEx > 0 ? $sellEx : null;
             $general_admin_expenses[] = $gaEx > 0 ? $gaEx : null;
             $interest_expense[] = $interestExpense > 0 ? $interestExpense : null;
             $depreciation[] = $depreciationVal;
             $rev_segments[] = [];
-            $shortTermLiab[] = $f->short_term_liabilities !== null ? (float)$f->short_term_liabilities : null;
-            $longTermLiab[] = $f->long_term_liabilities !== null ? (float)$f->long_term_liabilities : null;
+            $shortTermLiab[] = (isset($f->short_term_liabilities) && $f->short_term_liabilities !== null) ? (float)$f->short_term_liabilities : null;
+            $longTermLiab[] = (isset($f->long_term_liabilities) && $f->long_term_liabilities !== null) ? (float)$f->long_term_liabilities : null;
             $debt[] = $debtVal;
             $eq[] = $eqVal;
             $cfo[] = $cfoVal;
@@ -975,11 +975,11 @@ class BuildTerminalDataCommand extends Command
             }
             $shArr[] = $rawShares;
 
-            $bvpsVal = $f->bvps !== null ? (float)$f->bvps : null;
+            $bvpsVal = (isset($f->bvps) && $f->bvps !== null) ? (float)$f->bvps : null;
             if ($bvpsVal === null && $rawShares > 0 && $eqVal > 0) {
                 $bvpsVal = round(($eqVal * 1e9) / $rawShares, 2);
             }
-            if ($bvpsVal === null && $stock->book_value > 0) {
+            if ($bvpsVal === null && isset($stock->book_value) && (float)$stock->book_value > 0) {
                 $bvpsVal = (float)$stock->book_value;
             }
             $bvpsArr[] = $bvpsVal;
@@ -1139,8 +1139,8 @@ class BuildTerminalDataCommand extends Command
             $annCfi[] = $toB($af->investing_cash_flow, $annCurr, $af->year, $annUnit, $af);
             $annCff[] = $toB($af->financing_cash_flow, $annCurr, $af->year, $annUnit, $af);
             $annCapex[] = $toB($af->capex, $annCurr, $af->year, $annUnit, $af);
-            $annEps[] = $af->eps !== null ? round((float)$af->eps * $annRate, 2) : null;
-            $annBvps[] = $af->bvps !== null ? round((float)$af->bvps * $annRate, 2) : null;
+            $annEps[] = (isset($af->eps) && $af->eps !== null) ? round((float)$af->eps * $annRate, 2) : null;
+            $annBvps[] = (isset($af->bvps) && $af->bvps !== null) ? round((float)$af->bvps * $annRate, 2) : null;
 
             $rB = end($annRev) ?: null;
             $nB = end($annNi) ?: null;
