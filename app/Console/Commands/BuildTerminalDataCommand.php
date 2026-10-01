@@ -351,7 +351,8 @@ class BuildTerminalDataCommand extends Command
 
                 if ($fBuy == 0 && $fSell == 0 && $fNet == 0 && !empty($dayBrokers)) {
                     foreach ($dayBrokers as $dB) {
-                        if (in_array($dB['code'], $foreignBrokerCodes)) {
+                        $mTag = strtoupper($dB['m'] ?? 'RG');
+                        if (($mTag === 'RG' || $mTag === 'ALL') && in_array($dB['code'], $foreignBrokerCodes)) {
                             $fBuy += $dB['bval'];
                             $fSell += $dB['sval'];
                         }

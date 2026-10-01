@@ -143,18 +143,24 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
             $bar->setMessage("{$code} ({$dStr})");
 
             if ($fresh) {
-                DB::table('broker_summaries')
+                $delQ = DB::table('broker_summaries')
                     ->where('kode', $code)
-                    ->where('date', $dStr)
-                    ->where('market', $market)
-                    ->delete();
+                    ->where('date', $dStr);
+                if ($market !== 'ALL') {
+                    $delQ->where('market', $market);
+                }
+                $delQ->delete();
             } else {
                 // Pre-check data lokal: Jika data broker summary tanggal & market tersebut sudah ada, skip request API
-                $alreadyExists = DB::table('broker_summaries')
+                $alreadyExistsQ = DB::table('broker_summaries')
                     ->where('kode', $code)
-                    ->where('date', $dStr)
-                    ->where('market', $market)
-                    ->exists();
+                    ->where('date', $dStr);
+                if ($market !== 'ALL') {
+                    $alreadyExistsQ->where('market', $market);
+                } else {
+                    $alreadyExistsQ->whereIn('market', ['RG', 'NG', 'TN', 'ALL']);
+                }
+                $alreadyExists = $alreadyExistsQ->exists();
 
                 if ($alreadyExists) {
                     $skippedExisting++;
