@@ -5196,6 +5196,9 @@ function drawFlow(tk) {
   const mMode = FLOW.marketMode || 'ALL';
   const iMode = FLOW.investorMode || 'ALL';
 
+  const reg = (D0 && D0.registry) || (typeof BROKER_REG !== 'undefined' ? BROKER_REG : {});
+  const originOf = c => { const r = reg[c] || (typeof BROKER_REG !== 'undefined' ? BROKER_REG[c] : null); if (!r) return 'unknown'; return (r.origin || 'unknown').toLowerCase(); };
+
   const filterBrokers = (brokersList) => {
     if (!brokersList || !brokersList.length) return [];
     let list = [];
@@ -5264,8 +5267,6 @@ function drawFlow(tk) {
 
   const B = v => v == null ? '—' : (Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + ' T' : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2) + ' B' : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + ' M' : Math.abs(v) >= 1e3 ? (v / 1e3).toFixed(1) + ' K' : Math.round(v).toLocaleString('en-US'));
   const nf = (v, d = 0) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
-  const reg = D.registry || (typeof BROKER_REG !== 'undefined' ? BROKER_REG : {});
-  const originOf = c => { const r = reg[c] || (typeof BROKER_REG !== 'undefined' ? BROKER_REG[c] : null); if (!r) return 'unknown'; return (r.origin || 'unknown').toLowerCase(); };
   const cohortOf = c => { const r = reg[c] || (typeof BROKER_REG !== 'undefined' ? BROKER_REG[c] : null); if (!r) return 'mixed'; return (r.cohort || 'mixed').toLowerCase(); };
   const colOf = c => { const o = originOf(c); return o === 'foreign' ? C.red : (o === 'bumn' ? C.grn : (o === 'domestic' ? C.pur : C.mut)); };
 
