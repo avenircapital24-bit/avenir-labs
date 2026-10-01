@@ -1998,6 +1998,18 @@ table.rsk-stat.fl-sum.fl-pl{min-width:0;width:100%}
   .chd .h {
     font-size: 9.5px !important;
   }
+  .chd-act {
+    position: relative !important;
+    width: 100% !important;
+    display: flex !important;
+    justify-content: flex-start !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    margin-top: 4px !important;
+  }
+  .chd-act > div {
+    margin-left: 0 !important;
+  }
 
   /* Hero & Tape */
   header.hero {
