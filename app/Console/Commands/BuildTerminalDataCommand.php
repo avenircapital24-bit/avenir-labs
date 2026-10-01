@@ -287,28 +287,12 @@ class BuildTerminalDataCommand extends Command
                 ->where('date', '>=', '2023-01-01')
                 ->get();
 
-            // Prioritaskan row market 'ALL' per (tanggal, broker) jika tersedia
-            $groupedByDate = [];
-            foreach ($rawBs as $r) {
-                $d = substr((string)$r->date, 0, 10);
-                $bCode = strtoupper(trim((string)$r->broker_code));
-                $m = strtoupper(trim((string)($r->market ?? 'RG')));
-                $groupedByDate[$d][$bCode][$m] = $r;
-            }
-
+            // Pertahankan seluruh record pasar (RG, NG, TN, ALL) per tanggal dan broker
             $bsRows = [];
-            foreach ($groupedByDate as $d => $brokers) {
-                foreach ($brokers as $bCode => $markets) {
-                    if (isset($markets['ALL'])) {
-                        $bsRows[] = $markets['ALL'];
-                    } else {
-                        foreach ($markets as $r) {
-                            $bsRows[] = $r;
-                        }
-                    }
-                }
+            foreach ($rawBs as $r) {
+                $bsRows[] = $r;
             }
-            unset($rawBs, $groupedByDate);
+            unset($rawBs);
 
             $ffRows = \Illuminate\Support\Facades\Schema::hasTable('foreign_flow_daily') 
                 ? DB::table('foreign_flow_daily')->whereIn('kode', $targetCodes)->where('date', '>=', '2023-01-01')->get()
@@ -323,6 +307,7 @@ class BuildTerminalDataCommand extends Command
                 $d = substr((string)$bRow->date, 0, 10);
                 $allBrokerSummaries[$d][] = [
                     'code'  => strtoupper(trim((string)$bRow->broker_code)),
+                    'm'     => strtoupper(trim((string)($bRow->market ?? 'RG'))),
                     'bval'  => (float)($bRow->buy_value ?? 0),
                     'sval'  => (float)($bRow->sell_value ?? 0),
                     'blot'  => (float)($bRow->buy_lot ?? 0),

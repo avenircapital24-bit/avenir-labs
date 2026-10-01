@@ -3897,7 +3897,9 @@ const FLOW = {
   agg: { sum: 0, dist: 0, cal: 0, pl: 0, smi: 0 },
   plmode: 'all',
   netMode: true,
-  sumNet: true
+  sumNet: true,
+  marketMode: 'ALL',
+  investorMode: 'ALL'
 };
 
 function _flClear() {
@@ -5191,10 +5193,64 @@ function drawFlow(tk) {
 
   let activeDay = (D0 && D0.daily && _i >= 0) ? D0.daily[_i] : null;
 
+  const mMode = FLOW.marketMode || 'ALL';
+  const iMode = FLOW.investorMode || 'ALL';
+
+  const filterBrokers = (brokersList) => {
+    if (!brokersList || !brokersList.length) return [];
+    let list = [];
+    if (mMode === 'ALL') {
+      const hasExplicitAll = brokersList.some(b => (b.m || b.market || '').toUpperCase() === 'ALL');
+      if (hasExplicitAll) {
+        list = brokersList.filter(b => (b.m || b.market || '').toUpperCase() === 'ALL');
+      } else {
+        const gMap = new Map();
+        brokersList.forEach(b => {
+          const cur = gMap.get(b.code) || {
+            code: b.code, m: 'ALL', market: 'ALL',
+            bval: 0, sval: 0, blot: 0, slot: 0, bfreq: 0, sfreq: 0
+          };
+          cur.bval += b.bval || 0;
+          cur.sval += b.sval || 0;
+          cur.blot += b.blot || 0;
+          cur.slot += b.slot || 0;
+          cur.bfreq += b.bfreq || 0;
+          cur.sfreq += b.sfreq || 0;
+          gMap.set(b.code, cur);
+        });
+        list = [...gMap.values()].map(a => ({
+          ...a,
+          bavg: a.blot ? (a.bval / (a.blot * 100)) : null,
+          savg: a.slot ? (a.sval / (a.slot * 100)) : null
+        }));
+      }
+    } else {
+      list = brokersList.filter(b => (b.m || b.market || 'RG').toUpperCase() === mMode);
+    }
+
+    if (iMode !== 'ALL') {
+      list = list.filter(b => {
+        const orig = originOf(b.code);
+        return iMode === 'F' ? (orig === 'foreign') : (orig !== 'foreign');
+      });
+    }
+    return list;
+  };
+
+  const filteredDaily = D0.daily.slice(0, _i + 1).map(day => ({
+    ...day,
+    brokers: filterBrokers(day.brokers || [])
+  }));
+
+  const filteredActiveDay = activeDay ? {
+    ...activeDay,
+    brokers: filterBrokers(activeDay.brokers || [])
+  } : (filteredDaily.length ? filteredDaily[filteredDaily.length - 1] : null);
+
   const D = (!D0 || _i < 0) ? D0 : Object.assign({}, D0, {
-    daily: D0.daily.slice(0, _i + 1),
+    daily: filteredDaily,
     foreign: (D0.foreign || []).slice(0, _i + 1),
-    day: activeDay,
+    day: filteredActiveDay,
     range: { start: D0.daily[0].date, end: (activeDay ? activeDay.date : D0.daily[_i].date), sessions: _i + 1 },
   });
   if (!D || !D.daily || !D.daily.length) return;
@@ -5259,11 +5315,35 @@ function drawFlow(tk) {
     const el = $(id); if (!el) return;
     el.innerHTML = rngChip(kunci, tk) +
       (kunci === 'ringkas'
-        ? `<button class="net-sw${FLOW.sumNet ? ' on' : ''}" id="flNetSw" ` +
-          `title="tampilkan nilai bersih tiap broker">Net<i></i></button>`
+        ? `<div style="display:inline-flex;align-items:center;gap:6px;margin-left:8px;flex-wrap:wrap">` +
+          `<select id="flInvestorSel" class="fl-sel" style="background:#161b22;color:#d0d7de;border:1px solid #30363d;padding:2px 8px;border-radius:6px;font-size:11px;cursor:pointer">` +
+            `<option value="ALL" ${FLOW.investorMode === 'ALL' ? 'selected' : ''}>All Investor</option>` +
+            `<option value="F" ${FLOW.investorMode === 'F' ? 'selected' : ''}>Foreign</option>` +
+            `<option value="D" ${FLOW.investorMode === 'D' ? 'selected' : ''}>Domestic</option>` +
+          `</select>` +
+          `<select id="flMarketSel" class="fl-sel" style="background:#161b22;color:#d0d7de;border:1px solid #30363d;padding:2px 8px;border-radius:6px;font-size:11px;cursor:pointer">` +
+            `<option value="ALL" ${FLOW.marketMode === 'ALL' ? 'selected' : ''}>Semua Pasar (ALL)</option>` +
+            `<option value="RG" ${FLOW.marketMode === 'RG' ? 'selected' : ''}>Pasar Reguler (RG)</option>` +
+            `<option value="NG" ${FLOW.marketMode === 'NG' ? 'selected' : ''}>Pasar Nego (NG)</option>` +
+            `<option value="TN" ${FLOW.marketMode === 'TN' ? 'selected' : ''}>Pasar Tunai (TN)</option>` +
+          `</select>` +
+          `<button class="net-sw${FLOW.sumNet ? ' on' : ''}" id="flNetSw" title="tampilkan nilai bersih tiap broker">Net<i></i></button>` +
+          `</div>`
         : '');
     wireRngChip(kunci, tk);
   });
+  if ($('flInvestorSel')) {
+    $('flInvestorSel').onchange = (e) => {
+      FLOW.investorMode = e.target.value;
+      drawFlow(FLOW.active);
+    };
+  }
+  if ($('flMarketSel')) {
+    $('flMarketSel').onchange = (e) => {
+      FLOW.marketMode = e.target.value;
+      drawFlow(FLOW.active);
+    };
+  }
   if ($('flNetSw')) {
     $('flNetSw').onclick = (e) => {
       e.preventDefault();
