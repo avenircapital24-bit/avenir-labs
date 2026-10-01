@@ -389,15 +389,15 @@ select:focus,input.rng:focus{border-color:var(--amber)}
 .tog.on .sw{background:var(--green)}
 .tog.on .sw:after{left:14px}
 
-/* ===== SQUARE SEGMENTED CONTROLS (DESK BRIEF STYLE) ===== */
+/* ===== ROUNDED SEGMENTED CONTROLS (DESK BRIEF STYLE) ===== */
 .ch-grp, .ft-tabs, .tabs, .rsk-toggle, .toggle-group, .presets, .own-toggle, .fs-toggle-grp, .cr {
   display: inline-flex !important;
   align-items: center !important;
   gap: 1px !important;
-  padding: 2px !important;
+  padding: 3px !important;
   background: #09100e !important;
   border: 1px solid #23322d !important;
-  border-radius: 0 !important;
+  border-radius: 8px !important;
   margin-bottom: 12px !important;
   max-width: 100% !important;
   overflow-x: auto !important;
@@ -412,7 +412,7 @@ select:focus,input.rng:focus{border-color:var(--amber)}
 .ch-grp button, .ft-tabs button, .tb, .pz, .rsk-toggle button, .toggle-group button, .own-toggle button, .fs-btn, .cr button {
   background: transparent;
   border: none !important;
-  border-radius: 0 !important;
+  border-radius: 6px !important;
   color: var(--text-dim, #8fa09a) !important;
   font-family: var(--mono) !important;
   font-size: 11px !important;
@@ -440,8 +440,8 @@ select:focus,input.rng:focus{border-color:var(--amber)}
   background: var(--green, #35d06f) !important;
   color: #001b0b !important;
   font-weight: 700 !important;
-  box-shadow: none !important;
-  border-radius: 0 !important;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.2) !important;
+  border-radius: 6px !important;
 }
 
 /* Accent basis toggles (TTM / Kuartal / Range / Periods / Levels) */
@@ -449,8 +449,8 @@ select:focus,input.rng:focus{border-color:var(--amber)}
   background: var(--amber, #f6c247) !important;
   color: #001b0b !important;
   font-weight: 700 !important;
-  box-shadow: none !important;
-  border-radius: 0 !important;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.2) !important;
+  border-radius: 6px !important;
 }
 
 /* ===== HR & VL-INFO CONTROLS (QUANT & DISTRIBUTION CARDS) ===== */
