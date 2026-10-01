@@ -30,7 +30,7 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
 - **`docs/PRD/310826/PRD-Avenir-Kinerja.pdf`**: Baca ini WAJIB jika Anda mengerjakan atau mengubah fitur **Watchlist (Simulasi Portofolio & Kartu Kinerja Konsensus)** (Versi 29 Agustus 2026).
 - **`docs/PRD/avenir-terminal/quant/PRD_Tab_Quant_Avenir_Terminal-1.pdf`**: Baca ini WAJIB jika Anda mengerjakan atau mengubah fitur **Avenir Terminal Tab Quant (`/desk-brief/terminal` tab QT)**. Dokumen ini berisi spesifikasi proyeksi Monte Carlo, volatilitas, risiko ekor, uji random walk, pola musiman, serta rumus GARCH-t dan UI/UX acuan.
 - **`docs/PRD/avenir-terminal/technical-dan-risk/PRD_Distribusi_Return_Harian-1.pdf`**: Baca ini WAJIB jika Anda mengerjakan atau mengubah fitur **Avenir Terminal Tab Technical & Risk (Kartu Distribusi Return Harian)**. Dokumen ini berisi spesifikasi histogram, perhitungan return harian, penanganan aksi korporasi, kurva normal pembanding, serta UI/UX acuan.
-- **`docs/PRD/avenir-terminal/flow/PRD_Avenir_Smart_Money_dan_Intensitas_Broker_v2.pdf` & `docs/PRD/avenir-terminal/flow/Avenir-Terminal-63.html`**: Baca ini WAJIB jika Anda mengerjakan atau mengubah fitur **Avenir Terminal Tab Flow (Smart Money & Intensitas Broker)**. Dokumen ini berisi spesifikasi panel Smart Money (Foreign, Institusi, Retail) dan Intensitas Transaksi (Top Broker Beli/Jual) beserta UI/UX acuan.
+- **`docs/PRD/avenir-terminal/flow/PRD_Avenir_Smart_Money_dan_Intensitas_Broker_v3_1.pdf` & `docs/PRD/avenir-terminal/flow/Avenir-Terminal-63.html`**: Baca ini WAJIB jika Anda mengerjakan atau mengubah fitur **Avenir Terminal Tab Flow (Smart Money & Intensitas Broker)**. Dokumen ini berisi spesifikasi SME v3.2 (LPM Varian 3: Big Money + Asing - Ritel, Koreksi Double-Counting D_t, Wyckoff Phase Engine 7 Fase dengan Konfirmasi 5 Sesi, Dow Theory Swing, Lensa Sisi Lawan, B1T 7 Emiten) dan Intensitas Transaksi (Top Broker Beli/Jual) beserta UI/UX acuan.
 
 
 - **`docs/22-Avenir-Terminal-Data-Mapping.md`**: Baca ini WAJIB jika Anda mengerjakan atau memverifikasi fitur **Avenir Terminal** (`/desk-brief/terminal`). Dokumen ini berisi pemetaan lengkap 1-arah setiap modul/komponen Avenir Terminal terhadap tabel database MySQL (`emiten_financials`, `stock_prices`, `foreign_flow_daily`, `master_stocks`) dan asal halaman/file upload Excel di Panel Admin (`/admin/master-stock`, `/admin/financial-ratios`, `/admin/eod-uploads`).
@@ -178,6 +178,35 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
       2. **`Insider`** (`insiderPane`): Menggabungkan seluruh data pergerakan kepemilikan $\ge 5\%$ harian dan kepemilikan $1\%$ bulanan dari KSEI serta format keterbukaan informasi transaksi pemegang saham besar / direksi / komisaris (POJK 4/2024).
       3. **`Grup Konglomerasi`** (`groupPane`): Pemetaan afiliasi kepemilikan emiten dalam kelompok konglomerat besar.
     - **Tab Nonaktif yang Dihapus**: Tab *Profil Emiten*, *Investor Institusi*, *Jaringan Tersembunyi*, *Klasifikasi Investor*, *Domestik vs Asing*, *Penelusuran Proxy*, dan *Metodologi* telah dihilangkan dari antarmuka pengguna demi efisiensi dan fokus analisis.
+
+16. **Aturan Spesifikasi PRD v3.1 Tab Flow (Avenir Smart Money & Intensitas Broker - `PRD_Avenir_Smart_Money_dan_Intensitas_Broker_v3_1.pdf`)**:
+    - **Rumus LPM Varian 3 (SME v3.2 Engine Utama)**:
+      - `BP_t^{(3)} = (N_t + A_t - R_t - D_t) / ADV20_t`
+      - $N_t$: Net transaksi kelompok big money (tiket $\ge 1.5\times$ pasar & partisipasi $\ge 1\%$ nilai).
+      - $A_t$: Net transaksi 21 institusi asing (`AG, AH, AI, AK, BB, BK, BQ, CP, DP, DR, FS, GI, HD, KK, KZ, RX, TP, XA, YP, YU, ZP`).
+      - $R_t$: Net transaksi 5 broker ritel (`DD, PP, QA, XC, XL`).
+      - $D_t$: Koreksi *double-counting* agar setiap broker dihitung tepat satu kali.
+      - $LPM_t = \text{EMA}_{10}(\sum \text{batas}(BP_k^{(3)}))$.
+    - **Varian 1 (Big Money Saja - Pembanding & Fallback)**:
+      - `BP_t^{(1)} = N_t / ADV20_t`. Ditampilkan sebagai garis putus-putus toska via chip `LPM big money saja`, serta otomatis menjadi fallback jika data kohort asing/ritel gagal dimuat.
+    - **Kontrol Chip Layer Grafik & Sumbu**:
+      - `LPM` (Varian 3, garis utuh toska 1px) — Default ON
+      - `LPM big money saja` (Varian 1, garis putus toska 1px) — Default OFF
+      - `Average cost` (Garis jingga 1px) — Default ON
+      - `Intensitas harian` (Panel logaritma 2-arah) — Default ON
+      - `MA 20/60` (MA20 kuning, MA60 ungu putus) — Default ON
+      - `Struktur Dow` (Label HH/HL/LH/LL swing terkonfirmasi) — Default ON
+      - `Asing & ritel` (Net kumulatif asing [biru] & ritel [ungu putus]) — Default OFF
+      - `Fase Wyckoff` (Pita 5px di tepi atas grafik) — Default ON
+    - **Mesin Fase Wyckoff (7 Fase dengan Konfirmasi 5 Sesi)**:
+      - 7 Fase Wyckoff: Distribusi, Akumulasi, Re-akumulasi, Re-distribusi, Markup, Markdown, Transisi.
+      - **Aturan Meredam Whipsaw**: Fase baru WAJIB bertahan selama **5 sesi berturut-turut** sebelum resmi berubah di judul dan grafik.
+    - **Kartu Sisi Lawan (Lensa Asing vs Ritel - Kartu 4)**:
+      - Menampilkan akumulasi 20-sesi komponen Asing, Ritel, dan Big Money (% ADV & Rp).
+      - Menampilkan indikator relasi (*searah* / *berlawanan*) dan catatan kuning jika $|asing| \ge 50\%$ ADV dan berlawanan arah dengan Big Money.
+    - **Emiten B1T (Broker Summary 1 Tahun)**:
+      - 7 Emiten utama: `BBKP, BOBA, AWAN, BKSL, BMHS, BRAM, BALI` (serta `AADI`).
+      - Memiliki data broker summary 1 tahun penuh, harga dari Avenir, tab Flow dan Quant bekerja 100% penuh.
 
 **PENTING**: Jika instruksi dari pengguna kurang jelas atau Anda ragu mengenai struktur data, selesaikan dengan bertanya terlebih dahulu. Selalu berikan jawaban megenai analisa yang singkat, padat, dan langsung ke inti.
 
