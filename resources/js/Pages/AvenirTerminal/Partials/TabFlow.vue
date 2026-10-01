@@ -28,11 +28,13 @@ function scrollCard(targetId, direction) {
         <div class="sme-status" id="smeStatus"></div>
         <div class="sme-chips" id="smeChip" role="group" aria-label="Lapisan grafik">
           <span class="sme-tetap"><i style="background:#22c98d"></i><i style="background:#ff5c72;margin-left:-3px"></i>Harga</span>
-          <button type="button" data-l="lpm" aria-pressed="true"><i class="garis" style="background:#2fb5a5"></i>LPM big money</button>
+          <button type="button" data-l="lpm" aria-pressed="true"><i class="garis" style="background:#2fb5a5"></i>LPM</button>
           <button type="button" data-l="avg" aria-pressed="true"><i class="garis" style="background:#e8873a"></i>Average cost</button>
           <button type="button" data-l="int" aria-pressed="true"><i class="bt"></i>Intensitas harian</button>
+          <button type="button" data-l="inv" aria-pressed="true"><i class="bt" style="background:#2fb5a5"></i>Inventory big money</button>
           <button type="button" data-l="ma" aria-pressed="true"><i class="garis" style="background:#f2c14e"></i>MA 20/60</button>
           <button type="button" data-l="dow" aria-pressed="true"><i style="background:none;width:auto;height:auto;font-style:normal;font-size:9px;color:#22c98d">HH</i>Struktur Dow</button>
+          <button type="button" data-l="kohort" aria-pressed="false"><i class="garis" style="background:linear-gradient(90deg,#4d9fff 0 50%,#c792ea 50%)"></i>Asing & ritel</button>
           <button type="button" data-l="fase" aria-pressed="true"><i class="bt" style="background:linear-gradient(90deg,#22c98d 0 33%,#4d9fff 33% 66%,#ff9f43 66%)"></i>Fase Wyckoff</button>
           <span class="sme-tetap"><i style="background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.2)"></i>Fase sideways</span>
         </div>
@@ -40,6 +42,10 @@ function scrollCard(targetId, direction) {
         <div id="smeIntWrap">
           <div class="sme-intjudul">Intensitas harian big money <span><b style="color:#22c98d">↑ net beli</b> <b style="color:#ff5c72">↓ net jual</b><em class="sme-intket"> · panjang = aktivitas dibanding kebiasaan 60 sesi (skala log, garis putus = 1×)</em></span></div>
           <div class="rsk-cw sme-int2"><canvas id="smeInt"></canvas></div>
+        </div>
+        <div id="smeInvWrap">
+          <div class="sme-intjudul">Inventory big money <span><b style="color:#2fb5a5">lot (perkiraan)</b><em class="sme-intket"> · net lot kelompok sejak awal data, tidak pernah negatif; garis putus = average cost (sumbu kanan)</em></span></div>
+          <div class="rsk-cw sme-inv2"><canvas id="smeInv"></canvas></div>
         </div>
         <div class="sme-fase-leg" id="smeFaseLeg"></div>
 

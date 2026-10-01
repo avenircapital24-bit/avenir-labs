@@ -1098,9 +1098,10 @@ class BuildTerminalDataCommand extends Command
                 $roaArr[$k] = round(($netProfitTTM / $as[$k]) * 100, 2);
             }
 
-            // P/E Ratio WAJIB TTM (Harga / EPS TTM)
-            if (isset($pxArr[$k]) && $pxArr[$k] > 0 && $epsTTMVal !== null && $epsTTMVal > 0 && ($netProfitTTM === null || $netProfitTTM > 0)) {
-                $calcPer = round($pxArr[$k] / $epsTTMVal, 2);
+            // P/E Ratio WAJIB TTM (Harga / EPS TTM), fallback to annualized EPS Q jika data TTM awal belum 4 kuartal
+            $calcEpsForPe = ($epsTTMVal !== null && $epsTTMVal > 0) ? $epsTTMVal : (($epsQVal !== null && $epsQVal > 0) ? ($epsQVal * 4) : null);
+            if (isset($pxArr[$k]) && $pxArr[$k] > 0 && $calcEpsForPe !== null && $calcEpsForPe > 0) {
+                $calcPer = round($pxArr[$k] / $calcEpsForPe, 2);
                 $perArr[$k] = ($calcPer <= 500) ? $calcPer : null;
             } else {
                 $perArr[$k] = null;
@@ -1214,7 +1215,7 @@ class BuildTerminalDataCommand extends Command
             'cfi_ttm' => array_values($cfiTTM),
             'cff_ttm' => array_values($cffTTM),
             'fcf_ttm' => array_values($fcfTTM),
-            'eps' => array_values($epsArr),
+            'eps' => array_values($epsQArr),
             'eps_ttm' => array_values($epsArr),
             'eps_q' => array_values($epsQArr),
             'bvps' => array_values($bvpsArr),
