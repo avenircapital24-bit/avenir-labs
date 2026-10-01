@@ -795,12 +795,12 @@ class BuildTerminalDataCommand extends Command
                 }
 
                 // Fallback heuristik absolut jika target equity tidak tersedia
-                if ($refEq >= 1e11) {
-                    return round($f / 1e9, 2); // Full IDR
-                } elseif ($refEq >= 5e8) {
-                    return round($f / 1e6, 2); // Ribuan IDR
-                } elseif ($refEq >= 1e5) {
-                    return round($f / 1e3, 2); // Jutaan IDR
+                if ($refEq >= 1e9) {
+                    return round($f / 1e9, 2); // Full IDR (>= 1 Miliar IDR)
+                } elseif ($refEq >= 1e6) {
+                    return round($f / 1e6, 2); // Ribuan IDR (>= 1 Juta Ribuan IDR)
+                } elseif ($refEq >= 1e3) {
+                    return round($f / 1e3, 2); // Jutaan IDR (>= 1 Ribu Jutaan IDR)
                 }
                 return round($f, 2); // Miliaran IDR
             };

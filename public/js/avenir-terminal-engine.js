@@ -11070,7 +11070,7 @@ function valSeries(code) {
     return {
       t:   getFilingReleaseDate(pStr),
       eps: (epsTtmSeries && epsTtmSeries[i] != null && isFinite(epsTtmSeries[i])) ? epsTtmSeries[i] : null,
-      bv:  (F.bv && F.bv[i] != null && isFinite(F.bv[i])) ? F.bv[i] : null,
+      bv:  ((F.bvps && F.bvps[i] != null && isFinite(F.bvps[i])) ? F.bvps[i] : ((F.bv && F.bv[i] != null && isFinite(F.bv[i])) ? F.bv[i] : null)),
       // sl = revenue per share TTM (dalam Miliar IDR / jumlah saham dalam unit lembar → perlu konversi)
       // rev_ttm dalam Miliar IDR, sh dalam unit lembar → rev per share = rev_ttm*1e9 / sh (IDR/lembar)
       sl:  (revVal != null && shVal != null && shVal > 0) ? (revVal * 1e9 / shVal) : null,
