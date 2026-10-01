@@ -898,10 +898,7 @@ class BuildTerminalDataCommand extends Command
             $cffVal = $getStandaloneVal($f, 'financing_cash_flow');
             $capexVal = abs((float)($getStandaloneVal($f, 'capex') ?? 0));
 
-            $fcfVal = $getStandaloneVal($f, 'free_cash_flow');
-            if ($fcfVal === null && $cfoVal !== null) {
-                $fcfVal = round($cfoVal - $capexVal, 2);
-            }
+            $fcfVal = ($cfoVal !== null) ? round($cfoVal - ($capexVal ?? 0), 2) : $getStandaloneVal($f, 'free_cash_flow');
 
             $rev[] = $revVal;
             $gp[] = $gpVal;
