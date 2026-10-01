@@ -12,7 +12,7 @@ use PhpOffice\PhpSpreadsheet\Shared\Date;
 
 class BrokerSummaryImport implements ToModel, WithHeadingRow, WithBatchInserts, WithChunkReading
 {
-    public function __construct(public ?string $defaultDate = null)
+    public function __construct(public ?string $defaultDate = null, public string $defaultMarket = 'RG')
     {
     }
 
@@ -64,7 +64,7 @@ class BrokerSummaryImport implements ToModel, WithHeadingRow, WithBatchInserts, 
 
         $buyBroker = $row['buy'] ?? $row['by'] ?? $row['buyer'] ?? $row['broker_buy'] ?? null;
         $sellBroker = $row['sell'] ?? $row['sl'] ?? $row['seller'] ?? $row['broker_sell'] ?? null;
-        $market = strtoupper(trim((string)($row['market'] ?? $row['pasar'] ?? $row['jenis_pasar'] ?? 'RG')));
+        $market = strtoupper(trim((string)($row['market'] ?? $row['pasar'] ?? $row['jenis_pasar'] ?? $this->defaultMarket)));
 
         // Side-by-side Stockbit format (Buy broker on left, Sell broker on right)
         if ($buyBroker || $sellBroker) {

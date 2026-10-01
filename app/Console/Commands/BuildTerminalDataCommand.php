@@ -1156,13 +1156,13 @@ class BuildTerminalDataCommand extends Command
                     }
                 }
 
-                // Kalkulasi EPS mutlak menggunakan Laba TTM / Lembar Saham
+                // Gunakan EPS bawaan dari data provider jika tersedia, jika kosong baru hitung mutlak
                 $epsVal = null;
-                if ($ttmPo !== null && $rawShares > 0) {
-                    $epsVal = round(($ttmPo * 1e9) / $rawShares, 2);
-                }
-                if ($epsVal === null && isset($f->eps) && $f->eps !== null) {
+                if (isset($f->eps) && $f->eps !== null) {
                     $epsVal = (float)$f->eps;
+                }
+                if ($epsVal === null && $ttmPo !== null && $rawShares > 0) {
+                    $epsVal = round(($ttmPo * 1e9) / $rawShares, 2);
                 }
 
                 $bvpsVal = $f->bvps !== null ? (float)$f->bvps : null;
@@ -1460,10 +1460,10 @@ class BuildTerminalDataCommand extends Command
                     $shCount = round((abs($netProfitTTM) * 1e9) / (float)$stock->eps);
                 }
 
-                $epsTTMVal = null;
-                if ($shCount > 0 && $netProfitTTM !== null) {
+                $epsTTMVal = isset($epsArr[$k]) && $epsArr[$k] !== null ? (float)$epsArr[$k] : null;
+                if ($epsTTMVal === null && $shCount > 0 && $netProfitTTM !== null) {
                     $epsTTMVal = round(($netProfitTTM * 1e9) / $shCount, 2);
-                    $epsArr[$k] = $epsTTMVal; // Replace EPS with EPS TTM so it's unified
+                    $epsArr[$k] = $epsTTMVal; // Save calculated EPS TTM
                 }
                 $effectiveEps = $epsTTMVal !== null ? $epsTTMVal : ($epsArr[$k] ?? null);
 

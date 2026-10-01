@@ -920,13 +920,15 @@ class EodUploadController extends Controller
         $request->validate([
             'file' => 'required|file|mimes:xlsx,xls,csv|max:51200',
             'date' => 'nullable|date',
+            'market' => 'nullable|in:RG,NG,TN',
         ]);
 
         try {
             $file = $request->file('file');
             $defaultDate = $request->input('date');
+            $defaultMarket = $request->input('market', 'RG');
 
-            \Maatwebsite\Excel\Facades\Excel::import(new \App\Imports\BrokerSummaryImport($defaultDate), $file);
+            \Maatwebsite\Excel\Facades\Excel::import(new \App\Imports\BrokerSummaryImport($defaultDate, $defaultMarket), $file);
 
             try {
                 Artisan::call('terminal:build-data');

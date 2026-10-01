@@ -95,6 +95,7 @@ const submitUpload = () => {
 const brokerForm = useForm({
     file: null,
     date: '',
+    market: 'RG',
 });
 const brokerUploadError = ref(null);
 
@@ -1516,16 +1517,27 @@ const formatCurrency = (val) => {
                             </div>
 
                             <form @submit.prevent="submitBrokerUpload" class="flex flex-col md:flex-row gap-4 items-end">
-                                <div class="w-full md:w-1/3">
-                                    <label class="block text-xs font-semibold text-slate-300 mb-2">Tanggal Default (Opsional)</label>
+                                <div class="w-full md:w-1/4">
+                                    <label class="block text-xs font-semibold text-slate-300 mb-2">Tanggal Default</label>
                                     <input
                                         type="date"
                                         v-model="brokerForm.date"
                                         class="w-full bg-[#181d1a] border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500"
                                     />
                                 </div>
+                                <div class="w-full md:w-1/4">
+                                    <label class="block text-xs font-semibold text-slate-300 mb-2">Pasar (Market)</label>
+                                    <select
+                                        v-model="brokerForm.market"
+                                        class="w-full bg-[#181d1a] border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500"
+                                    >
+                                        <option value="RG">RG (Reguler Only)</option>
+                                        <option value="NG">NG (Nego Only)</option>
+                                        <option value="TN">TN (Tunai Only)</option>
+                                    </select>
+                                </div>
                                 <div class="w-full md:flex-1">
-                                    <label class="block text-xs font-semibold text-slate-300 mb-2">File Excel / CSV Broker Summary</label>
+                                    <label class="block text-xs font-semibold text-slate-300 mb-2">File Excel / CSV</label>
                                     <input
                                         type="file"
                                         id="broker-file-upload"
@@ -1537,10 +1549,10 @@ const formatCurrency = (val) => {
                                 <button
                                     type="submit"
                                     :disabled="brokerForm.processing"
-                                    class="w-full md:w-auto px-6 py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded-lg transition-colors flex items-center justify-center gap-2 disabled:opacity-50 text-sm shadow-md"
+                                    class="w-full md:w-auto px-6 py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded-lg transition-colors flex items-center justify-center gap-2 disabled:opacity-50 text-sm shadow-md whitespace-nowrap"
                                 >
-                                    <Upload class="w-4 h-4" />
-                                    {{ brokerForm.processing ? 'Mengunggah...' : 'Upload Excel' }}
+                                    <Upload class="w-4 h-4 shrink-0" />
+                                    {{ brokerForm.processing ? 'Proses...' : 'Upload Excel' }}
                                 </button>
                             </form>
                         </div>
