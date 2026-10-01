@@ -1113,7 +1113,7 @@ class BuildTerminalDataCommand extends Command
                 $divArr[] = $f->dividend_per_share !== null ? (float)$f->dividend_per_share : null;
                 $payoutArr[] = $f->payout_ratio !== null ? (float)$f->payout_ratio : null;
                 $yieldArr[] = $f->dividend_yield !== null ? (float)$f->dividend_yield : null;
-                $rawShares = $f->shares_outstanding ? (float)$f->shares_outstanding : ($shares ? (float)$shares : null);
+                $rawShares = ($shares && (float)$shares > 0) ? (float)$shares : ($f->shares_outstanding ? (float)$f->shares_outstanding : null);
                 if ($rawShares && $rawShares < 1000) {
                     $rawShares = $rawShares * 1e9;
                 } elseif ($rawShares && $rawShares < 1000000) {
