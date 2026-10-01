@@ -686,6 +686,13 @@ class BuildTerminalDataCommand extends Command
             $npmArr = [];
             $roeArr = [];
             $roaArr = [];
+            $shArr = [];
+            $divArr = [];
+            $payoutArr = [];
+            $yieldArr = [];
+            $perArr = [];
+            $pbvArr = [];
+            $derArr = [];
             // Hitung perkiraan lembar saham & Book Value presisi untuk acuan skala finansial emiten
             $shares = $latestSharesMap[$code] ?? null;
             if (!$shares) {
