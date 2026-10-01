@@ -677,84 +677,41 @@ class BuildTerminalDataCommand extends Command
             return 16000.0;
         };
 
-        $toB = function ($val, $curr = 'IDR', $year = null, $unit = null, $record = null) use ($getUsdRate, $shares, $stockBv, $targetEquity) {
-            if ($val === null) return null;
-            $f = (float)$val;
-            $abs = abs($f);
-            if ($abs == 0) return 0.0;
-
-            $unitLower = strtolower(trim((string)$unit));
-            $isUsd = str_contains(strtolower((string)$curr), 'usd') || str_contains(strtolower((string)$curr), 'dollar');
-
-            $multiplier = null; 
-            if (str_contains($unitLower, 'billion') || str_contains($unitLower, 'miliar') || $unitLower === 'b') {
-                $multiplier = 1e9;
-            } elseif (str_contains($unitLower, 'million') || str_contains($unitLower, 'juta') || $unitLower === 'm') {
-                $multiplier = 1e6;
-            } elseif (str_contains($unitLower, 'thousand') || str_contains($unitLower, 'ribu') || $unitLower === 'k') {
-                $multiplier = 1e3;
-            }
-
-            if ($isUsd) {
-                $rate = (isset($record->exchange_rate) && (float)$record->exchange_rate > 0) 
-                        ? (float)$record->exchange_rate 
-                        : $getUsdRate($year);
-                
-                $usdFull = 0;
-                if ($multiplier !== null) {
-                    $usdFull = $f * $multiplier;
-                } else {
-                    if ($abs >= 1e6) {
-                        $usdFull = $f;
-                    } elseif ($abs >= 50) {
-                        $usdFull = $f * 1e3;
-                    } else {
-                        $usdFull = $f * 1e6;
-                    }
-                }
-                $idrFull = $usdFull * $rate;
-                return round($idrFull / 1e9, 2);
-            }
-
-            if ($multiplier !== null) {
-                $idrFull = $f * $multiplier;
-                return round($idrFull / 1e9, 2);
-            }
-
-            if ($targetEquity > 0) {
-                $ratioToTarget = $abs / $targetEquity;
-                if ($ratioToTarget >= 0.05 && $ratioToTarget <= 20.0) {
-                    return round($f / 1e9, 2);
-                }
-                $ratioThousand = ($abs * 1e3) / $targetEquity;
-                if ($ratioThousand >= 0.05 && $ratioThousand <= 20.0) {
-                    return round(($f * 1e3) / 1e9, 2);
-                }
-                $ratioMillion = ($abs * 1e6) / $targetEquity;
-                if ($ratioMillion >= 0.05 && $ratioMillion <= 20.0) {
-                    return round(($f * 1e6) / 1e9, 2);
-                }
-            }
-
-            if ($abs >= 1e11) {
-                return round($f / 1e9, 2);
-            } elseif ($abs >= 1e8) {
-                return round(($f * 1e3) / 1e9, 2);
-            } elseif ($abs >= 1e5) {
-                return round(($f * 1e6) / 1e9, 2);
-            } elseif ($abs >= 100) {
-                return round($f, 2);
-            } else {
-                return round($f, 2);
-            }
-        };
-
-        $allFinConverted = [];
-        foreach ($allFinancials as $fItem) {
-            $fClone = clone $fItem;
+        $convertRecordFields = function ($fClone) use ($getUsdRate) {
             $curr = $fClone->currency ?? 'IDR';
             $unit = $fClone->unit ?? null;
             $year = $fClone->year;
+            $unitLower = strtolower(trim((string)$unit));
+            $isUsd = str_contains(strtolower((string)$curr), 'usd') || str_contains(strtolower((string)$curr), 'dollar');
+
+            // Detect row-level scale factor
+            $anchorVal = abs((float)($fClone->total_assets ?: ($fClone->total_equity ?: ($fClone->revenue ?: 0))));
+            $rowScale = 1.0;
+            if ($isUsd) {
+                if ($anchorVal >= 1e6) {
+                    $rowScale = 1.0; // full USD
+                } elseif ($anchorVal >= 50) {
+                    $rowScale = 1e-3; // in thousand USD
+                } else {
+                    $rowScale = 1e-6; // in million USD
+                }
+            } else {
+                if (str_contains($unitLower, 'billion') || str_contains($unitLower, 'miliar') || $unitLower === 'b') {
+                    $rowScale = 1.0;
+                } elseif (str_contains($unitLower, 'million') || str_contains($unitLower, 'juta') || $unitLower === 'm') {
+                    $rowScale = 1e3;
+                } elseif (str_contains($unitLower, 'thousand') || str_contains($unitLower, 'ribu') || $unitLower === 'k') {
+                    $rowScale = 1e6;
+                } elseif ($anchorVal >= 1e15) {
+                    $rowScale = 1e12; // Scaled full IDR
+                } elseif ($anchorVal >= 1e11) {
+                    $rowScale = 1e9;  // Full IDR
+                } elseif ($anchorVal >= 1e7) {
+                    $rowScale = 1e3;  // Jutaan IDR
+                } else {
+                    $rowScale = 1.0;  // Miliaran IDR
+                }
+            }
 
             $fieldsToConvert = [
                 'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax', 
@@ -769,10 +726,35 @@ class BuildTerminalDataCommand extends Command
 
             foreach ($fieldsToConvert as $fld) {
                 if (isset($fClone->$fld) && $fClone->$fld !== null) {
-                    $fClone->$fld = $toB($fClone->$fld, $curr, $year, $unit, $fClone);
+                    $f = (float)$fClone->$fld;
+                    if ($f == 0) {
+                        $fClone->$fld = 0.0;
+                        continue;
+                    }
+                    if ($isUsd) {
+                        $rate = (isset($fClone->exchange_rate) && (float)$fClone->exchange_rate > 0) 
+                                ? (float)$fClone->exchange_rate 
+                                : $getUsdRate($year);
+                        $usdFull = ($rowScale > 0) ? ($f / $rowScale) : $f;
+                        $fClone->$fld = round(($usdFull * $rate) / 1e9, 2);
+                    } else {
+                        $fAbs = abs($f);
+                        if ($fAbs >= 1e15 && $rowScale < 1e12) {
+                            $fClone->$fld = round($f / 1e12, 2);
+                        } elseif ($fAbs >= 1e11 && $rowScale < 1e9) {
+                            $fClone->$fld = round($f / 1e9, 2);
+                        } else {
+                            $fClone->$fld = round($f / $rowScale, 2);
+                        }
+                    }
                 }
             }
-            $allFinConverted[] = $fClone;
+            return $fClone;
+        };
+
+        $allFinConverted = [];
+        foreach ($allFinancials as $fItem) {
+            $allFinConverted[] = $convertRecordFields(clone $fItem);
         }
 
         $getQuarterNum = function ($f) {
@@ -792,26 +774,7 @@ class BuildTerminalDataCommand extends Command
 
         $annByYear = [];
         foreach ($annualItemsForCode as $aItem) {
-            $aClone = clone $aItem;
-            $curr = $aClone->currency ?? 'IDR';
-            $unit = $aClone->unit ?? null;
-            $year = $aClone->year;
-            $fieldsToConvert = [
-                'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax', 
-                'net_profit', 'net_profit_parent', 'total_assets', 'cash_and_equivalents', 
-                'inventory', 'accounts_receivable', 'current_assets', 'non_current_assets', 
-                'total_liabilities', 'short_term_liabilities', 'long_term_liabilities', 
-                'interest_bearing_debt', 'total_equity', 'selling_expenses', 
-                'general_admin_expenses', 'interest_expense', 'depreciation', 
-                'operating_cash_flow', 'investing_cash_flow', 'financing_cash_flow', 
-                'capex', 'free_cash_flow'
-            ];
-            foreach ($fieldsToConvert as $fld) {
-                if (isset($aClone->$fld) && $aClone->$fld !== null) {
-                    $aClone->$fld = $toB($aClone->$fld, $curr, $year, $unit, $aClone);
-                }
-            }
-            $annByYear[$year] = $aClone;
+            $annByYear[$aItem->year] = $convertRecordFields(clone $aItem);
         }
 
         $flowFieldsToUnaccumulate = [
@@ -1120,26 +1083,26 @@ class BuildTerminalDataCommand extends Command
         $annAs = []; $annCash = []; $annLb = []; $annEq = []; $annCfo = []; $annCfi = []; $annCff = [];
         $annCapex = []; $annEps = []; $annBvps = []; $annNpm = [];
 
-        foreach ($annualItems as $af) {
+        foreach ($annualItems as $afRaw) {
+            $af = $convertRecordFields(clone $afRaw);
             $annLabels[] = "FY " . substr((string)$af->year, -2);
             $annCurr = $af->currency ?? 'IDR';
-            $annUnit = $af->unit ?? null;
             $annRate = (str_contains(strtolower((string)$annCurr), 'usd')) ? $getUsdRate($af->year) : 1.0;
 
-            $annRev[] = $toB($af->revenue, $annCurr, $af->year, $annUnit, $af);
-            $annGp[] = $toB($af->gross_profit, $annCurr, $af->year, $annUnit, $af);
-            $annOp[] = $toB($af->operating_profit, $annCurr, $af->year, $annUnit, $af);
-            $annEbt[] = $toB($af->profit_before_tax, $annCurr, $af->year, $annUnit, $af);
-            $annNi[] = $toB($af->net_profit, $annCurr, $af->year, $annUnit, $af);
-            $annPo[] = $toB($af->net_profit_parent, $annCurr, $af->year, $annUnit, $af) ?: end($annNi);
-            $annAs[] = $toB($af->total_assets, $annCurr, $af->year, $annUnit, $af);
-            $annCash[] = $toB($af->cash_and_equivalents, $annCurr, $af->year, $annUnit, $af);
-            $annLb[] = $toB($af->total_liabilities, $annCurr, $af->year, $annUnit, $af);
-            $annEq[] = $toB($af->total_equity, $annCurr, $af->year, $annUnit, $af);
-            $annCfo[] = $toB($af->operating_cash_flow, $annCurr, $af->year, $annUnit, $af);
-            $annCfi[] = $toB($af->investing_cash_flow, $annCurr, $af->year, $annUnit, $af);
-            $annCff[] = $toB($af->financing_cash_flow, $annCurr, $af->year, $annUnit, $af);
-            $annCapex[] = $toB($af->capex, $annCurr, $af->year, $annUnit, $af);
+            $annRev[] = $af->revenue;
+            $annGp[] = $af->gross_profit;
+            $annOp[] = $af->operating_profit;
+            $annEbt[] = $af->profit_before_tax;
+            $annNi[] = $af->net_profit;
+            $annPo[] = $af->net_profit_parent ?: end($annNi);
+            $annAs[] = $af->total_assets;
+            $annCash[] = $af->cash_and_equivalents;
+            $annLb[] = $af->total_liabilities;
+            $annEq[] = $af->total_equity;
+            $annCfo[] = $af->operating_cash_flow;
+            $annCfi[] = $af->investing_cash_flow;
+            $annCff[] = $af->financing_cash_flow;
+            $annCapex[] = $af->capex;
             $annEps[] = (isset($af->eps) && $af->eps !== null) ? round((float)$af->eps * $annRate, 2) : null;
             $annBvps[] = (isset($af->bvps) && $af->bvps !== null) ? round((float)$af->bvps * $annRate, 2) : null;
 
