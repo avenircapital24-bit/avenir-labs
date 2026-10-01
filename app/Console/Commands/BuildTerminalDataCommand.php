@@ -758,10 +758,12 @@ class BuildTerminalDataCommand extends Command
                     return round($idrFull / 1e9, 2);
                 }
 
-                // Hitung target equity spesifik untuk record ini (jika ada BVPS & shares pada record)
+                // Hitung target equity / Market Cap untuk acuan skala presisi
+                $latestPx = $latestPriceMap[$code] ?? (float)($stock->price ?? 0);
                 $recBv = isset($record->bvps) && (float)$record->bvps > 0 ? (float)$record->bvps : $stockBv;
                 $recShares = isset($record->shares_outstanding) && (float)$record->shares_outstanding > 0 ? (float)$record->shares_outstanding : $shares;
                 $recTargetEq = ($recBv > 0 && $recShares > 0) ? ($recBv * $recShares) : $targetEquity;
+                $mcapFull = ($latestPx > 0 && $recShares > 0) ? ($latestPx * $recShares) : 0;
 
                 // Tentukan reference scale value dari total_equity, total_assets, atau revenue
                 $refEq = 0;
@@ -776,33 +778,41 @@ class BuildTerminalDataCommand extends Command
                 }
                 if ($refEq == 0) $refEq = $abs;
 
-                // Jika target equity diketahui, bandingkan rasio untuk deteksi skala unit
+                // 1. Jika target equity spesifik (BVPS * Shares) tersedia, gunakan perbandingan rasio
                 if ($recTargetEq > 0 && $refEq > 0) {
                     $r = $refEq / $recTargetEq;
                     if ($r >= 0.05) {
-                        // Full IDR -> Dibagi 1 Miliar
-                        return round($f / 1e9, 2);
+                        return round($f / 1e9, 2); // Full IDR
                     } elseif ($r >= 5e-5) {
-                        // Ribuan IDR (Thousand) -> Dibagi 1 Juta
-                        return round($f / 1e6, 2);
+                        return round($f / 1e6, 2); // Ribuan IDR
                     } elseif ($r >= 5e-8) {
-                        // Jutaan IDR (Million) -> Dibagi 1 Ribu
-                        return round($f / 1e3, 2);
+                        return round($f / 1e3, 2); // Jutaan IDR
                     } else {
-                        // Miliaran IDR (Billion) -> Sudah dalam Miliar
-                        return round($f, 2);
+                        return round($f, 2); // Miliaran IDR
                     }
                 }
 
-                // Fallback heuristik absolut jika target equity tidak tersedia
+                // 2. Heuristik bertingkat berpatokan pada Market Cap
+                $r = ($mcapFull > 0) ? ($refEq / $mcapFull) : 0;
                 if ($refEq >= 1e9) {
-                    return round($f / 1e9, 2); // Full IDR (>= 1 Miliar IDR)
+                    if ($r >= 1e-4 || $refEq >= 1e11) {
+                        return round($f / 1e9, 2); // Full IDR (>= 1 Miliar Rupiah)
+                    }
+                    return round($f / 1e6, 2); // Ribuan IDR
                 } elseif ($refEq >= 1e6) {
-                    return round($f / 1e6, 2); // Ribuan IDR (>= 1 Juta Ribuan IDR)
+                    if ($r >= 1e-5) {
+                        return round($f / 1e6, 2); // Ribuan IDR
+                    }
+                    return round($f / 1e3, 2); // Jutaan IDR
                 } elseif ($refEq >= 1e3) {
-                    return round($f / 1e3, 2); // Jutaan IDR (>= 1 Ribu Jutaan IDR)
+                    if ($r >= 1e-5) {
+                        return round($f / 1e3, 2); // Jutaan IDR
+                    } elseif ($r >= 1e-8) {
+                        return round($f / 1e3, 2); // Jutaan IDR
+                    }
+                    return round($f, 2); // Miliaran IDR
                 }
-                return round($f, 2); // Miliaran IDR
+                return round($f, 2); // Miliaran IDR (< 1e3)
             };
 
             // 1. Pre-convert all quarterly & annual items into normalized IDR Miliar
