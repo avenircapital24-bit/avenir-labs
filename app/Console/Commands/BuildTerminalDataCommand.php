@@ -712,7 +712,7 @@ class BuildTerminalDataCommand extends Command
                 return 16000.0;
             };
 
-            $toB = function ($val, $curr = 'IDR', $year = null, $unit = null, $record = null) use ($getUsdRate, $shares, $stockBv, $targetEquity) {
+            $toB = function ($val, $curr = 'IDR', $year = null, $unit = null, $record = null) use ($getUsdRate, $shares, $stockBv, $targetEquity, $code, $latestPriceMap, $stock) {
                 if ($val === null) return null;
                 $f = (float)$val;
                 $abs = abs($f);
