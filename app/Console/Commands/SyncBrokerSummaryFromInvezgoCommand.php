@@ -219,18 +219,22 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
             ]
         );
 
-        $this->info("✅ Sync Broker Summary Invezgo Selesai.");
-
-        // ── Rebuild terminal dataset jika single ticker / beberapa emiten ───────
-        $uniqueCodes = array_unique(array_column($tasks, 'code'));
-        if (count($uniqueCodes) <= 5 && $inserted > 0) {
-            foreach ($uniqueCodes as $code) {
-                $this->info("Rebuilding terminal dataset untuk {$code}...");
-                try {
-                    \Illuminate\Support\Facades\Artisan::call('terminal:build-data', ['--ticker' => $code], $this->output);
-                } catch (\Throwable $e) {
-                    $this->warn("terminal:build-data gagal untuk {$code}: " . $e->getMessage());
-                }
+        // ── Catat ke api_sync_logs untuk pemantauan sisa kuota Invezgo ────────
+        if ($totalRequests > 0) {
+            try {
+                $creditsUsed = ($market === 'ALL') ? ($totalRequests * 3) : $totalRequests;
+                DB::table('api_sync_logs')->insert([
+                    'provider'     => 'invezgo',
+                    'endpoint'     => '/analysis/summary/stock',
+                    'status'       => 'success',
+                    'credits_used' => $creditsUsed,
+                    'started_at'   => Carbon::parse($startDate)->startOfDay(),
+                    'completed_at' => now(),
+                    'created_at'   => now(),
+                    'updated_at'   => now(),
+                ]);
+            } catch (\Throwable $e) {
+                Log::warning("Gagal menyimpan api_sync_logs Invezgo: " . $e->getMessage());
             }
         }
 

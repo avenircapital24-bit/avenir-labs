@@ -1414,9 +1414,11 @@ class BuildTerminalDataCommand extends Command
                 return null;
             };
 
+            $poTTM = [];
             for ($k = 0; $k < count($rev); $k++) {
                 $rT = $calcTTMField('revenue', $k);
                 $nT = $calcTTMField('net_profit', $k);
+                $pT = $calcTTMField('net_profit_parent', $k);
                 $gpT = $calcTTMField('gross_profit', $k);
                 $ebT = $calcTTMField('ebitda', $k);
                 $cfoT = $calcTTMField('operating_cash_flow', $k);
@@ -1426,6 +1428,7 @@ class BuildTerminalDataCommand extends Command
 
                 $revTTM[]    = ($rT !== null && $rT > 0) ? $rT : null;
                 $niTTM[]     = $nT;
+                $poTTM[]     = $pT !== null ? $pT : $nT;
                 $gpTTM[]     = $gpT;
                 $ebitdaTTM[] = $ebT;
                 $npmTTM[]    = ($rT !== null && $rT > 0 && $nT !== null) ? round(($nT / $rT) * 100, 2) : null;
@@ -1445,7 +1448,7 @@ class BuildTerminalDataCommand extends Command
 
             // Hitung Indikator Finansial TTM Dinamis (EPS TTM, ROE TTM, ROA TTM, PER TTM)
             for ($k = 0; $k < count($rev); $k++) {
-                $netProfitTTM = $niTTM[$k] ?? null;
+                $netProfitTTM = $poTTM[$k] ?? ($niTTM[$k] ?? null);
                 $shCount = $shArr[$k] ?? ($shares > 0 ? $shares : null);
                 if (!$shCount && isset($eq[$k]) && $eq[$k] > 0 && isset($stock->book_value) && (float)$stock->book_value > 0) {
                     $shCount = round(($eq[$k] * 1e9) / (float)$stock->book_value);
@@ -1459,6 +1462,7 @@ class BuildTerminalDataCommand extends Command
                     $epsTTMVal = round(($netProfitTTM * 1e9) / $shCount, 2);
                     $epsArr[$k] = $epsTTMVal; // Replace EPS with EPS TTM so it's unified
                 }
+                $effectiveEps = $epsTTMVal !== null ? $epsTTMVal : ($epsArr[$k] ?? null);
 
                 if (isset($eq[$k]) && $eq[$k] > 0 && $netProfitTTM !== null) {
                     $roeArr[$k] = round(($netProfitTTM / $eq[$k]) * 100, 2);
@@ -1468,8 +1472,8 @@ class BuildTerminalDataCommand extends Command
                 }
                 // P/E Ratio WAJIB TTM (Harga / EPS TTM) sesuai standar Stockbit (mencegah pembengkakan PE)
                 // Jika EPS TTM <= 0 atau Net Profit TTM <= 0, P/E adalah null (N/A)
-                if (isset($pxArr[$k]) && $pxArr[$k] > 0 && $epsTTMVal !== null && $epsTTMVal > 0 && ($netProfitTTM === null || $netProfitTTM > 0)) {
-                    $calcPer = round($pxArr[$k] / $epsTTMVal, 2);
+                if (isset($pxArr[$k]) && $pxArr[$k] > 0 && $effectiveEps !== null && $effectiveEps > 0 && ($netProfitTTM === null || $netProfitTTM > 0)) {
+                    $calcPer = round($pxArr[$k] / $effectiveEps, 2);
                     $perArr[$k] = ($calcPer <= 500) ? $calcPer : null;
                 } else {
                     $perArr[$k] = null;
