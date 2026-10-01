@@ -4706,7 +4706,50 @@ function smeLpmBroker(B, P) {
    LPM = EMA10(jumlah kumulatif BP). Inventory = akumulasi lot kelompok (ikut dibatasi),
    average cost = biaya rata-rata pada VWAP, DTE = inventory / (volume rata-rata 20 x p).
    Status memadukan arah LPM (kemiringan 5 sesi) dan kondisi harga 30 sesi.            */
-const SMEV3 = 'SME v3.0';
+function _smeKohortKode() {
+  return {
+    asing: ['AG','AH','AI','AK','BB','BK','BQ','CP','DP','DR','FS','GI','HD','KK','KZ','RX','TP','XA','YP','YU','ZP'],
+    ritel: ['DD','PP','QA','XC','XL']
+  };
+}
+
+const SMEV3 = 'SME v4.2';
+const SMEK = { data: {}, status: {} };
+async function smeKohortMuat(code) {
+  const kunci = 'avenir-sme-kohort-v4:' + code, hari = new Date().toLocaleDateString('sv-SE');
+  try { const x = JSON.parse(localStorage.getItem(kunci) || 'null'); if (x && x.hari === hari && x.KO) return x.KO; } catch (e) { }
+  const mcp = (window.claude && window.claude.use) ? await window.claude.use('mcp').catch(() => null) : null;
+  if (!mcp) throw { code: 'no_mcp' };
+  const k = code.replace(/[^A-Z0-9]/g, '');
+  const K = _smeKohortKode();
+  const aStr = K.asing.map(x => "'" + x + "'").join(',');
+  const rStr = K.ritel.map(x => "'" + x + "'").join(',');
+  const q = "SELECT CONCAT(DATE_FORMAT(date,'%Y-%m'), IF(DAY(date)<=15,'a','b')) blk, " +
+    "GROUP_CONCAT(CONCAT(DATE_FORMAT(date,'%y%m%d'),':',ROUND(asing/1e6,1),':',ROUND(ritel/1e6,1)) ORDER BY date SEPARATOR ',') s FROM (" +
+    "SELECT date, SUM(IF(broker_code IN ("+aStr+"), buy_value-sell_value, 0)) asing, SUM(IF(broker_code IN ("+rStr+"), buy_value-sell_value, 0)) ritel " +
+    "FROM broker_summaries WHERE kode='"+k+"' AND date >= DATE_SUB((SELECT MAX(date) FROM broker_summaries WHERE kode='"+k+"'), INTERVAL 730 DAY) GROUP BY date) x GROUP BY blk ORDER BY blk";
+  const rows = await _flavTanya(mcp, q);
+  const KO = { d: [], asing: [], ritel: [] };
+  rows.forEach(r => { const str = String(r.s || '');
+    str.split(',').forEach(x => { const a = x.split(':'); if (a.length < 3) return; const t = a[0];
+      KO.d.push('20' + t.slice(0, 2) + '-' + t.slice(2, 4) + '-' + t.slice(4, 6));
+      KO.asing.push(+a[1] * 1e6); KO.ritel.push(+a[2] * 1e6); }); });
+  if (!KO.d.length) throw { code: 'kosong' };
+  try { localStorage.setItem(kunci, JSON.stringify({ hari, KO })); } catch (e) { }
+  return KO;
+}
+function _smeKohortDariFlow(code) {
+  const D = (typeof FLOWDATA !== 'undefined') ? FLOWDATA[code] : null; if (!D || !D.daily || D.daily.length < 21) return null;
+  const K = _smeKohortKode(), KO = { d: [], asing: [], ritel: [] };
+  D.daily.forEach(x => {
+    KO.d.push(x.date.slice(0, 10)); let as = 0, rt = 0;
+    (x.b || []).forEach(b => { if (K.asing.includes(b.c)) as += b.v; if (K.ritel.includes(b.c)) rt += b.v; });
+    (x.s || []).forEach(b => { if (K.asing.includes(b.c)) as -= b.v; if (K.ritel.includes(b.c)) rt -= b.v; });
+    KO.asing.push(as); KO.ritel.push(rt);
+  });
+  return KO.d.length ? KO : null;
+}
+
 const SMEG = { data: {}, status: {} };
 const SME_K = 1.5, SME_PART = 0.01;
 async function smeGrupMuat(code) {
@@ -4715,21 +4758,32 @@ async function smeGrupMuat(code) {
   const mcp = (window.claude && window.claude.use) ? await window.claude.use('mcp').catch(() => null) : null;
   if (!mcp) throw { code: 'no_mcp' };
   const k = code.replace(/[^A-Z0-9]/g, '');
-  const q = "SELECT CONCAT(DATE_FORMAT(z.date,'%Y-%m'),IF(DAY(z.date)<=15,'a','b')) blk, GROUP_CONCAT(CONCAT(DATE_FORMAT(z.date,'%y%m%d'),':',ROUND(z.N/1e6,1),':',ROUND(z.NA),':',z.nb,':',z.np,':',ROUND(z.Gk/1e6,1),':',IFNULL(z.kd,'')) ORDER BY z.date SEPARATOR ',') s FROM (" +
+  const K = _smeKohortKode();
+  const aStr = K.asing.map(x => "'" + x + "'").join(',');
+  const rStr = K.ritel.map(x => "'" + x + "'").join(',');
+
+  const q = "SELECT CONCAT(DATE_FORMAT(z.date,'%Y-%m'), IF(DAY(z.date)<=15,'a','b')) blk, " +
+    "GROUP_CONCAT(CONCAT(DATE_FORMAT(z.date,'%y%m%d'),':',ROUND(z.N/1e6,1),':',ROUND(z.NA),':',z.nb,':',z.np,':',ROUND(z.Gk/1e6,1),':',ROUND(z.D/1e6,1),':',IFNULL(SUBSTRING_INDEX(z.kd,' ',6),'')) ORDER BY z.date SEPARATOR ',') s FROM (" +
     "SELECT q.date, SUM(IF(q.ok,q.B-q.S,0)) N, SUM(IF(q.ok,q.BL-q.SL,0)) NA, SUM(q.ok) nb, SUM(IF(q.ok AND q.B>q.S,1,0)) np, SUM(IF(q.ok,q.B+q.S,0)) Gk, " +
-    "GROUP_CONCAT(IF(q.ok,CONCAT(q.broker_code,IF(q.B>=q.S,'+','-')),NULL) ORDER BY ABS(q.B-q.S) DESC SEPARATOR ' ') kd FROM (" +
-    "SELECT r.date, r.broker_code, r.B, r.S, r.BL, r.SL, (r.g60/r.f60 >= " + SME_K + "*m.G60/m.F60 AND r.g60 >= " + SME_PART + "*m.G60) ok FROM (" +
-    "SELECT date, broker_code, buy_value B, sell_value S, buy_lot BL, sell_lot SL, SUM(buy_value+sell_value) OVER w g60, SUM(buy_freq+sell_freq) OVER w f60 FROM broker_summaries WHERE kode='" + k + "' " +
-    "WINDOW w AS (PARTITION BY broker_code ORDER BY date RANGE BETWEEN INTERVAL 90 DAY PRECEDING AND INTERVAL 1 DAY PRECEDING)) r JOIN (" +
-    "SELECT date, SUM(G) OVER w2 G60, SUM(F) OVER w2 F60, COUNT(*) OVER w2 n60 FROM (SELECT date, SUM(buy_value+sell_value) G, SUM(buy_freq+sell_freq) F FROM broker_summaries WHERE kode='" + k + "' GROUP BY date) tt " +
-    "WINDOW w2 AS (ORDER BY date RANGE BETWEEN INTERVAL 90 DAY PRECEDING AND INTERVAL 1 DAY PRECEDING)) m ON m.date=r.date " +
-    "WHERE r.f60>0 AND m.n60>=20 AND r.date >= DATE_SUB((SELECT MAX(date) FROM broker_summaries WHERE kode='" + k + "'), INTERVAL 730 DAY)) q GROUP BY q.date) z GROUP BY blk ORDER BY blk";
+    "SUM(IF(q.ok AND q.broker_code IN ("+aStr+"),q.B-q.S,0)) - SUM(IF(q.ok AND q.broker_code IN ("+rStr+"),q.B-q.S,0)) D, " +
+    "GROUP_CONCAT(IF(q.ok AND (q.B+q.S)>0, CONCAT(q.broker_code, IF(q.okA,'','*'), IF(q.B>=q.S,'+','-')), NULL) ORDER BY ABS(q.B-q.S) DESC SEPARATOR ' ') kd FROM (" +
+    "SELECT x.*, IF(x.okA OR x.memB,1,0) ok FROM (" +
+    "SELECT r.date, r.broker_code, r.B, r.S, r.BL, r.SL, IFNULL(r.g60/r.f60 >= 1.5*m.G60/m.F60 AND r.g60 >= 0.01*m.G60, 0) okA, " +
+    "IFNULL(MAX(r.fB) OVER (PARTITION BY r.broker_code ORDER BY r.date RANGE BETWEEN INTERVAL 28 DAY PRECEDING AND CURRENT ROW), 0) memB FROM (" +
+    "SELECT b.date, b.broker_code, b.buy_value B, b.sell_value S, b.buy_lot BL, b.sell_lot SL, SUM(b.buy_value+b.sell_value) OVER w g60, SUM(b.buy_freq+b.sell_freq) OVER w f60, " +
+    "(b.broker_code NOT IN ("+rStr+") AND (b.buy_freq+b.sell_freq)>0 AND (b.buy_value+b.sell_value) >= 3*d.Gd/d.Fd*(b.buy_freq+b.sell_freq) AND (b.buy_value+b.sell_value) >= 0.05*d.Gd) fB " +
+    "FROM broker_summaries b JOIN (SELECT date, SUM(buy_value+sell_value) Gd, SUM(buy_freq+sell_freq) Fd FROM broker_summaries WHERE kode='"+k+"' GROUP BY date) d ON d.date=b.date " +
+    "WHERE b.kode='"+k+"' WINDOW w AS (PARTITION BY b.broker_code ORDER BY b.date RANGE BETWEEN INTERVAL 90 DAY PRECEDING AND INTERVAL 1 DAY PRECEDING)) r LEFT JOIN (" +
+    "SELECT date, SUM(G) OVER w2 G60, SUM(F) OVER w2 F60 FROM (SELECT date, SUM(buy_value+sell_value) G, SUM(buy_freq+sell_freq) F FROM broker_summaries WHERE kode='"+k+"' GROUP BY date) tt " +
+    "WINDOW w2 AS (ORDER BY date RANGE BETWEEN INTERVAL 90 DAY PRECEDING AND INTERVAL 1 DAY PRECEDING)) m ON m.date=r.date) x) q " +
+    "WHERE q.date >= DATE_SUB((SELECT MAX(date) FROM broker_summaries WHERE kode='"+k+"'), INTERVAL 730 DAY) GROUP BY q.date) z GROUP BY blk ORDER BY blk";
+
   const rows = await _flavTanya(mcp, q);
-  const G = { d: [], N: [], NA: [], nb: [], np: [], gk: [], kd: [], sumber: 'avenir' };
+  const G = { d: [], N: [], NA: [], nb: [], np: [], gk: [], kd: [], D: [], sumber: 'avenir' };
   rows.forEach(r => { const str = String(r.s || ''); if (str.length >= 1020) throw { code: 'db', message: 'blok ' + r.blk + ' terpotong' };
-    str.split(',').forEach(x => { const a = x.split(':'); if (a.length < 7) return; const t = a[0];
+    str.split(',').forEach(x => { const a = x.split(':'); if (a.length < 8) return; const t = a[0];
       G.d.push('20' + t.slice(0, 2) + '-' + t.slice(2, 4) + '-' + t.slice(4, 6)); G.N.push(+a[1] * 1e6); G.NA.push(+a[2]); G.nb.push(+a[3]); G.np.push(+a[4]);
-      G.gk.push(+a[5] * 1e6); G.kd.push(a[6] ? a[6].split(' ').filter(Boolean) : []); }); });
+      G.gk.push(+a[5] * 1e6); G.D.push(+a[6] * 1e6); G.kd.push(a[7] ? a[7].split(' ').filter(Boolean) : []); }); });
   if (!G.d.length) throw { code: 'kosong' };
   try { localStorage.setItem(kunci, JSON.stringify({ hari, G })); } catch (e) { }
   return G;
@@ -4750,20 +4804,30 @@ function _smeGrupDariFlow(code) { // cadangan: klasifikasi yang sama dari broker
   });
   return G.d.length ? G : null;
 }
-function smeLpmGrup(G, P) {
+function smeLpmGrup(G, P, KO) {
   const iP = {}; P.d.forEach((d, i) => { iP[d] = i; });
+  const iKO = {}; if (KO) KO.d.forEach((d, i) => { iKO[d] = i; });
   const adv = [], advLot = [];
   for (let i = 0; i < P.d.length; i++) { const a = Math.max(0, i - 19), wv = P.val.slice(a, i + 1), wl = P.vol.slice(a, i + 1);
     adv.push(wv.reduce((s, x) => s + x, 0) / wv.length); advLot.push(wl.reduce((s, x) => s + x, 0) / wl.length); }
   const R = [], raw = []; let cum = 0, ema = null, inv = 0, cost = null; const a10 = 2 / 11;
-  // riwayat broker bisa bolong (mis. ADMR Jan–Jul 2026): pakai segmen terakhir yang utuh (lompatan > 10 sesi bursa = putus)
   const kIdx = G.d.map((d, k) => [k, iP[d]]).filter(x => x[1] != null);
   let mulaiK = 0, putus = null;
   for (let q = 1; q < kIdx.length; q++) if (kIdx[q][1] - kIdx[q - 1][1] > 10) { mulaiK = kIdx[q][0]; putus = { dari: G.d[kIdx[q - 1][0]], sampai: G.d[kIdx[q][0]] }; }
   G.d.forEach((d, k) => {
     if (k < mulaiK) return;
     const i = iP[d]; if (i == null || !(adv[i] > 0)) return;
-    const bp = G.N[k] / adv[i];
+    let N_t = G.N[k];
+    let A_t = 0, R_t = 0, D_t = G.D ? (G.D[k] || 0) : 0;
+    if (KO) {
+      const koIdx = iKO[d];
+      if (koIdx != null) {
+        A_t = KO.asing[koIdx] || 0;
+        R_t = KO.ritel[koIdx] || 0;
+      }
+    }
+    const bp = (N_t + A_t - R_t - D_t) / adv[i];
+    const bpLama = N_t / adv[i];
     const W = raw.slice(-60); let lo = -0.5, hi = 0.5;
     if (W.length >= 10) { const m = _med(W), mad = _med(W.map(x => Math.abs(x - m))), r = 4 * Math.max(1.4826 * mad, 0.05); lo = m - r; hi = m + r; }
     const bpc = Math.min(hi, Math.max(lo, bp)), dipotong = bpc !== bp; raw.push(bp);
@@ -4773,11 +4837,10 @@ function smeLpmGrup(G, P) {
     if (na > 0) { cost = (cost == null || inv <= 0) ? vwap : (cost * inv + vwap * na) / (inv + na); inv += na; } else inv = Math.max(0, inv + na);
     if (inv < 0.005 * advLot[i]) { inv = 0; cost = null; }
     const gk = (G.gk && G.gk[k]) || 0, pang = gk > 0 ? G.N[k] / gk : 0;
-    R.push({ d, i, bp: bpc, dipotong, lpm: ema, inv, cost, nb: G.nb[k], np: G.np[k], kd: G.kd[k], net: G.N[k], gk, adv: adv[i],
+    R.push({ d, i, bp: bpc, bpLama, dipotong, lpm: ema, inv, cost, nb: G.nb[k], np: G.np[k], kd: G.kd[k], net: G.N[k], gk, adv: adv[i],
       hari: gk <= 0 ? 'diam' : pang >= 0.1 ? 'beli' : pang <= -0.1 ? 'jual' : 'seimbang',
       dte: { fast: inv / (advLot[i] * .3), base: inv / (advLot[i] * .2), slow: inv / (advLot[i] * .1) } });
   });
-  // kondisi harga 30 sesi: sideways bila rentang <= 15% dan perubahan <= 5%
   const n = R.length, flag = new Array(n).fill(false);
   R.forEach((r, t) => { r.kond = null; if (t < 19) return; const W = Math.min(30, t + 1);
     const c = R.slice(t - W + 1, t + 1).map(x => P.c[x.i]), mx = Math.max(...c), mn = Math.min(...c), mean = c.reduce((a, x) => a + x, 0) / c.length, ch = c[c.length - 1] / c[0] - 1;
@@ -4785,7 +4848,6 @@ function smeLpmGrup(G, P) {
     r.kond = sw ? 'sideways' : ch > 0 ? 'naik' : 'turun'; r.ch30 = ch;
     if (sw) for (let q = t - W + 1; q <= t; q++) flag[q] = true; });
   R.forEach((r, t) => { r.sw = flag[t];
-    // intensitas = nilai transaksi kelompok hari ini / median 60 sesi sebelumnya (minimal 10 sesi)
     const w = R.slice(Math.max(0, t - 60), t).map(x => x.gk).filter(x => x > 0); const m = w.length >= 10 ? _med(w) : null;
     r.ints = m ? r.gk / m : null;
     r.dteTren = t >= 5 ? (r.dte.base > R[t - 5].dte.base * 1.05 + .2 ? 'naik' : r.dte.base < R[t - 5].dte.base * .95 - .2 ? 'turun' : 'datar') : 'datar';
@@ -4896,23 +4958,31 @@ function drawSMI(code) {
   const dailyF = D0 && D0.daily ? D0.daily.slice(0, (idxF < 0 ? D0.daily.length - 1 : idxF) + 1).filter(x => !tglPilih || x.date <= tglPilih) : [];
   card.style.display = '';
   const kos = $('smiKosong');
-  if (!SMEL.status[code] || !SMEG.status[code]) {
+  if (!SMEL.status[code] || !SMEG.status[code] || !SMEK.status[code]) {
     if (!SMEL.status[code]) { SMEL.status[code] = 'muat';
       smeMuat(code).then(D => { SMEL.data[code] = D; SMEL.status[code] = 'ok'; }).catch(e => { let T = null; try { T = _smeTertanam(code); } catch(ex) {} SMEL.data[code] = T; SMEL.status[code] = T ? 'tertanam' : 'gagal'; })
-        .finally(() => { if (SMEG.status[code] && SMEG.status[code] !== 'muat' && (FLOW.active === code || active === code)) drawSMI(code); }); }
+        .finally(() => { if (SMEG.status[code] && SMEG.status[code] !== 'muat' && SMEK.status[code] !== 'muat' && (FLOW.active === code || active === code)) drawSMI(code); }); }
     if (!SMEG.status[code]) { SMEG.status[code] = 'muat';
-      smeGrupMuat(code).then(G => { SMEG.data[code] = G; SMEG.status[code] = 'ok'; }).catch(e => { console.warn('SME grup:', e); let G = null; try { G = _smeGrupDariFlow(code); } catch(ex) { console.error('SME fallback err:', ex); } SMEG.data[code] = G; SMEG.status[code] = G ? 'cadangan' : 'gagal'; })
-        .finally(() => { if (SMEL.status[code] && SMEL.status[code] !== 'muat' && (FLOW.active === code || active === code)) drawSMI(code); }); }
+      smeGrupMuat(code).then(G => { SMEG.data[code] = G; SMEG.status[code] = 'ok'; }).catch(e => { let G = null; try { G = _smeGrupDariFlow(code); } catch(ex) {} SMEG.data[code] = G; SMEG.status[code] = G ? 'cadangan' : 'gagal'; })
+        .finally(() => { if (SMEL.status[code] && SMEL.status[code] !== 'muat' && SMEK.status[code] !== 'muat' && (FLOW.active === code || active === code)) drawSMI(code); }); }
+    if (!SMEK.status[code]) { SMEK.status[code] = 'muat';
+      smeKohortMuat(code).then(KO => { SMEK.data[code] = KO; SMEK.status[code] = 'ok'; }).catch(e => { let KO = null; try { KO = _smeKohortDariFlow(code); } catch(ex) {} SMEK.data[code] = KO; SMEK.status[code] = KO ? 'cadangan' : 'gagal'; })
+        .finally(() => { if (SMEL.status[code] && SMEL.status[code] !== 'muat' && SMEG.status[code] !== 'muat' && (FLOW.active === code || active === code)) drawSMI(code); }); }
   }
-  if (SMEL.status[code] === 'muat' || SMEG.status[code] === 'muat') {
-    $('smeIsi').style.display = 'none'; kos.hidden = false; kos.innerHTML = '<span class="ql-spin"></span> Menarik broker summary dan harga ' + code + ' dari basis data Avenir\u2026'; return; }
-  const P0 = SMEL.data[code], G0 = SMEG.data[code];
+  if (SMEL.status[code] === 'muat' || SMEG.status[code] === 'muat' || SMEK.status[code] === 'muat') {
+    $('smeIsi').style.display = 'none'; kos.hidden = false; kos.innerHTML = '<span class="ql-spin"></span> Menarik broker summary dan kohort ' + code + ' dari basis data Avenir…'; return; }
+  const P0 = SMEL.data[code], G0 = SMEG.data[code], K0 = SMEK.data[code];
   if (!P0 || !G0) { $('smeIsi').style.display = 'none'; kos.hidden = false; kos.textContent = 'Broker summary atau data harga ' + code + ' tidak tersedia.'; drawIntensitas(code, dailyF, reg, warnaBrk, C, grid, Bv, pc, nf); return; }
   let nP = P0.d.length; if (tglPilih) { let k = P0.d.length - 1; while (k > 0 && P0.d[k] > tglPilih) k--; nP = k + 1; }
   const P = {}; ['d', 'o', 'h', 'l', 'c', 'vol', 'val'].forEach(k => { P[k] = P0[k].slice(0, nP); });
   const nG = tglPilih ? G0.d.filter(d => d <= tglPilih).length : G0.d.length;
-  const G = {}; ['d', 'N', 'NA', 'nb', 'np', 'gk', 'kd'].forEach(k => { G[k] = (G0[k] || []).slice(0, nG); }); G.sumber = G0.sumber;
-  const R = smeLpmGrup(G, P), n = R.length;
+  const G = {}; ['d', 'N', 'NA', 'nb', 'np', 'gk', 'kd', 'D'].forEach(k => { G[k] = (G0[k] || []).slice(0, nG); }); G.sumber = G0.sumber;
+  let KO = null;
+  if (K0) {
+    const nK = tglPilih ? K0.d.filter(d => d <= tglPilih).length : K0.d.length;
+    KO = {}; ['d', 'asing', 'ritel'].forEach(k => { KO[k] = (K0[k] || []).slice(0, nK); });
+  }
+  const R = smeLpmGrup(G, P, KO), n = R.length;
   const K = smeHargaKonteks(P); if (n) smeFase(R, P, K);
   if (n < 20) { $('smeIsi').style.display = 'none'; kos.hidden = false; kos.textContent = 'Riwayat kelompok big money ' + code + ' baru ' + n + ' sesi; LPM butuh minimal 20 sesi (klasifikasi broker sendiri butuh 20 sesi riwayat sebelumnya).'; drawIntensitas(code, dailyF, reg, warnaBrk, C, grid, Bv, pc, nf); return; }
   $('smeIsi').style.display = ''; kos.hidden = true;
