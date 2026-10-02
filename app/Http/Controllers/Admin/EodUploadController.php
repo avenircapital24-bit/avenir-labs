@@ -1089,6 +1089,119 @@ class EodUploadController extends Controller
     }
 
     /**
+     * Estimasi kebutuhan token untuk Sync Broker Summary
+     */
+    public function estimateBrokerTokens(Request $request)
+    {
+        $tickerInput = strtoupper(trim($request->input('ticker', '')));
+        $market = strtoupper(trim($request->input('market', 'ALL')));
+        $start = $request->input('start') ?: \Carbon\Carbon::yesterday()->toDateString();
+        $end = $request->input('end') ?: ($request->input('start') ? \Carbon\Carbon::today()->toDateString() : \Carbon\Carbon::yesterday()->toDateString());
+        $fresh = filter_var($request->input('fresh', false), FILTER_VALIDATE_BOOLEAN);
+
+        $period = \Carbon\CarbonPeriod::create($start, $end);
+        $rawDates = [];
+        foreach ($period as $dt) {
+            if (!$dt->isWeekend()) {
+                $rawDates[] = $dt->toDateString();
+            }
+        }
+        if (empty($rawDates)) {
+            $rawDates = [$start];
+        }
+
+        $validDates = [];
+        foreach ($rawDates as $dStr) {
+            $hasEodRecords = DB::table('stock_prices')->where('date', $dStr)->exists();
+            $hasTrading    = DB::table('stock_prices')->where('date', $dStr)->where('volume', '>', 0)->exists();
+            
+            if ($hasEodRecords && !$hasTrading && \Carbon\Carbon::parse($dStr)->isPast() && $dStr !== \Carbon\Carbon::today()->toDateString()) {
+                continue;
+            }
+            $validDates[] = $dStr;
+        }
+
+        if (empty($validDates)) {
+            $validDates = $rawDates;
+        }
+
+        $userTickers = [];
+        if (!empty($tickerInput)) {
+            $userTickers = array_filter(array_map('strtoupper', array_map('trim', explode(',', $tickerInput))));
+        }
+
+        $allMasterTickers = DB::table('master_stocks')->pluck('code')->toArray();
+
+        $tasks = [];
+        foreach ($validDates as $dStr) {
+            $tradedQuery = DB::table('stock_prices')->where('date', $dStr)->where('volume', '>', 0);
+            if (!empty($userTickers)) {
+                $tradedQuery->whereIn('kode', $userTickers);
+            }
+            $tradedTickersOnDate = $tradedQuery->distinct()->pluck('kode')->toArray();
+
+            if (empty($tradedTickersOnDate)) {
+                $tradedTickersOnDate = !empty($userTickers) ? $userTickers : $allMasterTickers;
+            }
+
+            foreach ($tradedTickersOnDate as $code) {
+                if (str_contains($code, '-W') || str_contains($code, '.WS') || in_array($code, ['IHSG', 'COMPOSITE', 'NQ100'])) {
+                    continue;
+                }
+                $tasks[] = ['code' => $code, 'date' => $dStr];
+            }
+        }
+
+        $existingSet = [];
+        if (!$fresh && count($tasks) > 0) {
+            $allDates = array_unique(array_column($tasks, 'date'));
+            $allCodes = array_unique(array_column($tasks, 'code'));
+            
+            $existingRows = DB::table('broker_summaries')
+                ->whereIn('date', $allDates)
+                ->whereIn('kode', $allCodes);
+                
+            if ($market !== 'ALL') {
+                $existingRows->where('market', $market);
+            } else {
+                $existingRows->whereIn('market', ['RG', 'NG', 'TN', 'ALL']);
+            }
+            
+            $existingData = $existingRows->select('kode', 'date')->distinct()->get();
+            foreach ($existingData as $row) {
+                $existingSet[$row->kode . '|' . $row->date] = true;
+            }
+        }
+
+        $tokensNeeded = 0;
+        foreach ($tasks as $task) {
+            $key = $task['code'] . '|' . $task['date'];
+            if ($fresh || !isset($existingSet[$key])) {
+                $tokensNeeded++;
+            }
+        }
+
+        $costPerReq = ($market === 'ALL') ? 3 : 1;
+        $totalCost = $tokensNeeded * $costPerReq;
+
+        $invezgoLogUsed = (int) DB::table('api_sync_logs')
+            ->where('provider', 'invezgo')
+            ->whereMonth('created_at', now()->month)
+            ->whereYear('created_at', now()->year)
+            ->sum('credits_used');
+
+        $invezgoMonthlyLimit = 30000;
+        $invezgoRemaining    = max(0, $invezgoMonthlyLimit - $invezgoLogUsed);
+
+        return response()->json([
+            'total_tasks' => count($tasks),
+            'missing_tasks' => $tokensNeeded,
+            'cost_per_task' => $costPerReq,
+            'total_token_cost' => $totalCost,
+            'token_remaining' => $invezgoRemaining
+        ]);
+    }
+    /**
      * Sync Broker Summary dari Sectors API (trigger via Admin Panel Tab 3).
      * Menjalankan broker:sync-from-sectors Artisan command secara synchronous
      * untuk ticker spesifik, atau queue background untuk semua emiten.

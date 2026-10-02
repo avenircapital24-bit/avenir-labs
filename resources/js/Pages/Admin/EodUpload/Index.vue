@@ -143,7 +143,28 @@ const apiSyncForm = useForm({
     fresh: false,
 });
 const apiSyncLoading = ref(false);
+const estimatingTokens = ref(false);
+const tokenEstimation = ref(null);
 const isExcelFallbackOpen = ref(false);
+
+const calculateToken = async () => {
+    estimatingTokens.value = true;
+    tokenEstimation.value = null;
+    try {
+        const res = await axios.post(route('admin.eod-uploads.estimate-broker-tokens'), {
+            ticker: apiSyncForm.ticker,
+            start: apiSyncForm.start,
+            end: apiSyncForm.end,
+            market: apiSyncForm.market,
+            fresh: apiSyncForm.fresh,
+        });
+        tokenEstimation.value = res.data;
+    } catch (e) {
+        Swal.fire('Gagal', 'Terjadi error saat menghitung estimasi token', 'error');
+    } finally {
+        estimatingTokens.value = false;
+    }
+};
 
 const submitApiSync = () => {
     apiSyncLoading.value = true;
@@ -151,6 +172,7 @@ const submitApiSync = () => {
         preserveScroll: true,
         onSuccess: () => {
             apiSyncLoading.value = false;
+            tokenEstimation.value = null; // reset token estimation
             const msg = apiSyncForm.ticker
                 ? `Sync broker summary ${apiSyncForm.ticker} selesai!`
                 : 'Sync broker summary semua emiten berjalan di background.';
@@ -158,7 +180,7 @@ const submitApiSync = () => {
         },
         onError: (err) => {
             apiSyncLoading.value = false;
-            Swal.fire('Gagal', 'Terjadi error saat sync dari Sectors API. Cek log Laravel.', 'error');
+            Swal.fire('Gagal', 'Terjadi error saat sync dari Invezgo API. Cek log Laravel.', 'error');
             console.error('API Sync error:', err);
         },
     });
@@ -1462,7 +1484,17 @@ const formatCurrency = (val) => {
                                 <div class="flex gap-2 sm:ml-auto">
                                     <button
                                         type="button"
-                                        @click="apiSyncForm.ticker = ''; apiSyncForm.start = ''; apiSyncForm.end = ''; apiSyncForm.fresh = false;"
+                                        @click="calculateToken"
+                                        :disabled="estimatingTokens"
+                                        class="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-medium rounded-lg transition-colors flex items-center gap-2 text-sm shadow-md"
+                                    >
+                                        <svg v-if="estimatingTokens" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                                        <svg v-else xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
+                                        {{ estimatingTokens ? 'Menghitung...' : 'Cek Estimasi Token' }}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        @click="apiSyncForm.ticker = ''; apiSyncForm.start = ''; apiSyncForm.end = ''; apiSyncForm.fresh = false; tokenEstimation = null;"
                                         class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium rounded-lg transition-colors flex items-center gap-2 text-sm"
                                     >
                                         Reset
@@ -1480,12 +1512,37 @@ const formatCurrency = (val) => {
                                 </div>
                             </div>
 
+                            <!-- Token Estimation Result -->
+                            <div v-if="tokenEstimation" class="mt-4 p-4 bg-slate-800/80 border border-slate-700 rounded-lg text-sm">
+                                <div class="flex items-center justify-between mb-3">
+                                    <h4 class="font-bold text-slate-200">Hasil Estimasi Penarikan API</h4>
+                                    <span v-if="tokenEstimation.total_token_cost <= tokenEstimation.token_remaining" class="px-2 py-0.5 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded text-xs font-bold">Kuota Aman</span>
+                                    <span v-else class="px-2 py-0.5 bg-red-500/20 text-red-400 border border-red-500/30 rounded text-xs font-bold">Kuota Tidak Cukup</span>
+                                </div>
+                                <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                    <div>
+                                        <div class="text-xs text-slate-400 mb-1">Total Target Hari</div>
+                                        <div class="font-semibold text-slate-200">{{ Number(tokenEstimation.total_tasks).toLocaleString('id-ID') }} <span class="text-xs font-normal text-slate-500">task</span></div>
+                                    </div>
+                                    <div>
+                                        <div class="text-xs text-slate-400 mb-1">Data Kosong (Ditarik)</div>
+                                        <div class="font-semibold text-emerald-400">{{ Number(tokenEstimation.missing_tasks).toLocaleString('id-ID') }} <span class="text-xs font-normal text-slate-500">task</span></div>
+                                    </div>
+                                    <div>
+                                        <div class="text-xs text-slate-400 mb-1">Token Cost (Per Task)</div>
+                                        <div class="font-semibold text-amber-400">{{ tokenEstimation.cost_per_task }} <span class="text-xs font-normal text-slate-500">token</span></div>
+                                    </div>
+                                    <div class="bg-slate-900/50 p-2 rounded border border-slate-800 -mt-2">
+                                        <div class="text-xs text-slate-400 mb-1">Total Biaya Token</div>
+                                        <div class="font-bold text-lg text-white">{{ Number(tokenEstimation.total_token_cost).toLocaleString('id-ID') }}</div>
+                                    </div>
+                                </div>
+                            </div>
+
                             <!-- Backfill Hint -->
                             <div class="mt-2 p-3 rounded-lg bg-violet-500/10 border border-violet-500/20 text-xs text-violet-300">
-                                <span class="font-semibold text-violet-200">💡 Backfill 1 Tahun:</span>
-                                Set Start = <code class="bg-slate-800 px-1.5 py-0.5 rounded text-violet-200">2025-09-16</code> dan End = <code class="bg-slate-800 px-1.5 py-0.5 rounded text-violet-200">hari ini</code>, Ticker kosong → klik Sync.
-                                Proses berjalan di background (progress di <code class="bg-slate-800 px-1.5 py-0.5 rounded">storage/logs/broker-sync.log</code>).
-                                Atau jalankan via SSH: <code class="bg-slate-800 px-1.5 py-0.5 rounded text-violet-200">php artisan broker:sync-from-sectors --start=2025-09-16 --end=2026-09-16</code>
+                                <span class="font-semibold text-violet-200">💡 Info Tambahan:</span>
+                                Tarik data panjang (misal 1 tahun) ke belakang, sistem secara cerdas akan menskip data yang sudah ada di lokal dan hanya menggunakan token untuk mengisi yang bolong saja. Gunakan tombol "Cek Estimasi Token" untuk menghitung biayanya secara akurat sebelum menekan "Sync".
                             </div>
                         </form>
                     </div>
