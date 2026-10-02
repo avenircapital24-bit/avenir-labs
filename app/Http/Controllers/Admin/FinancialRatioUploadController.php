@@ -417,6 +417,46 @@ class FinancialRatioUploadController extends Controller
     }
 
     /**
+     * Memproses ulang file yang gagal (jika fisik filenya masih ada).
+     */
+    public function retry($id)
+    {
+        $upload = FinancialRatioUpload::findOrFail($id);
+
+        if ($upload->status !== 'failed') {
+            return back()->with('error', 'Hanya file dengan status failed yang bisa diproses ulang.');
+        }
+
+        if (!$upload->file_path || !\Illuminate\Support\Facades\Storage::disk('local')->exists($upload->file_path)) {
+            return back()->with('error', 'File fisik sudah tidak ditemukan di server. Silakan upload ulang secara manual dari komputer Anda.');
+        }
+
+        $fullPath = \Illuminate\Support\Facades\Storage::disk('local')->path($upload->file_path);
+
+        $upload->update([
+            'status' => 'processing',
+            'log_message' => 'Mencoba memproses ulang file...',
+        ]);
+
+        try {
+            \App\Jobs\ProcessFinancialRatioUploadJob::dispatch(
+                $upload->id, 
+                $fullPath, 
+                $upload->filename, 
+                $upload->upload_type
+            );
+            return back()->with('success', 'File berhasil dijadwalkan ulang untuk diproses di background.');
+        } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error("Retry dispatch error for {$upload->filename}: " . $e->getMessage());
+            $upload->update([
+                'status' => 'failed',
+                'log_message' => 'Gagal retry dispatch: ' . $e->getMessage(),
+            ]);
+            return back()->with('error', 'Gagal menjadwalkan proses ulang: ' . $e->getMessage());
+        }
+    }
+
+    /**
      * Hapus semua riwayat upload yang berstatus failed beserta file fisiknya di storage.
      */
     public function clearFailed()

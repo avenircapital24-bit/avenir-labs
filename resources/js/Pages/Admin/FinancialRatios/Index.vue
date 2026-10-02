@@ -158,6 +158,47 @@ const resetFilter = () => {
     applyFilter();
 };
 
+const retryUpload = (item) => {
+    Swal.fire({
+        title: 'Proses Ulang File?',
+        text: `Sistem akan mencoba memproses ulang file ${item.filename} (pastikan fisik file-nya masih ada di server).`,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#10b981',
+        cancelButtonColor: '#374151',
+        confirmButtonText: 'Ya, Proses Ulang!',
+        cancelButtonText: 'Batal',
+        background: '#121c19',
+        color: '#ffffff',
+    }).then((result) => {
+        if (result.isConfirmed) {
+            router.post(route('admin.financial-ratios.retry', item.id), {}, {
+                preserveScroll: true,
+                onSuccess: (page) => {
+                    if (page.props.flash && page.props.flash.success) {
+                        Swal.fire({
+                            title: 'Berhasil!',
+                            text: page.props.flash.success,
+                            icon: 'success',
+                            background: '#121c19',
+                            color: '#ffffff',
+                        });
+                    }
+                },
+                onError: (err) => {
+                    Swal.fire({
+                        title: 'Gagal!',
+                        text: 'Terjadi kesalahan saat memproses ulang.',
+                        icon: 'error',
+                        background: '#121c19',
+                        color: '#ffffff',
+                    });
+                }
+            });
+        }
+    });
+};
+
 const deleteUpload = (id) => {
     Swal.fire({
         title: 'Hapus Riwayat Upload?',
@@ -701,13 +742,23 @@ const formatDate = (dateString) => {
                     {{ formatDate(item.created_at) }}
                   </td>
                   <td class="px-4 py-3 text-right">
-                    <button
-                      @click="deleteUpload(item.id)"
-                      class="p-1.5 text-slate-400 hover:text-red-400 hover:bg-red-500/10 rounded transition-colors cursor-pointer"
-                      title="Hapus Riwayat"
-                    >
-                      <Trash2 class="w-4 h-4" />
-                    </button>
+                    <div class="flex items-center justify-end gap-1">
+                      <button
+                        v-if="item.status === 'failed'"
+                        @click="retryUpload(item)"
+                        class="p-1.5 text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10 rounded transition-colors cursor-pointer"
+                        title="Proses Ulang (Retry)"
+                      >
+                        <RefreshCw class="w-4 h-4" />
+                      </button>
+                      <button
+                        @click="deleteUpload(item.id)"
+                        class="p-1.5 text-slate-400 hover:text-red-400 hover:bg-red-500/10 rounded transition-colors cursor-pointer"
+                        title="Hapus Riwayat"
+                      >
+                        <Trash2 class="w-4 h-4" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               </tbody>
