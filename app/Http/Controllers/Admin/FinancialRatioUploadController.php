@@ -367,28 +367,21 @@ class FinancialRatioUploadController extends Controller
         foreach ($files as $file) {
             $filename = $file->getClientOriginalName();
 
-            // Auto-cleanup: jika file dengan nama yang sama sudah ada di riwayat (terutama yang failed / duplikat),
-            // hapus file fisik dan record lamanya terlebih dahulu agar riwayat failed tidak menumpuk saat re-upload.
-            $existingUploads = FinancialRatioUpload::where('filename', $filename)->get();
-            foreach ($existingUploads as $old) {
-                if ($old->file_path && Storage::disk('local')->exists($old->file_path)) {
-                    @Storage::disk('local')->delete($old->file_path);
-                }
-                $old->delete();
-            }
-
             $path = $file->store('financial-ratios-uploads', 'local');
             $fullPath = Storage::disk('local')->path($path);
 
             $initialType = in_array($uploadTypeInput, ['laporan_keuangan', 'auto']) ? 'laporan_keuangan' : ($uploadTypeInput === 'summary_financial_ratio' ? 'summary_financial_ratio' : $uploadTypeInput);
 
-            $upload = FinancialRatioUpload::create([
-                'user_id'     => auth()->id(),
-                'filename'    => $filename,
-                'file_path'   => $path,
-                'upload_type' => $initialType,
-                'status'      => 'processing',
-            ]);
+            // Update record riwayat jika file dengan nama sama sudah ada (tanpa menghapus file fisik di server)
+            $upload = FinancialRatioUpload::updateOrCreate(
+                ['filename' => $filename],
+                [
+                    'user_id'     => auth()->id(),
+                    'file_path'   => $path,
+                    'upload_type' => $initialType,
+                    'status'      => 'processing',
+                ]
+            );
 
             try {
                 // Dispatch job for background processing
@@ -457,34 +450,45 @@ class FinancialRatioUploadController extends Controller
     }
 
     /**
-     * Hapus semua riwayat upload yang berstatus failed beserta file fisiknya di storage.
+     * Memproses ulang SEMUA file yang berstatus failed di background.
      */
-    public function clearFailed()
+    public function retryAllFailed()
     {
         $failedUploads = FinancialRatioUpload::where('status', 'failed')->get();
-        $count = $failedUploads->count();
+        $dispatched = 0;
+        $missingFiles = 0;
 
         foreach ($failedUploads as $upload) {
-            if ($upload->file_path && Storage::disk('local')->exists($upload->file_path)) {
-                @Storage::disk('local')->delete($upload->file_path);
+            if (!$upload->file_path || !Storage::disk('local')->exists($upload->file_path)) {
+                $missingFiles++;
+                continue;
             }
-            $upload->delete();
+
+            $fullPath = Storage::disk('local')->path($upload->file_path);
+
+            $upload->update([
+                'status' => 'processing',
+                'log_message' => 'Mencoba memproses ulang file...',
+            ]);
+
+            try {
+                \App\Jobs\ProcessFinancialRatioUploadJob::dispatch(
+                    $upload->id, 
+                    $fullPath, 
+                    $upload->filename, 
+                    $upload->upload_type
+                );
+                $dispatched++;
+            } catch (\Exception $e) {
+                Log::error("Batch retry dispatch error for {$upload->filename}: " . $e->getMessage());
+            }
         }
 
-        return back()->with('success', "{$count} riwayat file gagal berhasil dibersihkan.");
-    }
-
-    public function destroy($id)
-    {
-        $upload = FinancialRatioUpload::findOrFail($id);
-
-        if (Storage::disk('local')->exists($upload->file_path)) {
-            Storage::disk('local')->delete($upload->file_path);
+        if ($dispatched === 0 && $missingFiles > 0) {
+            return back()->with('error', "{$missingFiles} file fisik tidak ditemukan di server.");
         }
 
-        $upload->delete();
-
-        return back()->with('success', 'Riwayat upload rasio keuangan berhasil dihapus.');
+        return back()->with('success', "{$dispatched} file gagal berhasil dijadwalkan ulang untuk diproses di background.");
     }
 
     /**

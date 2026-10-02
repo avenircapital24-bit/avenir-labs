@@ -199,61 +199,38 @@ const retryUpload = (item) => {
     });
 };
 
-const deleteUpload = (id) => {
+const retryAllFailed = () => {
     Swal.fire({
-        title: 'Hapus Riwayat Upload?',
-        text: 'Apakah Anda yakin ingin menghapus data riwayat upload ini?',
-        icon: 'warning',
+        title: 'Proses Ulang Semua File Gagal?',
+        text: 'Sistem akan mencoba memproses ulang semua file yang berstatus Failed di background.',
+        icon: 'question',
         showCancelButton: true,
-        confirmButtonColor: '#ef4444',
+        confirmButtonColor: '#f59e0b',
         cancelButtonColor: '#374151',
-        confirmButtonText: 'Ya, Hapus!',
+        confirmButtonText: 'Ya, Proses Ulang Semua!',
         cancelButtonText: 'Batal',
         background: '#121c19',
         color: '#ffffff',
     }).then((result) => {
         if (result.isConfirmed) {
-            router.delete(route('admin.financial-ratios.destroy', id), {
+            router.post(route('admin.financial-ratios.retry-all-failed'), {}, {
                 preserveScroll: true,
-                onSuccess: () => {
+                onSuccess: (page) => {
+                    if (page.props.flash && page.props.flash.success) {
+                        Swal.fire({
+                            title: 'Berhasil!',
+                            text: page.props.flash.success,
+                            icon: 'success',
+                            background: '#121c19',
+                            color: '#ffffff',
+                        });
+                    }
+                },
+                onError: () => {
                     Swal.fire({
-                        title: 'Berhasil!',
-                        text: 'Riwayat upload berhasil dihapus.',
-                        icon: 'success',
-                        timer: 1500,
-                        showConfirmButton: false,
-                        background: '#121c19',
-                        color: '#ffffff',
-                    });
-                }
-            });
-        }
-    });
-};
-
-const clearAllFailed = () => {
-    Swal.fire({
-        title: 'Bersihkan Semua File Gagal?',
-        text: 'Semua riwayat upload berstatus Failed akan dihapus dari riwayat dan file fisiknya akan dibersihkan.',
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: '#ef4444',
-        cancelButtonColor: '#374151',
-        confirmButtonText: 'Ya, Bersihkan Semua!',
-        cancelButtonText: 'Batal',
-        background: '#121c19',
-        color: '#ffffff',
-    }).then((result) => {
-        if (result.isConfirmed) {
-            router.delete(route('admin.financial-ratios.clear-failed'), {
-                preserveScroll: true,
-                onSuccess: () => {
-                    Swal.fire({
-                        title: 'Berhasil Dibersihkan!',
-                        text: 'Semua riwayat file berstatus gagal berhasil dihapus.',
-                        icon: 'success',
-                        timer: 2000,
-                        showConfirmButton: false,
+                        title: 'Gagal!',
+                        text: 'Terjadi kesalahan saat memproses ulang file.',
+                        icon: 'error',
                         background: '#121c19',
                         color: '#ffffff',
                     });
@@ -549,15 +526,6 @@ const formatDate = (dateString) => {
                 <h3 class="text-xl font-bold text-rose-400 mt-0.5 font-mono">{{ stats.total_failed || 0 }}</h3>
               </div>
             </div>
-            <button
-              v-if="(stats.total_failed || 0) > 0"
-              @click="clearAllFailed"
-              class="px-2.5 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 rounded-lg text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer"
-              title="Bersihkan semua file gagal"
-            >
-              <Trash2 class="w-3.5 h-3.5" />
-              <span>Bersihkan</span>
-            </button>
           </div>
         </div>
 
@@ -673,12 +641,12 @@ const formatDate = (dateString) => {
 
               <button
                 v-if="(stats?.total_failed || 0) > 0 || statusFilter === 'failed'"
-                @click="clearAllFailed"
-                class="px-3 py-2 bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/30 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shadow-sm ml-1"
-                title="Hapus semua riwayat file berstatus failed"
+                @click="retryAllFailed"
+                class="px-3 py-2 bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-black border border-amber-500/30 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shadow-sm ml-1"
+                title="Proses ulang semua file yang berstatus failed"
               >
-                <Trash2 class="w-3.5 h-3.5" />
-                <span>Bersihkan Failed {{ stats?.total_failed ? `(${stats.total_failed})` : '' }}</span>
+                <RefreshCw class="w-3.5 h-3.5" />
+                <span>Proses Ulang Semua Failed {{ stats?.total_failed ? `(${stats.total_failed})` : '' }}</span>
               </button>
             </div>
           </div>
@@ -746,18 +714,13 @@ const formatDate = (dateString) => {
                       <button
                         v-if="item.status === 'failed'"
                         @click="retryUpload(item)"
-                        class="p-1.5 text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10 rounded transition-colors cursor-pointer"
+                        class="px-2 py-1 text-amber-400 hover:text-black hover:bg-amber-500 bg-amber-500/10 border border-amber-500/20 rounded transition-colors cursor-pointer flex items-center gap-1 text-xxs font-semibold"
                         title="Proses Ulang (Retry)"
                       >
-                        <RefreshCw class="w-4 h-4" />
+                        <RefreshCw class="w-3 h-3" />
+                        <span>Proses Ulang</span>
                       </button>
-                      <button
-                        @click="deleteUpload(item.id)"
-                        class="p-1.5 text-slate-400 hover:text-red-400 hover:bg-red-500/10 rounded transition-colors cursor-pointer"
-                        title="Hapus Riwayat"
-                      >
-                        <Trash2 class="w-4 h-4" />
-                      </button>
+                      <span v-else class="text-slate-600 text-xxs">-</span>
                     </div>
                   </td>
                 </tr>
