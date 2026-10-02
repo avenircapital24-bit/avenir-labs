@@ -23,12 +23,12 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
      *   php artisan broker:sync-from-invezgo --ticker=BBCA --fresh              # hapus data lokal lama dulu
      */
     protected $signature = 'broker:sync-from-invezgo
-                            {--ticker=    : Kode emiten spesifik (e.g. BBCA atau BBCA,BMSR,TLKM). Jika kosong, sync semua emiten.}
-                            {--date=      : Tanggal spesifik (YYYY-MM-DD). Jika diset, --start/--end diabaikan.}
-                            {--start=     : Start date range (YYYY-MM-DD).}
-                            {--end=       : End date range (YYYY-MM-DD). Default: hari ini / kemarin.}
-                            {--market=ALL : Jenis pasar (ALL, RG, NG, TN). Default: ALL.}
-                            {--fresh      : Hapus data lama untuk range yang dipilih sebelum re-fetch.}';
+                            {--ticker=   : Kode emiten spesifik (e.g. BBCA atau BBCA,BMSR,TLKM). Jika kosong, sync semua emiten.}
+                            {--date=     : Tanggal spesifik (YYYY-MM-DD). Jika diset, --start/--end diabaikan.}
+                            {--start=    : Start date range (YYYY-MM-DD).}
+                            {--end=      : End date range (YYYY-MM-DD). Default: hari ini / kemarin.}
+                            {--market=RG : Jenis pasar (RG, NG, TN). Default: RG (Hemat Token).}
+                            {--fresh     : Hapus data lama untuk range yang dipilih sebelum re-fetch.}';
 
     protected $description = 'Sync data Broker Summary dari Invezgo API ke tabel broker_summaries.';
 
@@ -36,7 +36,10 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
     {
         $tickerInput = trim($this->option('ticker') ?? '');
         $date        = $this->option('date');
-        $market      = strtoupper(trim($this->option('market') ?? 'ALL'));
+        $market      = strtoupper(trim($this->option('market') ?? 'RG'));
+        if ($market === 'ALL' || empty($market)) {
+            $market = 'RG';
+        }
         $fresh       = $this->option('fresh');
 
         // ── Tentukan date range ─────────────────────────────────────────────────
@@ -228,8 +231,8 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
         // ── Catat ke api_sync_logs untuk pemantauan sisa kuota Invezgo ────────
         if ($totalRequests > 0) {
             try {
-                // ALL memakan 2 token (Reguler & Nego) - Tunai dinonaktifkan
-                $creditsUsed = ($market === 'ALL') ? ($totalRequests * 2) : $totalRequests;
+                // 1 token per request API (Pasar Reguler)
+                $creditsUsed = $totalRequests;
                 DB::table('api_sync_logs')->insert([
                     'provider'     => 'invezgo',
                     'endpoint'     => '/analysis/summary/stock',

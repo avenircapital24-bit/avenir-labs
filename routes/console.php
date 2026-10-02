@@ -42,10 +42,10 @@ Schedule::command('terminal:build-data')
 
 // 5. Sync Broker Summary dari Invezgo API otomatis setiap hari kerja jam 18:30 WIB
 //    (Setelah market close jam 16:00 WIB, buffer 30 menit pasca EOD data rilis jam 18:00 WIB di Invezgo)
-//    Coverage: SEMUA emiten di master_stocks untuk hari bursa terkini (T-0)
+//    Coverage: SEMUA emiten di master_stocks untuk hari bursa terkini (T-0) - Pasar Reguler (RG)
 Schedule::command('broker:sync-from-invezgo', [
     '--date' => now()->timezone('Asia/Jakarta')->toDateString(),
-    '--market' => 'ALL'
+    '--market' => 'RG'
 ])
     ->weekdays()
     ->at('18:30')

@@ -1094,7 +1094,10 @@ class EodUploadController extends Controller
     public function estimateBrokerTokens(Request $request)
     {
         $tickerInput = strtoupper(trim($request->input('ticker', '')));
-        $market = strtoupper(trim($request->input('market', 'ALL')));
+        $market = strtoupper(trim($request->input('market', 'RG')));
+        if ($market === 'ALL' || empty($market)) {
+            $market = 'RG';
+        }
         $start = $request->input('start') ?: \Carbon\Carbon::yesterday()->toDateString();
         $end = $request->input('end') ?: ($request->input('start') ? \Carbon\Carbon::today()->toDateString() : \Carbon\Carbon::yesterday()->toDateString());
         $fresh = filter_var($request->input('fresh', false), FILTER_VALIDATE_BOOLEAN);
@@ -1181,7 +1184,7 @@ class EodUploadController extends Controller
             }
         }
 
-        $costPerReq = ($market === 'ALL') ? 2 : 1;
+        $costPerReq = 1;
         $totalCost = $tokensNeeded * $costPerReq;
 
         $invezgoLogUsed = (int) DB::table('api_sync_logs')
@@ -1202,8 +1205,8 @@ class EodUploadController extends Controller
         ]);
     }
     /**
-     * Sync Broker Summary dari Sectors API (trigger via Admin Panel Tab 3).
-     * Menjalankan broker:sync-from-sectors Artisan command secara synchronous
+     * Sync Broker Summary dari Invezgo API (trigger via Admin Panel Tab 3).
+     * Menjalankan broker:sync-from-invezgo Artisan command secara synchronous
      * untuk ticker spesifik, atau queue background untuk semua emiten.
      */
     public function syncBrokerFromApi(Request $request)
@@ -1221,7 +1224,10 @@ class EodUploadController extends Controller
         $date   = $request->input('date');
         $start  = $request->input('start');
         $end    = $request->input('end');
-        $market = strtoupper(trim($request->input('market', 'ALL')));
+        $market = strtoupper(trim($request->input('market', 'RG')));
+        if ($market === 'ALL' || empty($market)) {
+            $market = 'RG';
+        }
         $fresh  = (bool) $request->input('fresh', false);
 
         // Tentukan date range

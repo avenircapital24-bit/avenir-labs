@@ -139,7 +139,7 @@ const apiSyncForm = useForm({
     ticker: '',
     start: '',
     end: '',
-    market: 'ALL',
+    market: 'RG',
     fresh: false,
 });
 const apiSyncLoading = ref(false);
@@ -1444,10 +1444,9 @@ const formatCurrency = (val) => {
                                         v-model="apiSyncForm.market"
                                         class="w-full bg-[#181d1a] border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 transition-colors"
                                     >
-                                        <option value="ALL">ALL (Reguler + Nego + Tunai)</option>
-                                        <option value="RG">RG (Reguler Only)</option>
-                                        <option value="NG">NG (Nego Only)</option>
-                                        <option value="TN">TN (Tunai Only)</option>
+                                        <option value="RG">RG (Pasar Reguler - 1 Token/Emiten)</option>
+                                        <option value="NG">NG (Pasar Nego - 1 Token/Emiten)</option>
+                                        <option value="TN">TN (Pasar Tunai - 1 Token/Emiten)</option>
                                     </select>
                                 </div>
                                 <div>

@@ -34,7 +34,7 @@ class InvezgoApiService
         string $fromDate,
         string $toDate,
         string $investor = 'all',
-        string $market = 'ALL'
+        string $market = 'RG'
     ): array {
         $cleanSymbol = strtoupper(trim(str_replace(['.JK', '.jk'], '', $symbol)));
         if (empty($cleanSymbol) || empty($this->apiKey)) {
@@ -43,17 +43,10 @@ class InvezgoApiService
 
         $marketStr = strtoupper(trim($market));
 
-        // Invezgo API backend hanya menerima parameter kode pasar spesifik: 'RG', 'NG', 'TN'.
-        // Jika diset 'ALL', panggil sub-request untuk pasar Reguler ('RG') dan Nego ('NG') saja. (Tunai dinonaktifkan sementara)
-        if ($marketStr === 'ALL') {
-            $allRows = [];
-            foreach (['RG', 'NG'] as $m) {
-                $mRows = $this->fetchBrokerSummary($cleanSymbol, $fromDate, $toDate, $investor, $m);
-                if (!empty($mRows)) {
-                    $allRows = array_merge($allRows, $mRows);
-                }
-            }
-            return $allRows;
+        // Invezgo API backend: Pasar Reguler ('RG') menggunakan 1 token per request.
+        // Jika diset 'ALL' atau kosong, prioritaskan pasar Reguler ('RG') demi efisiensi kuota token.
+        if ($marketStr === 'ALL' || empty($marketStr)) {
+            $marketStr = 'RG';
         }
 
         $url = "{$this->baseUrl}/analysis/summary/stock/{$cleanSymbol}";
