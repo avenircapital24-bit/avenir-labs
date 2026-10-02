@@ -228,7 +228,8 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
         // ── Catat ke api_sync_logs untuk pemantauan sisa kuota Invezgo ────────
         if ($totalRequests > 0) {
             try {
-                $creditsUsed = ($market === 'ALL') ? ($totalRequests * 3) : $totalRequests;
+                // ALL memakan 2 token (Reguler & Nego) - Tunai dinonaktifkan
+                $creditsUsed = ($market === 'ALL') ? ($totalRequests * 2) : $totalRequests;
                 DB::table('api_sync_logs')->insert([
                     'provider'     => 'invezgo',
                     'endpoint'     => '/analysis/summary/stock',

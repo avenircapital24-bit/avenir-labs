@@ -1181,7 +1181,7 @@ class EodUploadController extends Controller
             }
         }
 
-        $costPerReq = ($market === 'ALL') ? 3 : 1;
+        $costPerReq = ($market === 'ALL') ? 2 : 1;
         $totalCost = $tokensNeeded * $costPerReq;
 
         $invezgoLogUsed = (int) DB::table('api_sync_logs')
