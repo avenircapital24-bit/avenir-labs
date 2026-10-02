@@ -173,6 +173,9 @@ Route::get('/api/terminal/realtime-chart/{symbol}', [\App\Http\Controllers\DeskB
     ->middleware(['auth', 'verified', 'premium:terminal'])
     ->name('terminal.realtime-chart');
 
+Route::get('/api/terminal/flow-sme/{symbol}', [\App\Http\Controllers\Api\AvenirTerminalFlowController::class, 'show'])
+    ->name('terminal.flow-sme');
+
 // Market Tickers API for News Marquee
 Route::get('/api/market-tickers', [\App\Http\Controllers\EmitenHubController::class, 'tickers'])->name('emiten.tickers');
 
