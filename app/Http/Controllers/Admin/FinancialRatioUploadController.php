@@ -19,7 +19,7 @@ class FinancialRatioUploadController extends Controller
     {
         $activeTab = $request->query('active_tab', 'ratios');
 
-        $query = FinancialRatioUpload::with('user')->orderBy('created_at', 'desc');
+        $query = FinancialRatioUpload::with('user')->orderBy('updated_at', 'desc');
 
         if ($activeTab === 'ratios') {
             if ($request->filled('search')) {

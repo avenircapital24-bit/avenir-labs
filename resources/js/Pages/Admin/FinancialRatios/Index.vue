@@ -707,7 +707,7 @@ const formatDate = (dateString) => {
                     <span v-else class="text-slate-600">-</span>
                   </td>
                   <td class="px-4 py-3 text-slate-400 whitespace-nowrap">
-                    {{ formatDate(item.created_at) }}
+                    {{ formatDate(item.updated_at || item.created_at) }}
                   </td>
                   <td class="px-4 py-3 text-right">
                     <div class="flex items-center justify-end gap-1">
