@@ -164,8 +164,8 @@ class AvenirTerminalFlowService
             $o = (float)($p->open ?? $c);
             $h = (float)($p->high ?? $c);
             $l = (float)($p->low ?? $c);
-            $vol = (float)($p->volume ?? 0);
-            $val = (float)($p->value ?? ($vol * $c));
+            $vol = round((float)($p->volume ?? 0) / 100, 2);
+            $val = (float)($p->value ?? ($vol * 100 * $c));
 
             $priceMap[$d] = [
                 'o' => $o, 'h' => $h, 'l' => $l, 'c' => $c, 'vol' => $vol, 'val' => $val
