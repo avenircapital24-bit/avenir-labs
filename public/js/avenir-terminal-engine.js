@@ -5725,9 +5725,23 @@ function drawFlow(tk) {
   }
   if ($('flowMetric')) $('flowMetric').querySelectorAll('button').forEach(b =>
     b.classList.toggle('on', b.dataset.m === metric));
-  if ($('flowTF')) $('flowTF').querySelectorAll('button').forEach(b =>
-    b.classList.toggle('on', +b.dataset.t === tf));
-
+  if ($('flowTF')) {
+    const totalDays = D.daily ? D.daily.length : 0;
+    $('flowTF').querySelectorAll('button').forEach(b => {
+      const t = +b.dataset.t;
+      if (t > 0 && totalDays < t * 0.9) {
+        b.style.display = 'none';
+        if (tf === t) {
+           tf = 0;
+           FLOW.tf = 0;
+           setTimeout(() => drawFlow(FLOW.active), 10);
+        }
+      } else {
+        b.style.display = '';
+      }
+      b.classList.toggle('on', +b.dataset.t === tf);
+    });
+  }
   if (!window._flBrokerModalWired) {
     window._flBrokerModalWired = true;
     window._openBrokerModal = function(focusList, onToggle) {
@@ -11560,19 +11574,19 @@ function drawValuation(code) {
     const yVals = [
       ...arr, 
       ...(band || [])
-    ].filter(x => x != null && isFinite(x) && x > 0);
+    ].filter(x => x != null && isFinite(x));
 
     let dynYMin = undefined, dynYMax = undefined;
     if (yVals.length > 0) {
       const minV = Math.min(...yVals);
       const maxV = Math.max(...yVals);
       const span = maxV - minV;
-      const pad = span > 0 ? span * 0.15 : (maxV * 0.15) || 1;
-      if (M === 'ps' || M === 'pb' || maxV < 5) {
-        dynYMin = Math.max(0, Math.floor((minV - pad) * 10) / 10);
+      const pad = span > 0 ? span * 0.15 : (Math.abs(maxV) * 0.15) || 1;
+      if (M === 'ps' || M === 'pb' || Math.abs(maxV) < 5) {
+        dynYMin = Math.floor((minV - pad) * 10) / 10;
         dynYMax = Math.ceil((maxV + pad) * 10) / 10;
       } else {
-        dynYMin = Math.max(0, Math.floor(minV - pad));
+        dynYMin = Math.floor(minV - pad);
         dynYMax = Math.ceil(maxV + pad);
       }
     }
@@ -11581,19 +11595,19 @@ function drawValuation(code) {
       ...(subHist && !isSubIdentical ? subHist : []), 
       ...(secHist || []), 
       ...(mktHist || [])
-    ].filter(x => x != null && isFinite(x) && x > 0);
+    ].filter(x => x != null && isFinite(x));
 
     let dynY1Min = undefined, dynY1Max = undefined;
     if (y1Vals.length > 0) {
       const minV = Math.min(...y1Vals);
       const maxV = Math.max(...y1Vals);
       const span = maxV - minV;
-      const pad = span > 0 ? span * 0.15 : (maxV * 0.15) || 1;
-      if (M === 'ps' || M === 'pb' || maxV < 5) {
-        dynY1Min = Math.max(0, Math.floor((minV - pad) * 10) / 10);
+      const pad = span > 0 ? span * 0.15 : (Math.abs(maxV) * 0.15) || 1;
+      if (M === 'ps' || M === 'pb' || Math.abs(maxV) < 5) {
+        dynY1Min = Math.floor((minV - pad) * 10) / 10;
         dynY1Max = Math.ceil((maxV + pad) * 10) / 10;
       } else {
-        dynY1Min = Math.max(0, Math.floor(minV - pad));
+        dynY1Min = Math.floor(minV - pad);
         dynY1Max = Math.ceil(maxV + pad);
       }
     }

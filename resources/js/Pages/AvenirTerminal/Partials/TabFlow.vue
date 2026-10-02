@@ -125,8 +125,8 @@ function scrollCard(targetId, direction) {
           <button class="on" data-m="val">Nilai</button><button data-m="vol">Volume</button>
         </div>
         <div class="fl-seg fl-tf" id="flowTF">
-          <button data-t="10">10H</button><button data-t="20">1B</button>
-          <button data-t="60">3B</button><button class="on" data-t="0">Semua</button>
+          <button data-t="20">1B</button><button data-t="60">3B</button>
+          <button data-t="120">6B</button><button data-t="240">1T</button><button class="on" data-t="0">Semua</button>
         </div>
       </div>
       <div class="rsk-cw h300"><canvas id="flowBrokerChart"></canvas></div>
