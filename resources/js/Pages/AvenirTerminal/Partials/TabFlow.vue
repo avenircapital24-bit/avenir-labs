@@ -38,14 +38,12 @@ function scrollCard(targetId, direction) {
           <button type="button" data-l="fase" aria-pressed="true"><i class="bt" style="background:linear-gradient(90deg,#22c98d 0 33%,#4d9fff 33% 66%,#ff9f43 66%)"></i>Fase Wyckoff</button>
           <span class="sme-tetap"><i style="background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.2)"></i>Fase sideways</span>
         </div>
-        <div class="rsk-cw h340"><canvas id="smePx"></canvas></div>
-        <div id="smeIntWrap">
-          <div class="sme-intjudul">Intensitas harian big money <span><b style="color:#22c98d">↑ net beli</b> <b style="color:#ff5c72">↓ net jual</b><em class="sme-intket"> · panjang = aktivitas dibanding kebiasaan 60 sesi (skala log, garis putus = 1×)</em></span></div>
-          <div class="rsk-cw sme-int2"><canvas id="smeInt"></canvas></div>
+        <div class="rsk-cw sme-main-chart"><canvas id="smePx"></canvas></div>
+        <div id="smeIntWrap" style="display:none !important">
+          <canvas id="smeInt" style="display:none"></canvas>
         </div>
-        <div id="smeInvWrap">
-          <div class="sme-intjudul">Inventory big money <span><b style="color:#2fb5a5">lot (perkiraan)</b><em class="sme-intket"> · net lot kelompok sejak awal data, tidak pernah negatif; garis putus = average cost (sumbu kanan)</em></span></div>
-          <div class="rsk-cw sme-inv2"><canvas id="smeInv"></canvas></div>
+        <div id="smeInvWrap" style="display:none !important">
+          <canvas id="smeInv" style="display:none"></canvas>
         </div>
         <div class="sme-fase-leg" id="smeFaseLeg"></div>
 
