@@ -8,30 +8,33 @@ html[data-theme='light'] {
   --brand-ink: #101411;
   --brand-paper: #ffffff;
   --brand-emerald: #007a4d;
+  --brand-nav: #4D7C3F;
   --brand-muted: #5c6660;
   --brand-border: #cbd3cd;
   --brand-surface: #ffffff;
   --brand-soft: #f4f6f4;
-  --brand-header: #101411;
-  --brand-header-text: #f4f6f2;
+  --brand-header: var(--brand-paper);
+  --brand-header-text: var(--brand-ink);
 }
 
 html[data-theme='dark'] {
   --brand-ink: #f0f4f1;
   --brand-paper: #090b0a;
   --brand-emerald: #22c55e;
+  --brand-nav: #9ca3af;
   --brand-muted: #9ca3af;
   --brand-border: #2a342d;
   --brand-surface: #121614;
   --brand-soft: #18201b;
-  --brand-header: #090b0a;
-  --brand-header-text: #f4f6f2;
+  --brand-header: var(--brand-paper);
+  --brand-header-text: var(--brand-ink);
 }
 
 @theme {
   --color-brand-ink: var(--brand-ink);
   --color-brand-paper: var(--brand-paper);
   --color-brand-emerald: var(--brand-emerald);
+  --color-brand-nav: var(--brand-nav);
   --color-brand-muted: var(--brand-muted);
   --color-brand-border: var(--brand-border);
   --color-brand-surface: var(--brand-surface);
