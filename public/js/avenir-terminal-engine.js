@@ -4698,11 +4698,11 @@ function smeLpmBroker(B, P) {
   });
   return R;
 }
-/* ============ AVENIR SMART MONEY: LPM kelompok big money (SME v3.0 / v4.2) ============ */
-const SMEV3 = 'SME v4.2';
+/* ============ AVENIR SMART MONEY: LPM kelompok big money (SME v4.3) ============ */
+const SMEV3 = 'SME v4.3';
 const SMEG = { data: {}, status: {} };
 const SME_K = 1.5, SME_PART = 0.01;
-const SME_KB = 3, SME_PB = 0.05, SME_INGAT = 28;
+const SME_KB = 3, SME_PB = 0.05, SME_PBLOK = 0.05, SME_INGAT = 28, SME_WMAKS = 3;
 async function smeGrupMuat(code) {
   const k = code.replace(/[^A-Z0-9]/g, '');
   const apiData = await _fetchFlowSme(k);
@@ -4733,25 +4733,31 @@ function _smeKohortDariFlow(code) {
   D.daily.forEach(day => { let a = 0, r = 0; day.brokers.forEach(b => { const n = (b.bval || 0) - (b.sval || 0); if (A.has(b.code)) a += n; if (Rt.has(b.code)) r += n; }); K[day.date] = [a, r]; });
   return Object.keys(K).length ? K : null;
 }
-function _smeGrupDariFlow(code) {
+function _smeGrupDariFlow(code) { // cadangan: pakem yang sama (lapis A + B) dari broker summary mentah tab Flow
   const D = (typeof FLOWDATA !== 'undefined') ? FLOWDATA[code] : null; if (!D || !D.daily || D.daily.length < 2) return null;
   const hari = D.daily.map(x => ({ t: Date.parse(x.date), d: x }));
-  const G = { d: [], N: [], NA: [], nb: [], np: [], gk: [], dk: [], kd: [], sumber: D.src === 'Avenir' ? 'flow-avenir' : 'tertanam' };
+  const G = { d: [], N: [], NA: [], nb: [], np: [], gk: [], dk: [], pt: [], w: [], kd: [], sumber: D.src === 'Avenir' ? 'flow-avenir' : 'tertanam' };
   const KDf = _smeKohortKode(), SA = new Set(KDf.asing), SR = new Set(KDf.ritel), tandaB = {};
   hari.forEach((h, k) => {
     const w = hari.slice(0, k).filter(x => x.t >= h.t - 90 * 864e5);
     const acc = {}; let G60 = 0, F60 = 0, Gd = 0, Fd = 0;
     w.forEach(x => x.d.brokers.forEach(b => { const a = acc[b.code] = acc[b.code] || { g: 0, f: 0 }; const gb = (b.bval || 0) + (b.sval || 0), fb = (b.bfreq || 0) + (b.sfreq || 0); a.g += gb; a.f += fb; G60 += gb; F60 += fb; }));
-    h.d.brokers.forEach(b => { Gd += (b.bval || 0) + (b.sval || 0); Fd += (b.bfreq || 0) + (b.sfreq || 0); });
+    let Vd = 0, Td = 0;
+    h.d.brokers.forEach(b => { Gd += (b.bval || 0) + (b.sval || 0); Fd += (b.bfreq || 0) + (b.sfreq || 0); Vd += b.blot || 0; Td += b.bfreq || 0; });
+    const ell = Td > 0 ? Vd / Td : 0, blok = b => ({ vb: Math.max(0, (b.blot || 0) - (b.bfreq || 0) * ell), vs: Math.max(0, (b.slot || 0) - (b.sfreq || 0) * ell) });
     const tau = F60 > 0 ? G60 / F60 : null, tauD = Fd > 0 ? Gd / Fd : null;
     h.d.brokers.forEach(b => { const gb = (b.bval || 0) + (b.sval || 0), fb = (b.bfreq || 0) + (b.sfreq || 0);
-      if (tauD && !SR.has(b.code) && fb > 0 && gb / fb >= SME_KB * tauD && gb >= SME_PB * Gd) tandaB[b.code] = h.t; });
-    let N = 0, NA = 0, nb = 0, np = 0, gk = 0, dk = 0; const kd = [];
+      const bk = blok(b);
+      if (!SR.has(b.code) && ((tauD && fb > 0 && gb / fb >= SME_KB * tauD && gb >= SME_PB * Gd) || (Vd > 0 && bk.vb + bk.vs >= SME_PBLOK * Vd))) tandaB[b.code] = h.t; });
+    let N = 0, NA = 0, nb = 0, np = 0, gk = 0, dk = 0, VB = 0, VJ = 0, Wt = 0; const kd = [];
+    // LPM bobot ukuran transaksi: semua broker, bobot = log2(nilai per transaksi broker / pasar hari itu) dibatasi 0..SME_WMAKS
+    if (tauD) h.d.brokers.forEach(b => { const gb = (b.bval || 0) + (b.sval || 0), fb = (b.bfreq || 0) + (b.sfreq || 0);
+      if (fb > 0 && gb > 0) Wt += Math.min(SME_WMAKS, Math.max(0, Math.log2(gb / fb / tauD))) * ((b.bval || 0) - (b.sval || 0)); });
     h.d.brokers.forEach(b => { const a = acc[b.code];
       const okA = !!(tau && a && a.f > 0 && a.g / a.f >= SME_K * tau && a.g >= SME_PART * G60);
       const okB = tandaB[b.code] != null && h.t - tandaB[b.code] <= SME_INGAT * 864e5;
-      if (okA || okB) { const net = (b.bval || 0) - (b.sval || 0); N += net; NA += (b.blot || 0) - (b.slot || 0); gk += (b.bval || 0) + (b.sval || 0); if (SA.has(b.code)) dk += net; if (SR.has(b.code)) dk -= net; nb++; if (net > 0) np++; kd.push([Math.abs(net), b.code + (okA ? '' : '*') + (net >= 0 ? '+' : '-')]); } });
-    G.d.push(h.d.date); G.N.push(N); G.NA.push(NA); G.nb.push(nb); G.np.push(np); G.gk.push(gk); G.dk.push(dk); G.kd.push(kd.sort((x, y) => y[0] - x[0]).map(x => x[1]));
+      if (okA || okB) { const net = (b.bval || 0) - (b.sval || 0); N += net; NA += (b.blot || 0) - (b.slot || 0); gk += (b.bval || 0) + (b.sval || 0); if (SA.has(b.code)) dk += net; if (SR.has(b.code)) dk -= net; const bk = blok(b); VB += bk.vb; VJ += bk.vs; nb++; if (net > 0) np++; kd.push([Math.abs(net), b.code + (okA ? '' : '*') + (net >= 0 ? '+' : '-')]); } });
+    G.d.push(h.d.date); G.N.push(N); G.NA.push(NA); G.nb.push(nb); G.np.push(np); G.gk.push(gk); G.dk.push(dk); G.pt.push(Math.round(Math.min(VB, VJ))); G.w.push(Wt); G.kd.push(kd.sort((x, y) => y[0] - x[0]).map(x => x[1]));
   });
   return G.d.length ? G : null;
 }
@@ -4778,17 +4784,17 @@ function smeLpmGrup(G, P, KO) {
     if (W.length >= 10) { const m = _med(W), mad = _med(W.map(x => Math.abs(x - m))), r = 4 * Math.max(1.4826 * mad, 0.05); lo = m - r; hi = m + r; }
     const bpc = Math.min(hi, Math.max(lo, bp)), dipotong = bpc !== bp; raw.push(bp);
     cum += bpc; ema = ema == null ? cum : ema + a10 * (cum - ema);
-    // LPM: big money + institusi asing - ritel (komponen asing/ritel bila datanya tersedia)
-    // setiap broker dihitung sekali: anggota kelompok yang juga asing/ritel dikeluarkan dari komponen asing/ritel
-    const kv = KO ? KO[d] : null, dk = (G.dk && G.dk[k]) || 0, bp3 = (G.N[k] + (kv ? kv[0] - kv[1] - dk : 0)) / adv[i], bpc3 = batasi(raw3, bp3);
-    cum3 += bpc3; ema3 = ema3 == null ? cum3 : ema3 + a10 * (cum3 - ema3);
+    // LPM bobot ukuran transaksi: jumlah w_i x net broker i (semua broker) / ADV20, dibatasi, kumulatif, EMA10
+    const bpw = ((G.w && G.w[k]) || 0) / adv[i], bpcw = batasi(raw3, bpw);
+    cum3 += bpcw; ema3 = ema3 == null ? cum3 : ema3 + a10 * (cum3 - ema3);
     const vwap = P.vol[i] > 0 ? P.val[i] / (P.vol[i] * 100) : P.c[i];
     const na = bp !== 0 ? G.NA[k] * (bpc / bp) : 0;
     if (na > 0) { cost = (cost == null || inv <= 0) ? vwap : (cost * inv + vwap * na) / (inv + na); inv += na; } else inv = Math.max(0, inv + na);
     if (inv < 0.005 * advLot[i]) { inv = 0; cost = null; }
     const gk = (G.gk && G.gk[k]) || 0, pang = gk > 0 ? G.N[k] / gk : 0;
-    R.push({ d, i, na, bp: bpc, dipotong, lpm: KO ? ema3 : ema, lpm1: ema, bp3: bpc3, varian: KO ? 3 : 1, inv, cost, nb: G.nb[k], np: G.np[k], kd: G.kd[k], net: G.N[k], gk, adv: adv[i],
-      hari: gk <= 0 ? 'diam' : pang >= 0.1 ? 'beli' : pang <= -0.1 ? 'jual' : 'seimbang',
+    R.push({ d, i, na, pt: (G.pt && G.pt[k]) || 0, bp: bpc, dipotong, lpm: ema3, bpw: bpcw, dipotongW: bpcw !== bpw, inv, cost, nb: G.nb[k], np: G.np[k], kd: G.kd[k], net: G.N[k], gk, adv: adv[i],
+      // arah hari: net >= 10% nilai kotor kelompok ATAU >= 10% ADV (blok antar-anggota ikut membesarkan nilai kotor)
+      hari: gk <= 0 ? 'diam' : (pang >= 0.1 || bp >= 0.1) && G.N[k] > 0 ? 'beli' : (pang <= -0.1 || bp <= -0.1) && G.N[k] < 0 ? 'jual' : 'seimbang',
       dte: { fast: inv / (advLot[i] * .3), base: inv / (advLot[i] * .2), slow: inv / (advLot[i] * .1) } });
   });
   // kondisi harga 30 sesi: sideways bila rentang <= 15% dan perubahan <= 5%
@@ -4803,6 +4809,8 @@ function smeLpmGrup(G, P, KO) {
     const w = R.slice(Math.max(0, t - 60), t).map(x => x.gk).filter(x => x > 0); const m = w.length >= 10 ? _med(w) : null;
     r.ints = m ? r.gk / m : null;
     r.dteTren = t >= 5 ? (r.dte.base > R[t - 5].dte.base * 1.05 + .2 ? 'naik' : r.dte.base < R[t - 5].dte.base * .95 - .2 ? 'turun' : 'datar') : 'datar';
+    // tren lot inventory (bukan DTE): DTE juga berubah bila volume harian berubah
+    r.invTren = t >= 5 ? (r.inv > R[t - 5].inv * 1.03 + 50 ? 'naik' : r.inv < R[t - 5].inv * .97 - 50 ? 'turun' : 'datar') : 'datar';
     r.dteLalu = t >= 5 ? R[t - 5].dte.base : null; });
   R.putus = putus; R.celah = celah;
   return R;
@@ -4929,7 +4937,7 @@ function drawSMI(code) {
   let nP = P0.d.length; if (tglPilih) { let k = P0.d.length - 1; while (k > 0 && P0.d[k] > tglPilih) k--; nP = k + 1; }
   const P = {}; ['d', 'o', 'h', 'l', 'c', 'vol', 'val'].forEach(k => { P[k] = P0[k].slice(0, nP); });
   const nG = tglPilih ? G0.d.filter(d => d <= tglPilih).length : G0.d.length;
-  const G = {}; ['d', 'N', 'NA', 'nb', 'np', 'gk', 'dk', 'kd'].forEach(k => { G[k] = (G0[k] || []).slice(0, nG); }); G.sumber = G0.sumber;
+  const G = {}; ['d', 'N', 'NA', 'nb', 'np', 'gk', 'dk', 'pt', 'w', 'kd'].forEach(k => { G[k] = (G0[k] || []).slice(0, nG); }); G.sumber = G0.sumber;
   const R = smeLpmGrup(G, P, SMEK.data[code] || null), n = R.length;
   const K = smeHargaKonteks(P); if (n) smeFase(R, P, K);
   const KO = SMEK.data[code] || null;
@@ -4959,16 +4967,17 @@ function drawSMI(code) {
   else if (lawanFase) st = [base[0], base[1], base[2] + '; hari ini big money ' + (akhir.hari === 'jual' ? 'net jual' : 'net beli') + ' tipis'];
   // pembacaan DTE (PRD bagian 7)
   const dteB = akhir.inv > 0 ? akhir.dte.base : 0;
+  const invT = akhir.invTren, kInv = invT === 'naik' ? 'inventory bertambah' : invT === 'turun' ? 'inventory berkurang' : 'inventory stabil';
+  const kDte = akhir.dteTren === 'turun' && invT !== 'turun' ? 'waktu keluar memendek karena volume naik' : akhir.dteTren === 'naik' && invT !== 'naik' ? 'waktu keluar memanjang karena volume turun' : '';
   const bacaDte = akhir.inv <= 0 ? 'tidak ada inventory estimasi' :
-    sl.arah === 'naik' ? (akhir.dteTren === 'naik' ? 'inventory makin berat' : akhir.dteTren === 'turun' ? 'beban inventory menurun' : 'beban inventory stabil') :
-    sl.arah === 'turun' ? (dteB >= 20 ? 'distribusi saat inventory masih berat, risiko dipantau' : akhir.dteTren === 'turun' ? 'pelepasan inventory terserap pasar' : 'inventory ringan') :
-    (akhir.dteTren === 'naik' ? 'inventory bertambah' : akhir.dteTren === 'turun' ? 'inventory berkurang' : 'inventory stabil');
+    sl.arah === 'turun' && dteB >= 20 && invT !== 'naik' ? 'distribusi saat inventory masih berat, risiko dipantau' :
+    sl.arah === 'turun' && invT === 'turun' ? 'pelepasan inventory terserap pasar' : kInv + (kDte ? '; ' + kDte : '');
   const wHari = akhir.hari === 'beli' ? C.grn : akhir.hari === 'jual' ? C.red : akhir.hari === 'bmvs' ? C.amb : C.mut;
   const kataHari = akhir.hari === 'beli' ? 'Net beli' : akhir.hari === 'jual' ? 'Net jual' : akhir.hari === 'diam' ? 'Tidak ada transaksi big money' : akhir.hari === 'bmvs' ? 'Big money vs big money' : 'Seimbang';
   const kdKode = x => x.slice(0, -1).replace('*', ''), kdBaru = x => x.includes('*');
   const brk = (akhir.kd || []).slice(0, 6).map(x => `<span class="${x.slice(-1) === '+' ? 'b' : 'j'}">${kdKode(x)}</span>`).join('');
   const sisi = t => (akhir.kd || []).filter(x => x.slice(-1) === t).slice(0, 3).map(kdKode).join(', ');
-  const duaSisi = sisi('-') && sisi('+') ? 'Penjual: ' + sisi('-') + ' \u00b7 penampung: ' + sisi('+') : '';
+  const duaSisi = (akhir.pt >= 50 && sisi('-') && sisi('+')) ? '\u00b1' + nf(akhir.pt) + ' lot pindah tangan antar big money (' + sisi('-') + ' \u2192 ' + sisi('+') + ')' : (sisi('-') && sisi('+') ? 'Penjual: ' + sisi('-') + ' \u00b7 penampung: ' + sisi('+') : '');
   const besar = (akhir.kd || [])[0];
   const tidakSelaras = besar && akhir.nb > 1 && ((akhir.hari === 'jual' && akhir.np > akhir.nb / 2) || (akhir.hari === 'beli' && akhir.np < akhir.nb / 2));
   const basi = akhir.i < P.d.length - 1 ? 'broker summary sampai ' + tg(akhir.d) : '';
@@ -4991,14 +5000,15 @@ function drawSMI(code) {
         `${akhir.silang ? '<br>' + (akhir.silang.t === 'golden' ? 'Golden' : 'Death') + ' cross ' + tg(P.d[akhir.silang.i]) : ''}` +
         `<br>Dow: ${{ naik: 'HH\u2013HL (naik)', turun: 'LH\u2013LL (turun)', 'patah-naik': 'struktur naik rusak', 'patah-turun': 'struktur turun patah', campur: 'campuran' }[akhir.dow.st]}${akhir.dow.L ? ' \u00b7 swing low ' + nf(akhir.dow.L.p) : ''}${akhir.dow.H ? ' \u00b7 swing high ' + nf(akhir.dow.H.p) : ''}</span></div>` +
       `<div><span class="k">Tren \u00b7 LPM</span><span class="v" style="color:${sl.arah === 'naik' ? C.grn : sl.arah === 'turun' ? C.red : C.mut}">${sl.arah === 'naik' ? '\u2191 Naik' : sl.arah === 'turun' ? '\u2193 Turun' : '\u2014 Datar'}${lama > 1 ? ' ' + lama + ' sesi' : ''}</span>` +
-        `<span class="s">Harga ${Math.min(30, n)} sesi ${akhir.kond === 'sideways' ? '<b>sideways</b>' : akhir.kond ? pc((akhir.ch30 || 0) * 100, 1) : '\u2014'} \u00b7 net beli ${beli20} dari ${R20.length} sesi${akhir.varian === 3 ? '' : '<br><em>komponen asing dan ritel belum tersedia</em>'}</span></div>` +
+        `<span class="s">Harga ${Math.min(30, n)} sesi ${akhir.kond === 'sideways' ? '<b>sideways</b>' : akhir.kond ? pc((akhir.ch30 || 0) * 100, 1) : '\u2014'} \u00b7 net beli ${beli20} dari ${R20.length} sesi</span></div>` +
       `<div><span class="k">Hari ini \u00b7 intensitas</span><span class="v" style="color:${wHari}">${kataHari}${akhir.hari === 'diam' ? '' : ' ' + pc(akhir.bp * 100, 0) + ' ADV'}</span>` +
         `<span class="s">Aktivitas ${xb(akhir.ints)} biasa \u00b7 ${akhir.np} dari ${akhir.nb} broker net beli${brk ? '<span class="sme-brk">' + brk + '</span>' : ''}<br>5 sesi: net ${pc(akhir.s5 * 100, 0)} ADV` +
-        `${duaSisi ? '<br>' + duaSisi : ''}${tidakSelaras ? '<br><em>nilai terbesar dari ' + kdKode(besar) + ' (' + (besar.slice(-1) === '+' ? 'beli' : 'jual') + ')</em>' : ''}</span></div>` +
+        `${duaSisi ? '<br>' + duaSisi : ''}${tidakSelaras && !(akhir.pt >= 50) ? '<br><em>nilai terbesar dari ' + kdKode(besar) + ' (' + (besar.slice(-1) === '+' ? 'beli' : 'jual') + ')</em>' : ''}</span></div>` +
       `<div><span class="k">Sisi lawan \u00b7 20 sesi</span><span class="v" style="color:${kA == null ? C.mut : kA >= 0 ? C.grn : C.red}">Asing ${tanda(kA)} ADV</span>` +
         `<span class="s">Institusi asing ${Bs(akhir.a20)} \u00b7 ritel ${Bs(akhir.r20)} (${tanda(kR)}) \u00b7 big money ${Bs(akhir.b20)} (${tanda(kB)})<br>${relasi}</span></div>` +
       `<div><span class="k">Beban inventory \u00b7 DTE</span><span class="v" style="color:${dteB >= 20 ? C.amb : 'inherit'}">${akhir.inv > 0 ? '\u00b1' + hr(akhir.dte.base) + ' hari' : '\u2014'}</span>` +
         `<span class="s">${akhir.inv > 0 ? 'Rentang ' + hr(akhir.dte.fast) + '\u2013' + hr(akhir.dte.slow) + ' hari' + (akhir.dteLalu != null ? ', 5 sesi lalu \u00b1' + hr(akhir.dteLalu) : '') + ' \u00b7 ' : ''}${bacaDte}` +
+        `${akhir.inv > 0 ? '<br>Inventory \u00b1' + nf(akhir.inv) + ' lot' + (R.length > 5 ? ' (5 sesi lalu \u00b1' + nf(R[R.length - 6].inv) + ')' : '') : ''}` +
         `${akhir.cost ? '<br>Average cost ' + nf(akhir.cost) + ' (harga ' + pc((px / akhir.cost - 1) * 100) + ')' : ''}</span></div>` +
     `</div>` + (R.putus ? `<div class="sme-fakta" style="width:100%;color:${C.amb}">Riwayat broker summary terputus ${tg(R.putus.dari)} \u2013 ${tg(R.putus.sampai)}; LPM dihitung sejak ${tg(R[0].d)}.</div>` : '') +
     ((R.celah || []).length ? `<div class="sme-fakta" style="width:100%;color:${C.amb}">Broker summary kosong ${R.celah.map(c => tg(c.dari) + ' \u2013 ' + tg(c.sampai) + ' (' + c.sesi + ' sesi)').join('; ')}; garis LPM tersambung melewati celah.</div>` : '');
@@ -5105,7 +5115,7 @@ function drawSMI(code) {
         options: { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
           plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: { title: it => lab[it[0].dataIndex],
             filter: it => it.datasetIndex === 0, label: it => { const r = R2[it.dataIndex]; return [(r.hari === 'beli' ? 'Net beli' : r.hari === 'jual' ? 'Net jual' : r.hari === 'bmvs' ? 'Big money vs big money' : r.hari === 'seimbang' ? 'Seimbang' : 'Tidak ada transaksi big money') + ' \u00b7 intensitas ' + (r.ints == null ? '\u2014' : r.ints.toFixed(1).replace('.', ',') + '\u00d7 biasa'),
-              'Net ' + Bv(r.net) + ' (' + pc(r.bp * 100, 0) + ' ADV) \u00b7 transaksi kelompok ' + Bv(r.gk), 'Big money ' + r.np + ' dari ' + r.nb + ' broker net beli' + (r.kd && r.kd.length ? ': ' + r.kd.slice(0, 6).map(x => x.replace('*', '')).join(' ') : '')]; } } } },
+              'Net ' + Bv(r.net) + ' (' + pc(r.bp * 100, 0) + ' ADV) \u00b7 transaksi kelompok ' + Bv(r.gk) + (r.pt >= 50 ? ' \u00b7 pindah tangan \u00b1' + nf(r.pt) + ' lot' : ''), 'Big money ' + r.np + ' dari ' + r.nb + ' broker net beli' + (r.kd && r.kd.length ? ': ' + r.kd.slice(0, 6).map(x => x.replace('*', '')).join(' ') : '')]; } } } },
           scales: {
             x: { ...grid, ticks: { ...grid.ticks, display: !T.inv, maxRotation: 0, autoSkip: true, maxTicksLimit: sempit ? 4 : 8, callback: v => labPendek[v] } },
             y: { ...grid, min: -Mx, max: Mx, afterFit: sc => { sc.width = LBR_KIRI; },
@@ -5139,21 +5149,21 @@ function drawSMI(code) {
       }));
     }
   }
-  const rata = R.reduce((a, r) => a + r.nb, 0) / n, nPot = R.filter(r => r.dipotong).length;
+  const rata = R.reduce((a, r) => a + r.nb, 0) / n, nPot = R.filter(r => r.dipotongW).length;
   $('smiInfo').innerHTML =
-    '<p><b>Pakem kelompok big money.</b> Setiap hari kelompok dibentuk dari dua lapis. <b>Lapis A (historis)</b>: tiket rata-rata 90 hari kalender sebelumnya \u2265 1,5\u00d7 tiket pasar dan porsi \u2265 1% nilai. <b>Lapis B (pendatang)</b>: broker yang pada hari itu bertiket \u2265 3\u00d7 tiket pasar hari itu dan bernilai \u2265 5% transaksi hari itu; ia tetap dihitung anggota 28 hari kalender (\u00b120 sesi) agar perilakunya setelah menampung atau melepas ikut terlacak. Kohort ritel di registri tidak bisa masuk lapis B. Dengan begitu, blok yang pindah dari big money lama ke big money baru (sekuritas berbeda atau baru muncul) terbaca sebagai pindah tangan, bukan distribusi. Kelompok diperbarui setiap hari tanpa melihat ke depan.</p>' +
-    '<p><b>LPM</b> = net kelompok big money <b>ditambah</b> net institusi asing <b>dikurangi</b> net broker ritel; setiap broker dihitung sekali (broker institusi asing atau ritel yang hari itu masuk kelompok big money dihitung sebagai big money).</p>' +
-    '<p>Net dibagi rata-rata nilai transaksi 20 hari (ADV) menjadi <b>tekanan</b>; tekanan yang jauh di luar kebiasaan 60 sesi dibatasi agar satu transaksi blok tidak menguasai garis. LPM = jumlah kumulatif tekanan, dihaluskan EMA10 (sumbu kanan dalam % ADV sejak awal rentang).</p>' +
+    '<p><b>Pakem kelompok big money.</b> Setiap hari kelompok dibentuk dari dua lapis. <b>Lapis A (historis)</b>: rata-rata nilai per transaksi selama 90 hari kalender sebelumnya \u2265 1,5\u00d7 rata-rata pasar dan porsi \u2265 1% nilai. <b>Lapis B (pendatang)</b>: broker yang pada hari itu rata-rata nilai per transaksinya \u2265 3\u00d7 rata-rata pasar hari itu dan bernilai \u2265 5% transaksi hari itu, <b>atau</b> yang lot bloknya \u2265 5% volume hari itu. Lot blok = lot broker dikurangi jumlah transaksinya \u00d7 ukuran transaksi wajar hari itu (volume \u00f7 jumlah transaksi), sehingga penerima blok yang juga menampung banyak lot kecil tetap terbaca; ia tetap dihitung anggota 28 hari kalender (\u00b120 sesi) agar perilakunya setelah menampung atau melepas ikut terlacak. Kohort ritel di registri tidak bisa masuk lapis B. Dengan begitu, blok yang pindah dari big money lama ke big money baru (sekuritas berbeda atau baru muncul) terbaca sebagai pindah tangan, bukan distribusi. Kelompok diperbarui setiap hari tanpa melihat ke depan.</p>' +
+    '<p><b>LPM</b> membaca pergerakan pemain besar dari <b>seluruh broker</b>. Setiap hari, net beli-jual tiap broker ditimbang menurut ukuran transaksinya: rata-rata nilai per transaksi broker (nilai \u00f7 frekuensi) dibanding rata-rata pasar hari itu. Bobot = log\u2082(rata-rata broker \u00f7 rata-rata pasar), dibatasi 0\u20133: setara pasar berbobot 0, 2\u00d7 berbobot 1, 4\u00d7 berbobot 2, dan 8\u00d7 ke atas berbobot 3. Jadi pembelian dalam transaksi besar dari penjual bertransaksi kecil menaikkan LPM, sedangkan arus transaksi kecil tidak menggerakkannya.</p>' +
+    '<p>Jumlah tertimbang dibagi rata-rata nilai transaksi 20 hari (ADV) menjadi <b>tekanan</b>; tekanan yang jauh di luar kebiasaan 60 sesi dibatasi agar satu hari ekstrem tidak menguasai garis. LPM = jumlah kumulatif tekanan, dihaluskan EMA10 (sumbu kanan dalam % ADV sejak awal rentang). Bacaan terkuat: <b>LPM naik saat harga turun atau sideways</b>. Keterbatasan: penerima blok yang juga menampung banyak lot kecil, rata-rata nilai per transaksinya ikut mengecil, sehingga hari pemindahan blok bisa terbaca sebagai jual; kartu Hari ini tetap menuliskan pindah tangan antar big money.</p>' +
     '<p><b>Status</b> memadukan arah LPM (kemiringan 5 sesi melewati setengah simpangan baku perubahan hariannya) dan kondisi harga 30 sesi: <b>sideways</b> bila rentang harga \u2264 15% dan perubahan \u2264 5% (diarsir di grafik), selain itu naik atau turun. Sinyal paling bermakna: <b>akumulasi saat sideways</b>. LPM naik saat harga turun ditulis sebagai penyerapan, belum tentu akumulasi.</p>' +
     '<p><b>Fase Wyckoff</b> memadukan konteks harga dan perilaku big money. Konteks harga: MA20 dan MA60, golden/death cross, serta struktur swing teori Dow (zigzag harga penutupan dengan ambang maks(4%, 2,5\u00d7ATR), swing baru dipakai setelah terkonfirmasi). Aturan per hari: <b>distribusi</b> = setelah reli (naik \u2265 20% dari dasar 60 sesi atau \u2265 15% dalam 40 sesi, tren di atas MA) dan big money menjual (LPM turun, atau net 5 sesi \u2264 \u221210% ADV dengan \u2265 2 hari merah berintensitas \u2265 1,5\u00d7); <b>akumulasi</b> = setelah penurunan atau sideways di sekitar MA60 dan big money membeli; <b>re-akumulasi/re-distribusi</b> = sideways di dalam tren naik/turun; <b>markup/markdown</b> = harga dan MA20 di atas/di bawah MA60 dengan struktur Dow searah; selain itu transisi. Fase baru berlaku setelah muncul 5 sesi berturut-turut (meredam kedipan, terlambat sekitar 4 sesi). Skenario menyebut level pembatal (swing low/high, MA60, rentang 30 sesi): skenario, bukan kepastian; distribusi di puncak bisa berlangsung lama sebelum koreksi.</p>' +
-    '<p><b>Kartu pembacaan.</b> <b>Struktur harga</b> = tren MA dan struktur Dow. <b>Tren</b> = arah LPM big money beberapa sesi terakhir. <b>Hari ini</b> = arah dan besar net beli-jual kelompok hari itu (% ADV) serta aktivitasnya dibanding biasa. <b>Beban inventory</b> = perkiraan waktu keluar dan arahnya (PRD bagian 7). Judul memadukan ketiganya: bila hari ini big money bergerak kuat berlawanan dengan tren (aktivitas \u2265 1,5\u00d7 biasa atau \u2265 10% ADV), judul menyebutnya dengan warna kuning.</p>' +
-    '<p>Bila pembeli dan penjual sama-sama big money, arah hari mengikuti net-nya; kartu Hari ini menyebut penjual dan penampungnya.</p>' +
+    '<p><b>Kartu pembacaan.</b> <b>Struktur harga</b> = tren MA dan struktur Dow. <b>Tren</b> = arah LPM beberapa sesi terakhir. <b>Hari ini</b> = arah dan besar net beli-jual kelompok hari itu (% ADV) serta aktivitasnya dibanding biasa. <b>Beban inventory</b> = perkiraan waktu keluar dan arahnya (PRD bagian 7). Judul memadukan ketiganya: bila hari ini big money bergerak kuat berlawanan dengan tren (aktivitas \u2265 1,5\u00d7 biasa atau \u2265 10% ADV), judul menyebutnya dengan warna kuning.</p>' +
+    '<p>Bila pembeli dan penjual sama-sama big money, arah hari mengikuti net-nya. Kartu Hari ini menuliskan lot yang pindah tangan antar big money (blok jual anggota yang bertemu blok beli anggota) beserta penjual dan penerimanya.</p>' +
     '<p><b>Inventory big money</b> (panel di bawah intensitas, chip dapat dimatikan): perkiraan lot yang dipegang kelompok, dari akumulasi net lot harian sejak awal data (saldo awal nol, tidak pernah negatif, ikut dibatasi seperti LPM); garis putus jingga = average cost. Inventory ini milik kelompok, bukan satu broker, dan pemindahan ke broker di luar kelompok (mis. pindah rekening) tetap terbaca berkurang.</p>' +
     '<p><b>Intensitas harian</b> (batang di pita bawah, chip dapat dimatikan): batang <b>ke atas</b> = hari big money <b>net beli</b>, <b>ke bawah</b> = <b>net jual</b> (\u2265 10% dari transaksi kelompok; hari seimbang berwarna abu-abu). Panjang batang = nilai transaksi kelompok big money hari itu dibanding median 60 sesi sebelumnya (garis putus = \u00b11\u00d7 biasa); pekat bila \u2265 1,5\u00d7 biasa. Deretan batang panjang ke atas di area sideways = pola akumulasi; deretan batang panjang ke bawah setelah reli = pola distribusi.</p>' +
-    '<p><b>Sisi lawan</b> (kartu kelima dan chip Asing & ritel): net beli-jual institusi asing (broker asing berkohort institusional di registri, mis. UBS, CLSA, Verdhana) dan broker ritel (Stockbit, Ajaib, dan sejenisnya) selama 20 sesi, dalam rupiah dan % ADV. Algoritma institusi asing memecah order menjadi ribuan potongan kecil, sehingga sering tidak lolos kriteria tiket besar; lensa ini menunjukkan siapa yang berada di seberang big money. Arus ini ikut membentuk LPM; kartu dan chip ini menunjukkan komponennya secara terpisah. Catatan kuning muncul di kotak skenario bila arus asing \u2265 50% ADV dan berlawanan dengan big money. Registri menggolongkan Mirae dan CGS sebagai institusi asing meski berbasis nasabah ritel besar.</p>' +
-    '<p>Arah hari dinilai dari <b>nilai</b>, bukan jumlah broker: bila sebagian besar broker net beli tetapi satu broker menjual jauh lebih besar, hari itu tetap net jual, dan broker terbesar disebut.</p>' +
+    '<p><b>Sisi lawan</b> (kartu kelima dan chip Asing & ritel): net beli-jual institusi asing (broker asing berkohort institusional di registri, mis. UBS, CLSA, Verdhana) dan broker ritel (Stockbit, Ajaib, dan sejenisnya) selama 20 sesi, dalam rupiah dan % ADV. Algoritma institusi asing memecah order menjadi ribuan potongan kecil, sehingga sering tidak lolos kriteria transaksi besar; lensa ini menunjukkan siapa yang berada di seberang big money. Arus ini ditampilkan terpisah; di dalam LPM, broker asing dan ritel diperlakukan sama seperti broker lain, menurut ukuran transaksinya. Catatan kuning muncul di kotak skenario bila arus asing \u2265 50% ADV dan berlawanan dengan big money. Registri menggolongkan Mirae dan CGS sebagai institusi asing meski berbasis nasabah ritel besar.</p>' +
+    '<p>Arah hari: net beli bila net kelompok \u2265 10% dari nilai kotor kelompok atau \u2265 10% ADV; net jual simetris; selainnya seimbang. Arah dinilai dari <b>nilai</b>, bukan jumlah broker: bila sebagian besar broker net beli tetapi satu broker menjual jauh lebih besar, hari itu tetap net jual, dan broker terbesar disebut.</p>' +
     '<p><b>Average cost</b> dan <b>waktu keluar</b> berasal dari akumulasi lot kelompok: inventory tidak pernah negatif, di-reset bila habis; waktu keluar = inventory \u00f7 20% volume harian rata-rata (rentang 30% dan 10%).</p>' +
-    '<p class="kecil">' + SMEV3 + ' \u00b7 ' + n + ' sesi (' + tg(R[0].d) + '\u2013' + tg(akhir.d) + ', ' + (G.sumber === 'avenir' ? 'basis data Avenir' : G.sumber === 'flow-avenir' ? 'broker summary tab Flow' : 'data tertanam') + '); rata-rata ' + nf(rata, 1) + ' broker di kelompok per hari; ' + nPot + ' hari tekanannya dibatasi. ' +
+    '<p class="kecil">' + SMEV3 + ' \u00b7 ' + n + ' sesi (' + tg(R[0].d) + '\u2013' + tg(akhir.d) + ', ' + (G.sumber === 'avenir' ? 'basis data Avenir' : G.sumber === 'flow-avenir' ? 'broker summary tab Flow' : 'data tertanam') + '); rata-rata ' + nf(rata, 1) + ' broker di kelompok per hari; tekanan LPM dibatasi pada ' + nPot + ' hari. ' +
     (R.putus ? 'Riwayat broker summary terputus ' + tg(R.putus.dari) + '\u2013' + tg(R.putus.sampai) + '; seri dimulai ulang sesudahnya. ' : '') + 'Belum terbukti memprediksi harga. Broker bukan identitas investor tunggal. Bukan rekomendasi.</p>';
   drawIntensitas(code, dailyF, reg, warnaBrk, C, grid, Bv, pc, nf);
 }

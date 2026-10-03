@@ -190,7 +190,7 @@ class AvenirTerminalFlowService
             return [
                 'status' => 'empty',
                 'symbol' => $code,
-                'grup'   => ['d' => [], 'N' => [], 'NA' => [], 'nb' => [], 'np' => [], 'gk' => [], 'dk' => [], 'kd' => [], 'sumber' => 'avenir'],
+                'grup'   => ['d' => [], 'N' => [], 'NA' => [], 'nb' => [], 'np' => [], 'gk' => [], 'dk' => [], 'pt' => [], 'w' => [], 'kd' => [], 'sumber' => 'avenir'],
                 'kohort' => [],
                 'prices' => $P,
                 'flow'   => null,
@@ -249,10 +249,11 @@ class AvenirTerminalFlowService
             $kohort[$d] = [$aNet, $rNet];
         }
 
-        // 4. Hitung Kelompok Big Money (Lapis A + B) per hari (A1)
+        // 4. Hitung Kelompok Big Money (Lapis A + B) per hari (A1 - PRD v4.3)
         // Parameter PRD:
         // SME_K = 1.5, SME_PART = 0.01 (Lapis A: 90 hari kalender, tiket >= 1.5x pasar & >= 1% nilai)
-        // SME_KB = 3.0, SME_PB = 0.05, SME_INGAT = 28 hari (Lapis B: tiket hari itu >= 3x pasar & >= 5% nilai, diingat 28 hari)
+        // SME_KB = 3.0, SME_PB = 0.05, SME_PBLOK = 0.05, SME_INGAT = 28 hari (Lapis B)
+        // SME_WMAKS = 3.0 (Bobot log2 ukuran transaksi)
         $tandaB = []; // [broker_code => timestamp_last_trigger]
 
         $G = [
@@ -263,6 +264,8 @@ class AvenirTerminalFlowService
             'np'     => [],
             'gk'     => [],
             'dk'     => [],
+            'pt'     => [],
+            'w'      => [],
             'kd'     => [],
             'sumber' => 'avenir',
         ];
@@ -314,11 +317,16 @@ class AvenirTerminalFlowService
             // Transaksi pasar hari ini
             $Gd = 0.0;
             $Fd = 0;
+            $Vd = 0.0;
+            $Td = 0;
             foreach ($h['brokers'] as $b) {
                 $Gd += ($b['bval'] + $b['sval']);
                 $Fd += ($b['bfreq'] + $b['sfreq']);
+                $Vd += $b['blot'];
+                $Td += $b['bfreq'];
             }
 
+            $ell = ($Td > 0) ? ($Vd / $Td) : 0;
             $tau = ($F60 > 0) ? ($G60 / $F60) : 0;
             $tauD = ($Fd > 0) ? ($Gd / $Fd) : 0;
 
@@ -327,9 +335,30 @@ class AvenirTerminalFlowService
                 $c = $b['code'];
                 $gb = $b['bval'] + $b['sval'];
                 $fb = $b['bfreq'] + $b['sfreq'];
+                $vb = max(0, $b['blot'] - ($b['bfreq'] * $ell));
+                $vs = max(0, $b['slot'] - ($b['sfreq'] * $ell));
 
-                if ($tauD > 0 && !isset($retailSet[$c]) && $fb > 0 && ($gb / $fb) >= (3.0 * $tauD) && $gb >= (0.05 * $Gd)) {
+                $syaratTiket = ($tauD > 0 && $fb > 0 && ($gb / $fb) >= (3.0 * $tauD) && $gb >= (0.05 * $Gd));
+                $syaratBlok  = ($Vd > 0 && ($vb + $vs) >= (0.05 * $Vd));
+
+                if (!isset($retailSet[$c]) && ($syaratTiket || $syaratBlok)) {
                     $tandaB[$c] = $curT;
+                }
+            }
+
+            // LPM bobot ukuran transaksi (semua broker)
+            $Wt = 0.0;
+            if ($tauD > 0) {
+                foreach ($h['brokers'] as $b) {
+                    $gb = $b['bval'] + $b['sval'];
+                    $fb = $b['bfreq'] + $b['sfreq'];
+                    if ($fb > 0 && $gb > 0) {
+                        $ratio = ($gb / $fb) / $tauD;
+                        if ($ratio > 0) {
+                            $weight = min(3.0, max(0.0, log($ratio, 2)));
+                            $Wt += $weight * ($b['bval'] - $b['sval']);
+                        }
+                    }
                 }
             }
 
@@ -340,6 +369,8 @@ class AvenirTerminalFlowService
             $np = 0;
             $gk = 0.0;
             $dk = 0.0;
+            $VB = 0.0;
+            $VJ = 0.0;
             $kd = [];
 
             foreach ($h['brokers'] as $b) {
@@ -363,6 +394,11 @@ class AvenirTerminalFlowService
                     if (isset($foreignSet[$c])) $dk += $net;
                     if (isset($retailSet[$c])) $dk -= $net;
 
+                    $vb = max(0, $b['blot'] - ($b['bfreq'] * $ell));
+                    $vs = max(0, $b['slot'] - ($b['sfreq'] * $ell));
+                    $VB += $vb;
+                    $VJ += $vs;
+
                     $kd[] = [
                         'abs_net' => abs($net),
                         'label'   => $c . ($okA ? '' : '*') . ($net >= 0 ? '+' : '-'),
@@ -380,6 +416,8 @@ class AvenirTerminalFlowService
             $G['np'][] = $np;
             $G['gk'][] = round($gk, 2);
             $G['dk'][] = round($dk, 2);
+            $G['pt'][] = (int)round(min($VB, $VJ));
+            $G['w'][]  = round($Wt, 2);
             $G['kd'][] = $kdFormatted;
         }
 
