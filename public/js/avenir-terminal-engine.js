@@ -5091,7 +5091,7 @@ function drawSMI(code) {
               'Sisi lawan hari itu: asing ' + (r.asing == null ? '\u2014' : Bv(r.asing)) + ' \u00b7 ritel ' + (r.ritel == null ? '\u2014' : Bv(r.ritel)),
               'Est. inventory ' + nf(r.inv) + ' lot \u00b7 waktu keluar ' + (r.inv > 0 ? '\u00b1' + hr(r.dte.base) + ' hari' : '\u2014')]; } } } },
         scales: {
-          x: { ...grid, ticks: { ...grid.ticks, display: !(T.int || T.inv), maxRotation: 0, autoSkip: true, maxTicksLimit: sempit ? 4 : 8, callback: v => labPendek[v] } },
+          x: { ...grid, offset: true, ticks: { ...grid.ticks, display: !(T.int || T.inv), maxRotation: 0, autoSkip: true, maxTicksLimit: sempit ? 4 : 8, callback: v => labPendek[v] } },
           y: { ...grid, min: yMin, max: yHi, afterFit: sc => { sc.width = LBR_KIRI; }, afterBuildTicks: sc => { sc.ticks = _smeRapi(sc.ticks, F ? yLo + (yHi - yLo) * .05 : yLo); }, ticks: { ...grid.ticks, maxTicksLimit: sempit ? 9 : 10, callback: v => nf(v) } },
           y1: { position: 'right', display: true, min: l1Min, max: lHi + lPad, grid: { display: false }, border: { color: '#22252c' }, afterFit: sc => { sc.width = LBR_KANAN; },
             afterBuildTicks: sc => { sc.ticks = _smeRapi(sc.ticks, F ? lLo - lPad + (lHi - lLo + 2 * lPad) * .05 : lLo - lPad); }, ticks: { display: T.lpm, color: C.lpm, font: { size: 10 }, maxTicksLimit: 6, callback: v => (v > 0 ? '+' : '') + Math.round(v) } },
@@ -5117,7 +5117,7 @@ function drawSMI(code) {
             filter: it => it.datasetIndex === 0, label: it => { const r = R2[it.dataIndex]; return [(r.hari === 'beli' ? 'Net beli' : r.hari === 'jual' ? 'Net jual' : r.hari === 'bmvs' ? 'Big money vs big money' : r.hari === 'seimbang' ? 'Seimbang' : 'Tidak ada transaksi big money') + ' \u00b7 intensitas ' + (r.ints == null ? '\u2014' : r.ints.toFixed(1).replace('.', ',') + '\u00d7 biasa'),
               'Net ' + Bv(r.net) + ' (' + pc(r.bp * 100, 0) + ' ADV) \u00b7 transaksi kelompok ' + Bv(r.gk) + (r.pt >= 50 ? ' \u00b7 pindah tangan \u00b1' + nf(r.pt) + ' lot' : ''), 'Big money ' + r.np + ' dari ' + r.nb + ' broker net beli' + (r.kd && r.kd.length ? ': ' + r.kd.slice(0, 6).map(x => x.replace('*', '')).join(' ') : '')]; } } } },
           scales: {
-            x: { ...grid, ticks: { ...grid.ticks, display: !T.inv, maxRotation: 0, autoSkip: true, maxTicksLimit: sempit ? 4 : 8, callback: v => labPendek[v] } },
+            x: { ...grid, offset: true, ticks: { ...grid.ticks, display: !T.inv, maxRotation: 0, autoSkip: true, maxTicksLimit: sempit ? 4 : 8, callback: v => labPendek[v] } },
             y: { ...grid, min: -Mx, max: Mx, afterFit: sc => { sc.width = LBR_KIRI; },
               afterBuildTicks: sc => { let t = tingkat.slice(); while (t.length > 3) t = t.filter((_, q) => (t.length - 1 - q) % 2 === 0); sc.ticks = [0].concat(...t.map(k => [Math.log2(1 + k), -Math.log2(1 + k)])).sort((a, b) => a - b).map(v => ({ value: v })); },
               ticks: { ...grid.ticks, autoSkip: false, callback: v => { if (Math.abs(v) < 1e-9) return '0'; const k = Math.round(Math.pow(2, Math.abs(v)) - 1); return (v > 0 ? '+' : '\u2212') + k + '\u00d7'; } } },
@@ -5141,7 +5141,7 @@ function drawSMI(code) {
                 'Average cost ' + (r.cost ? nf(r.cost) + ' \u00b7 harga ' + nf(hpx) + ' (' + pc((hpx / r.cost - 1) * 100, 1) + ')' : '\u2014'),
                 'Waktu keluar ' + (r.inv > 0 ? '\u00b1' + hr(r.dte.base) + ' hari' : '\u2014') + ' \u00b7 net lot hari itu ' + (r.na == null ? '\u2014' : (r.na > 0 ? '+' : '') + nf(r.na))]; } } } },
           scales: {
-            x: { ...grid, ticks: { ...grid.ticks, maxRotation: 0, autoSkip: true, maxTicksLimit: sempit ? 4 : 8, callback: v => labPendek[v] } },
+            x: { ...grid, offset: true, ticks: { ...grid.ticks, maxRotation: 0, autoSkip: true, maxTicksLimit: sempit ? 4 : 8, callback: v => labPendek[v] } },
             y: { ...grid, beginAtZero: true, grace: '12%', afterFit: sc => { sc.width = LBR_KIRI; }, ticks: { ...grid.ticks, maxTicksLimit: 4, callback: v => v >= 1000 ? nf(v / 1000, v >= 1e4 ? 0 : 1) + 'rb' : nf(v) } },
             y1: { position: 'right', display: true, grid: { display: false }, border: { display: false }, afterFit: sc => { sc.width = LBR_KANAN; },
               grace: '8%', ticks: { display: csAda.length > 0, color: '#e8873a', font: { size: 9.5 }, maxTicksLimit: 3, callback: v => nf(v) } } } },
