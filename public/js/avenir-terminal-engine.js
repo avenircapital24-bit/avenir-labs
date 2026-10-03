@@ -5042,115 +5042,11 @@ function drawSMI(code) {
      dari 60 sesi sebelumnya. Batang menempati pita bawah (F = 24% tinggi grafik), candle dan LPM di atasnya. */
   /* intensitas harian: tinggi = aktivitas kelompok big money / kebiasaan 60 sesi (selalu positif);
      warna = arah hari itu (hijau net beli, merah net jual, abu-abu seimbang); pekat bila >= 1,5x biasa */
-  const adaPita = T.int || T.inv;
-  const F = adaPita ? 0.28 : 0, pisah = adaPita ? 0.04 : 0;
+  const F = 0, pisah = 0;
   const yLo = lo - pad, yHi = hi + pad, yMin = F ? yLo - (yHi - yLo) * (F + pisah) / (1 - F - pisah) : yLo;
   const Lv = R2.map(r => (r.lpm - l0) * 100), Lsem = Lv;
   const lLo = Math.min(...Lsem), lHi = Math.max(...Lsem), lPad = Math.max(1, (lHi - lLo) * .08);
   const l1Min = F ? (lLo - lPad) - ((lHi + lPad) - (lLo - lPad)) * (F + pisah) / (1 - F - pisah) : lLo - lPad;
-  const pitaBawah = { id: 'smePitaBawah', beforeDatasetsDraw(ch) {
-    if (!adaPita) return;
-    const x = ch.scales.x, a = ch.chartArea, ctx = ch.ctx;
-    const hPita = a.height * F;
-    const topPita = a.bottom - hPita;
-    const w = Math.max(1, (x.getPixelForValue(1) - x.getPixelForValue(0)) * .7);
-
-    // 1. Inventory Big Money (Area toska di dasar grafik jika T.inv aktif)
-    if (T.inv) {
-      const maxInv = Math.max(1, ...R2.map(r => r.inv || 0));
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(a.left, topPita, a.width, hPita);
-      ctx.clip();
-      ctx.fillStyle = 'rgba(47,181,165,0.18)';
-      ctx.strokeStyle = '#2fb5a5';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(a.left, a.bottom);
-      R2.forEach((r, k) => {
-        const cx = x.getPixelForValue(k);
-        const invVal = r.inv || 0;
-        const yInv = a.bottom - (invVal / maxInv) * (hPita - 6);
-        if (k === 0) ctx.lineTo(cx - w / 2, yInv);
-        ctx.lineTo(cx + w / 2, yInv);
-      });
-      ctx.lineTo(a.right, a.bottom);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // 2. Intensitas Harian (Histogram net beli / net jual jika T.int aktif)
-    if (T.int) {
-      const tr = r => r.ints == null ? 0 : (r.hari === 'jual' ? -1 : 1) * Math.log2(1 + r.ints);
-      const nilai = R2.map(tr);
-      const Mx = Math.max(1.5, ...nilai.map(Math.abs)) * 1.12;
-      const yZero = a.bottom - hPita * 0.5;
-      const hSetengah = hPita * 0.45;
-
-      // Garis Acuan Nol & Putus-putus 1x biasa
-      ctx.save();
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-      ctx.beginPath();
-      ctx.moveTo(a.left, Math.round(yZero) + 0.5);
-      ctx.lineTo(a.right, Math.round(yZero) + 0.5);
-      ctx.stroke();
-
-      const y1xAtas = yZero - (Math.log2(2) / Mx) * hSetengah;
-      const y1xBawah = yZero + (Math.log2(2) / Mx) * hSetengah;
-      ctx.strokeStyle = 'rgba(255,255,255,0.2)';
-      ctx.setLineDash([3, 3]);
-      ctx.beginPath();
-      ctx.moveTo(a.left, Math.round(y1xAtas) + 0.5);
-      ctx.lineTo(a.right, Math.round(y1xAtas) + 0.5);
-      ctx.moveTo(a.left, Math.round(y1xBawah) + 0.5);
-      ctx.lineTo(a.right, Math.round(y1xBawah) + 0.5);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Batang Intensitas
-      R2.forEach((r, k) => {
-        const val = nilai[k];
-        if (!val) return;
-        const cx = x.getPixelForValue(k);
-        const hBar = (Math.abs(val) / Mx) * hSetengah;
-        const yBar = val > 0 ? yZero - hBar : yZero;
-        const pekat = (r.ints || 0) >= 1.5;
-        ctx.fillStyle = r.hari === 'beli' ? (pekat ? 'rgba(34,201,141,0.9)' : 'rgba(34,201,141,0.45)')
-          : r.hari === 'jual' ? (pekat ? 'rgba(255,92,114,0.9)' : 'rgba(255,92,114,0.45)')
-          : (pekat ? 'rgba(150,156,168,0.9)' : 'rgba(150,156,168,0.45)');
-        ctx.fillRect(cx - w / 2, yBar, w, Math.max(1, hBar));
-      });
-
-      // Label Indikator di Pita Bawah
-      ctx.font = "9.5px 'IBM Plex Mono', monospace";
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'top';
-      const ringkas = a.width < 520;
-      const bag = ringkas ? [['Intensitas · ', C.mut], ['↑ beli ', C.grn], ['↓ jual', C.red]]
-        : [['Intensitas · ', C.mut], ['↑ net beli  ', C.grn], ['↓ net jual  ', C.red], ['(garis putus = 1× biasa)', C.mut]];
-      if (T.inv) {
-        bag.push(['  |  ', 'rgba(255,255,255,0.3)']);
-        bag.push(['Inventory (area toska)', '#2fb5a5']);
-      }
-      let xx = a.left + 6;
-      bag.forEach(([t, wColor]) => {
-        ctx.fillStyle = wColor;
-        ctx.fillText(t, xx, topPita + 2);
-        xx += ctx.measureText(t).width;
-      });
-      ctx.restore();
-    } else if (T.inv) {
-      ctx.save();
-      ctx.font = "9.5px 'IBM Plex Mono', monospace";
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'top';
-      ctx.fillStyle = '#2fb5a5';
-      ctx.fillText('Inventory Big Money (lot perkiraan)', a.left + 6, topPita + 2);
-      ctx.restore();
-    }
-  }};
   const pitaFase = { id: 'smePita', afterDatasetsDraw(ch) { if (!T.fase) return; const x = ch.scales.x, a = ch.chartArea, ctx = ch.ctx, w = x.getPixelForValue(1) - x.getPixelForValue(0);
     ctx.save(); R2.forEach((r, k) => { ctx.fillStyle = SME_FASE[r.fase][0]; const x0 = x.getPixelForValue(k) - w / 2; ctx.fillRect(Math.max(a.left, x0), a.top, Math.min(w + .6, a.right - Math.max(a.left, x0)), 5); }); ctx.restore(); } };
   const kIdx = {}; R2.forEach((r, k) => { kIdx[r.i] = k; });
@@ -5184,15 +5080,63 @@ function drawSMI(code) {
               'Sisi lawan hari itu: asing ' + (r.asing == null ? '\u2014' : Bv(r.asing)) + ' \u00b7 ritel ' + (r.ritel == null ? '\u2014' : Bv(r.ritel)),
               'Est. inventory ' + nf(r.inv) + ' lot \u00b7 waktu keluar ' + (r.inv > 0 ? '\u00b1' + hr(r.dte.base) + ' hari' : '\u2014')]; } } } },
         scales: {
-          x: { ...grid, offset: true, ticks: { ...grid.ticks, maxRotation: 0, autoSkip: true, maxTicksLimit: sempit ? 4 : 8, callback: v => labPendek[v] } },
+          x: { ...grid, offset: true, ticks: { ...grid.ticks, display: !(T.int || T.inv), maxRotation: 0, autoSkip: true, maxTicksLimit: sempit ? 4 : 8, callback: v => labPendek[v] } },
           y: { ...grid, min: yMin, max: yHi, afterFit: sc => { sc.width = LBR_KIRI; }, afterBuildTicks: sc => { sc.ticks = _smeRapi(sc.ticks, F ? yLo + (yHi - yLo) * .05 : yLo); }, ticks: { ...grid.ticks, maxTicksLimit: sempit ? 9 : 10, callback: v => nf(v) } },
           y1: { position: 'right', display: true, min: l1Min, max: lHi + lPad, grid: { display: false }, border: { color: '#22252c' }, afterFit: sc => { sc.width = LBR_KANAN; },
             afterBuildTicks: sc => { sc.ticks = _smeRapi(sc.ticks, F ? lLo - lPad + (lHi - lLo + 2 * lPad) * .05 : lLo - lPad); }, ticks: { display: T.lpm, color: C.lpm, font: { size: 10 }, maxTicksLimit: 6, callback: v => (v > 0 ? '+' : '') + Math.round(v) } },
           y3: { display: false, grace: '8%' } } },
-      plugins: [arsir, pitaBawah, candle, pitaFase, labelDow]
+      plugins: [arsir, candle, pitaFase, labelDow]
     }));
-    if ($('smeIntWrap')) $('smeIntWrap').style.display = 'none';
-    if ($('smeInvWrap')) $('smeInvWrap').style.display = 'none';
+    /* panel intensitas: nilai = tanda x log2(1 + intensitas), sumbu diberi label dalam x kebiasaan */
+    $('smeIntWrap').style.display = T.int ? '' : 'none';
+    if (T.int) {
+      const tr = r => r.ints == null ? 0 : (r.hari === 'jual' ? -1 : 1) * Math.log2(1 + r.ints);
+      const nilai = R2.map(tr), Mx = Math.max(1.2, ...nilai.map(Math.abs)) * 1.12;
+      const tingkat = [1, 2, 4, 8, 16, 32].filter(k => Math.log2(1 + k) <= Mx);
+      const acuan = { id: 'smeAcuan', beforeDatasetsDraw(ch) { const y = ch.scales.y, a = ch.chartArea, ctx = ch.ctx, py = v => Math.round(y.getPixelForValue(v)) + .5;
+        ctx.save(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.setLineDash([3, 3]);
+        [1, -1].forEach(v => { ctx.beginPath(); ctx.moveTo(a.left, py(v)); ctx.lineTo(a.right, py(v)); ctx.stroke(); });
+        ctx.setLineDash([]); ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.beginPath(); ctx.moveTo(a.left, py(0)); ctx.lineTo(a.right, py(0)); ctx.stroke(); ctx.restore(); } };
+      SMIX.charts.push(new Chart($('smeInt'), {
+        type: 'bar',
+        data: { labels: lab, datasets: [{ data: nilai, borderWidth: 0, barPercentage: 1, categoryPercentage: .8, grouped: false,
+          backgroundColor: R2.map(r => (r.hari === 'beli' ? 'rgba(34,201,141,' : r.hari === 'jual' ? 'rgba(255,92,114,' : 'rgba(150,156,168,') + ((r.ints || 0) >= 1.5 ? '.9)' : '.4)')) }] },
+        options: { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
+          plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: { title: it => lab[it[0].dataIndex],
+            filter: it => it.datasetIndex === 0, label: it => { const r = R2[it.dataIndex]; return [(r.hari === 'beli' ? 'Net beli' : r.hari === 'jual' ? 'Net jual' : r.hari === 'bmvs' ? 'Big money vs big money' : r.hari === 'seimbang' ? 'Seimbang' : 'Tidak ada transaksi big money') + ' \u00b7 intensitas ' + (r.ints == null ? '\u2014' : r.ints.toFixed(1).replace('.', ',') + '\u00d7 biasa'),
+              'Net ' + Bv(r.net) + ' (' + pc(r.bp * 100, 0) + ' ADV) \u00b7 transaksi kelompok ' + Bv(r.gk) + (r.pt >= 50 ? ' \u00b7 pindah tangan \u00b1' + nf(r.pt) + ' lot' : ''), 'Big money ' + r.np + ' dari ' + r.nb + ' broker net beli' + (r.kd && r.kd.length ? ': ' + r.kd.slice(0, 6).map(x => x.replace('*', '')).join(' ') : '')]; } } } },
+          scales: {
+            x: { ...grid, offset: true, ticks: { ...grid.ticks, display: !T.inv, maxRotation: 0, autoSkip: true, maxTicksLimit: sempit ? 4 : 8, callback: v => labPendek[v] } },
+            y: { ...grid, min: -Mx, max: Mx, afterFit: sc => { sc.width = LBR_KIRI; },
+              afterBuildTicks: sc => { let t = tingkat.slice(); while (t.length > 3) t = t.filter((_, q) => (t.length - 1 - q) % 2 === 0); sc.ticks = [0].concat(...t.map(k => [Math.log2(1 + k), -Math.log2(1 + k)])).sort((a, b) => a - b).map(v => ({ value: v })); },
+              ticks: { ...grid.ticks, autoSkip: false, callback: v => { if (Math.abs(v) < 1e-9) return '0'; const k = Math.round(Math.pow(2, Math.abs(v)) - 1); return (v > 0 ? '+' : '\u2212') + k + '\u00d7'; } } },
+            y1: { position: 'right', display: true, grid: { display: false }, border: { display: false }, ticks: { display: false }, afterFit: sc => { sc.width = LBR_KANAN; } } } },
+        plugins: [arsir, acuan]
+      }));
+    }
+    /* panel inventory big money: perkiraan lot kelompok (sumbu kiri) dan average cost (garis putus, sumbu kanan) */
+    $('smeInvWrap').style.display = T.inv ? '' : 'none';
+    if (T.inv) {
+      const iv = R2.map(r => r.inv || 0), cs = R2.map(r => r.cost || null), csAda = cs.filter(v => v != null);
+      SMIX.charts.push(new Chart($('smeInv'), {
+        type: 'line',
+        data: { labels: lab, datasets: [
+          { data: iv, borderColor: C.lpm, backgroundColor: 'rgba(47,181,165,.16)', fill: 'origin', borderWidth: 1, pointRadius: 0, stepped: true, yAxisID: 'y' },
+          { data: cs, borderColor: '#e8873a', borderWidth: 1, borderDash: [3, 2], pointRadius: 0, stepped: true, spanGaps: false, yAxisID: 'y1' }] },
+        options: { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
+          plugins: { legend: { display: false }, tooltip: { displayColors: false, filter: it => it.datasetIndex === 0, callbacks: { title: it => lab[it[0].dataIndex],
+            label: it => { const r = R2[it.dataIndex], hpx = P.c[r.i];
+              return ['Inventory big money \u00b1' + nf(r.inv || 0) + ' lot' + (r.inv > 0 ? ' (nilai \u00b1' + Bv((r.inv || 0) * 100 * hpx) + ')' : ''),
+                'Average cost ' + (r.cost ? nf(r.cost) + ' \u00b7 harga ' + nf(hpx) + ' (' + pc((hpx / r.cost - 1) * 100, 1) + ')' : '\u2014'),
+                'Waktu keluar ' + (r.inv > 0 ? '\u00b1' + hr(r.dte.base) + ' hari' : '\u2014') + ' \u00b7 net lot hari itu ' + (r.na == null ? '\u2014' : (r.na > 0 ? '+' : '') + nf(r.na))]; } } } },
+          scales: {
+            x: { ...grid, offset: true, ticks: { ...grid.ticks, maxRotation: 0, autoSkip: true, maxTicksLimit: sempit ? 4 : 8, callback: v => labPendek[v] } },
+            y: { ...grid, beginAtZero: true, grace: '12%', afterFit: sc => { sc.width = LBR_KIRI; }, ticks: { ...grid.ticks, maxTicksLimit: 4, callback: v => v >= 1000 ? nf(v / 1000, v >= 1e4 ? 0 : 1) + 'rb' : nf(v) } },
+            y1: { position: 'right', display: true, grid: { display: false }, border: { display: false }, afterFit: sc => { sc.width = LBR_KANAN; },
+              grace: '8%', ticks: { display: csAda.length > 0, color: '#e8873a', font: { size: 9.5 }, maxTicksLimit: 3, callback: v => nf(v) } } } },
+        plugins: [arsir]
+      }));
+    }
   }
   const rata = R.reduce((a, r) => a + r.nb, 0) / n, nPot = R.filter(r => r.dipotongW).length;
   $('smiInfo').innerHTML =
