@@ -159,7 +159,7 @@ const nFundScreeners = computed(() => {
     margin-bottom: 18px;
 }
 .lab {
-    font-size: 9.5px;
+    font-size: 12px;
     letter-spacing: .16em;
     text-transform: uppercase;
     color: #7C7C76;
@@ -168,6 +168,7 @@ const nFundScreeners = computed(() => {
 .big {
     font-size: 28px;
     font-weight: 700;
+    font-family: var(--font-mono, 'IBM Plex Mono', monospace);
     margin-top: 9px;
     line-height: 1.06;
     letter-spacing: -.01em;
@@ -181,7 +182,7 @@ const nFundScreeners = computed(() => {
 .hmeta .m {
     display: flex;
     gap: 10px;
-    font-size: 11.5px;
+    font-size: 14px;
 }
 .hmeta .k {
     color: #7C7C76;
@@ -204,7 +205,7 @@ const nFundScreeners = computed(() => {
     padding: 12px 14px;
 }
 .hs .k {
-    font-size: 9.5px;
+    font-size: 12px;
     letter-spacing: .13em;
     text-transform: uppercase;
     color: #7C7C76;
@@ -213,12 +214,13 @@ const nFundScreeners = computed(() => {
 .hs .v {
     font-size: 22px;
     font-weight: 700;
+    font-family: var(--font-mono, 'IBM Plex Mono', monospace);
     margin-top: 6px;
     letter-spacing: -.01em;
     color: #EAEAE7;
 }
 .hs .s {
-    font-size: 11px;
+    font-size: 12px;
     color: #565651;
     margin-top: 3px;
 }
