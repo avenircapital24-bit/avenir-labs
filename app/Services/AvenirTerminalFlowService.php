@@ -204,6 +204,9 @@ class AvenirTerminalFlowService
             $bCode = strtoupper(trim((string)$row->broker_code));
             if (empty($bCode)) continue;
 
+            $mkt = strtoupper(trim((string)($row->market ?? 'RG')));
+            if (empty($mkt)) $mkt = 'RG';
+
             $bval = (float)($row->buy_value ?? 0);
             $sval = (float)($row->sell_value ?? 0);
             $blot = (float)($row->buy_lot ?? 0);
@@ -214,15 +217,17 @@ class AvenirTerminalFlowService
             $savg = $row->sell_avg !== null ? (float)$row->sell_avg : ($slot > 0 ? round($sval / ($slot * 100), 2) : null);
 
             $dailyBrokers[$d][] = [
-                'code'  => $bCode,
-                'bval'  => $bval,
-                'sval'  => $sval,
-                'blot'  => $blot,
-                'slot'  => $slot,
-                'bfreq' => $bfreq,
-                'sfreq' => $sfreq,
-                'bavg'  => $bavg,
-                'savg'  => $savg,
+                'code'   => $bCode,
+                'market' => $mkt,
+                'm'      => $mkt,
+                'bval'   => $bval,
+                'sval'   => $sval,
+                'blot'   => $blot,
+                'slot'   => $slot,
+                'bfreq'  => $bfreq,
+                'sfreq'  => $sfreq,
+                'bavg'   => $bavg,
+                'savg'   => $savg,
             ];
         }
 
@@ -232,12 +237,13 @@ class AvenirTerminalFlowService
         $foreignSet = array_flip($this->getForeignBrokers());
         $retailSet  = array_flip($this->getRetailBrokers());
 
-        // 3. Hitung Kohort Asing & Ritel per hari (A2)
+        // 3. Hitung Kohort Asing & Ritel per hari (A2 - Pasar Reguler RG)
         $kohort = [];
         foreach ($dailyBrokers as $d => $brks) {
             $aNet = 0.0;
             $rNet = 0.0;
             foreach ($brks as $b) {
+                if (($b['market'] ?? 'RG') !== 'RG') continue;
                 $net = $b['bval'] - $b['sval'];
                 if (isset($foreignSet[$b['code']])) {
                     $aNet += $net;

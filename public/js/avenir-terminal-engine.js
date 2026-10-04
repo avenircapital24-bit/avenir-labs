@@ -3898,7 +3898,7 @@ const FLOW = {
   plmode: 'all',
   netMode: true,
   sumNet: true,
-  marketMode: 'ALL',
+  marketMode: 'RG',
   investorMode: 'ALL'
 };
 
@@ -4323,21 +4323,31 @@ function flowSummaryDay(day, reg, net) {
       const nl = (x.blot || 0) - (x.slot || 0);
       if (nv === 0 && nl === 0) return;
 
-      if (nv > 0) {
+      const grossBavg = x.blot > 0 ? (x.bval / (x.blot * 100)) : null;
+      const grossSavg = x.slot > 0 ? (x.sval / (x.slot * 100)) : null;
+
+      // Sesuai standar Stockbit Bandarmologi:
+      // Pembeli Net adalah broker dengan sisa lot akumulasi positif (nl > 0).
+      // Penjual Net adalah broker dengan sisa lot distribusi negatif (nl < 0).
+      if (nl > 0 || (nl === 0 && nv > 0)) {
+        let avg = (nl > 0 && nv > 0) ? (nv / (nl * 100)) : grossBavg;
+        if (!avg || avg <= 0) avg = grossBavg;
         nb.push({
           code: x.code,
-          val: nv,
-          lot: nl,
+          val: Math.abs(nv),
+          lot: Math.abs(nl),
           freq: (x.bfreq || 0) + (x.sfreq || 0),
-          avg: nl > 0 ? (nv / (nl * 100)) : null
+          avg: avg
         });
-      } else if (nv < 0) {
+      } else if (nl < 0 || (nl === 0 && nv < 0)) {
+        let avg = (nl < 0 && nv < 0) ? (Math.abs(nv) / (Math.abs(nl) * 100)) : grossSavg;
+        if (!avg || avg <= 0) avg = grossSavg;
         ns.push({
           code: x.code,
           val: Math.abs(nv),
           lot: Math.abs(nl),
           freq: (x.bfreq || 0) + (x.sfreq || 0),
-          avg: Math.abs(nl) > 0 ? (Math.abs(nv) / (Math.abs(nl) * 100)) : null
+          avg: avg
         });
       }
     });
@@ -6292,7 +6302,8 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
     const bavg = r.blot > 0 ? r.bval / (r.blot * 100) : null;
     const savg = r.slot > 0 ? r.sval / (r.slot * 100) : null;
     const pos = Math.max(0, netLot);
-    const avgPokok = (pos > 0 && netVal > 0) ? (netVal / (pos * 100)) : bavg;
+    // Harga perolehan wajar (Avg Buy) posisi berjalan selalu menggunakan bavg transaksi beli
+    const avgPokok = bavg;
     const terjual = Math.min(r.blot || 0, r.slot || 0);
     const lepasLama = Math.max(0, (r.slot || 0) - (r.blot || 0));
 
@@ -6305,7 +6316,7 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
     const modalPutar = terjual > 0 && bavg ? terjual * 100 * bavg : 0;
     const modalPosisi = pos > 0 && avgPokok ? pos * 100 * avgPokok : 0;
     const modal = mode === 'real' ? modalPutar : mode === 'unreal' ? modalPosisi : (modalPutar + modalPosisi);
-    const plPct = modal ? (mode === 'real' ? real : mode === 'unreal' ? unreal : estPL) / modal * 100 : null;
+    const plPct = (modal && modal > 0) ? (mode === 'real' ? real : mode === 'unreal' ? unreal : estPL) / modal * 100 : null;
 
     return {
       ...r,
