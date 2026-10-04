@@ -5129,19 +5129,19 @@ function drawSMI(code) {
               'Sisi lawan hari itu: asing ' + (r.asing == null ? '\u2014' : Bv(r.asing)) + ' \u00b7 ritel ' + (r.ritel == null ? '\u2014' : Bv(r.ritel)),
               'Inventory \u00b1' + nf(r.inv || 0) + ' lot \u00b7 waktu keluar ' + (r.inv > 0 ? '\u00b1' + hr(r.dte.base) + ' hari' : '\u2014')]; } } } },
         scales: {
-          x: { ...grid, ticks: { ...grid.ticks, maxRotation: 0, autoSkip: true, maxTicksLimit: sempit ? 4 : 8, callback: v => labPendek[v] } },
+          x: { ...grid, ticks: { ...grid.ticks, font: { size: sempit ? 8.5 : 10 }, maxRotation: 0, autoSkip: true, maxTicksLimit: sempit ? 4 : 8, callback: v => labPendek[v] } },
           y: { ...grid, position: 'left', stack: 'smi', stackWeight: BW.px, weight: 3, min: yMin, max: yHi, afterFit: sc => { sc.width = LBR_KIRI; },
-            afterBuildTicks: sc => { sc.ticks = _smeRapi(sc.ticks, yLo); }, ticks: { ...grid.ticks, maxTicksLimit: sempit ? 8 : 9, callback: v => nf(v) } },
+            afterBuildTicks: sc => { sc.ticks = _smeRapi(sc.ticks, yLo); }, ticks: { ...grid.ticks, font: { size: sempit ? 8.5 : 10 }, maxTicksLimit: sempit ? 6 : 9, callback: v => nf(v) } },
           yI: { ...gTipis, display: ADA_I, position: 'left', stack: 'smi', stackWeight: BW.int, weight: 2, min: -MxI, max: MxI, afterFit: sc => { sc.width = LBR_KIRI; },
             afterBuildTicks: sc => { let t = tingkat.slice(); while (t.length > 2) t = t.filter((_, q) => (t.length - 1 - q) % 2 === 0); sc.ticks = [0].concat(...t.map(k => [Math.log2(1 + k), -Math.log2(1 + k)])).sort((a, b) => a - b).map(v => ({ value: v })); },
-            ticks: { ...grid.ticks, autoSkip: false, callback: v => { if (Math.abs(v) < 1e-9) return '0'; const k = Math.round(Math.pow(2, Math.abs(v)) - 1); return (v > 0 ? '+' : '\u2212') + k + '\u00d7'; } } },
+            ticks: { ...grid.ticks, autoSkip: false, font: { size: sempit ? 8 : 9.5 }, callback: v => { if (Math.abs(v) < 1e-9) return '0'; const k = Math.round(Math.pow(2, Math.abs(v)) - 1); return (v > 0 ? '+' : '\u2212') + k + '\u00d7'; } } },
           yV: { ...gTipis, display: ADA_V, position: 'left', stack: 'smi', stackWeight: BW.inv, weight: 1, min: 0, max: Math.max(10, ...iv) * 1.32, afterFit: sc => { sc.width = LBR_KIRI; }, afterBuildTicks: sc => { sc.ticks = sc.ticks.filter(t => t.value <= sc.max * .9); },
-            ticks: { ...grid.ticks, maxTicksLimit: 4, callback: v => v >= 1000 ? nf(v / 1000, v >= 1e4 ? 0 : 1) + 'rb' : nf(v) } },
+            ticks: { ...grid.ticks, font: { size: sempit ? 8 : 9.5 }, maxTicksLimit: 3, callback: v => v >= 1000 ? nf(v / 1000, v >= 1e4 ? 0 : 1) + 'rb' : nf(v) } },
           y1: { position: 'right', stack: 'smiR', stackWeight: BW.px, weight: 1, display: true, min: y1Lo, max: y1Hi, grid: { display: false }, border: { color: '#22252c' }, afterFit: sc => { sc.width = LBR_KANAN; },
-            afterBuildTicks: sc => { sc.ticks = _smeRapi(sc.ticks, lLo - lPad); }, ticks: { display: T.lpm, color: C.lpm, font: { size: 10 }, maxTicksLimit: 6, callback: v => (v > 0 ? '+' : '') + Math.round(v) } },
+            afterBuildTicks: sc => { sc.ticks = _smeRapi(sc.ticks, lLo - lPad); }, ticks: { display: T.lpm, color: C.lpm, font: { size: sempit ? 8.5 : 10 }, maxTicksLimit: 5, callback: v => (v > 0 ? '+' : '') + Math.round(v) } },
           yIR: { position: 'right', stack: 'smiR', stackWeight: BW.int, weight: 2, display: ADA_I, grid: { display: false }, border: { color: '#22252c' }, ticks: { display: false }, afterFit: sc => { sc.width = LBR_KANAN; } },
           yVR: { position: 'right', stack: 'smiR', stackWeight: BW.inv, weight: 3, display: ADA_V, grid: { display: false }, border: { color: '#22252c' }, min: csAda.length ? Math.min(...csAda) * .85 : 0, max: csAda.length ? Math.max(...csAda) * 1.35 : 1, afterFit: sc => { sc.width = LBR_KANAN; }, afterBuildTicks: sc => { sc.ticks = sc.ticks.filter(t => t.value <= sc.max * .82 && t.value > sc.min + (sc.max - sc.min) * .12); },
-            ticks: { display: csAda.length > 0, color: '#e8873a', font: { size: 9.5 }, maxTicksLimit: 4, callback: v => v >= 1000 ? nf(v / 1000, (v % 1000 === 0 || v >= 1e4) ? 0 : 1) + 'rb' : nf(v) } } } },
+            ticks: { display: csAda.length > 0, color: '#e8873a', font: { size: sempit ? 8 : 9.5 }, maxTicksLimit: 3, callback: v => v >= 1000 ? nf(v / 1000, (v % 1000 === 0 || v >= 1e4) ? 0 : 1) + 'rb' : nf(v) } } } },
       plugins: [arsir, candle, pitaFase, labelDow, panel, silang]
     }));
   }
