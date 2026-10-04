@@ -1741,13 +1741,13 @@ table.rsk-stat.fl-sum.fl-pl{min-width:0;width:100%}
   .strip, .dm, .rsk-badges {
     display: grid !important;
     grid-template-columns: repeat(2, 1fr) !important;
-    gap: 6px !important;
-    margin-bottom: 12px !important;
+    gap: 4px !important;
+    margin-bottom: 8px !important;
     border-radius: 0 !important;
     background: transparent !important;
   }
   .sc, .rsk-bdg, .badge {
-    padding: 8px 10px !important;
+    padding: 5px 7px !important;
     background: #0d1513 !important;
     border: 1px solid rgba(255, 255, 255, 0.08) !important;
     border-radius: 0 !important;
@@ -1756,13 +1756,18 @@ table.rsk-stat.fl-sum.fl-pl{min-width:0;width:100%}
     justify-content: center !important;
   }
   .sc .k, .rsk-bdg .k, .badge .lbl {
-    font-size: 9.5px !important;
-    margin-bottom: 2px !important;
+    font-size: 7.5px !important;
+    letter-spacing: .04em !important;
+    margin-bottom: 1px !important;
   }
   .sc .v, .rsk-bdg .v, .badge .val {
-    font-size: 15px !important;
+    font-size: 10.5px !important;
     font-weight: 700 !important;
-    line-height: 1.1 !important;
+    line-height: 1.15 !important;
+  }
+  .sc .s, .rsk-bdg .s, .badge .sub {
+    font-size: 7.5px !important;
+    line-height: 1.2 !important;
   }
 
   /* Structured Header Metric Values & Pill Chips on Mobile */
@@ -1770,13 +1775,13 @@ table.rsk-stat.fl-sum.fl-pl{min-width:0;width:100%}
     display: flex !important;
     flex-wrap: wrap !important;
     align-items: center !important;
-    gap: 6px 8px !important;
-    margin-bottom: 10px !important;
-    padding-bottom: 8px !important;
+    gap: 4px 6px !important;
+    margin-bottom: 6px !important;
+    padding-bottom: 5px !important;
     border-bottom: 1px dashed rgba(255, 255, 255, 0.08) !important;
   }
   .ft-val {
-    font-size: 20px !important;
+    font-size: 14px !important;
     font-weight: 700 !important;
     color: var(--text, #ffffff) !important;
     line-height: 1.1 !important;
@@ -1784,9 +1789,9 @@ table.rsk-stat.fl-sum.fl-pl{min-width:0;width:100%}
     letter-spacing: -0.02em !important;
   }
   .ft-yoy {
-    font-size: 10.5px !important;
+    font-size: 8px !important;
     font-weight: 600 !important;
-    padding: 3px 8px !important;
+    padding: 1px 5px !important;
     border-radius: 0 !important;
     background: rgba(255, 255, 255, 0.05) !important;
     border: 1px solid rgba(255, 255, 255, 0.06) !important;
@@ -1795,9 +1800,9 @@ table.rsk-stat.fl-sum.fl-pl{min-width:0;width:100%}
     align-items: center !important;
   }
   .ft-lbl {
-    font-size: 10px !important;
+    font-size: 8px !important;
     margin-left: auto !important;
-    padding: 3px 8px !important;
+    padding: 1px 5px !important;
     background: rgba(34, 201, 141, 0.12) !important;
     color: #22c98d !important;
     border-radius: 0 !important;
@@ -1816,7 +1821,7 @@ table.rsk-stat.fl-sum.fl-pl{min-width:0;width:100%}
     gap: 2px !important;
     padding: 2px !important;
     border-radius: 0 !important;
-    margin-bottom: 10px !important;
+    margin-bottom: 6px !important;
     background: #09100e !important;
     border: 1px solid #23322d !important;
   }
@@ -1826,11 +1831,11 @@ table.rsk-stat.fl-sum.fl-pl{min-width:0;width:100%}
   .ft-tabs button, .ch-grp button, .toggle-group button, .fl-mtabs button, .pills button, .ft-pills button, .ft-tabs .btn, .ch-grp .btn {
     white-space: nowrap !important;
     flex: 0 0 auto !important;
-    padding: 5px 12px !important;
-    font-size: 11px !important;
+    padding: 2px 6px !important;
+    font-size: 8.5px !important;
     font-weight: 600 !important;
     border-radius: 0 !important;
-    height: 32px !important;
+    height: 24px !important;
     line-height: 1.2 !important;
   }
   .ft-tabs button.on, .ch-grp button.on, .toggle-group button.on, .fl-mtabs button.on, .pills button.on, .ft-pills button.on {
@@ -1842,73 +1847,73 @@ table.rsk-stat.fl-sum.fl-pl{min-width:0;width:100%}
 
   /* Compact & Crisp Chart Canvas Heights for Mobile */
   .chart-wrap, .rsk-cw, #chWrap, .chw {
-    height: 260px !important;
-    min-height: 220px !important;
-    margin-top: 6px !important;
+    height: 240px !important;
+    min-height: 200px !important;
+    margin-top: 4px !important;
     position: relative !important;
     border-radius: 0 !important;
   }
   .chart-wrap.h420, .rsk-cw.h420 {
-    height: 300px !important;
+    height: 280px !important;
   }
   .chart-wrap.h300, .rsk-cw.h300, .chart-wrap.h280, .rsk-cw.h280 {
-    height: 310px !important;
+    height: 260px !important;
   }
   .chart-wrap.h260, .rsk-cw.h260 {
-    height: 240px !important;
+    height: 220px !important;
   }
   .chart-wrap.h160, .rsk-cw.h160, .rsk-cw.h150 {
-    height: 150px !important;
+    height: 140px !important;
   }
 
   /* Valuation KPIs Grid on Mobile */
   .vl-kpis {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 8px 12px !important;
-    margin-bottom: 12px !important;
+    gap: 4px 8px !important;
+    margin-bottom: 8px !important;
   }
   .vl-kpi {
     display: flex !important;
     flex-direction: column !important;
-    gap: 2px !important;
+    gap: 1px !important;
     min-width: 0 !important;
   }
   .vl-kpi .k {
-    font-size: 8.5px !important;
-    letter-spacing: .05em !important;
+    font-size: 7.5px !important;
+    letter-spacing: .04em !important;
     text-transform: uppercase !important;
     color: var(--text-dimmer, #7f8fa4) !important;
     white-space: normal !important;
-    line-height: 1.25 !important;
+    line-height: 1.2 !important;
   }
   .vl-kpi .v {
-    font-size: 16px !important;
+    font-size: 10.5px !important;
     font-weight: 700 !important;
     line-height: 1.15 !important;
   }
   .vl-kpi .v em {
-    font-size: 11px !important;
+    font-size: 8.5px !important;
   }
   .vl-kpi .s {
-    font-size: 9px !important;
-    line-height: 1.3 !important;
+    font-size: 7.5px !important;
+    line-height: 1.2 !important;
   }
 
   .chw canvas, .chw svg {
-    max-height: 300px !important;
+    max-height: 260px !important;
   }
 
   /* Compact Table Spacing & Horizontal Scroll */
   .tw {
-    max-height: 360px !important;
+    max-height: 320px !important;
     border-radius: 0 !important;
     overflow-x: auto !important;
     -webkit-overflow-scrolling: touch !important;
   }
   th, td {
-    padding: 6px 6px !important;
-    font-size: 10.5px !important;
+    padding: 4px 5px !important;
+    font-size: 8.5px !important;
   }
   /* Mobile table position un-fix (no sticky headers/columns on mobile to prevent overlapping) */
   th, .tw th, .fs-table th, .fs-table .col-item, td.col-item, th.col-item {
@@ -1918,23 +1923,23 @@ table.rsk-stat.fl-sum.fl-pl{min-width:0;width:100%}
     z-index: auto !important;
   }
   .fs-table .col-item, td.col-item, th.col-item {
-    min-width: 150px !important;
+    min-width: 120px !important;
     background: transparent !important;
   }
   .tabnav-wrapper {
     position: sticky !important;
     top: 56px !important;
     z-index: 35 !important;
-    padding: 4px 0 !important;
-    margin: 6px 0 14px !important;
+    padding: 3px 0 !important;
+    margin: 4px 0 10px !important;
     background: rgba(7, 11, 10, 0.98) !important;
     border-bottom: 1px solid var(--border) !important;
     border-radius: 0 !important;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5) !important;
   }
   .tabnav {
-    gap: 5px !important;
-    padding: 2px 34px !important;
+    gap: 4px !important;
+    padding: 2px 28px !important;
     margin: 0 !important;
     scrollbar-width: none !important;
   }
@@ -1942,43 +1947,49 @@ table.rsk-stat.fl-sum.fl-pl{min-width:0;width:100%}
     display: none !important;
   }
   .tabnav-arrow-btn {
-    width: 24px !important;
-    height: 24px !important;
+    width: 22px !important;
+    height: 22px !important;
     border-radius: 0 !important;
     background: #0d1613 !important;
   }
   .tabnav-arrow-btn.left-arrow {
-    left: 4px !important;
+    left: 2px !important;
   }
   .tabnav-arrow-btn.right-arrow {
-    right: 4px !important;
+    right: 2px !important;
   }
   .fk {
-    font-size: 10.5px !important;
-    padding: 6px 9px !important;
+    font-size: 9px !important;
+    padding: 4px 7px !important;
     margin-right: 0 !important;
-    letter-spacing: .04em !important;
+    letter-spacing: .03em !important;
     white-space: nowrap !important;
   }
   #fbody .card {
-    padding: 12px 10px !important;
-    margin-top: 4px !important;
-    margin-bottom: 12px !important;
+    padding: 8px 6px !important;
+    margin-top: 3px !important;
+    margin-bottom: 8px !important;
     border-radius: 0 !important;
   }
   .stat-table td, .rsk-stat td, .own-table td {
-    padding: 7px 6px !important;
+    padding: 4px 5px !important;
+    font-size: 8.5px !important;
   }
 
   /* Callouts & Grids */
   .callout {
     grid-template-columns: 1fr !important;
-    padding: 12px 12px !important;
-    gap: 10px !important;
+    padding: 6px 8px !important;
+    gap: 6px !important;
     background: var(--panel-alt) !important;
     border-radius: 0 !important;
     border: 1px solid var(--border) !important;
-    margin-bottom: 12px !important;
+    margin-bottom: 8px !important;
+    font-size: 8.5px !important;
+  }
+  .callout .row {
+    font-size: 8.5px !important;
+    padding: 2px 0 !important;
   }
   .split, .split2, .grid2, .rsk-grid2 {
     grid-template-columns: 1fr !important;
@@ -1987,16 +1998,16 @@ table.rsk-stat.fl-sum.fl-pl{min-width:0;width:100%}
 
   /* Text & Headers */
   .chd, .panel-title {
-    margin-bottom: 8px !important;
-    gap: 6px !important;
+    margin-bottom: 6px !important;
+    gap: 4px !important;
     flex-wrap: wrap !important;
   }
   .chd .t {
-    font-size: 13.5px !important;
+    font-size: 11px !important;
     font-weight: 700 !important;
   }
   .chd .h {
-    font-size: 9.5px !important;
+    font-size: 8px !important;
   }
   .chd-act {
     position: relative !important;
@@ -2004,8 +2015,8 @@ table.rsk-stat.fl-sum.fl-pl{min-width:0;width:100%}
     display: flex !important;
     justify-content: flex-start !important;
     flex-wrap: wrap !important;
-    gap: 6px !important;
-    margin-top: 4px !important;
+    gap: 4px !important;
+    margin-top: 2px !important;
   }
   .chd-act > div {
     margin-left: 0 !important;
@@ -2013,16 +2024,26 @@ table.rsk-stat.fl-sum.fl-pl{min-width:0;width:100%}
 
   /* Hero & Tape */
   header.hero {
-    padding: 10px 0 12px !important;
-    gap: 8px !important;
-  }
-  .hero-left h1 {
-    font-size: 20px !important;
+    padding: 8px 0 10px !important;
     gap: 6px !important;
   }
-  .topline {
-    font-size: 9px !important;
+  .hero-left h1 {
+    font-size: 18px !important;
     gap: 4px !important;
+  }
+  .topline {
+    font-size: 8px !important;
+    gap: 3px !important;
+  }
+  .vd, .flag, .dec, .tg, .stat-pill, .sctag {
+    font-size: 7.5px !important;
+    padding: 1px 4px !important;
+  }
+  .note {
+    font-size: 8.5px !important;
+    padding: 6px 8px !important;
+    line-height: 1.35 !important;
+    margin-top: 6px !important;
   }
 }
 
@@ -2236,6 +2257,10 @@ table.rsk-stat.fl-sum.fl-pl{min-width:0;width:100%}
   .sme-baca3 .s{font-size:7.5px;line-height:1.18;color:var(--text-dimmer)}
   .sme-brk span{font-size:7.5px;padding:0 2px}
   .adh-alat button.vl-info, .adh-alat span.hr button{font-size:8.5px !important;padding:2px 5px !important;height:24px !important}
+  .sme-dte>div{padding:4px 6px !important}
+  .sme-dte .k{font-size:7.5px !important;letter-spacing:.03em !important}
+  .sme-dte .v{font-size:10.5px !important;margin-top:1px !important}
+  .sme-dte .s{font-size:7.5px !important}
 }
 
 .sme-fase-leg{display:flex;flex-wrap:wrap;gap:4px 10px;font-family:var(--mono);font-size:9.5px;color:var(--text-dimmer);margin:4px 2px 0}
