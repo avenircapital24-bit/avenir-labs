@@ -20,42 +20,46 @@ function scrollCard(targetId, direction) {
 
     <div class="card qpop" id="smiCard">
       <div class="chd"><div class="t">Avenir Smart Money</div>
-        <span class="adh-alat"><button type="button" class="vl-info adh-info" data-pop="smiInfo" aria-expanded="false" aria-controls="smiInfo">&#9432; keterangan</button>
+        <span class="adh-alat"><button type="button" class="vl-info adh-info" data-pop="smeLeg" aria-expanded="false" aria-controls="smeLeg">&#9776; lapisan &amp; legenda</button><button type="button" class="vl-info adh-info" data-pop="smiInfo" aria-expanded="false" aria-controls="smiInfo">&#9432; keterangan</button>
           <span class="hr" id="smeTF" role="group" aria-label="Rentang waktu"><button type="button" data-tf="3b">3B</button><button type="button" data-tf="6b">6B</button><button type="button" data-tf="1t">1T</button><button type="button" data-tf="all" class="on">Semua</button></span></span>
-        <div class="adh-pop" id="smiInfo" role="dialog" aria-label="Keterangan Smart Money" hidden></div></div>
+        <div class="adh-pop" id="smiInfo" role="dialog" aria-label="Keterangan Smart Money" hidden></div>
+        <div class="adh-pop sme-legpop" id="smeLeg" role="dialog" aria-label="Lapisan dan legenda grafik" hidden>
+          <div class="sme-leg-j">Lapisan grafik</div>
+          <div class="sme-chips" id="smeChip" role="group" aria-label="Lapisan grafik">
+            <button type="button" data-l="lpm" aria-pressed="true"><i class="garis" style="background:#2fb5a5"></i>LPM</button>
+            <button type="button" data-l="avg" aria-pressed="true"><i class="garis" style="background:#e8873a"></i>Average cost</button>
+            <button type="button" data-l="int" aria-pressed="true"><i class="bt"></i>Intensitas harian</button>
+            <button type="button" data-l="inv" aria-pressed="true"><i class="bt" style="background:#2fb5a5"></i>Inventory big money</button>
+            <button type="button" data-l="ma" aria-pressed="true"><i class="garis" style="background:#f2c14e"></i>MA 20/60</button>
+            <button type="button" data-l="dow" aria-pressed="true"><i style="background:none;width:auto;height:auto;font-style:normal;font-size:9px;color:#22c98d">HH</i>Struktur Dow</button>
+            <button type="button" data-l="kohort" aria-pressed="false"><i class="garis" style="background:linear-gradient(90deg,#4d9fff 0 50%,#c792ea 50%)"></i>Asing & ritel</button>
+            <button type="button" data-l="fase" aria-pressed="true"><i class="bt" style="background:linear-gradient(90deg,#22c98d 0 33%,#4d9fff 33% 66%,#ff9f43 66%)"></i>Fase Wyckoff</button>
+          </div>
+          <div class="sme-leg-j">Legenda</div>
+          <div class="sme-leg">
+            <span><i style="background:#22c98d"></i><i style="background:#ff5c72;margin-left:-3px"></i>Candle naik / turun</span>
+            <span><i class="garis" style="background:#2fb5a5"></i>LPM (sumbu kanan panel atas)</span>
+            <span><i class="garis" style="background:#e8873a"></i>Average cost big money</span>
+            <span><i class="garis" style="background:#f2c14e"></i>MA20</span>
+            <span><i class="garis putus" style="border-color:#b794f6"></i>MA60</span>
+            <span><i style="background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.2)"></i>Area arsir = harga sideways</span>
+            <span><i style="background:#22c98d"></i><i style="background:#ff5c72;margin-left:-3px"></i><i style="background:#969ca8;margin-left:-3px"></i>Intensitas: net beli / net jual / seimbang (pekat = &ge; 1,5&times; biasa, skala log)</span>
+            <span><i style="background:rgba(47,181,165,.35);border:1px solid #2fb5a5"></i>Inventory big money (lot perkiraan)</span>
+            <span><i class="garis putus" style="border-color:#e8873a"></i>Average cost di panel inventory (sumbu kanan)</span>
+          </div>
+          <div class="sme-fase-leg" id="smeFaseLeg"></div>
+          <div class="sme-baca">
+            <div class="sme-baca-j">Cara membaca LPM</div>
+            <div><span class="ik n">&#8593;</span><b>Naik</b> = pemain besar terindikasi <b>akumulasi</b> (belanja)</div>
+            <div><span class="ik t">&#8595;</span><b>Turun</b> = pemain besar terindikasi <b>distribusi</b> (jualan)</div>
+            <div><span class="ik d">&#8212;</span><b>Datar</b> = tidak ada tekanan berarti</div>
+            <div class="sme-baca-k">Paling bermakna bila LPM naik saat harga sideways (area arsir) atau turun (penyerapan): pemain besar menampung barang dari penjual kecil. LPM = net beli-jual seluruh broker yang ditimbang menurut rata-rata nilai per transaksinya dibanding rata-rata pasar hari itu (bobot 0–3); LPM belum terbukti memprediksi harga.</div>
+          </div>
+        </div></div>
       <div class="smi-kosong" id="smiKosong" hidden></div>
       <div id="smeIsi">
         <div class="sme-status" id="smeStatus"></div>
-        <div class="sme-chips" id="smeChip" role="group" aria-label="Lapisan grafik">
-          <span class="sme-tetap"><i style="background:#22c98d"></i><i style="background:#ff5c72;margin-left:-3px"></i>Harga</span>
-          <button type="button" data-l="lpm" aria-pressed="true"><i class="garis" style="background:#2fb5a5"></i>LPM</button>
-          <button type="button" data-l="avg" aria-pressed="true"><i class="garis" style="background:#e8873a"></i>Average cost</button>
-          <button type="button" data-l="int" aria-pressed="true"><i class="bt"></i>Intensitas harian</button>
-          <button type="button" data-l="inv" aria-pressed="true"><i class="bt" style="background:#2fb5a5"></i>Inventory big money</button>
-          <button type="button" data-l="ma" aria-pressed="true"><i class="garis" style="background:#f2c14e"></i>MA 20/60</button>
-          <button type="button" data-l="dow" aria-pressed="true"><i style="background:none;width:auto;height:auto;font-style:normal;font-size:9px;color:#22c98d">HH</i>Struktur Dow</button>
-          <button type="button" data-l="kohort" aria-pressed="false"><i class="garis" style="background:linear-gradient(90deg,#4d9fff 0 50%,#c792ea 50%)"></i>Asing & ritel</button>
-          <button type="button" data-l="fase" aria-pressed="true"><i class="bt" style="background:linear-gradient(90deg,#22c98d 0 33%,#4d9fff 33% 66%,#ff9f43 66%)"></i>Fase Wyckoff</button>
-          <span class="sme-tetap"><i style="background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.2)"></i>Fase sideways</span>
-        </div>
-        <div class="rsk-cw h340"><canvas id="smePx"></canvas></div>
-        <div id="smeIntWrap">
-          <div class="sme-intjudul">Intensitas harian big money <span><b style="color:#22c98d">↑ net beli</b> <b style="color:#ff5c72">↓ net jual</b><em class="sme-intket"> · panjang = aktivitas dibanding kebiasaan 60 sesi (skala log, garis putus = 1×)</em></span></div>
-          <div class="rsk-cw sme-int2"><canvas id="smeInt"></canvas></div>
-        </div>
-        <div id="smeInvWrap">
-          <div class="sme-intjudul">Inventory big money <span><b style="color:#2fb5a5">lot (perkiraan)</b><em class="sme-intket"> · net lot kelompok sejak awal data, tidak pernah negatif; garis putus = average cost (sumbu kanan)</em></span></div>
-          <div class="rsk-cw sme-inv2"><canvas id="smeInv"></canvas></div>
-        </div>
-        <div class="sme-fase-leg" id="smeFaseLeg"></div>
-
-        <div class="sme-baca">
-          <div class="sme-baca-j">Cara membaca LPM big money</div>
-          <div><span class="ik n">&#8593;</span><b>Naik</b> = kelompok big money terindikasi <b>akumulasi</b> (belanja)</div>
-          <div><span class="ik t">&#8595;</span><b>Turun</b> = kelompok big money terindikasi <b>distribusi</b> (jualan)</div>
-          <div><span class="ik d">&#8212;</span><b>Datar</b> = tidak ada tekanan berarti</div>
-          <div class="sme-baca-k">Paling bermakna bila LPM naik saat harga sideways (area arsir): tanda akumulasi perlahan. LPM naik saat harga turun lebih mungkin penyerapan daripada akumulasi. Big money = broker yang tiket rata-ratanya besar selama 60 sesi terakhir; LPM belum terbukti memprediksi harga.</div>
-        </div>
+        <div class="rsk-cw sme-satu"><canvas id="smePx"></canvas></div>
       </div>
     </div>
 
