@@ -4025,13 +4025,28 @@ function drawFlowNav(tk) {
       `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">` +
       `<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg></button>` +
     `<button class="fl-nb" data-step="1"${i === ds.length - 1 ? ' disabled' : ''}>&rsaquo;</button>` +
-    `<span class="fl-dinfo">sesi ke-${i + 1} dari ${ds.length}</span>`;
+    `<span class="fl-dinfo">sesi ke-${i + 1} dari ${ds.length}</span>` +
+    `<div class="fl-mkt-tabs" id="flGlobalMarketTabs" style="margin-left:auto;display:inline-flex;gap:3px;align-items:center">` +
+      `<button type="button" class="btn ${FLOW.marketMode === 'RG' ? 'on' : ''}" data-m="RG" style="font-size:10px;padding:3px 8px;border-radius:0">Pasar Reguler (RG)</button>` +
+      `<button type="button" class="btn ${FLOW.marketMode === 'NG' ? 'on' : ''}" data-m="NG" style="font-size:10px;padding:3px 8px;border-radius:0">Pasar Nego (NG)</button>` +
+      `<button type="button" class="btn ${FLOW.marketMode === 'ALL' ? 'on' : ''}" data-m="ALL" style="font-size:10px;padding:3px 8px;border-radius:0">Semua Pasar</button>` +
+    `</div>`;
   el.querySelectorAll('.fl-nb').forEach(b => b.addEventListener('click', () => {
     const j = flowIdx(tk) + (+b.dataset.step);
     if (j < 0 || j >= ds.length) return;
     FLOW.date = ds[j];
     triggerFlowLoading(() => renderFlow());
   }));
+  const mktTabs = el.querySelector('#flGlobalMarketTabs');
+  if (mktTabs) {
+    mktTabs.querySelectorAll('button').forEach(btn => {
+      btn.onclick = () => {
+        FLOW.marketMode = btn.dataset.m;
+        drawFlowNav(tk);
+        drawFlow(tk);
+      };
+    });
+  }
   const dbtn = document.getElementById('flDBtn');
   if (dbtn) {
     dbtn.addEventListener('click', () => {
@@ -5347,6 +5362,12 @@ function drawFlow(tk) {
     brokers: filterBrokers(day.brokers || [])
   }));
 
+  const filteredForeign = (D0.daily || []).slice(0, _i + 1).map(day => {
+    const fBrks = filterBrokers(day.brokers || []).filter(b => originOf(b.code) === 'foreign');
+    const net = fBrks.reduce((s, b) => s + ((b.bval || 0) - (b.sval || 0)), 0);
+    return { date: day.date, net };
+  });
+
   const filteredActiveDay = activeDay ? {
     ...activeDay,
     brokers: filterBrokers(activeDay.brokers || [])
@@ -5354,7 +5375,7 @@ function drawFlow(tk) {
 
   const D = (!D0 || _i < 0) ? D0 : Object.assign({}, D0, {
     daily: filteredDaily,
-    foreign: (D0.foreign || []).slice(0, _i + 1),
+    foreign: filteredForeign,
     day: filteredActiveDay,
     range: { start: D0.daily[0].date, end: (activeDay ? activeDay.date : D0.daily[_i].date), sessions: _i + 1 },
   });
@@ -5526,7 +5547,7 @@ function drawFlow(tk) {
   }
   if ($('flDistHd')) $('flDistHd').textContent = 'lebar pita sebanding nilai bersih';
 
-  drawBrokerCal(tk, D0);
+  drawBrokerCal(tk, D);
 
   const BF_PAL = ['#38bdf8', '#34d399', '#a78bfa', '#fb7185', '#2dd4bf', '#ff9f45', '#7bd88f', '#f472b6', '#a3a3ff', '#60a5fa'];
   const bfCol = i => BF_PAL[i % BF_PAL.length];
