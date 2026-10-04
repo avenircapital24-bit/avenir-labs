@@ -5020,7 +5020,7 @@ function drawSMI(code) {
   const l0 = R2[0].lpm;
   let lo = Infinity, hi = -Infinity; R2.forEach(r => { lo = Math.min(lo, P.l[r.i], (SMEL.tampil.avg && r.cost) || Infinity, (SMEL.tampil.ma && r.m20) || Infinity, (SMEL.tampil.ma && r.m60) || Infinity); hi = Math.max(hi, P.h[r.i], (SMEL.tampil.avg && r.cost) || -Infinity, (SMEL.tampil.ma && r.m20) || -Infinity, (SMEL.tampil.ma && r.m60) || -Infinity); });
   const pad = (hi - lo) * .06;
-  const LBR_KIRI = sempit ? 48 : 52, LBR_KANAN = sempit ? 38 : 48;
+  const LBR_KIRI = sempit ? 34 : 52, LBR_KANAN = sempit ? 26 : 48;
   const arsir = { id: 'smeArsir', beforeDatasetsDraw(ch) {
     const x = ch.scales.x, a = ch.chartArea, ctx = ch.ctx, w = x.getPixelForValue(1) - x.getPixelForValue(0);
     ctx.save(); ctx.fillStyle = 'rgba(255,255,255,0.055)';
