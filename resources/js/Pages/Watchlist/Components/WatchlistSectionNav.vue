@@ -86,7 +86,7 @@ const currentCategories = computed(() => {
     background: #161616;
     border: 1px solid #2E2E2E;
     color: #B6B6B0;
-    font-family: Arial, Arimo, sans-serif;
+    font-family: var(--font-sans, Arimo, Arial, sans-serif);
     font-size: 12px;
     font-weight: 600;
     padding: 8px 14px;

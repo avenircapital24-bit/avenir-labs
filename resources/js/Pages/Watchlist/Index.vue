@@ -235,8 +235,8 @@ const handlePrint = () => {
     background: #0A0A0A;
     min-height: 100vh;
     color: #EAEAE7;
-    font-family: Arial, Arimo, 'Liberation Sans', sans-serif;
-    font-size: 13px;
+    font-family: var(--font-sans, Arimo, Arial, sans-serif);
+    font-size: 14px;
     -webkit-font-smoothing: antialiased;
 }
 .wrap {
@@ -286,9 +286,9 @@ const handlePrint = () => {
     flex-wrap: wrap;
 }
 .sechd h2 {
-    font-size: 15px;
+    font-size: 24px;
     font-weight: 700;
-    letter-spacing: -.01em;
+    letter-spacing: 0;
     color: #EAEAE7;
 }
 .sechd .s {

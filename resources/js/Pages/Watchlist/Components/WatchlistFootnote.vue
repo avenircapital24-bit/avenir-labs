@@ -39,7 +39,7 @@ const currentYear = new Date().getFullYear();
     border-top: 1px solid #242424;
     margin-top: 26px;
     color: #565651;
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.7;
     background: #0A0A0A;
 }
