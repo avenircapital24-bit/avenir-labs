@@ -128,7 +128,12 @@ function scrollCard(targetId, direction) {
         <div class="fl-seg" id="flowMetric">
           <button class="on" data-m="val">Nilai</button><button data-m="vol">Volume</button>
         </div>
-        <div class="fl-mkt-tabs" id="flMarketTabs2" style="display:inline-flex;gap:3px;align-items:center;margin-left:auto">
+        <select id="flInvestorSel2" class="fl-sel" style="background:#161b22;color:#d0d7de;border:1px solid #30363d;padding:2px 8px;border-radius:6px;font-size:11px;cursor:pointer;margin-left:auto;margin-right:6px">
+          <option value="ALL">All Investor</option>
+          <option value="F">Foreign</option>
+          <option value="D">Domestic</option>
+        </select>
+        <div class="fl-mkt-tabs" id="flMarketTabs2" style="display:inline-flex;gap:3px;align-items:center">
           <button type="button" class="btn" data-m="RG" style="font-size:10px;padding:3px 8px;border-radius:0">Pasar Reguler (RG)</button>
           <button type="button" class="btn" data-m="NG" style="font-size:10px;padding:3px 8px;border-radius:0">Pasar Nego (NG)</button>
           <button type="button" class="btn" data-m="ALL" style="font-size:10px;padding:3px 8px;border-radius:0">Semua Pasar</button>

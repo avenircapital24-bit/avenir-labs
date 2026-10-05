@@ -5421,59 +5421,56 @@ function renderFlow() {
   drawSMI(active);
 }
 
+function _filterBrokersList(brokersList, mMode, iMode, reg) {
+  if (!brokersList || !brokersList.length) return [];
+  const originOf = c => { const r = reg[c] || (typeof BROKER_REG !== 'undefined' ? BROKER_REG[c] : null); if (!r) return 'unknown'; return (r.origin || 'unknown').toLowerCase(); };
+  let list = [];
+  if (mMode === 'ALL') {
+    const hasExplicitAll = brokersList.some(b => (b.m || b.market || '').toUpperCase() === 'ALL');
+    if (hasExplicitAll) {
+      list = brokersList.filter(b => (b.m || b.market || '').toUpperCase() === 'ALL');
+    } else {
+      const gMap = new Map();
+      brokersList.forEach(b => {
+        const cur = gMap.get(b.code) || {
+          code: b.code, m: 'ALL', market: 'ALL',
+          bval: 0, sval: 0, blot: 0, slot: 0, bfreq: 0, sfreq: 0
+        };
+        cur.bval += b.bval || 0; cur.sval += b.sval || 0;
+        cur.blot += b.blot || 0; cur.slot += b.slot || 0;
+        cur.bfreq += b.bfreq || 0; cur.sfreq += b.sfreq || 0;
+        gMap.set(b.code, cur);
+      });
+      list = [...gMap.values()].map(a => ({
+        ...a,
+        bavg: a.blot ? (a.bval / (a.blot * 100)) : null,
+        savg: a.slot ? (a.sval / (a.slot * 100)) : null
+      }));
+    }
+  } else {
+    list = brokersList.filter(b => (b.m || b.market || 'RG').toUpperCase() === mMode);
+  }
+  if (iMode !== 'ALL') {
+    list = list.filter(b => {
+      const orig = originOf(b.code);
+      return iMode === 'F' ? (orig === 'foreign') : (orig !== 'foreign');
+    });
+  }
+  return list;
+}
+
 function drawFlow(tk) {
   FLOW.active = tk;
   const D0 = (typeof FLOWDATA !== 'undefined' && FLOWDATA[tk]) ? FLOWDATA[tk] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.FLOWDATA) ? window.__TERMINAL_DB.FLOWDATA[tk] : null);
   const _i = flowIdx(tk);
-
   let activeDay = (D0 && D0.daily && _i >= 0) ? D0.daily[_i] : null;
 
-  const mMode = FLOW.marketMode || 'ALL';
-  const iMode = FLOW.investorMode || 'ALL';
-
+  const mMode = FLOW.bfMkt || 'ALL';
+  const iMode = FLOW.bfInv || 'ALL';
   const reg = (D0 && D0.registry) || (typeof BROKER_REG !== 'undefined' ? BROKER_REG : {});
   const originOf = c => { const r = reg[c] || (typeof BROKER_REG !== 'undefined' ? BROKER_REG[c] : null); if (!r) return 'unknown'; return (r.origin || 'unknown').toLowerCase(); };
 
-  const filterBrokers = (brokersList) => {
-    if (!brokersList || !brokersList.length) return [];
-    let list = [];
-    if (mMode === 'ALL') {
-      const hasExplicitAll = brokersList.some(b => (b.m || b.market || '').toUpperCase() === 'ALL');
-      if (hasExplicitAll) {
-        list = brokersList.filter(b => (b.m || b.market || '').toUpperCase() === 'ALL');
-      } else {
-        const gMap = new Map();
-        brokersList.forEach(b => {
-          const cur = gMap.get(b.code) || {
-            code: b.code, m: 'ALL', market: 'ALL',
-            bval: 0, sval: 0, blot: 0, slot: 0, bfreq: 0, sfreq: 0
-          };
-          cur.bval += b.bval || 0;
-          cur.sval += b.sval || 0;
-          cur.blot += b.blot || 0;
-          cur.slot += b.slot || 0;
-          cur.bfreq += b.bfreq || 0;
-          cur.sfreq += b.sfreq || 0;
-          gMap.set(b.code, cur);
-        });
-        list = [...gMap.values()].map(a => ({
-          ...a,
-          bavg: a.blot ? (a.bval / (a.blot * 100)) : null,
-          savg: a.slot ? (a.sval / (a.slot * 100)) : null
-        }));
-      }
-    } else {
-      list = brokersList.filter(b => (b.m || b.market || 'RG').toUpperCase() === mMode);
-    }
-
-    if (iMode !== 'ALL') {
-      list = list.filter(b => {
-        const orig = originOf(b.code);
-        return iMode === 'F' ? (orig === 'foreign') : (orig !== 'foreign');
-      });
-    }
-    return list;
-  };
+  const filterBrokers = (brokersList) => _filterBrokersList(brokersList, mMode, iMode, reg);
 
   const filteredDaily = D0.daily.slice(0, _i + 1).map(day => ({
     ...day,
@@ -5547,11 +5544,11 @@ function drawFlow(tk) {
     return { date: w[0].date + ' → ' + w[w.length - 1].date, brokers: br };
   };
 
-  const _wAksi = _win(+(FLOW.agg.ringkas || 0));
-  const _wRing = _win(+(FLOW.agg.ringkas || 0));
-  const _wSbr  = _win(+(FLOW.agg.sebar || 0));
+  const _wAksi = _win(+(FLOW.agg.ringkas || 0)).map(day => ({ ...day, brokers: _filterBrokersList(day.brokers, FLOW.bfMkt || 'ALL', FLOW.bfInv || 'ALL', reg) }));
+  const _wRing = _win(+(FLOW.agg.ringkas || 0)).map(day => ({ ...day, brokers: _filterBrokersList(day.brokers, FLOW.sumMkt || 'ALL', FLOW.sumInv || 'ALL', reg) }));
+  const _wSbr  = _win(+(FLOW.agg.sebar || 0)).map(day => ({ ...day, brokers: _filterBrokersList(day.brokers, FLOW.sumMkt || 'ALL', FLOW.sumInv || 'ALL', reg) }));
   const rows    = mkRows(_wAksi);
-  const rowsAll = mkRows(D.daily);
+  const rowsAll = mkRows(D.daily.map(day => ({ ...day, brokers: _filterBrokersList(day.brokers, FLOW.bfMkt || 'ALL', FLOW.bfInv || 'ALL', reg) })));
 
   [['flSumTF','ringkas'],['flDistTF','sebar'],['flSmeTF','sme'],['flBfTF','bf']].forEach(([id,kunci]) => {
     const el = $(id); if (!el) return;
@@ -5559,14 +5556,14 @@ function drawFlow(tk) {
       (kunci === 'ringkas'
         ? `<div style="display:inline-flex;align-items:center;gap:6px;margin-left:8px;flex-wrap:wrap">` +
           `<select id="flInvestorSel" class="fl-sel" style="background:#161b22;color:#d0d7de;border:1px solid #30363d;padding:2px 8px;border-radius:6px;font-size:11px;cursor:pointer">` +
-            `<option value="ALL" ${FLOW.investorMode === 'ALL' ? 'selected' : ''}>All Investor</option>` +
-            `<option value="F" ${FLOW.investorMode === 'F' ? 'selected' : ''}>Foreign</option>` +
-            `<option value="D" ${FLOW.investorMode === 'D' ? 'selected' : ''}>Domestic</option>` +
+            `<option value="ALL" ${(FLOW.sumInv || 'ALL') === 'ALL' ? 'selected' : ''}>All Investor</option>` +
+            `<option value="F" ${(FLOW.sumInv || 'ALL') === 'F' ? 'selected' : ''}>Foreign</option>` +
+            `<option value="D" ${(FLOW.sumInv || 'ALL') === 'D' ? 'selected' : ''}>Domestic</option>` +
           `</select>` +
           `<div class="fl-mkt-tabs" id="flMarketTabs1" style="display:inline-flex;gap:3px;align-items:center">` +
-            `<button type="button" class="btn ${FLOW.marketMode === 'RG' ? 'on' : ''}" data-m="RG" style="font-size:10px;padding:3px 8px;border-radius:0">Pasar Reguler (RG)</button>` +
-            `<button type="button" class="btn ${FLOW.marketMode === 'NG' ? 'on' : ''}" data-m="NG" style="font-size:10px;padding:3px 8px;border-radius:0">Pasar Nego (NG)</button>` +
-            `<button type="button" class="btn ${FLOW.marketMode === 'ALL' ? 'on' : ''}" data-m="ALL" style="font-size:10px;padding:3px 8px;border-radius:0">Semua Pasar</button>` +
+            `<button type="button" class="btn ${(FLOW.sumMkt || 'ALL') === 'RG' ? 'on' : ''}" data-m="RG" style="font-size:10px;padding:3px 8px;border-radius:0">Pasar Reguler (RG)</button>` +
+            `<button type="button" class="btn ${(FLOW.sumMkt || 'ALL') === 'NG' ? 'on' : ''}" data-m="NG" style="font-size:10px;padding:3px 8px;border-radius:0">Pasar Nego (NG)</button>` +
+            `<button type="button" class="btn ${(FLOW.sumMkt || 'ALL') === 'ALL' ? 'on' : ''}" data-m="ALL" style="font-size:10px;padding:3px 8px;border-radius:0">Semua Pasar</button>` +
           `</div>` +
           `<button class="net-sw${FLOW.sumNet ? ' on' : ''}" id="flNetSw" title="tampilkan nilai bersih tiap broker">Net<i></i></button>` +
           `</div>`
@@ -5575,17 +5572,16 @@ function drawFlow(tk) {
   });
   if ($('flInvestorSel')) {
     $('flInvestorSel').onchange = (e) => {
-      FLOW.investorMode = e.target.value;
-      drawFlow(FLOW.active);
+      FLOW.sumInv = e.target.value;
+      drawSMI(FLOW.active);
     };
   }
   const mktTabs1 = $('flMarketTabs1');
   if (mktTabs1) {
     mktTabs1.querySelectorAll('button').forEach(btn => {
       btn.onclick = () => {
-        FLOW.marketMode = btn.dataset.m;
-        drawFlowNav(FLOW.active);
-        drawFlow(FLOW.active);
+        FLOW.sumMkt = btn.dataset.m;
+        drawSMI(FLOW.active);
       };
     });
   }
@@ -5854,18 +5850,25 @@ function drawFlow(tk) {
       FLOW.metric = b.dataset.m; drawFlow(FLOW.active);
     });
   }
+  if ($('flInvestorSel2') && !$('flInvestorSel2').dataset.wired) {
+    $('flInvestorSel2').dataset.wired = '1';
+    if (FLOW.bfInv) $('flInvestorSel2').value = FLOW.bfInv;
+    $('flInvestorSel2').addEventListener('change', e => {
+      FLOW.bfInv = e.target.value;
+      renderFlow();
+    });
+  }
   if ($('flMarketTabs2') && !$('flMarketTabs2').dataset.wired) {
     $('flMarketTabs2').dataset.wired = '1';
     $('flMarketTabs2').addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
-      FLOW.marketMode = b.dataset.m;
-      drawFlowNav(FLOW.active);
-      drawFlow(FLOW.active);
+      FLOW.bfMkt = b.dataset.m;
+      renderFlow();
     });
   }
   if ($('flMarketTabs2')) {
     $('flMarketTabs2').querySelectorAll('button').forEach(b =>
-      b.classList.toggle('on', b.dataset.m === FLOW.marketMode));
+      b.classList.toggle('on', b.dataset.m === (FLOW.bfMkt || 'ALL')));
   }
   if ($('flowTF') && !$('flowTF').dataset.wired) {
     $('flowTF').dataset.wired = '1';
