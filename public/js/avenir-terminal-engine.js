@@ -4019,12 +4019,12 @@ function drawFlowNav(tk) {
   const HR = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
   const BL = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   el.innerHTML =
-    `<button class="fl-nb btn" data-step="-1" style="display:inline-flex;align-items:center;gap:4px;padding:4px 12px"${i === 0 ? ' disabled' : ''}>&larr; Prev</button>` +
+    `<button class="fl-nb" data-step="-1"${i === 0 ? ' disabled' : ''}>&lsaquo;</button>` +
     `<button class="fl-dbtn" id="flDBtn">` +
       `<span class="dd">${HR[d.getDay()]} ${d.getDate()} ${BL[d.getMonth()]} ${String(d.getFullYear()).slice(2)}</span>` +
       `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">` +
       `<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg></button>` +
-    `<button class="fl-nb btn" data-step="1" style="display:inline-flex;align-items:center;gap:4px;padding:4px 12px"${i === ds.length - 1 ? ' disabled' : ''}>Next &rarr;</button>` +
+    `<button class="fl-nb" data-step="1"${i === ds.length - 1 ? ' disabled' : ''}>&rsaquo;</button>` +
     `<span class="fl-dinfo">sesi ke-${i + 1} dari ${ds.length}</span>`;
   el.querySelectorAll('.fl-nb').forEach(b => b.addEventListener('click', () => {
     const j = flowIdx(tk) + (+b.dataset.step);
