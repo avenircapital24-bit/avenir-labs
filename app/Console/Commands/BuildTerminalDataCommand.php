@@ -563,7 +563,7 @@ class BuildTerminalDataCommand extends Command
             $annualItemsForCode = $annualItemsForCode->concat($synthAnn)->sortBy('year')->values();
         }
 
-        // Deduplicate per year & quarter, preferring standalone Q1/Q2/Q3/Q4 rows
+        // Deduplicate per year & quarter, selecting the most complete and authoritative row
         $deduped = [];
         foreach ($items as $fItem) {
             $y = (int)$fItem->year;
@@ -575,13 +575,19 @@ class BuildTerminalDataCommand extends Command
             elseif (str_contains($qStr, '4') || str_contains($pStr, '12-31') || $pStr === 'Q4') $qNum = 4;
 
             $key = "{$y}-Q{$qNum}";
-            $isStandalone = in_array($pStr, ['Q1','Q2','Q3','Q4']);
-            if (!isset($deduped[$key]) || $isStandalone || ($fItem->revenue !== null && $deduped[$key]->revenue === null)) {
-                $deduped[$key] = $fItem;
+            $score = ($fItem->revenue !== null ? 2 : 0)
+                   + ($fItem->gross_profit !== null ? 2 : 0)
+                   + ($fItem->operating_profit !== null ? 2 : 0)
+                   + ($fItem->net_profit !== null ? 2 : 0)
+                   + (!empty($fItem->source_document_id) ? 3 : 0)
+                   + (preg_match('/^\d{4}-\d{2}-\d{2}$/', $pStr) ? 2 : 0);
+
+            if (!isset($deduped[$key]) || $score > $deduped[$key]['score']) {
+                $deduped[$key] = ['item' => $fItem, 'score' => $score];
             }
         }
         ksort($deduped);
-        $allFinancials = collect(array_values($deduped));
+        $allFinancials = collect(array_map(fn($d) => $d['item'], array_values($deduped)));
 
         if ($allFinancials->count() === 0) {
             $marketCap = ($latestPx && $stockShares) ? round(($latestPx * $stockShares) / 1e9, 2) : 0;
@@ -698,18 +704,14 @@ class BuildTerminalDataCommand extends Command
             } else {
                 if (str_contains($unitLower, 'billion') || str_contains($unitLower, 'miliar') || $unitLower === 'b') {
                     $rowScale = 1.0;
-                } elseif (str_contains($unitLower, 'million') || str_contains($unitLower, 'juta') || $unitLower === 'm') {
-                    $rowScale = 1e3;
                 } elseif (str_contains($unitLower, 'thousand') || str_contains($unitLower, 'ribu') || $unitLower === 'k') {
-                    $rowScale = 1e6;
+                    $rowScale = 1e3;
                 } elseif ($anchorVal >= 1e15) {
                     $rowScale = 1e12; // Scaled full IDR (Kuadriliun)
-                } elseif ($anchorVal >= 5e10) {
-                    $rowScale = 1e9;  // Full IDR (>= 50 Miliar Full Rupiah, e.g. BBCA, ASII, KRYA)
-                } elseif ($anchorVal >= 5e7) {
-                    $rowScale = 1e6;  // Ribuan IDR (50 Juta s/d 50 Miliar dalam Ribuan = 50 Miliar s/d 50 Triliun, e.g. MOLI, SRSN)
-                } elseif ($anchorVal >= 1e4) {
-                    $rowScale = 1e3;  // Jutaan IDR (10 Ribu s/d 50 Juta dalam Jutaan = 10 Miliar s/d 50 Triliun, e.g. LTLS)
+                } elseif ($anchorVal >= 1e10) {
+                    $rowScale = 1e9;  // Full IDR (>= 10 Miliar Full Rupiah, e.g. BBCA, ASII, KRYA, ZYRX, ZONE)
+                } elseif ($anchorVal >= 1e5) {
+                    $rowScale = 1e3;  // Ribuan IDR (e.g. SMAR, MOLI, SRSN) -> 17,380,315 Ribu = 17,380.32 Miliar; 86,946,068 Ribu = 86,946.07 Miliar
                 } else {
                     $rowScale = 1.0;  // Miliaran IDR
                 }
@@ -747,11 +749,9 @@ class BuildTerminalDataCommand extends Command
                         $fAbs = abs($f);
                         if ($fAbs >= 1e15 && $rowScale < 1e12) {
                             $fClone->$fld = round($f / 1e12, 2);
-                        } elseif ($fAbs >= 5e10 && $rowScale < 1e9) {
+                        } elseif ($fAbs >= 1e10 && $rowScale < 1e9) {
                             $fClone->$fld = round($f / 1e9, 2);
-                        } elseif ($fAbs >= 5e7 && $rowScale < 1e6) {
-                            $fClone->$fld = round($f / 1e6, 2);
-                        } elseif ($fAbs >= 1e4 && $rowScale < 1e3) {
+                        } elseif ($fAbs >= 1e5 && $rowScale < 1e3) {
                             $fClone->$fld = round($f / 1e3, 2);
                         } else {
                             $fClone->$fld = round($f / $rowScale, 2);
