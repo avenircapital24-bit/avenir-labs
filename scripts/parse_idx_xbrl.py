@@ -244,11 +244,13 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
         in_accum = False
         for row in ws.iter_rows(values_only=True):
             if not row: continue
-            r0 = str(row[0] if len(row)>0 else '').strip().lower()
-            r1 = str(row[1] if len(row)>1 else '').strip().lower()
+            r0 = str(row[0] if len(row)>0 and row[0] is not None else '').strip().lower()
+            r1 = str(row[1] if len(row)>1 and row[1] is not None else '').strip().lower()
             if 'akumulasi depresiasi' in r0 or 'akumulasi penyusutan' in r0:
                 in_accum = True
                 continue
+            if in_accum and ('nilai perolehan' in r0 or 'carrying amount' in r0 or 'nilai tercatat' in r0):
+                in_accum = False
             if in_accum:
                 for el in exact_labels:
                     if r0 == el or r1 == el:
