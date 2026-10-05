@@ -4585,7 +4585,7 @@ async function _fetchFlowSme(code) {
 }
 
 let SMIPTS = [];
-const SMEL = { data: {}, status: {}, tf: 'all', tampil: (() => { try { const x = JSON.parse(localStorage.getItem('avenir-sme-lapisan-v3') || 'null'); if (x) return Object.assign({ lpm: true, avg: true, int: true, inv: true, ma: true, dow: true, fase: true, kohort: false }, x); } catch (e) { } return { lpm: true, avg: true, int: true, inv: true, ma: true, dow: true, fase: true, kohort: false }; })() };
+const SMEL = { data: {}, status: {}, tf: 'all', tampil: (() => { try { const x = JSON.parse(localStorage.getItem('avenir-sme-lapisan-v4') || 'null'); if (x) return Object.assign({ lpm: true, avg: false, int: true, inv: true, ma: false, dow: true, fase: true, kohort: false }, x); } catch (e) { } return { lpm: true, avg: false, int: true, inv: true, ma: false, dow: true, fase: true, kohort: false }; })() };
 async function smeMuat(code) {
   const k = code.replace(/[^A-Z0-9]/g, '');
   const apiData = await _fetchFlowSme(k);
@@ -5196,15 +5196,15 @@ function drawSMI(code) {
       let yL = Infinity, yH = -Infinity, l1 = Infinity, h1 = -Infinity;
       for (let i = minI; i <= maxI; i++) {
         const r = R2[i]; if (!r) continue;
-        yL = Math.min(yL, P.l[r.i], (SMEL.tampil.avg && r.cost) || Infinity, (SMEL.tampil.ma && r.m20) || Infinity, (SMEL.tampil.ma && r.m60) || Infinity);
-        yH = Math.max(yH, P.h[r.i], (SMEL.tampil.avg && r.cost) || -Infinity, (SMEL.tampil.ma && r.m20) || -Infinity, (SMEL.tampil.ma && r.m60) || -Infinity);
+        yL = Math.min(yL, P.l[r.i], (SMEL.tampil.avg && r.cost) ? r.cost : Infinity, (SMEL.tampil.ma && r.m20) ? r.m20 : Infinity, (SMEL.tampil.ma && r.m60) ? r.m60 : Infinity);
+        yH = Math.max(yH, P.h[r.i], (SMEL.tampil.avg && r.cost) ? r.cost : -Infinity, (SMEL.tampil.ma && r.m20) ? r.m20 : -Infinity, (SMEL.tampil.ma && r.m60) ? r.m60 : -Infinity);
         l1 = Math.min(l1, r.lpm - l0); h1 = Math.max(h1, r.lpm - l0);
       }
-      const yp = (yH - yL) * .06, lp = (h1 - l1) * .1;
-      if (yH >= yL) { chart.options.scales.y.min = yL - yp; chart.options.scales.y.max = yH + yp; }
-      if (h1 >= l1) { chart.options.scales.y1.min = l1 - lp; chart.options.scales.y1.max = h1 + lp; }
+      const yp = (yH - yL) * .06 || 1, lp = (h1 - l1) * .1 || 1;
+      if (yH >= yL && isFinite(yL)) { chart.options.scales.y.min = yL - yp; chart.options.scales.y.max = yH + yp; }
+      if (h1 >= l1 && isFinite(l1)) { chart.options.scales.y1.min = l1 - lp; chart.options.scales.y1.max = h1 + lp; }
     };
-    SMIX.charts.push(new Chart($('smePx'), {
+    const smeChart = new Chart($('smePx'), {
       data: { labels: lab, datasets: [
         { type: 'line', data: R2.map(r => P.c[r.i]), yAxisID: 'y', borderColor: 'transparent', backgroundColor: 'transparent', pointRadius: 0, pointHoverRadius: 0, order: 9 },
         { type: 'line', data: R2.map(r => r.m20), borderColor: 'rgba(242,193,78,.9)', borderWidth: 1, pointRadius: 0, tension: .2, yAxisID: 'y', hidden: !T.ma, order: 5 },
@@ -5243,7 +5243,10 @@ function drawSMI(code) {
           yVR: { position: 'right', stack: 'smiR', stackWeight: BW.inv, weight: 3, display: ADA_V, grid: { display: false }, border: { color: '#22252c' }, min: csAda.length ? Math.min(...csAda) * .85 : 0, max: csAda.length ? Math.max(...csAda) * 1.35 : 1, afterFit: sc => { sc.width = LBR_KANAN; }, afterBuildTicks: sc => { sc.ticks = sc.ticks.filter(t => t.value <= sc.max * .82 && t.value > sc.min + (sc.max - sc.min) * .12); },
             ticks: { display: csAda.length > 0, color: '#e8873a', font: { size: sempit ? 8 : 9.5 }, maxTicksLimit: 3, callback: v => v >= 1000 ? nf(v / 1000, (v % 1000 === 0 || v >= 1e4) ? 0 : 1) + 'rb' : nf(v) } } } },
       plugins: [arsir, candle, pitaFase, labelDow, panel, silang]
-    }));
+    });
+    autoscaleY({ chart: smeChart });
+    smeChart.update('none');
+    SMIX.charts.push(smeChart);
   }
   const rata = R.reduce((a, r) => a + r.nb, 0) / n, nPot = R.filter(r => r.dipotongW).length;
   $('smiInfo').innerHTML =
@@ -5264,7 +5267,7 @@ function drawSMI(code) {
   drawIntensitas(code, dailyF, reg, warnaBrk, C, grid, Bv, pc, nf);
 }
 if (!window.__smeChip) { window.__smeChip = true; document.addEventListener('click', e => { const b = e.target.closest('#smeChip button'); if (!b) return;
-  SMEL.tampil[b.dataset.l] = !SMEL.tampil[b.dataset.l]; try { localStorage.setItem('avenir-sme-lapisan-v3', JSON.stringify(SMEL.tampil)); } catch (err) { } drawSMI(FLOW.active || active); }); }
+  SMEL.tampil[b.dataset.l] = !SMEL.tampil[b.dataset.l]; try { localStorage.setItem('avenir-sme-lapisan-v4', JSON.stringify(SMEL.tampil)); } catch (err) { } drawSMI(FLOW.active || active); }); }
 if (!window.__smeTF) { window.__smeTF = true; document.addEventListener('click', e => { const b = e.target.closest('#smeTF button'); if (!b) return;
   SMEL.tf = b.dataset.tf; [...b.parentElement.children].forEach(x => x.classList.toggle('on', x === b)); drawSMI(FLOW.active || active); }); }
 
