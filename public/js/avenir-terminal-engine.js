@@ -5207,15 +5207,7 @@ function drawSMI(code) {
         { type: 'line', data: cs, yAxisID: 'yVR', hidden: !ADA_V, borderColor: '#e8873a', borderWidth: 1, borderDash: [3, 2], pointRadius: 0, stepped: true, spanGaps: false, order: 7 } ] },
       options: { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
         layout: { padding: { top: 2 } },
-        plugins: { zoom: { pan: { enabled: true, mode: 'x' }, zoom: { wheel: { enabled: true }, pinch: { enabled: true }, mode: 'x' } }, legend: { display: false }, tooltip: { displayColors: false, filter: it => it.datasetIndex === 0, callbacks: {
-          title: it => lab[it[0].dataIndex],
-          label: it => { const k = it.dataIndex, r = R2[k], s5 = k >= 5 ? r.lpm - R2[k - 5].lpm : null;
-            return ['Fase ' + SME_FASE[r.fase][1] + ' \u00b7 harga ' + nf(P.c[r.i]) + (r.sw ? ' (sideways)' : ''), 'MA20 ' + (r.m20 ? nf(r.m20) : '\u2014') + ' \u00b7 MA60 ' + (r.m60 ? nf(r.m60) : '\u2014') + ' \u00b7 Dow ' + r.dow.st, 'Average cost ' + (r.cost ? nf(r.cost) : '\u2014'),
-              'LPM ' + ((r.lpm - l0) < 0 ? '\u2212' : '') + nf(Math.abs(r.lpm - l0) * 100, 0) + (s5 == null ? '' : s5 >= 0 ? ' (naik)' : ' (turun)'),
-              'Intensitas ' + (r.ints == null ? '\u2014' : r.ints.toFixed(1).replace('.', ',') + '\u00d7 biasa') + ' \u00b7 ' + (r.hari === 'beli' ? 'net beli' : r.hari === 'jual' ? 'net jual' : r.hari === 'bmvs' ? 'big money vs big money' : 'seimbang') + ' ' + pc(r.bp * 100, 0) + ' ADV (' + Bv(r.net) + ')',
-              'Big money ' + r.np + ' dari ' + r.nb + ' broker net beli' + (r.kd && r.kd.length ? ': ' + r.kd.slice(0, 6).map(x => x.replace('*', '')).join(' ') : ''),
-              'Sisi lawan hari itu: asing ' + (r.asing == null ? '\u2014' : Bv(r.asing)) + ' \u00b7 ritel ' + (r.ritel == null ? '\u2014' : Bv(r.ritel)),
-              'Inventory \u00b1' + nf(r.inv || 0) + ' lot \u00b7 waktu keluar ' + (r.inv > 0 ? '\u00b1' + hr(r.dte.base) + ' hari' : '\u2014')]; } } } },
+        plugins: { zoom: { pan: { enabled: true, mode: 'x' }, zoom: { wheel: { enabled: true }, pinch: { enabled: true }, mode: 'x' } }, legend: { display: false }, tooltip: { enabled: false } },
         scales: {
           x: { ...grid, offset: true, ticks: { ...grid.ticks, font: { size: sempit ? 8.5 : 10 }, maxRotation: 0, autoSkip: true, maxTicksLimit: sempit ? 4 : 8, callback: v => labPendek[v] } },
           y: { ...grid, position: 'left', stack: 'smi', stackWeight: BW.px, weight: 3, min: yMin, max: yHi, afterFit: sc => { sc.width = LBR_KIRI; },
