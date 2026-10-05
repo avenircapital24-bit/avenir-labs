@@ -5099,7 +5099,8 @@ function drawSMI(code) {
     `</div>` + (R.putus ? `<div class="sme-fakta" style="width:100%;color:${C.amb}">Riwayat broker summary terputus ${tg(R.putus.dari)} \u2013 ${tg(R.putus.sampai)}; LPM dihitung sejak ${tg(R[0].d)}.</div>` : '') +
     ((R.celah || []).length ? `<div class="sme-fakta" style="width:100%;color:${C.amb}">Broker summary kosong ${R.celah.map(c => tg(c.dari) + ' \u2013 ' + tg(c.sampai) + ' (' + c.sesi + ' sesi)').join('; ')}; garis LPM tersambung melewati celah.</div>` : '');
 
-  const tf = SMEL.tf, NN = tf === '3b' ? 63 : tf === '6b' ? 126 : tf === '1t' ? 252 : n;
+  const nAgg = +(FLOW.agg.sme || 0);
+  const NN = nAgg > 0 ? nAgg : n;
   const R2 = R.slice(Math.max(0, n - NN));
   const lab = R2.map(r => tg(r.d)), sempit = $('smePx').parentElement.clientWidth < 520;
   const labPendek = R2.map(r => (sempit && NN > 70) ? BL[+r.d.slice(5, 7) - 1] + ' ' + r.d.slice(2, 4) : (+r.d.slice(8, 10)) + ' ' + BL[+r.d.slice(5, 7) - 1] + (NN > 130 ? ' ' + r.d.slice(2, 4) : ''));
@@ -5496,7 +5497,7 @@ function drawFlow(tk) {
   const rows    = mkRows(_wAksi);
   const rowsAll = mkRows(D.daily);
 
-  [['flSumTF','ringkas'],['flDistTF','sebar']].forEach(([id,kunci]) => {
+  [['flSumTF','ringkas'],['flDistTF','sebar'],['flSmeTF','sme'],['flBfTF','bf']].forEach(([id,kunci]) => {
     const el = $(id); if (!el) return;
     el.innerHTML = rngChip(kunci, tk) +
       (kunci === 'ringkas'
@@ -5624,7 +5625,7 @@ function drawFlow(tk) {
   }
   const focus = FLOW.pick.filter(c => rowsAll.some(r => r.code === c));
   const metric = FLOW.metric || 'val';
-  const tf = +(FLOW.tf || 0);
+  const tf = +(FLOW.agg.bf || 0);
   const win = tf > 0 ? D.daily.slice(-tf) : D.daily;
   const dates = win.map(d => d.date);
   const unit = metric === 'val' ? 'B' : 'rb lot';

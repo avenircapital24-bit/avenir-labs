@@ -16,12 +16,12 @@ function scrollCard(targetId, direction) {
   <div id="flowBody">
 
 
-    <div class="fl-datenav" id="flDateNav"></div>
+    <!-- <div class="fl-datenav" id="flDateNav"></div> -->
 
     <div class="card qpop" id="smiCard">
       <div class="chd"><div class="t">Avenir Smart Money</div>
         <span class="adh-alat"><button type="button" class="vl-info adh-info" data-pop="smeLeg" aria-expanded="false" aria-controls="smeLeg">&#9776; lapisan &amp; legenda</button><button type="button" class="vl-info adh-info" data-pop="smiInfo" aria-expanded="false" aria-controls="smiInfo">&#9432; keterangan</button>
-          <span class="hr" id="smeTF" role="group" aria-label="Rentang waktu"><button type="button" data-tf="3b">3B</button><button type="button" data-tf="6b">6B</button><button type="button" data-tf="1t">1T</button><button type="button" data-tf="all" class="on">Semua</button></span></span>
+          <span class="chd-act" id="flSmeTF"></span></span>
         <div class="adh-pop" id="smiInfo" role="dialog" aria-label="Keterangan Smart Money" hidden></div>
         <div class="adh-pop sme-legpop" id="smeLeg" role="dialog" aria-label="Lapisan dan legenda grafik" hidden>
           <div class="sme-leg-j">Lapisan grafik</div>
@@ -123,14 +123,10 @@ function scrollCard(targetId, direction) {
     </div>
 
 <div class="card">
-      <div class="chd"><div class="t">Broker Flow</div><div class="h" id="flowBFHd">&mdash;</div></div>
+      <div class="chd"><div class="t">Broker Flow</div><div class="h" id="flowBFHd">&mdash;</div><span class="chd-act" id="flBfTF"></span></div>
       <div class="fl-bfbar">
         <div class="fl-seg" id="flowMetric">
           <button class="on" data-m="val">Nilai</button><button data-m="vol">Volume</button>
-        </div>
-        <div class="fl-seg fl-tf" id="flowTF">
-          <button data-t="20">1B</button><button data-t="60">3B</button>
-          <button data-t="120">6B</button><button data-t="240">1T</button><button class="on" data-t="0">Semua</button>
         </div>
         <div class="fl-mkt-tabs" id="flMarketTabs2" style="display:inline-flex;gap:3px;align-items:center;margin-left:auto">
           <button type="button" class="btn" data-m="RG" style="font-size:10px;padding:3px 8px;border-radius:0">Pasar Reguler (RG)</button>
