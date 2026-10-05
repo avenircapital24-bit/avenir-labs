@@ -5190,6 +5190,20 @@ function drawSMI(code) {
       const a = ch.chartArea, ctx = ch.ctx, xx = Math.round(t.getActiveElements()[0].element.x) + .5;
       ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(xx, a.top); ctx.lineTo(xx, a.bottom); ctx.stroke(); ctx.restore(); } };
+    const autoscaleY = ({chart}) => {
+      const scX = chart.scales.x; if (!scX) return;
+      const minI = Math.max(0, Math.floor(scX.min)), maxI = Math.min(R2.length - 1, Math.ceil(scX.max));
+      let yL = Infinity, yH = -Infinity, l1 = Infinity, h1 = -Infinity;
+      for (let i = minI; i <= maxI; i++) {
+        const r = R2[i]; if (!r) continue;
+        yL = Math.min(yL, P.l[r.i], (SMEL.tampil.avg && r.cost) || Infinity, (SMEL.tampil.ma && r.m20) || Infinity, (SMEL.tampil.ma && r.m60) || Infinity);
+        yH = Math.max(yH, P.h[r.i], (SMEL.tampil.avg && r.cost) || -Infinity, (SMEL.tampil.ma && r.m20) || -Infinity, (SMEL.tampil.ma && r.m60) || -Infinity);
+        l1 = Math.min(l1, r.lpm - l0); h1 = Math.max(h1, r.lpm - l0);
+      }
+      const yp = (yH - yL) * .06, lp = (h1 - l1) * .1;
+      if (yH >= yL) { chart.options.scales.y.min = yL - yp; chart.options.scales.y.max = yH + yp; }
+      if (h1 >= l1) { chart.options.scales.y1.min = l1 - lp; chart.options.scales.y1.max = h1 + lp; }
+    };
     SMIX.charts.push(new Chart($('smePx'), {
       data: { labels: lab, datasets: [
         { type: 'line', data: R2.map(r => P.c[r.i]), yAxisID: 'y', borderColor: 'transparent', backgroundColor: 'transparent', pointRadius: 0, pointHoverRadius: 0, order: 9 },
@@ -5208,8 +5222,8 @@ function drawSMI(code) {
         plugins: { 
           zoom: { 
             limits: { x: { min: 0, max: lab.length - 1, minRange: 10 } },
-            pan: { enabled: true, mode: 'x' }, 
-            zoom: { wheel: { enabled: true }, pinch: { enabled: true }, mode: 'x' } 
+            pan: { enabled: true, mode: 'x', onPan: autoscaleY }, 
+            zoom: { wheel: { enabled: true }, pinch: { enabled: true }, mode: 'x', onZoom: autoscaleY } 
           }, 
           legend: { display: false }, 
           tooltip: { enabled: false } 
