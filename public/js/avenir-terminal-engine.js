@@ -5114,6 +5114,15 @@ function drawSMI(code) {
     let s0 = null; R2.forEach((r, k) => { if (r.sw && s0 == null) s0 = k; if ((!r.sw || k === R2.length - 1) && s0 != null) { const e = r.sw ? k : k - 1;
       const x0 = x.getPixelForValue(s0) - w / 2, x1 = x.getPixelForValue(e) + w / 2; ctx.fillRect(Math.max(a.left, x0), a.top, Math.min(a.right, x1) - Math.max(a.left, x0), a.height); s0 = null; } });
     ctx.restore(); } };
+  const candle = { id: 'smeCandle', beforeDatasetsDraw(ch) {
+    const x = ch.scales.x, y = ch.scales.y, ctx = ch.ctx, a = ch.chartArea;
+    const lebar = Math.max(1, (x.getPixelForValue(1) - x.getPixelForValue(0)) * .6);
+    ctx.save(); ctx.beginPath(); ctx.rect(a.left, y.top, a.width, y.bottom - y.top); ctx.clip();
+    R2.forEach((r, k) => { const i = r.i, cx = x.getPixelForValue(k), o = P.o[i], c = P.c[i], naik = c >= o;
+      ctx.strokeStyle = ctx.fillStyle = naik ? 'rgba(34,201,141,.8)' : 'rgba(255,92,114,.8)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(Math.round(cx) + .5, y.getPixelForValue(P.h[i])); ctx.lineTo(Math.round(cx) + .5, y.getPixelForValue(P.l[i])); ctx.stroke();
+      const yt = y.getPixelForValue(Math.max(o, c)), yb = y.getPixelForValue(Math.min(o, c)); ctx.fillRect(cx - lebar / 2, yt, lebar, Math.max(1, yb - yt)); });
+    ctx.restore(); } };
 
   const T = SMEL.tampil;
   document.querySelectorAll('#smeChip button').forEach(b => b.setAttribute('aria-pressed', T[b.dataset.l] ? 'true' : 'false'));
@@ -5208,7 +5217,7 @@ function drawSMI(code) {
               'Sisi lawan hari itu: asing ' + (r.asing == null ? '\u2014' : Bv(r.asing)) + ' \u00b7 ritel ' + (r.ritel == null ? '\u2014' : Bv(r.ritel)),
               'Inventory \u00b1' + nf(r.inv || 0) + ' lot \u00b7 waktu keluar ' + (r.inv > 0 ? '\u00b1' + hr(r.dte.base) + ' hari' : '\u2014')]; } } } },
         scales: {
-          x: { ...grid, ticks: { ...grid.ticks, font: { size: sempit ? 8.5 : 10 }, maxRotation: 0, autoSkip: true, maxTicksLimit: sempit ? 4 : 8, callback: v => labPendek[v] } },
+          x: { ...grid, offset: true, ticks: { ...grid.ticks, font: { size: sempit ? 8.5 : 10 }, maxRotation: 0, autoSkip: true, maxTicksLimit: sempit ? 4 : 8, callback: v => labPendek[v] } },
           y: { ...grid, position: 'left', stack: 'smi', stackWeight: BW.px, weight: 3, min: yMin, max: yHi, afterFit: sc => { sc.width = LBR_KIRI; },
             afterBuildTicks: sc => { sc.ticks = _smeRapi(sc.ticks, yLo); }, ticks: { ...grid.ticks, font: { size: sempit ? 8.5 : 10 }, maxTicksLimit: sempit ? 6 : 9, callback: v => nf(v) } },
           yI: { ...gTipis, display: ADA_I, position: 'left', stack: 'smi', stackWeight: BW.int, weight: 2, min: -MxI, max: MxI, afterFit: sc => { sc.width = LBR_KIRI; },
