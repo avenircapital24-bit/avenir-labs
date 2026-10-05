@@ -6,8 +6,11 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\File;
 use Carbon\Carbon;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class McpSseController extends Controller
 {
@@ -147,7 +150,7 @@ class McpSseController extends Controller
                         'protocolVersion' => '2024-11-05',
                         'capabilities' => [
                             'tools' => ['listChanged' => true],
-                            'resources' => (object)[],
+                            'resources' => ['listChanged' => true, 'subscribe' => false],
                             'prompts' => (object)[],
                         ],
                         'serverInfo' => [
@@ -171,6 +174,26 @@ class McpSseController extends Controller
                     'jsonrpc' => '2.0',
                     'id' => $id,
                     'result' => (object)[]
+                ];
+                return $this->formatMcpResponse($request, $responseData, 200, $headers);
+
+            case 'resources/list':
+                $responseData = [
+                    'jsonrpc' => '2.0',
+                    'id' => $id,
+                    'result' => [
+                        'resources' => $this->getResourcesList()
+                    ]
+                ];
+                return $this->formatMcpResponse($request, $responseData, 200, $headers);
+
+            case 'resources/read':
+                $uri = $payload['params']['uri'] ?? '';
+                $resourceResult = $this->readResource($uri);
+                $responseData = [
+                    'jsonrpc' => '2.0',
+                    'id' => $id,
+                    'result' => $resourceResult
                 ];
                 return $this->formatMcpResponse($request, $responseData, 200, $headers);
 
@@ -314,6 +337,35 @@ class McpSseController extends Controller
                 ]
             ],
             [
+                'name' => 'list_raw_financial_documents',
+                'description' => 'Melihat daftar dokumen asli / mentah Laporan Keuangan (Excel .xlsx, XBRL .xml, .csv) yang diunggah ke Avenir beserta ID dokumen, nama file, tipe, status, dan tanggal unggah. Gunakan tool ini sebelum memanggil read_raw_financial_document untuk mendapatkan ID atau nama file dokumen yang ingin diaudit.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'ticker' => ['type' => 'string', 'description' => 'Kode ticker saham emiten (misal AADI, BBCA, SMAR, TINS, PGEO, dll)'],
+                        'upload_type' => ['type' => 'string', 'enum' => ['laporan_keuangan', 'financial_ratios', 'summary_financial_ratio', 'all'], 'description' => 'Filter tipe upload (opsional, default: all)'],
+                        'limit' => ['type' => 'integer', 'description' => 'Jumlah data maksimum (default 30, max 100)'],
+                        'offset' => ['type' => 'integer', 'description' => 'Offset data untuk pagination (default 0)']
+                    ]
+                ]
+            ],
+            [
+                'name' => 'read_raw_financial_document',
+                'description' => 'Membaca dan mengaudit isi data mentah (raw sheet cells/rows/tables) langsung dari file Laporan Keuangan asli (Excel .xlsx/.xls, XBRL .xml, atau CSV) di storage sebelum diolah database. Mendukung pemilihan sheet, pencarian baris berdasarkan kata kunci akuntansi (misal: "EBITDA", "Penyusutan", "Depresiasi", "Laba Usaha", "Beban Pokok", dll), dan inspeksi struktur sel lengkap.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'upload_id' => ['type' => 'integer', 'description' => 'ID upload dokumen (didapat dari list_raw_financial_documents)'],
+                        'filename' => ['type' => 'string', 'description' => 'Nama file dokumen atau sebagian nama file (misal "FinancialStatement-2025-I-AADI.xlsx")'],
+                        'ticker' => ['type' => 'string', 'description' => 'Kode ticker saham (misal "AADI", "BBCA") jika upload_id tidak diketahui'],
+                        'sheet_name' => ['type' => 'string', 'description' => 'Nama sheet Excel yang ingin dibaca (opsional, default: preview sheet pertama dan list semua sheet)'],
+                        'search_keyword' => ['type' => 'string', 'description' => 'Kata kunci untuk memfilter baris mentah akun akuntansi (misal "EBITDA", "Penyusutan", "Depresiasi", "Operating Profit", "Beban Penjualan", "Laba Bersih")'],
+                        'max_rows' => ['type' => 'integer', 'description' => 'Batas jumlah baris yang dikembalikan (default 100, max 300)'],
+                        'start_row' => ['type' => 'integer', 'description' => 'Baris awal pembacaan (default 1)']
+                    ]
+                ]
+            ],
+            [
                 'name' => 'run_safe_select_query',
                 'description' => 'Menjalankan query SQL SELECT read-only untuk audit integritas data.',
                 'inputSchema' => [
@@ -351,6 +403,12 @@ class McpSseController extends Controller
 
                 case 'query_financials':
                     return $this->toolQueryFinancials($args);
+
+                case 'list_raw_financial_documents':
+                    return $this->toolListRawFinancialDocuments($args);
+
+                case 'read_raw_financial_document':
+                    return $this->toolReadRawFinancialDocument($args);
 
                 case 'run_safe_select_query':
                     return $this->toolRunSafeSelectQuery($args);
@@ -1054,5 +1112,314 @@ class McpSseController extends Controller
             return ($arr[$mid - 1] + $arr[$mid]) / 2.0;
         }
         return (float) $arr[$mid];
+    }
+
+    /**
+     * MCP Resources: List raw financial document resources
+     */
+    private function getResourcesList(): array
+    {
+        try {
+            $uploads = DB::table('financial_ratio_uploads')
+                ->where('status', 'completed')
+                ->orderBy('id', 'desc')
+                ->limit(30)
+                ->get();
+
+            $resources = [];
+            foreach ($uploads as $u) {
+                $resources[] = [
+                    'uri' => "financials://raw/{$u->id}",
+                    'name' => "Raw Financial Document: {$u->filename}",
+                    'description' => "Dokumen mentah laporan keuangan {$u->filename} (Upload ID {$u->id}, Tipe {$u->upload_type})",
+                    'mimeType' => 'text/plain'
+                ];
+            }
+            return $resources;
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /**
+     * MCP Resources: Read specific raw financial document resource
+     */
+    private function readResource(string $uri): array
+    {
+        try {
+            if (preg_match('/financials:\/\/raw\/(\d+)/', $uri, $matches)) {
+                $uploadId = (int)$matches[1];
+                $result = $this->toolReadRawFinancialDocument(['upload_id' => $uploadId, 'max_rows' => 150]);
+                return [
+                    'contents' => [
+                        [
+                            'uri' => $uri,
+                            'mimeType' => 'text/plain',
+                            'text' => json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)
+                        ]
+                    ]
+                ];
+            }
+            return [
+                'contents' => [
+                    [
+                        'uri' => $uri,
+                        'mimeType' => 'text/plain',
+                        'text' => json_encode(['error' => 'URI resource tidak valid.'], JSON_PRETTY_PRINT)
+                    ]
+                ]
+            ];
+        } catch (\Throwable $e) {
+            return [
+                'contents' => [
+                    [
+                        'uri' => $uri,
+                        'mimeType' => 'text/plain',
+                        'text' => json_encode(['error' => $e->getMessage()], JSON_PRETTY_PRINT)
+                    ]
+                ]
+            ];
+        }
+    }
+
+    /**
+     * Tool: Melihat daftar dokumen mentah laporan keuangan yang diunggah
+     */
+    private function toolListRawFinancialDocuments(array $args): array
+    {
+        $ticker = isset($args['ticker']) ? strtoupper(trim($args['ticker'])) : null;
+        $uploadType = $args['upload_type'] ?? 'all';
+        $limit = min(100, max(1, (int)($args['limit'] ?? 30)));
+        $offset = max(0, (int)($args['offset'] ?? 0));
+
+        $query = DB::table('financial_ratio_uploads');
+        if ($ticker) {
+            $query->where('filename', 'like', "%{$ticker}%");
+        }
+        if ($uploadType !== 'all') {
+            $query->where('upload_type', $uploadType);
+        }
+
+        $totalCount = $query->count();
+        $records = $query->orderBy('id', 'desc')
+            ->offset($offset)
+            ->limit($limit)
+            ->get();
+
+        $docs = [];
+        foreach ($records as $r) {
+            $diskPath = null;
+            if ($r->file_path) {
+                $candidatePaths = [
+                    Storage::disk('local')->path($r->file_path),
+                    storage_path('app/' . $r->file_path),
+                    storage_path('app/private/' . $r->file_path),
+                    base_path($r->file_path),
+                ];
+                foreach ($candidatePaths as $cp) {
+                    if (File::exists($cp)) {
+                        $diskPath = $cp;
+                        break;
+                    }
+                }
+            }
+            $exists = $diskPath && File::exists($diskPath);
+            $sizeKb = $exists ? round(File::size($diskPath) / 1024, 2) : null;
+
+            $docs[] = [
+                'id' => (int)$r->id,
+                'filename' => $r->filename,
+                'upload_type' => $r->upload_type,
+                'status' => $r->status,
+                'total_records' => $r->total_records,
+                'file_exists' => $exists,
+                'file_size_kb' => $sizeKb,
+                'uploaded_at' => (string)$r->created_at,
+                'log_message' => $r->log_message,
+            ];
+        }
+
+        return [
+            'status' => 'success',
+            'filter_ticker' => $ticker,
+            'filter_upload_type' => $uploadType,
+            'total_documents' => $totalCount,
+            'count_returned' => count($docs),
+            'documents' => $docs,
+            'audit_guide' => 'Gunakan upload_id atau filename dengan tool read_raw_financial_document untuk membaca sel, sheet, dan baris mentah laporan keuangan sebelum diolah database.'
+        ];
+    }
+
+    /**
+     * Tool: Membaca isi data mentah (raw sheet cells/rows) dari file Excel/XBRL asli
+     */
+    private function toolReadRawFinancialDocument(array $args): array
+    {
+        $uploadId = isset($args['upload_id']) ? (int)$args['upload_id'] : null;
+        $filename = isset($args['filename']) ? trim($args['filename']) : null;
+        $ticker = isset($args['ticker']) ? strtoupper(trim($args['ticker'])) : null;
+        $sheetNameReq = isset($args['sheet_name']) ? trim($args['sheet_name']) : null;
+        $keyword = isset($args['search_keyword']) ? trim($args['search_keyword']) : null;
+        $maxRows = min(300, max(10, (int)($args['max_rows'] ?? 100)));
+        $startRow = max(1, (int)($args['start_row'] ?? 1));
+
+        $upload = null;
+        if ($uploadId) {
+            $upload = DB::table('financial_ratio_uploads')->where('id', $uploadId)->first();
+        } elseif ($filename) {
+            $upload = DB::table('financial_ratio_uploads')->where('filename', 'like', "%{$filename}%")->orderBy('id', 'desc')->first();
+        } elseif ($ticker) {
+            $upload = DB::table('financial_ratio_uploads')->where('filename', 'like', "%{$ticker}%")->orderBy('id', 'desc')->first();
+        }
+
+        if (!$upload) {
+            return [
+                'status' => 'error',
+                'message' => "Dokumen laporan keuangan tidak ditemukan. Gunakan tool list_raw_financial_documents untuk melihat daftar file mentah yang tersedia."
+            ];
+        }
+
+        $fullPath = null;
+        if ($upload->file_path) {
+            $candidatePaths = [
+                Storage::disk('local')->path($upload->file_path),
+                storage_path('app/' . $upload->file_path),
+                storage_path('app/private/' . $upload->file_path),
+                base_path($upload->file_path),
+            ];
+            foreach ($candidatePaths as $cp) {
+                if (File::exists($cp)) {
+                    $fullPath = $cp;
+                    break;
+                }
+            }
+        }
+
+        if (!$fullPath || !File::exists($fullPath)) {
+            return [
+                'status' => 'error',
+                'message' => "File mentah '{$upload->filename}' (ID {$upload->id}) tercatat di database namun file fisiknya tidak ditemukan di storage server."
+            ];
+        }
+
+        $ext = strtolower(pathinfo($fullPath, PATHINFO_EXTENSION));
+
+        // Jika file adalah Text/XML/XBRL/JSON
+        if (in_array($ext, ['xml', 'json', 'txt', 'html', 'htm'])) {
+            $content = File::get($fullPath);
+            $lines = explode("\n", $content);
+            $totalLines = count($lines);
+
+            $matchedLines = [];
+            if ($keyword) {
+                foreach ($lines as $lineIdx => $lineText) {
+                    if (stripos($lineText, $keyword) !== false) {
+                        $matchedLines[] = [
+                            'line' => $lineIdx + 1,
+                            'content' => trim($lineText)
+                        ];
+                        if (count($matchedLines) >= $maxRows) break;
+                    }
+                }
+            } else {
+                $slice = array_slice($lines, $startRow - 1, $maxRows, true);
+                foreach ($slice as $lineIdx => $lineText) {
+                    $matchedLines[] = [
+                        'line' => $lineIdx + 1,
+                        'content' => trim($lineText)
+                    ];
+                }
+            }
+
+            return [
+                'status' => 'success',
+                'document_id' => (int)$upload->id,
+                'filename' => $upload->filename,
+                'file_type' => $ext,
+                'total_lines' => $totalLines,
+                'search_keyword' => $keyword,
+                'lines_returned' => count($matchedLines),
+                'lines' => $matchedLines,
+                'audit_note' => "Data mentah dibaca langsung dari file {$ext} asli tanpa perantara kalkulasi database."
+            ];
+        }
+
+        // Jika file adalah Excel / Spreadsheet / CSV
+        try {
+            $reader = IOFactory::createReaderForFile($fullPath);
+            $reader->setReadDataOnly(true);
+            $sheetNames = $reader->listWorksheetNames($fullPath);
+
+            $targetSheetName = $sheetNameReq;
+            if (!$targetSheetName || !in_array($targetSheetName, $sheetNames)) {
+                $targetSheetName = $sheetNames[0] ?? null;
+            }
+
+            if ($targetSheetName) {
+                $reader->setLoadSheetsOnly([$targetSheetName]);
+            }
+
+            $spreadsheet = $reader->load($fullPath);
+            $sheet = $spreadsheet->getActiveSheet();
+            $rawRows = $sheet->toArray(null, true, true, true);
+
+            $cleanRows = [];
+            $headerRow = null;
+
+            foreach ($rawRows as $rIdx => $rowCols) {
+                $hasVal = false;
+                $rowClean = [];
+                foreach ($rowCols as $colLetter => $cellVal) {
+                    $cStr = $cellVal !== null ? trim((string)$cellVal) : '';
+                    if ($cStr !== '') {
+                        $hasVal = true;
+                    }
+                    $rowClean[$colLetter] = $cellVal;
+                }
+
+                if (!$hasVal) continue;
+
+                if ($headerRow === null) {
+                    $headerRow = ['row_index' => $rIdx, 'cells' => $rowClean];
+                }
+
+                if ($keyword) {
+                    $matchesKeyword = false;
+                    foreach ($rowClean as $val) {
+                        if ($val !== null && stripos((string)$val, $keyword) !== false) {
+                            $matchesKeyword = true;
+                            break;
+                        }
+                    }
+                    if ($matchesKeyword) {
+                        $cleanRows[] = ['row_index' => $rIdx, 'cells' => $rowClean];
+                    }
+                } else {
+                    if ($rIdx >= $startRow && count($cleanRows) < $maxRows) {
+                        $cleanRows[] = ['row_index' => $rIdx, 'cells' => $rowClean];
+                    }
+                }
+            }
+
+            return [
+                'status' => 'success',
+                'document_id' => (int)$upload->id,
+                'filename' => $upload->filename,
+                'file_type' => $ext,
+                'available_sheets' => $sheetNames,
+                'active_sheet' => $targetSheetName,
+                'total_sheet_rows' => count($rawRows),
+                'search_keyword' => $keyword,
+                'header_row' => $headerRow,
+                'rows_returned' => count($cleanRows),
+                'rows' => array_slice($cleanRows, 0, $maxRows),
+                'audit_note' => "Data mentah sel dibaca langsung dari file Excel asli sheet '{$targetSheetName}'. Anda dapat memeriksa nama akun akuntansi, nomor baris, dan nilai numerik asli."
+            ];
+        } catch (\Throwable $e) {
+            return [
+                'status' => 'error',
+                'message' => "Gagal membaca isi file spreadsheet: " . $e->getMessage()
+            ];
+        }
     }
 }
