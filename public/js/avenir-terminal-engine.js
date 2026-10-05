@@ -4019,34 +4019,19 @@ function drawFlowNav(tk) {
   const HR = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
   const BL = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   el.innerHTML =
-    `<button class="fl-nb" data-step="-1"${i === 0 ? ' disabled' : ''}>&lsaquo;</button>` +
+    `<button class="fl-nb btn" data-step="-1" style="display:inline-flex;align-items:center;gap:4px;padding:4px 12px"${i === 0 ? ' disabled' : ''}>&larr; Prev</button>` +
     `<button class="fl-dbtn" id="flDBtn">` +
       `<span class="dd">${HR[d.getDay()]} ${d.getDate()} ${BL[d.getMonth()]} ${String(d.getFullYear()).slice(2)}</span>` +
       `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">` +
       `<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg></button>` +
-    `<button class="fl-nb" data-step="1"${i === ds.length - 1 ? ' disabled' : ''}>&rsaquo;</button>` +
-    `<span class="fl-dinfo">sesi ke-${i + 1} dari ${ds.length}</span>` +
-    `<div class="fl-mkt-tabs" id="flGlobalMarketTabs" style="margin-left:auto;display:inline-flex;gap:3px;align-items:center">` +
-      `<button type="button" class="btn ${FLOW.marketMode === 'RG' ? 'on' : ''}" data-m="RG" style="font-size:10px;padding:3px 8px;border-radius:0">Pasar Reguler (RG)</button>` +
-      `<button type="button" class="btn ${FLOW.marketMode === 'NG' ? 'on' : ''}" data-m="NG" style="font-size:10px;padding:3px 8px;border-radius:0">Pasar Nego (NG)</button>` +
-      `<button type="button" class="btn ${FLOW.marketMode === 'ALL' ? 'on' : ''}" data-m="ALL" style="font-size:10px;padding:3px 8px;border-radius:0">Semua Pasar</button>` +
-    `</div>`;
+    `<button class="fl-nb btn" data-step="1" style="display:inline-flex;align-items:center;gap:4px;padding:4px 12px"${i === ds.length - 1 ? ' disabled' : ''}>Next &rarr;</button>` +
+    `<span class="fl-dinfo">sesi ke-${i + 1} dari ${ds.length}</span>`;
   el.querySelectorAll('.fl-nb').forEach(b => b.addEventListener('click', () => {
     const j = flowIdx(tk) + (+b.dataset.step);
     if (j < 0 || j >= ds.length) return;
     FLOW.date = ds[j];
     triggerFlowLoading(() => renderFlow());
   }));
-  const mktTabs = el.querySelector('#flGlobalMarketTabs');
-  if (mktTabs) {
-    mktTabs.querySelectorAll('button').forEach(btn => {
-      btn.onclick = () => {
-        FLOW.marketMode = btn.dataset.m;
-        drawFlowNav(tk);
-        drawFlow(tk);
-      };
-    });
-  }
   const dbtn = document.getElementById('flDBtn');
   if (dbtn) {
     dbtn.addEventListener('click', () => {
@@ -4962,7 +4947,7 @@ function drawSMI(code) {
   let nP = P0.d.length; if (tglPilih) { let k = P0.d.length - 1; while (k > 0 && P0.d[k] > tglPilih) k--; nP = k + 1; }
   const P = {}; ['d', 'o', 'h', 'l', 'c', 'vol', 'val'].forEach(k => { P[k] = P0[k].slice(0, nP); });
   const nG = tglPilih ? G0.d.filter(d => d <= tglPilih).length : G0.d.length;
-  const G = {}; ['d', 'N', 'NA', 'nb', 'np', 'gk', 'dk', 'pt', 'w', 'kd'].forEach(k => { G[k] = (G0[k] || []).slice(0, nG); }); G.sumber = G0.sumber;
+  const G = {}; ['d', 'N', 'NA', 'nb', 'np', 'gk', 'dk', 'pt', 'w', 'kd', 'pbb', 'pjb', 'ptt', 'nm', 'pbk'].forEach(k => { G[k] = (G0[k] || []).slice(0, nG); }); G.sumber = G0.sumber;
   const R = smeLpmGrup(G, P, SMEK.data[code] || null), n = R.length;
   const K = smeHargaKonteks(P); if (n) smeFase(R, P, K);
   const KO = SMEK.data[code] || null;
@@ -4974,22 +4959,93 @@ function drawSMI(code) {
   $('smeIsi').style.display = ''; kos.hidden = true;
   const akhir = R[n - 1], px = P.c[akhir.i];
   const sl = smeSlope(R.map(r => r.lpm), 5);
-  const FT = smeFaseTeks(akhir, nf), FW = SME_FASE[akhir.fase];
-  const ikonFase = { akumulasi: '\u2191', reakumulasi: '\u2197', markup: '\u2191', distribusi: '\u2193', redistribusi: '\u2198', markdown: '\u2193', netral: '\u2014' }[akhir.fase];
-  const base = [ikonFase, FW[0], FT[0]];
+  const FW = SME_FASE[akhir.fase];
   let lama = 0; for (let k = n - 1; k >= 6; k--) { if (smeSlope(R.slice(0, k + 1).map(r => r.lpm), 5).arah === sl.arah) lama++; else break; }
   const hr = v => v >= 999 ? '>999' : v < 1 ? '<1' : nf(v, 0);
   const xb = v => v == null ? '\u2014' : v.toFixed(1).replace('.', ',') + '\u00d7';
   const R20 = R.slice(-20), beli20 = R20.filter(r => r.net > 0).length;
-  /* sintesis: bila hari ini big money bergerak kuat berlawanan dengan tren, judul menyebutnya */
-  const kuatHari = (akhir.ints != null && akhir.ints >= 1.5) || Math.abs(akhir.bp) >= 0.1;
-  const lawan = (sl.arah === 'naik' && akhir.hari === 'jual') || (sl.arah === 'turun' && akhir.hari === 'beli');
+
+  const Gp = G, iAk = nG - 1;
+  // C.2 Porsi Penampung
+  let pB = null, pJ = null;
+  if (Gp.pbb && Gp.pbb.length && iAk >= 0) { let pT = 0, pBs = 0, pJs = 0;
+    for (let j = Math.max(0, iAk - 19); j <= iAk; j++) { if (Gp.ptt[j] == null) continue; pT += Gp.ptt[j]; pBs += Gp.pbb[j] || 0; pJs += Gp.pjb[j] || 0; }
+    if (pT > 0) { pB = pBs / pT * 100; pJ = pJs / pT * 100; } 
+  }
+
+  // C.3 Penyumbang dan keserentakan
+  let penyumbang = '', serentak = null, serentakNormal = null, serentakTinggi = false;
+  if (Gp.pbk && Gp.pbk.length && iAk >= 0) {
+    const j0 = Math.max(0, iAk - 19); const agg = {}; let tot = 0;
+    for (let j = j0; j <= iAk; j++) { tot += Gp.ptt[j] || 0; 
+      if (Gp.pbk[j]) Gp.pbk[j].split(' ').forEach(x => { if (!x) return; const m = x.match(/([a-zA-Z]+)([\d\.]+)/); if(m){ agg[m[1]] = (agg[m[1]] || 0) + parseFloat(m[2]); } }); 
+    }
+    if (tot > 0) penyumbang = Object.entries(agg).sort((x, y) => y[1] - x[1]).slice(0, 3).filter(x => x[1] / tot >= 0.02).map(x => x[0] + ' ' + (x[1] / tot * 100).toFixed(0) + '%').join(' \u00b7 ');
+    let c20 = 0, ada = 0; for (let j = j0; j <= iAk; j++) if (Gp.nm[j] != null) { ada++; if (Gp.nm[j] >= 3) c20++; }
+    let cAll = 0, nAll = 0; for (let j = 0; j <= iAk; j++) if (Gp.nm[j] != null) { nAll++; if (Gp.nm[j] >= 3) cAll++; }
+    if (ada >= 10 && nAll >= 40) { serentak = c20; serentakNormal = cAll / nAll * 20; serentakTinggi = c20 >= Math.max(3, 2 * serentakNormal); }
+  }
+  const bacaPenampung = pB == null ? '' : (pB - pJ >= 15 ? 'Barang lebih banyak diserap transaksi bernilai besar' : pJ - pB >= 15 ? 'Penjual bernilai transaksi besar melepas ke transaksi biasa (indikasi distribusi)' : 'Transaksi bernilai besar di kedua sisi relatif seimbang');
+
+  // C.4 Arus asing
+  let asing20 = null, porsiAsing = null, asingKuat = false, asingPakai = false;
+  if (P.fn && P.ft) {
+    const iA = akhir.i; let fv = 0, ada = 0;
+    for (let j = Math.max(0, iA - 19); j <= iA; j++) if (P.fn[j] != null) { const vw = P.vol[j] > 0 ? P.val[j] / (P.vol[j] * 100) : P.c[j]; fv += P.fn[j] * 100 * vw; ada++; }
+    let ftS = 0, vS = 0, ada2 = 0;
+    for (let j = Math.max(0, iA - 59); j <= iA; j++) if (P.ft[j] != null && P.vol[j] > 0) { ftS += P.ft[j]; vS += P.vol[j]; ada2++; }
+    if (ada >= 15 && akhir.adv > 0) asing20 = fv / akhir.adv * 100;
+    if (ada2 >= 40 && vS > 0) porsiAsing = ftS / (2 * vS) * 100;
+    asingPakai = asing20 != null && porsiAsing != null && porsiAsing >= 25;
+    asingKuat = asingPakai && asing20 <= -30;
+  }
+
+  // C.5 Bacaan 20 sesi
+  let bacaGabung = null, LPMtipis = false;
+  const gAwal = (SMEG.data[code] && SMEG.data[code].d && SMEG.data[code].d[0]) || null;
+  if (n > 20 && (!gAwal || R[n - 21].d >= gAwal)) {
+    const r0 = R[n - 21], dL = (akhir.lpm - r0.lpm) * 100, dP = (P.c[akhir.i] / P.c[r0.i] - 1) * 100;
+    const ubah = []; for (let k = 20; k < n; k++) if (!gAwal || R[k - 20].d >= gAwal) ubah.push(Math.abs(R[k].lpm - R[k - 20].lpm) * 100);
+    ubah.sort((a, b) => a - b);
+    const T = Math.max(25, ubah.length ? ubah[Math.floor(ubah.length / 2)] : 25);
+    const pTeks = v => (v >= 0 ? '+' : '\u2212') + Math.abs(v).toFixed(1).replace('.', ',') + '%';
+    const adaPB = pB != null && pB >= 50;
+    LPMtipis = Math.abs(dL) < T;
+    const advR = R.slice(n - 20).reduce((s2, r) => s2 + (r.adv || 0), 0) / 20;
+    const nbRel = advR > 0 ? (akhir.b20 || 0) / advR : 0;
+    const pbx = pB == null ? 0 : pB, pjx = pJ == null ? 0 : pJ;
+    const kuatBeli = pB != null && pbx >= 50 && (pbx - pjx >= 10 || serentakTinggi);
+    const pen = penyumbang ? ' (penyumbang ' + penyumbang + ')' : '';
+    const adv100 = v => (v >= 0 ? '+' : '\u2212') + Math.round(Math.abs(v) * 100) + '% ADV';
+    const trenTurun = akhir.trendMA === 'turun';
+    
+    if (kuatBeli) bacaGabung = nbRel <= -0.3 ? ['pindah', 'barang berpindah ke pembeli besar. Big money lama net jual, tetapi ' + pbx.toFixed(0) + '% net beli datang dari pembeli dengan nilai per transaksi di atas kebiasaannya' + (serentakTinggi ? ', serentak di banyak broker (' + serentak + ' dari 20 hari)' : '') + pen] : ['akumulasi', 'pembeli besar masuk. ' + pbx.toFixed(0) + '% net beli datang dari pembeli dengan nilai per transaksi di atas kebiasaannya' + (serentakTinggi ? ', serentak di banyak broker (' + serentak + ' dari 20 hari)' : '') + pen];
+    else if (asingKuat && trenTurun && dP <= -3) bacaGabung = ['distribusi', 'distribusi terkonfirmasi harga. Asing net jual ' + adv100(asing20 / 100) + ' dalam 20 sesi dan tren harga turun (' + pTeks(dP) + ')'];
+    else if (nbRel >= 0.3) bacaGabung = ['akumulasi', 'akumulasi big money (net beli ' + adv100(nbRel) + ' dalam 20 sesi)' + (dP >= 15 ? '; harga sudah naik ' + pTeks(dP) : '')];
+    else if (pB != null && pbx >= 50 && pjx >= 50) bacaGabung = ['antar', 'perpindahan antar pemain besar. Pembeli dan penjual sama-sama bertransaksi jauh di atas kebiasaannya' + pen];
+    else if (trenTurun && dP <= -3 && nbRel <= -0.3 && pbx < 50) bacaGabung = ['distribusi', 'distribusi terkonfirmasi harga. Big money net jual ' + adv100(nbRel) + ', pembeli bertransaksi biasa, dan tren harga turun (' + pTeks(dP) + ')'];
+    else if (nbRel <= -0.3) bacaGabung = ['berkurang', 'big money berkurang (net jual ' + adv100(nbRel) + '), belum dikonfirmasi harga; bukan sinyal jual'];
+    else if (dP >= 15) bacaGabung = ['tanpa', 'kenaikan ' + pTeks(dP) + ' tanpa jejak pembeli besar'];
+    else if (dP <= -15) bacaGabung = ['tanpa', 'penurunan ' + pTeks(dP) + ' tanpa jejak penjual besar'];
+    
+    window.__baca87 = { pB, pJ, serentak, serentakNormal, serentakTinggi, dP, nbRel, tren: akhir.trendMA, penyumbang, dL };
+  }
+
+  // C.6 Penyelarasan judul status
+  const base = ['\u2014', FW[0], FW[1]];
   let st = base;
-  const lawanFase = (['akumulasi', 'reakumulasi', 'markup'].includes(akhir.fase) && akhir.hari === 'jual') || (['distribusi', 'redistribusi', 'markdown'].includes(akhir.fase) && akhir.hari === 'beli');
-  if (akhir.fase === 'netral' && kuatHari && (akhir.hari === 'beli' || akhir.hari === 'jual')) st = [akhir.hari === 'beli' ? '\u2191' : '\u2193', C.amb, FT[0] + '; hari ini big money ' + (akhir.hari === 'jual' ? 'menjual' : 'membeli') + ((akhir.ints || 0) >= 1.5 ? ' kuat' : '')];
-  else if (lawanFase && kuatHari) st = ['!', C.amb, base[2] + ', tetapi hari ini big money ' + (akhir.hari === 'jual' ? 'menjual' : 'membeli') + ((akhir.ints || 0) >= 1.5 ? ' kuat' : '')];
-  else if (false && lawan && kuatHari) st = ['!', C.amb, base[2] + ', tetapi hari ini big money ' + (akhir.hari === 'jual' ? 'menjual' : 'membeli') + ((akhir.ints || 0) >= 1.5 ? ' kuat' : '')];
-  else if (lawanFase) st = [base[0], base[1], base[2] + '; hari ini big money ' + (akhir.hari === 'jual' ? 'net jual' : 'net beli') + ' tipis'];
+  if (bacaGabung) {
+    const fs = akhir.fase || 'netral', faseJual = ['distribusi', 'redistribusi', 'markdown'].includes(fs), faseBeli = ['akumulasi', 'reakumulasi', 'markup'].includes(fs);
+    const jb = bacaGabung[0];
+    if (jb === 'pindah') st = ['\u2194', C.grn, 'Barang berpindah ke pembeli besar'];
+    else if (jb === 'akumulasi' && faseJual) st = ['\u2191', C.grn, /^pembeli besar/.test(bacaGabung[1]) ? 'Pembeli besar masuk' : 'Akumulasi big money'];
+    else if (jb === 'akumulasi' && !faseBeli && /^pembeli besar/.test(bacaGabung[1])) st = ['\u2191', C.grn, 'Pembeli besar masuk'];
+    else if (jb === 'antar') st = ['\u2194', C.amb, 'Perpindahan antar pemain besar'];
+    else if (jb === 'distribusi') st = ['\u2193', C.red, 'Distribusi terkonfirmasi harga' + (faseBeli ? ' (fase dari LPM masih ' + SME_FASE[fs][1].toLowerCase() + ')' : '')];
+    else if (jb === 'berkurang' && faseJual) st = ['\u2193', C.mut, 'Big money berkurang, belum dikonfirmasi harga'];
+    else if (jb === 'berkurang' && faseBeli) st = [base[0], C.amb, SME_FASE[fs][1] + ', tetapi big money berkurang dalam 20 sesi terakhir'];
+    else if (jb === 'tanpa' && faseBeli && /^kenaikan/.test(bacaGabung[1])) st = ['\u2191', C.amb, SME_FASE[fs][1] + ', tetapi kenaikan 20 sesi terakhir tanpa jejak pembeli besar'];
+  }
   // pembacaan DTE (PRD bagian 7)
   const dteB = akhir.inv > 0 ? akhir.dte.base : 0;
   const invT = akhir.invTren, kInv = invT === 'naik' ? 'inventory bertambah' : invT === 'turun' ? 'inventory berkurang' : 'inventory stabil';
@@ -5015,26 +5071,31 @@ function drawSMI(code) {
   const relasi = kA == null ? 'data kohort belum tersedia' : 'Big money ' + (kB >= 0 ? 'net beli' : 'net jual') + ', institusi asing ' + (kA >= 0 ? 'net beli' : 'net jual') + ' (' + arahK(kB, kA) + ')' + (kR != null && Math.abs(kR) >= 10 ? '; ritel ' + (kR >= 0 ? 'menampung' : 'melepas') : '');
   const catatLawan = (kA != null && Math.abs(kA) >= 50 && arahK(kB, kA) === 'berlawanan') ?
     ` <span class="sme-lawan">Sisi lawan 20 sesi: institusi asing net ${kA < 0 ? 'jual' : 'beli'} ${Math.abs(kA).toFixed(0)}% ADV (${Bv(akhir.a20)})${kR != null && Math.abs(kR) >= 10 ? ', ritel ' + (kR > 0 ? 'menampung ' : 'melepas ') + Math.abs(kR).toFixed(0) + '% ADV' : ''}, big money ${kB >= 0 ? '+' : '\u2212'}${Math.abs(kB).toFixed(0)}% ADV.</span>` : '';
+  const isiSkenario = bacaGabung ? `<span style="font-weight:600;color:${st[1]}">Bacaan 20 sesi: ${bacaGabung[1]}.</span>` : FT[1] + catatLawan;
   $('smeStatus').innerHTML =
     `<div class="sme-utama"><span class="sme-panah" style="background:${st[1]}">${st[0]}</span>` +
     `<div class="sme-kal" style="color:${st[1]}">${st[2]}<small>Fase Wyckoff: ${FW[1]} \u00b7 per ${tg(akhir.d)}${basi ? ' \u00b7 ' + basi : ''}</small></div></div>` +
-    `<div class="sme-skenario" style="border-color:${FW[0]}">${FT[1]}${catatLawan}</div>` +
+    `<div class="sme-skenario" style="border-color:${st[1]}">${isiSkenario}</div>` +
     `<div class="sme-baca3 sme-baca4 sme-baca5">` +
       `<div><span class="k">Struktur harga \u00b7 Dow & MA</span><span class="v" style="color:${akhir.trendMA === 'naik' ? C.grn : akhir.trendMA === 'turun' ? C.red : C.mut}">${akhir.trendMA === 'naik' ? '\u2191 Tren naik' : akhir.trendMA === 'turun' ? '\u2193 Tren turun' : '\u2014 Transisi'}</span>` +
         `<span class="s">Harga ${nf(px)} ${akhir.m20 ? (px >= akhir.m20 ? '>' : '<') + ' MA20 ' + nf(akhir.m20) : ''}${akhir.m60 ? ' \u00b7 MA20 ' + (akhir.m20 >= akhir.m60 ? '>' : '<') + ' MA60 ' + nf(akhir.m60) : ''}` +
         `${akhir.silang ? '<br>' + (akhir.silang.t === 'golden' ? 'Golden' : 'Death') + ' cross ' + tg(P.d[akhir.silang.i]) : ''}` +
         `<br>Dow: ${{ naik: 'HH\u2013HL (naik)', turun: 'LH\u2013LL (turun)', 'patah-naik': 'struktur naik rusak', 'patah-turun': 'struktur turun patah', campur: 'campuran' }[akhir.dow.st]}${akhir.dow.L ? ' \u00b7 swing low ' + nf(akhir.dow.L.p) : ''}${akhir.dow.H ? ' \u00b7 swing high ' + nf(akhir.dow.H.p) : ''}</span></div>` +
-      `<div><span class="k">Tren \u00b7 LPM</span><span class="v" style="color:${sl.arah === 'naik' ? C.grn : sl.arah === 'turun' ? C.red : C.mut}">${sl.arah === 'naik' ? '\u2191 Naik' : sl.arah === 'turun' ? '\u2193 Turun' : '\u2014 Datar'}${lama > 1 ? ' ' + lama + ' sesi' : ''}</span>` +
-        `<span class="s">Harga ${Math.min(30, n)} sesi ${akhir.kond === 'sideways' ? '<b>sideways</b>' : akhir.kond ? pc((akhir.ch30 || 0) * 100, 1) : '\u2014'} \u00b7 net beli ${beli20} dari ${R20.length} sesi</span></div>` +
+      `<div><span class="k">Tren \u00b7 LPM</span><span class="v" style="color:${sl.arah === 'naik' && !LPMtipis ? C.grn : sl.arah === 'turun' && !LPMtipis ? C.red : C.mut}">${sl.arah === 'naik' ? '\u2191 Naik' : sl.arah === 'turun' ? '\u2193 Turun' : '\u2014 Datar'} ${Math.min(30, n)} sesi${LPMtipis ? ' (tipis)' : ''}</span>` +
+        `<span class="s">Harga ${Math.min(30, n)} sesi ${akhir.kond === 'sideways' ? '<b>sideways</b>' : akhir.kond ? pc((akhir.ch30 || 0) * 100, 1) : '\u2014'} \u00b7 net beli ${beli20} dari 20 sesi<br>` +
+        `${asingKuat && sl.arah === 'naik' ? '<span style="color:#e0a940">Berlawanan dengan arus asing</span>' : sl.arah === 'naik' && akhir.trendMA === 'turun' ? '<span style="color:#e0a940">Berlawanan dengan arah harga</span>' : ''}</span></div>` +
       `<div><span class="k">Hari ini \u00b7 intensitas</span><span class="v" style="color:${wHari}">${kataHari}${akhir.hari === 'diam' ? '' : ' ' + pc(akhir.bp * 100, 0) + ' ADV'}</span>` +
         `<span class="s">Aktivitas ${xb(akhir.ints)} biasa \u00b7 ${akhir.np} dari ${akhir.nb} broker net beli${brk ? '<span class="sme-brk">' + brk + '</span>' : ''}<br>5 sesi: net ${pc(akhir.s5 * 100, 0)} ADV` +
         `${duaSisi ? '<br>' + duaSisi : ''}${tidakSelaras && !(akhir.pt >= 50) ? '<br><em>nilai terbesar dari ' + kdKode(besar) + ' (' + (besar.slice(-1) === '+' ? 'beli' : 'jual') + ')</em>' : ''}</span></div>` +
-      `<div><span class="k">Sisi lawan \u00b7 20 sesi</span><span class="v" style="color:${kA == null ? C.mut : kA >= 0 ? C.grn : C.red}">Asing ${tanda(kA)} ADV</span>` +
-        `<span class="s">Institusi asing ${Bs(akhir.a20)} \u00b7 ritel ${Bs(akhir.r20)} (${tanda(kR)}) \u00b7 big money ${Bs(akhir.b20)} (${tanda(kB)})<br>${relasi}</span></div>` +
+      `<div><span class="k">Penampung \u00b7 20 sesi</span><span class="v" style="color:${pB != null && pB >= 50 ? C.grn : 'inherit'}">Pola besar ${pB != null ? pB.toFixed(0) + '%' : '\u2014'}</span>` +
+        `<span class="s">Net beli dari broker dengan nilai per transaksi \u22652\u00d7 kebiasaannya ${pB != null ? pB.toFixed(0) + '%' : '\u2014'} \u00b7 net jual pola serupa ${pJ != null ? pJ.toFixed(0) + '%' : '\u2014'}<br>` +
+        `Penyumbang (dari total net beli): ${penyumbang || '\u2014'}<br>` +
+        `Serentak \u22653 broker: ${serentak} dari 20 hari (biasanya \u00b1${serentakNormal ? serentakNormal.toFixed(1) : '\u2014'})<br><b>${bacaPenampung}</b><br><span style="color:#7a808c">Indikasi dari pola transaksi, bukan kode broker</span></span></div>` +
       `<div><span class="k">Beban inventory \u00b7 DTE</span><span class="v" style="color:${dteB >= 20 ? C.amb : 'inherit'}">${akhir.inv > 0 ? '\u00b1' + hr(akhir.dte.base) + ' hari' : '\u2014'}</span>` +
-        `<span class="s">${akhir.inv > 0 ? 'Rentang ' + hr(akhir.dte.fast) + '\u2013' + hr(akhir.dte.slow) + ' hari' + (akhir.dteLalu != null ? ', 5 sesi lalu \u00b1' + hr(akhir.dteLalu) : '') + ' \u00b7 ' : ''}${bacaDte}` +
-        `${akhir.inv > 0 ? '<br>Inventory \u00b1' + nf(akhir.inv) + ' lot' + (R.length > 5 ? ' (5 sesi lalu \u00b1' + nf(R[R.length - 6].inv) + ')' : '') : ''}` +
-        `${akhir.cost ? '<br>Average cost ' + nf(akhir.cost) + ' (harga ' + pc((px / akhir.cost - 1) * 100) + ')' : ''}</span></div>` +
+        `<span class="s">Rentang ${hr(akhir.dte.fast)}\u2013${hr(akhir.dte.slow)} hari, 5 sesi lalu \u00b1${hr(akhir.dteLalu)} \u00b7 ${bacaDte}<br>Inventory \u00b1${nf(akhir.inv)} lot (${akhir.inv > 0 && n > 5 ? (invT === 'naik' ? '+' : '') + nf(akhir.inv - R[n - 6].inv) + ' lot dalam 5 sesi' : '5 sesi lalu \u00b1' + nf(R[Math.max(0, n - 6)].inv)})<br>Average cost ${nf(akhir.cost)}${akhir.cost > 0 ? ' (harga ' + pc((px / akhir.cost - 1) * 100, 1) + ')' : ''}</span></div>` +
+      `<div><span class="k">Arus asing \u00b7 20 sesi</span><span class="v" style="color:${asing20 != null && asing20 >= 0 ? C.grn : asing20 != null ? C.red : C.mut}">${asing20 != null ? 'Net ' + (asing20 >= 0 ? 'beli' : 'jual') + ' ' + Math.abs(asing20).toFixed(0) + '% ADV' : 'Data belum ada'}</span>` +
+        `<span class="s">Porsi asing di volume ${porsiAsing != null ? porsiAsing.toFixed(0) + '% (60 sesi)' : '\u2014'}<br>` +
+        `${asingPakai ? 'Ikut dipakai sebagai penguat bacaan' : 'Porsi asing kecil; tidak dipakai untuk bacaan'}<br><span style="color:#7a808c">Data investor asing bursa, bukan kode broker</span></span></div>` +
     `</div>` + (R.putus ? `<div class="sme-fakta" style="width:100%;color:${C.amb}">Riwayat broker summary terputus ${tg(R.putus.dari)} \u2013 ${tg(R.putus.sampai)}; LPM dihitung sejak ${tg(R[0].d)}.</div>` : '') +
     ((R.celah || []).length ? `<div class="sme-fakta" style="width:100%;color:${C.amb}">Broker summary kosong ${R.celah.map(c => tg(c.dari) + ' \u2013 ' + tg(c.sampai) + ' (' + c.sesi + ' sesi)').join('; ')}; garis LPM tersambung melewati celah.</div>` : '');
 
@@ -5445,12 +5506,11 @@ function drawFlow(tk) {
             `<option value="F" ${FLOW.investorMode === 'F' ? 'selected' : ''}>Foreign</option>` +
             `<option value="D" ${FLOW.investorMode === 'D' ? 'selected' : ''}>Domestic</option>` +
           `</select>` +
-          `<select id="flMarketSel" class="fl-sel" style="background:#161b22;color:#d0d7de;border:1px solid #30363d;padding:2px 8px;border-radius:6px;font-size:11px;cursor:pointer">` +
-            `<option value="ALL" ${FLOW.marketMode === 'ALL' ? 'selected' : ''}>Semua Pasar (ALL)</option>` +
-            `<option value="RG" ${FLOW.marketMode === 'RG' ? 'selected' : ''}>Pasar Reguler (RG)</option>` +
-            `<option value="NG" ${FLOW.marketMode === 'NG' ? 'selected' : ''}>Pasar Nego (NG)</option>` +
-            `<option value="TN" ${FLOW.marketMode === 'TN' ? 'selected' : ''}>Pasar Tunai (TN)</option>` +
-          `</select>` +
+          `<div class="fl-mkt-tabs" id="flMarketTabs1" style="display:inline-flex;gap:3px;align-items:center">` +
+            `<button type="button" class="btn ${FLOW.marketMode === 'RG' ? 'on' : ''}" data-m="RG" style="font-size:10px;padding:3px 8px;border-radius:0">Pasar Reguler (RG)</button>` +
+            `<button type="button" class="btn ${FLOW.marketMode === 'NG' ? 'on' : ''}" data-m="NG" style="font-size:10px;padding:3px 8px;border-radius:0">Pasar Nego (NG)</button>` +
+            `<button type="button" class="btn ${FLOW.marketMode === 'ALL' ? 'on' : ''}" data-m="ALL" style="font-size:10px;padding:3px 8px;border-radius:0">Semua Pasar</button>` +
+          `</div>` +
           `<button class="net-sw${FLOW.sumNet ? ' on' : ''}" id="flNetSw" title="tampilkan nilai bersih tiap broker">Net<i></i></button>` +
           `</div>`
         : '');
@@ -5462,11 +5522,15 @@ function drawFlow(tk) {
       drawFlow(FLOW.active);
     };
   }
-  if ($('flMarketSel')) {
-    $('flMarketSel').onchange = (e) => {
-      FLOW.marketMode = e.target.value;
-      drawFlow(FLOW.active);
-    };
+  const mktTabs1 = $('flMarketTabs1');
+  if (mktTabs1) {
+    mktTabs1.querySelectorAll('button').forEach(btn => {
+      btn.onclick = () => {
+        FLOW.marketMode = btn.dataset.m;
+        drawFlowNav(FLOW.active);
+        drawFlow(FLOW.active);
+      };
+    });
   }
   if ($('flNetSw')) {
     $('flNetSw').onclick = (e) => {
@@ -5732,6 +5796,19 @@ function drawFlow(tk) {
       const b = e.target.closest('button'); if (!b) return;
       FLOW.metric = b.dataset.m; drawFlow(FLOW.active);
     });
+  }
+  if ($('flMarketTabs2') && !$('flMarketTabs2').dataset.wired) {
+    $('flMarketTabs2').dataset.wired = '1';
+    $('flMarketTabs2').addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      FLOW.marketMode = b.dataset.m;
+      drawFlowNav(FLOW.active);
+      drawFlow(FLOW.active);
+    });
+  }
+  if ($('flMarketTabs2')) {
+    $('flMarketTabs2').querySelectorAll('button').forEach(b =>
+      b.classList.toggle('on', b.dataset.m === FLOW.marketMode));
   }
   if ($('flowTF') && !$('flowTF').dataset.wired) {
     $('flowTF').dataset.wired = '1';

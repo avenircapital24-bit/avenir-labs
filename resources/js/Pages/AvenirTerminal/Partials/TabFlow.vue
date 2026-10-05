@@ -132,6 +132,11 @@ function scrollCard(targetId, direction) {
           <button data-t="20">1B</button><button data-t="60">3B</button>
           <button data-t="120">6B</button><button data-t="240">1T</button><button class="on" data-t="0">Semua</button>
         </div>
+        <div class="fl-mkt-tabs" id="flMarketTabs2" style="display:inline-flex;gap:3px;align-items:center;margin-left:auto">
+          <button type="button" class="btn" data-m="RG" style="font-size:10px;padding:3px 8px;border-radius:0">Pasar Reguler (RG)</button>
+          <button type="button" class="btn" data-m="NG" style="font-size:10px;padding:3px 8px;border-radius:0">Pasar Nego (NG)</button>
+          <button type="button" class="btn" data-m="ALL" style="font-size:10px;padding:3px 8px;border-radius:0">Semua Pasar</button>
+        </div>
       </div>
       <div class="rsk-cw h300"><canvas id="flowBrokerChart"></canvas></div>
       <div class="fl-chips" id="flowChips"></div>

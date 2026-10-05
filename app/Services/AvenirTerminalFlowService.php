@@ -145,7 +145,7 @@ class AvenirTerminalFlowService
             ->where('kode', $code)
             ->where('close', '>', 0)
             ->orderBy('date', 'asc')
-            ->get(['date', 'open', 'high', 'low', 'close', 'volume', 'value']);
+            ->get(['date', 'open', 'high', 'low', 'close', 'volume', 'value', 'foreign_net', 'foreign_buy', 'foreign_sell']);
 
         $priceMap = [];
         $P = [
@@ -156,6 +156,8 @@ class AvenirTerminalFlowService
             'c'   => [],
             'vol' => [],
             'val' => [],
+            'fn'  => [],
+            'ft'  => [],
         ];
 
         foreach ($prices as $p) {
@@ -166,9 +168,12 @@ class AvenirTerminalFlowService
             $l = (float)($p->low ?? $c);
             $vol = round((float)($p->volume ?? 0) / 100, 2);
             $val = (float)($p->value ?? ($vol * 100 * $c));
+            
+            $fn = $p->foreign_net !== null ? round((float)$p->foreign_net / 100, 2) : null;
+            $ft = ($p->foreign_buy !== null && $p->foreign_sell !== null) ? round(((float)$p->foreign_buy + (float)$p->foreign_sell) / 100, 2) : null;
 
             $priceMap[$d] = [
-                'o' => $o, 'h' => $h, 'l' => $l, 'c' => $c, 'vol' => $vol, 'val' => $val
+                'o' => $o, 'h' => $h, 'l' => $l, 'c' => $c, 'vol' => $vol, 'val' => $val, 'fn' => $fn, 'ft' => $ft
             ];
 
             $P['d'][]   = $d;
@@ -178,6 +183,8 @@ class AvenirTerminalFlowService
             $P['c'][]   = $c;
             $P['vol'][] = $vol;
             $P['val'][] = $val;
+            $P['fn'][]  = $fn;
+            $P['ft'][]  = $ft;
         }
 
         // 2. Ambil seluruh data broker summary untuk emiten ini
@@ -309,12 +316,16 @@ class AvenirTerminalFlowService
                 foreach ($prevDay['brokers'] as $b) {
                     $c = $b['code'];
                     if (!isset($acc[$c])) {
-                        $acc[$c] = ['g' => 0.0, 'f' => 0];
+                        $acc[$c] = ['g' => 0.0, 'f' => 0, 'bb' => 0.0, 'bf' => 0, 'sb' => 0.0, 'sf' => 0];
                     }
                     $gb = $b['bval'] + $b['sval'];
                     $fb = $b['bfreq'] + $b['sfreq'];
                     $acc[$c]['g'] += $gb;
                     $acc[$c]['f'] += $fb;
+                    $acc[$c]['bb'] += $b['bval'];
+                    $acc[$c]['bf'] += $b['bfreq'];
+                    $acc[$c]['sb'] += $b['sval'];
+                    $acc[$c]['sf'] += $b['sfreq'];
                     $G60 += $gb;
                     $F60 += $fb;
                 }
@@ -345,21 +356,54 @@ class AvenirTerminalFlowService
                 $vs = max(0, $b['slot'] - ($b['sfreq'] * $ell));
 
                 $syaratTiket = ($tauD > 0 && $fb > 0 && ($gb / $fb) >= (3.0 * $tauD) && $gb >= (0.05 * $Gd));
-                $syaratBlok  = ($Vd > 0 && ($vb + $vs) >= (0.05 * $Vd));
+                $syaratBlok  = false;
+                if ($ell > 0 && $fb > 0) {
+                    $lot_per_transaksi = ($b['blot'] + $b['slot']) / $fb;
+                    $syaratBlok = ($lot_per_transaksi >= 2.0 * $ell && ($b['blot'] + $b['slot']) >= 0.10 * $Vd);
+                }
 
+                // lapis B tidak lagi mengecualikan kode broker tertentu, tapi tetap exclude ritel?
+                // PRD: "lapis B tidak lagi mengecualikan kode broker tertentu"
                 if (!isset($retailSet[$c]) && ($syaratTiket || $syaratBlok)) {
                     $tandaB[$c] = $curT;
                 }
             }
 
-            // LPM bobot ukuran transaksi (semua broker)
-            $Wt = 0.0;
-            if ($tauD > 0) {
-                foreach ($h['brokers'] as $b) {
+            // LPM bobot ukuran transaksi (semua broker) - jendela 28 hari
+            $w28 = [];
+            for ($j = max(0, $k - 27); $j <= $k; $j++) {
+                if ($dayObjects[$j]['t'] >= $curT - (27 * 86400 * 1000)) {
+                    $w28[] = $dayObjects[$j];
+                }
+            }
+
+            $G28 = 0.0;
+            $F28 = 0;
+            $acc28 = [];
+            foreach ($w28 as $wDay) {
+                foreach ($wDay['brokers'] as $b) {
+                    $c = $b['code'];
+                    if (!isset($acc28[$c])) {
+                        $acc28[$c] = ['g' => 0.0, 'f' => 0];
+                    }
                     $gb = $b['bval'] + $b['sval'];
                     $fb = $b['bfreq'] + $b['sfreq'];
-                    if ($fb > 0 && $gb > 0) {
-                        $ratio = ($gb / $fb) / $tauD;
+                    $acc28[$c]['g'] += $gb;
+                    $acc28[$c]['f'] += $fb;
+                    $G28 += $gb;
+                    $F28 += $fb;
+                }
+            }
+
+            $tau28 = ($F28 > 0) ? ($G28 / $F28) : 0;
+            $Wt = 0.0;
+
+            if ($tau28 > 0) {
+                foreach ($h['brokers'] as $b) {
+                    $c = $b['code'];
+                    $a28 = $acc28[$c] ?? null;
+                    if ($a28 && $a28['f'] > 0) {
+                        $ratio = ($a28['g'] / $a28['f']) / $tau28;
                         if ($ratio > 0) {
                             $weight = min(3.0, max(0.0, log($ratio, 2)));
                             $Wt += $weight * ($b['bval'] - $b['sval']);
@@ -378,6 +422,13 @@ class AvenirTerminalFlowService
             $VB = 0.0;
             $VJ = 0.0;
             $kd = [];
+            
+            // Variabel Penampung & Keserentakan (v4.4)
+            $PBb = 0.0;
+            $PJb = 0.0;
+            $Pt = 0.0;
+            $nm = 0;
+            $pbk_list = [];
 
             foreach ($h['brokers'] as $b) {
                 $c = $b['code'];
@@ -385,12 +436,56 @@ class AvenirTerminalFlowService
 
                 $okA = ($tau > 0 && $a && $a['f'] > 0 && ($a['g'] / $a['f']) >= (1.5 * $tau) && $a['g'] >= (0.01 * $G60));
                 $okB = (isset($tandaB[$c]) && ($curT - $tandaB[$c]) <= (28 * 86400 * 1000));
+                $isBigMoney = $okA || $okB;
 
-                if ($okA || $okB) {
-                    $net = $b['bval'] - $b['sval'];
-                    $netLot = $b['blot'] - $b['slot'];
-                    $gross = $b['bval'] + $b['sval'];
+                $net = $b['bval'] - $b['sval'];
+                $netLot = $b['blot'] - $b['slot'];
+                $gross = $b['bval'] + $b['sval'];
+                
+                // Hitung pola besar
+                $bp = false;
+                $jp = false;
+                if ($b['bval'] > $b['sval']) {
+                    $Pt += $net;
+                }
+                
+                if ($b['bfreq'] > 0) {
+                    $b_ticket = $b['bval'] / $b['bfreq'];
+                    if ($a && $a['bf'] > 0) {
+                        $bb = $a['bb'] / $a['bf'];
+                        $bp = ($b_ticket >= 2 * $bb);
+                    } else if ($tauD > 0) {
+                        $bp = ($b_ticket >= 3 * $tauD);
+                    }
+                }
+                
+                if ($b['sfreq'] > 0) {
+                    $s_ticket = $b['sval'] / $b['sfreq'];
+                    if ($a && $a['sf'] > 0) {
+                        $sb = $a['sb'] / $a['sf'];
+                        $jp = ($s_ticket >= 2 * $sb);
+                    } else if ($tauD > 0) {
+                        $jp = ($s_ticket >= 3 * $tauD);
+                    }
+                }
 
+                if ($isBigMoney && $net > 0 && $bp) {
+                    $PBb += $net;
+                    if ($net >= 0.04 * $Gd) {
+                        $nm++;
+                    }
+                    $pbk_list[] = [
+                        'code' => $c,
+                        'net' => $net
+                    ];
+                }
+                
+                // PJb diukur dari sisi sebaliknya
+                if ($net < 0 && $jp) {
+                    $PJb += abs($net);
+                }
+
+                if ($isBigMoney) {
                     $N += $net;
                     $NA += $netLot;
                     $gk += $gross;
@@ -414,6 +509,10 @@ class AvenirTerminalFlowService
 
             usort($kd, fn($x, $y) => $y['abs_net'] <=> $x['abs_net']);
             $kdFormatted = array_map(fn($x) => $x['label'], $kd);
+            
+            usort($pbk_list, fn($x, $y) => $y['net'] <=> $x['net']);
+            $pbkFormatted = array_map(fn($x) => $x['code'] . ($x['net'] < 1e8 ? round($x['net'] / 1e6, 1) : round($x['net'] / 1e6)), $pbk_list);
+            $pbkStr = implode(' ', array_slice($pbkFormatted, 0, 3));
 
             $G['d'][]  = $curD;
             $G['N'][]  = round($N, 2);
@@ -425,6 +524,13 @@ class AvenirTerminalFlowService
             $G['pt'][] = (int)round(min($VB, $VJ));
             $G['w'][]  = round($Wt, 2);
             $G['kd'][] = $kdFormatted;
+            
+            // Add new fields
+            $G['pbb'][] = round($PBb, 2);
+            $G['pjb'][] = round($PJb, 2);
+            $G['ptt'][] = round($Pt, 2);
+            $G['nm'][] = $nm;
+            $G['pbk'][] = $pbkStr;
         }
 
         // 5. Data Flow mentah untuk Tab Flow & Intensitas Broker
