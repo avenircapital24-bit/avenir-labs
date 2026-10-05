@@ -884,11 +884,7 @@ class BuildTerminalDataCommand extends Command
             }
         }
 
-        $getStandaloneVal = function ($fItem, $field) use ($standaloneMap, $flowFieldsToUnaccumulate, $getQuarterNum) {
-            $currVal = isset($fItem->$field) && $fItem->$field !== null ? (float)$fItem->$field : null;
-            if ($currVal === null) return null;
-            if (!in_array($field, $flowFieldsToUnaccumulate)) return $currVal;
-
+        $getStandaloneVal = function ($fItem, $field) use (&$standaloneMap, $flowFieldsToUnaccumulate, $getQuarterNum) {
             $qNum = $getQuarterNum($fItem);
             $year = $fItem->year;
 
@@ -897,6 +893,11 @@ class BuildTerminalDataCommand extends Command
                 if ($field === 'revenue' && $val < 0) return 0;
                 return $val;
             }
+
+            $currVal = isset($fItem->$field) && $fItem->$field !== null ? (float)$fItem->$field : null;
+            if ($currVal === null) return null;
+            if (!in_array($field, $flowFieldsToUnaccumulate)) return $currVal;
+
             if ($qNum === 1) {
                 if ($field === 'revenue' && $currVal < 0) return 0;
                 return $currVal;
@@ -998,6 +999,10 @@ class BuildTerminalDataCommand extends Command
             // Calculated standardized EBITDA first; reported only as fallback.
             $ebitdaNormalized = $ebitdaCalculated !== null ? $ebitdaCalculated : $ebitdaReported;
             $ebitdaVal = $ebitdaNormalized;
+            if ($ebitdaVal !== null) {
+                $qNum = $getQuarterNum($f);
+                $standaloneMap[$f->year][$qNum]['ebitda'] = $ebitdaVal;
+            }
 
             $sellEx = abs((float)($getStandaloneVal($f, 'selling_expenses') ?? 0));
             $gaEx = abs((float)($getStandaloneVal($f, 'general_admin_expenses') ?? 0));
