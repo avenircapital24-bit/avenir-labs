@@ -908,32 +908,32 @@ class BuildTerminalDataCommand extends Command
 
             // Priority 2: reconstruct from operating lines
             if ($operatingEbit === null) {
-                $gp = $asSigned($getStandaloneVal($f, 'gross_profit'));
-                $sell = $asExpense($getStandaloneVal($f, 'selling_expenses'));
-                $ga = $asExpense($getStandaloneVal($f, 'general_admin_expenses'));
-                $opInc = $asIncome($getStandaloneVal($f, 'other_operating_income'));
-                $opExp = $asExpense($getStandaloneVal($f, 'other_operating_expenses'));
+                $gpCalc = $asSigned($getStandaloneVal($f, 'gross_profit'));
+                $sellCalc = $asExpense($getStandaloneVal($f, 'selling_expenses'));
+                $gaCalc = $asExpense($getStandaloneVal($f, 'general_admin_expenses'));
+                $opIncCalc = $asIncome($getStandaloneVal($f, 'other_operating_income'));
+                $opExpCalc = $asExpense($getStandaloneVal($f, 'other_operating_expenses'));
 
-                $hasOperatingComponents = ($gp !== null && $sell !== null && $ga !== null);
+                $hasOperatingComponents = ($gpCalc !== null && $sellCalc !== null && $gaCalc !== null);
                 if ($hasOperatingComponents) {
-                    $operatingEbit = $gp - $sell - $ga + ($opInc ?? 0) - ($opExp ?? 0);
+                    $operatingEbit = $gpCalc - $sellCalc - $gaCalc + ($opIncCalc ?? 0) - ($opExpCalc ?? 0);
                 }
             }
 
             // Priority 3: reconstruct from PBT only when bridge is complete
             if ($operatingEbit === null) {
-                $pbt = $asSigned($getStandaloneVal($f, 'profit_before_tax'));
-                $finCost = $asExpense($getStandaloneVal($f, 'finance_cost') ?? $getStandaloneVal($f, 'interest_expense'));
-                $finInc = $asIncome($getStandaloneVal($f, 'finance_income'));
-                $assoc = $asSigned($getStandaloneVal($f, 'share_profit_associate'));
-                $jv = $asSigned($getStandaloneVal($f, 'share_profit_jv'));
-                $finalTax = $asExpense($getStandaloneVal($f, 'final_tax_expense'));
-                $nonOpInc = $asIncome($getStandaloneVal($f, 'other_non_operating_income'));
-                $nonOpExp = $asExpense($getStandaloneVal($f, 'other_non_operating_expense'));
+                $pbtCalc = $asSigned($getStandaloneVal($f, 'profit_before_tax'));
+                $finCostCalc = $asExpense($getStandaloneVal($f, 'finance_cost') ?? $getStandaloneVal($f, 'interest_expense'));
+                $finIncCalc = $asIncome($getStandaloneVal($f, 'finance_income'));
+                $assocCalc = $asSigned($getStandaloneVal($f, 'share_profit_associate'));
+                $jvCalc = $asSigned($getStandaloneVal($f, 'share_profit_jv'));
+                $finalTaxCalc = $asExpense($getStandaloneVal($f, 'final_tax_expense'));
+                $nonOpIncCalc = $asIncome($getStandaloneVal($f, 'other_non_operating_income'));
+                $nonOpExpCalc = $asExpense($getStandaloneVal($f, 'other_non_operating_expense'));
 
-                $completePbtBridge = ($pbt !== null && $finCost !== null);
+                $completePbtBridge = ($pbtCalc !== null && $finCostCalc !== null);
                 if ($completePbtBridge) {
-                    $operatingEbit = $pbt + $finCost - ($finInc ?? 0) - ($assoc ?? 0) - ($jv ?? 0) + ($finalTax ?? 0) - ($nonOpInc ?? 0) + ($nonOpExp ?? 0);
+                    $operatingEbit = $pbtCalc + $finCostCalc - ($finIncCalc ?? 0) - ($assocCalc ?? 0) - ($jvCalc ?? 0) + ($finalTaxCalc ?? 0) - ($nonOpIncCalc ?? 0) + ($nonOpExpCalc ?? 0);
                 }
             }
 
