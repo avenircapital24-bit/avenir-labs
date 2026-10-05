@@ -266,9 +266,9 @@ const handlePrint = () => {
     color: #46C46E;
 }
 .arsip {
-    background: rgba(217, 155, 62, 0.12);
-    border: 1px solid rgba(217, 155, 62, 0.32);
-    color: #D99B3E;
+    background: rgba(62, 168, 217, 0.12);
+    border: 1px solid rgba(62, 85, 217, 0.32);
+    color: rgb(62, 85, 217);
     font-size: 12px;
     line-height: 1.6;
     padding: 12px 16px;
