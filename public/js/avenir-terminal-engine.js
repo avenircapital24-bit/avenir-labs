@@ -5207,9 +5207,17 @@ function drawSMI(code) {
         { type: 'line', data: cs, yAxisID: 'yVR', hidden: !ADA_V, borderColor: '#e8873a', borderWidth: 1, borderDash: [3, 2], pointRadius: 0, stepped: true, spanGaps: false, order: 7 } ] },
       options: { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
         layout: { padding: { top: 2 } },
-        plugins: { zoom: { pan: { enabled: true, mode: 'x' }, zoom: { wheel: { enabled: true }, pinch: { enabled: true }, mode: 'x' } }, legend: { display: false }, tooltip: { enabled: false } },
+        plugins: { 
+          zoom: { 
+            limits: { x: { min: 0, max: lab.length - 1, minRange: 10 } },
+            pan: { enabled: true, mode: 'x' }, 
+            zoom: { wheel: { enabled: true }, pinch: { enabled: true }, mode: 'x' } 
+          }, 
+          legend: { display: false }, 
+          tooltip: { enabled: false } 
+        },
         scales: {
-          x: { ...grid, offset: true, ticks: { ...grid.ticks, font: { size: sempit ? 8.5 : 10 }, maxRotation: 0, autoSkip: true, maxTicksLimit: sempit ? 4 : 8, callback: v => labPendek[v] } },
+          x: { ...grid, offset: true, min: Math.max(0, lab.length - (sempit ? 45 : 90)), max: lab.length - 1, ticks: { ...grid.ticks, font: { size: sempit ? 8.5 : 10 }, maxRotation: 0, autoSkip: true, maxTicksLimit: sempit ? 4 : 8, callback: v => labPendek[v] } },
           y: { ...grid, position: 'left', stack: 'smi', stackWeight: BW.px, weight: 3, min: yMin, max: yHi, afterFit: sc => { sc.width = LBR_KIRI; },
             afterBuildTicks: sc => { sc.ticks = _smeRapi(sc.ticks, yLo); }, ticks: { ...grid.ticks, font: { size: sempit ? 8.5 : 10 }, maxTicksLimit: sempit ? 6 : 9, callback: v => nf(v) } },
           yI: { ...gTipis, display: ADA_I, position: 'left', stack: 'smi', stackWeight: BW.int, weight: 2, min: -MxI, max: MxI, afterFit: sc => { sc.width = LBR_KIRI; },
