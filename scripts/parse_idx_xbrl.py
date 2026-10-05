@@ -260,6 +260,9 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
         return 0.0
 
     for sname in wb.sheetnames:
+        sname_upper = sname.upper()
+        if 'PY' in sname_upper or 'PRIOR' in sname_upper:
+            continue
         if any(p in sname for p in ['1611000', '3611000']):
             v = get_sheet_addition(wb[sname], ['dimiliki langsung', 'aset tetap', 'jumlah', 'total'])
             if v > 0:
