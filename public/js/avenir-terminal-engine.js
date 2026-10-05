@@ -5193,16 +5193,14 @@ function drawSMI(code) {
     const autoscaleY = ({chart}) => {
       const scX = chart.scales.x; if (!scX) return;
       const minI = Math.max(0, Math.floor(scX.min)), maxI = Math.min(R2.length - 1, Math.ceil(scX.max));
-      let yL = Infinity, yH = -Infinity, l1 = Infinity, h1 = -Infinity;
+      let yL = Infinity, yH = -Infinity;
       for (let i = minI; i <= maxI; i++) {
         const r = R2[i]; if (!r) continue;
         yL = Math.min(yL, P.l[r.i], (SMEL.tampil.avg && r.cost) ? r.cost : Infinity, (SMEL.tampil.ma && r.m20) ? r.m20 : Infinity, (SMEL.tampil.ma && r.m60) ? r.m60 : Infinity);
         yH = Math.max(yH, P.h[r.i], (SMEL.tampil.avg && r.cost) ? r.cost : -Infinity, (SMEL.tampil.ma && r.m20) ? r.m20 : -Infinity, (SMEL.tampil.ma && r.m60) ? r.m60 : -Infinity);
-        l1 = Math.min(l1, r.lpm - l0); h1 = Math.max(h1, r.lpm - l0);
       }
-      const yp = (yH - yL) * .06 || 1, lp = (h1 - l1) * .1 || 1;
+      const yp = (yH - yL) * .06 || 1;
       if (yH >= yL && isFinite(yL)) { chart.options.scales.y.min = yL - yp; chart.options.scales.y.max = yH + yp; }
-      if (h1 >= l1 && isFinite(l1)) { chart.options.scales.y1.min = l1 - lp; chart.options.scales.y1.max = h1 + lp; }
     };
     const smeChart = new Chart($('smePx'), {
       data: { labels: lab, datasets: [
