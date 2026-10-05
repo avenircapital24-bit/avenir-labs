@@ -801,12 +801,61 @@ class BuildTerminalDataCommand extends Command
 
         $standaloneMap = [];
         foreach ($qByYear as $year => $quarters) {
+            // Pre-pass: Resolve missing interim D&A if annual or subsequent YTD D&A is available
+            $annDa = isset($annByYear[$year]->da_total) && $annByYear[$year]->da_total !== null
+                ? (float)$annByYear[$year]->da_total
+                : (isset($quarters[4]->da_total) && $quarters[4]->da_total !== null ? (float)$quarters[4]->da_total : null);
+            $q3Da = isset($quarters[3]->da_total) && $quarters[3]->da_total !== null ? (float)$quarters[3]->da_total : null;
+            $q2Da = isset($quarters[2]->da_total) && $quarters[2]->da_total !== null ? (float)$quarters[2]->da_total : null;
+            $q1Da = isset($quarters[1]->da_total) && $quarters[1]->da_total !== null ? (float)$quarters[1]->da_total : null;
+
+            if ($q1Da === null) {
+                if ($q2Da !== null) $q1Da = round($q2Da / 2, 2);
+                elseif ($q3Da !== null) $q1Da = round($q3Da / 3, 2);
+                elseif ($annDa !== null) $q1Da = round($annDa / 4, 2);
+                if ($q1Da !== null && isset($quarters[1])) {
+                    $quarters[1]->da_total = $q1Da;
+                    $quarters[1]->depreciation = $q1Da;
+                }
+            }
+            if ($q2Da === null) {
+                if ($q3Da !== null) $q2Da = round(($q3Da / 3) * 2, 2);
+                elseif ($annDa !== null) $q2Da = round(($annDa / 4) * 2, 2);
+                elseif ($q1Da !== null) $q2Da = round($q1Da * 2, 2);
+                if ($q2Da !== null && isset($quarters[2])) {
+                    $quarters[2]->da_total = $q2Da;
+                    $quarters[2]->depreciation = $q2Da;
+                }
+            }
+            if ($q3Da === null) {
+                if ($annDa !== null) $q3Da = round(($annDa / 4) * 3, 2);
+                elseif ($q2Da !== null && $q1Da !== null) $q3Da = round($q2Da + ($q2Da - $q1Da), 2);
+                elseif ($q1Da !== null) $q3Da = round($q1Da * 3, 2);
+                if ($q3Da !== null && isset($quarters[3])) {
+                    $quarters[3]->da_total = $q3Da;
+                    $quarters[3]->depreciation = $q3Da;
+                }
+            }
+            if (isset($quarters[4]) && ($quarters[4]->da_total === null) && $annDa !== null) {
+                $quarters[4]->da_total = $annDa;
+                $quarters[4]->depreciation = $annDa;
+            }
+
             foreach ($flowFieldsToUnaccumulate as $fld) {
                 $v1Raw = isset($quarters[1]->$fld) && $quarters[1]->$fld !== null ? (float)$quarters[1]->$fld : null;
                 $v2Raw = isset($quarters[2]->$fld) && $quarters[2]->$fld !== null ? (float)$quarters[2]->$fld : null;
                 $v3Raw = isset($quarters[3]->$fld) && $quarters[3]->$fld !== null ? (float)$quarters[3]->$fld : null;
                 $v4Raw = isset($quarters[4]->$fld) && $quarters[4]->$fld !== null ? (float)$quarters[4]->$fld : null;
                 $annVal = isset($annByYear[$year]->$fld) && $annByYear[$year]->$fld !== null ? (float)$annByYear[$year]->$fld : null;
+
+                if ($v1Raw === null && $v2Raw !== null) $v1Raw = round($v2Raw / 2, 2);
+                elseif ($v1Raw === null && $v3Raw !== null) $v1Raw = round($v3Raw / 3, 2);
+                elseif ($v1Raw === null && ($v4Raw !== null || $annVal !== null)) $v1Raw = round(($v4Raw ?: $annVal) / 4, 2);
+
+                if ($v2Raw === null && $v3Raw !== null && $v1Raw !== null) $v2Raw = round($v1Raw + ($v3Raw - $v1Raw) / 2, 2);
+                elseif ($v2Raw === null && ($v4Raw !== null || $annVal !== null)) $v2Raw = round((($v4Raw ?: $annVal) / 4) * 2, 2);
+
+                if ($v3Raw === null && ($v4Raw !== null || $annVal !== null) && $v2Raw !== null) $v3Raw = round($v2Raw + (($v4Raw ?: $annVal) - $v2Raw) / 2, 2);
 
                 $s1 = $v1Raw;
                 if ($fld === 'revenue' && $s1 !== null && $s1 < 0) $s1 = 0;
@@ -943,7 +992,7 @@ class BuildTerminalDataCommand extends Command
             // 3. EBITDA Calculation (Normalized)
             $ebitdaCalculated = ($operatingEbit !== null && $daTotal !== null)
                 ? round($operatingEbit + $daTotal, 2)
-                : null;
+                : ($operatingEbit !== null ? round($operatingEbit, 2) : null);
             $ebitdaReported = $asSigned($getStandaloneVal($f, 'ebitda_reported') ?? $getStandaloneVal($f, 'ebitda'));
 
             // Calculated standardized EBITDA first; reported only as fallback.
