@@ -198,60 +198,120 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
     
     selling_expenses = get_val_exact(is_items, ['Beban penjualan', 'Beban pemasaran', 'Selling expenses', 'Marketing expenses'])
     general_admin_expenses = get_val_exact(is_items, ['Beban umum dan administrasi', 'General and administrative expenses', 'Administrative expenses'])
-    if interest_expense is None:
-        interest_expense = get_val_exact(is_items, ['Beban bunga dan keuangan', 'Beban bunga', 'Beban keuangan', 'Interest and finance costs', 'Finance costs', 'Beban pendanaan'])
+    other_operating_income = get_val_exact(is_items, ['Pendapatan lainnya', 'Pendapatan operasi lainnya', 'Other operating income', 'Other income'])
+    other_operating_expenses = get_val_exact(is_items, ['Beban lainnya', 'Beban operasi lainnya', 'Other operating expenses', 'Other expenses'])
 
+    finance_income = get_val_exact(is_items, ['Pendapatan keuangan', 'Finance income', 'Pendapatan bunga', 'Interest income', 'Pendapatan investasi'])
+    finance_cost = get_val_exact(is_items, ['Beban bunga dan keuangan', 'Interest and finance costs', 'Finance costs', 'Beban keuangan', 'Beban bunga', 'Beban pendanaan'])
+    if interest_expense is None:
+        interest_expense = finance_cost
+
+    share_profit_associate = get_val_exact(is_items, [
+        'Bagian atas laba (rugi) entitas asosiasi yang dicatat dengan menggunakan metode ekuitas',
+        'Bagian atas laba (rugi) entitas asosiasi',
+        'Share of profit (loss) of associates accounted for using equity method',
+        'Share of profit (loss) of associates'
+    ])
+    share_profit_jv = get_val_exact(is_items, [
+        'Bagian atas laba (rugi) entitas ventura bersama yang dicatat menggunakan metode ekuitas',
+        'Bagian atas laba (rugi) entitas ventura bersama',
+        'Share of profit (loss) of joint ventures accounted for using equity method',
+        'Share of profit (loss) of joint ventures'
+    ])
+    final_tax_expense = get_val_exact(is_items, ['Beban pajak final', 'Final tax expenses'])
+    other_non_operating_income = get_val_exact(is_items, ['Pendapatan non-operasional lainnya', 'Other non-operating income'])
+    other_non_operating_expense = get_val_exact(is_items, ['Beban non-operasional lainnya', 'Other non-operating expenses'])
+
+    # Operating Profit / EBIT hierarchy:
     if op_profit is None and gross_profit is not None:
         sell_val = abs(selling_expenses or 0)
         ga_val = abs(general_admin_expenses or 0)
-        if sell_val > 0 or ga_val > 0:
-            op_profit = gross_profit - (sell_val + ga_val)
+        op_inc_val = abs(other_operating_income or 0)
+        op_exp_val = abs(other_operating_expenses or 0)
+        if (selling_expenses is not None or general_admin_expenses is not None):
+            op_profit = gross_profit - sell_val - ga_val + (op_inc_val if other_operating_income is not None else 0) - (op_exp_val if other_operating_expenses is not None else 0)
 
     if op_profit is None and profit_before_tax is not None:
         op_profit = profit_before_tax + abs(interest_expense or 0)
     
-    # Depreciation & Amortization: Sum all depreciation & amortization line items in Cash Flow (Aset Tetap + Aset Hak-Guna PSAK 73)
-    dep_sum = 0
-    found_dep = False
+    # D&A Extraction (PPE + ROU + Amortization + Cash Flow)
+    dep_ppe = 0.0
+    dep_rou = 0.0
+    dep_amort = 0.0
+    found_notes_da = False
+
+    def get_sheet_addition(ws, exact_labels):
+        in_accum = False
+        for row in ws.iter_rows(values_only=True):
+            if not row: continue
+            r0 = str(row[0] if len(row)>0 else '').strip().lower()
+            r1 = str(row[1] if len(row)>1 else '').strip().lower()
+            if 'akumulasi depresiasi' in r0 or 'akumulasi penyusutan' in r0:
+                in_accum = True
+                continue
+            if in_accum:
+                for el in exact_labels:
+                    if r0 == el or r1 == el:
+                        nums = [v for v in row if isinstance(v, (int, float))]
+                        if len(nums) >= 2:
+                            return float(nums[1])
+        return 0.0
+
+    for sname in wb.sheetnames:
+        if any(p in sname for p in ['1611000', '3611000']):
+            v = get_sheet_addition(wb[sname], ['dimiliki langsung', 'aset tetap', 'jumlah', 'total'])
+            if v > 0:
+                dep_ppe = v
+                found_notes_da = True
+        elif any(p in sname for p in ['1612000', '3612000']):
+            v = get_sheet_addition(wb[sname], ['aset hak guna', 'jumlah', 'total'])
+            if v > 0:
+                dep_rou = v
+                found_notes_da = True
+        elif any(p in sname for p in ['1613000', '3613000']):
+            v = get_sheet_addition(wb[sname], ['aset takberwujud', 'aset tidak berwujud', 'jumlah', 'total'])
+            if v > 0:
+                dep_amort = v
+                found_notes_da = True
+
+    # Check Cash Flow for D&A
+    cf_dep_sum = 0.0
+    found_cf_dep = False
     if cf_items:
         for item_k, item_v in cf_items.items():
             ik_lower = item_k.lower()
             if any(kw in ik_lower for kw in ['penyusutan', 'depresiasi', 'depreciation', 'amortisasi', 'amortisation']):
                 v = item_v['curr'] if isinstance(item_v, dict) and 'curr' in item_v else None
                 if isinstance(v, (int, float)) and v != 0:
-                    dep_sum += abs(float(v))
-                    found_dep = True
+                    cf_dep_sum += abs(float(v))
+                    found_cf_dep = True
 
-    if found_dep and dep_sum > 0:
-        depreciation = dep_sum * unit_multiplier
+    if found_notes_da:
+        depreciation_ppe = dep_ppe * unit_multiplier if dep_ppe > 0 else None
+        depreciation_rou = dep_rou * unit_multiplier if dep_rou > 0 else None
+        amortization_intangible = dep_amort * unit_multiplier if dep_amort > 0 else None
+        da_total = (dep_ppe + dep_rou + dep_amort) * unit_multiplier
+        depreciation = da_total
+    elif found_cf_dep and cf_dep_sum > 0:
+        da_total = cf_dep_sum * unit_multiplier
+        depreciation = da_total
+        depreciation_ppe = da_total
+        depreciation_rou = None
+        amortization_intangible = None
     else:
-        depreciation = get_val_exact(cf_items, ['Penyusutan dan amortisasi', 'Beban penyusutan', 'Penyusutan aset tetap', 'Depresiasi', 'Depreciation and amortization', 'Depreciation of property, plant and equipment'])
+        raw_cf_dep = get_val_exact(cf_items, ['Penyusutan dan amortisasi', 'Beban penyusutan', 'Penyusutan aset tetap', 'Depresiasi', 'Depreciation and amortization', 'Depreciation of property, plant and equipment'])
+        depreciation = raw_cf_dep
+        da_total = raw_cf_dep
+        depreciation_ppe = raw_cf_dep
+        depreciation_rou = None
+        amortization_intangible = None
 
-    if depreciation is None:
-        # Search in Property, Plant, Equipment & Cost of Goods Sold notes sheets (167*, 367*, 3611*, 1611*, etc.)
-        for sname in wb.sheetnames:
-            if any(p in sname for p in ['167', '367', '3611', '1611']) or any(kw in sname.lower() for kw in ['property', 'equipment', 'aset tetap', 'cost of good', 'pokok']):
-                ws = wb[sname]
-                for row in ws.iter_rows(values_only=True):
-                    if not row: continue
-                    lbl = str((row[0] if len(row) > 0 else '') or (row[1] if len(row) > 1 else '') or '').strip()
-                    lbl_lower = lbl.lower()
-                    if any(kw in lbl_lower for kw in ['depresiasi', 'penyusutan', 'amortisasi', 'beban penyusutan', 'beban depresiasi', 'depreciation']):
-                        for c in range(1, min(6, len(row))):
-                            val = row[c]
-                            if isinstance(val, (int, float)) and val > 0:
-                                depreciation = float(val) * unit_multiplier
-                                break
-                    if depreciation is not None:
-                        break
-            if depreciation is not None:
-                break
-
-    # EBITDA Formula: Operating Profit (Laba Usaha) + Depreciation & Amortization
-    base_op_for_ebitda = op_profit if op_profit is not None else (profit_before_tax if profit_before_tax is not None else net_profit)
-    ebitda_calc = (base_op_for_ebitda or 0) + abs(depreciation or 0)
+    # EBITDA Reported vs Calculated
     parsed_ebitda = get_val_exact(is_items, ['EBITDA', 'Laba sebelum bunga pajak depresiasi'])
-    ebitda = parsed_ebitda if (parsed_ebitda is not None and parsed_ebitda > 0) else ebitda_calc
+    ebitda_reported = parsed_ebitda
+    base_op_for_ebitda = op_profit if op_profit is not None else (profit_before_tax if profit_before_tax is not None else net_profit)
+    ebitda_calc = (base_op_for_ebitda + abs(da_total)) if (base_op_for_ebitda is not None and da_total is not None) else None
+    ebitda = ebitda_calc if ebitda_calc is not None else ebitda_reported
 
     total_assets = get_val_exact(bs_items, ['Jumlah aset', 'Total aset'])
     total_liab = get_val_exact(bs_items, ['Jumlah liabilitas', 'Total liabilitas'])
@@ -353,7 +413,21 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
         'profit_before_tax': profit_before_tax,
         'interest_expense': interest_expense,
         'depreciation': depreciation,
+        'depreciation_ppe': depreciation_ppe,
+        'depreciation_rou': depreciation_rou,
+        'amortization_intangible': amortization_intangible,
+        'da_total': da_total,
+        'other_operating_income': other_operating_income,
+        'other_operating_expenses': other_operating_expenses,
+        'finance_income': finance_income,
+        'finance_cost': finance_cost,
+        'share_profit_associate': share_profit_associate,
+        'share_profit_jv': share_profit_jv,
+        'final_tax_expense': final_tax_expense,
+        'other_non_operating_income': other_non_operating_income,
+        'other_non_operating_expense': other_non_operating_expense,
         'ebitda': ebitda,
+        'ebitda_reported': ebitda_reported,
         'net_profit': net_profit,
         'net_profit_parent': net_profit_parent,
         'selling_expenses': selling_expenses,

@@ -716,12 +716,16 @@ class BuildTerminalDataCommand extends Command
             }
 
             $fieldsToConvert = [
-                'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax', 
+                'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'ebitda_reported', 'profit_before_tax', 
                 'net_profit', 'net_profit_parent', 'total_assets', 'cash_and_equivalents', 
                 'inventory', 'accounts_receivable', 'current_assets', 'non_current_assets', 
                 'total_liabilities', 'short_term_liabilities', 'long_term_liabilities', 
                 'interest_bearing_debt', 'total_equity', 'selling_expenses', 
-                'general_admin_expenses', 'interest_expense', 'depreciation', 
+                'general_admin_expenses', 'other_operating_income', 'other_operating_expenses',
+                'interest_expense', 'finance_income', 'finance_cost',
+                'share_profit_associate', 'share_profit_jv', 'final_tax_expense',
+                'other_non_operating_income', 'other_non_operating_expense',
+                'depreciation', 'depreciation_ppe', 'depreciation_rou', 'amortization_intangible', 'depletion', 'da_total',
                 'operating_cash_flow', 'investing_cash_flow', 'financing_cash_flow', 
                 'capex', 'free_cash_flow'
             ];
@@ -784,9 +788,14 @@ class BuildTerminalDataCommand extends Command
         }
 
         $flowFieldsToUnaccumulate = [
-            'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax', 
+            'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'ebitda_reported', 'profit_before_tax', 
             'net_profit', 'net_profit_parent', 'selling_expenses', 'general_admin_expenses', 
-            'interest_expense', 'depreciation', 'operating_cash_flow', 'investing_cash_flow', 
+            'other_operating_income', 'other_operating_expenses',
+            'interest_expense', 'finance_income', 'finance_cost',
+            'share_profit_associate', 'share_profit_jv', 'final_tax_expense',
+            'other_non_operating_income', 'other_non_operating_expense',
+            'depreciation', 'depreciation_ppe', 'depreciation_rou', 'amortization_intangible', 'depletion', 'da_total',
+            'operating_cash_flow', 'investing_cash_flow', 
             'financing_cash_flow', 'capex', 'free_cash_flow'
         ];
 
@@ -862,28 +871,88 @@ class BuildTerminalDataCommand extends Command
             if ($revVal !== null && $revVal < 0) $revVal = 0;
 
             $gpVal = $getStandaloneVal($f, 'gross_profit');
-            $opVal = $getStandaloneVal($f, 'operating_profit');
             $niVal = $getStandaloneVal($f, 'net_profit');
             $ebtValRaw = $getStandaloneVal($f, 'profit_before_tax');
 
-            $sellEx = abs((float)($getStandaloneVal($f, 'selling_expenses') ?? 0));
-            $gaEx = abs((float)($getStandaloneVal($f, 'general_admin_expenses') ?? 0));
-            if ($opVal === null && $gpVal !== null && ($sellEx > 0 || $gaEx > 0)) {
-                $opVal = round($gpVal - $sellEx - $gaEx, 2);
+            // EBITDA Engine V2 Helper Closures
+            $asExpense = fn($v) => $v === null ? null : abs((float)$v);
+            $asIncome = fn($v) => $v === null ? null : abs((float)$v);
+            $asSigned = fn($v) => $v === null ? null : (float)$v;
+
+            // 1. D&A Aggregator
+            $daTotal = $getStandaloneVal($f, 'da_total');
+            if ($daTotal !== null) {
+                $daTotal = abs((float)$daTotal);
+            } else {
+                $depPpe = $asExpense($getStandaloneVal($f, 'depreciation_ppe'));
+                $depRou = $asExpense($getStandaloneVal($f, 'depreciation_rou'));
+                $depAmort = $asExpense($getStandaloneVal($f, 'amortization_intangible'));
+                $depDepletion = $asExpense($getStandaloneVal($f, 'depletion'));
+                $depFallback = $asExpense($getStandaloneVal($f, 'depreciation'));
+
+                $parts = [$depPpe, $depRou, $depAmort, $depDepletion];
+                $available = array_filter($parts, fn($v) => $v !== null);
+                if (count($available) > 0) {
+                    $daTotal = array_sum($available);
+                } elseif ($depFallback !== null) {
+                    $daTotal = $depFallback;
+                } else {
+                    $daTotal = null;
+                }
+            }
+            $depreciationVal = $daTotal;
+
+            // 2. Operating EBIT Hierarchy
+            // Priority 1: reported operating profit
+            $operatingEbit = $asSigned($getStandaloneVal($f, 'operating_profit'));
+
+            // Priority 2: reconstruct from operating lines
+            if ($operatingEbit === null) {
+                $gp = $asSigned($getStandaloneVal($f, 'gross_profit'));
+                $sell = $asExpense($getStandaloneVal($f, 'selling_expenses'));
+                $ga = $asExpense($getStandaloneVal($f, 'general_admin_expenses'));
+                $opInc = $asIncome($getStandaloneVal($f, 'other_operating_income'));
+                $opExp = $asExpense($getStandaloneVal($f, 'other_operating_expenses'));
+
+                $hasOperatingComponents = ($gp !== null && $sell !== null && $ga !== null);
+                if ($hasOperatingComponents) {
+                    $operatingEbit = $gp - $sell - $ga + ($opInc ?? 0) - ($opExp ?? 0);
+                }
             }
 
-            $ebtVal = $ebtValRaw !== null ? $ebtValRaw : ($opVal !== null ? $opVal : $niVal);
+            // Priority 3: reconstruct from PBT only when bridge is complete
+            if ($operatingEbit === null) {
+                $pbt = $asSigned($getStandaloneVal($f, 'profit_before_tax'));
+                $finCost = $asExpense($getStandaloneVal($f, 'finance_cost') ?? $getStandaloneVal($f, 'interest_expense'));
+                $finInc = $asIncome($getStandaloneVal($f, 'finance_income'));
+                $assoc = $asSigned($getStandaloneVal($f, 'share_profit_associate'));
+                $jv = $asSigned($getStandaloneVal($f, 'share_profit_jv'));
+                $finalTax = $asExpense($getStandaloneVal($f, 'final_tax_expense'));
+                $nonOpInc = $asIncome($getStandaloneVal($f, 'other_non_operating_income'));
+                $nonOpExp = $asExpense($getStandaloneVal($f, 'other_non_operating_expense'));
+
+                $completePbtBridge = ($pbt !== null && $finCost !== null);
+                if ($completePbtBridge) {
+                    $operatingEbit = $pbt + $finCost - ($finInc ?? 0) - ($assoc ?? 0) - ($jv ?? 0) + ($finalTax ?? 0) - ($nonOpInc ?? 0) + ($nonOpExp ?? 0);
+                }
+            }
+
+            $opVal = $operatingEbit !== null ? round($operatingEbit, 2) : null;
+            $ebtVal = $ebtValRaw !== null ? round($ebtValRaw, 2) : ($opVal !== null ? $opVal : $niVal);
+
+            // 3. EBITDA Calculation (Normalized)
+            $ebitdaCalculated = ($operatingEbit !== null && $daTotal !== null)
+                ? round($operatingEbit + $daTotal, 2)
+                : null;
+            $ebitdaReported = $asSigned($getStandaloneVal($f, 'ebitda_reported') ?? $getStandaloneVal($f, 'ebitda'));
+
+            // Calculated standardized EBITDA first; reported only as fallback.
+            $ebitdaNormalized = $ebitdaCalculated !== null ? $ebitdaCalculated : $ebitdaReported;
+            $ebitdaVal = $ebitdaNormalized;
+
+            $sellEx = abs((float)($getStandaloneVal($f, 'selling_expenses') ?? 0));
+            $gaEx = abs((float)($getStandaloneVal($f, 'general_admin_expenses') ?? 0));
             $interestExpense = abs((float)($getStandaloneVal($f, 'interest_expense') ?? 0));
-            $depreciationVal = abs((float)($getStandaloneVal($f, 'depreciation') ?? 0));
-
-            $baseForEbitda = ($opVal !== null && $opVal != 0) 
-                ? $opVal 
-                : (($ebtVal !== null && $ebtVal != 0) ? ($ebtVal + $interestExpense) : ($niVal ?? 0));
-
-            $ebitdaValStored = $getStandaloneVal($f, 'ebitda');
-            $ebitdaValCalculated = round($baseForEbitda + $depreciationVal, 2);
-            $ebitdaVal = max($ebitdaValCalculated, $ebitdaValStored ?? 0);
-            if ($ebitdaVal <= 0) $ebitdaVal = $niVal ?? 0;
 
             $poValRaw = $getStandaloneVal($f, 'net_profit_parent');
             $poVal = $poValRaw !== null ? $poValRaw : $niVal;
@@ -981,6 +1050,19 @@ class BuildTerminalDataCommand extends Command
             $fItem = $allFinConverted[$k];
             $year = $fItem->year;
             $qNum = $getQuarterNum($fItem);
+
+            // Strict 4-discrete quarters summation for EBITDA (never annualize YTD for EBITDA)
+            if ($fld === 'ebitda') {
+                $sum = 0.0; $y = (int)$year; $q = $qNum;
+                for ($i = 0; $i < 4; $i++) {
+                    $v = $standaloneMap[$y][$q]['ebitda'] ?? null;
+                    if ($v === null) return null;
+                    $sum += (float)$v;
+                    $q--;
+                    if ($q < 1) { $q = 4; $y--; }
+                }
+                return round($sum, 2);
+            }
 
             $ytdCurr = isset($qByYear[$year][$qNum]->$fld) && $qByYear[$year][$qNum]->$fld !== null ? (float)$qByYear[$year][$qNum]->$fld : null;
             $ytdPrev = isset($qByYear[$year - 1][$qNum]->$fld) && $qByYear[$year - 1][$qNum]->$fld !== null ? (float)$qByYear[$year - 1][$qNum]->$fld : null;

@@ -12731,11 +12731,11 @@ function drawIncome(code) {
   if (!FCH.is) FCH.is = AvMini(cv, { minBar: 54, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%',
     onInfo: i => { if (FCH._is) FCH._is(i); } });
   const M = {
-    rev_q: ['Revenue', F.rev_q || F.rev],
-    gp_q: ['Gross Profit', F.gp_q || F.gp],
-    ni_q: ['Net Profit', F.ni_q || F.ni || F.po_q || F.po],
-    ebitda_q: ['EBITDA', F.ebitda_q || F.ebitda || F.ebt_q || F.ebt || F.op]
-  }[FCH.isM] || ['Revenue', F.rev_q || F.rev];
+    rev_q: ['Revenue', F.rev_q ?? F.rev ?? null],
+    gp_q: ['Gross Profit', F.gp_q ?? F.gp ?? null],
+    ni_q: ['Net Profit', F.ni_q ?? F.ni ?? F.po_q ?? F.po ?? null],
+    ebitda_q: ['EBITDA', F.ebitda_q ?? F.ebitda ?? null]
+  }[FCH.isM] || ['Revenue', F.rev_q ?? F.rev ?? null];
 
   let rawBase = (M && Array.isArray(M[1])) ? M[1] : null;
   let base = rawBase ? [...rawBase] : null;
@@ -12744,7 +12744,7 @@ function drawIncome(code) {
       if ((FCH.isM === 'rev_q' || FCH.isM === 'gp_q') && base[i] !== null && base[i] < 0) {
         base[i] = 0;
       }
-      if (base[i] === null || base[i] === undefined || base[i] === 0 || base[i] === '0') {
+      if (base[i] === null || base[i] === undefined || base[i] === '' || isNaN(base[i])) {
         base[i] = null;
       }
     }
