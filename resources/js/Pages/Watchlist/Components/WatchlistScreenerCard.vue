@@ -133,8 +133,8 @@ const [badgeCls, badgeLabel] = computed(() => {
     border-radius: 4px;
 }
 .p1 { background: rgba(70, 196, 110, 0.12); color: #46C46E; }
-.p2 { background: #1C1C1C; color: #7C7C76; }
-.p3 { background: rgba(217, 155, 62, 0.12); color: #D99B3E; }
+.p2 { background: #4e4e4e; color: #fafafa; }
+.p3 { background: rgba(217, 155, 62, 0.12); color: #d93e3e; }
 
 .mech {
     font-size: 9.5px;
