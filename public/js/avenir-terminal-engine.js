@@ -5093,9 +5093,7 @@ function drawSMI(code) {
         `Serentak \u22653 broker: ${serentak} dari 20 hari (biasanya \u00b1${serentakNormal ? serentakNormal.toFixed(1) : '\u2014'})<br><b>${bacaPenampung}</b><br><span style="color:#7a808c">Indikasi dari pola transaksi, bukan kode broker</span></span></div>` +
       `<div><span class="k">Beban inventory \u00b7 DTE</span><span class="v" style="color:${dteB >= 20 ? C.amb : 'inherit'}">${akhir.inv > 0 ? '\u00b1' + hr(akhir.dte.base) + ' hari' : '\u2014'}</span>` +
         `<span class="s">Rentang ${hr(akhir.dte.fast)}\u2013${hr(akhir.dte.slow)} hari, 5 sesi lalu \u00b1${hr(akhir.dteLalu)} \u00b7 ${bacaDte}<br>Inventory \u00b1${nf(akhir.inv)} lot (${akhir.inv > 0 && n > 5 ? (invT === 'naik' ? '+' : '') + nf(akhir.inv - R[n - 6].inv) + ' lot dalam 5 sesi' : '5 sesi lalu \u00b1' + nf(R[Math.max(0, n - 6)].inv)})<br>Average cost ${nf(akhir.cost)}${akhir.cost > 0 ? ' (harga ' + pc((px / akhir.cost - 1) * 100, 1) + ')' : ''}</span></div>` +
-      `<div><span class="k">Arus asing \u00b7 20 sesi</span><span class="v" style="color:${asing20 != null && asing20 >= 0 ? C.grn : asing20 != null ? C.red : C.mut}">${asing20 != null ? 'Net ' + (asing20 >= 0 ? 'beli' : 'jual') + ' ' + Math.abs(asing20).toFixed(0) + '% ADV' : 'Data belum ada'}</span>` +
-        `<span class="s">Porsi asing di volume ${porsiAsing != null ? porsiAsing.toFixed(0) + '% (60 sesi)' : '\u2014'}<br>` +
-        `${asingPakai ? 'Ikut dipakai sebagai penguat bacaan' : 'Porsi asing kecil; tidak dipakai untuk bacaan'}<br><span style="color:#7a808c">Data investor asing bursa, bukan kode broker</span></span></div>` +
+
     `</div>` + (R.putus ? `<div class="sme-fakta" style="width:100%;color:${C.amb}">Riwayat broker summary terputus ${tg(R.putus.dari)} \u2013 ${tg(R.putus.sampai)}; LPM dihitung sejak ${tg(R[0].d)}.</div>` : '') +
     ((R.celah || []).length ? `<div class="sme-fakta" style="width:100%;color:${C.amb}">Broker summary kosong ${R.celah.map(c => tg(c.dari) + ' \u2013 ' + tg(c.sampai) + ' (' + c.sesi + ' sesi)').join('; ')}; garis LPM tersambung melewati celah.</div>` : '');
 
@@ -5217,7 +5215,7 @@ function drawSMI(code) {
           tooltip: { enabled: false } 
         },
         scales: {
-          x: { ...grid, offset: true, min: Math.max(0, lab.length - (sempit ? 45 : 90)), max: lab.length - 1, ticks: { ...grid.ticks, font: { size: sempit ? 8.5 : 10 }, maxRotation: 0, autoSkip: true, maxTicksLimit: sempit ? 4 : 8, callback: v => labPendek[v] } },
+          x: { ...grid, offset: true, min: Math.max(0, lab.length - (sempit ? 45 : 90)), ticks: { ...grid.ticks, font: { size: sempit ? 8.5 : 10 }, maxRotation: 0, autoSkip: true, maxTicksLimit: sempit ? 4 : 8, callback: v => labPendek[v] } },
           y: { ...grid, position: 'left', stack: 'smi', stackWeight: BW.px, weight: 3, min: yMin, max: yHi, afterFit: sc => { sc.width = LBR_KIRI; },
             afterBuildTicks: sc => { sc.ticks = _smeRapi(sc.ticks, yLo); }, ticks: { ...grid.ticks, font: { size: sempit ? 8.5 : 10 }, maxTicksLimit: sempit ? 6 : 9, callback: v => nf(v) } },
           yI: { ...gTipis, display: ADA_I, position: 'left', stack: 'smi', stackWeight: BW.int, weight: 2, min: -MxI, max: MxI, afterFit: sc => { sc.width = LBR_KIRI; },
