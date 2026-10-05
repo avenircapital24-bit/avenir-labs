@@ -5114,63 +5114,7 @@ function drawSMI(code) {
     let s0 = null; R2.forEach((r, k) => { if (r.sw && s0 == null) s0 = k; if ((!r.sw || k === R2.length - 1) && s0 != null) { const e = r.sw ? k : k - 1;
       const x0 = x.getPixelForValue(s0) - w / 2, x1 = x.getPixelForValue(e) + w / 2; ctx.fillRect(Math.max(a.left, x0), a.top, Math.min(a.right, x1) - Math.max(a.left, x0), a.height); s0 = null; } });
     ctx.restore(); } };
-    const smePriceLine = {
-      id: 'smePriceLine',
-      afterDatasetsDraw(ch) {
-        const x = ch.scales.x, y = ch.scales.y, ctx = ch.ctx, a = ch.chartArea;
-        const lastIndex = R2.length - 1;
-        if (lastIndex < 0) return;
-        const lastPrice = P.c[R2[lastIndex].i];
-        const py = Math.round(y.getPixelForValue(lastPrice)) + 0.5;
-        
-        ctx.save();
-        ctx.beginPath();
-        ctx.setLineDash([4, 4]);
-        ctx.strokeStyle = '#22c98d';
-        ctx.lineWidth = 1;
-        ctx.moveTo(a.left, py);
-        ctx.lineTo(a.right, py);
-        ctx.stroke();
-        
-        const txt = nf(lastPrice);
-        ctx.font = "bold 10px 'IBM Plex Mono', monospace";
-        const tw = ctx.measureText(txt).width;
-        const pad = 6;
-        const boxW = tw + pad * 2;
-        const boxH = 20;
-        
-        ctx.setLineDash([]);
-        ctx.fillStyle = '#22c98d';
-        ctx.fillRect(a.right, py - boxH / 2, boxW, boxH);
-        
-        ctx.fillStyle = '#090b0a';
-        ctx.textBaseline = 'middle';
-        ctx.textAlign = 'center';
-        ctx.fillText(txt, a.right + boxW / 2, py + 1);
-        ctx.restore();
-      }
-    };
-    const smeMinLabel = {
-      id: 'smeMinLabel',
-      afterDatasetsDraw(ch) {
-        const x = ch.scales.x, y = ch.scales.y, ctx = ch.ctx;
-        let minVal = Infinity, minIdx = -1;
-        R2.forEach((r, k) => {
-          const c = P.c[r.i];
-          if (c < minVal) { minVal = c; minIdx = k; }
-        });
-        if (minIdx < 0) return;
-        const px = x.getPixelForValue(minIdx);
-        const py = y.getPixelForValue(minVal);
-        ctx.save();
-        ctx.font = "bold 10px 'IBM Plex Mono', monospace";
-        ctx.fillStyle = '#22c98d';
-        ctx.textBaseline = 'top';
-        ctx.textAlign = 'center';
-        ctx.fillText(nf(minVal), px, py + 4);
-        ctx.restore();
-      }
-    };
+
   const T = SMEL.tampil;
   document.querySelectorAll('#smeChip button').forEach(b => b.setAttribute('aria-pressed', T[b.dataset.l] ? 'true' : 'false'));
   /* intensitas harian = tekanan kelompok per hari (% ADV). Pekat bila menyimpang > 1 simpangan baku
@@ -5241,15 +5185,7 @@ function drawSMI(code) {
       ctx.beginPath(); ctx.moveTo(xx, a.top); ctx.lineTo(xx, a.bottom); ctx.stroke(); ctx.restore(); } };
     SMIX.charts.push(new Chart($('smePx'), {
       data: { labels: lab, datasets: [
-        { type: 'line', data: R2.map(r => P.c[r.i]), yAxisID: 'y', borderColor: '#22c98d', borderWidth: 2, fill: true, backgroundColor: (ctx) => {
-            const chart = ctx.chart;
-            const {ctx: c, chartArea} = chart;
-            if (!chartArea) return null;
-            let gradient = c.createLinearGradient(0, chartArea.bottom, 0, chartArea.top);
-            gradient.addColorStop(0, 'rgba(34,201,141,0.02)');
-            gradient.addColorStop(1, 'rgba(34,201,141,0.3)');
-            return gradient;
-        }, pointRadius: 0, pointHoverRadius: 0, order: 9 },
+        { type: 'line', data: R2.map(r => P.c[r.i]), yAxisID: 'y', borderColor: 'transparent', backgroundColor: 'transparent', pointRadius: 0, pointHoverRadius: 0, order: 9 },
         { type: 'line', data: R2.map(r => r.m20), borderColor: 'rgba(242,193,78,.9)', borderWidth: 1, pointRadius: 0, tension: .2, yAxisID: 'y', hidden: !T.ma, order: 5 },
         { type: 'line', data: R2.map(r => r.m60), borderColor: 'rgba(183,148,246,.9)', borderWidth: 1, borderDash: [4, 3], pointRadius: 0, tension: .2, yAxisID: 'y', hidden: !T.ma, order: 5 },
         { type: 'line', data: R2.map(r => r.cost), borderColor: C.avg, borderWidth: 1, pointRadius: 0, tension: .1, spanGaps: false, yAxisID: 'y', hidden: !T.avg, order: 2 },
@@ -5261,7 +5197,7 @@ function drawSMI(code) {
         { type: 'line', data: iv, yAxisID: 'yV', hidden: !ADA_V, borderColor: C.lpm, backgroundColor: 'rgba(47,181,165,.16)', fill: 'origin', borderWidth: 1, pointRadius: 0, stepped: true, order: 7 },
         { type: 'line', data: cs, yAxisID: 'yVR', hidden: !ADA_V, borderColor: '#e8873a', borderWidth: 1, borderDash: [3, 2], pointRadius: 0, stepped: true, spanGaps: false, order: 7 } ] },
       options: { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
-        layout: { padding: { top: 2, right: 34 } },
+        layout: { padding: { top: 2 } },
         plugins: { zoom: { pan: { enabled: true, mode: 'x' }, zoom: { wheel: { enabled: true }, pinch: { enabled: true }, mode: 'x' } }, legend: { display: false }, tooltip: { displayColors: false, filter: it => it.datasetIndex === 0, callbacks: {
           title: it => lab[it[0].dataIndex],
           label: it => { const k = it.dataIndex, r = R2[k], s5 = k >= 5 ? r.lpm - R2[k - 5].lpm : null;
@@ -5273,19 +5209,19 @@ function drawSMI(code) {
               'Inventory \u00b1' + nf(r.inv || 0) + ' lot \u00b7 waktu keluar ' + (r.inv > 0 ? '\u00b1' + hr(r.dte.base) + ' hari' : '\u2014')]; } } } },
         scales: {
           x: { ...grid, ticks: { ...grid.ticks, font: { size: sempit ? 8.5 : 10 }, maxRotation: 0, autoSkip: true, maxTicksLimit: sempit ? 4 : 8, callback: v => labPendek[v] } },
-          y: { ...grid, position: 'right', stack: 'smiR', stackWeight: BW.px, weight: 3, min: yMin, max: yHi, afterFit: sc => { sc.width = LBR_KANAN; },
+          y: { ...grid, position: 'left', stack: 'smi', stackWeight: BW.px, weight: 3, min: yMin, max: yHi, afterFit: sc => { sc.width = LBR_KIRI; },
             afterBuildTicks: sc => { sc.ticks = _smeRapi(sc.ticks, yLo); }, ticks: { ...grid.ticks, font: { size: sempit ? 8.5 : 10 }, maxTicksLimit: sempit ? 6 : 9, callback: v => nf(v) } },
           yI: { ...gTipis, display: ADA_I, position: 'left', stack: 'smi', stackWeight: BW.int, weight: 2, min: -MxI, max: MxI, afterFit: sc => { sc.width = LBR_KIRI; },
             afterBuildTicks: sc => { let t = tingkat.slice(); while (t.length > 2) t = t.filter((_, q) => (t.length - 1 - q) % 2 === 0); sc.ticks = [0].concat(...t.map(k => [Math.log2(1 + k), -Math.log2(1 + k)])).sort((a, b) => a - b).map(v => ({ value: v })); },
             ticks: { ...grid.ticks, autoSkip: false, font: { size: sempit ? 8 : 9.5 }, callback: v => { if (Math.abs(v) < 1e-9) return '0'; const k = Math.round(Math.pow(2, Math.abs(v)) - 1); return (v > 0 ? '+' : '\u2212') + k + '\u00d7'; } } },
           yV: { ...gTipis, display: ADA_V, position: 'left', stack: 'smi', stackWeight: BW.inv, weight: 1, min: 0, max: Math.max(10, ...iv) * 1.32, afterFit: sc => { sc.width = LBR_KIRI; }, afterBuildTicks: sc => { sc.ticks = sc.ticks.filter(t => t.value <= sc.max * .9); },
             ticks: { ...grid.ticks, font: { size: sempit ? 8 : 9.5 }, maxTicksLimit: 3, callback: v => v >= 1000 ? nf(v / 1000, v >= 1e4 ? 0 : 1) + 'rb' : nf(v) } },
-          y1: { position: 'left', stack: 'smi', stackWeight: BW.px, weight: 1, display: true, min: y1Lo, max: y1Hi, grid: { display: false }, border: { color: '#22252c' }, afterFit: sc => { sc.width = LBR_KIRI; },
+          y1: { position: 'right', stack: 'smiR', stackWeight: BW.px, weight: 1, display: true, min: y1Lo, max: y1Hi, grid: { display: false }, border: { color: '#22252c' }, afterFit: sc => { sc.width = LBR_KANAN; },
             afterBuildTicks: sc => { sc.ticks = _smeRapi(sc.ticks, lLo - lPad); }, ticks: { display: T.lpm, color: C.lpm, font: { size: sempit ? 8.5 : 10 }, maxTicksLimit: 5, callback: v => (v > 0 ? '+' : '') + Math.round(v) } },
           yIR: { position: 'right', stack: 'smiR', stackWeight: BW.int, weight: 2, display: ADA_I, grid: { display: false }, border: { color: '#22252c' }, ticks: { display: false }, afterFit: sc => { sc.width = LBR_KANAN; } },
           yVR: { position: 'right', stack: 'smiR', stackWeight: BW.inv, weight: 3, display: ADA_V, grid: { display: false }, border: { color: '#22252c' }, min: csAda.length ? Math.min(...csAda) * .85 : 0, max: csAda.length ? Math.max(...csAda) * 1.35 : 1, afterFit: sc => { sc.width = LBR_KANAN; }, afterBuildTicks: sc => { sc.ticks = sc.ticks.filter(t => t.value <= sc.max * .82 && t.value > sc.min + (sc.max - sc.min) * .12); },
             ticks: { display: csAda.length > 0, color: '#e8873a', font: { size: sempit ? 8 : 9.5 }, maxTicksLimit: 3, callback: v => v >= 1000 ? nf(v / 1000, (v % 1000 === 0 || v >= 1e4) ? 0 : 1) + 'rb' : nf(v) } } } },
-      plugins: [arsir, smePriceLine, smeMinLabel, pitaFase, labelDow, panel, silang]
+      plugins: [arsir, candle, pitaFase, labelDow, panel, silang]
     }));
   }
   const rata = R.reduce((a, r) => a + r.nb, 0) / n, nPot = R.filter(r => r.dipotongW).length;
