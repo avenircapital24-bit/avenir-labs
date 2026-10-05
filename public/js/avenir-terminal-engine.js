@@ -12630,7 +12630,7 @@ const _fmtM = v => {
     const t = num / 1000;
     return t.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + 'T';
   }
-  return num.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + 'M';
+  return num.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + 'B';
 };
 const _nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
 

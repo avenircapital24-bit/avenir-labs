@@ -704,10 +704,10 @@ class BuildTerminalDataCommand extends Command
                     $rowScale = 1e6;
                 } elseif ($anchorVal >= 1e15) {
                     $rowScale = 1e12; // Scaled full IDR
-                } elseif ($anchorVal >= 1e11) {
-                    $rowScale = 1e9;  // Full IDR
-                } elseif ($anchorVal >= 1e7) {
-                    $rowScale = 1e3;  // Jutaan IDR
+                } elseif ($anchorVal >= 1e10) {
+                    $rowScale = 1e9;  // Full IDR (>= 10 Miliar Full Rupiah)
+                } elseif ($anchorVal >= 1e4) {
+                    $rowScale = 1e3;  // Jutaan IDR (>= 10 Miliar dalam Jutaan IDR)
                 } else {
                     $rowScale = 1.0;  // Miliaran IDR
                 }
@@ -741,7 +741,7 @@ class BuildTerminalDataCommand extends Command
                         $fAbs = abs($f);
                         if ($fAbs >= 1e15 && $rowScale < 1e12) {
                             $fClone->$fld = round($f / 1e12, 2);
-                        } elseif ($fAbs >= 1e11 && $rowScale < 1e9) {
+                        } elseif ($fAbs >= 1e10 && $rowScale < 1e9) {
                             $fClone->$fld = round($f / 1e9, 2);
                         } else {
                             $fClone->$fld = round($f / $rowScale, 2);
