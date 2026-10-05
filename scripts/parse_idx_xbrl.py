@@ -160,18 +160,24 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
     total_bank_income = (interest_income or 0) + (sharia_income or 0)
     total_bank_expense = abs(interest_expense or 0) + abs(sharia_expense or 0)
 
-    if total_bank_income > 0:
+    std_revenue = get_val_exact(is_items, [
+        'Jumlah pendapatan operasional', 'Jumlah pendapatan',
+        'Penjualan dan pendapatan usaha', 'Pendapatan usaha', 'Pendapatan operasional',
+        'Total operating income', 'Total revenue', 'Operating income', 'Penjualan', 'Sales and revenue'
+    ])
+    std_gross_profit = get_val_exact(is_items, ['Jumlah laba bruto', 'Laba bruto', 'Total gross profit', 'Gross profit'])
+
+    if std_revenue is not None and std_revenue > 0:
+        revenue = std_revenue
+        gross_profit = std_gross_profit
+    elif total_bank_income > 0:
         revenue = total_bank_income
         gross_profit = total_bank_income - total_bank_expense
         if interest_expense is None and total_bank_expense > 0:
             interest_expense = total_bank_expense
     else:
-        revenue = get_val_exact(is_items, [
-            'Jumlah pendapatan operasional', 'Jumlah pendapatan',
-            'Penjualan dan pendapatan usaha', 'Pendapatan usaha', 'Pendapatan operasional',
-            'Total operating income', 'Total revenue', 'Operating income', 'Penjualan'
-        ])
-        gross_profit = get_val_exact(is_items, ['Jumlah laba bruto', 'Laba bruto'])
+        revenue = std_revenue
+        gross_profit = std_gross_profit
 
     op_profit = get_val_exact(is_items, [
         'Jumlah laba operasional', 'Jumlah laba (rugi) operasional', 'Jumlah laba (rugi) usaha',
