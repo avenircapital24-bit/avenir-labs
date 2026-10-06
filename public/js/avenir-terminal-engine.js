@@ -3853,7 +3853,7 @@ function refreshSelect2Options() {
      daily:[{date, brokers:[{code,bval,sval,blot,slot,bfreq,sfreq,bavg,savg}]}],
      foreign:[{date,net}] }                                                            */
 
-const BROKER_REG={"AD": {"name": "Sukadana Prima Sekuritas", "origin": "domestic", "cohort": "mixed"}, "AF": {"name": "Harita Kencana Sekuritas", "origin": "domestic", "cohort": "mixed"}, "AG": {"name": "Kiwoom Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "AH": {"name": "Shinhan Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "AI": {"name": "Kay Hian Sekuritas", "origin": "foreign", "cohort": "institutional"}, "AK": {"name": "UBS Sekuritas Indonesia", "origin": "foreign", "cohort": "institutional"}, "AO": {"name": "ERDIKHA ELIT SEKURITAS", "origin": "domestic", "cohort": "mixed"}, "AP": {"name": "Pacific Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "AR": {"name": "Binaartha Sekuritas", "origin": "domestic", "cohort": "mixed"}, "AT": {"name": "Phintraco Sekuritas", "origin": "domestic", "cohort": "mixed"}, "AZ": {"name": "Sucor Sekuritas", "origin": "domestic", "cohort": "retail"}, "BB": {"name": "Verdhana Sekuritas Indonesia", "origin": "domestic", "cohort": "bumn"}, "BF": {"name": "Inti Fikasa Sekuritas", "origin": "domestic", "cohort": "mixed"}, "BK": {"name": "J.P. Morgan Sekuritas Indonesia", "origin": "foreign", "cohort": "institutional"}, "BQ": {"name": "Korea Investment and Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "BR": {"name": "Trust Sekuritas", "origin": "domestic", "cohort": "mixed"}, "BS": {"name": "Equity Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "CC": {"name": "MANDIRI SEKURITAS", "origin": "domestic", "cohort": "bumn"}, "CD": {"name": "Mega Capital Sekuritas", "origin": "domestic", "cohort": "mixed"}, "CP": {"name": "KB Valbury Sekuritas", "origin": "domestic", "cohort": "retail"}, "DD": {"name": "Makindo Sekuritas", "origin": "domestic", "cohort": "mixed"}, "DH": {"name": "SINARMAS SEKURITAS", "origin": "domestic", "cohort": "mixed"}, "DP": {"name": "DBS Vickers Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "DR": {"name": "RHB Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "DU": {"name": "KAF Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "DX": {"name": "Bahana Sekuritas", "origin": "domestic", "cohort": "mixed"}, "EL": {"name": "Evergreen Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "EP": {"name": "MNC Sekuritas", "origin": "domestic", "cohort": "mixed"}, "ES": {"name": "EKOKAPITAL SEKURITAS", "origin": "domestic", "cohort": "mixed"}, "FO": {"name": "Forte Global Sekuritas", "origin": "domestic", "cohort": "mixed"}, "FS": {"name": "Yuanta Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "FZ": {"name": "Waterfront Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "GA": {"name": "BNC Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "GI": {"name": "Webull Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "GR": {"name": "PANIN SEKURITAS Tbk.", "origin": "domestic", "cohort": "mixed"}, "HD": {"name": "KGI Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "HP": {"name": "Henan Putihrai Sekuritas", "origin": "domestic", "cohort": "mixed"}, "IC": {"name": "Integrity Capital Sekuritas", "origin": "domestic", "cohort": "mixed"}, "ID": {"name": "Anugerah Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "IF": {"name": "SAMUEL SEKURITAS INDONESIA", "origin": "domestic", "cohort": "mixed"}, "IH": {"name": "Indo Harvest Sekuritas", "origin": "domestic", "cohort": "mixed"}, "II": {"name": "Danatama Makmur Sekuritas", "origin": "domestic", "cohort": "mixed"}, "IN": {"name": "INVESTINDO NUSANTARA SEKURITA", "origin": "domestic", "cohort": "mixed"}, "IT": {"name": "INTI TELADAN SEKURITAS", "origin": "domestic", "cohort": "mixed"}, "IU": {"name": "Indo Capital Sekuritas", "origin": "domestic", "cohort": "mixed"}, "KI": {"name": "Ciptadana Sekuritas Asia", "origin": "domestic", "cohort": "mixed"}, "KK": {"name": "Phillip Sekuritas Indonesia", "origin": "domestic", "cohort": "retail"}, "KZ": {"name": "CLSA Sekuritas Indonesia", "origin": "foreign", "cohort": "institutional"}, "LG": {"name": "Trimegah Sekuritas Indonesia Tbk.", "origin": "foreign", "cohort": "institutional"}, "LS": {"name": "Reliance Sekuritas Indonesia Tbk.", "origin": "domestic", "cohort": "mixed"}, "MG": {"name": "Semesta Indovest Sekuritas", "origin": "domestic", "cohort": "mixed"}, "MI": {"name": "Victoria Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "MU": {"name": "Minna Padi Investama Sekuritas", "origin": "domestic", "cohort": "mixed"}, "NI": {"name": "BNI Sekuritas", "origin": "domestic", "cohort": "bumn"}, "OD": {"name": "BRI Danareksa Sekuritas", "origin": "foreign", "cohort": "bumn"}, "OK": {"name": "NET SEKURITAS", "origin": "domestic", "cohort": "mixed"}, "PC": {"name": "FAC Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "PD": {"name": "Indo Premier Sekuritas", "origin": "domestic", "cohort": "retail"}, "PF": {"name": "Danasakti Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "PG": {"name": "Panca Global Sekuritas", "origin": "domestic", "cohort": "mixed"}, "PI": {"name": "Magenta Kapital Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "PO": {"name": "Pilarmas Investindo Sekuritas", "origin": "domestic", "cohort": "mixed"}, "PP": {"name": "Aldiracita Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "QA": {"name": "Tuntun Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "RB": {"name": "Ina Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "RF": {"name": "Buana Capital Sekuritas", "origin": "domestic", "cohort": "mixed"}, "RG": {"name": "Profindo Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "RO": {"name": "Pluang Maju Sekuritas", "origin": "domestic", "cohort": "mixed"}, "RS": {"name": "Yulie Sekuritas Indonesia Tbk.", "origin": "domestic", "cohort": "mixed"}, "RX": {"name": "Macquarie Sekuritas Indonesia", "origin": "foreign", "cohort": "institutional"}, "SA": {"name": "Elit Sukses Sekuritas", "origin": "domestic", "cohort": "mixed"}, "SF": {"name": "Surya Fajar Sekuritas", "origin": "domestic", "cohort": "mixed"}, "SH": {"name": "Artha Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "SQ": {"name": "BCA Sekuritas", "origin": "domestic", "cohort": "retail"}, "SS": {"name": "Supra Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "TF": {"name": "Laba Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "TP": {"name": "OCBC Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "TS": {"name": "Dwidana Sakti Sekuritas", "origin": "domestic", "cohort": "mixed"}, "XA": {"name": "NH Korindo Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "XC": {"name": "Ajaib Sekuritas Asia", "origin": "domestic", "cohort": "retail"}, "XL": {"name": "Stockbit Sekuritas Digital", "origin": "domestic", "cohort": "retail"}, "YB": {"name": "Yakin Bertumbuh Sekuritas", "origin": "domestic", "cohort": "mixed"}, "YJ": {"name": "Lotus Andalan Sekuritas", "origin": "domestic", "cohort": "mixed"}, "YO": {"name": "Amantara Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "YP": {"name": "Mirae Asset Sekuritas Indonesia", "origin": "domestic", "cohort": "retail"}, "YU": {"name": "CGS International Sekuritas Indonesia", "origin": "foreign", "cohort": "institutional"}, "ZP": {"name": "Maybank Sekuritas Indonesia", "origin": "foreign", "cohort": "institutional"}, "ZR": {"name": "Bumiputera Sekuritas", "origin": "domestic", "cohort": "mixed"}};
+const BROKER_REG={"AD":{"name":"Sukadana Prima Sekuritas","origin":"domestic","cohort":"institutional"},"AF":{"name":"Harita Kencana Sekuritas","origin":"domestic","cohort":"mixed"},"AG":{"name":"Kiwoom Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"AH":{"name":"Shinhan Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"AI":{"name":"Kay Hian Sekuritas","origin":"foreign","cohort":"institutional"},"AK":{"name":"UBS Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"AO":{"name":"Erdikha Elit Sekuritas","origin":"domestic","cohort":"mixed"},"AP":{"name":"Pacific Sekuritas Indonesia","origin":"domestic","cohort":"unknown"},"AR":{"name":"Binaartha Sekuritas","origin":"domestic","cohort":"institutional"},"AT":{"name":"Phintraco Sekuritas","origin":"domestic","cohort":"mixed"},"AZ":{"name":"Sucor Sekuritas","origin":"domestic","cohort":"mixed"},"BB":{"name":"Verdhana Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"BF":{"name":"Inti Fikasa Sekuritas","origin":"domestic","cohort":"mixed"},"BK":{"name":"J.P. Morgan Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"BQ":{"name":"Korea Investment and Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"BR":{"name":"Trust Sekuritas","origin":"domestic","cohort":"mixed"},"BS":{"name":"Equity Sekuritas Indonesia","origin":"domestic","cohort":"mixed"},"CC":{"name":"Mandiri Sekuritas","origin":"bumn","cohort":"mixed"},"CD":{"name":"Mega Capital Sekuritas","origin":"domestic","cohort":"mixed"},"CP":{"name":"KB Valbury Sekuritas","origin":"foreign","cohort":"institutional"},"DD":{"name":"Makindo Sekuritas","origin":"domestic","cohort":"retail"},"DH":{"name":"Sinarmas Sekuritas","origin":"domestic","cohort":"mixed"},"DP":{"name":"DBS Vickers Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"DR":{"name":"RHB Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"DU":{"name":"KAF Sekuritas Indonesia","origin":"domestic","cohort":"institutional"},"DX":{"name":"Bahana Sekuritas","origin":"bumn","cohort":"mixed"},"EL":{"name":"Evergreen Sekuritas Indonesia","origin":"domestic","cohort":"mixed"},"EP":{"name":"MNC Sekuritas","origin":"domestic","cohort":"mixed"},"ES":{"name":"Ekokapital Sekuritas","origin":"domestic","cohort":"mixed"},"FO":{"name":"Forte Global Sekuritas","origin":"domestic","cohort":"unknown"},"FS":{"name":"Yuanta Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"FZ":{"name":"Waterfront Sekuritas Indonesia","origin":"domestic","cohort":"institutional"},"GA":{"name":"BNC Sekuritas Indonesia","origin":"domestic","cohort":"institutional"},"GI":{"name":"Webull Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"GR":{"name":"PANIN SEKURITAS Tbk.","origin":"domestic","cohort":"mixed"},"HD":{"name":"KGI Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"HP":{"name":"Henan Putihrai Sekuritas","origin":"domestic","cohort":"mixed"},"IC":{"name":"Integrity Capital Sekuritas","origin":"domestic","cohort":"institutional"},"ID":{"name":"Anugerah Sekuritas Indonesia","origin":"domestic","cohort":"mixed"},"IF":{"name":"Samuel Sekuritas Indonesia","origin":"domestic","cohort":"mixed"},"IH":{"name":"Indo Harvest Sekuritas","origin":"domestic","cohort":"mixed"},"II":{"name":"Danatama Makmur Sekuritas","origin":"domestic","cohort":"institutional"},"IN":{"name":"Investindo Nusantara Sekurita","origin":"domestic","cohort":"institutional"},"IT":{"name":"Inti Teladan Sekuritas","origin":"domestic","cohort":"mixed"},"IU":{"name":"Indo Capital Sekuritas","origin":"domestic","cohort":"institutional"},"KI":{"name":"Ciptadana Sekuritas Asia","origin":"domestic","cohort":"mixed"},"KK":{"name":"Phillip Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"KZ":{"name":"CLSA Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"LG":{"name":"Trimegah Sekuritas Indonesia Tbk.","origin":"domestic","cohort":"mixed"},"LS":{"name":"Reliance Sekuritas Indonesia Tbk.","origin":"domestic","cohort":"mixed"},"MG":{"name":"Semesta Indovest Sekuritas","origin":"domestic","cohort":"institutional"},"MI":{"name":"Victoria Sekuritas Indonesia","origin":"domestic","cohort":"mixed"},"MU":{"name":"Minna Padi Investama Sekuritas","origin":"domestic","cohort":"institutional"},"NI":{"name":"BNI Sekuritas","origin":"bumn","cohort":"mixed"},"OD":{"name":"BRI Danareksa Sekuritas","origin":"bumn","cohort":"mixed"},"OK":{"name":"NET Sekuritas","origin":"domestic","cohort":"institutional"},"PC":{"name":"FAC Sekuritas Indonesia","origin":"domestic","cohort":"mixed"},"PD":{"name":"Indo Premier Sekuritas","origin":"domestic","cohort":"mixed"},"PF":{"name":"Danasakti Sekuritas Indonesia","origin":"domestic","cohort":"mixed"},"PG":{"name":"Panca Global Sekuritas","origin":"domestic","cohort":"mixed"},"PI":{"name":"Magenta Kapital Sekuritas Indonesia","origin":"domestic","cohort":"mixed"},"PO":{"name":"Pilarmas Investindo Sekuritas","origin":"domestic","cohort":"mixed"},"PP":{"name":"Aldiracita Sekuritas Indonesia","origin":"domestic","cohort":"retail"},"QA":{"name":"Tuntun Sekuritas Indonesia","origin":"domestic","cohort":"retail"},"RB":{"name":"Ina Sekuritas Indonesia","origin":"domestic","cohort":"institutional"},"RF":{"name":"Buana Capital Sekuritas","origin":"domestic","cohort":"institutional"},"RG":{"name":"Profindo Sekuritas Indonesia","origin":"domestic","cohort":"institutional"},"RO":{"name":"Pluang Maju Sekuritas","origin":"domestic","cohort":"mixed"},"RS":{"name":"Yulie Sekuritas Indonesia Tbk.","origin":"domestic","cohort":"mixed"},"RX":{"name":"Macquarie Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"SA":{"name":"Elit Sukses Sekuritas","origin":"domestic","cohort":"mixed"},"SF":{"name":"Surya Fajar Sekuritas","origin":"domestic","cohort":"mixed"},"SH":{"name":"Artha Sekuritas Indonesia","origin":"domestic","cohort":"mixed"},"SQ":{"name":"BCA Sekuritas","origin":"domestic","cohort":"mixed"},"SS":{"name":"Supra Sekuritas Indonesia","origin":"domestic","cohort":"institutional"},"TF":{"name":"Laba Sekuritas Indonesia","origin":"domestic","cohort":"institutional"},"TP":{"name":"OCBC Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"TS":{"name":"Dwidana Sakti Sekuritas","origin":"domestic","cohort":"mixed"},"XA":{"name":"NH Korindo Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"XC":{"name":"Ajaib Sekuritas Asia","origin":"domestic","cohort":"retail"},"XL":{"name":"Stockbit Sekuritas Digital","origin":"domestic","cohort":"retail"},"YB":{"name":"Yakin Bertumbuh Sekuritas","origin":"domestic","cohort":"mixed"},"YJ":{"name":"Lotus Andalan Sekuritas","origin":"domestic","cohort":"institutional"},"YO":{"name":"Amantara Sekuritas Indonesia","origin":"domestic","cohort":"mixed"},"YP":{"name":"Mirae Asset Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"YU":{"name":"CGS International Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"ZP":{"name":"Maybank Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"ZR":{"name":"Bumiputera Sekuritas","origin":"domestic","cohort":"mixed"},"--":{"name":"Tanpa kode anggota bursa","origin":"unknown","cohort":"unknown"},"JB":{"name":"Kode tidak terdaftar pada registri IDX","origin":"unknown","cohort":"unknown"}};
 
 var FLOWDATA=(function(){
   const out={}, codes=Object.keys(BROKER_REG);
@@ -3898,7 +3898,7 @@ const FLOW = {
   plmode: 'all',
   netMode: true,
   sumNet: true,
-  marketMode: 'ALL',
+  marketMode: 'RG',
   investorMode: 'ALL'
 };
 
@@ -4323,21 +4323,31 @@ function flowSummaryDay(day, reg, net) {
       const nl = (x.blot || 0) - (x.slot || 0);
       if (nv === 0 && nl === 0) return;
 
-      if (nv > 0) {
+      const grossBavg = x.blot > 0 ? (x.bval / (x.blot * 100)) : null;
+      const grossSavg = x.slot > 0 ? (x.sval / (x.slot * 100)) : null;
+
+      // Sesuai standar Stockbit Bandarmologi:
+      // Pembeli Net adalah broker dengan sisa lot akumulasi positif (nl > 0).
+      // Penjual Net adalah broker dengan sisa lot distribusi negatif (nl < 0).
+      if (nl > 0 || (nl === 0 && nv > 0)) {
+        let avg = (nl > 0 && nv > 0) ? (nv / (nl * 100)) : grossBavg;
+        if (!avg || avg <= 0) avg = grossBavg;
         nb.push({
           code: x.code,
-          val: nv,
-          lot: nl,
+          val: Math.abs(nv),
+          lot: Math.abs(nl),
           freq: (x.bfreq || 0) + (x.sfreq || 0),
-          avg: nl > 0 ? (nv / (nl * 100)) : null
+          avg: avg
         });
-      } else if (nv < 0) {
+      } else if (nl < 0 || (nl === 0 && nv < 0)) {
+        let avg = (nl < 0 && nv < 0) ? (Math.abs(nv) / (Math.abs(nl) * 100)) : grossSavg;
+        if (!avg || avg <= 0) avg = grossSavg;
         ns.push({
           code: x.code,
           val: Math.abs(nv),
           lot: Math.abs(nl),
           freq: (x.bfreq || 0) + (x.sfreq || 0),
-          avg: Math.abs(nl) > 0 ? (Math.abs(nv) / (Math.abs(nl) * 100)) : null
+          avg: avg
         });
       }
     });
@@ -4575,7 +4585,7 @@ async function _fetchFlowSme(code) {
 }
 
 let SMIPTS = [];
-const SMEL = { data: {}, status: {}, tf: 'all', tampil: (() => { try { const x = JSON.parse(localStorage.getItem('avenir-sme-lapisan-v3') || 'null'); if (x) return Object.assign({ lpm: true, avg: true, int: true, inv: true, ma: true, dow: true, fase: true, kohort: false }, x); } catch (e) { } return { lpm: true, avg: true, int: true, inv: true, ma: true, dow: true, fase: true, kohort: false }; })() };
+const SMEL = { data: {}, status: {}, tf: 'all', tampil: (() => { try { const x = JSON.parse(localStorage.getItem('avenir-sme-lapisan-v4') || 'null'); if (x) return Object.assign({ lpm: true, avg: false, int: true, inv: true, ma: false, dow: true, fase: true, kohort: false }, x); } catch (e) { } return { lpm: true, avg: false, int: true, inv: true, ma: false, dow: true, fase: true, kohort: false }; })() };
 async function smeMuat(code) {
   const k = code.replace(/[^A-Z0-9]/g, '');
   const apiData = await _fetchFlowSme(k);
@@ -4698,11 +4708,11 @@ function smeLpmBroker(B, P) {
   });
   return R;
 }
-/* ============ AVENIR SMART MONEY: LPM kelompok big money (SME v3.0 / v4.2) ============ */
-const SMEV3 = 'SME v4.2';
+/* ============ AVENIR SMART MONEY: LPM kelompok big money (SME v4.3) ============ */
+const SMEV3 = 'SME v4.3';
 const SMEG = { data: {}, status: {} };
 const SME_K = 1.5, SME_PART = 0.01;
-const SME_KB = 3, SME_PB = 0.05, SME_INGAT = 28;
+const SME_KB = 3, SME_PB = 0.05, SME_PBLOK = 0.05, SME_INGAT = 28, SME_WMAKS = 3;
 async function smeGrupMuat(code) {
   const k = code.replace(/[^A-Z0-9]/g, '');
   const apiData = await _fetchFlowSme(k);
@@ -4733,25 +4743,31 @@ function _smeKohortDariFlow(code) {
   D.daily.forEach(day => { let a = 0, r = 0; day.brokers.forEach(b => { const n = (b.bval || 0) - (b.sval || 0); if (A.has(b.code)) a += n; if (Rt.has(b.code)) r += n; }); K[day.date] = [a, r]; });
   return Object.keys(K).length ? K : null;
 }
-function _smeGrupDariFlow(code) {
+function _smeGrupDariFlow(code) { // cadangan: pakem yang sama (lapis A + B) dari broker summary mentah tab Flow
   const D = (typeof FLOWDATA !== 'undefined') ? FLOWDATA[code] : null; if (!D || !D.daily || D.daily.length < 2) return null;
   const hari = D.daily.map(x => ({ t: Date.parse(x.date), d: x }));
-  const G = { d: [], N: [], NA: [], nb: [], np: [], gk: [], dk: [], kd: [], sumber: D.src === 'Avenir' ? 'flow-avenir' : 'tertanam' };
+  const G = { d: [], N: [], NA: [], nb: [], np: [], gk: [], dk: [], pt: [], w: [], kd: [], sumber: D.src === 'Avenir' ? 'flow-avenir' : 'tertanam' };
   const KDf = _smeKohortKode(), SA = new Set(KDf.asing), SR = new Set(KDf.ritel), tandaB = {};
   hari.forEach((h, k) => {
     const w = hari.slice(0, k).filter(x => x.t >= h.t - 90 * 864e5);
     const acc = {}; let G60 = 0, F60 = 0, Gd = 0, Fd = 0;
     w.forEach(x => x.d.brokers.forEach(b => { const a = acc[b.code] = acc[b.code] || { g: 0, f: 0 }; const gb = (b.bval || 0) + (b.sval || 0), fb = (b.bfreq || 0) + (b.sfreq || 0); a.g += gb; a.f += fb; G60 += gb; F60 += fb; }));
-    h.d.brokers.forEach(b => { Gd += (b.bval || 0) + (b.sval || 0); Fd += (b.bfreq || 0) + (b.sfreq || 0); });
+    let Vd = 0, Td = 0;
+    h.d.brokers.forEach(b => { Gd += (b.bval || 0) + (b.sval || 0); Fd += (b.bfreq || 0) + (b.sfreq || 0); Vd += b.blot || 0; Td += b.bfreq || 0; });
+    const ell = Td > 0 ? Vd / Td : 0, blok = b => ({ vb: Math.max(0, (b.blot || 0) - (b.bfreq || 0) * ell), vs: Math.max(0, (b.slot || 0) - (b.sfreq || 0) * ell) });
     const tau = F60 > 0 ? G60 / F60 : null, tauD = Fd > 0 ? Gd / Fd : null;
     h.d.brokers.forEach(b => { const gb = (b.bval || 0) + (b.sval || 0), fb = (b.bfreq || 0) + (b.sfreq || 0);
-      if (tauD && !SR.has(b.code) && fb > 0 && gb / fb >= SME_KB * tauD && gb >= SME_PB * Gd) tandaB[b.code] = h.t; });
-    let N = 0, NA = 0, nb = 0, np = 0, gk = 0, dk = 0; const kd = [];
+      const bk = blok(b);
+      if (!SR.has(b.code) && ((tauD && fb > 0 && gb / fb >= SME_KB * tauD && gb >= SME_PB * Gd) || (Vd > 0 && bk.vb + bk.vs >= SME_PBLOK * Vd))) tandaB[b.code] = h.t; });
+    let N = 0, NA = 0, nb = 0, np = 0, gk = 0, dk = 0, VB = 0, VJ = 0, Wt = 0; const kd = [];
+    // LPM bobot ukuran transaksi: semua broker, bobot = log2(nilai per transaksi broker / pasar hari itu) dibatasi 0..SME_WMAKS
+    if (tauD) h.d.brokers.forEach(b => { const gb = (b.bval || 0) + (b.sval || 0), fb = (b.bfreq || 0) + (b.sfreq || 0);
+      if (fb > 0 && gb > 0) Wt += Math.min(SME_WMAKS, Math.max(0, Math.log2(gb / fb / tauD))) * ((b.bval || 0) - (b.sval || 0)); });
     h.d.brokers.forEach(b => { const a = acc[b.code];
       const okA = !!(tau && a && a.f > 0 && a.g / a.f >= SME_K * tau && a.g >= SME_PART * G60);
       const okB = tandaB[b.code] != null && h.t - tandaB[b.code] <= SME_INGAT * 864e5;
-      if (okA || okB) { const net = (b.bval || 0) - (b.sval || 0); N += net; NA += (b.blot || 0) - (b.slot || 0); gk += (b.bval || 0) + (b.sval || 0); if (SA.has(b.code)) dk += net; if (SR.has(b.code)) dk -= net; nb++; if (net > 0) np++; kd.push([Math.abs(net), b.code + (okA ? '' : '*') + (net >= 0 ? '+' : '-')]); } });
-    G.d.push(h.d.date); G.N.push(N); G.NA.push(NA); G.nb.push(nb); G.np.push(np); G.gk.push(gk); G.dk.push(dk); G.kd.push(kd.sort((x, y) => y[0] - x[0]).map(x => x[1]));
+      if (okA || okB) { const net = (b.bval || 0) - (b.sval || 0); N += net; NA += (b.blot || 0) - (b.slot || 0); gk += (b.bval || 0) + (b.sval || 0); if (SA.has(b.code)) dk += net; if (SR.has(b.code)) dk -= net; const bk = blok(b); VB += bk.vb; VJ += bk.vs; nb++; if (net > 0) np++; kd.push([Math.abs(net), b.code + (okA ? '' : '*') + (net >= 0 ? '+' : '-')]); } });
+    G.d.push(h.d.date); G.N.push(N); G.NA.push(NA); G.nb.push(nb); G.np.push(np); G.gk.push(gk); G.dk.push(dk); G.pt.push(Math.round(Math.min(VB, VJ))); G.w.push(Wt); G.kd.push(kd.sort((x, y) => y[0] - x[0]).map(x => x[1]));
   });
   return G.d.length ? G : null;
 }
@@ -4778,17 +4794,17 @@ function smeLpmGrup(G, P, KO) {
     if (W.length >= 10) { const m = _med(W), mad = _med(W.map(x => Math.abs(x - m))), r = 4 * Math.max(1.4826 * mad, 0.05); lo = m - r; hi = m + r; }
     const bpc = Math.min(hi, Math.max(lo, bp)), dipotong = bpc !== bp; raw.push(bp);
     cum += bpc; ema = ema == null ? cum : ema + a10 * (cum - ema);
-    // LPM: big money + institusi asing - ritel (komponen asing/ritel bila datanya tersedia)
-    // setiap broker dihitung sekali: anggota kelompok yang juga asing/ritel dikeluarkan dari komponen asing/ritel
-    const kv = KO ? KO[d] : null, dk = (G.dk && G.dk[k]) || 0, bp3 = (G.N[k] + (kv ? kv[0] - kv[1] - dk : 0)) / adv[i], bpc3 = batasi(raw3, bp3);
-    cum3 += bpc3; ema3 = ema3 == null ? cum3 : ema3 + a10 * (cum3 - ema3);
+    // LPM bobot ukuran transaksi: jumlah w_i x net broker i (semua broker) / ADV20, dibatasi, kumulatif, EMA10
+    const bpw = ((G.w && G.w[k]) || 0) / adv[i], bpcw = batasi(raw3, bpw);
+    cum3 += bpcw; ema3 = ema3 == null ? cum3 : ema3 + a10 * (cum3 - ema3);
     const vwap = P.vol[i] > 0 ? P.val[i] / (P.vol[i] * 100) : P.c[i];
     const na = bp !== 0 ? G.NA[k] * (bpc / bp) : 0;
     if (na > 0) { cost = (cost == null || inv <= 0) ? vwap : (cost * inv + vwap * na) / (inv + na); inv += na; } else inv = Math.max(0, inv + na);
     if (inv < 0.005 * advLot[i]) { inv = 0; cost = null; }
     const gk = (G.gk && G.gk[k]) || 0, pang = gk > 0 ? G.N[k] / gk : 0;
-    R.push({ d, i, na, bp: bpc, dipotong, lpm: KO ? ema3 : ema, lpm1: ema, bp3: bpc3, varian: KO ? 3 : 1, inv, cost, nb: G.nb[k], np: G.np[k], kd: G.kd[k], net: G.N[k], gk, adv: adv[i],
-      hari: gk <= 0 ? 'diam' : pang >= 0.1 ? 'beli' : pang <= -0.1 ? 'jual' : 'seimbang',
+    R.push({ d, i, na, pt: (G.pt && G.pt[k]) || 0, bp: bpc, dipotong, lpm: ema3, bpw: bpcw, dipotongW: bpcw !== bpw, inv, cost, nb: G.nb[k], np: G.np[k], kd: G.kd[k], net: G.N[k], gk, adv: adv[i],
+      // arah hari: net >= 10% nilai kotor kelompok ATAU >= 10% ADV (blok antar-anggota ikut membesarkan nilai kotor)
+      hari: gk <= 0 ? 'diam' : (pang >= 0.1 || bp >= 0.1) && G.N[k] > 0 ? 'beli' : (pang <= -0.1 || bp <= -0.1) && G.N[k] < 0 ? 'jual' : 'seimbang',
       dte: { fast: inv / (advLot[i] * .3), base: inv / (advLot[i] * .2), slow: inv / (advLot[i] * .1) } });
   });
   // kondisi harga 30 sesi: sideways bila rentang <= 15% dan perubahan <= 5%
@@ -4803,6 +4819,8 @@ function smeLpmGrup(G, P, KO) {
     const w = R.slice(Math.max(0, t - 60), t).map(x => x.gk).filter(x => x > 0); const m = w.length >= 10 ? _med(w) : null;
     r.ints = m ? r.gk / m : null;
     r.dteTren = t >= 5 ? (r.dte.base > R[t - 5].dte.base * 1.05 + .2 ? 'naik' : r.dte.base < R[t - 5].dte.base * .95 - .2 ? 'turun' : 'datar') : 'datar';
+    // tren lot inventory (bukan DTE): DTE juga berubah bila volume harian berubah
+    r.invTren = t >= 5 ? (r.inv > R[t - 5].inv * 1.03 + 50 ? 'naik' : r.inv < R[t - 5].inv * .97 - 50 ? 'turun' : 'datar') : 'datar';
     r.dteLalu = t >= 5 ? R[t - 5].dte.base : null; });
   R.putus = putus; R.celah = celah;
   return R;
@@ -4929,7 +4947,7 @@ function drawSMI(code) {
   let nP = P0.d.length; if (tglPilih) { let k = P0.d.length - 1; while (k > 0 && P0.d[k] > tglPilih) k--; nP = k + 1; }
   const P = {}; ['d', 'o', 'h', 'l', 'c', 'vol', 'val'].forEach(k => { P[k] = P0[k].slice(0, nP); });
   const nG = tglPilih ? G0.d.filter(d => d <= tglPilih).length : G0.d.length;
-  const G = {}; ['d', 'N', 'NA', 'nb', 'np', 'gk', 'dk', 'kd'].forEach(k => { G[k] = (G0[k] || []).slice(0, nG); }); G.sumber = G0.sumber;
+  const G = {}; ['d', 'N', 'NA', 'nb', 'np', 'gk', 'dk', 'pt', 'w', 'kd', 'pbb', 'pjb', 'ptt', 'nm', 'pbk'].forEach(k => { G[k] = (G0[k] || []).slice(0, nG); }); G.sumber = G0.sumber;
   const R = smeLpmGrup(G, P, SMEK.data[code] || null), n = R.length;
   const K = smeHargaKonteks(P); if (n) smeFase(R, P, K);
   const KO = SMEK.data[code] || null;
@@ -4941,34 +4959,106 @@ function drawSMI(code) {
   $('smeIsi').style.display = ''; kos.hidden = true;
   const akhir = R[n - 1], px = P.c[akhir.i];
   const sl = smeSlope(R.map(r => r.lpm), 5);
-  const FT = smeFaseTeks(akhir, nf), FW = SME_FASE[akhir.fase];
-  const ikonFase = { akumulasi: '\u2191', reakumulasi: '\u2197', markup: '\u2191', distribusi: '\u2193', redistribusi: '\u2198', markdown: '\u2193', netral: '\u2014' }[akhir.fase];
-  const base = [ikonFase, FW[0], FT[0]];
+  const FW = SME_FASE[akhir.fase];
   let lama = 0; for (let k = n - 1; k >= 6; k--) { if (smeSlope(R.slice(0, k + 1).map(r => r.lpm), 5).arah === sl.arah) lama++; else break; }
   const hr = v => v >= 999 ? '>999' : v < 1 ? '<1' : nf(v, 0);
   const xb = v => v == null ? '\u2014' : v.toFixed(1).replace('.', ',') + '\u00d7';
   const R20 = R.slice(-20), beli20 = R20.filter(r => r.net > 0).length;
-  /* sintesis: bila hari ini big money bergerak kuat berlawanan dengan tren, judul menyebutnya */
-  const kuatHari = (akhir.ints != null && akhir.ints >= 1.5) || Math.abs(akhir.bp) >= 0.1;
-  const lawan = (sl.arah === 'naik' && akhir.hari === 'jual') || (sl.arah === 'turun' && akhir.hari === 'beli');
+
+  const Gp = G, iAk = nG - 1;
+  // C.2 Porsi Penampung
+  let pB = null, pJ = null;
+  if (Gp.pbb && Gp.pbb.length && iAk >= 0) { let pT = 0, pBs = 0, pJs = 0;
+    for (let j = Math.max(0, iAk - 19); j <= iAk; j++) { if (Gp.ptt[j] == null) continue; pT += Gp.ptt[j]; pBs += Gp.pbb[j] || 0; pJs += Gp.pjb[j] || 0; }
+    if (pT > 0) { pB = pBs / pT * 100; pJ = pJs / pT * 100; } 
+  }
+
+  // C.3 Penyumbang dan keserentakan
+  let penyumbang = '', serentak = null, serentakNormal = null, serentakTinggi = false;
+  if (Gp.pbk && Gp.pbk.length && iAk >= 0) {
+    const j0 = Math.max(0, iAk - 19); const agg = {}; let tot = 0;
+    for (let j = j0; j <= iAk; j++) { tot += Gp.ptt[j] || 0; 
+      if (Gp.pbk[j]) Gp.pbk[j].split(' ').forEach(x => { if (!x) return; const m = x.match(/([a-zA-Z]+)([\d\.]+)/); if(m){ agg[m[1]] = (agg[m[1]] || 0) + parseFloat(m[2]); } }); 
+    }
+    if (tot > 0) penyumbang = Object.entries(agg).sort((x, y) => y[1] - x[1]).slice(0, 3).filter(x => x[1] / tot >= 0.02).map(x => x[0] + ' ' + (x[1] / tot * 100).toFixed(0) + '%').join(' \u00b7 ');
+    let c20 = 0, ada = 0; for (let j = j0; j <= iAk; j++) if (Gp.nm[j] != null) { ada++; if (Gp.nm[j] >= 3) c20++; }
+    let cAll = 0, nAll = 0; for (let j = 0; j <= iAk; j++) if (Gp.nm[j] != null) { nAll++; if (Gp.nm[j] >= 3) cAll++; }
+    if (ada >= 10 && nAll >= 40) { serentak = c20; serentakNormal = cAll / nAll * 20; serentakTinggi = c20 >= Math.max(3, 2 * serentakNormal); }
+  }
+  const bacaPenampung = pB == null ? '' : (pB - pJ >= 15 ? 'Barang lebih banyak diserap transaksi bernilai besar' : pJ - pB >= 15 ? 'Penjual bernilai transaksi besar melepas ke transaksi biasa (indikasi distribusi)' : 'Transaksi bernilai besar di kedua sisi relatif seimbang');
+
+  // C.4 Arus asing
+  let asing20 = null, porsiAsing = null, asingKuat = false, asingPakai = false;
+  if (P.fn && P.ft) {
+    const iA = akhir.i; let fv = 0, ada = 0;
+    for (let j = Math.max(0, iA - 19); j <= iA; j++) if (P.fn[j] != null) { const vw = P.vol[j] > 0 ? P.val[j] / (P.vol[j] * 100) : P.c[j]; fv += P.fn[j] * 100 * vw; ada++; }
+    let ftS = 0, vS = 0, ada2 = 0;
+    for (let j = Math.max(0, iA - 59); j <= iA; j++) if (P.ft[j] != null && P.vol[j] > 0) { ftS += P.ft[j]; vS += P.vol[j]; ada2++; }
+    if (ada >= 15 && akhir.adv > 0) asing20 = fv / akhir.adv * 100;
+    if (ada2 >= 40 && vS > 0) porsiAsing = ftS / (2 * vS) * 100;
+    asingPakai = asing20 != null && porsiAsing != null && porsiAsing >= 25;
+    asingKuat = asingPakai && asing20 <= -30;
+  }
+
+  // C.5 Bacaan 20 sesi
+  let bacaGabung = null, LPMtipis = false;
+  const gAwal = (SMEG.data[code] && SMEG.data[code].d && SMEG.data[code].d[0]) || null;
+  if (n > 20 && (!gAwal || R[n - 21].d >= gAwal)) {
+    const r0 = R[n - 21], dL = (akhir.lpm - r0.lpm) * 100, dP = (P.c[akhir.i] / P.c[r0.i] - 1) * 100;
+    const ubah = []; for (let k = 20; k < n; k++) if (!gAwal || R[k - 20].d >= gAwal) ubah.push(Math.abs(R[k].lpm - R[k - 20].lpm) * 100);
+    ubah.sort((a, b) => a - b);
+    const T = Math.max(25, ubah.length ? ubah[Math.floor(ubah.length / 2)] : 25);
+    const pTeks = v => (v >= 0 ? '+' : '\u2212') + Math.abs(v).toFixed(1).replace('.', ',') + '%';
+    const adaPB = pB != null && pB >= 50;
+    LPMtipis = Math.abs(dL) < T;
+    const advR = R.slice(n - 20).reduce((s2, r) => s2 + (r.adv || 0), 0) / 20;
+    const nbRel = advR > 0 ? (akhir.b20 || 0) / advR : 0;
+    const pbx = pB == null ? 0 : pB, pjx = pJ == null ? 0 : pJ;
+    const kuatBeli = pB != null && pbx >= 50 && (pbx - pjx >= 10 || serentakTinggi);
+    const pen = penyumbang ? ' (penyumbang ' + penyumbang + ')' : '';
+    const adv100 = v => (v >= 0 ? '+' : '\u2212') + Math.round(Math.abs(v) * 100) + '% ADV';
+    const trenTurun = akhir.trendMA === 'turun';
+    
+    if (kuatBeli) bacaGabung = nbRel <= -0.3 ? ['pindah', 'barang berpindah ke pembeli besar. Big money lama net jual, tetapi ' + pbx.toFixed(0) + '% net beli datang dari pembeli dengan nilai per transaksi di atas kebiasaannya' + (serentakTinggi ? ', serentak di banyak broker (' + serentak + ' dari 20 hari)' : '') + pen] : ['akumulasi', 'pembeli besar masuk. ' + pbx.toFixed(0) + '% net beli datang dari pembeli dengan nilai per transaksi di atas kebiasaannya' + (serentakTinggi ? ', serentak di banyak broker (' + serentak + ' dari 20 hari)' : '') + pen];
+    else if (asingKuat && trenTurun && dP <= -3) bacaGabung = ['distribusi', 'distribusi terkonfirmasi harga. Asing net jual ' + adv100(asing20 / 100) + ' dalam 20 sesi dan tren harga turun (' + pTeks(dP) + ')'];
+    else if (nbRel >= 0.3) bacaGabung = ['akumulasi', 'akumulasi big money (net beli ' + adv100(nbRel) + ' dalam 20 sesi)' + (dP >= 15 ? '; harga sudah naik ' + pTeks(dP) : '')];
+    else if (pB != null && pbx >= 50 && pjx >= 50) bacaGabung = ['antar', 'perpindahan antar pemain besar. Pembeli dan penjual sama-sama bertransaksi jauh di atas kebiasaannya' + pen];
+    else if (trenTurun && dP <= -3 && nbRel <= -0.3 && pbx < 50) bacaGabung = ['distribusi', 'distribusi terkonfirmasi harga. Big money net jual ' + adv100(nbRel) + ', pembeli bertransaksi biasa, dan tren harga turun (' + pTeks(dP) + ')'];
+    else if (nbRel <= -0.3) bacaGabung = ['berkurang', 'big money berkurang (net jual ' + adv100(nbRel) + '), belum dikonfirmasi harga; bukan sinyal jual'];
+    else if (dP >= 15) bacaGabung = ['tanpa', 'kenaikan ' + pTeks(dP) + ' tanpa jejak pembeli besar'];
+    else if (dP <= -15) bacaGabung = ['tanpa', 'penurunan ' + pTeks(dP) + ' tanpa jejak penjual besar'];
+    
+    window.__baca87 = { pB, pJ, serentak, serentakNormal, serentakTinggi, dP, nbRel, tren: akhir.trendMA, penyumbang, dL };
+  }
+
+  // C.6 Penyelarasan judul status
+  const base = ['\u2014', FW[0], FW[1]];
   let st = base;
-  const lawanFase = (['akumulasi', 'reakumulasi', 'markup'].includes(akhir.fase) && akhir.hari === 'jual') || (['distribusi', 'redistribusi', 'markdown'].includes(akhir.fase) && akhir.hari === 'beli');
-  if (akhir.fase === 'netral' && kuatHari && (akhir.hari === 'beli' || akhir.hari === 'jual')) st = [akhir.hari === 'beli' ? '\u2191' : '\u2193', C.amb, FT[0] + '; hari ini big money ' + (akhir.hari === 'jual' ? 'menjual' : 'membeli') + ((akhir.ints || 0) >= 1.5 ? ' kuat' : '')];
-  else if (lawanFase && kuatHari) st = ['!', C.amb, base[2] + ', tetapi hari ini big money ' + (akhir.hari === 'jual' ? 'menjual' : 'membeli') + ((akhir.ints || 0) >= 1.5 ? ' kuat' : '')];
-  else if (false && lawan && kuatHari) st = ['!', C.amb, base[2] + ', tetapi hari ini big money ' + (akhir.hari === 'jual' ? 'menjual' : 'membeli') + ((akhir.ints || 0) >= 1.5 ? ' kuat' : '')];
-  else if (lawanFase) st = [base[0], base[1], base[2] + '; hari ini big money ' + (akhir.hari === 'jual' ? 'net jual' : 'net beli') + ' tipis'];
+  if (bacaGabung) {
+    const fs = akhir.fase || 'netral', faseJual = ['distribusi', 'redistribusi', 'markdown'].includes(fs), faseBeli = ['akumulasi', 'reakumulasi', 'markup'].includes(fs);
+    const jb = bacaGabung[0];
+    if (jb === 'pindah') st = ['\u2194', C.grn, 'Barang berpindah ke pembeli besar'];
+    else if (jb === 'akumulasi' && faseJual) st = ['\u2191', C.grn, /^pembeli besar/.test(bacaGabung[1]) ? 'Pembeli besar masuk' : 'Akumulasi big money'];
+    else if (jb === 'akumulasi' && !faseBeli && /^pembeli besar/.test(bacaGabung[1])) st = ['\u2191', C.grn, 'Pembeli besar masuk'];
+    else if (jb === 'antar') st = ['\u2194', C.amb, 'Perpindahan antar pemain besar'];
+    else if (jb === 'distribusi') st = ['\u2193', C.red, 'Distribusi terkonfirmasi harga' + (faseBeli ? ' (fase dari LPM masih ' + SME_FASE[fs][1].toLowerCase() + ')' : '')];
+    else if (jb === 'berkurang' && faseJual) st = ['\u2193', C.mut, 'Big money berkurang, belum dikonfirmasi harga'];
+    else if (jb === 'berkurang' && faseBeli) st = [base[0], C.amb, SME_FASE[fs][1] + ', tetapi big money berkurang dalam 20 sesi terakhir'];
+    else if (jb === 'tanpa' && faseBeli && /^kenaikan/.test(bacaGabung[1])) st = ['\u2191', C.amb, SME_FASE[fs][1] + ', tetapi kenaikan 20 sesi terakhir tanpa jejak pembeli besar'];
+  }
   // pembacaan DTE (PRD bagian 7)
   const dteB = akhir.inv > 0 ? akhir.dte.base : 0;
+  const invT = akhir.invTren, kInv = invT === 'naik' ? 'inventory bertambah' : invT === 'turun' ? 'inventory berkurang' : 'inventory stabil';
+  const kDte = akhir.dteTren === 'turun' && invT !== 'turun' ? 'waktu keluar memendek karena volume naik' : akhir.dteTren === 'naik' && invT !== 'naik' ? 'waktu keluar memanjang karena volume turun' : '';
   const bacaDte = akhir.inv <= 0 ? 'tidak ada inventory estimasi' :
-    sl.arah === 'naik' ? (akhir.dteTren === 'naik' ? 'inventory makin berat' : akhir.dteTren === 'turun' ? 'beban inventory menurun' : 'beban inventory stabil') :
-    sl.arah === 'turun' ? (dteB >= 20 ? 'distribusi saat inventory masih berat, risiko dipantau' : akhir.dteTren === 'turun' ? 'pelepasan inventory terserap pasar' : 'inventory ringan') :
-    (akhir.dteTren === 'naik' ? 'inventory bertambah' : akhir.dteTren === 'turun' ? 'inventory berkurang' : 'inventory stabil');
+    sl.arah === 'turun' && dteB >= 20 && invT !== 'naik' ? 'distribusi saat inventory masih berat, risiko dipantau' :
+    sl.arah === 'turun' && invT === 'turun' ? 'pelepasan inventory terserap pasar' : kInv + (kDte ? '; ' + kDte : '');
   const wHari = akhir.hari === 'beli' ? C.grn : akhir.hari === 'jual' ? C.red : akhir.hari === 'bmvs' ? C.amb : C.mut;
   const kataHari = akhir.hari === 'beli' ? 'Net beli' : akhir.hari === 'jual' ? 'Net jual' : akhir.hari === 'diam' ? 'Tidak ada transaksi big money' : akhir.hari === 'bmvs' ? 'Big money vs big money' : 'Seimbang';
   const kdKode = x => x.slice(0, -1).replace('*', ''), kdBaru = x => x.includes('*');
   const brk = (akhir.kd || []).slice(0, 6).map(x => `<span class="${x.slice(-1) === '+' ? 'b' : 'j'}">${kdKode(x)}</span>`).join('');
   const sisi = t => (akhir.kd || []).filter(x => x.slice(-1) === t).slice(0, 3).map(kdKode).join(', ');
-  const duaSisi = sisi('-') && sisi('+') ? 'Penjual: ' + sisi('-') + ' \u00b7 penampung: ' + sisi('+') : '';
+  const duaSisi = (akhir.pt >= 50 && sisi('-') && sisi('+')) ? '\u00b1' + nf(akhir.pt) + ' lot pindah tangan antar big money (' + sisi('-') + ' \u2192 ' + sisi('+') + ')' : (sisi('-') && sisi('+') ? 'Penjual: ' + sisi('-') + ' \u00b7 penampung: ' + sisi('+') : '');
   const besar = (akhir.kd || [])[0];
   const tidakSelaras = besar && akhir.nb > 1 && ((akhir.hari === 'jual' && akhir.np > akhir.nb / 2) || (akhir.hari === 'beli' && akhir.np < akhir.nb / 2));
   const basi = akhir.i < P.d.length - 1 ? 'broker summary sampai ' + tg(akhir.d) : '';
@@ -4981,36 +5071,41 @@ function drawSMI(code) {
   const relasi = kA == null ? 'data kohort belum tersedia' : 'Big money ' + (kB >= 0 ? 'net beli' : 'net jual') + ', institusi asing ' + (kA >= 0 ? 'net beli' : 'net jual') + ' (' + arahK(kB, kA) + ')' + (kR != null && Math.abs(kR) >= 10 ? '; ritel ' + (kR >= 0 ? 'menampung' : 'melepas') : '');
   const catatLawan = (kA != null && Math.abs(kA) >= 50 && arahK(kB, kA) === 'berlawanan') ?
     ` <span class="sme-lawan">Sisi lawan 20 sesi: institusi asing net ${kA < 0 ? 'jual' : 'beli'} ${Math.abs(kA).toFixed(0)}% ADV (${Bv(akhir.a20)})${kR != null && Math.abs(kR) >= 10 ? ', ritel ' + (kR > 0 ? 'menampung ' : 'melepas ') + Math.abs(kR).toFixed(0) + '% ADV' : ''}, big money ${kB >= 0 ? '+' : '\u2212'}${Math.abs(kB).toFixed(0)}% ADV.</span>` : '';
+  const isiSkenario = bacaGabung ? `<span style="font-weight:600;color:${st[1]}">Bacaan 20 sesi: ${bacaGabung[1]}.</span>` : FT[1] + catatLawan;
   $('smeStatus').innerHTML =
     `<div class="sme-utama"><span class="sme-panah" style="background:${st[1]}">${st[0]}</span>` +
     `<div class="sme-kal" style="color:${st[1]}">${st[2]}<small>Fase Wyckoff: ${FW[1]} \u00b7 per ${tg(akhir.d)}${basi ? ' \u00b7 ' + basi : ''}</small></div></div>` +
-    `<div class="sme-skenario" style="border-color:${FW[0]}">${FT[1]}${catatLawan}</div>` +
+    `<div class="sme-skenario" style="border-color:${st[1]}">${isiSkenario}</div>` +
     `<div class="sme-baca3 sme-baca4 sme-baca5">` +
       `<div><span class="k">Struktur harga \u00b7 Dow & MA</span><span class="v" style="color:${akhir.trendMA === 'naik' ? C.grn : akhir.trendMA === 'turun' ? C.red : C.mut}">${akhir.trendMA === 'naik' ? '\u2191 Tren naik' : akhir.trendMA === 'turun' ? '\u2193 Tren turun' : '\u2014 Transisi'}</span>` +
         `<span class="s">Harga ${nf(px)} ${akhir.m20 ? (px >= akhir.m20 ? '>' : '<') + ' MA20 ' + nf(akhir.m20) : ''}${akhir.m60 ? ' \u00b7 MA20 ' + (akhir.m20 >= akhir.m60 ? '>' : '<') + ' MA60 ' + nf(akhir.m60) : ''}` +
         `${akhir.silang ? '<br>' + (akhir.silang.t === 'golden' ? 'Golden' : 'Death') + ' cross ' + tg(P.d[akhir.silang.i]) : ''}` +
         `<br>Dow: ${{ naik: 'HH\u2013HL (naik)', turun: 'LH\u2013LL (turun)', 'patah-naik': 'struktur naik rusak', 'patah-turun': 'struktur turun patah', campur: 'campuran' }[akhir.dow.st]}${akhir.dow.L ? ' \u00b7 swing low ' + nf(akhir.dow.L.p) : ''}${akhir.dow.H ? ' \u00b7 swing high ' + nf(akhir.dow.H.p) : ''}</span></div>` +
-      `<div><span class="k">Tren \u00b7 LPM</span><span class="v" style="color:${sl.arah === 'naik' ? C.grn : sl.arah === 'turun' ? C.red : C.mut}">${sl.arah === 'naik' ? '\u2191 Naik' : sl.arah === 'turun' ? '\u2193 Turun' : '\u2014 Datar'}${lama > 1 ? ' ' + lama + ' sesi' : ''}</span>` +
-        `<span class="s">Harga ${Math.min(30, n)} sesi ${akhir.kond === 'sideways' ? '<b>sideways</b>' : akhir.kond ? pc((akhir.ch30 || 0) * 100, 1) : '\u2014'} \u00b7 net beli ${beli20} dari ${R20.length} sesi${akhir.varian === 3 ? '' : '<br><em>komponen asing dan ritel belum tersedia</em>'}</span></div>` +
+      `<div><span class="k">Tren \u00b7 LPM</span><span class="v" style="color:${sl.arah === 'naik' && !LPMtipis ? C.grn : sl.arah === 'turun' && !LPMtipis ? C.red : C.mut}">${sl.arah === 'naik' ? '\u2191 Naik' : sl.arah === 'turun' ? '\u2193 Turun' : '\u2014 Datar'} ${Math.min(30, n)} sesi${LPMtipis ? ' (tipis)' : ''}</span>` +
+        `<span class="s">Harga ${Math.min(30, n)} sesi ${akhir.kond === 'sideways' ? '<b>sideways</b>' : akhir.kond ? pc((akhir.ch30 || 0) * 100, 1) : '\u2014'} \u00b7 net beli ${beli20} dari 20 sesi<br>` +
+        `${asingKuat && sl.arah === 'naik' ? '<span style="color:#e0a940">Berlawanan dengan arus asing</span>' : sl.arah === 'naik' && akhir.trendMA === 'turun' ? '<span style="color:#e0a940">Berlawanan dengan arah harga</span>' : ''}</span></div>` +
       `<div><span class="k">Hari ini \u00b7 intensitas</span><span class="v" style="color:${wHari}">${kataHari}${akhir.hari === 'diam' ? '' : ' ' + pc(akhir.bp * 100, 0) + ' ADV'}</span>` +
         `<span class="s">Aktivitas ${xb(akhir.ints)} biasa \u00b7 ${akhir.np} dari ${akhir.nb} broker net beli${brk ? '<span class="sme-brk">' + brk + '</span>' : ''}<br>5 sesi: net ${pc(akhir.s5 * 100, 0)} ADV` +
-        `${duaSisi ? '<br>' + duaSisi : ''}${tidakSelaras ? '<br><em>nilai terbesar dari ' + kdKode(besar) + ' (' + (besar.slice(-1) === '+' ? 'beli' : 'jual') + ')</em>' : ''}</span></div>` +
-      `<div><span class="k">Sisi lawan \u00b7 20 sesi</span><span class="v" style="color:${kA == null ? C.mut : kA >= 0 ? C.grn : C.red}">Asing ${tanda(kA)} ADV</span>` +
-        `<span class="s">Institusi asing ${Bs(akhir.a20)} \u00b7 ritel ${Bs(akhir.r20)} (${tanda(kR)}) \u00b7 big money ${Bs(akhir.b20)} (${tanda(kB)})<br>${relasi}</span></div>` +
+        `${duaSisi ? '<br>' + duaSisi : ''}${tidakSelaras && !(akhir.pt >= 50) ? '<br><em>nilai terbesar dari ' + kdKode(besar) + ' (' + (besar.slice(-1) === '+' ? 'beli' : 'jual') + ')</em>' : ''}</span></div>` +
+      `<div><span class="k">Penampung \u00b7 20 sesi</span><span class="v" style="color:${pB != null && pB >= 50 ? C.grn : 'inherit'}">Pola besar ${pB != null ? pB.toFixed(0) + '%' : '\u2014'}</span>` +
+        `<span class="s">Net beli dari broker dengan nilai per transaksi \u22652\u00d7 kebiasaannya ${pB != null ? pB.toFixed(0) + '%' : '\u2014'} \u00b7 net jual pola serupa ${pJ != null ? pJ.toFixed(0) + '%' : '\u2014'}<br>` +
+        `Penyumbang (dari total net beli): ${penyumbang || '\u2014'}<br>` +
+        `Serentak \u22653 broker: ${serentak} dari 20 hari (biasanya \u00b1${serentakNormal ? serentakNormal.toFixed(1) : '\u2014'})<br><b>${bacaPenampung}</b><br><span style="color:#7a808c">Indikasi dari pola transaksi, bukan kode broker</span></span></div>` +
       `<div><span class="k">Beban inventory \u00b7 DTE</span><span class="v" style="color:${dteB >= 20 ? C.amb : 'inherit'}">${akhir.inv > 0 ? '\u00b1' + hr(akhir.dte.base) + ' hari' : '\u2014'}</span>` +
-        `<span class="s">${akhir.inv > 0 ? 'Rentang ' + hr(akhir.dte.fast) + '\u2013' + hr(akhir.dte.slow) + ' hari' + (akhir.dteLalu != null ? ', 5 sesi lalu \u00b1' + hr(akhir.dteLalu) : '') + ' \u00b7 ' : ''}${bacaDte}` +
-        `${akhir.cost ? '<br>Average cost ' + nf(akhir.cost) + ' (harga ' + pc((px / akhir.cost - 1) * 100) + ')' : ''}</span></div>` +
+        `<span class="s">Rentang ${hr(akhir.dte.fast)}\u2013${hr(akhir.dte.slow)} hari, 5 sesi lalu \u00b1${hr(akhir.dteLalu)} \u00b7 ${bacaDte}<br>Inventory \u00b1${nf(akhir.inv)} lot (${akhir.inv > 0 && n > 5 ? (invT === 'naik' ? '+' : '') + nf(akhir.inv - R[n - 6].inv) + ' lot dalam 5 sesi' : '5 sesi lalu \u00b1' + nf(R[Math.max(0, n - 6)].inv)})<br>Average cost ${nf(akhir.cost)}${akhir.cost > 0 ? ' (harga ' + pc((px / akhir.cost - 1) * 100, 1) + ')' : ''}</span></div>` +
+
     `</div>` + (R.putus ? `<div class="sme-fakta" style="width:100%;color:${C.amb}">Riwayat broker summary terputus ${tg(R.putus.dari)} \u2013 ${tg(R.putus.sampai)}; LPM dihitung sejak ${tg(R[0].d)}.</div>` : '') +
     ((R.celah || []).length ? `<div class="sme-fakta" style="width:100%;color:${C.amb}">Broker summary kosong ${R.celah.map(c => tg(c.dari) + ' \u2013 ' + tg(c.sampai) + ' (' + c.sesi + ' sesi)').join('; ')}; garis LPM tersambung melewati celah.</div>` : '');
 
-  const tf = SMEL.tf, NN = tf === '3b' ? 63 : tf === '6b' ? 126 : tf === '1t' ? 252 : n;
+  const nAgg = +(FLOW.agg.sme || 0);
+  const NN = nAgg > 0 ? nAgg : n;
   const R2 = R.slice(Math.max(0, n - NN));
   const lab = R2.map(r => tg(r.d)), sempit = $('smePx').parentElement.clientWidth < 520;
   const labPendek = R2.map(r => (sempit && NN > 70) ? BL[+r.d.slice(5, 7) - 1] + ' ' + r.d.slice(2, 4) : (+r.d.slice(8, 10)) + ' ' + BL[+r.d.slice(5, 7) - 1] + (NN > 130 ? ' ' + r.d.slice(2, 4) : ''));
   const l0 = R2[0].lpm;
   let lo = Infinity, hi = -Infinity; R2.forEach(r => { lo = Math.min(lo, P.l[r.i], (SMEL.tampil.avg && r.cost) || Infinity, (SMEL.tampil.ma && r.m20) || Infinity, (SMEL.tampil.ma && r.m60) || Infinity); hi = Math.max(hi, P.h[r.i], (SMEL.tampil.avg && r.cost) || -Infinity, (SMEL.tampil.ma && r.m20) || -Infinity, (SMEL.tampil.ma && r.m60) || -Infinity); });
   const pad = (hi - lo) * .06;
-  const LBR_KIRI = sempit ? 48 : 52, LBR_KANAN = sempit ? 36 : 40;
+  const LBR_KIRI = sempit ? 34 : 52, LBR_KANAN = sempit ? 26 : 48;
   const arsir = { id: 'smeArsir', beforeDatasetsDraw(ch) {
     const x = ch.scales.x, a = ch.chartArea, ctx = ch.ctx, w = x.getPixelForValue(1) - x.getPixelForValue(0);
     ctx.save(); ctx.fillStyle = 'rgba(255,255,255,0.055)';
@@ -5020,12 +5115,13 @@ function drawSMI(code) {
   const candle = { id: 'smeCandle', beforeDatasetsDraw(ch) {
     const x = ch.scales.x, y = ch.scales.y, ctx = ch.ctx, a = ch.chartArea;
     const lebar = Math.max(1, (x.getPixelForValue(1) - x.getPixelForValue(0)) * .6);
-    ctx.save(); ctx.beginPath(); ctx.rect(a.left, a.top, a.width, a.height); ctx.clip();
+    ctx.save(); ctx.beginPath(); ctx.rect(a.left, y.top, a.width, y.bottom - y.top); ctx.clip();
     R2.forEach((r, k) => { const i = r.i, cx = x.getPixelForValue(k), o = P.o[i], c = P.c[i], naik = c >= o;
       ctx.strokeStyle = ctx.fillStyle = naik ? 'rgba(34,201,141,.8)' : 'rgba(255,92,114,.8)'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(Math.round(cx) + .5, y.getPixelForValue(P.h[i])); ctx.lineTo(Math.round(cx) + .5, y.getPixelForValue(P.l[i])); ctx.stroke();
       const yt = y.getPixelForValue(Math.max(o, c)), yb = y.getPixelForValue(Math.min(o, c)); ctx.fillRect(cx - lebar / 2, yt, lebar, Math.max(1, yb - yt)); });
     ctx.restore(); } };
+
   const T = SMEL.tampil;
   document.querySelectorAll('#smeChip button').forEach(b => b.setAttribute('aria-pressed', T[b.dataset.l] ? 'true' : 'false'));
   /* intensitas harian = tekanan kelompok per hari (% ADV). Pekat bila menyimpang > 1 simpangan baku
@@ -5057,108 +5153,119 @@ function drawSMI(code) {
     pivTampil.forEach(v => { const k = kIdx[v.i], px = x.getPixelForValue(k), naikLab = v.lab === 'HH' || v.lab === 'HL';
       ctx.fillStyle = naikLab ? C.grn : C.red;
       if (v.t === 'H') { ctx.textBaseline = 'bottom'; const yy = Math.max(a.top + 16, y.getPixelForValue(P.h[v.i]) - 3); ctx.fillText(v.lab, px, yy); }
-      else { ctx.textBaseline = 'top'; const yy = Math.min(a.bottom - 12, y.getPixelForValue(P.l[v.i]) + 3); ctx.fillText(v.lab, px, yy); } });
+      else { ctx.textBaseline = 'top'; const yy = Math.min(y.bottom - 12, y.getPixelForValue(P.l[v.i]) + 3); ctx.fillText(v.lab, px, yy); } });
     ctx.restore(); } };
   $('smeFaseLeg').innerHTML = T.fase ? 'Fase Wyckoff (pita atas):' + Object.values(SME_FASE).map(v => `<span><i style="background:${v[0]}"></i>${v[1]}</span>`).join('') : '';
   if (typeof Chart !== 'undefined') {
-    SMIX.charts.push(new Chart($('smePx'), {
+    /* v79: satu kanvas bertingkat ala TradingView. Sumbu vertikal ditumpuk (stack) sehingga harga+LPM,
+       intensitas, dan inventory berbagi satu sumbu waktu, satu tooltip, dan satu garis silang. */
+    const ADA_I = !!T.int, ADA_V = !!T.inv;
+    const BW = { px: 6, int: 2.1, inv: 1.6 };
+    /* intensitas: nilai = tanda x log2(1 + intensitas) */
+    const trI = r => r.ints == null ? 0 : (r.hari === 'jual' ? -1 : 1) * Math.log2(1 + r.ints);
+    const nilaiI = R2.map(trI), MxI = Math.max(1.2, ...nilaiI.map(Math.abs)) * 1.14;
+    const tingkat = [1, 2, 4, 8, 16, 32, 64, 128, 256].filter(k => Math.log2(1 + k) <= MxI * .78);
+    const iv = R2.map(r => r.inv || 0), cs = R2.map(r => r.cost || null), csAda = cs.filter(v => v != null);
+    /* kohort asing & ritel dipetakan ke rentang sumbu LPM (hanya bentuk garis; nilai ada di kartu Sisi lawan) */
+    let ca = 0, cr = 0; const ka = R2.map(r => r.asing == null ? null : (ca += r.asing / (r.adv || 1) * 100)), kr = R2.map(r => r.ritel == null ? null : (cr += r.ritel / (r.adv || 1) * 100));
+    const kAll = ka.concat(kr).filter(v => v != null), kMin = kAll.length ? Math.min(...kAll) : 0, kMax = kAll.length ? Math.max(...kAll) : 1;
+    const y1Lo = l1Min, y1Hi = lHi + lPad, petaK = v => v == null ? null : (kMax - kMin < 1e-9 ? (y1Lo + y1Hi) / 2 : y1Lo + (y1Hi - y1Lo) * (.06 + .88 * (v - kMin) / (kMax - kMin)));
+    const gTipis = { ...grid };
+    const panel = { id: 'smePanel', afterDatasetsDraw(ch) {
+      const a = ch.chartArea, ctx = ch.ctx; ctx.save();
+      ctx.font = "9.5px 'IBM Plex Mono', monospace"; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+      const judul = (yy, bag) => { let xx = a.left + 6;
+        bag.forEach(([t, w]) => { ctx.fillStyle = w; ctx.fillText(t, xx, yy + 4); xx += ctx.measureText(t).width; }); };
+      const pisah = sc => { ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(a.left, Math.round(sc.top) + .5); ctx.lineTo(a.right, Math.round(sc.top) + .5); ctx.stroke(); };
+      const ringkas = a.width < 520;
+      if (ADA_I && ch.scales.yI) { const y = ch.scales.yI, py = v => Math.round(y.getPixelForValue(v)) + .5; pisah(y);
+        ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.setLineDash([3, 3]); [1, -1].forEach(v => { ctx.beginPath(); ctx.moveTo(a.left, py(v)); ctx.lineTo(a.right, py(v)); ctx.stroke(); });
+        ctx.setLineDash([]); ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); ctx.moveTo(a.left, py(0)); ctx.lineTo(a.right, py(0)); ctx.stroke();
+        judul(y.top, ringkas ? [['INTENSITAS ', C.mut], ['\u2191 beli ', C.grn], ['\u2193 jual', C.red]] : [['INTENSITAS BIG MONEY  ', C.mut], ['\u2191 net beli  ', C.grn], ['\u2193 net jual', C.red]]); }
+      if (ADA_V && ch.scales.yV) { const y = ch.scales.yV; pisah(y);
+        judul(y.top, [['INVENTORY BIG MONEY', C.mut], [ringkas ? '' : '  lot \u00b7 avg cost kanan', C.mut]]); }
+      ctx.restore(); } };
+    const silang = { id: 'smeSilang', afterDraw(ch) {
+      const t = ch.tooltip; if (!t || !t.getActiveElements || !t.getActiveElements().length) return;
+      const a = ch.chartArea, ctx = ch.ctx, xx = Math.round(t.getActiveElements()[0].element.x) + .5;
+      ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(xx, a.top); ctx.lineTo(xx, a.bottom); ctx.stroke(); ctx.restore(); } };
+    const autoscaleY = ({chart}) => {
+      const scX = chart.scales.x; if (!scX) return;
+      const minI = Math.max(0, Math.floor(scX.min)), maxI = Math.min(R2.length - 1, Math.ceil(scX.max));
+      let yL = Infinity, yH = -Infinity;
+      for (let i = minI; i <= maxI; i++) {
+        const r = R2[i]; if (!r) continue;
+        yL = Math.min(yL, P.l[r.i], (SMEL.tampil.avg && r.cost) ? r.cost : Infinity, (SMEL.tampil.ma && r.m20) ? r.m20 : Infinity, (SMEL.tampil.ma && r.m60) ? r.m60 : Infinity);
+        yH = Math.max(yH, P.h[r.i], (SMEL.tampil.avg && r.cost) ? r.cost : -Infinity, (SMEL.tampil.ma && r.m20) ? r.m20 : -Infinity, (SMEL.tampil.ma && r.m60) ? r.m60 : -Infinity);
+      }
+      const yp = (yH - yL) * .06 || 1;
+      if (yH >= yL && isFinite(yL)) { chart.options.scales.y.min = yL - yp; chart.options.scales.y.max = yH + yp; }
+    };
+    const smeChart = new Chart($('smePx'), {
       data: { labels: lab, datasets: [
         { type: 'line', data: R2.map(r => P.c[r.i]), yAxisID: 'y', borderColor: 'transparent', backgroundColor: 'transparent', pointRadius: 0, pointHoverRadius: 0, order: 9 },
         { type: 'line', data: R2.map(r => r.m20), borderColor: 'rgba(242,193,78,.9)', borderWidth: 1, pointRadius: 0, tension: .2, yAxisID: 'y', hidden: !T.ma, order: 5 },
         { type: 'line', data: R2.map(r => r.m60), borderColor: 'rgba(183,148,246,.9)', borderWidth: 1, borderDash: [4, 3], pointRadius: 0, tension: .2, yAxisID: 'y', hidden: !T.ma, order: 5 },
         { type: 'line', data: R2.map(r => r.cost), borderColor: C.avg, borderWidth: 1, pointRadius: 0, tension: .1, spanGaps: false, yAxisID: 'y', hidden: !T.avg, order: 2 },
-        { type: 'line', data: (() => { let c = 0; return R2.map(r => r.asing == null ? null : (c += r.asing / (r.adv || 1) * 100)); })(), borderColor: '#4d9fff', borderWidth: 1, pointRadius: 0, tension: .15, yAxisID: 'y3', hidden: !T.kohort, order: 4, spanGaps: true },
-        { type: 'line', data: (() => { let c = 0; return R2.map(r => r.ritel == null ? null : (c += r.ritel / (r.adv || 1) * 100)); })(), borderColor: '#c792ea', borderWidth: 1, borderDash: [2, 2], pointRadius: 0, tension: .15, yAxisID: 'y3', hidden: !T.kohort, order: 4, spanGaps: true },
-        { type: 'line', data: Lv, borderColor: C.lpm, borderWidth: 1, pointRadius: 0, tension: .15, yAxisID: 'y1', hidden: !T.lpm, order: 1 } ] },
+        { type: 'line', data: ka.map(petaK), borderColor: '#4d9fff', borderWidth: 1, pointRadius: 0, tension: .15, yAxisID: 'y1', hidden: !T.kohort, order: 4, spanGaps: true },
+        { type: 'line', data: kr.map(petaK), borderColor: '#c792ea', borderWidth: 1, borderDash: [2, 2], pointRadius: 0, tension: .15, yAxisID: 'y1', hidden: !T.kohort, order: 4, spanGaps: true },
+        { type: 'line', data: Lv, borderColor: C.lpm, borderWidth: 1.2, pointRadius: 0, tension: .15, yAxisID: 'y1', hidden: !T.lpm, order: 1 },
+        { type: 'bar', data: nilaiI, yAxisID: 'yI', hidden: !ADA_I, borderWidth: 0, barPercentage: 1, categoryPercentage: .8, grouped: false, order: 6,
+          backgroundColor: R2.map(r => (r.hari === 'beli' ? 'rgba(34,201,141,' : r.hari === 'jual' ? 'rgba(255,92,114,' : 'rgba(150,156,168,') + ((r.ints || 0) >= 1.5 ? '.9)' : '.4)')) },
+        { type: 'line', data: iv, yAxisID: 'yV', hidden: !ADA_V, borderColor: C.lpm, backgroundColor: 'rgba(47,181,165,.16)', fill: 'origin', borderWidth: 1, pointRadius: 0, stepped: true, order: 7 },
+        { type: 'line', data: cs, yAxisID: 'yVR', hidden: !ADA_V, borderColor: '#e8873a', borderWidth: 1, borderDash: [3, 2], pointRadius: 0, stepped: true, spanGaps: false, order: 7 } ] },
       options: { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
-        plugins: { legend: { display: false }, tooltip: { displayColors: false, filter: it => it.datasetIndex === 0, callbacks: {
-          title: it => lab[it[0].dataIndex],
-          label: it => { const k = it.dataIndex, r = R2[k], s5 = k >= 5 ? r.lpm - R2[k - 5].lpm : null;
-            return ['Fase ' + SME_FASE[r.fase][1] + ' \u00b7 harga ' + nf(P.c[r.i]) + (r.sw ? ' (sideways)' : ''), 'MA20 ' + (r.m20 ? nf(r.m20) : '\u2014') + ' \u00b7 MA60 ' + (r.m60 ? nf(r.m60) : '\u2014') + ' \u00b7 Dow ' + r.dow.st, 'Average cost ' + (r.cost ? nf(r.cost) : '\u2014'),
-              'LPM ' + ((r.lpm - l0) < 0 ? '\u2212' : '') + nf(Math.abs(r.lpm - l0) * 100, 0) + (s5 == null ? '' : s5 >= 0 ? ' (naik)' : ' (turun)') + '',
-              'Intensitas ' + (r.ints == null ? '\u2014' : r.ints.toFixed(1).replace('.', ',') + '\u00d7 biasa') + ' \u00b7 ' + (r.hari === 'beli' ? 'net beli' : r.hari === 'jual' ? 'net jual' : r.hari === 'bmvs' ? 'big money vs big money' : 'seimbang') + ' ' + pc(r.bp * 100, 0) + ' ADV (' + Bv(r.net) + ')' + (r.dipotong ? ', dibatasi' : ''),
-              'Big money ' + r.np + ' dari ' + r.nb + ' broker net beli' + (r.kd && r.kd.length ? ': ' + r.kd.slice(0, 6).map(x => x.replace('*', '')).join(' ') : ''),
-              'Sisi lawan hari itu: asing ' + (r.asing == null ? '\u2014' : Bv(r.asing)) + ' \u00b7 ritel ' + (r.ritel == null ? '\u2014' : Bv(r.ritel)),
-              'Est. inventory ' + nf(r.inv) + ' lot \u00b7 waktu keluar ' + (r.inv > 0 ? '\u00b1' + hr(r.dte.base) + ' hari' : '\u2014')]; } } } },
+        layout: { padding: { top: 2 } },
+        plugins: { 
+          zoom: { 
+            limits: { x: { min: 0, max: lab.length - 1, minRange: 10 } },
+            pan: { enabled: true, mode: 'x', onPan: autoscaleY }, 
+            zoom: { wheel: { enabled: true }, pinch: { enabled: true }, mode: 'x', onZoom: autoscaleY } 
+          }, 
+          legend: { display: false }, 
+          tooltip: { enabled: false } 
+        },
         scales: {
-          x: { ...grid, ticks: { ...grid.ticks, display: !(T.int || T.inv), maxRotation: 0, autoSkip: true, maxTicksLimit: sempit ? 4 : 8, callback: v => labPendek[v] } },
-          y: { ...grid, min: yMin, max: yHi, afterFit: sc => { sc.width = LBR_KIRI; }, afterBuildTicks: sc => { sc.ticks = _smeRapi(sc.ticks, F ? yLo + (yHi - yLo) * .05 : yLo); }, ticks: { ...grid.ticks, maxTicksLimit: sempit ? 9 : 10, callback: v => nf(v) } },
-          y1: { position: 'right', display: true, min: l1Min, max: lHi + lPad, grid: { display: false }, border: { color: '#22252c' }, afterFit: sc => { sc.width = LBR_KANAN; },
-            afterBuildTicks: sc => { sc.ticks = _smeRapi(sc.ticks, F ? lLo - lPad + (lHi - lLo + 2 * lPad) * .05 : lLo - lPad); }, ticks: { display: T.lpm, color: C.lpm, font: { size: 10 }, maxTicksLimit: 6, callback: v => (v > 0 ? '+' : '') + Math.round(v) } },
-          y3: { display: false, grace: '8%' } } },
-      plugins: [arsir, candle, pitaFase, labelDow]
-    }));
-    /* panel intensitas: nilai = tanda x log2(1 + intensitas), sumbu diberi label dalam x kebiasaan */
-    $('smeIntWrap').style.display = T.int ? '' : 'none';
-    if (T.int) {
-      const tr = r => r.ints == null ? 0 : (r.hari === 'jual' ? -1 : 1) * Math.log2(1 + r.ints);
-      const nilai = R2.map(tr), Mx = Math.max(1.2, ...nilai.map(Math.abs)) * 1.12;
-      const tingkat = [1, 2, 4, 8, 16, 32].filter(k => Math.log2(1 + k) <= Mx);
-      const acuan = { id: 'smeAcuan', beforeDatasetsDraw(ch) { const y = ch.scales.y, a = ch.chartArea, ctx = ch.ctx, py = v => Math.round(y.getPixelForValue(v)) + .5;
-        ctx.save(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.setLineDash([3, 3]);
-        [1, -1].forEach(v => { ctx.beginPath(); ctx.moveTo(a.left, py(v)); ctx.lineTo(a.right, py(v)); ctx.stroke(); });
-        ctx.setLineDash([]); ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.beginPath(); ctx.moveTo(a.left, py(0)); ctx.lineTo(a.right, py(0)); ctx.stroke(); ctx.restore(); } };
-      SMIX.charts.push(new Chart($('smeInt'), {
-        type: 'bar',
-        data: { labels: lab, datasets: [{ data: nilai, borderWidth: 0, barPercentage: 1, categoryPercentage: .8, grouped: false,
-          backgroundColor: R2.map(r => (r.hari === 'beli' ? 'rgba(34,201,141,' : r.hari === 'jual' ? 'rgba(255,92,114,' : 'rgba(150,156,168,') + ((r.ints || 0) >= 1.5 ? '.9)' : '.4)')) }] },
-        options: { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
-          plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: { title: it => lab[it[0].dataIndex],
-            filter: it => it.datasetIndex === 0, label: it => { const r = R2[it.dataIndex]; return [(r.hari === 'beli' ? 'Net beli' : r.hari === 'jual' ? 'Net jual' : r.hari === 'bmvs' ? 'Big money vs big money' : r.hari === 'seimbang' ? 'Seimbang' : 'Tidak ada transaksi big money') + ' \u00b7 intensitas ' + (r.ints == null ? '\u2014' : r.ints.toFixed(1).replace('.', ',') + '\u00d7 biasa'),
-              'Net ' + Bv(r.net) + ' (' + pc(r.bp * 100, 0) + ' ADV) \u00b7 transaksi kelompok ' + Bv(r.gk), 'Big money ' + r.np + ' dari ' + r.nb + ' broker net beli' + (r.kd && r.kd.length ? ': ' + r.kd.slice(0, 6).map(x => x.replace('*', '')).join(' ') : '')]; } } } },
-          scales: {
-            x: { ...grid, ticks: { ...grid.ticks, display: !T.inv, maxRotation: 0, autoSkip: true, maxTicksLimit: sempit ? 4 : 8, callback: v => labPendek[v] } },
-            y: { ...grid, min: -Mx, max: Mx, afterFit: sc => { sc.width = LBR_KIRI; },
-              afterBuildTicks: sc => { let t = tingkat.slice(); while (t.length > 3) t = t.filter((_, q) => (t.length - 1 - q) % 2 === 0); sc.ticks = [0].concat(...t.map(k => [Math.log2(1 + k), -Math.log2(1 + k)])).sort((a, b) => a - b).map(v => ({ value: v })); },
-              ticks: { ...grid.ticks, autoSkip: false, callback: v => { if (Math.abs(v) < 1e-9) return '0'; const k = Math.round(Math.pow(2, Math.abs(v)) - 1); return (v > 0 ? '+' : '\u2212') + k + '\u00d7'; } } },
-            y1: { position: 'right', display: true, grid: { display: false }, border: { display: false }, ticks: { display: false }, afterFit: sc => { sc.width = LBR_KANAN; } } } },
-        plugins: [arsir, acuan]
-      }));
-    }
-    /* panel inventory big money: perkiraan lot kelompok (sumbu kiri) dan average cost (garis putus, sumbu kanan) */
-    $('smeInvWrap').style.display = T.inv ? '' : 'none';
-    if (T.inv) {
-      const iv = R2.map(r => r.inv || 0), cs = R2.map(r => r.cost || null), csAda = cs.filter(v => v != null);
-      SMIX.charts.push(new Chart($('smeInv'), {
-        type: 'line',
-        data: { labels: lab, datasets: [
-          { data: iv, borderColor: C.lpm, backgroundColor: 'rgba(47,181,165,.16)', fill: 'origin', borderWidth: 1, pointRadius: 0, stepped: true, yAxisID: 'y' },
-          { data: cs, borderColor: '#e8873a', borderWidth: 1, borderDash: [3, 2], pointRadius: 0, stepped: true, spanGaps: false, yAxisID: 'y1' }] },
-        options: { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
-          plugins: { legend: { display: false }, tooltip: { displayColors: false, filter: it => it.datasetIndex === 0, callbacks: { title: it => lab[it[0].dataIndex],
-            label: it => { const r = R2[it.dataIndex], hpx = P.c[r.i];
-              return ['Inventory big money \u00b1' + nf(r.inv || 0) + ' lot' + (r.inv > 0 ? ' (nilai \u00b1' + Bv((r.inv || 0) * 100 * hpx) + ')' : ''),
-                'Average cost ' + (r.cost ? nf(r.cost) + ' \u00b7 harga ' + nf(hpx) + ' (' + pc((hpx / r.cost - 1) * 100, 1) + ')' : '\u2014'),
-                'Waktu keluar ' + (r.inv > 0 ? '\u00b1' + hr(r.dte.base) + ' hari' : '\u2014') + ' \u00b7 net lot hari itu ' + (r.na == null ? '\u2014' : (r.na > 0 ? '+' : '') + nf(r.na))]; } } } },
-          scales: {
-            x: { ...grid, ticks: { ...grid.ticks, maxRotation: 0, autoSkip: true, maxTicksLimit: sempit ? 4 : 8, callback: v => labPendek[v] } },
-            y: { ...grid, beginAtZero: true, grace: '12%', afterFit: sc => { sc.width = LBR_KIRI; }, ticks: { ...grid.ticks, maxTicksLimit: 4, callback: v => v >= 1000 ? nf(v / 1000, v >= 1e4 ? 0 : 1) + 'rb' : nf(v) } },
-            y1: { position: 'right', display: true, grid: { display: false }, border: { display: false }, afterFit: sc => { sc.width = LBR_KANAN; },
-              grace: '8%', ticks: { display: csAda.length > 0, color: '#e8873a', font: { size: 9.5 }, maxTicksLimit: 3, callback: v => nf(v) } } } },
-        plugins: [arsir]
-      }));
-    }
+          x: { ...grid, offset: true, min: Math.max(0, lab.length - (sempit ? 45 : 90)), ticks: { ...grid.ticks, font: { size: sempit ? 8.5 : 10 }, maxRotation: 0, autoSkip: true, maxTicksLimit: sempit ? 4 : 8, callback: v => labPendek[v] } },
+          y: { ...grid, position: 'left', stack: 'smi', stackWeight: BW.px, weight: 3, min: yMin, max: yHi, afterFit: sc => { sc.width = LBR_KIRI; },
+            afterBuildTicks: sc => { sc.ticks = _smeRapi(sc.ticks, yLo); }, ticks: { ...grid.ticks, font: { size: sempit ? 8.5 : 10 }, maxTicksLimit: sempit ? 6 : 9, callback: v => nf(v) } },
+          yI: { ...gTipis, display: ADA_I, position: 'left', stack: 'smi', stackWeight: BW.int, weight: 2, min: -MxI, max: MxI, afterFit: sc => { sc.width = LBR_KIRI; },
+            afterBuildTicks: sc => { let t = tingkat.slice(); while (t.length > 2) t = t.filter((_, q) => (t.length - 1 - q) % 2 === 0); sc.ticks = [0].concat(...t.map(k => [Math.log2(1 + k), -Math.log2(1 + k)])).sort((a, b) => a - b).map(v => ({ value: v })); },
+            ticks: { ...grid.ticks, autoSkip: false, font: { size: sempit ? 8 : 9.5 }, callback: v => { if (Math.abs(v) < 1e-9) return '0'; const k = Math.round(Math.pow(2, Math.abs(v)) - 1); return (v > 0 ? '+' : '\u2212') + k + '\u00d7'; } } },
+          yV: { ...gTipis, display: ADA_V, position: 'left', stack: 'smi', stackWeight: BW.inv, weight: 1, min: 0, max: Math.max(10, ...iv) * 1.32, afterFit: sc => { sc.width = LBR_KIRI; }, afterBuildTicks: sc => { sc.ticks = sc.ticks.filter(t => t.value <= sc.max * .9); },
+            ticks: { ...grid.ticks, font: { size: sempit ? 8 : 9.5 }, maxTicksLimit: 3, callback: v => v >= 1000 ? nf(v / 1000, v >= 1e4 ? 0 : 1) + 'rb' : nf(v) } },
+          y1: { position: 'right', stack: 'smiR', stackWeight: BW.px, weight: 1, display: true, min: y1Lo, max: y1Hi, grid: { display: false }, border: { color: '#22252c' }, afterFit: sc => { sc.width = LBR_KANAN; },
+            afterBuildTicks: sc => { sc.ticks = _smeRapi(sc.ticks, lLo - lPad); }, ticks: { display: T.lpm, color: C.lpm, font: { size: sempit ? 8.5 : 10 }, maxTicksLimit: 5, callback: v => (v > 0 ? '+' : '') + Math.round(v) } },
+          yIR: { position: 'right', stack: 'smiR', stackWeight: BW.int, weight: 2, display: ADA_I, grid: { display: false }, border: { color: '#22252c' }, ticks: { display: false }, afterFit: sc => { sc.width = LBR_KANAN; } },
+          yVR: { position: 'right', stack: 'smiR', stackWeight: BW.inv, weight: 3, display: ADA_V, grid: { display: false }, border: { color: '#22252c' }, min: csAda.length ? Math.min(...csAda) * .85 : 0, max: csAda.length ? Math.max(...csAda) * 1.35 : 1, afterFit: sc => { sc.width = LBR_KANAN; }, afterBuildTicks: sc => { sc.ticks = sc.ticks.filter(t => t.value <= sc.max * .82 && t.value > sc.min + (sc.max - sc.min) * .12); },
+            ticks: { display: csAda.length > 0, color: '#e8873a', font: { size: sempit ? 8 : 9.5 }, maxTicksLimit: 3, callback: v => v >= 1000 ? nf(v / 1000, (v % 1000 === 0 || v >= 1e4) ? 0 : 1) + 'rb' : nf(v) } } } },
+      plugins: [arsir, candle, pitaFase, labelDow, panel, silang]
+    });
+    autoscaleY({ chart: smeChart });
+    smeChart.update('none');
+    SMIX.charts.push(smeChart);
   }
-  const rata = R.reduce((a, r) => a + r.nb, 0) / n, nPot = R.filter(r => r.dipotong).length;
+  const rata = R.reduce((a, r) => a + r.nb, 0) / n, nPot = R.filter(r => r.dipotongW).length;
   $('smiInfo').innerHTML =
-    '<p><b>Pakem kelompok big money.</b> Setiap hari kelompok dibentuk dari dua lapis. <b>Lapis A (historis)</b>: tiket rata-rata 90 hari kalender sebelumnya \u2265 1,5\u00d7 tiket pasar dan porsi \u2265 1% nilai. <b>Lapis B (pendatang)</b>: broker yang pada hari itu bertiket \u2265 3\u00d7 tiket pasar hari itu dan bernilai \u2265 5% transaksi hari itu; ia tetap dihitung anggota 28 hari kalender (\u00b120 sesi) agar perilakunya setelah menampung atau melepas ikut terlacak. Kohort ritel di registri tidak bisa masuk lapis B. Dengan begitu, blok yang pindah dari big money lama ke big money baru (sekuritas berbeda atau baru muncul) terbaca sebagai pindah tangan, bukan distribusi. Kelompok diperbarui setiap hari tanpa melihat ke depan.</p>' +
-    '<p><b>LPM</b> = net kelompok big money <b>ditambah</b> net institusi asing <b>dikurangi</b> net broker ritel; setiap broker dihitung sekali (broker institusi asing atau ritel yang hari itu masuk kelompok big money dihitung sebagai big money).</p>' +
-    '<p>Net dibagi rata-rata nilai transaksi 20 hari (ADV) menjadi <b>tekanan</b>; tekanan yang jauh di luar kebiasaan 60 sesi dibatasi agar satu transaksi blok tidak menguasai garis. LPM = jumlah kumulatif tekanan, dihaluskan EMA10 (sumbu kanan dalam % ADV sejak awal rentang).</p>' +
+    '<p><b>Pakem kelompok big money.</b> Setiap hari kelompok dibentuk dari dua lapis. <b>Lapis A (historis)</b>: rata-rata nilai per transaksi selama 90 hari kalender sebelumnya \u2265 1,5\u00d7 rata-rata pasar dan porsi \u2265 1% nilai. <b>Lapis B (pendatang)</b>: broker yang pada hari itu rata-rata nilai per transaksinya \u2265 3\u00d7 rata-rata pasar hari itu dan bernilai \u2265 5% transaksi hari itu, <b>atau</b> yang lot bloknya \u2265 5% volume hari itu. Lot blok = lot broker dikurangi jumlah transaksinya \u00d7 ukuran transaksi wajar hari itu (volume \u00f7 jumlah transaksi), sehingga penerima blok yang juga menampung banyak lot kecil tetap terbaca; ia tetap dihitung anggota 28 hari kalender (\u00b120 sesi) agar perilakunya setelah menampung atau melepas ikut terlacak. Kohort ritel di registri tidak bisa masuk lapis B. Dengan begitu, blok yang pindah dari big money lama ke big money baru (sekuritas berbeda atau baru muncul) terbaca sebagai pindah tangan, bukan distribusi. Kelompok diperbarui setiap hari tanpa melihat ke depan.</p>' +
+    '<p><b>LPM</b> membaca pergerakan pemain besar dari <b>seluruh broker</b>. Setiap hari, net beli-jual tiap broker ditimbang menurut ukuran transaksinya: rata-rata nilai per transaksi broker (nilai \u00f7 frekuensi) dibanding rata-rata pasar hari itu. Bobot = log\u2082(rata-rata broker \u00f7 rata-rata pasar), dibatasi 0\u20133: setara pasar berbobot 0, 2\u00d7 berbobot 1, 4\u00d7 berbobot 2, dan 8\u00d7 ke atas berbobot 3. Jadi pembelian dalam transaksi besar dari penjual bertransaksi kecil menaikkan LPM, sedangkan arus transaksi kecil tidak menggerakkannya.</p>' +
+    '<p>Jumlah tertimbang dibagi rata-rata nilai transaksi 20 hari (ADV) menjadi <b>tekanan</b>; tekanan yang jauh di luar kebiasaan 60 sesi dibatasi agar satu hari ekstrem tidak menguasai garis. LPM = jumlah kumulatif tekanan, dihaluskan EMA10 (sumbu kanan dalam % ADV sejak awal rentang). Bacaan terkuat: <b>LPM naik saat harga turun atau sideways</b>. Keterbatasan: penerima blok yang juga menampung banyak lot kecil, rata-rata nilai per transaksinya ikut mengecil, sehingga hari pemindahan blok bisa terbaca sebagai jual; kartu Hari ini tetap menuliskan pindah tangan antar big money.</p>' +
     '<p><b>Status</b> memadukan arah LPM (kemiringan 5 sesi melewati setengah simpangan baku perubahan hariannya) dan kondisi harga 30 sesi: <b>sideways</b> bila rentang harga \u2264 15% dan perubahan \u2264 5% (diarsir di grafik), selain itu naik atau turun. Sinyal paling bermakna: <b>akumulasi saat sideways</b>. LPM naik saat harga turun ditulis sebagai penyerapan, belum tentu akumulasi.</p>' +
     '<p><b>Fase Wyckoff</b> memadukan konteks harga dan perilaku big money. Konteks harga: MA20 dan MA60, golden/death cross, serta struktur swing teori Dow (zigzag harga penutupan dengan ambang maks(4%, 2,5\u00d7ATR), swing baru dipakai setelah terkonfirmasi). Aturan per hari: <b>distribusi</b> = setelah reli (naik \u2265 20% dari dasar 60 sesi atau \u2265 15% dalam 40 sesi, tren di atas MA) dan big money menjual (LPM turun, atau net 5 sesi \u2264 \u221210% ADV dengan \u2265 2 hari merah berintensitas \u2265 1,5\u00d7); <b>akumulasi</b> = setelah penurunan atau sideways di sekitar MA60 dan big money membeli; <b>re-akumulasi/re-distribusi</b> = sideways di dalam tren naik/turun; <b>markup/markdown</b> = harga dan MA20 di atas/di bawah MA60 dengan struktur Dow searah; selain itu transisi. Fase baru berlaku setelah muncul 5 sesi berturut-turut (meredam kedipan, terlambat sekitar 4 sesi). Skenario menyebut level pembatal (swing low/high, MA60, rentang 30 sesi): skenario, bukan kepastian; distribusi di puncak bisa berlangsung lama sebelum koreksi.</p>' +
-    '<p><b>Kartu pembacaan.</b> <b>Struktur harga</b> = tren MA dan struktur Dow. <b>Tren</b> = arah LPM big money beberapa sesi terakhir. <b>Hari ini</b> = arah dan besar net beli-jual kelompok hari itu (% ADV) serta aktivitasnya dibanding biasa. <b>Beban inventory</b> = perkiraan waktu keluar dan arahnya (PRD bagian 7). Judul memadukan ketiganya: bila hari ini big money bergerak kuat berlawanan dengan tren (aktivitas \u2265 1,5\u00d7 biasa atau \u2265 10% ADV), judul menyebutnya dengan warna kuning.</p>' +
-    '<p>Bila pembeli dan penjual sama-sama big money, arah hari mengikuti net-nya; kartu Hari ini menyebut penjual dan penampungnya.</p>' +
+    '<p><b>Kartu pembacaan.</b> <b>Struktur harga</b> = tren MA dan struktur Dow. <b>Tren</b> = arah LPM beberapa sesi terakhir. <b>Hari ini</b> = arah dan besar net beli-jual kelompok hari itu (% ADV) serta aktivitasnya dibanding biasa. <b>Beban inventory</b> = perkiraan waktu keluar dan arahnya (PRD bagian 7). Judul memadukan ketiganya: bila hari ini big money bergerak kuat berlawanan dengan tren (aktivitas \u2265 1,5\u00d7 biasa atau \u2265 10% ADV), judul menyebutnya dengan warna kuning.</p>' +
+    '<p>Bila pembeli dan penjual sama-sama big money, arah hari mengikuti net-nya. Kartu Hari ini menuliskan lot yang pindah tangan antar big money (blok jual anggota yang bertemu blok beli anggota) beserta penjual dan penerimanya.</p>' +
     '<p><b>Inventory big money</b> (panel di bawah intensitas, chip dapat dimatikan): perkiraan lot yang dipegang kelompok, dari akumulasi net lot harian sejak awal data (saldo awal nol, tidak pernah negatif, ikut dibatasi seperti LPM); garis putus jingga = average cost. Inventory ini milik kelompok, bukan satu broker, dan pemindahan ke broker di luar kelompok (mis. pindah rekening) tetap terbaca berkurang.</p>' +
     '<p><b>Intensitas harian</b> (batang di pita bawah, chip dapat dimatikan): batang <b>ke atas</b> = hari big money <b>net beli</b>, <b>ke bawah</b> = <b>net jual</b> (\u2265 10% dari transaksi kelompok; hari seimbang berwarna abu-abu). Panjang batang = nilai transaksi kelompok big money hari itu dibanding median 60 sesi sebelumnya (garis putus = \u00b11\u00d7 biasa); pekat bila \u2265 1,5\u00d7 biasa. Deretan batang panjang ke atas di area sideways = pola akumulasi; deretan batang panjang ke bawah setelah reli = pola distribusi.</p>' +
-    '<p><b>Sisi lawan</b> (kartu kelima dan chip Asing & ritel): net beli-jual institusi asing (broker asing berkohort institusional di registri, mis. UBS, CLSA, Verdhana) dan broker ritel (Stockbit, Ajaib, dan sejenisnya) selama 20 sesi, dalam rupiah dan % ADV. Algoritma institusi asing memecah order menjadi ribuan potongan kecil, sehingga sering tidak lolos kriteria tiket besar; lensa ini menunjukkan siapa yang berada di seberang big money. Arus ini ikut membentuk LPM; kartu dan chip ini menunjukkan komponennya secara terpisah. Catatan kuning muncul di kotak skenario bila arus asing \u2265 50% ADV dan berlawanan dengan big money. Registri menggolongkan Mirae dan CGS sebagai institusi asing meski berbasis nasabah ritel besar.</p>' +
-    '<p>Arah hari dinilai dari <b>nilai</b>, bukan jumlah broker: bila sebagian besar broker net beli tetapi satu broker menjual jauh lebih besar, hari itu tetap net jual, dan broker terbesar disebut.</p>' +
+    '<p><b>Sisi lawan</b> (kartu kelima dan chip Asing & ritel): net beli-jual institusi asing (broker asing berkohort institusional di registri, mis. UBS, CLSA, Verdhana) dan broker ritel (Stockbit, Ajaib, dan sejenisnya) selama 20 sesi, dalam rupiah dan % ADV. Algoritma institusi asing memecah order menjadi ribuan potongan kecil, sehingga sering tidak lolos kriteria transaksi besar; lensa ini menunjukkan siapa yang berada di seberang big money. Arus ini ditampilkan terpisah; di dalam LPM, broker asing dan ritel diperlakukan sama seperti broker lain, menurut ukuran transaksinya. Catatan kuning muncul di kotak skenario bila arus asing \u2265 50% ADV dan berlawanan dengan big money. Registri menggolongkan Mirae dan CGS sebagai institusi asing meski berbasis nasabah ritel besar.</p>' +
+    '<p>Arah hari: net beli bila net kelompok \u2265 10% dari nilai kotor kelompok atau \u2265 10% ADV; net jual simetris; selainnya seimbang. Arah dinilai dari <b>nilai</b>, bukan jumlah broker: bila sebagian besar broker net beli tetapi satu broker menjual jauh lebih besar, hari itu tetap net jual, dan broker terbesar disebut.</p>' +
     '<p><b>Average cost</b> dan <b>waktu keluar</b> berasal dari akumulasi lot kelompok: inventory tidak pernah negatif, di-reset bila habis; waktu keluar = inventory \u00f7 20% volume harian rata-rata (rentang 30% dan 10%).</p>' +
-    '<p class="kecil">' + SMEV3 + ' \u00b7 ' + n + ' sesi (' + tg(R[0].d) + '\u2013' + tg(akhir.d) + ', ' + (G.sumber === 'avenir' ? 'basis data Avenir' : G.sumber === 'flow-avenir' ? 'broker summary tab Flow' : 'data tertanam') + '); rata-rata ' + nf(rata, 1) + ' broker di kelompok per hari; ' + nPot + ' hari tekanannya dibatasi. ' +
+    '<p class="kecil">' + SMEV3 + ' \u00b7 ' + n + ' sesi (' + tg(R[0].d) + '\u2013' + tg(akhir.d) + ', ' + (G.sumber === 'avenir' ? 'basis data Avenir' : G.sumber === 'flow-avenir' ? 'broker summary tab Flow' : 'data tertanam') + '); rata-rata ' + nf(rata, 1) + ' broker di kelompok per hari; tekanan LPM dibatasi pada ' + nPot + ' hari. ' +
     (R.putus ? 'Riwayat broker summary terputus ' + tg(R.putus.dari) + '\u2013' + tg(R.putus.sampai) + '; seri dimulai ulang sesudahnya. ' : '') + 'Belum terbukti memprediksi harga. Broker bukan identitas investor tunggal. Bukan rekomendasi.</p>';
   drawIntensitas(code, dailyF, reg, warnaBrk, C, grid, Bv, pc, nf);
 }
 if (!window.__smeChip) { window.__smeChip = true; document.addEventListener('click', e => { const b = e.target.closest('#smeChip button'); if (!b) return;
-  SMEL.tampil[b.dataset.l] = !SMEL.tampil[b.dataset.l]; try { localStorage.setItem('avenir-sme-lapisan-v3', JSON.stringify(SMEL.tampil)); } catch (err) { } drawSMI(FLOW.active || active); }); }
+  SMEL.tampil[b.dataset.l] = !SMEL.tampil[b.dataset.l]; try { localStorage.setItem('avenir-sme-lapisan-v4', JSON.stringify(SMEL.tampil)); } catch (err) { } drawSMI(FLOW.active || active); }); }
 if (!window.__smeTF) { window.__smeTF = true; document.addEventListener('click', e => { const b = e.target.closest('#smeTF button'); if (!b) return;
   SMEL.tf = b.dataset.tf; [...b.parentElement.children].forEach(x => x.classList.toggle('on', x === b)); drawSMI(FLOW.active || active); }); }
 
@@ -5272,64 +5379,67 @@ function renderFlow() {
   drawSMI(active);
 }
 
+function _filterBrokersList(brokersList, mMode, iMode, reg) {
+  if (!brokersList || !brokersList.length) return [];
+  const originOf = c => { const r = reg[c] || (typeof BROKER_REG !== 'undefined' ? BROKER_REG[c] : null); if (!r) return 'unknown'; return (r.origin || 'unknown').toLowerCase(); };
+  let list = [];
+  if (mMode === 'ALL') {
+    const hasExplicitAll = brokersList.some(b => (b.m || b.market || '').toUpperCase() === 'ALL');
+    if (hasExplicitAll) {
+      list = brokersList.filter(b => (b.m || b.market || '').toUpperCase() === 'ALL');
+    } else {
+      const gMap = new Map();
+      brokersList.forEach(b => {
+        const cur = gMap.get(b.code) || {
+          code: b.code, m: 'ALL', market: 'ALL',
+          bval: 0, sval: 0, blot: 0, slot: 0, bfreq: 0, sfreq: 0
+        };
+        cur.bval += b.bval || 0; cur.sval += b.sval || 0;
+        cur.blot += b.blot || 0; cur.slot += b.slot || 0;
+        cur.bfreq += b.bfreq || 0; cur.sfreq += b.sfreq || 0;
+        gMap.set(b.code, cur);
+      });
+      list = [...gMap.values()].map(a => ({
+        ...a,
+        bavg: a.blot ? (a.bval / (a.blot * 100)) : null,
+        savg: a.slot ? (a.sval / (a.slot * 100)) : null
+      }));
+    }
+  } else {
+    list = brokersList.filter(b => (b.m || b.market || 'RG').toUpperCase() === mMode);
+  }
+  if (iMode !== 'ALL') {
+    list = list.filter(b => {
+      const orig = originOf(b.code);
+      return iMode === 'F' ? (orig === 'foreign') : (orig !== 'foreign');
+    });
+  }
+  return list;
+}
+
 function drawFlow(tk) {
   FLOW.active = tk;
   const D0 = (typeof FLOWDATA !== 'undefined' && FLOWDATA[tk]) ? FLOWDATA[tk] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.FLOWDATA) ? window.__TERMINAL_DB.FLOWDATA[tk] : null);
   const _i = flowIdx(tk);
-
   let activeDay = (D0 && D0.daily && _i >= 0) ? D0.daily[_i] : null;
 
-  const mMode = FLOW.marketMode || 'ALL';
-  const iMode = FLOW.investorMode || 'ALL';
-
+  const mMode = FLOW.bfMkt || 'ALL';
+  const iMode = FLOW.bfInv || 'ALL';
   const reg = (D0 && D0.registry) || (typeof BROKER_REG !== 'undefined' ? BROKER_REG : {});
   const originOf = c => { const r = reg[c] || (typeof BROKER_REG !== 'undefined' ? BROKER_REG[c] : null); if (!r) return 'unknown'; return (r.origin || 'unknown').toLowerCase(); };
 
-  const filterBrokers = (brokersList) => {
-    if (!brokersList || !brokersList.length) return [];
-    let list = [];
-    if (mMode === 'ALL') {
-      const hasExplicitAll = brokersList.some(b => (b.m || b.market || '').toUpperCase() === 'ALL');
-      if (hasExplicitAll) {
-        list = brokersList.filter(b => (b.m || b.market || '').toUpperCase() === 'ALL');
-      } else {
-        const gMap = new Map();
-        brokersList.forEach(b => {
-          const cur = gMap.get(b.code) || {
-            code: b.code, m: 'ALL', market: 'ALL',
-            bval: 0, sval: 0, blot: 0, slot: 0, bfreq: 0, sfreq: 0
-          };
-          cur.bval += b.bval || 0;
-          cur.sval += b.sval || 0;
-          cur.blot += b.blot || 0;
-          cur.slot += b.slot || 0;
-          cur.bfreq += b.bfreq || 0;
-          cur.sfreq += b.sfreq || 0;
-          gMap.set(b.code, cur);
-        });
-        list = [...gMap.values()].map(a => ({
-          ...a,
-          bavg: a.blot ? (a.bval / (a.blot * 100)) : null,
-          savg: a.slot ? (a.sval / (a.slot * 100)) : null
-        }));
-      }
-    } else {
-      list = brokersList.filter(b => (b.m || b.market || 'RG').toUpperCase() === mMode);
-    }
-
-    if (iMode !== 'ALL') {
-      list = list.filter(b => {
-        const orig = originOf(b.code);
-        return iMode === 'F' ? (orig === 'foreign') : (orig !== 'foreign');
-      });
-    }
-    return list;
-  };
+  const filterBrokers = (brokersList) => _filterBrokersList(brokersList, mMode, iMode, reg);
 
   const filteredDaily = D0.daily.slice(0, _i + 1).map(day => ({
     ...day,
     brokers: filterBrokers(day.brokers || [])
   }));
+
+  const filteredForeign = (D0.daily || []).slice(0, _i + 1).map(day => {
+    const fBrks = filterBrokers(day.brokers || []).filter(b => originOf(b.code) === 'foreign');
+    const net = fBrks.reduce((s, b) => s + ((b.bval || 0) - (b.sval || 0)), 0);
+    return { date: day.date, net };
+  });
 
   const filteredActiveDay = activeDay ? {
     ...activeDay,
@@ -5338,7 +5448,7 @@ function drawFlow(tk) {
 
   const D = (!D0 || _i < 0) ? D0 : Object.assign({}, D0, {
     daily: filteredDaily,
-    foreign: (D0.foreign || []).slice(0, _i + 1),
+    foreign: filteredForeign,
     day: filteredActiveDay,
     range: { start: D0.daily[0].date, end: (activeDay ? activeDay.date : D0.daily[_i].date), sessions: _i + 1 },
   });
@@ -5392,28 +5502,27 @@ function drawFlow(tk) {
     return { date: w[0].date + ' → ' + w[w.length - 1].date, brokers: br };
   };
 
-  const _wAksi = _win(+(FLOW.agg.ringkas || 0));
-  const _wRing = _win(+(FLOW.agg.ringkas || 0));
-  const _wSbr  = _win(+(FLOW.agg.sebar || 0));
+  const _wAksi = _win(+(FLOW.agg.ringkas || 0)).map(day => ({ ...day, brokers: _filterBrokersList(day.brokers, FLOW.bfMkt || 'ALL', FLOW.bfInv || 'ALL', reg) }));
+  const _wRing = _win(+(FLOW.agg.ringkas || 0)).map(day => ({ ...day, brokers: _filterBrokersList(day.brokers, FLOW.sumMkt || 'ALL', FLOW.sumInv || 'ALL', reg) }));
+  const _wSbr  = _win(+(FLOW.agg.sebar || 0)).map(day => ({ ...day, brokers: _filterBrokersList(day.brokers, FLOW.sumMkt || 'ALL', FLOW.sumInv || 'ALL', reg) }));
   const rows    = mkRows(_wAksi);
-  const rowsAll = mkRows(D.daily);
+  const rowsAll = mkRows(D.daily.map(day => ({ ...day, brokers: _filterBrokersList(day.brokers, FLOW.bfMkt || 'ALL', FLOW.bfInv || 'ALL', reg) })));
 
-  [['flSumTF','ringkas'],['flDistTF','sebar']].forEach(([id,kunci]) => {
+  [['flSumTF','ringkas'],['flDistTF','sebar'],['flSmeTF','sme'],['flBfTF','bf']].forEach(([id,kunci]) => {
     const el = $(id); if (!el) return;
     el.innerHTML = rngChip(kunci, tk) +
       (kunci === 'ringkas'
         ? `<div style="display:inline-flex;align-items:center;gap:6px;margin-left:8px;flex-wrap:wrap">` +
           `<select id="flInvestorSel" class="fl-sel" style="background:#161b22;color:#d0d7de;border:1px solid #30363d;padding:2px 8px;border-radius:6px;font-size:11px;cursor:pointer">` +
-            `<option value="ALL" ${FLOW.investorMode === 'ALL' ? 'selected' : ''}>All Investor</option>` +
-            `<option value="F" ${FLOW.investorMode === 'F' ? 'selected' : ''}>Foreign</option>` +
-            `<option value="D" ${FLOW.investorMode === 'D' ? 'selected' : ''}>Domestic</option>` +
+            `<option value="ALL" ${(FLOW.sumInv || 'ALL') === 'ALL' ? 'selected' : ''}>All Investor</option>` +
+            `<option value="F" ${(FLOW.sumInv || 'ALL') === 'F' ? 'selected' : ''}>Foreign</option>` +
+            `<option value="D" ${(FLOW.sumInv || 'ALL') === 'D' ? 'selected' : ''}>Domestic</option>` +
           `</select>` +
-          `<select id="flMarketSel" class="fl-sel" style="background:#161b22;color:#d0d7de;border:1px solid #30363d;padding:2px 8px;border-radius:6px;font-size:11px;cursor:pointer">` +
-            `<option value="ALL" ${FLOW.marketMode === 'ALL' ? 'selected' : ''}>Semua Pasar (ALL)</option>` +
-            `<option value="RG" ${FLOW.marketMode === 'RG' ? 'selected' : ''}>Pasar Reguler (RG)</option>` +
-            `<option value="NG" ${FLOW.marketMode === 'NG' ? 'selected' : ''}>Pasar Nego (NG)</option>` +
-            `<option value="TN" ${FLOW.marketMode === 'TN' ? 'selected' : ''}>Pasar Tunai (TN)</option>` +
-          `</select>` +
+          `<div class="fl-mkt-tabs" id="flMarketTabs1" style="display:inline-flex;gap:3px;align-items:center">` +
+            `<button type="button" class="btn ${(FLOW.sumMkt || 'ALL') === 'RG' ? 'on' : ''}" data-m="RG" style="font-size:10px;padding:3px 8px;border-radius:0">Pasar Reguler (RG)</button>` +
+            `<button type="button" class="btn ${(FLOW.sumMkt || 'ALL') === 'NG' ? 'on' : ''}" data-m="NG" style="font-size:10px;padding:3px 8px;border-radius:0">Pasar Nego (NG)</button>` +
+            `<button type="button" class="btn ${(FLOW.sumMkt || 'ALL') === 'ALL' ? 'on' : ''}" data-m="ALL" style="font-size:10px;padding:3px 8px;border-radius:0">Semua Pasar</button>` +
+          `</div>` +
           `<button class="net-sw${FLOW.sumNet ? ' on' : ''}" id="flNetSw" title="tampilkan nilai bersih tiap broker">Net<i></i></button>` +
           `</div>`
         : '');
@@ -5421,15 +5530,18 @@ function drawFlow(tk) {
   });
   if ($('flInvestorSel')) {
     $('flInvestorSel').onchange = (e) => {
-      FLOW.investorMode = e.target.value;
-      drawFlow(FLOW.active);
+      FLOW.sumInv = e.target.value;
+      drawSMI(FLOW.active);
     };
   }
-  if ($('flMarketSel')) {
-    $('flMarketSel').onchange = (e) => {
-      FLOW.marketMode = e.target.value;
-      drawFlow(FLOW.active);
-    };
+  const mktTabs1 = $('flMarketTabs1');
+  if (mktTabs1) {
+    mktTabs1.querySelectorAll('button').forEach(btn => {
+      btn.onclick = () => {
+        FLOW.sumMkt = btn.dataset.m;
+        drawSMI(FLOW.active);
+      };
+    });
   }
   if ($('flNetSw')) {
     $('flNetSw').onclick = (e) => {
@@ -5510,7 +5622,7 @@ function drawFlow(tk) {
   }
   if ($('flDistHd')) $('flDistHd').textContent = 'lebar pita sebanding nilai bersih';
 
-  drawBrokerCal(tk, D0);
+  drawBrokerCal(tk, D);
 
   const BF_PAL = ['#38bdf8', '#34d399', '#a78bfa', '#fb7185', '#2dd4bf', '#ff9f45', '#7bd88f', '#f472b6', '#a3a3ff', '#60a5fa'];
   const bfCol = i => BF_PAL[i % BF_PAL.length];
@@ -5523,7 +5635,7 @@ function drawFlow(tk) {
   }
   const focus = FLOW.pick.filter(c => rowsAll.some(r => r.code === c));
   const metric = FLOW.metric || 'val';
-  const tf = +(FLOW.tf || 0);
+  const tf = +(FLOW.agg.bf || 0);
   const win = tf > 0 ? D.daily.slice(-tf) : D.daily;
   const dates = win.map(d => d.date);
   const unit = metric === 'val' ? 'B' : 'rb lot';
@@ -5695,6 +5807,26 @@ function drawFlow(tk) {
       const b = e.target.closest('button'); if (!b) return;
       FLOW.metric = b.dataset.m; drawFlow(FLOW.active);
     });
+  }
+  if ($('flInvestorSel2') && !$('flInvestorSel2').dataset.wired) {
+    $('flInvestorSel2').dataset.wired = '1';
+    if (FLOW.bfInv) $('flInvestorSel2').value = FLOW.bfInv;
+    $('flInvestorSel2').addEventListener('change', e => {
+      FLOW.bfInv = e.target.value;
+      renderFlow();
+    });
+  }
+  if ($('flMarketTabs2') && !$('flMarketTabs2').dataset.wired) {
+    $('flMarketTabs2').dataset.wired = '1';
+    $('flMarketTabs2').addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      FLOW.bfMkt = b.dataset.m;
+      renderFlow();
+    });
+  }
+  if ($('flMarketTabs2')) {
+    $('flMarketTabs2').querySelectorAll('button').forEach(b =>
+      b.classList.toggle('on', b.dataset.m === (FLOW.bfMkt || 'ALL')));
   }
   if ($('flowTF') && !$('flowTF').dataset.wired) {
     $('flowTF').dataset.wired = '1';
@@ -6286,7 +6418,8 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
     const bavg = r.blot > 0 ? r.bval / (r.blot * 100) : null;
     const savg = r.slot > 0 ? r.sval / (r.slot * 100) : null;
     const pos = Math.max(0, netLot);
-    const avgPokok = (pos > 0 && netVal > 0) ? (netVal / (pos * 100)) : bavg;
+    // Harga perolehan wajar (Avg Buy) posisi berjalan selalu menggunakan bavg transaksi beli
+    const avgPokok = bavg;
     const terjual = Math.min(r.blot || 0, r.slot || 0);
     const lepasLama = Math.max(0, (r.slot || 0) - (r.blot || 0));
 
@@ -6299,7 +6432,7 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
     const modalPutar = terjual > 0 && bavg ? terjual * 100 * bavg : 0;
     const modalPosisi = pos > 0 && avgPokok ? pos * 100 * avgPokok : 0;
     const modal = mode === 'real' ? modalPutar : mode === 'unreal' ? modalPosisi : (modalPutar + modalPosisi);
-    const plPct = modal ? (mode === 'real' ? real : mode === 'unreal' ? unreal : estPL) / modal * 100 : null;
+    const plPct = (modal && modal > 0) ? (mode === 'real' ? real : mode === 'unreal' ? unreal : estPL) / modal * 100 : null;
 
     return {
       ...r,
@@ -12497,7 +12630,7 @@ const _fmtM = v => {
     const t = num / 1000;
     return t.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + 'T';
   }
-  return num.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + 'M';
+  return num.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + 'B';
 };
 const _nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
 
@@ -12598,11 +12731,11 @@ function drawIncome(code) {
   if (!FCH.is) FCH.is = AvMini(cv, { minBar: 54, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%',
     onInfo: i => { if (FCH._is) FCH._is(i); } });
   const M = {
-    rev_q: ['Revenue', F.rev_q || F.rev],
-    gp_q: ['Gross Profit', F.gp_q || F.gp],
-    ni_q: ['Net Profit', F.ni_q || F.ni || F.po_q || F.po],
-    ebitda_q: ['EBITDA', F.ebitda_q || F.ebitda || F.ebt_q || F.ebt || F.op]
-  }[FCH.isM] || ['Revenue', F.rev_q || F.rev];
+    rev_q: ['Revenue', F.rev_q ?? F.rev ?? null],
+    gp_q: ['Gross Profit', F.gp_q ?? F.gp ?? null],
+    ni_q: ['Net Profit', F.ni_q ?? F.ni ?? F.po_q ?? F.po ?? null],
+    ebitda_q: ['EBITDA', F.ebitda_q ?? F.ebitda ?? null]
+  }[FCH.isM] || ['Revenue', F.rev_q ?? F.rev ?? null];
 
   let rawBase = (M && Array.isArray(M[1])) ? M[1] : null;
   let base = rawBase ? [...rawBase] : null;
@@ -12611,7 +12744,7 @@ function drawIncome(code) {
       if ((FCH.isM === 'rev_q' || FCH.isM === 'gp_q') && base[i] !== null && base[i] < 0) {
         base[i] = 0;
       }
-      if (base[i] === null || base[i] === undefined || base[i] === 0 || base[i] === '0') {
+      if (base[i] === null || base[i] === undefined || base[i] === '' || isNaN(base[i])) {
         base[i] = null;
       }
     }

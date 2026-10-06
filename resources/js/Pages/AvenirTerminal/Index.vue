@@ -204,7 +204,14 @@ onMounted(() => {
                 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js',
                 'https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.min.js',
                 'https://unpkg.com/chart.js@4.5.0/dist/chart.umd.js'
-            ], 'chartjs-script').catch(() => {}),
+            ], 'chartjs-script')
+            .then(() => loadScriptWithFallback([
+                'https://cdnjs.cloudflare.com/ajax/libs/hammer.js/2.0.8/hammer.min.js'
+            ], 'hammerjs-script'))
+            .then(() => loadScriptWithFallback([
+                'https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-zoom/2.0.1/chartjs-plugin-zoom.min.js'
+            ], 'chartjs-zoom-script'))
+            .catch(() => {}),
             loadScriptWithFallback([
                 'https://s3.tradingview.com/tv.js',
                 'https://charting-library.tradingview.com/tv.js'

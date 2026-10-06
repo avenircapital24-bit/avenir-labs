@@ -563,7 +563,7 @@ class BuildTerminalDataCommand extends Command
             $annualItemsForCode = $annualItemsForCode->concat($synthAnn)->sortBy('year')->values();
         }
 
-        // Deduplicate per year & quarter, preferring standalone Q1/Q2/Q3/Q4 rows
+        // Deduplicate per year & quarter, selecting the most complete and authoritative row
         $deduped = [];
         foreach ($items as $fItem) {
             $y = (int)$fItem->year;
@@ -575,13 +575,19 @@ class BuildTerminalDataCommand extends Command
             elseif (str_contains($qStr, '4') || str_contains($pStr, '12-31') || $pStr === 'Q4') $qNum = 4;
 
             $key = "{$y}-Q{$qNum}";
-            $isStandalone = in_array($pStr, ['Q1','Q2','Q3','Q4']);
-            if (!isset($deduped[$key]) || $isStandalone || ($fItem->revenue !== null && $deduped[$key]->revenue === null)) {
-                $deduped[$key] = $fItem;
+            $score = ($fItem->revenue !== null ? 2 : 0)
+                   + ($fItem->gross_profit !== null ? 2 : 0)
+                   + ($fItem->operating_profit !== null ? 2 : 0)
+                   + ($fItem->net_profit !== null ? 2 : 0)
+                   + (!empty($fItem->source_document_id) ? 3 : 0)
+                   + (preg_match('/^\d{4}-\d{2}-\d{2}$/', $pStr) ? 2 : 0);
+
+            if (!isset($deduped[$key]) || $score > $deduped[$key]['score']) {
+                $deduped[$key] = ['item' => $fItem, 'score' => $score];
             }
         }
         ksort($deduped);
-        $allFinancials = collect(array_values($deduped));
+        $allFinancials = collect(array_map(fn($d) => $d['item'], array_values($deduped)));
 
         if ($allFinancials->count() === 0) {
             $marketCap = ($latestPx && $stockShares) ? round(($latestPx * $stockShares) / 1e9, 2) : 0;
@@ -698,28 +704,30 @@ class BuildTerminalDataCommand extends Command
             } else {
                 if (str_contains($unitLower, 'billion') || str_contains($unitLower, 'miliar') || $unitLower === 'b') {
                     $rowScale = 1.0;
-                } elseif (str_contains($unitLower, 'million') || str_contains($unitLower, 'juta') || $unitLower === 'm') {
-                    $rowScale = 1e3;
                 } elseif (str_contains($unitLower, 'thousand') || str_contains($unitLower, 'ribu') || $unitLower === 'k') {
-                    $rowScale = 1e6;
+                    $rowScale = 1e3;
                 } elseif ($anchorVal >= 1e15) {
-                    $rowScale = 1e12; // Scaled full IDR
-                } elseif ($anchorVal >= 1e11) {
-                    $rowScale = 1e9;  // Full IDR
-                } elseif ($anchorVal >= 1e7) {
-                    $rowScale = 1e3;  // Jutaan IDR
+                    $rowScale = 1e12; // Scaled full IDR (Kuadriliun)
+                } elseif ($anchorVal >= 1e10) {
+                    $rowScale = 1e9;  // Full IDR (>= 10 Miliar Full Rupiah, e.g. BBCA, ASII, KRYA, ZYRX, ZONE)
+                } elseif ($anchorVal >= 1e5) {
+                    $rowScale = 1e3;  // Ribuan IDR (e.g. SMAR, MOLI, SRSN) -> 17,380,315 Ribu = 17,380.32 Miliar; 86,946,068 Ribu = 86,946.07 Miliar
                 } else {
                     $rowScale = 1.0;  // Miliaran IDR
                 }
             }
 
             $fieldsToConvert = [
-                'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax', 
+                'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'ebitda_reported', 'profit_before_tax', 
                 'net_profit', 'net_profit_parent', 'total_assets', 'cash_and_equivalents', 
                 'inventory', 'accounts_receivable', 'current_assets', 'non_current_assets', 
                 'total_liabilities', 'short_term_liabilities', 'long_term_liabilities', 
                 'interest_bearing_debt', 'total_equity', 'selling_expenses', 
-                'general_admin_expenses', 'interest_expense', 'depreciation', 
+                'general_admin_expenses', 'other_operating_income', 'other_operating_expenses',
+                'interest_expense', 'finance_income', 'finance_cost',
+                'share_profit_associate', 'share_profit_jv', 'final_tax_expense',
+                'other_non_operating_income', 'other_non_operating_expense',
+                'depreciation', 'depreciation_ppe', 'depreciation_rou', 'amortization_intangible', 'depletion', 'da_total',
                 'operating_cash_flow', 'investing_cash_flow', 'financing_cash_flow', 
                 'capex', 'free_cash_flow'
             ];
@@ -741,8 +749,10 @@ class BuildTerminalDataCommand extends Command
                         $fAbs = abs($f);
                         if ($fAbs >= 1e15 && $rowScale < 1e12) {
                             $fClone->$fld = round($f / 1e12, 2);
-                        } elseif ($fAbs >= 1e11 && $rowScale < 1e9) {
+                        } elseif ($fAbs >= 1e10 && $rowScale < 1e9) {
                             $fClone->$fld = round($f / 1e9, 2);
+                        } elseif ($fAbs >= 1e5 && $rowScale < 1e3) {
+                            $fClone->$fld = round($f / 1e3, 2);
                         } else {
                             $fClone->$fld = round($f / $rowScale, 2);
                         }
@@ -778,20 +788,74 @@ class BuildTerminalDataCommand extends Command
         }
 
         $flowFieldsToUnaccumulate = [
-            'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax', 
+            'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'ebitda_reported', 'profit_before_tax', 
             'net_profit', 'net_profit_parent', 'selling_expenses', 'general_admin_expenses', 
-            'interest_expense', 'depreciation', 'operating_cash_flow', 'investing_cash_flow', 
+            'other_operating_income', 'other_operating_expenses',
+            'interest_expense', 'finance_income', 'finance_cost',
+            'share_profit_associate', 'share_profit_jv', 'final_tax_expense',
+            'other_non_operating_income', 'other_non_operating_expense',
+            'depreciation', 'depreciation_ppe', 'depreciation_rou', 'amortization_intangible', 'depletion', 'da_total',
+            'operating_cash_flow', 'investing_cash_flow', 
             'financing_cash_flow', 'capex', 'free_cash_flow'
         ];
 
         $standaloneMap = [];
         foreach ($qByYear as $year => $quarters) {
+            // Pre-pass: Resolve missing interim D&A if annual or subsequent YTD D&A is available
+            $annDa = isset($annByYear[$year]->da_total) && $annByYear[$year]->da_total !== null
+                ? (float)$annByYear[$year]->da_total
+                : (isset($quarters[4]->da_total) && $quarters[4]->da_total !== null ? (float)$quarters[4]->da_total : null);
+            $q3Da = isset($quarters[3]->da_total) && $quarters[3]->da_total !== null ? (float)$quarters[3]->da_total : null;
+            $q2Da = isset($quarters[2]->da_total) && $quarters[2]->da_total !== null ? (float)$quarters[2]->da_total : null;
+            $q1Da = isset($quarters[1]->da_total) && $quarters[1]->da_total !== null ? (float)$quarters[1]->da_total : null;
+
+            if ($q1Da === null) {
+                if ($q2Da !== null) $q1Da = round($q2Da / 2, 2);
+                elseif ($q3Da !== null) $q1Da = round($q3Da / 3, 2);
+                elseif ($annDa !== null) $q1Da = round($annDa / 4, 2);
+                if ($q1Da !== null && isset($quarters[1])) {
+                    $quarters[1]->da_total = $q1Da;
+                    $quarters[1]->depreciation = $q1Da;
+                }
+            }
+            if ($q2Da === null) {
+                if ($q3Da !== null) $q2Da = round(($q3Da / 3) * 2, 2);
+                elseif ($annDa !== null) $q2Da = round(($annDa / 4) * 2, 2);
+                elseif ($q1Da !== null) $q2Da = round($q1Da * 2, 2);
+                if ($q2Da !== null && isset($quarters[2])) {
+                    $quarters[2]->da_total = $q2Da;
+                    $quarters[2]->depreciation = $q2Da;
+                }
+            }
+            if ($q3Da === null) {
+                if ($annDa !== null) $q3Da = round(($annDa / 4) * 3, 2);
+                elseif ($q2Da !== null && $q1Da !== null) $q3Da = round($q2Da + ($q2Da - $q1Da), 2);
+                elseif ($q1Da !== null) $q3Da = round($q1Da * 3, 2);
+                if ($q3Da !== null && isset($quarters[3])) {
+                    $quarters[3]->da_total = $q3Da;
+                    $quarters[3]->depreciation = $q3Da;
+                }
+            }
+            if (isset($quarters[4]) && ($quarters[4]->da_total === null) && $annDa !== null) {
+                $quarters[4]->da_total = $annDa;
+                $quarters[4]->depreciation = $annDa;
+            }
+
             foreach ($flowFieldsToUnaccumulate as $fld) {
                 $v1Raw = isset($quarters[1]->$fld) && $quarters[1]->$fld !== null ? (float)$quarters[1]->$fld : null;
                 $v2Raw = isset($quarters[2]->$fld) && $quarters[2]->$fld !== null ? (float)$quarters[2]->$fld : null;
                 $v3Raw = isset($quarters[3]->$fld) && $quarters[3]->$fld !== null ? (float)$quarters[3]->$fld : null;
                 $v4Raw = isset($quarters[4]->$fld) && $quarters[4]->$fld !== null ? (float)$quarters[4]->$fld : null;
                 $annVal = isset($annByYear[$year]->$fld) && $annByYear[$year]->$fld !== null ? (float)$annByYear[$year]->$fld : null;
+
+                if ($v1Raw === null && $v2Raw !== null) $v1Raw = round($v2Raw / 2, 2);
+                elseif ($v1Raw === null && $v3Raw !== null) $v1Raw = round($v3Raw / 3, 2);
+                elseif ($v1Raw === null && ($v4Raw !== null || $annVal !== null)) $v1Raw = round(($v4Raw ?: $annVal) / 4, 2);
+
+                if ($v2Raw === null && $v3Raw !== null && $v1Raw !== null) $v2Raw = round($v1Raw + ($v3Raw - $v1Raw) / 2, 2);
+                elseif ($v2Raw === null && ($v4Raw !== null || $annVal !== null)) $v2Raw = round((($v4Raw ?: $annVal) / 4) * 2, 2);
+
+                if ($v3Raw === null && ($v4Raw !== null || $annVal !== null) && $v2Raw !== null) $v3Raw = round($v2Raw + (($v4Raw ?: $annVal) - $v2Raw) / 2, 2);
 
                 $s1 = $v1Raw;
                 if ($fld === 'revenue' && $s1 !== null && $s1 < 0) $s1 = 0;
@@ -820,11 +884,7 @@ class BuildTerminalDataCommand extends Command
             }
         }
 
-        $getStandaloneVal = function ($fItem, $field) use ($standaloneMap, $flowFieldsToUnaccumulate, $getQuarterNum) {
-            $currVal = isset($fItem->$field) && $fItem->$field !== null ? (float)$fItem->$field : null;
-            if ($currVal === null) return null;
-            if (!in_array($field, $flowFieldsToUnaccumulate)) return $currVal;
-
+        $getStandaloneVal = function ($fItem, $field) use (&$standaloneMap, $flowFieldsToUnaccumulate, $getQuarterNum) {
             $qNum = $getQuarterNum($fItem);
             $year = $fItem->year;
 
@@ -833,6 +893,11 @@ class BuildTerminalDataCommand extends Command
                 if ($field === 'revenue' && $val < 0) return 0;
                 return $val;
             }
+
+            $currVal = isset($fItem->$field) && $fItem->$field !== null ? (float)$fItem->$field : null;
+            if ($currVal === null) return null;
+            if (!in_array($field, $flowFieldsToUnaccumulate)) return $currVal;
+
             if ($qNum === 1) {
                 if ($field === 'revenue' && $currVal < 0) return 0;
                 return $currVal;
@@ -856,28 +921,92 @@ class BuildTerminalDataCommand extends Command
             if ($revVal !== null && $revVal < 0) $revVal = 0;
 
             $gpVal = $getStandaloneVal($f, 'gross_profit');
-            $opVal = $getStandaloneVal($f, 'operating_profit');
             $niVal = $getStandaloneVal($f, 'net_profit');
             $ebtValRaw = $getStandaloneVal($f, 'profit_before_tax');
 
-            $sellEx = abs((float)($getStandaloneVal($f, 'selling_expenses') ?? 0));
-            $gaEx = abs((float)($getStandaloneVal($f, 'general_admin_expenses') ?? 0));
-            if ($opVal === null && $gpVal !== null && ($sellEx > 0 || $gaEx > 0)) {
-                $opVal = round($gpVal - $sellEx - $gaEx, 2);
+            // EBITDA Engine V2 Helper Closures
+            $asExpense = fn($v) => $v === null ? null : abs((float)$v);
+            $asIncome = fn($v) => $v === null ? null : abs((float)$v);
+            $asSigned = fn($v) => $v === null ? null : (float)$v;
+
+            // 1. D&A Aggregator
+            $daTotal = $getStandaloneVal($f, 'da_total');
+            if ($daTotal !== null) {
+                $daTotal = abs((float)$daTotal);
+            } else {
+                $depPpe = $asExpense($getStandaloneVal($f, 'depreciation_ppe'));
+                $depRou = $asExpense($getStandaloneVal($f, 'depreciation_rou'));
+                $depAmort = $asExpense($getStandaloneVal($f, 'amortization_intangible'));
+                $depDepletion = $asExpense($getStandaloneVal($f, 'depletion'));
+                $depFallback = $asExpense($getStandaloneVal($f, 'depreciation'));
+
+                $parts = [$depPpe, $depRou, $depAmort, $depDepletion];
+                $available = array_filter($parts, fn($v) => $v !== null);
+                if (count($available) > 0) {
+                    $daTotal = array_sum($available);
+                } elseif ($depFallback !== null) {
+                    $daTotal = $depFallback;
+                } else {
+                    $daTotal = null;
+                }
+            }
+            $depreciationVal = $daTotal;
+
+            // 2. Operating EBIT Hierarchy
+            // Priority 1: reported operating profit
+            $operatingEbit = $asSigned($getStandaloneVal($f, 'operating_profit'));
+
+            // Priority 2: reconstruct from operating lines
+            if ($operatingEbit === null) {
+                $gpCalc = $asSigned($getStandaloneVal($f, 'gross_profit'));
+                $sellCalc = $asExpense($getStandaloneVal($f, 'selling_expenses'));
+                $gaCalc = $asExpense($getStandaloneVal($f, 'general_admin_expenses'));
+                $opIncCalc = $asIncome($getStandaloneVal($f, 'other_operating_income'));
+                $opExpCalc = $asExpense($getStandaloneVal($f, 'other_operating_expenses'));
+
+                $hasOperatingComponents = ($gpCalc !== null && $sellCalc !== null && $gaCalc !== null);
+                if ($hasOperatingComponents) {
+                    $operatingEbit = $gpCalc - $sellCalc - $gaCalc + ($opIncCalc ?? 0) - ($opExpCalc ?? 0);
+                }
             }
 
-            $ebtVal = $ebtValRaw !== null ? $ebtValRaw : ($opVal !== null ? $opVal : $niVal);
+            // Priority 3: reconstruct from PBT only when bridge is complete
+            if ($operatingEbit === null) {
+                $pbtCalc = $asSigned($getStandaloneVal($f, 'profit_before_tax'));
+                $finCostCalc = $asExpense($getStandaloneVal($f, 'finance_cost') ?? $getStandaloneVal($f, 'interest_expense'));
+                $finIncCalc = $asIncome($getStandaloneVal($f, 'finance_income'));
+                $assocCalc = $asSigned($getStandaloneVal($f, 'share_profit_associate'));
+                $jvCalc = $asSigned($getStandaloneVal($f, 'share_profit_jv'));
+                $finalTaxCalc = $asExpense($getStandaloneVal($f, 'final_tax_expense'));
+                $nonOpIncCalc = $asIncome($getStandaloneVal($f, 'other_non_operating_income'));
+                $nonOpExpCalc = $asExpense($getStandaloneVal($f, 'other_non_operating_expense'));
+
+                $completePbtBridge = ($pbtCalc !== null && $finCostCalc !== null);
+                if ($completePbtBridge) {
+                    $operatingEbit = $pbtCalc + $finCostCalc - ($finIncCalc ?? 0) - ($assocCalc ?? 0) - ($jvCalc ?? 0) + ($finalTaxCalc ?? 0) - ($nonOpIncCalc ?? 0) + ($nonOpExpCalc ?? 0);
+                }
+            }
+
+            $opVal = $operatingEbit !== null ? round($operatingEbit, 2) : null;
+            $ebtVal = $ebtValRaw !== null ? round($ebtValRaw, 2) : ($opVal !== null ? $opVal : $niVal);
+
+            // 3. EBITDA Calculation (Normalized)
+            $ebitdaCalculated = ($operatingEbit !== null && $daTotal !== null)
+                ? round($operatingEbit + $daTotal, 2)
+                : ($operatingEbit !== null ? round($operatingEbit, 2) : null);
+            $ebitdaReported = $asSigned($getStandaloneVal($f, 'ebitda_reported') ?? $getStandaloneVal($f, 'ebitda'));
+
+            // Calculated standardized EBITDA first; reported only as fallback.
+            $ebitdaNormalized = $ebitdaCalculated !== null ? $ebitdaCalculated : $ebitdaReported;
+            $ebitdaVal = $ebitdaNormalized;
+            if ($ebitdaVal !== null) {
+                $qNum = $getQuarterNum($f);
+                $standaloneMap[$f->year][$qNum]['ebitda'] = $ebitdaVal;
+            }
+
+            $sellEx = abs((float)($getStandaloneVal($f, 'selling_expenses') ?? 0));
+            $gaEx = abs((float)($getStandaloneVal($f, 'general_admin_expenses') ?? 0));
             $interestExpense = abs((float)($getStandaloneVal($f, 'interest_expense') ?? 0));
-            $depreciationVal = abs((float)($getStandaloneVal($f, 'depreciation') ?? 0));
-
-            $baseForEbitda = ($opVal !== null && $opVal != 0) 
-                ? $opVal 
-                : (($ebtVal !== null && $ebtVal != 0) ? ($ebtVal + $interestExpense) : ($niVal ?? 0));
-
-            $ebitdaValStored = $getStandaloneVal($f, 'ebitda');
-            $ebitdaValCalculated = round($baseForEbitda + $depreciationVal, 2);
-            $ebitdaVal = max($ebitdaValCalculated, $ebitdaValStored ?? 0);
-            if ($ebitdaVal <= 0) $ebitdaVal = $niVal ?? 0;
 
             $poValRaw = $getStandaloneVal($f, 'net_profit_parent');
             $poVal = $poValRaw !== null ? $poValRaw : $niVal;
@@ -975,6 +1104,19 @@ class BuildTerminalDataCommand extends Command
             $fItem = $allFinConverted[$k];
             $year = $fItem->year;
             $qNum = $getQuarterNum($fItem);
+
+            // Strict 4-discrete quarters summation for EBITDA (never annualize YTD for EBITDA)
+            if ($fld === 'ebitda') {
+                $sum = 0.0; $y = (int)$year; $q = $qNum;
+                for ($i = 0; $i < 4; $i++) {
+                    $v = $standaloneMap[$y][$q]['ebitda'] ?? null;
+                    if ($v === null) return null;
+                    $sum += (float)$v;
+                    $q--;
+                    if ($q < 1) { $q = 4; $y--; }
+                }
+                return round($sum, 2);
+            }
 
             $ytdCurr = isset($qByYear[$year][$qNum]->$fld) && $qByYear[$year][$qNum]->$fld !== null ? (float)$qByYear[$year][$qNum]->$fld : null;
             $ytdPrev = isset($qByYear[$year - 1][$qNum]->$fld) && $qByYear[$year - 1][$qNum]->$fld !== null ? (float)$qByYear[$year - 1][$qNum]->$fld : null;

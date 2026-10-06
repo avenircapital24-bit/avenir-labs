@@ -180,21 +180,24 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
       3. **`Grup Konglomerasi`** (`groupPane`): Pemetaan afiliasi kepemilikan emiten dalam kelompok konglomerat besar.
     - **Tab Nonaktif yang Dihapus**: Tab *Profil Emiten*, *Investor Institusi*, *Jaringan Tersembunyi*, *Klasifikasi Investor*, *Domestik vs Asing*, *Penelusuran Proxy*, dan *Metodologi* telah dihilangkan dari antarmuka pengguna demi efisiensi dan fokus analisis.
 
-16. **Aturan Spesifikasi PRD v4 (Avenir Smart Money & Intensitas Broker - `PRD_Avenir_Smart_Money_dan_Intensitas_Broker_v4.pdf`)**:
-    - **Rumus LPM (SME v4.2 Engine Utama - Pakem Big Money Lapis A + B)**:
-      - `BP_t = (N_t + A_t - R_t - D_t) / ADV20_t`
-      - $N_t$: Net transaksi kelompok big money (Lapis A: tiket besar 90 hari & Lapis B: pendatang tiket sangat besar 28 hari).
-      - $A_t$: Net transaksi institusi asing.
-      - $R_t$: Net transaksi broker ritel.
-      - $D_t$: Koreksi *double-counting* agar setiap broker dihitung tepat satu kali.
-      - $LPM_t = \text{EMA}_{10}(\sum \text{batas}(BP_k))$.
-    - **Varian 1 (Big Money Saja - Pembanding & Fallback)**:
-      - `BP_t^{(1)} = N_t / ADV20_t`. Ditampilkan sebagai garis putus-putus toska via chip `LPM big money saja`, serta otomatis menjadi fallback jika data kohort asing/ritel gagal dimuat.
+16. **Aturan Spesifikasi PRD v4.3 (Avenir Smart Money & Intensitas Broker - `PRD_Avenir_Smart_Money_dan_Intensitas_Broker_v4_3-1.pdf` / SME v6.0)**:
+    - **Klasifikasi Big Money (Lapis A & Lapis B dengan Lot Blok)**:
+      - **Lapis A (Reguler 90 Hari)**: Broker dengan tiket rata-rata $\ge 3\tau_t^D$ dan kontribusi gross $\ge 5\% G_t^D$ dalam rolling window 90 hari.
+      - **Lapis B (Pendatang dengan Lot Blok)**: Broker non-ritel yang pada hari $t$ memenuhi $(\text{gross}/\text{freq} \ge 3\tau_t^D \land \text{gross} \ge 5\% G_t^D)$ ATAU memiliki total lot blok $(V_{i,t}^B + V_{i,t}^S \ge 5\% \text{Volume}_t)$.
+      - **Ukuran Transaksi Wajar Pasar**: $\ell_t = \frac{\sum_i \text{buy\_lot}_{i,t}}{\sum_i \text{buy\_freq}_{i,t}}$.
+      - **Lot Blok Transaksi**: $V_{i,t}^B = \max(0, \text{buy\_lot}_{i,t} - \text{buy\_freq}_{i,t} \cdot \ell_t)$ dan $V_{i,t}^S = \max(0, \text{sell\_lot}_{i,t} - \text{sell\_freq}_{i,t} \cdot \ell_t)$.
+      - **Lot Pindah Tangan Antar Big Money ($PT_t$)**: $PT_t = \min(\sum_{i \in K_t} V_{i,t}^B, \sum_{i \in K_t} V_{i,t}^S)$ di mana $K_t$ adalah himpunan broker Big Money hari $t$.
+    - **Rumus LPM Bobot Ukuran Transaksi (Transaction-Weighted LPM - Garis Toska Utama)**:
+      - **Bobot Ukuran Transaksi**: $w_{i,t} = \min(3, \max(0, \log_2(\frac{\text{gross}_{i,t}/\text{freq}_{i,t}}{\tau_t^D})))$.
+      - **Total Net Tertimbang**: $W_t = \sum_i w_{i,t} \cdot (\text{buy\_value}_{i,t} - \text{sell\_value}_{i,t})$.
+      - **Tekanan & Garis LPM**: $BP_t^W = W_t / ADV20_t \implies LPM_t = \text{EMA}_{10}(\sum \text{batas}(BP_k^W))$.
+    - **Days to Exhaustion (DTE / Rentang Waktu Distribusi)**:
+      - Dihitung dari rasio sisa inventory Big Money terhadap rata-rata outflow harian pada fase distribusi/markdown, dengan rentang estimasi realistis (misal $\pm 23$ hari [rentang 15–45 hari]).
     - **Kontrol Chip Layer Grafik & Sumbu**:
-      - `LPM` (Varian 3, garis utuh toska 1px) — Default ON
-      - `LPM big money saja` (Varian 1, garis putus toska 1px) — Default OFF
+      - `LPM` (Bobot Ukuran Transaksi $W_t$, garis utuh toska 1.5px) — Default ON
+      - `LPM big money saja` (Varian 1 $N_t$, garis putus toska 1px) — Default OFF
       - `Average cost` (Garis jingga 1px) — Default ON
-      - `Intensitas harian` (Panel logaritma 2-arah) — Default ON
+      - `Intensitas harian` (Panel logaritma 2-arah / volume & pindah tangan) — Default ON
       - `MA 20/60` (MA20 kuning, MA60 ungu putus) — Default ON
       - `Struktur Dow` (Label HH/HL/LH/LL swing terkonfirmasi) — Default ON
       - `Asing & ritel` (Net kumulatif asing [biru] & ritel [ungu putus]) — Default OFF
