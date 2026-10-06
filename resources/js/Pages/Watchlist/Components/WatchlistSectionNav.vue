@@ -73,22 +73,24 @@ const currentCategories = computed(() => {
     flex-wrap: wrap;
     margin-bottom: 16px;
     position: sticky;
-    top: 58px;
+    top: 72px;
     z-index: 40;
     background: #0A0A0A;
     padding: 10px 0;
+    
     margin-left: -4px;
     padding-left: 4px;
+    border-radius: 8px;
 }
 .secnav button {
     background: #161616;
     border: 1px solid #2E2E2E;
     color: #B6B6B0;
-    font-family: Arial, Arimo, sans-serif;
+    font-family: var(--font-sans, Arimo, Arial, sans-serif);
     font-size: 12px;
     font-weight: 600;
     padding: 8px 14px;
-    border-radius: 7px;
+    border-radius: 8px;
     cursor: pointer;
     transition: all 0.15s;
 }

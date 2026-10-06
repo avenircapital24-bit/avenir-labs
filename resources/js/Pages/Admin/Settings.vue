@@ -426,7 +426,7 @@ const submit = () => {
                   <BarChart2 class="w-4 h-4 text-emerald-400" />
                   Batas Riset Trial
                 </label>
-                <p class="text-xs text-slate-500 mt-1">Jumlah riset terbaru yang dapat diakses penuh oleh user trial.</p>
+                <p class="text-xs text-slate-500 mt-1">Jumlah riset terbaru yang dapat dibuka penuh oleh user trial.</p>
               </div>
               <div class="md:col-span-2">
                 <div class="flex items-center gap-4">

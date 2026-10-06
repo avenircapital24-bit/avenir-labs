@@ -1,4 +1,4 @@
-<script setup>
+  <script setup>
 import { computed, ref, onMounted, onUnmounted } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
@@ -1143,7 +1143,7 @@ function getConfClass(label) {
   --mono:'Liberation Mono','DejaVu Sans Mono',monospace;
 }
 *{margin:0;padding:0;box-sizing:border-box}
-.deskbrief-page{background:var(--bg);font-family:var(--sans);color:var(--ink);-webkit-font-smoothing:antialiased;width:100%;min-height:100vh;overflow-x:hidden;}
+.deskbrief-page{--sans:var(--font-sans,Arimo,Arial,sans-serif);--mono:var(--font-mono,'IBM Plex Mono',monospace);background:var(--bg);font-family:var(--sans);font-size:14px;color:var(--ink);-webkit-font-smoothing:antialiased;width:100%;min-height:100vh;overflow-x:hidden;}
 .num{font-variant-numeric:tabular-nums}
 .pos{color:var(--green)}.neg{color:var(--red)}.amb{color:var(--amber)}
 .dotr{width:6px;height:6px;border-radius:50%;display:inline-block}
@@ -1685,6 +1685,36 @@ function getConfClass(label) {
 }
 .su { color: var(--green); font-weight: 700; }
 .sd { color: var(--amber); font-weight: 700; }
+
+.deskbrief-page .crumb,
+.deskbrief-page .lastupd,
+.deskbrief-page .vlab-verdict .lab,
+.deskbrief-page .hero-head .eye,
+.deskbrief-page .hstat .l .k,
+.deskbrief-page .hstat .l .s,
+.deskbrief-page .chd .meta,
+.deskbrief-page .live,
+.deskbrief-page .csrc,
+.deskbrief-page .regime-ring .rl,
+.deskbrief-page .mt .k,
+.deskbrief-page .mt .s,
+.deskbrief-page .qlegend,
+.deskbrief-page .tbl th,
+.deskbrief-page .foot .dis,
+.deskbrief-page .foot .src,
+.deskbrief-page .mstance .lab,
+.deskbrief-page .macro .l .k,
+.deskbrief-page .macro .l .s {
+  font-size: 12px;
+}
+
+.deskbrief-page .chd .t { font-size: 18px; }
+.deskbrief-page .hero-head h2 { font-size: 24px; letter-spacing: 0; line-height: 1.25; }
+.deskbrief-page .tbl { font-size: 14px; }
+.deskbrief-page .num,
+.deskbrief-page .tk,
+.deskbrief-page .ticker,
+.deskbrief-page .price { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 </style>
 
 <style>
