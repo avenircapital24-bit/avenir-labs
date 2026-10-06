@@ -330,7 +330,8 @@ class BuildTerminalDataCommand extends Command
                     $stockShares,
                     $issList,
                     $indStockMetrics,
-                    $riskDataMap[$code] ?? null
+                    $riskDataMap[$code] ?? null,
+                    $pythonEpsMap
                 );
 
                 if (in_array($targetTab, ['all', 'fundamental', 'fa', 'financial', 'fs'])) {
@@ -577,7 +578,8 @@ class BuildTerminalDataCommand extends Command
         ?float $stockShares,
         array &$issList,
         array &$indStockMetrics,
-        ?array $riskDataObj
+        ?array $riskDataObj,
+        array $pythonEpsMap = []
     ): ?array {
         // Resilient fallback: Synthesize annual from Q4 if missing
         $existingAnnYears = $annualItemsForCode->pluck('year')->map(fn($y) => (int)$y)->toArray();
