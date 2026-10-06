@@ -11344,8 +11344,7 @@ function valSeries(code) {
       }
     }
 
-    // Hitung PE (termasuk negatif jika emiten sedang rugi, konsisten dengan metode Python bursa)
-    const curPe = (activeEps != null && activeEps !== 0) ? (p / activeEps) : null;
+    const curPe = (activeEps != null && activeEps > 0) ? (p / activeEps) : null;
     const curPb = (activeBv != null && activeBv > 0) ? (p / activeBv) : null;
     const curPs = (activePs != null && activePs > 0) ? (p / activePs) : null;
 
@@ -11527,17 +11526,6 @@ function drawValuation(code) {
     const datasets = [
       band ? { label: 'Kisaran wajar', data: S.dates.map(() => band[1]), borderColor: 'transparent', backgroundColor: 'rgba(255,255,255,0.07)', pointRadius: 0, fill: '+1', yAxisID: 'y' } : null,
       band ? { label: '_lo', data: S.dates.map(() => band[0]), borderColor: 'transparent', pointRadius: 0, fill: false, yAxisID: 'y' } : null,
-      // Garis horizontal zero jika ada nilai negatif
-      {
-        label: '_zero',
-        data: S.dates.map(() => 0),
-        borderColor: 'rgba(255,255,255,0.18)',
-        borderWidth: 1,
-        borderDash: [3, 3],
-        pointRadius: 0,
-        fill: false,
-        yAxisID: 'y'
-      },
       { 
         label: code + ' (kiri)', 
         data: arr, 
@@ -11588,13 +11576,13 @@ function drawValuation(code) {
       } : null
     ].filter(Boolean);
 
-    // Scaling Sumbu Kiri (Emiten)
-    const eNonNull = arr.filter(x => x != null && isFinite(x));
-    const lmin = eNonNull.length ? Math.min(...eNonNull, 0) : 0;
+    // Scaling Sumbu Kiri (Emiten) - Fokus pada rentang valuasi positif
+    const eNonNull = arr.filter(x => x != null && isFinite(x) && x > 0);
+    const lmin = eNonNull.length ? Math.min(...eNonNull) : 0;
     const lmax = eNonNull.length ? Math.max(...eNonNull, band ? band[1] : 0) : 30;
     const span = Math.max(1, lmax - lmin);
-    const dynYMin = Math.floor(lmin - 0.08 * span);
-    const dynYMax = Math.ceil(lmax + 0.12 * span);
+    const dynYMin = Math.max(0, Math.floor(lmin - 0.15 * span));
+    const dynYMax = Math.ceil(lmax + 0.15 * span);
 
     // Scaling Sumbu Kanan (Sub-sektor, Sektor, IHSG): formula institusi agar mengisi 25% - 45% tinggi kanvas
     const y1Vals = [
@@ -11703,13 +11691,13 @@ function drawValuation(code) {
                     boxWidth: isMobile ? 8 : 16, 
                     padding: isMobile ? 6 : 14,
                     font: { size: isMobile ? 8.5 : 11, family: '"IBM Plex Mono",monospace' }, 
-                    filter: it => it.text && it.text !== '_lo' && it.text !== 'Kisaran wajar' && it.text !== 'Rata-rata riwayat'
+                    filter: it => it.text && !it.text.startsWith('_') && it.text !== 'Kisaran wajar' && it.text !== 'Rata-rata riwayat' && it.text !== '_zero'
                 } 
             },
             tooltip: {
                 callbacks: {
                     label: function(context) {
-                        if (context.dataset.label === '_lo' || context.dataset.label === 'Kisaran wajar') return null;
+                        if (context.dataset.label.startsWith('_') || context.dataset.label === 'Kisaran wajar') return null;
                         let val = context.parsed.y;
                         return context.dataset.label + ': ' + Number(val).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '×';
                     }
