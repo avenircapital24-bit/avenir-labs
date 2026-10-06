@@ -1,5 +1,9 @@
 <script setup>
 import { ref, onMounted, onUnmounted, watch } from 'vue';
+import { usePage } from '@inertiajs/vue3';
+
+const page = usePage();
+const isTrial = page.props.auth?.isTrial || false;
 
 const tabnavRef = ref(null);
 const currentTicker = ref('—');
@@ -371,12 +375,31 @@ function handleCloseTvModal() {
     <div ref="tabnavRef" class="tabnav view-tabs" id="mainTabs">
       <button class="fk on" data-v="financial">Fundamental</button>
       <button class="fk" data-v="fs">Finansial</button>
-      <button class="fk" data-v="risk">Technical &amp; Risk</button>
-      <button class="fk" data-v="trx">Transaksi</button>
-      <button class="fk" data-v="pola">Pola</button>
-      <button class="fk" data-v="algo">Algo</button>
-      <button class="fk" data-v="quant">Quant</button>
-      <button class="fk" data-v="flow">Flow</button>
+      
+      <button class="fk" data-v="risk" :disabled="isTrial" :class="{'opacity-50 cursor-not-allowed': isTrial}" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
+        Technical &amp; Risk <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
+      </button>
+      
+      <button class="fk" data-v="trx" :disabled="isTrial" :class="{'opacity-50 cursor-not-allowed': isTrial}" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
+        Transaksi <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
+      </button>
+      
+      <button class="fk" data-v="pola" :disabled="isTrial" :class="{'opacity-50 cursor-not-allowed': isTrial}" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
+        Pola <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
+      </button>
+      
+      <button class="fk" data-v="algo" :disabled="isTrial" :class="{'opacity-50 cursor-not-allowed': isTrial}" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
+        Algo <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
+      </button>
+      
+      <button class="fk" data-v="quant" :disabled="isTrial" :class="{'opacity-50 cursor-not-allowed': isTrial}" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
+        Quant <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
+      </button>
+      
+      <button class="fk" data-v="flow" :disabled="isTrial" :class="{'opacity-50 cursor-not-allowed': isTrial}" :title="isTrial ? 'Khusus akun Premium/Pro' : ''">
+        Flow <span v-if="isTrial" class="ml-1 text-amber-500/80 text-[10px]">🔒</span>
+      </button>
+      
       <button class="fk" data-v="profile">Profile</button>
     </div>
 
