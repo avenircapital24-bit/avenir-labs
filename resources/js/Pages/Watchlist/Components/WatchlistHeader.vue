@@ -130,9 +130,9 @@ const formatNextSession = (dateStr) => {
     background: #0A0A0A;
 }
 .ptitle {
-    font-size: 28px;
+    font-size: 26px;
     font-weight: 700;
-    letter-spacing: 0;
+    letter-spacing: -.01em;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -143,7 +143,7 @@ const formatNextSession = (dateStr) => {
     font-size: 18px;
 }
 .psub {
-    font-size: 12px;
+    font-size: 12.5px;
     color: #7C7C76;
     margin-top: 6px;
 }
@@ -155,7 +155,7 @@ const formatNextSession = (dateStr) => {
     gap: 10px;
 }
 .lastupd {
-    font-size: 12px;
+    font-size: 11.5px;
     color: #7C7C76;
     display: flex;
     align-items: center;

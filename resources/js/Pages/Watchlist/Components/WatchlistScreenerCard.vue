@@ -103,9 +103,9 @@ const [badgeCls, badgeLabel] = computed(() => {
     margin-bottom: 9px;
 }
 .cname {
-    font-size: 18px;
+    font-size: 13.5px;
     font-weight: 700;
-    letter-spacing: 0;
+    letter-spacing: -.005em;
     display: flex;
     align-items: center;
     gap: 7px;
@@ -113,13 +113,13 @@ const [badgeCls, badgeLabel] = computed(() => {
     color: #EAEAE7;
 }
 .cnt {
-    font-size: 12px;
+    font-size: 11px;
     color: #7C7C76;
     white-space: nowrap;
     padding-top: 2px;
 }
 .cd {
-    font-size: 14px;
+    font-size: 11.5px;
     line-height: 1.6;
     color: #B6B6B0;
     margin-bottom: 11px;
@@ -133,11 +133,11 @@ const [badgeCls, badgeLabel] = computed(() => {
     border-radius: 4px;
 }
 .p1 { background: rgba(70, 196, 110, 0.12); color: #46C46E; }
-.p2 { background: #4e4e4e; color: #fafafa; }
-.p3 { background: rgba(217, 155, 62, 0.12); color: #d93e3e; }
+.p2 { background: #1C1C1C; color: #7C7C76; }
+.p3 { background: rgba(217, 155, 62, 0.12); color: #D99B3E; }
 
 .mech {
-    font-size: 12px;
+    font-size: 9.5px;
     color: #565651;
     letter-spacing: .04em;
     font-weight: 400;
@@ -148,7 +148,7 @@ const [badgeCls, badgeLabel] = computed(() => {
     align-items: center;
     gap: 7px;
     flex-wrap: wrap;
-    font-size: 12px;
+    font-size: 10.5px;
     color: #7C7C76;
     border-top: 1px solid #242424;
     padding-top: 8px;

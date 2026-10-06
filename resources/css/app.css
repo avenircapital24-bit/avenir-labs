@@ -51,31 +51,26 @@ html[data-theme='dark'] {
   --color-avenir-text-muted: #9ca3af;
   
   /* Updated font system — corporate grade like think.id */
-  --font-sans: Arimo, Arial, sans-serif;
-  --font-heading: Arimo, Arial, sans-serif;
+  --font-sans: Arial, Arimo, sans-serif;
+  --font-heading: Arial, Arimo, sans-serif;
   --font-mono: 'IBM Plex Mono', monospace;
-  --font-editorial: Arimo, Arial, sans-serif;
+  --font-editorial: Arial, Arimo, sans-serif;
   
   --shadow-neon: 0 0 15px rgba(34, 197, 94, 0.2);
   --shadow-neon-hover: 0 0 25px rgba(34, 197, 94, 0.4);
 }
 
 .avenir-v2 {
-  --font-sans: Arimo, Arial, sans-serif;
-  --font-heading: Arimo, Arial, sans-serif;
+  --font-sans: Arial, Arimo, sans-serif;
+  --font-heading: Arial, Arimo, sans-serif;
   --font-mono: 'IBM Plex Mono', monospace;
-  --font-editorial: Arimo, Arial, sans-serif;
-  font-family: var(--font-sans);
+  --font-editorial: Arial, Arimo, sans-serif;
+  font-family: Arial, Arimo, sans-serif;
   font-variant-numeric: tabular-nums;
-}
-
-.avenir-v2 :where(code, kbd, samp, .font-mono) {
-  font-family: var(--font-mono);
 }
 
 .avenir-v2 :where(h1, h2, h3) {
   text-wrap: balance;
-  text-transform: capitalize;
 }
 
 .avenir-v2 :where(p) {
@@ -98,7 +93,7 @@ html[data-theme='dark'] .avenir-v2 .v2-cta-button {
  * scoped to Windows high-DPI environments and does not alter browser zoom.
  */
 html.windows-dpi-scaled {
-  font-size: 100%;
+  font-size: 80%;
 }
 
 .no-scrollbar {
@@ -111,7 +106,7 @@ html.windows-dpi-scaled {
 
 /* Global font baseline — corporate clean */
 html, body {
-  font-family: var(--font-sans);
+  font-family: Arial, Arimo, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   background-color: #090b0a !important;
@@ -375,7 +370,7 @@ html[data-theme='dark'] .research-desk-page .progress-bg {
 /* Custom Scrollbar */
 ::-webkit-scrollbar { width: 8px; }
 ::-webkit-scrollbar-track { background: var(--color-avenir-bg); }
-::-webkit-scrollbar-thumb { background: var(--brand-muted); border-radius: 4px; }
+::-webkit-scrollbar-thumb { background: var(--color-avenir-surface-hover); border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--color-avenir-neon); }
 
 /* ── Mobile Side Padding Reduction (Kiri/Kanan Diperkecil) ── */

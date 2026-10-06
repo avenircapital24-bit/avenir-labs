@@ -19,7 +19,6 @@ import NewMarketStrip from '@/Components/NewMarketStrip.vue';
 const props = defineProps({
   researches: { type: Array, default: () => [] },
   unlockedTickers: { type: Array, default: () => [] },
-  trialResearchIds: { type: Array, default: () => [] },
 });
 
 const page = usePage();
@@ -121,22 +120,7 @@ const formatDate = (item) => {
   if (Number.isNaN(date.getTime())) return value;
   return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
 };
-const isUnlocked = (item) => {
-  if (!item?.is_premium) return true;
-  if (isTrial.value) return props.trialResearchIds.includes(Number(item?.id));
-  if (props.unlockedTickers.includes(item?.ticker)) return true;
-  return false;
-};
-const reportAccessLabel = (item) => {
-  if (
-    item?.is_premium
-    && isTrial.value
-    && !props.trialResearchIds.includes(Number(item.id))
-  ) {
-    return 'Premium';
-  }
-  return isUnlocked(item) ? 'Akses terbuka' : 'Premium';
-};
+const isUnlocked = (item) => !item?.is_premium || props.unlockedTickers.includes(item?.ticker);
 const selectSector = (sector) => {
   selectedSector.value = sector;
   currentPage.value = 1;
@@ -378,7 +362,7 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
                 <div class="mt-5 flex items-center justify-between border-t border-brand-border pt-4" :class="viewMode === 'list' ? 'sm:mt-0 sm:border-0 sm:pt-0' : ''">
                   <span class="inline-flex items-center gap-2 font-mono text-[9px] font-bold uppercase text-brand-muted">
                     <LockKeyhole v-if="!isUnlocked(report)" :size="12" class="text-brand-emerald" aria-hidden="true" />
-                    {{ reportAccessLabel(report) }}
+                    {{ isUnlocked(report) ? 'Akses terbuka' : 'Premium' }}
                   </span>
                   <ArrowRight :size="15" class="text-brand-muted transition-transform group-hover:translate-x-1 group-hover:text-brand-emerald" aria-hidden="true" />
                 </div>

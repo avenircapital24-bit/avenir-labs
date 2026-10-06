@@ -184,24 +184,10 @@ class HomeController extends Controller
                 ->pluck('ticker')
                 ->toArray()
             : [];
-        $user = auth()->user();
-        $isActiveTrial = $user
-            && $user->activeSubscriptionPackageId() === 'trial'
-            && $user->hasActivePremium()
-            && ! $user->hasAnyRole(['admin', 'tim_internal'])
-            && ! ($user->hasRole('mitra') && $user->partner && $user->partner->is_verified);
-        $trialResearchIds = $isActiveTrial
-            ? Research::orderByDesc('date')
-                ->take((int) \App\Models\Setting::getValue('trial_riset_limit', 3))
-                ->pluck('id')
-                ->map(fn ($id) => (int) $id)
-                ->toArray()
-            : [];
 
         return Inertia::render('V2/Dashboard', [
             'researches' => $researches,
-            'unlockedTickers' => $unlockedTickers,
-            'trialResearchIds' => $trialResearchIds,
+            'unlockedTickers' => $unlockedTickers
         ])->withViewData([
                     'meta' => [
                         'title' => 'Katalog Riset | Avenir Research',
@@ -243,24 +229,22 @@ class HomeController extends Controller
         $isSubscriber = false;
         $isUnlocked = false;
         if (auth()->check()) {
-            $user = auth()->user();
-            $isActiveTrial = $user->activeSubscriptionPackageId() === 'trial'
-                && $user->hasActivePremium()
-                && ! $user->hasAnyRole(['admin', 'tim_internal'])
-                && ! ($user->hasRole('mitra') && $user->partner && $user->partner->is_verified);
-
-            if (! $isActiveTrial && $user->hasAccessTo('research_desk')) {
+            $profile = \Illuminate\Support\Facades\DB::table('user_profiles')
+                ->where('user_id', auth()->id())
+                ->first();
+            if (auth()->user()->hasAccessTo('research_desk')) {
                 $isSubscriber = true;
                 $isUnlocked = true;
             }
-            if (! $isActiveTrial && ! $isUnlocked && $research->ticker) {
+            if (!$isUnlocked && $research->ticker) {
                 $isUnlocked = \Illuminate\Support\Facades\DB::table('unlocked_research')
                     ->where('user_id', auth()->id())
                     ->where('ticker', $research->ticker)
                     ->exists();
             }
 
-            if ($isActiveTrial && $research->is_premium) {
+            // Trial limit: non-subscriber only gets access to N newest research
+            if (!$isSubscriber && !$isUnlocked) {
                 $trialLimit = (int) \App\Models\Setting::getValue('trial_riset_limit', 3);
                 $allowedIds = Research::orderByDesc('date')->take($trialLimit)->pluck('id');
                 $isUnlocked = $allowedIds->contains($research->id);
@@ -1361,20 +1345,9 @@ class HomeController extends Controller
 
         $isSubscriber = false;
         $isUnlocked = false;
-        $isActiveTrial = false;
 
         if (auth()->check()) {
-            $user = auth()->user();
-            $isActiveTrial = $user->activeSubscriptionPackageId() === 'trial'
-                && $user->hasActivePremium()
-                && ! $user->hasAnyRole(['admin', 'tim_internal'])
-                && ! ($user->hasRole('mitra') && $user->partner && $user->partner->is_verified);
-
-            if ($isActiveTrial && $research->is_premium) {
-                $trialLimit = (int) \App\Models\Setting::getValue('trial_riset_limit', 3);
-                $allowedIds = Research::orderByDesc('date')->take($trialLimit)->pluck('id');
-                $isUnlocked = $allowedIds->contains($research->id);
-            } elseif (! $isActiveTrial && $user->hasAccessTo('research_desk')) {
+            if (auth()->user()->hasAccessTo('research_desk')) {
                 $isSubscriber = true;
                 $isUnlocked = true;
             }
@@ -1502,3 +1475,4 @@ class HomeController extends Controller
         return \Inertia\Inertia::render('V2/KodeEtikAnalis', compact('meta'));
     }
 }
+
