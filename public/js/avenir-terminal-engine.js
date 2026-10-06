@@ -11114,8 +11114,16 @@ function indDailyRatio(dates, code, key, secCode) {
   const tEnd = new Date(dates[N - 1]).getTime();
 
   const idxData = (typeof window !== "undefined" && window.__TERMINAL_DB && window.__TERMINAL_DB.IDXDATA) ? window.__TERMINAL_DB.IDXDATA : (typeof IDXDATA !== 'undefined' ? IDXDATA : null);
-  const src = isMkt ? (typeof INDDATA !== 'undefined' ? INDDATA.market : null) : (typeof INDDATA !== 'undefined' && INDDATA.ind ? INDDATA.ind[code] : null);
-  const arr = (src && src[key]) ? src[key] : null;
+  let src = null;
+  if (isMkt) {
+    src = (typeof INDDATA !== 'undefined' ? INDDATA.market : null);
+  } else if (typeof INDDATA !== 'undefined' && INDDATA.ind) {
+    src = INDDATA.ind[code] || INDDATA.ind[String(code).toUpperCase()] || INDDATA.ind[String(code).toLowerCase()] || null;
+    if (!src && secCode) {
+      src = INDDATA.ind[secCode] || INDDATA.ind[String(secCode).toUpperCase()] || null;
+    }
+  }
+  const arr = (src && (src[key] || src.pe || src.per)) ? (src[key] || src.pe || src.per) : null;
 
   let lvl = {};
   if (isMkt) {
@@ -11168,7 +11176,7 @@ function indDailyRatio(dates, code, key, secCode) {
   }
 
   if (anchors.length === 0) {
-    let defVal = isMkt ? 12.98 : (code === 'Coal Production' || code === 'A11') ? 16.74 : (code === 'A' || secCode === 'A') ? 13.29 : 14.0;
+    let defVal = isMkt ? 11.94 : (code === 'Basic Chemicals' || code === 'B111') ? 10.33 : (code === 'Basic Materials' || code === 'B' || secCode === 'B') ? 10.52 : (code === 'Coal Production' || code === 'A11') ? 16.74 : (code === 'A' || secCode === 'A') ? 13.29 : 14.0;
     anchors.push({ t: dates[0], time: tStart, v: defVal }, { t: dates[N - 1], time: tEnd, v: defVal });
   }
 

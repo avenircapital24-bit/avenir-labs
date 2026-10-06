@@ -253,6 +253,15 @@ class BuildTerminalDataCommand extends Command
 
         // [SINKRONISASI PYTHON] Membaca cache_eps.json jika ada
         $cacheEpsPath = storage_path('app/cache_eps.json');
+        $csvPath = storage_path('app/pe_sektor_harian.csv');
+        if (!file_exists($cacheEpsPath) || !file_exists($csvPath)) {
+            $pyScript = base_path('scripts/python/generate_terminal_cache.py');
+            if (file_exists($pyScript)) {
+                $this->info("Menjalankan skrip Python generate_terminal_cache.py...");
+                @exec("python3 " . escapeshellarg($pyScript));
+            }
+        }
+
         $pythonEpsMap = [];
         if (file_exists($cacheEpsPath)) {
             $this->info("Ditemukan cache_eps.json dari skrip Python. Melakukan sinkronisasi EPS...");
@@ -260,7 +269,6 @@ class BuildTerminalDataCommand extends Command
         }
 
         // [SINKRONISASI PYTHON] Membaca pe_sektor_harian.csv jika ada
-        $csvPath = storage_path('app/pe_sektor_harian.csv');
         $pythonSektorMap = [];
         if (file_exists($csvPath)) {
             $this->info("Ditemukan pe_sektor_harian.csv dari skrip Python. Membaca agregat sektor...");
@@ -1647,14 +1655,17 @@ class BuildTerminalDataCommand extends Command
                 $pStocks = $data['stocks'][$p] ?? [];
                 
                 $finalIndPe = $calcWeightedPe($pStocks);
-                // [SINKRONISASI PYTHON] Override Sector PE dari pe_sektor_harian.csv
-                $jenis = isset($this->sektors[strtoupper($key)]) ? 'sektor' : 'subindustri';
-                if (isset($pythonSektorMap[$jenis][$key])) {
-                    $availDates = array_keys($pythonSektorMap[$jenis][$key]);
+                // [SINKRONISASI PYTHON] Override Sector & Sub-Industry PE dari pe_sektor_harian.csv
+                $dict = $pythonSektorMap['sektor'][$key] 
+                     ?? ($pythonSektorMap['subindustri'][$key] 
+                     ?? ($pythonSektorMap['sektor'][ucwords(strtolower($key))] 
+                     ?? ($pythonSektorMap['subindustri'][ucwords(strtolower($key))] ?? null)));
+                if ($dict) {
+                    $availDates = array_keys($dict);
                     sort($availDates);
                     $foundPe = null;
                     foreach ($availDates as $d) {
-                        if ($d <= $p) $foundPe = $pythonSektorMap[$jenis][$key][$d];
+                        if ($d <= $p) $foundPe = $dict[$d];
                     }
                     if ($foundPe !== null) $finalIndPe = $foundPe;
                 }
@@ -1666,6 +1677,7 @@ class BuildTerminalDataCommand extends Command
                 $processed['bv'][] = $calcMedian($data['bv'][$p] ?? [], 1);
             }
             $indDataObj['ind'][$key] = $processed;
+            $indDataObj['ind'][strtoupper($key)] = $processed;
         }
 
         // Sector Indexing
