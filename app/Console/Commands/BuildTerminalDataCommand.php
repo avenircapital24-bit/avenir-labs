@@ -1396,6 +1396,16 @@ class BuildTerminalDataCommand extends Command
                 // Ambil EPS bulan terbesar (terbaru) dari python script
                 ksort($validPyEps);
                 $latestEps = end($validPyEps);
+                if (count($epsArr) > 0) {
+                    $epsArr[count($epsArr) - 1] = $latestEps;
+                    $tabPayload['QREAL']['eps'] = array_values($epsArr);
+                    $tabPayload['QREAL']['eps_ttm'] = array_values($epsArr);
+                    $indStockMetrics[$code]['eps'] = array_values($epsArr);
+                    if ($latestPx > 0 && $latestEps > 0) {
+                        $perArr[count($perArr) - 1] = round($latestPx / $latestEps, 2);
+                        $tabPayload['QREAL']['per'] = array_values($perArr);
+                    }
+                }
             }
         }
 
@@ -1422,6 +1432,7 @@ class BuildTerminalDataCommand extends Command
             'n' => $stock->name ?: $code,
             's' => $stock->sector ?: 'General',
             'si' => $stock->sub_industry ?: ($stock->sector ?: 'General'),
+            'sic' => $stock->sub_industry_code ?: null,
             'px' => $latestPx,
             'eps' => $latestEps,
             'bv' => $latestBv,
@@ -1513,11 +1524,13 @@ class BuildTerminalDataCommand extends Command
             $code = $iss['c'];
             $sec = $iss['s'] ?: 'General';
             $sub = $iss['si'] ?: $sec;
+            $subCode = $iss['sic'] ?? null;
             $mc = isset($iss['mc']) && (float)$iss['mc'] > 0 ? (float)$iss['mc'] : null;
             $q = $indStockMetrics[$code] ?? null;
 
             if (!isset($rawInd[$sec])) $rawInd[$sec] = ['n' => $sec, 'lvl' => 1];
             if (!isset($rawInd[$sub])) $rawInd[$sub] = ['n' => $sub, 'lvl' => 2];
+            if ($subCode && !isset($rawInd[$subCode])) $rawInd[$subCode] = ['n' => $sub, 'lvl' => 2];
 
             if (!empty($q) && !empty($q['periods'])) {
                 foreach ($q['periods'] as $idx => $p) {
@@ -1543,6 +1556,7 @@ class BuildTerminalDataCommand extends Command
 
                     $rawInd[$sec]['stocks'][$p][] = $stockMeta;
                     $rawInd[$sub]['stocks'][$p][] = $stockMeta;
+                    if ($subCode) $rawInd[$subCode]['stocks'][$p][] = $stockMeta;
 
                     foreach ($metrics as $m) {
                         $v = $q[$m][$idx] ?? null;
@@ -1551,6 +1565,7 @@ class BuildTerminalDataCommand extends Command
                             $mKey = $m === 'bvps' ? 'bv' : $m;
                             $rawInd[$sec][$mKey][$p][] = $vNum;
                             $rawInd[$sub][$mKey][$p][] = $vNum;
+                            if ($subCode) $rawInd[$subCode][$mKey][$p][] = $vNum;
                         }
                     }
 
