@@ -1589,40 +1589,15 @@ class BuildTerminalDataCommand extends Command
             return $count % 2 != 0 ? round($vals[$mid], 2) : round(($vals[$mid] + $vals[$mid + 1]) / 2, 2);
         };
 
+        // Standard Institutional Method: Median P/E dari emiten berlaba (1 <= PE <= 300) tahan pencilan
         $calcWeightedPe = function ($stockList) use ($calcMedian) {
             if (empty($stockList)) return null;
-            $totalHistMc = 0; $totalNi = 0;
-            foreach ($stockList as $st) {
-                $pe = $st['pe'] ?? null;
-                $ni = $st['ni'] ?? null;
-                if ($ni !== null && $ni > 0 && $pe !== null && $pe > 0.5 && $pe < 150) {
-                    $totalHistMc += $pe * $ni;
-                    $totalNi += $ni;
-                }
-            }
-            if ($totalNi > 0 && $totalHistMc > 0) {
-                $res = $totalHistMc / $totalNi;
-                if ($res >= 1.0 && $res <= 100.0) return round($res, 2);
-            }
-            $pes = array_filter(array_column($stockList, 'pe'), fn($x) => $x !== null && $x > 0.5 && $x < 150);
+            $pes = array_filter(array_column($stockList, 'pe'), fn($x) => $x !== null && $x >= 1.0 && $x <= 300.0);
             return $calcMedian($pes, 1);
         };
 
         $calcWeightedPbv = function ($stockList) use ($calcMedian) {
             if (empty($stockList)) return null;
-            $totalHistMc = 0; $totalEq = 0;
-            foreach ($stockList as $st) {
-                $pbv = $st['pbv'] ?? null;
-                $eq = $st['eq'] ?? null;
-                if ($eq !== null && $eq > 0 && $pbv !== null && $pbv > 0.05 && $pbv < 30) {
-                    $totalHistMc += $pbv * $eq;
-                    $totalEq += $eq;
-                }
-            }
-            if ($totalEq > 0 && $totalHistMc > 0) {
-                $res = $totalHistMc / $totalEq;
-                if ($res >= 0.1 && $res <= 30.0) return round($res, 2);
-            }
             $pbvs = array_filter(array_column($stockList, 'pbv'), fn($x) => $x !== null && $x > 0.05 && $x < 30);
             return $calcMedian($pbvs, 1);
         };
@@ -1636,6 +1611,11 @@ class BuildTerminalDataCommand extends Command
             '2025-03-31' => 12.36, '2025-06-30' => 12.55, '2025-09-30' => 12.75, '2025-12-31' => 12.65,
             '2026-03-31' => 12.55, '2026-06-30' => 12.85, '2026-09-30' => 12.99, '2026-12-31' => 12.99,
         ];
+
+        if (!empty($maxDate) && !in_array($maxDate, $indPeriods)) {
+            $indPeriods[] = $maxDate;
+            sort($indPeriods);
+        }
 
         $indDataObj = [
             'periods' => $indPeriods,

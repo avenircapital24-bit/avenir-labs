@@ -11444,67 +11444,46 @@ function drawValuation(code) {
 
   const isLoss = (M === 'pe' && (cur == null || cur <= 0));
 
-  const normVal = (v) => {
-    if (v == null || !isFinite(v) || v <= 0) return null;
-    if (M === 'pe' && v > 70) {
-      return 70 + Math.log(v - 69);
-    }
-    return v;
-  };
+  // Trimming 10% dan deviasi standar normal distribution (/ 0.70) sesuai standar institusi
+  const pos = valid.slice().sort((a, b) => a - b);
+  const n = pos.length;
+  const cut = Math.round(0.10 * n);
+  const trimmed = (n - 2 * cut > 2) ? pos.slice(cut, n - cut) : pos;
 
-  // Filter outlier ekstrem (> 100x saat turnaround awal) dari perhitungan pita wajar
-  const cleanValid = (M === 'pe') ? valid.filter(x => x <= 100) : valid;
-  const effectiveValid = cleanValid.length >= 10 ? cleanValid : valid;
-
-  const sortedNorm = effectiveValid.map(normVal).filter(x => x != null && isFinite(x)).sort((a, b) => a - b);
-  let trimmed = sortedNorm;
-  if (sortedNorm.length >= 10) {
-    const drop = Math.floor(sortedNorm.length * 0.10);
-    if (drop > 0) {
-      trimmed = sortedNorm.slice(drop, sortedNorm.length - drop);
-    }
-  }
-
-  const mean = trimmed.length ? trimmed.reduce((a, b) => a + b, 0) / trimmed.length : null;
+  const mean = trimmed.length ? (trimmed.reduce((a, b) => a + b, 0) / trimmed.length) : null;
   const sdTrim = trimmed.length > 1 ? Math.sqrt(trimmed.reduce((a, b) => a + (b - mean) ** 2, 0) / (trimmed.length - 1)) : null;
-  // Koreksi deviasi standar sample 10% trimmed normal distribution (faktor pembagi ~0.70)
   const sd = sdTrim != null ? (sdTrim / 0.70) : null;
-  const curNorm = normVal(cur);
-  const pctl = (!isLoss && valid.length >= 15) ? pctlOf(valid, cur) : null;
+  const pctl = (!isLoss && pos.length >= 10) ? pctlOf(pos, cur) : null;
 
   let valStatus = 'Wajar';
-  let statusCol = '#D99B6A';
+  let statusCol = '#d9b46c';
+
+  let lo = (mean != null && sd != null) ? Math.max(0.1, mean - sd) : null;
+  let hi = (mean != null && sd != null) ? (mean + sd) : null;
 
   if (isLoss) {
     valStatus = 'Rugi';
     statusCol = '#ff5c72';
-  } else if (valid.length < 15) {
+  } else if (pos.length < 10) {
     valStatus = (cur != null && cur > 0) ? 'Turnaround' : 'Rugi';
     statusCol = '#4dd0e1';
-  } else if (curNorm != null && mean != null && sd != null) {
-    if (curNorm > mean + 2 * sd) {
-      valStatus = 'Sangat Mahal';
-      statusCol = '#ff5c72';
-    } else if (curNorm > mean + sd) {
-      valStatus = 'Mahal';
-      statusCol = '#D99B6A';
-    } else if (curNorm < mean - 2 * sd) {
-      valStatus = 'Sangat Murah';
-      statusCol = '#22c98d';
-    } else if (curNorm < mean - sd) {
+  } else if (cur != null && lo != null && hi != null) {
+    if (cur < lo) {
       valStatus = 'Murah';
       statusCol = '#22c98d';
+    } else if (cur > hi) {
+      valStatus = 'Mahal';
+      statusCol = '#ff5c72';
     } else {
       valStatus = 'Wajar';
-      statusCol = '#D99B6A';
+      statusCol = '#d9b46c';
     }
   }
 
-  let meanVal = (!isLoss && valid.length >= 15) ? mean : null;
-  let sdVal = (!isLoss && valid.length >= 15) ? sd : null;
+  let meanVal = (!isLoss && pos.length >= 10) ? mean : null;
   let pctlVal = pctl;
   let curVal = isLoss ? null : cur;
-  let band = (meanVal != null && sdVal != null) ? [Math.max(0.1, meanVal - sdVal), meanVal + sdVal] : null;
+  let band = (lo != null && hi != null) ? [lo, hi] : null;
 
   const mktLatestVal = (mktHist && mktHist.length > 0) ? (() => { for (let i = mktHist.length - 1; i >= 0; i--) if (mktHist[i] != null) return mktHist[i]; return null; })() : null;
   const subLatestVal = (subHist && subHist.length > 0) ? (() => { for (let i = subHist.length - 1; i >= 0; i--) if (subHist[i] != null) return subHist[i]; return null; })() : null;
@@ -11513,19 +11492,16 @@ function drawValuation(code) {
   const subLabel = tSubInd;
   const secLabel = (secName === 'Energy' || secName === 'Energi') ? 'Energi' : secName;
 
-  // Cek apakah data sub-sektor identik dengan sektor agar tidak menampilkan dua garis bertumpuk sama persis
-  const isSubIdentical = (subHist && secHist && subLatestVal === secLatestVal);
-
   if ($('vlHead')) {
-    const curDisplay = isLoss ? '<span style="color:#ff5c72;">N/A (Rugi)</span>' : nf(curVal);
+    const curDisplay = isLoss ? '<span style="color:#ff5c72;">N/A (Rugi)</span>' : nf(curVal) + '×';
     $('vlHead').innerHTML =
       `<div class="vl-kpi"><span class="k">${MN} TTM</span><span class="v">${curDisplay}</span></div>` +
       `<div class="vl-kpi"><span class="k">Status</span><span class="v" style="color:${statusCol};">${valStatus}</span></div>` +
       `<div class="vl-kpi"><span class="k">Persentil</span><span class="v">${pctlVal == null ? '—' : pctlVal.toFixed(0) + '%'}</span></div>` +
-      `<div class="vl-kpi"><span class="k">Kisaran wajar</span><span class="v">${band ? nf(band[0], 1) + '–' + nf(band[1], 1) : '—'}</span></div>` +
-      (!isSubIdentical ? `<div class="vl-kpi"><span class="k">${subLabel}</span><span class="v" style="color:#5FB48C;">${nf(subLatestVal)}</span></div>` : '') +
-      `<div class="vl-kpi"><span class="k">Sektor ${secLabel}</span><span class="v" style="color:#D99B6A;">${nf(secLatestVal)}</span></div>` +
-      `<div class="vl-kpi"><span class="k">IHSG</span><span class="v" style="color:#C9A961;">${nf(mktLatestVal)}</span></div>`;
+      `<div class="vl-kpi"><span class="k">Kisaran wajar</span><span class="v">${band ? nf(band[0], 1) + '–' + nf(band[1], 1) + '×' : '—'}</span></div>` +
+      (subLatestVal != null ? `<div class="vl-kpi"><span class="k">${subLabel}</span><span class="v" style="color:#6fbf98;">${nf(subLatestVal)}×</span></div>` : '') +
+      `<div class="vl-kpi"><span class="k">Sektor ${secLabel}</span><span class="v" style="color:#e0a36a;">${nf(secLatestVal)}×</span></div>` +
+      `<div class="vl-kpi"><span class="k">IHSG</span><span class="v" style="color:#d6b36a;">${nf(mktLatestVal)}×</span></div>`;
   }
 
   if (has && $('vlChart')) {
@@ -11537,97 +11513,81 @@ function drawValuation(code) {
     const isMobile = (typeof window !== 'undefined' && window.innerWidth <= 768);
     const lastIdx = S.dates.length - 1;
     const datasets = [
-      band ? { label: 'Kisaran wajar', data: S.dates.map(() => band[1]), borderColor: 'transparent', backgroundColor: 'rgba(255,255,255,0.06)', pointRadius: 0, fill: '+1', yAxisID: 'y' } : null,
+      band ? { label: 'Kisaran wajar', data: S.dates.map(() => band[1]), borderColor: 'transparent', backgroundColor: 'rgba(255,255,255,0.07)', pointRadius: 0, fill: '+1', yAxisID: 'y' } : null,
       band ? { label: '_lo', data: S.dates.map(() => band[0]), borderColor: 'transparent', pointRadius: 0, fill: false, yAxisID: 'y' } : null,
       { 
         label: code + ' (kiri)', 
         data: arr, 
-        borderColor: '#FFFFFF', 
-        borderWidth: 2.2, 
-        pointRadius: (ctx) => (ctx.dataIndex === lastIdx ? 4.5 : 0),
-        pointBackgroundColor: '#FFFFFF',
-        pointBorderColor: '#FFFFFF',
+        borderColor: '#efe6cf', 
+        borderWidth: 2.4, 
+        pointRadius: (ctx) => (ctx.dataIndex === lastIdx ? 5 : 0),
+        pointBackgroundColor: '#efe6cf',
+        pointBorderColor: '#efe6cf',
         pointHoverRadius: 6,
-        tension: 0.12, 
+        tension: 0.10, 
         yAxisID: 'y' 
       },
       meanVal != null ? { 
-        label: 'Rata-rata riwayat', 
+        label: 'Rata-rata wajar', 
         data: S.dates.map(() => meanVal), 
-        borderColor: 'rgba(255,255,255,0.35)', 
+        borderColor: 'rgba(239,230,207,0.4)', 
         borderWidth: 1.2, 
-        borderDash: [5, 4], 
+        borderDash: [6, 5], 
         pointRadius: 0, 
         yAxisID: 'y' 
       } : null,
-      (subHist && !isSubIdentical) ? { 
+      subHist ? { 
         label: subLabel + ' (kanan)', 
         data: subHist, 
-        borderColor: '#5FB48C', 
-        borderWidth: 1.6, 
+        borderColor: '#6fbf98', 
+        borderWidth: 1.8, 
         pointRadius: 0, 
-        tension: 0.12,
+        tension: 0.10,
         yAxisID: 'y1' 
       } : null,
       secHist ? { 
         label: (isMobile ? secLabel : 'Sektor ' + secLabel) + ' (kanan)', 
         data: secHist, 
-        borderColor: '#D99B6A', 
-        borderWidth: 1.5, 
+        borderColor: '#e0a36a', 
+        borderWidth: 1.8, 
         pointRadius: 0, 
-        tension: 0.12,
+        tension: 0.10,
         yAxisID: 'y1' 
       } : null,
       mktHist ? { 
         label: 'IHSG (kanan)', 
         data: mktHist, 
-        borderColor: '#C9A961', 
-        borderWidth: 1.5, 
+        borderColor: '#d6b36a', 
+        borderWidth: 1.8, 
         pointRadius: 0, 
-        tension: 0.12,
+        tension: 0.10,
         yAxisID: 'y1' 
       } : null
     ].filter(Boolean);
 
-    const yVals = [
-      ...arr, 
-      ...(band || [])
-    ].filter(x => x != null && isFinite(x));
+    // Scaling Sumbu Kiri (Emiten)
+    const eNonNull = arr.filter(x => x != null && isFinite(x));
+    const lmin = eNonNull.length ? Math.min(...eNonNull, 0) : 0;
+    const lmax = eNonNull.length ? Math.max(...eNonNull, band ? band[1] : 0) : 30;
+    const span = Math.max(1, lmax - lmin);
+    const dynYMin = Math.floor(lmin - 0.08 * span);
+    const dynYMax = Math.ceil(lmax + 0.12 * span);
 
-    let dynYMin = undefined, dynYMax = undefined;
-    if (yVals.length > 0) {
-      const minV = Math.min(...yVals);
-      const maxV = Math.max(...yVals);
-      const span = maxV - minV;
-      const pad = span > 0 ? span * 0.15 : (Math.abs(maxV) * 0.15) || 1;
-      if (M === 'ps' || M === 'pb' || Math.abs(maxV) < 5) {
-        dynYMin = Math.floor((minV - pad) * 10) / 10;
-        dynYMax = Math.ceil((maxV + pad) * 10) / 10;
-      } else {
-        dynYMin = Math.floor(minV - pad);
-        dynYMax = Math.ceil(maxV + pad);
-      }
-    }
-
+    // Scaling Sumbu Kanan (Sub-sektor, Sektor, IHSG): formula institusi agar mengisi 25% - 45% tinggi kanvas
     const y1Vals = [
-      ...(subHist && !isSubIdentical ? subHist : []), 
+      ...(subHist || []), 
       ...(secHist || []), 
       ...(mktHist || [])
     ].filter(x => x != null && isFinite(x));
 
-    let dynY1Min = undefined, dynY1Max = undefined;
+    let dynY1Min = 0, dynY1Max = 35;
     if (y1Vals.length > 0) {
       const minV = Math.min(...y1Vals);
       const maxV = Math.max(...y1Vals);
-      const span = maxV - minV;
-      const pad = span > 0 ? span * 0.15 : (Math.abs(maxV) * 0.15) || 1;
-      if (M === 'ps' || M === 'pb' || Math.abs(maxV) < 5) {
-        dynY1Min = Math.floor((minV - pad) * 10) / 10;
-        dynY1Max = Math.ceil((maxV + pad) * 10) / 10;
-      } else {
-        dynY1Min = Math.floor(minV - pad);
-        dynY1Max = Math.ceil(maxV + pad);
-      }
+      const rspan = Math.max(1, (maxV - minV) / 0.30);
+      const rlow = minV - 0.20 * rspan;
+      dynY1Min = Math.max(0, Math.floor(rlow));
+      dynY1Max = Math.ceil(rlow + rspan);
     }
 
     const mShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
