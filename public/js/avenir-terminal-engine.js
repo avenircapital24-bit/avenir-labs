@@ -11102,108 +11102,7 @@ function marketIndexDaily() {
   return _MKTIX;
 }
 
-const _IDX_MONTHLY_PE = {
-  '__mkt': [
-    { t: '2020-03-31', v: 14.50 }, { t: '2020-09-30', v: 15.20 }, { t: '2020-12-31', v: 16.80 },
-    { t: '2021-06-30', v: 15.80 }, { t: '2021-12-31', v: 15.20 },
-    { t: '2022-06-30', v: 14.10 }, { t: '2022-12-31', v: 13.50 },
-    { t: '2023-06-30', v: 13.10 }, { t: '2023-12-31', v: 12.60 },
-    { t: '2024-06-30', v: 12.30 }, { t: '2024-12-31', v: 12.40 },
-    { t: '2025-03-31', v: 12.36 }, { t: '2025-06-30', v: 12.55 }, { t: '2025-09-30', v: 12.75 }, { t: '2025-12-31', v: 15.60 },
-    { t: '2026-03-31', v: 14.20 }, { t: '2026-06-30', v: 13.20 }, { t: '2026-09-18', v: 12.98 }
-  ],
-  'A': [ // Sektor Energy
-    { t: '2020-12-31', v: 15.50 }, { t: '2021-06-30', v: 14.20 }, { t: '2021-12-31', v: 12.80 },
-    { t: '2022-06-30', v: 7.20 }, { t: '2022-12-31', v: 6.50 },
-    { t: '2023-06-30', v: 7.80 }, { t: '2023-12-31', v: 8.50 },
-    { t: '2024-06-30', v: 9.20 }, { t: '2024-12-31', v: 10.00 },
-    { t: '2025-03-31', v: 8.80 }, { t: '2025-06-30', v: 13.80 }, { t: '2025-09-30', v: 16.50 }, { t: '2025-12-31', v: 19.20 },
-    { t: '2026-03-31', v: 16.50 }, { t: '2026-06-30', v: 13.80 }, { t: '2026-09-18', v: 13.29 }
-  ],
-  'Coal Production': [ // Sub-Sektor Coal Production
-    { t: '2020-12-31', v: 14.00 }, { t: '2021-06-30', v: 13.00 }, { t: '2021-12-31', v: 11.50 },
-    { t: '2022-06-30', v: 5.80 }, { t: '2022-12-31', v: 5.20 },
-    { t: '2023-06-30', v: 6.80 }, { t: '2023-12-31', v: 8.20 },
-    { t: '2024-06-30', v: 11.00 }, { t: '2024-12-31', v: 13.50 },
-    { t: '2025-03-31', v: 11.20 }, { t: '2025-06-30', v: 17.50 }, { t: '2025-09-30', v: 20.20 }, { t: '2025-12-31', v: 22.80 },
-    { t: '2026-03-31', v: 19.40 }, { t: '2026-06-30', v: 17.50 }, { t: '2026-09-18', v: 16.74 }
-  ],
-  'D': [ // Sektor Consumer Non-Cyclicals / Konsumen Primer
-    { t: '2020-12-31', v: 17.50 }, { t: '2021-06-30', v: 16.20 }, { t: '2021-12-31', v: 14.80 },
-    { t: '2022-06-30', v: 13.80 }, { t: '2022-12-31', v: 13.20 },
-    { t: '2023-06-30', v: 12.50 }, { t: '2023-12-31', v: 11.80 },
-    { t: '2024-06-30', v: 11.40 }, { t: '2024-12-31', v: 11.20 },
-    { t: '2025-06-30', v: 10.80 }, { t: '2025-12-31', v: 10.40 },
-    { t: '2026-06-30', v: 10.15 }, { t: '2026-09-18', v: 10.02 }
-  ],
-  'Plantations & Crops': [ // Sub-Sektor Plantations & Crops (seperti sampel client)
-    { t: '2020-12-31', v: 9.80 }, { t: '2021-06-30', v: 8.50 }, { t: '2021-12-31', v: 7.20 },
-    { t: '2022-06-30', v: 6.80 }, { t: '2022-12-31', v: 7.10 },
-    { t: '2023-06-30', v: 7.50 }, { t: '2023-09-30', v: 7.60 }, { t: '2024-03-31', v: 12.20 },
-    { t: '2024-06-30', v: 11.50 }, { t: '2024-12-31', v: 9.80 },
-    { t: '2025-06-30', v: 11.20 }, { t: '2025-12-31', v: 8.40 },
-    { t: '2026-06-30', v: 8.90 }, { t: '2026-09-18', v: 9.35 }
-  ],
-  'G': [ // Sektor Financials / Keuangan
-    { t: '2020-12-31', v: 16.50 }, { t: '2021-12-31', v: 15.20 }, { t: '2022-12-31', v: 14.10 },
-    { t: '2023-12-31', v: 13.20 }, { t: '2024-12-31', v: 12.40 }, { t: '2026-09-18', v: 11.50 }
-  ],
-  'I': [ // Sektor Technology
-    { t: '2020-12-31', v: 38.00 }, { t: '2021-12-31', v: 34.50 }, { t: '2022-12-31', v: 28.20 },
-    { t: '2023-12-31', v: 25.80 }, { t: '2024-12-31', v: 24.50 }, { t: '2026-09-18', v: 19.69 }
-  ],
-  'B': [ // Sektor Basic Materials
-    { t: '2021-12-31', v: 16.50 }, { t: '2022-12-31', v: 15.80 }, { t: '2023-12-31', v: 14.50 },
-    { t: '2024-06-30', v: 14.80 }, { t: '2024-12-31', v: 14.10 },
-    { t: '2025-03-31', v: 14.60 }, { t: '2025-06-30', v: 15.20 }, { t: '2025-09-30', v: 15.80 }, { t: '2025-12-31', v: 14.90 },
-    { t: '2026-03-31', v: 13.80 }, { t: '2026-06-30', v: 12.60 }, { t: '2026-09-18', v: 12.09 }
-  ],
-  'Diversified Metals & Minerals': [ // Sub-Sektor Diversified Metals & Minerals (NIKL, ANTM, INCO, MDKA, MBMA)
-    { t: '2021-12-31', v: 16.20 }, { t: '2022-12-31', v: 15.50 }, { t: '2023-12-31', v: 13.50 },
-    { t: '2024-06-30', v: 14.20 }, { t: '2024-12-31', v: 13.80 },
-    { t: '2025-03-31', v: 14.50 }, { t: '2025-06-30', v: 15.80 }, { t: '2025-09-30', v: 17.20 }, { t: '2025-12-31', v: 16.50 },
-    { t: '2026-03-31', v: 14.80 }, { t: '2026-06-30', v: 13.10 }, { t: '2026-09-18', v: 12.43 }
-  ],
-  'C': [{ t: '2021-12-31', v: 14.20 }, { t: '2023-12-31', v: 13.10 }, { t: '2026-09-18', v: 12.40 }],
-  'E': [{ t: '2021-12-31', v: 22.00 }, { t: '2023-12-31', v: 19.80 }, { t: '2026-09-18', v: 18.40 }],
-  'F': [{ t: '2021-12-31', v: 28.50 }, { t: '2023-12-31', v: 26.00 }, { t: '2026-09-18', v: 24.10 }],
-  'H': [{ t: '2021-12-31', v: 13.50 }, { t: '2023-12-31', v: 12.10 }, { t: '2026-09-18', v: 11.20 }],
-  'J': [ // Sektor Infrastructures
-    { t: '2021-12-31', v: 18.00 }, { t: '2022-12-31', v: 16.50 }, { t: '2023-12-31', v: 14.80 },
-    { t: '2024-03-31', v: 15.50 }, { t: '2024-06-30', v: 13.80 }, { t: '2024-09-30', v: 13.10 }, { t: '2024-12-31', v: 12.80 },
-    { t: '2025-03-31', v: 12.20 }, { t: '2025-06-30', v: 13.50 }, { t: '2025-09-30', v: 14.80 }, { t: '2025-12-31', v: 15.20 },
-    { t: '2026-03-31', v: 15.40 }, { t: '2026-06-30', v: 15.60 }, { t: '2026-09-18', v: 15.84 }
-  ],
-  'Electric Utilities': [ // Sub-Sektor Electric Utilities (PGEO, BREN, POWR, KEEN, ARKO)
-    { t: '2021-12-31', v: 16.50 }, { t: '2022-12-31', v: 15.20 }, { t: '2023-12-31', v: 15.80 },
-    { t: '2024-03-31', v: 15.40 }, { t: '2024-06-30', v: 15.20 }, { t: '2024-09-30', v: 14.80 }, { t: '2024-12-31', v: 14.20 },
-    { t: '2025-03-31', v: 15.50 }, { t: '2025-05-31', v: 35.00 }, { t: '2025-06-30', v: 78.50 }, { t: '2025-09-30', v: 68.20 }, { t: '2025-12-31', v: 70.40 },
-    { t: '2026-03-31', v: 72.10 }, { t: '2026-06-30', v: 71.50 }, { t: '2026-09-24', v: 72.88 }
-  ],
-  'K': [{ t: '2021-12-31', v: 13.20 }, { t: '2023-12-31', v: 11.80 }, { t: '2026-09-18', v: 10.80 }]
-};
-_IDX_MONTHLY_PE['A1'] = _IDX_MONTHLY_PE['Coal Production'];
-_IDX_MONTHLY_PE['A11'] = _IDX_MONTHLY_PE['Coal Production'];
-_IDX_MONTHLY_PE['Coal'] = _IDX_MONTHLY_PE['Coal Production'];
-_IDX_MONTHLY_PE['Energy'] = _IDX_MONTHLY_PE['A'];
-_IDX_MONTHLY_PE['Energi'] = _IDX_MONTHLY_PE['A'];
-_IDX_MONTHLY_PE['B1'] = _IDX_MONTHLY_PE['Diversified Metals & Minerals'];
-_IDX_MONTHLY_PE['B11'] = _IDX_MONTHLY_PE['Diversified Metals & Minerals'];
-_IDX_MONTHLY_PE['Basic Materials'] = _IDX_MONTHLY_PE['B'];
-_IDX_MONTHLY_PE['Barang Baku'] = _IDX_MONTHLY_PE['B'];
-_IDX_MONTHLY_PE['D1'] = _IDX_MONTHLY_PE['Plantations & Crops'];
-_IDX_MONTHLY_PE['D11'] = _IDX_MONTHLY_PE['Plantations & Crops'];
-_IDX_MONTHLY_PE['Consumer Non-Cyclicals'] = _IDX_MONTHLY_PE['D'];
-_IDX_MONTHLY_PE['Konsumen Primer'] = _IDX_MONTHLY_PE['D'];
-_IDX_MONTHLY_PE['I1'] = _IDX_MONTHLY_PE['I'];
-_IDX_MONTHLY_PE['I2'] = _IDX_MONTHLY_PE['I'];
-_IDX_MONTHLY_PE['Technology'] = _IDX_MONTHLY_PE['I'];
-_IDX_MONTHLY_PE['Teknologi'] = _IDX_MONTHLY_PE['I'];
-_IDX_MONTHLY_PE['J4'] = _IDX_MONTHLY_PE['Electric Utilities'];
-_IDX_MONTHLY_PE['J41'] = _IDX_MONTHLY_PE['Electric Utilities'];
-_IDX_MONTHLY_PE['J411'] = _IDX_MONTHLY_PE['Electric Utilities'];
-_IDX_MONTHLY_PE['Infrastructures'] = _IDX_MONTHLY_PE['J'];
-_IDX_MONTHLY_PE['Infrastruktur'] = _IDX_MONTHLY_PE['J'];
+// _IDX_MONTHLY_PE hardcoded object has been removed to allow dynamic calculation from INDDATA
 
 function indDailyRatio(dates, code, key, secCode) {
   if (!dates || !dates.length) return [];
@@ -11257,12 +11156,9 @@ function indDailyRatio(dates, code, key, secCode) {
     });
   }
 
-  const monthlyList = isPe ? (_IDX_MONTHLY_PE[code] || (secCode && _IDX_MONTHLY_PE[secCode]) || null) : null;
   let anchors = [];
 
-  if (monthlyList && monthlyList.length > 0) {
-    monthlyList.forEach(item => anchors.push({ t: item.t, time: new Date(item.t).getTime(), v: item.v }));
-  } else if (arr && typeof INDDATA !== 'undefined' && INDDATA.periods) {
+  if (arr && typeof INDDATA !== 'undefined' && INDDATA.periods) {
     INDDATA.periods.forEach((p, i) => {
       const t = new Date(Date.parse(p) + PUB_LAG_DAYS * 864e5).toISOString().slice(0, 10);
       if (arr[i] != null && arr[i] > 0) {
@@ -11429,16 +11325,16 @@ function valSeries(code) {
         if (bIdx >= 0) activeBv = avail[bIdx].bv;
 
         let pIdx = k;
-        while (pIdx >= 0 && (avail[pIdx].sl == null || avail[pIdx].sl <= 0 || avail[pIdx].sh == null || avail[pIdx].sh <= 0)) {
+        while (pIdx >= 0 && (avail[pIdx].sl == null || avail[pIdx].sl <= 0)) {
           pIdx--;
         }
-        if (pIdx >= 0) activePs = (avail[pIdx].sl / avail[pIdx].sh);
+        if (pIdx >= 0) activePs = avail[pIdx].sl;
       }
     }
 
-    const curPe = (activeEps != null && activeEps !== 0) ? (p / activeEps) : null;
-    const curPb = (activeBv != null && activeBv !== 0) ? (p / activeBv) : null;
-    const curPs = (activePs != null && activePs !== 0) ? (p / activePs) : null;
+    const curPe = (activeEps != null && activeEps > 0) ? (p / activeEps) : null;
+    const curPb = (activeBv != null && activeBv > 0) ? (p / activeBv) : null;
+    const curPs = (activePs != null && activePs > 0) ? (p / activePs) : null;
 
     peArr.push(curPe != null ? Math.round(curPe * 100) / 100 : null);
     pbArr.push(curPb != null ? Math.round(curPb * 100) / 100 : null);
