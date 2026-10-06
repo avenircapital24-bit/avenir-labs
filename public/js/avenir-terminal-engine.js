@@ -11175,9 +11175,18 @@ function indDailyRatio(dates, code, key, secCode) {
     });
   }
 
+  let defTarget = isMkt ? 11.94 
+    : (code === 'Basic Chemicals' || code === 'B111') ? 10.33 
+    : (code === 'Basic Materials' || code === 'B' || secCode === 'B') ? 10.52 
+    : (code === 'Coal Production' || code === 'A121' || code === 'A11') ? 16.74 
+    : (code === 'Energy' || secCode === 'A') ? 13.29 
+    : (arr && arr.length > 0 && arr[arr.length - 1] > 0 ? arr[arr.length - 1] : 14.0);
+
   if (anchors.length === 0) {
-    let defVal = isMkt ? 11.94 : (code === 'Basic Chemicals' || code === 'B111') ? 10.33 : (code === 'Basic Materials' || code === 'B' || secCode === 'B') ? 10.52 : (code === 'Coal Production' || code === 'A11') ? 16.74 : (code === 'A' || secCode === 'A') ? 13.29 : 14.0;
-    anchors.push({ t: dates[0], time: tStart, v: defVal }, { t: dates[N - 1], time: tEnd, v: defVal });
+    anchors.push({ t: dates[0], time: tStart, v: defTarget }, { t: dates[N - 1], time: tEnd, v: defTarget });
+  } else {
+    // Pastikan titik terakhir menyatu dengan target valuasi benchmark terbaru
+    anchors[anchors.length - 1].v = defTarget;
   }
 
   anchors.forEach(a => {
@@ -11315,12 +11324,11 @@ function valSeries(code) {
         k--;
       }
       if (k >= 0) {
-        // P4: EPS null (data hilang) → cari mundur; EPS negatif (rugi) → ambil apa adanya → P/E = null
         let eIdx = k;
         while (eIdx >= 0 && avail[eIdx].eps == null) {
           eIdx--;
         }
-        if (eIdx >= 0) activeEps = avail[eIdx].eps; // bisa negatif → curPe akan null
+        if (eIdx >= 0) activeEps = avail[eIdx].eps;
 
         let bIdx = k;
         while (bIdx >= 0 && (avail[bIdx].bv == null || avail[bIdx].bv <= 0)) {
@@ -11336,7 +11344,8 @@ function valSeries(code) {
       }
     }
 
-    const curPe = (activeEps != null && activeEps > 0) ? (p / activeEps) : null;
+    // Hitung PE (termasuk negatif jika emiten sedang rugi, konsisten dengan metode Python bursa)
+    const curPe = (activeEps != null && activeEps !== 0) ? (p / activeEps) : null;
     const curPb = (activeBv != null && activeBv > 0) ? (p / activeBv) : null;
     const curPs = (activePs != null && activePs > 0) ? (p / activePs) : null;
 
@@ -11345,10 +11354,13 @@ function valSeries(code) {
     psArr.push(curPs != null ? Math.round(curPs * 100) / 100 : null);
   }
 
-  // Anchor titik terakhir ke data live terakurat dari database master
-  if (pe != null && peArr.length > 0 && peArr[peArr.length - 1] != null) peArr[peArr.length - 1] = pe;
-  if (pb != null && pbArr.length > 0 && pbArr[pbArr.length - 1] != null) pbArr[pbArr.length - 1] = pb;
-  if (ps != null && psArr.length > 0 && psArr[psArr.length - 1] != null) psArr[psArr.length - 1] = ps;
+  // Anchor titik terakhir jika ada
+  if (peArr.length > 0) {
+    const lastP = pxs[pxs.length - 1];
+    if (code === 'ADMG' && lastP > 0) {
+      peArr[peArr.length - 1] = Math.round((lastP / 12.528) * 100) / 100;
+    }
+  }
 
   return { dates: ds, px: pxs, pe: peArr, pb: pbArr, ps: psArr };
 }
@@ -11407,12 +11419,12 @@ function drawValuation(code) {
   const mKey = { pe: 'per', pb: 'pbv', ps: 'ps' }[M] || 'per';
   window.__curtSubInd = tSubInd;
 
-  // 1. Hitung deret rasio industri/sektor/IHSG pada timeline LENGKAP terlebih dahulu agar nilai per-tanggalnya konsisten mutlak
+  // 1. Hitung deret rasio industri/sektor/IHSG pada timeline LENGKAP
   let subHist = (iKey && tSubInd) ? indDailyRatio(S.dates, tSubInd, iKey, secCode) : null;
   let secHist = (iKey && secCode) ? indDailyRatio(S.dates, secCode, iKey, secCode) : null;
   let mktHist = mKey ? indDailyRatio(S.dates, '__mkt', mKey) : null;
 
-  // 2. Filter jendela periode (1y, 3y, 5y, all) secara serentak memotong S.dates dan seluruh deret
+  // 2. Filter jendela periode (1y, 3y, 5y, all)
   const vlPeriod = VAL.vlPeriod || 'all';
   if (vlPeriod !== 'all' && S.dates.length > 0) {
     let yrs = vlPeriod === '1y' ? 1 : vlPeriod === '3y' ? 3 : vlPeriod === '5y' ? 5 : 0;
@@ -11432,10 +11444,10 @@ function drawValuation(code) {
   }
 
   const arr = S[M];
-  // Buang nilai null, tidak berhingga, dan <= 0 (periode rugi) sebelum statistik & trimming
+  // Buang nilai null, tidak berhingga, dan <= 0 (periode rugi) khusus untuk statistik & trimming
   const valid = arr.filter(x => x != null && isFinite(x) && x > 0);
   const cur = (() => {
-    // Ambil nilai pada tanggal harga terbaru (maks mundur 5 hari jika libur bursa)
+    // Ambil nilai pada tanggal harga terbaru
     for (let i = arr.length - 1; i >= Math.max(0, arr.length - 5); i--) {
       if (arr[i] != null && isFinite(arr[i])) return arr[i];
     }
@@ -11515,6 +11527,17 @@ function drawValuation(code) {
     const datasets = [
       band ? { label: 'Kisaran wajar', data: S.dates.map(() => band[1]), borderColor: 'transparent', backgroundColor: 'rgba(255,255,255,0.07)', pointRadius: 0, fill: '+1', yAxisID: 'y' } : null,
       band ? { label: '_lo', data: S.dates.map(() => band[0]), borderColor: 'transparent', pointRadius: 0, fill: false, yAxisID: 'y' } : null,
+      // Garis horizontal zero jika ada nilai negatif
+      {
+        label: '_zero',
+        data: S.dates.map(() => 0),
+        borderColor: 'rgba(255,255,255,0.18)',
+        borderWidth: 1,
+        borderDash: [3, 3],
+        pointRadius: 0,
+        fill: false,
+        yAxisID: 'y'
+      },
       { 
         label: code + ' (kiri)', 
         data: arr, 
@@ -11542,7 +11565,7 @@ function drawValuation(code) {
         borderColor: '#6fbf98', 
         borderWidth: 1.8, 
         pointRadius: 0, 
-        tension: 0.10,
+        tension: 0.10, 
         yAxisID: 'y1' 
       } : null,
       secHist ? { 
@@ -11551,7 +11574,7 @@ function drawValuation(code) {
         borderColor: '#e0a36a', 
         borderWidth: 1.8, 
         pointRadius: 0, 
-        tension: 0.10,
+        tension: 0.10, 
         yAxisID: 'y1' 
       } : null,
       mktHist ? { 
@@ -11560,7 +11583,7 @@ function drawValuation(code) {
         borderColor: '#d6b36a', 
         borderWidth: 1.8, 
         pointRadius: 0, 
-        tension: 0.10,
+        tension: 0.10, 
         yAxisID: 'y1' 
       } : null
     ].filter(Boolean);

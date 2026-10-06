@@ -1398,12 +1398,14 @@ class BuildTerminalDataCommand extends Command
                 $latestEps = end($validPyEps);
                 if (count($epsArr) > 0) {
                     $epsArr[count($epsArr) - 1] = $latestEps;
-                    $tabPayload['QREAL']['eps'] = array_values($epsArr);
-                    $tabPayload['QREAL']['eps_ttm'] = array_values($epsArr);
+                    $qrealCodePayload['eps'] = array_values($epsArr);
+                    $qrealCodePayload['eps_ttm'] = array_values($epsArr);
                     $indStockMetrics[$code]['eps'] = array_values($epsArr);
                     if ($latestPx > 0 && $latestEps > 0) {
                         $perArr[count($perArr) - 1] = round($latestPx / $latestEps, 2);
-                        $tabPayload['QREAL']['per'] = array_values($perArr);
+                        $qrealCodePayload['per'] = array_values($perArr);
+                        $qrealCodePayload['pe'] = array_values($perArr);
+                        $indStockMetrics[$code]['per'] = array_values($perArr);
                     }
                 }
             }
