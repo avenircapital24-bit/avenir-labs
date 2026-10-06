@@ -251,6 +251,36 @@ class BuildTerminalDataCommand extends Command
         $currStockIdx = 0;
         $totalStocks = $masterStocks->count();
 
+        // [SINKRONISASI PYTHON] Membaca cache_eps.json jika ada
+        $cacheEpsPath = storage_path('app/cache_eps.json');
+        $pythonEpsMap = [];
+        if (file_exists($cacheEpsPath)) {
+            $this->info("Ditemukan cache_eps.json dari skrip Python. Melakukan sinkronisasi EPS...");
+            $pythonEpsMap = json_decode(file_get_contents($cacheEpsPath), true) ?: [];
+        }
+
+        // [SINKRONISASI PYTHON] Membaca pe_sektor_harian.csv jika ada
+        $csvPath = storage_path('app/pe_sektor_harian.csv');
+        $pythonSektorMap = [];
+        if (file_exists($csvPath)) {
+            $this->info("Ditemukan pe_sektor_harian.csv dari skrip Python. Membaca agregat sektor...");
+            if (($handle = fopen($csvPath, "r")) !== FALSE) {
+                fgetcsv($handle, 1000, ","); // skip header
+                while (($data = fgetcsv($handle, 1000, ",")) !== FALSE) {
+                    if (count($data) >= 4) {
+                        $tgl = $data[0];
+                        $kelompok = $data[1];
+                        $jenis = $data[2]; // 'pasar', 'sektor', 'subindustri'
+                        $pe = is_numeric($data[3]) ? (float)$data[3] : null;
+                        if ($pe !== null) {
+                            $pythonSektorMap[$jenis][$kelompok][$tgl] = $pe;
+                        }
+                    }
+                }
+                fclose($handle);
+            }
+        }
+
         foreach ($masterStocks as $stock) {
             $code = strtoupper(trim(str_replace('.JK', '', $stock->code)));
             $currStockIdx++;
@@ -1349,6 +1379,18 @@ class BuildTerminalDataCommand extends Command
         ];
 
         $latestEps = end($epsArr) ?: null;
+
+        // [SINKRONISASI PYTHON] Override EPS menggunakan data dari cache_eps.json agar PE sesuai
+        if (isset($pythonEpsMap[$code])) {
+            $pyEpsDict = $pythonEpsMap[$code];
+            $validPyEps = array_filter($pyEpsDict, fn($v) => is_numeric($v));
+            if (!empty($validPyEps)) {
+                // Ambil EPS bulan terbesar (terbaru) dari python script
+                ksort($validPyEps);
+                $latestEps = end($validPyEps);
+            }
+        }
+
         $latestBv = end($bvpsArr) ?: ($stock->book_value ? (float)$stock->book_value : null);
         $latestRoe = end($roeArr) ?: null;
         $latestDer = end($derArr) ?: null;
@@ -1581,6 +1623,20 @@ class BuildTerminalDataCommand extends Command
         foreach ($indPeriods as $p) {
             $calcPe = $calcWeightedPe($rawMkt['pe'][$p] ?? []);
             $finalMarketPe = $officialIdxMarketPe[$p] ?? ($calcPe ? round($calcPe, 2) : 12.0);
+            
+            // [SINKRONISASI PYTHON] Override Market PE dari pe_sektor_harian.csv
+            $monthKey = substr($p, 0, 7);
+            if (isset($pythonSektorMap['pasar']['PASAR'])) {
+                // Cari data tanggal terdekat di bulan ini, atau fallback ke tanggal terdekat sebelumnya
+                $availDates = array_keys($pythonSektorMap['pasar']['PASAR']);
+                sort($availDates);
+                $foundPe = null;
+                foreach ($availDates as $d) {
+                    if ($d <= $p) $foundPe = $pythonSektorMap['pasar']['PASAR'][$d];
+                }
+                if ($foundPe !== null) $finalMarketPe = $foundPe;
+            }
+
             $indDataObj['market']['per'][] = $finalMarketPe;
             $indDataObj['market']['pbv'][] = $calcWeightedPbv($rawMkt['pbv'][$p] ?? []);
         }
@@ -1589,7 +1645,21 @@ class BuildTerminalDataCommand extends Command
             $processed = ['n' => $data['n'], 'lvl' => $data['lvl']];
             foreach ($indPeriods as $p) {
                 $pStocks = $data['stocks'][$p] ?? [];
-                $processed['pe'][] = $calcWeightedPe($pStocks);
+                
+                $finalIndPe = $calcWeightedPe($pStocks);
+                // [SINKRONISASI PYTHON] Override Sector PE dari pe_sektor_harian.csv
+                $jenis = isset($this->sektors[strtoupper($key)]) ? 'sektor' : 'subindustri';
+                if (isset($pythonSektorMap[$jenis][$key])) {
+                    $availDates = array_keys($pythonSektorMap[$jenis][$key]);
+                    sort($availDates);
+                    $foundPe = null;
+                    foreach ($availDates as $d) {
+                        if ($d <= $p) $foundPe = $pythonSektorMap[$jenis][$key][$d];
+                    }
+                    if ($foundPe !== null) $finalIndPe = $foundPe;
+                }
+
+                $processed['pe'][] = $finalIndPe;
                 $processed['pbv'][] = $calcWeightedPbv($pStocks);
                 $processed['eps'][] = $calcMedian($data['eps'][$p] ?? [], 1);
                 $processed['der'][] = $calcMedian($data['der'][$p] ?? [], 1);
