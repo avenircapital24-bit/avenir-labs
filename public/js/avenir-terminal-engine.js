@@ -11228,25 +11228,21 @@ function getFilingReleaseDate(pStr) {
   if (match) {
     const yr = parseInt('20' + match[1], 10);
     const q = parseInt(match[2], 10);
-    // Standar batas pelaporan OJK (Point-in-Time tanpa look-ahead bias):
-    // Q1 (31 Mar) -> 30 Apr (+1 bulan)
-    // Q2 (30 Jun) -> 31 Agu (+2 bulan untuk Lap. Keu Semester I)
-    // Q3 (30 Sep) -> 31 Okt (+1 bulan)
-    // Q4/FY (31 Des) -> 31 Mar tahun berikutnya (+3 bulan)
-    if (q === 1) return Date.parse(`${yr}-04-30`);
-    if (q === 2) return Date.parse(`${yr}-08-31`);
-    if (q === 3) return Date.parse(`${yr}-10-31`);
-    if (q === 4) return Date.parse(`${yr + 1}-03-31`);
+    // Sinkron dengan python script (tanpa lag):
+    if (q === 1) return Date.parse(`${yr}-03-31`);
+    if (q === 2) return Date.parse(`${yr}-06-30`);
+    if (q === 3) return Date.parse(`${yr}-09-30`);
+    if (q === 4) return Date.parse(`${yr}-12-31`);
   }
   let d = Date.parse(pStr);
   if (!isNaN(d)) {
     let dtObj = new Date(d);
     let m = dtObj.getMonth() + 1;
     let y = dtObj.getFullYear();
-    if (m <= 3) return Date.parse(`${y}-04-30`);
-    if (m <= 6) return Date.parse(`${y}-08-31`);
-    if (m <= 9) return Date.parse(`${y}-10-31`);
-    return Date.parse(`${y + 1}-03-31`);
+    if (m <= 3) return Date.parse(`${y}-03-31`);
+    if (m <= 6) return Date.parse(`${y}-06-30`);
+    if (m <= 9) return Date.parse(`${y}-09-30`);
+    return Date.parse(`${y}-12-31`);
   }
   return Date.now();
 }
@@ -11340,6 +11336,11 @@ function valSeries(code) {
     pbArr.push(curPb != null ? Math.round(curPb * 100) / 100 : null);
     psArr.push(curPs != null ? Math.round(curPs * 100) / 100 : null);
   }
+
+  // Anchor titik terakhir ke data live terakurat dari database master
+  if (pe != null && peArr.length > 0 && peArr[peArr.length - 1] != null) peArr[peArr.length - 1] = pe;
+  if (pb != null && pbArr.length > 0 && pbArr[pbArr.length - 1] != null) pbArr[pbArr.length - 1] = pb;
+  if (ps != null && psArr.length > 0 && psArr[psArr.length - 1] != null) psArr[psArr.length - 1] = ps;
 
   return { dates: ds, px: pxs, pe: peArr, pb: pbArr, ps: psArr };
 }
