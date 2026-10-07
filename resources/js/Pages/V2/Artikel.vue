@@ -117,6 +117,38 @@ const loadMore = () => { visibleCount.value += 6; };
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://researchavenir.com/artikel" />
     <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- GEO Tags -->
+    <meta name="geo.region" content="ID-JK" />
+    <meta name="geo.placename" content="Jakarta, Indonesia" />
+    <meta name="geo.position" content="-6.2088;106.8456" />
+    <meta name="ICBM" content="-6.2088, 106.8456" />
+    <meta name="language" content="id-ID" />
+
+    <!-- Schema.org CollectionPage (GEO) -->
+    <component :is="'script'" type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      "@id": "https://researchavenir.com/artikel#webpage",
+      "url": "https://researchavenir.com/artikel",
+      "name": "Artikel & Insight Pasar Modal | Avenir Research",
+      "description": "Publikasi artikel, analisis fundamental emiten BEI, dan insight strategi investasi saham Indonesia.",
+      "inLanguage": "id-ID",
+      "isPartOf": {
+        "@type": "WebSite",
+        "@id": "https://researchavenir.com/#website",
+        "name": "Avenir Research",
+        "url": "https://researchavenir.com"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "Avenir Research",
+        "url": "https://researchavenir.com",
+        "logo": "https://researchavenir.com/favicon.png"
+      }
+    }
+    </component>
   </Head>
 
   <div class="avenir-v2 min-h-[100dvh] overflow-x-clip bg-brand-paper text-brand-ink antialiased">

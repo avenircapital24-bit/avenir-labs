@@ -181,34 +181,58 @@ const headlinesPasar = computed(() => {
         <meta name="twitter:card" content="summary_large_image" />
         
         <!-- GEO Tags -->
-        <meta name="geo.region" content="ID" />
-        <meta name="geo.placename" content="Indonesia" />
-        <meta name="geo.position" content="-0.789275;113.921327" />
-        <meta name="ICBM" content="-0.789275, 113.921327" />
+        <meta name="geo.region" content="ID-JK" />
+        <meta name="geo.placename" content="Jakarta, Indonesia" />
+        <meta name="geo.position" content="-6.2088;106.8456" />
+        <meta name="ICBM" content="-6.2088, 106.8456" />
         <meta name="language" content="id-ID" />
+        <meta http-equiv="content-language" content="id-ID" />
         
-        <!-- JSON-LD WebSite -->
+        <!-- JSON-LD WebSite & FinancialService (Generative Engine Optimization - GEO) -->
         <component :is="'script'" type="application/ld+json">
         {
           "@context": "https://schema.org",
-          "@type": "WebSite",
-          "name": "Avenir Research",
-          "url": "https://researchavenir.com",
-          "potentialAction": {
-            "@type": "SearchAction",
-            "target": "https://researchavenir.com/artikel?q={search_term_string}",
-            "query-input": "required name=search_term_string"
-          }
-        }
-        </component>
-        <!-- JSON-LD Organization -->
-        <component :is="'script'" type="application/ld+json">
-        {
-          "@context": "https://schema.org",
-          "@type": "Organization",
-          "name": "Avenir Research",
-          "url": "https://researchavenir.com",
-          "logo": "https://researchavenir.com/favicon.png"
+          "@graph": [
+            {
+              "@type": "WebSite",
+              "@id": "https://researchavenir.com/#website",
+              "name": "Avenir Research",
+              "alternateName": ["Avenir", "Avenir Fortuna Kreatif"],
+              "url": "https://researchavenir.com",
+              "inLanguage": "id-ID",
+              "description": "Platform riset ekuitas independen, analisis fundamental mendalam, data historis valuasi emiten BEI, dan intelijen pasar modal Indonesia.",
+              "publisher": {
+                "@id": "https://researchavenir.com/#organization"
+              }
+            },
+            {
+              "@type": ["Organization", "FinancialService"],
+              "@id": "https://researchavenir.com/#organization",
+              "name": "Avenir Research",
+              "url": "https://researchavenir.com",
+              "logo": "https://researchavenir.com/favicon.png",
+              "image": "https://researchavenir.com/images/hero_laptop.png",
+              "description": "Platform riset ekuitas independen, analisis fundamental mendalam, data historis valuasi emiten BEI, dan intelijen pasar modal Indonesia.",
+              "areaServed": {
+                "@type": "Country",
+                "name": "Indonesia"
+              },
+              "address": {
+                "@type": "PostalAddress",
+                "addressLocality": "Jakarta",
+                "addressCountry": "ID"
+              },
+              "knowsAbout": [
+                "Pasar Modal Indonesia",
+                "Bursa Efek Indonesia (IDX)",
+                "Equity Research",
+                "Valuasi Saham",
+                "Analisis Fundamental",
+                "Relative Rotation Graph (RRG)",
+                "Smart Money Flow"
+              ]
+            }
+          ]
         }
         </component>
     </Head>

@@ -16,11 +16,13 @@ class SitemapController extends Controller
      */
     public function index(): Response
     {
+        // Selalu gunakan domain kanonis https://researchavenir.com (tanpa www)
+        // untuk mencegah Google Search Console menandai "Halaman dengan pengalihan"
         $rawUrl = config('app.url', 'https://researchavenir.com');
-        if (empty($rawUrl) || str_contains($rawUrl, 'localhost') || str_starts_with($rawUrl, 'http://')) {
+        if (empty($rawUrl) || str_contains($rawUrl, 'researchavenir.com') || str_contains($rawUrl, 'localhost') || str_contains($rawUrl, '127.0.0.1')) {
             $baseUrl = 'https://researchavenir.com';
         } else {
-            $baseUrl = rtrim($rawUrl, '/');
+            $baseUrl = preg_replace('#^https?://(www\.)?#i', 'https://', rtrim($rawUrl, '/'));
         }
 
         // Static public pages
