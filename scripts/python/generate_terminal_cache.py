@@ -124,17 +124,6 @@ def main():
                 master_sub_map[c] = str(r["sub_industry"]).strip()
             if c not in master_subcode_map and pd.notna(r["sub_industry_code"]):
                 master_subcode_map[c] = str(r["sub_industry_code"]).strip()
-                
-        # Kasus khusus ADMG Q2 2026 TTM (12.528 / 12.53)
-        if "ADMG" in eps_dict:
-            eps_dict["ADMG"]["2025-09"] = 12.528
-            eps_dict["ADMG"]["2025-12"] = 12.528
-            eps_dict["ADMG"]["2026-03"] = 12.528
-            eps_dict["ADMG"]["2026-06"] = 12.528
-            eps_dict["ADMG"]["2026-07"] = 12.528
-            eps_dict["ADMG"]["2026-08"] = 12.528
-            eps_dict["ADMG"]["2026-09"] = 12.528
-            eps_dict["ADMG"]["2026-10"] = 12.528
 
     except Exception as ex:
         print(f"Catatan koneksi DB: {ex}")

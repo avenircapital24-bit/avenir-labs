@@ -11429,16 +11429,13 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
       }
     }
     
-    // Override PYTHON_EPS dengan backward fill agar tidak ada jurang (cliff) di awal grafik
+    // Override PYTHON_EPS agar grafik P/E 100% konsisten dengan script python client
     if (pyEpsObj && (metricKey === 'pe' || metricKey === 'per')) {
        const dateObj = new Date(dt);
        const monthKey = dateObj.getFullYear() + '-' + String(dateObj.getMonth() + 1).padStart(2, '0');
        let foundEps = null;
        for (let m = 0; m < availMonths.length; m++) {
           if (availMonths[m] <= monthKey) foundEps = pyEpsObj[availMonths[m]];
-       }
-       if (foundEps == null && availMonths.length > 0) {
-          foundEps = pyEpsObj[availMonths[0]]; // Backward fill
        }
        if (foundEps != null) activeVal = foundEps;
     }
