@@ -11402,25 +11402,11 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
   const shSeries = (F.shares || F.sh || []);
   
   const avail = periods.map((pStr, i) => {
-    let eps = null, bv = null, sl = null;
-    const sh = shSeries[i];
-    
-    // Perhitungan mandiri (net income, equity, revenue dibagi lembar saham)
-    if (sh != null && sh > 0) {
-      if (niSeries[i] != null) eps = (niSeries[i] * 1e9) / sh;
-      if (eqSeries[i] != null) bv = (eqSeries[i] * 1e9) / sh;
-      if (revSeries[i] != null) sl = (revSeries[i] * 1e9) / sh;
-    }
-    
-    // Fallback ke precalculated field jika manual gagal
-    if (eps == null && F.eps && F.eps[i] != null) eps = F.eps[i];
-    if (bv == null && (F.bvps ? F.bvps[i] : (F.bv ? F.bv[i] : null)) != null) bv = F.bvps ? F.bvps[i] : F.bv[i];
-    
     return {
       t: getFilingReleaseDate(pStr),
-      eps: eps,
-      bv: bv,
-      sl: sl
+      eps: epsSeries[i],
+      bv: bvSeries[i],
+      sl: (revSeries[i] != null && shSeries[i] > 0) ? (revSeries[i] * 1e9 / shSeries[i]) : null
     };
   }).filter(x => x.eps != null || x.bv != null || x.sl != null).sort((a, b) => a.t - b.t);
 
