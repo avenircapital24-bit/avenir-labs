@@ -4172,6 +4172,7 @@ function rngPop(chip, kunci, tk, sesudah) {
     wrap = document.createElement('div');
     wrap.id = 'flPeriodModalWrap';
     wrap.className = 'fl-modal-wrap';
+    wrap.style.display = 'none';
     wrap.innerHTML =
       `<div class="fl-modal-backdrop" id="flPeriodBackdrop"></div>` +
       `<div class="fl-period-modal-sheet" id="flPeriodSheet">` +
@@ -4277,7 +4278,10 @@ function rngPop(chip, kunci, tk, sesudah) {
     }
   };
 
-  const close = () => { wrap.classList.remove('open'); };
+  const close = () => {
+    wrap.classList.remove('open');
+    wrap.style.display = 'none';
+  };
   wrap.querySelector('#flPeriodBackdrop').onclick = close;
   wrap.querySelector('#flPeriodClose').onclick = close;
 
@@ -4289,7 +4293,8 @@ function rngPop(chip, kunci, tk, sesudah) {
   };
 
   updateDisplay();
-  wrap.classList.add('open');
+  wrap.style.display = 'flex';
+  requestAnimationFrame(() => wrap.classList.add('open'));
 }
 
 function wireRngChip(kunci, tk, sesudah) {
@@ -5928,6 +5933,7 @@ function drawFlow(tk) {
         wrap = document.createElement('div');
         wrap.id = 'flBrokerModalWrap';
         wrap.className = 'fl-modal-wrap';
+        wrap.style.display = 'none';
         wrap.innerHTML =
           `<div class="fl-modal-backdrop" id="flModalBackdrop"></div>` +
           `<div class="fl-modal-sheet" id="flModalSheet">` +
@@ -5944,8 +5950,12 @@ function drawFlow(tk) {
           `</div>`;
         document.body.appendChild(wrap);
 
-        wrap.querySelector('#flModalBackdrop').onclick = () => wrap.classList.remove('open');
-        wrap.querySelector('#flModalClose').onclick = () => wrap.classList.remove('open');
+        const closeBrokerModal = () => {
+          wrap.classList.remove('open');
+          wrap.style.display = 'none';
+        };
+        wrap.querySelector('#flModalBackdrop').onclick = closeBrokerModal;
+        wrap.querySelector('#flModalClose').onclick = closeBrokerModal;
 
         const searchInp = wrap.querySelector('#flBrokerSearch');
         searchInp.oninput = () => {
@@ -5985,7 +5995,8 @@ function drawFlow(tk) {
         onToggle(code);
       };
 
-      wrap.classList.add('open');
+      wrap.style.display = 'flex';
+      requestAnimationFrame(() => wrap.classList.add('open'));
       setTimeout(() => searchInp.focus(), 80);
     };
   }

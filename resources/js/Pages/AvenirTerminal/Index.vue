@@ -241,6 +241,10 @@ onUnmounted(() => {
     if (tabSwitchedListener) window.removeEventListener('terminal-tab-switched', tabSwitchedListener);
     const cssLink = document.getElementById('avenir-terminal-css');
     if (cssLink) cssLink.remove();
+    ['flPeriodModalWrap', 'flBrokerModalWrap'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.remove();
+    });
 });
 
 function initTerminalApp(loadScriptFn) {
