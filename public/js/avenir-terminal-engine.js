@@ -3578,6 +3578,13 @@ function setEmiten(code){
   if(!EMLIST.some(e=>e.c===code)) return;
   active=code;
   if (typeof _finClearAll === 'function') _finClearAll();
+  if (typeof _flClear === 'function') _flClear();
+  if (typeof FLOW !== 'undefined') {
+    FLOW.active = null;
+    FLOW.date = null;
+    FLOW.pick = null;
+    FLOW.pickOf = null;
+  }
   if(typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('emiten-switching', { detail: { code: code } }));
     window.dispatchEvent(new CustomEvent('emiten-financials-loading', { detail: { code: code } }));
@@ -3600,6 +3607,10 @@ function setEmiten(code){
 
   const runAfterLoad = () => {
     RSK.active=null; TRX.active=null;
+    if (typeof FLOW !== 'undefined') {
+      FLOW.active = null;
+      FLOW.date = null;
+    }
     heroFor(code);
     loadChart(code);
     if(typeof fetchRealFinancialsFor==='function') {
@@ -5371,7 +5382,11 @@ const SMIX = { charts: [] };
 
 
 function renderFlow() {
-  if (FLOW.active !== active) FLOW.date = null;
+  if (FLOW.active !== active) {
+    FLOW.date = null;
+    FLOW.pick = null;
+    FLOW.pickOf = null;
+  }
   const warn = document.getElementById('flowWarn'), body = document.getElementById('flowBody');
   const tk = active;
   let D = (typeof FLOWDATA !== 'undefined' && FLOWDATA[tk]) ? FLOWDATA[tk] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.FLOWDATA) ? window.__TERMINAL_DB.FLOWDATA[tk] : null);
@@ -5389,12 +5404,18 @@ function renderFlow() {
           drawFlow(tk);
           drawSMI(tk);
         } else {
+          if (body) body.style.display = '';
+          drawFlowNav(tk);
+          drawFlow(tk);
           drawSMI(tk);
           if (warn) warn.innerHTML = '<div class="note w"><b>Data aliran broker untuk ' + (tk || 'emiten ini') + ' belum tersedia di basis data.</b> Silakan lakukan sync broker dari panel admin.</div>';
         }
       }
     }).catch(() => {
       if (active === tk) {
+        if (body) body.style.display = '';
+        drawFlowNav(tk);
+        drawFlow(tk);
         drawSMI(tk);
       }
     });
@@ -5447,9 +5468,28 @@ function _filterBrokersList(brokersList, mMode, iMode, reg) {
 
 function drawFlow(tk) {
   FLOW.active = tk;
+  _flClear();
+  const $ = id => document.getElementById(id);
   const D0 = (typeof FLOWDATA !== 'undefined' && FLOWDATA[tk]) ? FLOWDATA[tk] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.FLOWDATA) ? window.__TERMINAL_DB.FLOWDATA[tk] : null);
+
+  if (!D0 || !D0.daily || !D0.daily.length) {
+    if ($('flowSummary')) $('flowSummary').innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-dim,#7a808c)">Data broker summary untuk ' + (tk || 'emiten ini') + ' belum tersedia.</td></tr>';
+    if ($('flowDist')) $('flowDist').innerHTML = '';
+    if ($('flVerdict')) $('flVerdict').innerHTML = '<span style="color:var(--text-dim,#7a808c)">Belum ada data transaksi broker</span>';
+    if ($('flowBadges')) $('flowBadges').innerHTML = '';
+    if ($('flowAnalysis')) $('flowAnalysis').innerHTML = '<p style="color:var(--text-dim,#7a808c)">Data broker summary belum tersedia.</p>';
+    if ($('flowChips')) $('flowChips').innerHTML = '';
+    if ($('flPL')) $('flPL').innerHTML = '<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text-dim,#7a808c)">Data posisi broker belum tersedia.</td></tr>';
+    if ($('flCalBody')) $('flCalBody').innerHTML = '';
+    if ($('flBrNav')) $('flBrNav').innerHTML = '';
+    if ($('flMonths')) $('flMonths').innerHTML = '';
+    if ($('flMicro')) $('flMicro').innerHTML = '';
+    if ($('flRotasi')) $('flRotasi').innerHTML = '';
+    return;
+  }
+
   const _i = flowIdx(tk);
-  let activeDay = (D0 && D0.daily && _i >= 0) ? D0.daily[_i] : null;
+  let activeDay = (_i >= 0) ? D0.daily[_i] : null;
 
   const mMode = FLOW.bfMkt || 'ALL';
   const iMode = FLOW.bfInv || 'ALL';
@@ -5484,10 +5524,8 @@ function drawFlow(tk) {
 
   const has = (typeof Chart !== 'undefined');
   const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', pur: '#b794f6', mut: '#7a808c', grid: 'rgba(255,255,255,0.045)', axis: '#22252c', cyn: '#2ee6d6' };
-  const $ = id => document.getElementById(id);
   const grid = { grid: { color: C.grid }, ticks: { color: C.mut }, border: { color: C.axis } };
   const noLeg = { legend: { display: false } };
-  _flClear();
 
   const B = v => v == null ? '—' : (Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + ' T' : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2) + ' B' : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + ' M' : Math.abs(v) >= 1e3 ? (v / 1e3).toFixed(1) + ' K' : Math.round(v).toLocaleString('en-US'));
   const nf = (v, d = 0) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -11510,7 +11548,7 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
   // Ambil history fundamental
   const periods = (F.periods || []);
   
-  // Gunakan EPS/BVPS dari backend (sudah termasuk koreksi anomali)
+  // Gunakan EPS/BVPS dari backend
   const epsSeries = (F.eps || F.eps_ttm || []).slice();
   const bvSeries = (F.bvps || F.bv || []).slice();
   const revSeries = (F.rev_ttm || F.rev || []);
@@ -11525,29 +11563,6 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
     };
   }).filter(x => x.eps != null || x.bv != null || x.sl != null).sort((a, b) => a.t - b.t);
 
-  // Cari positive metric pertama untuk backward fill (mencegah kekosongan 4 tahun pada grafik valuasi)
-  let firstPosEps = null;
-  for (let m = 0; m < avail.length; m++) {
-    if (avail[m].eps != null && avail[m].eps > 0) {
-      firstPosEps = avail[m].eps;
-      break;
-    }
-  }
-  let firstPosBv = null;
-  for (let m = 0; m < avail.length; m++) {
-    if (avail[m].bv != null && avail[m].bv > 0) {
-      firstPosBv = avail[m].bv;
-      break;
-    }
-  }
-  let firstPosSl = null;
-  for (let m = 0; m < avail.length; m++) {
-    if (avail[m].sl != null && avail[m].sl > 0) {
-      firstPosSl = avail[m].sl;
-      break;
-    }
-  }
-
   for (let i = 0; i < dates.length; i++) {
     const dt = Date.parse(dates[i]);
     const p = pxs[i];
@@ -11560,24 +11575,11 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
     if (avail.length > 0) {
       let k = avail.length - 1;
       while (k >= 0 && avail[k].t > dt) k--;
-      if (k < 0) k = 0; // Mengisi periode awal dengan laporan terawal
       
-      let idx = k;
-      while (idx >= 0 && (
-        (metricKey === 'pe' || metricKey === 'per') ? (avail[idx].eps == null || avail[idx].eps <= 0) :
-        (metricKey === 'pb' || metricKey === 'pbv') ? (avail[idx].bv == null || avail[idx].bv <= 0) :
-        (avail[idx].sl == null || avail[idx].sl <= 0)
-      )) {
-        idx--;
-      }
-      if (idx >= 0) {
-        if (metricKey === 'pe' || metricKey === 'per') activeVal = avail[idx].eps;
-        else if (metricKey === 'pb' || metricKey === 'pbv') activeVal = avail[idx].bv;
-        else if (metricKey === 'ps') activeVal = avail[idx].sl;
-      } else {
-        if (metricKey === 'pe' || metricKey === 'per') activeVal = firstPosEps;
-        else if (metricKey === 'pb' || metricKey === 'pbv') activeVal = firstPosBv;
-        else if (metricKey === 'ps') activeVal = firstPosSl;
+      if (k >= 0) {
+        if (metricKey === 'pe' || metricKey === 'per') activeVal = avail[k].eps;
+        else if (metricKey === 'pb' || metricKey === 'pbv') activeVal = avail[k].bv;
+        else if (metricKey === 'ps') activeVal = avail[k].sl;
       }
     }
     
@@ -11761,7 +11763,7 @@ function drawValuation(code) {
         pointHoverRadius: 6,
         tension: 0.10, 
         yAxisID: 'y',
-        spanGaps: true
+        spanGaps: false
       },
       meanVal != null ? { 
         label: 'Rata-rata wajar', 
