@@ -11388,6 +11388,66 @@ function pctlOf(arr, v) {
   return (countLess + 0.5 * countEqual) / s.length * 100;
 }
 
+// [ANTI AI-SLOP] Fungsi ini HANYA menghitung valuasi emiten (P/E, P/BV, P/S) secara independen.
+function calcEmitenValuation(code, metricKey, dates, pxs, F) {
+  const arr = [];
+  const pyEpsObj = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.PYTHON_EPS) ? window.__TERMINAL_DB.PYTHON_EPS[code] : null;
+  const availMonths = pyEpsObj ? Object.keys(pyEpsObj).sort() : [];
+  
+  // Ambil history fundamental
+  const periods = (F.periods || []);
+  let epsSeries = (F.eps || []).slice();
+  let bvSeries = (F.bvps || F.bv || []).slice();
+  let revSeries = (F.rev_ttm || F.rev || []).slice();
+  let shSeries = (F.shares || F.sh || []).slice();
+  
+  const avail = periods.map((pStr, i) => {
+    return {
+      t: getFilingReleaseDate(pStr),
+      eps: epsSeries[i],
+      bv: bvSeries[i],
+      sl: (revSeries[i] != null && shSeries[i] > 0) ? (revSeries[i] * 1e9 / shSeries[i]) : null
+    };
+  }).filter(x => x.eps != null || x.bv != null || x.sl != null).sort((a, b) => a.t - b.t);
+
+  for (let i = 0; i < dates.length; i++) {
+    const dt = Date.parse(dates[i]);
+    const p = pxs[i];
+    if (p == null || p <= 0) {
+      arr.push(null);
+      continue;
+    }
+    
+    let activeVal = null;
+    if (avail.length > 0) {
+      let k = avail.length - 1;
+      while (k >= 0 && avail[k].t > dt) k--;
+      if (k >= 0) {
+        if (metricKey === 'pe' || metricKey === 'per') activeVal = avail[k].eps;
+        else if (metricKey === 'pb' || metricKey === 'pbv') activeVal = avail[k].bv;
+        else if (metricKey === 'ps') activeVal = avail[k].sl;
+      }
+    }
+    
+    // Override PYTHON_EPS dengan backward fill agar tidak ada jurang (cliff) di awal grafik
+    if (pyEpsObj && (metricKey === 'pe' || metricKey === 'per')) {
+       const dateObj = new Date(dt);
+       const monthKey = dateObj.getFullYear() + '-' + String(dateObj.getMonth() + 1).padStart(2, '0');
+       let foundEps = null;
+       for (let m = 0; m < availMonths.length; m++) {
+          if (availMonths[m] <= monthKey) foundEps = pyEpsObj[availMonths[m]];
+       }
+       if (foundEps == null && availMonths.length > 0) {
+          foundEps = pyEpsObj[availMonths[0]]; // Backward fill
+       }
+       if (foundEps != null) activeVal = foundEps;
+    }
+    
+    arr.push((activeVal != null && activeVal > 0) ? Math.round((p / activeVal) * 100) / 100 : null);
+  }
+  return arr;
+}
+
 function drawValuation(code) {
   window.__curValCode = code;
   const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
@@ -11399,12 +11459,11 @@ function drawValuation(code) {
     if (warn) warn.innerHTML = '<div class="nodata" style="padding:24px;text-align:center;color:var(--text-dimmer)">Valuasi historis ' + code + ' belum tersedia<span>Data laporan keuangan belum di-upload di sistem untuk emiten ini.</span></div>';
     return;
   }
-  const S = valSeries(code);
-  if (!S) {
-    if (box) box.style.display = 'none';
-    if (warn) warn.innerHTML = '<div class="nodata" style="padding:24px;text-align:center;color:var(--text-dimmer)">Valuasi historis ' + code + ' belum tersedia<span>Data laporan keuangan belum di-upload di sistem untuk emiten ini.</span></div>';
-    return;
-  }
+  const D = (typeof RISKDATA !== 'undefined' && RISKDATA) ? RISKDATA[code] : null;
+  if (!D || !D.dates || !D.close) return;
+  const dates = D.dates;
+  const pxs = D.close;
+  
   if (box) box.style.display = ''; if (warn) warn.innerHTML = '';
   _valClear();
 
@@ -11425,15 +11484,20 @@ function drawValuation(code) {
   const secName = F.sec || (locIss ? locIss.s : null) || 'Sektor';
   const secCode = getSecCode(secName);
   window.__curValSec = secName;
+  window.__curtSubInd = tSubInd;
 
   const iKey = { pe: 'pe', pb: 'pbv', ps: 'ps' }[M] || 'pe';
   const mKey = { pe: 'per', pb: 'pbv', ps: 'ps' }[M] || 'per';
-  window.__curtSubInd = tSubInd;
 
-  // 1. Hitung deret rasio industri/sektor/IHSG pada timeline LENGKAP
-  let subHist = (iKey && tSubInd) ? indDailyRatio(S.dates, tSubInd, iKey, secCode) : null;
-  let secHist = (iKey && secCode) ? indDailyRatio(S.dates, secCode, iKey, secCode) : null;
-  let mktHist = mKey ? indDailyRatio(S.dates, '__mkt', mKey) : null;
+  // [ANTI AI-SLOP] Kalkulasi dieksekusi secara independen per entitas agar tidak saling merusak state
+  const emitenHist = calcEmitenValuation(code, M, dates, pxs, F);
+  
+  let subHist = (iKey && tSubInd) ? indDailyRatio(dates, tSubInd, iKey, secCode) : null;
+  let secHist = (iKey && secCode) ? indDailyRatio(dates, secCode, iKey, secCode) : null;
+  let mktHist = mKey ? indDailyRatio(dates, '__mkt', mKey) : null;
+  
+  // Dummy object to maintain compatibility with legacy slicing logic below
+  const S = { dates: dates.slice(), pe: emitenHist, pb: emitenHist, ps: emitenHist };
 
   // 2. Filter jendela periode (1y, 3y, 5y, all)
   const vlPeriod = VAL.vlPeriod || 'all';
