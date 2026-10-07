@@ -1390,28 +1390,7 @@ class BuildTerminalDataCommand extends Command
 
         $latestEps = end($epsArr) ?: null;
 
-        // [SINKRONISASI PYTHON] Override EPS menggunakan data dari cache_eps.json agar PE sesuai
-        if (isset($pythonEpsMap[$code])) {
-            $pyEpsDict = $pythonEpsMap[$code];
-            $validPyEps = array_filter($pyEpsDict, fn($v) => is_numeric($v));
-            if (!empty($validPyEps)) {
-                // Ambil EPS bulan terbesar (terbaru) dari python script
-                ksort($validPyEps);
-                $latestEps = end($validPyEps);
-                if (count($epsArr) > 0) {
-                    $epsArr[count($epsArr) - 1] = $latestEps;
-                    $qrealCodePayload['eps'] = array_values($epsArr);
-                    $qrealCodePayload['eps_ttm'] = array_values($epsArr);
-                    $indStockMetrics[$code]['eps'] = array_values($epsArr);
-                    if ($latestPx > 0 && $latestEps > 0) {
-                        $perArr[count($perArr) - 1] = round($latestPx / $latestEps, 2);
-                        $qrealCodePayload['per'] = array_values($perArr);
-                        $qrealCodePayload['pe'] = array_values($perArr);
-                        $indStockMetrics[$code]['per'] = array_values($perArr);
-                    }
-                }
-            }
-        }
+        // Python EPS data is now injected directly into the core payload (PYTHON_EPS) for daily mapping in JS
 
         $latestBv = end($bvpsArr) ?: ($stock->book_value ? (float)$stock->book_value : null);
         $latestRoe = end($roeArr) ?: null;
@@ -1770,6 +1749,7 @@ class BuildTerminalDataCommand extends Command
             'DATES' => $dates,
             'INDDATA' => $indDataObj,
             'IDXDATA' => $idxDataObj,
+            'PYTHON_EPS' => $pythonEpsMap,
             'updated_at' => date('Y-m-d H:i:s'),
         ];
 

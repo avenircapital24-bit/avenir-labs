@@ -11344,6 +11344,19 @@ function valSeries(code) {
       }
     }
 
+    // Override activeEps secara daily dengan data PYTHON_EPS agar grafik P/E 100% konsisten dengan script python client
+    const pyEpsObj = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.PYTHON_EPS) ? window.__TERMINAL_DB.PYTHON_EPS[code] : null;
+    if (pyEpsObj) {
+       const dateObj = new Date(dt);
+       const monthKey = dateObj.getFullYear() + '-' + String(dateObj.getMonth() + 1).padStart(2, '0');
+       const availMonths = Object.keys(pyEpsObj).sort();
+       let foundEps = null;
+       for (let m = 0; m < availMonths.length; m++) {
+          if (availMonths[m] <= monthKey) foundEps = pyEpsObj[availMonths[m]];
+       }
+       if (foundEps != null) activeEps = foundEps;
+    }
+
     const curPe = (activeEps != null && activeEps > 0) ? (p / activeEps) : null;
     const curPb = (activeBv != null && activeBv > 0) ? (p / activeBv) : null;
     const curPs = (activePs != null && activePs > 0) ? (p / activePs) : null;
