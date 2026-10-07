@@ -185,6 +185,12 @@ class HomeController extends Controller
             && ! $user->hasAnyRole(['admin', 'tim_internal'])
             && ! ($user->hasRole('mitra') && $user->partner && $user->partner->is_verified);
         $hasResearchAccess = (bool) ($user && ! $isActiveTrial && $user->hasAccessTo('research_desk'));
+        $unlockedTickers = $user
+            ? \Illuminate\Support\Facades\DB::table('unlocked_research')
+                ->where('user_id', $user->id)
+                ->pluck('ticker')
+                ->toArray()
+            : [];
         $trialResearchIds = $isActiveTrial
             ? $this->getTrialResearchIds()
             : [];
@@ -192,6 +198,7 @@ class HomeController extends Controller
         return Inertia::render('V2/Dashboard', [
             'researches' => $researches,
             'hasResearchAccess' => $hasResearchAccess,
+            'unlockedTickers' => $unlockedTickers,
             'trialResearchIds' => $trialResearchIds,
         ])->withViewData([
                     'meta' => [
@@ -243,6 +250,11 @@ class HomeController extends Controller
             if (! $isActiveTrial && $user->hasAccessTo('research_desk')) {
                 $isSubscriber = true;
                 $isUnlocked = true;
+            } elseif (! $isActiveTrial && $research->is_premium && $research->ticker) {
+                $isUnlocked = \Illuminate\Support\Facades\DB::table('unlocked_research')
+                    ->where('user_id', $user->id)
+                    ->where('ticker', $research->ticker)
+                    ->exists();
             }
 
             if ($isActiveTrial && $research->is_premium) {
@@ -1364,7 +1376,6 @@ class HomeController extends Controller
 
         $isSubscriber = false;
         $isUnlocked = false;
-        $isActiveTrial = false;
 
         if (auth()->check()) {
             $user = auth()->user();
@@ -1378,6 +1389,11 @@ class HomeController extends Controller
             } elseif (! $isActiveTrial && $user->hasAccessTo('research_desk')) {
                 $isSubscriber = true;
                 $isUnlocked = true;
+            } elseif (! $isActiveTrial && $research->is_premium && $research->ticker) {
+                $isUnlocked = \Illuminate\Support\Facades\DB::table('unlocked_research')
+                    ->where('user_id', $user->id)
+                    ->where('ticker', $research->ticker)
+                    ->exists();
             }
         }
 

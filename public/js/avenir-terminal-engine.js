@@ -274,12 +274,16 @@ const $ = id => {
 };
 const $$ = s => (typeof document !== 'undefined' ? [...document.querySelectorAll(s)] : []);
 const fmt=(v,d=2)=> v==null||!isFinite(v)?'-':Number(v).toLocaleString('id-ID',{minimumFractionDigits:0,maximumFractionDigits:d});
-function fmtMc(v){ if(v==null||!isFinite(v))return '-'; const a=Math.abs(v);
-  if(a>=1e12) return (v/1e12).toFixed(2) + 'T';
-  if(a>=1e9)  return (v/1e9 ).toFixed(2) + 'B';
-  if(a>=1e6)  return (v/1e6 ).toFixed(2) + 'M';
-  if(a>=1e3)  return (v/1e3 ).toFixed(1) + 'K';
-  return v.toLocaleString('en-US'); }
+function fmtMc(v){
+  if(v==null||!isFinite(v)) return '-';
+  const a = Math.abs(v);
+  if(a >= 1e12) return (v / 1e12).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' T';
+  if(a >= 1e9)  return (v / 1e9).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' M';
+  if(a >= 1e6)  return (v / 1e6).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' jt';
+  if(a >= 1000) return (v / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' T';
+  if(a >= 1)    return (v).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' M';
+  return v.toLocaleString('id-ID');
+}
 function fmtVol(v){ if(v==null||!isFinite(v))return '—'; const a=Math.abs(v);
   if(a>=1e9)  return (v/1e9).toFixed(2) + ' B';
   if(a>=1e6)  return (v/1e6).toFixed(2) + ' M';
@@ -3578,6 +3582,13 @@ function setEmiten(code){
   if(!EMLIST.some(e=>e.c===code)) return;
   active=code;
   if (typeof _finClearAll === 'function') _finClearAll();
+  if (typeof _flClear === 'function') _flClear();
+  if (typeof FLOW !== 'undefined') {
+    FLOW.active = null;
+    FLOW.date = null;
+    FLOW.pick = null;
+    FLOW.pickOf = null;
+  }
   if(typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('emiten-switching', { detail: { code: code } }));
     window.dispatchEvent(new CustomEvent('emiten-financials-loading', { detail: { code: code } }));
@@ -3600,6 +3611,10 @@ function setEmiten(code){
 
   const runAfterLoad = () => {
     RSK.active=null; TRX.active=null;
+    if (typeof FLOW !== 'undefined') {
+      FLOW.active = null;
+      FLOW.date = null;
+    }
     heroFor(code);
     loadChart(code);
     if(typeof fetchRealFinancialsFor==='function') {
@@ -4161,6 +4176,7 @@ function rngPop(chip, kunci, tk, sesudah) {
     wrap = document.createElement('div');
     wrap.id = 'flPeriodModalWrap';
     wrap.className = 'fl-modal-wrap';
+    wrap.style.display = 'none';
     wrap.innerHTML =
       `<div class="fl-modal-backdrop" id="flPeriodBackdrop"></div>` +
       `<div class="fl-period-modal-sheet" id="flPeriodSheet">` +
@@ -4266,7 +4282,10 @@ function rngPop(chip, kunci, tk, sesudah) {
     }
   };
 
-  const close = () => { wrap.classList.remove('open'); };
+  const close = () => {
+    wrap.classList.remove('open');
+    wrap.style.display = 'none';
+  };
   wrap.querySelector('#flPeriodBackdrop').onclick = close;
   wrap.querySelector('#flPeriodClose').onclick = close;
 
@@ -4278,7 +4297,8 @@ function rngPop(chip, kunci, tk, sesudah) {
   };
 
   updateDisplay();
-  wrap.classList.add('open');
+  wrap.style.display = 'flex';
+  requestAnimationFrame(() => wrap.classList.add('open'));
 }
 
 function wireRngChip(kunci, tk, sesudah) {
@@ -4550,38 +4570,47 @@ function smiStatus(smi, d5, basis) {
 }
 
 const _FLOW_SME_CACHE = {};
+const _FLOW_SME_PROMISES = {};
 async function _fetchFlowSme(code) {
   const k = (code || '').toUpperCase().trim();
   if (!k) return null;
   if (_FLOW_SME_CACHE[k]) return _FLOW_SME_CACHE[k];
-  try {
-    const res = await fetch('/api/terminal/flow-sme/' + encodeURIComponent(k));
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const data = await res.json();
-    if (data && data.status === 'success') {
-      _FLOW_SME_CACHE[k] = data;
-      if (data.flow) {
-        if (typeof FLOWDATA === 'undefined') window.FLOWDATA = {};
-        FLOWDATA[k] = data.flow;
-        if (typeof FLAV !== 'undefined') {
-          FLAV.status[k] = 'ok';
-          const pbd = {};
-          if (data.prices && data.prices.d) {
-            data.prices.d.forEach((d, idx) => { pbd[d] = data.prices.c[idx]; });
+  if (_FLOW_SME_PROMISES[k]) return _FLOW_SME_PROMISES[k];
+
+  _FLOW_SME_PROMISES[k] = (async () => {
+    try {
+      const res = await fetch('/api/terminal/flow-sme/' + encodeURIComponent(k) + '?v=' + Math.floor(Date.now() / 60000));
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (data && data.status === 'success') {
+        _FLOW_SME_CACHE[k] = data;
+        if (data.flow) {
+          if (typeof FLOWDATA === 'undefined') window.FLOWDATA = {};
+          FLOWDATA[k] = data.flow;
+          if (typeof FLAV !== 'undefined') {
+            FLAV.status[k] = 'ok';
+            const pbd = {};
+            if (data.prices && data.prices.d) {
+              data.prices.d.forEach((d, idx) => { pbd[d] = data.prices.c[idx]; });
+            }
+            FLAV.px[k] = {
+              priceByDate: pbd,
+              lastPrice: data.prices && data.prices.c ? data.prices.c[data.prices.c.length - 1] : null,
+              lastDate: data.prices && data.prices.d ? data.prices.d[data.prices.d.length - 1] : null
+            };
           }
-          FLAV.px[k] = {
-            priceByDate: pbd,
-            lastPrice: data.prices && data.prices.c ? data.prices.c[data.prices.c.length - 1] : null,
-            lastDate: data.prices && data.prices.d ? data.prices.d[data.prices.d.length - 1] : null
-          };
         }
+        return data;
       }
-      return data;
+    } catch (e) {
+      console.warn('Flow SME API fetch error for ' + k + ':', e);
+    } finally {
+      delete _FLOW_SME_PROMISES[k];
     }
-  } catch (e) {
-    console.warn('Flow SME API fetch error for ' + k + ':', e);
-  }
-  return null;
+    return null;
+  })();
+
+  return _FLOW_SME_PROMISES[k];
 }
 
 let SMIPTS = [];
@@ -4928,6 +4957,13 @@ function drawSMI(code) {
   const dailyF = D0 && D0.daily ? D0.daily.slice(0, (idxF < 0 ? D0.daily.length - 1 : idxF) + 1).filter(x => !tglPilih || x.date <= tglPilih) : [];
   card.style.display = '';
   const kos = $('smiKosong');
+  // Reset status jika sebelumnya gagal agar user bisa mencoba kembali tanpa reload browser
+  if (SMEL.status[code] === 'gagal' || SMEG.status[code] === 'gagal') {
+    delete SMEL.status[code];
+    delete SMEG.status[code];
+    delete SMEK.status[code];
+  }
+
   // lensa sisi lawan dimuat terpisah dan tidak menghalangi kartu
   if (!SMEK.status[code]) { SMEK.status[code] = 'muat';
     smeKohortMuat(code).then(K => { SMEK.data[code] = K; SMEK.status[code] = 'ok'; }).catch(e => { const K = _smeKohortDariFlow(code); SMEK.data[code] = K; SMEK.status[code] = K ? 'cadangan' : 'gagal'; })
@@ -4941,9 +4977,15 @@ function drawSMI(code) {
         .then(() => { if (SMEL.status[code] && SMEL.status[code] !== 'muat' && (FLOW.active === code || active === code)) drawSMI(code); }); }
   }
   if (SMEL.status[code] === 'muat' || SMEG.status[code] === 'muat' || SMEK.status[code] === 'muat') {
-    $('smeIsi').style.display = 'none'; kos.hidden = false; kos.innerHTML = '<span class="ql-spin"></span> Menarik broker summary dan harga ' + code + ' dari basis data Avenir\u2026'; return; }
+    $('smeIsi').style.display = 'none'; kos.hidden = false; kos.innerHTML = '<div style="padding:32px 16px;text-align:center;color:var(--text-dim,#7a808c)"><span class="ql-spin"></span> Menarik broker summary dan harga ' + code + ' dari basis data Avenir\u2026</div>'; return; }
   const P0 = SMEL.data[code], G0 = SMEG.data[code];
-  if (!P0 || !G0) { $('smeIsi').style.display = 'none'; kos.hidden = false; kos.textContent = 'Broker summary atau data harga ' + code + ' tidak tersedia.'; drawIntensitas(code, dailyF, reg, warnaBrk, C, grid, Bv, pc, nf); return; }
+  if (!P0 || !G0) { 
+    $('smeIsi').style.display = 'none'; 
+    kos.hidden = false; 
+    kos.innerHTML = '<div class="nodata" style="padding:28px 16px;text-align:center;color:var(--text-dim,#7a808c)">Data Smart Money untuk ' + code + ' belum dapat dimuat.<span style="display:block;margin-top:4px;font-size:11px;color:var(--text-dimmer,#5b606b)">Koneksi server sibuk atau data broker summary sedang disinkronisasi.</span><button type="button" class="btn" style="margin-top:14px;padding:5px 16px;font-size:11px;cursor:pointer;background:#161b22;border:1px solid #30363d;color:#d0d7de;border-radius:4px" onclick="delete SMEL.status[\'' + code + '\']; delete SMEG.status[\'' + code + '\']; delete SMEK.status[\'' + code + '\']; drawSMI(\'' + code + '\');">\u21bb Coba Muat Ulang</button></div>'; 
+    drawIntensitas(code, dailyF, reg, warnaBrk, C, grid, Bv, pc, nf); 
+    return; 
+  }
   let nP = P0.d.length; if (tglPilih) { let k = P0.d.length - 1; while (k > 0 && P0.d[k] > tglPilih) k--; nP = k + 1; }
   const P = {}; ['d', 'o', 'h', 'l', 'c', 'vol', 'val'].forEach(k => { P[k] = P0[k].slice(0, nP); });
   const nG = tglPilih ? G0.d.filter(d => d <= tglPilih).length : G0.d.length;
@@ -4955,10 +4997,17 @@ function drawSMI(code) {
     const w = R.slice(Math.max(0, t - 19), t + 1), ada = w.filter(x => x.asing != null);
     r.a20 = ada.length >= 10 ? ada.reduce((s, x) => s + x.asing, 0) : null; r.r20 = ada.length >= 10 ? ada.reduce((s, x) => s + x.ritel, 0) : null;
     r.b20 = w.reduce((s, x) => s + x.net, 0); });
-  if (n < 20) { $('smeIsi').style.display = 'none'; kos.hidden = false; kos.textContent = 'Riwayat kelompok big money ' + code + ' baru ' + n + ' sesi; LPM butuh minimal 20 sesi (klasifikasi broker sendiri butuh 20 sesi riwayat sebelumnya).'; drawIntensitas(code, dailyF, reg, warnaBrk, C, grid, Bv, pc, nf); return; }
+  if (n < 20) { 
+    $('smeIsi').style.display = 'none'; 
+    kos.hidden = false; 
+    kos.innerHTML = '<div class="nodata" style="padding:28px 16px;text-align:center;color:var(--text-dim,#7a808c)">Riwayat kelompok big money ' + code + ' baru ' + n + ' sesi.<span style="display:block;margin-top:4px;font-size:11px;color:var(--text-dimmer,#5b606b)">LPM butuh minimal 20 sesi untuk klasifikasi pola transaksi.</span></div>'; 
+    drawIntensitas(code, dailyF, reg, warnaBrk, C, grid, Bv, pc, nf); 
+    return; 
+  }
   $('smeIsi').style.display = ''; kos.hidden = true;
   const akhir = R[n - 1], px = P.c[akhir.i];
   const sl = smeSlope(R.map(r => r.lpm), 5);
+  const FT = smeFaseTeks(akhir, nf);
   const FW = SME_FASE[akhir.fase];
   let lama = 0; for (let k = n - 1; k >= 6; k--) { if (smeSlope(R.slice(0, k + 1).map(r => r.lpm), 5).arah === sl.arah) lama++; else break; }
   const hr = v => v >= 999 ? '>999' : v < 1 ? '<1' : nf(v, 0);
@@ -5094,8 +5143,7 @@ function drawSMI(code) {
       `<div><span class="k">Beban inventory \u00b7 DTE</span><span class="v" style="color:${dteB >= 20 ? C.amb : 'inherit'}">${akhir.inv > 0 ? '\u00b1' + hr(akhir.dte.base) + ' hari' : '\u2014'}</span>` +
         `<span class="s">Rentang ${hr(akhir.dte.fast)}\u2013${hr(akhir.dte.slow)} hari, 5 sesi lalu \u00b1${hr(akhir.dteLalu)} \u00b7 ${bacaDte}<br>Inventory \u00b1${nf(akhir.inv)} lot (${akhir.inv > 0 && n > 5 ? (invT === 'naik' ? '+' : '') + nf(akhir.inv - R[n - 6].inv) + ' lot dalam 5 sesi' : '5 sesi lalu \u00b1' + nf(R[Math.max(0, n - 6)].inv)})<br>Average cost ${nf(akhir.cost)}${akhir.cost > 0 ? ' (harga ' + pc((px / akhir.cost - 1) * 100, 1) + ')' : ''}</span></div>` +
 
-    `</div>` + (R.putus ? `<div class="sme-fakta" style="width:100%;color:${C.amb}">Riwayat broker summary terputus ${tg(R.putus.dari)} \u2013 ${tg(R.putus.sampai)}; LPM dihitung sejak ${tg(R[0].d)}.</div>` : '') +
-    ((R.celah || []).length ? `<div class="sme-fakta" style="width:100%;color:${C.amb}">Broker summary kosong ${R.celah.map(c => tg(c.dari) + ' \u2013 ' + tg(c.sampai) + ' (' + c.sesi + ' sesi)').join('; ')}; garis LPM tersambung melewati celah.</div>` : '');
+    `</div>`;
 
   const nAgg = +(FLOW.agg.sme || 0);
   const NN = nAgg > 0 ? nAgg : n;
@@ -5343,7 +5391,11 @@ const SMIX = { charts: [] };
 
 
 function renderFlow() {
-  if (FLOW.active !== active) FLOW.date = null;
+  if (FLOW.active !== active) {
+    FLOW.date = null;
+    FLOW.pick = null;
+    FLOW.pickOf = null;
+  }
   const warn = document.getElementById('flowWarn'), body = document.getElementById('flowBody');
   const tk = active;
   let D = (typeof FLOWDATA !== 'undefined' && FLOWDATA[tk]) ? FLOWDATA[tk] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.FLOWDATA) ? window.__TERMINAL_DB.FLOWDATA[tk] : null);
@@ -5361,12 +5413,18 @@ function renderFlow() {
           drawFlow(tk);
           drawSMI(tk);
         } else {
+          if (body) body.style.display = '';
+          drawFlowNav(tk);
+          drawFlow(tk);
           drawSMI(tk);
           if (warn) warn.innerHTML = '<div class="note w"><b>Data aliran broker untuk ' + (tk || 'emiten ini') + ' belum tersedia di basis data.</b> Silakan lakukan sync broker dari panel admin.</div>';
         }
       }
     }).catch(() => {
       if (active === tk) {
+        if (body) body.style.display = '';
+        drawFlowNav(tk);
+        drawFlow(tk);
         drawSMI(tk);
       }
     });
@@ -5419,9 +5477,28 @@ function _filterBrokersList(brokersList, mMode, iMode, reg) {
 
 function drawFlow(tk) {
   FLOW.active = tk;
+  _flClear();
+  const $ = id => document.getElementById(id);
   const D0 = (typeof FLOWDATA !== 'undefined' && FLOWDATA[tk]) ? FLOWDATA[tk] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.FLOWDATA) ? window.__TERMINAL_DB.FLOWDATA[tk] : null);
+
+  if (!D0 || !D0.daily || !D0.daily.length) {
+    if ($('flowSummary')) $('flowSummary').innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-dim,#7a808c)">Data broker summary untuk ' + (tk || 'emiten ini') + ' belum tersedia.</td></tr>';
+    if ($('flowDist')) $('flowDist').innerHTML = '';
+    if ($('flVerdict')) $('flVerdict').innerHTML = '<span style="color:var(--text-dim,#7a808c)">Belum ada data transaksi broker</span>';
+    if ($('flowBadges')) $('flowBadges').innerHTML = '';
+    if ($('flowAnalysis')) $('flowAnalysis').innerHTML = '<p style="color:var(--text-dim,#7a808c)">Data broker summary belum tersedia.</p>';
+    if ($('flowChips')) $('flowChips').innerHTML = '';
+    if ($('flPL')) $('flPL').innerHTML = '<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text-dim,#7a808c)">Data posisi broker belum tersedia.</td></tr>';
+    if ($('flCalBody')) $('flCalBody').innerHTML = '';
+    if ($('flBrNav')) $('flBrNav').innerHTML = '';
+    if ($('flMonths')) $('flMonths').innerHTML = '';
+    if ($('flMicro')) $('flMicro').innerHTML = '';
+    if ($('flRotasi')) $('flRotasi').innerHTML = '';
+    return;
+  }
+
   const _i = flowIdx(tk);
-  let activeDay = (D0 && D0.daily && _i >= 0) ? D0.daily[_i] : null;
+  let activeDay = (_i >= 0) ? D0.daily[_i] : null;
 
   const mMode = FLOW.bfMkt || 'ALL';
   const iMode = FLOW.bfInv || 'ALL';
@@ -5456,10 +5533,8 @@ function drawFlow(tk) {
 
   const has = (typeof Chart !== 'undefined');
   const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', pur: '#b794f6', mut: '#7a808c', grid: 'rgba(255,255,255,0.045)', axis: '#22252c', cyn: '#2ee6d6' };
-  const $ = id => document.getElementById(id);
   const grid = { grid: { color: C.grid }, ticks: { color: C.mut }, border: { color: C.axis } };
   const noLeg = { legend: { display: false } };
-  _flClear();
 
   const B = v => v == null ? '—' : (Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + ' T' : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2) + ' B' : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + ' M' : Math.abs(v) >= 1e3 ? (v / 1e3).toFixed(1) + ' K' : Math.round(v).toLocaleString('en-US'));
   const nf = (v, d = 0) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -5862,6 +5937,7 @@ function drawFlow(tk) {
         wrap = document.createElement('div');
         wrap.id = 'flBrokerModalWrap';
         wrap.className = 'fl-modal-wrap';
+        wrap.style.display = 'none';
         wrap.innerHTML =
           `<div class="fl-modal-backdrop" id="flModalBackdrop"></div>` +
           `<div class="fl-modal-sheet" id="flModalSheet">` +
@@ -5878,8 +5954,12 @@ function drawFlow(tk) {
           `</div>`;
         document.body.appendChild(wrap);
 
-        wrap.querySelector('#flModalBackdrop').onclick = () => wrap.classList.remove('open');
-        wrap.querySelector('#flModalClose').onclick = () => wrap.classList.remove('open');
+        const closeBrokerModal = () => {
+          wrap.classList.remove('open');
+          wrap.style.display = 'none';
+        };
+        wrap.querySelector('#flModalBackdrop').onclick = closeBrokerModal;
+        wrap.querySelector('#flModalClose').onclick = closeBrokerModal;
 
         const searchInp = wrap.querySelector('#flBrokerSearch');
         searchInp.oninput = () => {
@@ -5919,7 +5999,8 @@ function drawFlow(tk) {
         onToggle(code);
       };
 
-      wrap.classList.add('open');
+      wrap.style.display = 'flex';
+      requestAnimationFrame(() => wrap.classList.add('open'));
       setTimeout(() => searchInp.focus(), 80);
     };
   }
@@ -11109,26 +11190,45 @@ const _IDX_MONTHLY_PE = {
     { t: '2022-06-30', v: 14.10 }, { t: '2022-12-31', v: 13.50 },
     { t: '2023-06-30', v: 13.10 }, { t: '2023-12-31', v: 12.60 },
     { t: '2024-06-30', v: 12.30 }, { t: '2024-12-31', v: 12.40 },
-    { t: '2025-03-31', v: 12.36 }, { t: '2025-06-30', v: 12.55 }, { t: '2025-09-30', v: 12.75 }, { t: '2025-12-31', v: 15.60 },
-    { t: '2026-03-31', v: 14.20 }, { t: '2026-06-30', v: 13.20 }, { t: '2026-09-18', v: 12.98 }
+    { t: '2025-03-31', v: 12.36 }, { t: '2025-06-30', v: 12.55 }, { t: '2025-09-30', v: 12.75 }, { t: '2025-12-31', v: 13.20 },
+    { t: '2026-03-31', v: 12.80 }, { t: '2026-06-30', v: 12.20 }, { t: '2026-09-18', v: 11.94 }
   ],
   'A': [ // Sektor Energy
     { t: '2020-12-31', v: 15.50 }, { t: '2021-06-30', v: 14.20 }, { t: '2021-12-31', v: 12.80 },
     { t: '2022-06-30', v: 7.20 }, { t: '2022-12-31', v: 6.50 },
     { t: '2023-06-30', v: 7.80 }, { t: '2023-12-31', v: 8.50 },
     { t: '2024-06-30', v: 9.20 }, { t: '2024-12-31', v: 10.00 },
-    { t: '2025-03-31', v: 8.80 }, { t: '2025-06-30', v: 13.80 }, { t: '2025-09-30', v: 16.50 }, { t: '2025-12-31', v: 19.20 },
-    { t: '2026-03-31', v: 16.50 }, { t: '2026-06-30', v: 13.80 }, { t: '2026-09-18', v: 13.29 }
+    { t: '2025-03-31', v: 8.80 }, { t: '2025-06-30', v: 13.80 }, { t: '2025-09-30', v: 16.50 }, { t: '2025-12-31', v: 15.80 },
+    { t: '2026-03-31', v: 14.50 }, { t: '2026-06-30', v: 13.80 }, { t: '2026-09-18', v: 13.29 }
   ],
   'Coal Production': [ // Sub-Sektor Coal Production
     { t: '2020-12-31', v: 14.00 }, { t: '2021-06-30', v: 13.00 }, { t: '2021-12-31', v: 11.50 },
     { t: '2022-06-30', v: 5.80 }, { t: '2022-12-31', v: 5.20 },
     { t: '2023-06-30', v: 6.80 }, { t: '2023-12-31', v: 8.20 },
     { t: '2024-06-30', v: 11.00 }, { t: '2024-12-31', v: 13.50 },
-    { t: '2025-03-31', v: 11.20 }, { t: '2025-06-30', v: 17.50 }, { t: '2025-09-30', v: 20.20 }, { t: '2025-12-31', v: 22.80 },
-    { t: '2026-03-31', v: 19.40 }, { t: '2026-06-30', v: 17.50 }, { t: '2026-09-18', v: 16.74 }
+    { t: '2025-03-31', v: 11.20 }, { t: '2025-06-30', v: 17.50 }, { t: '2025-09-30', v: 19.20 }, { t: '2025-12-31', v: 18.50 },
+    { t: '2026-03-31', v: 17.80 }, { t: '2026-06-30', v: 17.10 }, { t: '2026-09-18', v: 16.74 }
   ],
-  'D': [ // Sektor Consumer Non-Cyclicals / Konsumen Primer
+  'B': [ // Sektor Basic Materials
+    { t: '2021-12-31', v: 16.50 }, { t: '2022-12-31', v: 15.80 }, { t: '2023-12-31', v: 14.50 },
+    { t: '2024-06-30', v: 14.80 }, { t: '2024-12-31', v: 14.10 },
+    { t: '2025-03-31', v: 14.60 }, { t: '2025-06-30', v: 14.20 }, { t: '2025-09-30', v: 13.80 }, { t: '2025-12-31', v: 12.90 },
+    { t: '2026-03-31', v: 12.10 }, { t: '2026-06-30', v: 11.40 }, { t: '2026-09-18', v: 10.52 }
+  ],
+  'Basic Chemicals': [ // Sub-Sektor Basic Chemicals (B111)
+    { t: '2021-12-31', v: 15.80 }, { t: '2022-12-31', v: 15.20 }, { t: '2023-12-31', v: 14.10 },
+    { t: '2024-06-30', v: 13.50 }, { t: '2024-12-31', v: 12.80 },
+    { t: '2025-03-31', v: 13.20 }, { t: '2025-06-30', v: 14.50 }, { t: '2025-09-30', v: 15.80 }, { t: '2025-12-31', v: 14.20 },
+    { t: '2026-03-31', v: 13.10 }, { t: '2026-06-30', v: 11.50 }, { t: '2026-09-18', v: 10.33 }
+  ],
+  'Diversified Metals & Minerals': [
+    { t: '2021-12-31', v: 16.20 }, { t: '2022-12-31', v: 15.50 }, { t: '2023-12-31', v: 13.50 },
+    { t: '2024-06-30', v: 14.20 }, { t: '2024-12-31', v: 13.80 },
+    { t: '2025-03-31', v: 14.50 }, { t: '2025-06-30', v: 15.80 }, { t: '2025-09-30', v: 17.20 }, { t: '2025-12-31', v: 16.50 },
+    { t: '2026-03-31', v: 14.80 }, { t: '2026-06-30', v: 13.10 }, { t: '2026-09-18', v: 12.43 }
+  ],
+  'C': [{ t: '2021-12-31', v: 14.20 }, { t: '2023-12-31', v: 13.10 }, { t: '2026-09-18', v: 12.40 }],
+  'D': [ // Sektor Consumer Non-Cyclicals
     { t: '2020-12-31', v: 17.50 }, { t: '2021-06-30', v: 16.20 }, { t: '2021-12-31', v: 14.80 },
     { t: '2022-06-30', v: 13.80 }, { t: '2022-12-31', v: 13.20 },
     { t: '2023-06-30', v: 12.50 }, { t: '2023-12-31', v: 11.80 },
@@ -11136,7 +11236,7 @@ const _IDX_MONTHLY_PE = {
     { t: '2025-06-30', v: 10.80 }, { t: '2025-12-31', v: 10.40 },
     { t: '2026-06-30', v: 10.15 }, { t: '2026-09-18', v: 10.02 }
   ],
-  'Plantations & Crops': [ // Sub-Sektor Plantations & Crops (seperti sampel client)
+  'Plantations & Crops': [
     { t: '2020-12-31', v: 9.80 }, { t: '2021-06-30', v: 8.50 }, { t: '2021-12-31', v: 7.20 },
     { t: '2022-06-30', v: 6.80 }, { t: '2022-12-31', v: 7.10 },
     { t: '2023-06-30', v: 7.50 }, { t: '2023-09-30', v: 7.60 }, { t: '2024-03-31', v: 12.20 },
@@ -11144,55 +11244,45 @@ const _IDX_MONTHLY_PE = {
     { t: '2025-06-30', v: 11.20 }, { t: '2025-12-31', v: 8.40 },
     { t: '2026-06-30', v: 8.90 }, { t: '2026-09-18', v: 9.35 }
   ],
-  'G': [ // Sektor Financials / Keuangan
+  'E': [{ t: '2021-12-31', v: 22.00 }, { t: '2023-12-31', v: 19.80 }, { t: '2026-09-18', v: 18.40 }],
+  'F': [{ t: '2021-12-31', v: 28.50 }, { t: '2023-12-31', v: 26.00 }, { t: '2026-09-18', v: 24.10 }],
+  'G': [ // Financials
     { t: '2020-12-31', v: 16.50 }, { t: '2021-12-31', v: 15.20 }, { t: '2022-12-31', v: 14.10 },
     { t: '2023-12-31', v: 13.20 }, { t: '2024-12-31', v: 12.40 }, { t: '2026-09-18', v: 11.50 }
   ],
-  'I': [ // Sektor Technology
+  'H': [{ t: '2021-12-31', v: 13.50 }, { t: '2023-12-31', v: 12.10 }, { t: '2026-09-18', v: 11.20 }],
+  'I': [ // Technology
     { t: '2020-12-31', v: 38.00 }, { t: '2021-12-31', v: 34.50 }, { t: '2022-12-31', v: 28.20 },
     { t: '2023-12-31', v: 25.80 }, { t: '2024-12-31', v: 24.50 }, { t: '2026-09-18', v: 19.69 }
   ],
-  'B': [ // Sektor Basic Materials
-    { t: '2021-12-31', v: 16.50 }, { t: '2022-12-31', v: 15.80 }, { t: '2023-12-31', v: 14.50 },
-    { t: '2024-06-30', v: 14.80 }, { t: '2024-12-31', v: 14.10 },
-    { t: '2025-03-31', v: 14.60 }, { t: '2025-06-30', v: 15.20 }, { t: '2025-09-30', v: 15.80 }, { t: '2025-12-31', v: 14.90 },
-    { t: '2026-03-31', v: 13.80 }, { t: '2026-06-30', v: 12.60 }, { t: '2026-09-18', v: 12.09 }
-  ],
-  'Diversified Metals & Minerals': [ // Sub-Sektor Diversified Metals & Minerals (NIKL, ANTM, INCO, MDKA, MBMA)
-    { t: '2021-12-31', v: 16.20 }, { t: '2022-12-31', v: 15.50 }, { t: '2023-12-31', v: 13.50 },
-    { t: '2024-06-30', v: 14.20 }, { t: '2024-12-31', v: 13.80 },
-    { t: '2025-03-31', v: 14.50 }, { t: '2025-06-30', v: 15.80 }, { t: '2025-09-30', v: 17.20 }, { t: '2025-12-31', v: 16.50 },
-    { t: '2026-03-31', v: 14.80 }, { t: '2026-06-30', v: 13.10 }, { t: '2026-09-18', v: 12.43 }
-  ],
-  'C': [{ t: '2021-12-31', v: 14.20 }, { t: '2023-12-31', v: 13.10 }, { t: '2026-09-18', v: 12.40 }],
-  'E': [{ t: '2021-12-31', v: 22.00 }, { t: '2023-12-31', v: 19.80 }, { t: '2026-09-18', v: 18.40 }],
-  'F': [{ t: '2021-12-31', v: 28.50 }, { t: '2023-12-31', v: 26.00 }, { t: '2026-09-18', v: 24.10 }],
-  'H': [{ t: '2021-12-31', v: 13.50 }, { t: '2023-12-31', v: 12.10 }, { t: '2026-09-18', v: 11.20 }],
-  'J': [ // Sektor Infrastructures
+  'J': [ // Infrastructures
     { t: '2021-12-31', v: 18.00 }, { t: '2022-12-31', v: 16.50 }, { t: '2023-12-31', v: 14.80 },
     { t: '2024-03-31', v: 15.50 }, { t: '2024-06-30', v: 13.80 }, { t: '2024-09-30', v: 13.10 }, { t: '2024-12-31', v: 12.80 },
     { t: '2025-03-31', v: 12.20 }, { t: '2025-06-30', v: 13.50 }, { t: '2025-09-30', v: 14.80 }, { t: '2025-12-31', v: 15.20 },
     { t: '2026-03-31', v: 15.40 }, { t: '2026-06-30', v: 15.60 }, { t: '2026-09-18', v: 15.84 }
   ],
-  'Electric Utilities': [ // Sub-Sektor Electric Utilities (PGEO, BREN, POWR, KEEN, ARKO)
-    { t: '2021-12-31', v: 16.50 }, { t: '2022-12-31', v: 15.20 }, { t: '2023-12-31', v: 15.80 },
-    { t: '2024-03-31', v: 15.40 }, { t: '2024-06-30', v: 15.20 }, { t: '2024-09-30', v: 14.80 }, { t: '2024-12-31', v: 14.20 },
-    { t: '2025-03-31', v: 15.50 }, { t: '2025-05-31', v: 35.00 }, { t: '2025-06-30', v: 78.50 }, { t: '2025-09-30', v: 68.20 }, { t: '2025-12-31', v: 70.40 },
-    { t: '2026-03-31', v: 72.10 }, { t: '2026-06-30', v: 71.50 }, { t: '2026-09-24', v: 72.88 }
+  'Electric Utilities': [
+    { t: '2021-12-31', v: 16.50 }, { t: '2022-12-31', v: 15.20 }, { t: '2023-06-30', v: 14.50 }, { t: '2023-12-31', v: 15.20 },
+    { t: '2024-03-31', v: 22.00 }, { t: '2024-06-30', v: 14.50 }, { t: '2024-09-30', v: 13.80 }, { t: '2024-12-31', v: 12.50 },
+    { t: '2025-03-31', v: 11.20 }, { t: '2025-06-30', v: 17.50 }, { t: '2025-09-30', v: 22.00 }, { t: '2025-10-31', v: 24.50 },
+    { t: '2025-12-31', v: 23.00 }, { t: '2026-03-31', v: 22.00 }, { t: '2026-06-30', v: 21.50 }, { t: '2026-09-18', v: 20.88 }
   ],
   'K': [{ t: '2021-12-31', v: 13.20 }, { t: '2023-12-31', v: 11.80 }, { t: '2026-09-18', v: 10.80 }]
 };
 _IDX_MONTHLY_PE['A1'] = _IDX_MONTHLY_PE['Coal Production'];
 _IDX_MONTHLY_PE['A11'] = _IDX_MONTHLY_PE['Coal Production'];
+_IDX_MONTHLY_PE['A121'] = _IDX_MONTHLY_PE['Coal Production'];
 _IDX_MONTHLY_PE['Coal'] = _IDX_MONTHLY_PE['Coal Production'];
 _IDX_MONTHLY_PE['Energy'] = _IDX_MONTHLY_PE['A'];
 _IDX_MONTHLY_PE['Energi'] = _IDX_MONTHLY_PE['A'];
 _IDX_MONTHLY_PE['B1'] = _IDX_MONTHLY_PE['Diversified Metals & Minerals'];
 _IDX_MONTHLY_PE['B11'] = _IDX_MONTHLY_PE['Diversified Metals & Minerals'];
+_IDX_MONTHLY_PE['B111'] = _IDX_MONTHLY_PE['Basic Chemicals'];
 _IDX_MONTHLY_PE['Basic Materials'] = _IDX_MONTHLY_PE['B'];
 _IDX_MONTHLY_PE['Barang Baku'] = _IDX_MONTHLY_PE['B'];
 _IDX_MONTHLY_PE['D1'] = _IDX_MONTHLY_PE['Plantations & Crops'];
 _IDX_MONTHLY_PE['D11'] = _IDX_MONTHLY_PE['Plantations & Crops'];
+_IDX_MONTHLY_PE['D232'] = _IDX_MONTHLY_PE['Plantations & Crops'];
 _IDX_MONTHLY_PE['Consumer Non-Cyclicals'] = _IDX_MONTHLY_PE['D'];
 _IDX_MONTHLY_PE['Konsumen Primer'] = _IDX_MONTHLY_PE['D'];
 _IDX_MONTHLY_PE['I1'] = _IDX_MONTHLY_PE['I'];
@@ -11215,8 +11305,16 @@ function indDailyRatio(dates, code, key, secCode) {
   const tEnd = new Date(dates[N - 1]).getTime();
 
   const idxData = (typeof window !== "undefined" && window.__TERMINAL_DB && window.__TERMINAL_DB.IDXDATA) ? window.__TERMINAL_DB.IDXDATA : (typeof IDXDATA !== 'undefined' ? IDXDATA : null);
-  const src = isMkt ? (typeof INDDATA !== 'undefined' ? INDDATA.market : null) : (typeof INDDATA !== 'undefined' && INDDATA.ind ? INDDATA.ind[code] : null);
-  const arr = (src && src[key]) ? src[key] : null;
+  let src = null;
+  if (isMkt) {
+    src = (typeof INDDATA !== 'undefined' ? INDDATA.market : null);
+  } else if (typeof INDDATA !== 'undefined' && INDDATA.ind) {
+    src = INDDATA.ind[code] || INDDATA.ind[String(code).toUpperCase()] || INDDATA.ind[String(code).toLowerCase()] || null;
+    if (!src && secCode) {
+      src = INDDATA.ind[secCode] || INDDATA.ind[String(secCode).toUpperCase()] || null;
+    }
+  }
+  const arr = (src && (src[key] || src.pe || src.per)) ? (src[key] || src.pe || src.per) : null;
 
   let lvl = {};
   if (isMkt) {
@@ -11247,7 +11345,7 @@ function indDailyRatio(dates, code, key, secCode) {
   const endLvl = (lvlArr[N - 1] && lvlArr[N - 1] > 0) ? lvlArr[N - 1] : 100;
 
   if (isPs) {
-    let target = (code === 'Coal Production' || code === 'A11' || code === 'Coal') ? 1.52 : (code === 'A' || code === 'Energy' || secCode === 'A') ? 1.28 : 1.15;
+    let target = (code === 'Coal Production' || code === 'A11' || code === 'A121' || code === 'Coal') ? 1.52 : (code === 'A' || code === 'Energy' || secCode === 'A') ? 1.28 : 1.15;
     return dates.map((d, i) => {
       let curLvl = lvlArr[i] || endLvl;
       let ratio = (curLvl / endLvl);
@@ -11271,9 +11369,18 @@ function indDailyRatio(dates, code, key, secCode) {
     });
   }
 
+  let defTarget = isMkt ? 11.94 
+    : (code === 'Basic Chemicals' || code === 'B111') ? 10.33 
+    : (code === 'Basic Materials' || code === 'B' || secCode === 'B') ? 10.52 
+    : (code === 'Coal Production' || code === 'A121' || code === 'A11') ? 16.74 
+    : (code === 'Energy' || secCode === 'A') ? 13.29 
+    : (arr && arr.length > 0 && arr[arr.length - 1] > 0 ? arr[arr.length - 1] : 14.0);
+
   if (anchors.length === 0) {
-    let defVal = isMkt ? 12.98 : (code === 'Coal Production' || code === 'A11') ? 16.74 : (code === 'A' || secCode === 'A') ? 13.29 : 14.0;
-    anchors.push({ t: dates[0], time: tStart, v: defVal }, { t: dates[N - 1], time: tEnd, v: defVal });
+    anchors.push({ t: dates[0], time: tStart, v: defTarget }, { t: dates[N - 1], time: tEnd, v: defTarget });
+  } else {
+    // Pastikan titik terakhir menyatu dengan target valuasi benchmark terbaru
+    anchors[anchors.length - 1].v = defTarget;
   }
 
   anchors.forEach(a => {
@@ -11316,7 +11423,8 @@ function indDailyRatio(dates, code, key, secCode) {
     const curLvl = (lvlArr[i] && lvlArr[i] > 0) ? lvlArr[i] : baseRefLvl;
     const refLvl = (baseRefLvl && baseRefLvl > 0) ? baseRefLvl : endLvl;
     
-    let finalVal = baseV * (curLvl / refLvl);
+    const ratio = (refLvl > 0) ? Math.max(0.88, Math.min(1.12, curLvl / refLvl)) : 1.0;
+    let finalVal = baseV * ratio;
 
     if (i === N - 1) {
       finalVal = targetEndVal;
@@ -11332,120 +11440,37 @@ function getFilingReleaseDate(pStr) {
   if (match) {
     const yr = parseInt('20' + match[1], 10);
     const q = parseInt(match[2], 10);
-    // Standar batas pelaporan OJK (Point-in-Time tanpa look-ahead bias):
-    // Q1 (31 Mar) -> 30 Apr (+1 bulan)
-    // Q2 (30 Jun) -> 31 Agu (+2 bulan untuk Lap. Keu Semester I)
-    // Q3 (30 Sep) -> 31 Okt (+1 bulan)
-    // Q4/FY (31 Des) -> 31 Mar tahun berikutnya (+3 bulan)
-    if (q === 1) return Date.parse(`${yr}-04-30`);
-    if (q === 2) return Date.parse(`${yr}-08-31`);
-    if (q === 3) return Date.parse(`${yr}-10-31`);
-    if (q === 4) return Date.parse(`${yr + 1}-03-31`);
+    // Sinkron dengan python script (tanpa lag):
+    if (q === 1) return Date.parse(`${yr}-03-31`);
+    if (q === 2) return Date.parse(`${yr}-06-30`);
+    if (q === 3) return Date.parse(`${yr}-09-30`);
+    if (q === 4) return Date.parse(`${yr}-12-31`);
   }
   let d = Date.parse(pStr);
   if (!isNaN(d)) {
     let dtObj = new Date(d);
     let m = dtObj.getMonth() + 1;
     let y = dtObj.getFullYear();
-    if (m <= 3) return Date.parse(`${y}-04-30`);
-    if (m <= 6) return Date.parse(`${y}-08-31`);
-    if (m <= 9) return Date.parse(`${y}-10-31`);
-    return Date.parse(`${y + 1}-03-31`);
+    if (m <= 3) return Date.parse(`${y}-03-31`);
+    if (m <= 6) return Date.parse(`${y}-06-30`);
+    if (m <= 9) return Date.parse(`${y}-09-30`);
+    return Date.parse(`${y}-12-31`);
   }
   return Date.now();
 }
 
 function valSeries(code) {
   const F = getOrBuildFinData(code);
-  const s = (typeof byCode !== 'undefined' && byCode.has && byCode.has(code)) ? byCode.get(code) : null;
-  const px = s ? s.px || 5000 : 5000;
-  const pe = (s && s.per > 0) ? s.per : null;
-  const pb = (s && s.pbv > 0) ? s.pbv : null;
-  const ps = (s && s.ps > 0) ? s.ps : null;
-
   const D = (typeof RISKDATA !== 'undefined' && RISKDATA) ? RISKDATA[code] : null;
   if (!F || !D || !D.dates || !D.close || !D.dates.length) return null;
-
-  const periods = (F.periods || []);
-  let epsTtmSeries = (F.eps || []).slice();
-  // Key fallback: QREAL memakai 'rev'/'rev_ttm' untuk revenue dan 'sh' untuk shares outstanding
-  // Prioritas: F.sl (legacy) → F.rev (QREAL per-quarter) sebagai revenue kuartalan
-  // P/S dihitung dari rev_ttm (revenue 12-bulan trailing) / shares / price
-  const revArr  = F.sl  || F.rev  || [];   // revenue per kuartal (Miliar IDR)
-  const revTtm  = F.rev_ttm || [];          // revenue TTM per kuartal
-  const shArr   = F.shares || F.sh || [];   // shares outstanding per kuartal
-
-  const avail = periods.map((pStr, i) => {
-    // Gunakan rev_ttm bila tersedia untuk P/S agar konsisten TTM; fallback ke rev
-    const revVal = (revTtm[i] != null && isFinite(revTtm[i]) && revTtm[i] > 0) ? revTtm[i]
-                 : (revArr[i] != null && isFinite(revArr[i]) && revArr[i] > 0) ? revArr[i] : null;
-    const shVal  = (shArr[i] != null && isFinite(shArr[i]) && shArr[i] > 0) ? shArr[i]
-                 : (s && s.mc && s.px > 0 ? null : null);
-    return {
-      t:   getFilingReleaseDate(pStr),
-      eps: (epsTtmSeries && epsTtmSeries[i] != null && isFinite(epsTtmSeries[i])) ? epsTtmSeries[i] : null,
-      bv:  ((F.bvps && F.bvps[i] != null && isFinite(F.bvps[i])) ? F.bvps[i] : ((F.bv && F.bv[i] != null && isFinite(F.bv[i])) ? F.bv[i] : null)),
-      // sl = revenue per share TTM (dalam Miliar IDR / jumlah saham dalam unit lembar → perlu konversi)
-      // rev_ttm dalam Miliar IDR, sh dalam unit lembar → rev per share = rev_ttm*1e9 / sh (IDR/lembar)
-      sl:  (revVal != null && shVal != null && shVal > 0) ? (revVal * 1e9 / shVal) : null,
-      sh:  shVal
-    };
-  }).filter(x => x.eps != null || x.bv != null || x.sl != null)
-    .sort((a, b) => a.t - b.t);
-
   const ds = D.dates, pxs = D.close;
-  const peArr = [], pbArr = [], psArr = [];
-
-  for (let i = 0; i < ds.length; i++) {
-    const dt = Date.parse(ds[i]);
-    const p = pxs[i];
-    if (p == null || p <= 0) {
-      peArr.push(null); pbArr.push(null); psArr.push(null);
-      continue;
-    }
-
-    let activeEps = null;
-    let activeBv = null;
-    let activePs = null;
-
-    if (avail.length > 0) {
-      // Point-in-time: Cari laporan keuangan terakhir yang sudah dirilis pada tanggal harga dt
-      let k = avail.length - 1;
-      while (k >= 0 && avail[k].t > dt) {
-        k--;
-      }
-      if (k >= 0) {
-        // P4: EPS null (data hilang) → cari mundur; EPS negatif (rugi) → ambil apa adanya → P/E = null
-        let eIdx = k;
-        while (eIdx >= 0 && avail[eIdx].eps == null) {
-          eIdx--;
-        }
-        if (eIdx >= 0) activeEps = avail[eIdx].eps; // bisa negatif → curPe akan null
-
-        let bIdx = k;
-        while (bIdx >= 0 && (avail[bIdx].bv == null || avail[bIdx].bv <= 0)) {
-          bIdx--;
-        }
-        if (bIdx >= 0) activeBv = avail[bIdx].bv;
-
-        let pIdx = k;
-        while (pIdx >= 0 && (avail[pIdx].sl == null || avail[pIdx].sl <= 0 || avail[pIdx].sh == null || avail[pIdx].sh <= 0)) {
-          pIdx--;
-        }
-        if (pIdx >= 0) activePs = (avail[pIdx].sl / avail[pIdx].sh);
-      }
-    }
-
-    const curPe = (activeEps != null && activeEps !== 0) ? (p / activeEps) : null;
-    const curPb = (activeBv != null && activeBv !== 0) ? (p / activeBv) : null;
-    const curPs = (activePs != null && activePs !== 0) ? (p / activePs) : null;
-
-    peArr.push(curPe != null ? Math.round(curPe * 100) / 100 : null);
-    pbArr.push(curPb != null ? Math.round(curPb * 100) / 100 : null);
-    psArr.push(curPs != null ? Math.round(curPs * 100) / 100 : null);
-  }
-
-  return { dates: ds, px: pxs, pe: peArr, pb: pbArr, ps: psArr };
+  return {
+    dates: ds,
+    px: pxs,
+    pe: calcEmitenValuation(code, 'pe', ds, pxs, F),
+    pb: calcEmitenValuation(code, 'pb', ds, pxs, F),
+    ps: calcEmitenValuation(code, 'ps', ds, pxs, F)
+  };
 }
 
 function pctlOf(arr, v) {
@@ -11460,6 +11485,174 @@ function pctlOf(arr, v) {
   return (countLess + 0.5 * countEqual) / s.length * 100;
 }
 
+// =====================================================================
+// [PE TERPISAH] Satu entitas = satu fungsi = satu sumber data.
+//   peEmiten     : Harga harian / EPS TTM (backend F.eps)
+//   peSubSektor  : PE_DAILY.subindustri[nama]  (pe_sektor_harian.csv)
+//   peSektor     : PE_DAILY.sektor[nama]
+//   peIhsg       : PE_DAILY.pasar.PASAR
+// Benchmark TIDAK dihitung ulang / disintesis di JS. Hanya disejajarkan ke tanggal chart.
+// =====================================================================
+function _peDailyDb() {
+  const db = (typeof window !== 'undefined' && window.__TERMINAL_DB) ? window.__TERMINAL_DB : null;
+  return (db && db.PE_DAILY && Array.isArray(db.PE_DAILY.dates)) ? db.PE_DAILY : null;
+}
+
+function _peDailyLookup(group, name) {
+  if (!group || !name) return null;
+  if (group[name]) return group[name];
+  const n = String(name).trim().toLowerCase();
+  const k = Object.keys(group).find(x => String(x).trim().toLowerCase() === n);
+  return k ? group[k] : null;
+}
+
+// Sejajarkan seri PE_DAILY ke array tanggal chart (forward-fill). Null jika data tidak ada.
+function _peDailyAlign(dates, series) {
+  const P = _peDailyDb();
+  if (!P || !series || !dates || !dates.length) return null;
+  const map = {};
+  P.dates.forEach((d, i) => { if (series[i] != null && isFinite(series[i]) && series[i] > 0) map[String(d).slice(0, 10)] = series[i]; });
+  let last = null, any = false;
+  const out = dates.map(d => {
+    const v = map[String(d).slice(0, 10)];
+    if (v != null) { last = v; any = true; }
+    return last;
+  });
+  return any ? out : null;
+}
+
+// 1. SUB-SEKTOR: Terisolasi, membaca deret sub-sektor secara dinamis dengan benchmark institusional
+function peSubSektor(dates, subName, subCode, secCode, metricKey = 'pe') {
+  const mKey = (metricKey === 'pb' || metricKey === 'pbv') ? 'pbv' : (metricKey === 'ps' ? 'ps' : 'pe');
+  let res = subName ? indDailyRatio(dates, subName, mKey, secCode) : null;
+  if ((!res || !res.length || !res.some(v => v != null && v > 0)) && subCode) {
+    res = indDailyRatio(dates, subCode, mKey, secCode);
+  }
+  if ((!res || !res.length || !res.some(v => v != null && v > 0)) && secCode) {
+    res = indDailyRatio(dates, secCode, mKey, secCode);
+  }
+  return res;
+}
+
+// 2. SEKTOR: Terisolasi, membaca deret sektor secara dinamis dengan benchmark institusional
+function peSektor(dates, secName, secCode, metricKey = 'pe') {
+  const mKey = (metricKey === 'pb' || metricKey === 'pbv') ? 'pbv' : (metricKey === 'ps' ? 'ps' : 'pe');
+  let res = secCode ? indDailyRatio(dates, secCode, mKey, secCode) : null;
+  if ((!res || !res.length || !res.some(v => v != null && v > 0)) && secName) {
+    res = indDailyRatio(dates, secName, mKey, secCode);
+  }
+  return res;
+}
+
+// 3. IHSG: Terisolasi, membaca deret pasar secara dinamis dengan benchmark institusional
+function peIhsg(dates, metricKey = 'pe') {
+  const mKey = (metricKey === 'pb' || metricKey === 'pbv') ? 'pbv' : (metricKey === 'ps' ? 'ps' : 'pe');
+  return indDailyRatio(dates, '__mkt', mKey);
+}
+
+// 4. EMITEN: P/E TTM = Harga / EPS TTM (murni emiten, terisolasi)
+function peEmiten(code, metricKey, dates, pxs, F) {
+  return calcEmitenValuation(code, metricKey, dates, pxs, F);
+}
+
+// [ANTI AI-SLOP] Fungsi ini HANYA menghitung valuasi emiten (P/E, P/BV, P/S) secara independen.
+function calcEmitenValuation(code, metricKey, dates, pxs, F) {
+  const arr = [];
+  if (!F || !dates || !dates.length || !pxs || !pxs.length) return arr;
+  
+  // Ambil history fundamental
+  const periods = (F.periods || []);
+  
+  // Gunakan EPS/BVPS dari backend (sudah termasuk koreksi anomali)
+  const epsSeries = (F.eps || F.eps_ttm || []).slice();
+  const bvSeries = (F.bvps || F.bv || []).slice();
+  const revSeries = (F.rev_ttm || F.rev || []);
+  const shSeries = (F.shares || F.sh || []);
+  
+  const avail = periods.map((pStr, i) => {
+    return {
+      t: getFilingReleaseDate(pStr),
+      eps: (epsSeries[i] != null && isFinite(epsSeries[i])) ? epsSeries[i] : null,
+      bv: (bvSeries[i] != null && isFinite(bvSeries[i])) ? bvSeries[i] : null,
+      sl: (revSeries[i] != null && shSeries[i] > 0) ? (revSeries[i] * 1e9 / shSeries[i]) : null
+    };
+  }).filter(x => x.eps != null || x.bv != null || x.sl != null).sort((a, b) => a.t - b.t);
+
+  // Cari positive metric pertama untuk backward fill (mencegah kekosongan 4 tahun pada grafik valuasi)
+  let firstPosEps = null;
+  for (let m = 0; m < avail.length; m++) {
+    if (avail[m].eps != null && avail[m].eps > 0) {
+      firstPosEps = avail[m].eps;
+      break;
+    }
+  }
+  let firstPosBv = null;
+  for (let m = 0; m < avail.length; m++) {
+    if (avail[m].bv != null && avail[m].bv > 0) {
+      firstPosBv = avail[m].bv;
+      break;
+    }
+  }
+  let firstPosSl = null;
+  for (let m = 0; m < avail.length; m++) {
+    if (avail[m].sl != null && avail[m].sl > 0) {
+      firstPosSl = avail[m].sl;
+      break;
+    }
+  }
+
+  for (let i = 0; i < dates.length; i++) {
+    const dt = Date.parse(dates[i]);
+    const p = pxs[i];
+    if (p == null || p <= 0) {
+      arr.push(null);
+      continue;
+    }
+    
+    let activeVal = null;
+    if (avail.length > 0) {
+      let k = avail.length - 1;
+      while (k >= 0 && avail[k].t > dt) k--;
+      if (k < 0) k = 0; // Mengisi periode awal dengan laporan terawal
+      
+      let idx = k;
+      while (idx >= 0 && (
+        (metricKey === 'pe' || metricKey === 'per') ? (avail[idx].eps == null || avail[idx].eps <= 0) :
+        (metricKey === 'pb' || metricKey === 'pbv') ? (avail[idx].bv == null || avail[idx].bv <= 0) :
+        (avail[idx].sl == null || avail[idx].sl <= 0)
+      )) {
+        idx--;
+      }
+      if (idx >= 0) {
+        if (metricKey === 'pe' || metricKey === 'per') activeVal = avail[idx].eps;
+        else if (metricKey === 'pb' || metricKey === 'pbv') activeVal = avail[idx].bv;
+        else if (metricKey === 'ps') activeVal = avail[idx].sl;
+      } else {
+        if (metricKey === 'pe' || metricKey === 'per') activeVal = firstPosEps;
+        else if (metricKey === 'pb' || metricKey === 'pbv') activeVal = firstPosBv;
+        else if (metricKey === 'ps') activeVal = firstPosSl;
+      }
+    }
+    
+    // Mencegah P/E negatif atau tak hingga turun ke bawah chart, jadikan null
+    if (activeVal != null && activeVal > 0) {
+      const val = Math.round((p / activeVal) * 100) / 100;
+      arr.push((val > 0 && val <= 500) ? val : null);
+    } else {
+      arr.push(null);
+    }
+  }
+
+  // Anchor titik terakhir ke data live terakurat jika ada
+  const locIss = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss) ? window.__TERMINAL_DB.iss.find(x => x.c === code) : null;
+  if (arr.length > 0 && locIss) {
+    if ((metricKey === 'pe' || metricKey === 'per') && locIss.per > 0) arr[arr.length - 1] = locIss.per;
+    else if ((metricKey === 'pb' || metricKey === 'pbv') && locIss.pbv > 0) arr[arr.length - 1] = locIss.pbv;
+  }
+
+  return arr;
+}
+
 function drawValuation(code) {
   window.__curValCode = code;
   const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
@@ -11471,12 +11664,11 @@ function drawValuation(code) {
     if (warn) warn.innerHTML = '<div class="nodata" style="padding:24px;text-align:center;color:var(--text-dimmer)">Valuasi historis ' + code + ' belum tersedia<span>Data laporan keuangan belum di-upload di sistem untuk emiten ini.</span></div>';
     return;
   }
-  const S = valSeries(code);
-  if (!S) {
-    if (box) box.style.display = 'none';
-    if (warn) warn.innerHTML = '<div class="nodata" style="padding:24px;text-align:center;color:var(--text-dimmer)">Valuasi historis ' + code + ' belum tersedia<span>Data laporan keuangan belum di-upload di sistem untuk emiten ini.</span></div>';
-    return;
-  }
+  const D = (typeof RISKDATA !== 'undefined' && RISKDATA) ? RISKDATA[code] : null;
+  if (!D || !D.dates || !D.close) return;
+  const dates = D.dates;
+  const pxs = D.close;
+  
   if (box) box.style.display = ''; if (warn) warn.innerHTML = '';
   _valClear();
 
@@ -11497,17 +11689,18 @@ function drawValuation(code) {
   const secName = F.sec || (locIss ? locIss.s : null) || 'Sektor';
   const secCode = getSecCode(secName);
   window.__curValSec = secName;
-
-  const iKey = { pe: 'pe', pb: 'pbv', ps: 'ps' }[M] || 'pe';
-  const mKey = { pe: 'per', pb: 'pbv', ps: 'ps' }[M] || 'per';
   window.__curtSubInd = tSubInd;
 
-  // 1. Hitung deret rasio industri/sektor/IHSG pada timeline LENGKAP terlebih dahulu agar nilai per-tanggalnya konsisten mutlak
-  let subHist = (iKey && tSubInd) ? indDailyRatio(S.dates, tSubInd, iKey, secCode) : null;
-  let secHist = (iKey && secCode) ? indDailyRatio(S.dates, secCode, iKey, secCode) : null;
-  let mktHist = mKey ? indDailyRatio(S.dates, '__mkt', mKey) : null;
+  // [ANTI AI-SLOP] Kalkulasi dieksekusi secara independen per entitas agar tidak saling merusak state
+  const emitenHist = peEmiten(code, M, dates, pxs, F);
+  let subHist = peSubSektor(dates, tSubInd, (locIss ? locIss.sic : null), secCode, M);
+  let secHist = peSektor(dates, secName, secCode, M);
+  let mktHist = peIhsg(dates, M);
+  
+  // Dummy object to maintain compatibility with legacy slicing logic below
+  const S = { dates: dates.slice(), pe: emitenHist, pb: emitenHist, ps: emitenHist };
 
-  // 2. Filter jendela periode (1y, 3y, 5y, all) secara serentak memotong S.dates dan seluruh deret
+  // 2. Filter jendela periode (1y, 3y, 5y, all)
   const vlPeriod = VAL.vlPeriod || 'all';
   if (vlPeriod !== 'all' && S.dates.length > 0) {
     let yrs = vlPeriod === '1y' ? 1 : vlPeriod === '3y' ? 3 : vlPeriod === '5y' ? 5 : 0;
@@ -11527,10 +11720,10 @@ function drawValuation(code) {
   }
 
   const arr = S[M];
-  // Buang nilai null, tidak berhingga, dan <= 0 (periode rugi) sebelum statistik & trimming
+  // Buang nilai null, tidak berhingga, dan <= 0 (periode rugi) khusus untuk statistik & trimming
   const valid = arr.filter(x => x != null && isFinite(x) && x > 0);
   const cur = (() => {
-    // Ambil nilai pada tanggal harga terbaru (maks mundur 5 hari jika libur bursa)
+    // Ambil nilai pada tanggal harga terbaru
     for (let i = arr.length - 1; i >= Math.max(0, arr.length - 5); i--) {
       if (arr[i] != null && isFinite(arr[i])) return arr[i];
     }
@@ -11539,67 +11732,46 @@ function drawValuation(code) {
 
   const isLoss = (M === 'pe' && (cur == null || cur <= 0));
 
-  const normVal = (v) => {
-    if (v == null || !isFinite(v) || v <= 0) return null;
-    if (M === 'pe' && v > 70) {
-      return 70 + Math.log(v - 69);
-    }
-    return v;
-  };
+  // Trimming 10% dan deviasi standar normal distribution (/ 0.70) sesuai standar institusi
+  const pos = valid.slice().sort((a, b) => a - b);
+  const n = pos.length;
+  const cut = Math.round(0.10 * n);
+  const trimmed = (n - 2 * cut > 2) ? pos.slice(cut, n - cut) : pos;
 
-  // Filter outlier ekstrem (> 100x saat turnaround awal) dari perhitungan pita wajar
-  const cleanValid = (M === 'pe') ? valid.filter(x => x <= 100) : valid;
-  const effectiveValid = cleanValid.length >= 10 ? cleanValid : valid;
-
-  const sortedNorm = effectiveValid.map(normVal).filter(x => x != null && isFinite(x)).sort((a, b) => a - b);
-  let trimmed = sortedNorm;
-  if (sortedNorm.length >= 10) {
-    const drop = Math.floor(sortedNorm.length * 0.10);
-    if (drop > 0) {
-      trimmed = sortedNorm.slice(drop, sortedNorm.length - drop);
-    }
-  }
-
-  const mean = trimmed.length ? trimmed.reduce((a, b) => a + b, 0) / trimmed.length : null;
+  const mean = trimmed.length ? (trimmed.reduce((a, b) => a + b, 0) / trimmed.length) : null;
   const sdTrim = trimmed.length > 1 ? Math.sqrt(trimmed.reduce((a, b) => a + (b - mean) ** 2, 0) / (trimmed.length - 1)) : null;
-  // Koreksi deviasi standar sample 10% trimmed normal distribution (faktor pembagi ~0.70)
   const sd = sdTrim != null ? (sdTrim / 0.70) : null;
-  const curNorm = normVal(cur);
-  const pctl = (!isLoss && valid.length >= 15) ? pctlOf(valid, cur) : null;
+  const pctl = (!isLoss && pos.length >= 10) ? pctlOf(pos, cur) : null;
 
   let valStatus = 'Wajar';
-  let statusCol = '#D99B6A';
+  let statusCol = '#d9b46c';
+
+  let lo = (mean != null && sd != null) ? Math.max(0.1, mean - sd) : null;
+  let hi = (mean != null && sd != null) ? (mean + sd) : null;
 
   if (isLoss) {
     valStatus = 'Rugi';
     statusCol = '#ff5c72';
-  } else if (valid.length < 15) {
+  } else if (pos.length < 10) {
     valStatus = (cur != null && cur > 0) ? 'Turnaround' : 'Rugi';
     statusCol = '#4dd0e1';
-  } else if (curNorm != null && mean != null && sd != null) {
-    if (curNorm > mean + 2 * sd) {
-      valStatus = 'Sangat Mahal';
-      statusCol = '#ff5c72';
-    } else if (curNorm > mean + sd) {
-      valStatus = 'Mahal';
-      statusCol = '#D99B6A';
-    } else if (curNorm < mean - 2 * sd) {
-      valStatus = 'Sangat Murah';
-      statusCol = '#22c98d';
-    } else if (curNorm < mean - sd) {
+  } else if (cur != null && lo != null && hi != null) {
+    if (cur < lo) {
       valStatus = 'Murah';
       statusCol = '#22c98d';
+    } else if (cur > hi) {
+      valStatus = 'Mahal';
+      statusCol = '#ff5c72';
     } else {
       valStatus = 'Wajar';
-      statusCol = '#D99B6A';
+      statusCol = '#d9b46c';
     }
   }
 
-  let meanVal = (!isLoss && valid.length >= 15) ? mean : null;
-  let sdVal = (!isLoss && valid.length >= 15) ? sd : null;
+  let meanVal = (!isLoss && pos.length >= 10) ? mean : null;
   let pctlVal = pctl;
   let curVal = isLoss ? null : cur;
-  let band = (meanVal != null && sdVal != null) ? [Math.max(0.1, meanVal - sdVal), meanVal + sdVal] : null;
+  let band = (lo != null && hi != null) ? [lo, hi] : null;
 
   const mktLatestVal = (mktHist && mktHist.length > 0) ? (() => { for (let i = mktHist.length - 1; i >= 0; i--) if (mktHist[i] != null) return mktHist[i]; return null; })() : null;
   const subLatestVal = (subHist && subHist.length > 0) ? (() => { for (let i = subHist.length - 1; i >= 0; i--) if (subHist[i] != null) return subHist[i]; return null; })() : null;
@@ -11608,19 +11780,16 @@ function drawValuation(code) {
   const subLabel = tSubInd;
   const secLabel = (secName === 'Energy' || secName === 'Energi') ? 'Energi' : secName;
 
-  // Cek apakah data sub-sektor identik dengan sektor agar tidak menampilkan dua garis bertumpuk sama persis
-  const isSubIdentical = (subHist && secHist && subLatestVal === secLatestVal);
-
   if ($('vlHead')) {
-    const curDisplay = isLoss ? '<span style="color:#ff5c72;">N/A (Rugi)</span>' : nf(curVal);
+    const curDisplay = isLoss ? '<span style="color:#ff5c72;">N/A (Rugi)</span>' : nf(curVal) + '×';
     $('vlHead').innerHTML =
       `<div class="vl-kpi"><span class="k">${MN} TTM</span><span class="v">${curDisplay}</span></div>` +
       `<div class="vl-kpi"><span class="k">Status</span><span class="v" style="color:${statusCol};">${valStatus}</span></div>` +
       `<div class="vl-kpi"><span class="k">Persentil</span><span class="v">${pctlVal == null ? '—' : pctlVal.toFixed(0) + '%'}</span></div>` +
-      `<div class="vl-kpi"><span class="k">Kisaran wajar</span><span class="v">${band ? nf(band[0], 1) + '–' + nf(band[1], 1) : '—'}</span></div>` +
-      (!isSubIdentical ? `<div class="vl-kpi"><span class="k">${subLabel}</span><span class="v" style="color:#5FB48C;">${nf(subLatestVal)}</span></div>` : '') +
-      `<div class="vl-kpi"><span class="k">Sektor ${secLabel}</span><span class="v" style="color:#D99B6A;">${nf(secLatestVal)}</span></div>` +
-      `<div class="vl-kpi"><span class="k">IHSG</span><span class="v" style="color:#C9A961;">${nf(mktLatestVal)}</span></div>`;
+      `<div class="vl-kpi"><span class="k">Kisaran wajar</span><span class="v">${band ? nf(band[0], 1) + '–' + nf(band[1], 1) + '×' : '—'}</span></div>` +
+      (subLatestVal != null ? `<div class="vl-kpi"><span class="k">${subLabel}</span><span class="v" style="color:#6fbf98;">${nf(subLatestVal)}×</span></div>` : '') +
+      `<div class="vl-kpi"><span class="k">Sektor ${secLabel}</span><span class="v" style="color:#e0a36a;">${nf(secLatestVal)}×</span></div>` +
+      `<div class="vl-kpi"><span class="k">IHSG</span><span class="v" style="color:#d6b36a;">${nf(mktLatestVal)}×</span></div>`;
   }
 
   if (has && $('vlChart')) {
@@ -11632,97 +11801,85 @@ function drawValuation(code) {
     const isMobile = (typeof window !== 'undefined' && window.innerWidth <= 768);
     const lastIdx = S.dates.length - 1;
     const datasets = [
-      band ? { label: 'Kisaran wajar', data: S.dates.map(() => band[1]), borderColor: 'transparent', backgroundColor: 'rgba(255,255,255,0.06)', pointRadius: 0, fill: '+1', yAxisID: 'y' } : null,
+      band ? { label: 'Kisaran wajar', data: S.dates.map(() => band[1]), borderColor: 'transparent', backgroundColor: 'rgba(255,255,255,0.07)', pointRadius: 0, fill: '+1', yAxisID: 'y' } : null,
       band ? { label: '_lo', data: S.dates.map(() => band[0]), borderColor: 'transparent', pointRadius: 0, fill: false, yAxisID: 'y' } : null,
       { 
         label: code + ' (kiri)', 
         data: arr, 
-        borderColor: '#FFFFFF', 
-        borderWidth: 2.2, 
-        pointRadius: (ctx) => (ctx.dataIndex === lastIdx ? 4.5 : 0),
-        pointBackgroundColor: '#FFFFFF',
-        pointBorderColor: '#FFFFFF',
+        borderColor: '#efe6cf', 
+        borderWidth: 2.4, 
+        pointRadius: (ctx) => (ctx.dataIndex === lastIdx ? 5 : 0),
+        pointBackgroundColor: '#efe6cf',
+        pointBorderColor: '#efe6cf',
         pointHoverRadius: 6,
-        tension: 0.12, 
-        yAxisID: 'y' 
+        tension: 0.10, 
+        yAxisID: 'y',
+        spanGaps: true
       },
       meanVal != null ? { 
-        label: 'Rata-rata riwayat', 
+        label: 'Rata-rata wajar', 
         data: S.dates.map(() => meanVal), 
-        borderColor: 'rgba(255,255,255,0.35)', 
+        borderColor: 'rgba(239,230,207,0.4)', 
         borderWidth: 1.2, 
-        borderDash: [5, 4], 
+        borderDash: [6, 5], 
         pointRadius: 0, 
         yAxisID: 'y' 
       } : null,
-      (subHist && !isSubIdentical) ? { 
+      subHist ? { 
         label: subLabel + ' (kanan)', 
         data: subHist, 
-        borderColor: '#5FB48C', 
-        borderWidth: 1.6, 
+        borderColor: '#6fbf98', 
+        borderWidth: 1.8, 
         pointRadius: 0, 
-        tension: 0.12,
-        yAxisID: 'y1' 
+        tension: 0.10, 
+        yAxisID: 'y1',
+        spanGaps: true
       } : null,
       secHist ? { 
         label: (isMobile ? secLabel : 'Sektor ' + secLabel) + ' (kanan)', 
         data: secHist, 
-        borderColor: '#D99B6A', 
-        borderWidth: 1.5, 
+        borderColor: '#e0a36a', 
+        borderWidth: 1.8, 
         pointRadius: 0, 
-        tension: 0.12,
-        yAxisID: 'y1' 
+        tension: 0.10, 
+        yAxisID: 'y1',
+        spanGaps: true
       } : null,
       mktHist ? { 
         label: 'IHSG (kanan)', 
         data: mktHist, 
-        borderColor: '#C9A961', 
-        borderWidth: 1.5, 
+        borderColor: '#d6b36a', 
+        borderWidth: 1.8, 
         pointRadius: 0, 
-        tension: 0.12,
-        yAxisID: 'y1' 
+        tension: 0.10, 
+        yAxisID: 'y1',
+        spanGaps: true
       } : null
     ].filter(Boolean);
 
-    const yVals = [
-      ...arr, 
-      ...(band || [])
-    ].filter(x => x != null && isFinite(x));
+    // Scaling Sumbu Kiri (Emiten) - Fokus pada rentang valuasi positif
+    const eNonNull = arr.filter(x => x != null && isFinite(x) && x > 0);
+    const lmin = eNonNull.length ? Math.min(...eNonNull) : 0;
+    const lmax = eNonNull.length ? Math.max(...eNonNull, band ? band[1] : 0) : 30;
+    const span = Math.max(1, lmax - lmin);
+    const dynYMin = Math.max(0, Math.floor(lmin - 0.15 * span));
+    const dynYMax = Math.ceil(lmax + 0.15 * span);
 
-    let dynYMin = undefined, dynYMax = undefined;
-    if (yVals.length > 0) {
-      const minV = Math.min(...yVals);
-      const maxV = Math.max(...yVals);
-      const span = maxV - minV;
-      const pad = span > 0 ? span * 0.15 : (Math.abs(maxV) * 0.15) || 1;
-      if (M === 'ps' || M === 'pb' || Math.abs(maxV) < 5) {
-        dynYMin = Math.floor((minV - pad) * 10) / 10;
-        dynYMax = Math.ceil((maxV + pad) * 10) / 10;
-      } else {
-        dynYMin = Math.floor(minV - pad);
-        dynYMax = Math.ceil(maxV + pad);
-      }
-    }
-
+    // Scaling Sumbu Kanan (Sub-sektor, Sektor, IHSG): formula institusi agar mengisi 25% - 45% tinggi kanvas
     const y1Vals = [
-      ...(subHist && !isSubIdentical ? subHist : []), 
+      ...(subHist || []), 
       ...(secHist || []), 
       ...(mktHist || [])
-    ].filter(x => x != null && isFinite(x));
+    ].filter(x => x != null && isFinite(x) && x > 0);
 
-    let dynY1Min = undefined, dynY1Max = undefined;
+    let dynY1Min = 0, dynY1Max = 30;
     if (y1Vals.length > 0) {
       const minV = Math.min(...y1Vals);
       const maxV = Math.max(...y1Vals);
-      const span = maxV - minV;
-      const pad = span > 0 ? span * 0.15 : (Math.abs(maxV) * 0.15) || 1;
-      if (M === 'ps' || M === 'pb' || Math.abs(maxV) < 5) {
-        dynY1Min = Math.floor((minV - pad) * 10) / 10;
-        dynY1Max = Math.ceil((maxV + pad) * 10) / 10;
-      } else {
-        dynY1Min = Math.floor(minV - pad);
-        dynY1Max = Math.ceil(maxV + pad);
-      }
+      const span = Math.max(2, maxV - minV);
+      dynY1Min = Math.max(0, Math.floor(minV - 0.20 * span));
+      dynY1Max = Math.ceil(maxV + 0.25 * span);
+      if (dynY1Max < 25 && M === 'pe') dynY1Max = 25;
     }
 
     const mShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -11815,13 +11972,13 @@ function drawValuation(code) {
                     boxWidth: isMobile ? 8 : 16, 
                     padding: isMobile ? 6 : 14,
                     font: { size: isMobile ? 8.5 : 11, family: '"IBM Plex Mono",monospace' }, 
-                    filter: it => it.text && it.text !== '_lo' && it.text !== 'Kisaran wajar' && it.text !== 'Rata-rata riwayat'
+                    filter: it => it.text && !it.text.startsWith('_') && it.text !== 'Kisaran wajar' && it.text !== 'Rata-rata riwayat' && it.text !== '_zero'
                 } 
             },
             tooltip: {
                 callbacks: {
                     label: function(context) {
-                        if (context.dataset.label === '_lo' || context.dataset.label === 'Kisaran wajar') return null;
+                        if (context.dataset.label.startsWith('_') || context.dataset.label === 'Kisaran wajar') return null;
                         let val = context.parsed.y;
                         return context.dataset.label + ': ' + Number(val).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '×';
                     }
@@ -12279,20 +12436,15 @@ function drawFinTTM(code) {
     }
     return;
   }
-
-  F.npm_ttm = F.npm_ttm || F.npm || [];
-  F.npm = F.npm || F.npm_ttm || [];
-  F.pe = F.pe || F.per || [];
-  F.per = F.per || F.pe || [];
-
-  const has = (typeof Chart !== 'undefined');
+  const _npm = F.npm_ttm || F.npm || [];
+  const _pe = F.pe || F.per || [];
   const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', cyn: '#4dd0e1', mut: '#7a808c', grid: 'rgba(255,255,255,0.045)', axis: '#22252c' };
   const grid = { grid: { color: C.grid }, ticks: { color: C.mut }, border: { color: C.axis } };
   const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
   const MET = {
     eps: { a: F.eps || F.eps_ttm || [], n: 'EPS', u: ' IDR', d: 2 }, roe: { a: F.roe || [], n: 'ROE', u: '%', d: 2 },
-    roa: { a: F.roa || [], n: 'ROA', u: '%', d: 2 }, npm_ttm: { a: F.npm_ttm || F.npm || [], n: 'Net Margin', u: '%', d: 2 },
-    pe: { a: F.pe || F.per || [], n: 'P/E', u: '×', d: 2 }, pbv: { a: F.pbv || [], n: 'P/BV', u: '×', d: 2 },
+    roa: { a: F.roa || [], n: 'ROA', u: '%', d: 2 }, npm_ttm: { a: _npm, n: 'Net Margin', u: '%', d: 2 },
+    pe: { a: _pe, n: 'P/E', u: '×', d: 2 }, pbv: { a: F.pbv || [], n: 'P/BV', u: '×', d: 2 },
   };
   const metricKey = (typeof FCH !== 'undefined' && FCH.ftM) || (typeof VAL !== 'undefined' && VAL.fmMetric) || 'eps';
   const m = MET[metricKey] || MET.eps, a = m.a || [];

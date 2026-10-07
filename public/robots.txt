@@ -1,4 +1,40 @@
 User-agent: *
-Disallow:
+Disallow: /admin/
+Disallow: /dashboard
+Disallow: /profile
+Disallow: /watchlist
+Disallow: /mitra/dashboard
+Disallow: /api/
+Disallow: /*?*search_term_string*
+Disallow: /*{search_term_string}*
+Disallow: /*?q=*
+Disallow: /*?category=*
+Disallow: /*?sort=*
+
+# AI & LLM Search Crawlers (Generative Engine Optimization - GEO)
+User-agent: GPTBot
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /admin/
+Disallow: /api/
 
 Sitemap: https://researchavenir.com/sitemap.xml

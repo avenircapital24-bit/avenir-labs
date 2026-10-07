@@ -251,6 +251,44 @@ class BuildTerminalDataCommand extends Command
         $currStockIdx = 0;
         $totalStocks = $masterStocks->count();
 
+        // [SINKRONISASI PYTHON] Membaca cache_eps.json jika ada
+        $cacheEpsPath = storage_path('app/cache_eps.json');
+        $csvPath = storage_path('app/pe_sektor_harian.csv');
+        if (!file_exists($cacheEpsPath) || !file_exists($csvPath)) {
+            $pyScript = base_path('scripts/python/generate_terminal_cache.py');
+            if (file_exists($pyScript)) {
+                $this->info("Menjalankan skrip Python generate_terminal_cache.py...");
+                @exec("python3 " . escapeshellarg($pyScript));
+            }
+        }
+
+        $pythonEpsMap = [];
+        if (file_exists($cacheEpsPath)) {
+            $this->info("Ditemukan cache_eps.json dari skrip Python. Melakukan sinkronisasi EPS...");
+            $pythonEpsMap = json_decode(file_get_contents($cacheEpsPath), true) ?: [];
+        }
+
+        // [SINKRONISASI PYTHON] Membaca pe_sektor_harian.csv jika ada
+        $pythonSektorMap = [];
+        if (file_exists($csvPath)) {
+            $this->info("Ditemukan pe_sektor_harian.csv dari skrip Python. Membaca agregat sektor...");
+            if (($handle = fopen($csvPath, "r")) !== FALSE) {
+                fgetcsv($handle, 1000, ","); // skip header
+                while (($data = fgetcsv($handle, 1000, ",")) !== FALSE) {
+                    if (count($data) >= 4) {
+                        $tgl = $data[0];
+                        $kelompok = $data[1];
+                        $jenis = $data[2]; // 'pasar', 'sektor', 'subindustri'
+                        $pe = is_numeric($data[3]) ? (float)$data[3] : null;
+                        if ($pe !== null) {
+                            $pythonSektorMap[$jenis][$kelompok][$tgl] = $pe;
+                        }
+                    }
+                }
+                fclose($handle);
+            }
+        }
+
         foreach ($masterStocks as $stock) {
             $code = strtoupper(trim(str_replace('.JK', '', $stock->code)));
             $currStockIdx++;
@@ -292,7 +330,8 @@ class BuildTerminalDataCommand extends Command
                     $stockShares,
                     $issList,
                     $indStockMetrics,
-                    $riskDataMap[$code] ?? null
+                    $riskDataMap[$code] ?? null,
+                    $pythonEpsMap
                 );
 
                 if (in_array($targetTab, ['all', 'fundamental', 'fa', 'financial', 'fs'])) {
@@ -311,7 +350,7 @@ class BuildTerminalDataCommand extends Command
         // 4. GENERATE CORE DATASET (ISS, INDDATA, IDXDATA)
         if (in_array($targetTab, ['all', 'core', 'idx'])) {
             $this->info("Membangun dataset core (ISS, INDDATA, IDXDATA)...");
-            $this->buildCoreDataset($issList, $indStockMetrics, $datePriceMap, $dates, $targetTicker, $dataPath, $extStorageDir);
+            $this->buildCoreDataset($issList, $indStockMetrics, $datePriceMap, $dates, $targetTicker, $dataPath, $extStorageDir, $pythonEpsMap, $pythonSektorMap);
         }
 
         // Bersihkan file cache legacy
@@ -325,22 +364,31 @@ class BuildTerminalDataCommand extends Command
         return 0;
     }
 
-    /**
-     * Build Flow & Smart Money Engine (SME v4.2) dataset for stock.
-     */
+    protected static ?bool $hasBsTable = null;
+    protected static ?bool $hasFfTable = null;
+
     protected function buildFlowDataForStock(string $code, array $pricesList, float $latestPxFallback = 100): array
     {
-        if (empty($pricesList) && !Schema::hasTable('broker_summaries')) {
+        if (self::$hasBsTable === null) {
+            self::$hasBsTable = Schema::hasTable('broker_summaries');
+        }
+        if (self::$hasFfTable === null) {
+            self::$hasFfTable = Schema::hasTable('foreign_flow_daily');
+        }
+
+        if (empty($pricesList) && !self::$hasBsTable) {
             return [null, null];
         }
 
         $cleanCode = strtoupper(trim(str_replace('.JK', '', (string)$code)));
         $targetCodes = array_values(array_unique([$cleanCode, "{$cleanCode}.JK", (string)$code]));
 
-        $rawBs = DB::table('broker_summaries')
-            ->whereIn('kode', $targetCodes)
-            ->where('date', '>=', '2023-01-01')
-            ->get();
+        $rawBs = self::$hasBsTable 
+            ? DB::table('broker_summaries')
+                ->whereIn('kode', $targetCodes)
+                ->where('date', '>=', '2023-01-01')
+                ->get()
+            : collect();
 
         $bsRows = [];
         foreach ($rawBs as $r) {
@@ -348,7 +396,7 @@ class BuildTerminalDataCommand extends Command
         }
         unset($rawBs);
 
-        $ffRows = Schema::hasTable('foreign_flow_daily') 
+        $ffRows = self::$hasFfTable 
             ? DB::table('foreign_flow_daily')->whereIn('kode', $targetCodes)->where('date', '>=', '2023-01-01')->get()
             : collect();
 
@@ -539,7 +587,8 @@ class BuildTerminalDataCommand extends Command
         ?float $stockShares,
         array &$issList,
         array &$indStockMetrics,
-        ?array $riskDataObj
+        ?array $riskDataObj,
+        array $pythonEpsMap = []
     ): ?array {
         // Resilient fallback: Synthesize annual from Q4 if missing
         $existingAnnYears = $annualItemsForCode->pluck('year')->map(fn($y) => (int)$y)->toArray();
@@ -590,7 +639,7 @@ class BuildTerminalDataCommand extends Command
         $allFinancials = collect(array_map(fn($d) => $d['item'], array_values($deduped)));
 
         if ($allFinancials->count() === 0) {
-            $marketCap = ($latestPx && $stockShares) ? round(($latestPx * $stockShares) / 1e9, 2) : 0;
+            $marketCap = ($latestPx && $stockShares) ? round($latestPx * $stockShares, 2) : 0;
             $issList[] = [
                 'c' => $code,
                 'n' => $stock->name ?: $code,
@@ -705,15 +754,19 @@ class BuildTerminalDataCommand extends Command
                 if (str_contains($unitLower, 'billion') || str_contains($unitLower, 'miliar') || $unitLower === 'b') {
                     $rowScale = 1.0;
                 } elseif (str_contains($unitLower, 'thousand') || str_contains($unitLower, 'ribu') || $unitLower === 'k') {
-                    $rowScale = 1e3;
+                    $rowScale = 1e6; // in thousand IDR: 1 Miliar = 1,000,000 Ribu, so divide by 1e6 to get Miliar!
+                } elseif (str_contains($unitLower, 'million') || str_contains($unitLower, 'juta') || $unitLower === 'm') {
+                    $rowScale = 1e3; // in million IDR: 1 Miliar = 1,000 Juta, so divide by 1e3 to get Miliar!
                 } elseif ($anchorVal >= 1e15) {
-                    $rowScale = 1e12; // Scaled full IDR (Kuadriliun)
-                } elseif ($anchorVal >= 1e10) {
-                    $rowScale = 1e9;  // Full IDR (>= 10 Miliar Full Rupiah, e.g. BBCA, ASII, KRYA, ZYRX, ZONE)
+                    $rowScale = 1e12; // Scaled full IDR (Kuadriliun -> /1e12 = Miliar, e.g. BBCA 1.4e15 / 1e12 = 1.400.000 Miliar = 1.400 T)
+                } elseif ($anchorVal >= 1e11) {
+                    $rowScale = 1e9;  // Full IDR (>= 100 Miliar Full Rupiah, e.g. AADI 95e12 / 1e9 = 95.000 Miliar = 95 T)
                 } elseif ($anchorVal >= 1e5) {
-                    $rowScale = 1e3;  // Ribuan IDR (e.g. SMAR, MOLI, SRSN) -> 17,380,315 Ribu = 17,380.32 Miliar; 86,946,068 Ribu = 86,946.07 Miliar
+                    $rowScale = 1e6;  // Ribuan IDR (1e5 s.d. 1e11, e.g. MERK 988.444.090 s.d. 1.324.073.588 Ribu / 1e6 = 988.44 s.d. 1.324.07 Miliar = 1.32 T!)
+                } elseif ($anchorVal >= 1e3) {
+                    $rowScale = 1e3;  // Jutaan IDR (1e3 s.d. 1e5, e.g. 50.000 Juta / 1e3 = 50.0 Miliar!)
                 } else {
-                    $rowScale = 1.0;  // Miliaran IDR
+                    $rowScale = 1.0;  // Miliaran IDR (< 1e3, e.g. KLBF 31985.24 Miliar / 1.0 = 31985.24 Miliar!)
                 }
             }
 
@@ -746,16 +799,7 @@ class BuildTerminalDataCommand extends Command
                         $usdFull = ($rowScale > 0) ? ($f / $rowScale) : $f;
                         $fClone->$fld = round(($usdFull * $rate) / 1e9, 2);
                     } else {
-                        $fAbs = abs($f);
-                        if ($fAbs >= 1e15 && $rowScale < 1e12) {
-                            $fClone->$fld = round($f / 1e12, 2);
-                        } elseif ($fAbs >= 1e10 && $rowScale < 1e9) {
-                            $fClone->$fld = round($f / 1e9, 2);
-                        } elseif ($fAbs >= 1e5 && $rowScale < 1e3) {
-                            $fClone->$fld = round($f / 1e3, 2);
-                        } else {
-                            $fClone->$fld = round($f / $rowScale, 2);
-                        }
+                        $fClone->$fld = round($f / $rowScale, 2);
                     }
                 }
             }
@@ -1349,6 +1393,9 @@ class BuildTerminalDataCommand extends Command
         ];
 
         $latestEps = end($epsArr) ?: null;
+
+        // Python EPS data is now injected directly into the core payload (PYTHON_EPS) for daily mapping in JS
+
         $latestBv = end($bvpsArr) ?: ($stock->book_value ? (float)$stock->book_value : null);
         $latestRoe = end($roeArr) ?: null;
         $latestDer = end($derArr) ?: null;
@@ -1365,13 +1412,14 @@ class BuildTerminalDataCommand extends Command
             $latestPer = null;
         }
         $latestPbv = ($latestPx && $latestBv && $latestBv > 0) ? round($latestPx / $latestBv, 2) : (end($pbvArr) ?: null);
-        $marketCap = ($latestPx && $shares) ? round(($latestPx * $shares) / 1e9, 2) : 0;
+        $marketCap = ($latestPx && $shares) ? round($latestPx * $shares, 2) : 0;
 
         $issList[] = [
             'c' => $code,
             'n' => $stock->name ?: $code,
             's' => $stock->sector ?: 'General',
             'si' => $stock->sub_industry ?: ($stock->sector ?: 'General'),
+            'sic' => $stock->sub_industry_code ?: null,
             'px' => $latestPx,
             'eps' => $latestEps,
             'bv' => $latestBv,
@@ -1427,7 +1475,9 @@ class BuildTerminalDataCommand extends Command
         array $dates,
         ?string $targetTicker,
         string $dataPath,
-        string $extStorageDir
+        string $extStorageDir,
+        array $pythonEpsMap = [],
+        array $pythonSektorMap = []
     ): void {
         $rankList = $issList;
         usort($rankList, fn($a, $b) => ($b['mc'] ?? 0) <=> ($a['mc'] ?? 0));
@@ -1463,11 +1513,13 @@ class BuildTerminalDataCommand extends Command
             $code = $iss['c'];
             $sec = $iss['s'] ?: 'General';
             $sub = $iss['si'] ?: $sec;
+            $subCode = $iss['sic'] ?? null;
             $mc = isset($iss['mc']) && (float)$iss['mc'] > 0 ? (float)$iss['mc'] : null;
             $q = $indStockMetrics[$code] ?? null;
 
             if (!isset($rawInd[$sec])) $rawInd[$sec] = ['n' => $sec, 'lvl' => 1];
             if (!isset($rawInd[$sub])) $rawInd[$sub] = ['n' => $sub, 'lvl' => 2];
+            if ($subCode && !isset($rawInd[$subCode])) $rawInd[$subCode] = ['n' => $sub, 'lvl' => 2];
 
             if (!empty($q) && !empty($q['periods'])) {
                 foreach ($q['periods'] as $idx => $p) {
@@ -1493,6 +1545,7 @@ class BuildTerminalDataCommand extends Command
 
                     $rawInd[$sec]['stocks'][$p][] = $stockMeta;
                     $rawInd[$sub]['stocks'][$p][] = $stockMeta;
+                    if ($subCode) $rawInd[$subCode]['stocks'][$p][] = $stockMeta;
 
                     foreach ($metrics as $m) {
                         $v = $q[$m][$idx] ?? null;
@@ -1501,6 +1554,7 @@ class BuildTerminalDataCommand extends Command
                             $mKey = $m === 'bvps' ? 'bv' : $m;
                             $rawInd[$sec][$mKey][$p][] = $vNum;
                             $rawInd[$sub][$mKey][$p][] = $vNum;
+                            if ($subCode) $rawInd[$subCode][$mKey][$p][] = $vNum;
                         }
                     }
 
@@ -1524,40 +1578,15 @@ class BuildTerminalDataCommand extends Command
             return $count % 2 != 0 ? round($vals[$mid], 2) : round(($vals[$mid] + $vals[$mid + 1]) / 2, 2);
         };
 
+        // Standard Institutional Method: Median P/E dari emiten berlaba (1 <= PE <= 300) tahan pencilan
         $calcWeightedPe = function ($stockList) use ($calcMedian) {
             if (empty($stockList)) return null;
-            $totalHistMc = 0; $totalNi = 0;
-            foreach ($stockList as $st) {
-                $pe = $st['pe'] ?? null;
-                $ni = $st['ni'] ?? null;
-                if ($ni !== null && $ni > 0 && $pe !== null && $pe > 0.5 && $pe < 150) {
-                    $totalHistMc += $pe * $ni;
-                    $totalNi += $ni;
-                }
-            }
-            if ($totalNi > 0 && $totalHistMc > 0) {
-                $res = $totalHistMc / $totalNi;
-                if ($res >= 1.0 && $res <= 100.0) return round($res, 2);
-            }
-            $pes = array_filter(array_column($stockList, 'pe'), fn($x) => $x !== null && $x > 0.5 && $x < 150);
+            $pes = array_filter(array_column($stockList, 'pe'), fn($x) => $x !== null && $x >= 1.0 && $x <= 300.0);
             return $calcMedian($pes, 1);
         };
 
         $calcWeightedPbv = function ($stockList) use ($calcMedian) {
             if (empty($stockList)) return null;
-            $totalHistMc = 0; $totalEq = 0;
-            foreach ($stockList as $st) {
-                $pbv = $st['pbv'] ?? null;
-                $eq = $st['eq'] ?? null;
-                if ($eq !== null && $eq > 0 && $pbv !== null && $pbv > 0.05 && $pbv < 30) {
-                    $totalHistMc += $pbv * $eq;
-                    $totalEq += $eq;
-                }
-            }
-            if ($totalEq > 0 && $totalHistMc > 0) {
-                $res = $totalHistMc / $totalEq;
-                if ($res >= 0.1 && $res <= 30.0) return round($res, 2);
-            }
             $pbvs = array_filter(array_column($stockList, 'pbv'), fn($x) => $x !== null && $x > 0.05 && $x < 30);
             return $calcMedian($pbvs, 1);
         };
@@ -1572,6 +1601,11 @@ class BuildTerminalDataCommand extends Command
             '2026-03-31' => 12.55, '2026-06-30' => 12.85, '2026-09-30' => 12.99, '2026-12-31' => 12.99,
         ];
 
+        if (!empty($maxDate) && !in_array($maxDate, $indPeriods)) {
+            $indPeriods[] = $maxDate;
+            sort($indPeriods);
+        }
+
         $indDataObj = [
             'periods' => $indPeriods,
             'ind' => [],
@@ -1581,6 +1615,20 @@ class BuildTerminalDataCommand extends Command
         foreach ($indPeriods as $p) {
             $calcPe = $calcWeightedPe($rawMkt['pe'][$p] ?? []);
             $finalMarketPe = $officialIdxMarketPe[$p] ?? ($calcPe ? round($calcPe, 2) : 12.0);
+            
+            // [SINKRONISASI PYTHON] Override Market PE dari pe_sektor_harian.csv
+            $monthKey = substr($p, 0, 7);
+            if (isset($pythonSektorMap['pasar']['PASAR'])) {
+                // Cari data tanggal terdekat di bulan ini, atau fallback ke tanggal terdekat sebelumnya
+                $availDates = array_keys($pythonSektorMap['pasar']['PASAR']);
+                sort($availDates);
+                $foundPe = null;
+                foreach ($availDates as $d) {
+                    if ($d <= $p) $foundPe = $pythonSektorMap['pasar']['PASAR'][$d];
+                }
+                if ($foundPe !== null) $finalMarketPe = $foundPe;
+            }
+
             $indDataObj['market']['per'][] = $finalMarketPe;
             $indDataObj['market']['pbv'][] = $calcWeightedPbv($rawMkt['pbv'][$p] ?? []);
         }
@@ -1589,13 +1637,31 @@ class BuildTerminalDataCommand extends Command
             $processed = ['n' => $data['n'], 'lvl' => $data['lvl']];
             foreach ($indPeriods as $p) {
                 $pStocks = $data['stocks'][$p] ?? [];
-                $processed['pe'][] = $calcWeightedPe($pStocks);
+                
+                $finalIndPe = $calcWeightedPe($pStocks);
+                // [SINKRONISASI PYTHON] Override Sector & Sub-Industry PE dari pe_sektor_harian.csv
+                $dict = $pythonSektorMap['sektor'][$key] 
+                     ?? ($pythonSektorMap['subindustri'][$key] 
+                     ?? ($pythonSektorMap['sektor'][ucwords(strtolower($key))] 
+                     ?? ($pythonSektorMap['subindustri'][ucwords(strtolower($key))] ?? null)));
+                if ($dict) {
+                    $availDates = array_keys($dict);
+                    sort($availDates);
+                    $foundPe = null;
+                    foreach ($availDates as $d) {
+                        if ($d <= $p) $foundPe = $dict[$d];
+                    }
+                    if ($foundPe !== null) $finalIndPe = $foundPe;
+                }
+
+                $processed['pe'][] = $finalIndPe;
                 $processed['pbv'][] = $calcWeightedPbv($pStocks);
                 $processed['eps'][] = $calcMedian($data['eps'][$p] ?? [], 1);
                 $processed['der'][] = $calcMedian($data['der'][$p] ?? [], 1);
                 $processed['bv'][] = $calcMedian($data['bv'][$p] ?? [], 1);
             }
             $indDataObj['ind'][$key] = $processed;
+            $indDataObj['ind'][strtoupper($key)] = $processed;
         }
 
         // Sector Indexing
@@ -1684,11 +1750,30 @@ class BuildTerminalDataCommand extends Command
             ];
         }
 
+        // [PE DAILY TERPISAH] P/E harian pasar/sektor/subindustri langsung dari pe_sektor_harian.csv,
+        // disejajarkan dengan $dates (forward-fill). JS cukup membaca, tanpa sintesis ulang.
+        $peDaily = ['dates' => array_values($dates), 'pasar' => [], 'sektor' => [], 'subindustri' => []];
+        foreach ($pythonSektorMap as $jenis => $groups) {
+            if (!isset($peDaily[$jenis])) continue;
+            foreach ($groups as $kelompok => $byDate) {
+                $series = [];
+                $last = null;
+                foreach ($dates as $d) {
+                    $k = substr((string)$d, 0, 10);
+                    if (isset($byDate[$k])) $last = round((float)$byDate[$k], 2);
+                    $series[] = $last;
+                }
+                $peDaily[$jenis][$kelompok] = $series;
+            }
+        }
+
         $corePayload = [
             'iss' => $issList,
+            'PE_DAILY' => $peDaily,
             'DATES' => $dates,
             'INDDATA' => $indDataObj,
             'IDXDATA' => $idxDataObj,
+            'PYTHON_EPS' => $pythonEpsMap,
             'updated_at' => date('Y-m-d H:i:s'),
         ];
 
@@ -1709,6 +1794,9 @@ class BuildTerminalDataCommand extends Command
                     }
                     if (!$found) $existingDb['iss'][] = $newIss;
                 }
+                // Pastikan PYTHON_EPS disuntikkan bahkan saat update single ticker
+                $existingDb['PYTHON_EPS'] = $pythonEpsMap;
+                $existingDb['PE_DAILY'] = $peDaily;
                 $existingDb['updated_at'] = date('Y-m-d H:i:s');
                 $coreJsContent = "window.__TERMINAL_DB = " . json_encode($existingDb, JSON_UNESCAPED_SLASHES) . ";\n";
                 file_put_contents($dataPath, $coreJsContent);

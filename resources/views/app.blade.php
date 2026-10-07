@@ -24,13 +24,11 @@
             $seoKeywords = $meta['keywords'] ?? null;
 
             $rawCanonical = !empty($meta['canonical']) ? $meta['canonical'] : request()->url();
-            if (str_starts_with($rawCanonical, 'http://researchavenir.com')) {
-                $rawCanonical = str_replace('http://researchavenir.com', 'https://researchavenir.com', $rawCanonical);
-            }
-            $canonicalUrl = rtrim($rawCanonical, '/');
-            if ($canonicalUrl === 'https://researchavenir.com') {
-                $canonicalUrl = 'https://researchavenir.com/';
-            }
+            // Normalisasi ke domain kanonis https://researchavenir.com (tanpa www & tanpa query string)
+            $cleanCanonical = preg_replace('#^https?://(www\.)?researchavenir\.com#i', 'https://researchavenir.com', $rawCanonical);
+            $parsedUrl = parse_url($cleanCanonical);
+            $path = $parsedUrl['path'] ?? '/';
+            $canonicalUrl = 'https://researchavenir.com' . (rtrim($path, '/') ?: '/');
 
             $ogTitle = !empty($meta['og_title']) ? $meta['og_title'] : $seoTitle;
             $ogDesc = !empty($meta['og_description']) ? $meta['og_description'] : $seoDesc;
@@ -55,6 +53,14 @@
 
         <!-- Robots Meta Tag -->
         <meta name="robots" content="{{ $robotsContent }}">
+
+        <!-- GEO & Local Targeting Tags for Indonesia -->
+        <meta name="geo.region" content="ID-JK">
+        <meta name="geo.placename" content="Jakarta, Indonesia">
+        <meta name="geo.position" content="-6.2088;106.8456">
+        <meta name="ICBM" content="-6.2088, 106.8456">
+        <meta name="language" content="id-ID">
+        <meta http-equiv="content-language" content="id-ID">
 
         <!-- Primary Meta Tags -->
         <meta name="title" content="{{ $seoTitle }}">

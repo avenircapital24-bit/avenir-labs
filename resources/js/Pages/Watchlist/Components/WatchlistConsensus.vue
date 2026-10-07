@@ -276,17 +276,17 @@ const hasConsensus = computed(() =>
     flex-wrap: wrap;
 }
 .sechd h2 {
-    font-size: 24px;
+    font-size: 15px;
     font-weight: 700;
-    letter-spacing: 0;
+    letter-spacing: -.01em;
     color: #EAEAE7;
 }
 .sechd .s {
-    font-size: 12px;
+    font-size: 11.5px;
     color: #7C7C76;
 }
 .konsnote {
-    font-size: 14px;
+    font-size: 11.5px;
     line-height: 1.6;
     color: #B6B6B0;
     background: #101010;
@@ -320,7 +320,7 @@ const hasConsensus = computed(() =>
     justify-content: space-between;
     gap: 8px;
 }
-.tkr { color: #EAEAE7; font-weight: 700; font-size: 14px; font-family: var(--font-mono); }
+.tkr { color: #EAEAE7; font-weight: 700; font-size: 12.5px; }
 
 .conf {
     display: inline-flex;
@@ -340,7 +340,7 @@ const hasConsensus = computed(() =>
 .conf.neg { background: rgba(226, 112, 92, 0.12); border-color: rgba(226,112,92,.4); color: #E2705C; }
 
 .kn {
-    font-size: 12px;
+    font-size: 10.5px;
     color: #565651;
     margin-top: 3px;
     overflow: hidden;
@@ -353,13 +353,13 @@ const hasConsensus = computed(() =>
     gap: 9px;
     margin-top: 8px;
 }
-.kp .v { font-size: 17px; font-weight: 700; color: #EAEAE7; font-family: var(--font-mono, 'IBM Plex Mono', monospace); }
+.kp .v { font-size: 17px; font-weight: 700; color: #EAEAE7; }
 .kp span:last-child { font-size: 12px; font-weight: 600; }
 .up { color: #46C46E; }
 .dn { color: #E2705C; }
 
 .kentry {
-    font-size: 12px;
+    font-size: 9.5px;
     color: #7C7C76;
     margin-top: 7px;
     line-height: 1.5;
@@ -378,7 +378,7 @@ const hasConsensus = computed(() =>
     display: flex;
     align-items: center;
     gap: 7px;
-    font-size: 14px;
+    font-size: 10.5px;
 }
 .lk {
     color: #7C7C76;
@@ -422,7 +422,7 @@ const hasConsensus = computed(() =>
 }
 
 .kres {
-    font-size: 12px;
+    font-size: 10px;
     color: #7C7C76;
     margin-top: 8px;
     padding-top: 7px;
@@ -430,7 +430,7 @@ const hasConsensus = computed(() =>
 }
 
 .ks {
-    font-size: 12px;
+    font-size: 10px;
     color: #7C7C76;
     margin-top: 8px;
     line-height: 1.5;

@@ -117,6 +117,38 @@ const loadMore = () => { visibleCount.value += 6; };
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://researchavenir.com/artikel" />
     <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- GEO Tags -->
+    <meta name="geo.region" content="ID-JK" />
+    <meta name="geo.placename" content="Jakarta, Indonesia" />
+    <meta name="geo.position" content="-6.2088;106.8456" />
+    <meta name="ICBM" content="-6.2088, 106.8456" />
+    <meta name="language" content="id-ID" />
+
+    <!-- Schema.org CollectionPage (GEO) -->
+    <component :is="'script'" type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      "@id": "https://researchavenir.com/artikel#webpage",
+      "url": "https://researchavenir.com/artikel",
+      "name": "Artikel & Insight Pasar Modal | Avenir Research",
+      "description": "Publikasi artikel, analisis fundamental emiten BEI, dan insight strategi investasi saham Indonesia.",
+      "inLanguage": "id-ID",
+      "isPartOf": {
+        "@type": "WebSite",
+        "@id": "https://researchavenir.com/#website",
+        "name": "Avenir Research",
+        "url": "https://researchavenir.com"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "Avenir Research",
+        "url": "https://researchavenir.com",
+        "logo": "https://researchavenir.com/favicon.png"
+      }
+    }
+    </component>
   </Head>
 
   <div class="avenir-v2 min-h-[100dvh] overflow-x-clip bg-brand-paper text-brand-ink antialiased">
@@ -129,7 +161,7 @@ const loadMore = () => { visibleCount.value += 6; };
         <div class="lg:col-start-1 lg:row-start-1 lg:self-center">
           <p class="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-brand-emerald">Jurnal Avenir</p>
           <h1 class="mt-3 max-w-[10ch] text-[clamp(2.8rem,7vw,6.8rem)] font-black leading-[0.9] tracking-[-0.065em] text-brand-ink">
-            Baca Pasar Lebih Utuh.
+            Baca pasar lebih utuh.
           </h1>
           <p class="mt-6 max-w-[54ch] text-[15px] leading-7 text-brand-muted">
             Analisis, edukasi investasi, dan perspektif untuk memberi konteks sebelum Anda mengambil keputusan.

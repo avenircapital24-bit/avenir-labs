@@ -235,8 +235,8 @@ const handlePrint = () => {
     background: #0A0A0A;
     min-height: 100vh;
     color: #EAEAE7;
-    font-family: var(--font-sans, Arimo, Arial, sans-serif);
-    font-size: 14px;
+    font-family: Arial, Arimo, 'Liberation Sans', sans-serif;
+    font-size: 13px;
     -webkit-font-smoothing: antialiased;
 }
 .wrap {
@@ -266,9 +266,9 @@ const handlePrint = () => {
     color: #46C46E;
 }
 .arsip {
-    background: rgba(62, 168, 217, 0.12);
-    border: 1px solid rgba(62, 85, 217, 0.32);
-    color: rgb(62, 85, 217);
+    background: rgba(217, 155, 62, 0.12);
+    border: 1px solid rgba(217, 155, 62, 0.32);
+    color: #D99B3E;
     font-size: 12px;
     line-height: 1.6;
     padding: 12px 16px;
@@ -286,9 +286,9 @@ const handlePrint = () => {
     flex-wrap: wrap;
 }
 .sechd h2 {
-    font-size: 24px;
+    font-size: 15px;
     font-weight: 700;
-    letter-spacing: 0;
+    letter-spacing: -.01em;
     color: #EAEAE7;
 }
 .sechd .s {

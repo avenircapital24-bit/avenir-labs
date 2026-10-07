@@ -171,8 +171,8 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
       <header class="grid gap-8 border-b border-brand-border px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-[minmax(0,1.9fr)_minmax(260px,0.78fr)] lg:items-stretch lg:gap-16 lg:px-12 lg:py-20">
         <div class="lg:col-start-1 lg:row-start-1 lg:self-center">
           <p class="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-brand-emerald">Avenir newsroom</p>
-          <h1 class="max-w-[16ch] text-[clamp(2.8rem,7vw,6.8rem)] font-black leading-[0.9] tracking-[-0.065em] text-brand-ink">
-            Berita Pasar, Tanpa Kebisingan.
+          <h1 class="max-w-[12ch] text-[clamp(2.8rem,7vw,6.8rem)] font-black leading-[0.9] tracking-[-0.065em] text-brand-ink">
+            Berita pasar, tanpa kebisingan.
           </h1>
           <p class="mt-6 max-w-[54ch] text-[15px] leading-7 text-brand-muted">
             Perkembangan emiten, ekonomi, dan pasar modal yang dipilih untuk membantu Anda memahami apa yang berubah.
