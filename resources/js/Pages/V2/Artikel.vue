@@ -161,7 +161,7 @@ const loadMore = () => { visibleCount.value += 6; };
         <div class="lg:col-start-1 lg:row-start-1 lg:self-center">
           <p class="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-brand-emerald">Jurnal Avenir</p>
           <h1 class="mt-3 max-w-[10ch] text-[clamp(2.8rem,7vw,6.8rem)] font-black leading-[0.9] tracking-[-0.065em] text-brand-ink">
-            Baca pasar lebih utuh.
+            Baca Pasar Lebih Utuh.
           </h1>
           <p class="mt-6 max-w-[54ch] text-[15px] leading-7 text-brand-muted">
             Analisis, edukasi investasi, dan perspektif untuk memberi konteks sebelum Anda mengambil keputusan.

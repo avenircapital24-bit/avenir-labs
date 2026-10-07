@@ -18,7 +18,9 @@ import NewMarketStrip from '@/Components/NewMarketStrip.vue';
 
 const props = defineProps({
   researches: { type: Array, default: () => [] },
+  hasResearchAccess: { type: Boolean, default: false },
   unlockedTickers: { type: Array, default: () => [] },
+  trialResearchIds: { type: Array, default: () => [] },
 });
 
 const page = usePage();
@@ -68,8 +70,8 @@ const filteredResearches = computed(() => {
       return true;
     })
     .sort((first, second) => {
-      const firstDate = new Date(first.created_at || first.date || 0).getTime();
-      const secondDate = new Date(second.created_at || second.date || 0).getTime();
+      const firstDate = new Date(first.date || first.created_at || 0).getTime();
+      const secondDate = new Date(second.date || second.created_at || 0).getTime();
       return sortOrder.value === 'Terbaru' ? secondDate - firstDate : firstDate - secondDate;
     });
 });
@@ -120,7 +122,23 @@ const formatDate = (item) => {
   if (Number.isNaN(date.getTime())) return value;
   return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
 };
-const isUnlocked = (item) => !item?.is_premium || props.unlockedTickers.includes(item?.ticker);
+const isUnlocked = (item) => {
+  if (!item?.is_premium) return true;
+  if (props.hasResearchAccess) return true;
+  if (isTrial.value) return props.trialResearchIds.includes(Number(item?.id));
+  if (props.unlockedTickers.includes(item?.ticker)) return true;
+  return false;
+};
+const reportAccessLabel = (item) => {
+  if (
+    item?.is_premium
+    && isTrial.value
+    && !props.trialResearchIds.includes(Number(item.id))
+  ) {
+    return 'Premium';
+  }
+  return isUnlocked(item) ? 'Akses terbuka' : 'Premium';
+};
 const selectSector = (sector) => {
   selectedSector.value = sector;
   currentPage.value = 1;

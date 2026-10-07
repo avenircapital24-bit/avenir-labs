@@ -178,16 +178,28 @@ class HomeController extends Controller
 
             return $r;
         });
-        $unlockedTickers = auth()->check()
+        $user = auth()->user();
+        $isActiveTrial = $user
+            && $user->activeSubscriptionPackageId() === 'trial'
+            && $user->hasActivePremium()
+            && ! $user->hasAnyRole(['admin', 'tim_internal'])
+            && ! ($user->hasRole('mitra') && $user->partner && $user->partner->is_verified);
+        $hasResearchAccess = (bool) ($user && ! $isActiveTrial && $user->hasAccessTo('research_desk'));
+        $unlockedTickers = $user
             ? \Illuminate\Support\Facades\DB::table('unlocked_research')
-                ->where('user_id', auth()->id())
+                ->where('user_id', $user->id)
                 ->pluck('ticker')
                 ->toArray()
+            : [];
+        $trialResearchIds = $isActiveTrial
+            ? $this->getTrialResearchIds()
             : [];
 
         return Inertia::render('V2/Dashboard', [
             'researches' => $researches,
-            'unlockedTickers' => $unlockedTickers
+            'hasResearchAccess' => $hasResearchAccess,
+            'unlockedTickers' => $unlockedTickers,
+            'trialResearchIds' => $trialResearchIds,
         ])->withViewData([
                     'meta' => [
                         'title' => 'Katalog Riset | Avenir Research',
@@ -227,27 +239,26 @@ class HomeController extends Controller
 
         // Cek apakah user punya akses
         $isSubscriber = false;
-        $isUnlocked = false;
+        $isUnlocked = ! $research->is_premium;
         if (auth()->check()) {
-            $profile = \Illuminate\Support\Facades\DB::table('user_profiles')
-                ->where('user_id', auth()->id())
-                ->first();
-            if (auth()->user()->hasAccessTo('research_desk')) {
+            $user = auth()->user();
+            $isActiveTrial = $user->activeSubscriptionPackageId() === 'trial'
+                && $user->hasActivePremium()
+                && ! $user->hasAnyRole(['admin', 'tim_internal'])
+                && ! ($user->hasRole('mitra') && $user->partner && $user->partner->is_verified);
+
+            if (! $isActiveTrial && $user->hasAccessTo('research_desk')) {
                 $isSubscriber = true;
                 $isUnlocked = true;
-            }
-            if (!$isUnlocked && $research->ticker) {
+            } elseif (! $isActiveTrial && $research->is_premium && $research->ticker) {
                 $isUnlocked = \Illuminate\Support\Facades\DB::table('unlocked_research')
-                    ->where('user_id', auth()->id())
+                    ->where('user_id', $user->id)
                     ->where('ticker', $research->ticker)
                     ->exists();
             }
 
-            // Trial limit: non-subscriber only gets access to N newest research
-            if (!$isSubscriber && !$isUnlocked) {
-                $trialLimit = (int) \App\Models\Setting::getValue('trial_riset_limit', 3);
-                $allowedIds = Research::orderByDesc('date')->take($trialLimit)->pluck('id');
-                $isUnlocked = $allowedIds->contains($research->id);
+            if ($isActiveTrial && $research->is_premium) {
+                $isUnlocked = in_array((int) $research->id, $this->getTrialResearchIds(), true);
             }
         }
 
@@ -1337,6 +1348,27 @@ class HomeController extends Controller
     }
 
     /**
+     * Resolve the premium PDF reports available during a trial.
+     *
+     * @return array<int, int>
+     */
+    private function getTrialResearchIds(): array
+    {
+        $trialLimit = max(0, (int) \App\Models\Setting::getValue('trial_riset_limit', 3));
+
+        return Research::where('is_premium', true)
+            ->whereNotNull('pdf_path')
+            ->where('pdf_path', '!=', '')
+            ->orderByRaw("COALESCE(NULLIF(date, ''), created_at) DESC")
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->take($trialLimit)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    /**
      * Download Katalog PDF with Watermark
      */
     public function downloadKatalogPdf($id)
@@ -1347,13 +1379,26 @@ class HomeController extends Controller
         $isUnlocked = false;
 
         if (auth()->check()) {
-            if (auth()->user()->hasAccessTo('research_desk')) {
+            $user = auth()->user();
+            $isActiveTrial = $user->activeSubscriptionPackageId() === 'trial'
+                && $user->hasActivePremium()
+                && ! $user->hasAnyRole(['admin', 'tim_internal'])
+                && ! ($user->hasRole('mitra') && $user->partner && $user->partner->is_verified);
+
+            if ($isActiveTrial && $research->is_premium) {
+                $isUnlocked = in_array((int) $research->id, $this->getTrialResearchIds(), true);
+            } elseif (! $isActiveTrial && $user->hasAccessTo('research_desk')) {
                 $isSubscriber = true;
                 $isUnlocked = true;
+            } elseif (! $isActiveTrial && $research->is_premium && $research->ticker) {
+                $isUnlocked = \Illuminate\Support\Facades\DB::table('unlocked_research')
+                    ->where('user_id', $user->id)
+                    ->where('ticker', $research->ticker)
+                    ->exists();
             }
         }
 
-        if ($research->is_paid && !$isSubscriber && !$isUnlocked) {
+        if ($research->is_premium && !$isSubscriber && !$isUnlocked) {
             abort(403, 'Anda belum memiliki akses untuk mengunduh laporan ini.');
         }
 
@@ -1475,4 +1520,3 @@ class HomeController extends Controller
         return \Inertia\Inertia::render('V2/KodeEtikAnalis', compact('meta'));
     }
 }
-
