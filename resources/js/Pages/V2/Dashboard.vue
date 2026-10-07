@@ -18,7 +18,7 @@ import NewMarketStrip from '@/Components/NewMarketStrip.vue';
 
 const props = defineProps({
   researches: { type: Array, default: () => [] },
-  unlockedTickers: { type: Array, default: () => [] },
+  hasResearchAccess: { type: Boolean, default: false },
   trialResearchIds: { type: Array, default: () => [] },
 });
 
@@ -123,8 +123,8 @@ const formatDate = (item) => {
 };
 const isUnlocked = (item) => {
   if (!item?.is_premium) return true;
+  if (props.hasResearchAccess) return true;
   if (isTrial.value) return props.trialResearchIds.includes(Number(item?.id));
-  if (props.unlockedTickers.includes(item?.ticker)) return true;
   return false;
 };
 const reportAccessLabel = (item) => {
