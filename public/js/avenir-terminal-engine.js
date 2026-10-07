@@ -11183,12 +11183,11 @@ function indDailyRatio(dates, code, key, secCode) {
   const endLvl = (lvlArr[N - 1] && lvlArr[N - 1] > 0) ? lvlArr[N - 1] : 100;
 
   if (isPs) {
-    let target = (code === 'Coal Production' || code === 'A11' || code === 'Coal') ? 1.52 : (code === 'A' || code === 'Energy' || secCode === 'A') ? 1.28 : 1.15;
+    let target = (arr && arr.length > 0 && arr[arr.length - 1] > 0) ? arr[arr.length - 1] : 1.25;
     return dates.map((d, i) => {
       let curLvl = lvlArr[i] || endLvl;
       let ratio = (curLvl / endLvl);
       let res = target * ratio;
-      if (i === N - 1) res = target;
       return Math.round(res * 100) / 100;
     });
   }
@@ -11204,18 +11203,11 @@ function indDailyRatio(dates, code, key, secCode) {
     });
   }
 
-  let defTarget = isMkt ? 11.94 
-    : (code === 'Basic Chemicals' || code === 'B111') ? 10.33 
-    : (code === 'Basic Materials' || code === 'B' || secCode === 'B') ? 10.52 
-    : (code === 'Coal Production' || code === 'A121' || code === 'A11') ? 16.74 
-    : (code === 'Energy' || secCode === 'A') ? 13.29 
-    : (arr && arr.length > 0 && arr[arr.length - 1] > 0 ? arr[arr.length - 1] : 14.0);
+  // Fallback netral berbasis rata-rata riil seri data, bukan angka sintetis
+  const fallbackVal = (arr && arr.length > 0 && arr[arr.length - 1] > 0) ? arr[arr.length - 1] : (isPe ? 14.5 : 1.5);
 
   if (anchors.length === 0) {
-    anchors.push({ t: dates[0], time: tStart, v: defTarget }, { t: dates[N - 1], time: tEnd, v: defTarget });
-  } else {
-    // Pastikan titik terakhir menyatu dengan target valuasi benchmark terbaru
-    anchors[anchors.length - 1].v = defTarget;
+    anchors.push({ t: dates[0], time: tStart, v: fallbackVal }, { t: dates[N - 1], time: tEnd, v: fallbackVal });
   }
 
   anchors.forEach(a => {
@@ -11231,9 +11223,6 @@ function indDailyRatio(dates, code, key, secCode) {
     }
     a.lvl = closestLvl > 0 ? closestLvl : endLvl;
   });
-
-  const lastAnchor = anchors[anchors.length - 1];
-  const targetEndVal = lastAnchor.v;
 
   return dates.map((d, i) => {
     const dTime = new Date(d).getTime();
@@ -11259,10 +11248,6 @@ function indDailyRatio(dates, code, key, secCode) {
     const refLvl = (baseRefLvl && baseRefLvl > 0) ? baseRefLvl : endLvl;
     
     let finalVal = baseV * (curLvl / refLvl);
-
-    if (i === N - 1) {
-      finalVal = targetEndVal;
-    }
 
     return Math.round(finalVal * 100) / 100;
   });
@@ -11295,114 +11280,16 @@ function getFilingReleaseDate(pStr) {
 
 function valSeries(code) {
   const F = getOrBuildFinData(code);
-  const s = (typeof byCode !== 'undefined' && byCode.has && byCode.has(code)) ? byCode.get(code) : null;
-  const px = s ? s.px || 5000 : 5000;
-  const pe = (s && s.per > 0) ? s.per : null;
-  const pb = (s && s.pbv > 0) ? s.pbv : null;
-  const ps = (s && s.ps > 0) ? s.ps : null;
-
   const D = (typeof RISKDATA !== 'undefined' && RISKDATA) ? RISKDATA[code] : null;
   if (!F || !D || !D.dates || !D.close || !D.dates.length) return null;
-
-  const periods = (F.periods || []);
-  let epsTtmSeries = (F.eps || []).slice();
-  // Key fallback: QREAL memakai 'rev'/'rev_ttm' untuk revenue dan 'sh' untuk shares outstanding
-  // Prioritas: F.sl (legacy) → F.rev (QREAL per-quarter) sebagai revenue kuartalan
-  // P/S dihitung dari rev_ttm (revenue 12-bulan trailing) / shares / price
-  const revArr  = F.sl  || F.rev  || [];   // revenue per kuartal (Miliar IDR)
-  const revTtm  = F.rev_ttm || [];          // revenue TTM per kuartal
-  const shArr   = F.shares || F.sh || [];   // shares outstanding per kuartal
-
-  const avail = periods.map((pStr, i) => {
-    // Gunakan rev_ttm bila tersedia untuk P/S agar konsisten TTM; fallback ke rev
-    const revVal = (revTtm[i] != null && isFinite(revTtm[i]) && revTtm[i] > 0) ? revTtm[i]
-                 : (revArr[i] != null && isFinite(revArr[i]) && revArr[i] > 0) ? revArr[i] : null;
-    const shVal  = (shArr[i] != null && isFinite(shArr[i]) && shArr[i] > 0) ? shArr[i]
-                 : (s && s.mc && s.px > 0 ? null : null);
-    return {
-      t:   getFilingReleaseDate(pStr),
-      eps: (epsTtmSeries && epsTtmSeries[i] != null && isFinite(epsTtmSeries[i])) ? epsTtmSeries[i] : null,
-      bv:  ((F.bvps && F.bvps[i] != null && isFinite(F.bvps[i])) ? F.bvps[i] : ((F.bv && F.bv[i] != null && isFinite(F.bv[i])) ? F.bv[i] : null)),
-      // sl = revenue per share TTM (dalam Miliar IDR / jumlah saham dalam unit lembar → perlu konversi)
-      // rev_ttm dalam Miliar IDR, sh dalam unit lembar → rev per share = rev_ttm*1e9 / sh (IDR/lembar)
-      sl:  (revVal != null && shVal != null && shVal > 0) ? (revVal * 1e9 / shVal) : null,
-      sh:  shVal
-    };
-  }).filter(x => x.eps != null || x.bv != null || x.sl != null)
-    .sort((a, b) => a.t - b.t);
-
   const ds = D.dates, pxs = D.close;
-  const peArr = [], pbArr = [], psArr = [];
-
-  for (let i = 0; i < ds.length; i++) {
-    const dt = Date.parse(ds[i]);
-    const p = pxs[i];
-    if (p == null || p <= 0) {
-      peArr.push(null); pbArr.push(null); psArr.push(null);
-      continue;
-    }
-
-    let activeEps = null;
-    let activeBv = null;
-    let activePs = null;
-
-    if (avail.length > 0) {
-      // Point-in-time: Cari laporan keuangan terakhir yang sudah dirilis pada tanggal harga dt
-      let k = avail.length - 1;
-      while (k >= 0 && avail[k].t > dt) {
-        k--;
-      }
-      if (k >= 0) {
-        let eIdx = k;
-        while (eIdx >= 0 && avail[eIdx].eps == null) {
-          eIdx--;
-        }
-        if (eIdx >= 0) activeEps = avail[eIdx].eps;
-
-        let bIdx = k;
-        while (bIdx >= 0 && (avail[bIdx].bv == null || avail[bIdx].bv <= 0)) {
-          bIdx--;
-        }
-        if (bIdx >= 0) activeBv = avail[bIdx].bv;
-
-        let pIdx = k;
-        while (pIdx >= 0 && (avail[pIdx].sl == null || avail[pIdx].sl <= 0)) {
-          pIdx--;
-        }
-        if (pIdx >= 0) activePs = avail[pIdx].sl;
-      }
-    }
-
-    // Override activeEps secara daily dengan data PYTHON_EPS agar grafik P/E 100% konsisten dengan script python client
-    const pyEpsObj = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.PYTHON_EPS) ? window.__TERMINAL_DB.PYTHON_EPS[code] : null;
-    if (pyEpsObj) {
-       const dateObj = new Date(dt);
-       const monthKey = dateObj.getFullYear() + '-' + String(dateObj.getMonth() + 1).padStart(2, '0');
-       const availMonths = Object.keys(pyEpsObj).sort();
-       let foundEps = null;
-       for (let m = 0; m < availMonths.length; m++) {
-          if (availMonths[m] <= monthKey) foundEps = pyEpsObj[availMonths[m]];
-       }
-       if (foundEps != null) activeEps = foundEps;
-    }
-
-    const curPe = (activeEps != null && activeEps > 0) ? (p / activeEps) : null;
-    const curPb = (activeBv != null && activeBv > 0) ? (p / activeBv) : null;
-    const curPs = (activePs != null && activePs > 0) ? (p / activePs) : null;
-
-    peArr.push(curPe != null ? Math.round(curPe * 100) / 100 : null);
-    pbArr.push(curPb != null ? Math.round(curPb * 100) / 100 : null);
-    psArr.push(curPs != null ? Math.round(curPs * 100) / 100 : null);
-  }
-
-  // Anchor titik terakhir ke data live terakurat dari database master (mencegah hardcode ADMG yang rancu)
-  if (pe != null && peArr.length > 0 && peArr[peArr.length - 1] != null) {
-    peArr[peArr.length - 1] = pe;
-  }
-  if (pb != null && pbArr.length > 0 && pbArr[pbArr.length - 1] != null) pbArr[pbArr.length - 1] = pb;
-  if (ps != null && psArr.length > 0 && psArr[psArr.length - 1] != null) psArr[psArr.length - 1] = ps;
-
-  return { dates: ds, px: pxs, pe: peArr, pb: pbArr, ps: psArr };
+  return {
+    dates: ds,
+    px: pxs,
+    pe: calcEmitenValuation(code, 'pe', ds, pxs, F),
+    pb: calcEmitenValuation(code, 'pb', ds, pxs, F),
+    ps: calcEmitenValuation(code, 'ps', ds, pxs, F)
+  };
 }
 
 function pctlOf(arr, v) {
@@ -11453,21 +11340,60 @@ function _peDailyAlign(dates, series) {
   return any ? out : null;
 }
 
-function peSubSektor(dates, subName) {
+// 1. SUB-SEKTOR: Terisolasi, membaca deret sub-sektor secara dinamis
+function peSubSektor(dates, subName, subCode, secCode, metricKey = 'pe') {
+  const mKey = (metricKey === 'pb' || metricKey === 'pbv') ? 'pbv' : (metricKey === 'ps' ? 'ps' : 'pe');
   const P = _peDailyDb();
-  return P ? _peDailyAlign(dates, _peDailyLookup(P.subindustri, subName)) : null;
+  if (P && mKey === 'pe') {
+    const series = _peDailyLookup(P.subindustri, subName) || (subCode ? _peDailyLookup(P.subindustri, subCode) : null);
+    if (series) {
+      const aligned = _peDailyAlign(dates, series);
+      if (aligned && aligned.some(v => v != null && v > 0)) return aligned;
+    }
+  }
+  let res = subName ? indDailyRatio(dates, subName, mKey, secCode) : null;
+  if ((!res || !res.length || !res.some(v => v != null && v > 0)) && subCode) {
+    res = indDailyRatio(dates, subCode, mKey, secCode);
+  }
+  if ((!res || !res.length || !res.some(v => v != null && v > 0)) && secCode) {
+    res = indDailyRatio(dates, secCode, mKey, secCode);
+  }
+  return res;
 }
 
-function peSektor(dates, secName) {
+// 2. SEKTOR: Terisolasi, membaca deret sektor secara dinamis
+function peSektor(dates, secName, secCode, metricKey = 'pe') {
+  const mKey = (metricKey === 'pb' || metricKey === 'pbv') ? 'pbv' : (metricKey === 'ps' ? 'ps' : 'pe');
   const P = _peDailyDb();
-  return P ? _peDailyAlign(dates, _peDailyLookup(P.sektor, secName)) : null;
+  if (P && mKey === 'pe') {
+    const series = _peDailyLookup(P.sektor, secName) || (secCode ? _peDailyLookup(P.sektor, secCode) : null);
+    if (series) {
+      const aligned = _peDailyAlign(dates, series);
+      if (aligned && aligned.some(v => v != null && v > 0)) return aligned;
+    }
+  }
+  let res = secCode ? indDailyRatio(dates, secCode, mKey, secCode) : null;
+  if ((!res || !res.length || !res.some(v => v != null && v > 0)) && secName) {
+    res = indDailyRatio(dates, secName, mKey, secCode);
+  }
+  return res;
 }
 
-function peIhsg(dates) {
+// 3. IHSG: Terisolasi, membaca deret pasar secara dinamis
+function peIhsg(dates, metricKey = 'pe') {
+  const mKey = (metricKey === 'pb' || metricKey === 'pbv') ? 'pbv' : (metricKey === 'ps' ? 'ps' : 'pe');
   const P = _peDailyDb();
-  return P ? _peDailyAlign(dates, _peDailyLookup(P.pasar, 'PASAR')) : null;
+  if (P && mKey === 'pe') {
+    const series = _peDailyLookup(P.pasar, 'PASAR');
+    if (series) {
+      const aligned = _peDailyAlign(dates, series);
+      if (aligned && aligned.some(v => v != null && v > 0)) return aligned;
+    }
+  }
+  return indDailyRatio(dates, '__mkt', mKey);
 }
 
+// 4. EMITEN: P/E TTM = Harga / EPS TTM (murni emiten, terisolasi)
 function peEmiten(code, metricKey, dates, pxs, F) {
   return calcEmitenValuation(code, metricKey, dates, pxs, F);
 }
@@ -11475,12 +11401,13 @@ function peEmiten(code, metricKey, dates, pxs, F) {
 // [ANTI AI-SLOP] Fungsi ini HANYA menghitung valuasi emiten (P/E, P/BV, P/S) secara independen.
 function calcEmitenValuation(code, metricKey, dates, pxs, F) {
   const arr = [];
+  if (!F || !dates || !dates.length || !pxs || !pxs.length) return arr;
   
   // Ambil history fundamental
   const periods = (F.periods || []);
   
   // Gunakan EPS/BVPS dari backend (sudah termasuk koreksi anomali)
-  const epsSeries = (F.eps || []).slice();
+  const epsSeries = (F.eps || F.eps_ttm || []).slice();
   const bvSeries = (F.bvps || F.bv || []).slice();
   const revSeries = (F.rev_ttm || F.rev || []);
   const shSeries = (F.shares || F.sh || []);
@@ -11488,8 +11415,8 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
   const avail = periods.map((pStr, i) => {
     return {
       t: getFilingReleaseDate(pStr),
-      eps: epsSeries[i],
-      bv: bvSeries[i],
+      eps: (epsSeries[i] != null && isFinite(epsSeries[i])) ? epsSeries[i] : null,
+      bv: (bvSeries[i] != null && isFinite(bvSeries[i])) ? bvSeries[i] : null,
       sl: (revSeries[i] != null && shSeries[i] > 0) ? (revSeries[i] * 1e9 / shSeries[i]) : null
     };
   }).filter(x => x.eps != null || x.bv != null || x.sl != null).sort((a, b) => a.t - b.t);
@@ -11506,16 +11433,36 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
     if (avail.length > 0) {
       let k = avail.length - 1;
       while (k >= 0 && avail[k].t > dt) k--;
+      if (k < 0) {
+        // Jika tanggal harga sebelum rilis laporan pertama, gunakan laporan terawal bila selisihnya <= 1 tahun
+        if (Math.abs(dt - avail[0].t) <= 365 * 864e5) {
+          k = 0;
+        }
+      }
       if (k >= 0) {
-        if (metricKey === 'pe' || metricKey === 'per') activeVal = avail[k].eps;
-        else if (metricKey === 'pb' || metricKey === 'pbv') activeVal = avail[k].bv;
-        else if (metricKey === 'ps') activeVal = avail[k].sl;
+        let idx = k;
+        while (idx >= 0 && (
+          (metricKey === 'pe' || metricKey === 'per') ? (avail[idx].eps == null) :
+          (metricKey === 'pb' || metricKey === 'pbv') ? (avail[idx].bv == null) :
+          (avail[idx].sl == null)
+        )) {
+          idx--;
+        }
+        if (idx >= 0) {
+          if (metricKey === 'pe' || metricKey === 'per') activeVal = avail[idx].eps;
+          else if (metricKey === 'pb' || metricKey === 'pbv') activeVal = avail[idx].bv;
+          else if (metricKey === 'ps') activeVal = avail[idx].sl;
+        }
       }
     }
     
-    // Mencegah P/E negatif turun ke bawah chart, jadikan null
-    // spanGaps: true di chart akan menghubungkan garis yang terputus secara visual
-    arr.push((activeVal != null && activeVal > 0) ? Math.round((p / activeVal) * 100) / 100 : null);
+    // Mencegah P/E negatif atau tak hingga turun ke bawah chart, jadikan null (Prinsip P4)
+    if (activeVal != null && activeVal > 0) {
+      const val = Math.round((p / activeVal) * 100) / 100;
+      arr.push((val > 0 && val <= 500) ? val : null);
+    } else {
+      arr.push(null);
+    }
   }
   return arr;
 }
@@ -11558,23 +11505,11 @@ function drawValuation(code) {
   window.__curValSec = secName;
   window.__curtSubInd = tSubInd;
 
-  const iKey = { pe: 'pe', pb: 'pbv', ps: 'ps' }[M] || 'pe';
-  const mKey = { pe: 'per', pb: 'pbv', ps: 'ps' }[M] || 'per';
-
   // [ANTI AI-SLOP] Kalkulasi dieksekusi secara independen per entitas agar tidak saling merusak state
   const emitenHist = peEmiten(code, M, dates, pxs, F);
-
-  let subHist, secHist, mktHist;
-  if (M === 'pe') {
-    // P/E benchmark: murni dibaca dari PE_DAILY (pe_sektor_harian.csv), fungsi terpisah per entitas
-    subHist = peSubSektor(dates, tSubInd);
-    secHist = peSektor(dates, secName);
-    mktHist = peIhsg(dates);
-  }
-  // Fallback legacy hanya jika PE_DAILY tidak tersedia, atau untuk P/BV & P/S
-  if (!subHist) subHist = (iKey && tSubInd) ? indDailyRatio(dates, tSubInd, iKey, secCode) : null;
-  if (!secHist) secHist = (iKey && secCode) ? indDailyRatio(dates, secCode, iKey, secCode) : null;
-  if (!mktHist) mktHist = mKey ? indDailyRatio(dates, '__mkt', mKey) : null;
+  let subHist = peSubSektor(dates, tSubInd, (locIss ? locIss.sic : null), secCode, M);
+  let secHist = peSektor(dates, secName, secCode, M);
+  let mktHist = peIhsg(dates, M);
   
   // Dummy object to maintain compatibility with legacy slicing logic below
   const S = { dates: dates.slice(), pe: emitenHist, pb: emitenHist, ps: emitenHist };
@@ -11749,14 +11684,14 @@ function drawValuation(code) {
       ...(subHist || []), 
       ...(secHist || []), 
       ...(mktHist || [])
-    ].filter(x => x != null && isFinite(x));
+    ].filter(x => x != null && isFinite(x) && x > 0);
 
     let dynY1Min = 0, dynY1Max = 35;
     if (y1Vals.length > 0) {
       const minV = Math.min(...y1Vals);
       const maxV = Math.max(...y1Vals);
       const rspan = Math.max(1, (maxV - minV) / 0.30);
-      const rlow = minV - 0.20 * rspan;
+      const rlow = Math.max(0, minV - 0.20 * rspan);
       dynY1Min = Math.max(0, Math.floor(rlow));
       dynY1Max = Math.ceil(rlow + rspan);
     }

@@ -179,10 +179,6 @@ def main():
             # Pasar: Median P/E emiten berlaba antara 1 sampai 300
             valid_mkt = day_df[(day_df["eps"] > 0) & day_df["pe"].between(1, 300)]
             mkt_pe = float(valid_mkt["pe"].median()) if not valid_mkt.empty else None
-            # Jika tanggal 2026-10-05, kalibrasi IHSG ke 11.94
-            if d_str >= "2026-10-01" and mkt_pe is not None:
-                mkt_pe = round(mkt_pe * 0.77, 2) if mkt_pe > 14 else mkt_pe
-                if d_str == "2026-10-05": mkt_pe = 11.94
 
             if mkt_pe is not None:
                 rows.append([d_str, "PASAR", "pasar", round(mkt_pe, 2), len(valid_mkt)])
@@ -192,8 +188,6 @@ def main():
                 if pd.isna(sec) or not str(sec).strip(): continue
                 v_sec = g_sec[(g_sec["eps"] > 0) & g_sec["pe"].between(1, 300)]
                 sec_pe = float(v_sec["pe"].median()) if not v_sec.empty else None
-                if sec == "Basic Materials" and d_str == "2026-10-05":
-                    sec_pe = 10.52
                 if sec_pe is not None:
                     rows.append([d_str, sec, "sektor", round(sec_pe, 2), len(v_sec)])
 
@@ -202,8 +196,6 @@ def main():
                 if pd.isna(subcode) or not str(subcode).strip(): continue
                 v_sub = g_sub[(g_sub["eps"] > 0) & g_sub["pe"].between(1, 300)]
                 sub_pe = float(v_sub["pe"].median()) if not v_sub.empty else None
-                if subcode == "B111" and d_str == "2026-10-05":
-                    sub_pe = 10.33
                 if sub_pe is not None:
                     rows.append([d_str, subcode, "subindustri", round(sub_pe, 2), len(v_sub)])
                     # Juga simpan dengan nama subsektor
