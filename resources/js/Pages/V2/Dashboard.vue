@@ -70,8 +70,8 @@ const filteredResearches = computed(() => {
       return true;
     })
     .sort((first, second) => {
-      const firstDate = new Date(first.created_at || first.date || 0).getTime();
-      const secondDate = new Date(second.created_at || second.date || 0).getTime();
+      const firstDate = new Date(first.date || first.created_at || 0).getTime();
+      const secondDate = new Date(second.date || second.created_at || 0).getTime();
       return sortOrder.value === 'Terbaru' ? secondDate - firstDate : firstDate - secondDate;
     });
 });

@@ -1359,6 +1359,7 @@ class HomeController extends Controller
         return Research::where('is_premium', true)
             ->whereNotNull('pdf_path')
             ->where('pdf_path', '!=', '')
+            ->orderByRaw("COALESCE(NULLIF(date, ''), created_at) DESC")
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->take($trialLimit)
