@@ -758,15 +758,15 @@ class BuildTerminalDataCommand extends Command
                 } elseif (str_contains($unitLower, 'million') || str_contains($unitLower, 'juta') || $unitLower === 'm') {
                     $rowScale = 1e3; // in million IDR: 1 Miliar = 1,000 Juta, so divide by 1e3 to get Miliar!
                 } elseif ($anchorVal >= 1e15) {
-                    $rowScale = 1e12; // Scaled full IDR (Kuadriliun)
-                } elseif ($anchorVal >= 1e9) {
-                    $rowScale = 1e9;  // Full IDR (>= 1 Miliar Full Rupiah, e.g. BBCA, ASII, KRYA, ZYRX, ZONE)
+                    $rowScale = 1e12; // Scaled full IDR (Kuadriliun -> /1e12 = Miliar, e.g. BBCA 1.4e15 / 1e12 = 1.400.000 Miliar = 1.400 T)
+                } elseif ($anchorVal >= 1e11) {
+                    $rowScale = 1e9;  // Full IDR (>= 100 Miliar Full Rupiah, e.g. AADI 95e12 / 1e9 = 95.000 Miliar = 95 T)
                 } elseif ($anchorVal >= 1e5) {
-                    $rowScale = 1e6;  // Ribuan IDR (1e5 s.d. 1e9, e.g. MERK 988,444,090 Ribu / 1e6 = 988.44 Miliar!)
+                    $rowScale = 1e6;  // Ribuan IDR (1e5 s.d. 1e11, e.g. MERK 988.444.090 s.d. 1.324.073.588 Ribu / 1e6 = 988.44 s.d. 1.324.07 Miliar = 1.32 T!)
                 } elseif ($anchorVal >= 1e3) {
-                    $rowScale = 1e3;  // Jutaan IDR (1e3 s.d. 1e5, e.g. 50,000 Juta / 1e3 = 50.0 Miliar!)
+                    $rowScale = 1e3;  // Jutaan IDR (1e3 s.d. 1e5, e.g. 50.000 Juta / 1e3 = 50.0 Miliar!)
                 } else {
-                    $rowScale = 1.0;  // Miliaran IDR (< 1e3)
+                    $rowScale = 1.0;  // Miliaran IDR (< 1e3, e.g. KLBF 31985.24 Miliar / 1.0 = 31985.24 Miliar!)
                 }
             }
 
