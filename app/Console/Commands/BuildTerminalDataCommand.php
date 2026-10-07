@@ -350,7 +350,7 @@ class BuildTerminalDataCommand extends Command
         // 4. GENERATE CORE DATASET (ISS, INDDATA, IDXDATA)
         if (in_array($targetTab, ['all', 'core', 'idx'])) {
             $this->info("Membangun dataset core (ISS, INDDATA, IDXDATA)...");
-            $this->buildCoreDataset($issList, $indStockMetrics, $datePriceMap, $dates, $targetTicker, $dataPath, $extStorageDir, $pythonEpsMap);
+            $this->buildCoreDataset($issList, $indStockMetrics, $datePriceMap, $dates, $targetTicker, $dataPath, $extStorageDir, $pythonEpsMap, $pythonSektorMap);
         }
 
         // Bersihkan file cache legacy
@@ -1472,7 +1472,8 @@ class BuildTerminalDataCommand extends Command
         ?string $targetTicker,
         string $dataPath,
         string $extStorageDir,
-        array $pythonEpsMap = []
+        array $pythonEpsMap = [],
+        array $pythonSektorMap = []
     ): void {
         $rankList = $issList;
         usort($rankList, fn($a, $b) => ($b['mc'] ?? 0) <=> ($a['mc'] ?? 0));

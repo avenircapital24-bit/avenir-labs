@@ -11391,22 +11391,36 @@ function pctlOf(arr, v) {
 // [ANTI AI-SLOP] Fungsi ini HANYA menghitung valuasi emiten (P/E, P/BV, P/S) secara independen.
 function calcEmitenValuation(code, metricKey, dates, pxs, F) {
   const arr = [];
-  const pyEpsObj = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.PYTHON_EPS) ? window.__TERMINAL_DB.PYTHON_EPS[code] : null;
-  const availMonths = pyEpsObj ? Object.keys(pyEpsObj).sort() : [];
   
   // Ambil history fundamental
   const periods = (F.periods || []);
-  let epsSeries = (F.eps || []).slice();
-  let bvSeries = (F.bvps || F.bv || []).slice();
-  let revSeries = (F.rev_ttm || F.rev || []).slice();
-  let shSeries = (F.shares || F.sh || []).slice();
+  
+  // Hitung ulang mandiri tanpa rely pada PYTHON_EPS
+  const niSeries = (F.ni_ttm || F.ni || []);
+  const eqSeries = (F.eq || []);
+  const revSeries = (F.rev_ttm || F.rev || []);
+  const shSeries = (F.shares || F.sh || []);
   
   const avail = periods.map((pStr, i) => {
+    let eps = null, bv = null, sl = null;
+    const sh = shSeries[i];
+    
+    // Perhitungan mandiri (net income, equity, revenue dibagi lembar saham)
+    if (sh != null && sh > 0) {
+      if (niSeries[i] != null) eps = (niSeries[i] * 1e9) / sh;
+      if (eqSeries[i] != null) bv = (eqSeries[i] * 1e9) / sh;
+      if (revSeries[i] != null) sl = (revSeries[i] * 1e9) / sh;
+    }
+    
+    // Fallback ke precalculated field jika manual gagal
+    if (eps == null && F.eps && F.eps[i] != null) eps = F.eps[i];
+    if (bv == null && (F.bvps ? F.bvps[i] : (F.bv ? F.bv[i] : null)) != null) bv = F.bvps ? F.bvps[i] : F.bv[i];
+    
     return {
       t: getFilingReleaseDate(pStr),
-      eps: epsSeries[i],
-      bv: bvSeries[i],
-      sl: (revSeries[i] != null && shSeries[i] > 0) ? (revSeries[i] * 1e9 / shSeries[i]) : null
+      eps: eps,
+      bv: bv,
+      sl: sl
     };
   }).filter(x => x.eps != null || x.bv != null || x.sl != null).sort((a, b) => a.t - b.t);
 
@@ -11429,17 +11443,8 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
       }
     }
     
-    // Override PYTHON_EPS agar grafik P/E 100% konsisten dengan script python client
-    if (pyEpsObj && (metricKey === 'pe' || metricKey === 'per')) {
-       const dateObj = new Date(dt);
-       const monthKey = dateObj.getFullYear() + '-' + String(dateObj.getMonth() + 1).padStart(2, '0');
-       let foundEps = null;
-       for (let m = 0; m < availMonths.length; m++) {
-          if (availMonths[m] <= monthKey) foundEps = pyEpsObj[availMonths[m]];
-       }
-       if (foundEps != null) activeVal = foundEps;
-    }
-    
+    // Mencegah P/E negatif turun ke bawah chart, jadikan null
+    // spanGaps: true di chart akan menghubungkan garis yang terputus secara visual
     arr.push((activeVal != null && activeVal > 0) ? Math.round((p / activeVal) * 100) / 100 : null);
   }
   return arr;
@@ -11609,7 +11614,8 @@ function drawValuation(code) {
         pointBorderColor: '#efe6cf',
         pointHoverRadius: 6,
         tension: 0.10, 
-        yAxisID: 'y' 
+        yAxisID: 'y',
+        spanGaps: true
       },
       meanVal != null ? { 
         label: 'Rata-rata wajar', 
@@ -11627,7 +11633,8 @@ function drawValuation(code) {
         borderWidth: 1.8, 
         pointRadius: 0, 
         tension: 0.10, 
-        yAxisID: 'y1' 
+        yAxisID: 'y1',
+        spanGaps: true
       } : null,
       secHist ? { 
         label: (isMobile ? secLabel : 'Sektor ' + secLabel) + ' (kanan)', 
@@ -11636,7 +11643,8 @@ function drawValuation(code) {
         borderWidth: 1.8, 
         pointRadius: 0, 
         tension: 0.10, 
-        yAxisID: 'y1' 
+        yAxisID: 'y1',
+        spanGaps: true
       } : null,
       mktHist ? { 
         label: 'IHSG (kanan)', 
@@ -11645,7 +11653,8 @@ function drawValuation(code) {
         borderWidth: 1.8, 
         pointRadius: 0, 
         tension: 0.10, 
-        yAxisID: 'y1' 
+        yAxisID: 'y1',
+        spanGaps: true
       } : null
     ].filter(Boolean);
 
