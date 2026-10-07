@@ -102,7 +102,7 @@ def main():
         
         # Hitung TTM EPS per emiten dari database
         for kode, group in db_fin.groupby("kode"):
-            kode_clean = str(kode).strip().upper()
+            kode_clean = str(kode).strip().upper().replace('.JK', '')
             shares = group["shares_outstanding"].dropna().iloc[-1] if not group["shares_outstanding"].dropna().empty else None
             for _, row in group.iterrows():
                 y = int(row["year"])
