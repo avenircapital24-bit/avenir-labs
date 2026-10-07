@@ -4987,6 +4987,7 @@ function drawSMI(code) {
   $('smeIsi').style.display = ''; kos.hidden = true;
   const akhir = R[n - 1], px = P.c[akhir.i];
   const sl = smeSlope(R.map(r => r.lpm), 5);
+  const FT = smeFaseTeks(akhir, nf);
   const FW = SME_FASE[akhir.fase];
   let lama = 0; for (let k = n - 1; k >= 6; k--) { if (smeSlope(R.slice(0, k + 1).map(r => r.lpm), 5).arah === sl.arah) lama++; else break; }
   const hr = v => v >= 999 ? '>999' : v < 1 ? '<1' : nf(v, 0);
