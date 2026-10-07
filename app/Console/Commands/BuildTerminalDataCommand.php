@@ -1770,6 +1770,8 @@ class BuildTerminalDataCommand extends Command
                     }
                     if (!$found) $existingDb['iss'][] = $newIss;
                 }
+                // Pastikan PYTHON_EPS disuntikkan bahkan saat update single ticker
+                $existingDb['PYTHON_EPS'] = $pythonEpsMap;
                 $existingDb['updated_at'] = date('Y-m-d H:i:s');
                 $coreJsContent = "window.__TERMINAL_DB = " . json_encode($existingDb, JSON_UNESCAPED_SLASHES) . ";\n";
                 file_put_contents($dataPath, $coreJsContent);
