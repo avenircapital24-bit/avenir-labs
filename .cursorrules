@@ -215,3 +215,9 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
 **PENTING**: Jika instruksi dari pengguna kurang jelas atau Anda ragu mengenai struktur data, selesaikan dengan bertanya terlebih dahulu. Selalu berikan jawaban megenai analisa yang singkat, padat, dan langsung ke inti.
 
 
+
+17. **Aturan Refactoring & Anti-AI-Slop Avenir Terminal (Tab Fundamental)**:
+    - **Isolasi Fungsi per Panel**: Seluruh fungsi panel di Tab Fundamental (seperti `drawIncome`, `drawBalance`, `drawCashflow`, `drawFinTTM`, `drawValuation`, dsb.) WAJIB terisolasi dan *Self-Contained*. DILARANG KERAS menggunakan variabel global bersama atau melakukan inisialisasi lintas-panel yang menyebabkan status/data saling senggol ("AI Slop").
+    - **Isolasi Kalkulasi P/E**: Perhitungan rasio valuasi seperti P/E pada panel Valuasi (kurva garis/pita) dan panel Financial Indicators (grafik batang) WAJIB menggunakan logika perhitungan yang dipisahkan secara murni di fungsi masing-masing.
+    - **Immutable Data Access (`getOrBuildFinData`)**: Saat menarik dataset via `const F = getOrBuildFinData(code)`, DILARANG KERAS memutasi objek referensi asli tersebut (contoh terlarang: `F.pe = F.pe || F.per`). Modifikasi data WAJIB dilakukan melalui salinan lokal (`.slice()` atau destrukturisasi) agar tidak merancukan hasil di panel lain.
+    - **SOP Maintenance Zero-Collision**: Jika Anda memperbaiki logika pada satu panel (misal `drawValuation`), pastikan perubahan Anda terlokalisasi sepenuhnya di dalam fungsi tersebut. Tambahkan *scoping variables* (`const`, `let` lokal) dan jangan ubah utilitas yang diandalkan oleh panel lain tanpa mengujinya.
