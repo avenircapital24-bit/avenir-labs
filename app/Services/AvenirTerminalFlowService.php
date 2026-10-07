@@ -133,16 +133,19 @@ class AvenirTerminalFlowService
         $code = strtoupper(trim(str_replace(['.JK', '.jk'], '', $symbol)));
         $cacheKey = "avenir_flow_sme_v4_{$code}";
 
-        return Cache::remember($cacheKey, 300, function () use ($code) {
+        // Simpan cache selama 24 jam (86400 detik) karena data EOD bursa diperbarui harian
+        return Cache::remember($cacheKey, 86400, function () use ($code) {
             return $this->calculateFlowSmeData($code);
         });
     }
 
     protected function calculateFlowSmeData(string $code): array
     {
+        $targetCodes = array_values(array_unique([$code, "{$code}.JK"]));
+
         // 1. Ambil data harga historis (stock_prices)
         $prices = DB::table('stock_prices')
-            ->where('kode', $code)
+            ->whereIn('kode', $targetCodes)
             ->where('close', '>', 0)
             ->orderBy('date', 'asc')
             ->get(['date', 'open', 'high', 'low', 'close', 'volume', 'value', 'foreign_net', 'foreign_buy', 'foreign_sell']);
@@ -187,9 +190,10 @@ class AvenirTerminalFlowService
             $P['ft'][]  = $ft;
         }
 
-        // 2. Ambil seluruh data broker summary untuk emiten ini
+        // 2. Ambil data broker summary untuk emiten ini (mulai 2023 agar tidak membebani memori PHP)
         $bsList = DB::table('broker_summaries')
-            ->where('kode', $code)
+            ->whereIn('kode', $targetCodes)
+            ->where('date', '>=', '2023-01-01')
             ->orderBy('date', 'asc')
             ->get();
 

@@ -4550,38 +4550,47 @@ function smiStatus(smi, d5, basis) {
 }
 
 const _FLOW_SME_CACHE = {};
+const _FLOW_SME_PROMISES = {};
 async function _fetchFlowSme(code) {
   const k = (code || '').toUpperCase().trim();
   if (!k) return null;
   if (_FLOW_SME_CACHE[k]) return _FLOW_SME_CACHE[k];
-  try {
-    const res = await fetch('/api/terminal/flow-sme/' + encodeURIComponent(k));
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const data = await res.json();
-    if (data && data.status === 'success') {
-      _FLOW_SME_CACHE[k] = data;
-      if (data.flow) {
-        if (typeof FLOWDATA === 'undefined') window.FLOWDATA = {};
-        FLOWDATA[k] = data.flow;
-        if (typeof FLAV !== 'undefined') {
-          FLAV.status[k] = 'ok';
-          const pbd = {};
-          if (data.prices && data.prices.d) {
-            data.prices.d.forEach((d, idx) => { pbd[d] = data.prices.c[idx]; });
+  if (_FLOW_SME_PROMISES[k]) return _FLOW_SME_PROMISES[k];
+
+  _FLOW_SME_PROMISES[k] = (async () => {
+    try {
+      const res = await fetch('/api/terminal/flow-sme/' + encodeURIComponent(k));
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (data && data.status === 'success') {
+        _FLOW_SME_CACHE[k] = data;
+        if (data.flow) {
+          if (typeof FLOWDATA === 'undefined') window.FLOWDATA = {};
+          FLOWDATA[k] = data.flow;
+          if (typeof FLAV !== 'undefined') {
+            FLAV.status[k] = 'ok';
+            const pbd = {};
+            if (data.prices && data.prices.d) {
+              data.prices.d.forEach((d, idx) => { pbd[d] = data.prices.c[idx]; });
+            }
+            FLAV.px[k] = {
+              priceByDate: pbd,
+              lastPrice: data.prices && data.prices.c ? data.prices.c[data.prices.c.length - 1] : null,
+              lastDate: data.prices && data.prices.d ? data.prices.d[data.prices.d.length - 1] : null
+            };
           }
-          FLAV.px[k] = {
-            priceByDate: pbd,
-            lastPrice: data.prices && data.prices.c ? data.prices.c[data.prices.c.length - 1] : null,
-            lastDate: data.prices && data.prices.d ? data.prices.d[data.prices.d.length - 1] : null
-          };
         }
+        return data;
       }
-      return data;
+    } catch (e) {
+      console.warn('Flow SME API fetch error for ' + k + ':', e);
+    } finally {
+      delete _FLOW_SME_PROMISES[k];
     }
-  } catch (e) {
-    console.warn('Flow SME API fetch error for ' + k + ':', e);
-  }
-  return null;
+    return null;
+  })();
+
+  return _FLOW_SME_PROMISES[k];
 }
 
 let SMIPTS = [];
@@ -4928,6 +4937,13 @@ function drawSMI(code) {
   const dailyF = D0 && D0.daily ? D0.daily.slice(0, (idxF < 0 ? D0.daily.length - 1 : idxF) + 1).filter(x => !tglPilih || x.date <= tglPilih) : [];
   card.style.display = '';
   const kos = $('smiKosong');
+  // Reset status jika sebelumnya gagal agar user bisa mencoba kembali tanpa reload browser
+  if (SMEL.status[code] === 'gagal' || SMEG.status[code] === 'gagal') {
+    delete SMEL.status[code];
+    delete SMEG.status[code];
+    delete SMEK.status[code];
+  }
+
   // lensa sisi lawan dimuat terpisah dan tidak menghalangi kartu
   if (!SMEK.status[code]) { SMEK.status[code] = 'muat';
     smeKohortMuat(code).then(K => { SMEK.data[code] = K; SMEK.status[code] = 'ok'; }).catch(e => { const K = _smeKohortDariFlow(code); SMEK.data[code] = K; SMEK.status[code] = K ? 'cadangan' : 'gagal'; })
@@ -4941,9 +4957,15 @@ function drawSMI(code) {
         .then(() => { if (SMEL.status[code] && SMEL.status[code] !== 'muat' && (FLOW.active === code || active === code)) drawSMI(code); }); }
   }
   if (SMEL.status[code] === 'muat' || SMEG.status[code] === 'muat' || SMEK.status[code] === 'muat') {
-    $('smeIsi').style.display = 'none'; kos.hidden = false; kos.innerHTML = '<span class="ql-spin"></span> Menarik broker summary dan harga ' + code + ' dari basis data Avenir\u2026'; return; }
+    $('smeIsi').style.display = 'none'; kos.hidden = false; kos.innerHTML = '<div style="padding:32px 16px;text-align:center;color:var(--text-dim,#7a808c)"><span class="ql-spin"></span> Menarik broker summary dan harga ' + code + ' dari basis data Avenir\u2026</div>'; return; }
   const P0 = SMEL.data[code], G0 = SMEG.data[code];
-  if (!P0 || !G0) { $('smeIsi').style.display = 'none'; kos.hidden = false; kos.textContent = 'Broker summary atau data harga ' + code + ' tidak tersedia.'; drawIntensitas(code, dailyF, reg, warnaBrk, C, grid, Bv, pc, nf); return; }
+  if (!P0 || !G0) { 
+    $('smeIsi').style.display = 'none'; 
+    kos.hidden = false; 
+    kos.innerHTML = '<div class="nodata" style="padding:28px 16px;text-align:center;color:var(--text-dim,#7a808c)">Data Smart Money untuk ' + code + ' belum dapat dimuat.<span style="display:block;margin-top:4px;font-size:11px;color:var(--text-dimmer,#5b606b)">Koneksi server sibuk atau data broker summary sedang disinkronisasi.</span><button type="button" class="btn" style="margin-top:14px;padding:5px 16px;font-size:11px;cursor:pointer;background:#161b22;border:1px solid #30363d;color:#d0d7de;border-radius:4px" onclick="delete SMEL.status[\'' + code + '\']; delete SMEG.status[\'' + code + '\']; delete SMEK.status[\'' + code + '\']; drawSMI(\'' + code + '\');">\u21bb Coba Muat Ulang</button></div>'; 
+    drawIntensitas(code, dailyF, reg, warnaBrk, C, grid, Bv, pc, nf); 
+    return; 
+  }
   let nP = P0.d.length; if (tglPilih) { let k = P0.d.length - 1; while (k > 0 && P0.d[k] > tglPilih) k--; nP = k + 1; }
   const P = {}; ['d', 'o', 'h', 'l', 'c', 'vol', 'val'].forEach(k => { P[k] = P0[k].slice(0, nP); });
   const nG = tglPilih ? G0.d.filter(d => d <= tglPilih).length : G0.d.length;
@@ -4955,7 +4977,13 @@ function drawSMI(code) {
     const w = R.slice(Math.max(0, t - 19), t + 1), ada = w.filter(x => x.asing != null);
     r.a20 = ada.length >= 10 ? ada.reduce((s, x) => s + x.asing, 0) : null; r.r20 = ada.length >= 10 ? ada.reduce((s, x) => s + x.ritel, 0) : null;
     r.b20 = w.reduce((s, x) => s + x.net, 0); });
-  if (n < 20) { $('smeIsi').style.display = 'none'; kos.hidden = false; kos.textContent = 'Riwayat kelompok big money ' + code + ' baru ' + n + ' sesi; LPM butuh minimal 20 sesi (klasifikasi broker sendiri butuh 20 sesi riwayat sebelumnya).'; drawIntensitas(code, dailyF, reg, warnaBrk, C, grid, Bv, pc, nf); return; }
+  if (n < 20) { 
+    $('smeIsi').style.display = 'none'; 
+    kos.hidden = false; 
+    kos.innerHTML = '<div class="nodata" style="padding:28px 16px;text-align:center;color:var(--text-dim,#7a808c)">Riwayat kelompok big money ' + code + ' baru ' + n + ' sesi.<span style="display:block;margin-top:4px;font-size:11px;color:var(--text-dimmer,#5b606b)">LPM butuh minimal 20 sesi untuk klasifikasi pola transaksi.</span></div>'; 
+    drawIntensitas(code, dailyF, reg, warnaBrk, C, grid, Bv, pc, nf); 
+    return; 
+  }
   $('smeIsi').style.display = ''; kos.hidden = true;
   const akhir = R[n - 1], px = P.c[akhir.i];
   const sl = smeSlope(R.map(r => r.lpm), 5);
