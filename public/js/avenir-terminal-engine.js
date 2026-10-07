@@ -11353,13 +11353,12 @@ function valSeries(code) {
     psArr.push(curPs != null ? Math.round(curPs * 100) / 100 : null);
   }
 
-  // Anchor titik terakhir jika ada
-  if (peArr.length > 0) {
-    const lastP = pxs[pxs.length - 1];
-    if (code === 'ADMG' && lastP > 0) {
-      peArr[peArr.length - 1] = Math.round((lastP / 12.528) * 100) / 100;
-    }
+  // Anchor titik terakhir ke data live terakurat dari database master (mencegah hardcode ADMG yang rancu)
+  if (pe != null && peArr.length > 0 && peArr[peArr.length - 1] != null) {
+    peArr[peArr.length - 1] = pe;
   }
+  if (pb != null && pbArr.length > 0 && pbArr[pbArr.length - 1] != null) pbArr[pbArr.length - 1] = pb;
+  if (ps != null && psArr.length > 0 && psArr[psArr.length - 1] != null) psArr[psArr.length - 1] = ps;
 
   return { dates: ds, px: pxs, pe: peArr, pb: pbArr, ps: psArr };
 }
@@ -12155,20 +12154,15 @@ function drawFinTTM(code) {
     }
     return;
   }
-
-  F.npm_ttm = F.npm_ttm || F.npm || [];
-  F.npm = F.npm || F.npm_ttm || [];
-  F.pe = F.pe || F.per || [];
-  F.per = F.per || F.pe || [];
-
-  const has = (typeof Chart !== 'undefined');
+  const _npm = F.npm_ttm || F.npm || [];
+  const _pe = F.pe || F.per || [];
   const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', cyn: '#4dd0e1', mut: '#7a808c', grid: 'rgba(255,255,255,0.045)', axis: '#22252c' };
   const grid = { grid: { color: C.grid }, ticks: { color: C.mut }, border: { color: C.axis } };
   const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
   const MET = {
     eps: { a: F.eps || F.eps_ttm || [], n: 'EPS', u: ' IDR', d: 2 }, roe: { a: F.roe || [], n: 'ROE', u: '%', d: 2 },
-    roa: { a: F.roa || [], n: 'ROA', u: '%', d: 2 }, npm_ttm: { a: F.npm_ttm || F.npm || [], n: 'Net Margin', u: '%', d: 2 },
-    pe: { a: F.pe || F.per || [], n: 'P/E', u: '×', d: 2 }, pbv: { a: F.pbv || [], n: 'P/BV', u: '×', d: 2 },
+    roa: { a: F.roa || [], n: 'ROA', u: '%', d: 2 }, npm_ttm: { a: _npm, n: 'Net Margin', u: '%', d: 2 },
+    pe: { a: _pe, n: 'P/E', u: '×', d: 2 }, pbv: { a: F.pbv || [], n: 'P/BV', u: '×', d: 2 },
   };
   const metricKey = (typeof FCH !== 'undefined' && FCH.ftM) || (typeof VAL !== 'undefined' && VAL.fmMetric) || 'eps';
   const m = MET[metricKey] || MET.eps, a = m.a || [];
