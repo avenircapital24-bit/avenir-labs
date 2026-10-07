@@ -11548,7 +11548,7 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
   // Ambil history fundamental
   const periods = (F.periods || []);
   
-  // Gunakan EPS/BVPS dari backend
+  // Gunakan EPS/BVPS dari backend (sudah termasuk koreksi anomali)
   const epsSeries = (F.eps || F.eps_ttm || []).slice();
   const bvSeries = (F.bvps || F.bv || []).slice();
   const revSeries = (F.rev_ttm || F.rev || []);
@@ -11563,6 +11563,29 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
     };
   }).filter(x => x.eps != null || x.bv != null || x.sl != null).sort((a, b) => a.t - b.t);
 
+  // Cari positive metric pertama untuk backward fill (mencegah kekosongan 4 tahun pada grafik valuasi)
+  let firstPosEps = null;
+  for (let m = 0; m < avail.length; m++) {
+    if (avail[m].eps != null && avail[m].eps > 0) {
+      firstPosEps = avail[m].eps;
+      break;
+    }
+  }
+  let firstPosBv = null;
+  for (let m = 0; m < avail.length; m++) {
+    if (avail[m].bv != null && avail[m].bv > 0) {
+      firstPosBv = avail[m].bv;
+      break;
+    }
+  }
+  let firstPosSl = null;
+  for (let m = 0; m < avail.length; m++) {
+    if (avail[m].sl != null && avail[m].sl > 0) {
+      firstPosSl = avail[m].sl;
+      break;
+    }
+  }
+
   for (let i = 0; i < dates.length; i++) {
     const dt = Date.parse(dates[i]);
     const p = pxs[i];
@@ -11575,11 +11598,24 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
     if (avail.length > 0) {
       let k = avail.length - 1;
       while (k >= 0 && avail[k].t > dt) k--;
+      if (k < 0) k = 0; // Mengisi periode awal dengan laporan terawal
       
-      if (k >= 0) {
-        if (metricKey === 'pe' || metricKey === 'per') activeVal = avail[k].eps;
-        else if (metricKey === 'pb' || metricKey === 'pbv') activeVal = avail[k].bv;
-        else if (metricKey === 'ps') activeVal = avail[k].sl;
+      let idx = k;
+      while (idx >= 0 && (
+        (metricKey === 'pe' || metricKey === 'per') ? (avail[idx].eps == null || avail[idx].eps <= 0) :
+        (metricKey === 'pb' || metricKey === 'pbv') ? (avail[idx].bv == null || avail[idx].bv <= 0) :
+        (avail[idx].sl == null || avail[idx].sl <= 0)
+      )) {
+        idx--;
+      }
+      if (idx >= 0) {
+        if (metricKey === 'pe' || metricKey === 'per') activeVal = avail[idx].eps;
+        else if (metricKey === 'pb' || metricKey === 'pbv') activeVal = avail[idx].bv;
+        else if (metricKey === 'ps') activeVal = avail[idx].sl;
+      } else {
+        if (metricKey === 'pe' || metricKey === 'per') activeVal = firstPosEps;
+        else if (metricKey === 'pb' || metricKey === 'pbv') activeVal = firstPosBv;
+        else if (metricKey === 'ps') activeVal = firstPosSl;
       }
     }
     
@@ -11763,7 +11799,7 @@ function drawValuation(code) {
         pointHoverRadius: 6,
         tension: 0.10, 
         yAxisID: 'y',
-        spanGaps: false
+        spanGaps: true
       },
       meanVal != null ? { 
         label: 'Rata-rata wajar', 
