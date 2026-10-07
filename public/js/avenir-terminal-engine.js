@@ -11243,11 +11243,22 @@ function indDailyRatio(dates, code, key, secCode) {
       baseRefLvl = a0.lvl + (a1Lvl - a0.lvl) * frac;
     }
     
-    // Pergerakan harian mengikuti indeks harga pasar terhadap level anchor
+    // Pergerakan harian mengikuti indeks harga pasar terhadap level anchor dengan batas wajar
     const curLvl = (lvlArr[i] && lvlArr[i] > 0) ? lvlArr[i] : baseRefLvl;
     const refLvl = (baseRefLvl && baseRefLvl > 0) ? baseRefLvl : endLvl;
     
-    let finalVal = baseV * (curLvl / refLvl);
+    // Batasi fluktuasi harian dalam koridor wajar [0.85 - 1.15] agar tidak terjadi lonjakan sintetis
+    const ratio = (refLvl > 0) ? Math.max(0.85, Math.min(1.15, curLvl / refLvl)) : 1.0;
+    let finalVal = baseV * ratio;
+
+    // Batasan finansial institusional untuk rasio valuasi benchmark
+    if (isPe) {
+      finalVal = Math.max(4.0, Math.min(45.0, finalVal));
+    } else if (isPs) {
+      finalVal = Math.max(0.1, Math.min(10.0, finalVal));
+    } else {
+      finalVal = Math.max(0.1, Math.min(15.0, finalVal));
+    }
 
     return Math.round(finalVal * 100) / 100;
   });
@@ -11690,10 +11701,11 @@ function drawValuation(code) {
     if (y1Vals.length > 0) {
       const minV = Math.min(...y1Vals);
       const maxV = Math.max(...y1Vals);
-      const rspan = Math.max(1, (maxV - minV) / 0.30);
-      const rlow = Math.max(0, minV - 0.20 * rspan);
-      dynY1Min = Math.max(0, Math.floor(rlow));
-      dynY1Max = Math.ceil(rlow + rspan);
+      const span = Math.max(2, maxV - minV);
+      dynY1Min = Math.max(0, Math.floor(minV - 0.20 * span));
+      dynY1Max = Math.ceil(maxV + 0.25 * span);
+      if (dynY1Max < 25 && M === 'pe') dynY1Max = 25;
+      if (dynY1Max > 50 && M === 'pe') dynY1Max = 50;
     }
 
     const mShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
