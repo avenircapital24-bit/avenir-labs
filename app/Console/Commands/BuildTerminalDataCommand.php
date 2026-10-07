@@ -364,22 +364,31 @@ class BuildTerminalDataCommand extends Command
         return 0;
     }
 
-    /**
-     * Build Flow & Smart Money Engine (SME v4.2) dataset for stock.
-     */
+    protected static ?bool $hasBsTable = null;
+    protected static ?bool $hasFfTable = null;
+
     protected function buildFlowDataForStock(string $code, array $pricesList, float $latestPxFallback = 100): array
     {
-        if (empty($pricesList) && !Schema::hasTable('broker_summaries')) {
+        if (self::$hasBsTable === null) {
+            self::$hasBsTable = Schema::hasTable('broker_summaries');
+        }
+        if (self::$hasFfTable === null) {
+            self::$hasFfTable = Schema::hasTable('foreign_flow_daily');
+        }
+
+        if (empty($pricesList) && !self::$hasBsTable) {
             return [null, null];
         }
 
         $cleanCode = strtoupper(trim(str_replace('.JK', '', (string)$code)));
         $targetCodes = array_values(array_unique([$cleanCode, "{$cleanCode}.JK", (string)$code]));
 
-        $rawBs = DB::table('broker_summaries')
-            ->whereIn('kode', $targetCodes)
-            ->where('date', '>=', '2023-01-01')
-            ->get();
+        $rawBs = self::$hasBsTable 
+            ? DB::table('broker_summaries')
+                ->whereIn('kode', $targetCodes)
+                ->where('date', '>=', '2023-01-01')
+                ->get()
+            : collect();
 
         $bsRows = [];
         foreach ($rawBs as $r) {
@@ -387,7 +396,7 @@ class BuildTerminalDataCommand extends Command
         }
         unset($rawBs);
 
-        $ffRows = Schema::hasTable('foreign_flow_daily') 
+        $ffRows = self::$hasFfTable 
             ? DB::table('foreign_flow_daily')->whereIn('kode', $targetCodes)->where('date', '>=', '2023-01-01')->get()
             : collect();
 
@@ -630,7 +639,7 @@ class BuildTerminalDataCommand extends Command
         $allFinancials = collect(array_map(fn($d) => $d['item'], array_values($deduped)));
 
         if ($allFinancials->count() === 0) {
-            $marketCap = ($latestPx && $stockShares) ? round(($latestPx * $stockShares) / 1e9, 2) : 0;
+            $marketCap = ($latestPx && $stockShares) ? round($latestPx * $stockShares, 2) : 0;
             $issList[] = [
                 'c' => $code,
                 'n' => $stock->name ?: $code,
@@ -745,15 +754,19 @@ class BuildTerminalDataCommand extends Command
                 if (str_contains($unitLower, 'billion') || str_contains($unitLower, 'miliar') || $unitLower === 'b') {
                     $rowScale = 1.0;
                 } elseif (str_contains($unitLower, 'thousand') || str_contains($unitLower, 'ribu') || $unitLower === 'k') {
-                    $rowScale = 1e3;
+                    $rowScale = 1e6; // in thousand IDR: 1 Miliar = 1,000,000 Ribu, so divide by 1e6 to get Miliar!
+                } elseif (str_contains($unitLower, 'million') || str_contains($unitLower, 'juta') || $unitLower === 'm') {
+                    $rowScale = 1e3; // in million IDR: 1 Miliar = 1,000 Juta, so divide by 1e3 to get Miliar!
                 } elseif ($anchorVal >= 1e15) {
                     $rowScale = 1e12; // Scaled full IDR (Kuadriliun)
-                } elseif ($anchorVal >= 1e10) {
-                    $rowScale = 1e9;  // Full IDR (>= 10 Miliar Full Rupiah, e.g. BBCA, ASII, KRYA, ZYRX, ZONE)
+                } elseif ($anchorVal >= 1e9) {
+                    $rowScale = 1e9;  // Full IDR (>= 1 Miliar Full Rupiah, e.g. BBCA, ASII, KRYA, ZYRX, ZONE)
                 } elseif ($anchorVal >= 1e5) {
-                    $rowScale = 1e3;  // Ribuan IDR (e.g. SMAR, MOLI, SRSN) -> 17,380,315 Ribu = 17,380.32 Miliar; 86,946,068 Ribu = 86,946.07 Miliar
+                    $rowScale = 1e6;  // Ribuan IDR (1e5 s.d. 1e9, e.g. MERK 988,444,090 Ribu / 1e6 = 988.44 Miliar!)
+                } elseif ($anchorVal >= 1e3) {
+                    $rowScale = 1e3;  // Jutaan IDR (1e3 s.d. 1e5, e.g. 50,000 Juta / 1e3 = 50.0 Miliar!)
                 } else {
-                    $rowScale = 1.0;  // Miliaran IDR
+                    $rowScale = 1.0;  // Miliaran IDR (< 1e3)
                 }
             }
 
@@ -786,16 +799,7 @@ class BuildTerminalDataCommand extends Command
                         $usdFull = ($rowScale > 0) ? ($f / $rowScale) : $f;
                         $fClone->$fld = round(($usdFull * $rate) / 1e9, 2);
                     } else {
-                        $fAbs = abs($f);
-                        if ($fAbs >= 1e15 && $rowScale < 1e12) {
-                            $fClone->$fld = round($f / 1e12, 2);
-                        } elseif ($fAbs >= 1e10 && $rowScale < 1e9) {
-                            $fClone->$fld = round($f / 1e9, 2);
-                        } elseif ($fAbs >= 1e5 && $rowScale < 1e3) {
-                            $fClone->$fld = round($f / 1e3, 2);
-                        } else {
-                            $fClone->$fld = round($f / $rowScale, 2);
-                        }
+                        $fClone->$fld = round($f / $rowScale, 2);
                     }
                 }
             }
@@ -1408,7 +1412,7 @@ class BuildTerminalDataCommand extends Command
             $latestPer = null;
         }
         $latestPbv = ($latestPx && $latestBv && $latestBv > 0) ? round($latestPx / $latestBv, 2) : (end($pbvArr) ?: null);
-        $marketCap = ($latestPx && $shares) ? round(($latestPx * $shares) / 1e9, 2) : 0;
+        $marketCap = ($latestPx && $shares) ? round($latestPx * $shares, 2) : 0;
 
         $issList[] = [
             'c' => $code,

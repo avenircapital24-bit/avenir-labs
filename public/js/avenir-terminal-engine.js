@@ -274,12 +274,16 @@ const $ = id => {
 };
 const $$ = s => (typeof document !== 'undefined' ? [...document.querySelectorAll(s)] : []);
 const fmt=(v,d=2)=> v==null||!isFinite(v)?'-':Number(v).toLocaleString('id-ID',{minimumFractionDigits:0,maximumFractionDigits:d});
-function fmtMc(v){ if(v==null||!isFinite(v))return '-'; const a=Math.abs(v);
-  if(a>=1e12) return (v/1e12).toFixed(2) + 'T';
-  if(a>=1e9)  return (v/1e9 ).toFixed(2) + 'B';
-  if(a>=1e6)  return (v/1e6 ).toFixed(2) + 'M';
-  if(a>=1e3)  return (v/1e3 ).toFixed(1) + 'K';
-  return v.toLocaleString('en-US'); }
+function fmtMc(v){
+  if(v==null||!isFinite(v)) return '-';
+  const a = Math.abs(v);
+  if(a >= 1e12) return (v / 1e12).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' T';
+  if(a >= 1e9)  return (v / 1e9).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' M';
+  if(a >= 1e6)  return (v / 1e6).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' jt';
+  if(a >= 1000) return (v / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' T';
+  if(a >= 1)    return (v).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' M';
+  return v.toLocaleString('id-ID');
+}
 function fmtVol(v){ if(v==null||!isFinite(v))return '—'; const a=Math.abs(v);
   if(a>=1e9)  return (v/1e9).toFixed(2) + ' B';
   if(a>=1e6)  return (v/1e6).toFixed(2) + ' M';
