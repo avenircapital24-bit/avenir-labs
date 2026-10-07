@@ -11388,6 +11388,61 @@ function pctlOf(arr, v) {
   return (countLess + 0.5 * countEqual) / s.length * 100;
 }
 
+// =====================================================================
+// [PE TERPISAH] Satu entitas = satu fungsi = satu sumber data.
+//   peEmiten     : Harga harian / EPS TTM (backend F.eps)
+//   peSubSektor  : PE_DAILY.subindustri[nama]  (pe_sektor_harian.csv)
+//   peSektor     : PE_DAILY.sektor[nama]
+//   peIhsg       : PE_DAILY.pasar.PASAR
+// Benchmark TIDAK dihitung ulang / disintesis di JS. Hanya disejajarkan ke tanggal chart.
+// =====================================================================
+function _peDailyDb() {
+  const db = (typeof window !== 'undefined' && window.__TERMINAL_DB) ? window.__TERMINAL_DB : null;
+  return (db && db.PE_DAILY && Array.isArray(db.PE_DAILY.dates)) ? db.PE_DAILY : null;
+}
+
+function _peDailyLookup(group, name) {
+  if (!group || !name) return null;
+  if (group[name]) return group[name];
+  const n = String(name).trim().toLowerCase();
+  const k = Object.keys(group).find(x => String(x).trim().toLowerCase() === n);
+  return k ? group[k] : null;
+}
+
+// Sejajarkan seri PE_DAILY ke array tanggal chart (forward-fill). Null jika data tidak ada.
+function _peDailyAlign(dates, series) {
+  const P = _peDailyDb();
+  if (!P || !series || !dates || !dates.length) return null;
+  const map = {};
+  P.dates.forEach((d, i) => { if (series[i] != null && isFinite(series[i]) && series[i] > 0) map[String(d).slice(0, 10)] = series[i]; });
+  let last = null, any = false;
+  const out = dates.map(d => {
+    const v = map[String(d).slice(0, 10)];
+    if (v != null) { last = v; any = true; }
+    return last;
+  });
+  return any ? out : null;
+}
+
+function peSubSektor(dates, subName) {
+  const P = _peDailyDb();
+  return P ? _peDailyAlign(dates, _peDailyLookup(P.subindustri, subName)) : null;
+}
+
+function peSektor(dates, secName) {
+  const P = _peDailyDb();
+  return P ? _peDailyAlign(dates, _peDailyLookup(P.sektor, secName)) : null;
+}
+
+function peIhsg(dates) {
+  const P = _peDailyDb();
+  return P ? _peDailyAlign(dates, _peDailyLookup(P.pasar, 'PASAR')) : null;
+}
+
+function peEmiten(code, metricKey, dates, pxs, F) {
+  return calcEmitenValuation(code, metricKey, dates, pxs, F);
+}
+
 // [ANTI AI-SLOP] Fungsi ini HANYA menghitung valuasi emiten (P/E, P/BV, P/S) secara independen.
 function calcEmitenValuation(code, metricKey, dates, pxs, F) {
   const arr = [];
@@ -11478,11 +11533,19 @@ function drawValuation(code) {
   const mKey = { pe: 'per', pb: 'pbv', ps: 'ps' }[M] || 'per';
 
   // [ANTI AI-SLOP] Kalkulasi dieksekusi secara independen per entitas agar tidak saling merusak state
-  const emitenHist = calcEmitenValuation(code, M, dates, pxs, F);
-  
-  let subHist = (iKey && tSubInd) ? indDailyRatio(dates, tSubInd, iKey, secCode) : null;
-  let secHist = (iKey && secCode) ? indDailyRatio(dates, secCode, iKey, secCode) : null;
-  let mktHist = mKey ? indDailyRatio(dates, '__mkt', mKey) : null;
+  const emitenHist = peEmiten(code, M, dates, pxs, F);
+
+  let subHist, secHist, mktHist;
+  if (M === 'pe') {
+    // P/E benchmark: murni dibaca dari PE_DAILY (pe_sektor_harian.csv), fungsi terpisah per entitas
+    subHist = peSubSektor(dates, tSubInd);
+    secHist = peSektor(dates, secName);
+    mktHist = peIhsg(dates);
+  }
+  // Fallback legacy hanya jika PE_DAILY tidak tersedia, atau untuk P/BV & P/S
+  if (!subHist) subHist = (iKey && tSubInd) ? indDailyRatio(dates, tSubInd, iKey, secCode) : null;
+  if (!secHist) secHist = (iKey && secCode) ? indDailyRatio(dates, secCode, iKey, secCode) : null;
+  if (!mktHist) mktHist = mKey ? indDailyRatio(dates, '__mkt', mKey) : null;
   
   // Dummy object to maintain compatibility with legacy slicing logic below
   const S = { dates: dates.slice(), pe: emitenHist, pb: emitenHist, ps: emitenHist };

@@ -1746,8 +1746,26 @@ class BuildTerminalDataCommand extends Command
             ];
         }
 
+        // [PE DAILY TERPISAH] P/E harian pasar/sektor/subindustri langsung dari pe_sektor_harian.csv,
+        // disejajarkan dengan $dates (forward-fill). JS cukup membaca, tanpa sintesis ulang.
+        $peDaily = ['dates' => array_values($dates), 'pasar' => [], 'sektor' => [], 'subindustri' => []];
+        foreach ($pythonSektorMap as $jenis => $groups) {
+            if (!isset($peDaily[$jenis])) continue;
+            foreach ($groups as $kelompok => $byDate) {
+                $series = [];
+                $last = null;
+                foreach ($dates as $d) {
+                    $k = substr((string)$d, 0, 10);
+                    if (isset($byDate[$k])) $last = round((float)$byDate[$k], 2);
+                    $series[] = $last;
+                }
+                $peDaily[$jenis][$kelompok] = $series;
+            }
+        }
+
         $corePayload = [
             'iss' => $issList,
+            'PE_DAILY' => $peDaily,
             'DATES' => $dates,
             'INDDATA' => $indDataObj,
             'IDXDATA' => $idxDataObj,
@@ -1774,6 +1792,7 @@ class BuildTerminalDataCommand extends Command
                 }
                 // Pastikan PYTHON_EPS disuntikkan bahkan saat update single ticker
                 $existingDb['PYTHON_EPS'] = $pythonEpsMap;
+                $existingDb['PE_DAILY'] = $peDaily;
                 $existingDb['updated_at'] = date('Y-m-d H:i:s');
                 $coreJsContent = "window.__TERMINAL_DB = " . json_encode($existingDb, JSON_UNESCAPED_SLASHES) . ";\n";
                 file_put_contents($dataPath, $coreJsContent);
