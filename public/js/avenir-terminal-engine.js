@@ -11395,9 +11395,9 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
   // Ambil history fundamental
   const periods = (F.periods || []);
   
-  // Hitung ulang mandiri tanpa rely pada PYTHON_EPS
-  const niSeries = (F.ni_ttm || F.ni || []);
-  const eqSeries = (F.eq || []);
+  // Gunakan EPS/BVPS dari backend (sudah termasuk koreksi anomali)
+  const epsSeries = (F.eps || []).slice();
+  const bvSeries = (F.bvps || F.bv || []).slice();
   const revSeries = (F.rev_ttm || F.rev || []);
   const shSeries = (F.shares || F.sh || []);
   
