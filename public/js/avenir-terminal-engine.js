@@ -4570,7 +4570,7 @@ async function _fetchFlowSme(code) {
 
   _FLOW_SME_PROMISES[k] = (async () => {
     try {
-      const res = await fetch('/api/terminal/flow-sme/' + encodeURIComponent(k));
+      const res = await fetch('/api/terminal/flow-sme/' + encodeURIComponent(k) + '?v=' + Math.floor(Date.now() / 60000));
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
       if (data && data.status === 'success') {

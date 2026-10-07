@@ -27,6 +27,6 @@ class AvenirTerminalFlowController extends Controller
         }
 
         $data = $this->flowService->getFlowSmeData($cleanSymbol);
-        return response()->json($data);
+        return response()->json($data)->header('Cache-Control', 'no-cache, no-store, must-revalidate');
     }
 }
