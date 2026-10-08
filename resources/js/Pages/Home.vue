@@ -513,7 +513,7 @@ const headlinesPasar = computed(() => {
                   </div>
                   <div class="flex flex-col justify-between py-0.5">
                     <h3 class="text-xs font-bold text-slate-200 hover:text-emerald-400 transition-colors leading-snug cursor-pointer line-clamp-2">
-                      <Link :href="insight.slug ? `/artikel/${insight.slug}` : '/artikel'">{{ insight.title }}</Link>
+                      <Link :href="insight.slug ? `/artikel/${insight.slug}` : '/artikel'">{{ $formatEditorialTitle(insight.title) }}</Link>
                     </h3>
                     <span class="text-[11px] text-slate-500 font-mono">{{ insight.date }}</span>
                   </div>
@@ -537,7 +537,7 @@ const headlinesPasar = computed(() => {
                       </span>
                     </div>
                     <span class="text-xs font-semibold text-slate-300 line-clamp-1 hover:text-emerald-400 cursor-pointer">
-                      <Link :href="headline.slug ? `/news/${headline.slug}` : '/news'">{{ headline.text }}</Link>
+                      <Link :href="headline.slug ? `/news/${headline.slug}` : '/news'">{{ $formatEditorialTitle(headline.text) }}</Link>
                     </span>
                   </div>
                 </div>

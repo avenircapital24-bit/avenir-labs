@@ -27,7 +27,7 @@ const contentSection = computed(() => {
       <div class="generic-page">
         <!-- Header -->
         <div class="page-header">
-          <h1>{{ page.title }}</h1>
+          <h1>{{ $formatEditorialTitle(page.title) }}</h1>
         </div>
 
         <!-- Dynamic Content -->

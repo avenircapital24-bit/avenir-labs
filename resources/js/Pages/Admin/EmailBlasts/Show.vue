@@ -163,7 +163,7 @@ const getStatusBadge = (status) => {
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-emerald-950/30">
           <div>
             <div class="flex items-center gap-3">
-              <h1 class="text-2xl font-bold text-white">{{ blast.title }}</h1>
+              <h1 class="text-2xl font-bold text-white">{{ $formatEditorialTitle(blast.title) }}</h1>
               <div 
                 class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border"
                 :class="getStatusBadge(blast.status).bg"

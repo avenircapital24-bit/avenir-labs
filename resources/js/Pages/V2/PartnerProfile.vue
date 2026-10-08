@@ -81,7 +81,7 @@ const formatDate = (value) => {
           <Link v-for="research in researches" :key="research.id" :href="`/katalog/${research.slug || research.id}`" class="group grid gap-3 py-6 transition hover:text-brand-emerald sm:grid-cols-[100px_minmax(0,1fr)_auto] sm:items-center">
             <span class="font-mono text-xs font-black">{{ research.ticker || 'RISET' }}</span>
             <div>
-              <h3 class="text-lg font-black leading-tight">{{ research.title }}</h3>
+              <h3 class="text-lg font-black leading-tight">{{ $formatEditorialTitle(research.title) }}</h3>
               <p class="mt-1 text-xs text-brand-muted">{{ research.sector || 'Equity Research' }} · {{ formatDate(research.date || research.created_at) }}</p>
             </div>
             <ArrowRight :size="17" class="transition-transform group-hover:translate-x-1" aria-hidden="true" />
@@ -103,7 +103,7 @@ const formatDate = (value) => {
           <Link v-for="article in articles" :key="article.id" :href="`/artikel/${article.slug}`" class="group flex min-h-52 flex-col justify-between bg-brand-surface p-6 transition hover:bg-brand-paper">
             <div>
               <p class="font-mono text-[10px] text-brand-muted">{{ formatDate(article.published_at || article.created_at) }}</p>
-              <h3 class="mt-3 text-xl font-black leading-tight group-hover:text-brand-emerald">{{ article.title }}</h3>
+              <h3 class="mt-3 text-xl font-black leading-tight group-hover:text-brand-emerald">{{ $formatEditorialTitle(article.title) }}</h3>
               <p v-if="article.excerpt" class="mt-3 line-clamp-2 text-sm leading-6 text-brand-muted">{{ article.excerpt }}</p>
             </div>
             <span class="mt-6 inline-flex items-center gap-2 text-xs font-black">Baca artikel <ArrowRight :size="14" aria-hidden="true" /></span>

@@ -257,7 +257,7 @@ const handleActivateTrial = () => {
                     :href="leadArticle.slug ? `/artikel/${leadArticle.slug}` : '/artikel'"
                     class="transition-colors hover:text-brand-emerald"
                   >
-                    {{ leadArticle.title }}
+                    {{ $formatEditorialTitle(leadArticle.title) }}
                   </Link>
                 </h1>
                 <p class="mt-3 max-w-[46ch] text-[14px] sm:text-[15px] leading-relaxed text-brand-muted">
@@ -291,7 +291,7 @@ const handleActivateTrial = () => {
                 </div>
                 <h3 class="m-0 text-[16px] font-bold leading-snug tracking-[-0.015em]">
                   <Link :href="headline.slug ? `/news/${headline.slug}` : '/news'" class="transition-colors group-hover:text-brand-emerald">
-                    {{ headline.text }}
+                    {{ $formatEditorialTitle(headline.text) }}
                   </Link>
                 </h3>
               </article>
@@ -328,7 +328,7 @@ const handleActivateTrial = () => {
             <div class="sm:pt-4">
               <h3 class="m-0 text-[16px] font-black leading-snug tracking-[-0.02em] sm:text-[17px] lg:text-[18px]">
                 <Link :href="article.slug ? `/artikel/${article.slug}` : '/artikel'" class="transition-colors group-hover:text-brand-emerald">
-                  {{ article.title }}
+                  {{ $formatEditorialTitle(article.title) }}
                 </Link>
               </h3>
               <time class="mt-2.5 block font-mono text-[10px] text-brand-muted">{{ article.date }}</time>

@@ -35,7 +35,7 @@ defineProps({
         </div>
 
         <h1 class="font-sans text-3xl md:text-4xl font-bold text-white leading-tight mb-4">
-          {{ article.title }}
+          {{ $formatEditorialTitle(article.title) }}
         </h1>
         
         <p v-if="article.excerpt" class="text-slate-400 text-base md:text-lg mb-6">

@@ -119,7 +119,7 @@ const partner = computed(() => user.value?.partner);
           <div class="space-y-3" v-if="researches.length">
             <div v-for="research in researches.slice(0, 5)" :key="research.id" class="p-4 border border-emerald-950/30 rounded-xl hover:border-emerald-500/30 transition-colors bg-[#0a0d0b]">
               <div class="flex justify-between items-start">
-                <p class="text-sm font-semibold text-white leading-snug pr-4">{{ research.title }}</p>
+                <p class="text-sm font-semibold text-white leading-snug pr-4">{{ $formatEditorialTitle(research.title) }}</p>
                 <p class="text-xs text-slate-500 whitespace-nowrap">{{ new Date(research.created_at).toLocaleDateString('id-ID') }}</p>
               </div>
               <div class="flex items-center gap-4 mt-3 text-xs text-slate-400">
@@ -145,7 +145,7 @@ const partner = computed(() => user.value?.partner);
           <div class="space-y-3" v-if="articles.length">
             <div v-for="article in articles.slice(0, 5)" :key="article.id" class="p-4 border border-emerald-950/30 rounded-xl hover:border-emerald-500/30 transition-colors bg-[#0a0d0b]">
               <div class="flex justify-between items-start">
-                <p class="text-sm font-semibold text-white leading-snug pr-4">{{ article.title }}</p>
+                <p class="text-sm font-semibold text-white leading-snug pr-4">{{ $formatEditorialTitle(article.title) }}</p>
                 <p class="text-xs text-slate-500 whitespace-nowrap">{{ new Date(article.created_at).toLocaleDateString('id-ID') }}</p>
               </div>
               <div class="flex items-center gap-4 mt-3 text-xs text-slate-400">

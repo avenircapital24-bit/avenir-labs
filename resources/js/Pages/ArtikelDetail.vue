@@ -376,7 +376,7 @@ const jsonLdSchema = computed(() => {
         <!-- Dynamic Header for DB-seeded articles -->
         <div v-if="!hasCustomHtml" class="db-article-header">
           <div class="db-article-cat" v-if="article.category">{{ article.category }}</div>
-          <h1 class="db-article-title">{{ article.title }}</h1>
+          <h1 class="db-article-title">{{ $formatEditorialTitle(article.title) }}</h1>
           <div class="db-article-meta flex items-center gap-3">
             <div class="w-8 h-8 rounded-full bg-[#1e293b] overflow-hidden border border-white/10 flex items-center justify-center text-slate-500">
               <img v-if="article.author?.profile_photo_url" :src="article.author.profile_photo_url" alt="Author" class="w-full h-full object-cover">

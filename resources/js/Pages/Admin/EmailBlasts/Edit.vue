@@ -186,7 +186,7 @@ const submitForm = (actionType) => {
         <div>
           <h1 class="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2.5">
             <Mail class="w-6 h-6 text-emerald-400" />
-            <span>Edit Siaran Email: {{ emailBlast.title }}</span>
+            <span>Edit Siaran Email: {{ $formatEditorialTitle(emailBlast.title) }}</span>
           </h1>
           <p class="text-xs text-gray-400 mt-1">Perbarui konfigurasi pesan, evaluasi deliverability spam score, dan jadwalkan pengiriman.</p>
         </div>

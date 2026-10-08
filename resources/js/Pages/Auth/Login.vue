@@ -34,7 +34,7 @@ const submit = () => {
         <Head title="Log in" />
 
         <div class="mb-8">
-            <h2 class="text-2xl font-bold text-white mb-2">Welcome back</h2>
+            <h2 class="text-2xl font-bold text-white mb-2">{{ $formatEditorialTitle('Welcome back') }}</h2>
             <p class="text-sm text-slate-400">Sign in to your account to continue.</p>
         </div>
 

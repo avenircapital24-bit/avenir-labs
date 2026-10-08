@@ -191,7 +191,7 @@ const loadMore = () => { visibleCount.value += 6; };
                 <span>{{ featuredArticle.badge || featuredArticle.category || 'Insight' }}</span>
                 <span class="text-brand-muted">{{ getReadTime(featuredArticle) }} menit baca</span>
               </div>
-              <h3 class="mt-3 max-w-[23ch] text-[clamp(1.8rem,3.7vw,3.8rem)] font-black leading-[0.98] tracking-[-0.05em] group-hover:text-brand-emerald">{{ featuredArticle.title }}</h3>
+              <h3 class="mt-3 max-w-[23ch] text-[clamp(1.8rem,3.7vw,3.8rem)] font-black leading-[0.98] tracking-[-0.05em] group-hover:text-brand-emerald">{{ $formatEditorialTitle(featuredArticle.title) }}</h3>
               <p v-if="featuredArticle.excerpt" class="mt-4 max-w-[62ch] text-[14px] leading-6 text-brand-muted">{{ featuredArticle.excerpt }}</p>
               <p class="mt-5 font-mono text-[10px] uppercase tracking-[0.08em] text-brand-muted">{{ featuredArticle.author?.name || 'Tim Riset Avenir' }} / {{ formatDate(featuredArticle.published_at || featuredArticle.created_at) }}</p>
             </div>
@@ -208,7 +208,7 @@ const loadMore = () => { visibleCount.value += 6; };
               </div>
               <div class="min-w-0">
                 <p class="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-brand-emerald">{{ article.badge || article.category || 'Pilihan editor' }}</p>
-                <h3 class="mt-2 line-clamp-3 text-[15px] font-bold leading-5 group-hover:text-brand-emerald">{{ article.title }}</h3>
+                <h3 class="mt-2 line-clamp-3 text-[15px] font-bold leading-5 group-hover:text-brand-emerald">{{ $formatEditorialTitle(article.title) }}</h3>
                 <time class="mt-2 block font-mono text-[10px] text-brand-muted">{{ getReadTime(article) }} menit / {{ formatDate(article.published_at || article.created_at) }}</time>
               </div>
             </Link>
@@ -270,7 +270,7 @@ const loadMore = () => { visibleCount.value += 6; };
             <Link v-for="(article, index) in recentArticles" :key="article.id" :href="articleHref(article)" class="group grid min-w-0 gap-5 py-6 sm:grid-cols-[minmax(0,1fr)_160px] sm:items-center">
               <div class="min-w-0">
                 <p class="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-brand-emerald">{{ article.badge || article.category || 'Insight' }}</p>
-                <h3 class="mt-2 max-w-[38ch] text-[20px] font-black leading-tight tracking-[-0.025em] group-hover:text-brand-emerald">{{ article.title }}</h3>
+                <h3 class="mt-2 max-w-[38ch] text-[20px] font-black leading-tight tracking-[-0.025em] group-hover:text-brand-emerald">{{ $formatEditorialTitle(article.title) }}</h3>
                 <p v-if="article.excerpt" class="mt-2 line-clamp-2 text-sm leading-6 text-brand-muted">{{ article.excerpt }}</p>
                 <time class="mt-3 flex items-center gap-2 font-mono text-[10px] text-brand-muted"><Clock3 :size="12" aria-hidden="true" /> {{ getReadTime(article) }} menit / {{ formatDate(article.published_at || article.created_at) }}</time>
               </div>
@@ -292,7 +292,7 @@ const loadMore = () => { visibleCount.value += 6; };
             <ol class="mt-3 divide-y divide-brand-border">
               <li v-for="(article, index) in trendingArticles.slice(0, 5)" :key="`trending-${article.id}`" class="grid grid-cols-[25px_1fr] gap-2 py-3">
                 <span class="font-mono text-[10px] font-bold text-brand-emerald">0{{ index + 1 }}</span>
-                <Link :href="articleHref(article)" class="text-[13px] font-bold leading-5 hover:text-brand-emerald">{{ article.title }}</Link>
+                <Link :href="articleHref(article)" class="text-[13px] font-bold leading-5 hover:text-brand-emerald">{{ $formatEditorialTitle(article.title) }}</Link>
               </li>
               <li v-if="!trendingArticles.length" class="py-4 text-sm text-brand-muted">Belum ada artikel populer.</li>
             </ol>

@@ -54,7 +54,7 @@ const props = defineProps({
                                         </span>
                                     </div>
                                     <h2 class="text-lg font-bold text-white mb-3">
-                                        {{ disclosure.title }}
+                                        {{ $formatEditorialTitle(disclosure.title) }}
                                     </h2>
                                     
                                     <!-- AI Summary Preview if available -->

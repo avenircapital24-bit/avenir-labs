@@ -126,7 +126,7 @@ const getReadTime = (article) => article.read_time || Math.floor(Math.random() *
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
                     Artikel Unggulan
                   </div>
-                  <h2 class="featured-title">{{ featuredArticle.title }}</h2>
+                  <h2 class="featured-title">{{ $formatEditorialTitle(featuredArticle.title) }}</h2>
                   <p class="featured-excerpt">{{ featuredArticle.excerpt }}</p>
                   
                   <div class="author-meta">
@@ -193,7 +193,7 @@ const getReadTime = (article) => article.read_time || Math.floor(Math.random() *
                   <div class="badge-cat" v-if="article.badge">{{ article.badge.toUpperCase() }}</div>
                 </div>
                 <div class="recent-content">
-                  <h3 class="recent-title">{{ article.title }}</h3>
+                  <h3 class="recent-title">{{ $formatEditorialTitle(article.title) }}</h3>
                   <p class="recent-excerpt">{{ article.excerpt }}</p>
                   
                   <div class="author-meta-small">
@@ -266,7 +266,7 @@ const getReadTime = (article) => article.read_time || Math.floor(Math.random() *
                   </div>
                   <div class="editor-pick-content">
                     <div class="badge-cat-text" v-if="article.badge">{{ article.badge.toUpperCase() }}</div>
-                    <h3 class="editor-pick-title">{{ article.title }}</h3>
+                    <h3 class="editor-pick-title">{{ $formatEditorialTitle(article.title) }}</h3>
                     <div class="editor-pick-meta">{{ getReadTime(article) }} min read</div>
                   </div>
                 </Link>
@@ -303,7 +303,7 @@ const getReadTime = (article) => article.read_time || Math.floor(Math.random() *
                      <div v-else class="placeholder-img"></div>
                   </div>
                   <div class="trending-content">
-                    <h4>{{ article.title }}</h4>
+                    <h4>{{ $formatEditorialTitle(article.title) }}</h4>
                     <div class="trending-meta">{{ getReadTime(article) }} min read &middot; {{ article.published_at || 'Baru Saja' }}</div>
                   </div>
                 </Link>

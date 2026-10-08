@@ -839,7 +839,7 @@ function getConfClass(label) {
         @click="openMacroModal(m.key)"
       >
         <div class="l">
-          <div class="k"><span class="ic"></span>{{ m.title }} &middot; {{ m.status }}</div>
+          <div class="k"><span class="ic"></span>{{ $formatEditorialTitle(m.title) }} &middot; {{ m.status }}</div>
           <div class="s">{{ m.desc }}</div>
         </div>
         <div class="r">
@@ -855,7 +855,7 @@ function getConfClass(label) {
   <div class="macro-modal-bg" :class="{ open: isMacroModalOpen }" @click="closeMacroModal">
     <div class="macro-modal" @click.stop>
       <span class="macro-modal-close" @click="closeMacroModal">✕</span>
-      <h3>{{ currentMacroMeta.title }}</h3>
+      <h3>{{ $formatEditorialTitle(currentMacroMeta.title) }}</h3>
       <span v-if="hasRealMacroHistory" class="macro-dummy-tag" style="background:rgba(70,196,110,0.15);color:#46C46E;border-color:rgba(70,196,110,0.3);">DATA RESMI</span>
       <span v-else class="macro-dummy-tag">DATA DUMMY</span>
       <div class="sub">{{ currentMacroMeta.source }}</div>
@@ -931,7 +931,7 @@ function getConfClass(label) {
 
         <div class="chg" v-if="delta.driver_escalated">
           <div class="k">Driver escalated</div>
-          <div class="v">{{ delta.driver_escalated.title }} <span class="ar neg">&#9650; to High</span></div>
+          <div class="v">{{ $formatEditorialTitle(delta.driver_escalated.title) }} <span class="ar neg">&#9650; to High</span></div>
         </div>
         <div class="chg" v-if="delta.foreign_flow_text">
           <div class="k">Foreign flow</div>
@@ -940,7 +940,7 @@ function getConfClass(label) {
         <div class="chg" v-if="delta.new_risk_flag">
           <div class="k">New risk flag</div>
           <div class="v" :class="delta.new_risk_flag.badge === 'ESCALATED' ? 'neg' : 'amb'">
-            {{ delta.new_risk_flag.badge }} &middot; {{ delta.new_risk_flag.title }}
+            {{ delta.new_risk_flag.badge }} &middot; {{ $formatEditorialTitle(delta.new_risk_flag.title) }}
           </div>
         </div>
         <div class="chg" v-if="delta.breadth">
@@ -994,7 +994,7 @@ function getConfClass(label) {
           <span class="rk">{{ driver.rank }}</span>
           <div class="bd">
             <div class="t">
-              {{ driver.title }}
+              {{ $formatEditorialTitle(driver.title) }}
               <span v-if="driver.explanation" :class="['ctag', driver.explanation.includes('▼') ? 'ct-dn' : 'ct-up']">
                 {{ driver.explanation }}
               </span>

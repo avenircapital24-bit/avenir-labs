@@ -230,7 +230,7 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
               <p class="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-400">Laporan unggulan</p>
               <Link :href="reportHref(featuredReport)" class="group mt-4 block">
                 <h2 class="max-w-[18ch] text-[clamp(1.8rem,3.2vw,3.2rem)] font-black leading-[0.96] tracking-[-0.045em] group-hover:text-emerald-300">
-                  {{ featuredReport.title }}
+                  {{ $formatEditorialTitle(featuredReport.title) }}
                 </h2>
                 <div class="mt-5 grid grid-cols-2 gap-4 border-t border-white/20 pt-4 font-mono text-[10px] text-white/65 sm:grid-cols-3">
                   <span><b class="block text-white">{{ displayTicker(featuredReport) }}</b>Ticker</span>
@@ -369,7 +369,7 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
                   <span class="border px-2 py-1 font-mono text-[9px] font-bold uppercase" :class="report.recommendation?.toUpperCase() === 'SELL' ? 'border-rose-500/50 text-rose-500' : 'border-brand-border text-brand-ink'">{{ report.recommendation || 'Riset' }}</span>
                 </div>
                 <div class="mt-7 flex-1" :class="viewMode === 'list' ? 'sm:mt-0' : ''">
-                  <h4 class="line-clamp-3 text-[20px] font-black leading-tight tracking-[-0.03em] group-hover:text-brand-emerald">{{ report.title }}</h4>
+                  <h4 class="line-clamp-3 text-[20px] font-black leading-tight tracking-[-0.03em] group-hover:text-brand-emerald">{{ $formatEditorialTitle(report.title) }}</h4>
                   <p class="mt-3 line-clamp-2 text-xs leading-5 text-brand-muted">{{ report.subtitle || report.report_type || 'Analisis fundamental dan valuasi dari tim Avenir Research.' }}</p>
                 </div>
                 <div class="mt-7 grid grid-cols-3 gap-3 border-t border-brand-border pt-4 font-mono text-[9px] text-brand-muted" :class="viewMode === 'list' ? 'sm:mt-0 sm:w-[34%] sm:shrink-0' : ''">

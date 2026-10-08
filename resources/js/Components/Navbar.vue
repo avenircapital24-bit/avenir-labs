@@ -647,7 +647,7 @@ const navigationGroups = computed(() => {
                   class="inline-block text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border mb-1"
                   :style="{ background: catStyle(notif.category).bg, color: catStyle(notif.category).color, borderColor: catStyle(notif.category).border }"
                 >{{ notif.category }}</span>
-                <p class="text-xs font-semibold text-slate-200 line-clamp-2 leading-snug">{{ notif.title }}</p>
+                <p class="text-xs font-semibold text-slate-200 line-clamp-2 leading-snug">{{ $formatEditorialTitle(notif.title) }}</p>
                 <span class="text-[10px] text-slate-500 mt-1 block">{{ formatDate(notif.published_at) }}</span>
               </a>
             </template>

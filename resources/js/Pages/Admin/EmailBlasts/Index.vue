@@ -326,7 +326,7 @@ const formatTargetType = (type) => {
                     class="text-left font-semibold text-white group-hover:text-emerald-300 transition-colors line-clamp-1 hover:underline cursor-pointer block"
                     title="Klik untuk melihat pratinjau isi email"
                   >
-                    {{ blast.title }}
+                    {{ $formatEditorialTitle(blast.title) }}
                   </button>
                   <div class="text-xs text-slate-400 mt-0.5 line-clamp-1">
                     {{ blast.subject || 'Tanpa subjek' }}
@@ -499,7 +499,7 @@ const formatTargetType = (type) => {
             </div>
             <div>
               <h3 class="text-base font-bold text-white line-clamp-1">
-                {{ activePreviewBlast.title }}
+                {{ $formatEditorialTitle(activePreviewBlast.title) }}
               </h3>
               <p class="text-xs text-slate-400 line-clamp-1 mt-0.5">
                 Subjek: <strong class="text-slate-200">{{ activePreviewBlast.subject || 'Tanpa subjek' }}</strong>

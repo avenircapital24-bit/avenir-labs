@@ -359,7 +359,7 @@ const trendingTickers = computed(() => {
                      </div>
                    </div>
                    <div class="p-5 flex flex-col flex-1">
-                     <h4 class="text-slate-100 font-semibold text-[15px] mb-2 group-hover:text-emerald-400 transition-colors line-clamp-2 leading-[1.4]">{{ news.title }}</h4>
+                     <h4 class="text-slate-100 font-semibold text-[15px] mb-2 group-hover:text-emerald-400 transition-colors line-clamp-2 leading-[1.4]">{{ $formatEditorialTitle(news.title) }}</h4>
                      <p class="text-slate-400 text-[13px] mb-4 line-clamp-3 leading-relaxed flex-1">{{ news.excerpt }}</p>
                      
                      <div class="flex items-center gap-2 text-[11px] text-slate-500 mb-4">
@@ -500,7 +500,7 @@ const trendingTickers = computed(() => {
                    </div>
                    
                    <div class="flex-1 pr-4">
-                      <h4 class="text-[14px] lg:text-[15px] text-slate-200 font-medium group-hover:text-emerald-400 transition-colors leading-snug line-clamp-2 mb-1.5">{{ news.title }}</h4>
+                      <h4 class="text-[14px] lg:text-[15px] text-slate-200 font-medium group-hover:text-emerald-400 transition-colors leading-snug line-clamp-2 mb-1.5">{{ $formatEditorialTitle(news.title) }}</h4>
                       <div class="flex items-center flex-wrap gap-2 text-[10px] text-slate-500">
                          <span class="bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 px-1.5 py-0.5 rounded">{{ news.category || 'Pasar' }}</span>
                          <span v-if="news.is_paid" class="bg-amber-500/10 border border-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded font-bold flex items-center gap-1" title="Premium News">
@@ -579,7 +579,7 @@ const trendingTickers = computed(() => {
                <div class="flex flex-col gap-4">
                   <component :is="(!item.author && item.source_url) ? 'a' : Link" v-for="(item, idx) in mostRead" :key="item.id || idx" :href="(!item.author && item.source_url) ? item.source_url : (item.slug ? `/news/${item.slug}` : '#')" :target="(!item.author && item.source_url) ? '_blank' : null" class="group flex gap-3 items-start">
                    <span class="text-emerald-400 font-bold text-[13px] mt-0.5 w-3 text-right">{{ idx + 1 }}</span>
-                   <p class="text-slate-300 text-[13px] leading-relaxed group-hover:text-emerald-400 transition-colors flex-1">{{ item.title }}</p>
+                   <p class="text-slate-300 text-[13px] leading-relaxed group-hover:text-emerald-400 transition-colors flex-1">{{ $formatEditorialTitle(item.title) }}</p>
                  </component>
                </div>
              </div>
@@ -593,7 +593,7 @@ const trendingTickers = computed(() => {
                <div class="flex flex-col gap-4">
                   <component :is="(!item.author && item.source_url) ? 'a' : Link" v-for="item in watchlistNews" :key="item.ticker" :href="(!item.author && item.source_url) ? item.source_url : (item.slug ? `/news/${item.slug}` : '#')" :target="(!item.author && item.source_url) ? '_blank' : null" class="group flex items-start gap-3">
                    <span class="text-emerald-400 font-bold text-[11px] w-9 flex-shrink-0 mt-1">{{ item.ticker }}</span>
-                   <p class="text-slate-300 text-[13px] leading-relaxed group-hover:text-emerald-400 transition-colors line-clamp-2 flex-1">{{ item.title }}</p>
+                   <p class="text-slate-300 text-[13px] leading-relaxed group-hover:text-emerald-400 transition-colors line-clamp-2 flex-1">{{ $formatEditorialTitle(item.title) }}</p>
                    <span class="text-[10px] text-slate-500 flex-shrink-0 mt-1 w-8 text-right">{{ item.time }}</span>
                  </component>
                </div>

@@ -338,7 +338,7 @@ watch(() => props.research.content, enhanceContent);
 
             <!-- Title -->
             <h1 class="mt-5 max-w-full text-[clamp(2rem,4.5vw,4.5rem)] font-black leading-[.96] tracking-[-.06em] text-brand-ink sm:max-w-[22ch]">
-              {{ research.title }}
+              {{ $formatEditorialTitle(research.title) }}
             </h1>
 
             <!-- Subtitle / Excerpt -->
@@ -604,7 +604,7 @@ watch(() => props.research.content, enhanceContent);
                     <span v-if="item.recommendation" class="ml-auto font-black text-brand-ink">{{ item.recommendation }}</span>
                   </div>
                   <h3 class="mt-1.5 text-sm font-black leading-[1.2] tracking-[-.02em] text-brand-ink transition group-hover:text-brand-emerald">
-                    {{ item.title }}
+                    {{ $formatEditorialTitle(item.title) }}
                   </h3>
                   <div class="mt-2 flex items-center justify-between font-mono text-[9px] text-brand-muted">
                     <span v-if="item.target_price">TP: Rp {{ isNaN(item.target_price) ? item.target_price : Number(item.target_price).toLocaleString('id-ID') }}</span>

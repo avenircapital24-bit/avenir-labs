@@ -5,6 +5,7 @@ import { createInertiaApp, router } from '@inertiajs/vue3';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createApp, h } from 'vue';
 import { ZiggyVue } from '../../vendor/tightenco/ziggy';
+import { formatEditorialTitle } from '@/Utils/editorialTitle';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
@@ -61,7 +62,10 @@ createInertiaApp({
         }
 
         window.__vue_mounted = true;
-        return createApp({ render: () => h(App, props) })
+        const app = createApp({ render: () => h(App, props) });
+        app.config.globalProperties.$formatEditorialTitle = formatEditorialTitle;
+
+        return app
             .use(plugin)
             .use(ZiggyVue)
             .mount(el);

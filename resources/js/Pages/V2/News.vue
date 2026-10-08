@@ -231,7 +231,7 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
               </div>
               <div class="min-w-0">
                 <p class="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-brand-emerald">{{ item.category || 'Pasar' }}</p>
-                <h3 class="mt-2 line-clamp-3 text-[15px] font-bold leading-5 group-hover:text-brand-emerald">{{ cleanCopy(item.title) }}</h3>
+                <h3 class="mt-2 line-clamp-3 text-[15px] font-bold leading-5 group-hover:text-brand-emerald">{{ $formatEditorialTitle(cleanCopy(item.title)) }}</h3>
                 <time class="mt-2 block font-mono text-[10px] text-brand-muted">{{ item.published_at || 'Baru saja' }}</time>
               </div>
             </component>
@@ -323,7 +323,7 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
                   {{ item.category || 'Pasar' }}
                   <span class="ml-2 text-brand-muted">{{ item.is_paid ? 'Premium' : 'Terbuka' }}</span>
                 </p>
-                <h3 class="mt-2 max-w-[38ch] text-[20px] font-black leading-tight tracking-[-0.025em] group-hover:text-brand-emerald">{{ cleanCopy(item.title) }}</h3>
+                <h3 class="mt-2 max-w-[38ch] text-[20px] font-black leading-tight tracking-[-0.025em] group-hover:text-brand-emerald">{{ $formatEditorialTitle(cleanCopy(item.title)) }}</h3>
                 <p v-if="item.excerpt" class="mt-2 line-clamp-2 text-sm leading-6 text-brand-muted">{{ cleanCopy(item.excerpt) }}</p>
                 <time class="mt-3 block font-mono text-[10px] text-brand-muted">{{ item.source || item.author?.name || 'Avenir Research' }} / {{ item.created_at || 'Baru saja' }}</time>
               </div>

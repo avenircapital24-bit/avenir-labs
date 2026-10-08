@@ -75,7 +75,6 @@ html[data-theme='dark'] {
 
 .avenir-v2 :where(h1, h2, h3) {
   text-wrap: balance;
-  text-transform: capitalize;
 }
 
 .avenir-v2 :where(p) {

@@ -519,7 +519,7 @@ const getHeatmapClass = (day, hour) => {
               <div class="flex-1 min-w-0">
                 <div class="flex items-center justify-between mb-1.5 gap-2">
                   <div class="flex items-center gap-2 min-w-0 flex-1">
-                    <span class="text-xs sm:text-sm font-bold text-white truncate" :title="item.title">{{ item.title || item.ticker }}</span>
+                    <span class="text-xs sm:text-sm font-bold text-white truncate" :title="$formatEditorialTitle(item.title || item.ticker)">{{ $formatEditorialTitle(item.title || item.ticker) }}</span>
                     <span v-if="item.author_type" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0 truncate max-w-[110px]">{{ item.author_type }}</span>
                   </div>
                   <div class="text-xs sm:text-sm font-bold font-mono text-white shrink-0">{{ item.views_count.toLocaleString('id-ID') }} <span class="text-[10px] text-slate-500 font-normal sm:hidden">views</span></div>
@@ -547,7 +547,7 @@ const getHeatmapClass = (day, hour) => {
               <div class="flex-1 min-w-0">
                 <div class="flex items-center justify-between mb-1.5 gap-2">
                   <div class="flex items-center gap-2 min-w-0 flex-1">
-                    <span class="text-xs sm:text-sm font-bold text-white truncate" :title="item.title">{{ item.title || item.ticker }}</span>
+                    <span class="text-xs sm:text-sm font-bold text-white truncate" :title="$formatEditorialTitle(item.title || item.ticker)">{{ $formatEditorialTitle(item.title || item.ticker) }}</span>
                     <span v-if="item.author_type" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0 truncate max-w-[110px]">{{ item.author_type }}</span>
                   </div>
                   <div class="text-xs sm:text-sm font-bold font-mono text-white shrink-0">{{ item.views_count.toLocaleString('id-ID') }} <span class="text-[10px] text-slate-500 font-normal sm:hidden">views</span></div>

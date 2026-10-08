@@ -53,7 +53,7 @@ function formatDate(dateStr) {
                             <!-- Content -->
                             <div class="flex-1">
                                 <h2 class="text-xl font-bold text-white mb-3 group-hover:text-emerald-400 transition-colors">
-                                    {{ brief.disclosure.title }}
+                                    {{ $formatEditorialTitle(brief.disclosure.title) }}
                                 </h2>
                                 
                                 <div class="bg-emerald-900/10 border border-emerald-500/10 rounded-xl p-5 mb-4">

@@ -25,7 +25,7 @@ const submit = () => {
         <Head title="Register" />
 
         <div class="mb-8">
-            <h2 class="text-2xl font-bold text-white mb-2">Create an account</h2>
+            <h2 class="text-2xl font-bold text-white mb-2">{{ $formatEditorialTitle('Create an account') }}</h2>
             <p class="text-sm text-slate-400">Join us to access premium market intelligence.</p>
         </div>
 
