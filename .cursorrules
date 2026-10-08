@@ -221,3 +221,16 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
     - **Isolasi Kalkulasi P/E**: Perhitungan rasio valuasi seperti P/E pada panel Valuasi (kurva garis/pita) dan panel Financial Indicators (grafik batang) WAJIB menggunakan logika perhitungan yang dipisahkan secara murni di fungsi masing-masing.
     - **Immutable Data Access (`getOrBuildFinData`)**: Saat menarik dataset via `const F = getOrBuildFinData(code)`, DILARANG KERAS memutasi objek referensi asli tersebut (contoh terlarang: `F.pe = F.pe || F.per`). Modifikasi data WAJIB dilakukan melalui salinan lokal (`.slice()` atau destrukturisasi) agar tidak merancukan hasil di panel lain.
     - **SOP Maintenance Zero-Collision**: Jika Anda memperbaiki logika pada satu panel (misal `drawValuation`), pastikan perubahan Anda terlokalisasi sepenuhnya di dalam fungsi tersebut. Tambahkan *scoping variables* (`const`, `let` lokal) dan jangan ubah utilitas yang diandalkan oleh panel lain tanpa mengujinya.
+
+18. **Aturan Integritas Data Tanpa Normalisasi (Zero-Normalization & Free Float Sector Baseline)**:
+    - **Larangan Keras Normalisasi / Manipulasi Nilai**: SEMUA data finansial, rasio keuangan, laba, EPS, dan P/E WAJIB ditampilkan murni **apa adanya** sesuai angka laporan keuangan kuartal bersangkutan. DILARANG KERAS menerapkan transformasi normalisasi buatan (seperti log-compression, transformasi absolut `Math.abs`, atau pengubahan nilai negatif menjadi positif).
+    - **Penanganan Emiten Rugi (EPS $\le$ 0)**: Jika emiten mencatatkan laba minus / EPS negatif pada kuartal berjalan:
+      - DILARANG KERAS melakukan pencarian mundur (*backward-fallback*) ke kuartal lampau untuk mencari EPS positif.
+      - P/E emiten pada periode rugi tersebut WAJIB bernilai `null` (garis grafik terputus/tidak di-plot) karena rasio kelipatan P/E dengan laba negatif tidak memiliki makna valuasi yang valid.
+      - Kartu metrik dan status valuasi WAJIB menampilkan **`N/A (Rugi)`** dengan status **`Rugi`** berwarna merah (`#ff5c72`), BUKAN angka P/E positif semu.
+    - **Pemisahan Perhitungan Price & P/E Sektor vs Sub-Sektor**:
+      - Sektor (Level 1) dan Sub-Sektor / Sub-Industri (Level 4) WAJIB dipisahkan perhitungannya secara independen, DILARANG meminjam pergerakan IHSG umum atau level target statis.
+      - Perhitungan pergerakan harga dan agregat P/E WAJIB menggunakan metode **Free Float Market Capitalization Weighted** dengan bobot saham publik `Weight For Index` dari file Ringkasan Saham BEI:
+        $$\text{P/E}_{\text{agregat}} = \frac{\sum (\text{Harga} \times \text{Free Float})}{\sum (\text{EPS} \times \text{Free Float})}$$
+        *(Hanya menghitung konstituen yang mencatatkan laba positif di kelompok bersangkutan)*.
+      - Saham dengan kapitalisasi *free float* terbesar otomatis menjadi penggerak (*driver*) utama pergerakan sektor dan sub-sektor tersebut.

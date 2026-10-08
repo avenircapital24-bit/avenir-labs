@@ -11521,8 +11521,18 @@ function _peDailyAlign(dates, series) {
   return any ? out : null;
 }
 
-// 1. SUB-SEKTOR: Terisolasi, membaca deret sub-sektor secara dinamis dengan benchmark institusional
+// 1. SUB-SEKTOR: Terisolasi, membaca deret sub-sektor secara dinamis dari PE_DAILY (Free Float Market Cap Weighted)
 function peSubSektor(dates, subName, subCode, secCode, metricKey = 'pe') {
+  if (metricKey === 'pe' || metricKey === 'per') {
+    const P = _peDailyDb();
+    if (P && P.subindustri) {
+      const series = _peDailyLookup(P.subindustri, subName) || (subCode ? _peDailyLookup(P.subindustri, subCode) : null);
+      if (series) {
+        const aligned = _peDailyAlign(dates, series);
+        if (aligned && aligned.some(v => v != null && v > 0)) return aligned;
+      }
+    }
+  }
   const mKey = (metricKey === 'pb' || metricKey === 'pbv') ? 'pbv' : (metricKey === 'ps' ? 'ps' : 'pe');
   let res = subName ? indDailyRatio(dates, subName, mKey, secCode) : null;
   if ((!res || !res.length || !res.some(v => v != null && v > 0)) && subCode) {
@@ -11534,8 +11544,18 @@ function peSubSektor(dates, subName, subCode, secCode, metricKey = 'pe') {
   return res;
 }
 
-// 2. SEKTOR: Terisolasi, membaca deret sektor secara dinamis dengan benchmark institusional
+// 2. SEKTOR: Terisolasi, membaca deret sektor secara dinamis dari PE_DAILY (Free Float Market Cap Weighted)
 function peSektor(dates, secName, secCode, metricKey = 'pe') {
+  if (metricKey === 'pe' || metricKey === 'per') {
+    const P = _peDailyDb();
+    if (P && P.sektor) {
+      const series = _peDailyLookup(P.sektor, secName) || (secCode ? _peDailyLookup(P.sektor, secCode) : null);
+      if (series) {
+        const aligned = _peDailyAlign(dates, series);
+        if (aligned && aligned.some(v => v != null && v > 0)) return aligned;
+      }
+    }
+  }
   const mKey = (metricKey === 'pb' || metricKey === 'pbv') ? 'pbv' : (metricKey === 'ps' ? 'ps' : 'pe');
   let res = secCode ? indDailyRatio(dates, secCode, mKey, secCode) : null;
   if ((!res || !res.length || !res.some(v => v != null && v > 0)) && secName) {
@@ -11544,8 +11564,18 @@ function peSektor(dates, secName, secCode, metricKey = 'pe') {
   return res;
 }
 
-// 3. IHSG: Terisolasi, membaca deret pasar secara dinamis dengan benchmark institusional
+// 3. IHSG: Terisolasi, membaca deret pasar secara dinamis dari PE_DAILY
 function peIhsg(dates, metricKey = 'pe') {
+  if (metricKey === 'pe' || metricKey === 'per') {
+    const P = _peDailyDb();
+    if (P && P.pasar) {
+      const series = _peDailyLookup(P.pasar, 'PASAR') || _peDailyLookup(P.pasar, 'IHSG') || P.pasar.PASAR;
+      if (series) {
+        const aligned = _peDailyAlign(dates, series);
+        if (aligned && aligned.some(v => v != null && v > 0)) return aligned;
+      }
+    }
+  }
   const mKey = (metricKey === 'pb' || metricKey === 'pbv') ? 'pbv' : (metricKey === 'ps' ? 'ps' : 'pe');
   return indDailyRatio(dates, '__mkt', mKey);
 }
@@ -11555,15 +11585,15 @@ function peEmiten(code, metricKey, dates, pxs, F) {
   return calcEmitenValuation(code, metricKey, dates, pxs, F);
 }
 
-// [ANTI AI-SLOP] Fungsi ini HANYA menghitung valuasi emiten (P/E, P/BV, P/S) secara independen.
+// [ANTI AI-SLOP & ZERO NORMALIZATION] Fungsi ini HANYA menghitung valuasi emiten (P/E, P/BV, P/S) secara independen apa adanya.
 function calcEmitenValuation(code, metricKey, dates, pxs, F) {
   const arr = [];
   if (!F || !dates || !dates.length || !pxs || !pxs.length) return arr;
   
-  // Ambil history fundamental
+  // Ambil history fundamental apa adanya
   const periods = (F.periods || []);
   
-  // Gunakan EPS/BVPS dari backend (sudah termasuk koreksi anomali)
+  // Gunakan EPS/BVPS dari backend murni apa adanya (tanpa normalisasi)
   const epsSeries = (F.eps || F.eps_ttm || []).slice();
   const bvSeries = (F.bvps || F.bv || []).slice();
   const revSeries = (F.rev_ttm || F.rev || []);
@@ -11578,29 +11608,6 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
     };
   }).filter(x => x.eps != null || x.bv != null || x.sl != null).sort((a, b) => a.t - b.t);
 
-  // Cari positive metric pertama untuk backward fill (mencegah kekosongan 4 tahun pada grafik valuasi)
-  let firstPosEps = null;
-  for (let m = 0; m < avail.length; m++) {
-    if (avail[m].eps != null && avail[m].eps > 0) {
-      firstPosEps = avail[m].eps;
-      break;
-    }
-  }
-  let firstPosBv = null;
-  for (let m = 0; m < avail.length; m++) {
-    if (avail[m].bv != null && avail[m].bv > 0) {
-      firstPosBv = avail[m].bv;
-      break;
-    }
-  }
-  let firstPosSl = null;
-  for (let m = 0; m < avail.length; m++) {
-    if (avail[m].sl != null && avail[m].sl > 0) {
-      firstPosSl = avail[m].sl;
-      break;
-    }
-  }
-
   for (let i = 0; i < dates.length; i++) {
     const dt = Date.parse(dates[i]);
     const p = pxs[i];
@@ -11613,28 +11620,15 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
     if (avail.length > 0) {
       let k = avail.length - 1;
       while (k >= 0 && avail[k].t > dt) k--;
-      if (k < 0) k = 0; // Mengisi periode awal dengan laporan terawal
-      
-      let idx = k;
-      while (idx >= 0 && (
-        (metricKey === 'pe' || metricKey === 'per') ? (avail[idx].eps == null || avail[idx].eps <= 0) :
-        (metricKey === 'pb' || metricKey === 'pbv') ? (avail[idx].bv == null || avail[idx].bv <= 0) :
-        (avail[idx].sl == null || avail[idx].sl <= 0)
-      )) {
-        idx--;
-      }
-      if (idx >= 0) {
-        if (metricKey === 'pe' || metricKey === 'per') activeVal = avail[idx].eps;
-        else if (metricKey === 'pb' || metricKey === 'pbv') activeVal = avail[idx].bv;
-        else if (metricKey === 'ps') activeVal = avail[idx].sl;
-      } else {
-        if (metricKey === 'pe' || metricKey === 'per') activeVal = firstPosEps;
-        else if (metricKey === 'pb' || metricKey === 'pbv') activeVal = firstPosBv;
-        else if (metricKey === 'ps') activeVal = firstPosSl;
+      if (k >= 0) {
+        // Ambil metrik kuartal aktif secara murni apa adanya (tanpa melompat ke kuartal positif lampau)
+        if (metricKey === 'pe' || metricKey === 'per') activeVal = avail[k].eps;
+        else if (metricKey === 'pb' || metricKey === 'pbv') activeVal = avail[k].bv;
+        else if (metricKey === 'ps') activeVal = avail[k].sl;
       }
     }
     
-    // Mencegah P/E negatif atau tak hingga turun ke bawah chart, jadikan null
+    // Jika EPS <= 0 (merugi) atau tidak valid, P/E bernilai null (tidak di-plot sebagai rasio positif)
     if (activeVal != null && activeVal > 0) {
       const val = Math.round((p / activeVal) * 100) / 100;
       arr.push((val > 0 && val <= 500) ? val : null);
@@ -11643,11 +11637,18 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
     }
   }
 
-  // Anchor titik terakhir ke data live terakurat jika ada
+  // Anchor titik terakhir ke data live terakurat jika ada (hanya jika emiten untung)
   const locIss = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss) ? window.__TERMINAL_DB.iss.find(x => x.c === code) : null;
   if (arr.length > 0 && locIss) {
-    if ((metricKey === 'pe' || metricKey === 'per') && locIss.per > 0) arr[arr.length - 1] = locIss.per;
-    else if ((metricKey === 'pb' || metricKey === 'pbv') && locIss.pbv > 0) arr[arr.length - 1] = locIss.pbv;
+    if (metricKey === 'pe' || metricKey === 'per') {
+      if (locIss.eps != null && locIss.eps <= 0) {
+        arr[arr.length - 1] = null; // Pastikan titik akhir emiten rugi tidak bernilai positif
+      } else if (locIss.per != null && locIss.per > 0) {
+        arr[arr.length - 1] = locIss.per;
+      }
+    } else if ((metricKey === 'pb' || metricKey === 'pbv') && locIss.pbv > 0) {
+      arr[arr.length - 1] = locIss.pbv;
+    }
   }
 
   return arr;
@@ -11730,7 +11731,9 @@ function drawValuation(code) {
     return null;
   })();
 
-  const isLoss = (M === 'pe' && (cur == null || cur <= 0));
+  const epsSeries = (F.eps || F.eps_ttm || []);
+  const latestActiveEps = (epsSeries && epsSeries.length > 0) ? epsSeries[epsSeries.length - 1] : (locIss ? locIss.eps : null);
+  const isLoss = (M === 'pe' && ((latestActiveEps != null && latestActiveEps <= 0) || cur == null || cur <= 0));
 
   // Trimming 10% dan deviasi standar normal distribution (/ 0.70) sesuai standar institusi
   const pos = valid.slice().sort((a, b) => a - b);

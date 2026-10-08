@@ -366,5 +366,22 @@ if (isLoss) {
   } else {
     valStatus = 'Wajar';
   }
-}
 ```
+
+---
+
+## 6. Standar Zero-Normalization & Pemisahan Sektor/Sub-Sektor Free Float
+
+### a. Larangan Keras Normalisasi (As-Is Rule)
+- Data disajikan apa adanya sesuai EPS laporan keuangan kuartal berlaku.
+- **DILARANG** melakukan pencarian mundur (*backward-fallback*) ke kuartal lampau yang mencatatkan laba positif saat emiten sedang merugi.
+- Jika kuartal aktif mencatatkan laba minus (EPS $\le$ 0):
+  - Garis P/E harian di kanvas bernilai `null` (garis terputus/kosong pada sesi rugi).
+  - Header KPI P/E TTM dan Status menampilkan **`N/A (Rugi)`** dengan warna merah (`#ff5c72`).
+  - Kisaran wajar dan persentil bernilai `—`.
+
+### b. Pemisahan Perhitungan Price & P/E Sektor vs Sub-Sektor
+- Sektor (Level 1) dan Sub-Sektor / Sub-Industri (Level 4) diproses secara independen, tidak meminjam kurva IHSG atau level target statis.
+- Metodologi perhitungan menggunakan **Free Float Market Capitalization Weighted** berbasis kolom `Weight For Index`:
+  $$ \text{P/E}_{\text{agregat}} = \frac{\sum_{i, \text{EPS}_i > 0} (\text{Harga}_i \times \text{Weight For Index}_i)}{\sum_{i, \text{EPS}_i > 0} (\text{EPS}_i \times \text{Weight For Index}_i)} $$
+- Emiten dengan kapitalisasi free float terbesar secara otomatis menjadi penggerak (*driver*) utama dinamika pergerakan harian sektor dan sub-sektor bersangkutan.

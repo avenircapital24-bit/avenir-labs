@@ -138,7 +138,7 @@ def main():
         conn = get_db_connection()
         print("Mengambil data harga harian dari stock_prices...")
         px_df = pd.read_sql(f"""
-            SELECT kode, date, close, listed_shares 
+            SELECT kode, date, close, listed_shares, weight_for_index 
             FROM stock_prices 
             WHERE date >= '{args.start}' AND close > 0 AND kode IS NOT NULL 
             ORDER BY date ASC
@@ -149,12 +149,18 @@ def main():
         px_df["date"] = pd.to_datetime(px_df["date"])
         px_df["month"] = px_df["date"].dt.strftime("%Y-%m")
 
+        # Free float shares (Weight For Index, fallback listed shares)
+        ff_col = pd.to_numeric(px_df["weight_for_index"], errors="coerce")
+        ls_col = pd.to_numeric(px_df["listed_shares"], errors="coerce")
+        px_df["ff"] = ff_col.fillna(ls_col).fillna(1.0)
+        px_df.loc[px_df["ff"] <= 0, "ff"] = 1.0
+
         # Map sektor dan subsektor
         px_df["sector"] = px_df["kode"].map(master_sector_map)
         px_df["subcode"] = px_df["kode"].map(master_subcode_map)
         px_df["subname"] = px_df["kode"].map(master_sub_map)
 
-        # Cari EPS berlaku point-in-time
+        # Cari EPS berlaku point-in-time apa adanya
         def find_eps(row):
             k = row["kode"]
             m = row["month"]
@@ -165,43 +171,49 @@ def main():
             return np.nan
 
         px_df["eps"] = px_df.apply(find_eps, axis=1)
-        px_df["pe"] = px_df["close"] / px_df["eps"].replace(0, np.nan)
+
+        # Helper kalkulasi P/E Agregat Free Float Market Cap Weighted: Sigma(close * ff) / Sigma(eps * ff)
+        def calc_ff_pe(sub_df):
+            v = sub_df[(sub_df["eps"] > 0) & (sub_df["close"] > 0) & (sub_df["ff"] > 0)]
+            if v.empty:
+                return None, 0
+            tot_kap = (v["close"] * v["ff"]).sum()
+            tot_laba = (v["eps"] * v["ff"]).sum()
+            if tot_laba > 0:
+                res_pe = round(float(tot_kap / tot_laba), 2)
+                return (res_pe if 0 < res_pe <= 500 else None), len(v)
+            return None, 0
 
         # Ekspor CSV pe_sektor_harian.csv
         rows = []
         dates = sorted(px_df["date"].unique())
-        print(f"Menghitung agregat P/E untuk {len(dates)} hari bursa...")
+        print(f"Menghitung agregat P/E Free Float untuk {len(dates)} hari bursa...")
 
         for dt in dates:
             d_str = pd.Timestamp(dt).strftime("%Y-%m-%d")
             day_df = px_df[px_df["date"] == dt]
             
-            # Pasar: Median P/E emiten berlaba antara 1 sampai 300
-            valid_mkt = day_df[(day_df["eps"] > 0) & day_df["pe"].between(1, 300)]
-            mkt_pe = float(valid_mkt["pe"].median()) if not valid_mkt.empty else None
-
+            # Pasar: P/E Agregat Free Float
+            mkt_pe, mkt_n = calc_ff_pe(day_df)
             if mkt_pe is not None:
-                rows.append([d_str, "PASAR", "pasar", round(mkt_pe, 2), len(valid_mkt)])
+                rows.append([d_str, "PASAR", "pasar", mkt_pe, mkt_n])
 
-            # Sektor
+            # Sektor (Level 1): Terpisah independen
             for sec, g_sec in day_df.groupby("sector"):
                 if pd.isna(sec) or not str(sec).strip(): continue
-                v_sec = g_sec[(g_sec["eps"] > 0) & g_sec["pe"].between(1, 300)]
-                sec_pe = float(v_sec["pe"].median()) if not v_sec.empty else None
+                sec_pe, sec_n = calc_ff_pe(g_sec)
                 if sec_pe is not None:
-                    rows.append([d_str, sec, "sektor", round(sec_pe, 2), len(v_sec)])
+                    rows.append([d_str, sec, "sektor", sec_pe, sec_n])
 
-            # Sub-Industri (berdasarkan kode dan nama)
+            # Sub-Industri (Level 4): Terpisah independen
             for subcode, g_sub in day_df.groupby("subcode"):
                 if pd.isna(subcode) or not str(subcode).strip(): continue
-                v_sub = g_sub[(g_sub["eps"] > 0) & g_sub["pe"].between(1, 300)]
-                sub_pe = float(v_sub["pe"].median()) if not v_sub.empty else None
+                sub_pe, sub_n = calc_ff_pe(g_sub)
                 if sub_pe is not None:
-                    rows.append([d_str, subcode, "subindustri", round(sub_pe, 2), len(v_sub)])
-                    # Juga simpan dengan nama subsektor
+                    rows.append([d_str, subcode, "subindustri", sub_pe, sub_n])
                     subname = g_sub["subname"].dropna().iloc[0] if not g_sub["subname"].dropna().empty else None
                     if subname and subname != subcode:
-                        rows.append([d_str, subname, "subindustri", round(sub_pe, 2), len(v_sub)])
+                        rows.append([d_str, subname, "subindustri", sub_pe, sub_n])
 
         # Tulis pe_sektor_harian.csv
         with open(pe_sektor_path, "w", newline="") as f:

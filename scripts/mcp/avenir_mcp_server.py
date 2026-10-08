@@ -123,6 +123,7 @@ def calculate_adj_shares(constituents: List[Dict[str, Any]], price_map: Dict[str
 
 # FastMCP Server Setup
 try:
+    # pyrefly: ignore [missing-import]
     from mcp.server.fastmcp import FastMCP
     mcp = FastMCP("Avenir Terminal MCP Server")
 except Exception:
@@ -522,13 +523,13 @@ def tool_calculate_stock_pe_valuation(ticker: str = "PGEO", period: str = "3y") 
             elif r.get("eps") and float(r["eps"]) > 0:
                 eps_val = float(r["eps"])
 
-            if eps_val is not None and eps_val > 0:
+            if eps_val is not None:
                 f_date = get_filing_date(y, q)
                 filings.append({"date": f_date, "eps": eps_val, "period": f"{y} Q{q}"})
 
         filings.sort(key=lambda x: x["date"])
 
-        # Pasangkan EPS TTM ke harga harian EOD secara point-in-time
+        # Pasangkan EPS TTM ke harga harian EOD secara point-in-time apa adanya
         daily_pe = []
         for p in price_rows:
             d_str = str(p["date"])
@@ -542,9 +543,12 @@ def tool_calculate_stock_pe_valuation(ticker: str = "PGEO", period: str = "3y") 
                     active_eps = f["eps"]
                     break
 
-            if active_eps is not None and active_eps > 0:
-                pe_val = round(close_px / active_eps, 2)
-                daily_pe.append({"date": d_str, "close": close_px, "eps_ttm": active_eps, "pe": pe_val})
+            if active_eps is not None:
+                if active_eps > 0:
+                    pe_val = round(close_px / active_eps, 2)
+                    daily_pe.append({"date": d_str, "close": close_px, "eps_ttm": active_eps, "pe": pe_val, "is_loss": False})
+                else:
+                    daily_pe.append({"date": d_str, "close": close_px, "eps_ttm": active_eps, "pe": None, "is_loss": True})
 
         if not daily_pe:
             return json.dumps({"status": "error", "message": "Tidak ada data P/E harian yang valid."})
@@ -559,47 +563,47 @@ def tool_calculate_stock_pe_valuation(ticker: str = "PGEO", period: str = "3y") 
             filtered_series = daily_pe
 
         valid_pes = [x["pe"] for x in filtered_series if x["pe"] is not None and x["pe"] > 0]
-        if not valid_pes:
+        cur_item = daily_pe[-1]
+        cur_pe = cur_item["pe"]
+        is_cur_loss = cur_item.get("is_loss", False) or (cur_pe is None) or (cur_pe <= 0)
+
+        if not valid_pes and not is_cur_loss:
             return json.dumps({"status": "error", "message": "Deret P/E valid tidak mencukupi untuk analisis statistik."})
 
-        # Log-compression outlier untuk P/E > 70
-        def norm_pe(v):
-            if v > 70:
-                return 70 + math.log(v - 69)
-            return v
-
-        norm_series = [norm_pe(v) for v in valid_pes]
-        sorted_norm = sorted(norm_series)
+        # Data disajikan murni apa adanya tanpa normalisasi
+        sorted_pes = sorted(valid_pes) if valid_pes else []
 
         # 10% Trimming di kedua sisi
-        drop = math.floor(len(sorted_norm) * 0.10) if len(sorted_norm) >= 10 else 0
-        trimmed = sorted_norm[drop:len(sorted_norm) - drop] if drop > 0 else sorted_norm
+        drop = math.floor(len(sorted_pes) * 0.10) if len(sorted_pes) >= 10 else 0
+        trimmed = sorted_pes[drop:len(sorted_pes) - drop] if drop > 0 else sorted_pes
 
-        mean_val = round(sum(trimmed) / len(trimmed), 2)
+        mean_val = round(sum(trimmed) / len(trimmed), 2) if trimmed else None
         variance = sum((x - mean_val) ** 2 for x in trimmed) / (len(trimmed) - 1) if len(trimmed) > 1 else 0
         sd_trim = math.sqrt(variance)
-        # Koreksi deviasi standar sample 10% trimmed normal distribution (faktor 0.70)
-        sd_val = round(sd_trim / 0.70, 2)
-
-        cur_pe = daily_pe[-1]["pe"]
-        cur_norm = norm_pe(cur_pe)
+        sd_val = round(sd_trim / 0.70, 2) if trimmed else None
 
         # Persentil midpoint
-        count_less = sum(1 for x in valid_pes if x < cur_pe)
-        count_equal = sum(1 for x in valid_pes if x == cur_pe)
-        pctl_val = round(((count_less + 0.5 * count_equal) / len(valid_pes)) * 100, 1)
+        if cur_pe is not None and valid_pes:
+            count_less = sum(1 for x in valid_pes if x < cur_pe)
+            count_equal = sum(1 for x in valid_pes if x == cur_pe)
+            pctl_val = round(((count_less + 0.5 * count_equal) / len(valid_pes)) * 100, 1)
+        else:
+            pctl_val = None
 
-        # Penentuan Status Valuasi
-        if cur_pe <= 0:
+        # Penentuan Status Valuasi apa adanya
+        if is_cur_loss:
             status = "Rugi"
-        elif cur_norm > mean_val + 2 * sd_val:
-            status = "Sangat Mahal"
-        elif cur_norm > mean_val + sd_val:
-            status = "Mahal"
-        elif cur_norm < mean_val - 2 * sd_val:
-            status = "Sangat Murah"
-        elif cur_norm < mean_val - sd_val:
-            status = "Murah"
+        elif mean_val is not None and sd_val is not None:
+            if cur_pe > mean_val + 2 * sd_val:
+                status = "Sangat Mahal"
+            elif cur_pe > mean_val + sd_val:
+                status = "Mahal"
+            elif cur_pe < mean_val - 2 * sd_val:
+                status = "Sangat Murah"
+            elif cur_pe < mean_val - sd_val:
+                status = "Murah"
+            else:
+                status = "Wajar"
         else:
             status = "Wajar"
 
