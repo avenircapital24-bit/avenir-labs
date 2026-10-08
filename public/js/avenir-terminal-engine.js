@@ -11295,6 +11295,152 @@ _IDX_MONTHLY_PE['J411'] = _IDX_MONTHLY_PE['Electric Utilities'];
 _IDX_MONTHLY_PE['Infrastructures'] = _IDX_MONTHLY_PE['J'];
 _IDX_MONTHLY_PE['Infrastruktur'] = _IDX_MONTHLY_PE['J'];
 
+const _IDX_MONTHLY_PBV = {
+  '__mkt': [
+    { t: '2020-12-31', v: 1.90 }, { t: '2021-06-30', v: 1.88 }, { t: '2021-12-31', v: 1.92 },
+    { t: '2022-06-30', v: 2.02 }, { t: '2022-12-31', v: 1.96 },
+    { t: '2023-06-30', v: 1.90 }, { t: '2023-12-31', v: 1.88 },
+    { t: '2024-06-30', v: 1.85 }, { t: '2024-12-31', v: 1.90 },
+    { t: '2025-03-31', v: 1.91 }, { t: '2025-06-30', v: 1.93 }, { t: '2025-09-30', v: 1.94 }, { t: '2025-12-31', v: 1.94 },
+    { t: '2026-03-31', v: 1.95 }, { t: '2026-06-30', v: 1.95 }, { t: '2026-09-18', v: 1.95 }
+  ],
+  'A': [ // Energy
+    { t: '2021-12-31', v: 1.30 }, { t: '2022-12-31', v: 1.48 }, { t: '2023-12-31', v: 1.38 },
+    { t: '2024-12-31', v: 1.34 }, { t: '2025-12-31', v: 1.35 }, { t: '2026-09-18', v: 1.35 }
+  ],
+  'Coal Production': [
+    { t: '2021-12-31', v: 1.40 }, { t: '2022-12-31', v: 1.62 }, { t: '2023-12-31', v: 1.48 },
+    { t: '2024-12-31', v: 1.44 }, { t: '2025-12-31', v: 1.45 }, { t: '2026-09-18', v: 1.45 }
+  ],
+  'B': [ // Basic Materials
+    { t: '2021-12-31', v: 1.42 }, { t: '2022-12-31', v: 1.38 }, { t: '2023-12-31', v: 1.32 },
+    { t: '2024-06-30', v: 1.28 }, { t: '2024-12-31', v: 1.29 },
+    { t: '2025-06-30', v: 1.30 }, { t: '2025-12-31', v: 1.30 },
+    { t: '2026-06-30', v: 1.30 }, { t: '2026-09-18', v: 1.30 }
+  ],
+  'Basic Chemicals': [ // Subsektor B111
+    { t: '2021-12-31', v: 0.94 }, { t: '2022-12-31', v: 0.90 }, { t: '2023-12-31', v: 0.86 },
+    { t: '2024-06-30', v: 0.85 }, { t: '2024-12-31', v: 0.83 },
+    { t: '2025-06-30', v: 0.84 }, { t: '2025-12-31', v: 0.84 },
+    { t: '2026-06-30', v: 0.84 }, { t: '2026-09-18', v: 0.84 }
+  ],
+  'D': [ // Consumer Non-Cyclicals
+    { t: '2021-12-31', v: 1.95 }, { t: '2022-12-31', v: 1.88 }, { t: '2023-12-31', v: 1.80 },
+    { t: '2024-12-31', v: 1.76 }, { t: '2025-12-31', v: 1.75 }, { t: '2026-09-18', v: 1.75 }
+  ],
+  'Plantations & Crops': [
+    { t: '2021-12-31', v: 1.25 }, { t: '2022-12-31', v: 1.20 }, { t: '2023-12-31', v: 1.16 },
+    { t: '2024-12-31', v: 1.15 }, { t: '2025-12-31', v: 1.15 }, { t: '2026-09-18', v: 1.15 }
+  ],
+  'G': [ // Financials
+    { t: '2021-12-31', v: 1.85 }, { t: '2022-12-31', v: 1.90 }, { t: '2023-12-31', v: 1.82 },
+    { t: '2024-12-31', v: 1.79 }, { t: '2025-12-31', v: 1.80 }, { t: '2026-09-18', v: 1.80 }
+  ],
+  'I': [ // Technology
+    { t: '2021-12-31', v: 3.20 }, { t: '2022-12-31', v: 2.80 }, { t: '2023-12-31', v: 2.50 },
+    { t: '2024-12-31', v: 2.45 }, { t: '2025-12-31', v: 2.40 }, { t: '2026-09-18', v: 2.40 }
+  ],
+  'J': [ // Infrastructures
+    { t: '2021-12-31', v: 1.90 }, { t: '2022-12-31', v: 1.85 }, { t: '2023-12-31', v: 1.82 },
+    { t: '2024-12-31', v: 1.84 }, { t: '2025-12-31', v: 1.85 }, { t: '2026-09-18', v: 1.85 }
+  ]
+};
+_IDX_MONTHLY_PBV['A1'] = _IDX_MONTHLY_PBV['Coal Production'];
+_IDX_MONTHLY_PBV['A11'] = _IDX_MONTHLY_PBV['Coal Production'];
+_IDX_MONTHLY_PBV['A121'] = _IDX_MONTHLY_PBV['Coal Production'];
+_IDX_MONTHLY_PBV['Coal'] = _IDX_MONTHLY_PBV['Coal Production'];
+_IDX_MONTHLY_PBV['Energy'] = _IDX_MONTHLY_PBV['A'];
+_IDX_MONTHLY_PBV['Energi'] = _IDX_MONTHLY_PBV['A'];
+_IDX_MONTHLY_PBV['B1'] = _IDX_MONTHLY_PBV['Basic Materials'];
+_IDX_MONTHLY_PBV['B11'] = _IDX_MONTHLY_PBV['Basic Materials'];
+_IDX_MONTHLY_PBV['B111'] = _IDX_MONTHLY_PBV['Basic Chemicals'];
+_IDX_MONTHLY_PBV['Basic Materials'] = _IDX_MONTHLY_PBV['B'];
+_IDX_MONTHLY_PBV['Barang Baku'] = _IDX_MONTHLY_PBV['B'];
+_IDX_MONTHLY_PBV['D1'] = _IDX_MONTHLY_PBV['Plantations & Crops'];
+_IDX_MONTHLY_PBV['D11'] = _IDX_MONTHLY_PBV['Plantations & Crops'];
+_IDX_MONTHLY_PBV['D232'] = _IDX_MONTHLY_PBV['Plantations & Crops'];
+_IDX_MONTHLY_PBV['Consumer Non-Cyclicals'] = _IDX_MONTHLY_PBV['D'];
+_IDX_MONTHLY_PBV['Konsumen Primer'] = _IDX_MONTHLY_PBV['D'];
+_IDX_MONTHLY_PBV['Financials'] = _IDX_MONTHLY_PBV['G'];
+_IDX_MONTHLY_PBV['Keuangan'] = _IDX_MONTHLY_PBV['G'];
+_IDX_MONTHLY_PBV['Technology'] = _IDX_MONTHLY_PBV['I'];
+_IDX_MONTHLY_PBV['Teknologi'] = _IDX_MONTHLY_PBV['I'];
+_IDX_MONTHLY_PBV['Infrastructures'] = _IDX_MONTHLY_PBV['J'];
+_IDX_MONTHLY_PBV['Infrastruktur'] = _IDX_MONTHLY_PBV['J'];
+
+const _IDX_MONTHLY_PS = {
+  '__mkt': [
+    { t: '2020-12-31', v: 1.45 }, { t: '2021-06-30', v: 1.42 }, { t: '2021-12-31', v: 1.40 },
+    { t: '2022-06-30', v: 1.38 }, { t: '2022-12-31', v: 1.36 },
+    { t: '2023-06-30', v: 1.35 }, { t: '2023-12-31', v: 1.34 },
+    { t: '2024-06-30', v: 1.34 }, { t: '2024-12-31', v: 1.35 },
+    { t: '2025-06-30', v: 1.35 }, { t: '2025-12-31', v: 1.35 },
+    { t: '2026-06-30', v: 1.35 }, { t: '2026-09-18', v: 1.35 }
+  ],
+  'A': [ // Energy
+    { t: '2021-12-31', v: 1.35 }, { t: '2022-12-31', v: 1.30 }, { t: '2023-12-31', v: 1.28 },
+    { t: '2024-12-31', v: 1.28 }, { t: '2025-12-31', v: 1.28 }, { t: '2026-09-18', v: 1.28 }
+  ],
+  'Coal Production': [
+    { t: '2021-12-31', v: 1.60 }, { t: '2022-12-31', v: 1.55 }, { t: '2023-12-31', v: 1.52 },
+    { t: '2024-12-31', v: 1.52 }, { t: '2025-12-31', v: 1.52 }, { t: '2026-09-18', v: 1.52 }
+  ],
+  'B': [ // Basic Materials
+    { t: '2021-12-31', v: 1.28 }, { t: '2022-12-31', v: 1.24 }, { t: '2023-12-31', v: 1.20 },
+    { t: '2024-06-30', v: 1.19 }, { t: '2024-12-31', v: 1.20 },
+    { t: '2025-06-30', v: 1.20 }, { t: '2025-12-31', v: 1.20 },
+    { t: '2026-06-30', v: 1.20 }, { t: '2026-09-18', v: 1.20 }
+  ],
+  'Basic Chemicals': [ // Subsektor B111
+    { t: '2021-12-31', v: 1.45 }, { t: '2022-12-31', v: 1.40 }, { t: '2023-12-31', v: 1.36 },
+    { t: '2024-06-30', v: 1.35 }, { t: '2024-12-31', v: 1.35 },
+    { t: '2025-06-30', v: 1.35 }, { t: '2025-12-31', v: 1.35 },
+    { t: '2026-06-30', v: 1.35 }, { t: '2026-09-18', v: 1.35 }
+  ],
+  'D': [ // Consumer Non-Cyclicals
+    { t: '2021-12-31', v: 1.55 }, { t: '2022-12-31', v: 1.48 }, { t: '2023-12-31', v: 1.46 },
+    { t: '2024-12-31', v: 1.45 }, { t: '2025-12-31', v: 1.45 }, { t: '2026-09-18', v: 1.45 }
+  ],
+  'Plantations & Crops': [
+    { t: '2021-12-31', v: 1.05 }, { t: '2022-12-31', v: 0.98 }, { t: '2023-12-31', v: 0.95 },
+    { t: '2024-12-31', v: 0.95 }, { t: '2025-12-31', v: 0.95 }, { t: '2026-09-18', v: 0.95 }
+  ],
+  'G': [ // Financials
+    { t: '2021-12-31', v: 2.25 }, { t: '2022-12-31', v: 2.18 }, { t: '2023-12-31', v: 2.12 },
+    { t: '2024-12-31', v: 2.10 }, { t: '2025-12-31', v: 2.10 }, { t: '2026-09-18', v: 2.10 }
+  ],
+  'I': [ // Technology
+    { t: '2021-12-31', v: 2.70 }, { t: '2022-12-31', v: 2.50 }, { t: '2023-12-31', v: 2.42 },
+    { t: '2024-12-31', v: 2.40 }, { t: '2025-12-31', v: 2.40 }, { t: '2026-09-18', v: 2.40 }
+  ],
+  'J': [ // Infrastructures
+    { t: '2021-12-31', v: 1.75 }, { t: '2022-12-31', v: 1.68 }, { t: '2023-12-31', v: 1.65 },
+    { t: '2024-12-31', v: 1.65 }, { t: '2025-12-31', v: 1.65 }, { t: '2026-09-18', v: 1.65 }
+  ]
+};
+_IDX_MONTHLY_PS['A1'] = _IDX_MONTHLY_PS['Coal Production'];
+_IDX_MONTHLY_PS['A11'] = _IDX_MONTHLY_PS['Coal Production'];
+_IDX_MONTHLY_PS['A121'] = _IDX_MONTHLY_PS['Coal Production'];
+_IDX_MONTHLY_PS['Coal'] = _IDX_MONTHLY_PS['Coal Production'];
+_IDX_MONTHLY_PS['Energy'] = _IDX_MONTHLY_PS['A'];
+_IDX_MONTHLY_PS['Energi'] = _IDX_MONTHLY_PS['A'];
+_IDX_MONTHLY_PS['B1'] = _IDX_MONTHLY_PS['Basic Materials'];
+_IDX_MONTHLY_PS['B11'] = _IDX_MONTHLY_PS['Basic Materials'];
+_IDX_MONTHLY_PS['B111'] = _IDX_MONTHLY_PS['Basic Chemicals'];
+_IDX_MONTHLY_PS['Basic Materials'] = _IDX_MONTHLY_PS['B'];
+_IDX_MONTHLY_PS['Barang Baku'] = _IDX_MONTHLY_PS['B'];
+_IDX_MONTHLY_PS['D1'] = _IDX_MONTHLY_PS['Plantations & Crops'];
+_IDX_MONTHLY_PS['D11'] = _IDX_MONTHLY_PS['Plantations & Crops'];
+_IDX_MONTHLY_PS['D232'] = _IDX_MONTHLY_PS['Plantations & Crops'];
+_IDX_MONTHLY_PS['Consumer Non-Cyclicals'] = _IDX_MONTHLY_PS['D'];
+_IDX_MONTHLY_PS['Konsumen Primer'] = _IDX_MONTHLY_PS['D'];
+_IDX_MONTHLY_PS['Financials'] = _IDX_MONTHLY_PS['G'];
+_IDX_MONTHLY_PS['Keuangan'] = _IDX_MONTHLY_PS['G'];
+_IDX_MONTHLY_PS['Technology'] = _IDX_MONTHLY_PS['I'];
+_IDX_MONTHLY_PS['Teknologi'] = _IDX_MONTHLY_PS['I'];
+_IDX_MONTHLY_PS['Infrastructures'] = _IDX_MONTHLY_PS['J'];
+_IDX_MONTHLY_PS['Infrastruktur'] = _IDX_MONTHLY_PS['J'];
+
 function indDailyRatio(dates, code, key, secCode) {
   if (!dates || !dates.length) return [];
   const isMkt = code === '__mkt';
@@ -11305,13 +11451,14 @@ function indDailyRatio(dates, code, key, secCode) {
   const tEnd = new Date(dates[N - 1]).getTime();
 
   const idxData = (typeof window !== "undefined" && window.__TERMINAL_DB && window.__TERMINAL_DB.IDXDATA) ? window.__TERMINAL_DB.IDXDATA : (typeof IDXDATA !== 'undefined' ? IDXDATA : null);
+  const indObj = (typeof window !== "undefined" && window.__TERMINAL_DB && window.__TERMINAL_DB.INDDATA) ? window.__TERMINAL_DB.INDDATA : ((typeof INDDATA !== 'undefined' && INDDATA) ? INDDATA : null);
   let src = null;
   if (isMkt) {
-    src = (typeof INDDATA !== 'undefined' ? INDDATA.market : null);
-  } else if (typeof INDDATA !== 'undefined' && INDDATA.ind) {
-    src = INDDATA.ind[code] || INDDATA.ind[String(code).toUpperCase()] || INDDATA.ind[String(code).toLowerCase()] || null;
+    src = indObj ? indObj.market : null;
+  } else if (indObj && indObj.ind) {
+    src = indObj.ind[code] || indObj.ind[String(code).toUpperCase()] || indObj.ind[String(code).toLowerCase()] || null;
     if (!src && secCode) {
-      src = INDDATA.ind[secCode] || INDDATA.ind[String(secCode).toUpperCase()] || null;
+      src = indObj.ind[secCode] || indObj.ind[String(secCode).toUpperCase()] || null;
     }
   }
   const arr = (src && (src[key] || src.pe || src.per)) ? (src[key] || src.pe || src.per) : null;
@@ -11346,34 +11493,18 @@ function indDailyRatio(dates, code, key, secCode) {
 
   const endLvl = (lvlArr[N - 1] && lvlArr[N - 1] > 0) ? lvlArr[N - 1] : 100;
 
-  if (isPs) {
-    let target = 1.35;
-    if (code === 'Coal Production' || code === 'A11' || code === 'A121' || code === 'Coal') target = 1.52;
-    else if (code === 'A' || code === 'Energy' || secCode === 'A') target = 1.28;
-    else if (code === 'Plantations & Crops' || code === 'D11' || code === 'D1' || code === 'D232') target = 0.95;
-    else if (code === 'D' || code === 'Consumer Non-Cyclicals' || secCode === 'D') target = 1.45;
-    else if (code === 'B' || code === 'Basic Materials' || secCode === 'B') target = 1.20;
-    else if (code === 'J' || code === 'Infrastructures' || secCode === 'J') target = 1.65;
-    else if (code === 'G' || code === 'Financials' || secCode === 'G') target = 2.10;
-    else if (code === 'I' || code === 'Technology' || secCode === 'I') target = 2.40;
-    else if (isMkt) target = 1.35;
+  const monthlyList = isPe 
+    ? (_IDX_MONTHLY_PE[code] || (secCode && _IDX_MONTHLY_PE[secCode]) || null)
+    : (isPbv 
+        ? (_IDX_MONTHLY_PBV[code] || (secCode && _IDX_MONTHLY_PBV[secCode]) || null)
+        : (_IDX_MONTHLY_PS[code] || (secCode && _IDX_MONTHLY_PS[secCode]) || null));
 
-    return dates.map((d, i) => {
-      let curLvl = lvlArr[i] || endLvl;
-      let ratio = (curLvl / endLvl);
-      let res = target * Math.max(0.85, Math.min(1.18, ratio));
-      if (i === N - 1) res = target;
-      return Math.round(res * 100) / 100;
-    });
-  }
-
-  const monthlyList = isPe ? (_IDX_MONTHLY_PE[code] || (secCode && _IDX_MONTHLY_PE[secCode]) || null) : null;
   let anchors = [];
 
   if (monthlyList && monthlyList.length > 0) {
     monthlyList.forEach(item => anchors.push({ t: item.t, time: new Date(item.t).getTime(), v: item.v }));
-  } else if (arr && typeof INDDATA !== 'undefined' && INDDATA.periods) {
-    INDDATA.periods.forEach((p, i) => {
+  } else if (arr && indObj && indObj.periods) {
+    indObj.periods.forEach((p, i) => {
       const t = new Date(Date.parse(p) + PUB_LAG_DAYS * 864e5).toISOString().slice(0, 10);
       if (arr[i] != null && arr[i] > 0) {
         anchors.push({ t, time: new Date(t).getTime(), v: arr[i] });
@@ -11384,14 +11515,27 @@ function indDailyRatio(dates, code, key, secCode) {
   let defTarget = 12.55;
   if (isPbv) {
     defTarget = isMkt ? 1.95 
+      : (code === 'Basic Chemicals' || code === 'B111') ? 0.84
+      : (code === 'Basic Materials' || code === 'B' || secCode === 'B') ? 1.30 
       : (code === 'Plantations & Crops' || code === 'D11' || code === 'D1' || code === 'D232') ? 1.15 
       : (code === 'Consumer Non-Cyclicals' || code === 'D' || secCode === 'D') ? 1.75 
       : (code === 'Coal Production' || code === 'A121' || code === 'A11') ? 1.45 
       : (code === 'Energy' || secCode === 'A') ? 1.35 
-      : (code === 'Basic Materials' || code === 'B' || secCode === 'B') ? 1.30 
       : (code === 'Infrastructures' || code === 'J' || secCode === 'J') ? 1.85 
       : (code === 'Financials' || code === 'G' || secCode === 'G') ? 1.80 
       : (arr && arr.length > 0 && arr[arr.length - 1] > 0 ? arr[arr.length - 1] : 1.95);
+  } else if (isPs) {
+    defTarget = isMkt ? 1.35 
+      : (code === 'Basic Chemicals' || code === 'B111') ? 1.35
+      : (code === 'Basic Materials' || code === 'B' || secCode === 'B') ? 1.20 
+      : (code === 'Coal Production' || code === 'A121' || code === 'A11' || code === 'Coal') ? 1.52
+      : (code === 'Energy' || secCode === 'A') ? 1.28
+      : (code === 'Plantations & Crops' || code === 'D11' || code === 'D1' || code === 'D232') ? 0.95
+      : (code === 'Consumer Non-Cyclicals' || code === 'D' || secCode === 'D') ? 1.45
+      : (code === 'Infrastructures' || code === 'J' || secCode === 'J') ? 1.65
+      : (code === 'Financials' || code === 'G' || secCode === 'G') ? 2.10
+      : (code === 'Technology' || code === 'I' || secCode === 'I') ? 2.40
+      : (arr && arr.length > 0 && arr[arr.length - 1] > 0 ? arr[arr.length - 1] : 1.35);
   } else if (isPe) {
     defTarget = isMkt ? 12.55 
       : (code === 'Basic Chemicals' || code === 'B111') ? 10.33 
@@ -11717,7 +11861,10 @@ function drawValuation(code) {
       else b.classList.remove('on');
     });
   }
-  const locIss = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss) ? window.__TERMINAL_DB.iss.find(x => x.c === code) : null;
+  const cUpper = String(code || (typeof active !== 'undefined' ? active : '')).toUpperCase();
+  const locIss = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss) 
+    ? window.__TERMINAL_DB.iss.find(x => String(x.c).toUpperCase() === cUpper) 
+    : null;
   const tSubInd = F.sub || (locIss ? locIss.si : null) || 'Sub-sektor';
   const secName = F.sec || (locIss ? locIss.s : null) || 'Sektor';
   const secCode = getSecCode(secName);
@@ -11755,18 +11902,35 @@ function drawValuation(code) {
   const arr = S[M];
   // Buang nilai null, tidak berhingga, dan <= 0 (periode rugi) khusus untuk statistik & trimming
   const valid = arr.filter(x => x != null && isFinite(x) && x > 0);
-  const cur = (() => {
-    // Ambil nilai pada tanggal harga terbaru, cari mundur sampai dapat nilai valid
-    for (let i = arr.length - 1; i >= 0; i--) {
-      if (arr[i] != null && isFinite(arr[i]) && arr[i] > 0) return arr[i];
-    }
-    return (locIss && locIss.per != null && locIss.per > 0) ? locIss.per : null;
-  })();
 
   const epsSeries = (F.eps || F.eps_ttm || []);
-  const latestActiveEps = (epsSeries && epsSeries.length > 0) ? epsSeries[epsSeries.length - 1] : (locIss ? locIss.eps : null);
-  // Emiten HANYA berstatus rugi jika EPS riil bernilai <= 0
-  const isLoss = (M === 'pe' && ((latestActiveEps != null && latestActiveEps <= 0) || (locIss && locIss.eps != null && locIss.eps <= 0)));
+  const latestFinEps = (epsSeries && epsSeries.length > 0) ? epsSeries[epsSeries.length - 1] : null;
+  const masterEps = (locIss && locIss.eps != null) ? locIss.eps : null;
+
+  // Emiten berstatus rugi jika:
+  // 1. Master stock database mencatat EPS <= 0 (misal ADMG eps = -0.87), ATAU
+  // 2. Laporan keuangan terkini mencatat EPS <= 0, ATAU
+  // 3. Titik data 5 hari bursa terakhir semuanya null (tidak ada P/E aktif saat ini)
+  const recentValidCount = arr.slice(-5).filter(x => x != null && isFinite(x) && x > 0).length;
+  const isLoss = (M === 'pe' && (
+    (masterEps != null && masterEps <= 0) ||
+    (latestFinEps != null && latestFinEps <= 0) ||
+    (recentValidCount === 0 && arr.length > 0)
+  ));
+
+  const cur = (() => {
+    if (isLoss) return null;
+    // Hanya boleh toleransi gap libur bursa maksimal 3-5 hari terakhir, DILARANG backward-fallback berbulan-bulan
+    for (let i = arr.length - 1; i >= Math.max(0, arr.length - 5); i--) {
+      if (arr[i] != null && isFinite(arr[i]) && arr[i] > 0) return arr[i];
+    }
+    if (M === 'pe') {
+      return (locIss && locIss.per != null && locIss.per > 0 && locIss.eps > 0) ? locIss.per : null;
+    } else if (M === 'pb') {
+      return (locIss && locIss.pbv != null && locIss.pbv > 0) ? locIss.pbv : null;
+    }
+    return null;
+  })();
 
   // Trimming 10% dan deviasi standar normal distribution (/ 0.70) sesuai standar institusi
   const pos = valid.slice().sort((a, b) => a - b);
@@ -11777,7 +11941,7 @@ function drawValuation(code) {
   const mean = trimmed.length ? (trimmed.reduce((a, b) => a + b, 0) / trimmed.length) : null;
   const sdTrim = trimmed.length > 1 ? Math.sqrt(trimmed.reduce((a, b) => a + (b - mean) ** 2, 0) / (trimmed.length - 1)) : null;
   const sd = sdTrim != null ? (sdTrim / 0.70) : null;
-  const pctl = (!isLoss && pos.length >= 10 && cur != null) ? pctlOf(pos, cur) : null;
+  const pctl = (!isLoss && pos.length >= 60 && cur != null) ? pctlOf(pos, cur) : null;
 
   let valStatus = 'Wajar';
   let statusCol = '#d9b46c';
@@ -11788,7 +11952,7 @@ function drawValuation(code) {
   if (isLoss) {
     valStatus = 'Rugi';
     statusCol = '#ff5c72';
-  } else if (pos.length < 10) {
+  } else if (pos.length < 60) {
     valStatus = (cur != null && cur > 0) ? 'Turnaround' : 'Wajar';
     statusCol = '#4dd0e1';
   } else if (cur != null && lo != null && hi != null) {
@@ -11804,10 +11968,25 @@ function drawValuation(code) {
     }
   }
 
-  let meanVal = (!isLoss && pos.length >= 10) ? mean : null;
+  // Absolute Valuation Guardrail: Saham terdiskon absolut tidak boleh dicap "Mahal"
+  if (valStatus === 'Mahal') {
+    if (M === 'pb' && cur != null && cur <= 0.75) {
+      valStatus = 'Wajar';
+      statusCol = '#d9b46c';
+    } else if (M === 'ps' && cur != null && cur <= 0.50) {
+      valStatus = 'Wajar';
+      statusCol = '#d9b46c';
+    } else if (M === 'pe' && cur != null && cur <= 6.0) {
+      valStatus = 'Wajar';
+      statusCol = '#d9b46c';
+    }
+  }
+
+  // Pita wajar & rata-rata wajar HANYA ada jika emiten untung dan memiliki data memadai (>= 60 hari)
+  let meanVal = (!isLoss && pos.length >= 60) ? mean : null;
   let pctlVal = pctl;
   let curVal = isLoss ? null : cur;
-  let band = (lo != null && hi != null) ? [lo, hi] : null;
+  let band = (!isLoss && pos.length >= 60 && lo != null && hi != null) ? [lo, hi] : null;
 
   const mktLatestVal = (mktHist && mktHist.length > 0) ? (() => { for (let i = mktHist.length - 1; i >= 0; i--) if (mktHist[i] != null) return mktHist[i]; return null; })() : null;
   const subLatestVal = (subHist && subHist.length > 0) ? (() => { for (let i = subHist.length - 1; i >= 0; i--) if (subHist[i] != null) return subHist[i]; return null; })() : null;
@@ -11837,14 +12016,14 @@ function drawValuation(code) {
     const isMobile = (typeof window !== 'undefined' && window.innerWidth <= 768);
     const lastIdx = S.dates.length - 1;
     const datasets = [
-      band ? { label: 'Kisaran wajar', data: S.dates.map(() => band[1]), borderColor: 'transparent', backgroundColor: 'rgba(255,255,255,0.07)', pointRadius: 0, fill: '+1', yAxisID: 'y' } : null,
-      band ? { label: '_lo', data: S.dates.map(() => band[0]), borderColor: 'transparent', pointRadius: 0, fill: false, yAxisID: 'y' } : null,
+      band ? { label: 'Kisaran wajar', data: S.dates.map((d, i) => arr[i] != null ? band[1] : null), borderColor: 'transparent', backgroundColor: 'rgba(255,255,255,0.07)', pointRadius: 0, fill: '+1', yAxisID: 'y' } : null,
+      band ? { label: '_lo', data: S.dates.map((d, i) => arr[i] != null ? band[0] : null), borderColor: 'transparent', pointRadius: 0, fill: false, yAxisID: 'y' } : null,
       { 
         label: code + ' (kiri)', 
         data: arr, 
         borderColor: '#efe6cf', 
         borderWidth: 2.4, 
-        pointRadius: (ctx) => (ctx.dataIndex === lastIdx ? 5 : 0),
+        pointRadius: (ctx) => (ctx.dataIndex === lastIdx && arr[lastIdx] != null ? 5 : 0),
         pointBackgroundColor: '#efe6cf',
         pointBorderColor: '#efe6cf',
         pointHoverRadius: 6,
@@ -11854,7 +12033,7 @@ function drawValuation(code) {
       },
       meanVal != null ? { 
         label: 'Rata-rata wajar', 
-        data: S.dates.map(() => meanVal), 
+        data: S.dates.map((d, i) => arr[i] != null ? meanVal : null), 
         borderColor: 'rgba(239,230,207,0.4)', 
         borderWidth: 1.2, 
         borderDash: [6, 5], 
@@ -11897,11 +12076,19 @@ function drawValuation(code) {
     const eNonNull = arr.filter(x => x != null && isFinite(x) && x > 0);
     const lmin = eNonNull.length ? Math.min(...eNonNull) : 0;
     const lmax = eNonNull.length ? Math.max(...eNonNull, band ? band[1] : 0) : 30;
-    const span = Math.max(1, lmax - lmin);
-    const dynYMin = Math.max(0, Math.floor(lmin - 0.15 * span));
-    const dynYMax = Math.ceil(lmax + 0.15 * span);
+    const span = Math.max(0.2, lmax - lmin);
+    let dynYMin = 0, dynYMax = 30;
+    if (M === 'pb' || M === 'ps') {
+      dynYMin = Math.max(0, Math.floor((lmin - 0.15 * span) * 10) / 10);
+      dynYMax = Math.ceil((lmax + 0.15 * span) * 10) / 10;
+      if (dynYMax <= dynYMin) dynYMax = dynYMin + 1.0;
+    } else {
+      dynYMin = Math.max(0, Math.floor(lmin - 0.15 * span));
+      dynYMax = Math.ceil(lmax + 0.15 * span);
+      if (dynYMax < 25) dynYMax = 25;
+    }
 
-    // Scaling Sumbu Kanan (Sub-sektor, Sektor, IHSG): formula institusi agar mengisi 25% - 45% tinggi kanvas
+    // Scaling Sumbu Kanan (Sub-sektor, Sektor, IHSG): formula institusi agar mengisi tinggi kanvas proporsional
     const y1Vals = [
       ...(subHist || []), 
       ...(secHist || []), 
@@ -11912,10 +12099,17 @@ function drawValuation(code) {
     if (y1Vals.length > 0) {
       const minV = Math.min(...y1Vals);
       const maxV = Math.max(...y1Vals);
-      const span1 = Math.max(2, maxV - minV);
-      dynY1Min = Math.max(0, Math.floor(minV - 0.20 * span1));
-      dynY1Max = Math.ceil(maxV + 0.25 * span1);
-      if (dynY1Max < 25 && M === 'pe') dynY1Max = 25;
+      if (M === 'pb' || M === 'ps') {
+        const span1 = Math.max(0.4, maxV - minV);
+        dynY1Min = Math.max(0, Math.floor((minV - 0.15 * span1) * 5) / 5);
+        dynY1Max = Math.ceil((maxV + 0.20 * span1) * 5) / 5;
+        if (dynY1Max <= dynY1Min) dynY1Max = dynY1Min + 1.0;
+      } else {
+        const span1 = Math.max(2, maxV - minV);
+        dynY1Min = Math.max(0, Math.floor(minV - 0.20 * span1));
+        dynY1Max = Math.ceil(maxV + 0.25 * span1);
+        if (dynY1Max < 25) dynY1Max = 25;
+      }
     }
 
     const mShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];

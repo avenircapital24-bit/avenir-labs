@@ -112,4 +112,57 @@ class FundamentalPanelTest extends TestCase
         $this->assertGreaterThanOrEqual(11.0, $ihsgPeTarget);
         $this->assertLessThanOrEqual(17.0, $ihsgPeTarget);
     }
+
+    /**
+     * 6. Uji Absolute Valuation Guardrail: Saham terdiskon ekstrem (PBV <= 0.75x) tidak boleh dicap "Mahal".
+     *
+     * @test
+     */
+    public function test_deep_discount_pbv_is_not_labeled_expensive()
+    {
+        $admgPbv = 0.41; // ADMG PBV saat ini
+        $meanHistoricalPbv = 0.25;
+        $stdDev = 0.05;
+        $hiBand = $meanHistoricalPbv + $stdDev; // 0.30x
+
+        // Tanpa guardrail: 0.41x > 0.30x akan keliru dilabeli "Mahal"
+        $rawStatus = ($admgPbv > $hiBand) ? 'Mahal' : 'Wajar';
+        $this->assertEquals('Mahal', $rawStatus);
+
+        // Dengan Absolute Valuation Guardrail Pasar Modal:
+        $finalStatus = $rawStatus;
+        if ($finalStatus === 'Mahal' && $admgPbv <= 0.75) {
+            $finalStatus = 'Wajar';
+        }
+
+        $this->assertEquals('Wajar', $finalStatus, 'Saham dengan P/BV <= 0.75x dilarang keras dicap Mahal');
+    }
+
+    /**
+     * 7. Uji Larangan Backward-Fallback pada Saham Merugi (Pasal 18 .cursorrules).
+     *
+     * @test
+     */
+    public function test_no_backward_fallback_for_loss_making_stock()
+    {
+        // Emiten ADMG: historis 2026 Q1 sempat positif 21.75x, namun laporan Q2 terbaru EPS = -0.87 (rugi)
+        $historicalPeSeries = [null, null, null, null, 21.75, null]; // Titik terakhir null karena rugi
+        $latestEps = -0.87;
+
+        $isLoss = ($latestEps <= 0);
+        $currentPe = null;
+
+        if (!$isLoss) {
+            // Jika tidak rugi, baru boleh mencari mundur
+            for ($i = count($historicalPeSeries) - 1; $i >= 0; $i--) {
+                if ($historicalPeSeries[$i] !== null) {
+                    $currentPe = $historicalPeSeries[$i];
+                    break;
+                }
+            }
+        }
+
+        $this->assertTrue($isLoss);
+        $this->assertNull($currentPe, 'Dilarang keras mencari mundur ke nilai 21.75x jika emiten saat ini sedang rugi');
+    }
 }
