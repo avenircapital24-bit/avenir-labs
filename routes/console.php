@@ -48,7 +48,7 @@ Schedule::command('broker:sync-from-invezgo', [
     '--market' => 'RG'
 ])
     ->weekdays()
-    ->at('17:30')
+    ->at('18:30')
     ->timezone('Asia/Jakarta')
     ->withoutOverlapping()
     ->runInBackground();
