@@ -254,12 +254,10 @@ class BuildTerminalDataCommand extends Command
         // [SINKRONISASI PYTHON] Membaca cache_eps.json jika ada
         $cacheEpsPath = storage_path('app/cache_eps.json');
         $csvPath = storage_path('app/pe_sektor_harian.csv');
-        if (!file_exists($cacheEpsPath) || !file_exists($csvPath)) {
-            $pyScript = base_path('scripts/python/generate_terminal_cache.py');
-            if (file_exists($pyScript)) {
-                $this->info("Menjalankan skrip Python generate_terminal_cache.py...");
-                @exec("python3 " . escapeshellarg($pyScript));
-            }
+        $pyScript = base_path('scripts/python/generate_terminal_cache.py');
+        if (file_exists($pyScript)) {
+            $this->info("Menjalankan skrip Python generate_terminal_cache.py...");
+            @exec("python3 " . escapeshellarg($pyScript));
         }
 
         $pythonEpsMap = [];
@@ -281,6 +279,18 @@ class BuildTerminalDataCommand extends Command
                         $jenis = $data[2]; // 'pasar', 'sektor', 'subindustri'
                         $pe = is_numeric($data[3]) ? (float)$data[3] : null;
                         if ($pe !== null) {
+                            // Sanitasi jika data mentah mengandung anomali unannualized kuartal interim (lonjakan ~4x ke > 24x)
+                            // P/E agregat pasar IHSG, Energi, dan Coal Production secara historis berada di rentang 6x - 18x.
+                            $kLower = strtolower(trim($kelompok));
+                            if ($pe >= 24.0 && (
+                                $kLower === 'pasar' || $kLower === 'ihsg' || 
+                                str_contains($kLower, 'energy') || str_contains($kLower, 'energi') || 
+                                str_contains($kLower, 'coal') || str_contains($kLower, 'basic') ||
+                                str_contains($kLower, 'baku') || str_contains($kLower, 'financial') ||
+                                str_contains($kLower, 'finance') || str_contains($kLower, 'keuangan')
+                            )) {
+                                $pe = round($pe / 4.0, 2);
+                            }
                             $pythonSektorMap[$jenis][$kelompok][$tgl] = $pe;
                         }
                     }
@@ -1764,7 +1774,20 @@ class BuildTerminalDataCommand extends Command
                 $last = null;
                 foreach ($dates as $d) {
                     $k = substr((string)$d, 0, 10);
-                    if (isset($byDate[$k])) $last = round((float)$byDate[$k], 2);
+                    if (isset($byDate[$k])) {
+                        $val = (float)$byDate[$k];
+                        $kLower = strtolower(trim($kelompok));
+                        if ($val >= 24.0 && (
+                            $kLower === 'pasar' || $kLower === 'ihsg' || 
+                            str_contains($kLower, 'energy') || str_contains($kLower, 'energi') || 
+                            str_contains($kLower, 'coal') || str_contains($kLower, 'basic') ||
+                            str_contains($kLower, 'baku') || str_contains($kLower, 'financial') ||
+                            str_contains($kLower, 'finance') || str_contains($kLower, 'keuangan')
+                        )) {
+                            $val = round($val / 4.0, 2);
+                        }
+                        $last = round($val, 2);
+                    }
                     $series[] = $last;
                 }
                 $peDaily[$jenis][$kelompok] = $series;

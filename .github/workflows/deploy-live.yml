@@ -66,6 +66,8 @@ jobs:
             # php artisan deskbrief:rebuild-foreign-flow || true
 
             # Rebuild dataset Avenir Terminal & Watchlist dari database (Fast Path)
+            rm -f storage/app/pe_sektor_harian.csv storage/app/cache_eps.json public/js/avenir-terminal-data.js || true
+            python3 scripts/python/generate_terminal_cache.py || true
             php artisan terminal:build-data || true
             php artisan watchlist:calculate || true
 
