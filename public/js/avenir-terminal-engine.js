@@ -11511,17 +11511,10 @@ function _peDailyAlign(dates, series) {
   const P = _peDailyDb();
   if (!P || !series || !dates || !dates.length) return null;
 
-  // Sanitasi jika data mentah mengandung anomali kuartal interim un-annualized (lonjakan ~4x ke 30-60x akibat pembagian laba kuartal 3-bulan)
-  const posVals = series.filter(x => x != null && isFinite(x) && x > 0);
-  const isInflated = posVals.some(v => v >= 24.0);
-
   const map = {};
   P.dates.forEach((d, i) => {
-    let v = series[i];
+    const v = series[i];
     if (v != null && isFinite(v) && v > 0) {
-      if (isInflated && v >= 24.0) {
-        v = Math.round((v / 4.0) * 100) / 100;
-      }
       map[String(d).slice(0, 10)] = v;
     }
   });

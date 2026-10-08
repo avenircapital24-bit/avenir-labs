@@ -78,17 +78,8 @@ def main():
                 try:
                     e = float(r["EPS"])
                     if np.isfinite(e):
-                        # P/E wajib menggunakan basis tahunan (12 bulan / Annualized).
-                        # Kuartal interim (TW1/Q1, TW2/Q2, TW3/Q3) di-annualize sesuai standar BEI / institusi.
-                        f_type = str(r.get("Type", "")).upper()
-                        ann_factor = 1.0
-                        if "TW1" in f_type or "Q1" in f_type:
-                            ann_factor = 4.0
-                        elif "TW2" in f_type or "Q2" in f_type:
-                            ann_factor = 2.0
-                        elif "TW3" in f_type or "Q3" in f_type:
-                            ann_factor = 4.0 / 3.0
-                        eps_dict[code][month] = round(e * ann_factor, 2)
+                        # EPS di FDR terbitan IDX sudah merupakan Trailing EPS (12-bulan), gunakan apa adanya
+                        eps_dict[code][month] = round(e, 2)
                 except:
                     pass
                 if pd.notna(r["Sector"]):
