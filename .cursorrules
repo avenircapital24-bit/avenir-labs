@@ -238,3 +238,24 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
         $$\text{P/E}_{\text{agregat}} = \frac{\sum (\text{Harga} \times \text{Free Float})}{\sum (\text{EPS Annualized} \times \text{Free Float})}$$
         *(Hanya menghitung konstituen yang mencatatkan laba positif di kelompok bersangkutan)*.
       - Saham dengan kapitalisasi *free float* terbesar otomatis menjadi penggerak (*driver*) utama pergerakan sektor dan sub-sektor tersebut.
+
+19. **Aturan Standar Unit Testing & Validasi Kebenaran Data Avenir Terminal per Panel**:
+    - **Filosofi Data Integrity Testing**: Pengujian kebenaran data Avenir Terminal TIDAK BOLEH hanya menguji `200 OK`, melainkan WAJIB menguji **kebenaran matematis, konsistensi akuntansi, dan integritas data riil bursa IDX** secara terisolasi per panel (*Panel-by-Panel Unit Testing*).
+    - **Struktur Test Suite**: Semua unit test diletakkan terstruktur di `tests/Unit/Terminal/` dengan pemisahan kelas pengujian per modul:
+      1. `FundamentalPanelTest.php` (FA): Uji persamaan Neraca ($Aset = Liabilitas + Ekuitas \pm 5\%$), Formula EBITDA ($EBITDA \ge Laba\ Usaha$), Laba Bersih, Discrete Kuartalan ($Q2 = Q2_{cum} - Q1$, $Q3 = Q3_{cum} - Q2_{cum}$, $Q4 = FY - Q3_{cum}$), P/E TTM vs EPS Rugi ($EPS \le 0 \implies P/E = null$), DCF/DDM Intrinsik dinamis.
+      2. `RawFinancialPanelTest.php` (FS): Uji normalisasi scaling mata uang (USD ke IDR kurs transaksi), konversi satuan (Jutaan $\div 10^3$, Full IDR $\div 10^9$ ke Miliar), zero-loss rounding.
+      3. `TechnicalRiskPanelTest.php` (TA): Uji kalkulasi Return Harian ($\ln(P_t/P_{t-1})$ atau $(P_t - P_{t-1})/P_{t-1}$), Histogram Distribusi Return, Skewness, Kurtosis, Value at Risk (VaR 95% & 99%), Moving Averages, Volatilitas Historis.
+      4. `TransactionPanelTest.php` (TX): Uji integritas volume dan value harian ($Value = Price \times Volume \times 100 \pm \text{toleransi lot}$), konsentrasi broker top 3/5/10.
+      5. `PatternPanelTest.php` (PT): Uji deteksi Dow Theory Swings (HH, HL, LH, LL) terkonfirmasi, boundary Support/Resistance, integritas deteksi formasi pola tanpa lookahead bias.
+      6. `AlgoPanelTest.php` (AL): Uji pembobotan skor regime, konsistensi sinyal backtest harian tanpa masa depan (*no future leakage*).
+      7. `QuantPanelTest.php` (QT): Uji model volatilitas GARCH-t, proyeksi Monte Carlo ($S_T = S_0 \exp(...)$), uji Random Walk (Variance Ratio test), pola musiman bulanan.
+      8. `FlowPanelTest.php` (FL): Uji klasifikasi Big Money Lapis A & B (Tiket $\ge 3\tau_t^D$, Lot Blok $V_{i,t} \ge 5\%$, Lot Pindah Tangan $PT_t$), Rumus LPM Bobot Ukuran Transaksi ($W_t$), Days to Exhaustion (DTE), 7 Fase Wyckoff (konfirmasi wajib 5 sesi berturut-turut), integrasi field mapping Invezgo API.
+      9. `ProfilePanelTest.php` (PF): Uji mapping sektor/sub-sektor IDX-IC, batas pemegang saham scripless KSEI $\ge 5\%$, bobot Free Float Market Cap Indexing.
+    - **Larangan Mocking Data Palsu (Anti-AI-Slop Test)**: Dilarang membuat unit test dengan data dummy sederhana 1 baris yang tidak merepresentasikan realitas laporan keuangan IDX. Test case WAJIB menguji skenario edge cases nyata:
+      - Emiten rugi operasional / EPS negatif (contoh: GOTO, BUKA).
+      - Emiten berdenominasi USD (contoh: AADI, ADRO, MEDC).
+      - Emiten skala kapitalisasi raksasa vs micro-cap.
+      - Laporan keuangan bolong/interim belum rilis.
+      - Periode libur bursa / suspensi saham.
+    - **Pipeline Otomasi Testing**: Sebelum commit/deploy, pengujian WAJIB dijalankan melalui `php artisan test --filter=Terminal` serta sinkronisasi dataset via `php artisan terminal:validate-data`.
+

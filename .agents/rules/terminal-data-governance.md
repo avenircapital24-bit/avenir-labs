@@ -35,3 +35,16 @@
 - Rasio P/E secara universal membandingkan harga saham (kapitalisasi pasar penuh) terhadap **laba 12 bulan (tahunan)**.
 - Dilarang membagi harga saham dengan laba 3-bulan murni tanpa annualisasi, karena akan menghasilkan rasio P/E $4\times$ lebih tinggi dari realitas pasar dan memicu lonjakan tebing vertikal (*cliff jumps / square waves*) pada periode pelaporan kuartal interim.
 - Laporan kuartal interim wajib dihitung pada basis 12 bulan (TTM 4-kuartal diskrit, atau Annualized Factor: $Q1 \times 4$, $Q2 \times 2$, $Q3 \times \frac{4}{3}$, $FY \times 1$). Angka EPS tetap apa adanya tanpa normalisasi/manipulasi artifisial, namun konsisten pada dimensi waktu tahunan.
+
+## 7. Arsitektur Unit Testing per Panel (Panel-by-Panel Integrity Tests)
+- Pengujian kebenaran data di Avenir Terminal dibagi ke dalam test suite terisolasi di `tests/Unit/Terminal/`:
+  1. **`FundamentalPanelTest` (FA)**: Validasi persamaan neraca ($A = L + E$), EBITDA non-negatif terhadap laba operasional, discrete quarter unaccumulated arithmetic, P/E TTM vs handling rugi ($EPS \le 0 \implies P/E = null$), DCF/DDM formula.
+  2. **`RawFinancialPanelTest` (FS)**: Validasi konversi kurs denominasi USD ke IDR, scaling Jutaan/Ribuan ke Miliar IDR, serta integritas tabel laporan keuangan mentah.
+  3. **`TechnicalRiskPanelTest` (TA)**: Validasi perhitungan return harian, histogram frekuensi return, kurtosis/skewness, VaR 95/99%, MA, volatilitas historis 20/60/252 hari.
+  4. **`TransactionPanelTest` (TX)**: Validasi konsistensi volume vs value transaksi harian, konsentrasi broker top 3/5/10.
+  5. **`PatternPanelTest` (PT)**: Validasi swing high/low Dow Theory, level support/resistance tanpa lookahead bias.
+  6. **`AlgoPanelTest` (AL)**: Validasi scoring regime komposit, evaluasi sinyal kuantitatif.
+  7. **`QuantPanelTest` (QT)**: Validasi simulasi Monte Carlo, parameter GARCH-t, uji Random Walk, matriks pola musiman bulanan.
+  8. **`FlowPanelTest` (FL)**: Validasi klasifikasi Big Money Lapis A & B, Lot Blok $V_{i,t}$, Lot Pindah Tangan $PT_t$, LPM Weighted $W_t$, DTE, dan konfirmasi 5-sesi 7 Fase Wyckoff.
+  9. **`ProfilePanelTest` (PF)**: Validasi integrasi master emiten IDX-IC dan batas kepemilikan $\ge 5\%$.
+
