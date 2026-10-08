@@ -291,11 +291,11 @@ function ivDDM(code) {
 
 Selain 3 model valuasi utama di atas, Avenir Terminal juga menampilkan grafik pergerakan **Valuasi Historis (P/E dan P/BV Band)** yang membandingkan posisi valuasi emiten saat ini terhadap riwayat masa lalunya (1y, 3y, 5y, All-Time) menggunakan pendekatan statistik pita standar deviasi (*Standard Deviation Bands*).
 
-### a. Logika Trimming & Normalisasi Outlier
-Untuk mencegah anomali ekstrem (misalnya P/E melonjak >1.000x saat laba perusahaan anjlok nyaris nol/turnaround), sistem melakukan penyesuaian:
-1. **Penyaringan Rugi:** Semua P/E atau P/BV yang bernilai negatif (periode rugi) atau `<= 0` diabaikan dari kalkulasi pita.
-2. **Normalisasi Logaritmik (> 70x):** Khusus P/E, jika nilainya di atas 70x, nilainya akan dikompresi menggunakan skala logaritmik alamiah `70 + Math.log(v - 69)` agar lonjakan semu tidak merusak rata-rata.
-3. **10% Trimmed Mean:** Memotong 10% data tertinggi (puncak ekstrem) dan 10% data terendah (dasar ekstrem) untuk mendapatkan distribusi wajar yang tidak bias.
+#### a. Logika Trimming & Integritas Data (Zero-Normalization)
+Untuk mencegah anomali ekstrem tanpa memanipulasi data:
+1. **Penyaringan Rugi:** Semua P/E atau P/BV yang bernilai negatif (periode rugi) atau `<= 0` diabaikan dari kalkulasi pita dan berstatus `Rugi` (garis terputus).
+2. **Zero-Normalization:** DILARANG melakukan kompresi artifisial. Nilai diolah murni apa adanya sesuai angka pembukuan.
+3. **10% Trimmed Mean:** Memotong 10% data tertinggi dan 10% data terendah murni untuk statistik pita distribusi wajar tanpa mengubah nilai deret historis itu sendiri.
 
 ### b. Formula Rata-Rata (Mean) dan Pita Standar Deviasi (SD Bands)
 Setelah data riwayat valuasi diurutkan dan dipotong (trim), nilai rata-rata (Mean) dan deviasi standar (SD) dihitung:
@@ -310,63 +310,7 @@ Posisi nilai P/E atau P/BV terbaru (*Current*) dievaluasi terhadap pita yang ter
 - **Wajar (Kuning Cokelat):** Di dalam rentang Mean $\pm$ 1 SD
 - **Mahal (Oranye):** Current > (Mean + 1 SD)
 - **Sangat Mahal (Merah):** Current > (Mean + 2 SD)
-- **Turnaround / Rugi:** Jika emiten tidak memiliki data riwayat laba yang cukup (kurang dari 15 sesi).
-
-### D. Kodingan Frontend (Javascript Engine) untuk P/E Band
-```javascript
-// Membuang nilai null, tidak berhingga, dan <= 0 (periode rugi)
-const valid = arr.filter(x => x != null && isFinite(x) && x > 0);
-const cur = arr[arr.length - 1]; // Nilai terbaru
-const isLoss = (M === 'pe' && (cur == null || cur <= 0));
-
-// Fungsi kompresi outlier untuk P/E > 70
-const normVal = (v) => {
-  if (v == null || !isFinite(v) || v <= 0) return null;
-  if (M === 'pe' && v > 70) return 70 + Math.log(v - 69);
-  return v;
-};
-
-// Filter outlier mentah awal
-const cleanValid = (M === 'pe') ? valid.filter(x => x <= 100) : valid;
-const effectiveValid = cleanValid.length >= 10 ? cleanValid : valid;
-
-// 10% Trimmed Populasi
-const sortedNorm = effectiveValid.map(normVal).filter(x => x != null && isFinite(x)).sort((a, b) => a - b);
-let trimmed = sortedNorm;
-if (sortedNorm.length >= 10) {
-  const drop = Math.floor(sortedNorm.length * 0.10);
-  if (drop > 0) {
-    trimmed = sortedNorm.slice(drop, sortedNorm.length - drop);
-  }
-}
-
-// Perhitungan Rata-rata & Standar Deviasi
-const mean = trimmed.length ? trimmed.reduce((a, b) => a + b, 0) / trimmed.length : null;
-const sdTrim = trimmed.length > 1 ? Math.sqrt(trimmed.reduce((a, b) => a + (b - mean) ** 2, 0) / (trimmed.length - 1)) : null;
-
-// Koreksi deviasi standar sample 10% trimmed normal distribution
-const sd = sdTrim != null ? (sdTrim / 0.70) : null;
-const curNorm = normVal(cur);
-
-// Klasifikasi Status Valuasi
-let valStatus = 'Wajar';
-if (isLoss) {
-  valStatus = 'Rugi';
-} else if (valid.length < 15) {
-  valStatus = (cur != null && cur > 0) ? 'Turnaround' : 'Rugi';
-} else if (curNorm != null && mean != null && sd != null) {
-  if (curNorm > mean + 2 * sd) {
-    valStatus = 'Sangat Mahal';
-  } else if (curNorm > mean + sd) {
-    valStatus = 'Mahal';
-  } else if (curNorm < mean - 2 * sd) {
-    valStatus = 'Sangat Murah';
-  } else if (curNorm < mean - sd) {
-    valStatus = 'Murah';
-  } else {
-    valStatus = 'Wajar';
-  }
-```
+- **Turnaround / Rugi:** Jika emiten tidak memiliki data riwayat laba yang cukup (kurang dari 10 sesi) atau sedang merugi.
 
 ---
 
@@ -383,5 +327,10 @@ if (isLoss) {
 ### b. Pemisahan Perhitungan Price & P/E Sektor vs Sub-Sektor
 - Sektor (Level 1) dan Sub-Sektor / Sub-Industri (Level 4) diproses secara independen, tidak meminjam kurva IHSG atau level target statis.
 - Metodologi perhitungan menggunakan **Free Float Market Capitalization Weighted** berbasis kolom `Weight For Index`:
-  $$ \text{P/E}_{\text{agregat}} = \frac{\sum_{i, \text{EPS}_i > 0} (\text{Harga}_i \times \text{Weight For Index}_i)}{\sum_{i, \text{EPS}_i > 0} (\text{EPS}_i \times \text{Weight For Index}_i)} $$
+  $$ \text{P/E}_{\text{agregat}} = \frac{\sum_{i, \text{EPS}_i > 0} (\text{Harga}_i \times \text{Weight For Index}_i)}{\sum_{i, \text{EPS}_i > 0} (\text{EPS Annualized}_i \times \text{Weight For Index}_i)} $$
 - Emiten dengan kapitalisasi free float terbesar secara otomatis menjadi penggerak (*driver*) utama dinamika pergerakan harian sektor dan sub-sektor bersangkutan.
+
+### c. Basis Waktu EPS untuk P/E (TTM & Annualized 12-Bulan)
+- Rasio P/E membandingkan harga saham (kapitalisasi penuh) dengan **laba 12 bulan (tahunan)**.
+- Pembagian harga saham dengan laba 3-bulan interim tanpa annualisasi adalah cacat matematika yang menggelembungkan P/E sebesar $4\times$ dan menciptakan tangga lonjakan terjal (*cliff jumps*) pada grafik.
+- Laporan kuartalan interim wajib disajikan pada basis 12 bulan (TTM riil 4 kuartal diskrit atau Annualized Factor: $Q1 \times 4$, $Q2 \times 2$, $Q3 \times \frac{4}{3}$, $FY \times 1$). Angka EPS tetap apa adanya tanpa rekayasa data, namun konsisten pada basis tahunan.

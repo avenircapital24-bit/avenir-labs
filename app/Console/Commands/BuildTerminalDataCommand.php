@@ -646,6 +646,7 @@ class BuildTerminalDataCommand extends Command
                 's' => $stock->sector ?: 'General',
                 'si' => $stock->sub_industry ?: ($stock->sector ?: 'General'),
                 'px' => $latestPx,
+                'sh' => $stockShares,
                 'eps' => null,
                 'bv' => $stock->book_value ? (float)$stock->book_value : null,
                 'roe' => null,
@@ -1421,6 +1422,7 @@ class BuildTerminalDataCommand extends Command
             'si' => $stock->sub_industry ?: ($stock->sector ?: 'General'),
             'sic' => $stock->sub_industry_code ?: null,
             'px' => $latestPx,
+            'sh' => $shares,
             'eps' => $latestEps,
             'bv' => $latestBv,
             'roe' => $latestRoe,
@@ -1682,8 +1684,10 @@ class BuildTerminalDataCommand extends Command
 
             $mc = $iss['mc'] ?? null;
             $px = $iss['px'] ?? null;
-            $sh = ($mc !== null && $px !== null && $px > 0) ? ($mc * 1e9 / $px) : 1.0;
-            $stockInfo = ['code' => $code, 'shares' => $sh];
+            $sh = $iss['sh'] ?? (($mc !== null && $px !== null && $px > 0) ? ($mc / $px) : 1.0);
+            if ($sh <= 0) $sh = 1.0;
+            $eps = $iss['eps'] ?? null;
+            $stockInfo = ['code' => $code, 'shares' => $sh, 'eps' => $eps];
 
             $groupStocks[$sKey][] = $stockInfo;
             $groupNames[$sKey] = $sec;
@@ -1751,7 +1755,7 @@ class BuildTerminalDataCommand extends Command
         }
 
         // [PE DAILY TERPISAH] P/E harian pasar/sektor/subindustri langsung dari pe_sektor_harian.csv,
-        // disejajarkan dengan $dates (forward-fill). JS cukup membaca, tanpa sintesis ulang.
+        // disejajarkan dengan $dates (forward-fill).
         $peDaily = ['dates' => array_values($dates), 'pasar' => [], 'sektor' => [], 'subindustri' => []];
         foreach ($pythonSektorMap as $jenis => $groups) {
             if (!isset($peDaily[$jenis])) continue;
@@ -1764,6 +1768,51 @@ class BuildTerminalDataCommand extends Command
                     $series[] = $last;
                 }
                 $peDaily[$jenis][$kelompok] = $series;
+            }
+        }
+
+        // Fallback / Kelengkapan Otomatis: Jika PE_DAILY dari Python belum lengkap, hitung Free Float P/E langsung di PHP
+        $calcFfDailyPe = function (array $stocks) use ($dates, $datePriceMap) {
+            $series = [];
+            $last = null;
+            foreach ($dates as $d) {
+                $totKap = 0.0;
+                $totLaba = 0.0;
+                foreach ($stocks as $st) {
+                    $c = $st['code'];
+                    $px = $datePriceMap[$c][$d] ?? null;
+                    $eps = $st['eps'] ?? null;
+                    $sh = $st['shares'] ?? 0;
+                    if ($px !== null && $px > 0 && $sh > 0 && $eps !== null && $eps > 0) {
+                        $totKap += ($px * $sh);
+                        $totLaba += ($eps * $sh);
+                    }
+                }
+                if ($totLaba > 0) {
+                    $pe = round($totKap / $totLaba, 2);
+                    if ($pe > 0 && $pe <= 300) {
+                        $last = $pe;
+                    }
+                }
+                $series[] = $last;
+            }
+            return $series;
+        };
+
+        if (empty($peDaily['pasar']['PASAR'])) {
+            $allStocksForMarket = [];
+            foreach ($issList as $iss) {
+                $sh = $iss['sh'] ?? (($iss['mc'] && $iss['px']) ? ($iss['mc'] / $iss['px']) : 1.0);
+                $allStocksForMarket[] = ['code' => $iss['c'], 'shares' => $sh, 'eps' => $iss['eps'] ?? null];
+            }
+            $peDaily['pasar']['PASAR'] = $calcFfDailyPe($allStocksForMarket);
+        }
+
+        foreach ($groupStocks as $gKey => $stocks) {
+            $isSector = isset($sectorMap[$gKey]) || in_array($gKey, array_values($sectorMap)) || in_array($gKey, array_keys($sectorMap));
+            $jenisKey = $isSector ? 'sektor' : 'subindustri';
+            if (empty($peDaily[$jenisKey][$gKey])) {
+                $peDaily[$jenisKey][$gKey] = $calcFfDailyPe($stocks);
             }
         }
 

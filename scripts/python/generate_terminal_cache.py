@@ -78,7 +78,17 @@ def main():
                 try:
                     e = float(r["EPS"])
                     if np.isfinite(e):
-                        eps_dict[code][month] = e
+                        # P/E wajib menggunakan basis tahunan (12 bulan / Annualized).
+                        # Kuartal interim (TW1/Q1, TW2/Q2, TW3/Q3) di-annualize sesuai standar BEI / institusi.
+                        f_type = str(r.get("Type", "")).upper()
+                        ann_factor = 1.0
+                        if "TW1" in f_type or "Q1" in f_type:
+                            ann_factor = 4.0
+                        elif "TW2" in f_type or "Q2" in f_type:
+                            ann_factor = 2.0
+                        elif "TW3" in f_type or "Q3" in f_type:
+                            ann_factor = 4.0 / 3.0
+                        eps_dict[code][month] = round(e * ann_factor, 2)
                 except:
                     pass
                 if pd.notna(r["Sector"]):
@@ -100,19 +110,34 @@ def main():
             ORDER BY year ASC, quarter ASC
         """, conn)
         
-        # Hitung TTM EPS per emiten dari database
+        # Hitung Annualized / 12-Month basis EPS per emiten dari database
         for kode, group in db_fin.groupby("kode"):
             kode_clean = str(kode).strip().upper().replace('.JK', '')
-            shares = group["shares_outstanding"].dropna().iloc[-1] if not group["shares_outstanding"].dropna().empty else None
             for _, row in group.iterrows():
                 y = int(row["year"])
-                q = str(row["quarter"]) if pd.notna(row["quarter"]) else "Tahunan"
-                m_str = f"{y}-03" if "Q1" in q or "I" == q else (f"{y}-06" if "Q2" in q or "II" == q else (f"{y}-09" if "Q3" in q or "III" == q else f"{y}-12"))
+                q_raw = str(row["quarter"]).strip() if pd.notna(row["quarter"]) else "Tahunan"
+                q_num = 4
+                if "Q1" in q_raw or "TW1" in q_raw or q_raw == "I": q_num = 1
+                elif "Q2" in q_raw or "TW2" in q_raw or q_raw == "II": q_num = 2
+                elif "Q3" in q_raw or "TW3" in q_raw or q_raw == "III": q_num = 3
+                elif "Q4" in q_raw or "TW4" in q_raw or q_raw == "IV" or "Tahunan" in q_raw or "FY" in q_raw: q_num = 4
+
+                m_str = f"{y}-03" if q_num == 1 else (f"{y}-06" if q_num == 2 else (f"{y}-09" if q_num == 3 else f"{y}-12"))
                 
-                # Jika emiten punya EPS riil
-                if pd.notna(row["eps"]) and float(row["eps"]) != 0:
+                # Jika emiten punya EPS riil (disimpan apa adanya, termasuk nilai negatif jika rugi)
+                if pd.notna(row["eps"]) and np.isfinite(float(row["eps"])):
+                    raw_eps = float(row["eps"])
                     if m_str not in eps_dict[kode_clean]:
-                        eps_dict[kode_clean][m_str] = float(row["eps"])
+                        # Annualisasi EPS kuartal interim ke basis 12-bulan agar P/E konsisten sepanjang tahun
+                        ann_factor = 1.0
+                        if q_num == 1:
+                            ann_factor = 4.0
+                        elif q_num == 2:
+                            ann_factor = 2.0
+                        elif q_num == 3:
+                            ann_factor = 4.0 / 3.0
+                        
+                        eps_dict[kode_clean][m_str] = round(raw_eps * ann_factor, 2)
         
         # Ambil metadata sektor dari master_stocks jika belum terisi
         ms = pd.read_sql("SELECT code, sector, sub_industry, sub_industry_code FROM master_stocks WHERE code IS NOT NULL", conn)

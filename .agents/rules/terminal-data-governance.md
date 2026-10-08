@@ -30,3 +30,8 @@
 - **Pemisahan Price & P/E Sektor vs Sub-Sektor**:
   - Sektor (Level 1) dan Sub-Sektor (Level 4) wajib dipisahkan perhitungannya secara independen.
   - Perhitungan pergerakan harga dan agregat P/E wajib menggunakan metode **Free Float Market Capitalization Weighted** (`Weight For Index`), di mana emiten berkapitalisasi free float besar menjadi penggerak (*driver*) utama.
+
+## 6. Basis Waktu EPS untuk Rasio P/E (TTM & Annualized 12-Bulan)
+- Rasio P/E secara universal membandingkan harga saham (kapitalisasi pasar penuh) terhadap **laba 12 bulan (tahunan)**.
+- Dilarang membagi harga saham dengan laba 3-bulan murni tanpa annualisasi, karena akan menghasilkan rasio P/E $4\times$ lebih tinggi dari realitas pasar dan memicu lonjakan tebing vertikal (*cliff jumps / square waves*) pada periode pelaporan kuartal interim.
+- Laporan kuartal interim wajib dihitung pada basis 12 bulan (TTM 4-kuartal diskrit, atau Annualized Factor: $Q1 \times 4$, $Q2 \times 2$, $Q3 \times \frac{4}{3}$, $FY \times 1$). Angka EPS tetap apa adanya tanpa normalisasi/manipulasi artifisial, namun konsisten pada dimensi waktu tahunan.

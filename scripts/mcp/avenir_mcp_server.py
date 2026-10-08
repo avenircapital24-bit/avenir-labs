@@ -160,7 +160,7 @@ def tool_get_sector_pe_distribution(ticker: str = "AADI", level: str = "sub", da
             query = """
                 SELECT ms.code as kode, ms.name as company_name, ms.sector, ms.sub_industry,
                        sp.close, COALESCE(sp.listed_shares, 1) as listed_shares,
-                       ef.eps, ef.year, ef.period
+                       ef.eps, ef.year, ef.period, ef.quarter
                 FROM master_stocks ms
                 LEFT JOIN stock_prices sp ON sp.kode = ms.code AND sp.date = %s
                 LEFT JOIN emiten_financials ef ON ef.kode = ms.code AND ef.id = (
@@ -180,13 +180,23 @@ def tool_get_sector_pe_distribution(ticker: str = "AADI", level: str = "sub", da
             listed = float(r["listed_shares"] or 1)
             mc_triliun = (close * listed) / 1e12
 
-            if close > 0 and eps > 0:
-                pe = close / eps
+            q_str = str(r.get("quarter") or r.get("period") or "").upper()
+            ann_factor = 1.0
+            if "Q1" in q_str or "TW1" in q_str or q_str == "I":
+                ann_factor = 4.0
+            elif "Q2" in q_str or "TW2" in q_str or q_str == "II":
+                ann_factor = 2.0
+            elif "Q3" in q_str or "TW3" in q_str or q_str == "III":
+                ann_factor = 4.0 / 3.0
+            eps_ann = eps * ann_factor
+
+            if close > 0 and eps_ann > 0:
+                pe = close / eps_ann
                 item = {
                     "kode": r["kode"],
                     "nama": r["company_name"],
                     "harga": close,
-                    "eps": eps,
+                    "eps": round(eps_ann, 2),
                     "pe": round(pe, 2),
                     "market_cap_triliun": round(mc_triliun, 2),
                     "status": "Berlaba"
@@ -254,7 +264,7 @@ def tool_calculate_sector_pe_ratio(sector_code: str = "*", metode: str = "ff_lab
                 SELECT sp.kode, sp.close,
                        COALESCE(sp.weight_for_index, sp.listed_shares, 1) as ff,
                        COALESCE(sp.listed_shares, 1) as listed,
-                       COALESCE(ef.eps, 0) as eps
+                       COALESCE(ef.eps, 0) as eps, ef.period, ef.quarter
                 FROM stock_prices sp
                 LEFT JOIN master_stocks ms ON ms.code = sp.kode
                 LEFT JOIN emiten_financials ef ON ef.kode = sp.kode AND ef.id = (
@@ -279,9 +289,20 @@ def tool_calculate_sector_pe_ratio(sector_code: str = "*", metode: str = "ff_lab
             shares = float(r["ff"]) if metode == "ff_laba" else float(r["listed"])
             if eps <= 0 or shares <= 0:
                 continue
+
+            q_str = str(r.get("quarter") or r.get("period") or "").upper()
+            ann_factor = 1.0
+            if "Q1" in q_str or "TW1" in q_str or q_str == "I":
+                ann_factor = 4.0
+            elif "Q2" in q_str or "TW2" in q_str or q_str == "II":
+                ann_factor = 2.0
+            elif "Q3" in q_str or "TW3" in q_str or q_str == "III":
+                ann_factor = 4.0 / 3.0
+            eps_ann = eps * ann_factor
+
             total_kap += (close * shares)
-            total_laba += (eps * shares)
-            pe_ratios.append(close / eps)
+            total_laba += (eps_ann * shares)
+            pe_ratios.append(close / eps_ann)
 
         if metode == "median":
             pe_sektor = round(st.median(pe_ratios), 2) if pe_ratios else None

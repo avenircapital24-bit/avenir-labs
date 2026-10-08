@@ -228,9 +228,13 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
       - DILARANG KERAS melakukan pencarian mundur (*backward-fallback*) ke kuartal lampau untuk mencari EPS positif.
       - P/E emiten pada periode rugi tersebut WAJIB bernilai `null` (garis grafik terputus/tidak di-plot) karena rasio kelipatan P/E dengan laba negatif tidak memiliki makna valuasi yang valid.
       - Kartu metrik dan status valuasi WAJIB menampilkan **`N/A (Rugi)`** dengan status **`Rugi`** berwarna merah (`#ff5c72`), BUKAN angka P/E positif semu.
+    - **Basis Waktu EPS untuk Rasio P/E (TTM / Annualized 12-Bulan)**:
+      - Sesuai standar fundamental akuntansi pasar modal (BEI / IFRS / Bloomberg / FactSet), rasio P/E membandingkan harga saham (kapitalisasi perusahaan) dengan **laba 12 bulan (tahunan)**.
+      - Pembagian harga saham dengan laba 3 bulan (tanpa annualisasi) adalah cacat matematis fatal yang menggelembungkan P/E sebesar $4\times$ dan menciptakan tangga lonjakan vertikal (*cliff / square-wave*) pada grafik.
+      - Laporan keuangan kuartal interim WAJIB dihitung dalam basis tahunan 12 bulan: TTM riil 4 kuartal diskrit, atau *annualized factor* ($EPS_{Q1} \times 4$, $EPS_{Q2} \times 2$, $EPS_{Q3} \times \frac{4}{3}$, $EPS_{FY} \times 1$). Angka laba dan EPS tetap apa adanya tanpa diubah esensinya, namun konsisten pada basis tahunan.
     - **Pemisahan Perhitungan Price & P/E Sektor vs Sub-Sektor**:
       - Sektor (Level 1) dan Sub-Sektor / Sub-Industri (Level 4) WAJIB dipisahkan perhitungannya secara independen, DILARANG meminjam pergerakan IHSG umum atau level target statis.
       - Perhitungan pergerakan harga dan agregat P/E WAJIB menggunakan metode **Free Float Market Capitalization Weighted** dengan bobot saham publik `Weight For Index` dari file Ringkasan Saham BEI:
-        $$\text{P/E}_{\text{agregat}} = \frac{\sum (\text{Harga} \times \text{Free Float})}{\sum (\text{EPS} \times \text{Free Float})}$$
+        $$\text{P/E}_{\text{agregat}} = \frac{\sum (\text{Harga} \times \text{Free Float})}{\sum (\text{EPS Annualized} \times \text{Free Float})}$$
         *(Hanya menghitung konstituen yang mencatatkan laba positif di kelompok bersangkutan)*.
       - Saham dengan kapitalisasi *free float* terbesar otomatis menjadi penggerak (*driver*) utama pergerakan sektor dan sub-sektor tersebut.
