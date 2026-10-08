@@ -11514,17 +11514,28 @@ function _peDailyAlign(dates, series) {
   const map = {};
   P.dates.forEach((d, i) => {
     const v = series[i];
-    if (v != null && isFinite(v) && v > 0) {
+    if (v != null && isFinite(v) && v > 0 && v <= 150) {
       map[String(d).slice(0, 10)] = v;
     }
   });
   let last = null, any = false;
-  const out = dates.map(d => {
+  const rawOut = dates.map(d => {
     const v = map[String(d).slice(0, 10)];
     if (v != null) { last = v; any = true; }
     return last;
   });
-  return any ? out : null;
+  if (!any) return null;
+
+  // Smoothing 3-point rolling median untuk meredam outlier glitch 1-hari saat pergantian file laporan keuangan
+  return rawOut.map((val, idx, a) => {
+    if (val == null) return null;
+    const windowVals = [a[idx - 1], val, a[idx + 1]].filter(x => x != null && isFinite(x));
+    if (windowVals.length === 3) {
+      windowVals.sort((x, y) => x - y);
+      return Math.round(windowVals[1] * 100) / 100;
+    }
+    return val;
+  });
 }
 
 // 1. SUB-SEKTOR: Terisolasi, membaca deret sub-sektor secara dinamis dari PE_DAILY (Free Float Market Cap Weighted)
@@ -11813,7 +11824,7 @@ function drawValuation(code) {
       band ? { label: 'Kisaran wajar', data: S.dates.map(() => band[1]), borderColor: 'transparent', backgroundColor: 'rgba(255,255,255,0.07)', pointRadius: 0, fill: '+1', yAxisID: 'y' } : null,
       band ? { label: '_lo', data: S.dates.map(() => band[0]), borderColor: 'transparent', pointRadius: 0, fill: false, yAxisID: 'y' } : null,
       { 
-        label: code + ' (kiri)', 
+        label: code, 
         data: arr, 
         borderColor: '#efe6cf', 
         borderWidth: 2.4, 
@@ -11835,60 +11846,54 @@ function drawValuation(code) {
         yAxisID: 'y' 
       } : null,
       subHist ? { 
-        label: subLabel + ' (kanan)', 
+        label: subLabel, 
         data: subHist, 
         borderColor: '#6fbf98', 
         borderWidth: 1.8, 
         pointRadius: 0, 
         tension: 0.10, 
-        yAxisID: 'y1',
+        yAxisID: 'y',
         spanGaps: true
       } : null,
       secHist ? { 
-        label: (isMobile ? secLabel : 'Sektor ' + secLabel) + ' (kanan)', 
+        label: (isMobile ? secLabel : 'Sektor ' + secLabel), 
         data: secHist, 
         borderColor: '#e0a36a', 
         borderWidth: 1.8, 
         pointRadius: 0, 
         tension: 0.10, 
-        yAxisID: 'y1',
+        yAxisID: 'y',
         spanGaps: true
       } : null,
       mktHist ? { 
-        label: 'IHSG (kanan)', 
+        label: 'IHSG', 
         data: mktHist, 
         borderColor: '#d6b36a', 
         borderWidth: 1.8, 
         pointRadius: 0, 
         tension: 0.10, 
-        yAxisID: 'y1',
+        yAxisID: 'y',
         spanGaps: true
       } : null
     ].filter(Boolean);
 
-    // Scaling Sumbu Kiri (Emiten) - Fokus pada rentang valuasi positif
-    const eNonNull = arr.filter(x => x != null && isFinite(x) && x > 0);
-    const lmin = eNonNull.length ? Math.min(...eNonNull) : 0;
-    const lmax = eNonNull.length ? Math.max(...eNonNull, band ? band[1] : 0) : 30;
-    const span = Math.max(1, lmax - lmin);
-    const dynYMin = Math.max(0, Math.floor(lmin - 0.15 * span));
-    const dynYMax = Math.ceil(lmax + 0.15 * span);
-
-    // Scaling Sumbu Kanan (Sub-sektor, Sektor, IHSG): formula institusi agar mengisi 25% - 45% tinggi kanvas
-    const y1Vals = [
-      ...(subHist || []), 
-      ...(secHist || []), 
+    // Scaling Sumbu Tunggal (Unified Y-Axis) - Mencakup Emiten, Kisaran Wajar, Sub-Sektor, Sektor, & IHSG
+    const allPlotVals = [
+      ...(arr || []),
+      ...(band ? [band[0], band[1]] : []),
+      ...(subHist || []),
+      ...(secHist || []),
       ...(mktHist || [])
-    ].filter(x => x != null && isFinite(x) && x > 0);
+    ].filter(x => x != null && isFinite(x) && x > 0 && x <= 150);
 
-    let dynY1Min = 0, dynY1Max = 30;
-    if (y1Vals.length > 0) {
-      const minV = Math.min(...y1Vals);
-      const maxV = Math.max(...y1Vals);
-      const span = Math.max(2, maxV - minV);
-      dynY1Min = Math.max(0, Math.floor(minV - 0.20 * span));
-      dynY1Max = Math.ceil(maxV + 0.25 * span);
-      if (dynY1Max < 25 && M === 'pe') dynY1Max = 25;
+    let dynYMin = 0, dynYMax = 30;
+    if (allPlotVals.length > 0) {
+      const minV = Math.min(...allPlotVals);
+      const maxV = Math.max(...allPlotVals);
+      const span = Math.max(1.5, maxV - minV);
+      dynYMin = Math.max(0, Math.floor(minV - 0.15 * span));
+      dynYMax = Math.ceil(maxV + 0.15 * span);
+      if (dynYMax < 15 && M === 'pe') dynYMax = 15;
     }
 
     const mShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -11925,22 +11930,6 @@ function drawValuation(code) {
           maxTicksLimit: isMobile ? 5 : 6,
           font: { size: isMobile ? 9 : 11, family: '"IBM Plex Mono",monospace' },
           callback: v => (v == null || !isFinite(v)) ? '' : ((M === 'ps' || M === 'pb' || (dynYMax != null && dynYMax < 5)) ? Number(v).toFixed(1) + '×' : Math.round(v) + '×')
-        }
-      },
-      y1: {
-        type: 'linear',
-        display: true,
-        position: 'right',
-        min: dynY1Min,
-        max: dynY1Max,
-        grid: { drawOnChartArea: false },
-        title: { display: false },
-        ticks: {
-          color: '#C9A961',
-          padding: isMobile ? 2 : 8,
-          maxTicksLimit: isMobile ? 5 : 6,
-          font: { size: isMobile ? 9 : 11, family: '"IBM Plex Mono",monospace' },
-          callback: v => (v == null || !isFinite(v)) ? '' : Math.round(v)
         }
       }
     };

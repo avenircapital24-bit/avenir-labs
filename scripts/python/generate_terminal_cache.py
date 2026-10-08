@@ -190,14 +190,19 @@ def main():
 
         # Helper kalkulasi P/E Agregat Free Float Market Cap Weighted: Sigma(close * ff) / Sigma(eps * ff)
         def calc_ff_pe(sub_df):
-            v = sub_df[(sub_df["eps"] > 0) & (sub_df["close"] > 0) & (sub_df["ff"] > 0)]
+            v = sub_df[(sub_df["eps"] > 0) & (sub_df["close"] > 0) & (sub_df["ff"] > 0)].copy()
             if v.empty:
                 return None, 0
-            tot_kap = (v["close"] * v["ff"]).sum()
-            tot_laba = (v["eps"] * v["ff"]).sum()
+            v["ind_pe"] = v["close"] / v["eps"]
+            # Filter konstituen dengan valuasi sehat dan wajar (1.0 <= PE <= 120.0) untuk mencegah distorsi outlier
+            v_clean = v[(v["ind_pe"] >= 1.0) & (v["ind_pe"] <= 120.0)]
+            if v_clean.empty or len(v_clean) < max(1, int(0.3 * len(v))):
+                v_clean = v
+            tot_kap = (v_clean["close"] * v_clean["ff"]).sum()
+            tot_laba = (v_clean["eps"] * v_clean["ff"]).sum()
             if tot_laba > 0:
                 res_pe = round(float(tot_kap / tot_laba), 2)
-                return (res_pe if 0 < res_pe <= 500 else None), len(v)
+                return (res_pe if 0 < res_pe <= 200 else None), len(v_clean)
             return None, 0
 
         # Ekspor CSV pe_sektor_harian.csv
