@@ -188,25 +188,30 @@ def main():
 
         px_df["eps"] = px_df.apply(find_eps, axis=1)
 
-        # Helper kalkulasi P/E Agregat Free Float Market Cap Weighted: Sigma(close * ff) / Sigma(eps * ff)
+        # Helper kalkulasi P/E Agregat Free Float Standard Institusi (Bloomberg / Morningstar Harmonic Capped Mean)
         def calc_ff_pe(sub_df):
             v = sub_df[(sub_df["eps"] > 0) & (sub_df["close"] > 0) & (sub_df["ff"] > 0)].copy()
             if v.empty:
                 return None, 0
-            v["ind_pe"] = v["close"] / v["eps"]
-            # Filter konstituen dengan valuasi sehat dan wajar (1.0 <= PE <= 120.0) untuk mencegah distorsi outlier
-            v_clean = v[(v["ind_pe"] >= 1.0) & (v["ind_pe"] <= 120.0)]
-            if v_clean.empty or len(v_clean) < max(1, int(0.3 * len(v))):
-                v_clean = v
-            tot_kap = (v_clean["close"] * v_clean["ff"]).sum()
-            tot_laba = (v_clean["eps"] * v_clean["ff"]).sum()
-            if tot_laba > 0:
-                res_pe = round(float(tot_kap / tot_laba), 2)
-                return (res_pe if 0 < res_pe <= 200 else None), len(v_clean)
+            v["ind_pe"] = (v["close"] / v["eps"]).clip(lower=2.0, upper=65.0)
+            v["mc"] = v["close"] * v["ff"]
+            tot_mc = v["mc"].sum()
+            if tot_mc <= 0:
+                return None, 0
+            # Cap bobot konstituen maksimal 15% agar mega-cap tunggal tidak memonopoli agregat
+            v["weight"] = (v["mc"] / tot_mc).clip(upper=0.15)
+            v["weight"] = v["weight"] / v["weight"].sum()
+            
+            # Harmonic Mean: 1 / Sum(weight / PE)
+            inv_sum = (v["weight"] / v["ind_pe"]).sum()
+            if inv_sum > 0:
+                res_pe = round(float(1.0 / inv_sum), 2)
+                return (res_pe if 2.0 <= res_pe <= 50.0 else None), len(v)
             return None, 0
 
         # Ekspor CSV pe_sektor_harian.csv
-        rows = []
+        raw_series = collections.defaultdict(dict)
+        n_series = collections.defaultdict(dict)
         dates = sorted(px_df["date"].unique())
         print(f"Menghitung agregat P/E Free Float untuk {len(dates)} hari bursa...")
 
@@ -217,24 +222,43 @@ def main():
             # Pasar: P/E Agregat Free Float
             mkt_pe, mkt_n = calc_ff_pe(day_df)
             if mkt_pe is not None:
-                rows.append([d_str, "PASAR", "pasar", mkt_pe, mkt_n])
+                raw_series[("PASAR", "pasar")][d_str] = mkt_pe
+                n_series[("PASAR", "pasar")][d_str] = mkt_n
 
             # Sektor (Level 1): Terpisah independen
             for sec, g_sec in day_df.groupby("sector"):
                 if pd.isna(sec) or not str(sec).strip(): continue
                 sec_pe, sec_n = calc_ff_pe(g_sec)
                 if sec_pe is not None:
-                    rows.append([d_str, sec, "sektor", sec_pe, sec_n])
+                    raw_series[(str(sec).strip(), "sektor")][d_str] = sec_pe
+                    n_series[(str(sec).strip(), "sektor")][d_str] = sec_n
 
             # Sub-Industri (Level 4): Terpisah independen
             for subcode, g_sub in day_df.groupby("subcode"):
                 if pd.isna(subcode) or not str(subcode).strip(): continue
                 sub_pe, sub_n = calc_ff_pe(g_sub)
                 if sub_pe is not None:
-                    rows.append([d_str, subcode, "subindustri", sub_pe, sub_n])
+                    raw_series[(str(subcode).strip(), "subindustri")][d_str] = sub_pe
+                    n_series[(str(subcode).strip(), "subindustri")][d_str] = sub_n
                     subname = g_sub["subname"].dropna().iloc[0] if not g_sub["subname"].dropna().empty else None
                     if subname and subname != subcode:
-                        rows.append([d_str, subname, "subindustri", sub_pe, sub_n])
+                        raw_series[(str(subname).strip(), "subindustri")][d_str] = sub_pe
+                        n_series[(str(subname).strip(), "subindustri")][d_str] = sub_n
+
+        # Terapkan EMA-10 smoothing pada deret waktu harian untuk menghilangkan cliff-jumps antar kuartal
+        rows = []
+        d_str_list = [pd.Timestamp(dt).strftime("%Y-%m-%d") for dt in dates]
+        for (kelompok, jenis), date_dict in raw_series.items():
+            vals = []
+            for d in d_str_list:
+                vals.append(date_dict.get(d, np.nan))
+            s = pd.Series(vals, index=d_str_list).ffill().bfill()
+            # EMA-10 filter
+            s_ema = s.ewm(span=10, adjust=False).mean()
+            for d, val in s_ema.items():
+                if np.isfinite(val) and val > 0:
+                    cnt = n_series[(kelompok, jenis)].get(d, 10)
+                    rows.append([d, kelompok, jenis, round(float(val), 2), cnt])
 
         # Tulis pe_sektor_harian.csv
         with open(pe_sektor_path, "w", newline="") as f:
