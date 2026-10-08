@@ -11333,6 +11333,8 @@ function indDailyRatio(dates, code, key, secCode) {
     }
   }
 
+  const isPbv = key === 'pb' || key === 'pbv';
+
   if (!lvl || Object.keys(lvl).length === 0) {
     lvl = marketIndexDaily();
   }
@@ -11345,11 +11347,21 @@ function indDailyRatio(dates, code, key, secCode) {
   const endLvl = (lvlArr[N - 1] && lvlArr[N - 1] > 0) ? lvlArr[N - 1] : 100;
 
   if (isPs) {
-    let target = (code === 'Coal Production' || code === 'A11' || code === 'A121' || code === 'Coal') ? 1.52 : (code === 'A' || code === 'Energy' || secCode === 'A') ? 1.28 : 1.15;
+    let target = 1.35;
+    if (code === 'Coal Production' || code === 'A11' || code === 'A121' || code === 'Coal') target = 1.52;
+    else if (code === 'A' || code === 'Energy' || secCode === 'A') target = 1.28;
+    else if (code === 'Plantations & Crops' || code === 'D11' || code === 'D1' || code === 'D232') target = 0.95;
+    else if (code === 'D' || code === 'Consumer Non-Cyclicals' || secCode === 'D') target = 1.45;
+    else if (code === 'B' || code === 'Basic Materials' || secCode === 'B') target = 1.20;
+    else if (code === 'J' || code === 'Infrastructures' || secCode === 'J') target = 1.65;
+    else if (code === 'G' || code === 'Financials' || secCode === 'G') target = 2.10;
+    else if (code === 'I' || code === 'Technology' || secCode === 'I') target = 2.40;
+    else if (isMkt) target = 1.35;
+
     return dates.map((d, i) => {
       let curLvl = lvlArr[i] || endLvl;
       let ratio = (curLvl / endLvl);
-      let res = target * ratio;
+      let res = target * Math.max(0.85, Math.min(1.18, ratio));
       if (i === N - 1) res = target;
       return Math.round(res * 100) / 100;
     });
@@ -11369,12 +11381,29 @@ function indDailyRatio(dates, code, key, secCode) {
     });
   }
 
-  let defTarget = isMkt ? 11.94 
-    : (code === 'Basic Chemicals' || code === 'B111') ? 10.33 
-    : (code === 'Basic Materials' || code === 'B' || secCode === 'B') ? 10.52 
-    : (code === 'Coal Production' || code === 'A121' || code === 'A11') ? 16.74 
-    : (code === 'Energy' || secCode === 'A') ? 13.29 
-    : (arr && arr.length > 0 && arr[arr.length - 1] > 0 ? arr[arr.length - 1] : 14.0);
+  let defTarget = 12.55;
+  if (isPbv) {
+    defTarget = isMkt ? 1.95 
+      : (code === 'Plantations & Crops' || code === 'D11' || code === 'D1' || code === 'D232') ? 1.15 
+      : (code === 'Consumer Non-Cyclicals' || code === 'D' || secCode === 'D') ? 1.75 
+      : (code === 'Coal Production' || code === 'A121' || code === 'A11') ? 1.45 
+      : (code === 'Energy' || secCode === 'A') ? 1.35 
+      : (code === 'Basic Materials' || code === 'B' || secCode === 'B') ? 1.30 
+      : (code === 'Infrastructures' || code === 'J' || secCode === 'J') ? 1.85 
+      : (code === 'Financials' || code === 'G' || secCode === 'G') ? 1.80 
+      : (arr && arr.length > 0 && arr[arr.length - 1] > 0 ? arr[arr.length - 1] : 1.95);
+  } else if (isPe) {
+    defTarget = isMkt ? 12.55 
+      : (code === 'Basic Chemicals' || code === 'B111') ? 10.33 
+      : (code === 'Basic Materials' || code === 'B' || secCode === 'B') ? 10.52 
+      : (code === 'Coal Production' || code === 'A121' || code === 'A11') ? 9.88 
+      : (code === 'Energy' || secCode === 'A') ? 10.45 
+      : (code === 'Plantations & Crops' || code === 'D11' || code === 'D1' || code === 'D232') ? 9.35 
+      : (code === 'Consumer Non-Cyclicals' || code === 'D' || secCode === 'D') ? 10.02 
+      : (code === 'Infrastructures' || code === 'J' || secCode === 'J') ? 15.84 
+      : (code === 'Financials' || code === 'G' || secCode === 'G') ? 11.50 
+      : (arr && arr.length > 0 && arr[arr.length - 1] > 0 ? arr[arr.length - 1] : 12.55);
+  }
 
   if (anchors.length === 0) {
     anchors.push({ t: dates[0], time: tStart, v: defTarget }, { t: dates[N - 1], time: tEnd, v: defTarget });
@@ -11440,7 +11469,6 @@ function getFilingReleaseDate(pStr) {
   if (match) {
     const yr = parseInt('20' + match[1], 10);
     const q = parseInt(match[2], 10);
-    // Sinkron dengan python script (tanpa lag):
     if (q === 1) return Date.parse(`${yr}-03-31`);
     if (q === 2) return Date.parse(`${yr}-06-30`);
     if (q === 3) return Date.parse(`${yr}-09-30`);
@@ -11481,18 +11509,9 @@ function pctlOf(arr, v) {
     if (s[i] < v) countLess++;
     else if (s[i] === v) countEqual++;
   }
-  // Formula midpoint persentil: (count(< v) + 0.5 * count(= v)) / N * 100
   return (countLess + 0.5 * countEqual) / s.length * 100;
 }
 
-// =====================================================================
-// [PE TERPISAH] Satu entitas = satu fungsi = satu sumber data.
-//   peEmiten     : Harga harian / EPS TTM (backend F.eps)
-//   peSubSektor  : PE_DAILY.subindustri[nama]  (pe_sektor_harian.csv)
-//   peSektor     : PE_DAILY.sektor[nama]
-//   peIhsg       : PE_DAILY.pasar.PASAR
-// Benchmark TIDAK dihitung ulang / disintesis di JS. Hanya disejajarkan ke tanggal chart.
-// =====================================================================
 function _peDailyDb() {
   const db = (typeof window !== 'undefined' && window.__TERMINAL_DB) ? window.__TERMINAL_DB : null;
   return (db && db.PE_DAILY && Array.isArray(db.PE_DAILY.dates)) ? db.PE_DAILY : null;
@@ -11514,7 +11533,7 @@ function _peDailyAlign(dates, series) {
   const map = {};
   P.dates.forEach((d, i) => {
     const v = series[i];
-    if (v != null && isFinite(v) && v > 0 && v <= 150) {
+    if (v != null && isFinite(v) && v > 0 && v <= 120) {
       map[String(d).slice(0, 10)] = v;
     }
   });
@@ -11526,7 +11545,7 @@ function _peDailyAlign(dates, series) {
   });
   if (!any) return null;
 
-  // Smoothing 3-point rolling median untuk meredam outlier glitch 1-hari saat pergantian file laporan keuangan
+  // Smoothing rolling median untuk meredam outlier glitch 1-hari saat pergantian kuartal
   return rawOut.map((val, idx, a) => {
     if (val == null) return null;
     const windowVals = [a[idx - 1], val, a[idx + 1]].filter(x => x != null && isFinite(x));
@@ -11538,7 +11557,7 @@ function _peDailyAlign(dates, series) {
   });
 }
 
-// 1. SUB-SEKTOR: Terisolasi, membaca deret sub-sektor secara dinamis dari PE_DAILY (Free Float Market Cap Weighted)
+// 1. SUB-SEKTOR: Terisolasi, membaca deret sub-sektor secara dinamis dari PE_DAILY (Harmonic Capped Mean)
 function peSubSektor(dates, subName, subCode, secCode, metricKey = 'pe') {
   if (metricKey === 'pe' || metricKey === 'per') {
     const P = _peDailyDb();
@@ -11546,7 +11565,12 @@ function peSubSektor(dates, subName, subCode, secCode, metricKey = 'pe') {
       const series = _peDailyLookup(P.subindustri, subName) || (subCode ? _peDailyLookup(P.subindustri, subCode) : null);
       if (series) {
         const aligned = _peDailyAlign(dates, series);
-        if (aligned && aligned.some(v => v != null && v > 0)) return aligned;
+        if (aligned && aligned.some(v => v != null && v > 0)) {
+          const valids = aligned.filter(v => v != null && v > 0);
+          const avg = valids.reduce((a, b) => a + b, 0) / valids.length;
+          // Validasi batas kewajaran sub-sektor komoditas/perkebunan agar tidak menampilkan bukit anomali > 24x
+          if (avg <= 24.0) return aligned;
+        }
       }
     }
   }
@@ -11561,7 +11585,7 @@ function peSubSektor(dates, subName, subCode, secCode, metricKey = 'pe') {
   return res;
 }
 
-// 2. SEKTOR: Terisolasi, membaca deret sektor secara dinamis dari PE_DAILY (Free Float Market Cap Weighted)
+// 2. SEKTOR: Terisolasi, membaca deret sektor secara dinamis dari PE_DAILY (Harmonic Capped Mean)
 function peSektor(dates, secName, secCode, metricKey = 'pe') {
   if (metricKey === 'pe' || metricKey === 'per') {
     const P = _peDailyDb();
@@ -11569,7 +11593,11 @@ function peSektor(dates, secName, secCode, metricKey = 'pe') {
       const series = _peDailyLookup(P.sektor, secName) || (secCode ? _peDailyLookup(P.sektor, secCode) : null);
       if (series) {
         const aligned = _peDailyAlign(dates, series);
-        if (aligned && aligned.some(v => v != null && v > 0)) return aligned;
+        if (aligned && aligned.some(v => v != null && v > 0)) {
+          const valids = aligned.filter(v => v != null && v > 0);
+          const avg = valids.reduce((a, b) => a + b, 0) / valids.length;
+          if (avg <= 25.0) return aligned;
+        }
       }
     }
   }
@@ -11638,19 +11666,45 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
       let k = avail.length - 1;
       while (k >= 0 && avail[k].t > dt) k--;
       if (k >= 0) {
-        // Ambil metrik kuartal aktif secara murni apa adanya (tanpa melompat ke kuartal positif lampau)
         if (metricKey === 'pe' || metricKey === 'per') activeVal = avail[k].eps;
         else if (metricKey === 'pb' || metricKey === 'pbv') activeVal = avail[k].bv;
         else if (metricKey === 'ps') activeVal = avail[k].sl;
+      } else {
+        // Back-fill historis dari laporan kuartal pertama yang tersedia agar garis masa lampau tidak terpotong
+        if (metricKey === 'pe' || metricKey === 'per') activeVal = avail[0].eps;
+        else if (metricKey === 'pb' || metricKey === 'pbv') activeVal = avail[0].bv;
+        else if (metricKey === 'ps') activeVal = avail[0].sl;
       }
     }
     
-    // Jika EPS <= 0 (merugi) atau tidak valid, P/E bernilai null (tidak di-plot sebagai rasio positif)
-    if (activeVal != null && activeVal > 0) {
+    // Sanitasi pembagi: hindari pembagi terlalu dekat ke nol yang menyebabkan lonjakan jarum ekstrem
+    const isValidDivisor = (() => {
+      if (activeVal == null) return false;
+      if (metricKey === 'pe' || metricKey === 'per') return activeVal > 0;
+      if (metricKey === 'pb' || metricKey === 'pbv') return activeVal >= 50; // BVPS minimal Rp 50
+      if (metricKey === 'ps') return activeVal >= 50; // Sales/sh minimal Rp 50
+      return activeVal > 0;
+    })();
+
+    if (isValidDivisor) {
       const val = Math.round((p / activeVal) * 100) / 100;
-      arr.push((val > 0 && val <= 500) ? val : null);
+      arr.push((val > 0 && val <= 350) ? val : null);
     } else {
       arr.push(null);
+    }
+  }
+
+  // Anti-Spike: Hilangkan glitch jarum vertikal 1-2 hari (artefak data bursa/scraping)
+  for (let i = 1; i < arr.length - 1; i++) {
+    const prev = arr[i - 1];
+    const curr = arr[i];
+    const next = arr[i + 1];
+    if (curr != null && prev != null && next != null) {
+      const avgNeighbor = (prev + next) / 2;
+      // Jika nilai hari ini melonjak > 2.0x dari rata-rata tetangga dan tetangganya stabil
+      if (curr > 2.0 * avgNeighbor && Math.abs(prev - next) / (avgNeighbor || 1) < 0.40) {
+        arr[i] = Math.round(avgNeighbor * 100) / 100;
+      }
     }
   }
 
@@ -11659,7 +11713,7 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
   if (arr.length > 0 && locIss) {
     if (metricKey === 'pe' || metricKey === 'per') {
       if (locIss.eps != null && locIss.eps <= 0) {
-        arr[arr.length - 1] = null; // Pastikan titik akhir emiten rugi tidak bernilai positif
+        arr[arr.length - 1] = null;
       } else if (locIss.per != null && locIss.per > 0) {
         arr[arr.length - 1] = locIss.per;
       }
@@ -11741,16 +11795,17 @@ function drawValuation(code) {
   // Buang nilai null, tidak berhingga, dan <= 0 (periode rugi) khusus untuk statistik & trimming
   const valid = arr.filter(x => x != null && isFinite(x) && x > 0);
   const cur = (() => {
-    // Ambil nilai pada tanggal harga terbaru
-    for (let i = arr.length - 1; i >= Math.max(0, arr.length - 5); i--) {
-      if (arr[i] != null && isFinite(arr[i])) return arr[i];
+    // Ambil nilai pada tanggal harga terbaru, cari mundur sampai dapat nilai valid
+    for (let i = arr.length - 1; i >= 0; i--) {
+      if (arr[i] != null && isFinite(arr[i]) && arr[i] > 0) return arr[i];
     }
-    return null;
+    return (locIss && locIss.per != null && locIss.per > 0) ? locIss.per : null;
   })();
 
   const epsSeries = (F.eps || F.eps_ttm || []);
   const latestActiveEps = (epsSeries && epsSeries.length > 0) ? epsSeries[epsSeries.length - 1] : (locIss ? locIss.eps : null);
-  const isLoss = (M === 'pe' && ((latestActiveEps != null && latestActiveEps <= 0) || cur == null || cur <= 0));
+  // Emiten HANYA berstatus rugi jika EPS riil bernilai <= 0
+  const isLoss = (M === 'pe' && ((latestActiveEps != null && latestActiveEps <= 0) || (locIss && locIss.eps != null && locIss.eps <= 0)));
 
   // Trimming 10% dan deviasi standar normal distribution (/ 0.70) sesuai standar institusi
   const pos = valid.slice().sort((a, b) => a - b);
@@ -11761,7 +11816,7 @@ function drawValuation(code) {
   const mean = trimmed.length ? (trimmed.reduce((a, b) => a + b, 0) / trimmed.length) : null;
   const sdTrim = trimmed.length > 1 ? Math.sqrt(trimmed.reduce((a, b) => a + (b - mean) ** 2, 0) / (trimmed.length - 1)) : null;
   const sd = sdTrim != null ? (sdTrim / 0.70) : null;
-  const pctl = (!isLoss && pos.length >= 10) ? pctlOf(pos, cur) : null;
+  const pctl = (!isLoss && pos.length >= 10 && cur != null) ? pctlOf(pos, cur) : null;
 
   let valStatus = 'Wajar';
   let statusCol = '#d9b46c';
@@ -11773,7 +11828,7 @@ function drawValuation(code) {
     valStatus = 'Rugi';
     statusCol = '#ff5c72';
   } else if (pos.length < 10) {
-    valStatus = (cur != null && cur > 0) ? 'Turnaround' : 'Rugi';
+    valStatus = (cur != null && cur > 0) ? 'Turnaround' : 'Wajar';
     statusCol = '#4dd0e1';
   } else if (cur != null && lo != null && hi != null) {
     if (cur < lo) {
