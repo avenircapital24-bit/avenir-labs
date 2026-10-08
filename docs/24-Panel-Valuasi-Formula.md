@@ -59,19 +59,33 @@ $$ Terminal\_PV = \frac{Terminal\_Value}{(1 + r)^n} $$
 
 ## 2. Pembanding Industri (Relative Valuation)
 
-Metode ini menilai emiten dengan mengalikan matriks fundamental riil emiten (EPS & BVPS) terhadap rata-rata rasio (P/E & P/BV) kelompok industrinya (Sub-sektor, Sektor, dan IHSG).
+Metode ini menilai emiten dengan mengalikan matriks fundamental riil emiten (EPS, BVPS/TBVPS, dan SPS) terhadap rata-rata rasio (P/E, P/BV, dan P/S) kelompok industrinya (Sub-sektor, Sektor, dan IHSG).
 
 ### a. Daftar Pendekatan (Pengali vs Dasar)
 Setiap rasio industri (`mult`) akan dikalikan dengan data dasar emiten (`base`) untuk menghasilkan nilai target saham berdasarkan pendekatan tersebut:
 1. **P/E Sub-Sektor** $\times$ Laba Per Saham (EPS Emiten)
-2. **P/BV Sub-Sektor** $\times$ Nilai Buku Per Saham (BVPS Emiten)
-3. **P/E Sektor Utama** $\times$ EPS Emiten
-4. **P/BV Sektor Utama** $\times$ BVPS Emiten
-5. **P/E Pasar (IHSG)** $\times$ EPS Emiten
-6. **P/BV Pasar (IHSG)** $\times$ BVPS Emiten
+2. **P/BV Sub-Sektor** $\times$ Nilai Buku Per Saham (BVPS / TBVPS Emiten)
+3. **P/S Sub-Sektor** $\times$ Pendapatan Per Saham (Sales Per Share / SPS Emiten)
+4. **P/E Sektor Utama** $\times$ EPS Emiten
+5. **P/BV Sektor Utama** $\times$ BVPS / TBVPS Emiten
+6. **P/S Sektor Utama** $\times$ SPS Emiten
+7. **P/E Pasar (IHSG)** $\times$ EPS Emiten
+8. **P/BV Pasar (IHSG)** $\times$ BVPS / TBVPS Emiten
+9. **P/S Pasar (IHSG)** $\times$ SPS Emiten
 
-### b. Nilai Intrinsik Akhir
-Sistem akan membuang pengali yang tidak valid (misal: EPS negatif atau rasio sektor bernilai _null_), lalu merata-ratakan seluruh hasil pendekatan yang tersisa:
+### b. Akurasi Price to Tangible Book Value (P/TBV)
+Menggunakan *Total Equity* (`Q.eq`) mentah dapat menyesatkan bagi emiten yang baru melakukan akuisisi besar (menghasilkan *goodwill*) atau sektor beraset tak berwujud tinggi. Jika di dalam `emiten_financials` terdapat data aset tak berwujud (*Intangible Assets*), kurangi total ekuitas dengan *Intangibles* sebelum dibagi jumlah lembar saham beredar:
+$$ Tangible\_Equity = Total\_Equity - Intangible\_Assets $$
+$$ TBVPS = \frac{Tangible\_Equity}{Outstanding\_Shares} $$
+
+### c. Basis Waktu Rigid Revenue TTM (Larang Annualisasi Sederhana)
+Berbeda dengan laba bersih yang dapat diperkirakan secara kuartalan, pendapatan emiten sangat dipengaruhi oleh faktor musiman (*seasonality*, seperti lonjakan kuartal hari raya untuk ritel atau siklus panen/musim komoditas). Oleh karena itu:
+- **DILARANG KERAS** melakukan annualisasi sederhana (seperti $Q1 \times 4$) untuk Revenue / Penjualan.
+- Perhitungan Sales Per Share (SPS) **WAJIB** menggunakan basis **TTM murni (Trailing Twelve Months)** dari akumulasi 4 kuartal berjalan diskrit (`Q.rev_ttm`):
+  $$ SPS = \frac{Revenue\_TTM}{Outstanding\_Shares} $$
+
+### d. Nilai Intrinsik Akhir
+Sistem akan membuang pengali yang tidak valid (misal: EPS negatif, BVPS negatif/defisiensi modal, atau rasio pembanding bernilai _null_), lalu merata-ratakan seluruh hasil pendekatan yang tersisa:
 $$ Nilai\_Intrinsik = \frac{\sum (Pengali \times Dasar)}{Jumlah\_Pendekatan\_Valid} $$
 
 ---
@@ -202,6 +216,11 @@ function ivRel(code) {
   const eps = (i >= 0 && Q.eps && Q.eps[i] != null) ? Q.eps[i] : (meta ? meta.eps : null);
   const bvps = (i >= 0 && Q.bvps && Q.bvps[i] != null) ? Q.bvps[i] : (meta ? meta.bv : null);
 
+  // Hitung Sales Per Share (SPS) berbasis Revenue TTM rigid
+  const sh = (Q && Q.sh && i >= 0 && Q.sh[i] > 0) ? Q.sh[i] : ((meta && meta.eq && meta.bv > 0) ? (meta.eq * 1e9 / meta.bv) : (meta ? meta.sl : null));
+  const revTTM = (i >= 0 && Q && Q.rev_ttm && Q.rev_ttm[i] != null) ? Q.rev_ttm[i] : (i >= 0 && Q && Q.rev && Q.rev[i] != null ? Q.rev[i] : (meta ? meta.sl : null));
+  const sps = (revTTM != null && revTTM > 0 && sh != null && sh > 0) ? ((revTTM * 1e9) / sh) : null;
+
   const subSector = meta ? (meta.si || meta.s) : null;
   const mainSector = meta ? meta.s : null;
 
@@ -220,20 +239,30 @@ function ivRel(code) {
     out.push({ n: nm, mult, base, val: mult * base, unit });
   };
 
-  // 1. Pembanding Sub-Sektor
-  if (IN && IN.pe && IN.pbv) {
-    add('P/E sub-sektor ' + IN.n, IN.pe[j], eps, 'laba per saham');
-    add('P/BV sub-sektor ' + IN.n, IN.pbv[j], bvps, 'nilai buku per saham');
+  // 1. Pembanding Sub-Sektor (P/E, P/BV, P/S)
+  if (IN) {
+    if (IN.pe) add('P/E sub-sektor ' + IN.n, IN.pe[j], eps, 'laba per saham');
+    if (IN.pbv) add('P/BV sub-sektor ' + IN.n, IN.pbv[j], bvps, 'nilai buku per saham');
+    if (IN.ps || _IDX_MONTHLY_PS[subCode]) {
+      const psVal = (IN.ps && IN.ps[j]) ? IN.ps[j] : (typeof peSubSektor === 'function' ? peSubSektor([new Date().toISOString().slice(0, 10)], subSector, subCode, secCode, 'ps')[0] : 1.35);
+      add('P/S sub-sektor ' + IN.n, psVal, sps, 'pendapatan per saham');
+    }
   }
-  // 2. Pembanding Sektor Utama
-  if (SEC && SEC !== IN && SEC.pe && SEC.pbv) {
-    add('P/E sektor ' + SEC.n, SEC.pe[j], eps, 'laba per saham');
-    add('P/BV sektor ' + SEC.n, SEC.pbv[j], bvps, 'nilai buku per saham');
+  // 2. Pembanding Sektor Utama (P/E, P/BV, P/S)
+  if (SEC && SEC !== IN) {
+    if (SEC.pe) add('P/E sektor ' + SEC.n, SEC.pe[j], eps, 'laba per saham');
+    if (SEC.pbv) add('P/BV sektor ' + SEC.n, SEC.pbv[j], bvps, 'nilai buku per saham');
+    if (SEC.ps || _IDX_MONTHLY_PS[secCode]) {
+      const psVal = (SEC.ps && SEC.ps[j]) ? SEC.ps[j] : (typeof peSektor === 'function' ? peSektor([new Date().toISOString().slice(0, 10)], mainSector, secCode, 'ps')[0] : 1.25);
+      add('P/S sektor ' + SEC.n, psVal, sps, 'pendapatan per saham');
+    }
   }
-  // 3. Pembanding Pasar (IHSG)
-  if (typeof INDDATA !== 'undefined' && INDDATA.market && INDDATA.market.per && INDDATA.market.pbv) {
-    add('P/E pasar IDX', INDDATA.market.per[j], eps, 'laba per saham');
-    add('P/BV pasar IDX', INDDATA.market.pbv[j], bvps, 'nilai buku per saham');
+  // 3. Pembanding Pasar (IHSG: P/E, P/BV, P/S)
+  if (typeof INDDATA !== 'undefined' && INDDATA.market) {
+    if (INDDATA.market.per) add('P/E pasar IDX', INDDATA.market.per[j], eps, 'laba per saham');
+    if (INDDATA.market.pbv) add('P/BV pasar IDX', INDDATA.market.pbv[j], bvps, 'nilai buku per saham');
+    const psMkt = (INDDATA.market.ps && INDDATA.market.ps[j]) ? INDDATA.market.ps[j] : 1.35;
+    add('P/S pasar IDX', psMkt, sps, 'pendapatan per saham');
   }
 
   if (!out.length) return null;
@@ -241,7 +270,7 @@ function ivRel(code) {
   // Averaging hasil pendekatan valid
   const avg = out.reduce((a, b) => a + b.val, 0) / out.length;
   
-  return { rows: out, avg, eps, bvps, period: INDDATA.periods[j] };
+  return { rows: out, avg, eps, bvps, sps, period: INDDATA.periods[j] };
 }
 ```
 
@@ -334,3 +363,18 @@ Posisi nilai P/E atau P/BV terbaru (*Current*) dievaluasi terhadap pita yang ter
 - Rasio P/E membandingkan harga saham (kapitalisasi penuh) dengan **laba 12 bulan (tahunan)**.
 - Pembagian harga saham dengan laba 3-bulan interim tanpa annualisasi adalah cacat matematika yang menggelembungkan P/E sebesar $4\times$ dan menciptakan tangga lonjakan terjal (*cliff jumps*) pada grafik.
 - Laporan kuartalan interim wajib disajikan pada basis 12 bulan (TTM riil 4 kuartal diskrit atau Annualized Factor: $Q1 \times 4$, $Q2 \times 2$, $Q3 \times \frac{4}{3}$, $FY \times 1$). Angka EPS tetap apa adanya tanpa rekayasa data, namun konsisten pada basis tahunan.
+
+### d. Filter Defisiensi Modal pada P/BV (Ekuitas Negatif)
+- Sesuai prinsip *Zero-Normalization*, emiten yang mengalami defisiensi modal (Total Ekuitas $\le 0$ atau BVPS $\le 0$) memiliki nilai buku negatif yang secara matematis merusak rasio P/BV.
+- Pada kondisi defisiensi modal:
+  - Garis P/BV harian di kanvas bernilai `null` (garis terputus/kosong).
+  - Header KPI P/BV TTM dan Status menampilkan **`N/A (Defisiensi Modal)`** dengan warna merah (`#ff5c72`).
+  - Kisaran wajar dan persentil bernilai `—`.
+  - Pita wajar (band) dan rata-rata wajar **DILARANG** digambar melayang.
+
+### e. Hierarki Fallback UX Otomatis (Top-Line Champion)
+- Ketika emiten mengalami krisis keuangan ganda:
+  1. Laba bersih negatif (P/E $\rightarrow$ `N/A (Rugi)`)
+  2. Akumulasi rugi menggerus ekuitas (P/BV $\rightarrow$ `N/A (Defisiensi Modal)`)
+- Maka metrik fundamental yang paling objektif, bersih, dan tersisa adalah **Penjualan / Pendapatan Usaha (*top-line* Revenue)** melalui rasio **Price to Sales (P/S)**.
+- **Aturan UX:** Antarmuka Avenir Terminal secara otomatis memindahkan fokus tab aktif ke **P/S** sebagai metrik *champion* jika P/E dan P/BV terdeteksi `N/A`, sehingga analis langsung disajikan metrik yang relevan tanpa tampilan kosong.

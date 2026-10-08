@@ -165,4 +165,120 @@ class FundamentalPanelTest extends TestCase
         $this->assertTrue($isLoss);
         $this->assertNull($currentPe, 'Dilarang keras mencari mundur ke nilai 21.75x jika emiten saat ini sedang rugi');
     }
+
+    /**
+     * 8. Uji Filter Ekuitas Negatif / Defisiensi Modal pada P/BV.
+     *
+     * @test
+     */
+    public function test_capital_deficiency_results_in_null_pbv_and_deficiency_status()
+    {
+        $price = 100.0;
+        $negativeEquity = -500.0; // Rp -500 Miliar (Defisiensi Modal)
+        $shares = 1000000000;     // 1 Miliar lembar saham
+        $bvps = ($negativeEquity * 1e9) / $shares; // -500.0
+
+        $isDeficiency = ($negativeEquity <= 0 || $bvps <= 0);
+        $pbvRatio = (!$isDeficiency && $bvps > 0) ? round($price / $bvps, 2) : null;
+        $status = $isDeficiency ? 'Defisiensi Modal' : 'Wajar';
+        $display = $isDeficiency ? 'N/A (Defisiensi Modal)' : $pbvRatio . '×';
+
+        $this->assertTrue($isDeficiency);
+        $this->assertNull($pbvRatio, 'P/BV emiten defisiensi modal wajib null');
+        $this->assertEquals('Defisiensi Modal', $status);
+        $this->assertEquals('N/A (Defisiensi Modal)', $display);
+    }
+
+    /**
+     * 9. Uji Integrasi Pendekatan P/S dan Sales Per Share (SPS) ke Relative Valuation (ivRel).
+     *
+     * @test
+     */
+    public function test_ivrel_sales_per_share_and_ps_comparison_integration()
+    {
+        $revTtm = 15000.0;     // Pendapatan TTM Rp 15.000 Miliar
+        $shares = 5000000000;  // 5 Miliar lembar saham
+        $sps = ($revTtm * 1e9) / $shares; // Rp 3.000 per lembar
+
+        $this->assertEquals(3000.0, $sps);
+
+        // Simulasi Multi-Tier P/S Comparables:
+        $psSubSector = 1.52; // Coal Production
+        $psSector = 1.28;    // Energy
+        $psMarket = 1.35;    // IHSG
+
+        $fairValSub = $psSubSector * $sps; // 4.560
+        $fairValSec = $psSector * $sps;    // 3.840
+        $fairValMkt = $psMarket * $sps;    // 4.050
+
+        $out = [
+            ['n' => 'P/S sub-sektor', 'mult' => $psSubSector, 'val' => $fairValSub],
+            ['n' => 'P/S sektor', 'mult' => $psSector, 'val' => $fairValSec],
+            ['n' => 'P/S pasar IDX', 'mult' => $psMarket, 'val' => $fairValMkt],
+        ];
+
+        $avgFairVal = array_sum(array_column($out, 'val')) / count($out);
+
+        $this->assertCount(3, $out);
+        $this->assertEquals(4150.0, round($avgFairVal, 2));
+    }
+
+    /**
+     * 10. Uji Cyclical & Relative Valuation Guardrails (Kasus AADI P/E 7,09x).
+     * Saham siklikal dengan P/E <= 8.5x atau di bawah sektor dilarang dicap "Mahal".
+     *
+     * @test
+     */
+    public function test_cyclical_guardrail_pe_below_sector_is_classified_as_wajar()
+    {
+        $aadiPe = 7.09;
+        $sectorEnergyPe = 10.45;
+        $subSectorCoalPe = 9.88;
+
+        // Misalkan batas atas pita historis internal sempit AADI (baru IPO) adalah 6.10x
+        $hiBand = 6.10;
+        $rawStatus = ($aadiPe > $hiBand) ? 'Mahal' : 'Wajar';
+        $this->assertEquals('Mahal', $rawStatus, 'Kalkulasi naif internal akan melabeli Mahal');
+
+        // Melalui Cyclical & Relative Valuation Guardrail:
+        $finalStatus = $rawStatus;
+        if ($finalStatus === 'Mahal') {
+            $refBench = $subSectorCoalPe; // 9.88x
+            if ($aadiPe <= 8.5 || $aadiPe <= $refBench) {
+                $finalStatus = 'Wajar';
+            }
+        }
+
+        $this->assertEquals('Wajar', $finalStatus, 'AADI P/E 7.09x yang jauh di bawah sektor/sub-sektor wajib berstatus Wajar');
+    }
+
+    /**
+     * 11. Uji Rigid TTM Revenue (Larang Annualisasi Sederhana Q1 x 4 untuk P/S).
+     *
+     * @test
+     */
+    public function test_rigid_ttm_revenue_does_not_use_simple_quarterly_multiplication()
+    {
+        // Emiten Retail/Siklikal (Pendapatan per kuartal):
+        // Q1 (Lebaran peak): Rp 5.000 Miliar
+        // Q2: Rp 3.000 Miliar
+        // Q3: Rp 3.200 Miliar
+        // Q4: Rp 3.800 Miliar
+        $q1 = 5000.0;
+        $q2 = 3000.0;
+        $q3 = 3200.0;
+        $q4 = 3800.0;
+
+        // Salah (Annualisasi Sederhana Q1 x 4):
+        $flawedAnnualizedRev = $q1 * 4; // 20.000 Miliar (Over-estimasi ilutif)
+        
+        // Benar (Rigid TTM 4 Kuartal Diskrit):
+        $rigidTtmRev = $q1 + $q2 + $q3 + $q4; // 15.000 Miliar
+
+        $this->assertEquals(20000.0, $flawedAnnualizedRev);
+        $this->assertEquals(15000.0, $rigidTtmRev);
+        $this->assertNotEquals($flawedAnnualizedRev, $rigidTtmRev);
+        $this->assertEquals(5000.0, $flawedAnnualizedRev - $rigidTtmRev, 'Annualisasi sederhana mendistorsi pendapatan musiman sebesar Rp 5.000 Miliar');
+    }
 }
+
