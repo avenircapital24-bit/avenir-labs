@@ -866,23 +866,23 @@ const showBreakdown = (stance) => {
             </div>
             <div class="grid grid-cols-5 gap-2 text-[10px] mt-1 bg-[#161616] p-2 rounded-lg border border-gray-800/60 shadow-inner w-fit">
               <div class="flex flex-col items-center justify-center px-1">
-                <span class="uppercase tracking-wider text-[8px] text-gray-500 mb-0.5">Foreign</span>
+                <span class="uppercase tracking-wider text-[10px] text-gray-500 mb-0.5">Foreign</span>
                 <span class="font-bold text-[11px]" :class="item.market_stance.foreign_score >= 50 ? 'text-emerald-400' : 'text-red-400'">{{ item.market_stance.foreign_score }}</span>
               </div>
               <div class="flex flex-col items-center justify-center px-1 border-l border-gray-800/50">
-                <span class="uppercase tracking-wider text-[8px] text-gray-500 mb-0.5">Breadth</span>
+                <span class="uppercase tracking-wider text-[10px] text-gray-500 mb-0.5">Breadth</span>
                 <span class="font-bold text-[11px]" :class="item.market_stance.breadth_score >= 50 ? 'text-emerald-400' : 'text-red-400'">{{ item.market_stance.breadth_score }}</span>
               </div>
               <div class="flex flex-col items-center justify-center px-1 border-l border-gray-800/50">
-                <span class="uppercase tracking-wider text-[8px] text-gray-500 mb-0.5">Momentum</span>
+                <span class="uppercase tracking-wider text-[10px] text-gray-500 mb-0.5">Momentum</span>
                 <span class="font-bold text-[11px]" :class="item.market_stance.momentum_score >= 50 ? 'text-emerald-400' : 'text-red-400'">{{ item.market_stance.momentum_score }}</span>
               </div>
               <div class="flex flex-col items-center justify-center px-1 border-l border-gray-800/50">
-                <span class="uppercase tracking-wider text-[8px] text-gray-500 mb-0.5">Volatility</span>
+                <span class="uppercase tracking-wider text-[10px] text-gray-500 mb-0.5">Volatility</span>
                 <span class="font-bold text-[11px]" :class="item.market_stance.rupiah_score >= 50 ? 'text-emerald-400' : 'text-red-400'">{{ item.market_stance.rupiah_score }}</span>
               </div>
               <div class="flex flex-col items-center justify-center px-1 border-l border-gray-800/50">
-                <span class="uppercase tracking-wider text-[8px] text-gray-500 mb-0.5">Sector</span>
+                <span class="uppercase tracking-wider text-[10px] text-gray-500 mb-0.5">Sector</span>
                 <span class="font-bold text-[11px]" :class="item.market_stance.sector_score >= 50 ? 'text-emerald-400' : 'text-red-400'">{{ item.market_stance.sector_score }}</span>
               </div>
             </div>

@@ -182,7 +182,7 @@ const logout = () => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-[#090b0a] text-slate-100 font-sans antialiased relative overflow-hidden">
+  <div class="admin-layout min-h-screen bg-[#090b0a] text-slate-100 font-sans antialiased relative overflow-hidden">
     <!-- Mobile Sidebar Backdrop -->
     <div
       v-if="isSidebarOpen"

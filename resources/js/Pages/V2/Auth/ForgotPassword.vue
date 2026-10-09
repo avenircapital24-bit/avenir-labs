@@ -107,7 +107,7 @@ const submit = () => {
 <style scoped>
 :global(html) { scroll-behavior: smooth; background: #fff; }
 :global(body) { margin: 0; background: #fff; }
-.forgot-page { --emerald: #008f5a; --ink: #111713; --paper: #fff; --muted: #667069; min-height: 100dvh; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); font-family: Arial, Arimo, sans-serif; font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+.forgot-page { --emerald: #008f5a; --ink: #111713; --paper: #fff; --muted: #667069; min-height: 100dvh; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); font-family: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
 .forgot-page *, .forgot-page *::before, .forgot-page *::after { box-sizing: border-box; border-radius: 0 !important; }
 .forgot-page a, .forgot-page button { color: inherit; }
 .forgot-page a:focus-visible, .forgot-page button:focus-visible, .forgot-page input:focus-visible { outline: 3px solid var(--emerald); outline-offset: 3px; }
@@ -129,7 +129,7 @@ const submit = () => {
 
 .forgot-notes { border-top: 1px solid var(--ink); max-width: 480px; }
 .forgot-note-item { display: grid; grid-template-columns: 28px 1fr; gap: 16px; padding: 14px 0; border-bottom: 1px solid rgba(17, 23, 19, 0.16); }
-.note-num { color: var(--emerald); font-family: Arial, Arimo, sans-serif; font-size: 11px; font-weight: 900; margin-top: 2px; }
+.note-num { color: var(--emerald); font-family: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 11px; font-weight: 900; margin-top: 2px; }
 .forgot-note-item strong { display: block; font-size: 13.5px; font-weight: 850; color: var(--ink); margin-bottom: 2px; }
 .forgot-note-item p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
 

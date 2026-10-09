@@ -956,7 +956,7 @@ const handleCloseModal = () => {
   --muted: #a6b2aa;
   --emerald: #25a873;
   color-scheme: dark;
-  font-family: Arial, Arimo, sans-serif;
+  font-family: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   text-rendering: optimizeLegibility;

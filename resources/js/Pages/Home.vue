@@ -437,7 +437,7 @@ const headlinesPasar = computed(() => {
             <!-- Column 1: Riset Unggulan -->
             <div class="dashboard-col text-left lg:col-span-3">
               <div class="col-header flex justify-between items-center mb-6">
-                <h2 class="col-title text-xl font-extrabold font-heading text-white">Research Desk</h2>
+                <h2 class="col-title text-[clamp(24px,2.5vw,32px)] leading-tight font-black font-heading text-white">Research Desk</h2>
                 <Link href="/katalog" class="text-xs font-semibold text-emerald-400 hover:text-emerald-300 flex items-center gap-1">
                   Lihat Semua
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
@@ -454,7 +454,7 @@ const headlinesPasar = computed(() => {
                           {{ riset.rating }}
                         </span>
                       </div>
-                      <h4 class="text-[13px] font-extrabold text-slate-200 mt-1 leading-snug">{{ riset.name }}</h4>
+                      <h4 class="text-[18px] font-bold text-slate-200 mt-1 leading-snug">{{ riset.name }}</h4>
                       <p class="text-[11px] text-slate-400 mt-0.5 font-semibold">Sektor: {{ riset.sector }}</p>
                     </div>
                   </div>
@@ -496,7 +496,7 @@ const headlinesPasar = computed(() => {
             <!-- Column 2: Insight Terbaru -->
             <div class="dashboard-col text-left lg:col-span-2">
               <div class="col-header mb-6">
-                <h2 class="col-title text-xl font-extrabold font-heading text-white">Insight Terbaru</h2>
+                <h2 class="col-title text-[clamp(24px,2.5vw,32px)] leading-tight font-black font-heading text-white">Insight Terbaru</h2>
               </div>
               
               <div class="space-y-4">
@@ -512,7 +512,7 @@ const headlinesPasar = computed(() => {
                     </div>
                   </div>
                   <div class="flex flex-col justify-between py-0.5">
-                    <h3 class="text-xs font-bold text-slate-200 hover:text-emerald-400 transition-colors leading-snug cursor-pointer line-clamp-2">
+                    <h3 class="text-[18px] font-bold text-slate-200 hover:text-emerald-400 transition-colors leading-snug cursor-pointer line-clamp-2">
                       <Link :href="insight.slug ? `/artikel/${insight.slug}` : '/artikel'">{{ $formatEditorialTitle(insight.title) }}</Link>
                     </h3>
                     <span class="text-[11px] text-slate-500 font-mono">{{ insight.date }}</span>
@@ -524,7 +524,7 @@ const headlinesPasar = computed(() => {
             <!-- Column 3: Headlines Pasar -->
             <div class="dashboard-col text-left lg:col-span-2">
               <div class="col-header mb-6">
-                <h2 class="col-title text-xl font-extrabold font-heading text-white">Headlines Pasar</h2>
+                <h2 class="col-title text-[clamp(24px,2.5vw,32px)] leading-tight font-black font-heading text-white">Headlines Pasar</h2>
               </div>
               
               <div class="space-y-2.5">
@@ -532,7 +532,7 @@ const headlinesPasar = computed(() => {
                   <div class="flex items-center gap-3">
                     <div class="w-14 h-9 rounded overflow-hidden flex-shrink-0 border border-emerald-950/40 bg-[#0a0d0b] flex items-center justify-center">
                       <img v-if="headline.cover_image" :src="headline.cover_image" loading="lazy" class="w-full h-full object-cover" :alt="headline.ticker" />
-                      <span v-else class="text-emerald-400 text-[9px] font-bold font-mono tracking-wider">
+                      <span v-else class="text-emerald-400 text-[10px] font-bold font-mono tracking-wider">
                         {{ headline.ticker }}
                       </span>
                     </div>
@@ -564,7 +564,7 @@ const headlinesPasar = computed(() => {
                 </svg>
               </div>
               <div>
-                <h2 class="text-xl lg:text-2xl font-extrabold font-heading text-white tracking-wide">Tingkatkan Keputusan Investasi Anda</h2>
+                <h2 class="text-[clamp(24px,2.5vw,32px)] leading-tight font-black font-heading text-white tracking-wide">Tingkatkan Keputusan Investasi Anda</h2>
                 <p class="text-xs text-slate-400 mt-1 max-w-xl">Bergabunglah dengan ribuan investor &amp; profesional yang mengandalkan riset Avenir setiap hari.</p>
                 
                 <!-- Horizontal list with custom green ticks -->
@@ -602,7 +602,7 @@ const headlinesPasar = computed(() => {
       <!-- SEO / ABOUT AVENIR SECTION (Crucial for AdSense "Low value content" Fix) -->
       <section class="max-w-[1360px] mx-auto px-5 pt-12 pb-20">
         <div class="border border-slate-800/50 rounded-2xl p-8 bg-slate-900/20 backdrop-blur-sm">
-          <h2 class="text-xl font-bold text-white mb-4">Tentang Avenir Research: Platform Riset Pasar Modal Institusi</h2>
+          <h2 class="text-[clamp(24px,2.5vw,32px)] leading-tight font-black text-white mb-4">Tentang Avenir Research: Platform Riset Pasar Modal Institusi</h2>
           <div class="prose prose-invert max-w-none text-slate-400 text-sm leading-relaxed space-y-4">
             <p>
               <strong>Avenir Research</strong> (researchavenir.com) adalah platform riset ekuitas dan inteligensi pasar modal Indonesia yang didedikasikan untuk memberikan data komprehensif, analisis mendalam, dan proyeksi pasar berstandar institusi kepada para investor dan profesional keuangan. Kami menyajikan berbagai publikasi eksklusif mulai dari <em>Outlook IHSG</em>, analisis sektor industri perbankan, energi, dan konsumen, hingga ringkasan aksi korporasi emiten yang tercatat di Bursa Efek Indonesia (BEI).
@@ -634,7 +634,7 @@ const headlinesPasar = computed(() => {
 
 /* Typography styles */
 h1, h2, h3, h4 {
-  font-family: Arial, Arimo, sans-serif;
+  font-family: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: #ffffff;
 }
 
@@ -711,23 +711,12 @@ h1, h2, h3, h4 {
 }
 
 .hero-title {
-  font-size: 38px;
-  line-height: 1.15;
-  font-weight: 800;
+  font-size: clamp(32px, 3.5vw, 44px);
+  line-height: 1.12;
+  font-weight: 900;
   letter-spacing: -0.02em;
   margin-bottom: 24px;
   text-align: left;
-}
-@media (min-width: 600px) {
-  .hero-title {
-    font-size: 50px;
-  }
-}
-@media (min-width: 1024px) {
-  .hero-title {
-    font-size: 64px;
-    line-height: 1.1;
-  }
 }
 .hero-lead {
   font-size: 15px;
@@ -739,7 +728,7 @@ h1, h2, h3, h4 {
 }
 @media (min-width: 1024px) {
   .hero-lead {
-    font-size: 17px;
+    font-size: 16px;
   }
 }
 .hero-cta-group {
@@ -895,7 +884,7 @@ h1, h2, h3, h4 {
   font-size: 20px;
   font-weight: 700;
   color: #ffffff;
-  font-family: Arial, Arimo, sans-serif;
+  font-family: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   letter-spacing: -0.01em;
 }
 .stat-num-lbl {
@@ -951,7 +940,7 @@ h1, h2, h3, h4 {
   text-align: left;
 }
 .feature-title {
-  font-size: 14.5px;
+  font-size: 18px;
   font-weight: 700;
   color: #ffffff;
   margin-bottom: 3px;

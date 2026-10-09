@@ -186,7 +186,7 @@ watch(() => props.article.content, enhanceContent);
     <main id="article-detail-main" tabindex="-1" class="mx-auto w-full max-w-[1440px] border-x border-brand-border bg-brand-surface">
       <article class="pb-14 sm:pb-20">
         <nav class="flex min-h-12 items-center gap-2 border-b border-brand-border px-3 font-mono text-[10px] font-bold uppercase tracking-[.1em] text-brand-muted sm:px-6 lg:px-0" aria-label="Breadcrumb"><Link href="/" class="transition hover:text-brand-emerald">Beranda</Link><span aria-hidden="true">/</span><Link href="/artikel" class="transition hover:text-brand-emerald">Artikel</Link><span aria-hidden="true">/</span><span class="truncate text-brand-ink" aria-current="page">{{ article.category || 'Jurnal Avenir' }}</span></nav>
-        <header class="border-b-2 border-brand-ink px-3 py-10 sm:px-6 sm:py-14"><div class="max-w-[1050px]"><div class="flex flex-wrap items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[.14em]"><span class="text-brand-emerald">{{ article.category || 'Jurnal Avenir' }}</span><span v-if="article.sentiment" class="sentiment-badge" :class="sentimentTone">{{ sentimentLabel }}</span></div><h1 class="mt-5 max-w-full text-[clamp(2rem,4.5vw,4.5rem)] font-black leading-[.96] tracking-[-.06em] sm:max-w-[22ch]">{{ $formatEditorialTitle(article.title) }}</h1><p v-if="article.excerpt" class="mt-7 max-w-[62ch] text-[15px] leading-7 text-brand-muted">{{ article.excerpt }}</p><div class="mt-8 flex flex-wrap gap-x-3 gap-y-2 font-mono text-[10px] leading-5 text-brand-muted"><span>Oleh {{ author }}</span><span aria-hidden="true">/</span><time>{{ article.published_at || 'Terbaru' }}</time><span v-if="article.read_time" aria-hidden="true">/</span><span v-if="article.read_time">{{ article.read_time }} menit baca</span><span aria-hidden="true">/</span><span class="inline-flex items-center gap-1"><Eye :size="11" /> {{ article.views_count ?? 0 }} tayangan</span></div></div></header>
+        <header class="border-b-2 border-brand-ink px-3 py-10 sm:px-6 sm:py-14"><div class="max-w-[1050px]"><div class="flex flex-wrap items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[.14em]"><span class="text-brand-emerald">{{ article.category || 'Jurnal Avenir' }}</span><span v-if="article.sentiment" class="sentiment-badge" :class="sentimentTone">{{ sentimentLabel }}</span></div><h1 class="mt-5 max-w-full text-[clamp(2rem,3vw,2.5rem)] font-black leading-[1.2] tracking-[-.025em] sm:max-w-[22ch]">{{ $formatEditorialTitle(article.title) }}</h1><p v-if="article.excerpt" class="mt-7 max-w-[62ch] text-[15px] leading-7 text-brand-muted">{{ article.excerpt }}</p><div class="mt-8 flex flex-wrap gap-x-3 gap-y-2 font-mono text-[11px] leading-5 text-brand-muted"><span>Oleh {{ author }}</span><span aria-hidden="true">/</span><time>{{ article.published_at || 'Terbaru' }}</time><span v-if="article.read_time" aria-hidden="true">/</span><span v-if="article.read_time">{{ article.read_time }} menit baca</span><span aria-hidden="true">/</span><span class="inline-flex items-center gap-1"><Eye :size="11" /> {{ article.views_count ?? 0 }} tayangan</span></div></div></header>
         <figure v-if="article.cover_image" class="border-b border-brand-border bg-brand-soft"><div class="w-full"><img :src="article.cover_image" :alt="article.title" class="h-[clamp(240px,52vw,620px)] w-full object-cover" /></div></figure>
         <div class="article-actions mx-auto max-w-[1180px] px-0 sm:px-6 lg:px-0">
           <button type="button" class="article-action" :class="isLiked ? 'text-brand-emerald font-bold' : ''" @click="toggleLike">
@@ -276,8 +276,11 @@ watch(() => props.article.content, enhanceContent);
 .share-menu-link::after { content:attr(title); position:absolute; bottom:calc(100% + 6px); left:50%; transform:translateX(-50%); white-space:nowrap; background:var(--brand-ink); color:var(--brand-paper); font-family:var(--font-mono); font-size:9px; font-weight:700; letter-spacing:.04em; padding:3px 7px; border-radius:3px; opacity:0; pointer-events:none; transition:opacity .15s; }
 .share-menu-link:hover::after { opacity:1; }
 .article-rich-content :deep(*) { @apply max-w-full; }
-.article-rich-content :deep(p), .article-rich-content :deep(li) { @apply max-w-[68ch] text-[clamp(1rem,1.2vw,1.125rem)] leading-[1.85] text-brand-ink; }
-.article-rich-content :deep(p) { @apply mb-[1.6rem]; }.article-rich-content :deep(h2) { @apply my-[3.5rem] mb-[1.15rem] max-w-[24ch] border-t border-brand-border pt-[1.2rem] text-[clamp(1.65rem,3vw,2.45rem)] font-black leading-none tracking-[-.045em]; }.article-rich-content :deep(h3) { @apply mb-[.9rem] mt-[2.2rem] text-[1.3rem] font-extrabold tracking-[-.025em]; }.article-rich-content :deep(a) { @apply font-bold text-brand-emerald underline underline-offset-[.18em]; }.article-rich-content :deep(ul), .article-rich-content :deep(ol) { @apply mb-[1.8rem] max-w-[66ch] pl-[1.3rem]; }.article-rich-content :deep(img), .article-rich-content :deep(iframe) { @apply my-8 block h-auto w-full; }.article-rich-content :deep(iframe) { @apply min-h-[300px]; }.article-rich-content :deep(.article-table-scroll) { @apply my-8 w-full overflow-x-auto border border-brand-border; }.article-rich-content :deep(table) { @apply w-max min-w-full border-collapse text-[.82rem]; }.article-rich-content :deep(th), .article-rich-content :deep(td) { @apply min-w-32 border border-brand-border px-[.85rem] py-[.7rem] text-left; }.article-rich-content :deep(th) { @apply bg-brand-soft font-mono text-[.68rem] uppercase; }
+.article-rich-content :deep(p), .article-rich-content :deep(li) { @apply max-w-[68ch] text-base leading-[1.75] text-brand-ink; }
+.article-rich-content :deep(p) { @apply mb-[1.6rem]; }
+.article-rich-content :deep(h2) { @apply mb-[1.15rem] mt-[2.25rem] max-w-[24ch] border-t border-brand-border pt-[1.2rem] text-[clamp(1.5rem,2vw,1.625rem)] font-bold leading-[1.3] tracking-tight; }
+.article-rich-content :deep(h3) { @apply mb-[.9rem] mt-[1.5rem] text-[clamp(1.1875rem,1.5vw,1.25rem)] font-bold leading-[1.4] tracking-tight; }
+.article-rich-content :deep(a) { @apply font-bold text-brand-emerald underline underline-offset-[.18em]; }.article-rich-content :deep(ul), .article-rich-content :deep(ol) { @apply mb-[1.8rem] max-w-[66ch] pl-[1.3rem]; }.article-rich-content :deep(img), .article-rich-content :deep(iframe) { @apply my-8 block h-auto w-full; }.article-rich-content :deep(iframe) { @apply min-h-[300px]; }.article-rich-content :deep(.article-table-scroll) { @apply my-8 w-full overflow-x-auto border border-brand-border; }.article-rich-content :deep(table) { @apply w-max min-w-full border-collapse text-[.82rem]; }.article-rich-content :deep(th), .article-rich-content :deep(td) { @apply min-w-32 border border-brand-border px-[.85rem] py-[.7rem] text-left; }.article-rich-content :deep(th) { @apply bg-brand-soft font-mono text-[.68rem] uppercase; }
 .premium-gate { @apply grid gap-8 border border-emerald-300/35 bg-[#101713] p-[clamp(1.5rem,4vw,3.25rem)] text-[#f4f8f5] shadow-[10px_10px_0_rgba(37,168,115,.2)] sm:grid-cols-[minmax(0,1fr)_minmax(13rem,.52fr)] sm:items-end; }
 .premium-gate-actions { @apply grid min-w-[min(100%,17rem)] content-end gap-3; }
 .comments-section { @apply mt-[clamp(3rem,8vw,6rem)] border-t-2 border-brand-ink pt-6; }
@@ -545,20 +548,16 @@ watch(() => props.article.content, enhanceContent);
 @media (max-width:1023px) { .article-detail-layout { @apply block; } }
 @media (max-width:639px) {
   header h1 {
-    font-size: clamp(1.35rem, 5.5vw, 1.75rem) !important;
-    line-height: 1.15 !important;
+    font-size: clamp(2rem, 3vw, 2.5rem) !important;
+    line-height: 1.2 !important;
     letter-spacing: -0.03em !important;
     font-weight: 800 !important;
     margin-top: 0.75rem !important;
   }
   .article-rich-content :deep(p),
-  .article-rich-content :deep(li),
-  .article-rich-content :deep(span),
-  .article-rich-content :deep(div),
-  .article-rich-content :deep(figcaption),
-  .article-rich-content :deep(blockquote) {
+  .article-rich-content :deep(li) {
     font-size: 0.9375rem !important;
-    line-height: 1.65 !important;
+    line-height: 1.75 !important;
   }
   .article-rich-content :deep([class^="av-"]) p,
   .article-rich-content :deep([class*="av-"]) p,
@@ -576,8 +575,9 @@ watch(() => props.article.content, enhanceContent);
     margin-bottom: 18px !important;
   }
   .article-rich-content :deep([class*="-quote"] p) {
-    font-size: 0.95rem !important;
-    line-height: 1.5 !important;
+    font-size: 0.9375rem !important;
+    line-height: 1.75 !important;
+    font-style: italic !important;
   }
   .article-rich-content :deep([class*="-facts"]) {
     margin-bottom: 18px !important;
@@ -591,23 +591,23 @@ watch(() => props.article.content, enhanceContent);
     font-size: 16px !important;
   }
   .article-rich-content :deep(h1) {
-    font-size: 1.35rem !important;
-    line-height: 1.25 !important;
+    font-size: clamp(2rem, 3vw, 2.5rem) !important;
+    line-height: 1.2 !important;
     font-weight: 800 !important;
     margin-top: 1.5rem !important;
     margin-bottom: 0.75rem !important;
   }
   .article-rich-content :deep(h2) {
-    font-size: 1.2rem !important;
+    font-size: 1.5rem !important;
     line-height: 1.3 !important;
-    font-weight: 800 !important;
+    font-weight: 700 !important;
     margin-top: 1.35rem !important;
     margin-bottom: 0.65rem !important;
     padding-top: 0.75rem !important;
   }
   .article-rich-content :deep(h3) {
-    font-size: 1.05rem !important;
-    line-height: 1.35 !important;
+    font-size: 1.1875rem !important;
+    line-height: 1.4 !important;
     font-weight: 700 !important;
     margin-top: 1.15rem !important;
     margin-bottom: 0.5rem !important;
@@ -615,15 +615,15 @@ watch(() => props.article.content, enhanceContent);
   .article-rich-content :deep(h4),
   .article-rich-content :deep(h5),
   .article-rich-content :deep(h6) {
-    font-size: 0.95rem !important;
+    font-size: 1rem !important;
     line-height: 1.4 !important;
-    font-weight: 700 !important;
+    font-weight: 600 !important;
     margin-top: 1rem !important;
     margin-bottom: 0.5rem !important;
   }
-  .article-rich-content :deep([style*="font-size"]) {
+  .article-rich-content :deep([style*="font-size"]:not(h1):not(h2):not(h3):not(h4)) {
     font-size: 0.9375rem !important;
-    line-height: 1.65 !important;
+    line-height: 1.75 !important;
   }
   .article-actions {
     @apply grid w-full grid-cols-2 p-0 border-b border-brand-border;

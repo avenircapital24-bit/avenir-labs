@@ -364,7 +364,7 @@ const handleBulkDelete = async () => {
         <template #cell(subscription_package)="{ item }">
           <div>
             <div class="flex items-center gap-1.5">
-              <span class="inline-flex px-1.5 py-0.5 text-[9px] font-bold tracking-wide rounded border" :class="packageTierClass(item)">
+              <span class="inline-flex px-1.5 py-0.5 text-[10px] font-bold tracking-wide rounded border" :class="packageTierClass(item)">
                 {{ packageTier(item) }}
               </span>
 

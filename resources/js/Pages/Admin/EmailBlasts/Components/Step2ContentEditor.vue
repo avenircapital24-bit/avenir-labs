@@ -282,7 +282,7 @@ const handleSelectPublication = (item) => {
               @click="handleSelectPublication(item)"
               class="p-2 rounded-lg bg-[#090d0b] border border-[#1f2e26] hover:border-emerald-500 text-left cursor-pointer group transition"
             >
-              <span class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono mr-1.5">
+              <span class="text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono mr-1.5">
                 {{ item.typeBadge || 'RISET' }}
               </span>
               <span class="text-xs font-semibold text-gray-200 group-hover:text-white truncate">

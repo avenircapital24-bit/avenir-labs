@@ -648,7 +648,7 @@ const goPage = (p) => { page.value = Math.max(1, Math.min(p, totalPages.value));
                                     ]"
                                     :title="p.exists ? `Ada di database: ${p.label}` : `BELUM UPLOAD / KOSONG: ${p.label}`"
                                 >
-                                    <span class="text-[9px] text-[var(--muted)]">{{ p.year }}</span>
+                                    <span class="text-[10px] text-[var(--muted)]">{{ p.year }}</span>
                                     <span class="font-bold flex items-center gap-0.5">
                                         <span v-if="p.exists" class="text-emerald-400">✓</span>
                                         <span v-else class="text-rose-500">✗</span>

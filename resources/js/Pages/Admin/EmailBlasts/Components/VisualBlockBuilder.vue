@@ -1390,7 +1390,7 @@ const onCanvasRootDrop = async (e) => {
               ]"
             >
               <div class="flex items-center justify-between mb-1.5">
-                <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-mono">
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-mono">
                   DARK EDITORIAL
                 </span>
                 <span v-if="activeTheme === 'dark'" class="text-[10px] text-emerald-400 font-bold flex items-center gap-1">
@@ -1412,7 +1412,7 @@ const onCanvasRootDrop = async (e) => {
               ]"
             >
               <div class="flex items-center justify-between mb-1.5">
-                <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30 font-mono">
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30 font-mono">
                   TERANG / CLEAN LIGHT
                 </span>
                 <span v-if="activeTheme === 'light'" class="text-[10px] text-sky-400 font-bold flex items-center gap-1">
@@ -1434,7 +1434,7 @@ const onCanvasRootDrop = async (e) => {
               ]"
             >
               <div class="flex items-center justify-between mb-1.5">
-                <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-500/20 text-slate-300 border border-slate-500/30 font-mono">
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-500/20 text-slate-300 border border-slate-500/30 font-mono">
                   FORMAL KORPORAT
                 </span>
                 <span v-if="activeTheme === 'formal'" class="text-[10px] text-slate-300 font-bold flex items-center gap-1">
@@ -1551,7 +1551,7 @@ const onCanvasRootDrop = async (e) => {
               :title="bType.description"
             >
               <!-- 6 Dots Grab Handle Indicator -->
-              <span class="text-[9px] text-gray-600 group-hover:text-emerald-400 font-mono tracking-widest leading-none">
+              <span class="text-[10px] text-gray-600 group-hover:text-emerald-400 font-mono tracking-widest leading-none">
                 :::
               </span>
 
@@ -1637,7 +1637,7 @@ const onCanvasRootDrop = async (e) => {
             <!-- Hover/Active Badge Indicator -->
             <div 
               :class="[
-                'absolute -top-3.5 right-2 transition text-[9px] font-bold px-2 py-0.5 rounded-full border flex items-center gap-1 shadow-sm z-10',
+                'absolute -top-3.5 right-2 transition text-[10px] font-bold px-2 py-0.5 rounded-full border flex items-center gap-1 shadow-sm z-10',
                 selectedBlockId === 'HEADER_SECTION'
                   ? 'bg-emerald-500 text-black border-emerald-400 ring-2 ring-emerald-400/30 opacity-100 font-bold'
                   : 'opacity-0 group-hover/hdr:opacity-100 text-emerald-400 bg-[#090d0b] border-emerald-500/40'
@@ -1938,7 +1938,7 @@ const onCanvasRootDrop = async (e) => {
             <!-- Hover/Active Badge Indicator -->
             <div 
               :class="[
-                'absolute -top-3.5 right-2 transition text-[9px] font-bold px-2 py-0.5 rounded-full border flex items-center gap-1 shadow-sm z-10',
+                'absolute -top-3.5 right-2 transition text-[10px] font-bold px-2 py-0.5 rounded-full border flex items-center gap-1 shadow-sm z-10',
                 selectedBlockId === 'FOOTER_SECTION'
                   ? 'bg-emerald-500 text-black border-emerald-400 ring-2 ring-emerald-400/30 opacity-100 font-bold'
                   : 'opacity-0 group-hover/ftr:opacity-100 text-emerald-400 bg-[#090d0b] border-emerald-500/40'

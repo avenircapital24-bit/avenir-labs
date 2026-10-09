@@ -399,7 +399,7 @@ function formatDate(dateString) {
                       {{ item.url }}
                     </div>
                   </div>
-                  <span class="text-[9px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">
                     {{ item.category }}
                   </span>
                 </div>
@@ -475,7 +475,7 @@ function formatDate(dateString) {
                         <div class="text-xs font-bold text-slate-200">{{ item.name }}</div>
                         <div class="text-[10px] text-slate-400 font-mono">{{ item.email }}</div>
                       </div>
-                      <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">{{ item.type }}</span>
+                      <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">{{ item.type }}</span>
                     </div>
                   </div>
                 </div>
@@ -531,7 +531,7 @@ function formatDate(dateString) {
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label class="block text-[9px] font-bold text-slate-400 uppercase mb-1">📅 Tanggal (Bulan/Hari/Tahun)</label>
+                  <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">📅 Tanggal (Bulan/Hari/Tahun)</label>
                   <input
                     type="date"
                     v-model="broadcastDate"
@@ -540,7 +540,7 @@ function formatDate(dateString) {
                   />
                 </div>
                 <div>
-                  <label class="block text-[9px] font-bold text-slate-400 uppercase mb-1">⏰ Waktu / Jam (Format 24 Jam)</label>
+                  <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">⏰ Waktu / Jam (Format 24 Jam)</label>
                   <input
                     type="time"
                     v-model="broadcastTime"

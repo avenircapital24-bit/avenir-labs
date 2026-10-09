@@ -217,7 +217,7 @@ const getHeatmapClass = (day, hour) => {
       <!-- Title Page -->
       <div class="flex items-center justify-between">
         <div>
-          <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white flex items-center gap-2">
+          <h2 class="text-2xl sm:text-[28px] font-extrabold tracking-tight text-white flex items-center gap-2">
             Halo, Avenir <span class="text-xl sm:text-2xl">👋</span>
           </h2>
           <p class="text-xs sm:text-sm text-slate-400 mt-1">Sistem pemantauan dan analitik Avenir Research.</p>
@@ -226,7 +226,7 @@ const getHeatmapClass = (day, hour) => {
 
       <!-- Filter Tabs -->
       <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 border-b border-emerald-950/30 pb-4">
-        <div class="text-[9px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-widest mr-1 sm:mr-2">Views Filter:</div>
+        <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mr-1 sm:mr-2">Views Filter:</div>
         <button 
           v-for="filter in filters" 
           :key="filter"
@@ -245,62 +245,62 @@ const getHeatmapClass = (day, hour) => {
       <!-- Stats Grid (6 cards) -->
       <div class="grid grid-cols-2 gap-2 sm:gap-4 md:grid-cols-3 lg:grid-cols-6">
         <div class="min-h-[92px] bg-[#0f3823] border border-[#0f3823] rounded-xl sm:rounded-2xl p-3.5 sm:p-5 relative overflow-hidden shadow-xl flex flex-col justify-between">
-          <div class="text-[8px] sm:text-[10px] font-bold text-emerald-300 uppercase tracking-wider sm:tracking-widest mb-1.5 sm:mb-3 flex items-center gap-1 sm:gap-1.5">
+          <div class="text-[11px] font-semibold text-emerald-300 uppercase tracking-wider sm:tracking-widest mb-1.5 sm:mb-3 flex items-center gap-1 sm:gap-1.5">
             <span>⚡</span> Total Akun
           </div>
           <div>
-            <h3 class="text-2xl sm:text-3xl font-black leading-none text-white font-mono">{{ totalAccounts }}</h3>
-            <p class="text-[9px] sm:text-xs text-emerald-400 mt-0.5 sm:mt-1">{{ newUsersThisMonth }} baru bulan ini</p>
+            <h3 class="text-[28px] sm:text-[32px] font-black leading-none text-white font-mono tabular-nums">{{ totalAccounts }}</h3>
+            <p class="text-[10px] sm:text-xs text-emerald-400 mt-0.5 sm:mt-1">{{ newUsersThisMonth }} baru bulan ini</p>
           </div>
         </div>
 
         <div class="min-h-[92px] bg-[#121614] border border-emerald-950/30 rounded-xl sm:rounded-2xl p-3.5 sm:p-5 relative overflow-hidden shadow-xl flex flex-col justify-between">
-          <div class="text-[8px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-wider sm:tracking-widest mb-1.5 sm:mb-3 flex items-center gap-1 sm:gap-1.5">
+          <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider sm:tracking-widest mb-1.5 sm:mb-3 flex items-center gap-1 sm:gap-1.5">
             <Users class="w-3.5 h-3.5" /> Subscriber
           </div>
           <div>
-            <h3 class="text-2xl sm:text-3xl font-black leading-none text-emerald-500 font-mono">{{ activeSubscribers }}</h3>
-            <p class="text-[9px] sm:text-[10px] text-slate-500 mt-0.5 sm:mt-1">Berbayar / Aktif</p>
+            <h3 class="text-[28px] sm:text-[32px] font-black leading-none text-emerald-500 font-mono tabular-nums">{{ activeSubscribers }}</h3>
+            <p class="text-[10px] text-slate-500 mt-0.5 sm:mt-1">Berbayar / Aktif</p>
           </div>
         </div>
 
         <div class="min-h-[92px] bg-[#121614] border border-emerald-950/30 rounded-xl sm:rounded-2xl p-3.5 sm:p-5 relative overflow-hidden shadow-xl flex flex-col justify-between">
-          <div class="text-[8px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-wider sm:tracking-widest mb-1.5 sm:mb-3 flex items-center gap-1 sm:gap-1.5">
+          <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider sm:tracking-widest mb-1.5 sm:mb-3 flex items-center gap-1 sm:gap-1.5">
             <Activity class="w-3.5 h-3.5 text-emerald-400" /> Total Traffic
           </div>
           <div>
-            <h3 class="text-2xl sm:text-3xl font-black leading-none text-white font-mono">{{ totalViews.toLocaleString('id-ID') }}</h3>
-            <p class="text-[9px] sm:text-[10px] text-emerald-400 mt-0.5 sm:mt-1">Pageviews Keseluruhan</p>
+            <h3 class="text-[28px] sm:text-[32px] font-black leading-none text-white font-mono tabular-nums">{{ totalViews.toLocaleString('id-ID') }}</h3>
+            <p class="text-[10px] text-emerald-400 mt-0.5 sm:mt-1">Pageviews Keseluruhan</p>
           </div>
         </div>
 
         <div class="min-h-[92px] bg-[#121614] border border-emerald-950/30 rounded-xl sm:rounded-2xl p-3.5 sm:p-5 relative overflow-hidden shadow-xl flex flex-col justify-between">
-          <div class="text-[8px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-wider sm:tracking-widest mb-1.5 sm:mb-3 flex items-center gap-1 sm:gap-1.5">
+          <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider sm:tracking-widest mb-1.5 sm:mb-3 flex items-center gap-1 sm:gap-1.5">
             <UserCheck class="w-3.5 h-3.5 text-blue-400" /> Pengunjung Unik
           </div>
           <div>
-            <h3 class="text-2xl sm:text-3xl font-black leading-none text-blue-400 font-mono">{{ uniqueVisitorsCount.toLocaleString('id-ID') }}</h3>
-            <p class="text-[9px] sm:text-[10px] text-slate-500 mt-0.5 sm:mt-1">IP Sesi Unik</p>
+            <h3 class="text-[28px] sm:text-[32px] font-black leading-none text-blue-400 font-mono tabular-nums">{{ uniqueVisitorsCount.toLocaleString('id-ID') }}</h3>
+            <p class="text-[10px] text-slate-500 mt-0.5 sm:mt-1">IP Sesi Unik</p>
           </div>
         </div>
 
         <div class="min-h-[92px] bg-[#121614] border border-emerald-950/30 rounded-xl sm:rounded-2xl p-3.5 sm:p-5 relative overflow-hidden shadow-xl flex flex-col justify-between">
-          <div class="text-[8px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-wider sm:tracking-widest mb-1.5 sm:mb-3 flex items-center gap-1 sm:gap-1.5">
+          <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider sm:tracking-widest mb-1.5 sm:mb-3 flex items-center gap-1 sm:gap-1.5">
             <TrendingUp class="w-3.5 h-3.5 text-amber-400" /> Traffic Hari Ini
           </div>
           <div>
-            <h3 class="text-2xl sm:text-3xl font-black leading-none text-amber-400 font-mono">{{ websiteViewsToday.toLocaleString('id-ID') }}</h3>
-            <p class="text-[9px] sm:text-[10px] text-slate-500 mt-0.5 sm:mt-1">Hari Ini</p>
+            <h3 class="text-[28px] sm:text-[32px] font-black leading-none text-amber-400 font-mono tabular-nums">{{ websiteViewsToday.toLocaleString('id-ID') }}</h3>
+            <p class="text-[10px] text-slate-500 mt-0.5 sm:mt-1">Hari Ini</p>
           </div>
         </div>
 
         <div class="min-h-[92px] bg-[#121614] border border-emerald-950/30 rounded-xl sm:rounded-2xl p-3.5 sm:p-5 relative overflow-hidden shadow-xl flex flex-col justify-between">
-          <div class="text-[8px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-wider sm:tracking-widest mb-1.5 sm:mb-3 flex items-center gap-1 sm:gap-1.5">
+          <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider sm:tracking-widest mb-1.5 sm:mb-3 flex items-center gap-1 sm:gap-1.5">
             <Search class="w-3.5 h-3.5 text-slate-400" /> Traffic Bulan Ini
           </div>
           <div>
-            <h3 class="text-2xl sm:text-3xl font-black leading-none text-slate-200 font-mono">{{ websiteViewsMonth.toLocaleString('id-ID') }}</h3>
-            <p class="text-[9px] sm:text-[10px] text-slate-500 mt-0.5 sm:mt-1">Bulan Ini</p>
+            <h3 class="text-[28px] sm:text-[32px] font-black leading-none text-slate-200 font-mono tabular-nums">{{ websiteViewsMonth.toLocaleString('id-ID') }}</h3>
+            <p class="text-[10px] text-slate-500 mt-0.5 sm:mt-1">Bulan Ini</p>
           </div>
         </div>
       </div>
@@ -313,7 +313,7 @@ const getHeatmapClass = (day, hour) => {
               <TrendingUp class="w-4 h-4 sm:w-5 sm:h-5 mt-0.5 sm:mt-0 shrink-0 text-emerald-400" />
               Grafik Akumulasi Traffic Website (30 Hari Terakhir)
             </h3>
-            <p class="text-[9px] sm:text-xs text-slate-500 mt-1">
+            <p class="text-[10px] sm:text-xs text-slate-500 mt-1">
               Akumulasi pertumbuhan kunjungan website per periode secara bertahap.
             </p>
           </div>
@@ -324,7 +324,7 @@ const getHeatmapClass = (day, hour) => {
                 type="button"
                 @click="chartViewMode = 'cumulative'"
                 :class="[
-                  'px-2 sm:px-3 py-1 sm:py-1.5 text-[9px] sm:text-xs font-bold rounded-md sm:rounded-lg transition-all cursor-pointer',
+                  'px-2 sm:px-3 py-1 sm:py-1.5 text-[10px] sm:text-xs font-bold rounded-md sm:rounded-lg transition-all cursor-pointer',
                   chartViewMode === 'cumulative'
                     ? 'bg-emerald-600 text-white shadow-md'
                     : 'text-slate-400 hover:text-slate-200'
@@ -336,7 +336,7 @@ const getHeatmapClass = (day, hour) => {
                 type="button"
                 @click="chartViewMode = 'daily'"
                 :class="[
-                  'px-2 sm:px-3 py-1 sm:py-1.5 text-[9px] sm:text-xs font-bold rounded-md sm:rounded-lg transition-all cursor-pointer',
+                  'px-2 sm:px-3 py-1 sm:py-1.5 text-[10px] sm:text-xs font-bold rounded-md sm:rounded-lg transition-all cursor-pointer',
                   chartViewMode === 'daily'
                     ? 'bg-emerald-600 text-white shadow-md'
                     : 'text-slate-400 hover:text-slate-200'
@@ -346,7 +346,7 @@ const getHeatmapClass = (day, hour) => {
               </button>
             </div>
 
-            <div class="px-2 sm:px-3 py-1 sm:py-1.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-mono font-bold text-[9px] sm:text-xs rounded-lg sm:rounded-xl">
+            <div class="px-2 sm:px-3 py-1 sm:py-1.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-mono font-bold text-[10px] sm:text-xs rounded-lg sm:rounded-xl">
               {{ totalViews.toLocaleString('id-ID') }} TOTAL VIEWS
             </div>
           </div>
@@ -374,7 +374,7 @@ const getHeatmapClass = (day, hour) => {
                   v-show="arc.pct > 0" class="transition-all duration-500 ease-out" />
               </svg>
               <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                <span class="text-2xl font-black font-mono text-white">{{ totalUsers.toLocaleString('id-ID') }}</span>
+                <span class="text-[28px] sm:text-[32px] font-black font-mono tabular-nums text-white">{{ totalUsers.toLocaleString('id-ID') }}</span>
                 <span class="text-[10px] uppercase tracking-wider text-slate-500 font-bold">Total User</span>
               </div>
             </div>
@@ -402,7 +402,7 @@ const getHeatmapClass = (day, hour) => {
             <div class="p-4 bg-[#090b0a] border border-emerald-950/30 rounded-xl flex items-center justify-between">
               <div>
                 <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Estimated MRR</div>
-                <div class="text-2xl font-black text-emerald-500 font-mono"><span class="text-sm">Rp</span> 5.9M</div>
+                <div class="text-[28px] sm:text-[32px] font-black text-emerald-500 font-mono tabular-nums"><span class="text-sm">Rp</span> 5.9M</div>
               </div>
               <div class="w-12 h-12 rounded-full border-4 border-emerald-900 flex items-center justify-center">
                 <Award class="w-5 h-5 text-emerald-500" />
@@ -412,14 +412,14 @@ const getHeatmapClass = (day, hour) => {
             <div class="grid grid-cols-2 gap-4">
               <div class="p-4 bg-[#090b0a] border border-emerald-950/30 rounded-xl">
                 <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Conversion Rate</div>
-                <div class="text-xl font-black text-white font-mono">5.0<span class="text-slate-400">%</span></div>
+                <div class="text-[28px] sm:text-[32px] font-black text-white font-mono tabular-nums">5.0<span class="text-slate-400">%</span></div>
                 <div class="w-full bg-slate-800 h-1.5 mt-3 rounded overflow-hidden">
                   <div class="bg-emerald-500 h-full" style="width: 5%"></div>
                 </div>
               </div>
               <div class="p-4 bg-[#090b0a] border border-emerald-950/30 rounded-xl">
                 <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Trial Drop-off</div>
-                <div class="text-xl font-black text-white font-mono">87.4<span class="text-slate-400">%</span></div>
+                <div class="text-[28px] sm:text-[32px] font-black text-white font-mono tabular-nums">87.4<span class="text-slate-400">%</span></div>
                 <div class="w-full bg-slate-800 h-1.5 mt-3 rounded overflow-hidden">
                   <div class="bg-rose-500 h-full" style="width: 87.4%"></div>
                 </div>
@@ -477,7 +477,7 @@ const getHeatmapClass = (day, hour) => {
             <div class="flex items-center justify-between border-b border-emerald-800/40 pb-4 mb-4">
               <div>
                 <div class="text-[10px] font-bold text-emerald-500 uppercase tracking-widest mb-1">Tim Avenir</div>
-                <div class="text-2xl font-black text-white font-mono">Rp 0</div>
+                <div class="text-[28px] sm:text-[32px] font-black text-white font-mono tabular-nums">Rp 0</div>
               </div>
               <div class="px-3 py-1 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-bold rounded-full">CURRENT POOL</div>
             </div>
@@ -520,7 +520,7 @@ const getHeatmapClass = (day, hour) => {
                 <div class="flex items-center justify-between mb-1.5 gap-2">
                   <div class="flex items-center gap-2 min-w-0 flex-1">
                     <span class="text-xs sm:text-sm font-bold text-white truncate" :title="$formatEditorialTitle(item.title || item.ticker)">{{ $formatEditorialTitle(item.title || item.ticker) }}</span>
-                    <span v-if="item.author_type" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0 truncate max-w-[110px]">{{ item.author_type }}</span>
+                    <span v-if="item.author_type" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0 truncate max-w-[110px]">{{ item.author_type }}</span>
                   </div>
                   <div class="text-xs sm:text-sm font-bold font-mono text-white shrink-0">{{ item.views_count.toLocaleString('id-ID') }} <span class="text-[10px] text-slate-500 font-normal sm:hidden">views</span></div>
                 </div>
@@ -548,7 +548,7 @@ const getHeatmapClass = (day, hour) => {
                 <div class="flex items-center justify-between mb-1.5 gap-2">
                   <div class="flex items-center gap-2 min-w-0 flex-1">
                     <span class="text-xs sm:text-sm font-bold text-white truncate" :title="$formatEditorialTitle(item.title || item.ticker)">{{ $formatEditorialTitle(item.title || item.ticker) }}</span>
-                    <span v-if="item.author_type" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0 truncate max-w-[110px]">{{ item.author_type }}</span>
+                    <span v-if="item.author_type" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0 truncate max-w-[110px]">{{ item.author_type }}</span>
                   </div>
                   <div class="text-xs sm:text-sm font-bold font-mono text-white shrink-0">{{ item.views_count.toLocaleString('id-ID') }} <span class="text-[10px] text-slate-500 font-normal sm:hidden">views</span></div>
                 </div>
@@ -599,7 +599,7 @@ const getHeatmapClass = (day, hour) => {
             <div class="p-4 bg-[#090b0a] border border-emerald-950/30 rounded-xl flex items-center justify-between transition hover:border-emerald-500/30">
               <div>
                 <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Total Likes</div>
-                <div class="text-2xl font-black text-emerald-500 font-mono">{{ totalLikes.toLocaleString('id-ID') }}</div>
+                <div class="text-[28px] sm:text-[32px] font-black text-emerald-500 font-mono tabular-nums">{{ totalLikes.toLocaleString('id-ID') }}</div>
               </div>
               <div class="w-10 h-10 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
                  <span class="text-emerald-500 text-sm">👍</span>
@@ -608,7 +608,7 @@ const getHeatmapClass = (day, hour) => {
             <div class="p-4 bg-[#090b0a] border border-emerald-950/30 rounded-xl flex items-center justify-between transition hover:border-blue-500/30">
               <div>
                 <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Total Comments</div>
-                <div class="text-2xl font-black text-blue-500 font-mono">{{ totalComments.toLocaleString('id-ID') }}</div>
+                <div class="text-[28px] sm:text-[32px] font-black text-blue-500 font-mono tabular-nums">{{ totalComments.toLocaleString('id-ID') }}</div>
               </div>
               <div class="w-10 h-10 rounded-full bg-blue-500/10 border border-blue-500/20 flex items-center justify-center">
                  <span class="text-blue-500 text-sm">💬</span>
@@ -657,11 +657,11 @@ const getHeatmapClass = (day, hour) => {
             <div class="grid grid-cols-2 gap-4 mt-6">
               <div class="p-4 bg-[#090b0a] border border-emerald-950/30 rounded-xl">
                 <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Conversion Rate</div>
-                <div class="text-xl font-black text-white font-mono">{{ conversionRate }}<span class="text-slate-400">%</span></div>
+                <div class="text-[28px] sm:text-[32px] font-black text-white font-mono tabular-nums">{{ conversionRate }}<span class="text-slate-400">%</span></div>
               </div>
               <div class="p-4 bg-[#090b0a] border border-emerald-950/30 rounded-xl">
                 <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">MRR (30 Hari)</div>
-                <div class="text-xl font-black text-white font-mono">Rp {{ mrr.toLocaleString('id-ID') }}</div>
+                <div class="text-[28px] sm:text-[32px] font-black text-white font-mono tabular-nums">Rp {{ mrr.toLocaleString('id-ID') }}</div>
               </div>
             </div>
         </div>
@@ -732,23 +732,23 @@ const getHeatmapClass = (day, hour) => {
         <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
           <div class="bg-[#090b0a]/20 border-l-2 border-emerald-400 p-4 rounded-lg">
             <div class="text-[10px] font-bold text-emerald-400 uppercase tracking-widest mb-2 font-mono">Total Accounts</div>
-            <div class="text-2xl font-bold text-white">{{ totalAccounts.toLocaleString('id-ID') }}</div>
+            <div class="text-[28px] sm:text-[32px] font-bold font-mono tabular-nums text-white">{{ totalAccounts.toLocaleString('id-ID') }}</div>
           </div>
           <div class="bg-[#090b0a]/20 border-l-2 border-amber-400 p-4 rounded-lg">
             <div class="text-[10px] font-bold text-amber-400 uppercase tracking-widest mb-2 font-mono">Active Mitra</div>
-            <div class="text-2xl font-bold text-white">{{ totalMitra }}</div>
+            <div class="text-[28px] sm:text-[32px] font-bold font-mono tabular-nums text-white">{{ totalMitra }}</div>
           </div>
           <div class="bg-[#090b0a]/20 border-l-2 border-emerald-400 p-4 rounded-lg">
             <div class="text-[10px] font-bold text-emerald-400 uppercase tracking-widest mb-2 font-mono">Full Access</div>
-            <div class="text-2xl font-bold text-white">{{ activeSubscribers + activeTrials }} <span class="text-xs font-normal text-emerald-600">({{activeTrials}}T+{{activeSubscribers}}S)</span></div>
+            <div class="text-[28px] sm:text-[32px] font-bold font-mono tabular-nums text-white">{{ activeSubscribers + activeTrials }} <span class="text-xs font-normal text-emerald-600">({{activeTrials}}T+{{activeSubscribers}}S)</span></div>
           </div>
           <div class="bg-[#090b0a]/20 border-l-2 border-emerald-400 p-4 rounded-lg">
             <div class="text-[10px] font-bold text-emerald-400 uppercase tracking-widest mb-2 font-mono">Research Views</div>
-            <div class="text-2xl font-bold text-white">{{ totalViews.toLocaleString('id-ID') }}</div>
+            <div class="text-[28px] sm:text-[32px] font-bold font-mono tabular-nums text-white">{{ totalViews.toLocaleString('id-ID') }}</div>
           </div>
           <div class="bg-[#090b0a]/20 border-l-2 border-emerald-400 p-4 rounded-lg">
             <div class="text-[10px] font-bold text-emerald-400 uppercase tracking-widest mb-2 font-mono">Engagement</div>
-            <div class="text-2xl font-bold text-white">{{ totalEngagement.toLocaleString('id-ID') }}</div>
+            <div class="text-[28px] sm:text-[32px] font-bold font-mono tabular-nums text-white">{{ totalEngagement.toLocaleString('id-ID') }}</div>
           </div>
         </div>
       </div>

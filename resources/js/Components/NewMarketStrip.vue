@@ -58,7 +58,7 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.market-strip { --emerald:#4ccb91; --ink:#101411; --paper:#f4f6f2; padding-block:14px 16px; border-bottom:1px solid var(--ink); background:var(--ink); color:var(--paper); font-family:Arial, Arimo, sans-serif; }
+.market-strip { --emerald:#4ccb91; --ink:#101411; --paper:#f4f6f2; padding-block:14px 16px; border-bottom:1px solid var(--ink); background:var(--ink); color:var(--paper); font-family:var(--font-sans, Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif); }
 .market-shell { width:min(100% - 48px,1440px); margin-inline:auto; }
 .market-meta { display:flex; align-items:center; justify-content:space-between; gap:24px; margin-bottom:10px; color:#aeb9b1; font-size:10px; letter-spacing:.04em; }
 .market-meta i { width:6px; height:6px; display:inline-block; margin-right:7px; background:var(--emerald); }

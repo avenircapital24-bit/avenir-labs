@@ -337,7 +337,7 @@ watch(() => props.research.content, enhanceContent);
             </div>
 
             <!-- Title -->
-            <h1 class="mt-5 max-w-full text-[clamp(2rem,4.5vw,4.5rem)] font-black leading-[.96] tracking-[-.06em] text-brand-ink sm:max-w-[22ch]">
+            <h1 class="mt-5 max-w-full text-[clamp(2rem,3vw,2.5rem)] font-black leading-[1.2] tracking-[-.025em] text-brand-ink sm:max-w-[22ch]">
               {{ $formatEditorialTitle(research.title) }}
             </h1>
 
@@ -735,27 +735,28 @@ watch(() => props.research.content, enhanceContent);
 .article-rich-content :deep(li) {
   max-width: 68ch;
   color: var(--brand-ink);
-  font-size: clamp(1rem, 1.2vw, 1.125rem);
-  line-height: 1.85;
+  font-size: var(--article-body-size, 1rem);
+  line-height: 1.75;
 }
 .article-rich-content :deep(p) {
   margin: 0 0 1.6rem;
 }
 .article-rich-content :deep(h2) {
   max-width: 24ch;
-  margin: 3.5rem 0 1.15rem;
+  margin: 2.25rem 0 1.15rem;
   padding-top: 1.2rem;
   border-top: 1px solid var(--brand-border);
-  font-size: clamp(1.65rem, 3vw, 2.45rem);
-  font-weight: 900;
-  letter-spacing: -0.045em;
-  line-height: 1;
+  font-size: var(--article-h2-size, clamp(1.5rem, 2vw, 1.625rem));
+  font-weight: 700;
+  letter-spacing: -.025em;
+  line-height: 1.3;
 }
 .article-rich-content :deep(h3) {
-  margin: 2.2rem 0 0.9rem;
-  font-size: 1.3rem;
-  font-weight: 800;
-  letter-spacing: -0.025em;
+  margin: 1.5rem 0 .9rem;
+  font-size: var(--article-h3-size, clamp(1.1875rem, 1.5vw, 1.25rem));
+  font-weight: 700;
+  letter-spacing: -.025em;
+  line-height: 1.4;
 }
 .article-rich-content :deep(a) {
   color: var(--brand-emerald);
@@ -878,8 +879,8 @@ watch(() => props.research.content, enhanceContent);
 @media (max-width: 639px) {
   .katalog-detail-hero { padding: 2rem 1rem; }
   .katalog-detail-hero h1, .research-header h1 {
-    font-size: clamp(1.35rem, 5.5vw, 1.75rem) !important;
-    line-height: 1.15 !important;
+    font-size: clamp(2rem, 3vw, 2.5rem) !important;
+    line-height: 1.2 !important;
     letter-spacing: -0.03em !important;
     font-weight: 800 !important;
   }
@@ -969,29 +970,25 @@ watch(() => props.research.content, enhanceContent);
   }
   .news-detail-layout { margin-top: 2.5rem; }
   .article-rich-content :deep(p),
-  .article-rich-content :deep(li),
-  .article-rich-content :deep(span),
-  .article-rich-content :deep(div),
-  .article-rich-content :deep(figcaption),
-  .article-rich-content :deep(blockquote) {
+  .article-rich-content :deep(li) {
     font-size: 0.9375rem !important;
-    line-height: 1.65 !important;
+    line-height: 1.75 !important;
   }
   .article-rich-content :deep(h1) {
-    font-size: 1.35rem !important;
-    line-height: 1.25 !important;
+    font-size: clamp(2rem, 3vw, 2.5rem) !important;
+    line-height: 1.2 !important;
     font-weight: 800 !important;
   }
   .article-rich-content :deep(h2) {
-    font-size: 1.2rem !important;
+    font-size: 1.5rem !important;
     line-height: 1.3 !important;
     margin-top: 1.35rem !important;
   }
   .article-rich-content :deep(h3) {
-    font-size: 1.05rem !important;
-    line-height: 1.35 !important;
+    font-size: 1.1875rem !important;
+    line-height: 1.4 !important;
   }
-  .article-rich-content :deep([style*="font-size"]) {
+  .article-rich-content :deep([style*="font-size"]:not(h1):not(h2):not(h3):not(h4)) {
     font-size: 0.9375rem !important;
     line-height: 1.65 !important;
   }
@@ -1009,8 +1006,8 @@ watch(() => props.research.content, enhanceContent);
     max-width: 100% !important;
     box-sizing: border-box !important;
   }
-  .article-rich-content :deep(p), .article-rich-content :deep(li) { font-size: 1rem; line-height: 1.78; }
-  .article-rich-content :deep(h2) { margin-top: 2.75rem; font-size: clamp(1.55rem, 7vw, 2rem); }
+  .article-rich-content :deep(p), .article-rich-content :deep(li) { font-size: .9375rem; line-height: 1.75; }
+  .article-rich-content :deep(h2) { margin-top: 2.25rem; font-size: 1.5rem; line-height: 1.3; }
   .comments-section { margin-top: 3.5rem; padding-top: 1.25rem; }
   .comments-heading { align-items: center; }
   .comments-count { width: 2.5rem; height: 2.5rem; justify-content: center; border: 1px solid var(--brand-border); }
