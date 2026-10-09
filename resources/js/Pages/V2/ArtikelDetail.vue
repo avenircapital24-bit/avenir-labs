@@ -179,15 +179,40 @@ watch(() => props.article.content, enhanceContent);
     <title>{{ article.title }} | Avenir Research</title>
     <meta name="description" :content="description || 'Artikel riset dari Avenir Research.'" />
     <link rel="canonical" :href="`https://researchavenir.com/artikel/${article.slug}`" />
-    <meta property="og:type" content="article" /><meta property="og:title" :content="`${article.title} | Avenir Research`" /><meta property="og:description" :content="description" /><meta v-if="article.cover_image" property="og:image" :content="article.cover_image" />
+    <meta property="og:type" content="article" /><meta property="og:title" :content="`${article.title} | Avenir Research`" />
+    <meta property="og:description" :content="description" />
+    <meta v-if="article.cover_image" property="og:image" :content="article.cover_image" />
   </Head>
   <div class="avenir-v2 min-h-[100dvh] overflow-x-clip bg-brand-paper text-brand-ink antialiased">
-    <a href="#article-detail-main" class="public-skip-link">Lewati ke konten utama</a><Navbar :user="user" active="articles" @auth-request="openAuth" />
+    <a href="#article-detail-main" class="public-skip-link">Lewati ke konten utama</a>
+    <Navbar :user="user" active="articles" @auth-request="openAuth" />
     <main id="article-detail-main" tabindex="-1" class="mx-auto w-full max-w-[1440px] border-x border-brand-border bg-brand-surface">
       <article class="pb-14 sm:pb-20">
         <nav class="flex min-h-12 items-center gap-2 border-b border-brand-border px-3 font-mono text-[10px] font-bold uppercase tracking-[.1em] text-brand-muted sm:px-6 lg:px-0" aria-label="Breadcrumb"><Link href="/" class="transition hover:text-brand-emerald">Beranda</Link><span aria-hidden="true">/</span><Link href="/artikel" class="transition hover:text-brand-emerald">Artikel</Link><span aria-hidden="true">/</span><span class="truncate text-brand-ink" aria-current="page">{{ article.category || 'Jurnal Avenir' }}</span></nav>
-        <header class="border-b-2 border-brand-ink px-3 py-10 sm:px-6 sm:py-14"><div class="max-w-[1050px]"><div class="flex flex-wrap items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[.14em]"><span class="text-brand-emerald">{{ article.category || 'Jurnal Avenir' }}</span><span v-if="article.sentiment" class="sentiment-badge" :class="sentimentTone">{{ sentimentLabel }}</span></div><h1 class="mt-5 max-w-full text-[clamp(2rem,3vw,2.5rem)] font-black leading-[1.2] tracking-[-.025em] sm:max-w-[22ch]">{{ $formatEditorialTitle(article.title) }}</h1><p v-if="article.excerpt" class="mt-7 max-w-[62ch] text-[15px] leading-7 text-brand-muted">{{ article.excerpt }}</p><div class="mt-8 flex flex-wrap gap-x-3 gap-y-2 font-mono text-[11px] leading-5 text-brand-muted"><span>Oleh {{ author }}</span><span aria-hidden="true">/</span><time>{{ article.published_at || 'Terbaru' }}</time><span v-if="article.read_time" aria-hidden="true">/</span><span v-if="article.read_time">{{ article.read_time }} menit baca</span><span aria-hidden="true">/</span><span class="inline-flex items-center gap-1"><Eye :size="11" /> {{ article.views_count ?? 0 }} tayangan</span></div></div></header>
-        <figure v-if="article.cover_image" class="border-b border-brand-border bg-brand-soft"><div class="w-full"><img :src="article.cover_image" :alt="article.title" class="h-[clamp(240px,52vw,620px)] w-full object-cover" /></div></figure>
+        <header class="border-b-2 border-brand-ink px-3 py-10 sm:px-6 sm:py-14">
+          <div class="max-w-[1050px]"><div class="flex flex-wrap items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[.14em]">
+            <span class="text-brand-emerald">{{ article.category || 'Jurnal Avenir' }}</span>
+            <span v-if="article.sentiment" class="sentiment-badge" :class="sentimentTone">{{ sentimentLabel }}</span>
+          </div>
+          <h1 class="mt-5 max-w-full text-[clamp(2rem,3vw,2.5rem)] font-black leading-[1.2] tracking-[-.025em] sm:max-w-[22ch]">{{ $formatEditorialTitle(article.title) }}</h1>
+          <p v-if="article.excerpt" class="mt-7 max-w-[62ch] text-[12px] leading-7 text-brand-muted sm:text-[15px]">{{ article.excerpt }}</p>
+          <div class="mt-8 flex flex-wrap gap-x-3 gap-y-2 font-mono text-[11px] leading-5 text-brand-muted">
+            <span>Oleh {{ author }}</span>
+            <span aria-hidden="true">/</span>
+            <time>{{ article.published_at || 'Terbaru' }}</time>
+            <span v-if="article.read_time" aria-hidden="true">/</span>
+            <span v-if="article.read_time">{{ article.read_time }} menit baca</span>
+            <span aria-hidden="true">/</span><span class="inline-flex items-center gap-1">
+              <Eye :size="11" /> {{ article.views_count ?? 0 }} tayangan
+            </span>
+          </div>
+        </div>
+      </header>
+        <figure v-if="article.cover_image" class="border-b border-brand-border bg-brand-soft">
+          <div class="w-full">
+            <img :src="article.cover_image" :alt="article.title" class="h-[clamp(240px,52vw,620px)] w-full object-cover" />
+          </div>
+        </figure>
         <div class="article-actions mx-auto max-w-[1180px] px-0 sm:px-6 lg:px-0">
           <button type="button" class="article-action" :class="isLiked ? 'text-brand-emerald font-bold' : ''" @click="toggleLike">
             <Heart :size="15" :fill="isLiked ? 'currentColor' : 'none'" /> {{ likesCount }} suka
@@ -556,26 +581,26 @@ watch(() => props.article.content, enhanceContent);
   }
   .article-rich-content :deep(p),
   .article-rich-content :deep(li) {
-    font-size: 0.9375rem !important;
+    font-size: 0.75rem !important;
     line-height: 1.75 !important;
   }
   .article-rich-content :deep([class^="av-"]) p,
   .article-rich-content :deep([class*="av-"]) p,
   .article-rich-content :deep([class^="av-"]) li,
   .article-rich-content :deep([class*="av-"]) li {
-    font-size: 0.9375rem !important;
+    font-size: 0.75rem !important;
     line-height: 1.65 !important;
     margin-bottom: 14px !important;
     text-align: left !important;
   }
   .article-rich-content :deep([class*="-deck"]) {
     padding: 14px 14px !important;
-    font-size: 0.95rem !important;
+    font-size: 0.75rem !important;
     line-height: 1.6 !important;
     margin-bottom: 18px !important;
   }
   .article-rich-content :deep([class*="-quote"] p) {
-    font-size: 0.9375rem !important;
+    font-size: 0.75rem !important;
     line-height: 1.75 !important;
     font-style: italic !important;
   }
@@ -622,7 +647,7 @@ watch(() => props.article.content, enhanceContent);
     margin-bottom: 0.5rem !important;
   }
   .article-rich-content :deep([style*="font-size"]:not(h1):not(h2):not(h3):not(h4)) {
-    font-size: 0.9375rem !important;
+    font-size: 0.75rem !important;
     line-height: 1.75 !important;
   }
   .article-actions {

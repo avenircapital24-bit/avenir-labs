@@ -1222,7 +1222,7 @@ html[data-theme='dark'] .public-rich-content [class*="-quote"] {
 
 @media (max-width: 639px) {
   .avenir-v2 .public-rich-content {
-    font-size: 0.9375rem !important;
+    font-size: 0.75rem !important;
     line-height: 1.75 !important;
   }
 }
@@ -1330,7 +1330,7 @@ html[data-theme='dark'] .public-rich-content [class*="-quote"] {
   .article-rich-content,
   .article-editor-preview .ql-editor,
   .public-rich-content {
-    font-size: 1rem;
+    font-size: .75rem;
     line-height: 1.75;
   }
 
@@ -1398,7 +1398,7 @@ html[data-theme='dark'] .public-rich-content [class*="-quote"] {
     .article-rich-content,
     .article-editor-preview .ql-editor,
     .public-rich-content {
-      font-size: .9375rem;
+      font-size: .75rem;
       line-height: 1.75;
     }
   }
@@ -1431,7 +1431,7 @@ html[data-theme='dark'] .public-rich-content [class*="-quote"] {
 
   @media (max-width: 639px) {
     .avenir-v2 .public-rich-content :where(p, li, blockquote) {
-      font-size: 0.9375rem !important;
+      font-size: 0.75rem !important;
       line-height: 1.75 !important;
     }
     .avenir-v2 .public-rich-content :where(h1) {
@@ -1460,7 +1460,7 @@ html[data-theme='dark'] .public-rich-content [class*="-quote"] {
     margin-bottom: 0.5rem !important;
   }
   .avenir-v2 .public-rich-content [style*="font-size"]:not(h1):not(h2):not(h3):not(h4) {
-    font-size: 0.9375rem !important;
+    font-size: 0.75rem !important;
     line-height: 1.75 !important;
   }
   .avenir-v2 .public-rich-content .art-table { min-width: 32rem !important; }
@@ -1478,7 +1478,7 @@ html[data-theme='dark'] .public-rich-content [class*="-quote"] {
 
 @media (max-width: 639px) {
   :root {
-    --article-body-size: .9375rem;
+    --article-body-size: .75rem;
   }
 }
 
