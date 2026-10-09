@@ -1176,8 +1176,14 @@ class BuildTerminalDataCommand extends Command
                 $roaArr[$k] = round(($netProfitTTM / $as[$k]) * 100, 2);
             }
 
-            // P/E Ratio WAJIB TTM (Harga / EPS TTM), fallback to annualized EPS Q jika data TTM awal belum 4 kuartal
-            $calcEpsForPe = ($epsTTMVal !== null && $epsTTMVal > 0) ? $epsTTMVal : (($epsQVal !== null && $epsQVal > 0) ? ($epsQVal * 4) : null);
+            // P/E Ratio WAJIB TTM (Harga / EPS TTM), emiten dengan laba negatif wajib null (Zero-Normalization Rule)
+            if ($netProfitTTM !== null && $netProfitTTM <= 0) {
+                $calcEpsForPe = null;
+            } elseif ($epsTTMVal !== null) {
+                $calcEpsForPe = ($epsTTMVal > 0) ? $epsTTMVal : null;
+            } else {
+                $calcEpsForPe = ($epsQVal !== null && $epsQVal > 0) ? ($epsQVal * 4) : null;
+            }
             if (isset($pxArr[$k]) && $pxArr[$k] > 0 && $calcEpsForPe !== null && $calcEpsForPe > 0) {
                 $calcPer = round($pxArr[$k] / $calcEpsForPe, 2);
                 $perArr[$k] = ($calcPer <= 500) ? $calcPer : null;
@@ -1322,6 +1328,9 @@ class BuildTerminalDataCommand extends Command
             'der'     => array_values($derArr),
             'bvps'    => array_values($bvpsArr),
             'eps'     => array_values($epsArr),
+            'rev_ttm' => array_values($revTTM),
+            'px'      => array_values($pxArr),
+            'sh'      => array_values($shArr),
         ];
 
         $latestEps = end($epsArr) ?: null;
@@ -1337,7 +1346,8 @@ class BuildTerminalDataCommand extends Command
         $latestRev = end($revTTM) ?: (end($rev) ?: null);
         $latestNi = end($niTTM) ?: (end($ni) ?: null);
 
-        $latestPer = ($latestPx > 0 && $latestEps !== null && $latestEps > 0 && ($latestNi === null || $latestNi > 0)) 
+        // Emiten dengan laba negatif wajib null (Pasal 18 .cursorrules)
+        $latestPer = ($latestPx > 0 && $latestEps !== null && $latestEps > 0 && $latestNi !== null && $latestNi > 0) 
             ? round($latestPx / $latestEps, 2) 
             : null;
         if ($latestPer !== null && $latestPer > 500) {
@@ -1464,11 +1474,17 @@ class BuildTerminalDataCommand extends Command
                     $bvVal = isset($q['bvps'][$idx]) ? (float)$q['bvps'][$idx] : null;
                     $epsVal = isset($q['eps'][$idx]) ? (float)$q['eps'][$idx] : null;
 
+                    $revVal = isset($q['rev_ttm'][$idx]) && (float)$q['rev_ttm'][$idx] > 0 ? (float)$q['rev_ttm'][$idx] : null;
+                    $pxVal = isset($q['px'][$idx]) && (float)$q['px'][$idx] > 0 ? (float)$q['px'][$idx] : null;
+                    $shVal = isset($q['sh'][$idx]) && (float)$q['sh'][$idx] > 0 ? (float)$q['sh'][$idx] : null;
+                    $psVal = ($pxVal && $shVal && $revVal && $revVal > 0) ? round(($pxVal * $shVal) / ($revVal * 1e9), 2) : null;
+
                     $stockMeta = [
                         'code' => $code,
                         'mc' => $mc,
                         'pe' => $peVal,
                         'pbv' => $pbvVal,
+                        'ps' => $psVal,
                         'ni' => $niVal,
                         'eq' => $eqVal,
                         'der' => $derVal,
@@ -1497,6 +1513,9 @@ class BuildTerminalDataCommand extends Command
                     if ($pbvVal !== null && $pbvVal > 0.05 && $pbvVal < 30) {
                         $rawMkt['pbv'][$p][] = $stockMeta;
                     }
+                    if ($psVal !== null && $psVal > 0.05 && $psVal < 30) {
+                        $rawMkt['ps'][$p][] = $stockMeta;
+                    }
                 }
             }
         }
@@ -1524,6 +1543,12 @@ class BuildTerminalDataCommand extends Command
             return $calcMedian($pbvs, 1);
         };
 
+        $calcWeightedPs = function ($stockList) use ($calcMedian) {
+            if (empty($stockList)) return null;
+            $pss = array_filter(array_column($stockList, 'ps'), fn($x) => $x !== null && $x > 0.05 && $x < 30);
+            return $calcMedian($pss, 1);
+        };
+
         $officialIdxMarketPe = [
             '2020-03-31' => 16.89, '2020-06-30' => 17.15, '2020-09-30' => 16.42, '2020-12-31' => 17.05,
             '2021-03-31' => 16.20, '2021-06-30' => 15.45, '2021-09-30' => 14.80, '2021-12-31' => 15.10,
@@ -1542,7 +1567,7 @@ class BuildTerminalDataCommand extends Command
         $indDataObj = [
             'periods' => $indPeriods,
             'ind' => [],
-            'market' => ['per' => [], 'pbv' => []]
+            'market' => ['per' => [], 'pbv' => [], 'ps' => []]
         ];
 
         foreach ($indPeriods as $p) {
@@ -1564,6 +1589,7 @@ class BuildTerminalDataCommand extends Command
 
             $indDataObj['market']['per'][] = $finalMarketPe;
             $indDataObj['market']['pbv'][] = $calcWeightedPbv($rawMkt['pbv'][$p] ?? []);
+            $indDataObj['market']['ps'][] = $calcWeightedPs($rawMkt['ps'][$p] ?? []);
         }
 
         foreach ($rawInd as $key => $data) {
@@ -1589,6 +1615,7 @@ class BuildTerminalDataCommand extends Command
 
                 $processed['pe'][] = $finalIndPe;
                 $processed['pbv'][] = $calcWeightedPbv($pStocks);
+                $processed['ps'][] = $calcWeightedPs($pStocks);
                 $processed['eps'][] = $calcMedian($data['eps'][$p] ?? [], 1);
                 $processed['der'][] = $calcMedian($data['der'][$p] ?? [], 1);
                 $processed['bv'][] = $calcMedian($data['bv'][$p] ?? [], 1);
