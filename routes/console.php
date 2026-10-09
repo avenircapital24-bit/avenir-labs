@@ -23,6 +23,16 @@ Schedule::command('news:fetch-rss')->everyFifteenMinutes();
 // Schedule::command('sectors:fetch-ihsg')->everyFifteenMinutes()->between('17:00', '19:00')->timezone('Asia/Jakarta');
 // Schedule::command('sectors:sync')->dailyAt('10:00')->timezone('UTC');
 
+// Helper pengecekan hari bursa: hanya jalankan jika hari kerja & bukan tanggal merah bursa
+$isTradingDay = function () {
+    $today = now()->timezone('Asia/Jakarta')->toDateString();
+    // Jika tidak ada data harga atau volume = 0 di tabel stock_prices hari ini, anggap libur bursa
+    return \Illuminate\Support\Facades\DB::table('stock_prices')
+        ->where('date', $today)
+        ->where('volume', '>', 0)
+        ->exists();
+};
+
 // 2. Import file EOD Ringkasan Saham dari storage jika ada (Senin-Jumat jam 16:45 WIB)
 Schedule::command('eod:import-stored-files')
     ->weekdays()
@@ -33,22 +43,10 @@ Schedule::command('eod:import-stored-files')
 Schedule::command('deskbrief:rebuild-foreign-flow')
     ->weekdays()
     ->at('17:30')
-    ->timezone('Asia/Jakarta');
+    ->timezone('Asia/Jakarta')
+    ->when($isTradingDay);
 
-// 4. Rebuild Avenir Terminal dataset secara otomatis dari Database Excel (Setiap Hari jam 19:00 WIB)
-Schedule::command('terminal:build-data')
-    ->dailyAt('19:00')
-    ->timezone('Asia/Jakarta');
-
-// 5. Kalkulasi 29 Screener Watchlist Harian (Senin-Jumat jam 19:15 WIB)
-Schedule::command('watchlist:calculate')
-    ->weekdays()
-    ->at('19:15')
-    ->timezone('Asia/Jakarta');
-
-// 5. Sync Broker Summary dari Invezgo API otomatis setiap hari kerja jam 18:30 WIB
-//    (Setelah market close jam 16:00 WIB, buffer 30 menit pasca EOD data rilis jam 18:00 WIB di Invezgo)
-//    Coverage: SEMUA emiten di master_stocks untuk hari bursa terkini (T-0) - Pasar Reguler (RG)
+// 4. Sync Broker Summary dari Invezgo API otomatis setiap hari kerja jam 18:30 WIB
 Schedule::command('broker:sync-from-invezgo', [
     '--date' => now()->timezone('Asia/Jakarta')->toDateString(),
     '--market' => 'RG'
@@ -56,8 +54,23 @@ Schedule::command('broker:sync-from-invezgo', [
     ->weekdays()
     ->at('18:30')
     ->timezone('Asia/Jakarta')
+    ->when($isTradingDay)
     ->withoutOverlapping()
     ->runInBackground();
+
+// 5. Rebuild Avenir Terminal dataset (Senin-Jumat jam 19:00 WIB, hanya jika hari bursa aktif)
+Schedule::command('terminal:build-data')
+    ->weekdays()
+    ->at('19:00')
+    ->timezone('Asia/Jakarta')
+    ->when($isTradingDay);
+
+// 6. Kalkulasi 29 Screener Watchlist Harian (Senin-Jumat jam 19:15 WIB, hanya jika hari bursa aktif)
+Schedule::command('watchlist:calculate')
+    ->weekdays()
+    ->at('19:15')
+    ->timezone('Asia/Jakarta')
+    ->when($isTradingDay);
 
 // Check and dispatch scheduled Brevo email blasts (Setiap Menit)
 Schedule::command('email-blast:process-scheduled')
