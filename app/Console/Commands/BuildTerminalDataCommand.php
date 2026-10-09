@@ -720,6 +720,9 @@ class BuildTerminalDataCommand extends Command
         }
         $stockBv = isset($stock->book_value) && (float)$stock->book_value > 0 ? (float)$stock->book_value : 0;
         $targetEquity = ($stockBv > 0 && $shares > 0) ? ($stockBv * $shares) : 0;
+        $expectedCapOrEquity = ($targetEquity > 0) 
+            ? ($targetEquity / 1e9) 
+            : (isset($stock->market_cap) && (float)$stock->market_cap > 0 ? (float)$stock->market_cap : null);
 
         $getUsdRate = function ($year = null) {
             $y = (int)$year;
@@ -731,78 +734,8 @@ class BuildTerminalDataCommand extends Command
             return 16000.0;
         };
 
-        $convertRecordFields = function ($fClone) use ($getUsdRate) {
-            $curr = $fClone->currency ?? 'IDR';
-            $unit = $fClone->unit ?? null;
-            $year = $fClone->year;
-            $unitLower = strtolower(trim((string)$unit));
-            $isUsd = str_contains(strtolower((string)$curr), 'usd') || str_contains(strtolower((string)$curr), 'dollar');
-
-            // Detect row-level scale factor
-            $anchorVal = abs((float)($fClone->total_assets ?: ($fClone->total_equity ?: ($fClone->revenue ?: 0))));
-            $rowScale = 1.0;
-            if ($isUsd) {
-                if ($anchorVal >= 1e6) {
-                    $rowScale = 1.0; // full USD
-                } elseif ($anchorVal >= 50) {
-                    $rowScale = 1e-3; // in thousand USD
-                } else {
-                    $rowScale = 1e-6; // in million USD
-                }
-            } else {
-                if (str_contains($unitLower, 'billion') || str_contains($unitLower, 'miliar') || $unitLower === 'b') {
-                    $rowScale = 1.0;
-                } elseif (str_contains($unitLower, 'thousand') || str_contains($unitLower, 'ribu') || $unitLower === 'k') {
-                    $rowScale = 1e6; // in thousand IDR: 1 Miliar = 1,000,000 Ribu, so divide by 1e6 to get Miliar!
-                } elseif (str_contains($unitLower, 'million') || str_contains($unitLower, 'juta') || $unitLower === 'm') {
-                    $rowScale = 1e3; // in million IDR: 1 Miliar = 1,000 Juta, so divide by 1e3 to get Miliar!
-                } elseif ($anchorVal >= 1e15) {
-                    $rowScale = 1e12; // Scaled full IDR (Kuadriliun -> /1e12 = Miliar, e.g. BBCA 1.4e15 / 1e12 = 1.400.000 Miliar = 1.400 T)
-                } elseif ($anchorVal >= 1e11) {
-                    $rowScale = 1e9;  // Full IDR (>= 100 Miliar Full Rupiah, e.g. AADI 95e12 / 1e9 = 95.000 Miliar = 95 T)
-                } elseif ($anchorVal >= 1e5) {
-                    $rowScale = 1e6;  // Ribuan IDR (1e5 s.d. 1e11, e.g. MERK 988.444.090 s.d. 1.324.073.588 Ribu / 1e6 = 988.44 s.d. 1.324.07 Miliar = 1.32 T!)
-                } elseif ($anchorVal >= 1e3) {
-                    $rowScale = 1e3;  // Jutaan IDR (1e3 s.d. 1e5, e.g. 50.000 Juta / 1e3 = 50.0 Miliar!)
-                } else {
-                    $rowScale = 1.0;  // Miliaran IDR (< 1e3, e.g. KLBF 31985.24 Miliar / 1.0 = 31985.24 Miliar!)
-                }
-            }
-
-            $fieldsToConvert = [
-                'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'ebitda_reported', 'profit_before_tax', 
-                'net_profit', 'net_profit_parent', 'total_assets', 'cash_and_equivalents', 
-                'inventory', 'accounts_receivable', 'current_assets', 'non_current_assets', 
-                'total_liabilities', 'short_term_liabilities', 'long_term_liabilities', 
-                'interest_bearing_debt', 'total_equity', 'selling_expenses', 
-                'general_admin_expenses', 'other_operating_income', 'other_operating_expenses',
-                'interest_expense', 'finance_income', 'finance_cost',
-                'share_profit_associate', 'share_profit_jv', 'final_tax_expense',
-                'other_non_operating_income', 'other_non_operating_expense',
-                'depreciation', 'depreciation_ppe', 'depreciation_rou', 'amortization_intangible', 'depletion', 'da_total',
-                'operating_cash_flow', 'investing_cash_flow', 'financing_cash_flow', 
-                'capex', 'free_cash_flow'
-            ];
-
-            foreach ($fieldsToConvert as $fld) {
-                if (isset($fClone->$fld) && $fClone->$fld !== null) {
-                    $f = (float)$fClone->$fld;
-                    if ($f == 0) {
-                        $fClone->$fld = 0.0;
-                        continue;
-                    }
-                    if ($isUsd) {
-                        $rate = (isset($fClone->exchange_rate) && (float)$fClone->exchange_rate > 0) 
-                                ? (float)$fClone->exchange_rate 
-                                : $getUsdRate($year);
-                        $usdFull = ($rowScale > 0) ? ($f / $rowScale) : $f;
-                        $fClone->$fld = round(($usdFull * $rate) / 1e9, 2);
-                    } else {
-                        $fClone->$fld = round($f / $rowScale, 2);
-                    }
-                }
-            }
-            return $fClone;
+        $convertRecordFields = function ($fClone) use ($getUsdRate, $expectedCapOrEquity) {
+            return \App\Services\FinancialScalingService::convertRecord($fClone, $getUsdRate, $expectedCapOrEquity);
         };
 
         $allFinConverted = [];

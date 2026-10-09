@@ -98,6 +98,17 @@ class ValidateTerminalDataCommand extends Command
                 $hasIssue = true;
             }
 
+            // 3b. Sanity Check Anomali 1000x ("Ratusan M jadi Ratusan T" atau "Revenue bukan T tapi B")
+            $scaleIssues = \App\Services\FinancialScalingService::auditSanity($code, $mc, $assets, $revenue);
+            foreach ($scaleIssues as $issue) {
+                if ($issue['type'] === 'error') {
+                    $errors[] = $issue['message'];
+                    $hasIssue = true;
+                } else {
+                    $warnings[] = $issue['message'];
+                }
+            }
+
             // 4. Audit File JSON Detail Emiten
             $jsonPath = public_path("js/terminal-data/{$code}.json");
             if (File::exists($jsonPath)) {

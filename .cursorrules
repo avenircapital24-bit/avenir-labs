@@ -259,3 +259,16 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
       - Periode libur bursa / suspensi saham.
     - **Pipeline Otomasi Testing**: Sebelum commit/deploy, pengujian WAJIB dijalankan melalui `php artisan test --filter=Terminal` serta sinkronisasi dataset via `php artisan terminal:validate-data`.
 
+20. **Aturan Standar Satuan Finansial & Pencegahan Anomali Skala 1000x (Standard Financial Units & Scale Governance)**:
+    - **Single Source of Truth Satuan Internal**: Seluruh data laporan keuangan (`emiten_financials`, `terminal-data/*.json`, dan kalkulasi rasio) WAJIB dinormalisasi dan disimpan dalam satuan tunggal standar: **MILIAR IDR (Rp Miliar)** dengan basis numerik $1.0 = \text{Rp } 1.000.000.000$.
+    - **Pemberantasan Bug "Ratusan M Jadi Ratusan T" (1000x Overscale Bug)**:
+      - Ambang batas deteksi Full Rupiah diturunkan dari $10^{11}$ menjadi $\ge 10^9$ (Rp 1 Miliar). Emiten dengan aset/revenue Rp 5 Miliar s.d. Rp 99 Miliar Full Rupiah DILARANG KERAS jatuh ke pembagi Ribuan ($10^6$) yang menyebabkan nilainya meledak $1000\times$ menjadi puluhan/ratusan Triliun.
+      - Unit `'full'`, `'rupiah'`, `'idr'`, `'satuan'` WAJIB selalu dibagi $10^9$.
+      - Huruf unit `'m'` atau `'M'` pada konteks bursa Indonesia diakui sebagai **MILIAR** ($1.0$), BUKAN Million/Juta ($10^3$), kecuali angka mentahnya bernilai jutaan ($> 10^6$).
+    - **Standar Notasi Tampilan Frontend (B vs T)**:
+      - Nilai $< 1.000$ Miliar WAJIB ditampilkan dengan akhiran **`B`** (Billion / Miliar) atau kata **`Miliar`**. DILARANG KERAS menampilkan akhiran `T` (Triliun) pada nilai ratusan Miliar (contoh keliru: Revenue Rp 450 Miliar tertulis `450 T`; yang benar adalah **`450 B`** atau **`Rp 450 Miliar`**).
+      - Akhiran **`T`** (Triliun) HANYA BOLEH digunakan jika nilai $\ge 1.000$ Miliar (contoh: $2.500\text{ Miliar} \rightarrow \mathbf{2,50\text{ T}}$).
+    - **Guardrail Auto-Correction & Sanity Audit**:
+      - Jika emiten non-Big Cap (Market Cap $< 20.000$ Miliar) menghasilkan Aset atau Revenue $> 50.000$ Miliar ($50\text{ T}$), sistem otomatis memicu koreksi $1000\times$ via `FinancialScalingService::convertRecord`.
+      - Wajib diaudit secara massal menggunakan `php artisan terminal:validate-data` dan diuji secara matematis via `php artisan test --filter=FinancialUnitAndScalingTest`.
+
