@@ -35,9 +35,15 @@ Schedule::command('deskbrief:rebuild-foreign-flow')
     ->at('17:30')
     ->timezone('Asia/Jakarta');
 
-// 4. Rebuild Avenir Terminal dataset secara otomatis dari Database Excel (Setiap Hari jam 20:30 WIB)
+// 4. Rebuild Avenir Terminal dataset secara otomatis dari Database Excel (Setiap Hari jam 19:00 WIB)
 Schedule::command('terminal:build-data')
     ->dailyAt('19:00')
+    ->timezone('Asia/Jakarta');
+
+// 5. Kalkulasi 29 Screener Watchlist Harian (Senin-Jumat jam 19:15 WIB)
+Schedule::command('watchlist:calculate')
+    ->weekdays()
+    ->at('19:15')
     ->timezone('Asia/Jakarta');
 
 // 5. Sync Broker Summary dari Invezgo API otomatis setiap hari kerja jam 18:30 WIB
