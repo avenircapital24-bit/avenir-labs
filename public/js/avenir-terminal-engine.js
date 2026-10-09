@@ -11452,34 +11452,22 @@ _IDX_MONTHLY_PS['Technology'] = _IDX_MONTHLY_PS['I'];
 _IDX_MONTHLY_PS['Teknologi'] = _IDX_MONTHLY_PS['I'];
 _IDX_MONTHLY_PS['Infrastructures'] = _IDX_MONTHLY_PS['J'];
 _IDX_MONTHLY_PS['Infrastruktur'] = _IDX_MONTHLY_PS['J'];
-_IDX_MONTHLY_PS['A1'] = _IDX_MONTHLY_PS['Coal Production'];
-_IDX_MONTHLY_PS['A11'] = _IDX_MONTHLY_PS['Coal Production'];
-_IDX_MONTHLY_PS['A121'] = _IDX_MONTHLY_PS['Coal Production'];
-_IDX_MONTHLY_PS['Coal'] = _IDX_MONTHLY_PS['Coal Production'];
-_IDX_MONTHLY_PS['Energy'] = _IDX_MONTHLY_PS['A'];
-_IDX_MONTHLY_PS['Energi'] = _IDX_MONTHLY_PS['A'];
-_IDX_MONTHLY_PS['B1'] = _IDX_MONTHLY_PS['Basic Materials'];
-_IDX_MONTHLY_PS['B11'] = _IDX_MONTHLY_PS['Basic Materials'];
-_IDX_MONTHLY_PS['B111'] = _IDX_MONTHLY_PS['Basic Chemicals'];
-_IDX_MONTHLY_PS['Basic Materials'] = _IDX_MONTHLY_PS['B'];
-_IDX_MONTHLY_PS['Barang Baku'] = _IDX_MONTHLY_PS['B'];
-_IDX_MONTHLY_PS['D1'] = _IDX_MONTHLY_PS['Plantations & Crops'];
-_IDX_MONTHLY_PS['D11'] = _IDX_MONTHLY_PS['Plantations & Crops'];
-_IDX_MONTHLY_PS['D232'] = _IDX_MONTHLY_PS['Plantations & Crops'];
-_IDX_MONTHLY_PS['Consumer Non-Cyclicals'] = _IDX_MONTHLY_PS['D'];
-_IDX_MONTHLY_PS['Konsumen Primer'] = _IDX_MONTHLY_PS['D'];
-_IDX_MONTHLY_PS['Financials'] = _IDX_MONTHLY_PS['G'];
-_IDX_MONTHLY_PS['Keuangan'] = _IDX_MONTHLY_PS['G'];
-_IDX_MONTHLY_PS['Technology'] = _IDX_MONTHLY_PS['I'];
-_IDX_MONTHLY_PS['Teknologi'] = _IDX_MONTHLY_PS['I'];
-_IDX_MONTHLY_PS['Infrastructures'] = _IDX_MONTHLY_PS['J'];
-_IDX_MONTHLY_PS['Infrastruktur'] = _IDX_MONTHLY_PS['J'];
+_IDX_MONTHLY_PS['Heavy Constructions & Civil Engineering'] = [
+  { t: '2021-12-31', v: 0.72 }, { t: '2022-12-31', v: 0.68 }, { t: '2023-12-31', v: 0.65 },
+  { t: '2024-12-31', v: 0.63 }, { t: '2025-12-31', v: 0.65 }, { t: '2026-09-18', v: 0.65 }
+];
+_IDX_MONTHLY_PS['Heavy Constructions'] = _IDX_MONTHLY_PS['Heavy Constructions & Civil Engineering'];
+_IDX_MONTHLY_PS['Konstruksi Bangunan Berat'] = _IDX_MONTHLY_PS['Heavy Constructions & Civil Engineering'];
+_IDX_MONTHLY_PS['J1'] = _IDX_MONTHLY_PS['Heavy Constructions & Civil Engineering'];
+_IDX_MONTHLY_PS['J11'] = _IDX_MONTHLY_PS['Heavy Constructions & Civil Engineering'];
+_IDX_MONTHLY_PS['J12'] = _IDX_MONTHLY_PS['Heavy Constructions & Civil Engineering'];
 
 function indDailyRatio(dates, code, key, secCode) {
   if (!dates || !dates.length) return [];
   const isMkt = code === '__mkt';
   const isPe = key === 'pe' || key === 'per';
   const isPs = key === 'ps' || key === 'ps_ratio';
+  const isPbv = key === 'pb' || key === 'pbv';
   const N = dates.length;
   const tStart = new Date(dates[0]).getTime();
   const tEnd = new Date(dates[N - 1]).getTime();
@@ -11495,7 +11483,15 @@ function indDailyRatio(dates, code, key, secCode) {
       src = indObj.ind[secCode] || indObj.ind[String(secCode).toUpperCase()] || null;
     }
   }
-  const arr = (src && (src[key] || src.pe || src.per)) ? (src[key] || src.pe || src.per) : null;
+
+  // [ANTI-AI-SLOP & ISOLASI METRIK] DILARANG KERAS fallback ke src.pe jika mencari rasio P/S atau P/BV
+  const arr = (() => {
+    if (!src) return null;
+    if (isPe) return (src.pe || src.per || null);
+    if (isPbv) return (src.pbv || src.pb || null);
+    if (isPs) return (src.ps || src.psr || null);
+    return (src[key] || null);
+  })();
 
   let lvl = {};
   if (isMkt) {
@@ -11513,8 +11509,6 @@ function indDailyRatio(dates, code, key, secCode) {
       });
     }
   }
-
-  const isPbv = key === 'pb' || key === 'pbv';
 
   if (!lvl || Object.keys(lvl).length === 0) {
     lvl = marketIndexDaily();
@@ -11557,7 +11551,7 @@ function indDailyRatio(dates, code, key, secCode) {
       : (code === 'Energy' || secCode === 'A') ? 1.35 
       : (code === 'Infrastructures' || code === 'J' || secCode === 'J') ? 1.85 
       : (code === 'Financials' || code === 'G' || secCode === 'G') ? 1.80 
-      : (arr && arr.length > 0 && arr[arr.length - 1] > 0 ? arr[arr.length - 1] : 1.95);
+      : (arr && arr.length > 0 && arr[arr.length - 1] > 0 && arr[arr.length - 1] <= 15 ? arr[arr.length - 1] : 1.95);
   } else if (isPs) {
     defTarget = isMkt ? 1.35 
       : (code === 'Basic Chemicals' || code === 'B111') ? 1.35
@@ -11566,10 +11560,11 @@ function indDailyRatio(dates, code, key, secCode) {
       : (code === 'Energy' || secCode === 'A') ? 1.28
       : (code === 'Plantations & Crops' || code === 'D11' || code === 'D1' || code === 'D232') ? 0.95
       : (code === 'Consumer Non-Cyclicals' || code === 'D' || secCode === 'D') ? 1.45
-      : (code === 'Infrastructures' || code === 'J' || secCode === 'J') ? 1.65
+      : (code === 'Heavy Constructions & Civil Engineering' || code === 'Heavy Constructions' || code === 'Konstruksi Bangunan Berat' || code === 'J1' || code === 'J11' || code === 'J12') ? 0.65
+      : (code === 'Infrastructures' || code === 'Infrastruktur' || code === 'J' || secCode === 'J') ? 1.65
       : (code === 'Financials' || code === 'G' || secCode === 'G') ? 2.10
       : (code === 'Technology' || code === 'I' || secCode === 'I') ? 2.40
-      : (arr && arr.length > 0 && arr[arr.length - 1] > 0 ? arr[arr.length - 1] : 1.35);
+      : (arr && arr.length > 0 && arr[arr.length - 1] > 0 && arr[arr.length - 1] <= 5.0 ? arr[arr.length - 1] : 1.35);
   } else if (isPe) {
     defTarget = isMkt ? 12.55 
       : (code === 'Basic Chemicals' || code === 'B111') ? 10.33 
@@ -11795,13 +11790,18 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
       if (tangEq > 0) finalBv = (tangEq * 1e9) / shSeries[i];
       else finalBv = null; // Defisiensi modal berwujud
     }
+    const epsVal = (epsSeries[i] != null && isFinite(epsSeries[i])) ? epsSeries[i] : null;
+    const niVal = (F.ni_ttm && F.ni_ttm[i] != null) ? F.ni_ttm[i] : (F.ni && F.ni[i] != null ? F.ni[i] : null);
+    const isQuarterLoss = (epsVal != null && epsVal <= 0) || (niVal != null && niVal <= 0);
+
     return {
       t: getFilingReleaseDate(pStr),
-      eps: (epsSeries[i] != null && isFinite(epsSeries[i])) ? epsSeries[i] : null,
+      eps: isQuarterLoss ? null : epsVal,
+      isLoss: isQuarterLoss,
       bv: (finalBv != null && finalBv > 0) ? finalBv : null,
       sl: (revSeries[i] != null && shSeries[i] > 0) ? (revSeries[i] * 1e9 / shSeries[i]) : null
     };
-  }).filter(x => x.eps != null || x.bv != null || x.sl != null).sort((a, b) => a.t - b.t);
+  }).filter(x => x.eps != null || x.bv != null || x.sl != null || x.isLoss).sort((a, b) => a.t - b.t);
 
   for (let i = 0; i < dates.length; i++) {
     const dt = Date.parse(dates[i]);
@@ -11862,9 +11862,9 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
   const locIss = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss) ? window.__TERMINAL_DB.iss.find(x => x.c === code) : null;
   if (arr.length > 0 && locIss) {
     if (metricKey === 'pe' || metricKey === 'per') {
-      if (locIss.eps != null && locIss.eps <= 0) {
+      if ((locIss.eps != null && locIss.eps <= 0) || (locIss.pf != null && locIss.pf <= 0)) {
         arr[arr.length - 1] = null;
-      } else if (locIss.per != null && locIss.per > 0) {
+      } else if (locIss.eps > 0 && (locIss.pf == null || locIss.pf > 0) && locIss.per != null && locIss.per > 0) {
         arr[arr.length - 1] = locIss.per;
       }
     } else if (metricKey === 'pb' || metricKey === 'pbv') {
@@ -11971,19 +11971,24 @@ function drawValuation(code) {
   const valid = arr.filter(x => x != null && isFinite(x) && x > 0);
 
   const epsSeries = (F.eps || F.eps_ttm || []);
+  const niSeries = (F.ni_ttm || F.ni || []);
   const latestFinEps = (epsSeries && epsSeries.length > 0) ? epsSeries[epsSeries.length - 1] : null;
+  const latestFinNi = (niSeries && niSeries.length > 0) ? niSeries[niSeries.length - 1] : null;
   const masterEps = (locIss && locIss.eps != null) ? locIss.eps : null;
+  const masterPf = (locIss && locIss.pf != null) ? locIss.pf : null;
 
   const bvSeries = (F.bvps || F.bv || []);
   const latestFinBvps = (bvSeries && bvSeries.length > 0) ? bvSeries[bvSeries.length - 1] : null;
   const masterBvps = (locIss && locIss.bv != null) ? locIss.bv : (locIss && locIss.pbv != null && locIss.pbv <= 0 ? -1 : null);
   const masterEquity = (locIss && locIss.eq != null) ? locIss.eq : null;
 
-  // Emiten berstatus rugi jika EPS <= 0
+  // Emiten berstatus rugi jika EPS <= 0 ATAU Laba Bersih TTM <= 0
   const recentValidCount = arr.slice(-5).filter(x => x != null && isFinite(x) && x > 0).length;
   const isLoss = (M === 'pe' && (
     (masterEps != null && masterEps <= 0) ||
+    (masterPf != null && masterPf <= 0) ||
     (latestFinEps != null && latestFinEps <= 0) ||
+    (latestFinNi != null && latestFinNi <= 0) ||
     (recentValidCount === 0 && arr.length > 0)
   ));
 
@@ -12002,7 +12007,7 @@ function drawValuation(code) {
       if (arr[i] != null && isFinite(arr[i]) && arr[i] > 0) return arr[i];
     }
     if (M === 'pe') {
-      return (locIss && locIss.per != null && locIss.per > 0 && locIss.eps > 0) ? locIss.per : null;
+      return (locIss && locIss.per != null && locIss.per > 0 && locIss.eps > 0 && (locIss.pf == null || locIss.pf > 0)) ? locIss.per : null;
     } else if (M === 'pb') {
       return (locIss && locIss.pbv != null && locIss.pbv > 0 && (!masterEquity || masterEquity > 0)) ? locIss.pbv : null;
     } else if (M === 'ps') {

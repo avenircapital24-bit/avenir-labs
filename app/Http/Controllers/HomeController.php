@@ -1181,7 +1181,7 @@ class HomeController extends Controller
             'activeSubscriptionKey' => $activeSubscriptionKey,
             'activeSubscriptionPackageId' => $activeSubscriptionPackageId,
             'packages' => $packages,
-            'bankAccountInfo' => \App\Models\Setting::getValue('bank_account_info', 'Marta Fikri 3370748356 bank BCA'),
+            'bankAccountInfo' => \App\Models\Setting::getValue('bank_account_info', '6282774352 A.N Avenir Fortuna Corporindo Bank BCA'),
             'pendingSubmission' => $pendingSubmission ? [
                 'paket' => $pendingSubmission->paket,
                 'nominal' => $pendingSubmission->nominal,

@@ -28,7 +28,7 @@ const props = defineProps({
   },
   bankAccountInfo: {
     type: String,
-    default: 'Marta Fikri 3370748356 bank BCA'
+    default: '6282774352 A.N Avenir Fortuna Corporindo Bank BCA'
   },
   packages: {
     type: Array,
@@ -352,7 +352,36 @@ const copyBtnText = ref({
 });
 
 const handleCopy = (text, type) => {
-  navigator.clipboard.writeText(text).then(() => {
+  let contentToCopy = text;
+  if (type === 'rek') {
+    const match = String(text || '').match(/\d{6,}/);
+    if (match) {
+      contentToCopy = match[0];
+    }
+  }
+
+  const doCopy = (val) => {
+    if (navigator?.clipboard?.writeText) {
+      return navigator.clipboard.writeText(val);
+    }
+    return new Promise((resolve, reject) => {
+      try {
+        const el = document.createElement('textarea');
+        el.value = val;
+        el.style.position = 'fixed';
+        el.style.opacity = '0';
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+        resolve();
+      } catch (err) {
+        reject(err);
+      }
+    });
+  };
+
+  doCopy(contentToCopy).then(() => {
     copyBtnText.value[type] = '✓ Copied';
     setTimeout(() => {
       copyBtnText.value[type] = 'Copy';

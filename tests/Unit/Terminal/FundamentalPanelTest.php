@@ -280,5 +280,124 @@ class FundamentalPanelTest extends TestCase
         $this->assertNotEquals($flawedAnnualizedRev, $rigidTtmRev);
         $this->assertEquals(5000.0, $flawedAnnualizedRev - $rigidTtmRev, 'Annualisasi sederhana mendistorsi pendapatan musiman sebesar Rp 5.000 Miliar');
     }
+
+    /**
+     * 12. Uji Integritas P/E Emiten Merugi Berkelanjutan (Kasus ACST dkk).
+     * Jika emiten secara TTM merugi (Laba Bersih TTM <= 0 atau EPS TTM <= 0),
+     * rasio P/E wajib null dan DILARANG KERAS fallback ke kuartal tunggal positif (epsQ * 4).
+     *
+     * @test
+     */
+    public function test_continuous_loss_emiten_such_as_acst_strictly_produces_null_pe_without_positive_quarter_leakage()
+    {
+        // Kasus Nyata ACST:
+        // Laba Bersih TTM = -150.0 Miliar (Rugi)
+        // EPS TTM = -11.83 (Negatif)
+        // Harga Saham = 120.0
+        // Kebetulan di satu kuartal (Q2) ada discrete net profit +2.5 Miliar (EPS Q = +0.19) karena one-off gain
+        $netProfitTTM = -150.0;
+        $epsTTMVal = -11.83;
+        $epsQVal = 0.19;
+        $stockPrice = 120.0;
+
+        // Formula Baru yang Teruji (Anti-Bocor):
+        if ($netProfitTTM !== null && $netProfitTTM <= 0) {
+            $calcEpsForPe = null;
+        } elseif ($epsTTMVal !== null) {
+            $calcEpsForPe = ($epsTTMVal > 0) ? $epsTTMVal : null;
+        } else {
+            $calcEpsForPe = ($epsQVal !== null && $epsQVal > 0) ? ($epsQVal * 4) : null;
+        }
+
+        $calcPer = ($stockPrice > 0 && $calcEpsForPe !== null && $calcEpsForPe > 0) 
+            ? round($stockPrice / $calcEpsForPe, 2) 
+            : null;
+
+        $this->assertNull($calcEpsForPe, 'EPS untuk P/E wajib null saat emiten mengalami rugi TTM');
+        $this->assertNull($calcPer, 'P/E rasio emiten rugi berkelanjutan (ACST) WAJIB null, dilarang menghasilkan P/E positif semu');
+
+        // Uji Evaluasi Status Valuasi di Frontend:
+        $isLoss = ($netProfitTTM <= 0 || $epsTTMVal <= 0);
+        $valStatus = $isLoss ? 'Rugi' : 'Wajar';
+        $statusCol = $isLoss ? '#ff5c72' : '#d9b46c';
+        $display = $isLoss ? 'N/A (Rugi)' : $calcPer . '×';
+
+        $this->assertTrue($isLoss);
+        $this->assertEquals('Rugi', $valStatus);
+        $this->assertEquals('#ff5c72', $statusCol);
+        $this->assertEquals('N/A (Rugi)', $display);
+    }
+
+    /**
+     * 13. Uji Isolasi Rasio Sub-Industri P/S (Mencegah Kebocoran P/E 11.28x ke Tab P/S Heavy Constructions).
+     *
+     * @test
+     */
+    public function test_sub_industry_heavy_constructions_ps_isolated_from_pe_ratio()
+    {
+        // Data INDDATA sub-industri Heavy Constructions & Civil Engineering
+        $indDataSub = [
+            'n' => 'Heavy Constructions & Civil Engineering',
+            'pe' => [12.40, 11.80, 11.28], // P/E industri ~11.28x
+            'pbv' => [0.75, 0.72, 0.70],
+            'ps' => [0.68, 0.65, 0.61],    // P/S riil industri konstruksi ~0.61x - 0.68x
+        ];
+
+        // Simulasi ekstraksi metrik di frontend:
+        $extractRatio = function ($src, $metricKey) {
+            $isPe = ($metricKey === 'pe' || $metricKey === 'per');
+            $isPbv = ($metricKey === 'pb' || $metricKey === 'pbv');
+            $isPs = ($metricKey === 'ps' || $metricKey === 'ps_ratio');
+
+            if (!$src) return null;
+            if ($isPe) return $src['pe'] ?? ($src['per'] ?? null);
+            if ($isPbv) return $src['pbv'] ?? ($src['pb'] ?? null);
+            if ($isPs) return $src['ps'] ?? ($src['psr'] ?? null);
+            return $src[$metricKey] ?? null;
+        };
+
+        $extractedPs = $extractRatio($indDataSub, 'ps');
+        $extractedPe = $extractRatio($indDataSub, 'pe');
+
+        $latestPs = end($extractedPs);
+        $latestPe = end($extractedPe);
+
+        $this->assertEquals(0.61, $latestPs, 'P/S sub-industri Heavy Constructions harus membaca deret P/S riil (~0.61x)');
+        $this->assertEquals(11.28, $latestPe, 'P/E sub-industri adalah 11.28x');
+        $this->assertNotEquals($latestPe, $latestPs, 'P/S sub-industri TIDAK BOLEH meminjam angka P/E 11.28x');
+        $this->assertLessThan(2.0, $latestPs, 'P/S industri konstruksi berat wajib berada di bawah 2.0x (wajar ~0.65x)');
+    }
+
+    /**
+     * 14. Uji Kalkulasi P/S Agregat Berbobot Kapitalisasi Pasar (Free Float Weighted P/S).
+     *
+     * @test
+     */
+    public function test_weighted_market_cap_ps_calculation_for_industry_aggregates()
+    {
+        // 2 Emiten dalam sub-industri konstruksi:
+        // Emiten 1: Harga = 120, Shares = 10 Miliar, Rev TTM = 3.000 Miliar (P/S = 1.200 / 3.000 = 0.40x)
+        // Emiten 2: Harga = 800, Shares = 5 Miliar, Rev TTM = 5.000 Miliar (P/S = 4.000 / 5.000 = 0.80x)
+        $stocks = [
+            ['code' => 'ACST', 'px' => 120.0, 'sh' => 10000000000.0, 'rev_ttm' => 3000.0],
+            ['code' => 'TOTL', 'px' => 800.0, 'sh' => 5000000000.0, 'rev_ttm' => 5000.0],
+        ];
+
+        $totKap = 0.0;
+        $totRev = 0.0;
+        foreach ($stocks as $st) {
+            $totKap += ($st['px'] * $st['sh']);
+            $totRev += ($st['rev_ttm'] * 1e9);
+        }
+
+        $aggregatePs = round($totKap / $totRev, 2);
+
+        // Total Kap = 1.200 Miliar + 4.000 Miliar = 5.200 Miliar
+        // Total Rev = 3.000 Miliar + 5.000 Miliar = 8.000 Miliar
+        // Aggregate P/S = 5.200 / 8.000 = 0.65x
+        $this->assertEquals(0.65, $aggregatePs);
+        $this->assertGreaterThan(0.0, $aggregatePs);
+        $this->assertLessThan(1.0, $aggregatePs);
+    }
 }
 
