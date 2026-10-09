@@ -28,7 +28,7 @@ const props = defineProps({
   },
   bankAccountInfo: {
     type: String,
-    default: 'Marta Fikri 3370748356 bank BCA'
+    default: '6282774352 A.N Avenir Fortuna Corporindo Bank BCA'
   },
   packages: {
     type: Array,

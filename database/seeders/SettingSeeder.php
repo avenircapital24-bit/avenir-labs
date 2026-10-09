@@ -40,7 +40,7 @@ class SettingSeeder extends Seeder
             ],
             [
                 'key' => 'bank_account_info',
-                'value' => 'Marta Fikri 3370748356 bank BCA',
+                'value' => '6282774352 A.N Avenir Fortuna Corporindo Bank BCA',
                 'type' => 'textarea',
             ],
         ];
