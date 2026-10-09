@@ -162,7 +162,36 @@ const copyBtnText = ref({
 });
 
 const handleCopy = (text, type) => {
-  navigator.clipboard.writeText(text).then(() => {
+  let contentToCopy = text;
+  if (type === 'rek') {
+    const match = String(text || '').match(/\d{6,}/);
+    if (match) {
+      contentToCopy = match[0];
+    }
+  }
+
+  const doCopy = (val) => {
+    if (navigator?.clipboard?.writeText) {
+      return navigator.clipboard.writeText(val);
+    }
+    return new Promise((resolve, reject) => {
+      try {
+        const el = document.createElement('textarea');
+        el.value = val;
+        el.style.position = 'fixed';
+        el.style.opacity = '0';
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+        resolve();
+      } catch (err) {
+        reject(err);
+      }
+    });
+  };
+
+  doCopy(contentToCopy).then(() => {
     copyBtnText.value[type] = '✓ Copied';
     setTimeout(() => {
       copyBtnText.value[type] = 'Copy';
@@ -566,7 +595,7 @@ watch(
                 <span class="lbl">Informasi Rekening Tujuan</span>
                 <div class="val font-mono" style="white-space: pre-wrap; line-height: 1.5;">{{ bankAccountInfo }}</div>
                 <button @click="handleCopy(bankAccountInfo, 'rek')" class="copy-btn" :class="{ copied: copyBtnText.rek.includes('✓') }" style="align-self: flex-start; margin-top: 4px;">
-                  Salin Informasi Rekening
+                  {{ copyBtnText.rek.includes('✓') ? '✓ Norek Tersalin' : 'Salin Nomor Rekening' }}
                 </button>
               </div>
               <div class="detail-row highlight-row">
