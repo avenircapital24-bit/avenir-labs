@@ -268,3 +268,28 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
     - **Guardrail Auto-Correction & Sanity Audit**:
         - Jika emiten non-Big Cap (Market Cap $< 20.000$ Miliar) menghasilkan Aset atau Revenue $> 50.000$ Miliar ($50\text{ T}$), sistem otomatis memicu koreksi $1000\times$ via `FinancialScalingService::convertRecord`.
         - Wajib diaudit secara massal menggunakan `php artisan terminal:validate-data` dan diuji secara matematis via `php artisan test --filter=FinancialUnitAndScalingTest`.
+
+21. **Aturan Standar Panel Header KPI Finansial & Panel Income Statement Chart (Kuartalan & TTM)**:
+    - **Panel 1 - Financial Summary Header (4 Kartu KPI Utama)**:
+        - **EPS (Kuartal Terakhir)**: Menampilkan EPS kuartalan terbaru dalam format IDR desimal (misal `1.654,6`). Arah pergerakan wajib diberi styling eksplisit: `up` (hijau `#22c98d`) jika $> 0$, dan `dn` (merah `#ff5c72`) jika $\le 0$. Subteks wajib: `kuartal terakhir`.
+        - **ROE (Kuartalan)**: Dihitung dari perbandingan laba bersih kuartalan terhadap ekuitas kuartal bersangkutan (annualized $\times 4$ atau discrete basis). Format: persentase satu desimal (misal `20,5%`). Jika ekuitas $\le 0$ (Defisiensi Modal), ROE WAJIB bernilai `null` / `N/A`. Subteks wajib: `kuartalan`.
+        - **NET MARGIN (Kuartalan)**: Dihitung dari $\frac{Net\ Profit_Q}{Revenue_Q} \times 100\%$. Format: persentase satu desimal (misal `24,7%`). Wajib memiliki proteksi pembagian nol (jika revenue $= 0$, nilai margin = `null`). Subteks wajib: `kuartalan`.
+        - **D/E MRQ (Debt-to-Equity Most Recent Quarter)**: Dihitung dari $\frac{Total\ Liabilities_{MRQ}}{Total\ Equity_{MRQ}}$. Format: rasio pengali dengan simbol 'x' (misal `0,61x`). Klasifikasi risiko: $< 1.5x$ konservatif (hijau), $1.5 - 3.0x$ moderat (kuning), $> 3.0x$ agresif (merah). Jika ekuitas $\le 0$, D/E wajib `null` guna mencegah rasio utang negatif semu. Subteks wajib: `MRQ`.
+        - **Metadata Emiten**: Header wajib menampilkan logo, ticker, nama resmi PT, tag sektor, sub-industri, serta tanggal laporan keuangan resmi (`FS MM/DD/YYYY`).
+    - **Panel 2 - Income Statement Chart (Fitur Kuartalan & TTM)**:
+        - **4 Metrik Utama**: Mendukung pemilihan 4 pos laba rugi: `Revenue` (`rev_q`), `Gross Profit` (`gp_q`), `Net Profit` (`ni_q`), dan `EBITDA` (`ebitda_q`).
+        - **2 Basis Waktu (Toggle TTM vs Per Kuartal)**:
+            - **Per Kuartal (Discrete 3-Bulanan)**: Angka discrete murni yang di-unaccumulate dari laporan keuangan kumulatif IDX ($Q1 = Q1_{cum}$, $Q2 = Q2_{cum} - Q1$, $Q3 = Q3_{cum} - Q2_{cum}$, $Q4 = FY - Q3_{cum}$).
+            - **TTM (Rolling 4 Kuartal Sum)**: Jumlah berjalan 4 kuartal berurutan ($\sum_{k=0}^3 Q_{i-k}$). Tiga (3) titik pertama WAJIB bernilai `null` karena membutuhkan minimal 4 kuartal berurutan.
+        - **Pertumbuhan YoY (Garis Oranye Sumbu Kanan)**:
+            - Dihitung dari persentase selisih terhadap periode yang sama 4 kuartal sebelumnya: $\frac{Val_t - Val_{t-4}}{|Val_{t-4}|} \times 100\%$.
+            - Wajib memiliki *zero-division guard*: jika nilai 4 kuartal lalu bernilai 0 atau tidak tersedia, hasil YoY wajib `null` (BUKAN `INF` atau `NaN`), dan header menampilkan *"YoY tidak tersedia"*.
+        - **Sanitasi Top-Line Non-Negatif**: Jika laporan tahunan disajikan ulang (restatement/spin-off) sehingga pendapatan kumulatif periode baru lebih kecil dari periode sebelumnya, hasil unaccumulate Revenue & Gross Profit yang bernilai negatif WAJIB di-clamp menjadi 0 agar tidak merusak kanvas visual grafik.
+        - **Integritas EBITDA**: $EBITDA \ge Operating\ Profit$ (Laba Usaha) jika biaya depresiasi & amortisasi $\ge 0$.
+        - **Header Chart Dinamis & Interaktif**:
+            - Format nominal angka wajib mematuhi standar $B$ vs $T$ ($< 1.000$ Miliar $\implies$ `B`, $\ge 1.000$ Miliar $\implies$ `T`, contoh AADI: `24,04T`).
+            - Header sinkron dengan titik hover kuartal yang ditunjuk oleh kursor pengguna (menampilkan nilai bar, persentase YoY, dan label periode seperti `24,04T +21.6% YoY 26 Q2`).
+    - **Pipeline Pengujian Wajib**:
+        - Kedua panel wajib diuji secara matematis melalui [FinancialSummaryHeaderPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/FinancialSummaryHeaderPanelTest.php) dan [IncomeStatementPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/IncomeStatementPanelTest.php) (`php artisan test --filter=Terminal`).
+        - Seluruh dataset 985 emiten wajib diaudit bebas error matematis via `php artisan terminal:validate-data`.
+

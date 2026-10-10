@@ -41,13 +41,23 @@ class FinancialScalingService
                 // hanya memiliki total aset Rp 31-50 Juta Rupiah Penuh! Ini adalah salah label (aslinya Jutaan IDR / 1e3 atau Ribuan IDR / 1e6).
                 if ($anchorVal > 0 && $anchorVal < 1e9) {
                     if ($expectedCapOrEquity !== null && $expectedCapOrEquity > 0) {
-                        $diffFull = abs(($anchorVal / 1e9) - $expectedCapOrEquity);
-                        $diffRibu = abs(($anchorVal / 1e6) - $expectedCapOrEquity);
-                        $diffJuta = abs(($anchorVal / 1e3) - $expectedCapOrEquity);
-                        $minDiff = min($diffFull, $diffRibu, $diffJuta);
-                        if ($minDiff === $diffJuta) return 1e3; // Aslinya Jutaan IDR (1 Miliar = 1.000 Juta)
-                        if ($minDiff === $diffRibu) return 1e6; // Aslinya Ribuan IDR (1 Miliar = 1.000.000 Ribu)
-                        return 1e9;
+                        $candidates = [1e3, 1e6, 1e9];
+                        $bestScale = 1e3;
+                        $bestScore = PHP_FLOAT_MAX;
+                        foreach ($candidates as $cand) {
+                            $val = $anchorVal / $cand;
+                            $ratio = $val / $expectedCapOrEquity;
+                            if ($ratio > 0) {
+                                // Rasio aset terhadap ekuitas umumnya berkisar 0.8x s.d. 15.0x
+                                // Penalti berat jika rasio < 0.2 (aset lebih kecil dari 20% modal ekuitas)
+                                $score = ($ratio < 0.2) ? (100.0 / $ratio) : abs(log($ratio));
+                                if ($score < $bestScore) {
+                                    $bestScore = $score;
+                                    $bestScale = $cand;
+                                }
+                            }
+                        }
+                        return $bestScale;
                     }
                     if ($anchorVal >= 1e5) {
                         return 1e3; // Angka puluhan/ratusan juta (misal 31.000.000) adalah Jutaan IDR (31.000 Miliar / 31 Triliun)
@@ -196,12 +206,12 @@ class FinancialScalingService
                     $valInBillion = ($rowScale > 0) ? ($f / $rowScale) : $f;
 
                     // Guardrail Anti-Overscale 1000x:
-                    // Jika nilai Aset / Revenue > 50.000 Miliar (50 Triliun) untuk emiten berkapitalisasi < 20.000 Miliar (< 20 T),
-                    // ATAU jika nilai > 30x dari expectedCapOrEquity dan > 5.000 Miliar,
+                    // Jika nilai Aset / Revenue > 100.000 Miliar (100 Triliun) untuk emiten berkapitalisasi < 20.000 Miliar (< 20 T),
+                    // ATAU jika nilai > 100x dari expectedCapOrEquity dan > 25.000 Miliar,
                     // ini adalah anomali pembagi salah skala 1000x ("ratusan M jadi ratusan T"). Otomatis koreksi dengan bagi 1000!
                     if (in_array($fld, ['total_assets', 'revenue', 'gross_profit'], true)) {
                         if ($expectedCapOrEquity !== null && $expectedCapOrEquity < 20000.0) {
-                            if (abs($valInBillion) > 50000.0 || (abs($valInBillion) > 5000.0 && abs($valInBillion) > ($expectedCapOrEquity * 30.0))) {
+                            if (abs($valInBillion) > 100000.0 || (abs($valInBillion) > 25000.0 && abs($valInBillion) > ($expectedCapOrEquity * 100.0))) {
                                 $valInBillion = $valInBillion / 1000.0;
                             }
                         }
