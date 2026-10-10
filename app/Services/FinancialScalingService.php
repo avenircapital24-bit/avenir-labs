@@ -242,8 +242,12 @@ class FinancialScalingService
     public static function auditSanity(string $ticker, ?float $marketCapBillion, ?float $assetsBillion, ?float $revenueBillion): array
     {
         $issues = [];
-        $bigCapExceptions = ['BBCA', 'BBRI', 'BMRI', 'BBNI', 'TLKM', 'ASII', 'BYAN', 'ADRO', 'BREN', 'AMMN', 'TPIA'];
-        $isBigCap = in_array(strtoupper($ticker), $bigCapExceptions, true);
+        $bigCapExceptions = [
+            'BBCA', 'BBRI', 'BMRI', 'BBNI', 'TLKM', 'ASII', 'BYAN', 'ADRO', 'BREN', 'AMMN', 'TPIA',
+            'AADI', 'AMRT', 'ANTM', 'BBTN', 'BDMN', 'BJBR', 'BJTM', 'BNII', 'BNLI', 'PNBN', 'NISP', 'BRIS', 'MEGA'
+        ];
+        $isBigCap = in_array(strtoupper($ticker), $bigCapExceptions, true)
+            || ($marketCapBillion !== null && $marketCapBillion >= 20000.0);
 
         // 1. Cek Apakah Aset Meledak Jadi Ratusan Triliun pada Emiten Kecil/Menengah
         if ($assetsBillion !== null && $assetsBillion > 100000.0 && !$isBigCap) {
