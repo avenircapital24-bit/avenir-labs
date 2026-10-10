@@ -37,11 +37,20 @@ class FinancialScalingService
         if ($unitLower !== '') {
             // Satuan Penuh Rupiah (Full IDR)
             if (in_array($unitLower, ['full', 'rupiah', 'idr', 'satuan penuh', 'satuan', 'rp', 'full rupiah'], true)) {
-                // Cross-check: Jika angka aset/revenue < 1e9 (misal 50.000.000), mustahil sebuah emiten IDX
-                // hanya memiliki total aset Rp 50 Juta Rupiah Penuh! Ini adalah salah label (aslinya Ribuan IDR / 1e6 atau Jutaan IDR / 1e3).
+                // Cross-check: Jika angka aset/revenue < 1e9 (misal 31.000.000 atau 50.000.000), mustahil sebuah emiten IDX
+                // hanya memiliki total aset Rp 31-50 Juta Rupiah Penuh! Ini adalah salah label (aslinya Jutaan IDR / 1e3 atau Ribuan IDR / 1e6).
                 if ($anchorVal > 0 && $anchorVal < 1e9) {
+                    if ($expectedCapOrEquity !== null && $expectedCapOrEquity > 0) {
+                        $diffFull = abs(($anchorVal / 1e9) - $expectedCapOrEquity);
+                        $diffRibu = abs(($anchorVal / 1e6) - $expectedCapOrEquity);
+                        $diffJuta = abs(($anchorVal / 1e3) - $expectedCapOrEquity);
+                        $minDiff = min($diffFull, $diffRibu, $diffJuta);
+                        if ($minDiff === $diffJuta) return 1e3; // Aslinya Jutaan IDR (1 Miliar = 1.000 Juta)
+                        if ($minDiff === $diffRibu) return 1e6; // Aslinya Ribuan IDR (1 Miliar = 1.000.000 Ribu)
+                        return 1e9;
+                    }
                     if ($anchorVal >= 1e5) {
-                        return 1e6; // Aslinya Ribuan IDR (contoh: SMAR aset 50.398.674 Ribu = 50.398 Miliar / 50 T)
+                        return 1e3; // Angka puluhan/ratusan juta (misal 31.000.000) adalah Jutaan IDR (31.000 Miliar / 31 Triliun)
                     } elseif ($anchorVal >= 1e3) {
                         return 1e3; // Aslinya Jutaan IDR
                     } else {
