@@ -37,6 +37,17 @@ class FinancialScalingService
         if ($unitLower !== '') {
             // Satuan Penuh Rupiah (Full IDR)
             if (in_array($unitLower, ['full', 'rupiah', 'idr', 'satuan penuh', 'satuan', 'rp', 'full rupiah'], true)) {
+                // Cross-check: Jika angka aset/revenue < 1e9 (misal 50.000.000), mustahil sebuah emiten IDX
+                // hanya memiliki total aset Rp 50 Juta Rupiah Penuh! Ini adalah salah label (aslinya Ribuan IDR / 1e6 atau Jutaan IDR / 1e3).
+                if ($anchorVal > 0 && $anchorVal < 1e9) {
+                    if ($anchorVal >= 1e5) {
+                        return 1e6; // Aslinya Ribuan IDR (contoh: SMAR aset 50.398.674 Ribu = 50.398 Miliar / 50 T)
+                    } elseif ($anchorVal >= 1e3) {
+                        return 1e3; // Aslinya Jutaan IDR
+                    } else {
+                        return 1.0; // Aslinya Miliar IDR
+                    }
+                }
                 return 1e9; // 1 Miliar = 1.000.000.000 Rupiah Penuh
             }
 
