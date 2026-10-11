@@ -207,13 +207,21 @@ class ValuationPanelTest extends TestCase
      */
     public function test_absolute_and_cyclical_valuation_guardrails()
     {
-        // Guardrail PBV: ADMG PBV 0.41x (pita atas historis sempit 0.35x)
+        // Guardrail PBV: ADMG PBV 0.41x & SMAR PBV 1.00x di bawah industri 1.15x
         $rawStatusPbv = 'Mahal';
         $pbvVal = 0.41;
         if ($rawStatusPbv === 'Mahal' && $pbvVal <= 0.75) {
             $rawStatusPbv = 'Wajar';
         }
         $this->assertEquals('Wajar', $rawStatusPbv, 'Saham dengan PBV <= 0.75x dilarang dicap Mahal');
+
+        $rawStatusSmarPbv = 'Mahal';
+        $smarPbv = 1.00;
+        $industryPbv = 1.15;
+        if ($rawStatusSmarPbv === 'Mahal' && ($smarPbv <= 1.05 || $smarPbv <= $industryPbv)) {
+            $rawStatusSmarPbv = 'Wajar';
+        }
+        $this->assertEquals('Wajar', $rawStatusSmarPbv, 'Saham dengan PBV <= 1.05x atau di bawah industri dilarang dicap Mahal');
 
         // Guardrail P/S: Saham komoditas dengan P/S 0.35x
         $rawStatusPs = 'Mahal';

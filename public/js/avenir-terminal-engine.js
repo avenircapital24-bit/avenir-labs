@@ -12086,9 +12086,12 @@ function drawValuation(code) {
 
   // Absolute & Cyclical Valuation Guardrails: Saham terdiskon atau di bawah rata-rata sektor tidak boleh dicap "Mahal"
   if (valStatus === 'Mahal') {
-    if (M === 'pb' && cur != null && cur <= 0.75) {
-      valStatus = 'Wajar';
-      statusCol = '#d9b46c';
+    if (M === 'pb' && cur != null) {
+      const refBenchPb = (subLatestVal != null && subLatestVal > 0) ? subLatestVal : ((secLatestVal != null && secLatestVal > 0) ? secLatestVal : 1.30);
+      if (cur <= 1.05 || cur <= refBenchPb) {
+        valStatus = 'Wajar';
+        statusCol = '#d9b46c';
+      }
     } else if (M === 'ps' && cur != null && cur <= 0.60) {
       valStatus = 'Wajar';
       statusCol = '#d9b46c';

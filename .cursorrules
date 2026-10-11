@@ -311,7 +311,7 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
         - Kisaran Wajar: pita area $[Mean - SD, Mean + SD]$.
         - 5 Tingkat Status: `Sangat Murah` ($< -2SD$), `Murah` ($< -1SD$), `Wajar` (rentang $Mean \pm 1SD$), `Mahal` ($> +1SD$), `Sangat Mahal` ($> +2SD$).
     - **Absolute & Cyclical Valuation Guardrails**:
-        - $P/BV \le 0,75\times$ atau $P/S \le 0,60\times$ dilarang dicap *Mahal* (otomatis dikoreksi ke *Wajar*).
+        - $P/BV \le 1,05\times$ atau di bawah rata-rata industri/sektor, serta $P/S \le 0,60\times$ dilarang dicap *Mahal* (otomatis dikoreksi ke *Wajar*).
         - Saham siklikal dengan $P/E \le 8,5\times$ atau di bawah rata-rata sektor/sub-industri dilarang dicap *Mahal*.
     - **Rolling Linear Transition & Anti-Cliff Jump**:
         - Pembagi valuasi harian (EPS, BVPS, SPS) antar-tanggal rilis kuartal wajib mengalir secara kontinu menggunakan *Rolling Linear Transition* ($v(t) = v_0 + (v_1 - v_0) \times \frac{t - t_0}{t_1 - t_0}$).
