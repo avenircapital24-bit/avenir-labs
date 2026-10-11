@@ -97,7 +97,10 @@ class ValidateTerminalDataCommand extends Command
             }
 
             // C. P/S (Price to Sales) Outlier Detection (0.05x - 30.0x)
-            if ($mc !== null && $mc > 0 && $revenue !== null && $revenue > 0) {
+            // Catatan: Sektor Keuangan (Financials / Bank) tidak dinilai dengan metrik P/S karena pendapatan berbasis bunga (NII), bukan omzet barang.
+            $sectorName = $iss['s'] ?? '';
+            $isFinancialSector = str_contains(strtolower((string)$sectorName), 'financ') || str_contains(strtolower((string)$sectorName), 'keuangan') || str_contains(strtolower((string)$sectorName), 'bank');
+            if (!$isFinancialSector && $mc !== null && $mc > 0 && $revenue !== null && $revenue > 0) {
                 $mcInB = $mc / 1e9;
                 $ps = round($mcInB / $revenue, 2);
                 if ($ps > 100.0) {

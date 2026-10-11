@@ -11644,20 +11644,21 @@ function getFilingReleaseDate(pStr) {
   if (match) {
     const yr = parseInt('20' + match[1], 10);
     const q = parseInt(match[2], 10);
-    if (q === 1) return Date.parse(`${yr}-03-31`);
-    if (q === 2) return Date.parse(`${yr}-06-30`);
-    if (q === 3) return Date.parse(`${yr}-09-30`);
-    if (q === 4) return Date.parse(`${yr}-12-31`);
+    // Point-in-Time OJK Filing Lag: Laporan resmi BEI terbit setelah akhir periode pembukuan
+    if (q === 1) return Date.parse(`${yr}-04-30`);        // Q1 rilis akhir April (+30 hari)
+    if (q === 2) return Date.parse(`${yr}-07-31`);        // Q2 rilis akhir Juli (+31 hari)
+    if (q === 3) return Date.parse(`${yr}-10-31`);        // Q3 rilis akhir Oktober (+31 hari)
+    if (q === 4) return Date.parse(`${yr + 1}-03-31`);    // Q4 Audited rilis 31 Maret tahun berikutnya (+90 hari audit)
   }
   let d = Date.parse(pStr);
   if (!isNaN(d)) {
     let dtObj = new Date(d);
     let m = dtObj.getMonth() + 1;
     let y = dtObj.getFullYear();
-    if (m <= 3) return Date.parse(`${y}-03-31`);
-    if (m <= 6) return Date.parse(`${y}-06-30`);
-    if (m <= 9) return Date.parse(`${y}-09-30`);
-    return Date.parse(`${y}-12-31`);
+    if (m <= 3) return Date.parse(`${y}-04-30`);
+    if (m <= 6) return Date.parse(`${y}-07-31`);
+    if (m <= 9) return Date.parse(`${y}-10-31`);
+    return Date.parse(`${y + 1}-03-31`);
   }
   return Date.now();
 }

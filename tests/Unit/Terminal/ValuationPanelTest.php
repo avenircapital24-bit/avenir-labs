@@ -333,4 +333,58 @@ class ValuationPanelTest extends TestCase
         $this->assertEquals('warn_high', $evaluatePsSanity(45.0));     // > 30.0x
         $this->assertEquals('error_extreme', $evaluatePsSanity(250.0)); // > 100.0x
     }
+
+    /**
+     * 11. Uji Point-in-Time OJK Filing Lag (Mencegah Lonjakan Prematur Q4 di Awal Januari).
+     *
+     * @test
+     */
+    public function test_point_in_time_ojk_filing_lag_prevents_premature_q4_cliff_jump()
+    {
+        $getFilingReleaseDate = function (string $pStr) {
+            $match = [];
+            if (preg_match('/(?:20)?(\d{2})\s*Q([1-4])/i', $pStr, $match)) {
+                $yr = (int)('20' . $match[1]);
+                $q = (int)$match[2];
+                if ($q === 1) return "{$yr}-04-30";
+                if ($q === 2) return "{$yr}-07-31";
+                if ($q === 3) return "{$yr}-10-31";
+                if ($q === 4) return ($yr + 1) . "-03-31";
+            }
+            return date('Y-m-d');
+        };
+
+        // Periode SMAR 2023:
+        $release23Q3 = $getFilingReleaseDate('23 Q3');
+        $release23Q4 = $getFilingReleaseDate('23 Q4');
+
+        $this->assertEquals('2023-10-31', $release23Q3, 'Q3 rilis akhir Oktober');
+        $this->assertEquals('2024-03-31', $release23Q4, 'Q4 Audited wajib rilis 31 Maret tahun berikutnya (+90 hari kerja audit)');
+        $this->assertNotEquals('2023-12-31', $release23Q4, 'Dilarang keras melabeli rilis Q4 pada 31 Desember tahun berjalan');
+
+        // Simulasi Tanggal Bursa 5 Januari 2024 (2024-01-05):
+        $tradeDate = '2024-01-05';
+        $reports = [
+            ['p' => '23 Q3', 't' => $release23Q3, 'eps' => 848.27],
+            ['p' => '23 Q4', 't' => $release23Q4, 'eps' => 319.55],
+        ];
+
+        // Pilih laporan terakhir yang sudah resmi terbit sebelum atau pada tradeDate
+        $activeReport = null;
+        foreach ($reports as $rep) {
+            if ($rep['t'] <= $tradeDate) {
+                $activeReport = $rep;
+            }
+        }
+
+        $this->assertNotNull($activeReport);
+        $this->assertEquals('23 Q3', $activeReport['p'], 'Pada 5 Januari 2024, laporan resmi aktif WAJIB 23 Q3');
+        $this->assertEquals(848.27, $activeReport['eps'], 'EPS yang berlaku adalah EPS 23 Q3 (848.27), bukan 23 Q4 (319.55)');
+
+        // Rasio P/E pada harga Rp 3.890 di 5 Januari 2024:
+        $stockPrice = 3890.0;
+        $peOnJan5 = round($stockPrice / $activeReport['eps'], 2);
+
+        $this->assertEquals(4.59, $peOnJan5, 'P/E SMAR di 5 Januari 2024 berada di level wajar 4.59x, mengeliminasi lonjakan prematur 12.17x');
+    }
 }
