@@ -315,23 +315,27 @@ class ValuationPanelTest extends TestCase
      */
     public function test_ps_outlier_range_boundary_audit_sanity()
     {
-        $evaluatePsSanity = function (?float $ps) {
+        $evaluatePsSanity = function (?float $ps, ?float $revenue = null) {
             if ($ps === null) return 'valid';
-            if ($ps > 1000.0) return 'error_extreme';
+            if ($revenue !== null && $revenue < 10.0) {
+                return ($ps > 30.0) ? 'warn_high' : (($ps < 0.05) ? 'warn_low' : 'valid');
+            }
+            if ($ps > 50000.0) return 'error_extreme';
             if ($ps > 30.0) return 'warn_high';
             if ($ps < 0.05) return 'warn_low';
             return 'valid';
         };
 
         // Normal Range
-        $this->assertEquals('valid', $evaluatePsSanity(0.20)); // SMAR
-        $this->assertEquals('valid', $evaluatePsSanity(1.50)); // Normal Consumer
-        $this->assertEquals('valid', $evaluatePsSanity(15.0)); // Tech / High Growth
+        $this->assertEquals('valid', $evaluatePsSanity(0.20, 500.0)); // SMAR
+        $this->assertEquals('valid', $evaluatePsSanity(1.50, 1000.0)); // Normal Consumer
+        $this->assertEquals('valid', $evaluatePsSanity(15.0, 50.0)); // Tech / High Growth
 
         // Warnings & Errors
-        $this->assertEquals('warn_low', $evaluatePsSanity(0.02));     // < 0.05x
-        $this->assertEquals('warn_high', $evaluatePsSanity(45.0));     // > 30.0x
-        $this->assertEquals('error_extreme', $evaluatePsSanity(1250.0)); // > 1000.0x
+        $this->assertEquals('warn_low', $evaluatePsSanity(0.02, 100.0));     // < 0.05x
+        $this->assertEquals('warn_high', $evaluatePsSanity(45.0, 100.0));     // > 30.0x
+        $this->assertEquals('warn_high', $evaluatePsSanity(3111.0, 9.0));     // Micro-revenue shell company
+        $this->assertEquals('error_extreme', $evaluatePsSanity(75000.0, 100.0)); // > 50000.0x
     }
 
     /**
