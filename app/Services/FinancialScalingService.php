@@ -37,30 +37,35 @@ class FinancialScalingService
         if ($unitLower !== '') {
             // Satuan Penuh Rupiah (Full IDR)
             if (in_array($unitLower, ['full', 'rupiah', 'idr', 'satuan penuh', 'satuan', 'rp', 'full rupiah'], true)) {
-                // Cross-check: Jika angka aset/revenue < 1e9 (misal 31.000.000 atau 50.000.000), mustahil sebuah emiten IDX
-                // hanya memiliki total aset Rp 31-50 Juta Rupiah Penuh! Ini adalah salah label (aslinya Jutaan IDR / 1e3 atau Ribuan IDR / 1e6).
-                if ($anchorVal > 0 && $anchorVal < 1e9) {
-                    if ($expectedCapOrEquity !== null && $expectedCapOrEquity > 0) {
-                        $candidates = [1e3, 1e6, 1e9];
-                        $bestScale = 1e3;
-                        $bestScore = PHP_FLOAT_MAX;
-                        foreach ($candidates as $cand) {
-                            $val = $anchorVal / $cand;
-                            $ratio = $val / $expectedCapOrEquity;
-                            if ($ratio > 0) {
-                                // Rasio aset terhadap ekuitas umumnya berkisar 0.8x s.d. 15.0x
-                                // Penalti berat jika rasio < 0.2 (aset lebih kecil dari 20% modal ekuitas)
-                                $score = ($ratio < 0.2) ? (100.0 / $ratio) : abs(log($ratio));
-                                if ($score < $bestScore) {
-                                    $bestScore = $score;
-                                    $bestScale = $cand;
-                                }
+                // Cross-check: Banyak emiten IDX salah melabeli unit sebagai 'full', padahal aslinya dilaporkan dalam
+                // Jutaan IDR (1e3), Ribuan IDR (1e6), atau Miliar IDR (1.0).
+                // Contoh: BBCA aset 1.660.579.336 (1.66e9) adalah Jutaan IDR (1.660 Triliun / 1.660.579 Miliar),
+                // ASII aset 514.517 adalah Miliar IDR (514 Triliun), ANTM aset 61.272.871 adalah Jutaan IDR (61 Triliun).
+                if ($expectedCapOrEquity !== null && $expectedCapOrEquity > 0 && $anchorVal > 0) {
+                    $candidates = [1.0, 1e3, 1e6, 1e9];
+                    $bestScale = 1e9;
+                    $bestScore = PHP_FLOAT_MAX;
+                    foreach ($candidates as $cand) {
+                        $val = $anchorVal / $cand;
+                        $ratio = $val / $expectedCapOrEquity;
+                        if ($ratio > 0) {
+                            // Rasio aset terhadap ekuitas umumnya berkisar 0.5x s.d. 15.0x
+                            // Penalti berat jika rasio < 0.2 (aset terlalu kerdil) atau > 50.0 (aset meledak)
+                            $score = ($ratio < 0.2) 
+                                ? (100.0 / $ratio) 
+                                : (($ratio > 50.0) ? ($ratio * 10.0) : abs(log($ratio)));
+                            if ($score < $bestScore) {
+                                $bestScore = $score;
+                                $bestScale = $cand;
                             }
                         }
-                        return $bestScale;
                     }
+                    return $bestScale;
+                }
+
+                if ($anchorVal > 0 && $anchorVal < 1e9) {
                     if ($anchorVal >= 1e5) {
-                        return 1e3; // Angka puluhan/ratusan juta (misal 31.000.000) adalah Jutaan IDR (31.000 Miliar / 31 Triliun)
+                        return 1e3; // Angka puluhan/ratusan juta (misal 31.000.000) adalah Jutaan IDR
                     } elseif ($anchorVal >= 1e3) {
                         return 1e3; // Aslinya Jutaan IDR
                     } else {
