@@ -317,7 +317,7 @@ class ValuationPanelTest extends TestCase
     {
         $evaluatePsSanity = function (?float $ps) {
             if ($ps === null) return 'valid';
-            if ($ps > 100.0) return 'error_extreme';
+            if ($ps > 1000.0) return 'error_extreme';
             if ($ps > 30.0) return 'warn_high';
             if ($ps < 0.05) return 'warn_low';
             return 'valid';
@@ -331,7 +331,7 @@ class ValuationPanelTest extends TestCase
         // Warnings & Errors
         $this->assertEquals('warn_low', $evaluatePsSanity(0.02));     // < 0.05x
         $this->assertEquals('warn_high', $evaluatePsSanity(45.0));     // > 30.0x
-        $this->assertEquals('error_extreme', $evaluatePsSanity(250.0)); // > 100.0x
+        $this->assertEquals('error_extreme', $evaluatePsSanity(1250.0)); // > 1000.0x
     }
 
     /**

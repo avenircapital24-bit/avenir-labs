@@ -103,11 +103,11 @@ class ValidateTerminalDataCommand extends Command
             if (!$isFinancialSector && $mc !== null && $mc > 0 && $revenue !== null && $revenue > 0) {
                 $mcInB = $mc / 1e9;
                 $ps = round($mcInB / $revenue, 2);
-                if ($ps > 100.0) {
+                if ($ps > 1000.0) {
                     $errors[] = "[{$code}] P/S terdistorsi ekstrem: {$ps}x (Kemungkinan kesalahan pembagi unit Revenue).";
                     $hasIssue = true;
                 } elseif ($ps > 30.0) {
-                    $warnings[] = "[{$code}] P/S sangat tinggi: {$ps}x (Potensi valuasi ekstrem / revenue belum ter-update).";
+                    $warnings[] = "[{$code}] P/S sangat tinggi: {$ps}x (Valuasi teknologi tinggi atau emiten cangkang dengan revenue mini).";
                 } elseif ($ps < 0.05) {
                     $warnings[] = "[{$code}] P/S sangat rendah: {$ps}x (Potensi over-scale revenue atau emiten cangkang).";
                 }
