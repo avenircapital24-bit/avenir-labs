@@ -1353,7 +1353,8 @@ class BuildTerminalDataCommand extends Command
         if ($latestPer !== null && $latestPer > 500) {
             $latestPer = null;
         }
-        $latestPbv = ($latestPx && $latestBv && $latestBv > 0) ? round($latestPx / $latestBv, 2) : (end($pbvArr) ?: null);
+        $isDeficiency = ($latestEq !== null && $latestEq <= 0) || ($latestBv !== null && $latestBv <= 0);
+        $latestPbv = (!$isDeficiency && $latestPx && $latestBv && $latestBv > 0) ? round($latestPx / $latestBv, 2) : null;
         $marketCap = ($latestPx && $shares) ? round($latestPx * $shares, 2) : 0;
 
         $issList[] = [

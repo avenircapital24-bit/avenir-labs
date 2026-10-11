@@ -293,3 +293,28 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
         - Kedua panel wajib diuji secara matematis melalui [FinancialSummaryHeaderPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/FinancialSummaryHeaderPanelTest.php) dan [IncomeStatementPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/IncomeStatementPanelTest.php) (`php artisan test --filter=Terminal`).
         - Seluruh dataset 985 emiten wajib diaudit bebas error matematis via `php artisan terminal:validate-data`.
 
+22. **Aturan Standar Panel Valuasi Historis (P/E, P/BV, P/S & Kisaran Wajar)**:
+    - **Metrik 1 - P/E TTM (Price to Earnings)**:
+        - Dihitung dari $\frac{Harga}{EPS_{TTM}}$ berbasis laba 12 bulan berjalan (TTM murni).
+        - **Proteksi Emiten Rugi (Zero-Normalization)**: Jika $EPS \le 0$ atau $Laba\ Bersih_{TTM} \le 0$, rasio P/E WAJIB bernilai `null` (garis terputus), status valuasi **`Rugi`** (`#ff5c72`), dan KPI card menampilkan **`N/A (Rugi)`**. DILARANG KERAS melakukan *backward-fallback* ke kuartal lampau.
+    - **Metrik 2 - P/BV (Price to Book Value)**:
+        - Dihitung dari $\frac{Harga}{BVPS}$ saat ekuitas perusahaan positif.
+        - **Proteksi Defisiensi Modal**: Jika Total Ekuitas $\le 0$ atau $BVPS \le 0$, rasio P/BV WAJIB bernilai `null`, status valuasi **`Defisiensi Modal`** (`#ff5c72`), dan KPI card menampilkan **`N/A (Defisiensi Modal)`**. Pita wajar (band) dilarang digambar melayang.
+    - **Metrik 3 - P/S (Price to Sales & Top-Line Champion)**:
+        - Dihitung dari $\frac{Market\ Cap}{Revenue_{TTM} \times 10^9}$ atau $\frac{Harga}{SPS}$.
+        - Wajib menggunakan Revenue TTM 4 kuartal berjalan diskrit (DILARANG annualisasi sederhana $Q1 \times 4$).
+        - Rentang batas outlier audit massal 985 emiten adalah $0,05\times - 30,0\times$.
+    - **Aturan UX Hierarki Fallback Otomatis**:
+        - Jika emiten mengalami krisis ganda ($P/E \rightarrow \text{Rugi}$ DAN $P/BV \rightarrow \text{Defisiensi Modal}$), antarmuka Terminal WAJIB otomatis memindahkan fokus tab aktif ke **`P/S`** sebagai metrik penyelamat (*champion*).
+    - **Statistik Pita Wajar & Evaluasi 5-Tingkat**:
+        - Menggunakan **10% Trimmed Mean** (memotong 10% data tertinggi dan terendah) dan standar deviasi terkoreksi ($SD = \frac{SD_{trim}}{0,70}$).
+        - Kisaran Wajar: pita area $[Mean - SD, Mean + SD]$.
+        - 5 Tingkat Status: `Sangat Murah` ($< -2SD$), `Murah` ($< -1SD$), `Wajar` (rentang $Mean \pm 1SD$), `Mahal` ($> +1SD$), `Sangat Mahal` ($> +2SD$).
+    - **Absolute & Cyclical Valuation Guardrails**:
+        - $P/BV \le 0,75\times$ atau $P/S \le 0,60\times$ dilarang dicap *Mahal* (otomatis dikoreksi ke *Wajar*).
+        - Saham siklikal dengan $P/E \le 8,5\times$ atau di bawah rata-rata sektor/sub-industri dilarang dicap *Mahal*.
+    - **Pipeline Pengujian Wajib**:
+        - Panel diuji secara matematis melalui [ValuationPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/ValuationPanelTest.php) (`php artisan test --filter=ValuationPanelTest`).
+        - Seluruh dataset 985 emiten diaudit via `php artisan terminal:validate-data`.
+
+

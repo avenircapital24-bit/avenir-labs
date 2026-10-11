@@ -75,12 +75,39 @@ class ValidateTerminalDataCommand extends Command
 
             $hasIssue = false;
 
-            // 1. Sanity Check Scaling Unit Valuasi (Mencegah PER > 2000x akibat kesalahan pembagi unit Scaling IDR)
+            // 1. Sanity Check Scaling Unit Valuasi (P/E, P/BV, P/S)
+            // A. P/E TTM & Status Rugi
             if ($per !== null && $per > 2000) {
                 $errors[] = "[{$code}] P/E TTM terdistorsi ekstrem: {$per}x (Kemungkinan kesalahan pembagi unit Scaling IDR).";
                 $hasIssue = true;
             } elseif ($per !== null && $per > 500) {
                 $warnings[] = "[{$code}] P/E TTM sangat tinggi: {$per}x (Micro-cap dengan laba bersih kecil).";
+            }
+            if ($per !== null && (($netProfit !== null && $netProfit <= 0) || ($eps !== null && $eps <= 0))) {
+                $errors[] = "[{$code}] P/E TTM bernilai positif ({$per}x) padahal emiten berstatus Rugi.";
+                $hasIssue = true;
+            }
+
+            // B. P/BV & Defisiensi Modal
+            if ($equity !== null && $equity <= 0 && $pbv !== null && $pbv > 0) {
+                $errors[] = "[{$code}] P/BV bernilai positif ({$pbv}x) padahal emiten mengalami Defisiensi Modal (Ekuitas {$equity}B).";
+                $hasIssue = true;
+            } elseif ($pbv !== null && $pbv > 100) {
+                $warnings[] = "[{$code}] P/BV sangat tinggi: {$pbv}x.";
+            }
+
+            // C. P/S (Price to Sales) Outlier Detection (0.05x - 30.0x)
+            if ($mc !== null && $mc > 0 && $revenue !== null && $revenue > 0) {
+                $mcInB = $mc / 1e9;
+                $ps = round($mcInB / $revenue, 2);
+                if ($ps > 100.0) {
+                    $errors[] = "[{$code}] P/S terdistorsi ekstrem: {$ps}x (Kemungkinan kesalahan pembagi unit Revenue).";
+                    $hasIssue = true;
+                } elseif ($ps > 30.0) {
+                    $warnings[] = "[{$code}] P/S sangat tinggi: {$ps}x (Potensi valuasi ekstrem / revenue belum ter-update).";
+                } elseif ($ps < 0.05) {
+                    $warnings[] = "[{$code}] P/S sangat rendah: {$ps}x (Potensi over-scale revenue atau emiten cangkang).";
+                }
             }
 
             // 2. Sanity Check Balance Sheet Equation (|Assets - (Liabilities + Equity)| / Assets > 5%)

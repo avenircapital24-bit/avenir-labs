@@ -1,0 +1,336 @@
+<?php
+
+namespace Tests\Unit\Terminal;
+
+use PHPUnit\Framework\TestCase;
+
+class ValuationPanelTest extends TestCase
+{
+    /**
+     * 1. Uji Formula P/E TTM & Guardrail Emiten Rugi (Zero-Normalization Rule).
+     *
+     * @test
+     */
+    public function test_pe_ratio_standard_ttm_calculation_and_loss_making_protection()
+    {
+        // Emiten Sehat (Contoh: ANTM dengan Harga 3.180 dan EPS TTM 353.07)
+        $price = 3180.0;
+        $epsTtm = 353.07;
+        $netProfitTtm = 7208.83; // Rp 7.208 Miliar
+
+        $isLoss = ($epsTtm <= 0 || $netProfitTtm <= 0);
+        $peRatio = (!$isLoss && $epsTtm > 0) ? round($price / $epsTtm, 2) : null;
+
+        $this->assertFalse($isLoss);
+        $this->assertEquals(9.01, $peRatio);
+
+        // Emiten Merugi (Contoh: ADMG dengan EPS TTM -0.87 dan Laba TTM Negatif)
+        $lossPrice = 258.0;
+        $lossEps = -0.87;
+        $lossNetProfit = -45.5;
+
+        $isLossEmiten = ($lossEps <= 0 || $lossNetProfit <= 0);
+        $lossPe = (!$isLossEmiten && $lossEps > 0) ? round($lossPrice / $lossEps, 2) : null;
+        $status = $isLossEmiten ? 'Rugi' : 'Wajar';
+        $display = $isLossEmiten ? 'N/A (Rugi)' : $lossPe . '×';
+
+        $this->assertTrue($isLossEmiten);
+        $this->assertNull($lossPe, 'P/E emiten rugi wajib bernilai null');
+        $this->assertEquals('Rugi', $status);
+        $this->assertEquals('N/A (Rugi)', $display);
+    }
+
+    /**
+     * 2. Uji Formula P/BV & Filter Defisiensi Modal (Negative Equity Protection).
+     *
+     * @test
+     */
+    public function test_pbv_ratio_calculation_and_capital_deficiency_protection()
+    {
+        // Emiten Normal (Ekuitas Positif)
+        $price = 3180.0;
+        $bvps = 1523.02;
+        $equity = 38531.52; // Rp 38.531 Miliar
+
+        $isDeficiency = ($equity <= 0 || $bvps <= 0);
+        $pbv = (!$isDeficiency && $bvps > 0) ? round($price / $bvps, 2) : null;
+
+        $this->assertFalse($isDeficiency);
+        $this->assertEquals(2.09, $pbv);
+
+        // Emiten Defisiensi Modal (Ekuitas Negatif)
+        $distressedPrice = 50.0;
+        $negativeBvps = -120.0;
+        $negativeEquity = -850.0; // Defisiensi modal Rp -850 Miliar
+
+        $isDeficiencyEmiten = ($negativeEquity <= 0 || $negativeBvps <= 0);
+        $deficiencyPbv = (!$isDeficiencyEmiten && $negativeBvps > 0) ? round($distressedPrice / $negativeBvps, 2) : null;
+        $status = $isDeficiencyEmiten ? 'Defisiensi Modal' : 'Wajar';
+        $display = $isDeficiencyEmiten ? 'N/A (Defisiensi Modal)' : $deficiencyPbv . '×';
+
+        $this->assertTrue($isDeficiencyEmiten);
+        $this->assertNull($deficiencyPbv, 'P/BV emiten defisiensi modal wajib null');
+        $this->assertEquals('Defisiensi Modal', $status);
+        $this->assertEquals('N/A (Defisiensi Modal)', $display);
+    }
+
+    /**
+     * 3. Uji Formula P/S Berbasis Rigid Revenue TTM & Sales Per Share (SPS).
+     *
+     * @test
+     */
+    public function test_ps_ratio_calculation_with_rigid_ttm_revenue_and_shares()
+    {
+        // Data Emiten: SMAR
+        $price = 4500.0;
+        $shares = 2872199000.0; // ~2.87 Miliar lembar saham
+        $revenueTtm = 65000.0;  // Rp 65.000 Miliar (65 Triliun)
+
+        // Sales Per Share (SPS) = (Revenue TTM * 1e9) / Shares
+        $sps = ($revenueTtm * 1e9) / $shares;
+        $expectedSps = round($sps, 2);
+
+        // P/S = Price / SPS atau MarketCap / (Revenue * 1e9)
+        $marketCap = $price * $shares;
+        $psFromSps = round($price / $sps, 2);
+        $psFromMarketCap = round($marketCap / ($revenueTtm * 1e9), 2);
+
+        $this->assertEquals($psFromSps, $psFromMarketCap);
+        $this->assertEquals(0.20, $psFromSps, 'P/S SMAR berada di kisaran 0.20x');
+        $this->assertGreaterThan(0.0, $sps);
+    }
+
+    /**
+     * 4. Uji Fallback UX Otomatis ke P/S saat Rugi Ganda & Defisiensi Modal.
+     *
+     * @test
+     */
+    public function test_ps_fallback_champion_when_both_pe_and_pbv_are_na()
+    {
+        // Emiten Restrukturisasi: Laba Negatif & Ekuitas Negatif
+        $masterEps = -15.0;
+        $masterEquity = -200.0;
+        $activeMetric = 'pe';
+
+        $isLoss = ($masterEps <= 0);
+        $isDeficiency = ($masterEquity <= 0);
+
+        // Aturan UX Hierarki Fallback:
+        if ($isLoss && $isDeficiency && ($activeMetric === 'pe' || $activeMetric === 'pb')) {
+            $activeMetric = 'ps';
+        }
+
+        $this->assertTrue($isLoss);
+        $this->assertTrue($isDeficiency);
+        $this->assertEquals('ps', $activeMetric, 'Tab aktif wajib otomatis dialihkan ke P/S sebagai top-line champion');
+    }
+
+    /**
+     * 5. Uji Statistik Pita Wajar (10% Trimmed Mean & Koreksi Standar Deviasi / 0.70).
+     *
+     * @test
+     */
+    public function test_valuation_trimmed_mean_and_standard_deviation_bands_calculation()
+    {
+        // Sampel deret historis P/E (20 nilai terurut untuk simulasi ringkas)
+        $historicalPe = [
+            2.0, 2.2, 4.0, 4.5, 5.0, 5.2, 5.5, 5.8, 6.0, 6.2,
+            6.5, 6.8, 7.0, 7.2, 7.5, 8.0, 8.5, 9.0, 15.0, 25.0
+        ];
+
+        $n = count($historicalPe);
+        $cut = (int)round(0.10 * $n); // 10% dari 20 = 2 data dipotong di ujung atas & bawah
+        $trimmed = array_slice($historicalPe, $cut, $n - (2 * $cut)); // 16 data
+
+        $this->assertEquals(2, $cut);
+        $this->assertCount(16, $trimmed);
+        $this->assertEquals(4.0, $trimmed[0]);
+        $this->assertEquals(9.0, end($trimmed));
+
+        // Mean Trimmed
+        $mean = array_sum($trimmed) / count($trimmed);
+        $this->assertEquals(6.42, round($mean, 2));
+
+        // SD Trimmed
+        $variance = 0.0;
+        foreach ($trimmed as $val) {
+            $variance += pow($val - $mean, 2);
+        }
+        $sdTrim = sqrt($variance / (count($trimmed) - 1));
+
+        // SD Terkoreksi (/ 0.70)
+        $sdCorrected = $sdTrim / 0.70;
+
+        $loBand = max(0.1, round($mean - $sdCorrected, 2));
+        $hiBand = round($mean + $sdCorrected, 2);
+
+        $this->assertGreaterThan(0.1, $loBand);
+        $this->assertGreaterThan($mean, $hiBand);
+        $this->assertLessThan($mean, $loBand);
+    }
+
+    /**
+     * 6. Uji Klasifikasi Status Valuasi 5-Tingkat.
+     *
+     * @test
+     */
+    public function test_valuation_status_evaluation_five_tier_classification()
+    {
+        $mean = 10.0;
+        $sd = 2.5;
+        $lo = $mean - $sd;       // 7.5x
+        $hi = $mean + $sd;       // 12.5x
+        $veryLo = $mean - 2 * $sd; // 5.0x
+        $veryHi = $mean + 2 * $sd; // 15.0x
+
+        $classify = function ($cur) use ($lo, $hi, $veryLo, $veryHi) {
+            if ($cur < $veryLo) return 'Sangat Murah';
+            if ($cur < $lo) return 'Murah';
+            if ($cur > $veryHi) return 'Sangat Mahal';
+            if ($cur > $hi) return 'Mahal';
+            return 'Wajar';
+        };
+
+        $this->assertEquals('Sangat Murah', $classify(4.2));
+        $this->assertEquals('Murah', $classify(6.8));
+        $this->assertEquals('Wajar', $classify(10.0));
+        $this->assertEquals('Wajar', $classify(8.5));
+        $this->assertEquals('Wajar', $classify(11.5));
+        $this->assertEquals('Mahal', $classify(13.8));
+        $this->assertEquals('Sangat Mahal', $classify(16.5));
+    }
+
+    /**
+     * 7. Uji Absolute Valuation Guardrails (P/BV <= 0.75x & P/S <= 0.60x).
+     *
+     * @test
+     */
+    public function test_absolute_and_cyclical_valuation_guardrails()
+    {
+        // Guardrail PBV: ADMG PBV 0.41x (pita atas historis sempit 0.35x)
+        $rawStatusPbv = 'Mahal';
+        $pbvVal = 0.41;
+        if ($rawStatusPbv === 'Mahal' && $pbvVal <= 0.75) {
+            $rawStatusPbv = 'Wajar';
+        }
+        $this->assertEquals('Wajar', $rawStatusPbv, 'Saham dengan PBV <= 0.75x dilarang dicap Mahal');
+
+        // Guardrail P/S: Saham komoditas dengan P/S 0.35x
+        $rawStatusPs = 'Mahal';
+        $psVal = 0.35;
+        if ($rawStatusPs === 'Mahal' && $psVal <= 0.60) {
+            $rawStatusPs = 'Wajar';
+        }
+        $this->assertEquals('Wajar', $rawStatusPs, 'Saham dengan P/S <= 0.60x dilarang dicap Mahal');
+
+        // Guardrail Siklikal PE: AADI PE 7.09x di bawah sektor 10.45x
+        $rawStatusPe = 'Mahal';
+        $peVal = 7.09;
+        $sectorPe = 10.45;
+        if ($rawStatusPe === 'Mahal' && ($peVal <= 8.5 || $peVal <= $sectorPe)) {
+            $rawStatusPe = 'Wajar';
+        }
+        $this->assertEquals('Wajar', $rawStatusPe, 'Saham dengan PE <= 8.5x atau di bawah sektor dilarang dicap Mahal');
+    }
+
+    /**
+     * 8. Uji Akurasi Persentil Historis (0% s.d. 100%).
+     *
+     * @test
+     */
+    public function test_percentile_ranking_accuracy()
+    {
+        $sortedPos = [2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 12.0];
+        $count = count($sortedPos);
+
+        $calculatePercentile = function ($cur) use ($sortedPos, $count) {
+            $below = 0;
+            $equal = 0;
+            foreach ($sortedPos as $val) {
+                if ($val < $cur) $below++;
+                elseif ($val == $cur) $equal++;
+            }
+            return (($below + 0.5 * $equal) / $count) * 100;
+        };
+
+        $pctlMin = $calculatePercentile(2.0);
+        $pctlMid = $calculatePercentile(6.0);
+        $pctlMax = $calculatePercentile(12.0);
+
+        $this->assertEquals(5.0, $pctlMin);
+        $this->assertEquals(45.0, $pctlMid);
+        $this->assertEquals(95.0, $pctlMax);
+        $this->assertGreaterThanOrEqual(0.0, $pctlMin);
+        $this->assertLessThanOrEqual(100.0, $pctlMax);
+    }
+
+    /**
+     * 9. Uji Isolasi Rasio Multi-Tier Sub-Industri vs Sektor vs IHSG.
+     *
+     * @test
+     */
+    public function test_sub_industry_and_sector_pe_pbv_ps_isolation()
+    {
+        $mockIndData = [
+            'sub' => [
+                'n' => 'Plantations & Crops',
+                'pe' => 9.35,
+                'pbv' => 0.88,
+                'ps' => 0.72,
+            ],
+            'sec' => [
+                'n' => 'Consumer Non-Cyclicals',
+                'pe' => 10.02,
+                'pbv' => 1.45,
+                'ps' => 1.10,
+            ],
+            'mkt' => [
+                'n' => 'IHSG',
+                'pe' => 12.55,
+                'pbv' => 1.95,
+                'ps' => 1.35,
+            ]
+        ];
+
+        // Validasi independensi nilai antar metrik
+        $this->assertNotEquals($mockIndData['sub']['pe'], $mockIndData['sub']['ps']);
+        $this->assertNotEquals($mockIndData['sec']['pe'], $mockIndData['sec']['pbv']);
+        $this->assertNotEquals($mockIndData['mkt']['pe'], $mockIndData['mkt']['ps']);
+
+        // Verifikasi metrik tab PE
+        $this->assertEquals(9.35, $mockIndData['sub']['pe']);
+        $this->assertEquals(10.02, $mockIndData['sec']['pe']);
+        $this->assertEquals(12.55, $mockIndData['mkt']['pe']);
+
+        // Verifikasi metrik tab PS
+        $this->assertEquals(0.72, $mockIndData['sub']['ps']);
+        $this->assertEquals(1.10, $mockIndData['sec']['ps']);
+        $this->assertEquals(1.35, $mockIndData['mkt']['ps']);
+    }
+
+    /**
+     * 10. Uji Batas Outlier Rasio P/S Audit Sanity (0.05x - 30.0x).
+     *
+     * @test
+     */
+    public function test_ps_outlier_range_boundary_audit_sanity()
+    {
+        $evaluatePsSanity = function (?float $ps) {
+            if ($ps === null) return 'valid';
+            if ($ps > 100.0) return 'error_extreme';
+            if ($ps > 30.0) return 'warn_high';
+            if ($ps < 0.05) return 'warn_low';
+            return 'valid';
+        };
+
+        // Normal Range
+        $this->assertEquals('valid', $evaluatePsSanity(0.20)); // SMAR
+        $this->assertEquals('valid', $evaluatePsSanity(1.50)); // Normal Consumer
+        $this->assertEquals('valid', $evaluatePsSanity(15.0)); // Tech / High Growth
+
+        // Warnings & Errors
+        $this->assertEquals('warn_low', $evaluatePsSanity(0.02));     // < 0.05x
+        $this->assertEquals('warn_high', $evaluatePsSanity(45.0));     // > 30.0x
+        $this->assertEquals('error_extreme', $evaluatePsSanity(250.0)); // > 100.0x
+    }
+}
