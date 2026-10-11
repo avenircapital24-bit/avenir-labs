@@ -11814,17 +11814,42 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
     
     let activeVal = null;
     if (avail.length > 0) {
-      let k = avail.length - 1;
-      while (k >= 0 && avail[k].t > dt) k--;
-      if (k >= 0) {
-        if (metricKey === 'pe' || metricKey === 'per') activeVal = avail[k].eps;
-        else if (metricKey === 'pb' || metricKey === 'pbv') activeVal = avail[k].bv;
-        else if (metricKey === 'ps') activeVal = avail[k].sl;
+      if (dt <= avail[0].t) {
+        if (metricKey === 'pe' || metricKey === 'per') activeVal = (!avail[0].isLoss && avail[0].eps > 0) ? avail[0].eps : null;
+        else if (metricKey === 'pb' || metricKey === 'pbv') activeVal = (avail[0].bv > 0) ? avail[0].bv : null;
+        else if (metricKey === 'ps') activeVal = (avail[0].sl > 0) ? avail[0].sl : null;
       } else {
-        // Back-fill historis dari laporan kuartal pertama yang tersedia agar garis masa lampau tidak terpotong
-        if (metricKey === 'pe' || metricKey === 'per') activeVal = avail[0].eps;
-        else if (metricKey === 'pb' || metricKey === 'pbv') activeVal = avail[0].bv;
-        else if (metricKey === 'ps') activeVal = avail[0].sl;
+        let k = 0;
+        while (k + 1 < avail.length && avail[k + 1].t <= dt) k++;
+
+        const a0 = avail[k];
+        const a1 = (k + 1 < avail.length) ? avail[k + 1] : null;
+
+        let v0 = null, v1 = null;
+        if (metricKey === 'pe' || metricKey === 'per') {
+          v0 = (!a0.isLoss && a0.eps > 0) ? a0.eps : null;
+          v1 = (a1 && !a1.isLoss && a1.eps > 0) ? a1.eps : null;
+        } else if (metricKey === 'pb' || metricKey === 'pbv') {
+          v0 = (a0.bv > 0) ? a0.bv : null;
+          v1 = (a1 && a1.bv > 0) ? a1.bv : null;
+        } else if (metricKey === 'ps') {
+          v0 = (a0.sl > 0) ? a0.sl : null;
+          v1 = (a1 && a1.sl > 0) ? a1.sl : null;
+        }
+
+        // Rolling Linear Transition: Mengalirkan pembagi secara kontinu antar kuartal
+        // guna mengeliminasi lonjakan siku-siku 90 derajat yang abnormal
+        if (v0 !== null) {
+          if (v1 !== null && a1) {
+            const span = (a1.t - a0.t) || 1;
+            const frac = Math.max(0, Math.min(1, (dt - a0.t) / span));
+            activeVal = v0 + (v1 - v0) * frac;
+          } else {
+            activeVal = v0;
+          }
+        } else {
+          activeVal = null;
+        }
       }
     }
     

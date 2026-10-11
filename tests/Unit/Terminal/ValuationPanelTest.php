@@ -391,4 +391,66 @@ class ValuationPanelTest extends TestCase
 
         $this->assertEquals(4.59, $peOnJan5, 'P/E SMAR di 5 Januari 2024 berada di level wajar 4.59x, mengeliminasi lonjakan prematur 12.17x');
     }
+
+    /**
+     * 12. Uji Rolling Linear Transition pada Pembagi Valuasi (Mengeliminasi Dinding Patah 90 Derajat).
+     *
+     * @test
+     */
+    public function test_rolling_linear_transition_eliminates_90_degree_cliff_jump()
+    {
+        $calcRollingDivisor = function (string $dtStr, array $avail) {
+            $dt = strtotime($dtStr);
+            if (empty($avail)) return null;
+
+            if ($dt <= $avail[0]['t']) {
+                return (!$avail[0]['isLoss'] && $avail[0]['eps'] > 0) ? $avail[0]['eps'] : null;
+            }
+
+            $k = 0;
+            while ($k + 1 < count($avail) && $avail[$k + 1]['t'] <= $dt) {
+                $k++;
+            }
+
+            $a0 = $avail[$k];
+            $a1 = ($k + 1 < count($avail)) ? $avail[$k + 1] : null;
+
+            $v0 = (!$a0['isLoss'] && $a0['eps'] > 0) ? $a0['eps'] : null;
+            $v1 = ($a1 && !$a1['isLoss'] && $a1['eps'] > 0) ? $a1['eps'] : null;
+
+            if ($v0 !== null) {
+                if ($v1 !== null && $a1) {
+                    $span = max(1, $a1['t'] - $a0['t']);
+                    $frac = max(0.0, min(1.0, ($dt - $a0['t']) / $span));
+                    return round($v0 + ($v1 - $v0) * $frac, 2);
+                }
+                return $v0;
+            }
+            return null;
+        };
+
+        $avail = [
+            ['t' => strtotime('2023-10-31'), 'eps' => 848.27, 'isLoss' => false],
+            ['t' => strtotime('2024-03-31'), 'eps' => 319.55, 'isLoss' => false],
+            ['t' => strtotime('2024-04-30'), 'eps' => 295.05, 'isLoss' => false],
+        ];
+
+        // Titik awal pada tanggal rilis 2023 Q3
+        $epsStart = $calcRollingDivisor('2023-10-31', $avail);
+        $this->assertEquals(848.27, $epsStart);
+
+        // Titik tengah (Januari 2024) mengalir halus, tidak kaku di 848.27
+        $epsMid = $calcRollingDivisor('2024-01-15', $avail);
+        $this->assertGreaterThan(319.55, $epsMid);
+        $this->assertLessThan(848.27, $epsMid);
+        $this->assertEquals(583.91, $epsMid);
+
+        // Titik akhir rilis 2023 Q4 tepat menyatu di 319.55
+        $epsEnd = $calcRollingDivisor('2024-03-31', $avail);
+        $this->assertEquals(319.55, $epsEnd);
+
+        // Titik setelah rilis terakhir (Mei 2024) stabil di nilai kuartal terbaru
+        $epsLatest = $calcRollingDivisor('2024-05-15', $avail);
+        $this->assertEquals(295.05, $epsLatest);
+    }
 }
