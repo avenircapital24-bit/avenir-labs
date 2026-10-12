@@ -75,12 +75,50 @@ class ValidateTerminalDataCommand extends Command
 
             $hasIssue = false;
 
-            // 1. Sanity Check Scaling Unit Valuasi (Mencegah PER > 2000x akibat kesalahan pembagi unit Scaling IDR)
+            // 1. Sanity Check Scaling Unit Valuasi (P/E, P/BV, P/S)
+            // A. P/E TTM & Status Rugi
             if ($per !== null && $per > 2000) {
                 $errors[] = "[{$code}] P/E TTM terdistorsi ekstrem: {$per}x (Kemungkinan kesalahan pembagi unit Scaling IDR).";
                 $hasIssue = true;
             } elseif ($per !== null && $per > 500) {
                 $warnings[] = "[{$code}] P/E TTM sangat tinggi: {$per}x (Micro-cap dengan laba bersih kecil).";
+            }
+            if ($per !== null && (($netProfit !== null && $netProfit <= 0) || ($eps !== null && $eps <= 0))) {
+                $errors[] = "[{$code}] P/E TTM bernilai positif ({$per}x) padahal emiten berstatus Rugi.";
+                $hasIssue = true;
+            }
+
+            // B. P/BV & Defisiensi Modal
+            if ($equity !== null && $equity <= 0 && $pbv !== null && $pbv > 0) {
+                $errors[] = "[{$code}] P/BV bernilai positif ({$pbv}x) padahal emiten mengalami Defisiensi Modal (Ekuitas {$equity}B).";
+                $hasIssue = true;
+            } elseif ($pbv !== null && $pbv > 100) {
+                $warnings[] = "[{$code}] P/BV sangat tinggi: {$pbv}x.";
+            }
+
+            // C. P/S (Price to Sales) Outlier Detection (0.05x - 30.0x)
+            // Catatan: Sektor Keuangan (Financials / Bank) tidak dinilai dengan metrik P/S karena pendapatan berbasis bunga (NII), bukan omzet barang.
+            $sectorName = $iss['s'] ?? '';
+            $isFinancialSector = str_contains(strtolower((string)$sectorName), 'financ') || str_contains(strtolower((string)$sectorName), 'keuangan') || str_contains(strtolower((string)$sectorName), 'bank');
+            if (!$isFinancialSector && $mc !== null && $mc > 0 && $revenue !== null && $revenue > 0) {
+                $mcInB = $mc / 1e9;
+                $ps = round($mcInB / $revenue, 2);
+                if ($revenue < 10.0) {
+                    if ($ps > 30.0) {
+                        $warnings[] = "[{$code}] P/S sangat tinggi: {$ps}x (Emiten cangkang / pre-revenue dengan omzet mikro {$revenue}B).";
+                    } elseif ($ps < 0.05) {
+                        $warnings[] = "[{$code}] P/S sangat rendah: {$ps}x (Potensi over-scale revenue atau emiten cangkang).";
+                    }
+                } else {
+                    if ($ps > 50000.0) {
+                        $errors[] = "[{$code}] P/S terdistorsi ekstrem: {$ps}x (Kemungkinan kesalahan pembagi unit Revenue).";
+                        $hasIssue = true;
+                    } elseif ($ps > 30.0) {
+                        $warnings[] = "[{$code}] P/S sangat tinggi: {$ps}x (Valuasi teknologi tinggi atau pertumbuhan agresif).";
+                    } elseif ($ps < 0.05) {
+                        $warnings[] = "[{$code}] P/S sangat rendah: {$ps}x (Potensi over-scale revenue).";
+                    }
+                }
             }
 
             // 2. Sanity Check Balance Sheet Equation (|Assets - (Liabilities + Equity)| / Assets > 5%)
@@ -109,17 +147,94 @@ class ValidateTerminalDataCommand extends Command
                 }
             }
 
-            // 4. Audit File JSON Detail Emiten
+            // 4. Audit Panel Header KPI Finansial Emiten (EPS, ROE, NET MARGIN, D/E MRQ)
+            if ($eps !== null && (is_nan($eps) || is_infinite($eps))) {
+                $errors[] = "[{$code}] Header KPI EPS tidak valid (NaN/INF).";
+                $hasIssue = true;
+            }
+            $roe = isset($iss['roe']) ? (float)$iss['roe'] : null;
+            if ($roe !== null && (is_nan($roe) || is_infinite($roe))) {
+                $errors[] = "[{$code}] Header KPI ROE tidak valid (NaN/INF).";
+                $hasIssue = true;
+            }
+            $npm = isset($iss['npm']) ? (float)$iss['npm'] : null;
+            if ($npm !== null && (is_nan($npm) || is_infinite($npm))) {
+                $errors[] = "[{$code}] Header KPI Net Margin tidak valid (NaN/INF).";
+                $hasIssue = true;
+            }
+            $der = isset($iss['der']) ? (float)$iss['der'] : null;
+            if ($der !== null && (is_nan($der) || is_infinite($der))) {
+                $errors[] = "[{$code}] Header KPI D/E MRQ tidak valid (NaN/INF).";
+                $hasIssue = true;
+            }
+
+            // 5. Audit File JSON Detail Emiten & Panel Income Statement (Revenue, GP, NP, EBITDA, TTM, YoY)
             $jsonPath = public_path("js/terminal-data/{$code}.json");
             if (File::exists($jsonPath)) {
                 $detailContent = File::get($jsonPath);
                 $detailData = json_decode($detailContent, true);
                 if ($detailData && isset($detailData['QREAL'])) {
                     $q = $detailData['QREAL'];
-                    $opArr = $q['op'] ?? [];
-                    $ebitdaArr = $q['ebitda'] ?? [];
+                    $labels = $q['labels'] ?? [];
+                    $labelCount = count($labels);
 
-                    // Check EBITDA vs OP
+                    if ($labelCount > 0) {
+                        // A. Cek Integritas Deret Income Statement Kuartalan
+                        $inMetrics = [
+                            'rev_q' => 'Revenue',
+                            'gp_q' => 'Gross Profit',
+                            'ni_q' => 'Net Profit',
+                            'ebitda_q' => 'EBITDA'
+                        ];
+
+                        foreach ($inMetrics as $mKey => $mName) {
+                            if (isset($q[$mKey]) && is_array($q[$mKey])) {
+                                if (count($q[$mKey]) !== $labelCount) {
+                                    $warnings[] = "[{$code}] Panjang deret {$mName} (" . count($q[$mKey]) . ") tidak sinkron dengan kuartal ({$labelCount}).";
+                                }
+                                foreach ($q[$mKey] as $qIdx => $val) {
+                                    if ($val !== null) {
+                                        if (is_nan((float)$val) || is_infinite((float)$val)) {
+                                            $errors[] = "[{$code}] Nilai {$mName} pada indeks {$qIdx} tidak valid (NaN/INF).";
+                                            $hasIssue = true;
+                                        }
+                                        // Top-line sanitasi: Revenue & GP tidak boleh negatif semu
+                                        if (($mKey === 'rev_q' || $mKey === 'gp_q') && (float)$val < 0) {
+                                            $lblStr = $labels[$qIdx] ?? (string)$qIdx;
+                                            $warnings[] = "[{$code}] {$mName} bernilai negatif ({$val}) pada kuartal {$lblStr}.";
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // B. Cek Integritas Deret TTM (Rolling 4 Kuartal)
+                        if (isset($q['rev_ttm']) && is_array($q['rev_ttm'])) {
+                            foreach ($q['rev_ttm'] as $tIdx => $tVal) {
+                                if ($tVal !== null && (is_nan((float)$tVal) || is_infinite((float)$tVal))) {
+                                    $errors[] = "[{$code}] Nilai Revenue TTM pada indeks {$tIdx} tidak valid (NaN/INF).";
+                                    $hasIssue = true;
+                                }
+                            }
+                        }
+
+                        // C. Cek Integritas Deret Pertumbuhan YoY (YoY Line)
+                        $yoyKeys = ['rev_yoy', 'ni_yoy', 'rev_ttm_yoy', 'ni_ttm_yoy'];
+                        foreach ($yoyKeys as $yKey) {
+                            if (isset($q[$yKey]) && is_array($q[$yKey])) {
+                                foreach ($q[$yKey] as $yIdx => $yVal) {
+                                    if ($yVal !== null && (is_nan((float)$yVal) || is_infinite((float)$yVal))) {
+                                        $errors[] = "[{$code}] Pertumbuhan YoY ({$yKey}) pada indeks {$yIdx} menghasilkan NaN/INF (pembagian nol).";
+                                        $hasIssue = true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // D. Check EBITDA vs OP
+                    $opArr = $q['op'] ?? ($q['op_q'] ?? []);
+                    $ebitdaArr = $q['ebitda'] ?? ($q['ebitda_q'] ?? []);
                     $countCheck = min(count($opArr), count($ebitdaArr));
                     for ($i = 0; $i < $countCheck; $i++) {
                         $opVal = $opArr[$i];

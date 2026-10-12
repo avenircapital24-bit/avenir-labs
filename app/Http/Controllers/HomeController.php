@@ -470,6 +470,18 @@ class HomeController extends Controller
      */
     public function artikelDetail($slug)
     {
+        // Normalisasi slug duplikat (misal: ...-2) yang identik dengan artikel utama
+        if (preg_match('/^(.*)-(\d+)$/', $slug, $matches)) {
+            $baseSlug = $matches[1];
+            $baseArticle = Article::where('slug', $baseSlug)->where('status', 'published')->first();
+            if ($baseArticle) {
+                $currentArticle = Article::where('slug', $slug)->first();
+                if (!$currentArticle || trim($currentArticle->title) === trim($baseArticle->title)) {
+                    return redirect()->route('artikel.detail', ['slug' => $baseSlug], 301);
+                }
+            }
+        }
+
         $article = Article::with('author')->where('slug', $slug)
             ->first();
         // dd($article->author());
@@ -808,6 +820,18 @@ class HomeController extends Controller
      */
     public function newsDetail($slug)
     {
+        // Normalisasi slug duplikat (misal: ...-2) yang identik dengan artikel utama
+        if (preg_match('/^(.*)-(\d+)$/', $slug, $matches)) {
+            $baseSlug = $matches[1];
+            $baseNews = News::where('slug', $baseSlug)->where('status', 'published')->first();
+            if ($baseNews) {
+                $currentNews = News::where('slug', $slug)->first();
+                if (!$currentNews || trim($currentNews->title) === trim($baseNews->title)) {
+                    return redirect()->route('news.detail', ['slug' => $baseSlug], 301);
+                }
+            }
+        }
+
         $news = News::with('author')->where('slug', $slug)
             ->where('status', 'published')
             ->first();

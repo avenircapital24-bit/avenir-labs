@@ -11644,20 +11644,21 @@ function getFilingReleaseDate(pStr) {
   if (match) {
     const yr = parseInt('20' + match[1], 10);
     const q = parseInt(match[2], 10);
-    if (q === 1) return Date.parse(`${yr}-03-31`);
-    if (q === 2) return Date.parse(`${yr}-06-30`);
-    if (q === 3) return Date.parse(`${yr}-09-30`);
-    if (q === 4) return Date.parse(`${yr}-12-31`);
+    // Point-in-Time OJK Filing Lag: Laporan resmi BEI terbit setelah akhir periode pembukuan
+    if (q === 1) return Date.parse(`${yr}-04-30`);        // Q1 rilis akhir April (+30 hari)
+    if (q === 2) return Date.parse(`${yr}-07-31`);        // Q2 rilis akhir Juli (+31 hari)
+    if (q === 3) return Date.parse(`${yr}-10-31`);        // Q3 rilis akhir Oktober (+31 hari)
+    if (q === 4) return Date.parse(`${yr + 1}-03-31`);    // Q4 Audited rilis 31 Maret tahun berikutnya (+90 hari audit)
   }
   let d = Date.parse(pStr);
   if (!isNaN(d)) {
     let dtObj = new Date(d);
     let m = dtObj.getMonth() + 1;
     let y = dtObj.getFullYear();
-    if (m <= 3) return Date.parse(`${y}-03-31`);
-    if (m <= 6) return Date.parse(`${y}-06-30`);
-    if (m <= 9) return Date.parse(`${y}-09-30`);
-    return Date.parse(`${y}-12-31`);
+    if (m <= 3) return Date.parse(`${y}-04-30`);
+    if (m <= 6) return Date.parse(`${y}-07-31`);
+    if (m <= 9) return Date.parse(`${y}-10-31`);
+    return Date.parse(`${y + 1}-03-31`);
   }
   return Date.now();
 }
@@ -11813,17 +11814,42 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
     
     let activeVal = null;
     if (avail.length > 0) {
-      let k = avail.length - 1;
-      while (k >= 0 && avail[k].t > dt) k--;
-      if (k >= 0) {
-        if (metricKey === 'pe' || metricKey === 'per') activeVal = avail[k].eps;
-        else if (metricKey === 'pb' || metricKey === 'pbv') activeVal = avail[k].bv;
-        else if (metricKey === 'ps') activeVal = avail[k].sl;
+      if (dt <= avail[0].t) {
+        if (metricKey === 'pe' || metricKey === 'per') activeVal = (!avail[0].isLoss && avail[0].eps > 0) ? avail[0].eps : null;
+        else if (metricKey === 'pb' || metricKey === 'pbv') activeVal = (avail[0].bv > 0) ? avail[0].bv : null;
+        else if (metricKey === 'ps') activeVal = (avail[0].sl > 0) ? avail[0].sl : null;
       } else {
-        // Back-fill historis dari laporan kuartal pertama yang tersedia agar garis masa lampau tidak terpotong
-        if (metricKey === 'pe' || metricKey === 'per') activeVal = avail[0].eps;
-        else if (metricKey === 'pb' || metricKey === 'pbv') activeVal = avail[0].bv;
-        else if (metricKey === 'ps') activeVal = avail[0].sl;
+        let k = 0;
+        while (k + 1 < avail.length && avail[k + 1].t <= dt) k++;
+
+        const a0 = avail[k];
+        const a1 = (k + 1 < avail.length) ? avail[k + 1] : null;
+
+        let v0 = null, v1 = null;
+        if (metricKey === 'pe' || metricKey === 'per') {
+          v0 = (!a0.isLoss && a0.eps > 0) ? a0.eps : null;
+          v1 = (a1 && !a1.isLoss && a1.eps > 0) ? a1.eps : null;
+        } else if (metricKey === 'pb' || metricKey === 'pbv') {
+          v0 = (a0.bv > 0) ? a0.bv : null;
+          v1 = (a1 && a1.bv > 0) ? a1.bv : null;
+        } else if (metricKey === 'ps') {
+          v0 = (a0.sl > 0) ? a0.sl : null;
+          v1 = (a1 && a1.sl > 0) ? a1.sl : null;
+        }
+
+        // Rolling Linear Transition: Mengalirkan pembagi secara kontinu antar kuartal
+        // guna mengeliminasi lonjakan siku-siku 90 derajat yang abnormal
+        if (v0 !== null) {
+          if (v1 !== null && a1) {
+            const span = (a1.t - a0.t) || 1;
+            const frac = Math.max(0, Math.min(1, (dt - a0.t) / span));
+            activeVal = v0 + (v1 - v0) * frac;
+          } else {
+            activeVal = v0;
+          }
+        } else {
+          activeVal = null;
+        }
       }
     }
     
@@ -12060,9 +12086,12 @@ function drawValuation(code) {
 
   // Absolute & Cyclical Valuation Guardrails: Saham terdiskon atau di bawah rata-rata sektor tidak boleh dicap "Mahal"
   if (valStatus === 'Mahal') {
-    if (M === 'pb' && cur != null && cur <= 0.75) {
-      valStatus = 'Wajar';
-      statusCol = '#d9b46c';
+    if (M === 'pb' && cur != null) {
+      const refBenchPb = (subLatestVal != null && subLatestVal > 0) ? subLatestVal : ((secLatestVal != null && secLatestVal > 0) ? secLatestVal : 1.30);
+      if (cur <= 1.05 || cur <= refBenchPb) {
+        valStatus = 'Wajar';
+        statusCol = '#d9b46c';
+      }
     } else if (M === 'ps' && cur != null && cur <= 0.60) {
       valStatus = 'Wajar';
       statusCol = '#d9b46c';

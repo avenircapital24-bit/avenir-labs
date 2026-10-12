@@ -37,6 +37,41 @@ class FinancialScalingService
         if ($unitLower !== '') {
             // Satuan Penuh Rupiah (Full IDR)
             if (in_array($unitLower, ['full', 'rupiah', 'idr', 'satuan penuh', 'satuan', 'rp', 'full rupiah'], true)) {
+                // Cross-check: Banyak emiten IDX salah melabeli unit sebagai 'full', padahal aslinya dilaporkan dalam
+                // Jutaan IDR (1e3), Ribuan IDR (1e6), atau Miliar IDR (1.0).
+                // Contoh: BBCA aset 1.660.579.336 (1.66e9) adalah Jutaan IDR (1.660 Triliun / 1.660.579 Miliar),
+                // ASII aset 514.517 adalah Miliar IDR (514 Triliun), ANTM aset 61.272.871 adalah Jutaan IDR (61 Triliun).
+                if ($expectedCapOrEquity !== null && $expectedCapOrEquity > 0 && $anchorVal > 0) {
+                    $candidates = [1.0, 1e3, 1e6, 1e9];
+                    $bestScale = 1e9;
+                    $bestScore = PHP_FLOAT_MAX;
+                    foreach ($candidates as $cand) {
+                        $val = $anchorVal / $cand;
+                        $ratio = $val / $expectedCapOrEquity;
+                        if ($ratio > 0) {
+                            // Rasio aset terhadap ekuitas umumnya berkisar 0.5x s.d. 15.0x
+                            // Penalti berat jika rasio < 0.2 (aset terlalu kerdil) atau > 50.0 (aset meledak)
+                            $score = ($ratio < 0.2) 
+                                ? (100.0 / $ratio) 
+                                : (($ratio > 50.0) ? ($ratio * 10.0) : abs(log($ratio)));
+                            if ($score < $bestScore) {
+                                $bestScore = $score;
+                                $bestScale = $cand;
+                            }
+                        }
+                    }
+                    return $bestScale;
+                }
+
+                if ($anchorVal > 0 && $anchorVal < 1e9) {
+                    if ($anchorVal >= 1e5) {
+                        return 1e3; // Angka puluhan/ratusan juta (misal 31.000.000) adalah Jutaan IDR
+                    } elseif ($anchorVal >= 1e3) {
+                        return 1e3; // Aslinya Jutaan IDR
+                    } else {
+                        return 1.0; // Aslinya Miliar IDR
+                    }
+                }
                 return 1e9; // 1 Miliar = 1.000.000.000 Rupiah Penuh
             }
 
@@ -176,12 +211,12 @@ class FinancialScalingService
                     $valInBillion = ($rowScale > 0) ? ($f / $rowScale) : $f;
 
                     // Guardrail Anti-Overscale 1000x:
-                    // Jika nilai Aset / Revenue > 50.000 Miliar (50 Triliun) untuk emiten berkapitalisasi < 20.000 Miliar (< 20 T),
-                    // ATAU jika nilai > 30x dari expectedCapOrEquity dan > 5.000 Miliar,
+                    // Jika nilai Aset / Revenue > 100.000 Miliar (100 Triliun) untuk emiten berkapitalisasi < 20.000 Miliar (< 20 T),
+                    // ATAU jika nilai > 100x dari expectedCapOrEquity dan > 25.000 Miliar,
                     // ini adalah anomali pembagi salah skala 1000x ("ratusan M jadi ratusan T"). Otomatis koreksi dengan bagi 1000!
                     if (in_array($fld, ['total_assets', 'revenue', 'gross_profit'], true)) {
                         if ($expectedCapOrEquity !== null && $expectedCapOrEquity < 20000.0) {
-                            if (abs($valInBillion) > 50000.0 || (abs($valInBillion) > 5000.0 && abs($valInBillion) > ($expectedCapOrEquity * 30.0))) {
+                            if (abs($valInBillion) > 100000.0 || (abs($valInBillion) > 25000.0 && abs($valInBillion) > ($expectedCapOrEquity * 100.0))) {
                                 $valInBillion = $valInBillion / 1000.0;
                             }
                         }
@@ -231,8 +266,12 @@ class FinancialScalingService
     public static function auditSanity(string $ticker, ?float $marketCapBillion, ?float $assetsBillion, ?float $revenueBillion): array
     {
         $issues = [];
-        $bigCapExceptions = ['BBCA', 'BBRI', 'BMRI', 'BBNI', 'TLKM', 'ASII', 'BYAN', 'ADRO', 'BREN', 'AMMN', 'TPIA'];
-        $isBigCap = in_array(strtoupper($ticker), $bigCapExceptions, true);
+        $bigCapExceptions = [
+            'BBCA', 'BBRI', 'BMRI', 'BBNI', 'TLKM', 'ASII', 'BYAN', 'ADRO', 'BREN', 'AMMN', 'TPIA',
+            'AADI', 'AMRT', 'ANTM', 'BBTN', 'BDMN', 'BJBR', 'BJTM', 'BNII', 'BNLI', 'PNBN', 'NISP', 'BRIS', 'MEGA'
+        ];
+        $isBigCap = in_array(strtoupper($ticker), $bigCapExceptions, true)
+            || ($marketCapBillion !== null && $marketCapBillion >= 20000.0);
 
         // 1. Cek Apakah Aset Meledak Jadi Ratusan Triliun pada Emiten Kecil/Menengah
         if ($assetsBillion !== null && $assetsBillion > 100000.0 && !$isBigCap) {

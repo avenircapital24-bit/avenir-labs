@@ -40,7 +40,7 @@
             $jsonLd = $meta['json_ld'] ?? null;
 
             // Robots directive resolution
-            $isPrivatePath = request()->is('admin*') || request()->is('dashboard') || request()->is('profile*') || request()->is('watchlist*') || request()->is('mitra/dashboard*');
+            $isPrivatePath = request()->is('admin*') || request()->is('dashboard*') || request()->is('profile*') || request()->is('watchlist*') || request()->is('mitra/dashboard*') || request()->is('desk-brief*') || request()->is('avenir-terminal*') || request()->is('market*') || request()->is('bookmarks*') || request()->is('tersimpan*');
             $robotsContent = !empty($meta['robots']) 
                 ? $meta['robots'] 
                 : ($isPrivatePath ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1');

@@ -10,31 +10,46 @@ Disallow: /*{search_term_string}*
 Disallow: /*?q=*
 Disallow: /*?category=*
 Disallow: /*?sort=*
+Disallow: /desk-brief/
+Disallow: /avenir-terminal
+Disallow: /market
+Disallow: /bookmarks
+Disallow: /tersimpan
 
 # AI & LLM Search Crawlers (Generative Engine Optimization - GEO)
 User-agent: GPTBot
 Allow: /
 Disallow: /admin/
 Disallow: /api/
+Disallow: /desk-brief/
+Disallow: /avenir-terminal
 
 User-agent: PerplexityBot
 Allow: /
 Disallow: /admin/
 Disallow: /api/
+Disallow: /desk-brief/
+Disallow: /avenir-terminal
 
 User-agent: ClaudeBot
 Allow: /
 Disallow: /admin/
 Disallow: /api/
+Disallow: /desk-brief/
+Disallow: /avenir-terminal
 
 User-agent: Google-Extended
 Allow: /
 Disallow: /admin/
 Disallow: /api/
+Disallow: /desk-brief/
+Disallow: /avenir-terminal
 
 User-agent: Applebot-Extended
 Allow: /
 Disallow: /admin/
 Disallow: /api/
+Disallow: /desk-brief/
+Disallow: /avenir-terminal
 
 Sitemap: https://researchavenir.com/sitemap.xml
