@@ -211,7 +211,7 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
         <div class="flex min-h-[390px] flex-col justify-center px-4 py-12 sm:px-6 sm:py-16 lg:min-h-[520px] lg:px-12 lg:py-20">
           <p class="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-brand-emerald">Research Desk</p>
           <h1 class="mt-4 max-w-[9ch] text-[clamp(3rem,7vw,6.6rem)] font-black leading-[0.88] tracking-[-0.065em]">
-            Riset yang terukur.
+            Riset yang Terukur.
           </h1>
           <p class="mt-6 max-w-[52ch] text-[15px] leading-7 text-brand-muted">
             Tesis investasi, valuasi, dan risiko emiten Indonesia yang dapat Anda uji kembali.
@@ -253,11 +253,11 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
       <section class="grid border-b border-brand-border sm:grid-cols-3" aria-label="Ringkasan katalog">
         <div class="border-b border-brand-border px-5 py-5 sm:border-b-0 sm:border-r lg:px-8">
           <strong class="font-mono text-2xl font-black">{{ researches.length }}</strong>
-          <span class="ml-2 text-xs text-brand-muted">laporan tersedia</span>
+          <span class="ml-2 text-xs text-brand-muted">laporan Tersedia</span>
         </div>
         <div class="border-b border-brand-border px-5 py-5 sm:border-b-0 sm:border-r lg:px-8">
           <strong class="font-mono text-2xl font-black">{{ totalPremium }}</strong>
-          <span class="ml-2 text-xs text-brand-muted">laporan premium</span>
+          <span class="ml-2 text-xs text-brand-muted">laporan Premium</span>
         </div>
         <div class="px-5 py-5 lg:px-8">
           <strong class="font-mono text-2xl font-black">{{ uniqueSectors.length - 1 }}</strong>
@@ -267,7 +267,7 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
 
       <section id="research-catalog" class="scroll-mt-36 px-4 py-10 sm:px-6 sm:py-14 lg:px-12 lg:py-20">
         <div class="mb-8 max-w-[680px]">
-          <h2 class="text-[clamp(2rem,4vw,3.8rem)] font-black leading-none tracking-[-0.055em]">Katalog riset</h2>
+          <h2 class="text-[clamp(2rem,4vw,3.8rem)] font-black leading-none tracking-[-0.055em]">Katalog Riset</h2>
           <p class="mt-4 max-w-[56ch] text-sm leading-6 text-brand-muted">Cari berdasarkan emiten, sektor, rekomendasi, jenis laporan, analis, atau tahun terbit.</p>
         </div>
 
@@ -299,7 +299,7 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
               </span>
             </label>
             <label class="grid min-w-0 gap-2">
-              <span class="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-brand-muted">Jenis laporan</span>
+              <span class="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-brand-muted">Jenis Laporan</span>
               <span class="relative block min-w-0">
                 <select v-model="selectedType" class="h-11 w-full min-w-0 appearance-none border border-brand-border bg-brand-paper px-3 pr-10 text-sm text-brand-ink outline-none transition-colors focus:border-brand-emerald focus:ring-2 focus:ring-brand-emerald/20">
                   <option v-for="option in uniqueTypes" :key="option">{{ option }}</option>
@@ -336,7 +336,7 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
           <div id="research-results" class="min-w-0 scroll-mt-36">
             <div class="grid gap-4 border-b-2 border-brand-ink pb-4 sm:flex sm:items-end sm:justify-between">
               <div>
-                <h3 class="text-[clamp(1.5rem,3vw,2.5rem)] font-black leading-none tracking-[-0.045em]">Semua laporan</h3>
+                <h3 class="text-[clamp(1.5rem,3vw,2.5rem)] font-black leading-none tracking-[-0.045em]">Semua Laporan</h3>
                 <p class="mt-2 font-mono text-[10px] text-brand-muted">{{ filteredResearches.length }} hasil ditemukan</p>
               </div>
               <div class="flex min-w-0 items-center justify-between gap-3 sm:justify-end">
@@ -388,7 +388,7 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
             </div>
 
             <div v-else class="border-b border-brand-border py-16 text-center">
-              <h3 class="text-xl font-black">Laporan tidak ditemukan</h3>
+              <h3 class="text-xl font-black">Laporan Tidak Ditemukan</h3>
               <p class="mt-2 text-sm text-brand-muted">Ubah kata pencarian atau kosongkan filter untuk melihat katalog.</p>
               <button type="button" class="mt-5 border border-brand-ink px-5 py-3 text-xs font-bold hover:bg-brand-ink hover:text-brand-paper" @click="resetFilters">Reset filter</button>
             </div>
@@ -408,7 +408,7 @@ watch([searchQuery, selectedSector, selectedRec, selectedType, selectedAnalyst, 
 
           <aside class="min-w-0 lg:sticky lg:top-32 lg:self-start" aria-label="Ringkasan dan akses premium">
             <section class="border-t-4 border-brand-ink pb-7 pt-4">
-              <h3 class="text-xl font-black tracking-[-0.03em]">Sektor teratas</h3>
+              <h3 class="text-xl font-black tracking-[-0.03em]">Sektor Teratas</h3>
               <div class="mt-4 flex flex-wrap gap-2">
                 <button v-for="sector in topSectors" :key="sector.name" type="button" class="inline-flex min-h-9 items-center gap-2 border px-3 font-mono text-[10px] font-bold transition-colors" :class="selectedSector === sector.name ? 'border-brand-ink bg-brand-ink text-brand-paper' : 'border-brand-border text-brand-ink hover:border-brand-emerald hover:text-brand-emerald'" @click="selectSector(sector.name)">
                   {{ sector.name }}

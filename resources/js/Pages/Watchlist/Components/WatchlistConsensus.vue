@@ -113,7 +113,14 @@
                 </div>
 
                 <div class="ks" v-if="st.matched_screeners?.length">
-                    {{ st.matched_screeners.slice(0, 3).join(' · ') }}{{ st.matched_screeners.length > 3 ? ` · +${st.matched_screeners.length - 3}` : '' }}
+                    <span
+                        v-for="(name, i) in st.matched_screeners.slice(0, 3)"
+                        :key="i"
+                        class="ks-chip"
+                        :class="getTierClass(name)"
+                    >
+                        {{ name }}
+                    </span>
                 </div>
             </div>
         </div>
@@ -161,7 +168,14 @@
                         </template>
                     </div>
                     <div class="ks" v-if="st.matched_screeners?.length">
-                        {{ st.matched_screeners.slice(0, 3).join(' · ') }}
+                        <span
+                            v-for="(name, i) in st.matched_screeners.slice(0, 3)"
+                            :key="i"
+                            class="ks-chip"
+                            :class="getTierClass(name)"
+                        >
+                            {{ name }}
+                        </span>
                     </div>
                 </div>
             </div>
@@ -172,6 +186,46 @@
 <script setup>
 import { computed } from 'vue';
 import WatchlistConsensusCard from './WatchlistConsensusCard.vue';
+
+// Mapping nama screener → tier (1=kuat, 2=netral, 3=peringatan)
+// Tier kuat (hijau kalau bukan warning)
+const SCREENER_TIER = {
+  'Quiet Volume Strong Close':        1,
+  'Wide Range Quiet Frequency':       1,
+  'Calm Day Near High':               1,
+  'Resistance Breakout on Volume':    1,
+  'Volatile Resistance Breakout':     1,
+  'Bid Pressure + Foreign Inflow':    1,
+  'Frequency Dry Up on Weakness':     1,
+  'Compounding Earnings Growth':      1,
+  'Cash-Backed High Return':          1,
+  'Mid Cap Growth at Fair Value':     1,
+  'Volume Build-Up with Bid Support': 2,
+  'Far Above MA20':                   2,
+  'Defensive Value Screen':           2,
+  'Durable Return on Equity':         2,
+  'Cheap High Return on Capital':     2,
+  'Growth at Reasonable Price':       2,
+};
+
+// Screener peringatan (sama dengan is_warning di backend)
+const SCREENER_WARN = {
+  'Overextended Spike':    true,
+  'Oversold Below MA20':   true,
+  'Earnings Without Cash': true,
+  'Heavy Balance Sheet':   true,
+  'Shrinking Earnings':    true,
+};
+
+// Logika SAMA PERSIS dengan modal:
+//  - warning            → kuning (tier-3)
+//  - tier 1 non-warning → hijau  (tier-1)
+//  - sisanya            → netral (tier-2)
+const getTierClass = (name) => {
+  if (SCREENER_WARN[name]) return 'tier-3';
+  const t = SCREENER_TIER[name] ?? 2;
+  return t === 1 ? 'tier-1' : 'tier-2';
+};
 
 const props = defineProps({
     mode: {
@@ -299,7 +353,7 @@ const hasConsensus = computed(() =>
 
 .kwrap {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(212px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
     gap: 11px;
     margin-bottom: 6px;
 }
@@ -430,12 +484,46 @@ const hasConsensus = computed(() =>
 }
 
 .ks {
-    font-size: 12px;
-    color: #7C7C76;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
     margin-top: 8px;
     line-height: 1.5;
     border-top: 1px solid #242424;
     padding-top: 7px;
+}
+
+.ks-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.4;
+    border-radius: 4px;
+    border: 1px solid transparent;
+    white-space: nowrap;
+}
+
+/* Tier 1 — peluang kuat */
+.ks-chip.tier-1 {
+    background: rgba(70, 196, 110, 0.12);
+    border-color: #2E9E55;
+    color: #46C46E;
+}
+
+/* Tier 2 — netral */
+.ks-chip.tier-2 {
+    background: #101010;
+    border-color: #2E2E2E;
+    color: #B6B6B0;
+}
+
+/* Tier 3 — peringatan */
+.ks-chip.tier-3 {
+    background: rgba(217, 155, 62, 0.12);
+    border-color: rgba(217, 155, 62, 0.32);
+    color: #D99B3E;
 }
 
 .kout {

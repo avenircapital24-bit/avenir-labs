@@ -538,7 +538,9 @@ watch(() => props.research.content, enhanceContent);
             <!-- Comments Section -->
             <section id="research-comments" class="comments-section" aria-labelledby="comments-title">
               <div class="comments-heading">
-                <div><p class="font-mono text-[10px] font-bold uppercase tracking-[.12em] text-brand-emerald">Diskusi pembaca</p><h2 id="comments-title" class="mt-2 text-[clamp(1.6rem,6vw,2.25rem)] font-black leading-none tracking-[-.05em]">Komentar</h2></div>
+                <div>
+                  <p class="font-mono text-[10px] font-bold uppercase tracking-[.12em] text-brand-emerald">Diskusi pembaca</p>
+                  <h2 id="comments-title" class="mt-2 text-[clamp(1.6rem,6vw,2.25rem)] font-black leading-none tracking-[-.05em]">Komentar</h2></div>
                 <div class="comments-count" :aria-label="`${research.comments_count ?? 0} komentar`"><MessageCircle :size="16" /><strong>{{ research.comments_count ?? 0 }}</strong><span>komentar</span></div>
               </div>
               <form v-if="isLoggedIn" class="comment-form" @submit.prevent="submitComment">
