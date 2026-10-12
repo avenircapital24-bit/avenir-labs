@@ -126,10 +126,15 @@ class StockSummaryImport implements ToModel, WithHeadingRow, WithBatchInserts, W
                 } else {
                     $this->upload->update(['status' => 'completed']);
                     try {
+                        $tradingDateStr = $this->upload->trading_date ? Carbon::parse($this->upload->trading_date)->toDateString() : date('Y-m-d');
+                        \Illuminate\Support\Facades\Artisan::call('broker:sync-from-invezgo', [
+                            '--date' => $tradingDateStr,
+                            '--market' => 'RG',
+                        ]);
                         \Illuminate\Support\Facades\Artisan::call('terminal:build-data');
                         \Illuminate\Support\Facades\Artisan::call('watchlist:calculate');
                     } catch (\Throwable $e) {
-                        \Illuminate\Support\Facades\Log::error('Error building terminal/watchlist data after EOD import: ' . $e->getMessage());
+                        \Illuminate\Support\Facades\Log::error('Error sync broker/building terminal/watchlist data after EOD import: ' . $e->getMessage());
                     }
                 }
             },

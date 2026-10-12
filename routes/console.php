@@ -46,16 +46,37 @@ Schedule::command('deskbrief:rebuild-foreign-flow')
     ->timezone('Asia/Jakarta')
     ->when($isTradingDay);
 
-// 4. Sync Broker Summary dari Invezgo API otomatis setiap hari kerja jam 18:30 WIB
+// Helper pengecekan kebutuhan sync broker summary: hanya jalankan jika EOD sudah ada & broker belum ada
+$needsBrokerSync = function () {
+    $today = now()->timezone('Asia/Jakarta')->toDateString();
+    $hasEod = \Illuminate\Support\Facades\DB::table('stock_prices')
+        ->where('date', $today)
+        ->where('volume', '>', 0)
+        ->exists();
+    if (!$hasEod) {
+        return false;
+    }
+    // Cek apakah broker summary hari ini sudah ada
+    return !\Illuminate\Support\Facades\DB::table('broker_summaries')
+        ->where('date', $today)
+        ->exists();
+};
+
+// 4. Sync Broker Summary dari Invezgo API otomatis setiap hari kerja (18:30 - 21:00 WIB dengan retry window)
 Schedule::command('broker:sync-from-invezgo', [
     '--date' => now()->timezone('Asia/Jakarta')->toDateString(),
     '--market' => 'RG'
 ])
     ->weekdays()
-    ->at('18:30')
+    ->everyFifteenMinutes()
+    ->between('18:30', '21:00')
     ->timezone('Asia/Jakarta')
-    ->when($isTradingDay)
+    ->when($needsBrokerSync)
     ->withoutOverlapping()
+    ->after(function () {
+        // Setelah broker summary berhasil di-sync, otomatis rebuild tab flow terminal
+        \Illuminate\Support\Facades\Artisan::call('terminal:build-data', ['--tab' => 'flow']);
+    })
     ->runInBackground();
 
 // 5. Rebuild Avenir Terminal dataset (Senin-Jumat jam 19:00 WIB, hanya jika hari bursa aktif)
