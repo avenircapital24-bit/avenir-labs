@@ -63,16 +63,16 @@ const year = new Date().getFullYear();
           <p class="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-slate-900 dark:text-slate-200">Market</p>
           <ul class="mt-5 space-y-3 text-[13px] leading-5">
             <li>
-                <Link href="/desk-brief/ownership-intelligence" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Ownership Intel</Link>
+                <Link href="/desk-brief/ownership-intelligence" rel="nofollow" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Ownership Intel</Link>
             </li>
             <li>
-                <Link href="/avenir-terminal" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Avenir Terminal</Link>
+                <Link href="/avenir-terminal" rel="nofollow" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Avenir Terminal</Link>
             </li>
             <li>
-                <Link href="/desk-brief" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Desk Brief</Link>
+                <Link href="/desk-brief" rel="nofollow" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Desk Brief</Link>
             </li>
             <li>
-                <Link href="/desk-brief/watchlist" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Watchlist</Link>
+                <Link href="/desk-brief/watchlist" rel="nofollow" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Watchlist</Link>
             </li>
           </ul>
         </div>

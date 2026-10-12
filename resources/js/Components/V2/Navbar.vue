@@ -78,10 +78,10 @@ const primaryLinks = [
   { label: 'Berita', href: '/news', key: 'news' },
   { label: 'Artikel', href: '/artikel', key: 'articles' },
   { label: 'Riset', href: '/katalog', key: 'research' },
-  { label: 'Desk Brief', href: '/desk-brief', key: 'desk-brief' },
-  { label: 'Watchlist', href: '/desk-brief/watchlist', key: 'watchlist' },
-  { label: 'Ownership', href: '/desk-brief/ownership-intelligence', key: 'ownership' },
-  { label: 'Terminal', href: '/avenir-terminal', key: 'terminal' },
+  { label: 'Desk Brief', href: '/desk-brief', key: 'desk-brief', rel: 'nofollow' },
+  { label: 'Watchlist', href: '/desk-brief/watchlist', key: 'watchlist', rel: 'nofollow' },
+  { label: 'Ownership', href: '/desk-brief/ownership-intelligence', key: 'ownership', rel: 'nofollow' },
+  { label: 'Terminal', href: '/avenir-terminal', key: 'terminal', rel: 'nofollow' },
 ];
 
 const companyLinks = [
@@ -223,6 +223,7 @@ onBeforeUnmount(() => {
           v-for="item in primaryLinks"
           :key="item.key"
           :href="item.href"
+          :rel="item.rel"
           class="relative whitespace-nowrap py-2 text-[12px] font-bold leading-none text-brand-nav transition-colors hover:text-brand-ink xl:text-[13px]"
           :class="props.active === item.key ? 'text-brand-ink after:absolute after:inset-x-0 after:-bottom-[22px] after:h-[3px] after:bg-brand-emerald' : ''"
           :aria-current="props.active === item.key ? 'page' : undefined"
@@ -359,6 +360,7 @@ onBeforeUnmount(() => {
         v-for="item in primaryLinks"
         :key="`mobile-${item.key}`"
         :href="item.href"
+        :rel="item.rel"
         class="flex min-h-12 items-center border-b border-brand-border text-[15px] font-bold transition-colors hover:text-brand-emerald"
         :class="props.active === item.key ? 'text-brand-emerald' : 'text-brand-ink'"
         :aria-current="props.active === item.key ? 'page' : undefined"

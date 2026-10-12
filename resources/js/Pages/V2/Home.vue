@@ -613,7 +613,7 @@ const handleActivateTrial = () => {
                   <h3 class="mt-5 text-[24px] font-black leading-[1.02] tracking-[-0.035em] text-brand-ink dark:text-white">Avenir Terminal</h3>
                   <p class="mt-4 max-w-[35ch] text-[14px] leading-6 text-brand-muted dark:text-[#9ca3af]">Finansial historis, valuasi peers, dan model DCF, PBV, serta PE dalam satu ruang kerja.</p>
                 </div>
-                <Link href="/avenir-terminal" class="mt-8 inline-flex items-center gap-2 text-[12px] font-mono font-bold text-brand-emerald hover:underline dark:text-emerald-400">
+                <Link href="/avenir-terminal" rel="nofollow" class="mt-8 inline-flex items-center gap-2 text-[12px] font-mono font-bold text-brand-emerald hover:underline dark:text-emerald-400">
                   Buka terminal
                   <ArrowRight :size="14" aria-hidden="true" />
                 </Link>
