@@ -121,6 +121,14 @@
                     >
                         {{ name }}
                     </span>
+
+                    <span
+                        v-if="st.matched_screeners.length > 3"
+                        class="ks-chip ks-more"
+                        :title="'+' + (st.matched_screeners.length - 3) + ' screener lainnya'"
+                    >
+                        +{{ st.matched_screeners.length - 3 }}
+                    </span>
                 </div>
             </div>
         </div>
@@ -175,6 +183,14 @@
                             :class="getTierClass(name)"
                         >
                             {{ name }}
+                        </span>
+
+                        <span
+                            v-if="st.matched_screeners.length > 3"
+                            class="ks-chip ks-more"
+                            :title="'+' + (st.matched_screeners.length - 3) + ' screener lainnya'"
+                        >
+                            +{{ st.matched_screeners.length - 3 }}
                         </span>
                     </div>
                 </div>
