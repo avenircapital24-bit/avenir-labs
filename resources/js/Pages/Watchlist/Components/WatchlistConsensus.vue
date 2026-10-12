@@ -299,7 +299,7 @@ const hasConsensus = computed(() =>
 
 .kwrap {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(212px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
     gap: 11px;
     margin-bottom: 6px;
 }

@@ -177,7 +177,7 @@ const loadMore = () => { visibleCount.value += 6; };
 
       <section class="px-4 py-10 sm:px-6 sm:py-14 lg:px-12 lg:py-20" aria-labelledby="featured-title">
         <div class="mb-7 flex items-end justify-between gap-4 border-b-2 border-brand-ink pb-4">
-          <h2 id="featured-title" class="text-[clamp(1.8rem,3.5vw,3.4rem)] font-black leading-none tracking-[-0.055em]">Bacaan pilihan</h2>
+          <h2 id="featured-title" class="text-[clamp(1.8rem,3.5vw,3.4rem)] font-black leading-none tracking-[-0.055em]">Bacaan Pilihan</h2>
           <span class="font-mono text-[11px] text-brand-muted">{{ filteredArticles.length }} artikel</span>
         </div>
 
@@ -199,7 +199,7 @@ const loadMore = () => { visibleCount.value += 6; };
 
           <div class="grid content-start gap-0 border-t-4 border-brand-ink">
             <div class="flex items-baseline justify-between gap-4 border-b border-brand-border py-4">
-              <h3 class="text-lg font-black tracking-[-0.03em]">Dari meja editor</h3>
+              <h3 class="text-lg font-black tracking-[-0.03em]">Dari Meja Editor</h3>
               <span class="font-mono text-[10px] text-brand-muted">{{ editorialPicks.length }} pilihan</span>
             </div>
             <Link v-for="(article, index) in editorialPicks" :key="`editor-${article.id}`" :href="articleHref(article)" class="group grid grid-cols-[96px_minmax(0,1fr)] gap-4 border-b border-brand-border py-4">
@@ -223,7 +223,7 @@ const loadMore = () => { visibleCount.value += 6; };
           <div class="mb-8 border border-brand-border bg-brand-soft/35 p-4 sm:p-5">
             <div class="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-brand-border pb-4">
               <div>
-                <h2 class="text-base font-black tracking-[-0.02em]">Temukan artikel</h2>
+                <h2 class="text-base font-black tracking-[-0.02em]">Temukan Artikel</h2>
                 <p class="mt-1 text-xs text-brand-muted">Cari berdasarkan tema atau kata kunci yang sedang Anda pelajari.</p>
               </div>
               <span class="font-mono text-[10px] uppercase tracking-[0.08em] text-brand-muted">{{ activeFilterCount }} filter aktif</span>
@@ -262,7 +262,7 @@ const loadMore = () => { visibleCount.value += 6; };
           </div>
 
           <div class="flex items-end justify-between gap-4 border-b-2 border-brand-ink pb-4">
-            <h2 class="text-[clamp(1.6rem,3vw,2.5rem)] font-black leading-none tracking-[-0.045em]">Artikel terbaru</h2>
+            <h2 class="text-[clamp(1.6rem,3vw,2.5rem)] font-black leading-none tracking-[-0.045em]">Artikel Terbaru</h2>
             <span class="font-mono text-[10px] text-brand-muted" aria-live="polite">{{ recentArticles.length }} tampil</span>
           </div>
 
@@ -286,7 +286,7 @@ const loadMore = () => { visibleCount.value += 6; };
         <aside class="min-w-0 lg:sticky lg:top-24 lg:self-start" aria-label="Artikel populer dan akses premium">
           <section class="border-t-4 border-brand-ink pb-8 pt-4">
             <div class="flex items-baseline justify-between gap-3">
-              <h2 class="text-xl font-black tracking-[-0.03em]">Sedang dibaca</h2>
+              <h2 class="text-xl font-black tracking-[-0.03em]">Sedang Dibaca</h2>
               <BookOpen :size="16" class="text-brand-emerald" aria-hidden="true" />
             </div>
             <ol class="mt-3 divide-y divide-brand-border">
@@ -299,7 +299,7 @@ const loadMore = () => { visibleCount.value += 6; };
           </section>
 
           <section v-if="popularTopics.length" class="border-t-4 border-brand-ink py-6">
-            <h2 class="text-xl font-black tracking-[-0.03em]">Topik populer</h2>
+            <h2 class="text-xl font-black tracking-[-0.03em]">Topik Populer</h2>
             <div class="mt-4 flex flex-wrap gap-2">
               <button
                 v-for="topic in popularTopics"

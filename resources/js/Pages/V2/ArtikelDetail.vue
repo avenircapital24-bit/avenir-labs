@@ -254,7 +254,9 @@ watch(() => props.article.content, enhanceContent);
           </section>
           <section id="article-comments" class="comments-section" aria-labelledby="comments-title">
             <div class="comments-heading">
-              <div><p class="font-mono text-[10px] font-bold uppercase tracking-[.12em] text-brand-emerald">Diskusi pembaca</p><h2 id="comments-title" class="mt-2 text-[clamp(1.6rem,6vw,2.25rem)] font-black leading-none tracking-[-.05em]">Komentar</h2></div>
+              <div>
+                <p class="font-mono text-[10px] font-bold uppercase tracking-[.12em] text-brand-emerald">Diskusi pembaca</p>
+                <h2 id="comments-title" class="mt-2 text-[clamp(1.6rem,6vw,2.25rem)] font-black leading-none tracking-[-.05em]">Komentar</h2></div>
               <div class="comments-count" :aria-label="`${article.comments_count ?? 0} komentar`"><MessageCircle :size="16" /><strong>{{ article.comments_count ?? 0 }}</strong><span>komentar</span></div>
             </div>
             <form v-if="user" class="comment-form" @submit.prevent="submitComment">
@@ -270,7 +272,7 @@ watch(() => props.article.content, enhanceContent);
           </section>
           <aside v-if="relatedArticles.length" class="mt-12 border-t border-brand-border pt-8 lg:sticky lg:top-24 lg:mt-0 lg:self-start lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0" aria-labelledby="related-articles-title">
             <div class="flex items-end justify-between gap-4 border-b-2 border-brand-ink pb-4">
-              <h2 id="related-articles-title" class="text-2xl font-black leading-none tracking-[-.05em]">Artikel lainnya</h2>
+              <h2 id="related-articles-title" class="text-2xl font-black leading-none tracking-[-.05em]">Artikel Lainnya</h2>
               <span class="font-mono text-[10px] text-brand-muted">{{ relatedArticles.length }}</span>
             </div>
             <div class="divide-y divide-brand-border">

@@ -188,7 +188,7 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
 
       <section class="px-4 py-10 sm:px-6 sm:py-14 lg:px-12 lg:py-20" aria-labelledby="featured-title">
         <div class="mb-7 flex items-end justify-between gap-4 border-b-2 border-brand-ink pb-4">
-          <h2 id="featured-title" class="text-[clamp(1.8rem,3.5vw,3.4rem)] font-black leading-none tracking-[-0.055em]">Pilihan redaksi</h2>
+          <h2 id="featured-title" class="text-[clamp(1.8rem,3.5vw,3.4rem)] font-black leading-none tracking-[-0.055em]">Pilihan Redaksi</h2>
           <span class="font-mono text-[11px] text-brand-muted">{{ featuredNews.length }} berita</span>
         </div>
 
@@ -245,7 +245,7 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
           <div class="mb-8 border border-brand-border bg-brand-soft/35 p-4 sm:p-5">
             <div class="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-brand-border pb-4">
               <div>
-                <h2 class="text-base font-black tracking-[-0.02em]">Filter berita</h2>
+                <h2 class="text-base font-black tracking-[-0.02em]">Filter Berita</h2>
                 <p class="mt-1 text-xs text-brand-muted">Persempit berita berdasarkan topik, sumber, atau periode.</p>
               </div>
               <span class="font-mono text-[10px] uppercase tracking-[0.08em] text-brand-muted">{{ activeFilterCount }} filter aktif</span>
@@ -339,7 +339,7 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
         <aside class="min-w-0" aria-label="Ringkasan pasar dan berita populer">
           <section class="border-t-4 border-brand-ink pb-8 pt-4">
             <div class="flex items-baseline justify-between gap-3">
-              <h2 class="text-xl font-black tracking-[-0.03em]">Sentimen pasar</h2>
+              <h2 class="text-xl font-black tracking-[-0.03em]">Sentimen Pasar</h2>
               <span class="font-mono text-[10px] text-brand-muted">24 jam</span>
             </div>
             <p class="mt-3 text-sm leading-6 text-brand-muted">Ringkasan nada pemberitaan pasar Indonesia.</p>
@@ -386,7 +386,7 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
           </section>
 
           <section class="border-t-4 border-brand-ink py-6">
-            <div class="flex items-baseline justify-between gap-3"><h2 class="text-xl font-black tracking-[-0.03em]">Paling banyak dibaca</h2><span class="font-mono text-[10px] text-brand-muted">24 jam</span></div>
+            <div class="flex items-baseline justify-between gap-3"><h2 class="text-xl font-black tracking-[-0.03em]">Paling Banyak Dibaca</h2><span class="font-mono text-[10px] text-brand-muted">24 jam</span></div>
             <ol class="mt-3 divide-y divide-brand-border">
               <li v-for="(item, index) in mostRead" :key="item.id || index" class="grid grid-cols-[25px_1fr] gap-2 py-3">
                 <span class="font-mono text-[10px] font-bold text-brand-emerald">{{ String(index + 1).padStart(2, '0') }}</span>
@@ -396,7 +396,10 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
           </section>
 
           <section class="border-t-4 border-brand-ink py-6">
-            <div class="flex items-baseline justify-between gap-3"><h2 class="text-xl font-black tracking-[-0.03em]">Dalam pantauan</h2><Link href="/market" class="text-xs font-bold text-brand-emerald hover:underline">Buka market</Link></div>
+            <div class="flex items-baseline justify-between gap-3">
+              <h2 class="text-xl font-black tracking-[-0.03em]">Dalam Pantauan</h2>
+              <Link href="/market" class="text-xs font-bold text-brand-emerald hover:underline">Buka market</Link>
+            </div>
             <div class="mt-3 divide-y divide-brand-border">
               <a v-for="item in watchlistNews" :key="item.ticker" :href="item.source_url || (item.slug ? `/news/${item.slug}` : '/market')" class="grid grid-cols-[48px_1fr] gap-3 py-3 hover:text-brand-emerald">
                 <strong class="font-mono text-xs">{{ item.ticker }}</strong>
@@ -406,7 +409,7 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
           </section>
 
           <section v-if="trendingTickers.length" class="border-t-4 border-brand-ink py-6">
-            <h2 class="text-xl font-black tracking-[-0.03em]">Ticker ramai</h2>
+            <h2 class="text-xl font-black tracking-[-0.03em]">Ticker Ramai</h2>
             <div class="mt-4 flex flex-wrap gap-x-4 gap-y-2">
               <Link v-for="ticker in trendingTickers" :key="ticker" :href="`/market?search=${ticker}`" class="font-mono text-xs font-bold text-brand-emerald hover:underline">{{ ticker }}</Link>
             </div>
