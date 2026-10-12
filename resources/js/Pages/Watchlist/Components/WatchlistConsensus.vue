@@ -121,14 +121,6 @@
                     >
                         {{ name }}
                     </span>
-
-                    <span
-                        v-if="st.matched_screeners.length > 3"
-                        class="ks-chip ks-more"
-                        :title="'+' + (st.matched_screeners.length - 3) + ' screener lainnya'"
-                    >
-                        +{{ st.matched_screeners.length - 3 }}
-                    </span>
                 </div>
             </div>
         </div>
@@ -183,14 +175,6 @@
                             :class="getTierClass(name)"
                         >
                             {{ name }}
-                        </span>
-
-                        <span
-                            v-if="st.matched_screeners.length > 3"
-                            class="ks-chip ks-more"
-                            :title="'+' + (st.matched_screeners.length - 3) + ' screener lainnya'"
-                        >
-                            +{{ st.matched_screeners.length - 3 }}
                         </span>
                     </div>
                 </div>
@@ -540,6 +524,14 @@ const hasConsensus = computed(() =>
     background: rgba(217, 155, 62, 0.12);
     border-color: rgba(217, 155, 62, 0.32);
     color: #D99B3E;
+}
+
+.ks-chip.ks-more {
+    background: transparent;
+    border-color: #2E2E2E;
+    color: #7C7C76;
+    font-weight: 600;
+    cursor: help;
 }
 
 .kout {
