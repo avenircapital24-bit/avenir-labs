@@ -13341,24 +13341,37 @@ function drawBalance(code) {
       hd.innerHTML = k < 0 ? '<span class="ft-val">—</span>'
         : `<span class="ft-yoy" style="color:#4d9fff">Aset ${_fmtM(F.as[k])}</span>` +
           `<span class="ft-yoy" style="color:#22c98d">Liabilitas ${_fmtM(F.lb[k])}</span>` +
+          (ratio[k] != null ? `<span class="ft-yoy" style="color:#e0a940">Liab/Aset ${ratio[k].toFixed(1)}%</span>` : '') +
           `<span class="ft-lbl">${F.labels[k]}</span>`;
     };
     FCH._bs(null);
   } else if (FCH.bsM === 'eq') {
     FCH.bs.set(F.labels, [{ type: 'bar', data: F.eq, color: 'rgba(183,148,246,.85)', name: 'Ekuitas' }]);
-    FCH._bs = (idx) => { if (!hd) return; const k = (idx != null && F.eq[idx] != null) ? idx : li;
+    FCH._bs = (idx) => {
+      if (!hd) return;
+      const k = (idx != null && F.eq[idx] != null) ? idx : li;
+      const isNegative = (k >= 0 && F.eq[k] !== null && F.eq[k] < 0);
       hd.innerHTML = k < 0 ? '<span class="ft-val">—</span>'
-        : `<span class="ft-val">${_fmtM(F.eq[k])}</span><span class="ft-lbl">${F.labels[k]}</span>`; };
+        : `<span class="ft-val" style="color:${isNegative ? '#ff5c72' : 'inherit'}">${_fmtM(F.eq[k])}</span>` +
+          (isNegative ? '<span class="ft-yoy" style="color:#ff5c72">Defisiensi Modal</span>' : '') +
+          `<span class="ft-lbl">${F.labels[k]}</span>`;
+    };
     FCH._bs(null);
   } else {
     FCH.bs.set(F.labels, [{ type: 'line', data: F.der, color: '#e0a940', name: 'D/E' }]);
     const d = F.der[li];
-    FCH._bs = (idx) => { if (!hd) return; const k = (idx != null && F.der[idx] != null) ? idx : li;
+    FCH._bs = (idx) => {
+      if (!hd) return;
+      const k = (idx != null && (F.der[idx] != null || (F.eq && F.eq[idx] !== null))) ? idx : li;
       const x = F.der[k];
-      hd.innerHTML = x == null ? '<span class="ft-val">—</span>'
-        : `<span class="ft-val">${_nf(x)}×</span><span class="ft-yoy" style="color:${x > 3 ? '#ff5c72' : x > 1.5 ? '#e0a940' : '#22c98d'}">` +
-          (x > 3 ? 'utang jauh melebihi ekuitas' : x > 1.5 ? 'utang di atas ekuitas' : 'struktur modal konservatif') +
-          `</span><span class="ft-lbl">${F.labels[k]}</span>`; };
+      const isDeficiency = (x == null && F.eq && F.eq[k] !== null && F.eq[k] <= 0);
+      hd.innerHTML = isDeficiency
+        ? `<span class="ft-val" style="color:#ff5c72">N/A</span><span class="ft-yoy" style="color:#ff5c72">Defisiensi Modal (Ekuitas Negatif)</span><span class="ft-lbl">${F.labels[k]}</span>`
+        : (x == null ? '<span class="ft-val">—</span>'
+          : `<span class="ft-val">${_nf(x)}×</span><span class="ft-yoy" style="color:${x > 3 ? '#ff5c72' : x > 1.5 ? '#e0a940' : '#22c98d'}">` +
+            (x > 3 ? 'utang jauh melebihi ekuitas' : x > 1.5 ? 'utang di atas ekuitas' : 'struktur modal konservatif') +
+            `</span><span class="ft-lbl">${F.labels[k]}</span>`);
+    };
     FCH._bs(null);
   }
   if (nt) nt.innerHTML = `Neraca bersifat titik waktu, tidak diselisihkan &middot; ${F.labels[0]} – ${F.labels[F.labels.length - 1]} &middot; sumber IDX Financial Data and Ratio`;
