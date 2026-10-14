@@ -57,7 +57,7 @@ const seoImage = computed(() => {
     }
     return `https://researchavenir.com/${cleanImg}`;
   }
-  return 'https://researchavenir.com/images/hero_laptop.png';
+  return 'https://researchavenir.com/images/hero_laptop.webp';
 });
 
 const pageUrl = computed(() => {

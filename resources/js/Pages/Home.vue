@@ -74,21 +74,21 @@ const defaultInsight = [
     title: 'Outlook IHSG: Menguji Resistance 7,400, Apa Sinyalnya?',
     date: '15 Mei 2025',
     gradient: 'from-blue-950/60 to-emerald-950/60',
-    image: '/images/articles/outlook_ihsg.png',
+    image: '/images/articles/outlook_ihsg.webp',
     slug: 'outlook-ihsg'
   },
   {
     title: 'BI Tahan Suku Bunga, Stabilitas Rupiah Jadi Kunci',
     date: '14 Mei 2025',
     gradient: 'from-cyan-950/60 to-blue-950/60',
-    image: '/images/articles/rupiah_chart.png',
+    image: '/images/articles/rupiah_chart.webp',
     slug: 'bi-tahan-suku-bunga'
   },
   {
     title: 'Banking Sector: Kredit Tumbuh, NIM Masih Terjaga',
     date: '13 Mei 2025',
     gradient: 'from-teal-950/60 to-emerald-950/60',
-    image: '/images/articles/banking_sector.png',
+    image: '/images/articles/banking_sector.webp',
     slug: 'banking-sector-kredit'
   }
 ];
@@ -211,7 +211,7 @@ const headlinesPasar = computed(() => {
               "name": "Avenir Research",
               "url": "https://researchavenir.com",
               "logo": "https://researchavenir.com/favicon.png",
-              "image": "https://researchavenir.com/images/hero_laptop.png",
+              "image": "https://researchavenir.com/images/hero_laptop.webp",
               "description": "Platform riset ekuitas independen, analisis fundamental mendalam, data historis valuasi emiten BEI, dan intelijen pasar modal Indonesia.",
               "areaServed": {
                 "@type": "Country",
@@ -308,7 +308,7 @@ const headlinesPasar = computed(() => {
           <div class="hero-graphics">
             <div class="laptop-glow"></div>
             <div class="mockup-container">
-              <img src="/images/hero_laptop.png" alt="Avenir Terminal Mockup" class="laptop-img" />
+              <img src="/images/hero_laptop.webp" alt="Avenir Terminal Mockup" class="laptop-img" />
               <!-- Background stock chart animation decorative element -->
               <div class="chart-glow-vector">
                 <svg viewBox="0 0 400 200" fill="none" class="chart-svg">
