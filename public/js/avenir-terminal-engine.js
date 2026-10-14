@@ -13401,11 +13401,38 @@ function drawCashflow(code) {
   const rawCfi = Q.cfi_q || Q.cfi;
   const rawCff = Q.cff_q || Q.cff;
   const rawFcf = Q.fcf_q || Q.fcf;
+  const rawCapex = Q.capex_q || Q.capex;
 
   const cfo = cfTTM ? ((Q.cfo_ttm && Array.isArray(Q.cfo_ttm) && Q.cfo_ttm.length === L.length) ? Q.cfo_ttm : ttmSum(rawCfo)) : rawCfo;
   const cfi = cfTTM ? ((Q.cfi_ttm && Array.isArray(Q.cfi_ttm) && Q.cfi_ttm.length === L.length) ? Q.cfi_ttm : ttmSum(rawCfi)) : rawCfi;
   const cff = cfTTM ? ((Q.cff_ttm && Array.isArray(Q.cff_ttm) && Q.cff_ttm.length === L.length) ? Q.cff_ttm : ttmSum(rawCff)) : rawCff;
-  const fcf = cfTTM ? ((Q.fcf_ttm && Array.isArray(Q.fcf_ttm) && Q.fcf_ttm.length === L.length) ? Q.fcf_ttm : cfo.map((v, i) => (v == null || cfi[i] == null) ? null : Math.round((v + cfi[i]) * 100) / 100)) : (rawFcf || cfo.map((v, i) => (v == null || cfi[i] == null) ? null : Math.round((v + cfi[i]) * 100) / 100));
+
+  const computeFcf = (cfoArr, cfiArr, fcfArr, capexArr) => {
+    if (!cfoArr) return [];
+    return cfoArr.map((v, i) => {
+      if (v == null) return null;
+      const cfiVal = (cfiArr && cfiArr[i] != null) ? cfiArr[i] : null;
+      const capexVal = (capexArr && capexArr[i] != null) ? Math.abs(capexArr[i]) : null;
+      const rawF = (fcfArr && fcfArr[i] != null) ? fcfArr[i] : null;
+
+      if (capexVal != null && capexVal > 0) {
+        return Math.round((v - capexVal) * 100) / 100;
+      }
+      if (rawF != null && (cfiVal == null || Math.abs(rawF - v) > 0.01)) {
+        return rawF;
+      }
+      if (cfiVal != null) {
+        return Math.round((v + cfiVal) * 100) / 100;
+      }
+      return v;
+    });
+  };
+
+  const fcf = cfTTM
+    ? ((Q.fcf_ttm && Array.isArray(Q.fcf_ttm) && Q.fcf_ttm.length === L.length && Q.fcf_ttm.some((x, i) => x !== null && (cfo[i] == null || Math.abs(x - cfo[i]) > 0.01)))
+        ? Q.fcf_ttm
+        : computeFcf(cfo, cfi, Q.fcf_ttm, Q.capex_ttm || ttmSum(rawCapex)))
+    : computeFcf(cfo, cfi, rawFcf, rawCapex);
 
   let series, main, nama;
   if (FCH.cfM === 'cfo') { series = [{ type: 'bar', data: cfo, color: 'rgba(34,201,141,.8)' }]; main = cfo; nama = 'Arus kas operasi'; }
