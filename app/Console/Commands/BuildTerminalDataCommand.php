@@ -1003,7 +1003,21 @@ class BuildTerminalDataCommand extends Command
             $cffVal = $getStandaloneVal($f, 'financing_cash_flow');
             $capexVal = abs((float)($getStandaloneVal($f, 'capex') ?? 0));
 
-            $fcfVal = ($cfoVal !== null) ? round($cfoVal - ($capexVal ?? 0), 2) : $getStandaloneVal($f, 'free_cash_flow');
+            // Standar Stockbit & Analisis Saham Profesional:
+            // Free Cash Flow (FCF) = CFO - Capex
+            // Jika Capex eksplisit tidak tersedia atau 0, belanja modal tercermin dalam CFI (bertanda negatif untuk pengeluaran kas).
+            // FCF = CFO + CFI (ekuivalen CFO - |CFI|)
+            if ($cfoVal !== null) {
+                if ($capexVal > 0) {
+                    $fcfVal = round($cfoVal - $capexVal, 2);
+                } elseif ($cfiVal !== null) {
+                    $fcfVal = round($cfoVal + $cfiVal, 2);
+                } else {
+                    $fcfVal = $cfoVal;
+                }
+            } else {
+                $fcfVal = $getStandaloneVal($f, 'free_cash_flow');
+            }
 
             $rev[] = $revVal;
             $gp[] = $gpVal;
@@ -1139,6 +1153,9 @@ class BuildTerminalDataCommand extends Command
             $cfiT = $calcTTMField('investing_cash_flow', $k);
             $cffT = $calcTTMField('financing_cash_flow', $k);
             $fcfT = $calcTTMField('free_cash_flow', $k);
+            if ($fcfT === null && $cfoT !== null) {
+                $fcfT = ($cfiT !== null) ? round($cfoT + $cfiT, 2) : $cfoT;
+            }
 
             $revTTM[]    = ($rT !== null && $rT > 0) ? $rT : null;
             $niTTM[]     = $nT;

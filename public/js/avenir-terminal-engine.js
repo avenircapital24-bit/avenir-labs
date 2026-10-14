@@ -13341,24 +13341,37 @@ function drawBalance(code) {
       hd.innerHTML = k < 0 ? '<span class="ft-val">—</span>'
         : `<span class="ft-yoy" style="color:#4d9fff">Aset ${_fmtM(F.as[k])}</span>` +
           `<span class="ft-yoy" style="color:#22c98d">Liabilitas ${_fmtM(F.lb[k])}</span>` +
+          (ratio[k] != null ? `<span class="ft-yoy" style="color:#e0a940">Liab/Aset ${ratio[k].toFixed(1)}%</span>` : '') +
           `<span class="ft-lbl">${F.labels[k]}</span>`;
     };
     FCH._bs(null);
   } else if (FCH.bsM === 'eq') {
     FCH.bs.set(F.labels, [{ type: 'bar', data: F.eq, color: 'rgba(183,148,246,.85)', name: 'Ekuitas' }]);
-    FCH._bs = (idx) => { if (!hd) return; const k = (idx != null && F.eq[idx] != null) ? idx : li;
+    FCH._bs = (idx) => {
+      if (!hd) return;
+      const k = (idx != null && F.eq[idx] != null) ? idx : li;
+      const isNegative = (k >= 0 && F.eq[k] !== null && F.eq[k] < 0);
       hd.innerHTML = k < 0 ? '<span class="ft-val">—</span>'
-        : `<span class="ft-val">${_fmtM(F.eq[k])}</span><span class="ft-lbl">${F.labels[k]}</span>`; };
+        : `<span class="ft-val" style="color:${isNegative ? '#ff5c72' : 'inherit'}">${_fmtM(F.eq[k])}</span>` +
+          (isNegative ? '<span class="ft-yoy" style="color:#ff5c72">Defisiensi Modal</span>' : '') +
+          `<span class="ft-lbl">${F.labels[k]}</span>`;
+    };
     FCH._bs(null);
   } else {
     FCH.bs.set(F.labels, [{ type: 'line', data: F.der, color: '#e0a940', name: 'D/E' }]);
     const d = F.der[li];
-    FCH._bs = (idx) => { if (!hd) return; const k = (idx != null && F.der[idx] != null) ? idx : li;
+    FCH._bs = (idx) => {
+      if (!hd) return;
+      const k = (idx != null && (F.der[idx] != null || (F.eq && F.eq[idx] !== null))) ? idx : li;
       const x = F.der[k];
-      hd.innerHTML = x == null ? '<span class="ft-val">—</span>'
-        : `<span class="ft-val">${_nf(x)}×</span><span class="ft-yoy" style="color:${x > 3 ? '#ff5c72' : x > 1.5 ? '#e0a940' : '#22c98d'}">` +
-          (x > 3 ? 'utang jauh melebihi ekuitas' : x > 1.5 ? 'utang di atas ekuitas' : 'struktur modal konservatif') +
-          `</span><span class="ft-lbl">${F.labels[k]}</span>`; };
+      const isDeficiency = (x == null && F.eq && F.eq[k] !== null && F.eq[k] <= 0);
+      hd.innerHTML = isDeficiency
+        ? `<span class="ft-val" style="color:#ff5c72">N/A</span><span class="ft-yoy" style="color:#ff5c72">Defisiensi Modal (Ekuitas Negatif)</span><span class="ft-lbl">${F.labels[k]}</span>`
+        : (x == null ? '<span class="ft-val">—</span>'
+          : `<span class="ft-val">${_nf(x)}×</span><span class="ft-yoy" style="color:${x > 3 ? '#ff5c72' : x > 1.5 ? '#e0a940' : '#22c98d'}">` +
+            (x > 3 ? 'utang jauh melebihi ekuitas' : x > 1.5 ? 'utang di atas ekuitas' : 'struktur modal konservatif') +
+            `</span><span class="ft-lbl">${F.labels[k]}</span>`);
+    };
     FCH._bs(null);
   }
   if (nt) nt.innerHTML = `Neraca bersifat titik waktu, tidak diselisihkan &middot; ${F.labels[0]} – ${F.labels[F.labels.length - 1]} &middot; sumber IDX Financial Data and Ratio`;
@@ -13388,11 +13401,38 @@ function drawCashflow(code) {
   const rawCfi = Q.cfi_q || Q.cfi;
   const rawCff = Q.cff_q || Q.cff;
   const rawFcf = Q.fcf_q || Q.fcf;
+  const rawCapex = Q.capex_q || Q.capex;
 
   const cfo = cfTTM ? ((Q.cfo_ttm && Array.isArray(Q.cfo_ttm) && Q.cfo_ttm.length === L.length) ? Q.cfo_ttm : ttmSum(rawCfo)) : rawCfo;
   const cfi = cfTTM ? ((Q.cfi_ttm && Array.isArray(Q.cfi_ttm) && Q.cfi_ttm.length === L.length) ? Q.cfi_ttm : ttmSum(rawCfi)) : rawCfi;
   const cff = cfTTM ? ((Q.cff_ttm && Array.isArray(Q.cff_ttm) && Q.cff_ttm.length === L.length) ? Q.cff_ttm : ttmSum(rawCff)) : rawCff;
-  const fcf = cfTTM ? ((Q.fcf_ttm && Array.isArray(Q.fcf_ttm) && Q.fcf_ttm.length === L.length) ? Q.fcf_ttm : cfo.map((v, i) => (v == null || cfi[i] == null) ? null : Math.round((v + cfi[i]) * 100) / 100)) : (rawFcf || cfo.map((v, i) => (v == null || cfi[i] == null) ? null : Math.round((v + cfi[i]) * 100) / 100));
+
+  const computeFcf = (cfoArr, cfiArr, fcfArr, capexArr) => {
+    if (!cfoArr) return [];
+    return cfoArr.map((v, i) => {
+      if (v == null) return null;
+      const cfiVal = (cfiArr && cfiArr[i] != null) ? cfiArr[i] : null;
+      const capexVal = (capexArr && capexArr[i] != null) ? Math.abs(capexArr[i]) : null;
+      const rawF = (fcfArr && fcfArr[i] != null) ? fcfArr[i] : null;
+
+      if (capexVal != null && capexVal > 0) {
+        return Math.round((v - capexVal) * 100) / 100;
+      }
+      if (rawF != null && (cfiVal == null || Math.abs(rawF - v) > 0.01)) {
+        return rawF;
+      }
+      if (cfiVal != null) {
+        return Math.round((v + cfiVal) * 100) / 100;
+      }
+      return v;
+    });
+  };
+
+  const fcf = cfTTM
+    ? ((Q.fcf_ttm && Array.isArray(Q.fcf_ttm) && Q.fcf_ttm.length === L.length && Q.fcf_ttm.some((x, i) => x !== null && (cfo[i] == null || Math.abs(x - cfo[i]) > 0.01)))
+        ? Q.fcf_ttm
+        : computeFcf(cfo, cfi, Q.fcf_ttm, Q.capex_ttm || ttmSum(rawCapex)))
+    : computeFcf(cfo, cfi, rawFcf, rawCapex);
 
   let series, main, nama;
   if (FCH.cfM === 'cfo') { series = [{ type: 'bar', data: cfo, color: 'rgba(34,201,141,.8)' }]; main = cfo; nama = 'Arus kas operasi'; }

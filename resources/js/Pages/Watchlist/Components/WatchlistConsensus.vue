@@ -526,6 +526,14 @@ const hasConsensus = computed(() =>
     color: #D99B3E;
 }
 
+.ks-chip.ks-more {
+    background: transparent;
+    border-color: #2E2E2E;
+    color: #7C7C76;
+    font-weight: 600;
+    cursor: help;
+}
+
 .kout {
     font-size: 11.5px;
     color: #7C7C76;
