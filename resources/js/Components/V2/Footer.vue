@@ -89,6 +89,9 @@ const year = new Date().getFullYear();
             <li>
                 <Link href="/langganan" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Langganan</Link>
             </li>
+            <li>
+                <Link href="/kontak" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">Kontak Kami</Link>
+            </li>
           </ul>
         </div>
 
@@ -113,8 +116,9 @@ const year = new Date().getFullYear();
         <div>
           <p class="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-slate-900 dark:text-slate-200">Kontak</p>
           <address class="mt-5 not-italic space-y-3 text-[13px] leading-5">
-            <a href="mailto:admin@avenirfortuna.com" class="block break-words transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">admin@avenirfortuna.com</a>
-            <a href="tel:+622130001234" class="block transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">+62 21 3000 1234</a>
+            <a href="mailto:admin@researchavenir.com" class="block break-words transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">admin@researchavenir.com</a>
+            <a href="mailto:editorial@researchavenir.com" class="block break-words transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-emerald-400">editorial@researchavenir.com</a>
+            <Link href="/kontak" class="block transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] text-emerald-600 dark:text-emerald-400 font-semibold hover:underline">Hubungi Meja Redaksi &rarr;</Link>
             <span class="block text-slate-500 dark:text-slate-500">Jakarta, Indonesia</span>
           </address>
         </div>

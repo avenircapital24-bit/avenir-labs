@@ -517,9 +517,20 @@ class HomeController extends Controller
 
         $content = $this->getArticleContent($article->slug) ?? $article->content;
 
-        // Semua artikel hanya untuk subscriber
-        if (!$isUnlocked) {
-            $content = $this->truncateForGuest($content);
+        $isPaid = (bool) ($article->is_paid ?? false);
+
+        // Access logic:
+        // Free articles (is_paid === false) are 100% unlocked for public, guests, and search/AdSense bots.
+        // Paid articles require an active subscription; otherwise show a generous preview.
+        if ($isPaid) {
+            if ($isSubscriber) {
+                $isUnlocked = true;
+            } else {
+                $content = $this->truncateForGuest($content);
+                $isUnlocked = false;
+            }
+        } else {
+            $isUnlocked = true;
         }
 
         $content = $this->cleanHtmlForDarkMode($content);
@@ -605,7 +616,7 @@ class HomeController extends Controller
                 'published_at' => $article->published_at
                     ? $article->published_at->format('d M Y')
                     : null,
-                'is_paid' => true, // Force true as backend truncates all articles
+                'is_paid' => $isPaid,
                 'is_unlocked' => $isUnlocked,
                 'content' => $content,
                 'comments' => $comments,
@@ -675,30 +686,46 @@ class HomeController extends Controller
             return $content;
         }
 
-        // Premium previews deliberately contain only the first readable block.
-        // Keeping this on the server prevents the remaining article from being
-        // shipped to a browser before the reader has the required access.
-        $firstBlockEnd = function ($html) {
-            $endings = [];
-            foreach (['</p>', '</li>'] as $closingTag) {
-                $position = stripos($html, $closingTag);
-                if ($position !== false) {
-                    $endings[] = $position + strlen($closingTag);
+        // Previews contain the first 3-4 readable paragraphs or ~1200+ characters
+        // so readers and search/AdSense crawlers receive substantial context before the lock.
+        $previewBlocksEnd = function ($html, $minChars = 1200, $maxBlocks = 4) {
+            $offset = 0;
+            $blocks = 0;
+            $lastEnd = null;
+
+            while ($blocks < $maxBlocks) {
+                $pPos = stripos($html, '</p>', $offset);
+                $liPos = stripos($html, '</li>', $offset);
+
+                if ($pPos === false && $liPos === false) {
+                    break;
+                }
+
+                if ($pPos !== false && $liPos !== false) {
+                    $nextEnd = min($pPos + 4, $liPos + 5);
+                } elseif ($pPos !== false) {
+                    $nextEnd = $pPos + 4;
+                } else {
+                    $nextEnd = $liPos + 5;
+                }
+
+                $lastEnd = $nextEnd;
+                $offset = $nextEnd;
+                $blocks++;
+
+                if ($lastEnd >= $minChars) {
+                    break;
                 }
             }
 
-            if (empty($endings)) {
-                return null;
-            }
-
-            return min($endings);
+            return $lastEnd;
         };
 
         $bodyToken = '<div class="art-body">';
         $pos = strpos($content, $bodyToken);
         if ($pos !== false) {
             $afterBody = substr($content, $pos + strlen($bodyToken));
-            $blockEnd = $firstBlockEnd($afterBody);
+            $blockEnd = $previewBlocksEnd($afterBody);
             if ($blockEnd !== null) {
                 $truncatedBody = substr($afterBody, 0, $blockEnd);
                 $beforeBody = substr($content, 0, $pos + strlen($bodyToken));
@@ -712,7 +739,7 @@ class HomeController extends Controller
             $contentOffset = strlen($matches[0]);
         }
 
-        $cutPos = $firstBlockEnd(substr($content, $contentOffset));
+        $cutPos = $previewBlocksEnd(substr($content, $contentOffset));
         if ($cutPos !== null) {
             $cutPos += $contentOffset;
         }
@@ -729,7 +756,7 @@ class HomeController extends Controller
         }
 
         // Fallback to strip_tags if no safe HTML boundary is found
-        return '<p>' . \Illuminate\Support\Str::limit(strip_tags($content), 500) . '</p>';
+        return '<p>' . \Illuminate\Support\Str::limit(strip_tags($content), 800) . '</p>';
     }
 
     /**
@@ -1542,5 +1569,19 @@ class HomeController extends Controller
         ];
 
         return \Inertia\Inertia::render('V2/KodeEtikAnalis', compact('meta'));
+    }
+
+    /**
+     * Contact Us page (essential for Google AdSense compliance).
+     */
+    public function kontak()
+    {
+        $meta = [
+            'title'       => 'Kontak Kami | Avenir Research',
+            'description' => 'Hubungi tim riset dan redaksi Avenir Research untuk pertanyaan riset ekuitas, kerja sama institusional, bantuan langganan, dan korespondensi redaksi.',
+            'type'        => 'website',
+        ];
+
+        return \Inertia\Inertia::render('V2/Contact', compact('meta'));
     }
 }
