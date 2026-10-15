@@ -8,7 +8,6 @@ use Inertia\Inertia;
 use Illuminate\Support\Facades\Http;
 use App\Models\Article;
 use Illuminate\Support\Str;
-use App\Services\ImageService; 
 
 class NewsGeneratorController extends Controller
 {
@@ -139,7 +138,7 @@ Teks Sumber: ' . substr($textToRewrite, 0, 10000);
         $coverImageUrl = $randomImage;
 
         if ($request->hasFile('cover_image_file')) {
-            $path = ImageService::uploadAsWebp($request->file('cover_image_file'), 'news-covers', 80, 1600);
+            $path = $request->file('cover_image_file')->store('news-covers', 'public');
             $coverImageUrl = '/storage/' . $path;
         } else {
             $financeImages = [

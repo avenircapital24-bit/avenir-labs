@@ -8,7 +8,6 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Storage;
-use App\Services\ImageService; //Convert image to webp
 
 class NewsController extends Controller
 {
@@ -86,7 +85,7 @@ class NewsController extends Controller
         }
 
         if ($request->hasFile('image')) {
-            $path = ImageService::uploadAsWebp($request->file('image'), 'articles-covers', 80, 1600);
+            $path = $request->file('image')->store('news-covers', 'public');
             $data['cover_image'] = '/storage/' . $path;
         }
         unset($data['image']);
@@ -147,7 +146,7 @@ class NewsController extends Controller
                 }
             }
             
-            $path = ImageService::uploadAsWebp($request->file('image'), 'articles-covers', 80, 1600);
+            $path = $request->file('image')->store('news-covers', 'public');
             $data['cover_image'] = '/storage/' . $path;
         }
         unset($data['image']);

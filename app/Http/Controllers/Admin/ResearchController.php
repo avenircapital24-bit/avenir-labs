@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Research;
-use App\Services\ImageService; //Convert image to webp
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Str;
@@ -156,8 +155,7 @@ class ResearchController extends Controller
         }
 
         if ($request->hasFile('image')) {
-            $path = ImageService::uploadAsWebP($request->file('image'), 'covers', 80, 1600);
-            $validated['image'] = '/storage/' . $path;
+            $validated['image'] = '/storage/' . $request->file('image')->store('covers', 'public');
         }
 
         Research::create($validated);
@@ -246,8 +244,7 @@ class ResearchController extends Controller
         }
 
         if ($request->hasFile('image')) {
-            $path = ImageService::uploadAsWebP($request->file('image'), 'covers', 80, 1600);
-            $validated['image'] = '/storage/' . $path;
+            $validated['image'] = '/storage/' . $request->file('image')->store('covers', 'public');
         } elseif ($request->has('image') && $request->image === null) {
             $validated['image'] = null; // Allow clearing
         } else {

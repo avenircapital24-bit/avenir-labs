@@ -9,7 +9,6 @@ use App\Models\Article;
 use App\Models\Partner;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
-use App\Services\ImageService; //Convert image to webp
 
 class MitraController extends Controller
 {
@@ -132,8 +131,7 @@ class MitraController extends Controller
                 if ($user->profile_photo_path) {
                     \Illuminate\Support\Facades\Storage::disk('public')->delete($user->profile_photo_path);
                 }
-                $path = ImageService::uploadAsWebP($request->file('profile_photo'), 'profile-photos', 85, 400);
-                $user->profile_photo_path = $path;
+                $user->profile_photo_path = $request->file('profile_photo')->store('profile-photos', 'public');
                 $user->save();
             }
 

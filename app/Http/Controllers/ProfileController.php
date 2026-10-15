@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
-use App\Services\ImageService;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -11,7 +10,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
 use Inertia\Inertia;
 use Inertia\Response;
-
 
 class ProfileController extends Controller
 {
@@ -108,7 +106,7 @@ class ProfileController extends Controller
             if ($user->profile_photo_path && !str_starts_with($user->profile_photo_path, 'http')) {
                 \Illuminate\Support\Facades\Storage::disk('public')->delete($user->profile_photo_path);
             }
-            $path = ImageService::uploadAsWebP($request->file('profile_photo'), 'profile-photos', 85, 400);
+            $path = $request->file('photo')->store('profile-photos', 'public');
             $user->profile_photo_path = $path;
         }
 
