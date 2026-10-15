@@ -93,6 +93,17 @@
         <div itemprop="articleBody" style="font-size: 16px; color: #e2e8f0; line-height: 1.8;">
             {!! $news['content'] ?? '' !!}
         </div>
+
+        @if(!empty($news['source']) && !empty($news['source_url']))
+            <div style="margin-top: 24px; padding: 14px 18px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; font-size: 13px; color: #94a3b8;">
+                <span>Sumber Berita: <strong>{{ $news['source'] }}</strong>.</span>
+                <span style="margin-left: 8px;">
+                    <a href="{{ $news['source_url'] }}" target="_blank" rel="nofollow noopener noreferrer" style="color: #10b981; text-decoration: underline;">
+                        Baca artikel lengkap di portal sumber &rarr;
+                    </a>
+                </span>
+            </div>
+        @endif
     </article>
 
 @elseif(str_contains($component, 'KatalogDetail') && !empty($props['research']))

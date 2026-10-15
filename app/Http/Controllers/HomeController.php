@@ -964,6 +964,11 @@ class HomeController extends Controller
                 'is_paid' => (bool) $item->is_paid,
             ]);
 
+        $isThinContent = empty($news->author_id) && ! $news->is_paid && mb_strlen(trim(strip_tags($content ?? ''))) < 300;
+        $robotsDirective = $isThinContent
+            ? 'noindex, follow, max-snippet:-1, max-image-preview:large'
+            : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+
         return Inertia::render('V2/NewsDetail', [
             'news' => [
                 'id' => $news->id,
@@ -971,6 +976,7 @@ class HomeController extends Controller
                 'slug' => $news->slug,
                 'category' => $news->category,
                 'source' => $news->source,
+                'source_url' => $news->source_url,
                 'sentiment' => $news->sentiment,
                 'published_at' => $news->published_at ? $news->published_at->format('d M Y') : null,
                 'content' => $content,
@@ -993,6 +999,7 @@ class HomeController extends Controller
                         'description' => $news->resolved_meta_description,
                         'keywords' => $news->resolved_seo_keywords,
                         'canonical' => $news->resolved_canonical_url,
+                        'robots' => $robotsDirective,
                         'og_title' => $news->resolved_og_title,
                         'og_description' => $news->resolved_og_description,
                         'image' => $news->resolved_og_image,
