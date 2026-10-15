@@ -87,6 +87,7 @@ class SitemapController extends Controller
             ['loc' => $baseUrl . '/news',               'changefreq' => 'daily',   'priority' => '0.9'],
             ['loc' => $baseUrl . '/katalog',            'changefreq' => 'weekly',  'priority' => '0.8'],
             ['loc' => $baseUrl . '/tentang',            'changefreq' => 'monthly', 'priority' => '0.6'],
+            ['loc' => $baseUrl . '/kontak',             'changefreq' => 'monthly', 'priority' => '0.6'],
             ['loc' => $baseUrl . '/mitra',              'changefreq' => 'monthly', 'priority' => '0.6'],
             ['loc' => $baseUrl . '/langganan',          'changefreq' => 'monthly', 'priority' => '0.7'],
             ['loc' => $baseUrl . '/privacy-policy',     'changefreq' => 'monthly', 'priority' => '0.4'],

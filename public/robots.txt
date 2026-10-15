@@ -1,3 +1,7 @@
+# Google AdSense Crawler
+User-agent: Mediapartners-Google
+Allow: /
+
 User-agent: *
 Disallow: /admin/
 Disallow: /dashboard

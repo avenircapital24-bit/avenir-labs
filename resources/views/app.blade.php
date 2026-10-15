@@ -6,8 +6,9 @@
         <meta name="csrf-token" content="{{ csrf_token() }}">
         <meta name="theme-color" content="#090b0a">
         
-        <!-- Google AdSense meta (non-blocking) -->
+        <!-- Google AdSense meta & async script -->
         <meta name="google-adsense-account" content="ca-pub-7190047001129861">
+        <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7190047001129861" crossorigin="anonymous"></script>
 
         @php
             $siteNameSetting = \App\Models\Setting::getValue('site_name', 'Avenir Research');
@@ -115,7 +116,9 @@
         </script>
     </head>
     <body class="font-sans antialiased bg-[#090b0a] text-slate-100 min-h-screen">
-        @inertia
+        <div id="app" data-page="{{ json_encode($page) }}">
+            @include('partials.crawler-prerender', ['page' => $page])
+        </div>
 
         <!-- SEO / Bot Fallback for AdSense and Search Engines -->
         <noscript>
@@ -126,10 +129,14 @@
                 <h2>Navigasi Utama</h2>
                 <ul>
                     <li><a href="/katalog">Katalog Riset Premium</a></li>
+                    <li><a href="/artikel">Artikel Analisis Pasar</a></li>
                     <li><a href="/news">Berita Pasar Terbaru</a></li>
                     <li><a href="/tentang">Tentang Kami</a></li>
+                    <li><a href="/kontak">Kontak Kami</a></li>
                     <li><a href="/privacy-policy">Kebijakan Privasi</a></li>
                     <li><a href="/syarat-penggunaan">Syarat &amp; Ketentuan Penggunaan</a></li>
+                    <li><a href="/disclaimer">Penafian (Disclaimer)</a></li>
+                    <li><a href="/kode-etik-analis">Kode Etik Analis</a></li>
                     <li><a href="/mitra">Tim Analis Kami</a></li>
                 </ul>
                 <p>Dengan misi untuk mendemokratisasi akses terhadap informasi pasar modal berkualitas premium, Avenir menyediakan ekosistem terpadu yang mencakup Katalog Riset Ekuitas, Ownership Intelligence (analisis kepemilikan institusional), serta Avenir Terminal untuk pemantauan data emiten dan indikator makroekonomi secara aktual.</p>
@@ -153,7 +160,5 @@
             }, 12000);
         </script>
 
-        <!-- Google AdSense (defer agar tidak blocking page load) -->
-        <script defer src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7190047001129861" crossorigin="anonymous"></script>
     </body>
 </html>

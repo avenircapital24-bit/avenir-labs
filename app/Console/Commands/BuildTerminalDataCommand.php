@@ -1188,9 +1188,13 @@ class BuildTerminalDataCommand extends Command
 
             if (isset($eq[$k]) && $eq[$k] > 0 && $netProfitTTM !== null) {
                 $roeArr[$k] = round(($netProfitTTM / $eq[$k]) * 100, 2);
+            } else {
+                $roeArr[$k] = null;
             }
             if (isset($as[$k]) && $as[$k] > 0 && $netProfitTTM !== null) {
                 $roaArr[$k] = round(($netProfitTTM / $as[$k]) * 100, 2);
+            } else {
+                $roaArr[$k] = null;
             }
 
             // P/E Ratio WAJIB TTM (Harga / EPS TTM), emiten dengan laba negatif wajib null (Zero-Normalization Rule)

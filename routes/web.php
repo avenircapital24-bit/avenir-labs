@@ -22,6 +22,8 @@ Route::get('/privacy-policy', [HomeController::class, 'privacyPolicy'])->name('p
 Route::get('/syarat-penggunaan', [HomeController::class, 'syaratPenggunaan'])->name('syarat-penggunaan');
 Route::get('/disclaimer', [HomeController::class, 'disclaimer'])->name('disclaimer');
 Route::get('/kode-etik-analis', [HomeController::class, 'kodeEtikAnalis'])->name('kode-etik-analis');
+Route::get('/kontak', [HomeController::class, 'kontak'])->name('kontak');
+Route::get('/contact', fn() => redirect()->route('kontak', [], 301))->name('contact.alias');
 Route::get('/webmail', function () {
     return redirect('https://researchavenir.com/webmail/');
 })->name('webmail');
