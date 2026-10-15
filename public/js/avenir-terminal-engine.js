@@ -12796,21 +12796,29 @@ function drawFinTTM(code) {
   const grid = { grid: { color: C.grid }, ticks: { color: C.mut }, border: { color: C.axis } };
   const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
   const MET = {
-    eps: { a: F.eps || F.eps_ttm || [], n: 'EPS', u: ' IDR', d: 2 }, roe: { a: F.roe || [], n: 'ROE', u: '%', d: 2 },
-    roa: { a: F.roa || [], n: 'ROA', u: '%', d: 2 }, npm_ttm: { a: _npm, n: 'Net Margin', u: '%', d: 2 },
-    pe: { a: _pe, n: 'P/E', u: '×', d: 2 }, pbv: { a: F.pbv || [], n: 'P/BV', u: '×', d: 2 },
+    eps: { a: F.eps || F.eps_ttm || [], n: 'EPS', u: ' IDR', d: 2 },
+    roe: { a: F.roe || [], n: 'ROE', u: '%', d: 2 },
+    roa: { a: F.roa || [], n: 'ROA', u: '%', d: 2 },
+    npm_ttm: { a: _npm, n: 'Net Margin', u: '%', d: 2 },
+    pe: { a: _pe, n: 'P/E', u: '×', d: 2 },
+    pbv: { a: F.pbv || [], n: 'P/BV', u: '×', d: 2 },
   };
-  const metricKey = (typeof FCH !== 'undefined' && FCH.ftM) || (typeof VAL !== 'undefined' && VAL.fmMetric) || 'eps';
+  const metricKey = (typeof VAL !== 'undefined' && VAL.fmMetric) || (typeof FCH !== 'undefined' && FCH.ftM) || 'eps';
   const m = MET[metricKey] || MET.eps, a = m.a || [];
-  let last = null, li = -1;
-  for (let i = a.length - 1; i >= 0; i--) if (a[i] != null) { last = a[i]; li = i; break; }
-  let yoy = (li >= 4 && a[li] != null && a[li - 4]) ? (a[li] / Math.abs(a[li - 4]) - 1) * 100 : null;
-  let yoyAt = null;
-  if (yoy == null) {                         // kuartal pembanding hilang -> mundur
-    for (let k = li - 1; k >= 4; k--) {
-      if (a[k] != null && a[k - 4]) { yoy = (a[k] / Math.abs(a[k - 4]) - 1) * 100; yoyAt = F.labels[k]; break; }
-    }
-  }
+
+  const isLossQuarter = (k) => {
+    if (k == null || k < 0) return false;
+    const epsVal = (F.eps && F.eps[k] != null) ? F.eps[k] : ((F.eps_ttm && F.eps_ttm[k] != null) ? F.eps_ttm[k] : null);
+    const niVal = (F.ni_ttm && F.ni_ttm[k] != null) ? F.ni_ttm[k] : ((F.ni && F.ni[k] != null) ? F.ni[k] : null);
+    return (epsVal !== null && epsVal <= 0) || (niVal !== null && niVal <= 0);
+  };
+  const isDeficiencyQuarter = (k) => {
+    if (k == null || k < 0) return false;
+    const eqVal = (F.eq && F.eq[k] != null) ? F.eq[k] : null;
+    const bvpsVal = (F.bvps && F.bvps[k] != null) ? F.bvps[k] : null;
+    return (eqVal !== null && eqVal <= 0) || (bvpsVal !== null && bvpsVal <= 0);
+  };
+
   const yoyArr = calcYoYSeries(a);
 
   if ($('ftChart')) {
@@ -12821,36 +12829,87 @@ function drawFinTTM(code) {
       onInfo: i => { if (FCH._ft) FCH._ft(i); }
     });
     FCH.ft.set(F.labels, [
-      { type: 'bar', data: a, color: 'rgba(77,208,225,.8)', name: m.n },
-      { type: 'line', data: yoyArr, color: '#e0a940', axis: 'y1', name: 'YoY' },
+      {
+        type: 'bar',
+        data: a,
+        color: 'rgba(77,208,225,.8)',
+        colorNegative: 'rgba(255,92,114,.85)',
+        name: m.n
+      },
+      {
+        type: 'line',
+        data: yoyArr,
+        color: '#e0a940',
+        axis: 'y1',
+        name: 'YoY'
+      },
     ]);
   }
 
   FCH._ft = (idx) => {
     if (!$('ftHead')) return;
-    let k = idx;
-    if (k == null || a[k] == null) { k = li; }
-    if (k < 0) { $('ftHead').innerHTML = '<span class="ft-val">—</span>'; return; }
+    const targetIdx = (idx != null) ? idx : (F.labels.length - 1);
+    const k = Math.max(0, Math.min(targetIdx, F.labels.length - 1));
+    if (k < 0 || !F.labels[k]) { $('ftHead').innerHTML = '<span class="ft-val">—</span>'; return; }
     const valK = a[k];
-    const yoyK = (k >= 4 && a[k] != null && a[k - 4]) ? (a[k] / Math.abs(a[k - 4]) - 1) * 100 : null;
-    let yoyAtK = null;
-    if (yoyK == null && k === li) {
-      for (let x = k - 1; x >= 4; x--) {
-        if (a[x] != null && a[x - 4]) { yoyAtK = F.labels[x]; break; }
+
+    let valHtml = '';
+    if (valK == null) {
+      if (metricKey === 'pe' && isLossQuarter(k)) {
+        valHtml = `<span class="ft-val" style="color:${C.red};font-weight:700">N/A (Rugi)</span>`;
+      } else if (metricKey === 'pbv' && isDeficiencyQuarter(k)) {
+        valHtml = `<span class="ft-val" style="color:${C.red};font-weight:700">N/A (Defisiensi Modal)</span>`;
+      } else if (metricKey === 'roe' && isDeficiencyQuarter(k)) {
+        valHtml = `<span class="ft-val" style="color:${C.red};font-weight:700">N/A (Defisiensi Modal)</span>`;
+      } else {
+        valHtml = `<span class="ft-val">—</span>`;
       }
+    } else {
+      const colorVal = valK < 0 ? C.red : C.cyn;
+      valHtml = `<span class="ft-val" style="color:${colorVal}">${nf(valK, m.d)}${m.u}</span>`;
     }
-    $('ftHead').innerHTML =
-      `<span class="ft-val">${nf(valK, m.d)}${m.u}</span>` +
-      (yoyK == null ? '<span class="ft-yoy" style="color:var(--text-dimmer)">YoY tidak tersedia</span>'
-        : `<span class="ft-yoy" style="color:${yoyK >= 0 ? C.grn : C.red}">${yoyK > 0 ? '+' : ''}${yoyK.toFixed(1)}% YoY${yoyAtK ? ' <em style="font-style:normal;color:var(--text-dimmer);font-size:10px">' + yoyAtK + '</em>' : ''}</span>`) +
-      `<span class="ft-lbl">${F.labels[k]}</span>`;
+
+    const yoyK = (k >= 4 && a[k] != null && a[k - 4] != null && Math.abs(a[k - 4]) >= 0.01)
+      ? ((a[k] - a[k - 4]) / Math.abs(a[k - 4])) * 100
+      : null;
+
+    let yoyHtml = '';
+    if (metricKey === 'pe' || metricKey === 'pbv') {
+      if (valK == null) {
+        yoyHtml = '<span class="ft-yoy" style="color:var(--text-dimmer)">—</span>';
+      } else if (yoyK != null) {
+        yoyHtml = `<span class="ft-yoy" style="color:${yoyK >= 0 ? C.grn : C.red}">${yoyK > 0 ? '+' : ''}${yoyK.toFixed(1)}% YoY</span>`;
+      } else {
+        yoyHtml = '<span class="ft-yoy" style="color:var(--text-dimmer)">YoY tidak tersedia</span>';
+      }
+    } else {
+      yoyHtml = (yoyK == null)
+        ? '<span class="ft-yoy" style="color:var(--text-dimmer)">YoY tidak tersedia</span>'
+        : `<span class="ft-yoy" style="color:${yoyK >= 0 ? C.grn : C.red}">${yoyK > 0 ? '+' : ''}${yoyK.toFixed(1)}% YoY</span>`;
+    }
+
+    $('ftHead').innerHTML = `${valHtml}${yoyHtml}<span class="ft-lbl">${F.labels[k]}</span>`;
   };
   FCH._ft(null);
-  if ($('ftNote')) $('ftNote').innerHTML =
-    `Basis TTM dari berkas IDX · ${F.labels[0]} – ${F.labels[F.labels.length - 1]}` +
-    (VAL.fmMetric === 'npm_ttm'
-      ? ' · <b>Net margin dihitung ulang</b> sebagai laba TTM ÷ pendapatan TTM; kolom NPM bawaan IDX memakai pembilang TTM dengan penyebut year-to-date sehingga tidak sebanding antar kuartal'
-      : '');
+
+  if ($('ftNote')) {
+    const rangeText = (F.labels && F.labels.length) ? ` · ${F.labels[0]} – ${F.labels[F.labels.length - 1]}` : '';
+    let metricNote = '';
+    if (metricKey === 'npm_ttm') {
+      metricNote = ' · <b>Net margin dihitung ulang</b> sebagai laba TTM ÷ pendapatan TTM untuk konsistensi antar-kuartal (IDX XBRL sering mencampur pembilang TTM dengan penyebut YTD)';
+    } else if (metricKey === 'pe') {
+      metricNote = ' · Rasio P/E membandingkan harga saham dengan laba bersih 12 bulan (TTM); emiten yang membukukan rugi bersih berstatus <b>N/A (Rugi)</b>';
+    } else if (metricKey === 'pbv') {
+      metricNote = ' · Rasio P/BV membandingkan harga saham dengan nilai buku per saham (BVPS) kuartal terkini (MRQ); defisiensi modal berstatus <b>N/A (Defisiensi Modal)</b>';
+    } else if (metricKey === 'roe') {
+      metricNote = ' · Return on Equity dihitung dari laba bersih TTM terhadap total ekuitas kuartal bersangkutan (MRQ)';
+    } else if (metricKey === 'roa') {
+      metricNote = ' · Return on Assets dihitung dari laba bersih TTM terhadap total aset kuartal bersangkutan (MRQ)';
+    } else if (metricKey === 'eps') {
+      metricNote = ' · EPS TTM merefleksikan akumulasi laba bersih per lembar saham yang dapat diatribusikan ke pemilik entitas induk dalam 4 kuartal terakhir';
+    }
+    $('ftNote').innerHTML = `Basis TTM dari berkas IDX${rangeText}${metricNote}`;
+  }
 }
 
 function wireValTabs() {
@@ -12861,7 +12920,12 @@ function wireValTabs() {
     g.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       [...g.children].forEach(x => x.classList.remove('on')); b.classList.add('on');
-      VAL[key] = b.dataset.m || b.dataset.p || b.dataset.b || b.dataset.lvl; fn();
+      const val = b.dataset.m || b.dataset.p || b.dataset.b || b.dataset.lvl;
+      VAL[key] = val;
+      if (id === 'ftTabs' && typeof FCH !== 'undefined') {
+        FCH.ftM = val;
+      }
+      fn();
     });
   };
   bind('ftTabs', 'fmMetric', () => drawFinTTM(active));
@@ -12974,10 +13038,10 @@ function AvMini(canvas, opt) {
     ctx.save(); ctx.beginPath(); ctx.rect(PAD.l, PAD.t - 2, plotW(), plotH() + 4); ctx.clip();
     const stp = step();
     S.series.filter(s => s.type === 'bar').forEach(s => {
-      ctx.fillStyle = s.color;
       const bw = Math.max(2, Math.min(stp * 0.72, stp - (isMobile ? 2 : 4)));
       for (let i = a; i <= b; i++) {
         const v = s.data[i]; if (v == null) continue;
+        ctx.fillStyle = (v < 0 && s.colorNegative) ? s.colorNegative : s.color;
         const cx = xAt(i) - bw / 2, y0 = yAt(0), y1 = yAt(v);
         ctx.fillRect(cx, Math.min(y0, y1), bw, Math.max(1, Math.abs(y1 - y0)));
       }
@@ -13960,7 +14024,10 @@ function wireFinCards() {
   bindB('cfBasis', 'cfB', () => drawCashflow(active));
   bindB('snkBasis', 'snkB', () => drawSankey(active));
   bind('ixTabs', 'ixM', () => drawIndustry(active));
-  bind('ftTabs', 'ftM', () => drawFinTTM(active));
+  bind('ftTabs', 'ftM', () => {
+    if (typeof VAL !== 'undefined') VAL.fmMetric = FCH.ftM;
+    drawFinTTM(active);
+  });
 }
 
 /* ==================== INDIKATOR TAMBAHAN ====================
