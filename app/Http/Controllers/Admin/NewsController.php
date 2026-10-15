@@ -85,7 +85,7 @@ class NewsController extends Controller
         }
 
         if ($request->hasFile('image')) {
-            $path = $request->file('image')->store('news-covers', 'public');
+            $path = ImageService::uploadAsWebp($request->file('image'), 'news-covers', 80, 1600);
             $data['cover_image'] = '/storage/' . $path;
         }
         unset($data['image']);
@@ -146,7 +146,7 @@ class NewsController extends Controller
                 }
             }
             
-            $path = $request->file('image')->store('news-covers', 'public');
+            $path = ImageService::uploadAsWebp($request->file('image'), 'news-covers', 80, 1600);
             $data['cover_image'] = '/storage/' . $path;
         }
         unset($data['image']);

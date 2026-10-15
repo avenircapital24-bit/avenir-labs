@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\ImageService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Http;
@@ -138,7 +139,7 @@ Teks Sumber: ' . substr($textToRewrite, 0, 10000);
         $coverImageUrl = $randomImage;
 
         if ($request->hasFile('cover_image_file')) {
-            $path = $request->file('cover_image_file')->store('news-covers', 'public');
+            $path = ImageService::uploadAsWebP($request->file('cover_image_file'), 'news-covers', 80, 1600);
             $coverImageUrl = '/storage/' . $path;
         } else {
             $financeImages = [
