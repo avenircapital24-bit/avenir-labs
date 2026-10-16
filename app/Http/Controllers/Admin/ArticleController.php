@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
 use App\Mail\MitraArticleRevisionNotification;
+use App\Services\ImageService; //Convert image to webp
 
 class ArticleController extends Controller
 {
@@ -108,7 +109,7 @@ class ArticleController extends Controller
         }
 
         if ($request->hasFile('image')) {
-            $path = $request->file('image')->store('articles-covers', 'public');
+            $path = ImageService::uploadAsWebp($request->file('image'), 'articles-covers', 80, 1600);
             $data['cover_image'] = '/storage/' . $path;
         }
         unset($data['image']);
@@ -180,7 +181,7 @@ class ArticleController extends Controller
                     Storage::disk('public')->delete($oldPath);
                 }
             }
-            $path = $request->file('image')->store('articles-covers', 'public');
+            $path = ImageService::uploadAsWebp($request->file('image'), 'articles-covers', 80, 1600);
             $data['cover_image'] = '/storage/' . $path;
         }
         unset($data['image']);
@@ -313,7 +314,7 @@ class ArticleController extends Controller
         ]);
 
         if ($request->hasFile('image')) {
-            $path = $request->file('image')->store('editor-images', 'public');
+            $path = ImageService::uploadAsWebP($request->file('image'), 'editor-images', 80, 1600);
             return response()->json([
                 'url' => '/storage/' . $path,
                 'success' => true
