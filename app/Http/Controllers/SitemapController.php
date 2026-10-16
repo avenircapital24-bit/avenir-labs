@@ -118,6 +118,9 @@ class SitemapController extends Controller
 
         foreach ($researches as $research) {
             if (empty($research->slug)) continue;
+            // Reject legacy slugs ending in 13-char hex hash that redirect
+            if (preg_match('/-[a-f0-9]{13}$/', $research->slug)) continue;
+
             $lastmod = $research->updated_at ? $research->updated_at->toAtomString() : now()->toAtomString();
             $xml .= $this->urlEntry($baseUrl . '/katalog/' . $research->slug, $lastmod, 'monthly', '0.7');
         }
@@ -137,7 +140,7 @@ class SitemapController extends Controller
     }
 
     /**
-     * Articles sitemap: All published in-depth articles.
+     * Articles sitemap: All published in-depth articles (excluding redirecting duplicate slugs).
      */
     private function articlesSitemap(string $baseUrl): Response
     {
@@ -153,6 +156,9 @@ class SitemapController extends Controller
 
         foreach ($articles as $article) {
             if (empty($article->slug)) continue;
+            // Skip duplicate slugs with numerical suffix (-2, -3) that return 301 redirects
+            if (preg_match('/-\d+$/', $article->slug)) continue;
+
             $lastmod = $article->updated_at
                 ? $article->updated_at->toAtomString()
                 : ($article->published_at ? $article->published_at->toAtomString() : now()->toAtomString());
@@ -168,16 +174,23 @@ class SitemapController extends Controller
     }
 
     /**
-     * News sitemap: Prioritize fresh published news (latest 3,000 for optimal crawl budget).
+     * News sitemap: Prioritize high-quality in-house, featured, or substantial news.
+     * Excludes thin syndicated RSS snippets and duplicate redirected slugs to protect crawl budget and indexing score.
      */
     private function newsSitemap(string $baseUrl): Response
     {
-        $newsItems = News::select(['slug', 'updated_at', 'published_at'])
+        $newsItems = News::select(['slug', 'updated_at', 'published_at', 'author_id', 'is_paid', 'content'])
             ->where('status', 'published')
             ->whereNotNull('slug')
             ->where('slug', '!=', '')
+            ->where(function ($query) {
+                // Only include in-house editorial news, paid news, or substantial articles (> 350 chars)
+                $query->whereNotNull('author_id')
+                    ->orWhere('is_paid', 1)
+                    ->orWhereRaw('LENGTH(content) >= 350');
+            })
             ->latest('published_at')
-            ->limit(3000)
+            ->limit(500)
             ->get();
 
         $xml  = '<?xml version="1.0" encoding="UTF-8"?>' . PHP_EOL;
@@ -185,6 +198,9 @@ class SitemapController extends Controller
 
         foreach ($newsItems as $news) {
             if (empty($news->slug)) continue;
+            // Skip duplicate slugs with numerical suffix (-2, -3) that return 301 redirects
+            if (preg_match('/-\d+$/', $news->slug)) continue;
+
             $lastmod = $news->updated_at
                 ? $news->updated_at->toAtomString()
                 : ($news->published_at ? $news->published_at->toAtomString() : now()->toAtomString());

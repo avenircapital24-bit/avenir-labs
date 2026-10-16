@@ -227,6 +227,20 @@ watch(() => props.news.content, enhanceContent);
             :class="{ 'has-custom-html': hasCustomHtml, 'public-rich-content': !hasCustomHtml }"
             v-html="news.content"
           />
+          <div
+            v-if="news.source && news.source_url"
+            class="mt-6 flex flex-wrap items-center justify-between gap-3 border border-brand-border bg-brand-soft/40 p-4 font-mono text-xs text-brand-muted"
+          >
+            <span>Sumber Berita: <strong class="text-brand-ink">{{ news.source }}</strong></span>
+            <a
+              :href="news.source_url"
+              target="_blank"
+              rel="nofollow noopener noreferrer"
+              class="inline-flex items-center gap-1.5 font-bold text-brand-emerald hover:underline"
+            >
+              Baca di portal asal <ArrowRight :size="13" />
+            </a>
+          </div>
           <div v-if="isLocked" class="premium-gate mt-12" role="region" aria-label="Akses premium"><div><p class="font-mono text-[10px] font-bold uppercase tracking-[.14em] text-emerald-300">Akses premium</p><h2 class="mt-4 max-w-[15ch] text-[clamp(2rem,4vw,3.6rem)] font-black leading-[.94] tracking-[-.055em]">Buka analisis pasar secara utuh.</h2><p class="mt-5 max-w-[50ch] text-sm leading-6 text-white/70">Akun gratis memberi Anda jalur ke trial. Paket Pro membuka Research Desk, artikel premium, dan Market News.</p></div><div class="premium-gate-actions"><Link :href="user ? '/langganan' : '/register'" class="inline-flex min-h-11 items-center justify-between bg-emerald-300 px-4 text-xs font-black text-[#07110b] transition hover:bg-white">{{ user ? 'Pilih akses' : 'Buat akun gratis' }} <ArrowRight :size="15" /></Link><Link href="/langganan" class="inline-flex min-h-11 items-center justify-center border border-white/30 px-4 text-xs font-bold text-white transition hover:border-emerald-300 hover:text-emerald-200">Bandingkan paket</Link></div></div>
           <section class="comments-section" aria-labelledby="comments-title">
             <div class="comments-heading">
