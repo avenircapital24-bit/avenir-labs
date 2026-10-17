@@ -183,11 +183,12 @@ class FinancialIndicatorsPanelTest extends TestCase
     }
 
     /**
-     * 5. Uji Zero-Normalization P/E TTM & Larangan Keras Backward-Fallback (Pasal 18 .cursorrules):
-     *    P/E = Harga Saham / EPS TTM.
-     *    Jika EPS TTM <= 0 atau Net Profit TTM <= 0: P/E WAJIB NULL (garis/bar tidak diplot).
-     *    LARANGAN KERAS BACKWARD-FALLBACK: Antarmuka DILARANG mencari mundur ke kuartal lampau
-     *    untuk mencari P/E positif. Header kartu WAJIB menampilkan "N/A (Rugi)".
+     * 5. Uji Penanganan P/E TTM Emiten Rugi & Larangan Keras Backward-Fallback (Pasal 18 .cursorrules):
+     *    Sesuai instruksi client: P/E emiten rugi DILARANG dibuat null / N/A, karena P/E negatif
+     *    adalah data esensial bagi investor untuk mengukur pembakaran modal dan rasio defisit.
+     *    P/E = Harga Saham / EPS TTM (< 0 saat rugi).
+     *    LARANGAN KERAS BACKWARD-FALLBACK: Antarmuka DILARANG mencari mundur ke kuartal lampau yang positif.
+     *    Header kartu menampilkan angka P/E negatif riil (misal: -5.00×) dengan status Rugi.
      *
      * @test
      */
@@ -203,8 +204,8 @@ class FinancialIndicatorsPanelTest extends TestCase
         $peSeries = [];
         foreach ($historicalNetProfitTTM as $ni) {
             $epsTTM = round(($ni * 1e9) / $shares, 2);
-            // Sesuai aturan P/E: Jika EPS <= 0, P/E = null
-            $pe = ($epsTTM > 0) ? round($price / $epsTTM, 2) : null;
+            // Sesuai arahan client: P/E dihitung apa adanya (negatif), dilarang null/NA
+            $pe = ($epsTTM != 0) ? round($price / $epsTTM, 2) : null;
             $peSeries[] = $pe;
         }
 
@@ -212,9 +213,11 @@ class FinancialIndicatorsPanelTest extends TestCase
         $this->assertEquals(3.13, $peSeries[0]);
         $this->assertEquals(5.56, $peSeries[3]);
 
-        // 2 kuartal terakhir (26 Q1 & 26 Q2) WAJIB NULL
-        $this->assertNull($peSeries[4], 'P/E kuartal rugi wajib bernilai NULL');
-        $this->assertNull($peSeries[5], 'P/E kuartal rugi wajib bernilai NULL');
+        // 2 kuartal terakhir (26 Q1 & 26 Q2) menampilkan P/E negatif riil
+        // EPS Q1 = -20.0 M * 1e9 / 1e9 = -20 -> PE = 250 / -20 = -12.50
+        $this->assertEquals(-12.50, $peSeries[4], 'P/E kuartal rugi wajib bernilai negatif riil apa adanya');
+        // EPS Q2 = -50.0 M * 1e9 / 1e9 = -50 -> PE = 250 / -50 = -5.00
+        $this->assertEquals(-5.00, $peSeries[5], 'P/E kuartal rugi wajib bernilai negatif riil apa adanya');
 
         // Uji Larangan Backward-Fallback pada Header Panel:
         // Saat mouse hover off (idx = null), antarmuka HARUS mengunci ke kuartal terakhir (26 Q2)
@@ -222,16 +225,12 @@ class FinancialIndicatorsPanelTest extends TestCase
         $targetK = $latestIdx;
 
         $isLoss = ($historicalNetProfitTTM[$targetK] <= 0);
-        $headerValue = '';
-
-        if ($peSeries[$targetK] === null && $isLoss) {
-            $headerValue = 'N/A (Rugi)';
-        } else {
-            $headerValue = $peSeries[$targetK] . '×';
-        }
+        $headerValue = ($peSeries[$targetK] !== null) ? $peSeries[$targetK] . '×' : '—';
+        $statusBadge = $isLoss ? 'Rugi' : 'Normal';
 
         $this->assertTrue($isLoss);
-        $this->assertEquals('N/A (Rugi)', $headerValue);
+        $this->assertEquals('-5×', $headerValue);
+        $this->assertEquals('Rugi', $statusBadge);
         $this->assertNotEquals('5.56×', $headerValue, 'Dilarang keras melakukan backward-fallback ke 25 Q4');
     }
 

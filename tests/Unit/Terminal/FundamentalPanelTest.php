@@ -79,11 +79,13 @@ class FundamentalPanelTest extends TestCase
         $price = 258.0;   // Harga saham
         $epsLoss = -0.87; // Emiten rugi (seperti ADMG)
 
-        // Sesuai Aturan Pasal 18: Dilarang membagi jika EPS <= 0
-        $peRatio = ($epsLoss > 0) ? round($price / $epsLoss, 2) : null;
-        $status = ($epsLoss <= 0) ? 'Rugi' : 'Wajar';
+        // Sesuai arahan client: P/E negatif dihitung apa adanya sebagai data esensial investor
+        $peRatio = ($epsLoss != 0) ? round($price / $epsLoss, 2) : null;
+        $status = ($epsLoss < 0) ? 'Rugi' : 'Wajar';
 
-        $this->assertNull($peRatio, 'Emiten dengan EPS negatif tidak boleh memiliki rasio P/E positif');
+        $this->assertNotNull($peRatio, 'Emiten dengan EPS negatif tidak boleh dibuat null/NA');
+        $this->assertEquals(-296.55, $peRatio, 'Emiten dengan EPS negatif memiliki rasio P/E negatif riil');
+        $this->assertLessThan(0, $peRatio);
         $this->assertEquals('Rugi', $status, 'Emiten dengan EPS negatif wajib berstatus Rugi');
     }
 
@@ -145,25 +147,16 @@ class FundamentalPanelTest extends TestCase
      */
     public function test_no_backward_fallback_for_loss_making_stock()
     {
-        // Emiten ADMG: historis 2026 Q1 sempat positif 21.75x, namun laporan Q2 terbaru EPS = -0.87 (rugi)
-        $historicalPeSeries = [null, null, null, null, 21.75, null]; // Titik terakhir null karena rugi
+        // Emiten ADMG: historis 2026 Q1 sempat positif 21.75x, namun laporan Q2 terbaru EPS = -0.87 (P/E = -296.55x)
+        $historicalPeSeries = [null, null, null, null, 21.75, -296.55]; // Titik terakhir bernilai negatif
         $latestEps = -0.87;
 
-        $isLoss = ($latestEps <= 0);
-        $currentPe = null;
-
-        if (!$isLoss) {
-            // Jika tidak rugi, baru boleh mencari mundur
-            for ($i = count($historicalPeSeries) - 1; $i >= 0; $i--) {
-                if ($historicalPeSeries[$i] !== null) {
-                    $currentPe = $historicalPeSeries[$i];
-                    break;
-                }
-            }
-        }
+        $isLoss = ($latestEps < 0);
+        $currentPe = $historicalPeSeries[count($historicalPeSeries) - 1];
 
         $this->assertTrue($isLoss);
-        $this->assertNull($currentPe, 'Dilarang keras mencari mundur ke nilai 21.75x jika emiten saat ini sedang rugi');
+        $this->assertEquals(-296.55, $currentPe, 'Wajib mengunci pada nilai P/E negatif terkini');
+        $this->assertNotEquals(21.75, $currentPe, 'Dilarang keras mencari mundur ke nilai 21.75x positif jika emiten sedang rugi');
     }
 
     /**
@@ -301,31 +294,26 @@ class FundamentalPanelTest extends TestCase
         $stockPrice = 120.0;
 
         // Formula Baru yang Teruji (Anti-Bocor):
-        if ($netProfitTTM !== null && $netProfitTTM <= 0) {
-            $calcEpsForPe = null;
-        } elseif ($epsTTMVal !== null) {
-            $calcEpsForPe = ($epsTTMVal > 0) ? $epsTTMVal : null;
-        } else {
-            $calcEpsForPe = ($epsQVal !== null && $epsQVal > 0) ? ($epsQVal * 4) : null;
-        }
-
-        $calcPer = ($stockPrice > 0 && $calcEpsForPe !== null && $calcEpsForPe > 0) 
+        // P/E dihitung berbasis EPS TTM murni apa adanya (negatif)
+        $calcEpsForPe = $epsTTMVal;
+        $calcPer = ($stockPrice > 0 && $calcEpsForPe != 0 && $calcEpsForPe !== null) 
             ? round($stockPrice / $calcEpsForPe, 2) 
             : null;
 
-        $this->assertNull($calcEpsForPe, 'EPS untuk P/E wajib null saat emiten mengalami rugi TTM');
-        $this->assertNull($calcPer, 'P/E rasio emiten rugi berkelanjutan (ACST) WAJIB null, dilarang menghasilkan P/E positif semu');
+        $this->assertEquals(-11.83, $calcEpsForPe, 'EPS TTM rugi dipertahankan apa adanya');
+        $this->assertEquals(-10.14, $calcPer, 'P/E rasio emiten rugi berkelanjutan (ACST) menampilkan nilai negatif riil');
+        $this->assertLessThan(0, $calcPer, 'Dilarang menghasilkan P/E positif semu');
 
         // Uji Evaluasi Status Valuasi di Frontend:
         $isLoss = ($netProfitTTM <= 0 || $epsTTMVal <= 0);
         $valStatus = $isLoss ? 'Rugi' : 'Wajar';
         $statusCol = $isLoss ? '#ff5c72' : '#d9b46c';
-        $display = $isLoss ? 'N/A (Rugi)' : $calcPer . '×';
+        $display = ($calcPer !== null) ? $calcPer . '×' : '—';
 
         $this->assertTrue($isLoss);
         $this->assertEquals('Rugi', $valStatus);
         $this->assertEquals('#ff5c72', $statusCol);
-        $this->assertEquals('N/A (Rugi)', $display);
+        $this->assertEquals('-10.14×', $display);
     }
 
     /**

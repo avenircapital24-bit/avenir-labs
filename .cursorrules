@@ -100,7 +100,7 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
 
 7. **Aturan Pengembangan Avenir Terminal (`/desk-brief/terminal` atau `/avenir-terminal`)**:
     - **9 Modul Analisis**: Fundamental (`FA`), Finansial Mentahan (`FS` — disebelah kanan Fundamental), Technical & Risk (`TA`), Transaksi (`TX`), Pola (`PT`), Algo (`AL`), Quant (`QT`), Flow (`FL`), Profile (`PF`).
-    - **Prinsip P1–P7**: P1 No Data Fabrication (`null` jika tidak ada, bukan 0/forward-fill), P2 Mandatory Dummy Labeling (`is_dummy: true` & badge demo), P3 Python Single Source of Truth, P4 Anomali Ditandai (EPS negatif & P/E laba rugi `null`), P5 Random Benchmark Gate (sinyal live wajib lolos benchmark acak), P6 Regular Market Foreign Flow (pasar reguler saja, dilarang mencampur pasar negosiasi), P7 Ownership Labeling Boundaries (scripless KSEI ≥5% berstatus `partial: true` dilarang melabeli sisa persentase sebagai "masyarakat").
+    - **Prinsip P1–P7**: P1 No Data Fabrication (`null` jika tidak ada, bukan 0/forward-fill), P2 Mandatory Dummy Labeling (`is_dummy: true` & badge demo), P3 Python Single Source of Truth, P4 Anomali Ditandai (P/E negatif dan EPS negatif ditampilkan riil apa adanya sebagai data esensial investor, DILARANG null/NA), P5 Random Benchmark Gate (sinyal live wajib lolos benchmark acak), P6 Regular Market Foreign Flow (pasar reguler saja, dilarang mencampur pasar negosiasi), P7 Ownership Labeling Boundaries (scripless KSEI ≥5% berstatus `partial: true` dilarang melabeli sisa persentase sebagai "masyarakat").
     - **Arsitektur API**: Domain `api.avenir.internal/v1` pada PRD client adalah placeholder konseptual. Aplikasi berbasis Monolitik Laravel 13 + Vue 3 (Inertia v2), sehingga seluruh endpoint dilayani via relative path Laravel internal (`/api/emiten/{symbol}/*` di `routes/web.php`).
     - **Ukuran Assets**: Footprint HTML/JS < 500 KB, data dilayani via internal API endpoints.
     - **Parser CSV**: Mendukung eksplisit format Indonesia (`DD/MM/YYYY`, desimal koma) dan Inggris (`MM/DD/YYYY`, desimal titik). DILARANG MENEBAK format agar harga dan tanggal tidak terdistorsi.
@@ -221,10 +221,12 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
 
 18. **Aturan Integritas Data Tanpa Normalisasi (Zero-Normalization & Free Float Sector Baseline)**:
     - **Larangan Keras Normalisasi / Manipulasi Nilai**: SEMUA data finansial, rasio keuangan, laba, EPS, dan P/E WAJIB ditampilkan murni **apa adanya** sesuai angka laporan keuangan kuartal bersangkutan. DILARANG KERAS menerapkan transformasi normalisasi buatan (seperti log-compression, transformasi absolut `Math.abs`, atau pengubahan nilai negatif menjadi positif).
-    - **Penanganan Emiten Rugi (EPS $\le$ 0)**: Jika emiten mencatatkan laba minus / EPS negatif pada kuartal berjalan:
-        - DILARANG KERAS melakukan pencarian mundur (_backward-fallback_) ke kuartal lampau untuk mencari EPS positif.
-        - P/E emiten pada periode rugi tersebut WAJIB bernilai `null` (garis grafik terputus/tidak di-plot) karena rasio kelipatan P/E dengan laba negatif tidak memiliki makna valuasi yang valid.
-        - Kartu metrik dan status valuasi WAJIB menampilkan **`N/A (Rugi)`** dengan status **`Rugi`** berwarna merah (`#ff5c72`), BUKAN angka P/E positif semu.
+    - **Penanganan Emiten Rugi (EPS < 0 / Laba Negatif - P/E Negatif sebagai Data Riil Investor)**: Sesuai arahan client, P/E emiten rugi DILARANG KERAS diubah menjadi `N/A` atau `null`:
+        - **P/E Negatif adalah Data Esensial**: P/E negatif ($\frac{\text{Harga}}{\text{EPS}_{\text{TTM}}} < 0$) WAJIB dihitung secara presisi dan ditampilkan apa adanya (misal `-11,83x`, `-20,5x`, `-45,0x`) sebagai informasi riil bagi investor untuk mengukur besaran pembakaran modal (*capital burn*) dan valuasi pasar relatif terhadap defisit perusahaan.
+        - **DILARANG Normalisasi Palsu**: DILARANG mengubah P/E negatif menjadi nilai mutlak (`Math.abs`), menyembunyikannya menjadi `null` / `N/A`, atau melakukan pencarian mundur (_backward-fallback_) ke kuartal lampau yang positif.
+        - **Indikator Visual Status Rugi**: Angka P/E negatif tetap ditampilkan dengan warna merah khas rugi (`#ff5c72`) dan badge status **`Rugi`** agar investor langsung memahami konteks emiten yang sedang defisit tanpa menghilangkan data numerik P/E.
+        - **Pita Valuasi Historis**: Grafik P/E historis tetap mem-plot titik P/E negatif di bawah garis nol ($y < 0$) secara kontinu tanpa memotong/memutus garis grafik.
+        - **Pengecualian Agregat Sektor**: Pada perhitungan agregat bobot P/E industri/sektor, konstituen dengan laba negatif tetap dikecualikan dari pembagi agregat laba agar tidak mendistorsi kelipatan rata-rata industri yang sehat.
     - **Basis Waktu EPS untuk Rasio P/E (TTM / Annualized 12-Bulan)**:
         - Sesuai standar fundamental akuntansi pasar modal (BEI / IFRS / Bloomberg / FactSet), rasio P/E membandingkan harga saham (kapitalisasi perusahaan) dengan **laba 12 bulan (tahunan)**.
         - Pembagian harga saham dengan laba 3 bulan (tanpa annualisasi) adalah cacat matematis fatal yang menggelembungkan P/E sebesar $4\times$ dan menciptakan tangga lonjakan vertikal (_cliff / square-wave_) pada grafik.
@@ -239,7 +241,7 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
 19. **Aturan Standar Unit Testing & Validasi Kebenaran Data Avenir Terminal per Panel**:
     - **Filosofi Data Integrity Testing**: Pengujian kebenaran data Avenir Terminal TIDAK BOLEH hanya menguji `200 OK`, melainkan WAJIB menguji **kebenaran matematis, konsistensi akuntansi, dan integritas data riil bursa IDX** secara terisolasi per panel (_Panel-by-Panel Unit Testing_).
     - **Struktur Test Suite**: Semua unit test diletakkan terstruktur di `tests/Unit/Terminal/` dengan pemisahan kelas pengujian per modul:
-        1. `FundamentalPanelTest.php` (FA): Uji persamaan Neraca ($Aset = Liabilitas + Ekuitas \pm 5\%$), Formula EBITDA ($EBITDA \ge Laba\ Usaha$), Laba Bersih, Discrete Kuartalan ($Q2 = Q2_{cum} - Q1$, $Q3 = Q3_{cum} - Q2_{cum}$, $Q4 = FY - Q3_{cum}$), P/E TTM vs EPS Rugi ($EPS \le 0 \implies P/E = null$), DCF/DDM Intrinsik dinamis.
+        1. `FundamentalPanelTest.php` (FA): Uji persamaan Neraca ($Aset = Liabilitas + Ekuitas \pm 5\%$), Formula EBITDA ($EBITDA \ge Laba\ Usaha$), Laba Bersih, Discrete Kuartalan ($Q2 = Q2_{cum} - Q1$, $Q3 = Q3_{cum} - Q2_{cum}$, $Q4 = FY - Q3_{cum}$), P/E TTM vs EPS Rugi (P/E negatif dihitung riil apa adanya $P/E = Harga / EPS_{TTM} < 0$, DILARANG null/NA), DCF/DDM Intrinsik dinamis.
         2. `RawFinancialPanelTest.php` (FS): Uji normalisasi scaling mata uang (USD ke IDR kurs transaksi), konversi satuan (Jutaan $\div 10^3$, Full IDR $\div 10^9$ ke Miliar), zero-loss rounding.
         3. `TechnicalRiskPanelTest.php` (TA): Uji kalkulasi Return Harian ($\ln(P_t/P_{t-1})$ atau $(P_t - P_{t-1})/P_{t-1}$), Histogram Distribusi Return, Skewness, Kurtosis, Value at Risk (VaR 95% & 99%), Moving Averages, Volatilitas Historis.
         4. `TransactionPanelTest.php` (TX): Uji integritas volume dan value harian ($Value = Price \times Volume \times 100 \pm \text{toleransi lot}$), konsentrasi broker top 3/5/10.
@@ -296,7 +298,7 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
 22. **Aturan Standar Panel Valuasi Historis (P/E, P/BV, P/S & Kisaran Wajar)**:
     - **Metrik 1 - P/E TTM (Price to Earnings)**:
         - Dihitung dari $\frac{Harga}{EPS_{TTM}}$ berbasis laba 12 bulan berjalan (TTM murni).
-        - **Proteksi Emiten Rugi (Zero-Normalization)**: Jika $EPS \le 0$ atau $Laba\ Bersih_{TTM} \le 0$, rasio P/E WAJIB bernilai `null` (garis terputus), status valuasi **`Rugi`** (`#ff5c72`), dan KPI card menampilkan **`N/A (Rugi)`**. DILARANG KERAS melakukan *backward-fallback* ke kuartal lampau.
+        - **Penanganan Emiten Rugi (P/E Negatif Riil)**: Jika $EPS < 0$ atau $Laba\ Bersih_{TTM} < 0$, rasio P/E WAJIB menampilkan nilai negatif riilnya (contoh: `-11,83x`, `-25,4x`), BUKAN `N/A (Rugi)` atau `null`. P/E negatif adalah data bernilai bagi investor untuk menganalisis risiko dan rasio rugi terhadap harga. Status valuasi ditandai **`Rugi`** berwarna merah (`#ff5c72`). DILARANG KERAS melakukan *backward-fallback* ke kuartal lampau atau mengubah nilainya menjadi positif semu.
     - **Metrik 2 - P/BV (Price to Book Value)**:
         - Dihitung dari $\frac{Harga}{BVPS}$ saat ekuitas perusahaan positif.
         - **Proteksi Defisiensi Modal**: Jika Total Ekuitas $\le 0$ atau $BVPS \le 0$, rasio P/BV WAJIB bernilai `null`, status valuasi **`Defisiensi Modal`** (`#ff5c72`), dan KPI card menampilkan **`N/A (Defisiensi Modal)`**. Pita wajar (band) dilarang digambar melayang.
@@ -305,7 +307,7 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
         - Wajib menggunakan Revenue TTM 4 kuartal berjalan diskrit (DILARANG annualisasi sederhana $Q1 \times 4$).
         - Rentang batas outlier audit massal 985 emiten adalah $0,05\times - 30,0\times$.
     - **Aturan UX Hierarki Fallback Otomatis**:
-        - Jika emiten mengalami krisis ganda ($P/E \rightarrow \text{Rugi}$ DAN $P/BV \rightarrow \text{Defisiensi Modal}$), antarmuka Terminal WAJIB otomatis memindahkan fokus tab aktif ke **`P/S`** sebagai metrik penyelamat (*champion*).
+        - Jika emiten mengalami krisis ganda ($P/E < 0$ Rugi DAN $P/BV \rightarrow \text{Defisiensi Modal}$), antarmuka Terminal tetap menyajikan angka P/E negatif riilnya, dan tab aktif dapat merekomendasikan **`P/S`** sebagai metrik pembanding positif (*top-line champion*).
     - **Statistik Pita Wajar & Evaluasi 5-Tingkat**:
         - Menggunakan **10% Trimmed Mean** (memotong 10% data tertinggi dan terendah) dan standar deviasi terkoreksi ($SD = \frac{SD_{trim}}{0,70}$).
         - Kisaran Wajar: pita area $[Mean - SD, Mean + SD]$.

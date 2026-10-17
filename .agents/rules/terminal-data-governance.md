@@ -21,15 +21,17 @@
   2. `php artisan terminal:validate-data` (Audit integritas data 985+ emiten)
 - Jangan pernah mengklaim tugas selesai sebelum `terminal:validate-data` mengonfirmasi 0 fatal anomaly.
 
-## 5. Larangan Normalisasi & Standar Valuasi Emiten Rugi (Zero-Normalization Rule)
+## 5. Larangan Normalisasi & Standar Valuasi Emiten Rugi (Zero-Normalization Rule & P/E Negatif Riil)
 - **Data As-Is (Apa Adanya)**: Dilarang keras melakukan normalisasi buatan (seperti log-compression, transformasi Math.abs, atau pembelokan nilai negatif). Semua data keuangan disajikan murni apa adanya sesuai EPS kuartal bersangkutan.
-- **Emiten Rugi (EPS $\le$ 0)**:
+- **Emiten Rugi (EPS < 0 / Laba Negatif - P/E Negatif sebagai Data Riil Investor)**:
+  - Sesuai arahan client, P/E emiten rugi DILARANG KERAS diubah menjadi `N/A` atau `null`.
+  - P/E negatif ($\frac{\text{Harga}}{\text{EPS}_{\text{TTM}}} < 0$) wajib dihitung secara presisi dan disajikan apa adanya (contoh: `-11,83x`, `-20,5x`) sebagai data esensial bagi investor untuk mengukur besaran pembakaran modal (*capital burn*) dan valuasi pasar terhadap defisit perusahaan.
   - Dilarang melakukan pencarian mundur (*backward-fallback*) ke kuartal lampau untuk mencari EPS positif.
-  - Nilai P/E harian untuk sesi kuartal rugi wajib bernilai `null` (garis grafik terputus/kosong).
-  - Tampilan header KPI wajib menyajikan **`N/A (Rugi)`** dengan status **`Rugi`** berwarna merah (`#ff5c72`).
+  - Nilai P/E harian untuk sesi kuartal rugi tetap di-plot di bawah garis nol ($y < 0$) secara kontinu.
+  - Tampilan indikator visual status menandai **`Rugi`** berwarna merah (`#ff5c72`) tanpa menghilangkan angka P/E negatif.
 - **Pemisahan Price & P/E Sektor vs Sub-Sektor**:
   - Sektor (Level 1) dan Sub-Sektor (Level 4) wajib dipisahkan perhitungannya secara independen.
-  - Perhitungan pergerakan harga dan agregat P/E wajib menggunakan metode **Free Float Market Capitalization Weighted** (`Weight For Index`), di mana emiten berkapitalisasi free float besar menjadi penggerak (*driver*) utama.
+  - Perhitungan pergerakan harga dan agregat P/E wajib menggunakan metode **Free Float Market Capitalization Weighted** (`Weight For Index`), di mana emiten berkapitalisasi free float besar menjadi penggerak (*driver*) utama (hanya konstituen laba positif yang dihitung dalam pembagi EPS agregat).
 
 ## 6. Basis Waktu EPS untuk Rasio P/E (TTM & Annualized 12-Bulan)
 - Rasio P/E secara universal membandingkan harga saham (kapitalisasi pasar penuh) terhadap **laba 12 bulan (tahunan)**.
@@ -38,7 +40,7 @@
 
 ## 7. Arsitektur Unit Testing per Panel (Panel-by-Panel Integrity Tests)
 - Pengujian kebenaran data di Avenir Terminal dibagi ke dalam test suite terisolasi di `tests/Unit/Terminal/`:
-  1. **`FundamentalPanelTest` (FA)**: Validasi persamaan neraca ($A = L + E$), EBITDA non-negatif terhadap laba operasional, discrete quarter unaccumulated arithmetic, P/E TTM vs handling rugi ($EPS \le 0 \implies P/E = null$), DCF/DDM formula.
+  1. **`FundamentalPanelTest` (FA)**: Validasi persamaan neraca ($A = L + E$), EBITDA non-negatif terhadap laba operasional, discrete quarter unaccumulated arithmetic, P/E TTM vs handling rugi (P/E negatif dihitung riil apa adanya $P/E = Harga / EPS_{TTM} < 0$, DILARANG null/NA), DCF/DDM formula.
   2. **`RawFinancialPanelTest` (FS)**: Validasi konversi kurs denominasi USD ke IDR, scaling Jutaan/Ribuan ke Miliar IDR, serta integritas tabel laporan keuangan mentah.
   3. **`TechnicalRiskPanelTest` (TA)**: Validasi perhitungan return harian, histogram frekuensi return, kurtosis/skewness, VaR 95/99%, MA, volatilitas historis 20/60/252 hari.
   4. **`TransactionPanelTest` (TX)**: Validasi konsistensi volume vs value transaksi harian, konsentrasi broker top 3/5/10.

@@ -180,8 +180,9 @@ class IndustryComparisonPanelTest extends TestCase
     }
 
     /**
-     * 5. Uji Integritas Data Tanpa Normalisasi (Zero-Normalization P/E Guard):
-     *    Jika emiten mencatat EPS negatif (Rugi), P/E emiten WAJIB NULL (garis terputus).
+     * 5. Uji Integritas P/E Kuartal Rugi (P/E Negatif Riil bagi Investor):
+     *    Sesuai instruksi client: P/E emiten pada kuartal rugi tidak dibuat NULL atau NA,
+     *    melainkan dihitung apa adanya (negatif) sebagai data esensial bagi investor.
      *    Dilarang keras meminjam angka positif semu atau mengubah minus menjadi positif.
      *
      * @test
@@ -195,14 +196,15 @@ class IndustryComparisonPanelTest extends TestCase
         for ($i = 0; $i < count($epsArray); $i++) {
             $eps = $epsArray[$i];
             $px = $priceArray[$i];
-            // Standar Pasar Modal: Jika EPS <= 0, P/E = null
-            $pe = ($eps > 0) ? round($px / $eps, 2) : null;
+            // Sesuai arahan client: P/E dihitung apa adanya (negatif saat rugi)
+            $pe = ($eps != 0) ? round($px / $eps, 2) : null;
             $peArray[] = $pe;
         }
 
         $this->assertEquals(10.0, $peArray[0]);
         $this->assertEquals(12.94, $peArray[1]);
-        $this->assertNull($peArray[2], 'P/E pada kuartal rugi wajib bernilai NULL');
+        $this->assertEquals(-23.75, $peArray[2], 'P/E pada kuartal rugi wajib menampilkan nilai negatif riil (-23.75x)');
+        $this->assertLessThan(0, $peArray[2]);
         $this->assertEquals(9.55, $peArray[3]);
     }
 

@@ -7,7 +7,8 @@ use PHPUnit\Framework\TestCase;
 class ValuationPanelTest extends TestCase
 {
     /**
-     * 1. Uji Formula P/E TTM & Guardrail Emiten Rugi (Zero-Normalization Rule).
+     * 1. Uji Formula P/E TTM & Penanganan Emiten Rugi (P/E Negatif Riil bagi Investor).
+     *    Sesuai arahan client: P/E negatif tidak boleh dibuat null/NA karena merupakan data esensial.
      *
      * @test
      */
@@ -19,7 +20,7 @@ class ValuationPanelTest extends TestCase
         $netProfitTtm = 7208.83; // Rp 7.208 Miliar
 
         $isLoss = ($epsTtm <= 0 || $netProfitTtm <= 0);
-        $peRatio = (!$isLoss && $epsTtm > 0) ? round($price / $epsTtm, 2) : null;
+        $peRatio = ($epsTtm != 0) ? round($price / $epsTtm, 2) : null;
 
         $this->assertFalse($isLoss);
         $this->assertEquals(9.01, $peRatio);
@@ -30,14 +31,17 @@ class ValuationPanelTest extends TestCase
         $lossNetProfit = -45.5;
 
         $isLossEmiten = ($lossEps <= 0 || $lossNetProfit <= 0);
-        $lossPe = (!$isLossEmiten && $lossEps > 0) ? round($lossPrice / $lossEps, 2) : null;
+        // Sesuai aturan baru: P/E dihitung apa adanya (negatif), dilarang null/NA
+        $lossPe = ($lossEps != 0) ? round($lossPrice / $lossEps, 2) : null;
         $status = $isLossEmiten ? 'Rugi' : 'Wajar';
-        $display = $isLossEmiten ? 'N/A (Rugi)' : $lossPe . '×';
+        $display = ($lossPe !== null) ? $lossPe . '×' : '—';
 
         $this->assertTrue($isLossEmiten);
-        $this->assertNull($lossPe, 'P/E emiten rugi wajib bernilai null');
+        $this->assertNotNull($lossPe, 'P/E emiten rugi tidak boleh dibuat null atau NA');
+        $this->assertEquals(-296.55, $lossPe, 'P/E bernilai negatif riil apa adanya');
+        $this->assertLessThan(0, $lossPe);
         $this->assertEquals('Rugi', $status);
-        $this->assertEquals('N/A (Rugi)', $display);
+        $this->assertEquals('-296.55×', $display);
     }
 
     /**
