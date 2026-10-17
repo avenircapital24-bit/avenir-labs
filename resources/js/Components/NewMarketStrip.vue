@@ -58,12 +58,12 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.market-strip { --emerald:#4ccb91; --ink:#101411; --paper:#f4f6f2; padding-block:14px 16px; border-bottom:1px solid var(--ink); background:var(--ink); color:var(--paper); font-family:var(--font-sans, Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif); }
+.market-strip { --emerald:var(--brand-emerald); padding-block:14px 16px; border-bottom:1px solid var(--brand-border); background:var(--brand-paper); color:var(--brand-ink); font-family:var(--font-sans, Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif); transition:background-color 180ms ease, color 180ms ease, border-color 180ms ease; }
 .market-shell { width:min(100% - 48px,1440px); margin-inline:auto; }
-.market-meta { display:flex; align-items:center; justify-content:space-between; gap:24px; margin-bottom:10px; color:#aeb9b1; font-size:10px; letter-spacing:.04em; }
+.market-meta { display:flex; align-items:center; justify-content:space-between; gap:24px; margin-bottom:10px; color:var(--brand-muted); font-size:10px; letter-spacing:.04em; }
 .market-meta i { width:6px; height:6px; display:inline-block; margin-right:7px; background:var(--emerald); }
 .market-meta small { font-family:'IBM Plex Mono',monospace; font-size:9px; font-weight:700; letter-spacing:.1em; }
-.marquee-container { overflow:hidden; white-space:nowrap; mask-image:linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent); }
+.marquee-container { overflow:hidden; white-space:nowrap; background:#101411; color:#f4f6f2; mask-image:linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent); }
 .marquee-content { width:max-content; display:flex; animation:market-marquee 42s linear infinite; }
 .marquee-content:hover { animation-play-state:paused; }
 .ticker-item { min-width:168px; display:grid; grid-template-columns:1fr auto; gap:2px 12px; padding:7px 16px; border-left:1px solid #39453e; font-variant-numeric:tabular-nums; }
