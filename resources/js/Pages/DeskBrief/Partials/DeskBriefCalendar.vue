@@ -40,7 +40,7 @@
                 <div class="dnum">{{ d }}</div>
                 <div class="caldots" v-if="getEventsForDay(d).length > 0">
                   <div v-for="(ev, i) in getEventsForDay(d).slice(0, 5)" :key="i" class="caldot" :class="ev.impact.toLowerCase() === 'high' ? 'high' : (ev.impact.toLowerCase() === 'medium' ? 'med' : 'low')"></div>
-                  <div v-if="getEventsForDay(d).length > 5" style="font-size:8px;color:#888;margin-left:2px">+</div>
+                  <div v-if="getEventsForDay(d).length > 5" style="font-size:8px;color:var(--muted);margin-left:2px">+</div>
                 </div>
               </div>
               
@@ -203,7 +203,7 @@ const closeBubble = () => {
 <style scoped>
 .chd{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
 .chd .t{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink2);font-weight:700}
-.chd .t b{color:#888888;font-weight:700;margin-right:5px}
+.chd .t b{color:var(--muted);font-weight:700;margin-right:5px}
 .chd .meta{font-size:10px;color:var(--muted);display:flex;align-items:center;gap:6px}
 .caltabs{display:flex;gap:16px;border-bottom:1px solid var(--line);margin-bottom:6px}
 .caltab{font-size:11px;font-weight:600;color:var(--muted);padding-bottom:8px;cursor:pointer}
@@ -227,19 +227,33 @@ const closeBubble = () => {
   --green:#46C46E; --green2:#2E9E55; --greend:#1C6B3C; --greensoft:rgba(70,196,110,.12);
   --red:#E2705C; --redsoft:rgba(226,112,92,.12); --reddim:#9A4438;
   --amber:#D99B3E; --gold:#C9A227; --blue:#5FA0D8;
+  --surface-control:#161616; --surface-selected:#1E1E1E; --modal-surface-hover:#131313;
+  --modal-overlay:rgba(0,0,0,.72); --modal-shadow:rgba(0,0,0,.6); --bubble-shadow:rgba(0,0,0,.65);
   --sans:Arial,Arimo,'Liberation Sans','DejaVu Sans',sans-serif;
   --mono:'Arimo',Arial,'Liberation Mono','DejaVu Sans Mono',monospace;
 }
 
-.calmodal{position:fixed;inset:0;z-index:300;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.72);backdrop-filter:blur(3px)}
+html[data-theme='light'] .calmodal,
+html[data-theme='light'] .calbubble {
+  --bg:#F5F7F5; --bg2:#FFFFFF; --card:#FFFFFF; --card2:#F8FAF8; --inset:#F0F4F0;
+  --line:#E1E7E1; --line2:#D3DDD4; --line3:#B7C6B9;
+  --ink:#17211A; --ink2:#36433A; --muted:#536157; --faint:#647168;
+  --green:#16723A; --green2:#176333; --greend:#14532D; --greensoft:rgba(22,114,58,.10);
+  --red:#B83A2B; --redsoft:rgba(184,58,43,.10); --reddim:#8F3025;
+  --amber:#875400; --gold:#805D00; --blue:#1769AA;
+  --surface-control:#F1F4F1; --surface-selected:#E5ECE6; --modal-surface-hover:#F4F7F4;
+  --modal-overlay:rgba(23,33,26,.42); --modal-shadow:rgba(23,33,26,.18); --bubble-shadow:rgba(23,33,26,.2);
+}
+
+.calmodal{position:fixed;inset:0;z-index:300;display:none;align-items:center;justify-content:center;background:var(--modal-overlay);backdrop-filter:blur(3px)}
 .calmodal.show{display:flex}
-.calmodal-box{background:var(--card);border:1px solid var(--line2);border-radius:14px;width:min(920px,94vw);max-height:90vh;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 70px rgba(0,0,0,.6)}
+.calmodal-box{background:var(--card);border:1px solid var(--line2);border-radius:14px;width:min(920px,94vw);max-height:90vh;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 70px var(--modal-shadow)}
 .calmodal-hd{display:flex;align-items:center;gap:14px;padding:16px 20px;border-bottom:1px solid var(--line)}
 .calmodal-hd .t{font-size:14px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink)}
 .calmodal-hd .mo{font-size:13px;color:var(--ink2);font-weight:600;font-family:var(--mono)}
-.calmodal-hd .nav-btn{background:#161616;border:1px solid var(--line2);color:var(--ink2);border-radius:7px;width:30px;height:30px;cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center}
-.calmodal-hd .nav-btn:hover{background:#1E1E1E;color:var(--green)}
-.calmodal-hd .x{margin-left:auto;background:#161616;border:1px solid var(--line2);color:var(--muted);border-radius:7px;width:30px;height:30px;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center}
+.calmodal-hd .nav-btn{background:var(--surface-control);border:1px solid var(--line2);color:var(--ink2);border-radius:7px;width:30px;height:30px;cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center}
+.calmodal-hd .nav-btn:hover{background:var(--surface-selected);color:var(--green)}
+.calmodal-hd .x{margin-left:auto;background:var(--surface-control);border:1px solid var(--line2);color:var(--muted);border-radius:7px;width:30px;height:30px;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center}
 .calmodal-hd .x:hover{color:var(--red);border-color:var(--reddim)}
 .calmodal-body{padding:16px 20px 20px;overflow-y:auto}
 .calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
@@ -247,7 +261,7 @@ const closeBubble = () => {
 .calcell{min-height:64px;background:var(--inset);border:1px solid var(--line);border-radius:7px;padding:5px 6px;display:flex;flex-direction:column;gap:4px;position:relative;box-sizing:border-box}
 .calcell.empty{background:transparent;border:none}
 .calcell.has-ev{cursor:pointer}
-.calcell.has-ev:hover{border-color:var(--line3);background:#131313}
+.calcell.has-ev:hover{border-color:var(--line3);background:var(--modal-surface-hover)}
 .calcell.today{border-color:var(--green2);box-shadow:inset 0 0 0 1px var(--green2)}
 .calcell .dnum{font-size:10px;font-weight:700;color:var(--ink2);font-family:var(--mono)}
 .calcell.today .dnum{color:var(--green)}
@@ -262,7 +276,7 @@ const closeBubble = () => {
 .calmodal-legend i{width:9px;height:9px;border-radius:50%;display:inline-block}
 
 /* bubble popover detail event */
-.calbubble{position:absolute;z-index:320;opacity:0;pointer-events:none;transform:translateY(6px);transition:opacity .12s,transform .12s;background:#1A1A1A;border:1px solid var(--line3);border-radius:11px;padding:11px 13px;width:250px;box-shadow:0 16px 44px rgba(0,0,0,.65);box-sizing:border-box}
+.calbubble{position:absolute;z-index:320;opacity:0;pointer-events:none;transform:translateY(6px);transition:opacity .12s,transform .12s;background:var(--card2);border:1px solid var(--line3);border-radius:11px;padding:11px 13px;width:250px;box-shadow:0 16px 44px var(--bubble-shadow);box-sizing:border-box}
 .calbubble.show{opacity:1;pointer-events:auto;transform:translateY(0)}
 .calbubble .bdate{font-size:10px;font-family:var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
 .calbubble .brow{padding:7px 0;border-top:1px solid var(--line)}
@@ -274,5 +288,5 @@ const closeBubble = () => {
 .calbubble .bimp.med{color:var(--amber)}
 .calbubble .bimp.low{color:var(--green)}
 .calbubble .bnote{font-size:9.5px;color:var(--muted);margin-top:3px;line-height:1.4}
-.calbubble .bnote b{color:#7FB98C}
+.calbubble .bnote b{color:var(--green)}
 </style>

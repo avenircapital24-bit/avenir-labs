@@ -153,10 +153,10 @@ const noteText = computed(() => {
 .p6seg{display:flex;background:var(--inset);border:1px solid var(--line2);border-radius:7px;padding:2px;gap:2px}
 .p6seg button{background:transparent;border:0;color:var(--muted);font-size:10px;font-weight:600;padding:5px 11px;border-radius:5px;cursor:pointer;transition:background .13s,color .13s;font-family:inherit}
 .p6seg button:hover{color:var(--ink2)}
-.p6seg button.on{background:#242424;color:var(--ink)}
+.p6seg button.on{background:var(--card);color:var(--ink)}
 .p6range{font-size:9px;color:var(--faint);margin-left:auto;text-align:right;line-height:1.5}
 .p6range b{color:var(--ink2);font-weight:600}
-.p6agg{display:flex;align-items:baseline;gap:6px;font-size:9.5px;color:var(--muted);padding:7px 10px;background:#121212;border:1px solid var(--line);border-radius:6px;margin-bottom:11px}
+.p6agg{display:flex;align-items:baseline;gap:6px;font-size:9.5px;color:var(--muted);padding:7px 10px;background:var(--card);border:1px solid var(--line);border-radius:6px;margin-bottom:11px}
 .p6agg .big{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
 .smlrow .sc{font-size:8.5px;color:var(--faint);width:76px;text-align:right}
 .smlrow .in{width:52px;text-align:right;font-size:9.5px;color:var(--muted);font-variant-numeric:tabular-nums}
