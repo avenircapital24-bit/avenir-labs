@@ -834,7 +834,7 @@ const macroChartOptions = computed(() => {
         columnWidth: '80%'
       }
     },
-    colors: ['#3B82F6', '#FFFFFF'],
+    colors: ['#3B82F6', '#9CA3AF'],
     xaxis: {
       type: 'category',
       labels: { show: false },
