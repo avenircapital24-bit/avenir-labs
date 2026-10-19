@@ -6,14 +6,14 @@
       <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-3 gap-4">
         <div>
           <div class="flex items-center gap-3 flex-wrap">
-            <h2 class="text-xl font-bold text-white tracking-tight m-0">
+            <h2 class="text-[var(--brand-header-text)] text-xl font-bold tracking-tight m-0">
               <span style="color:#888; font-weight:700; margin-right:6px">4a.</span>REGIME &amp; FLOW
             </h2>
 
             <!-- Dropdown chart selector for 4a -->
             <div class="p4dd" :class="{ open: ddOpen }" @click.stop="ddOpen = !ddOpen">
               <button class="p4dd-btn">
-                <span id="p4DdLabel">{{ selectedChartLabel }}</span>
+                <span id="p4DdLabel">{{ selectedChartLabel }}</span>  
                 <span class="p4dd-arw">▾</span>
               </button>
               <div class="p4dd-menu">
@@ -44,7 +44,7 @@
 
           <!-- Latest Value & Subtitle Info -->
           <div class="mt-2 flex items-baseline gap-3 flex-wrap">
-            <span class="text-3xl font-bold text-white" style="font-variant-numeric:tabular-nums">
+            <span class="text-3xl font-bold text-[var(--brand-header-text)]" style="font-variant-numeric:tabular-nums">
               {{ chartStats.current }}
             </span>
             <span class="text-sm font-semibold px-2.5 py-1 rounded-md" :style="{ color: chartColor, background: 'var(--inset)', border: '1px solid var(--line2)' }">
@@ -62,7 +62,7 @@
             v-for="tf in timeframes" 
             :key="tf"
             @click="activeTimeframe = tf"
-            :class="['px-3 py-1 text-xs font-medium rounded-md transition-colors', activeTimeframe === tf ? 'text-white shadow-sm' : 'hover:text-white']"
+            :class="['px-3 py-1 text-xs font-medium rounded-md transition-colors', activeTimeframe === tf ? 'text-[var(--brand-ink)] shadow-sm' : 'hover:text-white']"
             :style="activeTimeframe === tf ? 'background:var(--card)' : 'color:var(--muted)'"
           >
             {{ tf }}
@@ -121,7 +121,7 @@
         <div>
           <!-- Header 4c -->
           <div class="flex items-center justify-between mb-1">
-            <h3 class="text-sm font-bold text-white tracking-wide uppercase flex items-center gap-2">
+            <h3 class="text-sm font-bold text-[var(--brand-header-text)] tracking-wide uppercase flex items-center gap-2">
               <span class="text-emerald-400 font-mono font-extrabold">4c.</span> FEAR &amp; GREED IDX
             </h3>
             <span class="text-[10px] font-mono text-[var(--muted)]">0 – 100</span>
@@ -174,23 +174,23 @@
         <div class="mt-4 pt-3 border-t border-[var(--line2)] flex flex-wrap justify-between gap-1 text-[10px] font-semibold">
           <div class="flex items-center gap-1">
             <span class="w-2.5 h-2.5 rounded-sm bg-[#B91C1C]"></span>
-            <span class="text-gray-300">Extreme Fear <span class="text-[9px] text-[var(--muted)]">0-25</span></span>
+            <span class="text-[var(--brand-muted)]">Extreme Fear <span class="text-[9px] text-[var(--muted)]">0-25</span></span>
           </div>
           <div class="flex items-center gap-1">
             <span class="w-2.5 h-2.5 rounded-sm bg-[#EF4444]"></span>
-            <span class="text-gray-300">Fear <span class="text-[9px] text-[var(--muted)]">25-45</span></span>
+            <span class="text-[var(--brand-muted)]">Fear <span class="text-[9px] text-[var(--muted)]">25-45</span></span>
           </div>
           <div class="flex items-center gap-1">
             <span class="w-2.5 h-2.5 rounded-sm bg-[#F59E0B]"></span>
-            <span class="text-gray-300">Neutral <span class="text-[9px] text-[var(--muted)]">45-55</span></span>
+            <span class="text-[var(--brand-muted)]">Neutral <span class="text-[9px] text-[var(--muted)]">45-55</span></span>
           </div>
           <div class="flex items-center gap-1">
             <span class="w-2.5 h-2.5 rounded-sm bg-[#10B981]"></span>
-            <span class="text-gray-300">Greed <span class="text-[9px] text-[var(--muted)]">55-75</span></span>
+            <span class="text-[var(--brand-muted)]">Greed <span class="text-[9px] text-[var(--muted)]">55-75</span></span>
           </div>
           <div class="flex items-center gap-1">
             <span class="w-2.5 h-2.5 rounded-sm bg-[#047857]"></span>
-            <span class="text-gray-300">Extreme Greed <span class="text-[9px] text-[var(--muted)]">75-100</span></span>
+            <span class="text-[var(--brand-muted)]">Extreme Greed <span class="text-[9px] text-[var(--muted)]">75-100</span></span>
           </div>
         </div>
       </div>
@@ -201,7 +201,7 @@
           <!-- Header 4b -->
           <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-3 gap-2">
             <div>
-              <h3 class="text-sm font-bold text-white tracking-wide uppercase flex items-center gap-2">
+              <h3 class="text-sm font-bold text-[var(--brand-header-text)] tracking-wide uppercase flex items-center gap-2">
                 <span class="text-blue-400 font-mono font-extrabold">4b.</span> SIKLUS MAKRO
               </h3>
               <div class="flex items-baseline gap-2 mt-1 flex-wrap">
@@ -220,7 +220,7 @@
                 v-for="tf in macroTimeframes" 
                 :key="tf"
                 @click="activeMacroTf = tf"
-                :class="['px-2.5 py-0.5 rounded font-mono font-bold transition-all', activeMacroTf === tf ? 'bg-blue-600 text-white shadow' : 'text-gray-400 hover:text-white']">
+                :class="['px-2.5 py-0.5 rounded font-mono font-bold transition-all', activeMacroTf === tf ? 'bg-blue-600 text-[var(--brand-header-text)] shadow' : 'text-gray-400 hover:text-white']">
                 {{ tf }}
               </button>
             </div>
@@ -253,13 +253,13 @@
           <!-- Foreign Flow -->
           <div class="bg-[var(--bg2)] p-2.5 rounded-lg border border-[var(--line2)]">
             <div class="flex justify-between items-center mb-1 font-mono">
-              <span class="text-[11px] text-gray-400">Aliran asing</span>
+              <span class="text-[11px] text-[var(--brand-muted)]">Aliran asing</span>
               <span class="font-bold" :class="components.k4.z >= 0 ? 'text-emerald-400' : 'text-rose-400'">
                 {{ components.k4.valStr }} ({{ components.k4.zStr }})
               </span>
             </div>
             <!-- Two-way Progress Bar -->
-            <div class="w-full bg-gray-800 h-1.5 rounded-full overflow-hidden relative flex items-center">
+            <div class="w-full bg-[var(--brand-border)] h-1.5 rounded-full overflow-hidden relative flex items-center">
               <div class="absolute left-1/2 top-0 bottom-0 w-[1px] bg-gray-500 z-10"></div>
               <div 
                 class="h-full rounded-full transition-all"
@@ -275,13 +275,13 @@
           <!-- Order Book -->
           <div class="bg-[var(--bg2)] p-2.5 rounded-lg border border-[var(--line2)]">
             <div class="flex justify-between items-center mb-1 font-mono">
-              <span class="text-[11px] text-gray-400">Buku order</span>
+              <span class="text-[11px] text-[var(--brand-muted)]">Buku order</span>
               <span class="font-bold" :class="components.k5.z >= 0 ? 'text-emerald-400' : 'text-rose-400'">
                 {{ components.k5.valStr }} ({{ components.k5.zStr }})
               </span>
             </div>
             <!-- Two-way Progress Bar -->
-            <div class="w-full bg-gray-800 h-1.5 rounded-full overflow-hidden relative flex items-center">
+            <div class="w-full bg-[var(--brand-border)] h-1.5 rounded-full overflow-hidden relative flex items-center">
               <div class="absolute left-1/2 top-0 bottom-0 w-[1px] bg-gray-500 z-10"></div>
               <div 
                 class="h-full rounded-full transition-all"
@@ -297,13 +297,13 @@
           <!-- Participation -->
           <div class="bg-[var(--bg2)] p-2.5 rounded-lg border border-[var(--line2)]">
             <div class="flex justify-between items-center mb-1 font-mono">
-              <span class="text-[11px] text-gray-400">Partisipasi</span>
+              <span class="text-[11px] text-[var(--brand-muted)]">Partisipasi</span>
               <span class="font-bold" :class="components.k6.z >= 0 ? 'text-emerald-400' : 'text-rose-400'">
                 {{ components.k6.valStr }} ({{ components.k6.zStr }})
               </span>
             </div>
             <!-- Two-way Progress Bar -->
-            <div class="w-full bg-gray-800 h-1.5 rounded-full overflow-hidden relative flex items-center">
+            <div class="w-full bg-[var(--brand-border)] h-1.5 rounded-full overflow-hidden relative flex items-center">
               <div class="absolute left-1/2 top-0 bottom-0 w-[1px] bg-gray-500 z-10"></div>
               <div 
                 class="h-full rounded-full transition-all"

@@ -24,7 +24,7 @@ const toggleCollapse = () => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-[#090b0a] text-slate-100 font-sans antialiased relative overflow-x-clip">
+  <div class="min-h-screen bg-[var(--brand-paper)] text-[var(--brand-ink)] font-sans antialiased relative overflow-x-clip">
     <!-- Navbar Component contains Sidebar (persistent on desktop lg:, drawer overlay on mobile) & Top Sticky Header -->
     <Navbar 
       :is-sidebar-collapsed="isSidebarCollapsed" 
@@ -39,7 +39,7 @@ const toggleCollapse = () => {
       ]"
     >
       <!-- Page Content -->
-      <main class="flex-1 bg-[#090b0a] min-w-0 w-full">
+      <main class="flex-1 bg-[var(--brand-paper)] min-w-0 w-full">
         <slot />
       </main>
 

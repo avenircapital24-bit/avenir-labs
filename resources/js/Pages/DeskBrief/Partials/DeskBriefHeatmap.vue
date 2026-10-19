@@ -155,19 +155,19 @@
                         </span>
                       </div>
                       <div>
-                        <div class="font-bold text-white text-[12px] flex items-center gap-1.5">
+                        <div class="font-bold text-[var(--ink)] text-[12px] flex items-center gap-1.5">
                           {{ stk.code || stk.name }}
                         </div>
-                        <div class="text-[10.5px] text-gray-400 truncate max-w-[180px]">
+                        <div class="text-[10.5px] text-[var(--muted)] truncate max-w-[180px]">
                           {{ stk.name }}
                         </div>
                       </div>
                     </div>
                   </td>
-                  <td class="text-[11.5px] text-gray-300 font-medium">
+                  <td class="text-[11.5px] text-[var(--muted)] font-medium">
                     {{ stk.sector || currentZoom || 'Finance' }}
                   </td>
-                  <td class="text-right font-mono text-[12px] text-gray-200">
+                  <td class="text-right font-mono text-[12px] text-[var(--muted)]">
                     Rp {{ formatNum(stk.mcap || stk.marketCap || 50) }} T
                   </td>
                   <td class="text-right font-mono font-bold text-[12px]">
@@ -677,16 +677,16 @@ watch(() => [props.sectors, props.sectorStocks, sortMode.value, currentZoom.valu
 .stmap-ctrls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-left: auto; }
 
 .seg { display: flex; background: #161616; border: 1px solid var(--line2); border-radius: 7px; overflow: hidden; }
-.seg button { background: none; border: none; color: var(--muted); padding: 6px 12px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: var(--sans); transition: all .15s ease; }
+.seg button { background: var(--card2); border: none; color: var(--muted); padding: 6px 12px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: var(--sans); transition: all .15s ease; }
 .seg button + button { border-left: 1px solid var(--line2); }
-.seg button.on { background: #1E1E1E; color: var(--green); box-shadow: inset 0 -2px 0 var(--green); }
-.seg-view button.on { color: #ffffff; box-shadow: inset 0 -2px 0 #ffffff; }
+.seg button.on { background: var(--card2); color: var(--green); box-shadow: inset 0 -2px 0 var(--green); }
+.seg-view button.on { color: var(--green); box-shadow: inset 0 -2px 0 var(--green); }
 
 #stmap { width: 100%; min-height: 480px; height: 540px; position: relative; border-radius: 8px; overflow: hidden; background: var(--inset); border: 1px solid var(--line2); }
 
 .stmap-tiles-wrap { position: relative; width: 100%; height: 100%; }
 
-.stmap-tile {
+.stmap-tile { 
   position: absolute;
   border-radius: 6px;
   border-style: solid;
@@ -783,7 +783,7 @@ watch(() => [props.sectors, props.sectorStocks, sortMode.value, currentZoom.valu
   flex-wrap: wrap;
   gap: 8px;
 }
-.stmap-list-header .title { font-size: 13px; font-weight: 700; color: #fff; }
+.stmap-list-header .title { font-size: 13px; font-weight: 700; color: var(--ink); }
 .stmap-list-header .subtitle { font-size: 11px; color: var(--muted); }
 
 .stmap-table-responsive { width: 100%; overflow-x: auto; }
