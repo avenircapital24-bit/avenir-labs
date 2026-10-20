@@ -323,4 +323,39 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
         - Panel diuji secara matematis melalui [ValuationPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/ValuationPanelTest.php) (`php artisan test --filter=ValuationPanelTest`).
         - Seluruh dataset 985 emiten diaudit via `php artisan terminal:validate-data`.
 
+23. **Aturan Standar Panel Transaksi & Likuiditas Saham (Tab TX — Standard Transaction & Liquidity Rules - Stockbit Baseline)**:
+    - **Metrik 1 - Nilai Transaksi Harian (Turnover)**:
+        - Dihitung dari $Turnover = \frac{Harga \times Volume}{10^9}$ dalam satuan standar **Miliar IDR (Rp Miliar)**.
+        - Rata-rata bergerak turnover 20-sesi ($SMA_{20}(Turnover)$) ditampilkan sebagai garis pembanding likuiditas.
+        - Wajib menyajikan ringkasan likuiditas: Turnover Median, Turnover Rata-rata, Turnover Tertinggi, dan Volume Rata-rata lembar/hari.
+    - **Metrik 2 - Volume Ratio vs Rata-rata 20 Hari**:
+        - Dihitung dari $VolRatio_t = \frac{Volume_t}{SMA_{20}(Volume_t)}$.
+        - Nilai $> 1,0\times$ menandakan volume di atas normal (lonjakan aktivitas / anomali pasar), sedangkan $> 2,0\times$ menandakan lonjakan volume signifikan (*volume spike*).
+        - Wajib memiliki proteksi pembagian nol jika $SMA_{20}(Volume) = 0$ (saham suspensi / tidur) dengan fallback $1,0\times$.
+    - **Metrik 3 - On-Balance Volume (OBV Kumulatif)**:
+        - Dihitung secara diskrit: $OBV_t = OBV_{t-1} + Volume_t$ jika $C_t > C_{t-1}$; $OBV_t = OBV_{t-1} - Volume_t$ jika $C_t < C_{t-1}$; dan $OBV_t = OBV_{t-1}$ jika $C_t = C_{t-1}$.
+        - Ditampilkan dalam satuan **Juta Lembar Kumulatif** ($OBV / 10^6$) untuk mendeteksi divergensi volume terhadap harga (akumulasi diam-diam saat harga sideways).
+    - **Metrik 4 - Accumulation/Distribution Line (ADL) & Money Flow Multiplier (MFM)**:
+        - Money Flow Multiplier: $MFM = \frac{(Close - Low) - (High - Close)}{High - Low} = \frac{2 \times Close - High - Low}{High - Low}$.
+        - Batas rentang mutlak $MFM \in [-1,0, +1,0]$. Jika $High == Low$ (saham terkunci ARA/ARB atau tanpa pergerakan), $MFM$ WAJIB bernilai $0,0$ guna mencegah *divide-by-zero*.
+        - Money Flow Volume: $MFV = MFM \times Volume$. $ADL_t = ADL_{t-1} + MFV_t$ (satuan Juta Lembar).
+    - **Metrik 5 - Volume-Weighted Average Price (VWAP) & Jarak Harga**:
+        - Dihitung dari $VWAP = \frac{\sum (Close_i \times Volume_i)}{\sum Volume_i}$.
+        - Jarak harga penutupan terakhir terhadap VWAP: $\left(\frac{Close_{last}}{VWAP} - 1\right) \times 100\%$.
+        - Ditampilkan dengan styling eksplisit: hijau jika harga di atas VWAP (premi bullish), dan merah jika di bawah VWAP (diskon bearish).
+    - **Metrik 6 - Rentang Harian (High-Low) & Gap Pembukaan**:
+        - Rentang Harian: $\frac{High_t - Low_t}{Close_t} \times 100\%$ (selalu $\ge 0\%$ sebagai proxy volatilitas intraday).
+        - Gap Pembukaan: $\left(\frac{Open_t}{Close_{t-1}} - 1\right) \times 100\%$ dengan penghitungan total frekuensi Gap Up ($> 0$) vs Gap Down ($< 0$).
+    - **Metrik 7 - Rasio Volume Hari Naik vs Turun (Up/Down Volume Ratio)**:
+        - Dihitung dari $\frac{\sum Volume_{\text{Hari Naik}}}{\sum Volume_{\text{Hari Turun}}}$.
+        - Rasio $\ge 1,0$ menandakan dominasi volume pada hari-hari penguatan harga (indikasi kuat akumulasi pasar).
+    - **Metrik 8 - Aktivitas Broker Harian & Rasio Konsentrasi**:
+        - Menampilkan Top Buyer & Top Seller per kode broker dari database Broker Summary IDX.
+        - Rasio Konsentrasi Top 1, Top 3, dan Top 5 dihitung dari persentase nilai akumulasi terhadap total transaksi ($\frac{\sum_{i=1}^k Value_i}{TotalValue} \times 100\%$). Konsentrasi Top 3 $\ge 60\%$ menandakan pasar dikendalikan oleh bandar/institusi besar (*Big Money concentration*).
+    - **Metrik 9 - Sepuluh (10) Hari Volume Terbesar**:
+        - Menampilkan 10 sesi dengan volume perdagangan tertinggi beserta tanggal, volume (jt lembar), turnover (Rp Miliar), harga close, return harian (%), dan rentang intraday (%).
+    - **Pipeline Pengujian Wajib**:
+        - Seluruh modul Transaksi diuji secara matematis melalui [TransactionPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/TransactionPanelTest.php) (`php artisan test --filter=TransactionPanelTest`).
+
+
 
