@@ -79,17 +79,6 @@ Schedule::command('broker:sync-from-invezgo', [
     })
     ->runInBackground();
 
-<<<<<<< HEAD
-// 6. Monitoring & Notifikasi Laporan Keuangan Baru IDX (Senin-Jumat jam 19:00 WIB setelah penutupan bursa)
-// Schedule::command('idx:fetch-financial-reports')
-//     ->weekdays()
-//     ->at('19:00')
-//     ->timezone('Asia/Jakarta')
-//     ->withoutOverlapping()
-//     ->runInBackground();
-
-// 7. Check and dispatch scheduled Brevo email blasts (Setiap Menit)
-=======
 // 5. Rebuild Avenir Terminal dataset (Senin-Jumat jam 19:00 WIB, hanya jika hari bursa aktif)
 Schedule::command('terminal:build-data')
     ->weekdays()
@@ -105,7 +94,6 @@ Schedule::command('watchlist:calculate')
     ->when($isTradingDay);
 
 // Check and dispatch scheduled Brevo email blasts (Setiap Menit)
->>>>>>> 423d5c5866070760f1aa09ddcaa5f99399ebe0a3
 Schedule::command('email-blast:process-scheduled')
     ->everyMinute()
     ->withoutOverlapping();
