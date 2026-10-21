@@ -1770,6 +1770,14 @@ b, strong { font-weight: 700 !important; }
 .rich-text-content a,
 .analyst-takeaway-content a { color: var(--green) !important; text-decoration: underline !important; }
 
+/* Memaksa semua teks di dalam subheadline mengikuti warna tema, mengabaikan inline style dari backend */
+:deep(.hero-subheadline p),
+:deep(.hero-subheadline span),
+:deep(.hero-subheadline strong) {
+  background-color: transparent !important; /* Hilangkan background hitam */
+  color: var(--ink2) !important; /* Atau var(--brand-header-text) agar ikut tema */
+}
+
 .sys-calc-banner {
   background: rgba(245, 158, 11, 0.1);
   border: 1px solid rgba(245, 158, 11, 0.35);
