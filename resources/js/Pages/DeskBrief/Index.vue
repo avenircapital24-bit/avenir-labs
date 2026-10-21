@@ -14,6 +14,22 @@ import DeskBriefPanel9 from './Partials/DeskBriefPanel9.vue';
 import DeskBriefTopMovers from './Partials/DeskBriefTopMovers.vue';
 
 
+import { computed } from 'vue';
+
+// 1. Fungsi untuk membuang HANYA atribut style (warna dari AI)
+// Tag <strong> dan <p> akan tetap aman dan tidak dihapus.
+const stripStyle = (html) => {
+  if (!html) return '';
+  return html.replace(/style="[^"]*"/g, '');
+};
+
+// 2. Bersihkan Hero Subheadline
+const cleanSubHeadline = computed(() => stripStyle(brief.subHeadline));
+
+// 3. Bersihkan Analyst Quote (menggunakan optional chaining agar aman jika data kosong)
+const cleanAnalystQuote = computed(() => stripStyle(brief.analyst?.quote));
+
+
 
 const props = defineProps({
   date:        { type: String, default: null },
@@ -820,7 +836,7 @@ function getConfClass(label) {
     <div class="hero-head">
       <div class="eye">Desk Brief Headline</div>
       <h2>{{ brief.headline }}</h2>
-      <div class="rich-text-content hero-subheadline" style="font-size:14px;line-height:1.6;color:var(--ink2);margin-top:6px;" v-html="brief.subHeadline"></div>
+      <div class="rich-text-content hero-subheadline" style="font-size:14px;line-height:1.6;color:var(--ink2);margin-top:6px;" v-html="cleanSubHeadline"></div>
       
 
       <div class="chips">
@@ -1064,7 +1080,7 @@ function getConfClass(label) {
     <!-- 10. ANALYST TAKEAWAY (RIGHT WIDE COLUMN) -->
     <div class="card span7">
       <div class="chd"><div class="t"><b>10.</b>ANALYST TAKEAWAY</div></div>
-      <div class="analyst-takeaway-content rich-text-content" style="font-size:13px;line-height:1.65;color:var(--ink2);text-align:justify;" v-html="brief.analyst.quote"></div>
+      <div class="analyst-takeaway-content rich-text-content" style="font-size:13px;line-height:1.65;color:var(--ink2);text-align:justify;" v-html="cleanAnalystQuote"></div>
       <div class="byline" style="margin-top:16px">
         <img src="/favicon.png" alt="Avenir" style="width:32px;height:32px;border-radius:50%;object-fit:contain;background:#fff;" />
         <div><div class="nm">{{ brief.analyst.author }}</div><div class="rl">{{ brief.analyst.role }} · reviewed</div></div>
@@ -1770,12 +1786,16 @@ b, strong { font-weight: 700 !important; }
 .rich-text-content a,
 .analyst-takeaway-content a { color: var(--green) !important; text-decoration: underline !important; }
 
-/* Memaksa semua teks di dalam subheadline mengikuti warna tema, mengabaikan inline style dari backend */
+/* Hanya untuk merapikan jarak antar paragraf dari AI */
 :deep(.hero-subheadline p),
-:deep(.hero-subheadline span),
-:deep(.hero-subheadline strong) {
-  background-color: transparent !important; /* Hilangkan background hitam */
-  color: var(--ink2) !important; /* Atau var(--brand-header-text) agar ikut tema */
+:deep(.analyst-takeaway-content p) {
+  margin-bottom: 12px; /* Beri jarak antar paragraf */
+}
+
+/* Menghilangkan margin di paragraf terakhir agar tidak ada ruang kosong berlebih di bawah */
+:deep(.hero-subheadline p:last-child),
+:deep(.analyst-takeaway-content p:last-child) {
+  margin-bottom: 0; 
 }
 
 .sys-calc-banner {
