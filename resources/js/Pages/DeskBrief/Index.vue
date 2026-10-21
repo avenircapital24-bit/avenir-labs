@@ -14,23 +14,6 @@ import DeskBriefPanel9 from './Partials/DeskBriefPanel9.vue';
 import DeskBriefTopMovers from './Partials/DeskBriefTopMovers.vue';
 
 
-import { computed } from 'vue';
-
-// 1. Fungsi untuk membuang HANYA atribut style (warna dari AI)
-// Tag <strong> dan <p> akan tetap aman dan tidak dihapus.
-const stripStyle = (html) => {
-  if (!html) return '';
-  return html.replace(/style="[^"]*"/g, '');
-};
-
-// 2. Bersihkan Hero Subheadline
-const cleanSubHeadline = computed(() => stripStyle(brief.subHeadline));
-
-// 3. Bersihkan Analyst Quote (menggunakan optional chaining agar aman jika data kosong)
-const cleanAnalystQuote = computed(() => stripStyle(brief.analyst?.quote));
-
-
-
 const props = defineProps({
   date:        { type: String, default: null },
   isPreview:   { type: Boolean, default: false },
@@ -751,6 +734,19 @@ function getConfClass(label) {
   if (label === 'Watch') return 'cs-mod';
   return 'cs-avoid';
 }
+
+// ──────────────────────────────────────────────
+// PERBAIKAN: PEMBERSIH WARNA DARI BACKEND (AI)
+// ──────────────────────────────────────────────
+const stripStyle = (html) => {
+  if (!html) return '';
+  return html.replace(/style="[^"]*"/g, '');
+};
+
+// Gunakan brief.value karena brief adalah computed
+const cleanSubHeadline = computed(() => stripStyle(brief.value?.subHeadline));
+const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote));
+
 </script>
 
 
