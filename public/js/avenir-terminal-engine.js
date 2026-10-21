@@ -12202,6 +12202,7 @@ function drawValuation(code) {
     const lmax = eNonNull.length ? Math.max(...eNonNull, band ? band[1] : 0) : 30;
     const span = Math.max(0.2, lmax - lmin);
     let dynYMin = 0, dynYMax = 30;
+
     if (M === 'pb' || M === 'ps') {
       dynYMin = Math.max(0, Math.floor((lmin - 0.15 * span) * 10) / 10);
       dynYMax = Math.ceil((lmax + 0.15 * span) * 10) / 10;
@@ -12209,7 +12210,7 @@ function drawValuation(code) {
     } else {
       dynYMin = Math.max(0, Math.floor(lmin - 0.15 * span));
       dynYMax = Math.ceil(lmax + 0.15 * span);
-      if (dynYMax < 25) dynYMax = 25;
+      //if (dynYMax < 25) dynYMax = 25;
     }
 
     // Scaling Sumbu Kanan (Sub-sektor, Sektor, IHSG): formula institusi agar mengisi tinggi kanvas proporsional
@@ -12220,6 +12221,7 @@ function drawValuation(code) {
     ].filter(x => x != null && isFinite(x) && x > 0);
 
     let dynY1Min = 0, dynY1Max = 30;
+
     if (y1Vals.length > 0) {
       const minV = Math.min(...y1Vals);
       const maxV = Math.max(...y1Vals);
@@ -12232,7 +12234,7 @@ function drawValuation(code) {
         const span1 = Math.max(2, maxV - minV);
         dynY1Min = Math.max(0, Math.floor(minV - 0.20 * span1));
         dynY1Max = Math.ceil(maxV + 0.25 * span1);
-        if (dynY1Max < 25) dynY1Max = 25;
+        //if (dynY1Max < 25) dynY1Max = 25;
       }
     }
 
