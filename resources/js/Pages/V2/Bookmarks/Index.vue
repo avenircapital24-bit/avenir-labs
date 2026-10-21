@@ -514,7 +514,7 @@ const removeNewsBookmark = async (newsItem, event) => {
               <!-- Title & Thesis -->
               <Link :href="reportHref(report)" class="mt-4 block group-hover:text-brand-emerald transition-colors">
                 <h3 class="line-clamp-2 text-base font-black leading-snug tracking-tight">
-                  {{ report.title }}
+                  {{ $formatEditorialTitle(report.title) }}
                 </h3>
               </Link>
 
@@ -665,7 +665,7 @@ const removeNewsBookmark = async (newsItem, event) => {
 
               <Link :href="`/artikel/${article.slug}`" class="mt-3 block group-hover:text-brand-emerald transition-colors">
                 <h3 class="line-clamp-2 text-base font-black leading-snug tracking-tight">
-                  {{ article.title }}
+                  {{ $formatEditorialTitle(article.title) }}
                 </h3>
               </Link>
 
@@ -753,7 +753,7 @@ const removeNewsBookmark = async (newsItem, event) => {
 
               <Link :href="`/news/${item.slug}`" class="mt-3 block group-hover:text-brand-emerald transition-colors">
                 <h3 class="line-clamp-2 text-base font-black leading-snug tracking-tight">
-                  {{ item.title }}
+                  {{ $formatEditorialTitle(item.title) }}
                 </h3>
               </Link>
 

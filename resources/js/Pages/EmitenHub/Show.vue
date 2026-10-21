@@ -319,7 +319,7 @@ const toggleWatchlist = () => {
                                         <span class="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-md uppercase tracking-wider">{{ article.badge || 'Berita' }}</span>
                                         <span class="text-xs font-medium text-slate-500">{{ article.published_at || '10 Jun 2026' }}</span>
                                     </div>
-                                    <h4 class="text-sm md:text-base font-bold text-slate-200 group-hover:text-emerald-400 transition-colors line-clamp-2 leading-snug">{{ article.title }}</h4>
+                                    <h4 class="text-sm md:text-base font-bold text-slate-200 group-hover:text-emerald-400 transition-colors line-clamp-2 leading-snug">{{ $formatEditorialTitle(article.title) }}</h4>
                                 </div>
                             </Link>
                         </div>
@@ -340,7 +340,7 @@ const toggleWatchlist = () => {
                                 <div class="mt-0.5"><div class="w-10 h-10 rounded-xl bg-red-500/10 flex items-center justify-center text-red-400"><Newspaper class="w-5 h-5" /></div></div>
                                 <div class="flex-1">
                                     <div class="text-[11px] font-bold text-slate-500 mb-1.5">{{ disclosure.date || '11 Jun 2026' }}</div>
-                                    <h4 class="text-sm font-bold text-slate-200 mb-2 leading-snug">{{ disclosure.title }}</h4>
+                                    <h4 class="text-sm font-bold text-slate-200 mb-2 leading-snug">{{ $formatEditorialTitle(disclosure.title) }}</h4>
                                     <div class="flex justify-between items-center mt-3 pt-3 border-t border-emerald-950/30">
                                         <span class="text-[10px] text-slate-500 font-medium">Kategori: {{ disclosure.category || 'Laporan' }}</span>
                                         <a v-if="disclosure.source_url" :href="disclosure.source_url" target="_blank" class="text-emerald-500 hover:text-emerald-400 bg-emerald-500/10 p-1.5 rounded-lg"><Download class="w-3 h-3" /></a>

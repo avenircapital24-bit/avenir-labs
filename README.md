@@ -23,6 +23,8 @@ Dokumentasi proyek telah dipecah secara rapi dan komprehensif ke dalam beberapa 
 | **[Alur & Proses Bisnis Utama](./docs/guide/03-business-flow.md)** | Diagram alur publikasi riset & paywall, Avenir Terminal V2 flow, Desk Brief & Market Intelligence, Sistem Mitra Affiliate, dan Supabase Migration. |
 | **[Formula & Calculation Engine](./docs/guide/04-formulas-and-engines.md)** | Spesifikasi matematis Market Regime Score (0-100), Price Trend, Flow, Breadth, Sector Confluence, Financial Ratio Composables, & 39 Screener Rules Python. |
 | **[Skema Database & Rute API](./docs/guide/05-api-and-database.md)** | Entity Relationship Diagram (ERD), skema tabel utama, relasi model Eloquent, dan pemetaan rute Web & API (`routes/web.php`). |
+| **[Integrasi Brevo Email Blast](./docs/24-Brevo-Email-Blast-Integration-Specification.md)** | Arsitektur, setup domain/sender, segmentasi audiens, pengiriman batch, media, kuota, dan troubleshooting Brevo. |
+| **[Handover Email Blast](./docs/25-Email-Blast-Handover.md)** | Status implementasi terakhir, konfigurasi produksi, checklist verifikasi, risiko, dan backlog untuk pengembang berikutnya. |
 
 ---
 

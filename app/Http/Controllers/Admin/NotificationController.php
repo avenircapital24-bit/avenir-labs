@@ -328,92 +328,51 @@ class NotificationController extends Controller
         <head>
             <meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <style>
-                body { font-family: -apple-system, BlinkMacSystemFont, "Georgia", "Segoe UI", Arial, sans-serif; background-color: #0b0f0e; color: #e2e8f0; margin: 0; padding: 24px 12px; }
-                .container { max-width: 580px; margin: 0 auto; background-color: #121715; border: 1px solid rgba(255,255,255,0.08); border-radius: 20px; overflow: hidden; padding: 32px 24px; box-shadow: 0 20px 40px rgba(0,0,0,0.6); }
-                .header-brand { text-align: center; padding-bottom: 20px; margin-bottom: 24px; }
-                .brand-title { color: #00c878; font-family: "Georgia", serif; font-size: 26px; font-weight: 700; letter-spacing: 0.5px; margin: 0; }
-                .brand-sub { color: #829288; font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; margin-top: 6px; }
-                
-                /* Daily Roundup Banner Hero Card */
-                .hero-banner { background: linear-gradient(135deg, #15803d 0%, #047857 100%); border-radius: 16px; padding: 24px; margin-bottom: 24px; color: #ffffff; }
-                .hero-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: #a7f3d0; margin-bottom: 10px; }
-                .hero-title { font-family: "Georgia", serif; font-size: 22px; font-weight: 700; line-height: 1.35; margin: 0 0 10px 0; color: #ffffff; }
-                .hero-desc { font-size: 13px; line-height: 1.6; color: #d1fae5; margin: 0; opacity: 0.95; }
-                
-                /* Content Card */
-                .content-card { background-color: #171c19; border: 1px solid rgba(0, 200, 120, 0.2); border-radius: 16px; padding: 24px; margin-bottom: 24px; }
-                .meta-badge { display: inline-block; padding: 4px 10px; border-radius: 6px; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; background: #00c878; color: #061a12; margin-bottom: 12px; }
-                .content-title { font-family: "Georgia", serif; font-size: 19px; font-weight: 700; line-height: 1.4; color: #ffffff; margin: 0 0 12px 0; }
-                .content-excerpt { font-size: 13px; line-height: 1.65; color: #94a3b8; margin-bottom: 20px; }
-                
-                /* Call to Action Button */
-                .cta-wrapper { text-align: left; margin-top: 18px; }
-                .cta-btn { display: inline-block; padding: 12px 24px; background-color: #00c878; color: #061a12 !important; font-weight: 800; font-size: 13px; text-decoration: none; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,200,120,0.25); }
-                
-                .footer { text-align: center; margin-top: 32px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.06); font-size: 11px; color: #64748b; line-height: 1.6; }
-            </style>
         </head>
-        <body>
-            <div class="container">
-                <!-- Branding Header -->
-                <div class="header-brand">
-                    <img src="https://researchavenir.com/favicon.png" alt="Avenir Research Logo" style="width: 44px; height: 44px; margin-bottom: 8px; border-radius: 10px; display: inline-block; vertical-align: middle;">
-                    <h1 class="brand-title">Avenir Research</h1>
-                    <div class="brand-sub">EQUITY RESEARCH &middot; INDONESIA</div>
-                </div>
-
-                <!-- Daily Roundup Hero Card -->
-                <div class="hero-banner">
-                    <div class="hero-badge">📰 ' . $safeCategory . '</div>
-                    <h2 class="hero-title">' . $safeTitle . '</h2>
-                    <p class="hero-desc">Halo Pembaca, berikut rangkuman publikasi terbaru dari Avenir Research per ' . $dateStr . '.</p>
-                </div>
-
-                <!-- Content Highlight Card -->
-                <div class="content-card">
-                    <span class="meta-badge">' . $safeCategory . '</span>
-                    <h3 class="content-title">' . $safeTitle . '</h3>
-                    <div class="content-excerpt">' . $safeExcerpt . '</div>
-                    
-                    <div class="cta-wrapper">
-                        <a href="' . $safeUrl . '" class="cta-btn" target="_blank">Baca Selengkapnya &rarr;</a>
-                    </div>
-                </div>
-
-                <!-- Footer -->
-                <div class="footer">
-                    Anda menerima email ini karena terdaftar sebagai subscriber / anggota di Avenir Research.<br>
-                    &copy; ' . date('Y') . ' Avenir Research. All rights reserved.
-                </div>
-            </div>
+        <body style="font-family: Arial, sans-serif; color: #333333; line-height: 1.6; max-width: 600px; margin: 0 auto; padding: 20px;">
+            <p>Halo,</p>
+            
+            <p>Berikut publikasi riset terbaru dari <strong>Avenir Research</strong> per ' . $dateStr . ':</p>
+            
+            <h3 style="margin-bottom: 5px;">' . $safeTitle . '</h3>
+            <p style="margin-top: 0; color: #555555;">' . $safeExcerpt . '</p>
+            
+            <p><a href="' . $safeUrl . '" style="color: #059669; text-decoration: underline; font-weight: bold;">Baca Selengkapnya &rarr;</a></p>
+            
+            <br>
+            <p>Salam hangat,<br><strong>Tim Avenir Research</strong></p>
+            
+            <hr style="border: none; border-top: 1px solid #eeeeee; margin-top: 40px; margin-bottom: 20px;">
+            <p style="font-size: 11px; color: #999999;">Anda menerima informasi ini karena terdaftar sebagai anggota di platform Avenir Research.</p>
         </body>
         </html>';
 
         $sentCount = 0;
-        $fromAddress = config('mail.from.address', 'admin@avenirfortuna.com');
-        $fromName = config('mail.from.name', 'Avenir Research');
-        $lastError = null;
-
+        $fromAddress = config('mail.from.address', 'info@avenirresearch.web.id');
+        $fromName = config('mail.from.name', 'Tim Avenir Research');
+        
+        // Optimasi: Gunakan delay bertahap untuk menjaga reputasi IP/SMTP
+        // Gmail dan Brevo lebih menyukai pengiriman yang "diteteskan" (drip-feed)
+        $delaySeconds = 0; 
+        
         foreach ($uniqueEmails as $recipient) {
-            try {
-                \Illuminate\Support\Facades\Mail::html($htmlBody, function($msg) use ($recipient, $subjectLine, $fromAddress, $fromName) {
-                    $msg->from($fromAddress, $fromName)
-                        ->to($recipient)
-                        ->subject($subjectLine);
-                });
-                $sentCount++;
-                \Illuminate\Support\Facades\Log::info("Email Blast successfully sent to {$recipient} for category [{$cleanCategory}] - Subject: {$subjectLine}");
-            } catch (\Exception $e) {
-                $lastError = $e->getMessage();
-                \Illuminate\Support\Facades\Log::error("Email Blast error for {$recipient}: " . $lastError);
-            }
+            \App\Jobs\SendEmailBlastJob::dispatch(
+                $recipient, 
+                $subjectLine, 
+                $htmlBody, 
+                $fromAddress, 
+                $fromName
+            )->delay(now()->addSeconds($delaySeconds));
+            
+            // Tambahkan delay 2 detik untuk tiap email berikutnya
+            $delaySeconds += 2;
+            $sentCount++;
         }
 
         return [
             'sent' => $sentCount,
             'total' => count($uniqueEmails),
-            'error' => $lastError
+            'error' => null
         ];
     }
 }

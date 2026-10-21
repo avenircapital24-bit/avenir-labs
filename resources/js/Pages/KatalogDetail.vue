@@ -455,7 +455,7 @@ const jsonLdSchema = computed(() => {
             </div>
 
             <!-- Title -->
-            <h1 class="kdp-h1-modern">{{ research.title }}</h1>
+            <h1 class="kdp-h1-modern">{{ $formatEditorialTitle(research.title) }}</h1>
 
             <!-- Meta Row -->
             <div class="kdp-meta-modern">

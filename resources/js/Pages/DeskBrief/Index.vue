@@ -1,4 +1,4 @@
-<script setup>
+  <script setup>
 import { computed, ref, onMounted, onUnmounted } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
@@ -12,7 +12,6 @@ import DeskBriefPanel7 from './Partials/DeskBriefPanel7.vue';
 import DeskBriefCalendar from './Partials/DeskBriefCalendar.vue';
 import DeskBriefPanel9 from './Partials/DeskBriefPanel9.vue';
 import DeskBriefTopMovers from './Partials/DeskBriefTopMovers.vue';
-
 
 
 const props = defineProps({
@@ -735,6 +734,19 @@ function getConfClass(label) {
   if (label === 'Watch') return 'cs-mod';
   return 'cs-avoid';
 }
+
+// ──────────────────────────────────────────────
+// PERBAIKAN: PEMBERSIH WARNA DARI BACKEND (AI)
+// ──────────────────────────────────────────────
+const stripStyle = (html) => {
+  if (!html) return '';
+  return html.replace(/style="[^"]*"/g, '');
+};
+
+// Gunakan brief.value karena brief adalah computed
+const cleanSubHeadline = computed(() => stripStyle(brief.value?.subHeadline));
+const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote));
+
 </script>
 
 
@@ -792,7 +804,7 @@ function getConfClass(label) {
     <div class="psub">Avenir Research Market Intelligence</div>
   </div>
   <div class="right">
-    <div class="lastupd">Last Update: <b>{{ brief.lastUpdate }}</b><br><span style="font-size:8.5px;font-weight:normal;color:#999;letter-spacing:0">(Updated daily at EOD)</span></div>
+    <div class="lastupd">Last Update: <b>{{ brief.lastUpdate }}</b><br><span style="font-size:8.5px;font-weight:normal;color:var(--faint);letter-spacing:0">(Updated daily at EOD)</span></div>
  
     <!-- <div class="pbtns">
       <div class="btn green">⤴ Share Desk Brief</div>
@@ -820,7 +832,7 @@ function getConfClass(label) {
     <div class="hero-head">
       <div class="eye">Desk Brief Headline</div>
       <h2>{{ brief.headline }}</h2>
-      <div class="rich-text-content hero-subheadline" style="font-size:14px;line-height:1.6;color:var(--ink2);margin-top:6px;" v-html="brief.subHeadline"></div>
+      <div class="rich-text-content hero-subheadline" style="font-size:14px;line-height:1.6;color:var(--ink2);margin-top:6px;" v-html="cleanSubHeadline"></div>
       
 
       <div class="chips">
@@ -839,7 +851,7 @@ function getConfClass(label) {
         @click="openMacroModal(m.key)"
       >
         <div class="l">
-          <div class="k"><span class="ic"></span>{{ m.title }} &middot; {{ m.status }}</div>
+          <div class="k"><span class="ic"></span>{{ $formatEditorialTitle(m.title) }} &middot; {{ m.status }}</div>
           <div class="s">{{ m.desc }}</div>
         </div>
         <div class="r">
@@ -855,7 +867,7 @@ function getConfClass(label) {
   <div class="macro-modal-bg" :class="{ open: isMacroModalOpen }" @click="closeMacroModal">
     <div class="macro-modal" @click.stop>
       <span class="macro-modal-close" @click="closeMacroModal">✕</span>
-      <h3>{{ currentMacroMeta.title }}</h3>
+      <h3>{{ $formatEditorialTitle(currentMacroMeta.title) }}</h3>
       <span v-if="hasRealMacroHistory" class="macro-dummy-tag" style="background:rgba(70,196,110,0.15);color:#46C46E;border-color:rgba(70,196,110,0.3);">DATA RESMI</span>
       <span v-else class="macro-dummy-tag">DATA DUMMY</span>
       <div class="sub">{{ currentMacroMeta.source }}</div>
@@ -867,20 +879,20 @@ function getConfClass(label) {
         <svg viewBox="0 0 656 220" preserveAspectRatio="none">
           <defs>
             <linearGradient id="macroGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#46C46E" stop-opacity="0.25"/>
-              <stop offset="100%" stop-color="#46C46E" stop-opacity="0"/>
+              <stop offset="0%" stop-color="var(--green)" stop-opacity="0.25"/>
+              <stop offset="100%" stop-color="var(--green)" stop-opacity="0"/>
             </linearGradient>
           </defs>
           <path :d="macroAreaPath" fill="url(#macroGrad)" stroke="none"/>
-          <path :d="macroLinePath" fill="none" stroke="#46C46E" stroke-width="1.8"/>
+          <path :d="macroLinePath" fill="none" stroke="var(--green)" stroke-width="1.8"/>
           <circle 
             v-for="(c, i) in macroCoords" 
             :key="i"
             :cx="c.x" 
             :cy="c.y"
             :r="i === macroCoords.length - 1 ? 4 : 2.5"
-            :fill="i === macroCoords.length - 1 ? '#46C46E' : '#2A2A26'"
-            stroke="#46C46E" 
+            :fill="i === macroCoords.length - 1 ? 'var(--green)' : 'var(--track)'"
+            stroke="var(--green)"
             stroke-width="1"
             class="macro-pt" 
             style="cursor:pointer"
@@ -931,7 +943,7 @@ function getConfClass(label) {
 
         <div class="chg" v-if="delta.driver_escalated">
           <div class="k">Driver escalated</div>
-          <div class="v">{{ delta.driver_escalated.title }} <span class="ar neg">&#9650; to High</span></div>
+          <div class="v">{{ $formatEditorialTitle(delta.driver_escalated.title) }} <span class="ar neg">&#9650; to High</span></div>
         </div>
         <div class="chg" v-if="delta.foreign_flow_text">
           <div class="k">Foreign flow</div>
@@ -940,7 +952,7 @@ function getConfClass(label) {
         <div class="chg" v-if="delta.new_risk_flag">
           <div class="k">New risk flag</div>
           <div class="v" :class="delta.new_risk_flag.badge === 'ESCALATED' ? 'neg' : 'amb'">
-            {{ delta.new_risk_flag.badge }} &middot; {{ delta.new_risk_flag.title }}
+            {{ delta.new_risk_flag.badge }} &middot; {{ $formatEditorialTitle(delta.new_risk_flag.title) }}
           </div>
         </div>
         <div class="chg" v-if="delta.breadth">
@@ -960,15 +972,15 @@ function getConfClass(label) {
       <div class="regime-ring" style="align-self:center; display:flex; flex-direction:column; align-items:center; position:relative; margin-top:8px">
         <div class="rw" style="position:relative; width:120px; height:70px; display:flex; justify-content:center">
           <svg width="120" height="70" viewBox="0 0 96 60" style="overflow:visible">
-            <circle cx="48" cy="48" r="40" fill="none" stroke="#222" stroke-width="8" stroke-dasharray="125.66 251.32" transform="rotate(180 48 48)"/>
-            <circle cx="48" cy="48" r="40" fill="none" :stroke="todayStance && todayStance.score < 40 ? '#E2705C' : (todayStance && todayStance.score < 60 ? '#D99B3E' : '#46C46E')" stroke-width="8" stroke-linecap="round" stroke-dasharray="125.66 251.32" :stroke-dashoffset="125.66 - ((todayStance ? todayStance.score : 0) / 100 * 125.66)" transform="rotate(180 48 48)"/>
+            <circle cx="48" cy="48" r="40" fill="none" stroke="var(--track)" stroke-width="8" stroke-dasharray="125.66 251.32" transform="rotate(180 48 48)"/>
+            <circle cx="48" cy="48" r="40" fill="none" :stroke="todayStance && todayStance.score < 40 ? 'var(--red)' : (todayStance && todayStance.score < 60 ? 'var(--amber)' : 'var(--green)')" stroke-width="8" stroke-linecap="round" stroke-dasharray="125.66 251.32" :stroke-dashoffset="125.66 - ((todayStance ? todayStance.score : 0) / 100 * 125.66)" transform="rotate(180 48 48)"/>
           </svg>
           <div class="rv" style="position:absolute; bottom:0; left:0; right:0; text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; padding-bottom:4px">
-            <div class="n" style="font-size:28px; font-weight:700; color:#fff; line-height:1">{{ todayStance ? todayStance.score : 0 }}</div>
-            <div class="o" style="font-size:10px; color:#888; font-weight:600">/100</div>
+            <div class="n" style="font-size:28px; font-weight:700; color:var(--ink); line-height:1">{{ todayStance ? todayStance.score : 0 }}</div>
+            <div class="o" style="font-size:10px; color:var(--muted); font-weight:600">/100</div>
           </div>
         </div>
-        <div class="rl pos" :style="{ color: todayStance && todayStance.score < 40 ? '#E2705C' : (todayStance && todayStance.score < 60 ? '#D99B3E' : '#46C46E'), marginTop: '4px', fontSize: '13px', fontWeight: '700', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }">
+        <div class="rl pos" :style="{ color: todayStance && todayStance.score < 40 ? 'var(--red)' : (todayStance && todayStance.score < 60 ? 'var(--amber)' : 'var(--green)'), marginTop: '4px', fontSize: '13px', fontWeight: '700', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }">
           {{ todayStance ? todayStance.label.toUpperCase() : 'UNKNOWN' }}
           <svg @click="showRegimeModal = true" style="cursor:pointer; width:16px; height:16px; fill:currentColor" viewBox="0 0 24 24"><path d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/></svg>
         </div>
@@ -979,10 +991,10 @@ function getConfClass(label) {
           {{ c.name }} {{ c.score >= 50 ? '▲' : '▼' }}
         </span>
       </div>
-      <div class="traj" style="font-size:11px;color:#aaa;line-height:1.4">
+      <div class="traj" style="font-size:11px;color:var(--ink2);line-height:1.4">
         Trajectory: <span :class="delta && delta.regime > 0 ? 'pos' : (delta && delta.regime < 0 ? 'neg' : '')"><b>{{ delta && delta.regime_trend ? delta.regime_trend : 'neutral' }}</b></span> · {{ yesterdayStance ? yesterdayStance.score : '-' }} → {{ todayStance ? todayStance.score : '-' }} ({{ positiveComponentsCount }} dari 5 komponen positif)
       </div>
-      <div class="csrc" v-if="yesterdayStance" style="font-size:10px;color:#666;margin-top:12px">Prev. Score: {{ yesterdayStance.score }} ({{ new Date(yesterdayStance.date).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) }})</div>
+      <div class="csrc" v-if="yesterdayStance" style="font-size:10px;color:var(--muted);margin-top:12px">Prev. Score: {{ yesterdayStance.score }} ({{ new Date(yesterdayStance.date).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) }})</div>
       <div v-if="brief.regimeText" class="rich-text-content regime-explanation-content" style="font-size:11.5px;line-height:1.5;color:var(--ink2);margin-top:12px;padding-top:10px;border-top:1px solid var(--line)" v-html="brief.regimeText"></div>
     </div>
 
@@ -994,7 +1006,7 @@ function getConfClass(label) {
           <span class="rk">{{ driver.rank }}</span>
           <div class="bd">
             <div class="t">
-              {{ driver.title }}
+              {{ $formatEditorialTitle(driver.title) }}
               <span v-if="driver.explanation" :class="['ctag', driver.explanation.includes('▼') ? 'ct-dn' : 'ct-up']">
                 {{ driver.explanation }}
               </span>
@@ -1003,7 +1015,7 @@ function getConfClass(label) {
           </div>
           <div class="imp">
             <span class="idots3">
-              <i v-for="n in 3" :key="n" :style="{ background: n <= (driver.impact_level === 'HIGH' || driver.impact === 'High' ? 3 : ((driver.impact_level === 'MEDIUM' || driver.impact === 'Medium') ? 2 : 1)) ? ((driver.impact_level === 'HIGH' || driver.impact === 'High') ? '#E2705C' : ((driver.impact_level === 'MEDIUM' || driver.impact === 'Medium') ? '#D99B3E' : '#46C46E')) : '#333' }"></i>
+              <i v-for="n in 3" :key="n" :style="{ background: n <= (driver.impact_level === 'HIGH' || driver.impact === 'High' ? 3 : ((driver.impact_level === 'MEDIUM' || driver.impact === 'Medium') ? 2 : 1)) ? ((driver.impact_level === 'HIGH' || driver.impact === 'High') ? 'var(--red)' : ((driver.impact_level === 'MEDIUM' || driver.impact === 'Medium') ? 'var(--amber)' : 'var(--green)')) : 'var(--track)' }"></i>
             </span>
             <span :class="['lvl', (driver.impact_level === 'HIGH' || driver.impact === 'High') ? 'lvl-high' : ((driver.impact_level === 'MEDIUM' || driver.impact === 'Medium') ? 'lvl-med' : 'lvl-low')]">
               {{ (driver.impact_level === 'HIGH' || driver.impact === 'High') ? 'High' : ((driver.impact_level === 'MEDIUM' || driver.impact === 'Medium') ? 'Medium' : 'Low') }}
@@ -1064,7 +1076,7 @@ function getConfClass(label) {
     <!-- 10. ANALYST TAKEAWAY (RIGHT WIDE COLUMN) -->
     <div class="card span7">
       <div class="chd"><div class="t"><b>10.</b>ANALYST TAKEAWAY</div></div>
-      <div class="analyst-takeaway-content rich-text-content" style="font-size:13px;line-height:1.65;color:var(--ink2);text-align:justify;" v-html="brief.analyst.quote"></div>
+      <div class="analyst-takeaway-content rich-text-content" style="font-size:13px;line-height:1.65;color:var(--ink2);text-align:justify;" v-html="cleanAnalystQuote"></div>
       <div class="byline" style="margin-top:16px">
         <img src="/favicon.png" alt="Avenir" style="width:32px;height:32px;border-radius:50%;object-fit:contain;background:#fff;" />
         <div><div class="nm">{{ brief.analyst.author }}</div><div class="rl">{{ brief.analyst.role }} · reviewed</div></div>
@@ -1120,11 +1132,11 @@ function getConfClass(label) {
       </div>
       
       <div style="border-top:1px solid var(--line2); margin-top:15px; padding-top:15px; font-size:15px">
-        <b>Total Final Score: <span style="color:#3B82F6">{{ todayStance ? todayStance.score.toFixed(2) : '50.00' }}</span></b>
+        <b>Total Final Score: <span style="color:var(--blue)">{{ todayStance ? todayStance.score.toFixed(2) : '50.00' }}</span></b>
       </div>
       
       <div style="text-align:right; margin-top:20px">
-        <button @click="showRegimeModal = false" style="background:#3B82F6; color:#fff; border:none; padding:8px 16px; border-radius:4px; font-weight:600; cursor:pointer">Tutup</button>
+        <button @click="showRegimeModal = false" style="background:var(--blue); color:#fff; border:none; padding:8px 16px; border-radius:4px; font-weight:600; cursor:pointer">Tutup</button>
       </div>
     </div>
   </div>
@@ -1139,11 +1151,23 @@ function getConfClass(label) {
   --green:#46C46E; --green2:#2E9E55; --greend:#1C6B3C; --greensoft:rgba(70,196,110,.12);
   --red:#E2705C; --redsoft:rgba(226,112,92,.12); --reddim:#9A4438;
   --amber:#D99B3E; --gold:#C9A227; --blue:#5FA0D8;
+  --surface-control:#161616; --surface-selected:#222222; --track:#222222;
+  --ribbon-start:#16201A; --ribbon-end:#121212;
   --sans:'Liberation Sans',Arial,'DejaVu Sans',sans-serif;
   --mono:'Liberation Mono','DejaVu Sans Mono',monospace;
 }
+:global(html[data-theme='light'] .deskbrief-page) {
+  --bg:#F5F7F5; --bg2:#FFFFFF; --card:#FFFFFF; --card2:#F8FAF8; --inset:#F0F4F0;
+  --line:#E1E7E1; --line2:#D3DDD4; --line3:#B7C6B9;
+  --ink:#17211A; --ink2:#36433A; --muted:#536157; --faint:#647168;
+  --green:#16723A; --green2:#176333; --greend:#14532D; --greensoft:rgba(22,114,58,.10);
+  --red:#B83A2B; --redsoft:rgba(184,58,43,.10); --reddim:#8F3025;
+  --amber:#875400; --gold:#805D00; --blue:#1769AA;
+  --surface-control:#F1F4F1; --surface-selected:#E5ECE6; --track:#D9E1DA;
+  --ribbon-start:#EAF3EC; --ribbon-end:#F5F7F5;
+}
 *{margin:0;padding:0;box-sizing:border-box}
-.deskbrief-page{background:var(--bg);font-family:var(--sans);color:var(--ink);-webkit-font-smoothing:antialiased;width:100%;min-height:100vh;overflow-x:hidden;}
+.deskbrief-page{--sans:var(--font-sans,Arimo,Arial,sans-serif);--mono:var(--font-mono,'IBM Plex Mono',monospace);background:var(--bg);font-family:var(--sans);font-size:14px;color:var(--ink);-webkit-font-smoothing:antialiased;width:100%;min-height:100vh;overflow-x:hidden;}
 .num{font-variant-numeric:tabular-nums}
 .pos{color:var(--green)}.neg{color:var(--red)}.amb{color:var(--amber)}
 .dotr{width:6px;height:6px;border-radius:50%;display:inline-block}
@@ -1159,7 +1183,7 @@ function getConfClass(label) {
 }
 
 /* ---------------- top nav ---------------- */
-.nav{height:58px;background:#0C0C0C;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 26px;gap:30px}
+.nav{height:58px;background:var(--bg2);border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 26px;gap:30px}
 .logo{display:flex;align-items:center;gap:9px;font-weight:700;font-size:18px;letter-spacing:.06em;color:var(--ink)}
 .logo .mk{width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:13px solid var(--green)}
 .logo b{color:var(--green);font-weight:700}
@@ -1169,8 +1193,8 @@ function getConfClass(label) {
 .navlinks a.active::after{content:"";position:absolute;left:0;right:0;bottom:-19px;height:2px;background:var(--green)}
 .navlinks .car{font-size:9px;color:var(--muted)}
 .navright{margin-left:auto;display:flex;align-items:center;gap:14px}
-.search{background:#161616;border:1px solid var(--line2);border-radius:18px;height:32px;width:128px;display:flex;align-items:center;gap:8px;padding:0 13px;font-size:12px;color:var(--muted)}
-.userpill{background:#161616;border:1px solid var(--line2);border-radius:18px;height:32px;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:12px;color:var(--ink2)}
+.search{background:var(--surface-control);border:1px solid var(--line2);border-radius:18px;height:32px;width:128px;display:flex;align-items:center;gap:8px;padding:0 13px;font-size:12px;color:var(--muted)}
+.userpill{background:var(--surface-control);border:1px solid var(--line2);border-radius:18px;height:32px;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:12px;color:var(--ink2)}
 .userpill .av{width:16px;height:16px;border-radius:50%;background:var(--blue)}
 .bell{width:18px;height:18px;border:1.6px solid var(--muted);border-radius:6px 6px 0 0}
 
@@ -1187,12 +1211,12 @@ function getConfClass(label) {
 .pbtns{display:flex;gap:9px}
 .btn{font-size:12px;font-weight:600;border-radius:7px;padding:8px 13px;display:inline-flex;align-items:center;gap:7px;cursor:default}
 .btn.green{background:transparent;border:1px solid var(--green2);color:var(--green)}
-.btn.ghost{background:#161616;border:1px solid var(--line2);color:var(--ink2)}
-.btn.dots{background:#161616;border:1px solid var(--line2);color:var(--muted);padding:8px 11px}
+.btn.ghost{background:var(--surface-control);border:1px solid var(--line2);color:var(--ink2)}
+.btn.dots{background:var(--surface-control);border:1px solid var(--line2);color:var(--muted);padding:8px 11px}
 
 /* ---------------- hero band ---------------- */
 .wrap{max-width:1440px;margin:0 auto;padding:18px 24px 30px}
-.hero{background:linear-gradient(180deg,#141414,#111);border:1px solid var(--line2);border-radius:12px;padding:20px 24px;display:grid;grid-template-columns:248px 1fr 396px;gap:26px;position:relative;overflow:hidden}
+.hero{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line2);border-radius:12px;padding:20px 24px;display:grid;grid-template-columns:248px 1fr 396px;gap:26px;position:relative;overflow:hidden}
 .hero::after{content:"";position:absolute;right:-60px;top:-60px;width:260px;height:260px;border:1px solid rgba(70,196,110,.10);border-radius:50%}
 .vlab-verdict .lab{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:600}
 .vlab-verdict .big{font-size:34px;font-weight:700;color:var(--green);letter-spacing:-.01em;line-height:1.05;margin-top:8px}
@@ -1205,7 +1229,7 @@ function getConfClass(label) {
 .hero-head h2{font-size:22px;font-weight:700;color:var(--ink);margin-top:9px;line-height:1.28;letter-spacing:-.01em;max-width:560px}
 .hero-head p{font-size:13px;color:var(--ink2);line-height:1.6;margin-top:12px;max-width:580px;text-align:justify;text-justify:inter-word;}
 .hero-head .chips{display:flex;gap:7px;margin-top:14px;flex-wrap:wrap}
-.kchip{font-size:10.5px;font-weight:600;color:var(--ink2);background:#1B1B1B;border:1px solid var(--line2);padding:5px 10px;border-radius:5px}
+.kchip{font-size:10.5px;font-weight:600;color:var(--ink2);background:var(--surface-control);border:1px solid var(--line2);padding:5px 10px;border-radius:5px}
 .hero-stats{display:flex;flex-direction:column;gap:11px;border-left:1px solid var(--line);padding-left:24px}
 .hstat{display:flex;align-items:center;justify-content:space-between}
 .hstat .l{display:flex;flex-direction:column}
@@ -1220,13 +1244,13 @@ function getConfClass(label) {
 .span6{grid-column:span 6}.span7{grid-column:span 7}.span8{grid-column:span 8}.span12{grid-column:span 12}
 .chd{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
 .chd .t{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink2);font-weight:700}
-.chd .t b{color:#888888;font-weight:700;margin-right:5px}
+.chd .t b{color:var(--muted);font-weight:700;margin-right:5px}
 .chd .meta{font-size:10px;color:var(--muted);display:flex;align-items:center;gap:6px}
 .live{display:inline-flex;align-items:center;gap:5px;font-size:10px;color:var(--green);font-weight:600}
 .live .d{width:6px;height:6px;border-radius:50%;background:var(--green)}
 .toggles{display:flex;gap:4px}
 .tg{font-size:9.5px;font-weight:600;color:var(--muted);padding:3px 7px;border-radius:4px;border:1px solid transparent}
-.tg.on{background:#222;color:var(--ink);border-color:var(--line3)}
+.tg.on{background:var(--surface-selected);color:var(--ink);border-color:var(--line3)}
 .csrc{font-size:9px;color:var(--faint);margin-top:auto;padding-top:11px}
 
 /* twin rings */
@@ -1240,7 +1264,7 @@ function getConfClass(label) {
 .compbars{display:flex;flex-direction:column;gap:7px;margin-top:14px}
 .cb{display:grid;grid-template-columns:96px 1fr 30px;align-items:center;gap:9px;font-size:10px}
 .cb .n{color:var(--ink2)}
-.cb .tr{height:5px;background:#222;border-radius:3px;overflow:hidden}
+.cb .tr{height:5px;background:var(--track);border-radius:3px;overflow:hidden}
 .cb .tr i{display:block;height:100%;border-radius:3px}
 .cb .vv{text-align:right;color:var(--ink);font-weight:600}
 
@@ -1353,9 +1377,9 @@ function getConfClass(label) {
 .foot .src .d{width:6px;height:6px;border-radius:50%;background:var(--green)}
 
 /* ===== nav dropdown (Market Intelligence) ===== */
-.dropdown{position:absolute;top:56px;left:150px;width:278px;background:#121212;border:1px solid var(--line2);border-radius:10px;padding:7px;box-shadow:0 24px 60px rgba(0,0,0,.65);z-index:60}
+.dropdown{position:absolute;top:56px;left:150px;width:278px;background:var(--card2);border:1px solid var(--line2);border-radius:10px;padding:7px;box-shadow:0 24px 60px rgba(0,0,0,.2);z-index:60}
 .dditem{padding:10px 12px;border-radius:8px}
-.dditem.active{background:#1A1A1A}
+.dditem.active{background:var(--surface-selected)}
 .dditem .t{font-size:13px;font-weight:600;color:var(--ink);display:flex;align-items:center}
 .dditem.active .t{color:var(--green)}
 .dditem .d{font-size:10.5px;color:var(--muted);margin-top:2px}
@@ -1381,7 +1405,7 @@ function getConfClass(label) {
 /* Modal histori macro */
 .macro-modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:200;align-items:center;justify-content:center}
 .macro-modal-bg.open{display:flex}
-.macro-modal{background:#151515;border:1px solid var(--line2);border-radius:12px;padding:22px;width:700px;max-width:94vw;max-height:85vh;overflow-y:auto}
+.macro-modal{background:var(--card);border:1px solid var(--line2);border-radius:12px;padding:22px;width:700px;max-width:94vw;max-height:85vh;overflow-y:auto}
 .macro-modal h3{font-size:14px;font-weight:700;color:var(--ink);margin:0 0 4px;display:inline-block}
 .macro-modal .sub{font-size:11px;color:var(--faint);margin-bottom:14px}
 .macro-modal-close{float:right;cursor:pointer;color:var(--faint);font-size:18px;line-height:1}
@@ -1389,12 +1413,12 @@ function getConfClass(label) {
 .macro-dummy-tag{display:inline-block;font-size:9px;font-weight:700;letter-spacing:.06em;color:#0A0A0A;
   background:var(--amber);padding:2px 7px;border-radius:4px;margin-left:8px;vertical-align:middle}
 .macro-range-toggle{display:flex;gap:6px;margin-bottom:14px}
-.macro-range-toggle button{background:#1E1E1E;border:1px solid var(--line3);color:var(--ink2);
+.macro-range-toggle button{background:var(--surface-control);border:1px solid var(--line3);color:var(--ink2);
   padding:5px 13px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;font-family:var(--sans)}
-.macro-range-toggle button.on{background:#1a2620;color:var(--green);border-color:var(--green2)}
+.macro-range-toggle button.on{background:var(--surface-selected);color:var(--green);border-color:var(--green2)}
 .macro-linechart{position:relative;height:220px;margin:6px 0 4px}
 .macro-linechart svg{width:100%;height:100%;overflow:visible}
-.macro-lc-tip{position:absolute;background:#0A0A0A;border:1px solid var(--line2);border-radius:6px;
+.macro-lc-tip{position:absolute;background:var(--card2);border:1px solid var(--line2);border-radius:6px;
   padding:6px 9px;font-size:10.5px;color:var(--ink2);pointer-events:none;white-space:nowrap;
   transform:translate(-50%,-115%);display:none;z-index:10}
 .macro-lc-tip b{color:var(--ink)}
@@ -1486,7 +1510,7 @@ function getConfClass(label) {
 .mvr .ch{font-weight:700;width:62px;text-align:right;flex-shrink:0}
 
 /* what changed ribbon */
-.changed{display:flex;align-items:stretch;background:linear-gradient(90deg,#16201A,#121212);border:1px solid var(--line2);border-radius:10px;padding:11px 4px;overflow:hidden}
+.changed{display:flex;align-items:stretch;background:linear-gradient(90deg,var(--ribbon-start),var(--ribbon-end));border:1px solid var(--line2);border-radius:10px;padding:11px 4px;overflow:hidden}
 .changed .lab{font-size:9px;letter-spacing:.13em;text-transform:uppercase;color:var(--green);font-weight:700;padding:0 16px;border-right:1px solid var(--line);white-space:nowrap;display:flex;align-items:center;gap:7px}
 .changed .lab .pulse{width:7px;height:7px;border-radius:50%;background:var(--green)}
 .chg{display:flex;flex-direction:column;gap:3px;padding:0 17px;border-right:1px solid var(--line);justify-content:center}
@@ -1572,7 +1596,7 @@ function getConfClass(label) {
 
 /* calendar impact subline */
 .imp-sub{font-size:9px;color:var(--muted);margin-top:3px;line-height:1.35}
-.imp-sub b{color:#7FB98C;font-weight:600}
+.imp-sub b{color:var(--green);font-weight:600}
 
 
 @media screen and (max-width: 1024px) {
@@ -1661,13 +1685,13 @@ function getConfClass(label) {
   justify-content: center;
 }
 .db-modal {
-  background: #111;
+  background: var(--card);
   border: 1px solid var(--line2);
   border-radius: 8px;
   width: 90%;
   max-width: 500px;
   padding: 24px;
-  color: #eee;
+  color: var(--ink);
   box-shadow: 0 10px 25px rgba(0,0,0,0.5);
 }
 .db-modal-item {
@@ -1676,15 +1700,45 @@ function getConfClass(label) {
   line-height: 1.5;
 }
 .db-modal-item b {
-  color: #fff;
+  color: var(--ink);
 }
 .db-modal-item small {
-  color: #888;
+  color: var(--muted);
   display: block;
   margin-top: 2px;
 }
 .su { color: var(--green); font-weight: 700; }
 .sd { color: var(--amber); font-weight: 700; }
+
+.deskbrief-page .crumb,
+.deskbrief-page .lastupd,
+.deskbrief-page .vlab-verdict .lab,
+.deskbrief-page .hero-head .eye,
+.deskbrief-page .hstat .l .k,
+.deskbrief-page .hstat .l .s,
+.deskbrief-page .chd .meta,
+.deskbrief-page .live,
+.deskbrief-page .csrc,
+.deskbrief-page .regime-ring .rl,
+.deskbrief-page .mt .k,
+.deskbrief-page .mt .s,
+.deskbrief-page .qlegend,
+.deskbrief-page .tbl th,
+.deskbrief-page .foot .dis,
+.deskbrief-page .foot .src,
+.deskbrief-page .mstance .lab,
+.deskbrief-page .macro .l .k,
+.deskbrief-page .macro .l .s {
+  font-size: 12px;
+}
+
+.deskbrief-page .chd .t { font-size: 18px; }
+.deskbrief-page .hero-head h2 { font-size: 24px; letter-spacing: 0; line-height: 1.25; }
+.deskbrief-page .tbl { font-size: 14px; }
+.deskbrief-page .num,
+.deskbrief-page .tk,
+.deskbrief-page .ticker,
+.deskbrief-page .price { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 </style>
 
 <style>
@@ -1697,7 +1751,6 @@ function getConfClass(label) {
   }
   .wrap { padding: 0 !important; }
   
-  /* Force dark theme printing */
   * {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
@@ -1725,9 +1778,21 @@ b, strong { font-weight: 700 !important; }
 .rich-text-content b,
 .rich-text-content strong,
 .analyst-takeaway-content b,
-.analyst-takeaway-content strong { font-weight: 700 !important; color: #ffffff !important; }
+.analyst-takeaway-content strong { font-weight: 700 !important; color: var(--ink) !important; }
 .rich-text-content a,
-.analyst-takeaway-content a { color: #46C46E !important; text-decoration: underline !important; }
+.analyst-takeaway-content a { color: var(--green) !important; text-decoration: underline !important; }
+
+/* Hanya untuk merapikan jarak antar paragraf dari AI */
+:deep(.hero-subheadline p),
+:deep(.analyst-takeaway-content p) {
+  margin-bottom: 12px; /* Beri jarak antar paragraf */
+}
+
+/* Menghilangkan margin di paragraf terakhir agar tidak ada ruang kosong berlebih di bawah */
+:deep(.hero-subheadline p:last-child),
+:deep(.analyst-takeaway-content p:last-child) {
+  margin-bottom: 0; 
+}
 
 .sys-calc-banner {
   background: rgba(245, 158, 11, 0.1);

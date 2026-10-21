@@ -18,28 +18,36 @@ function scrollCard(targetId, direction) {
 
       <div class="rsk-badges" id="badgeStrip"></div>
 
-      <div class="rsk-grid2">
-        <div class="card">
-          <div class="chd">
-            <div class="t">Drawdown dari Puncak &middot; Underwater</div>
-            <span class="cr" data-chart="ddChart">
-              <button data-b="252">1T</button>
-              <button data-b="756">3T</button>
-              <button data-b="1260">5T</button>
-              <button data-b="0" class="on">ALL</button>
-            </span>
-            <div class="h">max DD merah tua</div>
-          </div>
-          <div class="rsk-cw h260"><canvas id="ddChart"></canvas></div>
+      <div class="card">
+        <div class="chd">
+          <div class="t">Drawdown dari Puncak &middot; Underwater</div>
+          <span class="cr" data-chart="ddChart">
+            <button data-b="252">1T</button>
+            <button data-b="756">3T</button>
+            <button data-b="1260">5T</button>
+            <button data-b="0" class="on">ALL</button>
+          </span>
+          <div class="h">max DD merah tua</div>
         </div>
+        <div class="rsk-cw h260"><canvas id="ddChart"></canvas></div>
+      </div>
 
-        <div class="card">
-          <div class="chd">
-            <div class="t">Distribusi Return Harian</div>
-            <div class="h" id="histNote"></div>
-          </div>
-          <div class="rsk-cw h260"><canvas id="histChart"></canvas></div>
+      <div class="card adh" id="histCard">
+        <div class="chd">
+          <div class="t">Distribusi Return Harian</div>
+          <span class="hr" id="histRange" role="group" aria-label="Periode">
+            <button type="button" data-b="63">3B</button>
+            <button type="button" data-b="126">6B</button>
+            <button type="button" data-b="252">1T</button>
+            <button type="button" data-b="756">3T</button>
+            <button type="button" data-b="1260">5T</button>
+            <button type="button" data-b="0" class="on">ALL</button>
+          </span>
+          <div class="h" id="histNote"></div>
         </div>
+        <dl class="adh-kotak" id="histKotak"></dl>
+        <div class="rsk-cw h260 adh-grafik"><canvas id="histChart"></canvas></div>
+        <ul class="adh-legenda"><li><i style="background:var(--adh-naik)"></i>Hari naik</li><li><i style="background:var(--adh-turun)"></i>Hari turun</li><li><i style="background:var(--adh-datar)"></i>Harga tidak berubah</li><li><i class="garis" style="background:var(--adh-normal)"></i>Distribusi normal</li><li><i class="garis" style="background:var(--adh-var)"></i>VaR 95%</li></ul>
       </div>
 
       <div class="rsk-grid2">
@@ -304,3 +312,55 @@ function scrollCard(targetId, direction) {
     </div>
   </div>
 </template>
+
+<style>
+/* Kartu distribusi return harian — gaya mengikuti kartu terminal & PRD */
+.adh{--adh-naik:#1e9e6a;--adh-turun:#c0424f;--adh-datar:#6f7b77;--adh-normal:#e3b341;--adh-var:#e8834a}
+.adh .chd{position:relative;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:10px}
+.adh-alat{display:inline-flex;align-items:center;gap:10px;margin-left:auto;flex-shrink:0}
+.adh .adh-info{padding:2px 4px}
+
+/* Tombol Info / Keterangan */
+.vl-info{background:transparent;border:none !important;color:var(--text-dimmer,#7a808c);font-family:var(--mono,monospace);font-size:11px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;padding:3px 6px;line-height:1;transition:color .15s ease;user-select:none}
+.vl-info:hover,.vl-info.on{color:var(--text,#e7efe9)}
+
+/* Tombol Switch Periode .hr */
+.hr{display:inline-flex !important;align-items:center !important;gap:3px !important;margin-left:auto;user-select:none}
+.hr button{background:#09100e !important;border:1px solid var(--border,#23322d) !important;color:var(--text-dim,#8fa09a) !important;
+  border-radius:4px !important;padding:3px 8px !important;font-size:10.5px !important;font-family:var(--mono,monospace) !important;
+  font-weight:500 !important;cursor:pointer !important;line-height:1 !important;height:24px !important;display:inline-flex !important;
+  align-items:center !important;justify-content:center !important;transition:all .15s ease !important;white-space:nowrap !important}
+.hr button:hover{color:var(--text,#e7efe9) !important;border-color:rgba(53,208,111,0.4) !important;background:rgba(53,208,111,0.08) !important}
+.hr button.on{background:rgba(53,208,111,0.16) !important;border-color:var(--green,#35d06f) !important;color:var(--green,#35d06f) !important;font-weight:700 !important}
+
+.adh-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:120;width:min(340px,calc(100vw - 48px));
+  background:var(--panel,#0d1412);border:1px solid var(--border,#23322d);border-radius:8px;padding:10px 12px;
+  font-family:var(--sans);font-size:12px;line-height:1.6;color:var(--text-dim,#8fa09a);box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.adh-pop p{margin:0 0 6px}.adh-pop p:last-child{margin:0}
+.adh-pop b{color:var(--text,#e7efe9);font-weight:600}
+.adh-pop .kecil{font-family:var(--mono,monospace);font-size:10px;color:var(--text-dimmer,#7a808c)}
+.adh-catatan{font-family:var(--mono,monospace);font-size:10.5px;color:var(--text-dim,#8fa09a);margin:0 0 10px}
+.adh-catatan:empty{display:none}
+.adh-kotak{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;background:var(--border,#23322d);
+  border:1px solid var(--border,#23322d);border-radius:6px;overflow:hidden;margin:0 0 12px;padding:0}
+.adh-kotak div{background:var(--panel-alt,#09100e);padding:9px 12px;margin:0;display:flex;flex-direction:column;justify-content:space-between}
+.adh-kotak dt{font-family:var(--mono,monospace);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dimmer,#7a808c);margin:0 0 3px}
+.adh-kotak dd{font-family:var(--mono,monospace);font-size:14px;font-weight:600;color:var(--text,#e7efe9);margin:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+.adh-legenda{display:flex;flex-wrap:wrap;gap:4px 14px;list-style:none;margin:8px 0 0;padding:0;font-family:var(--mono,monospace);font-size:9.5px;color:var(--text-dimmer,#7a808c)}
+.adh-legenda li{display:inline-flex;align-items:center;gap:6px}
+.adh-legenda i{display:inline-block;width:9px;height:9px;border-radius:2px}
+.adh-legenda i.garis{width:14px;height:2px;border-radius:0}
+.adh.adh-kosong .adh-grafik,.adh.adh-kosong .adh-legenda,.adh.adh-kosong .adh-kotak{display:none}
+
+@media(max-width:768px){
+  .adh .chd{flex-wrap:wrap;gap:8px}
+  .adh-alat{margin-left:0;width:100%;justify-content:space-between}
+  .adh-pop{left:0;right:0;width:auto}
+  .hr button{padding:2px 6px !important;font-size:9.5px !important}
+}
+@media(max-width:700px){
+  .adh-kotak{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .adh-kotak div{padding:8px 9px}
+  .adh-kotak dd{font-size:13px}
+}
+</style>

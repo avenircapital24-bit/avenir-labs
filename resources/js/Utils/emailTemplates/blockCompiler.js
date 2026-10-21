@@ -122,10 +122,12 @@ export function createDefaultBlock(type) {
         id,
         type: 'image',
         props: {
-          url: 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=800&q=80',
-          alt: 'Grafik Riset Saham',
+          url: '',
+          storagePath: '',
+          mime: '',
+          alt: '',
           caption: '',
-          linkUrl: 'https://researchavenir.com'
+          linkUrl: ''
         }
       };
 
@@ -975,6 +977,70 @@ export function getDefaultBlocksForCategory(categoryId = 'research') {
 }
 
 /**
+ * Blok awal sederhana (plain text) untuk email blast.
+ * Teks mendominasi, minim gambar, link relevan, dan disertai disclaimer
+ * agar aman dari filter spam.
+ */
+export function getPlainBlocks() {
+  return [
+    {
+      ...createDefaultBlock('text'),
+      props: {
+        content: 'Halo Investor,'
+      }
+    },
+    {
+      ...createDefaultBlock('text'),
+      props: {
+        content: 'Sejumlah saham yang pernah dibahas Avenir Research telah menunjukkan perkembangan positif setelah analisis dipublikasikan.'
+      }
+    },
+    {
+      ...createDefaultBlock('text'),
+      props: {
+        content: 'Hal tersebut bukan semata karena menebak pergerakan harga, tetapi melalui pembahasan fundamental, katalis, prospek bisnis, perubahan kepemilikan, serta perkembangan sektor yang relevan.'
+      }
+    },
+    {
+      ...createDefaultBlock('text'),
+      props: {
+        content: 'Avenir Research menyediakan berbagai kebutuhan riset dalam satu platform, mulai dari Market Intelligence, Avenir Terminal, Ownership Intelligence, hingga Desk Brief.'
+      }
+    },
+    {
+      ...createDefaultBlock('text'),
+      props: {
+        content: 'Dengan berlangganan Rp70.000, Anda dapat mengakses analisis saham dan pembahasan sektor untuk mendukung proses analisis investasi secara lebih terarah.'
+      }
+    },
+    {
+      ...createDefaultBlock('html'),
+      props: {
+        code: '<p style="margin: 0 0 8px;"><a href="https://researchavenir.com/" style="color: #058743; text-decoration: underline;">Lihat riset Avenir Research</a></p><p style="margin: 0 0 24px;"><a href="https://researchavenir.com/langganan" style="color: #058743; text-decoration: underline;">Informasi berlangganan</a></p>'
+      }
+    },
+    {
+      ...createDefaultBlock('text'),
+      props: {
+        content: 'Gunakan riset dan data sebagai bagian dari proses analisis sebelum mengambil keputusan investasi.'
+      }
+    },
+    {
+      ...createDefaultBlock('html'),
+      props: {
+        code: '<p style="margin: 0 0 24px; padding-top: 18px; border-top: 1px solid #E5E7EB; font-size: 11px; line-height: 1.7; color: #6B7280;">Disclaimer: Informasi dalam email ini ditujukan sebagai materi informasi dan riset, bukan rekomendasi atau ajakan untuk membeli maupun menjual instrumen keuangan. Setiap keputusan investasi tetap menjadi tanggung jawab masing-masing investor.</p>'
+      }
+    },
+    {
+      ...createDefaultBlock('text'),
+      props: {
+        content: 'Salam,\nTim Avenir Research'
+      }
+    }
+  ];
+}
+
+/**
  * Compile visual blocks array into HTML email template with Fixed Header & Footer
  * Supports theme ('dark' | 'light' | 'formal')
  */
@@ -1018,8 +1084,7 @@ export function blocksToEmailHtml(blocks = [], options = {}) {
 
   const showFooter = footerCfg.showFooter !== false;
   const companyName = footerCfg.companyName !== undefined ? footerCfg.companyName : 'PT Avenir Fortuna Corporindo';
-  const address = footerCfg.address !== undefined ? footerCfg.address : 'Financial Intelligence & Market Insights &bull; Jakarta, Indonesia';
-  const disclaimer = footerCfg.disclaimer !== undefined ? footerCfg.disclaimer : 'Disclaimer: Informasi yang disajikan bersifat edukasi dan analisis independen, bukan anjuran mutlak transaksi.';
+  const address = footerCfg.address !== undefined ? footerCfg.address : 'Jakarta, Indonesia';
   const unsubscribeText = footerCfg.unsubscribeText !== undefined ? footerCfg.unsubscribeText : 'Email ini dikirim ke {{email}} &bull; Kelola Preferensi / Unsubscribe';
   const unsubscribeUrl = footerCfg.unsubscribeUrl || 'https://researchavenir.com/profile';
 
@@ -1038,9 +1103,10 @@ export function blocksToEmailHtml(blocks = [], options = {}) {
 
   const fixedFooterHtml = showFooter ? `
     <div style="margin-top: 32px; padding-top: 20px; border-top: 1px solid ${theme.border}; font-family: ${EMAIL_FONT_FAMILY}; font-size: 11px; line-height: 1.6; color: ${theme.subtleColor}; text-align: center;">
-      ${(companyName || address) ? `<p style="margin: 0 0 6px 0; color: ${theme.mutedColor};">${companyName ? `<strong>${companyName}</strong>` : ''}${companyName && address ? ' &bull; ' : ''}${address}</p>` : ''}
-      ${disclaimer ? `<p style="margin: 0 0 10px 0; color: ${theme.subtleColor}; font-size: 10px;">${disclaimer}</p>` : ''}
-      ${formattedUnsubscribe ? `<p style="margin: 0;">${formattedUnsubscribe}</p>` : ''}
+      ${companyName ? `<p style="margin: 0 0 4px 0; color: ${theme.mutedColor};"><strong>${companyName}</strong></p>` : ''}
+      ${address ? `<p style="margin: 0 0 10px 0; color: ${theme.mutedColor};">${address}</p>` : ''}
+      ${formattedUnsubscribe ? `<p style="margin: 0 0 6px 0;">${formattedUnsubscribe}</p>` : ''}
+      <p style="margin: 0;">&copy; ${new Date().getFullYear()} Avenir Research. All rights reserved.</p>
     </div>
   ` : '';
 

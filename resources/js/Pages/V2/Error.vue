@@ -64,7 +64,7 @@ const openAuth = (tab = 'login') => {
 <style scoped>
 :global(html) { scroll-behavior: smooth; background: #fff; }
 :global(body) { margin: 0; background: #fff; }
-.error-page { --emerald: #008f5a; --ink: #111713; --paper: #fff; min-height: 100dvh; background: var(--paper); color: var(--ink); font-family: Arial, Arimo, sans-serif; }
+.error-page { --emerald: #008f5a; --ink: #111713; --paper: #fff; min-height: 100dvh; background: var(--paper); color: var(--ink); font-family: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
 .error-page *, .error-page *::before, .error-page *::after { box-sizing: border-box; border-radius: 0 !important; }
 .error-page a, .error-page button { color: inherit; }
 .error-page a:focus-visible, .error-page button:focus-visible { outline: 3px solid var(--emerald); outline-offset: 3px; }

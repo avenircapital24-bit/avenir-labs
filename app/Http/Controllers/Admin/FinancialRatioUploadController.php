@@ -19,7 +19,7 @@ class FinancialRatioUploadController extends Controller
     {
         $activeTab = $request->query('active_tab', 'ratios');
 
-        $query = FinancialRatioUpload::with('user')->orderBy('created_at', 'desc');
+        $query = FinancialRatioUpload::with('user')->orderBy('updated_at', 'desc');
 
         if ($activeTab === 'ratios') {
             if ($request->filled('search')) {
@@ -53,32 +53,51 @@ class FinancialRatioUploadController extends Controller
             'total_uploads'  => FinancialRatioUpload::count(),
             'total_records'  => FinancialRatioUpload::where('status', 'completed')->sum('total_records'),
             'total_emitens'  => DB::table('emiten_financials')->distinct('kode')->count('kode'),
+            'total_failed'   => FinancialRatioUpload::where('status', 'failed')->count(),
         ];
 
         // ----------------------------------------------------
-        // TAB 2: AUDIT DATABASE KEUANGAN EMITEN (Q1 2022 - Q2 2026)
+        // TAB 2: AUDIT DATABASE KEUANGAN EMITEN (LAZY LOAD)
         // ----------------------------------------------------
-        $finGrouped = DB::table('emiten_financials')
-            ->select('kode', 'year', 'quarter', 'period_type', 'period', 'updated_at')
-            ->where('year', '>=', 2022)
-            ->where('year', '<=', 2026)
-            ->get()
-            ->groupBy(function ($item) {
-                return strtoupper(trim($item->kode));
-            });
-
-        $finAllStats = DB::table('emiten_financials')
-            ->select('kode', DB::raw('COUNT(*) as total_records'), DB::raw('MAX(updated_at) as last_updated'))
-            ->groupBy('kode')
-            ->get()
-            ->keyBy(function ($item) {
-                return strtoupper(trim($item->kode));
-            });
-
-        $auditQuery = DB::table('master_stocks')
-            ->select('code', 'name', 'sector', 'sub_industry', 'logo_url');
+        $dbAuditData = [
+            'stats' => [
+                'total_emitens' => 0,
+                'complete_emitens' => 0,
+                'incomplete_emitens' => 0,
+                'empty_emitens' => 0,
+                'total_db_records' => 0,
+            ],
+            'emitens' => [
+                'data' => [],
+                'links' => [],
+                'total' => 0,
+                'current_page' => 1,
+                'last_page' => 1,
+                'per_page' => 15,
+            ],
+        ];
 
         if ($activeTab === 'db_audit') {
+            $finGrouped = DB::table('emiten_financials')
+                ->select('kode', 'year', 'quarter', 'period_type', 'period', 'updated_at')
+                ->where('year', '>=', 2022)
+                ->where('year', '<=', 2026)
+                ->get()
+                ->groupBy(function ($item) {
+                    return strtoupper(trim($item->kode));
+                });
+
+            $finAllStats = DB::table('emiten_financials')
+                ->select('kode', DB::raw('COUNT(*) as total_records'), DB::raw('MAX(updated_at) as last_updated'))
+                ->groupBy('kode')
+                ->get()
+                ->keyBy(function ($item) {
+                    return strtoupper(trim($item->kode));
+                });
+
+            $auditQuery = DB::table('master_stocks')
+                ->select('code', 'name', 'sector', 'sub_industry', 'logo_url');
+
             if ($request->filled('search')) {
                 $search = $request->search;
                 $auditQuery->where(function($q) use ($search) {
@@ -90,139 +109,168 @@ class FinancialRatioUploadController extends Controller
             if ($request->filled('sector') && $request->sector !== 'all') {
                 $auditQuery->where('sector', $request->sector);
             }
-        }
 
-        $auditRawList = $auditQuery->orderBy('code', 'asc')->get();
+            $auditRawList = $auditQuery->orderBy('code', 'asc')->get();
 
-        $auditCompleteCount = 0;
-        $auditIncompleteCount = 0;
-        $auditEmptyCount = 0;
+            $auditCompleteCount = 0;
+            $auditIncompleteCount = 0;
+            $auditEmptyCount = 0;
 
-        $auditedEmitens = $auditRawList->map(function ($s) use ($finGrouped, $finAllStats, &$auditCompleteCount, &$auditIncompleteCount, &$auditEmptyCount) {
-            $code = strtoupper(trim($s->code));
-            $records = $finGrouped->get($code, collect());
-            $stat = $finAllStats->get($code);
+            $auditedEmitens = $auditRawList->map(function ($s) use ($finGrouped, $finAllStats, &$auditCompleteCount, &$auditIncompleteCount, &$auditEmptyCount) {
+                $code = strtoupper(trim($s->code));
+                $records = $finGrouped->get($code, collect());
+                $stat = $finAllStats->get($code);
 
-            $baseline = [];
-            for ($y = 2022; $y <= 2026; $y++) {
-                $maxQ = ($y === 2026) ? 2 : 4;
-                for ($q = 1; $q <= $maxQ; $q++) {
-                    $key = "{$y}-Q{$q}";
-                    $baseline[$key] = [
-                        'key' => $key,
-                        'label' => "{$y} Q{$q}",
-                        'exists' => false,
-                    ];
-                }
-            }
-
-            $foundCount = 0;
-            foreach ($records as $r) {
-                $y = (int)$r->year;
-                $qStr = strtoupper(trim((string)($r->quarter ?? '')));
-                $pStr = strtoupper(trim((string)($r->period ?? '')));
-
-                $q = (int)$r->quarter;
-                if ($q < 1 || $q > 4) {
-                    if (preg_match('/Q([1-4])/i', $qStr, $m)) {
-                        $q = (int)$m[1];
-                    } elseif (preg_match('/Q([1-4])/i', $pStr, $m)) {
-                        $q = (int)$m[1];
-                    } elseif (str_contains($pStr, '-03-')) {
-                        $q = 1;
-                    } elseif (str_contains($pStr, '-06-')) {
-                        $q = 2;
-                    } elseif (str_contains($pStr, '-09-')) {
-                        $q = 3;
-                    } elseif (str_contains($pStr, '-12-') || strtolower((string)($r->period_type ?? '')) === 'annual') {
-                        $q = 4;
+                $baseline = [];
+                for ($y = 2022; $y <= 2026; $y++) {
+                    $maxQ = ($y === 2026) ? 2 : 4;
+                    for ($q = 1; $q <= $maxQ; $q++) {
+                        $key = "{$y}-Q{$q}";
+                        $baseline[$key] = [
+                            'key' => $key,
+                            'label' => "{$y} Q{$q}",
+                            'exists' => false,
+                        ];
                     }
                 }
-                if ($y >= 2022 && $y <= 2026 && $q >= 1 && $q <= 4) {
-                    $key = "{$y}-Q{$q}";
-                    if (isset($baseline[$key]) && !$baseline[$key]['exists']) {
-                        $baseline[$key]['exists'] = true;
-                        $foundCount++;
+
+                $foundCount = 0;
+                foreach ($records as $r) {
+                    $y = (int)$r->year;
+                    $qStr = strtoupper(trim((string)($r->quarter ?? '')));
+                    $pStr = strtoupper(trim((string)($r->period ?? '')));
+
+                    $q = (int)$r->quarter;
+                    if ($q < 1 || $q > 4) {
+                        if (preg_match('/Q([1-4])/i', $qStr, $m)) {
+                            $q = (int)$m[1];
+                        } elseif (preg_match('/Q([1-4])/i', $pStr, $m)) {
+                            $q = (int)$m[1];
+                        } elseif (str_contains($pStr, '-03-')) {
+                            $q = 1;
+                        } elseif (str_contains($pStr, '-06-')) {
+                            $q = 2;
+                        } elseif (str_contains($pStr, '-09-')) {
+                            $q = 3;
+                        } elseif (str_contains($pStr, '-12-') || strtolower((string)($r->period_type ?? '')) === 'annual') {
+                            $q = 4;
+                        }
+                    }
+                    if ($y >= 2022 && $y <= 2026 && $q >= 1 && $q <= 4) {
+                        $key = "{$y}-Q{$q}";
+                        if (isset($baseline[$key]) && !$baseline[$key]['exists']) {
+                            $baseline[$key]['exists'] = true;
+                            $foundCount++;
+                        }
                     }
                 }
+
+                $status = $foundCount === 0 ? 'empty' : ($foundCount >= 18 ? 'complete' : 'incomplete');
+
+                if ($status === 'complete') $auditCompleteCount++;
+                elseif ($status === 'incomplete') $auditIncompleteCount++;
+                else $auditEmptyCount++;
+
+                $missing = [];
+                foreach ($baseline as $b) {
+                    if (!$b['exists']) $missing[] = $b['label'];
+                }
+
+                $s->found_count = $foundCount;
+                $s->total_expected = 18;
+                $s->status = $status;
+                $s->missing_periods = $missing;
+                $s->total_db_records = $stat ? (int)$stat->total_records : 0;
+                $s->last_updated_at = $stat ? $stat->last_updated : null;
+
+                return $s;
+            });
+
+            if ($request->filled('audit_status') && $request->audit_status !== 'all') {
+                $statusFilterVal = $request->audit_status;
+                $auditedEmitens = $auditedEmitens->filter(function ($item) use ($statusFilterVal) {
+                    return $item->status === $statusFilterVal;
+                })->values();
             }
 
-            $status = $foundCount === 0 ? 'empty' : ($foundCount >= 18 ? 'complete' : 'incomplete');
+            $perPage = 15;
+            $page = (int)($request->db_audit_page ?? 1);
+            $totalAudited = $auditedEmitens->count();
+            $slicedAudited = $auditedEmitens->slice(($page - 1) * $perPage, $perPage)->values();
 
-            if ($status === 'complete') $auditCompleteCount++;
-            elseif ($status === 'incomplete') $auditIncompleteCount++;
-            else $auditEmptyCount++;
-
-            $missing = [];
-            foreach ($baseline as $b) {
-                if (!$b['exists']) $missing[] = $b['label'];
-            }
-
-            $s->found_count = $foundCount;
-            $s->total_expected = 18;
-            $s->status = $status;
-            $s->missing_periods = $missing;
-            $s->total_db_records = $stat ? (int)$stat->total_records : 0;
-            $s->last_updated_at = $stat ? $stat->last_updated : null;
-
-            return $s;
-        });
-
-        if ($activeTab === 'db_audit' && $request->filled('audit_status') && $request->audit_status !== 'all') {
-            $statusFilterVal = $request->audit_status;
-            $auditedEmitens = $auditedEmitens->filter(function ($item) use ($statusFilterVal) {
-                return $item->status === $statusFilterVal;
-            })->values();
-        }
-
-        $perPage = 15;
-        $page = (int)($request->db_audit_page ?? 1);
-        $totalAudited = $auditedEmitens->count();
-        $slicedAudited = $auditedEmitens->slice(($page - 1) * $perPage, $perPage)->values();
-
-        $dbAuditPaginated = new \Illuminate\Pagination\LengthAwarePaginator(
-            $slicedAudited,
-            $totalAudited,
-            $perPage,
-            $page,
-            ['path' => route('admin.financial-ratios.index'), 'pageName' => 'db_audit_page']
-        );
-        $dbAuditPaginated->withQueryString();
-
-        // ----------------------------------------------------
-        // TAB 3: SECTORS API EMITEN DATA
-        // ----------------------------------------------------
-        $sectorsStats = [
-            'total_stocks' => DB::table('master_stocks')->count(),
-            'synced_stocks' => DB::table('master_stocks')
-                ->whereExists(function($q) {
-                    $q->select(DB::raw(1))
-                      ->from('emiten_financials')
-                      ->whereColumn('emiten_financials.kode', 'master_stocks.code');
-                })->count(),
-            'total_credits' => (int) DB::table('api_sync_logs')
-                ->where('provider', 'sectors_app')
-                ->sum('credits_used'),
-        ];
-        $sectorsStats['unsynced_stocks'] = max(0, $sectorsStats['total_stocks'] - $sectorsStats['synced_stocks']);
-
-        $sectorsQuery = DB::table('master_stocks')
-            ->select(
-                'master_stocks.code',
-                'master_stocks.name',
-                'master_stocks.sector',
-                'master_stocks.sub_industry',
-                'master_stocks.logo_url',
-                'master_stocks.eps',
-                'master_stocks.book_value',
-                'master_stocks.roe',
-                'master_stocks.updated_at',
-                DB::raw("(SELECT COUNT(*) FROM emiten_financials WHERE emiten_financials.kode = master_stocks.code AND period_type = 'Annual') as annual_count"),
-                DB::raw("(SELECT COUNT(*) FROM emiten_financials WHERE emiten_financials.kode = master_stocks.code AND period_type = 'Quarterly') as quarterly_count"),
-                DB::raw("(SELECT MAX(updated_at) FROM emiten_financials WHERE emiten_financials.kode = master_stocks.code) as last_synced_at")
+            $dbAuditPaginated = new \Illuminate\Pagination\LengthAwarePaginator(
+                $slicedAudited,
+                $totalAudited,
+                $perPage,
+                $page,
+                ['path' => route('admin.financial-ratios.index'), 'pageName' => 'db_audit_page']
             );
+            $dbAuditPaginated->withQueryString();
+
+            $dbAuditData = [
+                'stats' => [
+                    'total_emitens' => $auditRawList->count(),
+                    'complete_emitens' => $auditCompleteCount,
+                    'incomplete_emitens' => $auditIncompleteCount,
+                    'empty_emitens' => $auditEmptyCount,
+                    'total_db_records' => (int)DB::table('emiten_financials')->count(),
+                ],
+                'emitens' => $dbAuditPaginated,
+            ];
+        }
+
+        // ----------------------------------------------------
+        // TAB 3: SECTORS API EMITEN DATA (LAZY LOAD)
+        // ----------------------------------------------------
+        $sectorsData = [
+            'stats' => [
+                'total_stocks' => 0,
+                'synced_stocks' => 0,
+                'unsynced_stocks' => 0,
+                'total_credits' => 0,
+            ],
+            'emitens' => [
+                'data' => [],
+                'links' => [],
+                'total' => 0,
+                'current_page' => 1,
+                'last_page' => 1,
+                'per_page' => 15,
+            ],
+            'sector_list' => [],
+        ];
 
         if ($activeTab === 'sectors') {
+            $sectorsStats = [
+                'total_stocks' => DB::table('master_stocks')->count(),
+                'synced_stocks' => DB::table('master_stocks')
+                    ->whereExists(function($q) {
+                        $q->select(DB::raw(1))
+                          ->from('emiten_financials')
+                          ->whereColumn('emiten_financials.kode', 'master_stocks.code');
+                    })->count(),
+                'total_credits' => (int) DB::table('api_sync_logs')
+                    ->where('provider', 'sectors_app')
+                    ->sum('credits_used'),
+            ];
+            $sectorsStats['unsynced_stocks'] = max(0, $sectorsStats['total_stocks'] - $sectorsStats['synced_stocks']);
+
+            $sectorsQuery = DB::table('master_stocks')
+                ->select(
+                    'master_stocks.code',
+                    'master_stocks.name',
+                    'master_stocks.sector',
+                    'master_stocks.sub_industry',
+                    'master_stocks.logo_url',
+                    'master_stocks.eps',
+                    'master_stocks.book_value',
+                    'master_stocks.roe',
+                    'master_stocks.updated_at',
+                    DB::raw("(SELECT COUNT(*) FROM emiten_financials WHERE emiten_financials.kode = master_stocks.code AND period_type = 'Annual') as annual_count"),
+                    DB::raw("(SELECT COUNT(*) FROM emiten_financials WHERE emiten_financials.kode = master_stocks.code AND period_type = 'Quarterly') as quarterly_count"),
+                    DB::raw("(SELECT MAX(updated_at) FROM emiten_financials WHERE emiten_financials.kode = master_stocks.code) as last_synced_at")
+                );
+
             if ($request->filled('search')) {
                 $search = $request->search;
                 $sectorsQuery->where(function($q) use ($search) {
@@ -250,18 +298,24 @@ class FinancialRatioUploadController extends Controller
                     });
                 }
             }
+
+            $sectorsEmitens = $sectorsQuery->orderBy('master_stocks.code', 'asc')
+                ->paginate(15, ['*'], 'sectors_page')
+                ->withQueryString();
+
+            $sectorList = DB::table('master_stocks')
+                ->whereNotNull('sector')
+                ->distinct()
+                ->pluck('sector')
+                ->sort()
+                ->values();
+
+            $sectorsData = [
+                'stats' => $sectorsStats,
+                'emitens' => $sectorsEmitens,
+                'sector_list' => $sectorList,
+            ];
         }
-
-        $sectorsEmitens = $sectorsQuery->orderBy('master_stocks.code', 'asc')
-            ->paginate(15, ['*'], 'sectors_page')
-            ->withQueryString();
-
-        $sectorList = DB::table('master_stocks')
-            ->whereNotNull('sector')
-            ->distinct()
-            ->pluck('sector')
-            ->sort()
-            ->values();
 
         return Inertia::render('Admin/FinancialRatios/Index', [
             'uploads' => $uploads,
@@ -275,30 +329,19 @@ class FinancialRatioUploadController extends Controller
                 'sync_status' => $request->sync_status ?? 'all',
                 'audit_status' => $request->audit_status ?? 'all',
             ],
-            'db_audit_data' => [
-                'stats' => [
-                    'total_emitens' => $auditRawList->count(),
-                    'complete_emitens' => $auditCompleteCount,
-                    'incomplete_emitens' => $auditIncompleteCount,
-                    'empty_emitens' => $auditEmptyCount,
-                    'total_db_records' => (int)DB::table('emiten_financials')->count(),
-                ],
-                'emitens' => $dbAuditPaginated,
-            ],
-            'sectors_data' => [
-                'stats' => $sectorsStats,
-                'emitens' => $sectorsEmitens,
-                'sector_list' => $sectorList,
-            ],
+            'db_audit_data' => $dbAuditData,
+            'sectors_data' => $sectorsData,
         ]);
     }
 
     public function store(Request $request)
     {
-        // Pastikan proses parsing XBRL/Python tidak kena timeout PHP
+        // Pastikan proses parsing XBRL/Python tidak kena timeout PHP & batas memori cukup
         if (function_exists('set_time_limit')) {
-            set_time_limit(300);
+            @set_time_limit(300);
         }
+        @ini_set('max_execution_time', '300');
+        @ini_set('memory_limit', '1024M');
 
         $request->validate([
             'files'       => 'required|array',
@@ -323,191 +366,231 @@ class FinancialRatioUploadController extends Controller
 
         foreach ($files as $file) {
             $filename = $file->getClientOriginalName();
+
             $path = $file->store('financial-ratios-uploads', 'local');
             $fullPath = Storage::disk('local')->path($path);
 
             $initialType = in_array($uploadTypeInput, ['laporan_keuangan', 'auto']) ? 'laporan_keuangan' : ($uploadTypeInput === 'summary_financial_ratio' ? 'summary_financial_ratio' : $uploadTypeInput);
 
-            $upload = FinancialRatioUpload::create([
-                'user_id'     => auth()->id(),
-                'filename'    => $filename,
-                'file_path'   => $path,
-                'upload_type' => $initialType,
-                'status'      => 'processing',
-            ]);
+            // Update record riwayat jika file dengan nama sama sudah ada (tanpa menghapus file fisik di server)
+            $upload = FinancialRatioUpload::updateOrCreate(
+                ['filename' => $filename],
+                [
+                    'user_id'     => auth()->id(),
+                    'file_path'   => $path,
+                    'upload_type' => $initialType,
+                    'status'      => 'processing',
+                ]
+            );
 
             try {
-                // Try XBRL parser if upload_type is auto, laporan_keuangan, or filename indicates Financial Statement
-                if ($uploadTypeInput === 'laporan_keuangan' || $uploadTypeInput === 'auto' || stripos($filename, 'FinancialStatement') !== false || stripos($filename, 'Financial') !== false) {
-                    $idxParser = new \App\Services\IdxFinancialParserService();
-                    $parseResult = $idxParser->parseAndStore($fullPath, $filename);
-                    if ($parseResult['status'] === 'success') {
-                        $upload->update([
-                            'status'        => 'completed',
-                            'upload_type'   => 'laporan_keuangan',
-                            'total_records' => 1,
-                            'log_message'   => "Berhasil memproses Laporan Keuangan XBRL IDX emiten {$parseResult['ticker']} ({$parseResult['year']} {$parseResult['quarter']}).",
-                        ]);
-                        $processedCount++;
-                        continue;
-                    } else {
-                        Log::warning("IdxFinancialParserService fallback to standard import for {$filename}: " . ($parseResult['message'] ?? 'Unknown error'));
-                        if ($uploadTypeInput === 'laporan_keuangan') {
-                            throw new \Exception("Gagal membaca Laporan Keuangan XBRL: " . ($parseResult['message'] ?? 'Format file tidak sesuai'));
-                        }
-                    }
-                }
-
-                $scriptPath = base_path('scripts/import_financial_ratios.py');
-                $pyTypeParam = ($uploadTypeInput === 'summary_financial_ratio' || $uploadTypeInput === 'industry_ratios') ? 'industry_ratios' : 'financial_ratios';
-                $cmd = "python3 -W ignore " . escapeshellarg($scriptPath) . " " . escapeshellarg($fullPath) . " " . escapeshellarg($pyTypeParam);
-                $output = shell_exec($cmd . ' 2>&1');
-
-                if (!$output) {
-                    throw new \Exception('Python script returned empty output.');
-                }
-
-                $jsonStart = strpos($output, '{');
-                $jsonEnd = strrpos($output, '}');
-                if ($jsonStart !== false && $jsonEnd !== false && $jsonEnd >= $jsonStart) {
-                    $cleanJson = substr($output, $jsonStart, $jsonEnd - $jsonStart + 1);
-                    $res = json_decode($cleanJson, true);
-                } else {
-                    $res = json_decode($output, true);
-                }
-
-                if (!$res || ($res['status'] ?? '') !== 'success') {
-                    throw new \Exception('Parse error: ' . ($res['message'] ?? substr($output, 0, 300)));
-                }
-
-                $records = $res['records'] ?? [];
-                $actualType = $res['upload_type'] ?? $uploadTypeInput;
-                $now = now();
-                $upserted = 0;
-
-                if ($actualType === 'industry_ratios') {
-                    foreach ($records as $r) {
-                        if (!empty($r['sector'])) {
-                            DB::table('industry_financial_ratios')->updateOrInsert(
-                                ['sector' => $r['sector']],
-                                [
-                                    'avg_eps'    => $r['avg_eps'],
-                                    'avg_bvps'   => $r['avg_bvps'],
-                                    'avg_per'    => $r['avg_per'],
-                                    'avg_pbv'    => $r['avg_pbv'],
-                                    'avg_der'    => $r['avg_der'],
-                                    'updated_at' => $now,
-                                ]
-                            );
-                            DB::table('master_stocks')
-                                ->where('sector', $r['sector'])
-                                ->orWhere('sub_industry', $r['sector'])
-                                ->update([
-                                    'avg_eps'    => $r['avg_eps'],
-                                    'avg_bvps'   => $r['avg_bvps'],
-                                    'avg_per'    => $r['avg_per'],
-                                    'avg_pbv'    => $r['avg_pbv'],
-                                    'avg_der'    => $r['avg_der'],
-                                    'updated_at' => $now,
-                                ]);
-                            $upserted++;
-                        }
-                    }
-                } else {
-                    $chunks = array_chunk($records, 150);
-                    foreach ($chunks as $chunk) {
-                        foreach ($chunk as $r) {
-                            // 1. Update master_stocks
-                            $masterUpdate = [
-                                'name'              => $r['name'],
-                                'sector'            => $r['sector'],
-                                'sub_industry_code' => $r['sub_industry_code'],
-                                'sub_industry'      => $r['sub_industry'],
-                                'is_sharia'         => $r['is_sharia'],
-                                'fs_date'           => $r['fs_date'],
-                                'fiscal_year_end'   => $r['fiscal_year_end'],
-                                'updated_at'        => $now,
-                            ];
-                            if (isset($r['eps']) && $r['eps'] !== null) $masterUpdate['eps'] = $r['eps'];
-                            if (isset($r['bvps']) && $r['bvps'] !== null) $masterUpdate['book_value'] = $r['bvps'];
-                            if (isset($r['roe']) && $r['roe'] !== null) $masterUpdate['roe'] = $r['roe'];
-
-                            DB::table('master_stocks')->updateOrInsert(
-                                ['code' => $r['code']],
-                                $masterUpdate
-                            );
-
-                            // 2. Upsert into emiten_financials
-                            DB::table('emiten_financials')->updateOrInsert(
-                                [
-                                    'kode'        => $r['code'],
-                                    'year'        => 2026,
-                                    'period_type' => 'Quarterly',
-                                    'period'      => 'Q1',
-                                ],
-                                [
-                                    'quarter'           => 'Q1',
-                                    'total_assets'      => $r['total_assets'],
-                                    'total_liabilities' => $r['total_liabilities'],
-                                    'total_equity'      => $r['total_equity'],
-                                    'revenue'           => $r['revenue'],
-                                    'operating_profit'  => $r['ebt'] ?? null,
-                                    'net_profit'        => $r['net_profit'],
-                                    'net_profit_parent' => $r['net_profit_parent'],
-                                    'eps'               => $r['eps'],
-                                    'bvps'              => $r['bvps'],
-                                    'payout_ratio'      => null,
-                                    'validation_status' => 'Validated',
-                                    'data_source'       => 'excel',
-                                    'updated_at'        => $now,
-                                ]
-                            );
-                            $upserted++;
-                        }
-                    }
-                }
-
-                $upload->update([
-                    'status'        => 'completed',
-                    'upload_type'   => $actualType,
-                    'total_records' => $upserted,
-                    'log_message'   => "Berhasil memproses {$upserted} record data rasio keuangan.",
-                ]);
-
+                // Dispatch job for background processing
+                \App\Jobs\ProcessFinancialRatioUploadJob::dispatch(
+                    $upload->id, 
+                    $fullPath, 
+                    $filename, 
+                    $uploadTypeInput
+                );
                 $processedCount++;
             } catch (\Exception $e) {
-                Log::error("Financial ratios upload error for {$filename}: " . $e->getMessage());
+                Log::error("Financial ratios dispatch error for {$filename}: " . $e->getMessage());
                 $upload->update([
                     'status'      => 'failed',
-                    'log_message' => $e->getMessage(),
+                    'log_message' => "Gagal dispatch job: " . $e->getMessage(),
                 ]);
-                $failedFiles[] = $filename . ' (' . $e->getMessage() . ')';
+                $failedFiles[] = $filename . ' (Dispatch error)';
             }
-        }
-
-        // Rebuild Avenir Terminal dataset di background queue (hindari HTTP timeout)
-        if ($processedCount > 0) {
-            RebuildTerminalDataJob::dispatch('financial_ratio_upload');
         }
 
         if (count($failedFiles) > 0) {
             return back()->with('success', "{$processedCount} file berhasil diproses. " . count($failedFiles) . " file gagal: " . implode('; ', $failedFiles));
         }
 
-        return back()->with('success', "{$processedCount} file rasio keuangan berhasil diunggah dan di-import ke database.");
+        return back()->with('success', "{$processedCount} file rasio keuangan berhasil diunggah dan sedang diproses di background. Silakan refresh halaman ini beberapa saat lagi untuk melihat hasilnya.");
     }
 
-    public function destroy($id)
+    /**
+     * Memproses ulang file yang gagal (jika fisik filenya masih ada).
+     */
+    public function retry($id)
     {
         $upload = FinancialRatioUpload::findOrFail($id);
 
-        if (Storage::disk('local')->exists($upload->file_path)) {
-            Storage::disk('local')->delete($upload->file_path);
+        if ($upload->status !== 'failed') {
+            return back()->with('error', 'Hanya file dengan status failed yang bisa diproses ulang.');
         }
 
-        $upload->delete();
+        if (!$upload->file_path || !\Illuminate\Support\Facades\Storage::disk('local')->exists($upload->file_path)) {
+            return back()->with('error', 'File fisik sudah tidak ditemukan di server. Silakan upload ulang secara manual dari komputer Anda.');
+        }
 
-        return back()->with('success', 'Riwayat upload rasio keuangan berhasil dihapus.');
+        $fullPath = \Illuminate\Support\Facades\Storage::disk('local')->path($upload->file_path);
+
+        $upload->update([
+            'status' => 'processing',
+            'log_message' => 'Mencoba memproses ulang file...',
+        ]);
+
+        try {
+            \App\Jobs\ProcessFinancialRatioUploadJob::dispatch(
+                $upload->id, 
+                $fullPath, 
+                $upload->filename, 
+                $upload->upload_type
+            );
+            return back()->with('success', 'File berhasil dijadwalkan ulang untuk diproses di background.');
+        } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error("Retry dispatch error for {$upload->filename}: " . $e->getMessage());
+            $upload->update([
+                'status' => 'failed',
+                'log_message' => 'Gagal retry dispatch: ' . $e->getMessage(),
+            ]);
+            return back()->with('error', 'Gagal menjadwalkan proses ulang: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Memproses ulang SEMUA file yang berstatus failed di background.
+     */
+    public function retryAllFailed()
+    {
+        $failedUploads = FinancialRatioUpload::where('status', 'failed')->get();
+        $dispatched = 0;
+        $missingFiles = 0;
+
+        foreach ($failedUploads as $upload) {
+            if (!$upload->file_path || !Storage::disk('local')->exists($upload->file_path)) {
+                $missingFiles++;
+                continue;
+            }
+
+            $fullPath = Storage::disk('local')->path($upload->file_path);
+
+            $upload->update([
+                'status' => 'processing',
+                'log_message' => 'Mencoba memproses ulang file...',
+            ]);
+
+            try {
+                \App\Jobs\ProcessFinancialRatioUploadJob::dispatch(
+                    $upload->id, 
+                    $fullPath, 
+                    $upload->filename, 
+                    $upload->upload_type
+                );
+                $dispatched++;
+            } catch (\Exception $e) {
+                Log::error("Batch retry dispatch error for {$upload->filename}: " . $e->getMessage());
+            }
+        }
+
+        if ($dispatched === 0 && $missingFiles > 0) {
+            return back()->with('error', "{$missingFiles} file fisik tidak ditemukan di server.");
+        }
+
+        return back()->with('success', "{$dispatched} file gagal berhasil dijadwalkan ulang untuk diproses di background.");
+    }
+
+    /**
+     * Export Excel Rekap Data Laporan Keuangan Missing / Belum Lengkap untuk 985 Emiten IDX.
+     */
+    public function exportMissing()
+    {
+        $stocks = DB::table('master_stocks')->select('code', 'name', 'sector', 'sub_industry')->orderBy('code')->get();
+        $financials = DB::table('emiten_financials')
+            ->select('kode', 'year', 'quarter', 'period')
+            ->where('year', '>=', 2022)
+            ->where('year', '<=', 2026)
+            ->get()
+            ->groupBy(function($item) { return strtoupper(trim($item->kode)); });
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+
+        // Sheet 1: Rekap Status Emiten
+        $sheet1 = $spreadsheet->getActiveSheet();
+        $sheet1->setTitle('Rekap Status Emiten');
+        $headers1 = ['No', 'Kode Emiten', 'Nama Emiten', 'Sektor', 'Sub Industri', 'Status Data', 'Kuartal Terisi (dari 18)', 'Kuartal Kurang', 'Detail Kuartal Yang Belum Ada'];
+        $col = 'A';
+        foreach ($headers1 as $h) { $sheet1->setCellValue($col . '1', $h); $col++; }
+
+        // Sheet 2: Checklist File Perlu Upload
+        $sheet2 = $spreadsheet->createSheet();
+        $sheet2->setTitle('Checklist File Perlu Upload');
+        $headers2 = ['No', 'Kode Emiten', 'Nama Emiten', 'Tahun', 'Kuartal', 'Format Periode IDX', 'Rekomendasi Nama File Upload'];
+        $col = 'A';
+        foreach ($headers2 as $h) { $sheet2->setCellValue($col . '1', $h); $col++; }
+
+        $row1 = 2; $row2 = 2; $no1 = 1; $no2 = 1;
+
+        foreach ($stocks as $s) {
+            $code = strtoupper(trim($s->code));
+            $records = $financials->get($code, collect());
+            $existingQuarters = [];
+            foreach ($records as $r) {
+                $y = (int)$r->year;
+                $q = (int)$r->quarter;
+                if ($q < 1 || $q > 4) {
+                    if (preg_match('/Q([1-4])/i', (string)$r->quarter, $m)) $q = (int)$m[1];
+                    elseif (preg_match('/Q([1-4])/i', (string)$r->period, $m)) $q = (int)$m[1];
+                }
+                if ($q >= 1 && $q <= 4) {
+                    $existingQuarters["{$y}-Q{$q}"] = true;
+                }
+            }
+
+            $missingQuarters = [];
+            for ($y = 2022; $y <= 2026; $y++) {
+                $maxQ = ($y === 2026) ? 2 : 4;
+                for ($q = 1; $q <= $maxQ; $q++) {
+                    $key = "{$y}-Q{$q}";
+                    if (!isset($existingQuarters[$key])) {
+                        $roman = ['I', 'II', 'III', 'Tahunan'][$q - 1];
+                        $qLabel = ['Q1', 'Q2', 'Q3', 'Q4 (Tahunan)'][$q - 1];
+                        $filename = "FinancialStatement-{$y}-{$roman}-{$code}.xlsx";
+
+                        $missingQuarters[] = "{$y} Q{$q}";
+
+                        $sheet2->setCellValue('A' . $row2, $no2++);
+                        $sheet2->setCellValue('B' . $row2, $code);
+                        $sheet2->setCellValue('C' . $row2, $s->name);
+                        $sheet2->setCellValue('D' . $row2, $y);
+                        $sheet2->setCellValue('E' . $row2, $qLabel);
+                        $sheet2->setCellValue('F' . $row2, $roman);
+                        $sheet2->setCellValue('G' . $row2, $filename);
+                        $row2++;
+                    }
+                }
+            }
+
+            $filledCount = count($existingQuarters);
+            $missingCount = count($missingQuarters);
+            $status = 'Lengkap (18/18)';
+            if ($filledCount === 0) $status = 'Kosong (0/18)';
+            elseif ($missingCount > 0) $status = "Belum Lengkap ({$filledCount}/18)";
+
+            $sheet1->setCellValue('A' . $row1, $no1++);
+            $sheet1->setCellValue('B' . $row1, $code);
+            $sheet1->setCellValue('C' . $row1, $s->name);
+            $sheet1->setCellValue('D' . $row1, $s->sector ?? '-');
+            $sheet1->setCellValue('E' . $row1, $s->sub_industry ?? '-');
+            $sheet1->setCellValue('F' . $row1, $status);
+            $sheet1->setCellValue('G' . $row1, $filledCount);
+            $sheet1->setCellValue('H' . $row1, $missingCount);
+            $sheet1->setCellValue('I' . $row1, implode(', ', $missingQuarters));
+            $row1++;
+        }
+
+        foreach (range('A', 'I') as $c) $sheet1->getColumnDimension($c)->setAutoSize(true);
+        foreach (range('A', 'G') as $c) $sheet2->getColumnDimension($c)->setAutoSize(true);
+
+        $fileName = 'Audit_Laporan_Keuangan_Missing_Avenir_' . date('Ymd_His') . '.xlsx';
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+        
+        return response()->streamDownload(function() use ($writer) {
+            $writer->save('php://output');
+        }, $fileName, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
     }
 
     /**

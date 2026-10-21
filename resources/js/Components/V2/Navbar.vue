@@ -70,7 +70,7 @@ const subscribeButtonConfig = computed(() => {
   return {
     label: 'Langganan',
     href: '/langganan',
-    class: 'bg-brand-emerald text-white hover:bg-white hover:text-brand-header',
+    class: 'bg-brand-emerald text-white hover:bg-brand-ink hover:text-brand-paper',
   };
 });
 
@@ -78,10 +78,10 @@ const primaryLinks = [
   { label: 'Berita', href: '/news', key: 'news' },
   { label: 'Artikel', href: '/artikel', key: 'articles' },
   { label: 'Riset', href: '/katalog', key: 'research' },
-  { label: 'Desk Brief', href: '/desk-brief', key: 'desk-brief' },
-  { label: 'Watchlist', href: '/desk-brief/watchlist', key: 'watchlist' },
-  { label: 'Ownership', href: '/desk-brief/ownership-intelligence', key: 'ownership' },
-  { label: 'Terminal', href: '/avenir-terminal', key: 'terminal' },
+  { label: 'Desk Brief', href: '/desk-brief', key: 'desk-brief', rel: 'nofollow' },
+  { label: 'Watchlist', href: '/desk-brief/watchlist', key: 'watchlist', rel: 'nofollow' },
+  { label: 'Ownership', href: '/desk-brief/ownership-intelligence', key: 'ownership', rel: 'nofollow' },
+  { label: 'Terminal', href: '/avenir-terminal', key: 'terminal', rel: 'nofollow' },
 ];
 
 const companyLinks = [
@@ -206,7 +206,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <header class="sticky top-0 z-40 w-full border-b border-white/15 bg-brand-header text-brand-header-text">
+  <header class="sticky top-0 z-40 w-full border-b border-brand-border bg-brand-header text-brand-header-text transition-colors">
     <div class="mx-auto flex h-[62px] sm:h-[68px] w-full max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-6 lg:grid lg:grid-cols-[minmax(150px,auto)_minmax(0,1fr)_auto] lg:gap-6 lg:px-0">
       <Link href="/" class="inline-flex w-fit shrink-0 items-center" aria-label="Avenir Research, halaman utama V2">
         <img
@@ -223,8 +223,9 @@ onBeforeUnmount(() => {
           v-for="item in primaryLinks"
           :key="item.key"
           :href="item.href"
-          class="relative whitespace-nowrap py-2 text-[12px] font-bold leading-none text-white/78 transition-colors hover:text-white xl:text-[13px]"
-          :class="props.active === item.key ? 'text-white after:absolute after:inset-x-0 after:-bottom-[22px] after:h-[3px] after:bg-brand-emerald' : ''"
+          :rel="item.rel"
+          class="relative whitespace-nowrap py-2 text-[12px] font-bold leading-none text-brand-nav transition-colors hover:text-brand-ink xl:text-[13px]"
+          :class="props.active === item.key ? 'text-brand-ink after:absolute after:inset-x-0 after:-bottom-[22px] after:h-[3px] after:bg-brand-emerald' : ''"
           :aria-current="props.active === item.key ? 'page' : undefined"
         >
           {{ item.label }}
@@ -234,7 +235,7 @@ onBeforeUnmount(() => {
       <div class="flex items-center justify-end gap-1.5 sm:gap-3">
         <button
           type="button"
-          class="inline-grid size-8 sm:size-9 place-items-center border border-white/25 text-white/85 transition-colors hover:border-brand-emerald hover:text-brand-emerald cursor-pointer"
+          class="inline-grid size-8 sm:size-9 place-items-center border border-brand-border text-brand-ink transition-colors hover:border-brand-emerald hover:text-brand-emerald cursor-pointer"
           :aria-label="isDark ? 'Gunakan mode terang' : 'Gunakan mode gelap'"
           :title="isDark ? 'Mode terang' : 'Mode gelap'"
           @click="toggleTheme"
@@ -246,7 +247,7 @@ onBeforeUnmount(() => {
         <button
           v-if="!user"
           type="button"
-          class="hidden whitespace-nowrap px-1 text-[12px] font-bold text-white/78 transition-colors hover:text-white cursor-pointer xl:inline-flex"
+          class="hidden whitespace-nowrap px-1 text-[12px] font-bold text-brand-nav transition-colors hover:text-brand-ink cursor-pointer xl:inline-flex"
           @click="requestAuth('login')"
         >
           Masuk
@@ -264,8 +265,8 @@ onBeforeUnmount(() => {
         <div v-if="user" ref="accountMenu" class="relative hidden lg:block">
           <button
             type="button"
-            class="inline-flex min-h-9 items-center gap-1 border border-white/25 px-1.5 text-white transition-colors hover:border-brand-emerald cursor-pointer"
-            :class="accountOpen ? 'border-brand-emerald bg-white/10' : ''"
+            class="inline-flex min-h-9 items-center gap-1 border border-brand-border px-1.5 text-brand-ink transition-colors hover:border-brand-emerald cursor-pointer"
+            :class="accountOpen ? 'border-brand-emerald bg-brand-soft' : ''"
             :aria-expanded="accountOpen"
             :aria-label="`Buka menu akun ${user.name || ''}`.trim()"
             :title="user.name || 'Menu akun'"
@@ -334,7 +335,7 @@ onBeforeUnmount(() => {
         <button
           ref="menuButton"
           type="button"
-          class="inline-grid size-8 sm:size-10 place-items-center text-white lg:hidden cursor-pointer"
+          class="inline-grid size-8 sm:size-10 place-items-center text-brand-ink lg:hidden cursor-pointer"
           :aria-expanded="menuOpen"
           :aria-label="menuOpen ? 'Tutup menu' : 'Buka menu'"
           aria-controls="v2-mobile-menu"
@@ -349,44 +350,45 @@ onBeforeUnmount(() => {
     <nav
       v-if="menuOpen"
       id="v2-mobile-menu"
-      class="absolute inset-x-0 top-[62px] max-h-[calc(100dvh-62px)] overflow-y-auto border-b border-white/15 bg-brand-header px-4 pb-6 text-brand-header-text shadow-2xl sm:top-[68px] sm:max-h-[calc(100dvh-68px)] sm:px-6 lg:hidden"
+      class="absolute inset-x-0 top-[62px] max-h-[calc(100dvh-62px)] overflow-y-auto border-b border-brand-border bg-brand-header px-4 pb-6 text-brand-header-text shadow-2xl sm:top-[68px] sm:max-h-[calc(100dvh-68px)] sm:px-6 lg:hidden"
       aria-label="Menu mobile"
     >
-      <div class="border-b border-white/15 py-3 text-[11px] font-black uppercase tracking-[0.12em] text-brand-emerald">
+      <div class="border-b border-brand-border py-3 text-[11px] font-black uppercase tracking-[0.12em] text-brand-emerald">
         Berita dan Intelijen
       </div>
       <Link
         v-for="item in primaryLinks"
         :key="`mobile-${item.key}`"
         :href="item.href"
-        class="flex min-h-12 items-center border-b border-white/10 text-[15px] font-bold transition-colors hover:text-brand-emerald"
-        :class="props.active === item.key ? 'text-brand-emerald' : 'text-white/88'"
+        :rel="item.rel"
+        class="flex min-h-12 items-center border-b border-brand-border text-[15px] font-bold transition-colors hover:text-brand-emerald"
+        :class="props.active === item.key ? 'text-brand-emerald' : 'text-brand-ink'"
         :aria-current="props.active === item.key ? 'page' : undefined"
         @click="closeMenu()"
       >
         {{ item.label }}
       </Link>
 
-      <div class="border-b border-white/15 py-3 pt-6 text-[11px] font-black uppercase tracking-[0.12em] text-brand-emerald">
+      <div class="border-b border-brand-border py-3 pt-6 text-[11px] font-black uppercase tracking-[0.12em] text-brand-emerald">
         Perusahaan
       </div>
       <Link
         v-for="item in companyLinks"
         :key="`mobile-${item.key}`"
         :href="item.href"
-        class="flex min-h-12 items-center border-b border-white/10 text-[15px] font-bold transition-colors hover:text-brand-emerald"
-        :class="props.active === item.key ? 'text-brand-emerald' : 'text-white/88'"
+        class="flex min-h-12 items-center border-b border-brand-border text-[15px] font-bold transition-colors hover:text-brand-emerald"
+        :class="props.active === item.key ? 'text-brand-emerald' : 'text-brand-ink'"
         :aria-current="props.active === item.key ? 'page' : undefined"
         @click="closeMenu()"
       >
         {{ item.label }}
       </Link>
 
-      <div v-if="user" class="my-4 rounded border border-white/15 bg-white/5 p-3">
+      <div v-if="user" class="my-4 rounded border border-brand-border bg-brand-soft p-3">
         <div class="flex items-center justify-between gap-2">
           <div class="min-w-0">
-            <p class="truncate text-[13px] font-bold text-white">{{ user.name || 'Pengguna' }}</p>
-            <p v-if="user.email" class="truncate text-[11px] text-white/60">{{ user.email }}</p>
+            <p class="truncate text-[13px] font-bold text-brand-ink">{{ user.name || 'Pengguna' }}</p>
+            <p v-if="user.email" class="truncate text-[11px] text-brand-muted">{{ user.email }}</p>
           </div>
           <span
             v-if="isEmailVerified"
@@ -409,7 +411,7 @@ onBeforeUnmount(() => {
         <Link
           v-if="canAccessWorkspace"
           href="/dashboard"
-          class="col-span-2 inline-flex min-h-12 items-center justify-center gap-2 bg-brand-emerald px-4 text-[13px] font-black text-white transition-colors hover:bg-white hover:text-brand-header"
+          class="col-span-2 inline-flex min-h-12 items-center justify-center gap-2 bg-brand-emerald px-4 text-[13px] font-black text-white transition-colors hover:bg-brand-ink hover:text-brand-paper"
           @click="closeMenu()"
         >
           <LayoutDashboard :size="17" aria-hidden="true" /> Buka Workspace
@@ -417,8 +419,8 @@ onBeforeUnmount(() => {
         <Link
           v-if="user"
           href="/bookmarks"
-          class="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 border border-white/30 px-4 text-[13px] font-bold text-white transition-colors hover:border-brand-emerald hover:text-brand-emerald"
-          :class="props.active === 'bookmarks' ? 'border-brand-emerald text-brand-emerald bg-white/10' : ''"
+          class="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 border border-brand-border px-4 text-[13px] font-bold text-brand-ink transition-colors hover:border-brand-emerald hover:text-brand-emerald"
+          :class="props.active === 'bookmarks' ? 'border-brand-emerald text-brand-emerald bg-brand-soft' : ''"
           @click="closeMenu()"
         >
           <Bookmark :size="15" aria-hidden="true" /> Koleksi Tersimpan
@@ -426,7 +428,7 @@ onBeforeUnmount(() => {
         <button
           v-if="!user"
           type="button"
-          class="min-h-11 border border-white/30 px-4 text-[13px] font-bold text-white cursor-pointer"
+          class="min-h-11 border border-brand-border px-4 text-[13px] font-bold text-brand-ink cursor-pointer"
           @click="requestAuth('login')"
         >
           Masuk
@@ -434,7 +436,7 @@ onBeforeUnmount(() => {
         <Link
           v-else
           href="/profile"
-          class="inline-flex min-h-11 items-center justify-center border border-white/30 px-4 text-[13px] font-bold text-white"
+          class="inline-flex min-h-11 items-center justify-center border border-brand-border px-4 text-[13px] font-bold text-brand-ink"
           @click="closeMenu()"
         >
           Profil

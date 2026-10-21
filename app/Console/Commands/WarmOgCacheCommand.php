@@ -61,7 +61,7 @@ class WarmOgCacheCommand extends Command
         }
 
         // 4. Default Banner
-        OgImageHelper::getOptimizedOgUrl('images/hero_laptop.png');
+        OgImageHelper::getOptimizedOgUrl('images/hero_laptop.webp');
 
         $this->info("Done! Pre-generated OpenGraph cache for {$count} items.");
 

@@ -209,8 +209,9 @@ class DeskBriefController extends Controller
                 $isUsd = str_contains($curr, 'usd') || str_contains($curr, 'dollar');
                 $rate = $getUsdRate($r->year ?? 2026);
                 $fields = [
-                    'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
-                    'net_profit', 'net_profit_parent', 'total_assets', 'cash_and_equivalents',
+                    'revenue', 'interest_income', 'sharia_income', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
+                    'net_profit', 'net_profit_parent', 'selling_expenses', 'general_admin_expenses',
+                    'interest_expense', 'sharia_expense', 'depreciation', 'total_assets', 'cash_and_equivalents',
                     'receivables', 'inventory', 'current_assets', 'non_current_assets',
                     'total_liabilities', 'short_term_liabilities', 'long_term_liabilities',
                     'interest_bearing_debt', 'total_equity', 'operating_cash_flow',
@@ -273,11 +274,41 @@ class DeskBriefController extends Controller
                     $copy->bvps = round((float)$copy->bvps * ($isUsd ? $rate : 1.0), 2);
                 }
 
+                // Banking & breakdown adjustments
+                if (isset($copy->interest_expense) && (float)$copy->interest_expense > 0) {
+                    if (!isset($copy->interest_income) || $copy->interest_income === null) {
+                        $copy->interest_income = $copy->revenue;
+                    }
+                }
+
                 return $copy;
             };
 
             $annual = $annualRaw->map($convertRecord);
             $quarterlyConverted = $quarterlyRaw->map($convertRecord);
+
+            // Resilient fallback: If $annual is missing entries for certain years, synthesize from Q4 (cumulative 12M) records
+            $existingAnnualYears = $annual->pluck('year')->map(fn($y) => (int)$y)->toArray();
+            $q4Records = $quarterlyRaw->filter(function ($r) {
+                $qStr = strtoupper(trim((string)($r->quarter ?? $r->period ?? '')));
+                return str_contains($qStr, 'Q4') || str_contains($qStr, '-12-') || str_contains($qStr, 'FY');
+            });
+
+            $synthesizedAnnual = collect();
+            foreach ($q4Records as $q4) {
+                $y = (int)$q4->year;
+                if (!in_array($y, $existingAnnualYears)) {
+                    $cloned = clone $q4;
+                    $cloned->period_type = 'Annual';
+                    $cloned->quarter = 'FY';
+                    $synthesizedAnnual->push($cloned);
+                    $existingAnnualYears[] = $y;
+                }
+            }
+
+            if ($synthesizedAnnual->count() > 0) {
+                $annual = $annual->concat($synthesizedAnnual->map($convertRecord))->sortByDesc('year')->values();
+            }
 
             $getQuarterNum = function ($rec) {
                 $qStr = strtoupper(trim((string)($rec->quarter ?? $rec->period ?? '')));
@@ -300,7 +331,8 @@ class DeskBriefController extends Controller
             }
 
             $flowFields = [
-                'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
+                'revenue', 'interest_income', 'sharia_income', 'gross_profit', 'interest_expense', 'sharia_expense',
+                'selling_expenses', 'general_admin_expenses', 'operating_profit', 'ebitda', 'profit_before_tax',
                 'net_profit', 'net_profit_parent', 'operating_cash_flow', 'investing_cash_flow',
                 'financing_cash_flow', 'capex', 'free_cash_flow'
             ];
@@ -388,7 +420,8 @@ class DeskBriefController extends Controller
 
                 if ($annRec) {
                     $fieldsToRec = [
-                        'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
+                        'revenue', 'interest_income', 'sharia_income', 'gross_profit', 'interest_expense', 'sharia_expense',
+                        'selling_expenses', 'general_admin_expenses', 'operating_profit', 'ebitda', 'profit_before_tax',
                         'net_profit', 'net_profit_parent', 'operating_cash_flow', 'investing_cash_flow',
                         'financing_cash_flow', 'capex', 'free_cash_flow'
                     ];

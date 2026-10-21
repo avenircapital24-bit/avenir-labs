@@ -22,7 +22,6 @@ import {
   Smartphone,
   Maximize2
 } from '@lucide/vue';
-import SpamScoreCard from './SpamScoreCard.vue';
 import VisualBlockBuilder from './VisualBlockBuilder.vue';
 import { EMAIL_PRESET_TEMPLATES } from '@/Utils/emailTemplates';
 import Swal from 'sweetalert2';
@@ -193,9 +192,6 @@ const handleSelectPublication = (item) => {
     <!-- Main Content Container: Full Width Clean Workspace -->
     <div class="space-y-5 w-full">
       
-      <!-- Live Deliverability & Spam Score at Top -->
-      <SpamScoreCard :spamReport="spamReport" />
-
       <!-- Mode Switcher Card: Visual Builder (Drag & Drop) vs Template HTML vs Import HTML -->
       <div class="bg-[#121815] border border-[#1f2e26] rounded-2xl p-4 shadow-xl space-y-3">
         <div class="flex items-center justify-between">
@@ -232,7 +228,7 @@ const handleSelectPublication = (item) => {
             </div>
             <div>
               <h5 class="text-xs font-bold text-gray-100">Drag & Drop Builder</h5>
-              <p class="text-[10px] text-gray-400 mt-0.5 leading-snug">Pilih template dan edit setiap blok visual (teks, banner, tombol CTA, highlight emiten) secara langsung.</p>
+              <p class="text-[10px] text-gray-400 mt-0.5 leading-snug">Susun dan edit setiap blok visual (teks, banner, tombol CTA, highlight emiten) secara langsung.</p>
             </div>
           </button>
 
@@ -286,7 +282,7 @@ const handleSelectPublication = (item) => {
               @click="handleSelectPublication(item)"
               class="p-2 rounded-lg bg-[#090d0b] border border-[#1f2e26] hover:border-emerald-500 text-left cursor-pointer group transition"
             >
-              <span class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono mr-1.5">
+              <span class="text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono mr-1.5">
                 {{ item.typeBadge || 'RISET' }}
               </span>
               <span class="text-xs font-semibold text-gray-200 group-hover:text-white truncate">
@@ -321,9 +317,7 @@ const handleSelectPublication = (item) => {
           ref="visualBuilderRef"
           :form="form" 
           :selectedCategory="selectedCategory"
-          :selectedTemplateId="selectedTemplateId"
           :currentCategoryObject="currentCategoryObject" 
-          @selectTemplate="(tpl) => emit('selectTemplate', tpl)"
           @openPreview="emit('openPreviewModal')"
         />
       </div>

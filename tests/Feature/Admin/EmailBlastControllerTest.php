@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin;
 use App\Jobs\ProcessEmailBlastJob;
 use App\Models\EmailBlast;
 use App\Models\User;
+use App\Services\Brevo\BrevoApiException;
 use App\Services\Brevo\BrevoEmailService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -109,6 +110,8 @@ class EmailBlastControllerTest extends TestCase
         ]);
 
         $mockBrevo = Mockery::mock(BrevoEmailService::class);
+        $mockBrevo->shouldReceive('assertEmailQuotaAvailable')
+            ->once();
         $mockBrevo->shouldReceive('sendTransactionalEmail')
             ->once()
             ->andReturn(['messageId' => '<test.msg.123@smtp.brevo.com>']);
@@ -123,9 +126,41 @@ class EmailBlastControllerTest extends TestCase
         $response->assertJson(['success' => true]);
     }
 
+    public function test_admin_cannot_send_email_blast_when_brevo_quota_is_empty(): void
+    {
+        $mockBrevo = Mockery::mock(BrevoEmailService::class);
+        $mockBrevo->shouldReceive('assertEmailQuotaAvailable')
+            ->once()
+            ->andThrow(new BrevoApiException(
+                'Kuota pengiriman email Brevo sudah habis.'
+            ));
+
+        $this->app->instance(BrevoEmailService::class, $mockBrevo);
+
+        $response = $this->actingAs($this->adminUser)
+            ->from(route('admin.email-blasts.create'))
+            ->post(route('admin.email-blasts.store'), [
+                'title' => 'Blocked Blast',
+                'mode' => 'custom_content',
+                'subject' => 'Tidak boleh terkirim',
+                'body_content' => '<p>Konten</p>',
+                'target_type' => 'all_users',
+                'action' => 'send_now',
+            ]);
+
+        $response->assertRedirect(route('admin.email-blasts.create'));
+        $response->assertSessionHasErrors('brevo_quota');
+        $this->assertDatabaseMissing('email_blasts', ['title' => 'Blocked Blast']);
+    }
+
     public function test_admin_can_dispatch_email_blast_immediately(): void
     {
         \Illuminate\Support\Facades\Http::fake([
+            'https://api.brevo.com/v3/account' => \Illuminate\Support\Facades\Http::response([
+                'plan' => [
+                    ['type' => 'free', 'creditsType' => 'sendLimit', 'credits' => 100],
+                ],
+            ], 200),
             'https://api.brevo.com/v3/smtp/email' => \Illuminate\Support\Facades\Http::response([
                 'messageIds' => ['<m1>'],
             ], 201),

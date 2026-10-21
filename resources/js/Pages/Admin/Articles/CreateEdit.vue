@@ -2243,7 +2243,7 @@ const insertDivider = () => {
               v-if="!isRawHtmlMode" 
               @paste="handleQuillPaste" 
               :class="[
-                'bg-[#090b0a] border border-emerald-950/40 rounded-xl quill-wrapper shadow-inner',
+                'bg-[#090b0a] border border-emerald-950/40 rounded-xl quill-wrapper article-editor-preview shadow-inner',
                 isFullscreenEditor ? 'flex-1 flex flex-col min-h-[calc(100vh-200px)]' : ''
               ]"
             >

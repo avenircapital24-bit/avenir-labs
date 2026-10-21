@@ -23,7 +23,8 @@ import {
     X,
     ExternalLink,
     Copy,
-    Check
+    Check,
+    Download
 } from 'lucide-vue-next';
 import Swal from 'sweetalert2';
 
@@ -157,29 +158,79 @@ const resetFilter = () => {
     applyFilter();
 };
 
-const deleteUpload = (id) => {
+const retryUpload = (item) => {
     Swal.fire({
-        title: 'Hapus Riwayat Upload?',
-        text: 'Apakah Anda yakin ingin menghapus data riwayat upload ini?',
-        icon: 'warning',
+        title: 'Proses Ulang File?',
+        text: `Sistem akan mencoba memproses ulang file ${item.filename} (pastikan fisik file-nya masih ada di server).`,
+        icon: 'question',
         showCancelButton: true,
-        confirmButtonColor: '#ef4444',
+        confirmButtonColor: '#10b981',
         cancelButtonColor: '#374151',
-        confirmButtonText: 'Ya, Hapus!',
+        confirmButtonText: 'Ya, Proses Ulang!',
         cancelButtonText: 'Batal',
         background: '#121c19',
         color: '#ffffff',
     }).then((result) => {
         if (result.isConfirmed) {
-            router.delete(route('admin.financial-ratios.destroy', id), {
+            router.post(route('admin.financial-ratios.retry', item.id), {}, {
                 preserveScroll: true,
-                onSuccess: () => {
+                onSuccess: (page) => {
+                    if (page.props.flash && page.props.flash.success) {
+                        Swal.fire({
+                            title: 'Berhasil!',
+                            text: page.props.flash.success,
+                            icon: 'success',
+                            background: '#121c19',
+                            color: '#ffffff',
+                        });
+                    }
+                },
+                onError: (err) => {
                     Swal.fire({
-                        title: 'Berhasil!',
-                        text: 'Riwayat upload berhasil dihapus.',
-                        icon: 'success',
-                        timer: 1500,
-                        showConfirmButton: false,
+                        title: 'Gagal!',
+                        text: 'Terjadi kesalahan saat memproses ulang.',
+                        icon: 'error',
+                        background: '#121c19',
+                        color: '#ffffff',
+                    });
+                }
+            });
+        }
+    });
+};
+
+const retryAllFailed = () => {
+    Swal.fire({
+        title: 'Proses Ulang Semua File Gagal?',
+        text: 'Sistem akan mencoba memproses ulang semua file yang berstatus Failed di background.',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#f59e0b',
+        cancelButtonColor: '#374151',
+        confirmButtonText: 'Ya, Proses Ulang Semua!',
+        cancelButtonText: 'Batal',
+        background: '#121c19',
+        color: '#ffffff',
+    }).then((result) => {
+        if (result.isConfirmed) {
+            router.post(route('admin.financial-ratios.retry-all-failed'), {}, {
+                preserveScroll: true,
+                onSuccess: (page) => {
+                    if (page.props.flash && page.props.flash.success) {
+                        Swal.fire({
+                            title: 'Berhasil!',
+                            text: page.props.flash.success,
+                            icon: 'success',
+                            background: '#121c19',
+                            color: '#ffffff',
+                        });
+                    }
+                },
+                onError: () => {
+                    Swal.fire({
+                        title: 'Gagal!',
+                        text: 'Terjadi kesalahan saat memproses ulang file.',
+                        icon: 'error',
                         background: '#121c19',
                         color: '#ffffff',
                     });
@@ -434,7 +485,7 @@ const formatDate = (dateString) => {
       <!-- =================================================== -->
       <template v-if="activeTab === 'ratios'">
         <!-- Stats Grid -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
           <div class="bg-[#121614] border border-slate-800 rounded-xl p-5 shadow-sm flex items-center gap-4">
             <div class="p-3 bg-emerald-500/10 rounded-lg text-emerald-500">
               <FileText class="w-6 h-6" />
@@ -451,7 +502,7 @@ const formatDate = (dateString) => {
             </div>
             <div>
               <p class="text-xs text-slate-400 font-medium font-sans">Total Record Ter-import</p>
-              <h3 class="text-xl font-bold text-white mt-0.5 font-mono">{{ stats.total_records.toLocaleString('id-ID') }}</h3>
+              <h3 class="text-xl font-bold text-white mt-0.5 font-mono">{{ (stats.total_records || 0).toLocaleString('id-ID') }}</h3>
             </div>
           </div>
 
@@ -462,6 +513,18 @@ const formatDate = (dateString) => {
             <div>
               <p class="text-xs text-slate-400 font-medium">Total Emiten Terdaftar</p>
               <h3 class="text-xl font-bold text-white mt-0.5 font-mono">{{ stats.total_emitens }} Emiten</h3>
+            </div>
+          </div>
+
+          <div class="bg-[#121614] border border-slate-800 rounded-xl p-5 shadow-sm flex items-center justify-between">
+            <div class="flex items-center gap-4">
+              <div class="p-3 bg-rose-500/10 rounded-lg text-rose-500">
+                <AlertCircle class="w-6 h-6" />
+              </div>
+              <div>
+                <p class="text-xs text-slate-400 font-medium">Upload Gagal (Failed)</p>
+                <h3 class="text-xl font-bold text-rose-400 mt-0.5 font-mono">{{ stats.total_failed || 0 }}</h3>
+              </div>
             </div>
           </div>
         </div>
@@ -575,6 +638,16 @@ const formatDate = (dateString) => {
               >
                 <RefreshCw class="w-3.5 h-3.5" />
               </button>
+
+              <button
+                v-if="(stats?.total_failed || 0) > 0 || statusFilter === 'failed'"
+                @click="retryAllFailed"
+                class="px-3 py-2 bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-black border border-amber-500/30 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shadow-sm ml-1"
+                title="Proses ulang semua file yang berstatus failed"
+              >
+                <RefreshCw class="w-3.5 h-3.5" />
+                <span>Proses Ulang Semua Failed {{ stats?.total_failed ? `(${stats.total_failed})` : '' }}</span>
+              </button>
             </div>
           </div>
 
@@ -634,16 +707,21 @@ const formatDate = (dateString) => {
                     <span v-else class="text-slate-600">-</span>
                   </td>
                   <td class="px-4 py-3 text-slate-400 whitespace-nowrap">
-                    {{ formatDate(item.created_at) }}
+                    {{ formatDate(item.updated_at || item.created_at) }}
                   </td>
                   <td class="px-4 py-3 text-right">
-                    <button
-                      @click="deleteUpload(item.id)"
-                      class="p-1.5 text-slate-400 hover:text-red-400 hover:bg-red-500/10 rounded transition-colors cursor-pointer"
-                      title="Hapus Riwayat"
-                    >
-                      <Trash2 class="w-4 h-4" />
-                    </button>
+                    <div class="flex items-center justify-end gap-1">
+                      <button
+                        v-if="item.status === 'failed'"
+                        @click="retryUpload(item)"
+                        class="px-2 py-1 text-amber-400 hover:text-black hover:bg-amber-500 bg-amber-500/10 border border-amber-500/20 rounded transition-colors cursor-pointer flex items-center gap-1 text-xxs font-semibold"
+                        title="Proses Ulang (Retry)"
+                      >
+                        <RefreshCw class="w-3 h-3" />
+                        <span>Proses Ulang</span>
+                      </button>
+                      <span v-else class="text-slate-600 text-xxs">-</span>
+                    </div>
                   </td>
                 </tr>
               </tbody>
@@ -769,6 +847,14 @@ const formatDate = (dateString) => {
             >
               <RefreshCw class="w-3.5 h-3.5" /> Reset
             </button>
+            <a
+              href="/admin/financial-ratios/export-missing"
+              target="_blank"
+              class="px-3.5 py-2 bg-emerald-950/80 border border-emerald-700/60 hover:bg-emerald-900 text-emerald-300 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
+              title="Download rekap Excel semua emiten dan kuartal yang belum diunggah"
+            >
+              <Download class="w-3.5 h-3.5" /> Download Rekap Missing (Excel)
+            </a>
           </div>
         </div>
 

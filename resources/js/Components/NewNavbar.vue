@@ -88,10 +88,10 @@ const requestAuth = (tab = 'login') => {
         </div>
         <div class="new-tool-links">
           <span>MARKET INTELLIGENCE</span>
-          <Link href="/desk-brief" :aria-current="active === 'desk-brief' ? 'page' : undefined">Desk Brief</Link>
-          <Link href="/desk-brief/watchlist" :aria-current="active === 'watchlist' ? 'page' : undefined">Watchlist BEI</Link>
-          <Link href="/desk-brief/ownership-intelligence" :aria-current="active === 'ownership' ? 'page' : undefined">Ownership</Link>
-          <Link href="/avenir-terminal" :aria-current="active === 'terminal' ? 'page' : undefined">Terminal</Link>
+          <Link href="/desk-brief" rel="nofollow" :aria-current="active === 'desk-brief' ? 'page' : undefined">Desk Brief</Link>
+          <Link href="/desk-brief/watchlist" rel="nofollow" :aria-current="active === 'watchlist' ? 'page' : undefined">Watchlist BEI</Link>
+          <Link href="/desk-brief/ownership-intelligence" rel="nofollow" :aria-current="active === 'ownership' ? 'page' : undefined">Ownership</Link>
+          <Link href="/avenir-terminal" rel="nofollow" :aria-current="active === 'terminal' ? 'page' : undefined">Terminal</Link>
         </div>
       </nav>
     </div>
@@ -101,10 +101,10 @@ const requestAuth = (tab = 'login') => {
       <Link href="/news" :aria-current="active === 'news' ? 'page' : undefined" @click="menuOpen = false">Berita</Link>
       <Link href="/katalog" :aria-current="active === 'research' ? 'page' : undefined" @click="menuOpen = false">Research Desk</Link>
       <div class="new-mobile-label">MARKET INTELLIGENCE</div>
-      <Link href="/desk-brief" :aria-current="active === 'desk-brief' ? 'page' : undefined" @click="menuOpen = false">Desk Brief</Link>
-      <Link href="/desk-brief/watchlist" :aria-current="active === 'watchlist' ? 'page' : undefined" @click="menuOpen = false">Watchlist BEI</Link>
-      <Link href="/desk-brief/ownership-intelligence" :aria-current="active === 'ownership' ? 'page' : undefined" @click="menuOpen = false">Ownership Intelligence</Link>
-      <Link href="/avenir-terminal" :aria-current="active === 'terminal' ? 'page' : undefined" @click="menuOpen = false">Terminal</Link>
+      <Link href="/desk-brief" rel="nofollow" :aria-current="active === 'desk-brief' ? 'page' : undefined" @click="menuOpen = false">Desk Brief</Link>
+      <Link href="/desk-brief/watchlist" rel="nofollow" :aria-current="active === 'watchlist' ? 'page' : undefined" @click="menuOpen = false">Watchlist BEI</Link>
+      <Link href="/desk-brief/ownership-intelligence" rel="nofollow" :aria-current="active === 'ownership' ? 'page' : undefined" @click="menuOpen = false">Ownership Intelligence</Link>
+      <Link href="/avenir-terminal" rel="nofollow" :aria-current="active === 'terminal' ? 'page' : undefined" @click="menuOpen = false">Terminal</Link>
       <div class="new-mobile-label">PERUSAHAAN</div>
       <Link href="/tentang" :aria-current="active === 'about' ? 'page' : undefined" @click="menuOpen = false">Tentang Kami</Link>
       <Link href="/langganan" :aria-current="active === 'subscription' ? 'page' : undefined" @click="menuOpen = false">Paket Langganan</Link>

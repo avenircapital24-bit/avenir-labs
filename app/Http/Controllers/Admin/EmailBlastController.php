@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Jobs\ProcessEmailBlastJob;
 use App\Models\EmailBlast;
+use App\Services\Brevo\BrevoApiException;
 use App\Services\Brevo\BrevoEmailService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -163,9 +164,32 @@ class EmailBlastController extends Controller
             'publishedArticles' => $publishedArticles,
             'publishedNews' => $publishedNews,
             'publishedResearch' => $publishedResearch,
-            'defaultSenderEmail' => config('services.brevo.sender_email', 'marketing@avenirresearch.web.id'),
-            'defaultSenderName' => config('services.brevo.sender_name', 'Tim Avenir Research'),
+            // Nilai dari .env (BREVO_SENDER_EMAIL / BREVO_SENDER_NAME).
+            // Bila kosong, frontend memakai default per kategori yang sudah ada.
+            'defaultSenderEmail' => config('services.brevo.sender_email'),
+            'defaultSenderName' => config('services.brevo.sender_name'),
+            'brevoQuota' => $this->getBrevoQuotaStatus(),
         ], $extra);
+    }
+
+    protected function getBrevoQuotaStatus(): array
+    {
+        try {
+            return $this->brevoService->getEmailQuotaStatus();
+        } catch (\Throwable $e) {
+            return ['credits' => null, 'available' => null];
+        }
+    }
+
+    protected function ensureBrevoQuotaAvailable(): ?RedirectResponse
+    {
+        try {
+            $this->brevoService->assertEmailQuotaAvailable();
+
+            return null;
+        } catch (BrevoApiException $e) {
+            return back()->withErrors(['brevo_quota' => $e->getMessage()]);
+        }
     }
 
     /**
@@ -193,6 +217,10 @@ class EmailBlastController extends Controller
             'scheduled_at' => 'nullable|date',
             'action' => 'required|in:save_draft,schedule,send_now',
         ]);
+
+        if ($validated['action'] === 'send_now' && ($quotaError = $this->ensureBrevoQuotaAvailable())) {
+            return $quotaError;
+        }
 
         $status = match ($validated['action']) {
             'schedule' => 'scheduled',
@@ -300,6 +328,10 @@ class EmailBlastController extends Controller
             'action' => 'required|in:save_draft,schedule,send_now',
         ]);
 
+        if ($validated['action'] === 'send_now' && ($quotaError = $this->ensureBrevoQuotaAvailable())) {
+            return $quotaError;
+        }
+
         $status = match ($validated['action']) {
             'schedule' => 'scheduled',
             'send_now' => 'processing',
@@ -352,7 +384,13 @@ class EmailBlastController extends Controller
             $file = $request->file('image');
             $filename = 'email_img_' . time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
             $path = $file->storeAs('email-images', $filename, 'public');
-            $url = asset('storage/' . $path);
+            if (!$path) {
+                throw new \RuntimeException('File gambar tidak dapat disimpan ke storage publik.');
+            }
+
+            // Simpan URL absolut dari host request. URL ini akan dipakai langsung
+            // oleh <img> di email, sehingga harus dapat diakses oleh mail client.
+            $url = rtrim($request->getSchemeAndHttpHost(), '/') . '/storage/' . ltrim($path, '/');
 
             return response()->json([
                 'success' => true,
@@ -360,6 +398,7 @@ class EmailBlastController extends Controller
                 'path' => $path,
                 'name' => $file->getClientOriginalName(),
                 'size' => $file->getSize(),
+                'mime' => $file->getMimeType(),
             ]);
         } catch (\Throwable $e) {
             return response()->json([
@@ -421,6 +460,7 @@ class EmailBlastController extends Controller
         $attachmentsInput = $request->input('attachments') ?: [];
 
         try {
+            $this->brevoService->assertEmailQuotaAvailable();
             $subject = '[TEST] ' . str_replace(['{{name}}', '{{email}}'], [$recipientName, $recipientEmail], $subjectInput);
             $htmlContent = str_replace(['{{name}}', '{{email}}'], [$recipientName, $recipientEmail], $bodyContentInput);
 
@@ -483,6 +523,7 @@ class EmailBlastController extends Controller
         $attachmentsInput = $request->input('attachments') ?: ($emailBlast->attachments ?? []);
 
         try {
+            $this->brevoService->assertEmailQuotaAvailable();
             $subject = '[TEST] ' . ($subjectInput ? str_replace(['{{name}}', '{{email}}'], [$recipientName, $recipientEmail], $subjectInput) : 'Email Preview');
             $htmlContent = $bodyContentInput ? str_replace(['{{name}}', '{{email}}'], [$recipientName, $recipientEmail], $bodyContentInput) : null;
 
@@ -538,6 +579,10 @@ class EmailBlastController extends Controller
             return back()->with('error', 'Email blast sedang dalam proses pengiriman.');
         }
 
+        if ($quotaError = $this->ensureBrevoQuotaAvailable()) {
+            return $quotaError;
+        }
+
         ProcessEmailBlastJob::dispatchSync($emailBlast);
 
         return back()->with('success', 'Email blast berhasil disiarkan langsung via Brevo API.');
@@ -566,6 +611,7 @@ class EmailBlastController extends Controller
                 'success' => true,
                 'connected' => true,
                 'account' => $account,
+                'emailQuota' => $this->brevoService->getEmailQuotaStatus($account),
             ]);
         } catch (\Throwable $e) {
             return response()->json([

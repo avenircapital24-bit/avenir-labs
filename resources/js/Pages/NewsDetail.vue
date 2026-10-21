@@ -57,7 +57,7 @@ const seoImage = computed(() => {
     }
     return `https://researchavenir.com/${cleanImg}`;
   }
-  return 'https://researchavenir.com/images/hero_laptop.png';
+  return 'https://researchavenir.com/images/hero_laptop.webp';
 });
 
 const pageUrl = computed(() => {
@@ -166,7 +166,7 @@ const jsonLdSchema = computed(() => {
                 (news.sentiment.toLowerCase() === 'negatif' ? 'bg-red-500/10 text-red-400 border-red-500/20' : 'bg-slate-500/10 text-slate-400 border-slate-500/20')
               ]">{{ news.sentiment }}</div>
             </div>
-            <h1 class="news-title">{{ news.title }}</h1>
+            <h1 class="news-title">{{ $formatEditorialTitle(news.title) }}</h1>
             <div class="news-meta flex items-center">
               <span v-if="news.source" class="text-slate-400">Sumber: <span class="text-emerald-400/90 font-medium">{{ news.source }}</span></span>
               <span v-if="news.source && news.published_at" class="mx-2 text-slate-600">•</span>

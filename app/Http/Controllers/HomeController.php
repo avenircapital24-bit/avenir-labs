@@ -178,16 +178,28 @@ class HomeController extends Controller
 
             return $r;
         });
-        $unlockedTickers = auth()->check()
+        $user = auth()->user();
+        $isActiveTrial = $user
+            && $user->activeSubscriptionPackageId() === 'trial'
+            && $user->hasActivePremium()
+            && ! $user->hasAnyRole(['admin', 'tim_internal'])
+            && ! ($user->hasRole('mitra') && $user->partner && $user->partner->is_verified);
+        $hasResearchAccess = (bool) ($user && ! $isActiveTrial && $user->hasAccessTo('research_desk'));
+        $unlockedTickers = $user
             ? \Illuminate\Support\Facades\DB::table('unlocked_research')
-                ->where('user_id', auth()->id())
+                ->where('user_id', $user->id)
                 ->pluck('ticker')
                 ->toArray()
+            : [];
+        $trialResearchIds = $isActiveTrial
+            ? $this->getTrialResearchIds()
             : [];
 
         return Inertia::render('V2/Dashboard', [
             'researches' => $researches,
-            'unlockedTickers' => $unlockedTickers
+            'hasResearchAccess' => $hasResearchAccess,
+            'unlockedTickers' => $unlockedTickers,
+            'trialResearchIds' => $trialResearchIds,
         ])->withViewData([
                     'meta' => [
                         'title' => 'Katalog Riset | Avenir Research',
@@ -227,27 +239,26 @@ class HomeController extends Controller
 
         // Cek apakah user punya akses
         $isSubscriber = false;
-        $isUnlocked = false;
+        $isUnlocked = ! $research->is_premium;
         if (auth()->check()) {
-            $profile = \Illuminate\Support\Facades\DB::table('user_profiles')
-                ->where('user_id', auth()->id())
-                ->first();
-            if (auth()->user()->hasAccessTo('research_desk')) {
+            $user = auth()->user();
+            $isActiveTrial = $user->activeSubscriptionPackageId() === 'trial'
+                && $user->hasActivePremium()
+                && ! $user->hasAnyRole(['admin', 'tim_internal'])
+                && ! ($user->hasRole('mitra') && $user->partner && $user->partner->is_verified);
+
+            if (! $isActiveTrial && $user->hasAccessTo('research_desk')) {
                 $isSubscriber = true;
                 $isUnlocked = true;
-            }
-            if (!$isUnlocked && $research->ticker) {
+            } elseif (! $isActiveTrial && $research->is_premium && $research->ticker) {
                 $isUnlocked = \Illuminate\Support\Facades\DB::table('unlocked_research')
-                    ->where('user_id', auth()->id())
+                    ->where('user_id', $user->id)
                     ->where('ticker', $research->ticker)
                     ->exists();
             }
 
-            // Trial limit: non-subscriber only gets access to N newest research
-            if (!$isSubscriber && !$isUnlocked) {
-                $trialLimit = (int) \App\Models\Setting::getValue('trial_riset_limit', 3);
-                $allowedIds = Research::orderByDesc('date')->take($trialLimit)->pluck('id');
-                $isUnlocked = $allowedIds->contains($research->id);
+            if ($isActiveTrial && $research->is_premium) {
+                $isUnlocked = in_array((int) $research->id, $this->getTrialResearchIds(), true);
             }
         }
 
@@ -459,6 +470,18 @@ class HomeController extends Controller
      */
     public function artikelDetail($slug)
     {
+        // Normalisasi slug duplikat (misal: ...-2) yang identik dengan artikel utama
+        if (preg_match('/^(.*)-(\d+)$/', $slug, $matches)) {
+            $baseSlug = $matches[1];
+            $baseArticle = Article::where('slug', $baseSlug)->where('status', 'published')->first();
+            if ($baseArticle) {
+                $currentArticle = Article::where('slug', $slug)->first();
+                if (!$currentArticle || trim($currentArticle->title) === trim($baseArticle->title)) {
+                    return redirect()->route('artikel.detail', ['slug' => $baseSlug], 301);
+                }
+            }
+        }
+
         $article = Article::with('author')->where('slug', $slug)
             ->first();
         // dd($article->author());
@@ -494,9 +517,20 @@ class HomeController extends Controller
 
         $content = $this->getArticleContent($article->slug) ?? $article->content;
 
-        // Semua artikel hanya untuk subscriber
-        if (!$isUnlocked) {
-            $content = $this->truncateForGuest($content);
+        $isPaid = (bool) ($article->is_paid ?? false);
+
+        // Access logic:
+        // Free articles (is_paid === false) are 100% unlocked for public, guests, and search/AdSense bots.
+        // Paid articles require an active subscription; otherwise show a generous preview.
+        if ($isPaid) {
+            if ($isSubscriber) {
+                $isUnlocked = true;
+            } else {
+                $content = $this->truncateForGuest($content);
+                $isUnlocked = false;
+            }
+        } else {
+            $isUnlocked = true;
         }
 
         $content = $this->cleanHtmlForDarkMode($content);
@@ -582,7 +616,7 @@ class HomeController extends Controller
                 'published_at' => $article->published_at
                     ? $article->published_at->format('d M Y')
                     : null,
-                'is_paid' => true, // Force true as backend truncates all articles
+                'is_paid' => $isPaid,
                 'is_unlocked' => $isUnlocked,
                 'content' => $content,
                 'comments' => $comments,
@@ -652,30 +686,46 @@ class HomeController extends Controller
             return $content;
         }
 
-        // Premium previews deliberately contain only the first readable block.
-        // Keeping this on the server prevents the remaining article from being
-        // shipped to a browser before the reader has the required access.
-        $firstBlockEnd = function ($html) {
-            $endings = [];
-            foreach (['</p>', '</li>'] as $closingTag) {
-                $position = stripos($html, $closingTag);
-                if ($position !== false) {
-                    $endings[] = $position + strlen($closingTag);
+        // Previews contain the first 3-4 readable paragraphs or ~1200+ characters
+        // so readers and search/AdSense crawlers receive substantial context before the lock.
+        $previewBlocksEnd = function ($html, $minChars = 1200, $maxBlocks = 4) {
+            $offset = 0;
+            $blocks = 0;
+            $lastEnd = null;
+
+            while ($blocks < $maxBlocks) {
+                $pPos = stripos($html, '</p>', $offset);
+                $liPos = stripos($html, '</li>', $offset);
+
+                if ($pPos === false && $liPos === false) {
+                    break;
+                }
+
+                if ($pPos !== false && $liPos !== false) {
+                    $nextEnd = min($pPos + 4, $liPos + 5);
+                } elseif ($pPos !== false) {
+                    $nextEnd = $pPos + 4;
+                } else {
+                    $nextEnd = $liPos + 5;
+                }
+
+                $lastEnd = $nextEnd;
+                $offset = $nextEnd;
+                $blocks++;
+
+                if ($lastEnd >= $minChars) {
+                    break;
                 }
             }
 
-            if (empty($endings)) {
-                return null;
-            }
-
-            return min($endings);
+            return $lastEnd;
         };
 
         $bodyToken = '<div class="art-body">';
         $pos = strpos($content, $bodyToken);
         if ($pos !== false) {
             $afterBody = substr($content, $pos + strlen($bodyToken));
-            $blockEnd = $firstBlockEnd($afterBody);
+            $blockEnd = $previewBlocksEnd($afterBody);
             if ($blockEnd !== null) {
                 $truncatedBody = substr($afterBody, 0, $blockEnd);
                 $beforeBody = substr($content, 0, $pos + strlen($bodyToken));
@@ -689,7 +739,7 @@ class HomeController extends Controller
             $contentOffset = strlen($matches[0]);
         }
 
-        $cutPos = $firstBlockEnd(substr($content, $contentOffset));
+        $cutPos = $previewBlocksEnd(substr($content, $contentOffset));
         if ($cutPos !== null) {
             $cutPos += $contentOffset;
         }
@@ -706,7 +756,7 @@ class HomeController extends Controller
         }
 
         // Fallback to strip_tags if no safe HTML boundary is found
-        return '<p>' . \Illuminate\Support\Str::limit(strip_tags($content), 500) . '</p>';
+        return '<p>' . \Illuminate\Support\Str::limit(strip_tags($content), 800) . '</p>';
     }
 
     /**
@@ -797,6 +847,18 @@ class HomeController extends Controller
      */
     public function newsDetail($slug)
     {
+        // Normalisasi slug duplikat (misal: ...-2) yang identik dengan artikel utama
+        if (preg_match('/^(.*)-(\d+)$/', $slug, $matches)) {
+            $baseSlug = $matches[1];
+            $baseNews = News::where('slug', $baseSlug)->where('status', 'published')->first();
+            if ($baseNews) {
+                $currentNews = News::where('slug', $slug)->first();
+                if (!$currentNews || trim($currentNews->title) === trim($baseNews->title)) {
+                    return redirect()->route('news.detail', ['slug' => $baseSlug], 301);
+                }
+            }
+        }
+
         $news = News::with('author')->where('slug', $slug)
             ->where('status', 'published')
             ->first();
@@ -902,6 +964,11 @@ class HomeController extends Controller
                 'is_paid' => (bool) $item->is_paid,
             ]);
 
+        $isThinContent = empty($news->author_id) && ! $news->is_paid && mb_strlen(trim(strip_tags($content ?? ''))) < 300;
+        $robotsDirective = $isThinContent
+            ? 'noindex, follow, max-snippet:-1, max-image-preview:large'
+            : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+
         return Inertia::render('V2/NewsDetail', [
             'news' => [
                 'id' => $news->id,
@@ -909,6 +976,7 @@ class HomeController extends Controller
                 'slug' => $news->slug,
                 'category' => $news->category,
                 'source' => $news->source,
+                'source_url' => $news->source_url,
                 'sentiment' => $news->sentiment,
                 'published_at' => $news->published_at ? $news->published_at->format('d M Y') : null,
                 'content' => $content,
@@ -931,6 +999,7 @@ class HomeController extends Controller
                         'description' => $news->resolved_meta_description,
                         'keywords' => $news->resolved_seo_keywords,
                         'canonical' => $news->resolved_canonical_url,
+                        'robots' => $robotsDirective,
                         'og_title' => $news->resolved_og_title,
                         'og_description' => $news->resolved_og_description,
                         'image' => $news->resolved_og_image,
@@ -1170,7 +1239,7 @@ class HomeController extends Controller
             'activeSubscriptionKey' => $activeSubscriptionKey,
             'activeSubscriptionPackageId' => $activeSubscriptionPackageId,
             'packages' => $packages,
-            'bankAccountInfo' => \App\Models\Setting::getValue('bank_account_info', 'Marta Fikri 3370748356 bank BCA'),
+            'bankAccountInfo' => \App\Models\Setting::getValue('bank_account_info', '6282774352 A.N Avenir Fortuna Corporindo Bank BCA'),
             'pendingSubmission' => $pendingSubmission ? [
                 'paket' => $pendingSubmission->paket,
                 'nominal' => $pendingSubmission->nominal,
@@ -1337,6 +1406,27 @@ class HomeController extends Controller
     }
 
     /**
+     * Resolve the premium PDF reports available during a trial.
+     *
+     * @return array<int, int>
+     */
+    private function getTrialResearchIds(): array
+    {
+        $trialLimit = max(0, (int) \App\Models\Setting::getValue('trial_riset_limit', 3));
+
+        return Research::where('is_premium', true)
+            ->whereNotNull('pdf_path')
+            ->where('pdf_path', '!=', '')
+            ->orderByRaw("COALESCE(NULLIF(date, ''), created_at) DESC")
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->take($trialLimit)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    /**
      * Download Katalog PDF with Watermark
      */
     public function downloadKatalogPdf($id)
@@ -1347,13 +1437,26 @@ class HomeController extends Controller
         $isUnlocked = false;
 
         if (auth()->check()) {
-            if (auth()->user()->hasAccessTo('research_desk')) {
+            $user = auth()->user();
+            $isActiveTrial = $user->activeSubscriptionPackageId() === 'trial'
+                && $user->hasActivePremium()
+                && ! $user->hasAnyRole(['admin', 'tim_internal'])
+                && ! ($user->hasRole('mitra') && $user->partner && $user->partner->is_verified);
+
+            if ($isActiveTrial && $research->is_premium) {
+                $isUnlocked = in_array((int) $research->id, $this->getTrialResearchIds(), true);
+            } elseif (! $isActiveTrial && $user->hasAccessTo('research_desk')) {
                 $isSubscriber = true;
                 $isUnlocked = true;
+            } elseif (! $isActiveTrial && $research->is_premium && $research->ticker) {
+                $isUnlocked = \Illuminate\Support\Facades\DB::table('unlocked_research')
+                    ->where('user_id', $user->id)
+                    ->where('ticker', $research->ticker)
+                    ->exists();
             }
         }
 
-        if ($research->is_paid && !$isSubscriber && !$isUnlocked) {
+        if ($research->is_premium && !$isSubscriber && !$isUnlocked) {
             abort(403, 'Anda belum memiliki akses untuk mengunduh laporan ini.');
         }
 
@@ -1474,5 +1577,18 @@ class HomeController extends Controller
 
         return \Inertia\Inertia::render('V2/KodeEtikAnalis', compact('meta'));
     }
-}
 
+    /**
+     * Contact Us page (essential for Google AdSense compliance).
+     */
+    public function kontak()
+    {
+        $meta = [
+            'title'       => 'Kontak Kami | Avenir Research',
+            'description' => 'Hubungi tim riset dan redaksi Avenir Research untuk pertanyaan riset ekuitas, kerja sama institusional, bantuan langganan, dan korespondensi redaksi.',
+            'type'        => 'website',
+        ];
+
+        return \Inertia\Inertia::render('V2/Contact', compact('meta'));
+    }
+}

@@ -15,7 +15,7 @@ class OgImageHelper
     public static function getOptimizedOgUrl(?string $rawImage): string
     {
         if (empty($rawImage)) {
-            $rawImage = 'images/hero_laptop.png';
+            $rawImage = 'images/hero_laptop.webp';
         }
 
         try {
@@ -40,7 +40,7 @@ class OgImageHelper
                         self::createJpeg($tempRemote, $cacheFile);
                         @unlink($tempRemote);
                     } else {
-                        return url('images/hero_laptop.png');
+                        return url('images/hero_laptop.webp');
                     }
                 }
                 return url('storage/og-cache/' . $hash . '.jpg');
@@ -55,7 +55,7 @@ class OgImageHelper
                 if (file_exists($storagePath)) {
                     $fullPath = $storagePath;
                 } else {
-                    $fullPath = public_path('images/hero_laptop.png');
+                    $fullPath = public_path('images/hero_laptop.webp');
                 }
             }
 
@@ -77,7 +77,7 @@ class OgImageHelper
 
             return url(ltrim($cleanPath, '/'));
         } catch (\Throwable $e) {
-            return url('images/hero_laptop.png');
+            return url('images/hero_laptop.webp');
         }
     }
 

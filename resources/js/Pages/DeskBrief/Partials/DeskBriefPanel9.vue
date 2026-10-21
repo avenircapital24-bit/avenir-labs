@@ -29,7 +29,7 @@
         <div class="lab text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
           Risk Index (Composite)
         </div>
-        <div class="rkbar bg-slate-800 rounded-full h-2 overflow-hidden w-full max-w-[180px]">
+        <div class="rkbar bg-[var(--brand-border)] rounded-full h-2 overflow-hidden w-full max-w-[180px]">
           <i 
             class="h-full block transition-all duration-500 rounded-full" 
             :class="riskBarColor"

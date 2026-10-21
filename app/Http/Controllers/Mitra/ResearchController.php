@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Mitra;
 
 use App\Http\Controllers\Controller;
 use App\Models\Research;
+use App\Services\ImageService; //Convert image to webp
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Str;
@@ -98,7 +99,7 @@ class ResearchController extends Controller
         }
 
         if ($request->hasFile('image')) {
-            $validated['image'] = '/storage/' . $request->file('image')->store('covers', 'public');
+            $validated['image'] = '/storage/' . ImageService::uploadAsWebP($request->file('image'), 'covers', 80, 1600);
         }
 
         // Mitra riset tidak langsung published, melainkan pending_approval kecuali disimpan sebagai draft
@@ -205,7 +206,7 @@ class ResearchController extends Controller
                     Storage::disk('public')->delete($oldPath);
                 }
             }
-            $validated['image'] = '/storage/' . $request->file('image')->store('covers', 'public');
+            $validated['image'] = '/storage/' . ImageService::uploadAsWebP($request->file('image'), 'covers', 80, 1600);
         } elseif ($request->has('image') && $request->image === null) {
             $validated['image'] = null; // Allow clearing
         } else {

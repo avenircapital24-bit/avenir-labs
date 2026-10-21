@@ -430,7 +430,7 @@ const openAuth = (tab = 'login') => {
 
 :global(html) { scroll-behavior: smooth; scroll-padding-top: 96px; background: #fff; }
 :global(body) { margin: 0; background: #fff; }
-.privacy-page { --emerald: #008f5a; --ink: #111713; --paper: #fff; min-height: 100dvh; background: var(--paper); color: var(--ink); font-family: Arial, Arimo, sans-serif; font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+.privacy-page { --emerald: #008f5a; --ink: #111713; --paper: #fff; min-height: 100dvh; background: var(--paper); color: var(--ink); font-family: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
 .privacy-page *, .privacy-page *::before, .privacy-page *::after { box-sizing: border-box; border-radius: 0 !important; }
 .privacy-page a { color: inherit; }
 .privacy-page a:focus-visible { outline: 3px solid var(--emerald); outline-offset: 3px; }

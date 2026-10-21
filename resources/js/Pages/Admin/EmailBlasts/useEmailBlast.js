@@ -194,11 +194,15 @@ export function useEmailBlast({ props, form, isEdit = false }) {
     selectedCategory.value = cat.id;
     selectedTemplateId.value = cat.recommendedTemplateId;
 
-    if (cat.defaultSenderEmail) {
-      form.sender_email = cat.defaultSenderEmail;
+    // Utamakan nilai dari .env (via props backend), fallback ke default kategori
+    const catSenderEmail = props.defaultSenderEmail || cat.defaultSenderEmail;
+    const catSenderName = props.defaultSenderName || cat.defaultSenderName;
+
+    if (catSenderEmail) {
+      form.sender_email = catSenderEmail;
     }
-    if (!isEdit && cat.defaultSenderName) {
-      form.sender_name = cat.defaultSenderName;
+    if (!isEdit && catSenderName) {
+      form.sender_name = catSenderName;
     }
     if (!isEdit || !form.title || form.title.startsWith('[')) {
       form.title = `${cat.defaultTitlePrefix} ${new Date().toLocaleDateString('id-ID', { month: 'short', year: 'numeric' })}`;
@@ -225,8 +229,10 @@ export function useEmailBlast({ props, form, isEdit = false }) {
     
     const cat = EMAIL_CATEGORIES.find(c => c.id === tpl.category);
     if (cat) {
-      if (cat.defaultSenderEmail) form.sender_email = cat.defaultSenderEmail;
-      if (!isEdit && cat.defaultSenderName) form.sender_name = cat.defaultSenderName;
+      const catSenderEmail = props.defaultSenderEmail || cat.defaultSenderEmail;
+      const catSenderName = props.defaultSenderName || cat.defaultSenderName;
+      if (catSenderEmail) form.sender_email = catSenderEmail;
+      if (!isEdit && catSenderName) form.sender_name = catSenderName;
       if (!isEdit || !form.title || form.title.startsWith('[')) {
         form.title = `${cat.defaultTitlePrefix} ${new Date().toLocaleDateString('id-ID', { month: 'short', year: 'numeric' })}`;
       }
@@ -289,10 +295,10 @@ export function useEmailBlast({ props, form, isEdit = false }) {
   // Initialize defaults on create
   if (!isEdit) {
     if (!form.sender_email) {
-      form.sender_email = 'newsletter@avenirresearch.web.id';
+      form.sender_email = props.defaultSenderEmail || 'newsletter@avenirresearch.web.id';
     }
     if (!form.sender_name) {
-      form.sender_name = 'Avenir Newsletter';
+      form.sender_name = props.defaultSenderName || 'Avenir Newsletter';
     }
     if (!form.body_content) {
       const defaultTemplate = EMAIL_PRESET_TEMPLATES.find(t => t.id === 'research_report') || EMAIL_PRESET_TEMPLATES[0];

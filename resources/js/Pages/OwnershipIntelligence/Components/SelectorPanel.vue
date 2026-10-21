@@ -27,17 +27,7 @@
           <option value="10">&gt;= 10%</option>
         </select>
       </div>
-      <div class="field">
-        <label>Direction</label>
-        <select id="dirSel">
-          <option value="both">Owners + holdings</option>
-          <option value="up">Owners only</option>
-          <option value="down">Holdings only</option>
-        </select>
-      </div>
     </div>
-    <!-- Quick chips — vanilla initControls fills this container with data-key chips -->
-    <div class="chips" id="quickChips"></div>
   </section>
 </template>
 

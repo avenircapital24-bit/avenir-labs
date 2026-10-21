@@ -150,9 +150,55 @@ class BrevoEmailServiceTest extends TestCase
         $this->assertTrue($service->ping());
     }
 
+    public function test_it_reads_email_credits_instead_of_sms_credits(): void
+    {
+        $service = new BrevoEmailService();
+        $credits = $service->getEmailCredits([
+            'plan' => [
+                ['type' => 'sms', 'creditsType' => 'sendLimit', 'credits' => 900],
+                ['type' => 'free', 'creditsType' => 'sendLimit', 'credits' => 0],
+            ],
+        ]);
+
+        $this->assertSame(0, $credits);
+        $this->assertSame(
+            ['credits' => 0, 'available' => false],
+            $service->getEmailQuotaStatus([
+                'plan' => [
+                    ['type' => 'sms', 'creditsType' => 'sendLimit', 'credits' => 900],
+                    ['type' => 'free', 'creditsType' => 'sendLimit', 'credits' => 0],
+                ],
+            ])
+        );
+    }
+
+    public function test_it_blocks_batch_delivery_when_email_quota_is_empty(): void
+    {
+        Http::fake([
+            'https://api.brevo.com/v3/account' => Http::response([
+                'plan' => [
+                    ['type' => 'free', 'creditsType' => 'sendLimit', 'credits' => 0],
+                ],
+            ]),
+        ]);
+
+        $this->expectException(BrevoApiException::class);
+        $this->expectExceptionMessage('Kuota pengiriman email Brevo sudah habis');
+
+        (new BrevoEmailService())->sendBatchBroadcast(
+            [['email' => 'user@example.com', 'name' => 'User']],
+            ['subject' => 'Blocked', 'htmlContent' => '<p>Blocked</p>']
+        );
+    }
+
     public function test_it_sends_batch_broadcast_successfully(): void
     {
         Http::fake([
+            'https://api.brevo.com/v3/account' => Http::response([
+                'plan' => [
+                    ['type' => 'free', 'creditsType' => 'sendLimit', 'credits' => 100],
+                ],
+            ], 200),
             'https://api.brevo.com/v3/smtp/email' => Http::response([
                 'messageIds' => [
                     '<batch.1@smtp-relay.mailin.fr>',

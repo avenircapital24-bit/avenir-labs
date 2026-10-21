@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { 
   Send, 
   Clock, 
@@ -38,12 +38,17 @@ const props = defineProps({
   isEditMode: {
     type: Boolean,
     default: false
+  },
+  brevoQuota: {
+    type: Object,
+    default: () => ({ credits: null, available: null })
   }
 });
 
 const emit = defineEmits(['submitForm']);
 
 const sendMode = ref(props.form.scheduled_at ? 'schedule' : 'now');
+const isImmediateSendBlocked = computed(() => sendMode.value === 'now' && props.brevoQuota?.available === false);
 
 const initScheduledDate = () => {
   if (!props.form.scheduled_at) {
@@ -134,10 +139,22 @@ const setSendMode = (mode) => {
           </div>
 
           <div class="space-y-3">
+            <div
+              v-if="brevoQuota?.available === false"
+              class="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-[11px] leading-relaxed text-rose-200"
+            >
+              <div class="mb-1 flex items-center gap-1.5 font-bold text-rose-300">
+                <AlertCircle class="h-3.5 w-3.5" />
+                Kuota email Brevo habis
+              </div>
+              Pengiriman langsung dinonaktifkan. Anda masih dapat menyimpan draf atau menjadwalkan siaran untuk dikirim setelah kuota tersedia.
+            </div>
+
             <!-- Option 1: Kirim Langsung -->
             <label 
               :class="[
-                'p-3.5 rounded-xl border cursor-pointer transition flex items-start gap-3 block',
+                'p-3.5 rounded-xl border transition flex items-start gap-3 block',
+                brevoQuota?.available === false ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
                 sendMode === 'now' ? 'bg-emerald-500/10 border-emerald-500/40 text-white ring-1 ring-emerald-500/30' : 'bg-[#090d0b] border-[#1f2e26] text-gray-400 hover:text-white'
               ]"
             >
@@ -147,6 +164,7 @@ const setSendMode = (mode) => {
                 value="now" 
                 v-model="sendMode" 
                 @change="setSendMode('now')" 
+                :disabled="brevoQuota?.available === false"
                 class="mt-0.5 accent-emerald-500 cursor-pointer" 
               />
               <div class="flex-1">
@@ -194,7 +212,7 @@ const setSendMode = (mode) => {
             <button 
               type="button" 
               @click="emit('submitForm', sendMode === 'schedule' ? 'schedule' : 'send_now')"
-              :disabled="processing"
+              :disabled="processing || isImmediateSendBlocked"
               class="w-full py-3 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-[#06120d] rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/10 transition cursor-pointer"
             >
               <component :is="sendMode === 'schedule' ? Clock : Send" class="w-4 h-4" />

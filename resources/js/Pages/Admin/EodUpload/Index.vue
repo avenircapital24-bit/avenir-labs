@@ -95,6 +95,7 @@ const submitUpload = () => {
 const brokerForm = useForm({
     file: null,
     date: '',
+    market: 'RG',
 });
 const brokerUploadError = ref(null);
 
@@ -138,10 +139,32 @@ const apiSyncForm = useForm({
     ticker: '',
     start: '',
     end: '',
+    market: 'RG',
     fresh: false,
 });
 const apiSyncLoading = ref(false);
+const estimatingTokens = ref(false);
+const tokenEstimation = ref(null);
 const isExcelFallbackOpen = ref(false);
+
+const calculateToken = async () => {
+    estimatingTokens.value = true;
+    tokenEstimation.value = null;
+    try {
+        const res = await axios.post(route('admin.eod-uploads.estimate-broker-tokens'), {
+            ticker: apiSyncForm.ticker,
+            start: apiSyncForm.start,
+            end: apiSyncForm.end,
+            market: apiSyncForm.market,
+            fresh: apiSyncForm.fresh,
+        });
+        tokenEstimation.value = res.data;
+    } catch (e) {
+        Swal.fire('Gagal', 'Terjadi error saat menghitung estimasi token', 'error');
+    } finally {
+        estimatingTokens.value = false;
+    }
+};
 
 const submitApiSync = () => {
     apiSyncLoading.value = true;
@@ -149,6 +172,7 @@ const submitApiSync = () => {
         preserveScroll: true,
         onSuccess: () => {
             apiSyncLoading.value = false;
+            tokenEstimation.value = null; // reset token estimation
             const msg = apiSyncForm.ticker
                 ? `Sync broker summary ${apiSyncForm.ticker} selesai!`
                 : 'Sync broker summary semua emiten berjalan di background.';
@@ -156,7 +180,7 @@ const submitApiSync = () => {
         },
         onError: (err) => {
             apiSyncLoading.value = false;
-            Swal.fire('Gagal', 'Terjadi error saat sync dari Sectors API. Cek log Laravel.', 'error');
+            Swal.fire('Gagal', 'Terjadi error saat sync dari Invezgo API. Cek log Laravel.', 'error');
             console.error('API Sync error:', err);
         },
     });
@@ -1361,10 +1385,10 @@ const formatCurrency = (val) => {
                             </div>
                             <div class="flex-1">
                                 <div class="flex items-center gap-2">
-                                    <h3 class="text-base font-bold text-white">Sync Broker Summary — Sectors API</h3>
+                                    <h3 class="text-base font-bold text-white">Sync Broker Summary — Invezgo API</h3>
                                     <span class="px-2 py-0.5 text-xs font-bold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">FLOW UTAMA</span>
                                 </div>
-                                <p class="text-xs text-slate-400 mt-0.5">Ambil data broker summary otomatis dari <span class="text-emerald-400 font-medium">api.sectors.app/v2/broker-summary/</span> untuk semua ~900 emiten atau per-ticker. Scheduler harian aktif jam 18:30 WIB.</p>
+                                <p class="text-xs text-slate-400 mt-0.5">Ambil data broker summary otomatis dari <span class="text-emerald-400 font-medium">api.invezgo.com/analysis/summary/stock/</span> untuk semua ~900 emiten atau per-ticker. Scheduler harian aktif jam 18:30 WIB.</p>
                             </div>
                         </div>
 
@@ -1372,11 +1396,13 @@ const formatCurrency = (val) => {
                         <div class="flex flex-wrap gap-3 mb-5">
                             <div class="flex items-center gap-2 text-xs bg-slate-800/60 rounded-lg px-3 py-2 border border-slate-700/50">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                                <span class="text-slate-300">3 API key rotation aktif</span>
+                                <span class="text-slate-300">Invezgo API Key Aktif</span>
                             </div>
                             <div class="flex items-center gap-2 text-xs bg-slate-800/60 rounded-lg px-3 py-2 border border-slate-700/50">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-                                <span class="text-slate-300">Max 14 hari per request (auto-chunked)</span>
+                                <span class="text-slate-300">Sisa Kuota Invezgo:</span>
+                                <span class="text-emerald-400 font-bold font-mono">{{ Number(broker_stats?.invezgo_remaining ?? 30000).toLocaleString('id-ID') }}</span>
+                                <span class="text-slate-500 font-normal">/ 30.000 (Terpakai: {{ Number(broker_stats?.invezgo_used_this_month ?? 0).toLocaleString('id-ID') }})</span>
                             </div>
                             <div class="flex items-center gap-2 text-xs bg-slate-800/60 rounded-lg px-3 py-2 border border-slate-700/50">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-violet-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
@@ -1384,16 +1410,23 @@ const formatCurrency = (val) => {
                             </div>
                             <div class="flex items-center gap-2 text-xs bg-slate-800/60 rounded-lg px-3 py-2 border border-slate-700/50">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
-                                <span class="text-slate-300">Histori 1 tahun tersedia via backfill</span>
+                                <span class="text-slate-300">Market Collected:</span>
+                                <span class="text-emerald-400 font-bold" title="All Market (RG+NG+TN)">ALL: {{ Number(broker_stats?.all_market_rows ?? 0).toLocaleString('id-ID') }}</span>
+                                <span class="text-slate-600">|</span>
+                                <span class="text-blue-400 font-bold" title="Reguler">RG: {{ Number(broker_stats?.rg_market_rows ?? 0).toLocaleString('id-ID') }}</span>
+                                <span class="text-slate-600">|</span>
+                                <span class="text-amber-400 font-bold" title="Nego">NG: {{ Number(broker_stats?.ng_market_rows ?? 0).toLocaleString('id-ID') }}</span>
+                                <span class="text-slate-600">|</span>
+                                <span class="text-purple-400 font-bold" title="Tunai">TN: {{ Number(broker_stats?.tn_market_rows ?? 0).toLocaleString('id-ID') }}</span>
                             </div>
                         </div>
 
                         <form @submit.prevent="submitApiSync" class="space-y-4">
-                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-300 mb-1.5">
                                         Ticker Spesifik
-                                        <span class="text-slate-500 font-normal ml-1">(kosong = semua emiten)</span>
+                                        <span class="text-slate-500 font-normal ml-1">(kosong = semua)</span>
                                     </label>
                                     <input
                                         type="text"
@@ -1403,6 +1436,18 @@ const formatCurrency = (val) => {
                                         maxlength="10"
                                         class="w-full bg-[#181d1a] border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-600 uppercase focus:outline-none focus:border-emerald-500 transition-colors"
                                     />
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Pasar (Market)</label>
+                                    <select
+                                        id="api-sync-market"
+                                        v-model="apiSyncForm.market"
+                                        class="w-full bg-[#181d1a] border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 transition-colors"
+                                    >
+                                        <option value="RG">RG (Pasar Reguler - 1 Token/Emiten)</option>
+                                        <option value="NG">NG (Pasar Nego - 1 Token/Emiten)</option>
+                                        <option value="TN">TN (Pasar Tunai - 1 Token/Emiten)</option>
+                                    </select>
                                 </div>
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-300 mb-1.5">Tanggal Mulai</label>
@@ -1438,7 +1483,17 @@ const formatCurrency = (val) => {
                                 <div class="flex gap-2 sm:ml-auto">
                                     <button
                                         type="button"
-                                        @click="apiSyncForm.ticker = ''; apiSyncForm.start = ''; apiSyncForm.end = ''; apiSyncForm.fresh = false;"
+                                        @click="calculateToken"
+                                        :disabled="estimatingTokens"
+                                        class="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-medium rounded-lg transition-colors flex items-center gap-2 text-sm shadow-md"
+                                    >
+                                        <svg v-if="estimatingTokens" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                                        <svg v-else xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
+                                        {{ estimatingTokens ? 'Menghitung...' : 'Cek Estimasi Token' }}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        @click="apiSyncForm.ticker = ''; apiSyncForm.start = ''; apiSyncForm.end = ''; apiSyncForm.fresh = false; tokenEstimation = null;"
                                         class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium rounded-lg transition-colors flex items-center gap-2 text-sm"
                                     >
                                         Reset
@@ -1456,12 +1511,37 @@ const formatCurrency = (val) => {
                                 </div>
                             </div>
 
+                            <!-- Token Estimation Result -->
+                            <div v-if="tokenEstimation" class="mt-4 p-4 bg-slate-800/80 border border-slate-700 rounded-lg text-sm">
+                                <div class="flex items-center justify-between mb-3">
+                                    <h4 class="font-bold text-slate-200">Hasil Estimasi Penarikan API</h4>
+                                    <span v-if="tokenEstimation.total_token_cost <= tokenEstimation.token_remaining" class="px-2 py-0.5 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded text-xs font-bold">Kuota Aman</span>
+                                    <span v-else class="px-2 py-0.5 bg-red-500/20 text-red-400 border border-red-500/30 rounded text-xs font-bold">Kuota Tidak Cukup</span>
+                                </div>
+                                <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                    <div>
+                                        <div class="text-xs text-slate-400 mb-1">Total Target Hari</div>
+                                        <div class="font-semibold text-slate-200">{{ Number(tokenEstimation.total_tasks).toLocaleString('id-ID') }} <span class="text-xs font-normal text-slate-500">task</span></div>
+                                    </div>
+                                    <div>
+                                        <div class="text-xs text-slate-400 mb-1">Data Kosong (Ditarik)</div>
+                                        <div class="font-semibold text-emerald-400">{{ Number(tokenEstimation.missing_tasks).toLocaleString('id-ID') }} <span class="text-xs font-normal text-slate-500">task</span></div>
+                                    </div>
+                                    <div>
+                                        <div class="text-xs text-slate-400 mb-1">Token Cost (Per Task)</div>
+                                        <div class="font-semibold text-amber-400">{{ tokenEstimation.cost_per_task }} <span class="text-xs font-normal text-slate-500">token</span></div>
+                                    </div>
+                                    <div class="bg-slate-900/50 p-2 rounded border border-slate-800 -mt-2">
+                                        <div class="text-xs text-slate-400 mb-1">Total Biaya Token</div>
+                                        <div class="font-bold text-lg text-white">{{ Number(tokenEstimation.total_token_cost).toLocaleString('id-ID') }}</div>
+                                    </div>
+                                </div>
+                            </div>
+
                             <!-- Backfill Hint -->
                             <div class="mt-2 p-3 rounded-lg bg-violet-500/10 border border-violet-500/20 text-xs text-violet-300">
-                                <span class="font-semibold text-violet-200">💡 Backfill 1 Tahun:</span>
-                                Set Start = <code class="bg-slate-800 px-1.5 py-0.5 rounded text-violet-200">2025-09-16</code> dan End = <code class="bg-slate-800 px-1.5 py-0.5 rounded text-violet-200">hari ini</code>, Ticker kosong → klik Sync.
-                                Proses berjalan di background (progress di <code class="bg-slate-800 px-1.5 py-0.5 rounded">storage/logs/broker-sync.log</code>).
-                                Atau jalankan via SSH: <code class="bg-slate-800 px-1.5 py-0.5 rounded text-violet-200">php artisan broker:sync-from-sectors --start=2025-09-16 --end=2026-09-16</code>
+                                <span class="font-semibold text-violet-200">💡 Info Tambahan:</span>
+                                Tarik data panjang (misal 1 tahun) ke belakang, sistem secara cerdas akan menskip data yang sudah ada di lokal dan hanya menggunakan token untuk mengisi yang bolong saja. Gunakan tombol "Cek Estimasi Token" untuk menghitung biayanya secara akurat sebelum menekan "Sync".
                             </div>
                         </form>
                     </div>
@@ -1493,16 +1573,27 @@ const formatCurrency = (val) => {
                             </div>
 
                             <form @submit.prevent="submitBrokerUpload" class="flex flex-col md:flex-row gap-4 items-end">
-                                <div class="w-full md:w-1/3">
-                                    <label class="block text-xs font-semibold text-slate-300 mb-2">Tanggal Default (Opsional)</label>
+                                <div class="w-full md:w-1/4">
+                                    <label class="block text-xs font-semibold text-slate-300 mb-2">Tanggal Default</label>
                                     <input
                                         type="date"
                                         v-model="brokerForm.date"
                                         class="w-full bg-[#181d1a] border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500"
                                     />
                                 </div>
+                                <div class="w-full md:w-1/4">
+                                    <label class="block text-xs font-semibold text-slate-300 mb-2">Pasar (Market)</label>
+                                    <select
+                                        v-model="brokerForm.market"
+                                        class="w-full bg-[#181d1a] border border-slate-700/80 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500"
+                                    >
+                                        <option value="RG">RG (Reguler Only)</option>
+                                        <option value="NG">NG (Nego Only)</option>
+                                        <option value="TN">TN (Tunai Only)</option>
+                                    </select>
+                                </div>
                                 <div class="w-full md:flex-1">
-                                    <label class="block text-xs font-semibold text-slate-300 mb-2">File Excel / CSV Broker Summary</label>
+                                    <label class="block text-xs font-semibold text-slate-300 mb-2">File Excel / CSV</label>
                                     <input
                                         type="file"
                                         id="broker-file-upload"
@@ -1514,10 +1605,10 @@ const formatCurrency = (val) => {
                                 <button
                                     type="submit"
                                     :disabled="brokerForm.processing"
-                                    class="w-full md:w-auto px-6 py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded-lg transition-colors flex items-center justify-center gap-2 disabled:opacity-50 text-sm shadow-md"
+                                    class="w-full md:w-auto px-6 py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded-lg transition-colors flex items-center justify-center gap-2 disabled:opacity-50 text-sm shadow-md whitespace-nowrap"
                                 >
-                                    <Upload class="w-4 h-4" />
-                                    {{ brokerForm.processing ? 'Mengunggah...' : 'Upload Excel' }}
+                                    <Upload class="w-4 h-4 shrink-0" />
+                                    {{ brokerForm.processing ? 'Proses...' : 'Upload Excel' }}
                                 </button>
                             </form>
                         </div>

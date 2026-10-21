@@ -225,7 +225,7 @@ const handleActivateTrial = () => {
             >
               <strong class="shrink-0 text-brand-emerald">{{ headline.ticker }}</strong>
               <span class="truncate">{{ headline.text }}</span>
-              <time class="shrink-0 font-mono text-[10px] text-brand-muted">{{ headline.time }}</time>
+              <time class="shrink-0 font-mono text-[11px] text-brand-muted">{{ headline.time }}</time>
             </Link>
           </div>
         </div>
@@ -252,19 +252,19 @@ const handleActivateTrial = () => {
                 <p class="mb-2 text-[11px] font-black uppercase tracking-[0.1em] text-brand-emerald">
                   Insight Pilihan
                 </p>
-                <h1 id="lead-title" class="m-0 text-[22px] sm:text-[26px] lg:text-[30px] xl:text-[34px] font-black leading-[1.14] tracking-[-0.035em]">
+                <h1 id="lead-title" class="m-0 text-[clamp(32px,3.5vw,44px)] font-black leading-[1.12] tracking-[-0.035em]">
                   <Link
                     :href="leadArticle.slug ? `/artikel/${leadArticle.slug}` : '/artikel'"
                     class="transition-colors hover:text-brand-emerald"
                   >
-                    {{ leadArticle.title }}
+                    {{ $formatEditorialTitle(leadArticle.title) }}
                   </Link>
                 </h1>
-                <p class="mt-3 max-w-[46ch] text-[14px] sm:text-[15px] leading-relaxed text-brand-muted">
+                <p class="mt-3 max-w-[46ch] text-[15px] leading-relaxed text-brand-muted">
                   Data, konteks makro, dan fundamental untuk membaca arah pasar dengan lebih jernih.
                 </p>
               </div>
-              <div class="mt-6 flex items-center justify-between gap-4 border-t border-brand-border pt-4 text-[10px] font-bold uppercase tracking-[0.08em]">
+              <div class="mt-6 flex items-center justify-between gap-4 border-t border-brand-border pt-4 text-[11px] font-mono font-bold uppercase tracking-[0.08em]">
                 <span>Avenir Research</span>
                 <time class="font-mono text-brand-muted">{{ leadArticle.date }}</time>
               </div>
@@ -273,7 +273,7 @@ const handleActivateTrial = () => {
 
           <aside class="min-w-0 border-t-4 border-brand-ink" aria-labelledby="latest-title">
             <div class="flex items-center justify-between border-b border-brand-border py-4">
-              <h2 id="latest-title" class="m-0 text-[24px] font-black tracking-[-0.035em]">Berita Terbaru</h2>
+              <h2 id="latest-title" class="m-0 text-[clamp(24px,2.5vw,32px)] leading-tight font-black tracking-[-0.035em]">Berita Terbaru</h2>
               <Link href="/news" class="inline-flex items-center gap-1 text-[12px] font-black text-brand-emerald hover:underline">
                 Semua
                 <ChevronRight :size="15" :stroke-width="2.2" aria-hidden="true" />
@@ -287,11 +287,11 @@ const handleActivateTrial = () => {
               >
                 <div class="mb-2 flex items-center justify-between gap-3 text-[10px] font-black uppercase tracking-[0.08em]">
                   <span class="text-brand-emerald">{{ headline.ticker }}</span>
-                  <time class="font-mono font-medium text-brand-muted">{{ headline.time }} WIB</time>
+                  <time class="font-mono text-[11px] font-medium text-brand-muted">{{ headline.time }} WIB</time>
                 </div>
-                <h3 class="m-0 text-[16px] font-bold leading-snug tracking-[-0.015em]">
+                <h3 class="m-0 text-[18px] font-bold leading-snug tracking-[-0.015em]">
                   <Link :href="headline.slug ? `/news/${headline.slug}` : '/news'" class="transition-colors group-hover:text-brand-emerald">
-                    {{ headline.text }}
+                    {{ $formatEditorialTitle(headline.text) }}
                   </Link>
                 </h3>
               </article>
@@ -302,7 +302,7 @@ const handleActivateTrial = () => {
 
       <section class="border-b border-brand-border px-4 py-10 sm:px-6 sm:py-14 lg:px-12" aria-labelledby="articles-title">
         <div class="flex items-end justify-between gap-5 border-b-4 border-brand-ink pb-4">
-          <h2 id="articles-title" class="m-0 text-[clamp(1.8rem,3.2vw,2.8rem)] font-black leading-none tracking-[-0.045em]">Artikel Pilihan</h2>
+          <h2 id="articles-title" class="m-0 text-[clamp(24px,2.5vw,32px)] font-black leading-tight tracking-[-0.045em]">Artikel Pilihan</h2>
           <Link href="/artikel" class="inline-flex shrink-0 items-center gap-2 text-[12px] font-black text-brand-emerald hover:underline">
             Semua artikel
             <ArrowRight :size="16" :stroke-width="2" aria-hidden="true" />
@@ -326,12 +326,12 @@ const handleActivateTrial = () => {
               >
             </Link>
             <div class="sm:pt-4">
-              <h3 class="m-0 text-[16px] font-black leading-snug tracking-[-0.02em] sm:text-[17px] lg:text-[18px]">
+              <h3 class="m-0 text-[18px] font-bold leading-snug tracking-[-0.02em]">
                 <Link :href="article.slug ? `/artikel/${article.slug}` : '/artikel'" class="transition-colors group-hover:text-brand-emerald">
-                  {{ article.title }}
+                  {{ $formatEditorialTitle(article.title) }}
                 </Link>
               </h3>
-              <time class="mt-2.5 block font-mono text-[10px] text-brand-muted">{{ article.date }}</time>
+              <time class="mt-2.5 block font-mono text-[11px] text-brand-muted">{{ article.date }}</time>
             </div>
           </article>
         </div>
@@ -342,7 +342,7 @@ const handleActivateTrial = () => {
         <div class="shrink-0">
           <div class="flex flex-col justify-between gap-5 border-b-2 border-brand-ink pb-5 dark:border-brand-border sm:flex-row sm:items-end">
             <div>
-              <h2 id="research-title" class="m-0 text-[clamp(1.8rem,3.2vw,2.8rem)] font-black leading-none tracking-[-0.045em] text-brand-ink dark:text-white">
+              <h2 id="research-title" class="m-0 text-[clamp(24px,2.5vw,32px)] font-black leading-tight tracking-[-0.045em] text-brand-ink dark:text-white">
                 Research Desk
               </h2>
               <p class="mt-3 max-w-[58ch] text-[15px] leading-7 text-brand-muted dark:text-[#9ca3af]">
@@ -390,7 +390,7 @@ const handleActivateTrial = () => {
           <!-- LEFT PANEL: Spotlight Research Deep Dive (5 cols) -->
           <div class="flex flex-col justify-between border-b border-brand-border bg-brand-soft/40 p-5 dark:border-[#202723] dark:bg-[#141916] sm:p-7 lg:col-span-5 lg:border-b-0 lg:border-r lg:p-8">
             <div>
-              <div class="flex items-center justify-between gap-3 border-b border-brand-border/60 pb-3 text-[10px] font-mono uppercase tracking-wider dark:border-[#202723]">
+              <div class="flex items-center justify-between gap-3 border-b border-brand-border/60 pb-3 text-[11px] font-mono uppercase tracking-wider dark:border-[#202723]">
                 <span class="font-bold text-brand-emerald dark:text-emerald-400">Spotlight Emiten</span>
                 <time class="text-brand-muted dark:text-[#8e9893]">{{ featuredResearch.date }}</time>
               </div>
@@ -421,7 +421,7 @@ const handleActivateTrial = () => {
                 </div>
               </div>
 
-              <h3 class="mt-4 text-[17px] lg:text-[19px] font-bold leading-snug tracking-[-0.02em] text-brand-ink dark:text-white">
+              <h3 class="mt-4 text-[18px] lg:text-[22px] font-bold leading-snug tracking-[-0.02em] text-brand-ink dark:text-white">
                 <Link :href="featuredResearch.slug ? `/katalog/${featuredResearch.slug}` : '/katalog'" class="hover:text-brand-emerald transition-colors">
                   {{ featuredResearch.headline }}
                 </Link>
@@ -456,7 +456,7 @@ const handleActivateTrial = () => {
                 Baca Thesis Lengkap
                 <ArrowRight :size="14" />
               </Link>
-              <span class="font-mono text-[10px] text-brand-muted uppercase">Research note</span>
+              <span class="font-mono text-[11px] text-brand-muted uppercase">Research note</span>
             </div>
           </div>
 
@@ -464,7 +464,7 @@ const handleActivateTrial = () => {
           <div class="flex flex-col divide-y divide-brand-border dark:divide-[#202723] lg:col-span-7">
 
             <!-- Table Column Labels -->
-            <div class="hidden grid-cols-[115px_1fr_125px] items-center border-b border-brand-border bg-brand-soft/50 px-6 py-3 font-mono text-[10px] uppercase tracking-wider text-brand-muted dark:border-[#202723] dark:bg-[#161d19] dark:text-[#8e9893] sm:grid">
+            <div class="hidden grid-cols-[115px_1fr_125px] items-center border-b border-brand-border bg-brand-soft/50 px-6 py-3 font-mono text-[11px] uppercase tracking-wider text-brand-muted dark:border-[#202723] dark:bg-[#161d19] dark:text-[#8e9893] sm:grid">
               <div>Emiten</div>
               <div>Thesis & Headline Riset</div>
               <div class="text-right">Target</div>
@@ -496,7 +496,7 @@ const handleActivateTrial = () => {
                   <p class="m-0 text-[13.5px] lg:text-[14px] font-semibold leading-snug tracking-[-0.01em] text-brand-ink group-hover:text-brand-emerald dark:text-neutral-100 dark:group-hover:text-emerald-400 line-clamp-2 transition-colors">
                     {{ item.headline || item.name }}
                   </p>
-                  <time class="mt-1 block font-mono text-[10px] text-brand-muted dark:text-[#8e9893]">{{ item.date }}</time>
+                  <time class="mt-1 block font-mono text-[11px] text-brand-muted dark:text-[#8e9893]">{{ item.date }}</time>
                 </div>
 
                 <!-- Col 3: Target & Upside -->
@@ -536,7 +536,7 @@ const handleActivateTrial = () => {
         <div class="flex flex-col justify-between gap-5 border-b-2 border-brand-ink pb-5 dark:border-brand-border sm:flex-row sm:items-end">
           <div>
             <p class="mb-3 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-brand-emerald dark:text-emerald-400">Market intelligence</p>
-            <h2 id="intelligence-title" class="m-0 max-w-[18ch] text-[clamp(1.8rem,3.2vw,2.8rem)] font-black leading-[0.98] tracking-[-0.045em]">Alat untuk membaca pasar sebelum mengambil posisi</h2>
+            <h2 id="intelligence-title" class="m-0 max-w-[18ch] text-[clamp(24px,2.5vw,32px)] font-black leading-tight tracking-[-0.045em]">Alat untuk membaca pasar sebelum mengambil posisi</h2>
           </div>
           <Link
             href="/langganan"
@@ -613,7 +613,7 @@ const handleActivateTrial = () => {
                   <h3 class="mt-5 text-[24px] font-black leading-[1.02] tracking-[-0.035em] text-brand-ink dark:text-white">Avenir Terminal</h3>
                   <p class="mt-4 max-w-[35ch] text-[14px] leading-6 text-brand-muted dark:text-[#9ca3af]">Finansial historis, valuasi peers, dan model DCF, PBV, serta PE dalam satu ruang kerja.</p>
                 </div>
-                <Link href="/avenir-terminal" class="mt-8 inline-flex items-center gap-2 text-[12px] font-mono font-bold text-brand-emerald hover:underline dark:text-emerald-400">
+                <Link href="/avenir-terminal" rel="nofollow" class="mt-8 inline-flex items-center gap-2 text-[12px] font-mono font-bold text-brand-emerald hover:underline dark:text-emerald-400">
                   Buka terminal
                   <ArrowRight :size="14" aria-hidden="true" />
                 </Link>
@@ -622,7 +622,7 @@ const handleActivateTrial = () => {
           </article>
         </div>
 
-        <div class="mt-4 flex items-center justify-between gap-4 text-[10px] font-mono uppercase tracking-[0.14em] text-brand-muted dark:text-[#8e9893]">
+        <div class="mt-4 flex items-center justify-between gap-4 text-[11px] font-mono uppercase tracking-[0.14em] text-brand-muted dark:text-[#8e9893]">
           <span>Avenir Intelligence Suite</span>
           <span class="text-right">Data, konteks, keputusan</span>
         </div>

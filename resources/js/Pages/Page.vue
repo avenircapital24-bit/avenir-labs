@@ -27,7 +27,7 @@ const contentSection = computed(() => {
       <div class="generic-page">
         <!-- Header -->
         <div class="page-header">
-          <h1>{{ page.title }}</h1>
+          <h1>{{ $formatEditorialTitle(page.title) }}</h1>
         </div>
 
         <!-- Dynamic Content -->
@@ -46,7 +46,7 @@ const contentSection = computed(() => {
 .page-dark-wrapper {
   background-color: #090b0a;
   color: #cbd5e1;
-  font-family: Arial, Arimo, sans-serif;
+  font-family: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   min-height: 100vh;
   position: relative;
   overflow-x: hidden;
@@ -91,7 +91,7 @@ const contentSection = computed(() => {
 }
 
 .page-header h1 {
-  font-family: Arial, Arimo, sans-serif;
+  font-family: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: clamp(28px, 5vw, 40px);
   font-weight: 700;
   line-height: 1.15;

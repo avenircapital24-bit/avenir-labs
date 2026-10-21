@@ -8,30 +8,33 @@ html[data-theme='light'] {
   --brand-ink: #101411;
   --brand-paper: #ffffff;
   --brand-emerald: #007a4d;
+  --brand-nav: #4D7C3F;
   --brand-muted: #5c6660;
   --brand-border: #cbd3cd;
   --brand-surface: #ffffff;
   --brand-soft: #f4f6f4;
-  --brand-header: #101411;
-  --brand-header-text: #f4f6f2;
+  --brand-header: var(--brand-paper);
+  --brand-header-text: var(--brand-ink);
 }
 
 html[data-theme='dark'] {
   --brand-ink: #f0f4f1;
   --brand-paper: #090b0a;
   --brand-emerald: #22c55e;
+  --brand-nav: #9ca3af;
   --brand-muted: #9ca3af;
   --brand-border: #2a342d;
   --brand-surface: #121614;
   --brand-soft: #18201b;
-  --brand-header: #090b0a;
-  --brand-header-text: #f4f6f2;
+  --brand-header: var(--brand-paper);
+  --brand-header-text: var(--brand-ink);
 }
 
 @theme {
   --color-brand-ink: var(--brand-ink);
   --color-brand-paper: var(--brand-paper);
   --color-brand-emerald: var(--brand-emerald);
+  --color-brand-nav: var(--brand-nav);
   --color-brand-muted: var(--brand-muted);
   --color-brand-border: var(--brand-border);
   --color-brand-surface: var(--brand-surface);
@@ -48,22 +51,26 @@ html[data-theme='dark'] {
   --color-avenir-text-muted: #9ca3af;
   
   /* Updated font system — corporate grade like think.id */
-  --font-sans: Arial, Arimo, sans-serif;
-  --font-heading: Arial, Arimo, sans-serif;
-  --font-mono: 'IBM Plex Mono', monospace;
-  --font-editorial: Arial, Arimo, sans-serif;
+  --font-sans: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-heading: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'IBM Plex Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+  --font-editorial: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   
   --shadow-neon: 0 0 15px rgba(34, 197, 94, 0.2);
   --shadow-neon-hover: 0 0 25px rgba(34, 197, 94, 0.4);
 }
 
 .avenir-v2 {
-  --font-sans: Arial, Arimo, sans-serif;
-  --font-heading: Arial, Arimo, sans-serif;
-  --font-mono: 'IBM Plex Mono', monospace;
-  --font-editorial: Arial, Arimo, sans-serif;
-  font-family: Arial, Arimo, sans-serif;
+  --font-sans: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-heading: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'IBM Plex Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+  --font-editorial: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
+}
+
+.avenir-v2 :where(code, kbd, samp, .font-mono) {
+  font-family: var(--font-mono);
 }
 
 .avenir-v2 :where(h1, h2, h3) {
@@ -90,7 +97,7 @@ html[data-theme='dark'] .avenir-v2 .v2-cta-button {
  * scoped to Windows high-DPI environments and does not alter browser zoom.
  */
 html.windows-dpi-scaled {
-  font-size: 80%;
+  font-size: 100%;
 }
 
 .no-scrollbar {
@@ -103,7 +110,7 @@ html.windows-dpi-scaled {
 
 /* Global font baseline — corporate clean */
 html, body {
-  font-family: Arial, Arimo, sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   background-color: #090b0a !important;
@@ -367,7 +374,7 @@ html[data-theme='dark'] .research-desk-page .progress-bg {
 /* Custom Scrollbar */
 ::-webkit-scrollbar { width: 8px; }
 ::-webkit-scrollbar-track { background: var(--color-avenir-bg); }
-::-webkit-scrollbar-thumb { background: var(--color-avenir-surface-hover); border-radius: 4px; }
+::-webkit-scrollbar-thumb { background: var(--brand-muted); border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--color-avenir-neon); }
 
 /* ── Mobile Side Padding Reduction (Kiri/Kanan Diperkecil) ── */
@@ -394,8 +401,8 @@ html[data-theme='dark'] .research-desk-page .progress-bg {
 .db-content,
 .art-page,
 .av-ai-institutional {
-  font-size: 15px !important;
-  line-height: 1.65 !important;
+  font-size: var(--article-body-size, 1rem);
+  line-height: 1.75;
   color: #cbd5e1;
 }
 
@@ -408,14 +415,14 @@ html[data-theme='dark'] .research-desk-page .progress-bg {
 .art-page p,
 .art-page span:not([class*="badge"]):not([class*="icon"]):not([class*="tag"]):not([class*="ticker"]):not([class*="btn"]):not([class*="ac-"]),
 .art-page li {
-  font-size: 15px !important;
-  line-height: 1.65 !important;
+  font-size: inherit;
+  line-height: inherit;
 }
 
-.guest-lock-content h1, .db-content h1, .art-page h1 { font-size: 22px !important; line-height: 1.3 !important; font-weight: 700 !important; }
-.guest-lock-content h2, .db-content h2, .art-page h2 { font-size: 19px !important; line-height: 1.35 !important; font-weight: 700 !important; }
-.guest-lock-content h3, .db-content h3, .art-page h3 { font-size: 17px !important; line-height: 1.4 !important; font-weight: 700 !important; }
-.guest-lock-content h4, .db-content h4, .art-page h4 { font-size: 15px !important; line-height: 1.4 !important; font-weight: 700 !important; }
+.guest-lock-content h1, .db-content h1, .art-page h1 { font-size: var(--article-h1-size, clamp(2rem, 3vw, 2.5rem)); line-height: 1.2; font-weight: 800; letter-spacing: -.025em; }
+.guest-lock-content h2, .db-content h2, .art-page h2 { margin-top: 2.25rem; font-size: var(--article-h2-size, clamp(1.5rem, 2vw, 1.625rem)); line-height: 1.3; font-weight: 700; }
+.guest-lock-content h3, .db-content h3, .art-page h3 { margin-top: 1.5rem; font-size: var(--article-h3-size, clamp(1.1875rem, 1.5vw, 1.25rem)); line-height: 1.4; font-weight: 700; }
+.guest-lock-content h4, .db-content h4, .art-page h4 { font-size: var(--article-h4-size, 1rem); line-height: 1.4; font-weight: 600; }
 
 /* Public V2 foundation */
 .public-shell,
@@ -686,9 +693,9 @@ html :where(
   margin: 0 !important;
   background: transparent !important;
   color: var(--brand-ink);
-  font-family: Arial, Arimo, sans-serif;
-  font-size: 17.5px;
-  line-height: 1.85;
+  font-family: var(--font-editorial);
+  font-size: var(--article-body-size, 1rem);
+  line-height: 1.75;
 }
 .public-rich-content [class^="av-"]:not(.av-app) *,
 .public-rich-content [class*="av-"]:not(.av-app) * { box-sizing: border-box; }
@@ -852,7 +859,7 @@ html[data-theme='dark'] .public-rich-content strong[style*="color:#000"]:not(.li
 .public-rich-content [class*="-pov"] { margin: 28px 0; padding: 18px 22px; border-left: 2px solid var(--brand-border); background: var(--brand-soft); color: var(--brand-ink) !important; font-size: 16.5px; line-height: 1.8; text-align: left; }
 .public-rich-content [class*="-pov"] p { margin: 0; text-align: left; color: var(--brand-ink) !important; }
 .public-rich-content [class*="-quote"] { position: relative; margin: 36px auto; padding: 24px 24px 22px 52px; max-width: 900px; border: 1px solid var(--brand-border); border-left: 4px solid #d97706; border-radius: 3px; background: var(--brand-soft); }
-.public-rich-content [class*="-quote"]::before { content: "\201C"; position: absolute; left: 14px; top: -4px; color: #d97706; opacity: 0.55; font-size: 64px; line-height: 1; font-family: Arial, Arimo, sans-serif; }
+.public-rich-content [class*="-quote"]::before { content: "\201C"; position: absolute; left: 14px; top: -4px; color: #d97706; opacity: 0.55; font-size: 64px; line-height: 1; font-family: var(--font-sans, Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif); }
 .public-rich-content [class*="-quote"] p { margin: 0; color: var(--brand-ink) !important; font-size: 18px; line-height: 1.6; font-weight: 600; letter-spacing: -0.01em; font-style: italic; text-align: left; }
 .public-rich-content [class*="-quote"] cite { display: block; margin-top: 12px; color: #d97706 !important; font-size: 11px; font-style: normal; font-weight: 850; letter-spacing: 0.12em; text-transform: uppercase; }
 .public-rich-content [class*="-fig"] { margin: 36px auto 38px; max-width: 940px; }
@@ -1178,7 +1185,7 @@ html[data-theme='dark'] .public-rich-content [class*="-quote"] {
 }
 
 /* Public detail content: normalize editor and legacy HTML to the public design tokens. */
-.avenir-v2 .public-rich-content { color: var(--brand-ink); font-size: clamp(1rem, 1.2vw, 1.125rem); line-height: 1.85; }
+.avenir-v2 .public-rich-content { color: var(--brand-ink); font-size: 1rem; line-height: 1.75; }
 .avenir-v2 .public-rich-content :where(p, li) { color: var(--brand-ink); }
 .avenir-v2 .public-rich-content :where(strong) { color: var(--brand-ink); font-weight: 800; }
 .avenir-v2 .public-rich-content :where(em) { color: var(--brand-muted); }
@@ -1215,29 +1222,234 @@ html[data-theme='dark'] .public-rich-content [class*="-quote"] {
 
 @media (max-width: 639px) {
   .avenir-v2 .public-rich-content {
-    font-size: 0.9375rem !important;
-    line-height: 1.65 !important;
+    font-size: 0.75rem !important;
+    line-height: 1.75 !important;
   }
-  .avenir-v2 .public-rich-content :where(p, li, span, div, figcaption, blockquote) {
-    font-size: 0.9375rem !important;
-    line-height: 1.65 !important;
+}
+
+/* Shared editorial typography for published content, legal pages, and Quill previews. */
+  .article-rich-content,
+  .article-editor-preview .ql-editor {
+    color: var(--brand-ink, #101411);
+    font-size: 1rem;
+    line-height: 1.75;
   }
-  .avenir-v2 .public-rich-content :where(h1) {
-    font-size: 1.35rem !important;
-    line-height: 1.25 !important;
+
+  .article-rich-content :where(p, li),
+  .article-editor-preview .ql-editor :where(p, li) {
+    max-width: 68ch;
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  .article-rich-content :where(h1),
+  .article-editor-preview .ql-editor :where(h1) {
+    font-size: clamp(2rem, 3vw, 2.5rem);
+    font-weight: 800;
+    letter-spacing: -.025em;
+    line-height: 1.2;
+  }
+
+  .article-rich-content :where(h2),
+  .article-editor-preview .ql-editor :where(h2) {
+    margin-top: 2.25rem;
+    font-size: clamp(1.5rem, 2vw, 1.625rem);
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .article-rich-content :where(h3),
+  .article-editor-preview .ql-editor :where(h3) {
+    margin-top: 1.5rem;
+    font-size: clamp(1.1875rem, 1.5vw, 1.25rem);
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  .article-rich-content :where(h4, h5, h6),
+  .article-editor-preview .ql-editor :where(h4, h5, h6) {
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .article-rich-content :where(blockquote),
+  .article-editor-preview .ql-editor :where(blockquote) {
+    border-left: 3px solid var(--brand-emerald, #007a4d);
+    padding: 1rem;
+    font-size: .9375rem;
+    font-style: italic;
+  }
+
+  .article-rich-content :where(figcaption, .article-caption-source, .art-sources),
+  .article-editor-preview .ql-editor :where(figcaption, .article-caption-source, .art-sources) {
+    color: #94a3b8;
+    font-family: var(--font-mono);
+    font-size: .75rem;
+  }
+
+  .public-rich-content {
+    font-size: 1rem;
+    line-height: 1.75;
+  }
+
+  .public-rich-content :where(p, li) {
+    max-width: 68ch;
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  .public-rich-content :where(h1) {
+    font-size: clamp(2rem, 3vw, 2.5rem);
+    font-weight: 800;
+    letter-spacing: -.025em;
+    line-height: 1.2;
+  }
+
+  .public-rich-content :where(h2) {
+    margin-top: 2.25rem;
+    font-size: clamp(1.5rem, 2vw, 1.625rem);
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .public-rich-content :where(h3) {
+    margin-top: 1.5rem;
+    font-size: clamp(1.1875rem, 1.5vw, 1.25rem);
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  .public-rich-content :where(h4, h5, h6) {
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  @media (max-width: 639px) {
+  .article-rich-content,
+  .article-editor-preview .ql-editor,
+  .public-rich-content {
+    font-size: .75rem;
+    line-height: 1.75;
+  }
+
+  .article-rich-content :where(p, li),
+  .article-editor-preview .ql-editor :where(p, li),
+  .public-rich-content :where(p, li) {
+    max-width: 68ch;
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  .article-rich-content :where(h1),
+  .article-editor-preview .ql-editor :where(h1),
+  .public-rich-content :where(h1) {
+    font-size: clamp(2rem, 3vw, 2.5rem);
+    font-weight: 800;
+    letter-spacing: -.025em;
+    line-height: 1.2;
+  }
+
+  .article-rich-content :where(h2),
+  .article-editor-preview .ql-editor :where(h2),
+  .public-rich-content :where(h2) {
+    margin-top: 2.25rem;
+    font-size: clamp(1.5rem, 2vw, 1.625rem);
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .article-rich-content :where(h3),
+  .article-editor-preview .ql-editor :where(h3),
+  .public-rich-content :where(h3) {
+    margin-top: 1.5rem;
+    font-size: clamp(1.1875rem, 1.5vw, 1.25rem);
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  .article-rich-content :where(h4, h5, h6),
+  .article-editor-preview .ql-editor :where(h4, h5, h6),
+  .public-rich-content :where(h4, h5, h6) {
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .article-rich-content :where(blockquote),
+  .article-editor-preview .ql-editor :where(blockquote),
+  .public-rich-content :where(blockquote) {
+    border-left: 3px solid var(--brand-emerald, #007a4d);
+    padding: 1rem;
+    font-size: .9375rem;
+    font-style: italic;
+  }
+
+  .article-rich-content :where(figcaption, .article-caption-source, .art-sources),
+  .article-editor-preview .ql-editor :where(figcaption, .article-caption-source, .art-sources),
+  .public-rich-content :where(figcaption, .article-caption-source, .art-sources) {
+    color: #94a3b8;
+    font-family: var(--font-mono);
+    font-size: .75rem;
+  }
+
+  @media (max-width: 639px) {
+    .article-rich-content,
+    .article-editor-preview .ql-editor,
+    .public-rich-content {
+      font-size: .75rem;
+      line-height: 1.75;
+    }
+  }
+}
+
+  /* Legal and CMS-authored static pages share the editorial reading scale. */
+  .legal-page-wrapper :where(.legal-section h2),
+  .privacy-shell :where(.legal-section h2),
+  .terms-shell :where(.legal-section h2) {
+    font-size: clamp(1.5rem, 2vw, 1.625rem) !important;
+    line-height: 1.3 !important;
+    text-transform: none;
+  }
+
+  .legal-page-wrapper :where(.legal-section h3),
+  .privacy-shell :where(.legal-section h3),
+  .terms-shell :where(.legal-section h3) {
+  margin-top: 1.5rem;
+  font-size: 1.125rem !important;
+  line-height: 1.4 !important;
+  text-transform: none;
+  }
+
+  .legal-page-wrapper :where(.legal-section p, .legal-section li),
+  .privacy-shell :where(.legal-section p, .legal-section li),
+  .terms-shell :where(.legal-section p, .legal-section li) {
+    font-size: .9375rem !important;
+    line-height: 1.75 !important;
+  }
+
+  @media (max-width: 639px) {
+    .avenir-v2 .public-rich-content :where(p, li, blockquote) {
+      font-size: 0.75rem !important;
+      line-height: 1.75 !important;
+    }
+    .avenir-v2 .public-rich-content :where(h1) {
+      font-size: clamp(2rem, 3vw, 2.5rem) !important;
+      line-height: 1.2 !important;
     margin-top: 1.5rem !important;
     margin-bottom: 0.75rem !important;
   }
   .avenir-v2 .public-rich-content :where(h2) {
-    font-size: 1.2rem !important;
+    font-size: 1.5rem !important;
     line-height: 1.3 !important;
     margin-top: 1.35rem !important;
     margin-bottom: 0.65rem !important;
     padding-top: 0.75rem !important;
   }
   .avenir-v2 .public-rich-content :where(h3) {
-    font-size: 1.05rem !important;
-    line-height: 1.35 !important;
+    font-size: 1.1875rem !important;
+    line-height: 1.4 !important;
     margin-top: 1.15rem !important;
     margin-bottom: 0.5rem !important;
   }
@@ -1247,10 +1459,240 @@ html[data-theme='dark'] .public-rich-content [class*="-quote"] {
     margin-top: 1rem !important;
     margin-bottom: 0.5rem !important;
   }
-  .avenir-v2 .public-rich-content [style*="font-size"] {
-    font-size: 0.9375rem !important;
-    line-height: 1.65 !important;
+  .avenir-v2 .public-rich-content [style*="font-size"]:not(h1):not(h2):not(h3):not(h4) {
+    font-size: 0.75rem !important;
+    line-height: 1.75 !important;
   }
   .avenir-v2 .public-rich-content .art-table { min-width: 32rem !important; }
   .avenir-v2 .public-rich-content .art-stats { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+
+:root {
+  --article-body-size: 1rem;
+  --article-h1-size: clamp(2rem, 3vw, 2.5rem);
+  --article-h2-size: clamp(1.5rem, 2vw, 1.625rem);
+  --article-h3-size: clamp(1.1875rem, 1.5vw, 1.25rem);
+  --article-h4-size: 1rem;
+  --article-caption-size: .75rem;
+}
+
+@media (max-width: 639px) {
+  :root {
+    --article-body-size: .75rem;
+  }
+}
+
+.article-rich-content,
+.public-rich-content,
+.guest-lock-content,
+.db-content,
+.art-page,
+.article-editor-preview .ql-editor {
+  font-size: var(--article-body-size);
+  line-height: 1.75;
+}
+
+.article-rich-content :where(p, li),
+.public-rich-content :where(p, li),
+.guest-lock-content :where(p, li),
+.db-content :where(p, li),
+.art-page :where(p, li),
+.article-editor-preview .ql-editor :where(p, li) {
+  max-width: 68ch;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.article-rich-content :where(h1),
+.public-rich-content :where(h1),
+.guest-lock-content :where(h1),
+.db-content :where(h1),
+.art-page :where(h1),
+.article-editor-preview .ql-editor h1 {
+  font-size: var(--article-h1-size);
+  font-weight: 800;
+  letter-spacing: -.025em;
+  line-height: 1.2;
+}
+
+.article-rich-content :where(h2),
+.public-rich-content :where(h2),
+.guest-lock-content :where(h2),
+.db-content :where(h2),
+.art-page :where(h2),
+.article-editor-preview .ql-editor h2 {
+  margin-top: 2.25rem;
+  font-size: var(--article-h2-size);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.article-rich-content :where(h3),
+.public-rich-content :where(h3),
+.guest-lock-content :where(h3),
+.db-content :where(h3),
+.art-page :where(h3),
+.article-editor-preview .ql-editor h3 {
+  margin-top: 1.5rem;
+  font-size: var(--article-h3-size);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.article-rich-content :where(h4, h5, h6),
+.public-rich-content :where(h4, h5, h6),
+.guest-lock-content :where(h4, h5, h6),
+.db-content :where(h4, h5, h6),
+.art-page :where(h4, h5, h6),
+.article-editor-preview .ql-editor :where(h4, h5, h6) {
+  font-size: var(--article-h4-size);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.article-rich-content :where(blockquote),
+.public-rich-content :where(blockquote),
+.guest-lock-content :where(blockquote),
+.db-content :where(blockquote),
+.art-page :where(blockquote),
+.article-editor-preview .ql-editor blockquote {
+  border-left: 3px solid var(--brand-emerald, #007a4d);
+  padding: 1rem;
+  font-size: .9375rem;
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1.75;
+}
+
+.article-rich-content :where(figcaption, .article-caption-source, .art-sources),
+.public-rich-content :where(figcaption, .article-caption-source, .art-sources),
+.article-editor-preview .ql-editor :where(figcaption, .article-caption-source, .art-sources) {
+  color: #94a3b8;
+  font-family: var(--font-mono);
+  font-size: var(--article-caption-size);
+}
+
+.article-editor-preview .ql-editor h1 { font-size: var(--article-h1-size) !important; }
+.article-editor-preview .ql-editor h2 {
+  margin-top: 2.25rem !important;
+  font-size: var(--article-h2-size) !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+}
+.article-editor-preview .ql-editor h3 {
+  margin-top: 1.5rem !important;
+  font-size: var(--article-h3-size) !important;
+  font-weight: 700 !important;
+  line-height: 1.4 !important;
+}
+.article-editor-preview .ql-editor h4 {
+  font-size: var(--article-h4-size) !important;
+  font-weight: 600 !important;
+  line-height: 1.4 !important;
+}
+.article-editor-preview .ql-editor blockquote {
+  border-left: 3px solid var(--brand-emerald, #007a4d) !important;
+  padding: 1rem !important;
+  font-size: .9375rem !important;
+  font-style: italic !important;
+  font-weight: 400 !important;
+  line-height: 1.75 !important;
+}
+.article-editor-preview .ql-editor p,
+.article-editor-preview .ql-editor li { font-size: inherit !important; line-height: inherit !important; }
+
+.avenir-v2 .public-rich-content :where(p, li, span[style*="font-size"]) {
+  font-size: var(--article-body-size) !important;
+  line-height: 1.75 !important;
+}
+
+.avenir-v2 .public-rich-content .art-body h2 {
+  font-size: var(--article-h2-size) !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+  letter-spacing: normal !important;
+}
+
+.avenir-v2 .public-rich-content .art-body h3 {
+  font-size: var(--article-h3-size) !important;
+  font-weight: 700 !important;
+  line-height: 1.4 !important;
+}
+
+.avenir-v2 .public-rich-content :where(blockquote) {
+  font-size: .9375rem !important;
+  font-style: italic !important;
+  font-weight: 400 !important;
+  line-height: 1.75 !important;
+}
+
+.legal-page-wrapper :where(h1),
+.privacy-shell :where(h1),
+.terms-shell :where(h1) {
+  font-size: 2.25rem !important;
+  font-weight: 800 !important;
+  line-height: 1.2 !important;
+}
+
+.privacy-shell .legal-header h1,
+.terms-shell .legal-header h1 {
+  font-size: 2.25rem !important;
+  line-height: 1.2 !important;
+}
+
+.legal-page-wrapper :where(h2),
+.privacy-shell :where(h2),
+.terms-shell :where(h2) {
+  font-size: 1.5rem !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+}
+
+.legal-page-wrapper :where(h3),
+.privacy-shell :where(h3),
+.terms-shell :where(h3) {
+  font-size: 1.125rem !important;
+  font-weight: 700 !important;
+  line-height: 1.4 !important;
+}
+
+.legal-page-wrapper :where(p, li),
+.privacy-shell :where(p, li),
+.terms-shell :where(p, li) {
+  font-size: .9375rem !important;
+  line-height: 1.75 !important;
+}
+
+.privacy-shell .legal-section :where(h2) {
+  font-size: 1.5rem !important;
+  line-height: 1.3 !important;
+}
+
+.privacy-shell .legal-section :where(h3),
+.terms-shell .legal-section :where(h3) {
+  font-size: 1.125rem !important;
+  line-height: 1.4 !important;
+}
+
+.privacy-shell .legal-section :where(p, li),
+.terms-shell .legal-section :where(p, li) {
+  font-size: .9375rem !important;
+  line-height: 1.75 !important;
+}
+
+.font-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-layout table th {
+  color: #94a3b8 !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: .08em !important;
+  text-transform: uppercase !important;
+}
+
+.admin-layout table td {
+  font-size: 13px !important;
+  font-weight: 500 !important;
 }

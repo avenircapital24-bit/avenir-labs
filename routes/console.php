@@ -23,6 +23,16 @@ Schedule::command('news:fetch-rss')->everyFifteenMinutes();
 // Schedule::command('sectors:fetch-ihsg')->everyFifteenMinutes()->between('17:00', '19:00')->timezone('Asia/Jakarta');
 // Schedule::command('sectors:sync')->dailyAt('10:00')->timezone('UTC');
 
+// Helper pengecekan hari bursa: hanya jalankan jika hari kerja & bukan tanggal merah bursa
+$isTradingDay = function () {
+    $today = now()->timezone('Asia/Jakarta')->toDateString();
+    // Jika tidak ada data harga atau volume = 0 di tabel stock_prices hari ini, anggap libur bursa
+    return \Illuminate\Support\Facades\DB::table('stock_prices')
+        ->where('date', $today)
+        ->where('volume', '>', 0)
+        ->exists();
+};
+
 // 2. Import file EOD Ringkasan Saham dari storage jika ada (Senin-Jumat jam 16:45 WIB)
 Schedule::command('eod:import-stored-files')
     ->weekdays()
@@ -33,23 +43,43 @@ Schedule::command('eod:import-stored-files')
 Schedule::command('deskbrief:rebuild-foreign-flow')
     ->weekdays()
     ->at('17:30')
-    ->timezone('Asia/Jakarta');
-
-// 4. Rebuild Avenir Terminal dataset secara otomatis dari Database Excel (Setiap Hari jam 20:30 WIB)
-Schedule::command('terminal:build-data')
-    ->dailyAt('20:30')
-    ->timezone('Asia/Jakarta');
-
-// 5. Sync Broker Summary dari Sectors API otomatis setiap hari kerja jam 18:30 WIB
-//    (Setelah market close jam 16:00 WIB, beri buffer ~2.5 jam agar data tersedia di Sectors API)
-//    Coverage: SEMUA emiten di master_stocks untuk 1 hari sebelumnya (kemarin / T-0 market day)
-Schedule::command('broker:sync-from-sectors', ['--date' => now()->timezone('Asia/Jakarta')->toDateString()])
-    ->weekdays()
-    ->at('18:30')
     ->timezone('Asia/Jakarta')
+    ->when($isTradingDay);
+
+// Helper pengecekan kebutuhan sync broker summary: hanya jalankan jika EOD sudah ada & broker belum ada
+$needsBrokerSync = function () {
+    $today = now()->timezone('Asia/Jakarta')->toDateString();
+    $hasEod = \Illuminate\Support\Facades\DB::table('stock_prices')
+        ->where('date', $today)
+        ->where('volume', '>', 0)
+        ->exists();
+    if (!$hasEod) {
+        return false;
+    }
+    // Cek apakah broker summary hari ini sudah ada
+    return !\Illuminate\Support\Facades\DB::table('broker_summaries')
+        ->where('date', $today)
+        ->exists();
+};
+
+// 4. Sync Broker Summary dari Invezgo API otomatis setiap hari kerja (18:30 - 21:00 WIB dengan retry window)
+Schedule::command('broker:sync-from-invezgo', [
+    '--date' => now()->timezone('Asia/Jakarta')->toDateString(),
+    '--market' => 'RG'
+])
+    ->weekdays()
+    ->everyFifteenMinutes()
+    ->between('18:30', '21:00')
+    ->timezone('Asia/Jakarta')
+    ->when($needsBrokerSync)
     ->withoutOverlapping()
+    ->after(function () {
+        // Setelah broker summary berhasil di-sync, otomatis rebuild tab flow terminal
+        \Illuminate\Support\Facades\Artisan::call('terminal:build-data', ['--tab' => 'flow']);
+    })
     ->runInBackground();
 
+<<<<<<< HEAD
 // 6. Monitoring & Notifikasi Laporan Keuangan Baru IDX (Senin-Jumat jam 19:00 WIB setelah penutupan bursa)
 // Schedule::command('idx:fetch-financial-reports')
 //     ->weekdays()
@@ -59,6 +89,23 @@ Schedule::command('broker:sync-from-sectors', ['--date' => now()->timezone('Asia
 //     ->runInBackground();
 
 // 7. Check and dispatch scheduled Brevo email blasts (Setiap Menit)
+=======
+// 5. Rebuild Avenir Terminal dataset (Senin-Jumat jam 19:00 WIB, hanya jika hari bursa aktif)
+Schedule::command('terminal:build-data')
+    ->weekdays()
+    ->at('19:00')
+    ->timezone('Asia/Jakarta')
+    ->when($isTradingDay);
+
+// 6. Kalkulasi 29 Screener Watchlist Harian (Senin-Jumat jam 19:15 WIB, hanya jika hari bursa aktif)
+Schedule::command('watchlist:calculate')
+    ->weekdays()
+    ->at('19:15')
+    ->timezone('Asia/Jakarta')
+    ->when($isTradingDay);
+
+// Check and dispatch scheduled Brevo email blasts (Setiap Menit)
+>>>>>>> 423d5c5866070760f1aa09ddcaa5f99399ebe0a3
 Schedule::command('email-blast:process-scheduled')
     ->everyMinute()
     ->withoutOverlapping();

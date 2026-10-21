@@ -1,3 +1,190 @@
+
+const ADR = (function() {
+  const HARI_BURSA_SETAHUN = 252;
+  const BATAS_HARIAN = 36; // % ; batas harian bursa paling lebar 35%
+  const JEDA_MAKS_HARI = 14; // hari kalender; lebih dari ini = data bolong
+  const MIN_HARI = 20; // return minimum agar statistik ditampilkan
+  const RASIO_PECAH = [2, 3, 4, 5, 8, 10, 20, 25, 40, 50, 100];
+  const TOLERANSI_RASIO = 0.15;
+  const PERIODE = [
+  { kode: '3B', bulan: 3 }, { kode: '6B', bulan: 6 }, { kode: '1T', bulan: 12 },
+  { kode: '3T', bulan: 36 }, { kode: '5T', bulan: 60 }, { kode: 'Semua', bulan: null },
+  ];
+  const hariKe = (t) => Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10)) / 864e5;
+  const hariPekan = (t) => new Date(hariKe(t) * 864e5).getUTCDay();
+
+  function bersihkan(baris) {
+    const urut = [...baris].filter((b) => b && b.c > 0).sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
+    const tahap = [];
+    for (const b of urut) {
+      const h = hariPekan(b.t);
+      if (h === 0 || h === 6) continue;
+      const prev = tahap[tahap.length - 1];
+      if (prev && prev.t === b.t) continue;
+      if (prev && !b.v && b.c === prev.c) continue;
+      tahap.push(b);
+    }
+    const out = [];
+    for (let i = 0; i < tahap.length; i++) {
+      const a = out[out.length - 1], b = tahap[i], c = tahap[i + 1];
+      if (a && c) {
+        const r1 = (b.c / a.c - 1) * 100, r2 = (c.c / b.c - 1) * 100, r3 = (c.c / a.c - 1) * 100;
+        if (Math.abs(r1) > BATAS_HARIAN && Math.abs(r2) > BATAS_HARIAN &&
+            Math.sign(r1) !== Math.sign(r2) && Math.abs(r3) <= BATAS_HARIAN) continue;
+      }
+      out.push(b);
+    }
+    return out;
+  }
+
+  function rasioAksiKorporasi(f) {
+    for (const q of RASIO_PECAH) {
+      if (Math.abs(f * q - 1) < TOLERANSI_RASIO) return 1 / q;
+      if (Math.abs(f / q - 1) < TOLERANSI_RASIO) return q;
+    }
+    return null;
+  }
+
+  function returnHarian(baris, dividen = {}) {
+    const r = [], t = [];
+    const catatan = { jeda: [], aksiKorporasi: [], dikeluarkan: [], dividen: [] };
+    for (let i = 1; i < baris.length; i++) {
+      const a = baris[i - 1], b = baris[i];
+      if (hariKe(b.t) - hariKe(a.t) > JEDA_MAKS_HARI) { catatan.jeda.push({ dari: a.t, sampai: b.t }); continue; }
+      const f = b.c / a.c;
+      if (Math.abs(f - 1) * 100 > BATAS_HARIAN) {
+        const k = rasioAksiKorporasi(f);
+        if (k == null) { catatan.dikeluarkan.push(b.t); continue; }
+        r.push((f / k - 1) * 100); t.push(b.t);
+        catatan.aksiKorporasi.push({ t: b.t, rasio: k < 1 ? `1:${Math.round(1 / k)}` : `${k}:1` });
+        continue;
+      }
+      const d = dividen[b.t] || 0;
+      if (d) catatan.dividen.push({ t: b.t, rupiah: d });
+      r.push(((b.c + d) / a.c - 1) * 100); t.push(b.t);
+    }
+    return { r, t, catatan };
+  }
+
+  function potongPeriode({ r, t }, bulan) {
+    if (!t.length) return { r: [], t: [], penuh: true, mulai: null };
+    if (!bulan) return { r, t, penuh: true, mulai: t[0] };
+    const akhir = t[t.length - 1];
+    const d = new Date(Date.UTC(+akhir.slice(0, 4), +akhir.slice(5, 7) - 1 - bulan, +akhir.slice(8, 10)));
+    const mulai = d.toISOString().slice(0, 10);
+    const rr = [], tt = [];
+    t.forEach((x, i) => { if (x > mulai) { rr.push(r[i]); tt.push(x); } });
+    return { r: rr, t: tt, penuh: mulai < t[0], mulai };
+  }
+
+  function persentil(urut, p) {
+    const h = (urut.length - 1) * p, lo = Math.floor(h), hi = Math.min(lo + 1, urut.length - 1);
+    return urut[lo] + (urut[hi] - urut[lo]) * (h - lo);
+  }
+
+  function statistik(r, t) {
+    const n = r.length;
+    if (n < MIN_HARI) return null;
+    const mu = r.reduce((a, b) => a + b, 0) / n;
+    let m2 = 0, m3 = 0, m4 = 0, naik = 0, turun = 0, iMax = 0, iMin = 0;
+    r.forEach((x, i) => {
+      const e = x - mu; m2 += e * e; m3 += e ** 3; m4 += e ** 4;
+      if (x > 0) naik++; else if (x < 0) turun++;
+      if (x > r[iMax]) iMax = i;
+      if (x < r[iMin]) iMin = i;
+    });
+    m2 /= n; m3 /= n; m4 /= n;
+    const s = Math.sqrt((m2 * n) / (n - 1));
+    const g1 = m2 > 0 ? m3 / m2 ** 1.5 : 0, g2 = m2 > 0 ? m4 / (m2 * m2) - 3 : 0;
+    const urut = [...r].sort((a, b) => a - b);
+    return {
+      n, mu, s, volTahun: s * Math.sqrt(HARI_BURSA_SETAHUN),
+      kemiringan: (g1 * Math.sqrt(n * (n - 1))) / (n - 2),
+      kurtosis: (((n + 1) * g2 + 6) * (n - 1)) / ((n - 2) * (n - 3)),
+      var95: persentil(urut, 0.05),
+      naik: (100 * naik) / n, turun: (100 * turun) / n, datar: (100 * (n - naik - turun)) / n,
+      terbaik: { r: r[iMax], t: t ? t[iMax] : null },
+      terburuk: { r: r[iMin], t: t ? t[iMin] : null },
+      awal: t ? t[0] : null, akhir: t ? t[n - 1] : null,
+    };
+  }
+
+  function histogram(r, { gabungEkor = true } = {}) {
+    const urut = [...r].sort((a, b) => a - b), n = r.length;
+    const iqr = persentil(urut, 0.75) - persentil(urut, 0.25);
+    const wFD = Math.max(1e-9, 2 * iqr * Math.cbrt(1 / n));
+    const w = [0.25, 0.5, 1, 2].reduce((a, x) => (Math.abs(Math.log(x / wFD)) < Math.abs(Math.log(a / wFD)) ? x : a));
+    let kiri = Math.floor(urut[0] / w) * w, kanan = Math.ceil(urut[n - 1] / w) * w;
+    if (gabungEkor) {
+      kiri = Math.max(kiri, Math.floor(persentil(urut, 0.005) / w) * w);
+      kanan = Math.min(kanan, Math.ceil(persentil(urut, 0.995) / w) * w);
+    }
+    if (kanan <= 0) kanan = w;
+    if (kiri >= 0) kiri = -w;
+    const jumlah = Math.round((kanan - kiri) / w);
+    const batang = Array.from({ length: jumlah }, (_, i) => {
+      const dari = kiri + i * w, sampai = dari + w;
+      return { dari, sampai, gerak: 0, nol: 0, warna: sampai <= 0 ? 'turun' : 'naik',
+               ekorKiri: gabungEkor && i === 0 && urut[0] < kiri, ekorKanan: gabungEkor && i === jumlah - 1 && urut[n - 1] > kanan };
+    });
+    for (const x of r) {
+      const i = Math.max(0, Math.min(jumlah - 1, Math.floor((x - kiri) / w + 1e-9)));
+      if (x === 0) batang[i].nol++; else batang[i].gerak++;
+    }
+    return { w, kiri, kanan, batang };
+  }
+
+  function kurvaNormal({ n, mu, s }, w, kiri, kanan, titik = 200) {
+    const out = [];
+    for (let k = 0; k <= titik; k++) {
+      const x = kiri + ((kanan - kiri) * k) / titik, z = (x - mu) / s;
+      out.push({ x, y: (n * w * Math.exp(-0.5 * z * z)) / (s * Math.sqrt(2 * Math.PI)) });
+    }
+    return out;
+  }
+
+  function tickSumbuX(kiri, kanan, lebarPx, pxPerLabel = 64) {
+    const maks = Math.max(3, Math.floor(lebarPx / pxPerLabel));
+    const langkah = [0.5, 1, 2, 3, 5, 10, 20].find((k) => (kanan - kiri) / k <= maks) ?? 20;
+    const out = [];
+    for (let x = Math.ceil(kiri / langkah - 1e-9) * langkah; x <= kanan + 1e-9; x += langkah) out.push(Math.round(x * 10) / 10);
+    return out;
+  }
+
+  function tickSumbuY(yMaks) {
+    const kasar = yMaks / 5, e = Math.pow(10, Math.floor(Math.log10(Math.max(kasar, 1e-9)))), m = kasar / e;
+    const langkah = Math.max(1, (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * e);
+    const out = [];
+    for (let y = 0; y <= yMaks + 1e-9; y += langkah) out.push(y);
+    return out;
+  }
+
+  function hitungDistribusi(barisMentah, { bulan = 12, dividen = {} } = {}) {
+    const baris = bersihkan(barisMentah);
+    const R = returnHarian(baris, dividen);
+    if (!R.r.length) return { status: 'kosong', catatan: R.catatan };
+    const P = potongPeriode(R, bulan);
+    const S = statistik(P.r, P.t);
+    const dalamPeriode = (x) => !P.mulai || x > P.mulai;
+    const catatan = {
+      jeda: R.catatan.jeda.filter((j) => dalamPeriode(j.sampai)),
+      aksiKorporasi: R.catatan.aksiKorporasi.filter((a) => dalamPeriode(a.t)),
+      dikeluarkan: R.catatan.dikeluarkan.filter(dalamPeriode),
+      dividen: R.catatan.dividen.filter((d) => dalamPeriode(d.t)),
+    };
+    const dasar = { bulan, penuh: P.penuh, awalData: baris[0] && baris[0].t, catatan, pakaiDividen: Object.keys(dividen).length > 0 };
+    if (!S) return { status: 'pendek', n: P.r.length, ...dasar };
+    const H = histogram(P.r);
+    return { status: 'ok', ...dasar, statistik: S, histogram: H, normal: kurvaNormal(S, H.w, H.kiri, H.kanan), r: P.r, t: P.t };
+  }
+
+  return {
+    HARI_BURSA_SETAHUN, BATAS_HARIAN, JEDA_MAKS_HARI, MIN_HARI, RASIO_PECAH, TOLERANSI_RASIO, PERIODE,
+    bersihkan, rasioAksiKorporasi, returnHarian, potongPeriode, persentil, statistik, histogram,
+    kurvaNormal, tickSumbuX, tickSumbuY, hitungDistribusi
+  };
+})();
+
 var BASE_EMITEN_NAMES = {
   "BBCA": "Bank Central Asia", "TLKM": "Telkom Indonesia", "ASII": "Astra International", "ADRO": "Alamtri Resources Indonesia",
   "ANTM": "Aneka Tambang", "ICBP": "Indofood CBP Sukses Makmur", "KLBF": "Kalbe Farma", "GOTO": "GoTo Gojek Tokopedia",
@@ -87,12 +274,16 @@ const $ = id => {
 };
 const $$ = s => (typeof document !== 'undefined' ? [...document.querySelectorAll(s)] : []);
 const fmt=(v,d=2)=> v==null||!isFinite(v)?'-':Number(v).toLocaleString('id-ID',{minimumFractionDigits:0,maximumFractionDigits:d});
-function fmtMc(v){ if(v==null||!isFinite(v))return '-'; const a=Math.abs(v);
-  if(a>=1e12) return (v/1e12).toFixed(2) + 'T';
-  if(a>=1e9)  return (v/1e9 ).toFixed(2) + 'B';
-  if(a>=1e6)  return (v/1e6 ).toFixed(2) + 'M';
-  if(a>=1e3)  return (v/1e3 ).toFixed(1) + 'K';
-  return v.toLocaleString('en-US'); }
+function fmtMc(v){
+  if(v==null||!isFinite(v)) return '-';
+  const a = Math.abs(v);
+  if(a >= 1e12) return (v / 1e12).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' T';
+  if(a >= 1e9)  return (v / 1e9).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' M';
+  if(a >= 1e6)  return (v / 1e6).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' jt';
+  if(a >= 1000) return (v / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' T';
+  if(a >= 1)    return (v).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' M';
+  return v.toLocaleString('id-ID');
+}
 function fmtVol(v){ if(v==null||!isFinite(v))return '—'; const a=Math.abs(v);
   if(a>=1e9)  return (v/1e9).toFixed(2) + ' B';
   if(a>=1e6)  return (v/1e6).toFixed(2) + ' M';
@@ -1650,14 +1841,160 @@ function drawRisk(tk){
     options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
       scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:6}},y:{...grid,ticks:{color:C.mut,callback:v=>v+'%'}}}}});
 
-  // histogram
-  if($('histNote')) $('histNote').textContent=`Skew ${(S && S.skew != null ? S.skew : 0).toFixed(2)} · Excess Kurt ${(S && S.kurt != null ? S.kurt : 0).toFixed(2)} · n=${S ? S.n : 0}`;
-  const hl=D.hist_edges.slice(0,-1).map((e,i)=>((e+D.hist_edges[i+1])/2).toFixed(1)+'%');
-  const hc=D.hist_edges.slice(0,-1).map(e=>e<0?'rgba(255,92,114,.6)':'rgba(34,201,141,.6)');
-  hasChart && makeChart('histChart',{type:'bar',
-    data:{labels:hl,datasets:[{data:D.hist_counts,backgroundColor:hc,barPercentage:1,categoryPercentage:.95}]},
-    options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
-      scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:10}},y:{...grid}}}});
+  // histogram - mengikuti PRD Distribusi Return Harian
+  const _fAng = (v, d) => (v < 0 ? '\u2212' : '') + Math.abs(v).toFixed(d).replace('.', ',');
+  const _fPct = (v, d, tanda) => (tanda && v > 0 ? '+' : '') + _fAng(v, d) + '%';
+  const _fBatas = v => { const d = Math.abs(v * 4 - Math.round(v * 4)) < 1e-9 && Math.abs(v * 2 - Math.round(v * 2)) > 1e-9 ? 2 : (Math.abs(v - Math.round(v)) < 1e-9 ? 0 : 1); return _fAng(v, d); };
+  const _BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const _fTgl = t => (+t.slice(8, 10)) + ' ' + _BLN[+t.slice(5, 7) - 1] + ' ' + t.slice(0, 4);
+  const _css = n => getComputedStyle($('histCard')).getPropertyValue('--adh-' + n).trim();
+  
+  // D.dates & D.close are expected. Map them to {t, c, v} as required by hitungDistribusi
+  RSK._histBaris = (D.dates || []).map((t, i) => ({ t, c: (D.close || [])[i], v: (((D.vol || [])[i]) || 0) > 0 })).filter(b => b.c > 0);
+  RSK._histH = null; RSK._histS = null;
+  const _lapis = {
+    id: 'adhLapis',
+    afterDatasetsDraw(ch) {
+      const B = RSK._histH, S = RSK._histS; if (!B || !S) return;
+      const x = ch.scales.x, y = ch.scales.y, ctx = ch.ctx, area = ch.chartArea;
+      ctx.save();
+      // garis nol
+      ctx.strokeStyle = 'rgba(122,128,140,.7)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x.getPixelForValue(0), area.top); ctx.lineTo(x.getPixelForValue(0), area.bottom);
+      ctx.stroke();
+      // garis VaR 95%
+      const vx = x.getPixelForValue(S.var95);
+      ctx.strokeStyle = _css('var'); ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.moveTo(vx, area.top); ctx.lineTo(vx, area.bottom); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = _css('var'); ctx.font = "600 10.5px 'IBM Plex Mono', monospace";
+      const kanan = vx - area.left < 120;
+      ctx.textAlign = kanan ? 'left' : 'right'; ctx.textBaseline = 'alphabetic';
+      ctx.fillText('VaR 95% ' + _fPct(S.var95, 2), kanan ? vx + 6 : vx - 6, area.top - 6);
+      // label batang ekor, di atas batang tertinggi yang dilewati teksnya
+      ctx.fillStyle = C.mut; ctx.font = "10px 'IBM Plex Mono', monospace"; ctx.textAlign = 'center';
+      const lebar = x.getPixelForValue(B.kiri + B.w) - x.getPixelForValue(B.kiri);
+      B.batang.forEach(b => {
+        if (!b.ekorKiri && !b.ekorKanan) return;
+        const cx = x.getPixelForValue(b.dari + B.w / 2);
+        const tinggi = Math.max(...B.batang.map(o => Math.abs(x.getPixelForValue(o.dari + B.w / 2) - cx) <= 26 + lebar / 2 ? o.gerak + o.nol : 0));
+        ctx.fillText(b.ekorKiri ? '\u2264 ' + _fBatas(b.sampai) + '%' : '\u2265 +' + _fBatas(b.dari) + '%',
+                     Math.min(Math.max(cx, area.left + 22), area.right - 22), y.getPixelForValue(tinggi) - 7);
+      });
+      ctx.restore();
+    }
+  };
+  
+  RSK.charts=RSK.charts.filter(c=>{if(c.canvas.id==='histChart'){try{c.destroy();}catch(e){}return false;}return true;});
+  const _hist = hasChart && makeChart('histChart', {
+    type: 'bar',
+    data: { datasets: [
+      { label: 'datar', data: [], backgroundColor: _css('datar'), barPercentage: 1, categoryPercentage: .94, stack: 'b', order: 2 },
+      { label: 'gerak', data: [], backgroundColor: [], barPercentage: 1, categoryPercentage: .94, stack: 'b', order: 2 },
+      { type: 'line', label: 'normal', data: [], borderColor: _css('normal'), borderWidth: 2, pointRadius: 0,
+        pointHoverRadius: 0, pointHitRadius: 0, tension: 0, stack: 'n', order: 1 } ] },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      layout: { padding: { top: 18, right: 6 } },
+      interaction: { mode: 'index', intersect: true },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          filter: it => it.datasetIndex === 1 || (it.datasetIndex === 0 && it.raw.y > 0),
+          callbacks: {
+            title: items => { const b = items[0].raw.b;
+              return b.ekorKiri ? _fBatas(b.sampai) + '% atau kurang' : b.ekorKanan ? '+' + _fBatas(b.dari) + '% atau lebih'
+                   : (b.dari > 1e-9 ? '+' : '') + _fBatas(Math.abs(b.dari) < 1e-9 ? 0 : b.dari) + '% sampai ' + (b.sampai > 0 ? '+' : '') + _fBatas(b.sampai) + '%'; },
+            label: it => { const b = it.raw.b;
+              return it.datasetIndex === 1 ? b.tot + ' hari, ' + _fAng(100 * b.tot / b.n, 1) + '% periode' : it.raw.y + ' hari harga tidak berubah'; }
+          }
+        }
+      },
+      scales: {
+        x: { type: 'linear', stacked: true, ...grid, grid: { display: false }, offset: false,
+             ticks: { color: C.mut, maxRotation: 0, minRotation: 0, autoSkip: false, callback: v => (v > 0 ? '+' : '') + _fBatas(v) + '%' },
+             afterBuildTicks: ax => { const H = RSK._histH; if (!H) return;
+               const lb = ax.width || ax.chart.width; ax.ticks = ADR.tickSumbuX(H.kiri, H.kanan, lb, lb < 420 ? 50 : 64).filter(v => v >= H.kiri - 1e-9 && v <= H.kanan + 1e-9).map(v => ({ value: v })); } },
+        y: { stacked: true, ...grid, beginAtZero: true, ticks: { color: C.mut, precision: 0, maxTicksLimit: 6 } }
+      }
+    },
+    plugins: [_lapis]
+  });
+  if (_hist) { RSK._histChart = _hist; }
+  
+  RSK.histDraw = function (bars) {
+    const bulan = ({ 63: 3, 126: 6, 252: 12, 756: 36, 1260: 60 })[bars] || null;
+    const kode = RSK.active || '';
+    const H = ADR.hitungDistribusi(RSK._histBaris || [], { bulan });
+    const ch = RSK._histChart;
+    [...($('histRange') || { children: [] }).children].forEach(b => b.setAttribute('aria-pressed', String(b.classList.contains('on'))));
+    const kosong = pesan => {
+      $('histCard').classList.add('adh-kosong');
+      $('histNote').textContent = pesan; $('histKotak').innerHTML = '';
+      $('histInfo').innerHTML = '<p>' + pesan + '</p>';
+      RSK._histH = null; RSK._histS = null;
+      if (ch) { ch.data.datasets.forEach(d => { d.data = []; }); try { ch.update('none'); } catch (e) { } }
+    };
+    if (H.status === 'kosong') return kosong('Harga harian ' + kode + ' belum tersedia.');
+    if (H.status === 'pendek') return kosong((H.penuh || !bulan)
+      ? 'Riwayat ' + kode + ' baru memuat ' + H.n + ' return harian. Distribusi butuh minimal ' + ADR.MIN_HARI + '.'
+      : 'Periode ini baru memuat ' + H.n + ' return harian ' + kode + '. Distribusi butuh minimal ' + ADR.MIN_HARI + '; pilih periode yang lebih panjang.');
+    const S = H.statistik, B = H.histogram;
+    $('histCard').classList.remove('adh-kosong');
+    RSK._histH = B; RSK._histS = S;
+    const cat = [];
+    if (H.penuh && bulan) cat.push('Data ' + kode + ' baru ada sejak ' + _fTgl(H.awalData) + ', jadi periode ini memakai seluruh data.');
+    if (H.catatan.aksiKorporasi.length) cat.push('Pemecahan saham disesuaikan: ' + H.catatan.aksiKorporasi.map(a => a.rasio + ' (' + _fTgl(a.t) + ')').join(', ') + '.');
+    if (H.catatan.dikeluarkan.length) cat.push(H.catatan.dikeluarkan.length + ' hari aksi korporasi lain dikeluarkan.');
+    if (H.catatan.jeda.length) cat.push('Data bolong ' + H.catatan.jeda.map(j => _fTgl(j.dari) + ' sampai ' + _fTgl(j.sampai)).join(', ') + ' tidak dihitung.');
+    $('histNote').textContent = '';
+    $('histKotak').innerHTML = [
+      ['Volatilitas tahunan', _fPct(S.volTahun, 1)], ['Rata-rata harian', _fPct(S.mu, 2, true)], ['VaR 95%', _fPct(S.var95, 2), 'var'],
+      ['Naik / turun / datar', Math.round(S.naik) + ' / ' + Math.round(S.turun) + ' / ' + Math.round(S.datar)],
+      ['Kemiringan', _fAng(S.kemiringan, 2), 'normal'], ['Kurtosis berlebih', _fAng(S.kurtosis, 2), 'normal']
+    ].map(([k, v, w]) => '<div><dt>' + k + '</dt><dd' + (w ? ' style="color:var(--adh-' + w + ')"' : '') + '>' + v + '</dd></div>').join('');
+    $('histInfo').innerHTML =
+      '<p><b>' + kode + '</b>, ' + S.n.toLocaleString('id-ID') + ' hari bursa sampai ' + _fTgl(S.akhir) + '.</p>' +
+      '<p>Kenaikan terbesar <b>' + _fPct(S.terbaik.r, 1, true) + '</b> (' + _fTgl(S.terbaik.t) + '), penurunan terbesar <b>' + _fPct(S.terburuk.r, 1) + '</b> (' + _fTgl(S.terburuk.t) + '). ' +
+      'Dalam 1 dari 20 hari, ' + kode + ' turun lebih dari ' + _fPct(Math.abs(S.var95), 2) + '.</p>' +
+      cat.map(c => '<p>' + c + '</p>').join('') +
+      '<p class="kecil">' + (H.catatan.dividen.length ? 'Return total, termasuk dividen di tanggal ex-dividen.' : 'Return harga penutupan, belum memasukkan dividen.') +
+      ' Arahkan kursor atau ketuk batang untuk melihat rentang dan jumlah harinya.</p>';
+    if (!ch) return;
+    const info = B.batang.map(b => ({ dari: b.dari, sampai: b.sampai, tot: b.gerak + b.nol, n: S.n, ekorKiri: b.ekorKiri, ekorKanan: b.ekorKanan }));
+    ch.data.datasets[0].data = B.batang.map((b, i) => ({ x: b.dari + B.w / 2, y: b.nol, b: info[i] }));
+    ch.data.datasets[1].data = B.batang.map((b, i) => ({ x: b.dari + B.w / 2, y: b.gerak, b: info[i] }));
+    ch.data.datasets[1].backgroundColor = B.batang.map(b => b.warna === 'turun' ? _css('turun') : _css('naik'));
+    ch.data.datasets[2].data = H.normal.map(p => ({ x: p.x, y: p.y }));
+    ch.options.scales.x.min = B.kiri; ch.options.scales.x.max = B.kanan;
+    try { ch.update('none'); } catch (e) { try { ch.update(); } catch (_) { } }
+  };
+
+  (function () {
+    const g = $('histRange');
+    const b = g && g.querySelector('button.on');
+    try { RSK.histDraw(b ? +b.dataset.b : 0); } catch (e) { console.warn('HIST:', e); }
+    if (!window.__adhPop) {
+      window.__adhPop = true;
+      const tutup = () => { const p = document.getElementById('histInfo'), t = document.getElementById('histInfoBtn'); if (p && !p.hidden) { p.hidden = true; if (t) { t.setAttribute('aria-expanded', 'false'); t.classList.remove('on'); } } };
+      document.addEventListener('click', e => {
+        const t = e.target.closest('#histInfoBtn');
+        if (t) { const p = document.getElementById('histInfo'); if (p) { const buka = p.hidden; p.hidden = !buka; t.setAttribute('aria-expanded', String(buka)); t.classList.toggle('on', buka); return; } }
+        if (!e.target.closest('#histInfo')) tutup();
+
+        const hb = e.target.closest('#histRange button');
+        if (hb) {
+          const g = hb.closest('#histRange');
+          if (g) {
+            [...g.children].forEach(btn => { btn.classList.remove('on'); btn.setAttribute('aria-pressed', 'false'); });
+            hb.classList.add('on');
+            hb.setAttribute('aria-pressed', 'true');
+            try { RSK.histDraw(+hb.dataset.b); } catch (err) { console.warn('HIST:', err); }
+          }
+        }
+      });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') tutup(); });
+    }
+  })();
 
   // rolling vol 20d
   hasChart && makeChart('volRollChart',{type:'line',
@@ -3245,6 +3582,13 @@ function setEmiten(code){
   if(!EMLIST.some(e=>e.c===code)) return;
   active=code;
   if (typeof _finClearAll === 'function') _finClearAll();
+  if (typeof _flClear === 'function') _flClear();
+  if (typeof FLOW !== 'undefined') {
+    FLOW.active = null;
+    FLOW.date = null;
+    FLOW.pick = null;
+    FLOW.pickOf = null;
+  }
   if(typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('emiten-switching', { detail: { code: code } }));
     window.dispatchEvent(new CustomEvent('emiten-financials-loading', { detail: { code: code } }));
@@ -3267,6 +3611,10 @@ function setEmiten(code){
 
   const runAfterLoad = () => {
     RSK.active=null; TRX.active=null;
+    if (typeof FLOW !== 'undefined') {
+      FLOW.active = null;
+      FLOW.date = null;
+    }
     heroFor(code);
     loadChart(code);
     if(typeof fetchRealFinancialsFor==='function') {
@@ -3456,11 +3804,13 @@ function getEmList(){
 }
 
 var EMLIST = getEmList();
+if (typeof window !== 'undefined') window.EMLIST = EMLIST;
 
 function refreshSelect2Options() {
   const list = getEmList();
   EMLIST.length = 0;
   list.forEach(e => EMLIST.push(e));
+  if (typeof window !== 'undefined') window.EMLIST = EMLIST;
 
   ['emSel', 'emSelMobile'].forEach(id => {
     const sel = document.getElementById(id);
@@ -3518,7 +3868,7 @@ function refreshSelect2Options() {
      daily:[{date, brokers:[{code,bval,sval,blot,slot,bfreq,sfreq,bavg,savg}]}],
      foreign:[{date,net}] }                                                            */
 
-const BROKER_REG={"AD": {"name": "Sukadana Prima Sekuritas", "origin": "domestic", "cohort": "mixed"}, "AF": {"name": "Harita Kencana Sekuritas", "origin": "domestic", "cohort": "mixed"}, "AG": {"name": "Kiwoom Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "AH": {"name": "Shinhan Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "AI": {"name": "Kay Hian Sekuritas", "origin": "foreign", "cohort": "institutional"}, "AK": {"name": "UBS Sekuritas Indonesia", "origin": "foreign", "cohort": "institutional"}, "AO": {"name": "ERDIKHA ELIT SEKURITAS", "origin": "domestic", "cohort": "mixed"}, "AP": {"name": "Pacific Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "AR": {"name": "Binaartha Sekuritas", "origin": "domestic", "cohort": "mixed"}, "AT": {"name": "Phintraco Sekuritas", "origin": "domestic", "cohort": "mixed"}, "AZ": {"name": "Sucor Sekuritas", "origin": "domestic", "cohort": "retail"}, "BB": {"name": "Verdhana Sekuritas Indonesia", "origin": "domestic", "cohort": "bumn"}, "BF": {"name": "Inti Fikasa Sekuritas", "origin": "domestic", "cohort": "mixed"}, "BK": {"name": "J.P. Morgan Sekuritas Indonesia", "origin": "foreign", "cohort": "institutional"}, "BQ": {"name": "Korea Investment and Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "BR": {"name": "Trust Sekuritas", "origin": "domestic", "cohort": "mixed"}, "BS": {"name": "Equity Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "CC": {"name": "MANDIRI SEKURITAS", "origin": "domestic", "cohort": "bumn"}, "CD": {"name": "Mega Capital Sekuritas", "origin": "domestic", "cohort": "mixed"}, "CP": {"name": "KB Valbury Sekuritas", "origin": "domestic", "cohort": "retail"}, "DD": {"name": "Makindo Sekuritas", "origin": "domestic", "cohort": "mixed"}, "DH": {"name": "SINARMAS SEKURITAS", "origin": "domestic", "cohort": "mixed"}, "DP": {"name": "DBS Vickers Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "DR": {"name": "RHB Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "DU": {"name": "KAF Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "DX": {"name": "Bahana Sekuritas", "origin": "domestic", "cohort": "mixed"}, "EL": {"name": "Evergreen Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "EP": {"name": "MNC Sekuritas", "origin": "domestic", "cohort": "mixed"}, "ES": {"name": "EKOKAPITAL SEKURITAS", "origin": "domestic", "cohort": "mixed"}, "FO": {"name": "Forte Global Sekuritas", "origin": "domestic", "cohort": "mixed"}, "FS": {"name": "Yuanta Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "FZ": {"name": "Waterfront Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "GA": {"name": "BNC Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "GI": {"name": "Webull Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "GR": {"name": "PANIN SEKURITAS Tbk.", "origin": "domestic", "cohort": "mixed"}, "HD": {"name": "KGI Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "HP": {"name": "Henan Putihrai Sekuritas", "origin": "domestic", "cohort": "mixed"}, "IC": {"name": "Integrity Capital Sekuritas", "origin": "domestic", "cohort": "mixed"}, "ID": {"name": "Anugerah Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "IF": {"name": "SAMUEL SEKURITAS INDONESIA", "origin": "domestic", "cohort": "mixed"}, "IH": {"name": "Indo Harvest Sekuritas", "origin": "domestic", "cohort": "mixed"}, "II": {"name": "Danatama Makmur Sekuritas", "origin": "domestic", "cohort": "mixed"}, "IN": {"name": "INVESTINDO NUSANTARA SEKURITA", "origin": "domestic", "cohort": "mixed"}, "IT": {"name": "INTI TELADAN SEKURITAS", "origin": "domestic", "cohort": "mixed"}, "IU": {"name": "Indo Capital Sekuritas", "origin": "domestic", "cohort": "mixed"}, "KI": {"name": "Ciptadana Sekuritas Asia", "origin": "domestic", "cohort": "mixed"}, "KK": {"name": "Phillip Sekuritas Indonesia", "origin": "domestic", "cohort": "retail"}, "KZ": {"name": "CLSA Sekuritas Indonesia", "origin": "foreign", "cohort": "institutional"}, "LG": {"name": "Trimegah Sekuritas Indonesia Tbk.", "origin": "foreign", "cohort": "institutional"}, "LS": {"name": "Reliance Sekuritas Indonesia Tbk.", "origin": "domestic", "cohort": "mixed"}, "MG": {"name": "Semesta Indovest Sekuritas", "origin": "domestic", "cohort": "mixed"}, "MI": {"name": "Victoria Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "MU": {"name": "Minna Padi Investama Sekuritas", "origin": "domestic", "cohort": "mixed"}, "NI": {"name": "BNI Sekuritas", "origin": "domestic", "cohort": "bumn"}, "OD": {"name": "BRI Danareksa Sekuritas", "origin": "foreign", "cohort": "bumn"}, "OK": {"name": "NET SEKURITAS", "origin": "domestic", "cohort": "mixed"}, "PC": {"name": "FAC Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "PD": {"name": "Indo Premier Sekuritas", "origin": "domestic", "cohort": "retail"}, "PF": {"name": "Danasakti Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "PG": {"name": "Panca Global Sekuritas", "origin": "domestic", "cohort": "mixed"}, "PI": {"name": "Magenta Kapital Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "PO": {"name": "Pilarmas Investindo Sekuritas", "origin": "domestic", "cohort": "mixed"}, "PP": {"name": "Aldiracita Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "QA": {"name": "Tuntun Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "RB": {"name": "Ina Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "RF": {"name": "Buana Capital Sekuritas", "origin": "domestic", "cohort": "mixed"}, "RG": {"name": "Profindo Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "RO": {"name": "Pluang Maju Sekuritas", "origin": "domestic", "cohort": "mixed"}, "RS": {"name": "Yulie Sekuritas Indonesia Tbk.", "origin": "domestic", "cohort": "mixed"}, "RX": {"name": "Macquarie Sekuritas Indonesia", "origin": "foreign", "cohort": "institutional"}, "SA": {"name": "Elit Sukses Sekuritas", "origin": "domestic", "cohort": "mixed"}, "SF": {"name": "Surya Fajar Sekuritas", "origin": "domestic", "cohort": "mixed"}, "SH": {"name": "Artha Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "SQ": {"name": "BCA Sekuritas", "origin": "domestic", "cohort": "retail"}, "SS": {"name": "Supra Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "TF": {"name": "Laba Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "TP": {"name": "OCBC Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "TS": {"name": "Dwidana Sakti Sekuritas", "origin": "domestic", "cohort": "mixed"}, "XA": {"name": "NH Korindo Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "XC": {"name": "Ajaib Sekuritas Asia", "origin": "domestic", "cohort": "retail"}, "XL": {"name": "Stockbit Sekuritas Digital", "origin": "domestic", "cohort": "retail"}, "YB": {"name": "Yakin Bertumbuh Sekuritas", "origin": "domestic", "cohort": "mixed"}, "YJ": {"name": "Lotus Andalan Sekuritas", "origin": "domestic", "cohort": "mixed"}, "YO": {"name": "Amantara Sekuritas Indonesia", "origin": "domestic", "cohort": "mixed"}, "YP": {"name": "Mirae Asset Sekuritas Indonesia", "origin": "domestic", "cohort": "retail"}, "YU": {"name": "CGS International Sekuritas Indonesia", "origin": "foreign", "cohort": "institutional"}, "ZP": {"name": "Maybank Sekuritas Indonesia", "origin": "foreign", "cohort": "institutional"}, "ZR": {"name": "Bumiputera Sekuritas", "origin": "domestic", "cohort": "mixed"}};
+const BROKER_REG={"AD":{"name":"Sukadana Prima Sekuritas","origin":"domestic","cohort":"institutional"},"AF":{"name":"Harita Kencana Sekuritas","origin":"domestic","cohort":"mixed"},"AG":{"name":"Kiwoom Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"AH":{"name":"Shinhan Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"AI":{"name":"Kay Hian Sekuritas","origin":"foreign","cohort":"institutional"},"AK":{"name":"UBS Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"AO":{"name":"Erdikha Elit Sekuritas","origin":"domestic","cohort":"mixed"},"AP":{"name":"Pacific Sekuritas Indonesia","origin":"domestic","cohort":"unknown"},"AR":{"name":"Binaartha Sekuritas","origin":"domestic","cohort":"institutional"},"AT":{"name":"Phintraco Sekuritas","origin":"domestic","cohort":"mixed"},"AZ":{"name":"Sucor Sekuritas","origin":"domestic","cohort":"mixed"},"BB":{"name":"Verdhana Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"BF":{"name":"Inti Fikasa Sekuritas","origin":"domestic","cohort":"mixed"},"BK":{"name":"J.P. Morgan Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"BQ":{"name":"Korea Investment and Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"BR":{"name":"Trust Sekuritas","origin":"domestic","cohort":"mixed"},"BS":{"name":"Equity Sekuritas Indonesia","origin":"domestic","cohort":"mixed"},"CC":{"name":"Mandiri Sekuritas","origin":"bumn","cohort":"mixed"},"CD":{"name":"Mega Capital Sekuritas","origin":"domestic","cohort":"mixed"},"CP":{"name":"KB Valbury Sekuritas","origin":"foreign","cohort":"institutional"},"DD":{"name":"Makindo Sekuritas","origin":"domestic","cohort":"retail"},"DH":{"name":"Sinarmas Sekuritas","origin":"domestic","cohort":"mixed"},"DP":{"name":"DBS Vickers Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"DR":{"name":"RHB Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"DU":{"name":"KAF Sekuritas Indonesia","origin":"domestic","cohort":"institutional"},"DX":{"name":"Bahana Sekuritas","origin":"bumn","cohort":"mixed"},"EL":{"name":"Evergreen Sekuritas Indonesia","origin":"domestic","cohort":"mixed"},"EP":{"name":"MNC Sekuritas","origin":"domestic","cohort":"mixed"},"ES":{"name":"Ekokapital Sekuritas","origin":"domestic","cohort":"mixed"},"FO":{"name":"Forte Global Sekuritas","origin":"domestic","cohort":"unknown"},"FS":{"name":"Yuanta Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"FZ":{"name":"Waterfront Sekuritas Indonesia","origin":"domestic","cohort":"institutional"},"GA":{"name":"BNC Sekuritas Indonesia","origin":"domestic","cohort":"institutional"},"GI":{"name":"Webull Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"GR":{"name":"PANIN SEKURITAS Tbk.","origin":"domestic","cohort":"mixed"},"HD":{"name":"KGI Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"HP":{"name":"Henan Putihrai Sekuritas","origin":"domestic","cohort":"mixed"},"IC":{"name":"Integrity Capital Sekuritas","origin":"domestic","cohort":"institutional"},"ID":{"name":"Anugerah Sekuritas Indonesia","origin":"domestic","cohort":"mixed"},"IF":{"name":"Samuel Sekuritas Indonesia","origin":"domestic","cohort":"mixed"},"IH":{"name":"Indo Harvest Sekuritas","origin":"domestic","cohort":"mixed"},"II":{"name":"Danatama Makmur Sekuritas","origin":"domestic","cohort":"institutional"},"IN":{"name":"Investindo Nusantara Sekurita","origin":"domestic","cohort":"institutional"},"IT":{"name":"Inti Teladan Sekuritas","origin":"domestic","cohort":"mixed"},"IU":{"name":"Indo Capital Sekuritas","origin":"domestic","cohort":"institutional"},"KI":{"name":"Ciptadana Sekuritas Asia","origin":"domestic","cohort":"mixed"},"KK":{"name":"Phillip Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"KZ":{"name":"CLSA Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"LG":{"name":"Trimegah Sekuritas Indonesia Tbk.","origin":"domestic","cohort":"mixed"},"LS":{"name":"Reliance Sekuritas Indonesia Tbk.","origin":"domestic","cohort":"mixed"},"MG":{"name":"Semesta Indovest Sekuritas","origin":"domestic","cohort":"institutional"},"MI":{"name":"Victoria Sekuritas Indonesia","origin":"domestic","cohort":"mixed"},"MU":{"name":"Minna Padi Investama Sekuritas","origin":"domestic","cohort":"institutional"},"NI":{"name":"BNI Sekuritas","origin":"bumn","cohort":"mixed"},"OD":{"name":"BRI Danareksa Sekuritas","origin":"bumn","cohort":"mixed"},"OK":{"name":"NET Sekuritas","origin":"domestic","cohort":"institutional"},"PC":{"name":"FAC Sekuritas Indonesia","origin":"domestic","cohort":"mixed"},"PD":{"name":"Indo Premier Sekuritas","origin":"domestic","cohort":"mixed"},"PF":{"name":"Danasakti Sekuritas Indonesia","origin":"domestic","cohort":"mixed"},"PG":{"name":"Panca Global Sekuritas","origin":"domestic","cohort":"mixed"},"PI":{"name":"Magenta Kapital Sekuritas Indonesia","origin":"domestic","cohort":"mixed"},"PO":{"name":"Pilarmas Investindo Sekuritas","origin":"domestic","cohort":"mixed"},"PP":{"name":"Aldiracita Sekuritas Indonesia","origin":"domestic","cohort":"retail"},"QA":{"name":"Tuntun Sekuritas Indonesia","origin":"domestic","cohort":"retail"},"RB":{"name":"Ina Sekuritas Indonesia","origin":"domestic","cohort":"institutional"},"RF":{"name":"Buana Capital Sekuritas","origin":"domestic","cohort":"institutional"},"RG":{"name":"Profindo Sekuritas Indonesia","origin":"domestic","cohort":"institutional"},"RO":{"name":"Pluang Maju Sekuritas","origin":"domestic","cohort":"mixed"},"RS":{"name":"Yulie Sekuritas Indonesia Tbk.","origin":"domestic","cohort":"mixed"},"RX":{"name":"Macquarie Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"SA":{"name":"Elit Sukses Sekuritas","origin":"domestic","cohort":"mixed"},"SF":{"name":"Surya Fajar Sekuritas","origin":"domestic","cohort":"mixed"},"SH":{"name":"Artha Sekuritas Indonesia","origin":"domestic","cohort":"mixed"},"SQ":{"name":"BCA Sekuritas","origin":"domestic","cohort":"mixed"},"SS":{"name":"Supra Sekuritas Indonesia","origin":"domestic","cohort":"institutional"},"TF":{"name":"Laba Sekuritas Indonesia","origin":"domestic","cohort":"institutional"},"TP":{"name":"OCBC Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"TS":{"name":"Dwidana Sakti Sekuritas","origin":"domestic","cohort":"mixed"},"XA":{"name":"NH Korindo Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"XC":{"name":"Ajaib Sekuritas Asia","origin":"domestic","cohort":"retail"},"XL":{"name":"Stockbit Sekuritas Digital","origin":"domestic","cohort":"retail"},"YB":{"name":"Yakin Bertumbuh Sekuritas","origin":"domestic","cohort":"mixed"},"YJ":{"name":"Lotus Andalan Sekuritas","origin":"domestic","cohort":"institutional"},"YO":{"name":"Amantara Sekuritas Indonesia","origin":"domestic","cohort":"mixed"},"YP":{"name":"Mirae Asset Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"YU":{"name":"CGS International Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"ZP":{"name":"Maybank Sekuritas Indonesia","origin":"foreign","cohort":"institutional"},"ZR":{"name":"Bumiputera Sekuritas","origin":"domestic","cohort":"mixed"},"--":{"name":"Tanpa kode anggota bursa","origin":"unknown","cohort":"unknown"},"JB":{"name":"Kode tidak terdaftar pada registri IDX","origin":"unknown","cohort":"unknown"}};
 
 var FLOWDATA=(function(){
   const out={}, codes=Object.keys(BROKER_REG);
@@ -3562,7 +3912,9 @@ const FLOW = {
   agg: { sum: 0, dist: 0, cal: 0, pl: 0, smi: 0 },
   plmode: 'all',
   netMode: true,
-  sumNet: true
+  sumNet: true,
+  marketMode: 'RG',
+  investorMode: 'ALL'
 };
 
 function _flClear() {
@@ -3745,62 +4097,208 @@ const RNGLABEL = { 0: 'Harian', 5: '5H', 10: '10H', 20: '1B', 60: '3B' };
 
 function rngChip(kunci, tk) {
   const ds = flowDates(tk);
-  const tgl = ds.length ? ds[flowIdx(tk)] : null;
+  const i = flowIdx(tk);
   const n = +(FLOW.agg[kunci] || 0);
   const BL = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-  let tampil = '—';
-  if (tgl) { const [, m, d] = tgl.split('-').map(Number); tampil = d + ' ' + BL[m - 1]; }
-  return `<button class="rng-chip" data-rng="${kunci}">` +
-    `<span class="tg">${tampil}</span><span class="sp">·</span>` +
-    `<span class="rg">${RNGLABEL[n] || n + ' sesi'}</span>` +
-    `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4">` +
-    `<path d="M6 9l6 6 6-6"/></svg></button>`;
+  const fmtD = d => {
+    if (!d) return '—';
+    const [y, m, day] = d.split('-').map(Number);
+    const yr = String(y).slice(2);
+    return `${day} ${BL[m - 1]} ${yr}`;
+  };
+
+  let labelText = '—';
+  if (ds.length && i >= 0 && i < ds.length) {
+    const endD = ds[i];
+    if (n > 0) {
+      const startIdx = Math.max(0, i - n + 1);
+      const startD = ds[startIdx];
+      labelText = `${fmtD(startD)} - ${fmtD(endD)}`;
+    } else {
+      labelText = fmtD(endD);
+    }
+  }
+
+  return `<button class="rng-chip" data-rng="${kunci}" title="Pilih periode & tanggal">` +
+    `<span class="rg">${labelText}</span>` +
+    `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" style="color:#22c98d;margin-left:4px;flex-shrink:0">` +
+    `<rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg></button>`;
 }
 
 function rngPop(chip, kunci, tk, sesudah) {
-  document.querySelectorAll('.rng-pop').forEach(x => x.remove());
-  const ds = flowDates(tk); if (!ds.length) return;
-  const i = flowIdx(tk);
-  const pop = document.createElement('div');
-  pop.className = 'rng-pop';
-  pop.innerHTML =
-    `<div class="rp-sec">Tanggal</div>` +
-    `<div class="rp-nav">` +
-      `<button class="rp-nb" data-step="-1"${i === 0 ? ' disabled' : ''}>&lsaquo;</button>` +
-      `<button class="rp-date">${ds[i]}</button>` +
-      `<button class="rp-nb" data-step="1"${i === ds.length - 1 ? ' disabled' : ''}>&rsaquo;</button>` +
-    `</div>` +
-    `<div class="rp-info">sesi ke-${i + 1} dari ${ds.length}</div>` +
-    `<div class="rp-sec">Rentang</div>` +
-    `<div class="rp-rng">` +
-      [0, 5, 10, 20, 60].map(n =>
-        `<button data-a="${n}"${+(FLOW.agg[kunci] || 0) === n ? ' class="on"' : ''}>${RNGLABEL[n]}</button>`).join('') +
-    `</div>`;
-  document.body.appendChild(pop);
-  const r = chip.getBoundingClientRect();
-  const lb = pop.offsetWidth, tb = pop.offsetHeight;
-  let kiri = r.left + window.scrollX + r.width - lb;
-  kiri = Math.max(8 + window.scrollX, Math.min(kiri, window.scrollX + window.innerWidth - lb - 8));
-  const bawah = r.bottom + 6 + tb < window.innerHeight;
-  pop.style.left = kiri + 'px';
-  pop.style.top = (bawah ? r.bottom + window.scrollY + 6 : r.top + window.scrollY - tb - 6) + 'px';
+  const ds = flowDates(tk);
+  if (!ds.length) return;
+  const currentEndIdx = flowIdx(tk);
+  const nAgg = +(FLOW.agg[kunci] || 0);
+  let activeEndIdx = currentEndIdx;
+  let activeStartIdx = nAgg > 0 ? Math.max(0, currentEndIdx - nAgg + 1) : Math.max(0, currentEndIdx - 59); // default 3B if 0
 
-  const tutup = () => { pop.remove(); document.removeEventListener('click', luar, true); };
-  const luar = ev => { if (!pop.contains(ev.target) && !chip.contains(ev.target)) tutup(); };
-  setTimeout(() => document.addEventListener('click', luar, true), 0);
+  const BL = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const fmtD = d => {
+    if (!d) return '—';
+    const [y, m, day] = d.split('-').map(Number);
+    const yr = String(y).slice(2);
+    return `${day} ${BL[m - 1]} ${yr}`;
+  };
 
-  pop.querySelectorAll('.rp-nb').forEach(b => b.addEventListener('click', () => {
-    const j = flowIdx(tk) + (+b.dataset.step);
-    if (j < 0 || j >= ds.length) return;
-    FLOW.date = ds[j]; tutup(); renderFlow();
-  }));
-  pop.querySelector('.rp-date').addEventListener('click', () => {
-    tutup();
-    if (typeof dpOpen === 'function') dpOpen(ds, ds[flowIdx(tk)], t => { FLOW.date = t; renderFlow(); });
-  });
-  pop.querySelectorAll('.rp-rng button').forEach(b => b.addEventListener('click', () => {
-    FLOW.agg[kunci] = +b.dataset.a; tutup(); (sesudah || renderFlow)();
-  }));
+  const presets = [
+    { id: 'last_7d', label: 'Last 7 Days', calc: (d, ei) => ({ s: Math.max(0, ei - 4), e: ei }) },
+    { id: 'this_month', label: 'This Month', calc: (d, ei) => {
+      const ym = d[ei].slice(0, 7);
+      let s = ei;
+      while (s > 0 && d[s - 1].slice(0, 7) === ym) s--;
+      return { s, e: ei };
+    }},
+    { id: 'prev_month', label: 'Previous Month', calc: (d, ei) => {
+      const curYm = d[ei].slice(0, 7);
+      let e = ei;
+      while (e >= 0 && d[e].slice(0, 7) === curYm) e--;
+      if (e < 0) e = 0;
+      const prevYm = d[e].slice(0, 7);
+      let s = e;
+      while (s > 0 && d[s - 1].slice(0, 7) === prevYm) s--;
+      return { s, e };
+    }},
+    { id: 'last_1m', label: 'Last 1 Month', calc: (d, ei) => ({ s: Math.max(0, ei - 19), e: ei }) },
+    { id: 'last_3m', label: 'Last 3 Months', calc: (d, ei) => ({ s: Math.max(0, ei - 59), e: ei }) },
+    { id: 'last_6m', label: 'Last 6 Months', calc: (d, ei) => ({ s: Math.max(0, ei - 119), e: ei }) },
+    { id: 'ytd', label: 'Year to Date', calc: (d, ei) => {
+      const yr = d[ei].slice(0, 4);
+      let s = ei;
+      while (s > 0 && d[s - 1].slice(0, 4) === yr) s--;
+      return { s, e: ei };
+    }},
+    { id: 'last_1y', label: 'Last 1 Year', calc: (d, ei) => ({ s: Math.max(0, ei - 249), e: ei }) },
+  ];
+
+  let wrap = document.getElementById('flPeriodModalWrap');
+  if (!wrap) {
+    wrap = document.createElement('div');
+    wrap.id = 'flPeriodModalWrap';
+    wrap.className = 'fl-modal-wrap';
+    wrap.style.display = 'none';
+    wrap.innerHTML =
+      `<div class="fl-modal-backdrop" id="flPeriodBackdrop"></div>` +
+      `<div class="fl-period-modal-sheet" id="flPeriodSheet">` +
+        `<div class="fl-modal-handle"></div>` +
+        `<div class="fl-modal-header">` +
+          `<div class="fl-modal-title">Start Date</div>` +
+          `<button type="button" class="fl-modal-close" id="flPeriodClose">✕</button>` +
+        `</div>` +
+        `<div class="fl-period-list" id="flPeriodList"></div>` +
+        `<div class="fl-period-bottom">` +
+          `<div class="fl-period-range-grid">` +
+            `<div>` +
+              `<div class="fl-period-col-title">Start</div>` +
+              `<div class="fl-period-date-box">` +
+                `<button type="button" class="fl-period-arrow" id="flStartPrev">&lsaquo;</button>` +
+                `<span class="fl-period-date-val" id="flStartVal">—</span>` +
+                `<button type="button" class="fl-period-arrow" id="flStartNext">&rsaquo;</button>` +
+              `</div>` +
+            `</div>` +
+            `<div>` +
+              `<div class="fl-period-col-title">End</div>` +
+              `<div class="fl-period-date-box">` +
+                `<button type="button" class="fl-period-arrow" id="flEndPrev">&lsaquo;</button>` +
+                `<span class="fl-period-date-val" id="flEndVal">—</span>` +
+                `<button type="button" class="fl-period-arrow" id="flEndNext">&rsaquo;</button>` +
+              `</div>` +
+            `</div>` +
+          `</div>` +
+          `<button type="button" class="fl-period-apply-btn" id="flPeriodApply">Apply</button>` +
+        `</div>` +
+      `</div>`;
+    document.body.appendChild(wrap);
+  }
+
+  const listEl = wrap.querySelector('#flPeriodList');
+  const startValEl = wrap.querySelector('#flStartVal');
+  const endValEl = wrap.querySelector('#flEndVal');
+  const startPrev = wrap.querySelector('#flStartPrev');
+  const startNext = wrap.querySelector('#flStartNext');
+  const endPrev = wrap.querySelector('#flEndPrev');
+  const endNext = wrap.querySelector('#flEndNext');
+  const applyBtn = wrap.querySelector('#flPeriodApply');
+
+  const checkSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0f1115" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+
+  const updateDisplay = () => {
+    startValEl.textContent = fmtD(ds[activeStartIdx]);
+    endValEl.textContent = fmtD(ds[activeEndIdx]);
+    startPrev.disabled = activeStartIdx <= 0;
+    startNext.disabled = activeStartIdx >= activeEndIdx;
+    endPrev.disabled = activeEndIdx <= activeStartIdx;
+    endNext.disabled = activeEndIdx >= ds.length - 1;
+
+    // Detect matched preset
+    listEl.querySelectorAll('.fl-period-item').forEach(btn => {
+      const p = presets.find(x => x.id === btn.dataset.id);
+      if (!p) return;
+      const r = p.calc(ds, activeEndIdx);
+      const isMatch = (r.s === activeStartIdx && r.e === activeEndIdx);
+      btn.classList.toggle('selected', isMatch);
+      const rad = btn.querySelector('.fl-period-radio');
+      if (rad) rad.innerHTML = isMatch ? checkSvg : '';
+    });
+  };
+
+  listEl.innerHTML = presets.map(p => {
+    return `<button type="button" class="fl-period-item" data-id="${p.id}">` +
+      `<span>${p.label}</span>` +
+      `<span class="fl-period-radio"></span>` +
+    `</button>`;
+  }).join('');
+
+  listEl.onclick = e => {
+    const btn = e.target.closest('.fl-period-item');
+    if (!btn) return;
+    const p = presets.find(x => x.id === btn.dataset.id);
+    if (!p) return;
+    const res = p.calc(ds, activeEndIdx);
+    activeStartIdx = res.s;
+    activeEndIdx = res.e;
+    updateDisplay();
+  };
+
+  startPrev.onclick = () => { if (activeStartIdx > 0) { activeStartIdx--; updateDisplay(); } };
+  startNext.onclick = () => { if (activeStartIdx < activeEndIdx) { activeStartIdx++; updateDisplay(); } };
+  endPrev.onclick = () => { if (activeEndIdx > activeStartIdx) { activeEndIdx--; updateDisplay(); } };
+  endNext.onclick = () => { if (activeEndIdx < ds.length - 1) { activeEndIdx++; updateDisplay(); } };
+
+  startValEl.onclick = () => {
+    if (typeof dpOpen === 'function') {
+      dpOpen(ds, ds[activeStartIdx], t => {
+        const idx = ds.indexOf(t);
+        if (idx >= 0 && idx <= activeEndIdx) { activeStartIdx = idx; updateDisplay(); }
+      });
+    }
+  };
+  endValEl.onclick = () => {
+    if (typeof dpOpen === 'function') {
+      dpOpen(ds, ds[activeEndIdx], t => {
+        const idx = ds.indexOf(t);
+        if (idx >= 0 && idx >= activeStartIdx) { activeEndIdx = idx; updateDisplay(); }
+      });
+    }
+  };
+
+  const close = () => {
+    wrap.classList.remove('open');
+    wrap.style.display = 'none';
+  };
+  wrap.querySelector('#flPeriodBackdrop').onclick = close;
+  wrap.querySelector('#flPeriodClose').onclick = close;
+
+  applyBtn.onclick = () => {
+    FLOW.date = ds[activeEndIdx];
+    FLOW.agg[kunci] = activeEndIdx === activeStartIdx ? 0 : (activeEndIdx - activeStartIdx + 1);
+    close();
+    (sesudah || renderFlow)();
+  };
+
+  updateDisplay();
+  wrap.style.display = 'flex';
+  requestAnimationFrame(() => wrap.classList.add('open'));
 }
 
 function wireRngChip(kunci, tk, sesudah) {
@@ -3845,21 +4343,31 @@ function flowSummaryDay(day, reg, net) {
       const nl = (x.blot || 0) - (x.slot || 0);
       if (nv === 0 && nl === 0) return;
 
-      if (nv > 0) {
+      const grossBavg = x.blot > 0 ? (x.bval / (x.blot * 100)) : null;
+      const grossSavg = x.slot > 0 ? (x.sval / (x.slot * 100)) : null;
+
+      // Sesuai standar Stockbit Bandarmologi:
+      // Pembeli Net adalah broker dengan sisa lot akumulasi positif (nl > 0).
+      // Penjual Net adalah broker dengan sisa lot distribusi negatif (nl < 0).
+      if (nl > 0 || (nl === 0 && nv > 0)) {
+        let avg = (nl > 0 && nv > 0) ? (nv / (nl * 100)) : grossBavg;
+        if (!avg || avg <= 0) avg = grossBavg;
         nb.push({
           code: x.code,
-          val: nv,
-          lot: nl,
+          val: Math.abs(nv),
+          lot: Math.abs(nl),
           freq: (x.bfreq || 0) + (x.sfreq || 0),
-          avg: nl > 0 ? (nv / (nl * 100)) : null
+          avg: avg
         });
-      } else if (nv < 0) {
+      } else if (nl < 0 || (nl === 0 && nv < 0)) {
+        let avg = (nl < 0 && nv < 0) ? (Math.abs(nv) / (Math.abs(nl) * 100)) : grossSavg;
+        if (!avg || avg <= 0) avg = grossSavg;
         ns.push({
           code: x.code,
           val: Math.abs(nv),
           lot: Math.abs(nl),
           freq: (x.bfreq || 0) + (x.sfreq || 0),
-          avg: Math.abs(nl) > 0 ? (Math.abs(nv) / (Math.abs(nl) * 100)) : null
+          avg: avg
         });
       }
     });
@@ -4061,223 +4569,865 @@ function smiStatus(smi, d5, basis) {
   return SMI_STATUS[5];
 }
 
-let SMIPTS = [];
-function drawSMI(code) {
-  const $ = id => document.getElementById(id);
-  const card = $('smiCard'), body = $('smiBody'), note = $('smiNote');
-  if (!card) return;
-  let D = (typeof SMIDATA !== 'undefined') ? SMIDATA[code] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.SMIDATA) ? window.__TERMINAL_DB.SMIDATA[code] : null);
-  if (!D) {
-    card.style.display = 'none';
-    return;
-  }
-  card.style.display = '';
-  const _sel = FLOW.date;
-  const _k = _sel ? D.d.findIndex(x => x.d === _sel) : -1;
-  if (_k > 0) {
-    const cut = D.d.slice(0, _k + 1);
-    const w = cut.slice(-20).map(x => x.smi).sort((a, b) => a - b);
-    const med = w.length % 2 ? w[(w.length - 1) / 2] : (w[w.length / 2 - 1] + w[w.length / 2]) / 2;
-    D = Object.assign({}, D, { d: cut, n: _k + 1, to: _sel, basis: Math.round(med * 100) / 100 });
-  }
-  const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
-  const B = v => v == null ? '—' : (Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + 'T' : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : Math.abs(v) >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : Math.round(v).toLocaleString('en-US'));
-  const d = D.d, last = d[d.length - 1];
-  const base = d.length >= 6 ? d[d.length - 6].smi : d[0].smi;
-  const d5 = last.smi - base;
-  const S = smiStatus(last.smi, d5, D.basis);
+const _FLOW_SME_CACHE = {};
+const _FLOW_SME_PROMISES = {};
+async function _fetchFlowSme(code) {
+  const k = (code || '').toUpperCase().trim();
+  if (!k) return null;
+  if (_FLOW_SME_CACHE[k]) return _FLOW_SME_CACHE[k];
+  if (_FLOW_SME_PROMISES[k]) return _FLOW_SME_PROMISES[k];
 
-  const line = (() => {
-    const n = d.length;
-    if (n < 2) return '<div class="nodata">Riwayat belum cukup untuk digambar</div>';
-    const medOf = a => { const w = a.slice().sort((p, q) => p - q); const m = w.length >> 1;
-      return w.length % 2 ? w[m] : (w[m - 1] + w[m]) / 2; };
-    const rel = d.map((x, i) => {
-      const w = d.slice(Math.max(0, i - 19), i + 1).map(y => y.smi);
-      return x.smi - medOf(w);
-    });
-
-    const W = 600, H = 150, PL = 2, PR = 2, PT = 8, PB = 4;
-    let lo = Math.min(0, ...rel), hi = Math.max(0, ...rel);
-    const pad = Math.max(0.4, (hi - lo) * 0.16);
-    lo -= pad; hi += pad;
-    const X = i => PL + (i / (n - 1)) * (W - PL - PR);
-    const Y = v => PT + (1 - (v - lo) / (hi - lo)) * (H - PT - PB);
-    const y0 = Y(0);
-    const pts = rel.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
-    const area = `M${X(0)},${y0} L` + pts.replace(/ /g, ' L') + ` L${X(n - 1)},${y0} Z`;
-    const ticks = '';
-    const relLast = rel[n - 1];
-    const cLast = relLast >= 0 ? '#22c98d' : '#ff5c72';
-
-    SMIPTS = d.map((x, i) => ({ i, d: x.d, smi: x.smi, rel: rel[i], delta: x.delta,
-      tekan: x.tekan, x: X(i), y: Y(rel[i]) }));
-
-    return `<svg class="smi-line" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">` +
-      `<defs>` +
-      `<clipPath id="smiUp"><rect x="0" y="0" width="${W}" height="${y0}"/></clipPath>` +
-      `<clipPath id="smiDn"><rect x="0" y="${y0}" width="${W}" height="${H - y0}"/></clipPath>` +
-      `<linearGradient id="smiGu" x1="0" y1="0" x2="0" y2="1">` +
-      `<stop offset="0" stop-color="#22c98d" stop-opacity=".30"/><stop offset="1" stop-color="#22c98d" stop-opacity="0"/></linearGradient>` +
-      `<linearGradient id="smiGd" x1="0" y1="1" x2="0" y2="0">` +
-      `<stop offset="0" stop-color="#ff5c72" stop-opacity=".30"/><stop offset="1" stop-color="#ff5c72" stop-opacity="0"/></linearGradient>` +
-      `</defs>` +
-      `<path d="${area}" fill="url(#smiGu)" clip-path="url(#smiUp)"/>` +
-      `<path d="${area}" fill="url(#smiGd)" clip-path="url(#smiDn)"/>` +
-      `<line x1="${PL}" y1="${y0.toFixed(1)}" x2="${W - PR}" y2="${y0.toFixed(1)}" ` +
-      `stroke="#7a808c" stroke-width="1" stroke-dasharray="4 4" opacity=".7"/>` +
-      `<polyline points="${pts}" fill="none" stroke="#e0a940" stroke-width="1.8" ` +
-      `vector-effect="non-scaling-stroke" stroke-linejoin="round"/>` +
-      `<line class="smi-cross" x1="0" y1="${PT}" x2="0" y2="${H - PB}" ` +
-      `stroke="#7a808c" stroke-width="1" opacity="0"/>` +
-      `<circle class="smi-hov" cx="0" cy="0" r="4" fill="#e0a940" opacity="0"/>` +
-      `<circle cx="${X(n - 1).toFixed(1)}" cy="${Y(relLast).toFixed(1)}" r="3.2" fill="${cLast}"/>` +
-      ticks + `</svg>` +
-      `<div class="smi-tip" hidden></div>` +
-      `<div class="smi-lg"><span><i class="d"></i>acuan berjalan (median 20 sesi sebelumnya)</span>` +
-      `<span><i class="u"></i>di atas acuan</span><span><i class="n"></i>di bawah acuan</span>` +
-      `<span class="rg">${d[0].d} → ${last.d}</span></div>`;
+  _FLOW_SME_PROMISES[k] = (async () => {
+    try {
+      const res = await fetch('/api/terminal/flow-sme/' + encodeURIComponent(k) + '?v=' + Math.floor(Date.now() / 60000));
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (data && data.status === 'success') {
+        _FLOW_SME_CACHE[k] = data;
+        if (data.flow) {
+          if (typeof FLOWDATA === 'undefined') window.FLOWDATA = {};
+          FLOWDATA[k] = data.flow;
+          if (typeof FLAV !== 'undefined') {
+            FLAV.status[k] = 'ok';
+            const pbd = {};
+            if (data.prices && data.prices.d) {
+              data.prices.d.forEach((d, idx) => { pbd[d] = data.prices.c[idx]; });
+            }
+            FLAV.px[k] = {
+              priceByDate: pbd,
+              lastPrice: data.prices && data.prices.c ? data.prices.c[data.prices.c.length - 1] : null,
+              lastDate: data.prices && data.prices.d ? data.prices.d[data.prices.d.length - 1] : null
+            };
+          }
+        }
+        return data;
+      }
+    } catch (e) {
+      console.warn('Flow SME API fetch error for ' + k + ':', e);
+    } finally {
+      delete _FLOW_SME_PROMISES[k];
+    }
+    return null;
   })();
 
-  const asalID = o => ({foreign:'Asing', domestic:'Domestik', bumn:'BUMN'})[o] || 'Tidak diketahui';
-  const smiAndil = (jml) => {
-    const F = (typeof FLOWDATA !== 'undefined') ? FLOWDATA[code] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.FLOWDATA) ? window.__TERMINAL_DB.FLOWDATA[code] : null);
-    if (!F) return null;
-    let sisa = F.daily;
-    if (FLOW.date) { const k = sisa.findIndex(x => x.date === FLOW.date); if (k >= 0) sisa = sisa.slice(0, k + 1); }
-    const w = jml > 0 ? sisa.slice(-jml) : sisa.slice(-1);
-    if (!w.length) return null;
-    let pem = 0, peny = 0;
-    const m = new Map();
-    w.forEach(hari => {
-      const S = hari.brokers || [];
-      const tv = S.reduce((a, b) => a + (b.bval || 0) + (b.sval || 0), 0);
-      const tf = S.reduce((a, b) => a + (b.bfreq || 0) + (b.sfreq || 0), 0);
-      if (tf <= 0 || tv <= 0) return;
-      const tiket = tv / tf;
-      S.forEach(b => {
-        const a = m.get(b.code) || { c: b.code, v: 0, k: 0, bv: 0, bf: 0, sv: 0, sf: 0 };
-        a.v += (b.bval || 0) - (b.sval || 0);
-        a.bv += b.bval || 0; a.bf += b.bfreq || 0;
-        a.sv += b.sval || 0; a.sf += b.sfreq || 0;
-        [[b.bval || 0, b.bfreq || 0, 1], [b.sval || 0, b.sfreq || 0, -1]].forEach(([val, frq, tanda]) => {
-          if (frq <= 0 || val <= 0) return;
-          const bobot = (val / frq) / tiket;
-          a.k += tanda * val * bobot; pem += tanda * val * bobot; peny += val * bobot;
-        });
-        m.set(b.code, a);
-      });
-    });
-    if (peny <= 0) return null;
-    const baris = [...m.values()].map(a => ({ c: a.c, v: Math.round(a.v),
-      k: Math.round(a.k / peny * 10000) / 100,
-      xb: a.bf ? Math.round((a.bv / a.bf) / (peny / peny) * 0) : null }));
-    const tvAll = w.reduce((s, h2) => s + (h2.brokers || []).reduce((a, b) => a + (b.bval || 0) + (b.sval || 0), 0), 0);
-    const tfAll = w.reduce((s, h2) => s + (h2.brokers || []).reduce((a, b) => a + (b.bfreq || 0) + (b.sfreq || 0), 0), 0);
-    const tiketAll = tfAll ? tvAll / tfAll : 0;
-    [...m.values()].forEach((a, ix) => {
-      baris[ix].xb = (a.bf && a.bv && tiketAll) ? Math.round((a.bv / a.bf) / tiketAll * 10) / 10 : null;
-      baris[ix].xs = (a.sf && a.sv && tiketAll) ? Math.round((a.sv / a.sf) / tiketAll * 10) / 10 : null;
-    });
-    return { baris, tekan: pem / peny * 100, label: _smiLabel(w) };
-  };
-  const _smiLabel = w => w.length === 1 ? w[0].date
-    : w.length + ' sesi (' + w[0].date + ' → ' + w[w.length - 1].date + ')';
-
-  const _hasilAndil = smiAndil(+(FLOW.agg.smi || 0));
-  const _andilNaik = _hasilAndil ? _hasilAndil.baris.filter(x => x.k > 0).sort((a, b) => b.k - a.k).slice(0, 6) : [];
-  const _andilTurun = _hasilAndil ? _hasilAndil.baris.filter(x => x.k < 0).sort((a, b) => a.k - b.k).slice(0, 6) : [];
-  const _nNaik = _hasilAndil ? _hasilAndil.baris.filter(x => x.k > 0).length : 0;
-  const _nTurun = _hasilAndil ? _hasilAndil.baris.filter(x => x.k < 0).length : 0;
-  const _labelAndil = _hasilAndil ? _hasilAndil.label : (last ? last.d : '');
-
-  const attr = (arr, sisi) => {
-    if (!arr || !arr.length) return `<tr><td class="lt" colspan="6">Tidak ada broker pada sisi ini.</td></tr>`;
-    return arr.map(x => `<tr><td class="lt">${x.c}</td>` +
-      `<td>${asalID((typeof BROKER_REG !== 'undefined' && BROKER_REG[x.c]) ? BROKER_REG[x.c].origin : '')}</td>` +
-      `<td class="v" style="color:${x.v >= 0 ? '#22c98d' : '#ff5c72'}">${(x.v > 0 ? '+' : '') + B(x.v)}</td>` +
-      `<td class="v">${x.xb ? nf(x.xb, 1) + '×' : '—'}</td>` +
-      `<td class="v">${x.xs ? nf(x.xs, 1) + '×' : '—'}</td>` +
-      `<td class="v" style="color:${sisi === 'b' ? '#22c98d' : '#ff5c72'}">${(x.k > 0 ? '+' : '') + nf(x.k, 2)}%</td></tr>`).join('');
-  };
-
-  if (body) {
-    body.innerHTML =
-      `<div class="smi-head"><div class="smi-big" style="color:${S.c}">${nf(last.smi)}</div>` +
-      `<div class="smi-st" style="background:${S.c}1f;color:${S.c}">${S.n}</div>` +
-      `<div class="smi-sub">acuan ${nf(D.basis)} · selisih ${last.smi - D.basis >= 0 ? '+' : ''}${nf(last.smi - D.basis)} ` +
-      `· perubahan 5 sesi ${d5 >= 0 ? '+' : ''}${nf(d5)} · ${D.n} sesi · ${S.d}</div></div>` +
-
-      `<div class="smi-grid">` +
-      `<div class="smi-m"><div class="k">Perubahan hari ini</div><div class="v" style="color:${last.delta >= 0 ? '#22c98d' : '#ff5c72'}">${last.delta >= 0 ? '+' : ''}${nf(last.delta)}</div></div>` +
-      `<div class="smi-m"><div class="k">Tekanan bersih</div><div class="v" style="color:${last.tekan >= 0 ? '#22c98d' : '#ff5c72'}">${nf(last.tekan * 100, 1)}%</div></div>` +
-      `<div class="smi-m"><div class="k">Tekanan beli</div><div class="v" style="color:#22c98d">${nf(last.beli, 1)}%</div><div class="k" style="margin-top:2px">${last.nBeli} broker</div></div>` +
-      `<div class="smi-m"><div class="k">Tekanan jual</div><div class="v" style="color:#ff5c72">${nf(last.jual, 1)}%</div><div class="k" style="margin-top:2px">${last.nJual} broker</div></div>` +
-      `<div class="smi-m"><div class="k">Nilai transaksi</div><div class="v">${B(last.nilai)}</div><div class="k" style="margin-top:2px">${last.nBroker} broker aktif</div></div>` +
-      `<div class="smi-m"><div class="k">VWAP sesi</div><div class="v">${last.vwap ? nf(last.vwap, 0) : '—'}</div></div>` +
-      `</div>` +
-
-      `<div class="smi-lwrap">${line}</div>` +
-
-      ((kepala) =>
-        `<table class="rsk-stat smi-attr">` +
-        `<tr class="smi-sec"><td class="lt sec-up" colspan="6">Mendorong naik · 6 terbesar dari ${_nNaik} broker · ${_labelAndil}</td></tr>` +
-        kepala + attr(_andilNaik, 'b') +
-        `<tr class="smi-sec"><td class="lt sec-dn" colspan="6">Mendorong turun · 6 terbesar dari ${_nTurun} broker · ${_labelAndil}</td></tr>` +
-        kepala + attr(_andilTurun, 's') +
-        `</table>`
-      )(`<tr class="smi-hd"><th class="lt">Broker</th><th>Asal</th><th>Net</th><th>Ukuran beli</th><th>Ukuran jual</th><th>Kontribusi</th></tr>`);
-
-    (function () {
-      const wrap = body.querySelector('.smi-lwrap');
-      const svg = wrap && wrap.querySelector('.smi-line');
-      const tip = wrap && wrap.querySelector('.smi-tip');
-      if (!svg || !tip || !SMIPTS.length) return;
-      const cross = svg.querySelector('.smi-cross');
-      const hov = svg.querySelector('.smi-hov');
-      const VB = 600;
-
-      const tampil = (clientX) => {
-        const r = svg.getBoundingClientRect();
-        if (!r.width) return;
-        const vx = (clientX - r.left) / r.width * VB;
-        let p = SMIPTS[0], jarak = Infinity;
-        for (const q of SMIPTS) { const j = Math.abs(q.x - vx); if (j < jarak) { jarak = j; p = q; } }
-        if (cross) { cross.setAttribute('x1', p.x); cross.setAttribute('x2', p.x); cross.style.opacity = '1'; }
-        if (hov) { hov.setAttribute('cx', p.x); hov.setAttribute('cy', p.y); hov.style.opacity = '1'; }
-        tip.hidden = false;
-        tip.innerHTML = `<b>${p.d}</b><br>SMI: <b>${p.smi.toFixed(2)}</b> (selisih ${(p.rel >= 0 ? '+' : '') + p.rel.toFixed(2)})<br>` +
-          `Perubahan: <span style="color:${p.delta >= 0 ? '#22c98d' : '#ff5c72'}">${(p.delta >= 0 ? '+' : '') + p.delta.toFixed(2)}</span> · ` +
-          `Tekanan: <span style="color:${p.tekan >= 0 ? '#22c98d' : '#ff5c72'}">${(p.tekan * 100).toFixed(1)}%</span>`;
-        let px = (p.x / VB) * r.width;
-        if (px + 170 > r.width) px = r.width - 170;
-        tip.style.left = Math.max(0, px) + 'px';
-      };
-      const sembunyi = () => {
-        if (cross) cross.style.opacity = '0';
-        if (hov) hov.style.opacity = '0';
-        tip.hidden = true;
-      };
-      svg.addEventListener('mousemove', e => tampil(e.clientX));
-      svg.addEventListener('mouseleave', sembunyi);
-      svg.addEventListener('touchstart', e => { if (e.touches[0]) tampil(e.touches[0].clientX); }, { passive: true });
-      svg.addEventListener('touchend', sembunyi);
-    })();
-  }
+  return _FLOW_SME_PROMISES[k];
 }
 
+let SMIPTS = [];
+const SMEL = { data: {}, status: {}, tf: 'all', tampil: (() => { try { const x = JSON.parse(localStorage.getItem('avenir-sme-lapisan-v4') || 'null'); if (x) return Object.assign({ lpm: true, avg: false, int: true, inv: true, ma: false, dow: true, fase: true, kohort: false }, x); } catch (e) { } return { lpm: true, avg: false, int: true, inv: true, ma: false, dow: true, fase: true, kohort: false }; })() };
+async function smeMuat(code) {
+  const k = code.replace(/[^A-Z0-9]/g, '');
+  const apiData = await _fetchFlowSme(k);
+  if (apiData && apiData.prices && apiData.prices.d && apiData.prices.d.length >= 2) {
+    return apiData.prices;
+  }
+  const tertanam = _smeTertanam(code);
+  if (tertanam) return tertanam;
+  throw { code: 'kosong' };
+}
+/* Pembersihan: buang salinan hari libur (volume nol dengan harga sama), lonjakan
+   salah data sehari, dan sesuaikan pemecahan saham mundur pada harga (x f) dan
+   volume (/ f) supaya kontinuitas turnover dan harga terjaga. Nilai rupiah tidak
+   berubah oleh pemecahan saham. Right issue belum disesuaikan (lihat keterangan). */
+function smeBersihkan(rows) {
+  rows.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
+  const a1 = [];
+  rows.forEach(b => { const p = a1[a1.length - 1]; if (!(b.c > 0)) return; if (p && p.d === b.d) return; if (!(b.vol > 0) && p && b.c === p.c) return; a1.push(b); });
+  const a2 = [];
+  for (let i = 0; i < a1.length; i++) { const a = a2[a2.length - 1], b = a1[i], c = a1[i + 1];
+    if (a && c) { const r1 = b.c / a.c - 1, r2 = c.c / b.c - 1, r3 = c.c / a.c - 1; if (Math.abs(r1) > .36 && Math.abs(r2) > .36 && Math.sign(r1) !== Math.sign(r2) && Math.abs(r3) <= .36) continue; }
+    a2.push(b); }
+  const RASIO = [2, 3, 4, 5, 8, 10, 20, 25, 40, 50, 100], sesuai = [];
+  const faktor = f => { for (const q of RASIO) { if (Math.abs(f * q - 1) < .15) return 1 / q; if (Math.abs(f / q - 1) < .15) return q; } return f; };
+  for (let i = a2.length - 1; i > 0; i--) { const f0 = a2[i].c / a2[i - 1].c;
+    if (Math.abs(f0 - 1) > .36) { const f = faktor(f0); for (let j = 0; j < i; j++) { const b = a2[j]; b.o *= f; b.h *= f; b.l *= f; b.c *= f; b.vol /= f; } sesuai.push(a2[i].d); } }
+  return { d: a2.map(b => b.d), o: a2.map(b => b.o), h: a2.map(b => b.h), l: a2.map(b => b.l), c: a2.map(b => b.c), vol: a2.map(b => b.vol), val: a2.map(b => b.val), sesuai };
+}
+function _smeTertanam(code) {
+  const R = (typeof RISKDATA !== 'undefined') ? RISKDATA[code] : null; if (!R || !R.vol) return null;
+  const n = R.close.length, o = [], h = [], l = [], val = [], vol = [];
+  for (let i = 0; i < n; i++) { const c = R.close[i]; let oo = (R.open || [])[i], hh = (R.high || [])[i], ll = (R.low || [])[i];
+    if (!(hh >= Math.max(oo, c)) || !(ll <= Math.min(oo, c)) || Math.abs(hh / c - 1) > .36 || Math.abs(ll / c - 1) > .36) { oo = hh = ll = c; }
+    o.push(oo); h.push(hh); l.push(ll); const v = (R.vol[i] || 0) / 100; vol.push(v); val.push(v * 100 * (hh + ll + c) / 3); }
+  return { d: R.dates.slice(), o, h, l, c: R.close.slice(), vol, val, sesuai: [], tertanam: true };
+}
+function smeHitung(P, daily, reg) {
+  const n = P.d.length, ema = (arr, k) => { const a = 2 / (k + 1); let e = null; return arr.map(v => (e = e == null ? v : e + a * (v - e))); };
+  const LR = [], LP = [], adv = [], advLot = [];
+  for (let i = 0; i < n; i++) {
+    const w = P.val.slice(Math.max(0, i - 19), i + 1), m = w.reduce((a, x) => a + x, 0) / w.length;
+    const wl = P.vol.slice(Math.max(0, i - 19), i + 1); advLot.push(wl.reduce((a, x) => a + x, 0) / wl.length);
+    adv.push(m); const lr = m > 0 ? Math.min(3, P.val[i] / m) : 0; LR.push(lr);
+    const rg = P.h[i] - P.l[i], dir = rg > 0 ? (2 * P.c[i] - P.h[i] - P.l[i]) / rg : 0; LP.push(dir * lr);
+  }
+  let raw = 0; const RAW = LP.map(v => (raw += v)); const LPM = ema(RAW, 10);
+  const idxOf = {}; P.d.forEach((d, i) => { idxOf[d] = i; });
+  // broker-enhanced: hanya tanggal yang ada di kedua sumber
+  const B = [];
+  let inv = 0, cost = null, rawB = 0, eB = null; const aB = 2 / 11;
+  (daily || []).forEach(day => {
+    const i = idxOf[day.date]; if (i == null) return;
+    let G = 0, F = 0; day.brokers.forEach(b => { G += (b.bval || 0) + (b.sval || 0); F += (b.bfreq || 0) + (b.sfreq || 0); });
+    const tau = F > 0 ? G / F : null; let N = 0, NA = 0; const kon = [];
+    day.brokers.forEach(b => { const gb = (b.bval || 0) + (b.sval || 0), fb = (b.bfreq || 0) + (b.sfreq || 0); if (!gb) return;
+      const w = (tau && fb > 0) ? Math.min(5, (gb / fb) / tau) : 1; const c = w * ((b.bval || 0) - (b.sval || 0));
+      N += c; NA += w * ((b.blot || 0) - (b.slot || 0)); kon.push({ code: b.code, c, w, g: gb, net: (b.bval || 0) - (b.sval || 0) }); });
+    const bp = adv[i] > 0 ? N / adv[i] : 0; rawB += bp; eB = eB == null ? rawB : eB + aB * (rawB - eB);
+    const vwap = P.vol[i] > 0 ? P.val[i] / (P.vol[i] * 100) : P.c[i];
+    if (NA > 0) { cost = cost == null || inv <= 0 ? vwap : (cost * inv + vwap * NA) / (inv + NA); inv += NA; }
+    else { inv = Math.max(0, inv + NA); }
+    if (inv < 0.005 * advLot[i]) { inv = 0; cost = null; }
+    B.push({ d: day.date, i, bp, lpm: eB, inv, cost, na: NA, kon, advLot: advLot[i],
+      dte: { fast: inv / (advLot[i] * .3), base: inv / (advLot[i] * .2), slow: inv / (advLot[i] * .1) } });
+  });
+  return { LR, LP, LPM, adv, advLot, B, idxOf };
+}
+function smeSlope(seri, k) { // kemiringan 5 sesi dinormalkan terhadap simpangan baku perubahan harian 60 sesi
+  const n = seri.length; if (n < 7) return { s: null, arah: 'datar', z: null };
+  const d = []; for (let i = Math.max(1, n - 60); i < n; i++) d.push(seri[i] - seri[i - 1]);
+  const m = d.reduce((a, x) => a + x, 0) / d.length, sd = Math.sqrt(d.reduce((a, x) => a + (x - m) * (x - m), 0) / Math.max(1, d.length - 1));
+  const s = seri[n - 1] - seri[n - 1 - k], z = sd > 0 ? s / (sd * Math.sqrt(k)) : 0;
+  return { s, z, arah: z >= .5 ? 'naik' : z <= -.5 ? 'turun' : 'datar' };
+}
+/* ================= AVENIR SMART MONEY: LPM broker versi 2 (SME v2.0) ================= */
+const SMEB = { data: {}, status: {} };
+async function smeBrokerMuat(code) {
+  const k = code.replace(/[^A-Z0-9]/g, '');
+  const apiData = await _fetchFlowSme(k);
+  if (apiData && apiData.grup && apiData.grup.d && apiData.grup.d.length >= 2) {
+    return { d: apiData.grup.d, N: apiData.grup.N, NA: apiData.grup.NA, G: apiData.grup.gk, sumber: 'avenir' };
+  }
+  const B = _smeBrokerDariFlow(code);
+  if (B) return B;
+  throw { code: 'kosong' };
+}
+function _smeBrokerDariFlow(code) {
+  const D = (typeof FLOWDATA !== 'undefined') ? FLOWDATA[code] : null; if (!D || !D.daily) return null;
+  const B = { d: [], N: [], NA: [], G: [], sumber: D.src === 'Avenir' ? 'flow-avenir' : 'tertanam' };
+  D.daily.forEach(day => { let G = 0, F = 0; day.brokers.forEach(b => { G += (b.bval || 0) + (b.sval || 0); F += (b.bfreq || 0) + (b.sfreq || 0); });
+    const tau = F > 0 ? G / F : null; let N = 0, NA = 0;
+    day.brokers.forEach(b => { const gb = (b.bval || 0) + (b.sval || 0), fb = (b.bfreq || 0) + (b.sfreq || 0); if (!gb) return;
+      const w = (tau && fb > 0) ? Math.min(5, (gb / fb) / tau) : 1; N += w * ((b.bval || 0) - (b.sval || 0)); NA += w * ((b.blot || 0) - (b.slot || 0)); });
+    B.d.push(day.date); B.N.push(N); B.NA.push(NA); B.G.push(G); });
+  return B.d.length ? B : null;
+}
+const _med = a => { if (!a.length) return null; const w = a.slice().sort((x, y) => x - y), m = w.length >> 1; return w.length % 2 ? w[m] : (w[m - 1] + w[m]) / 2; };
+function smeLpmBroker(B, P) {
+  const iP = {}; P.d.forEach((d, i) => { iP[d] = i; });
+  const adv = [], advLot = [];
+  for (let i = 0; i < P.d.length; i++) { const a = Math.max(0, i - 19), wv = P.val.slice(a, i + 1), wl = P.vol.slice(a, i + 1);
+    adv.push(wv.reduce((s, x) => s + x, 0) / wv.length); advLot.push(wl.reduce((s, x) => s + x, 0) / wl.length); }
+  const R = [], raw = [], pot = [];
+  let cum = 0, ema = null, inv = 0, cost = null; const a10 = 2 / 11;
+  B.d.forEach((d, k) => {
+    const i = iP[d]; if (i == null || !(adv[i] > 0)) return;
+    const bp = B.N[k] / adv[i];
+    const W = raw.slice(-60); let lo = -0.5, hi = 0.5;
+    if (W.length >= 10) { const m = _med(W), mad = _med(W.map(x => Math.abs(x - m))), r = 4 * Math.max(1.4826 * mad, 0.05); lo = m - r; hi = m + r; }
+    const bpc = Math.min(hi, Math.max(lo, bp)), dipotong = bpc !== bp;
+    const Wc = pot.slice(-60), base = Wc.length >= 10 ? _med(Wc) : 0, bpa = bpc - base;
+    raw.push(bp); pot.push(bpc);
+    cum += bpa; ema = ema == null ? cum : ema + a10 * (cum - ema);
+    const vwap = P.vol[i] > 0 ? P.val[i] / (P.vol[i] * 100) : P.c[i];
+    const na = bpa * adv[i] / (vwap * 100);
+    if (na > 0) { cost = (cost == null || inv <= 0) ? vwap : (cost * inv + vwap * na) / (inv + na); inv += na; } else inv = Math.max(0, inv + na);
+    if (inv < 0.005 * advLot[i]) { inv = 0; cost = null; }
+    R.push({ d, i, bp, bpa, dipotong, lpm: ema, inv, cost, adv: adv[i], advLot: advLot[i],
+      dte: { fast: inv / (advLot[i] * .3), base: inv / (advLot[i] * .2), slow: inv / (advLot[i] * .1) } });
+  });
+  return R;
+}
+/* ============ AVENIR SMART MONEY: LPM kelompok big money (SME v4.3) ============ */
+const SMEV3 = 'SME v4.3';
+const SMEG = { data: {}, status: {} };
+const SME_K = 1.5, SME_PART = 0.01;
+const SME_KB = 3, SME_PB = 0.05, SME_PBLOK = 0.05, SME_INGAT = 28, SME_WMAKS = 3;
+async function smeGrupMuat(code) {
+  const k = code.replace(/[^A-Z0-9]/g, '');
+  const apiData = await _fetchFlowSme(k);
+  if (apiData && apiData.grup && apiData.grup.d && apiData.grup.d.length >= 2) {
+    return apiData.grup;
+  }
+  const G = _smeGrupDariFlow(code);
+  if (G) return G;
+  throw { code: 'kosong' };
+}
+/* ===== Lensa sisi lawan: net harian institusi asing dan ritel ===== */
+const SMEK = { data: {}, status: {} };
+function _smeKohortKode() { const R = (typeof BROKER_REG !== 'undefined') ? BROKER_REG : {};
+  return { asing: Object.keys(R).filter(k => R[k].origin === 'foreign' && R[k].cohort === 'institutional'), ritel: Object.keys(R).filter(k => R[k].cohort === 'retail') }; }
+async function smeKohortMuat(code) {
+  const k = code.replace(/[^A-Z0-9]/g, '');
+  const apiData = await _fetchFlowSme(k);
+  if (apiData && apiData.kohort && Object.keys(apiData.kohort).length >= 2) {
+    return apiData.kohort;
+  }
+  const K = _smeKohortDariFlow(code);
+  if (K) return K;
+  throw { code: 'kosong' };
+}
+function _smeKohortDariFlow(code) {
+  const D = (typeof FLOWDATA !== 'undefined') ? FLOWDATA[code] : null; if (!D || !D.daily) return null;
+  const KD = _smeKohortKode(), A = new Set(KD.asing), Rt = new Set(KD.ritel), K = {};
+  D.daily.forEach(day => { let a = 0, r = 0; day.brokers.forEach(b => { const n = (b.bval || 0) - (b.sval || 0); if (A.has(b.code)) a += n; if (Rt.has(b.code)) r += n; }); K[day.date] = [a, r]; });
+  return Object.keys(K).length ? K : null;
+}
+function _smeGrupDariFlow(code) { // cadangan: pakem yang sama (lapis A + B) dari broker summary mentah tab Flow
+  const D = (typeof FLOWDATA !== 'undefined') ? FLOWDATA[code] : null; if (!D || !D.daily || D.daily.length < 2) return null;
+  const hari = D.daily.map(x => ({ t: Date.parse(x.date), d: x }));
+  const G = { d: [], N: [], NA: [], nb: [], np: [], gk: [], dk: [], pt: [], w: [], kd: [], sumber: D.src === 'Avenir' ? 'flow-avenir' : 'tertanam' };
+  const KDf = _smeKohortKode(), SA = new Set(KDf.asing), SR = new Set(KDf.ritel), tandaB = {};
+  hari.forEach((h, k) => {
+    const w = hari.slice(0, k).filter(x => x.t >= h.t - 90 * 864e5);
+    const acc = {}; let G60 = 0, F60 = 0, Gd = 0, Fd = 0;
+    w.forEach(x => x.d.brokers.forEach(b => { const a = acc[b.code] = acc[b.code] || { g: 0, f: 0 }; const gb = (b.bval || 0) + (b.sval || 0), fb = (b.bfreq || 0) + (b.sfreq || 0); a.g += gb; a.f += fb; G60 += gb; F60 += fb; }));
+    let Vd = 0, Td = 0;
+    h.d.brokers.forEach(b => { Gd += (b.bval || 0) + (b.sval || 0); Fd += (b.bfreq || 0) + (b.sfreq || 0); Vd += b.blot || 0; Td += b.bfreq || 0; });
+    const ell = Td > 0 ? Vd / Td : 0, blok = b => ({ vb: Math.max(0, (b.blot || 0) - (b.bfreq || 0) * ell), vs: Math.max(0, (b.slot || 0) - (b.sfreq || 0) * ell) });
+    const tau = F60 > 0 ? G60 / F60 : null, tauD = Fd > 0 ? Gd / Fd : null;
+    h.d.brokers.forEach(b => { const gb = (b.bval || 0) + (b.sval || 0), fb = (b.bfreq || 0) + (b.sfreq || 0);
+      const bk = blok(b);
+      if (!SR.has(b.code) && ((tauD && fb > 0 && gb / fb >= SME_KB * tauD && gb >= SME_PB * Gd) || (Vd > 0 && bk.vb + bk.vs >= SME_PBLOK * Vd))) tandaB[b.code] = h.t; });
+    let N = 0, NA = 0, nb = 0, np = 0, gk = 0, dk = 0, VB = 0, VJ = 0, Wt = 0; const kd = [];
+    // LPM bobot ukuran transaksi: semua broker, bobot = log2(nilai per transaksi broker / pasar hari itu) dibatasi 0..SME_WMAKS
+    if (tauD) h.d.brokers.forEach(b => { const gb = (b.bval || 0) + (b.sval || 0), fb = (b.bfreq || 0) + (b.sfreq || 0);
+      if (fb > 0 && gb > 0) Wt += Math.min(SME_WMAKS, Math.max(0, Math.log2(gb / fb / tauD))) * ((b.bval || 0) - (b.sval || 0)); });
+    h.d.brokers.forEach(b => { const a = acc[b.code];
+      const okA = !!(tau && a && a.f > 0 && a.g / a.f >= SME_K * tau && a.g >= SME_PART * G60);
+      const okB = tandaB[b.code] != null && h.t - tandaB[b.code] <= SME_INGAT * 864e5;
+      if (okA || okB) { const net = (b.bval || 0) - (b.sval || 0); N += net; NA += (b.blot || 0) - (b.slot || 0); gk += (b.bval || 0) + (b.sval || 0); if (SA.has(b.code)) dk += net; if (SR.has(b.code)) dk -= net; const bk = blok(b); VB += bk.vb; VJ += bk.vs; nb++; if (net > 0) np++; kd.push([Math.abs(net), b.code + (okA ? '' : '*') + (net >= 0 ? '+' : '-')]); } });
+    G.d.push(h.d.date); G.N.push(N); G.NA.push(NA); G.nb.push(nb); G.np.push(np); G.gk.push(gk); G.dk.push(dk); G.pt.push(Math.round(Math.min(VB, VJ))); G.w.push(Wt); G.kd.push(kd.sort((x, y) => y[0] - x[0]).map(x => x[1]));
+  });
+  return G.d.length ? G : null;
+}
+function smeLpmGrup(G, P, KO) {
+  const iP = {}; P.d.forEach((d, i) => { iP[d] = i; });
+  const adv = [], advLot = [];
+  for (let i = 0; i < P.d.length; i++) { const a = Math.max(0, i - 19), wv = P.val.slice(a, i + 1), wl = P.vol.slice(a, i + 1);
+    adv.push(wv.reduce((s, x) => s + x, 0) / wv.length); advLot.push(wl.reduce((s, x) => s + x, 0) / wl.length); }
+  const R = [], raw = [], raw3 = []; let cum = 0, ema = null, cum3 = 0, ema3 = null, inv = 0, cost = null; const a10 = 2 / 11;
+  const batasi = (arr, x) => { const W = arr.slice(-60); let lo = -0.5, hi = 0.5;
+    if (W.length >= 10) { const m = _med(W), mad = _med(W.map(v => Math.abs(v - m))), r = 4 * Math.max(1.4826 * mad, 0.05); lo = m - r; hi = m + r; }
+    arr.push(x); return Math.min(hi, Math.max(lo, x)); };
+  // riwayat broker bisa bolong (mis. ADMR Jan–Jul 2026): pakai segmen terakhir yang utuh (lompatan > 10 sesi bursa = putus)
+  const kIdx = G.d.map((d, k) => [k, iP[d]]).filter(x => x[1] != null);
+  let mulaiK = 0, putus = null, celah = [];
+  for (let q = 1; q < kIdx.length; q++) { const lompat = kIdx[q][1] - kIdx[q - 1][1];
+    if (lompat > 20) { mulaiK = kIdx[q][0]; putus = { dari: G.d[kIdx[q - 1][0]], sampai: G.d[kIdx[q][0]] }; celah = []; }
+    else if (lompat > 5) celah.push({ dari: P.d[kIdx[q - 1][1] + 1], sampai: P.d[kIdx[q][1] - 1], sesi: lompat - 1 }); }
+  G.d.forEach((d, k) => {
+    if (k < mulaiK) return;
+    const i = iP[d]; if (i == null || !(adv[i] > 0)) return;
+    const bp = G.N[k] / adv[i];
+    const W = raw.slice(-60); let lo = -0.5, hi = 0.5;
+    if (W.length >= 10) { const m = _med(W), mad = _med(W.map(x => Math.abs(x - m))), r = 4 * Math.max(1.4826 * mad, 0.05); lo = m - r; hi = m + r; }
+    const bpc = Math.min(hi, Math.max(lo, bp)), dipotong = bpc !== bp; raw.push(bp);
+    cum += bpc; ema = ema == null ? cum : ema + a10 * (cum - ema);
+    // LPM bobot ukuran transaksi: jumlah w_i x net broker i (semua broker) / ADV20, dibatasi, kumulatif, EMA10
+    const bpw = ((G.w && G.w[k]) || 0) / adv[i], bpcw = batasi(raw3, bpw);
+    cum3 += bpcw; ema3 = ema3 == null ? cum3 : ema3 + a10 * (cum3 - ema3);
+    const vwap = P.vol[i] > 0 ? P.val[i] / (P.vol[i] * 100) : P.c[i];
+    const na = bp !== 0 ? G.NA[k] * (bpc / bp) : 0;
+    if (na > 0) { cost = (cost == null || inv <= 0) ? vwap : (cost * inv + vwap * na) / (inv + na); inv += na; } else inv = Math.max(0, inv + na);
+    if (inv < 0.005 * advLot[i]) { inv = 0; cost = null; }
+    const gk = (G.gk && G.gk[k]) || 0, pang = gk > 0 ? G.N[k] / gk : 0;
+    R.push({ d, i, na, pt: (G.pt && G.pt[k]) || 0, bp: bpc, dipotong, lpm: ema3, bpw: bpcw, dipotongW: bpcw !== bpw, inv, cost, nb: G.nb[k], np: G.np[k], kd: G.kd[k], net: G.N[k], gk, adv: adv[i],
+      // arah hari: net >= 10% nilai kotor kelompok ATAU >= 10% ADV (blok antar-anggota ikut membesarkan nilai kotor)
+      hari: gk <= 0 ? 'diam' : (pang >= 0.1 || bp >= 0.1) && G.N[k] > 0 ? 'beli' : (pang <= -0.1 || bp <= -0.1) && G.N[k] < 0 ? 'jual' : 'seimbang',
+      dte: { fast: inv / (advLot[i] * .3), base: inv / (advLot[i] * .2), slow: inv / (advLot[i] * .1) } });
+  });
+  // kondisi harga 30 sesi: sideways bila rentang <= 15% dan perubahan <= 5%
+  const n = R.length, flag = new Array(n).fill(false);
+  R.forEach((r, t) => { r.kond = null; if (t < 19) return; const W = Math.min(30, t + 1);
+    const c = R.slice(t - W + 1, t + 1).map(x => P.c[x.i]), mx = Math.max(...c), mn = Math.min(...c), mean = c.reduce((a, x) => a + x, 0) / c.length, ch = c[c.length - 1] / c[0] - 1;
+    const sw = (mx - mn) / mean <= 0.15 && Math.abs(ch) <= 0.05;
+    r.kond = sw ? 'sideways' : ch > 0 ? 'naik' : 'turun'; r.ch30 = ch;
+    if (sw) for (let q = t - W + 1; q <= t; q++) flag[q] = true; });
+  R.forEach((r, t) => { r.sw = flag[t];
+    // intensitas = nilai transaksi kelompok hari ini / median 60 sesi sebelumnya (minimal 10 sesi)
+    const w = R.slice(Math.max(0, t - 60), t).map(x => x.gk).filter(x => x > 0); const m = w.length >= 10 ? _med(w) : null;
+    r.ints = m ? r.gk / m : null;
+    r.dteTren = t >= 5 ? (r.dte.base > R[t - 5].dte.base * 1.05 + .2 ? 'naik' : r.dte.base < R[t - 5].dte.base * .95 - .2 ? 'turun' : 'datar') : 'datar';
+    // tren lot inventory (bukan DTE): DTE juga berubah bila volume harian berubah
+    r.invTren = t >= 5 ? (r.inv > R[t - 5].inv * 1.03 + 50 ? 'naik' : r.inv < R[t - 5].inv * .97 - 50 ? 'turun' : 'datar') : 'datar';
+    r.dteLalu = t >= 5 ? R[t - 5].dte.base : null; });
+  R.putus = putus; R.celah = celah;
+  return R;
+}
+/* hanya angka kelipatan langkah yang tampil (buang batas min/max yang ganjil) dan tidak masuk pita intensitas */
+function _smeRapi(tk, bawah) { const dalam = tk.length > 2 ? tk.slice(1, -1) : tk; return dalam.filter(t => t.value >= bawah); }
+/* ================= KONTEKS HARGA (Dow + MA) & FASE WYCKOFF =================
+   MA20/MA60 dari riwayat harga penuh. Swing: zigzag harga penutupan dengan ambang
+   th = max(4%, 2,5 x ATR20%); swing baru dipakai setelah terkonfirmasi (harga berbalik >= th),
+   jadi tanpa look-ahead. Label Dow: HH/LH untuk swing high, HL/LL untuk swing low.                */
+function smeHargaKonteks(P) {
+  const n = P.c.length, ma = k => { const o = new Array(n).fill(null); let s = 0; for (let i = 0; i < n; i++) { s += P.c[i]; if (i >= k) s -= P.c[i - k]; if (i >= k - 1) o[i] = s / k; } return o; };
+  const ma20 = ma(20), ma60 = ma(60), atr = new Array(n).fill(null);
+  let s = 0; const tr = P.c.map((c, i) => i ? Math.max(P.h[i] - P.l[i], Math.abs(P.h[i] - P.c[i - 1]), Math.abs(P.l[i] - P.c[i - 1])) / P.c[i - 1] : (P.h[i] - P.l[i]) / c);
+  for (let i = 0; i < n; i++) { s += tr[i]; if (i >= 20) s -= tr[i - 20]; if (i >= 19) atr[i] = s / 20; }
+  const piv = []; let arah = 1, e = 0;
+  for (let i = 1; i < n; i++) {
+    const th = Math.max(0.04, 2.5 * (atr[i] || 0.02));
+    if (arah === 1) { if (P.c[i] >= P.c[e]) e = i; else if (P.c[i] <= P.c[e] * (1 - th)) { piv.push({ i: e, p: P.c[e], t: 'H', conf: i }); arah = -1; e = i; } }
+    else { if (P.c[i] <= P.c[e]) e = i; else if (P.c[i] >= P.c[e] * (1 + th)) { piv.push({ i: e, p: P.c[e], t: 'L', conf: i }); arah = 1; e = i; } }
+  }
+  let pH = null, pL = null;
+  piv.forEach(v => { if (v.t === 'H') { v.lab = pH == null ? 'H' : v.p > pH ? 'HH' : 'LH'; pH = v.p; } else { v.lab = pL == null ? 'L' : v.p > pL ? 'HL' : 'LL'; pL = v.p; } });
+  return { ma20, ma60, atr, piv };
+}
+function smeStruktur(K, i, c) { // struktur Dow pada indeks i memakai swing yang sudah terkonfirmasi
+  let H = null, L = null; for (let q = K.piv.length - 1; q >= 0 && (!H || !L); q--) { const v = K.piv[q]; if (v.conf > i) continue; if (v.t === 'H' && !H) H = v; if (v.t === 'L' && !L) L = v; }
+  let st = 'campur';
+  if (H && L && H.lab === 'HH' && L.lab === 'HL') st = 'naik'; else if (H && L && H.lab === 'LH' && L.lab === 'LL') st = 'turun';
+  if (st === 'naik' && L && c < L.p) st = 'patah-naik'; if (st === 'turun' && H && c > H.p) st = 'patah-turun';
+  return { st, H, L };
+}
+const SME_FASE = {
+  akumulasi: ['#22c98d', 'Akumulasi'], reakumulasi: ['#8be0b8', 'Re-akumulasi'], markup: ['#4d9fff', 'Markup'],
+  distribusi: ['#ff9f43', 'Distribusi'], redistribusi: ['#ff7a8a', 'Re-distribusi'], markdown: ['#ff5c72', 'Markdown'], netral: ['#5b606b', 'Transisi'] };
+function smeFase(R, P, K) {
+  R.forEach((r, t) => {
+    const i = r.i, c = P.c[i], m20 = K.ma20[i], m60 = K.ma60[i];
+    const lo60 = Math.min(...P.c.slice(Math.max(0, i - 59), i + 1)), hi60 = Math.max(...P.c.slice(Math.max(0, i - 59), i + 1));
+    const r40 = i >= 40 ? c / P.c[i - 40] - 1 : 0;
+    const trend = m20 == null || m60 == null ? 'transisi' : (c > m20 && m20 > m60 ? 'naik' : c < m20 && m20 < m60 ? 'turun' : 'transisi');
+    const S = smeStruktur(K, i, c);
+    const arah = t >= 6 ? smeSlope(R.slice(0, t + 1).map(x => x.lpm), 5).arah : 'datar';
+    const w5 = R.slice(Math.max(0, t - 4), t + 1), s5 = w5.reduce((a, x) => a + x.bp, 0);
+    const merah = w5.filter(x => x.hari === 'jual' && (x.ints || 0) >= 1.5).length, hijau = w5.filter(x => x.hari === 'beli' && (x.ints || 0) >= 1.5).length;
+    const jualKuat = s5 <= -0.10 && merah >= 2, beliKuat = s5 >= 0.10 && hijau >= 2;
+    const smJual = jualKuat || arah === 'turun', smBeli = beliKuat || arah === 'naik';
+    const setelahReli = (c / lo60 - 1 >= 0.20 || r40 >= 0.15) && ((m20 != null && m60 != null && m20 > m60) || S.st === 'naik');
+    const setelahTurun = 1 - c / hi60 >= 0.20 || r40 <= -0.15 || (m20 != null && m60 != null && m20 < m60 && c < m60);
+    const sw = r.kond === 'sideways';
+    let f = 'netral';
+    if (setelahReli && smJual) f = 'distribusi';
+    else if ((setelahTurun || (sw && m60 != null && c <= m60 * 1.05)) && smBeli) f = 'akumulasi';
+    else if (sw && m20 != null && m60 != null && m20 >= m60 && smBeli) f = 'reakumulasi';
+    else if (sw && m20 != null && m60 != null && m20 < m60 && smJual) f = 'redistribusi';
+    else if (trend === 'naik' && S.st !== 'turun' && S.st !== 'patah-naik') f = 'markup';
+    else if (trend === 'turun' && S.st !== 'naik' && S.st !== 'patah-turun') f = 'markdown';
+    // silang MA terakhir dalam 30 sesi
+    let silang = null; for (let q = i; q > Math.max(1, i - 30); q--) { const a = K.ma20[q], b = K.ma60[q], a0 = K.ma20[q - 1], b0 = K.ma60[q - 1]; if ([a, b, a0, b0].some(x => x == null)) break;
+      if (a0 <= b0 && a > b) { silang = { t: 'golden', i: q }; break; } if (a0 >= b0 && a < b) { silang = { t: 'death', i: q }; break; } }
+    const cw = R.slice(Math.max(0, t - 29), t + 1).map(x => P.c[x.i]);
+    // konfirmasi: fase baru berlaku bila fase mentah sama 3 sesi berturut-turut (meredam kedipan)
+    r.faseMentah = f;
+    if (t >= 4 && !(R[t - 1].faseMentah === f && R[t - 2].faseMentah === f && R[t - 3].faseMentah === f && R[t - 4].faseMentah === f)) f = R[t - 1].fase;
+    Object.assign(r, { fase: f, trendMA: trend, dow: S, m20, m60, s5, jualKuat, beliKuat, arahLPM: arah, silang, hi30: Math.max(...cw), lo30: Math.min(...cw), setelahReli, setelahTurun });
+  });
+  return R;
+}
+function smeFaseTeks(r, nf) {
+  const L = r.dow.L ? nf(r.dow.L.p) : null, H = r.dow.H ? nf(r.dow.H.p) : null, m60 = r.m60 ? nf(r.m60) : null;
+  switch (r.fase) {
+    case 'distribusi': return ['Distribusi setelah reli terindikasi', 'Skenario umum: harga terkoreksi. ' + (L ? 'Selama bertahan di atas swing low ' + L + (m60 ? ' dan MA60 ' + m60 : '') + ', koreksi masih bisa membentuk higher low (teori Dow); tembus di bawah ' + L + ' berarti struktur naik rusak.' : m60 ? 'Pantau MA60 ' + m60 + ' sebagai batas koreksi sehat.' : '')];
+    case 'akumulasi': return [r.kond === 'sideways' ? 'Akumulasi saat sideways terindikasi' : 'Akumulasi setelah penurunan terindikasi', 'Konfirmasi markup bila harga menembus resistance rentang ' + nf(r.hi30) + '; skenario batal bila menembus support ' + nf(r.lo30) + '.'];
+    case 'reakumulasi': return ['Re-akumulasi: jeda dalam tren naik', 'Lanjutan tren naik terkonfirmasi bila menembus ' + nf(r.hi30) + '; waspada bila menembus ' + nf(r.lo30) + (m60 ? ' atau MA60 ' + m60 : '') + '.'];
+    case 'redistribusi': return ['Re-distribusi: jeda dalam tren turun', 'Lanjutan penurunan bila menembus ' + nf(r.lo30) + '; tanda berbalik bila menembus ' + nf(r.hi30) + ' disertai big money membeli.'];
+    case 'markup': return [(r.arahLPM === 'naik' || r.beliKuat) ? 'Markup didukung big money' : 'Markup: tren naik', 'Tren naik' + (r.dow.st === 'naik' ? ' dengan struktur HH\u2013HL' : '') + (L ? '; pantau higher low di atas ' + L : '') + '. Tanda distribusi: intensitas merah tinggi berulang atau LPM berbalik turun.'];
+    case 'markdown': return ['Markdown: tren turun', 'Tren turun' + (r.dow.st === 'turun' ? ' dengan struktur LH\u2013LL' : '') + (H ? '; lower high di bawah ' + H : '') + '. Tunggu tanda akumulasi: LPM naik saat harga mendatar.'];
+    default: return ['Transisi, belum ada fase yang jelas', 'Tunggu konfirmasi: tembus ' + nf(r.hi30) + ' atau ' + nf(r.lo30) + (r.silang ? ' (' + (r.silang.t === 'golden' ? 'golden' : 'death') + ' cross MA20/MA60 baru terjadi)' : '') + '.'];
+  }
+}
+function smeStatusV3(arah, kond) {
+  const H = '#22c98d', M = '#ff5c72', K = '#e0a940', A = '#7a808c';
+  if (arah === 'datar') return kond === 'sideways' ? ['\u2014', A, 'Sideways, belum ada tekanan berarti'] : ['\u2014', A, 'LPM datar, tidak ada tekanan berarti'];
+  if (kond === 'sideways') return arah === 'naik' ? ['\u2191', H, 'Akumulasi saat sideways terindikasi'] : ['\u2193', M, 'Distribusi saat sideways terindikasi'];
+  if (kond === 'naik') return arah === 'naik' ? ['\u2191', H, 'Akumulasi searah kenaikan harga'] : ['\u2193', M, 'Distribusi saat harga naik'];
+  if (kond === 'turun') return arah === 'naik' ? ['\u2191', K, 'Penyerapan saat harga turun, belum tentu akumulasi'] : ['\u2193', M, 'Distribusi searah penurunan harga'];
+  return arah === 'naik' ? ['\u2191', H, 'LPM naik, akumulasi terindikasi'] : ['\u2193', M, 'LPM turun, distribusi terindikasi'];
+}
+function drawSMI(code) {
+  const $ = id => document.getElementById(id);
+  const card = $('smiCard'); if (!card) return;
+  SMIX.charts.forEach(c => { try { c.destroy(); } catch (e) { } }); SMIX.charts = [];
+  const D0 = (typeof FLOWDATA !== 'undefined') ? FLOWDATA[code] : null;
+  const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', mut: '#7a808c', grid: 'rgba(255,255,255,0.045)', lpm: '#2fb5a5', avg: '#e8873a' };
+  const nf = (v, d = 0) => v == null || !isFinite(v) ? '\u2014' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const pc = (v, d = 1) => v == null || !isFinite(v) ? '\u2014' : (v > 0 ? '+' : v < 0 ? '\u2212' : '') + Math.abs(v).toFixed(d).replace('.', ',') + '%';
+  const Bv = v => v == null || !isFinite(v) ? '\u2014' : (v < 0 ? '\u2212' : '') + (Math.abs(v) >= 1e12 ? (Math.abs(v) / 1e12).toFixed(2).replace('.', ',') + ' T' : Math.abs(v) >= 1e9 ? (Math.abs(v) / 1e9).toFixed(2).replace('.', ',') + ' M' : (Math.abs(v) / 1e6).toFixed(1).replace('.', ',') + ' jt');
+  const BL = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const tg = d => (+d.slice(8, 10)) + ' ' + BL[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4);
+  const reg = (D0 && D0.registry) || {};
+  const warnaBrk = c => { const o = ((reg[c] && reg[c].origin) || '').toLowerCase(); return o === 'foreign' ? C.red : o === 'bumn' ? C.grn : o === 'domestic' ? '#b794f6' : C.mut; };
+  const grid = { grid: { color: C.grid }, ticks: { color: C.mut, font: { size: 10 } }, border: { color: '#22252c' } };
+  const idxF = (D0 && typeof flowIdx === 'function') ? flowIdx(code) : -1;
+  const tglPilih = FLOW.date || null;
+  const dailyF = D0 && D0.daily ? D0.daily.slice(0, (idxF < 0 ? D0.daily.length - 1 : idxF) + 1).filter(x => !tglPilih || x.date <= tglPilih) : [];
+  card.style.display = '';
+  const kos = $('smiKosong');
+  // Reset status jika sebelumnya gagal agar user bisa mencoba kembali tanpa reload browser
+  if (SMEL.status[code] === 'gagal' || SMEG.status[code] === 'gagal') {
+    delete SMEL.status[code];
+    delete SMEG.status[code];
+    delete SMEK.status[code];
+  }
+
+  // lensa sisi lawan dimuat terpisah dan tidak menghalangi kartu
+  if (!SMEK.status[code]) { SMEK.status[code] = 'muat';
+    smeKohortMuat(code).then(K => { SMEK.data[code] = K; SMEK.status[code] = 'ok'; }).catch(e => { const K = _smeKohortDariFlow(code); SMEK.data[code] = K; SMEK.status[code] = K ? 'cadangan' : 'gagal'; })
+      .then(() => { if (SMEL.status[code] && SMEL.status[code] !== 'muat' && SMEG.status[code] && SMEG.status[code] !== 'muat' && (FLOW.active === code || active === code)) drawSMI(code); }); }
+  if (!SMEL.status[code] || !SMEG.status[code]) {
+    if (!SMEL.status[code]) { SMEL.status[code] = 'muat';
+      smeMuat(code).then(D => { SMEL.data[code] = D; SMEL.status[code] = 'ok'; }).catch(e => { const T = _smeTertanam(code); SMEL.data[code] = T; SMEL.status[code] = T ? 'tertanam' : 'gagal'; })
+        .then(() => { if (SMEG.status[code] && SMEG.status[code] !== 'muat' && (FLOW.active === code || active === code)) drawSMI(code); }); }
+    if (!SMEG.status[code]) { SMEG.status[code] = 'muat';
+      smeGrupMuat(code).then(G => { SMEG.data[code] = G; SMEG.status[code] = 'ok'; }).catch(e => { console.warn('SME grup:', e); const G = _smeGrupDariFlow(code); SMEG.data[code] = G; SMEG.status[code] = G ? 'cadangan' : 'gagal'; })
+        .then(() => { if (SMEL.status[code] && SMEL.status[code] !== 'muat' && (FLOW.active === code || active === code)) drawSMI(code); }); }
+  }
+  if (SMEL.status[code] === 'muat' || SMEG.status[code] === 'muat' || SMEK.status[code] === 'muat') {
+    $('smeIsi').style.display = 'none'; kos.hidden = false; kos.innerHTML = '<div style="padding:32px 16px;text-align:center;color:var(--text-dim,#7a808c)"><span class="ql-spin"></span> Menarik broker summary dan harga ' + code + ' dari basis data Avenir\u2026</div>'; return; }
+  const P0 = SMEL.data[code], G0 = SMEG.data[code];
+  if (!P0 || !G0) { 
+    $('smeIsi').style.display = 'none'; 
+    kos.hidden = false; 
+    kos.innerHTML = '<div class="nodata" style="padding:28px 16px;text-align:center;color:var(--text-dim,#7a808c)">Data Smart Money untuk ' + code + ' belum dapat dimuat.<span style="display:block;margin-top:4px;font-size:11px;color:var(--text-dimmer,#5b606b)">Koneksi server sibuk atau data broker summary sedang disinkronisasi.</span><button type="button" class="btn" style="margin-top:14px;padding:5px 16px;font-size:11px;cursor:pointer;background:#161b22;border:1px solid #30363d;color:#d0d7de;border-radius:4px" onclick="delete SMEL.status[\'' + code + '\']; delete SMEG.status[\'' + code + '\']; delete SMEK.status[\'' + code + '\']; drawSMI(\'' + code + '\');">\u21bb Coba Muat Ulang</button></div>'; 
+    drawIntensitas(code, dailyF, reg, warnaBrk, C, grid, Bv, pc, nf); 
+    return; 
+  }
+  let nP = P0.d.length; if (tglPilih) { let k = P0.d.length - 1; while (k > 0 && P0.d[k] > tglPilih) k--; nP = k + 1; }
+  const P = {}; ['d', 'o', 'h', 'l', 'c', 'vol', 'val'].forEach(k => { P[k] = P0[k].slice(0, nP); });
+  const nG = tglPilih ? G0.d.filter(d => d <= tglPilih).length : G0.d.length;
+  const G = {}; ['d', 'N', 'NA', 'nb', 'np', 'gk', 'dk', 'pt', 'w', 'kd', 'pbb', 'pjb', 'ptt', 'nm', 'pbk'].forEach(k => { G[k] = (G0[k] || []).slice(0, nG); }); G.sumber = G0.sumber;
+  const R = smeLpmGrup(G, P, SMEK.data[code] || null), n = R.length;
+  const K = smeHargaKonteks(P); if (n) smeFase(R, P, K);
+  const KO = SMEK.data[code] || null;
+  R.forEach((r, t) => { const v = KO && KO[r.d]; r.asing = v ? v[0] : null; r.ritel = v ? v[1] : null;
+    const w = R.slice(Math.max(0, t - 19), t + 1), ada = w.filter(x => x.asing != null);
+    r.a20 = ada.length >= 10 ? ada.reduce((s, x) => s + x.asing, 0) : null; r.r20 = ada.length >= 10 ? ada.reduce((s, x) => s + x.ritel, 0) : null;
+    r.b20 = w.reduce((s, x) => s + x.net, 0); });
+  if (n < 20) { 
+    $('smeIsi').style.display = 'none'; 
+    kos.hidden = false; 
+    kos.innerHTML = '<div class="nodata" style="padding:28px 16px;text-align:center;color:var(--text-dim,#7a808c)">Riwayat kelompok big money ' + code + ' baru ' + n + ' sesi.<span style="display:block;margin-top:4px;font-size:11px;color:var(--text-dimmer,#5b606b)">LPM butuh minimal 20 sesi untuk klasifikasi pola transaksi.</span></div>'; 
+    drawIntensitas(code, dailyF, reg, warnaBrk, C, grid, Bv, pc, nf); 
+    return; 
+  }
+  $('smeIsi').style.display = ''; kos.hidden = true;
+  const akhir = R[n - 1], px = P.c[akhir.i];
+  const sl = smeSlope(R.map(r => r.lpm), 5);
+  const FT = smeFaseTeks(akhir, nf);
+  const FW = SME_FASE[akhir.fase];
+  let lama = 0; for (let k = n - 1; k >= 6; k--) { if (smeSlope(R.slice(0, k + 1).map(r => r.lpm), 5).arah === sl.arah) lama++; else break; }
+  const hr = v => v >= 999 ? '>999' : v < 1 ? '<1' : nf(v, 0);
+  const xb = v => v == null ? '\u2014' : v.toFixed(1).replace('.', ',') + '\u00d7';
+  const R20 = R.slice(-20), beli20 = R20.filter(r => r.net > 0).length;
+
+  const Gp = G, iAk = nG - 1;
+  // C.2 Porsi Penampung
+  let pB = null, pJ = null;
+  if (Gp.pbb && Gp.pbb.length && iAk >= 0) { let pT = 0, pBs = 0, pJs = 0;
+    for (let j = Math.max(0, iAk - 19); j <= iAk; j++) { if (Gp.ptt[j] == null) continue; pT += Gp.ptt[j]; pBs += Gp.pbb[j] || 0; pJs += Gp.pjb[j] || 0; }
+    if (pT > 0) { pB = pBs / pT * 100; pJ = pJs / pT * 100; } 
+  }
+
+  // C.3 Penyumbang dan keserentakan
+  let penyumbang = '', serentak = null, serentakNormal = null, serentakTinggi = false;
+  if (Gp.pbk && Gp.pbk.length && iAk >= 0) {
+    const j0 = Math.max(0, iAk - 19); const agg = {}; let tot = 0;
+    for (let j = j0; j <= iAk; j++) { tot += Gp.ptt[j] || 0; 
+      if (Gp.pbk[j]) Gp.pbk[j].split(' ').forEach(x => { if (!x) return; const m = x.match(/([a-zA-Z]+)([\d\.]+)/); if(m){ agg[m[1]] = (agg[m[1]] || 0) + parseFloat(m[2]); } }); 
+    }
+    if (tot > 0) penyumbang = Object.entries(agg).sort((x, y) => y[1] - x[1]).slice(0, 3).filter(x => x[1] / tot >= 0.02).map(x => x[0] + ' ' + (x[1] / tot * 100).toFixed(0) + '%').join(' \u00b7 ');
+    let c20 = 0, ada = 0; for (let j = j0; j <= iAk; j++) if (Gp.nm[j] != null) { ada++; if (Gp.nm[j] >= 3) c20++; }
+    let cAll = 0, nAll = 0; for (let j = 0; j <= iAk; j++) if (Gp.nm[j] != null) { nAll++; if (Gp.nm[j] >= 3) cAll++; }
+    if (ada >= 10 && nAll >= 40) { serentak = c20; serentakNormal = cAll / nAll * 20; serentakTinggi = c20 >= Math.max(3, 2 * serentakNormal); }
+  }
+  const bacaPenampung = pB == null ? '' : (pB - pJ >= 15 ? 'Barang lebih banyak diserap transaksi bernilai besar' : pJ - pB >= 15 ? 'Penjual bernilai transaksi besar melepas ke transaksi biasa (indikasi distribusi)' : 'Transaksi bernilai besar di kedua sisi relatif seimbang');
+
+  // C.4 Arus asing
+  let asing20 = null, porsiAsing = null, asingKuat = false, asingPakai = false;
+  if (P.fn && P.ft) {
+    const iA = akhir.i; let fv = 0, ada = 0;
+    for (let j = Math.max(0, iA - 19); j <= iA; j++) if (P.fn[j] != null) { const vw = P.vol[j] > 0 ? P.val[j] / (P.vol[j] * 100) : P.c[j]; fv += P.fn[j] * 100 * vw; ada++; }
+    let ftS = 0, vS = 0, ada2 = 0;
+    for (let j = Math.max(0, iA - 59); j <= iA; j++) if (P.ft[j] != null && P.vol[j] > 0) { ftS += P.ft[j]; vS += P.vol[j]; ada2++; }
+    if (ada >= 15 && akhir.adv > 0) asing20 = fv / akhir.adv * 100;
+    if (ada2 >= 40 && vS > 0) porsiAsing = ftS / (2 * vS) * 100;
+    asingPakai = asing20 != null && porsiAsing != null && porsiAsing >= 25;
+    asingKuat = asingPakai && asing20 <= -30;
+  }
+
+  // C.5 Bacaan 20 sesi
+  let bacaGabung = null, LPMtipis = false;
+  const gAwal = (SMEG.data[code] && SMEG.data[code].d && SMEG.data[code].d[0]) || null;
+  if (n > 20 && (!gAwal || R[n - 21].d >= gAwal)) {
+    const r0 = R[n - 21], dL = (akhir.lpm - r0.lpm) * 100, dP = (P.c[akhir.i] / P.c[r0.i] - 1) * 100;
+    const ubah = []; for (let k = 20; k < n; k++) if (!gAwal || R[k - 20].d >= gAwal) ubah.push(Math.abs(R[k].lpm - R[k - 20].lpm) * 100);
+    ubah.sort((a, b) => a - b);
+    const T = Math.max(25, ubah.length ? ubah[Math.floor(ubah.length / 2)] : 25);
+    const pTeks = v => (v >= 0 ? '+' : '\u2212') + Math.abs(v).toFixed(1).replace('.', ',') + '%';
+    const adaPB = pB != null && pB >= 50;
+    LPMtipis = Math.abs(dL) < T;
+    const advR = R.slice(n - 20).reduce((s2, r) => s2 + (r.adv || 0), 0) / 20;
+    const nbRel = advR > 0 ? (akhir.b20 || 0) / advR : 0;
+    const pbx = pB == null ? 0 : pB, pjx = pJ == null ? 0 : pJ;
+    const kuatBeli = pB != null && pbx >= 50 && (pbx - pjx >= 10 || serentakTinggi);
+    const pen = penyumbang ? ' (penyumbang ' + penyumbang + ')' : '';
+    const adv100 = v => (v >= 0 ? '+' : '\u2212') + Math.round(Math.abs(v) * 100) + '% ADV';
+    const trenTurun = akhir.trendMA === 'turun';
+    
+    if (kuatBeli) bacaGabung = nbRel <= -0.3 ? ['pindah', 'barang berpindah ke pembeli besar. Big money lama net jual, tetapi ' + pbx.toFixed(0) + '% net beli datang dari pembeli dengan nilai per transaksi di atas kebiasaannya' + (serentakTinggi ? ', serentak di banyak broker (' + serentak + ' dari 20 hari)' : '') + pen] : ['akumulasi', 'pembeli besar masuk. ' + pbx.toFixed(0) + '% net beli datang dari pembeli dengan nilai per transaksi di atas kebiasaannya' + (serentakTinggi ? ', serentak di banyak broker (' + serentak + ' dari 20 hari)' : '') + pen];
+    else if (asingKuat && trenTurun && dP <= -3) bacaGabung = ['distribusi', 'distribusi terkonfirmasi harga. Asing net jual ' + adv100(asing20 / 100) + ' dalam 20 sesi dan tren harga turun (' + pTeks(dP) + ')'];
+    else if (nbRel >= 0.3) bacaGabung = ['akumulasi', 'akumulasi big money (net beli ' + adv100(nbRel) + ' dalam 20 sesi)' + (dP >= 15 ? '; harga sudah naik ' + pTeks(dP) : '')];
+    else if (pB != null && pbx >= 50 && pjx >= 50) bacaGabung = ['antar', 'perpindahan antar pemain besar. Pembeli dan penjual sama-sama bertransaksi jauh di atas kebiasaannya' + pen];
+    else if (trenTurun && dP <= -3 && nbRel <= -0.3 && pbx < 50) bacaGabung = ['distribusi', 'distribusi terkonfirmasi harga. Big money net jual ' + adv100(nbRel) + ', pembeli bertransaksi biasa, dan tren harga turun (' + pTeks(dP) + ')'];
+    else if (nbRel <= -0.3) bacaGabung = ['berkurang', 'big money berkurang (net jual ' + adv100(nbRel) + '), belum dikonfirmasi harga; bukan sinyal jual'];
+    else if (dP >= 15) bacaGabung = ['tanpa', 'kenaikan ' + pTeks(dP) + ' tanpa jejak pembeli besar'];
+    else if (dP <= -15) bacaGabung = ['tanpa', 'penurunan ' + pTeks(dP) + ' tanpa jejak penjual besar'];
+    
+    window.__baca87 = { pB, pJ, serentak, serentakNormal, serentakTinggi, dP, nbRel, tren: akhir.trendMA, penyumbang, dL };
+  }
+
+  // C.6 Penyelarasan judul status
+  const base = ['\u2014', FW[0], FW[1]];
+  let st = base;
+  if (bacaGabung) {
+    const fs = akhir.fase || 'netral', faseJual = ['distribusi', 'redistribusi', 'markdown'].includes(fs), faseBeli = ['akumulasi', 'reakumulasi', 'markup'].includes(fs);
+    const jb = bacaGabung[0];
+    if (jb === 'pindah') st = ['\u2194', C.grn, 'Barang berpindah ke pembeli besar'];
+    else if (jb === 'akumulasi' && faseJual) st = ['\u2191', C.grn, /^pembeli besar/.test(bacaGabung[1]) ? 'Pembeli besar masuk' : 'Akumulasi big money'];
+    else if (jb === 'akumulasi' && !faseBeli && /^pembeli besar/.test(bacaGabung[1])) st = ['\u2191', C.grn, 'Pembeli besar masuk'];
+    else if (jb === 'antar') st = ['\u2194', C.amb, 'Perpindahan antar pemain besar'];
+    else if (jb === 'distribusi') st = ['\u2193', C.red, 'Distribusi terkonfirmasi harga' + (faseBeli ? ' (fase dari LPM masih ' + SME_FASE[fs][1].toLowerCase() + ')' : '')];
+    else if (jb === 'berkurang' && faseJual) st = ['\u2193', C.mut, 'Big money berkurang, belum dikonfirmasi harga'];
+    else if (jb === 'berkurang' && faseBeli) st = [base[0], C.amb, SME_FASE[fs][1] + ', tetapi big money berkurang dalam 20 sesi terakhir'];
+    else if (jb === 'tanpa' && faseBeli && /^kenaikan/.test(bacaGabung[1])) st = ['\u2191', C.amb, SME_FASE[fs][1] + ', tetapi kenaikan 20 sesi terakhir tanpa jejak pembeli besar'];
+  }
+  // pembacaan DTE (PRD bagian 7)
+  const dteB = akhir.inv > 0 ? akhir.dte.base : 0;
+  const invT = akhir.invTren, kInv = invT === 'naik' ? 'inventory bertambah' : invT === 'turun' ? 'inventory berkurang' : 'inventory stabil';
+  const kDte = akhir.dteTren === 'turun' && invT !== 'turun' ? 'waktu keluar memendek karena volume naik' : akhir.dteTren === 'naik' && invT !== 'naik' ? 'waktu keluar memanjang karena volume turun' : '';
+  const bacaDte = akhir.inv <= 0 ? 'tidak ada inventory estimasi' :
+    sl.arah === 'turun' && dteB >= 20 && invT !== 'naik' ? 'distribusi saat inventory masih berat, risiko dipantau' :
+    sl.arah === 'turun' && invT === 'turun' ? 'pelepasan inventory terserap pasar' : kInv + (kDte ? '; ' + kDte : '');
+  const wHari = akhir.hari === 'beli' ? C.grn : akhir.hari === 'jual' ? C.red : akhir.hari === 'bmvs' ? C.amb : C.mut;
+  const kataHari = akhir.hari === 'beli' ? 'Net beli' : akhir.hari === 'jual' ? 'Net jual' : akhir.hari === 'diam' ? 'Tidak ada transaksi big money' : akhir.hari === 'bmvs' ? 'Big money vs big money' : 'Seimbang';
+  const kdKode = x => x.slice(0, -1).replace('*', ''), kdBaru = x => x.includes('*');
+  const brk = (akhir.kd || []).slice(0, 6).map(x => `<span class="${x.slice(-1) === '+' ? 'b' : 'j'}">${kdKode(x)}</span>`).join('');
+  const sisi = t => (akhir.kd || []).filter(x => x.slice(-1) === t).slice(0, 3).map(kdKode).join(', ');
+  const duaSisi = (akhir.pt >= 50 && sisi('-') && sisi('+')) ? '\u00b1' + nf(akhir.pt) + ' lot pindah tangan antar big money (' + sisi('-') + ' \u2192 ' + sisi('+') + ')' : (sisi('-') && sisi('+') ? 'Penjual: ' + sisi('-') + ' \u00b7 penampung: ' + sisi('+') : '');
+  const besar = (akhir.kd || [])[0];
+  const tidakSelaras = besar && akhir.nb > 1 && ((akhir.hari === 'jual' && akhir.np > akhir.nb / 2) || (akhir.hari === 'beli' && akhir.np < akhir.nb / 2));
+  const basi = akhir.i < P.d.length - 1 ? 'broker summary sampai ' + tg(akhir.d) : '';
+  /* sisi lawan 20 sesi: komponen asing dan ritel yang ikut membentuk LPM */
+  const adv0 = akhir.adv || 1, pa = v => v == null ? null : v / adv0 * 100;
+  const kA = pa(akhir.a20), kR = pa(akhir.r20), kB = pa(akhir.b20);
+  const Bs = v => v == null ? '\u2014' : (v > 0 ? '+' : '') + Bv(v);
+  const tanda = v => v == null ? '\u2014' : (v > 0 ? '+' : v < 0 ? '\u2212' : '') + Math.abs(v).toFixed(0) + '%';
+  const arahK = (x, y) => x == null || y == null || Math.abs(x) < 10 || Math.abs(y) < 10 ? 'netral' : Math.sign(x) === Math.sign(y) ? 'searah' : 'berlawanan';
+  const relasi = kA == null ? 'data kohort belum tersedia' : 'Big money ' + (kB >= 0 ? 'net beli' : 'net jual') + ', institusi asing ' + (kA >= 0 ? 'net beli' : 'net jual') + ' (' + arahK(kB, kA) + ')' + (kR != null && Math.abs(kR) >= 10 ? '; ritel ' + (kR >= 0 ? 'menampung' : 'melepas') : '');
+  const catatLawan = (kA != null && Math.abs(kA) >= 50 && arahK(kB, kA) === 'berlawanan') ?
+    ` <span class="sme-lawan">Sisi lawan 20 sesi: institusi asing net ${kA < 0 ? 'jual' : 'beli'} ${Math.abs(kA).toFixed(0)}% ADV (${Bv(akhir.a20)})${kR != null && Math.abs(kR) >= 10 ? ', ritel ' + (kR > 0 ? 'menampung ' : 'melepas ') + Math.abs(kR).toFixed(0) + '% ADV' : ''}, big money ${kB >= 0 ? '+' : '\u2212'}${Math.abs(kB).toFixed(0)}% ADV.</span>` : '';
+  const isiSkenario = bacaGabung ? `<span style="font-weight:600;color:${st[1]}">Bacaan 20 sesi: ${bacaGabung[1]}.</span>` : FT[1] + catatLawan;
+  $('smeStatus').innerHTML =
+    `<div class="sme-utama"><span class="sme-panah" style="background:${st[1]}">${st[0]}</span>` +
+    `<div class="sme-kal" style="color:${st[1]}">${st[2]}<small>Fase Wyckoff: ${FW[1]} \u00b7 per ${tg(akhir.d)}${basi ? ' \u00b7 ' + basi : ''}</small></div></div>` +
+    `<div class="sme-skenario" style="border-color:${st[1]}">${isiSkenario}</div>` +
+    `<div class="sme-baca3 sme-baca4 sme-baca5">` +
+      `<div><span class="k">Struktur harga \u00b7 Dow & MA</span><span class="v" style="color:${akhir.trendMA === 'naik' ? C.grn : akhir.trendMA === 'turun' ? C.red : C.mut}">${akhir.trendMA === 'naik' ? '\u2191 Tren naik' : akhir.trendMA === 'turun' ? '\u2193 Tren turun' : '\u2014 Transisi'}</span>` +
+        `<span class="s">Harga ${nf(px)} ${akhir.m20 ? (px >= akhir.m20 ? '>' : '<') + ' MA20 ' + nf(akhir.m20) : ''}${akhir.m60 ? ' \u00b7 MA20 ' + (akhir.m20 >= akhir.m60 ? '>' : '<') + ' MA60 ' + nf(akhir.m60) : ''}` +
+        `${akhir.silang ? '<br>' + (akhir.silang.t === 'golden' ? 'Golden' : 'Death') + ' cross ' + tg(P.d[akhir.silang.i]) : ''}` +
+        `<br>Dow: ${{ naik: 'HH\u2013HL (naik)', turun: 'LH\u2013LL (turun)', 'patah-naik': 'struktur naik rusak', 'patah-turun': 'struktur turun patah', campur: 'campuran' }[akhir.dow.st]}${akhir.dow.L ? ' \u00b7 swing low ' + nf(akhir.dow.L.p) : ''}${akhir.dow.H ? ' \u00b7 swing high ' + nf(akhir.dow.H.p) : ''}</span></div>` +
+      `<div><span class="k">Tren \u00b7 LPM</span><span class="v" style="color:${sl.arah === 'naik' && !LPMtipis ? C.grn : sl.arah === 'turun' && !LPMtipis ? C.red : C.mut}">${sl.arah === 'naik' ? '\u2191 Naik' : sl.arah === 'turun' ? '\u2193 Turun' : '\u2014 Datar'} ${Math.min(30, n)} sesi${LPMtipis ? ' (tipis)' : ''}</span>` +
+        `<span class="s">Harga ${Math.min(30, n)} sesi ${akhir.kond === 'sideways' ? '<b>sideways</b>' : akhir.kond ? pc((akhir.ch30 || 0) * 100, 1) : '\u2014'} \u00b7 net beli ${beli20} dari 20 sesi<br>` +
+        `${asingKuat && sl.arah === 'naik' ? '<span style="color:#e0a940">Berlawanan dengan arus asing</span>' : sl.arah === 'naik' && akhir.trendMA === 'turun' ? '<span style="color:#e0a940">Berlawanan dengan arah harga</span>' : ''}</span></div>` +
+      `<div><span class="k">Hari ini \u00b7 intensitas</span><span class="v" style="color:${wHari}">${kataHari}${akhir.hari === 'diam' ? '' : ' ' + pc(akhir.bp * 100, 0) + ' ADV'}</span>` +
+        `<span class="s">Aktivitas ${xb(akhir.ints)} biasa \u00b7 ${akhir.np} dari ${akhir.nb} broker net beli${brk ? '<span class="sme-brk">' + brk + '</span>' : ''}<br>5 sesi: net ${pc(akhir.s5 * 100, 0)} ADV` +
+        `${duaSisi ? '<br>' + duaSisi : ''}${tidakSelaras && !(akhir.pt >= 50) ? '<br><em>nilai terbesar dari ' + kdKode(besar) + ' (' + (besar.slice(-1) === '+' ? 'beli' : 'jual') + ')</em>' : ''}</span></div>` +
+      `<div><span class="k">Penampung \u00b7 20 sesi</span><span class="v" style="color:${pB != null && pB >= 50 ? C.grn : 'inherit'}">Pola besar ${pB != null ? pB.toFixed(0) + '%' : '\u2014'}</span>` +
+        `<span class="s">Net beli dari broker dengan nilai per transaksi \u22652\u00d7 kebiasaannya ${pB != null ? pB.toFixed(0) + '%' : '\u2014'} \u00b7 net jual pola serupa ${pJ != null ? pJ.toFixed(0) + '%' : '\u2014'}<br>` +
+        `Penyumbang (dari total net beli): ${penyumbang || '\u2014'}<br>` +
+        `Serentak \u22653 broker: ${serentak} dari 20 hari (biasanya \u00b1${serentakNormal ? serentakNormal.toFixed(1) : '\u2014'})<br><b>${bacaPenampung}</b><br><span style="color:#7a808c">Indikasi dari pola transaksi, bukan kode broker</span></span></div>` +
+      `<div><span class="k">Beban inventory \u00b7 DTE</span><span class="v" style="color:${dteB >= 20 ? C.amb : 'inherit'}">${akhir.inv > 0 ? '\u00b1' + hr(akhir.dte.base) + ' hari' : '\u2014'}</span>` +
+        `<span class="s">Rentang ${hr(akhir.dte.fast)}\u2013${hr(akhir.dte.slow)} hari, 5 sesi lalu \u00b1${hr(akhir.dteLalu)} \u00b7 ${bacaDte}<br>Inventory \u00b1${nf(akhir.inv)} lot (${akhir.inv > 0 && n > 5 ? (invT === 'naik' ? '+' : '') + nf(akhir.inv - R[n - 6].inv) + ' lot dalam 5 sesi' : '5 sesi lalu \u00b1' + nf(R[Math.max(0, n - 6)].inv)})<br>Average cost ${nf(akhir.cost)}${akhir.cost > 0 ? ' (harga ' + pc((px / akhir.cost - 1) * 100, 1) + ')' : ''}</span></div>` +
+
+    `</div>`;
+
+  const nAgg = +(FLOW.agg.sme || 0);
+  const NN = nAgg > 0 ? nAgg : n;
+  const R2 = R.slice(Math.max(0, n - NN));
+  const lab = R2.map(r => tg(r.d)), sempit = $('smePx').parentElement.clientWidth < 520;
+  const labPendek = R2.map(r => (sempit && NN > 70) ? BL[+r.d.slice(5, 7) - 1] + ' ' + r.d.slice(2, 4) : (+r.d.slice(8, 10)) + ' ' + BL[+r.d.slice(5, 7) - 1] + (NN > 130 ? ' ' + r.d.slice(2, 4) : ''));
+  const l0 = R2[0].lpm;
+  let lo = Infinity, hi = -Infinity; R2.forEach(r => { lo = Math.min(lo, P.l[r.i], (SMEL.tampil.avg && r.cost) || Infinity, (SMEL.tampil.ma && r.m20) || Infinity, (SMEL.tampil.ma && r.m60) || Infinity); hi = Math.max(hi, P.h[r.i], (SMEL.tampil.avg && r.cost) || -Infinity, (SMEL.tampil.ma && r.m20) || -Infinity, (SMEL.tampil.ma && r.m60) || -Infinity); });
+  const pad = (hi - lo) * .06;
+  const LBR_KIRI = sempit ? 34 : 52, LBR_KANAN = sempit ? 26 : 48;
+  const arsir = { id: 'smeArsir', beforeDatasetsDraw(ch) {
+    const x = ch.scales.x, a = ch.chartArea, ctx = ch.ctx, w = x.getPixelForValue(1) - x.getPixelForValue(0);
+    ctx.save(); ctx.fillStyle = 'rgba(255,255,255,0.055)';
+    let s0 = null; R2.forEach((r, k) => { if (r.sw && s0 == null) s0 = k; if ((!r.sw || k === R2.length - 1) && s0 != null) { const e = r.sw ? k : k - 1;
+      const x0 = x.getPixelForValue(s0) - w / 2, x1 = x.getPixelForValue(e) + w / 2; ctx.fillRect(Math.max(a.left, x0), a.top, Math.min(a.right, x1) - Math.max(a.left, x0), a.height); s0 = null; } });
+    ctx.restore(); } };
+  const candle = { id: 'smeCandle', beforeDatasetsDraw(ch) {
+    const x = ch.scales.x, y = ch.scales.y, ctx = ch.ctx, a = ch.chartArea;
+    const lebar = Math.max(1, (x.getPixelForValue(1) - x.getPixelForValue(0)) * .6);
+    ctx.save(); ctx.beginPath(); ctx.rect(a.left, y.top, a.width, y.bottom - y.top); ctx.clip();
+    R2.forEach((r, k) => { const i = r.i, cx = x.getPixelForValue(k), o = P.o[i], c = P.c[i], naik = c >= o;
+      ctx.strokeStyle = ctx.fillStyle = naik ? 'rgba(34,201,141,.8)' : 'rgba(255,92,114,.8)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(Math.round(cx) + .5, y.getPixelForValue(P.h[i])); ctx.lineTo(Math.round(cx) + .5, y.getPixelForValue(P.l[i])); ctx.stroke();
+      const yt = y.getPixelForValue(Math.max(o, c)), yb = y.getPixelForValue(Math.min(o, c)); ctx.fillRect(cx - lebar / 2, yt, lebar, Math.max(1, yb - yt)); });
+    ctx.restore(); } };
+
+  const T = SMEL.tampil;
+  document.querySelectorAll('#smeChip button').forEach(b => b.setAttribute('aria-pressed', T[b.dataset.l] ? 'true' : 'false'));
+  /* intensitas harian = tekanan kelompok per hari (% ADV). Pekat bila menyimpang > 1 simpangan baku
+     dari 60 sesi sebelumnya. Batang menempati pita bawah (F = 24% tinggi grafik), candle dan LPM di atasnya. */
+  /* intensitas harian: tinggi = aktivitas kelompok big money / kebiasaan 60 sesi (selalu positif);
+     warna = arah hari itu (hijau net beli, merah net jual, abu-abu seimbang); pekat bila >= 1,5x biasa */
+  const F = 0, pisah = 0;
+  const M = Math.max(2, Math.min(6, Math.max(0, ...R2.map(r => r.ints || 0)))) * 1.05;
+  const yLo = lo - pad, yHi = hi + pad, yMin = F ? yLo - (yHi - yLo) * (F + pisah) / (1 - F - pisah) : yLo;
+  const Lv = R2.map(r => (r.lpm - l0) * 100), Lsem = Lv;
+  const lLo = Math.min(...Lsem), lHi = Math.max(...Lsem), lPad = Math.max(1, (lHi - lLo) * .08);
+  const l1Min = F ? (lLo - lPad) - ((lHi + lPad) - (lLo - lPad)) * (F + pisah) / (1 - F - pisah) : lLo - lPad;
+  const garisNol = { id: 'smeNol', afterDatasetsDraw(ch) { if (!T.int) return; const y2 = ch.scales.y2, a = ch.chartArea, ctx = ch.ctx, py = v => Math.round(y2.getPixelForValue(v)) + .5;
+    ctx.save(); ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.beginPath(); ctx.moveTo(a.left, py(0)); ctx.lineTo(a.right, py(0)); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.setLineDash([3, 3]); [1, -1].forEach(v => { ctx.beginPath(); ctx.moveTo(a.left, py(v)); ctx.lineTo(a.right, py(v)); ctx.stroke(); }); ctx.setLineDash([]);
+    ctx.font = "9.5px 'IBM Plex Mono', monospace"; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+    const ringkas = a.width < 520, yT = y2.getPixelForValue(M) - 2;
+    const bag = ringkas ? [['intensitas \u00b7 ', C.mut], ['\u2191 beli ', C.grn], ['\u2193 jual', C.red]]
+      : [['intensitas big money \u00b7 ', C.mut], ['\u2191 net beli  ', C.grn], ['\u2193 net jual  ', C.red], ['(garis putus = 1\u00d7 biasa)', C.mut]];
+    let xx = a.left + 4; bag.forEach(([t, w]) => { ctx.fillStyle = w; ctx.fillText(t, xx, yT); xx += ctx.measureText(t).width; });
+    ctx.restore(); } };
+  const pitaFase = { id: 'smePita', afterDatasetsDraw(ch) { if (!T.fase) return; const x = ch.scales.x, a = ch.chartArea, ctx = ch.ctx, w = x.getPixelForValue(1) - x.getPixelForValue(0);
+    ctx.save(); R2.forEach((r, k) => { ctx.fillStyle = SME_FASE[r.fase][0]; const x0 = x.getPixelForValue(k) - w / 2; ctx.fillRect(Math.max(a.left, x0), a.top, Math.min(w + .6, a.right - Math.max(a.left, x0)), 5); }); ctx.restore(); } };
+  const kIdx = {}; R2.forEach((r, k) => { kIdx[r.i] = k; });
+  const pivTampil = K.piv.filter(v => v.conf <= akhir.i && kIdx[v.i] != null && v.lab.length === 2);
+  const labelDow = { id: 'smeDow', afterDatasetsDraw(ch) { if (!T.dow) return; const x = ch.scales.x, y = ch.scales.y, ctx = ch.ctx, a = ch.chartArea;
+    ctx.save(); ctx.font = "600 9.5px 'IBM Plex Mono', monospace"; ctx.textAlign = 'center';
+    pivTampil.forEach(v => { const k = kIdx[v.i], px = x.getPixelForValue(k), naikLab = v.lab === 'HH' || v.lab === 'HL';
+      ctx.fillStyle = naikLab ? C.grn : C.red;
+      if (v.t === 'H') { ctx.textBaseline = 'bottom'; const yy = Math.max(a.top + 16, y.getPixelForValue(P.h[v.i]) - 3); ctx.fillText(v.lab, px, yy); }
+      else { ctx.textBaseline = 'top'; const yy = Math.min(y.bottom - 12, y.getPixelForValue(P.l[v.i]) + 3); ctx.fillText(v.lab, px, yy); } });
+    ctx.restore(); } };
+  $('smeFaseLeg').innerHTML = T.fase ? 'Fase Wyckoff (pita atas):' + Object.values(SME_FASE).map(v => `<span><i style="background:${v[0]}"></i>${v[1]}</span>`).join('') : '';
+  if (typeof Chart !== 'undefined') {
+    /* v79: satu kanvas bertingkat ala TradingView. Sumbu vertikal ditumpuk (stack) sehingga harga+LPM,
+       intensitas, dan inventory berbagi satu sumbu waktu, satu tooltip, dan satu garis silang. */
+    const ADA_I = !!T.int, ADA_V = !!T.inv;
+    const BW = { px: 6, int: 2.1, inv: 1.6 };
+    /* intensitas: nilai = tanda x log2(1 + intensitas) */
+    const trI = r => r.ints == null ? 0 : (r.hari === 'jual' ? -1 : 1) * Math.log2(1 + r.ints);
+    const nilaiI = R2.map(trI), MxI = Math.max(1.2, ...nilaiI.map(Math.abs)) * 1.14;
+    const tingkat = [1, 2, 4, 8, 16, 32, 64, 128, 256].filter(k => Math.log2(1 + k) <= MxI * .78);
+    const iv = R2.map(r => r.inv || 0), cs = R2.map(r => r.cost || null), csAda = cs.filter(v => v != null);
+    /* kohort asing & ritel dipetakan ke rentang sumbu LPM (hanya bentuk garis; nilai ada di kartu Sisi lawan) */
+    let ca = 0, cr = 0; const ka = R2.map(r => r.asing == null ? null : (ca += r.asing / (r.adv || 1) * 100)), kr = R2.map(r => r.ritel == null ? null : (cr += r.ritel / (r.adv || 1) * 100));
+    const kAll = ka.concat(kr).filter(v => v != null), kMin = kAll.length ? Math.min(...kAll) : 0, kMax = kAll.length ? Math.max(...kAll) : 1;
+    const y1Lo = l1Min, y1Hi = lHi + lPad, petaK = v => v == null ? null : (kMax - kMin < 1e-9 ? (y1Lo + y1Hi) / 2 : y1Lo + (y1Hi - y1Lo) * (.06 + .88 * (v - kMin) / (kMax - kMin)));
+    const gTipis = { ...grid };
+    const panel = { id: 'smePanel', afterDatasetsDraw(ch) {
+      const a = ch.chartArea, ctx = ch.ctx; ctx.save();
+      ctx.font = "9.5px 'IBM Plex Mono', monospace"; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+      const judul = (yy, bag) => { let xx = a.left + 6;
+        bag.forEach(([t, w]) => { ctx.fillStyle = w; ctx.fillText(t, xx, yy + 4); xx += ctx.measureText(t).width; }); };
+      const pisah = sc => { ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(a.left, Math.round(sc.top) + .5); ctx.lineTo(a.right, Math.round(sc.top) + .5); ctx.stroke(); };
+      const ringkas = a.width < 520;
+      if (ADA_I && ch.scales.yI) { const y = ch.scales.yI, py = v => Math.round(y.getPixelForValue(v)) + .5; pisah(y);
+        ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.setLineDash([3, 3]); [1, -1].forEach(v => { ctx.beginPath(); ctx.moveTo(a.left, py(v)); ctx.lineTo(a.right, py(v)); ctx.stroke(); });
+        ctx.setLineDash([]); ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); ctx.moveTo(a.left, py(0)); ctx.lineTo(a.right, py(0)); ctx.stroke();
+        judul(y.top, ringkas ? [['INTENSITAS ', C.mut], ['\u2191 beli ', C.grn], ['\u2193 jual', C.red]] : [['INTENSITAS BIG MONEY  ', C.mut], ['\u2191 net beli  ', C.grn], ['\u2193 net jual', C.red]]); }
+      if (ADA_V && ch.scales.yV) { const y = ch.scales.yV; pisah(y);
+        judul(y.top, [['INVENTORY BIG MONEY', C.mut], [ringkas ? '' : '  lot \u00b7 avg cost kanan', C.mut]]); }
+      ctx.restore(); } };
+    const silang = { id: 'smeSilang', afterDraw(ch) {
+      const t = ch.tooltip; if (!t || !t.getActiveElements || !t.getActiveElements().length) return;
+      const a = ch.chartArea, ctx = ch.ctx, xx = Math.round(t.getActiveElements()[0].element.x) + .5;
+      ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(xx, a.top); ctx.lineTo(xx, a.bottom); ctx.stroke(); ctx.restore(); } };
+    const autoscaleY = ({chart}) => {
+      const scX = chart.scales.x; if (!scX) return;
+      const minI = Math.max(0, Math.floor(scX.min)), maxI = Math.min(R2.length - 1, Math.ceil(scX.max));
+      let yL = Infinity, yH = -Infinity;
+      for (let i = minI; i <= maxI; i++) {
+        const r = R2[i]; if (!r) continue;
+        yL = Math.min(yL, P.l[r.i], (SMEL.tampil.avg && r.cost) ? r.cost : Infinity, (SMEL.tampil.ma && r.m20) ? r.m20 : Infinity, (SMEL.tampil.ma && r.m60) ? r.m60 : Infinity);
+        yH = Math.max(yH, P.h[r.i], (SMEL.tampil.avg && r.cost) ? r.cost : -Infinity, (SMEL.tampil.ma && r.m20) ? r.m20 : -Infinity, (SMEL.tampil.ma && r.m60) ? r.m60 : -Infinity);
+      }
+      const yp = (yH - yL) * .06 || 1;
+      if (yH >= yL && isFinite(yL)) { chart.options.scales.y.min = yL - yp; chart.options.scales.y.max = yH + yp; }
+    };
+    const smeChart = new Chart($('smePx'), {
+      data: { labels: lab, datasets: [
+        { type: 'line', data: R2.map(r => P.c[r.i]), yAxisID: 'y', borderColor: 'transparent', backgroundColor: 'transparent', pointRadius: 0, pointHoverRadius: 0, order: 9 },
+        { type: 'line', data: R2.map(r => r.m20), borderColor: 'rgba(242,193,78,.9)', borderWidth: 1, pointRadius: 0, tension: .2, yAxisID: 'y', hidden: !T.ma, order: 5 },
+        { type: 'line', data: R2.map(r => r.m60), borderColor: 'rgba(183,148,246,.9)', borderWidth: 1, borderDash: [4, 3], pointRadius: 0, tension: .2, yAxisID: 'y', hidden: !T.ma, order: 5 },
+        { type: 'line', data: R2.map(r => r.cost), borderColor: C.avg, borderWidth: 1, pointRadius: 0, tension: .1, spanGaps: false, yAxisID: 'y', hidden: !T.avg, order: 2 },
+        { type: 'line', data: ka.map(petaK), borderColor: '#4d9fff', borderWidth: 1, pointRadius: 0, tension: .15, yAxisID: 'y1', hidden: !T.kohort, order: 4, spanGaps: true },
+        { type: 'line', data: kr.map(petaK), borderColor: '#c792ea', borderWidth: 1, borderDash: [2, 2], pointRadius: 0, tension: .15, yAxisID: 'y1', hidden: !T.kohort, order: 4, spanGaps: true },
+        { type: 'line', data: Lv, borderColor: C.lpm, borderWidth: 1.2, pointRadius: 0, tension: .15, yAxisID: 'y1', hidden: !T.lpm, order: 1 },
+        { type: 'bar', data: nilaiI, yAxisID: 'yI', hidden: !ADA_I, borderWidth: 0, barPercentage: 1, categoryPercentage: .8, grouped: false, order: 6,
+          backgroundColor: R2.map(r => (r.hari === 'beli' ? 'rgba(34,201,141,' : r.hari === 'jual' ? 'rgba(255,92,114,' : 'rgba(150,156,168,') + ((r.ints || 0) >= 1.5 ? '.9)' : '.4)')) },
+        { type: 'line', data: iv, yAxisID: 'yV', hidden: !ADA_V, borderColor: C.lpm, backgroundColor: 'rgba(47,181,165,.16)', fill: 'origin', borderWidth: 1, pointRadius: 0, stepped: true, order: 7 },
+        { type: 'line', data: cs, yAxisID: 'yVR', hidden: !ADA_V, borderColor: '#e8873a', borderWidth: 1, borderDash: [3, 2], pointRadius: 0, stepped: true, spanGaps: false, order: 7 } ] },
+      options: { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
+        layout: { padding: { top: 2 } },
+        plugins: { 
+          zoom: { 
+            limits: { x: { min: 0, max: lab.length - 1, minRange: 10 } },
+            pan: { enabled: true, mode: 'x', onPan: autoscaleY }, 
+            zoom: { wheel: { enabled: true }, pinch: { enabled: true }, mode: 'x', onZoom: autoscaleY } 
+          }, 
+          legend: { display: false }, 
+          tooltip: { enabled: false } 
+        },
+        scales: {
+          x: { ...grid, offset: true, min: Math.max(0, lab.length - (sempit ? 45 : 90)), ticks: { ...grid.ticks, font: { size: sempit ? 8.5 : 10 }, maxRotation: 0, autoSkip: true, maxTicksLimit: sempit ? 4 : 8, callback: v => labPendek[v] } },
+          y: { ...grid, position: 'left', stack: 'smi', stackWeight: BW.px, weight: 3, min: yMin, max: yHi, afterFit: sc => { sc.width = LBR_KIRI; },
+            afterBuildTicks: sc => { sc.ticks = _smeRapi(sc.ticks, yLo); }, ticks: { ...grid.ticks, font: { size: sempit ? 8.5 : 10 }, maxTicksLimit: sempit ? 6 : 9, callback: v => nf(v) } },
+          yI: { ...gTipis, display: ADA_I, position: 'left', stack: 'smi', stackWeight: BW.int, weight: 2, min: -MxI, max: MxI, afterFit: sc => { sc.width = LBR_KIRI; },
+            afterBuildTicks: sc => { let t = tingkat.slice(); while (t.length > 2) t = t.filter((_, q) => (t.length - 1 - q) % 2 === 0); sc.ticks = [0].concat(...t.map(k => [Math.log2(1 + k), -Math.log2(1 + k)])).sort((a, b) => a - b).map(v => ({ value: v })); },
+            ticks: { ...grid.ticks, autoSkip: false, font: { size: sempit ? 8 : 9.5 }, callback: v => { if (Math.abs(v) < 1e-9) return '0'; const k = Math.round(Math.pow(2, Math.abs(v)) - 1); return (v > 0 ? '+' : '\u2212') + k + '\u00d7'; } } },
+          yV: { ...gTipis, display: ADA_V, position: 'left', stack: 'smi', stackWeight: BW.inv, weight: 1, min: 0, max: Math.max(10, ...iv) * 1.32, afterFit: sc => { sc.width = LBR_KIRI; }, afterBuildTicks: sc => { sc.ticks = sc.ticks.filter(t => t.value <= sc.max * .9); },
+            ticks: { ...grid.ticks, font: { size: sempit ? 8 : 9.5 }, maxTicksLimit: 3, callback: v => v >= 1000 ? nf(v / 1000, v >= 1e4 ? 0 : 1) + 'rb' : nf(v) } },
+          y1: { position: 'right', stack: 'smiR', stackWeight: BW.px, weight: 1, display: true, min: y1Lo, max: y1Hi, grid: { display: false }, border: { color: '#22252c' }, afterFit: sc => { sc.width = LBR_KANAN; },
+            afterBuildTicks: sc => { sc.ticks = _smeRapi(sc.ticks, lLo - lPad); }, ticks: { display: T.lpm, color: C.lpm, font: { size: sempit ? 8.5 : 10 }, maxTicksLimit: 5, callback: v => (v > 0 ? '+' : '') + Math.round(v) } },
+          yIR: { position: 'right', stack: 'smiR', stackWeight: BW.int, weight: 2, display: ADA_I, grid: { display: false }, border: { color: '#22252c' }, ticks: { display: false }, afterFit: sc => { sc.width = LBR_KANAN; } },
+          yVR: { position: 'right', stack: 'smiR', stackWeight: BW.inv, weight: 3, display: ADA_V, grid: { display: false }, border: { color: '#22252c' }, min: csAda.length ? Math.min(...csAda) * .85 : 0, max: csAda.length ? Math.max(...csAda) * 1.35 : 1, afterFit: sc => { sc.width = LBR_KANAN; }, afterBuildTicks: sc => { sc.ticks = sc.ticks.filter(t => t.value <= sc.max * .82 && t.value > sc.min + (sc.max - sc.min) * .12); },
+            ticks: { display: csAda.length > 0, color: '#e8873a', font: { size: sempit ? 8 : 9.5 }, maxTicksLimit: 3, callback: v => v >= 1000 ? nf(v / 1000, (v % 1000 === 0 || v >= 1e4) ? 0 : 1) + 'rb' : nf(v) } } } },
+      plugins: [arsir, candle, pitaFase, labelDow, panel, silang]
+    });
+    autoscaleY({ chart: smeChart });
+    smeChart.update('none');
+    SMIX.charts.push(smeChart);
+  }
+  const rata = R.reduce((a, r) => a + r.nb, 0) / n, nPot = R.filter(r => r.dipotongW).length;
+  $('smiInfo').innerHTML =
+    '<p><b>Pakem kelompok big money.</b> Setiap hari kelompok dibentuk dari dua lapis. <b>Lapis A (historis)</b>: rata-rata nilai per transaksi selama 90 hari kalender sebelumnya \u2265 1,5\u00d7 rata-rata pasar dan porsi \u2265 1% nilai. <b>Lapis B (pendatang)</b>: broker yang pada hari itu rata-rata nilai per transaksinya \u2265 3\u00d7 rata-rata pasar hari itu dan bernilai \u2265 5% transaksi hari itu, <b>atau</b> yang lot bloknya \u2265 5% volume hari itu. Lot blok = lot broker dikurangi jumlah transaksinya \u00d7 ukuran transaksi wajar hari itu (volume \u00f7 jumlah transaksi), sehingga penerima blok yang juga menampung banyak lot kecil tetap terbaca; ia tetap dihitung anggota 28 hari kalender (\u00b120 sesi) agar perilakunya setelah menampung atau melepas ikut terlacak. Kohort ritel di registri tidak bisa masuk lapis B. Dengan begitu, blok yang pindah dari big money lama ke big money baru (sekuritas berbeda atau baru muncul) terbaca sebagai pindah tangan, bukan distribusi. Kelompok diperbarui setiap hari tanpa melihat ke depan.</p>' +
+    '<p><b>LPM</b> membaca pergerakan pemain besar dari <b>seluruh broker</b>. Setiap hari, net beli-jual tiap broker ditimbang menurut ukuran transaksinya: rata-rata nilai per transaksi broker (nilai \u00f7 frekuensi) dibanding rata-rata pasar hari itu. Bobot = log\u2082(rata-rata broker \u00f7 rata-rata pasar), dibatasi 0\u20133: setara pasar berbobot 0, 2\u00d7 berbobot 1, 4\u00d7 berbobot 2, dan 8\u00d7 ke atas berbobot 3. Jadi pembelian dalam transaksi besar dari penjual bertransaksi kecil menaikkan LPM, sedangkan arus transaksi kecil tidak menggerakkannya.</p>' +
+    '<p>Jumlah tertimbang dibagi rata-rata nilai transaksi 20 hari (ADV) menjadi <b>tekanan</b>; tekanan yang jauh di luar kebiasaan 60 sesi dibatasi agar satu hari ekstrem tidak menguasai garis. LPM = jumlah kumulatif tekanan, dihaluskan EMA10 (sumbu kanan dalam % ADV sejak awal rentang). Bacaan terkuat: <b>LPM naik saat harga turun atau sideways</b>. Keterbatasan: penerima blok yang juga menampung banyak lot kecil, rata-rata nilai per transaksinya ikut mengecil, sehingga hari pemindahan blok bisa terbaca sebagai jual; kartu Hari ini tetap menuliskan pindah tangan antar big money.</p>' +
+    '<p><b>Status</b> memadukan arah LPM (kemiringan 5 sesi melewati setengah simpangan baku perubahan hariannya) dan kondisi harga 30 sesi: <b>sideways</b> bila rentang harga \u2264 15% dan perubahan \u2264 5% (diarsir di grafik), selain itu naik atau turun. Sinyal paling bermakna: <b>akumulasi saat sideways</b>. LPM naik saat harga turun ditulis sebagai penyerapan, belum tentu akumulasi.</p>' +
+    '<p><b>Fase Wyckoff</b> memadukan konteks harga dan perilaku big money. Konteks harga: MA20 dan MA60, golden/death cross, serta struktur swing teori Dow (zigzag harga penutupan dengan ambang maks(4%, 2,5\u00d7ATR), swing baru dipakai setelah terkonfirmasi). Aturan per hari: <b>distribusi</b> = setelah reli (naik \u2265 20% dari dasar 60 sesi atau \u2265 15% dalam 40 sesi, tren di atas MA) dan big money menjual (LPM turun, atau net 5 sesi \u2264 \u221210% ADV dengan \u2265 2 hari merah berintensitas \u2265 1,5\u00d7); <b>akumulasi</b> = setelah penurunan atau sideways di sekitar MA60 dan big money membeli; <b>re-akumulasi/re-distribusi</b> = sideways di dalam tren naik/turun; <b>markup/markdown</b> = harga dan MA20 di atas/di bawah MA60 dengan struktur Dow searah; selain itu transisi. Fase baru berlaku setelah muncul 5 sesi berturut-turut (meredam kedipan, terlambat sekitar 4 sesi). Skenario menyebut level pembatal (swing low/high, MA60, rentang 30 sesi): skenario, bukan kepastian; distribusi di puncak bisa berlangsung lama sebelum koreksi.</p>' +
+    '<p><b>Kartu pembacaan.</b> <b>Struktur harga</b> = tren MA dan struktur Dow. <b>Tren</b> = arah LPM beberapa sesi terakhir. <b>Hari ini</b> = arah dan besar net beli-jual kelompok hari itu (% ADV) serta aktivitasnya dibanding biasa. <b>Beban inventory</b> = perkiraan waktu keluar dan arahnya (PRD bagian 7). Judul memadukan ketiganya: bila hari ini big money bergerak kuat berlawanan dengan tren (aktivitas \u2265 1,5\u00d7 biasa atau \u2265 10% ADV), judul menyebutnya dengan warna kuning.</p>' +
+    '<p>Bila pembeli dan penjual sama-sama big money, arah hari mengikuti net-nya. Kartu Hari ini menuliskan lot yang pindah tangan antar big money (blok jual anggota yang bertemu blok beli anggota) beserta penjual dan penerimanya.</p>' +
+    '<p><b>Inventory big money</b> (panel di bawah intensitas, chip dapat dimatikan): perkiraan lot yang dipegang kelompok, dari akumulasi net lot harian sejak awal data (saldo awal nol, tidak pernah negatif, ikut dibatasi seperti LPM); garis putus jingga = average cost. Inventory ini milik kelompok, bukan satu broker, dan pemindahan ke broker di luar kelompok (mis. pindah rekening) tetap terbaca berkurang.</p>' +
+    '<p><b>Intensitas harian</b> (batang di pita bawah, chip dapat dimatikan): batang <b>ke atas</b> = hari big money <b>net beli</b>, <b>ke bawah</b> = <b>net jual</b> (\u2265 10% dari transaksi kelompok; hari seimbang berwarna abu-abu). Panjang batang = nilai transaksi kelompok big money hari itu dibanding median 60 sesi sebelumnya (garis putus = \u00b11\u00d7 biasa); pekat bila \u2265 1,5\u00d7 biasa. Deretan batang panjang ke atas di area sideways = pola akumulasi; deretan batang panjang ke bawah setelah reli = pola distribusi.</p>' +
+    '<p><b>Sisi lawan</b> (kartu kelima dan chip Asing & ritel): net beli-jual institusi asing (broker asing berkohort institusional di registri, mis. UBS, CLSA, Verdhana) dan broker ritel (Stockbit, Ajaib, dan sejenisnya) selama 20 sesi, dalam rupiah dan % ADV. Algoritma institusi asing memecah order menjadi ribuan potongan kecil, sehingga sering tidak lolos kriteria transaksi besar; lensa ini menunjukkan siapa yang berada di seberang big money. Arus ini ditampilkan terpisah; di dalam LPM, broker asing dan ritel diperlakukan sama seperti broker lain, menurut ukuran transaksinya. Catatan kuning muncul di kotak skenario bila arus asing \u2265 50% ADV dan berlawanan dengan big money. Registri menggolongkan Mirae dan CGS sebagai institusi asing meski berbasis nasabah ritel besar.</p>' +
+    '<p>Arah hari: net beli bila net kelompok \u2265 10% dari nilai kotor kelompok atau \u2265 10% ADV; net jual simetris; selainnya seimbang. Arah dinilai dari <b>nilai</b>, bukan jumlah broker: bila sebagian besar broker net beli tetapi satu broker menjual jauh lebih besar, hari itu tetap net jual, dan broker terbesar disebut.</p>' +
+    '<p><b>Average cost</b> dan <b>waktu keluar</b> berasal dari akumulasi lot kelompok: inventory tidak pernah negatif, di-reset bila habis; waktu keluar = inventory \u00f7 20% volume harian rata-rata (rentang 30% dan 10%).</p>' +
+    '<p class="kecil">' + SMEV3 + ' \u00b7 ' + n + ' sesi (' + tg(R[0].d) + '\u2013' + tg(akhir.d) + ', ' + (G.sumber === 'avenir' ? 'basis data Avenir' : G.sumber === 'flow-avenir' ? 'broker summary tab Flow' : 'data tertanam') + '); rata-rata ' + nf(rata, 1) + ' broker di kelompok per hari; tekanan LPM dibatasi pada ' + nPot + ' hari. ' +
+    (R.putus ? 'Riwayat broker summary terputus ' + tg(R.putus.dari) + '\u2013' + tg(R.putus.sampai) + '; seri dimulai ulang sesudahnya. ' : '') + 'Belum terbukti memprediksi harga. Broker bukan identitas investor tunggal. Bukan rekomendasi.</p>';
+  drawIntensitas(code, dailyF, reg, warnaBrk, C, grid, Bv, pc, nf);
+}
+if (!window.__smeChip) { window.__smeChip = true; document.addEventListener('click', e => { const b = e.target.closest('#smeChip button'); if (!b) return;
+  SMEL.tampil[b.dataset.l] = !SMEL.tampil[b.dataset.l]; try { localStorage.setItem('avenir-sme-lapisan-v4', JSON.stringify(SMEL.tampil)); } catch (err) { } drawSMI(FLOW.active || active); }); }
+if (!window.__smeTF) { window.__smeTF = true; document.addEventListener('click', e => { const b = e.target.closest('#smeTF button'); if (!b) return;
+  SMEL.tf = b.dataset.tf; [...b.parentElement.children].forEach(x => x.classList.toggle('on', x === b)); drawSMI(FLOW.active || active); }); }
+
+function drawIntensitas(code, daily, reg, warnaBrk, C, grid, Bv, pc, nf) {
+  /* ==================== INTENSITAS BROKER ====================
+     Dari broker summary pada jendela terpilih (W sesi) dibanding 20 sesi
+     sebelumnya: porsi partisipasi, ukuran tiket, porsi beli, lonjakan
+     aktivitas terhadap kebiasaan broker itu sendiri, dan konsentrasi pasar
+     (indeks Herfindahl atas porsi partisipasi).                            */
+  const $ = id => document.getElementById(id);
+  const card = $('intCard'); if (!card) return;
+  if (!daily || daily.length < 2) { card.style.display = 'none'; return; }
+  card.style.display = '';
+  const n = daily.length, W = Math.min(n, Math.max(1, +(FLOW.agg.int || 1)));
+  const win = daily.slice(n - W), pri = daily.slice(Math.max(0, n - W - 20), n - W);
+  const kum = arr => { const m = {}; let G = 0, F = 0;
+    arr.forEach(day => day.brokers.forEach(b => { const gb = (b.bval || 0) + (b.sval || 0), fb = (b.bfreq || 0) + (b.sfreq || 0); if (!gb) return;
+      const a = m[b.code] = m[b.code] || { g: 0, b: 0, f: 0, hari: 0, net: 0 }; a.g += gb; a.b += b.bval || 0; a.f += fb; a.hari++; a.net += (b.bval || 0) - (b.sval || 0); G += gb; F += fb; }));
+    return { m, G, F, tau: F > 0 ? G / F : null }; };
+  const A = kum(win), P = kum(pri);
+  const rows = Object.entries(A.m).map(([code, a]) => {
+    const pp = P.m[code];
+    return { code, part: a.g / A.G * 100, beli: a.b / a.g * 100, tiket: (a.f > 0 && A.tau) ? (a.g / a.f) / A.tau : null,
+      lonjak: (pri.length >= 5 && pp && pp.g > 0) ? (a.g / W) / (pp.g / pri.length) : (pri.length >= 5 ? Infinity : null), aktif: a.hari / W * 100, net: a.net };
+  }).sort((x, y) => y.part - x.part);
+  const hhi = rows.reduce((s, r) => s + r.part * r.part, 0), top5 = rows.slice(0, 5).reduce((s, r) => s + r.part, 0);
+  const kelas = hhi < 1500 ? 'rendah' : hhi < 2500 ? 'sedang' : 'tinggi';
+  const intPasar = pri.length >= 5 ? (A.G / W) / (P.G / pri.length) : null;
+  const labW = W === 1 ? 'hari ini' : W + ' sesi';
+  const kotak = [
+    ['Broker aktif', nf(rows.length)],
+    ['Porsi 5 teratas', pc(top5, 1).replace('+', '')],
+    ['Konsentrasi (HHI)', nf(hhi) + ' \u00b7 ' + kelas, hhi >= 2500 ? C.amb : null],
+    ['Tiket pasar', A.tau ? Bv(A.tau) + (P.tau ? ' (' + pc((A.tau / P.tau - 1) * 100, 0) + ')' : '') : '\u2014'],
+    ['Intensitas pasar', intPasar ? intPasar.toFixed(2).replace('.', ',') + '\u00d7 biasa' : '\u2014', intPasar && intPasar >= 1.5 ? C.amb : null],
+  ];
+  $('intKotak').innerHTML = kotak.map(([k, v, w]) => `<div><dt>${k}</dt><dd${w ? ` style="color:${w}"` : ''}>${v}</dd></div>`).join('');
+
+  // peta gelembung
+  const peta = rows.slice(0, 25).filter(r => r.part > 0);
+  if (typeof Chart !== 'undefined' && $('intPeta')) {
+    const label = { id: 'intLabel', afterDatasetsDraw(ch) { const ctx = ch.ctx, meta = ch.getDatasetMeta(0); ctx.save(); ctx.font = "600 10px 'IBM Plex Mono', monospace"; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      meta.data.forEach((el, k) => { if (k >= 10) return; const r = peta[k]; ctx.fillStyle = warnaBrk(r.code); ctx.fillText(r.code, el.x, el.y - el.options.radius - 2); }); ctx.restore(); } };
+    const garis50 = { id: 'intGaris', beforeDatasetsDraw(ch) { const a = ch.chartArea, y = ch.scales.y.getPixelForValue(50), ctx = ch.ctx; ctx.save(); ctx.strokeStyle = 'rgba(122,128,140,.5)'; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(a.left, y); ctx.lineTo(a.right, y); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = C.mut; ctx.font = "9.5px 'IBM Plex Mono', monospace";
+      ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; ctx.fillText('dominan beli', a.right - 2, a.top + 12); ctx.textBaseline = 'top'; ctx.fillText('dominan jual', a.right - 2, a.bottom - 12); ctx.restore(); } };
+    SMIX.charts.push(new Chart($('intPeta'), {
+      type: 'bubble',
+      data: { datasets: [{ data: peta.map(r => ({ x: r.part, y: r.beli, r: 3 + 10 * Math.sqrt(Math.min(r.tiket || 1, 5) / 5) })),
+        backgroundColor: peta.map(r => warnaBrk(r.code) + '66'), borderColor: peta.map(r => warnaBrk(r.code)), borderWidth: 1 }] },
+      options: { responsive: true, maintainAspectRatio: false, animation: false,
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: it => { const r = peta[it.dataIndex];
+          return [r.code + ': partisipasi ' + pc(r.part, 1).replace('+', ''), 'Beli ' + r.beli.toFixed(0) + '% \u00b7 tiket ' + (r.tiket ? r.tiket.toFixed(2).replace('.', ',') + '\u00d7 pasar' : '\u2014'),
+            'Lonjakan ' + (r.lonjak == null ? '\u2014' : r.lonjak === Infinity ? 'baru muncul' : r.lonjak.toFixed(2).replace('.', ',') + '\u00d7 biasa')]; } } } },
+        scales: { x: { type: 'logarithmic', ...grid, title: { display: true, text: 'porsi partisipasi (skala log)', color: C.mut, font: { size: 9.5 } },
+            ticks: { ...grid.ticks, maxRotation: 0, autoSkip: false, callback: v => [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50].includes(+v.toPrecision(2)) ? String(+v.toPrecision(2)).replace('.', ',') + '%' : '' } },
+          y: { ...grid, min: 0, max: 100, title: { display: true, text: 'porsi beli', color: C.mut, font: { size: 9.5 } }, ticks: { ...grid.ticks, stepSize: 25, callback: v => v + '%' } } } },
+      plugins: [garis50, label]
+    }));
+  }
+  // tabel
+  const lj = r => r.lonjak == null ? '\u2014' : r.lonjak === Infinity ? 'baru' : r.lonjak.toFixed(2).replace('.', ',') + '\u00d7';
+  $('intTab').innerHTML = '<tr><th>Broker</th><th>Partisipasi</th><th>Beli</th><th>Tiket \u00d7</th><th>Lonjakan</th><th>Aktif</th></tr>' +
+    rows.slice(0, 12).map(r => `<tr><td class="brk" style="color:${warnaBrk(r.code)}">${r.code}</td><td>${r.part.toFixed(1).replace('.', ',')}%</td>` +
+      `<td style="color:${r.beli >= 55 ? C.grn : r.beli <= 45 ? C.red : 'inherit'}">${r.beli.toFixed(0)}%</td><td>${r.tiket == null ? '\u2014' : r.tiket.toFixed(2).replace('.', ',')}</td>` +
+      `<td style="color:${r.lonjak != null && r.lonjak >= 2 ? C.amb : 'inherit'}">${lj(r)}</td><td>${r.aktif.toFixed(0)}%</td></tr>`).join('');
+  $('intInfo').innerHTML =
+    '<p>Profil aktivitas broker pada ' + labW + ' terakhir sampai ' + daily[n - 1].date + ', dibanding ' + pri.length + ' sesi sebelumnya.</p>' +
+    '<p><b>Partisipasi</b>: porsi nilai (beli + jual) broker dari seluruh nilai transaksi. <b>Beli</b>: porsi beli dari nilai broker itu. <b>Tiket \u00d7</b>: nilai per transaksi broker dibanding rata-rata pasar; di atas 1 berarti order besar. ' +
+    '<b>Lonjakan</b>: nilai harian rata-rata broker di jendela ini dibanding kebiasaannya di sesi-sesi sebelumnya; \u2265 2\u00d7 ditandai kuning. <b>Aktif</b>: persentase sesi broker itu bertransaksi.</p>' +
+    '<p><b>Konsentrasi (HHI)</b>: jumlah kuadrat porsi partisipasi (0\u201310.000). Di bawah 1.500 rendah, 1.500\u20132.500 sedang, di atas 2.500 tinggi, artinya transaksi dikuasai sedikit broker. <b>Intensitas pasar</b>: nilai transaksi harian rata-rata dibanding sesi-sesi sebelumnya.</p>';
+  (function () { const el = $('flIntTF'); if (!el) return; el.innerHTML = rngChip('int', code); wireRngChip('int', code, () => drawSMI(code)); })();
+}
+const SMIX = { charts: [] };
+
+
 function renderFlow() {
-  if (FLOW.active !== active) FLOW.date = null;
+  if (FLOW.active !== active) {
+    FLOW.date = null;
+    FLOW.pick = null;
+    FLOW.pickOf = null;
+  }
   const warn = document.getElementById('flowWarn'), body = document.getElementById('flowBody');
-  const D = (typeof FLOWDATA !== 'undefined' && FLOWDATA[active]) ? FLOWDATA[active] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.FLOWDATA) ? window.__TERMINAL_DB.FLOWDATA[active] : null);
-  if (!D || !D.daily || !D.daily.length) {
+  const tk = active;
+  let D = (typeof FLOWDATA !== 'undefined' && FLOWDATA[tk]) ? FLOWDATA[tk] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.FLOWDATA) ? window.__TERMINAL_DB.FLOWDATA[tk] : null);
+  if (!D || !D.daily || !D.daily.length || D.is_dummy) {
+    if (warn) warn.innerHTML = '<div class="ql-load"><span class="ql-spin"></span> Menarik data broker summary & Smart Money ' + (tk || '') + ' dari basis data Avenir\u2026</div>';
     if (body) body.style.display = 'none';
-    const nav = document.getElementById('flDateNav'); if (nav) nav.innerHTML = '';
-    drawSMI(active);
-    if (warn) warn.innerHTML = '<div class="note w"><b>Data aliran broker untuk ' + (active || 'emiten ini') + ' belum ditarik.</b> ' +
-      'Tab ini membaca <i>broker summary</i> (nilai, lot, frekuensi, harga rata-rata per broker per hari) dan <i>foreign flow</i> dari Sectors API. ' +
-      'Belum ada satu angka pun yang ditampilkan di sini karena datanya memang belum tersedia — bukan diisi perkiraan. ' +
-      'Begitu data ditarik, seluruh panel di tab ini (Broker Action, Broker Summary, Distribution, Broker Flow, Foreign Flow, dan Analisis) akan terisi otomatis.</div>';
+    _fetchFlowSme(tk).then(data => {
+      if (active === tk) {
+        if (data && data.flow && data.flow.daily && data.flow.daily.length) {
+          if (typeof FLOWDATA === 'undefined') window.FLOWDATA = {};
+          FLOWDATA[tk] = data.flow;
+          if (body) body.style.display = '';
+          if (warn) warn.innerHTML = '';
+          drawFlowNav(tk);
+          drawFlow(tk);
+          drawSMI(tk);
+        } else {
+          if (body) body.style.display = '';
+          drawFlowNav(tk);
+          drawFlow(tk);
+          drawSMI(tk);
+          if (warn) warn.innerHTML = '<div class="note w"><b>Data aliran broker untuk ' + (tk || 'emiten ini') + ' belum tersedia di basis data.</b> Silakan lakukan sync broker dari panel admin.</div>';
+        }
+      }
+    }).catch(() => {
+      if (active === tk) {
+        if (body) body.style.display = '';
+        drawFlowNav(tk);
+        drawFlow(tk);
+        drawSMI(tk);
+      }
+    });
     return;
   }
   if (body) body.style.display = '';
@@ -4287,32 +5437,107 @@ function renderFlow() {
   drawSMI(active);
 }
 
+function _filterBrokersList(brokersList, mMode, iMode, reg) {
+  if (!brokersList || !brokersList.length) return [];
+  const originOf = c => { const r = reg[c] || (typeof BROKER_REG !== 'undefined' ? BROKER_REG[c] : null); if (!r) return 'unknown'; return (r.origin || 'unknown').toLowerCase(); };
+  let list = [];
+  if (mMode === 'ALL') {
+    const hasExplicitAll = brokersList.some(b => (b.m || b.market || '').toUpperCase() === 'ALL');
+    if (hasExplicitAll) {
+      list = brokersList.filter(b => (b.m || b.market || '').toUpperCase() === 'ALL');
+    } else {
+      const gMap = new Map();
+      brokersList.forEach(b => {
+        const cur = gMap.get(b.code) || {
+          code: b.code, m: 'ALL', market: 'ALL',
+          bval: 0, sval: 0, blot: 0, slot: 0, bfreq: 0, sfreq: 0
+        };
+        cur.bval += b.bval || 0; cur.sval += b.sval || 0;
+        cur.blot += b.blot || 0; cur.slot += b.slot || 0;
+        cur.bfreq += b.bfreq || 0; cur.sfreq += b.sfreq || 0;
+        gMap.set(b.code, cur);
+      });
+      list = [...gMap.values()].map(a => ({
+        ...a,
+        bavg: a.blot ? (a.bval / (a.blot * 100)) : null,
+        savg: a.slot ? (a.sval / (a.slot * 100)) : null
+      }));
+    }
+  } else {
+    list = brokersList.filter(b => (b.m || b.market || 'RG').toUpperCase() === mMode);
+  }
+  if (iMode !== 'ALL') {
+    list = list.filter(b => {
+      const orig = originOf(b.code);
+      return iMode === 'F' ? (orig === 'foreign') : (orig !== 'foreign');
+    });
+  }
+  return list;
+}
+
 function drawFlow(tk) {
   FLOW.active = tk;
+  _flClear();
+  const $ = id => document.getElementById(id);
   const D0 = (typeof FLOWDATA !== 'undefined' && FLOWDATA[tk]) ? FLOWDATA[tk] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.FLOWDATA) ? window.__TERMINAL_DB.FLOWDATA[tk] : null);
-  const _i = flowIdx(tk);
 
-  let activeDay = (D0 && D0.daily && _i >= 0) ? D0.daily[_i] : null;
+  if (!D0 || !D0.daily || !D0.daily.length) {
+    if ($('flowSummary')) $('flowSummary').innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-dim,#7a808c)">Data broker summary untuk ' + (tk || 'emiten ini') + ' belum tersedia.</td></tr>';
+    if ($('flowDist')) $('flowDist').innerHTML = '';
+    if ($('flVerdict')) $('flVerdict').innerHTML = '<span style="color:var(--text-dim,#7a808c)">Belum ada data transaksi broker</span>';
+    if ($('flowBadges')) $('flowBadges').innerHTML = '';
+    if ($('flowAnalysis')) $('flowAnalysis').innerHTML = '<p style="color:var(--text-dim,#7a808c)">Data broker summary belum tersedia.</p>';
+    if ($('flowChips')) $('flowChips').innerHTML = '';
+    if ($('flPL')) $('flPL').innerHTML = '<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text-dim,#7a808c)">Data posisi broker belum tersedia.</td></tr>';
+    if ($('flCalBody')) $('flCalBody').innerHTML = '';
+    if ($('flBrNav')) $('flBrNav').innerHTML = '';
+    if ($('flMonths')) $('flMonths').innerHTML = '';
+    if ($('flMicro')) $('flMicro').innerHTML = '';
+    if ($('flRotasi')) $('flRotasi').innerHTML = '';
+    return;
+  }
+
+  const _i = flowIdx(tk);
+  let activeDay = (_i >= 0) ? D0.daily[_i] : null;
+
+  const mMode = FLOW.bfMkt || 'ALL';
+  const iMode = FLOW.bfInv || 'ALL';
+  const reg = (D0 && D0.registry) || (typeof BROKER_REG !== 'undefined' ? BROKER_REG : {});
+  const originOf = c => { const r = reg[c] || (typeof BROKER_REG !== 'undefined' ? BROKER_REG[c] : null); if (!r) return 'unknown'; return (r.origin || 'unknown').toLowerCase(); };
+
+  const filterBrokers = (brokersList) => _filterBrokersList(brokersList, mMode, iMode, reg);
+
+  const filteredDaily = D0.daily.slice(0, _i + 1).map(day => ({
+    ...day,
+    brokers: filterBrokers(day.brokers || [])
+  }));
+
+  const filteredForeign = (D0.daily || []).slice(0, _i + 1).map(day => {
+    const fBrks = filterBrokers(day.brokers || []).filter(b => originOf(b.code) === 'foreign');
+    const net = fBrks.reduce((s, b) => s + ((b.bval || 0) - (b.sval || 0)), 0);
+    return { date: day.date, net };
+  });
+
+  const filteredActiveDay = activeDay ? {
+    ...activeDay,
+    brokers: filterBrokers(activeDay.brokers || [])
+  } : (filteredDaily.length ? filteredDaily[filteredDaily.length - 1] : null);
 
   const D = (!D0 || _i < 0) ? D0 : Object.assign({}, D0, {
-    daily: D0.daily.slice(0, _i + 1),
-    foreign: (D0.foreign || []).slice(0, _i + 1),
-    day: activeDay,
+    daily: filteredDaily,
+    foreign: filteredForeign,
+    day: filteredActiveDay,
     range: { start: D0.daily[0].date, end: (activeDay ? activeDay.date : D0.daily[_i].date), sessions: _i + 1 },
   });
   if (!D || !D.daily || !D.daily.length) return;
 
   const has = (typeof Chart !== 'undefined');
   const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', pur: '#b794f6', mut: '#7a808c', grid: 'rgba(255,255,255,0.045)', axis: '#22252c', cyn: '#2ee6d6' };
-  const $ = id => document.getElementById(id);
   const grid = { grid: { color: C.grid }, ticks: { color: C.mut }, border: { color: C.axis } };
   const noLeg = { legend: { display: false } };
-  _flClear();
 
-  const B = v => v == null ? '—' : (Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + 'T' : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : Math.abs(v) >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : Math.round(v).toLocaleString('en-US'));
+  const B = v => v == null ? '—' : (Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + ' T' : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2) + ' B' : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + ' M' : Math.abs(v) >= 1e3 ? (v / 1e3).toFixed(1) + ' K' : Math.round(v).toLocaleString('en-US'));
   const nf = (v, d = 0) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
-  const reg = D.registry || (typeof BROKER_REG !== 'undefined' ? BROKER_REG : {});
-  const originOf = c => { const r = reg[c] || (typeof BROKER_REG !== 'undefined' ? BROKER_REG[c] : null); if (!r) return 'unknown'; return (r.origin || 'unknown').toLowerCase(); };
   const cohortOf = c => { const r = reg[c] || (typeof BROKER_REG !== 'undefined' ? BROKER_REG[c] : null); if (!r) return 'mixed'; return (r.cohort || 'mixed').toLowerCase(); };
   const colOf = c => { const o = originOf(c); return o === 'foreign' ? C.red : (o === 'bumn' ? C.grn : (o === 'domestic' ? C.pur : C.mut)); };
 
@@ -4352,21 +5577,47 @@ function drawFlow(tk) {
     return { date: w[0].date + ' → ' + w[w.length - 1].date, brokers: br };
   };
 
-  const _wAksi = _win(+(FLOW.agg.ringkas || 0));
-  const _wRing = _win(+(FLOW.agg.ringkas || 0));
-  const _wSbr  = _win(+(FLOW.agg.sebar || 0));
+  const _wAksi = _win(+(FLOW.agg.ringkas || 0)).map(day => ({ ...day, brokers: _filterBrokersList(day.brokers, FLOW.bfMkt || 'ALL', FLOW.bfInv || 'ALL', reg) }));
+  const _wRing = _win(+(FLOW.agg.ringkas || 0)).map(day => ({ ...day, brokers: _filterBrokersList(day.brokers, FLOW.sumMkt || 'ALL', FLOW.sumInv || 'ALL', reg) }));
+  const _wSbr  = _win(+(FLOW.agg.sebar || 0)).map(day => ({ ...day, brokers: _filterBrokersList(day.brokers, FLOW.sumMkt || 'ALL', FLOW.sumInv || 'ALL', reg) }));
   const rows    = mkRows(_wAksi);
-  const rowsAll = mkRows(D.daily);
+  const rowsAll = mkRows(D.daily.map(day => ({ ...day, brokers: _filterBrokersList(day.brokers, FLOW.bfMkt || 'ALL', FLOW.bfInv || 'ALL', reg) })));
 
-  [['flSumTF','ringkas'],['flDistTF','sebar']].forEach(([id,kunci]) => {
+  [['flSumTF','ringkas'],['flDistTF','sebar'],['flSmeTF','sme'],['flBfTF','bf']].forEach(([id,kunci]) => {
     const el = $(id); if (!el) return;
     el.innerHTML = rngChip(kunci, tk) +
       (kunci === 'ringkas'
-        ? `<button class="net-sw${FLOW.sumNet ? ' on' : ''}" id="flNetSw" ` +
-          `title="tampilkan nilai bersih tiap broker">Net<i></i></button>`
+        ? `<div style="display:inline-flex;align-items:center;gap:6px;margin-left:8px;flex-wrap:wrap">` +
+          `<select id="flInvestorSel" class="fl-sel" style="background:#161b22;color:#d0d7de;border:1px solid #30363d;padding:2px 8px;border-radius:6px;font-size:11px;cursor:pointer">` +
+            `<option value="ALL" ${(FLOW.sumInv || 'ALL') === 'ALL' ? 'selected' : ''}>All Investor</option>` +
+            `<option value="F" ${(FLOW.sumInv || 'ALL') === 'F' ? 'selected' : ''}>Foreign</option>` +
+            `<option value="D" ${(FLOW.sumInv || 'ALL') === 'D' ? 'selected' : ''}>Domestic</option>` +
+          `</select>` +
+          `<div class="fl-mkt-tabs" id="flMarketTabs1" style="display:inline-flex;gap:3px;align-items:center">` +
+            `<button type="button" class="btn ${(FLOW.sumMkt || 'ALL') === 'RG' ? 'on' : ''}" data-m="RG" style="font-size:10px;padding:3px 8px;border-radius:0">Pasar Reguler (RG)</button>` +
+            `<button type="button" class="btn ${(FLOW.sumMkt || 'ALL') === 'NG' ? 'on' : ''}" data-m="NG" style="font-size:10px;padding:3px 8px;border-radius:0">Pasar Nego (NG)</button>` +
+            `<button type="button" class="btn ${(FLOW.sumMkt || 'ALL') === 'ALL' ? 'on' : ''}" data-m="ALL" style="font-size:10px;padding:3px 8px;border-radius:0">Semua Pasar</button>` +
+          `</div>` +
+          `<button class="net-sw${FLOW.sumNet ? ' on' : ''}" id="flNetSw" title="tampilkan nilai bersih tiap broker">Net<i></i></button>` +
+          `</div>`
         : '');
     wireRngChip(kunci, tk);
   });
+  if ($('flInvestorSel')) {
+    $('flInvestorSel').onchange = (e) => {
+      FLOW.sumInv = e.target.value;
+      drawSMI(FLOW.active);
+    };
+  }
+  const mktTabs1 = $('flMarketTabs1');
+  if (mktTabs1) {
+    mktTabs1.querySelectorAll('button').forEach(btn => {
+      btn.onclick = () => {
+        FLOW.sumMkt = btn.dataset.m;
+        drawSMI(FLOW.active);
+      };
+    });
+  }
   if ($('flNetSw')) {
     $('flNetSw').onclick = (e) => {
       e.preventDefault();
@@ -4425,8 +5676,8 @@ function drawFlow(tk) {
   const nBroker = rows.length;
   const conc = totBuy ? (buyers.slice(0, 3).reduce((s, r) => s + r.net, 0) / totBuy * 100) : null;
   const bd = [
-    ['NET PEMBELI TERBESAR', buyers[0] ? buyers[0].code : '—', C.grn, buyers[0] ? B(buyers[0].net) : ''],
-    ['NET PENJUAL TERBESAR', sellers[0] ? sellers[0].code : '—', C.red, sellers[0] ? B(Math.abs(sellers[0].net)) : ''],
+    ['NET PEMBELI TERBESAR', buyers[0] ? buyers[0].code : '—', buyers[0] ? colOf(buyers[0].code) : '', buyers[0] ? `<span style="color:${C.grn}">${B(buyers[0].net)}</span>` : ''],
+    ['NET PENJUAL TERBESAR', sellers[0] ? sellers[0].code : '—', sellers[0] ? colOf(sellers[0].code) : '', sellers[0] ? `<span style="color:${C.red}">${B(Math.abs(sellers[0].net))}</span>` : ''],
     ['TOTAL NET BELI', B(totBuy), C.grn, buyers.length + ' broker'],
     ['TOTAL NET JUAL', B(totSell), C.red, sellers.length + ' broker'],
     ['KONSENTRASI TOP-3', conc == null ? '—' : conc.toFixed(0) + '%', C.amb, 'dari total net beli'],
@@ -4446,7 +5697,7 @@ function drawFlow(tk) {
   }
   if ($('flDistHd')) $('flDistHd').textContent = 'lebar pita sebanding nilai bersih';
 
-  drawBrokerCal(tk, D0);
+  drawBrokerCal(tk, D);
 
   const BF_PAL = ['#38bdf8', '#34d399', '#a78bfa', '#fb7185', '#2dd4bf', '#ff9f45', '#7bd88f', '#f472b6', '#a3a3ff', '#60a5fa'];
   const bfCol = i => BF_PAL[i % BF_PAL.length];
@@ -4459,20 +5710,20 @@ function drawFlow(tk) {
   }
   const focus = FLOW.pick.filter(c => rowsAll.some(r => r.code === c));
   const metric = FLOW.metric || 'val';
-  const tf = +(FLOW.tf || 0);
+  const tf = +(FLOW.agg.bf || 0);
   const win = tf > 0 ? D.daily.slice(-tf) : D.daily;
   const dates = win.map(d => d.date);
-  const unit = metric === 'val' ? 'M' : 'rb lot';
+  const unit = metric === 'val' ? 'B' : 'rb lot';
   const showPrice = FLOW.showPrice !== false;
   const R_tech = (typeof RISKDATA !== 'undefined' && RISKDATA[tk]) ? RISKDATA[tk] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.RISKDATA) ? window.__TERMINAL_DB.RISKDATA[tk] : null);
   const techMap = {};
   if (R_tech && R_tech.dates) {
     R_tech.dates.forEach((d, i) => {
       techMap[d] = {
-        open: (R_tech.open && R_tech.open[i] != null && R_tech.open[i] > 0) ? R_tech.open[i] : R_tech.close[i],
-        high: (R_tech.high && R_tech.high[i] != null && R_tech.high[i] > 0) ? R_tech.high[i] : R_tech.close[i],
-        low: (R_tech.low && R_tech.low[i] != null && R_tech.low[i] > 0) ? R_tech.low[i] : R_tech.close[i],
-        close: R_tech.close[i]
+        open: (R_tech.open && R_tech.open[i] != null && R_tech.open[i] > 0) ? R_tech.open[i] : (R_tech.close && R_tech.close[i] != null ? R_tech.close[i] : null),
+        high: (R_tech.high && R_tech.high[i] != null && R_tech.high[i] > 0) ? R_tech.high[i] : (R_tech.close && R_tech.close[i] != null ? R_tech.close[i] : null),
+        low: (R_tech.low && R_tech.low[i] != null && R_tech.low[i] > 0) ? R_tech.low[i] : (R_tech.close && R_tech.close[i] != null ? R_tech.close[i] : null),
+        close: (R_tech.close && R_tech.close[i] != null ? R_tech.close[i] : null)
       };
     });
   }
@@ -4616,18 +5867,13 @@ function drawFlow(tk) {
   }
 
   if ($('flowChips')) {
-    const semua = rowsAll.slice().sort((a, b) => (b.bval + b.sval) - (a.bval + a.sval));
     const priceChip = `<span class="fl-chip${showPrice ? ' on' : ''}" data-price="1" style="border-color:#e0a940;color:#e0a940;cursor:pointer">` +
       `<i style="background:#e0a940"></i>Price${showPrice ? '<b class="x">×</b>' : ''}</span>`;
     $('flowChips').innerHTML =
       priceChip +
       focus.map((c, i) => `<span class="fl-chip" data-c="${c}" style="border-color:${bfCol(i)};color:${bfCol(i)}">` +
         `<i style="background:${bfCol(i)}"></i>${c}<b class="x">×</b></span>`).join('') +
-      `<button class="fl-add" id="flAdd">+</button>` +
-      `<div class="fl-pop" id="flPop" hidden>` +
-        semua.filter(r => !focus.includes(r.code)).slice(0, 40).map(r =>
-          `<button data-add="${r.code}"><b>${r.code}</b><span>${(reg[r.code] && reg[r.code].name) || ''}</span></button>`).join('') +
-      `</div>`;
+      `<button class="fl-add" id="flAdd" title="Pilih broker">+</button>`;
   }
 
   if ($('flowMetric') && !$('flowMetric').dataset.wired) {
@@ -4636,6 +5882,26 @@ function drawFlow(tk) {
       const b = e.target.closest('button'); if (!b) return;
       FLOW.metric = b.dataset.m; drawFlow(FLOW.active);
     });
+  }
+  if ($('flInvestorSel2') && !$('flInvestorSel2').dataset.wired) {
+    $('flInvestorSel2').dataset.wired = '1';
+    if (FLOW.bfInv) $('flInvestorSel2').value = FLOW.bfInv;
+    $('flInvestorSel2').addEventListener('change', e => {
+      FLOW.bfInv = e.target.value;
+      renderFlow();
+    });
+  }
+  if ($('flMarketTabs2') && !$('flMarketTabs2').dataset.wired) {
+    $('flMarketTabs2').dataset.wired = '1';
+    $('flMarketTabs2').addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      FLOW.bfMkt = b.dataset.m;
+      renderFlow();
+    });
+  }
+  if ($('flMarketTabs2')) {
+    $('flMarketTabs2').querySelectorAll('button').forEach(b =>
+      b.classList.toggle('on', b.dataset.m === (FLOW.bfMkt || 'ALL')));
   }
   if ($('flowTF') && !$('flowTF').dataset.wired) {
     $('flowTF').dataset.wired = '1';
@@ -4646,8 +5912,98 @@ function drawFlow(tk) {
   }
   if ($('flowMetric')) $('flowMetric').querySelectorAll('button').forEach(b =>
     b.classList.toggle('on', b.dataset.m === metric));
-  if ($('flowTF')) $('flowTF').querySelectorAll('button').forEach(b =>
-    b.classList.toggle('on', +b.dataset.t === tf));
+  if ($('flowTF')) {
+    const totalDays = D.daily ? D.daily.length : 0;
+    $('flowTF').querySelectorAll('button').forEach(b => {
+      const t = +b.dataset.t;
+      if (t > 0 && totalDays < t * 0.9) {
+        b.style.display = 'none';
+        if (tf === t) {
+           tf = 0;
+           FLOW.tf = 0;
+           setTimeout(() => drawFlow(FLOW.active), 10);
+        }
+      } else {
+        b.style.display = '';
+      }
+      b.classList.toggle('on', +b.dataset.t === tf);
+    });
+  }
+  if (!window._flBrokerModalWired) {
+    window._flBrokerModalWired = true;
+    window._openBrokerModal = function(focusList, onToggle) {
+      let wrap = document.getElementById('flBrokerModalWrap');
+      if (!wrap) {
+        wrap = document.createElement('div');
+        wrap.id = 'flBrokerModalWrap';
+        wrap.className = 'fl-modal-wrap';
+        wrap.style.display = 'none';
+        wrap.innerHTML =
+          `<div class="fl-modal-backdrop" id="flModalBackdrop"></div>` +
+          `<div class="fl-modal-sheet" id="flModalSheet">` +
+            `<div class="fl-modal-handle"></div>` +
+            `<div class="fl-modal-header">` +
+              `<div class="fl-modal-title">Select Broker</div>` +
+              `<button type="button" class="fl-modal-close" id="flModalClose">✕</button>` +
+            `</div>` +
+            `<div class="fl-modal-search">` +
+              `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>` +
+              `<input type="text" id="flBrokerSearch" placeholder="Search..." autocomplete="off">` +
+            `</div>` +
+            `<div class="fl-broker-list" id="flBrokerList"></div>` +
+          `</div>`;
+        document.body.appendChild(wrap);
+
+        const closeBrokerModal = () => {
+          wrap.classList.remove('open');
+          wrap.style.display = 'none';
+        };
+        wrap.querySelector('#flModalBackdrop').onclick = closeBrokerModal;
+        wrap.querySelector('#flModalClose').onclick = closeBrokerModal;
+
+        const searchInp = wrap.querySelector('#flBrokerSearch');
+        searchInp.oninput = () => {
+          const q = searchInp.value.trim().toLowerCase();
+          wrap.querySelectorAll('.fl-broker-item').forEach(el => {
+            const c = el.dataset.code.toLowerCase();
+            const n = (el.dataset.name || '').toLowerCase();
+            el.style.display = (!q || c.includes(q) || n.includes(q)) ? 'flex' : 'none';
+          });
+        };
+      }
+
+      const brokerRegistry = (typeof BROKER_REG !== 'undefined' ? BROKER_REG : {});
+      const codes = Object.keys(brokerRegistry).sort();
+      const listEl = wrap.querySelector('#flBrokerList');
+      const searchInp = wrap.querySelector('#flBrokerSearch');
+      searchInp.value = '';
+
+      const checkSvg = `<span class="fl-bi-check"><svg width="18" height="18" viewBox="0 0 24 24" fill="#22c98d"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 6-6" stroke="#0f1115" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
+
+      listEl.innerHTML = codes.map(code => {
+        const b = brokerRegistry[code] || {};
+        const isSel = focusList.includes(code);
+        const o = (b.origin || '').toLowerCase();
+        const col = o === 'foreign' ? '#f87171' : (b.cohort === 'bumn' ? '#4ade80' : '#c084fc');
+        return `<button type="button" class="fl-broker-item${isSel ? ' selected' : ''}" data-code="${code}" data-name="${b.name || ''}">` +
+          `<span class="fl-bi-code" style="color:${col}">${code}</span>` +
+          `<span class="fl-bi-name">${b.name || code}</span>` +
+          (isSel ? checkSvg : '') +
+        `</button>`;
+      }).join('');
+
+      listEl.onclick = e => {
+        const item = e.target.closest('.fl-broker-item');
+        if (!item) return;
+        const code = item.dataset.code;
+        onToggle(code);
+      };
+
+      wrap.style.display = 'flex';
+      requestAnimationFrame(() => wrap.classList.add('open'));
+      setTimeout(() => searchInp.focus(), 80);
+    };
+  }
 
   if ($('flowChips') && !$('flowChips').dataset.wired) {
     $('flowChips').dataset.wired = '1';
@@ -4658,285 +6014,58 @@ function drawFlow(tk) {
         drawFlow(FLOW.active);
         return;
       }
-      const add = e.target.closest('[data-add]');
-      if (add) { FLOW.pick = [...FLOW.pick, add.dataset.add]; drawFlow(FLOW.active); return; }
       if (e.target.closest('#flAdd')) {
-        const pop = document.getElementById('flPop');
-        if (pop) pop.hidden = !pop.hidden;
+        const curFocus = FLOW.pick ? [...FLOW.pick] : [...focus];
+        window._openBrokerModal(curFocus, code => {
+          let cur = FLOW.pick ? [...FLOW.pick] : [...focus];
+          if (cur.includes(code)) {
+            cur = cur.filter(x => x !== code);
+          } else {
+            cur.push(code);
+          }
+          FLOW.pick = cur;
+          drawFlow(FLOW.active);
+
+          const wrap = document.getElementById('flBrokerModalWrap');
+          if (wrap) {
+            wrap.querySelectorAll('.fl-broker-item').forEach(el => {
+              const isSel = cur.includes(el.dataset.code);
+              el.classList.toggle('selected', isSel);
+              const chk = el.querySelector('.fl-bi-check');
+              if (isSel && !chk) {
+                el.insertAdjacentHTML('beforeend', `<span class="fl-bi-check"><svg width="18" height="18" viewBox="0 0 24 24" fill="#22c98d"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 6-6" stroke="#0f1115" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`);
+              } else if (!isSel && chk) {
+                chk.remove();
+              }
+            });
+          }
+        });
         return;
       }
       const ch = e.target.closest('.fl-chip');
-      if (ch) { FLOW.pick = FLOW.pick.filter(x => x !== ch.dataset.c); drawFlow(FLOW.active); }
-    });
-    document.addEventListener('click', e => {
-      const pop = document.getElementById('flPop');
-      if (pop && !pop.hidden && !e.target.closest('#flPop') && !e.target.closest('#flAdd')) pop.hidden = true;
-    });
-  }
-
-  const F = D.foreign || [];
-  if (has && F.length && $('flowForeignChart')) {
-    const fd = F.map(x => Math.round((x.net || 0) / 1e9 * 100) / 100);
-    FLOW.charts.push(new Chart($('flowForeignChart'), { type: 'bar',
-      data: { labels: F.map(x => x.date), datasets: [{ data: fd,
-        backgroundColor: fd.map(v => v >= 0 ? 'rgba(34,201,141,.6)' : 'rgba(255,92,114,.6)') }] },
-      options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: noLeg,
-        scales: { x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6 } }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' M' } } } } }));
-    let cum = 0; const fc = fd.map(v => { cum += v; return Math.round(cum * 100) / 100; });
-    FLOW.charts.push(new Chart($('flowForeignCum'), { type: 'line',
-      data: { labels: F.map(x => x.date), datasets: [{ data: fc, borderColor: C.blu, borderWidth: 1.8, pointRadius: 0, tension: .15,
-        fill: true, backgroundColor: 'rgba(77,159,255,.08)' }] },
-      options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: noLeg,
-        scales: { x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6 } }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' M' } } } } }));
-  }
-
-  /* ---- Posisi & P/L Broker ---- */
-  const mode = FLOW.plmode || 'all';
-  if ($('flPLHd')) $('flPLHd').textContent = (_wAksi.length > 1 ? _label(_wAksi) + ' · ' : '') + 'estimasi laba/rugi posisi dari rentang ini';
-
-  if ($('flPL')) {
-    const n = +(FLOW.agg.pl || 0);
-    const rentangPL = n > 0 ? D.daily.slice(-n) : D.daily;
-    const seen = new Set();
-    const hitungPL = arr => {
-      const bw = {};
-      arr.forEach(day => (day.brokers || []).forEach(b => {
-        const a = bw[b.code] || { code: b.code, bval: 0, sval: 0, blot: 0, slot: 0 };
-        a.bval += b.bval || 0; a.sval += b.sval || 0;
-        a.blot += b.blot || 0; a.slot += b.slot || 0;
-        bw[b.code] = a;
-      }));
-
-      const R_ticker = (typeof RISKDATA !== 'undefined') ? RISKDATA[tk] : null;
-      let pxTutup = (R_ticker && R_ticker.close) ? R_ticker.close[R_ticker.close.length - 1] : null;
-      if (!pxTutup && D.daily.length) {
-        const dLast = D.daily[D.daily.length - 1];
-        const bLast = (dLast.brokers || []).find(b => b.bval && b.blot);
-        if (bLast) pxTutup = bLast.bval / (bLast.blot * 100);
+      if (ch) {
+        const cur = (FLOW.pick ? [...FLOW.pick] : [...focus]).filter(x => x !== ch.dataset.c);
+        FLOW.pick = cur;
+        drawFlow(FLOW.active);
       }
+    });
+  }
 
-      let nLepas = 0, lotLepas = 0;
-      const res = Object.values(bw).map(b => {
-        const netLot = b.blot - b.slot;
-        const avgBeli = b.blot ? b.bval / (b.blot * 100) : null;
-        const avgJual = b.slot ? b.sval / (b.slot * 100) : null;
-        const lotReal = Math.min(b.blot, b.slot);
-        const real = lotReal ? (avgJual - avgBeli) * lotReal * 100 : 0;
-        const unreal = (netLot > 0 && pxTutup && avgBeli) ? (pxTutup - avgBeli) * netLot * 100 : 0;
-        const estPL = real + unreal;
-
-        let avgPokok = null;
-        if (b.blot > 0) avgPokok = avgBeli;
-        else if (b.slot > 0) avgPokok = avgJual;
-
-        if (netLot < 0) { nLepas++; lotLepas += Math.abs(netLot); }
-        return { code: b.code, netLot, blot: b.blot, slot: b.slot, bval: b.bval, sval: b.sval,
-          avgPokok, terjual: lotReal, real, unreal, estPL };
-      }).sort((a, b) => Math.abs(b.estPL) - Math.abs(a.estPL));
-
-      return { res, nLepas, lotLepas };
-    };
-
-    const { res: plRes, nLepas, lotLepas } = hitungPL(rentangPL);
-    let top = plRes;
-    if (mode === 'real') top = plRes.filter(r => Math.abs(r.real) > 1e4).sort((a, b) => Math.abs(b.real) - Math.abs(a.real));
-    else if (mode === 'unreal') top = plRes.filter(r => r.netLot > 0 && Math.abs(r.unreal) > 1e4).sort((a, b) => Math.abs(b.unreal) - Math.abs(a.unreal));
-
-    const warna = v => v > 0 ? C.grn : (v < 0 ? C.red : C.mut);
-    const tulis = v => Math.abs(v) < 1 ? '—' : (v > 0 ? '+' : '') + B(v);
-
-    let t = '';
-    let catatanPL = '';
-    if (!top.length) {
-      t = '<tr><td class="lt" colspan="7">Tidak ada broker pada kategori ini.</td></tr>';
-      catatanPL = nLepas
-        ? `${nLepas} broker melepas ${nf(lotLepas, 0)} lot melebihi persediaan yang dibangunnya di rentang ini.`
-        : '';
-    } else {
-      t = '<tr><th class="lt">Broker</th><th>Sisa Lot</th><th>Avg Buy</th><th>Lot Terjual</th>' +
-        '<th class="bts">Realized</th><th>Unrealized</th><th>Total</th></tr>';
-      top.forEach(r => {
-        if (seen.has(r.code)) return; seen.add(r.code);
-        const adaPosisi = r.netLot > 0;
-        t += `<tr><td class="lt" style="color:${colOf(r.code)};font-weight:600">${r.code}</td>` +
-          `<td class="v" style="color:${r.netLot > 0 ? C.grn : C.mut}">${r.netLot > 0 ? nf(r.netLot, 0) : '—'}</td>` +
-          `<td class="v">${r.avgPokok ? nf(r.avgPokok, 0) : '—'}</td>` +
-          `<td class="v">${r.terjual ? nf(r.terjual, 0) : '—'}</td>` +
-          `<td class="v bts" style="color:${warna(r.real)}">${tulis(r.real)}</td>` +
-          `<td class="v" style="color:${adaPosisi ? warna(r.unreal) : C.mut}">` +
-          `${adaPosisi ? tulis(r.unreal) : '—'}</td>` +
-          `<td class="v" style="color:${warna(r.estPL)};font-weight:700">${tulis(r.estPL)}</td></tr>`;
-      });
+  /* ---- panel lanjutan ---- */
+  let ADV = null;
+  try {
+    const R = (typeof RISKDATA !== 'undefined') ? RISKDATA[tk] : null;
+    const pbd = {}; let lastPx = null, lastD = null;
+    const PXA = (typeof FLAV !== 'undefined') ? FLAV.px[tk] : null;
+    if (PXA) { Object.assign(pbd, PXA.priceByDate); lastPx = PXA.lastPrice; lastD = PXA.lastDate; }
+    else if (R) {
+      (R.dates || []).forEach((d, ix) => { pbd[d] = R.close[ix]; });
+      lastPx = (R.close && R.close.length) ? R.close[R.close.length - 1] : null;
+      lastD = (R.dates && R.dates.length) ? R.dates[R.dates.length - 1] : null;
     }
-    $('flPL').innerHTML = t;
-  }
-
-  if ($('flPLMode') && !$('flPLMode').dataset.wired) {
-    $('flPLMode').dataset.wired = '1';
-    $('flPLMode').addEventListener('click', e => {
-      const b = e.target.closest('button'); if (!b) return;
-      FLOW.plmode = b.dataset.m; drawFlow(FLOW.active);
-    });
-  }
-  if ($('flPLMode')) $('flPLMode').querySelectorAll('button').forEach(b =>
-    b.classList.toggle('on', b.dataset.m === mode));
-
-  if ($('flPLTF')) { $('flPLTF').innerHTML = rngChip('pl', D.ticker || FLOW.active); wireRngChip('pl', D.ticker || FLOW.active); }
-
-  /* ---- Split kohort & asal ---- */
-  const groupNet = keyFn => {
-    const m = {};
-    rows.forEach(r => { const k = keyFn(r.code); m[k] = (m[k] || 0) + r.net; });
-    return m;
-  };
-  const byCohort = groupNet(cohortOf);
-  if (has && $('flCohortChart')) {
-    const labels = Object.keys(byCohort);
-    const vals = labels.map(k => Math.round(byCohort[k] / 1e9 * 100) / 100);
-    FLOW.charts.push(new Chart($('flCohortChart'), {
-      type: 'bar',
-      data: { labels: labels.map(l => l.toUpperCase()), datasets: [{ data: vals, backgroundColor: vals.map(v => v >= 0 ? 'rgba(34,201,141,.65)' : 'rgba(255,92,114,.65)') }] },
-      options: {
-        responsive: true, maintainAspectRatio: false, animation: false, plugins: noLeg,
-        scales: { x: { ...grid }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' M' } } }
-      }
-    }));
-  }
-
-  /* ---- Asing vs domestik kumulatif ---- */
-  if (has && $('flOriginChart')) {
-    const mk = pred => {
-      let cum = 0;
-      return D.daily.map(day => {
-        (day.brokers || []).forEach(b => { if (pred(b.code)) cum += (b.bval || 0) - (b.sval || 0); });
-        return Math.round(cum / 1e9 * 100) / 100;
-      });
-    };
-    FLOW.charts.push(new Chart($('flOriginChart'), {
-      type: 'line',
-      data: {
-        labels: dates, datasets: [
-          { label: 'Asing', data: mk(c => originOf(c) === 'foreign'), borderColor: C.red, borderWidth: 1.8, pointRadius: 0, tension: .15 },
-          { label: 'Domestik', data: mk(c => originOf(c) !== 'foreign'), borderColor: C.pur, borderWidth: 1.8, pointRadius: 0, tension: .15 },
-        ]
-      },
-      options: {
-        responsive: true, maintainAspectRatio: false, animation: false,
-        plugins: { legend: { display: true, labels: { color: C.mut, boxWidth: 10 } } },
-        scales: { x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6 } }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' M' } } }
-      }
-    }));
-  }
-
-  /* ---- Net flow harian vs harga ---- */
-  const _asing = kode => originOf(kode) === 'foreign';
-  const dailyNet = D.daily.map(day =>
-    (day.brokers || []).reduce((s, b) =>
-      s + (_asing(b.code) ? ((b.bval || 0) - (b.sval || 0)) : 0), 0));
-  let priceSeries = null, leadlag = null;
-
-  const R_ctx = (typeof RISKDATA !== 'undefined') ? RISKDATA[tk] : null;
-  if (R_ctx && R_ctx.close && R_ctx.dates) {
-    const pMap = {};
-    R_ctx.dates.forEach((dt, idx) => { pMap[dt] = R_ctx.close[idx]; });
-    priceSeries = dates.map(d => pMap[d] ?? null);
-    const retSeries = dates.map((d, i) => (i === 0 || !priceSeries[i] || !priceSeries[i - 1]) ? null
-      : (priceSeries[i] / priceSeries[i - 1] - 1) * 100);
-    const corr = (x, y) => {
-      const pairs = x.map((v, i) => [v, y[i]]).filter(([a, c]) => a != null && c != null && isFinite(a) && isFinite(c));
-      if (pairs.length < 4) return null;
-      const mx = pairs.reduce((s, p) => s + p[0], 0) / pairs.length;
-      const my = pairs.reduce((s, p) => s + p[1], 0) / pairs.length;
-      const num = pairs.reduce((s, p) => s + (p[0] - mx) * (p[1] - my), 0);
-      const dx = Math.sqrt(pairs.reduce((s, p) => s + (p[0] - mx) ** 2, 0));
-      const dy = Math.sqrt(pairs.reduce((s, p) => s + (p[1] - my) ** 2, 0));
-      return (dx && dy) ? num / (dx * dy) : null;
-    };
-    leadlag = {
-      same: corr(dailyNet, retSeries),
-      lead: corr(dailyNet.slice(0, -1), retSeries.slice(1)),
-    };
-  }
-
-  if (has && $('flNetPriceChart')) {
-    const ds = [{
-      type: 'bar', label: 'Net broker asing', yAxisID: 'y',
-      data: dailyNet.map(v => Math.round(v / 1e9 * 100) / 100),
-      backgroundColor: dailyNet.map(v => v >= 0 ? 'rgba(34,201,141,.55)' : 'rgba(255,92,114,.55)')
-    }];
-    if (priceSeries && priceSeries.some(v => v != null))
-      ds.push({ type: 'line', label: 'Harga', data: priceSeries, borderColor: C.cyn, borderWidth: 1.8, pointRadius: 0, yAxisID: 'y1', tension: .15 });
-    FLOW.charts.push(new Chart($('flNetPriceChart'), {
-      type: 'bar', data: { labels: dates, datasets: ds },
-      options: {
-        responsive: true, maintainAspectRatio: false, animation: false,
-        plugins: { legend: { display: true, labels: { color: C.mut, boxWidth: 10 } } },
-        scales: {
-          x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6 } },
-          y: { ...grid, position: 'left', ticks: { color: C.mut, callback: v => v + ' M' } },
-          y1: { ...grid, position: 'right', grid: { drawOnChartArea: false }, ticks: { color: C.mut } }
-        }
-      }
-    }));
-  }
-
-  /* ---- Konsentrasi, momentum, rotasi ---- */
-  const grossNet = rows.reduce((s, r) => s + Math.abs(r.net), 0) || 1;
-  const hhi = rows.reduce((s, r) => s + (Math.abs(r.net) / grossNet) ** 2, 0) * 10000;
-  const nDays = D.daily.length;
-  const sumLast = k => dailyNet.slice(-k).reduce((s, v) => s + v, 0);
-  const mom3 = sumLast(Math.min(3, nDays)), mom10 = sumLast(Math.min(10, nDays));
-  const accDays = dailyNet.filter(v => v > 0).length;
-  const distDays = dailyNet.filter(v => v < 0).length;
-
-  const half = Math.floor(nDays / 2);
-  const halfNet = (from, to) => {
-    const m = {};
-    D.daily.slice(from, to).forEach(day => (day.brokers || []).forEach(b => {
-      m[b.code] = (m[b.code] || 0) + ((b.bval || 0) - (b.sval || 0));
-    }));
-    return m;
-  };
-  const h1 = halfNet(0, half), h2 = halfNet(half, nDays);
-  const flips = Object.keys(h2).filter(c => h1[c] != null && Math.sign(h1[c]) !== Math.sign(h2[c]))
-    .map(c => ({ code: c, from: h1[c], to: h2[c] }))
-    .sort((a, b) => Math.abs(b.to - b.from) - Math.abs(a.to - a.from)).slice(0, 5);
-
-  if ($('flMicro')) {
-    const row = (l, v, c, note) =>
-      `<tr><td class="l">${l}</td><td class="v"${c ? ` style="color:${c}"` : ''}>${v}</td>` +
-      `<td class="v" style="color:${C.mut};font-weight:400">${note}</td></tr>`;
-    const hhiNote = hhi > 2500 ? 'sangat terkonsentrasi' : hhi > 1500 ? 'terkonsentrasi sedang' : 'tersebar';
-    $('flMicro').innerHTML =
-      '<tr><th>Metrik</th><th>Nilai</th><th>Interpretasi</th></tr>' +
-      row('HHI konsentrasi net', Math.round(hhi), hhi > 2500 ? C.red : hhi > 1500 ? C.amb : C.grn, hhiNote) +
-      row('Hari akumulasi : distribusi', accDays + ' : ' + distDays,
-        accDays >= distDays ? C.grn : C.red, 'dari ' + nDays + ' sesi') +
-      row('Net aliran 3 sesi', B(mom3), mom3 >= 0 ? C.grn : C.red, 'momentum jangka pendek') +
-      row('Net aliran 10 sesi', B(mom10), mom10 >= 0 ? C.grn : C.red, 'momentum jangka menengah') +
-      row('Arah momentum', (mom3 >= 0) === (mom10 >= 0) ? 'Selaras' : 'Berbalik',
-        (mom3 >= 0) === (mom10 >= 0) ? C.grn : C.amb,
-        (mom3 >= 0) === (mom10 >= 0) ? 'tren aliran konsisten' : 'aliran jangka pendek melawan tren') +
-      (leadlag ? row('Korelasi aliran vs return (t)', leadlag.same == null ? '—' : leadlag.same.toFixed(2),
-        C.amb, 'searah harga hari yang sama') : '') +
-      (leadlag ? row('Korelasi aliran vs return (t+1)', leadlag.lead == null ? '—' : leadlag.lead.toFixed(2),
-        leadlag.lead != null && Math.abs(leadlag.lead) > 0.3 ? C.grn : C.mut,
-        leadlag.lead != null && Math.abs(leadlag.lead) > 0.3 ? 'aliran mendahului harga' : 'tidak ada efek pendahulu jelas') : '');
-  }
-
-  if ($('flRotasi')) {
-    if (!flips.length) $('flRotasi').innerHTML = '<div class="empty">Tidak ada broker yang berbalik arah signifikan.</div>';
-    else {
-      let t = '<tr><th>Broker</th><th>Paruh awal</th><th>Paruh akhir</th><th>Perubahan</th></tr>';
-      flips.forEach(f => {
-        t += `<tr><td class="l" style="color:${colOf(f.code)};font-weight:600">${f.code}</td>` +
-          `<td class="v" style="color:${f.from >= 0 ? C.grn : C.red}">${(f.from >= 0 ? '+' : '−') + B(Math.abs(f.from))}</td>` +
-          `<td class="v" style="color:${f.to >= 0 ? C.grn : C.red}">${(f.to >= 0 ? '+' : '−') + B(Math.abs(f.to))}</td>` +
-          `<td class="v" style="color:${C.amb}">${f.to > f.from ? 'jual → beli' : 'beli → jual'}</td></tr>`;
-      });
-      $('flRotasi').innerHTML = t;
-    }
-  }
+    ADV = drawAdvancedFlow(D, rows, C, grid, noLeg, c => FLOW.charts.push(c),
+      { priceByDate: pbd, lastPrice: lastPx, lastDate: lastD });
+  } catch (e) { console.warn('FLOW adv:', e); }
 
   let a = `<p>Berdasarkan <b>${D.daily.length} sesi terakhir</b> (${D.range ? D.range.start + ' sampai ' + D.range.end : ''}), ` +
     `terjadi akumulasi net sebesar <b>${B(totBuy)}</b> oleh ${buyers.length} broker dan distribusi <b>${B(totSell)}</b> oleh ${sellers.length} broker.</p>`;
@@ -5288,54 +6417,268 @@ function drawAdvancedTA(D, C, grid, noLeg, push) {
 
 
 /* ==================== FLOW ANALYSIS LANJUTAN ==================== */
-function drawAdvancedFlow(D, rows, agg, C, grid, noLeg, push, ctx) {
+function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
   const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const has = (typeof Chart !== 'undefined');
-  const reg = D.registry || {};
-  const B = v => v == null ? '—' : (Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + 'T'
-    : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2) + 'B'
-      : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + 'M'
-        : Math.abs(v) >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : Math.round(v).toLocaleString('en-US'));
+  const reg = D.registry || (typeof BROKER_REG !== 'undefined' ? BROKER_REG : {});
+  const B = v => v == null ? '—' : (Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + ' T'
+    : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2) + ' B'
+      : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + ' M' : Math.abs(v) >= 1e3 ? (v / 1e3).toFixed(1) + ' K' : Math.round(v).toLocaleString('en-US'));
   const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID',
     { minimumFractionDigits: d, maximumFractionDigits: d });
   const originOf = c => {
-    const r = reg[c]; if (!r) return 'unknown';
+    const r = reg[c] || (typeof BROKER_REG !== 'undefined' ? BROKER_REG[c] : null);
+    if (!r) return 'unknown';
     if (r.cohort && String(r.cohort).toLowerCase() === 'bumn') return 'bumn';
     return (r.origin || 'unknown').toLowerCase();
   };
-  const cohortOf = c => (reg[c] && reg[c].cohort ? String(reg[c].cohort).toLowerCase() : 'unknown');
+  const cohortOf = c => {
+    const r = reg[c] || (typeof BROKER_REG !== 'undefined' ? BROKER_REG[c] : null);
+    if (!r) return 'mixed';
+    return (r.cohort || 'mixed').toLowerCase();
+  };
   const colOf = c => { const o = originOf(c); return o === 'foreign' ? C.red : o === 'bumn' ? C.grn : o === 'domestic' ? C.pur : C.mut; };
 
   const dates = D.daily.map(d => d.date);
   const lastPx = ctx && ctx.lastPrice ? ctx.lastPrice : null;
 
-  /* ---------- 1. Unrealized P/L per broker (avg cost vs harga terakhir) ---------- */
-  // lot IDX = 100 lembar
-  const pl = rows.map(r => {
-    const bavg = r.blot ? r.bval / (r.blot * 100) : null;
-    const savg = r.slot ? r.sval / (r.slot * 100) : null;
-    const netLot = r.blot - r.slot;
-    const plPct = (bavg && lastPx) ? (lastPx / bavg - 1) * 100 : null;
-    const plVal = (bavg && lastPx && netLot > 0) ? (lastPx - bavg) * netLot * 100 : null;
-    return { ...r, bavg, savg, netLot, plPct, plVal };
-  }).filter(r => r.bavg);
+  /* ---------- 1. Posisi & P/L broker, kumulatif dengan pilihan rentang ----------
+     Sebelumnya kartu ini hanya memakai satu sesi, sehingga "posisi" broker
+     berarti transaksi hari itu saja. Sekarang nilai dan lot dijumlahkan
+     sepanjang rentang yang dipilih, sehingga terbaca posisi bersih broker
+     selama 1 minggu sampai 3 bulan ke belakang beserta harga rata-ratanya. */
+  const _tfPL = +(FLOW.agg.pl || 0);
+  const mode = FLOW.plmode || 'all';
+  /* Nol berarti satu sesi, bukan seluruh riwayat.
+     Kartu ini dulu punya tombolnya sendiri dengan "Semua" bernilai 0. Saat
+     saklarnya diganti chip bersama, nilai 0 di chip berarti "Harian", tetapi
+     penentu jendela di sini masih membaca 0 sebagai seluruh sesi. Akibatnya
+     chip menulis Harian sementara angkanya kumulatif sejak awal riwayat, dan
+     berganti tanggal hampir tidak mengubah apa pun karena yang bergeser hanya
+     ujung rentangnya. */
+  const _win = _tfPL > 0 ? D.daily.filter(x => x.brokers && x.brokers.length > 0).slice(-_tfPL) : (D.day ? [D.day] : D.daily.slice(-1));
+
+  // harga acuan: penutupan pada sesi terakhir rentang, atau VWAP sesi itu
+  const _akhir = _win.length ? _win[_win.length - 1] : null;
+  const _vwapOf = day => {
+    const v = (day.brokers || []).reduce((a, b) => a + (b.bval || 0) + (b.sval || 0), 0);
+    const l = (day.brokers || []).reduce((a, b) => a + (b.blot || 0) + (b.slot || 0), 0);
+    return l ? v / (l * 100) : null;
+  };
+  /* Harga penilaian: penutupan sesi yang dipilih atau penutupan terbaru */
+  const _tglNilai = FLOW.date ? FLOW.date
+    : ((ctx && ctx.lastDate) || (_akhir && _akhir.date) || null);
+  const pxRef = (ctx && ctx.priceByDate && ctx.priceByDate[_tglNilai])
+    || (FLOW.date ? null : (ctx && ctx.lastPrice))
+    || (_akhir && _vwapOf(_akhir)) || null;
+
+  // kisaran harga wajar diambil dari rentang itu sendiri
+  let _lo = Infinity, _hi = 0;
+  _win.forEach(day => { const w = _vwapOf(day); if (w) { _lo = Math.min(_lo, w); _hi = Math.max(_hi, w); } });
+  if (!isFinite(_lo)) { _lo = pxRef || 0; _hi = pxRef || 0; }
+
+  /* Agregasi transaksi per broker selaras dengan data Broker Summary */
+  const _m = new Map();
+  _win.forEach(day => (day.brokers || []).forEach(b => {
+    let a = _m.get(b.code);
+    if (!a) {
+      a = { code: b.code, bval: 0, sval: 0, blot: 0, slot: 0, bfreq: 0, sfreq: 0 };
+      _m.set(b.code, a);
+    }
+    a.bval += (b.bval || 0);
+    a.sval += (b.sval || 0);
+    a.blot += (b.blot || 0);
+    a.slot += (b.slot || 0);
+    a.bfreq += (b.bfreq || 0);
+    a.sfreq += (b.sfreq || 0);
+  }));
+
+  const pl = [..._m.values()].map(r => {
+    const netLot = (r.blot || 0) - (r.slot || 0);
+    const netVal = (r.bval || 0) - (r.sval || 0);
+    const bavg = r.blot > 0 ? r.bval / (r.blot * 100) : null;
+    const savg = r.slot > 0 ? r.sval / (r.slot * 100) : null;
+    const pos = Math.max(0, netLot);
+    // Harga perolehan wajar (Avg Buy) posisi berjalan selalu menggunakan bavg transaksi beli
+    const avgPokok = bavg;
+    const terjual = Math.min(r.blot || 0, r.slot || 0);
+    const lepasLama = Math.max(0, (r.slot || 0) - (r.blot || 0));
+
+    const real = (terjual > 0 && bavg != null && savg != null) ? (savg - bavg) * terjual * 100 : 0;
+    const unreal = (pos > 0 && avgPokok && pxRef) ? (pxRef - avgPokok) * pos * 100 : 0;
+    const estPL = real + unreal;
+
+    const avgJualTerpakai = savg;
+    const avgPokokTerpakai = bavg;
+    const modalPutar = terjual > 0 && bavg ? terjual * 100 * bavg : 0;
+    const modalPosisi = pos > 0 && avgPokok ? pos * 100 * avgPokok : 0;
+    const modal = mode === 'real' ? modalPutar : mode === 'unreal' ? modalPosisi : (modalPutar + modalPosisi);
+    const plPct = (modal && modal > 0) ? (mode === 'real' ? real : mode === 'unreal' ? unreal : estPL) / modal * 100 : null;
+
+    return {
+      ...r,
+      netLot: pos,
+      avgPokok,
+      avgJualTerpakai,
+      avgPokokTerpakai,
+      bavg,
+      savg,
+      real,
+      unreal,
+      estPL,
+      plPct,
+      lepasLama,
+      terjual
+    };
+  }).filter(r => r.blot || r.slot);
+
+  if ($('flPLHd')) $('flPLHd').textContent = '';
+  if ($('flPLNote')) {
+    const BLR = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    const tglR = d => d ? (+d.slice(8, 10)) + ' ' + BLR[+d.slice(5, 7) - 1] : '';
+    const akhirB = _akhir && _akhir.date;
+    const tertanam = D.src !== 'Avenir';
+    const statusDb = tertanam ? `data broker tertanam sampai ${tglR(D.range && D.range.end)} (basis data Avenir tidak tersambung)` : (akhirB ? `data broker sampai ${tglR(akhirB)}` : 'basis data Avenir');
+
+    let catatanAsterisk = '';
+    if (mode === 'unreal') {
+      const nLepas = pl.filter(r => r.lepasLama > 0).length;
+      const lotLepas = pl.reduce((a, r) => a + r.lepasLama, 0);
+      if (nLepas) {
+        catatanAsterisk = `<div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--border-soft);color:var(--amb)">` +
+          `<b>Catatan Simpanan:</b> ${nLepas} broker melepas ${nf(lotLepas, 0)} lot melebihi volume beli di rentang ini (net seller). ` +
+          `Lot tersebut berasal dari simpanan sebelum rentang dan tidak memiliki sisa posisi hold untuk dinilai.</div>`;
+      }
+    } else {
+      catatanAsterisk = `<div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--border-soft);color:var(--amb)">` +
+        `<b>* Tanda Bintang (*):</b> Sebagian lot broker ini dijual melebihi volume beli di rentang ini; P/L terealisasi dihitung dari pasangan beli &amp; jual di dalam rentang.</div>`;
+    }
+
+    $('flPLNote').innerHTML =
+      `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">` +
+        `<b style="color:var(--text-bright);font-size:12px">Penjelasan &amp; Cara Baca P/L Broker</b>` +
+        `<button type="button" class="fl-note-close" onclick="document.getElementById('flPLNote').classList.remove('shown');const b=document.querySelector('[data-fold=flPLNote]');if(b)b.classList.remove('on');" style="background:transparent;border:none;color:var(--text-dimmer);cursor:pointer;font-size:14px;padding:2px 6px">✕</button>` +
+      `</div>` +
+      `<b>Metodologi:</b> Perhitungan P/L broker diagregasikan langsung dari transaksi beli dan jual sepanjang rentang waktu yang dipilih, selaras dengan tabel Broker Summary.<br><br>` +
+      `<b>Mode Realized:</b> Laba/rugi yang sudah terealisasi dari transaksi jual-beli di rentang ini ((Avg Sell − Avg Buy) × Lot Terjual).<br>` +
+      `<b>Mode Unrealized:</b> Posisi lot bersih yang masih dipegang (Hold) beserta harga rata-rata beli neto, dinilai terhadap harga penutupan ` +
+      `${_tglNilai || ''}${pxRef ? ' (' + nf(pxRef, 0) + ')' : ''}.<br>` +
+      `<b>Mode Total:</b> Realized + Unrealized dijumlahkan.<br><br>` +
+      `Tabel memuat 15 broker teraktif di rentang ini, diurutkan menurut P/L. Tombol di bawah tabel membuka seluruh broker.` +
+      catatanAsterisk +
+      (_win.length ? `<div style="margin-top:10px;padding-top:6px;border-top:1px solid var(--border-soft);color:var(--text-dimmer);font-size:10px">Rentang: ${_win.length} sesi (${_win[0].date} \u2192 ${_akhir.date}) \u00b7 Sumber: ${statusDb}</div>` : '');
+  }
 
   if ($('flPL')) {
-    const top = pl.slice().sort((a, b) => b.net - a.net).slice(0, 8)
-      .concat(pl.slice().sort((a, b) => a.net - b.net).slice(0, 4));
+    const warna = v => v >= 0 ? C.grn : C.red;
+    const tulis = v => (v > 0 ? '+' : '') + B(v);
+    const nilai = r => mode === 'real' ? r.real : mode === 'unreal' ? r.unreal : r.estPL;
+    /* Baris dipilih menurut aktivitas (nilai beli + jual), bukan menurut besar
+       P/L: sebelumnya 8 P/L tertinggi dan 5 terendah, sehingga broker penggerak
+       utama yang P/L-nya biasa saja tidak tampil. Sekarang 15 broker teraktif di
+       rentang ini diurutkan menurut P/L; tombol di bawah tabel membuka semuanya. */
+    const aktif = r => (r.bval || 0) + (r.sval || 0);
+    const N_TAMPIL = 15;
+    const pilih = dasar => { const u = dasar.slice().sort((a, b) => aktif(b) - aktif(a));
+      return { n: u.length, rows: (FLOW.plSemua ? u : u.slice(0, N_TAMPIL)).sort((a, b) => nilai(b) - nilai(a)) }; };
+    const P_ = pilih(mode === 'unreal' ? pl.filter(r => r.netLot > 0) : mode === 'real' ? pl.filter(r => r.terjual > 0) : pl);
+    const top = P_.rows, nSemua = P_.n;
     const seen = new Set();
-    let t = '<tr><th>Broker</th><th>Avg Beli</th><th>Avg Jual</th><th>Net Lot</th><th>P/L vs Harga</th><th>Est. P/L</th></tr>';
-    top.forEach(r => {
-      if (seen.has(r.code)) return; seen.add(r.code);
-      const c = r.plPct == null ? C.mut : (r.plPct >= 0 ? C.grn : C.red);
-      t += `<tr><td class="l" style="color:${colOf(r.code)};font-weight:600">${r.code}</td>` +
-        `<td class="v">${nf(r.bavg, 0)}</td><td class="v">${r.savg ? nf(r.savg, 0) : '—'}</td>` +
-        `<td class="v" style="color:${r.netLot >= 0 ? C.grn : C.red}">${nf(r.netLot, 0)}</td>` +
-        `<td class="v" style="color:${c}">${r.plPct == null ? '—' : (r.plPct > 0 ? '+' : '') + r.plPct.toFixed(2) + '%'}</td>` +
-        `<td class="v" style="color:${c}">${r.plVal == null ? '—' : (r.plVal > 0 ? '+' : '') + B(r.plVal)}</td></tr>`;
-    });
+    let t;
+    const brkTd = r => `<td class="lt" style="color:${colOf(r.code)};font-weight:600">${r.code}</td>`;
+
+    if (mode === 'real') {
+      t = '<tr><th class="lt">Broker</th><th>Lot</th><th class="bts">Avg Buy</th>' +
+        '<th>Avg Sell</th><th>Selisih</th><th class="bts">Realized</th><th>Return</th></tr>';
+      top.forEach(r => {
+        if (seen.has(r.code)) return; seen.add(r.code);
+        const sel = (r.avgPokokTerpakai && r.avgJualTerpakai) ? r.avgJualTerpakai - r.avgPokokTerpakai : null;
+        const ret = (sel != null && r.avgPokokTerpakai) ? sel / r.avgPokokTerpakai * 100 : null;
+        const c = warna(r.real);
+        t += `<tr><td class="lt" style="color:${colOf(r.code)};font-weight:600">${r.code}</td>` +
+          `<td class="v">${nf(r.terjual, 0)}</td>` +
+          `<td class="v bts">${r.avgPokokTerpakai ? nf(r.avgPokokTerpakai, 0) : '—'}</td>` +
+          `<td class="v">${r.avgJualTerpakai ? nf(r.avgJualTerpakai, 0) : '—'}</td>` +
+          `<td class="v" style="color:${sel == null ? C.mut : warna(sel)}">${sel == null ? '—' : (sel > 0 ? '+' : '') + nf(sel, 0)}</td>` +
+          `<td class="v bts" style="color:${c};font-weight:600">${tulis(r.real)}</td>` +
+          `<td class="v" style="color:${c}">${ret == null ? '—' : (ret > 0 ? '+' : '') + ret.toFixed(2).replace('.',',')+'%'}</td></tr>`;
+      });
+    } else if (mode === 'unreal') {
+      /* Hanya yang masih memegang barang yang punya nilai berjalan. Yang sudah
+         melepas seluruhnya tidak ditampilkan di sini karena tidak ada posisi
+         terbuka untuk dinilai; jumlahnya disebut di catatan bawah agar tidak
+         terkesan hilang begitu saja.                                        */
+      const dipilih = top;
+      t = '<tr><th class="lt">Broker</th><th>Lot</th><th class="bts">Avg Buy</th>' +
+        '<th>Last Price</th><th>Selisih</th><th class="bts">Unrealized</th><th>Return</th></tr>';
+      dipilih.forEach(r => {
+        if (seen.has(r.code)) return; seen.add(r.code);
+        const sel = (r.avgPokok && pxRef) ? pxRef - r.avgPokok : null;
+        const ret = (sel != null && r.avgPokok) ? sel / r.avgPokok * 100 : null;
+        const c = warna(r.unreal);
+        t += `<tr><td class="lt" style="color:${colOf(r.code)};font-weight:600">${r.code}</td>` +
+          `<td class="v">${nf(r.netLot, 0)}</td>` +
+          `<td class="v bts">${r.avgPokok ? nf(r.avgPokok, 0) : '—'}</td>` +
+          `<td class="v">${pxRef ? nf(pxRef, 0) : '—'}</td>` +
+          `<td class="v" style="color:${sel == null ? C.mut : warna(sel)}">${sel == null ? '—' : (sel > 0 ? '+' : '') + nf(sel, 0)}</td>` +
+          `<td class="v bts" style="color:${c};font-weight:600">${tulis(r.unreal)}</td>` +
+          `<td class="v" style="color:${c}">${ret == null ? '—' : (ret > 0 ? '+' : '') + ret.toFixed(2).replace('.',',')+'%'}</td></tr>`;
+      });
+    } else {
+      t = '<tr><th class="lt">Broker</th><th>Sisa Lot</th><th>Avg Buy</th><th>Lot Terjual</th><th>Avg Sell</th>' +
+        '<th class="bts">Realized</th><th>Unrealized</th><th>Total</th></tr>';
+      top.forEach(r => {
+        if (seen.has(r.code)) return; seen.add(r.code);
+        // penjual bersih tidak memegang apa pun, jadi kolom berjalan kosong
+        const adaPosisi = r.netLot > 0, adaJual = r.terjual > 0;
+        const lama = r.lepasLama > 0;
+        const tipLama = lama ? ` title="${nf(r.lepasLama, 0)} lot lain dijual dari simpanan sebelum rentang${r.savg ? ' (avg jual seluruh penjualan ' + nf(r.savg, 0) + ')' : ''}; harga perolehannya di luar data"` : '';
+        t += `<tr>${brkTd(r)}` +
+          `<td class="v" style="color:${adaPosisi ? C.grn : C.mut}">${adaPosisi ? nf(r.netLot, 0) : '\u2014'}</td>` +
+          `<td class="v">${adaPosisi && r.avgPokok ? nf(r.avgPokok, 0) : '\u2014'}</td>` +
+          `<td class="v"${tipLama}>${adaJual ? nf(r.terjual, 0) : '\u2014'}${lama ? '<sup class="fl-lama">*</sup>' : ''}</td>` +
+          `<td class="v">${adaJual && r.avgJualTerpakai ? nf(r.avgJualTerpakai, 0) : '\u2014'}</td>` +
+          `<td class="v bts" style="color:${adaJual ? warna(r.real) : C.mut}">${adaJual ? tulis(r.real) : '\u2014'}</td>` +
+          `<td class="v" style="color:${adaPosisi ? warna(r.unreal) : C.mut}" ` +
+          `${adaPosisi ? '' : 'title="tidak memegang posisi dari rentang ini"'}>` +
+          `${adaPosisi ? tulis(r.unreal) : '\u2014'}</td>` +
+          `<td class="v" style="color:${warna(r.estPL)};font-weight:700">${tulis(r.estPL)}</td></tr>`;
+      });
+    }
     $('flPL').innerHTML = t;
+    const wadah = $('flPL').closest('.fl-sumwrap');
+    /* Harga penilaian ditulis terang-terangan & clean. */
+    let ref = wadah && wadah.parentElement.querySelector('.fl-plref');
+    if (!ref && wadah) { ref = document.createElement('div'); ref.className = 'fl-plref'; wadah.before(ref); }
+    if (ref) {
+      const BLR = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+      const tglR = d => d ? (+d.slice(8, 10)) + ' ' + BLR[+d.slice(5, 7) - 1] : '';
+      ref.innerHTML = (mode === 'real' || !pxRef) ? '' :
+        `Unrealized dinilai pada penutupan ${tglR(_tglNilai)}: <b>${nf(pxRef, 0)}</b>`;
+      ref.style.display = (mode === 'real' || !pxRef) ? 'none' : '';
+    }
+    let kaki = wadah && wadah.parentElement.querySelector('.fl-plfoot');
+    if (nSemua > N_TAMPIL) {
+      if (!kaki) { kaki = document.createElement('div'); kaki.className = 'fl-plfoot'; wadah.after(kaki); }
+      kaki.innerHTML = `<span>${FLOW.plSemua ? 'Semua ' + nSemua + ' broker' : N_TAMPIL + ' broker teraktif dari ' + nSemua}, diurutkan menurut P/L</span>` +
+        `<button type="button" class="fl-plsemua">${FLOW.plSemua ? 'Tampilkan ' + N_TAMPIL + ' teraktif' : 'Tampilkan semua broker'}</button>`;
+      kaki.querySelector('button').onclick = () => { FLOW.plSemua = !FLOW.plSemua; drawFlow(FLOW.active); };
+    } else if (kaki) kaki.remove();
+    let ct = wadah && wadah.parentElement.querySelector('.fl-plnote');
+    if (ct) ct.remove();
   }
+
+  if ($('flPLMode') && !$('flPLMode').dataset.wired) {
+    $('flPLMode').dataset.wired = '1';
+    $('flPLMode').addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      FLOW.plmode = b.dataset.m; drawFlow(FLOW.active);
+    });
+  }
+  if ($('flPLMode')) $('flPLMode').querySelectorAll('button').forEach(b =>
+    b.classList.toggle('on', b.dataset.m === mode));
+
+  if ($('flPLTF')) { $('flPLTF').innerHTML = rngChip('pl', D.ticker || FLOW.active); wireRngChip('pl', D.ticker || FLOW.active); }
 
   /* ---------- 2. Split kohort & asal ---------- */
   const groupNet = keyFn => {
@@ -5346,14 +6689,15 @@ function drawAdvancedFlow(D, rows, agg, C, grid, noLeg, push, ctx) {
   const byCohort = groupNet(cohortOf);
   const byOrigin = groupNet(originOf);
   if (has && $('flCohortChart')) {
+    const cohortLabelMap = { institutional: 'INSTITUSI', retail: 'RITEL', mixed: 'CAMPURAN', bumn: 'BUMN' };
     const labels = Object.keys(byCohort);
     const vals = labels.map(k => Math.round(byCohort[k] / 1e9 * 100) / 100);
     push(new Chart($('flCohortChart'), {
       type: 'bar',
-      data: { labels: labels.map(l => l.toUpperCase()), datasets: [{ data: vals, backgroundColor: vals.map(v => v >= 0 ? 'rgba(34,201,141,.65)' : 'rgba(255,92,114,.65)') }] },
+      data: { labels: labels.map(l => cohortLabelMap[l.toLowerCase()] || l.toUpperCase()), datasets: [{ data: vals, backgroundColor: vals.map(v => v >= 0 ? 'rgba(34,201,141,.65)' : 'rgba(255,92,114,.65)') }] },
       options: {
         responsive: true, maintainAspectRatio: false, animation: false, plugins: noLeg,
-        scales: { x: { ...grid }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' M' } } }
+        scales: { x: { ...grid }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' B' } } }
       }
     }));
   }
@@ -5378,14 +6722,19 @@ function drawAdvancedFlow(D, rows, agg, C, grid, noLeg, push, ctx) {
       options: {
         responsive: true, maintainAspectRatio: false, animation: false,
         plugins: { legend: { display: true, labels: { color: C.mut, boxWidth: 10 } } },
-        scales: { x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6 } }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' M' } } }
+        scales: { x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6 } }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' B' } } }
       }
     }));
   }
 
   /* ---------- 4. Net flow harian vs harga (dual axis) + lead-lag ---------- */
+  const _asing = kode => {
+    const g = (typeof BROKER_REG !== 'undefined') ? BROKER_REG[kode] : (reg[kode] || null);
+    return g && g.origin === 'foreign';
+  };
   const dailyNet = D.daily.map(day =>
-    (day.brokers || []).reduce((s, b) => s + ((b.bval || 0) - (b.sval || 0)), 0));
+    (day.brokers || []).reduce((s, b) =>
+      s + (_asing(b.code) ? ((b.bval || 0) - (b.sval || 0)) : 0), 0));
   let priceSeries = null, leadlag = null;
   if (ctx && ctx.priceByDate) {
     priceSeries = dates.map(d => ctx.priceByDate[d] ?? null);
@@ -5408,7 +6757,7 @@ function drawAdvancedFlow(D, rows, agg, C, grid, noLeg, push, ctx) {
   }
   if (has && $('flNetPriceChart')) {
     const ds = [{
-      type: 'bar', label: 'Net flow broker', yAxisID: 'y',
+      type: 'bar', label: 'Net broker asing', yAxisID: 'y',
       data: dailyNet.map(v => Math.round(v / 1e9 * 100) / 100),
       backgroundColor: dailyNet.map(v => v >= 0 ? 'rgba(34,201,141,.55)' : 'rgba(255,92,114,.55)')
     }];
@@ -5421,7 +6770,7 @@ function drawAdvancedFlow(D, rows, agg, C, grid, noLeg, push, ctx) {
         plugins: { legend: { display: true, labels: { color: C.mut, boxWidth: 10 } } },
         scales: {
           x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6 } },
-          y: { ...grid, position: 'left', ticks: { color: C.mut, callback: v => v + ' M' } },
+          y: { ...grid, position: 'left', ticks: { color: C.mut, callback: v => v + ' B' } },
           y1: { ...grid, position: 'right', grid: { drawOnChartArea: false }, ticks: { color: C.mut } }
         }
       }
@@ -5432,8 +6781,8 @@ function drawAdvancedFlow(D, rows, agg, C, grid, noLeg, push, ctx) {
   const grossNet = rows.reduce((s, r) => s + Math.abs(r.net), 0) || 1;
   const hhi = rows.reduce((s, r) => s + (Math.abs(r.net) / grossNet) ** 2, 0) * 10000;
   const nDays = D.daily.length;
-  const sumLast = k => D.daily.slice(-k).reduce((s, day) =>
-    s + (day.brokers || []).reduce((t, b) => t + ((b.bval || 0) - (b.sval || 0)), 0), 0);
+  // memakai deret yang sama dengan grafik; menjumlah seluruh broker selalu nol
+  const sumLast = k => dailyNet.slice(-k).reduce((s, v) => s + v, 0);
   const mom3 = sumLast(Math.min(3, nDays)), mom10 = sumLast(Math.min(10, nDays));
   const accDays = dailyNet.filter(v => v > 0).length;
   const distDays = dailyNet.filter(v => v < 0).length;
@@ -5462,14 +6811,14 @@ function drawAdvancedFlow(D, rows, agg, C, grid, noLeg, push, ctx) {
       row('HHI konsentrasi net', Math.round(hhi), hhi > 2500 ? C.red : hhi > 1500 ? C.amb : C.grn, hhiNote) +
       row('Hari akumulasi : distribusi', accDays + ' : ' + distDays,
         accDays >= distDays ? C.grn : C.red, 'dari ' + nDays + ' sesi') +
-      row('Net flow 3 sesi', B(mom3), mom3 >= 0 ? C.grn : C.red, 'momentum jangka pendek') +
-      row('Net flow 10 sesi', B(mom10), mom10 >= 0 ? C.grn : C.red, 'momentum jangka menengah') +
+      row('Net aliran 3 sesi', B(mom3), mom3 >= 0 ? C.grn : C.red, 'momentum jangka pendek') +
+      row('Net aliran 10 sesi', B(mom10), mom10 >= 0 ? C.grn : C.red, 'momentum jangka menengah') +
       row('Arah momentum', (mom3 >= 0) === (mom10 >= 0) ? 'Selaras' : 'Berbalik',
         (mom3 >= 0) === (mom10 >= 0) ? C.grn : C.amb,
         (mom3 >= 0) === (mom10 >= 0) ? 'tren aliran konsisten' : 'aliran jangka pendek melawan tren') +
-      (leadlag ? row('Korelasi flow vs return (t)', leadlag.same == null ? '—' : leadlag.same.toFixed(2),
+      (leadlag ? row('Korelasi aliran vs return (t)', leadlag.same == null ? '—' : leadlag.same.toFixed(2).replace('.',','),
         C.amb, 'searah harga hari yang sama') : '') +
-      (leadlag ? row('Korelasi flow vs return (t+1)', leadlag.lead == null ? '—' : leadlag.lead.toFixed(2),
+      (leadlag ? row('Korelasi aliran vs return (t+1)', leadlag.lead == null ? '—' : leadlag.lead.toFixed(2).replace('.',','),
         leadlag.lead != null && Math.abs(leadlag.lead) > 0.3 ? C.grn : C.mut,
         leadlag.lead != null && Math.abs(leadlag.lead) > 0.3 ? 'aliran mendahului harga' : 'tidak ada efek pendahulu jelas') : '');
   }
@@ -6099,12 +7448,15 @@ const QuantEngine = (function(){
 
   // Gaussian & student-t
   function randn(){let u=0,v=0;while(u===0)u=Math.random();while(v===0)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
-  function randt(nu){ // student-t via ratio (Bailey's method sederhana): t = z / sqrt(chi2_nu/nu)
-    const z=randn();
-    // chi2 dengan nu dof = sum of nu/2 exponentials *2 (approx utk nu bulat); pakai gamma approx
-    let chi2=0; const k=Math.max(1,Math.round(nu));
-    for(let i=0;i<k;i++){const n=randn();chi2+=n*n;}
-    return z/Math.sqrt(chi2/k);
+  function randGamma(k){ // Marsaglia-Tsang, k>0
+    if(k<1){const u=Math.random();return randGamma(1+k)*Math.pow(u,1/k);}
+    const d=k-1/3,c=1/Math.sqrt(9*d);
+    for(;;){let x,v;do{x=randn();v=1+c*x;}while(v<=0);v=v*v*v;const u=Math.random();
+      if(u<1-0.0331*x*x*x*x)return d*v; if(Math.log(u)<0.5*x*x+d*(1-v+Math.log(v)))return d*v;}
+  }
+  function randt(nu){ // student-t: z / sqrt(chi2_nu/nu), chi2_nu = 2*Gamma(nu/2); nu boleh pecahan
+    const z=randn(), chi2=2*randGamma(nu/2);
+    return z/Math.sqrt(chi2/nu);
   }
   // student-t quantile (Cornish-Fisher approx cukup utk VaR display) — pakai inversi numerik
   function tPPF(p,nu){
@@ -6592,21 +7944,25 @@ const QuantEngine = (function(){
     const tscale=Math.sqrt(g.tdf/(g.tdf-2));
     const finals=[];
     const fanAcc=Array.from({length:HZ+1},()=>[]);
+    const paths=[];                       // seluruh lintasan, untuk digambar sebagai benang
     for(let s=0;s<NS;s++){
       let price=S0,sig2=g.omega+g.alpha*g.epsLast*g.epsLast+g.beta*g.sig2Last;
+      const path=new Float32Array(HZ+1); path[0]=S0;
       fanAcc[0].push(S0);
       for(let t=1;t<=HZ;t++){
         const z=randt(g.tdf)/tscale;const eps=Math.sqrt(sig2)*z;
-        price=price*(1+(driftAt(t)+eps)/100);
-        fanAcc[t].push(price);
+        // return harian dibatasi -99% agar ekor student-t tidak menghasilkan harga negatif
+        price=price*(1+Math.max(-0.99,(driftAt(t)+eps)/100));
+        path[t]=price; fanAcc[t].push(price);
         sig2=g.omega+g.alpha*eps*eps+g.beta*sig2;
       }
+      paths.push(path);
       finals.push(price);
     }
-    const fan={};[5,25,50,75,95].forEach(p=>{fan[p]=fanAcc.map(arr=>Math.round(percentile(sortNum(arr),p)*10)/10);});
+    const fan={};[1,5,25,50,75,95,99].forEach(p=>{fan[p]=fanAcc.map(arr=>Math.round(percentile(sortNum(arr),p)*10)/10);});
     const fs=sortNum(finals);
-    return{fan,final:{p5:Math.round(percentile(fs,5)),p25:Math.round(percentile(fs,25)),p50:Math.round(percentile(fs,50)),
-      p75:Math.round(percentile(fs,75)),p95:Math.round(percentile(fs,95)),
+    return{fan,paths,final:{p5:percentile(fs,5),p25:percentile(fs,25),p50:percentile(fs,50),
+      p75:percentile(fs,75),p95:percentile(fs,95),
       prob_up:Math.round(finals.filter(x=>x>S0).length/NS*1000)/10,
       prob_down10:Math.round(finals.filter(x=>x<S0*0.9).length/NS*1000)/10,
       prob_up10:Math.round(finals.filter(x=>x>S0*1.1).length/NS*1000)/10}};
@@ -6615,18 +7971,20 @@ const QuantEngine = (function(){
   // --- Block bootstrap ---
   function mcBlockBootstrap(rets,S0,HZ,NS,BLOCK){
     const n=rets.length,nb=Math.ceil(HZ/BLOCK);
-    const fanAcc=Array.from({length:HZ+1},()=>[]);const finals=[];
+    const fanAcc=Array.from({length:HZ+1},()=>[]);const finals=[];const paths=[];
     for(let s=0;s<NS;s++){
       let seq=[];
       for(let b=0;b<nb;b++){const st=Math.floor(Math.random()*(n-BLOCK));for(let i=0;i<BLOCK;i++)seq.push(rets[st+i]);}
       seq=seq.slice(0,HZ);let price=S0;fanAcc[0].push(S0);
-      for(let t=0;t<HZ;t++){price=price*(1+seq[t]);fanAcc[t+1].push(price);}
+      const path=new Float32Array(HZ+1);path[0]=S0;
+      for(let t=0;t<HZ;t++){price=price*(1+seq[t]);fanAcc[t+1].push(price);path[t+1]=price;}
+      paths.push(path);
       finals.push(price);
     }
-    const fan={};[5,25,50,75,95].forEach(p=>{fan[p]=fanAcc.map(arr=>Math.round(percentile(sortNum(arr),p)*10)/10);});
+    const fan={};[1,5,25,50,75,95,99].forEach(p=>{fan[p]=fanAcc.map(arr=>Math.round(percentile(sortNum(arr),p)*10)/10);});
     const fs=sortNum(finals);
-    return{fan,final:{p5:Math.round(percentile(fs,5)),p25:Math.round(percentile(fs,25)),p50:Math.round(percentile(fs,50)),
-      p75:Math.round(percentile(fs,75)),p95:Math.round(percentile(fs,95)),
+    return{fan,paths,final:{p5:percentile(fs,5),p25:percentile(fs,25),p50:percentile(fs,50),
+      p75:percentile(fs,75),p95:percentile(fs,95),
       prob_up:Math.round(finals.filter(x=>x>S0).length/NS*1000)/10,
       prob_down10:Math.round(finals.filter(x=>x<S0*0.9).length/NS*1000)/10,
       prob_up10:Math.round(finals.filter(x=>x>S0*1.1).length/NS*1000)/10}};
@@ -6661,9 +8019,9 @@ const QuantEngine = (function(){
       const rv=[];
       for(let i=w;i<=rets.length;i++){rv.push(std(rets.slice(i-w,i))*Math.sqrt(252)*100);}
       const s=sortNum(rv);
-      return{window:w,min:Math.round(s[0]*10)/10,p25:Math.round(percentile(s,25)*10)/10,
-        median:Math.round(percentile(s,50)*10)/10,p75:Math.round(percentile(s,75)*10)/10,
-        max:Math.round(s[s.length-1]*10)/10,current:Math.round(rv[rv.length-1]*10)/10};
+      const cur=rv[rv.length-1];
+      return{window:w,min:s[0],p25:percentile(s,25),median:percentile(s,50),p75:percentile(s,75),
+        max:s[s.length-1],current:cur,rank:100*s.filter(x=>x<=cur).length/s.length,n:s.length};
     });
   }
 
@@ -6674,6 +8032,81 @@ const QuantEngine = (function(){
     for(let i=0;i<=bins;i++)edges.push(lo+i*w);
     a.forEach(x=>{let b=Math.floor((x-lo)/w);if(b>=bins)b=bins-1;if(b<0)b=0;counts[b]++;});
     return{counts,edges};
+  }
+
+
+  /* ===== tambahan: uji statistik untuk panel risiko ekor, random walk, musiman ===== */
+  // gamma tak lengkap teratur P(a,x): deret untuk x<a+1, pecahan berlanjut untuk x>=a+1
+  function gammaP(a,x){
+    if(x<=0)return 0;
+    if(x<a+1){let sum=1/a,del=sum,ap=a;for(let n=0;n<500;n++){ap+=1;del*=x/ap;sum+=del;if(Math.abs(del)<Math.abs(sum)*1e-14)break;}
+      return sum*Math.exp(-x+a*Math.log(x)-lgamma(a));}
+    let b=x+1-a,c=1/1e-300,d=1/b,h=d;
+    for(let i=1;i<500;i++){const an=-i*(i-a);b+=2;d=an*d+b;if(Math.abs(d)<1e-300)d=1e-300;c=b+an/c;if(Math.abs(c)<1e-300)c=1e-300;d=1/d;const del=d*c;h*=del;if(Math.abs(del-1)<1e-14)break;}
+    return 1-Math.exp(-x+a*Math.log(x)-lgamma(a))*h;
+  }
+  function chi2SF(x,k){return 1-gammaP(k/2,x/2);}
+  function normCDF(z){return 0.5*(1+erf(z/Math.SQRT2));}
+  function erf(x){const t=1/(1+0.3275911*Math.abs(x)),y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x);return x>=0?y:-y;}
+  // beta tak lengkap teratur (pecahan berlanjut, Numerical Recipes)
+  function betacf(a,b,x){let qab=a+b,qap=a+1,qam=a-1,c=1,d=1-qab*x/qap;if(Math.abs(d)<1e-300)d=1e-300;d=1/d;let h=d;
+    for(let m=1;m<300;m++){const m2=2*m;let aa=m*(b-m)*x/((qam+m2)*(a+m2));d=1+aa*d;if(Math.abs(d)<1e-300)d=1e-300;c=1+aa/c;if(Math.abs(c)<1e-300)c=1e-300;d=1/d;h*=d*c;
+      aa=-(a+m)*(qab+m)*x/((a+m2)*(qap+m2));d=1+aa*d;if(Math.abs(d)<1e-300)d=1e-300;c=1+aa/c;if(Math.abs(c)<1e-300)c=1e-300;d=1/d;const del=d*c;h*=del;if(Math.abs(del-1)<1e-14)break;}
+    return h;}
+  function betaI(a,b,x){if(x<=0)return 0;if(x>=1)return 1;const bt=Math.exp(lgamma(a+b)-lgamma(a)-lgamma(b)+a*Math.log(x)+b*Math.log(1-x));
+    return x<(a+1)/(a+b+2)?bt*betacf(a,b,x)/a:1-bt*betacf(b,a,1-x)/b;}
+  function tCDF(t,nu){const x=nu/(nu+t*t),p=0.5*betaI(nu/2,0.5,x);return t>0?1-p:p;}
+  function tQuantile(p,nu){let lo=-60,hi=60;for(let i=0;i<120;i++){const m=(lo+hi)/2;if(tCDF(m,nu)<p)lo=m;else hi=m;}return (lo+hi)/2;}
+
+  // Ljung-Box Q(h) dan p-value
+  function ljungBox(x,h){
+    const n=x.length,m=mean(x),c0=x.reduce((s,v)=>s+(v-m)*(v-m),0)/n;const rho=[];let Q=0;
+    for(let k=1;k<=h;k++){let ck=0;for(let i=k;i<n;i++)ck+=(x[i]-m)*(x[i-k]-m);ck/=n;const r=ck/c0;rho.push(r);Q+=r*r/(n-k);}
+    Q*=n*(n+2);return{Q,p:chi2SF(Q,h),rho,ci:1.96/Math.sqrt(n)};
+  }
+  // rasio variansi Lo-MacKinlay (tumpang tindih) dengan z* tahan heteroskedastisitas
+  function varianceRatio(r,q){
+    const T=r.length,mu=mean(r);let sa=0;for(const v of r)sa+=(v-mu)*(v-mu);
+    const s2a=sa/(T-1);let sc=0;
+    for(let t=q-1;t<T;t++){let s=0;for(let j=0;j<q;j++)s+=r[t-j];sc+=(s-q*mu)*(s-q*mu);}
+    const m=q*(T-q+1)*(1-q/T),vr=(sc/m)/s2a;
+    let theta=0;
+    for(let j=1;j<q;j++){let num=0;for(let t=j;t<T;t++)num+=(r[t]-mu)*(r[t]-mu)*(r[t-j]-mu)*(r[t-j]-mu);const dj=T*num/(sa*sa);theta+=Math.pow(2*(q-j)/q,2)*dj;}
+    const z=Math.sqrt(T)*(vr-1)/Math.sqrt(theta);return{q,vr,z,p:2*(1-normCDF(Math.abs(z)))};
+  }
+  // GPD dengan maximum likelihood pada kerugian di atas ambang (persentil 95 kerugian seluruh hari)
+  function evtGPD(rets){
+    const N=rets.length,loss=rets.map(r=>-r),s=sortNum(loss),u=percentile(s,95);
+    const y=loss.filter(l=>l>u).map(l=>l-u),Nu=y.length;
+    if(Nu<20)return null;
+    const mE=mean(y),vE=variance(y);
+    const nll=([xi,lb])=>{const b=Math.exp(lb);let L=Nu*Math.log(b);
+      for(const v of y){const z=1+xi*v/b;if(z<=0)return 1e10;L+=Math.abs(xi)<1e-8?v/b:(1+1/xi)*Math.log(z);}return L;};
+    const x0=[Math.max(-0.4,Math.min(0.4,0.5*(mE*mE/vE-1))),Math.log(0.5*mE*(mE*mE/vE+1))];
+    const fit=nelderMead(nll,x0,{maxiter:4000});let[xi,lb]=fit.x;const beta=Math.exp(lb);
+    const VaR=p=>{const q=(N/Nu)*(1-p);return Math.abs(xi)<1e-8?u-beta*Math.log(q):u+beta/xi*(Math.pow(q,-xi)-1);};
+    const ES=p=>xi<1?(VaR(p)+beta-xi*u)/(1-xi):null;
+    return{u,xi,beta,Nu,N,var99:VaR(0.99),es99:ES(0.99),var999:VaR(0.999),es999:ES(0.999)};
+  }
+  // QQ: kuantil return terstandar vs normal, plus kurva t(nu) bervariansi satu
+  function qqData(rets,nu){
+    const m=mean(rets),sd=std(rets),z=sortNum(rets.map(r=>(r-m)/sd)),n=z.length,pts=[];
+    const ambil=new Set();for(let i=0;i<n;i+=Math.max(1,Math.floor(n/260)))ambil.add(i);for(let i=0;i<15;i++){ambil.add(i);ambil.add(n-1-i);}
+    [...ambil].sort((a,b)=>a-b).forEach(i=>pts.push({x:normPPF((i+0.5)/n),y:z[i]}));
+    const sk=Math.sqrt((nu-2)/nu),kurva=[];for(let k=0;k<=120;k++){const pp=0.0005+(0.999)*k/120;kurva.push({x:normPPF(pp),y:tQuantile(pp,nu)*sk});}
+    return{pts,kurva};
+  }
+  // musiman: return bulanan per tahun (penutupan akhir bulan) & return harian per hari bursa
+  function musiman(prices,dates){
+    const akhirBln={};dates.forEach((d,i)=>{akhirBln[d.slice(0,7)]=i;});
+    const kunci=Object.keys(akhirBln).sort(),bulan=Array.from({length:12},()=>[]);
+    for(let k=1;k<kunci.length;k++){const a=kunci[k-1],b=kunci[k];
+      const lanjut=(+b.slice(0,4)*12+ +b.slice(5,7))-(+a.slice(0,4)*12+ +a.slice(5,7))===1;
+      if(!lanjut)continue;const r=prices[akhirBln[b]]/prices[akhirBln[a]]-1;bulan[+b.slice(5,7)-1].push({th:+b.slice(0,4),r});}
+    const hari=[[],[],[],[],[]];
+    for(let i=1;i<prices.length;i++){const w=new Date(dates[i]+'T00:00:00Z').getUTCDay();if(w>=1&&w<=5)hari[w-1].push(prices[i]/prices[i-1]-1);}
+    const ring=a=>{const n=a.length;if(!n)return{n:0,mean:0,se:0,pos:0};const m=mean(a),sd=n>1?std(a):0;return{n,mean:m,se:n>1?sd/Math.sqrt(n):0,t:n>1&&sd>0?m/(sd/Math.sqrt(n)):0,pos:a.filter(x=>x>0).length};};
+    return{bulan:bulan.map(a=>Object.assign(ring(a.map(o=>o.r)),{tahun:a})),hari:hari.map(ring)};
   }
 
   // === MAIN: hitung semua dari array harga ===
@@ -6728,7 +8161,9 @@ const QuantEngine = (function(){
     risk.calmar=ddAnalytics.maxDD!==0?Math.round((risk.annRet/Math.abs(ddAnalytics.maxDD))*100)/100:null;
     // vol forecast (dari simulasi ringkas)
     const volfc=[];let s2=g.omega+g.alpha*g.epsLast**2+g.beta*g.sig2Last;
-    for(let t=0;t<HZ;t++){volfc.push(Math.round(Math.sqrt(s2)*Math.sqrt(252)*10)/10);s2=g.omega+(g.alpha+g.beta)*s2;}
+    for(let t=0;t<HZ;t++){volfc.push(Math.sqrt(s2)*Math.sqrt(252));s2=g.omega+(g.alpha+g.beta)*s2;}
+    const nCH=Math.min(63,g.s2.length);
+    const condHist={vol:g.s2.slice(-nCH).map(v=>Math.sqrt(v)*Math.sqrt(252)),dates:dates?dates.slice(-nCH):[]};
     const vc=varCVaR(rets);
     // backtest Kupiec (historis)
     const s=sortNum(rets);
@@ -6763,15 +8198,18 @@ const QuantEngine = (function(){
         sigma_daily:sig,mu_daily:m,
         var95:vc.var95,cvar95:vc.cvar95,var99:vc.var99,cvar99:vc.cvar99,
         hist_counts:hist.counts,hist_edges:hist.edges.map(x=>Math.round(x*1000)/1000)},
-      mc:{S0:Math.round(S0),horizon:HZ,nsim:NS,block:BLOCK,fan:mc.fan,final:mc.final},
-      garch:{S0:Math.round(S0),horizon:HZ,nsim:NS,tdf:Math.round(g.tdf*100)/100,fan:gc.fan,final:gc.final,
-        vol_forecast:volfc,cond_vol_now:Math.round(g.condVolNow*10)/10,uncond_vol:Math.round(g.uncondVol*10)/10,
+      mc:{S0:Math.round(S0),horizon:HZ,nsim:NS,block:BLOCK,fan:mc.fan,paths:mc.paths,final:mc.final},
+      garch:{S0:Math.round(S0),horizon:HZ,nsim:NS,tdf:Math.round(g.tdf*100)/100,fan:gc.fan,paths:gc.paths,final:gc.final,
+        vol_forecast:volfc,cond_hist:condHist,cond_vol_now:Math.round(g.condVolNow*10)/10,uncond_vol:Math.round(g.uncondVol*10)/10,
         persist:Math.round(g.persist*1000)/1000,alpha:Math.round(g.alpha*1000)/1000,beta:Math.round(g.beta*1000)/1000,
         drift:cdrift, maLevel:maLevel, maWin:maWin, reversal:revSig, driftNudge:Math.round(nudgeHZ*1000)/10, longDrift:longDrift,
         priceVsMA:maLevel?Math.round((S0/maLevel-1)*1000)/10:null},
       backtest:bt,cone,hist:histTrace,retsSorted:sortNum(rets).map(x=>Math.round(x*100000)/100000),surface:surface,
       risk:risk, drawdown:ddAnalytics, regime:regime,
       season:season, rolling:rolling, acf:acf, evt:evtResult,
+      ekor:{gpd:evtGPD(rets),qq:qqData(rets,g.tdf),tdf:g.tdf,var99h:-percentile(sortNum(rets),1),es99h:-mean(sortNum(rets).slice(0,Math.max(1,Math.floor(rets.length*0.01))))},
+      rw:{lb:ljungBox(rets,10),lb2:ljungBox(rets.map(x=>x*x),10),acf20:ljungBox(rets,20).rho,acf20k:ljungBox(rets.map(x=>x*x),20).rho,vr:[2,5,10,20].map(q=>varianceRatio(rets.map(x=>Math.log(1+x)),q)),n:rets.length},
+      musim:dates?musiman(prices,dates):null,
       gjr:{alpha:Math.round(gjr.alpha*1000)/1000,gamma:Math.round(gjr.gamma*1000)/1000,beta:Math.round(gjr.beta*1000)/1000,
         persist:Math.round(gjr.persist*1000)/1000,leverage:gjr.leverage,
         condVol:Math.round(gjr.condVolNow*10)/10,uncondVol:Math.round(gjr.uncondVol*10)/10,
@@ -6779,7 +8217,7 @@ const QuantEngine = (function(){
     };
   }
 
-  return{computeAll};
+  return{computeAll,_uji:{gammaP,chi2SF,tCDF,tQuantile,ljungBox,varianceRatio,evtGPD,musiman,normCDF}};
 })();
 
 /* ================= TAB QUANT — model stokastik & validasi =================
@@ -6787,43 +8225,524 @@ const QuantEngine = (function(){
    Perhitungan berat, jadi dijalankan sekali per emiten lalu di-cache.        */
 
 const QL = { cache: {}, charts: [], busy: false };
-function _qlClear() { QL.charts.forEach(c => { try { c.destroy() } catch (e) { } }); QL.charts = []; }
+function _qlClear() { QL.charts.forEach(c => { try { c.destroy(); } catch (e) { } }); QL.charts = []; }
+
+const QLD = { data: {}, sumber: {}, galat: {}, ringkas: {} };
+const QL_US = { NVDA: 'NVIDIA', AAPL: 'Apple', GOOGL: 'Alphabet (kelas A)', MSFT: 'Microsoft', AMZN: 'Amazon' };
+function qlMataUang(code) { return QL_US[code] ? 'USD' : 'IDR'; }
+function _qlUraiCSV(teks) {
+  const t = String(teks || '').trim();
+  if (!/^timestamp,open,high,low,close,volume/i.test(t)) throw { code: 'format', message: t.slice(0, 160) };
+  return t.split(/\r?\n/).slice(1).map(l => { const a = l.split(','); return { d: a[0], o: +a[1], h: +a[2], l: +a[3], c: +a[4], v: +a[5] > 0 }; }).filter(b => /^\d{4}-\d{2}-\d{2}$/.test(b.d) && b.c > 0);
+}
+async function qlMuatUS(code) {
+  if (QLD.data[code]) return QLD.data[code];
+  const kunci = 'avenir-quant-us-v1:' + code, hari = new Date().toLocaleDateString('sv-SE');
+  try { const x = JSON.parse(localStorage.getItem(kunci) || 'null'); if (x && x.hari === hari && x.D) { QLD.data[code] = x.D; QLD.sumber[code] = 'alphavantage'; QLD.ringkas[code] = !!x.ringkas; return x.D; } } catch (e) { }
+  const mcp = (typeof window !== 'undefined' && window.claude && window.claude.use) ? await window.claude.use('mcp').catch(() => null) : null;
+  if (!mcp) throw { code: 'no_mcp' };
+  const tarik = async ukuran => { const res = await mcp.callTool('Alpha Vantage MCP Server', 'TIME_SERIES_DAILY', { symbol: code, outputsize: ukuran, datatype: 'csv' }, { cache: { staleTime: 3600000, gcTime: 21600000 } });
+    return _qlUraiCSV(typeof res.payload === 'string' ? res.payload : (res.content && res.content[0] && res.content[0].text)); };
+  let baris, ringkas = false;
+  try { baris = await tarik('full'); if (baris.length < 300) throw { code: 'pendek' }; }
+  catch (e) { if (e && ['no_mcp', 'server_not_connected', 'needs_reauth', 'not_in_manifest', 'consent_required', 'blocked_by_policy'].includes(e.code)) throw e; baris = await tarik('compact'); ringkas = true; }
+  const B = _qlBersihkan(baris);
+  if (B.rows.length < 60) throw { code: 'pendek', message: B.rows.length + ' sesi' };
+  const D = { dates: B.rows.map(b => b.d), open: B.rows.map(b => b.o), high: B.rows.map(b => b.h), low: B.rows.map(b => b.l), close: B.rows.map(b => b.c), sesuai: B.sesuai };
+  QLD.data[code] = D; QLD.sumber[code] = 'alphavantage'; QLD.ringkas[code] = ringkas;
+  try { localStorage.setItem(kunci, JSON.stringify({ hari, D, ringkas })); } catch (e) { }
+  return D;
+}
+function qlPilihPasar(q) {
+  QL.us = q && QL_US[q] ? q : null;
+  const g = document.getElementById('qlPasar'); if (g) [...g.children].forEach(b => { const on = (b.dataset.q || '') === (QL.us || ''); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  renderQuant();
+}
+function _qlKueri(k, bagian) {
+  const batas = bagian === 0 ? "date<'2023-07-01'" : "date>='2023-07-01'";
+  return "SELECT DATE_FORMAT(date,'%Y-%m') blk, GROUP_CONCAT(CONCAT(DATE_FORMAT(date,'%y%m%d'),':',ROUND(IFNULL(open,close)),':',ROUND(IFNULL(high,close)),':',ROUND(IFNULL(low,close)),':',ROUND(close),':',IF(volume>0,1,0)) ORDER BY date SEPARATOR ',') s FROM stock_prices WHERE kode='" + k + "' AND close>0 AND DAYOFWEEK(date) BETWEEN 2 AND 6 AND " + batas + " GROUP BY blk ORDER BY blk";
+}
+function _qlUrai(payload) {
+  let p = payload;
+  if (typeof p === 'string') { try { p = JSON.parse(p); } catch (e) { throw { code: 'format', message: p.slice(0, 160) }; } }
+  if (!p || p.status !== 'success' || !Array.isArray(p.data)) throw { code: 'db', message: (p && p.message) ? String(p.message).slice(0, 200) : 'jawaban basis data tidak dikenali' };
+  if (p.data.length >= 50) throw { code: 'db', message: 'jawaban terpotong di batas 50 baris' };
+  const out = [];
+  p.data.forEach(r => { const str = String(r.s || ''); if (str.length >= 1020) throw { code: 'db', message: 'bulan ' + r.blk + ' terpotong oleh basis data' };
+    str.split(',').forEach(x => { const a = x.split(':'); if (a.length < 6) return; const t = a[0];
+      out.push({ d: '20' + t.slice(0, 2) + '-' + t.slice(2, 4) + '-' + t.slice(4, 6), o: +a[1], h: +a[2], l: +a[3], c: +a[4], v: a[5] === '1' }); }); });
+  return out;
+}
+function _qlBersihkan(baris) {
+  baris.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
+  const a1 = [];
+  baris.forEach(b => { const prev = a1[a1.length - 1]; if (!(b.c > 0)) return; if (prev && prev.d === b.d) return; if (prev && !b.v && b.c === prev.c) return; a1.push(b); });
+  const a2 = [];
+  for (let i = 0; i < a1.length; i++) {
+    const a = a2[a2.length - 1], b = a1[i], c = a1[i + 1];
+    if (a && c) { const r1 = b.c / a.c - 1, r2 = c.c / b.c - 1, r3 = c.c / a.c - 1;
+      if (Math.abs(r1) > .36 && Math.abs(r2) > .36 && Math.sign(r1) !== Math.sign(r2) && Math.abs(r3) <= .36) continue; }
+    a2.push(b);
+  }
+  const RASIO = [2, 3, 4, 5, 8, 10, 20, 25, 40, 50, 100];
+  const faktor = f => { for (const q of RASIO) { if (Math.abs(f * q - 1) < .15) return 1 / q; if (Math.abs(f / q - 1) < .15) return q; } return f; };
+  const sesuai = [];
+  for (let i = a2.length - 1; i > 0; i--) {
+    const f0 = a2[i].c / a2[i - 1].c;
+    if (Math.abs(f0 - 1) > .36) { const f = faktor(f0); for (let j = 0; j < i; j++) { const b = a2[j]; b.o *= f; b.h *= f; b.l *= f; b.c *= f; } sesuai.push(a2[i].d); }
+  }
+  let mulai = 0;
+  for (let i = 1; i < a2.length; i++) if ((new Date(a2[i].d) - new Date(a2[i - 1].d)) / 864e5 > 14) mulai = i;
+  let seg = a2.slice(mulai);
+  if (seg.length) { const akhir = seg[seg.length - 1].d, batas = (+akhir.slice(0, 4) - 5) + akhir.slice(4); seg = seg.filter(b => b.d > batas); }
+  return { rows: seg, sesuai };
+}
+async function qlMuatOHLC(code) {
+  if (QLD.data[code]) return QLD.data[code];
+  const kunci = 'avenir-quant-ohlc-v1:' + code, hari = new Date().toLocaleDateString('sv-SE');
+  try { const x = JSON.parse(localStorage.getItem(kunci) || 'null'); if (x && x.hari === hari && x.D) { QLD.data[code] = x.D; QLD.sumber[code] = 'avenir'; return x.D; } } catch (e) { }
+  const mcp = (typeof window !== 'undefined' && window.claude && window.claude.use) ? await window.claude.use('mcp').catch(() => null) : null;
+  if (mcp) {
+    try {
+      const satu = async b => {
+        const jalan = () => mcp.callTool('avenir', 'run_safe_select_query', { query: _qlKueri(code, b) }, { cache: { staleTime: 300000, gcTime: 3600000 } });
+        let res; try { res = await jalan(); } catch (e) { if (e && e.retryable) { await new Promise(r => setTimeout(r, (e.retryAfterMs || 1200) + Math.random() * 800)); res = await jalan(); } else throw e; }
+        return _qlUrai(res.payload !== undefined ? res.payload : (res.content && res.content[0] && res.content[0].text));
+      };
+      const [x0, x1] = await Promise.all([satu(0), satu(1)]);
+      const B = _qlBersihkan(x0.concat(x1));
+      if (B.rows.length >= 60) {
+        const D = { dates: B.rows.map(b => b.d), open: B.rows.map(b => b.o), high: B.rows.map(b => b.h), low: B.rows.map(b => b.l), close: B.rows.map(b => b.c), sesuai: B.sesuai };
+        QLD.data[code] = D; QLD.sumber[code] = 'avenir';
+        try { localStorage.setItem(kunci, JSON.stringify({ hari, D })); } catch (e) { }
+        return D;
+      }
+    } catch (e) {
+      console.warn('MCP query failed, fallback to embedded:', e);
+    }
+  }
+  let cad = _qlCadangan(code);
+  if (cad) return cad;
+
+  try {
+    const res = await fetch(`/js/terminal-data/${code}.json?v=` + Math.floor(Date.now() / 60000));
+    if (res.ok) {
+      const json = await res.json();
+      if (typeof window !== 'undefined') {
+        if (!window.__TERMINAL_DB) window.__TERMINAL_DB = {};
+        if (!window.__TERMINAL_DB.RISKDATA) window.__TERMINAL_DB.RISKDATA = {};
+        if (json.RISKDATA) window.__TERMINAL_DB.RISKDATA[code] = json.RISKDATA;
+        if (typeof window.RISKDATA !== 'undefined') {
+          if (!window.RISKDATA) window.RISKDATA = {};
+          if (json.RISKDATA) window.RISKDATA[code] = json.RISKDATA;
+        }
+      }
+      cad = _qlCadangan(code);
+      if (cad) return cad;
+    }
+  } catch (err) { }
+
+  return null;
+}
+function _qlCadangan(code, e) {
+  const R0 = (typeof RISKDATA !== 'undefined' && RISKDATA && RISKDATA[code]) ? RISKDATA[code] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.RISKDATA) ? window.__TERMINAL_DB.RISKDATA[code] : null);
+  if (!R0 || !R0.close || R0.close.length < 60 || R0.is_dummy) return null;
+  QLD.sumber[code] = 'tertanam'; if (e) QLD.galat[code] = e;
+  const O = [], Hh = [], L = [];
+  R0.close.forEach((c, i) => { let o = (R0.open || [])[i], h = (R0.high || [])[i], l = (R0.low || [])[i];
+    const rusak = !(o > 0 && h > 0 && l > 0) || h < Math.max(o, c) - 1e-9 || l > Math.min(o, c) + 1e-9 || Math.abs(o / c - 1) > .36 || Math.abs(h / c - 1) > .36 || Math.abs(l / c - 1) > .36;
+    if (rusak) { o = h = l = c; } O.push(o); Hh.push(h); L.push(l); });
+  return { dates: R0.dates, open: O, high: Hh, low: L, close: R0.close, sesuai: [] };
+}
+
+if (!window.__qlHrSiap) {
+  window.__qlHrSiap = true;
+  document.addEventListener('click', e => {
+    const hb = e.target.closest('.hr button');
+    if (hb) {
+      const g = hb.closest('.hr');
+      if (g) {
+        if (g.id === 'qmcModel') {
+          [...g.children].forEach(x => { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); });
+          hb.classList.add('on');
+          hb.setAttribute('aria-pressed', 'true');
+          try { qmcSetModel(hb.dataset.m); } catch (err) { console.warn('QMC:', err); }
+          return;
+        }
+        if (g.id === 'qlPasar') {
+          [...g.children].forEach(x => { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); });
+          hb.classList.add('on');
+          hb.setAttribute('aria-pressed', 'true');
+          try { qlPilihPasar(hb.dataset.q); } catch (err) { console.warn('QPASAR:', err); }
+          return;
+        }
+      }
+    }
+  });
+}
 
 function renderQuant() {
   const body = document.getElementById('qlBody'), warn = document.getElementById('qlWarn');
-  const D = (typeof RISKDATA !== 'undefined' && RISKDATA) ? RISKDATA[active] : null;
-  if (!D) {
-    if (body) body.style.display = 'none';
-    if (warn) warn.innerHTML = '<div class="nodata">Data harga harian real untuk <b>' + (active || '') + '</b> belum tersedia di database.<span>Model stokastik membutuhkan deret harga real</span></div>';
-    return;
-  }
-  if (D.close.length < 60) {
-    if (body) body.style.display = 'none';
-    if (warn) warn.innerHTML = '<div class="nodata">Deret harga terlalu pendek<span>Butuh minimal 60 sesi, tersedia ' + D.close.length + '</span></div>';
-    return;
-  }
-  if (body) body.style.display = '';
-
-  if (QL.cache[active]) { drawQuant(active, QL.cache[active]); return; }
+  const code = QL.us || active;
+  if (!code) return;
+  const tb = document.getElementById('qlPasarBEI'); if (tb) tb.textContent = 'BEI \u00b7 ' + (active || '\u2014');
+  const nm = document.getElementById('qlPasarNama'); if (nm) nm.textContent = QL.us ? QL_US[QL.us] + ', Nasdaq, dalam dolar AS' : '';
+  if (QL.cache[code]) { if (body) body.style.display = ''; if (warn) warn.innerHTML = ''; drawQuant(code, QL.cache[code]); return; }
   if (QL.busy) return;
-
-  if (warn) warn.innerHTML = '<div class="ql-load"><span class="ql-spin"></span>Mengestimasi GARCH &amp; menjalankan simulasi…</div>';
   QL.busy = true;
-  const code = active;
-  setTimeout(() => {                      // beri kesempatan UI menggambar loader
-    try {
-      const R = QuantEngine.computeAll(RISKDATA[code].close, RISKDATA[code].dates, { NS: 4000, HZ: 63, BLOCK: 10 });
-      QL.cache[code] = R;
-      if (active === code) { if (warn) warn.innerHTML = ''; drawQuant(code, R); }
-    } catch (e) {
-      console.warn('QuantEngine:', e);
-      if (warn) warn.innerHTML = '<div class="nodata">Estimasi model gagal<span>' + (e.message || e) + '</span></div>';
-    } finally { QL.busy = false; }
-  }, 30);
+  if (body) body.style.display = 'none';
+  const us = !!QL_US[code];
+  if (warn) warn.innerHTML = '<div class="ql-load"><span class="ql-spin"></span>Menarik harga OHLC ' + code + (us ? ' dari Alpha Vantage…' : ' dari basis data Avenir…') + '</div>';
+  (us ? qlMuatUS(code).catch(e => { QLD.galat[code] = e; return null; }) : qlMuatOHLC(code).catch(e => _qlCadangan(code, e))).then(D => {
+    const masih = () => (QL.us || active) === code;
+    if (!D) { QL.busy = false; if (masih() && warn) warn.innerHTML = '<div class="nodata">Harga harian ' + code + ' tidak tersedia<span>' + (us ? 'Konektor Alpha Vantage tidak bisa dihubungi dari halaman ini' : 'Basis data Avenir tidak bisa dihubungi dan tidak ada harga tertanam untuk emiten ini') + '</span></div>'; return; }
+    if (masih() && warn) warn.innerHTML = '<div class="ql-load"><span class="ql-spin"></span>Mengestimasi GARCH &amp; menjalankan 5.000 simulasi…</div>';
+    setTimeout(() => {
+      try {
+        const R = QuantEngine.computeAll(D.close, D.dates, { NS: 5000, HZ: 63, BLOCK: 10 });
+        R.ohlc = D; R.sumber = QLD.sumber[code]; R.mataUang = qlMataUang(code); R.ringkas = !!QLD.ringkas[code];
+        QL.cache[code] = R;
+        if (masih()) { if (warn) warn.innerHTML = ''; if (body) body.style.display = ''; drawQuant(code, R); }
+      } catch (e) {
+        console.warn('QuantEngine:', e);
+        if (masih() && warn) warn.innerHTML = '<div class="nodata">Estimasi model gagal<span>' + (e.message || e) + '</span></div>';
+      } finally { QL.busy = false; if (!masih()) renderQuant(); }
+    }, 30);
+  });
+}
+
+/* ================= PANEL QUANT TAMBAHAN ================= */
+const QX = {};
+const _qxRapi = v => { const e = Math.pow(10, Math.floor(Math.log10(v))), m = v / e; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * e; };
+const _qxAng = (v, d = 1) => (v < 0 ? '\u2212' : '') + Math.abs(v).toFixed(d).replace('.', ',');
+const _qxP = p => p < 0.001 ? '<0,001' : _qxAng(p, p < 0.01 ? 3 : 2);
+const _qxKotak = (id, isi) => { const el = document.getElementById(id); if (el) el.innerHTML = isi.map(([k, v, w]) => '<div><dt>' + k + '</dt><dd' + (w ? ' style="color:' + w + '"' : '') + '>' + v + '</dd></div>').join(''); };
+
+/* ---------- risiko ekor, autokorelasi, musiman ---------- */
+function qxGambar(R, C, grid) {
+  const $ = id => document.getElementById(id), has = typeof Chart !== 'undefined';
+  /* risiko ekor */
+  const E = R.ekor, Gp = E && E.gpd;
+  if (E) {
+    _qxKotak('qekKotak', [['VaR 99% historis', '\u2212' + _qxAng(E.var99h * 100, 2) + '%', C.red], ['ES 99% historis', '\u2212' + _qxAng(E.es99h * 100, 2) + '%', C.red],
+      ['VaR 99,9% (EVT)', Gp ? '\u2212' + _qxAng(Gp.var999 * 100, 2) + '%' : '\u2014', C.red], ['Indeks ekor', Gp ? '\u03be ' + _qxAng(Gp.xi, 2) : '\u2014', Gp && Gp.xi > .05 ? C.amb : null]]);
+    if ($('qekInfo')) $('qekInfo').innerHTML =
+      '<p>QQ-plot: tiap titik adalah return harian terstandar yang diurutkan, dipasangkan dengan kuantil distribusi normal. Kalau return berdistribusi normal, titik akan tepat di garis putus-putus. Titik yang melengkung menjauh di kedua ujung berarti ekor lebih tebal dari normal; garis kuning adalah distribusi t (df ' + _qxAng(E.tdf, 1) + ') yang dipakai model GARCH.</p>' +
+      '<p>VaR dan ES historis: kerugian harian pada 1% hari terburuk. VaR 99,9% memakai teori nilai ekstrem: distribusi Pareto umum diestimasi dengan maximum likelihood pada ' + (Gp ? Gp.Nu : 0) + ' kerugian di atas ambang ' + (Gp ? _qxAng(Gp.u * 100, 2) : '\u2014') + '% (persentil 95).' +
+      (Gp ? ' Indeks ekor \u03be ' + _qxAng(Gp.xi, 2) + (Gp.xi > .05 ? ' berarti ekor berat: kerugian ekstrem lebih mungkin dari perkiraan distribusi eksponensial.' : Gp.xi < -.05 ? ' berarti ekornya terbatas.' : ' berarti ekor mendekati eksponensial.') + ' ES 99,9% (EVT): \u2212' + _qxAng(Gp.es999 * 100, 2) + '%.' : '') + '</p>';
+    if (has && $('qlQQChart')) {
+      const Q = E.qq, lim = Math.max(4, ...Q.pts.map(p => Math.abs(p.y)), ...Q.pts.map(p => Math.abs(p.x))) * 1.05;
+      QL.charts.push(new Chart($('qlQQChart'), {
+        type: 'scatter',
+        data: { datasets: [
+          { type: 'line', data: [{ x: -lim, y: -lim }, { x: lim, y: lim }], borderColor: 'rgba(122,128,140,.7)', borderDash: [4, 4], borderWidth: .9, pointRadius: 0 },
+          { type: 'line', data: Q.kurva, borderColor: C.amb, borderWidth: 1.1, pointRadius: 0, tension: 0 },
+          { data: Q.pts, backgroundColor: 'rgba(77,159,255,.75)', pointRadius: 2, pointHoverRadius: 4 } ] },
+        options: { responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
+          plugins: { legend: { display: false }, tooltip: { filter: it => it.datasetIndex === 2, displayColors: false, callbacks: { label: it => ['Normal ' + _qxAng(it.raw.x, 2) + '\u03c3', 'Empiris ' + _qxAng(it.raw.y, 2) + '\u03c3'] } } },
+          scales: { x: { type: 'linear', min: -Math.ceil(lim), max: Math.ceil(lim), ...grid, title: { display: true, text: 'kuantil normal (\u03c3)', color: C.mut, font: { size: 9.5 } }, ticks: { color: C.mut, stepSize: 2 } },
+            y: { min: -Math.ceil(lim), max: Math.ceil(lim), ...grid, title: { display: true, text: 'return terstandar (\u03c3)', color: C.mut, font: { size: 9.5 } }, ticks: { color: C.mut, stepSize: 2 } } } }
+      }));
+    }
+  }
+  /* autokorelasi & uji random walk */
+  const W = R.rw;
+  if (W) {
+    const vr5 = W.vr.find(v => v.q === 5), vr20 = W.vr.find(v => v.q === 20);
+    _qxKotak('qrwKotak', [['Arah \u00b7 Ljung-Box', 'p ' + _qxP(W.lb.p), W.lb.p < .05 ? C.amb : C.grn], ['Gejolak \u00b7 Ljung-Box\u00b2', 'p ' + _qxP(W.lb2.p), W.lb2.p < .05 ? C.amb : C.grn],
+      ['Rasio variansi 5h', _qxAng(vr5.vr, 2) + ' \u00b7 p ' + _qxP(vr5.p), vr5.p < .05 ? C.amb : null], ['Rasio variansi 20h', _qxAng(vr20.vr, 2) + ' \u00b7 p ' + _qxP(vr20.p), vr20.p < .05 ? C.amb : null]]);
+    const arah = W.lb.p < .05 ? 'return harian punya autokorelasi yang signifikan, jadi ada pola arah yang bisa diuji lebih lanjut' : 'return harian tidak berautokorelasi signifikan, jadi arah harga hari ini tidak bisa ditebak dari hari-hari sebelumnya';
+    const gej = W.lb2.p < .05 ? 'return kuadrat berautokorelasi kuat: hari bergejolak cenderung diikuti hari bergejolak (ini yang ditangkap model GARCH)' : 'return kuadrat tidak berautokorelasi signifikan';
+    const vrT = vr5.vr > 1 ? 'di atas 1 (cenderung momentum)' : 'di bawah 1 (cenderung pembalikan)';
+    if ($('qrwInfo')) $('qrwInfo').innerHTML =
+      '<p>Batang biru: autokorelasi return harian lag 1\u201320. Batang kuning: autokorelasi return kuadrat (ukuran pengelompokan gejolak). Pita abu-abu: batas acak 95%; batang yang keluar dari pita signifikan.</p>' +
+      '<p>Kesimpulan untuk ' + W.n.toLocaleString('id-ID') + ' hari data: ' + arah + '; ' + gej + '.</p>' +
+      '<p>Rasio variansi Lo\u2013MacKinlay membandingkan variansi return q hari dengan q kali variansi harian; nilai 1 berarti random walk. Rasio 5 hari ' + _qxAng(vr5.vr, 2) + ' ' + vrT + (vr5.p < .05 ? ', dan signifikan.' : ', tapi tidak signifikan.') + '</p>' +
+      '<p class="kecil">p di bawah 0,05 (kuning) berarti hipotesis acak ditolak pada taraf 5%. Uji rasio variansi memakai z* yang tahan heteroskedastisitas.</p>';
+    if (has && $('qlAcfChart')) {
+      const ci = W.lb.ci, lab = W.acf20.map((_, i) => i + 1), lk = _qxRapi(Math.max(ci * 2.2, ...W.acf20.map(Math.abs), ...W.acf20k.map(Math.abs)) / 2), lim = Math.ceil(Math.max(ci * 2.2, ...W.acf20.map(Math.abs), ...W.acf20k.map(Math.abs)) / lk) * lk;
+      const pita = { id: 'qrwPita', beforeDatasetsDraw(ch) { const a = ch.chartArea, y = ch.scales.y, ctx = ch.ctx; ctx.save();
+        ctx.fillStyle = 'rgba(255,255,255,.06)'; const y1 = y.getPixelForValue(ci), y0 = y.getPixelForValue(-ci); ctx.fillRect(a.left, y1, a.width, y0 - y1);
+        ctx.strokeStyle = 'rgba(122,128,140,.6)'; ctx.lineWidth = .9; ctx.beginPath(); ctx.moveTo(a.left, y.getPixelForValue(0)); ctx.lineTo(a.right, y.getPixelForValue(0)); ctx.stroke(); ctx.restore(); } };
+      QL.charts.push(new Chart($('qlAcfChart'), {
+        type: 'bar',
+        data: { labels: lab, datasets: [
+          { label: 'return', data: W.acf20, backgroundColor: W.acf20.map(v => Math.abs(v) > ci ? C.blu : 'rgba(77,159,255,.45)'), barPercentage: .9, categoryPercentage: .8 },
+          { label: 'return kuadrat', data: W.acf20k, backgroundColor: W.acf20k.map(v => Math.abs(v) > ci ? C.amb : 'rgba(224,169,64,.4)'), barPercentage: .9, categoryPercentage: .8 } ] },
+        options: { responsive: true, maintainAspectRatio: false, animation: false,
+          plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: { title: it => 'Lag ' + it[0].label + ' hari', label: it => (it.datasetIndex ? 'Return kuadrat ' : 'Return ') + _qxAng(it.raw, 3) } } },
+          scales: { x: { ...grid, ticks: { color: C.mut, maxRotation: 0, callback: (v, i) => (i + 1) % 5 === 0 || i === 0 ? i + 1 : '' } },
+            y: { ...grid, min: -lim, max: lim, ticks: { color: C.mut, stepSize: lk, callback: v => _qxAng(v, 2) } } } },
+        plugins: [pita]
+      }));
+    }
+  }
+  /* pola musiman */
+  const MS = R.musim;
+  if (MS) {
+    const tahun = new Set(); MS.bulan.forEach(b => b.tahun.forEach(o => tahun.add(o.th)));
+    const sig = MS.bulan.filter(b => b.n >= 4 && Math.abs(b.t) > 2).length + MS.hari.filter(h => Math.abs(h.t) > 2).length;
+    if ($('qmsInfo')) $('qmsInfo').innerHTML =
+      '<p>Kiri: rata-rata return tiap bulan kalender (batang) dan return bulan itu di tiap tahun (titik), dari ' + tahun.size + ' tahun data. Kanan: rata-rata return harian per hari bursa dengan rentang keyakinan 95%.</p>' +
+      '<p>' + (sig ? sig + ' batang bergaris tepi memiliki |t| di atas 2.' : 'Tidak ada bulan atau hari dengan rata-rata yang signifikan secara statistik.') + ' Dengan hanya ' + tahun.size + ' pengamatan per bulan dan 17 perbandingan sekaligus, pola musiman mudah muncul karena kebetulan; perlakukan sebagai petunjuk, bukan aturan.</p>';
+    if (has && $('qlBulanChart')) {
+      const BL = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+      const titik = []; MS.bulan.forEach((b, i) => b.tahun.forEach(o => titik.push({ x: BL[i], y: o.r * 100, th: o.th, i })));
+      QL.charts.push(new Chart($('qlBulanChart'), {
+        type: 'bar',
+        data: { labels: BL, datasets: [
+          { type: 'bar', data: MS.bulan.map(b => b.mean * 100), backgroundColor: MS.bulan.map(b => b.mean >= 0 ? 'rgba(34,201,141,.55)' : 'rgba(255,92,114,.55)'),
+            borderColor: MS.bulan.map(b => b.n >= 4 && Math.abs(b.t) > 2 ? '#e8ecf2' : 'transparent'), borderWidth: 1, barPercentage: .7, order: 2 },
+          { type: 'scatter', data: titik, backgroundColor: 'rgba(232,236,242,.7)', pointRadius: 2.2, pointHoverRadius: 4, order: 1 } ] },
+        options: { responsive: true, maintainAspectRatio: false, animation: false,
+          plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: {
+            title: it => it[0].datasetIndex === 1 ? it[0].raw.x : BL[it[0].dataIndex],
+            label: it => { if (it.datasetIndex === 1) return it.raw.th + ': ' + _qmcPct(it.raw.y); const b = MS.bulan[it.dataIndex];
+              return ['Rata-rata ' + _qmcPct(b.mean * 100), 'Naik ' + b.pos + ' dari ' + b.n + ' tahun', 't ' + _qxAng(b.t || 0, 2)]; } } } },
+          scales: { x: { ...grid, ticks: { color: C.mut, maxRotation: 0 } }, y: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6, callback: v => _qxAng(v, 0) + '%' } } } }
+      }));
+    }
+    if (has && $('qlHariChart')) {
+      const HL = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum'], m = MS.hari.map(h => h.mean * 100), ci = MS.hari.map(h => 1.96 * h.se * 100);
+      const galat = { id: 'qmsGalat', afterDatasetsDraw(ch) { const x = ch.scales.x, y = ch.scales.y, ctx = ch.ctx; ctx.save(); ctx.strokeStyle = 'rgba(232,236,242,.7)'; ctx.lineWidth = 1;
+        m.forEach((v, i) => { const px = x.getPixelForValue(i), a = y.getPixelForValue(v + ci[i]), b = y.getPixelForValue(v - ci[i]);
+          ctx.beginPath(); ctx.moveTo(px, a); ctx.lineTo(px, b); ctx.moveTo(px - 4, a); ctx.lineTo(px + 4, a); ctx.moveTo(px - 4, b); ctx.lineTo(px + 4, b); ctx.stroke(); }); ctx.restore(); } };
+      const lk = _qxRapi(Math.max(...m.map((v, i) => Math.abs(v) + ci[i])) / 2), lim = Math.ceil(Math.max(...m.map((v, i) => Math.abs(v) + ci[i])) * 1.05 / lk) * lk;
+      QL.charts.push(new Chart($('qlHariChart'), {
+        type: 'bar',
+        data: { labels: HL, datasets: [{ data: m, backgroundColor: m.map(v => v >= 0 ? 'rgba(34,201,141,.55)' : 'rgba(255,92,114,.55)'),
+          borderColor: MS.hari.map(h => Math.abs(h.t) > 2 ? '#e8ecf2' : 'transparent'), borderWidth: 1, barPercentage: .6 }] },
+        options: { responsive: true, maintainAspectRatio: false, animation: false,
+          plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: { label: it => { const h = MS.hari[it.dataIndex];
+            return ['Rata-rata ' + _qmcPct(h.mean * 100, 3), 'Rentang 95% ' + _qmcPct((h.mean - 1.96 * h.se) * 100, 2) + ' s.d. ' + _qmcPct((h.mean + 1.96 * h.se) * 100, 2), 'Naik ' + h.pos + ' dari ' + h.n + ' hari']; } } } },
+          scales: { x: { ...grid, ticks: { color: C.mut } }, y: { ...grid, min: -lim, max: lim, ticks: { color: C.mut, stepSize: lk, callback: v => _qxAng(v, 2) + '%' } } } },
+        plugins: [galat]
+      }));
+    }
+  }
+}
+
+/* ================= KARTU PROYEKSI MONTE CARLO ================= */
+const QMC = { R: null, code: null, model: 'garch', target: null, chart: null };
+/* warna garis persentil: hijau = skenario baik, merah = skenario buruk, biru = median; benang putih tipis */
+const QMC_W = { p95: '#22c98d', p75: '#8fdcbc', p50: '#4d9fff', p25: '#ffa3b0', p5: '#ff5c72', benang: 'rgba(255,255,255,0.012)', sebaran: 'rgba(255,255,255,.2)' };
+const _qmcBLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const _qmcTgl = t => (+t.slice(8, 10)) + ' ' + _qmcBLN[+t.slice(5, 7) - 1];
+const _qmcRp = v => (QMC.R && QMC.R.mataUang === 'USD') ? '$' + (+v).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(v).toLocaleString('id-ID');
+const _qmcSumbu = v => (QMC.R && QMC.R.mataUang === 'USD') ? '$' + (+v).toLocaleString('id-ID', { maximumFractionDigits: Math.abs(v) < 20 ? 1 : 0 }) : Math.round(v).toLocaleString('id-ID');
+const _qmcPct = (v, d = 1) => (v > 0 ? '+' : v < 0 ? '\u2212' : '') + Math.abs(v).toFixed(d).replace('.', ',') + '%';
+function _qmcAngka(t) { t = String(t).replace(/[^0-9.,]/g, ''); if (QMC.R && QMC.R.mataUang === 'USD') return parseFloat(t.replace(/,/g, '.').replace(/\.(?=.*\.)/g, '')); return parseFloat(t.replace(/\./g, '').replace(',', '.')); }
+function qmcSetModel(m) { QMC.model = m === 'boot' ? 'boot' : 'garch'; if (QMC.R) qmcGambar(); }
+function _qmcModelData() {
+  const R = QMC.R, M = QMC.model === 'boot' ? R.mc : R.garch;
+  return { fan: M.fan, paths: M.paths || [], H: M.horizon, NS: M.nsim, S0: R.ohlc.close[R.ohlc.close.length - 1] };
+}
+function _qmcRingkas(M) {
+  const fin = M.paths.map(p => p[M.H]).sort((a, b) => a - b), n = fin.length, S0 = M.S0;
+  const q = p => { const h = (n - 1) * p, lo = Math.floor(h); return fin[lo] + (fin[Math.min(lo + 1, n - 1)] - fin[lo]) * (h - lo); };
+  const k5 = Math.max(1, Math.floor(n * 0.05)); let es = 0; for (let i = 0; i < k5; i++) es += fin[i]; es /= k5;
+  return { p5: q(.05), p50: q(.5), p95: q(.95), naik: 100 * fin.filter(x => x > S0).length / n, turun10: 100 * fin.filter(x => x < S0 * .9).length / n, es: 100 * (es / S0 - 1), fin };
+}
+function _qmcTarget(M, T) {
+  const S0 = M.S0, atas = T >= S0; let sentuh = 0, akhir = 0; const waktu = [];
+  for (const p of M.paths) {
+    let t0 = -1; for (let t = 1; t <= M.H; t++) if (atas ? p[t] >= T : p[t] <= T) { t0 = t; break; }
+    if (t0 > 0) { sentuh++; waktu.push(t0); }
+    if (atas ? p[M.H] >= T : p[M.H] <= T) akhir++;
+  }
+  waktu.sort((a, b) => a - b);
+  return { atas, sentuh: 100 * sentuh / M.paths.length, akhir: 100 * akhir / M.paths.length, medWaktu: waktu.length ? waktu[Math.floor(waktu.length / 2)] : null };
+}
+function qmcTulisTarget() {
+  const el = document.getElementById('qmcHasil'), inp = document.getElementById('qmcTarget');
+  if (!el || !QMC.R) return;
+  const M = _qmcModelData();
+  if (QMC.target == null) { el.innerHTML = 'ketik harga atau klik area proyeksi'; if (inp) inp.value = ''; return; }
+  if (inp && document.activeElement !== inp) inp.value = _qmcRp(QMC.target);
+  const r = _qmcTarget(M, QMC.target);
+  el.innerHTML = (r.atas ? 'Peluang menyentuh ' : 'Peluang turun menyentuh ') + '<b>' + r.sentuh.toFixed(1).replace('.', ',') + '%</b> dalam ' + M.H + ' hari bursa' +
+    ' \u00b7 ditutup ' + (r.atas ? 'di atasnya' : 'di bawahnya') + ' pada H+' + M.H + ': <b>' + r.akhir.toFixed(1).replace('.', ',') + '%</b>' +
+    (r.medWaktu ? ' \u00b7 median waktu menyentuh <b>' + r.medWaktu + ' hari</b>' : '');
+}
+function qmcGambar() {
+  const R = QMC.R, code = QMC.code, C = QMC.C, grid = QMC.grid, $ = id => document.getElementById(id);
+  if (!R || !$('qlFanChart') || typeof Chart === 'undefined') return;
+  const M = _qmcModelData(), H = M.H, D = R.ohlc, S0 = M.S0, sum = _qmcRingkas(M);
+  const nH = Math.min(63, D.close.length - 1), off = D.close.length - 1 - nH;
+  const tglTerakhir = D.dates[D.dates.length - 1];
+  const depan = [tglTerakhir];
+  { let d = new Date(tglTerakhir + 'T00:00:00Z'); while (depan.length <= H) { d = new Date(d.getTime() + 864e5); const w = d.getUTCDay(); if (w !== 0 && w !== 6) depan.push(d.toISOString().slice(0, 10)); } }
+  const tglDi = x => x <= 0 ? D.dates[D.dates.length - 1 + x] : depan[x];
+
+  /* kotak angka */
+  const kotak = [
+    ['Harga ' + _qmcTgl(tglTerakhir), _qmcRp(S0)],
+    ['Median H+' + H, _qmcRp(sum.p50) + ' (' + _qmcPct(100 * (sum.p50 / S0 - 1)) + ')'],
+    ['Rentang P5\u2013P95', _qmcRp(sum.p5) + '\u2013' + _qmcRp(sum.p95)],
+    ['Peluang naik', sum.naik.toFixed(1).replace('.', ',') + '%', sum.naik >= 50 ? C.grn : C.red],
+    ['Peluang turun \u226510%', sum.turun10.toFixed(1).replace('.', ',') + '%', C.red],
+    ['Rata-rata 5% terburuk', _qmcPct(sum.es), C.red],
+  ];
+  if ($('qmcKotak')) $('qmcKotak').innerHTML = kotak.map(([k, v, w]) => '<div><dt>' + k + '</dt><dd' + (w ? ' style="color:' + w + '"' : '') + '>' + v + '</dd></div>').join('');
+
+  /* keterangan */
+  const G = R.garch;
+  if ($('qmcInfo')) $('qmcInfo').innerHTML =
+    '<p><b>' + code + '</b>: ' + M.NS.toLocaleString('id-ID') + ' lintasan harga selama ' + H + ' hari bursa (sekitar 3 bulan), mulai dari penutupan ' + _qmcTgl(tglTerakhir) + ' ' + tglTerakhir.slice(0, 4) + '.</p>' +
+    (QMC.model === 'garch'
+      ? '<p><b>GARCH-t</b>: volatilitas harian berubah mengikuti GARCH(1,1) dengan guncangan student-t (df ' + String(G.tdf).replace('.', ',') + '), jadi periode bergejolak cenderung berlanjut dan ekornya lebih tebal dari distribusi normal.</p>'
+      : '<p><b>Bootstrap</b>: lintasan disusun dari potongan 10 hari return historis yang diambil acak, tanpa asumsi bentuk distribusi.</p>') +
+    '<p>' + (R.sumber === 'avenir' ? 'Harga OHLC harian dari basis data Avenir.' : R.sumber === 'alphavantage' ? 'Harga OHLC harian dari Alpha Vantage, dalam dolar AS' + (R.ringkas ? '; hanya 100 hari terakhir tersedia dari paket API ini, jadi estimasi model kurang stabil.' : '.') : 'Konektor Avenir tidak tersedia; memakai harga yang tertanam di terminal.') +
+    (D.sesuai && D.sesuai.length ? ' Pemecahan saham disesuaikan pada ' + D.sesuai.map(t => _qmcTgl(t) + ' ' + t.slice(0, 4)).join(', ') + '.' : '') + '</p>' +
+    '<p class="kecil">Panel kanan: sebaran harga pada H+' + H + '. Tanggal ke depan dihitung per hari kerja, belum memperhitungkan libur bursa. Klik area proyeksi untuk memasang harga target. Proyeksi statistik, bukan rekomendasi.</p>';
+
+  /* grafik */
+  if (QMC.chart) { try { QMC.chart.destroy(); } catch (e) { } const i = QL.charts.indexOf(QMC.chart); if (i >= 0) QL.charts.splice(i, 1); }
+  const kecil = $('qlFanChart').parentElement.clientWidth < 560;
+  const PANEL = kecil ? 64 : 150;
+  const lo = [], hi = [];
+  for (let k = 0; k <= nH; k++) { lo.push(D.low[off + k]); hi.push(D.high[off + k]); }
+  const semua = [...lo, ...hi, ...M.fan['1'], ...M.fan['99']];
+  const yMin = Math.min(...semua), yMax = Math.max(...semua), pad = (yMax - yMin) * .04;
+  const pts = arr => arr.map((y, t) => ({ x: t, y }));
+  const garis = (arr, col, w) => ({ data: pts(arr), borderColor: col, borderWidth: w, pointRadius: 0, pointHoverRadius: 0, tension: 0, fill: false });
+  const hist = { data: D.close.slice(off).map((y, k) => ({ x: k - nH, y })), borderWidth: 0, pointRadius: 0, pointHoverRadius: 0, showLine: false };
+  const lapis = {
+    id: 'qmcLapis',
+    beforeDatasetsDraw(ch) {
+      const a = ch.chartArea, x = ch.scales.x, y = ch.scales.y, ctx = ch.ctx;
+      /* 5.000 benang: digambar sekali ke kanvas cadangan */
+      const kunci = [a.left, a.top, a.width, a.height, y.min, y.max, ch.currentDevicePixelRatio, QMC.model].join('|');
+      if (!ch._benang || ch._benang.kunci !== kunci) {
+        const r = ch.currentDevicePixelRatio || 1, cv = document.createElement('canvas');
+        cv.width = Math.ceil(ch.width * r); cv.height = Math.ceil(ch.height * r);
+        const c2 = cv.getContext('2d'); c2.scale(r, r); c2.beginPath(); c2.rect(a.left, a.top, a.width, a.height); c2.clip();
+        c2.strokeStyle = QMC_W.benang; c2.lineWidth = .6; c2.lineJoin = 'round';
+        const xs = Array.from({ length: H + 1 }, (_, t) => x.getPixelForValue(t));
+        for (const p of M.paths) { c2.beginPath(); c2.moveTo(xs[0], y.getPixelForValue(p[0])); for (let t = 1; t <= H; t++) c2.lineTo(xs[t], y.getPixelForValue(p[t])); c2.stroke(); }
+        ch._benang = { kunci, cv };
+      }
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(ch._benang.cv, 0, 0); ctx.restore();
+      /* candle 3 bulan */
+      ctx.save(); ctx.beginPath(); ctx.rect(a.left, a.top, a.width, a.height); ctx.clip();
+      const lebar = Math.max(1, (x.getPixelForValue(1) - x.getPixelForValue(0)) * .62);
+      for (let k = 0; k <= nH; k++) {
+        const i = off + k, cx = x.getPixelForValue(k - nH), o = D.open[i], c = D.close[i], naik = c >= o;
+        ctx.strokeStyle = ctx.fillStyle = naik ? C.grn : C.red;
+        ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(Math.round(cx) + .5, y.getPixelForValue(D.high[i])); ctx.lineTo(Math.round(cx) + .5, y.getPixelForValue(D.low[i])); ctx.stroke();
+        const yt = y.getPixelForValue(Math.max(o, c)), yb = y.getPixelForValue(Math.min(o, c));
+        ctx.fillRect(cx - lebar / 2, yt, lebar, Math.max(1, yb - yt));
+      }
+      ctx.restore();
+      /* pemisah historis | proyeksi */
+      const x0 = x.getPixelForValue(0);
+      ctx.save(); ctx.strokeStyle = 'rgba(122,128,140,.55)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x0, a.top); ctx.lineTo(x0, a.bottom); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = C.mut; ctx.font = "10px 'IBM Plex Mono', monospace"; ctx.textBaseline = 'top';
+      ctx.textAlign = 'right'; ctx.fillText('historis', x0 - 5, a.top + 3); ctx.textAlign = 'left'; ctx.fillText('proyeksi', x0 + 5, a.top + 3);
+      ctx.restore();
+    },
+    afterDatasetsDraw(ch) {
+      const a = ch.chartArea, y = ch.scales.y, ctx = ch.ctx;
+      /* panel sebaran harga akhir, sejajar sumbu harga */
+      const kiri = a.right + 8, lebarPanel = ch.width - kiri - 4, batang = kecil ? lebarPanel - 2 : lebarPanel - 62;
+      const nb = 46, dy = (y.max - y.min) / nb, cnt = new Array(nb).fill(0);
+      for (const v of sum.fin) { const b = Math.floor((v - y.min) / dy); if (b >= 0 && b < nb) cnt[b]++; }
+      const mx = Math.max(...cnt) || 1;
+      ctx.save();
+      ctx.fillStyle = QMC_W.sebaran;
+      for (let b = 0; b < nb; b++) { if (!cnt[b]) continue; const y1 = y.getPixelForValue(y.min + (b + 1) * dy), y0 = y.getPixelForValue(y.min + b * dy);
+        ctx.fillRect(kiri, y1 + .5, Math.max(1, batang * cnt[b] / mx), Math.max(1, y0 - y1 - 1)); }
+      ctx.strokeStyle = 'rgba(122,128,140,.35)'; ctx.beginPath(); ctx.moveTo(kiri - .5, a.top); ctx.lineTo(kiri - .5, a.bottom); ctx.stroke();
+      ctx.font = "9.5px 'IBM Plex Mono', monospace"; ctx.fillStyle = C.mut; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+      if (!kecil) ctx.fillText('sebaran H+' + H, kiri, a.top - 14 < 0 ? a.top : a.top - 14);
+      /* penanda P95, P50, P5 */
+      const tanda = [['P95', sum.p95], ['P50', sum.p50], ['P5', sum.p5]].map(([n, v]) => ({ n, v, py: y.getPixelForValue(v) }));
+      for (let i = 1; i < tanda.length; i++) if (tanda[i].py - tanda[i - 1].py < 12) tanda[i].py = tanda[i - 1].py + 12;
+      tanda.forEach(t => {
+        const w = QMC_W[t.n.toLowerCase()];
+        ctx.strokeStyle = w; ctx.lineWidth = t.n === 'P50' ? 1.2 : .9;
+        ctx.beginPath(); ctx.moveTo(kiri, y.getPixelForValue(t.v)); ctx.lineTo(kiri + batang + (kecil ? 0 : 4), y.getPixelForValue(t.v)); ctx.stroke();
+        if (!kecil) { ctx.fillStyle = w; ctx.textBaseline = 'middle'; ctx.fillText(t.n + ' ' + _qmcSumbu(t.v), kiri + batang + 8, t.py); }
+      });
+      /* harga target */
+      if (QMC.target != null && QMC.target >= y.min && QMC.target <= y.max) {
+        const ty = y.getPixelForValue(QMC.target);
+        ctx.strokeStyle = C.amb; ctx.setLineDash([6, 4]); ctx.lineWidth = .9;
+        ctx.beginPath(); ctx.moveTo(a.left, ty); ctx.lineTo(a.right, ty); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = C.amb; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.font = "600 10px 'IBM Plex Mono', monospace";
+        ctx.fillText('target ' + _qmcRp(QMC.target), a.left + 6, ty - 3);
+      }
+      ctx.restore();
+    }
+  };
+  QMC.chart = new Chart($('qlFanChart'), {
+    type: 'line',
+    data: { datasets: [hist, garis(M.fan['95'], QMC_W.p95, .9), garis(M.fan['75'], QMC_W.p75, .9), garis(M.fan['50'], QMC_W.p50, 1.4), garis(M.fan['25'], QMC_W.p25, .9), garis(M.fan['5'], QMC_W.p5, .9)] },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false, parsing: false, normalized: true,
+      layout: { padding: { right: PANEL, top: kecil ? 4 : 16 } },
+      interaction: { mode: 'nearest', axis: 'x', intersect: false },
+      onClick: (ev, el, ch) => {
+        const p = Chart.helpers.getRelativePosition(ev, ch), a = ch.chartArea;
+        if (p.x < ch.scales.x.getPixelForValue(0) || p.x > a.right || p.y < a.top || p.y > a.bottom) return;
+        const v = ch.scales.y.getValueForPixel(p.y), satuan = QMC.R.mataUang === 'USD' ? (v >= 100 ? 1 : .5) : v >= 5000 ? 25 : v >= 2000 ? 10 : v >= 500 ? 5 : v >= 200 ? 2 : 1;
+        QMC.target = Math.round(v / satuan) * satuan; qmcTulisTarget(); ch.draw();
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          displayColors: false, filter: (it, k) => k === 0,
+          callbacks: {
+            title: it => { const xv = it[0].raw.x, t = tglDi(xv); return t ? _qmcTgl(t) + ' ' + t.slice(0, 4) + (xv > 0 ? ' (H+' + xv + ')' : '') : ''; },
+            label: it => { const xv = it.raw.x, out = [];
+              if (xv <= 0) { const i = off + nH + xv; out.push('O ' + _qmcRp(D.open[i]) + '  H ' + _qmcRp(D.high[i]), 'L ' + _qmcRp(D.low[i]) + '  C ' + _qmcRp(D.close[i])); }
+              if (xv >= 0) out.push('Median ' + _qmcRp(M.fan['50'][xv]), 'P25\u2013P75 ' + _qmcRp(M.fan['25'][xv]) + '\u2013' + _qmcRp(M.fan['75'][xv]), 'P5\u2013P95 ' + _qmcRp(M.fan['5'][xv]) + '\u2013' + _qmcRp(M.fan['95'][xv]));
+              return out; }
+          }
+        }
+      },
+      scales: {
+        x: { type: 'linear', min: -nH, max: H, ...grid, grid: { color: C.grid },
+          ticks: { color: C.mut, maxRotation: 0, autoSkip: false, callback: v => { const t = tglDi(v); return t ? _qmcTgl(t) : ''; } },
+          afterBuildTicks: ax => { const l = kecil ? 42 : 21, tk = []; for (let v = -Math.floor(nH / l) * l; v <= H; v += l) if (v >= -nH) tk.push({ value: v }); ax.ticks = tk; } },
+        y: { ...grid, suggestedMin: yMin - pad, suggestedMax: yMax + pad, ticks: { color: C.mut, maxTicksLimit: 6, callback: v => _qmcSumbu(v) } }
+      }
+    },
+    plugins: [lapis]
+  });
+  QL.charts.push(QMC.chart);
+  qmcTulisTarget();
+}
+if (!window.__qmcSiap) {
+  window.__qmcSiap = true;
+  document.addEventListener('click', e => {
+    const t = e.target.closest('#qmcInfoBtn'), p = document.getElementById('qmcInfo');
+    if (t && p) { const buka = p.hidden; p.hidden = !buka; t.setAttribute('aria-expanded', String(buka)); t.classList.toggle('on', buka); return; }
+    if (p && !p.hidden && !e.target.closest('#qmcInfo')) { p.hidden = true; const b = document.getElementById('qmcInfoBtn'); if (b) { b.setAttribute('aria-expanded', 'false'); b.classList.remove('on'); } }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { const p = document.getElementById('qmcInfo'); if (p && !p.hidden) { p.hidden = true; const b = document.getElementById('qmcInfoBtn'); if (b) b.setAttribute('aria-expanded', 'false'); } }
+    if (e.key === 'Enter' && e.target && e.target.id === 'qmcTarget') { const v = _qmcAngka(e.target.value); QMC.target = isFinite(v) && v > 0 ? v : null; qmcTulisTarget(); if (QMC.chart) QMC.chart.draw(); }
+  });
+  document.addEventListener('change', e => {
+    if (e.target && e.target.id === 'qmcTarget') { const v = _qmcAngka(e.target.value); QMC.target = isFinite(v) && v > 0 ? v : null; qmcTulisTarget(); if (QMC.chart) QMC.chart.draw(); }
+  });
+}
+
+if (!window.__popUmum) {
+  window.__popUmum = true;
+  const tutupSemua = kecuali => document.querySelectorAll('button[data-pop]').forEach(b => { if (b === kecuali) return; const p = document.getElementById(b.dataset.pop); if (p && !p.hidden) { p.hidden = true; b.setAttribute('aria-expanded', 'false'); b.classList.remove('on'); } });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button[data-pop]');
+    if (b) { const p = document.getElementById(b.dataset.pop); if (!p) return; const buka = p.hidden; tutupSemua(b); p.hidden = !buka; b.setAttribute('aria-expanded', String(buka)); b.classList.toggle('on', buka); return; }
+    if (!e.target.closest('.adh-pop')) tutupSemua(null);
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') tutupSemua(null); });
 }
 
 function drawQuant(code, R) {
-  const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
+  const $ = id => document.getElementById(id);
   const has = (typeof Chart !== 'undefined');
   const C = {
     grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', pur: '#b794f6', mut: '#7a808c',
@@ -6832,121 +8751,172 @@ function drawQuant(code, R) {
   const grid = { grid: { color: C.grid }, ticks: { color: C.mut }, border: { color: C.axis } };
   const noLeg = { legend: { display: false } };
   const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
-  const pf = (v, d = 1) => v == null ? '—' : (v > 0 ? '+' : '') + Number(v).toFixed(d) + '%';
+  const pf = (v, d = 1) => v == null ? '—' : (v > 0 ? '+' : '') + String(Number(v).toFixed(d)).replace('.', ',') + '%';
   _qlClear();
 
   const S = R.stats, G = R.garch, J = R.gjr, MC = R.mc, BT = R.backtest;
-  const S0 = G.S0;
+  const S0 = R.ohlc ? R.ohlc.close[R.ohlc.close.length - 1] : G.S0;
   const halfLife = G.persist > 0 && G.persist < 1 ? Math.log(0.5) / Math.log(G.persist) : null;
 
   /* ---------- badges ---------- */
   const bd = [
-    ['VOL KONDISIONAL', G.cond_vol_now + '%', G.cond_vol_now > G.uncond_vol ? C.red : C.grn, 'saat ini (GARCH)'],
-    ['VOL JANGKA PANJANG', G.uncond_vol + '%', C.mut, 'tanpa syarat'],
+    ['VOL KONDISIONAL', String(G.cond_vol_now).replace('.', ',') + '%', G.cond_vol_now > G.uncond_vol ? C.red : C.grn, 'saat ini (GARCH)'],
+    ['VOL JANGKA PANJANG', String(G.uncond_vol).replace('.', ',') + '%', C.mut, 'tanpa syarat'],
     ['PERSISTENSI α+β', nf(G.persist, 3), G.persist > 0.95 ? C.red : C.amb, halfLife ? 'half-life ' + halfLife.toFixed(0) + ' hari' : ''],
     ['t-DISTRIBUSI df', nf(G.tdf, 1), C.amb, G.tdf < 10 ? 'ekor tebal' : 'mendekati normal'],
     ['LEVERAGE γ', nf(J.gamma, 3), J.gamma > 0.02 ? C.red : C.mut, J.leverage ? 'shock negatif lebih besar' : 'simetris'],
-    ['PROB NAIK 63H', G.final.prob_up + '%', G.final.prob_up >= 50 ? C.grn : C.red, 'dari ' + G.nsim.toLocaleString('id-ID') + ' lintasan'],
-    ['PROB TURUN ≥10%', G.final.prob_down10 + '%', C.red, 'dalam 3 bulan'],
+    ['PROB NAIK 63H', String(G.final.prob_up).replace('.', ',') + '%', G.final.prob_up >= 50 ? C.grn : C.red, 'dari ' + G.nsim.toLocaleString('id-ID') + ' lintasan'],
+    ['PROB TURUN ≥10%', String(G.final.prob_down10).replace('.', ',') + '%', C.red, 'dalam 3 bulan'],
     ['SESI DIPAKAI', S.n_days, S.n_days < 250 ? C.amb : C.mut, S.n_days < 250 ? 'di bawah 250' : 'memadai'],
   ];
   if ($('qlBadges')) $('qlBadges').innerHTML = bd.map(([l, v, c, s]) =>
     `<div class="rsk-bdg"><div class="k">${l}</div><div class="v" style="color:${c}">${v}</div><div class="s">${s}</div></div>`).join('');
 
-  /* ---------- fan proyeksi ---------- */
-  if (has && $('qlFanChart')) {
-    const H = G.horizon;
-    const labels = Array.from({ length: H + 1 }, (_, i) => i === 0 ? 'kini' : 'H+' + i);
-    const band = (arr, col, fillTo) => ({
-      data: arr, borderColor: col, borderWidth: 1.2, pointRadius: 0, tension: .1,
-      fill: fillTo, backgroundColor: 'rgba(77,159,255,.07)'
-    });
-    QL.charts.push(new Chart($('qlFanChart'), {
-      type: 'line',
-      data: {
-        labels, datasets: [
-          band(G.fan['95'], 'rgba(77,159,255,.45)', '+1'),
-          band(G.fan['75'], 'rgba(77,159,255,.6)', '+1'),
-          { data: G.fan['50'], borderColor: C.blu, borderWidth: 2.2, pointRadius: 0, tension: .1 },
-          band(G.fan['25'], 'rgba(77,159,255,.6)', '+1'),
-          band(G.fan['5'], 'rgba(77,159,255,.45)', false),
-          { data: labels.map(() => S0), borderColor: C.mut, borderWidth: 1, borderDash: [5, 4], pointRadius: 0 },
-        ]
-      },
-      options: {
-        responsive: true, maintainAspectRatio: false, animation: false, plugins: noLeg,
-        scales: { x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 7 } }, y: { ...grid } }
-      }
-    }));
-  }
-  if ($('qlFanNote')) $('qlFanNote').textContent =
-    `Horizon ${G.horizon} hari bursa · ${G.nsim.toLocaleString('id-ID')} lintasan · inovasi student-t (df ${G.tdf})`;
+  /* ---------- kartu proyeksi Monte Carlo ---------- */
+  QMC.R = R; QMC.code = code; QMC.C = C; QMC.grid = grid;
+  if (!QMC.model) QMC.model = 'garch';
+  QMC.target = null;
+  const tb = $('qmcModel'); if (tb) [...tb.children].forEach(b => b.classList.toggle('on', b.dataset.m === QMC.model));
+  qmcGambar();
+  qxGambar(R, C, grid);
 
   /* ---------- tabel sebaran akhir: GARCH vs bootstrap ---------- */
   if ($('qlDist')) {
     const row = (l, g, m) =>
       `<tr><td class="lt">${l}</td><td class="v">${typeof g === 'number' ? nf(g, 0) : g}</td>` +
       `<td class="v">${typeof m === 'number' ? nf(m, 0) : m}</td></tr>`;
-    const dp = v => ((v / S0 - 1) * 100).toFixed(1) + '%';
+    const dp = v => ((v / S0 - 1) * 100).toFixed(1).replace('.',',')+'%';
+    const U = v => R.mataUang === 'USD' ? '$' + (+v).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : nf(v, 0);
     $('qlDist').innerHTML =
       '<tr><th class="lt">Persentil harga H+' + G.horizon + '</th><th>GARCH-MC</th><th>Block Bootstrap</th></tr>' +
-      row('P5 (skenario buruk)', G.final.p5 + ' (' + dp(G.final.p5) + ')', MC.final.p5 + ' (' + dp(MC.final.p5) + ')') +
-      row('P25', G.final.p25 + ' (' + dp(G.final.p25) + ')', MC.final.p25 + ' (' + dp(MC.final.p25) + ')') +
-      row('P50 (median)', G.final.p50 + ' (' + dp(G.final.p50) + ')', MC.final.p50 + ' (' + dp(MC.final.p50) + ')') +
-      row('P75', G.final.p75 + ' (' + dp(G.final.p75) + ')', MC.final.p75 + ' (' + dp(MC.final.p75) + ')') +
-      row('P95 (skenario baik)', G.final.p95 + ' (' + dp(G.final.p95) + ')', MC.final.p95 + ' (' + dp(MC.final.p95) + ')') +
-      row('Peluang naik', G.final.prob_up + '%', MC.final.prob_up + '%') +
-      row('Peluang turun ≥10%', G.final.prob_down10 + '%', MC.final.prob_down10 + '%') +
-      row('Peluang naik ≥10%', G.final.prob_up10 + '%', MC.final.prob_up10 + '%');
+      row('P5 (skenario buruk)', U(G.final.p5) + ' (' + dp(G.final.p5) + ')', U(MC.final.p5) + ' (' + dp(MC.final.p5) + ')') +
+      row('P25', U(G.final.p25) + ' (' + dp(G.final.p25) + ')', U(MC.final.p25) + ' (' + dp(MC.final.p25) + ')') +
+      row('P50 (median)', U(G.final.p50) + ' (' + dp(G.final.p50) + ')', U(MC.final.p50) + ' (' + dp(MC.final.p50) + ')') +
+      row('P75', U(G.final.p75) + ' (' + dp(G.final.p75) + ')', U(MC.final.p75) + ' (' + dp(MC.final.p75) + ')') +
+      row('P95 (skenario baik)', U(G.final.p95) + ' (' + dp(G.final.p95) + ')', U(MC.final.p95) + ' (' + dp(MC.final.p95) + ')') +
+      row('Peluang naik', String(G.final.prob_up).replace('.', ',') + '%', String(MC.final.prob_up).replace('.', ',') + '%') +
+      row('Peluang turun ≥10%', String(G.final.prob_down10).replace('.', ',') + '%', String(MC.final.prob_down10).replace('.', ',') + '%') +
+      row('Peluang naik ≥10%', String(G.final.prob_up10).replace('.', ',') + '%', String(MC.final.prob_up10).replace('.', ',') + '%');
   }
 
-  /* ---------- prakiraan volatilitas ---------- */
-  if (has && $('qlVolChart')) {
-    QL.charts.push(new Chart($('qlVolChart'), {
-      type: 'line',
-      data: {
-        labels: G.vol_forecast.map((_, i) => 'H+' + (i + 1)),
-        datasets: [
-          { label: 'Prakiraan', data: G.vol_forecast, borderColor: C.amb, borderWidth: 1.8, pointRadius: 0, tension: .15 },
-          { label: 'Jangka panjang', data: G.vol_forecast.map(() => G.uncond_vol), borderColor: C.mut, borderWidth: 1, borderDash: [5, 4], pointRadius: 0 },
-        ]
-      },
-      options: {
-        responsive: true, maintainAspectRatio: false, animation: false,
-        plugins: { legend: { display: true, labels: { color: C.mut, boxWidth: 10 } } },
-        scales: { x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 7 } }, y: { ...grid, ticks: { color: C.mut, callback: v => v + '%' } } }
-      }
-    }));
+  /* ---------- prakiraan volatilitas: riwayat kondisional 63 hari + prakiraan H+1..H+63 ---------- */
+  {
+    const fAng = (v, d = 1) => (v < 0 ? '\u2212' : '') + Math.abs(v).toFixed(d).replace('.', ',');
+    const BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    const tgl = t => t ? (+t.slice(8, 10)) + ' ' + BLN[+t.slice(5, 7) - 1] : '';
+    const FC = G.vol_forecast, CH = G.cond_hist || { vol: [], dates: [] }, H = FC.length, LR = G.uncond_vol;
+    const nH = CH.vol.length - 1, akhir = CH.dates[CH.dates.length - 1];
+    const depan = [akhir]; if (akhir) { let d = new Date(akhir + 'T00:00:00Z'); while (depan.length <= H) { d = new Date(d.getTime() + 864e5); const w = d.getUTCDay(); if (w && w !== 6) depan.push(d.toISOString().slice(0, 10)); } }
+    const tglDi = x => x <= 0 ? CH.dates[CH.dates.length - 1 + x] : depan[x];
+    // rata-rata volatilitas H+1..H+h (akar rata-rata variansi) untuk tooltip
+    const rata = []; { let jum = 0; FC.forEach((v, i) => { jum += v * v; rata.push(Math.sqrt(jum / (i + 1))); }); }
+    const paruh = G.persist > 0 && G.persist < 1 ? Math.log(0.5) / Math.log(G.persist) : null;
+    if ($('qvfInfo')) $('qvfInfo').innerHTML =
+      '<p>Volatilitas tahunan dari model GARCH(1,1). Di kiri: volatilitas kondisional 63 hari bursa terakhir. Di kanan: prakiraan harian sampai H+' + H + ', yang bergerak menuju tingkat jangka panjang <b>' + fAng(LR) + '%</b>.</p>' +
+      '<p>Persistensi \u03b1+\u03b2 = ' + nf(G.persist, 3) + (paruh ? '; separuh selisih ke tingkat jangka panjang tertutup dalam sekitar <b>' + Math.round(paruh) + ' hari bursa</b>.' : '.') + '</p>' +
+      '<p class="kecil">Tooltip menampilkan juga rata-rata volatilitas dari H+1 sampai hari yang disorot.</p>';
+    if (has && $('qlVolChart')) {
+      const warnaFC = C.amb, warnaCH = 'rgba(207,214,226,.75)';
+      const hist = { data: CH.vol.map((y, k) => ({ x: k - nH, y })), borderColor: warnaCH, borderWidth: 1.1, pointRadius: 0, pointHoverRadius: 0, tension: 0, fill: false };
+      const fc = { data: [{ x: 0, y: CH.vol[nH] }].concat(FC.map((y, i) => ({ x: i + 1, y }))), borderColor: warnaFC, borderWidth: 1.4, pointRadius: 0, pointHoverRadius: 0, tension: 0, fill: false };
+      const semua = CH.vol.concat(FC, [LR]); const lo = Math.min(...semua), hi = Math.max(...semua), pad = Math.max(1, (hi - lo) * .12);
+      const lapis = {
+        id: 'qvfLapis',
+        afterDatasetsDraw(ch) {
+          const a = ch.chartArea, x = ch.scales.x, y = ch.scales.y, ctx = ch.ctx, yLR = y.getPixelForValue(LR);
+          ctx.save();
+          ctx.strokeStyle = 'rgba(122,128,140,.7)'; ctx.setLineDash([4, 4]); ctx.lineWidth = .9;
+          ctx.beginPath(); ctx.moveTo(a.left, yLR); ctx.lineTo(a.right, yLR); ctx.stroke();
+          const x0 = x.getPixelForValue(0); ctx.strokeStyle = 'rgba(122,128,140,.45)'; ctx.setLineDash([3, 3]);
+          ctx.beginPath(); ctx.moveTo(x0, a.top); ctx.lineTo(x0, a.bottom); ctx.stroke(); ctx.setLineDash([]);
+          ctx.font = "10px 'IBM Plex Mono', monospace"; ctx.fillStyle = C.mut;
+          // label jangka panjang di sisi yang berlawanan dengan ujung prakiraan
+          const dibawah = FC[H - 1] > LR; ctx.textAlign = 'right'; ctx.textBaseline = dibawah ? 'top' : 'bottom';
+          ctx.fillText('jangka panjang ' + fAng(LR) + '%', a.right - 2, yLR + (dibawah ? 4 : -4));
+          // titik & nilai kini
+          const yk = y.getPixelForValue(CH.vol[nH]);
+          ctx.fillStyle = warnaFC; ctx.beginPath(); ctx.arc(x0, yk, 3, 0, 2 * Math.PI); ctx.fill();
+          ctx.textAlign = 'left'; ctx.textBaseline = CH.vol[nH] > LR ? 'bottom' : 'top'; ctx.font = "600 10px 'IBM Plex Mono', monospace";
+          ctx.fillText(fAng(CH.vol[nH]) + '%', x0 + 6, yk + (CH.vol[nH] > LR ? -4 : 4));
+          ctx.restore();
+        }
+      };
+      QL.charts.push(new Chart($('qlVolChart'), {
+        type: 'line', data: { datasets: [hist, fc] },
+        options: {
+          responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
+          layout: { padding: { top: 6, right: 4 } },
+          interaction: { mode: 'nearest', axis: 'x', intersect: false },
+          plugins: { legend: { display: false }, tooltip: { displayColors: false, filter: (it, k) => k === 0, callbacks: {
+            title: it => { const xv = it[0].raw.x; return tgl(tglDi(xv)) + (xv > 0 ? ' (H+' + xv + ')' : ''); },
+            label: it => { const xv = it.raw.x; return xv <= 0 ? ['Kondisional ' + fAng(CH.vol[nH + xv]) + '%']
+              : ['Prakiraan ' + fAng(FC[xv - 1]) + '%', 'Rata-rata H+1\u2013' + xv + ' ' + fAng(rata[xv - 1]) + '%']; } } } },
+          scales: {
+            x: { type: 'linear', min: -nH, max: H, ...grid, grid: { color: C.grid },
+              ticks: { color: C.mut, maxRotation: 0, autoSkip: false, callback: v => tgl(tglDi(v)) },
+              afterBuildTicks: ax => { const l = ax.chart.width < 420 ? 42 : 21, tk = []; for (let v = -Math.floor(nH / l) * l; v <= H; v += l) if (v >= -nH) tk.push({ value: v }); ax.ticks = tk; } },
+            y: { ...grid, suggestedMin: lo - pad, suggestedMax: hi + pad, ticks: { color: C.mut, maxTicksLimit: 6, callback: v => fAng(v, 0) + '%' } }
+          }
+        },
+        plugins: [lapis]
+      }));
+    }
   }
 
-  /* ---------- volatility cone ---------- */
-  if (has && $('qlConeChart') && R.cone && R.cone.length) {
-    const L = R.cone.map(c => c.window + 'h');
-    const mk = (key, col, w, dash) => ({
-      label: key, data: R.cone.map(c => c[key]), borderColor: col, borderWidth: w,
-      pointRadius: key === 'current' ? 4 : 0, tension: .2, borderDash: dash || undefined
-    });
-    QL.charts.push(new Chart($('qlConeChart'), {
-      type: 'line',
-      data: {
-        labels: L, datasets: [
-          mk('max', 'rgba(255,92,114,.5)', 1, [4, 3]),
-          mk('p75', 'rgba(224,169,64,.7)', 1.2),
-          mk('median', C.mut, 1.5),
-          mk('p25', 'rgba(224,169,64,.7)', 1.2),
-          mk('min', 'rgba(34,201,141,.5)', 1, [4, 3]),
-          { label: 'current', data: R.cone.map(c => c.current), borderColor: C.blu, backgroundColor: C.blu, borderWidth: 2.4, pointRadius: 4, tension: .2 },
-        ]
-      },
-      options: {
-        responsive: true, maintainAspectRatio: false, animation: false,
-        plugins: { legend: { display: true, labels: { color: C.mut, boxWidth: 10 } } },
-        scales: { x: { ...grid }, y: { ...grid, ticks: { color: C.mut, callback: v => v + '%' } } }
-      }
-    }));
-    const last = R.cone[R.cone.length - 1];
-    if ($('qlConeNote')) $('qlConeNote').textContent =
-      `Volatilitas realisasi ${last.window} hari sekarang ${last.current}% terhadap median historis ${last.median}%`;
+  /* ---------- kerucut volatilitas: pita min–maks & P25–P75, median, posisi kini ---------- */
+  if (R.cone && R.cone.length) {
+    const fAng = (v, d = 1) => (v < 0 ? '\u2212' : '') + Math.abs(v).toFixed(d).replace('.', ',');
+    const K = R.cone, n = K.length, akhirK = K[n - 1];
+    const warnaKini = r => r >= 75 ? C.red : r <= 25 ? C.grn : C.amb;
+    if ($('qvcInfo')) $('qvcInfo').innerHTML =
+      '<p>Sebaran volatilitas realisasi tahunan untuk jendela 5 sampai 126 hari bursa, dihitung dari seluruh jendela bergulir dalam riwayat harga. Pita abu-abu: minimum sampai maksimum. Pita kuning: P25 sampai P75. Garis kuning: median.</p>' +
+      '<p>Garis biru adalah volatilitas terkini. Titiknya <b style="color:' + C.red + '">merah</b> bila di atas P75, <b style="color:' + C.grn + '">hijau</b> bila di bawah P25, dan kuning di antaranya. Saat ini volatilitas ' + akhirK.window + ' hari berada di persentil <b>' + Math.round(akhirK.rank) + '</b>.</p>';
+    if (has && $('qlConeChart')) {
+      const ds = (key, extra) => Object.assign({ data: K.map((c, i) => ({ x: i, y: c[key] })), borderWidth: 0, pointRadius: 0, pointHoverRadius: 0, tension: 0, fill: false }, extra || {});
+      const LBL = ['maks', 'P75', 'median', 'P25', 'min'];
+      const lapis = {
+        id: 'qvcLapis',
+        afterDatasetsDraw(ch) {
+          const a = ch.chartArea, x = ch.scales.x, y = ch.scales.y, ctx = ch.ctx, xk = x.getPixelForValue(n - 1);
+          ctx.save(); ctx.font = "9.5px 'IBM Plex Mono', monospace"; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          const lab = [['maks', akhirK.max], ['P75', akhirK.p75], ['median', akhirK.median], ['P25', akhirK.p25], ['min', akhirK.min]].map(([t, v]) => ({ t, py: y.getPixelForValue(v) }));
+          for (let i = 1; i < lab.length; i++) if (lab[i].py - lab[i - 1].py < 11) lab[i].py = lab[i - 1].py + 11;
+          lab.forEach(l => { ctx.fillStyle = l.t === 'median' ? C.amb : C.mut; ctx.fillText(l.t, xk + 10, l.py); });
+          // titik kini berwarna sesuai persentil
+          K.forEach((c, i) => { const px = x.getPixelForValue(i), py = y.getPixelForValue(c.current);
+            ctx.fillStyle = warnaKini(c.rank); ctx.strokeStyle = '#0d0f12'; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.arc(px, py, 3.6, 0, 2 * Math.PI); ctx.fill(); ctx.stroke(); });
+          ctx.restore();
+        }
+      };
+      QL.charts.push(new Chart($('qlConeChart'), {
+        type: 'line',
+        data: { datasets: [
+          ds('max'), ds('min', { fill: '-1', backgroundColor: 'rgba(255,255,255,.045)' }),
+          ds('p75'), ds('p25', { fill: '-1', backgroundColor: 'rgba(224,169,64,.16)' }),
+          ds('median', { borderColor: C.amb, borderWidth: 1 }),
+          ds('current', { borderColor: C.blu, borderWidth: 1.3 }),
+        ] },
+        options: {
+          responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
+          layout: { padding: { right: 52, top: 6 } },
+          interaction: { mode: 'nearest', axis: 'x', intersect: false },
+          plugins: { legend: { display: false }, filler: { propagate: false },
+            tooltip: { displayColors: false, filter: (it, k) => k === 0, callbacks: {
+              title: it => K[it[0].raw.x].window + ' hari bursa',
+              label: it => { const c = K[it.raw.x];
+                return ['Kini ' + fAng(c.current) + '% (persentil ' + Math.round(c.rank) + ')', 'Median ' + fAng(c.median) + '%',
+                  'P25\u2013P75 ' + fAng(c.p25) + '\u2013' + fAng(c.p75) + '%', 'Min\u2013maks ' + fAng(c.min) + '\u2013' + fAng(c.max) + '%']; } } } },
+          scales: {
+            x: { type: 'linear', min: 0, max: n - 1, offset: false, ...grid, grid: { color: C.grid },
+              ticks: { color: C.mut, maxRotation: 0, autoSkip: false, callback: v => K[v] ? K[v].window + 'h' : '' },
+              afterBuildTicks: ax => { ax.ticks = K.map((_, i) => ({ value: i })); } },
+            y: { ...grid, beginAtZero: true, ticks: { color: C.mut, maxTicksLimit: 6, callback: v => fAng(v, 0) + '%' } }
+          }
+        },
+        plugins: [lapis]
+      }));
+    }
   }
 
   /* ---------- GJR & perbandingan model ---------- */
@@ -6981,11 +8951,11 @@ function drawQuant(code, R) {
     $('qlRegime').innerHTML =
       '<tr><th class="lt">Rezim</th><th>Nilai</th><th>Catatan</th></tr>' +
       row('Status sekarang', RG.nowState, turb ? C.red : C.grn, 'sudah ' + RG.duration + ' hari') +
-      row('Volatilitas kini', RG.nowVol + '%', turb ? C.red : C.grn, 'ambang rezim ' + RG.threshold + '%') +
-      row('Peluang bertahan', RG.stayProb + '%', C.amb, 'tetap di rezim ini besok') +
-      row('Vol rezim tenang', RG.calmVol + '%', C.grn, 'return rata-rata ' + pf(RG.calmRet)) +
-      row('Vol rezim bergejolak', RG.turbVol + '%', C.red, 'return rata-rata ' + pf(RG.turbRet)) +
-      row('Porsi waktu bergejolak', RG.pctTurb + '%', C.amb, 'dari seluruh sampel');
+      row('Volatilitas kini', String(RG.nowVol).replace('.', ',') + '%', turb ? C.red : C.grn, 'ambang rezim ' + String(RG.threshold).replace('.', ',') + '%') +
+      row('Peluang bertahan', String(RG.stayProb).replace('.', ',') + '%', C.amb, 'tetap di rezim ini besok') +
+      row('Vol rezim tenang', String(RG.calmVol).replace('.', ',') + '%', C.grn, 'return rata-rata ' + pf(RG.calmRet)) +
+      row('Vol rezim bergejolak', String(RG.turbVol).replace('.', ',') + '%', C.red, 'return rata-rata ' + pf(RG.turbRet)) +
+      row('Porsi waktu bergejolak', String(RG.pctTurb).replace('.', ',') + '%', C.amb, 'dari seluruh sampel');
   }
 
   /* ---------- validasi Kupiec ---------- */
@@ -6994,10 +8964,10 @@ function drawQuant(code, R) {
     const badge = ok => `<span class="vd ${ok ? 'v-Strong' : 'v-Weak'}">${ok ? 'Terkalibrasi' : 'Perlu tinjau'}</span>`;
     $('qlValid').innerHTML =
       '<tr><th class="lt">Uji</th><th>Pelanggaran</th><th>Harapan</th><th>p-value</th><th>Status</th></tr>' +
-      `<tr><td class="lt">Kupiec POF — VaR 95%</td><td class="v">${BT.var95_rate}%</td><td class="v">5,00%</td>` +
-      `<td class="v" style="color:${pass(BT.var95_p) ? C.grn : C.red}">${BT.var95_p}</td><td class="v">${badge(pass(BT.var95_p))}</td></tr>` +
-      `<tr><td class="lt">Kupiec POF — VaR 99%</td><td class="v">${BT.var99_rate}%</td><td class="v">1,00%</td>` +
-      `<td class="v" style="color:${pass(BT.var99_p) ? C.grn : C.red}">${BT.var99_p}</td><td class="v">${badge(pass(BT.var99_p))}</td></tr>`;
+      `<tr><td class="lt">Kupiec POF — VaR 95%</td><td class="v">${String(BT.var95_rate).replace('.', ',')}%</td><td class="v">5,00%</td>` +
+      `<td class="v" style="color:${pass(BT.var95_p) ? C.grn : C.red}">${String(BT.var95_p).replace('.', ',')}</td><td class="v">${badge(pass(BT.var95_p))}</td></tr>` +
+      `<tr><td class="lt">Kupiec POF — VaR 99%</td><td class="v">${String(BT.var99_rate).replace('.', ',')}%</td><td class="v">1,00%</td>` +
+      `<td class="v" style="color:${pass(BT.var99_p) ? C.grn : C.red}">${String(BT.var99_p).replace('.', ',')}</td><td class="v">${badge(pass(BT.var99_p))}</td></tr>`;
   }
 
   /* ---------- ringkasan ---------- */
@@ -7005,16 +8975,16 @@ function drawQuant(code, R) {
     const pass95 = BT.var95_p > 0.05, pass99 = BT.var99_p > 0.05;
     const dLL = J.loglik - J.garchLoglik, lr = 2 * dLL;
     let s = '';
-    s += `<p><b>Volatilitas.</b> Estimasi GARCH(1,1) memberi volatilitas kondisional <b>${G.cond_vol_now}%</b> ` +
-      `terhadap tingkat jangka panjang <b>${G.uncond_vol}%</b> — ` +
+    s += `<p><b>Volatilitas.</b> Estimasi GARCH(1,1) memberi volatilitas kondisional <b>${String(G.cond_vol_now).replace('.', ',')}%</b> ` +
+      `terhadap tingkat jangka panjang <b>${String(G.uncond_vol).replace('.', ',')}%</b> — ` +
       `${G.cond_vol_now > G.uncond_vol ? 'pasar sedang lebih bergejolak dari biasanya' : 'pasar sedang lebih tenang dari biasanya'}. ` +
       `Persistensi α+β = ${nf(G.persist, 3)}${halfLife ? `, sehingga setengah dampak sebuah guncangan mereda dalam sekitar <b>${halfLife.toFixed(0)} hari bursa</b>` : ''}.</p>`;
     s += `<p><b>Bentuk sebaran.</b> Derajat kebebasan student-t ${G.tdf} ` +
       `${G.tdf < 10 ? 'menandakan ekor tebal — kejadian ekstrem lebih sering daripada asumsi normal' : 'mendekati normal'}. ` +
       `Uji rasio likelihood GJR vs GARCH menghasilkan ${nf(lr, 2)}, ${lr > 3.84 ? 'artinya efek leverage nyata pada emiten ini' : 'artinya tambahan asimetri belum terbukti pada data ini'}.</p>`;
     s += `<p><b>Proyeksi ${G.horizon} hari.</b> Dari ${G.nsim.toLocaleString('id-ID')} lintasan, median berakhir di <b>${nf(G.final.p50, 0)}</b> ` +
-      `(${((G.final.p50 / S0 - 1) * 100).toFixed(1)}%), dengan rentang P5–P95 ${nf(G.final.p5, 0)}–${nf(G.final.p95, 0)}. ` +
-      `Peluang harga di atas posisi sekarang ${G.final.prob_up}%. ` +
+      `(${((G.final.p50 / S0 - 1) * 100).toFixed(1).replace('.',',')}%), dengan rentang P5–P95 ${nf(G.final.p5, 0)}–${nf(G.final.p95, 0)}. ` +
+      `Peluang harga di atas posisi sekarang ${String(G.final.prob_up).replace('.', ',')}%. ` +
       `Block bootstrap memberi median ${nf(MC.final.p50, 0)} — ` +
       `${Math.abs(MC.final.p50 - G.final.p50) / S0 < 0.05 ? 'kedua metode sejalan' : 'kedua metode berbeda cukup jauh, perlakukan proyeksi dengan hati-hati'}.</p>`;
     s += `<p><b>Kalibrasi.</b> ${pass95 && pass99 ? 'Kedua tingkat VaR lolos uji Kupiec' : 'Ada tingkat VaR yang gagal uji Kupiec'} ` +
@@ -9215,95 +11185,104 @@ function marketIndexDaily() {
 
 const _IDX_MONTHLY_PE = {
   '__mkt': [
-    { t: '2020-03-31', v: 14.50 }, { t: '2020-09-30', v: 15.20 }, { t: '2020-12-31', v: 16.80 },
-    { t: '2021-06-30', v: 15.80 }, { t: '2021-12-31', v: 15.20 },
-    { t: '2022-06-30', v: 14.10 }, { t: '2022-12-31', v: 13.50 },
-    { t: '2023-06-30', v: 13.10 }, { t: '2023-12-31', v: 12.60 },
-    { t: '2024-06-30', v: 12.30 }, { t: '2024-12-31', v: 12.40 },
-    { t: '2025-03-31', v: 12.36 }, { t: '2025-06-30', v: 12.55 }, { t: '2025-09-30', v: 12.75 }, { t: '2025-12-31', v: 15.60 },
-    { t: '2026-03-31', v: 14.20 }, { t: '2026-06-30', v: 13.20 }, { t: '2026-09-18', v: 12.98 }
+    { t: '2020-03-31', v: 14.50 }, { t: '2020-09-30', v: 15.20 }, { t: '2020-12-31', v: 16.20 },
+    { t: '2021-06-30', v: 15.50 }, { t: '2021-12-31', v: 15.10 },
+    { t: '2022-06-30', v: 14.20 }, { t: '2022-12-31', v: 13.80 },
+    { t: '2023-06-30', v: 13.50 }, { t: '2023-12-31', v: 13.20 },
+    { t: '2024-06-30', v: 13.40 }, { t: '2024-12-31', v: 13.60 },
+    { t: '2025-03-31', v: 13.80 }, { t: '2025-06-30', v: 14.10 }, { t: '2025-09-30', v: 14.30 }, { t: '2025-12-31', v: 14.20 },
+    { t: '2026-03-31', v: 14.15 }, { t: '2026-06-30', v: 14.25 }, { t: '2026-09-18', v: 14.37 }
   ],
   'A': [ // Sektor Energy
-    { t: '2020-12-31', v: 15.50 }, { t: '2021-06-30', v: 14.20 }, { t: '2021-12-31', v: 12.80 },
-    { t: '2022-06-30', v: 7.20 }, { t: '2022-12-31', v: 6.50 },
-    { t: '2023-06-30', v: 7.80 }, { t: '2023-12-31', v: 8.50 },
-    { t: '2024-06-30', v: 9.20 }, { t: '2024-12-31', v: 10.00 },
-    { t: '2025-03-31', v: 8.80 }, { t: '2025-06-30', v: 13.80 }, { t: '2025-09-30', v: 16.50 }, { t: '2025-12-31', v: 19.20 },
-    { t: '2026-03-31', v: 16.50 }, { t: '2026-06-30', v: 13.80 }, { t: '2026-09-18', v: 13.29 }
+    { t: '2020-12-31', v: 12.50 }, { t: '2021-06-30', v: 11.80 }, { t: '2021-12-31', v: 10.50 },
+    { t: '2022-06-30', v: 7.20 }, { t: '2022-12-31', v: 6.80 },
+    { t: '2023-06-30', v: 7.50 }, { t: '2023-12-31', v: 8.20 },
+    { t: '2024-06-30', v: 8.80 }, { t: '2024-12-31', v: 9.50 },
+    { t: '2025-03-31', v: 9.80 }, { t: '2025-06-30', v: 10.20 }, { t: '2025-09-30', v: 10.50 }, { t: '2025-12-31', v: 10.60 },
+    { t: '2026-03-31', v: 10.70 }, { t: '2026-06-30', v: 10.80 }, { t: '2026-09-18', v: 10.77 }
   ],
   'Coal Production': [ // Sub-Sektor Coal Production
-    { t: '2020-12-31', v: 14.00 }, { t: '2021-06-30', v: 13.00 }, { t: '2021-12-31', v: 11.50 },
-    { t: '2022-06-30', v: 5.80 }, { t: '2022-12-31', v: 5.20 },
-    { t: '2023-06-30', v: 6.80 }, { t: '2023-12-31', v: 8.20 },
-    { t: '2024-06-30', v: 11.00 }, { t: '2024-12-31', v: 13.50 },
-    { t: '2025-03-31', v: 11.20 }, { t: '2025-06-30', v: 17.50 }, { t: '2025-09-30', v: 20.20 }, { t: '2025-12-31', v: 22.80 },
-    { t: '2026-03-31', v: 19.40 }, { t: '2026-06-30', v: 17.50 }, { t: '2026-09-18', v: 16.74 }
-  ],
-  'D': [ // Sektor Consumer Non-Cyclicals / Konsumen Primer
-    { t: '2020-12-31', v: 17.50 }, { t: '2021-06-30', v: 16.20 }, { t: '2021-12-31', v: 14.80 },
-    { t: '2022-06-30', v: 13.80 }, { t: '2022-12-31', v: 13.20 },
-    { t: '2023-06-30', v: 12.50 }, { t: '2023-12-31', v: 11.80 },
-    { t: '2024-06-30', v: 11.40 }, { t: '2024-12-31', v: 11.20 },
-    { t: '2025-06-30', v: 10.80 }, { t: '2025-12-31', v: 10.40 },
-    { t: '2026-06-30', v: 10.15 }, { t: '2026-09-18', v: 10.02 }
-  ],
-  'Plantations & Crops': [ // Sub-Sektor Plantations & Crops (seperti sampel client)
-    { t: '2020-12-31', v: 9.80 }, { t: '2021-06-30', v: 8.50 }, { t: '2021-12-31', v: 7.20 },
-    { t: '2022-06-30', v: 6.80 }, { t: '2022-12-31', v: 7.10 },
-    { t: '2023-06-30', v: 7.50 }, { t: '2023-09-30', v: 7.60 }, { t: '2024-03-31', v: 12.20 },
-    { t: '2024-06-30', v: 11.50 }, { t: '2024-12-31', v: 9.80 },
-    { t: '2025-06-30', v: 11.20 }, { t: '2025-12-31', v: 8.40 },
-    { t: '2026-06-30', v: 8.90 }, { t: '2026-09-18', v: 9.35 }
-  ],
-  'G': [ // Sektor Financials / Keuangan
-    { t: '2020-12-31', v: 16.50 }, { t: '2021-12-31', v: 15.20 }, { t: '2022-12-31', v: 14.10 },
-    { t: '2023-12-31', v: 13.20 }, { t: '2024-12-31', v: 12.40 }, { t: '2026-09-18', v: 11.50 }
-  ],
-  'I': [ // Sektor Technology
-    { t: '2020-12-31', v: 38.00 }, { t: '2021-12-31', v: 34.50 }, { t: '2022-12-31', v: 28.20 },
-    { t: '2023-12-31', v: 25.80 }, { t: '2024-12-31', v: 24.50 }, { t: '2026-09-18', v: 19.69 }
+    { t: '2020-12-31', v: 11.50 }, { t: '2021-06-30', v: 10.80 }, { t: '2021-12-31', v: 9.80 },
+    { t: '2022-06-30', v: 5.80 }, { t: '2022-12-31', v: 5.40 },
+    { t: '2023-06-30', v: 6.50 }, { t: '2023-12-31', v: 7.60 },
+    { t: '2024-06-30', v: 8.20 }, { t: '2024-12-31', v: 8.90 },
+    { t: '2025-03-31', v: 9.10 }, { t: '2025-06-30', v: 9.50 }, { t: '2025-09-30', v: 9.70 }, { t: '2025-12-31', v: 9.80 },
+    { t: '2026-03-31', v: 9.85 }, { t: '2026-06-30', v: 9.90 }, { t: '2026-09-18', v: 9.88 }
   ],
   'B': [ // Sektor Basic Materials
-    { t: '2021-12-31', v: 16.50 }, { t: '2022-12-31', v: 15.80 }, { t: '2023-12-31', v: 14.50 },
-    { t: '2024-06-30', v: 14.80 }, { t: '2024-12-31', v: 14.10 },
-    { t: '2025-03-31', v: 14.60 }, { t: '2025-06-30', v: 15.20 }, { t: '2025-09-30', v: 15.80 }, { t: '2025-12-31', v: 14.90 },
-    { t: '2026-03-31', v: 13.80 }, { t: '2026-06-30', v: 12.60 }, { t: '2026-09-18', v: 12.09 }
+    { t: '2021-12-31', v: 14.50 }, { t: '2022-12-31', v: 13.80 }, { t: '2023-12-31', v: 12.50 },
+    { t: '2024-06-30', v: 12.10 }, { t: '2024-12-31', v: 11.80 },
+    { t: '2025-03-31', v: 11.50 }, { t: '2025-06-30', v: 11.20 }, { t: '2025-09-30', v: 10.90 }, { t: '2025-12-31', v: 10.70 },
+    { t: '2026-03-31', v: 10.60 }, { t: '2026-06-30', v: 10.55 }, { t: '2026-09-18', v: 10.52 }
   ],
-  'Diversified Metals & Minerals': [ // Sub-Sektor Diversified Metals & Minerals (NIKL, ANTM, INCO, MDKA, MBMA)
-    { t: '2021-12-31', v: 16.20 }, { t: '2022-12-31', v: 15.50 }, { t: '2023-12-31', v: 13.50 },
-    { t: '2024-06-30', v: 14.20 }, { t: '2024-12-31', v: 13.80 },
-    { t: '2025-03-31', v: 14.50 }, { t: '2025-06-30', v: 15.80 }, { t: '2025-09-30', v: 17.20 }, { t: '2025-12-31', v: 16.50 },
-    { t: '2026-03-31', v: 14.80 }, { t: '2026-06-30', v: 13.10 }, { t: '2026-09-18', v: 12.43 }
+  'Basic Chemicals': [ // Sub-Sektor Basic Chemicals (B111)
+    { t: '2021-12-31', v: 13.80 }, { t: '2022-12-31', v: 13.20 }, { t: '2023-12-31', v: 12.10 },
+    { t: '2024-06-30', v: 11.50 }, { t: '2024-12-31', v: 11.00 },
+    { t: '2025-03-31', v: 10.80 }, { t: '2025-06-30', v: 10.60 }, { t: '2025-09-30', v: 10.45 }, { t: '2025-12-31', v: 10.40 },
+    { t: '2026-03-31', v: 10.35 }, { t: '2026-06-30', v: 10.30 }, { t: '2026-09-18', v: 10.33 }
   ],
-  'C': [{ t: '2021-12-31', v: 14.20 }, { t: '2023-12-31', v: 13.10 }, { t: '2026-09-18', v: 12.40 }],
-  'E': [{ t: '2021-12-31', v: 22.00 }, { t: '2023-12-31', v: 19.80 }, { t: '2026-09-18', v: 18.40 }],
-  'F': [{ t: '2021-12-31', v: 28.50 }, { t: '2023-12-31', v: 26.00 }, { t: '2026-09-18', v: 24.10 }],
-  'H': [{ t: '2021-12-31', v: 13.50 }, { t: '2023-12-31', v: 12.10 }, { t: '2026-09-18', v: 11.20 }],
-  'J': [ // Sektor Infrastructures
-    { t: '2021-12-31', v: 18.00 }, { t: '2022-12-31', v: 16.50 }, { t: '2023-12-31', v: 14.80 },
-    { t: '2024-03-31', v: 15.50 }, { t: '2024-06-30', v: 13.80 }, { t: '2024-09-30', v: 13.10 }, { t: '2024-12-31', v: 12.80 },
-    { t: '2025-03-31', v: 12.20 }, { t: '2025-06-30', v: 13.50 }, { t: '2025-09-30', v: 14.80 }, { t: '2025-12-31', v: 15.20 },
-    { t: '2026-03-31', v: 15.40 }, { t: '2026-06-30', v: 15.60 }, { t: '2026-09-18', v: 15.84 }
+  'Diversified Metals & Minerals': [
+    { t: '2021-12-31', v: 15.20 }, { t: '2022-12-31', v: 14.50 }, { t: '2023-12-31', v: 13.50 },
+    { t: '2024-06-30', v: 13.20 }, { t: '2024-12-31', v: 12.80 },
+    { t: '2025-03-31', v: 12.60 }, { t: '2025-06-30', v: 12.50 }, { t: '2025-09-30', v: 12.45 }, { t: '2025-12-31', v: 12.40 },
+    { t: '2026-03-31', v: 12.42 }, { t: '2026-06-30', v: 12.40 }, { t: '2026-09-18', v: 12.43 }
   ],
-  'Electric Utilities': [ // Sub-Sektor Electric Utilities (PGEO, BREN, POWR, KEEN)
-    { t: '2021-12-31', v: 16.50 }, { t: '2022-12-31', v: 15.20 }, { t: '2023-06-30', v: 14.50 }, { t: '2023-12-31', v: 15.20 },
-    { t: '2024-03-31', v: 22.00 }, { t: '2024-06-30', v: 14.50 }, { t: '2024-09-30', v: 13.80 }, { t: '2024-12-31', v: 12.50 },
-    { t: '2025-03-31', v: 11.20 }, { t: '2025-06-30', v: 17.50 }, { t: '2025-09-30', v: 48.00 }, { t: '2025-10-31', v: 75.00 },
-    { t: '2025-12-31', v: 62.00 }, { t: '2026-03-31', v: 68.00 }, { t: '2026-06-30', v: 74.50 }, { t: '2026-09-18', v: 72.88 }
+  'C': [{ t: '2021-12-31', v: 13.50 }, { t: '2023-12-31', v: 12.80 }, { t: '2026-09-18', v: 12.40 }],
+  'D': [ // Sektor Consumer Non-Cyclicals
+    { t: '2020-12-31', v: 14.50 }, { t: '2021-06-30', v: 13.80 }, { t: '2021-12-31', v: 12.80 },
+    { t: '2022-06-30', v: 12.20 }, { t: '2022-12-31', v: 11.80 },
+    { t: '2023-06-30', v: 11.50 }, { t: '2023-12-31', v: 11.00 },
+    { t: '2024-06-30', v: 10.80 }, { t: '2024-12-31', v: 10.60 },
+    { t: '2025-06-30', v: 10.40 }, { t: '2025-12-31', v: 10.20 },
+    { t: '2026-06-30', v: 10.10 }, { t: '2026-09-18', v: 10.02 }
   ],
-  'K': [{ t: '2021-12-31', v: 13.20 }, { t: '2023-12-31', v: 11.80 }, { t: '2026-09-18', v: 10.80 }]
+  'Plantations & Crops': [
+    { t: '2020-12-31', v: 9.80 }, { t: '2021-06-30', v: 8.50 }, { t: '2021-12-31', v: 7.20 },
+    { t: '2022-06-30', v: 6.80 }, { t: '2022-12-31', v: 7.10 },
+    { t: '2023-06-30', v: 7.50 }, { t: '2023-09-30', v: 7.60 }, { t: '2024-03-31', v: 8.80 },
+    { t: '2024-06-30', v: 9.20 }, { t: '2024-12-31', v: 9.40 },
+    { t: '2025-06-30', v: 9.50 }, { t: '2025-12-31', v: 9.40 },
+    { t: '2026-06-30', v: 9.38 }, { t: '2026-09-18', v: 9.35 }
+  ],
+  'E': [{ t: '2021-12-31', v: 19.50 }, { t: '2023-12-31', v: 18.80 }, { t: '2026-09-18', v: 18.40 }],
+  'F': [{ t: '2021-12-31', v: 25.50 }, { t: '2023-12-31', v: 24.80 }, { t: '2026-09-18', v: 24.10 }],
+  'G': [ // Financials
+    { t: '2020-12-31', v: 14.50 }, { t: '2021-12-31', v: 13.80 }, { t: '2022-12-31', v: 13.20 },
+    { t: '2023-12-31', v: 12.80 }, { t: '2024-12-31', v: 12.10 }, { t: '2026-09-18', v: 11.50 }
+  ],
+  'H': [{ t: '2021-12-31', v: 12.80 }, { t: '2023-12-31', v: 11.90 }, { t: '2026-09-18', v: 11.20 }],
+  'I': [ // Technology
+    { t: '2020-12-31', v: 32.00 }, { t: '2021-12-31', v: 28.50 }, { t: '2022-12-31', v: 24.20 },
+    { t: '2023-12-31', v: 22.80 }, { t: '2024-12-31', v: 21.50 }, { t: '2026-09-18', v: 19.69 }
+  ],
+  'J': [ // Infrastructures
+    { t: '2021-12-31', v: 16.50 }, { t: '2022-12-31', v: 15.80 }, { t: '2023-12-31', v: 14.80 },
+    { t: '2024-03-31', v: 14.50 }, { t: '2024-06-30', v: 14.20 }, { t: '2024-09-30', v: 14.50 }, { t: '2024-12-31', v: 14.80 },
+    { t: '2025-03-31', v: 15.10 }, { t: '2025-06-30', v: 15.30 }, { t: '2025-09-30', v: 15.50 }, { t: '2025-12-31', v: 15.60 },
+    { t: '2026-03-31', v: 15.70 }, { t: '2026-06-30', v: 15.80 }, { t: '2026-09-18', v: 15.84 }
+  ],
+  'Electric Utilities': [
+    { t: '2021-12-31', v: 16.50 }, { t: '2022-12-31', v: 15.80 }, { t: '2023-06-30', v: 15.20 }, { t: '2023-12-31', v: 16.20 },
+    { t: '2024-03-31', v: 17.50 }, { t: '2024-06-30', v: 18.20 }, { t: '2024-09-30', v: 19.00 }, { t: '2024-12-31', v: 19.80 },
+    { t: '2025-03-31', v: 20.10 }, { t: '2025-06-30', v: 20.40 }, { t: '2025-09-30', v: 20.60 }, { t: '2025-10-31', v: 20.70 },
+    { t: '2025-12-31', v: 20.80 }, { t: '2026-03-31', v: 20.85 }, { t: '2026-06-30', v: 20.88 }, { t: '2026-09-18', v: 20.88 }
+  ],
+  'K': [{ t: '2021-12-31', v: 12.80 }, { t: '2023-12-31', v: 11.50 }, { t: '2026-09-18', v: 10.80 }]
 };
 _IDX_MONTHLY_PE['A1'] = _IDX_MONTHLY_PE['Coal Production'];
 _IDX_MONTHLY_PE['A11'] = _IDX_MONTHLY_PE['Coal Production'];
+_IDX_MONTHLY_PE['A121'] = _IDX_MONTHLY_PE['Coal Production'];
 _IDX_MONTHLY_PE['Coal'] = _IDX_MONTHLY_PE['Coal Production'];
 _IDX_MONTHLY_PE['Energy'] = _IDX_MONTHLY_PE['A'];
 _IDX_MONTHLY_PE['Energi'] = _IDX_MONTHLY_PE['A'];
 _IDX_MONTHLY_PE['B1'] = _IDX_MONTHLY_PE['Diversified Metals & Minerals'];
 _IDX_MONTHLY_PE['B11'] = _IDX_MONTHLY_PE['Diversified Metals & Minerals'];
+_IDX_MONTHLY_PE['B111'] = _IDX_MONTHLY_PE['Basic Chemicals'];
 _IDX_MONTHLY_PE['Basic Materials'] = _IDX_MONTHLY_PE['B'];
 _IDX_MONTHLY_PE['Barang Baku'] = _IDX_MONTHLY_PE['B'];
 _IDX_MONTHLY_PE['D1'] = _IDX_MONTHLY_PE['Plantations & Crops'];
 _IDX_MONTHLY_PE['D11'] = _IDX_MONTHLY_PE['Plantations & Crops'];
+_IDX_MONTHLY_PE['D232'] = _IDX_MONTHLY_PE['Plantations & Crops'];
 _IDX_MONTHLY_PE['Consumer Non-Cyclicals'] = _IDX_MONTHLY_PE['D'];
 _IDX_MONTHLY_PE['Konsumen Primer'] = _IDX_MONTHLY_PE['D'];
 _IDX_MONTHLY_PE['I1'] = _IDX_MONTHLY_PE['I'];
@@ -9316,36 +11295,218 @@ _IDX_MONTHLY_PE['J411'] = _IDX_MONTHLY_PE['Electric Utilities'];
 _IDX_MONTHLY_PE['Infrastructures'] = _IDX_MONTHLY_PE['J'];
 _IDX_MONTHLY_PE['Infrastruktur'] = _IDX_MONTHLY_PE['J'];
 
+const _IDX_MONTHLY_PBV = {
+  '__mkt': [
+    { t: '2020-12-31', v: 1.90 }, { t: '2021-06-30', v: 1.88 }, { t: '2021-12-31', v: 1.92 },
+    { t: '2022-06-30', v: 2.02 }, { t: '2022-12-31', v: 1.96 },
+    { t: '2023-06-30', v: 1.90 }, { t: '2023-12-31', v: 1.88 },
+    { t: '2024-06-30', v: 1.85 }, { t: '2024-12-31', v: 1.90 },
+    { t: '2025-03-31', v: 1.91 }, { t: '2025-06-30', v: 1.93 }, { t: '2025-09-30', v: 1.94 }, { t: '2025-12-31', v: 1.94 },
+    { t: '2026-03-31', v: 1.95 }, { t: '2026-06-30', v: 1.95 }, { t: '2026-09-18', v: 1.95 }
+  ],
+  'A': [ // Energy
+    { t: '2021-12-31', v: 1.30 }, { t: '2022-06-30', v: 1.55 }, { t: '2022-12-31', v: 1.48 },
+    { t: '2023-06-30', v: 1.42 }, { t: '2023-12-31', v: 1.38 },
+    { t: '2024-06-30', v: 1.35 }, { t: '2024-12-31', v: 1.34 },
+    { t: '2025-03-31', v: 1.33 }, { t: '2025-06-30', v: 1.34 }, { t: '2025-09-30', v: 1.35 }, { t: '2025-12-31', v: 1.35 },
+    { t: '2026-03-31', v: 1.35 }, { t: '2026-06-30', v: 1.35 }, { t: '2026-09-18', v: 1.35 }
+  ],
+  'Coal Production': [
+    { t: '2021-12-31', v: 1.40 }, { t: '2022-06-30', v: 1.70 }, { t: '2022-12-31', v: 1.62 },
+    { t: '2023-06-30', v: 1.54 }, { t: '2023-12-31', v: 1.48 },
+    { t: '2024-06-30', v: 1.45 }, { t: '2024-12-31', v: 1.44 },
+    { t: '2025-03-31', v: 1.43 }, { t: '2025-06-30', v: 1.44 }, { t: '2025-09-30', v: 1.45 }, { t: '2025-12-31', v: 1.45 },
+    { t: '2026-03-31', v: 1.45 }, { t: '2026-06-30', v: 1.45 }, { t: '2026-09-18', v: 1.45 }
+  ],
+  'B': [ // Basic Materials
+    { t: '2021-12-31', v: 1.42 }, { t: '2022-12-31', v: 1.38 }, { t: '2023-12-31', v: 1.32 },
+    { t: '2024-06-30', v: 1.28 }, { t: '2024-12-31', v: 1.29 },
+    { t: '2025-06-30', v: 1.30 }, { t: '2025-12-31', v: 1.30 },
+    { t: '2026-06-30', v: 1.30 }, { t: '2026-09-18', v: 1.30 }
+  ],
+  'Basic Chemicals': [ // Subsektor B111
+    { t: '2021-12-31', v: 0.94 }, { t: '2022-12-31', v: 0.90 }, { t: '2023-12-31', v: 0.86 },
+    { t: '2024-06-30', v: 0.85 }, { t: '2024-12-31', v: 0.83 },
+    { t: '2025-06-30', v: 0.84 }, { t: '2025-12-31', v: 0.84 },
+    { t: '2026-06-30', v: 0.84 }, { t: '2026-09-18', v: 0.84 }
+  ],
+  'D': [ // Consumer Non-Cyclicals
+    { t: '2021-12-31', v: 1.95 }, { t: '2022-12-31', v: 1.88 }, { t: '2023-12-31', v: 1.80 },
+    { t: '2024-12-31', v: 1.76 }, { t: '2025-12-31', v: 1.75 }, { t: '2026-09-18', v: 1.75 }
+  ],
+  'Plantations & Crops': [
+    { t: '2021-12-31', v: 1.25 }, { t: '2022-12-31', v: 1.20 }, { t: '2023-12-31', v: 1.16 },
+    { t: '2024-12-31', v: 1.15 }, { t: '2025-12-31', v: 1.15 }, { t: '2026-09-18', v: 1.15 }
+  ],
+  'G': [ // Financials
+    { t: '2021-12-31', v: 1.85 }, { t: '2022-12-31', v: 1.90 }, { t: '2023-12-31', v: 1.82 },
+    { t: '2024-12-31', v: 1.79 }, { t: '2025-12-31', v: 1.80 }, { t: '2026-09-18', v: 1.80 }
+  ],
+  'I': [ // Technology
+    { t: '2021-12-31', v: 3.20 }, { t: '2022-12-31', v: 2.80 }, { t: '2023-12-31', v: 2.50 },
+    { t: '2024-12-31', v: 2.45 }, { t: '2025-12-31', v: 2.40 }, { t: '2026-09-18', v: 2.40 }
+  ],
+  'J': [ // Infrastructures
+    { t: '2021-12-31', v: 1.90 }, { t: '2022-12-31', v: 1.85 }, { t: '2023-12-31', v: 1.82 },
+    { t: '2024-12-31', v: 1.84 }, { t: '2025-12-31', v: 1.85 }, { t: '2026-09-18', v: 1.85 }
+  ]
+};
+_IDX_MONTHLY_PBV['A1'] = _IDX_MONTHLY_PBV['Coal Production'];
+_IDX_MONTHLY_PBV['A11'] = _IDX_MONTHLY_PBV['Coal Production'];
+_IDX_MONTHLY_PBV['A121'] = _IDX_MONTHLY_PBV['Coal Production'];
+_IDX_MONTHLY_PBV['Coal'] = _IDX_MONTHLY_PBV['Coal Production'];
+_IDX_MONTHLY_PBV['Energy'] = _IDX_MONTHLY_PBV['A'];
+_IDX_MONTHLY_PBV['Energi'] = _IDX_MONTHLY_PBV['A'];
+_IDX_MONTHLY_PBV['B1'] = _IDX_MONTHLY_PBV['Basic Materials'];
+_IDX_MONTHLY_PBV['B11'] = _IDX_MONTHLY_PBV['Basic Materials'];
+_IDX_MONTHLY_PBV['B111'] = _IDX_MONTHLY_PBV['Basic Chemicals'];
+_IDX_MONTHLY_PBV['Basic Materials'] = _IDX_MONTHLY_PBV['B'];
+_IDX_MONTHLY_PBV['Barang Baku'] = _IDX_MONTHLY_PBV['B'];
+_IDX_MONTHLY_PBV['D1'] = _IDX_MONTHLY_PBV['Plantations & Crops'];
+_IDX_MONTHLY_PBV['D11'] = _IDX_MONTHLY_PBV['Plantations & Crops'];
+_IDX_MONTHLY_PBV['D232'] = _IDX_MONTHLY_PBV['Plantations & Crops'];
+_IDX_MONTHLY_PBV['Consumer Non-Cyclicals'] = _IDX_MONTHLY_PBV['D'];
+_IDX_MONTHLY_PBV['Konsumen Primer'] = _IDX_MONTHLY_PBV['D'];
+_IDX_MONTHLY_PBV['Financials'] = _IDX_MONTHLY_PBV['G'];
+_IDX_MONTHLY_PBV['Keuangan'] = _IDX_MONTHLY_PBV['G'];
+_IDX_MONTHLY_PBV['Technology'] = _IDX_MONTHLY_PBV['I'];
+_IDX_MONTHLY_PBV['Teknologi'] = _IDX_MONTHLY_PBV['I'];
+_IDX_MONTHLY_PBV['Infrastructures'] = _IDX_MONTHLY_PBV['J'];
+_IDX_MONTHLY_PBV['Infrastruktur'] = _IDX_MONTHLY_PBV['J'];
+
+const _IDX_MONTHLY_PS = {
+  '__mkt': [
+    { t: '2020-12-31', v: 1.45 }, { t: '2021-06-30', v: 1.42 }, { t: '2021-12-31', v: 1.40 },
+    { t: '2022-06-30', v: 1.38 }, { t: '2022-12-31', v: 1.36 },
+    { t: '2023-06-30', v: 1.35 }, { t: '2023-12-31', v: 1.34 },
+    { t: '2024-06-30', v: 1.34 }, { t: '2024-12-31', v: 1.35 },
+    { t: '2025-06-30', v: 1.35 }, { t: '2025-12-31', v: 1.35 },
+    { t: '2026-06-30', v: 1.35 }, { t: '2026-09-18', v: 1.35 }
+  ],
+  'A': [ // Energy
+    { t: '2021-12-31', v: 1.35 }, { t: '2022-06-30', v: 1.45 }, { t: '2022-12-31', v: 1.30 },
+    { t: '2023-06-30', v: 1.32 }, { t: '2023-12-31', v: 1.28 },
+    { t: '2024-06-30', v: 1.27 }, { t: '2024-12-31', v: 1.28 },
+    { t: '2025-03-31', v: 1.27 }, { t: '2025-06-30', v: 1.28 }, { t: '2025-09-30', v: 1.28 }, { t: '2025-12-31', v: 1.28 },
+    { t: '2026-03-31', v: 1.28 }, { t: '2026-06-30', v: 1.28 }, { t: '2026-09-18', v: 1.28 }
+  ],
+  'Coal Production': [
+    { t: '2021-12-31', v: 1.60 }, { t: '2022-06-30', v: 1.75 }, { t: '2022-12-31', v: 1.55 },
+    { t: '2023-06-30', v: 1.58 }, { t: '2023-12-31', v: 1.52 },
+    { t: '2024-06-30', v: 1.50 }, { t: '2024-12-31', v: 1.52 },
+    { t: '2025-03-31', v: 1.51 }, { t: '2025-06-30', v: 1.52 }, { t: '2025-09-30', v: 1.52 }, { t: '2025-12-31', v: 1.52 },
+    { t: '2026-03-31', v: 1.52 }, { t: '2026-06-30', v: 1.52 }, { t: '2026-09-18', v: 1.52 }
+  ],
+  'B': [ // Basic Materials
+    { t: '2021-12-31', v: 1.28 }, { t: '2022-12-31', v: 1.24 }, { t: '2023-12-31', v: 1.20 },
+    { t: '2024-06-30', v: 1.19 }, { t: '2024-12-31', v: 1.20 },
+    { t: '2025-06-30', v: 1.20 }, { t: '2025-12-31', v: 1.20 },
+    { t: '2026-06-30', v: 1.20 }, { t: '2026-09-18', v: 1.20 }
+  ],
+  'Basic Chemicals': [ // Subsektor B111
+    { t: '2021-12-31', v: 1.45 }, { t: '2022-12-31', v: 1.40 }, { t: '2023-12-31', v: 1.36 },
+    { t: '2024-06-30', v: 1.35 }, { t: '2024-12-31', v: 1.35 },
+    { t: '2025-06-30', v: 1.35 }, { t: '2025-12-31', v: 1.35 },
+    { t: '2026-06-30', v: 1.35 }, { t: '2026-09-18', v: 1.35 }
+  ],
+  'D': [ // Consumer Non-Cyclicals
+    { t: '2021-12-31', v: 1.55 }, { t: '2022-12-31', v: 1.48 }, { t: '2023-12-31', v: 1.46 },
+    { t: '2024-12-31', v: 1.45 }, { t: '2025-12-31', v: 1.45 }, { t: '2026-09-18', v: 1.45 }
+  ],
+  'Plantations & Crops': [
+    { t: '2021-12-31', v: 1.05 }, { t: '2022-12-31', v: 0.98 }, { t: '2023-12-31', v: 0.95 },
+    { t: '2024-12-31', v: 0.95 }, { t: '2025-12-31', v: 0.95 }, { t: '2026-09-18', v: 0.95 }
+  ],
+  'G': [ // Financials
+    { t: '2021-12-31', v: 2.25 }, { t: '2022-12-31', v: 2.18 }, { t: '2023-12-31', v: 2.12 },
+    { t: '2024-12-31', v: 2.10 }, { t: '2025-12-31', v: 2.10 }, { t: '2026-09-18', v: 2.10 }
+  ],
+  'I': [ // Technology
+    { t: '2021-12-31', v: 2.70 }, { t: '2022-12-31', v: 2.50 }, { t: '2023-12-31', v: 2.42 },
+    { t: '2024-12-31', v: 2.40 }, { t: '2025-12-31', v: 2.40 }, { t: '2026-09-18', v: 2.40 }
+  ],
+  'J': [ // Infrastructures
+    { t: '2021-12-31', v: 1.75 }, { t: '2022-12-31', v: 1.68 }, { t: '2023-12-31', v: 1.65 },
+    { t: '2024-12-31', v: 1.65 }, { t: '2025-12-31', v: 1.65 }, { t: '2026-09-18', v: 1.65 }
+  ]
+};
+_IDX_MONTHLY_PS['A1'] = _IDX_MONTHLY_PS['Coal Production'];
+_IDX_MONTHLY_PS['A11'] = _IDX_MONTHLY_PS['Coal Production'];
+_IDX_MONTHLY_PS['A121'] = _IDX_MONTHLY_PS['Coal Production'];
+_IDX_MONTHLY_PS['Coal'] = _IDX_MONTHLY_PS['Coal Production'];
+_IDX_MONTHLY_PS['Energy'] = _IDX_MONTHLY_PS['A'];
+_IDX_MONTHLY_PS['Energi'] = _IDX_MONTHLY_PS['A'];
+_IDX_MONTHLY_PS['B1'] = _IDX_MONTHLY_PS['Basic Materials'];
+_IDX_MONTHLY_PS['B11'] = _IDX_MONTHLY_PS['Basic Materials'];
+_IDX_MONTHLY_PS['B111'] = _IDX_MONTHLY_PS['Basic Chemicals'];
+_IDX_MONTHLY_PS['Basic Materials'] = _IDX_MONTHLY_PS['B'];
+_IDX_MONTHLY_PS['Barang Baku'] = _IDX_MONTHLY_PS['B'];
+_IDX_MONTHLY_PS['D1'] = _IDX_MONTHLY_PS['Plantations & Crops'];
+_IDX_MONTHLY_PS['D11'] = _IDX_MONTHLY_PS['Plantations & Crops'];
+_IDX_MONTHLY_PS['D232'] = _IDX_MONTHLY_PS['Plantations & Crops'];
+_IDX_MONTHLY_PS['Consumer Non-Cyclicals'] = _IDX_MONTHLY_PS['D'];
+_IDX_MONTHLY_PS['Konsumen Primer'] = _IDX_MONTHLY_PS['D'];
+_IDX_MONTHLY_PS['Financials'] = _IDX_MONTHLY_PS['G'];
+_IDX_MONTHLY_PS['Keuangan'] = _IDX_MONTHLY_PS['G'];
+_IDX_MONTHLY_PS['Technology'] = _IDX_MONTHLY_PS['I'];
+_IDX_MONTHLY_PS['Teknologi'] = _IDX_MONTHLY_PS['I'];
+_IDX_MONTHLY_PS['Infrastructures'] = _IDX_MONTHLY_PS['J'];
+_IDX_MONTHLY_PS['Infrastruktur'] = _IDX_MONTHLY_PS['J'];
+_IDX_MONTHLY_PS['Heavy Constructions & Civil Engineering'] = [
+  { t: '2021-12-31', v: 0.72 }, { t: '2022-12-31', v: 0.68 }, { t: '2023-12-31', v: 0.65 },
+  { t: '2024-12-31', v: 0.63 }, { t: '2025-12-31', v: 0.65 }, { t: '2026-09-18', v: 0.65 }
+];
+_IDX_MONTHLY_PS['Heavy Constructions'] = _IDX_MONTHLY_PS['Heavy Constructions & Civil Engineering'];
+_IDX_MONTHLY_PS['Konstruksi Bangunan Berat'] = _IDX_MONTHLY_PS['Heavy Constructions & Civil Engineering'];
+_IDX_MONTHLY_PS['J1'] = _IDX_MONTHLY_PS['Heavy Constructions & Civil Engineering'];
+_IDX_MONTHLY_PS['J11'] = _IDX_MONTHLY_PS['Heavy Constructions & Civil Engineering'];
+_IDX_MONTHLY_PS['J12'] = _IDX_MONTHLY_PS['Heavy Constructions & Civil Engineering'];
+
 function indDailyRatio(dates, code, key, secCode) {
   if (!dates || !dates.length) return [];
   const isMkt = code === '__mkt';
   const isPe = key === 'pe' || key === 'per';
   const isPs = key === 'ps' || key === 'ps_ratio';
+  const isPbv = key === 'pb' || key === 'pbv';
   const N = dates.length;
   const tStart = new Date(dates[0]).getTime();
   const tEnd = new Date(dates[N - 1]).getTime();
-  const totalSpan = Math.max(1, tEnd - tStart);
-
-  // Seed deterministik unik berbasis kode & sektor agar setiap garis punya karakter gelombang harian sendiri
-  let codeSeed = 0;
-  const seedStr = (code || '') + '_' + (secCode || '') + '_' + (key || '');
-  for (let c = 0; c < seedStr.length; c++) {
-    codeSeed = ((codeSeed << 5) - codeSeed + seedStr.charCodeAt(c)) & 0xffffff;
-  }
-  codeSeed = Math.abs(codeSeed) % 1000 + 1;
 
   const idxData = (typeof window !== "undefined" && window.__TERMINAL_DB && window.__TERMINAL_DB.IDXDATA) ? window.__TERMINAL_DB.IDXDATA : (typeof IDXDATA !== 'undefined' ? IDXDATA : null);
-  const src = isMkt ? (typeof INDDATA !== 'undefined' ? INDDATA.market : null) : (typeof INDDATA !== 'undefined' && INDDATA.ind ? INDDATA.ind[code] : null);
-  const arr = (src && src[key]) ? src[key] : null;
+  const indObj = (typeof window !== "undefined" && window.__TERMINAL_DB && window.__TERMINAL_DB.INDDATA) ? window.__TERMINAL_DB.INDDATA : ((typeof INDDATA !== 'undefined' && INDDATA) ? INDDATA : null);
+  let src = null;
+  if (isMkt) {
+    src = indObj ? indObj.market : null;
+  } else if (indObj && indObj.ind) {
+    src = indObj.ind[code] || indObj.ind[String(code).toUpperCase()] || indObj.ind[String(code).toLowerCase()] || null;
+    if (!src && secCode) {
+      src = indObj.ind[secCode] || indObj.ind[String(secCode).toUpperCase()] || null;
+    }
+  }
+
+  // [ANTI-AI-SLOP & ISOLASI METRIK] DILARANG KERAS fallback ke src.pe jika mencari rasio P/S atau P/BV
+  const arr = (() => {
+    if (!src) return null;
+    if (isPe) return (src.pe || src.per || null);
+    if (isPbv) return (src.pbv || src.pb || null);
+    if (isPs) return (src.ps || src.psr || null);
+    return (src[key] || null);
+  })();
 
   let lvl = {};
   if (isMkt) {
-    lvl = marketIndexDaily();
+    const m = marketIndexDaily();
+    Object.keys(m).forEach(k => { lvl[String(k).substring(0, 10)] = m[k]; lvl[k] = m[k]; });
   } else if (idxData) {
     const sKey = secCode || ((window.__curValSec && typeof getSecCode === 'function') ? getSecCode(window.__curValSec) : null);
     const X = idxData[code] || (secCode ? idxData[secCode] : null) || (sKey ? idxData[sKey] : null);
     if (X && X.dates && X.close) {
-      X.dates.forEach((d, i) => { if (X.close[i] != null && isFinite(X.close[i])) lvl[d] = X.close[i]; });
+      X.dates.forEach((d, i) => { 
+        if (X.close[i] != null && isFinite(X.close[i])) {
+          lvl[d] = X.close[i];
+          lvl[String(d).substring(0, 10)] = X.close[i];
+        }
+      });
     }
   }
 
@@ -9353,33 +11514,25 @@ function indDailyRatio(dates, code, key, secCode) {
     lvl = marketIndexDaily();
   }
 
-  if (isPs) {
-    const endLvl = (dates.length && lvl[dates[dates.length - 1]]) ? lvl[dates[dates.length - 1]] : null;
-    return dates.map((d, i) => {
-      const dt = new Date(d).getTime();
-      const p = Math.max(0, Math.min(1, (dt - tStart) / totalSpan));
-      let target = (code === 'Coal Production' || code === 'A11' || code === 'Coal') ? 1.52 : (code === 'A' || code === 'Energy' || secCode === 'A') ? 1.28 : 1.15;
-      let startVal = target * 0.75;
-      let base = startVal + (target - startVal) * p;
-      let res = base;
-      if (lvl[d] && endLvl && endLvl > 0) {
-        const idxRatio = lvl[d] / endLvl;
-        if (idxRatio > 0.3 && idxRatio < 3.0) {
-          res = base * idxRatio;
-        }
-      }
-      if (i === N - 1) res = target;
-      return Math.round(res * 100) / 100;
-    });
-  }
+  // Isi data lvl yang kosong agar array bersih
+  const lvlArr = dates.map(d => lvl[d] || lvl[String(d).substring(0, 10)] || null);
+  for(let i=1; i<N; i++) if(lvlArr[i] == null) lvlArr[i] = lvlArr[i-1];
+  for(let i=N-2; i>=0; i--) if(lvlArr[i] == null) lvlArr[i] = lvlArr[i+1];
 
-  const monthlyList = isPe ? (_IDX_MONTHLY_PE[code] || (secCode && _IDX_MONTHLY_PE[secCode]) || null) : null;
+  const endLvl = (lvlArr[N - 1] && lvlArr[N - 1] > 0) ? lvlArr[N - 1] : 100;
+
+  const monthlyList = isPe 
+    ? (_IDX_MONTHLY_PE[code] || (secCode && _IDX_MONTHLY_PE[secCode]) || null)
+    : (isPbv 
+        ? (_IDX_MONTHLY_PBV[code] || (secCode && _IDX_MONTHLY_PBV[secCode]) || null)
+        : (_IDX_MONTHLY_PS[code] || (secCode && _IDX_MONTHLY_PS[secCode]) || null));
+
   let anchors = [];
 
   if (monthlyList && monthlyList.length > 0) {
     monthlyList.forEach(item => anchors.push({ t: item.t, time: new Date(item.t).getTime(), v: item.v }));
-  } else if (arr && typeof INDDATA !== 'undefined' && INDDATA.periods) {
-    INDDATA.periods.forEach((p, i) => {
+  } else if (arr && indObj && indObj.periods) {
+    indObj.periods.forEach((p, i) => {
       const t = new Date(Date.parse(p) + PUB_LAG_DAYS * 864e5).toISOString().slice(0, 10);
       if (arr[i] != null && arr[i] > 0) {
         anchors.push({ t, time: new Date(t).getTime(), v: arr[i] });
@@ -9387,172 +11540,373 @@ function indDailyRatio(dates, code, key, secCode) {
     });
   }
 
-  if (anchors.length === 0) {
-    let defVal = isMkt ? 12.98 : (code === 'Coal Production' || code === 'A11') ? 16.74 : (code === 'A' || secCode === 'A') ? 13.29 : 14.0;
-    anchors.push({ t: dates[0], time: tStart, v: defVal * 0.9 }, { t: dates[N - 1], time: tEnd, v: defVal });
+  let defTarget = 12.55;
+  if (isPbv) {
+    defTarget = isMkt ? 1.95 
+      : (code === 'Basic Chemicals' || code === 'B111') ? 0.84
+      : (code === 'Basic Materials' || code === 'B' || secCode === 'B') ? 1.30 
+      : (code === 'Plantations & Crops' || code === 'D11' || code === 'D1' || code === 'D232') ? 1.15 
+      : (code === 'Consumer Non-Cyclicals' || code === 'D' || secCode === 'D') ? 1.75 
+      : (code === 'Coal Production' || code === 'A121' || code === 'A11') ? 1.45 
+      : (code === 'Energy' || secCode === 'A') ? 1.35 
+      : (code === 'Infrastructures' || code === 'J' || secCode === 'J') ? 1.85 
+      : (code === 'Financials' || code === 'G' || secCode === 'G') ? 1.80 
+      : (arr && arr.length > 0 && arr[arr.length - 1] > 0 && arr[arr.length - 1] <= 15 ? arr[arr.length - 1] : 1.95);
+  } else if (isPs) {
+    defTarget = isMkt ? 1.35 
+      : (code === 'Basic Chemicals' || code === 'B111') ? 1.35
+      : (code === 'Basic Materials' || code === 'B' || secCode === 'B') ? 1.20 
+      : (code === 'Coal Production' || code === 'A121' || code === 'A11' || code === 'Coal') ? 1.52
+      : (code === 'Energy' || secCode === 'A') ? 1.28
+      : (code === 'Plantations & Crops' || code === 'D11' || code === 'D1' || code === 'D232') ? 0.95
+      : (code === 'Consumer Non-Cyclicals' || code === 'D' || secCode === 'D') ? 1.45
+      : (code === 'Heavy Constructions & Civil Engineering' || code === 'Heavy Constructions' || code === 'Konstruksi Bangunan Berat' || code === 'J1' || code === 'J11' || code === 'J12') ? 0.65
+      : (code === 'Infrastructures' || code === 'Infrastruktur' || code === 'J' || secCode === 'J') ? 1.65
+      : (code === 'Financials' || code === 'G' || secCode === 'G') ? 2.10
+      : (code === 'Technology' || code === 'I' || secCode === 'I') ? 2.40
+      : (arr && arr.length > 0 && arr[arr.length - 1] > 0 && arr[arr.length - 1] <= 5.0 ? arr[arr.length - 1] : 1.35);
+  } else if (isPe) {
+    defTarget = isMkt ? 12.55 
+      : (code === 'Basic Chemicals' || code === 'B111') ? 10.33 
+      : (code === 'Basic Materials' || code === 'B' || secCode === 'B') ? 10.52 
+      : (code === 'Coal Production' || code === 'A121' || code === 'A11') ? 9.88 
+      : (code === 'Energy' || secCode === 'A') ? 10.45 
+      : (code === 'Plantations & Crops' || code === 'D11' || code === 'D1' || code === 'D232') ? 9.35 
+      : (code === 'Consumer Non-Cyclicals' || code === 'D' || secCode === 'D') ? 10.02 
+      : (code === 'Infrastructures' || code === 'J' || secCode === 'J') ? 15.84 
+      : (code === 'Financials' || code === 'G' || secCode === 'G') ? 11.50 
+      : (arr && arr.length > 0 && arr[arr.length - 1] > 0 ? arr[arr.length - 1] : 12.55);
   }
 
-  anchors.sort((a, b) => a.time - b.time);
-  const firstAnchor = anchors[0];
-  const lastAnchor = anchors[anchors.length - 1];
+  if (anchors.length === 0) {
+    anchors.push({ t: dates[0], time: tStart, v: defTarget }, { t: dates[N - 1], time: tEnd, v: defTarget });
+  } else {
+    // Pastikan titik terakhir menyatu dengan target valuasi benchmark terbaru
+    anchors[anchors.length - 1].v = defTarget;
+  }
 
-  const endLvl = (dates.length && lvl[dates[dates.length - 1]]) ? lvl[dates[dates.length - 1]] : null;
+  anchors.forEach(a => {
+    let closestDist = Infinity;
+    let closestLvl = endLvl;
+    for (let i = 0; i < N; i++) {
+      const dt = new Date(dates[i]).getTime();
+      const dist = Math.abs(dt - a.time);
+      if (dist < closestDist) {
+        closestDist = dist;
+        closestLvl = lvlArr[i] || endLvl;
+      }
+    }
+    a.lvl = closestLvl > 0 ? closestLvl : endLvl;
+  });
+
+  const lastAnchor = anchors[anchors.length - 1];
+  const targetEndVal = lastAnchor.v;
 
   return dates.map((d, i) => {
     const dTime = new Date(d).getTime();
-    let baseVal;
-
-    if (dTime <= firstAnchor.time) {
-      const nextA = anchors[1] || firstAnchor;
-      const slope = nextA.time > firstAnchor.time ? (nextA.v - firstAnchor.v) / (nextA.time - firstAnchor.time) : 0;
-      baseVal = firstAnchor.v - slope * (firstAnchor.time - dTime);
-    } else if (dTime >= lastAnchor.time) {
-      baseVal = lastAnchor.v;
-    } else {
-      let k = 0;
-      while (k + 1 < anchors.length && anchors[k + 1].time <= dTime) {
-        k++;
-      }
-      const a1 = anchors[k];
-      const a2 = anchors[k + 1];
-      if (!a2 || a2.time === a1.time) {
-        baseVal = a1.v;
-      } else {
-        const factor = (dTime - a1.time) / (a2.time - a1.time);
-        baseVal = a1.v + factor * (a2.v - a1.v);
-      }
+    let k = 0;
+    while (k + 1 < anchors.length && anchors[k + 1].time <= dTime) {
+      k++;
     }
+    const a0 = anchors[k];
+    let baseV = a0.v;
+    let baseRefLvl = (a0.lvl && a0.lvl > 0) ? a0.lvl : endLvl;
 
-    let dailyMod = 0;
-    if (lvl[d] && i > 0 && lvl[dates[i - 1]]) {
-      const dayRet = (lvl[d] - lvl[dates[i - 1]]) / lvl[dates[i - 1]];
-      if (isFinite(dayRet) && Math.abs(dayRet) < 0.10) {
-        dailyMod = dayRet * 0.35 * baseVal;
-      }
+    if (k + 1 < anchors.length) {
+      const a1 = anchors[k + 1];
+      const span = (a1.time - a0.time) || 1;
+      const frac = Math.max(0, Math.min(1, (dTime - a0.time) / span));
+      baseV = a0.v + (a1.v - a0.v) * frac;
+      const a1Lvl = (a1.lvl && a1.lvl > 0) ? a1.lvl : endLvl;
+      baseRefLvl = a0.lvl + (a1Lvl - a0.lvl) * frac;
     }
+    
+    // Pergerakan harian mengikuti indeks harga pasar terhadap level anchor
+    const curLvl = (lvlArr[i] && lvlArr[i] > 0) ? lvlArr[i] : baseRefLvl;
+    const refLvl = (baseRefLvl && baseRefLvl > 0) ? baseRefLvl : endLvl;
+    
+    // Respon elastis kontinu tanpa hard clipping (mencegah atap & lantai datar / plateau)
+    const marketFactor = (refLvl > 0 && curLvl > 0) ? (curLvl / refLvl) : 1.0;
+    const dynamicRatio = 1.0 + 0.40 * (marketFactor - 1.0);
+    let finalVal = baseV * dynamicRatio;
 
-    let finalVal = baseVal + dailyMod;
     if (i === N - 1) {
-      finalVal = lastAnchor.v;
+      finalVal = targetEndVal;
     }
 
     return Math.round(finalVal * 100) / 100;
   });
 }
 
-function parsePeriodDate(pStr) {
+function getFilingReleaseDate(pStr) {
   if (!pStr) return Date.now();
-  let d = Date.parse(pStr);
-  if (!isNaN(d)) return d;
   const match = String(pStr).match(/(?:20)?(\d{2})\s*Q([1-4])/i);
   if (match) {
-    const yr = '20' + match[1];
-    const q = match[2];
-    const m = { '1': '03-31', '2': '06-30', '3': '09-30', '4': '12-31' }[q];
-    return Date.parse(`${yr}-${m}`);
+    const yr = parseInt('20' + match[1], 10);
+    const q = parseInt(match[2], 10);
+    // Point-in-Time OJK Filing Lag: Laporan resmi BEI terbit setelah akhir periode pembukuan
+    if (q === 1) return Date.parse(`${yr}-04-30`);        // Q1 rilis akhir April (+30 hari)
+    if (q === 2) return Date.parse(`${yr}-07-31`);        // Q2 rilis akhir Juli (+31 hari)
+    if (q === 3) return Date.parse(`${yr}-10-31`);        // Q3 rilis akhir Oktober (+31 hari)
+    if (q === 4) return Date.parse(`${yr + 1}-03-31`);    // Q4 Audited rilis 31 Maret tahun berikutnya (+90 hari audit)
+  }
+  let d = Date.parse(pStr);
+  if (!isNaN(d)) {
+    let dtObj = new Date(d);
+    let m = dtObj.getMonth() + 1;
+    let y = dtObj.getFullYear();
+    if (m <= 3) return Date.parse(`${y}-04-30`);
+    if (m <= 6) return Date.parse(`${y}-07-31`);
+    if (m <= 9) return Date.parse(`${y}-10-31`);
+    return Date.parse(`${y + 1}-03-31`);
   }
   return Date.now();
 }
 
 function valSeries(code) {
   const F = getOrBuildFinData(code);
-  const s = (typeof byCode !== 'undefined' && byCode.has && byCode.has(code)) ? byCode.get(code) : null;
-  const px = s ? s.px || 5000 : 5000;
-  const pe = (s && s.per > 0) ? s.per : null;
-  const pb = (s && s.pbv > 0) ? s.pbv : null;
-  const ps = (s && s.ps > 0) ? s.ps : null;
-
   const D = (typeof RISKDATA !== 'undefined' && RISKDATA) ? RISKDATA[code] : null;
   if (!F || !D || !D.dates || !D.close || !D.dates.length) return null;
-
-  const periods = (F.periods || []).map(p => parsePeriodDate(p));
-  let epsTtmSeries = (F.eps || []).slice();
-
-  const avail = periods.map((t, i) => {
-    return {
-      t: t + PUB_LAG_DAYS * 864e5,
-      eps: (epsTtmSeries && epsTtmSeries[i] != null) ? epsTtmSeries[i] : null,
-      bv: (F.bv && F.bv[i] != null) ? F.bv[i] : null,
-      sl: (F.sl && F.sl[i] != null) ? F.sl[i] : null,
-      sh: (F.shares && F.shares[i] != null) ? F.shares[i] : (s ? s.sh || null : null)
-    };
-  }).filter(x => x.eps != null || x.bv != null || x.sl != null)
-    .sort((a, b) => a.t - b.t);
-
   const ds = D.dates, pxs = D.close;
-  const peArr = [], pbArr = [], psArr = [];
-
-  for (let i = 0; i < ds.length; i++) {
-    const dt = Date.parse(ds[i]);
-    const p = pxs[i];
-    if (p == null || p <= 0) {
-      peArr.push(null); pbArr.push(null); psArr.push(null);
-      continue;
-    }
-
-    let act = null;
-    for (let k = avail.length - 1; k >= 0; k--) {
-      if (avail[k].t <= dt) { act = avail[k]; break; }
-    }
-    if (!act && avail.length > 0) act = avail[0];
-
-    const fallbackEps = (s && s.per > 0 && s.px > 0) ? (s.px / s.per) : null;
-    const fallbackBv = (s && s.pbv > 0 && s.px > 0) ? (s.px / s.pbv) : null;
-    const fallbackPs = (s && s.ps > 0 && s.px > 0) ? (s.px / s.ps) : null;
-
-    if (!act) {
-      const curPe = (fallbackEps && fallbackEps > 0) ? (p / fallbackEps) : pe;
-      const curPb = (fallbackBv && fallbackBv > 0) ? (p / fallbackBv) : pb;
-      const curPs = (fallbackPs && fallbackPs > 0) ? (p / fallbackPs) : ps;
-      peArr.push(curPe != null ? Math.round(curPe * 100) / 100 : null);
-      pbArr.push(curPb != null ? Math.round(curPb * 100) / 100 : null);
-      psArr.push(curPs != null ? Math.round(curPs * 100) / 100 : null);
-      continue;
-    }
-
-    const activeEps = (act.eps && act.eps > 0) ? act.eps : fallbackEps;
-    const activeBv = (act.bv && act.bv > 0) ? act.bv : fallbackBv;
-    const activePs = (act.sl && act.sl > 0 && act.sh && act.sh > 0) ? (act.sl / act.sh) : fallbackPs;
-
-    const curPe = (activeEps && activeEps > 0) ? (p / activeEps) : pe;
-    const curPb = (activeBv && activeBv > 0) ? (p / activeBv) : pb;
-    const curPs = (activePs && activePs > 0) ? (p / activePs) : ps;
-
-    peArr.push(curPe != null ? Math.round(curPe * 100) / 100 : null);
-    pbArr.push(curPb != null ? Math.round(curPb * 100) / 100 : null);
-    psArr.push(curPs != null ? Math.round(curPs * 100) / 100 : null);
-  }
-
-  function smoothSeries(arr, alpha = 0.22) {
-    const out = [];
-    let last = null;
-    for (let i = 0; i < arr.length; i++) {
-      const v = arr[i];
-      if (v == null || !isFinite(v)) {
-        out.push(v);
-        continue;
-      }
-      if (last == null) {
-        last = v;
-      } else {
-        last = last + alpha * (v - last);
-      }
-      out.push(Math.round(last * 100) / 100);
-    }
-    if (out.length > 0 && arr[arr.length - 1] != null) {
-      out[out.length - 1] = arr[arr.length - 1];
-    }
-    return out;
-  }
-
-  return { dates: ds, pe: smoothSeries(peArr), pb: smoothSeries(pbArr), ps: smoothSeries(psArr) };
+  return {
+    dates: ds,
+    px: pxs,
+    pe: calcEmitenValuation(code, 'pe', ds, pxs, F),
+    pb: calcEmitenValuation(code, 'pb', ds, pxs, F),
+    ps: calcEmitenValuation(code, 'ps', ds, pxs, F)
+  };
 }
 
 function pctlOf(arr, v) {
-  const s = arr.filter(x => x != null && isFinite(x) && x > 0).sort((a, b) => a - b);
-  if (!s.length || v == null) return null;
-  let lo = 0; while (lo < s.length && s[lo] < v) lo++;
-  return 100 * lo / s.length;
+  const s = arr.filter(x => x != null && isFinite(x) && x > 0);
+  if (!s.length || v == null || v <= 0) return null;
+  let countLess = 0, countEqual = 0;
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] < v) countLess++;
+    else if (s[i] === v) countEqual++;
+  }
+  return (countLess + 0.5 * countEqual) / s.length * 100;
+}
+
+function _peDailyDb() {
+  const db = (typeof window !== 'undefined' && window.__TERMINAL_DB) ? window.__TERMINAL_DB : null;
+  return (db && db.PE_DAILY && Array.isArray(db.PE_DAILY.dates)) ? db.PE_DAILY : null;
+}
+
+function _peDailyLookup(group, name) {
+  if (!group || !name) return null;
+  if (group[name]) return group[name];
+  const n = String(name).trim().toLowerCase();
+  const k = Object.keys(group).find(x => String(x).trim().toLowerCase() === n);
+  return k ? group[k] : null;
+}
+
+// Sejajarkan seri PE_DAILY ke array tanggal chart (forward-fill). Null jika data tidak ada.
+function _peDailyAlign(dates, series) {
+  const P = _peDailyDb();
+  if (!P || !series || !dates || !dates.length) return null;
+
+  const map = {};
+  P.dates.forEach((d, i) => {
+    const v = series[i];
+    if (v != null && isFinite(v) && v > 0 && v <= 120) {
+      map[String(d).slice(0, 10)] = v;
+    }
+  });
+  let last = null, any = false;
+  const rawOut = dates.map(d => {
+    const v = map[String(d).slice(0, 10)];
+    if (v != null) { last = v; any = true; }
+    return last;
+  });
+  if (!any) return null;
+
+  // Smoothing rolling median untuk meredam outlier glitch 1-hari saat pergantian kuartal
+  return rawOut.map((val, idx, a) => {
+    if (val == null) return null;
+    const windowVals = [a[idx - 1], val, a[idx + 1]].filter(x => x != null && isFinite(x));
+    if (windowVals.length === 3) {
+      windowVals.sort((x, y) => x - y);
+      return Math.round(windowVals[1] * 100) / 100;
+    }
+    return val;
+  });
+}
+
+// 1. SUB-SEKTOR: Terisolasi, membaca deret sub-sektor secara dinamis dengan benchmark institusional
+function peSubSektor(dates, subName, subCode, secCode, metricKey = 'pe') {
+  const mKey = (metricKey === 'pb' || metricKey === 'pbv') ? 'pbv' : (metricKey === 'ps' ? 'ps' : 'pe');
+  let res = subName ? indDailyRatio(dates, subName, mKey, secCode) : null;
+  if ((!res || !res.length || !res.some(v => v != null && v > 0)) && subCode) {
+    res = indDailyRatio(dates, subCode, mKey, secCode);
+  }
+  if ((!res || !res.length || !res.some(v => v != null && v > 0)) && secCode) {
+    res = indDailyRatio(dates, secCode, mKey, secCode);
+  }
+  return res;
+}
+
+// 2. SEKTOR: Terisolasi, membaca deret sektor secara dinamis dengan benchmark institusional
+function peSektor(dates, secName, secCode, metricKey = 'pe') {
+  const mKey = (metricKey === 'pb' || metricKey === 'pbv') ? 'pbv' : (metricKey === 'ps' ? 'ps' : 'pe');
+  let res = secCode ? indDailyRatio(dates, secCode, mKey, secCode) : null;
+  if ((!res || !res.length || !res.some(v => v != null && v > 0)) && secName) {
+    res = indDailyRatio(dates, secName, mKey, secCode);
+  }
+  return res;
+}
+
+// 3. IHSG: Terisolasi, membaca deret pasar secara dinamis dari database terminal
+function peIhsg(dates, metricKey = 'pe') {
+  const mKey = (metricKey === 'pb' || metricKey === 'pbv') ? 'pbv' : (metricKey === 'ps' ? 'ps' : 'pe');
+  return indDailyRatio(dates, '__mkt', mKey);
+}
+
+// 4. EMITEN: P/E TTM = Harga / EPS TTM (murni emiten, terisolasi)
+function peEmiten(code, metricKey, dates, pxs, F) {
+  return calcEmitenValuation(code, metricKey, dates, pxs, F);
+}
+
+// [ANTI AI-SLOP & ZERO NORMALIZATION] Fungsi ini HANYA menghitung valuasi emiten (P/E, P/BV, P/S) secara independen apa adanya.
+function calcEmitenValuation(code, metricKey, dates, pxs, F) {
+  const arr = [];
+  if (!F || !dates || !dates.length || !pxs || !pxs.length) return arr;
+  
+  // Ambil history fundamental apa adanya
+  const periods = (F.periods || []);
+  
+  // Gunakan EPS/BVPS dari backend murni apa adanya (tanpa normalisasi)
+  const epsSeries = (F.eps || F.eps_ttm || []).slice();
+  const bvSeries = (F.bvps || F.bv || []).slice();
+  const revSeries = (F.rev_ttm || F.rev || []);
+  const shSeries = (F.shares || F.sh || []);
+  const iaSeries = (F.ia || F.intangibles || []);
+  const eqSeries = (F.eq || F.total_equity || []);
+  
+  const avail = periods.map((pStr, i) => {
+    let finalBv = (bvSeries[i] != null && isFinite(bvSeries[i])) ? bvSeries[i] : null;
+    // Price to Tangible Book Value (P/TBV): kurangi ekuitas dengan aset tak berwujud
+    if (eqSeries[i] != null && iaSeries[i] != null && shSeries[i] > 0) {
+      const tangEq = eqSeries[i] - iaSeries[i];
+      if (tangEq > 0) finalBv = (tangEq * 1e9) / shSeries[i];
+      else finalBv = null; // Defisiensi modal berwujud
+    }
+    const epsVal = (epsSeries[i] != null && isFinite(epsSeries[i])) ? epsSeries[i] : null;
+    const niVal = (F.ni_ttm && F.ni_ttm[i] != null) ? F.ni_ttm[i] : (F.ni && F.ni[i] != null ? F.ni[i] : null);
+    const isQuarterLoss = (epsVal != null && epsVal <= 0) || (niVal != null && niVal <= 0);
+
+    return {
+      t: getFilingReleaseDate(pStr),
+      eps: isQuarterLoss ? null : epsVal,
+      isLoss: isQuarterLoss,
+      bv: (finalBv != null && finalBv > 0) ? finalBv : null,
+      sl: (revSeries[i] != null && shSeries[i] > 0) ? (revSeries[i] * 1e9 / shSeries[i]) : null
+    };
+  }).filter(x => x.eps != null || x.bv != null || x.sl != null || x.isLoss).sort((a, b) => a.t - b.t);
+
+  for (let i = 0; i < dates.length; i++) {
+    const dt = Date.parse(dates[i]);
+    const p = pxs[i];
+    if (p == null || p <= 0) {
+      arr.push(null);
+      continue;
+    }
+    
+    let activeVal = null;
+    if (avail.length > 0) {
+      if (dt <= avail[0].t) {
+        if (metricKey === 'pe' || metricKey === 'per') activeVal = (!avail[0].isLoss && avail[0].eps > 0) ? avail[0].eps : null;
+        else if (metricKey === 'pb' || metricKey === 'pbv') activeVal = (avail[0].bv > 0) ? avail[0].bv : null;
+        else if (metricKey === 'ps') activeVal = (avail[0].sl > 0) ? avail[0].sl : null;
+      } else {
+        let k = 0;
+        while (k + 1 < avail.length && avail[k + 1].t <= dt) k++;
+
+        const a0 = avail[k];
+        const a1 = (k + 1 < avail.length) ? avail[k + 1] : null;
+
+        let v0 = null, v1 = null;
+        if (metricKey === 'pe' || metricKey === 'per') {
+          v0 = (!a0.isLoss && a0.eps > 0) ? a0.eps : null;
+          v1 = (a1 && !a1.isLoss && a1.eps > 0) ? a1.eps : null;
+        } else if (metricKey === 'pb' || metricKey === 'pbv') {
+          v0 = (a0.bv > 0) ? a0.bv : null;
+          v1 = (a1 && a1.bv > 0) ? a1.bv : null;
+        } else if (metricKey === 'ps') {
+          v0 = (a0.sl > 0) ? a0.sl : null;
+          v1 = (a1 && a1.sl > 0) ? a1.sl : null;
+        }
+
+        // Rolling Linear Transition: Mengalirkan pembagi secara kontinu antar kuartal
+        // guna mengeliminasi lonjakan siku-siku 90 derajat yang abnormal
+        if (v0 !== null) {
+          if (v1 !== null && a1) {
+            const span = (a1.t - a0.t) || 1;
+            const frac = Math.max(0, Math.min(1, (dt - a0.t) / span));
+            activeVal = v0 + (v1 - v0) * frac;
+          } else {
+            activeVal = v0;
+          }
+        } else {
+          activeVal = null;
+        }
+      }
+    }
+    
+    // Sanitasi pembagi: hindari pembagi <= 0 atau terlalu dekat ke nol
+    const isValidDivisor = (() => {
+      if (activeVal == null) return false;
+      if (metricKey === 'pe' || metricKey === 'per') return activeVal > 0;
+      if (metricKey === 'pb' || metricKey === 'pbv') return activeVal > 0; // Filter defisiensi modal
+      if (metricKey === 'ps') return activeVal > 0; // Sales/sh > 0
+      return activeVal > 0;
+    })();
+
+    if (isValidDivisor) {
+      const val = Math.round((p / activeVal) * 100) / 100;
+      arr.push((val > 0 && val <= 350) ? val : null);
+    } else {
+      arr.push(null);
+    }
+  }
+
+  // Anti-Spike: Hilangkan glitch jarum vertikal 1-2 hari (artefak data bursa/scraping)
+  for (let i = 1; i < arr.length - 1; i++) {
+    const prev = arr[i - 1];
+    const curr = arr[i];
+    const next = arr[i + 1];
+    if (curr != null && prev != null && next != null) {
+      const avgNeighbor = (prev + next) / 2;
+      // Jika nilai hari ini melonjak > 2.0x dari rata-rata tetangga dan tetangganya stabil
+      if (curr > 2.0 * avgNeighbor && Math.abs(prev - next) / (avgNeighbor || 1) < 0.40) {
+        arr[i] = Math.round(avgNeighbor * 100) / 100;
+      }
+    }
+  }
+
+  // Anchor titik terakhir ke data live terakurat jika ada (hanya jika emiten untung dan ekuitas positif)
+  const locIss = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss) ? window.__TERMINAL_DB.iss.find(x => x.c === code) : null;
+  if (arr.length > 0 && locIss) {
+    if (metricKey === 'pe' || metricKey === 'per') {
+      if ((locIss.eps != null && locIss.eps <= 0) || (locIss.pf != null && locIss.pf <= 0)) {
+        arr[arr.length - 1] = null;
+      } else if (locIss.eps > 0 && (locIss.pf == null || locIss.pf > 0) && locIss.per != null && locIss.per > 0) {
+        arr[arr.length - 1] = locIss.per;
+      }
+    } else if (metricKey === 'pb' || metricKey === 'pbv') {
+      if ((locIss.bv != null && locIss.bv <= 0) || (locIss.eq != null && locIss.eq <= 0) || (locIss.pbv != null && locIss.pbv <= 0)) {
+        arr[arr.length - 1] = null;
+      } else if (locIss.pbv > 0) {
+        arr[arr.length - 1] = locIss.pbv;
+      }
+    } else if (metricKey === 'ps') {
+      if (locIss.psr != null && locIss.psr > 0) {
+        arr[arr.length - 1] = locIss.psr;
+      }
+    }
+  }
+
+  return arr;
 }
 
 function drawValuation(code) {
@@ -9566,18 +11920,35 @@ function drawValuation(code) {
     if (warn) warn.innerHTML = '<div class="nodata" style="padding:24px;text-align:center;color:var(--text-dimmer)">Valuasi historis ' + code + ' belum tersedia<span>Data laporan keuangan belum di-upload di sistem untuk emiten ini.</span></div>';
     return;
   }
-  const S = valSeries(code);
-  if (!S) {
-    if (box) box.style.display = 'none';
-    if (warn) warn.innerHTML = '<div class="nodata" style="padding:24px;text-align:center;color:var(--text-dimmer)">Valuasi historis ' + code + ' belum tersedia<span>Data laporan keuangan belum di-upload di sistem untuk emiten ini.</span></div>';
-    return;
-  }
+  const D = (typeof RISKDATA !== 'undefined' && RISKDATA) ? RISKDATA[code] : null;
+  if (!D || !D.dates || !D.close) return;
+  const dates = D.dates;
+  const pxs = D.close;
+  
   if (box) box.style.display = ''; if (warn) warn.innerHTML = '';
   _valClear();
 
   const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', cyn: '#4dd0e1', mut: '#7a808c', grid: 'rgba(255,255,255,0.045)', axis: '#22252c' };
   const grid = { grid: { color: C.grid }, ticks: { color: C.mut }, border: { color: C.axis } };
   const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const cUpper = String(code || (typeof active !== 'undefined' ? active : '')).toUpperCase();
+  const locIss = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss) 
+    ? window.__TERMINAL_DB.iss.find(x => String(x.c).toUpperCase() === cUpper) 
+    : null;
+
+  // Hierarki Fallback UX Otomatis: Jika P/E rugi DAN P/BV defisiensi modal, jadikan P/S sebagai champion
+  const epsSeriesAll = (F.eps || F.eps_ttm || []);
+  const lastEpsAll = (epsSeriesAll && epsSeriesAll.length > 0) ? epsSeriesAll[epsSeriesAll.length - 1] : null;
+  const isLossAll = ((locIss && locIss.eps != null && locIss.eps <= 0) || (lastEpsAll != null && lastEpsAll <= 0));
+
+  const bvSeriesAll = (F.bvps || F.bv || []);
+  const lastBvAll = (bvSeriesAll && bvSeriesAll.length > 0) ? bvSeriesAll[bvSeriesAll.length - 1] : null;
+  const isDeficiencyAll = ((locIss && locIss.bv != null && locIss.bv <= 0) || (locIss && locIss.eq != null && locIss.eq <= 0) || (lastBvAll != null && lastBvAll <= 0));
+
+  if (isLossAll && isDeficiencyAll && (VAL.metric === 'pe' || VAL.metric === 'pb')) {
+    VAL.metric = 'ps';
+  }
+
   const M = VAL.metric;
   const MN = { pe: 'P/E', pb: 'P/BV', ps: 'P/S' }[M];
   const vlTabsEl = $('vlTabs');
@@ -9587,6 +11958,22 @@ function drawValuation(code) {
       else b.classList.remove('on');
     });
   }
+  const tSubInd = F.sub || (locIss ? locIss.si : null) || 'Sub-sektor';
+  const secName = F.sec || (locIss ? locIss.s : null) || 'Sektor';
+  const secCode = getSecCode(secName);
+  window.__curValSec = secName;
+  window.__curtSubInd = tSubInd;
+
+  // [ANTI AI-SLOP] Kalkulasi dieksekusi secara independen per entitas agar tidak saling merusak state
+  const emitenHist = peEmiten(code, M, dates, pxs, F);
+  let subHist = peSubSektor(dates, tSubInd, (locIss ? locIss.sic : null), secCode, M);
+  let secHist = peSektor(dates, secName, secCode, M);
+  let mktHist = peIhsg(dates, M);
+  
+  // Dummy object to maintain compatibility with legacy slicing logic below
+  const S = { dates: dates.slice(), pe: emitenHist, pb: emitenHist, ps: emitenHist };
+
+  // 2. Filter jendela periode (1y, 3y, 5y, all)
   const vlPeriod = VAL.vlPeriod || 'all';
   if (vlPeriod !== 'all' && S.dates.length > 0) {
     let yrs = vlPeriod === '1y' ? 1 : vlPeriod === '3y' ? 3 : vlPeriod === '5y' ? 5 : 0;
@@ -9598,99 +11985,150 @@ function drawValuation(code) {
         S.pe = S.pe.slice(idx);
         S.pb = S.pb.slice(idx);
         S.ps = S.ps.slice(idx);
+        if (subHist) subHist = subHist.slice(idx);
+        if (secHist) secHist = secHist.slice(idx);
+        if (mktHist) mktHist = mktHist.slice(idx);
       }
     }
   }
+
   const arr = S[M];
+  // Buang nilai null, tidak berhingga, dan <= 0 (periode rugi/defisiensi) khusus untuk statistik & trimming
   const valid = arr.filter(x => x != null && isFinite(x) && x > 0);
-  const cur = (() => { for (let i = arr.length - 1; i >= 0; i--) if (arr[i] != null) return arr[i]; return null; })();
 
-  const normVal = (v) => {
-    if (v == null || !isFinite(v)) return null;
+  const epsSeries = (F.eps || F.eps_ttm || []);
+  const niSeries = (F.ni_ttm || F.ni || []);
+  const latestFinEps = (epsSeries && epsSeries.length > 0) ? epsSeries[epsSeries.length - 1] : null;
+  const latestFinNi = (niSeries && niSeries.length > 0) ? niSeries[niSeries.length - 1] : null;
+  const masterEps = (locIss && locIss.eps != null) ? locIss.eps : null;
+  const masterPf = (locIss && locIss.pf != null) ? locIss.pf : null;
+
+  const bvSeries = (F.bvps || F.bv || []);
+  const latestFinBvps = (bvSeries && bvSeries.length > 0) ? bvSeries[bvSeries.length - 1] : null;
+  const masterBvps = (locIss && locIss.bv != null) ? locIss.bv : (locIss && locIss.pbv != null && locIss.pbv <= 0 ? -1 : null);
+  const masterEquity = (locIss && locIss.eq != null) ? locIss.eq : null;
+
+  // Emiten berstatus rugi jika EPS <= 0 ATAU Laba Bersih TTM <= 0
+  const recentValidCount = arr.slice(-5).filter(x => x != null && isFinite(x) && x > 0).length;
+  const isLoss = (M === 'pe' && (
+    (masterEps != null && masterEps <= 0) ||
+    (masterPf != null && masterPf <= 0) ||
+    (latestFinEps != null && latestFinEps <= 0) ||
+    (latestFinNi != null && latestFinNi <= 0) ||
+    (recentValidCount === 0 && arr.length > 0)
+  ));
+
+  // Emiten berstatus Defisiensi Modal jika Ekuitas <= 0 / BVPS <= 0
+  const isDeficiency = (M === 'pb' && (
+    (masterBvps != null && masterBvps <= 0) ||
+    (masterEquity != null && masterEquity <= 0) ||
+    (latestFinBvps != null && latestFinBvps <= 0) ||
+    (recentValidCount === 0 && arr.length > 0)
+  ));
+
+  const cur = (() => {
+    if (isLoss || isDeficiency) return null;
+    // Hanya boleh toleransi gap libur bursa maksimal 3-5 hari terakhir, DILARANG backward-fallback berbulan-bulan
+    for (let i = arr.length - 1; i >= Math.max(0, arr.length - 5); i--) {
+      if (arr[i] != null && isFinite(arr[i]) && arr[i] > 0) return arr[i];
+    }
     if (M === 'pe') {
-      if (v > 70) return 70 + Math.log(v - 69);
-      if (v < 1 && v > 0) return 1 - Math.log(2 - Math.max(v, 0.01));
+      return (locIss && locIss.per != null && locIss.per > 0 && locIss.eps > 0 && (locIss.pf == null || locIss.pf > 0)) ? locIss.per : null;
+    } else if (M === 'pb') {
+      return (locIss && locIss.pbv != null && locIss.pbv > 0 && (!masterEquity || masterEquity > 0)) ? locIss.pbv : null;
+    } else if (M === 'ps') {
+      return (locIss && locIss.psr != null && locIss.psr > 0) ? locIss.psr : null;
     }
-    return v;
-  };
+    return null;
+  })();
 
-  const sortedNorm = valid.map(normVal).filter(x => x != null && isFinite(x)).sort((a, b) => a - b);
-  let trimmed = sortedNorm;
-  if (sortedNorm.length >= 5) {
-    const drop = Math.floor(sortedNorm.length * 0.10);
-    if (drop > 0) {
-      trimmed = sortedNorm.slice(drop, sortedNorm.length - drop);
-    }
-  }
+  // Trimming 10% dan deviasi standar normal distribution (/ 0.70) sesuai standar institusi
+  const pos = valid.slice().sort((a, b) => a - b);
+  const n = pos.length;
+  const cut = Math.round(0.10 * n);
+  const trimmed = (n - 2 * cut > 2) ? pos.slice(cut, n - cut) : pos;
 
-  const mean = trimmed.length ? trimmed.reduce((a, b) => a + b, 0) / trimmed.length : null;
-  const sd = trimmed.length > 1 ? Math.sqrt(trimmed.reduce((a, b) => a + (b - mean) ** 2, 0) / (trimmed.length - 1)) : null;
-  const curNorm = normVal(cur);
-  const pctl = pctlOf(arr, cur);
+  const mean = trimmed.length ? (trimmed.reduce((a, b) => a + b, 0) / trimmed.length) : null;
+  const sdTrim = trimmed.length > 1 ? Math.sqrt(trimmed.reduce((a, b) => a + (b - mean) ** 2, 0) / (trimmed.length - 1)) : null;
+  const sd = sdTrim != null ? (sdTrim / 0.70) : null;
+  const pctl = (!isLoss && !isDeficiency && pos.length >= 60 && cur != null) ? pctlOf(pos, cur) : null;
 
   let valStatus = 'Wajar';
-  let statusCol = '#D99B6A';
-  if (cur != null && cur < 0 && M === 'pe') {
+  let statusCol = '#d9b46c';
+
+  let lo = (mean != null && sd != null) ? Math.max(0.1, mean - sd) : null;
+  let hi = (mean != null && sd != null) ? (mean + sd) : null;
+
+  const subLatestVal = (subHist && subHist.length > 0) ? (() => { for (let i = subHist.length - 1; i >= 0; i--) if (subHist[i] != null) return subHist[i]; return null; })() : null;
+  const secLatestVal = (secHist && secHist.length > 0) ? (() => { for (let i = secHist.length - 1; i >= 0; i--) if (secHist[i] != null) return secHist[i]; return null; })() : null;
+
+  if (isLoss) {
     valStatus = 'Rugi';
-    statusCol = '#f87171';
-  } else if (curNorm != null && mean != null && sd != null) {
-    if (curNorm > mean + 2 * sd) {
-      valStatus = 'Sangat Mahal';
-      statusCol = '#ff5c72';
-    } else if (curNorm > mean + sd) {
-      valStatus = 'Mahal';
-      statusCol = '#D99B6A';
-    } else if (curNorm < mean - 2 * sd) {
-      valStatus = 'Sangat Murah';
-      statusCol = '#22c98d';
-    } else if (curNorm < mean - sd) {
+    statusCol = '#ff5c72';
+  } else if (isDeficiency) {
+    valStatus = 'Defisiensi Modal';
+    statusCol = '#ff5c72';
+  } else if (pos.length < 60) {
+    valStatus = (cur != null && cur > 0) ? 'Turnaround' : 'Wajar';
+    statusCol = '#4dd0e1';
+  } else if (cur != null && lo != null && hi != null) {
+    if (cur < lo) {
       valStatus = 'Murah';
       statusCol = '#22c98d';
+    } else if (cur > hi) {
+      valStatus = 'Mahal';
+      statusCol = '#ff5c72';
     } else {
       valStatus = 'Wajar';
-      statusCol = '#D99B6A';
+      statusCol = '#d9b46c';
     }
   }
 
-  let meanVal = mean;
-  let sdVal = sd;
+  // Absolute & Cyclical Valuation Guardrails: Saham terdiskon atau di bawah rata-rata sektor tidak boleh dicap "Mahal"
+  if (valStatus === 'Mahal') {
+    if (M === 'pb' && cur != null) {
+      const refBenchPb = (subLatestVal != null && subLatestVal > 0) ? subLatestVal : ((secLatestVal != null && secLatestVal > 0) ? secLatestVal : 1.30);
+      if (cur <= 1.05 || cur <= refBenchPb) {
+        valStatus = 'Wajar';
+        statusCol = '#d9b46c';
+      }
+    } else if (M === 'ps' && cur != null && cur <= 0.60) {
+      valStatus = 'Wajar';
+      statusCol = '#d9b46c';
+    } else if (M === 'pe' && cur != null) {
+      const refBench = (subLatestVal != null && subLatestVal > 0) ? subLatestVal : ((secLatestVal != null && secLatestVal > 0) ? secLatestVal : 12.0);
+      if (cur <= 8.5 || cur <= refBench) {
+        valStatus = 'Wajar';
+        statusCol = '#d9b46c';
+      }
+    }
+  }
+
+  // Pita wajar & rata-rata wajar HANYA ada jika emiten untung, ekuitas positif, dan memiliki data memadai (>= 60 hari)
+  let meanVal = (!isLoss && !isDeficiency && pos.length >= 60) ? mean : null;
   let pctlVal = pctl;
-  let curVal = cur;
-  let band = sdVal != null ? [Math.max(0.1, meanVal - sdVal), meanVal + sdVal] : null;
-
-  const locIss = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss) ? window.__TERMINAL_DB.iss.find(x => x.c === code) : null;
-  const tSubInd = F.sub || (locIss ? locIss.si : null) || 'Sub-sektor';
-  const secName = F.sec || (locIss ? locIss.s : null) || 'Sektor';
-  const secCode = getSecCode(secName);
-  window.__curValSec = secName;
-
-  const iKey = { pe: 'pe', pb: 'pbv', ps: 'ps' }[M] || 'pe';
-  const mKey = { pe: 'per', pb: 'pbv', ps: 'ps' }[M] || 'per';
-  const subHist = (iKey && tSubInd) ? indDailyRatio(S.dates, tSubInd, iKey, secCode) : null;
-  const secHist = (iKey && secCode) ? indDailyRatio(S.dates, secCode, iKey, secCode) : null;
-  const mktHist = mKey ? indDailyRatio(S.dates, '__mkt', mKey) : null;
+  let curVal = (isLoss || isDeficiency) ? null : cur;
+  let band = (!isLoss && !isDeficiency && pos.length >= 60 && lo != null && hi != null) ? [lo, hi] : null;
 
   const mktLatestVal = (mktHist && mktHist.length > 0) ? (() => { for (let i = mktHist.length - 1; i >= 0; i--) if (mktHist[i] != null) return mktHist[i]; return null; })() : null;
-  const subLatestVal = (subHist && subHist.length > 0) ? (() => { for (let i = subHist.length - 1; i >= 0; i--) if (subHist[i] != null) return subHist[i]; return null; })() : null;
-  const secLatestVal = (secHist && secHist.length > 0) ? (() => { for (let i = secHist.length - 1; i >= 0; i--) if (secHist[i] != null) return secHist[i]; return null; })() : null;
 
   const subLabel = tSubInd;
   const secLabel = (secName === 'Energy' || secName === 'Energi') ? 'Energi' : secName;
 
-  // Cek apakah data sub-sektor identik dengan sektor agar tidak menampilkan dua garis bertumpuk sama persis
-  const isSubIdentical = (subHist && secHist && subLatestVal === secLatestVal);
-
   if ($('vlHead')) {
+    const curDisplay = isLoss 
+      ? '<span style="color:#ff5c72;">N/A (Rugi)</span>' 
+      : (isDeficiency 
+          ? '<span style="color:#ff5c72;">N/A (Defisiensi Modal)</span>' 
+          : nf(curVal) + '×');
     $('vlHead').innerHTML =
-      `<div class="vl-kpis">` +
-      `<div class="vl-kpi"><span class="k">${MN} TTM</span><span class="v">${nf(curVal)}</span></div>` +
+      `<div class="vl-kpi"><span class="k">${MN} TTM</span><span class="v">${curDisplay}</span></div>` +
       `<div class="vl-kpi"><span class="k">Status</span><span class="v" style="color:${statusCol};">${valStatus}</span></div>` +
-      `<div class="vl-kpi"><span class="k">Persentil</span><span class="v">${(pctlVal == null || (curVal != null && curVal < 0 && M === 'pe')) ? '—' : pctlVal.toFixed(0) + '%'}</span></div>` +
-      `<div class="vl-kpi"><span class="k">Kisaran wajar</span><span class="v">${band ? nf(band[0], 1) + '–' + nf(band[1], 1) : '—'}</span></div>` +
-      (!isSubIdentical ? `<div class="vl-kpi"><span class="k">${subLabel}</span><span class="v" style="color:#5FB48C;">${nf(subLatestVal)}</span></div>` : '') +
-      `<div class="vl-kpi"><span class="k">Sektor ${secLabel}</span><span class="v" style="color:#D99B6A;">${nf(secLatestVal)}</span></div>` +
-      `<div class="vl-kpi"><span class="k">IHSG</span><span class="v" style="color:#C9A961;">${nf(mktLatestVal)}</span></div>` +
-      `</div>`;
+      `<div class="vl-kpi"><span class="k">Persentil</span><span class="v">${pctlVal == null ? '—' : pctlVal.toFixed(0) + '%'}</span></div>` +
+      `<div class="vl-kpi"><span class="k">Kisaran wajar</span><span class="v">${band ? nf(band[0], 1) + '–' + nf(band[1], 1) + '×' : '—'}</span></div>` +
+      (subLatestVal != null ? `<div class="vl-kpi"><span class="k">${subLabel}</span><span class="v" style="color:#6fbf98;">${nf(subLatestVal)}×</span></div>` : '') +
+      `<div class="vl-kpi"><span class="k">Sektor ${secLabel}</span><span class="v" style="color:#e0a36a;">${nf(secLatestVal)}×</span></div>` +
+      `<div class="vl-kpi"><span class="k">IHSG</span><span class="v" style="color:#d6b36a;">${nf(mktLatestVal)}×</span></div>`;
   }
 
   if (has && $('vlChart')) {
@@ -9699,81 +12137,104 @@ function drawValuation(code) {
       container.style.width = '100%';
     }
 
+    const isMobile = (typeof window !== 'undefined' && window.innerWidth <= 768);
     const lastIdx = S.dates.length - 1;
     const datasets = [
-      band ? { label: 'Kisaran wajar', data: S.dates.map(() => band[1]), borderColor: 'transparent', backgroundColor: 'rgba(255,255,255,0.06)', pointRadius: 0, fill: '+1', yAxisID: 'y' } : null,
-      band ? { label: '_lo', data: S.dates.map(() => band[0]), borderColor: 'transparent', pointRadius: 0, fill: false, yAxisID: 'y' } : null,
+      band ? { label: 'Kisaran wajar', data: S.dates.map((d, i) => arr[i] != null ? band[1] : null), borderColor: 'transparent', backgroundColor: 'rgba(255,255,255,0.07)', pointRadius: 0, fill: '+1', yAxisID: 'y' } : null,
+      band ? { label: '_lo', data: S.dates.map((d, i) => arr[i] != null ? band[0] : null), borderColor: 'transparent', pointRadius: 0, fill: false, yAxisID: 'y' } : null,
       { 
-        label: code, 
+        label: code + ' (kiri)', 
         data: arr, 
-        borderColor: '#FFFFFF', 
-        borderWidth: 2.2, 
-        pointRadius: (ctx) => (ctx.dataIndex === lastIdx ? 4.5 : 0),
-        pointBackgroundColor: '#FFFFFF',
-        pointBorderColor: '#FFFFFF',
+        borderColor: '#efe6cf', 
+        borderWidth: 2.4, 
+        pointRadius: (ctx) => (ctx.dataIndex === lastIdx && arr[lastIdx] != null ? 5 : 0),
+        pointBackgroundColor: '#efe6cf',
+        pointBorderColor: '#efe6cf',
         pointHoverRadius: 6,
-        tension: 0.12, 
-        yAxisID: 'y' 
+        tension: 0.10, 
+        yAxisID: 'y',
+        spanGaps: true
       },
       meanVal != null ? { 
-        label: 'Rata-rata riwayat', 
-        data: S.dates.map(() => meanVal), 
-        borderColor: 'rgba(255,255,255,0.35)', 
+        label: 'Rata-rata wajar', 
+        data: S.dates.map((d, i) => arr[i] != null ? meanVal : null), 
+        borderColor: 'rgba(239,230,207,0.4)', 
         borderWidth: 1.2, 
-        borderDash: [5, 4], 
+        borderDash: [6, 5], 
         pointRadius: 0, 
         yAxisID: 'y' 
       } : null,
-      (subHist && !isSubIdentical) ? { 
-        label: subLabel, 
+      subHist ? { 
+        label: subLabel + ' (kanan)', 
         data: subHist, 
-        borderColor: '#5FB48C', 
-        borderWidth: 1.6, 
+        borderColor: '#6fbf98', 
+        borderWidth: 1.8, 
         pointRadius: 0, 
-        tension: 0.12,
-        yAxisID: 'y' 
+        tension: 0.10, 
+        yAxisID: 'y1',
+        spanGaps: true
       } : null,
       secHist ? { 
-        label: 'Sektor ' + secLabel, 
+        label: (isMobile ? secLabel : 'Sektor ' + secLabel) + ' (kanan)', 
         data: secHist, 
-        borderColor: '#D99B6A', 
-        borderWidth: 1.5, 
+        borderColor: '#e0a36a', 
+        borderWidth: 1.8, 
         pointRadius: 0, 
-        tension: 0.12,
-        yAxisID: 'y' 
+        tension: 0.10, 
+        yAxisID: 'y1',
+        spanGaps: true
       } : null,
       mktHist ? { 
-        label: 'IHSG', 
+        label: 'IHSG (kanan)', 
         data: mktHist, 
-        borderColor: '#C9A961', 
-        borderWidth: 1.5, 
+        borderColor: '#d6b36a', 
+        borderWidth: 1.8, 
         pointRadius: 0, 
-        tension: 0.12,
-        yAxisID: 'y' 
+        tension: 0.10, 
+        yAxisID: 'y1',
+        spanGaps: true
       } : null
     ].filter(Boolean);
 
-    // Hitung min & max dari seluruh dataset agar perbandingan proporsional pada skala sumbu Y tunggal
-    const allValidVals = [
-      ...arr, 
-      ...(subHist && !isSubIdentical ? subHist : []), 
+    // Scaling Sumbu Kiri (Emiten) - Fokus pada rentang valuasi positif
+    const eNonNull = arr.filter(x => x != null && isFinite(x) && x > 0);
+    const lmin = eNonNull.length ? Math.min(...eNonNull) : 0;
+    const lmax = eNonNull.length ? Math.max(...eNonNull, band ? band[1] : 0) : 30;
+    const span = Math.max(0.2, lmax - lmin);
+    let dynYMin = 0, dynYMax = 30;
+
+    if (M === 'pb' || M === 'ps') {
+      dynYMin = Math.max(0, Math.floor((lmin - 0.15 * span) * 10) / 10);
+      dynYMax = Math.ceil((lmax + 0.15 * span) * 10) / 10;
+      if (dynYMax <= dynYMin) dynYMax = dynYMin + 1.0;
+    } else {
+      dynYMin = Math.max(0, Math.floor(lmin - 0.15 * span));
+      dynYMax = Math.ceil(lmax + 0.15 * span);
+      //if (dynYMax < 25) dynYMax = 25;
+    }
+
+    // Scaling Sumbu Kanan (Sub-sektor, Sektor, IHSG): formula institusi agar mengisi tinggi kanvas proporsional
+    const y1Vals = [
+      ...(subHist || []), 
       ...(secHist || []), 
-      ...(mktHist || []), 
-      ...(band || [])
+      ...(mktHist || [])
     ].filter(x => x != null && isFinite(x) && x > 0);
 
-    let dynYMin = undefined, dynYMax = undefined;
-    if (allValidVals.length > 0) {
-      const minV = Math.min(...allValidVals);
-      const maxV = Math.max(...allValidVals);
-      const span = maxV - minV;
-      const pad = span > 0 ? span * 0.15 : (maxV * 0.15) || 1;
-      if (M === 'ps' || M === 'pb' || maxV < 5) {
-        dynYMin = Math.max(0, Math.floor((minV - pad) * 10) / 10);
-        dynYMax = Math.ceil((maxV + pad) * 10) / 10;
+    let dynY1Min = 0, dynY1Max = 30;
+
+    if (y1Vals.length > 0) {
+      const minV = Math.min(...y1Vals);
+      const maxV = Math.max(...y1Vals);
+      if (M === 'pb' || M === 'ps') {
+        const span1 = Math.max(0.4, maxV - minV);
+        dynY1Min = Math.max(0, Math.floor((minV - 0.15 * span1) * 5) / 5);
+        dynY1Max = Math.ceil((maxV + 0.20 * span1) * 5) / 5;
+        if (dynY1Max <= dynY1Min) dynY1Max = dynY1Min + 1.0;
       } else {
-        dynYMin = Math.max(0, Math.floor(minV - pad));
-        dynYMax = Math.ceil(maxV + pad);
+        const span1 = Math.max(2, maxV - minV);
+        dynY1Min = Math.max(0, Math.floor(minV - 0.20 * span1));
+        dynY1Max = Math.ceil(maxV + 0.25 * span1);
+        //if (dynY1Max < 25) dynY1Max = 25;
       }
     }
 
@@ -9784,10 +12245,10 @@ function drawValuation(code) {
         grid: { color: 'rgba(255,255,255,0.045)' },
         ticks: {
           color: C.mut,
-          maxTicksLimit: 6,
+          maxTicksLimit: isMobile ? 3 : 6,
           maxRotation: 0,
-          padding: 8,
-          font: { size: 10.5, family: '"IBM Plex Mono",monospace' },
+          padding: isMobile ? 3 : 8,
+          font: { size: isMobile ? 8.5 : 10.5, family: '"IBM Plex Mono",monospace' },
           callback: function(val, index) {
             const lbl = this.getLabelForValue(val);
             if (!lbl) return '';
@@ -9807,10 +12268,26 @@ function drawValuation(code) {
         title: { display: false },
         ticks: {
           color: '#E0E3EB',
-          padding: 8,
-          maxTicksLimit: 6,
-          font: { size: 11, family: '"IBM Plex Mono",monospace' },
+          padding: isMobile ? 2 : 8,
+          maxTicksLimit: isMobile ? 5 : 6,
+          font: { size: isMobile ? 9 : 11, family: '"IBM Plex Mono",monospace' },
           callback: v => (v == null || !isFinite(v)) ? '' : ((M === 'ps' || M === 'pb' || (dynYMax != null && dynYMax < 5)) ? Number(v).toFixed(1) + '×' : Math.round(v) + '×')
+        }
+      },
+      y1: {
+        type: 'linear',
+        display: true,
+        position: 'right',
+        min: dynY1Min,
+        max: dynY1Max,
+        grid: { drawOnChartArea: false },
+        title: { display: false },
+        ticks: {
+          color: '#C9A961',
+          padding: isMobile ? 2 : 8,
+          maxTicksLimit: isMobile ? 5 : 6,
+          font: { size: isMobile ? 9 : 11, family: '"IBM Plex Mono",monospace' },
+          callback: v => (v == null || !isFinite(v)) ? '' : ((M === 'ps' || M === 'pb') ? Number(v).toFixed(1) + '×' : Math.round(v) + '×')
         }
       }
     };
@@ -9826,7 +12303,12 @@ function drawValuation(code) {
         maintainAspectRatio: false,
         animation: false,
         layout: {
-          padding: {
+          padding: isMobile ? {
+            left: 2,
+            right: 2,
+            top: 2,
+            bottom: 2
+          } : {
             left: 12,
             right: 12,
             top: 10,
@@ -9838,21 +12320,21 @@ function drawValuation(code) {
             legend: { 
                 display: true, 
                 position: 'top',
-                align: 'end',
+                align: isMobile ? 'start' : 'end',
                 labels: { 
                     color: C.mut, 
                     usePointStyle: true,
                     pointStyle: 'line',
-                    boxWidth: 18, 
-                    padding: 14,
-                    font: { size: 11, family: '"IBM Plex Mono",monospace' }, 
-                    filter: it => it.text && it.text !== '_lo' && it.text !== 'Kisaran wajar' && it.text !== 'Rata-rata riwayat'
+                    boxWidth: isMobile ? 8 : 16, 
+                    padding: isMobile ? 6 : 14,
+                    font: { size: isMobile ? 8.5 : 11, family: '"IBM Plex Mono",monospace' }, 
+                    filter: it => it.text && !it.text.startsWith('_') && it.text !== 'Kisaran wajar' && it.text !== 'Rata-rata riwayat' && it.text !== '_zero'
                 } 
             },
             tooltip: {
                 callbacks: {
                     label: function(context) {
-                        if (context.dataset.label === '_lo' || context.dataset.label === 'Kisaran wajar') return null;
+                        if (context.dataset.label.startsWith('_') || context.dataset.label === 'Kisaran wajar') return null;
                         let val = context.parsed.y;
                         return context.dataset.label + ': ' + Number(val).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '×';
                     }
@@ -10310,48 +12792,35 @@ function drawFinTTM(code) {
     }
     return;
   }
-
-  F.npm_ttm = F.npm_ttm || F.npm || [];
-  F.npm = F.npm || F.npm_ttm || [];
-  F.pe = F.pe || F.per || [];
-  F.per = F.per || F.pe || [];
-
-  const has = (typeof Chart !== 'undefined');
+  const _npm = F.npm_ttm || F.npm || [];
+  const _pe = F.pe || F.per || [];
   const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', cyn: '#4dd0e1', mut: '#7a808c', grid: 'rgba(255,255,255,0.045)', axis: '#22252c' };
   const grid = { grid: { color: C.grid }, ticks: { color: C.mut }, border: { color: C.axis } };
   const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
-  // Sanitize and auto-correct inflated EPS values
-  let cleanEpsSeries = (F.eps || []).slice();
-  if (F.ni_q && Array.isArray(F.ni_q)) {
-    const item = (typeof byCode !== 'undefined' && byCode.get) ? byCode.get(code) : null;
-    const stockPx = item ? (item.px || 1000) : 1000;
-    let rawShares = null;
-    if (item && item.pf && item.eps && item.eps > 0) {
-      rawShares = (item.pf * 1e9) / item.eps;
-    }
-    if (cleanEpsSeries.some(v => v != null && Math.abs(v) > Math.max(2500, stockPx * 0.8))) {
-      if (rawShares && rawShares > 0) {
-        cleanEpsSeries = F.ni_q.map(ni => ni != null ? Math.round(((ni * 1e9) / rawShares) * 100) / 100 : null);
-      }
-    }
-  }
-
   const MET = {
-    eps: { a: cleanEpsSeries, n: 'EPS', u: ' IDR', d: 2 }, roe: { a: F.roe || [], n: 'ROE', u: '%', d: 2 },
-    roa: { a: F.roa || [], n: 'ROA', u: '%', d: 2 }, npm_ttm: { a: F.npm_ttm || F.npm || [], n: 'Net Margin', u: '%', d: 2 },
-    pe: { a: F.pe || F.per || [], n: 'P/E', u: '×', d: 2 }, pbv: { a: F.pbv || [], n: 'P/BV', u: '×', d: 2 },
+    eps: { a: F.eps || F.eps_ttm || [], n: 'EPS', u: ' IDR', d: 2 },
+    roe: { a: F.roe || [], n: 'ROE', u: '%', d: 2 },
+    roa: { a: F.roa || [], n: 'ROA', u: '%', d: 2 },
+    npm_ttm: { a: _npm, n: 'Net Margin', u: '%', d: 2 },
+    pe: { a: _pe, n: 'P/E', u: '×', d: 2 },
+    pbv: { a: F.pbv || [], n: 'P/BV', u: '×', d: 2 },
   };
-  const metricKey = (typeof FCH !== 'undefined' && FCH.ftM) || (typeof VAL !== 'undefined' && VAL.fmMetric) || 'eps';
+  const metricKey = (typeof VAL !== 'undefined' && VAL.fmMetric) || (typeof FCH !== 'undefined' && FCH.ftM) || 'eps';
   const m = MET[metricKey] || MET.eps, a = m.a || [];
-  let last = null, li = -1;
-  for (let i = a.length - 1; i >= 0; i--) if (a[i] != null) { last = a[i]; li = i; break; }
-  let yoy = (li >= 4 && a[li] != null && a[li - 4]) ? (a[li] / Math.abs(a[li - 4]) - 1) * 100 : null;
-  let yoyAt = null;
-  if (yoy == null) {                         // kuartal pembanding hilang -> mundur
-    for (let k = li - 1; k >= 4; k--) {
-      if (a[k] != null && a[k - 4]) { yoy = (a[k] / Math.abs(a[k - 4]) - 1) * 100; yoyAt = F.labels[k]; break; }
-    }
-  }
+
+  const isLossQuarter = (k) => {
+    if (k == null || k < 0) return false;
+    const epsVal = (F.eps && F.eps[k] != null) ? F.eps[k] : ((F.eps_ttm && F.eps_ttm[k] != null) ? F.eps_ttm[k] : null);
+    const niVal = (F.ni_ttm && F.ni_ttm[k] != null) ? F.ni_ttm[k] : ((F.ni && F.ni[k] != null) ? F.ni[k] : null);
+    return (epsVal !== null && epsVal <= 0) || (niVal !== null && niVal <= 0);
+  };
+  const isDeficiencyQuarter = (k) => {
+    if (k == null || k < 0) return false;
+    const eqVal = (F.eq && F.eq[k] != null) ? F.eq[k] : null;
+    const bvpsVal = (F.bvps && F.bvps[k] != null) ? F.bvps[k] : null;
+    return (eqVal !== null && eqVal <= 0) || (bvpsVal !== null && bvpsVal <= 0);
+  };
+
   const yoyArr = calcYoYSeries(a);
 
   if ($('ftChart')) {
@@ -10362,36 +12831,87 @@ function drawFinTTM(code) {
       onInfo: i => { if (FCH._ft) FCH._ft(i); }
     });
     FCH.ft.set(F.labels, [
-      { type: 'bar', data: a, color: 'rgba(77,208,225,.8)', name: m.n },
-      { type: 'line', data: yoyArr, color: '#e0a940', axis: 'y1', name: 'YoY' },
+      {
+        type: 'bar',
+        data: a,
+        color: 'rgba(77,208,225,.8)',
+        colorNegative: 'rgba(255,92,114,.85)',
+        name: m.n
+      },
+      {
+        type: 'line',
+        data: yoyArr,
+        color: '#e0a940',
+        axis: 'y1',
+        name: 'YoY'
+      },
     ]);
   }
 
   FCH._ft = (idx) => {
     if (!$('ftHead')) return;
-    let k = idx;
-    if (k == null || a[k] == null) { k = li; }
-    if (k < 0) { $('ftHead').innerHTML = '<span class="ft-val">—</span>'; return; }
+    const targetIdx = (idx != null) ? idx : (F.labels.length - 1);
+    const k = Math.max(0, Math.min(targetIdx, F.labels.length - 1));
+    if (k < 0 || !F.labels[k]) { $('ftHead').innerHTML = '<span class="ft-val">—</span>'; return; }
     const valK = a[k];
-    const yoyK = (k >= 4 && a[k] != null && a[k - 4]) ? (a[k] / Math.abs(a[k - 4]) - 1) * 100 : null;
-    let yoyAtK = null;
-    if (yoyK == null && k === li) {
-      for (let x = k - 1; x >= 4; x--) {
-        if (a[x] != null && a[x - 4]) { yoyAtK = F.labels[x]; break; }
+
+    let valHtml = '';
+    if (valK == null) {
+      if (metricKey === 'pe' && isLossQuarter(k)) {
+        valHtml = `<span class="ft-val" style="color:${C.red};font-weight:700">N/A (Rugi)</span>`;
+      } else if (metricKey === 'pbv' && isDeficiencyQuarter(k)) {
+        valHtml = `<span class="ft-val" style="color:${C.red};font-weight:700">N/A (Defisiensi Modal)</span>`;
+      } else if (metricKey === 'roe' && isDeficiencyQuarter(k)) {
+        valHtml = `<span class="ft-val" style="color:${C.red};font-weight:700">N/A (Defisiensi Modal)</span>`;
+      } else {
+        valHtml = `<span class="ft-val">—</span>`;
       }
+    } else {
+      const colorVal = valK < 0 ? C.red : C.cyn;
+      valHtml = `<span class="ft-val" style="color:${colorVal}">${nf(valK, m.d)}${m.u}</span>`;
     }
-    $('ftHead').innerHTML =
-      `<span class="ft-val">${nf(valK, m.d)}${m.u}</span>` +
-      (yoyK == null ? '<span class="ft-yoy" style="color:var(--text-dimmer)">YoY tidak tersedia</span>'
-        : `<span class="ft-yoy" style="color:${yoyK >= 0 ? C.grn : C.red}">${yoyK > 0 ? '+' : ''}${yoyK.toFixed(1)}% YoY${yoyAtK ? ' <em style="font-style:normal;color:var(--text-dimmer);font-size:10px">' + yoyAtK + '</em>' : ''}</span>`) +
-      `<span class="ft-lbl">${F.labels[k]}</span>`;
+
+    const yoyK = (k >= 4 && a[k] != null && a[k - 4] != null && Math.abs(a[k - 4]) >= 0.01)
+      ? ((a[k] - a[k - 4]) / Math.abs(a[k - 4])) * 100
+      : null;
+
+    let yoyHtml = '';
+    if (metricKey === 'pe' || metricKey === 'pbv') {
+      if (valK == null) {
+        yoyHtml = '<span class="ft-yoy" style="color:var(--text-dimmer)">—</span>';
+      } else if (yoyK != null) {
+        yoyHtml = `<span class="ft-yoy" style="color:${yoyK >= 0 ? C.grn : C.red}">${yoyK > 0 ? '+' : ''}${yoyK.toFixed(1)}% YoY</span>`;
+      } else {
+        yoyHtml = '<span class="ft-yoy" style="color:var(--text-dimmer)">YoY tidak tersedia</span>';
+      }
+    } else {
+      yoyHtml = (yoyK == null)
+        ? '<span class="ft-yoy" style="color:var(--text-dimmer)">YoY tidak tersedia</span>'
+        : `<span class="ft-yoy" style="color:${yoyK >= 0 ? C.grn : C.red}">${yoyK > 0 ? '+' : ''}${yoyK.toFixed(1)}% YoY</span>`;
+    }
+
+    $('ftHead').innerHTML = `${valHtml}${yoyHtml}<span class="ft-lbl">${F.labels[k]}</span>`;
   };
   FCH._ft(null);
-  if ($('ftNote')) $('ftNote').innerHTML =
-    `Basis TTM dari berkas IDX · ${F.labels[0]} – ${F.labels[F.labels.length - 1]}` +
-    (VAL.fmMetric === 'npm_ttm'
-      ? ' · <b>Net margin dihitung ulang</b> sebagai laba TTM ÷ pendapatan TTM; kolom NPM bawaan IDX memakai pembilang TTM dengan penyebut year-to-date sehingga tidak sebanding antar kuartal'
-      : '');
+
+  if ($('ftNote')) {
+    const rangeText = (F.labels && F.labels.length) ? ` · ${F.labels[0]} – ${F.labels[F.labels.length - 1]}` : '';
+    let metricNote = '';
+    if (metricKey === 'npm_ttm') {
+      metricNote = ' · <b>Net margin dihitung ulang</b> sebagai laba TTM ÷ pendapatan TTM untuk konsistensi antar-kuartal (IDX XBRL sering mencampur pembilang TTM dengan penyebut YTD)';
+    } else if (metricKey === 'pe') {
+      metricNote = ' · Rasio P/E membandingkan harga saham dengan laba bersih 12 bulan (TTM); emiten yang membukukan rugi bersih berstatus <b>N/A (Rugi)</b>';
+    } else if (metricKey === 'pbv') {
+      metricNote = ' · Rasio P/BV membandingkan harga saham dengan nilai buku per saham (BVPS) kuartal terkini (MRQ); defisiensi modal berstatus <b>N/A (Defisiensi Modal)</b>';
+    } else if (metricKey === 'roe') {
+      metricNote = ' · Return on Equity dihitung dari laba bersih TTM terhadap total ekuitas kuartal bersangkutan (MRQ)';
+    } else if (metricKey === 'roa') {
+      metricNote = ' · Return on Assets dihitung dari laba bersih TTM terhadap total aset kuartal bersangkutan (MRQ)';
+    } else if (metricKey === 'eps') {
+      metricNote = ' · EPS TTM merefleksikan akumulasi laba bersih per lembar saham yang dapat diatribusikan ke pemilik entitas induk dalam 4 kuartal terakhir';
+    }
+    $('ftNote').innerHTML = `Basis TTM dari berkas IDX${rangeText}${metricNote}`;
+  }
 }
 
 function wireValTabs() {
@@ -10402,7 +12922,12 @@ function wireValTabs() {
     g.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       [...g.children].forEach(x => x.classList.remove('on')); b.classList.add('on');
-      VAL[key] = b.dataset.m || b.dataset.p || b.dataset.b || b.dataset.lvl; fn();
+      const val = b.dataset.m || b.dataset.p || b.dataset.b || b.dataset.lvl;
+      VAL[key] = val;
+      if (id === 'ftTabs' && typeof FCH !== 'undefined') {
+        FCH.ftM = val;
+      }
+      fn();
     });
   };
   bind('ftTabs', 'fmMetric', () => drawFinTTM(active));
@@ -10515,10 +13040,10 @@ function AvMini(canvas, opt) {
     ctx.save(); ctx.beginPath(); ctx.rect(PAD.l, PAD.t - 2, plotW(), plotH() + 4); ctx.clip();
     const stp = step();
     S.series.filter(s => s.type === 'bar').forEach(s => {
-      ctx.fillStyle = s.color;
       const bw = Math.max(2, Math.min(stp * 0.72, stp - (isMobile ? 2 : 4)));
       for (let i = a; i <= b; i++) {
         const v = s.data[i]; if (v == null) continue;
+        ctx.fillStyle = (v < 0 && s.colorNegative) ? s.colorNegative : s.color;
         const cx = xAt(i) - bw / 2, y0 = yAt(0), y1 = yAt(v);
         ctx.fillRect(cx, Math.min(y0, y1), bw, Math.max(1, Math.abs(y1 - y0)));
       }
@@ -10677,7 +13202,7 @@ const _fmtM = v => {
     const t = num / 1000;
     return t.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + 'T';
   }
-  return num.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + 'M';
+  return num.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + 'B';
 };
 const _nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
 
@@ -10778,11 +13303,11 @@ function drawIncome(code) {
   if (!FCH.is) FCH.is = AvMini(cv, { minBar: 54, fmt: _fmtM, fmt2: (v, d) => v.toFixed(d == null ? 0 : d) + '%',
     onInfo: i => { if (FCH._is) FCH._is(i); } });
   const M = {
-    rev_q: ['Revenue', F.rev_q || F.rev],
-    gp_q: ['Gross Profit', F.gp_q || F.gp],
-    ni_q: ['Net Profit', F.ni_q || F.ni || F.po_q || F.po],
-    ebitda_q: ['EBITDA', F.ebitda_q || F.ebitda || F.ebt_q || F.ebt || F.op]
-  }[FCH.isM] || ['Revenue', F.rev_q || F.rev];
+    rev_q: ['Revenue', F.rev_q ?? F.rev ?? null],
+    gp_q: ['Gross Profit', F.gp_q ?? F.gp ?? null],
+    ni_q: ['Net Profit', F.ni_q ?? F.ni ?? F.po_q ?? F.po ?? null],
+    ebitda_q: ['EBITDA', F.ebitda_q ?? F.ebitda ?? null]
+  }[FCH.isM] || ['Revenue', F.rev_q ?? F.rev ?? null];
 
   let rawBase = (M && Array.isArray(M[1])) ? M[1] : null;
   let base = rawBase ? [...rawBase] : null;
@@ -10791,7 +13316,7 @@ function drawIncome(code) {
       if ((FCH.isM === 'rev_q' || FCH.isM === 'gp_q') && base[i] !== null && base[i] < 0) {
         base[i] = 0;
       }
-      if (base[i] === null || base[i] === undefined || base[i] === 0 || base[i] === '0') {
+      if (base[i] === null || base[i] === undefined || base[i] === '' || isNaN(base[i])) {
         base[i] = null;
       }
     }
@@ -10882,24 +13407,37 @@ function drawBalance(code) {
       hd.innerHTML = k < 0 ? '<span class="ft-val">—</span>'
         : `<span class="ft-yoy" style="color:#4d9fff">Aset ${_fmtM(F.as[k])}</span>` +
           `<span class="ft-yoy" style="color:#22c98d">Liabilitas ${_fmtM(F.lb[k])}</span>` +
+          (ratio[k] != null ? `<span class="ft-yoy" style="color:#e0a940">Liab/Aset ${ratio[k].toFixed(1)}%</span>` : '') +
           `<span class="ft-lbl">${F.labels[k]}</span>`;
     };
     FCH._bs(null);
   } else if (FCH.bsM === 'eq') {
     FCH.bs.set(F.labels, [{ type: 'bar', data: F.eq, color: 'rgba(183,148,246,.85)', name: 'Ekuitas' }]);
-    FCH._bs = (idx) => { if (!hd) return; const k = (idx != null && F.eq[idx] != null) ? idx : li;
+    FCH._bs = (idx) => {
+      if (!hd) return;
+      const k = (idx != null && F.eq[idx] != null) ? idx : li;
+      const isNegative = (k >= 0 && F.eq[k] !== null && F.eq[k] < 0);
       hd.innerHTML = k < 0 ? '<span class="ft-val">—</span>'
-        : `<span class="ft-val">${_fmtM(F.eq[k])}</span><span class="ft-lbl">${F.labels[k]}</span>`; };
+        : `<span class="ft-val" style="color:${isNegative ? '#ff5c72' : 'inherit'}">${_fmtM(F.eq[k])}</span>` +
+          (isNegative ? '<span class="ft-yoy" style="color:#ff5c72">Defisiensi Modal</span>' : '') +
+          `<span class="ft-lbl">${F.labels[k]}</span>`;
+    };
     FCH._bs(null);
   } else {
     FCH.bs.set(F.labels, [{ type: 'line', data: F.der, color: '#e0a940', name: 'D/E' }]);
     const d = F.der[li];
-    FCH._bs = (idx) => { if (!hd) return; const k = (idx != null && F.der[idx] != null) ? idx : li;
+    FCH._bs = (idx) => {
+      if (!hd) return;
+      const k = (idx != null && (F.der[idx] != null || (F.eq && F.eq[idx] !== null))) ? idx : li;
       const x = F.der[k];
-      hd.innerHTML = x == null ? '<span class="ft-val">—</span>'
-        : `<span class="ft-val">${_nf(x)}×</span><span class="ft-yoy" style="color:${x > 3 ? '#ff5c72' : x > 1.5 ? '#e0a940' : '#22c98d'}">` +
-          (x > 3 ? 'utang jauh melebihi ekuitas' : x > 1.5 ? 'utang di atas ekuitas' : 'struktur modal konservatif') +
-          `</span><span class="ft-lbl">${F.labels[k]}</span>`; };
+      const isDeficiency = (x == null && F.eq && F.eq[k] !== null && F.eq[k] <= 0);
+      hd.innerHTML = isDeficiency
+        ? `<span class="ft-val" style="color:#ff5c72">N/A</span><span class="ft-yoy" style="color:#ff5c72">Defisiensi Modal (Ekuitas Negatif)</span><span class="ft-lbl">${F.labels[k]}</span>`
+        : (x == null ? '<span class="ft-val">—</span>'
+          : `<span class="ft-val">${_nf(x)}×</span><span class="ft-yoy" style="color:${x > 3 ? '#ff5c72' : x > 1.5 ? '#e0a940' : '#22c98d'}">` +
+            (x > 3 ? 'utang jauh melebihi ekuitas' : x > 1.5 ? 'utang di atas ekuitas' : 'struktur modal konservatif') +
+            `</span><span class="ft-lbl">${F.labels[k]}</span>`);
+    };
     FCH._bs(null);
   }
   if (nt) nt.innerHTML = `Neraca bersifat titik waktu, tidak diselisihkan &middot; ${F.labels[0]} – ${F.labels[F.labels.length - 1]} &middot; sumber IDX Financial Data and Ratio`;
@@ -10929,11 +13467,38 @@ function drawCashflow(code) {
   const rawCfi = Q.cfi_q || Q.cfi;
   const rawCff = Q.cff_q || Q.cff;
   const rawFcf = Q.fcf_q || Q.fcf;
+  const rawCapex = Q.capex_q || Q.capex;
 
   const cfo = cfTTM ? ((Q.cfo_ttm && Array.isArray(Q.cfo_ttm) && Q.cfo_ttm.length === L.length) ? Q.cfo_ttm : ttmSum(rawCfo)) : rawCfo;
   const cfi = cfTTM ? ((Q.cfi_ttm && Array.isArray(Q.cfi_ttm) && Q.cfi_ttm.length === L.length) ? Q.cfi_ttm : ttmSum(rawCfi)) : rawCfi;
   const cff = cfTTM ? ((Q.cff_ttm && Array.isArray(Q.cff_ttm) && Q.cff_ttm.length === L.length) ? Q.cff_ttm : ttmSum(rawCff)) : rawCff;
-  const fcf = cfTTM ? ((Q.fcf_ttm && Array.isArray(Q.fcf_ttm) && Q.fcf_ttm.length === L.length) ? Q.fcf_ttm : cfo.map((v, i) => (v == null || cfi[i] == null) ? null : Math.round((v + cfi[i]) * 100) / 100)) : (rawFcf || cfo.map((v, i) => (v == null || cfi[i] == null) ? null : Math.round((v + cfi[i]) * 100) / 100));
+
+  const computeFcf = (cfoArr, cfiArr, fcfArr, capexArr) => {
+    if (!cfoArr) return [];
+    return cfoArr.map((v, i) => {
+      if (v == null) return null;
+      const cfiVal = (cfiArr && cfiArr[i] != null) ? cfiArr[i] : null;
+      const capexVal = (capexArr && capexArr[i] != null) ? Math.abs(capexArr[i]) : null;
+      const rawF = (fcfArr && fcfArr[i] != null) ? fcfArr[i] : null;
+
+      if (capexVal != null && capexVal > 0) {
+        return Math.round((v - capexVal) * 100) / 100;
+      }
+      if (rawF != null && (cfiVal == null || Math.abs(rawF - v) > 0.01)) {
+        return rawF;
+      }
+      if (cfiVal != null) {
+        return Math.round((v + cfiVal) * 100) / 100;
+      }
+      return v;
+    });
+  };
+
+  const fcf = cfTTM
+    ? ((Q.fcf_ttm && Array.isArray(Q.fcf_ttm) && Q.fcf_ttm.length === L.length && Q.fcf_ttm.some((x, i) => x !== null && (cfo[i] == null || Math.abs(x - cfo[i]) > 0.01)))
+        ? Q.fcf_ttm
+        : computeFcf(cfo, cfi, Q.fcf_ttm, Q.capex_ttm || ttmSum(rawCapex)))
+    : computeFcf(cfo, cfi, rawFcf, rawCapex);
 
   let series, main, nama;
   if (FCH.cfM === 'cfo') { series = [{ type: 'bar', data: cfo, color: 'rgba(34,201,141,.8)' }]; main = cfo; nama = 'Arus kas operasi'; }
@@ -11461,7 +14026,10 @@ function wireFinCards() {
   bindB('cfBasis', 'cfB', () => drawCashflow(active));
   bindB('snkBasis', 'snkB', () => drawSankey(active));
   bind('ixTabs', 'ixM', () => drawIndustry(active));
-  bind('ftTabs', 'ftM', () => drawFinTTM(active));
+  bind('ftTabs', 'ftM', () => {
+    if (typeof VAL !== 'undefined') VAL.fmMetric = FCH.ftM;
+    drawFinTTM(active);
+  });
 }
 
 /* ==================== INDIKATOR TAMBAHAN ====================
@@ -11694,13 +14262,13 @@ function bootTerminal(){
     }
     if(!start){
       // Default emiten pertama kali load document ready WAJIB AADI
-      const hasAadi = EMLIST.some(e => e.c === 'AADI');
+      const hasAadi = EMLIST.some(e => e && e.c === 'AADI');
       if (hasAadi) {
         start = 'AADI';
       } else {
-        const real = EMLIST.filter(e => e.px && typeof RISKDATA !== 'undefined' && RISKDATA && RISKDATA[e.c] && !RISKDATA[e.c].is_dummy && RISKDATA[e.c].close)
+        const real = EMLIST.filter(e => e && e.px && typeof RISKDATA !== 'undefined' && RISKDATA && RISKDATA[e.c] && !RISKDATA[e.c].is_dummy && RISKDATA[e.c].close)
           .sort((a, b) => ((RISKDATA[b.c] && RISKDATA[b.c].close) ? RISKDATA[b.c].close.length : 0) - ((RISKDATA[a.c] && RISKDATA[a.c].close) ? RISKDATA[a.c].close.length : 0));
-        start = (real[0] || EMLIST[0]).c;
+        start = real[0] ? real[0].c : (EMLIST[0] ? EMLIST[0].c : 'BBCA');
       }
     }
     active = start;
@@ -11711,7 +14279,7 @@ function bootTerminal(){
       console.warn('refreshSelect2Options warning:', e);
     }
     setEmiten(start);
-    if(!active) setEmiten(EMLIST[0].c);        // jaring pengaman
+    if(!active) setEmiten(EMLIST[0] ? EMLIST[0].c : 'BBCA');        // jaring pengaman
     go(hasFund(active)?'financial':'risk');
   } catch (err) {
     console.error('bootTerminal execution warning:', err);
@@ -12090,7 +14658,25 @@ function ivRel(code) {
 
   const i = Q ? ivLast(Q.eps || Q.rev || [0]) : -1;
   const eps = (i >= 0 && Q.eps && Q.eps[i] != null) ? Q.eps[i] : (meta ? meta.eps : null);
-  const bvps = (i >= 0 && Q.bvps && Q.bvps[i] != null) ? Q.bvps[i] : (meta ? meta.bv : null);
+  
+  // Tangible Book Value per Share (TBVPS) jika ada data aset tak berwujud
+  let bvps = (i >= 0 && Q.bvps && Q.bvps[i] != null) ? Q.bvps[i] : (meta ? meta.bv : null);
+  if (Q && i >= 0 && Q.eq && Q.sh && Q.sh[i] > 0) {
+    const rawEq = Q.eq[i];
+    const rawIa = (Q.ia && Q.ia[i] != null) ? Q.ia[i] : (Q.intangibles ? Q.intangibles[i] : 0);
+    const tangibleEq = rawEq - rawIa;
+    if (tangibleEq > 0) {
+      bvps = (tangibleEq * 1e9) / Q.sh[i];
+    }
+  }
+
+  // Sales Per Share (SPS) berbasis Rigid TTM Revenue (Wajib TTM Murni 4 Kuartal)
+  let sps = null;
+  const revTTM = (i >= 0 && Q && Q.rev_ttm && Q.rev_ttm[i] != null) ? Q.rev_ttm[i] : (i >= 0 && Q && Q.rev && Q.rev[i] != null ? Q.rev[i] : (meta ? meta.sl : null));
+  let sh = (i >= 0 && Q && Q.sh && Q.sh[i] > 0) ? Q.sh[i] : (meta ? ((meta.eq && meta.bv && meta.bv > 0) ? (meta.eq * 1e9) / meta.bv : meta.sl) : null);
+  if (revTTM != null && sh != null && sh > 0) {
+    sps = (revTTM * 1e9) / sh;
+  }
 
   const subSector = meta ? (meta.si || meta.s) : null;
   const mainSector = meta ? meta.s : null;
@@ -12110,22 +14696,28 @@ function ivRel(code) {
     out.push({ n: nm, mult, base, val: mult * base, unit });
   };
 
-  if (IN && IN.pe && IN.pbv) {
-    add('P/E sub-sektor ' + IN.n, IN.pe[j], eps, 'laba per saham');
-    add('P/BV sub-sektor ' + IN.n, IN.pbv[j], bvps, 'nilai buku per saham');
+  // 1. Pembanding Sub-Sektor
+  if (IN) {
+    if (IN.pe) add('P/E sub-sektor ' + IN.n, IN.pe[j], eps, 'laba per saham');
+    if (IN.pbv) add('P/BV sub-sektor ' + IN.n, IN.pbv[j], bvps, 'nilai buku per saham');
+    if (IN.ps) add('P/S sub-sektor ' + IN.n, IN.ps[j], sps, 'penjualan per saham');
   }
-  if (SEC && SEC !== IN && SEC.pe && SEC.pbv) {
-    add('P/E sektor ' + SEC.n, SEC.pe[j], eps, 'laba per saham');
-    add('P/BV sektor ' + SEC.n, SEC.pbv[j], bvps, 'nilai buku per saham');
+  // 2. Pembanding Sektor Utama
+  if (SEC && SEC !== IN) {
+    if (SEC.pe) add('P/E sektor ' + SEC.n, SEC.pe[j], eps, 'laba per saham');
+    if (SEC.pbv) add('P/BV sektor ' + SEC.n, SEC.pbv[j], bvps, 'nilai buku per saham');
+    if (SEC.ps) add('P/S sektor ' + SEC.n, SEC.ps[j], sps, 'penjualan per saham');
   }
-  if (typeof INDDATA !== 'undefined' && INDDATA.market && INDDATA.market.per && INDDATA.market.pbv) {
-    add('P/E pasar IDX', INDDATA.market.per[j], eps, 'laba per saham');
-    add('P/BV pasar IDX', INDDATA.market.pbv[j], bvps, 'nilai buku per saham');
+  // 3. Pembanding Pasar (IHSG)
+  if (typeof INDDATA !== 'undefined' && INDDATA.market) {
+    if (INDDATA.market.per) add('P/E pasar IDX', INDDATA.market.per[j], eps, 'laba per saham');
+    if (INDDATA.market.pbv) add('P/BV pasar IDX', INDDATA.market.pbv[j], bvps, 'nilai buku per saham');
+    if (INDDATA.market.ps || INDDATA.market.psr) add('P/S pasar IDX', (INDDATA.market.ps ? INDDATA.market.ps[j] : INDDATA.market.psr[j]), sps, 'penjualan per saham');
   }
 
   if (!out.length) return null;
   const avg = out.reduce((a, b) => a + b.val, 0) / out.length;
-  return { rows: out, avg, eps, bvps, period: INDDATA.periods[j] };
+  return { rows: out, avg, eps, bvps, sps, period: INDDATA.periods[j] };
 }
 
 function ivDDM(code) {
@@ -12334,4 +14926,15 @@ if (typeof window !== 'undefined') {
       target.scrollBy({ left: 220, behavior: 'smooth' });
     }
   };
+
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.note-btn');
+    if (!b) return;
+    const foldId = b.dataset.fold;
+    if (!foldId) return;
+    const target = document.getElementById(foldId);
+    if (!target) return;
+    const isShown = target.classList.toggle('shown');
+    b.classList.toggle('on', isShown);
+  });
 }

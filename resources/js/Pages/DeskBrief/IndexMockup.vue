@@ -454,7 +454,7 @@ function sectorBg(change) {
     <div class="macros">
       <div class="macro" v-for="m in brief.macroCards" :key="m.title">
         <div class="l">
-          <div class="k"><span class="ic"></span>{{ m.title }} &middot; {{ m.status }}</div>
+          <div class="k"><span class="ic"></span>{{ $formatEditorialTitle(m.title) }} &middot; {{ m.status }}</div>
           <div class="s">{{ m.desc }}</div>
         </div>
         <div class="v">{{ m.value }}</div>

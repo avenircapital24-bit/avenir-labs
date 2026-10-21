@@ -16,11 +16,14 @@ use App\Http\Controllers\SitemapController;
 
 // SEO & Legal Routes
 Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
+Route::get('/sitemap-{type}.xml', [SitemapController::class, 'section'])->where('type', '[a-zA-Z0-9_-]+')->name('sitemap.section');
 Route::get('/og-thumb', [\App\Http\Controllers\OgImageController::class, 'show'])->name('og.thumb');
 Route::get('/privacy-policy', [HomeController::class, 'privacyPolicy'])->name('privacy-policy');
 Route::get('/syarat-penggunaan', [HomeController::class, 'syaratPenggunaan'])->name('syarat-penggunaan');
 Route::get('/disclaimer', [HomeController::class, 'disclaimer'])->name('disclaimer');
 Route::get('/kode-etik-analis', [HomeController::class, 'kodeEtikAnalis'])->name('kode-etik-analis');
+Route::get('/kontak', [HomeController::class, 'kontak'])->name('kontak');
+Route::get('/contact', fn() => redirect()->route('kontak', [], 301))->name('contact.alias');
 Route::get('/webmail', function () {
     return redirect('https://researchavenir.com/webmail/');
 })->name('webmail');
@@ -45,6 +48,7 @@ Route::get('/artikel/{slug}', [HomeController::class, 'artikelDetail'])->name('a
 Route::get('/news', [HomeController::class, 'news'])->name('news');
 Route::get('/news/{slug}', [HomeController::class, 'newsDetail'])->name('news.detail');
 Route::get('/api/market-chart/{symbol}', [HomeController::class, 'marketChartApi'])->name('api.market-chart');
+Route::get('/api/emiten/{symbol}/financials', [\App\Http\Controllers\DeskBriefController::class, 'emitenFinancials'])->name('api.emiten.financials');
 // Legacy /market URL 301 Redirect to Avenir Terminal
 Route::get('/market', function (\Illuminate\Http\Request $request) {
     $sym = $request->query('search', $request->query('symbol', $request->query('s', $request->query('ticker', $request->query('code', $request->query('q', ''))))));
@@ -84,7 +88,6 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware(['verified', 'premium:desk_brief'])->group(function () {
         Route::get('/desk-brief', [\App\Http\Controllers\DeskBriefController::class, 'index'])->name('desk-brief.index');
         Route::get('/desk-brief/what-changed', [\App\Http\Controllers\DeskBriefController::class, 'whatChanged'])->name('desk-brief.what-changed');
-        Route::get('/api/emiten/{symbol}/financials', [\App\Http\Controllers\DeskBriefController::class, 'emitenFinancials'])->name('api.emiten.financials');
     });
     Route::middleware(['verified', 'premium:ownership'])->group(function () {
         Route::get('/desk-brief/ownership-intelligence', [\App\Http\Controllers\DeskBriefController::class, 'ownership'])->name('desk-brief.ownership');
@@ -172,6 +175,9 @@ Route::get('/js/avenir-terminal-data-extended.js', function () {
 Route::get('/api/terminal/realtime-chart/{symbol}', [\App\Http\Controllers\DeskBriefController::class, 'realtimeChart'])
     ->middleware(['auth', 'verified', 'premium:terminal'])
     ->name('terminal.realtime-chart');
+
+Route::get('/api/terminal/flow-sme/{symbol}', [\App\Http\Controllers\Api\AvenirTerminalFlowController::class, 'show'])
+    ->name('terminal.flow-sme');
 
 // Market Tickers API for News Marquee
 Route::get('/api/market-tickers', [\App\Http\Controllers\EmitenHubController::class, 'tickers'])->name('emiten.tickers');
@@ -366,11 +372,14 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/eod-uploads/broker-emiten-detail/{code}', [\App\Http\Controllers\Admin\EodUploadController::class, 'brokerEmitenDetail'])->name('eod-uploads.broker-emiten-detail');
         Route::delete('/eod-uploads/broker-delete', [\App\Http\Controllers\Admin\EodUploadController::class, 'brokerSummaryDelete'])->name('eod-uploads.broker-delete');
         Route::post('/eod-uploads/sync-broker-api', [\App\Http\Controllers\Admin\EodUploadController::class, 'syncBrokerFromApi'])->name('eod-uploads.sync-broker-api');
+        Route::post('/eod-uploads/estimate-broker-tokens', [\App\Http\Controllers\Admin\EodUploadController::class, 'estimateBrokerTokens'])->name('eod-uploads.estimate-broker-tokens');
 
         // Financial Ratios Uploads & Sectors API Sync
         Route::get('/financial-ratios', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'index'])->name('financial-ratios.index');
+        Route::get('/financial-ratios/export-missing', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'exportMissing'])->name('financial-ratios.export-missing');
         Route::post('/financial-ratios', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'store'])->name('financial-ratios.store');
-        Route::delete('/financial-ratios/{id}', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'destroy'])->name('financial-ratios.destroy');
+        Route::post('/financial-ratios/{id}/retry', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'retry'])->name('financial-ratios.retry');
+        Route::post('/financial-ratios/retry-all-failed', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'retryAllFailed'])->name('financial-ratios.retry-all-failed');
         Route::post('/financial-ratios/sectors-sync', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'syncSectorsEmiten'])->name('financial-ratios.sectors-sync');
         Route::get('/financial-ratios/sectors/{code}/detail', [\App\Http\Controllers\Admin\FinancialRatioUploadController::class, 'sectorsEmitenDetail'])->name('financial-ratios.sectors-detail');
 

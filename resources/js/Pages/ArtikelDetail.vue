@@ -376,7 +376,7 @@ const jsonLdSchema = computed(() => {
         <!-- Dynamic Header for DB-seeded articles -->
         <div v-if="!hasCustomHtml" class="db-article-header">
           <div class="db-article-cat" v-if="article.category">{{ article.category }}</div>
-          <h1 class="db-article-title">{{ article.title }}</h1>
+          <h1 class="db-article-title">{{ $formatEditorialTitle(article.title) }}</h1>
           <div class="db-article-meta flex items-center gap-3">
             <div class="w-8 h-8 rounded-full bg-[#1e293b] overflow-hidden border border-white/10 flex items-center justify-center text-slate-500">
               <img v-if="article.author?.profile_photo_url" :src="article.author.profile_photo_url" alt="Author" class="w-full h-full object-cover">
@@ -509,7 +509,7 @@ const jsonLdSchema = computed(() => {
   padding: 30px 28px 70px;
   background: var(--bg);
   color: var(--text);
-  font-family: Arial, Arimo, sans-serif;
+  font-family: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 17.5px;
   line-height: 1.95;
   border-radius: 12px;
@@ -533,7 +533,7 @@ const jsonLdSchema = computed(() => {
 .bf-pov, .ss-pov { margin: 36px 0; padding: 22px 26px; border-left: 2px solid rgba(240, 199, 101, 0.22); background: rgba(255, 255, 255, 0.022); color: #e6efe9; font-size: 17.5px; line-height: 1.88; text-align: left; }
 .bf-pov p, .ss-pov p { margin: 0; text-align: left; }
 .bf-quote, .ss-quote { position: relative; margin: 46px auto; padding: 34px 34px 30px 62px; max-width: 900px; border: 1px solid rgba(240, 199, 101, 0.22); border-left: 4px solid #f0c765; border-radius: 3px; background: linear-gradient(135deg, rgba(240, 199, 101, 0.10), rgba(255, 255, 255, 0.02)); }
-.bf-quote::before, .ss-quote::before { content: "\201C"; position: absolute; left: 16px; top: -2px; color: #f0c765; opacity: 0.55; font-size: 74px; line-height: 1; font-family: Arial, Arimo, sans-serif; }
+.bf-quote::before, .ss-quote::before { content: "\201C"; position: absolute; left: 16px; top: -2px; color: #f0c765; opacity: 0.55; font-size: 74px; line-height: 1; font-family: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
 .bf-quote p, .ss-quote p { margin: 0; color: #fff; font-size: 20px; line-height: 1.6; font-weight: 640; letter-spacing: -0.01em; font-style: italic; text-align: left; }
 .bf-quote cite, .ss-quote cite { display: block; margin-top: 16px; color: #f0c765; font-size: 12px; font-style: normal; font-weight: 850; letter-spacing: 0.12em; text-transform: uppercase; }
 .bf-take, .ss-take { margin: 48px 0 30px; padding: 28px 30px; border: 1px solid rgba(240, 199, 101, 0.22); background: linear-gradient(135deg, rgba(240, 199, 101, 0.08), rgba(255, 255, 255, 0.015)); }

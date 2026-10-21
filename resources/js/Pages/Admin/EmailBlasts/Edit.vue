@@ -1,7 +1,7 @@
 <script setup>
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { 
   Mail, 
   ArrowLeft, 
@@ -28,6 +28,10 @@ const props = defineProps({
   },
   defaultSenderEmail: String,
   defaultSenderName: String,
+  brevoQuota: {
+    type: Object,
+    default: () => ({ credits: null, available: null }),
+  },
   userList: {
     type: Array,
     default: () => [],
@@ -76,6 +80,8 @@ const form = useForm({
   action: 'save_draft',
 });
 
+const isBrevoQuotaEmpty = computed(() => props.brevoQuota?.available === false);
+
 const {
   currentStep,
   selectedCategory,
@@ -97,6 +103,18 @@ const {
 
 const submitForm = (actionType) => {
   form.action = actionType;
+
+  if (actionType === 'send_now' && isBrevoQuotaEmpty.value) {
+    Swal.fire({
+      icon: 'error',
+      title: 'Kuota Email Habis',
+      text: 'Kuota pengiriman email Brevo sudah habis. Simpan sebagai draf atau jadwalkan setelah kuota tersedia.',
+      background: '#121815',
+      color: '#ffffff',
+      confirmButtonColor: '#10b981'
+    });
+    return;
+  }
 
   if (actionType === 'send_now' && (!form.subject || !form.body_content)) {
     Swal.fire({
@@ -126,11 +144,11 @@ const submitForm = (actionType) => {
       if (result.isConfirmed) {
         form.post(route('admin.email-blasts.update', props.emailBlast.id), {
           preserveScroll: true,
-          onError: () => {
+          onError: (errors) => {
             Swal.fire({
               icon: 'error',
-              title: 'Gagal Memproses',
-              text: 'Terjadi kesalahan validasi atau sistem.',
+              title: errors.brevo_quota ? 'Kuota Email Habis' : 'Gagal Memproses',
+              text: errors.brevo_quota || 'Terjadi kesalahan validasi atau sistem.',
               background: '#121815',
               color: '#ffffff',
               confirmButtonColor: '#10b981'
@@ -168,7 +186,7 @@ const submitForm = (actionType) => {
         <div>
           <h1 class="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2.5">
             <Mail class="w-6 h-6 text-emerald-400" />
-            <span>Edit Siaran Email: {{ emailBlast.title }}</span>
+            <span>Edit Siaran Email: {{ $formatEditorialTitle(emailBlast.title) }}</span>
           </h1>
           <p class="text-xs text-gray-400 mt-1">Perbarui konfigurasi pesan, evaluasi deliverability spam score, dan jadwalkan pengiriman.</p>
         </div>
@@ -242,6 +260,7 @@ const submitForm = (actionType) => {
         :spamReport="liveSpamScore"
         :processing="form.processing"
         :isEditMode="true"
+        :brevoQuota="brevoQuota"
         @submitForm="submitForm"
       />
 
@@ -292,7 +311,7 @@ const submitForm = (actionType) => {
               v-else 
               type="button" 
               @click="submitForm(form.scheduled_at ? 'schedule' : 'send_now')"
-              :disabled="form.processing"
+              :disabled="form.processing || (!form.scheduled_at && isBrevoQuotaEmpty)"
               class="px-5 py-2 bg-emerald-500 hover:bg-emerald-400 text-[#06120d] rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-lg shadow-emerald-500/10 transition cursor-pointer disabled:opacity-50"
             >
               <component :is="form.scheduled_at ? Clock : Send" class="w-4 h-4" />

@@ -92,7 +92,7 @@ const getTheme = (type) => {
           <div class="min-w-0 flex-1 pt-0.5">
             <div class="flex items-center gap-2">
               <h4 class="truncate text-[13px] font-black tracking-[-0.01em] text-white">
-                {{ toast.title }}
+                {{ $formatEditorialTitle(toast.title) }}
               </h4>
             </div>
             <p v-if="toast.message" class="mt-1.5 text-[12px] leading-5 text-white/75">

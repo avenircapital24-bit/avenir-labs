@@ -76,7 +76,7 @@ const formattedDate = computed(() => {
         </div>
 
         <!-- Title -->
-        <h2 class="rcard-title" :class="isFeatured ? 'text-2xl' : 'text-base'">{{ data.title }}</h2>
+        <h2 class="rcard-title" :class="isFeatured ? 'text-2xl' : 'text-base'">{{ $formatEditorialTitle(data.title) }}</h2>
         <p v-if="isFeatured && data.subtitle" class="rcard-desc text-sm text-slate-400 mt-2 line-clamp-2" v-html="data.subtitle"></p>
 
         <!-- Meta Grid -->

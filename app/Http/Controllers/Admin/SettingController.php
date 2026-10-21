@@ -62,6 +62,8 @@ class SettingController extends Controller
             'maint_langganan'     => 'nullable|boolean',
             'maint_desk_brief'    => 'nullable|boolean',
             'maint_ownership_intel'=> 'nullable|boolean',
+            'maint_terminal'      => 'nullable|boolean',
+            'maint_watchlist'     => 'nullable|boolean',
             'maint_smart_money'   => 'nullable|boolean',
             'maint_event_radar'   => 'nullable|boolean',
             'maint_sector_rotation'=> 'nullable|boolean',

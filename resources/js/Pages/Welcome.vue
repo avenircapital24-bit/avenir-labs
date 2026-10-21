@@ -282,7 +282,7 @@ const testimonialsSection = getSection('testimonials');
         <div class="text-center max-w-2xl mx-auto space-y-3 mb-16">
           <span class="text-xs font-bold text-indigo-400 uppercase tracking-widest">Keunggulan</span>
           <h2 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
-            {{ featuresSection.content.title }}
+            {{ $formatEditorialTitle(featuresSection.content.title) }}
           </h2>
           <p class="text-sm text-slate-450">
             Didesain khusus untuk memberikan performa maksimal demi kesuksesan operasional Anda.
@@ -301,7 +301,7 @@ const testimonialsSection = getSection('testimonials');
                 <CheckCircle class="w-6 h-6" />
               </div>
               <h3 class="text-xl font-bold text-white group-hover:text-indigo-400 transition-colors">
-                {{ item.title }}
+                {{ $formatEditorialTitle(item.title) }}
               </h3>
               <p class="text-sm text-slate-400 leading-relaxed font-medium">
                 {{ item.description }}
@@ -318,7 +318,7 @@ const testimonialsSection = getSection('testimonials');
         <div class="text-center max-w-2xl mx-auto space-y-3 mb-16">
           <span class="text-xs font-bold text-indigo-400 uppercase tracking-widest">Testimoni</span>
           <h2 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
-            {{ testimonialsSection.content.title }}
+            {{ $formatEditorialTitle(testimonialsSection.content.title) }}
           </h2>
           <p class="text-sm text-slate-450">
             Dengarkan ulasan jujur dari pengusaha yang telah bertransformasi bersama kami.
@@ -392,7 +392,7 @@ const testimonialsSection = getSection('testimonials');
                   {{ new Date(post.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) }}
                 </p>
                 <h3 class="text-lg font-bold text-white group-hover:text-indigo-400 transition-colors line-clamp-2">
-                  {{ post.title }}
+                  {{ $formatEditorialTitle(post.title) }}
                 </h3>
                 <p class="text-xs text-slate-450 line-clamp-3 font-medium">
                   {{ post.content }}

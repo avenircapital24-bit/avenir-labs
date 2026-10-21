@@ -140,7 +140,7 @@ const submit = () => {
 <style scoped>
 :global(html) { scroll-behavior: smooth; background: #fff; }
 :global(body) { margin: 0; background: #fff; }
-.login-page { --emerald: #008f5a; --ink: #111713; --paper: #fff; --muted: #667069; min-height: 100dvh; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); font-family: Arial, Arimo, sans-serif; font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+.login-page { --emerald: #008f5a; --ink: #111713; --paper: #fff; --muted: #667069; min-height: 100dvh; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); font-family: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
 .login-page *, .login-page *::before, .login-page *::after { box-sizing: border-box; border-radius: 0 !important; }
 .login-page a, .login-page button { color: inherit; }
 .login-page a:focus-visible, .login-page button:focus-visible, .login-page input:focus-visible { outline: 3px solid var(--emerald); outline-offset: 3px; }
@@ -162,7 +162,7 @@ const submit = () => {
 
 .login-notes { border-top: 1px solid var(--ink); max-width: 480px; }
 .login-note-item { display: grid; grid-template-columns: 28px 1fr; gap: 16px; padding: 14px 0; border-bottom: 1px solid rgba(17, 23, 19, 0.16); }
-.note-num { color: var(--emerald); font-family: Arial, Arimo, sans-serif; font-size: 11px; font-weight: 900; margin-top: 2px; }
+.note-num { color: var(--emerald); font-family: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 11px; font-weight: 900; margin-top: 2px; }
 .login-note-item strong { display: block; font-size: 13.5px; font-weight: 850; color: var(--ink); margin-bottom: 2px; }
 .login-note-item p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
 

@@ -293,7 +293,7 @@ const handleBulkDelete = async () => {
             <div class="flex items-start gap-2">
               <div>
                 <div class="font-bold text-white group-hover:text-emerald-400 transition-colors">
-                  {{ item.title }}
+                  {{ $formatEditorialTitle(item.title) }}
                 </div>
                 <div class="flex items-center gap-2 mt-1 flex-wrap">
                   <span v-if="item.format_type === 'html'" class="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 rounded">
@@ -488,7 +488,7 @@ const handleBulkDelete = async () => {
             </div>
 
             <h2 class="text-xl font-extrabold text-white leading-snug">
-              {{ reviewingItem.title }}
+              {{ $formatEditorialTitle(reviewingItem.title) }}
             </h2>
 
             <div class="flex items-center gap-3 text-xs flex-wrap pt-1">
@@ -561,7 +561,7 @@ const handleBulkDelete = async () => {
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div class="p-3 bg-[#141a17] border border-slate-800 rounded-xl">
                 <span class="text-slate-500">SEO Title:</span>
-                <div class="font-semibold text-slate-200 mt-0.5">{{ reviewingItem.seo_title || reviewingItem.title }}</div>
+                <div class="font-semibold text-slate-200 mt-0.5">{{ $formatEditorialTitle(reviewingItem.seo_title || reviewingItem.title) }}</div>
               </div>
               <div class="p-3 bg-[#141a17] border border-slate-800 rounded-xl">
                 <span class="text-slate-500">Meta Description:</span>

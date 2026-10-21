@@ -287,7 +287,7 @@ onUnmounted(() => {
                     <ArrowLeft class="w-5 h-5" />
                 </Link>
                 <div class="text-left">
-                    <h1 class="text-2xl font-bold text-slate-100">{{ project.ticker }} - {{ project.title }}</h1>
+                    <h1 class="text-2xl font-bold text-slate-100">{{ project.ticker }} - {{ $formatEditorialTitle(project.title) }}</h1>
                     <p class="text-sm text-slate-400 mt-1">Status: <span class="font-bold text-avenir-neon uppercase">{{ project.status }}</span></p>
                 </div>
             </div>

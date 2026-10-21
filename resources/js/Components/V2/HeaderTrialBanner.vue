@@ -95,7 +95,7 @@ const bannerConfig = computed(() => {
         {{ bannerConfig.eyebrow }}
       </p>
       <h2 class="mt-4 max-w-[13ch] text-[clamp(1.75rem,2.5vw,2.5rem)] font-black leading-[0.98] tracking-[-0.045em] text-white">
-        {{ bannerConfig.title }}
+        {{ $formatEditorialTitle(bannerConfig.title) }}
       </h2>
       <p class="mt-4 max-w-[34ch] text-[13px] leading-6 text-white/65">
         {{ bannerConfig.description }}

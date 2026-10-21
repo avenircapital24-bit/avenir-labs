@@ -38,7 +38,7 @@ const props = defineProps({
   <PublicLayout active="desk-brief">
     <section
       aria-label="Desk Brief"
-      class="mx-auto min-w-0 w-full max-w-[1440px] overflow-x-clip border-x border-brand-border bg-[#090B0A]"
+      class="mx-auto min-w-0 w-full max-w-[1440px] overflow-x-clip border-x border-brand-border bg-brand-paper"
     >
       <DeskBriefIndex v-bind="props" bare />
     </section>

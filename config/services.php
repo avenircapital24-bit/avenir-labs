@@ -62,4 +62,9 @@ return [
         'sender_name' => env('BREVO_SENDER_NAME'),
     ],
 
+    'invezgo' => [
+        'api_key' => env('INVEZGO_API_KEY'),
+        'base_url' => env('INVEZGO_BASE_URL', 'https://api.invezgo.com'),
+    ],
+
 ];

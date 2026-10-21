@@ -442,7 +442,7 @@ const handleBulkDelete = async () => {
               </span>
             </div>
             <h3 class="text-xl font-extrabold text-white leading-snug">
-              {{ reviewingArticle.title }}
+              {{ $formatEditorialTitle(reviewingArticle.title) }}
             </h3>
             <p class="text-xs text-slate-400 mt-1">
               Penulis: <strong class="text-emerald-400">{{ typeof reviewingArticle.author === 'object' && reviewingArticle.author !== null ? reviewingArticle.author.name : reviewingArticle.author }}</strong>
@@ -528,7 +528,7 @@ const handleBulkDelete = async () => {
               <div class="p-4 bg-[#090b0a] rounded-lg border border-slate-800 space-y-1">
                 <span class="text-xs text-slate-400 block truncate">https://researchavenir.com/artikel/{{ reviewingArticle.slug || 'slug-artikel' }}</span>
                 <h4 class="text-base font-semibold text-emerald-400 hover:underline cursor-pointer truncate">
-                  {{ reviewingArticle.seo_title || reviewingArticle.title }}
+                  {{ $formatEditorialTitle(reviewingArticle.seo_title || reviewingArticle.title) }}
                 </h4>
                 <p class="text-xs text-slate-400 line-clamp-2 leading-relaxed">
                   {{ reviewingArticle.meta_description || reviewingArticle.excerpt || 'Tidak ada meta description.' }}

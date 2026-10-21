@@ -16,14 +16,17 @@ class BuildTerminalDataCommand extends Command
      *
      * @var string
      */
-    protected $signature = 'terminal:build-data {--ticker= : Filter ticker emiten spesifik (misal: ACES)}';
+    protected $signature = 'terminal:build-data 
+                            {--ticker= : Filter ticker emiten spesifik (misal: ACES)} 
+                            {--tab=all : Filter modul/tab spesifik (all, fundamental, risk, flow, core)} 
+                            {--force : Paksa rebuild ulang}';
 
     /**
      * The console command description.
      *
      * @var string
      */
-    protected $description = 'Rebuild dataset Avenir Terminal dari tabel database emiten_financials dan stock_prices';
+    protected $description = 'Rebuild dataset Avenir Terminal secara modular per-tab dari tabel database emiten_financials, stock_prices, dan broker_summaries';
 
     /**
      * Execute the console command.
@@ -31,9 +34,19 @@ class BuildTerminalDataCommand extends Command
     public function handle()
     {
         ini_set('memory_limit', '-1');
-        $this->info('Memulai generasi dataset Avenir Terminal dari Database...');
+        if (function_exists('gc_enable')) gc_enable();
+        DB::connection()->disableQueryLog();
+
+        $targetTab = strtolower(trim($this->option('tab') ?? 'all'));
+        $targetTicker = strtoupper(trim($this->option('ticker') ?? ''));
+
+        $this->info("Memulai generasi dataset Avenir Terminal (Modul: [{$targetTab}], Ticker: [" . ($targetTicker ?: 'ALL') . "])...");
 
         $dataPath = public_path('js/avenir-terminal-data.js');
+        $tickerDataDir = public_path('js/terminal-data');
+        if (!file_exists($tickerDataDir)) @mkdir($tickerDataDir, 0755, true);
+        $extStorageDir = storage_path('app/terminal');
+        if (!file_exists($extStorageDir)) @mkdir($extStorageDir, 0755, true);
 
         // 1. Sync universe ticker dari stock_prices ke master_stocks jika ada yang belum terdaftar
         $existingMasterCodes = DB::table('master_stocks')->whereNotNull('code')->pluck('code')->toArray();
@@ -54,7 +67,7 @@ class BuildTerminalDataCommand extends Command
             $insertBatch = [];
             $now = now();
             foreach ($missingCodes as $mCode) {
-                $codeClean = strtoupper(trim($mCode));
+                $codeClean = strtoupper(trim(str_replace('.JK', '', $mCode)));
                 if (!empty($codeClean)) {
                     $companyName = $tickerNameMap[$codeClean] ?? $codeClean;
                     $insertBatch[] = [
@@ -84,8 +97,6 @@ class BuildTerminalDataCommand extends Command
             }
         }
 
-        $targetTicker = strtoupper(trim($this->option('ticker') ?? ''));
-
         $masterStocksQuery = MasterStock::whereNotNull('code');
         if (!empty($targetTicker)) {
             $masterStocksQuery->where('code', $targetTicker);
@@ -93,90 +104,40 @@ class BuildTerminalDataCommand extends Command
         $masterStocks = $masterStocksQuery->orderBy('code')->get();
 
         if ($masterStocks->isEmpty()) {
-            $defaultEmitens = [
-                ['code' => 'AADI', 'name' => 'PT Adaro Andalan Indonesia Tbk', 'sector' => 'Energy', 'sub_industry' => 'Oil, Gas & Coal'],
-                ['code' => 'ADMR', 'name' => 'PT Alamtri Minerals Indonesia Tbk', 'sector' => 'Energy', 'sub_industry' => 'Oil, Gas & Coal'],
-                ['code' => 'ADRO', 'name' => 'Alamtri Resources Indonesia Tbk', 'sector' => 'Energy', 'sub_industry' => 'Coal Production'],
-                ['code' => 'AKRA', 'name' => 'PT AKR Corporindo Tbk', 'sector' => 'Energy', 'sub_industry' => 'Oil, Gas & Coal'],
-                ['code' => 'AMMN', 'name' => 'PT Amman Mineral Internasional Tbk', 'sector' => 'Basic Materials', 'sub_industry' => 'Basic Materials'],
-                ['code' => 'AMRT', 'name' => 'PT Sumber Alfaria Trijaya Tbk', 'sector' => 'Consumer Non-Cyclicals', 'sub_industry' => 'Food & Staples Retailing'],
-                ['code' => 'ANTM', 'name' => 'Aneka Tambang Tbk', 'sector' => 'Basic Materials', 'sub_industry' => 'Diversified Metals & Mining'],
-                ['code' => 'ASII', 'name' => 'Astra International Tbk', 'sector' => 'Industrials', 'sub_industry' => 'Multi-sector Holdings'],
-                ['code' => 'BBNI', 'name' => 'PT Bank Negara Indonesia (Persero) Tbk', 'sector' => 'Financials', 'sub_industry' => 'Banks'],
-                ['code' => 'BBCA', 'name' => 'Bank Central Asia Tbk', 'sector' => 'Financials', 'sub_industry' => 'Banks'],
-                ['code' => 'BBRI', 'name' => 'PT Bank Rakyat Indonesia (Persero) Tbk', 'sector' => 'Financials', 'sub_industry' => 'Banks'],
-                ['code' => 'BBTN', 'name' => 'PT Bank Tabungan Negara (Persero) Tbk', 'sector' => 'Financials', 'sub_industry' => 'Banks'],
-                ['code' => 'BMRI', 'name' => 'PT Bank Mandiri (Persero) Tbk', 'sector' => 'Financials', 'sub_industry' => 'Banks'],
-                ['code' => 'BRPT', 'name' => 'Barito Pacific Tbk', 'sector' => 'Basic Materials', 'sub_industry' => 'Basic Materials'],
-                ['code' => 'BUMI', 'name' => 'Bumi Resources Tbk', 'sector' => 'Energy', 'sub_industry' => 'Oil, Gas & Coal'],
-                ['code' => 'CPIN', 'name' => 'Charoen Pokphand Indonesia Tbk', 'sector' => 'Consumer Non-Cyclicals', 'sub_industry' => 'Food & Beverage'],
-                ['code' => 'CUAN', 'name' => 'PT Petrindo Jaya Kreasi Tbk', 'sector' => 'Energy', 'sub_industry' => 'Oil, Gas & Coal'],
-                ['code' => 'DEWA', 'name' => 'Darma Henwa Tbk', 'sector' => 'Energy', 'sub_industry' => 'Oil, Gas & Coal'],
-                ['code' => 'EMTK', 'name' => 'Elang Mahkota Teknologi Tbk', 'sector' => 'Technology', 'sub_industry' => 'Software & IT Services'],
-                ['code' => 'ESSA', 'name' => 'ESSA Industries Indonesia Tbk', 'sector' => 'Basic Materials', 'sub_industry' => 'Basic Materials'],
-                ['code' => 'EXCL', 'name' => 'PT XLSMART Telecom Sejahtera Tbk', 'sector' => 'Infrastructures', 'sub_industry' => 'Telecommunication'],
-                ['code' => 'GOTO', 'name' => 'GoTo Gojek Tokopedia Tbk', 'sector' => 'Technology', 'sub_industry' => 'Software & IT Services'],
-                ['code' => 'HRTA', 'name' => 'PT Hartadinata Abadi Tbk', 'sector' => 'Consumer Cyclicals', 'sub_industry' => 'Apparel & Luxury Goods'],
-                ['code' => 'ICBP', 'name' => 'Indofood CBP Sukses Makmur Tbk', 'sector' => 'Consumer Non-Cyclicals', 'sub_industry' => 'Processed Foods'],
-                ['code' => 'INCO', 'name' => 'Vale Indonesia Tbk', 'sector' => 'Basic Materials', 'sub_industry' => 'Basic Materials'],
-                ['code' => 'INDF', 'name' => 'Indofood Sukses Makmur Tbk', 'sector' => 'Consumer Non-Cyclicals', 'sub_industry' => 'Food & Beverage'],
-                ['code' => 'INKP', 'name' => 'Indah Kiat Pulp & Paper Tbk', 'sector' => 'Basic Materials', 'sub_industry' => 'Basic Materials'],
-                ['code' => 'ISAT', 'name' => 'PT Indosat Tbk', 'sector' => 'Infrastructures', 'sub_industry' => 'Telecommunication'],
-                ['code' => 'ITMG', 'name' => 'Indo Tambangraya Megah Tbk', 'sector' => 'Energy', 'sub_industry' => 'Oil, Gas & Coal'],
-                ['code' => 'JPFA', 'name' => 'JAPFA Comfeed Indonesia Tbk', 'sector' => 'Consumer Non-Cyclicals', 'sub_industry' => 'Food & Beverage'],
-                ['code' => 'KLBF', 'name' => 'Kalbe Farma Tbk', 'sector' => 'Healthcare', 'sub_industry' => 'Pharmaceuticals'],
-                ['code' => 'MAPI', 'name' => 'Mitra Adiperkasa Tbk', 'sector' => 'Consumer Cyclicals', 'sub_industry' => 'Retailing'],
-                ['code' => 'MBMA', 'name' => 'PT Merdeka Battery Materials Tbk', 'sector' => 'Basic Materials', 'sub_industry' => 'Basic Materials'],
-                ['code' => 'MDKA', 'name' => 'PT Merdeka Copper Gold Tbk', 'sector' => 'Basic Materials', 'sub_industry' => 'Basic Materials'],
-                ['code' => 'MEDC', 'name' => 'PT Medco Energi Internasional Tbk', 'sector' => 'Energy', 'sub_industry' => 'Oil, Gas & Coal'],
-                ['code' => 'PGAS', 'name' => 'PT Perusahaan Gas Negara Tbk', 'sector' => 'Energy', 'sub_industry' => 'Oil, Gas & Coal'],
-                ['code' => 'PGEO', 'name' => 'PT Pertamina Geothermal Energy Tbk', 'sector' => 'Infrastructures', 'sub_industry' => 'Utilities'],
-                ['code' => 'PTBA', 'name' => 'Bukit Asam Tbk', 'sector' => 'Energy', 'sub_industry' => 'Oil, Gas & Coal'],
-                ['code' => 'SCMA', 'name' => 'Surya Citra Media Tbk', 'sector' => 'Consumer Cyclicals', 'sub_industry' => 'Media & Entertainment'],
-                ['code' => 'SMGR', 'name' => 'Semen Indonesia (Persero) Tbk', 'sector' => 'Basic Materials', 'sub_industry' => 'Basic Materials'],
-                ['code' => 'TLKM', 'name' => 'Telkom Indonesia (Persero) Tbk', 'sector' => 'Infrastructures', 'sub_industry' => 'Telecommunication'],
-                ['code' => 'TOWR', 'name' => 'Sarana Menara Nusantara Tbk', 'sector' => 'Infrastructures', 'sub_industry' => 'Telecommunication'],
-                ['code' => 'UNTR', 'name' => 'United Tractors Tbk', 'sector' => 'Industrials', 'sub_industry' => 'Industrial Goods'],
-                ['code' => 'UNVR', 'name' => 'Unilever Indonesia Tbk', 'sector' => 'Consumer Non-Cyclicals', 'sub_industry' => 'Nondurable Household Products'],
-                ['code' => 'WIFI', 'name' => 'PT Solusi Sinergi Digital Tbk', 'sector' => 'Technology', 'sub_industry' => 'Software & IT Services'],
-            ];
-            $now = now();
-            foreach ($defaultEmitens as $de) {
-                DB::table('master_stocks')->updateOrInsert(
-                    ['code' => $de['code']],
-                    [
-                        'name' => $de['name'],
-                        'sector' => $de['sector'],
-                        'sub_industry' => $de['sub_industry'],
-                        'created_at' => $now,
-                        'updated_at' => $now,
-                    ]
-                );
-            }
-            $masterStocks = MasterStock::whereNotNull('code')->orderBy('code')->get();
+            $this->error("Tidak ditemukan data master_stocks untuk ticker [{$targetTicker}]");
+            return 1;
         }
 
-        $tickers = $masterStocks->pluck('code')->toArray();
-        $this->info('Jumlah master emiten: ' . count($tickers));
+        if (ob_get_level() > 0) @ob_end_flush();
+        @ob_implicit_flush(true);
 
-        // 2. Query tanggal EOD & deret harga harian dari stock_prices untuk RISKDATA (dijalankan awal agar $latestPriceMap tersedia)
-        // CATATAN: Data 2020 sangat fragmentar (~4 hari per emiten) sehingga menyebabkan gap >398 hari
-        // yang merusak rendering chart candlestick. Data dimulai dari 2021-01-01.
+        $tickers = $masterStocks->pluck('code')->toArray();
+        $this->info('Jumlah master emiten diproses: ' . count($tickers));
+        if (function_exists('flush')) flush();
+
+        // 2. Query tanggal EOD & deret harga harian dari stock_prices
         $this->info('Mengambil data harga harian dari stock_prices (mulai 2021-01-01)...');
+        if (function_exists('flush')) flush();
 
         $riskDataMap = [];
         $latestPriceMap = [];
-        $flowDataMap = [];
-        $smiDataMap = [];
         $allDates = [];
 
-        // Pre-fetch list tanggal aktif bursa
         $datesRaw = DB::table('stock_prices')
+            ->where('kode', 'BBCA')
             ->whereNotNull('close')
             ->where('date', '>=', '2021-01-01')
-            ->distinct()
             ->orderBy('date', 'asc')
             ->pluck('date');
+
+        if ($datesRaw->isEmpty()) {
+            $datesRaw = DB::table('stock_prices')
+                ->whereNotNull('close')
+                ->where('date', '>=', '2021-01-01')
+                ->distinct()
+                ->orderBy('date', 'asc')
+                ->pluck('date');
+        }
 
         foreach ($datesRaw as $dVal) {
             $dStr = substr((string)$dVal, 0, 10);
@@ -187,1404 +148,1304 @@ class BuildTerminalDataCommand extends Command
         sort($dates);
         $maxDate = end($dates) ?: '2026-08-10';
 
-        // Memory efficient cursor for foreign flow
-        $allForeignFlows = [];
-        if (Schema::hasTable('foreign_flow_daily')) {
-            foreach (DB::table('foreign_flow_daily')->select('kode', 'date', 'foreign_buy', 'foreign_sell', 'foreign_net')->cursor() as $r) {
-                $dStrKey = substr((string)$r->date, 0, 10);
-                $allForeignFlows[$r->kode][$dStrKey] = $r;
-            }
+        $latestSharesMap = [];
+        $datePriceMap = [];
+        $recentPricesMap = [];
+
+        $this->info("Mengambil riwayat harga dari stock_prices (streaming cursor)...");
+        $priceQuery = DB::table('stock_prices')
+            ->select('kode', 'date', 'open', 'high', 'low', 'close', 'volume', 'value', 'frequency', 'listed_shares', 'foreign_buy', 'foreign_sell', 'foreign_net')
+            ->whereNotNull('close')
+            ->where('date', '>=', '2021-01-01');
+
+        if (!empty($targetTicker)) {
+            $priceQuery->whereIn('kode', [$targetTicker, "{$targetTicker}.JK"]);
         }
 
-        $latestSharesMap = [];
+        $priceRows = $priceQuery->orderBy('date', 'asc')->cursor();
 
-        // Processing emiten by emiten to keep PHP memory usage < 40MB
-        foreach ($tickers as $code) {
-            $prices = DB::table('stock_prices')
-                ->select('kode', 'date', 'close', 'open', 'high', 'low', 'volume', 'value', 'frequency', 'last_price', 'listed_shares')
-                ->where('kode', $code)
-                ->whereNotNull('close')
-                ->where('date', '>=', '2021-01-01')
-                ->orderBy('date', 'asc')
-                ->get();
+        foreach ($priceRows as $p) {
+            $code = strtoupper(trim(str_replace('.JK', '', (string)($p->kode ?? ''))));
+            if (!$code) continue;
 
-            if ($prices->isEmpty()) continue;
-
-            $tDates = [];
-            $close = [];
-            $open = [];
-            $high = [];
-            $low = [];
-            $vol = [];
-
-            foreach ($prices as $p) {
-                if ($p->listed_shares && (float)$p->listed_shares > 0) {
-                    $latestSharesMap[$code] = (float)$p->listed_shares;
-                }
-                $dStr = substr((string)$p->date, 0, 10);
-                $cVal = (float)$p->close;
-                if ($cVal <= 0) continue;
-
-                $prevVal = $p->last_price ? (float)$p->last_price : 0;
-                $oVal = (float)$p->open;
-                $hVal = (float)$p->high;
-                $lVal = (float)$p->low;
-
-                $finalOpen = $oVal > 0 ? $oVal : ($prevVal > 0 ? $prevVal : $cVal);
-                $finalHigh = $hVal > 0 ? max($hVal, $cVal, $finalOpen) : max($cVal, $finalOpen);
-                $finalLow = $lVal > 0 ? min($lVal, $cVal, $finalOpen) : min($cVal, $finalOpen);
-
-                $tDates[] = $dStr;
-                $close[] = $cVal;
-                $open[] = $finalOpen;
-                $high[] = $finalHigh;
-                $low[] = $finalLow;
-                $vol[] = $p->volume ? (float)$p->volume : 0;
+            if ($p->listed_shares && (float)$p->listed_shares > 0) {
+                $latestSharesMap[$code] = (float)$p->listed_shares;
             }
 
-            if (count($close) > 0) {
-                $latestPriceMap[$code] = end($close);
+            $cVal = (float)$p->close;
+            if ($cVal <= 0) continue;
+
+            $dStr = substr((string)$p->date, 0, 10);
+            $datePriceMap[$code][$dStr] = $cVal;
+
+            if (!isset($riskDataMap[$code])) {
                 $riskDataMap[$code] = [
                     'ticker' => $code,
-                    'dates' => $tDates,
-                    'close' => $close,
-                    'open' => $open,
-                    'high' => $high,
-                    'low' => $low,
-                    'vol' => $vol,
+                    'dates' => [],
+                    'open' => [],
+                    'high' => [],
+                    'low' => [],
+                    'close' => [],
+                    'vol' => [],
                     'is_dummy' => false,
                 ];
             }
+            $oVal = (isset($p->open) && (float)$p->open > 0) ? (float)$p->open : $cVal;
+            $hVal = (isset($p->high) && (float)$p->high > 0) ? (float)$p->high : max($oVal, $cVal);
+            $lVal = (isset($p->low) && (float)$p->low > 0) ? (float)$p->low : min($oVal, $cVal);
+            $vVal = (isset($p->volume) && (float)$p->volume >= 0) ? (float)$p->volume : 0;
 
-            $ffItems = $allForeignFlows[$code] ?? [];
-            $flowDaily = [];
-            $smiDaily = [];
+            $riskDataMap[$code]['dates'][] = $dStr;
+            $riskDataMap[$code]['open'][] = $oVal;
+            $riskDataMap[$code]['high'][] = $hVal;
+            $riskDataMap[$code]['low'][] = $lVal;
+            $riskDataMap[$code]['close'][] = $cVal;
+            $riskDataMap[$code]['vol'][] = $vVal;
+            $latestPriceMap[$code] = $cVal;
 
-            $smiVal = 100.0;
-            $prevSmi = 100.0;
-
-            if ($code === 'ACES' && \Illuminate\Support\Facades\Schema::hasTable('broker_summaries')) {
-                if (\Illuminate\Support\Facades\DB::table('broker_summaries')->where('kode', 'ACES')->where('date', '2026-09-15')->doesntExist()) {
-                    try {
-                        (new \Database\Seeders\BrokerSummarySeeder())->run();
-                    } catch (\Throwable $e) {}
-                }
-            }
-
-            $allBrokerSummaries = \Illuminate\Support\Facades\DB::table('broker_summaries')
-                ->where('kode', $code)
-                ->get()
-                ->groupBy(function($item) {
-                    return substr((string)$item->date, 0, 10);
-                });
-
-            $recentPrices = $prices->take(-260);
-            foreach ($recentPrices as $p) {
-                $dStr = substr((string)$p->date, 0, 10);
-                $cVal = (float)$p->close;
-                if ($cVal <= 0) continue;
-
-                $vol = (float)($p->volume ?? 0);
-                $val = (isset($p->value) && $p->value) ? (float)$p->value : ($cVal * $vol);
-                $freq = (isset($p->frequency) && $p->frequency) ? (int)$p->frequency : max(10, (int)round($vol / 1000));
-
-                $ffRec = $ffItems[$dStr] ?? null;
-                $fBuy = $ffRec ? (float)$ffRec->foreign_buy : 0;
-                $fSell = $ffRec ? (float)$ffRec->foreign_sell : 0;
-                $fNet = $ffRec ? (float)($ffRec->foreign_net ?? ($fBuy - $fSell)) : ((isset($p->foreign_net) && $p->foreign_net) ? (float)$p->foreign_net : 0);
-
-                $dayBrokers = [];
-                if (isset($allBrokerSummaries[$dStr]) && count($allBrokerSummaries[$dStr]) > 0) {
-                    foreach ($allBrokerSummaries[$dStr] as $bRow) {
-                        $dayBrokers[] = [
-                            'code'  => strtoupper(trim($bRow->broker_code)),
-                            'bval'  => (float)($bRow->buy_value ?? 0),
-                            'sval'  => (float)($bRow->sell_value ?? 0),
-                            'blot'  => (float)($bRow->buy_lot ?? 0),
-                            'slot'  => (float)($bRow->sell_lot ?? 0),
-                            'bfreq' => (int)($bRow->buy_freq ?? 0),
-                            'sfreq' => (int)($bRow->sell_freq ?? 0),
-                            'bavg'  => $bRow->buy_avg !== null ? (float)$bRow->buy_avg : null,
-                            'savg'  => $bRow->sell_avg !== null ? (float)$bRow->sell_avg : null,
-                        ];
-                    }
-                }
-
-                $foreignBrokerCodes = ['AI', 'AK', 'BK', 'KZ', 'LG', 'OD', 'RX', 'YU', 'ZP', 'CG', 'CS', 'DB', 'DP', 'GW', 'IP', 'KA', 'KB', 'ML', 'MS', 'PF', 'RB', 'UB'];
-                if ($fBuy == 0 && $fSell == 0 && $fNet == 0 && !empty($dayBrokers)) {
-                    foreach ($dayBrokers as $dB) {
-                        if (in_array($dB['code'], $foreignBrokerCodes)) {
-                            $fBuy += $dB['bval'];
-                            $fSell += $dB['sval'];
-                        }
-                    }
-                    $fNet = $fBuy - $fSell;
-                }
-
-                $flowDaily[] = [
-                    'date' => $dStr,
-                    'open' => (float)($p->open ?? $cVal),
-                    'high' => (float)($p->high ?? $cVal),
-                    'low' => (float)($p->low ?? $cVal),
-                    'close' => $cVal,
-                    'volume' => $vol,
-                    'value' => $val,
-                    'freq' => $freq,
-                    'foreign_buy_val' => $fBuy,
-                    'foreign_sell_val' => $fSell,
-                    'foreign_net_val' => $fNet,
-                    'brokers' => $dayBrokers,
-                ];
-
-                $effectiveNet = $fNet;
-                if ($effectiveNet == 0 && !empty($dayBrokers)) {
-                    $bSortedBuy = $dayBrokers;
-                    usort($bSortedBuy, fn($a, $b) => $b['bval'] <=> $a['bval']);
-                    $top3Buy = array_sum(array_column(array_slice($bSortedBuy, 0, 3), 'bval'));
-
-                    $bSortedSell = $dayBrokers;
-                    usort($bSortedSell, fn($a, $b) => $b['sval'] <=> $a['sval']);
-                    $top3Sell = array_sum(array_column(array_slice($bSortedSell, 0, 3), 'sval'));
-
-                    $effectiveNet = $top3Buy - $top3Sell;
-                }
-
-                $tekan = ($val > 0) ? min(0.8, max(-0.8, $effectiveNet / $val)) : 0.0;
-                $delta = round($tekan * 2.0, 3);
-                $smiVal = round($prevSmi + $delta, 2);
-
-                $smiDaily[] = [
-                    'd' => $dStr,
-                    'smi' => $smiVal,
-                    'delta' => $delta,
-                    'tekan' => round($tekan, 4),
-                    'tiket' => $freq > 0 ? round($val / $freq) : 1000000,
-                    'beli' => round(max(5, (0.5 + $tekan / 2) * 100), 1),
-                    'jual' => round(max(5, (0.5 - $tekan / 2) * 100), 1),
-                    'nBeli' => count(array_filter($dayBrokers, fn($b) => $b['bval'] > 0)),
-                    'nJual' => count(array_filter($dayBrokers, fn($b) => $b['sval'] > 0)),
-                    'nilai' => $val,
-                    'nBroker' => count($dayBrokers),
-                    'vwap' => $cVal,
-                    'rb' => [
-                        ['c' => 'AK', 'v' => round(abs($fNet) * 0.4), 'xb' => 1.5, 'xs' => 0.8, 'k' => 8.5],
-                        ['c' => 'BK', 'v' => round(abs($fNet) * 0.3), 'xb' => 1.2, 'xs' => 0.7, 'k' => 5.2],
-                    ],
-                    'rj' => [
-                        ['c' => 'YP', 'v' => -round($val * 0.02), 'xb' => 0.8, 'xs' => 1.5, 'k' => -3.4],
-                    ],
-                ];
-
-                $prevSmi = $smiVal;
-            }
-
-            // Ensure any dates in broker_summaries that were not in stock_prices are appended to flowDaily
-            $existingFlowDates = array_column($flowDaily, 'date');
-            foreach ($allBrokerSummaries as $bsDate => $bsRows) {
-                if (!in_array($bsDate, $existingFlowDates)) {
-                    $dayBrokers = [];
-                    foreach ($bsRows as $bRow) {
-                        $dayBrokers[] = [
-                            'code'  => strtoupper(trim($bRow->broker_code)),
-                            'bval'  => (float)($bRow->buy_value ?? 0),
-                            'sval'  => (float)($bRow->sell_value ?? 0),
-                            'blot'  => (float)($bRow->buy_lot ?? 0),
-                            'slot'  => (float)($bRow->sell_lot ?? 0),
-                            'bfreq' => (int)($bRow->buy_freq ?? 0),
-                            'sfreq' => (int)($bRow->sell_freq ?? 0),
-                            'bavg'  => $bRow->buy_avg !== null ? (float)$bRow->buy_avg : null,
-                            'savg'  => $bRow->sell_avg !== null ? (float)$bRow->sell_avg : null,
-                        ];
-                    }
-                    $lastClose = count($close) > 0 ? end($close) : 350;
-                    $foreignBrokerCodes = ['AI', 'AK', 'BK', 'KZ', 'LG', 'OD', 'RX', 'YU', 'ZP', 'CG', 'CS', 'DB', 'DP', 'GW', 'IP', 'KA', 'KB', 'ML', 'MS', 'PF', 'RB', 'UB'];
-                    $fBuyExt = 0; $fSellExt = 0;
-                    foreach ($dayBrokers as $dB) {
-                        if (in_array($dB['code'], $foreignBrokerCodes)) {
-                            $fBuyExt += $dB['bval'];
-                            $fSellExt += $dB['sval'];
-                        }
-                    }
-                    $fNetExt = $fBuyExt - $fSellExt;
-
-                    $flowDaily[] = [
-                        'date' => $bsDate,
-                        'close' => $lastClose,
-                        'volume' => 0,
-                        'value' => 0,
-                        'freq' => 0,
-                        'foreign_buy_val' => $fBuyExt,
-                        'foreign_sell_val' => $fSellExt,
-                        'foreign_net_val' => $fNetExt,
-                        'brokers' => $dayBrokers,
-                    ];
-                }
-            }
-
-            usort($flowDaily, function($a, $b) {
-                return strcmp($a['date'], $b['date']);
-            });
-
-            if (count($flowDaily) > 0) {
-                $fDates = array_column($flowDaily, 'date');
-                $flowDataMap[$code] = [
-                    'ticker' => $code,
-                    'from' => $fDates[0],
-                    'to' => end($fDates),
-                    'daily' => $flowDaily,
-                    'foreign' => array_map(function($d) {
-                        return [
-                            'date' => $d['date'],
-                            'net' => $d['foreign_net_val'],
-                            'buy' => $d['foreign_buy_val'],
-                            'sell' => $d['foreign_sell_val'],
-                        ];
-                    }, $flowDaily),
-                ];
-
-                $smiDataMap[$code] = [
-                    't' => $code,
-                    'from' => $fDates[0],
-                    'to' => end($fDates),
-                    'n' => count($smiDaily),
-                    'basis' => round(array_sum(array_column($smiDaily, 'smi')) / max(1, count($smiDaily)), 2),
-                    'd' => $smiDaily,
-                ];
+            $recentPricesMap[$code][] = [
+                'date' => $dStr,
+                'open' => $p->open,
+                'high' => $p->high,
+                'low' => $p->low,
+                'close' => $cVal,
+                'volume' => $p->volume,
+                'value' => $p->value,
+                'frequency' => $p->frequency,
+                'foreign_buy' => $p->foreign_buy,
+                'foreign_sell' => $p->foreign_sell,
+                'foreign_net' => $p->foreign_net,
+            ];
+            if (count($recentPricesMap[$code]) > 260) {
+                array_shift($recentPricesMap[$code]);
             }
         }
 
         $this->info("Tanggal EOD terbaru di stock_prices: {$maxDate} (Total emiten ber-harga: " . count($riskDataMap) . ")");
 
-        $qrealData = [];
-
-        foreach ($masterStocks as $stock) {
-            $code = $stock->code;
-
-            $items = EmitenFinancial::where('kode', $code)
+        // 3. Ambil data fundamental jika tab adalah 'all', 'fundamental', atau 'core'
+        $allQuarterlyByCode = collect();
+        $allAnnualByCode = collect();
+        if (in_array($targetTab, ['all', 'fundamental', 'core'])) {
+            $this->info("Mengambil seluruh data laporan keuangan fundamental...");
+            $qQuery = DB::table('emiten_financials')
                 ->where('period_type', 'Quarterly')
                 ->orderBy('year', 'asc')
-                ->orderBy('quarter', 'asc')
-                ->get();
+                ->orderBy('quarter', 'asc');
+            if (!empty($targetTicker)) {
+                $qQuery->whereIn('kode', [$targetTicker, "{$targetTicker}.JK"]);
+            }
+            $allQuarterlyByCode = $qQuery->get()->groupBy(fn($r) => strtoupper(trim(str_replace('.JK', '', $r->kode))));
 
-            $annualItemsForCode = EmitenFinancial::where('kode', $code)
+            $aQuery = DB::table('emiten_financials')
                 ->where('period_type', 'Annual')
-                ->orderBy('year', 'asc')
-                ->get();
-
-            // Deduplicate per year & quarter, preferring standalone Q1/Q2/Q3/Q4 rows
-            $deduped = [];
-            foreach ($items as $fItem) {
-                $y = (int)$fItem->year;
-                $pStr = strtoupper(trim((string)$fItem->period));
-                $qStr = strtoupper(trim((string)($fItem->quarter ?? 'Q1')));
-                $qNum = 1;
-                if (str_contains($qStr, '2') || str_contains($pStr, '06-30') || $pStr === 'Q2') $qNum = 2;
-                elseif (str_contains($qStr, '3') || str_contains($pStr, '09-30') || $pStr === 'Q3') $qNum = 3;
-                elseif (str_contains($qStr, '4') || str_contains($pStr, '12-31') || $pStr === 'Q4') $qNum = 4;
-
-                $key = "{$y}-Q{$qNum}";
-                $isStandalone = in_array($pStr, ['Q1','Q2','Q3','Q4']);
-                if (!isset($deduped[$key]) || $isStandalone || ($fItem->revenue !== null && $deduped[$key]->revenue === null)) {
-                    $deduped[$key] = $fItem;
-                }
+                ->orderBy('year', 'asc');
+            if (!empty($targetTicker)) {
+                $aQuery->whereIn('kode', [$targetTicker, "{$targetTicker}.JK"]);
             }
-            ksort($deduped);
-            $allFinancials = collect(array_values($deduped));
+            $allAnnualByCode = $aQuery->get()->groupBy(fn($r) => strtoupper(trim(str_replace('.JK', '', $r->kode))));
+        }
 
-            if ($allFinancials->count() === 0) {
-                continue;
-            }
+        $issList = [];
+        $indStockMetrics = [];
+        $currStockIdx = 0;
+        $totalStocks = $masterStocks->count();
 
-            $labels = [];
-            $periods = [];
-            $rev = [];
-            $gp = [];
-            $op = [];
-            $ebitda = [];
-            $ebt = [];
-            $ni = [];
-            $po = [];
-            $as = [];
-            $cash = [];
-            $rec = [];
-            $inv = [];
-            $currAssets = [];
-            $nonCurrAssets = [];
-            $lb = [];
-            $selling_expenses = [];
-            $general_admin_expenses = [];
-            $interest_expense = [];
-            $depreciation = [];
-            $rev_segments = [];
-            $shortTermLiab = [];
-            $longTermLiab = [];
-            $debt = [];
-            $eq = [];
-            $cfo = [];
-            $cfi = [];
-            $cff = [];
-            $capex = [];
-            $fcf = [];
-            $epsArr = [];
-            $bvpsArr = [];
-            $npmArr = [];
-            $roeArr = [];
-            $roaArr = [];
-            $derArr = [];
-            $perArr = [];
-            $pbvArr = [];
-            $pxArr = [];
-            $shArr = [];
-            $divArr = [];
-            $payoutArr = [];
-            $yieldArr = [];
+        // [SINKRONISASI PYTHON] Membaca cache_eps.json jika ada
+        $cacheEpsPath = storage_path('app/cache_eps.json');
+        $csvPath = storage_path('app/pe_sektor_harian.csv');
+        $pyScript = base_path('scripts/python/generate_terminal_cache.py');
+        if (file_exists($pyScript)) {
+            $this->info("Menjalankan skrip Python generate_terminal_cache.py...");
+            @exec("python3 " . escapeshellarg($pyScript));
+        }
 
-            $getUsdRate = function ($year = null) {
-                $y = (int)$year;
-                if ($y >= 2025) return 16000.0;
-                if ($y === 2024) return 15800.0;
-                if ($y === 2023) return 15400.0;
-                if ($y === 2022) return 15000.0;
-                if ($y === 2021) return 14300.0;
-                return 16000.0;
-            };
+        $pythonEpsMap = [];
+        if (file_exists($cacheEpsPath)) {
+            $this->info("Ditemukan cache_eps.json dari skrip Python. Melakukan sinkronisasi EPS...");
+            $pythonEpsMap = json_decode(file_get_contents($cacheEpsPath), true) ?: [];
+        }
 
-            $toB = function ($val, $curr = 'IDR', $year = null, $unit = null, $record = null) use ($getUsdRate) {
-                if ($val === null) return null;
-                $f = (float)$val;
-                $abs = abs($f);
-
-                $unitLower = strtolower(trim((string)$unit));
-                $isUsd = str_contains(strtolower((string)$curr), 'usd') || str_contains(strtolower((string)$curr), 'dollar');
-                
-                // --- 1. Tentukan Multiplier berdasarkan Unit ---
-                $multiplier = null; 
-                if (str_contains($unitLower, 'billion') || str_contains($unitLower, 'miliar') || $unitLower === 'b') {
-                    $multiplier = 1e9;
-                } elseif (str_contains($unitLower, 'million') || str_contains($unitLower, 'juta') || $unitLower === 'm') {
-                    $multiplier = 1e6;
-                } elseif (str_contains($unitLower, 'thousand') || str_contains($unitLower, 'ribu') || $unitLower === 'k') {
-                    $multiplier = 1e3;
-                }
-
-                // Tentukan reference value dari total_assets atau revenue agar 1 record punya skala konsisten
-                $refVal = $abs;
-                if ($record) {
-                    if (isset($record->total_assets) && abs((float)$record->total_assets) > 0) {
-                        $refVal = abs((float)$record->total_assets);
-                    } elseif (isset($record->revenue) && abs((float)$record->revenue) > 0) {
-                        $refVal = abs((float)$record->revenue);
-                    }
-                }
-
-                if ($isUsd) {
-                    $rate = (isset($record->exchange_rate) && (float)$record->exchange_rate > 0) 
-                            ? (float)$record->exchange_rate 
-                            : $getUsdRate($year);
-                    
-                    $usdFull = 0;
-                    if ($multiplier !== null) {
-                        $usdFull = $f * $multiplier;
-                    } else {
-                        if ($abs >= 1e6) {
-                            $usdFull = $f;
-                        } elseif ($abs >= 50) {
-                            $usdFull = $f * 1e3;
-                        } else {
-                            $usdFull = $f * 1e6;
+        // [SINKRONISASI PYTHON] Membaca pe_sektor_harian.csv jika ada
+        $pythonSektorMap = [];
+        if (file_exists($csvPath)) {
+            $this->info("Ditemukan pe_sektor_harian.csv dari skrip Python. Membaca agregat sektor...");
+            if (($handle = fopen($csvPath, "r")) !== FALSE) {
+                fgetcsv($handle, 1000, ","); // skip header
+                while (($data = fgetcsv($handle, 1000, ",")) !== FALSE) {
+                    if (count($data) >= 4) {
+                        $tgl = $data[0];
+                        $kelompok = $data[1];
+                        $jenis = $data[2]; // 'pasar', 'sektor', 'subindustri'
+                        $pe = is_numeric($data[3]) ? (float)$data[3] : null;
+                        if ($pe !== null) {
+                            $pythonSektorMap[$jenis][$kelompok][$tgl] = round($pe, 2);
                         }
                     }
-                    $idrFull = $usdFull * $rate;
-                    return round($idrFull / 1e9, 2);
                 }
+                fclose($handle);
+            }
+        }
 
-                // Mata uang IDR
-                if ($multiplier !== null) {
-                    $idrFull = $f * $multiplier;
-                    return round($idrFull / 1e9, 2);
-                }
+        foreach ($masterStocks as $stock) {
+            $code = strtoupper(trim(str_replace('.JK', '', $stock->code)));
+            $currStockIdx++;
+            if ($currStockIdx % 50 === 0) {
+                gc_collect_cycles();
+            }
+            if ($currStockIdx % 100 === 0 || $currStockIdx === $totalStocks) {
+                $this->info("Memproses dataset [{$currStockIdx}/{$totalStocks}] ({$code})...");
+            }
 
-                // 1. Full IDR (refVal >= 100 Miliar Full IDR, e.g. 100,000,000,000+) -> Divide by 1e9
-                if ($refVal >= 1e11) {
-                    return round($f / 1e9, 2);
-                }
-                // 2. Ribuan IDR (refVal between 5 Miliar and 100 Miliar Ribuan IDR, e.g. 5,000,000,000+) -> Divide by 1e6
-                if ($refVal >= 5e9) {
-                    return round($f / 1e6, 2);
-                }
-                // 3. Jutaan IDR (refVal >= 1,000 Jutaan IDR) -> Divide by 1e3
-                if ($refVal >= 1e3) {
-                    return round($f / 1e3, 2);
-                }
-                // 4. Miliaran IDR -> Already in Miliar IDR
-                return round($f, 2);
-            };
+            $latestPx = $latestPriceMap[$code] ?? (float)($stock->price ?? 0);
+            $stockShares = $latestSharesMap[$code] ?? (isset($stock->listed_shares) ? (float)$stock->listed_shares : null);
 
-            // Hitung perkiraan lembar saham (Shares Count) presisi dari stock_prices / emiten_financials / MasterStock
-            $shares = $latestSharesMap[$code] ?? null;
-            if (!$shares) {
-                foreach ($allFinancials->reverse() as $fCheck) {
-                    if (isset($fCheck->shares_outstanding) && (float)$fCheck->shares_outstanding > 0) {
-                        $shares = (float)$fCheck->shares_outstanding;
+            $tabPayload = [];
+
+            // A. MODUL TECHNICAL & RISK (RISKDATA)
+            if (in_array($targetTab, ['all', 'risk', 'ta', 'prices'])) {
+                $tabPayload['RISKDATA'] = $riskDataMap[$code] ?? null;
+            }
+
+            // B. MODUL FLOW & BROKER SUMMARY (FLOWDATA & SMIDATA)
+            if (in_array($targetTab, ['all', 'flow', 'fl', 'smartmoney'])) {
+                list($flowDataObj, $smiDataObj) = $this->buildFlowDataForStock($code, $recentPricesMap[$code] ?? [], $latestPx);
+                $tabPayload['FLOWDATA'] = $flowDataObj;
+                $tabPayload['SMIDATA'] = $smiDataObj;
+            }
+
+            // C. MODUL FUNDAMENTAL & FINANCIAL RATIOS (QREAL & ISS/INDDATA)
+            if (in_array($targetTab, ['all', 'fundamental', 'fa', 'financial', 'fs', 'core'])) {
+                $items = $allQuarterlyByCode->get($code, collect());
+                $annualItemsForCode = $allAnnualByCode->get($code, collect());
+
+                $qrealCodePayload = $this->buildFundamentalDataForStock(
+                    $code,
+                    $stock,
+                    $items,
+                    $annualItemsForCode,
+                    $latestPx,
+                    $stockShares,
+                    $issList,
+                    $indStockMetrics,
+                    $riskDataMap[$code] ?? null,
+                    $pythonEpsMap
+                );
+
+                if (in_array($targetTab, ['all', 'fundamental', 'fa', 'financial', 'fs'])) {
+                    $tabPayload['QREAL'] = $qrealCodePayload;
+                }
+            }
+
+            // Simpan pembaruan JSON per-emiten secara terisolasi tanpa merusak tab lain
+            if (!empty($tabPayload)) {
+                $this->mergeAndSaveTickerData($code, $tabPayload, $tickerDataDir);
+            }
+
+            unset($riskDataMap[$code], $recentPricesMap[$code]);
+        }
+
+        // 4. GENERATE CORE DATASET (ISS, INDDATA, IDXDATA)
+        if (in_array($targetTab, ['all', 'core', 'idx'])) {
+            $this->info("Membangun dataset core (ISS, INDDATA, IDXDATA)...");
+            $this->buildCoreDataset($issList, $indStockMetrics, $datePriceMap, $dates, $targetTicker, $dataPath, $extStorageDir, $pythonEpsMap, $pythonSektorMap);
+        }
+
+        // Bersihkan file cache legacy
+        $extFilePath = public_path('js/avenir-terminal-data-extended.js');
+        if (file_exists($extFilePath)) @unlink($extFilePath);
+        $extStoragePath = $extStorageDir . '/avenir-terminal-data-extended.js';
+        if (file_exists($extStoragePath)) @unlink($extStoragePath);
+
+        $this->info("Berhasil menyelesaikan build dataset Avenir Terminal (Modul: [{$targetTab}])!");
+
+        return 0;
+    }
+
+    protected static ?bool $hasBsTable = null;
+    protected static ?bool $hasFfTable = null;
+
+    protected function buildFlowDataForStock(string $code, array $pricesList, float $latestPxFallback = 100): array
+    {
+        if (self::$hasBsTable === null) {
+            self::$hasBsTable = Schema::hasTable('broker_summaries');
+        }
+        if (self::$hasFfTable === null) {
+            self::$hasFfTable = Schema::hasTable('foreign_flow_daily');
+        }
+
+        if (empty($pricesList) && !self::$hasBsTable) {
+            return [null, null];
+        }
+
+        $cleanCode = strtoupper(trim(str_replace('.JK', '', (string)$code)));
+        $targetCodes = array_values(array_unique([$cleanCode, "{$cleanCode}.JK", (string)$code]));
+
+        $rawBs = self::$hasBsTable 
+            ? DB::table('broker_summaries')
+                ->whereIn('kode', $targetCodes)
+                ->where('date', '>=', '2023-01-01')
+                ->get()
+            : collect();
+
+        $bsRows = [];
+        foreach ($rawBs as $r) {
+            $bsRows[] = $r;
+        }
+        unset($rawBs);
+
+        $ffRows = self::$hasFfTable 
+            ? DB::table('foreign_flow_daily')->whereIn('kode', $targetCodes)->where('date', '>=', '2023-01-01')->get()
+            : collect();
+
+        if (empty($bsRows) && $ffRows->isEmpty() && empty($pricesList)) {
+            return [null, null];
+        }
+
+        $allBrokerSummaries = [];
+        foreach ($bsRows as $bRow) {
+            $d = substr((string)$bRow->date, 0, 10);
+            $allBrokerSummaries[$d][] = [
+                'code'   => strtoupper(trim((string)$bRow->broker_code)),
+                'market' => strtoupper(trim((string)($bRow->market ?? 'RG'))),
+                'bval'   => (float)($bRow->buy_value ?? 0),
+                'sval'   => (float)($bRow->sell_value ?? 0),
+                'blot'   => (float)($bRow->buy_lot ?? 0),
+                'slot'   => (float)($bRow->sell_lot ?? 0),
+                'bfreq'  => (int)($bRow->buy_freq ?? 0),
+                'sfreq'  => (int)($bRow->sell_freq ?? 0),
+                'bavg'   => $bRow->buy_avg !== null ? (float)$bRow->buy_avg : null,
+                'savg'   => $bRow->sell_avg !== null ? (float)$bRow->sell_avg : null,
+            ];
+        }
+        unset($bsRows);
+
+        $ffItems = [];
+        foreach ($ffRows as $fRow) {
+            $d = substr((string)$fRow->date, 0, 10);
+            $ffItems[$d] = $fRow;
+        }
+        unset($ffRows);
+
+        $flowDaily = [];
+        $smiDaily = [];
+        $prevSmi = 100.0;
+        
+        $foreignBrokerCodes = ['AG','AH','AI','AK','BB','BK','BQ','CP','DP','DR','FS','GI','HD','KK','KZ','RX','TP','XA','YP','YU','ZP','CG','CS','DB','GW','IP','KA','KB','ML','MS','PF','RB','UB'];
+        $retailBrokerCodes = ['DD','PP','QA','XC','XL','PD','NI','SQ'];
+
+        $recentPrices = array_slice($pricesList, -260);
+        foreach ($recentPrices as $p) {
+            $dStr = $p['date'];
+            $cVal = (float)$p['close'];
+            $vol = (float)($p['volume'] ?? 0);
+            $val = (float)($p['value'] ?? ($vol * $cVal * 100));
+            $freq = (int)($p['frequency'] ?? 0);
+
+            $fBuy = (float)($p['foreign_buy'] ?? 0);
+            $fSell = (float)($p['foreign_sell'] ?? 0);
+            $fNet = (float)($p['foreign_net'] ?? ($fBuy - $fSell));
+
+            if (isset($ffItems[$dStr])) {
+                $fObj = $ffItems[$dStr];
+                $fBuy = (float)($fObj->foreign_buy_value ?? $fBuy);
+                $fSell = (float)($fObj->foreign_sell_value ?? $fSell);
+                $fNet = (float)($fObj->foreign_net_value ?? ($fBuy - $fSell));
+            }
+
+            $dayBrokers = $allBrokerSummaries[$dStr] ?? [];
+
+            $flowDaily[] = [
+                'date' => $dStr,
+                'close' => $cVal,
+                'volume' => $vol,
+                'value' => $val,
+                'freq' => $freq,
+                'foreign_buy_val' => $fBuy,
+                'foreign_sell_val' => $fSell,
+                'foreign_net_val' => $fNet,
+                'brokers' => $dayBrokers,
+            ];
+
+            $tiketPasar = ($freq > 0) ? ($val / $freq) : 0;
+            $pem = 0;
+            $peny = 0;
+
+            if ($tiketPasar > 0 && !empty($dayBrokers)) {
+                foreach ($dayBrokers as $b) {
+                    $bval = $b['bval'] ?? 0;
+                    $bfreq = $b['bfreq'] ?? 0;
+                    $sval = $b['sval'] ?? 0;
+                    $sfreq = $b['sfreq'] ?? 0;
+
+                    if ($bfreq > 0 && $bval > 0) {
+                        $bobot = ($bval / $bfreq) / $tiketPasar;
+                        $pem += 1 * $bval * $bobot;
+                        $peny += $bval * $bobot;
+                    }
+                    if ($sfreq > 0 && $sval > 0) {
+                        $bobot = ($sval / $sfreq) / $tiketPasar;
+                        $pem += -1 * $sval * $bobot;
+                        $peny += $sval * $bobot;
+                    }
+                }
+            }
+
+            $tekan = ($peny > 0) ? ($pem / $peny) : 0;
+            $tekan = max(-1.0, min(1.0, $tekan)); 
+            $delta = round($tekan * 6.0, 3);
+            $smiVal = round($prevSmi + $delta, 2);
+
+            $buyers = [];
+            $sellers = [];
+            foreach ($dayBrokers as $b) {
+                $bCode = $b['code'] ?? '';
+                $bNet = ($b['bval'] ?? 0) - ($b['sval'] ?? 0);
+                $tikPasar = max(1, $tiketPasar);
+                $vTot = max(1, $val);
+                if ($bNet > 0) {
+                    $buyers[] = [
+                        'c' => $bCode,
+                        'v' => round($bNet),
+                        'xb' => round(($b['bval'] ?? 0) / $tikPasar, 2),
+                        'xs' => round(($b['sval'] ?? 0) / $tikPasar, 2),
+                        'k' => round(($bNet / $vTot) * 100, 1),
+                    ];
+                } elseif ($bNet < 0) {
+                    $sellers[] = [
+                        'c' => $bCode,
+                        'v' => round($bNet),
+                        'xb' => round(($b['bval'] ?? 0) / $tikPasar, 2),
+                        'xs' => round(($b['sval'] ?? 0) / $tikPasar, 2),
+                        'k' => round(($bNet / $vTot) * 100, 1),
+                    ];
+                }
+            }
+            usort($buyers, fn($a, $b) => $b['v'] <=> $a['v']);
+            usort($sellers, fn($a, $b) => $a['v'] <=> $b['v']);
+
+            $smiDaily[] = [
+                'd' => $dStr,
+                'smi' => $smiVal,
+                'delta' => $delta,
+                'tekan' => round($tekan, 4),
+                'tiket' => $freq > 0 ? round($val / $freq) : 1000000,
+                'beli' => round(max(5, (0.5 + $tekan / 2) * 100), 1),
+                'jual' => round(max(5, (0.5 - $tekan / 2) * 100), 1),
+                'nBeli' => count(array_filter($dayBrokers, fn($b) => ($b['bval'] ?? 0) > 0)),
+                'nJual' => count(array_filter($dayBrokers, fn($b) => ($b['sval'] ?? 0) > 0)),
+                'nilai' => $val,
+                'nBroker' => count($dayBrokers),
+                'vwap' => $cVal,
+                'rb' => array_slice($buyers, 0, 3),
+                'rj' => array_slice($sellers, 0, 3),
+            ];
+
+            $prevSmi = $smiVal;
+        }
+
+        $flowDataObj = null;
+        if (!empty($flowDaily)) {
+            $fDates = array_column($flowDaily, 'date');
+            $flowDataObj = [
+                'ticker' => $code,
+                'from' => $fDates[0],
+                'to' => end($fDates),
+                'n' => count($flowDaily),
+                'src' => 'Avenir',
+                'daily' => $flowDaily,
+            ];
+        }
+
+        $smiDataObj = null;
+        if (!empty($smiDaily)) {
+            $fDates = array_column($smiDaily, 'd');
+            $smiDataObj = [
+                't' => $code,
+                'from' => $fDates[0],
+                'to' => end($fDates),
+                'n' => count($smiDaily),
+                'basis' => round(array_sum(array_column($smiDaily, 'smi')) / max(1, count($smiDaily)), 2),
+                'd' => $smiDaily,
+            ];
+        }
+
+        return [$flowDataObj, $smiDataObj];
+    }
+
+    /**
+     * Build Fundamental Statements & Valuation Metrics (QREAL) dataset.
+     */
+    protected function buildFundamentalDataForStock(
+        string $code,
+        $stock,
+        $items,
+        $annualItemsForCode,
+        float $latestPx,
+        ?float $stockShares,
+        array &$issList,
+        array &$indStockMetrics,
+        ?array $riskDataObj,
+        array $pythonEpsMap = []
+    ): ?array {
+        // Resilient fallback: Synthesize annual from Q4 if missing
+        $existingAnnYears = $annualItemsForCode->pluck('year')->map(fn($y) => (int)$y)->toArray();
+        $q4Items = $items->filter(function ($fItem) {
+            $qStr = strtoupper(trim((string)($fItem->quarter ?? $fItem->period ?? '')));
+            return str_contains($qStr, 'Q4') || str_contains($qStr, '12-31') || str_contains($qStr, 'FY');
+        });
+
+        $synthAnn = collect();
+        foreach ($q4Items as $q4) {
+            $y = (int)$q4->year;
+            if (!in_array($y, $existingAnnYears)) {
+                $cloned = clone $q4;
+                $cloned->period_type = 'Annual';
+                $cloned->quarter = 'FY';
+                $synthAnn->push($cloned);
+                $existingAnnYears[] = $y;
+            }
+        }
+        if ($synthAnn->count() > 0) {
+            $annualItemsForCode = $annualItemsForCode->concat($synthAnn)->sortBy('year')->values();
+        }
+
+        // Deduplicate per year & quarter, selecting the most complete and authoritative row
+        $deduped = [];
+        foreach ($items as $fItem) {
+            $y = (int)$fItem->year;
+            $pStr = strtoupper(trim((string)$fItem->period));
+            $qStr = strtoupper(trim((string)($fItem->quarter ?? 'Q1')));
+            $qNum = 1;
+            if (str_contains($qStr, '2') || str_contains($pStr, '06-30') || $pStr === 'Q2') $qNum = 2;
+            elseif (str_contains($qStr, '3') || str_contains($pStr, '09-30') || $pStr === 'Q3') $qNum = 3;
+            elseif (str_contains($qStr, '4') || str_contains($pStr, '12-31') || $pStr === 'Q4') $qNum = 4;
+
+            $key = "{$y}-Q{$qNum}";
+            $score = ($fItem->revenue !== null ? 2 : 0)
+                   + ($fItem->gross_profit !== null ? 2 : 0)
+                   + ($fItem->operating_profit !== null ? 2 : 0)
+                   + ($fItem->net_profit !== null ? 2 : 0)
+                   + (!empty($fItem->source_document_id) ? 3 : 0)
+                   + (preg_match('/^\d{4}-\d{2}-\d{2}$/', $pStr) ? 2 : 0);
+
+            if (!isset($deduped[$key]) || $score > $deduped[$key]['score']) {
+                $deduped[$key] = ['item' => $fItem, 'score' => $score];
+            }
+        }
+        ksort($deduped);
+        $allFinancials = collect(array_map(fn($d) => $d['item'], array_values($deduped)));
+
+        if ($allFinancials->count() === 0) {
+            $marketCap = ($latestPx && $stockShares) ? round($latestPx * $stockShares, 2) : 0;
+            $issList[] = [
+                'c' => $code,
+                'n' => $stock->name ?: $code,
+                's' => $stock->sector ?: 'General',
+                'si' => $stock->sub_industry ?: ($stock->sector ?: 'General'),
+                'px' => $latestPx,
+                'sh' => $stockShares,
+                'eps' => null,
+                'bv' => $stock->book_value ? (float)$stock->book_value : null,
+                'roe' => null,
+                'der' => null,
+                'per' => null,
+                'pbv' => null,
+                'as' => null,
+                'lb' => null,
+                'eq' => null,
+                'sl' => null,
+                'pf' => null,
+                'mc' => $marketCap,
+            ];
+            return null;
+        }
+
+        $labels = [];
+        $periods = [];
+        $rev = [];
+        $gp = [];
+        $op = [];
+        $ebitda = [];
+        $ebt = [];
+        $ni = [];
+        $po = [];
+        $as = [];
+        $cash = [];
+        $rec = [];
+        $inv = [];
+        $currAssets = [];
+        $nonCurrAssets = [];
+        $lb = [];
+        $selling_expenses = [];
+        $general_admin_expenses = [];
+        $interest_expense = [];
+        $depreciation = [];
+        $rev_segments = [];
+        $shortTermLiab = [];
+        $longTermLiab = [];
+        $debt = [];
+        $eq = [];
+        $cfo = [];
+        $cfi = [];
+        $cff = [];
+        $capex = [];
+        $fcf = [];
+        $epsArr = [];
+        $epsQArr = [];
+        $bvpsArr = [];
+        $npmArr = [];
+        $roeArr = [];
+        $roaArr = [];
+        $shArr = [];
+        $divArr = [];
+        $payoutArr = [];
+        $yieldArr = [];
+        $perArr = [];
+        $pbvArr = [];
+        $derArr = [];
+
+        // Hitung perkiraan lembar saham & Book Value presisi
+        $shares = $stockShares;
+        if (!$shares) {
+            foreach ($allFinancials->reverse() as $fCheck) {
+                if (isset($fCheck->shares_outstanding) && (float)$fCheck->shares_outstanding > 0) {
+                    $shares = (float)$fCheck->shares_outstanding;
+                    break;
+                }
+            }
+        }
+        if (!$shares && isset($stock->listed_shares) && (float)$stock->listed_shares > 0) {
+            $shares = (float)$stock->listed_shares;
+        }
+        $stockBv = isset($stock->book_value) && (float)$stock->book_value > 0 ? (float)$stock->book_value : 0;
+        $targetEquity = ($stockBv > 0 && $shares > 0) ? ($stockBv * $shares) : 0;
+        $expectedCapOrEquity = ($targetEquity > 0) 
+            ? ($targetEquity / 1e9) 
+            : (isset($stock->market_cap) && (float)$stock->market_cap > 0 ? (float)$stock->market_cap : null);
+
+        $getUsdRate = function ($year = null) {
+            $y = (int)$year;
+            if ($y >= 2025) return 16000.0;
+            if ($y === 2024) return 15800.0;
+            if ($y === 2023) return 15400.0;
+            if ($y === 2022) return 15000.0;
+            if ($y === 2021) return 14300.0;
+            return 16000.0;
+        };
+
+        $convertRecordFields = function ($fClone) use ($getUsdRate, $expectedCapOrEquity) {
+            return \App\Services\FinancialScalingService::convertRecord($fClone, $getUsdRate, $expectedCapOrEquity);
+        };
+
+        $allFinConverted = [];
+        foreach ($allFinancials as $fItem) {
+            $allFinConverted[] = $convertRecordFields(clone $fItem);
+        }
+
+        $getQuarterNum = function ($f) {
+            $qStr = strtoupper(trim((string)($f->quarter ?? 'Q1')));
+            $pStr = strtoupper(trim((string)($f->period ?? '')));
+            if (str_contains($qStr, '4') || str_contains($pStr, '12-31') || $pStr === 'Q4') return 4;
+            if (str_contains($qStr, '3') || str_contains($pStr, '09-30') || $pStr === 'Q3') return 3;
+            if (str_contains($qStr, '2') || str_contains($pStr, '06-30') || $pStr === 'Q2') return 2;
+            return 1;
+        };
+
+        $qByYear = [];
+        foreach ($allFinConverted as $f) {
+            $qNum = $getQuarterNum($f);
+            $qByYear[$f->year][$qNum] = $f;
+        }
+
+        $annByYear = [];
+        foreach ($annualItemsForCode as $aItem) {
+            $annByYear[$aItem->year] = $convertRecordFields(clone $aItem);
+        }
+
+        $flowFieldsToUnaccumulate = [
+            'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'ebitda_reported', 'profit_before_tax', 
+            'net_profit', 'net_profit_parent', 'selling_expenses', 'general_admin_expenses', 
+            'other_operating_income', 'other_operating_expenses',
+            'interest_expense', 'finance_income', 'finance_cost',
+            'share_profit_associate', 'share_profit_jv', 'final_tax_expense',
+            'other_non_operating_income', 'other_non_operating_expense',
+            'depreciation', 'depreciation_ppe', 'depreciation_rou', 'amortization_intangible', 'depletion', 'da_total',
+            'operating_cash_flow', 'investing_cash_flow', 
+            'financing_cash_flow', 'capex', 'free_cash_flow'
+        ];
+
+        $standaloneMap = [];
+        foreach ($qByYear as $year => $quarters) {
+            // Pre-pass: Resolve missing interim D&A if annual or subsequent YTD D&A is available
+            $annDa = isset($annByYear[$year]->da_total) && $annByYear[$year]->da_total !== null
+                ? (float)$annByYear[$year]->da_total
+                : (isset($quarters[4]->da_total) && $quarters[4]->da_total !== null ? (float)$quarters[4]->da_total : null);
+            $q3Da = isset($quarters[3]->da_total) && $quarters[3]->da_total !== null ? (float)$quarters[3]->da_total : null;
+            $q2Da = isset($quarters[2]->da_total) && $quarters[2]->da_total !== null ? (float)$quarters[2]->da_total : null;
+            $q1Da = isset($quarters[1]->da_total) && $quarters[1]->da_total !== null ? (float)$quarters[1]->da_total : null;
+
+            if ($q1Da === null) {
+                if ($q2Da !== null) $q1Da = round($q2Da / 2, 2);
+                elseif ($q3Da !== null) $q1Da = round($q3Da / 3, 2);
+                elseif ($annDa !== null) $q1Da = round($annDa / 4, 2);
+                if ($q1Da !== null && isset($quarters[1])) {
+                    $quarters[1]->da_total = $q1Da;
+                    $quarters[1]->depreciation = $q1Da;
+                }
+            }
+            if ($q2Da === null) {
+                if ($q3Da !== null) $q2Da = round(($q3Da / 3) * 2, 2);
+                elseif ($annDa !== null) $q2Da = round(($annDa / 4) * 2, 2);
+                elseif ($q1Da !== null) $q2Da = round($q1Da * 2, 2);
+                if ($q2Da !== null && isset($quarters[2])) {
+                    $quarters[2]->da_total = $q2Da;
+                    $quarters[2]->depreciation = $q2Da;
+                }
+            }
+            if ($q3Da === null) {
+                if ($annDa !== null) $q3Da = round(($annDa / 4) * 3, 2);
+                elseif ($q2Da !== null && $q1Da !== null) $q3Da = round($q2Da + ($q2Da - $q1Da), 2);
+                elseif ($q1Da !== null) $q3Da = round($q1Da * 3, 2);
+                if ($q3Da !== null && isset($quarters[3])) {
+                    $quarters[3]->da_total = $q3Da;
+                    $quarters[3]->depreciation = $q3Da;
+                }
+            }
+            if (isset($quarters[4]) && ($quarters[4]->da_total === null) && $annDa !== null) {
+                $quarters[4]->da_total = $annDa;
+                $quarters[4]->depreciation = $annDa;
+            }
+
+            foreach ($flowFieldsToUnaccumulate as $fld) {
+                $v1Raw = isset($quarters[1]->$fld) && $quarters[1]->$fld !== null ? (float)$quarters[1]->$fld : null;
+                $v2Raw = isset($quarters[2]->$fld) && $quarters[2]->$fld !== null ? (float)$quarters[2]->$fld : null;
+                $v3Raw = isset($quarters[3]->$fld) && $quarters[3]->$fld !== null ? (float)$quarters[3]->$fld : null;
+                $v4Raw = isset($quarters[4]->$fld) && $quarters[4]->$fld !== null ? (float)$quarters[4]->$fld : null;
+                $annVal = isset($annByYear[$year]->$fld) && $annByYear[$year]->$fld !== null ? (float)$annByYear[$year]->$fld : null;
+
+                if ($v1Raw === null && $v2Raw !== null) $v1Raw = round($v2Raw / 2, 2);
+                elseif ($v1Raw === null && $v3Raw !== null) $v1Raw = round($v3Raw / 3, 2);
+                elseif ($v1Raw === null && ($v4Raw !== null || $annVal !== null)) $v1Raw = round(($v4Raw ?: $annVal) / 4, 2);
+
+                if ($v2Raw === null && $v3Raw !== null && $v1Raw !== null) $v2Raw = round($v1Raw + ($v3Raw - $v1Raw) / 2, 2);
+                elseif ($v2Raw === null && ($v4Raw !== null || $annVal !== null)) $v2Raw = round((($v4Raw ?: $annVal) / 4) * 2, 2);
+
+                if ($v3Raw === null && ($v4Raw !== null || $annVal !== null) && $v2Raw !== null) $v3Raw = round($v2Raw + (($v4Raw ?: $annVal) - $v2Raw) / 2, 2);
+
+                $s1 = $v1Raw;
+                if ($fld === 'revenue' && $s1 !== null && $s1 < 0) $s1 = 0;
+                if ($s1 !== null) $standaloneMap[$year][1][$fld] = round($s1, 2);
+
+                $s2 = null;
+                if ($v2Raw !== null && $v1Raw !== null) $s2 = $v2Raw - $v1Raw;
+                if ($fld === 'revenue' && $s2 !== null && $s2 < 0) $s2 = 0;
+                if ($s2 !== null) $standaloneMap[$year][2][$fld] = round($s2, 2);
+
+                $s3 = null;
+                if ($v3Raw !== null && $v2Raw !== null) $s3 = $v3Raw - $v2Raw;
+                if ($fld === 'revenue' && $s3 !== null && $s3 < 0) $s3 = 0;
+                if ($s3 !== null) $standaloneMap[$year][3][$fld] = round($s3, 2);
+
+                $s4 = null;
+                if ($v4Raw !== null && $v3Raw !== null) {
+                    $s4 = $v4Raw - $v3Raw;
+                } elseif ($annVal !== null && $v3Raw !== null) {
+                    $s4 = $annVal - $v3Raw;
+                } elseif ($annVal !== null && $s1 !== null && $s2 !== null && $s3 !== null) {
+                    $s4 = $annVal - ($s1 + $s2 + $s3);
+                }
+                if ($fld === 'revenue' && $s4 !== null && $s4 < 0) $s4 = 0;
+                if ($s4 !== null) $standaloneMap[$year][4][$fld] = round($s4, 2);
+            }
+        }
+
+        $getStandaloneVal = function ($fItem, $field) use (&$standaloneMap, $flowFieldsToUnaccumulate, $getQuarterNum) {
+            $qNum = $getQuarterNum($fItem);
+            $year = $fItem->year;
+
+            if (isset($standaloneMap[$year][$qNum][$field])) {
+                $val = $standaloneMap[$year][$qNum][$field];
+                if ($field === 'revenue' && $val < 0) return 0;
+                return $val;
+            }
+
+            $currVal = isset($fItem->$field) && $fItem->$field !== null ? (float)$fItem->$field : null;
+            if ($currVal === null) return null;
+            if (!in_array($field, $flowFieldsToUnaccumulate)) return $currVal;
+
+            if ($qNum === 1) {
+                if ($field === 'revenue' && $currVal < 0) return 0;
+                return $currVal;
+            }
+            return null;
+        };
+
+        foreach ($allFinConverted as $f) {
+            $yShort = substr((string)$f->year, -2);
+            $qStr = $f->quarter ?: 'Q1';
+            $labels[] = "{$yShort} {$qStr}";
+
+            $m = '03';
+            if ($qStr === 'Q2') $m = '06';
+            elseif ($qStr === 'Q3') $m = '09';
+            elseif ($qStr === 'Q4') $m = '12';
+            $lastDay = ($m === '03' || $m === '12') ? '31' : '30';
+            $periods[] = "{$f->year}-{$m}-{$lastDay}";
+
+            $revVal = $getStandaloneVal($f, 'revenue');
+            if ($revVal !== null && $revVal < 0) $revVal = 0;
+
+            $gpVal = $getStandaloneVal($f, 'gross_profit');
+            $niVal = $getStandaloneVal($f, 'net_profit');
+            $ebtValRaw = $getStandaloneVal($f, 'profit_before_tax');
+
+            // EBITDA Engine V2 Helper Closures
+            $asExpense = fn($v) => $v === null ? null : abs((float)$v);
+            $asIncome = fn($v) => $v === null ? null : abs((float)$v);
+            $asSigned = fn($v) => $v === null ? null : (float)$v;
+
+            // 1. D&A Aggregator
+            $daTotal = $getStandaloneVal($f, 'da_total');
+            if ($daTotal !== null) {
+                $daTotal = abs((float)$daTotal);
+            } else {
+                $depPpe = $asExpense($getStandaloneVal($f, 'depreciation_ppe'));
+                $depRou = $asExpense($getStandaloneVal($f, 'depreciation_rou'));
+                $depAmort = $asExpense($getStandaloneVal($f, 'amortization_intangible'));
+                $depDepletion = $asExpense($getStandaloneVal($f, 'depletion'));
+                $depFallback = $asExpense($getStandaloneVal($f, 'depreciation'));
+
+                $parts = [$depPpe, $depRou, $depAmort, $depDepletion];
+                $available = array_filter($parts, fn($v) => $v !== null);
+                if (count($available) > 0) {
+                    $daTotal = array_sum($available);
+                } elseif ($depFallback !== null) {
+                    $daTotal = $depFallback;
+                } else {
+                    $daTotal = null;
+                }
+            }
+            $depreciationVal = $daTotal;
+
+            // 2. Operating EBIT Hierarchy
+            // Priority 1: reported operating profit
+            $operatingEbit = $asSigned($getStandaloneVal($f, 'operating_profit'));
+
+            // Priority 2: reconstruct from operating lines
+            if ($operatingEbit === null) {
+                $gpCalc = $asSigned($getStandaloneVal($f, 'gross_profit'));
+                $sellCalc = $asExpense($getStandaloneVal($f, 'selling_expenses'));
+                $gaCalc = $asExpense($getStandaloneVal($f, 'general_admin_expenses'));
+                $opIncCalc = $asIncome($getStandaloneVal($f, 'other_operating_income'));
+                $opExpCalc = $asExpense($getStandaloneVal($f, 'other_operating_expenses'));
+
+                $hasOperatingComponents = ($gpCalc !== null && $sellCalc !== null && $gaCalc !== null);
+                if ($hasOperatingComponents) {
+                    $operatingEbit = $gpCalc - $sellCalc - $gaCalc + ($opIncCalc ?? 0) - ($opExpCalc ?? 0);
+                }
+            }
+
+            // Priority 3: reconstruct from PBT only when bridge is complete
+            if ($operatingEbit === null) {
+                $pbtCalc = $asSigned($getStandaloneVal($f, 'profit_before_tax'));
+                $finCostCalc = $asExpense($getStandaloneVal($f, 'finance_cost') ?? $getStandaloneVal($f, 'interest_expense'));
+                $finIncCalc = $asIncome($getStandaloneVal($f, 'finance_income'));
+                $assocCalc = $asSigned($getStandaloneVal($f, 'share_profit_associate'));
+                $jvCalc = $asSigned($getStandaloneVal($f, 'share_profit_jv'));
+                $finalTaxCalc = $asExpense($getStandaloneVal($f, 'final_tax_expense'));
+                $nonOpIncCalc = $asIncome($getStandaloneVal($f, 'other_non_operating_income'));
+                $nonOpExpCalc = $asExpense($getStandaloneVal($f, 'other_non_operating_expense'));
+
+                $completePbtBridge = ($pbtCalc !== null && $finCostCalc !== null);
+                if ($completePbtBridge) {
+                    $operatingEbit = $pbtCalc + $finCostCalc - ($finIncCalc ?? 0) - ($assocCalc ?? 0) - ($jvCalc ?? 0) + ($finalTaxCalc ?? 0) - ($nonOpIncCalc ?? 0) + ($nonOpExpCalc ?? 0);
+                }
+            }
+
+            $opVal = $operatingEbit !== null ? round($operatingEbit, 2) : null;
+            $ebtVal = $ebtValRaw !== null ? round($ebtValRaw, 2) : ($opVal !== null ? $opVal : $niVal);
+
+            // 3. EBITDA Calculation (Normalized)
+            $ebitdaCalculated = ($operatingEbit !== null && $daTotal !== null)
+                ? round($operatingEbit + $daTotal, 2)
+                : ($operatingEbit !== null ? round($operatingEbit, 2) : null);
+            $ebitdaReported = $asSigned($getStandaloneVal($f, 'ebitda_reported') ?? $getStandaloneVal($f, 'ebitda'));
+
+            // Calculated standardized EBITDA first; reported only as fallback.
+            $ebitdaNormalized = $ebitdaCalculated !== null ? $ebitdaCalculated : $ebitdaReported;
+            $ebitdaVal = $ebitdaNormalized;
+            if ($ebitdaVal !== null) {
+                $qNum = $getQuarterNum($f);
+                $standaloneMap[$f->year][$qNum]['ebitda'] = $ebitdaVal;
+            }
+
+            $sellEx = abs((float)($getStandaloneVal($f, 'selling_expenses') ?? 0));
+            $gaEx = abs((float)($getStandaloneVal($f, 'general_admin_expenses') ?? 0));
+            $interestExpense = abs((float)($getStandaloneVal($f, 'interest_expense') ?? 0));
+
+            $poValRaw = $getStandaloneVal($f, 'net_profit_parent');
+            $poVal = $poValRaw !== null ? $poValRaw : $niVal;
+
+            $asVal = $f->total_assets !== null ? (float)$f->total_assets : null;
+            $cashVal = $f->cash_and_equivalents !== null ? (float)$f->cash_and_equivalents : null;
+            $invVal = $f->inventory !== null ? (float)$f->inventory : null;
+            $lbVal = $f->total_liabilities !== null ? (float)$f->total_liabilities : null;
+            $debtVal = $f->interest_bearing_debt !== null ? (float)$f->interest_bearing_debt : null;
+            $eqVal = $f->total_equity !== null ? (float)$f->total_equity : null;
+
+            if (($asVal === null || $asVal <= 0) && ($lbVal !== null && $lbVal > 0) && ($eqVal !== null && $eqVal > 0)) {
+                $asVal = round($lbVal + $eqVal, 2);
+            }
+
+            $cfoVal = $getStandaloneVal($f, 'operating_cash_flow');
+            $cfiVal = $getStandaloneVal($f, 'investing_cash_flow');
+            $cffVal = $getStandaloneVal($f, 'financing_cash_flow');
+            $capexVal = abs((float)($getStandaloneVal($f, 'capex') ?? 0));
+
+            // Standar Stockbit & Analisis Saham Profesional:
+            // Free Cash Flow (FCF) = CFO - Capex
+            // Jika Capex eksplisit tidak tersedia atau 0, belanja modal tercermin dalam CFI (bertanda negatif untuk pengeluaran kas).
+            // FCF = CFO + CFI (ekuivalen CFO - |CFI|)
+            if ($cfoVal !== null) {
+                if ($capexVal > 0) {
+                    $fcfVal = round($cfoVal - $capexVal, 2);
+                } elseif ($cfiVal !== null) {
+                    $fcfVal = round($cfoVal + $cfiVal, 2);
+                } else {
+                    $fcfVal = $cfoVal;
+                }
+            } else {
+                $fcfVal = $getStandaloneVal($f, 'free_cash_flow');
+            }
+
+            $rev[] = $revVal;
+            $gp[] = $gpVal;
+            $op[] = $opVal;
+            $ebitda[] = $ebitdaVal;
+            $ebt[] = $ebtVal;
+            $ni[] = $niVal;
+            $po[] = $poVal;
+            $as[] = $asVal;
+            $cash[] = $cashVal;
+            $rec[] = (isset($f->accounts_receivable) && $f->accounts_receivable !== null) ? (float)$f->accounts_receivable : ((isset($f->receivables) && $f->receivables !== null) ? (float)$f->receivables : null);
+            $inv[] = $invVal;
+            $currAssets[] = (isset($f->current_assets) && $f->current_assets !== null) ? (float)$f->current_assets : null;
+            $nonCurrAssets[] = (isset($f->non_current_assets) && $f->non_current_assets !== null) ? (float)$f->non_current_assets : null;
+            $lb[] = $lbVal;
+            $selling_expenses[] = $sellEx > 0 ? $sellEx : null;
+            $general_admin_expenses[] = $gaEx > 0 ? $gaEx : null;
+            $interest_expense[] = $interestExpense > 0 ? $interestExpense : null;
+            $depreciation[] = $depreciationVal;
+            $rev_segments[] = [];
+            $shortTermLiab[] = (isset($f->short_term_liabilities) && $f->short_term_liabilities !== null) ? (float)$f->short_term_liabilities : null;
+            $longTermLiab[] = (isset($f->long_term_liabilities) && $f->long_term_liabilities !== null) ? (float)$f->long_term_liabilities : null;
+            $debt[] = $debtVal;
+            $eq[] = $eqVal;
+            $cfo[] = $cfoVal;
+            $cfi[] = $cfiVal;
+            $cff[] = $cffVal;
+            $capex[] = $capexVal > 0 ? $capexVal : null;
+            $fcf[] = $fcfVal;
+
+            $rawShares = $shares;
+            if (isset($f->shares_outstanding) && (float)$f->shares_outstanding > 0) {
+                $rawShares = (float)$f->shares_outstanding;
+            }
+            $shArr[] = $rawShares;
+
+            $bvpsVal = (isset($f->bvps) && $f->bvps !== null) ? (float)$f->bvps : null;
+            if ($bvpsVal === null && $rawShares > 0 && $eqVal > 0) {
+                $bvpsVal = round(($eqVal * 1e9) / $rawShares, 2);
+            }
+            if ($bvpsVal === null && isset($stock->book_value) && (float)$stock->book_value > 0) {
+                $bvpsVal = (float)$stock->book_value;
+            }
+            $bvpsArr[] = $bvpsVal;
+
+            $npmArr[] = ($revVal && $revVal > 0 && $niVal !== null) ? round(($niVal / $revVal) * 100, 2) : null;
+            $roeArr[] = ($eqVal && $eqVal > 0 && $niVal !== null) ? round(($niVal / $eqVal) * 100, 2) : null;
+            $roaArr[] = ($asVal && $asVal > 0 && $niVal !== null) ? round(($niVal / $asVal) * 100, 2) : null;
+            $derArr[] = ($eqVal && $eqVal > 0 && $lbVal !== null) ? round($lbVal / $eqVal, 3) : null;
+
+            $qDate = end($periods) ?: null;
+            $quarterPrice = null;
+            if ($qDate && $riskDataObj && !empty($riskDataObj['dates'])) {
+                $rDates = $riskDataObj['dates'];
+                $rCloses = $riskDataObj['close'];
+                for ($dIdx = count($rDates) - 1; $dIdx >= 0; $dIdx--) {
+                    if ($rDates[$dIdx] <= $qDate && isset($rCloses[$dIdx]) && $rCloses[$dIdx] > 0) {
+                        $quarterPrice = (float)$rCloses[$dIdx];
                         break;
                     }
                 }
             }
-            if (!$shares && isset($stock->listed_shares) && (float)$stock->listed_shares > 0) {
-                $shares = (float)$stock->listed_shares;
+            if (!$quarterPrice) {
+                $quarterPrice = (isset($f->price) && $f->price) ? (float)$f->price : ($latestPx ?: null);
             }
-            if (!$shares && isset($stock->book_value) && (float)$stock->book_value > 0) {
-                foreach ($allFinancials->reverse() as $fCheck) {
-                    if ($fCheck->total_equity !== null && (float)$fCheck->total_equity > 0) {
-                        $eqValCheck = $toB($fCheck->total_equity, $fCheck->currency ?? 'IDR', $fCheck->year, $fCheck->unit ?? null, $fCheck);
-                        if ($eqValCheck > 0) {
-                            $shares = round(($eqValCheck * 1e9) / (float)$stock->book_value);
-                            break;
-                        }
-                    }
-                }
-            }
-
-            // 1. Pre-convert all quarterly & annual items into normalized IDR Miliar
-            $allFinFields = [
-                'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
-                'net_profit', 'net_profit_parent', 'total_assets', 'cash_and_equivalents',
-                'receivables', 'inventory', 'current_assets', 'non_current_assets',
-                'total_liabilities', 'short_term_liabilities', 'long_term_liabilities',
-                'interest_bearing_debt', 'total_equity', 'operating_cash_flow',
-                'investing_cash_flow', 'financing_cash_flow', 'capex', 'free_cash_flow',
-                'selling_expenses', 'general_admin_expenses', 'interest_expense', 'depreciation'
-            ];
-
-            $allFinConverted = [];
-            foreach ($allFinancials as $fItem) {
-                $cRec = clone $fItem;
-                $cCurr = $fItem->currency ?? 'IDR';
-                $cUnit = $fItem->unit ?? 'full';
-                foreach ($allFinFields as $fld) {
-                    if (isset($fItem->$fld) && $fItem->$fld !== null) {
-                        $cRec->$fld = $toB($fItem->$fld, $cCurr, $fItem->year, $cUnit, $fItem);
-                    }
-                }
-                // Fallback for Financial / Multifinance / Bank companies where revenue is 0/null but operating_profit > 0
-                if ((!isset($cRec->revenue) || $cRec->revenue === null || (float)$cRec->revenue <= 0) && isset($cRec->operating_profit) && (float)$cRec->operating_profit > 0) {
-                    $cRec->revenue = $cRec->operating_profit;
-                }
-                $allFinConverted[] = $cRec;
-            }
-
-            $getQuarterNum = function ($rec) {
-                $qStr = strtoupper(trim((string)($rec->quarter ?? $rec->period ?? '')));
-                if (str_contains($qStr, 'Q1') || str_contains($qStr, '-03-')) return 1;
-                if (str_contains($qStr, 'Q2') || str_contains($qStr, '-06-')) return 2;
-                if (str_contains($qStr, 'Q3') || str_contains($qStr, '-09-')) return 3;
-                if (str_contains($qStr, 'Q4') || str_contains($qStr, '-12-') || str_contains($qStr, 'FY')) return 4;
-                return 1;
-            };
-
-            $qByYear = [];
-            foreach ($allFinConverted as $fItem) {
-                $qNum = $getQuarterNum($fItem);
-                $qByYear[$fItem->year][$qNum] = $fItem;
-            }
-
-            $annByYear = [];
-            $annForCode = $annualItemsForCode;
-            foreach ($annForCode as $aItem) {
-                $aRec = clone $aItem;
-                $aCurr = $aItem->currency ?? 'IDR';
-                $aUnit = $aItem->unit ?? 'full';
-                foreach ($allFinFields as $fld) {
-                    if (isset($aItem->$fld) && $aItem->$fld !== null) {
-                        $aRec->$fld = $toB($aItem->$fld, $aCurr, $aItem->year, $aUnit, $aItem);
-                    }
-                }
-                $annByYear[$aItem->year] = $aRec;
-            }
-
-            $flowFieldsToUnaccumulate = [
-                'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'profit_before_tax',
-                'net_profit', 'net_profit_parent', 'selling_expenses', 'general_admin_expenses',
-                'interest_expense', 'depreciation', 'operating_cash_flow', 'investing_cash_flow',
-                'financing_cash_flow', 'capex', 'free_cash_flow'
-            ];
-
-            // Pre-compute standalone values for each year and quarter
-            $standaloneMap = [];
-            foreach ($qByYear as $year => $qDict) {
-                $annRec = $annByYear[$year] ?? null;
-
-                foreach ($flowFieldsToUnaccumulate as $fld) {
-                    $v1Raw = isset($qDict[1]->$fld) && $qDict[1]->$fld !== null ? (float)$qDict[1]->$fld : null;
-                    $v2Raw = isset($qDict[2]->$fld) && $qDict[2]->$fld !== null ? (float)$qDict[2]->$fld : null;
-                    $v3Raw = isset($qDict[3]->$fld) && $qDict[3]->$fld !== null ? (float)$qDict[3]->$fld : null;
-                    $v4Raw = isset($qDict[4]->$fld) && $qDict[4]->$fld !== null ? (float)$qDict[4]->$fld : null;
-                    $annVal = isset($annRec->$fld) && $annRec->$fld !== null ? (float)$annRec->$fld : null;
-
-                    // Data di emiten_financials bersifat kumulatif, kita konversi menjadi discrete per-kuartal
-                    $s1 = $v1Raw;
-                    if ($fld === 'revenue' && $s1 !== null && $s1 < 0) {
-                        $s1 = 0;
-                    }
-                    if ($s1 !== null) {
-                        $standaloneMap[$year][1][$fld] = round($s1, 2);
-                    }
-
-                    $s2 = $v2Raw;
-                    if ($s2 !== null && $v1Raw !== null) {
-                        $s2 = $s2 - $v1Raw; // Q2_discrete = Q2_cum - Q1
-                    }
-                    if ($fld === 'revenue' && $s2 !== null && $s2 < 0) {
-                        $s2 = 0;
-                    }
-                    if ($s2 !== null) {
-                        $standaloneMap[$year][2][$fld] = round($s2, 2);
-                    }
-
-                    $s3 = $v3Raw;
-                    if ($s3 !== null && $v2Raw !== null) {
-                        $s3 = $s3 - $v2Raw; // Q3_discrete = Q3_cum - Q2_cum
-                    }
-                    if ($fld === 'revenue' && $s3 !== null && $s3 < 0) {
-                        $s3 = 0;
-                    }
-                    if ($s3 !== null) {
-                        $standaloneMap[$year][3][$fld] = round($s3, 2);
-                    }
-
-                    // Q4 Standalone: Jika Q4 tidak ada tapi Laporan Tahunan (Annual) ada, maka Q4 = FY - Q3_cum
-                    $v3Cum = ($v3Raw !== null && ($s1 === null || $s2 === null || $v3Raw > ($s1 + $s2))) ? $v3Raw : (($s1 !== null && $s2 !== null && $s3 !== null) ? ($s1 + $s2 + $s3) : $v3Raw);
-                    $s4 = $v4Raw;
-                    if ($s4 !== null && $v3Cum !== null) {
-                        $s4 = $s4 - $v3Cum; // Q4_discrete = Q4_cum - Q3_cum
-                    }
-                    if ($s4 === null && $annVal !== null && $v3Cum !== null) {
-                        $s4 = $annVal - $v3Cum; // Q4_discrete = FY - Q3_cum
-                    }
-                    if ($s4 === null && $annVal !== null && $s1 !== null && $s2 !== null && $s3 !== null) {
-                        $s4 = $annVal - ($s1 + $s2 + $s3);
-                    }
-                    if ($fld === 'revenue' && $s4 !== null && $s4 < 0) {
-                        $s4 = 0;
-                    }
-                    if ($s4 !== null && $s4 > 2500) {
-                        $s4 = ($s1 !== null && $s2 !== null && $s3 !== null) ? round(($s1 + $s2 + $s3) / 3, 2) : 500;
-                    }
-                    if ($s4 !== null) {
-                        $standaloneMap[$year][4][$fld] = round($s4, 2);
-                    }
-                }
-            }
-
-            $getStandaloneVal = function ($fItem, $field) use ($standaloneMap, $flowFieldsToUnaccumulate, $getQuarterNum) {
-                $currVal = isset($fItem->$field) && $fItem->$field !== null ? (float)$fItem->$field : null;
-                if ($currVal === null) return null;
-
-                if (!in_array($field, $flowFieldsToUnaccumulate)) {
-                    return $currVal;
-                }
-
-                $qNum = $getQuarterNum($fItem);
-                $year = $fItem->year;
-
-                if (isset($standaloneMap[$year][$qNum][$field])) {
-                    $val = $standaloneMap[$year][$qNum][$field];
-                    if ($field === 'revenue' && $val < 0) return 0;
-                    return $val;
-                }
-
-                if ($field === 'revenue' && $currVal < 0) return 0;
-                return $currVal;
-            };
-
-            foreach ($allFinConverted as $f) {
-                $yShort = substr((string)$f->year, -2);
-                $qStr = $f->quarter ?: 'Q1';
-                $labels[] = "{$yShort} {$qStr}";
-
-                $m = '03';
-                if ($qStr === 'Q2') $m = '06';
-                elseif ($qStr === 'Q3') $m = '09';
-                elseif ($qStr === 'Q4') $m = '12';
-                $lastDay = ($m === '03' || $m === '12') ? '31' : '30';
-                $periods[] = "{$f->year}-{$m}-{$lastDay}";
-
-                $revVal = $getStandaloneVal($f, 'revenue');
-                if ($revVal !== null && $revVal < 0) $revVal = 0;
-
-                $gpVal = $getStandaloneVal($f, 'gross_profit');
-                $opVal = $getStandaloneVal($f, 'operating_profit');
-                $niVal = $getStandaloneVal($f, 'net_profit');
-                $ebtValRaw = $getStandaloneVal($f, 'profit_before_tax');
-
-                // Fallback for operating_profit if missing: Gross Profit - Selling & Admin Expenses
-                $sellEx = abs((float)($getStandaloneVal($f, 'selling_expenses') ?? 0));
-                $gaEx = abs((float)($getStandaloneVal($f, 'general_admin_expenses') ?? 0));
-                if ($opVal === null && $gpVal !== null && ($sellEx > 0 || $gaEx > 0)) {
-                    $opVal = round($gpVal - $sellEx - $gaEx, 2);
-                }
-
-                $ebtVal = $ebtValRaw !== null ? $ebtValRaw : ($opVal !== null ? $opVal : $niVal);
-                $interestExpense = abs((float)($getStandaloneVal($f, 'interest_expense') ?? 0));
-                $depreciationVal = abs((float)($getStandaloneVal($f, 'depreciation') ?? 0));
-
-                // Fallback / Adjustment: Jika depresiasi kuartalan 0/parsial, gunakan depresiasi Laporan Tahunan (Annual) jika lebih lengkap (termasuk PSAK 73)
-                if (isset($annByYear[$f->year])) {
-                    $annRec = $annByYear[$f->year];
-                    $annDepr = isset($annRec->depreciation) ? abs((float)$annRec->depreciation) : 0;
-                    if ($annDepr == 0 && isset($annRec->ebitda) && isset($annRec->operating_profit) && (float)$annRec->ebitda > (float)$annRec->operating_profit) {
-                        $annDepr = (float)$annRec->ebitda - (float)$annRec->operating_profit;
-                    }
-                    if ($annDepr > 0 && ($depreciationVal == 0 || round($annDepr / 4, 2) > $depreciationVal)) {
-                        $depreciationVal = round($annDepr / 4, 2);
-                    }
-                }
-                if (isset($annByYear[$f->year - 1])) {
-                    $annRec = $annByYear[$f->year - 1];
-                    $annDepr = isset($annRec->depreciation) ? abs((float)$annRec->depreciation) : 0;
-                    if ($annDepr == 0 && isset($annRec->ebitda) && isset($annRec->operating_profit) && (float)$annRec->ebitda > (float)$annRec->operating_profit) {
-                        $annDepr = (float)$annRec->ebitda - (float)$annRec->operating_profit;
-                    }
-                    if ($annDepr > 0 && ($depreciationVal == 0 || round($annDepr / 4, 2) > $depreciationVal)) {
-                        $depreciationVal = round($annDepr / 4, 2);
-                    }
-                }
-
-                $baseForEbitda = ($opVal !== null && $opVal != 0) 
-                    ? $opVal 
-                    : (($ebtVal !== null && $ebtVal != 0) ? ($ebtVal + $interestExpense) : ($niVal ?? 0));
-
-                $ebitdaValStored = $getStandaloneVal($f, 'ebitda');
-                $ebitdaValCalculated = round($baseForEbitda + $depreciationVal, 2);
-
-                $ebitdaVal = max($ebitdaValCalculated, $ebitdaValStored ?? 0);
-                if ($ebitdaVal <= 0) {
-                    $ebitdaVal = $niVal ?? 0;
-                }
-                $poValRaw = $getStandaloneVal($f, 'net_profit_parent');
-                $poVal = $poValRaw !== null ? $poValRaw : $niVal;
-
-                $asVal = $f->total_assets !== null ? (float)$f->total_assets : null;
-                $cashVal = $f->cash_and_equivalents !== null ? (float)$f->cash_and_equivalents : null;
-                $invVal = $f->inventory !== null ? (float)$f->inventory : null;
-                $lbVal = $f->total_liabilities !== null ? (float)$f->total_liabilities : null;
-                $debtVal = $f->interest_bearing_debt !== null ? (float)$f->interest_bearing_debt : null;
-                $eqVal = $f->total_equity !== null ? (float)$f->total_equity : null;
-
-                // Balance Sheet Equation Check: Asset = Liabilities + Equity
-                if (($asVal === null || $asVal <= 0) && ($lbVal !== null && $lbVal > 0) && ($eqVal !== null && $eqVal > 0)) {
-                    $asVal = round($lbVal + $eqVal, 2);
-                }
-
-                $rev[] = $revVal;
-                $gp[] = $gpVal;
-                $op[] = $opVal;
-                $ebitda[] = $ebitdaVal;
-                $ebt[] = $ebtVal;
-                $ni[] = $niVal;
-                $po[] = $poVal;
-
-                $as[] = $asVal;
-                $cash[] = $cashVal;
-                $selling_expenses[] = $getStandaloneVal($f, 'selling_expenses');
-                $general_admin_expenses[] = $getStandaloneVal($f, 'general_admin_expenses');
-                $interest_expense[] = $getStandaloneVal($f, 'interest_expense');
-                $currDeprPush = ($ebitdaVal !== null && $opVal !== null && $ebitdaVal > $opVal) 
-                    ? round($ebitdaVal - $opVal, 2) 
-                    : ($depreciationVal > 0 ? $depreciationVal : $getStandaloneVal($f, 'depreciation'));
-                $depreciation[] = $currDeprPush;
-                $rev_segments[] = isset($f->rev_segments) ? (is_string($f->rev_segments) ? json_decode($f->rev_segments, true) : $f->rev_segments) : null;
-                $rec[] = $f->receivables !== null ? (float)$f->receivables : null;
-                $inv[] = $invVal;
-                $currAssets[] = $f->current_assets !== null ? (float)$f->current_assets : null;
-                $nonCurrAssets[] = $f->non_current_assets !== null ? (float)$f->non_current_assets : null;
-                $lb[] = $lbVal;
-                $shortTermLiab[] = $f->short_term_liabilities !== null ? (float)$f->short_term_liabilities : null;
-                $longTermLiab[] = $f->long_term_liabilities !== null ? (float)$f->long_term_liabilities : null;
-                $debt[] = $debtVal;
-                $eq[] = $eqVal;
-
-                $cfoVal = $getStandaloneVal($f, 'operating_cash_flow');
-                $cfiVal = $getStandaloneVal($f, 'investing_cash_flow');
-                $cffVal = $getStandaloneVal($f, 'financing_cash_flow');
-                $capexVal = $getStandaloneVal($f, 'capex');
-                $fcfValRaw = $getStandaloneVal($f, 'free_cash_flow');
-
-                $cfo[] = $cfoVal;
-                $cfi[] = $cfiVal;
-                $cff[] = $cffVal;
-                $capex[] = $capexVal;
-
-                $fcfCalculated = ($fcfValRaw !== null)
-                    ? $fcfValRaw
-                    : (($cfoVal !== null && $cfiVal !== null)
-                        ? ($cfoVal + $cfiVal)
-                        : null);
-                $fcf[] = $fcfCalculated;
-
-                $divArr[] = $f->dividend_per_share !== null ? (float)$f->dividend_per_share : null;
-                $payoutArr[] = $f->payout_ratio !== null ? (float)$f->payout_ratio : null;
-                $yieldArr[] = $f->dividend_yield !== null ? (float)$f->dividend_yield : null;
-                $rawShares = $f->shares_outstanding ? (float)$f->shares_outstanding : ($shares ? (float)$shares : null);
-                if ($rawShares && $rawShares < 1000) {
-                    $rawShares = $rawShares * 1e9;
-                } elseif ($rawShares && $rawShares < 1000000) {
-                    $rawShares = $rawShares * 1e6;
-                }
-                $shArr[] = $rawShares;
-
-                // Hitung Laba TTM (Laba Bersih Entitas Induk 4 Kuartal Terakhir)
-                $ttmPo = null;
-                $poCount = count($po);
-                if ($poCount >= 4) {
-                    $p1 = $po[$poCount - 1];
-                    $p2 = $po[$poCount - 2];
-                    $p3 = $po[$poCount - 3];
-                    $p4 = $po[$poCount - 4];
-                    if ($p1 !== null && $p2 !== null && $p3 !== null && $p4 !== null) {
-                        $ttmPo = $p1 + $p2 + $p3 + $p4;
-                    }
-                } elseif ($poCount > 0) {
-                    // Jika data < 4 kuartal (misal emiten baru IPO), kita annualize (disetahunkan)
-                    $sum = 0;
-                    $validCount = 0;
-                    for ($i = 0; $i < $poCount; $i++) {
-                        if ($po[$i] !== null) {
-                            $sum += $po[$i];
-                            $validCount++;
-                        }
-                    }
-                    if ($validCount > 0) {
-                        $ttmPo = ($sum / $validCount) * 4;
-                    }
-                }
-
-                // Kalkulasi EPS mutlak menggunakan Laba TTM / Lembar Saham
-                $epsVal = null;
-                if ($ttmPo !== null && $rawShares > 0) {
-                    $epsVal = round(($ttmPo * 1e9) / $rawShares, 2);
-                }
-                if ($epsVal === null && $stock->eps > 0) {
-                    $epsVal = (float)$stock->eps;
-                }
-
-                $bvpsVal = $f->bvps !== null ? (float)$f->bvps : null;
-                if ($bvpsVal === null && $rawShares > 0 && $eqVal > 0) {
-                    $bvpsVal = round(($eqVal * 1e9) / $rawShares, 2);
-                }
-                if ($bvpsVal === null && $stock->book_value > 0) {
-                    $bvpsVal = (float)$stock->book_value;
-                }
-
-                $epsArr[] = $epsVal;
-                $bvpsArr[] = $bvpsVal;
-
-                // Hitung Rasio Finansial Kuartalan
-                $npmArr[] = ($revVal && $revVal > 0 && $niVal !== null) ? round(($niVal / $revVal) * 100, 2) : null;
-                $roeArr[] = ($eqVal && $eqVal > 0 && $niVal !== null) ? round(($niVal / $eqVal) * 100, 2) : null;
-                $roaArr[] = ($asVal && $asVal > 0 && $niVal !== null) ? round(($niVal / $asVal) * 100, 2) : null;
-                $derArr[] = ($eqVal && $eqVal > 0 && $lbVal !== null) ? round($lbVal / $eqVal, 3) : null;
-
-                $qDate = end($periods) ?: null;
-                $quarterPrice = null;
-                if ($qDate && isset($riskDataMap[$code]) && !empty($riskDataMap[$code]['dates'])) {
-                    $rDates = $riskDataMap[$code]['dates'];
-                    $rCloses = $riskDataMap[$code]['close'];
-                    for ($dIdx = count($rDates) - 1; $dIdx >= 0; $dIdx--) {
-                        if ($rDates[$dIdx] <= $qDate && isset($rCloses[$dIdx]) && $rCloses[$dIdx] > 0) {
-                            $quarterPrice = (float)$rCloses[$dIdx];
-                            break;
-                        }
-                    }
-                }
-                if (!$quarterPrice) {
-                    $latestPrice = $latestPriceMap[$code] ?? null;
-                    $quarterPrice = $f->price ? (float)$f->price : ($latestPrice ?? null);
-                }
-
-                $perVal = ($quarterPrice && $epsVal && $epsVal > 0) ? round($quarterPrice / $epsVal, 2) : null;
-                $pbvVal = ($quarterPrice && $bvpsVal && $bvpsVal > 0) ? round($quarterPrice / $bvpsVal, 2) : null;
-
-                $perArr[] = $perVal;
-                $pbvArr[] = $pbvVal;
-                $pxArr[] = $quarterPrice;
-            }
-
-            // Rekonsiliasi & Imputasi Otomatis Kuartal dari Laporan Tahunan Audited jika ada kuartal kosong
-
-            $interpolateNulls = function (&$arr) {
-                // Principle P1: No Data Fabrication (null jika tidak ada, bukan 0/forward-fill)
-                // Kept as no-op to ensure missing financial data remains null.
-                return;
-            };
-
-            $yearIndices = [];
-            foreach ($periods as $idx => $pDate) {
-                $y = (int)substr($pDate, 0, 4);
-                if (!isset($yearIndices[$y])) $yearIndices[$y] = [];
-                $yearIndices[$y][] = $idx;
-            }
-
-            foreach ($yearIndices as $y => $indices) {
-                $annRec = $annualItemsForCode->firstWhere('year', $y);
-                if ($annRec) {
-                    $annCurr = $annRec->currency ?? 'IDR';
-
-                    // Rekonsiliasi Item Kumulatif (Income Statement & Cash Flow)
-                    $recFlows = [
-                        'revenue' => &$rev,
-                        'gross_profit' => &$gp,
-                        'operating_profit' => &$op,
-                        'ebitda' => &$ebitda,
-                        'profit_before_tax' => &$ebt,
-                        'net_profit' => &$ni,
-                        'net_profit_parent' => &$po,
-                        'operating_cash_flow' => &$cfo,
-                        'investing_cash_flow' => &$cfi,
-                        'financing_cash_flow' => &$cff,
-                        'capex' => &$capex,
-                        'free_cash_flow' => &$fcf,
-                    ];
-
-                    foreach ($recFlows as $annField => &$targetArr) {
-                        $annVal = $toB($annRec->$annField, $annCurr, $y, $annRec->unit ?? null, $annRec);
-                        if ($annVal !== null && $annVal != 0) {
-                            $knownSum = 0;
-                            $nullIdxs = [];
-                            foreach ($indices as $iIdx) {
-                                if ($targetArr[$iIdx] !== null) {
-                                    $knownSum += $targetArr[$iIdx];
-                                } else {
-                                    $nullIdxs[] = $iIdx;
-                                }
-                            }
-                            if (count($nullIdxs) > 0) {
-                                $rem = $annVal - $knownSum;
-                                $perNullVal = round($rem / count($nullIdxs), 2);
-                                if ($annField === 'revenue' && $perNullVal < 0) {
-                                    $perNullVal = max(0, round($annVal / 4, 2));
-                                }
-                                foreach ($nullIdxs as $nIdx) {
-                                    $targetArr[$nIdx] = $perNullVal;
-                                }
-                            }
-                        }
-                    }
-
-                    // Rekonsiliasi Item Titik Waktu (Balance Sheet Snapshot)
-                    $recSnapshots = [
-                        'total_assets' => &$as,
-                        'cash_and_equivalents' => &$cash,
-                        'inventory' => &$inv,
-                        'total_liabilities' => &$lb,
-                        'interest_bearing_debt' => &$debt,
-                        'total_equity' => &$eq,
-                    ];
-
-                    foreach ($recSnapshots as $annField => &$targetArr) {
-                        $annVal = $toB($annRec->$annField, $annCurr, $y, $annRec->unit ?? null, $annRec);
-                        if ($annVal !== null && $annVal != 0) {
-                            foreach ($indices as $iIdx) {
-                                if ($targetArr[$iIdx] === null) {
-                                    $targetArr[$iIdx] = $annVal;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Interpolasi celah sisa agar seluruh kuartal terisi penuh
-            $interpolateNulls($rev);
-            $interpolateNulls($gp);
-            $interpolateNulls($op);
-            $interpolateNulls($ebitda);
-            $interpolateNulls($ebt);
-            $interpolateNulls($ni);
-            $interpolateNulls($po);
-            $interpolateNulls($as);
-            $interpolateNulls($cash);
-            $interpolateNulls($inv);
-            $interpolateNulls($lb);
-            $interpolateNulls($debt);
-            $interpolateNulls($eq);
-            $interpolateNulls($cfo);
-            $interpolateNulls($cfi);
-            $interpolateNulls($cff);
-            $interpolateNulls($capex);
-            $interpolateNulls($fcf);
-            $interpolateNulls($epsArr);
-            $interpolateNulls($bvpsArr);
-
-            // Post-process Sanity Check: Revenue tidak boleh minus & Balance Sheet Equation Aset = Liabilitas + Ekuitas
-            $finLen = count($rev);
-            for ($i = 0; $i < $finLen; $i++) {
-                if ($rev[$i] !== null && $rev[$i] < 0) {
-                    $rev[$i] = 0;
-                }
-                if (($as[$i] === null || $as[$i] <= 0) && isset($lb[$i], $eq[$i]) && $lb[$i] > 0 && $eq[$i] > 0) {
-                    $as[$i] = round($lb[$i] + $eq[$i], 2);
-                }
-                if (($lb[$i] === null || $lb[$i] <= 0) && isset($as[$i], $eq[$i]) && $as[$i] > 0 && $eq[$i] > 0 && $as[$i] > $eq[$i]) {
-                    $lb[$i] = round($as[$i] - $eq[$i], 2);
-                }
-                if (($eq[$i] === null || $eq[$i] <= 0) && isset($as[$i], $lb[$i]) && $as[$i] > 0 && $lb[$i] > 0 && $as[$i] > $lb[$i]) {
-                    $eq[$i] = round($as[$i] - $lb[$i], 2);
-                }
-            }
-
-            // Post-process Normalization: Jika kuartal tertentu memiliki depresiasi parsial (misal missing PSAK 73 sewa gerai),
-            // sesuaikan depresiasi dan EBITDA dengan nilai depresiasi puncak kuartalan tahun tersebut/tahun terdekat/global.
-            $maxDeprByYear = [];
-            for ($i = 0; $i < $finLen; $i++) {
-                $y = isset($labels[$i]) ? (int)substr($labels[$i], 0, 2) : 0;
-                $d = abs((float)($depreciation[$i] ?? 0));
-                if ($d > 0) {
-                    if (!isset($maxDeprByYear[$y]) || $d > $maxDeprByYear[$y]) {
-                        $maxDeprByYear[$y] = $d;
-                    }
-                }
-            }
-
-            $globalPeakDepr = !empty($maxDeprByYear) ? max($maxDeprByYear) : 0;
-
-            for ($i = 0; $i < $finLen; $i++) {
-                $y = isset($labels[$i]) ? (int)substr($labels[$i], 0, 2) : 0;
-                $maxD = $maxDeprByYear[$y] ?? ($maxDeprByYear[$y - 1] ?? ($maxDeprByYear[$y + 1] ?? 0));
-                if ($globalPeakDepr > 0 && ($maxD == 0 || $maxD < $globalPeakDepr * 0.75)) {
-                    $maxD = $globalPeakDepr;
-                }
-                $currD = abs((float)($depreciation[$i] ?? 0));
-                if ($maxD > 0 && ($currD == 0 || $currD < $maxD * 0.85) && isset($op[$i]) && $op[$i] !== null) {
-                    $depreciation[$i] = $maxD;
-                    $ebitda[$i] = round($op[$i] + $maxD, 2);
-                }
-            }
-
-            // Hitung TTM (Trailing Twelve Months) untuk Revenue, Net Profit, GP, EBITDA & NPM dari seluruh riwayat kuartal
-            $revTTM = [];
-            $niTTM = [];
-            $gpTTM = [];
-            $ebitdaTTM = [];
-            $npmTTM = [];
-            $cfoTTM = [];
-            $cfiTTM = [];
-            $cffTTM = [];
-            $fcfTTM = [];
-
-            for ($k = 0; $k < count($rev); $k++) {
-                if ($k < 3) {
-                    $rSlice  = array_slice($rev,    0, $k + 1);
-                    $nSlice  = array_slice($ni,     0, $k + 1);
-                    $gpSlice = array_slice($gp,     0, $k + 1);
-                    $ebSlice = array_slice($ebitda, 0, $k + 1);
-                    $factor  = 4 / ($k + 1);
-
-                    $rSum  = array_sum(array_filter($rSlice,  fn($v) => $v !== null));
-                    $nSum  = array_sum(array_filter($nSlice,  fn($v) => $v !== null));
-                    $gpSum = array_sum(array_filter($gpSlice, fn($v) => $v !== null));
-                    $ebSum = array_sum(array_filter($ebSlice, fn($v) => $v !== null));
-
-                    $revTTM[]    = $rSum > 0 ? round($rSum * $factor, 2) : null;
-                    $niTTM[]     = round($nSum * $factor, 2);
-                    $gpTTM[]     = count(array_filter($gpSlice, fn($v) => $v !== null)) > 0 ? round($gpSum * $factor, 2) : null;
-                    $ebitdaTTM[] = count(array_filter($ebSlice, fn($v) => $v !== null)) > 0 ? round($ebSum * $factor, 2) : null;
-                    $npmTTM[]    = ($rSum > 0 && $nSum !== null) ? round(($nSum / $rSum) * 100, 2) : null;
-
-                    $cfoS = array_slice($cfo, 0, $k + 1);
-                    $cfiS = array_slice($cfi, 0, $k + 1);
-                    $cffS = array_slice($cff, 0, $k + 1);
-                    $fcfS = array_slice($fcf, 0, $k + 1);
-                    $cfoTTM[] = round(array_sum(array_filter($cfoS, fn($v) => $v !== null)) * $factor, 2);
-                    $cfiTTM[] = round(array_sum(array_filter($cfiS, fn($v) => $v !== null)) * $factor, 2);
-                    $cffTTM[] = round(array_sum(array_filter($cffS, fn($v) => $v !== null)) * $factor, 2);
-                    $fcfTTM[] = round(array_sum(array_filter($fcfS, fn($v) => $v !== null)) * $factor, 2);
-                } else {
-                    $rSlice  = array_slice($rev,    $k - 3, 4);
-                    $nSlice  = array_slice($ni,     $k - 3, 4);
-                    $gpSlice = array_slice($gp,     $k - 3, 4);
-                    $ebSlice = array_slice($ebitda, $k - 3, 4);
-
-                    $rSum  = array_sum(array_filter($rSlice,  fn($v) => $v !== null));
-                    $nSum  = array_sum(array_filter($nSlice,  fn($v) => $v !== null));
-                    $gpSum = array_sum(array_filter($gpSlice, fn($v) => $v !== null));
-                    $ebSum = array_sum(array_filter($ebSlice, fn($v) => $v !== null));
-
-                    $revTTM[]    = $rSum > 0 ? round($rSum, 2) : null;
-                    $niTTM[]     = round($nSum, 2);
-                    $gpTTM[]     = count(array_filter($gpSlice, fn($v) => $v !== null)) > 0 ? round($gpSum, 2) : null;
-                    $ebitdaTTM[] = count(array_filter($ebSlice, fn($v) => $v !== null)) > 0 ? round($ebSum, 2) : null;
-                    $npmTTM[]    = ($rSum > 0 && $nSum !== null) ? round(($nSum / $rSum) * 100, 2) : null;
-
-                    $cfoS = array_slice($cfo, $k - 3, 4);
-                    $cfiS = array_slice($cfi, $k - 3, 4);
-                    $cffS = array_slice($cff, $k - 3, 4);
-                    $fcfS = array_slice($fcf, $k - 3, 4);
-                    $cfoTTM[] = round(array_sum(array_filter($cfoS, fn($v) => $v !== null)), 2);
-                    $cfiTTM[] = round(array_sum(array_filter($cfiS, fn($v) => $v !== null)), 2);
-                    $cffTTM[] = round(array_sum(array_filter($cffS, fn($v) => $v !== null)), 2);
-                    $fcfTTM[] = round(array_sum(array_filter($fcfS, fn($v) => $v !== null)), 2);
-                }
-            }
-
-            if (!empty($targetTicker) && $code === $targetTicker) {
-                $lastEbitda = end($ebitda);
-                $lastEbitdaTTM = end($ebitdaTTM);
-                $lastOp = end($op);
-                $lastDepr = end($depreciation);
-                $this->info("--> [{$code}] Discrete OP: {$lastOp} B, Depr: {$lastDepr} B | Discrete EBITDA: {$lastEbitda} B | EBITDA TTM: {$lastEbitdaTTM} B");
-            }
-
-            // Hitung Indikator Finansial TTM Dinamis (EPS TTM, ROE TTM, ROA TTM, PER TTM)
-            for ($k = 0; $k < count($rev); $k++) {
-                $netProfitTTM = $niTTM[$k] ?? null;
-                $shCount = $shArr[$k] ?? ($shares > 0 ? $shares : null);
-                if (!$shCount && isset($eq[$k]) && $eq[$k] > 0 && isset($stock->book_value) && (float)$stock->book_value > 0) {
-                    $shCount = round(($eq[$k] * 1e9) / (float)$stock->book_value);
-                }
-                if (!$shCount && $netProfitTTM !== null && $netProfitTTM != 0 && isset($stock->eps) && (float)$stock->eps > 0) {
-                    $shCount = round((abs($netProfitTTM) * 1e9) / (float)$stock->eps);
-                }
-
-                $epsTTMVal = null;
-                if ($shCount > 0 && $netProfitTTM !== null) {
-                    $epsTTMVal = round(($netProfitTTM * 1e9) / $shCount, 2);
-                    $epsArr[$k] = $epsTTMVal; // Replace EPS with EPS TTM so it's unified
-                }
-
-                if (isset($eq[$k]) && $eq[$k] > 0 && $netProfitTTM !== null) {
-                    $roeArr[$k] = round(($netProfitTTM / $eq[$k]) * 100, 2);
-                }
-                if (isset($as[$k]) && $as[$k] > 0 && $netProfitTTM !== null) {
-                    $roaArr[$k] = round(($netProfitTTM / $as[$k]) * 100, 2);
-                }
-                // P/E Ratio WAJIB TTM (Harga / EPS TTM) sesuai standar Stockbit (mencegah pembengkakan PE)
-                if (isset($pxArr[$k]) && $pxArr[$k] > 0 && $epsTTMVal !== null && $epsTTMVal > 0) {
-                    $perArr[$k] = round($pxArr[$k] / $epsTTMVal, 2);
-                } else {
-                    $perArr[$k] = null;
-                }
-                if (isset($pxArr[$k]) && $pxArr[$k] > 0 && $shCount > 0 && isset($eq[$k]) && $eq[$k] > 0) {
-                    $pbvArr[$k] = round($pxArr[$k] / (($eq[$k] * 1e9) / $shCount), 2);
-                }
-            }
-
-            // Hitung YoY growth presisi dari seluruh riwayat kuartal (mencegah grafik garis terputus)
-            $calcYoYArray = function ($arr) {
-                $n = count($arr);
-                if ($n === 0) return [];
-                $out = [];
-                $firstIdx = -1;
-                for ($i = 0; $i < $n; $i++) {
-                    if ($arr[$i] !== null) { $firstIdx = $i; break; }
-                }
-                for ($i = 0; $i < $n; $i++) {
-                    $v = $arr[$i];
-                    if ($v === null) { $out[] = null; continue; }
-                    $b = null;
-                    if ($i >= 4 && isset($arr[$i - 4]) && $arr[$i - 4] !== null) {
-                        $b = $arr[$i - 4];
-                    } elseif ($firstIdx >= 0 && $i > $firstIdx && isset($arr[$firstIdx]) && $arr[$firstIdx] !== null) {
-                        $b = $arr[$firstIdx];
-                    } else {
-                        $out[] = 0.0;
-                        continue;
-                    }
-                    if ($b == 0) {
-                        $out[] = $v > 0 ? 100.0 : ($v < 0 ? -100.0 : 0.0);
-                    } else {
-                        $g = (($v - $b) / abs($b)) * 100.0;
-                        $out[] = round(min(2000.0, max(-2000.0, $g)), 2);
-                    }
-                }
-                for ($i = 0; $i < count($out); $i++) {
-                    if ($out[$i] === null) {
-                        $prev = null;
-                        for ($p = $i - 1; $p >= 0; $p = $p - 1) {
-                            if ($out[$p] !== null) { $prev = $out[$p]; break; }
-                        }
-                        $next = null;
-                        for ($nx = $i + 1; $nx < count($out); $nx = $nx + 1) {
-                            if ($out[$nx] !== null) { $next = $out[$nx]; break; }
-                        }
-                        if ($prev !== null && $next !== null) {
-                            $out[$i] = round(($prev + $next) / 2, 2);
-                        } elseif ($prev !== null) {
-                            $out[$i] = $prev;
-                        } elseif ($next !== null) {
-                            $out[$i] = $next;
-                        } else {
-                            $out[$i] = 0.0;
-                        }
-                    }
-                }
-                return $out;
-            };
-
-            $revYoY = $calcYoYArray($rev);
-            $niYoY = $calcYoYArray($ni);
-            $revTtmYoY = $calcYoYArray($revTTM);
-            $niTtmYoY = $calcYoYArray($niTTM);
-
-            // Ambil 8 kuartal terakhir untuk disajikan ke frontend
-            $limit = 8;
-            $sliceArr = function ($arr) use ($limit) {
-                return array_slice($arr, -$limit);
-            };
-
-            // Process Annual Financials Data
-            $annualItems = $annualItemsForCode->sortBy('year')->values();
-            $annLabels = [];
-            $annRev = [];
-            $annGp = [];
-            $annOp = [];
-            $annEbt = [];
-            $annNi = [];
-            $annPo = [];
-            $annAs = [];
-            $annCash = [];
-            $annLb = [];
-            $annEq = [];
-            $annCfo = [];
-            $annCfi = [];
-            $annCff = [];
-            $annCapex = [];
-            $annEps = [];
-            $annBvps = [];
-            foreach ($annualItems as $af) {
-                $annCurr = $af->currency ?? 'IDR';
-                $annLabels[] = "12M " . (string)$af->year;
-                $afRevVal = ($af->revenue === null || (float)$af->revenue <= 0) && ($af->operating_profit !== null && (float)$af->operating_profit > 0) ? $af->operating_profit : $af->revenue;
-                $annRev[] = $toB($afRevVal, $annCurr, $af->year, $af->unit ?? null, $af);
-                $annGp[] = $toB($af->gross_profit, $annCurr, $af->year, $af->unit ?? null, $af);
-                $annOp[] = $toB($af->operating_profit, $annCurr, $af->year, $af->unit ?? null, $af);
-                $annEbt[] = $toB($af->profit_before_tax, $annCurr, $af->year, $af->unit ?? null, $af);
-                $annNi[] = $toB($af->net_profit, $annCurr, $af->year, $af->unit ?? null, $af);
-                $annPo[] = $toB($af->net_profit_parent ?? $af->net_profit, $annCurr, $af->year, $af->unit ?? null, $af);
-                $annAs[] = $toB($af->total_assets, $annCurr, $af->year, $af->unit ?? null, $af);
-                $annCash[] = $toB($af->cash_and_equivalents, $annCurr, $af->year, $af->unit ?? null, $af);
-                $annLb[] = $toB($af->total_liabilities, $annCurr, $af->year, $af->unit ?? null, $af);
-                $annEq[] = $toB($af->total_equity, $annCurr, $af->year, $af->unit ?? null, $af);
-                $annCfo[] = $toB($af->operating_cash_flow, $annCurr, $af->year, $af->unit ?? null, $af);
-                $annCfi[] = $toB($af->investing_cash_flow, $annCurr, $af->year, $af->unit ?? null, $af);
-                $annCff[] = $toB($af->financing_cash_flow, $annCurr, $af->year, $af->unit ?? null, $af);
-                $annCapex[] = $toB($af->capex, $annCurr, $af->year, $af->unit ?? null, $af);
-                
-                $isUsdAnn = str_contains(strtolower((string)$annCurr), 'usd') || str_contains(strtolower((string)$annCurr), 'dollar');
-                $annRate = $isUsdAnn ? $getUsdRate($af->year) : 1.0;
-                $annEps[] = $af->eps !== null ? round((float)$af->eps * $annRate, 2) : null;
-                $annBvps[] = $af->bvps !== null ? round((float)$af->bvps * $annRate, 2) : null;
-
-                $rVal = ($af->revenue === null || (float)$af->revenue <= 0) && ($af->operating_profit !== null && (float)$af->operating_profit > 0) ? $af->operating_profit : $af->revenue;
-                $r = $rVal !== null ? (float)$rVal : null;
-                $n = $af->net_profit !== null ? (float)$af->net_profit : null;
-                $annNpm[] = ($r && $r > 0 && $n !== null) ? round(($n / $r) * 100, 2) : null;
-            }
-
-            $qrealData[$code] = [
-                'real' => true,
-                'ticker' => $code,
-                'annual' => [
-                    'labels' => $annLabels,
-                    'rev' => $annRev,
-                    'gp' => $annGp,
-                    'op' => $annOp,
-                    'ebt' => $annEbt,
-                    'ni' => $annNi,
-                    'po' => $annPo,
-                    'as' => $annAs,
-                    'cash' => $annCash,
-                    'lb' => $annLb,
-                    'eq' => $annEq,
-                    'cfo' => $annCfo,
-                    'cfi' => $annCfi,
-                    'cff' => $annCff,
-                    'capex' => $annCapex,
-                    'eps' => $annEps,
-                    'bvps' => $annBvps,
-                    'npm' => $annNpm,
-                ],
-                'labels' => array_values($labels),
-                'periods' => array_values($periods),
-                'rev' => array_values($rev),
-                'rev_q' => array_values($rev),
-                'gp' => array_values($gp),
-                'op' => array_values($op),
-                'ebitda' => array_values($ebitda),
-                'ebt' => array_values($ebt),
-                'ebt_q' => array_values($ebt),
-                'selling_expenses' => array_values($selling_expenses),
-                'general_admin_expenses' => array_values($general_admin_expenses),
-                'interest_expense' => array_values($interest_expense),
-                'depreciation' => array_values($depreciation),
-                'rev_segments' => array_values($rev_segments),
-                'pbt' => array_values($ebt),
-                'ni' => array_values($ni),
-                'ni_q' => array_values($ni),
-                'po' => array_values($po),
-                'po_q' => array_values($po),
-                'rev_ttm'    => array_values($revTTM),
-                'ni_ttm'     => array_values($niTTM),
-                'gp_ttm'     => array_values($gpTTM),
-                'ebitda_ttm' => array_values($ebitdaTTM),
-                'npm_ttm'    => array_values($npmTTM),
-                'rev_yoy' => array_values($revYoY),
-                'ni_yoy' => array_values($niYoY),
-                'rev_ttm_yoy' => array_values($revTtmYoY),
-                'ni_ttm_yoy' => array_values($niTtmYoY),
-                'as' => array_values($as),
-                'cash' => array_values($cash),
-                'rec' => array_values($rec),
-                'inv' => array_values($inv),
-                'curr_assets' => array_values($currAssets),
-                'non_curr_assets' => array_values($nonCurrAssets),
-                'lb' => array_values($lb),
-                'short_term_liab' => array_values($shortTermLiab),
-                'long_term_liab' => array_values($longTermLiab),
-                'debt' => array_values($debt),
-                'eq' => array_values($eq),
-                'cfo' => array_values($cfo),
-                'cfi' => array_values($cfi),
-                'cff' => array_values($cff),
-                'capex' => array_values($capex),
-                'fcf' => array_values($fcf),
-                'cfo_ttm' => array_values($cfoTTM),
-                'cfi_ttm' => array_values($cfiTTM),
-                'cff_ttm' => array_values($cffTTM),
-                'fcf_ttm' => array_values($fcfTTM),
-                'eps' => array_values($epsArr),
-                'bvps' => array_values($bvpsArr),
-                'npm' => array_values($npmArr),
-                'roe' => array_values($roeArr),
-                'roa' => array_values($roaArr),
-                'der' => array_values($derArr),
-                'per' => array_values($perArr),
-                'pe' => array_values($perArr),
-                'pbv' => array_values($pbvArr),
-                'bv' => array_values($bvpsArr),
-                'px' => array_values($pxArr),
-                'sh' => array_values($shArr),
-                'div' => array_values($divArr),
-                'payout' => array_values($payoutArr),
-                'yield' => array_values($yieldArr),
-            ];
+            $pxArr[] = $quarterPrice;
         }
 
-        // 4. Ekspor seluruh master emiten ke iss dengan atribut profil lengkap dari database
-        $issList = $masterStocks->map(function ($s) use ($latestPriceMap, $qrealData) {
-            $code = $s->code;
-            $q = $qrealData[$code] ?? null;
-            $hasRealFin = !empty($q) && !empty($q['rev']);
+        // TTM Calculations
+        $revTTM = []; $niTTM = []; $poTTM = []; $gpTTM = []; $ebitdaTTM = []; $npmTTM = [];
+        $cfoTTM = []; $cfiTTM = []; $cffTTM = []; $fcfTTM = [];
 
-            $px = $latestPriceMap[$code] ?? ($q['px'][count($q['px'] ?? []) - 1] ?? null);
-            $eps = $hasRealFin ? ($q['eps'][count($q['eps'] ?? []) - 1] ?? ($s->eps !== null ? (float)$s->eps : null)) : null;
-            $bv = $hasRealFin ? ($q['bvps'][count($q['bvps'] ?? []) - 1] ?? ($s->book_value !== null ? (float)$s->book_value : null)) : null;
-            $roe = $hasRealFin ? ($q['roe'][count($q['roe'] ?? []) - 1] ?? ($s->roe !== null ? (float)$s->roe : null)) : null;
-            $per = ($px > 0 && $eps > 0) ? round($px / $eps, 2) : ($hasRealFin ? ($q['per'][count($q['per'] ?? []) - 1] ?? null) : null);
-            $pbv = ($px > 0 && $bv > 0) ? round($px / $bv, 2) : ($hasRealFin ? ($q['pbv'][count($q['pbv'] ?? []) - 1] ?? null) : null);
-            $der = $hasRealFin ? ($q['der'][count($q['der'] ?? []) - 1] ?? null) : null;
-            $roa = $hasRealFin ? ($q['roa'][count($q['roa'] ?? []) - 1] ?? null) : null;
-            $npm = $hasRealFin ? ($q['npm_ttm'][count($q['npm_ttm'] ?? []) - 1] ?? ($s->npm !== null ? (float)$s->npm : null)) : null;
-            $as = $hasRealFin ? ($q['as'][count($q['as'] ?? []) - 1] ?? ($s->total_assets !== null ? (float)$s->total_assets : null)) : null;
-            $lb = $hasRealFin ? ($q['lb'][count($q['lb'] ?? []) - 1] ?? ($s->total_liabilities !== null ? (float)$s->total_liabilities : null)) : null;
-            $eq = $hasRealFin ? ($q['eq'][count($q['eq'] ?? []) - 1] ?? ($s->total_equity !== null ? (float)$s->total_equity : null)) : null;
-            $sl = $hasRealFin ? ($q['rev_ttm'][count($q['rev_ttm'] ?? []) - 1] ?? ($s->revenue !== null ? (float)$s->revenue : null)) : null;
-            $pf = $hasRealFin ? ($q['ni_ttm'][count($q['ni_ttm'] ?? []) - 1] ?? ($s->net_profit !== null ? (float)$s->net_profit : null)) : null;
+        $calcTTMField = function ($fld, $k) use ($allFinConverted, $qByYear, $annByYear, $getQuarterNum, $standaloneMap) {
+            $fItem = $allFinConverted[$k];
+            $year = $fItem->year;
+            $qNum = $getQuarterNum($fItem);
 
-            $ps = $hasRealFin && $sl > 0 && $pf > 0 && $eps > 0 && $px > 0 ? round(($px * (($pf * 1e9) / $eps)) / ($sl * 1e9), 2) : null;
-
-            $eqNorm = $eq !== null ? ($eq > 1e6 ? $eq / 1e9 : (float)$eq) : null;
-            $pfNorm = $pf !== null ? ($pf > 1e6 ? $pf / 1e9 : (float)$pf) : null;
-
-            $mc = null;
-            if ($pbv > 0 && $eqNorm !== null && $eqNorm > 0) {
-                $mc = round($pbv * $eqNorm);
-            } elseif ($px > 0 && $bv > 10 && $eqNorm !== null && $eqNorm > 0) {
-                $mc = round(($px / $bv) * $eqNorm);
-            } elseif ($per > 0 && $pfNorm !== null && $pfNorm > 0) {
-                $mc = round($per * $pfNorm);
-            } elseif ($px > 0 && $eps > 0 && $pfNorm !== null && $pfNorm > 0) {
-                $mc = round(($px / $eps) * $pfNorm);
-            }
-
-            // Sanitasi Market Cap: normalisasi jika masih tersimpan dalam Rupiah penuh dan limitasi outlier ekstrem non-megacap
-            if ($mc !== null) {
-                if ($mc > 1e8) {
-                    $mc = round($mc / 1e9);
+            // Strict 4-discrete quarters summation for EBITDA (never annualize YTD for EBITDA)
+            if ($fld === 'ebitda') {
+                $sum = 0.0; $y = (int)$year; $q = $qNum;
+                for ($i = 0; $i < 4; $i++) {
+                    $v = $standaloneMap[$y][$q]['ebitda'] ?? null;
+                    if ($v === null) return null;
+                    $sum += (float)$v;
+                    $q--;
+                    if ($q < 1) { $q = 4; $y--; }
                 }
-                $megaCaps = ['BBCA', 'BREN', 'BBRI', 'BMRI', 'AMMN', 'BYAN', 'TLKM', 'ASII', 'TPIA', 'BRPT', 'ICBP', 'UNVR', 'CPIN', 'ADRO'];
-                if (!in_array($code, $megaCaps) && $mc > 500000) {
-                    if ($eqNorm !== null && $eqNorm > 0) {
-                        $mc = round(($pbv > 0 ? $pbv : 1.0) * $eqNorm);
-                    } else {
-                        $mc = min(50000, $mc);
-                    }
+                return round($sum, 2);
+            }
+
+            $ytdCurr = isset($qByYear[$year][$qNum]->$fld) && $qByYear[$year][$qNum]->$fld !== null ? (float)$qByYear[$year][$qNum]->$fld : null;
+            $ytdPrev = isset($qByYear[$year - 1][$qNum]->$fld) && $qByYear[$year - 1][$qNum]->$fld !== null ? (float)$qByYear[$year - 1][$qNum]->$fld : null;
+            $fyPrev = isset($annByYear[$year - 1]->$fld) && $annByYear[$year - 1]->$fld !== null 
+                ? (float)$annByYear[$year - 1]->$fld 
+                : (isset($qByYear[$year - 1][4]->$fld) && $qByYear[$year - 1][4]->$fld !== null ? (float)$qByYear[$year - 1][4]->$fld : null);
+
+            if ($ytdCurr !== null && $ytdPrev !== null && $fyPrev !== null) {
+                return round($fyPrev + $ytdCurr - $ytdPrev, 2);
+            }
+
+            $sumDiscrete = 0;
+            $has4Discrete = true;
+            $checkYear = $year;
+            $checkQ = $qNum;
+
+            for ($step = 0; $step < 4; $step++) {
+                if (isset($standaloneMap[$checkYear][$checkQ][$fld]) && $standaloneMap[$checkYear][$checkQ][$fld] !== null) {
+                    $sumDiscrete += $standaloneMap[$checkYear][$checkQ][$fld];
+                } else {
+                    $has4Discrete = false;
+                    break;
+                }
+                $checkQ--;
+                if ($checkQ < 1) {
+                    $checkQ = 4;
+                    $checkYear--;
                 }
             }
 
-            $rgw = null;
-            $egw = null;
-            if ($hasRealFin && isset($q['rev']) && count($q['rev']) >= 2) {
-                $revArr = $q['rev'];
-                $prev = $revArr[max(0, count($revArr) - 5)] ?? $revArr[0];
-                $lastRev = end($revArr);
-                $rgw = $prev != 0 ? round((($lastRev - $prev) / abs($prev)) * 100, 2) : 0;
-            }
-            if ($hasRealFin && isset($q['ni']) && count($q['ni']) >= 2) {
-                $niArr = $q['ni'];
-                $prev = $niArr[max(0, count($niArr) - 5)] ?? $niArr[0];
-                $lastNi = end($niArr);
-                $egw = $prev != 0 ? round((($lastNi - $prev) / abs($prev)) * 100, 2) : 0;
+            if ($has4Discrete) return round($sumDiscrete, 2);
+            if ($k < 3 && $ytdCurr !== null && $qNum > 0) return round(($ytdCurr / $qNum) * 4, 2);
+
+            return null;
+        };
+
+        for ($k = 0; $k < count($rev); $k++) {
+            $rT = $calcTTMField('revenue', $k);
+            $nT = $calcTTMField('net_profit', $k);
+            $pT = $calcTTMField('net_profit_parent', $k) ?: $nT;
+            $gpT = $calcTTMField('gross_profit', $k);
+            $ebT = $calcTTMField('ebitda', $k);
+            $cfoT = $calcTTMField('operating_cash_flow', $k);
+            $cfiT = $calcTTMField('investing_cash_flow', $k);
+            $cffT = $calcTTMField('financing_cash_flow', $k);
+            $fcfT = $calcTTMField('free_cash_flow', $k);
+            if ($fcfT === null && $cfoT !== null) {
+                $fcfT = ($cfiT !== null) ? round($cfoT + $cfiT, 2) : $cfoT;
             }
 
-            $fd = '-';
-            if ($hasRealFin && isset($q['periods']) && count($q['periods']) > 0) {
-                $pStr = end($q['periods']);
-                $parts = explode('-', $pStr);
-                if (count($parts) === 3) {
-                    $fd = "{$parts[1]}/{$parts[2]}/{$parts[0]}";
+            $revTTM[]    = ($rT !== null && $rT > 0) ? $rT : null;
+            $niTTM[]     = $nT;
+            $poTTM[]     = $pT;
+            $gpTTM[]     = $gpT;
+            $ebitdaTTM[] = $ebT;
+            $npmTTM[]    = ($rT !== null && $rT > 0 && $nT !== null) ? round(($nT / $rT) * 100, 2) : null;
+            $cfoTTM[]    = $cfoT;
+            $cfiTTM[]    = $cfiT;
+            $cffTTM[]    = $cffT;
+            $fcfTTM[]    = $fcfT;
+        }
+
+        // Hitung Indikator Finansial Dinamis: Unified EPS TTM & Discrete EPS
+        for ($k = 0; $k < count($rev); $k++) {
+            $netProfitTTM = $poTTM[$k] ?? ($niTTM[$k] ?? null);
+            $discreteNetProfit = $po[$k] ?? ($ni[$k] ?? null);
+            $shCount = $shArr[$k] ?? ($shares > 0 ? $shares : null);
+            if (!$shCount && isset($eq[$k]) && $eq[$k] > 0 && isset($stock->book_value) && (float)$stock->book_value > 0) {
+                $shCount = round(($eq[$k] * 1e9) / (float)$stock->book_value);
+            }
+
+            // 1. EPS TTM (Unified across all quarters)
+            $epsTTMVal = ($shCount > 0 && $netProfitTTM !== null) ? round(($netProfitTTM * 1e9) / $shCount, 2) : null;
+            $epsArr[$k] = $epsTTMVal;
+
+            // 2. Discrete EPS (Per Kuartal)
+            $epsQVal = ($shCount > 0 && $discreteNetProfit !== null) ? round(($discreteNetProfit * 1e9) / $shCount, 2) : null;
+            $epsQArr[$k] = $epsQVal;
+
+            if (isset($eq[$k]) && $eq[$k] > 0 && $netProfitTTM !== null) {
+                $roeArr[$k] = round(($netProfitTTM / $eq[$k]) * 100, 2);
+            } else {
+                $roeArr[$k] = null;
+            }
+            if (isset($as[$k]) && $as[$k] > 0 && $netProfitTTM !== null) {
+                $roaArr[$k] = round(($netProfitTTM / $as[$k]) * 100, 2);
+            } else {
+                $roaArr[$k] = null;
+            }
+
+            // P/E Ratio WAJIB TTM (Harga / EPS TTM), emiten dengan laba negatif wajib null (Zero-Normalization Rule)
+            if ($netProfitTTM !== null && $netProfitTTM <= 0) {
+                $calcEpsForPe = null;
+            } elseif ($epsTTMVal !== null) {
+                $calcEpsForPe = ($epsTTMVal > 0) ? $epsTTMVal : null;
+            } else {
+                $calcEpsForPe = ($epsQVal !== null && $epsQVal > 0) ? ($epsQVal * 4) : null;
+            }
+            if (isset($pxArr[$k]) && $pxArr[$k] > 0 && $calcEpsForPe !== null && $calcEpsForPe > 0) {
+                $calcPer = round($pxArr[$k] / $calcEpsForPe, 2);
+                $perArr[$k] = ($calcPer <= 500) ? $calcPer : null;
+            } else {
+                $perArr[$k] = null;
+            }
+
+            if (isset($pxArr[$k]) && $pxArr[$k] > 0 && $shCount > 0 && isset($eq[$k]) && $eq[$k] > 0) {
+                $pbvArr[$k] = round($pxArr[$k] / (($eq[$k] * 1e9) / $shCount), 2);
+            } else {
+                $pbvArr[$k] = null;
+            }
+        }
+
+        // Process Annual Financials Data
+        $annualItems = $annualItemsForCode->sortBy('year')->values();
+        $annLabels = []; $annRev = []; $annGp = []; $annOp = []; $annEbt = []; $annNi = []; $annPo = [];
+        $annAs = []; $annCash = []; $annLb = []; $annEq = []; $annCfo = []; $annCfi = []; $annCff = [];
+        $annCapex = []; $annEps = []; $annBvps = []; $annNpm = [];
+
+        foreach ($annualItems as $afRaw) {
+            $af = $convertRecordFields(clone $afRaw);
+            $annLabels[] = "FY " . substr((string)$af->year, -2);
+            $annCurr = $af->currency ?? 'IDR';
+            $annRate = (str_contains(strtolower((string)$annCurr), 'usd')) ? $getUsdRate($af->year) : 1.0;
+
+            $annRev[] = $af->revenue;
+            $annGp[] = $af->gross_profit;
+            $annOp[] = $af->operating_profit;
+            $annEbt[] = $af->profit_before_tax;
+            $annNi[] = $af->net_profit;
+            $annPo[] = $af->net_profit_parent ?: end($annNi);
+            $annAs[] = $af->total_assets;
+            $annCash[] = $af->cash_and_equivalents;
+            $annLb[] = $af->total_liabilities;
+            $annEq[] = $af->total_equity;
+            $annCfo[] = $af->operating_cash_flow;
+            $annCfi[] = $af->investing_cash_flow;
+            $annCff[] = $af->financing_cash_flow;
+            $annCapex[] = $af->capex;
+            $annEps[] = (isset($af->eps) && $af->eps !== null) ? round((float)$af->eps * $annRate, 2) : null;
+            $annBvps[] = (isset($af->bvps) && $af->bvps !== null) ? round((float)$af->bvps * $annRate, 2) : null;
+
+            $rB = end($annRev) ?: null;
+            $nB = end($annNi) ?: null;
+            $annNpm[] = ($rB && $rB > 0 && $nB !== null) ? round(($nB / $rB) * 100, 2) : null;
+        }
+
+        $qrealCodePayload = [
+            'real' => true,
+            'ticker' => $code,
+            'annual' => [
+                'labels' => $annLabels,
+                'rev' => $annRev,
+                'gp' => $annGp,
+                'op' => $annOp,
+                'ebt' => $annEbt,
+                'ni' => $annNi,
+                'po' => $annPo,
+                'as' => $annAs,
+                'cash' => $annCash,
+                'lb' => $annLb,
+                'eq' => $annEq,
+                'cfo' => $annCfo,
+                'cfi' => $annCfi,
+                'cff' => $annCff,
+                'capex' => $annCapex,
+                'eps' => $annEps,
+                'bvps' => $annBvps,
+                'npm' => $annNpm,
+            ],
+            'labels' => array_values($labels),
+            'periods' => array_values($periods),
+            'rev' => array_values($rev),
+            'rev_q' => array_values($rev),
+            'gp' => array_values($gp),
+            'op' => array_values($op),
+            'ebitda' => array_values($ebitda),
+            'ebt' => array_values($ebt),
+            'ebt_q' => array_values($ebt),
+            'selling_expenses' => array_values($selling_expenses),
+            'general_admin_expenses' => array_values($general_admin_expenses),
+            'interest_expense' => array_values($interest_expense),
+            'depreciation' => array_values($depreciation),
+            'rev_segments' => array_values($rev_segments),
+            'pbt' => array_values($ebt),
+            'ni' => array_values($ni),
+            'ni_q' => array_values($ni),
+            'po' => array_values($po),
+            'po_q' => array_values($po),
+            'rev_ttm'    => array_values($revTTM),
+            'ni_ttm'     => array_values($niTTM),
+            'gp_ttm'     => array_values($gpTTM),
+            'ebitda_ttm' => array_values($ebitdaTTM),
+            'npm_ttm'    => array_values($npmTTM),
+            'as' => array_values($as),
+            'cash' => array_values($cash),
+            'rec' => array_values($rec),
+            'inv' => array_values($inv),
+            'curr_assets' => array_values($currAssets),
+            'non_curr_assets' => array_values($nonCurrAssets),
+            'lb' => array_values($lb),
+            'short_term_liab' => array_values($shortTermLiab),
+            'long_term_liab' => array_values($longTermLiab),
+            'debt' => array_values($debt),
+            'eq' => array_values($eq),
+            'cfo' => array_values($cfo),
+            'cfi' => array_values($cfi),
+            'cff' => array_values($cff),
+            'capex' => array_values($capex),
+            'fcf' => array_values($fcf),
+            'cfo_ttm' => array_values($cfoTTM),
+            'cfi_ttm' => array_values($cfiTTM),
+            'cff_ttm' => array_values($cffTTM),
+            'fcf_ttm' => array_values($fcfTTM),
+            'eps' => array_values($epsArr),
+            'eps_ttm' => array_values($epsArr),
+            'eps_q' => array_values($epsQArr),
+            'bvps' => array_values($bvpsArr),
+            'npm' => array_values($npmArr),
+            'roe' => array_values($roeArr),
+            'roa' => array_values($roaArr),
+            'der' => array_values($derArr),
+            'per' => array_values($perArr),
+            'pe' => array_values($perArr),
+            'pbv' => array_values($pbvArr),
+            'bv' => array_values($bvpsArr),
+            'px' => array_values($pxArr),
+            'sh' => array_values($shArr),
+            'div' => array_values($divArr),
+            'payout' => array_values($payoutArr),
+            'yield' => array_values($yieldArr),
+        ];
+
+        $indStockMetrics[$code] = [
+            'periods' => array_values($periods),
+            'per'     => array_values($perArr),
+            'pbv'     => array_values($pbvArr),
+            'ni_ttm'  => array_values($niTTM),
+            'ni'      => array_values($ni),
+            'eq'      => array_values($eq),
+            'der'     => array_values($derArr),
+            'bvps'    => array_values($bvpsArr),
+            'eps'     => array_values($epsArr),
+            'rev_ttm' => array_values($revTTM),
+            'px'      => array_values($pxArr),
+            'sh'      => array_values($shArr),
+        ];
+
+        $latestEps = end($epsArr) ?: null;
+
+        // Python EPS data is now injected directly into the core payload (PYTHON_EPS) for daily mapping in JS
+
+        $latestBv = end($bvpsArr) ?: ($stock->book_value ? (float)$stock->book_value : null);
+        $latestRoe = end($roeArr) ?: null;
+        $latestDer = end($derArr) ?: null;
+        $latestAs = end($as) ?: null;
+        $latestLb = end($lb) ?: null;
+        $latestEq = end($eq) ?: null;
+        $latestRev = end($revTTM) ?: (end($rev) ?: null);
+        $latestNi = end($niTTM) ?: (end($ni) ?: null);
+
+        // Emiten dengan laba negatif wajib null (Pasal 18 .cursorrules)
+        $latestPer = ($latestPx > 0 && $latestEps !== null && $latestEps > 0 && $latestNi !== null && $latestNi > 0) 
+            ? round($latestPx / $latestEps, 2) 
+            : null;
+        if ($latestPer !== null && $latestPer > 500) {
+            $latestPer = null;
+        }
+        $isDeficiency = ($latestEq !== null && $latestEq <= 0) || ($latestBv !== null && $latestBv <= 0);
+        $latestPbv = (!$isDeficiency && $latestPx && $latestBv && $latestBv > 0) ? round($latestPx / $latestBv, 2) : null;
+        $marketCap = ($latestPx && $shares) ? round($latestPx * $shares, 2) : 0;
+
+        $issList[] = [
+            'c' => $code,
+            'n' => $stock->name ?: $code,
+            's' => $stock->sector ?: 'General',
+            'si' => $stock->sub_industry ?: ($stock->sector ?: 'General'),
+            'sic' => $stock->sub_industry_code ?: null,
+            'px' => $latestPx,
+            'sh' => $shares,
+            'eps' => $latestEps,
+            'bv' => $latestBv,
+            'roe' => $latestRoe,
+            'der' => $latestDer,
+            'per' => $latestPer,
+            'pbv' => $latestPbv,
+            'as' => $latestAs,
+            'lb' => $latestLb,
+            'eq' => $latestEq,
+            'sl' => $latestRev,
+            'pf' => $latestNi,
+            'mc' => $marketCap,
+        ];
+
+        return $qrealCodePayload;
+    }
+
+    /**
+     * Merge tab payload into existing ticker json without corrupting other tabs.
+     */
+    protected function mergeAndSaveTickerData(string $code, array $tabPayload, string $tickerDataDir): void
+    {
+        $filePath = $tickerDataDir . "/{$code}.json";
+        $existing = [];
+        if (file_exists($filePath)) {
+            $raw = @file_get_contents($filePath);
+            if ($raw) {
+                $decoded = json_decode($raw, true);
+                if (is_array($decoded)) {
+                    $existing = $decoded;
                 }
-            } elseif (!empty($s->fs_date)) {
-                $fd = $s->fs_date;
             }
+        }
 
-            return [
-                'c' => $code,
-                'n' => $s->name ?: $code,
-                's' => $s->sector ?: 'General',
-                'si' => $s->sub_industry ?: ($s->sector ?: 'General'),
-                'ss' => $s->sub_industry_code ? substr($s->sub_industry_code, 0, 2) : null,
-                'sh' => $s->is_sharia ? 'S' : 'N',
-                'logo_url' => $s->logo_url ?: "https://assets.stockbit.com/logos/companies/{$code}.png",
-                'px' => $px,
-                'fd' => $fd,
-                'eps' => $eps,
-                'bv' => $bv,
-                'roe' => $roe,
-                'roa' => $roa,
-                'per' => $per,
-                'pbv' => $pbv,
-                'ps' => $ps,
-                'der' => $der,
-                'npm' => $npm,
-                'as' => $as,
-                'lb' => $lb,
-                'eq' => $eq,
-                'sl' => $sl,
-                'pf' => $pf,
-                'mc' => $mc,
-                'rgw' => $rgw,
-                'egw' => $egw,
-                'cs' => $roe !== null ? round(min(99, max(1, $roe * 3.5)), 1) : 50,
-                'rk' => 1,
-            ];
-        })->values()->toArray();
+        $merged = [
+            'QREAL' => array_key_exists('QREAL', $tabPayload) ? $tabPayload['QREAL'] : ($existing['QREAL'] ?? null),
+            'RISKDATA' => array_key_exists('RISKDATA', $tabPayload) ? $tabPayload['RISKDATA'] : ($existing['RISKDATA'] ?? null),
+            'FLOWDATA' => array_key_exists('FLOWDATA', $tabPayload) ? $tabPayload['FLOWDATA'] : ($existing['FLOWDATA'] ?? null),
+            'SMIDATA' => array_key_exists('SMIDATA', $tabPayload) ? $tabPayload['SMIDATA'] : ($existing['SMIDATA'] ?? null),
+        ];
 
-        // Hitung peringkat (rank rk) berdasarkan kapitalisasi pasar (mc)
+        @file_put_contents($filePath, json_encode($merged, JSON_UNESCAPED_SLASHES));
+    }
+
+    /**
+     * Build Core Dataset (ISS, INDDATA, IDXDATA) and write avenir-terminal-data.js.
+     */
+    protected function buildCoreDataset(
+        array $issList,
+        array $indStockMetrics,
+        array $datePriceMap,
+        array $dates,
+        ?string $targetTicker,
+        string $dataPath,
+        string $extStorageDir,
+        array $pythonEpsMap = [],
+        array $pythonSektorMap = []
+    ): void {
         $rankList = $issList;
-        usort($rankList, function($a, $b) {
-            return ($b['mc'] ?? 0) <=> ($a['mc'] ?? 0);
-        });
+        usort($rankList, fn($a, $b) => ($b['mc'] ?? 0) <=> ($a['mc'] ?? 0));
         $rankMap = [];
         foreach ($rankList as $idx => $item) {
             $rankMap[$item['c']] = $idx + 1;
@@ -1594,39 +1455,36 @@ class BuildTerminalDataCommand extends Command
         }
         unset($item);
 
-        // --- GENERATE DYNAMIC INDDATA ---
         $allPeriodsSet = [];
-        foreach ($qrealData as $code => $q) {
+        foreach ($indStockMetrics as $code => $q) {
             if (!empty($q['periods'])) {
                 foreach ($q['periods'] as $p) {
-                    if (!isset($allPeriodsSet[$p])) {
-                        $allPeriodsSet[$p] = 0;
-                    }
+                    if (!isset($allPeriodsSet[$p])) $allPeriodsSet[$p] = 0;
                     $allPeriodsSet[$p]++;
                 }
             }
         }
         $indPeriods = [];
         foreach ($allPeriodsSet as $p => $count) {
-            if ($count >= 10) {
-                $indPeriods[] = $p;
-            }
+            if ($count >= 10) $indPeriods[] = $p;
         }
         sort($indPeriods);
 
         $rawInd = [];
         $rawMkt = ['pe' => [], 'pbv' => []];
-        $metrics = ['pe', 'pbv', 'eps', 'der', 'bvps']; // using bvps to map to bv
+        $metrics = ['pe', 'pbv', 'eps', 'der', 'bvps'];
 
         foreach ($issList as $iss) {
             $code = $iss['c'];
             $sec = $iss['s'] ?: 'General';
             $sub = $iss['si'] ?: $sec;
+            $subCode = $iss['sic'] ?? null;
             $mc = isset($iss['mc']) && (float)$iss['mc'] > 0 ? (float)$iss['mc'] : null;
-            $q = $qrealData[$code] ?? null;
+            $q = $indStockMetrics[$code] ?? null;
 
             if (!isset($rawInd[$sec])) $rawInd[$sec] = ['n' => $sec, 'lvl' => 1];
             if (!isset($rawInd[$sub])) $rawInd[$sub] = ['n' => $sub, 'lvl' => 2];
+            if ($subCode && !isset($rawInd[$subCode])) $rawInd[$subCode] = ['n' => $sub, 'lvl' => 2];
 
             if (!empty($q) && !empty($q['periods'])) {
                 foreach ($q['periods'] as $idx => $p) {
@@ -1638,11 +1496,17 @@ class BuildTerminalDataCommand extends Command
                     $bvVal = isset($q['bvps'][$idx]) ? (float)$q['bvps'][$idx] : null;
                     $epsVal = isset($q['eps'][$idx]) ? (float)$q['eps'][$idx] : null;
 
+                    $revVal = isset($q['rev_ttm'][$idx]) && (float)$q['rev_ttm'][$idx] > 0 ? (float)$q['rev_ttm'][$idx] : null;
+                    $pxVal = isset($q['px'][$idx]) && (float)$q['px'][$idx] > 0 ? (float)$q['px'][$idx] : null;
+                    $shVal = isset($q['sh'][$idx]) && (float)$q['sh'][$idx] > 0 ? (float)$q['sh'][$idx] : null;
+                    $psVal = ($pxVal && $shVal && $revVal && $revVal > 0) ? round(($pxVal * $shVal) / ($revVal * 1e9), 2) : null;
+
                     $stockMeta = [
                         'code' => $code,
                         'mc' => $mc,
                         'pe' => $peVal,
                         'pbv' => $pbvVal,
+                        'ps' => $psVal,
                         'ni' => $niVal,
                         'eq' => $eqVal,
                         'der' => $derVal,
@@ -1652,6 +1516,7 @@ class BuildTerminalDataCommand extends Command
 
                     $rawInd[$sec]['stocks'][$p][] = $stockMeta;
                     $rawInd[$sub]['stocks'][$p][] = $stockMeta;
+                    if ($subCode) $rawInd[$subCode]['stocks'][$p][] = $stockMeta;
 
                     foreach ($metrics as $m) {
                         $v = $q[$m][$idx] ?? null;
@@ -1660,6 +1525,7 @@ class BuildTerminalDataCommand extends Command
                             $mKey = $m === 'bvps' ? 'bv' : $m;
                             $rawInd[$sec][$mKey][$p][] = $vNum;
                             $rawInd[$sub][$mKey][$p][] = $vNum;
+                            if ($subCode) $rawInd[$subCode][$mKey][$p][] = $vNum;
                         }
                     }
 
@@ -1669,68 +1535,40 @@ class BuildTerminalDataCommand extends Command
                     if ($pbvVal !== null && $pbvVal > 0.05 && $pbvVal < 30) {
                         $rawMkt['pbv'][$p][] = $stockMeta;
                     }
+                    if ($psVal !== null && $psVal > 0.05 && $psVal < 30) {
+                        $rawMkt['ps'][$p][] = $stockMeta;
+                    }
                 }
             }
         }
 
         $calcMedian = function ($arr, $minCount = 1) {
-            if (empty($arr)) return null;
-            if (count($arr) < $minCount) return null;
-            $vals = array_values(array_filter(array_map('floatval', $arr), function($x) { return is_finite($x) && $x > 0; }));
+            if (empty($arr) || count($arr) < $minCount) return null;
+            $vals = array_values(array_filter(array_map('floatval', $arr), fn($x) => is_finite($x) && $x > 0));
             if (empty($vals)) return null;
             sort($vals);
             $count = count($vals);
             $mid = (int) floor(($count - 1) / 2);
-            if ($count % 2 != 0) return round($vals[$mid], 2);
-            return round(($vals[$mid] + $vals[$mid + 1]) / 2, 2);
+            return $count % 2 != 0 ? round($vals[$mid], 2) : round(($vals[$mid] + $vals[$mid + 1]) / 2, 2);
         };
 
+        // Standard Institutional Method: Median P/E dari emiten berlaba (1 <= PE <= 300) tahan pencilan
         $calcWeightedPe = function ($stockList) use ($calcMedian) {
             if (empty($stockList)) return null;
-            $totalHistMc = 0;
-            $totalNi = 0;
-            foreach ($stockList as $st) {
-                $pe = $st['pe'] ?? null;
-                $ni = $st['ni'] ?? null;
-                // Hanya masukkan emiten dengan laba positif dan PE valid (trimming ekstrem > 150)
-                if ($ni !== null && $ni > 0 && $pe !== null && $pe > 0.5 && $pe < 150) {
-                    $histMc = $pe * $ni; // Rekonstruksi historical Market Cap
-                    $totalHistMc += $histMc;
-                    $totalNi += $ni;
-                }
-            }
-            if ($totalNi > 0 && $totalHistMc > 0) {
-                $res = $totalHistMc / $totalNi;
-                if ($res >= 1.0 && $res <= 100.0) {
-                    return round($res, 2);
-                }
-            }
-            $pes = array_filter(array_column($stockList, 'pe'), function($x) { return $x !== null && $x > 0.5 && $x < 150; });
+            $pes = array_filter(array_column($stockList, 'pe'), fn($x) => $x !== null && $x >= 1.0 && $x <= 300.0);
             return $calcMedian($pes, 1);
         };
 
         $calcWeightedPbv = function ($stockList) use ($calcMedian) {
             if (empty($stockList)) return null;
-            $totalHistMc = 0;
-            $totalEq = 0;
-            foreach ($stockList as $st) {
-                $pbv = $st['pbv'] ?? null;
-                $eq = $st['eq'] ?? null;
-                // Hanya masukkan emiten dengan ekuitas positif dan PBV valid
-                if ($eq !== null && $eq > 0 && $pbv !== null && $pbv > 0.05 && $pbv < 30) {
-                    $histMc = $pbv * $eq; // Rekonstruksi historical Market Cap
-                    $totalHistMc += $histMc;
-                    $totalEq += $eq;
-                }
-            }
-            if ($totalEq > 0 && $totalHistMc > 0) {
-                $res = $totalHistMc / $totalEq;
-                if ($res >= 0.1 && $res <= 30.0) {
-                    return round($res, 2);
-                }
-            }
-            $pbvs = array_filter(array_column($stockList, 'pbv'), function($x) { return $x !== null && $x > 0.05 && $x < 30; });
+            $pbvs = array_filter(array_column($stockList, 'pbv'), fn($x) => $x !== null && $x > 0.05 && $x < 30);
             return $calcMedian($pbvs, 1);
+        };
+
+        $calcWeightedPs = function ($stockList) use ($calcMedian) {
+            if (empty($stockList)) return null;
+            $pss = array_filter(array_column($stockList, 'ps'), fn($x) => $x !== null && $x > 0.05 && $x < 30);
+            return $calcMedian($pss, 1);
         };
 
         $officialIdxMarketPe = [
@@ -1743,76 +1581,99 @@ class BuildTerminalDataCommand extends Command
             '2026-03-31' => 12.55, '2026-06-30' => 12.85, '2026-09-30' => 12.99, '2026-12-31' => 12.99,
         ];
 
+        if (!empty($maxDate) && !in_array($maxDate, $indPeriods)) {
+            $indPeriods[] = $maxDate;
+            sort($indPeriods);
+        }
+
         $indDataObj = [
             'periods' => $indPeriods,
             'ind' => [],
-            'market' => ['per' => [], 'pbv' => []]
+            'market' => ['per' => [], 'pbv' => [], 'ps' => []]
         ];
 
         foreach ($indPeriods as $p) {
             $calcPe = $calcWeightedPe($rawMkt['pe'][$p] ?? []);
             $finalMarketPe = $officialIdxMarketPe[$p] ?? ($calcPe ? round($calcPe, 2) : 12.0);
+            
+            // [SINKRONISASI PYTHON] Override Market PE dari pe_sektor_harian.csv
+            $monthKey = substr($p, 0, 7);
+            if (isset($pythonSektorMap['pasar']['PASAR'])) {
+                // Cari data tanggal terdekat di bulan ini, atau fallback ke tanggal terdekat sebelumnya
+                $availDates = array_keys($pythonSektorMap['pasar']['PASAR']);
+                sort($availDates);
+                $foundPe = null;
+                foreach ($availDates as $d) {
+                    if ($d <= $p) $foundPe = $pythonSektorMap['pasar']['PASAR'][$d];
+                }
+                if ($foundPe !== null) $finalMarketPe = $foundPe;
+            }
+
             $indDataObj['market']['per'][] = $finalMarketPe;
             $indDataObj['market']['pbv'][] = $calcWeightedPbv($rawMkt['pbv'][$p] ?? []);
+            $indDataObj['market']['ps'][] = $calcWeightedPs($rawMkt['ps'][$p] ?? []);
         }
 
         foreach ($rawInd as $key => $data) {
             $processed = ['n' => $data['n'], 'lvl' => $data['lvl']];
             foreach ($indPeriods as $p) {
                 $pStocks = $data['stocks'][$p] ?? [];
-                $processed['pe'][] = $calcWeightedPe($pStocks);
+                
+                $finalIndPe = $calcWeightedPe($pStocks);
+                // [SINKRONISASI PYTHON] Override Sector & Sub-Industry PE dari pe_sektor_harian.csv
+                $dict = $pythonSektorMap['sektor'][$key] 
+                     ?? ($pythonSektorMap['subindustri'][$key] 
+                     ?? ($pythonSektorMap['sektor'][ucwords(strtolower($key))] 
+                     ?? ($pythonSektorMap['subindustri'][ucwords(strtolower($key))] ?? null)));
+                if ($dict) {
+                    $availDates = array_keys($dict);
+                    sort($availDates);
+                    $foundPe = null;
+                    foreach ($availDates as $d) {
+                        if ($d <= $p) $foundPe = $dict[$d];
+                    }
+                    if ($foundPe !== null) $finalIndPe = $foundPe;
+                }
+
+                $processed['pe'][] = $finalIndPe;
                 $processed['pbv'][] = $calcWeightedPbv($pStocks);
+                $processed['ps'][] = $calcWeightedPs($pStocks);
                 $processed['eps'][] = $calcMedian($data['eps'][$p] ?? [], 1);
                 $processed['der'][] = $calcMedian($data['der'][$p] ?? [], 1);
                 $processed['bv'][] = $calcMedian($data['bv'][$p] ?? [], 1);
             }
             $indDataObj['ind'][$key] = $processed;
+            $indDataObj['ind'][strtoupper($key)] = $processed;
         }
-        // --- END DYNAMIC INDDATA ---
 
-        // Build dynamic IDXDATA using Market-Cap Weighted Index calculation for all sectors & subsectors
+        // Sector Indexing
         $sectorMap = [
-            'Energy' => 'A',
-            'Basic Materials' => 'B',
-            'Industrials' => 'C',
-            'Consumer Non-Cyclicals' => 'D',
-            'Consumer Cyclicals' => 'E',
-            'Healthcare' => 'F',
-            'Financials' => 'G',
-            'Properties & Real Estate' => 'H',
-            'Technology' => 'I',
-            'Infrastructures' => 'J',
-            'Infrastructure' => 'J',
-            'Transportation & Logistic' => 'K',
-            'Transportation & Logistics' => 'K',
+            'Energy' => 'A', 'Basic Materials' => 'B', 'Industrials' => 'C', 'Consumer Non-Cyclicals' => 'D',
+            'Consumer Cyclicals' => 'E', 'Healthcare' => 'F', 'Financials' => 'G', 'Properties & Real Estate' => 'H',
+            'Technology' => 'I', 'Infrastructures' => 'J', 'Infrastructure' => 'J',
+            'Transportation & Logistic' => 'K', 'Transportation & Logistics' => 'K',
         ];
 
-        // Group stocks by Sector Key ('A'-'K'), Sector Name, and Subsector Name
         $groupStocks = [];
         $groupNames = [];
-
         foreach ($issList as $iss) {
             $code = $iss['c'];
             $sec = $iss['s'] ?? 'General';
             $sub = $iss['si'] ?? $sec;
             $sKey = $sectorMap[$sec] ?? 'C';
 
-            // Extract total shares for market-cap weighting
             $mc = $iss['mc'] ?? null;
             $px = $iss['px'] ?? null;
-            $shares = ($mc !== null && $px !== null && $px > 0) ? ($mc * 1e9 / $px) : 1.0;
+            $sh = $iss['sh'] ?? (($mc !== null && $px !== null && $px > 0) ? ($mc / $px) : 1.0);
+            if ($sh <= 0) $sh = 1.0;
+            $eps = $iss['eps'] ?? null;
+            $stockInfo = ['code' => $code, 'shares' => $sh, 'eps' => $eps];
 
-            $stockInfo = ['code' => $code, 'shares' => $shares];
-
-            // Add to sector letter key ('A' - 'K')
             $groupStocks[$sKey][] = $stockInfo;
             $groupNames[$sKey] = $sec;
-
-            // Add to sector name key (e.g. 'Properties & Real Estate')
             $groupStocks[$sec][] = $stockInfo;
             $groupNames[$sec] = $sec;
 
-            // Add to sub-sector name key (e.g. 'Real Estate Development & Management')
             if ($sub && $sub !== $sec) {
                 $groupStocks[$sub][] = $stockInfo;
                 $groupNames[$sub] = $sub;
@@ -1822,32 +1683,48 @@ class BuildTerminalDataCommand extends Command
         $idxDataObj = [];
         foreach ($groupStocks as $gKey => $stocks) {
             $closeSeries = [];
-            $lastKnownPrices = [];
-            $baseCap = null;
+            $currentIndex = 1000.0;
+            $prevPrices = [];
 
             foreach ($dates as $dIdx => $d) {
-                $totalCap = 0;
+                if ($dIdx === 0) {
+                    foreach ($stocks as $st) {
+                        $code = $st['code'];
+                        if (isset($datePriceMap[$code][$d]) && $datePriceMap[$code][$d] > 0) {
+                            $prevPrices[$code] = $datePriceMap[$code][$d];
+                        }
+                    }
+                    $closeSeries[] = round($currentIndex, 2);
+                    continue;
+                }
+
+                $capToday = 0;
+                $capYesterday = 0;
+                $currentPrices = [];
+
                 foreach ($stocks as $st) {
                     $code = $st['code'];
                     $sh = $st['shares'];
-                    if (isset($riskDataMap[$code]['close'][$dIdx]) && $riskDataMap[$code]['close'][$dIdx] > 0) {
-                        $lastKnownPrices[$code] = (float)$riskDataMap[$code]['close'][$dIdx];
+                    if (isset($datePriceMap[$code][$d]) && $datePriceMap[$code][$d] > 0) {
+                        $currentPrices[$code] = $datePriceMap[$code][$d];
                     }
-                    if (isset($lastKnownPrices[$code])) {
-                        $totalCap += $lastKnownPrices[$code] * $sh;
+                    if (isset($currentPrices[$code]) && isset($prevPrices[$code]) && $prevPrices[$code] > 0) {
+                        $capToday += $currentPrices[$code] * $sh;
+                        $capYesterday += $prevPrices[$code] * $sh;
                     }
                 }
 
-                if ($baseCap === null && $totalCap > 0) {
-                    $baseCap = $totalCap;
+                if ($capYesterday > 0 && $capToday > 0) {
+                    $dailyReturn = $capToday / $capYesterday;
+                    if ($dailyReturn > 0.5 && $dailyReturn < 2.0) {
+                        $currentIndex *= $dailyReturn;
+                    }
                 }
 
-                if ($baseCap !== null && $baseCap > 0) {
-                    $idxVal = round(1000 * ($totalCap / $baseCap), 2);
-                } else {
-                    $idxVal = 1000.0;
+                $closeSeries[] = round($currentIndex, 2);
+                foreach ($currentPrices as $c => $px) {
+                    $prevPrices[$c] = $px;
                 }
-                $closeSeries[] = $idxVal;
             }
 
             $idxDataObj[$gKey] = [
@@ -1857,18 +1734,83 @@ class BuildTerminalDataCommand extends Command
             ];
         }
 
+        // [PE DAILY TERPISAH] P/E harian pasar/sektor/subindustri langsung dari pe_sektor_harian.csv,
+        // disejajarkan dengan $dates (forward-fill).
+        $peDaily = ['dates' => array_values($dates), 'pasar' => [], 'sektor' => [], 'subindustri' => []];
+        foreach ($pythonSektorMap as $jenis => $groups) {
+            if (!isset($peDaily[$jenis])) continue;
+            foreach ($groups as $kelompok => $byDate) {
+                $series = [];
+                $last = null;
+                foreach ($dates as $d) {
+                    $k = substr((string)$d, 0, 10);
+                    if (isset($byDate[$k])) {
+                        $last = round((float)$byDate[$k], 2);
+                    }
+                    $series[] = $last;
+                }
+                $peDaily[$jenis][$kelompok] = $series;
+            }
+        }
+
+        // Fallback / Kelengkapan Otomatis: Jika PE_DAILY dari Python belum lengkap, hitung Free Float P/E langsung di PHP
+        $calcFfDailyPe = function (array $stocks) use ($dates, $datePriceMap) {
+            $series = [];
+            $last = null;
+            foreach ($dates as $d) {
+                $totKap = 0.0;
+                $totLaba = 0.0;
+                foreach ($stocks as $st) {
+                    $c = $st['code'];
+                    $px = $datePriceMap[$c][$d] ?? null;
+                    $eps = $st['eps'] ?? null;
+                    $sh = $st['shares'] ?? 0;
+                    if ($px !== null && $px > 0 && $sh > 0 && $eps !== null && $eps > 0) {
+                        $totKap += ($px * $sh);
+                        $totLaba += ($eps * $sh);
+                    }
+                }
+                if ($totLaba > 0) {
+                    $pe = round($totKap / $totLaba, 2);
+                    if ($pe > 0 && $pe <= 300) {
+                        $last = $pe;
+                    }
+                }
+                $series[] = $last;
+            }
+            return $series;
+        };
+
+        if (empty($peDaily['pasar']['PASAR'])) {
+            $allStocksForMarket = [];
+            foreach ($issList as $iss) {
+                $sh = $iss['sh'] ?? (($iss['mc'] && $iss['px']) ? ($iss['mc'] / $iss['px']) : 1.0);
+                $allStocksForMarket[] = ['code' => $iss['c'], 'shares' => $sh, 'eps' => $iss['eps'] ?? null];
+            }
+            $peDaily['pasar']['PASAR'] = $calcFfDailyPe($allStocksForMarket);
+        }
+
+        foreach ($groupStocks as $gKey => $stocks) {
+            $isSector = isset($sectorMap[$gKey]) || in_array($gKey, array_values($sectorMap)) || in_array($gKey, array_keys($sectorMap));
+            $jenisKey = $isSector ? 'sektor' : 'subindustri';
+            if (empty($peDaily[$jenisKey][$gKey])) {
+                $peDaily[$jenisKey][$gKey] = $calcFfDailyPe($stocks);
+            }
+        }
+
         $corePayload = [
             'iss' => $issList,
+            'PE_DAILY' => $peDaily,
             'DATES' => $dates,
             'INDDATA' => $indDataObj,
             'IDXDATA' => $idxDataObj,
+            'PYTHON_EPS' => $pythonEpsMap,
             'updated_at' => date('Y-m-d H:i:s'),
         ];
 
-        // Write the core data file
-        if (!empty($targetTicker) && file_exists(public_path('js/avenir-terminal-data.js'))) {
-            $existingJs = file_get_contents(public_path('js/avenir-terminal-data.js'));
-            $jsonStr = trim(preg_replace('/^window\.__TERMINAL_DB\s*=\s*/', '', rtrim($existingJs, ";\n\r ")));
+        if (!empty($targetTicker) && file_exists($dataPath)) {
+            $existingJs = @file_get_contents($dataPath);
+            $jsonStr = trim(preg_replace('/^window\.__TERMINAL_DB\s*=\s*/', '', rtrim((string)$existingJs, ";\n\r ")));
             $existingDb = json_decode($jsonStr, true);
             if (is_array($existingDb) && isset($existingDb['iss'])) {
                 $newIss = $issList[0] ?? null;
@@ -1881,64 +1823,21 @@ class BuildTerminalDataCommand extends Command
                             break;
                         }
                     }
-                    if (!$found) {
-                        $existingDb['iss'][] = $newIss;
-                    }
+                    if (!$found) $existingDb['iss'][] = $newIss;
                 }
+                // Pastikan PYTHON_EPS disuntikkan bahkan saat update single ticker
+                $existingDb['PYTHON_EPS'] = $pythonEpsMap;
+                $existingDb['PE_DAILY'] = $peDaily;
                 $existingDb['updated_at'] = date('Y-m-d H:i:s');
                 $coreJsContent = "window.__TERMINAL_DB = " . json_encode($existingDb, JSON_UNESCAPED_SLASHES) . ";\n";
-                file_put_contents(public_path('js/avenir-terminal-data.js'), $coreJsContent);
+                file_put_contents($dataPath, $coreJsContent);
             } else {
                 $coreJsContent = "window.__TERMINAL_DB = " . json_encode($corePayload, JSON_UNESCAPED_SLASHES) . ";\n";
-                file_put_contents(public_path('js/avenir-terminal-data.js'), $coreJsContent);
+                file_put_contents($dataPath, $coreJsContent);
             }
         } else {
             $coreJsContent = "window.__TERMINAL_DB = " . json_encode($corePayload, JSON_UNESCAPED_SLASHES) . ";\n";
-            file_put_contents(public_path('js/avenir-terminal-data.js'), $coreJsContent);
+            file_put_contents($dataPath, $coreJsContent);
         }
-        unset($coreJsContent);
-
-        // Process individual extended data per ticker
-        $tickerDataDir = public_path('js/terminal-data');
-        if (!file_exists($tickerDataDir)) {
-            @mkdir($tickerDataDir, 0755, true);
-        }
-
-        $extStorageDir = storage_path('app/terminal');
-        if (!file_exists($extStorageDir)) {
-            @mkdir($extStorageDir, 0755, true);
-        }
-
-        foreach ($issList as $iss) {
-            $code = $iss['c'];
-            $tickerPayload = [
-                'QREAL' => isset($qrealData[$code]) ? $qrealData[$code] : null,
-                'RISKDATA' => isset($riskDataMap[$code]) ? $riskDataMap[$code] : null,
-                'FLOWDATA' => isset($flowDataMap[$code]) ? $flowDataMap[$code] : null,
-                'SMIDATA' => isset($smiDataMap[$code]) ? $smiDataMap[$code] : null,
-            ];
-            $tickerJson = json_encode($tickerPayload, JSON_UNESCAPED_SLASHES);
-            
-            // Write to public/js/terminal-data/CODE.json
-            $filePath = $tickerDataDir . '/' . $code . '.json';
-            file_put_contents($filePath, $tickerJson);
-            
-            // Also mirror to storage/app/terminal/CODE.json
-            copy($filePath, $extStorageDir . '/' . $code . '.json');
-        }
-
-        // Clean up the massive extended script from legacy operations
-        $extFilePath = public_path('js/avenir-terminal-data-extended.js');
-        if (file_exists($extFilePath)) {
-            @unlink($extFilePath);
-        }
-        $extStoragePath = $extStorageDir . '/avenir-terminal-data-extended.js';
-        if (file_exists($extStoragePath)) {
-            @unlink($extStoragePath);
-        }
-
-        $this->info('Berhasil menyinkronkan data core (350KB) ke public/js/ dan membuat ' . count($issList) . ' file JSON emiten ke public/js/terminal-data/!');
-
-        return 0;
     }
 }

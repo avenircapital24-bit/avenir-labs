@@ -393,13 +393,13 @@ function formatDate(dateString) {
                 >
                   <div class="flex-1 pr-2 min-w-0">
                     <div class="text-xs font-semibold text-slate-200 group-hover:text-emerald-300 transition-colors truncate">
-                      {{ item.title }}
+                      {{ $formatEditorialTitle(item.title) }}
                     </div>
                     <div class="text-[10px] text-slate-400 font-mono truncate mt-0.5">
                       {{ item.url }}
                     </div>
                   </div>
-                  <span class="text-[9px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">
                     {{ item.category }}
                   </span>
                 </div>
@@ -475,7 +475,7 @@ function formatDate(dateString) {
                         <div class="text-xs font-bold text-slate-200">{{ item.name }}</div>
                         <div class="text-[10px] text-slate-400 font-mono">{{ item.email }}</div>
                       </div>
-                      <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">{{ item.type }}</span>
+                      <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">{{ item.type }}</span>
                     </div>
                   </div>
                 </div>
@@ -531,7 +531,7 @@ function formatDate(dateString) {
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label class="block text-[9px] font-bold text-slate-400 uppercase mb-1">📅 Tanggal (Bulan/Hari/Tahun)</label>
+                  <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">📅 Tanggal (Bulan/Hari/Tahun)</label>
                   <input
                     type="date"
                     v-model="broadcastDate"
@@ -540,7 +540,7 @@ function formatDate(dateString) {
                   />
                 </div>
                 <div>
-                  <label class="block text-[9px] font-bold text-slate-400 uppercase mb-1">⏰ Waktu / Jam (Format 24 Jam)</label>
+                  <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">⏰ Waktu / Jam (Format 24 Jam)</label>
                   <input
                     type="time"
                     v-model="broadcastTime"
@@ -582,7 +582,7 @@ function formatDate(dateString) {
         >
           <template #cell(title)="{ item }">
             <div class="py-1">
-              <div class="font-bold text-white mb-0.5 hover:text-emerald-400 transition-colors">{{ item.title }}</div>
+              <div class="font-bold text-white mb-0.5 hover:text-emerald-400 transition-colors">{{ $formatEditorialTitle(item.title) }}</div>
               <div v-if="item.excerpt" class="text-xs text-slate-400 line-clamp-1 mb-1">{{ item.excerpt }}</div>
               <div class="flex items-center gap-1 text-[11px] text-emerald-500/80 font-mono truncate max-w-md">
                 <LinkIcon class="w-3 h-3 flex-shrink-0" />

@@ -15,6 +15,7 @@ class BrokerSummary extends Model
         'kode',
         'date',
         'broker_code',
+        'market',
         'buy_value',
         'buy_lot',
         'buy_freq',

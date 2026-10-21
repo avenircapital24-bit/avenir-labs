@@ -107,22 +107,17 @@ export function getStandardEmailFooter(themeKey = 'dark') {
           <tr>
             <td style="padding: 24px 32px; background-color: ${theme.footerBg}; border-top: 1px solid ${theme.border}; text-align: center;">
               <p style="margin: 0 0 4px 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 13px; font-weight: 700; color: ${theme.titleColor}; letter-spacing: 0.5px;">
-                Avenir Research
+                PT Avenir Fortuna Corporindo
               </p>
-              <p style="margin: 0 0 8px 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 11px; color: ${theme.mutedColor}; line-height: 1.5;">
-                PT Avenir Fortuna Corporindo &bull; Jakarta, Indonesia
-              </p>
-              <p style="margin: 0 0 8px 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 11px; color: ${theme.subtleColor}; line-height: 1.5;">
-                Anda menerima email ini karena terdaftar dengan alamat <strong>{{email}}</strong>.
+              <p style="margin: 0 0 10px 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 11px; color: ${theme.mutedColor}; line-height: 1.5;">
+                Jakarta, Indonesia
               </p>
               <p style="margin: 0 0 8px 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 11px; color: ${theme.subtleColor}; line-height: 1.6;">
-                <a href="https://researchavenir.com/profile" style="color: ${theme.accentColor}; text-decoration: underline;">Kelola Preferensi Email</a> &bull; 
-                <a href="https://researchavenir.com/privacy-policy" style="color: ${theme.mutedColor}; text-decoration: none;">Kebijakan Privasi</a> &bull; 
-                <a href="https://researchavenir.com/disclaimer" style="color: ${theme.mutedColor}; text-decoration: none;">Disclaimer</a> &bull; 
-                <a href="https://researchavenir.com" style="color: ${theme.mutedColor}; text-decoration: none;">researchavenir.com</a>
+                Email ini dikirim ke <strong>{{email}}</strong> &bull; 
+                <a href="https://researchavenir.com/profile" style="color: ${theme.accentColor}; text-decoration: underline;">Kelola Preferensi / Unsubscribe</a>
               </p>
               <p style="margin: 0; font-family: ${EMAIL_FONT_FAMILY}; font-size: 10px; color: ${theme.subtleColor};">
-                &copy; 2026 Avenir Research (PT Avenir Fortuna Corporindo). All rights reserved.
+                &copy; 2026 Avenir Research. All rights reserved.
               </p>
             </td>
           </tr>`;

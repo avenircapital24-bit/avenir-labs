@@ -28,7 +28,7 @@ defineProps({
             <span class="sector" v-if="data.sector" v-html="data.sector"></span>
             <span class="ticker" v-if="data.ticker">{{ data.ticker }}</span>
           </div>
-          <h2>{{ data.title }}</h2>
+          <h2>{{ $formatEditorialTitle(data.title) }}</h2>
           <p class="card-sub" v-html="data.subtitle"></p>
         </div>
         
