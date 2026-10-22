@@ -1739,6 +1739,19 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
 .deskbrief-page .tk,
 .deskbrief-page .ticker,
 .deskbrief-page .price { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+/* Hanya untuk merapikan jarak antar paragraf dari AI */
+:deep(.hero-subheadline p),
+:deep(.analyst-takeaway-content p) {
+  margin-bottom: 12px; /* Beri jarak antar paragraf */
+}
+
+/* Menghilangkan margin di paragraf terakhir agar tidak ada ruang kosong berlebih di bawah */
+:deep(.hero-subheadline p:last-child),
+:deep(.analyst-takeaway-content p:last-child) {
+  margin-bottom: 0; 
+}
+
 </style>
 
 <style>
@@ -1781,18 +1794,6 @@ b, strong { font-weight: 700 !important; }
 .analyst-takeaway-content strong { font-weight: 700 !important; color: var(--ink) !important; }
 .rich-text-content a,
 .analyst-takeaway-content a { color: var(--green) !important; text-decoration: underline !important; }
-
-/* Hanya untuk merapikan jarak antar paragraf dari AI */
-:deep(.hero-subheadline p),
-:deep(.analyst-takeaway-content p) {
-  margin-bottom: 12px; /* Beri jarak antar paragraf */
-}
-
-/* Menghilangkan margin di paragraf terakhir agar tidak ada ruang kosong berlebih di bawah */
-:deep(.hero-subheadline p:last-child),
-:deep(.analyst-takeaway-content p:last-child) {
-  margin-bottom: 0; 
-}
 
 .sys-calc-banner {
   background: rgba(245, 158, 11, 0.1);
