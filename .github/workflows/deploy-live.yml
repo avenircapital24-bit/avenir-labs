@@ -50,7 +50,7 @@ jobs:
 
             # 4. Compile frontend Vue
             export NODE_OPTIONS="--max-old-space-size=2048"
-            npm install --no-audit --prefer-offline
+            npm ci
             npm run build
 
             # 5. Jalankan migrasi database & cache config/routes
