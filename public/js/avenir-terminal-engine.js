@@ -12207,13 +12207,13 @@ function drawValuation(code) {
     const mktValTxt = mktLatestVal != null ? nf(mktLatestVal) + '×' : '—';
 
     $('vlHead').innerHTML =
-      `<div class="vl-kpi"><span class="k">${MN} TTM</span><span class="v">${curDisplay}</span></div>` +
-      `<div class="vl-kpi"><span class="k">Status</span><span class="v" style="color:${statusCol};">${valStatus}</span></div>` +
+      `<div class="vl-kpi"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:#00f59b;box-shadow:0 0 6px #00f59b;"></span>${MN} TTM</span><span class="v" style="color:#00f59b;font-weight:700;">${curDisplay}</span></div>` +
+      `<div class="vl-kpi"><span class="k">Status</span><span class="v" style="color:${statusCol};"><span style="display:inline-block;padding:1px 6px;border-radius:4px;background:${statusCol}18;border:1px solid ${statusCol}44;font-size:12px;line-height:1.4;">${valStatus}</span></span></div>` +
       `<div class="vl-kpi"><span class="k">Persentil</span><span class="v">${pctlVal == null ? '—' : pctlVal.toFixed(0) + '%'}</span></div>` +
-      `<div class="vl-kpi"><span class="k">Kisaran Wajar</span><span class="v">${band ? nf(band[0], 1) + '–' + nf(band[1], 1) + '×' : '—'}</span></div>` +
-      `<div class="vl-kpi" title="${subLabel}"><span class="k">${subLabel}</span><span class="v" style="color:#2dd4bf;">${subValTxt}</span></div>` +
-      `<div class="vl-kpi" title="Sektor ${secLabel}"><span class="k">Sektor ${secLabel}</span><span class="v" style="color:#c084fc;">${secValTxt}</span></div>` +
-      `<div class="vl-kpi" title="IHSG"><span class="k">IHSG</span><span class="v" style="color:#fbbf24;">${mktValTxt}</span></div>`;
+      `<div class="vl-kpi"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:rgba(0,245,155,0.7);"></span>Kisaran Wajar</span><span class="v" style="color:#e2e8f0;">${band ? nf(band[0], 1) + '–' + nf(band[1], 1) + '×' : '—'}</span></div>` +
+      `<div class="vl-kpi" title="${subLabel}"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:#2dd4bf;box-shadow:0 0 5px #2dd4bf;"></span>${subLabel}</span><span class="v" style="color:#2dd4bf;">${subValTxt}</span></div>` +
+      `<div class="vl-kpi" title="Sektor ${secLabel}"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:#c084fc;box-shadow:0 0 5px #c084fc;"></span>Sektor ${secLabel}</span><span class="v" style="color:#c084fc;">${secValTxt}</span></div>` +
+      `<div class="vl-kpi" title="IHSG"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:#fbbf24;box-shadow:0 0 5px #fbbf24;"></span>IHSG</span><span class="v" style="color:#fbbf24;">${mktValTxt}</span></div>`;
   }
 
   // Update sub-header card secara elegan dan informatif
@@ -12233,14 +12233,55 @@ function drawValuation(code) {
       container.style.width = '100%';
     }
 
+    const cvs = $('vlChart');
+    const ctx = cvs ? cvs.getContext('2d') : null;
+    const chH = (cvs && cvs.parentElement ? cvs.parentElement.clientHeight : (cvs ? cvs.clientHeight : 280)) || 280;
+    let heroGradient = 'rgba(0, 245, 155, 0.15)';
+    if (ctx) {
+      const g = ctx.createLinearGradient(0, 10, 0, chH);
+      g.addColorStop(0, 'rgba(0, 245, 155, 0.38)');   // Neon Mint / Cyan di puncak
+      g.addColorStop(0.35, 'rgba(0, 229, 255, 0.18)'); // Cyan glow
+      g.addColorStop(0.75, 'rgba(0, 229, 255, 0.04)'); // Fades smoothly
+      g.addColorStop(1, 'rgba(0, 229, 255, 0.00)');   // Completely transparent at base
+      heroGradient = g;
+    }
+
     const isMobile = (typeof window !== 'undefined' && window.innerWidth <= 768);
     const lastIdx = S.dates.length - 1;
 
     // Sanitasi data sub-sektor dan sektor (tanpa pemotongan kaku / no flat plateau)
     const cleanBenchmarkSeries = (series) => {
-      if (!series || !series.length) return null;
-      return series.map(v => {
-        if (v == null || !isFinite(v) || v < 0) return null;
+      if (!series || !Array.isArray(series) || series.length === 0) return null;
+      let validCount = 0;
+      for (let i = 0; i < series.length; i++) {
+        if (series[i] != null && isFinite(series[i]) && series[i] > 0) validCount++;
+      }
+      if (validCount < 2) return null;
+
+      const nonNullIdxs = [];
+      for (let i = 0; i < series.length; i++) {
+        if (series[i] != null && isFinite(series[i]) && series[i] > 0) nonNullIdxs.push(i);
+      }
+      if (nonNullIdxs.length < 2) return null;
+
+      const firstValidIdx = nonNullIdxs[0];
+      const lastValidIdx = nonNullIdxs[nonNullIdxs.length - 1];
+
+      let raw = series.map((v, i) => (i >= firstValidIdx && i <= lastValidIdx) ? v : null);
+      for (let i = firstValidIdx + 1; i <= lastValidIdx; i++) {
+        if (raw[i] == null) raw[i] = raw[i - 1];
+      }
+
+      return raw.map((v, idx, a) => {
+        if (v == null) return null;
+        const prev = a[idx - 1];
+        const next = a[idx + 1];
+        if (prev != null && next != null) {
+          const avgNeighbor = (prev + next) / 2;
+          if (v > 1.8 * avgNeighbor && Math.abs(prev - next) / (avgNeighbor || 1) < 0.35) {
+            return Math.round(avgNeighbor * 100) / 100;
+          }
+        }
         return Math.round(v * 100) / 100;
       });
     };
@@ -12288,51 +12329,51 @@ function drawValuation(code) {
 
     const datasets = [
       band ? {
-        label: 'Kisaran Wajar',
+        label: 'Batas Atas Wajar (' + nf(band[1], 1) + '×)',
         data: S.dates.map((d, i) => arr[i] != null ? band[1] : null),
-        borderColor: 'transparent',
-        backgroundColor: 'rgba(16, 185, 129, 0.08)',
+        borderColor: 'rgba(0, 245, 155, 0.40)', // Subtle emerald dashed boundary
+        borderWidth: 1.0,
+        borderDash: [4, 4],
         pointRadius: 0,
+        pointHoverRadius: 0,
         fill: '+1',
-        yAxisID: 'y'
+        backgroundColor: 'rgba(0, 245, 155, 0.045)', // Translucent glassmorphism corridor
+        yAxisID: 'y',
+        order: 8
       } : null,
       band ? {
         label: '_lo',
         data: S.dates.map((d, i) => arr[i] != null ? band[0] : null),
-        borderColor: 'transparent',
+        borderColor: 'rgba(0, 245, 155, 0.40)', // Subtle emerald dashed boundary
+        borderWidth: 1.0,
+        borderDash: [4, 4],
         pointRadius: 0,
+        pointHoverRadius: 0,
         fill: false,
-        yAxisID: 'y'
+        yAxisID: 'y',
+        order: 9
       } : null,
       { 
         label: code + ' (' + MN + ' ' + curDisplayNum + ')', 
         data: smoothArr, 
-        borderColor: '#00e5ff', // Vibrant Electric Cyan
+        borderColor: '#00f59b', // Vibrant Neon Mint / Electric Green (Avenir signature!)
         borderWidth: 2.8, 
-        backgroundColor: function(context) {
-          const chart = context.chart;
-          const { ctx, chartArea } = chart;
-          if (!chartArea) return 'rgba(0, 229, 255, 0.08)';
-          const gradient = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
-          gradient.addColorStop(0, 'rgba(0, 229, 255, 0.22)');
-          gradient.addColorStop(0.5, 'rgba(0, 229, 255, 0.06)');
-          gradient.addColorStop(1, 'rgba(0, 229, 255, 0.00)');
-          return gradient;
-        },
-        fill: 'start',
+        backgroundColor: heroGradient,
+        fill: 'origin',
         pointRadius: 0, 
         pointHoverRadius: 6,
-        pointHoverBackgroundColor: '#00e5ff',
+        pointHoverBackgroundColor: '#00f59b',
         pointHoverBorderColor: '#090d16',
         pointHoverBorderWidth: 2.5,
         tension: 0.28, 
         cubicInterpolationMode: 'monotone',
         yAxisID: 'y',
         spanGaps: true,
-        order: 1
+        order: 1,
+        isHero: true
       },
       meanVal != null ? { 
-        label: 'Rata-rata Wajar (' + nf(meanVal) + '×)', 
+        label: 'Rata-rata Wajar (' + nf(meanVal, 1) + '×)', 
         data: S.dates.map((d, i) => arr[i] != null ? meanVal : null), 
         borderColor: '#94a3b8', // Gray dashed line
         borderWidth: 1.4, 
@@ -12346,8 +12387,8 @@ function drawValuation(code) {
       smoothSubHist ? { 
         label: subLabel + ' (' + (subLatestVal != null ? nf(subLatestVal) + '×' : '—') + ')', 
         data: smoothSubHist, 
-        borderColor: '#2dd4bf', // Sleek Mint / Teal
-        borderWidth: 1.4, 
+        borderColor: '#2dd4bf', // Sleek Mint / Teal (Sub-sektor peer)
+        borderWidth: 1.5, 
         pointRadius: 0, 
         pointHoverRadius: 4,
         tension: 0.25, 
@@ -12359,8 +12400,9 @@ function drawValuation(code) {
       smoothSecHist ? { 
         label: (isMobile ? secLabel : 'Sektor ' + secLabel) + ' (' + (secLatestVal != null ? nf(secLatestVal) + '×' : '—') + ')', 
         data: smoothSecHist, 
-        borderColor: '#c084fc', // Elegant Violet / Lavender
-        borderWidth: 1.4, 
+        borderColor: '#c084fc', // Elegant Violet / Lavender (Sektor)
+        borderWidth: 1.3, 
+        borderDash: [5, 4],
         pointRadius: 0, 
         pointHoverRadius: 4,
         tension: 0.25, 
@@ -12372,9 +12414,9 @@ function drawValuation(code) {
       smoothMktHist ? { 
         label: 'IHSG (' + (mktLatestVal != null ? nf(mktLatestVal) + '×' : '—') + ')', 
         data: smoothMktHist, 
-        borderColor: '#f59e0b', // Amber / Gold
-        borderWidth: 1.3, 
-        borderDash: [4, 4], // Refined dashed macro line
+        borderColor: '#f59e0b', // Amber / Gold (IHSG Makro)
+        borderWidth: 1.2, 
+        borderDash: [2, 3], // Fine dotted line for macro market
         pointRadius: 0, 
         pointHoverRadius: 4,
         tension: 0.25, 
@@ -12403,27 +12445,27 @@ function drawValuation(code) {
 
       if (M === 'pb' || M === 'ps') {
         if (minV < 0) {
-          chartYMin = Math.floor(minV * 1.15 * 10) / 10;
+          chartYMin = Math.floor(minV * 1.10 * 10) / 10;
         } else {
-          chartYMin = Math.max(0, Math.floor(minV * 0.85 * 10) / 10);
+          chartYMin = Math.max(0, Math.floor((minV - 0.2) * 10) / 10);
         }
-        chartYMax = Math.ceil((maxV * 1.15) * 10) / 10;
+        chartYMax = Math.ceil((maxV + 0.3) * 10) / 10;
         if (chartYMax <= chartYMin) chartYMax = chartYMin + 1;
       } else {
         if (minV < 0) {
-          chartYMin = Math.floor(minV * 1.15);
+          chartYMin = Math.floor(minV - 1);
         } else {
-          // Skala Dinamis Fokus: Jangan mulai dari 0 jika minV > 2.0x agar grafik tidak gepeng (Aturan Gambar 3)
-          chartYMin = Math.max(0, Math.floor(minV * 0.85));
+          chartYMin = Math.max(0, Math.floor(minV - 0.5));
         }
-        chartYMax = Math.ceil(maxV * 1.15);
+        // Skala Terukur Rapi: Batas atas proporsional tanpa padding berlebihan agar tidak melambung ke 17.0x
+        chartYMax = Math.ceil(maxV + 0.8);
         if (chartYMax <= chartYMin) chartYMax = chartYMin + 2;
       }
     }
 
     const chartScales = {
       x: {
-        grid: { color: 'rgba(255,255,255,0.045)' },
+        grid: { color: 'rgba(255,255,255,0.035)' },
         ticks: {
           color: C.mut,
           maxTicksLimit: isMobile ? 4 : 8,
@@ -12434,7 +12476,8 @@ function drawValuation(code) {
             if (!lbl) return '';
             const d = new Date(lbl);
             if (isNaN(d)) return lbl;
-            return String(d.getFullYear()) + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+            const mNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            return mNames[d.getMonth()] + " '" + String(d.getFullYear()).slice(2);
           }
         }
       },
@@ -12444,7 +12487,7 @@ function drawValuation(code) {
         position: 'left',
         min: chartYMin,
         max: chartYMax,
-        grid: { color: 'rgba(255,255,255,0.045)' },
+        grid: { color: 'rgba(255,255,255,0.035)' },
         title: { display: false },
         ticks: {
           color: C.mut,
@@ -12455,12 +12498,53 @@ function drawValuation(code) {
       }
     };
 
+    const emitenGlowPlugin = {
+      id: 'emitenGlow',
+      beforeDatasetDraw(chart, args) {
+        const ds = chart.data.datasets[args.index];
+        if (ds && ds.isHero) {
+          const { ctx } = chart;
+          ctx.save();
+          ctx.shadowColor = 'rgba(0, 245, 155, 0.70)';
+          ctx.shadowBlur = 10;
+          ctx.shadowOffsetY = 1;
+        }
+      },
+      afterDatasetDraw(chart, args) {
+        const ds = chart.data.datasets[args.index];
+        if (ds && ds.isHero) {
+          chart.ctx.restore();
+        }
+      }
+    };
+
+    const crosshairPlugin = {
+      id: 'crosshair',
+      afterDraw(chart) {
+        if (chart.tooltip && chart.tooltip.getActiveElements && chart.tooltip.getActiveElements().length) {
+          const activePoint = chart.tooltip.getActiveElements()[0];
+          const { ctx, chartArea } = chart;
+          const x = activePoint.element.x;
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(x, chartArea.top);
+          ctx.lineTo(x, chartArea.bottom);
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+          ctx.setLineDash([4, 4]);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    };
+
     VAL.charts.push(new Chart($('vlChart'), {
       type: 'line',
       data: {
         labels: S.dates,
         datasets: datasets
       },
+      plugins: [ emitenGlowPlugin, crosshairPlugin ],
       options: {
         responsive: true,
         maintainAspectRatio: false,
@@ -12476,20 +12560,34 @@ function drawValuation(code) {
             align: 'center',
             labels: { 
               color: C.mut, 
-              boxWidth: 10, 
+              boxWidth: 8,
+              boxHeight: 8,
+              usePointStyle: true,
+              pointStyle: 'circle',
               padding: isMobile ? 8 : 14,
-              font: { size: isMobile ? 9 : 11, family: '"IBM Plex Mono",monospace' }, 
-              filter: it => it.text && !it.text.startsWith('_') && !it.text.toLowerCase().includes('kisaran wajar')
+              font: { size: isMobile ? 9 : 10.5, family: '"IBM Plex Mono",monospace', weight: '500' }, 
+              filter: it => it.text && !it.text.startsWith('_')
             } 
           },
           tooltip: {
-            backgroundColor: '#16191f',
+            backgroundColor: 'rgba(15, 23, 42, 0.94)',
             titleColor: '#e0e3eb',
             bodyColor: '#e0e3eb',
-            borderColor: '#2b303c',
+            borderColor: 'rgba(255, 255, 255, 0.12)',
             borderWidth: 1,
             padding: 10,
+            cornerRadius: 8,
+            titleFont: { size: 11, family: '"IBM Plex Mono",monospace', weight: '600' },
+            bodyFont: { size: 11.5, family: '"IBM Plex Mono",monospace' },
+            boxPadding: 4,
             callbacks: {
+              title: function(items) {
+                if (!items || !items.length) return '';
+                const d = new Date(items[0].label);
+                if (isNaN(d)) return items[0].label;
+                const mNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+                return String(d.getDate()) + ' ' + mNames[d.getMonth()] + ' ' + d.getFullYear();
+              },
               label: function(context) {
                 if (!context.dataset.label || context.dataset.label.startsWith('_') || context.dataset.label.toLowerCase().includes('kisaran wajar')) return null;
                 let val = context.parsed.y;
@@ -12498,7 +12596,7 @@ function drawValuation(code) {
                 if (parenIdx !== -1) {
                   cleanLabel = cleanLabel.substring(0, parenIdx);
                 }
-                return cleanLabel + ': ' + (val != null && isFinite(val) ? nf(val, 2) + '×' : '—');
+                return ' ' + cleanLabel + ': ' + (val != null && isFinite(val) ? nf(val, 2) + '×' : '—');
               }
             }
           }
