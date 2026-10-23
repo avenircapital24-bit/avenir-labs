@@ -943,11 +943,15 @@ footer b,.foot b{color:var(--text-dim)}
 .ft-head{display:flex;align-items:baseline;gap:14px;margin-bottom:10px}
 .ft-val{font-family:var(--mono);font-size:26px;font-weight:600;color:var(--text)}
 .ft-yoy{font-family:var(--mono);font-size:13px;font-weight:600}
-.vl-kpis{display:flex;gap:26px;flex-wrap:wrap;margin-bottom:12px;align-items:flex-start}
-.vl-kpi{display:flex;flex-direction:column;gap:2px}
-.vl-kpi .k{font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dimmer)}
-.vl-kpi .v{font-family:var(--mono);font-size:22px;font-weight:600;color:var(--text)}
-.vl-kpi .v em{font-size:13px;font-style:normal;color:var(--text-dimmer)}
+.vl-kpis{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:12px;align-items:stretch}
+@media (max-width:1200px) and (min-width:769px){
+  .vl-kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+}
+.vl-kpi{display:flex;flex-direction:column;justify-content:center;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);border-radius:6px;padding:8px 10px;min-width:0;box-sizing:border-box;transition:all .15s ease}
+.vl-kpi:hover{background:rgba(255,255,255,0.035);border-color:rgba(255,255,255,0.12)}
+.vl-kpi .k{font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dimmer,#7f8fa4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:3px;line-height:1.2}
+.vl-kpi .v{font-family:var(--mono);font-size:15px;font-weight:600;color:var(--text,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+.vl-kpi .v em{font-size:11px;font-style:normal;color:var(--text-dimmer)}
 .vl-kpi .s{font-family:var(--mono);font-size:10px;color:var(--text-dimmer)}
 .vl-bars{flex:1;min-width:200px;display:flex;flex-direction:column;gap:6px;padding-top:4px}
 .vb{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;color:var(--text-dim)}
@@ -1874,30 +1878,43 @@ table.rsk-stat.fl-sum.fl-pl{min-width:0;width:100%}
   .vl-kpis {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 4px 8px !important;
-    margin-bottom: 8px !important;
+    gap: 6px !important;
+    margin-bottom: 10px !important;
   }
   .vl-kpi {
     display: flex !important;
     flex-direction: column !important;
-    gap: 1px !important;
+    justify-content: center !important;
+    gap: 2px !important;
     min-width: 0 !important;
+    background: rgba(255, 255, 255, 0.02) !important;
+    border: 1px solid rgba(255, 255, 255, 0.06) !important;
+    border-radius: 6px !important;
+    padding: 6px 8px !important;
+  }
+  .vl-kpi:last-child:nth-child(odd) {
+    grid-column: span 2 !important;
   }
   .vl-kpi .k {
-    font-size: 7.5px !important;
+    font-size: 8px !important;
     letter-spacing: .04em !important;
     text-transform: uppercase !important;
     color: var(--text-dimmer, #7f8fa4) !important;
-    white-space: normal !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
     line-height: 1.2 !important;
   }
   .vl-kpi .v {
-    font-size: 10.5px !important;
-    font-weight: 700 !important;
-    line-height: 1.15 !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
   }
   .vl-kpi .v em {
-    font-size: 8.5px !important;
+    font-size: 9px !important;
   }
   .vl-kpi .s {
     font-size: 7.5px !important;

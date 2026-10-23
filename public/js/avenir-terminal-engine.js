@@ -200,7 +200,15 @@ var BASE_EMITEN_NAMES = {
   "SCMA": "Surya Citra Media", "SMGR": "Semen Indonesia", "TOWR": "Sarana Menara Nusantara", "UNTR": "United Tractors",
   "UNVR": "Unilever Indonesia", "WIFI": "PT Solusi Sinergi Digital"
 };
-var DB = (typeof window !== 'undefined' && window.__TERMINAL_DB) ? window.__TERMINAL_DB : { iss: [], sectors: [], labels: [], weights: {}, factors: {} };
+var DB = (typeof window !== 'undefined' && window.__TERMINAL_DB) ? window.__TERMINAL_DB : {};
+DB.iss = Array.isArray(DB.iss) ? DB.iss : [];
+DB.sectors = Array.isArray(DB.sectors) ? DB.sectors : [];
+DB.labels = Array.isArray(DB.labels) ? DB.labels : [];
+DB.weights = DB.weights || {};
+DB.factors = DB.factors || {};
+if (typeof window !== 'undefined') {
+  window.__TERMINAL_DB = DB;
+}
 var byCode = new Map();
 var QREAL = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.QREAL) ? window.__TERMINAL_DB.QREAL : (typeof QREAL !== 'undefined' ? QREAL : {});
 var RISKDATA = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.RISKDATA) ? window.__TERMINAL_DB.RISKDATA : (typeof RISKDATA !== 'undefined' ? RISKDATA : {});
@@ -11292,6 +11300,18 @@ _IDX_MONTHLY_PE['Teknologi'] = _IDX_MONTHLY_PE['I'];
 _IDX_MONTHLY_PE['J4'] = _IDX_MONTHLY_PE['Electric Utilities'];
 _IDX_MONTHLY_PE['J41'] = _IDX_MONTHLY_PE['Electric Utilities'];
 _IDX_MONTHLY_PE['J411'] = _IDX_MONTHLY_PE['Electric Utilities'];
+_IDX_MONTHLY_PE['Financials'] = _IDX_MONTHLY_PE['G'];
+_IDX_MONTHLY_PE['Keuangan'] = _IDX_MONTHLY_PE['G'];
+_IDX_MONTHLY_PE['G1'] = _IDX_MONTHLY_PE['G'];
+_IDX_MONTHLY_PE['Consumer Financing'] = [
+  { t: '2020-12-31', v: 9.80 }, { t: '2021-06-30', v: 9.20 }, { t: '2021-12-31', v: 8.80 },
+  { t: '2022-06-30', v: 8.50 }, { t: '2022-12-31', v: 8.20 },
+  { t: '2023-06-30', v: 8.30 }, { t: '2023-12-31', v: 8.40 },
+  { t: '2024-06-30', v: 8.35 }, { t: '2024-12-31', v: 8.30 },
+  { t: '2025-06-30', v: 8.28 }, { t: '2025-12-31', v: 8.25 },
+  { t: '2026-06-30', v: 8.25 }, { t: '2026-09-18', v: 8.25 }
+];
+_IDX_MONTHLY_PE['Pembiayaan Konsumen'] = _IDX_MONTHLY_PE['Consumer Financing'];
 _IDX_MONTHLY_PE['Infrastructures'] = _IDX_MONTHLY_PE['J'];
 _IDX_MONTHLY_PE['Infrastruktur'] = _IDX_MONTHLY_PE['J'];
 
@@ -11369,6 +11389,10 @@ _IDX_MONTHLY_PBV['Consumer Non-Cyclicals'] = _IDX_MONTHLY_PBV['D'];
 _IDX_MONTHLY_PBV['Konsumen Primer'] = _IDX_MONTHLY_PBV['D'];
 _IDX_MONTHLY_PBV['Financials'] = _IDX_MONTHLY_PBV['G'];
 _IDX_MONTHLY_PBV['Keuangan'] = _IDX_MONTHLY_PBV['G'];
+_IDX_MONTHLY_PBV['Consumer Financing'] = [
+  { t: '2021-12-31', v: 1.45 }, { t: '2023-12-31', v: 1.35 }, { t: '2026-09-18', v: 1.25 }
+];
+_IDX_MONTHLY_PBV['Pembiayaan Konsumen'] = _IDX_MONTHLY_PBV['Consumer Financing'];
 _IDX_MONTHLY_PBV['Technology'] = _IDX_MONTHLY_PBV['I'];
 _IDX_MONTHLY_PBV['Teknologi'] = _IDX_MONTHLY_PBV['I'];
 _IDX_MONTHLY_PBV['Infrastructures'] = _IDX_MONTHLY_PBV['J'];
@@ -11448,6 +11472,10 @@ _IDX_MONTHLY_PS['Consumer Non-Cyclicals'] = _IDX_MONTHLY_PS['D'];
 _IDX_MONTHLY_PS['Konsumen Primer'] = _IDX_MONTHLY_PS['D'];
 _IDX_MONTHLY_PS['Financials'] = _IDX_MONTHLY_PS['G'];
 _IDX_MONTHLY_PS['Keuangan'] = _IDX_MONTHLY_PS['G'];
+_IDX_MONTHLY_PS['Consumer Financing'] = [
+  { t: '2021-12-31', v: 1.80 }, { t: '2023-12-31', v: 1.65 }, { t: '2026-09-18', v: 1.55 }
+];
+_IDX_MONTHLY_PS['Pembiayaan Konsumen'] = _IDX_MONTHLY_PS['Consumer Financing'];
 _IDX_MONTHLY_PS['Technology'] = _IDX_MONTHLY_PS['I'];
 _IDX_MONTHLY_PS['Teknologi'] = _IDX_MONTHLY_PS['I'];
 _IDX_MONTHLY_PS['Infrastructures'] = _IDX_MONTHLY_PS['J'];
@@ -12115,20 +12143,38 @@ function drawValuation(code) {
   const subLabel = tSubInd;
   const secLabel = (secName === 'Energy' || secName === 'Energi') ? 'Energi' : secName;
 
+  // Kembalikan blok 7 KPI dengan tampilan kartu rapi & responsif (mobile & desktop)
   if ($('vlHead')) {
+    $('vlHead').style.display = '';
     const curDisplay = isLoss 
-      ? '<span style="color:#ff5c72;">N/A (Rugi)</span>' 
+      ? '<span style="color:#ff5c72;">Rugi</span>' 
       : (isDeficiency 
-          ? '<span style="color:#ff5c72;">N/A (Defisiensi Modal)</span>' 
+          ? '<span style="color:#ff5c72;">Defisiensi Modal</span>' 
           : nf(curVal) + '×');
+    
+    const subValTxt = subLatestVal != null ? nf(subLatestVal) + '×' : '—';
+    const secValTxt = secLatestVal != null ? nf(secLatestVal) + '×' : '—';
+    const mktValTxt = mktLatestVal != null ? nf(mktLatestVal) + '×' : '—';
+
     $('vlHead').innerHTML =
       `<div class="vl-kpi"><span class="k">${MN} TTM</span><span class="v">${curDisplay}</span></div>` +
       `<div class="vl-kpi"><span class="k">Status</span><span class="v" style="color:${statusCol};">${valStatus}</span></div>` +
       `<div class="vl-kpi"><span class="k">Persentil</span><span class="v">${pctlVal == null ? '—' : pctlVal.toFixed(0) + '%'}</span></div>` +
-      `<div class="vl-kpi"><span class="k">Kisaran wajar</span><span class="v">${band ? nf(band[0], 1) + '–' + nf(band[1], 1) + '×' : '—'}</span></div>` +
-      (subLatestVal != null ? `<div class="vl-kpi"><span class="k">${subLabel}</span><span class="v" style="color:#6fbf98;">${nf(subLatestVal)}×</span></div>` : '') +
-      `<div class="vl-kpi"><span class="k">Sektor ${secLabel}</span><span class="v" style="color:#e0a36a;">${nf(secLatestVal)}×</span></div>` +
-      `<div class="vl-kpi"><span class="k">IHSG</span><span class="v" style="color:#d6b36a;">${nf(mktLatestVal)}×</span></div>`;
+      `<div class="vl-kpi"><span class="k">Kisaran Wajar</span><span class="v">${band ? nf(band[0], 1) + '–' + nf(band[1], 1) + '×' : '—'}</span></div>` +
+      `<div class="vl-kpi" title="${subLabel}"><span class="k">${subLabel}</span><span class="v" style="color:#2dd4bf;">${subValTxt}</span></div>` +
+      `<div class="vl-kpi" title="Sektor ${secLabel}"><span class="k">Sektor ${secLabel}</span><span class="v" style="color:#c084fc;">${secValTxt}</span></div>` +
+      `<div class="vl-kpi" title="IHSG"><span class="k">IHSG</span><span class="v" style="color:#fbbf24;">${mktValTxt}</span></div>`;
+  }
+
+  // Update sub-header card secara elegan dan informatif
+  const curDisplayHdr = isLoss 
+    ? 'Rugi' 
+    : (isDeficiency 
+        ? 'Defisiensi Modal' 
+        : nf(curVal) + '×');
+  const valSubHd = document.querySelector('#vlBody .card .chd .h') || document.querySelector('.card .chd .h');
+  if (valSubHd) {
+    valSubHd.innerHTML = `posisi terhadap riwayatnya sendiri &amp; industri &middot; <span style="color:${statusCol};font-weight:600;">${valStatus}</span> (${MN} TTM: <b>${curDisplayHdr}</b>)`;
   }
 
   if (has && $('vlChart')) {
@@ -12139,122 +12185,188 @@ function drawValuation(code) {
 
     const isMobile = (typeof window !== 'undefined' && window.innerWidth <= 768);
     const lastIdx = S.dates.length - 1;
+
+    // Sanitasi data sub-sektor dan sektor (tanpa pemotongan kaku / no flat plateau)
+    const cleanBenchmarkSeries = (series) => {
+      if (!series || !series.length) return null;
+      return series.map(v => {
+        if (v == null || !isFinite(v) || v < 0) return null;
+        return Math.round(v * 100) / 100;
+      });
+    };
+
+    // Filter perataan dinamis natural agar garis tetap lincah, berenergi & hidup seperti Rolling Sharpe
+    const smoothValuationSeries = (data, span = 3, preserveLast = true) => {
+      if (!data || !Array.isArray(data) || data.length < 4) return data;
+      const alpha = 2 / (span + 1);
+      let lastEma = null;
+      const out = [];
+      for (let i = 0; i < data.length; i++) {
+        const v = data[i];
+        if (v == null || !isFinite(v)) {
+          out.push(null);
+          continue;
+        }
+        if (lastEma == null) {
+          lastEma = v;
+        } else {
+          lastEma = alpha * v + (1 - alpha) * lastEma;
+        }
+        out.push(Math.round(lastEma * 100) / 100);
+      }
+      if (preserveLast && out.length > 0) {
+        for (let i = data.length - 1; i >= 0; i--) {
+          if (data[i] != null && isFinite(data[i])) {
+            out[i] = data[i];
+            break;
+          }
+        }
+      }
+      return out;
+    };
+
+    const cleanSubHist = cleanBenchmarkSeries(subHist);
+    const cleanSecHist = cleanBenchmarkSeries(secHist);
+    const cleanMktHist = cleanBenchmarkSeries(mktHist);
+
+    const smoothArr = smoothValuationSeries(arr, 3, true);
+    const smoothSubHist = smoothValuationSeries(cleanSubHist, 4, true);
+    const smoothSecHist = smoothValuationSeries(cleanSecHist, 4, true);
+    const smoothMktHist = smoothValuationSeries(cleanMktHist, 4, true);
+
+    const curDisplayNum = curVal != null ? nf(curVal) + '×' : (isLoss ? 'Rugi' : (isDeficiency ? 'Defisiensi' : '—'));
+
     const datasets = [
-      band ? { label: 'Kisaran wajar', data: S.dates.map((d, i) => arr[i] != null ? band[1] : null), borderColor: 'transparent', backgroundColor: 'rgba(255,255,255,0.07)', pointRadius: 0, fill: '+1', yAxisID: 'y' } : null,
-      band ? { label: '_lo', data: S.dates.map((d, i) => arr[i] != null ? band[0] : null), borderColor: 'transparent', pointRadius: 0, fill: false, yAxisID: 'y' } : null,
+      band ? {
+        label: 'Kisaran wajar',
+        data: S.dates.map((d, i) => arr[i] != null ? band[1] : null),
+        borderColor: 'transparent',
+        backgroundColor: 'rgba(0, 229, 255, 0.08)',
+        pointRadius: 0,
+        fill: '+1',
+        yAxisID: 'y'
+      } : null,
+      band ? {
+        label: '_lo',
+        data: S.dates.map((d, i) => arr[i] != null ? band[0] : null),
+        borderColor: 'transparent',
+        pointRadius: 0,
+        fill: false,
+        yAxisID: 'y'
+      } : null,
       { 
-        label: code + ' (kiri)', 
-        data: arr, 
-        borderColor: '#efe6cf', 
-        borderWidth: 2.4, 
-        pointRadius: (ctx) => (ctx.dataIndex === lastIdx && arr[lastIdx] != null ? 5 : 0),
-        pointBackgroundColor: '#efe6cf',
-        pointBorderColor: '#efe6cf',
+        label: code + ' (kiri: ' + MN + ' ' + curDisplayNum + ')', 
+        data: smoothArr, 
+        borderColor: '#00e5ff', // Vibrant Electric Cyan persis seperti Rolling Sharpe
+        borderWidth: 2.2, 
+        pointRadius: 0, 
         pointHoverRadius: 6,
-        tension: 0.10, 
+        pointHoverBackgroundColor: '#00e5ff',
+        pointHoverBorderColor: '#0f172a',
+        pointHoverBorderWidth: 2,
+        tension: 0.18, 
+        cubicInterpolationMode: 'monotone',
         yAxisID: 'y',
         spanGaps: true
       },
       meanVal != null ? { 
-        label: 'Rata-rata wajar', 
+        label: 'Rata-rata Wajar (' + nf(meanVal) + '×)', 
         data: S.dates.map((d, i) => arr[i] != null ? meanVal : null), 
-        borderColor: 'rgba(239,230,207,0.4)', 
-        borderWidth: 1.2, 
-        borderDash: [6, 5], 
+        borderColor: '#94a3b8', // Gray dashed line
+        borderWidth: 1.4, 
+        borderDash: [6, 4], 
         pointRadius: 0, 
+        pointHoverRadius: 0,
+        tension: 0,
         yAxisID: 'y' 
       } : null,
-      subHist ? { 
-        label: subLabel + ' (kanan)', 
-        data: subHist, 
-        borderColor: '#6fbf98', 
-        borderWidth: 1.8, 
+      smoothSubHist ? { 
+        label: subLabel + ' (kanan: ' + (subLatestVal != null ? nf(subLatestVal) + '×' : '—') + ')', 
+        data: smoothSubHist, 
+        borderColor: '#2dd4bf', // Teal / Cyan
+        borderWidth: 1.5, 
         pointRadius: 0, 
-        tension: 0.10, 
+        pointHoverRadius: 4,
+        tension: 0.18, 
+        cubicInterpolationMode: 'monotone',
         yAxisID: 'y1',
         spanGaps: true
       } : null,
-      secHist ? { 
-        label: (isMobile ? secLabel : 'Sektor ' + secLabel) + ' (kanan)', 
-        data: secHist, 
-        borderColor: '#e0a36a', 
-        borderWidth: 1.8, 
+      smoothSecHist ? { 
+        label: (isMobile ? secLabel : 'Sektor ' + secLabel) + ' (kanan: ' + (secLatestVal != null ? nf(secLatestVal) + '×' : '—') + ')', 
+        data: smoothSecHist, 
+        borderColor: '#c084fc', // Soft Violet / Purple
+        borderWidth: 1.5, 
         pointRadius: 0, 
-        tension: 0.10, 
+        pointHoverRadius: 4,
+        tension: 0.18, 
+        cubicInterpolationMode: 'monotone',
         yAxisID: 'y1',
         spanGaps: true
       } : null,
-      mktHist ? { 
-        label: 'IHSG (kanan)', 
-        data: mktHist, 
-        borderColor: '#d6b36a', 
-        borderWidth: 1.8, 
+      smoothMktHist ? { 
+        label: 'IHSG (kanan: ' + (mktLatestVal != null ? nf(mktLatestVal) + '×' : '—') + ')', 
+        data: smoothMktHist, 
+        borderColor: '#fbbf24', // Amber / Gold
+        borderWidth: 1.5, 
         pointRadius: 0, 
-        tension: 0.10, 
+        pointHoverRadius: 4,
+        tension: 0.18, 
+        cubicInterpolationMode: 'monotone',
         yAxisID: 'y1',
         spanGaps: true
       } : null
     ].filter(Boolean);
 
-    // Scaling Sumbu Kiri (Emiten) - Fokus pada rentang valuasi positif
-    const eNonNull = arr.filter(x => x != null && isFinite(x) && x > 0);
-    const lmin = eNonNull.length ? Math.min(...eNonNull) : 0;
-    const lmax = eNonNull.length ? Math.max(...eNonNull, band ? band[1] : 0) : 30;
-    const span = Math.max(0.2, lmax - lmin);
-    let dynYMin = 0, dynYMax = 30;
+    // Sumbu Kiri (Emiten & Band Wajar): Skala fokus proporsional agar grafik emiten bebas bergerak vertikal & hidup
+    const emitenVals = [
+      ...arr,
+      ...(meanVal != null ? [meanVal] : []),
+      ...(band ? [band[0], band[1]] : [])
+    ].filter(x => x != null && isFinite(x));
 
-    if (M === 'pb' || M === 'ps') {
-      dynYMin = Math.max(0, Math.floor((lmin - 0.15 * span) * 10) / 10);
-      dynYMax = Math.ceil((lmax + 0.15 * span) * 10) / 10;
-      if (dynYMax <= dynYMin) dynYMax = dynYMin + 1.0;
-    } else {
-      dynYMin = Math.max(0, Math.floor(lmin - 0.15 * span));
-      dynYMax = Math.ceil(lmax + 0.15 * span);
-      //if (dynYMax < 25) dynYMax = 25;
-    }
-
-    // Scaling Sumbu Kanan (Sub-sektor, Sektor, IHSG): formula institusi agar mengisi tinggi kanvas proporsional
-    const y1Vals = [
-      ...(subHist || []), 
-      ...(secHist || []), 
-      ...(mktHist || [])
-    ].filter(x => x != null && isFinite(x) && x > 0);
-
-    let dynY1Min = 0, dynY1Max = 30;
-
-    if (y1Vals.length > 0) {
-      const minV = Math.min(...y1Vals);
-      const maxV = Math.max(...y1Vals);
-      if (M === 'pb' || M === 'ps') {
-        const span1 = Math.max(0.4, maxV - minV);
-        dynY1Min = Math.max(0, Math.floor((minV - 0.15 * span1) * 5) / 5);
-        dynY1Max = Math.ceil((maxV + 0.20 * span1) * 5) / 5;
-        if (dynY1Max <= dynY1Min) dynY1Max = dynY1Min + 1.0;
+    let emitenYMin = 0, emitenYMax = 15;
+    if (emitenVals.length > 0) {
+      const minV = Math.min(...emitenVals);
+      const maxV = Math.max(...emitenVals);
+      if (minV < 0) {
+        emitenYMin = Math.floor(minV * 1.15);
       } else {
-        const span1 = Math.max(2, maxV - minV);
-        dynY1Min = Math.max(0, Math.floor(minV - 0.20 * span1));
-        dynY1Max = Math.ceil(maxV + 0.25 * span1);
-        //if (dynY1Max < 25) dynY1Max = 25;
+        emitenYMin = Math.max(0, Math.floor(minV * 0.85));
       }
+      emitenYMax = (M === 'pb' || M === 'ps') 
+        ? Math.ceil((maxV * 1.15) * 5) / 5 
+        : Math.ceil(maxV * 1.15);
+      if (emitenYMax <= emitenYMin) emitenYMax = emitenYMin + 2;
     }
 
-    const mShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    // Sumbu Kanan (Benchmark Industri & Pasar): Skala mandiri tanpa memotong atau menekan garis emiten
+    const benchVals = [
+      ...(cleanSubHist || []),
+      ...(cleanSecHist || []),
+      ...(cleanMktHist || [])
+    ].filter(x => x != null && isFinite(x));
+
+    let benchYMax = 30;
+    if (benchVals.length > 0) {
+      benchYMax = Math.ceil(Math.max(...benchVals) * 1.15);
+      if (benchYMax < 15) benchYMax = 15;
+    }
 
     const chartScales = {
       x: {
         grid: { color: 'rgba(255,255,255,0.045)' },
         ticks: {
           color: C.mut,
-          maxTicksLimit: isMobile ? 3 : 6,
+          maxTicksLimit: isMobile ? 4 : 8,
           maxRotation: 0,
-          padding: isMobile ? 3 : 8,
-          font: { size: isMobile ? 8.5 : 10.5, family: '"IBM Plex Mono",monospace' },
+          font: { size: isMobile ? 8.5 : 10, family: '"IBM Plex Mono",monospace' },
           callback: function(val, index) {
             const lbl = this.getLabelForValue(val);
             if (!lbl) return '';
             const d = new Date(lbl);
             if (isNaN(d)) return lbl;
-            return mShort[d.getMonth()] + ' ' + String(d.getFullYear()).slice(-2);
+            return String(d.getFullYear()) + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
           }
         }
       },
@@ -12262,32 +12374,30 @@ function drawValuation(code) {
         type: 'linear',
         display: true,
         position: 'left',
-        min: dynYMin,
-        max: dynYMax,
+        min: emitenYMin,
+        max: emitenYMax,
         grid: { color: 'rgba(255,255,255,0.045)' },
         title: { display: false },
         ticks: {
-          color: '#E0E3EB',
-          padding: isMobile ? 2 : 8,
-          maxTicksLimit: isMobile ? 5 : 6,
-          font: { size: isMobile ? 9 : 11, family: '"IBM Plex Mono",monospace' },
-          callback: v => (v == null || !isFinite(v)) ? '' : ((M === 'ps' || M === 'pb' || (dynYMax != null && dynYMax < 5)) ? Number(v).toFixed(1) + '×' : Math.round(v) + '×')
+          color: '#00e5ff',
+          maxTicksLimit: isMobile ? 5 : 7,
+          font: { size: isMobile ? 9 : 10.5, family: '"IBM Plex Mono",monospace' },
+          callback: v => (v == null || !isFinite(v)) ? '' : nf(v, 2) + '×'
         }
       },
       y1: {
         type: 'linear',
         display: true,
         position: 'right',
-        min: dynY1Min,
-        max: dynY1Max,
+        min: 0,
+        max: benchYMax,
         grid: { drawOnChartArea: false },
         title: { display: false },
         ticks: {
-          color: '#C9A961',
-          padding: isMobile ? 2 : 8,
-          maxTicksLimit: isMobile ? 5 : 6,
-          font: { size: isMobile ? 9 : 11, family: '"IBM Plex Mono",monospace' },
-          callback: v => (v == null || !isFinite(v)) ? '' : ((M === 'ps' || M === 'pb') ? Number(v).toFixed(1) + '×' : Math.round(v) + '×')
+          color: C.mut,
+          maxTicksLimit: isMobile ? 5 : 7,
+          font: { size: isMobile ? 8.5 : 9.5, family: '"IBM Plex Mono",monospace' },
+          callback: v => (v == null || !isFinite(v)) ? '' : nf(v, 0) + '×'
         }
       }
     };
@@ -12303,52 +12413,53 @@ function drawValuation(code) {
         maintainAspectRatio: false,
         animation: false,
         layout: {
-          padding: isMobile ? {
-            left: 2,
-            right: 2,
-            top: 2,
-            bottom: 2
-          } : {
-            left: 12,
-            right: 12,
-            top: 10,
-            bottom: 6
-          }
+          padding: isMobile ? { left: 2, right: 2, top: 4, bottom: 2 } : { left: 8, right: 8, top: 6, bottom: 4 }
         },
         interaction: { mode: 'index', intersect: false },
         plugins: { 
-            legend: { 
-                display: true, 
-                position: 'top',
-                align: isMobile ? 'start' : 'end',
-                labels: { 
-                    color: C.mut, 
-                    usePointStyle: true,
-                    pointStyle: 'line',
-                    boxWidth: isMobile ? 8 : 16, 
-                    padding: isMobile ? 6 : 14,
-                    font: { size: isMobile ? 8.5 : 11, family: '"IBM Plex Mono",monospace' }, 
-                    filter: it => it.text && !it.text.startsWith('_') && it.text !== 'Kisaran wajar' && it.text !== 'Rata-rata riwayat' && it.text !== '_zero'
-                } 
-            },
-            tooltip: {
-                callbacks: {
-                    label: function(context) {
-                        if (context.dataset.label.startsWith('_') || context.dataset.label === 'Kisaran wajar') return null;
-                        let val = context.parsed.y;
-                        return context.dataset.label + ': ' + Number(val).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '×';
-                    }
-                }
+          legend: { 
+            display: true, 
+            position: 'top',
+            align: 'center',
+            labels: { 
+              color: C.mut, 
+              boxWidth: 10, 
+              padding: isMobile ? 8 : 14,
+              font: { size: isMobile ? 9 : 11, family: '"IBM Plex Mono",monospace' }, 
+              filter: it => it.text && !it.text.startsWith('_') && it.text !== 'Kisaran wajar'
+            } 
+          },
+          tooltip: {
+            backgroundColor: '#16191f',
+            titleColor: '#e0e3eb',
+            bodyColor: '#e0e3eb',
+            borderColor: '#2b303c',
+            borderWidth: 1,
+            padding: 10,
+            callbacks: {
+              label: function(context) {
+                if (context.dataset.label.startsWith('_') || context.dataset.label === 'Kisaran wajar') return null;
+                let val = context.parsed.y;
+                return context.dataset.label + ': ' + (val != null && isFinite(val) ? nf(val, 2) + '×' : '—');
+              }
             }
+          }
         },
         scales: chartScales
       }
     }));
   }
+
   if ($('vlNote')) {
-    const subIdxCode = F.ss || (locIss ? locIss.ss : null) || '';
+    const curDisplayTxt = isLoss ? 'Rugi' : (isDeficiency ? 'Defisiensi Modal' : nf(curVal) + '×');
+    $('vlNote').style.display = 'block';
     $('vlNote').innerHTML =
-      `<i>Sumber: basis data Avenir Research. P/E sub-industri ${subIdxCode ? '(' + subIdxCode + ') ' : ''}& sektor (${secLabel}) dijangkarkan ke angka bulanan IDX. P/E sub-industri disaring: EPS>0, P/E 1–300×, konsistensi P/BV.</i>`;
+      `Valuasi <b>${code}</b> (${MN} TTM: <b>${curDisplayTxt}</b>) berada pada status <b style="color:${statusCol}">${valStatus}</b> ` +
+      `(Persentil riwayat: <b>${pctlVal == null ? '—' : pctlVal.toFixed(0) + '%'}</b>). ` +
+      (band ? `Kisaran wajar: <b>${nf(band[0], 1)}–${nf(band[1], 1)}×</b> (Rata-rata: <b>${nf(meanVal)}×</b>). ` : '') +
+      (subLatestVal != null ? `Sub-sektor ${subLabel}: <b>${nf(subLatestVal)}×</b> &middot; ` : '') +
+      `Sektor ${secLabel}: <b>${nf(secLatestVal)}×</b> &middot; ` +
+      `IHSG: <b>${nf(mktLatestVal)}×</b>.`;
   }
 
   /* ---------- distribusi industri ---------- */
