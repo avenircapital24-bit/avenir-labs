@@ -11538,20 +11538,44 @@ function indDailyRatio(dates, code, key, secCode) {
     return (src[key] || null);
   })();
 
+  const resolveSectorIndexKey = (str) => {
+    if (!str) return null;
+    const s = String(str).trim();
+    if (idxData && idxData[s]) return s;
+    const up = s.toUpperCase();
+    if (idxData && idxData[up]) return up;
+    if (/energy|energi|^a$|^a\d+/i.test(s)) return 'A';
+    if (/basic\s*material|barang\s*baku|^b$|^b\d+/i.test(s)) return 'B';
+    if (/industrial|perindustrian|^c$|^c\d+/i.test(s)) return 'C';
+    if (/consumer\s*non|barang\s*konsumen\s*primer|^d$|^d\d+/i.test(s)) return 'D';
+    if (/consumer\s*cyclical|konsumen\s*non-primer|^e$|^e\d+/i.test(s)) return 'E';
+    if (/healthcare|kesehatan|^f$|^f\d+/i.test(s)) return 'F';
+    if (/financial|keuangan|bank|pembiayaan|^g$|^g\d+/i.test(s)) return 'G';
+    if (/technology|teknologi|^i$|^i\d+/i.test(s)) return 'I';
+    if (/infrastructure|infrastruktur|^j$|^j\d+/i.test(s)) return 'J';
+    if (/transport|logistik|^k$|^k\d+/i.test(s)) return 'K';
+    if (/property|properti|^h$|^h\d+/i.test(s)) return 'H';
+    return null;
+  };
+
   let lvl = {};
   if (isMkt) {
     const m = marketIndexDaily();
     Object.keys(m).forEach(k => { lvl[String(k).substring(0, 10)] = m[k]; lvl[k] = m[k]; });
   } else if (idxData) {
     const sKey = secCode || ((window.__curValSec && typeof getSecCode === 'function') ? getSecCode(window.__curValSec) : null);
-    const X = idxData[code] || (secCode ? idxData[secCode] : null) || (sKey ? idxData[sKey] : null);
-    if (X && X.dates && X.close) {
-      X.dates.forEach((d, i) => { 
-        if (X.close[i] != null && isFinite(X.close[i])) {
-          lvl[d] = X.close[i];
-          lvl[String(d).substring(0, 10)] = X.close[i];
-        }
-      });
+    const resolvedKey = resolveSectorIndexKey(code) || resolveSectorIndexKey(secCode) || resolveSectorIndexKey(sKey);
+    const X = (resolvedKey && idxData[resolvedKey]) || idxData[code] || (secCode ? idxData[secCode] : null) || (sKey ? idxData[sKey] : null);
+    if (X && X.close) {
+      const xDates = X.dates || (typeof _IX !== 'undefined' && _IX._dates) || null;
+      if (xDates && xDates.length) {
+        xDates.forEach((d, i) => { 
+          if (X.close[i] != null && isFinite(X.close[i])) {
+            lvl[d] = X.close[i];
+            lvl[String(d).substring(0, 10)] = X.close[i];
+          }
+        });
+      }
     }
   }
 
@@ -12267,7 +12291,7 @@ function drawValuation(code) {
         label: 'Kisaran Wajar',
         data: S.dates.map((d, i) => arr[i] != null ? band[1] : null),
         borderColor: 'transparent',
-        backgroundColor: 'rgba(0, 229, 255, 0.08)',
+        backgroundColor: 'rgba(16, 185, 129, 0.08)',
         pointRadius: 0,
         fill: '+1',
         yAxisID: 'y'
@@ -12284,63 +12308,80 @@ function drawValuation(code) {
         label: code + ' (' + MN + ' ' + curDisplayNum + ')', 
         data: smoothArr, 
         borderColor: '#00e5ff', // Vibrant Electric Cyan
-        borderWidth: 2.4, 
+        borderWidth: 2.8, 
+        backgroundColor: function(context) {
+          const chart = context.chart;
+          const { ctx, chartArea } = chart;
+          if (!chartArea) return 'rgba(0, 229, 255, 0.08)';
+          const gradient = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+          gradient.addColorStop(0, 'rgba(0, 229, 255, 0.22)');
+          gradient.addColorStop(0.5, 'rgba(0, 229, 255, 0.06)');
+          gradient.addColorStop(1, 'rgba(0, 229, 255, 0.00)');
+          return gradient;
+        },
+        fill: 'start',
         pointRadius: 0, 
         pointHoverRadius: 6,
         pointHoverBackgroundColor: '#00e5ff',
-        pointHoverBorderColor: '#0f172a',
-        pointHoverBorderWidth: 2,
-        tension: 0.18, 
+        pointHoverBorderColor: '#090d16',
+        pointHoverBorderWidth: 2.5,
+        tension: 0.28, 
         cubicInterpolationMode: 'monotone',
         yAxisID: 'y',
-        spanGaps: true
+        spanGaps: true,
+        order: 1
       },
       meanVal != null ? { 
         label: 'Rata-rata Wajar (' + nf(meanVal) + '×)', 
         data: S.dates.map((d, i) => arr[i] != null ? meanVal : null), 
         borderColor: '#94a3b8', // Gray dashed line
-        borderWidth: 1.5, 
+        borderWidth: 1.4, 
         borderDash: [6, 4], 
         pointRadius: 0, 
         pointHoverRadius: 0,
         tension: 0,
-        yAxisID: 'y' 
+        yAxisID: 'y',
+        order: 2
       } : null,
       smoothSubHist ? { 
         label: subLabel + ' (' + (subLatestVal != null ? nf(subLatestVal) + '×' : '—') + ')', 
         data: smoothSubHist, 
-        borderColor: '#2dd4bf', // Teal / Cyan
-        borderWidth: 1.6, 
+        borderColor: '#2dd4bf', // Sleek Mint / Teal
+        borderWidth: 1.4, 
         pointRadius: 0, 
         pointHoverRadius: 4,
-        tension: 0.18, 
+        tension: 0.25, 
         cubicInterpolationMode: 'monotone',
         yAxisID: 'y',
-        spanGaps: true
+        spanGaps: true,
+        order: 3
       } : null,
       smoothSecHist ? { 
         label: (isMobile ? secLabel : 'Sektor ' + secLabel) + ' (' + (secLatestVal != null ? nf(secLatestVal) + '×' : '—') + ')', 
         data: smoothSecHist, 
-        borderColor: '#c084fc', // Soft Violet / Purple
-        borderWidth: 1.6, 
+        borderColor: '#c084fc', // Elegant Violet / Lavender
+        borderWidth: 1.4, 
         pointRadius: 0, 
         pointHoverRadius: 4,
-        tension: 0.18, 
+        tension: 0.25, 
         cubicInterpolationMode: 'monotone',
         yAxisID: 'y',
-        spanGaps: true
+        spanGaps: true,
+        order: 4
       } : null,
       smoothMktHist ? { 
         label: 'IHSG (' + (mktLatestVal != null ? nf(mktLatestVal) + '×' : '—') + ')', 
         data: smoothMktHist, 
-        borderColor: '#fbbf24', // Amber / Gold
-        borderWidth: 1.6, 
+        borderColor: '#f59e0b', // Amber / Gold
+        borderWidth: 1.3, 
+        borderDash: [4, 4], // Refined dashed macro line
         pointRadius: 0, 
         pointHoverRadius: 4,
-        tension: 0.18, 
+        tension: 0.25, 
         cubicInterpolationMode: 'monotone',
         yAxisID: 'y',
-        spanGaps: true
+        spanGaps: true,
+        order: 5
       } : null
     ].filter(Boolean);
 
