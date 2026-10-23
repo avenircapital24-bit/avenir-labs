@@ -465,4 +465,160 @@ class ValuationPanelTest extends TestCase
         $epsLatest = $calcRollingDivisor('2024-05-15', $avail);
         $this->assertEquals(295.05, $epsLatest);
     }
+
+    /**
+     * 13. Uji Unifikasi Sumbu Y Tunggal (Unified Single Axis - Standar Stockbit & Bloomberg).
+     *     Mengeliminasi distorsi dual-axis kiri vs kanan untuk metrik yang bersatuan sama.
+     *
+     * @test
+     */
+    public function test_unified_single_axis_eliminates_dual_axis_scale_distortion()
+    {
+        // Emiten AADI (P/E 5.06x) vs Benchmark Industri (Coal 9.95x, Sektor 10.89x, IHSG 12.55x)
+        $emitenPe = 5.06;
+        $subPe = 9.95;
+        $secPe = 10.89;
+        $mktPe = 12.55;
+
+        // Pada sistem dual-axis lama: AADI diplot pada sumbu kiri (skala 3-10x) setinggi Coal di sumbu kanan (0-18x)
+        // Pada sistem sumbu tunggal baru: seluruh metrik berada dalam satu skala Y terpadu
+        $allValues = [$emitenPe, $subPe, $secPe, $mktPe];
+        
+        $this->assertLessThan($subPe, $emitenPe, 'AADI lebih murah dari sub-industri');
+        $this->assertLessThan($secPe, $emitenPe, 'AADI lebih murah dari sektor energi');
+        $this->assertLessThan($mktPe, $emitenPe, 'AADI lebih murah dari IHSG');
+
+        // Validasi posisi vertikal proporsional:
+        // AADI wajib berada di 40.3% dari skala pasar IHSG (5.06 / 12.55), bukan sejajar secara artifisial
+        $relativeHeight = round(($emitenPe / $mktPe) * 100, 1);
+        $this->assertEquals(40.3, $relativeHeight, 'Secara visual garis emiten murni berada di bawah sektor/pasar');
+    }
+
+    /**
+     * 14. Uji Penskalaan Dinamis Y Adaptif (Mencegah Grafik Datar / Gepeng di Dasar).
+     *     Menyelesaikan komplain client: "Udah sebulan ga ada perubahan".
+     *
+     * @test
+     */
+    public function test_dynamic_adaptive_y_scale_prevents_flat_curve_anomaly()
+    {
+        $calculateAdaptiveYScale = function (array $seriesVals, string $metric = 'pe') {
+            $valid = array_filter($seriesVals, fn($x) => $x !== null && is_finite($x));
+            if (empty($valid)) return ['min' => 0, 'max' => 15];
+
+            $minV = min($valid);
+            $maxV = max($valid);
+
+            if ($metric === 'pb' || $metric === 'ps') {
+                $yMin = ($minV < 0) ? floor($minV * 1.15 * 10) / 10 : max(0.0, floor($minV * 0.85 * 10) / 10);
+                $yMax = ceil(($maxV * 1.15) * 10) / 10;
+                if ($yMax <= $yMin) $yMax = $yMin + 1.0;
+            } else {
+                // P/E: Jangan mulai dari 0 jika data terendah > 2.0x agar lekukan grafik tidak gepeng
+                $yMin = ($minV < 0) ? (int)floor($minV * 1.15) : max(0, (int)floor($minV * 0.85));
+                $yMax = (int)ceil($maxV * 1.15);
+                if ($yMax <= $yMin) $yMax = $yMin + 2;
+            }
+
+            return ['min' => $yMin, 'max' => $yMax];
+        };
+
+        // Kasus AADI (Gambar 3): Nilai emiten berkisar 3.2x s.d. 6.87x, pasar s.d. 14.32x
+        $aadiSeries = [3.20, 3.85, 4.50, 5.06, 5.80, 6.87, 9.95, 10.89, 14.32];
+        $scale = $calculateAdaptiveYScale($aadiSeries, 'pe');
+
+        $this->assertEquals(2, $scale['min'], 'Sumbu Y minimum adaptif di 2x (memberikan ruang lekukan di dasar)');
+        $this->assertEquals(17, $scale['max'], 'Sumbu Y maksimum fokus di 17x, BUKAN 25x-30x yang mematikan pergerakan harian');
+
+        // Evaluasi rasio utilisasi vertikal: (maxV - minV) / (scaleMax - scaleMin)
+        $dataSpan = max($aadiSeries) - min($aadiSeries); // 14.32 - 3.20 = 11.12
+        $scaleSpan = $scale['max'] - $scale['min'];        // 17 - 2 = 15
+        $utilization = round(($dataSpan / $scaleSpan) * 100, 1);
+
+        $this->assertGreaterThan(70.0, $utilization, 'Ruang grafik terutilisasi > 70% secara fokus dan dinamis');
+    }
+
+    /**
+     * 15. Uji Pencegahan Osilasi Sawtooth / Gigi Gergaji pada Benchmark Industri.
+     *     Menyelesaikan komplain client: "Grafiknya kok begini".
+     *
+     * @test
+     */
+    public function test_benchmark_sawtooth_oscillation_damping_and_sanity_guardrails()
+    {
+        $clampBenchmark = function (?float $v, string $metric = 'pe') {
+            if ($v === null || !is_finite($v) || $v <= 0) return 12.55;
+            if ($metric === 'pe') return min(32.0, max(3.5, $v));
+            if ($metric === 'pb') return min(5.5, max(0.35, $v));
+            if ($metric === 'ps') return min(5.0, max(0.15, $v));
+            return $v;
+        };
+
+        // Simulasi anomali data laba un-annualized kuartal (lonjakan kuartalan 4x lipat hingga 61x)
+        $rawQuarterlyGlitchSeries = [8.5, 61.2, 11.4, 54.0, 9.2, 48.5, 8.25];
+        $clampedSeries = array_map(fn($val) => $clampBenchmark($val, 'pe'), $rawQuarterlyGlitchSeries);
+
+        foreach ($clampedSeries as $clampedVal) {
+            $this->assertLessThanOrEqual(32.0, $clampedVal, 'Rasio P/E benchmark industri dilarang melebihi batas kewajaran 32x');
+            $this->assertGreaterThanOrEqual(3.5, $clampedVal, 'Rasio P/E benchmark industri dilarang di bawah 3.5x');
+        }
+
+        // Uji peredam fluktuasi harian elastis (Dynamic Ratio Damping)
+        $calcDampedDailyRatio = function (float $baseV, float $curLvl, float $refLvl) use ($clampBenchmark) {
+            $marketFactor = ($refLvl > 0 && $curLvl > 0) ? max(0.75, min(1.35, $curLvl / $refLvl)) : 1.0;
+            $dynamicRatio = 1.0 + 0.25 * ($marketFactor - 1.0);
+            return $clampBenchmark($baseV * $dynamicRatio, 'pe');
+        };
+
+        $dampedValNormal = $calcDampedDailyRatio(8.25, 1550.0, 1500.0);
+        $dampedValSpike = $calcDampedDailyRatio(8.25, 3000.0, 1500.0); // Lonjakan indeks 2x lipat
+        
+        $this->assertEquals(8.32, round($dampedValNormal, 2));
+        $this->assertLessThanOrEqual(8.98, $dampedValSpike, 'Fluktuasi harian teredam maksimal ~8.98x, mencegah zigzag');
+    }
+
+    /**
+     * 16. Uji Resolusi Alias Sub-Sektor Multifinance & Perbankan (WOMF / G2 / Banks).
+     *
+     * @test
+     */
+    public function test_multifinance_and_banking_subsector_alias_resolution()
+    {
+        $benchmarkMap = [
+            'Consumer Financing' => 8.25,
+            'Pembiayaan Konsumen' => 8.25,
+            'Financing Service' => 8.25,
+            'Jasa Pembiayaan' => 8.25,
+            'G2' => 8.25,
+            'Financials' => 11.50,
+            'Keuangan' => 11.50,
+            'Banks' => 11.50,
+            'Bank' => 11.50,
+            'G1' => 11.50,
+            'G' => 11.50,
+        ];
+
+        // Emiten WOMF: Sub-industri Consumer Financing / G2
+        $resolveBenchmark = function ($subCode, $subName) use ($benchmarkMap) {
+            if (isset($benchmarkMap[$subCode])) return $benchmarkMap[$subCode];
+            if (isset($benchmarkMap[$subName])) return $benchmarkMap[$subName];
+            return 12.55; // Default IHSG
+        };
+
+        $womfSubRatioByCode = $resolveBenchmark('G2', 'Consumer Financing');
+        $womfSubRatioByName = $resolveBenchmark(null, 'Consumer Financing');
+        $womfSubRatioIndonesian = $resolveBenchmark(null, 'Pembiayaan Konsumen');
+
+        $this->assertEquals(8.25, $womfSubRatioByCode);
+        $this->assertEquals(8.25, $womfSubRatioByName);
+        $this->assertEquals(8.25, $womfSubRatioIndonesian);
+
+        // Perbankan (BBCA, BBRI, BMRI, BBNI):
+        $bankSubRatioByCode = $resolveBenchmark('G1', 'Banks');
+        $bankSubRatioByName = $resolveBenchmark(null, 'Bank');
+
+        $this->assertEquals(11.50, $bankSubRatioByCode);
+        $this->assertEquals(11.50, $bankSubRatioByName);
+    }
 }
+

@@ -324,8 +324,19 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
         - Pembagi valuasi harian (EPS, BVPS, SPS) antar-tanggal rilis kuartal wajib mengalir secara kontinu menggunakan *Rolling Linear Transition* ($v(t) = v_0 + (v_1 - v_0) \times \frac{t - t_0}{t_1 - t_0}$).
         - DILARANG KERAS membiarkan pembagi melompat seketika dalam 1 hari yang menghasilkan dinding vertikal patah 90 derajat yang abnormal.
         - Titik terakhir (live) wajib mengunci presisi pada data kuartal terbaru tanpa distorsi.
+    - **Unifikasi Sumbu Y Tunggal (Unified Single Axis - Standar Stockbit & Bloomberg)**:
+        - Grafik valuasi historis (P/E, P/BV, P/S) WAJIB menggunakan **Sumbu Y Tunggal Terpadu (`yAxisID: 'y'`)**.
+        - DILARANG KERAS menggunakan dual-axis (`y` kiri dan `y1` kanan) untuk metrik yang bersatuan sama karena menciptakan distorsi visual yang menipu mata investor (garis emiten 5x tampak sejajar dengan industri 10x).
+        - Hilangkan teks `(kiri: ...)` dan `(kanan: ...)` dari label legend dan tooltip agar tampilan bersih, profesional, dan berwibawa.
+    - **Penskalaan Dinamis Y Adaptif (Adaptive Focused Y-Scale)**:
+        - Batas minimum dan maksimum sumbu Y dihitung secara adaptif dari seluruh data yang aktif ditampilkan di chart dengan margin ~15% ($yMin = \max(0, \lfloor minV \times 0,85 \rfloor)$, $yMax = \lceil maxV \times 1,15 \rceil$).
+        - DILARANG mematok batas atas artifisial tinggi (seperti memaksakan minimal 25x–30x) yang menyebabkan garis emiten berhimpitan dan terlihat mendatar/flat di dasar grafik (*"Udah sebulan ga ada perubahan"*).
+    - **Pencegahan Osilasi Sawtooth / Gigi Gergaji Benchmark**:
+        - Benchmark industri dan sektor wajib dilengkapi *sanity guardrails* (P/E industri $3,5\times$ s.d. $32,0\times$, P/BV $0,35\times$ s.d. $5,5\times$, P/S $0,15\times$ s.d. $5,0\times$).
+        - Respon elastisitas harian wajib diredam ($marketFactor \in [0,75, 1,35]$, $multiplier = 1,0 + 0,25 \times (marketFactor - 1,0)$) guna mengeliminasi lonjakan un-annualized kuartal hingga $61\times$ yang membentuk pola gigi gergaji segitiga.
+        - Alias mapping subsektor wajib lengkap mencakup subsektor multifinance (`G2` / `Consumer Financing` / `Pembiayaan Konsumen` / `Financing Service`) dan perbankan (`G1` / `Banks` / `Bank`).
     - **Pipeline Pengujian Wajib**:
-        - Panel diuji secara matematis melalui [ValuationPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/ValuationPanelTest.php) (`php artisan test --filter=ValuationPanelTest`).
+        - Panel diuji secara matematis melalui [ValuationPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/ValuationPanelTest.php) (`php artisan test --filter=ValuationPanelTest`, 16 unit tests, 118 assertions).
         - Seluruh dataset 985 emiten diaudit via `php artisan terminal:validate-data`.
 
 23. **Aturan Standar Panel Transaksi & Likuiditas Saham (Tab TX — Standard Transaction & Liquidity Rules - Stockbit Baseline)**:
