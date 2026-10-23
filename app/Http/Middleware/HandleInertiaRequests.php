@@ -43,7 +43,7 @@ class HandleInertiaRequests extends Middleware
             $hasActivePremium = $user->hasActivePremium() || $user->hasRole('admin');
             $profile = DB::table('user_profiles')->where('user_id', $user->id)->first();
             if ($hasActivePremium) {
-                $isTrial = ($profile && $profile->subscription_package_id === 'trial');
+                $isTrial = ($profile && ($profile->subscription_package_id ?? null) === 'trial');
                 $isPaidSubscriber = $user->hasAnyRole(['admin', 'tim_internal', 'mitra', 'kontributor']) || (!$isTrial && $hasActivePremium);
             }
             $activePackageId = $user->activeSubscriptionPackageId();
