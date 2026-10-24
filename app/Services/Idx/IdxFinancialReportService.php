@@ -533,6 +533,19 @@ class IdxFinancialReportService
                 'disable_web_page_preview' => false,
             ]);
 
+            $json = $response->json();
+            if (!$response->successful() && !empty($json['parameters']['migrate_to_chat_id'])) {
+                $migratedId = (string) $json['parameters']['migrate_to_chat_id'];
+                Log::info("Telegram chat ID migrated to {$migratedId}, retrying send...");
+                $retryResponse = Http::asForm()->timeout(10)->post("https://api.telegram.org/bot{$botToken}/sendMessage", [
+                    'chat_id' => $migratedId,
+                    'text' => $message,
+                    'parse_mode' => 'HTML',
+                    'disable_web_page_preview' => false,
+                ]);
+                return $retryResponse->successful();
+            }
+
             if (!$response->successful()) {
                 Log::warning('Telegram send failed: ' . $response->body());
                 return false;

@@ -282,7 +282,7 @@ class IdxFinancialReportServiceTest extends TestCase
         $this->assertTrue($sent);
         Http::assertSent(function ($request) {
             return str_contains($request->url(), 'api.telegram.org') &&
-                   $request['chat_id'] === '-5421864195' &&
+                   $request['chat_id'] === '-1004413785531' &&
                    str_contains($request['text'], 'BBCA') &&
                    str_contains($request['text'], 'FinancialStatement-2026-III-BBCA.xlsx');
         });
