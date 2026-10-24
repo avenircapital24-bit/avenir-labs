@@ -21,7 +21,6 @@ import {
   Check,
   SlidersHorizontal,
   Filter,
-  Send,
 } from 'lucide-vue-next';
 import Swal from 'sweetalert2';
 
@@ -50,7 +49,6 @@ watchEffect(() => {
 
 const isChecking = ref(false);
 const isMarkingBatch = ref(false);
-const isTestingTelegram = ref(false);
 const copiedTicker = ref(null);
 
 const search = ref(props.filters.search || '');
@@ -241,20 +239,6 @@ const formatDate = (dateString) => {
     }).format(date) + ' WIB'
   );
 };
-
-const testTelegram = () => {
-  isTestingTelegram.value = true;
-  router.post(
-    route('admin.idx-financial-reports.test-telegram'),
-    {},
-    {
-      preserveScroll: true,
-      onFinish: () => {
-        isTestingTelegram.value = false;
-      },
-    }
-  );
-};
 </script>
 
 <template>
@@ -278,17 +262,6 @@ const testTelegram = () => {
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5">
-          <button
-            @click="testTelegram"
-            :disabled="isTestingTelegram"
-            type="button"
-            class="inline-flex items-center gap-2 rounded-xl border border-sky-800/60 bg-sky-950/40 px-3.5 py-2.5 text-xs font-bold text-sky-300 transition-all hover:bg-sky-900/50 hover:text-white cursor-pointer active:scale-[0.98] disabled:opacity-50"
-            title="Kirim Pesan Uji Coba ke Grup Telegram AVENIR MONITORING"
-          >
-            <Send :class="['h-4 w-4 text-sky-400', isTestingTelegram ? 'animate-bounce' : '']" />
-            <span>{{ isTestingTelegram ? 'Mengirim...' : 'Test Telegram' }}</span>
-          </button>
-
           <a
             href="https://idx.co.id/id/perusahaan-tercatat/laporan-keuangan-dan-tahunan/"
             target="_blank"
