@@ -324,10 +324,12 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
         - Pembagi valuasi harian (EPS, BVPS, SPS) antar-tanggal rilis kuartal wajib mengalir secara kontinu menggunakan *Rolling Linear Transition* ($v(t) = v_0 + (v_1 - v_0) \times \frac{t - t_0}{t_1 - t_0}$).
         - DILARANG KERAS membiarkan pembagi melompat seketika dalam 1 hari yang menghasilkan dinding vertikal patah 90 derajat yang abnormal.
         - Titik terakhir (live) wajib mengunci presisi pada data kuartal terbaru tanpa distorsi.
-    - **Unifikasi Sumbu Y Tunggal (Unified Single Axis - Standar Stockbit & Bloomberg)**:
-        - Grafik valuasi historis (P/E, P/BV, P/S) WAJIB menggunakan **Sumbu Y Tunggal Terpadu (`yAxisID: 'y'`)**.
-        - DILARANG KERAS menggunakan dual-axis (`y` kiri dan `y1` kanan) untuk metrik yang bersatuan sama karena menciptakan distorsi visual yang menipu mata investor (garis emiten 5x tampak sejajar dengan industri 10x).
-        - Hilangkan teks `(kiri: ...)` dan `(kanan: ...)` dari label legend dan tooltip agar tampilan bersih, profesional, dan berwibawa.
+    - **Pemisahan Sumbu Y Ganda (Dual-Axis Y-Scale - Instruksi Mutlak Client)**:
+        - Grafik valuasi historis (P/E, P/BV, P/S) WAJIB menggunakan **Sumbu Y Terpisah (Dual-Axis)**:
+            - **Sumbu Kiri (`yAxisID: 'y'`)**: Khusus untuk garis emiten dan batas wajar emiten (Mean dan Band Wajar), dengan skala adaptif fokus terhadap riwayat emiten itu sendiri.
+            - **Sumbu Kanan (`yAxisID: 'y1'`)**: Khusus untuk Benchmark (Sub-Industri, Sektor, dan IHSG) dengan skala independen.
+        - **DILARANG KERAS menyatukan seluruh metrik ke dalam sumbu tunggal** ketika emiten berada di level ekstrim atau negatif (seperti ACST rugi -52x atau ADMG turnaround -247x), karena penyatuan sumbu menyebabkan garis sektor dan industri tergencet gepeng menjadi "garis doang" di bagian atas kanvas grafik.
+        - Legend menampilkan label sumbu yang jelas dengan penanda `(kanan: ...)` pada metrik benchmark agar pembacaan investor transparan dan profesional.
     - **Penskalaan Dinamis Y Adaptif (Adaptive Focused Y-Scale)**:
         - Batas minimum dan maksimum sumbu Y dihitung secara adaptif dari seluruh data yang aktif ditampilkan di chart dengan margin ~15% ($yMin = \max(0, \lfloor minV \times 0,85 \rfloor)$, $yMax = \lceil maxV \times 1,15 \rceil$).
         - DILARANG mematok batas atas artifisial tinggi (seperti memaksakan minimal 25x–30x) yang menyebabkan garis emiten berhimpitan dan terlihat mendatar/flat di dasar grafik (*"Udah sebulan ga ada perubahan"*).

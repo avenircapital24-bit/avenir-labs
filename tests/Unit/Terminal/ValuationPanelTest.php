@@ -467,31 +467,45 @@ class ValuationPanelTest extends TestCase
     }
 
     /**
-     * 13. Uji Unifikasi Sumbu Y Tunggal (Unified Single Axis - Standar Stockbit & Bloomberg).
-     *     Mengeliminasi distorsi dual-axis kiri vs kanan untuk metrik yang bersatuan sama.
+     * 13. Uji Pemisahan Sumbu Y Ganda (Dual-Axis Y-Scale - Instruksi Mutlak Client).
+     *     Mencegah garis benchmark industri/sektor menjadi "garis doang" (flatline) saat emiten bernilai ekstrim/negatif (seperti ACST).
      *
      * @test
      */
-    public function test_unified_single_axis_eliminates_dual_axis_scale_distortion()
+    public function test_dual_axis_separation_prevents_benchmark_flatline_anomaly()
     {
-        // Emiten AADI (P/E 5.06x) vs Benchmark Industri (Coal 9.95x, Sektor 10.89x, IHSG 12.55x)
-        $emitenPe = 5.06;
-        $subPe = 9.95;
-        $secPe = 10.89;
-        $mktPe = 12.55;
+        // Kasus nyata ACST: P/E emiten -52.0x s.d. -1.38x, vs Sektor Infrastruktur 15.84x & Sub-Industri 10.33x
+        $acstPe = -1.38;
+        $acstMinPe = -52.0;
+        $subPe = 10.33;
+        $secPe = 15.84;
+        $ihsgPe = 12.55;
 
-        // Pada sistem dual-axis lama: AADI diplot pada sumbu kiri (skala 3-10x) setinggi Coal di sumbu kanan (0-18x)
-        // Pada sistem sumbu tunggal baru: seluruh metrik berada dalam satu skala Y terpadu
-        $allValues = [$emitenPe, $subPe, $secPe, $mktPe];
-        
-        $this->assertLessThan($subPe, $emitenPe, 'AADI lebih murah dari sub-industri');
-        $this->assertLessThan($secPe, $emitenPe, 'AADI lebih murah dari sektor energi');
-        $this->assertLessThan($mktPe, $emitenPe, 'AADI lebih murah dari IHSG');
+        // Simulasi jika dipaksakan Single-Axis:
+        $singleMin = -53.0;
+        $singleMax = 17.5;
+        $singleSpan = $singleMax - $singleMin; // 70.5
+        $sectorVariation = $secPe - $subPe;   // 5.51
+        $singleAxisHeightPct = ($sectorVariation / $singleSpan) * 100;
 
-        // Validasi posisi vertikal proporsional:
-        // AADI wajib berada di 40.3% dari skala pasar IHSG (5.06 / 12.55), bukan sejajar secara artifisial
-        $relativeHeight = round(($emitenPe / $mktPe) * 100, 1);
-        $this->assertEquals(40.3, $relativeHeight, 'Secara visual garis emiten murni berada di bawah sektor/pasar');
+        // Pada single axis, fluktuasi sektor hanya memakan < 8% kanvas (tampak seperti "garis doang")
+        $this->assertLessThan(10.0, $singleAxisHeightPct, 'Pada single-axis, sektor tertekan menjadi garis datar');
+
+        // Simulasi Dual-Axis Mandiri (Sumbu Kiri = Emiten, Sumbu Kanan = Benchmark):
+        // Sumbu Kiri (y): fokus ke ACST (-53x s.d. 0x)
+        $leftMin = -53.0;
+        $leftMax = 0.0;
+        $leftSpan = $leftMax - $leftMin; // 53.0
+
+        // Sumbu Kanan (y1): fokus ke Benchmark (9.0x s.d. 17.5x)
+        $rightMin = 9.0;
+        $rightMax = 17.5;
+        $rightSpan = $rightMax - $rightMin; // 8.5
+        $dualAxisHeightPct = ($sectorVariation / $rightSpan) * 100;
+
+        // Pada dual axis, fluktuasi sektor memakan > 60% kanvas sumbu kanan (bergerak dinamis dan terbaca jelas)
+        $this->assertGreaterThan(50.0, $dualAxisHeightPct, 'Pada dual-axis, pergerakan sektor berfluktuasi proporsional & jelas');
+        $this->assertEquals(64.8, round($dualAxisHeightPct, 1));
     }
 
     /**

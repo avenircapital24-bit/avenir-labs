@@ -12411,7 +12411,7 @@ function drawValuation(code) {
         order: 2
       } : null,
       smoothSubHist ? { 
-        label: subLabel + ' (' + (subLatestVal != null ? nf(subLatestVal) + '×' : '—') + ')', 
+        label: subLabel + ' (kanan: ' + (subLatestVal != null ? nf(subLatestVal) + '×' : '—') + ')', 
         data: smoothSubHist, 
         borderColor: '#2dd4bf', // Sleek Mint / Teal (Sub-sektor peer)
         borderWidth: 1.5, 
@@ -12419,12 +12419,12 @@ function drawValuation(code) {
         pointHoverRadius: 4,
         tension: 0.25, 
         cubicInterpolationMode: 'monotone',
-        yAxisID: 'y',
+        yAxisID: 'y1',
         spanGaps: true,
         order: 3
       } : null,
       smoothSecHist ? { 
-        label: (isMobile ? secLabel : 'Sektor ' + secLabel) + ' (' + (secLatestVal != null ? nf(secLatestVal) + '×' : '—') + ')', 
+        label: (isMobile ? secLabel : 'Sektor ' + secLabel) + ' (kanan: ' + (secLatestVal != null ? nf(secLatestVal) + '×' : '—') + ')', 
         data: smoothSecHist, 
         borderColor: '#c084fc', // Elegant Violet / Lavender (Sektor)
         borderWidth: 1.3, 
@@ -12433,12 +12433,12 @@ function drawValuation(code) {
         pointHoverRadius: 4,
         tension: 0.25, 
         cubicInterpolationMode: 'monotone',
-        yAxisID: 'y',
+        yAxisID: 'y1',
         spanGaps: true,
         order: 4
       } : null,
       smoothMktHist ? { 
-        label: 'IHSG (' + (mktLatestVal != null ? nf(mktLatestVal) + '×' : '—') + ')', 
+        label: 'IHSG (kanan: ' + (mktLatestVal != null ? nf(mktLatestVal) + '×' : '—') + ')', 
         data: smoothMktHist, 
         borderColor: '#f59e0b', // Amber / Gold (IHSG Makro)
         borderWidth: 1.2, 
@@ -12447,46 +12447,62 @@ function drawValuation(code) {
         pointHoverRadius: 4,
         tension: 0.25, 
         cubicInterpolationMode: 'monotone',
-        yAxisID: 'y',
+        yAxisID: 'y1',
         spanGaps: true,
         order: 5
       } : null
     ].filter(Boolean);
 
-    // Sumbu Y Tunggal Terpadu (Unified Single Axis - Standar Stockbit & Bloomberg)
-    // Mengeliminasi distorsi dual-axis kiri vs kanan untuk metrik yang bersatuan sama
-    const allChartVals = [
+    // Sumbu Kiri (Emiten & Band Wajar): Skala fokus proporsional agar grafik emiten bebas bergerak vertikal & hidup
+    const emitenVals = [
       ...arr,
       ...(meanVal != null ? [meanVal] : []),
-      ...(band ? [band[0], band[1]] : []),
-      ...(smoothSubHist || []),
-      ...(smoothSecHist || []),
-      ...(smoothMktHist || [])
+      ...(band ? [band[0], band[1]] : [])
     ].filter(x => x != null && isFinite(x));
 
-    let chartYMin = 0, chartYMax = 15;
-    if (allChartVals.length > 0) {
-      const minV = Math.min(...allChartVals);
-      const maxV = Math.max(...allChartVals);
+    let emitenYMin = 0, emitenYMax = 15;
+    if (emitenVals.length > 0) {
+      const minV = Math.min(...emitenVals);
+      const maxV = Math.max(...emitenVals);
 
       if (M === 'pb' || M === 'ps') {
         if (minV < 0) {
-          chartYMin = Math.floor(minV * 1.10 * 10) / 10;
+          emitenYMin = Math.floor(minV * 1.10 * 10) / 10;
         } else {
-          chartYMin = Math.max(0, Math.floor((minV - 0.2) * 10) / 10);
+          emitenYMin = Math.max(0, Math.floor((minV - 0.2) * 10) / 10);
         }
-        chartYMax = Math.ceil((maxV + 0.3) * 10) / 10;
-        if (chartYMax <= chartYMin) chartYMax = chartYMin + 1;
+        emitenYMax = Math.ceil((maxV + 0.3) * 10) / 10;
+        if (emitenYMax <= emitenYMin) emitenYMax = emitenYMin + 1;
       } else {
         if (minV < 0) {
-          chartYMin = Math.floor(minV - 1);
+          emitenYMin = Math.floor(minV - 1);
         } else {
-          chartYMin = Math.max(0, Math.floor(minV - 0.5));
+          emitenYMin = Math.max(0, Math.floor(minV - 0.5));
         }
         // Skala Terukur Rapi: Batas atas proporsional tanpa padding berlebihan agar tidak melambung ke 17.0x
-        chartYMax = Math.ceil(maxV + 0.8);
-        if (chartYMax <= chartYMin) chartYMax = chartYMin + 2;
+        emitenYMax = Math.ceil(maxV + 0.8);
+        if (emitenYMax <= emitenYMin) emitenYMax = emitenYMin + 2;
       }
+    }
+
+    // Sumbu Kanan (Benchmark Industri, Sektor & IHSG): Skala mandiri tanpa ditekan oleh emiten ekstrim
+    const benchVals = [
+      ...(cleanSubHist || []),
+      ...(cleanSecHist || []),
+      ...(cleanMktHist || [])
+    ].filter(x => x != null && isFinite(x));
+
+    let benchYMin = 0, benchYMax = 25;
+    if (benchVals.length > 0) {
+      const bMinV = Math.min(...benchVals);
+      const bMaxV = Math.max(...benchVals);
+      if (bMinV > 2.0) {
+        benchYMin = Math.max(0, Math.floor((bMinV - 1) * 10) / 10);
+      } else {
+        benchYMin = 0;
+      }
+      benchYMax = Math.ceil((bMaxV + 1.5) * 10) / 10;
+      if (benchYMax <= benchYMin) benchYMax = benchYMin + 2;
     }
 
     const chartScales = {
@@ -12511,14 +12527,29 @@ function drawValuation(code) {
         type: 'linear',
         display: true,
         position: 'left',
-        min: chartYMin,
-        max: chartYMax,
+        min: emitenYMin,
+        max: emitenYMax,
         grid: { color: 'rgba(255,255,255,0.035)' },
         title: { display: false },
         ticks: {
-          color: C.mut,
+          color: heroColor,
           maxTicksLimit: isMobile ? 5 : 7,
           font: { size: isMobile ? 9 : 10.5, family: '"IBM Plex Mono",monospace' },
+          callback: v => (v == null || !isFinite(v)) ? '' : nf(v, (M === 'pe' ? 1 : 2)) + '×'
+        }
+      },
+      y1: {
+        type: 'linear',
+        display: true,
+        position: 'right',
+        min: benchYMin,
+        max: benchYMax,
+        grid: { drawOnChartArea: false },
+        title: { display: false },
+        ticks: {
+          color: '#c084fc',
+          maxTicksLimit: isMobile ? 5 : 7,
+          font: { size: isMobile ? 8.5 : 9.5, family: '"IBM Plex Mono",monospace' },
           callback: v => (v == null || !isFinite(v)) ? '' : nf(v, (M === 'pe' ? 1 : 2)) + '×'
         }
       }
