@@ -1197,17 +1197,17 @@ class BuildTerminalDataCommand extends Command
                 $roaArr[$k] = null;
             }
 
-            // P/E Ratio WAJIB TTM (Harga / EPS TTM), emiten dengan laba negatif wajib null (Zero-Normalization Rule)
-            if ($netProfitTTM !== null && $netProfitTTM <= 0) {
-                $calcEpsForPe = null;
-            } elseif ($epsTTMVal !== null) {
-                $calcEpsForPe = ($epsTTMVal > 0) ? $epsTTMVal : null;
+            // P/E Ratio WAJIB TTM (Harga / EPS TTM), jika laba negatif hitung P/E negatif riilnya (Pasal 18 .cursorrules)
+            if ($netProfitTTM !== null && $netProfitTTM < 0 && $shCount > 0) {
+                $calcEpsForPe = $epsTTMVal ?: (($netProfitTTM * 1e9) / $shCount);
+            } elseif ($epsTTMVal !== null && $epsTTMVal != 0) {
+                $calcEpsForPe = $epsTTMVal;
             } else {
-                $calcEpsForPe = ($epsQVal !== null && $epsQVal > 0) ? ($epsQVal * 4) : null;
+                $calcEpsForPe = ($epsQVal !== null && $epsQVal != 0) ? ($epsQVal * 4) : null;
             }
-            if (isset($pxArr[$k]) && $pxArr[$k] > 0 && $calcEpsForPe !== null && $calcEpsForPe > 0) {
+            if (isset($pxArr[$k]) && $pxArr[$k] > 0 && $calcEpsForPe !== null && $calcEpsForPe != 0) {
                 $calcPer = round($pxArr[$k] / $calcEpsForPe, 2);
-                $perArr[$k] = ($calcPer <= 500) ? $calcPer : null;
+                $perArr[$k] = (abs($calcPer) <= 500) ? $calcPer : null;
             } else {
                 $perArr[$k] = null;
             }
@@ -1367,11 +1367,11 @@ class BuildTerminalDataCommand extends Command
         $latestRev = end($revTTM) ?: (end($rev) ?: null);
         $latestNi = end($niTTM) ?: (end($ni) ?: null);
 
-        // Emiten dengan laba negatif wajib null (Pasal 18 .cursorrules)
-        $latestPer = ($latestPx > 0 && $latestEps !== null && $latestEps > 0 && $latestNi !== null && $latestNi > 0) 
+        // P/E TTM Emiten: hitung riil apa adanya (positif maupun negatif untuk emiten rugi sesuai Pasal 18 .cursorrules)
+        $latestPer = ($latestPx > 0 && $latestEps !== null && $latestEps != 0) 
             ? round($latestPx / $latestEps, 2) 
             : null;
-        if ($latestPer !== null && $latestPer > 500) {
+        if ($latestPer !== null && abs($latestPer) > 500) {
             $latestPer = null;
         }
         $isDeficiency = ($latestEq !== null && $latestEq <= 0) || ($latestBv !== null && $latestBv <= 0);

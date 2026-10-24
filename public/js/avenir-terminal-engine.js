@@ -11875,12 +11875,12 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
 
     return {
       t: getFilingReleaseDate(pStr),
-      eps: isQuarterLoss ? null : epsVal,
+      eps: (epsVal !== null && epsVal !== 0) ? epsVal : null,
       isLoss: isQuarterLoss,
       bv: (finalBv != null && finalBv > 0) ? finalBv : null,
       sl: (revSeries[i] != null && shSeries[i] > 0) ? (revSeries[i] * 1e9 / shSeries[i]) : null
     };
-  }).filter(x => x.eps != null || x.bv != null || x.sl != null || x.isLoss).sort((a, b) => a.t - b.t);
+  }).filter(x => x.eps != null || x.bv != null || x.sl != null).sort((a, b) => a.t - b.t);
 
   for (let i = 0; i < dates.length; i++) {
     const dt = Date.parse(dates[i]);
@@ -11893,7 +11893,7 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
     let activeVal = null;
     if (avail.length > 0) {
       if (dt <= avail[0].t) {
-        if (metricKey === 'pe' || metricKey === 'per') activeVal = (!avail[0].isLoss && avail[0].eps > 0) ? avail[0].eps : null;
+        if (metricKey === 'pe' || metricKey === 'per') activeVal = (avail[0].eps !== null && avail[0].eps !== 0) ? avail[0].eps : null;
         else if (metricKey === 'pb' || metricKey === 'pbv') activeVal = (avail[0].bv > 0) ? avail[0].bv : null;
         else if (metricKey === 'ps') activeVal = (avail[0].sl > 0) ? avail[0].sl : null;
       } else {
@@ -11905,8 +11905,8 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
 
         let v0 = null, v1 = null;
         if (metricKey === 'pe' || metricKey === 'per') {
-          v0 = (!a0.isLoss && a0.eps > 0) ? a0.eps : null;
-          v1 = (a1 && !a1.isLoss && a1.eps > 0) ? a1.eps : null;
+          v0 = (a0.eps !== null && a0.eps !== 0) ? a0.eps : null;
+          v1 = (a1 && a1.eps !== null && a1.eps !== 0) ? a1.eps : null;
         } else if (metricKey === 'pb' || metricKey === 'pbv') {
           v0 = (a0.bv > 0) ? a0.bv : null;
           v1 = (a1 && a1.bv > 0) ? a1.bv : null;
@@ -11919,9 +11919,16 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
         // guna mengeliminasi lonjakan siku-siku 90 derajat yang abnormal
         if (v0 !== null) {
           if (v1 !== null && a1) {
-            const span = (a1.t - a0.t) || 1;
-            const frac = Math.max(0, Math.min(1, (dt - a0.t) / span));
-            activeVal = v0 + (v1 - v0) * frac;
+            if ((v0 > 0 && v1 < 0) || (v0 < 0 && v1 > 0)) {
+              // Jika melintasi garis nol (dari laba ke rugi atau sebaliknya), jangan interpolasi melintasi 0
+              const span = (a1.t - a0.t) || 1;
+              const frac = Math.max(0, Math.min(1, (dt - a0.t) / span));
+              activeVal = frac < 0.5 ? v0 : v1;
+            } else {
+              const span = (a1.t - a0.t) || 1;
+              const frac = Math.max(0, Math.min(1, (dt - a0.t) / span));
+              activeVal = v0 + (v1 - v0) * frac;
+            }
           } else {
             activeVal = v0;
           }
@@ -11931,10 +11938,10 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
       }
     }
     
-    // Sanitasi pembagi: hindari pembagi <= 0 atau terlalu dekat ke nol
+    // Sanitasi pembagi: hindari pembagi null atau sama dengan nol
     const isValidDivisor = (() => {
-      if (activeVal == null) return false;
-      if (metricKey === 'pe' || metricKey === 'per') return activeVal > 0;
+      if (activeVal == null || !isFinite(activeVal) || activeVal === 0) return false;
+      if (metricKey === 'pe' || metricKey === 'per') return true; // valid positif maupun negatif (Pasal 18 .cursorrules)
       if (metricKey === 'pb' || metricKey === 'pbv') return activeVal > 0; // Filter defisiensi modal
       if (metricKey === 'ps') return activeVal > 0; // Sales/sh > 0
       return activeVal > 0;
@@ -11942,7 +11949,7 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
 
     if (isValidDivisor) {
       const val = Math.round((p / activeVal) * 100) / 100;
-      arr.push((val > 0 && val <= 350) ? val : null);
+      arr.push((val >= -350 && val <= 350 && val !== 0) ? val : null);
     } else {
       arr.push(null);
     }
@@ -11962,13 +11969,14 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
     }
   }
 
-  // Anchor titik terakhir ke data live terakurat jika ada (hanya jika emiten untung dan ekuitas positif)
+  // Anchor titik terakhir ke data live terakurat jika ada (positif maupun negatif untuk P/E)
   const locIss = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss) ? window.__TERMINAL_DB.iss.find(x => x.c === code) : null;
   if (arr.length > 0 && locIss) {
     if (metricKey === 'pe' || metricKey === 'per') {
-      if ((locIss.eps != null && locIss.eps <= 0) || (locIss.pf != null && locIss.pf <= 0)) {
-        arr[arr.length - 1] = null;
-      } else if (locIss.eps > 0 && (locIss.pf == null || locIss.pf > 0) && locIss.per != null && locIss.per > 0) {
+      const lastP = (pxs && pxs.length > 0) ? pxs[pxs.length - 1] : (locIss.px || 0);
+      if (locIss.eps != null && locIss.eps !== 0) {
+        arr[arr.length - 1] = Math.round((lastP / locIss.eps) * 100) / 100;
+      } else if (locIss.per != null && locIss.per !== 0) {
         arr[arr.length - 1] = locIss.per;
       }
     } else if (metricKey === 'pb' || metricKey === 'pbv') {
@@ -12023,10 +12031,7 @@ function drawValuation(code) {
   const lastBvAll = (bvSeriesAll && bvSeriesAll.length > 0) ? bvSeriesAll[bvSeriesAll.length - 1] : null;
   const isDeficiencyAll = ((locIss && locIss.bv != null && locIss.bv <= 0) || (locIss && locIss.eq != null && locIss.eq <= 0) || (lastBvAll != null && lastBvAll <= 0));
 
-  if (isLossAll && isDeficiencyAll && (VAL.metric === 'pe' || VAL.metric === 'pb')) {
-    VAL.metric = 'ps';
-  }
-
+  // Sesuai Pasal 18 .cursorrules: P/E negatif ditampilkan riil apa adanya bagi investor, tab aktif ditentukan oleh user
   const M = VAL.metric;
   const MN = { pe: 'P/E', pb: 'P/BV', ps: 'P/S' }[M];
   const vlTabsEl = $('vlTabs');
@@ -12071,7 +12076,7 @@ function drawValuation(code) {
   }
 
   const arr = S[M];
-  // Buang nilai null, tidak berhingga, dan <= 0 (periode rugi/defisiensi) khusus untuk statistik & trimming
+  // Buang nilai null, tidak berhingga, dan <= 0 khusus untuk statistik & trimming band wajar positif
   const valid = arr.filter(x => x != null && isFinite(x) && x > 0);
 
   const epsSeries = (F.eps || F.eps_ttm || []);
@@ -12086,26 +12091,38 @@ function drawValuation(code) {
   const masterBvps = (locIss && locIss.bv != null) ? locIss.bv : (locIss && locIss.pbv != null && locIss.pbv <= 0 ? -1 : null);
   const masterEquity = (locIss && locIss.eq != null) ? locIss.eq : null;
 
-  // Emiten berstatus rugi jika EPS <= 0 ATAU Laba Bersih TTM <= 0
-  const recentValidCount = arr.slice(-5).filter(x => x != null && isFinite(x) && x > 0).length;
+  // Emiten berstatus rugi jika EPS <= 0 ATAU Laba Bersih TTM <= 0 ATAU titik terakhir bernilai negatif
   const isLoss = (M === 'pe' && (
     (masterEps != null && masterEps <= 0) ||
     (masterPf != null && masterPf <= 0) ||
     (latestFinEps != null && latestFinEps <= 0) ||
     (latestFinNi != null && latestFinNi <= 0) ||
-    (recentValidCount === 0 && arr.length > 0)
+    (arr.length > 0 && arr[arr.length - 1] != null && arr[arr.length - 1] < 0)
   ));
 
   // Emiten berstatus Defisiensi Modal jika Ekuitas <= 0 / BVPS <= 0
   const isDeficiency = (M === 'pb' && (
     (masterBvps != null && masterBvps <= 0) ||
     (masterEquity != null && masterEquity <= 0) ||
-    (latestFinBvps != null && latestFinBvps <= 0) ||
-    (recentValidCount === 0 && arr.length > 0)
+    (latestFinBvps != null && latestFinBvps <= 0)
   ));
 
   const cur = (() => {
-    if (isLoss || isDeficiency) return null;
+    if (isDeficiency) return null;
+    // Sesuai Pasal 18 & 22 .cursorrules: P/E negatif ditampilkan riil apa adanya bagi investor
+    if (M === 'pe' && isLoss) {
+      for (let i = arr.length - 1; i >= Math.max(0, arr.length - 5); i--) {
+        if (arr[i] != null && isFinite(arr[i])) return arr[i];
+      }
+      const lastP = (pxs && pxs.length > 0) ? pxs[pxs.length - 1] : (locIss ? (locIss.px || 0) : 0);
+      const refEps = (locIss && locIss.eps != null && locIss.eps !== 0) 
+        ? locIss.eps 
+        : (latestFinEps != null && latestFinEps !== 0 ? latestFinEps : null);
+      if (refEps != null && lastP > 0) {
+        return Math.round((lastP / refEps) * 100) / 100;
+      }
+      return null;
+    }
     // Hanya boleh toleransi gap libur bursa maksimal 3-5 hari terakhir, DILARANG backward-fallback berbulan-bulan
     for (let i = arr.length - 1; i >= Math.max(0, arr.length - 5); i--) {
       if (arr[i] != null && isFinite(arr[i]) && arr[i] > 0) return arr[i];
@@ -12129,7 +12146,7 @@ function drawValuation(code) {
   const mean = trimmed.length ? (trimmed.reduce((a, b) => a + b, 0) / trimmed.length) : null;
   const sdTrim = trimmed.length > 1 ? Math.sqrt(trimmed.reduce((a, b) => a + (b - mean) ** 2, 0) / (trimmed.length - 1)) : null;
   const sd = sdTrim != null ? (sdTrim / 0.70) : null;
-  const pctl = (!isLoss && !isDeficiency && pos.length >= 60 && cur != null) ? pctlOf(pos, cur) : null;
+  const pctl = (!isLoss && !isDeficiency && pos.length >= 60 && cur != null && cur > 0) ? pctlOf(pos, cur) : null;
 
   let valStatus = 'Wajar';
   let statusCol = '#d9b46c';
@@ -12185,7 +12202,7 @@ function drawValuation(code) {
   // Pita wajar & rata-rata wajar HANYA ada jika emiten untung, ekuitas positif, dan memiliki data memadai (>= 60 hari)
   let meanVal = (!isLoss && !isDeficiency && pos.length >= 60) ? mean : null;
   let pctlVal = pctl;
-  let curVal = (isLoss || isDeficiency) ? null : cur;
+  let curVal = isDeficiency ? null : cur;
   let band = (!isLoss && !isDeficiency && pos.length >= 60 && lo != null && hi != null) ? [lo, hi] : null;
 
   const mktLatestVal = (mktHist && mktHist.length > 0) ? (() => { for (let i = mktHist.length - 1; i >= 0; i--) if (mktHist[i] != null) return mktHist[i]; return null; })() : null;
@@ -12196,18 +12213,18 @@ function drawValuation(code) {
   // Kembalikan blok 7 KPI dengan tampilan kartu rapi & responsif (mobile & desktop)
   if ($('vlHead')) {
     $('vlHead').style.display = '';
-    const curDisplay = isLoss 
-      ? '<span style="color:#ff5c72;">Rugi</span>' 
+    const curDisplay = (M === 'pe' && isLoss)
+      ? (curVal != null ? `<span style="color:#ff5c72;font-weight:700;">${nf(curVal)}×</span>` : '<span style="color:#ff5c72;font-weight:700;">Rugi</span>')
       : (isDeficiency 
-          ? '<span style="color:#ff5c72;">Defisiensi Modal</span>' 
-          : nf(curVal) + '×');
+          ? '<span style="color:#ff5c72;font-weight:700;">Defisiensi Modal</span>' 
+          : (curVal != null ? `<span style="color:#00f59b;font-weight:700;">${nf(curVal)}×</span>` : '—'));
     
     const subValTxt = subLatestVal != null ? nf(subLatestVal) + '×' : '—';
     const secValTxt = secLatestVal != null ? nf(secLatestVal) + '×' : '—';
     const mktValTxt = mktLatestVal != null ? nf(mktLatestVal) + '×' : '—';
 
     $('vlHead').innerHTML =
-      `<div class="vl-kpi"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:#00f59b;box-shadow:0 0 6px #00f59b;"></span>${MN} TTM</span><span class="v" style="color:#00f59b;font-weight:700;">${curDisplay}</span></div>` +
+      `<div class="vl-kpi"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:${isLoss ? '#ff5c72' : '#00f59b'};box-shadow:0 0 6px ${isLoss ? '#ff5c72' : '#00f59b'};"></span>${MN} TTM</span><span class="v" style="color:${isLoss ? '#ff5c72' : '#00f59b'};font-weight:700;">${curDisplay}</span></div>` +
       `<div class="vl-kpi"><span class="k">Status</span><span class="v" style="color:${statusCol};"><span style="display:inline-block;padding:1px 6px;border-radius:4px;background:${statusCol}18;border:1px solid ${statusCol}44;font-size:12px;line-height:1.4;">${valStatus}</span></span></div>` +
       `<div class="vl-kpi"><span class="k">Persentil</span><span class="v">${pctlVal == null ? '—' : pctlVal.toFixed(0) + '%'}</span></div>` +
       `<div class="vl-kpi"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:rgba(0,245,155,0.7);"></span>Kisaran Wajar</span><span class="v" style="color:#e2e8f0;">${band ? nf(band[0], 1) + '–' + nf(band[1], 1) + '×' : '—'}</span></div>` +
@@ -12217,14 +12234,14 @@ function drawValuation(code) {
   }
 
   // Update sub-header card secara elegan dan informatif
-  const curDisplayHdr = isLoss 
-    ? 'Rugi' 
+  const curDisplayHdr = (M === 'pe' && isLoss)
+    ? (curVal != null ? nf(curVal) + '×' : 'Rugi')
     : (isDeficiency 
         ? 'Defisiensi Modal' 
-        : nf(curVal) + '×');
+        : (curVal != null ? nf(curVal) + '×' : '—'));
   const valSubHd = document.querySelector('#vlBody .card .chd .h') || document.querySelector('.card .chd .h');
   if (valSubHd) {
-    valSubHd.innerHTML = `posisi terhadap riwayatnya sendiri &amp; industri &middot; <span style="color:${statusCol};font-weight:600;">${valStatus}</span> (${MN} TTM: <b>${curDisplayHdr}</b>)`;
+    valSubHd.innerHTML = `posisi terhadap riwayatnya sendiri &amp; industri &middot; <span style="color:${statusCol};font-weight:600;">${valStatus}</span> (${MN} TTM: <b style="color:${statusCol};">${curDisplayHdr}</b>)`;
   }
 
   if (has && $('vlChart')) {
@@ -12236,13 +12253,22 @@ function drawValuation(code) {
     const cvs = $('vlChart');
     const ctx = cvs ? cvs.getContext('2d') : null;
     const chH = (cvs && cvs.parentElement ? cvs.parentElement.clientHeight : (cvs ? cvs.clientHeight : 280)) || 280;
-    let heroGradient = 'rgba(0, 245, 155, 0.15)';
+    const isHeroLoss = (M === 'pe' && isLoss);
+    const heroColor = isHeroLoss ? '#ff5c72' : '#00f59b';
+    let heroGradient = isHeroLoss ? 'rgba(255, 92, 114, 0.15)' : 'rgba(0, 245, 155, 0.15)';
     if (ctx) {
       const g = ctx.createLinearGradient(0, 10, 0, chH);
-      g.addColorStop(0, 'rgba(0, 245, 155, 0.38)');   // Neon Mint / Cyan di puncak
-      g.addColorStop(0.35, 'rgba(0, 229, 255, 0.18)'); // Cyan glow
-      g.addColorStop(0.75, 'rgba(0, 229, 255, 0.04)'); // Fades smoothly
-      g.addColorStop(1, 'rgba(0, 229, 255, 0.00)');   // Completely transparent at base
+      if (isHeroLoss) {
+        g.addColorStop(0, 'rgba(255, 92, 114, 0.38)');
+        g.addColorStop(0.35, 'rgba(255, 92, 114, 0.18)');
+        g.addColorStop(0.75, 'rgba(255, 92, 114, 0.04)');
+        g.addColorStop(1, 'rgba(255, 92, 114, 0.00)');
+      } else {
+        g.addColorStop(0, 'rgba(0, 245, 155, 0.38)');   // Neon Mint / Cyan di puncak
+        g.addColorStop(0.35, 'rgba(0, 229, 255, 0.18)'); // Cyan glow
+        g.addColorStop(0.75, 'rgba(0, 229, 255, 0.04)'); // Fades smoothly
+        g.addColorStop(1, 'rgba(0, 229, 255, 0.00)');   // Completely transparent at base
+      }
       heroGradient = g;
     }
 
@@ -12356,13 +12382,13 @@ function drawValuation(code) {
       { 
         label: code + ' (' + MN + ' ' + curDisplayNum + ')', 
         data: smoothArr, 
-        borderColor: '#00f59b', // Vibrant Neon Mint / Electric Green (Avenir signature!)
+        borderColor: heroColor,
         borderWidth: 2.8, 
         backgroundColor: heroGradient,
         fill: 'origin',
         pointRadius: 0, 
         pointHoverRadius: 6,
-        pointHoverBackgroundColor: '#00f59b',
+        pointHoverBackgroundColor: heroColor,
         pointHoverBorderColor: '#090d16',
         pointHoverBorderWidth: 2.5,
         tension: 0.28, 
@@ -12505,7 +12531,7 @@ function drawValuation(code) {
         if (ds && ds.isHero) {
           const { ctx } = chart;
           ctx.save();
-          ctx.shadowColor = 'rgba(0, 245, 155, 0.70)';
+          ctx.shadowColor = isHeroLoss ? 'rgba(255, 92, 114, 0.70)' : 'rgba(0, 245, 155, 0.70)';
           ctx.shadowBlur = 10;
           ctx.shadowOffsetY = 1;
         }
@@ -12607,11 +12633,13 @@ function drawValuation(code) {
   }
 
   if ($('vlNote')) {
-    const curDisplayTxt = isLoss ? 'Rugi' : (isDeficiency ? 'Defisiensi Modal' : nf(curVal) + '×');
+    const curDisplayTxt = (M === 'pe' && isLoss)
+      ? (curVal != null ? nf(curVal) + '×' : 'Rugi')
+      : (isDeficiency ? 'Defisiensi Modal' : (curVal != null ? nf(curVal) + '×' : '—'));
     $('vlNote').style.display = 'block';
     $('vlNote').innerHTML =
-      `Valuasi <b>${code}</b> (${MN} TTM: <b>${curDisplayTxt}</b>) berada pada status <b style="color:${statusCol}">${valStatus}</b> ` +
-      `(Persentil riwayat: <b>${pctlVal == null ? '—' : pctlVal.toFixed(0) + '%'}</b>). ` +
+      `Valuasi <b>${code}</b> (${MN} TTM: <b style="color:${statusCol}">${curDisplayTxt}</b>) berada pada status <b style="color:${statusCol}">${valStatus}</b> ` +
+      (pctlVal != null ? `(Persentil riwayat: <b>${pctlVal.toFixed(0)}%</b>). ` : '') +
       (band ? `Kisaran wajar: <b>${nf(band[0], 1)}–${nf(band[1], 1)}×</b> (Rata-rata: <b>${nf(meanVal)}×</b>). ` : '') +
       (subLatestVal != null ? `Sub-sektor ${subLabel}: <b>${nf(subLatestVal)}×</b> &middot; ` : '') +
       `Sektor ${secLabel}: <b>${nf(secLatestVal)}×</b> &middot; ` +
