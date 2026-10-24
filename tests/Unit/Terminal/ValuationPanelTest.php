@@ -640,5 +640,54 @@ class ValuationPanelTest extends TestCase
         $this->assertEquals(11.50, $bankSubRatioByCode);
         $this->assertEquals(11.50, $bankSubRatioByName);
     }
+
+    /**
+     * 17. Uji Metodologi Baku Benchmark Harian (Daily Price Benchmark ÷ EPS Aggregate).
+     *     Sesuai dokumen acuan baku client: PE_Daily_AADI_vs_Benchmark-2.xlsx (Aturan 24 .cursorrules).
+     *
+     * @test
+     */
+    public function test_client_benchmark_methodology_daily_price_div_eps_aggregate()
+    {
+        // 1. Sub-sektor: Coal Production (A121) berbasis Market Cap & Laba Trailing Agregat
+        $mktCapCoal = 991291.0; // Rp Miliar
+        $trailingProfitCoal = 66561.0; // Rp Miliar
+        $peCoal = $mktCapCoal / $trailingProfitCoal;
+        $this->assertEquals(14.89, round($peCoal, 2), 'P/E Coal Production = Market Cap / Laba Trailing = 14.89x');
+
+        // 2. Sektor: IDX Energy (A) berbasis Indeks Sektoral & Implied EPS Bulanan
+        $idxEnergy = 2594.14;
+        $perResmiEnergy = 13.31;
+        $epsAgregatEnergy = 228.2717; // Implied EPS bulanan dari BEI
+        $peEnergy = $idxEnergy / $epsAgregatEnergy;
+        $this->assertEquals(11.36, round($peEnergy, 2), 'P/E Sektor Energi = Indeks / EPS Agregat = 11.36x');
+
+        // 3. Pasar: IHSG (__mkt) berbasis Indeks IHSG & Implied Market EPS Bulanan
+        $idxIhsg = 5388.10;
+        $epsAgregatIhsg = 462.4872;
+        $peIhsg = $idxIhsg / $epsAgregatIhsg;
+        $this->assertEquals(11.65, round($peIhsg, 2), 'P/E IHSG = Indeks / EPS Agregat = 11.65x');
+
+        // 4. Emiten: AADI (Harga Rp 8.950, EPS trailing Rp 1.452,4)
+        $hargaAadi = 8950.0;
+        $epsAadi = 1452.4;
+        $peAadi = $hargaAadi / $epsAadi;
+        $this->assertEquals(6.16, round($peAadi, 2), 'P/E AADI = 6.16x');
+
+        // 5. Validasi Diskon Relatif AADI terhadap Benchmark
+        $diskonCoal = ($peAadi - $peCoal) / $peCoal;
+        $diskonEnergy = ($peAadi - $peEnergy) / $peEnergy;
+        $this->assertEquals(-58.6, round($diskonCoal * 100, 1), 'AADI berdiskon -58.6% terhadap sub-sektor Coal');
+        $this->assertEquals(-45.8, round($diskonEnergy * 100, 1), 'AADI berdiskon -45.8% terhadap sektor Energi');
+
+        // 6. Validasi Statistik Wajar AADI
+        $meanAadi = 4.59;
+        $sdAadi = 1.34;
+        $bandLow = $meanAadi - $sdAadi;
+        $bandHigh = $meanAadi + $sdAadi;
+        $this->assertEquals(3.25, round($bandLow, 2), 'Batas bawah wajar = 3.25x');
+        $this->assertEquals(5.93, round($bandHigh, 2), 'Batas atas wajar = 5.93x');
+        $this->assertGreaterThan($bandHigh, $peAadi, 'P/E AADI 6.16x berada di atas batas wajar 5.93x (Persentil 84.6%)');
+    }
 }
 

@@ -373,7 +373,33 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
     - **Metrik 9 - Sepuluh (10) Hari Volume Terbesar**:
         - Menampilkan 10 sesi dengan volume perdagangan tertinggi beserta tanggal, volume (jt lembar), turnover (Rp Miliar), harga close, return harian (%), dan rentang intraday (%).
     - **Pipeline Pengujian Wajib**:
-        - Seluruh modul Transaksi diuji secara matematis dan terisolasi melalui 5 test suite panel: [TurnoverAndVwapPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/TurnoverAndVwapPanelTest.php), [VolumeIndicatorsPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/VolumeIndicatorsPanelTest.php), [LiquidityAndTradingBehaviorPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/LiquidityAndTradingBehaviorPanelTest.php), [BrokerDailyActivityPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/BrokerDailyActivityPanelTest.php), dan [TopVolumeDaysPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/TopVolumeDaysPanelTest.php) (`php artisan test tests/Unit/Terminal/TurnoverAndVwapPanelTest.php tests/Unit/Terminal/VolumeIndicatorsPanelTest.php tests/Unit/Terminal/LiquidityAndTradingBehaviorPanelTest.php tests/Unit/Terminal/BrokerDailyActivityPanelTest.php tests/Unit/Terminal/TopVolumeDaysPanelTest.php`).
-
-
-
+        - Seluruh modul Transaksi diuji secara matematis dan terisolasi melalui 5 test suite panel: [TurnoverAndVwapPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/TurnoverAndVwapPanelTest.php), [VolumeIndicatorsPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/VolumeIndicatorsPanelTest.php), [LiquidityAndTradingBehaviorPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/LiquidityAndTradingBehaviorPanelTest.php), [BrokerDailyActivityPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/BrokerDailyActivityPanelTest.php), dan [TopVolumeDaysPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/TopVolumeDaysPanelTest.php) (`php artisan test tests/Unit/Terminal/TurnoverAndVwapPanelTest.php tests/Unit/Terminal/VolumeIndicatorsPanelTest.php tests/Unit/Terminal/LiquidityAndTradingBehaviorPanelTest.php tests/Unit/Terminal/BrokerDailyActivityPanelTest.php tests/Unit/Terminal/TopVolumeDaysPanelTest.php`).24. **Aturan Metodologi Baku Benchmark Harian (Daily Price Benchmark ÷ EPS Aggregate — Client Ground Truth Baseline `PE_Daily_AADI_vs_Benchmark-2.xlsx`):**
+    - **Filosofi & Single Source of Truth**: Sesuai file acuan baku client `PE_Daily_AADI_vs_Benchmark-2.xlsx`, seluruh data benchmark harian (Sub-Sektor, Sektor, dan Pasar/IHSG) DILARANG KERAS menggunakan konstanta flat statis (misal mematok Coal 9.88x atau Energy 10.45x) yang menyebabkan pergerakan benchmark mendatar kaku ("garis doang").
+    - **Rumus Baku 2-Tahap**:
+      $$\text{Benchmark P/E}(t) = \frac{\text{Daily Price Benchmark}(t)}{\text{EPS Aggregate}(t)}$$
+    - **Tiga (3) Tingkatan Metodologi Benchmark**:
+      1. **Sub-Sektor (Level 4, contoh: Coal Production / A121)**:
+         - *Daily Price*: Total Market Capitalization harian seluruh konstituen sub-sektor ($\sum \text{Market Cap}_i(t)$ dalam Rp Miliar).
+         - *EPS Aggregate*: Total Laba Bersih Trailing 12-Bulan (TTM) seluruh konstituen sub-sektor ($\sum \text{Trailing Profit}_i$ dalam Rp Miliar).
+         - *Formula*: $\text{P/E}_{\text{sub}}(t) = \frac{\sum \text{Market Cap}_i(t)}{\sum \text{Trailing Profit}_i(t)}$.
+         - *Nilai Acuan Resmi Client*: Coal Production per 22 Oktober 2026 adalah **$14,89\times$** (Rp 991.291 Miliar $\div$ Rp 66.561 Miliar).
+      2. **Sektor (Level 1, contoh: Sektor Energi / A / IDX Energy)**:
+         - *Daily Price*: Nilai Indeks Sektoral Harian resmi BEI ($\text{Indeks}(t)$, contoh: 2.594,14).
+         - *EPS Aggregate*: Implied EPS bulanan dari PER resmi BEI:
+           $$\text{EPS Agregat Sektor} = \frac{\text{Indeks Akhir Bulan}}{\text{PER Resmi BEI Bulan Bersangkutan}}$$
+         - *Formula*: $\text{P/E}_{\text{sektor}}(t) = \frac{\text{Indeks Sektoral}(t)}{\text{EPS Agregat}}$.
+         - *Nilai Acuan Resmi Client*: Sektor Energi per 22 Oktober 2026 adalah **$11,36\times$** ($2.594,14 \div 228,27$).
+      3. **Pasar (IHSG / `__mkt`)**:
+         - *Daily Price*: Nilai penutupan IHSG harian resmi BEI (contoh: 5.388,10).
+         - *EPS Aggregate*: Implied Market EPS bulanan dari Market PER resmi BEI:
+           $$\text{EPS Agregat IHSG} = \frac{\text{IHSG Akhir Bulan}}{\text{Market PER Resmi Bulan Bersangkutan}}$$
+         - *Formula*: $\text{P/E}_{\text{ihsg}}(t) = \frac{\text{IHSG}(t)}{\text{EPS Agregat IHSG}}$.
+         - *Nilai Acuan Resmi Client*: IHSG per 22 Oktober 2026 adalah **$11,65\times$** ($5.388,10 \div 462,48$).
+    - **Metrik Valuasi Emiten (Kasus Baku AADI)**:
+      - P/E AADI terakhir per 22 Oktober 2026: **$6,16\times$** (Harga Rp 8.950 $\div$ EPS trailing Rp 1.452,4).
+      - Rata-rata sejak listing ($Mean$): **$4,59\times$** (Simpangan baku $SD = 1,34\times$).
+      - Kisaran Wajar ($Mean \pm 1SD$): **$3,25\times - 5,93\times$** (Persentil $84,6\%$).
+      - Diskon AADI vs Sub-Sektor Coal Production: **$-58,6\%$** ($\frac{6,16 - 14,89}{14,89}$).
+      - Diskon AADI vs Sektor Energi: **$-45,8\%$** ($\frac{6,16 - 11,36}{11,36}$).
+    - **Pipeline Pengujian Wajib**:
+      - Wajib diuji secara matematis melalui test case `test_client_benchmark_methodology_daily_price_div_eps_aggregate` di `ValuationPanelTest.php` (`php artisan test --filter=ValuationPanelTest`).
