@@ -467,45 +467,51 @@ class ValuationPanelTest extends TestCase
     }
 
     /**
-     * 13. Uji Pemisahan Sumbu Y Ganda (Dual-Axis Y-Scale - Instruksi Mutlak Client).
-     *     Mencegah garis benchmark industri/sektor menjadi "garis doang" (flatline) saat emiten bernilai ekstrim/negatif (seperti ACST).
+     * 13. Uji Pemisahan Sumbu Y Ganda Terkalibrasi Garis Nol (Zero-Aligned Dual-Axis).
+     *     Mencegah garis benchmark menjadi garis datar dan menjamin benchmark positif tidak masuk ke area merah rugi.
      *
      * @test
      */
-    public function test_dual_axis_separation_prevents_benchmark_flatline_anomaly()
+    public function test_zero_aligned_dual_axis_prevents_flatline_and_negative_zone_collision()
     {
-        // Kasus nyata ACST: P/E emiten -52.0x s.d. -1.38x, vs Sektor Infrastruktur 15.84x & Sub-Industri 10.33x
-        $acstPe = -1.38;
-        $acstMinPe = -52.0;
-        $subPe = 10.33;
-        $secPe = 15.84;
-        $ihsgPe = 12.55;
+        // Kasus nyata ACST: P/E emiten -52.0x s.d. -1.38x, vs Sektor 15.84x & Sub-Industri 10.33x
+        $minV = -52.0;
+        $maxV = -1.38;
+        $bMinV = 10.33;
+        $bMaxV = 15.84;
 
-        // Simulasi jika dipaksakan Single-Axis:
-        $singleMin = -53.0;
-        $singleMax = 17.5;
-        $singleSpan = $singleMax - $singleMin; // 70.5
-        $sectorVariation = $secPe - $subPe;   // 5.51
-        $singleAxisHeightPct = ($sectorVariation / $singleSpan) * 100;
+        $rPos = 0.45;
+        $rNeg = 0.55;
 
-        // Pada single axis, fluktuasi sektor hanya memakan < 8% kanvas (tampak seperti "garis doang")
-        $this->assertLessThan(10.0, $singleAxisHeightPct, 'Pada single-axis, sektor tertekan menjadi garis datar');
+        // Kalkulasi skala kiri (y)
+        $emitenYMin = (float)floor($minV - 1); // -53.0
+        $emitenYMax = (float)max(ceil($maxV + 1), ceil(abs($emitenYMin) * ($rPos / $rNeg))); // 44.0
+        $zeroRatio = (0 - $emitenYMin) / ($emitenYMax - $emitenYMin); // 54.64%
 
-        // Simulasi Dual-Axis Mandiri (Sumbu Kiri = Emiten, Sumbu Kanan = Benchmark):
-        // Sumbu Kiri (y): fokus ke ACST (-53x s.d. 0x)
-        $leftMin = -53.0;
-        $leftMax = 0.0;
-        $leftSpan = $leftMax - $leftMin; // 53.0
+        // Kalkulasi skala kanan (y1)
+        $benchYMax = (float)ceil(($bMaxV * 1.15) * 10) / 10; // 18.3
+        $benchYMin = -round((($zeroRatio / (1 - $zeroRatio)) * $benchYMax) * 10) / 10; // -22.1
 
-        // Sumbu Kanan (y1): fokus ke Benchmark (9.0x s.d. 17.5x)
-        $rightMin = 9.0;
-        $rightMax = 17.5;
-        $rightSpan = $rightMax - $rightMin; // 8.5
-        $dualAxisHeightPct = ($sectorVariation / $rightSpan) * 100;
+        $zeroLeft = (0 - $emitenYMin) / ($emitenYMax - $emitenYMin);
+        $zeroRight = (0 - $benchYMin) / ($benchYMax - $benchYMin);
 
-        // Pada dual axis, fluktuasi sektor memakan > 60% kanvas sumbu kanan (bergerak dinamis dan terbaca jelas)
-        $this->assertGreaterThan(50.0, $dualAxisHeightPct, 'Pada dual-axis, pergerakan sektor berfluktuasi proporsional & jelas');
-        $this->assertEquals(64.8, round($dualAxisHeightPct, 1));
+        // 1. Validasi keselarasan garis nol: zero-line kiri dan kanan presisi sama (< 0.5% selisih)
+        $this->assertEqualsWithDelta($zeroLeft, $zeroRight, 0.005, 'Garis nol sumbu kiri dan kanan sejajar sempurna');
+
+        // 2. Validasi posisi vertikal: ACST (-1.38x) wajib berada DI BAWAH garis nol
+        $acstPos = ($maxV - $emitenYMin) / ($emitenYMax - $emitenYMin);
+        $this->assertLessThan($zeroLeft, $acstPos, 'ACST -1.38x berada di bawah garis nol (zona merah)');
+
+        // 3. Validasi posisi benchmark: Heavy Construction (10.33x) dan Sektor (15.84x) wajib DI ATAS garis nol
+        $subPos = ($bMinV - $benchYMin) / ($benchYMax - $benchYMin);
+        $secPos = ($bMaxV - $benchYMin) / ($benchYMax - $benchYMin);
+        $this->assertGreaterThan($zeroRight, $subPos, 'Sub-sektor 10.33x berada di atas garis nol');
+        $this->assertGreaterThan($zeroRight, $secPos, 'Sektor 15.84x berada di atas garis nol');
+        $this->assertGreaterThan($acstPos, $subPos, 'Benchmark positif secara visual berada di atas emiten rugi');
+
+        // 4. Validasi variasi dinamis: fluktuasi benchmark menempati ruang vertikal yang memadai (bukan garis doang)
+        $benchSpanPct = ($secPos - $subPos) * 100;
+        $this->assertGreaterThan(12.0, $benchSpanPct, 'Pergerakan benchmark memiliki ruang vertikal yang cukup (bukan garis doang)');
     }
 
     /**

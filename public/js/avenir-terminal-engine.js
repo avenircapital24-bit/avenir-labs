@@ -12460,31 +12460,6 @@ function drawValuation(code) {
       ...(band ? [band[0], band[1]] : [])
     ].filter(x => x != null && isFinite(x));
 
-    let emitenYMin = 0, emitenYMax = 15;
-    if (emitenVals.length > 0) {
-      const minV = Math.min(...emitenVals);
-      const maxV = Math.max(...emitenVals);
-
-      if (M === 'pb' || M === 'ps') {
-        if (minV < 0) {
-          emitenYMin = Math.floor(minV * 1.10 * 10) / 10;
-        } else {
-          emitenYMin = Math.max(0, Math.floor((minV - 0.2) * 10) / 10);
-        }
-        emitenYMax = Math.ceil((maxV + 0.3) * 10) / 10;
-        if (emitenYMax <= emitenYMin) emitenYMax = emitenYMin + 1;
-      } else {
-        if (minV < 0) {
-          emitenYMin = Math.floor(minV - 1);
-        } else {
-          emitenYMin = Math.max(0, Math.floor(minV - 0.5));
-        }
-        // Skala Terukur Rapi: Batas atas proporsional tanpa padding berlebihan agar tidak melambung ke 17.0x
-        emitenYMax = Math.ceil(maxV + 0.8);
-        if (emitenYMax <= emitenYMin) emitenYMax = emitenYMin + 2;
-      }
-    }
-
     // Sumbu Kanan (Benchmark Industri, Sektor & IHSG): Skala mandiri tanpa ditekan oleh emiten ekstrim
     const benchVals = [
       ...(cleanSubHist || []),
@@ -12492,17 +12467,60 @@ function drawValuation(code) {
       ...(cleanMktHist || [])
     ].filter(x => x != null && isFinite(x));
 
+    let emitenYMin = 0, emitenYMax = 15;
     let benchYMin = 0, benchYMax = 25;
-    if (benchVals.length > 0) {
-      const bMinV = Math.min(...benchVals);
-      const bMaxV = Math.max(...benchVals);
-      if (bMinV > 2.0) {
-        benchYMin = Math.max(0, Math.floor((bMinV - 1) * 10) / 10);
+
+    if (emitenVals.length > 0) {
+      const minV = Math.min(...emitenVals);
+      const maxV = Math.max(...emitenVals);
+
+      if (minV < 0) {
+        // Emiten dalam zona defisit / rugi (P/E negatif seperti ACST)
+        // Kunci keselarasan garis nol (Zero-Aligned Dual-Axis):
+        // Area atas (~45% canvas) untuk benchmark positif industri/sektor/IHSG agar lincah & tidak gepeng
+        // Area bawah (~55% canvas) untuk zona defisit emiten (arsiran merah ke origin)
+        const rPos = 0.45;
+        const rNeg = 0.55;
+
+        emitenYMin = Math.floor(minV - 1);
+        emitenYMax = Math.max(Math.ceil(maxV + 1), Math.ceil(Math.abs(emitenYMin) * (rPos / rNeg)));
+        if (emitenYMax <= 0) emitenYMax = Math.ceil(Math.abs(emitenYMin) * (rPos / rNeg));
+
+        const zeroRatio = (0 - emitenYMin) / (emitenYMax - emitenYMin);
+
+        if (benchVals.length > 0) {
+          const bMaxV = Math.max(...benchVals);
+          benchYMax = Math.ceil((bMaxV * 1.15) * 10) / 10;
+          if (benchYMax <= 5) benchYMax = 15;
+          benchYMin = -Math.round(((zeroRatio / (1 - zeroRatio)) * benchYMax) * 10) / 10;
+        } else {
+          benchYMax = 20;
+          benchYMin = -Math.round(((zeroRatio / (1 - zeroRatio)) * benchYMax) * 10) / 10;
+        }
       } else {
-        benchYMin = 0;
+        // Emiten normal / positif
+        if (M === 'pb' || M === 'ps') {
+          emitenYMin = Math.max(0, Math.floor((minV - 0.2) * 10) / 10);
+          emitenYMax = Math.ceil((maxV + 0.3) * 10) / 10;
+          if (emitenYMax <= emitenYMin) emitenYMax = emitenYMin + 1;
+        } else {
+          emitenYMin = Math.max(0, Math.floor(minV - 0.5));
+          emitenYMax = Math.ceil(maxV + 0.8);
+          if (emitenYMax <= emitenYMin) emitenYMax = emitenYMin + 2;
+        }
+
+        if (benchVals.length > 0) {
+          const bMinV = Math.min(...benchVals);
+          const bMaxV = Math.max(...benchVals);
+          if (bMinV > 2.0) {
+            benchYMin = Math.max(0, Math.floor((bMinV - 1) * 10) / 10);
+          } else {
+            benchYMin = 0;
+          }
+          benchYMax = Math.ceil((bMaxV + 1.5) * 10) / 10;
+          if (benchYMax <= benchYMin) benchYMax = benchYMin + 2;
+        }
       }
-      benchYMax = Math.ceil((bMaxV + 1.5) * 10) / 10;
-      if (benchYMax <= benchYMin) benchYMax = benchYMin + 2;
     }
 
     const chartScales = {
@@ -12535,7 +12553,11 @@ function drawValuation(code) {
           color: heroColor,
           maxTicksLimit: isMobile ? 5 : 7,
           font: { size: isMobile ? 9 : 10.5, family: '"IBM Plex Mono",monospace' },
-          callback: v => (v == null || !isFinite(v)) ? '' : nf(v, (M === 'pe' ? 1 : 2)) + '×'
+          callback: function(v) {
+            if (v == null || !isFinite(v)) return '';
+            if (emitenVals.length > 0 && Math.min(...emitenVals) < 0 && v > 0) return '';
+            return nf(v, (M === 'pe' ? 1 : 2)) + '×';
+          }
         }
       },
       y1: {
@@ -12550,7 +12572,10 @@ function drawValuation(code) {
           color: '#c084fc',
           maxTicksLimit: isMobile ? 5 : 7,
           font: { size: isMobile ? 8.5 : 9.5, family: '"IBM Plex Mono",monospace' },
-          callback: v => (v == null || !isFinite(v)) ? '' : nf(v, (M === 'pe' ? 1 : 2)) + '×'
+          callback: function(v) {
+            if (v == null || !isFinite(v) || v < 0) return '';
+            return nf(v, (M === 'pe' ? 1 : 2)) + '×';
+          }
         }
       }
     };
