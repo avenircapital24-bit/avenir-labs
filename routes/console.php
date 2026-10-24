@@ -97,3 +97,17 @@ Schedule::command('watchlist:calculate')
 Schedule::command('email-blast:process-scheduled')
     ->everyMinute()
     ->withoutOverlapping();
+
+// 7. Pembersihan Disk Server Otomatis (Setiap Hari Minggu jam 02:00 WIB)
+Schedule::call(function () {
+    // Bersihkan file og-cache yang berumur lebih dari 7 hari
+    $ogDir = storage_path('app/public/og-cache');
+    if (file_exists($ogDir)) {
+        exec("find " . escapeshellarg($ogDir) . " -type f -mtime +7 -delete");
+    }
+    // Bersihkan file .zip upload rasio keuangan yang sudah diekstrak & diproses (> 3 hari)
+    $uploadDir = storage_path('app/private/financial-ratios-uploads');
+    if (file_exists($uploadDir)) {
+        exec("find " . escapeshellarg($uploadDir) . " -name '*.zip' -mtime +3 -delete");
+    }
+})->weeklyOn(0, '02:00')->timezone('Asia/Jakarta');
