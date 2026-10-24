@@ -67,4 +67,9 @@ return [
         'base_url' => env('INVEZGO_BASE_URL', 'https://api.invezgo.com'),
     ],
 
+    'telegram' => [
+        'bot_token' => env('TELEGRAM_MONITORING_BOT_TOKEN', '8576860546:AAFUnFYRs9bttwsxgKBMyYvh5LJ4B9LCads'),
+        'chat_id' => env('TELEGRAM_MONITORING_CHAT_ID', '-5421864195'),
+    ],
+
 ];

@@ -389,6 +389,15 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/mcp-connector/pe-distribution', [\App\Http\Controllers\Admin\McpConnectorController::class, 'peDistribution'])->name('mcp-connector.pe-distribution');
 
 
+        // IDX Financial Reports Monitoring & Notification
+        Route::get('/idx-financial-reports', [\App\Http\Controllers\Admin\IdxFinancialReportController::class, 'index'])->name('idx-financial-reports.index');
+        Route::post('/idx-financial-reports/fetch', [\App\Http\Controllers\Admin\IdxFinancialReportController::class, 'fetch'])->name('idx-financial-reports.fetch');
+        Route::patch('/idx-financial-reports/{id}/mark-read', [\App\Http\Controllers\Admin\IdxFinancialReportController::class, 'markAsRead'])->name('idx-financial-reports.mark-read');
+        Route::post('/idx-financial-reports/mark-selected-read', [\App\Http\Controllers\Admin\IdxFinancialReportController::class, 'markSelectedAsRead'])->name('idx-financial-reports.mark-selected-read');
+        Route::post('/idx-financial-reports/mark-all-read', [\App\Http\Controllers\Admin\IdxFinancialReportController::class, 'markAllAsRead'])->name('idx-financial-reports.mark-all-read');
+        Route::get('/idx-financial-reports/recent-unread', [\App\Http\Controllers\Admin\IdxFinancialReportController::class, 'recentUnread'])->name('idx-financial-reports.recent-unread');
+        Route::post('/idx-financial-reports/test-telegram', [\App\Http\Controllers\Admin\IdxFinancialReportController::class, 'testTelegram'])->name('idx-financial-reports.test-telegram');
+
         // Internal APIs
         Route::get('/api/stocks/{code}/historical', [\App\Http\Controllers\Api\StockHistoricalController::class, 'show'])->name('api.stocks.historical');
 
