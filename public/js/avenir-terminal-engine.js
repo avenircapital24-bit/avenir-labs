@@ -13928,10 +13928,23 @@ function drawSankey(code) {
   };
 
   const rev = Math.max(0, getLatestVal(F.rev_q || F.rev, F.rev_ttm));
-  const gp  = Math.max(0, getLatestVal(F.gp_q  || F.gp,  F.gp_ttm));
-  const op  = Math.max(0, getLatestVal(F.op_q  || F.op,  null));
-  const ebt = Math.max(0, getLatestVal(F.ebt_q || F.ebt, null));
-  const ni  = Math.max(0, getLatestVal(F.ni_q  || F.ni,  F.ni_ttm));
+  const gp  = getLatestVal(F.gp_q  || F.gp,  F.gp_ttm);
+  const op  = getLatestVal(F.op_q  || F.op,  null);
+  const ebt = getLatestVal(F.ebt_q || F.ebt, null);
+  const ni  = getLatestVal(F.ni_q  || F.ni,  F.ni_ttm);
+
+  const isGpNeg  = gp < 0;
+  const isOpNeg  = op < 0;
+  const isEbtNeg = ebt < 0;
+  const isNiNeg  = ni < 0;
+
+  const gpLabel  = isGpNeg  ? 'Rugi Bruto' : 'Laba Bruto';
+  const gpColor  = isGpNeg  ? '#ff5c72' : '#4dd0e1';
+  const opLabel  = isOpNeg  ? 'Rugi Usaha' : 'Laba Usaha';
+  const opColor  = isOpNeg  ? '#ff5c72' : '#22c98d';
+  const ebtLabel = isEbtNeg ? 'Rugi Sebelum Pajak' : 'Laba Sebelum Pajak';
+  const niLabel  = isNiNeg  ? 'Rugi Bersih' : 'Laba Bersih';
+  const niColor  = isNiNeg  ? '#ff5c72' : '#4d9fff';
 
   const cogs   = Math.max(0, rev - gp);
   const opex   = Math.max(0, gp - op);
@@ -13966,13 +13979,13 @@ function drawSankey(code) {
   if (hd) {
     hd.innerHTML =
       `<span class="ft-yoy" style="color:#22c98d">Revenue ${_fmtM(rev)}</span>` +
-      `<span class="ft-yoy" style="color:#4dd0e1">Laba Bruto ${_fmtM(gp)}</span>` +
-      `<span class="ft-yoy" style="color:#22c98d">Laba Usaha ${_fmtM(op)}</span>` +
-      `<span class="ft-yoy" style="color:#4d9fff">Laba Bersih ${_fmtM(ni)}</span>` +
+      `<span class="ft-yoy" style="color:${gpColor}">${gpLabel} ${_fmtM(gp)}</span>` +
+      `<span class="ft-yoy" style="color:${opColor}">${opLabel} ${_fmtM(op)}</span>` +
+      `<span class="ft-yoy" style="color:${niColor}">${niLabel} ${_fmtM(ni)}</span>` +
       `<span class="ft-lbl">${basisLabel}</span>`;
   }
   if (nt) {
-    nt.innerHTML = `Basis <b>${basisLabel}</b> &middot; Merah = Beban / Pengeluaran, Hijau = Laba / Aliran Positif &middot; sumber IDX Financial Data`;
+    nt.innerHTML = `Basis <b>${basisLabel}</b> &middot; Merah = Beban / Rugi, Hijau/Biru = Laba / Aliran Positif &middot; sumber IDX Financial Data`;
   }
 
   // Revenue segments - filter, sort by value
@@ -14012,16 +14025,16 @@ function drawSankey(code) {
   const hasSeg = revSegments.length > 1;
 
   // --- Dimension & Scaling ---
-  const maxVal = Math.max(rev, 1);
+  const maxVal = Math.max(rev, Math.abs(gp), Math.abs(op), Math.abs(ebt), Math.abs(ni), 1);
   const hRevBase = 140;
   const hScale = hRevBase / maxVal;
 
-  const hRev  = hRevBase;
+  const hRev  = Math.max(12, rev * hScale);
   const hCogs = Math.max(4, cogs * hScale);
-  const hGp   = Math.max(4, gp * hScale);
-  const hOp   = Math.max(4, op * hScale);
-  const hEbt  = Math.max(4, ebt * hScale);
-  const hNi   = Math.max(4, ni * hScale);
+  const hGp   = Math.max(8, Math.abs(gp) * hScale);
+  const hOp   = Math.max(8, Math.abs(op) * hScale);
+  const hEbt  = Math.max(8, Math.abs(ebt) * hScale);
+  const hNi   = Math.max(8, Math.abs(ni) * hScale);
 
   const nodeW = 120;
   const gap = 160;
@@ -14052,12 +14065,13 @@ function drawSankey(code) {
   container.style.height = height + 'px';
 
   // Helper function to draw curved Sankey paths (Bezier links)
-  const drawLink = (x0, y0, x1, y1, h0, h1, isRed, title) => {
+  const drawLink = (x0, y0, x1, y1, h0, h1, isRed, title, valOverride = null) => {
     if (h0 < 2) h0 = 2;
     if (h1 < 2) h1 = 2;
     const dx = (x1 - x0) * 0.48;
     const fillCol = isRed ? 'url(#snkRedGrad)' : 'url(#snkGrnGrad)';
     const opacity = isRed ? '0.72' : '0.78';
+    const displayVal = valOverride != null ? valOverride : ((h0 + h1)/2 / hScale);
     
     return `<path d="M ${x0} ${y0} ` +
            `C ${x0 + dx} ${y0}, ${x1 - dx} ${y1}, ${x1} ${y1} ` +
@@ -14065,7 +14079,7 @@ function drawSankey(code) {
            `C ${x1 - dx} ${y1 + h1}, ${x0 + dx} ${y0 + h0}, ${x0} ${y0 + h0} Z" ` +
            `fill="${fillCol}" opacity="${opacity}" style="cursor:pointer;transition:opacity .2s" ` +
            `onmouseover="this.style.opacity=0.95" onmouseout="this.style.opacity='${opacity}'">` +
-           `<title>${title}: ${_fmtM((h0 + h1)/2 / hScale)}</title></path>`;
+           `<title>${title}: ${_fmtM(displayVal)}</title></path>`;
   };
 
   const drawNodeEdge = (x, y, h, isRed) => {
@@ -14087,7 +14101,7 @@ function drawSankey(code) {
     const cardX = cx - (cardW / 2);
     const cardY = cy - (cardH / 2);
     const bgCol = 'rgba(15, 23, 42, 0.7)';
-    const borderCol = 'rgba(255, 255, 255, 0.15)';
+    const borderCol = isRed ? 'rgba(244, 63, 94, 0.4)' : 'rgba(255, 255, 255, 0.15)';
     const textCol = isRed ? '#fca5a5' : '#6ee7b7';
     
     // Translucent block body for huge contrast against solid edges
@@ -14179,115 +14193,108 @@ function drawSankey(code) {
     });
   }
 
-  // 2. Draw Revenue Node & Outgoing Links to COGS & Laba Bruto
-  svg += drawLink(xRev + nodeW, yRev, xGp, yCogs, hCogs, hCogs, true, 'COGS / Beban Pokok');
-  svg += drawLink(xRev + nodeW, yRev + hCogs, xGp, yGp, hGp, hGp, false, 'Laba Bruto');
+  // 2. Draw Revenue Node & Outgoing Links to COGS & Laba/Rugi Bruto
+  svg += drawLink(xRev + nodeW, yRev, xGp, yCogs, hCogs, hCogs, true, 'COGS / Beban Pokok', cogs);
+  svg += drawLink(xRev + nodeW, yRev + hCogs, xGp, yGp, hGp, hGp, isGpNeg, gpLabel, gp);
   svg += drawNodeBlock(xRev, yRev, hRev, 'Revenue', rev, false, 'left');
 
-  // 3. Draw COGS & Laba Bruto Nodes & Expenses / Other Operating Income
+  // 3. Draw COGS & Laba/Rugi Bruto Nodes & Expenses / Other Operating Income
   if (cogs > 0) {
     svg += drawNodeBlock(xGp, yCogs, hCogs, 'COGS', cogs, true, 'right');
   }
 
-  if (gp > 0) {
-    svg += drawNodeBlock(xGp, yGp, hGp, 'Laba Bruto', gp, false, 'both');
-    
-    let yGpSrc = yGp;
-    let yOpexDst = yGp - hOpexTotal - 50;
-    
-    if (sellEx > 0) {
-      const hSell = Math.max(4, sellEx * hScale);
-      svg += drawLink(xGp + nodeW, yGpSrc, xOp, yOpexDst, hSell, hSell, true, 'Beban Sales / SGA');
-      svg += drawNodeEdge(xOp - 12, yOpexDst, hSell, true);
-      svg += drawSideText(xOp, yOpexDst + Math.max(4, hSell)/2, 'Beban Sales / SGA', sellEx, 'right', true, true);
-      yGpSrc += hSell;
-      yOpexDst += hSell + 20;
-    }
-    if (gaEx > 0) {
-      const hGa = Math.max(4, gaEx * hScale);
-      svg += drawLink(xGp + nodeW, yGpSrc, xOp, yOpexDst, hGa, hGa, true, 'Beban G&A');
-      svg += drawNodeEdge(xOp - 12, yOpexDst, hGa, true);
-      svg += drawSideText(xOp, yOpexDst + Math.max(4, hGa)/2, 'Beban G&A', gaEx, 'right', true, true);
-      yGpSrc += hGa;
-      yOpexDst += hGa + 20;
-    }
-    if (opexRem > 0 && sellEx === 0 && gaEx === 0) {
-      const hOpexR = Math.max(4, opexRem * hScale);
-      svg += drawLink(xGp + nodeW, yGpSrc, xOp, yOpexDst, hOpexR, hOpexR, true, 'Beban Operasional');
-      svg += drawNodeEdge(xOp - 12, yOpexDst, hOpexR, true);
-      svg += drawSideText(xOp, yOpexDst + Math.max(4, hOpexR)/2, 'Beban Operasional', opexRem, 'right', true, true);
-      yGpSrc += hOpexR;
-    }
-
-    // Check for Other Operating Income (if op > gp - sellEx - gaEx)
-    const calcOpExpected = gp - sellEx - gaEx;
-    const otherOpInc = op > calcOpExpected + 1 ? (op - calcOpExpected) : 0;
-    
-    svg += drawLink(xGp + nodeW, yGpSrc, xOp, yOp, hOp, hOp, false, 'Laba Usaha');
-
-    // Draw Other Operating Income entering Laba Usaha from bottom left
-    if (otherOpInc > 0) {
-      const hOtherOp = Math.max(4, otherOpInc * hScale);
-      const yOtherOpSrc = yOp + hOp + 40;
-      const xOtherOpSrc = xOp - gap;
-      svg += drawSideText(xOtherOpSrc, yOtherOpSrc + Math.max(4, hOtherOp)/2, 'Pendapatan Operasi Lain', otherOpInc, 'left', false, true);
-      svg += drawLink(xOtherOpSrc, yOtherOpSrc, xOp, yOp + hOp, hOtherOp, hOtherOp, false, 'Pendapatan Operasi Lain');
-      svg += drawNodeEdge(xOtherOpSrc, yOtherOpSrc, hOtherOp, false);
-    }
+  svg += drawNodeBlock(xGp, yGp, hGp, gpLabel, gp, isGpNeg, 'both');
+  
+  let yGpSrc = yGp;
+  let yOpexDst = yGp - hOpexTotal - 50;
+  
+  if (sellEx > 0) {
+    const hSell = Math.max(4, sellEx * hScale);
+    svg += drawLink(xGp + nodeW, yGpSrc, xOp, yOpexDst, hSell, hSell, true, 'Beban Sales / SGA', sellEx);
+    svg += drawNodeEdge(xOp - 12, yOpexDst, hSell, true);
+    svg += drawSideText(xOp, yOpexDst + Math.max(4, hSell)/2, 'Beban Sales / SGA', sellEx, 'right', true, true);
+    yGpSrc += hSell;
+    yOpexDst += hSell + 20;
+  }
+  if (gaEx > 0) {
+    const hGa = Math.max(4, gaEx * hScale);
+    svg += drawLink(xGp + nodeW, yGpSrc, xOp, yOpexDst, hGa, hGa, true, 'Beban G&A', gaEx);
+    svg += drawNodeEdge(xOp - 12, yOpexDst, hGa, true);
+    svg += drawSideText(xOp, yOpexDst + Math.max(4, hGa)/2, 'Beban G&A', gaEx, 'right', true, true);
+    yGpSrc += hGa;
+    yOpexDst += hGa + 20;
+  }
+  if (opexRem > 0 && sellEx === 0 && gaEx === 0) {
+    const hOpexR = Math.max(4, opexRem * hScale);
+    svg += drawLink(xGp + nodeW, yGpSrc, xOp, yOpexDst, hOpexR, hOpexR, true, 'Beban Operasional', opexRem);
+    svg += drawNodeEdge(xOp - 12, yOpexDst, hOpexR, true);
+    svg += drawSideText(xOp, yOpexDst + Math.max(4, hOpexR)/2, 'Beban Operasional', opexRem, 'right', true, true);
+    yGpSrc += hOpexR;
   }
 
-  // 4. Draw Laba Usaha Node & Financial Expenses / Finance Income
-  if (op > 0) {
-    svg += drawNodeBlock(xOp, yOp, hOp, 'Laba Usaha', op, false, 'both');
-    let yOpSrc = yOp;
-    
-    if (finAdj > 0) {
-      const hFin = Math.max(4, finAdj * hScale);
-      const yFinDst = yOp - hFin - 40;
-      svg += drawLink(xOp + nodeW, yOpSrc, xEbt, yFinDst, hFin, hFin, true, 'Beban Keuangan / Non-Op');
-      svg += drawNodeEdge(xEbt - 12, yFinDst, hFin, true);
-      svg += drawSideText(xEbt, yFinDst + Math.max(4, hFin)/2, 'Beban Keuangan', finAdj, 'right', true, true);
-      yOpSrc += hFin;
-    }
+  // Link to Operating Profit / Loss (Laba Usaha or Rugi Usaha)
+  svg += drawLink(xGp + nodeW, yGpSrc, xOp, yOp, hOp, hOp, isOpNeg, opLabel, op);
 
-    // Check for Finance & Non-Operating Income
-    const calcEbtExpected = op - (finAdj > 0 ? finAdj : 0);
-    const finInc = ebt > calcEbtExpected + 1 ? (ebt - calcEbtExpected) : 0;
-
-    svg += drawLink(xOp + nodeW, yOpSrc, xEbt, yEbt, hEbt, hEbt, false, 'Laba Sebelum Pajak');
-
-    // Draw Finance & Non-Operating Income entering Laba Sebelum Pajak from bottom left
-    if (finInc > 0) {
-      const hFinInc = Math.max(4, finInc * hScale);
-      const yFinIncSrc = yEbt + hEbt + 40;
-      const xFinIncSrc = xEbt - gap;
-      svg += drawSideText(xFinIncSrc, yFinIncSrc + Math.max(4, hFinInc)/2, 'Pendapatan Keuangan & Non-Op', finInc, 'left', false, true);
-      svg += drawLink(xFinIncSrc, yFinIncSrc, xEbt, yEbt + hEbt, hFinInc, hFinInc, false, 'Pendapatan Keuangan & Non-Op');
-      svg += drawNodeEdge(xFinIncSrc, yFinIncSrc, hFinInc, false);
-    }
+  // Check for Other Operating Income (if op > gp - sellEx - gaEx)
+  const calcOpExpected = gp - sellEx - gaEx;
+  const otherOpInc = op > calcOpExpected + 1 ? (op - calcOpExpected) : 0;
+  if (otherOpInc > 0) {
+    const hOtherOp = Math.max(4, otherOpInc * hScale);
+    const yOtherOpSrc = yOp + hOp + 40;
+    const xOtherOpSrc = xOp - gap;
+    svg += drawSideText(xOtherOpSrc, yOtherOpSrc + Math.max(4, hOtherOp)/2, 'Pendapatan Operasi Lain', otherOpInc, 'left', false, true);
+    svg += drawLink(xOtherOpSrc, yOtherOpSrc, xOp, yOp + hOp, hOtherOp, hOtherOp, false, 'Pendapatan Operasi Lain', otherOpInc);
+    svg += drawNodeEdge(xOtherOpSrc, yOtherOpSrc, hOtherOp, false);
   }
 
-  // 5. Draw Laba Sebelum Pajak Node & Tax Output
-  if (ebt > 0) {
-    svg += drawNodeBlock(xEbt, yEbt, hEbt, 'Laba Sebelum Pajak', ebt, false, 'both');
-    let yEbtSrc = yEbt;
-
-    if (tax > 0) {
-      const hTax = Math.max(4, tax * hScale);
-      const yTaxDst = yEbt - hTax - 40;
-      svg += drawLink(xEbt + nodeW, yEbtSrc, xNi, yTaxDst, hTax, hTax, true, 'Pajak Penghasilan');
-      svg += drawNodeEdge(xNi - 12, yTaxDst, hTax, true);
-      svg += drawSideText(xNi, yTaxDst + Math.max(4, hTax)/2, 'Pajak Penghasilan', tax, 'right', true, true);
-      yEbtSrc += hTax;
-    }
-
-    svg += drawLink(xEbt + nodeW, yEbtSrc, xNi, yNi, hNi, hNi, false, 'Laba Bersih');
+  // 4. Draw Laba/Rugi Usaha Node & Financial Expenses / Finance Income
+  svg += drawNodeBlock(xOp, yOp, hOp, opLabel, op, isOpNeg, 'both');
+  let yOpSrc = yOp;
+  
+  if (finAdj > 0) {
+    const hFin = Math.max(4, finAdj * hScale);
+    const yFinDst = yOp - hFin - 40;
+    svg += drawLink(xOp + nodeW, yOpSrc, xEbt, yFinDst, hFin, hFin, true, 'Beban Keuangan / Non-Op', finAdj);
+    svg += drawNodeEdge(xEbt - 12, yFinDst, hFin, true);
+    svg += drawSideText(xEbt, yFinDst + Math.max(4, hFin)/2, 'Beban Keuangan', finAdj, 'right', true, true);
+    yOpSrc += hFin;
   }
 
-  // 6. Draw Laba Bersih Node & Card at Bottom Right
-  if (ni > 0) {
-    svg += drawNodeBlock(xNi, yNi, hNi, 'Laba Bersih', ni, false, 'left');
+  // Check for Finance & Non-Operating Income
+  const calcEbtExpected = op - (finAdj > 0 ? finAdj : 0);
+  const finInc = ebt > calcEbtExpected + 1 ? (ebt - calcEbtExpected) : 0;
+
+  // Link from Operating to EBT
+  svg += drawLink(xOp + nodeW, yOpSrc, xEbt, yEbt, hEbt, hEbt, isEbtNeg, ebtLabel, ebt);
+
+  // Draw Finance & Non-Operating Income entering EBT from bottom left
+  if (finInc > 0) {
+    const hFinInc = Math.max(4, finInc * hScale);
+    const yFinIncSrc = yEbt + hEbt + 40;
+    const xFinIncSrc = xEbt - gap;
+    svg += drawSideText(xFinIncSrc, yFinIncSrc + Math.max(4, hFinInc)/2, 'Pendapatan Keuangan & Non-Op', finInc, 'left', false, true);
+    svg += drawLink(xFinIncSrc, yFinIncSrc, xEbt, yEbt + hEbt, hFinInc, hFinInc, false, 'Pendapatan Keuangan & Non-Op', finInc);
+    svg += drawNodeEdge(xFinIncSrc, yFinIncSrc, hFinInc, false);
   }
+
+  // 5. Draw Laba/Rugi Sebelum Pajak Node & Tax Output
+  svg += drawNodeBlock(xEbt, yEbt, hEbt, ebtLabel, ebt, isEbtNeg, 'both');
+  let yEbtSrc = yEbt;
+
+  if (tax > 0) {
+    const hTax = Math.max(4, tax * hScale);
+    const yTaxDst = yEbt - hTax - 40;
+    svg += drawLink(xEbt + nodeW, yEbtSrc, xNi, yTaxDst, hTax, hTax, true, 'Pajak Penghasilan', tax);
+    svg += drawNodeEdge(xNi - 12, yTaxDst, hTax, true);
+    svg += drawSideText(xNi, yTaxDst + Math.max(4, hTax)/2, 'Pajak Penghasilan', tax, 'right', true, true);
+    yEbtSrc += hTax;
+  }
+
+  // Link from EBT to Net Income / Loss
+  svg += drawLink(xEbt + nodeW, yEbtSrc, xNi, yNi, hNi, hNi, isNiNeg, niLabel, ni);
+
+  // 6. Draw Laba/Rugi Bersih Node & Card at Bottom Right
+  svg += drawNodeBlock(xNi, yNi, hNi, niLabel, ni, isNiNeg, 'left');
 
   svg += `</svg>`;
   container.innerHTML = svg;
