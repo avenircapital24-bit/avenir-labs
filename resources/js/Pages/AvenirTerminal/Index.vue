@@ -260,9 +260,12 @@ function initTerminalApp(loadScriptFn) {
             document.head.appendChild(s);
         }));
 
-        const vCache = Date.now();
-        fetchScript(`/js/avenir-terminal-data.js?v=${vCache}`, 'avenir-terminal-data-script')
-            .then(() => fetchScript(`/js/avenir-terminal-engine.js?v=${vCache}`, 'avenir-terminal-engine-script'))
+        // Cache window 30 menit agar browser memanfaatkan memory/disk cache saat navigasi antar tab
+        const vCache = Math.floor(Date.now() / (1000 * 60 * 30));
+        Promise.all([
+            fetchScript(`/js/avenir-terminal-data.js?v=${vCache}`, 'avenir-terminal-data-script'),
+            fetchScript(`/js/avenir-terminal-engine.js?v=${vCache}`, 'avenir-terminal-engine-script')
+        ])
             .then(() => {
                 setTimeout(() => {
                     if (typeof window['bootTerminal'] === 'function') {

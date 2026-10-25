@@ -37,7 +37,7 @@ function formatDate(dateStr) {
                             <!-- Ticker Info -->
                             <div class="md:w-32 flex-shrink-0">
                                 <Link 
-                                    :href="route('emiten.show', brief.disclosure.ticker.symbol)"
+                                    :href="'/desk-brief/terminal?symbol=' + brief.disclosure.ticker.symbol"
                                     class="inline-block px-4 py-2 bg-emerald-900/20 text-emerald-400 border border-emerald-800/40 rounded-xl text-lg font-black hover:bg-emerald-900/40 transition-colors"
                                 >
                                     {{ brief.disclosure.ticker.symbol }}
@@ -92,7 +92,7 @@ function formatDate(dateStr) {
                                         Sumber: IDX/Emiten <ChevronRight class="w-3 h-3" />
                                     </a>
                                     <Link 
-                                        :href="route('emiten.show', brief.disclosure.ticker.symbol)"
+                                        :href="'/desk-brief/terminal?symbol=' + brief.disclosure.ticker.symbol"
                                         class="text-xs font-bold text-emerald-500 hover:underline"
                                     >
                                         Lihat Analisis Lengkap &rarr;

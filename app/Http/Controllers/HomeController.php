@@ -237,7 +237,7 @@ class HomeController extends Controller
         if (!$research) {
             $ticker = Ticker::where('symbol', strtoupper($slug))->first();
             if ($ticker) {
-                return redirect()->route('emiten.show', ['symbol' => $ticker->symbol], 301);
+                return redirect()->to('/desk-brief/terminal?symbol=' . urlencode($ticker->symbol), 301);
             }
 
             $article = Article::where('slug', $slug)->where('status', 'published')->first();
@@ -515,10 +515,10 @@ class HomeController extends Controller
                 return redirect()->route('katalog.detail', ['slug' => $research->slug], 301);
             }
 
-            // Fallback 2: Cek apakah slug ini kode Ticker Emiten (e.g. /artikel/dewa -> /emiten/DEWA)
+            // Fallback 2: Cek apakah slug ini kode Ticker Emiten (e.g. /artikel/dewa -> /desk-brief/terminal?symbol=DEWA)
             $ticker = Ticker::where('symbol', strtoupper($slug))->first();
             if ($ticker) {
-                return redirect()->route('emiten.show', ['symbol' => $ticker->symbol], 301);
+                return redirect()->to('/desk-brief/terminal?symbol=' . urlencode($ticker->symbol), 301);
             }
 
             // Fallback 3: Cek apakah slug ini sebenarnya News
@@ -915,7 +915,7 @@ class HomeController extends Controller
 
             $ticker = Ticker::where('symbol', strtoupper($slug))->first();
             if ($ticker) {
-                return redirect()->route('emiten.show', ['symbol' => $ticker->symbol], 301);
+                return redirect()->to('/desk-brief/terminal?symbol=' . urlencode($ticker->symbol), 301);
             }
 
             abort(404);

@@ -18,29 +18,35 @@ class WatchlistController extends Controller
     public function index(Request $request): Response
     {
         $jsonPath = storage_path('app/watchlist_latest.json');
-        
-        $data = null;
-        if (File::exists($jsonPath)) {
-            $data = json_decode(File::get($jsonPath), true);
-        }
-
-        if (!$data) {
-            $data = $this->getMockWatchlistData();
-        }
-
         $requestedDate = $request->query('date');
-        if ($requestedDate && isset($data['history'][$requestedDate])) {
-            $historyData = $data['history'][$requestedDate];
-            $historyData['days'] = $data['days'] ?? array_keys($data['history'] ?? []);
-            $data = $historyData;
-        }
+        $mtime = File::exists($jsonPath) ? File::lastModified($jsonPath) : 0;
+        $cacheKey = "watchlist_processed_v2_{$mtime}_" . ($requestedDate ?? 'latest');
 
-        // Hapus kamus history raksasa agar payload Inertia ringan (<300 KB) & lolos limit history.state Firefox
-        unset($data['history']);
+        $data = \Illuminate\Support\Facades\Cache::remember($cacheKey, 3600, function () use ($jsonPath, $requestedDate) {
+            $data = null;
+            if (File::exists($jsonPath)) {
+                $data = json_decode(File::get($jsonPath), true);
+            }
 
-        $this->ensureConsensusData($data);
-        $this->ensureKinerjaKonsensusData($data);
-        $this->attachLogosToWatchlist($data);
+            if (!$data) {
+                $data = $this->getMockWatchlistData();
+            }
+
+            if ($requestedDate && isset($data['history'][$requestedDate])) {
+                $historyData = $data['history'][$requestedDate];
+                $historyData['days'] = $data['days'] ?? array_keys($data['history'] ?? []);
+                $data = $historyData;
+            }
+
+            // Hapus kamus history raksasa agar payload Inertia ringan (<300 KB) & lolos limit history.state Firefox
+            unset($data['history']);
+
+            $this->ensureConsensusData($data);
+            $this->ensureKinerjaKonsensusData($data);
+            $this->attachLogosToWatchlist($data);
+
+            return $data;
+        });
 
         return Inertia::render('V2/Watchlist', [
             'watchlist' => $data,

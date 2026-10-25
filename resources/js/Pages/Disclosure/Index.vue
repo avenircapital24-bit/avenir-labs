@@ -36,7 +36,7 @@ const props = defineProps({
                                 <!-- Ticker & Date -->
                                 <div class="md:w-32 flex-shrink-0">
                                     <Link 
-                                        :href="route('emiten.show', disclosure.ticker.symbol)"
+                                        :href="'/desk-brief/terminal?symbol=' + disclosure.ticker.symbol"
                                         class="inline-block px-4 py-2 bg-emerald-900/20 text-emerald-400 border border-emerald-800/40 rounded-xl text-lg font-black hover:bg-emerald-900/40 transition-colors"
                                     >
                                         {{ disclosure.ticker.symbol }}
@@ -80,7 +80,7 @@ const props = defineProps({
                                             </a>
                                         </div>
                                         <Link 
-                                            :href="route('emiten.show', disclosure.ticker.symbol)"
+                                            :href="'/desk-brief/terminal?symbol=' + disclosure.ticker.symbol"
                                             class="text-xs font-bold text-emerald-500 flex items-center gap-1 hover:underline"
                                         >
                                             Analisis & Brief <ChevronRight class="w-3.5 h-3.5" />

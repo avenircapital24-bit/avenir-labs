@@ -398,10 +398,10 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
           <section class="border-t-4 border-brand-ink py-6">
             <div class="flex items-baseline justify-between gap-3">
               <h2 class="text-xl font-black tracking-[-0.03em]">Dalam Pantauan</h2>
-              <Link href="/market" class="text-xs font-bold text-brand-emerald hover:underline">Buka market</Link>
+              <Link href="/desk-brief/terminal" class="text-xs font-bold text-brand-emerald hover:underline">Buka terminal</Link>
             </div>
             <div class="mt-3 divide-y divide-brand-border">
-              <a v-for="item in watchlistNews" :key="item.ticker" :href="item.source_url || (item.slug ? `/news/${item.slug}` : '/market')" class="grid grid-cols-[48px_1fr] gap-3 py-3 hover:text-brand-emerald">
+              <a v-for="item in watchlistNews" :key="item.ticker" :href="item.source_url || (item.slug ? `/news/${item.slug}` : `/desk-brief/terminal?symbol=${item.ticker}`)" class="grid grid-cols-[48px_1fr] gap-3 py-3 hover:text-brand-emerald">
                 <strong class="font-mono text-xs">{{ item.ticker }}</strong>
                 <span class="text-[13px] leading-5">{{ cleanCopy(item.title) }}</span>
               </a>
@@ -411,7 +411,7 @@ const setTab = (tab) => { activeTab.value = tab; visibleCount.value = 10; };
           <section v-if="trendingTickers.length" class="border-t-4 border-brand-ink py-6">
             <h2 class="text-xl font-black tracking-[-0.03em]">Ticker Ramai</h2>
             <div class="mt-4 flex flex-wrap gap-x-4 gap-y-2">
-              <Link v-for="ticker in trendingTickers" :key="ticker" :href="`/market?search=${ticker}`" class="font-mono text-xs font-bold text-brand-emerald hover:underline">{{ ticker }}</Link>
+              <Link v-for="ticker in trendingTickers" :key="ticker" :href="`/desk-brief/terminal?symbol=${ticker}`" class="font-mono text-xs font-bold text-brand-emerald hover:underline">{{ ticker }}</Link>
             </div>
           </section>
         </aside>

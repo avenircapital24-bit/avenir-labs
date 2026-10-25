@@ -49,23 +49,23 @@ Route::get('/news', [HomeController::class, 'news'])->name('news');
 Route::get('/news/{slug}', [HomeController::class, 'newsDetail'])->name('news.detail');
 Route::get('/api/market-chart/{symbol}', [HomeController::class, 'marketChartApi'])->name('api.market-chart');
 Route::get('/api/emiten/{symbol}/financials', [\App\Http\Controllers\DeskBriefController::class, 'emitenFinancials'])->name('api.emiten.financials');
-// Legacy /market URL 301 Redirect to Public Emiten Hub
+// Legacy /market URL 301 Redirect to Avenir Terminal
 Route::get('/market', function (\Illuminate\Http\Request $request) {
     $sym = $request->query('search', $request->query('symbol', $request->query('s', $request->query('ticker', $request->query('code', $request->query('q', ''))))));
     $sym = strtoupper(trim((string)$sym));
     if (!empty($sym)) {
-        return redirect()->route('emiten.show', ['symbol' => $sym], 301);
+        return redirect()->to('/desk-brief/terminal?symbol=' . urlencode($sym), 301);
     }
-    return redirect()->route('emiten.index', [], 301);
+    return redirect()->to('/desk-brief/terminal', 301);
 })->name('market.redirect');
 
 Route::get('/market/{symbol}', function (\Illuminate\Http\Request $request, $symbol) {
     $sym = $symbol ?: $request->query('search', $request->query('symbol', $request->query('s', $request->query('ticker', $request->query('code', $request->query('q', ''))))));
     $sym = strtoupper(trim((string)$sym));
     if (!empty($sym)) {
-        return redirect()->route('emiten.show', ['symbol' => $sym], 301);
+        return redirect()->to('/desk-brief/terminal?symbol=' . urlencode($sym), 301);
     }
-    return redirect()->route('emiten.index', [], 301);
+    return redirect()->to('/desk-brief/terminal', 301);
 })->name('market.symbol.redirect');
 
 Route::get('/avenir-terminal', [\App\Http\Controllers\DeskBriefController::class, 'terminal'])
@@ -209,7 +209,10 @@ Route::get('/api/proxy-image', function (\Illuminate\Http\Request $request) {
 
 // Deprecated Market Hub Routes
 Route::get('/emiten', [\App\Http\Controllers\EmitenHubController::class, 'index'])->name('emiten.index');
-Route::get('/emiten/{symbol}', [\App\Http\Controllers\EmitenHubController::class, 'show'])->name('emiten.show');
+Route::get('/emiten/{symbol}', function (\Illuminate\Http\Request $request, $symbol) {
+    $sym = strtoupper(trim((string)$symbol));
+    return redirect()->to('/desk-brief/terminal?symbol=' . urlencode($sym), 301);
+})->name('emiten.show');
 Route::get('/ki-brief', [\App\Http\Controllers\KIBriefController::class, 'index'])->name('ki-brief.index');
 Route::get('/disclosure-radar', [\App\Http\Controllers\DisclosureController::class, 'index'])->name('disclosure.index');
 
