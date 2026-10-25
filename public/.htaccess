@@ -64,6 +64,8 @@
         Header set Cache-Control "public, max-age=3600, stale-while-revalidate=86400"
     </FilesMatch>
     <FilesMatch "avenir-terminal-.*\.js$">
-        Header set Cache-Control "public, max-age=1800, stale-while-revalidate=86400"
+        Header set Cache-Control "no-cache, no-store, must-revalidate"
+        Header set Pragma "no-cache"
+        Header set Expires "0"
     </FilesMatch>
 </IfModule>
