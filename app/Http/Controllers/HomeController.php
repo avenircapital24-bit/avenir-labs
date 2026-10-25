@@ -7,6 +7,7 @@ use Inertia\Inertia;
 use App\Models\Research;
 use App\Models\Article;
 use App\Models\News;
+use App\Models\Ticker;
 
 class HomeController extends Controller
 {
@@ -234,6 +235,16 @@ class HomeController extends Controller
         }
 
         if (!$research) {
+            $ticker = Ticker::where('symbol', strtoupper($slug))->first();
+            if ($ticker) {
+                return redirect()->route('emiten.show', ['symbol' => $ticker->symbol], 301);
+            }
+
+            $article = Article::where('slug', $slug)->where('status', 'published')->first();
+            if ($article) {
+                return redirect()->route('artikel.detail', ['slug' => $article->slug], 301);
+            }
+
             abort(404);
         }
 
@@ -496,6 +507,26 @@ class HomeController extends Controller
         }
 
         if (!$article) {
+            // Fallback 1: Cek apakah slug ini sebenarnya Research di katalog (e.g. /artikel/dewa -> /katalog/dewa)
+            $research = Research::where('slug', $slug)
+                ->orWhere('ticker', strtoupper($slug))
+                ->first();
+            if ($research && !empty($research->slug)) {
+                return redirect()->route('katalog.detail', ['slug' => $research->slug], 301);
+            }
+
+            // Fallback 2: Cek apakah slug ini kode Ticker Emiten (e.g. /artikel/dewa -> /emiten/DEWA)
+            $ticker = Ticker::where('symbol', strtoupper($slug))->first();
+            if ($ticker) {
+                return redirect()->route('emiten.show', ['symbol' => $ticker->symbol], 301);
+            }
+
+            // Fallback 3: Cek apakah slug ini sebenarnya News
+            $news = News::where('slug', $slug)->where('status', 'published')->first();
+            if ($news) {
+                return redirect()->route('news.detail', ['slug' => $news->slug], 301);
+            }
+
             abort(404);
         }
 
@@ -872,6 +903,21 @@ class HomeController extends Controller
         }
 
         if (!$news) {
+            $article = Article::where('slug', $slug)->where('status', 'published')->first();
+            if ($article) {
+                return redirect()->route('artikel.detail', ['slug' => $article->slug], 301);
+            }
+
+            $research = Research::where('slug', $slug)->first();
+            if ($research && !empty($research->slug)) {
+                return redirect()->route('katalog.detail', ['slug' => $research->slug], 301);
+            }
+
+            $ticker = Ticker::where('symbol', strtoupper($slug))->first();
+            if ($ticker) {
+                return redirect()->route('emiten.show', ['symbol' => $ticker->symbol], 301);
+            }
+
             abort(404);
         }
 

@@ -16,7 +16,6 @@ Disallow: /*?category=*
 Disallow: /*?sort=*
 Disallow: /desk-brief/
 Disallow: /avenir-terminal
-Disallow: /market
 Disallow: /bookmarks
 Disallow: /tersimpan
 

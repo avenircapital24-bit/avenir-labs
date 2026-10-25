@@ -83,6 +83,7 @@ class SitemapController extends Controller
     {
         $staticPages = [
             ['loc' => $baseUrl . '/',                  'changefreq' => 'daily',   'priority' => '1.0'],
+            ['loc' => $baseUrl . '/emiten',             'changefreq' => 'daily',   'priority' => '0.9'],
             ['loc' => $baseUrl . '/artikel',            'changefreq' => 'daily',   'priority' => '0.9'],
             ['loc' => $baseUrl . '/news',               'changefreq' => 'daily',   'priority' => '0.9'],
             ['loc' => $baseUrl . '/katalog',            'changefreq' => 'weekly',  'priority' => '0.8'],
@@ -116,10 +117,13 @@ class SitemapController extends Controller
             $xml .= $this->urlEntry($page['loc'], now()->toAtomString(), $page['changefreq'], $page['priority']);
         }
 
+        $seenResearchSlugs = [];
         foreach ($researches as $research) {
             if (empty($research->slug)) continue;
-            // Reject legacy slugs ending in 13-char hex hash that redirect
-            if (preg_match('/-[a-f0-9]{13}$/', $research->slug)) continue;
+            // Reject legacy slugs ending in hex hash (e.g. -652a1b2c3d4e5) that redirect
+            if (preg_match('/-[a-f0-9]{8,}$/', $research->slug)) continue;
+            if (isset($seenResearchSlugs[$research->slug])) continue;
+            $seenResearchSlugs[$research->slug] = true;
 
             $lastmod = $research->updated_at ? $research->updated_at->toAtomString() : now()->toAtomString();
             $xml .= $this->urlEntry($baseUrl . '/katalog/' . $research->slug, $lastmod, 'monthly', '0.7');
@@ -154,10 +158,13 @@ class SitemapController extends Controller
         $xml  = '<?xml version="1.0" encoding="UTF-8"?>' . PHP_EOL;
         $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . PHP_EOL;
 
+        $seenArticleSlugs = [];
         foreach ($articles as $article) {
             if (empty($article->slug)) continue;
             // Skip duplicate slugs with numerical suffix (-2, -3) that return 301 redirects
             if (preg_match('/-\d+$/', $article->slug)) continue;
+            if (isset($seenArticleSlugs[$article->slug])) continue;
+            $seenArticleSlugs[$article->slug] = true;
 
             $lastmod = $article->updated_at
                 ? $article->updated_at->toAtomString()
@@ -184,22 +191,37 @@ class SitemapController extends Controller
             ->whereNotNull('slug')
             ->where('slug', '!=', '')
             ->where(function ($query) {
-                // Only include in-house editorial news, paid news, or substantial articles (> 350 chars)
+                // Pre-filter: hanya berita in-house, premium, atau konten yang ada isinya
                 $query->whereNotNull('author_id')
                     ->orWhere('is_paid', 1)
-                    ->orWhereRaw('LENGTH(content) >= 350');
+                    ->orWhereRaw('LENGTH(content) >= 300');
             })
             ->latest('published_at')
-            ->limit(500)
-            ->get();
+            ->limit(700)
+            ->get()
+            ->filter(function ($news) {
+                if (empty($news->slug) || preg_match('/-\d+$/', $news->slug)) {
+                    return false;
+                }
+
+                // Wajib lolos aturan indexing (TIDAK BOLEH thin content yang ber-noindex masuk ke sitemap)
+                $rawContent = (string) ($news->content ?? '');
+                $cleanText = trim(strip_tags($rawContent));
+                $isThin = empty($news->author_id) && ! $news->is_paid && mb_strlen($cleanText) < 300;
+
+                return ! $isThin;
+            })
+            ->values()
+            ->take(500);
 
         $xml  = '<?xml version="1.0" encoding="UTF-8"?>' . PHP_EOL;
         $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . PHP_EOL;
 
+        $seenNewsSlugs = [];
         foreach ($newsItems as $news) {
             if (empty($news->slug)) continue;
-            // Skip duplicate slugs with numerical suffix (-2, -3) that return 301 redirects
-            if (preg_match('/-\d+$/', $news->slug)) continue;
+            if (isset($seenNewsSlugs[$news->slug])) continue;
+            $seenNewsSlugs[$news->slug] = true;
 
             $lastmod = $news->updated_at
                 ? $news->updated_at->toAtomString()
