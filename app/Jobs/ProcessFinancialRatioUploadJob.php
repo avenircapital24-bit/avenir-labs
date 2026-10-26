@@ -55,7 +55,7 @@ class ProcessFinancialRatioUploadJob implements ShouldQueue
                         'log_message'   => "Berhasil memproses Laporan Keuangan XBRL IDX emiten {$parseResult['ticker']} ({$parseResult['year']} {$parseResult['quarter']}).",
                     ]);
                     
-                    RebuildTerminalDataJob::dispatch('financial_ratio_upload');
+                    RebuildTerminalDataJob::dispatch('financial_ratio_upload', $parseResult['ticker'] ?? null);
                     return;
                 } else {
                     Log::warning("IdxFinancialParserService fallback to standard import for {$this->filename}: " . ($parseResult['message'] ?? 'Unknown error'));

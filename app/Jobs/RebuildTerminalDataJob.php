@@ -21,17 +21,28 @@ class RebuildTerminalDataJob implements ShouldQueue
     public int $tries = 1;
 
     public string $triggeredBy;
+    public ?string $ticker;
 
-    public function __construct(string $triggeredBy = 'upload')
+    public function __construct(string $triggeredBy = 'upload', ?string $ticker = null)
     {
         $this->triggeredBy = $triggeredBy;
+        $this->ticker = $ticker ? strtoupper(trim($ticker)) : null;
+
+        // Auto-extract ticker if triggeredBy like sectors_sync_BBCA
+        if (!$this->ticker && str_starts_with($triggeredBy, 'sectors_sync_') && $triggeredBy !== 'sectors_sync_batch') {
+            $candidate = str_replace('sectors_sync_', '', $triggeredBy);
+            if (strlen($candidate) >= 4 && strlen($candidate) <= 6 && ctype_alpha($candidate)) {
+                $this->ticker = strtoupper($candidate);
+            }
+        }
+
         // Pakai queue 'default', tidak butuh queue khusus
         $this->onQueue('default');
     }
 
     public function handle(): void
     {
-        Log::info("RebuildTerminalDataJob: mulai rebuild terminal data (trigger: {$this->triggeredBy})");
+        Log::info("RebuildTerminalDataJob: mulai rebuild terminal data (trigger: {$this->triggeredBy}" . ($this->ticker ? ", ticker: {$this->ticker}" : "") . ")");
 
         try {
             // set_time_limit agar PHP CLI tidak kena timeout OS
@@ -39,10 +50,22 @@ class RebuildTerminalDataJob implements ShouldQueue
                 set_time_limit(0);
             }
 
-            Artisan::call('watchlist:calculate');
-            Artisan::call('terminal:build-data');
+            // Jika trigger adalah upload laporan keuangan/sync ticker spesifik, JANGAN jalankan watchlist:calculate
+            // dan HANYA rebuild terminal data untuk ticker bersangkutan agar cepat & hemat memori.
+            if ($this->ticker) {
+                Artisan::call('terminal:build-data', [
+                    '--ticker' => $this->ticker,
+                ]);
+            } else {
+                // Untuk trigger batch atau upload ringkasan saham massal:
+                // Hanya jalankan watchlist jika dipicu upload harga pasar (ringkasan_saham_upload / eod)
+                if (in_array($this->triggeredBy, ['ringkasan_saham_upload', 'eod_upload', 'foreign_flow_upload'])) {
+                    Artisan::call('watchlist:calculate');
+                }
+                Artisan::call('terminal:build-data');
+            }
 
-            Log::info('RebuildTerminalDataJob: selesai sukses.');
+            Log::info("RebuildTerminalDataJob: selesai sukses (trigger: {$this->triggeredBy}).");
         } catch (\Throwable $e) {
             Log::error('RebuildTerminalDataJob: gagal — ' . $e->getMessage());
             // Tidak re-throw agar job tidak masuk failed_jobs berulang
