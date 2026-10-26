@@ -4,13 +4,14 @@ namespace App\Jobs;
 
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Log;
 
-class RebuildTerminalDataJob implements ShouldQueue
+class RebuildTerminalDataJob implements ShouldQueue, ShouldBeUnique
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
@@ -20,8 +21,16 @@ class RebuildTerminalDataJob implements ShouldQueue
     /** Jangan retry jika gagal, biar tidak tumpuk antrian */
     public int $tries = 1;
 
+    /** Durasi lock unik (detik) agar upload bertubi-tubi tidak menumpuk job duplikat */
+    public int $uniqueFor = 180;
+
     public string $triggeredBy;
     public ?string $ticker;
+
+    public function uniqueId(): string
+    {
+        return $this->ticker ? "rebuild_terminal_{$this->ticker}" : "rebuild_terminal_global";
+    }
 
     public function __construct(string $triggeredBy = 'upload', ?string $ticker = null)
     {

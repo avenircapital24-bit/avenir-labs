@@ -255,7 +255,11 @@ class BuildTerminalDataCommand extends Command
         $cacheEpsPath = storage_path('app/cache_eps.json');
         $csvPath = storage_path('app/pe_sektor_harian.csv');
         $pyScript = base_path('scripts/python/generate_terminal_cache.py');
-        if (file_exists($pyScript)) {
+        $shouldRunPyCache = empty($targetTicker)
+            && in_array($targetTab, ['all', 'fundamental'])
+            && ($this->option('force') || !file_exists($cacheEpsPath) || !file_exists($csvPath));
+
+        if ($shouldRunPyCache && file_exists($pyScript)) {
             $this->info("Menjalankan skrip Python generate_terminal_cache.py...");
             @exec("python3 " . escapeshellarg($pyScript));
         }
