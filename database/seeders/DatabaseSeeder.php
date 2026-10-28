@@ -64,9 +64,6 @@ class DatabaseSeeder extends Seeder
 
             // === Seeder Broker Summary ===
             BrokerSummarySeeder::class,
-
-            // === Sinkronisasi Data Vercel HTML ===
-            VercelHtmlSeeder::class,
         ]);
     }
 }

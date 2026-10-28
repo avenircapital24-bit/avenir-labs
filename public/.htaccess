@@ -23,6 +23,31 @@
     RewriteCond %{REQUEST_URI} (.+)/$
     RewriteRule ^ %1 [L,R=301]
 
+    # 301 Redirect Legacy Vercel .html URLs to Modern Clean Routes
+    RewriteCond %{THE_REQUEST} /index\.html [NC]
+    RewriteRule ^index\.html$ / [R=301,L]
+
+    RewriteCond %{THE_REQUEST} /katalog\.html [NC]
+    RewriteRule ^katalog\.html$ /katalog [R=301,L]
+
+    RewriteCond %{THE_REQUEST} /katalog-3\.html [NC]
+    RewriteRule ^katalog-3\.html$ /katalog [R=301,L]
+
+    RewriteCond %{THE_REQUEST} /artikel\.html [NC]
+    RewriteRule ^artikel\.html$ /artikel [R=301,L]
+
+    RewriteCond %{THE_REQUEST} /news\.html [NC]
+    RewriteRule ^news\.html$ /news [R=301,L]
+
+    RewriteCond %{THE_REQUEST} /tentang\.html [NC]
+    RewriteRule ^tentang\.html$ /tentang [R=301,L]
+
+    RewriteCond %{THE_REQUEST} /mitra\.html [NC]
+    RewriteRule ^mitra\.html$ /mitra [R=301,L]
+
+    RewriteCond %{THE_REQUEST} /langganan\.html [NC]
+    RewriteRule ^langganan\.html$ /langganan [R=301,L]
+
     # Send Requests To Front Controller...
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_FILENAME} !-f

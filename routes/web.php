@@ -72,6 +72,37 @@ Route::get('/avenir-terminal', [\App\Http\Controllers\DeskBriefController::class
     ->middleware(['auth', 'verified', 'premium:terminal'])
     ->name('avenir-terminal');
 
+// Legacy Vercel .html 301 Redirects (User & Search Engine Protection)
+Route::get('/katalog.html', fn() => redirect('/katalog', 301))->name('legacy.katalog');
+Route::get('/katalog-3.html', fn() => redirect('/katalog', 301))->name('legacy.katalog3');
+Route::get('/artikel.html', fn() => redirect('/artikel', 301))->name('legacy.artikel');
+Route::get('/news.html', fn() => redirect('/news', 301))->name('legacy.news');
+Route::get('/index.html', fn() => redirect('/', 301))->name('legacy.index');
+Route::get('/home.html', fn() => redirect('/', 301))->name('legacy.home');
+Route::get('/tentang.html', fn() => redirect('/tentang', 301))->name('legacy.tentang');
+Route::get('/mitra.html', fn() => redirect('/mitra', 301))->name('legacy.mitra');
+Route::get('/langganan.html', fn() => redirect('/langganan', 301))->name('legacy.langganan');
+
+Route::get('/{slug}.html', function ($slug) {
+    $s = strtolower(trim($slug));
+    if (in_array($s, ['katalog', 'katalog-3'])) return redirect('/katalog', 301);
+    if ($s === 'artikel') return redirect('/artikel', 301);
+    if ($s === 'news') return redirect('/news', 301);
+    if (in_array($s, ['index', 'home'])) return redirect('/', 301);
+    if ($s === 'tentang') return redirect('/tentang', 301);
+    if ($s === 'mitra') return redirect('/mitra', 301);
+    if ($s === 'langganan') return redirect('/langganan', 301);
+
+    if (str_starts_with($s, 'news-')) {
+        return redirect('/news/' . substr($slug, 5), 301);
+    }
+    if (str_starts_with($s, 'artikel-')) {
+        return redirect('/artikel/' . substr($slug, 8), 301);
+    }
+
+    return redirect('/katalog/' . $slug, 301);
+})->where('slug', '[a-zA-Z0-9_\-]+')->name('legacy.html.wildcard');
+
 // Protected Routes (Memerlukan Login)
 Route::middleware(['auth'])->group(function () {
     // Katalog Riset Detail & Download

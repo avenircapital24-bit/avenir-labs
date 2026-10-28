@@ -546,7 +546,7 @@ class HomeController extends Controller
             $isUnlocked = $isSubscriber;
         }
 
-        $content = $this->getArticleContent($article->slug) ?? $article->content;
+        $content = $article->content;
 
         $isPaid = (bool) ($article->is_paid ?? false);
 
@@ -674,39 +674,6 @@ class HomeController extends Controller
                 ]);
     }
 
-    /**
-     * Read static HTML file for article content if exists.
-     */
-    private function getArticleContent($slug)
-    {
-        $filePath = storage_path("app/website/artikel-{$slug}.html");
-        if (!file_exists($filePath)) {
-            return null;
-        }
-
-        $html = file_get_contents($filePath);
-
-        $startToken = '<div class="guest-lock-content">';
-        $endToken = '<div class="guest-lock-overlay"';
-
-        $startPos = strpos($html, $startToken);
-        if ($startPos !== false) {
-            $startPos += strlen($startToken);
-            $endPos = strpos($html, $endToken, $startPos);
-            if ($endPos !== false) {
-                return trim(substr($html, $startPos, $endPos - $startPos));
-            }
-        }
-
-        // Fallback: search for <div class="art-page">
-        $startToken = '<div class="art-page">';
-        $startPos = strpos($html, $startToken);
-        if ($startPos !== false) {
-            return trim(substr($html, $startPos));
-        }
-
-        return null;
-    }
 
     /**
      * Truncate article body for non-authenticated guest users.
