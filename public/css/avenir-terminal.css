@@ -569,8 +569,14 @@ tbody tr:hover td{background:var(--panel-alt)}
 .sctag{font-size:9.5px;color:var(--text-dimmer)}
 .hb{border-radius:4px;padding:2px 7px;font-weight:600;color:#0a0b0d;display:inline-block;min-width:42px;text-align:center;font-family:var(--mono)}
 .stat-table,.rsk-stat{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px;white-space:normal}
-.stat-table th,.rsk-stat th{text-align:left;font-size:9.5px;letter-spacing:.08em;color:var(--text-dimmer);
+.stat-table th,.rsk-stat th{text-align:right;font-size:9.5px;letter-spacing:.08em;color:var(--text-dimmer);
   text-transform:uppercase;padding:6px 10px;border-bottom:1px solid var(--border);font-weight:500;background:transparent;position:static}
+
+/* Tambahkan baris ini agar kolom pertama (judul metrik) tetap rata kiri */
+.stat-table th:first-child,.rsk-stat th:first-child{text-align:left;}
+
+/* Tambahkan ini untuk mengantisipasi jika ada class .lt di header */
+.qt-table th.lt,.rsk-stat th.lt{text-align:left;}
 .stat-table td,.rsk-stat td{padding:8px 10px;border-bottom:1px solid var(--border-soft);text-align:right}
 .stat-table tr:last-child td,.rsk-stat tr:last-child td{border-bottom:none}
 .stat-table td.metric,.rsk-stat td.l{color:var(--text-dim);text-align:left}

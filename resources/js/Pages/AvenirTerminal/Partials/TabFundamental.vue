@@ -122,7 +122,7 @@ function showFullSummaryModal() {
 </script>
 
 <template>
-  <div class="view relative min-h-[400px] !grid grid-cols-1 lg:grid-cols-3 gap-4" id="v-financial">
+  <div class="view relative min-h-[400px] !grid grid-cols-1 lg:grid-cols-3 gap-4 items-start" id="v-financial">
     <!-- Fundamental Tab Skeleton Loader (Document Ready & Tab Load Overlay) -->
     <Transition name="fade">
       <div v-if="isTabLoading" class="fa-loader-wrapper absolute inset-0 z-30 p-5 space-y-5 bg-[#08120e]/95 border border-emerald-500/30 rounded-none backdrop-blur-lg shadow-2xl overflow-hidden min-h-[500px]">
@@ -209,7 +209,7 @@ function showFullSummaryModal() {
           <span class="ch-grp ft-tabs" id="isBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Per kuartal</button></span>
         </div>
         <div class="ft-head" id="isHead"></div>
-        <div class="rsk-cw h300"><canvas id="isChart"></canvas></div>
+        <div class="rsk-cw h-[280px]"><canvas id="isChart"></canvas></div>
         <div class="srcline" id="isNote"></div>
       </div>
 
@@ -228,31 +228,30 @@ function showFullSummaryModal() {
           <span class="ch-grp ft-tabs" id="bsTabs"><button data-m="comp" class="on">Aset vs Liabilitas</button><button data-m="eq">Ekuitas</button><button data-m="der">Rasio D/E</button></span>
         </div>
         <div class="ft-head" id="bsHead"></div>
-        <div class="rsk-cw h300"><canvas id="bsChart"></canvas></div>
+        <div class="rsk-cw h-[280px]"><canvas id="bsChart"></canvas></div>
         <div class="srcline" id="bsNote"></div>
       </div>
 
     <!-- ROW 2: Cash Flow & Financial Indicators -->
-    <!-- Cash Flow -->
+
+    <!-- Financial Indicators -->
     <div class="card">
       <div class="chd">
         <div class="chd-left">
           <div class="t">
-            Cash Flow
-            <button class="info-btn" @click="openCardInfo('Cash Flow', 'Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF).')" title="Klik untuk penjelasan">ⓘ</button>
+            Financial Indicators
+            <button class="info-btn" @click="openCardInfo('Financial Indicators', 'Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM.')" title="Klik untuk penjelasan">ⓘ</button>
           </div>
-          <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
+          <div class="h">basis TTM &middot; sumber IDX</div>
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
-        <span class="ch-grp ft-tabs" id="cfTabs"><button data-m="all" class="on">Operasi / Investasi / Pendanaan</button><button data-m="cfo">Arus kas operasi</button><button data-m="fcf">Free Cash Flow (FCF)</button></span>
-        <span class="ch-grp ft-tabs" id="cfBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Per kuartal</button></span>
+        <span class="ch-grp ft-tabs" id="ftTabs"><button data-m="eps" class="on">EPS</button><button data-m="roe">ROE</button><button data-m="roa">ROA</button><button data-m="npm_ttm">Net Margin</button><button data-m="pe">P/E</button><button data-m="pbv">P/BV</button></span>
       </div>
-      <div class="ft-head" id="cfHead"></div>
-      <div class="rsk-cw h300"><canvas id="cfChart"></canvas></div>
-      <div class="srcline" id="cfNote"></div>
+      <div class="ft-head" id="ftHead"></div>
+      <div class="rsk-cw h-[280px]"><canvas id="ftChart"></canvas></div>
+      <div class="srcline" id="ftNote"></div>
     </div>
-
     <!-- Pasar, Sektor & Sub-Sektor -->
     <div class="card lg:col-span-2">
       <div class="chd">
@@ -268,27 +267,28 @@ function showFullSummaryModal() {
         <span class="ch-grp ft-tabs" id="ixTabs"><button data-m="pe" class="on">P/E</button><button data-m="pbv">P/BV</button><button data-m="der">D/E</button><button data-m="eps">EPS</button><button data-m="bv">Book Value</button></span>
       </div>
       <div class="ft-head" id="ixHead"></div>
-      <div class="rsk-cw h300"><canvas id="ixChart"></canvas></div>
+      <div class="rsk-cw h-[300px]"><canvas id="ixChart"></canvas></div>
       <div class="srcline" id="ixNote"></div>
     </div>
-
-      <!-- Financial Indicators -->
+    
+    <!-- Cash Flow -->
     <div class="card lg:col-span-1">
       <div class="chd">
         <div class="chd-left">
           <div class="t">
-            Financial Indicators
-            <button class="info-btn" @click="openCardInfo('Financial Indicators', 'Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM.')" title="Klik untuk penjelasan">ⓘ</button>
+            Cash Flow
+            <button class="info-btn" @click="openCardInfo('Cash Flow', 'Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF).')" title="Klik untuk penjelasan">ⓘ</button>
           </div>
-          <div class="h">basis TTM &middot; sumber IDX</div>
+          <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
-        <span class="ch-grp ft-tabs" id="ftTabs"><button data-m="eps" class="on">EPS</button><button data-m="roe">ROE</button><button data-m="roa">ROA</button><button data-m="npm_ttm">Net Margin</button><button data-m="pe">P/E</button><button data-m="pbv">P/BV</button></span>
+        <span class="ch-grp ft-tabs" id="cfTabs"><button data-m="all" class="on">Operasi/Investasi/Pendanaan</button><button data-m="cfo">Arus Kas Operasi</button><button data-m="fcf">FCF</button></span>
+        <span class="ch-grp ft-tabs" id="cfBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Per kuartal</button></span>
       </div>
-      <div class="ft-head" id="ftHead"></div>
-      <div class="rsk-cw h300"><canvas id="ftChart"></canvas></div>
-      <div class="srcline" id="ftNote"></div>
+      <div class="ft-head" id="cfHead"></div>
+      <div class="rsk-cw h-[300px]"><canvas id="cfChart"></canvas></div>
+      <div class="srcline" id="cfNote"></div>
     </div>
 
     <!-- Valuasi & Nilai Intrinsik -->
@@ -308,9 +308,11 @@ function showFullSummaryModal() {
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
-          <span class="ch-grp ft-tabs" id="ivTabs"><button data-m="dcf" class="on">Arus Kas Diskonto</button><button data-m="rel">Pembanding Industri</button><button data-m="ddm">Diskonto Dividen</button></span>
+          <span class="ch-grp ft-tabs" id="ivTabs"><button data-m="dcf" class="on">Diskonto</button><button data-m="rel">Pembanding Industri</button><button data-m="ddm">Diskonto Dividen</button></span>
+        </div>        
+        <div style="overflow-x: auto; overflow-y: hidden;">
+          <div id="ivBody"></div>
         </div>
-        <div id="ivBody"></div>
         <div class="srcline" id="ivNote"></div>
       </div>
 
@@ -357,7 +359,7 @@ function showFullSummaryModal() {
             <span class="ch-grp ft-tabs" id="vlIndTabs"><button data-m="pe" class="on">P/E</button><button data-m="pb">P/BV</button><button data-m="ps">P/S</button></span>
             <span class="ch-grp ft-tabs" id="vlIndLevelTabs"><button data-lvl="sub" class="on">Sub Sektor</button><button data-lvl="sec">Sektor</button></span>
           </div>
-          <div class="vl-kpis" id="vlRank"></div>
+          <div class="vl-kpis" id="vlRank" style="grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));"></div>
           <div class="rsk-cw h300"><canvas id="vlScatter"></canvas></div>
           <div class="srcline" id="vlScatterNote"></div>
         </div>
@@ -376,7 +378,7 @@ function showFullSummaryModal() {
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3 max-w-full">
             <span class="ch-grp ft-tabs" id="vlGrowthPeriodTabs"><button data-p="1y">1Y</button><button data-p="3y">3Y</button><button data-p="5y">5Y</button><button data-p="all" class="on">Semua</button></span>
           </div>
-          <div class="vl-kpis" id="vlGrowth"></div>
+          <div class="vl-kpis" id="vlGrowth" style="grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));"></div>
           <div class="rsk-cw h280"><canvas id="vlGrowthChart"></canvas></div>
         </div>
 
@@ -407,8 +409,8 @@ function showFullSummaryModal() {
           </div>
         </div>
         <div id="snkHead" class="vl-kpis"></div>
-        <div id="sankeyChartContainer" class="w-full min-h-[340px] overflow-x-auto pb-2">
-          <div id="sankeyChart" class="min-w-[1450px] w-full min-h-[340px]"></div>
+        <div id="sankeyChartContainer" class="w-full min-h-[280px] overflow-x-auto pb-2">
+          <div id="sankeyChart" class="min-w-[1450px] w-full h-[280px]"></div>
         </div>
         <div class="srcline" id="snkNote"></div>
       </div>
