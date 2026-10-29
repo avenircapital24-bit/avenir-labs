@@ -979,9 +979,17 @@ function fetchRealFinancialsFor(code, callback) {
   fetch('/api/emiten/' + encodeURIComponent(code) + '/financials')
     .then(r => r.json())
     .then(data => {
-      if (data && data.quarterly && Array.isArray(data.quarterly) && data.quarterly.length > 0) {
+      let qListRaw = null;
+      if (data && data.quarterly) {
+        if (Array.isArray(data.quarterly)) {
+          qListRaw = data.quarterly;
+        } else if (typeof data.quarterly === 'object' && !data.quarterly.__PHP_Incomplete_Class_Name) {
+          qListRaw = Object.values(data.quarterly);
+        }
+      }
+      if (qListRaw && qListRaw.length > 0) {
         // Reverse array so time series is chronological (oldest to newest: 2021 -> 2026)
-        const qList = data.quarterly.slice().reverse();
+        const qList = qListRaw.slice().reverse();
         const labels = qList.map(q => (q.year || '2026') + ' ' + (q.quarter || 'Q1'));
         const rev = qList.map(q => q.revenue != null ? Number(q.revenue) : null);
         const op = qList.map(q => q.operating_profit != null ? Number(q.operating_profit) : null);
@@ -1033,6 +1041,9 @@ function fetchRealFinancialsFor(code, callback) {
         }
       }
       if (typeof _finCache !== 'undefined' && _finCache[code]) delete _finCache[code];
+      if (typeof window !== 'undefined' && window.FINDATA && window.FINDATA.fin && window.FINDATA.fin[code]) {
+        delete window.FINDATA.fin[code];
+      }
       if (typeof FCH !== 'undefined') {
         FCH.is = null; FCH.bs = null; FCH.cf = null; FCH.ft = null; FCH.ix = null;
         FCH._is = null; FCH._bs = null; FCH._cf = null; FCH._ft = null; FCH._ix = null;
@@ -3626,7 +3637,10 @@ function setEmiten(code){
     heroFor(code);
     loadChart(code);
     if(typeof fetchRealFinancialsFor==='function') {
-      fetchRealFinancialsFor(code);
+      fetchRealFinancialsFor(code, function() {
+        if(view==='financial') renderFinancial();
+        else if(view==='fs') if(typeof window.renderFs==='function') window.renderFs();
+      });
     }
     if(typeof fetchRealProfileOwnershipFor==='function') {
       fetchRealProfileOwnershipFor(code);

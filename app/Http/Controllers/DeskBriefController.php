@@ -176,7 +176,7 @@ class DeskBriefController extends Controller
     {
         $symbol = strtoupper(trim($symbol));
 
-        return Cache::remember("emiten_financials_{$symbol}", 3600, function () use ($symbol) {
+        $cachedData = Cache::remember("emiten_financials_{$symbol}", 3600, function () use ($symbol) {
             $annualRaw = DB::table('emiten_financials')
                 ->where('kode', $symbol)
                 ->where('period_type', 'Annual')
@@ -479,17 +479,30 @@ class DeskBriefController extends Controller
                 'name' => $stock->name ?? $symbol,
                 'sector' => $stock->sector ?? 'N/A',
                 'sub_industry' => $stock->sub_industry ?? 'N/A',
-                'annual' => $annual,
-                'quarterly' => $reconciledQuarterly->count() > 0 ? $reconciledQuarterly : $quarterly,
+                'annual' => $annual instanceof \Illuminate\Support\Collection ? $annual->values()->all() : (array)$annual,
+                'quarterly' => ($reconciledQuarterly->count() > 0 ? $reconciledQuarterly : $quarterly)->values()->all(),
             ];
         });
+
+        // Defensive check: Jika cache sebelumnya ter-serialize sebagai __PHP_Incomplete_Class_Name atau bukan array, bersihkan cache
+        if (
+            isset($cachedData['quarterly']) && (
+                $cachedData['quarterly'] instanceof \__PHP_Incomplete_Class_Name ||
+                !is_array($cachedData['quarterly'])
+            )
+        ) {
+            Cache::forget("emiten_financials_{$symbol}");
+            return $this->emitenFinancials($symbol);
+        }
+
+        return $cachedData;
     }
 
     public function emitenProfileOwnership(string $symbol)
     {
         $symbol = strtoupper(trim($symbol));
 
-        return Cache::remember("emiten_profile_ownership_{$symbol}", 3600, function () use ($symbol) {
+        $cachedData = Cache::remember("emiten_profile_ownership_{$symbol}", 3600, function () use ($symbol) {
             $stock = DB::table('master_stocks')->where('code', $symbol)->first();
 
             $manual = DB::table('ownership_manual_inputs')->where('ticker', $symbol)->first();
@@ -613,11 +626,13 @@ class DeskBriefController extends Controller
                     });
             }
 
+            $peersArr = $peers instanceof \Illuminate\Support\Collection ? $peers->values()->all() : (array)$peers;
+
             return [
                 'symbol' => $symbol,
                 'stock' => $stock,
                 'manualInput' => $manualData,
-                'peers' => $peers,
+                'peers' => $peersArr,
                 'ownership' => [
                     'asof' => $asof,
                     'holders' => $holders,
@@ -626,6 +641,18 @@ class DeskBriefController extends Controller
                 ],
             ];
         });
+
+        if (
+            isset($cachedData['peers']) && (
+                $cachedData['peers'] instanceof \__PHP_Incomplete_Class_Name ||
+                !is_array($cachedData['peers'])
+            )
+        ) {
+            Cache::forget("emiten_profile_ownership_{$symbol}");
+            return $this->emitenProfileOwnership($symbol);
+        }
+
+        return $cachedData;
     }
 
     public function index(Request $request, \App\Services\MarketIntelligence\DeltaEngine $deltaEngine)
