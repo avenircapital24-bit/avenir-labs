@@ -13028,12 +13028,14 @@ function drawValuation(code) {
 
       $('vlGrowth').innerHTML =
         `<div class="vl-kpi"><span class="k">Laba per saham (${yrsStr} thn)</span><span class="v" style="color:${eMul >= 1 ? C.grn : C.red}">${eMul >= 1 ? '+' : ''}${nf(eMul)}×</span></div>` +
-        `<div class="vl-kpi"><span class="k">Harga (${yrsStr} thn)</span><span class="v" style="color:${pMul >= 1 ? C.grn : C.red}">${pMul >= 1 ? '+' : ''}${nf(pMul)}×</span></div>` +
-        `<p class="vl-msg">${eMul > pMul * 1.05
-          ? 'Laba tumbuh lebih cepat daripada harga. Bila laba bertahan, ada ruang penilaian ulang ke atas.'
-          : pMul > eMul * 1.05
-            ? 'Harga naik lebih cepat daripada laba — kenaikannya berasal dari perluasan valuasi, bukan dari laba.'
-            : 'Harga dan laba bergerak seiring; valuasi relatif tidak berubah.'}</p>`;
+        `<div class="vl-kpi"><span class="k">Harga (${yrsStr} thn)</span><span class="v" style="color:${pMul >= 1 ? C.grn : C.red}">${pMul >= 1 ? '+' : ''}${nf(pMul)}×</span></div>`
+        //  +
+        // `<p class="vl-msg">${eMul > pMul * 1.05
+        //   ? 'Laba tumbuh lebih cepat daripada harga. Bila laba bertahan, ada ruang penilaian ulang ke atas.'
+        //   : pMul > eMul * 1.05
+        //     ? 'Harga naik lebih cepat daripada laba — kenaikannya berasal dari perluasan valuasi, bukan dari laba.'
+        //     : 'Harga dan laba bergerak seiring; valuasi relatif tidak berubah.'}</p>`
+            ;
 
       if (has && $('vlGrowthChart')) {
         let chartLabels = [];
