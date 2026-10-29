@@ -12219,7 +12219,7 @@ function drawValuation(code) {
       valStatus = 'Wajar';
       statusCol = '#d9b46c';
     } else if (M === 'pe' && cur != null) {
-      const refBench = (subLatestVal != null && subLatestVal > 0) ? subLatestVal : ((secLatestVal != null && secLatestVal > 0) ? secLatestVal : 12.0);
+      const refBench = (secLatestVal != null && secLatestVal > 0) ? secLatestVal : 12.0;
       if (cur <= 8.5 || cur <= refBench) {
         valStatus = 'Wajar';
         statusCol = '#d9b46c';
@@ -12235,10 +12235,9 @@ function drawValuation(code) {
 
   const mktLatestVal = (mktHist && mktHist.length > 0) ? (() => { for (let i = mktHist.length - 1; i >= 0; i--) if (mktHist[i] != null) return mktHist[i]; return null; })() : null;
 
-  const subLabel = tSubInd;
   const secLabel = (secName === 'Energy' || secName === 'Energi') ? 'Energi' : secName;
 
-  // Kembalikan blok 7 KPI dengan tampilan kartu rapi & responsif (mobile & desktop)
+  // Kembalikan blok 6 KPI dengan tampilan kartu rapi & responsif (mobile & desktop) tanpa sub-sektor
   if ($('vlHead')) {
     $('vlHead').style.display = '';
     const curDisplay = (M === 'pe' && isLoss)
@@ -12247,7 +12246,6 @@ function drawValuation(code) {
           ? '<span style="color:#ff5c72;font-weight:700;">Defisiensi Modal</span>' 
           : (curVal != null ? `<span style="color:#00f59b;font-weight:700;">${nf(curVal)}×</span>` : '—'));
     
-    const subValTxt = subLatestVal != null ? nf(subLatestVal) + '×' : '—';
     const secValTxt = secLatestVal != null ? nf(secLatestVal) + '×' : '—';
     const mktValTxt = mktLatestVal != null ? nf(mktLatestVal) + '×' : '—';
 
@@ -12256,7 +12254,6 @@ function drawValuation(code) {
       `<div class="vl-kpi"><span class="k">Status</span><span class="v" style="color:${statusCol};"><span style="display:inline-block;padding:1px 6px;border-radius:4px;background:${statusCol}18;border:1px solid ${statusCol}44;font-size:12px;line-height:1.4;">${valStatus}</span></span></div>` +
       `<div class="vl-kpi"><span class="k">Persentil</span><span class="v">${pctlVal == null ? '—' : pctlVal.toFixed(0) + '%'}</span></div>` +
       `<div class="vl-kpi"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:rgba(0,245,155,0.7);"></span>Kisaran Wajar</span><span class="v" style="color:#e2e8f0;">${band ? nf(band[0], 1) + '–' + nf(band[1], 1) + '×' : '—'}</span></div>` +
-      `<div class="vl-kpi" title="${subLabel}"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:#2dd4bf;box-shadow:0 0 5px #2dd4bf;"></span>${subLabel}</span><span class="v" style="color:#2dd4bf;">${subValTxt}</span></div>` +
       `<div class="vl-kpi" title="Sektor ${secLabel}"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:#c084fc;box-shadow:0 0 5px #c084fc;"></span>Sektor ${secLabel}</span><span class="v" style="color:#c084fc;">${secValTxt}</span></div>` +
       `<div class="vl-kpi" title="IHSG"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:#fbbf24;box-shadow:0 0 5px #fbbf24;"></span>IHSG</span><span class="v" style="color:#fbbf24;">${mktValTxt}</span></div>`;
   }
@@ -12438,11 +12435,12 @@ function drawValuation(code) {
         yAxisID: 'y',
         order: 2
       } : null,
-      smoothSubHist ? { 
-        label: subLabel + ' (kanan: ' + (subLatestVal != null ? nf(subLatestVal) + '×' : '—') + ')', 
-        data: smoothSubHist, 
-        borderColor: '#2dd4bf', // Sleek Mint / Teal (Sub-sektor peer)
-        borderWidth: 1.5, 
+      smoothSecHist ? { 
+        label: (isMobile ? secLabel : 'Sektor ' + secLabel) + ' (kanan: ' + (secLatestVal != null ? nf(secLatestVal) + '×' : '—') + ')', 
+        data: smoothSecHist, 
+        borderColor: '#c084fc', // Elegant Violet / Lavender (Sektor)
+        borderWidth: 1.4, 
+        borderDash: [5, 4],
         pointRadius: 0, 
         pointHoverRadius: 4,
         tension: 0.25, 
@@ -12451,25 +12449,11 @@ function drawValuation(code) {
         spanGaps: true,
         order: 3
       } : null,
-      smoothSecHist ? { 
-        label: (isMobile ? secLabel : 'Sektor ' + secLabel) + ' (kanan: ' + (secLatestVal != null ? nf(secLatestVal) + '×' : '—') + ')', 
-        data: smoothSecHist, 
-        borderColor: '#c084fc', // Elegant Violet / Lavender (Sektor)
-        borderWidth: 1.3, 
-        borderDash: [5, 4],
-        pointRadius: 0, 
-        pointHoverRadius: 4,
-        tension: 0.25, 
-        cubicInterpolationMode: 'monotone',
-        yAxisID: 'y1',
-        spanGaps: true,
-        order: 4
-      } : null,
       smoothMktHist ? { 
         label: 'IHSG (kanan: ' + (mktLatestVal != null ? nf(mktLatestVal) + '×' : '—') + ')', 
         data: smoothMktHist, 
         borderColor: '#f59e0b', // Amber / Gold (IHSG Makro)
-        borderWidth: 1.2, 
+        borderWidth: 1.3, 
         borderDash: [2, 3], // Fine dotted line for macro market
         pointRadius: 0, 
         pointHoverRadius: 4,
@@ -12477,7 +12461,7 @@ function drawValuation(code) {
         cubicInterpolationMode: 'monotone',
         yAxisID: 'y1',
         spanGaps: true,
-        order: 5
+        order: 4
       } : null
     ].filter(Boolean);
 
@@ -12488,9 +12472,8 @@ function drawValuation(code) {
       ...(band ? [band[0], band[1]] : [])
     ].filter(x => x != null && isFinite(x));
 
-    // Sumbu Kanan (Benchmark Industri, Sektor & IHSG): Skala mandiri tanpa ditekan oleh emiten ekstrim
+    // Sumbu Kanan (Benchmark Sektor & IHSG): Skala mandiri tanpa ditekan oleh emiten ekstrim
     const benchVals = [
-      ...(cleanSubHist || []),
       ...(cleanSecHist || []),
       ...(cleanMktHist || [])
     ].filter(x => x != null && isFinite(x));
