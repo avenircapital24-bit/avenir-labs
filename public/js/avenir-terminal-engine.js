@@ -12210,7 +12210,7 @@ function drawValuation(code) {
   // Absolute & Cyclical Valuation Guardrails: Saham terdiskon atau di bawah rata-rata sektor tidak boleh dicap "Mahal"
   if (valStatus === 'Mahal') {
     if (M === 'pb' && cur != null) {
-      const refBenchPb = (subLatestVal != null && subLatestVal > 0) ? subLatestVal : ((secLatestVal != null && secLatestVal > 0) ? secLatestVal : 1.30);
+      const refBenchPb = (secLatestVal != null && secLatestVal > 0) ? secLatestVal : 1.30;
       if (cur <= 1.05 || cur <= refBenchPb) {
         valStatus = 'Wajar';
         statusCol = '#d9b46c';
@@ -12708,7 +12708,6 @@ function drawValuation(code) {
       `Valuasi <b>${code}</b> (${MN} TTM: <b style="color:${statusCol}">${curDisplayTxt}</b>) berada pada status <b style="color:${statusCol}">${valStatus}</b> ` +
       (pctlVal != null ? `(Persentil riwayat: <b>${pctlVal.toFixed(0)}%</b>). ` : '') +
       (band ? `Kisaran wajar: <b>${nf(band[0], 1)}–${nf(band[1], 1)}×</b> (Rata-rata: <b>${nf(meanVal)}×</b>). ` : '') +
-      (subLatestVal != null ? `Sub-sektor ${subLabel}: <b>${nf(subLatestVal)}×</b> &middot; ` : '') +
       `Sektor ${secLabel}: <b>${nf(secLatestVal)}×</b> &middot; ` +
       `IHSG: <b>${nf(mktLatestVal)}×</b>.`;
   }
