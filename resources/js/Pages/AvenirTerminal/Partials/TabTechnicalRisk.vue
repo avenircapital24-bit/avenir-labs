@@ -13,7 +13,7 @@ function scrollCard(targetId, direction) {
 <template>
   <div class="view" id="v-risk">
     <div id="riskWarn"></div>
-    <div id="riskBody" class="!grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+    <div id="riskBody" class="!grid grid-cols-1 lg:grid-cols-12 gap-4">
 
       <!--Sumber & Badges -->
       <div class="srcline lg:col-span-12">Sumber: harga penutupan harian &middot; metrik diannualisasi &radic;252 &middot; Rf 5,75%</div>

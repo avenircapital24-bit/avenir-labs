@@ -123,7 +123,7 @@ function showFullSummaryModal() {
 
 <template>
   <div class="view relative min-h-[400px]" id="v-financial">
-    <div class="!grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+    <div class="!grid grid-cols-1 lg:grid-cols-3 gap-4">
       <!-- Fundamental Tab Skeleton Loader (Document Ready & Tab Load Overlay) -->
       <Transition name="fade">
         <div v-if="isTabLoading" class="fa-loader-wrapper absolute inset-0 z-30 p-5 space-y-5 bg-[#08120e]/95 border border-emerald-500/30 rounded-none backdrop-blur-lg shadow-2xl overflow-hidden min-h-[500px]">
