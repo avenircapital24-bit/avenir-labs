@@ -76,7 +76,7 @@ header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex
 .modal-box, .dialog-box, .hero-search input, .hero-em-wrapper select,
 .ft-head, .ft-val, .ft-yoy, .ft-lbl, .ft-chip, .ft-pill, .badge-sq, .stat-pill, .tag,
 .rsk-toggle, .rsk-toggle button, .presets, .fs-toggle-grp, .chd, #chTypeMobile, #chTypeMobile button {
-  border-radius: 0 !important;
+  border-radius: 13px !important;
 }
 
 /* ===== STICKY TABNAV WRAPPER (SQUARE & CLEAN SPACING) ===== */
@@ -194,7 +194,7 @@ header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex
 
 /* ===== SQUARE PANEL & CARD DESIGN (DESK BRIEF STYLE) ===== */
 .card, .panel, .tvcard, #chWrap, .tape, .step, .note, .callout, .tw, .tb, .finchips .tb, .tg, .fstat, .btn, .tog, select, input, .ch-grp, .ch-grp button, .ft-tabs, .ft-tabs button, .tabs, .tabs button, .toggle-group, .toggle-group button, .own-toggle, .own-toggle button, .fs-btn, .cr button, .tv-modal-content, .sg, .rsk-tab, .finlatest, .iv-in input, .iv-reset, .smi-st, .smi-grid, .smi-m, .tag, .stat-pill, .badge-sq, .tabnav-arrow-btn, .card-arrow-btn, .rsk-toggle, .rsk-toggle button, .presets, .fs-toggle-grp, .hb, .flag, .dec, .btn-terminal-sm, .btn-terminal-link, #fbody .card, #fbody div {
-  border-radius: 0 !important;
+  border-radius: 13px !important;
 }
 
 .page{max-width:none;margin:0;padding:0}
@@ -203,7 +203,7 @@ header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex
 .card,.panel{
   background: linear-gradient(180deg, rgba(16, 24, 22, 0.92), rgba(9, 14, 13, 0.94));
   border: 1px solid var(--border);
-  border-radius: 0 !important;
+  border-radius: 13px !important;
   padding: 18px 20px 15px;
   margin-bottom: 16px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
@@ -214,7 +214,7 @@ header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex
 .chd .t{font-family:var(--sans);font-size:18px;font-weight:600;letter-spacing:0;color:var(--text);text-transform:none}
 .chd .h{font-family:var(--mono);font-size:10px;color:var(--text-dimmer)}
 .chd-scroll-arrows{display:inline-flex;align-items:center;gap:5px;margin-left:auto;flex-shrink:0}
-.card-arrow-btn{width:26px;height:26px;border-radius:0 !important;background:#0f1715;border:1px solid var(--border);color:var(--text-dim);font-size:15px;font-weight:bold;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:all .18s ease;user-select:none}
+.card-arrow-btn{width:26px;height:26px;border-radius:8px !important;background:#0f1715;border:1px solid var(--border);color:var(--text-dim);font-size:15px;font-weight:bold;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:all .18s ease;user-select:none}
 .card-arrow-btn:hover{background:var(--green);color:#001b0b;border-color:var(--green)}
 
 /* Horizontal & Vertical scroll wrapper for card tables */
@@ -281,7 +281,7 @@ header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex
   max-width: 90vw;
   background: #0D1513;
   border: 1px solid var(--border);
-  border-radius: 0 !important;
+  border-radius: 13px !important;
   padding: 14px;
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.8), 0 0 15px rgba(32, 216, 120, 0.15);
   opacity: 0;
@@ -319,7 +319,7 @@ header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex
   font-size: 11px;
   line-height: 1.4;
   color: #8fa09a;
-  border-radius: 0 !important;
+  border-radius: 13px !important;
 }
 
 /* ===== BADGE STRIP & RISK METRICS (SQUARE GRID PANEL) ===== */
@@ -339,7 +339,7 @@ header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex
 .sc, .rsk-bdg, .badge {
   background: #0d1513 !important;
   border: 1px solid var(--border) !important;
-  border-radius: 0 !important;
+  border-radius: 13px !important;
   padding: 10px 14px !important;
   display: flex !important;
   flex-direction: column !important;
@@ -1714,7 +1714,7 @@ table.rsk-stat.fl-sum.fl-pl{min-width:0;width:100%}
   .card, .panel, .fl-card, .rsk-card {
     background: linear-gradient(180deg, rgba(18, 24, 23, 0.96), rgba(11, 16, 15, 0.98)) !important;
     border: 1px solid rgba(255, 255, 255, 0.08) !important;
-    border-radius: 0 !important;
+    border-radius: 13px !important;
     padding: 10px 8px 10px !important;
     margin-bottom: 12px !important;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35) !important;
@@ -1747,14 +1747,14 @@ table.rsk-stat.fl-sum.fl-pl{min-width:0;width:100%}
     grid-template-columns: repeat(2, 1fr) !important;
     gap: 4px !important;
     margin-bottom: 8px !important;
-    border-radius: 0 !important;
+    border-radius: 13px !important;
     background: transparent !important;
   }
   .sc, .rsk-bdg, .badge {
     padding: 5px 7px !important;
     background: #0d1513 !important;
     border: 1px solid rgba(255, 255, 255, 0.08) !important;
-    border-radius: 0 !important;
+    border-radius: 13px !important;
     display: flex !important;
     flex-direction: column !important;
     justify-content: center !important;
@@ -1990,7 +1990,7 @@ table.rsk-stat.fl-sum.fl-pl{min-width:0;width:100%}
     padding: 8px 6px !important;
     margin-top: 3px !important;
     margin-bottom: 8px !important;
-    border-radius: 0 !important;
+    border-radius: 13px !important;
   }
   .stat-table td, .rsk-stat td, .own-table td {
     padding: 4px 5px !important;
@@ -2203,7 +2203,7 @@ table.rsk-stat.fl-sum.fl-pl{min-width:0;width:100%}
 .sc, .rsk-bdg, .badge, .btn, .tog, select, input, button,
 .ch-grp, .ft-tabs, .tabs, .toggle-group, .fl-mtabs, .pills, .ft-pills, .own-toggle, .fs-btn, .cr button,
 .ft-yoy, .ft-lbl, .stat-pill, .tag, .tv-modal-content, .tabnav-wrapper, .tabnav-arrow-btn {
-  border-radius: 0 !important;
+  border-radius: 13px !important;
 }
 
 .select2-hidden-accessible { display: none !important; }

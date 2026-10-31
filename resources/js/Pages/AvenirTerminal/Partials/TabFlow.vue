@@ -170,24 +170,23 @@ function scrollCard(targetId, direction) {
       <div class="fl-sumwrap table-scroll-wrapper"><table class="rsk-stat fl-sum fl-pl1" id="flPL"></table></div>
     </div>
 
-    <div class="rsk-grid2">
-      <div class="card"><div class="chd"><div class="t">Net per Golongan Broker</div><div class="h">institusi · ritel · campuran</div></div><div class="rsk-cw h260"><canvas id="flCohortChart"></canvas></div></div>
-      <div class="card"><div class="chd"><div class="t">Asing vs Domestik · Kumulatif</div><div class="h">akumulasi net sepanjang periode</div></div><div class="rsk-cw h260"><canvas id="flOriginChart"></canvas></div></div>
-    </div>
+    <div class="!grid grid-cols-1 lg:grid-cols-10 gap-4">
+      
+      <div class="card lg:col-span-6"><div class="chd"><div class="t">Asing vs Domestik · Kumulatif</div><div class="h">akumulasi net sepanjang periode</div></div><div class="rsk-cw h260"><canvas id="flOriginChart"></canvas></div></div>
+      <div class="card lg:col-span-4"><div class="chd"><div class="t">Net per Golongan Broker</div><div class="h">institusi · ritel · campuran</div></div><div class="rsk-cw h260"><canvas id="flCohortChart"></canvas></div></div>
+      
+      <div class="card lg:col-span-10">
+        <div class="chd"><div class="t">Net Flow vs Harga</div><div class="h">batang = net broker asing · garis = harga penutupan</div></div>
+        <div class="rsk-cw h300"><canvas id="flNetPriceChart"></canvas></div>
+      </div>
 
-    <div class="card">
-      <div class="chd"><div class="t">Net Flow vs Harga</div><div class="h">batang = net broker asing · garis = harga penutupan</div></div>
-      <div class="rsk-cw h300"><canvas id="flNetPriceChart"></canvas></div>
-    </div>
-
-    <div class="rsk-grid2">
-      <div class="card"><div class="chd"><div class="t">Mikrostruktur Aliran</div><div class="h">konsentrasi · momentum · lead-lag</div></div><table class="rsk-stat" id="flMicro"></table></div>
-      <div class="card"><div class="chd"><div class="t">Rotasi Broker</div><div class="h">berbalik arah antar paruh periode</div></div><table class="rsk-stat" id="flRotasi"></table></div>
-    </div>
-
-    <div class="card" id="flowAnalysisCard">
-      <div class="chd"><div class="t">Analisis</div><div class="h">dibaca otomatis dari data broker dan aliran dana asing</div></div>
-      <div id="flowAnalysis"></div>
+      <div class="card lg:col-span-6"><div class="chd"><div class="t">Rotasi Broker</div><div class="h">berbalik arah antar paruh periode</div></div><table class="rsk-stat" id="flRotasi"></table></div>
+      <div class="card lg:col-span-4"><div class="chd"><div class="t">Mikrostruktur Aliran</div><div class="h">konsentrasi · momentum · lead-lag</div></div><table class="rsk-stat" id="flMicro"></table></div>
+      
+      <div class="card lg:col-span-10" id="flowAnalysisCard">
+        <div class="chd"><div class="t">Analisis</div><div class="h">dibaca otomatis dari data broker dan aliran dana asing</div></div>
+        <div id="flowAnalysis"></div>
+      </div>
     </div>
 
   </div>
