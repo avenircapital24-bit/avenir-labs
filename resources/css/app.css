@@ -373,9 +373,9 @@ html[data-theme='dark'] .research-desk-page .progress-bg {
 
 /* Custom Scrollbar */
 ::-webkit-scrollbar { width: 8px; }
-::-webkit-scrollbar-track { background: var(--color-avenir-bg); }
+::-webkit-scrollbar-track { background: var(--brand-paper); }
 ::-webkit-scrollbar-thumb { background: var(--brand-muted); border-radius: 4px; }
-::-webkit-scrollbar-thumb:hover { background: var(--color-avenir-neon); }
+::-webkit-scrollbar-thumb:hover { background: var(--brand-emerald); }
 
 /* ── Mobile Side Padding Reduction (Kiri/Kanan Diperkecil) ── */
 @media (max-width: 767px) {

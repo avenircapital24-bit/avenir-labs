@@ -11,7 +11,7 @@ const props = defineProps({
 <template>
     <Head title="Disclosure Radar - Monitoring Keterbukaan Informasi IHSG" />
     <AppLayout>
-        <div class="min-h-screen bg-[#090b0a] pt-24 pb-12">
+        <div class="disclosure-radar-page min-h-screen bg-[#090b0a] pt-24 pb-12">
             <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
                 
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-10">
@@ -117,3 +117,50 @@ const props = defineProps({
         </div>
     </AppLayout>
 </template>
+
+<style>
+html[data-theme='light'] .disclosure-radar-page {
+    background: var(--brand-paper) !important;
+    color: var(--brand-ink);
+}
+
+html[data-theme='light'] .disclosure-radar-page [class~="bg-[#121614]"],
+html[data-theme='light'] .disclosure-radar-page [class~="bg-[#090b0a]"] {
+    background: var(--brand-surface) !important;
+    border-color: var(--brand-border) !important;
+}
+
+html[data-theme='light'] .disclosure-radar-page [class~="bg-slate-800"] {
+    background: var(--brand-soft) !important;
+}
+
+html[data-theme='light'] .disclosure-radar-page [class~="text-white"],
+html[data-theme='light'] .disclosure-radar-page [class~="text-slate-200"],
+html[data-theme='light'] .disclosure-radar-page [class~="text-slate-300"],
+html[data-theme='light'] .disclosure-radar-page [class~="text-slate-400"] {
+    color: var(--brand-ink) !important;
+}
+
+html[data-theme='light'] .disclosure-radar-page [class~="text-slate-500"],
+html[data-theme='light'] .disclosure-radar-page [class~="text-slate-600"] {
+    color: var(--brand-muted) !important;
+}
+
+html[data-theme='light'] .disclosure-radar-page [class~="text-emerald-400"],
+html[data-theme='light'] .disclosure-radar-page [class~="text-emerald-500"] {
+    color: var(--brand-emerald) !important;
+}
+
+html[data-theme='light'] .disclosure-radar-page [class*="border-emerald-"],
+html[data-theme='light'] .disclosure-radar-page [class*="border-white/"] {
+    border-color: var(--brand-border) !important;
+}
+
+html[data-theme='light'] .disclosure-radar-page [class*="hover:bg-[#"]:hover {
+    background: var(--brand-soft) !important;
+}
+
+html[data-theme='light'] .disclosure-radar-page [class*="hover:text-white"]:hover {
+    color: var(--brand-ink) !important;
+}
+</style>

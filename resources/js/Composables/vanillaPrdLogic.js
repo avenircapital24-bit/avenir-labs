@@ -1721,7 +1721,7 @@ function klasCardIssuer(ticker){
 
   return `<div class="readCard" style="border-color:rgba(58,160,255,.28)">
     <div class="cardHeadRow">
-      <h4>Klasifikasi pemegang saham</h4>
+      <h4>Klasifikasi Pemegang Saham</h4>
       <span class="muted small">Snapshot ${latestDate || '—'}</span>
     </div>
     <div class="segLabel">Tren historis per jenis pemegang scripless ${ticker}</div>

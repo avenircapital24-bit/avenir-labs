@@ -22,7 +22,7 @@ defineProps({
   <Head :title="article.title" />
 
   <MainLayout>
-    <article class="bg-[#121614] border border-white/5 rounded-2xl overflow-hidden shadow-sm mb-12">
+    <article class="research-report-page bg-[#121614] border border-white/5 rounded-2xl overflow-hidden shadow-sm mb-12">
       <!-- Article Header -->
       <div class="px-8 pt-10 pb-6 border-b border-white/5">
         <div class="flex items-center gap-2 mb-4">
@@ -105,5 +105,24 @@ defineProps({
   margin-bottom: 1.25rem;
   line-height: 1.75;
   color: #cbd5e1;
+}
+
+:global(html[data-theme='light']) .research-report-page {
+  background: var(--brand-surface) !important;
+  color: var(--brand-ink);
+  border-color: var(--brand-border) !important;
+}
+
+:global(html[data-theme='light']) .research-report-page [class~="bg-[#090b0a]"] {
+  background: var(--brand-soft) !important;
+  color: var(--brand-ink);
+}
+
+:global(html[data-theme='light']) .research-report-page h1,
+:global(html[data-theme='light']) .research-report-page h3,
+:global(html[data-theme='light']) .research-report-page :deep(h2),
+:global(html[data-theme='light']) .research-report-page :deep(p),
+:global(html[data-theme='light']) .research-report-page :deep(strong) {
+  color: var(--brand-ink) !important;
 }
 </style>

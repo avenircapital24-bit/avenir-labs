@@ -3,6 +3,7 @@
    ========================================= */
 html[data-theme='light'], :root {
   color-scheme: light;
+  --terminal-shell-bg: #f4f6f4;
   /* Background & Surface */
   --bg: #f4f6f4;
   --panel: #ffffff;
@@ -73,6 +74,7 @@ html[data-theme='light'], :root {
    ========================================= */
 html[data-theme='dark'] {
   color-scheme: dark;
+  --terminal-shell-bg: radial-gradient(1400px 700px at 60% -20%, #173023 0%, #08100d 35%, #070b0a 100%);
   /* Background & Surface */
   --bg: #070b0a;
   --panel: #101816;
@@ -192,7 +194,7 @@ header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex
 .sg .it span{color:var(--text-dimmer);font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}/* ===== STICKY TABNAV WRAPPER (SQUARE & CLEAN SPACING) ===== */
 /* ===== INSTITUTIONAL SQUARE PANELS (DESK BRIEF STYLE - NO ROUND / SLOP) ===== */
 .card, .panel, .fl-card, .rsk-card, .tvcard, #chWrap, #fbody .card, .tape, .note, .callout, .tw, .tip, .step,
-.sc, .rsk-bdg, .badge, .sg, .btn, .tog, .tog .sw, .tog .sw:after, select, input, button,
+.sc, .rsk-bdg, .badge, .sg, .btn, .tog, .tog .sw, .tog .sw:after, select, input, .av-app button,
 .ch-grp, .ft-tabs, .tabs, .toggle-group, .fl-mtabs, .pills, .ft-pills, .own-toggle, .fs-btn, .cr, .cr button, .hb, .flag, .dec,
 .trk, .trk i, .hm-cell, .rsk-stat, .stat-table, .info-tooltip-card, .info-tooltip-guide,
 .tv-modal-content, .tv-modal-close, .tabnav-wrapper, .tabnav-arrow-btn, .pop, .popover,
@@ -200,6 +202,13 @@ header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex
 .ft-head, .ft-val, .ft-yoy, .ft-lbl, .ft-chip, .ft-pill, .badge-sq, .stat-pill, .tag,
 .rsk-toggle, .rsk-toggle button, .presets, .fs-toggle-grp, .chd, #chTypeMobile, #chTypeMobile button {
   border-radius: 13px !important;
+}
+
+html:has(.terminal-page-wrapper) .new-theme-toggle,
+html:has(.terminal-page-wrapper) button[aria-label^="Gunakan mode"],
+html:has(.terminal-page-wrapper) .profile-menu-trigger,
+html:has(.terminal-page-wrapper) button[aria-label^="Buka menu akun"] {
+  border-radius: 0 !important;
 }
 
 /* ===== STICKY TABNAV WRAPPER (SQUARE & CLEAN SPACING) ===== */
@@ -235,6 +244,8 @@ header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex
   align-items: center;
   justify-content: center;
   background: var(--panel-alt);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
     --mono:'IBM Plex Mono', monospace;
     --sans:var(--font-sans, Arial, sans-serif);
     --font-sans:var(--font-sans, Arial, sans-serif);
@@ -347,7 +358,7 @@ header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex
   overflow-y: auto;
   overflow-x: auto;
   scrollbar-width: thin;
-  scrollbar-color: rgba(32, 216, 120, 0.3) transparent;
+  scrollbar-color: color-mix(in srgb, var(--green) 30%, transparent) transparent;
   -webkit-overflow-scrolling: touch;
   margin-bottom: 4px;
   box-sizing: border-box;
@@ -357,7 +368,7 @@ header.hero{display:flex;justify-content:space-between;align-items:flex-end;flex
   height: 5px;
 }
 .table-scroll-wrapper::-webkit-scrollbar-thumb, .qt-scroll::-webkit-scrollbar-thumb {
-  background: rgba(32, 216, 120, 0.3);
+  background: color-mix(in srgb, var(--green) 30%, transparent);
   border-radius: 0 !important;
 }
 
@@ -2383,6 +2394,98 @@ table.rsk-stat.fl-sum.fl-pl{min-width:0;width:100%}
 .sme-baca3 .v{font-family:var(--mono);font-size:12.5px;font-weight:600}
 .sme-baca3 .s{font-family:var(--mono);font-size:9.5px;color:var(--text-dim);line-height:1.4}
 .sme-baca3 .s b{color:var(--text)}.sme-baca3 .s em{font-style:normal;color:#e0a940}
+
+html[data-theme='light'] .terminal-page-wrapper .card,
+html[data-theme='light'] .terminal-page-wrapper .panel,
+html[data-theme='light'] .terminal-page-wrapper .fl-card,
+html[data-theme='light'] .terminal-page-wrapper .rsk-card,
+html[data-theme='light'] .terminal-page-wrapper #chWrap,
+html[data-theme='light'] .terminal-page-wrapper .ch-tools,
+html[data-theme='light'] .terminal-page-wrapper .info-tooltip-card,
+html[data-theme='light'] .terminal-page-wrapper .info-tooltip-guide,
+html[data-theme='light'] .terminal-page-wrapper .rsk-tooltip,
+html[data-theme='light'] .terminal-page-wrapper .tooltip-fixed,
+html[data-theme='light'] .terminal-page-wrapper .tip,
+html[data-theme='light'] .terminal-page-wrapper .smi-tip,
+html[data-theme='light'] .terminal-page-wrapper .fl-modal-sheet,
+html[data-theme='light'] .terminal-page-wrapper .fl-period-modal-sheet,
+html[data-theme='light'] .terminal-page-wrapper .fl-period-bottom,
+html[data-theme='light'] .terminal-page-wrapper .fl-period-date-box,
+html[data-theme='light'] .terminal-page-wrapper .fl-modal-search,
+html[data-theme='light'] .terminal-page-wrapper .fl-plexp,
+html[data-theme='light'] .terminal-page-wrapper .avdp-sheet,
+html[data-theme='light'] .terminal-page-wrapper .tv-modal-content,
+html[data-theme='light'] .terminal-page-wrapper .tv-modal-header,
+html[data-theme='light'] .terminal-page-wrapper .select2-dropdown,
+html[data-theme='light'] .terminal-page-wrapper .select2-search--dropdown,
+html[data-theme='light'] .terminal-page-wrapper .terminal-select2-dropdown,
+html[data-theme='light'] .terminal-page-wrapper .fs-pills,
+html[data-theme='light'] .terminal-page-wrapper .fs-btn-outline,
+html[data-theme='light'] .terminal-page-wrapper .fs-select,
+html[data-theme='light'] .terminal-page-wrapper .fs-toggle-grp,
+html[data-theme='light'] .terminal-page-wrapper .fs-table,
+html[data-theme='light'] .terminal-page-wrapper .fs-table th,
+html[data-theme='light'] .terminal-page-wrapper .fs-table .col-item,
+html[data-theme='light'] .terminal-page-wrapper .hr button,
+html[data-theme='light'] .terminal-page-wrapper .adh-pop,
+html[data-theme='light'] .terminal-page-wrapper .adh-kotak,
+html[data-theme='light'] .terminal-page-wrapper .adh-kotak div,
+html[data-theme='light'] .terminal-page-wrapper #flInvestorSel2 {
+  background: var(--panel) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+}
+
+html[data-theme='light'] .terminal-page-wrapper .card-arrow-btn,
+html[data-theme='light'] .terminal-page-wrapper .tabnav-arrow-btn {
+  background: var(--panel-alt) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text-dim) !important;
+}
+
+html[data-theme='light'] .terminal-page-wrapper .card-arrow-btn:hover,
+html[data-theme='light'] .terminal-page-wrapper .tabnav-arrow-btn:hover,
+html[data-theme='light'] .terminal-page-wrapper .tabnav-arrow-btn:active {
+  background: var(--green) !important;
+  border-color: var(--green) !important;
+  color: var(--bg) !important;
+}
+
+html[data-theme='light'] .terminal-page-wrapper .info-tooltip-title,
+html[data-theme='light'] .terminal-page-wrapper .info-tooltip-desc,
+html[data-theme='light'] .terminal-page-wrapper .info-tooltip-guide,
+html[data-theme='light'] .terminal-page-wrapper .fl-period-item,
+html[data-theme='light'] .terminal-page-wrapper .fl-period-col-title,
+html[data-theme='light'] .terminal-page-wrapper .fl-period-arrow,
+html[data-theme='light'] .terminal-page-wrapper .fs-table,
+html[data-theme='light'] .terminal-page-wrapper .fs-table th,
+html[data-theme='light'] .terminal-page-wrapper .fs-table td {
+  color: var(--text) !important;
+}
+
+html[data-theme='light'] .terminal-page-wrapper .fl-period-item:hover,
+html[data-theme='light'] .terminal-page-wrapper .fl-period-arrow:hover:not(:disabled),
+html[data-theme='light'] .terminal-page-wrapper .sme-chips button[aria-pressed="true"],
+html[data-theme='light'] .terminal-page-wrapper .sme-baca3>div:hover,
+html[data-theme='light'] .terminal-page-wrapper .fs-table tbody tr:hover {
+  background: var(--overlay-hover) !important;
+}
+
+html[data-theme='light'] .terminal-page-wrapper .fl-modal-backdrop,
+html[data-theme='light'] .terminal-page-wrapper .avdp-back,
+html[data-theme='light'] .terminal-page-wrapper .tv-modal-overlay {
+  background: rgba(16, 20, 17, 0.56) !important;
+}
+
+html[data-theme='light'] .terminal-page-wrapper .fs-pill.active,
+html[data-theme='light'] .terminal-page-wrapper .fs-btn.active {
+  color: #ffffff !important;
+}
+
+html[data-theme='light'] .terminal-page-wrapper .fs-table .col-item,
+html[data-theme='light'] .terminal-page-wrapper .fs-table th {
+  background: var(--panel-alt) !important;
+}
 
 .sme-baca3.sme-baca5{grid-template-columns:repeat(5,minmax(0,1fr))}
 @media(max-width:1150px){.sme-baca3.sme-baca5{grid-template-columns:repeat(3,minmax(0,1fr))}}

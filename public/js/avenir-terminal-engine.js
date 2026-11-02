@@ -1,4 +1,42 @@
 
+function getTerminalChartTheme() {
+  const isLight = document.documentElement.dataset.theme === 'light';
+  return {
+    grid: isLight ? 'rgba(16, 20, 17, 0.2)' : 'rgba(255,255,255,0.07)',
+    axis: isLight ? '#aab4ac' : '#344139',
+    muted: isLight ? '#536157' : '#9ca3af',
+    text: isLight ? '#101411' : '#e8eaed',
+    cross: isLight ? 'rgba(16, 20, 17, 0.4)' : 'rgba(232,234,237,.45)',
+    tag: isLight ? '#ffffff' : '#1c1f26',
+    level: isLight ? 'rgba(16, 20, 17, 0.12)' : 'rgba(255,255,255,.07)',
+  };
+}
+
+function updateTerminalChartTheme() {
+  if (typeof Chart !== 'undefined' && Chart.instances) {
+    const theme = getTerminalChartTheme();
+    Object.values(Chart.instances).forEach(chart => {
+      chart.options.color = theme.muted;
+      Object.values(chart.scales || {}).forEach(scale => {
+        const options = scale.options;
+        if (options.grid && options.grid.display !== false) options.grid.color = theme.grid;
+        if (options.border && options.border.display !== false) options.border.color = theme.axis;
+        if (options.ticks && options.ticks.display !== false) options.ticks.color = theme.muted;
+      });
+      chart.update('none');
+    });
+  }
+  window.dispatchEvent(new Event('resize'));
+}
+
+if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
+  const terminalThemeObserver = new MutationObserver(updateTerminalChartTheme);
+  terminalThemeObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme'],
+  });
+}
+
 const ADR = (function() {
   const HARI_BURSA_SETAHUN = 252;
   const BATAS_HARIAN = 36; // % ; batas harian bursa paling lebar 35%
@@ -1809,8 +1847,9 @@ function drawRisk(tk){
   RSK.active=tk;
   const hasChart = typeof Chart !== 'undefined';
   const D=rdDeriv(RISKDATA[tk]), S=D ? D.summary : {};
-  const C={grn:'#22c98d',red:'#ff5c72',amb:'#e0a940',cyn:'#4d9fff',mut:'#7a808c',
-           grid:'rgba(255,255,255,0.045)',axis:'#22252c',ma:'#7a808c'};
+  const theme = getTerminalChartTheme();
+  const C={grn:'#22c98d',red:'#ff5c72',amb:'#e0a940',cyn:'#4d9fff',mut:theme.muted,
+           grid:theme.grid,axis:theme.axis,ma:'#7a808c'};
   if(typeof Chart!=='undefined'){
     Chart.defaults.font.family="'IBM Plex Mono',monospace";
     Chart.defaults.font.size=10.5; Chart.defaults.color=C.mut;
@@ -2234,8 +2273,9 @@ function drawTrx(tk){
   TRX.active=tk;
   const D=rdDeriv(RISKDATA[tk]), T=rdTrx(D), S=T.stat;
   const has=(typeof Chart!=='undefined');
-  const C={grn:'#22c98d',red:'#ff5c72',amb:'#e0a940',blu:'#4d9fff',mut:'#7a808c',
-           grid:'rgba(255,255,255,0.045)',axis:'#22252c'};
+  const theme = getTerminalChartTheme();
+  const C={grn:'#22c98d',red:'#ff5c72',amb:'#e0a940',blu:'#4d9fff',mut:theme.muted,
+           grid:theme.grid,axis:theme.axis};
   const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const grid={grid:{color:C.grid},ticks:{color:C.mut},border:{color:C.axis}};
   const noLeg={legend:{display:false}};
@@ -2377,8 +2417,9 @@ function drawProfile(code){
   const _setHtml=(id,val)=>{const el=$(id); if(el) el.innerHTML=val;};
   const _setText=(id,txt)=>{const el=$(id); if(el) el.textContent=txt;};
 
-  const C={grn:'#22c98d',red:'#ff5c72',amb:'#e0a940',blu:'#4d9fff',mut:'#7a808c',
-           grid:'rgba(255,255,255,0.045)',axis:'#22252c'};
+  const theme = getTerminalChartTheme();
+  const C={grn:'#22c98d',red:'#ff5c72',amb:'#e0a940',blu:'#4d9fff',mut:theme.muted,
+           grid:theme.grid,axis:theme.axis};
 
   const nf=(v,d=2)=>v==null||!isFinite(v)?'—':Number(v).toLocaleString('id-ID',{minimumFractionDigits:0,maximumFractionDigits:d});
   const pf2=(v,d=2)=>v==null||!isFinite(v)?'—':(v>0?'+':'')+Number(v).toFixed(d)+'%';
@@ -4965,7 +5006,8 @@ function drawSMI(code) {
   const card = $('smiCard'); if (!card) return;
   SMIX.charts.forEach(c => { try { c.destroy(); } catch (e) { } }); SMIX.charts = [];
   const D0 = (typeof FLOWDATA !== 'undefined') ? FLOWDATA[code] : null;
-  const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', mut: '#7a808c', grid: 'rgba(255,255,255,0.045)', lpm: '#2fb5a5', avg: '#e8873a' };
+  const theme = getTerminalChartTheme();
+  const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', mut: theme.muted, grid: theme.grid, lpm: '#2fb5a5', avg: '#e8873a' };
   const nf = (v, d = 0) => v == null || !isFinite(v) ? '\u2014' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
   const pc = (v, d = 1) => v == null || !isFinite(v) ? '\u2014' : (v > 0 ? '+' : v < 0 ? '\u2212' : '') + Math.abs(v).toFixed(d).replace('.', ',') + '%';
   const Bv = v => v == null || !isFinite(v) ? '\u2014' : (v < 0 ? '\u2212' : '') + (Math.abs(v) >= 1e12 ? (Math.abs(v) / 1e12).toFixed(2).replace('.', ',') + ' T' : Math.abs(v) >= 1e9 ? (Math.abs(v) / 1e9).toFixed(2).replace('.', ',') + ' M' : (Math.abs(v) / 1e6).toFixed(1).replace('.', ',') + ' jt');
@@ -4973,7 +5015,7 @@ function drawSMI(code) {
   const tg = d => (+d.slice(8, 10)) + ' ' + BL[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4);
   const reg = (D0 && D0.registry) || {};
   const warnaBrk = c => { const o = ((reg[c] && reg[c].origin) || '').toLowerCase(); return o === 'foreign' ? C.red : o === 'bumn' ? C.grn : o === 'domestic' ? '#b794f6' : C.mut; };
-  const grid = { grid: { color: C.grid }, ticks: { color: C.mut, font: { size: 10 } }, border: { color: '#22252c' } };
+  const grid = { grid: { color: C.grid }, ticks: { color: C.mut, font: { size: 10 } }, border: { color: theme.axis } };
   const idxF = (D0 && typeof flowIdx === 'function') ? flowIdx(code) : -1;
   const tglPilih = FLOW.date || null;
   const dailyF = D0 && D0.daily ? D0.daily.slice(0, (idxF < 0 ? D0.daily.length - 1 : idxF) + 1).filter(x => !tglPilih || x.date <= tglPilih) : [];
@@ -5206,8 +5248,8 @@ function drawSMI(code) {
   const l1Min = F ? (lLo - lPad) - ((lHi + lPad) - (lLo - lPad)) * (F + pisah) / (1 - F - pisah) : lLo - lPad;
   const garisNol = { id: 'smeNol', afterDatasetsDraw(ch) { if (!T.int) return; const y2 = ch.scales.y2, a = ch.chartArea, ctx = ch.ctx, py = v => Math.round(y2.getPixelForValue(v)) + .5;
     ctx.save(); ctx.lineWidth = 1;
-    ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.beginPath(); ctx.moveTo(a.left, py(0)); ctx.lineTo(a.right, py(0)); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.setLineDash([3, 3]); [1, -1].forEach(v => { ctx.beginPath(); ctx.moveTo(a.left, py(v)); ctx.lineTo(a.right, py(v)); ctx.stroke(); }); ctx.setLineDash([]);
+    ctx.strokeStyle = getTerminalChartTheme().axis; ctx.beginPath(); ctx.moveTo(a.left, py(0)); ctx.lineTo(a.right, py(0)); ctx.stroke();
+    ctx.strokeStyle = getTerminalChartTheme().grid; ctx.setLineDash([3, 3]); [1, -1].forEach(v => { ctx.beginPath(); ctx.moveTo(a.left, py(v)); ctx.lineTo(a.right, py(v)); ctx.stroke(); }); ctx.setLineDash([]);
     ctx.font = "9.5px 'IBM Plex Mono', monospace"; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
     const ringkas = a.width < 520, yT = y2.getPixelForValue(M) - 2;
     const bag = ringkas ? [['intensitas \u00b7 ', C.mut], ['\u2191 beli ', C.grn], ['\u2193 jual', C.red]]
@@ -5246,11 +5288,11 @@ function drawSMI(code) {
       ctx.font = "9.5px 'IBM Plex Mono', monospace"; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
       const judul = (yy, bag) => { let xx = a.left + 6;
         bag.forEach(([t, w]) => { ctx.fillStyle = w; ctx.fillText(t, xx, yy + 4); xx += ctx.measureText(t).width; }); };
-      const pisah = sc => { ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(a.left, Math.round(sc.top) + .5); ctx.lineTo(a.right, Math.round(sc.top) + .5); ctx.stroke(); };
+      const pisah = sc => { ctx.strokeStyle = getTerminalChartTheme().axis; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(a.left, Math.round(sc.top) + .5); ctx.lineTo(a.right, Math.round(sc.top) + .5); ctx.stroke(); };
       const ringkas = a.width < 520;
       if (ADA_I && ch.scales.yI) { const y = ch.scales.yI, py = v => Math.round(y.getPixelForValue(v)) + .5; pisah(y);
-        ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.setLineDash([3, 3]); [1, -1].forEach(v => { ctx.beginPath(); ctx.moveTo(a.left, py(v)); ctx.lineTo(a.right, py(v)); ctx.stroke(); });
-        ctx.setLineDash([]); ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); ctx.moveTo(a.left, py(0)); ctx.lineTo(a.right, py(0)); ctx.stroke();
+        ctx.strokeStyle = getTerminalChartTheme().grid; ctx.setLineDash([3, 3]); [1, -1].forEach(v => { ctx.beginPath(); ctx.moveTo(a.left, py(v)); ctx.lineTo(a.right, py(v)); ctx.stroke(); });
+        ctx.setLineDash([]); ctx.strokeStyle = getTerminalChartTheme().axis; ctx.beginPath(); ctx.moveTo(a.left, py(0)); ctx.lineTo(a.right, py(0)); ctx.stroke();
         judul(y.top, ringkas ? [['INTENSITAS ', C.mut], ['\u2191 beli ', C.grn], ['\u2193 jual', C.red]] : [['INTENSITAS BIG MONEY  ', C.mut], ['\u2191 net beli  ', C.grn], ['\u2193 net jual', C.red]]); }
       if (ADA_V && ch.scales.yV) { const y = ch.scales.yV; pisah(y);
         judul(y.top, [['INVENTORY BIG MONEY', C.mut], [ringkas ? '' : '  lot \u00b7 avg cost kanan', C.mut]]); }
@@ -5305,10 +5347,10 @@ function drawSMI(code) {
             ticks: { ...grid.ticks, autoSkip: false, font: { size: sempit ? 8 : 9.5 }, callback: v => { if (Math.abs(v) < 1e-9) return '0'; const k = Math.round(Math.pow(2, Math.abs(v)) - 1); return (v > 0 ? '+' : '\u2212') + k + '\u00d7'; } } },
           yV: { ...gTipis, display: ADA_V, position: 'left', stack: 'smi', stackWeight: BW.inv, weight: 1, min: 0, max: Math.max(10, ...iv) * 1.32, afterFit: sc => { sc.width = LBR_KIRI; }, afterBuildTicks: sc => { sc.ticks = sc.ticks.filter(t => t.value <= sc.max * .9); },
             ticks: { ...grid.ticks, font: { size: sempit ? 8 : 9.5 }, maxTicksLimit: 3, callback: v => v >= 1000 ? nf(v / 1000, v >= 1e4 ? 0 : 1) + 'rb' : nf(v) } },
-          y1: { position: 'right', stack: 'smiR', stackWeight: BW.px, weight: 1, display: true, min: y1Lo, max: y1Hi, grid: { display: false }, border: { color: '#22252c' }, afterFit: sc => { sc.width = LBR_KANAN; },
+          y1: { position: 'right', stack: 'smiR', stackWeight: BW.px, weight: 1, display: true, min: y1Lo, max: y1Hi, grid: { display: false }, border: { color: theme.axis }, afterFit: sc => { sc.width = LBR_KANAN; },
             afterBuildTicks: sc => { sc.ticks = _smeRapi(sc.ticks, lLo - lPad); }, ticks: { display: T.lpm, color: C.lpm, font: { size: sempit ? 8.5 : 10 }, maxTicksLimit: 5, callback: v => (v > 0 ? '+' : '') + Math.round(v) } },
-          yIR: { position: 'right', stack: 'smiR', stackWeight: BW.int, weight: 2, display: ADA_I, grid: { display: false }, border: { color: '#22252c' }, ticks: { display: false }, afterFit: sc => { sc.width = LBR_KANAN; } },
-          yVR: { position: 'right', stack: 'smiR', stackWeight: BW.inv, weight: 3, display: ADA_V, grid: { display: false }, border: { color: '#22252c' }, min: csAda.length ? Math.min(...csAda) * .85 : 0, max: csAda.length ? Math.max(...csAda) * 1.35 : 1, afterFit: sc => { sc.width = LBR_KANAN; }, afterBuildTicks: sc => { sc.ticks = sc.ticks.filter(t => t.value <= sc.max * .82 && t.value > sc.min + (sc.max - sc.min) * .12); },
+          yIR: { position: 'right', stack: 'smiR', stackWeight: BW.int, weight: 2, display: ADA_I, grid: { display: false }, border: { color: theme.axis }, ticks: { display: false }, afterFit: sc => { sc.width = LBR_KANAN; } },
+          yVR: { position: 'right', stack: 'smiR', stackWeight: BW.inv, weight: 3, display: ADA_V, grid: { display: false }, border: { color: theme.axis }, min: csAda.length ? Math.min(...csAda) * .85 : 0, max: csAda.length ? Math.max(...csAda) * 1.35 : 1, afterFit: sc => { sc.width = LBR_KANAN; }, afterBuildTicks: sc => { sc.ticks = sc.ticks.filter(t => t.value <= sc.max * .82 && t.value > sc.min + (sc.max - sc.min) * .12); },
             ticks: { display: csAda.length > 0, color: '#e8873a', font: { size: sempit ? 8 : 9.5 }, maxTicksLimit: 3, callback: v => v >= 1000 ? nf(v / 1000, (v % 1000 === 0 || v >= 1e4) ? 0 : 1) + 'rb' : nf(v) } } } },
       plugins: [arsir, candle, pitaFase, labelDow, panel, silang]
     });
@@ -5554,7 +5596,8 @@ function drawFlow(tk) {
   if (!D || !D.daily || !D.daily.length) return;
 
   const has = (typeof Chart !== 'undefined');
-  const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', pur: '#b794f6', mut: '#7a808c', grid: 'rgba(255,255,255,0.045)', axis: '#22252c', cyn: '#2ee6d6' };
+  const theme = getTerminalChartTheme();
+  const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', pur: '#b794f6', mut: theme.muted, grid: theme.grid, axis: theme.axis, cyn: '#2ee6d6' };
   const grid = { grid: { color: C.grid }, ticks: { color: C.mut }, border: { color: C.axis } };
   const noLeg = { legend: { display: false } };
 
@@ -8766,9 +8809,10 @@ if (!window.__popUmum) {
 function drawQuant(code, R) {
   const $ = id => document.getElementById(id);
   const has = (typeof Chart !== 'undefined');
+  const theme = getTerminalChartTheme();
   const C = {
-    grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', pur: '#b794f6', mut: '#7a808c',
-    grid: 'rgba(255,255,255,0.045)', axis: '#22252c'
+    grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', pur: '#b794f6',
+    grid: theme.grid, axis: theme.axis, mut: theme.muted
   };
   const grid = { grid: { color: C.grid }, ticks: { color: C.mut }, border: { color: C.axis } };
   const noLeg = { legend: { display: false } };
@@ -9316,9 +9360,10 @@ function renderAlgo() {
 function drawAlgo() {
   const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const has = (typeof Chart !== 'undefined');
+  const theme = getTerminalChartTheme();
   const C = {
-    grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', mut: '#7a808c',
-    grid: 'rgba(255,255,255,0.045)', axis: '#22252c'
+    grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff',
+    grid: theme.grid, axis: theme.axis, mut: theme.muted
   };
   const grid = { grid: { color: C.grid }, ticks: { color: C.mut }, border: { color: C.axis } };
   const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -9810,11 +9855,16 @@ function AvChart(canvas, opts) {
     onInds: (opts && opts.onInds) || null,
   };
   const CLR = {
-    bg:'#111318', grid:'rgba(255,255,255,0.04)', axis:'#22252c',
-    text:'#7a808c', textHi:'#e8eaed',
+    bg: getTerminalChartTheme().tag,
+    get grid() { return getTerminalChartTheme().grid; },
+    get axis() { return getTerminalChartTheme().axis; },
+    get text() { return getTerminalChartTheme().muted; },
+    get textHi() { return getTerminalChartTheme().text; },
     up:'#22c98d', dn:'#ff5c72', upFill:'rgba(34,201,141,.85)', dnFill:'rgba(255,92,114,.85)',
     volUp:'rgba(34,201,141,.32)', volDn:'rgba(255,92,114,.32)',
-    cross:'rgba(232,234,237,.45)', tag:'#1c1f26', lvl:'rgba(255,255,255,.07)',
+    get cross() { return getTerminalChartTheme().cross; },
+    get tag() { return getTerminalChartTheme().tag; },
+    get lvl() { return getTerminalChartTheme().level; },
   };
   const PAD = { r: 66, b: 26, t: 10, l: 8 };
   const MONTHS = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
@@ -12056,7 +12106,8 @@ function drawValuation(code) {
   if (box) box.style.display = ''; if (warn) warn.innerHTML = '';
   _valClear();
 
-  const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', cyn: '#4dd0e1', mut: '#7a808c', grid: 'rgba(255,255,255,0.045)', axis: '#22252c' };
+  const theme = getTerminalChartTheme();
+  const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', cyn: '#4dd0e1', mut: theme.muted, grid: theme.grid, axis: theme.axis };
   const grid = { grid: { color: C.grid }, ticks: { color: C.mut }, border: { color: C.axis } };
   const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
   const cUpper = String(code || (typeof active !== 'undefined' ? active : '')).toUpperCase();
@@ -12550,7 +12601,7 @@ function drawValuation(code) {
 
     const chartScales = {
       x: {
-        grid: { color: 'rgba(255,255,255,0.035)' },
+        grid: { color: theme.grid },
         ticks: {
           color: C.mut,
           maxTicksLimit: isMobile ? 4 : 8,
@@ -12572,7 +12623,7 @@ function drawValuation(code) {
         position: 'left',
         min: emitenYMin,
         max: emitenYMax,
-        grid: { color: 'rgba(255,255,255,0.035)' },
+        grid: { color: theme.grid },
         title: { display: false },
         ticks: {
           color: heroColor,
@@ -13171,7 +13222,8 @@ function drawFinTTM(code) {
   }
   const _npm = F.npm_ttm || F.npm || [];
   const _pe = F.pe || F.per || [];
-  const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', cyn: '#4dd0e1', mut: '#7a808c', grid: 'rgba(255,255,255,0.045)', axis: '#22252c' };
+  const theme = getTerminalChartTheme();
+  const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', cyn: '#4dd0e1', mut: theme.muted, grid: theme.grid, axis: theme.axis };
   const grid = { grid: { color: C.grid }, ticks: { color: C.mut }, border: { color: C.axis } };
   const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
   const MET = {
@@ -13325,8 +13377,13 @@ function AvMini(canvas, opt) {
     onInfo: (opt && opt.onInfo) || null,
   };
   const CLR = {
-    bg: 'transparent', grid: 'rgba(255,255,255,0.05)', axis: '#22252c',
-    text: '#7a808c', textHi: '#e8eaed', cross: 'rgba(232,234,237,.35)', tag: '#1c1f26',
+    bg: 'transparent',
+    get grid() { return getTerminalChartTheme().grid; },
+    get axis() { return getTerminalChartTheme().axis; },
+    get text() { return getTerminalChartTheme().muted; },
+    get textHi() { return getTerminalChartTheme().text; },
+    get cross() { return getTerminalChartTheme().cross; },
+    get tag() { return getTerminalChartTheme().tag; },
   };
   const PAD = { l: 10, r: 62, t: 14, b: 28 };
   const W = () => cv.clientWidth, H = () => cv.clientHeight;
@@ -13444,7 +13501,7 @@ function AvMini(canvas, opt) {
       const dec = gapT < 0.1 ? 2 : gapT < 1 ? 1 : 0;
       tk.forEach(v => {
         const y = y1At(v); if (y < PAD.t || y > PAD.t + plotH()) return;
-        ctx.fillStyle = 'rgba(224,169,64,.8)'; ctx.textAlign = 'right';
+        ctx.fillStyle = CLR.text; ctx.textAlign = 'right';
         ctx.fillText((S.fmt2 || S.fmt)(v, dec), PAD.l - 6, y);
       });
     }
@@ -13527,6 +13584,7 @@ function AvMini(canvas, opt) {
   }, { passive: false });
   cv.addEventListener('touchend', () => { tc = null; });
 
+  window.addEventListener('resize', draw);
   const ro = (typeof ResizeObserver !== 'undefined') ? new ResizeObserver(() => draw()) : null;
   if (ro) ro.observe(cv);
 

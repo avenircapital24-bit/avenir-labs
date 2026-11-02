@@ -333,3 +333,302 @@ const handlePrint = () => {
     }
 }
 </style>
+
+<style>
+html[data-theme='light'] .page-container {
+    --watchlist-bg: #f4f6f4;
+    --watchlist-surface: #ffffff;
+    --watchlist-surface-alt: #f0f4f2;
+    --watchlist-border: #cbd3cd;
+    --watchlist-ink: #101411;
+    --watchlist-secondary: #4a5450;
+    --watchlist-muted: #78847f;
+    --watchlist-green: #007a4d;
+    --watchlist-green-soft: rgba(0, 122, 77, 0.12);
+    --watchlist-red: #dc2626;
+    --watchlist-amber: #b45309;
+    --watchlist-amber-soft: rgba(217, 119, 6, 0.1);
+    color-scheme: light;
+    background: var(--watchlist-bg) !important;
+    color: var(--watchlist-ink) !important;
+}
+
+html[data-theme='light'] section[aria-label='Watchlist Screener Harian'] {
+    background: #f4f6f4 !important;
+    border-color: #cbd3cd !important;
+}
+
+html[data-theme='light'] .page-container .kk-rules-box,
+html[data-theme='light'] .page-container .kk-pos-card {
+    background: var(--watchlist-surface-alt) !important;
+    border-color: var(--watchlist-border) !important;
+}
+
+html[data-theme='light'] .page-container .kk-rules-title,
+html[data-theme='light'] .page-container .kk-rule-item {
+    color: var(--watchlist-secondary) !important;
+}
+
+html[data-theme='light'] .page-container .kk-rule-badge {
+    color: var(--watchlist-green) !important;
+}
+
+html[data-theme='light'] .page-container .kk-pos-row {
+    background: var(--watchlist-surface) !important;
+}
+
+html[data-theme='light'] .page-container .kk-pos-row .text-white,
+html[data-theme='light'] .page-container .kk-pos-row .text-gray-400 {
+    color: var(--watchlist-ink) !important;
+}
+
+html[data-theme='light'] .page-container .kk-pos-title.text-emerald-400 {
+    color: var(--watchlist-green) !important;
+}
+
+html[data-theme='light'] .page-container .kk-pos-title.text-rose-400 {
+    color: var(--watchlist-red) !important;
+}
+
+html[data-theme='light'] .page-container .phead,
+html[data-theme='light'] .page-container .foot,
+html[data-theme='light'] .page-container .secnav,
+html[data-theme='light'] .page-container .tabs button,
+html[data-theme='light'] .page-container .btn,
+html[data-theme='light'] .page-container .dsel,
+html[data-theme='light'] .page-container .konsnote,
+html[data-theme='light'] .page-container .conf,
+html[data-theme='light'] .page-container .mmet,
+html[data-theme='light'] .page-container .mgrp,
+html[data-theme='light'] .page-container .kk-sub-card,
+html[data-theme='light'] .page-container .kk-main-card,
+html[data-theme='light'] .page-container .kk-chart-box,
+html[data-theme='light'] .page-container .kk-svg-wrapper,
+html[data-theme='light'] .page-container .hs,
+html[data-theme='light'] .page-container .card,
+html[data-theme='light'] .page-container .kcard,
+html[data-theme='light'] .page-container .kk-card-container,
+html[data-theme='light'] .page-container .mbox,
+html[data-theme='light'] .page-container .mprice,
+html[data-theme='light'] .page-container .kk-header {
+    background-color: var(--watchlist-surface) !important;
+    border-color: var(--watchlist-border) !important;
+}
+
+html[data-theme='light'] .page-container .secnav button {
+    background: var(--watchlist-surface) !important;
+    border-color: var(--watchlist-border) !important;
+    color: var(--watchlist-secondary) !important;
+}
+
+html[data-theme='light'] .page-container .secnav button:hover {
+    border-color: var(--watchlist-green) !important;
+    color: var(--watchlist-green) !important;
+}
+
+html[data-theme='light'] .page-container .hero,
+html[data-theme='light'] .page-container .tabs button,
+html[data-theme='light'] .page-container .secnav,
+html[data-theme='light'] .page-container .foot,
+html[data-theme='light'] .page-container .kk-header,
+html[data-theme='light'] .page-container .mhd,
+html[data-theme='light'] .page-container .mfoot,
+html[data-theme='light'] .page-container .tbl th,
+html[data-theme='light'] .page-container .lvl,
+html[data-theme='light'] .page-container .b-tunggu,
+html[data-theme='light'] .page-container .p2 {
+    background: var(--watchlist-surface-alt) !important;
+    border-color: var(--watchlist-border) !important;
+}
+
+html[data-theme='light'] .page-container .ptitle,
+html[data-theme='light'] .page-container .sechd h2,
+html[data-theme='light'] .page-container .cname,
+html[data-theme='light'] .page-container .tkr,
+html[data-theme='light'] .page-container .kk-title,
+html[data-theme='light'] .page-container .kk-chart-title,
+html[data-theme='light'] .page-container .kk-card-label,
+html[data-theme='light'] .page-container .kk-val-large,
+html[data-theme='light'] .page-container .hs .v,
+html[data-theme='light'] .page-container .tbl td,
+html[data-theme='light'] .page-container .mmet .v,
+html[data-theme='light'] .page-container .mtkr,
+html[data-theme='light'] .page-container .mprice .p,
+html[data-theme='light'] .page-container .kk-val-sub,
+html[data-theme='light'] .page-container .sechd,
+html[data-theme='light'] .page-container .kp .v {
+    color: var(--watchlist-ink) !important;
+}
+
+html[data-theme='light'] .page-container .cd,
+html[data-theme='light'] .page-container .cnt,
+html[data-theme='light'] .page-container .mech,
+html[data-theme='light'] .page-container .rec,
+html[data-theme='light'] .page-container .sechd .s,
+html[data-theme='light'] .page-container .lab,
+html[data-theme='light'] .page-container .hmeta .k,
+html[data-theme='light'] .page-container .hmeta .v,
+html[data-theme='light'] .page-container .hs .k,
+html[data-theme='light'] .page-container .hs .s,
+html[data-theme='light'] .page-container .kn,
+html[data-theme='light'] .page-container .kentry,
+html[data-theme='light'] .page-container .konsnote,
+html[data-theme='light'] .page-container .tbl th,
+html[data-theme='light'] .page-container .mmet .k,
+html[data-theme='light'] .page-container .mnm,
+html[data-theme='light'] .page-container .kk-sub-label,
+html[data-theme='light'] .page-container .kk-sub-desc,
+html[data-theme='light'] .page-container .kk-card-footnote,
+html[data-theme='light'] .page-container .kk-val-sub,
+html[data-theme='light'] .page-container .foot,
+html[data-theme='light'] .page-container .star,
+html[data-theme='light'] .page-container .p2,
+html[data-theme='light'] .page-container .empty-list {
+    color: var(--watchlist-secondary) !important;
+}
+
+html[data-theme='light'] .page-container .konsnote b {
+    color: var(--watchlist-ink) !important;
+}
+
+html[data-theme='light'] .page-container .tabs button,
+html[data-theme='light'] .page-container .btn,
+html[data-theme='light'] .page-container .dsel,
+html[data-theme='light'] .page-container .secnav button,
+html[data-theme='light'] .page-container .mmet,
+html[data-theme='light'] .page-container .tbl,
+html[data-theme='light'] .page-container .tbl th,
+html[data-theme='light'] .page-container .tbl td,
+html[data-theme='light'] .page-container .kk-sub-card,
+html[data-theme='light'] .page-container .kk-main-card,
+html[data-theme='light'] .page-container .card,
+html[data-theme='light'] .page-container .kcard,
+html[data-theme='light'] .page-container .kk-card-container,
+html[data-theme='light'] .page-container .mbox,
+html[data-theme='light'] .page-container .foot,
+html[data-theme='light'] .page-container .mprice,
+html[data-theme='light'] .page-container .mgrp,
+html[data-theme='light'] .page-container .lvl {
+    border-color: var(--watchlist-border) !important;
+}
+
+html[data-theme='light'] .page-container .tabs button,
+html[data-theme='light'] .page-container .btn,
+html[data-theme='light'] .page-container .dsel,
+html[data-theme='light'] .page-container .secnav button {
+    color: var(--watchlist-ink) !important;
+}
+
+html[data-theme='light'] .page-container .tabs button.on,
+html[data-theme='light'] .page-container .btn.green,
+html[data-theme='light'] .page-container .secnav button.on {
+    background: var(--watchlist-green-soft) !important;
+    border-color: var(--watchlist-green) !important;
+    color: var(--watchlist-green) !important;
+}
+
+html[data-theme='light'] .page-container .up,
+html[data-theme='light'] .page-container .p1,
+html[data-theme='light'] .page-container .b-menarik,
+html[data-theme='light'] .page-container .conf.hi,
+html[data-theme='light'] .page-container .lv-ok {
+    color: var(--watchlist-green) !important;
+}
+
+html[data-theme='light'] .page-container .conf.hi {
+    background: var(--watchlist-green-soft) !important;
+}
+
+html[data-theme='light'] .page-container .dn,
+html[data-theme='light'] .page-container .p3,
+html[data-theme='light'] .page-container .b-hindari,
+html[data-theme='light'] .page-container .conf.neg,
+html[data-theme='light'] .page-container .lv-far {
+    color: var(--watchlist-red) !important;
+}
+
+html[data-theme='light'] .page-container .conf.neg {
+    background: rgba(220, 38, 38, 0.1) !important;
+}
+
+html[data-theme='light'] .page-container .amber,
+html[data-theme='light'] .page-container .b-tunggu,
+html[data-theme='light'] .page-container .lv-mid {
+    color: var(--watchlist-amber) !important;
+}
+
+html[data-theme='light'] .page-container .b-tunggu {
+    background: var(--watchlist-amber-soft) !important;
+}
+
+html[data-theme='light'] .page-container .lv {
+    color: var(--watchlist-ink) !important;
+}
+
+html[data-theme='light'] .page-container .lvtag.lv-mid {
+    background: var(--watchlist-amber-soft) !important;
+    border-color: rgba(180, 83, 9, 0.3) !important;
+    color: var(--watchlist-amber) !important;
+}
+
+html[data-theme='light'] .page-container .lvnote {
+    color: var(--watchlist-secondary) !important;
+}
+
+html[data-theme='light'] .page-container .ks-chip.tier-1 {
+    background: var(--watchlist-green-soft) !important;
+    border-color: var(--watchlist-green) !important;
+    color: var(--watchlist-green) !important;
+}
+
+html[data-theme='light'] .page-container .ks-chip.tier-2,
+html[data-theme='light'] .page-container .mchip,
+html[data-theme='light'] .page-container .mchip.c2 {
+    background: var(--watchlist-surface-alt) !important;
+    border-color: var(--watchlist-border) !important;
+    color: var(--watchlist-secondary) !important;
+}
+
+html[data-theme='light'] .page-container .ks-chip.tier-3,
+html[data-theme='light'] .page-container .mchip.c3 {
+    background: var(--watchlist-amber-soft) !important;
+    border-color: rgba(180, 83, 9, 0.3) !important;
+    color: var(--watchlist-amber) !important;
+}
+
+html[data-theme='light'] .page-container .mchip.c1 {
+    background: var(--watchlist-green-soft) !important;
+    border-color: var(--watchlist-green) !important;
+    color: var(--watchlist-green) !important;
+}
+
+html[data-theme='light'] .page-container .mchip i {
+    color: var(--watchlist-secondary) !important;
+}
+
+html[data-theme='light'] .page-container .mmets {
+    background: var(--watchlist-border) !important;
+    border-color: var(--watchlist-border) !important;
+}
+
+html[data-theme='light'] .page-container .arsip {
+    background: rgba(37, 99, 235, 0.08) !important;
+    border-color: rgba(37, 99, 235, 0.24) !important;
+    color: #1d4ed8 !important;
+}
+
+html[data-theme='light'] .page-container .arsip b {
+    color: #1e3a8a !important;
+}
+
+html[data-theme='light'] .page-container input,
+html[data-theme='light'] .page-container select {
+    background-color: var(--watchlist-surface) !important;
+    border-color: var(--watchlist-border) !important;
+    color: var(--watchlist-ink) !important;
+}
+
+html[data-theme='light'] .page-container .modal {
+    background: rgba(16, 20, 17, 0.45) !important;
+}
+</style>
