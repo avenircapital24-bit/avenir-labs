@@ -354,7 +354,7 @@ function renderMkt(){
     {k:'Median ROE',v:med(f.map(i=>i.roe)),u:'%',d:'TTM'},
     {k:'Median Div Yld',v:med(f.map(i=>i.dyp)),u:'%',d:'TTM'},
     {k:'Median Skor',v:med(f.map(i=>i.cs)),u:'',d:'composite'},
-    {k:'Total Mcap',v:f.reduce((a,i)=>a+(i.mc||0),0)/1e12,u:'T',d:'Rp triliun',dp:0},
+    {k:'Total Mcap',v:f.reduce((a,i)=>a+(i.mc||0),0)/1e12,u:'T',d:'Rp triliun',dp:2},
   ];
   $('#mkt').innerHTML=cells.map(c=>`<div class="sc"><div class="k">${c.k}</div><div class="v num">${c.v==null?'-':fmt(c.v,c.dp??2)}<span style="font-size:12px;color:var(--muted)">${c.v==null?'':c.u}</span></div><div class="s">${c.d}</div></div>`).join('');
 }
@@ -775,7 +775,7 @@ function renderSector(){
   });
   const th=`<thead><tr><th class="lt">Sektor</th><th># Emiten</th><th>Total Mcap (T)</th><th>Med Skor</th><th>Med P/E</th><th>Med P/BV</th><th>Med ROE</th><th>Med Div Yld</th><th>Med D/E</th><th>% Profitable</th></tr></thead>`;
   const tb=agg.map(d=>`<tr data-s="${d.s}"><td class="lt"><span class="dot" style="background:${scol(d.s)};margin-right:7px"></span><b>${d.s}</b></td>
-    <td class="num">${d.n}</td><td class="num">${fmt(d.mcap,0)}</td>
+    <td class="num">${d.n}</td><td class="num">${fmt(d.mcap,2)}</td>
     <td class="num"><span class="hb" style="background:${heat(d.cs,false,35,65)}">${fmt(d.cs,0)}</span></td>
     <td class="num">${fmt(d.per)}×</td><td class="num">${fmt(d.pbv)}×</td>
     <td class="num ${d.roe>0?'up':'dn'}">${fmt(d.roe,1)}%</td><td class="num ${d.dyp>5?'up':''}">${fmt(d.dyp,1)}%</td>
@@ -1156,8 +1156,8 @@ const finLast=a=>{if(!a)return null;for(let k=a.length-1;k>=0;k--){if(a[k]!=null
 function fmtB(v){ // format miliar -> ringkas (rb/jt/B/T dsb tetap miliar IDR)
   if(v==null||!isFinite(v))return '-';
   const a=Math.abs(v);
-  if(a>=1000)return fmt(v/1000,2)+'T';
-  return fmt(v,1)+'B';
+  if(a>=1000)return (v/1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' T';
+  return (v).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' B';
 }
 
 /* Chart batang+garis KUARTALAN. bars:[{name,vals,col,op}], line optional. */
@@ -1180,7 +1180,7 @@ function moomooChart(svgId, labels, bars, line, o){
   let g='';
   for(let k=0;k<=4;k++){const val=bMin+(bMax-bMin)*k/4,y=bY(val);
     g+=`<line x1="${pL}" y1="${y}" x2="${W-pR}" y2="${y}" stroke="#1C2126"/>`;
-    g+=`<text x="${pL+2}" y="${(y-2).toFixed(1)}" fill="#4A5058" font-size="8.5" font-family="monospace">${o.axFmt?o.axFmt(val):fmt(val, Math.abs(bMax)>=1000?0:1)}</text>`;
+    g+=`<text x="${pL+2}" y="${(y-2).toFixed(1)}" fill="#4A5058" font-size="8.5" font-family="monospace">${o.axFmt?o.axFmt(val):fmt(val, Math.abs(bMax)>=1000?2:1)}</text>`;
   }
   if(bMin<0&&bMax>0)g+=`<line x1="${pL}" y1="${zeroY}" x2="${W-pR}" y2="${zeroY}" stroke="#3A424B" stroke-width="1.1"/>`;
   const nb=(bars||[]).length, groupW=slot*0.60, bw=groupW/(nb||1);
@@ -12916,7 +12916,7 @@ function drawValuation(code) {
                 const kapT = ctx.raw.y;
                 const kapFmt = kapT < 1 
                   ? `${nf(kapT * 1000, 0)} M` 
-                  : `${nf(kapT, 1)} T`;
+                  : `${nf(kapT, 2)} T`;
                 return `${ctx.raw.c}: ${nf(ctx.raw.x)}× · kap ${kapFmt}`;
               }
             }
@@ -13577,9 +13577,9 @@ const _fmtM = v => {
   const abs = Math.abs(num);
   if (abs >= 1000) {
     const t = num / 1000;
-    return t.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + 'T';
+    return t.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' T';
   }
-  return num.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + 'B';
+  return num.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' B';
 };
 const _nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
 

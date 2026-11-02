@@ -474,13 +474,30 @@ class DeskBriefController extends Controller
                 }
             }
 
+            $finalQuarterly = ($reconciledQuarterly->count() > 0 ? $reconciledQuarterly : $quarterly)
+                ->sort(function ($a, $b) use ($getQuarterNum) {
+                    $yA = (int)($a->year ?? 0);
+                    $yB = (int)($b->year ?? 0);
+                    if ($yA !== $yB) {
+                        return $yB <=> $yA; // Tahun terbaru lebih dulu
+                    }
+                    return $getQuarterNum($b) <=> $getQuarterNum($a); // Kuartal terbaru lebih dulu (Q4 -> Q1)
+                })
+                ->values()
+                ->all();
+
+            $finalAnnual = ($annual instanceof \Illuminate\Support\Collection ? $annual : collect($annual))
+                ->sortByDesc('year')
+                ->values()
+                ->all();
+
             return [
                 'symbol' => $symbol,
                 'name' => $stock->name ?? $symbol,
                 'sector' => $stock->sector ?? 'N/A',
                 'sub_industry' => $stock->sub_industry ?? 'N/A',
-                'annual' => $annual instanceof \Illuminate\Support\Collection ? $annual->values()->all() : (array)$annual,
-                'quarterly' => ($reconciledQuarterly->count() > 0 ? $reconciledQuarterly : $quarterly)->values()->all(),
+                'annual' => $finalAnnual,
+                'quarterly' => $finalQuarterly,
             ];
         });
 
