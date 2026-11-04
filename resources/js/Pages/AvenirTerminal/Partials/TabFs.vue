@@ -104,9 +104,21 @@ function formatQrealFallback(qData) {
     const cogsCalc = (gp !== undefined && gp !== null && rev !== undefined && rev !== null) ? (gp - rev) : null;
     const opexCalc = (op !== undefined && op !== null && gp !== undefined && gp !== null) ? (op - gp) : null;
 
+    let yVal = 2025, pVal = 'Q1';
+    const parts = String(lbl || '').trim().split(/\s+/);
+    if (parts.length >= 2) {
+      if (parts[0].toUpperCase().startsWith('Q')) {
+        pVal = parts[0].toUpperCase();
+        yVal = parseInt(parts[1].length === 2 ? '20' + parts[1] : parts[1]) || 2025;
+      } else {
+        yVal = parseInt(parts[0].length === 2 ? '20' + parts[0] : parts[0]) || 2025;
+        pVal = parts[1].toUpperCase();
+      }
+    }
+
     return {
-      year: lbl.split(' ')[0] ? (lbl.split(' ')[0].length === 4 ? parseInt(lbl.split(' ')[0]) : 2000 + parseInt(lbl.split(' ')[0])) : 2025,
-      period: lbl.split(' ')[1] || 'Q1',
+      year: yVal,
+      period: pVal,
       period_type: 'Quarterly',
       revenue: rev,
       interest_income: qData.int_inc?.[idx] ?? rev,
@@ -221,10 +233,26 @@ const columns = computed(() => {
       }));
     }
   }
-  return list.slice(0, 5); // display up to 5 latest periods
+
+  // Defensive sorting: urutkan secara strictly descending (kuartal/tahun terbaru di paling kiri)
+  const sorted = [...list].sort((a, b) => {
+    const yA = parseInt(a.year) || 0;
+    const yB = parseInt(b.year) || 0;
+    if (yA !== yB) return yB - yA;
+    const getQ = (item) => {
+      const p = String(item.period || item.quarter || '').toUpperCase();
+      if (p.includes('4') || p.includes('FY') || p.includes('12')) return 4;
+      if (p.includes('3') || p.includes('09')) return 3;
+      if (p.includes('2') || p.includes('06')) return 2;
+      return 1;
+    };
+    return getQ(b) - getQ(a);
+  });
+
+  return sorted.slice(0, 5); // display up to 5 latest periods
 });
 
-// Format numeric values
+// Format numeric values: dukung presisi desimal tanpa pembulatan ekstrim
 function fmtVal(val, isPercentMode = false, baseRev = null) {
   if (val === null || val === undefined) return '-';
   const num = parseFloat(val);
@@ -235,8 +263,16 @@ function fmtVal(val, isPercentMode = false, baseRev = null) {
     return (pct >= 0 ? '+' : '') + pct.toFixed(1) + '%';
   }
 
-  // Format currency with parentheses for negative numbers e.g. (24,023 B)
-  const absFormatted = Math.abs(num).toLocaleString('id-ID', { maximumFractionDigits: 0 });
+  const abs = Math.abs(num);
+  // Jika nilai >= 1000 Miliar (1 Triliun), format sebagai Triliun (T) dengan 2 digit desimal (misal 1,14 T)
+  if (abs >= 1000) {
+    const inT = num / 1000;
+    const absT = Math.abs(inT).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return inT < 0 ? `(${absT} T)` : `${absT} T`;
+  }
+
+  // Format currency dalam Miliar (B) dengan desimal yang terjaga
+  const absFormatted = abs.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
   if (num < 0) {
     return `(${absFormatted} B)`;
   }
