@@ -106,3 +106,4 @@ class R2StorageStatusCommand extends Command
         }
     }
 }
+
