@@ -208,8 +208,8 @@ function showFullSummaryModal() {
           <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
             <span class="ch-grp ft-tabs" id="isTabs"><button data-m="rev_q" class="on">Revenue</button><button data-m="gp_q">Gross Profit</button><button data-m="ni_q">Net Profit</button><button data-m="ebitda_q">EBITDA</button></span>
             <span class="ch-grp ft-tabs" id="isBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Per kuartal</button></span>
+            <div class="ft-head" id="isHead"></div>
           </div>
-          <div class="ft-head" id="isHead"></div>
           <div class="rsk-cw h-[280px]"><canvas id="isChart"></canvas></div>
           <div class="srcline" id="isNote"></div>
         </div>
@@ -293,8 +293,8 @@ function showFullSummaryModal() {
       </div>
 
       <!-- Valuasi & Nilai Intrinsik -->
-      <div class="chd lg:col-span-3" style="margin:26px 0 8px"><div class="t" style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dimmer)">Valuasi &amp; Nilai Intrinsik</div></div>
-      <div id="vlWarn" class="lg:col-span-3"></div>
+      <div class="chd lg:col-span-3"><div class="t" style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dimmer)">Valuasi &amp; Nilai Intrinsik</div></div>
+      <!-- <div id="vlWarn" class="lg:col-span-3"></div> -->
       <div id="vlBody" class="contents">
         
         <!-- Nilai Intrinsik -->

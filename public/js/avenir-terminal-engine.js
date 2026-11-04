@@ -12714,7 +12714,7 @@ function drawValuation(code) {
         plugins: { 
           legend: { 
             display: true, 
-            position: 'top',
+            position: 'bottom',
             align: 'center',
             labels: { 
               color: C.mut, 
