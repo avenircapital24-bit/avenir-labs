@@ -15,6 +15,15 @@ function scrollCard(targetId, direction) {
     <div id="riskWarn"></div>
     <div id="riskBody" class="!grid grid-cols-1 lg:grid-cols-12 gap-4">
 
+      <!-- Ringkasan Kuantitatif -->
+      <div class="card lg:col-span-12">
+        <div class="chd">
+          <div class="t">Ringkasan Kuantitatif</div>
+          <div class="h">apa yang lolos uji, apa yang tidak</div>
+        </div>
+        <div id="qtSummary"></div>
+      </div>
+
       <!--Sumber & Badges -->
       <div class="srcline lg:col-span-12">Sumber: harga penutupan harian &middot; metrik diannualisasi &radic;252 &middot; Rf 5,75%</div>
       <div class="rsk-badges lg:col-span-12" id="badgeStrip"></div>
@@ -204,14 +213,7 @@ function scrollCard(targetId, direction) {
         <div class="table-scroll-wrapper"><table class="rsk-stat" id="qtStruct"></table></div>
       </div>
 
-      <!-- Ringkasan Kuantitatif -->
-      <div class="card lg:col-span-12">
-        <div class="chd">
-          <div class="t">Ringkasan Kuantitatif</div>
-          <div class="h">apa yang lolos uji, apa yang tidak</div>
-        </div>
-        <div id="qtSummary"></div>
-      </div>
+
         
       <!-- Support & Resistance -->
       <div class="card lg:col-span-6 lg:row-span-2 min-h-[500px]">

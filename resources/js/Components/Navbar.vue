@@ -548,7 +548,7 @@ const navigationGroups = computed(() => {
         <div class="relative" ref="userMenuRef">
           <button 
             @click="dropdownOpen = !dropdownOpen"
-            class="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#121614] border border-transparent hover:border-emerald-950/20 transition-all text-slate-200"
+            class="profile-menu-trigger flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#121614] border border-transparent hover:border-emerald-950/20 transition-all text-slate-200"
           >
             <div class="w-7 h-7 rounded-lg bg-emerald-600/10 border border-emerald-500/20 text-emerald-450 font-bold flex items-center justify-center text-xs overflow-hidden">
               <img v-if="hasCustomAvatar" :src="userAvatarUrl" :alt="user.name" class="w-full h-full object-cover" @error="handleAvatarError" />
@@ -666,14 +666,14 @@ const navigationGroups = computed(() => {
     background: transparent;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.1);
+    background: color-mix(in srgb, var(--brand-muted) 24%, transparent);
     border-radius: 4px;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.2);
+    background: color-mix(in srgb, var(--brand-muted) 38%, transparent);
 }
 .custom-scrollbar {
     scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
+    scrollbar-color: color-mix(in srgb, var(--brand-muted) 24%, transparent) transparent;
 }
 </style>

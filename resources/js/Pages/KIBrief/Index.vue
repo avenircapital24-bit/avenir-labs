@@ -17,7 +17,7 @@ function formatDate(dateStr) {
 <template>
     <Head title="KI Brief - Keterbukaan Informasi AI Summary" />
     <AppLayout>
-        <div class="min-h-screen bg-[#090b0a] pt-24 pb-12">
+        <div class="ki-brief-page min-h-screen bg-[#090b0a] pt-24 pb-12">
             <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
                 
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-10">
@@ -131,3 +131,51 @@ function formatDate(dateStr) {
         </div>
     </AppLayout>
 </template>
+
+<style>
+html[data-theme='light'] .ki-brief-page {
+    background: var(--brand-paper) !important;
+    color: var(--brand-ink);
+}
+
+html[data-theme='light'] .ki-brief-page [class~="bg-[#121614]"],
+html[data-theme='light'] .ki-brief-page [class~="bg-[#090b0a]"] {
+    background: var(--brand-surface) !important;
+    border-color: var(--brand-border) !important;
+}
+
+html[data-theme='light'] .ki-brief-page [class~="bg-slate-900"],
+html[data-theme='light'] .ki-brief-page [class~="bg-slate-800"] {
+    background: var(--brand-soft) !important;
+}
+
+html[data-theme='light'] .ki-brief-page [class~="text-white"],
+html[data-theme='light'] .ki-brief-page [class~="text-slate-100"],
+html[data-theme='light'] .ki-brief-page [class~="text-slate-300"],
+html[data-theme='light'] .ki-brief-page [class~="text-slate-400"] {
+    color: var(--brand-ink) !important;
+}
+
+html[data-theme='light'] .ki-brief-page [class~="text-slate-500"],
+html[data-theme='light'] .ki-brief-page [class~="text-slate-600"] {
+    color: var(--brand-muted) !important;
+}
+
+html[data-theme='light'] .ki-brief-page [class~="text-emerald-400"],
+html[data-theme='light'] .ki-brief-page [class~="text-emerald-500"] {
+    color: var(--brand-emerald) !important;
+}
+
+html[data-theme='light'] .ki-brief-page [class*="border-emerald-"],
+html[data-theme='light'] .ki-brief-page [class*="border-white/"] {
+    border-color: var(--brand-border) !important;
+}
+
+html[data-theme='light'] .ki-brief-page [class*="hover:bg-[#"]:hover {
+    background: var(--brand-soft) !important;
+}
+
+html[data-theme='light'] .ki-brief-page [class*="hover:text-white"]:hover {
+    color: var(--brand-ink) !important;
+}
+</style>

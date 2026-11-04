@@ -812,10 +812,14 @@ watch(() => props.research.content, enhanceContent);
   display: grid;
   gap: 2rem;
   padding: clamp(1.5rem, 4vw, 3.25rem);
-  background: #101713;
-  color: #f4f8f5;
+  background: var(--brand-paper);
+  color: var(--brand-ink);
   border: 1px solid rgba(110, 231, 161, 0.35);
   box-shadow: 10px 10px 0 rgba(37, 168, 115, 0.2);
+}
+:global(html[data-theme='dark']) .premium-gate {
+  background: #101713;
+  color: #f4f8f5;
 }
 .premium-gate-actions {
   display: grid;

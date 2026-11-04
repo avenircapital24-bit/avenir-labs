@@ -11,6 +11,12 @@
     <div class="rsk-badges" id="qlBadges"></div>
 
     <div class="!grid grid-cols-1 lg:grid-cols-10 gap-4">
+
+      <div class="card lg:col-span-10">
+        <div class="chd"><div class="t">Ringkasan Model</div><div class="h">pembacaan hasil estimasi</div></div>
+        <div id="qlSummary"></div>
+      </div>      
+
       <div class="card qmc lg:col-span-7" id="qmcCard">
         <div class="chd"><div class="t">Proyeksi Monte Carlo</div>
           <span class="adh-alat">
@@ -53,15 +59,12 @@
       <div class="card lg:col-span-6"><div class="chd"><div class="t">Parameter Model</div><div class="h">GARCH vs GJR-GARCH</div></div><table class="rsk-stat" id="qlModel"></table></div>
       <div class="card lg:col-span-4"><div class="chd"><div class="t">Deteksi Rezim Volatilitas</div><div class="h">tenang vs bergejolak</div></div><table class="rsk-stat" id="qlRegime"></table></div>
 
-      <div class="card lg:col-span-5">
+      <div class="card lg:col-span-10">
         <div class="chd"><div class="t">Validasi Model &mdash; Backtest Kupiec</div><div class="h">proportion of failures · p &gt; 0,05 = terkalibrasi</div></div>
         <table class="rsk-stat" id="qlValid"></table>
       </div>
 
-      <div class="card lg:col-span-5">
-        <div class="chd"><div class="t">Ringkasan Model</div><div class="h">pembacaan hasil estimasi</div></div>
-        <div id="qlSummary"></div>
-      </div>
+
     </div>
 
   </div>

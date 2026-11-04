@@ -237,6 +237,43 @@ const submit = () => {
   padding-top: 40px;
 }
 
+:global(html[data-theme='light']) .partners-dark-wrapper {
+  background: var(--brand-paper) !important;
+  color: var(--brand-ink) !important;
+}
+
+:global(html[data-theme='light']) .partners-dark-wrapper .register-form-box {
+  background: var(--brand-surface) !important;
+  border-color: var(--brand-border) !important;
+}
+
+:global(html[data-theme='light']) .partners-dark-wrapper .register-hero h1,
+:global(html[data-theme='light']) .partners-dark-wrapper .form-group label {
+  color: var(--brand-ink) !important;
+}
+
+:global(html[data-theme='light']) .partners-dark-wrapper .register-hero p,
+:global(html[data-theme='light']) .partners-dark-wrapper .form-group .hint,
+:global(html[data-theme='light']) .partners-dark-wrapper .back-link {
+  color: var(--brand-muted) !important;
+}
+
+:global(html[data-theme='light']) .partners-dark-wrapper .form-input,
+:global(html[data-theme='light']) .partners-dark-wrapper select,
+:global(html[data-theme='light']) .partners-dark-wrapper textarea {
+  background: var(--brand-paper) !important;
+  border-color: var(--brand-border) !important;
+  color: var(--brand-ink) !important;
+}
+
+:global(html[data-theme='light']) .partners-dark-wrapper .form-input::placeholder {
+  color: var(--brand-muted) !important;
+}
+
+:global(html[data-theme='light']) .partners-dark-wrapper .divider-line {
+  background: var(--brand-border) !important;
+}
+
 /* Glowing Background Vectors */
 .radial-glow {
   position: absolute;

@@ -342,9 +342,9 @@ function initTerminalApp(loadScriptFn) {
 .terminal-page-wrapper {
   width: 100%;
   min-height: calc(100vh - 80px);
-  background: radial-gradient(1400px 700px at 60% -20%, #173023 0%, #08100d 35%, #070b0a 100%);
-  background-color: #070b0a;
-  color: #e7efe9;
+  background: var(--terminal-shell-bg, var(--bg));
+  background-color: var(--bg);
+  color: var(--text);
   padding: 24px 28px 60px;
   opacity: 0;
   transition: opacity 0.35s ease-out;

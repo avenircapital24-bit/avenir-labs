@@ -15,6 +15,141 @@
   --sans:var(--font-sans, Arimo, Arial, sans-serif);
   --mono:var(--font-mono, 'IBM Plex Mono', monospace);
 }
+
+html[data-theme='light'] {
+  color-scheme: light;
+  --bg:#f4f6f4; --bg2:#ffffff; --panel:#ffffff; --panel2:#f0f4f2;
+  --line:#cbd3cd; --line2:#e1e7e2;
+  --text:#101411; --text2:#36433a; --muted:#536157; --muted2:#78847f;
+  --green:#007a4d; --green2:#006b43; --greenSoft:rgba(0,122,77,.12);
+  --brand:#007a4d; --brandSoft:rgba(0,122,77,.12);
+  --red:#dc2626; --redSoft:rgba(220,38,38,.1);
+  --amber:#b45309; --amberSoft:rgba(217,119,6,.12);
+  --violet:#6d28d9; --violetSoft:rgba(109,40,217,.12);
+  --teal:#0f766e; --tealSoft:rgba(15,118,110,.12); --cyan:#2563eb; --blue:#2563eb;
+  --shadow:0 12px 32px rgba(16,20,17,.08);
+  --shadowSm:0 4px 14px rgba(16,20,17,.06);
+}
+
+html[data-theme='light'] body {
+  background:var(--bg) !important;
+  color:var(--text);
+}
+
+html[data-theme='light'] .side,
+html[data-theme='light'] .dataCard,
+html[data-theme='light'] .btn,
+html[data-theme='light'] .search input,
+html[data-theme='light'] .search button,
+html[data-theme='light'] .field input,
+html[data-theme='light'] .field select,
+html[data-theme='light'] .chip,
+html[data-theme='light'] .kpi,
+html[data-theme='light'] .panel,
+html[data-theme='light'] .readCard,
+html[data-theme='light'] .ctrlCard,
+html[data-theme='light'] .uboBox,
+html[data-theme='light'] .famCard,
+html[data-theme='light'] .groupCard,
+html[data-theme='light'] .tabbar,
+html[data-theme='light'] .modeToggle,
+html[data-theme='light'] .modeBtn,
+html[data-theme='light'] .selectorPanel,
+html[data-theme='light'] .instCard,
+html[data-theme='light'] .instPills .ip,
+html[data-theme='light'] .metaCard,
+html[data-theme='light'] .afm,
+html[data-theme='light'] .tableWrap,
+html[data-theme='light'] .tbl th,
+html[data-theme='light'] .searchBox,
+html[data-theme='light'] .searchBox button,
+html[data-theme='light'] .dpInput,
+html[data-theme='light'] .dpSelectDropdown,
+html[data-theme='light'] .dpSnapItem {
+  background:var(--panel) !important;
+  color:var(--text);
+}
+
+html[data-theme='light'] .side,
+html[data-theme='light'] .dataCard,
+html[data-theme='light'] .btn,
+html[data-theme='light'] .search button,
+html[data-theme='light'] .field input,
+html[data-theme='light'] .field select,
+html[data-theme='light'] .chip,
+html[data-theme='light'] .kpi,
+html[data-theme='light'] .panel,
+html[data-theme='light'] .modeBtn,
+html[data-theme='light'] .selectorPanel,
+html[data-theme='light'] .readCard,
+html[data-theme='light'] .ctrlCard,
+html[data-theme='light'] .uboBox,
+html[data-theme='light'] .famCard,
+html[data-theme='light'] .groupCard,
+html[data-theme='light'] .instCard,
+html[data-theme='light'] .metaCard,
+html[data-theme='light'] .afm,
+html[data-theme='light'] .tableWrap,
+html[data-theme='light'] .searchBox,
+html[data-theme='light'] .tbl th,
+html[data-theme='light'] .tbl td,
+html[data-theme='light'] .dpInput,
+html[data-theme='light'] .dpSelectDropdown,
+html[data-theme='light'] .dpSnapItem {
+  border-color:var(--line) !important;
+}
+
+html[data-theme='light'] .side,
+html[data-theme='light'] .main,
+html[data-theme='light'] .phead,
+html[data-theme='light'] .networkWrap {
+  background:var(--bg) !important;
+}
+
+html[data-theme='light'] .nav a.active,
+html[data-theme='light'] .dataCard.info .k,
+html[data-theme='light'] .chip:hover,
+html[data-theme='light'] .chip.on,
+html[data-theme='light'] .instName:hover {
+  color:var(--green) !important;
+}
+
+html[data-theme='light'] .search button,
+html[data-theme='light'] .searchBox button,
+html[data-theme='light'] .dpSubmitBtn {
+  background:var(--green) !important;
+  border-color:var(--green) !important;
+  color:#ffffff !important;
+}
+
+html[data-theme='light'] .nav a.active {
+  background:var(--greenSoft) !important;
+}
+
+html[data-theme='light'] .tbl th,
+html[data-theme='light'] .tbl td,
+html[data-theme='light'] .searchBox input,
+html[data-theme='light'] .field input,
+html[data-theme='light'] .field select,
+html[data-theme='light'] .modeBtn,
+html[data-theme='light'] .btn,
+html[data-theme='light'] .tabbar button,
+html[data-theme='light'] .subnav a,
+html[data-theme='light'] .metaCard .v,
+html[data-theme='light'] .afm,
+html[data-theme='light'] .readCard,
+html[data-theme='light'] .groupCard,
+html[data-theme='light'] .searchBox input,
+html[data-theme='light'] .dpSnapItem {
+  color:var(--text);
+}
+
+html[data-theme='light'] .field input::placeholder,
+html[data-theme='light'] .search input::placeholder,
+html[data-theme='light'] .searchBox input::placeholder {
+  color:var(--muted);
+}
+
 *{box-sizing:border-box}
 html,body{max-width:100%}
 body{margin:0;
@@ -827,3 +962,157 @@ body{margin:0;
 .afm{display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:6px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:8px}
 .afm b{color:var(--amber)}
 
+html[data-theme='light'] .netbtn,
+html[data-theme='light'] .netlegend,
+html[data-theme='light'] .nethint,
+html[data-theme='light'] #netTip {
+  background: var(--panel) !important;
+  border-color: var(--line) !important;
+  color: var(--text) !important;
+}
+
+html[data-theme='light'] #netTip b,
+html[data-theme='light'] .nlabel .ttl,
+html[data-theme='light'] .nlabel.center .ttl {
+  color: var(--text) !important;
+  fill: var(--text) !important;
+}
+
+html[data-theme='light'] .nlabel .ttl {
+  stroke: var(--panel) !important;
+}
+
+html[data-theme='light'] #netTip .rt,
+html[data-theme='light'] .govStat .gn {
+  color: var(--muted) !important;
+}
+
+html[data-theme='light'] #selectedDisplayContainer,
+html[data-theme='light'] .formula,
+html[data-theme='light'] .mbar,
+html[data-theme='light'] .affRow,
+html[data-theme='light'] .famM,
+html[data-theme='light'] .gpill,
+html[data-theme='light'] .govEntity,
+html[data-theme='light'] .fmut,
+html[data-theme='light'] .gchip,
+html[data-theme='light'] .strengthPill,
+html[data-theme='light'] .filterBar input,
+html[data-theme='light'] .insDateSel,
+html[data-theme='light'] .cardDateSel {
+  background: var(--panel) !important;
+  border-color: var(--line) !important;
+  color: var(--text) !important;
+}
+
+html[data-theme='light'] #selectedDisplay {
+  color: var(--text) !important;
+}
+
+html[data-theme='light'] .govStat {
+  background: linear-gradient(180deg, var(--amberSoft), var(--panel)) !important;
+  border-color: rgba(180, 83, 9, 0.28) !important;
+}
+
+html[data-theme='light'] .govStat .gl,
+html[data-theme='light'] .gpill.anchor:hover {
+  color: var(--amber) !important;
+}
+
+html[data-theme='light'] .modeBtn.on {
+  background: var(--greenSoft) !important;
+  border-color: var(--green) !important;
+  color: var(--green) !important;
+}
+
+html[data-theme='light'] .fchip,
+html[data-theme='light'] .customDateBtn {
+  background: var(--panel) !important;
+  border-color: var(--line) !important;
+  color: var(--text2) !important;
+}
+
+html[data-theme='light'] .fchip.on {
+  background: var(--greenSoft) !important;
+  border-color: var(--green) !important;
+  color: var(--green) !important;
+}
+
+html[data-theme='light'] .fchip.down.on {
+  background: var(--redSoft) !important;
+  border-color: var(--red) !important;
+  color: var(--red) !important;
+}
+
+html[data-theme='light'] .fchip.new.on {
+  background: var(--tealSoft) !important;
+  border-color: var(--teal) !important;
+  color: var(--teal) !important;
+}
+
+html[data-theme='light'] .fchip.exit.on {
+  background: var(--amberSoft) !important;
+  border-color: var(--amber) !important;
+  color: var(--amber) !important;
+}
+
+html[data-theme='light'] .miniBtn {
+  background: var(--panel) !important;
+  border-color: var(--line) !important;
+  color: var(--text2) !important;
+}
+
+html[data-theme='light'] .miniBtn:hover {
+  border-color: var(--green) !important;
+  color: var(--green) !important;
+}
+
+html[data-theme='light'] .miniBtn.danger,
+html[data-theme='light'] .miniBtn.danger:hover {
+  border-color: var(--red) !important;
+  color: var(--red) !important;
+}
+
+html[data-theme='light'] .customDateBtn:hover {
+  background: var(--greenSoft) !important;
+  border-color: var(--green) !important;
+  color: var(--green) !important;
+}
+
+html[data-theme='light'] .dpBackBtn,
+html[data-theme='light'] .dpTitle {
+  color: var(--text) !important;
+}
+
+html[data-theme='light'] .btn.primary {
+  background: var(--green) !important;
+  border-color: var(--green) !important;
+  color: #ffffff !important;
+}
+
+html[data-theme='light'] .uboChain {
+  scrollbar-color: var(--line) transparent;
+}
+
+html[data-theme='light'] .tableWrap {
+  scrollbar-color: var(--line) var(--panel2);
+}
+
+html[data-theme='light'] .scrollBox {
+  scrollbar-color: var(--line) transparent;
+}
+
+html[data-theme='light'] .tableWrap::-webkit-scrollbar-track {
+  background: var(--panel2);
+}
+
+html[data-theme='light'] .uboChain::-webkit-scrollbar-thumb,
+html[data-theme='light'] .tableWrap::-webkit-scrollbar-thumb,
+html[data-theme='light'] .scrollBox::-webkit-scrollbar-thumb {
+  background: var(--line) !important;
+}
+
+html[data-theme='light'] .tableWrap::-webkit-scrollbar-thumb:hover,
+html[data-theme='light'] .scrollBox::-webkit-scrollbar-thumb:hover {
+  background: var(--muted) !important;
+}
