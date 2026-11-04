@@ -193,6 +193,20 @@ function showFullSummaryModal() {
 
       <div id="fbody" :class="{ 'hidden': isTabLoading }" class="lg:col-span-3"></div>
 
+        <!-- Ringkasan Fundamental -->
+        <div class="card lg:col-span-3">
+          <div class="chd">
+            <div class="chd-left">
+              <div class="t">Ringkasan Fundamental</div>
+              <div class="h">pembacaan angka kuartalan</div>
+            </div>
+            <button @click="showFullSummaryModal" class="px-3 py-1 text-xs font-semibold rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500 hover:text-black transition">
+              📄 Pop-up Rincian Analisis
+            </button>
+          </div>
+          <div id="faSummary" class="text-xs text-slate-300 leading-relaxed max-h-36 overflow-y-auto"></div>
+        </div>
+        
       <!-- ROW 1: Income Statement & Balance Sheet -->
         <!-- Income Statement -->
         <div class="card">
@@ -497,19 +511,7 @@ function showFullSummaryModal() {
 
         </div>
 
-        <!-- Ringkasan Fundamental -->
-        <div class="card lg:col-span-3">
-          <div class="chd">
-            <div class="chd-left">
-              <div class="t">Ringkasan Fundamental</div>
-              <div class="h">pembacaan angka kuartalan</div>
-            </div>
-            <button @click="showFullSummaryModal" class="px-3 py-1 text-xs font-semibold rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500 hover:text-black transition">
-              📄 Pop-up Rincian Analisis
-            </button>
-          </div>
-          <div id="faSummary" class="text-xs text-slate-300 leading-relaxed max-h-36 overflow-y-auto"></div>
-        </div>
+
       </div>
     </div>
   </div>
