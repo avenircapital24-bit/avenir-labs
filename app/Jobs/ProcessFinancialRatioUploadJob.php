@@ -44,7 +44,9 @@ class ProcessFinancialRatioUploadJob implements ShouldQueue
         }
 
         try {
-            if ($this->uploadTypeInput === 'laporan_keuangan' || $this->uploadTypeInput === 'auto' || stripos($this->filename, 'FinancialStatement') !== false || stripos($this->filename, 'Financial') !== false) {
+            $isXbrlFilename = stripos($this->filename, 'FinancialStatement') !== false || stripos($this->filename, 'Financial_Statement') !== false;
+            
+            if ($this->uploadTypeInput === 'laporan_keuangan' || $isXbrlFilename || ($this->uploadTypeInput === 'auto' && stripos($this->filename, 'Financial') !== false)) {
                 $idxParser = new \App\Services\IdxFinancialParserService();
                 $parseResult = $idxParser->parseAndStore($this->fullPath, $this->filename);
                 if ($parseResult['status'] === 'success') {
@@ -58,9 +60,12 @@ class ProcessFinancialRatioUploadJob implements ShouldQueue
                     RebuildTerminalDataJob::dispatch('financial_ratio_upload', $parseResult['ticker'] ?? null);
                     return;
                 } else {
-                    Log::warning("IdxFinancialParserService fallback to standard import for {$this->filename}: " . ($parseResult['message'] ?? 'Unknown error'));
-                    if ($this->uploadTypeInput === 'laporan_keuangan') {
-                        throw new \Exception("Gagal membaca Laporan Keuangan XBRL: " . ($parseResult['message'] ?? 'Format file tidak sesuai'));
+                    $errMsg = $parseResult['message'] ?? 'Format file tidak sesuai';
+                    Log::warning("IdxFinancialParserService error for {$this->filename}: {$errMsg}");
+                    
+                    // Jika memang file laporan keuangan individual IDX atau dipaksa mode laporan_keuangan, jangan fallback ke parser rasio multi-sheet
+                    if ($this->uploadTypeInput === 'laporan_keuangan' || $isXbrlFilename) {
+                        throw new \Exception("Gagal membaca Laporan Keuangan XBRL: {$errMsg}");
                     }
                 }
             }
