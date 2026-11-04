@@ -2,6 +2,7 @@
 function getTerminalChartTheme() {
   const isLight = document.documentElement.dataset.theme === 'light';
   return {
+    bg: isLight ? '#f4f6f8' : '#101820', // warna latar grafik
     grid: isLight ? 'rgba(16, 20, 17, 0.2)' : 'rgba(255,255,255,0.07)',
     axis: isLight ? '#aab4ac' : '#344139',
     muted: isLight ? '#536157' : '#9ca3af',
@@ -9855,7 +9856,7 @@ function AvChart(canvas, opts) {
     onInds: (opts && opts.onInds) || null,
   };
   const CLR = {
-    bg: getTerminalChartTheme().tag,
+    get bg() { return getTerminalChartTheme().bg; },
     get grid() { return getTerminalChartTheme().grid; },
     get axis() { return getTerminalChartTheme().axis; },
     get text() { return getTerminalChartTheme().muted; },
