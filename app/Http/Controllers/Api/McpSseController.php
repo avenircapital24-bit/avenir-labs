@@ -1442,7 +1442,8 @@ class McpSseController extends Controller
     }
     /**
      * Tool: Membaca file Excel asli (.xlsx / zip) laporan keuangan IDX secara langsung
-     * dan mengekstrak Laba Bersih Atribusi Entitas Induk, worksheet, koordinat sel, satuan pembulatan, & mata uang.
+     * dan mengekstrak Laba Bersih Atribusi Entitas Induk & EPS (Earnings Per Share) per lembar saham,
+     * worksheet, koordinat sel, satuan pembulatan, & mata uang.
      */
     private function toolReadFinancialXlsx(array $args): array
     {
@@ -1470,9 +1471,9 @@ class McpSseController extends Controller
             if ($quarter) {
                 $qNormalized = strtoupper($quarter);
                 if (in_array($qNormalized, ['1', 'Q1'])) $qNormalized = '-I-';
-                elseif (in_array($qNormalized, ['2', 'Q2'])) $qNormalized = '-II-';
-                elseif (in_array($qNormalized, ['3', 'Q3'])) $qNormalized = '-III-';
-                elseif (in_array($qNormalized, ['4', 'Q4', 'FY'])) $qNormalized = 'Tahunan';
+                elseif (in_array($qNormalized, ['2', 'Q2', '6M', '6M26'])) $qNormalized = '-II-';
+                elseif (in_array($qNormalized, ['3', 'Q3', '9M', '9M26'])) $qNormalized = '-III-';
+                elseif (in_array($qNormalized, ['4', 'Q4', 'FY', 'TAHUNAN'])) $qNormalized = 'Tahunan';
                 $query->where('filename', 'like', "%{$qNormalized}%");
             }
         }
@@ -1513,17 +1514,28 @@ class McpSseController extends Controller
             ];
         }
 
+        $tempFile = null;
         try {
-            // Gunakan reader Xlsx yang mendukung OOXML (.xlsx maupun file berbungkus zip)
+            $isZip = str_ends_with(strtolower($fullPath), '.zip');
+            if ($isZip) {
+                $tempFile = tempnam(sys_get_temp_dir(), 'idx_xlsx_') . '.xlsx';
+                File::copy($fullPath, $tempFile);
+                $loadPath = $tempFile;
+            } else {
+                $loadPath = $fullPath;
+            }
+
+            // Gunakan reader Xlsx yang mendukung OOXML (.xlsx)
             $reader = new \PhpOffice\PhpSpreadsheet\Reader\Xlsx();
             $reader->setReadDataOnly(true);
-            $spreadsheet = $reader->load($fullPath);
+            $spreadsheet = $reader->load($loadPath);
             $sheetNames = $spreadsheet->getSheetNames();
 
-            // 1. Ekstrak data Umum (Satuan Pembulatan, Mata Uang, Nama Entitas) dari Sheet 1000000
+            // 1. Ekstrak data Umum (Satuan Pembulatan, Mata Uang, Kurs Konversi, Nama Entitas) dari Sheet 1000000
             $rounding = 'Penuh';
             $currency = 'IDR';
             $entityName = '';
+            $conversionRate = null;
 
             if (in_array('1000000', $sheetNames)) {
                 $infoSheet = $spreadsheet->getSheetByName('1000000');
@@ -1544,6 +1556,13 @@ class McpSseController extends Controller
                             }
                         }
                     }
+                    if (stripos($line, 'Kurs konversi') !== false) {
+                        foreach ($r as $c) {
+                            if (is_numeric($c) && (float)$c > 1000) {
+                                $conversionRate = (float)$c;
+                            }
+                        }
+                    }
                     if (stripos($line, 'Nama entitas') !== false) {
                         foreach ($r as $c) {
                             if ($c && stripos((string)$c, 'Nama entitas') === false && stripos((string)$c, 'Entity name') === false) {
@@ -1555,8 +1574,22 @@ class McpSseController extends Controller
                 }
             }
 
-            // 2. Cari baris Laba Bersih yang Diatribusikan ke Pemilik Entitas Induk
+            $isUsd = stripos($currency, 'usd') !== false || stripos($currency, 'dollar') !== false;
+            $fxRate = $isUsd ? ($conversionRate ?: 16200.0) : 1.0;
+
+            // Hitung skala pengali resmi IDX
+            $scaleMult = 1.0;
+            if (stripos($rounding, 'ribu') !== false) {
+                $scaleMult = 1e3;
+            } elseif (stripos($rounding, 'juta') !== false) {
+                $scaleMult = 1e6;
+            } elseif (stripos($rounding, 'miliar') !== false) {
+                $scaleMult = 1e9;
+            }
+
+            // 2. Cari baris Laba Bersih yang Diatribusikan ke Pemilik Entitas Induk & EPS
             $profitData = null;
+            $epsData = null;
             $checkedSheets = [];
 
             foreach ($sheetNames as $sname) {
@@ -1566,11 +1599,14 @@ class McpSseController extends Controller
                     $rows = $sheet->toArray(null, true, true, true);
 
                     // Header periode biasanya di baris 4
-                    $periodHeader = trim((string)($rows[4]['B'] ?? 'CurrentYearDuration'));
+                    $periodHeader = trim((string)($rows[4]['B'] ?? 'CurrentPeriod'));
 
                     foreach ($rows as $rIdx => $rCols) {
                         $label = trim((string)($rCols['A'] ?? ''));
-                        if (stripos($label, 'entitas induk') !== false && stripos($label, 'laba') !== false) {
+                        if (empty($label)) continue;
+
+                        // Ekstrak Laba Bersih Atribusi Entitas Induk
+                        if ($profitData === null && stripos($label, 'entitas induk') !== false && stripos($label, 'laba') !== false && stripos($label, 'komprehensif') === false && stripos($label, 'per saham') === false) {
                             $rawVal = null;
                             $cellCoord = "B{$rIdx}";
 
@@ -1583,18 +1619,9 @@ class McpSseController extends Controller
                             }
 
                             if ($rawVal !== null) {
-                                // Hitung skala pengali resmi IDX
-                                $scaleMult = 1.0;
-                                if (stripos($rounding, 'ribu') !== false) {
-                                    $scaleMult = 1e3;
-                                } elseif (stripos($rounding, 'juta') !== false) {
-                                    $scaleMult = 1e6;
-                                } elseif (stripos($rounding, 'miliar') !== false) {
-                                    $scaleMult = 1e9;
-                                }
-
-                                $valIdr = $rawVal * $scaleMult;
-                                $valMiliar = $valIdr / 1e9;
+                                $nominalOrg = $rawVal * $scaleMult;
+                                $nominalIdr = $nominalOrg * $fxRate;
+                                $valMiliar = $nominalIdr / 1e9;
 
                                 $profitData = [
                                     'worksheet' => $sname,
@@ -1604,11 +1631,49 @@ class McpSseController extends Controller
                                     'unit' => $rounding,
                                     'currency' => $currency,
                                     'period' => $periodHeader,
-                                    'net_profit_parent_idr' => $valIdr,
+                                    'fx_rate' => $fxRate,
+                                    'net_profit_parent_original' => $nominalOrg,
+                                    'net_profit_parent_idr' => $nominalIdr,
                                     'net_profit_parent_miliar' => round($valMiliar, 2),
                                 ];
-                                break 2;
                             }
+                        }
+
+                        // Ekstrak EPS Dasar / Earnings Per Share
+                        if ($epsData === null && (stripos($label, 'per saham dasar') !== false || stripos($label, 'basic earnings') !== false) && stripos($label, 'dilusian') === false && stripos($label, 'dihentikan') === false) {
+                            $rawEps = null;
+                            $epsCellCoord = "B{$rIdx}";
+
+                            if (isset($rCols['B']) && is_numeric($rCols['B'])) {
+                                $rawEps = (float)$rCols['B'];
+                                $epsCellCoord = "B{$rIdx}";
+                            } elseif (isset($rCols['C']) && is_numeric($rCols['C'])) {
+                                $rawEps = (float)$rCols['C'];
+                                $epsCellCoord = "C{$rIdx}";
+                            }
+
+                            if ($rawEps !== null) {
+                                $epsIdr = $rawEps;
+                                if ($isUsd) {
+                                    $epsIdr = $rawEps * $fxRate;
+                                } elseif ($scaleMult == 1000.0 && abs($rawEps) < 1.0) {
+                                    $epsIdr = $rawEps * 1000.0;
+                                }
+
+                                $epsData = [
+                                    'worksheet' => $sname,
+                                    'cell' => $epsCellCoord,
+                                    'account_name' => $label,
+                                    'raw_eps' => $rawEps,
+                                    'eps_idr' => round($epsIdr, 4),
+                                    'period' => $periodHeader,
+                                    'unit' => $isUsd ? 'USD / share' : 'IDR / share'
+                                ];
+                            }
+                        }
+
+                        if ($profitData !== null && $epsData !== null) {
+                            break 2;
                         }
                     }
                 }
@@ -1623,10 +1688,16 @@ class McpSseController extends Controller
                 'file_type' => strtolower(pathinfo($validUpload->filename, PATHINFO_EXTENSION)),
                 'available_sheets' => $sheetNames,
                 'checked_income_sheets' => $checkedSheets,
+                'currency' => $currency,
+                'unit' => $rounding,
+                'fx_rate' => $fxRate,
                 'data' => $profitData ?: [
                     'note' => 'Baris laba atribusi induk tidak ditemukan pada sheet laba rugi terdeteksi.',
                     'currency' => $currency,
                     'unit' => $rounding
+                ],
+                'eps_data' => $epsData ?: [
+                    'note' => 'Baris EPS tidak ditemukan pada sheet laba rugi terdeteksi.'
                 ],
                 'audit_note' => "Nilai dibaca langsung dari sel fisik file IDX tanpa melalui agregasi database."
             ];
@@ -1637,6 +1708,10 @@ class McpSseController extends Controller
                 'filename' => $validUpload->filename,
                 'message' => "Gagal membaca struktur Excel dokumen: " . $e->getMessage()
             ];
+        } finally {
+            if ($tempFile && File::exists($tempFile)) {
+                @unlink($tempFile);
+            }
         }
     }
 }
