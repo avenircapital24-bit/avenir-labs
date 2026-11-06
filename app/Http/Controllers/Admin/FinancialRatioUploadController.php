@@ -21,14 +21,37 @@ class FinancialRatioUploadController extends Controller
 
         $query = FinancialRatioUpload::with('user')->orderBy('updated_at', 'desc');
 
+        $searchedEmitenInfo = null;
         if ($activeTab === 'ratios') {
             if ($request->filled('search')) {
-                $search = $request->search;
+                $search = trim($request->search);
                 $query->where(function ($q) use ($search) {
                     $q->where('filename', 'like', "%{$search}%")
                       ->orWhere('status', 'like', "%{$search}%")
                       ->orWhere('upload_type', 'like', "%{$search}%");
                 });
+
+                // Cek apakah kata pencarian cocok dengan ticker saham di database emiten_financials
+                $possibleTicker = strtoupper($search);
+                if (preg_match('/^[A-Z0-9]{4,5}$/', $possibleTicker)) {
+                    $finCount = DB::table('emiten_financials')->where('kode', $possibleTicker)->count();
+                    $masterStock = DB::table('master_stocks')->where('code', $possibleTicker)->first();
+                    if ($finCount > 0 || $masterStock) {
+                        $quarters = DB::table('emiten_financials')
+                            ->where('kode', $possibleTicker)
+                            ->select('year', 'quarter', 'period', 'updated_at')
+                            ->orderBy('year', 'desc')
+                            ->orderBy('period', 'desc')
+                            ->take(8)
+                            ->get();
+                        $searchedEmitenInfo = [
+                            'code' => $possibleTicker,
+                            'name' => $masterStock->name ?? $possibleTicker,
+                            'total_records' => $finCount,
+                            'sample_quarters' => $quarters,
+                        ];
+                    }
+                }
             }
 
             if ($request->filled('status') && $request->status !== 'all') {
@@ -331,6 +354,7 @@ class FinancialRatioUploadController extends Controller
             ],
             'db_audit_data' => $dbAuditData,
             'sectors_data' => $sectorsData,
+            'searched_emiten_info' => $searchedEmitenInfo,
         ]);
     }
 

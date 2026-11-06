@@ -10,11 +10,28 @@ class InvezgoApiService
 {
     protected string $apiKey;
     protected string $baseUrl;
+    protected int $lastResponseStatus = 200;
+    protected int $consecutive429Count = 0;
 
     public function __construct()
     {
         $this->apiKey  = (string)config('services.invezgo.api_key', env('INVEZGO_API_KEY', ''));
         $this->baseUrl = rtrim((string)config('services.invezgo.base_url', env('INVEZGO_BASE_URL', 'https://api.invezgo.com')), '/');
+    }
+
+    public function getLastResponseStatus(): int
+    {
+        return $this->lastResponseStatus;
+    }
+
+    public function getConsecutive429Count(): int
+    {
+        return $this->consecutive429Count;
+    }
+
+    public function resetConsecutive429Count(): void
+    {
+        $this->consecutive429Count = 0;
     }
 
     /**
@@ -76,12 +93,16 @@ class InvezgoApiService
                 ]);
             } catch (\Throwable $logEx) {}
 
+            $this->lastResponseStatus = $response->status();
+
             if ($response->status() === 204) {
                 // Hari libur / weekend / no trading data
+                $this->consecutive429Count = 0;
                 return [];
             }
 
             if ($response->successful()) {
+                $this->consecutive429Count = 0;
                 $data = $response->json();
                 if (!is_array($data)) {
                     return [];
@@ -118,7 +139,8 @@ class InvezgoApiService
             }
 
             if ($response->status() === 429) {
-                Log::warning("InvezgoApiService: Quota / Rate limit exceeded (429) for {$cleanSymbol}");
+                $this->consecutive429Count++;
+                Log::warning("InvezgoApiService: Quota / Rate limit exceeded (429) for {$cleanSymbol}. Consecutive 429: {$this->consecutive429Count}");
             } else {
                 Log::error("InvezgoApiService error [{$response->status()}] for {$cleanSymbol}: " . $response->body());
             }

@@ -44,6 +44,10 @@ const props = defineProps({
         type: Object,
         default: () => ({ stats: {}, emitens: {}, sector_list: [] }),
     },
+    searched_emiten_info: {
+        type: Object,
+        default: null,
+    },
 });
 
 const activeTab = ref(props.active_tab || 'ratios');
@@ -598,16 +602,26 @@ const formatDate = (dateString) => {
               Riwayat Upload File
             </h3>
 
-            <div class="flex items-center gap-2">
-              <div class="relative">
-                <Search class="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
-                <input
-                  v-model="search"
-                  @keyup.enter="applyFilter"
-                  type="text"
-                  placeholder="Cari nama file..."
-                  class="bg-[#18221f] border border-slate-700 text-slate-200 text-xs rounded-lg pl-9 pr-3 py-2 w-48 focus:outline-none focus:border-emerald-500"
-                />
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="flex items-center gap-1.5">
+                <div class="relative">
+                  <Search class="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                  <input
+                    v-model="search"
+                    @keyup.enter="applyFilter"
+                    type="text"
+                    placeholder="Cari file / ticker (misal: JECX)..."
+                    class="bg-[#18221f] border border-slate-700 text-slate-200 text-xs rounded-lg pl-9 pr-3 py-2 w-52 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+                <button
+                  @click="applyFilter"
+                  class="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1"
+                  title="Cari"
+                >
+                  <Search class="w-3.5 h-3.5" />
+                  <span class="hidden sm:inline">Cari</span>
+                </button>
               </div>
 
               <select
@@ -649,6 +663,41 @@ const formatDate = (dateString) => {
                 <span>Proses Ulang Semua Failed {{ stats?.total_failed ? `(${stats.total_failed})` : '' }}</span>
               </button>
             </div>
+          </div>
+
+          <!-- Banner Status Emiten di Database Jika Admin Mencari Ticker -->
+          <div v-if="searched_emiten_info" class="mx-4 my-3 p-3.5 bg-emerald-950/40 border border-emerald-500/30 rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
+            <div class="flex items-start sm:items-center gap-3">
+              <div class="p-2 bg-emerald-500/20 text-emerald-400 rounded-lg shrink-0 mt-0.5 sm:mt-0">
+                <Database class="w-4 h-4" />
+              </div>
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-bold text-white uppercase text-sm tracking-wide">{{ searched_emiten_info.code }}</span>
+                  <span class="text-slate-400">({{ searched_emiten_info.name }})</span>
+                  <span class="px-2 py-0.5 rounded-full text-xxs font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                    🟢 Database: {{ searched_emiten_info.total_records }} Kuartal Terdata
+                  </span>
+                </div>
+                <div class="text-[11px] text-slate-400 mt-1 flex items-center gap-1.5 flex-wrap">
+                  <span>Periode di DB:</span>
+                  <span 
+                    v-for="q in searched_emiten_info.sample_quarters" 
+                    :key="q.period"
+                    class="px-1.5 py-0.5 bg-slate-800 text-slate-300 rounded font-mono text-[10px]"
+                  >
+                    {{ q.year }} {{ q.quarter || q.period }}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <button
+              @click="switchTab('db_audit')"
+              class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 shrink-0 self-start sm:self-auto cursor-pointer"
+            >
+              <CheckCircle2 class="w-3.5 h-3.5" />
+              Buka Tab Audit Emiten
+            </button>
           </div>
 
           <div class="overflow-x-auto">

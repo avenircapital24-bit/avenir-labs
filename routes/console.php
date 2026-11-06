@@ -98,19 +98,20 @@ Schedule::command('email-blast:process-scheduled')
     ->everyMinute()
     ->withoutOverlapping();
 
-// 7. Pembersihan Disk Server Otomatis (Setiap Hari Minggu jam 02:00 WIB)
+// 7. Pembersihan & Backup Otomatis ke Cloudflare R2 (Setiap Hari Minggu)
 Schedule::call(function () {
     // Bersihkan file og-cache yang berumur lebih dari 7 hari
     $ogDir = storage_path('app/public/og-cache');
     if (file_exists($ogDir)) {
         exec("find " . escapeshellarg($ogDir) . " -type f -mtime +7 -delete");
     }
-    // Bersihkan file .zip upload rasio keuangan yang sudah diekstrak & diproses (> 3 hari)
-    $uploadDir = storage_path('app/private/financial-ratios-uploads');
-    if (file_exists($uploadDir)) {
-        exec("find " . escapeshellarg($uploadDir) . " -name '*.zip' -mtime +3 -delete");
-    }
 })->weeklyOn(0, '02:00')->timezone('Asia/Jakarta');
+
+// Arsipkan file upload laporan keuangan lama ke format ZIP lalu backup aman ke Cloudflare R2 (S3)
+Schedule::command('backup:financial-uploads-to-r2 --days=3')
+    ->weeklyOn(0, '02:15')
+    ->timezone('Asia/Jakarta')
+    ->withoutOverlapping();
 
 // 8. Monitoring & Notifikasi Laporan Keuangan Baru IDX (Senin-Jumat jam 19:00 WIB setelah penutupan bursa)
 Schedule::command('idx:fetch-financial-reports')

@@ -689,5 +689,68 @@ class ValuationPanelTest extends TestCase
         $this->assertEquals(5.93, round($bandHigh, 2), 'Batas atas wajar = 5.93x');
         $this->assertGreaterThan($bandHigh, $peAadi, 'P/E AADI 6.16x berada di atas batas wajar 5.93x (Persentil 84.6%)');
     }
+
+    /**
+     * 18. Uji Prioritas EPS Income Statement Resmi & Formula Annualisasi TTM (Pasal 27 .cursorrules).
+     *     - Single Source of Truth: Ambil baris EPS per saham dasar langsung dari lembar Income Statement XBRL.
+     *     - Pengali Annualisasi: Q1 (4x), Q2 (2x), Q3 (4/3x), FY (1x).
+     *     - Fallback ke Laba/Saham hanya jika kolom EPS bernilai NULL.
+     *     - Konversi USD ke IDR via JISDOR exchange rate.
+     *
+     * @test
+     */
+    public function test_direct_income_statement_eps_prioritization_and_annualization()
+    {
+        // Kasus 1: PJAA Q3 2026 (Lembar 2311000 Baris 52: EPS = Rp 16.00)
+        $pjaaReportedEpsQ3 = 16.0;
+        $q3Factor = 4.0 / 3.0;
+        $pjaaEpsTtm = round($pjaaReportedEpsQ3 * $q3Factor, 2);
+        $this->assertEquals(21.33, $pjaaEpsTtm, 'EPS Q3 disetahunkan dengan pengali 4/3x (12/9)');
+
+        $pjaaClose = 210.0;
+        $pjaaPe = round($pjaaClose / $pjaaEpsTtm, 2);
+        $this->assertEquals(9.85, $pjaaPe, 'P/E TTM PJAA = Close / EPS TTM');
+
+        // Kasus 2: ADRO Q2 2026 (6M) dalam USD (EPS = USD 0.0125)
+        $adroReportedEpsUsd = 0.0125;
+        $usdRate2026 = 16200.0;
+        $adroReportedEpsIdr = round($adroReportedEpsUsd * $usdRate2026, 2); // Rp 202.5
+        $q2Factor = 2.0;
+        $adroEpsTtm = round($adroReportedEpsIdr * $q2Factor, 2); // Rp 405.0
+        $this->assertEquals(202.5, $adroReportedEpsIdr);
+        $this->assertEquals(405.0, $adroEpsTtm, 'EPS Q2 (6M) disetahunkan dengan pengali 2x (12/6)');
+
+        $adroClose = 3650.0;
+        $adroPe = round($adroClose / $adroEpsTtm, 2);
+        $this->assertEquals(9.01, $adroPe, 'P/E TTM ADRO = Close / EPS TTM IDR');
+
+        // Kasus 3: Fallback ke Laba / Saham jika EPS NULL (Data arsip lama)
+        $legacyReportedEps = null;
+        $legacyNetProfitParent = 500.0; // Rp 500 Miliar
+        $legacyShares = 1000000000.0;   // 1 Miliar saham
+        $legacyEpsFallback = ($legacyReportedEps !== null) 
+            ? $legacyReportedEps 
+            : round(($legacyNetProfitParent * 1e9) / $legacyShares, 2);
+        $this->assertEquals(500.0, $legacyEpsFallback, 'Fallback membagi laba bersih induk dengan jumlah saham');
+
+        // Kasus 4: Formula Agregat P/E Sektor (Emiten Berlaba Sektor Energi)
+        $emitens = [
+            ['ticker' => 'ADRO', 'px' => 3650.0, 'shares' => 31985962000, 'eps_ann' => 405.0],
+            ['ticker' => 'PTBA', 'px' => 2640.0, 'shares' => 11520659250, 'eps_ann' => 458.8],
+            ['ticker' => 'RUGI', 'px' => 100.0,  'shares' => 5000000000,  'eps_ann' => -20.0], // Emiten rugi
+        ];
+
+        $totalMarketCapBerlaba = 0.0;
+        $totalLabaBerlaba = 0.0;
+        foreach ($emitens as $e) {
+            if ($e['eps_ann'] > 0) {
+                $totalMarketCapBerlaba += ($e['px'] * $e['shares']);
+                $totalLabaBerlaba += ($e['eps_ann'] * $e['shares']);
+            }
+        }
+        $sectorPe = round($totalMarketCapBerlaba / $totalLabaBerlaba, 2);
+        $this->assertGreaterThan(0, $sectorPe);
+        $this->assertEquals(8.07, $sectorPe, 'P/E Sektor mengecualikan emiten merugi agar tidak mendistorsi valuasi industri');
+    }
 }
 

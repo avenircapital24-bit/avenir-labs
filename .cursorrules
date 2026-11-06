@@ -373,7 +373,9 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
     - **Metrik 9 - Sepuluh (10) Hari Volume Terbesar**:
         - Menampilkan 10 sesi dengan volume perdagangan tertinggi beserta tanggal, volume (jt lembar), turnover (Rp Miliar), harga close, return harian (%), dan rentang intraday (%).
     - **Pipeline Pengujian Wajib**:
-        - Seluruh modul Transaksi diuji secara matematis dan terisolasi melalui 5 test suite panel: [TurnoverAndVwapPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/TurnoverAndVwapPanelTest.php), [VolumeIndicatorsPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/VolumeIndicatorsPanelTest.php), [LiquidityAndTradingBehaviorPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/LiquidityAndTradingBehaviorPanelTest.php), [BrokerDailyActivityPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/BrokerDailyActivityPanelTest.php), dan [TopVolumeDaysPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/TopVolumeDaysPanelTest.php) (`php artisan test tests/Unit/Terminal/TurnoverAndVwapPanelTest.php tests/Unit/Terminal/VolumeIndicatorsPanelTest.php tests/Unit/Terminal/LiquidityAndTradingBehaviorPanelTest.php tests/Unit/Terminal/BrokerDailyActivityPanelTest.php tests/Unit/Terminal/TopVolumeDaysPanelTest.php`).24. **Aturan Metodologi Baku Benchmark Harian (Daily Price Benchmark ÷ EPS Aggregate — Client Ground Truth Baseline `PE_Daily_AADI_vs_Benchmark-2.xlsx`):**
+        - Seluruh modul Transaksi diuji secara matematis dan terisolasi melalui 5 test suite panel: [TurnoverAndVwapPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/TurnoverAndVwapPanelTest.php), [VolumeIndicatorsPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/VolumeIndicatorsPanelTest.php), [LiquidityAndTradingBehaviorPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/LiquidityAndTradingBehaviorPanelTest.php), [BrokerDailyActivityPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/BrokerDailyActivityPanelTest.php), dan [TopVolumeDaysPanelTest.php](file:///home/hasanarofid/Documents/hasanarofid/avenir/avenir-new/tests/Unit/Terminal/TopVolumeDaysPanelTest.php) (`php artisan test tests/Unit/Terminal/TurnoverAndVwapPanelTest.php tests/Unit/Terminal/VolumeIndicatorsPanelTest.php tests/Unit/Terminal/LiquidityAndTradingBehaviorPanelTest.php tests/Unit/Terminal/BrokerDailyActivityPanelTest.php tests/Unit/Terminal/TopVolumeDaysPanelTest.php`).
+
+24. **Aturan Metodologi Baku Benchmark Harian (Daily Price Benchmark ÷ EPS Aggregate — Client Ground Truth Baseline `PE_Daily_AADI_vs_Benchmark-2.xlsx`):**
     - **Filosofi & Single Source of Truth**: Sesuai file acuan baku client `PE_Daily_AADI_vs_Benchmark-2.xlsx`, seluruh data benchmark harian (Sub-Sektor, Sektor, dan Pasar/IHSG) DILARANG KERAS menggunakan konstanta flat statis (misal mematok Coal 9.88x atau Energy 10.45x) yang menyebabkan pergerakan benchmark mendatar kaku ("garis doang").
     - **Rumus Baku 2-Tahap**:
       $$\text{Benchmark P/E}(t) = \frac{\text{Daily Price Benchmark}(t)}{\text{EPS Aggregate}(t)}$$
@@ -403,3 +405,103 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
       - Diskon AADI vs Sektor Energi: **$-45,8\%$** ($\frac{6,16 - 11,36}{11,36}$).
     - **Pipeline Pengujian Wajib**:
       - Wajib diuji secara matematis melalui test case `test_client_benchmark_methodology_daily_price_div_eps_aggregate` di `ValuationPanelTest.php` (`php artisan test --filter=ValuationPanelTest`).
+
+25. **Aturan Baku Metodologi EPS & P/E Sektor di Tab Fundamental (Free Float Weighted Aggregate):**
+    - **Filosofi & Single Source of Truth**: Sesuai kesepakatan tim riset & analis Avenir, metrik EPS dan P/E Sektor/Industri pada Tab Fundamental (`TabFundamental.vue`, `drawFundAnalysis`, `drawIndustry`) DILARANG MENGGUNAKAN konstanta statis dari file Excel bulanan bursa yang terlambat update atau menimbulkan duplikasi tab pembanding yang membingungkan user.
+    - **Standar Perhitungan Utama (Tampilan Utama)**:
+      - Menggunakan metode **Free Float Weighted Aggregate** riil yang mencakup **seluruh konstituen terdaftar** (termasuk emiten dalam posisi laba maupun rugi/defisit) agar mencerminkan porsi likuiditas pasar dan kinerja konsolidasi yang sesungguhnya:
+        $$\text{EPS Sektor}_{\text{FF}} = \frac{\sum_{i=1}^{N} (\text{EPS}_i \times \text{Free Float Shares}_i)}{\sum_{i=1}^{N} \text{Free Float Shares}_i} = \frac{\text{Total Laba Bersih Free Float}}{\text{Total Saham Beredar Free Float}}$$
+        $$\text{P/E Sektor}_{\text{FF}} = \frac{\sum_{i=1}^{N} (\text{Close Price}_i \times \text{Free Float Shares}_i)}{\sum_{i=1}^{N} (\text{EPS}_i \times \text{Free Float Shares}_i)} = \frac{\text{Total Market Cap Free Float}}{\text{Total Laba Bersih Free Float}}$$
+      - Otomatis ter-update (*real-time auto-updated*) setiap kali ada rilis laporan keuangan kuartalan baru (Q1/Q2/Q3/FY) tanpa perlu menunggu publikasi statistik bulanan bursa.
+    - **Standar Catatan Kaki / Transparansi Riset**:
+      - Kartu industri dan tabel posisi peer (`faPeer`, `ixNote`, `faPeerNote`) wajib menyematkan catatan kaki (*footnote*) transparan:
+        *`Metode: Free Float Weighted Aggregate (Seluruh Konstituen Terdaftar) · Auto-Updated`*
+      - Hal ini memberikan landasan argumen matematis yang kuat bagi tim analis Avenir saat berdiskusi dengan klien atau pihak eksternal mengenai alasan selisih angka dibanding statistik bulanan bursa.
+
+26. **Konektor Audit MCP & Penyesuaian Skala Laporan Keuangan IDX (`read_financial_xlsx`):**
+    - **Akses Langsung Dokumen Asli IDX**:
+      - Untuk keperluan audit independen data laba bersih dan komponen keuangan tanpa terdistorsi oleh kesalahan pembulatan pada tabel database, MCP Avenir wajib menyediakan tool `read_financial_xlsx`.
+      - Tool ini wajib membaca langsung sel dari file laporan keuangan resmi IDX (OpenXML `.xlsx` maupun file berbungkus/berekstensi `.zip`), membaca unit pembulatan resmi di lembar Informasi Umum (`1000000`), dan mengekstrak baris Laba Bersih yang Diatribusikan kepada Pemilik Entitas Induk (lembar `1311000`/`1321000`/`1312000`/`1322000`).
+      - Mengembalikan secara transparan: `ticker`, `entity_name`, `worksheet`, `cell`, `currency`, `unit`, `raw_value`, `period`, serta nilai kalkulasi `net_profit_parent_idr` dan `net_profit_parent_miliar`.
+    - **Standar Skala & Satuan Pembulatan**:
+      - Angka mentah laporan keuangan IDX wajib diskalakan mengikuti lembar `1000000` (`Ribuan` $\times 10^3$, `Jutaan` $\times 10^6$, `Miliar` $\times 10^9$, `Penuh` $\times 1$). Dilarang menerapkan asumsi pembagian naif pada angka mentah tanpa mempertimbangkan satuan pelaporan resmi emiten.
+
+27. **Aturan Baku Panel Valuasi & Metodologi Perhitungan EPS (Single Source of Truth Income Statement):**
+    - **Filosofi & Single Source of Truth EPS**:
+      - Sesuai arahan analis (Mas Wisnu & Mas Martha) dan standar pasar modal, metrik EPS emiten di Avenir Terminal WAJIB mengambil nilai EPS per lembar saham dasar langsung dari baris Income Statement XBRL resmi IDX (`Laba (rugi) per saham dasar dari operasi yang dilanjutkan` pada sheet `13xxxxx`, `23xxxxx`, atau `33xxxxx`).
+      - DILARANG KERAS membagi laba bersih secara manual jika EPS resmi per lembar saham telah tercantum di laporan keuangan, guna menghindari distorsi unit pelaporan (Rupiah penuh vs ribuan/jutaan/miliar) dan deviasi dari rata-rata tertimbang saham beredar (*weighted average shares* vs *listed shares*).
+    - **Konversi Mata Uang Asing (USD)**:
+      - Jika emiten melaporkan laporan keuangan dalam USD (contoh: ADRO, MEDC, ITMG), nilai EPS wajib dikonversi ke IDR menggunakan kurs tengah Bank Indonesia / JISDOR pada periode laporan bersangkutan sebelum dihitung ke metrik valuasi IDR.
+    - **Annualisasi Kuartal untuk Trailing 12-Bulan (EPS TTM)**:
+      - Rasio annualisasi resmi kuartalan IDX/Terminal:
+        * Kuartal I ($Q1$ / 3 Bulan): $\text{EPS TTM} = \text{EPS}_{Q1} \times 4,0$
+        * Kuartal II ($Q2$ / 6 Bulan): $\text{EPS TTM} = \text{EPS}_{Q2} \times 2,0$
+        * Kuartal III ($Q3$ / 9 Bulan): $\text{EPS TTM} = \text{EPS}_{Q3} \times \frac{4}{3} \approx 1,333\times$
+        * Tahunan ($FY$ / $Q4$ / 12 Bulan): $\text{EPS TTM} = \text{EPS}_{FY} \times 1,0$
+      - **Fallback Chain**: Hanya jika kolom `eps` bernilai `NULL` (data arsip lama pra-XBRL), sistem diizinkan fallback ke kalkulasi:
+        $$\text{EPS TTM}_{\text{fallback}} = \frac{\text{Net Profit Parent TTM (skala penuh)}}{\text{Listed / Outstanding Shares}}$$
+    - **Metrik Panel Valuasi (Tab Fundamental)**:
+      1. **P/E TTM Emiten**:
+         $$\text{P/E TTM} = \frac{\text{Harga Penutupan Terakhir (Close)}}{\text{EPS TTM}}$$
+         - Emiten merugi ($\text{EPS TTM} \le 0$): Nilai P/E negatif dicatat apa adanya (sesuai Pasal 18) dan status valuasi ditandai `Rugi`.
+      2. **Rata-rata Wajar & Pita Valuasi ($Mean \pm 1SD$)**:
+         - Rata-rata wajar dihitung dari *10% Trimmed Mean* dari deret historis P/E harian emiten untuk mengeliminasi outlier ekstrem.
+         - Simpangan baku trimmed dikoreksi terhadap distribusi normal ($\sigma = \frac{SD_{\text{trimmed}}}{0,70}$).
+         - Kisaran Wajar: $[\text{Batas Bawah}, \text{Batas Atas}] = [\max(0,1, Mean - 1SD), Mean + 1SD]$.
+      3. **Persentil Valuasi**:
+         $$\text{Persentil} = \frac{\text{Jumlah hari dengan P/E} \le \text{P/E Saat Ini}}{\text{Total Hari Riwayat Historis (N)}} \times 100\%$$
+      4. **Klasifikasi Status Valuasi & Guardrails**:
+         - `Murah`: $\text{P/E} < Mean - 1SD$ (Persentil $< 20\%$)
+         - `Wajar`: $Mean - 1SD \le \text{P/E} \le Mean + 1SD$ (Persentil $20\% - 80\%$)
+         - `Mahal`: $\text{P/E} > Mean + 1SD$ (Persentil $> 80\%$)
+         - **Guardrail Siklikal & Absolut**: Jika status terdeteksi `Mahal`, namun $\text{P/E} \le 8,5\times$ ATAU $\text{P/E} \le \text{P/E Sektor}$, maka status WAJIB dikoreksi menjadi `Wajar` (mencegah saham berkinerja siklikal dengan valuasi murah dicap mahal).
+         - `Rugi`: Jika $\text{EPS TTM} \le 0$.
+         - `Defisiensi Modal`: Jika Ekuitas atau Book Value $\le 0$.
+      5. **P/E Sektor (Agregat Pasar Modal / Metodologi Analis Sektor)**:
+         - Formula agregat kapitalisasi pasar terhadap laba bersih emiten berlaba:
+           $$\text{P/E Sektor} = \frac{\sum_{i \in \text{Berlaba}} (\text{Harga}_i \times \text{Saham}_i)}{\sum_{i \in \text{Berlaba}} (\text{EPS Disetahunkan}_i \times \text{Saham}_i)}$$
+         - Alternatif formulasi analis (Wisnu/Marta):
+           $$\text{P/E Sektor} = \frac{\text{Price Index Sektor}}{\sum_{i \in \text{Berlaba}} \text{EPS}_i}$$
+           *(Emiten yang merugi dikeluarkan dari pembagi agar tidak mendistorsi valuasi sektor).*
+      6. **IHSG P/E**:
+         $$\text{P/E IHSG} = \frac{\text{Indeks IHSG}}{\text{EPS Agregat Pasar}}$$
+    - **Pipeline Pengujian Wajib**:
+      - Seluruh formula wajib tervalidasi lulus melalui test suite: `php artisan test tests/Unit/Terminal/ValuationPanelTest.php tests/Unit/Terminal/FundamentalPanelTest.php`.
+
+28. **Aturan Baku Pengelolaan Kuota Invezgo API, Pemulihan Data Kosong (Backfill), dan Protokol Alert Multi-Channel:**
+    - **Filosofi & Kebutuhan Token Harian**:
+      - Data Broker Summary pasar reguler (`RG`) diambil dari Invezgo API menggunakan alokasi 1 token per emiten per tanggal transaksi.
+      - Pada hari bursa aktif di Bursa Efek Indonesia (IDX), terdapat sekitar **~850 s.d. 900 emiten aktif bertransaksi** (bebas suspensi). Oleh karena itu, kebutuhan konsumsi token harian bursa adalah **$\approx 900$ token / hari kerja (Senin–Jumat)**.
+    - **Evaluasi Kecukupan Kuota untuk Hari Kerja Besok**:
+      - Setiap kali proses sinkronisasi API dijalankan (baik otomatis terjadwal maupun manual), sistem WAJIB mengevaluasi sisa kuota terhadap kebutuhan hari kerja berikutnya melalui `App\Services\InvezgoQuotaNotificationService`.
+      - **Ambang Batas Status Kuota**:
+        * **AMAN (`safe`)**: Sisa kuota $\ge 2.700$ token ($\ge 3$ hari kerja bursa).
+        * **PERINGATAN (`warning`)**: Sisa kuota antara $900 - 2.699$ token ($< 3$ hari kerja bursa).
+        * **KRITIS (`critical`)**: Sisa kuota $< 900$ token. Kuota **TIDAK AKAN CUKUP** untuk penarikan data besok!
+        * **HABIS (`exhausted`)**: Sisa kuota $\le 0$ token ATAU API mengembalikan respon `HTTP 429 Too Many Requests`.
+    - **Protokol Notifikasi Otomatis Multi-Channel**:
+      - Jika status kuota terdeteksi **KRITIS** atau **HABIS**, sistem WAJIB otomatis mengirimkan alert ke 3 saluran secara simultan:
+        1. **Telegram Bot**: Dikirim ke grup resmi **`AVENIR MONITORING`** (`services.telegram.chat_id`) dengan format visual indikator kuota, sisa token, dan dampak terhadap hari kerja besok.
+        2. **Email Admin**: Dikirim ke email operasional **`avenircapital24@gmail.com`** dan `admin@researchavenir.com`.
+        3. **Sistem Log & Database**: Dicatat ke `Log::alert()` dan tabel `api_sync_logs` dengan status `quota_alert` / `quota_exhausted`.
+    - **Proteksi Server dari HTTP 429**:
+      - Command `broker:sync-from-invezgo` wajib memonitor status 429 berturut-turut. Jika terdeteksi $3\times$ berturut-turut, proses sync WAJIB dihentikan seketika (*early break*) untuk mencegah spamming koneksi dan pemborosan CPU server, lalu memicu notifikasi darurat.
+    - **Prosedur Pemulihan Data Kosong (Backfill Manual via SSH)**:
+      - Jika kuota sempat habis dan terdapat hari bursa yang kosong (contoh kasus tanggal 30/10 s.d. 04/11), programmer WAJIB menjalankan penarikan data susulan melalui command:
+        ```bash
+        cd /home/avenir/live_html
+        php artisan broker:sync-from-invezgo --start=YYYY-MM-DD --end=YYYY-MM-DD --market=RG
+        ```
+        Atau berjalan di latar belakang (*background*):
+        ```bash
+        nohup php artisan broker:sync-from-invezgo --start=YYYY-MM-DD --end=YYYY-MM-DD --market=RG >> storage/logs/broker-sync-recovery.log 2>&1 &
+        ```
+      - Setelah sync selesai, jalankan pembaruan cache Terminal:
+        ```bash
+        php artisan terminal:build-data --tab=flow
+        ```
+    - **Command Audit Mandiri Kuota**:
+      - Programmer dapat memeriksa status kuota dan menguji notifikasi kapan saja via:
+        ```bash
+        php artisan invezgo:check-quota --notify
+        ```
