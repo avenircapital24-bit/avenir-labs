@@ -1,4 +1,3 @@
-
 function getTerminalChartTheme() {
   const isLight = document.documentElement.dataset.theme === 'light';
   return {
@@ -8487,6 +8486,11 @@ const _qxKotak = (id, isi) => { const el = document.getElementById(id); if (el) 
 /* ---------- risiko ekor, autokorelasi, musiman ---------- */
 function qxGambar(R, C, grid) {
   const $ = id => document.getElementById(id), has = typeof Chart !== 'undefined';
+
+  // === RESPONSIVE VARIABEL GLOBAL (Tab Quant) ===
+  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+  const fsz = isMobile ? 9 : 9.5;         // font size label
+  const fTtl = isMobile ? 9 : 10;         // font size title sumbu  
   /* risiko ekor */
   const E = R.ekor, Gp = E && E.gpd;
   if (E) {
@@ -8503,11 +8507,28 @@ function qxGambar(R, C, grid) {
         data: { datasets: [
           { type: 'line', data: [{ x: -lim, y: -lim }, { x: lim, y: lim }], borderColor: 'rgba(122,128,140,.7)', borderDash: [4, 4], borderWidth: .9, pointRadius: 0 },
           { type: 'line', data: Q.kurva, borderColor: C.amb, borderWidth: 1.1, pointRadius: 0, tension: 0 },
-          { data: Q.pts, backgroundColor: 'rgba(77,159,255,.75)', pointRadius: 2, pointHoverRadius: 4 } ] },
+          { data: Q.pts, backgroundColor: 'rgba(77,159,255,.75)', pointRadius: isMobile ? 1.6 : 2, pointHoverRadius: isMobile ? 3 : 4 }
+        ] },
         options: { responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
-          plugins: { legend: { display: false }, tooltip: { filter: it => it.datasetIndex === 2, displayColors: false, callbacks: { label: it => ['Normal ' + _qxAng(it.raw.x, 2) + '\u03c3', 'Empiris ' + _qxAng(it.raw.y, 2) + '\u03c3'] } } },
-          scales: { x: { type: 'linear', min: -Math.ceil(lim), max: Math.ceil(lim), ...grid, title: { display: true, text: 'kuantil normal (\u03c3)', color: C.mut, font: { size: 9.5 } }, ticks: { color: C.mut, stepSize: 2 } },
-            y: { min: -Math.ceil(lim), max: Math.ceil(lim), ...grid, title: { display: true, text: 'return terstandar (\u03c3)', color: C.mut, font: { size: 9.5 } }, ticks: { color: C.mut, stepSize: 2 } } } }
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              displayColors: false,
+              titleFont: { size: isMobile ? 9 : 10, family: '"IBM Plex Mono",monospace' },
+              bodyFont: { size: isMobile ? 9.5 : 10.5, family: '"IBM Plex Mono",monospace' },
+              padding: isMobile ? 6 : 8,
+              filter: it => it.datasetIndex === 2,
+              callbacks: { label: it => ['Normal ' + _qxAng(it.raw.x, 2) + '\u03c3', 'Empiris ' + _qxAng(it.raw.y, 2) + '\u03c3'] }
+            }
+          },
+          scales: {
+            x: { type: 'linear', min: -Math.ceil(lim), max: Math.ceil(lim), ...grid,
+              title: { display: true, text: 'kuantil normal (\u03c3)', color: C.mut, font: { size: fTtl, family: '"IBM Plex Mono",monospace' } },
+              ticks: { color: C.mut, stepSize: 2, font: { size: fsz, family: '"IBM Plex Mono",monospace' } } },
+            y: { min: -Math.ceil(lim), max: Math.ceil(lim), ...grid,
+              title: { display: true, text: 'return terstandar (\u03c3)', color: C.mut, font: { size: fTtl, family: '"IBM Plex Mono",monospace' } },
+              ticks: { color: C.mut, stepSize: 2, font: { size: fsz, family: '"IBM Plex Mono",monospace' } } }
+          } }
       }));
     }
   }
@@ -8534,11 +8555,27 @@ function qxGambar(R, C, grid) {
         type: 'bar',
         data: { labels: lab, datasets: [
           { label: 'return', data: W.acf20, backgroundColor: W.acf20.map(v => Math.abs(v) > ci ? C.blu : 'rgba(77,159,255,.45)'), barPercentage: .9, categoryPercentage: .8 },
-          { label: 'return kuadrat', data: W.acf20k, backgroundColor: W.acf20k.map(v => Math.abs(v) > ci ? C.amb : 'rgba(224,169,64,.4)'), barPercentage: .9, categoryPercentage: .8 } ] },
+          { label: 'return kuadrat', data: W.acf20k, backgroundColor: W.acf20k.map(v => Math.abs(v) > ci ? C.amb : 'rgba(224,169,64,.4)'), barPercentage: .9, categoryPercentage: .8 }
+        ] },
         options: { responsive: true, maintainAspectRatio: false, animation: false,
-          plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: { title: it => 'Lag ' + it[0].label + ' hari', label: it => (it.datasetIndex ? 'Return kuadrat ' : 'Return ') + _qxAng(it.raw, 3) } } },
-          scales: { x: { ...grid, ticks: { color: C.mut, maxRotation: 0, callback: (v, i) => (i + 1) % 5 === 0 || i === 0 ? i + 1 : '' } },
-            y: { ...grid, min: -lim, max: lim, ticks: { color: C.mut, stepSize: lk, callback: v => _qxAng(v, 2) } } } },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              displayColors: false,
+              titleFont: { size: isMobile ? 9 : 10, family: '"IBM Plex Mono",monospace' },
+              bodyFont: { size: isMobile ? 9.5 : 10.5, family: '"IBM Plex Mono",monospace' },
+              padding: isMobile ? 6 : 8,
+              callbacks: {
+                title: it => 'Lag ' + it[0].label + ' hari',
+                label: it => (it.datasetIndex ? 'Return kuadrat ' : 'Return ') + _qxAng(it.raw, 3)
+              }
+            }
+          },
+          scales: {
+            x: { ...grid, ticks: { color: C.mut, maxRotation: 0, font: { size: fsz, family: '"IBM Plex Mono",monospace' }, callback: (v, i) => (i + 1) % 5 === 0 || i === 0 ? i + 1 : '' } },
+            y: { ...grid, min: -lim, max: lim, ticks: { color: C.mut, stepSize: lk, font: { size: fsz, family: '"IBM Plex Mono",monospace' }, callback: v => _qxAng(v, 2) } }
+          }
+        },
         plugins: [pita]
       }));
     }
@@ -8554,34 +8591,84 @@ function qxGambar(R, C, grid) {
     if (has && $('qlBulanChart')) {
       const BL = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
       const titik = []; MS.bulan.forEach((b, i) => b.tahun.forEach(o => titik.push({ x: BL[i], y: o.r * 100, th: o.th, i })));
-      QL.charts.push(new Chart($('qlBulanChart'), {
-        type: 'bar',
-        data: { labels: BL, datasets: [
-          { type: 'bar', data: MS.bulan.map(b => b.mean * 100), backgroundColor: MS.bulan.map(b => b.mean >= 0 ? 'rgba(34,201,141,.55)' : 'rgba(255,92,114,.55)'),
-            borderColor: MS.bulan.map(b => b.n >= 4 && Math.abs(b.t) > 2 ? '#e8ecf2' : 'transparent'), borderWidth: 1, barPercentage: .7, order: 2 },
-          { type: 'scatter', data: titik, backgroundColor: 'rgba(232,236,242,.7)', pointRadius: 2.2, pointHoverRadius: 4, order: 1 } ] },
-        options: { responsive: true, maintainAspectRatio: false, animation: false,
-          plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: {
-            title: it => it[0].datasetIndex === 1 ? it[0].raw.x : BL[it[0].dataIndex],
-            label: it => { if (it.datasetIndex === 1) return it.raw.th + ': ' + _qmcPct(it.raw.y); const b = MS.bulan[it.dataIndex];
-              return ['Rata-rata ' + _qmcPct(b.mean * 100), 'Naik ' + b.pos + ' dari ' + b.n + ' tahun', 't ' + _qxAng(b.t || 0, 2)]; } } } },
-          scales: { x: { ...grid, ticks: { color: C.mut, maxRotation: 0 } }, y: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6, callback: v => _qxAng(v, 0) + '%' } } } }
-      }));
+QL.charts.push(new Chart($('qlBulanChart'), {
+  type: 'bar',
+  data: { labels: BL, datasets: [
+    { type: 'bar', data: MS.bulan.map(b => b.mean * 100), backgroundColor: MS.bulan.map(b => b.mean >= 0 ? 'rgba(34,201,141,.55)' : 'rgba(255,92,114,.55)'),
+      borderColor: MS.bulan.map(b => b.n >= 4 && Math.abs(b.t) > 2 ? '#e8ecf2' : 'transparent'), borderWidth: 1, barPercentage: .7, order: 2 },
+    { type: 'scatter', data: titik, backgroundColor: 'rgba(232,236,242,.7)', pointRadius: isMobile ? 1.6 : 2.2, pointHoverRadius: isMobile ? 3 : 4, order: 1 }
+  ] },
+  options: { responsive: true, maintainAspectRatio: false, animation: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        displayColors: false,
+        titleFont: { size: isMobile ? 9 : 10, family: '"IBM Plex Mono",monospace' },
+        bodyFont: { size: isMobile ? 9.5 : 10.5, family: '"IBM Plex Mono",monospace' },
+        padding: isMobile ? 6 : 8,
+        callbacks: {
+          title: it => it[0].datasetIndex === 1 ? it[0].raw.x : BL[it[0].dataIndex],
+          label: it => {
+            if (it.datasetIndex === 1) return it.raw.th + ': ' + _qmcPct(it.raw.y);
+            const b = MS.bulan[it.dataIndex];
+            return ['Rata-rata ' + _qmcPct(b.mean * 100), 'Naik ' + b.pos + ' dari ' + b.n + ' tahun', 't ' + _qxAng(b.t || 0, 2)];
+          }
+        }
+      }
+    },
+    scales: {
+      x: { ...grid, ticks: { color: C.mut, maxRotation: 0, font: { size: fsz, family: '"IBM Plex Mono",monospace' } } },
+      y: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6, font: { size: fsz, family: '"IBM Plex Mono",monospace' }, callback: v => _qxAng(v, 0) + '%' } }
+    }
+  }
+}));
     }
     if (has && $('qlHariChart')) {
       const HL = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum'], m = MS.hari.map(h => h.mean * 100), ci = MS.hari.map(h => 1.96 * h.se * 100);
-      const galat = { id: 'qmsGalat', afterDatasetsDraw(ch) { const x = ch.scales.x, y = ch.scales.y, ctx = ch.ctx; ctx.save(); ctx.strokeStyle = 'rgba(232,236,242,.7)'; ctx.lineWidth = 1;
-        m.forEach((v, i) => { const px = x.getPixelForValue(i), a = y.getPixelForValue(v + ci[i]), b = y.getPixelForValue(v - ci[i]);
-          ctx.beginPath(); ctx.moveTo(px, a); ctx.lineTo(px, b); ctx.moveTo(px - 4, a); ctx.lineTo(px + 4, a); ctx.moveTo(px - 4, b); ctx.lineTo(px + 4, b); ctx.stroke(); }); ctx.restore(); } };
+      const capW = isMobile ? 3 : 4;   // lebar cap error bar (dinamis)
+      const galat = { id: 'qmsGalat', afterDatasetsDraw(ch) {
+        const x = ch.scales.x, y = ch.scales.y, ctx = ch.ctx;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(232,236,242,.7)';
+        ctx.lineWidth = 1;
+        m.forEach((v, i) => {
+          const px = x.getPixelForValue(i), a = y.getPixelForValue(v + ci[i]), b = y.getPixelForValue(v - ci[i]);
+          ctx.beginPath();
+          ctx.moveTo(px, a); ctx.lineTo(px, b);
+          ctx.moveTo(px - capW, a); ctx.lineTo(px + capW, a);
+          ctx.moveTo(px - capW, b); ctx.lineTo(px + capW, b);
+          ctx.stroke();
+        });
+        ctx.restore();
+      } };
       const lk = _qxRapi(Math.max(...m.map((v, i) => Math.abs(v) + ci[i])) / 2), lim = Math.ceil(Math.max(...m.map((v, i) => Math.abs(v) + ci[i])) * 1.05 / lk) * lk;
       QL.charts.push(new Chart($('qlHariChart'), {
         type: 'bar',
-        data: { labels: HL, datasets: [{ data: m, backgroundColor: m.map(v => v >= 0 ? 'rgba(34,201,141,.55)' : 'rgba(255,92,114,.55)'),
-          borderColor: MS.hari.map(h => Math.abs(h.t) > 2 ? '#e8ecf2' : 'transparent'), borderWidth: 1, barPercentage: .6 }] },
+        data: { labels: HL, datasets: [
+          { data: m, backgroundColor: m.map(v => v >= 0 ? 'rgba(34,201,141,.55)' : 'rgba(255,92,114,.55)'),
+            borderColor: MS.hari.map(h => Math.abs(h.t) > 2 ? '#e8ecf2' : 'transparent'), borderWidth: 1, barPercentage: .6 }
+        ] },
         options: { responsive: true, maintainAspectRatio: false, animation: false,
-          plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: { label: it => { const h = MS.hari[it.dataIndex];
-            return ['Rata-rata ' + _qmcPct(h.mean * 100, 3), 'Rentang 95% ' + _qmcPct((h.mean - 1.96 * h.se) * 100, 2) + ' s.d. ' + _qmcPct((h.mean + 1.96 * h.se) * 100, 2), 'Naik ' + h.pos + ' dari ' + h.n + ' hari']; } } } },
-          scales: { x: { ...grid, ticks: { color: C.mut } }, y: { ...grid, min: -lim, max: lim, ticks: { color: C.mut, stepSize: lk, callback: v => _qxAng(v, 2) + '%' } } } },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              displayColors: false,
+              titleFont: { size: isMobile ? 9 : 10, family: '"IBM Plex Mono",monospace' },
+              bodyFont: { size: isMobile ? 9.5 : 10.5, family: '"IBM Plex Mono",monospace' },
+              padding: isMobile ? 6 : 8,
+              callbacks: {
+                label: it => {
+                  const h = MS.hari[it.dataIndex];
+                  return ['Rata-rata ' + _qmcPct(h.mean * 100, 3), 'Rentang 95% ' + _qmcPct((h.mean - 1.96 * h.se) * 100, 2) + ' s.d. ' + _qmcPct((h.mean + 1.96 * h.se) * 100, 2), 'Naik ' + h.pos + ' dari ' + h.n + ' hari'];
+                }
+              }
+            }
+          },
+          scales: {
+            x: { ...grid, ticks: { color: C.mut, font: { size: fsz, family: '"IBM Plex Mono",monospace' } } },
+            y: { ...grid, min: -lim, max: lim, ticks: { color: C.mut, stepSize: lk, font: { size: fsz, family: '"IBM Plex Mono",monospace' }, callback: v => _qxAng(v, 2) + '%' } }
+          }
+        },
         plugins: [galat]
       }));
     }
@@ -9481,46 +9568,128 @@ function drawAlgo() {
   }
 
   /* ---------- kurva ekuitas ---------- */
-  const targetA = (A && A.rows && A.rows.length) ? A : (codes.length > 0 ? all[codes[0]] : null);
-  if (has && $('algEquity') && targetA && targetA.rows && targetA.rows.length) {
-    const best = targetA.rows[0];
-    const from = targetA.warm, to = targetA.n - 1;
-    const labels = targetA.dates ? targetA.dates.slice(from + 1, to + 1) : [];
-    const full = btRun(targetA.close, best.pos, from, to);
-    const bhFull = btRun(targetA.close, targetA.close.map(() => 1), from, to);
-    const splitIdx = targetA.split - from - 1;
-    
-    const canvas = $('algEquity');
-    if (canvas) {
-      setTimeout(() => {
-        try {
-          const chartObj = new Chart(canvas, {
-            type: 'line',
-            data: {
-              labels, datasets: [
-                { label: best.fam + ' (' + best.label + ')', data: full.equity, borderColor: C.blu, borderWidth: 1.8, pointRadius: 0, tension: .1 },
-                { label: 'Buy & Hold', data: bhFull.equity, borderColor: C.mut, borderWidth: 1.4, pointRadius: 0, tension: .1 },
-                {
-                  label: 'Mulai out-of-sample', data: labels.map((_, i) => i === splitIdx ? Math.max(...full.equity, ...bhFull.equity) : null),
-                  borderColor: C.amb, borderWidth: 0, pointRadius: 0, showLine: false
-                },
-              ]
+  const canvas = $('algEquity');
+  if (canvas) {
+    // === RESPONSIVE VARIABEL (Tab Algo — algEquity) ===
+    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+    const fontBase = isMobile ? 9 : 10.5;
+    const fontTtl = isMobile ? 9 : 10;
+    const maxTicks = isMobile ? 5 : 8;
+    const legendPad = isMobile ? 8 : 14;
+    const legendBox = isMobile ? 8 : 10;
+    const bwStrategy = isMobile ? 1.6 : 1.8;
+    const bwBench = isMobile ? 1.2 : 1.4;
+    const splitRadius = isMobile ? 3 : 4;
+
+    setTimeout(() => {
+      try {
+        const chartObj = new Chart(canvas, {
+          type: 'line',
+          data: {
+            labels,
+            datasets: [
+              {
+                label: best.fam + ' (' + best.label + ')',
+                data: full.equity,
+                borderColor: C.blu,
+                borderWidth: bwStrategy,
+                pointRadius: 0,
+                pointHoverRadius: isMobile ? 3 : 4,
+                tension: .1
+              },
+              {
+                label: 'Buy & Hold',
+                data: bhFull.equity,
+                borderColor: C.mut,
+                borderWidth: bwBench,
+                pointRadius: 0,
+                pointHoverRadius: isMobile ? 3 : 4,
+                tension: .1
+              },
+              {
+                label: 'Mulai out-of-sample',
+                // Perbaikan kecil: hanya tampilkan satu titik pada index splitIdx
+                data: labels.map((_, i) => i === splitIdx ? Math.max(full.equity[splitIdx] || 0, bhFull.equity[splitIdx] || 0) : null),
+                borderColor: C.amb,
+                backgroundColor: C.amb,
+                borderWidth: 0,
+                pointRadius: splitRadius,
+                pointHoverRadius: splitRadius + 1,
+                pointStyle: 'rectRot',
+                showLine: false
+              },
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: {
+                display: true,
+                position: 'bottom',
+                labels: {
+                  color: C.mut,
+                  boxWidth: legendBox,
+                  boxHeight: legendBox,
+                  padding: legendPad,
+                  usePointStyle: true,
+                  pointStyle: 'circle',
+                  font: {
+                    size: fontBase,
+                    family: '"IBM Plex Mono",monospace',
+                    weight: '500'
+                  }
+                }
+              },
+              tooltip: {
+                titleFont: { size: isMobile ? 9.5 : 11, family: '"IBM Plex Mono",monospace', weight: '600' },
+                bodyFont: { size: isMobile ? 9.5 : 11, family: '"IBM Plex Mono",monospace' },
+                padding: isMobile ? 7 : 10,
+                boxPadding: isMobile ? 3 : 4,
+                callbacks: {
+                  label: ctx => {
+                    if (ctx.raw == null || !isFinite(ctx.raw)) return null;
+                    return ' ' + ctx.dataset.label + ': ' + nf(ctx.raw, 2) + '×';
+                  }
+                }
+              }
             },
-            options: {
-              responsive: true, maintainAspectRatio: false, animation: false,
-              plugins: { legend: { display: true, labels: { color: C.mut, boxWidth: 10 } } },
-              scales: {
-                x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 8 } },
-                y: { ...grid, ticks: { color: C.mut, callback: v => nf(v, 2) + '×' } }
+            scales: {
+              x: {
+                ...grid,
+                ticks: {
+                  color: C.mut,
+                  maxTicksLimit: maxTicks,
+                  maxRotation: 0,
+                  font: { size: fontBase, family: '"IBM Plex Mono",monospace' }
+                }
+              },
+              y: {
+                ...grid,
+                title: {
+                  display: true,
+                  text: 'Ekuitas (× modal awal)',
+                  color: C.mut,
+                  font: { size: fontTtl, family: '"IBM Plex Mono",monospace' }
+                },
+                ticks: {
+                  color: C.mut,
+                  maxTicksLimit: isMobile ? 5 : 7,
+                  font: { size: fontBase, family: '"IBM Plex Mono",monospace' },
+                  callback: v => nf(v, 2) + '×'
+                }
               }
             }
-          });
-          ALG.charts.push(chartObj);
-        } catch (err) {
-          console.warn('algEquity chart render error:', err);
-        }
-      }, 50);
-    }
+          }
+        });
+        ALG.charts.push(chartObj);
+      } catch (err) {
+        console.warn('algEquity chart render error:', err);
+      }
+    }, 50);
+  }
 
     if ($('algEquityNote')) $('algEquityNote').innerHTML =
       `Strategi terbaik (${targetA === A ? active : (codes[0] || 'Acuan')}): <b>${best.fam} (${best.label})</b>. ` +
@@ -12869,6 +13038,12 @@ function drawValuation(code) {
     const focusPoint = pts.find(x => x.c === code);
     const otherPoints = pts.filter(x => x.c !== code);
 
+    // Definisikan status mobile & variabel ukuran font
+    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+    const fontBase = isMobile ? 9 : 10.5;
+    const fontTitle = isMobile ? 9.5 : 11;
+    const fontPoint = isMobile ? 8 : 9;
+
     // Custom Plugin untuk Garis Median Oranye & Label Ticker
     const medianAndLabelPlugin = {
       id: 'medianAndLabels',
@@ -12890,7 +13065,7 @@ function drawValuation(code) {
             ctx.stroke();
 
             ctx.fillStyle = '#E09A63';
-            ctx.font = '10.5px "IBM Plex Mono", monospace';
+            ctx.font = `${fontBase}px "IBM Plex Mono", monospace`; 
             ctx.textAlign = 'left';
             ctx.fillText(`median industri ${nf(md)}`, xPixel + 5, chart.chartArea.top + 14);
             ctx.restore();
@@ -12899,7 +13074,6 @@ function drawValuation(code) {
 
         // 2. Gambar Label Nama Emiten
         ctx.save();
-        ctx.font = '9.5px "IBM Plex Mono", monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'bottom';
 
@@ -12914,7 +13088,7 @@ function drawValuation(code) {
             // Tampilkan label untuk emiten fokus atau emiten berkapitalisasi > 10T atau jika jumlah titik sedikit
             if (isFocus || pt.y >= 5 || pts.length <= 20) {
               ctx.fillStyle = isFocus ? '#F0EAD9' : '#DCE7DA';
-              ctx.font = isFocus ? 'bold 11px "IBM Plex Mono", monospace' : '9px "IBM Plex Mono", monospace';
+              ctx.font = isFocus ? `bold ${fontBase}px "IBM Plex Mono", monospace` : `${fontPoint}px "IBM Plex Mono", monospace`;
               ctx.fillText(pt.c, element.x, element.y - 4);
             }
           });
@@ -12933,7 +13107,7 @@ function drawValuation(code) {
             backgroundColor: '#5FB48C',
             borderColor: '#A9DCC2',
             borderWidth: 1.2,
-            pointRadius: 4.5,
+            pointRadius: isMobile ? 3.5 : 4.5,
             clip: false
           },
           {
@@ -12942,7 +13116,7 @@ function drawValuation(code) {
             backgroundColor: '#F0EAD9',
             borderColor: '#131F19',
             borderWidth: 1.6,
-            pointRadius: 8.5,
+            pointRadius: isMobile ? 6.5 : 8.5,
             clip: false
           },
         ]
@@ -12957,9 +13131,9 @@ function drawValuation(code) {
           legend: {
             display: true,
             labels: {
-              color: '#DCE7DA',
+              color: theme.muted || '#DCE7DA',
               boxWidth: 10,
-              font: { size: 10, family: '"IBM Plex Mono",monospace' }
+              font: { size: fontBase, family: '"IBM Plex Mono",monospace' }
             }
           },
           tooltip: {
@@ -12982,8 +13156,12 @@ function drawValuation(code) {
             title: {
               display: true,
               text: { pe: 'P/E', pbv: 'P/BV', ps: 'P/S' }[key] || 'P/E',
-              color: '#8FA191',
-              font: { size: 11, family: '"IBM Plex Mono",monospace' }
+              color: theme.muted || '#8FA191',
+              font: { size: fontTitle, family: '"IBM Plex Mono",monospace' }
+            },
+            ticks: {
+              ...grid.ticks,
+              font: { size: fontBase, family: '"IBM Plex Mono",monospace' }
             }
           },
           y: {
@@ -12992,8 +13170,12 @@ function drawValuation(code) {
             title: {
               display: true,
               text: 'Kapitalisasi pasar, triliun rupiah',
-              color: '#8FA191',
-              font: { size: 11, family: '"IBM Plex Mono",monospace' }
+              color: theme.muted || '#8FA191',
+              font: { size: fontTitle, family: '"IBM Plex Mono",monospace' }
+            },
+            ticks: {
+              ...grid.ticks,
+              font: { size: fontBase, family: '"IBM Plex Mono",monospace' }
             }
           }
         }
@@ -13132,6 +13314,16 @@ function drawValuation(code) {
           }
         }
 
+        // Variabel responsif khusus untuk chart ini
+        const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+        const fontBase = isMobile ? 9 : 10.5;
+        const fontTitle = isMobile ? 9.5 : 11;
+        const maxTicks = isMobile ? 4 : 7;
+        const borderEPS = isMobile ? 1.8 : 2;
+        const borderPx = isMobile ? 1.3 : 1.5;
+        const legendPad = isMobile ? 8 : 14;
+        const legendBox = isMobile ? 8 : 10;
+
         VAL.charts.push(new Chart($('vlGrowthChart'), {
           type: 'line',
           data: {
@@ -13141,8 +13333,9 @@ function drawValuation(code) {
                 label: 'EPS TTM (IDR)',
                 data: epsData,
                 borderColor: C.blu,
-                borderWidth: 2,
+                borderWidth: borderEPS,
                 pointRadius: 0,
+                pointHoverRadius: isMobile ? 3 : 4,
                 tension: .1,
                 yAxisID: 'y'
               },
@@ -13150,8 +13343,9 @@ function drawValuation(code) {
                 label: 'Harga (IDR)',
                 data: pxData,
                 borderColor: C.amb,
-                borderWidth: 1.5,
+                borderWidth: borderPx,
                 pointRadius: 0,
+                pointHoverRadius: isMobile ? 3 : 4,
                 tension: .1,
                 yAxisID: 'y1'
               },
@@ -13161,25 +13355,67 @@ function drawValuation(code) {
             responsive: true,
             maintainAspectRatio: false,
             animation: false,
+            interaction: { mode: 'index', intersect: false },
             plugins: {
               legend: {
                 display: true,
-                labels: { color: C.mut, boxWidth: 10 }
+                position: 'bottom',
+                labels: {
+                  color: C.mut,
+                  boxWidth: legendBox,
+                  boxHeight: legendBox,
+                  padding: legendPad,
+                  usePointStyle: true,
+                  pointStyle: 'circle',
+                  font: {
+                    size: fontBase,
+                    family: '"IBM Plex Mono", monospace',
+                    weight: '500'
+                  }
+                }
+              },
+              tooltip: {
+                titleFont: { size: isMobile ? 10 : 11, family: '"IBM Plex Mono",monospace' },
+                bodyFont: { size: isMobile ? 10.5 : 11.5, family: '"IBM Plex Mono",monospace' },
+                padding: isMobile ? 8 : 10
               }
             },
             scales: {
               x: {
                 ...grid,
-                ticks: { color: C.mut, maxTicksLimit: 7 }
+                ticks: {
+                  color: C.mut,
+                  maxTicksLimit: maxTicks,
+                  maxRotation: 0,
+                  font: { size: fontBase, family: '"IBM Plex Mono",monospace' },
+                  callback: function(val) {
+                    const lbl = this.getLabelForValue(val);
+                    if (!lbl) return '';
+                    // Kompres label tanggal di mobile (misal "2025-03" → "Mar 25")
+                    if (isMobile && /^\d{4}-\d{2}/.test(lbl)) {
+                      const [y, m] = lbl.split('-');
+                      const mon = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][+m - 1] || m;
+                      return `${mon} '${y.slice(2)}`;
+                    }
+                    return lbl;
+                  }
+                }
               },
               y: {
                 type: 'linear',
                 display: true,
                 position: 'left',
                 ...grid,
-                title: { display: true, text: 'EPS TTM (IDR)', color: C.blu, font: { size: 10, family: '"IBM Plex Mono",monospace' } },
+                title: {
+                  display: true,
+                  text: 'EPS TTM (IDR)',
+                  color: C.blu,
+                  font: { size: fontTitle, family: '"IBM Plex Mono",monospace' }
+                },
                 ticks: {
                   color: C.blu,
+                  maxTicksLimit: isMobile ? 5 : 7,
+                  font: { size: fontBase, family: '"IBM Plex Mono",monospace' },
                   callback: v => _nf(v, Math.abs(v) < 10 ? 2 : 0) + ' IDR'
                 }
               },
@@ -13188,9 +13424,16 @@ function drawValuation(code) {
                 display: true,
                 position: 'right',
                 grid: { drawOnChartArea: false },
-                title: { display: true, text: 'Harga (IDR)', color: C.amb, font: { size: 10, family: '"IBM Plex Mono",monospace' } },
+                title: {
+                  display: true,
+                  text: 'Harga (IDR)',
+                  color: C.amb,
+                  font: { size: fontTitle, family: '"IBM Plex Mono",monospace' }
+                },
                 ticks: {
                   color: C.amb,
+                  maxTicksLimit: isMobile ? 5 : 7,
+                  font: { size: fontBase, family: '"IBM Plex Mono",monospace' },
                   callback: v => _nf(v, 0)
                 }
               }
