@@ -467,3 +467,41 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
          $$\text{P/E IHSG} = \frac{\text{Indeks IHSG}}{\text{EPS Agregat Pasar}}$$
     - **Pipeline Pengujian Wajib**:
       - Seluruh formula wajib tervalidasi lulus melalui test suite: `php artisan test tests/Unit/Terminal/ValuationPanelTest.php tests/Unit/Terminal/FundamentalPanelTest.php`.
+
+28. **Aturan Baku Pengelolaan Kuota Invezgo API, Pemulihan Data Kosong (Backfill), dan Protokol Alert Multi-Channel:**
+    - **Filosofi & Kebutuhan Token Harian**:
+      - Data Broker Summary pasar reguler (`RG`) diambil dari Invezgo API menggunakan alokasi 1 token per emiten per tanggal transaksi.
+      - Pada hari bursa aktif di Bursa Efek Indonesia (IDX), terdapat sekitar **~850 s.d. 900 emiten aktif bertransaksi** (bebas suspensi). Oleh karena itu, kebutuhan konsumsi token harian bursa adalah **$\approx 900$ token / hari kerja (Senin–Jumat)**.
+    - **Evaluasi Kecukupan Kuota untuk Hari Kerja Besok**:
+      - Setiap kali proses sinkronisasi API dijalankan (baik otomatis terjadwal maupun manual), sistem WAJIB mengevaluasi sisa kuota terhadap kebutuhan hari kerja berikutnya melalui `App\Services\InvezgoQuotaNotificationService`.
+      - **Ambang Batas Status Kuota**:
+        * **AMAN (`safe`)**: Sisa kuota $\ge 2.700$ token ($\ge 3$ hari kerja bursa).
+        * **PERINGATAN (`warning`)**: Sisa kuota antara $900 - 2.699$ token ($< 3$ hari kerja bursa).
+        * **KRITIS (`critical`)**: Sisa kuota $< 900$ token. Kuota **TIDAK AKAN CUKUP** untuk penarikan data besok!
+        * **HABIS (`exhausted`)**: Sisa kuota $\le 0$ token ATAU API mengembalikan respon `HTTP 429 Too Many Requests`.
+    - **Protokol Notifikasi Otomatis Multi-Channel**:
+      - Jika status kuota terdeteksi **KRITIS** atau **HABIS**, sistem WAJIB otomatis mengirimkan alert ke 3 saluran secara simultan:
+        1. **Telegram Bot**: Dikirim ke grup resmi **`AVENIR MONITORING`** (`services.telegram.chat_id`) dengan format visual indikator kuota, sisa token, dan dampak terhadap hari kerja besok.
+        2. **Email Admin**: Dikirim ke email operasional **`avenircapital24@gmail.com`** dan `admin@researchavenir.com`.
+        3. **Sistem Log & Database**: Dicatat ke `Log::alert()` dan tabel `api_sync_logs` dengan status `quota_alert` / `quota_exhausted`.
+    - **Proteksi Server dari HTTP 429**:
+      - Command `broker:sync-from-invezgo` wajib memonitor status 429 berturut-turut. Jika terdeteksi $3\times$ berturut-turut, proses sync WAJIB dihentikan seketika (*early break*) untuk mencegah spamming koneksi dan pemborosan CPU server, lalu memicu notifikasi darurat.
+    - **Prosedur Pemulihan Data Kosong (Backfill Manual via SSH)**:
+      - Jika kuota sempat habis dan terdapat hari bursa yang kosong (contoh kasus tanggal 30/10 s.d. 04/11), programmer WAJIB menjalankan penarikan data susulan melalui command:
+        ```bash
+        cd /home/avenir/live_html
+        php artisan broker:sync-from-invezgo --start=YYYY-MM-DD --end=YYYY-MM-DD --market=RG
+        ```
+        Atau berjalan di latar belakang (*background*):
+        ```bash
+        nohup php artisan broker:sync-from-invezgo --start=YYYY-MM-DD --end=YYYY-MM-DD --market=RG >> storage/logs/broker-sync-recovery.log 2>&1 &
+        ```
+      - Setelah sync selesai, jalankan pembaruan cache Terminal:
+        ```bash
+        php artisan terminal:build-data --tab=flow
+        ```
+    - **Command Audit Mandiri Kuota**:
+      - Programmer dapat memeriksa status kuota dan menguji notifikasi kapan saja via:
+        ```bash
+        php artisan invezgo:check-quota --notify
+        ```
