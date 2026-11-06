@@ -1556,11 +1556,52 @@ class BuildTerminalDataCommand extends Command
             return $count % 2 != 0 ? round($vals[$mid], 2) : round(($vals[$mid] + $vals[$mid + 1]) / 2, 2);
         };
 
-        // Standard Institutional Method: Median P/E dari emiten berlaba (1 <= PE <= 300) tahan pencilan
+        // Standard Institutional Method: Free Float / Market Cap Weighted Aggregate & Median Fallback
         $calcWeightedPe = function ($stockList) use ($calcMedian) {
             if (empty($stockList)) return null;
+            $totalMc = 0.0;
+            $totalProfit = 0.0;
+            $hasProfit = false;
+            foreach ($stockList as $stk) {
+                $mc = $stk['mc'] ?? null;
+                $eps = $stk['eps'] ?? null;
+                $pe = $stk['pe'] ?? null;
+                if ($mc && $mc > 0 && $pe && $pe > 0 && $pe <= 300) {
+                    $profit = $mc / $pe;
+                    $totalMc += $mc;
+                    $totalProfit += $profit;
+                    $hasProfit = true;
+                }
+            }
+            if ($hasProfit && $totalProfit > 0) {
+                return round($totalMc / $totalProfit, 2);
+            }
             $pes = array_filter(array_column($stockList, 'pe'), fn($x) => $x !== null && $x >= 1.0 && $x <= 300.0);
             return $calcMedian($pes, 1);
+        };
+
+        // Standard Institutional Method: Free Float / Market Cap Weighted EPS (mencakup seluruh konstituen termasuk emiten rugi)
+        $calcWeightedEps = function ($stockList) use ($calcMedian) {
+            if (empty($stockList)) return null;
+            $totalProfit = 0.0;
+            $totalShares = 0.0;
+            $valid = false;
+            foreach ($stockList as $stk) {
+                $eps = $stk['eps'] ?? null;
+                $mc = $stk['mc'] ?? null;
+                $pe = $stk['pe'] ?? null;
+                if ($eps !== null && is_finite($eps)) {
+                    // Estimasi shares dari MC / Close atau langsung hitung agregat
+                    $shares = ($mc && $mc > 0 && $pe && $pe != 0) ? ($mc / ($pe * abs($eps))) : ($mc ? $mc / 1000 : 1);
+                    $totalProfit += ($eps * $shares);
+                    $totalShares += $shares;
+                    $valid = true;
+                }
+            }
+            if ($valid && $totalShares > 0) {
+                return round($totalProfit / $totalShares, 2);
+            }
+            return $calcMedian(array_column($stockList, 'eps'), 1);
         };
 
         $calcWeightedPbv = function ($stockList) use ($calcMedian) {
@@ -1642,7 +1683,7 @@ class BuildTerminalDataCommand extends Command
                 $processed['pe'][] = $finalIndPe;
                 $processed['pbv'][] = $calcWeightedPbv($pStocks);
                 $processed['ps'][] = $calcWeightedPs($pStocks);
-                $processed['eps'][] = $calcMedian($data['eps'][$p] ?? [], 1);
+                $processed['eps'][] = $calcWeightedEps($pStocks);
                 $processed['der'][] = $calcMedian($data['der'][$p] ?? [], 1);
                 $processed['bv'][] = $calcMedian($data['bv'][$p] ?? [], 1);
             }

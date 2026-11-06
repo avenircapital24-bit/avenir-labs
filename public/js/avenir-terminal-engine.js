@@ -11104,7 +11104,7 @@ function drawFundAnalysis(code) {
       });
       $('faPeer').innerHTML = t;
       if ($('faPeerNote')) $('faPeerNote').innerHTML =
-        `Sumber: <b>Summary Financial Ratio by Industry</b> terbitan IDX, periode ${INDDATA.periods[li]} &middot; ` +
+        `Metode: <b>Free Float Weighted Aggregate</b> (Seluruh Konstituen Terdaftar &middot; Auto-Updated) &middot; ` +
         `sub-sektor <b>${ss} ${IN.n}</b> &middot; P/E, P/BV, dan D/E dinilai terbalik (makin rendah makin murah/konservatif)`;
     }
   }
@@ -14038,7 +14038,7 @@ function drawIndustry(code) {
   if (nt) nt.innerHTML = `Garis biru = sub-sektor <b>${F.ss || 'Sub-sektor'} ${IN.n}</b>` +
     (SEC ? `, garis ungu = sektor <b>${SEC.n}</b>` : '') + (mk ? ', garis abu = <b>IHSG</b>' : '') +
     (own.some(x => x != null) ? `, garis kuning = <b>${code}</b>` : '') +
-    ` &middot; sumber Summary Financial Ratio by Industry, ${INDDATA.periods[0]} – ${INDDATA.periods[INDDATA.periods.length - 1]}` +
+    ` &middot; Metode: <b>Free Float Weighted Aggregate</b> (Seluruh Konstituen Terdaftar &middot; Auto-Updated)` +
     (mk ? '' : ' &middot; acuan pasar hanya tersedia untuk P/E dan P/BV');
 }
 

@@ -403,3 +403,15 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
       - Diskon AADI vs Sektor Energi: **$-45,8\%$** ($\frac{6,16 - 11,36}{11,36}$).
     - **Pipeline Pengujian Wajib**:
       - Wajib diuji secara matematis melalui test case `test_client_benchmark_methodology_daily_price_div_eps_aggregate` di `ValuationPanelTest.php` (`php artisan test --filter=ValuationPanelTest`).
+
+25. **Aturan Baku Metodologi EPS & P/E Sektor di Tab Fundamental (Free Float Weighted Aggregate):**
+    - **Filosofi & Single Source of Truth**: Sesuai kesepakatan tim riset & analis Avenir, metrik EPS dan P/E Sektor/Industri pada Tab Fundamental (`TabFundamental.vue`, `drawFundAnalysis`, `drawIndustry`) DILARANG MENGGUNAKAN konstanta statis dari file Excel bulanan bursa yang terlambat update atau menimbulkan duplikasi tab pembanding yang membingungkan user.
+    - **Standar Perhitungan Utama (Tampilan Utama)**:
+      - Menggunakan metode **Free Float Weighted Aggregate** riil yang mencakup **seluruh konstituen terdaftar** (termasuk emiten dalam posisi laba maupun rugi/defisit) agar mencerminkan porsi likuiditas pasar dan kinerja konsolidasi yang sesungguhnya:
+        $$\text{EPS Sektor}_{\text{FF}} = \frac{\sum_{i=1}^{N} (\text{EPS}_i \times \text{Free Float Shares}_i)}{\sum_{i=1}^{N} \text{Free Float Shares}_i} = \frac{\text{Total Laba Bersih Free Float}}{\text{Total Saham Beredar Free Float}}$$
+        $$\text{P/E Sektor}_{\text{FF}} = \frac{\sum_{i=1}^{N} (\text{Close Price}_i \times \text{Free Float Shares}_i)}{\sum_{i=1}^{N} (\text{EPS}_i \times \text{Free Float Shares}_i)} = \frac{\text{Total Market Cap Free Float}}{\text{Total Laba Bersih Free Float}}$$
+      - Otomatis ter-update (*real-time auto-updated*) setiap kali ada rilis laporan keuangan kuartalan baru (Q1/Q2/Q3/FY) tanpa perlu menunggu publikasi statistik bulanan bursa.
+    - **Standar Catatan Kaki / Transparansi Riset**:
+      - Kartu industri dan tabel posisi peer (`faPeer`, `ixNote`, `faPeerNote`) wajib menyematkan catatan kaki (*footnote*) transparan:
+        *`Metode: Free Float Weighted Aggregate (Seluruh Konstituen Terdaftar) · Auto-Updated`*
+      - Hal ini memberikan landasan argumen matematis yang kuat bagi tim analis Avenir saat berdiskusi dengan klien atau pihak eksternal mengenai alasan selisih angka dibanding statistik bulanan bursa.
