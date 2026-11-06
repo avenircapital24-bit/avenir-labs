@@ -11073,12 +11073,12 @@ function drawFundAnalysis(code) {
     window.__curValSec = F.sec;
   const secCode = getSecCode(F.sec);
     const ss = subCode;
-    const IN = (typeof INDDATA !== 'undefined' && subCode) ? INDDATA.ind[subCode] : null;
-    const SEC = (typeof INDDATA !== 'undefined' && secCode) ? INDDATA.ind[secCode] : null;
+    const IN = (typeof INDDATA !== 'undefined' && INDDATA && INDDATA.ind && subCode) ? INDDATA.ind[subCode] : null;
+    const SEC = (typeof INDDATA !== 'undefined' && INDDATA && INDDATA.ind && secCode) ? INDDATA.ind[secCode] : null;
     if (!IN) $('faPeer').innerHTML = '<tr><td class="lt" colspan="5">Rasio sub-sektor tidak tersedia.</td></tr>';
     else {
       const li = (() => { for (let i = IN.pe.length - 1; i >= 0; i--) if (IN.pe[i] != null) return i; return -1; })();
-      const mk = INDDATA.market;
+      const mk = (typeof INDDATA !== 'undefined' && INDDATA.market) ? INDDATA.market : { per: [], pbv: [] };
       const met = [['pe', 'P/E', '×', -1], ['pbv', 'P/BV', '×', -1], ['der', 'D/E', '×', -1], ['eps', 'EPS', ' IDR', 1]];
       let t = `<tr><th class="lt">Metrik</th><th>${code}</th><th>${IN.n}</th><th>${SEC ? SEC.n : 'Sektor'}</th><th>Pasar</th><th>Posisi</th></tr>`;
       met.forEach(([k, nama, u, dir]) => {
@@ -11162,11 +11162,11 @@ function drawFundAnalysis(code) {
         : `Laba bersih ${yoyNi >= 0 ? 'tumbuh' : 'turun'} <b>${pc(yoyNi)}</b>` +
         (yoyRev != null ? (yoyNi > yoyRev ? ' — lebih cepat dari pendapatan, margin membaik.' : yoyNi < yoyRev ? ' — lebih lambat dari pendapatan, margin tergerus.' : '.') : '.')) + '</p>';
     const subCodeSum = getSubIndCode(F.sec, F.ss);
-    const IN = (typeof INDDATA !== 'undefined' && subCodeSum) ? INDDATA.ind[subCodeSum] : null;
+    const IN = (typeof INDDATA !== 'undefined' && INDDATA && INDDATA.ind && subCodeSum) ? INDDATA.ind[subCodeSum] : null;
     const pe = fnLast(F.pe);
     if (IN && pe) {
       const li = (() => { for (let i = IN.pe.length - 1; i >= 0; i--) if (IN.pe[i] != null) return i; return -1; })();
-      const sub = li >= 0 ? IN.pe[li] : null, mk = li >= 0 ? INDDATA.market.per[li] : null;
+      const sub = li >= 0 ? IN.pe[li] : null, mk = (li >= 0 && typeof INDDATA !== 'undefined' && INDDATA.market && INDDATA.market.per) ? INDDATA.market.per[li] : null;
       if (sub != null) s += `<p><b>Valuasi terhadap kelompoknya.</b> P/E ${nf(pe.v, 2)}× berbanding sub-sektor ${IN.n} ${nf(sub, 2)}×` +
         (mk != null ? ` dan pasar ${nf(mk, 2)}×` : '') +
         ` — ${pe.v < sub ? 'lebih murah dari sub-sektornya' : 'lebih mahal dari sub-sektornya'}.</p>`;
@@ -11200,12 +11200,12 @@ const PUB_LAG_DAYS = 30;
    INDDATA berisi 18 kuartal, jadi pembanding industri digambar sebagai
    RIWAYAT, bukan satu garis datar dari nilai terakhir. */
 function indSeriesDaily(dates, code, key) {
-  if (typeof INDDATA === 'undefined') return dates.map(() => null);
-  const src = (code === '__mkt') ? INDDATA.market : (INDDATA.ind[code] || null);
+  if (typeof INDDATA === 'undefined' || !INDDATA) return dates.map(() => null);
+  const src = (code === '__mkt') ? (INDDATA.market || null) : ((INDDATA.ind && INDDATA.ind[code]) || null);
   if (!src) return dates.map(() => null);
   const arr = (code === '__mkt') ? src[key] : src[key];
   if (!arr) return dates.map(() => null);
-  const av = INDDATA.periods.map((p, i) => ({ t: Date.parse(p) + PUB_LAG_DAYS * 864e5, v: arr[i] }))
+  const av = (INDDATA.periods || []).map((p, i) => ({ t: Date.parse(p) + PUB_LAG_DAYS * 864e5, v: arr[i] }))
     .filter(x => x.v != null);
   let k = -1;
   return dates.map(d => {
@@ -12341,13 +12341,13 @@ function drawValuation(code) {
       container.style.width = '100%';
     }
 
-    const cvs = $('vlChart');
-    const ctx = cvs ? cvs.getContext('2d') : null;
+    const cvs = document.getElementById('vlChart');
+    const ctx = (cvs && typeof cvs.getContext === 'function') ? cvs.getContext('2d') : null;
     const chH = (cvs && cvs.parentElement ? cvs.parentElement.clientHeight : (cvs ? cvs.clientHeight : 280)) || 280;
     const isHeroLoss = (M === 'pe' && isLoss);
     const heroColor = isHeroLoss ? '#ff5c72' : '#00f59b';
     let heroGradient = isHeroLoss ? 'rgba(255, 92, 114, 0.15)' : 'rgba(0, 245, 155, 0.15)';
-    if (ctx) {
+    if (ctx && typeof ctx.createLinearGradient === 'function') {
       const g = ctx.createLinearGradient(0, 10, 0, chH);
       if (isHeroLoss) {
         g.addColorStop(0, 'rgba(255, 92, 114, 0.38)');
