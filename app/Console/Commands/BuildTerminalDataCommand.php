@@ -1175,6 +1175,7 @@ class BuildTerminalDataCommand extends Command
 
         // Hitung Indikator Finansial Dinamis: Unified EPS TTM & Discrete EPS
         for ($k = 0; $k < count($rev); $k++) {
+            $fCurr = $allFinConverted[$k] ?? null;
             $netProfitTTM = $poTTM[$k] ?? ($niTTM[$k] ?? null);
             $discreteNetProfit = $po[$k] ?? ($ni[$k] ?? null);
             $shCount = $shArr[$k] ?? ($shares > 0 ? $shares : null);
@@ -1182,12 +1183,46 @@ class BuildTerminalDataCommand extends Command
                 $shCount = round(($eq[$k] * 1e9) / (float)$stock->book_value);
             }
 
-            // 1. EPS TTM (Unified across all quarters)
-            $epsTTMVal = ($shCount > 0 && $netProfitTTM !== null) ? round(($netProfitTTM * 1e9) / $shCount, 2) : null;
-            $epsArr[$k] = $epsTTMVal;
+            // 1. Prioritas Utama: EPS resmi Income Statement XBRL IDX (Pasal 27 .cursorrules)
+            $rawEps = (isset($fCurr->eps) && $fCurr->eps !== null && is_numeric($fCurr->eps)) ? (float)$fCurr->eps : null;
+            // Jika mata uang USD dan belum dikonversi, konversi via kurs USD
+            if ($rawEps !== null && empty($fCurr->is_usd_converted) && isset($fCurr->currency) && str_contains(strtolower((string)$fCurr->currency), 'usd')) {
+                $rawEps = round($rawEps * $getUsdRate($fCurr->year ?? null), 4);
+            }
 
-            // 2. Discrete EPS (Per Kuartal)
-            $epsQVal = ($shCount > 0 && $discreteNetProfit !== null) ? round(($discreteNetProfit * 1e9) / $shCount, 2) : null;
+            $qNum = $fCurr ? $getQuarterNum($fCurr) : 1;
+            $isAnnual = isset($fCurr->period_type) && strtolower((string)$fCurr->period_type) === 'annual';
+
+            if ($rawEps !== null) {
+                // Annualisasi resmi kuartal: Q1 = 4x, Q2 = 2x, Q3 = 4/3x, Q4/FY = 1x
+                $annualFactor = $isAnnual ? 1.0 : ($qNum === 2 ? 2.0 : ($qNum === 3 ? (4.0 / 3.0) : ($qNum === 4 ? 1.0 : 4.0)));
+                $epsTTMVal = round($rawEps * $annualFactor, 2);
+
+                // Discrete EPS per kuartal (selisih terhadap kuartal sebelumnya pada tahun yang sama)
+                $prevQuarterRawEps = null;
+                if ($k > 0 && isset($allFinConverted[$k - 1]) && ($allFinConverted[$k - 1]->year ?? null) == ($fCurr->year ?? null)) {
+                    $prevItem = $allFinConverted[$k - 1];
+                    if (isset($prevItem->eps) && $prevItem->eps !== null && is_numeric($prevItem->eps)) {
+                        $pEps = (float)$prevItem->eps;
+                        if (empty($prevItem->is_usd_converted) && isset($prevItem->currency) && str_contains(strtolower((string)$prevItem->currency), 'usd')) {
+                            $pEps = round($pEps * $getUsdRate($prevItem->year ?? null), 4);
+                        }
+                        $prevQuarterRawEps = $pEps;
+                    }
+                }
+
+                if ($qNum === 1 || $prevQuarterRawEps === null) {
+                    $epsQVal = $qNum > 1 ? round($rawEps / $qNum, 2) : $rawEps;
+                } else {
+                    $epsQVal = round($rawEps - $prevQuarterRawEps, 2);
+                }
+            } else {
+                // Fallback: hitung dari Laba Bersih dibagi Saham jika data historis lama belum memiliki EPS resmi
+                $epsTTMVal = ($shCount > 0 && $netProfitTTM !== null) ? round(($netProfitTTM * 1e9) / $shCount, 2) : null;
+                $epsQVal = ($shCount > 0 && $discreteNetProfit !== null) ? round(($discreteNetProfit * 1e9) / $shCount, 2) : null;
+            }
+
+            $epsArr[$k] = $epsTTMVal;
             $epsQArr[$k] = $epsQVal;
 
             if (isset($eq[$k]) && $eq[$k] > 0 && $netProfitTTM !== null) {
@@ -1233,7 +1268,7 @@ class BuildTerminalDataCommand extends Command
             $af = $convertRecordFields(clone $afRaw);
             $annLabels[] = "FY " . substr((string)$af->year, -2);
             $annCurr = $af->currency ?? 'IDR';
-            $annRate = (str_contains(strtolower((string)$annCurr), 'usd')) ? $getUsdRate($af->year) : 1.0;
+            $annRate = (!empty($af->is_usd_converted)) ? 1.0 : ((str_contains(strtolower((string)$annCurr), 'usd')) ? $getUsdRate($af->year) : 1.0);
 
             $annRev[] = $af->revenue;
             $annGp[] = $af->gross_profit;

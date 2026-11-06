@@ -227,6 +227,26 @@ class FinancialScalingService
             }
         }
 
+        // Konversi per-share metrics (EPS & BVPS) jika mata uang asing (USD)
+        if ($isUsd) {
+            $defaultRate = 16000.0;
+            if ($getUsdRate !== null) {
+                $rate = $getUsdRate($year);
+            } elseif (isset($fClone->exchange_rate) && (float)$fClone->exchange_rate > 0) {
+                $rate = (float)$fClone->exchange_rate;
+            } else {
+                $rate = $defaultRate;
+            }
+
+            if (isset($fClone->eps) && $fClone->eps !== null && is_numeric($fClone->eps)) {
+                $fClone->eps = round((float)$fClone->eps * $rate, 4);
+            }
+            if (isset($fClone->bvps) && $fClone->bvps !== null && is_numeric($fClone->bvps)) {
+                $fClone->bvps = round((float)$fClone->bvps * $rate, 4);
+            }
+            $fClone->is_usd_converted = true;
+        }
+
         // Tandai bahwa record ini sudah dinormalisasi ke standar Miliar IDR
         $fClone->currency = 'IDR';
         $fClone->unit = 'billion';

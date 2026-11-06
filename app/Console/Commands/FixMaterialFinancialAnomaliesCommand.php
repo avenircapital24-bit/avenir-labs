@@ -140,3 +140,4 @@ class FixMaterialFinancialAnomaliesCommand extends Command
         return self::SUCCESS;
     }
 }
+
