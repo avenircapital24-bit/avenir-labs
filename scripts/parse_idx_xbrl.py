@@ -441,6 +441,7 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
         'ebitda_reported': ebitda_reported,
         'net_profit': net_profit,
         'net_profit_parent': net_profit_parent,
+        'eps': eps,
         'selling_expenses': selling_expenses,
         'general_admin_expenses': general_admin_expenses,
         'total_assets': total_assets,
