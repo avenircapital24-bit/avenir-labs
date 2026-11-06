@@ -1518,7 +1518,7 @@ const openPreviewModal = () => {
               <span v-if="form.recommendation" class="px-3 py-1 bg-emerald-600 text-white text-xs font-bold rounded-full uppercase">{{ form.recommendation }}</span>
             </div>
             <h1 class="text-2xl md:text-3xl font-extrabold text-white leading-tight">{{ form.title || 'Judul Riset Baru' }}</h1>
-            <p v-if="form.subtitle" class="text-sm text-slate-300 leading-relaxed font-medium italic border-l-2 border-emerald-500 pl-3 py-1 bg-emerald-950/20 rounded-r-lg">{{ form.subtitle }}</p>
+            <p v-if="form.subtitle" class="text-sm text-slate-300 leading-relaxed font-medium border-l-2 border-emerald-500 pl-3 py-1 bg-emerald-950/20 rounded-r-lg"><em>{{ form.subtitle }}</em></p>
           </div>
 
           <div v-if="imagePreview" class="rounded-xl overflow-hidden border border-emerald-950/50">

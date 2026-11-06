@@ -230,7 +230,7 @@ const submit = () => {
 .partners-dark-wrapper {
   background-color: #090b0a;
   color: #cbd5e1;
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   min-height: 100vh;
   position: relative;
   overflow-x: hidden;
@@ -332,7 +332,7 @@ const submit = () => {
   margin-bottom: 20px;
 }
 .register-hero h1 {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: clamp(28px, 4vw, 36px);
   font-weight: 700;
   line-height: 1.15;
@@ -353,7 +353,7 @@ const submit = () => {
 }
 
 .form-header {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -400,7 +400,7 @@ const submit = () => {
   padding: 14px 16px;
   font-size: 14px;
   color: #f8fafc;
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   transition: all 0.2s;
 }
 .form-input::placeholder {

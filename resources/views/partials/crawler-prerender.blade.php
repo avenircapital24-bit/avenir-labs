@@ -3,7 +3,7 @@
     $props = $page['props'] ?? [];
 @endphp
 
-<div class="crawler-prerender-wrapper" style="max-width: 1080px; margin: 0 auto; padding: 32px 20px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #cbd5e1; line-height: 1.7;">
+<div class="crawler-prerender-wrapper" style="max-width: 1080px; margin: 0 auto; padding: 32px 20px; font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #cbd5e1; line-height: 1.7;">
 
 @if(str_contains($component, 'ArtikelDetail') && !empty($props['article']))
     @php $article = $props['article']; @endphp

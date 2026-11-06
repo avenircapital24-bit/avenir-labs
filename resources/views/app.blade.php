@@ -239,7 +239,7 @@
 
         <!-- SEO / Bot Fallback for AdSense and Search Engines -->
         <noscript>
-            <div style="padding: 20px; font-family: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: #333; background: #fff;">
+            <div style="padding: 20px; font-family: 'Bitsans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif; color: #333; background: #fff;">
                 <h1>Avenir Research</h1>
                 <p>Avenir Research (researchavenir.com) adalah platform riset ekuitas dan inteligensi pasar modal Indonesia yang didedikasikan untuk memberikan data komprehensif, analisis mendalam, dan proyeksi pasar berstandar institusi kepada para investor dan profesional keuangan.</p>
                 <p>Kami menyajikan publikasi eksklusif mulai dari Outlook IHSG, analisis sektor industri perbankan, energi, dan konsumen, hingga ringkasan aksi korporasi emiten yang tercatat di Bursa Efek Indonesia (BEI).</p>
@@ -267,7 +267,7 @@
                 if (window.__vue_mounted) return;
                 var appEl = document.getElementById('app');
                 if (appEl && (!appEl.children || appEl.children.length === 0 || document.getElementById('app-pre-loader') || (appEl.children.length === 1 && appEl.children[0].id === 'inertia-loader-fallback'))) {
-                    appEl.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80vh;padding:24px;text-align:center;color:#e2e8f0;font-family:Arimo,system-ui,-apple-system,Roboto,sans-serif;">' +
+                    appEl.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80vh;padding:24px;text-align:center;color:#e2e8f0;font-family:system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;">' +
                         '<div style="width:44px;height:44px;border:3px solid rgba(16,185,129,0.2);border-top-color:#10b981;border-radius:50%;animation:spin 0.8s linear infinite;margin-bottom:16px;"></div>' +
                         '<div style="font-size:16px;font-weight:600;margin-bottom:6px;">Avenir Research</div>' +
                         '<div style="font-size:13px;color:#94a3b8;margin-bottom:20px;">Koneksi internet lambat. Memuat aplikasi...</div>' +

@@ -773,14 +773,14 @@ const handleCloseModal = () => {
 .original-price { min-height: 25px; display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .original-price span { color: var(--emerald); font-size: 9px; font-weight: 900; letter-spacing: .06em; }
 .original-price.price-placeholder span { color: var(--muted); }
-.price-row { display: flex; align-items: end; flex-wrap: wrap; gap: 4px 6px; font-family: var(--font-mono, 'IBM Plex Mono', monospace); font-variant-numeric: tabular-nums; }
+.price-row { display: flex; align-items: end; flex-wrap: wrap; gap: 4px 6px; font-family: var(--font-mono, system-ui); font-variant-numeric: tabular-nums; }
 .price-row > span { margin-bottom: 5px; color: var(--emerald); font-size: 14px; font-weight: 900; }
 .price-row strong { font-size: clamp(34px, 3.5vw, 52px); font-weight: 900; letter-spacing: -.055em; line-height: .9; }
 .price-row small { margin-bottom: 4px; color: var(--muted); font-size: 12px; }
 .price-row.is-free strong { color: var(--emerald); font-size: clamp(30px, 3vw, 42px); letter-spacing: -.04em; }
 .free-tier { border-top: 4px solid var(--emerald); }
 .free-tier .plan-label { background: var(--ink); }
-.annual-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 14px 0 0; padding-top: 14px; border-top: 1px solid rgba(17, 23, 19, .18); font-family: var(--font-mono, 'IBM Plex Mono', monospace); font-variant-numeric: tabular-nums; }
+.annual-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 14px 0 0; padding-top: 14px; border-top: 1px solid rgba(17, 23, 19, .18); font-family: var(--font-mono, system-ui); font-variant-numeric: tabular-nums; }
 .annual-total span { width: 100%; color: var(--muted); font-size: 10px; font-weight: 900; letter-spacing: .07em; text-transform: uppercase; }
 .annual-total strong { font-size: 16px; font-weight: 900; letter-spacing: -.02em; }
 .annual-total small { color: var(--muted); font-size: 11px; }
@@ -985,7 +985,7 @@ const handleCloseModal = () => {
   --muted: #a6b2aa;
   --emerald: #25a873;
   color-scheme: dark;
-  font-family: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   text-rendering: optimizeLegibility;

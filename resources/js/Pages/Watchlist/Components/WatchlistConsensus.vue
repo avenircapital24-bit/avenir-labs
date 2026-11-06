@@ -407,7 +407,7 @@ const hasConsensus = computed(() =>
     gap: 9px;
     margin-top: 8px;
 }
-.kp .v { font-size: 17px; font-weight: 700; color: #EAEAE7; font-family: var(--font-mono, 'IBM Plex Mono', monospace); }
+.kp .v { font-size: 17px; font-weight: 700; color: #EAEAE7; font-family: var(--font-mono, system-ui); }
 .kp span:last-child { font-size: 12px; font-weight: 600; }
 .up { color: #46C46E; }
 .dn { color: #E2705C; }

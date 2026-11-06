@@ -235,7 +235,7 @@ const handlePrint = () => {
     background: #0A0A0A;
     min-height: 100vh;
     color: #EAEAE7;
-    font-family: var(--font-sans, Arimo, Arial, sans-serif);
+    font-family: var(--font-sans, system-ui, sans-serif);
     font-size: 14px;
     -webkit-font-smoothing: antialiased;
 }

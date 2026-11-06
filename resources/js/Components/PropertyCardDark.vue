@@ -208,7 +208,7 @@ defineProps({
 }
 
 .ticker {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: 10.5px;
   color: #10b981;
   background: rgba(16, 185, 129, 0.07);
@@ -220,7 +220,7 @@ defineProps({
 }
 
 h2 {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: 18px;
   font-weight: 700;
   color: #ffffff;
@@ -263,7 +263,7 @@ h2 {
 }
 
 .cmv {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: 13px;
   font-weight: 700;
   color: #10b981;

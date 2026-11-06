@@ -749,7 +749,7 @@ watch(
 .sub-dark-wrapper {
   background-color: #090b0a;
   color: #cbd5e1;
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   min-height: 100vh;
   position: relative;
   overflow-x: hidden;
@@ -907,7 +907,7 @@ watch(
 .private-group-button {
   min-height: 43px;
   border-radius: 11px;
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
@@ -964,7 +964,7 @@ watch(
 }
 
 .sub-header h1 {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: clamp(28px, 5vw, 44px);
   font-weight: 700;
   line-height: 1.15;
@@ -1059,7 +1059,7 @@ watch(
   align-items: center;
   justify-content: center;
   gap: 8px;
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: 12px;
   font-weight: 800;
   cursor: pointer;
@@ -1078,7 +1078,7 @@ watch(
 }
 
 .banner-lbl {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -1216,7 +1216,7 @@ watch(
   position: absolute;
   top: 14px;
   right: 14px;
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.05em;
@@ -1252,7 +1252,7 @@ watch(
 }
 
 .plan-title {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: 20px;
   font-weight: 700;
   color: #ffffff;
@@ -1302,7 +1302,7 @@ watch(
 }
 
 .amount {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: 32px;
   font-weight: 700;
   color: #ffffff;
@@ -1327,7 +1327,7 @@ watch(
   width: 100%;
   padding: 12px;
   border-radius: 50px;
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
@@ -1382,7 +1382,7 @@ watch(
 }
 
 .faq-section h2 {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: 24px;
   font-weight: 600;
   color: #ffffff;
@@ -1406,7 +1406,7 @@ watch(
 }
 
 .faq-card h3 {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: 15px;
   font-weight: 600;
   color: #ffffff;
@@ -1491,7 +1491,7 @@ watch(
 }
 
 .modal-step-content h2 {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: 20px;
   font-weight: 700;
   color: #ffffff;
@@ -1584,7 +1584,7 @@ watch(
 }
 
 .highlight-row .price-val {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: 16px;
   font-weight: 700;
   color: #10b981;
@@ -1611,7 +1611,7 @@ watch(
   background: #10b981;
   color: #090b0a;
   border: none;
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: 13px;
   font-weight: 700;
   padding: 14px;
@@ -1635,7 +1635,7 @@ watch(
   background: transparent;
   border: 1px solid rgba(255, 255, 255, 0.1);
   color: #64748b;
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: 13px;
   font-weight: 600;
   padding: 12px;
@@ -1728,7 +1728,7 @@ watch(
 .zone-preview .file-name {
   font-size: 11.5px;
   color: #64748b;
-  font-family: monospace;
+  font-family: system-ui;
   word-break: break-all;
 }
 

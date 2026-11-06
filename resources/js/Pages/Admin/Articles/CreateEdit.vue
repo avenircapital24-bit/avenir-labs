@@ -139,7 +139,7 @@ const saveAsDraftAndPreview = () => {
   
   const previewWindow = window.open('', '_blank');
   if (previewWindow) {
-    previewWindow.document.write('<div style="font-family:sans-serif;padding:2rem;text-align:center;">Menyimpan draft dan menyiapkan pratinjau...</div>');
+    previewWindow.document.write('<div style="font-family:system-ui;padding:2rem;text-align:center;">Menyimpan draft dan menyiapkan pratinjau...</div>');
   }
 
   submit((page) => {

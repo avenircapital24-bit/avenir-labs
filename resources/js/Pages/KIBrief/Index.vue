@@ -76,9 +76,9 @@ function formatDate(dateStr) {
                                         </div>
                                     </div>
 
-                                    <div v-if="brief.impact" class="text-xs text-emerald-400/80 italic border-t border-emerald-500/10 pt-3">
-                                        <span class="font-bold uppercase not-italic mr-2">Impact:</span>
-                                        {{ brief.impact }}
+                                    <div v-if="brief.impact" class="text-xs text-emerald-400/80 border-t border-emerald-500/10 pt-3">
+                                        <span class="font-bold uppercase mr-2">Impact:</span>
+                                        <em>{{ brief.impact }}</em>
                                     </div>
                                 </div>
 

@@ -12,8 +12,8 @@
   --shadow:0 20px 60px rgba(0,0,0,.35);
   --shadowSm:0 8px 24px rgba(0,0,0,.28);
   --radius:16px; --radiusSm:11px;
-  --sans:var(--font-sans, Arimo, Arial, sans-serif);
-  --mono:var(--font-mono, 'IBM Plex Mono', monospace);
+  --sans: var(--font-sans);
+  --mono: var(--font-mono);
 }
 
 html[data-theme='light'] {
@@ -393,7 +393,7 @@ body{margin:0;
 
 .twoCols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .methodGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
-.formula{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:#070d0b;
+.formula{font-family:var(--font-mono);background:#070d0b;
   border:1px solid var(--line);border-radius:10px;padding:12px;color:var(--text2);line-height:1.55;font-size:12px}
 .pathItem{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid rgba(35,50,45,.6)}
 .pathItem:last-child{border-bottom:none}

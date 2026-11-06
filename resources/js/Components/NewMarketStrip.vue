@@ -58,18 +58,18 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.market-strip { --emerald:var(--brand-emerald); padding-block:14px 16px; border-bottom:1px solid var(--brand-border); background:var(--brand-paper); color:var(--brand-ink); font-family:var(--font-sans, Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif); transition:background-color 180ms ease, color 180ms ease, border-color 180ms ease; }
+.market-strip { --emerald:var(--brand-emerald); padding-block:14px 16px; border-bottom:1px solid var(--brand-border); background:var(--brand-paper); color:var(--brand-ink); font-family:var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif); transition:background-color 180ms ease, color 180ms ease, border-color 180ms ease; }
 .market-shell { width:min(100% - 48px,1440px); margin-inline:auto; }
 .market-meta { display:flex; align-items:center; justify-content:space-between; gap:24px; margin-bottom:10px; color:var(--brand-muted); font-size:10px; letter-spacing:.04em; }
 .market-meta i { width:6px; height:6px; display:inline-block; margin-right:7px; background:var(--emerald); }
-.market-meta small { font-family:'IBM Plex Mono',monospace; font-size:9px; font-weight:700; letter-spacing:.1em; }
+.market-meta small { font-family:system-ui; font-size:9px; font-weight:700; letter-spacing:.1em; }
 .marquee-container { overflow:hidden; white-space:nowrap; background:#101411; color:#f4f6f2; mask-image:linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent); }
 .marquee-content { width:max-content; display:flex; animation:market-marquee 42s linear infinite; }
 .marquee-content:hover { animation-play-state:paused; }
 .ticker-item { min-width:168px; display:grid; grid-template-columns:1fr auto; gap:2px 12px; padding:7px 16px; border-left:1px solid #39453e; font-variant-numeric:tabular-nums; }
-.ticker-item strong,.ticker-item>span { font-family:'IBM Plex Mono',monospace; font-size:12px; }
+.ticker-item strong,.ticker-item>span { font-family:system-ui; font-size:12px; }
 .ticker-item>span { font-weight:700; }
-.ticker-item small { grid-column:1 / -1; font-family:'IBM Plex Mono',monospace; font-size:10px; }
+.ticker-item small { grid-column:1 / -1; font-family:system-ui; font-size:10px; }
 .ticker-item .up { color:var(--emerald); }
 .ticker-item .down { color:#f18b87; }
 @keyframes market-marquee { to { transform:translateX(-50%); } }

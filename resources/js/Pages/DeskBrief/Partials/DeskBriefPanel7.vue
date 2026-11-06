@@ -257,7 +257,7 @@ const draw = () => {
   ['#5FA0D8', PAD.l, PAD.t, x100 - PAD.l, y100 - PAD.t]]
     .forEach(([c, x, y, w, h]) => { if (w > 0 && h > 0) { ctx.fillStyle = c + '0D'; ctx.fillRect(x, y, w, h); } });
   
-  ctx.font = isMobile ? '700 11px Arial' : '700 9px Arial'; 
+  ctx.font = isMobile ? '700 11px system-ui' : '700 9px system-ui'; 
   ctx.textBaseline = 'top';
   [['LEADING', '#46C46E', PAD.l + PW - 8, PAD.t + 6, 'right'],
   ['WEAKENING', '#D99B3E', PAD.l + PW - 8, PAD.t + PH - (isMobile ? 20 : 16), 'right'],
@@ -279,12 +279,12 @@ const draw = () => {
   ctx.strokeStyle = '#3A3A3A'; ctx.lineWidth = 1.2;
   ctx.beginPath(); ctx.moveTo(Math.round(x100) + .5, PAD.t); ctx.lineTo(Math.round(x100) + .5, PAD.t + PH); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(PAD.l, Math.round(y100) + .5); ctx.lineTo(PAD.l + PW, Math.round(y100) + .5); ctx.stroke();
-  ctx.font = isMobile ? '10px Arial' : '9px Arial'; ctx.fillStyle = '#565651';
+  ctx.font = isMobile ? '10px system-ui' : '9px system-ui'; ctx.fillStyle = '#565651';
   ctx.textAlign = 'center'; ctx.textBaseline = 'top';
   for (let v = Math.ceil(B.x0 / stepX) * stepX; v < B.x1; v += stepX) ctx.fillText(v.toFixed(stepX < 1 ? 1 : 0), sx(v), PAD.t + PH + 7);
   ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
   for (let v = Math.ceil(B.y0 / stepY) * stepY; v < B.y1; v += stepY) ctx.fillText(v.toFixed(stepY < 1 ? 1 : 0), PAD.l - 8, sy(v));
-  ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#7C7C76'; ctx.font = isMobile ? '700 10px Arial' : '700 9px Arial';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#7C7C76'; ctx.font = isMobile ? '700 10px system-ui' : '700 9px system-ui';
   ctx.fillText('RS-RATIO  →  kekuatan relatif', PAD.l + PW / 2, PAD.t + PH + 18);
   ctx.save(); ctx.translate(13, PAD.t + PH / 2); ctx.rotate(-Math.PI / 2);
   ctx.textBaseline = 'top'; ctx.fillText('RS-MOMENTUM  →  arah', 0, 0); ctx.restore();
