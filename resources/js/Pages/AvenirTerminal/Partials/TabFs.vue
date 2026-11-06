@@ -404,7 +404,7 @@ function renderChartIfNeeded() {
         maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
         plugins: {
-          legend: { labels: { color: '#9aa0a6', font: { family: 'ui-monospace, monospace', size: 11 } } },
+          legend: { labels: { color: '#9aa0a6', font: { family: 'ui-system-ui, system-ui', size: 11 } } },
           tooltip: {
             backgroundColor: '#181e29',
             borderColor: '#2e3646',
@@ -1139,7 +1139,7 @@ onMounted(() => {
   border-collapse: collapse;
   font-size: 12.5px;
   color: #e8eaed;
-  font-family: var(--mono, monospace);
+  font-family: var(--mono, system-ui);
 }
 .fs-table th, .fs-table td {
   padding: 9px 12px;

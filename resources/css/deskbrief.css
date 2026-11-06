@@ -5,8 +5,8 @@
   --green:#46C46E; --green2:#2E9E55; --greend:#1C6B3C; --greensoft:rgba(70,196,110,.12);
   --red:#E2705C; --redsoft:rgba(226,112,92,.12); --reddim:#9A4438;
   --amber:#D99B3E; --gold:#C9A227; --blue:#5FA0D8;
-  --sans:'Liberation Sans',Arial,'DejaVu Sans',sans-serif;
-  --mono:'Liberation Mono','DejaVu Sans Mono',monospace;
+  --sans: var(--font-sans);
+  --mono: var(--font-mono);
   
 }
 

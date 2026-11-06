@@ -347,7 +347,7 @@ const submitRegister = () => {
   z-index: 100000;
   padding: 16px;
   backdrop-filter: blur(8px);
-  font-family: var(--font-sans, Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
+  font-family: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
 }
 
 .auth-box {
@@ -388,7 +388,7 @@ const submitRegister = () => {
 }
 
 .auth-view h3 {
-  font-family: var(--font-sans, Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
+  font-family: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
   font-size: 28px;
   font-weight: 800;
   margin: 0 0 8px;

@@ -229,8 +229,8 @@ const closeBubble = () => {
   --amber:#D99B3E; --gold:#C9A227; --blue:#5FA0D8;
   --surface-control:#161616; --surface-selected:#1E1E1E; --modal-surface-hover:#131313;
   --modal-overlay:rgba(0,0,0,.72); --modal-shadow:rgba(0,0,0,.6); --bubble-shadow:rgba(0,0,0,.65);
-  --sans:Arial,Arimo,'Liberation Sans','DejaVu Sans',sans-serif;
-  --mono:'Arimo',Arial,'Liberation Mono','DejaVu Sans Mono',monospace;
+  --sans:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  --mono:var(--sans);
 }
 
 html[data-theme='light'] .calmodal,

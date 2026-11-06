@@ -563,7 +563,7 @@ const handleSelectPublication = (item) => {
   border-color: #1f2e26;
   border-bottom-left-radius: 0.75rem;
   border-bottom-right-radius: 0.75rem;
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 0.875rem;
   color: #f1f5f9;
 }

@@ -333,13 +333,13 @@ function scrollCard(targetId, direction) {
 .adh .adh-info{padding:2px 4px}
 
 /* Tombol Info / Keterangan */
-.vl-info{background:transparent;border:none !important;color:var(--text-dimmer,#7a808c);font-family:var(--mono,monospace);font-size:11px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;padding:3px 6px;line-height:1;transition:color .15s ease;user-select:none}
+.vl-info{background:transparent;border:none !important;color:var(--text-dimmer,#7a808c);font-family:var(--font-sans,system-ui);font-size:11px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;padding:3px 6px;line-height:1;transition:color .15s ease;user-select:none}
 .vl-info:hover,.vl-info.on{color:var(--text,#e7efe9)}
 
 /* Tombol Switch Periode .hr */
 .hr{display:inline-flex !important;align-items:center !important;gap:3px !important;margin-left:auto;user-select:none}
 .hr button{background:#09100e !important;border:1px solid var(--border,#23322d) !important;color:var(--text-dim,#8fa09a) !important;
-  border-radius:4px !important;padding:3px 8px !important;font-size:10.5px !important;font-family:var(--mono,monospace) !important;
+  border-radius:4px !important;padding:3px 8px !important;font-size:10.5px !important;font-family:var(--font-sans,system-ui) !important;
   font-weight:500 !important;cursor:pointer !important;line-height:1 !important;height:24px !important;display:inline-flex !important;
   align-items:center !important;justify-content:center !important;transition:all .15s ease !important;white-space:nowrap !important}
 .hr button:hover{color:var(--text,#e7efe9) !important;border-color:rgba(53,208,111,0.4) !important;background:rgba(53,208,111,0.08) !important}
@@ -350,15 +350,15 @@ function scrollCard(targetId, direction) {
   font-family:var(--sans);font-size:12px;line-height:1.6;color:var(--text-dim,#8fa09a);box-shadow:0 8px 24px rgba(0,0,0,.5)}
 .adh-pop p{margin:0 0 6px}.adh-pop p:last-child{margin:0}
 .adh-pop b{color:var(--text,#e7efe9);font-weight:600}
-.adh-pop .kecil{font-family:var(--mono,monospace);font-size:10px;color:var(--text-dimmer,#7a808c)}
-.adh-catatan{font-family:var(--mono,monospace);font-size:10.5px;color:var(--text-dim,#8fa09a);margin:0 0 10px}
+.adh-pop .kecil{font-family:var(--font-sans,system-ui);font-size:10px;color:var(--text-dimmer,#7a808c)}
+.adh-catatan{font-family:var(--font-sans,system-ui);font-size:10.5px;color:var(--text-dim,#8fa09a);margin:0 0 10px}
 .adh-catatan:empty{display:none}
 .adh-kotak{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;background:var(--border,#23322d);
   border:1px solid var(--border,#23322d);border-radius:6px;overflow:hidden;margin:0 0 12px;padding:0}
 .adh-kotak div{background:var(--panel-alt,#09100e);padding:9px 12px;margin:0;display:flex;flex-direction:column;justify-content:space-between}
-.adh-kotak dt{font-family:var(--mono,monospace);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dimmer,#7a808c);margin:0 0 3px}
-.adh-kotak dd{font-family:var(--mono,monospace);font-size:14px;font-weight:600;color:var(--text,#e7efe9);margin:0;white-space:nowrap;font-variant-numeric:tabular-nums}
-.adh-legenda{display:flex;flex-wrap:wrap;gap:4px 14px;list-style:none;margin:8px 0 0;padding:0;font-family:var(--mono,monospace);font-size:9.5px;color:var(--text-dimmer,#7a808c)}
+.adh-kotak dt{font-family:var(--font-sans,system-ui);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dimmer,#7a808c);margin:0 0 3px}
+.adh-kotak dd{font-family:var(--font-sans,system-ui);font-size:14px;font-weight:600;color:var(--text,#e7efe9);margin:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+.adh-legenda{display:flex;flex-wrap:wrap;gap:4px 14px;list-style:none;margin:8px 0 0;padding:0;font-family:var(--font-sans,system-ui);font-size:9.5px;color:var(--text-dimmer,#7a808c)}
 .adh-legenda li{display:inline-flex;align-items:center;gap:6px}
 .adh-legenda i{display:inline-block;width:9px;height:9px;border-radius:2px}
 .adh-legenda i.garis{width:14px;height:2px;border-radius:0}

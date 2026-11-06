@@ -1407,7 +1407,7 @@ const openPreviewModal = () => {
           <div class="space-y-3">
             <span class="px-3 py-1 bg-emerald-950 text-emerald-400 border border-emerald-800/40 text-xs font-bold rounded-full uppercase">{{ form.category || 'Market' }}</span>
             <h1 class="text-2xl md:text-3xl font-extrabold text-white leading-tight">{{ form.title || 'Judul Berita Baru' }}</h1>
-            <p v-if="form.excerpt" class="text-sm text-slate-300 leading-relaxed font-medium italic border-l-2 border-emerald-500 pl-3 py-1 bg-emerald-950/20 rounded-r-lg">{{ form.excerpt }}</p>
+            <p v-if="form.excerpt" class="text-sm text-slate-300 leading-relaxed font-medium border-l-2 border-emerald-500 pl-3 py-1 bg-emerald-950/20 rounded-r-lg"><em>{{ form.excerpt }}</em></p>
           </div>
 
           <div v-if="imagePreview" class="rounded-xl overflow-hidden border border-emerald-950/50">

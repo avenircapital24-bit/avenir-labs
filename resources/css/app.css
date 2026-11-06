@@ -1,6 +1,20 @@
-@import url('https://fonts.googleapis.com/css2?family=Arimo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 
+@font-face {
+  font-family: Bitsans;
+  src: url('../fonts/bitsans-regular.woff2?v=7') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Bitsans;
+  src: url('../fonts/bitsans-bold.woff2?v=7') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *, .dark, .dark *));
 
 :root,
@@ -50,21 +64,29 @@ html[data-theme='dark'] {
   --color-avenir-neon-glow: rgba(34, 197, 94, 0.25);
   --color-avenir-text-muted: #9ca3af;
   
-  /* Updated font system — corporate grade like think.id */
-  --font-sans: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-heading: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'IBM Plex Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
-  --font-editorial: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans:      'Bitsans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+  --font-heading:   var(--font-sans);
+  --font-editorial: var(--font-sans);
+  --font-mono:      'Bitsans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+
+  /* ── ALIAS KOMPATIBILITAS (untuk kode lama) ── */
+  --font-regular: var(--font-sans);
+  --font-bold:    var(--font-sans);
+  --font-light:   var(--font-sans);
+
+  /* ── Alias avenir-terminal.css lama ── */
+  --sans: var(--font-sans);
+  --mono: var(--font-mono);
   
   --shadow-neon: 0 0 15px rgba(34, 197, 94, 0.2);
   --shadow-neon-hover: 0 0 25px rgba(34, 197, 94, 0.4);
 }
 
 .avenir-v2 {
-  --font-sans: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-heading: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'IBM Plex Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
-  --font-editorial: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Bitsans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+  --font-heading: var(--font-sans);
+  --font-editorial: var(--font-sans);
+  --font-mono: 'Bitsans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
 }
@@ -115,6 +137,14 @@ html, body {
   -moz-osx-font-smoothing: grayscale;
   background-color: #090b0a !important;
   color: #cbd5e1;
+}
+
+body, button, input, textarea, select {
+  font-family: var(--font-sans);
+}
+
+em {
+  font-style: italic;
 }
 
 /* Editorial theme tokens used by the public newsroom surfaces. */
@@ -859,7 +889,7 @@ html[data-theme='dark'] .public-rich-content strong[style*="color:#000"]:not(.li
 .public-rich-content [class*="-pov"] { margin: 28px 0; padding: 18px 22px; border-left: 2px solid var(--brand-border); background: var(--brand-soft); color: var(--brand-ink) !important; font-size: 16.5px; line-height: 1.8; text-align: left; }
 .public-rich-content [class*="-pov"] p { margin: 0; text-align: left; color: var(--brand-ink) !important; }
 .public-rich-content [class*="-quote"] { position: relative; margin: 36px auto; padding: 24px 24px 22px 52px; max-width: 900px; border: 1px solid var(--brand-border); border-left: 4px solid #d97706; border-radius: 3px; background: var(--brand-soft); }
-.public-rich-content [class*="-quote"]::before { content: "\201C"; position: absolute; left: 14px; top: -4px; color: #d97706; opacity: 0.55; font-size: 64px; line-height: 1; font-family: var(--font-sans, Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif); }
+.public-rich-content [class*="-quote"]::before { content: "\201C"; position: absolute; left: 14px; top: -4px; color: #d97706; opacity: 0.55; font-size: 64px; line-height: 1; font-family: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif); }
 .public-rich-content [class*="-quote"] p { margin: 0; color: var(--brand-ink) !important; font-size: 18px; line-height: 1.6; font-weight: 600; letter-spacing: -0.01em; font-style: italic; text-align: left; }
 .public-rich-content [class*="-quote"] cite { display: block; margin-top: 12px; color: #d97706 !important; font-size: 11px; font-style: normal; font-weight: 850; letter-spacing: 0.12em; text-transform: uppercase; }
 .public-rich-content [class*="-fig"] { margin: 36px auto 38px; max-width: 940px; }

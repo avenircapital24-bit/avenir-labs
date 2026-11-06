@@ -273,7 +273,7 @@ const noteText = computed(() => {
 :deep(.cs-avoid) { background: var(--redsoft) !important; color: var(--red) !important; }
 
 .conf .tot {
-  font-family: monospace;
+  font-family: system-ui;
   font-size: 10px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;

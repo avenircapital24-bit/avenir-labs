@@ -258,7 +258,7 @@ const jsonLdSchema = computed(() => {
 .news-detail-page {
   background-color: #090b0a;
   color: #cbd5e1;
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   min-height: 100vh;
   position: relative;
   overflow-x: hidden;
@@ -332,7 +332,7 @@ const jsonLdSchema = computed(() => {
 }
 
 .news-title {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: clamp(26px, 4vw, 36px);
   font-weight: 700;
   line-height: 1.25;
@@ -349,7 +349,7 @@ const jsonLdSchema = computed(() => {
 }
 
 .news-meta .date {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
 }
 
 /* Deep Styles for News Html Content */
@@ -373,7 +373,7 @@ const jsonLdSchema = computed(() => {
 }
 
 :deep(.art-body h2) {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: 24px;
   font-weight: 600;
   color: #ffffff;
@@ -383,7 +383,7 @@ const jsonLdSchema = computed(() => {
 }
 
 :deep(.art-body h3) {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: 18px;
   font-weight: 600;
   color: #ffffff;
@@ -467,7 +467,7 @@ const jsonLdSchema = computed(() => {
 }
 
 :deep(.art-timeline-date) {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   font-size: 13px;
   color: #10b981;
   font-weight: 700;

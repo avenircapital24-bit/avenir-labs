@@ -96,7 +96,7 @@ defineProps({
 <style scoped>
 /* You can add specific typography styles here, or let Tailwind's typography plugin handle it */
 :deep(h2) {
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   color: #ffffff;
   margin-top: 2rem;
   margin-bottom: 1rem;

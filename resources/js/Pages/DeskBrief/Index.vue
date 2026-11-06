@@ -1153,8 +1153,8 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
   --amber:#D99B3E; --gold:#C9A227; --blue:#5FA0D8;
   --surface-control:#161616; --surface-selected:#222222; --track:#222222;
   --ribbon-start:#16201A; --ribbon-end:#121212;
-  --sans:'Liberation Sans',Arial,'DejaVu Sans',sans-serif;
-  --mono:'Liberation Mono','DejaVu Sans Mono',monospace;
+  --sans:'Liberation Sans',system-ui,'DejaVu Sans',sans-serif;
+  --mono:'Liberation Mono','DejaVu Sans Mono',system-ui;
 }
 :global(html[data-theme='light'] .deskbrief-page) {
   --bg:#F5F7F5; --bg2:#FFFFFF; --card:#FFFFFF; --card2:#F8FAF8; --inset:#F0F4F0;
@@ -1167,7 +1167,7 @@ const cleanAnalystQuote = computed(() => stripStyle(brief.value?.analyst?.quote)
   --ribbon-start:#EAF3EC; --ribbon-end:#F5F7F5;
 }
 *{margin:0;padding:0;box-sizing:border-box}
-.deskbrief-page{--sans:var(--font-sans,Arimo,Arial,sans-serif);--mono:var(--font-mono,'IBM Plex Mono',monospace);background:var(--bg);font-family:var(--sans);font-size:14px;color:var(--ink);-webkit-font-smoothing:antialiased;width:100%;min-height:100vh;overflow-x:hidden;}
+.deskbrief-page{--sans:var(--font-sans,system-ui,system-ui,sans-serif);--mono:var(--font-mono,system-ui);background:var(--bg);font-family:var(--sans);font-size:14px;color:var(--ink);-webkit-font-smoothing:antialiased;width:100%;min-height:100vh;overflow-x:hidden;}
 .num{font-variant-numeric:tabular-nums}
 .pos{color:var(--green)}.neg{color:var(--red)}.amb{color:var(--amber)}
 .dotr{width:6px;height:6px;border-radius:50%;display:inline-block}

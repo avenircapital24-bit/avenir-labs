@@ -56,7 +56,7 @@ const closePreviewModal = () => {
 const renderedModalHtml = computed(() => {
   if (!activePreviewBlast.value || !activePreviewBlast.value.body_content) {
     if (activePreviewBlast.value?.mode === 'brevo_template') {
-      return `<div style="text-align: center; padding: 40px; color: #94a3b8; font-family: sans-serif;">
+      return `<div style="text-align: center; padding: 40px; color: #94a3b8; font-family: system-ui;">
         <h3 style="color: #ffffff; margin-bottom: 8px;">Template Eksternal Brevo (ID: ${activePreviewBlast.value.brevo_template_id})</h3>
         <p>Konten email ini dikelola langsung di dashboard template Brevo Anda.</p>
       </div>`;

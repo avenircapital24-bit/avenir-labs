@@ -626,7 +626,7 @@ const headlinesPasar = computed(() => {
 .landing-dark-wrapper {
   background-color: #090b0a;
   color: #d1d5db;
-  font-family: 'Roboto', sans-serif;
+  font-family: system-ui;
   min-height: 100vh;
   overflow-x: hidden;
   position: relative;
@@ -634,7 +634,7 @@ const headlinesPasar = computed(() => {
 
 /* Typography styles */
 h1, h2, h3, h4 {
-  font-family: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   color: #ffffff;
 }
 
@@ -884,7 +884,7 @@ h1, h2, h3, h4 {
   font-size: 20px;
   font-weight: 700;
   color: #ffffff;
-  font-family: Arimo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   letter-spacing: -0.01em;
 }
 .stat-num-lbl {
