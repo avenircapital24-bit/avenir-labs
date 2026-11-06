@@ -12588,22 +12588,16 @@ function drawValuation(code) {
     const cvs = document.getElementById('vlChart');
     const ctx = (cvs && typeof cvs.getContext === 'function') ? cvs.getContext('2d') : null;
     const chH = (cvs && cvs.parentElement ? cvs.parentElement.clientHeight : (cvs ? cvs.clientHeight : 280)) || 280;
+    const isLight = (typeof document !== 'undefined' && document.documentElement && document.documentElement.dataset.theme === 'light');
     const isHeroLoss = (M === 'pe' && isLoss);
-    const heroColor = isHeroLoss ? '#ff5c72' : '#00f59b';
-    let heroGradient = isHeroLoss ? 'rgba(255, 92, 114, 0.15)' : 'rgba(0, 245, 155, 0.15)';
-    if (ctx && typeof ctx.createLinearGradient === 'function') {
+    // Emiten: putih di dark theme, hitam di light theme. Rugi tetap merah.
+    const heroColor = isHeroLoss ? '#ff5c72' : (isLight ? '#101411' : '#fafafa');
+    let heroGradient = 'transparent';
+    if (ctx && isHeroLoss) {
       const g = ctx.createLinearGradient(0, 10, 0, chH);
-      if (isHeroLoss) {
-        g.addColorStop(0, 'rgba(255, 92, 114, 0.38)');
-        g.addColorStop(0.35, 'rgba(255, 92, 114, 0.18)');
-        g.addColorStop(0.75, 'rgba(255, 92, 114, 0.04)');
-        g.addColorStop(1, 'rgba(255, 92, 114, 0.00)');
-      } else {
-        g.addColorStop(0, 'rgba(0, 245, 155, 0.38)');   // Neon Mint / Cyan di puncak
-        g.addColorStop(0.35, 'rgba(0, 229, 255, 0.18)'); // Cyan glow
-        g.addColorStop(0.75, 'rgba(0, 229, 255, 0.04)'); // Fades smoothly
-        g.addColorStop(1, 'rgba(0, 229, 255, 0.00)');   // Completely transparent at base
-      }
+      g.addColorStop(0, 'rgba(255, 92, 114, 0.22)');
+      g.addColorStop(0.5, 'rgba(255, 92, 114, 0.08)');
+      g.addColorStop(1, 'rgba(255, 92, 114, 0.00)');
       heroGradient = g;
     }
 
@@ -12720,7 +12714,7 @@ function drawValuation(code) {
         borderColor: heroColor,
         borderWidth: 2.8, 
         backgroundColor: heroGradient,
-        fill: 'origin',
+        fill: isHeroLoss ? 'origin' : false,
         pointRadius: 0, 
         pointHoverRadius: 6,
         pointHoverBackgroundColor: heroColor,
@@ -12748,9 +12742,9 @@ function drawValuation(code) {
       smoothSecHist ? { 
         label: (isMobile ? secLabel : 'Sektor ' + secLabel) + ' (kanan: ' + (secLatestVal != null ? nf(secLatestVal) + '×' : '—') + ')', 
         data: smoothSecHist, 
-        borderColor: '#c084fc', // Elegant Violet / Lavender (Sektor)
+        borderColor: '#fb923c', // Elegant Violet / Lavender (Sektor)
         borderWidth: 1.4, 
-        borderDash: [5, 4],
+        // borderDash: [5, 4],
         pointRadius: 0, 
         pointHoverRadius: 4,
         tension: 0.25, 
@@ -12762,9 +12756,9 @@ function drawValuation(code) {
       smoothMktHist ? { 
         label: 'IHSG (kanan: ' + (mktLatestVal != null ? nf(mktLatestVal) + '×' : '—') + ')', 
         data: smoothMktHist, 
-        borderColor: '#f59e0b', // Amber / Gold (IHSG Makro)
+        borderColor: '#facc15', // Amber / Gold (IHSG Makro)
         borderWidth: 1.3, 
-        borderDash: [2, 3], // Fine dotted line for macro market
+        // borderDash: [2, 3], // Fine dotted line for macro market
         pointRadius: 0, 
         pointHoverRadius: 4,
         tension: 0.25, 
@@ -12890,7 +12884,7 @@ function drawValuation(code) {
         grid: { drawOnChartArea: false },
         title: { display: false },
         ticks: {
-          color: '#c084fc',
+          color: C.mut,
           maxTicksLimit: isMobile ? 5 : 7,
           font: { size: isMobile ? 8.5 : 9.5, family: '"system-ui",system-ui' },
           callback: function(v) {
@@ -12901,25 +12895,25 @@ function drawValuation(code) {
       }
     };
 
-    const emitenGlowPlugin = {
-      id: 'emitenGlow',
-      beforeDatasetDraw(chart, args) {
-        const ds = chart.data.datasets[args.index];
-        if (ds && ds.isHero) {
-          const { ctx } = chart;
-          ctx.save();
-          ctx.shadowColor = isHeroLoss ? 'rgba(255, 92, 114, 0.70)' : 'rgba(0, 245, 155, 0.70)';
-          ctx.shadowBlur = 10;
-          ctx.shadowOffsetY = 1;
-        }
-      },
-      afterDatasetDraw(chart, args) {
-        const ds = chart.data.datasets[args.index];
-        if (ds && ds.isHero) {
-          chart.ctx.restore();
-        }
-      }
-    };
+    // const emitenGlowPlugin = {
+    //   id: 'emitenGlow',
+    //   beforeDatasetDraw(chart, args) {
+    //     const ds = chart.data.datasets[args.index];
+    //     if (ds && ds.isHero) {
+    //       const { ctx } = chart;
+    //       ctx.save();
+    //       ctx.shadowColor = isHeroLoss ? 'rgba(255, 92, 114, 0.70)' : 'rgba(0, 245, 155, 0.70)';
+    //       ctx.shadowBlur = 10;
+    //       ctx.shadowOffsetY = 1;
+    //     }
+    //   },
+    //   afterDatasetDraw(chart, args) {
+    //     const ds = chart.data.datasets[args.index];
+    //     if (ds && ds.isHero) {
+    //       chart.ctx.restore();
+    //     }
+    //   }
+    // };
 
     const crosshairPlugin = {
       id: 'crosshair',
@@ -12947,7 +12941,8 @@ function drawValuation(code) {
         labels: S.dates,
         datasets: datasets
       },
-      plugins: [ emitenGlowPlugin, crosshairPlugin ],
+      // plugins: [ emitenGlowPlugin, crosshairPlugin ],
+      plugins: [ crosshairPlugin ],
       options: {
         responsive: true,
         maintainAspectRatio: false,
