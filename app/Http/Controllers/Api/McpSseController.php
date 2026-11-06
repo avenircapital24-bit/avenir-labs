@@ -366,6 +366,21 @@ class McpSseController extends Controller
                 ]
             ],
             [
+                'name' => 'read_financial_xlsx',
+                'description' => 'Membaca file asli laporan keuangan IDX (.xlsx / zip stream) untuk mengaudit nilai Laba Bersih yang Diatribusikan ke Pemilik Entitas Induk secara transparan beserta nama worksheet, koordinat sel, satuan pembulatan resmi (Ribuan/Jutaan/Penuh), mata uang, dan nilai konversi IDR/Miliar tanpa distorsi tabel database.',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'ticker' => ['type' => 'string', 'description' => 'Kode ticker saham (misal "ADRO", "AKRA", "PTBA", "ELSA", "GTBO")'],
+                        'year' => ['type' => 'integer', 'description' => 'Tahun laporan keuangan (misal 2026, 2025, 2024, opsional: default terbaru)'],
+                        'quarter' => ['type' => 'string', 'description' => 'Kuartal / periode laporan (misal "I", "II", "III", "Tahunan", "Q1", "Q2", "Q3", "FY", opsional)'],
+                        'upload_id' => ['type' => 'integer', 'description' => 'ID upload spesifik jika diketahui (opsional)'],
+                        'filename' => ['type' => 'string', 'description' => 'Nama file dokumen spesifik (opsional)']
+                    ],
+                    'required' => ['ticker']
+                ]
+            ],
+            [
                 'name' => 'run_safe_select_query',
                 'description' => 'Menjalankan query SQL SELECT read-only untuk audit integritas data.',
                 'inputSchema' => [
@@ -409,6 +424,9 @@ class McpSseController extends Controller
 
                 case 'read_raw_financial_document':
                     return $this->toolReadRawFinancialDocument($args);
+
+                case 'read_financial_xlsx':
+                    return $this->toolReadFinancialXlsx($args);
 
                 case 'run_safe_select_query':
                     return $this->toolRunSafeSelectQuery($args);
@@ -1419,6 +1437,205 @@ class McpSseController extends Controller
             return [
                 'status' => 'error',
                 'message' => "Gagal membaca isi file spreadsheet: " . $e->getMessage()
+            ];
+        }
+    }
+    /**
+     * Tool: Membaca file Excel asli (.xlsx / zip) laporan keuangan IDX secara langsung
+     * dan mengekstrak Laba Bersih Atribusi Entitas Induk, worksheet, koordinat sel, satuan pembulatan, & mata uang.
+     */
+    private function toolReadFinancialXlsx(array $args): array
+    {
+        $ticker = strtoupper(trim($args['ticker'] ?? ''));
+        if (empty($ticker)) {
+            return ['status' => 'error', 'message' => "Parameter 'ticker' wajib diisi (misal: 'ADRO', 'AKRA', 'PTBA')."];
+        }
+
+        $year = isset($args['year']) ? (int)$args['year'] : null;
+        $quarter = isset($args['quarter']) ? trim($args['quarter']) : null;
+        $uploadId = isset($args['upload_id']) ? (int)$args['upload_id'] : null;
+        $filename = isset($args['filename']) ? trim($args['filename']) : null;
+
+        // Cari record dokumen
+        $query = DB::table('financial_ratio_uploads');
+        if ($uploadId) {
+            $query->where('id', $uploadId);
+        } elseif ($filename) {
+            $query->where('filename', 'like', "%{$filename}%");
+        } else {
+            $query->where('filename', 'like', "%{$ticker}%");
+            if ($year) {
+                $query->where('filename', 'like', "%{$year}%");
+            }
+            if ($quarter) {
+                $qNormalized = strtoupper($quarter);
+                if (in_array($qNormalized, ['1', 'Q1'])) $qNormalized = '-I-';
+                elseif (in_array($qNormalized, ['2', 'Q2'])) $qNormalized = '-II-';
+                elseif (in_array($qNormalized, ['3', 'Q3'])) $qNormalized = '-III-';
+                elseif (in_array($qNormalized, ['4', 'Q4', 'FY'])) $qNormalized = 'Tahunan';
+                $query->where('filename', 'like', "%{$qNormalized}%");
+            }
+        }
+
+        $candidates = $query->orderBy('id', 'desc')->get();
+        if ($candidates->isEmpty()) {
+            return [
+                'status' => 'error',
+                'ticker' => $ticker,
+                'message' => "Dokumen laporan keuangan untuk ticker '{$ticker}' tidak ditemukan dalam daftar upload."
+            ];
+        }
+
+        // Cari file yang fisiknya benar-benar ada di storage server
+        $validUpload = null;
+        $fullPath = null;
+        foreach ($candidates as $cand) {
+            $checkPaths = [
+                storage_path('app/private/' . $cand->file_path),
+                storage_path('app/' . $cand->file_path),
+                base_path($cand->file_path),
+            ];
+            foreach ($checkPaths as $cp) {
+                if (File::exists($cp)) {
+                    $validUpload = $cand;
+                    $fullPath = $cp;
+                    break 2;
+                }
+            }
+        }
+
+        if (!$validUpload || !$fullPath) {
+            return [
+                'status' => 'error',
+                'ticker' => $ticker,
+                'candidates_count' => count($candidates),
+                'message' => "File fisik laporan keuangan '{$ticker}' belum tersedia atau telah diarsipkan. ID upload terakhir tercatat di database: " . ($candidates[0]->id ?? '-') . " ({$candidates[0]->filename})."
+            ];
+        }
+
+        try {
+            // Gunakan reader Xlsx yang mendukung OOXML (.xlsx maupun file berbungkus zip)
+            $reader = new \PhpOffice\PhpSpreadsheet\Reader\Xlsx();
+            $reader->setReadDataOnly(true);
+            $spreadsheet = $reader->load($fullPath);
+            $sheetNames = $spreadsheet->getSheetNames();
+
+            // 1. Ekstrak data Umum (Satuan Pembulatan, Mata Uang, Nama Entitas) dari Sheet 1000000
+            $rounding = 'Penuh';
+            $currency = 'IDR';
+            $entityName = '';
+
+            if (in_array('1000000', $sheetNames)) {
+                $infoSheet = $spreadsheet->getSheetByName('1000000');
+                $infoRows = $infoSheet->toArray(null, true, true, true);
+                foreach ($infoRows as $r) {
+                    $line = implode(' ', array_filter($r));
+                    if (stripos($line, 'Pembulatan') !== false) {
+                        foreach ($r as $c) {
+                            if ($c && preg_match('/(ribu|thousand|juta|million|miliar|billion|penuh|full)/i', (string)$c)) {
+                                $rounding = trim((string)$c);
+                            }
+                        }
+                    }
+                    if (stripos($line, 'Mata uang pelaporan') !== false) {
+                        foreach ($r as $c) {
+                            if ($c && preg_match('/(idr|usd|rupiah|dolar)/i', (string)$c)) {
+                                $currency = trim((string)$c);
+                            }
+                        }
+                    }
+                    if (stripos($line, 'Nama entitas') !== false) {
+                        foreach ($r as $c) {
+                            if ($c && stripos((string)$c, 'Nama entitas') === false && stripos((string)$c, 'Entity name') === false) {
+                                $entityName = trim((string)$c);
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2. Cari baris Laba Bersih yang Diatribusikan ke Pemilik Entitas Induk
+            $profitData = null;
+            $checkedSheets = [];
+
+            foreach ($sheetNames as $sname) {
+                if (str_starts_with($sname, '13') || stripos($sname, 'laba') !== false || stripos($sname, 'profit') !== false) {
+                    $checkedSheets[] = $sname;
+                    $sheet = $spreadsheet->getSheetByName($sname);
+                    $rows = $sheet->toArray(null, true, true, true);
+
+                    // Header periode biasanya di baris 4
+                    $periodHeader = trim((string)($rows[4]['B'] ?? 'CurrentYearDuration'));
+
+                    foreach ($rows as $rIdx => $rCols) {
+                        $label = trim((string)($rCols['A'] ?? ''));
+                        if (stripos($label, 'entitas induk') !== false && stripos($label, 'laba') !== false) {
+                            $rawVal = null;
+                            $cellCoord = "B{$rIdx}";
+
+                            if (isset($rCols['B']) && is_numeric($rCols['B'])) {
+                                $rawVal = (float)$rCols['B'];
+                                $cellCoord = "B{$rIdx}";
+                            } elseif (isset($rCols['C']) && is_numeric($rCols['C'])) {
+                                $rawVal = (float)$rCols['C'];
+                                $cellCoord = "C{$rIdx}";
+                            }
+
+                            if ($rawVal !== null) {
+                                // Hitung skala pengali resmi IDX
+                                $scaleMult = 1.0;
+                                if (stripos($rounding, 'ribu') !== false) {
+                                    $scaleMult = 1e3;
+                                } elseif (stripos($rounding, 'juta') !== false) {
+                                    $scaleMult = 1e6;
+                                } elseif (stripos($rounding, 'miliar') !== false) {
+                                    $scaleMult = 1e9;
+                                }
+
+                                $valIdr = $rawVal * $scaleMult;
+                                $valMiliar = $valIdr / 1e9;
+
+                                $profitData = [
+                                    'worksheet' => $sname,
+                                    'cell' => $cellCoord,
+                                    'account_name' => $label,
+                                    'raw_value' => $rawVal,
+                                    'unit' => $rounding,
+                                    'currency' => $currency,
+                                    'period' => $periodHeader,
+                                    'net_profit_parent_idr' => $valIdr,
+                                    'net_profit_parent_miliar' => round($valMiliar, 2),
+                                ];
+                                break 2;
+                            }
+                        }
+                    }
+                }
+            }
+
+            return [
+                'status' => 'success',
+                'ticker' => $ticker,
+                'entity_name' => $entityName ?: $ticker,
+                'document_id' => (int)$validUpload->id,
+                'filename' => $validUpload->filename,
+                'file_type' => strtolower(pathinfo($validUpload->filename, PATHINFO_EXTENSION)),
+                'available_sheets' => $sheetNames,
+                'checked_income_sheets' => $checkedSheets,
+                'data' => $profitData ?: [
+                    'note' => 'Baris laba atribusi induk tidak ditemukan pada sheet laba rugi terdeteksi.',
+                    'currency' => $currency,
+                    'unit' => $rounding
+                ],
+                'audit_note' => "Nilai dibaca langsung dari sel fisik file IDX tanpa melalui agregasi database."
+            ];
+        } catch (\Throwable $e) {
+            return [
+                'status' => 'error',
+                'ticker' => $ticker,
+                'filename' => $validUpload->filename,
+                'message' => "Gagal membaca struktur Excel dokumen: " . $e->getMessage()
             ];
         }
     }

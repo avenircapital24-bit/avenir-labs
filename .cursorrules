@@ -415,3 +415,11 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
       - Kartu industri dan tabel posisi peer (`faPeer`, `ixNote`, `faPeerNote`) wajib menyematkan catatan kaki (*footnote*) transparan:
         *`Metode: Free Float Weighted Aggregate (Seluruh Konstituen Terdaftar) · Auto-Updated`*
       - Hal ini memberikan landasan argumen matematis yang kuat bagi tim analis Avenir saat berdiskusi dengan klien atau pihak eksternal mengenai alasan selisih angka dibanding statistik bulanan bursa.
+
+26. **Konektor Audit MCP & Penyesuaian Skala Laporan Keuangan IDX (`read_financial_xlsx`):**
+    - **Akses Langsung Dokumen Asli IDX**:
+      - Untuk keperluan audit independen data laba bersih dan komponen keuangan tanpa terdistorsi oleh kesalahan pembulatan pada tabel database, MCP Avenir wajib menyediakan tool `read_financial_xlsx`.
+      - Tool ini wajib membaca langsung sel dari file laporan keuangan resmi IDX (OpenXML `.xlsx` maupun file berbungkus/berekstensi `.zip`), membaca unit pembulatan resmi di lembar Informasi Umum (`1000000`), dan mengekstrak baris Laba Bersih yang Diatribusikan kepada Pemilik Entitas Induk (lembar `1311000`/`1321000`/`1312000`/`1322000`).
+      - Mengembalikan secara transparan: `ticker`, `entity_name`, `worksheet`, `cell`, `currency`, `unit`, `raw_value`, `period`, serta nilai kalkulasi `net_profit_parent_idr` dan `net_profit_parent_miliar`.
+    - **Standar Skala & Satuan Pembulatan**:
+      - Angka mentah laporan keuangan IDX wajib diskalakan mengikuti lembar `1000000` (`Ribuan` $\times 10^3$, `Jutaan` $\times 10^6$, `Miliar` $\times 10^9$, `Penuh` $\times 1$). Dilarang menerapkan asumsi pembagian naif pada angka mentah tanpa mempertimbangkan satuan pelaporan resmi emiten.
