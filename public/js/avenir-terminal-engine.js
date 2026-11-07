@@ -15382,7 +15382,7 @@ function ivDCF(code) {
   }
 
   const P = window.IV.dcf;
-  if (window.IV.activeCode !== code) {
+  if (window.IV.activeCode !== code || P.net == null) {
     window.IV.activeCode = code;
     P.net = autoNetDebt;
     P.base = null;
@@ -15488,7 +15488,7 @@ function ivDDM(code) {
     let dpsFound = false;
     if (Q.div) {
       const i = ivLast(Q.div);
-      if (i >= 0 && Q.div[i] > 0 && window.IV.activeDdmCode !== code) {
+      if (i >= 0 && Q.div[i] > 0 && (window.IV.activeDdmCode !== code || window.IV.ddm.dps == null)) {
         window.IV.ddm.dps = Q.div[i];
         window.IV.activeDdmCode = code;
         dpsFound = true;
@@ -15510,23 +15510,39 @@ function ivDDM(code) {
   return { val: P.dps * (1 + g) / (r - g), d1: P.dps * (1 + g) };
 }
 
-function drawIntrinsic(code) {
+function drawIntrinsic(code, forceFullRender = false) {
   const $ = id => document.getElementById(id);
   const body = $('ivBody'), note = $('ivNote');
   if (!body) return;
-  const F = (typeof getOrBuildFinData === 'function') ? getOrBuildFinData(code) : null;
+
+  const targetCode = code || (window.IV && window.IV.currentCode) || (typeof active !== 'undefined' ? active : null) || window.__curValCode || (window.__terminalAPI && window.__terminalAPI.getActive ? window.__terminalAPI.getActive() : null);
+  if (!targetCode) return;
+
+  window.IV = window.IV || {
+    activeCode: null,
+    activeDdmCode: null,
+    currentCode: targetCode,
+    m: 'dcf',
+    dcf: { g1: 12, g2: 9, yrs: 10, disc: 9, term: 2, net: null, base: null },
+    ddm: { dps: null, g: 5, req: 12 },
+  };
+  window.IV.currentCode = targetCode;
+
+  const F = (typeof getOrBuildFinData === 'function') ? getOrBuildFinData(targetCode) : null;
   if (!F || F.empty || F.no_data || !F.labels || !F.labels.length) {
-    body.innerHTML = '<div class="nodata" style="padding:24px;text-align:center;color:var(--text-dimmer)">Nilai Intrinsik ' + code + ' belum tersedia<span>Data laporan keuangan belum di-upload di sistem untuk emiten ini.</span></div>';
+    body.innerHTML = '<div class="nodata" style="padding:24px;text-align:center;color:var(--text-dimmer)">Nilai Intrinsik ' + targetCode + ' belum tersedia<span>Data laporan keuangan belum di-upload di sistem untuk emiten ini.</span></div>';
     if (note) note.textContent = '';
+    body.dataset.mode = '';
+    body.dataset.code = '';
     return;
   }
-  const meta = (typeof byCode !== 'undefined' && byCode.has(code)) ? byCode.get(code) : (typeof ISS !== 'undefined' ? ISS.find(x => x.c === code) : null);
+  const meta = (typeof byCode !== 'undefined' && byCode.has(targetCode)) ? byCode.get(targetCode) : (typeof ISS !== 'undefined' ? ISS.find(x => x.c === targetCode) : null);
   const px = meta ? meta.px : null;
   const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', mut: '#7a808c' };
   const nf = (v, d = 0) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
   const T = v => v == null || !isFinite(v) ? '—' : (Math.abs(v) >= 1000 ? nf(v / 1000, 2) + ' T' : nf(v, 1) + ' M');
   const ivObj = window.IV;
-  if (!ivObj) return;
+
   document.querySelectorAll('#ivTabs button').forEach(b => b.classList.toggle('on', b.dataset.m === ivObj.m));
 
   const verdict = v => {
@@ -15542,12 +15558,30 @@ function drawIntrinsic(code) {
     `<input type="range" min="${min}" max="${max}" step="${step}" value="${val}" data-g="${grp}" data-k="${k}">` +
     `<input type="number" step="${step}" value="${val}" data-g="${grp}" data-k="${k}"></div>`;
 
+  const ctlWrap = $('ivCtlWrap');
+  const verdictWrap = $('ivVerdictWrap');
+  const tableWrap = $('ivTableWrap');
+  const canPartialUpdate = !forceFullRender &&
+    body.dataset.mode === ivObj.m &&
+    body.dataset.code === targetCode &&
+    ctlWrap && verdictWrap && tableWrap;
+
   if (ivObj.m === 'dcf') {
-    const R = ivDCF(code);
-    if (!R) { body.innerHTML = '<div class="nodata">Data arus kas belum tersedia untuk emiten ini<span>perhitungan arus kas diskonto memerlukan laporan arus kas kuartalan</span></div>'; if (note) note.textContent = ''; return; }
-    if (R.err) { body.innerHTML = `<div class="nodata">${R.err}</div>`; return; }
+    const R = ivDCF(targetCode);
+    if (!R) {
+      body.innerHTML = '<div class="nodata">Data arus kas belum tersedia untuk emiten ini<span>perhitungan arus kas diskonto memerlukan laporan arus kas kuartalan</span></div>';
+      if (note) note.textContent = '';
+      body.dataset.mode = '';
+      body.dataset.code = '';
+      return;
+    }
     const P = ivObj.dcf;
-    body.innerHTML = verdict(R.val) +
+
+    const verdictHtml = R.err
+      ? `<div class="nodata" style="padding:16px 12px;margin-bottom:12px">${R.err}<span>Sesuaikan tingkat diskonto atau pertumbuhan akhir di bawah.</span></div>`
+      : verdict(R.val);
+
+    const tableHtml = R.err ? '' : (
       `<table class="rsk-stat iv-tbl">` +
       `<tr><td class="lt">Arus kas bebas yang dipakai</td><td class="v">${T(R.fcf)}` +
       (P.base != null && Math.abs(P.base - R.fcfAuto) > 1 ? `<span class="own-cls">disetel sendiri, terhitung ${T(R.fcfAuto)}</span>` : '') + `</td></tr>` +
@@ -15560,16 +15594,53 @@ function drawIntrinsic(code) {
       `<tr><td class="lt">Nilai ekuitas</td><td class="v">${T(R.eq)}</td></tr>` +
       `<tr><td class="lt">Dibagi saham beredar</td><td class="v">${nf(R.sh, 2)} miliar lembar</td></tr>` +
       `<tr><td class="lt" style="font-weight:600;color:var(--text)">Nilai per saham</td><td class="v" style="font-weight:700">${nf(R.val)}</td></tr>` +
-      `</table>` +
-      `<div class="iv-ctl">` +
-      slider('g1', 'Pertumbuhan 5 tahun pertama (%)', -10, 40, 1, P.g1, 'dcf') +
-      slider('g2', 'Pertumbuhan setelahnya (%)', -10, 30, 1, P.g2, 'dcf') +
-      slider('yrs', 'Jumlah tahun proyeksi', 5, 20, 1, P.yrs, 'dcf') +
-      slider('disc', 'Tingkat diskonto (%)', 5, 25, 0.5, P.disc, 'dcf') +
-      slider('term', 'Pertumbuhan akhir (%)', 0, 6, 0.5, P.term, 'dcf') +
-      slider('net', 'Utang bersih (miliar)', -50000, 200000, 500, P.net, 'dcf') +
-      slider('base', 'Arus kas bebas dasar (miliar)', 0, Math.max(20000, Math.round(Math.abs(R.fcfAuto) * 2)), 100, Math.round(R.fcf), 'dcf') +
-      `<button class="iv-reset" data-g="dcf">Kembalikan asumsi bawaan</button></div>`;
+      `</table>`
+    );
+
+    if (canPartialUpdate) {
+      verdictWrap.innerHTML = verdictHtml;
+      tableWrap.innerHTML = tableHtml;
+      // Sync sibling inputs without breaking active element pointer capture/focus
+      ctlWrap.querySelectorAll('input[data-k]').forEach(inp => {
+        if (document.activeElement !== inp) {
+          const g = inp.dataset.g, k = inp.dataset.k;
+          if (ivObj[g] && ivObj[g][k] != null) {
+            const curVal = ivObj[g][k];
+            if (inp.type === 'range') {
+              if (curVal < parseFloat(inp.min)) inp.min = curVal;
+              if (curVal > parseFloat(inp.max)) inp.max = curVal;
+            }
+            if (parseFloat(inp.value) !== curVal) {
+              inp.value = curVal;
+            }
+          }
+        }
+      });
+    } else {
+      const fcfVal = Math.round(R.fcf || 0);
+      const fcfAuto = Math.round(R.fcfAuto || 0);
+      const minBase = Math.min(0, Math.round(Math.min(fcfAuto, fcfVal) * 2));
+      const maxBase = Math.max(20000, Math.round(Math.abs(fcfAuto) * 2), Math.round(Math.abs(fcfVal) * 2));
+      const netVal = Math.round(P.net || 0);
+      const minNet = Math.min(-50000, Math.floor(netVal * 1.5));
+      const maxNet = Math.max(200000, Math.ceil(netVal * 1.5));
+
+      body.innerHTML =
+        `<div id="ivVerdictWrap">${verdictHtml}</div>` +
+        `<div id="ivTableWrap">${tableHtml}</div>` +
+        `<div class="iv-ctl" id="ivCtlWrap">` +
+        slider('g1', 'Pertumbuhan 5 tahun pertama (%)', -10, 40, 1, P.g1, 'dcf') +
+        slider('g2', 'Pertumbuhan setelahnya (%)', -10, 30, 1, P.g2, 'dcf') +
+        slider('yrs', 'Jumlah tahun proyeksi', 5, 20, 1, P.yrs, 'dcf') +
+        slider('disc', 'Tingkat diskonto (%)', 5, 25, 0.5, P.disc, 'dcf') +
+        slider('term', 'Pertumbuhan akhir (%)', 0, 6, 0.5, P.term, 'dcf') +
+        slider('net', 'Utang bersih (miliar)', minNet, maxNet, 500, P.net, 'dcf') +
+        slider('base', 'Arus kas bebas dasar (miliar)', minBase, maxBase, 100, fcfVal, 'dcf') +
+        `<button class="iv-reset" data-g="dcf">Kembalikan asumsi bawaan</button></div>`;
+
+      body.dataset.mode = 'dcf';
+      body.dataset.code = targetCode;
+    }
 
     if (note) {
       note.innerHTML = `Arus kas bebas dihitung dari data riil laporan arus kas kuartalan database (${R.label}); kas operasi (${T(R.cfo)}) ditambah kas investasi (${T(R.cfi)}). ` +
@@ -15577,11 +15648,15 @@ function drawIntrinsic(code) {
         `Utang bersih terhitung sebesar ${T(P.net)} (total liabilitas ${T(R.liab)} & ekuitas ${T(R.equity)}). ` +
         `<b>Setelan Asumsi:</b> Anda dapat menyesuaikan tingkat diskonto, pertumbuhan, dan basis arus kas secara dinamis.`;
     }
-  }
-
-  if (ivObj.m === 'rel') {
-    const R = ivRel(code);
-    if (!R) { body.innerHTML = '<div class="nodata">Pembanding industri belum tersedia untuk emiten ini</div>'; if (note) note.textContent = ''; return; }
+  } else if (ivObj.m === 'rel') {
+    const R = ivRel(targetCode);
+    if (!R) {
+      body.innerHTML = '<div class="nodata">Pembanding industri belum tersedia untuk emiten ini</div>';
+      if (note) note.textContent = '';
+      body.dataset.mode = '';
+      body.dataset.code = '';
+      return;
+    }
     let t = '<tr><th class="lt">Pendekatan</th><th>Pengali</th><th>Dasar</th><th>Nilai per saham</th><th>vs harga</th></tr>';
     R.rows.forEach(x => {
       const d = px ? (x.val / px - 1) * 100 : null;
@@ -15590,38 +15665,75 @@ function drawIntrinsic(code) {
         `<td class="v">${nf(x.val)}</td>` +
         `<td class="v" style="color:${d == null ? C.mut : d >= 0 ? C.grn : C.red}">${d == null ? '\u2014' : (d > 0 ? '+' : '') + d.toFixed(0) + '%'}</td></tr>`;
     });
-    body.innerHTML = verdict(R.avg) + `<table class="rsk-stat iv-tbl">${t}</table>`;
+    body.innerHTML =
+      `<div id="ivVerdictWrap">${verdict(R.avg)}</div>` +
+      `<div id="ivTableWrap"><table class="rsk-stat iv-tbl">${t}</table></div>`;
+    body.dataset.mode = 'rel';
+    body.dataset.code = targetCode;
 
     if (note) {
       note.innerHTML = `Tiap baris mengalikan rasio industri terbitan IDX (periode ${R.period}) dengan angka fundamental emiten ini dari database riil. ` +
         `Nilai besar di atas adalah rata-rata seluruh pendekatan pembanding sektor dan pasar.`;
     }
-  }
-
-  if (ivObj.m === 'ddm') {
-    const R = ivDDM(code);
+  } else if (ivObj.m === 'ddm') {
+    const R = ivDDM(targetCode);
     const P = ivObj.ddm;
-    let head = '';
-    if (R.err) head = `<div class="nodata">${R.err}</div>`;
-    else if (R.kosong) head = `<div class="nodata">Masukkan dividen per saham untuk menghitung<span>data dividen belum diisikan untuk emiten ini</span></div>`;
-    else head = verdict(R.val) + `<table class="rsk-stat iv-tbl">` +
+
+    const verdictHtml = R.err
+      ? `<div class="nodata" style="padding:16px 12px;margin-bottom:12px">${R.err}<span>Sesuaikan imbal hasil yang diminta atau pertumbuhan dividen di bawah.</span></div>`
+      : (R.kosong
+        ? `<div class="nodata" style="padding:16px 12px;margin-bottom:12px">Masukkan dividen per saham untuk menghitung<span>Data dividen belum diisikan untuk emiten ini</span></div>`
+        : verdict(R.val));
+
+    const tableHtml = (R.err || R.kosong) ? '' : (
+      `<table class="rsk-stat iv-tbl">` +
       `<tr><td class="lt">Dividen per saham terakhir</td><td class="v">${nf(P.dps)}</td></tr>` +
       `<tr><td class="lt">Dividen tahun depan</td><td class="v">${nf(R.d1)}</td></tr>` +
       `<tr><td class="lt">Imbal hasil yang diminta dikurangi pertumbuhan</td><td class="v">${(P.req - P.g).toFixed(1)}%</td></tr>` +
       `<tr><td class="lt" style="font-weight:600;color:var(--text)">Nilai per saham</td><td class="v" style="font-weight:700">${nf(R.val)}</td></tr>` +
-      `</table>`;
-    body.innerHTML = head +
-      `<div class="iv-ctl">` +
-      slider('dps', 'Dividen per saham (Rp)', 0, 2000, 5, P.dps, 'ddm') +
-      slider('g', 'Pertumbuhan dividen (%)', 0, 20, 0.5, P.g, 'ddm') +
-      slider('req', 'Imbal hasil yang diminta (%)', 5, 30, 0.5, P.req, 'ddm') +
-      `<button class="iv-reset" data-g="ddm">Kembalikan asumsi bawaan</button></div>`;
+      `</table>`
+    );
+
+    if (canPartialUpdate) {
+      verdictWrap.innerHTML = verdictHtml;
+      tableWrap.innerHTML = tableHtml;
+      ctlWrap.querySelectorAll('input[data-k]').forEach(inp => {
+        if (document.activeElement !== inp) {
+          const g = inp.dataset.g, k = inp.dataset.k;
+          if (ivObj[g] && ivObj[g][k] != null) {
+            const curVal = ivObj[g][k];
+            if (inp.type === 'range') {
+              if (curVal < parseFloat(inp.min)) inp.min = curVal;
+              if (curVal > parseFloat(inp.max)) inp.max = curVal;
+            }
+            if (parseFloat(inp.value) !== curVal) {
+              inp.value = curVal;
+            }
+          }
+        }
+      });
+    } else {
+      const maxDps = Math.max(2000, Math.ceil((P.dps || 0) * 1.5));
+      body.innerHTML =
+        `<div id="ivVerdictWrap">${verdictHtml}</div>` +
+        `<div id="ivTableWrap">${tableHtml}</div>` +
+        `<div class="iv-ctl" id="ivCtlWrap">` +
+        slider('dps', 'Dividen per saham (Rp)', 0, maxDps, 5, P.dps || 0, 'ddm') +
+        slider('g', 'Pertumbuhan dividen (%)', 0, 20, 0.5, P.g, 'ddm') +
+        slider('req', 'Imbal hasil yang diminta (%)', 5, 30, 0.5, P.req, 'ddm') +
+        `<button class="iv-reset" data-g="ddm">Kembalikan asumsi bawaan</button></div>`;
+
+      body.dataset.mode = 'ddm';
+      body.dataset.code = targetCode;
+    }
 
     if (note) {
       note.innerHTML = `Model diskonto dividen dihitung berdasarkan dividen per saham (DPS) riil atau yang Anda tentukan sendiri. ` +
         `Model ini mengasumsikan dividen tumbuh secara konstan.`;
     }
   }
+
+  wireIntrinsic();
 }
 
 function wireIntrinsic() {
@@ -15630,7 +15742,10 @@ function wireIntrinsic() {
     tabs.dataset.wired = '1';
     tabs.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
-      window.IV.m = b.dataset.m; drawIntrinsic(active);
+      window.IV = window.IV || {};
+      window.IV.m = b.dataset.m;
+      const targetCode = (window.IV && window.IV.currentCode) || (typeof active !== 'undefined' ? active : null) || window.__curValCode || (window.__terminalAPI && window.__terminalAPI.getActive ? window.__terminalAPI.getActive() : null);
+      drawIntrinsic(targetCode, true);
     });
   }
   const body = document.getElementById('ivBody');
@@ -15638,18 +15753,30 @@ function wireIntrinsic() {
     body.dataset.wired = '1';
     const apply = e => {
       const el = e.target;
-      if (el.dataset && el.dataset.k) {
+      if (el.dataset && el.dataset.k && el.dataset.g) {
         const v = parseFloat(el.value);
-        if (!isNaN(v)) { window.IV[el.dataset.g][el.dataset.k] = v; drawIntrinsic(active); }
+        if (!isNaN(v)) {
+          window.IV = window.IV || {};
+          window.IV[el.dataset.g] = window.IV[el.dataset.g] || {};
+          window.IV[el.dataset.g][el.dataset.k] = v;
+          const targetCode = (window.IV && window.IV.currentCode) || (typeof active !== 'undefined' ? active : null) || window.__curValCode || (window.__terminalAPI && window.__terminalAPI.getActive ? window.__terminalAPI.getActive() : null);
+          drawIntrinsic(targetCode, false);
+        }
       }
     };
     body.addEventListener('input', apply);
     body.addEventListener('change', apply);
     body.addEventListener('click', e => {
       const r = e.target.closest('.iv-reset'); if (!r) return;
-      if (r.dataset.g === 'dcf') window.IV.dcf = { g1: 12, g2: 9, yrs: 10, disc: 9, term: 2, net: 0, base: null };
-      else window.IV.ddm = { dps: 0, g: 5, req: 12 };
-      drawIntrinsic(active);
+      if (r.dataset.g === 'dcf') {
+        window.IV.dcf = { g1: 12, g2: 9, yrs: 10, disc: 9, term: 2, net: null, base: null };
+        window.IV.activeCode = null;
+      } else {
+        window.IV.ddm = { dps: null, g: 5, req: 12 };
+        window.IV.activeDdmCode = null;
+      }
+      const targetCode = (window.IV && window.IV.currentCode) || (typeof active !== 'undefined' ? active : null) || window.__curValCode || (window.__terminalAPI && window.__terminalAPI.getActive ? window.__terminalAPI.getActive() : null);
+      drawIntrinsic(targetCode, true);
     });
   }
 }

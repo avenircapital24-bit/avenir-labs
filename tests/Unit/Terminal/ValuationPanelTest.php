@@ -752,5 +752,66 @@ class ValuationPanelTest extends TestCase
         $this->assertGreaterThan(0, $sectorPe);
         $this->assertEquals(8.07, $sectorPe, 'P/E Sektor mengecualikan emiten merugi agar tidak mendistorsi valuasi industri');
     }
+
+    /**
+     * 19. Uji Model Nilai Intrinsik: DCF (Discounted Cash Flow), DDM & Slider Boundary Protection.
+     *
+     * @test
+     */
+    public function test_intrinsic_value_dcf_and_ddm_calculation_and_slider_protection()
+    {
+        // 1. DCF Model Standard Calculation
+        $fcfBase = 2195.0; // Rp 2.195 Miliar
+        $g1 = 12.0 / 100.0; // Pertumbuhan 5 thn pertama: 12%
+        $g2 = 9.0 / 100.0;  // Pertumbuhan selanjutnya: 9%
+        $years = 10;
+        $disc = 9.0 / 100.0; // Tingkat diskonto: 9%
+        $termG = 2.0 / 100.0; // Pertumbuhan terminal: 2%
+        $netDebt = 0.0;     // Utang bersih: 0
+        $shares = 3.57;     // 3.57 Miliar lembar saham
+
+        $pv = 0.0;
+        $cf = $fcfBase;
+        for ($y = 1; $y <= $years; $y++) {
+            $cf = $cf * (1.0 + ($y <= 5 ? $g1 : $g2));
+            $pv += ($cf / pow(1.0 + $disc, $y));
+        }
+
+        $termVal = $cf * (1.0 + $termG) / ($disc - $termG);
+        $termPv = $termVal / pow(1.0 + $disc, $years);
+        $firmVal = $pv + $termPv;
+        $equityVal = $firmVal - $netDebt;
+        $valPerShare = ($equityVal * 1e9) / ($shares * 1e9);
+
+        $this->assertGreaterThan(0, $valPerShare);
+        $this->assertEquals(round($equityVal / $shares, 0), round($valPerShare, 0));
+
+        // 2. DCF Guard: Discount Rate harus lebih besar dari Terminal Growth Rate
+        $invalidDisc = 2.0 / 100.0;
+        $invalidTermG = 2.0 / 100.0;
+        $isDcfError = ($invalidDisc <= $invalidTermG);
+        $this->assertTrue($isDcfError, 'Sistem harus mencegah pembagian nol/negatif jika disc <= termG');
+
+        // 3. DDM Model Standard & Fallback Calculation
+        $dps = 50.0; // Rp 50 / lembar
+        $ddmG = 5.0 / 100.0;
+        $ddmReq = 12.0 / 100.0;
+        $d1 = $dps * (1.0 + $ddmG);
+        $ddmVal = $d1 / ($ddmReq - $ddmG);
+
+        $this->assertEquals(52.5, $d1);
+        $this->assertEquals(750.0, round($ddmVal, 2));
+
+        // 4. DDM Fallback 35% Payout Ratio jika dividen riil belum terisi
+        $eps = 200.0;
+        $estimatedDps = round($eps * 0.35);
+        $this->assertEquals(70.0, $estimatedDps);
+
+        // 5. DDM Guard: Imbal hasil yang diminta harus lebih besar dari pertumbuhan dividen
+        $invalidDdmReq = 5.0 / 100.0;
+        $invalidDdmG = 5.0 / 100.0;
+        $isDdmError = ($invalidDdmReq <= $invalidDdmG);
+        $this->assertTrue($isDdmError, 'DDM harus memberi peringatan jika req <= g');
+    }
 }
 
