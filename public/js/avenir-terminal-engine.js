@@ -12564,7 +12564,7 @@ function drawValuation(code) {
       `<div class="vl-kpi"><span class="k">Status</span><span class="v" style="color:${statusCol};"><span style="display:inline-block;padding:1px 6px;border-radius:4px;background:${statusCol}18;border:1px solid ${statusCol}44;font-size:12px;line-height:1.4;">${valStatus}</span></span></div>` +
       `<div class="vl-kpi"><span class="k">Persentil</span><span class="v">${pctlVal == null ? '—' : pctlVal.toFixed(0) + '%'}</span></div>` +
       `<div class="vl-kpi"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:rgba(0,245,155,0.7);"></span>Kisaran Wajar</span><span class="v" style="color:#e2e8f0;">${band ? nf(band[0], 1) + '–' + nf(band[1], 1) + '×' : '—'}</span></div>` +
-      `<div class="vl-kpi" title="Sektor ${secLabel}"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:#c084fc;box-shadow:0 0 5px #c084fc;"></span>Sektor ${secLabel}</span><span class="v" style="color:#c084fc;">${secValTxt}</span></div>` +
+      `<div class="vl-kpi" title="Sektor ${secLabel}"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:#fb923c;box-shadow:0 0 5px #fb923c;"></span>Sektor ${secLabel}</span><span class="v" style="color:#fb923c;">${secValTxt}</span></div>` +
       `<div class="vl-kpi" title="IHSG"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:#fbbf24;box-shadow:0 0 5px #fbbf24;"></span>IHSG</span><span class="v" style="color:#fbbf24;">${mktValTxt}</span></div>`;
   }
 
@@ -12712,14 +12712,14 @@ function drawValuation(code) {
         label: code + ' (' + MN + ' ' + curDisplayNum + ')', 
         data: smoothArr, 
         borderColor: heroColor,
-        borderWidth: 2.8, 
+        borderWidth: 1.4, 
         backgroundColor: heroGradient,
         fill: isHeroLoss ? 'origin' : false,
         pointRadius: 0, 
         pointHoverRadius: 6,
         pointHoverBackgroundColor: heroColor,
         pointHoverBorderColor: '#090d16',
-        pointHoverBorderWidth: 2.5,
+        pointHoverBorderWidth: 1.4,
         tension: 0.28, 
         cubicInterpolationMode: 'monotone',
         yAxisID: 'y',
@@ -12742,7 +12742,7 @@ function drawValuation(code) {
       smoothSecHist ? { 
         label: (isMobile ? secLabel : 'Sektor ' + secLabel) + ' (kanan: ' + (secLatestVal != null ? nf(secLatestVal) + '×' : '—') + ')', 
         data: smoothSecHist, 
-        borderColor: '#fb923c', // Elegant Violet / Lavender (Sektor)
+        borderColor: '#fb923c', // Orange / Amber (Sektor)
         borderWidth: 1.4, 
         // borderDash: [5, 4],
         pointRadius: 0, 
