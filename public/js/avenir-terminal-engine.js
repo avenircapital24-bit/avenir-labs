@@ -14746,7 +14746,12 @@ function drawSankey(code) {
 
   // --- Dimension & Scaling ---
   const maxVal = Math.max(rev, Math.abs(gp), Math.abs(op), Math.abs(ebt), Math.abs(ni), 1);
-  const hRevBase = 140;
+  const structuralCount = [
+    sellEx > 0, gaEx > 0,
+    (opexRem > 0 && sellEx === 0 && gaEx === 0),
+    finAdj > 0, tax > 0
+  ].filter(Boolean).length;
+  const hRevBase = 60 + Math.min(structuralCount, 5) * 20;
   const hScale = hRevBase / maxVal;
 
   const hRev  = Math.max(12, rev * hScale);
@@ -14769,7 +14774,7 @@ function drawSankey(code) {
 
   const totalW = xNi + 350;
 
-  let yRev = 90;
+  let yRev = 30;
   let yCogs = yRev;
   let yGp = yCogs + hCogs + 16;
   const opexSum = sellEx + gaEx + (opexRem > 0 && sellEx === 0 && gaEx === 0 ? opexRem : 0);
@@ -14780,9 +14785,20 @@ function drawSankey(code) {
   const hTax = Math.max(0, tax * hScale);
   let yNi = yEbt + hTax + 16;
 
-  let height = yNi + hNi + 60;
-  if (height < 500) height = 500;
-  container.style.height = height + 'px';
+  // === TIGHT CONTENT BOUNDS ===
+  // Sisi atas: node Revenue, atau side item yang digambar di atas GP
+  const hasOpexSide = (sellEx > 0 || gaEx > 0 || (opexRem > 0 && sellEx === 0 && gaEx === 0));
+  const sideTop = hasOpexSide ? (yGp - hOpexTotal - 50 - 15) : Infinity;
+  const contentTop = Math.max(0, Math.min(yRev - 15, sideTop));
+
+  // Sisi bawah: node NI, atau teks side item di bawah OP/EBT (otherOpInc, finInc)
+  const contentBottom = Math.max(
+    yNi + hNi + 20,
+    yOp + hOp + 55,
+    yEbt + hEbt + 55
+  );
+
+  const contentHeight = Math.max(140, Math.ceil(contentBottom - contentTop));
 
   // Helper function to draw curved Sankey paths (Bezier links)
   const drawLink = (x0, y0, x1, y1, h0, h1, isRed, title, valOverride = null) => {
@@ -14877,9 +14893,12 @@ function drawSankey(code) {
   };
 
   // --- SVG Creation ---
-  container.style.height = (height + 120) + 'px';
-  let svg = `<svg width="${totalW}" height="${height + 120}" viewBox="0 -100 ${totalW} ${height + 120}" ` +
-    `preserveAspectRatio="xMidYMid meet" style="font-family:'system-ui',system-ui;background:transparent;min-width:${totalW}px;margin-top:20px;">` +
+  container.style.height = contentHeight + 'px';
+  let svg = `<svg width="${totalW}" height="${contentHeight}" ` +
+    `viewBox="0 ${contentTop} ${totalW} ${contentHeight}" ` +
+    `preserveAspectRatio="xMidYMid meet" ` +
+    `style="font-family:'system-ui',system-ui;background:transparent;` +
+    `min-width:${totalW}px;margin-top:10px;">` +
     `<defs>
       <linearGradient id="snkGrnGrad" x1="0%" y1="0%" x2="100%" y2="0%">
         <stop offset="0%" stop-color="#10b981" stop-opacity="0.82"/>
