@@ -237,6 +237,15 @@ class SyncBrokerSummaryFromInvezgoCommand extends Command
             ]
         );
 
+        // ── Invalidate Cache Flow Terminal agar langsung muncul di web ──────────
+        if ($inserted > 0) {
+            $uniqueTickers = array_unique(array_column($tasks, 'code'));
+            $this->info("Membersihkan cache Flow Terminal (" . count($uniqueTickers) . " emiten)...");
+            foreach ($uniqueTickers as $c) {
+                Cache::forget("avenir_flow_sme_v4_{$c}");
+            }
+        }
+
         // ── Catat ringkasan batch ke api_sync_logs (tanpa double-count credits) ──
         if ($totalRequests > 0) {
             try {
