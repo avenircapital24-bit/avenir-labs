@@ -1,3 +1,22 @@
+function applyChartDefaults() {
+  if (typeof Chart === 'undefined') return;
+  Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+  Chart.defaults.font.size = window.innerWidth <= 768 ? 9 : 10.5;
+}
+
+function refreshChartFontsOnResize() {
+  if (typeof Chart === 'undefined') return;
+  const target = window.innerWidth <= 768 ? 9 : 10.5;
+  if (Chart.defaults.font.size === target) return;   // only when it actually changes
+  applyChartDefaults();
+  Object.values(Chart.instances || {}).forEach(c => {
+    try { c.update('none'); } catch (e) {}
+  });
+}
+
+applyChartDefaults();
+window.addEventListener('resize', refreshChartFontsOnResize);
+
 function getTerminalChartTheme() {
   const isLight = document.documentElement.dataset.theme === 'light';
   return {
@@ -1859,10 +1878,9 @@ function drawRisk(tk){
   const legendPad = isMobile ? 8 : 14;
   const legendBox = isMobile ? 8 : 10;
 
-  if(typeof Chart!=='undefined'){
-    Chart.defaults.font.family="'system-ui',system-ui";
-    Chart.defaults.font.size = fontBase;
-    Chart.defaults.color=C.mut;
+  if (typeof Chart !== 'undefined') {
+      applyChartDefaults();
+      Chart.defaults.color = C.mut;
   }
   const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const fmtIDR=v=>'Rp'+Math.round(v||0).toLocaleString('id-ID');
@@ -2324,6 +2342,11 @@ function drawTrx(tk){
   const theme = getTerminalChartTheme();
   const C={grn:'#22c98d',red:'#ff5c72',amb:'#e0a940',blu:'#4d9fff',mut:theme.muted,
            grid:theme.grid,axis:theme.axis};
+  // === RESPONSIVE VARIABEL (Tab Trx) ===
+  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+  const fontBase = isMobile ? 9 : 10.5;
+  const maxTicksX = isMobile ? 4 : 6;
+  const maxTicksXBar = isMobile ? 5 : 8;
   const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const grid={grid:{color:C.grid},ticks:{color:C.mut},border:{color:C.axis}};
   const noLeg={legend:{display:false}};
@@ -2369,35 +2392,52 @@ function drawTrx(tk){
     makeTrxChart('trxTurnoverChart',{type:'bar',
       data:{labels:D.dates,datasets:[{data:T.turnover,backgroundColor:cols,barPercentage:1,categoryPercentage:.92}]},
       options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
-        scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:8}},
-          y:{...grid,ticks:{color:C.mut,callback:v=>v+' M'}}}}});
+        scales:{
+          x:{...grid,ticks:{color:C.mut,maxTicksLimit:maxTicksXBar,maxRotation:0,font:{size:fontBase,family:"'system-ui',system-ui"}}},
+          y:{...grid,ticks:{color:C.mut,font:{size:fontBase,family:"'system-ui',system-ui"},callback:v=>v+' M'}}
+        }}});
 
     makeTrxChart('trxVolRatioChart',{type:'line',
-      data:{labels:D.dates,datasets:[{data:T.volratio,borderColor:C.amb,borderWidth:1.4,pointRadius:0,tension:.15,
+      data:{labels:D.dates,datasets:[{data:T.volratio,borderColor:C.amb,borderWidth:isMobile?1.2:1.4,pointRadius:0,tension:.15,
         fill:true,backgroundColor:'rgba(224,169,64,.08)'}]},
       options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
-        scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:6}},y:{...grid}}}});
+        scales:{
+          x:{...grid,ticks:{color:C.mut,maxTicksLimit:maxTicksX,maxRotation:0,font:{size:fontBase,family:"'system-ui',system-ui"}}},
+          y:{...grid,ticks:{color:C.mut,font:{size:fontBase,family:"'system-ui',system-ui"}}}
+        }}});
 
     makeTrxChart('trxObvChart',{type:'line',
-      data:{labels:D.dates,datasets:[{data:T.obv,borderColor:C.blu,borderWidth:1.5,pointRadius:0,tension:.15}]},
+      data:{labels:D.dates,datasets:[{data:T.obv,borderColor:C.blu,borderWidth:isMobile?1.3:1.5,pointRadius:0,tension:.15}]},
       options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
-        scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:6}},y:{...grid}}}});
+        scales:{
+          x:{...grid,ticks:{color:C.mut,maxTicksLimit:maxTicksX,maxRotation:0,font:{size:fontBase,family:"'system-ui',system-ui"}}},
+          y:{...grid,ticks:{color:C.mut,font:{size:fontBase,family:"'system-ui',system-ui"}}}
+        }}});
 
     makeTrxChart('trxAdlChart',{type:'line',
-      data:{labels:D.dates,datasets:[{data:T.adl,borderColor:C.grn,borderWidth:1.5,pointRadius:0,tension:.15,
+      data:{labels:D.dates,datasets:[{data:T.adl,borderColor:C.grn,borderWidth:isMobile?1.3:1.5,pointRadius:0,tension:.15,
         fill:true,backgroundColor:'rgba(34,201,141,.07)'}]},
       options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
-        scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:6}},y:{...grid}}}});
+        scales:{
+          x:{...grid,ticks:{color:C.mut,maxTicksLimit:maxTicksX,maxRotation:0,font:{size:fontBase,family:"'system-ui',system-ui"}}},
+          y:{...grid,ticks:{color:C.mut,font:{size:fontBase,family:"'system-ui',system-ui"}}}
+        }}});
 
     makeTrxChart('trxRangeChart',{type:'bar',
       data:{labels:D.dates,datasets:[{data:T.rng,backgroundColor:'rgba(224,169,64,.5)',barPercentage:1,categoryPercentage:.92}]},
       options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
-        scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:6}},y:{...grid,ticks:{color:C.mut,callback:v=>v+'%'}}}}});
+        scales:{
+          x:{...grid,ticks:{color:C.mut,maxTicksLimit:maxTicksXBar,maxRotation:0,font:{size:fontBase,family:"'system-ui',system-ui"}}},
+          y:{...grid,ticks:{color:C.mut,font:{size:fontBase,family:"'system-ui',system-ui"},callback:v=>v+'%'}}
+        }}});
 
     makeTrxChart('trxGapChart',{type:'bar',
       data:{labels:D.dates,datasets:[{data:T.gap,backgroundColor:T.gap.map(g=>g==null?C.mut:(g>=0?'rgba(34,201,141,.6)':'rgba(255,92,114,.6)'))}]},
       options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
-        scales:{x:{...grid,ticks:{color:C.mut,maxTicksLimit:6}},y:{...grid,ticks:{color:C.mut,callback:v=>v+'%'}}}}});
+        scales:{
+          x:{...grid,ticks:{color:C.mut,maxTicksLimit:maxTicksX,maxRotation:0,font:{size:fontBase,family:"'system-ui',system-ui"}}},
+          y:{...grid,ticks:{color:C.mut,font:{size:fontBase,family:"'system-ui',system-ui"},callback:v=>v+'%'}}
+        }}});
   }
   crSnap(TRX.charts); crRestore();
 
@@ -5405,7 +5445,7 @@ function drawSMI(code) {
     ctx.save(); ctx.lineWidth = 1;
     ctx.strokeStyle = getTerminalChartTheme().axis; ctx.beginPath(); ctx.moveTo(a.left, py(0)); ctx.lineTo(a.right, py(0)); ctx.stroke();
     ctx.strokeStyle = getTerminalChartTheme().grid; ctx.setLineDash([3, 3]); [1, -1].forEach(v => { ctx.beginPath(); ctx.moveTo(a.left, py(v)); ctx.lineTo(a.right, py(v)); ctx.stroke(); }); ctx.setLineDash([]);
-    ctx.font = "9.5px 'system-ui', system-ui"; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+    ctx.font = `${sempit ? 8.5 : 9.5}px 'system-ui', system-ui`; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
     const ringkas = a.width < 520, yT = y2.getPixelForValue(M) - 2;
     const bag = ringkas ? [['intensitas \u00b7 ', C.mut], ['\u2191 beli ', C.grn], ['\u2193 jual', C.red]]
       : [['intensitas big money \u00b7 ', C.mut], ['\u2191 net beli  ', C.grn], ['\u2193 net jual  ', C.red], ['(garis putus = 1\u00d7 biasa)', C.mut]];
@@ -5416,7 +5456,7 @@ function drawSMI(code) {
   const kIdx = {}; R2.forEach((r, k) => { kIdx[r.i] = k; });
   const pivTampil = K.piv.filter(v => v.conf <= akhir.i && kIdx[v.i] != null && v.lab.length === 2);
   const labelDow = { id: 'smeDow', afterDatasetsDraw(ch) { if (!T.dow) return; const x = ch.scales.x, y = ch.scales.y, ctx = ch.ctx, a = ch.chartArea;
-    ctx.save(); ctx.font = "600 9.5px 'system-ui', system-ui"; ctx.textAlign = 'center';
+    ctx.save(); ctx.font = `600 ${sempit ? 8.5 : 9.5}px 'system-ui', system-ui`; ctx.textAlign = 'center';
     pivTampil.forEach(v => { const k = kIdx[v.i], px = x.getPixelForValue(k), naikLab = v.lab === 'HH' || v.lab === 'HL';
       ctx.fillStyle = naikLab ? C.grn : C.red;
       if (v.t === 'H') { ctx.textBaseline = 'bottom'; const yy = Math.max(a.top + 16, y.getPixelForValue(P.h[v.i]) - 3); ctx.fillText(v.lab, px, yy); }
@@ -5440,7 +5480,7 @@ function drawSMI(code) {
     const gTipis = { ...grid };
     const panel = { id: 'smePanel', afterDatasetsDraw(ch) {
       const a = ch.chartArea, ctx = ch.ctx; ctx.save();
-      ctx.font = "9.5px 'system-ui', system-ui"; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+      ctx.font = `${sempit ? 8.5 : 9.5}px 'system-ui', system-ui`; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
       const judul = (yy, bag) => { let xx = a.left + 6;
         bag.forEach(([t, w]) => { ctx.fillStyle = w; ctx.fillText(t, xx, yy + 4); xx += ctx.measureText(t).width; }); };
       const pisah = sc => { ctx.strokeStyle = getTerminalChartTheme().axis; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(a.left, Math.round(sc.top) + .5); ctx.lineTo(a.right, Math.round(sc.top) + .5); ctx.stroke(); };
@@ -5544,6 +5584,10 @@ function drawIntensitas(code, daily, reg, warnaBrk, C, grid, Bv, pc, nf) {
      (indeks Herfindahl atas porsi partisipasi).                            */
   const $ = id => document.getElementById(id);
   const card = $('intCard'); if (!card) return;
+  // === RESPONSIVE VARIABEL (drawIntensitas) ===
+  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+  const fontBase = isMobile ? 8.5 : 9.5;
+  const fontLabel = isMobile ? 8.5 : 10;
   if (!daily || daily.length < 2) { card.style.display = 'none'; return; }
   card.style.display = '';
   const n = daily.length, W = Math.min(n, Math.max(1, +(FLOW.agg.int || 1)));
@@ -5574,22 +5618,118 @@ function drawIntensitas(code, daily, reg, warnaBrk, C, grid, Bv, pc, nf) {
   // peta gelembung
   const peta = rows.slice(0, 25).filter(r => r.part > 0);
   if (typeof Chart !== 'undefined' && $('intPeta')) {
-    const label = { id: 'intLabel', afterDatasetsDraw(ch) { const ctx = ch.ctx, meta = ch.getDatasetMeta(0); ctx.save(); ctx.font = "600 10px 'system-ui', system-ui"; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-      meta.data.forEach((el, k) => { if (k >= 10) return; const r = peta[k]; ctx.fillStyle = warnaBrk(r.code); ctx.fillText(r.code, el.x, el.y - el.options.radius - 2); }); ctx.restore(); } };
-    const garis50 = { id: 'intGaris', beforeDatasetsDraw(ch) { const a = ch.chartArea, y = ch.scales.y.getPixelForValue(50), ctx = ch.ctx; ctx.save(); ctx.strokeStyle = 'rgba(122,128,140,.5)'; ctx.setLineDash([3, 3]);
-      ctx.beginPath(); ctx.moveTo(a.left, y); ctx.lineTo(a.right, y); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = C.mut; ctx.font = "9.5px 'system-ui', system-ui";
-      ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; ctx.fillText('dominan beli', a.right - 2, a.top + 12); ctx.textBaseline = 'top'; ctx.fillText('dominan jual', a.right - 2, a.bottom - 12); ctx.restore(); } };
+    const label = {
+      id: 'intLabel',
+      afterDatasetsDraw(ch) {
+        const ctx = ch.ctx, meta = ch.getDatasetMeta(0);
+        ctx.save();
+        ctx.font = `600 ${fontLabel}px 'system-ui', system-ui`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        meta.data.forEach((el, k) => {
+          if (k >= 10) return;
+          const r = peta[k];
+          ctx.fillStyle = warnaBrk(r.code);
+          ctx.fillText(r.code, el.x, el.y - el.options.radius - 2);
+        });
+        ctx.restore();
+      }
+    };
+    const garis50 = {
+      id: 'intGaris',
+      beforeDatasetsDraw(ch) {
+        const a = ch.chartArea, y = ch.scales.y.getPixelForValue(50), ctx = ch.ctx;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(122,128,140,.5)';
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(a.left, y);
+        ctx.lineTo(a.right, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = C.mut;
+        ctx.font = `${fontBase}px 'system-ui', system-ui`;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText('dominan beli', a.right - 2, a.top + 12);
+        ctx.textBaseline = 'top';
+        ctx.fillText('dominan jual', a.right - 2, a.bottom - 12);
+        ctx.restore();
+      }
+    };
     SMIX.charts.push(new Chart($('intPeta'), {
       type: 'bubble',
-      data: { datasets: [{ data: peta.map(r => ({ x: r.part, y: r.beli, r: 3 + 10 * Math.sqrt(Math.min(r.tiket || 1, 5) / 5) })),
-        backgroundColor: peta.map(r => warnaBrk(r.code) + '66'), borderColor: peta.map(r => warnaBrk(r.code)), borderWidth: 1 }] },
-      options: { responsive: true, maintainAspectRatio: false, animation: false,
-        plugins: { legend: { display: false }, tooltip: { callbacks: { label: it => { const r = peta[it.dataIndex];
-          return [r.code + ': partisipasi ' + pc(r.part, 1).replace('+', ''), 'Beli ' + r.beli.toFixed(0) + '% \u00b7 tiket ' + (r.tiket ? r.tiket.toFixed(2).replace('.', ',') + '\u00d7 pasar' : '\u2014'),
-            'Lonjakan ' + (r.lonjak == null ? '\u2014' : r.lonjak === Infinity ? 'baru muncul' : r.lonjak.toFixed(2).replace('.', ',') + '\u00d7 biasa')]; } } } },
-        scales: { x: { type: 'logarithmic', ...grid, title: { display: true, text: 'porsi partisipasi (skala log)', color: C.mut, font: { size: 9.5 } },
-            ticks: { ...grid.ticks, maxRotation: 0, autoSkip: false, callback: v => [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50].includes(+v.toPrecision(2)) ? String(+v.toPrecision(2)).replace('.', ',') + '%' : '' } },
-          y: { ...grid, min: 0, max: 100, title: { display: true, text: 'porsi beli', color: C.mut, font: { size: 9.5 } }, ticks: { ...grid.ticks, stepSize: 25, callback: v => v + '%' } } } },
+      data: {
+        datasets: [{
+          data: peta.map(r => ({
+            x: r.part,
+            y: r.beli,
+            r: (isMobile ? 2 : 3) + (isMobile ? 6 : 10) * Math.sqrt(Math.min(r.tiket || 1, 5) / 5)
+          })),
+          backgroundColor: peta.map(r => warnaBrk(r.code) + '66'),
+          borderColor: peta.map(r => warnaBrk(r.code)),
+          borderWidth: 1
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            titleFont: { size: isMobile ? 8.5 : 10, family: "'system-ui',system-ui", weight: '600' },
+            bodyFont: { size: isMobile ? 9 : 10.5, family: "'system-ui',system-ui" },
+            padding: isMobile ? 6 : 9,
+            callbacks: {
+              label: it => {
+                const r = peta[it.dataIndex];
+                return [
+                  r.code + ': partisipasi ' + pc(r.part, 1).replace('+', ''),
+                  'Beli ' + r.beli.toFixed(0) + '% \u00b7 tiket ' + (r.tiket ? r.tiket.toFixed(2).replace('.', ',') + '\u00d7 pasar' : '\u2014'),
+                  'Lonjakan ' + (r.lonjak == null ? '\u2014' : r.lonjak === Infinity ? 'baru muncul' : r.lonjak.toFixed(2).replace('.', ',') + '\u00d7 biasa')
+                ];
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            type: 'logarithmic',
+            ...grid,
+            title: {
+              display: true,
+              text: 'porsi partisipasi (skala log)',
+              color: C.mut,
+              font: { size: fontBase, family: "'system-ui',system-ui" }
+            },
+            ticks: {
+              ...grid.ticks,
+              maxRotation: 0,
+              autoSkip: false,
+              font: { size: fontBase, family: "'system-ui',system-ui" },
+              callback: v => [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50].includes(+v.toPrecision(2)) ? String(+v.toPrecision(2)).replace('.', ',') + '%' : ''
+            }
+          },
+          y: {
+            ...grid,
+            min: 0,
+            max: 100,
+            title: {
+              display: true,
+              text: 'porsi beli',
+              color: C.mut,
+              font: { size: fontBase, family: "'system-ui',system-ui" }
+            },
+            ticks: {
+              ...grid.ticks,
+              stepSize: 25,
+              font: { size: fontBase, family: "'system-ui',system-ui" },
+              callback: v => v + '%'
+            }
+          }
+        }
+      },
       plugins: [garis50, label]
     }));
   }
@@ -5753,6 +5893,14 @@ function drawFlow(tk) {
   const has = (typeof Chart !== 'undefined');
   const theme = getTerminalChartTheme();
   const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', pur: '#b794f6', mut: theme.muted, grid: theme.grid, axis: theme.axis, cyn: '#2ee6d6' };
+  
+  // === RESPONSIVE VARIABEL (Tab Flow) ===
+  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+  const fontBase = isMobile ? 9 : 10.5;
+  const legendPad = isMobile ? 8 : 14;
+  const legendBox = isMobile ? 8 : 10;
+  const maxTicksX = isMobile ? 4 : 6;  
+  
   const grid = { grid: { color: C.grid }, ticks: { color: C.mut }, border: { color: C.axis } };
   const noLeg = { legend: { display: false } };
 
@@ -6062,6 +6210,9 @@ function drawFlow(tk) {
         plugins: {
           legend: { display: false },
           tooltip: {
+            titleFont: { size: isMobile ? 9 : 10.5, family: "'system-ui',system-ui", weight: '600' },
+            bodyFont: { size: isMobile ? 9.5 : 11, family: "'system-ui',system-ui" },
+            padding: isMobile ? 6 : 9,
             itemSort: (a, b) => (Number(b.raw) || 0) - (Number(a.raw) || 0),
             filter: item => item.dataset.label !== 'Candlestick',
             callbacks: {
@@ -6070,15 +6221,15 @@ function drawFlow(tk) {
           }
         },
         scales: {
-          x: { ...grid, offset: true, ticks: { color: C.mut, maxTicksLimit: 6, maxRotation: 0, autoSkip: true } },
-          y: { ...grid, position: 'left', ticks: { color: C.mut, callback: v => v + ' ' + unit } },
+          x: { ...grid, offset: true, ticks: { color: C.mut, maxTicksLimit: maxTicksX, maxRotation: 0, autoSkip: true, font: { size: fontBase, family: "'system-ui',system-ui" } } },
+          y: { ...grid, position: 'left', ticks: { color: C.mut, maxTicksLimit: isMobile ? 5 : 7, font: { size: fontBase, family: "'system-ui',system-ui" }, callback: v => v + ' ' + unit } },
           ...(showPrice ? {
             yPrice: {
               position: 'right',
               grid: { drawOnChartArea: false },
               suggestedMin: Math.max(0, minPrice - padPrice),
               suggestedMax: maxPrice + padPrice,
-              ticks: { color: '#e0a940', callback: v => Number(v).toLocaleString('id-ID') }
+              ticks: { color: '#e0a940', maxTicksLimit: isMobile ? 5 : 7, font: { size: fontBase, family: "'system-ui',system-ui" }, callback: v => Number(v).toLocaleString('id-ID') }
             }
           } : {})
         }
@@ -6640,6 +6791,12 @@ function drawAdvancedTA(D, C, grid, noLeg, push) {
 function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
   const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const has = (typeof Chart !== 'undefined');
+  // === RESPONSIVE VARIABEL (drawAdvancedFlow) ===
+  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+  const fontBase = isMobile ? 9 : 10.5;
+  const maxTicksX = isMobile ? 4 : 6;
+  const legendPad = isMobile ? 8 : 14;
+  const legendBox = isMobile ? 8 : 10;
   const reg = D.registry || (typeof BROKER_REG !== 'undefined' ? BROKER_REG : {});
   const B = v => v == null ? '—' : (Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + ' T'
     : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2) + ' B'
@@ -6914,10 +7071,22 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
     const vals = labels.map(k => Math.round(byCohort[k] / 1e9 * 100) / 100);
     push(new Chart($('flCohortChart'), {
       type: 'bar',
-      data: { labels: labels.map(l => cohortLabelMap[l.toLowerCase()] || l.toUpperCase()), datasets: [{ data: vals, backgroundColor: vals.map(v => v >= 0 ? 'rgba(34,201,141,.65)' : 'rgba(255,92,114,.65)') }] },
+      data: { labels: labels.map(l => cohortLabelMap[l.toLowerCase()] || l.toUpperCase()), datasets: [{ data: vals, backgroundColor: vals.map(v => v >= 0 ? 'rgba(34,201,141,.65)' : 'rgba(255,92,114,.65)'), borderColor: vals.map(v => v >= 0 ? '#22c98d' : '#ff5c72'), borderWidth: 1 }] },
       options: {
-        responsive: true, maintainAspectRatio: false, animation: false, plugins: noLeg,
-        scales: { x: { ...grid }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' B' } } }
+        responsive: true, maintainAspectRatio: false, animation: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            titleFont: { size: isMobile ? 9 : 10.5, family: "'system-ui',system-ui", weight: '600' },
+            bodyFont: { size: isMobile ? 9.5 : 11, family: "'system-ui',system-ui" },
+            padding: isMobile ? 6 : 9
+          }
+        },
+        scales: {
+          x: { ...grid, ticks: { color: C.mut, maxRotation: 0, font: { size: fontBase, family: "'system-ui',system-ui" } } },
+          y: { ...grid, ticks: { color: C.mut, maxTicksLimit: isMobile ? 4 : 6, font: { size: fontBase, family: "'system-ui',system-ui" }, callback: v => v + ' B' } }
+        }
       }
     }));
   }
@@ -6935,14 +7104,37 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
       type: 'line',
       data: {
         labels: dates, datasets: [
-          { label: 'Asing', data: mk(c => originOf(c) === 'foreign'), borderColor: C.red, borderWidth: 1.8, pointRadius: 0, tension: .15 },
-          { label: 'Domestik', data: mk(c => originOf(c) !== 'foreign'), borderColor: C.pur, borderWidth: 1.8, pointRadius: 0, tension: .15 },
+          { label: 'Asing', data: mk(c => originOf(c) === 'foreign'), borderColor: C.red, borderWidth: isMobile ? 1.4 : 1.8, pointRadius: 0, pointHoverRadius: isMobile ? 3 : 4, tension: .15 },
+          { label: 'Domestik', data: mk(c => originOf(c) !== 'foreign'), borderColor: C.pur, borderWidth: isMobile ? 1.4 : 1.8, pointRadius: 0, pointHoverRadius: isMobile ? 3 : 4, tension: .15 },
         ]
       },
       options: {
         responsive: true, maintainAspectRatio: false, animation: false,
-        plugins: { legend: { display: true, labels: { color: C.mut, boxWidth: 10 } } },
-        scales: { x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6 } }, y: { ...grid, ticks: { color: C.mut, callback: v => v + ' B' } } }
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: {
+            display: true,
+            position: 'bottom',
+            labels: {
+              color: C.mut,
+              boxWidth: legendBox,
+              boxHeight: legendBox,
+              padding: legendPad,
+              usePointStyle: true,
+              pointStyle: 'circle',
+              font: { size: fontBase, family: "'system-ui',system-ui", weight: '500' }
+            }
+          },
+          tooltip: {
+            titleFont: { size: isMobile ? 9 : 10.5, family: "'system-ui',system-ui", weight: '600' },
+            bodyFont: { size: isMobile ? 9.5 : 11, family: "'system-ui',system-ui" },
+            padding: isMobile ? 6 : 9
+          }
+        },
+        scales: {
+          x: { ...grid, ticks: { color: C.mut, maxTicksLimit: maxTicksX, maxRotation: 0, font: { size: fontBase, family: "'system-ui',system-ui" } } },
+          y: { ...grid, ticks: { color: C.mut, maxTicksLimit: isMobile ? 4 : 6, font: { size: fontBase, family: "'system-ui',system-ui" }, callback: v => v + ' B' } }
+        }
       }
     }));
   }
@@ -6982,16 +7174,36 @@ function drawAdvancedFlow(D, rows, C, grid, noLeg, push, ctx) {
       backgroundColor: dailyNet.map(v => v >= 0 ? 'rgba(34,201,141,.55)' : 'rgba(255,92,114,.55)')
     }];
     if (priceSeries && priceSeries.some(v => v != null))
-      ds.push({ type: 'line', label: 'Harga', data: priceSeries, borderColor: C.cyn, borderWidth: 1.8, pointRadius: 0, yAxisID: 'y1', tension: .15 });
+      ds.push({ type: 'line', label: 'Harga', data: priceSeries, borderColor: C.cyn, borderWidth: isMobile ? 1.4 : 1.8, pointRadius: 0, pointHoverRadius: isMobile ? 3 : 4, yAxisID: 'y1', tension: .15 });
     push(new Chart($('flNetPriceChart'), {
       type: 'bar', data: { labels: dates, datasets: ds },
       options: {
         responsive: true, maintainAspectRatio: false, animation: false,
-        plugins: { legend: { display: true, labels: { color: C.mut, boxWidth: 10 } } },
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: {
+            display: true,
+            position: 'bottom',
+            labels: {
+              color: C.mut,
+              boxWidth: legendBox,
+              boxHeight: legendBox,
+              padding: legendPad,
+              usePointStyle: true,
+              pointStyle: 'circle',
+              font: { size: fontBase, family: "'system-ui',system-ui", weight: '500' }
+            }
+          },
+          tooltip: {
+            titleFont: { size: isMobile ? 9 : 10.5, family: "'system-ui',system-ui", weight: '600' },
+            bodyFont: { size: isMobile ? 9.5 : 11, family: "'system-ui',system-ui" },
+            padding: isMobile ? 6 : 9
+          }
+        },
         scales: {
-          x: { ...grid, ticks: { color: C.mut, maxTicksLimit: 6 } },
-          y: { ...grid, position: 'left', ticks: { color: C.mut, callback: v => v + ' B' } },
-          y1: { ...grid, position: 'right', grid: { drawOnChartArea: false }, ticks: { color: C.mut } }
+          x: { ...grid, ticks: { color: C.mut, maxTicksLimit: maxTicksX, maxRotation: 0, font: { size: fontBase, family: "'system-ui',system-ui" } } },
+          y: { ...grid, position: 'left', ticks: { color: C.mut, maxTicksLimit: isMobile ? 4 : 6, font: { size: fontBase, family: "'system-ui',system-ui" }, callback: v => v + ' B' } },
+          y1: { ...grid, position: 'right', grid: { drawOnChartArea: false }, ticks: { color: C.mut, maxTicksLimit: isMobile ? 4 : 6, font: { size: fontBase, family: "'system-ui',system-ui" } } }
         }
       }
     }));
@@ -7381,6 +7593,9 @@ function qtTStat(sig, base, h) {
 function drawQuantTA(D, C, grid, noLeg, push) {
   const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
   const has = (typeof Chart !== 'undefined');
+  // === RESPONSIVE VARIABEL (drawQuantTA) ===
+  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+  const fontBase = isMobile ? 9 : 10.5;
   const close = D.close, high = D.high || [], low = D.low || [], vol = D.vol || [];
   const n = close.length;
   const rets = D.ret.map(v => v == null ? null : v / 100);
@@ -7481,16 +7696,42 @@ function drawQuantTA(D, C, grid, noLeg, push) {
       data: {
         labels, datasets: [{
           data: data.map(d => d.m == null ? null : Math.round(d.m * 100) / 100),
-          backgroundColor: data.map(d => d.m == null ? C.mut : (d.m >= 0 ? 'rgba(34,201,141,.65)' : 'rgba(255,92,114,.65)'))
+          backgroundColor: data.map(d => d.m == null ? C.mut : (d.m >= 0 ? 'rgba(34,201,141,.65)' : 'rgba(255,92,114,.65)')),
+          borderColor: data.map(d => d.m == null ? 'transparent' : (d.m >= 0 ? '#22c98d' : '#ff5c72')),
+          borderWidth: 1
         }]
       },
       options: {
         responsive: true, maintainAspectRatio: false, animation: false,
+        interaction: { mode: 'index', intersect: false },
         plugins: {
           legend: { display: false },
-          tooltip: { callbacks: { afterLabel: ctx => 'N = ' + data[ctx.dataIndex].n } }
+          tooltip: {
+            titleFont: { size: isMobile ? 9 : 10.5, family: "'system-ui',system-ui", weight: '600' },
+            bodyFont: { size: isMobile ? 9.5 : 11, family: "'system-ui',system-ui" },
+            padding: isMobile ? 6 : 9,
+            callbacks: { afterLabel: ctx => 'N = ' + data[ctx.dataIndex].n }
+          }
         },
-        scales: { x: { ...grid }, y: { ...grid, ticks: { color: C.mut, callback: v => v + '%' } } }
+        scales: {
+          x: {
+            ...grid,
+            ticks: {
+              color: C.mut,
+              maxRotation: 0,
+              font: { size: fontBase, family: "'system-ui',system-ui" }
+            }
+          },
+          y: {
+            ...grid,
+            ticks: {
+              color: C.mut,
+              maxTicksLimit: isMobile ? 4 : 6,
+              font: { size: fontBase, family: "'system-ui',system-ui" },
+              callback: v => v + '%'
+            }
+          }
+        }
       }
     }));
   };
@@ -8907,6 +9148,7 @@ function qmcGambar() {
   /* grafik */
   if (QMC.chart) { try { QMC.chart.destroy(); } catch (e) { } const i = QL.charts.indexOf(QMC.chart); if (i >= 0) QL.charts.splice(i, 1); }
   const kecil = $('qlFanChart').parentElement.clientWidth < 560;
+  const fpx = kecil ? 9 : 10;
   const PANEL = kecil ? 64 : 150;
   const lo = [], hi = [];
   for (let k = 0; k <= nH; k++) { lo.push(D.low[off + k]); hi.push(D.high[off + k]); }
@@ -8946,7 +9188,7 @@ function qmcGambar() {
       const x0 = x.getPixelForValue(0);
       ctx.save(); ctx.strokeStyle = 'rgba(122,128,140,.55)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(x0, a.top); ctx.lineTo(x0, a.bottom); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = C.mut; ctx.font = "10px 'system-ui', system-ui"; ctx.textBaseline = 'top';
+      ctx.fillStyle = C.mut; ctx.font = `${fpx}px 'system-ui', system-ui`; ctx.textBaseline = 'top';
       ctx.textAlign = 'right'; ctx.fillText('historis', x0 - 5, a.top + 3); ctx.textAlign = 'left'; ctx.fillText('proyeksi', x0 + 5, a.top + 3);
       ctx.restore();
     },
@@ -8962,7 +9204,7 @@ function qmcGambar() {
       for (let b = 0; b < nb; b++) { if (!cnt[b]) continue; const y1 = y.getPixelForValue(y.min + (b + 1) * dy), y0 = y.getPixelForValue(y.min + b * dy);
         ctx.fillRect(kiri, y1 + .5, Math.max(1, batang * cnt[b] / mx), Math.max(1, y0 - y1 - 1)); }
       ctx.strokeStyle = 'rgba(122,128,140,.35)'; ctx.beginPath(); ctx.moveTo(kiri - .5, a.top); ctx.lineTo(kiri - .5, a.bottom); ctx.stroke();
-      ctx.font = "9.5px 'system-ui', system-ui"; ctx.fillStyle = C.mut; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+      ctx.font = `${kecil ? 8.5 : 9.5}px 'system-ui', system-ui`; ctx.fillStyle = C.mut; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
       if (!kecil) ctx.fillText('sebaran H+' + H, kiri, a.top - 14 < 0 ? a.top : a.top - 14);
       /* penanda P95, P50, P5 */
       const tanda = [['P95', sum.p95], ['P50', sum.p50], ['P5', sum.p5]].map(([n, v]) => ({ n, v, py: y.getPixelForValue(v) }));
@@ -8978,7 +9220,7 @@ function qmcGambar() {
         const ty = y.getPixelForValue(QMC.target);
         ctx.strokeStyle = C.amb; ctx.setLineDash([6, 4]); ctx.lineWidth = .9;
         ctx.beginPath(); ctx.moveTo(a.left, ty); ctx.lineTo(a.right, ty); ctx.stroke(); ctx.setLineDash([]);
-        ctx.fillStyle = C.amb; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.font = "600 10px 'system-ui', system-ui";
+        ctx.fillStyle = C.amb; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.font = `600 ${fpx}px 'system-ui', system-ui`;
         ctx.fillText('target ' + _qmcRp(QMC.target), a.left + 6, ty - 3);
       }
       ctx.restore();
@@ -10228,6 +10470,16 @@ function AvChart(canvas, opts) {
   /* ---------- render ---------- */
   function draw() {
     const D = S.data; if (!D) return;
+    // === RESPONSIVE VARIABEL (AvChart draw) ===
+    const isMobileView = typeof window !== 'undefined' && window.innerWidth <= 768;
+    const fontBase = isMobileView ? 9 : 10;
+    const fontBoldSize = isMobileView ? 9.5 : 10;
+    const FONT = `${fontBase}px "system-ui",system-ui`;
+    const FONT_BOLD = `700 ${fontBoldSize}px "system-ui",system-ui`;
+    const FONT_SEMI = `600 ${fontBoldSize}px "system-ui",system-ui`;
+    const LH = isMobileView ? 12 : 14;
+    const tickGapY = isMobileView ? 42 : 52;
+    const tickGapX = isMobileView ? 60 : 84;
     const dpr = window.devicePixelRatio || 1;
     if (S.dpr !== dpr || cv.width !== Math.round(W() * dpr) || cv.height !== Math.round(H() * dpr)) {
       S.dpr = dpr; cv.width = Math.round(W() * dpr); cv.height = Math.round(H() * dpr);
@@ -10240,10 +10492,10 @@ function AvChart(canvas, opts) {
     const bw = barW(), body = Math.max(1, Math.min(bw * 0.68, 14));
     const a = Math.max(0, Math.floor(S.i0) - 1), b = Math.min(D.close.length - 1, Math.ceil(S.i1) + 1);
     const bottom = PN[PN.length - 1].top + PN[PN.length - 1].h;
-    ctx.font = '10px "system-ui",system-ui'; ctx.textBaseline = 'middle';
+    ctx.font = FONT; ctx.textBaseline = 'middle';
 
     /* grid harga */
-    niceTicks(S.yMin, S.yMax, Math.max(3, Math.floor(pp.h / 52))).forEach(v => {
+    niceTicks(S.yMin, S.yMax, Math.max(3, Math.floor(pp.h / tickGapY))).forEach(v => {
       const y = yAt(v); if (y < pp.top - 1 || y > pp.top + pp.h + 1) return;
       ctx.strokeStyle = CLR.grid; ctx.beginPath(); ctx.moveTo(PAD.l, y); ctx.lineTo(W() - PAD.r, y); ctx.stroke();
       ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.fillText(fmtP(v), W() - PAD.r + 7, y);
@@ -10252,7 +10504,7 @@ function AvChart(canvas, opts) {
     /* grid waktu — dijangkar dari bar TERBARU, bukan dari indeks 0.
        Kalau dijangkar dari kiri, sisa di ujung kanan tidak kebagian label
        sehingga tanggal terakhir seolah jauh lebih lama dari data sebenarnya. */
-    const stepI = Math.max(1, Math.round((S.i1 - S.i0) / Math.max(2, Math.floor(plotW() / 84))));
+    const stepI = Math.max(1, Math.round((S.i1 - S.i0) / Math.max(2, Math.floor(plotW() / tickGapX))));
     ctx.textAlign = 'center';
     const lastVis = Math.min(D.dates.length - 1, Math.floor(S.i1 - 0.5));
     for (let i = lastVis; i >= Math.floor(S.i0) - stepI; i -= stepI) {
@@ -10345,7 +10597,7 @@ function AvChart(canvas, opts) {
 
       /* High & Low price callout labels (Stockbit 1:1) */
       if (maxIdx >= 0 && minIdx >= 0 && maxP !== -Infinity && minP !== Infinity) {
-        ctx.font = '700 10px "system-ui",system-ui';
+        ctx.font = FONT_BOLD;
         ctx.fillStyle = strokeColor;
         const hX = xAt(maxIdx), hY = yAt(maxP);
         ctx.textAlign = hX > W() - PAD.r - 40 ? 'right' : 'left';
@@ -10415,8 +10667,8 @@ function AvChart(canvas, opts) {
         ctx.strokeStyle = up ? CLR.up : CLR.dn; ctx.setLineDash([3, 3]);
         ctx.beginPath(); ctx.moveTo(PAD.l, y); ctx.lineTo(W() - PAD.r, y); ctx.stroke(); ctx.setLineDash([]);
         ctx.fillStyle = up ? CLR.up : CLR.dn; ctx.fillRect(W() - PAD.r + 1, y - 8, PAD.r - 2, 16);
-        ctx.fillStyle = '#0a0b0d'; ctx.textAlign = 'left'; ctx.font = '600 10px "system-ui",system-ui';
-        ctx.fillText(fmtP(lastP), W() - PAD.r + 6, y); ctx.font = '10px "system-ui",system-ui';
+        ctx.fillStyle = '#0a0b0d'; ctx.textAlign = 'left'; ctx.font = FONT_SEMI;
+        ctx.fillText(fmtP(lastP), W() - PAD.r + 6, y); ctx.font = FONT;
       }
     }
 
@@ -10526,19 +10778,18 @@ function AvChart(canvas, opts) {
        banyak indikator makin turun chartnya. Sekarang digambar melayang
        di atas panel harga dan bisa dilipat.                              */
     S.hits = [];
-    const isMobileView = typeof window !== 'undefined' && window.innerWidth <= 768;
     const pri = S.inds.filter(x => IND_DEFS[x.type].pane === 'price');
     const vmap = {};
     if (info && info.inds) info.inds.forEach(x => vmap[x.id] = x);
-    const LH = 14, x0 = PAD.l + 6;
+    const x0 = PAD.l + 6;
     let ly = PAD.t + 9;
+    const iconSize = isMobileView ? 20 : 15;
     const icon = (t, x, y, act, id, col) => {
       ctx.fillStyle = col || 'rgba(232,234,237,.45)'; ctx.textAlign = 'left';
       ctx.fillText(t, x, y);
-      S.hits.push({ x: x - 3, y: y - 7, w: 15, h: 14, act, id });
-      return x + 15;
+      S.hits.push({ x: x - 3, y: y - (isMobileView ? 9 : 7), w: iconSize, h: isMobileView ? 18 : 14, act, id });
+      return x + iconSize;
     };
-    ctx.font = '10px system-ui'; ctx.textBaseline = 'middle';
     if (false && !isMobileView && S.inds.length) {
       if (!S.legendOpen) {
         const lbl = S.inds.length + ' indikator';
@@ -10590,11 +10841,11 @@ function AvChart(canvas, opts) {
         const vals = v ? v.vals.filter(z => z != null).slice(0, 4).join(' ') : '';
         const y = pn.top + 9;
         ctx.globalAlpha = ind.on ? 1 : .42;
-        ctx.font = '10px system-ui';
+        ctx.font = FONT;
         const wLbl = 32 + ctx.measureText(nm).width + ctx.measureText(vals).width + 30;
         ctx.fillStyle = 'rgba(17,19,24,.78)'; ctx.fillRect(PAD.l, y - 9, wLbl, 17);
         ctx.fillStyle = ind.color; ctx.fillRect(PAD.l + 6, y - 1, 9, 2);
-        ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.font = '10px system-ui';
+        ctx.fillStyle = CLR.text; ctx.textAlign = 'left'; ctx.font = FONT;
         ctx.fillText(nm, PAD.l + 20, y);
         const wn = ctx.measureText(nm).width;
         ctx.fillStyle = CLR.textHi; ctx.fillText(vals, PAD.l + 26 + wn, y);
@@ -13776,7 +14027,6 @@ function AvMini(canvas, opt) {
     const yAt = v => PAD.t + (by[1] - v) / (by[1] - by[0]) * plotH();
     const y1At = v => by1 ? PAD.t + (by1[1] - v) / (by1[1] - by1[0]) * plotH() : 0;
     const a = Math.max(0, Math.floor(S.i0)), b = Math.min(S.labels.length - 1, Math.ceil(S.i1) - 1);
-    ctx.font = '10px "system-ui",system-ui'; ctx.textBaseline = 'middle';
 
     // === RESPONSIVE (AvMini) ===
     const isMobile = (window.innerWidth || document.documentElement.clientWidth || 800) <= 768;
@@ -14368,6 +14618,16 @@ function drawSankey(code) {
   const nt = document.getElementById('snkNote');
   if (!container) return;
 
+  // === RESPONSIVE VARIABEL (Sankey Diagram) ===
+  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+  const fszTitle = isMobile ? 9.5 : 10.5;      // judul card node
+  const fszVal = isMobile ? 8.5 : 9.5;         // nilai di card node
+  const fszSideTitle = isMobile ? 9 : 10;      // judul side text (pendek)
+  const fszSideVal = isMobile ? 8.5 : 9.5;     // nilai side text (pendek)
+  const fszSideLong = isMobile ? 8.5 : 9.5;    // baris 1-2 side text (panjang)
+  const fszSideLongVal = isMobile ? 8 : 9;     // nilai side text (panjang)
+  const wrapThreshold = isMobile ? 28 : 35;    // threshold wrap judul panjang
+
   const F = getOrBuildFinData(code);
   if (!F || F.empty || F.no_data || !F.labels || !F.labels.length) {
     container.innerHTML = '<div class="nodata" style="padding:24px;text-align:center;color:var(--text-dimmer)">Data Laba Rugi belum di-upload di sistem untuk Sankey Diagram.</div>';
@@ -14577,8 +14837,8 @@ function drawSankey(code) {
     return rects +
            `<g transform="translate(${cardX}, ${cardY})">` +
            `<rect width="${cardW}" height="${cardH}" rx="6" fill="${bgCol}" stroke="${borderCol}" stroke-width="1" style="backdrop-filter:blur(3px)"/>` +
-           `<text x="${cardW/2}" y="14" fill="#f8fafc" font-size="10.5" font-weight="600" text-anchor="middle">${title}</text>` +
-           `<text x="${cardW/2}" y="26" fill="${textCol}" font-size="9.5" font-weight="700" text-anchor="middle">${_fmtM(val)}</text>` +
+           `<text x="${cardW/2}" y="14" fill="#f8fafc" font-size="${fszTitle}" font-weight="600" text-anchor="middle">${title}</text>` +
+           `<text x="${cardW/2}" y="26" fill="${textCol}" font-size="${fszVal}" font-weight="700" text-anchor="middle">${_fmtM(val)}</text>` +
            `</g>`;
   };
 
@@ -14599,21 +14859,21 @@ function drawSankey(code) {
       }
     }
     
-    if (align === 'left' && title.length > 35) {
-      let splitIdx = title.lastIndexOf(' ', 32);
+    if (align === 'left' && title.length > wrapThreshold) {
+      let splitIdx = title.lastIndexOf(' ', wrapThreshold - 3);
       if (splitIdx > 12) {
         let t1 = title.substring(0, splitIdx);
         let t2 = title.substring(splitIdx + 1);
         return leader +
-               `<text x="${tx}" y="${y - 10}" fill="#f3f4f6" font-size="9.5" font-weight="600" text-anchor="${ta}">${t1}</text>` +
-               `<text x="${tx}" y="${y + 2}" fill="#f3f4f6" font-size="9.5" font-weight="600" text-anchor="${ta}">${t2}</text>` +
-               `<text x="${tx}" y="${y + 15}" fill="${valCol}" font-size="9" font-weight="500" text-anchor="${ta}">${_fmtM(val)}</text>`;
+               `<text x="${tx}" y="${y - 10}" fill="#f3f4f6" font-size="${fszSideLong}" font-weight="600" text-anchor="${ta}">${t1}</text>` +
+               `<text x="${tx}" y="${y + 2}" fill="#f3f4f6" font-size="${fszSideLong}" font-weight="600" text-anchor="${ta}">${t2}</text>` +
+               `<text x="${tx}" y="${y + 15}" fill="${valCol}" font-size="${fszSideLongVal}" font-weight="500" text-anchor="${ta}">${_fmtM(val)}</text>`;
       }
     }
 
     return leader +
-           `<text x="${tx}" y="${y - 3}" fill="#f3f4f6" font-size="10" font-weight="600" text-anchor="${ta}">${title}</text>` +
-           `<text x="${tx}" y="${y + 10}" fill="${valCol}" font-size="9.5" font-weight="500" text-anchor="${ta}">${_fmtM(val)}</text>`;
+           `<text x="${tx}" y="${y - 3}" fill="#f3f4f6" font-size="${fszSideTitle}" font-weight="600" text-anchor="${ta}">${title}</text>` +
+           `<text x="${tx}" y="${y + 10}" fill="${valCol}" font-size="${fszSideVal}" font-weight="500" text-anchor="${ta}">${_fmtM(val)}</text>`;
   };
 
   // --- SVG Creation ---
