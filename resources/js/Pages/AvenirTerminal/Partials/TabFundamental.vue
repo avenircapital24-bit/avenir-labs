@@ -210,6 +210,7 @@ function showFullSummaryModal() {
       <!-- ROW 1: Income Statement & Balance Sheet -->
         <!-- Income Statement -->
         <div class="card">
+        <div class="h-[160px]">
           <div class="chd">
             <div class="chd-left">
               <div class="t">
@@ -224,25 +225,28 @@ function showFullSummaryModal() {
             <span class="ch-grp ft-tabs" id="isBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Per kuartal</button></span>
             <div class="ft-head" id="isHead"></div>
           </div>
+        </div>  
           <div class="rsk-cw h-[280px]"><canvas id="isChart"></canvas></div>
           <div class="srcline" id="isNote"></div>
         </div>
 
         <!-- Balance Sheet -->
         <div class="card">
-          <div class="chd">
-            <div class="chd-left">
-              <div class="t">
-                Balance Sheet
-                <button class="info-btn" @click="openCardInfo('Balance Sheet', 'Grafik perkembangan Aset, Liabilitas, Ekuitas, dan Rasio Utang terhadap Ekuitas (D/E) per kuartal.')" title="Klik untuk penjelasan">ⓘ</button>
+          <div class="h-[160px]">
+            <div class="chd">
+              <div class="chd-left">
+                <div class="t">
+                  Balance Sheet
+                  <button class="info-btn" @click="openCardInfo('Balance Sheet', 'Grafik perkembangan Aset, Liabilitas, Ekuitas, dan Rasio Utang terhadap Ekuitas (D/E) per kuartal.')" title="Klik untuk penjelasan">ⓘ</button>
+                </div>
+                <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
               </div>
-              <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
             </div>
+            <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
+              <span class="ch-grp ft-tabs" id="bsTabs"><button data-m="comp" class="on">Aset vs Liabilitas</button><button data-m="eq">Ekuitas</button><button data-m="der">Rasio D/E</button></span>
+            </div>
+            <div class="ft-head" id="bsHead"></div>
           </div>
-          <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
-            <span class="ch-grp ft-tabs" id="bsTabs"><button data-m="comp" class="on">Aset vs Liabilitas</button><button data-m="eq">Ekuitas</button><button data-m="der">Rasio D/E</button></span>
-          </div>
-          <div class="ft-head" id="bsHead"></div>
           <div class="rsk-cw h-[280px]"><canvas id="bsChart"></canvas></div>
           <div class="srcline" id="bsNote"></div>
         </div>
@@ -251,19 +255,21 @@ function showFullSummaryModal() {
 
       <!-- Financial Indicators -->
       <div class="card">
-        <div class="chd">
-          <div class="chd-left">
-            <div class="t">
-              Financial Indicators
-              <button class="info-btn" @click="openCardInfo('Financial Indicators', 'Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM.')" title="Klik untuk penjelasan">ⓘ</button>
+        <div class="h-[160px]">
+          <div class="chd">
+            <div class="chd-left">
+              <div class="t">
+                Financial Indicators
+                <button class="info-btn" @click="openCardInfo('Financial Indicators', 'Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM.')" title="Klik untuk penjelasan">ⓘ</button>
+              </div>
+              <div class="h">basis TTM &middot; sumber IDX</div>
             </div>
-            <div class="h">basis TTM &middot; sumber IDX</div>
           </div>
+          <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
+            <span class="ch-grp ft-tabs" id="ftTabs"><button data-m="eps" class="on">EPS</button><button data-m="roe">ROE</button><button data-m="roa">ROA</button><button data-m="npm_ttm">Net Margin</button><button data-m="pe">P/E</button><button data-m="pbv">P/BV</button></span>
+          </div>
+          <div class="ft-head" id="ftHead"></div>
         </div>
-        <div class="flex flex-wrap items-center gap-2 mb-3 max-w-full overflow-x-auto">
-          <span class="ch-grp ft-tabs" id="ftTabs"><button data-m="eps" class="on">EPS</button><button data-m="roe">ROE</button><button data-m="roa">ROA</button><button data-m="npm_ttm">Net Margin</button><button data-m="pe">P/E</button><button data-m="pbv">P/BV</button></span>
-        </div>
-        <div class="ft-head" id="ftHead"></div>
         <div class="rsk-cw h-[280px]"><canvas id="ftChart"></canvas></div>
         <div class="srcline" id="ftNote"></div>
       </div>
