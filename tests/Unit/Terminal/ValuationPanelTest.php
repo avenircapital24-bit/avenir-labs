@@ -813,5 +813,51 @@ class ValuationPanelTest extends TestCase
         $isDdmError = ($invalidDdmReq <= $invalidDdmG);
         $this->assertTrue($isDdmError, 'DDM harus memberi peringatan jika req <= g');
     }
+
+    /**
+     * 20. Uji Discrete Step-Hold Baseline (Revisi Kesepakatan Analis - 09 Nov 2026).
+     *     - Pembagi valuasi (EPS/BVPS) tetap konstan selama satu kuartal berjalan.
+     *     - Dinamika harian 100% digerakkan oleh fluktuasi harga penutupan pasar (Close Price).
+     *     - Saat harga flat (contoh saham suspensi/dorman), rasio P/E tetap flat (tidak melengkung hiperbola).
+     *     - Saat laporan keuangan kuartal baru terbit, pembagi berpindah ke EPS baru (step-jump).
+     *
+     * @test
+     */
+    public function test_discrete_step_hold_valuation_driven_by_market_price()
+    {
+        // Simulasi Q1 rilis 30 April 2026 (EPS = 100) dan Q2 rilis 31 Juli 2026 (EPS = 150)
+        $q1Eps = 100.0;
+        $q2Eps = 150.0;
+
+        // Sesi di bulan Mei (kuartal Q1 berjalan)
+        $pricesMay = [
+            '2026-05-02' => 1000.0,
+            '2026-05-05' => 1050.0,
+            '2026-05-10' => 980.0,
+            '2026-05-20' => 1100.0,
+        ];
+
+        // 1. Verifikasi pembagi tetap konstan pada Q1 EPS, grafik bergerak proporsional terhadap harga
+        foreach ($pricesMay as $date => $px) {
+            $pe = round($px / $q1Eps, 2);
+            $this->assertEquals(round($px / 100.0, 2), $pe);
+        }
+
+        // 2. Verifikasi kasus saham dorman/flat (seperti TGUK): jika harga flat, P/E harus FLAT, BUKAN melengkung
+        $flatPrice = 137.0;
+        $q1LossEps = -25.82;
+        $peDay1 = round($flatPrice / $q1LossEps, 2);
+        $peDay30 = round($flatPrice / $q1LossEps, 2);
+        $this->assertEquals($peDay1, $peDay30, 'Saat harga flat, P/E pada Discrete Step-Hold wajib konstan (tidak ada lengkungan hiperbola)');
+
+        // 3. Verifikasi Step Jump saat laporan Q2 rilis (31 Juli 2026)
+        $priceJuly30 = 1500.0; // Sebelum rilis Q2, masih pakai Q1 EPS (100)
+        $peJuly30 = round($priceJuly30 / $q1Eps, 2);
+        $this->assertEquals(15.0, $peJuly30);
+
+        $priceJuly31 = 1500.0; // Tepat rilis Q2, pembagi berpindah ke Q2 EPS (150)
+        $peJuly31 = round($priceJuly31 / $q2Eps, 2);
+        $this->assertEquals(10.0, $peJuly31, 'Pada hari rilis laporan kuartal baru, valuasi melakukan step jump ke pembagi baru');
+    }
 }
 

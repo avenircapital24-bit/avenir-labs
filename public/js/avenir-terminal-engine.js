@@ -12572,40 +12572,19 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
         while (k + 1 < avail.length && avail[k + 1].t <= dt) k++;
 
         const a0 = avail[k];
-        const a1 = (k + 1 < avail.length) ? avail[k + 1] : null;
 
-        let v0 = null, v1 = null;
+        let v0 = null;
         if (metricKey === 'pe' || metricKey === 'per') {
           v0 = (a0.eps !== null && a0.eps !== 0) ? a0.eps : null;
-          v1 = (a1 && a1.eps !== null && a1.eps !== 0) ? a1.eps : null;
         } else if (metricKey === 'pb' || metricKey === 'pbv') {
           v0 = (a0.bv > 0) ? a0.bv : null;
-          v1 = (a1 && a1.bv > 0) ? a1.bv : null;
         } else if (metricKey === 'ps') {
           v0 = (a0.sl > 0) ? a0.sl : null;
-          v1 = (a1 && a1.sl > 0) ? a1.sl : null;
         }
 
-        // Rolling Linear Transition: Mengalirkan pembagi secara kontinu antar kuartal
-        // guna mengeliminasi lonjakan siku-siku 90 derajat yang abnormal
-        if (v0 !== null) {
-          if (v1 !== null && a1) {
-            if ((v0 > 0 && v1 < 0) || (v0 < 0 && v1 > 0)) {
-              // Jika melintasi garis nol (dari laba ke rugi atau sebaliknya), jangan interpolasi melintasi 0
-              const span = (a1.t - a0.t) || 1;
-              const frac = Math.max(0, Math.min(1, (dt - a0.t) / span));
-              activeVal = frac < 0.5 ? v0 : v1;
-            } else {
-              const span = (a1.t - a0.t) || 1;
-              const frac = Math.max(0, Math.min(1, (dt - a0.t) / span));
-              activeVal = v0 + (v1 - v0) * frac;
-            }
-          } else {
-            activeVal = v0;
-          }
-        } else {
-          activeVal = null;
-        }
+        // Point-in-Time Discrete Step-Hold Baseline (Revisi Kesepakatan Analis - 09 Nov 2026):
+        // Pembagi tetap konstan per kuartal berjalan. Dinamika harian 100% digerakkan harga pasar.
+        activeVal = v0;
       }
     }
     

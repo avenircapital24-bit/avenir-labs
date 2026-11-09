@@ -320,9 +320,11 @@ Anda sebagai **Senior Full-Stack Developer** dan **Ahli Saham / Equity Research 
     - **Absolute & Cyclical Valuation Guardrails**:
         - $P/BV \le 1,05\times$ atau di bawah rata-rata industri/sektor, serta $P/S \le 0,60\times$ dilarang dicap *Mahal* (otomatis dikoreksi ke *Wajar*).
         - Saham siklikal dengan $P/E \le 8,5\times$ atau di bawah rata-rata sektor/sub-industri dilarang dicap *Mahal*.
-    - **Rolling Linear Transition & Anti-Cliff Jump**:
-        - Pembagi valuasi harian (EPS, BVPS, SPS) antar-tanggal rilis kuartal wajib mengalir secara kontinu menggunakan *Rolling Linear Transition* ($v(t) = v_0 + (v_1 - v_0) \times \frac{t - t_0}{t_1 - t_0}$).
-        - DILARANG KERAS membiarkan pembagi melompat seketika dalam 1 hari yang menghasilkan dinding vertikal patah 90 derajat yang abnormal.
+    - **Point-in-Time Discrete Step-Hold Baseline (Revisi Kesepakatan Analis - 09 Nov 2026)**:
+        - Pembagi valuasi harian (EPS, BVPS, SPS) bersifat **tetap/konstan (fixed)** per kuartal berjalan mengikuti data laporan keuangan resmi terbaru yang telah rilis (*point-in-time filing release date*).
+        - **Dinamika Harian 100% Digerakkan Harga Pasar**: Satu-satunya variabel yang menggerakkan garis grafik P/E, P/BV, dan P/S setiap hari adalah fluktuasi harga penutupan saham ($P_t / \text{EPS}_{\text{fixed}}$).
+        - **Penghapusan Interpolasi Linier (Eliminasi Anomali Hiperbola)**: Logika *Rolling Linear Transition* lama resmi dihapus/digantikan karena terbukti menciptakan efek samping lengkungan hiperbola abnormal ($1/x$) saat harga saham stagnan/suspensi (seperti kasus TGUK).
+        - **Transparansi Lompatan Kuartal (*Earnings Shock*)**: Nilai pembagi baru mulai berlaku tepat pada tanggal rilis laporan keuangan kuartal bersangkutan. Perubahan nilai pembagi kuartal yang menghasilkan lompatan tangga vertikal (*step jump*) diakui sebagai peristiwa fundamental riil pasar modal yang transparan tanpa rekayasa *smoothing* buatan.
         - Titik terakhir (live) wajib mengunci presisi pada data kuartal terbaru tanpa distorsi.
     - **Pemisahan Sumbu Y Ganda (Dual-Axis Y-Scale - Instruksi Mutlak Client)**:
         - Grafik valuasi historis (P/E, P/BV, P/S) WAJIB menggunakan **Sumbu Y Terpisah (Dual-Axis)**:
