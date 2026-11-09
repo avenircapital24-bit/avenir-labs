@@ -10,6 +10,8 @@ let switchedListener = null;
 let finLoadingListener = null;
 let finLoadedListener = null;
 let fbodyObserver = null;
+let mobileChartTooltipObserver = null;
+let mobileTooltipResizeObserver = null;
 
 function checkFbodyReady() {
   const fbody = document.getElementById('fbody');
@@ -67,6 +69,44 @@ onMounted(() => {
     fbodyObserver.observe(fbody, { childList: true, subtree: true });
   }
 
+  if (window.matchMedia('(hover: none), (pointer: coarse)').matches && typeof IntersectionObserver !== 'undefined') {
+    const updateTooltipBounds = (card) => {
+      const infoButton = card.querySelector('.info-btn');
+      if (!infoButton) return;
+      const style = getComputedStyle(card);
+      const paddingLeft = parseFloat(style.paddingLeft) || 0;
+      const paddingRight = parseFloat(style.paddingRight) || 0;
+      const buttonRect = infoButton.getBoundingClientRect();
+      const cardRect = card.getBoundingClientRect();
+      const contentWidth = card.clientWidth - paddingLeft - paddingRight;
+      const contentLeft = cardRect.left + card.clientLeft + paddingLeft;
+      infoButton.style.setProperty('--mobile-tooltip-width', `${contentWidth}px`);
+      infoButton.style.setProperty('--mobile-tooltip-left', `${contentLeft - buttonRect.left}px`);
+    };
+
+    mobileChartTooltipObserver = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        const infoButton = entry.target.closest('.card')?.querySelector('.info-btn');
+        infoButton?.classList.toggle('mobile-tooltip-visible', entry.isIntersecting);
+      });
+    }, { threshold: 0.1 });
+    if (typeof ResizeObserver !== 'undefined') {
+      mobileTooltipResizeObserver = new ResizeObserver(entries => {
+        entries.forEach(entry => updateTooltipBounds(entry.target));
+      });
+    }
+
+    document.querySelectorAll('#v-financial .info-btn').forEach(infoButton => {
+      const card = infoButton.closest('.card');
+      const chart = card?.querySelector('.rsk-cw, #sankeyChartContainer');
+      if (card && chart) {
+        updateTooltipBounds(card);
+        mobileChartTooltipObserver.observe(chart);
+        mobileTooltipResizeObserver?.observe(card);
+      }
+    });
+  }
+
   // Safety fallback timeout
   setTimeout(() => {
     isTabLoading.value = false;
@@ -80,6 +120,8 @@ onUnmounted(() => {
   if (finLoadingListener) window.removeEventListener('emiten-financials-loading', finLoadingListener);
   if (finLoadedListener) window.removeEventListener('emiten-financials-loaded', finLoadedListener);
   if (fbodyObserver) fbodyObserver.disconnect();
+  if (mobileChartTooltipObserver) mobileChartTooltipObserver.disconnect();
+  if (mobileTooltipResizeObserver) mobileTooltipResizeObserver.disconnect();
 });
 
 function scrollCard(targetId, direction) {
@@ -215,7 +257,7 @@ function showFullSummaryModal() {
             <div class="chd-left">
               <div class="t">
                 Income Statement
-                <button class="info-btn" @click="openCardInfo('Income Statement', 'Laporan Laba Rugi kuartalan berbasis Miliar IDR langsung dari rilis publikasi resmi IDX.')" title="Klik untuk penjelasan">ⓘ</button>
+                <button class="info-btn" @click="openCardInfo('Income Statement', 'Laporan Laba Rugi kuartalan berbasis Miliar IDR langsung dari rilis publikasi resmi IDX.')" data-tooltip="Laporan Laba Rugi kuartalan berbasis Miliar IDR langsung dari rilis publikasi resmi IDX." aria-label="Laporan Laba Rugi kuartalan berbasis Miliar IDR langsung dari rilis publikasi resmi IDX.">ⓘ</button>
               </div>
               <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
             </div>
@@ -237,7 +279,7 @@ function showFullSummaryModal() {
               <div class="chd-left">
                 <div class="t">
                   Balance Sheet
-                  <button class="info-btn" @click="openCardInfo('Balance Sheet', 'Grafik perkembangan Aset, Liabilitas, Ekuitas, dan Rasio Utang terhadap Ekuitas (D/E) per kuartal.')" title="Klik untuk penjelasan">ⓘ</button>
+                  <button class="info-btn" @click="openCardInfo('Balance Sheet', 'Grafik perkembangan Aset, Liabilitas, Ekuitas, dan Rasio Utang terhadap Ekuitas (D/E) per kuartal.')" data-tooltip="Grafik perkembangan Aset, Liabilitas, Ekuitas, dan Rasio Utang terhadap Ekuitas (D/E) per kuartal." aria-label="Grafik perkembangan Aset, Liabilitas, Ekuitas, dan Rasio Utang terhadap Ekuitas (D/E) per kuartal.">ⓘ</button>
                 </div>
                 <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
               </div>
@@ -260,7 +302,7 @@ function showFullSummaryModal() {
             <div class="chd-left">
               <div class="t">
                 Financial Indicators
-                <button class="info-btn" @click="openCardInfo('Financial Indicators', 'Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM.')" title="Klik untuk penjelasan">ⓘ</button>
+                <button class="info-btn" @click="openCardInfo('Financial Indicators', 'Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM.')" data-tooltip="Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM." aria-label="Metrik utama kinerja keuangan emiten meliputi EPS, ROE, ROA, Net Margin, P/E, dan P/BV berbasis TTM.">ⓘ</button>
               </div>
               <div class="h">basis TTM &middot; sumber IDX</div>
             </div>
@@ -279,7 +321,7 @@ function showFullSummaryModal() {
           <div class="chd-left">
             <div class="t">
               Pasar, Sektor &amp; Sub-Sektor
-              <button class="info-btn" @click="openCardInfo('Pasar, Sektor & Sub-Sektor', 'Perbandingan rasio agregat emiten terhadap rata-rata industri dan pasar secara keseluruhan.')" title="Klik untuk penjelasan">ⓘ</button>
+              <button class="info-btn" @click="openCardInfo('Pasar, Sektor & Sub-Sektor', 'Perbandingan rasio agregat emiten terhadap rata-rata industri dan pasar secara keseluruhan.')" data-tooltip="Perbandingan rasio agregat emiten terhadap rata-rata industri dan pasar secara keseluruhan." aria-label="Perbandingan rasio agregat emiten terhadap rata-rata industri dan pasar secara keseluruhan.">ⓘ</button>
             </div>
             <div class="h">rasio agregat IDX &middot; kuartalan</div>
           </div>
@@ -298,7 +340,7 @@ function showFullSummaryModal() {
           <div class="chd-left">
             <div class="t">
               Cash Flow
-              <button class="info-btn" @click="openCardInfo('Cash Flow', 'Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF).')" title="Klik untuk penjelasan">ⓘ</button>
+              <button class="info-btn" @click="openCardInfo('Cash Flow', 'Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF).')" data-tooltip="Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF)." aria-label="Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF).">ⓘ</button>
             </div>
             <div class="h">kuartalan &middot; miliar IDR &middot; sumber IDX</div>
           </div>
@@ -323,7 +365,7 @@ function showFullSummaryModal() {
             <div class="chd-left">
               <div class="t">
                 Nilai Intrinsik
-                <button class="info-btn" @click="openCardInfo('Nilai Intrinsik', 'Perkiraan nilai wajar emiten menggunakan metode Discounted Cash Flow (DCF), Relative Valuation, dan Dividend Discount Model (DDM).')" title="Klik untuk penjelasan">ⓘ</button>
+                <button class="info-btn" @click="openCardInfo('Nilai Intrinsik', 'Perkiraan nilai wajar emiten menggunakan metode Discounted Cash Flow (DCF), Relative Valuation, dan Dividend Discount Model (DDM).')" data-tooltip="Perkiraan nilai wajar emiten menggunakan metode Discounted Cash Flow (DCF), Relative Valuation, dan Dividend Discount Model (DDM)." aria-label="Perkiraan nilai wajar emiten menggunakan metode Discounted Cash Flow (DCF), Relative Valuation, dan Dividend Discount Model (DDM).">ⓘ</button>
               </div>
               <div class="h">perkiraan nilai wajar &middot; ubah asumsinya sendiri</div>
             </div>
@@ -343,7 +385,7 @@ function showFullSummaryModal() {
             <div class="chd-left">
               <div class="t">
                 Valuasi
-                <button class="info-btn" @click="openCardInfo('Valuasi', 'Posisi rasio harga saham (P/E, P/BV, P/S) dibandingkan dengan pita historis sendiri dan rata-rata industri.')" title="Klik untuk penjelasan">ⓘ</button>
+                <button class="info-btn" @click="openCardInfo('Valuasi', 'Posisi rasio harga saham (P/E, P/BV, P/S) dibandingkan dengan pita historis sendiri dan rata-rata industri.')" data-tooltip="Posisi rasio harga saham (P/E, P/BV, P/S) dibandingkan dengan pita historis sendiri dan rata-rata industri." aria-label="Posisi rasio harga saham (P/E, P/BV, P/S) dibandingkan dengan pita historis sendiri dan rata-rata industri.">ⓘ</button>
               </div>
               <div class="h">posisi terhadap riwayatnya sendiri &amp; industri</div>
             </div>
@@ -371,7 +413,7 @@ function showFullSummaryModal() {
               <div class="chd-left">
                 <div class="t">
                   Distribusi Sektor
-                  <button class="info-btn" @click="openCardInfo('Distribusi Sektor', 'Sebaran rasio emiten di antara seluruh kompetitor dalam sub-sektor yang sama.')" title="Klik untuk penjelasan">ⓘ</button>
+                  <button class="info-btn" @click="openCardInfo('Distribusi Sektor', 'Sebaran rasio emiten di antara seluruh kompetitor dalam sub-sektor yang sama.')" data-tooltip="Sebaran rasio emiten di antara seluruh kompetitor dalam sub-sektor yang sama." aria-label="Sebaran rasio emiten di antara seluruh kompetitor dalam sub-sektor yang sama.">ⓘ</button>
                 </div>
                 <div class="h">posisi kompetitif</div>
               </div>
@@ -391,7 +433,7 @@ function showFullSummaryModal() {
               <div class="chd-left">
                 <div class="t">
                   Laba vs Harga
-                  <button class="info-btn" @click="openCardInfo('Laba vs Harga', 'Menganalisis apakah tren kenaikan harga saham ditopang oleh pertumbuhan laba riil perusahaan.')" title="Klik untuk penjelasan">ⓘ</button>
+                  <button class="info-btn" @click="openCardInfo('Laba vs Harga', 'Menganalisis apakah tren kenaikan harga saham ditopang oleh pertumbuhan laba riil perusahaan.')" data-tooltip="Menganalisis apakah tren kenaikan harga saham ditopang oleh pertumbuhan laba riil perusahaan." aria-label="Menganalisis apakah tren kenaikan harga saham ditopang oleh pertumbuhan laba riil perusahaan.">ⓘ</button>
                 </div>
                 <div class="h">apakah kenaikan harga ditopang laba</div>
               </div>
@@ -412,7 +454,7 @@ function showFullSummaryModal() {
             <div class="chd-left">
               <div class="t">
                 Alur Laba Rugi (Sankey Diagram)
-                <button class="info-btn" @click="openCardInfo('Alur Laba Rugi', 'Visualisasi diagram Sankey yang menampilkan alur Pendapatan (Revenue) hingga menjadi Laba Bersih (Net Profit) setelah dikurangi Beban Pokok (COGS), Beban Usaha, dan Pajak.')" title="Klik untuk penjelasan">ⓘ</button>
+                <button class="info-btn" @click="openCardInfo('Alur Laba Rugi', 'Visualisasi diagram Sankey yang menampilkan alur Pendapatan (Revenue) hingga menjadi Laba Bersih (Net Profit) setelah dikurangi Beban Pokok (COGS), Beban Usaha, dan Pajak.')" data-tooltip="Visualisasi diagram Sankey yang menampilkan alur Pendapatan (Revenue) hingga menjadi Laba Bersih (Net Profit) setelah dikurangi Beban Pokok (COGS), Beban Usaha, dan Pajak." aria-label="Visualisasi diagram Sankey yang menampilkan alur Pendapatan (Revenue) hingga menjadi Laba Bersih (Net Profit) setelah dikurangi Beban Pokok (COGS), Beban Usaha, dan Pajak.">ⓘ</button>
               </div>
               <div class="h">alur pendapatan hingga laba bersih &middot; struktur biaya perusahaan</div>
             </div>

@@ -921,6 +921,7 @@ footer b,.foot b{color:var(--text-dim)}
 
 /* ===== PRODUCTION COPY COMPONENTS ===== */
 .info-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -941,6 +942,53 @@ footer b,.foot b{color:var(--text-dim)}
   background: #10b981;
   color: #07090e;
   box-shadow: 0 0 10px rgba(16, 185, 129, 0.4);
+}
+.info-btn[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  z-index: 100;
+  width: max-content;
+  max-width: min(320px, 80vw);
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #0d111a;
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: left;
+  white-space: normal;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate(-50%, -4px);
+  transition: opacity 0.12s ease, transform 0.12s ease, visibility 0.12s;
+}
+@media (hover: hover) and (pointer: fine) {
+  .info-btn[data-tooltip]:hover::after,
+  .info-btn[data-tooltip]:focus-visible::after {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(-50%, 0);
+  }
+}
+@media (hover: none), (pointer: coarse) {
+  .info-btn[data-tooltip]::after {
+    left: var(--mobile-tooltip-left, 0px);
+    width: var(--mobile-tooltip-width, calc(100vw - 32px));
+    max-width: var(--mobile-tooltip-width, calc(100vw - 32px));
+    box-sizing: border-box;
+    transform: translateY(-4px);
+  }
+  .info-btn[data-tooltip].mobile-tooltip-visible::after {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+  }
 }
 .srcline{font-family:var(--mono);font-size:10px;color:var(--text-dimmer);letter-spacing:.02em;
   padding:6px 0 0;border-top:1px solid var(--border-soft);margin-top:8px;display:none !important}
@@ -1242,6 +1290,8 @@ body.fx-lock{overflow:hidden}
 .hero-left h1{align-items:baseline}
 .tvcard{padding:18px 20px 16px}
 #avChart{width:100%;height:100%;display:block;cursor:crosshair;touch-action:none}
+.chart-touch-overlay{display:none;position:absolute;z-index:5;background:transparent;touch-action:pan-y;user-select:none;-webkit-tap-highlight-color:transparent}
+@media(hover:none),(pointer:coarse),(any-pointer:coarse){.chart-touch-overlay{display:block}}
 @media(max-width:700px){#chWrap{height:340px}}
 .ch-grp{display:flex}
 .ch-grp button{background:transparent;border:1px solid var(--border);color:var(--text-dim);font-family:var(--mono);
